@@ -87,6 +87,13 @@ func dollRelease(v *Viewer, x, y int) {
 	v.command(appInput{PrimaryReleased: true, CursorX: x, CursorY: y})
 }
 
+// dollDoubleClick sends one single click and then its matching second click
+// with the detector's double-click flag, as the shipped double-click route.
+func dollDoubleClick(v *Viewer, x, y int) {
+	tapAt(v, x, y)
+	classifiedInventoryTap(v, x, y)
+}
+
 // TestDollFigureSlotAtReadsTheMask is item 1's own hit test: a point over
 // slot 1's own mask pixels answers 0 (zero-based), a point over slot 2's
 // answers 1, and a point over the unmarked quadrant answers no slot at all.
@@ -137,13 +144,14 @@ func TestDollFigureSlotAtAnswersUnderAMultiUnitSelectionLedByTheSubject(t *testi
 		t.Errorf("dollFigureSlotAt under a selection NOT led by the subject = (%d,true), want none — entity 6 draws no composed figure", n)
 	}
 
-	// THE PRESS ITSELF, DRIVEN THROUGH THE SHIPPED GESTURE (command.go's own
-	// drag machine), under the leading-subject selection restored: a tap on
-	// the doll's own slot-1 pixels still raises the one-shot unequip request,
-	// exactly as TestPressOnADollSlotWithoutSlopUnequips already proves for a
+	// THE DOUBLE CLICK ITSELF, DRIVEN THROUGH THE SHIPPED GESTURE
+	// (command.go's own drag machine), under the leading-subject selection
+	// restored: a double click on the doll's own slot-1 pixels still raises
+	// the one-shot unequip request, exactly as
+	// TestADoubleClickOnADollSlotWithoutSlopUnequips already proves for a
 	// single-unit selection.
 	v.sel = selection{5, 6}
-	tapAt(v, x1, y1)
+	dollDoubleClick(v, x1, y1)
 	if idx, ok := v.TakeInventoryDollUnequip(); !ok || idx != 0 {
 		t.Errorf("TakeInventoryDollUnequip under a two-unit selection = (%d,%v), want (0,true)", idx, ok)
 	}
@@ -169,25 +177,29 @@ func TestHoveredItemInfoAtAsksTheDollBox(t *testing.T) {
 	}
 }
 
-// TestPressOnADollSlotWithoutSlopUnequips is item 3: a press released on the
-// SAME slot it began on, with no travel at all — tapAt's own "one frame,
-// zero pixels" shape — raises TakeInventoryDollUnequip's own one-shot
-// request, zero-based exactly as dollFigureSlotAt itself answers.
-func TestPressOnADollSlotWithoutSlopUnequips(t *testing.T) {
+// TestADoubleClickOnADollSlotWithoutSlopUnequips: a single click on the
+// doll's slot raises nothing, and the matching second click raises
+// TakeInventoryDollUnequip's own one-shot request, zero-based exactly as
+// dollFigureSlotAt itself answers.
+func TestADoubleClickOnADollSlotWithoutSlopUnequips(t *testing.T) {
 	v, box := openDollAt(t)
 	x1, y1 := dollMaskPoint(box, 0, 0)
 
 	tapAt(v, x1, y1)
+	if idx, ok := v.TakeInventoryDollUnequip(); ok {
+		t.Errorf("a single click on the doll raised TakeInventoryDollUnequip(%d), want none", idx)
+	}
 
+	classifiedInventoryTap(v, x1, y1)
 	idx, ok := v.TakeInventoryDollUnequip()
 	if !ok || idx != 0 {
 		t.Fatalf("TakeInventoryDollUnequip = (%d,%v), want (0,true)", idx, ok)
 	}
 	if idx, ok := v.TakeInventoryEquip(); ok {
-		t.Errorf("a tap on the doll also raised TakeInventoryEquip(%d), want none", idx)
+		t.Errorf("a double click on the doll also raised TakeInventoryEquip(%d), want none", idx)
 	}
 	if v.dragActive {
-		t.Error("dragActive is true after a tap that never crossed TapSlop")
+		t.Error("dragActive is true after a double click that never crossed TapSlop")
 	}
 }
 
@@ -786,10 +798,13 @@ func TestAFallbackOnlySlotOneIsTakenOffLikeAnyOther(t *testing.T) {
 	v.SetInventorySubject(sub)
 
 	x1, y1 := dollMaskPoint(box, 0, 0) // slot 1's own mask pixel
-	dollPress(v, x1, y1)
-	dollRelease(v, x1, y1)
+	tapAt(v, x1, y1)
+	if idx, ok := v.TakeInventoryDollUnequip(); ok {
+		t.Errorf("a single click on a fallback-only slot 1 raised unequip (%d,true), want none", idx)
+	}
+	classifiedInventoryTap(v, x1, y1)
 	if idx, ok := v.TakeInventoryDollUnequip(); !ok || idx != 0 {
-		t.Errorf("a tap on a fallback-only slot 1 raised unequip (%d,%v), want (0,true) -- the zero-based slot", idx, ok)
+		t.Errorf("a double click on a fallback-only slot 1 raised unequip (%d,%v), want (0,true) -- the zero-based slot", idx, ok)
 	}
 
 	dollPress(v, x1, y1)
@@ -823,4 +838,54 @@ func TestAFallbackOnlySlotOneIsTakenOffLikeAnyOther(t *testing.T) {
 		t.Errorf("dragActive=%v dragCandKind=%v after a press+move on slot 2 while slot 1's WeaponFallback is set, want an armed doll drag: WeaponFallback refuses only slot 1", v.dragActive, v.dragCandKind)
 	}
 	dollRelease(v, x2+3*TapSlop, y2)
+}
+
+// TestDollDoubleClickUnderATopCornerTakesOffAndSingleClickPressesTheButton
+// checks the shared pixel of the Book corner and a marked slot: a single click
+// presses the corner, and a double click takes the worn item off.
+func TestDollDoubleClickUnderATopCornerTakesOffAndSingleClickPressesTheButton(t *testing.T) {
+	open := func(t *testing.T) (*Viewer, int, int) {
+		t.Helper()
+		v, box := openDollAt(t)
+		sub := v.invSubject
+		mask := &SlotMask{W: 4, H: 4, Slot: make([]uint8, 16)}
+		mask.Slot[1] = 1
+		sub.SlotMask = mask
+		sub.SlotInfo[0] = []string{"slot one"}
+		v.SetInventorySubject(sub)
+		x, y := box.Min.X+1, box.Min.Y+2
+		if corners := v.characterPaneCornerAt(x, y); len(corners) == 0 || corners[0] != CharacterPaneBook {
+			t.Fatalf("setup: corner at (%d,%d) = %v, want the Book corner", x, y, corners)
+		}
+		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(x, y)); !ok || slot != 0 {
+			t.Fatalf("setup: doll slot at (%d,%d) = (%d,%v), want (0,true)", x, y, slot, ok)
+		}
+		return v, x, y
+	}
+
+	t.Run("single click presses the button", func(t *testing.T) {
+		v, x, y := open(t)
+		before := v.hudShown(hudPanelBook)
+		tapAt(v, x, y)
+		if v.hudShown(hudPanelBook) == before {
+			t.Errorf("a single click on the Book corner left the spellbook shown %v, want it toggled", before)
+		}
+		if idx, ok := v.TakeInventoryDollUnequip(); ok {
+			t.Errorf("a single click on the corner also took off slot %d", idx)
+		}
+	})
+
+	t.Run("double click takes off the worn item", func(t *testing.T) {
+		v, x, y := open(t)
+		dollDoubleClick(v, x, y)
+		if idx, ok := v.TakeInventoryDollUnequip(); !ok || idx != 0 {
+			t.Fatalf("TakeInventoryDollUnequip = (%d,%v), want (0,true)", idx, ok)
+		}
+		if idx, ok := v.TakeInventoryEquip(); ok {
+			t.Errorf("the double click also raised TakeInventoryEquip(%d), want none", idx)
+		}
+		if v.dragActive {
+			t.Error("dragActive is true after a double click that never crossed TapSlop")
+		}
+	})
 }

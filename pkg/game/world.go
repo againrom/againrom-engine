@@ -2808,11 +2808,11 @@ func (mw *mapWorld) unequipFromWorn() {
 }
 
 // unequipFromDoll is unequipFromWorn's own drain, restated for the doll
-// figure's own gesture (1005, "the interactive doll", item 3 — press to take
-// off — and item 4's drag-doll-to-pack release): the SAME one-shot pattern,
-// over the SAME enqueueUnequip this file already states once, so a tap on
-// the doll and a double-click on the worn box are two ways to raise the
-// identical command rather than two rules that could disagree.
+// figure's own gesture (1005, "the interactive doll", item 3 — double click
+// to take off — and item 4's drag-doll-to-pack release): the SAME one-shot
+// pattern, over the SAME enqueueUnequip this file already states once, so a
+// double click on the doll and a double-click on the worn box are two ways
+// to raise the identical command rather than two rules that could disagree.
 func (mw *mapWorld) unequipFromDoll() {
 	idx, ok := mw.view.TakeInventoryDollUnequip()
 	if !ok {
@@ -3177,11 +3177,11 @@ func (mw *mapWorld) currentFigureEquipmentItems() [sim.EquipSlots]sim.ItemInstan
 // directly, for a caller that needs the BOOL rather than the widened
 // equipment (counterexample 4, round-2 adversarial review, third pass):
 // ui.InventorySubject.WeaponFallback, which command.go reads at press time
-// to refuse arming a drag or a tap-to-unequip for a slot 1 nothing in the
-// live entity backs, so sim.unequip and dropFromEquipment both refuse it
-// outright. Asked separately rather than inferred from comparing
-// currentFigureEquipment's own result against currentEquipment's, which
-// would cost the same two reads under a less direct name.
+// to refuse arming a drag for a slot 1 nothing in the live entity backs, so
+// sim.unequip and dropFromEquipment both refuse it outright. Asked
+// separately rather than inferred from comparing currentFigureEquipment's own
+// result against currentEquipment's, which would cost the same two reads
+// under a less direct name.
 func (mw *mapWorld) currentWeaponFallbackActive() bool {
 	occupied, _ := mw.currentEquipment().Occupied(1)
 	return !occupied && mw.invParty.startWeapon != nil && !mw.invWeaponEverEquipped

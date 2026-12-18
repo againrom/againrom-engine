@@ -154,22 +154,64 @@ func TestTheApplicationDragsFromPackToAnUnwornDollArea(t *testing.T) {
 }
 
 // TestTheApplicationTapsTheDollForTheOneMutationDoor is the un-crossed path:
-// a press and release at the same doll point, never reaching TapSlop, is
-// round 1's own tap-to-unequip restated for the shop — ShopClick's
-// ShopControlDoll arm, the same one mutation door a genuine click uses.
+// a double click's second tap at the same doll point, never reaching TapSlop,
+// takes the worn item off through ShopClick's ShopControlDoll arm, the same
+// one mutation door a genuine click uses; the first tap raises nothing.
 func TestTheApplicationTapsTheDollForTheOneMutationDoor(t *testing.T) {
 	a, town := shopDragTestApp(t)
 	now := time.Unix(1_700_000_000, 0)
 
 	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, now)
 	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, now)
+	if len(town.clicked) != 0 {
+		t.Fatalf("single click clicked = %v, want none", town.clicked)
+	}
+
+	second := now.Add(100 * time.Millisecond)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, second)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, second)
 
 	if !reflect.DeepEqual(town.clicked, []int{3}) {
 		t.Fatalf("clicked = %v, want [3] (the doll's own zero-based slot)", town.clicked)
 	}
 	if len(town.dragged) != 0 {
-		t.Errorf("dragged = %+v, want none: a tap is not a drag", town.dragged)
+		t.Errorf("dragged = %+v, want none: a double click is not a drag", town.dragged)
 	}
+}
+
+// TestShopDollSingleClickKeepsWornItemAndDoubleClickTakesItOff checks the
+// town shop pane: a single click on a worn slot raises nothing, and a double
+// click takes the item off through the one detector and the one take-off door.
+func TestShopDollSingleClickKeepsWornItemAndDoubleClickTakesItOff(t *testing.T) {
+	click := func(t *testing.T, a *App, now time.Time) {
+		t.Helper()
+		a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, now)
+		a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, now)
+	}
+
+	t.Run("single click keeps the worn item", func(t *testing.T) {
+		a, town := shopDragTestApp(t)
+		click(t, a, time.Unix(1_700_000_000, 0))
+		if len(town.clicked) != 0 {
+			t.Fatalf("single click clicked = %v, want none", town.clicked)
+		}
+		if len(town.dragged) != 0 {
+			t.Fatalf("single click dragged = %+v, want none", town.dragged)
+		}
+	})
+
+	t.Run("double click takes the worn item off", func(t *testing.T) {
+		a, town := shopDragTestApp(t)
+		now := time.Unix(1_700_000_000, 0)
+		click(t, a, now)
+		click(t, a, now.Add(100*time.Millisecond))
+		if !reflect.DeepEqual(town.clicked, []int{3}) {
+			t.Fatalf("double click clicked = %v, want [3] (the doll's own zero-based slot)", town.clicked)
+		}
+		if len(town.dragged) != 0 {
+			t.Fatalf("double click dragged = %+v, want none", town.dragged)
+		}
+	})
 }
 
 // TestTheApplicationBookControlWinsOverAnOccupiedDollPixel reproduces the
@@ -225,20 +267,27 @@ func TestTheApplicationUsesFormerDollNameRowsForEveryDollRoute(t *testing.T) {
 		}
 	})
 
-	t.Run("tap and drag origin", func(t *testing.T) {
+	t.Run("double click and drag origin", func(t *testing.T) {
 		for _, tc := range points {
 			t.Run(tc.name, func(t *testing.T) {
 				now := time.Unix(1_700_000_000, 0)
 				a, town := shopFullDollDragTestApp(t, full)
 				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryPressed: true}, now)
 				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryReleased: true}, now)
+				if len(town.clicked) != 0 {
+					t.Fatalf("single click = %v, want none", town.clicked)
+				}
+				second := now.Add(100 * time.Millisecond)
+				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryPressed: true}, second)
+				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryReleased: true}, second)
 				if !reflect.DeepEqual(town.clicked, []int{slot}) {
-					t.Fatalf("tap = %v, want [%d]", town.clicked, slot)
+					t.Fatalf("double click = %v, want [%d]", town.clicked, slot)
 				}
 
-				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryPressed: true}, now)
-				a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y}, now)
-				a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y, PrimaryReleased: true}, now)
+				later := second.Add(time.Second)
+				a.step(appInput{CursorX: tc.at.X, CursorY: tc.at.Y, PrimaryPressed: true}, later)
+				a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y}, later)
+				a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y, PrimaryReleased: true}, later)
 				want := [][2]ShopControl{{
 					{Kind: ShopControlDoll, Index: slot},
 					{Kind: ShopControlShelfCell, Index: 0},
@@ -353,7 +402,7 @@ func TestTheApplicationATremorWithinOneShelfCellIsATapNotADrag(t *testing.T) {
 // a drag, even if it later returns almost to the press point. Releasing that
 // held item back on the doll cancels the move; it must not reuse the bare-tap
 // ShopClick door and unequip it. The separate un-crossed test keeps the
-// intentional tap-to-unequip gesture.
+// double-click take-off gesture.
 func TestTheApplicationADollDragReleasedBackOnTheDollCancels(t *testing.T) {
 	a, town := shopDragTestApp(t)
 	now := time.Unix(1_700_000_000, 0)
@@ -373,14 +422,21 @@ func TestTheApplicationADollDragReleasedBackOnTheDollCancels(t *testing.T) {
 		t.Errorf("dragged = %+v, want none: a release back on the doll cancels", town.dragged)
 	}
 
-	// Cancellation must restore the ordinary mask immediately. A following
-	// plain tap on the same item is still the intentional tap-to-unequip path;
-	// if release leaves the preview suppression latched, this press sees no
-	// doll slot and silently does nothing.
-	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, now)
-	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, now)
+	// Cancellation must restore the ordinary mask immediately. A single click
+	// on the same item now raises nothing, and a following double click still
+	// takes it off; if release leaves the preview suppression latched, neither
+	// press sees a doll slot and the double click silently does nothing.
+	later := now.Add(time.Second)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, later)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, later)
+	if len(town.clicked) != 0 {
+		t.Fatalf("single click after cancelled drag = %v, want none", town.clicked)
+	}
+	second := later.Add(100 * time.Millisecond)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryPressed: true}, second)
+	a.step(appInput{CursorX: shopDragDollPoint.X, CursorY: shopDragDollPoint.Y, PrimaryReleased: true}, second)
 	if !reflect.DeepEqual(town.clicked, []int{3}) {
-		t.Fatalf("click after cancelled drag = %v, want [3] after the ordinary mask is restored", town.clicked)
+		t.Fatalf("double click after cancelled drag = %v, want [3] after the ordinary mask is restored", town.clicked)
 	}
 }
 

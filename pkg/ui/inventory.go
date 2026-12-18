@@ -177,7 +177,7 @@ type InventorySubject struct {
 	// and no container element — so sim.unequip and dropFromEquipment both
 	// refuse it outright (item == 0). The doll still draws it, still names it
 	// in the hover popup (informative and non-mutating), but does not arm a
-	// drag or a tap-to-unequip for it, on wornBox's own "not every drawn
+	// drag or a double click for it, on wornBox's own "not every drawn
 	// surface is a drag source" precedent restated for one slot rather than a
 	// whole box.
 	WeaponFallback bool
@@ -1277,9 +1277,8 @@ func (v *Viewer) dollHoverUnsuppressed() DollHover {
 // (characterPaneDollHover); this does the same, over the same two functions,
 // so `TOWN-349`'s per-pixel slot map is one map on both screens rather than
 // two arrangements that happen to agree. The pane's own corner controls
-// subtract nothing from it: where rect B or rect C shares a pixel with a
-// marked slot the two are separated by gesture, in command.go's corner arm
-// (`DIV-308`).
+// subtract nothing from it: a single click on a shared pixel is the corner,
+// and the mission adapter below answers a double click and a drag instead.
 func (v *Viewer) dollHoverOver(mask *SlotMask) DollHover {
 	src, ok := v.dollSubject()
 	if !ok || src.figure == nil {
@@ -1313,13 +1312,13 @@ func (v *Viewer) TakeInventoryUnequip() (int, bool) {
 	return idx, true
 }
 
-// TakeInventoryDollUnequip reads the pending unequip request a press on the
-// doll figure raised, if any, and clears it in the same statement —
+// TakeInventoryDollUnequip reads the pending unequip request a double click
+// on the doll figure raised, if any, and clears it in the same statement —
 // TakeInventoryUnequip's own shape, over a THIRD one-shot request rather
-// than a second write to that one (1005, "the interactive doll"): a tap on
-// a doll slot that never crossed TapSlop, and a drag lifted off the doll and
-// released into the pack, both raise this one — command.go's own two
-// producers for one drain.
+// than a second write to that one (1005, "the interactive doll"): a second
+// press on a doll slot, and a drag lifted off the doll and released into the
+// pack or back on its slot, raise this one — command.go's own producers for
+// one drain.
 //
 // THE TIER ABOVE DRAINS IT (pkg/game's unequipFromDoll, beside
 // unequipFromWorn); this file only holds it, and the drained index turns

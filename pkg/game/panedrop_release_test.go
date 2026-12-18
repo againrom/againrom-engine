@@ -10,9 +10,9 @@ import (
 
 // A pack item dragged onto the character pane is worn while the pane shows the
 // figure and while it shows the statistics card (`TOWN-348`). The item first
-// leaves the doll by a tap, so the pack holds something this hero wears, and
-// is dragged back with the pointer edges a player sends. The pane is switched
-// with the paperdoll key.
+// leaves the doll by a double click, so the pack holds something this hero
+// wears, and is dragged back with the pointer edges a player sends. The pane
+// is switched with the paperdoll key.
 func TestReleasePackItemDraggedOntoThePaneIsWornInBothModes(t *testing.T) {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
@@ -91,10 +91,10 @@ func TestReleasePackItemDraggedOntoThePaneIsWornInBothModes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		pointer(sx, sy, "press", "release")
+		missionDollDoubleClick(t, app, sx, sy)
 		settle(3)
 		if now, _ := live.world.Equipped(id); now[slot-1] != 0 || carries(code) < 0 {
-			t.Fatalf("%s: a tap on slot %d left %#x worn and the pack at %d, want it carried", label, slot, now[slot-1], carries(code))
+			t.Fatalf("%s: a double click on slot %d left %#x worn and the pack at %d, want it carried", label, slot, now[slot-1], carries(code))
 		}
 
 		showStatistics(mode)

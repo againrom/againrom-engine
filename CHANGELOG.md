@@ -24,6 +24,7 @@ modder or developer can notice gets no entry.
 - [BASE] Putting on or taking off an item no longer changes how much experience killing a person gives, as in the original.
 - [ROM1] With Show Health on, a fallen unit keeps its health bar until its body becomes bones, and a flying unit keeps one at any stage; before, both lost it as soon as they fell.
 - [ROM1] A creature casting Acid Stream or Teleport from the edge of the map now wraps its target around the map as in the original; before, the spell aimed at the edge cell.
+- [BASE] On the hero screen a worn item is now taken off into the pack by double-clicking it, and the pane's corner buttons answer a single click; before, a single click on an item under a top corner button pressed the button.
 
 ### For map makers and modders
 

@@ -3027,11 +3027,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.syncViewerLayout()
 					}
 				}
-			case armed && origin.Kind == ShopControlDoll:
-				// A DOLL PRESS THAT NEVER CROSSED TapSlop is round 1's own
-				// tap-to-unequip, restated for the shop (spec bullet 2):
-				// ShopClick's own new ShopControlDoll arm, so this gesture
-				// and a genuine click share the one mutation door.
+			case armed && origin.Kind == ShopControlDoll && a.shopPressDouble:
+				// A DOLL PRESS THAT NEVER CROSSED TapSlop takes the worn item
+				// off only on the second press of a double click (`TOWN-349`,
+				// `TOWN-350`, `DIV-308`): ShopClick's one ShopControlDoll
+				// arm is the one take-off door. A single click falls through
+				// to the corner release below, or raises nothing off a corner.
 				a.clickShop(origin)
 				a.syncViewerLayout()
 			case onFrame:

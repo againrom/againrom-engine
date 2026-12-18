@@ -101,3 +101,14 @@ func missionPackShown(app *ui.App) bool {
 	_, _, err := app.HeadlessPackCellPoint(0)
 	return err == nil || !strings.Contains(err.Error(), "draws no pack bar")
 }
+
+// missionDollDoubleClick sends one click and its matching second click on the
+// map screen's doll pixel, through the one double-click detector.
+func missionDollDoubleClick(t testing.TB, app *ui.App, x, y int) {
+	t.Helper()
+	for _, edge := range []string{"press", "release", "press", "release"} {
+		if err := app.HeadlessPointer(edge, x, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

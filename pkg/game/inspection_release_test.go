@@ -206,18 +206,13 @@ func TestReleaseInspectionLivePanels(t *testing.T) {
 			t.Fatal(err)
 		}
 		n := len(live.pending)
-		if err := a.HeadlessPointer("press", x, y); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.HeadlessPointer("release", x, y); err != nil {
-			t.Fatal(err)
-		}
+		missionDollDoubleClick(t, a, x, y)
 		// Requests are drained by the next production frame's world advance.
 		if err := a.HeadlessPointer("hover", x, y); err != nil {
 			t.Fatal(err)
 		}
 		if len(live.pending) != n+1 || live.pending[n].Entity != sim.EntityID(selected) || live.pending[n].Kind != sim.KindUnequip {
-			t.Fatalf("after hover %+v doll click queued %+v, want selected%d unequip", ref, live.pending[n:], selected)
+			t.Fatalf("after hover %+v doll double click queued %+v, want selected%d unequip", ref, live.pending[n:], selected)
 		}
 	}
 	t.Logf("paused pointer matrix kept hash=%016x; non-owned live equipment/damage refreshed; selected fallback=%d", before, selected)

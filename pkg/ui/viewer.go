@@ -1031,11 +1031,11 @@ type Viewer struct {
 	invUnequipRequest int
 
 	// invDollUnequipRequest is the THIRD one-shot request (1005, "the
-	// interactive doll"), TakeInventoryDollUnequip's own value, raised by
-	// EITHER of the doll's two new gestures — a tap on a slot that never
-	// crossed TapSlop, or a drag lifted off the doll and released into the
-	// pack — command.go's own two writers for the one field, each holding
-	// the same INDEX PLUS ONE encoding invUnequipRequest already does.
+	// interactive doll"), TakeInventoryDollUnequip's own value, raised by a
+	// double click on a doll slot or by a drag lifted off the doll and
+	// released into the pack or back on its slot — command.go's own writers
+	// for the one field, each holding the same INDEX PLUS ONE encoding
+	// invUnequipRequest already does.
 	invDollUnequipRequest int
 
 	// dollSuppressOwner/dollSuppressSlot/dollSuppressPic/dollSuppressMask are

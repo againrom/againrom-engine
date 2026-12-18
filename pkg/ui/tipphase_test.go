@@ -263,8 +263,12 @@ func TestShopMerchantReleaseCancelsHeldItem(t *testing.T) {
 		t.Fatal("unheld merchant click mutated model")
 	}
 	clickAt(a, now, shopDragDollPoint)
+	if len(town.clicked) != 0 {
+		t.Fatal("single doll click raised a take-off")
+	}
+	clickAt(a, now.Add(100*time.Millisecond), shopDragDollPoint)
 	if len(town.clicked) != 1 {
-		t.Fatal("merchant control swallowed following doll action")
+		t.Fatal("merchant control swallowed following doll take-off")
 	}
 }
 

@@ -48,17 +48,13 @@ func newSackFeetRig(t *testing.T, mission int) sackFeetRig {
 		if err != nil {
 			continue
 		}
-		for _, edge := range []string{"press", "release"} {
-			if err := app.HeadlessPointer(edge, x, y); err != nil {
-				t.Fatal(err)
-			}
-		}
+		missionDollDoubleClick(t, app, x, y)
 		if err := stepConsumableApp(app); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if n := sackFeetCarried(r.live.world, r.hero, true); n < 2 {
-		t.Fatalf("normal doll taps produced %d carried item units, want at least two", n)
+		t.Fatalf("normal doll double clicks produced %d carried item units, want at least two", n)
 	}
 	return r
 }

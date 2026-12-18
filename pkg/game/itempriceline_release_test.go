@@ -170,18 +170,14 @@ func TestReleaseItemInformationHasNoPriceLine(t *testing.T) {
 		t.Fatal("no worn armour with a positive price could be taken off")
 	}
 
-	// A press on a worn slot takes the item off into the pack; the next
+	// A double click on a worn slot takes the item off into the pack; the next
 	// frames run the command. Its pack cell describes it without a price line.
 	taken := worn[takeoff]
 	x, y, err = app.HeadlessDollSlotPoint(takeoff + 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, edge := range []string{"press", "release"} {
-		if err := app.HeadlessPointer(edge, x, y); err != nil {
-			t.Fatal(err)
-		}
-	}
+	missionDollDoubleClick(t, app, x, y)
 	cell := -1
 	for step := 0; step < 6 && cell < 0; step++ {
 		if err := app.HeadlessStep(); err != nil {

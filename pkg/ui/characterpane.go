@@ -394,19 +394,13 @@ func characterPaneFigureRect(pane image.Rectangle) image.Rectangle {
 	return image.Rect(o.X, o.Y, o.X+160, o.Y+240).Intersect(pane)
 }
 
-// WHERE A CORNER AND THE FIGURE SHARE A PIXEL, THE GESTURE DECIDES — there is
-// no geometric exclusion between the two (`DIV-308`).
+// WHERE A CORNER AND THE FIGURE SHARE A PIXEL, THE CORNER ANSWERS A SINGLE
+// CLICK AND THE FIGURE A DOUBLE CLICK OR A DRAG (`TOWN-349`, `TOWN-350`).
 //
 // Corner controls overlap the figure at the top and bottom. A single left
 // click on an overlapping pixel is the corner in the original and nothing
-// else.
-//
-// This build reaches both from one button, so it splits them by gesture and
-// keeps the original's answer for the single click: a press and release on an
-// overlapping pixel runs the CORNER, and a press that travels past TapSlop
-// arms the FIGURE's own drag (command.go's corner arm). The cost is that a
-// tap-to-unequip on a marked slot under rect B or rect C now flips that corner
-// instead; the drag remains, and this build's tap-to-unequip is its own
-// gesture rather than a decoded one. Nothing here excludes a pixel from the
-// slot map, so the shop's and the mission's doll descriptions answer over the whole crop
-// exactly as they did before this story.
+// else. This build's mission hero screen takes a worn item off on the second
+// press of a double click and on a drag (command.go), so the corner and the
+// figure no longer split one single click. Nothing here excludes a pixel from
+// the slot map, so the shop's and the mission's doll descriptions answer over
+// the whole crop.

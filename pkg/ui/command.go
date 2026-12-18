@@ -1060,16 +1060,25 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// and all six sit on a surface the map must never see a press through, so
 	// this arm swallows the gesture whether or not a corner acts on it.
 	//
-	// A CORNER AND THE FIGURE ARE SEPARATED BY GESTURE, NOT BY GEOMETRY
-	// (`DIV-308`, characterpane.go's own note). Rect B and rect C stand inside
-	// the painted figure crop; in the original a single left click there is
-	// the corner and the slot map answers other messages entirely. So a press
-	// and release runs the corner, and a press over a pixel the slot map also
-	// marks FALLS THROUGH to the inventory below, where the same press arms
-	// the figure's own drag. Once that drag is in flight dragActive skips this
-	// arm outright, which is the held-item rule below.
+	// A CORNER ANSWERS A SINGLE CLICK; THE FIGURE ANSWERS A DOUBLE CLICK AND A
+	// DRAG (`TOWN-349`, `TOWN-350`, `DIV-308`). A second press on a marked
+	// slot raises the one take-off request before any corner latch, so neither
+	// the second press nor its release presses the corner again. A single click
+	// on a marked slot outside a corner raises nothing; a press over a shared
+	// pixel still falls through to the inventory for the figure's drag.
 	//
 	// TOWN-348, DIV-315
+	if !v.dragActive && in.PrimaryPressed && in.PrimaryDouble {
+		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
+			v.invDollUnequipRequest = slot + 1
+			v.paneCornerGrab = false
+			v.dragCandKind = dragNone
+			v.dragActive = false
+			v.dragIcon = nil
+			v.invEquipTap = false
+			return nil, false
+		}
+	}
 	if in.PrimaryReleased && v.dragActive {
 		// A drag that armed from an overlapping pixel ends in the inventory's
 		// own drop resolution below, and this latch must not survive it.
@@ -1098,9 +1107,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			if _, onSlot := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); !onSlot {
 				return nil, false
 			}
-			// The pixel is both a corner and a marked equipment slot. Only a
-			// drag off it can be the slot's own gesture, so the press goes on
-			// to the inventory; the release above has already been taken.
+			// The pixel is both a corner and a marked equipment slot. A single
+			// click is the corner; only a drag off it can be the slot's own
+			// gesture, so the press goes on to the inventory.
 		} else if in.PrimaryReleased {
 			v.paneCornerGrab = false
 		}
@@ -1180,25 +1189,15 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 
 		if in.PrimaryReleased {
-			// A RELEASE BACK ON THE DRAG CANDIDATE'S OWN ORIGIN CELL IS NEVER A DRAG
-			// (round-2 adversarial review, fifth pass, counterexamples E and F —
-			// the shop's own dest == origin tremor guard, app.go:1677, restated for
-			// the mission map). TapSlop is a 4-pixel Manhattan threshold accumulated
-			// over the whole press, held against a 48-pixel pack cell (invCellSize)
-			// or a doll slot of any size: a hand's own tremor crosses it while the
-			// gesture never leaves the cell or slot it began on. Judging such a
-			// release by v.dragActive alone — which the tremor already set true —
-			// ran it through the doll-box/ground-drop resolution below, and neither
-			// of that resolution's two arms matches a release still inside its own
-			// origin, losing the gesture outright: a double-click's matching second
-			// press lost the equip (counterexample E), and a plain tap-to-unequip
-			// lost the unequip (counterexample F, pre-existing on master, undisclosed
-			// until this pass). originSame asks the question once, ahead of the
-			// switch below, for both origins, so the ordinary tap resolution runs
-			// whenever the release names the same cell or slot the press did, whether
-			// or not TapSlop was crossed getting there — exactly the cases
-			// v.dragCandKind's own two non-drag arms below already handled for a
-			// press that never crossed TapSlop at all.
+			// A RELEASE BACK ON THE DRAG CANDIDATE'S OWN ORIGIN CELL IS A TREMOR OR
+			// DRAG RETURN, not a drag to another surface. TapSlop is a 4-pixel
+			// Manhattan threshold accumulated over the whole press, held against a
+			// 48-pixel pack cell (invCellSize) or a doll slot of any size: a hand's
+			// own tremor crosses it while the gesture never leaves the cell or slot
+			// it began on. originSame asks the question once, ahead of the switch
+			// below, for both origins: a double-click's pack cell equips, and a
+			// doll slot's armed drag returning to that slot unequips. A single
+			// click on a doll slot was the old tap-to-unequip and raises nothing.
 			originSame := false
 			switch v.dragCandKind {
 			case dragFromPack:
@@ -1224,7 +1223,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			switch {
 			case originSame && v.dragCandKind == dragFromPack && v.invEquipTap:
 				v.packCellTap(v.dragCandIdx)
-			case originSame && v.dragCandKind == dragFromDoll:
+			case originSame && v.dragCandKind == dragFromDoll && v.dragActive:
 				v.invDollUnequipRequest = v.dragCandIdx + 1
 			case v.dragActive:
 				// THE DRAG MACHINE'S RELEASE (1005 spec): a pack origin released
