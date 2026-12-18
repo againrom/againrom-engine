@@ -84,8 +84,8 @@ type editRow struct {
 	// testMission is the kind of mission row the test mod plays the map under;
 	// a guest mission is refused by a campaign that has no guest missions.
 	testMission string
-	// testNoteWord is the word added to the line a test play answers when the
-	// map declares no party and the party window stays off; "": none.
+	// testNoteWord is the word added to the line a test play answers about
+	// the party the game holds; "": none.
 	testNoteWord string
 	// overrides are the rows of a unit's override section; nil: no section.
 	overrides *overrideSet
@@ -292,8 +292,9 @@ var editRows = map[alm.Format]*editRow{
 		},
 		scriptRefusal: "editor.map.secondscript",
 		centre:        0x80,
-		// A one-map start builds owners without a hero (R2-ENGINE-2157).
-		testNoteWord: "editor.testplay.noparty",
+		// The second game's npc.reg holds no npc record (R2-ENGINE-247):
+		// the party window offers the hero alone.
+		testNoteWord: "editor.testplay.nocompanions",
 		// Only health and maximum health of the record replace the
 		// definition's values (R2-ENGINE-2153).
 		overrides: secondOverrides,
@@ -345,6 +346,7 @@ var editRows = map[alm.Format]*editRow{
 		testMission: mod.MissionReplace,
 		seams: []reflect.Type{
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionErrorSave](), reflect.TypeFor[ui.InspectionTestPlay](),
+			reflect.TypeFor[ui.InspectionTestPlayParty](), reflect.TypeFor[ui.InspectionTestPlayDeclared](), reflect.TypeFor[ui.InspectionTestPlayGate](),
 			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),
 			reflect.TypeFor[ui.InspectionNewRecords](), reflect.TypeFor[ui.InspectionBrush](),
 			reflect.TypeFor[ui.InspectionBrushFill](), reflect.TypeFor[ui.InspectionBrushIcons](), reflect.TypeFor[ui.InspectionDropZones](),

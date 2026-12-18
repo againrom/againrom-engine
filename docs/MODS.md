@@ -4108,8 +4108,14 @@ in is not played; the report shows. The editor stays open, and nothing the
 author saved changes. The map may lie in any folder, the game folder
 included: F5 refuses only when the test folder is or contains the opened
 map's folder, or is, contains or lies inside the selected mod folder. A
-missing or failed game program is named on the message line. The second game
-has no test play.
+missing or failed game program is named on the message line.
+
+On the second game F5 opens the same window with the hero card alone: the
+game's character registry holds no companion record, so there are no companion
+cards, and the status line says the game holds no companion list. The test
+mission is a replacing mission carrying the chosen party; the hero kind is
+passed as `-hero`, and campaign problems of the chosen party are warnings, not
+a refusal.
 
 On the first game F5 first opens one window that asks who plays the map. It
 holds six cards in a row: the hero, then the

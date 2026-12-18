@@ -2858,7 +2858,7 @@
 "editor.err.tp.partynone" = "Test play: nobody is chosen to play the map"
 "editor.testplay.opened" = "Test play: %s opens mission %d"
 "editor.testplay.warn" = "Warning: %s"
-"editor.testplay.noparty" = "No party is declared: no record field marks a hero, and what writes the party's drop list is Unknown."
+"editor.testplay.nocompanions" = "This game holds no companion list: the party window offers the hero alone."
 "editor.err.noinstall" = "no install is open"
 "editor.err.tp.noguest" = "the campaign has no won mission whose town grants a companion, so no guest mission can be declared"
 "editor.err.tp.noprofiledir" = "no player profile directory"

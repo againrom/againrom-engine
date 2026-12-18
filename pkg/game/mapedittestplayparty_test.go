@@ -322,7 +322,4 @@ func TestTestPlayPartyAndThePackageRoute(t *testing.T) {
 	if s.TestPlayCards(0) == nil {
 		t.Fatal("a mission that declares its party offers the party window")
 	}
-	if (secondCampaignRules{}).testPlayParty() != nil {
-		t.Fatal("the second game offers a party")
-	}
 }

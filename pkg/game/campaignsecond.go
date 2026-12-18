@@ -332,6 +332,8 @@ func (secondCampaignRules) ownsGame(g base.Game) error {
 
 func (secondCampaignRules) censusRefusal() error { return nil }
 
+// testPlayParty: the second game's npc.reg holds no npc record (R2-ENGINE-247),
+// so its party window offers the hero alone.
 func (secondCampaignRules) testPlayParty() []testPlayCompanion { return nil }
 
 // loadCampaign: the second game states no scenario registry.

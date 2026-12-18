@@ -913,6 +913,10 @@ func (p editorPackageSpec) mission(b []byte, pages map[string][]byte, place mod.
 		if len(m.Party) != 0 {
 			m.Guest, m.Chapter, m.Carry = 0, 0, ""
 		}
+	} else if len(p.Party) != 0 {
+		// A replacing mission takes the party the game builds beside the
+		// replaced mission; the second game's test play writes it this way.
+		m.Party = mod.CloneMission(mod.Mission{Party: p.Party}).Party
 	}
 	m.AutoGetMission, m.MainParty = p.AutoGetMission, p.MainParty
 	m.Report, m.ReportPlace, m.RouteColor = p.Report, p.ReportPlace, p.RouteColor

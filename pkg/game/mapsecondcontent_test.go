@@ -3,13 +3,17 @@ package game
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -141,20 +145,97 @@ func TestSecondItemSuitsBelongToTheDataRow(t *testing.T) {
 	}
 }
 
-// A test play on a second-game map answers a line that names the Unknown of
-// its party; a first-game map's line is the plain one.
-func TestSecondTestPlayLineNamesTheUnknownParty(t *testing.T) {
+// A test play on a second-game map answers a line that says the game holds
+// no companion list and offers the party window; a first-game map's line is
+// the plain one.
+func TestSecondTestPlayLineNamesTheMissingCompanionList(t *testing.T) {
 	_, host, _ := secondBrushHost(t)
 	line := host.testPlayLine("allods2.exe", 7)
-	if !strings.Contains(line, host.inspector.word("editor.testplay.noparty")) || !strings.Contains(line, "7") {
+	if !strings.Contains(line, host.inspector.word("editor.testplay.nocompanions")) || !strings.Contains(line, "7") {
 		t.Fatalf("the second game's line is %q", line)
 	}
-	if _, ok := ui.Seam[ui.InspectionTestPlayParty](host); ok {
-		t.Fatal("the second game offers the party window")
+	if _, ok := ui.Seam[ui.InspectionTestPlayParty](host); !ok {
+		t.Fatal("the second game offers no party window")
 	}
 	first := openNewHost(t, "new/32x32")
 	if plain := first.testPlayLine("allods.exe", 7); plain != fmt.Sprintf(first.inspector.word("editor.testplay.opened"), "allods.exe", 7) {
 		t.Fatalf("the first game's line is %q", plain)
+	}
+}
+
+// F5 on a second-game map opens the party window with the hero card alone,
+// since the game's npc.reg holds no npc record (R2-ENGINE-247). The chosen
+// hero is written into the replacing test mission with its party, and the
+// campaign check warns of what the test copy cannot admit instead of
+// refusing the test play.
+func TestSecondMapTestPlayOffersTheHeroChoice(t *testing.T) {
+	x, dir, _ := secondProject(t)
+	started := &[][]string{}
+	profile := t.TempDir()
+	game := filepath.Join(t.TempDir(), "allods2.exe")
+	if err := os.WriteFile(game, []byte("program"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	x.archives.Root = t.TempDir()
+	x.SetTestPlay(TestPlayHost{
+		Profile: func() (RuntimeProfile, error) {
+			return ResolveRuntimeProfile(filepath.Join(profile, "saves"), "", "", x.archives.Root)
+		},
+		Game: game,
+		Start: func(program string, args []string) error {
+			*started = append(*started, append([]string{program}, args...))
+			return nil
+		},
+	})
+	e := x.Editor()
+	e.Layout(1280, 800)
+	if err := e.Open(filepath.Join(dir, "map1.alm")); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Key("testplay"); err != nil {
+		t.Fatal(err)
+	}
+	if !e.TestPartyOpen() {
+		t.Fatalf("F5 on a second-game map asked no party window: %q", e.Message())
+	}
+	cards := s.TestPlayCards(herokind.MaleFighter.Index())
+	if len(cards) != 1 || !cards[0].Hero {
+		t.Fatalf("the party window offers %d cards, want the hero alone", len(cards))
+	}
+	line, err := s.TestPlayParty(herokind.MaleFighter.Index(), []ui.TestPlayMember{tpm(true, false, false, false)})
+	if err != nil {
+		t.Fatalf("test play with the chosen hero: %v", err)
+	}
+	if len(*started) != 1 {
+		t.Fatalf("Start launched %q", *started)
+	}
+	args := (*started)[0]
+	if at := slices.Index(args, "-hero"); at < 0 || at+1 >= len(args) || args[at+1] != herokind.MaleFighter.Word() {
+		t.Fatalf("launch %q lacks the chosen hero", args)
+	}
+	folder := filepath.Join(profile, TestPlayModID, "ambush")
+	src, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(mod.MissionsFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := mod.ParseMissions("ambush", mod.MissionsFile, src, nil, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return m.Number == 5 })
+	if at < 0 {
+		t.Fatalf("the test mod declares no mission 5: %+v", d.Missions)
+	}
+	if m := d.Missions[at]; m.Kind != mod.MissionReplace || !strings.HasSuffix(m.Map, "map1.alm") || m.MainParty ||
+		len(m.Party) != 1 || !m.Party[0].Hero {
+		t.Fatalf("the test mod declares %+v", m)
+	}
+	if !strings.Contains(line, x.word("editor.testplay.nocompanions")) {
+		t.Fatalf("the started line %q lacks the companion note", line)
 	}
 }
 

@@ -101,7 +101,8 @@ type campaignService interface {
 	// mission, over campaign c and the install's maps.
 	missionNumbers(c Campaign, fsys *vfs.FS) campaignset.Numbers
 	// testPlayParty are the companions the party window before a test play
-	// offers beside the hero, in the window's order.
+	// offers beside the hero, in the window's order; nil for a game whose
+	// registry holds no companion list, when the window offers the hero alone.
 	testPlayParty() []testPlayCompanion
 	// eventTags is how the game's event text tag bodies are read.
 	eventTags() eventTags
