@@ -3761,7 +3761,7 @@
 "editor.dolls.err.full" = "Every face from 64 to 127 of %s holds a doll."
 "editor.doll.err.size" = "The picture is %dx%d; a doll's picture is %dx%d."
 "editor.mod.structures" = "Structures"
-"editor.structures.help" = "The structure classes your mod adds: a picture of whole 32-pixel cells, an optional destroyed picture and info picture, a footprint, a health and whether the cursor shows the info window. A map places a class from the Structures palette once the mod is saved."
+"editor.structures.help" = "The Structures page edits data/structures.toml, the mod's own building classes. Add a building from a PNG picture in Add a structure class, or place an other-game class from the palette on a map; the class then appears in the map editor's Structures palette. Example: add a stone tower from a PNG of whole 32-pixel cells."
 "editor.structures.empty" = "The mod has no structure classes yet. Type the path of a PNG in Add a structure class."
 "editor.structures.add" = "Add a structure class (file path)"
 "editor.structures.add.help" = "The path of a PNG whose width and height are whole cells of 32 pixels, at most 8 by 8. Adds a class with a key made from the file's name, a footprint of the picture's cells and health 100; rename and change it below."

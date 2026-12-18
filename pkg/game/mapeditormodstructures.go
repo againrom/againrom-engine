@@ -84,7 +84,7 @@ func (s *mapInspectionEdits) structuresFields() []ui.InspectionField {
 	add := workspaceText(structuresAddKey, x.word("editor.structures.add"), "")
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.structures.add.help")
-	out := []ui.InspectionField{add}
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.structures.help")), add}
 	if f, ok := s.objectImportField(); ok {
 		out = append(out, f)
 	}
