@@ -125,6 +125,7 @@ func (s *mapInspectionEdits) structureRowFields(key string, r mod.Structure) []u
 	}
 	out := []ui.InspectionField{name, x.pageLine(ui.NoteNone, key+"size", "", fmt.Sprintf(x.word("editor.structures.size"), r.Width, r.Rows())),
 		number("height", r.Height), number("health", r.Health), hover}
+	out = append(out, s.structureCard(key, r))
 	for _, p := range structurePictures {
 		have, bytes := r.Picture, r.PictureBytes
 		switch p.page {
@@ -148,11 +149,37 @@ func (s *mapInspectionEdits) structureRowFields(key string, r mod.Structure) []u
 		pick.Pick = []string{"png"}
 		pick.Meaning = x.word("editor.structures." + p.page + ".help")
 		out = append(out, x.dataLine(key+p.page+".file", have, is), pick)
-		if look := structureLook(bytes); look != nil {
+		if look := structureLook(bytes); look != nil && p.page == "info" {
 			out = append(out, ui.InspectionField{Key: key + p.page + ".look", ReadOnly: true, Picture: look})
 		}
 	}
 	return out
+}
+
+// structureCard is the one row that shows a class's picture and its ruin
+// picture side by side: each card holds its picture with its caption and
+// replace line, or, when the picture is missing, a box that says so and
+// imports on a press. The pick fields and file lines stay behind it as the
+// import path and the file names.
+func (s *mapInspectionEdits) structureCard(key string, r mod.Structure) ui.InspectionField {
+	x := s.inspector
+	card := ui.InspectionField{Key: key + "card", ReadOnly: true, Covers: []string{key + "picture.file", key + "destroyed.file"}}
+	for _, c := range []struct {
+		page, have string
+		look       []byte
+	}{{"picture", r.Picture, r.PictureBytes}, {"destroyed", r.Destroyed, r.DestroyedBytes}} {
+		slot := ui.InspectionSlot{Key: key + c.page, Caption: x.word("editor.structures." + c.page), Empty: x.word("editor.structures." + c.page + ".none")}
+		if c.page == "destroyed" {
+			slot.Empty = x.word("editor.structures.destroyed.empty")
+		}
+		if c.have != "" {
+			slot.Caption = fmt.Sprintf(x.word("editor.structures.file.is"), slot.Caption, path.Base(c.have))
+			slot.Action = x.word("editor.structures.replace")
+		}
+		slot.Picture = structureLook(c.look)
+		card.Slots = append(card.Slots, slot)
+	}
+	return card
 }
 
 // structureLook is the picture of b to show, nil when b is none or unreadable.

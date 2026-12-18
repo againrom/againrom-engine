@@ -186,6 +186,15 @@ type InspectionTableRow struct {
 	Key   string
 }
 
+// InspectionSlot is one picture card of a field's Slots: the picture, or
+// none, the caption under it, the Action line a filled card shows under the
+// caption, the text of an empty card, and the key of the field a press
+// on it runs.
+type InspectionSlot struct {
+	Picture                     *image.RGBA
+	Caption, Action, Empty, Key string
+}
+
 // InspectionField is one control or derived read-only block of a record.
 type InspectionField struct {
 	// Note marks a read-only text field as a note of that kind: the window
@@ -258,6 +267,13 @@ type InspectionField struct {
 	// Picture, on a read-only field, is drawn under its lines: the face a
 	// dialogue shows for a unit's speaker.
 	Picture *image.RGBA
+	// Slots, on a read-only field of W, stand side by side as one row of
+	// picture cards, each with its caption; a slot with no picture is a
+	// framed box with its Empty text. A press on a slot asks the host file
+	// of the field its Key names, which the page then shows no row
+	// for, as it shows none for the fields Covers names.
+	Slots  []InspectionSlot `json:"-"`
+	Covers []string         `json:"-"`
 	// Pick, on a text field of W, is the extensions of the host file a press
 	// or Enter asks for; the field takes the chosen path as its value.
 	Pick []string `json:",omitempty"`

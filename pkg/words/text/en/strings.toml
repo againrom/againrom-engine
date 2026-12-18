@@ -3806,6 +3806,8 @@
 "editor.structures.info.new" = "New info picture (file path; empty removes it)"
 "editor.structures.info.help" = "The path of a PNG of at most 160x240 pixels that the info window shows."
 "editor.structures.file.is" = "%s: %s"
+"editor.structures.destroyed.empty" = "No ruin picture - add one"
+"editor.structures.replace" = "Replace"
 "editor.structures.remove" = "Remove this structure class"
 "editor.structures.remove.help" = "Takes the class and its pictures out of the mod. A map that places it is asked first."
 "editor.structures.removeask" = "Remove %s? These maps place it or a class after it, whose number the removal changes: %s"

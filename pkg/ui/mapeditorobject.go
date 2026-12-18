@@ -347,6 +347,15 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	o.rowField = map[int]int{}
 	o.rowField2 = map[int]int{}
 	paired := map[int]bool{}
+	covered := map[string]bool{}
+	for _, f := range o.fields {
+		for _, k := range f.Covers {
+			covered[k] = true
+		}
+		for _, sl := range f.Slots {
+			covered[sl.Key] = true
+		}
+	}
 	pairOf := map[int]int{}
 	for i, f := range o.fields {
 		if f.Pair == "" {
@@ -437,7 +446,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if fields != nil && !slices.ContainsFunc(fields, func(current InspectionField) bool { return current.Key == f.Key }) {
 			return -1
 		}
-		if hiddenField(r, f) || f.Grid || f.Book != nil || f.WorldMap != nil || paired[i] {
+		if hiddenField(r, f) || f.Grid || f.Book != nil || f.WorldMap != nil || paired[i] || covered[f.Key] {
 			return -1
 		}
 		if f.ReadOnly && f.Note != NoteNone && w.notes.lines > 0 {
@@ -502,6 +511,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			}
 			if f.Picture != nil {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
+			}
+			if len(f.Slots) > 0 {
+				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Slots: f.Slots, Lines: slotCardLines}), append(*links, 0)
 			}
 			if w.action != nil && len(s.Rows) > body {
 				e.modRowButtons(&s.Rows[body], body, f.Key)

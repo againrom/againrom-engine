@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
 )
 
@@ -167,4 +168,16 @@ func (e *MapEditor) modCarryDrop(s popupSpec, d popupDrop, c popupCarry, to int)
 		return "0"
 	}
 	_ = e.modAction(f.Key, fmt.Sprintf("%s %s %s", d.Word, place(c.from, c.index), place(d.To, to)))
+}
+
+// slotCardLines is the height, in rows, of a row of picture cards: the
+// picture frame, then the caption and the action line under it.
+const slotCardLines = 8
+
+// modSlotPick asks the host file of the field a card's key names, as the
+// field's own press does, so an empty card imports and a filled one replaces.
+func (e *MapEditor) modSlotPick(key string) {
+	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && len(f.Pick) > 0 }); i >= 0 {
+		e.askPathQuestion(e.modPickQuestion(e.obj.fields[i]))
+	}
 }

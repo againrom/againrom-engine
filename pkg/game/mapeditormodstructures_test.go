@@ -323,3 +323,24 @@ func TestOtherGameClassTakesAModdersRuin(t *testing.T) {
 		t.Fatalf("the class has %d frames, err %v; want 4 cells of the picture and 4 of the ruin", len(c.Frames), err)
 	}
 }
+
+// A class's picture and ruin stand as one pair of cards; a missing ruin is an
+// empty card that imports, a given one a card that replaces.
+func TestStructuresPageShowsPictureAndRuinAsOnePair(t *testing.T) {
+	x, s, _ := structuresPage(t)
+	source, _ := assetFile(t, "watchtower.png", assetPNG(t, 32, 64, color.RGBA{R: 60, G: 120, B: 180, A: 255}))
+	pageStep(t, s, ui.ModStructuresScope, structuresAddKey, source)
+	card := pageField(t, s, ui.ModStructuresScope, "structure.3.card")
+	if len(card.Slots) != 2 || card.Slots[0].Picture == nil || card.Slots[1].Picture != nil || card.Slots[1].Key != "structure.3.destroyed" || card.Slots[1].Empty != x.word("editor.structures.destroyed.empty") || card.Slots[1].Action != "" {
+		t.Fatalf("the pair without a ruin: %+v", card.Slots)
+	}
+	if pick := pageField(t, s, ui.ModStructuresScope, card.Slots[1].Key); len(pick.Pick) != 1 || pick.Pick[0] != "png" {
+		t.Fatalf("the empty slot imports through %+v", pick)
+	}
+	ruin, _ := assetFile(t, "ruin.png", assetPNG(t, 32, 64, color.RGBA{R: 200, G: 70, B: 40, A: 255}))
+	pageStep(t, s, ui.ModStructuresScope, "structure.3.destroyed", ruin)
+	card = pageField(t, s, ui.ModStructuresScope, "structure.3.card")
+	if card.Slots[1].Picture == nil || card.Slots[1].Action != x.word("editor.structures.replace") || card.Slots[0].Action != x.word("editor.structures.replace") {
+		t.Fatalf("the pair with a ruin: %+v", card.Slots)
+	}
+}

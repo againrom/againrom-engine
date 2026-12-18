@@ -102,6 +102,8 @@ type popupRow struct {
 	// Portrait is a picture drawn in the label's column under the label,
 	// fitted to the control's height.
 	Portrait *image.RGBA
+	// Slots are picture cards standing side by side across the row.
+	Slots []InspectionSlot
 	// PortraitTip is the hover line the portrait shows, empty for none.
 	PortraitTip string
 	// Span is how many rows after a card row its card holds. Struck marks a
@@ -608,6 +610,7 @@ type popupRowRect struct {
 	Tag, Tag2                      image.Rectangle
 	Button                         image.Rectangle   // the first row button; empty otherwise
 	Buttons                        []image.Rectangle // every row button, left to right
+	Slots                          []image.Rectangle // every picture card of a row of cards
 	Off                            []bool            // the row's Disabled buttons
 	// Grip is a card row's drag handle and Card the card's whole box.
 	Grip, Card image.Rectangle
@@ -1116,7 +1119,7 @@ func (f popupFlow) rowHeight(row popupRow, i, pitch int) int {
 // pictureRow is a read-only row that holds a picture in its label column, or
 // holds a place, and takes Lines rows of height for it.
 func pictureRow(row popupRow) bool {
-	return row.Kind == popupText && (row.Portrait != nil || row.Hold != holdNone) && row.Lines > 0
+	return row.Kind == popupText && (row.Portrait != nil || len(row.Slots) > 0 || row.Hold != holdNone) && row.Lines > 0
 }
 
 // multilineView is what a multi-line row shows in control: its text wrapped
@@ -2053,6 +2056,9 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 			for k := range rr.Buttons {
 				rr.Buttons[k] = rr.Buttons[k].Intersect(l.RowsViewport)
 			}
+			for _, b := range slotBoxes(rr.Rect, len(s.Body.Rows[rr.Index].Slots), pitch) {
+				rr.Slots = append(rr.Slots, b.Outer.Intersect(l.RowsViewport))
+			}
 		}
 		visible = append(visible, rr)
 	}
@@ -2247,6 +2253,7 @@ const (
 	popupTitle                    // the title bar: a drag moves the popup
 	popupClose                    // the close button
 	popupRowLine                  // a row's label or value
+	popupRowSlot                  // one picture card of a row of cards
 	popupTabPage
 	popupRowHelp     // a row's (?) mark: its help, never its action
 	popupRowControl  // a row's control
@@ -2309,6 +2316,11 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 	}
 	// The row drawn last stands on top, as a row placed on a held card.
 	for _, r := range slices.Backward(l.Rows) {
+		for k, b := range r.Slots {
+			if p.In(b) {
+				return popupRowSlot, r.Index*popupSlotMax + k
+			}
+		}
 		switch {
 		case p.In(r.Help):
 			return popupRowHelp, r.Index
@@ -2672,7 +2684,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		if row.Edit != nil {
 			drawEditRow(dst, body, row, rr.Control, ink, value)
 			drawPair()
-			drawRowPictures(dst, body, l, rr, row)
+			drawRowPictures(dst, body, l, rr, row, ink.Label)
 			for k, b := range rr.Buttons {
 				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerOK && pointer.In(b)})
 			}
@@ -2720,7 +2732,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		default:
 			bodyText(rr.Control, editorClip(body, row.Value, rr.Control.Dx()-2), value)
 		}
-		drawRowPictures(dst, body, l, rr, row)
+		drawRowPictures(dst, body, l, rr, row, ink.Label)
 		for k, b := range rr.Buttons {
 			if row.Kind == popupDirection || row.Kind == popupStrip {
 				break
@@ -2994,12 +3006,61 @@ func rowPortraitBox(rr popupRowRect) image.Rectangle {
 
 // drawRowPictures draws a row's portrait and icons at rowPictureBoxes, each
 // by the editor's picture element.
-func drawRowPictures(dst *image.RGBA, body *text.Font, l popupLayout, rr popupRowRect, row popupRow) {
+func drawRowPictures(dst *image.RGBA, body *text.Font, l popupLayout, rr popupRowRect, row popupRow, label color.RGBA) {
+	if len(row.Slots) > 0 {
+		pitch := fontHeight(body, 15) + popupRowExtra
+		for k, box := range slotBoxes(rr.Rect, len(row.Slots), pitch) {
+			s := row.Slots[k]
+			clip := dst.SubImage(box.Outer.Intersect(l.Rect).Intersect(dst.Bounds())).(*image.RGBA)
+			drawFrame(dst, panelFrame(box.Frame, editorPanel, editorGold))
+			if s.Picture != nil {
+				drawEditorPicture(dst, editorPicture{Pic: s.Picture, Box: box.Frame.Inset(2), Clip: l.Rect, Fit: pictureCentre})
+			} else if body != nil {
+				lines := editorTextLines(body, s.Empty, box.Frame.Dx()-8)
+				y := box.Frame.Min.Y + (box.Frame.Dy()-len(lines)*pitch)/2
+				for _, line := range lines {
+					body.Draw(clip, line, box.Frame.Min.X+4, y+popupRowExtra/2, editorPaper)
+					y += pitch
+				}
+			}
+			if body != nil {
+				body.Draw(clip, editorClip(body, s.Caption, box.Outer.Dx()-4), box.Outer.Min.X+popupTextInset, box.Caption.Min.Y+popupRowExtra/2, label)
+				body.Draw(clip, editorClip(body, s.Action, box.Outer.Dx()-4), box.Outer.Min.X+popupTextInset, box.Caption.Min.Y+pitch+popupRowExtra/2, editorGold)
+			}
+		}
+		return
+	}
 	portrait, icons := rowPictureBoxes(body, rr, row)
 	drawEditorPicture(dst, editorPicture{Pic: row.Portrait, Box: portrait, Clip: l.Rect})
 	for k, box := range icons {
 		drawEditorPicture(dst, editorPicture{Pic: row.Icons[k], Box: box, Clip: rr.Control.Intersect(l.Rect)})
 	}
+}
+
+// popupSlotMax is the most picture cards a row holds: a press on card k of
+// row i is the part popupRowSlot with the number i*popupSlotMax+k.
+const popupSlotMax = 4
+
+// slotBox is where one picture card of a row stands: the whole card, the
+// frame of its picture or empty text, and its caption lines under the frame.
+type slotBox struct{ Outer, Frame, Caption image.Rectangle }
+
+// slotBoxes lay n picture cards across row r, side by side, each a frame
+// over a caption line and an action line of the given pitch.
+func slotBoxes(r image.Rectangle, n, pitch int) []slotBox {
+	if n <= 0 {
+		return nil
+	}
+	gap := 2 * popupPad
+	w := (r.Dx() - 4 - (n-1)*gap) / n
+	out := make([]slotBox, n)
+	for k := range out {
+		x := r.Min.X + 2 + k*(w+gap)
+		out[k].Outer = image.Rect(x, r.Min.Y+1, x+w, r.Max.Y-1)
+		out[k].Frame = image.Rect(x, r.Min.Y+1, x+w, r.Max.Y-1-2*pitch)
+		out[k].Caption = image.Rect(x, out[k].Frame.Max.Y+2, x+w, r.Max.Y-1)
+	}
+	return out
 }
 
 // headLines are the lines a flat column head s takes in a column width

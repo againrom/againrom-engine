@@ -3803,6 +3803,8 @@
 "editor.structures.info.new" = "Новая картинка инфо-окна (путь к файлу; пусто убирает)"
 "editor.structures.info.help" = "Путь к PNG не больше 160x240 пикселей, который показывает инфо-окно."
 "editor.structures.file.is" = "%s: %s"
+"editor.structures.destroyed.empty" = "Нет картинки руин — добавить"
+"editor.structures.replace" = "Заменить"
 "editor.structures.remove" = "Удалить этот класс постройки"
 "editor.structures.remove.help" = "Убирает класс и его картинки из мода. Если карта ставит его, сначала будет вопрос."
 "editor.structures.removeask" = "Удалить %s? Эти карты ставят его или класс после него, номер которого удаление меняет: %s"

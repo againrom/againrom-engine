@@ -1460,6 +1460,12 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		e.modGridPress(n)
 		return true
 	}
+	if part == popupRowSlot {
+		if row, k := n/popupSlotMax, n%popupSlotMax; row < len(s.Rows) && k < len(s.Rows[row].Slots) {
+			e.modSlotPick(s.Rows[row].Slots[k].Key)
+		}
+		return true
+	}
 	if part == popupListBar {
 		return true
 	}
