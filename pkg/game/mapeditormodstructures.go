@@ -137,7 +137,14 @@ func (s *mapInspectionEdits) structureRowFields(key string, r mod.Structure) []u
 		if have != "" {
 			is = fmt.Sprintf(x.word("editor.structures.file.is"), x.word("editor.structures."+p.page), have)
 		}
-		pick := workspaceText(key+p.page, x.word("editor.structures."+p.page+".new"), "")
+		pickWord := ".new"
+		if p.page == "destroyed" {
+			pickWord = ".replace"
+			if have == "" {
+				pickWord = ".add"
+			}
+		}
+		pick := workspaceText(key+p.page, x.word("editor.structures."+p.page+pickWord), "")
 		pick.Pick = []string{"png"}
 		pick.Meaning = x.word("editor.structures." + p.page + ".help")
 		out = append(out, x.dataLine(key+p.page+".file", have, is), pick)

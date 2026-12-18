@@ -37,8 +37,11 @@ type StructureClass struct {
 	ID            int32
 	Name, Picture string
 	Portrait      *image.RGBA
-	Selection     image.Rectangle
-	SelectionSet  bool
+	// SpritePortrait marks a Portrait cut from the class's own map picture; palettes show
+	// the class's frames as the map draws them instead.
+	SpritePortrait bool
+	Selection      image.Rectangle
+	SelectionSet   bool
 	// PreviewFrame is sheet frame 0 for an unknown variable layout's grid.
 	// Class 37's frame-to-patch mapping is open (structure-art R-1), so its
 	// thumbnail leaves Frames nil and supplies no guessed map layout.

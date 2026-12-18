@@ -599,7 +599,7 @@ func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, va
 		if c := x.structures.Classes[value]; c != nil {
 			_, inTable := mapload.StructureMaxHealth(x.table, byte(value))
 			palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
-			if key == "kind-grid" && (structureGridMapPalettes[palette] || c.Picture == sharedStructurePicture || c.Portrait == nil) {
+			if key == "kind-grid" && (structureGridMapPalettes[palette] || c.Picture == sharedStructurePicture || c.Portrait == nil || c.SpritePortrait) {
 				if pic := structureGridPicture(x.structures, value, c); pic != nil {
 					return pic
 				}
@@ -644,7 +644,7 @@ func (s *mapInspectionEdits) otherStructurePreview(set *terrain.StructureSet, id
 	art, _ := s.otherGameArt()
 	_, inTable := mapload.StructureMaxHealth(art.table, byte(id))
 	palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
-	if !structureGridMapPalettes[palette] && c.Picture != sharedStructurePicture && c.Portrait != nil {
+	if !structureGridMapPalettes[palette] && c.Picture != sharedStructurePicture && c.Portrait != nil && !c.SpritePortrait {
 		return c.Portrait
 	}
 	return structureGridPicture(set, int64(id), c)

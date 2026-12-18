@@ -296,3 +296,30 @@ func otherStructureTable() []byte {
 	d.Rows[synth.DataBinBuildings] = rows
 	return synth.Archive([]synth.File{{Path: "data/data.bin", Data: d.Bytes()}})
 }
+
+// A class taken from the other game keeps the values the modder did not set,
+// and a ruin picture the modder adds to a class that has none is built into
+// the class with its ruin frames.
+func TestOtherGameClassTakesAModdersRuin(t *testing.T) {
+	x, s, _ := structuresPage(t)
+	x.statics = &terrain.StaticSet{}
+	root := otherGameRoot(t, 1, color.RGBA{R: 0x80, B: 0x80, A: 0xff})
+	x.testPlay.Installs = func() []string { return []string{root} }
+	pageStep(t, s, "package", secondGamePickKey, "")
+	pageStep(t, s, ui.ModStructuresScope, structureImportKey, strconv.Itoa(otherStructureID))
+	pageStep(t, s, ui.ModStructuresScope, "structure.3.destroyed", "")
+	if f := pageField(t, s, ui.ModStructuresScope, "structure.3.destroyed"); f.Label != x.word("editor.structures.destroyed.add") {
+		t.Fatalf("the empty ruin slot is labelled %q", f.Label)
+	}
+	ruinSource, _ := assetFile(t, "ruin.png", assetPNG(t, 64, 64, color.RGBA{R: 200, G: 70, B: 40, A: 255}))
+	pageStep(t, s, ui.ModStructuresScope, "structure.3.destroyed", ruinSource)
+	r := structuresDraft(t, s).Structures[3]
+	if r.Origin != otherStructureOrigin(otherStructureID) || r.Health != otherStructureHealth || r.Destroyed != "assets/structures/windmill-ruin.png" {
+		t.Fatalf("the row %+v", r)
+	}
+	r.PictureBytes, r.DestroyedBytes = s.workspace.Project.Files[r.Picture], s.workspace.Project.Files[r.Destroyed]
+	c, err := modStructureClass(300, r, r.Name)
+	if err != nil || len(c.Frames) != 8 {
+		t.Fatalf("the class has %d frames, err %v; want 4 cells of the picture and 4 of the ruin", len(c.Frames), err)
+	}
+}

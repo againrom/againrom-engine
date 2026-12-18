@@ -260,3 +260,21 @@ func TestModStructureClassSurvivesSAVRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestModStructureWithoutInfoPictureShowsItsOwnSprite(t *testing.T) {
+	ink := color.RGBA{R: 200, G: 30, B: 30, A: 255}
+	c, err := modStructureClass(300, mod.Structure{Key: "own", Width: 2, Height: 2, FullHeight: 2, PictureBytes: assetPNG(t, 64, 64, ink)}, "Own")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.Portrait
+	if p == nil || p.Bounds().Dx() != 160 || p.Bounds().Dy() != 240 {
+		t.Fatalf("portrait = %v, want a 160x240 picture", p)
+	}
+	if got := p.RGBAAt(80, 120); got != ink {
+		t.Fatalf("centre pixel %v, want the sprite ink %v", got, ink)
+	}
+	if got := p.RGBAAt(2, 2); got.A != 0 {
+		t.Fatalf("corner %v, want see-through", got)
+	}
+}

@@ -162,8 +162,38 @@ func modStructureClass(id int32, s mod.Structure, name string) (*terrain.Structu
 		rgba := image.NewRGBA(image.Rect(0, 0, info.Bounds().Dx(), info.Bounds().Dy()))
 		draw.Draw(rgba, rgba.Bounds(), info, info.Bounds().Min, draw.Src)
 		c.Portrait = rgba
+	} else {
+		c.Portrait = modStructureOwnPortrait(images[0])
+		c.SpritePortrait = true
 	}
 	return c, nil
+}
+
+// modStructureOwnPortrait is the info window picture of a class that states no
+// info_picture: its own map picture, scaled to fit the 160x240 figure pane by
+// nearest pixel and centred on a see-through canvas, so the pane shows the
+// building and not its fallback.
+func modStructureOwnPortrait(img image.Image) *image.RGBA {
+	out := image.NewRGBA(image.Rect(0, 0, mod.MaxInfoWidth, mod.MaxInfoHeight))
+	b := img.Bounds()
+	if b.Empty() {
+		return out
+	}
+	w, h := b.Dx(), b.Dy()
+	dw, dh := w, h
+	if k := min(mod.MaxInfoWidth/w, mod.MaxInfoHeight/h); k >= 1 {
+		dw, dh = w*k, h*k
+	} else {
+		f := min(float64(mod.MaxInfoWidth)/float64(w), float64(mod.MaxInfoHeight)/float64(h))
+		dw, dh = max(1, int(float64(w)*f)), max(1, int(float64(h)*f))
+	}
+	x0, y0 := (mod.MaxInfoWidth-dw)/2, (mod.MaxInfoHeight-dh)/2
+	for y := 0; y < dh; y++ {
+		for x := 0; x < dw; x++ {
+			out.Set(x0+x, y0+y, img.At(b.Min.X+x*w/dw, b.Min.Y+y*h/dh))
+		}
+	}
+	return out
 }
 
 // cutCellSheets cuts each image into cols x rows frames of one cell, row by
