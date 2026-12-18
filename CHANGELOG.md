@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] A structure whose owner is not among the map's players is now a warning in the map editor's check and no longer stops the save; the original only logs "Building without owner" and loads the map.
+- [BASE] A mission point you place on the world map now has a full dotted road from the town or the last mission, joining the map's roads at the nearest crossing; before, the road to a new point showed a single dot.
 - [BASE] In the map editor you can drag any edge or corner of the open map to grow or shrink it by one cell per cell of drag; the opposite edge stays, and the new outline and size show while dragging.
 
 ## 0.174.0

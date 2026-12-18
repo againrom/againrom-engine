@@ -30,7 +30,7 @@ func observeTravel(s *townScreen) travelObserved {
 // so that the next tick arrives. A second Enter changes nothing more.
 func TestWorldMapEnterDoesWhatAMissedClickDoes(t *testing.T) {
 	const frames = 12
-	home, anchor := image.Pt(320, 240), image.Pt(0, 0)
+	home, anchor := image.Pt(320, 240), image.Pt(280, 210)
 	miss := image.Pt(2, 2)
 	probe := crossScreen(frames, home, anchor)
 	if _, ok := ui.WorldMapCardAt(probe.WorldMapView(), miss); ok {

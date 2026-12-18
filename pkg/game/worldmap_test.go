@@ -205,11 +205,20 @@ func TestWorldMapRouteFallsBackWhenEndpointIsNotANodeOrMaskIsMissing(t *testing.
 	g := buildWorldMapNodeGraph(mask)
 
 	// DIV-129: the destination is not itself a node pixel. No shipped
-	// registry MapPoint exercises this, and the fallback is a straight
-	// sampled line.
-	got := worldMapRoute(g, image.Pt(0, 0), image.Pt(20, 0), 4)
-	if want := []image.Point{{0, 0}, {4, 0}, {8, 0}, {12, 0}, {16, 0}, {20, 0}}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("off-node route = %v, want the sampled-line fallback %v", got, want)
+	// registry MapPoint exercises this: the road runs the corridor to the
+	// nearest node, then straight to the point, a pixel at a time.
+	got := worldMapRoute(g, image.Pt(0, 0), image.Pt(10, 3), worldMapFallbackStep)
+	want := []image.Point{}
+	for x := 0; x <= 10; x++ {
+		want = append(want, image.Pt(x, 0))
+	}
+	want = append(want, image.Pt(10, 1), image.Pt(10, 2), image.Pt(10, 3))
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("off-node route = %v, want corridor then straight leg %v", got, want)
+	}
+	// A short road still shows more than one dot at the ui's stride.
+	if n := len(worldMapRoute(g, image.Pt(0, 0), image.Pt(60, 0), worldMapFallbackStep)); n < 61 {
+		t.Fatalf("a 60 pixel road has %d points, want a pixel each", n)
 	}
 
 	fallback := worldMapRoute(nil, image.Pt(0, 0), image.Pt(20, 0), 10)

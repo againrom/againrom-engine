@@ -65,7 +65,7 @@ func waitsForTheCross(t *testing.T, s *townScreen, route []image.Point, home ima
 // TOWN-530 requires two paints beyond the loaded sheet's frame count.
 func TestWorldMapArrivalWaitsForTheCrossAnimationToPassItsEnd(t *testing.T) {
 	const frames = 6
-	home, anchor := image.Pt(320, 240), image.Pt(320, 160)
+	home, anchor := image.Pt(320, 240), image.Pt(320, 216)
 	s := crossScreen(frames, home, anchor)
 	clickScroll(s, 0)
 	started := s.WorldMapView()
@@ -82,7 +82,7 @@ func TestWorldMapArrivalWaitsForTheCrossAnimationToPassItsEnd(t *testing.T) {
 func TestWorldMapCrossAnimationContinuesAcrossScrolls(t *testing.T) {
 	const frames = 8
 	home := image.Pt(320, 240)
-	s := crossScreen(frames, home, image.Pt(320, 160), image.Pt(400, 240))
+	s := crossScreen(frames, home, image.Pt(320, 216), image.Pt(352, 240))
 	for i := 0; i < 3; i++ {
 		s.WorldMapTick()
 	}
@@ -130,7 +130,7 @@ func TestWorldMapArrivalPassesAnExactRouteEnd(t *testing.T) {
 // frame on screen is the sheet's held last frame until the next tick (TOWN-530).
 func TestWorldMapMissedClickSkipsTheCrossAnimationToo(t *testing.T) {
 	const frames = 12
-	home, anchor := image.Pt(320, 240), image.Pt(0, 0)
+	home, anchor := image.Pt(320, 240), image.Pt(280, 210)
 	miss := image.Pt(2, 2)
 	for _, tc := range []struct {
 		name     string

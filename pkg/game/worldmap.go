@@ -19,11 +19,11 @@ import (
 var globalMapRegistry = scenarioPrefix + "globalmap.reg"
 
 const (
-	// worldMapFallbackStep spaces the DIV-129 straight-line fallback used
-	// when the node graph cannot route an endpoint. The graph route itself
-	// is the concatenation of `PathMap.bmp` corridor pixels and needs no
-	// sampling (`TOWN-119`, High).
-	worldMapFallbackStep = 10
+	// worldMapFallbackStep spaces the DIV-129 straight legs of a route whose
+	// endpoint is off the graph: one pixel, as the graph route itself is the
+	// concatenation of `PathMap.bmp` corridor pixels (`TOWN-119`, High), so
+	// the road's dot stride draws the same dots on both.
+	worldMapFallbackStep = 1
 	// worldMapRouteReveal is how many route coordinates one paint reveals
 	// (`TOWN-120`, High).
 	worldMapRouteReveal = 8
@@ -737,10 +737,12 @@ func (t *townScreen) worldMapMissionAction(mission int) ui.TownAction {
 
 // worldMapRoute builds the travel route the way the original does: the node
 // graph's least-accumulated-length chain, expanded to its own corridor
-// pixels (`TOWN-119`, High). When the graph is absent, or either endpoint is
-// not itself a graph node, or the two endpoints have no connecting chain, it
-// falls back to a straight sampled line (DIV-129, authored: no shipped
-// registry `MapPoint` exercises this path).
+// pixels (`TOWN-119`, High). An endpoint that is not itself a graph node (a
+// mod's point) joins the graph at its nearest node by a straight leg, and the
+// chain runs between the two joining nodes (DIV-129, DIV-6667, authored: no
+// shipped registry `MapPoint` exercises this path). With no graph, no chain,
+// or a chain that detours past three times the straight way, the road is the
+// straight line.
 func worldMapRoute(graph *worldMapNodeGraph, start, end image.Point, step int) []image.Point {
 	if step < 1 {
 		step = 1
@@ -748,7 +750,38 @@ func worldMapRoute(graph *worldMapNodeGraph, start, end image.Point, step int) [
 	if route, ok := graph.Route(start, end); ok {
 		return route
 	}
-	return sampledLine(start, end, step)
+	straight := sampledLine(start, end, step)
+	if graph == nil {
+		return straight
+	}
+	a, b := graph.nearestNode(start), graph.nearestNode(end)
+	chain, ok := graph.Route(a, b)
+	if !ok {
+		return straight
+	}
+	out := sampledLine(start, a, step)
+	for _, leg := range [][]image.Point{chain, sampledLine(b, end, step)} {
+		if len(leg) > 0 && leg[0] == out[len(out)-1] {
+			leg = leg[1:]
+		}
+		out = append(out, leg...)
+	}
+	if len(out) > 3*len(straight)+40 {
+		return straight
+	}
+	return out
+}
+
+// nearestNode is the graph node at the least squared distance from p, the
+// first in scan order on a tie; p itself when it is a node.
+func (g *worldMapNodeGraph) nearestNode(p image.Point) image.Point {
+	best, dist := p, -1
+	for _, n := range g.nodes {
+		if d := n.Sub(p); dist < 0 || d.X*d.X+d.Y*d.Y < dist {
+			best, dist = n, d.X*d.X+d.Y*d.Y
+		}
+	}
+	return best
 }
 
 func sampledLine(start, end image.Point, step int) []image.Point {
