@@ -1144,8 +1144,8 @@ func (s *mapInspectionEdits) placementError(view *alm.Map, feet recordFeet, k ma
 
 // checkItem refuses an item code the installed item-name table does not
 // name (DIV-3134), or on the second game's tables a code that resolves to no
-// Data.bin item row (R2-ENGINE-1513, R2-ASSET-319). An item a mod adds is not
-// consulted.
+// Data.bin item row (R2-ENGINE-1513, R2-ASSET-319). With a mod open, a pair the mod's items layer
+// allows is named too (modItemPair).
 func (x *MapInspector) checkItem(code int64) error {
 	t := x.table
 	if t == nil {
@@ -1155,6 +1155,9 @@ func (x *MapInspector) checkItem(code int64) error {
 		return nil
 	}
 	if code > 0 && code <= math.MaxUint16 && itemRowsOf(t, uint16(code)).Resolves(t) {
+		return nil
+	}
+	if code > 0 && code <= math.MaxUint16 && x.modItemPair(data.ItemCode(code)) {
 		return nil
 	}
 	return wordErr("editor.err.noitem", code)

@@ -660,6 +660,9 @@ var recordCatalogRows = []choiceCatalog{
 				emit(int64(code), mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList}))
 			}
 		}
+		for _, code := range x.modPairCodes() {
+			emit(int64(code), data.ComposedItemName(code, x.table.Shapes, x.table.Materials, x.table.Weapons, x.table.Shields, x.table.Armors))
+		}
 	}, built: func(x *MapInspector, rows []ui.InspectionChoice) { x.itemGroups = x.itemChoiceGroups(rows) }},
 	{cache: "spell", rows: func(x *MapInspector, emit func(int64, string)) {
 		emit(0, x.inspectionUTF8(x.word("editor.param.nospell")))
