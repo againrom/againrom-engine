@@ -166,6 +166,10 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 		add(a, a.List != nil || a.Step != nil)
 	case popList:
 		out = e.listAreas()
+	case popServer:
+		if s, ok := e.serverSpec(); ok {
+			add(e.pagedArea(popServer, s, layoutPopup(s, e.font, e.bodyFont())))
+		}
 	}
 	return out
 }

@@ -445,6 +445,7 @@ type MapEditor struct {
 	lastSeed                    uint32 // the seed the last whole-map command took
 	panels                      editorPanels
 	kept                        map[string]image.Point // the size each keeping list window was dragged to, by window name; outside editorChrome, so a cancelled window does not take it back
+	catalogMods                 catalogModList         // the mods the Map window's Mods block lists, read when the window opens
 	props                       propertyView           // the object window's plain or technical view
 	tree                        editorTree
 	search                      barSearch

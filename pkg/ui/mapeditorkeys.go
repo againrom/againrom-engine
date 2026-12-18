@@ -470,6 +470,8 @@ func (e *MapEditor) keyEscape(string) error {
 		e.cancelPopup()
 	case e.treeTyping():
 		e.tree.search, e.tree.typing = "", false
+	case e.serverShown() && !e.catalog && e.message == "":
+		e.closeServer()
 	case e.report.open && e.message == "":
 		e.cancelPopup(popList)
 	case e.message != "":
@@ -578,6 +580,11 @@ func (e *MapEditor) keyEnter(string) error {
 		return e.saveAs(strings.TrimSpace(e.prompt.path))
 	case promptOpen:
 		return e.Open(strings.TrimSpace(e.prompt.path))
+	case promptOpenAny:
+		path := strings.TrimSpace(e.prompt.path)
+		e.dropPrompt()
+		e.openChosenPath(path)
+		return nil
 	case promptVariableLabel:
 		return e.labelVariablePrompt()
 	case promptMapsFolder:

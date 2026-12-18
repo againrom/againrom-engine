@@ -79,26 +79,21 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 		line.Column = 1
 		return append(out, line)
 	}
-	entries, err := mod.Scan(mods)
+	rows, err := x.openableMods(mods)
 	if err != nil {
 		line := x.pageLine(ui.NoteWarning, "start.err", modsGroup, err.Error())
 		line.Column = 1
 		return append(out, line)
 	}
-	if len(entries) == 0 {
+	if len(rows) == 0 {
 		line := x.pageLine(ui.NoteInfo, "start.empty", modsGroup, x.word("editor.mod.start.empty"))
 		line.Column = 1
 		return append(out, line)
 	}
-	for i, e := range entries {
+	for i, r := range rows {
+		e := r.entry
 		rowKey := "start.mod." + strconv.Itoa(i)
-		label := e.Folder
-		if e.Manifest.Title != "" && e.Manifest.Title != e.Folder {
-			label = e.Manifest.Title + " (" + e.Folder + ")"
-		}
-		if strings.HasSuffix(namefold.Host(e.Dir), mod.PackedExt) {
-			label += " (" + x.word("editor.mod.packedtarget") + ")"
-		}
+		label := r.label
 		lines := []ui.InspectionLine{{Text: x.inspectionUTF8(label)}}
 		if issue := x.startEntryIssue(e); issue != "" {
 			lines = append(lines, ui.InspectionLine{Text: x.inspectionUTF8(issue)})
@@ -121,6 +116,55 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 			Column:    1,
 			Group:     modsGroup,
 		})
+	}
+	return out
+}
+
+// openModRow is one mod the mods folder holds: the entry the editor opens
+// and the label the mod window's start screen and the Map window's Mods block
+// show.
+type openModRow struct {
+	entry mod.Entry
+	label string
+}
+
+// openableMods lists the mods of the mods folder under mods, each with its
+// label: the one builder of the mods the mod window's start screen lists and
+// of the mods the Map window's Mods block offers.
+func (x *MapInspector) openableMods(mods string) ([]openModRow, error) {
+	entries, err := mod.Scan(mods)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]openModRow, len(entries))
+	for i, e := range entries {
+		label := e.Folder
+		if e.Manifest.Title != "" && e.Manifest.Title != e.Folder {
+			label = e.Manifest.Title + " (" + e.Folder + ")"
+		}
+		if strings.HasSuffix(namefold.Host(e.Dir), mod.PackedExt) {
+			label += " (" + x.word("editor.mod.packedtarget") + ")"
+		}
+		rows[i] = openModRow{entry: e, label: label}
+	}
+	return rows, nil
+}
+
+// OpenMods lists the mods the Map window's Mods block offers: the mods the
+// mod window's start screen lists from the mods folder.
+func (s *mapInspectionEdits) OpenMods() []ui.InspectionMod {
+	x := s.inspector
+	mods := x.modsFolder()
+	if mods == "" {
+		return nil
+	}
+	rows, err := x.openableMods(mods)
+	if err != nil {
+		return nil
+	}
+	out := make([]ui.InspectionMod, len(rows))
+	for i, r := range rows {
+		out[i] = ui.InspectionMod{Label: r.label, Path: r.entry.Dir}
 	}
 	return out
 }

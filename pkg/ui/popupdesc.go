@@ -728,6 +728,7 @@ var treeSearchDesc = embeddedPopupDesc("treesearch")
 var groupsDesc = embeddedPopupDesc("groups")
 var selectionDesc = embeddedPopupDesc("selection")
 var messageDesc = embeddedPopupDesc("message")
+var mcpConnectionDesc = embeddedPopupDesc("mcpconnection")
 
 func embeddedPopupDesc(name string) func() popupDesc {
 	return sync.OnceValue(func() popupDesc {

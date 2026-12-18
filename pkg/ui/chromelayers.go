@@ -62,6 +62,12 @@ func (e *MapEditor) floatingLayers(layers []chromeLayer) ([]chromeLayer, int) {
 	}
 	add(func(pic *image.RGBA) { e.drawSidePanels(pic, panelsFloating) }, nil)
 	add(func(pic *image.RGBA) { e.drawToolbar(pic, true) }, nil)
+	// The MCP server connection window stands under the popups of the map.
+	add(func(pic *image.RGBA) {
+		if s, ok := e.serverSpec(); ok {
+			e.drawWindow(pic, s)
+		}
+	}, nil)
 	for _, id := range e.popupStack() {
 		switch id {
 		case popList:

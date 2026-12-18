@@ -69,22 +69,46 @@ var popupRecords = [popCount]popupRecord{
 	popList:   {key: keyByList, closed: resetSize | resetFit | resetPage},
 	popObject: {key: keyByTitle, closed: resetSize | resetPage},
 	popPrompt: {key: keyByPrompt, opened: resetShift | resetSlack | resetPage, closed: resetShift | resetSlack | resetSize | resetPage},
+	popServer: {key: keyByTitle, closed: resetSize | resetPage},
 }
 
 // openPlace is where a window kind first opens when it states its own place:
-// its top at the editor window's height over Top, centred across. The zero
-// place is the middle of the window.
-type openPlace struct{ Top int }
+// its top at the editor window's height over Top, centred across; Right is
+// the top right corner of the bounds, out of the centre. The zero place is
+// the middle of the window.
+type openPlace struct {
+	Top   int
+	Right bool
+}
 
 // centreCorner is the corner a window of size first opens at: centred across
 // the editor window and, unless place states its top, down it, never above
-// the bounds' top.
+// the bounds' top; Right stands it in the bounds' top right corner instead.
 func (e *MapEditor) centreCorner(size image.Point, place openPlace) image.Point {
+	bounds := e.popupBounds()
+	if place.Right {
+		return image.Pt(max(0, bounds.Max.X-size.X), bounds.Min.Y)
+	}
 	y := (e.window.Y - size.Y) / 2
 	if place.Top > 0 {
 		y = e.window.Y / place.Top
 	}
-	return image.Pt((e.window.X-size.X)/2, max(e.popupBounds().Min.Y, y))
+	return image.Pt((e.window.X-size.X)/2, max(bounds.Min.Y, y))
+}
+
+// cornerStand stands spec s of popup id, while nobody dragged or sized it,
+// in the top right corner of the bounds as its kind states its first place:
+// the MCP server connection window. A dragged window keeps its record.
+func (e *MapEditor) cornerStand(id editorPopupID, s *popupSpec) {
+	p := &e.places[id]
+	if p.slack || p.size != (image.Point{}) || p.placed {
+		p.open = false
+		return
+	}
+	probe := *s
+	probe.At = e.popupBounds().Min
+	s.At = e.centreCorner(layoutPopup(probe, e.font, e.bodyFont()).Rect.Size(), openPlace{Right: true})
+	p.open, p.stood = true, s.At
 }
 
 // keptCorner is popup id's kept corner once it was given one, dragged or
@@ -202,7 +226,7 @@ func (e *MapEditor) floatPlace(id editorPopupID, r image.Rectangle) {
 }
 
 func (e *MapEditor) restoreBarPlaces(places [popCount]popupStanding) {
-	for _, id := range []editorPopupID{popList, popObject, popPrompt} {
+	for _, id := range []editorPopupID{popList, popObject, popPrompt, popServer} {
 		e.places[id] = places[id]
 	}
 	e.places[popList].key = e.windowKey(popList, "")

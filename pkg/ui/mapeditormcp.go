@@ -366,8 +366,59 @@ func (e *MapEditor) SetMCPConnection(line string, details ...MCPDetail) {
 			rows = append(rows, InspectionFinding{Rule: keyListRule, Text: detail.Label + detail.Value})
 			copies = append(copies, detail.Value)
 		}
-		e.openReport(rows, "MCP connection", nil)
-		e.report.copies, e.report.hint = copies, e.word("editor.report.copyhint")
+		e.openServerReport(rows, "MCP connection", copies)
+	}
+}
+
+// serverShown reports that the MCP server connection window stands.
+func (e *MapEditor) serverShown() bool { return e.report.open && e.report.corner }
+
+// serverSpec is the MCP server connection window as data: the window
+// description of the connection panel, its rows with the chosen one marked,
+// the hint of the copy key and the corner the placement store keeps. It
+// opens at the top right of the editor window, out of the centre the Map
+// window takes.
+func (e *MapEditor) serverSpec() (popupSpec, bool) {
+	var none popupSpec
+	if !e.serverShown() {
+		return none, false
+	}
+	sc := &popupScope{Lists: map[string][]popupScope{}}
+	for _, f := range e.report.rows {
+		sc.Lists["rows"] = append(sc.Lists["rows"], popupScope{Values: map[string]string{"text": reportLabel(f)}})
+	}
+	s, _ := mcpConnectionDesc().build(sc, e.word)
+	for i := range s.Rows {
+		s.Rows[i].Focus = i == e.report.sel
+	}
+	s.TitleHelp = e.report.hint
+	if s.TitleHelp == "" && len(s.Rows) > 0 {
+		s.TitleHelp = e.word("editor.report.copyhint")
+	}
+	s.At, s.Bounds = e.keptCorner(popServer), e.popupBounds()
+	e.fitListPopupWidth(popServer, &s)
+	e.slackSpec(popServer, &s)
+	e.placeSpec(popServer, &s)
+	if e.places[popServer].size == (image.Point{}) {
+		e.cornerStand(popServer, &s)
+	}
+	return s, true
+}
+
+// serverPress takes a press on the MCP server connection window: the close
+// button closes the window, and a press on a row chooses it for the copy key.
+func (e *MapEditor) serverPress(p image.Point) {
+	s, ok := e.serverSpec()
+	if !ok {
+		return
+	}
+	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
+	case popupClose:
+		e.closeServer()
+	case popupRowLine, popupRowControl:
+		if n >= 0 && n < len(e.report.rows) {
+			e.report.sel = n
+		}
 	}
 }
 

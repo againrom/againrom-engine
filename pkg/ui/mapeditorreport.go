@@ -112,6 +112,9 @@ type reportState struct {
 	// confirm saves the map with its errors; set while the report is the
 	// question a refused save asked, gone with the report.
 	confirm func() error
+	// corner marks the MCP server connection window: the report stands in
+	// the top right corner of the editor window instead of the list popup.
+	corner bool
 }
 
 func findingKey(kind RecordKind, index int) string { return fmt.Sprintf("%s#%d", kind, index) }
@@ -315,11 +318,11 @@ func (e *MapEditor) reportCopyText(n int) string {
 	return e.report.rows[n].Line()
 }
 
-// keyCopy is Ctrl+C: with a report panel showing it copies the selected row to
-// the text clipboard, unless a group of records is selected; otherwise it
-// copies the map selection.
+// keyCopy is Ctrl+C: with a report panel showing or the MCP server
+// connection window, it copies the selected row to the text clipboard, unless
+// a group of records is selected; otherwise it copies the map selection.
 func (e *MapEditor) keyCopy(key string) error {
-	if e.listKind() != "report" || e.selectionShown() || e.report.sel >= len(e.report.rows) {
+	if (e.listKind() != "report" && !e.serverShown()) || e.selectionShown() || e.report.sel >= len(e.report.rows) {
 		return e.selectionKey(key)
 	}
 	if err := widgetkit.TextClipboard.Write(e.reportCopyText(e.report.sel)); err != nil {

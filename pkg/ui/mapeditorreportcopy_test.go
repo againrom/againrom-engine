@@ -2,7 +2,6 @@ package ui
 
 import (
 	"againrom/pkg/ui/widgetkit"
-	"slices"
 	"testing"
 )
 
@@ -33,6 +32,7 @@ func TestMCPConnectionPanelCopiesTheSelectedRowValue(t *testing.T) {
 		} else {
 			e = NewMapEditor(panelFont(), nil, nil)
 		}
+		e.Layout(1280, 800)
 		e.SetMCPConnection("MCP "+url,
 			MCPDetail{Value: url},
 			MCPDetail{Label: "Bearer token: ", Value: token},
@@ -41,28 +41,33 @@ func TestMCPConnectionPanelCopiesTheSelectedRowValue(t *testing.T) {
 		if !open || len(rows) != 3 || rows[1].Text != "Bearer token: "+token {
 			t.Fatalf("withMap=%v: the connection panel shows %v", withMap, rows)
 		}
+		spec, ok := e.serverSpec()
+		if !ok {
+			t.Fatalf("withMap=%v: the connection window does not show", withMap)
+		}
+		l := layoutPopup(spec, e.font, e.bodyFont())
+		if list, ok := e.listSpec(); ok && l.Rect.Overlaps(layoutPopup(list, e.font, e.bodyFont()).Rect) {
+			t.Fatalf("withMap=%v: the connection window %v covers the Map window", withMap, l.Rect)
+		}
+		// A press on a row chooses it, and Ctrl+C copies the value alone.
 		for i, want := range []string{url, token, file} {
-			e.report.sel = 0
-			for s := 0; s < i; s++ {
-				if err := e.Key("down"); err != nil {
-					t.Fatal(err)
-				}
+			spec, _ = e.serverSpec()
+			l = layoutPopup(spec, e.font, e.bodyFont())
+			if i >= len(l.Rows) {
+				t.Fatalf("withMap=%v: the connection window shows no row %d", withMap, i)
 			}
+			chromeClick(e, center(l.Rows[i].Rect))
 			if e.ReportSelected() != i {
-				t.Fatalf("withMap=%v: arrow keys left row %d selected, want %d", withMap, e.ReportSelected(), i)
+				t.Fatalf("withMap=%v: a press on row %d left row %d selected", withMap, i, e.ReportSelected())
 			}
 			if got := reportCopied(t, e); got != want {
 				t.Fatalf("withMap=%v row %d: the clipboard holds %q, want %q", withMap, i, got, want)
 			}
 		}
-		e.listChoose(1, false)
-		if got := reportCopied(t, e); got != token {
-			t.Fatalf("withMap=%v: after a click the clipboard holds %q, want the token", withMap, got)
-		}
-		spec, _ := e.listSpecBase()
+		spec, _ = e.serverSpec()
 		hint := e.word("editor.report.copyhint")
-		if e.reportDocked() && !slices.Contains(spec.Notes, hint) || !e.reportDocked() && spec.TitleHelp != hint {
-			t.Fatalf("withMap=%v: the panel does not show the copy hint: help %q, notes %v", withMap, spec.TitleHelp, spec.Notes)
+		if spec.TitleHelp != hint || len(spec.Rows) != 3 || !spec.Rows[2].Focus {
+			t.Fatalf("withMap=%v: the panel does not show the copy hint or the chosen row: help %q", withMap, spec.TitleHelp)
 		}
 	}
 }

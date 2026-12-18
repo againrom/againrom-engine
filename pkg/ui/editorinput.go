@@ -113,7 +113,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 	}
 	if e.prompt.open() {
 		switch e.prompt.kind {
-		case promptOpen, promptSave, promptRectangle, promptForestShare, promptSeed, promptNewMode, promptField, promptItemRecipe, promptWorkspace, promptMapsFolder, promptVariableLabel, promptModChoice:
+		case promptOpen, promptOpenAny, promptSave, promptRectangle, promptForestShare, promptSeed, promptNewMode, promptField, promptItemRecipe, promptWorkspace, promptMapsFolder, promptVariableLabel, promptModChoice:
 		default:
 			return nil, p, key
 		}

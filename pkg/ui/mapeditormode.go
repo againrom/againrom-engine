@@ -92,6 +92,9 @@ const (
 	// promptPictureCrop cuts a picture of the wrong size down to the size
 	// its kind takes; crop holds the picture, the frame and the action.
 	promptPictureCrop
+	// promptOpenAny takes the path of a map or a mod, the typed fallback of
+	// the Map window's File... button.
+	promptOpenAny
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -353,10 +356,12 @@ func (e *MapEditor) resetList(int) {
 	e.model, e.modelKey, e.listWheel = nil, "", 0
 }
 
-// enterCatalog shows the catalogue at its first row.
+// enterCatalog shows the catalogue at its first row, and reads the mods the
+// Mods block lists again.
 func (e *MapEditor) enterCatalog() {
 	e.rememberListCancel("catalog")
 	e.catalog = true
+	e.catalogMods.held = false
 	e.resetList(0)
 }
 
@@ -411,6 +416,7 @@ func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []In
 	e.rememberListCancel("report")
 	e.report.open, e.report.rows, e.report.note, e.report.sel = true, rows, note, 0
 	e.report.goals = goals
+	e.report.corner = false
 	e.report.outcome, e.report.hint, e.report.copies = "", "", nil
 	e.report.confirm = nil
 	e.report.flagged = map[string]bool{}
@@ -425,8 +431,10 @@ func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []In
 	}
 }
 
+// closeReport closes the report the list popup shows: the MCP server
+// connection window stands in its own corner until closeServer closes it.
 func (e *MapEditor) closeReport() {
-	if !e.report.open {
+	if !e.report.open || e.report.corner {
 		return
 	}
 	e.report = reportState{}
@@ -435,6 +443,25 @@ func (e *MapEditor) closeReport() {
 	if e.panels.state[panelBottom].Restored {
 		e.relayout()
 	}
+}
+
+// openServerReport shows the MCP server connection window: its rows, the
+// title of the connection panel and the value Ctrl+C copies from each row.
+// The Map window stays as it stands in the middle of the editor window, and
+// the connection window first opens in the top right corner.
+func (e *MapEditor) openServerReport(rows []InspectionFinding, note string, copies []string) {
+	e.report = reportState{open: true, corner: true, rows: rows, note: note, copies: copies, hint: e.word("editor.report.copyhint")}
+	e.popupOpened(popServer)
+}
+
+// closeServer closes the MCP server connection window; the connection line
+// stays in the status strip.
+func (e *MapEditor) closeServer() {
+	if !e.serverShown() {
+		return
+	}
+	e.report = reportState{}
+	e.popupClosed(popServer)
 }
 
 // blocksCanvas reports that the map takes no pointer: the catalogue or a

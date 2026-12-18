@@ -14,6 +14,7 @@ import (
 // and the seed prompt its title from the command (seedTitle).
 var promptWords = map[promptKind]struct{ title, help string }{
 	promptOpen:        {"editor.prompt.open", "editor.prompt.open.help"},
+	promptOpenAny:     {"editor.prompt.openany", "editor.prompt.openany.help"},
 	promptSave:        {"editor.prompt.save", "editor.prompt.save.help"},
 	promptItemRecipe:  {"editor.prompt.recipe", "editor.prompt.recipe.help"},
 	promptRectangle:   {"editor.prompt.newmap", "editor.prompt.newmap.help"},

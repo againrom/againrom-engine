@@ -138,6 +138,64 @@ func (e *MapEditor) OpenModMap(n int) error {
 	return err
 }
 
+// InspectionMod is one mod the editor can open: its label in host text, and
+// the path the open command takes, a mod folder, its mod.toml or a packed
+// mod.
+type InspectionMod struct{ Label, Path string }
+
+// InspectionModList is a host that lists the mods the editor can open: the
+// mods the mod window's start screen offers, read from the mods folder.
+type InspectionModList interface {
+	OpenMods() []InspectionMod
+}
+
+// catalogModList is the mods the Map window's Mods block shows, read from
+// the host when the Map window opens and after a mod command changes the
+// mods folder: the host reads the folder, not every frame.
+type catalogModList struct {
+	held bool
+	rows []InspectionMod
+}
+
+// openMods are the mods the Map window's Mods block offers, none when the
+// host lists none.
+func (e *MapEditor) openMods() []InspectionMod {
+	if !e.catalogMods.held {
+		e.catalogMods = catalogModList{held: true}
+		if host, ok := Seam[InspectionModList](e.modEdits()); ok {
+			e.catalogMods.rows = host.OpenMods()
+		}
+	}
+	return e.catalogMods.rows
+}
+
+// openModRow opens mod n of the Map window's Mods block as the mod window's
+// Open action opens a row of its start screen.
+func (e *MapEditor) openModRow(n int) {
+	mods := e.openMods()
+	if n < 0 || n >= len(mods) {
+		return
+	}
+	e.openMod(mods[n].Path)
+}
+
+// openMod opens the mod at path through the mod window's open command: the
+// mod window stands first, so the command runs with no map open, then the
+// folder-open route takes the path: unsaved changes of an open mod ask the
+// leave question, and the mod's first mission's map opens as it does from the
+// mod window. A refusal shows in the message and leaves the window open.
+func (e *MapEditor) openMod(path string) {
+	e.catalogMods.held = false
+	if !e.modWindow {
+		e.modWindow, e.objectHidden = true, false
+		e.dropObject()
+		e.loadObject()
+	}
+	if err := e.modAction("folder-open", path); err != nil {
+		e.message = err.Error()
+	}
+}
+
 func (e *MapEditor) applyModField() error {
 	o := &e.obj
 	if o.focus < 0 || o.focus >= len(o.fields) {
@@ -304,6 +362,11 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 				break
 			}
 		}
+	}
+	switch key {
+	case "folder", "folder-open", "newmod", "closemod", "unpack", "unpack-replace", "moveold", "remove":
+		// A command that changes the mods folder: the Mods block reads it again.
+		e.catalogMods.held = false
 	}
 	if key == "folder" || key == "folder-open" || key == "newmod" || key == "closemod" || key == "unpack" || key == "unpack-replace" {
 		e.graphMission, e.graphLink, e.graphPicked, e.graphAdd = 0, false, false, false

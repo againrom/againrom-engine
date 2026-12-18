@@ -187,6 +187,63 @@ func (e *MapEditor) askPath(kind pathdialog.Kind) {
 	e.askPathQuestion(e.mapQuestion(kind))
 }
 
+// openAnyQuestion is the Map window's File... button: the system file window
+// lists the ALM maps and the mods, and its answer opens the map or the mod
+// the path names through the one open routes. Where the system has no file
+// window the typed prompt takes the path.
+func (e *MapEditor) openAnyQuestion() pathQuestion {
+	return pathQuestion{
+		Question: pathdialog.Question{
+			Kind:  pathdialog.OpenFile,
+			Title: e.plainWord("editor.openany.title"),
+			Filters: []pathdialog.Filter{
+				{Name: e.plainWord("editor.openany.filter"), Extensions: []string{"alm", "almx", "toml", "res"}},
+				{Name: "All files", Extensions: []string{"*"}},
+			},
+		},
+		start:     func() string { return e.mapStart(pathdialog.OpenFile) },
+		chosen:    func(path string) { e.openChosenPath(path) },
+		cancelled: func() { e.cancelPopup() },
+		fallback:  e.openAnyFallback,
+	}
+}
+
+// askOpenAny is the Map window's File... button: the file window lists the
+// maps and the mods, or the typed prompt takes the path where the system has
+// no file window.
+func (e *MapEditor) askOpenAny() {
+	e.rememberCancel()
+	e.askPathQuestion(e.openAnyQuestion())
+}
+
+// openAnyFallback opens the typed prompt of the Map window's File... where
+// the system file window did not open; the note says why.
+func (e *MapEditor) openAnyFallback(err error) {
+	e.leave(leaveDrag | leaveReport | leavePick)
+	e.openPrompt(editorPrompt{kind: promptOpenAny})
+	// The typed path is the fallback; the note says why the dialog did not
+	// open.
+	switch {
+	case errors.Is(err, pathdialog.ErrUnavailable):
+		e.message = e.plainWord("editor.path.nodialog")
+	case err != nil:
+		e.message = fmt.Sprintf(e.plainWord("editor.path.dialogfailed"), err)
+	}
+}
+
+// openChosenPath opens the path the Map window's File... answered: an ALM
+// map through the map open route, any other path as a mod through the mod
+// window's open command, which takes a mod folder, its mod.toml or a packed
+// mod.
+func (e *MapEditor) openChosenPath(path string) {
+	if ext := namefold.Host(filepath.Ext(path)); ext == ".alm" || ext == ".almx" {
+		e.mapChosen(pathdialog.OpenFile, path)
+		return
+	}
+	e.leave(leaveDrag | leaveReport | leavePick)
+	e.openMod(path)
+}
+
 // askChoice shows choice's window on a worker; PollPathDialog applies the
 // answer. askPathQuestion is its one caller.
 func (e *MapEditor) askChoice(c pathChoice) {

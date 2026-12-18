@@ -40,6 +40,7 @@ const (
 	popToolbar // the toolbar over the map
 	popMapTabs // the strip of the open maps' tabs
 	popLegend
+	popServer // the MCP server connection window
 	popCount
 )
 
@@ -815,40 +816,47 @@ func (e *MapEditor) listKind() string {
 	return ""
 }
 
+// catalogBlocks are the Map window's map blocks in order: the heading word of
+// each, the test that puts a row of the editor's map list under it, and
+// whether a row there is a new map's size. The one block builder adds them.
+var catalogBlocks = []struct {
+	word  string
+	size  bool
+	match func(EditorMap) bool
+}{
+	{word: "editor.picker.new", size: true, match: func(m EditorMap) bool { return ParseMapSource(m.Key).Kind == SourceNew }},
+	{word: "editor.picker.single", match: func(m EditorMap) bool {
+		return ParseMapSource(m.Key).Kind != SourceNew && !m.Multiplayer
+	}},
+	{word: "editor.picker.multi", match: func(m EditorMap) bool {
+		return ParseMapSource(m.Key).Kind != SourceNew && m.Multiplayer
+	}},
+}
+
+// catalogModBase tags a row of the Map window that opens a mod: a row whose
+// maps value is catalogModBase less the mod's place opens that mod. A heading
+// is -1 and a map of the open mod is -(n+2), both above the tag.
+const catalogModBase = -1 << 16
+
+// catalogModTarget is the maps value of the row that opens mod n.
+func catalogModTarget(n int) int { return catalogModBase - n }
+
+// catalogModOf reports the mod a maps value opens.
+func catalogModOf(target int) (int, bool) {
+	if target > catalogModBase {
+		return 0, false
+	}
+	return catalogModBase - target, true
+}
+
 // catalogRows are the map picker's rows: the open mod's maps first, then
-// under three headings the new-map sizes, the single-player maps and the
-// multiplayer maps. The second result maps a row to its map, -1 for a
-// heading and below -1 for a map of the mod.
+// under their headings the new-map sizes, the single-player maps and the
+// multiplayer maps, then under one heading the mods the editor can open. The
+// second result maps a row to its map, -1 for a heading, below -1 for a map
+// of the mod, and catalogModBase or below for a mod.
 func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 	var rows []PickerRow
 	var maps []int
-	const fresh, single, multi = 0, 1, 2
-	group := func(m EditorMap) int {
-		switch {
-		case ParseMapSource(m.Key).Kind == SourceNew:
-			return fresh
-		case m.Multiplayer:
-			return multi
-		}
-		return single
-	}
-	add := func(heading string, g int) {
-		first := true
-		for i, m := range e.maps {
-			if group(m) != g {
-				continue
-			}
-			if first {
-				rows, maps = append(rows, PickerRow{Text: heading}), append(maps, -1)
-				first = false
-			}
-			label := m.Label
-			if g == fresh { // under its heading a new map is its size: "32 x 32"
-				label = strings.Replace(ParseMapSource(m.Key).Path, "x", " x ", 1)
-			}
-			rows, maps = append(rows, PickerRow{Text: "  " + label, Choosable: true}), append(maps, i)
-		}
-	}
 	// With a mod open its maps lead: row n of the mod's list is -(n+1).
 	if list, ok := e.modMapList(); ok {
 		rows, maps = append(rows, PickerRow{Text: e.word("editor.mod.maps")}), append(maps, -1)
@@ -863,9 +871,31 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			}
 		}
 	}
-	add(e.word("editor.picker.new"), fresh)
-	add(e.word("editor.picker.single"), single)
-	add(e.word("editor.picker.multi"), multi)
+	for _, b := range catalogBlocks {
+		first := true
+		for i, m := range e.maps {
+			if !b.match(m) {
+				continue
+			}
+			if first {
+				rows, maps = append(rows, PickerRow{Text: e.word(b.word)}), append(maps, -1)
+				first = false
+			}
+			label := m.Label
+			if b.size { // under its heading a new map is its size: "32 x 32"
+				label = strings.Replace(ParseMapSource(m.Key).Path, "x", " x ", 1)
+			}
+			rows, maps = append(rows, PickerRow{Text: "  " + label, Choosable: true}), append(maps, i)
+		}
+	}
+	// The mods the editor can open: each opens through the mod window's
+	// open command, as a row of its start screen opens its mod.
+	if mods := e.openMods(); len(mods) > 0 {
+		rows, maps = append(rows, PickerRow{Text: e.word("editor.picker.mods")}), append(maps, -1)
+		for n, m := range mods {
+			rows, maps = append(rows, PickerRow{Text: "  " + e.editorHostText(m.Label), Choosable: true}), append(maps, catalogModTarget(n))
+		}
+	}
 	return rows, maps
 }
 
@@ -1334,6 +1364,13 @@ func (e *MapEditor) listChoose(n int, open bool) {
 			return
 		}
 		e.model.Select(n)
+		if mod, ok := catalogModOf(maps[n]); ok {
+			// A row of the Mods block opens its mod at once, through the
+			// mod window's open command, as the Open action of the mod
+			// window's start screen opens a mod.
+			e.openModRow(mod)
+			return
+		}
 		if maps[n] < 0 {
 			// A map of the open mod opens as a tab, through W's list route.
 			if !open {
@@ -1759,6 +1796,8 @@ func (e *MapEditor) movableSpec(id editorPopupID) (popupSpec, bool) {
 		return s, ok
 	case popPrompt:
 		return e.promptSpec()
+	case popServer:
+		return e.serverSpec()
 	case popTree:
 		return e.treeSpec()
 	case popToolbar:
@@ -2291,6 +2330,9 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 		return popList
 	}
 	stack := e.popupStack()
+	if s, ok := e.serverSpec(); ok && p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) {
+		return popServer
+	}
 	for _, id := range slices.Backward(stack[:]) {
 		switch id {
 		case popList:
@@ -2469,7 +2511,7 @@ func (e *MapEditor) chromePointer(in Input, now time.Time) bool {
 // chromeWheel scrolls the popup under the pointer.
 func (e *MapEditor) chromeWheel(target editorPopupID, wheel wheelSource) {
 	switch target {
-	case popLegend, popList, popObject, popMenu, popTree, popPrompt:
+	case popLegend, popList, popObject, popMenu, popTree, popPrompt, popServer:
 		e.scrollWheel(target, wheel)
 	}
 }
@@ -2537,6 +2579,8 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 		}
 	case popObject:
 		e.objectPress(p)
+	case popServer:
+		e.serverPress(p)
 	case popArea:
 		if t, ok := e.areaLabelAt(p); ok {
 			e.selectTrigger(t, false)
@@ -2621,7 +2665,7 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 				if n == 0 {
 					e.catalogOpen()
 				} else {
-					_ = e.Key("open")
+					e.askOpenAny()
 				}
 			} else if e.listKind() == "brush" {
 				if e.forestOn() && n == 0 && len(s.Disabled) > 0 && !s.Disabled[0] {

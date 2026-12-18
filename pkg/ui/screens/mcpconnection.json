@@ -1,0 +1,15 @@
+{
+  "window": "mcpconnection",
+  "title": "editor.mcp.connection",
+  "rows": [
+    {
+      "each": "rows",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "text"
+        }
+      ]
+    }
+  ]
+}
