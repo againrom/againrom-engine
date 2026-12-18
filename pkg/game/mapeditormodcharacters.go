@@ -97,19 +97,119 @@ func (s *mapInspectionEdits) addModDolls(f *ui.InspectionField, dir data.FigureD
 	}
 }
 
-// charactersFields is the Characters page: the mod's characters, then the
-// companion section, whose rows the companions file holds.
+// charactersFields is the Characters page: the mod's characters, each with
+// the companion fields of the character that is a companion.
 func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 	out := s.characterRowFields()
 	if len(out) == 1 && out[0].Key == "error" {
 		return out
 	}
-	comp := s.companionsFields()
+	read, err := s.heldRows(s.workspace.Project, s.characterNames, mod.CharactersFile)
+	if err != nil {
+		return out
+	}
+	rows := read.Characters.Rows
+	groups := s.characterHeadings(rows)
+	comp := s.companionsFieldsUnder(func(j mod.CompanionJoin) string {
+		return s.companionGroup(rows, groups, j)
+	})
 	if len(comp) == 0 {
 		return out
 	}
+	return characterCompanionFields(out, comp)
+}
+
+// characterHeadings are the character rows' headings: the row's own name, a
+// changed game character's target, and a place number where two would read
+// alike.
+func (s *mapInspectionEdits) characterHeadings(rows []mod.CharacterRow) []string {
 	x := s.inspector
-	return append(append(out, x.pageLine(ui.NoteInfo, "companions.head", "", x.word("editor.characters.companions"))), comp...)
+	heads, same := make([]string, len(rows)), map[string]int{}
+	for i, r := range rows {
+		name := r.Name
+		if name == "" {
+			name = fmt.Sprintf(x.word("editor.characters.default"), i+1)
+			if r.Target != "" {
+				name = r.Target
+			}
+		}
+		if r.Target != "" {
+			name = fmt.Sprintf(x.word("editor.characters.changed"), name)
+		}
+		heads[i], same[name] = name, same[name]+1
+	}
+	for i := range heads {
+		if same[heads[i]] > 1 {
+			heads[i] = fmt.Sprintf("%s (%d)", heads[i], i+1)
+		}
+	}
+	return heads
+}
+
+// companionGroup is the character heading a companion join shows under: the
+// row of the character it names, else the game character's own label.
+func (s *mapInspectionEdits) companionGroup(rows []mod.CharacterRow, groups []string, j mod.CompanionJoin) string {
+	x := s.inspector
+	base := x.contextBase().table
+	if base == nil {
+		base = x.table
+	}
+	if base != nil && base.Humans != nil {
+		if name := x.npcRowName(int64(j.Companion)); name != "" {
+			for i, r := range rows {
+				target := r.Target
+				if target == "" {
+					target = r.Row
+				}
+				if target != "" && slices.ContainsFunc(characterRows(base.Humans, target), func(row int) bool {
+					return base.Humans.EntryName(row) == name
+				}) {
+					return groups[i]
+				}
+			}
+		}
+	}
+	return s.characterLabel(j.Companion)
+}
+
+// characterCompanionFields places the companion fields under the character
+// row they belong to, and after the rows no character holds.
+func characterCompanionFields(out, comp []ui.InspectionField) []ui.InspectionField {
+	var order []string
+	groups := map[string][]ui.InspectionField{}
+	var top []ui.InspectionField
+	for _, f := range comp {
+		if f.Group == "" {
+			top = append(top, f)
+			continue
+		}
+		if _, ok := groups[f.Group]; !ok {
+			order = append(order, f.Group)
+		}
+		groups[f.Group] = append(groups[f.Group], f)
+	}
+	for _, g := range order {
+		at := -1
+		for i := range out {
+			if out[i].Group == g {
+				at = i
+			}
+		}
+		if at < 0 {
+			continue
+		}
+		list := groups[g]
+		delete(groups, g)
+		next := make([]ui.InspectionField, 0, len(out)+len(list))
+		next = append(next, out[:at+1]...)
+		next = append(next, list...)
+		next = append(next, out[at+1:]...)
+		out = next
+	}
+	for _, g := range order {
+		out = append(out, groups[g]...)
+	}
+	return append(out, top...)
 }
 
 func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
@@ -136,29 +236,10 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	sets := read.Strings
-	// A row is headed by its name; the place number is added only where two
-	// rows would read alike.
-	heads, same := make([]string, len(rows.Rows)), map[string]int{}
-	for i, r := range rows.Rows {
-		name := r.Name
-		if name == "" {
-			name = fmt.Sprintf(x.word("editor.characters.default"), i+1)
-			if r.Target != "" {
-				name = r.Target
-			}
-		}
-		if r.Target != "" {
-			name = fmt.Sprintf(x.word("editor.characters.changed"), name)
-		}
-		heads[i] = name
-		same[name]++
-	}
+	heads := s.characterHeadings(rows.Rows)
 	for i, r := range rows.Rows {
 		prefix := "character." + strconv.Itoa(i) + "."
 		name := heads[i]
-		if same[name] > 1 {
-			name = fmt.Sprintf("%s (%d)", name, i+1)
-		}
 		start := len(out)
 		if !r.Off {
 			hint := x.word("editor.characters.name.hint")
@@ -198,11 +279,31 @@ func (s *mapInspectionEdits) charactersEdit(key, value string) (*ui.InspectionDo
 	return doc, err
 }
 
-// charactersRows is the Characters page written whole; a name keeps its
-// spaces, as the page's field route gives it.
-var charactersRows = pageRows{kinds: []pageKind{placedKind("character", func(d mod.Data) int { return len(d.Characters.Rows) })},
-	draft: (*mapInspectionEdits).charactersDraft,
-	files: heldFiles(mod.CharactersFile), text: func(s *mapInspectionEdits) rowText { return s.characterNames }, spaces: true}
+// charactersRows is the Characters page written whole: its character rows
+// and the companion rows under them, with a companion join the campaign
+// cannot run refused before a save; a name keeps its spaces, as the page's
+// field route gives it.
+var charactersRows = pageRows{
+	kinds: []pageKind{
+		placedKind("character", func(d mod.Data) int { return len(d.Characters.Rows) }),
+		placedKind("join", func(d mod.Data) int { return len(d.Companions.Joins) }),
+	},
+	draft:  (*mapInspectionEdits).charactersPageDraft,
+	files:  heldFiles(mod.CharactersFile, mod.CompanionsFile),
+	text:   func(s *mapInspectionEdits) rowText { return s.characterNames },
+	spaces: true,
+	save:   "editor.companions.err.save",
+	check:  func(s *mapInspectionEdits, held mod.Data) error { return companionsRows.check(s, held) },
+}
+
+// charactersPageDraft writes one row of the Characters page: a companion
+// row through the companions edit, any other through the character's.
+func (s *mapInspectionEdits) charactersPageDraft(k kindFiles, key, value string) error {
+	if key == companionsAddKey || strings.HasPrefix(key, "join.") {
+		return s.companionsDraft(k, key, value)
+	}
+	return s.charactersDraft(k, key, value)
+}
 
 // charactersDraft is the Characters page's edit of key to value in the
 // draft step k.

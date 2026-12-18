@@ -178,9 +178,10 @@ func (a ModRowAdd) Name() string {
 var modRowPages = []ModRowPage{
 	{ModTerrainScope, "ground.GROUP (each ground the mod adds, by its tile group): name, kind (a choice of land kind), state (a line), remove (an action: remove instead); every ground is given, not only the one the page shows pressed",
 		[]ModRowAdd{{Key: "newground", Help: "a ground from a png or bmp of the computer: its squares become the ground's strips in the first free tile group"}}, ""},
-	{ModCharactersScope, "character.N: name.LANG (every language), face (a choice; 0 keeps the install's), remove (an action: remove instead)",
+	{ModCharactersScope, "character.N: name.LANG (every language), face (a choice; 0 keeps the install's), remove (an action: remove instead); join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines)",
 		[]ModRowAdd{{Key: "new", Help: "a new character from an install one; value is its choice by number or label, as the page's new field lists it (with verbose)"},
-			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"}}, ""},
+			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"},
+			{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
 	{ModAdjustmentsScope, "adjust.KEY.N (adjustment N of mission KEY): character (-1 main hero), the statistics and skills, the gear",
 		nil, ""},
 	{ModItemsScope, "item.KEY (an armour row the mod adds): name.LANG (every language), slot, stand-in, for, shop (choices), defence, absorption, weight, price, sprite (a png, imported), off (an action: switches the row off or on); weapon.KEY: name.LANG, base (a choice), its numbers (empty: the game's), sprite, off; change.N (by its place in the file): item (a choice), defence, absorption, weight, price (empty: the game's), off; material.N: item, tier, material, allow (choices), name.LANG while allowed, sprite; treasure.KEY: name.LANG, price, sprite, off",

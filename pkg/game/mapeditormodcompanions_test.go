@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
+	"againrom/pkg/data"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
@@ -165,4 +168,69 @@ func TestCompanionRowsLiveOnTheCharactersPage(t *testing.T) {
 		}
 	}
 	t.Fatal("the Characters page has no companion section")
+}
+
+// A character that is a companion shows its companion fields under the
+// character, and saving writes the same companions file.
+func TestCompanionFieldsShowUnderTheirCharacter(t *testing.T) {
+	x, s, folder := charactersPage(t, "en")
+	x.flow = newCampaignFlow(Campaign{Chapters: map[int]Chapter{30: {AddHero: []int{22}, InnNPC: []int{22}}}}, mod.MissionData{})
+	addCharacter(t, s, "new")
+	setCharacter(t, s, "character.0.name.en", "Visitor")
+	setCharacter(t, s, companionsAddKey, "")
+	raw := synth.Reg(0x11, []synth.RegNode{{Name: "npc22", Kind: 0x01,
+		Children: []synth.RegNode{{Name: "DataBinID", Kind: 0x02, Int: 101}}}})
+	parsed, err := reg.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := data.LoadNPCCatalog(parsed)
+	x.table.NPC, x.table.NPCCatalog = catalog.Defs, catalog
+	x.npcRows = npcRowCache{}
+	fields := s.WorkspaceFields(ui.ModCharactersScope)
+	group := ""
+	for _, f := range fields {
+		if f.Key == "character.0.remove" {
+			group = f.Group
+		}
+	}
+	if group == "" {
+		t.Fatal("the character has no heading")
+	}
+	joinFields, head := 0, false
+	for _, f := range fields {
+		if !strings.HasPrefix(f.Key, "join.0.") {
+			continue
+		}
+		if f.Group != group {
+			t.Fatalf("companion field %s is in group %q, want the character's %q", f.Key, f.Group, group)
+		}
+		joinFields++
+		head = head || f.Text && f.TextValue == x.word("editor.companions.companion")
+	}
+	if joinFields == 0 || !head {
+		t.Fatalf("the character shows %d companion fields, Companion section %v", joinFields, head)
+	}
+	before := append([]byte(nil), s.workspace.Project.Files[mod.CompanionsFile]...)
+	registry := synth.Reg(kindRoot, []synth.RegNode{
+		{Name: "Mission10", Kind: kindDir, Children: []synth.RegNode{{Name: "AutoGetMission", Kind: kindInt, Int: 20}}},
+		{Name: "Mission20", Kind: kindDir, Children: []synth.RegNode{{Name: "Mercenaries", Kind: kindInt, Int: 1}}},
+		{Name: "Mission30", Kind: kindDir, Children: []synth.RegNode{
+			{Name: "InnMission", Kind: kindIntArray, Ints: []int32{30}},
+			{Name: "InnNPC", Kind: kindIntArray, Ints: []int32{22}},
+			{Name: "ShopMission", Kind: kindInt, Int: 31},
+			{Name: "AddHero", Kind: kindIntArray, Ints: []int32{22}},
+		}},
+		{Name: "Mission31", Kind: kindDir, Children: []synth.RegNode{{Name: "Payment", Kind: kindInt, Int: 700}}},
+		{Name: "Mission40", Kind: kindDir, Children: []synth.RegNode{{Name: "InnMission", Kind: kindIntArray, Ints: []int32{0, 40, 41}}}},
+		{Name: "Mission41", Kind: kindDir, Children: []synth.RegNode{{Name: "Payment", Kind: kindInt, Int: 900}}},
+	})
+	x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return registry, nil })
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(folder, "data", "companions.toml"))
+	if err != nil || string(got) != string(before) {
+		t.Fatalf("save wrote %q, want %q: %v", got, before, err)
+	}
 }

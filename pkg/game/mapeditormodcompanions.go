@@ -114,6 +114,13 @@ func (x *MapInspector) joinChoices(vals []int, cur int, label func(int) string) 
 // companionsFields is W's Companions page: the Add button, then each
 // condition's chapter, companion, tavern conversation and removal.
 func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
+	return s.companionsFieldsUnder(nil)
+}
+
+// companionsFieldsUnder is companionsFields with each condition's fields
+// under its group if groupOf is set, each group headed by a Companion line;
+// nil groupOf keeps each condition under its own name.
+func (s *mapInspectionEdits) companionsFieldsUnder(groupOf func(mod.CompanionJoin) string) []ui.InspectionField {
 	x := s.inspector
 	if !s.modPageHolds() {
 		return nil
@@ -144,9 +151,20 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 		f.Meaning = hint
 		return f
 	}
+	seen := map[string]bool{}
 	for i, j := range held.Companions.Joins {
 		key := "join." + strconv.Itoa(i) + "."
+		group := s.joinName(j)
+		if groupOf != nil {
+			group = groupOf(j)
+		}
 		start := len(out)
+		if groupOf != nil && !seen[group] {
+			seen[group] = true
+			head := x.pageLine(ui.NoteNone, key+"head", group, x.word("editor.companions.companion"))
+			head.Label, head.Meaning = x.word("editor.companions.companion"), x.word("editor.characters.companions")
+			out = append(out, head)
+		}
 		if j.Off {
 			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.companions.isoff")))
 		} else {
@@ -165,7 +183,7 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.companions.remove"), Meaning: x.word("editor.companions.remove.help"), Action: true, Column: 1})
 		for k := start; k < len(out); k++ {
-			out[k].Group = s.joinName(j)
+			out[k].Group = group
 		}
 	}
 	return out
