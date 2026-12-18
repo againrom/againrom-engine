@@ -105,6 +105,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/sim.World.RestoreCurrentCarrierAbsence":                      {"againrom/pkg/game.restoreCurrentCarrierAbsence"},
 	"againrom/pkg/sim.World.SeatScriptGlobals":                                 {"againrom/pkg/game.seatModGlobals"},
 	"againrom/pkg/sim.World.SeatDocumentRegisters":                             {"againrom/pkg/game.seatModDocuments", "againrom/pkg/game.restoreCurrentScriptProgram"},
+	"againrom/pkg/sim.World.SeatMissionDolls":                                  {"againrom/pkg/game.restoreCurrentScriptProgram"},
 	"againrom/pkg/sim.World.SetROM2ScenarioState":                              {"againrom/pkg/game.secondCampaignRules.seatWorld"},
 	"againrom/pkg/sim.World.SetSavedProjectiles":                               {"againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.seedProjectileCounter"},
 	"againrom/pkg/sim.World.SetSavedSpellEffects":                              {"againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.applyOriginalSpellEffects"},

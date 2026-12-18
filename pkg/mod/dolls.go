@@ -23,6 +23,26 @@ var DollPicture = Reference{Kind: "dolls", tables: []string{"doll"}, fields: []s
 // dolls file writes them.
 var DollFigures = []string{"mfighter", "mmage", "ffighter", "fmage"}
 
+// dollFigureStep separates a doll value's figure folder from its face.
+const dollFigureStep = 1000
+
+// DollValue is the number a trigger's change-doll action names a doll by:
+// the figure folder's place in DollFigures, from 1, times 1000, plus the
+// face. 0 is no doll: the unit's own doll.
+func DollValue(figure string, face int32) int32 {
+	return int32(slices.Index(DollFigures, figure)+1)*dollFigureStep + face
+}
+
+// DollOfValue is the figure folder and face doll value v names, false for
+// 0 or a value outside the four folders and the faces 1 to MaxFace.
+func DollOfValue(v int32) (string, int32, bool) {
+	figure, face := v/dollFigureStep, v%dollFigureStep
+	if v <= 0 || figure < 1 || int(figure) > len(DollFigures) || face < 1 || face > MaxFace {
+		return "", 0, false
+	}
+	return DollFigures[figure-1], face, true
+}
+
 // Doll is one record: the bare figure a paper doll starts from, in the figure
 // folder Figure at the face number Face. A character takes it by naming that
 // face, and every worn layer is drawn over it as over an install's doll.

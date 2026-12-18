@@ -41,6 +41,7 @@ const (
 	wpSource    // a choice of where a dialog comes from: a message page or a dialogue file
 	wpDialogue  // the name of a dialogue file, kept in the action's label
 	wpGlobal    // a choice of the mod's global variables and a new one
+	wpDoll      // a choice of the mod's dolls and the reset to the unit's own
 )
 
 // wizParam is one parameter of an item: its kind, its label's word, its
@@ -128,6 +129,7 @@ var presetFields = map[string]wizParam{
 	"relation":       {kind: wpRelation, labelWord: "editor.wizard.p.relation"},
 	"variable":       {kind: wpVariable, labelWord: "editor.wizard.p.variable"},
 	"global":         {kind: wpGlobal, labelWord: "editor.wizard.p.global"},
+	"doll":           {kind: wpDoll, labelWord: "editor.wizard.p.doll"},
 	"register":       {kind: wpNumber, labelWord: "editor.wizard.p.register", def: 1},
 	"entry":          {kind: wpNumber, labelWord: "editor.wizard.p.entry", def: 1},
 	"property":       {kind: wpProperty, labelWord: "editor.wizard.p.property", def: 6},
@@ -636,7 +638,7 @@ func (e *MapEditor) readParams(it wizItem, n InspectionScriptNode, right bool, o
 			out[k] = fmt.Sprintf("%d,%d", v[0], v[1])
 		case wpBox:
 			out[k] = fmt.Sprintf("%d,%d,%d,%d", v[0], v[1], v[2], v[3])
-		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal:
+		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll:
 			out[k] = strconv.FormatInt(int64(int32(v[0])), 10)
 		case wpCommand:
 			if !slices.Contains(e.itemCommands(it), v[0]) {
@@ -786,7 +788,7 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 			out = append(out, fmt.Sprintf("%d,%d", mid.X, mid.Y))
 		case wpBox:
 			out = append(out, fmt.Sprintf("%d,%d,%d,%d", max(0, mid.X-2), max(0, mid.Y-2), mid.X+2, mid.Y+2))
-		case wpVariable, wpItem, wpStructure, wpSpell, wpProperty:
+		case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpDoll:
 			out = append(out, strconv.FormatInt(e.registryChoices(condition, it, len(out)-1, p.def)[0].Value, 10))
 		case wpGlobal:
 			out = append(out, e.firstGlobal(condition, it, len(out)-1))
@@ -951,7 +953,7 @@ func (e *MapEditor) paramField(condition bool, i, k int, value string) Inspectio
 	case wpUnit, wpPlayer, wpGroup, wpMessage, wpRelation, wpSource:
 		f.Value = n
 		f.Choices = e.wizardChoices(p, n)
-	case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpGlobal:
+	case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpGlobal, wpDoll:
 		f.Value = n
 		f.Choices = e.registryChoices(condition, it, k, n)
 	case wpCommand:

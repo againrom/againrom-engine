@@ -111,6 +111,8 @@ var signatureRoleWords = map[string]string{
 	"entry":       "editor.role.entry",
 	"source":      "editor.role.source",
 	"exit":        "editor.role.exit",
+	// The role of the change-doll action's doll.
+	"doll": "editor.role.doll",
 }
 
 // roleWord is the word of a signature role.

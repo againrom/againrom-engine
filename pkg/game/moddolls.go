@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 )
 
 // dollPictureSize is the size of a mod doll's picture: the figure sheets the
@@ -95,4 +96,31 @@ func (f *FrontEnd) setModDolls(d mod.DollData) error {
 // refused unless it is a PNG of the doll's size.
 func decodeDollPreview(b []byte) (*image.RGBA, error) {
 	return decodeFixedPicture(b, dollPictureSize(), wordRef("editor.doll.err.size"))
+}
+
+// withMissionDoll is fig drawn as doll, the value a change-doll action gave
+// its unit for the rest of the mission (DIV-6673): the doll's figure folder
+// and face. fig itself for 0 or a value naming no folder and face. The
+// party record never changes, so the town and the next mission draw the
+// unit's own doll.
+func withMissionDoll(fig figureID, doll int32) figureID {
+	if figure, face, ok := mod.DollOfValue(doll); ok {
+		fig.Dir, fig.Face = data.FigureDir(figure), int(face)
+	}
+	return fig
+}
+
+// missionDoll is the doll a trigger gave unit id, 0 for its own.
+func (mw *mapWorld) missionDoll(id sim.EntityID) int32 {
+	if mw == nil || mw.world == nil {
+		return 0
+	}
+	return mw.world.MissionDollOf(id)
+}
+
+// invFigureID is the inventory doll's figure: the member's own, drawn as the
+// doll a trigger gave it.
+func (mw *mapWorld) invFigureID() figureID {
+	own := figureID{Dir: mw.invParty.figureDir, Face: mw.invParty.figureFace, Hero: mw.invParty.figureHero}
+	return withMissionDoll(own, mw.missionDoll(sim.EntityID(mw.invSubject.ID)))
 }

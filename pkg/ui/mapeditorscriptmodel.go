@@ -118,6 +118,8 @@ const (
 	// The sub-objective action 36 sets and the state it sets.
 	ScriptObjectiveParameter      = scriptprofile.ParamObjective
 	ScriptObjectiveStateParameter = scriptprofile.ParamObjectiveState
+	// The doll the change-doll action gives.
+	ScriptDollParameter = scriptprofile.ParamDoll
 )
 
 // operations are the catalog's operations of a family.

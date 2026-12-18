@@ -65,6 +65,9 @@ func init() {
 	// A mission's entry seats its mod's document registers.
 	worldMethods = append(worldMethods, "DocumentRegisters", "DocumentRegisterOf", "SeatDocumentRegisters")
 	worldWriters = append(worldWriters, "SeatDocumentRegisters")
+	// A SAV LOAD seats the dolls triggers gave units for the mission.
+	worldMethods = append(worldMethods, "MissionDolls", "MissionDollOf", "SeatMissionDolls")
+	worldWriters = append(worldWriters, "SeatMissionDolls")
 	// Mission completion is an explicit boundary writer, never a tick API.
 	worldMethods = append(worldMethods, "NormalizeMissionSurvivors")
 	worldWriters = append(worldWriters, "NormalizeMissionSurvivors")
@@ -188,6 +191,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"ROM2ScenarioValue":    {reflect.ValueOf(int32(753))},
 	"RecoverySteps":        {reflect.ValueOf(uint8(0))},
 	"DocumentRegisterOf":   {reflect.ValueOf(uint16(0x0e40))},
+	"MissionDollOf":        {reflect.ValueOf(EntityID(7))},
 	"CellFootprints":       {reflect.ValueOf(map[EntityID]uint32{})},
 	"CellPlanes":           {reflect.ValueOf(CellPlaneStart{Base: &SavedCellPlanes{}, Overlay: []byte{1}})},
 	"BuildingCellPlanes":   {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0x21)), reflect.ValueOf(byte(0x21))},

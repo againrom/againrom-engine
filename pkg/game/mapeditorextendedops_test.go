@@ -52,6 +52,9 @@ var extendedCases = map[string]extendedCase{
 	"documents": {action: true, node: scriptNode{label: "Letter", opcode: scriptprofile.AddEntryOp, id: 1, values: []uint32{1, 2}, tags: []uint32{1, 1}},
 		kind: ui.KindAction, index: 1, opcode: scriptprofile.AddEntryOp,
 		act: ui.WizardNode{Opcode: scriptprofile.AddEntryOp, Types: [10]uint32{mapload.ScriptInt, mapload.ScriptInt}, Values: [10]uint32{1, 2}}},
+	"doll": {action: true, node: scriptNode{label: "Knight", opcode: scriptprofile.MissionDollOp, id: 1, values: []uint32{91, 1070}, tags: []uint32{4, 1}},
+		kind: ui.KindAction, index: 1, opcode: scriptprofile.MissionDollOp,
+		act: ui.WizardNode{Opcode: scriptprofile.MissionDollOp, Types: [10]uint32{mapload.ScriptUnit, mapload.ScriptInt}, Values: [10]uint32{91, 1070}}},
 }
 
 // extendedRefusal is the words a host refuses n nodes of row o with.

@@ -1772,6 +1772,10 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		w.giveDocumentFolder(in, obs)
 	case scriptprofile.AddEntryOp:
 		w.addDocumentEntry(in.Args[0], in.Args[1])
+	case scriptprofile.MissionDollOp:
+		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
+			w.setMissionDoll(in.Unit, in.Args[0])
+		}
 	case ScriptInstantWin:
 		w.won++
 	case ScriptInstantLose:

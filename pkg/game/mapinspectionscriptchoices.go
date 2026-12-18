@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -130,6 +131,11 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.inspectionUTF8(x.word("editor.param.newglobal")), NewChoice: ui.NewGlobalChoice})
 	}
+	// The change-doll action offers the mod's dolls, then the unit's own doll.
+	for _, r := range x.modDollList(w) {
+		add(ui.ScriptDollParameter, uint32(mod.DollValue(r.Figure, r.Face)), -1, x.inspectionUTF8(dollName(r)), "", 0)
+	}
+	add(ui.ScriptDollParameter, 0, -1, x.inspectionUTF8(x.word("editor.param.dollreset")), "", 0)
 	registers := map[uint32]bool{}
 	for _, nodes := range [][]ui.InspectionScriptNode{d.Script.Actions, d.Script.Conditions} {
 		for _, n := range nodes {

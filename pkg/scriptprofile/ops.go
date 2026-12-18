@@ -632,6 +632,13 @@ func addEntryRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 38, Word: "editor.wizard.a.addentry", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}}}}
 }
 
+// missionDollRow is the action that gives a unit a mod doll for the rest of
+// its mission, or its own doll back (DIV-6673): a row of both games' tables.
+func missionDollRow(ops Ops) Op {
+	return Op{Ops: ops, ID: MissionDollOp, Name: "Change doll (Againrom)", Word: "editor.action.op16652", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("doll")),
+		Presets: []WizardPreset{{Order: 39, Word: "editor.wizard.a.doll", Fields: map[string]string{"doll": "doll"}}}}
+}
+
 // The mod global operations are rows of both games' tables, built once here
 // (DIV-5108): the same ids, words and wizard readings in each game.
 func readGlobalRow(ops Ops) Op {
@@ -739,6 +746,7 @@ var firstActions = []Op{
 	addGlobalRow(OpsFirst),
 	giveFolderRow(OpsFirst),
 	addEntryRow(OpsFirst),
+	missionDollRow(OpsFirst),
 	{ID: TeleportCellOp, Name: "Teleport (Againrom)", Word: "editor.action.op16646", Decoded: true, Offered: true, Again: true, Signature: sig(cell("source"), cell("cell2")), // DIV-5200
 		Presets: []WizardPreset{{Order: 35, Word: "editor.wizard.a.teleport", Fields: map[string]string{"source": "teleportsource", "cell2": "teleporttarget"}}}},
 }
@@ -856,6 +864,7 @@ var secondActions = []Op{
 	addGlobalRow(OpsSecond),
 	giveFolderRow(OpsSecond),
 	addEntryRow(OpsSecond),
+	missionDollRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the

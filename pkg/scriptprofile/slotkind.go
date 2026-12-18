@@ -23,6 +23,8 @@ const (
 	// the state it sets.
 	ParamObjective
 	ParamObjectiveState
+	// ParamDoll is the doll the change-doll action gives.
+	ParamDoll
 )
 
 // objectiveKind is the kind action 36's slot has: its first number names
@@ -63,6 +65,9 @@ func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot i
 	types = SlotTypes(p, condition, opcode, types)
 	if kind := objectiveKind(p, condition, opcode, types, slot); kind != 0 {
 		return kind
+	}
+	if !condition && opcode == MissionDollOp && slot == 1 && (types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt) {
+		return ParamDoll
 	}
 	if VocabularyOf(p.Ops).Kinds == FirstKinds {
 		return firstKind(condition, opcode, types, slot)

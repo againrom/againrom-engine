@@ -2046,6 +2046,10 @@ type World struct {
 	// (documents.go); nil outside a mod that declares one.
 	documents []DocumentRegister
 
+	// missionDolls are the dolls triggers gave units for the rest of the
+	// mission, by unit (missiondolls.go); nil while none is given.
+	missionDolls []MissionDoll
+
 	// objectives are the sub-objective states of a World without the second
 	// game's bank, objective n at n: the bank's objective span (DIV-6220).
 	objectives [ObjectiveSlots]int32

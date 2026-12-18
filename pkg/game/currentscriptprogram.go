@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -37,6 +38,9 @@ type currentScriptProgram struct {
 	// Registers are the live mod document registers the World holds; absent,
 	// as in an older save, the mission's entry seats the campaign store's.
 	Registers []sim.DocumentRegister `json:",omitempty"`
+	// Dolls are the mission dolls triggers gave units (DIV-6673); absent, as
+	// in an older save, every unit keeps its own doll.
+	Dolls []sim.MissionDoll `json:",omitempty"`
 }
 
 // currentExtendedScript is an extended program's machine and state.
@@ -50,7 +54,7 @@ const maxCurrentScriptNodes = 65536
 func captureCurrentScriptProgram(w *sim.World) *currentScriptProgram {
 	p := w.Script()
 	state := w.ScriptExtendedState()
-	out := &currentScriptProgram{Dialect: p.Dialect(), Checks: p.Checks(), Instants: p.Instants(), Triggers: p.Triggers(), Globals: state.Globals, Objectives: w.Objectives(), Registers: w.DocumentRegisters()}
+	out := &currentScriptProgram{Dialect: p.Dialect(), Checks: p.Checks(), Instants: p.Instants(), Triggers: p.Triggers(), Globals: state.Globals, Objectives: w.Objectives(), Registers: w.DocumentRegisters(), Dolls: w.MissionDolls()}
 	if p.Extended() {
 		out.Extended = &currentExtendedScript{Variables: p.Variables(), State: state}
 	}
@@ -138,6 +142,7 @@ func (p *currentScriptProgram) UnmarshalJSON(raw []byte) error {
 		Globals                    []sim.ScriptGlobal
 		Objectives                 []int32
 		Registers                  []sim.DocumentRegister
+		Dolls                      []sim.MissionDoll
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -153,7 +158,10 @@ func (p *currentScriptProgram) UnmarshalJSON(raw []byte) error {
 	if len(fields.Registers) > sim.MaxDocumentRegisters {
 		return fmt.Errorf("current script program holds %d document registers", len(fields.Registers))
 	}
-	next := currentScriptProgram{Dialect: fields.Dialect, Extended: fields.Extended, Globals: fields.Globals, Objectives: fields.Objectives, Registers: fields.Registers}
+	if len(fields.Dolls) > sim.MaxMissionDolls {
+		return fmt.Errorf("current script program holds %d mission dolls", len(fields.Dolls))
+	}
+	next := currentScriptProgram{Dialect: fields.Dialect, Extended: fields.Extended, Globals: fields.Globals, Objectives: fields.Objectives, Registers: fields.Registers, Dolls: fields.Dolls}
 	checks := next.Dialect.Profile().Registers
 	if next.Extended != nil {
 		checks = maxCurrentScriptNodes
@@ -218,6 +226,12 @@ func (p *currentScriptProgram) remap(ref func(sim.EntityID, bool) (sim.EntityID,
 			return err
 		}
 	}
+	for i := range p.Dolls {
+		if err := actor(&p.Dolls[i].Unit, true); err != nil {
+			return err
+		}
+	}
+	slices.SortFunc(p.Dolls, func(a, b sim.MissionDoll) int { return cmp.Compare(a.Unit, b.Unit) })
 	return nil
 }
 
@@ -242,6 +256,9 @@ func restoreCurrentScriptProgram(ms *Mission, table *mapload.Table, p *currentSc
 		if err := ms.World.SeatDocumentRegisters(p.Registers); err != nil {
 			return err
 		}
+	}
+	if err := ms.World.SeatMissionDolls(p.Dolls); err != nil {
+		return err
 	}
 	if p.Extended == nil && p.Globals == nil {
 		return nil

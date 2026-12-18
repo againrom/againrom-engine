@@ -16,6 +16,8 @@ const (
 	RegisterOpenedOp = 0x4109
 	EntryReadOp      = 0x410a
 	UnitOrderOp      = 0x410b
+	// MissionDollOp gives a unit a mod doll for the rest of its mission.
+	MissionDollOp = 0x410c // DIV-6673
 )
 
 // messageOp is the original's message action. One that asks for an
@@ -53,6 +55,7 @@ var ExtendedOps = []ExtendedOp{
 	{Name: "teleport", Ops: []OpID{{false, TeleportCellOp}}, Word: "editor.script.limit.teleport", Counted: true, Original: true},
 	{Name: "documents", Ops: []OpID{{false, GiveFolderOp}, {false, AddEntryOp}, {true, RegisterOpenedOp}, {true, EntryReadOp}}, Word: "editor.script.limit.documents", Counted: true, Original: true},
 	{Name: "unitorder", Ops: []OpID{{false, UnitOrderOp}}, Word: "editor.script.limit.unitorder", Original: true},
+	{Name: "doll", Ops: []OpID{{false, MissionDollOp}}, Word: "editor.script.limit.doll", Counted: true, Original: true},
 }
 
 // ExtendedOpAt is the index in ExtendedOps of the row of a node of the

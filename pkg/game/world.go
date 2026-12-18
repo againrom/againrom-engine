@@ -679,10 +679,12 @@ type invPartyGear struct {
 	figureDir   data.FigureDir
 	figureFace  int
 	figureHero  bool
-	table       *mapload.Table
-	list        data.BodyList
-	mage        bool
-	primary     bool
+	// doll is the mission doll value the figure was last composed with.
+	doll    int32
+	table   *mapload.Table
+	list    data.BodyList
+	mage    bool
+	primary bool
 
 	class              int32
 	hired              bool
@@ -2594,6 +2596,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	mw.invParty.hiredRotationSpeed = member.HiredRotationSpeed
 	mw.invParty.figureDir, mw.invParty.figureFace = figureDir, figureFace
 	mw.invParty.figureHero = memberFigureID(member).Hero
+	mw.invParty.doll = 0
 	mw.invParty.mage = member.Mage
 	mw.invParty.primary = primaryPlayerHero(member)
 	mw.invSubject, mw.invSubjectSet, mw.invCodes = subject, true, stacks
@@ -3220,19 +3223,20 @@ func (mw *mapWorld) refreshEquipment() {
 	fallback := mw.currentWeaponFallbackActive()
 	figureItems := mw.currentFigureEquipmentItems()
 	layers := mw.activeLayers(sim.EntityID(mw.invSubject.ID))
+	doll := mw.missionDoll(sim.EntityID(mw.invSubject.ID))
 	gesture := mw.invDollGesture
 	if len(mw.pending) == 0 {
 		mw.invDollGesture = false
 	}
-	if eq == mw.invFigureEquipment &&
+	if eq == mw.invFigureEquipment && doll == mw.invParty.doll &&
 		itemEquipmentStateEqual(figureItems, mw.invFigureEquipmentItems) &&
 		fallback == mw.invSubject.WeaponFallback &&
 		slices.Equal(layers, mw.invFigureLayers) {
 		return
 	}
 	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq, figureLayersFor(layers, mw.invParty.table),
-		figureID{Dir: mw.invParty.figureDir, Face: mw.invParty.figureFace, Hero: mw.invParty.figureHero})
-	mw.invFigureLayers = layers
+		mw.invFigureID())
+	mw.invFigureLayers, mw.invParty.doll = layers, doll
 	mw.invSubject.Figure, mw.invSubject.Slots = composed.Figure, composed.Slots
 	// THE MASK MOVES WITH THE FIGURE, on the SAME reasoning as the popup text
 	// below it (1005, "the interactive doll"): a mask left standing from the
@@ -3338,7 +3342,7 @@ func (mw *mapWorld) suppressedDollSubject(want int) ui.InventorySubject {
 	eq.SetCode(want, 0)
 	composed, _ := composeInventoryPortraitLayered(mw.mission.src, mw.invSubject.ID, eq,
 		figureLayersFor(mw.activeLayers(sim.EntityID(mw.invSubject.ID)), mw.invParty.table),
-		figureID{Dir: mw.invParty.figureDir, Face: mw.invParty.figureFace, Hero: mw.invParty.figureHero})
+		mw.invFigureID())
 	return composed
 }
 

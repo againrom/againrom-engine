@@ -148,6 +148,8 @@ var nstPinned = []struct {
 		{"globals", "[]sim.ScriptGlobal"},
 		// A mod's document registers; the DOC1 form wrapper carries them.
 		{"documents", "[]sim.DocumentRegister"},
+		// The mission dolls triggers gave; the DOL1 form wrapper carries them.
+		{"missionDolls", "[]sim.MissionDoll"},
 		// A first-game World's objective states; the OBJ1 form wrapper carries them.
 		{"objectives", "[16]int32"},
 		{"rawSessionHead", "[48]uint8"},

@@ -24,6 +24,22 @@ func dollName(r mod.Doll) string { return fmt.Sprintf("%s %d", r.Figure, r.Face)
 // dollFile is the name of the picture of the doll of figure and face.
 func dollFile(figure string, face int32) string { return fmt.Sprintf("%s-%d.png", figure, face) }
 
+// modDollList is the dolls the open mod declares in the draft of w.
+func (x *MapInspector) modDollList(w *editorWorkspaceState) []mod.Doll {
+	if x.mod == nil {
+		return nil
+	}
+	var d *editorModDocument
+	if w != nil {
+		d = w.Project
+	}
+	held, err := x.heldRows(d, nil, mod.DollsFile)
+	if err != nil {
+		return nil
+	}
+	return held.Dolls.Dolls
+}
+
 // dollsRows is the Dolls page as rows: written whole, and its save gate,
 // which refuses a doll whose picture the game cannot read.
 var dollsRows = pageRows{kinds: []pageKind{placedKind("doll", func(d mod.Data) int { return len(d.Dolls.Dolls) })},
