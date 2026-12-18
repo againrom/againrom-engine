@@ -180,8 +180,8 @@ func descWordIDs(d popupDesc) []string {
 // builder has, and names only words both the English and the Russian
 // tables hold.
 func TestWindowDescriptionsNameKindsAndWords(t *testing.T) {
-	if len(popupKindNames) != int(popupDirection)+1 {
-		t.Fatalf("%d kind names for %d kinds", len(popupKindNames), popupDirection+1)
+	if len(popupKindNames) != int(popupStrip)+1 {
+		t.Fatalf("%d kind names for %d kinds", len(popupKindNames), popupStrip+1)
 	}
 	for k, name := range popupKindNames {
 		if got, ok := popupKindNamed(name); !ok || got != popupRowKind(k) || name == "" {

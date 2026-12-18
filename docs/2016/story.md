@@ -15,9 +15,9 @@ Settings page opens with a plain explanation that these are the mod's own player
 ## Rules
 
 1. The tab row has no Companions tab; the same rows are edited on the Characters page and saved to the same file.
-2. The file format of the companion rows does not change; the page's own checks still refuse a row the campaign cannot run.
+2. The file format of the companion rows does not change; the page's checks still refuse a row the campaign cannot run.
 3. The Screens page starts with the explanation; each screen shows its menu entry, title and text as the game builds it.
-4. The Settings page starts with the explanation that the mod's script reads the options and nothing applies them itself.
+4. The Settings page starts with the explanation that the mod's script reads the options; nothing applies them itself.
 
 ## Code
 

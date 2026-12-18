@@ -36,7 +36,7 @@ func (s *mapInspectionEdits) characterSources(key, label, meaning string) ui.Ins
 
 func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.InspectionField {
 	x := s.inspector
-	f := ui.InspectionField{Key: key, Label: x.word("editor.characters.face"), Meaning: x.word("editor.characters.face.hint"), IconTip: true,
+	f := ui.InspectionField{Key: key, Label: x.word("editor.characters.face"), Meaning: x.word("editor.characters.face.hint"), IconTip: true, Strip: true,
 		Value: int64(r.Face), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.inherit")}}
 	t := x.table
 	if r.Target != "" {
@@ -69,7 +69,32 @@ func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.In
 		f.Icons = map[int64]*image.RGBA{}
 	}
 	f.Icons[0] = f.Icons[int64(face)]
+	s.addModDolls(&f, dir)
 	return f
+}
+
+// addModDolls adds to the face choice f one choice per doll of the open mod
+// drawn in figure folder dir, with its picture from the mod's own bytes, read
+// on every call so a doll added or removed shows at once.
+func (s *mapInspectionEdits) addModDolls(f *ui.InspectionField, dir data.FigureDir) {
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return
+	}
+	held, err := s.heldRows(project, nil, mod.DollsFile)
+	if err != nil {
+		return
+	}
+	for _, d := range held.Dolls.Dolls {
+		face := int64(d.Face)
+		if d.Figure != string(dir) || slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == face }) {
+			continue
+		}
+		f.Choices = append(f.Choices, s.inspector.textChoice(face, strconv.Itoa(int(d.Face))))
+		if pic, err := decodeDollPreview(d.PictureBytes); err == nil {
+			f.Icons[face] = pic
+		}
+	}
 }
 
 // charactersFields is the Characters page: the mod's characters, then the

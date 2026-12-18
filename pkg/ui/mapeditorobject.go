@@ -537,6 +537,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if len(f.Choices) > 0 {
 			row.Kind, row.Value = popupChoice, choiceText(f, o.buf[i])
 			row = row.withChoices(f.Choices, f.ChoicePad, o.buf[i])
+			if f.Strip {
+				row = e.stripRow(row, f, o.buf[i])
+			}
 		} else if f.Text {
 			row.Value = e.editorHostText(o.buf[i])
 		}

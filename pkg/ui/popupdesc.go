@@ -220,7 +220,7 @@ type popupDescButton struct {
 // popupKindNames names each popupRowKind in a description.
 var popupKindNames = [...]string{
 	popupText: "text", popupHeading: "heading", popupEdit: "edit", popupChoice: "choice", popupPick: "pick",
-	popupLink: "link", popupSwitch: "switch", popupMultiline: "multiline", popupCard: "card", popupDirection: "direction",
+	popupLink: "link", popupSwitch: "switch", popupMultiline: "multiline", popupCard: "card", popupDirection: "direction", popupStrip: "strip",
 }
 
 // popupFileKind names the row that picks a file or a folder: its value is

@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"image"
 	"path"
 	"slices"
 	"strconv"
@@ -110,9 +111,10 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 func (s *mapInspectionEdits) speakerFigureField(key string, r mod.Speaker) ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: key + "figure", Label: x.word("editor.speakers.figure"), Meaning: x.word("editor.speakers.figure.help"),
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.speakers.figure.none")}}
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.speakers.figure.none")}, Strip: true, Icons: map[int64]*image.RGBA{}}
 	for i, sheet := range tavernSheets(ROM1TownDescription()) {
 		f.Choices = append(f.Choices, x.textChoice(int64(i+1), sheet.String()))
+		f.Icons[int64(i+1)] = x.tavernPicture(sheet)
 		if sheet.String() == r.Figure {
 			f.Value = int64(i + 1)
 		}

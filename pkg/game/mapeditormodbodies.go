@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"image"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -210,7 +211,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	out := []ui.InspectionField{{Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "weaponbodyis", "", x.word("editor.bodies.weaponbody.is")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
 	shown := x.weaponShownNames()
 	if rows := x.bodiesFreeRows(weapons); len(rows) > 0 {
@@ -282,8 +283,10 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		start := len(out)
 		names := x.bodyChoices(bodies, w.Body)
 		f := ui.InspectionField{Key: key + "body", Label: x.word("editor.bodies.weapon.body"), Meaning: x.word("editor.bodies.weapon.body.help"), Value: int64(slices.Index(names, w.Body) + 1)}
+		f.Strip, f.Icons = true, map[int64]*image.RGBA{}
 		for n, name := range names {
 			f.Choices = append(f.Choices, x.textChoice(int64(n+1), name))
+			f.Icons[int64(n+1)] = s.bodyPicture(project, bodies, name)
 		}
 		out = append(out, f, ui.InspectionField{Key: key + "remove", Label: x.word("editor.bodies.weapon.remove"), Meaning: x.word("editor.bodies.weapon.remove.help"), Action: true, Column: 1})
 		for j := start; j < len(out); j++ {

@@ -264,7 +264,10 @@ type InspectionField struct {
 	// Grid, on a choice field of W, shows the choices as one grid of
 	// picture cells (Icons), each named under its picture; a press picks
 	// the choice. Variations are each choice's hover pictures.
-	Grid       bool                    `json:",omitempty"`
+	Grid bool `json:",omitempty"`
+	// Strip, on a choice field with Icons, shows the choices as one strip of
+	// picture cells across the page under the label, scrolled by arrows.
+	Strip      bool                    `json:",omitempty"`
 	Variations map[int64][]*image.RGBA `json:"-"`
 	// Small, on a Grid field, draws each cell at its picture's own size
 	// with no name under it: the tip names it, and a cell without a

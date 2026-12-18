@@ -93,6 +93,9 @@ type MapInspector struct {
 	spellArt *spellsLook
 	// bodyArt is the install's body list and the class a new body starts from.
 	bodyArt *bodiesLook
+	// pickPictures are the pictures of the editor's picture strips: bodies by
+	// name and sheet, tavern figures by figure, read once.
+	pickPictures map[string]*image.RGBA
 	// worldArt is the install's world map as the game loads it, nil until
 	// first asked.
 	worldArt *worldMapAssets

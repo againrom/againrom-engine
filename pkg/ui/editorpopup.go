@@ -36,6 +36,9 @@ const (
 	// card.
 	popupCard
 	popupDirection
+	// popupStrip is a choice shown as one strip of picture cells across the
+	// row's width, under its label, with arrows when they do not all fit.
+	popupStrip
 )
 
 // blockRow is the heading of a block of rows that opens and closes. It
@@ -118,6 +121,8 @@ type popupRow struct {
 	Choices   []InspectionChoice
 	ChoicePad []image.Point
 	Selected  int
+	// Pictures are a strip's cell pictures, by choice index.
+	Pictures []*image.RGBA
 	// Help is what the row's (?) mark says on hover; empty draws no mark.
 	Help string
 	// Hold makes a text row of Lines rows' height that draws nothing of its
@@ -611,6 +616,9 @@ type popupRowRect struct {
 	// TextBar is the scroll bar inside a whole multi-line row's control
 	// when its text is taller than the control; empty when it shows whole.
 	TextBar image.Rectangle
+	// First is the first choice a strip row shows; its Buttons are the left
+	// arrow, the right arrow (empty when all fit), then one per shown cell.
+	First int
 }
 
 // popupLayout is a built popup: every rectangle the painter fills and the
@@ -1089,6 +1097,9 @@ func (f popupFlow) rowHeight(row popupRow, i, pitch int) int {
 	}
 	if row.Kind == popupDirection {
 		h = 3 * pitch
+	}
+	if row.Kind == popupStrip {
+		h = (1 + stripRows) * pitch
 	}
 	if row.Hosts && f.hostH > 0 {
 		h = f.hostH
@@ -1754,6 +1765,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 				at := rr.Control.Min.Add(pos.Add(image.Pt(1, 1)).Mul(pitch))
 				rr.Buttons[k] = image.Rectangle{Min: at, Max: at.Add(image.Pt(pitch-2, pitch-2))}
 			}
+		case popupStrip:
+			rr.Label = image.Rect(rr.Rect.Min.X, y, rr.Rect.Max.X, y+pitch)
+			rr.Control = image.Rect(rr.Rect.Min.X, y+pitch+1, rr.Rect.Max.X, y+(1+stripRows)*pitch-1)
+			rr.Buttons, rr.First = stripCells(rr.Control, len(row.Choices), row.First, pitch)
 		case popupHeading:
 			rr.Label, rr.Control = line, image.Rectangle{}
 		case popupText, popupLink:
@@ -2658,6 +2673,8 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			continue
 		}
 		switch row.Kind {
+		case popupStrip:
+			drawStrip(dst, body, held, func(r image.Rectangle) bool { return pointerOK && pointer.In(r) }, l, rr, row, ink)
 		case popupDirection:
 			for k, b := range rr.Buttons {
 				selected := k == row.Selected
@@ -2699,7 +2716,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		}
 		drawRowPictures(dst, body, l, rr, row)
 		for k, b := range rr.Buttons {
-			if row.Kind == popupDirection {
+			if row.Kind == popupDirection || row.Kind == popupStrip {
 				break
 			}
 			drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerOK && pointer.In(b)})
@@ -2872,6 +2889,13 @@ func popupTipAt(bounds image.Rectangle, title, body *text.Font, spec popupSpec, 
 		full, cut := rowFull(title, body, row, rr)
 		width := rr.Rect.Dx()
 		onButton := false
+		if row.Kind == popupStrip {
+			for k, b := range rr.Buttons {
+				if c := rr.First + k - 2; k >= 2 && p.In(b) && c < len(row.Choices) {
+					return valueTip(bounds, body, b, row.Choices[c].Label), true
+				}
+			}
+		}
 		if row.Kind == popupDirection {
 			if !row.placed() {
 				bounds = bounds.Intersect(l.RowsViewport)
@@ -3039,48 +3063,56 @@ func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA
 	}
 	for i, c := range l.GridCells {
 		cell := g.Cells[l.gridIndex(i)]
-		if cell.Inert {
-			drawFrame(dst, panelFrame(c, ink.TitleGround, ink.Edge))
-			if body != nil && cell.Icon == nil && cell.Label != "" {
-				s := editorClip(body, cell.Label, c.Dx()-4)
-				body.Draw(dst.SubImage(c).(*image.RGBA), s, c.Min.X+(c.Dx()-body.Advance(s))/2, c.Min.Y+(c.Dy()-fontHeight(body, 15))/2, ink.Hint)
-			}
-			continue
-		}
-		label, raise := "", 0
-		if cell.Icon == nil && cell.Label != "" {
-			label, raise = cell.Label, labelRaise(body)
-		}
-		drawPushButton(dst, body, pushButton{Press: held, Rect: c, Label: label, Literal: true, LabelRaise: raise, Pressed: cell.Pressed, Inside: cell.Pressed, Hover: pointerOK && pointer.In(c)})
-		if cell.Pressed {
-			drawFrame(dst, panelFrame(c, ink.TitleGround, ink.Edge))
-		}
-		pic := c
-		if g.CaptionH > 0 {
-			pic.Max.Y -= g.CaptionH
-			if body != nil && cell.Caption != "" {
-				lines := editorTextLines(body, cell.Caption, c.Dx()-4)
-				if per := max(1, g.CaptionH/fontHeight(body, 15)); len(lines) > per {
-					lines = append(lines[:per-1], strings.Join(lines[per-1:], " "))
-				}
-				for k, line := range lines {
-					line = editorClip(body, line, c.Dx()-4)
-					body.Draw(dst.SubImage(c).(*image.RGBA), line, c.Min.X+(c.Dx()-body.Advance(line))/2, pic.Max.Y-2+k*fontHeight(body, 15), ink.Label)
-				}
-			}
-		}
-		box := pic.Inset(4)
-		if cell.Pressed {
-			box = box.Add(image.Pt(1, 1))
-		}
-		drawEditorPicture(dst, editorPicture{Pic: cell.Icon, Box: box, Clip: c.Inset(2)})
-		if cell.Ticked {
-			drawGridTick(dst, c, ink.Edge)
-		}
+		drawGridCell(dst, body, held, pointerOK && pointer.In(c), c, cell, g.CaptionH, ink)
 	}
 	if !l.GridBar.Empty() {
 		bar := vScrollBar{Rect: l.GridBar, Pos: l.GridTop, Count: g.totalRows(l.GridCols) - l.GridRows + 1}
 		drawVScrollBar(dst, frames, bar.withPointer(pointer, pointerOK))
+	}
+}
+
+// drawGridCell is the one painter of a picture cell: a push button holding
+// the cell's picture, sunk and framed while chosen and ticked while marked,
+// with its caption in a band captionH high under the picture. A popup grid
+// and a picture strip both draw their cells through it.
+func drawGridCell(dst *image.RGBA, body *text.Font, held *buttonPress, hover bool, c image.Rectangle, cell popupGridCell, captionH int, ink popupInk) {
+	if cell.Inert {
+		drawFrame(dst, panelFrame(c, ink.TitleGround, ink.Edge))
+		if body != nil && cell.Icon == nil && cell.Label != "" {
+			s := editorClip(body, cell.Label, c.Dx()-4)
+			body.Draw(dst.SubImage(c).(*image.RGBA), s, c.Min.X+(c.Dx()-body.Advance(s))/2, c.Min.Y+(c.Dy()-fontHeight(body, 15))/2, ink.Hint)
+		}
+		return
+	}
+	label, raise := "", 0
+	if cell.Icon == nil && cell.Label != "" {
+		label, raise = cell.Label, labelRaise(body)
+	}
+	drawPushButton(dst, body, pushButton{Press: held, Rect: c, Label: label, Literal: true, LabelRaise: raise, Pressed: cell.Pressed, Inside: cell.Pressed, Hover: hover})
+	if cell.Pressed {
+		drawFrame(dst, panelFrame(c, ink.TitleGround, ink.Edge))
+	}
+	pic := c
+	if captionH > 0 {
+		pic.Max.Y -= captionH
+		if body != nil && cell.Caption != "" {
+			lines := editorTextLines(body, cell.Caption, c.Dx()-4)
+			if per := max(1, captionH/fontHeight(body, 15)); len(lines) > per {
+				lines = append(lines[:per-1], strings.Join(lines[per-1:], " "))
+			}
+			for k, line := range lines {
+				line = editorClip(body, line, c.Dx()-4)
+				body.Draw(dst.SubImage(c).(*image.RGBA), line, c.Min.X+(c.Dx()-body.Advance(line))/2, pic.Max.Y-2+k*fontHeight(body, 15), ink.Label)
+			}
+		}
+	}
+	box := pic.Inset(4)
+	if cell.Pressed {
+		box = box.Add(image.Pt(1, 1))
+	}
+	drawEditorPicture(dst, editorPicture{Pic: cell.Icon, Box: box, Clip: c.Inset(2)})
+	if cell.Ticked {
+		drawGridTick(dst, c, ink.Edge)
 	}
 }
 

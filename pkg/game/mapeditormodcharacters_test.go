@@ -3,7 +3,10 @@ package game
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"image/color"
+	"image/draw"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -12,6 +15,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/internal/witness"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -110,8 +114,19 @@ func TestModCharactersPageWritesNamesFacesAndGameEdits(t *testing.T) {
 			addCharacter(t, s, "new")
 			setCharacter(t, s, "character.0.name.en", "Visitor")
 			setCharacter(t, s, "character.0.name.ru", "Гостья")
+			doll := image.NewRGBA(image.Rect(0, 0, dollPictureSize().X, dollPictureSize().Y))
+			draw.Draw(doll, image.Rect(10, 10, 60, 90), image.NewUniform(color.RGBA{R: 200, G: 40, A: 255}), image.Point{}, draw.Src)
+			dollFile := filepath.Join(t.TempDir(), "doll.png")
+			if err := os.WriteFile(dollFile, witness.Bytes(t, doll), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			pageStep(t, s, ui.ModDollsScope, dollsAddKey, dollFile)
+			figure, _ := data.FigureFor(20, 0, 0)
+			if held, err := s.heldRows(s.workspace.Project, nil, mod.DollsFile); err != nil || held.Dolls.Dolls[0].Figure != string(figure) {
+				pageStep(t, s, ui.ModDollsScope, "doll.0.figure", strconv.Itoa(slices.Index(mod.DollFigures, string(figure))+1))
+			}
 			face := characterField(t, s, "character.0.face")
-			if len(face.Choices) != 3 || face.Icons[0] == nil || face.Icons[7] == nil {
+			if len(face.Choices) != 4 || face.Icons[0] == nil || face.Icons[7] == nil || face.Icons[mod.MinDollFace] == nil {
 				t.Fatalf("face choices: %+v, icons %v", face.Choices, face.Icons)
 			}
 			setCharacter(t, s, "character.0.face", "7")

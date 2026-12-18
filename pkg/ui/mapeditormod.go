@@ -1381,6 +1381,10 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		}
 	}
 	if part == popupRowButton {
+		if row, k, ok := l.rowButtonAt(p); ok && s.Rows[row].Kind == popupStrip {
+			e.stripPress(l, row, k)
+			return true
+		}
 		if row, k, ok := l.rowButtonAt(p); ok {
 			if i, found := e.obj.rowField[row]; found {
 				key := e.obj.fields[i].Key
