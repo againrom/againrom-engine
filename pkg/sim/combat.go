@@ -541,12 +541,20 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 // closedOn reports whether attacker i has walked close enough to victim ti
 // to stop and act: approach's own stop test and no other caller's.
 //
-// A caster whose weaponSpell is eligible (FR-2b) is closed on at
-// weaponCastInRange, the distance its attack is admitted at, and a striker at
-// inReach. Sight is no term: the caster stops there whether or not it sees
-// the victim (R2-ENGINE-1136, R2-ENGINE-1139; first game MAGIC-410).
+// An armed attack spell is closed on the same reach test its release's
+// target choice uses, withinCastReach at reachChoice, against attackRange:
+// the mage walks until the target is within the spell's cast reach, not
+// until the nearest body cell is at the edge distance. A caster whose
+// weaponSpell is eligible (FR-2b) is closed on at weaponCastInRange, the
+// distance its attack is admitted at, and a striker at inReach. Sight is no
+// term: the caster stops there whether or not it sees the victim
+// (R2-ENGINE-1136, R2-ENGINE-1139; first game MAGIC-410).
 func (w *World) closedOn(i, ti int) bool {
-	if _, ok := w.weaponSpell(w.entities[i]); ok {
+	a, t := w.entities[i], w.entities[ti]
+	if _, ok := w.attackSpell(a); ok {
+		return w.withinCastReach(&a, &t, w.attackRange(i), reachChoice)
+	}
+	if _, ok := w.weaponSpell(a); ok {
 		return w.weaponCastInRange(i, ti)
 	}
 	return attackReachRules[w.game.orders.attackReach].strike(w, i, ti)

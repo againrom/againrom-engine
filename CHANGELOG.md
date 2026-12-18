@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A mage ordered to attack an enemy beyond its spell's reach with its attack spell armed now walks closer until the spell can reach it and casts; before, it swung and nothing happened.
 - [BASE] A player who leaves a network game now always ends the other player's game as a leave; before, the other side could show a lost connection.
 - [ROM1] A computer creature placed on a map with no item equipped now keeps all its mana as its heal reserve, so it heals its charge by the original's rule; before, it kept 95 percent.
 - [BASE] Putting on or taking off an item no longer changes how much experience killing a person gives, as in the original.
