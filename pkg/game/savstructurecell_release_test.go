@@ -1,8 +1,6 @@
 package game
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -10,9 +8,7 @@ import (
 // A second-game mission LOADed from the engine's own file and run on must SAVE
 // again (a quick save after a quick load) and load back with its structures.
 func TestReleaseSecondMissionSaveLoadSaveStructures(t *testing.T) {
-	if filepath.Base(os.Getenv("AGAINROM_ASSETS")) != "rom2-ru" {
-		t.Skip("set AGAINROM_ASSETS to the Russian second game")
-	}
+	secondGameRoot(t)
 	f, app, _ := secondIglezJoins(t)
 	secondLaterChoose(t, app, "EXIT", "GATES")
 	secondLaterEnter(t, f, app, 30)
