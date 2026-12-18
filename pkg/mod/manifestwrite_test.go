@@ -116,3 +116,20 @@ func TestWriteManifestFindsPairsThroughTOMLReader(t *testing.T) {
 		t.Fatalf("bom before table: got %q want %q", got, wantBOM)
 	}
 }
+
+// second-game round-trips through the manifest writer and reader, and
+// rewriting the same value keeps its bytes.
+func TestSecondGameRoundTripsThroughTheManifestWriter(t *testing.T) {
+	out, err := WriteManifest(nil, map[string]any{"id": "sample", "title": "Sample", "version": "1", "second-game": "D:/rom2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(out, true)
+	if err != nil || m.SecondGame != "D:/rom2" {
+		t.Fatalf("wrote\n%s\nparsed %+v, %v", out, m, err)
+	}
+	again, err := WriteManifest(out, map[string]any{"second-game": m.SecondGame})
+	if err != nil || !bytes.Equal(again, out) {
+		t.Fatalf("rewriting the same value changed bytes: %q %v", again, err)
+	}
+}

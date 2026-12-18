@@ -651,7 +651,7 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	if r, ok := pageScope(scope); ok {
 		return r.set(s, scope, key, value)
 	}
-	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
+	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != secondGamePickKey && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
 		if scope != "package" || !opensMod(scope, key, value) {
 			return nil, errors.New(s.inspector.word("editor.mod.nomap"))
 		}
@@ -694,6 +694,9 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 			return nil, err
 		}
 		return s.openMapEntry(index)
+	}
+	if key == secondGamePickKey {
+		return s.pickSecondGame()
 	}
 	if isManifestField(key) {
 		d, err := s.setManifestField(key, value)

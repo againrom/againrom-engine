@@ -52,7 +52,7 @@ type TestPlayHost struct {
 	// read when asked; nil enables none.
 	EnabledMods func() []string
 	// Installs is the game roots the starter lists, read when asked; the
-	// spells page copies the other game's spell pictures from one of them.
+	// main page picks one whose game is not the editor's into second-game.
 	Installs func() []string
 }
 

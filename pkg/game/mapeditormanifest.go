@@ -19,6 +19,17 @@ func defaultPackageManifest(game base.Game) mod.Manifest {
 	return mod.Manifest{Version: "1.0.0", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}}
 }
 
+// secondGameKey is the manifest key naming the other game's install, and
+// secondGamePickKey the main page's action taking the starter's install for it.
+const (
+	secondGameKey     = "second-game"
+	secondGamePickKey = "second-game.pick"
+)
+
+// manifestOmitted are the string keys a new mod's manifest leaves out when
+// empty.
+var manifestOmitted = []string{"author", "description", secondGameKey}
+
 // installGame is the game of the open install, the first game with none.
 func (x *MapInspector) installGame() base.Game {
 	var p base.Profile
@@ -63,7 +74,7 @@ func (p editorPackageSpec) manifestBytes(source []byte) ([]byte, error) {
 			if list, ok := values[k.Name].([]string); ok && !k.Bases && len(list) == 0 {
 				delete(values, k.Name)
 			}
-			if text, ok := values[k.Name].(string); ok && text == "" && (k.Name == "author" || k.Name == "description") {
+			if text, ok := values[k.Name].(string); ok && text == "" && slices.Contains(manifestOmitted, k.Name) {
 				delete(values, k.Name)
 			}
 		}
@@ -142,6 +153,14 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 		}
 		fields = append(fields, f)
 	}
+	// With no second game stored, the starter's install of the other game
+	// fills it in at one press.
+	if p.Manifest.SecondGame == "" {
+		if _, ok := s.starterOtherInstall(); ok {
+			fields = append(fields, ui.InspectionField{Key: secondGamePickKey, Label: s.inspector.word("editor.mod.second-game.pick"),
+				Meaning: s.inspector.word("editor.mod.second-game.pick.help"), Action: true})
+		}
+	}
 	return fields
 }
 
@@ -214,4 +233,15 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		w.Package.ID, w.Package.Title, w.Package.Manifest = m.ID, m.Title, m
 		return nil
 	})
+}
+
+// pickSecondGame writes the starter's install of the other game into the
+// manifest's second-game, through the manifest's own writer. With no such
+// install listed nothing changes.
+func (s *mapInspectionEdits) pickSecondGame() (*ui.InspectionDocument, error) {
+	root, ok := s.starterOtherInstall()
+	if !ok {
+		return nil, nil
+	}
+	return s.setManifestField(secondGameKey, root)
 }

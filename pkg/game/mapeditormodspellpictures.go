@@ -11,10 +11,12 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/databin"
 	"againrom/pkg/installpath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/ui"
 )
@@ -136,28 +138,91 @@ func spellPictureRefusal(field, rel string) error {
 	return wordErr("editor.spells.err.kind", path.Base(rel), wordRef("editor.spells."+field), takes)
 }
 
-// otherGameInstall is the root of the first install the starter lists whose
-// spells are not the game's of the editor's install, looked for once.
+// otherGameInstall is the root the open mod's manifest keeps under
+// second-game, when its install is valid and its game is not the editor
+// install's; "" otherwise. The answer is looked for once per stored root.
 func (s *mapInspectionEdits) otherGameInstall() (string, bool) {
 	x := s.inspector
 	look := x.spellsLook()
-	if !look.otherTried {
-		look.otherTried = true
-		game := mapload.SpellGameOf(x.contextBase().table)
-		if x.testPlay != nil && x.testPlay.Installs != nil {
-			for _, root := range x.testPlay.Installs() {
-				info := InspectInstall(root)
-				if root == "" || !info.Valid() {
-					continue
-				}
-				if data.SpellPresentationNamed(info.Base.Profile.GameOf().Edition().Spells).Game != game {
-					look.other = root
-					break
-				}
+	stored := ""
+	if s.workspace != nil {
+		stored = strings.TrimSpace(s.workspace.Package.Manifest.SecondGame)
+	}
+	if !look.otherTried || look.otherKey != stored {
+		look.otherTried, look.otherKey = true, stored
+		look.other, look.otherArt, look.otherArtTried = "", otherGameArt{}, false
+		if stored != "" {
+			info := InspectInstall(stored)
+			if info.Valid() && data.SpellPresentationNamed(info.Base.Profile.GameOf().Edition().Spells).Game != mapload.SpellGameOf(x.contextBase().table) {
+				look.other = stored
 			}
 		}
 	}
 	return look.other, look.other != ""
+}
+
+// starterOtherInstall is the root of the first valid install the starter
+// lists whose game is not the editor install's; "" for none.
+func (s *mapInspectionEdits) starterOtherInstall() (string, bool) {
+	x := s.inspector
+	if x.testPlay == nil || x.testPlay.Installs == nil {
+		return "", false
+	}
+	game := mapload.SpellGameOf(x.contextBase().table)
+	for _, root := range x.testPlay.Installs() {
+		info := InspectInstall(root)
+		if root == "" || !info.Valid() {
+			continue
+		}
+		if data.SpellPresentationNamed(info.Base.Profile.GameOf().Edition().Spells).Game != game {
+			return root, true
+		}
+	}
+	return "", false
+}
+
+// otherGameStructures are the structure classes of the other game's install
+// the manifest names, loaded once from its graphics archive and kept in the
+// memo beside that install's lookup.
+func (s *mapInspectionEdits) otherGameStructures() (*terrain.StructureSet, bool) {
+	art, ok := s.otherGameArt()
+	return art.structures, ok && art.structures != nil
+}
+
+// otherGameObjects are the object classes of the other game's install and
+// its catalog, which names them.
+func (s *mapInspectionEdits) otherGameObjects() (*terrain.StaticSet, *ObjectCatalog, bool) {
+	art, ok := s.otherGameArt()
+	return art.statics, art.catalog, ok && art.statics != nil
+}
+
+// otherGameArt loads the other install's classes once per stored root.
+func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
+	root, ok := s.otherGameInstall()
+	if !ok {
+		return otherGameArt{}, false
+	}
+	look := s.inspector.spellsLook()
+	if !look.otherArtTried {
+		look.otherArtTried = true
+		if host, err := installpath.New(root).Path(GraphicsArchive); err == nil {
+			if src, err := OpenContainers(host); err == nil {
+				look.otherArt.structures, _ = LoadStructures(src)
+				if a, err := OpenArchives(root); err == nil {
+					if b, err := a.Containers.ReadFile(tableAddress); err == nil {
+						if f, err := parseDefinitionTable(b, a.Base.Profile.GameOf()); err == nil {
+							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings)}
+						}
+					}
+				}
+				look.otherArt.catalog, _ = LoadObjectCatalog(src)
+				if look.otherArt.catalog != nil {
+					look.otherArt.statics = staticsOf(src, look.otherArt.catalog)
+				}
+			}
+		}
+	}
+	return look.otherArt, true
 }
 
 // copyOtherGameSpell copies catalog spell name's book icon, flying object

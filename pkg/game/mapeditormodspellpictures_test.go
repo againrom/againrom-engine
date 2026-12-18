@@ -13,6 +13,7 @@ import (
 	"againrom/internal/witness"
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -137,14 +138,15 @@ func TestSpellsPagePicksTheChosenSpellsPictures(t *testing.T) {
 // otherGameInstall writes a stand-in install of the second game: the five
 // archives and the second game's marks, its graphics holding a book atlas of
 // colour atlas, a projectile registry giving spell n its cast picture and
-// burst, and their sheets. No byte of it is a game's.
+// burst, their sheets, and a structures registry giving one class with one
+// sheet. No byte of it is a game's.
 func otherGameRoot(t *testing.T, n int, atlas color.RGBA) string {
 	t.Helper()
 	node := func(name string, v int32) synth.RegNode { return synth.RegNode{Name: name, Kind: 0x02, Int: v} }
 	file := func(path string) synth.RegNode { return synth.RegNode{Name: "File", Kind: 0x00, Str: path} }
 	plain := synth.Archive([]synth.File{{Path: "a.bin", Data: []byte("x")}})
 	files := map[string][]byte{
-		MainArchive: plain, ScenarioArchive: plain, WorldArchive: plain, MoviesArchive: plain,
+		MainArchive: plain, ScenarioArchive: plain, WorldArchive: otherStructureTable(), MoviesArchive: plain,
 		"allods2.exe": []byte("x"), "scenario.dll": []byte("x"),
 		GraphicsArchive: synth.Archive([]synth.File{
 			{Path: data.SpellIconAtlasPath, Data: synthBMP(data.SpellIconAtlasW, data.SpellIconAtlasH, atlas)},
@@ -153,6 +155,20 @@ func otherGameRoot(t *testing.T, n int, atlas color.RGBA) string {
 				[]synth.RegNode{node("ID", int32(data.BurstPicture(n))), file("other\\burst"), node("Phases", 1), node("A16", 1)})},
 			{Path: data.ProjectilePrefix + "other/cast.16a", Data: regCurSheet16A()},
 			{Path: data.ProjectilePrefix + "other/burst.16a", Data: regCurSheet16A()},
+			{Path: strings.TrimPrefix(StructureRegistry, graphicsPrefix), Data: synth.StructuresReg([]synth.RegNode{
+				node("ID", otherStructureID), {Name: "DescText", Kind: 0x00, Str: otherStructureName},
+				file(`other\windmill`), node("TileWidth", 2), node("TileHeight", 1), node("FullHeight", 2),
+			})},
+			{Path: strings.TrimPrefix(ObjectRegistry, graphicsPrefix), Data: synth.ObjectsReg([]string{`other\oak`}, []synth.RegNode{
+				node("ID", 0), node("File", 0), node("Index", 0), node("Width", 4), node("Height", 4), {Name: "DescText", Kind: 0x00, Str: "Oak"}})},
+			{Path: "objects/other/oak.256", Data: synth.Sheet256(synth.Sheet256Options{
+				Palette: []color.RGBA{{}, {G: 0xc0, A: 0xff}},
+				Frames:  []synth.Frame256{{Width: 4, Height: 4, Pixels: slices.Repeat([]synth.Pixel256{{Index: 1, Opaque: true}}, 16)}}})},
+			{Path: "structures/other/windmill.256", Data: synth.StructureSheet(synth.StructureSheetOptions{
+				Frames: 3 * otherStructureFrames, Width: terrain.CellSize, Height: terrain.CellSize,
+				Palette: otherStructurePalette(),
+				Ink:     func(frame, _, _ int) (uint8, bool) { return uint8(frame + 1), true },
+			})},
 		}),
 	}
 	dir := t.TempDir()
@@ -197,7 +213,9 @@ func TestSpellsPageCopiesTheOtherGamesPicturesAndPublishWarns(t *testing.T) {
 	root := otherGameRoot(t, n, purple)
 	x.testPlay.Installs = func() []string { return []string{root} }
 	x.testPlay.ModsFolder = filepath.Join(t.TempDir(), "mods")
-	x.spellsLook().otherTried = false
+	if _, err := spellsEdits(e).SetWorkspaceField("package", secondGameKey, root); err != nil {
+		t.Fatal(err)
+	}
 	chooseSpell(t, e, name)
 	if f, ok := spellsPageField(e, spellOtherGameKey); !ok || !f.Action {
 		t.Fatalf("with the other game listed the copy shows %+v", f)

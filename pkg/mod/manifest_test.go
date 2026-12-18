@@ -33,7 +33,7 @@ func TestParseManifestDefaultsAndScalarAppliesTo(t *testing.T) {
 
 func TestParseManifestRefusals(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"unknown key", "id = \"a\"\ntitle = \"A\"\nversion = \"1\"\nbogus = 1\n", `line 4: "bogus" is not a mod.toml key; the keys are id, title, version, author, description, api, applies-to, entry, requires, conflicts, load-after`},
+		{"unknown key", "id = \"a\"\ntitle = \"A\"\nversion = \"1\"\nbogus = 1\n", `line 4: "bogus" is not a mod.toml key; the keys are id, title, version, author, description, second-game, api, applies-to, entry, requires, conflicts, load-after`},
 		{"no id", "title = \"A\"\nversion = \"1\"\n", "id is missing"},
 		{"no version", "id = \"a\"\ntitle = \"A\"\n", "version is missing"},
 		{"bad id", "id = \"../x\"\ntitle = \"A\"\nversion = \"1\"\n", "not valid"},

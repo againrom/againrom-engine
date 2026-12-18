@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A mod can name the other game's install on its main page (`second-game` in `mod.toml`); the Structures page then offers that game's structures and copies the chosen one, with its pictures as PNG, into the mod, and the Spells page reads the same setting; where the folder does not resolve the offer is absent.
 - [ROM2] The map editor on a second-game map offers the change report, a trigger copied from another map, and several edits applied as one.
 - [BASE] The map editor's Structures page adds, edits and removes a mod's structure classes with PNG pictures, and a saved game keeps a placed mod class.
 - [BASE] The map editor's asset import now takes PNG pictures of a mod's own structures into the mod's structures folder; before, it refused them.

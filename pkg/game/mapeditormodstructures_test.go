@@ -4,11 +4,16 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/internal/witness"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
@@ -35,6 +40,15 @@ func structuresDraft(t *testing.T, s *mapInspectionEdits) mod.StructureData {
 		t.Fatal(err)
 	}
 	return d
+}
+
+func objectsDraft(t *testing.T, s *mapInspectionEdits) []mod.Object {
+	t.Helper()
+	d, err := mod.ParseObjects("stone-tower", mod.ObjectsFile, s.workspace.Project.Files[mod.ObjectsFile])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.Objects
 }
 
 // The Structures page adds a class from a PNG, renames and edits it, gives,
@@ -162,4 +176,123 @@ func TestStructuresPageEditsAClass(t *testing.T) {
 	if f := pageField(t, s, ui.ModStructuresScope, "structure.0.key"); f.TextValue != "wall" {
 		t.Fatalf("the first row after the removal: %+v", f)
 	}
+}
+
+// The other game's fixture structure class: a 2x1 rectangle of FullHeight 2
+// with a sheet of twice its grid, the base block and then the ruin block.
+const (
+	otherStructureID     = 4
+	otherStructureName   = "Windmill"
+	otherStructureFrames = 4
+	otherStructureHealth = 640
+)
+
+// otherStructurePalette is the fixture sheet's palette: index frame+1 is
+// frame's colour.
+func otherStructurePalette() []color.RGBA {
+	palette := make([]color.RGBA, 3*otherStructureFrames+1)
+	for i := 1; i < len(palette); i++ {
+		palette[i] = color.RGBA{R: uint8(24 * i), G: uint8(64 + 8*i), B: uint8(200 - 16*i), A: 0xff}
+	}
+	return palette
+}
+
+// The main page takes the starter's install of the other game into the
+// mod's second-game; the Structures page then offers the other game's class,
+// importing it writes a data/structures.toml row and its pictures under
+// assets/structures; with that install's folder gone the offer is absent and
+// the written row still loads.
+func TestStructuresPageImportsTheOtherGamesClass(t *testing.T) {
+	x, s, dir := structuresPage(t)
+	x.statics = &terrain.StaticSet{}
+	root := otherGameRoot(t, 1, color.RGBA{R: 0x80, B: 0x80, A: 0xff})
+	x.testPlay.Installs = func() []string { return []string{root} }
+	offered := func(s *mapInspectionEdits) bool {
+		return slices.ContainsFunc(s.WorkspaceFields(ui.ModStructuresScope), func(f ui.InspectionField) bool { return f.Key == structureImportKey })
+	}
+	if offered(s) {
+		t.Fatal("the page offers an import before the manifest names a second game")
+	}
+	pick := pageField(t, s, "package", secondGamePickKey)
+	if !pick.Action || pick.Label != x.word("editor.mod.second-game.pick") {
+		t.Fatalf("the main page's pick field %+v", pick)
+	}
+	pageStep(t, s, "package", secondGamePickKey, "")
+	if got := s.workspace.Package.Manifest.SecondGame; got != root {
+		t.Fatalf("the pick wrote %q, want %q", got, root)
+	}
+	offer := pageField(t, s, ui.ModStructuresScope, structureImportKey)
+	if offer.Label == "" || offer.Meaning == "" || len(offer.Choices) != 1 ||
+		offer.Choices[0].Value != otherStructureID || !strings.Contains(offer.Choices[0].Label, otherStructureName) {
+		t.Fatalf("the import field %+v", offer)
+	}
+	pageStep(t, s, ui.ModStructuresScope, structureImportKey, strconv.FormatInt(offer.Choices[0].Value, 10))
+	rows := structuresDraft(t, s).Structures
+	if len(rows) != 4 {
+		t.Fatalf("the import left %d rows", len(rows))
+	}
+	const key = "windmill"
+	r := rows[3]
+	if r.Key != key || r.Name != otherStructureName || r.Width != 2 || r.Height != 1 || r.FullHeight != 2 || r.Health != otherStructureHealth ||
+		r.Picture != "assets/structures/"+key+".png" || r.Destroyed != "assets/structures/"+key+"-ruin.png" {
+		t.Fatalf("the imported row %+v", r)
+	}
+	object := pageField(t, s, ui.ModStructuresScope, objectImportKey)
+	if len(object.Choices) != 1 || !strings.Contains(object.Choices[0].Label, "Oak") {
+		t.Fatalf("the object import field %+v", object)
+	}
+	pageStep(t, s, ui.ModStructuresScope, objectImportKey, strconv.FormatInt(object.Choices[0].Value, 10))
+	if objs := objectsDraft(t, s); len(objs) != 1 || objs[0].Key != "oak" || objs[0].Name != "Oak" || objs[0].Picture != "assets/objects/oak.png" || len(s.workspace.Project.Files[objs[0].Picture]) == 0 {
+		t.Fatalf("the imported object rows %+v", objs)
+	}
+	files, palette := s.workspace.Project.Files, otherStructurePalette()
+	for _, p := range []struct {
+		rel    string
+		offset int
+	}{{r.Picture, 0}, {r.Destroyed, 2 * otherStructureFrames}} {
+		img, err := witness.Decode(bytes.NewReader(files[p.rel]))
+		if err != nil {
+			t.Fatalf("%s: %v", p.rel, err)
+		}
+		if got := img.Bounds().Size(); got != image.Pt(2*terrain.CellSize, 2*terrain.CellSize) {
+			t.Fatalf("%s is %v, want 64x64", p.rel, got)
+		}
+		for row := 0; row < 2; row++ {
+			for col := 0; col < 2; col++ {
+				want := palette[p.offset+row*2+col+1]
+				if got := color.RGBAModel.Convert(img.At(col*terrain.CellSize+16, row*terrain.CellSize+16)); got != color.Color(want) {
+					t.Fatalf("%s cell %d,%d is %v, want %v", p.rel, col, row, got, want)
+				}
+			}
+		}
+	}
+
+	if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	_, fresh := contextEditor(t)
+	reopened := openInW(t, fresh, dir)
+	if offered(reopened) {
+		t.Fatal("the page offers an import with the other game's folder gone")
+	}
+	rows = structuresDraft(t, reopened).Structures
+	if len(rows) != 4 || rows[3].Key != key || rows[3].Name != otherStructureName || rows[3].Picture != r.Picture {
+		t.Fatalf("after the folder is gone the rows are %+v", rows)
+	}
+}
+
+// otherStructureTable is the stand-in world archive: a definition table whose
+// Buildings row of the fixture class has the health otherStructureHealth.
+func otherStructureTable() []byte {
+	var d synth.DataBin
+	rows := make([]synth.DataBinRow, otherStructureID)
+	for i := range rows {
+		rows[i] = synth.DataBinRow{Name: "Row", Params: []int32{0, 0, 0, 0, 0, 0, 0, 0}}
+	}
+	rows[otherStructureID-1].Params = []int32{2, 1, 0, otherStructureHealth, 3, 3, 0, 0}
+	d.Rows[synth.DataBinBuildings] = rows
+	return synth.Archive([]synth.File{{Path: "data/data.bin", Data: d.Bytes()}})
 }

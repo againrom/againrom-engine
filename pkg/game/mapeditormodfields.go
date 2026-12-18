@@ -25,7 +25,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		// The mod's own fields stand left under Mod, the chosen mission's
 		// right under Mission.
 		f.Column, f.Group = 1, x.word("editor.mod.source")
-		if _, manifest := mod.ManifestKeyNamed(f.Key); manifest || f.Key == "folder" || f.Key == "id" || f.Key == "title" {
+		if _, manifest := mod.ManifestKeyNamed(f.Key); manifest || f.Key == "folder" || f.Key == "id" || f.Key == "title" || f.Key == secondGamePickKey {
 			f.Column, f.Group = 0, x.word("editor.mod.window")
 		}
 		if f.Key == "id" && x.mod != nil {

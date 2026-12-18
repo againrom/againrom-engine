@@ -331,6 +331,7 @@ file and line. A list may span lines.
 | `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=`, dotted numbers). The required mod must be enabled and loads before this one |
 | `conflicts` | ids that must not be enabled together with this mod |
 | `load-after` | ids this mod loads after when they are enabled; it orders and does not require |
+| `second-game` | optional string: the folder of the other game's install. It is a setting of the editor on this machine: the Structures page (structures and objects) and the Spells page offer that game's classes and spell pictures only while it resolves to a valid install of the other game, and placing one copies its pictures into the mod as PNG. The mod keeps no reference to the install after the copy; where the folder does not resolve the offer is absent and copied rows keep working |
 
 For compatibility, ordinary loading ignores non-string documentary `author`
 and `description` values and non-ID names in `conflicts` and `load-after`.

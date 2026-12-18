@@ -47,6 +47,8 @@ var ManifestKeys = []ManifestKey{
 		Get: func(m Manifest) any { return m.Author }, Set: func(m *Manifest, v any) { m.Author = v.(string) }},
 	{Name: "description", Value: ManifestString, Lenient: true, Edit: EditField,
 		Get: func(m Manifest) any { return m.Description }, Set: func(m *Manifest, v any) { m.Description = v.(string) }},
+	{Name: "second-game", Value: ManifestString, Lenient: true, Edit: EditField,
+		Get: func(m Manifest) any { return m.SecondGame }, Set: func(m *Manifest, v any) { m.SecondGame = v.(string) }},
 	{Name: "api", Value: ManifestInt,
 		Get: func(m Manifest) any { return m.API }, Set: func(m *Manifest, v any) { m.API = v.(int) }},
 	{Name: "applies-to", Value: ManifestList, Bases: true, Edit: EditField,

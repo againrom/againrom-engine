@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/ui"
 )
@@ -36,10 +37,24 @@ type spellsLook struct {
 	art   *ui.BottomHUDArt
 	atlas *bmp.Image
 	names *TextTable
-	// other is the root of the install of the other game the starter lists,
-	// "" for none; looked for once.
+	// other is the root the open mod's manifest keeps under second-game when
+	// it is a valid install of the other game, "" for none; looked for once
+	// per stored root (otherKey), otherTried false until then.
 	other      string
 	otherTried bool
+	otherKey   string
+	// otherArt is the other install's structure and object classes, loaded
+	// once per stored root and reset with other.
+	otherArt      otherGameArt
+	otherArtTried bool
+}
+
+// otherGameArt is what the other game's graphics archive offers a mod.
+type otherGameArt struct {
+	structures *terrain.StructureSet
+	statics    *terrain.StaticSet
+	catalog    *ObjectCatalog
+	table      *mapload.Table
 }
 
 // spellsLook is the install's look of the book; empty parts without an

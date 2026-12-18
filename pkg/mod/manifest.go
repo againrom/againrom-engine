@@ -53,7 +53,10 @@ type Manifest struct {
 	Title               string
 	Version             string
 	Author, Description string
-	AppliesTo           []string
+	// SecondGame is the folder of the other game's install the mod copies
+	// spells and structures from; empty for none.
+	SecondGame string
+	AppliesTo  []string
 
 	// API is the mod interface version the mod was written for; 1 when absent.
 	API int

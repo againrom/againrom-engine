@@ -14,14 +14,19 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	terrain "againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
 
-// structuresAddKey is the Structures page's adder.
-const structuresAddKey = "newstructure"
+// structuresAddKey is the Structures page's adder, and structureImportKey
+// its choice of a class of the other game; the value is the class ID.
+const (
+	structuresAddKey   = "newstructure"
+	structureImportKey = "structureimport"
+)
 
 // structureAssets is the folder under assets that holds a mod's structure
 // pictures.
@@ -43,7 +48,7 @@ func structureRowName(r mod.Structure) string { return fmt.Sprintf("%s (%s)", r.
 // gate, which refuses a class the game cannot build, naming the row and
 // what to do. The gate builds each class with the loader's own builder.
 var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d mod.Data) int { return len(d.Structures.Structures) })},
-	draft: (*mapInspectionEdits).structuresDraft, files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save",
+	draft: (*mapInspectionEdits).structuresDraft, files: heldFiles(mod.StructuresFile, mod.ObjectsFile), save: "editor.structures.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		fail := func(r mod.Structure, err error) error {
@@ -80,6 +85,12 @@ func (s *mapInspectionEdits) structuresFields() []ui.InspectionField {
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.structures.add.help")
 	out := []ui.InspectionField{add}
+	if f, ok := s.objectImportField(); ok {
+		out = append(out, f)
+	}
+	if f, ok := s.structureImportField(); ok {
+		out = append(out, f)
+	}
 	for i, r := range held.Structures.Structures {
 		key := "structure." + strconv.Itoa(i) + "."
 		start := len(out)
@@ -163,6 +174,20 @@ func (s *mapInspectionEdits) setStructuresField(key, value string) (*ui.Inspecti
 func (s *mapInspectionEdits) structuresDraft(k kindFiles, key, value string) error {
 	if key == structuresAddKey {
 		im, err := s.structureAddImport(k.w, value)
+		if err != nil {
+			return err
+		}
+		return k.importFiles(im)
+	}
+	if key == objectImportKey {
+		im, err := s.objectImport(k.w, value)
+		if err != nil {
+			return err
+		}
+		return k.importFiles(im)
+	}
+	if key == structureImportKey {
+		im, err := s.structureImport(k.w, value)
 		if err != nil {
 			return err
 		}
@@ -256,7 +281,7 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 		return pageImport{}, err
 	}
 	key := structureKeyOf(value, held.Structures.Structures)
-	rel, data, err := s.modAssetDraft(structureAssets, value, key+".png")
+	_, data, err := s.modAssetDraft(structureAssets, value, key+".png")
 	if err != nil {
 		return pageImport{}, err
 	}
@@ -264,17 +289,133 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 	if err != nil {
 		return pageImport{}, err
 	}
-	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
+	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault)
+}
+
+// structureRowImport is a class of name and key added to the structures
+// file: its picture bytes and, when ruin is not nil, its ruined picture
+// written into the mod's assets/structures as key.png and key-ruin.png; the
+// row blocks height rows of the picture's cells cells, with the given health.
+func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin []byte, cells image.Point, height, health int) (pageImport, error) {
+	rel, err := s.modAssetBytes(mod.StructurePicture.Kind, key+".png", picture)
+	if err != nil {
+		return pageImport{}, err
+	}
+	files := []modDraftFile{{rel, picture}}
+	ruinRel := ""
+	if ruin != nil {
+		if ruinRel, err = s.modAssetBytes(mod.StructurePicture.Kind, key+structurePictureSuffix("destroyed")+".png", ruin); err != nil {
+			return pageImport{}, err
+		}
+		files = append(files, modDraftFile{ruinRel, ruin})
+	}
+	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
-			r := mod.NewStructure(key, x.word("editor.structures.add.name"), rels[0], cells.X, cells.Y)
-			r.Height = cells.Y
+			r := mod.NewStructure(key, name, rels[0], cells.X, cells.Y)
+			r.Height = height
 			fitFootprint(&r, cells)
-			r.Health = structureHealthDefault
+			r.Health = health
 			r.SetField("health")
+			if ruinRel != "" {
+				r.Destroyed = rels[1]
+				r.SetField("destroyed")
+			}
 			d.Structures.Structures = append(d.Structures.Structures, r)
 			return nil
 		})
 	}}, nil
+}
+
+// structurePictureSuffix is the file suffix an import gives page's picture,
+// as structurePictures states.
+func structurePictureSuffix(page string) string {
+	for _, p := range structurePictures {
+		if p.page == page {
+			return p.suffix
+		}
+	}
+	return ""
+}
+
+// structureImportField is the Structures page's choice of the other game's
+// structure classes, after the Add button; false when the manifest names no
+// install of the other game.
+func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
+	x := s.inspector
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return ui.InspectionField{}, false
+	}
+	f := ui.InspectionField{Key: structureImportKey, Label: x.word("editor.structures.import"), Meaning: x.word("editor.structures.import.help")}
+	for id := 1; id < len(set.Classes); id++ {
+		c := set.Classes[id]
+		if c == nil || c.VariableSize || c.TileWidth <= 0 || c.TileHeight <= 0 || c.FullHeight <= 0 || len(c.Frames) < c.TileWidth*c.FullHeight {
+			continue
+		}
+		label := strconv.Itoa(id)
+		if c.Name != "" {
+			label = fmt.Sprintf("%s (%d)", c.Name, id)
+		}
+		f.Choices = append(f.Choices, x.textChoice(int64(id), label))
+	}
+	if len(f.Choices) == 0 {
+		return x.pageLine(ui.NoteInfo, structureImportKey+".none", "", x.word("editor.structures.import.none")), true
+	}
+	return f, true
+}
+
+// structureImport is the add of the other game's structure class value into
+// the structures file: its sheet composed into the class picture and, when the
+// class has twice the frames, the ruined picture; its name, footprint and
+// health taken from the class and the mod's own key made free among its rows.
+func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value string) (pageImport, error) {
+	x := s.inspector
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return pageImport{}, errors.New(x.word("editor.structures.import.none"))
+	}
+	id, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || id < 1 || id >= len(set.Classes) {
+		return pageImport{}, x.modGone("editor.structures.err.gone", value)
+	}
+	c := set.Classes[id]
+	if c == nil || c.VariableSize || c.TileWidth <= 0 || c.TileHeight <= 0 || c.FullHeight <= 0 || len(c.Frames) < c.TileWidth*c.FullHeight {
+		return pageImport{}, x.modGone("editor.structures.err.gone", value)
+	}
+	name := strings.TrimSpace(c.Name)
+	source := name
+	if name == "" {
+		name, source = x.word("editor.structures.add.name"), c.Picture
+	}
+	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
+	if err != nil {
+		return pageImport{}, err
+	}
+	key := structureKeyOf(source, held.Structures.Structures)
+	n := c.TileWidth * c.FullHeight
+	encode := func(img image.Image) ([]byte, error) {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+		return buf.Bytes(), nil
+	}
+	picture, err := encode(composeCellSheets(c.Frames[:n], c.TileWidth, c.FullHeight))
+	if err != nil {
+		return pageImport{}, err
+	}
+	var ruin []byte
+	if len(c.Frames) >= 2*n {
+		// The ruin is the sheet's last block; animation frames lie between.
+		if ruin, err = encode(composeCellSheets(c.Frames[len(c.Frames)-n:], c.TileWidth, c.FullHeight)); err != nil {
+			return pageImport{}, err
+		}
+	}
+	health := s.otherStructureHealth(id)
+	if c.Indestructible {
+		health = 0
+	}
+	return s.structureRowImport(name, key, picture, ruin, image.Pt(c.TileWidth, c.FullHeight), c.TileHeight, health)
 }
 
 // structurePictureImport is the host file value as class i's picture of the
@@ -476,4 +617,98 @@ func (s *mapInspectionEdits) structureRemoveAsk(d mod.StructureData, i int) *ui.
 	}
 	return &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Confirm: x.word("editor.structures.removego"),
 		Message: fmt.Sprintf(x.word("editor.structures.removeask"), structureRowName(d.Structures[i]), strings.Join(placed, ", "))}
+}
+
+// objectImportKey is the Structures page's choice of an object class of the
+// other game; the value is its placement byte.
+const objectImportKey = "objectimport"
+
+// objectImportField is the page's choice of the other game's object classes;
+// false when the manifest names no install of the other game.
+func (s *mapInspectionEdits) objectImportField() (ui.InspectionField, bool) {
+	x := s.inspector
+	set, catalog, ok := s.otherGameObjects()
+	if !ok {
+		return ui.InspectionField{}, false
+	}
+	f := ui.InspectionField{Key: objectImportKey, Label: x.word("editor.objects.import"), Meaning: x.word("editor.objects.import.help")}
+	for b := 1; b <= 0xff; b++ {
+		if c := set.Classes[b]; c != nil && c.Frame != nil {
+			f.Choices = append(f.Choices, x.textChoice(int64(b), fmt.Sprintf("%s (%d)", otherObjectName(catalog, b), b)))
+		}
+	}
+	if len(f.Choices) == 0 {
+		return x.pageLine(ui.NoteInfo, objectImportKey+".none", "", x.word("editor.objects.import.none")), true
+	}
+	return f, true
+}
+
+// otherObjectName is the catalog's text of placement byte b, "object" when it
+// has none.
+func otherObjectName(catalog *ObjectCatalog, b int) string {
+	if catalog != nil {
+		if name := strings.TrimSpace(catalog.Name(byte(b))); name != "" {
+			return name
+		}
+	}
+	return "object"
+}
+
+// objectImport is the add of the other game's object class value into the
+// objects file: its frame as the mod's PNG, its name and tree flag from the
+// catalog and its key made free among the mod's rows.
+func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string) (pageImport, error) {
+	x := s.inspector
+	set, catalog, ok := s.otherGameObjects()
+	gone := x.modGone("editor.structures.err.gone", value)
+	b, err := strconv.Atoi(strings.TrimSpace(value))
+	if !ok || err != nil || b < 1 || b > 0xff || set.Classes[b] == nil || set.Classes[b].Frame == nil {
+		return pageImport{}, gone
+	}
+	held, err := s.heldRows(w.Project, nil, mod.ObjectsFile)
+	if err != nil {
+		return pageImport{}, err
+	}
+	taken := make([]mod.Structure, len(held.Objects.Objects))
+	for i, o := range held.Objects.Objects {
+		taken[i].Key = o.Key
+	}
+	name := otherObjectName(catalog, b)
+	key := structureKeyOf(name, taken)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, set.Classes[b].Frame.RGBA()); err != nil {
+		return pageImport{}, err
+	}
+	rel, err := s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", buf.Bytes())
+	if err != nil {
+		return pageImport{}, err
+	}
+	tree := false
+	if oc, ok := catalog.ByCode(byte(b)); ok {
+		tree = objectPaletteInput(oc).Tree
+	}
+	return pageImport{files: []modDraftFile{{rel, buf.Bytes()}}, edit: func(w *editorWorkspaceState, rels []string) error {
+		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
+			d.Objects.Objects = append(d.Objects.Objects, mod.NewObject(key, name, rels[0], tree))
+			return nil
+		})
+	}}, nil
+}
+
+// otherStructureHealth is the maximum health of the other game's class id: its
+// Buildings row's health column, 1000 when that is 0; the default when the
+// install's table has no such row.
+func (s *mapInspectionEdits) otherStructureHealth(id int) int {
+	art, ok := s.otherGameArt()
+	if !ok || art.table == nil {
+		return structureHealthDefault
+	}
+	hp, ok := mapload.StructureMaxHealth(art.table, byte(id))
+	switch {
+	case !ok:
+		return structureHealthDefault
+	case hp == 0:
+		return 1000
+	}
+	return int(hp)
 }
