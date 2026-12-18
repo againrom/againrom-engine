@@ -52,14 +52,14 @@ func (v *Viewer) manaBarScreenRects() (bars, fills []screenRect) {
 }
 
 // hbEntities are AC-12's five pairs, one unit each on a cell of its own. Only
-// the first three carry a bar: the fourth is dead and the fifth has no health
-// system, and each fails a different one of the two clauses.
+// the first three carry a bar: the fourth is a corpse at stage two and the
+// fifth has no health system, and each fails a different one of the two clauses.
 func hbEntities() []MapEntity {
 	return []MapEntity{
 		{ID: 1, Cell: image.Pt(1, 1), Life: LifeAlive, HP: 100, MaxHP: 100},
 		{ID: 2, Cell: image.Pt(2, 1), Life: LifeAlive, HP: 75, MaxHP: 100},
 		{ID: 3, Cell: image.Pt(3, 1), Life: LifeDowned, HP: 0, MaxHP: 100},
-		{ID: 4, Cell: image.Pt(4, 1), Life: LifeDead, HP: -1, MaxHP: 100},
+		{ID: 4, Cell: image.Pt(4, 1), Life: LifeDead, HP: -1, MaxHP: 100, CorpseStage: 2},
 		{ID: 5, Cell: image.Pt(5, 1), Life: LifeAlive, HP: 3, MaxHP: 0},
 	}
 }
@@ -265,23 +265,41 @@ func TestABarTakesTheReliefOffsetItsUnitsMarkTakes(t *testing.T) {
 	}
 }
 
+// TestHealthBarsFollowCorpseStageAndFlyingDomain is UNIT-248's admission:
+// a fallen ground unit still draws its bar, a ground corpse at stage two and
+// an alternate unit draw none, and a flying unit draws one at any stage.
+func TestHealthBarsFollowCorpseStageAndFlyingDomain(t *testing.T) {
+	v := commandViewer(t)
+	v.SetEntities([]MapEntity{
+		{ID: 1, Cell: image.Pt(1, 1), Life: LifeDead, CorpseStage: 1, HP: -5, MaxHP: 100},
+		{ID: 2, Cell: image.Pt(2, 1), Life: LifeDead, CorpseStage: 2, HP: -12, MaxHP: 100},
+		{ID: 3, Cell: image.Pt(3, 1), Life: LifeDead, CorpseStage: 2, HP: -12, MaxHP: 100, DrawCategory: terrain.UnitAir},
+		{ID: 4, Cell: image.Pt(4, 1), Life: LifeDead, CorpseStage: 2, HP: -12, MaxHP: 100, DrawCategory: terrain.UnitAlternate},
+	})
+	grounds, _ := v.healthBarScreenRects()
+	if len(grounds) != 2 {
+		t.Fatalf("%d health bar(s), want 2 — the fallen ground unit and the flying corpse", len(grounds))
+	}
+}
+
 // TestABarIsRefusedOnTheSeamsOwnAnswerAndNotOnTheNumbers is the sharper half of
-// which units carry one, and it is why the seam carries a life byte at all.
+// which units carry one, and it is why the seam carries a corpse stage at all.
 //
-// The entries are deliberately INCONSISTENT: one says dead at full health, one
-// says alive below zero. A viewer that re-derived the state from the pair beside
-// the byte — a second copy of a rule that lives in pkg/sim — draws a bar for the
-// first and refuses one for the second, which is the exact reverse of what the
-// world said. Over consistent entries the two readings agree, which is precisely
-// why no test built from them could see the difference.
+// The entries are deliberately INCONSISTENT: one says a stage-two corpse at
+// full health, one says alive below zero. A viewer that re-derived the state
+// from the pair beside the stage — a second copy of a rule that lives in
+// pkg/sim — draws a bar for the first and refuses one for the second, which is
+// the exact reverse of what the world said. Over consistent entries the two
+// readings agree, which is precisely why no test built from them could see the
+// difference.
 func TestABarIsRefusedOnTheSeamsOwnAnswerAndNotOnTheNumbers(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		e    MapEntity
 		bar  bool
 	}{
-		{"dead at what would read as full health", MapEntity{ID: 1, Cell: image.Pt(1, 1),
-			Life: LifeDead, HP: 100, MaxHP: 100}, false},
+		{"corpse at what would read as full health", MapEntity{ID: 1, Cell: image.Pt(1, 1),
+			Life: LifeDead, CorpseStage: 2, HP: 100, MaxHP: 100}, false},
 		{"alive at what would read as dead", MapEntity{ID: 2, Cell: image.Pt(2, 2),
 			Life: LifeAlive, HP: -20, MaxHP: 100}, true},
 		{"downed at what would read as alive", MapEntity{ID: 3, Cell: image.Pt(3, 3),

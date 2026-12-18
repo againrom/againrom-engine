@@ -129,6 +129,7 @@ copying those counts.
 | `docs/divergences/client-minimap.md` |
 | `docs/divergences/client-mission-screen.md` |
 | `docs/divergences/client-mission-screen-enemy-cards.md` |
+| `docs/divergences/client-presentation-map-viewport.md` |
 | `docs/divergences/client-presentation-other.md` |
 | `docs/divergences/client-presentation-sound.md` |
 | `docs/divergences/client-room-presentation.md` |

@@ -338,14 +338,14 @@ func TestNothingThatDidNotMoveIsEverDisplaced(t *testing.T) {
 		{ID: 1, Cell: image.Pt(2, 2), Life: LifeAlive, HP: 100, MaxHP: 100},
 		{ID: 2, Cell: image.Pt(3, 2), Life: LifeAlive, HP: 40, MaxHP: 100},
 		{ID: 3, Cell: image.Pt(4, 2), Life: LifeDowned, HP: 0, MaxHP: 100},
-		{ID: 4, Cell: image.Pt(5, 2), Life: LifeDead, HP: -7, MaxHP: 100},
+		{ID: 4, Cell: image.Pt(5, 2), Life: LifeDead, HP: -7, MaxHP: 100, CorpseStage: 2},
 	}
 	for _, relief := range []bool{false, true} {
 		proj := shiftProjection()
 		for _, ph := range shiftPhases {
 			v := shiftViewer(t, relief, resting, ph.elapsed, shiftPeriod)
 			for _, e := range resting {
-				if e.Life == LifeDead {
+				if e.CorpseStage >= 2 {
 					continue // no mark and no bar: filtered before any geometry
 				}
 				shiftAssert(t, v, proj, relief, e, ph.name, image.Point{})

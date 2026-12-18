@@ -145,7 +145,9 @@ func (w *World) creatureKeepsPick(i int, victim EntityID, id uint32) bool {
 
 // creatureStepCell is the cell one step from the caster toward the victim,
 // along the centre heading. The profile supplies offsets and edge packing;
-// the first game keeps its per-axis clamp (MAGIC-238, R2-ENGINE-810).
+// the first game adds each component in 8 bits with no clamp (MAGIC-238,
+// MAGIC-714), and the second packs the cell into its 16-bit key
+// (R2-ENGINE-810).
 func (w *World) creatureStepCell(caster, victim Entity) (int32, int32) {
 	p := w.game.creatureAim
 	offsets := p.stepOffsets
@@ -160,15 +162,15 @@ func (w *World) creatureStepCell(caster, victim Entity) (int32, int32) {
 type stepEdgeRule uint8
 
 const (
-	stepClampsAxes stepEdgeRule = iota
+	stepWrapsBytes stepEdgeRule = iota
 	stepPacksKey
 )
 
-// stepEdges: the first game clamps each axis to the map; the second packs
-// the cell into its 16-bit key and reads it back.
+// stepEdges: the first game adds each component in 8 bits and wraps; the
+// second packs the cell into its 16-bit key and reads it back.
 var stepEdges = [...]func(w *World, x, y int32) (int32, int32){
-	stepClampsAxes: func(w *World, x, y int32) (int32, int32) {
-		return max(0, min(x, w.bounds.Width-1)), max(0, min(y, w.bounds.Height-1))
+	stepWrapsBytes: func(_ *World, x, y int32) (int32, int32) {
+		return int32(uint8(x)), int32(uint8(y))
 	},
 	stepPacksKey: func(_ *World, x, y int32) (int32, int32) { return keyCell(uint16(y<<8 | x)) },
 }

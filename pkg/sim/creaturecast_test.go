@@ -85,10 +85,10 @@ func TestACreatureStepCellFollowsTheEightWayHeading(t *testing.T) {
 			t.Errorf("victim at (%d,%d): step cell (%d,%d), want (%d,%d)", tc.dx, tc.dy, x, y, tc.x, tc.y)
 		}
 	}
-	// The unclamped step leaves the map; the engine keeps it inside.
+	// The two 8-bit adds wrap: from cell 0 a step of -1 gives 255 on each axis.
 	edge := Entity{X: 0, Y: 0}
-	if x, y := w.creatureStepCell(edge, edge); x != 0 || y != 0 {
-		t.Errorf("a step from the corner left the map at (%d,%d)", x, y)
+	if x, y := w.creatureStepCell(edge, edge); x != 255 || y != 255 {
+		t.Errorf("a step from the corner wrapped to (%d,%d), want (255,255)", x, y)
 	}
 }
 

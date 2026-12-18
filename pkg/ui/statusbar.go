@@ -23,13 +23,19 @@ type statusBar struct {
 	Value, Maximum int
 }
 
-// statusBars admits visible non-dead units with positive pool maxima.
-// Selection and Show Health choose opaque or blended interiors. TERR-225
-// Walking and relief displacement remain independent of damage jolt.
+// statusBars admits visible units with positive pool maxima. A ground unit
+// draws while its corpse stage is below two, a flying unit at any stage and an
+// alternate unit never (UNIT-248); the hidden-unit bit has no carried field
+// here. Selection and Show Health choose opaque or blended interiors.
+// TERR-225 Walking and relief displacement remain independent of damage jolt.
 func (v *Viewer) statusBars() []statusBar {
 	var bars []statusBar
 	for _, e := range v.entities {
-		if e.Life == LifeDead || !v.entityStatusShown(e.ID) {
+		if e.DrawCategory == terrain.UnitAlternate ||
+			e.DrawCategory != terrain.UnitAir && e.CorpseStage >= 2 {
+			continue
+		}
+		if !v.entityStatusShown(e.ID) {
 			continue
 		}
 		if !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {

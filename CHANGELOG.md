@@ -22,6 +22,8 @@ modder or developer can notice gets no entry.
 - [BASE] A player who leaves a network game now always ends the other player's game as a leave; before, the other side could show a lost connection.
 - [ROM1] A computer creature placed on a map with no item equipped now keeps all its mana as its heal reserve, so it heals its charge by the original's rule; before, it kept 95 percent.
 - [BASE] Putting on or taking off an item no longer changes how much experience killing a person gives, as in the original.
+- [ROM1] With Show Health on, a fallen unit keeps its health bar until its body becomes bones, and a flying unit keeps one at any stage; before, both lost it as soon as they fell.
+- [ROM1] A creature casting Acid Stream or Teleport from the edge of the map now wraps its target around the map as in the original; before, the spell aimed at the edge cell.
 
 ## 0.174.0
 
