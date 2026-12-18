@@ -1,7 +1,6 @@
 package game
 
 import (
-	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -15,9 +14,9 @@ import (
 // errorMap is a map whose report holds one error.
 func errorEdits(t *testing.T, source string) *mapInspectionEdits {
 	t.Helper()
-	m := built(t, errorOptions(), nil, func(b []byte, payload func(uint32) int) {
-		binary.LittleEndian.PutUint32(b[payload(4)+0x0e:], 5)
-	})
+	o := errorOptions()
+	o.Objects[0].Kind = 77
+	m := built(t, o, nil, nil)
 	return &mapInspectionEdits{inspector: checkInspector(), model: m, source: source, saved: m.Bytes()}
 }
 
@@ -73,7 +72,7 @@ func TestSaveIntoModOfAMapWithAnErrorAsksThenWrites(t *testing.T) {
 
 func TestSaveAsOfAMapWithWarningsOnlyDoesNotAsk(t *testing.T) {
 	s := errorEdits(t, "scenario/20.alm")
-	if err := s.model.SetField(mapedit.KindStructure, 0, "owner", 1); err != nil {
+	if err := s.model.SetField(mapedit.KindStructure, 0, "kind", 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.gate(true); err != nil {

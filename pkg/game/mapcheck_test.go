@@ -199,8 +199,8 @@ func TestMapReportWarnsOfAUnitTheMissionWillNotPlace(t *testing.T) {
 }
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
-	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "owner-slot", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
+	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
+	warnings := []string{"owner-slot", "extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -512,9 +512,9 @@ func TestMapReportRunsTheInstalledTerrainRefusal(t *testing.T) {
 
 func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 	x := checkInspector()
-	m := built(t, errorOptions(), nil, func(b []byte, payload func(uint32) int) {
-		binary.LittleEndian.PutUint32(b[payload(4)+0x0e:], 5)
-	})
+	o := errorOptions()
+	o.Objects[0].Kind = 77
+	m := built(t, o, nil, nil)
 	s := &mapInspectionEdits{inspector: x, model: m, source: "scenario/20.alm", saved: m.Bytes()}
 	first := s.Report()
 	if len(first) != 1 || &first[0] != &s.Report()[0] {
@@ -545,11 +545,11 @@ func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 		t.Fatal("a refused Save into the mod wrote into the mod")
 	}
 	// An edit changes the bytes, so the report is made again.
-	if err := s.model.SetField(mapedit.KindStructure, 0, "owner", 1); err != nil {
+	if err := s.model.SetField(mapedit.KindStructure, 0, "kind", 1); err != nil {
 		t.Fatal(err)
 	}
 	if rows := s.Report(); len(rows) != 0 {
-		t.Fatalf("after the owner was set: %+v", rows)
+		t.Fatalf("after the kind was set: %+v", rows)
 	}
 	if got, err := s.SaveAs(target); err != nil || got != target {
 		t.Fatalf("Save As of the repaired map: %q %v", got, err)

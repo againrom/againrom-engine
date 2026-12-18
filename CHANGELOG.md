@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A structure whose owner is not among the map's players is now a warning in the map editor's check and no longer stops the save; the original only logs "Building without owner" and loads the map.
 - [BASE] In the map editor you can drag any edge or corner of the open map to grow or shrink it by one cell per cell of drag; the opposite edge stays, and the new outline and size show while dragging.
 
 ## 0.174.0

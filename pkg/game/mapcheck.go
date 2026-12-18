@@ -101,7 +101,7 @@ var mapRules = []mapRule{
 		Authority: "ALM-TRIG-046, ALM-TRIG-047; the script compile's unresolved references",
 		Meaning:   "a script names a unit, structure, group or player the map does not hold",
 		run:       (*mapCheck).scriptReference},
-	{ID: "owner-slot", Error: true,
+	{ID: "owner-slot", Error: false,
 		Authority: "ALM-OWN-039",
 		Meaning:   "a structure names an owner slot the roster does not hold",
 		run:       (*mapCheck).ownerSlot},
