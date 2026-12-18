@@ -1,9 +1,11 @@
 package game
 
 import (
+	"againrom/pkg/base"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -232,5 +234,31 @@ func TestCompanionFieldsShowUnderTheirCharacter(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(folder, "data", "companions.toml"))
 	if err != nil || string(got) != string(before) {
 		t.Fatalf("save wrote %q, want %q: %v", got, before, err)
+	}
+}
+
+// On a second-game install the Characters page lists the install's own
+// companions, Iglez (22) and Daina (23), under the main hero (21), and a mod
+// join of the first game's kind stays under its own character.
+func TestModCharactersPageGroupsTheSecondGamesCompanionsUnderTheHero(t *testing.T) {
+	x, s, _ := charactersPage(t, "en")
+	if got := s.WorkspaceFields(ui.ModCharactersScope); slices.ContainsFunc(got, func(f ui.InspectionField) bool { return strings.HasPrefix(f.Key, "install.") }) {
+		t.Fatalf("the first game lists install companions: %+v", got)
+	}
+	p, ok := base.Find("rom2-en")
+	if !ok {
+		t.Fatal("no rom2-en profile")
+	}
+	edition := p.GameOf().Edition()
+	x.table.Edition = &edition
+	hero := s.characterLabel(21)
+	var lines []string
+	for _, f := range s.WorkspaceFields(ui.ModCharactersScope) {
+		if strings.HasPrefix(f.Key, "install.") && f.Group == hero {
+			lines = append(lines, f.Key)
+		}
+	}
+	if want := []string{"install.head", "install.22", "install.23"}; !slices.Equal(lines, want) {
+		t.Fatalf("under %q: %v, want %v", hero, lines, want)
 	}
 }

@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 - [BASE] In the map editor, an item code of a pair the open mod's items file allows (a `[[material]]` on a shipped row or on an `[[item]]` row) is now accepted when placed on a record, and the item list offers such pairs; before, it was refused as naming no installed item. A pair the mod forbids stays refused.
+- [BASE] In the second game the map editor's Characters page now lists the install's own companions, Iglez and Daina, under the main hero, and a companion join added there is grouped under the hero; the first game is unchanged.
 
 - [BASE] The mod window's Terrain page no longer says the mod has no grounds of its own while the Mod ground section lists them; the note now shows only when that section is empty.
 - [BASE] The mod window's World map page no longer lags: the map picture is scaled once for its size and reused instead of being scaled again on every redraw.

@@ -82,6 +82,26 @@ type joinMeeting struct {
 	Chapter, Talker int
 }
 
+// heroCompanions are the starting hero's identity and the identities that
+// join him by a talk, a leave or an inn entry, in the catalog's order; 0 and
+// none where the edition's party has no hero row (the first game's).
+func (c joinCatalog) heroCompanions() (hero int, companions []int) {
+	for _, r := range c {
+		if r.Trigger == base.JoinNone && !r.TownGrant {
+			hero = r.Identity
+		}
+	}
+	if hero == 0 {
+		return 0, nil
+	}
+	for _, r := range c {
+		if r.Trigger != base.JoinNone && r.Identity != hero && !r.TownGrant && !slices.Contains(companions, r.Identity) {
+			companions = append(companions, r.Identity)
+		}
+	}
+	return hero, companions
+}
+
 // holds reports that the catalog names companion npc anywhere.
 func (c joinCatalog) holds(npc int) bool {
 	return slices.ContainsFunc(c, func(r base.PartyIdentity) bool { return r.Identity == npc })

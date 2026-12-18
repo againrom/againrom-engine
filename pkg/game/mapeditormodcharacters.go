@@ -113,10 +113,41 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 	comp := s.companionsFieldsUnder(func(j mod.CompanionJoin) string {
 		return s.companionGroup(rows, groups, j)
 	})
+	comp = s.heroCompanionFields(comp)
 	if len(comp) == 0 {
 		return out
 	}
 	return characterCompanionFields(out, comp)
+}
+
+// heroJoins are the starting hero and the install's own companions of the
+// join catalog; none for the first game.
+func (s *mapInspectionEdits) heroJoins() (int, []int) {
+	return newTownInstall(s.inspector.table, data.BodyList{}, Campaign{}, nil).joins().heroCompanions()
+}
+
+// heroCompanionFields puts the install's own companions of a game whose party
+// has a starting hero (the second game's Iglez and Daina, the join rows of its
+// edition) under that hero as read-only lines, ahead of comp, whose joins
+// the group already holds; the first game has none and comp stays as it is.
+func (s *mapInspectionEdits) heroCompanionFields(comp []ui.InspectionField) []ui.InspectionField {
+	x := s.inspector
+	hero, ids := s.heroJoins()
+	if len(ids) == 0 {
+		return comp
+	}
+	group := s.characterLabel(hero)
+	out := []ui.InspectionField{x.pageLine(ui.NoteNone, "install.head", group, x.word("editor.companions.companion"))}
+	for _, id := range ids {
+		out = append(out, x.pageLine(ui.NoteInfo, "install."+strconv.Itoa(id), group, s.characterLabel(id)))
+	}
+	for _, f := range comp {
+		if f.Group == group && strings.HasSuffix(f.Key, ".head") {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 // characterHeadings are the character rows' headings: the row's own name, a
@@ -147,7 +178,8 @@ func (s *mapInspectionEdits) characterHeadings(rows []mod.CharacterRow) []string
 }
 
 // companionGroup is the character heading a companion join shows under: the
-// row of the character it names, else the game character's own label.
+// row of the character it names, else, where the game's party has a starting hero, that hero's label, else
+// the game character's own label.
 func (s *mapInspectionEdits) companionGroup(rows []mod.CharacterRow, groups []string, j mod.CompanionJoin) string {
 	x := s.inspector
 	base := x.contextBase().table
@@ -168,6 +200,9 @@ func (s *mapInspectionEdits) companionGroup(rows []mod.CharacterRow, groups []st
 				}
 			}
 		}
+	}
+	if hero, _ := s.heroJoins(); hero != 0 {
+		return s.characterLabel(hero)
 	}
 	return s.characterLabel(j.Companion)
 }
