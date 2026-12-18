@@ -146,14 +146,24 @@ func groupWords(r mod.TerrainGroup) []uint16 {
 }
 
 // modBrushTerrains are the terrain list's rows of the mod groups t's mods
-// add, each with the swatch of its column 0, frame 0.
+// add, each with the swatch of its column 0, frame 0. A row another row names
+// as its water_strips is a joint the corner rule paints, and is not listed.
 func modBrushTerrains(t *mapload.Table, tiles *terrain.Tileset, encode func(string) string) []ui.BrushTerrain {
 	groups := t.ModTerrain()
 	if groups == nil {
 		return nil
 	}
+	joints := map[int]bool{}
+	for _, r := range groups.Groups {
+		if r.Water != 0 {
+			joints[r.WaterStrips] = true
+		}
+	}
 	var out []ui.BrushTerrain
 	for _, r := range groups.Groups {
+		if joints[r.Group] {
+			continue
+		}
 		out = append(out, ui.BrushTerrain{Class: mapedit.GroupBrush(r.Group), Name: encode(r.Name), Swatch: swatchOf(tiles, groupSwatchWord(r))})
 	}
 	return out

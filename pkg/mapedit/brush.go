@@ -369,9 +369,22 @@ func (e *Editor) tileStroke(f frame, b Brush, at []Cell, w, h int, class func(ui
 		})
 	}
 	next := append([]uint16(nil), old...)
-	fix := NewTileFix(old, w, h, class)
-	fix.Fill, fix.rule = b.Fill, rule
-	for _, ch := range fix.Paint(cells, c) {
+	stroke := func(waterFirst bool) ([]TileChange, int) {
+		fix := NewTileFix(old, w, h, class)
+		fix.Fill, fix.rule, fix.waterFirst = b.Fill, rule, waterFirst
+		out := fix.Paint(cells, c)
+		return out, len(fix.moved)
+	}
+	changes, moved := stroke(false)
+	if rule.waterGroupClass(c) {
+		// A water group that meets land and water at one corner has to give
+		// one of them the whole edge it lies along; the stroke keeps the
+		// way that writes fewer corners.
+		if other, n := stroke(true); n < moved {
+			changes = other
+		}
+	}
+	for _, ch := range changes {
 		next[ch.Cell] = ch.Word
 	}
 	return e.tileEdit(f, w, old, next, painted), nil

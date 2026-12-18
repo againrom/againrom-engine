@@ -1,0 +1,50 @@
+[[group]]
+group = 13
+kind = "water"
+secondary = "land"
+water = 14
+water_strips = 16
+name = "Green water"
+minimap = "#137011"
+
+[[group]]
+group = 14
+kind = "water"
+secondary = "land"
+water = "water"
+water_strips = 15
+name = "Swamp"
+minimap = "#3c442a"
+
+[[group]]
+group = 15
+kind = "water"
+name = "Swamp to water"
+minimap = "#3c442a"
+
+[[group]]
+group = 16
+kind = "water"
+name = "Green to swamp"
+minimap = "#2a5a1a"
+
+[[group]]
+group = 17
+kind = "cracked"
+secondary = "land"
+name = "Dark soil"
+minimap = "#3a2c3c"
+
+[[group]]
+group = 18
+kind = "road"
+secondary = "land"
+name = "Dark flagstones"
+minimap = "#4a3e52"
+
+[[group]]
+group = 19
+kind = "water"
+secondary = "land"
+name = "Dark water"
+minimap = "#1c2230"

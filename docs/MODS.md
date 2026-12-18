@@ -708,10 +708,10 @@ Stones and Land meet, so a joint shows only where the group lies in that
 water away from the land. Every cell of a water row, shore and joint
 included, is water: blocked, with the water cost, as every cell of the
 install's water groups is (TERR-PASS-049, TERR-PASS-050). The terrain list
-shows the joint's row too, and its brush paints whole cells of its words. A
-mod water group is drawn unanimated and starts no river sound: the game
-animates and hears only the install's water groups 8 to 11. The editor's
-terrain page sets neither field.
+does not offer a joint's row, a row another row names as `water_strips`: the
+rule paints it. A mod water group is drawn unanimated and starts no river
+sound: the game animates and hears only the install's water groups 8 to 11.
+The editor's terrain page sets neither field.
 
 ## Packed mods
 

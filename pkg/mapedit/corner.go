@@ -354,6 +354,37 @@ func (r *cornerRule) classStrip(c uint8) (strip, bool) {
 // rank than the cell that moves it shows there, so a stroke ends.
 func (r *cornerRule) rank(c, x uint8) int { return r.hops[c][x]*r.n + int(x) }
 
+// rank is the corner rule's rank in this stroke. With waterFirst, in a stroke
+// of a mod water group c a water class (Water, or another mod water group)
+// ranks below a land class of the same distance, so at a corner where the
+// group, its land and a water meet the land gives way instead of the water.
+func (f *TileFix) rank(c, x uint8) int {
+	if !f.waterFirst {
+		return f.rule.rank(c, x)
+	}
+	land := 0
+	if !f.rule.waterClass(x) {
+		land = 1
+	}
+	return (f.rule.hops[c][x]*2+land)*f.rule.n + int(x)
+}
+
+// waterClass reports whether class x is the install's water or a mod water
+// group's class.
+func (r *cornerRule) waterClass(x uint8) bool {
+	if x == ClassWater {
+		return true
+	}
+	g, ok := classGroup(x)
+	return ok && r.water>>g&1 == 1
+}
+
+// waterGroupClass reports whether class c is a mod water group's class.
+func (r *cornerRule) waterGroupClass(c uint8) bool {
+	g, ok := classGroup(c)
+	return ok && r.water>>g&1 == 1
+}
+
 // towards is the class one family step from x on a shortest way to c: the
 // fixer's base class of c when it is one, else the lowest-numbered class.
 func (r *cornerRule) towards(c, x uint8) uint8 {
@@ -390,6 +421,9 @@ type TileFix struct {
 	// word nearest its corners. A cell no word shows always has a corner
 	// that may move, so the rule leaves none.
 	Seams int
+	// waterFirst ranks water classes before land ones in the stroke of a mod
+	// water group (rank).
+	waterFirst bool
 }
 
 // NewTileFix reads a w x h tile plane through class, the classifier a stroke
@@ -507,7 +541,7 @@ func (f *TileFix) move(i int, q quad, c uint8) (int, uint8) {
 		k, x, best := -1, uint8(0), [5]int{}
 		for _, a := range classes {
 			for _, b := range classes {
-				if f.rule.rank(c, b) >= f.rule.rank(c, a) {
+				if f.rank(c, b) >= f.rank(c, a) {
 					continue
 				}
 				aWritten, thirdOld, at := 0, 1, -1
@@ -526,7 +560,7 @@ func (f *TileFix) move(i int, q quad, c uint8) (int, uint8) {
 				if len(classes) == 2 {
 					thirdOld = 0
 				}
-				score := [5]int{thirdOld, aWritten, b2i(b == c), -f.rule.rank(c, a), -f.rule.rank(c, b)}
+				score := [5]int{thirdOld, aWritten, b2i(b == c), -f.rank(c, a), -f.rank(c, b)}
 				if at >= 0 && (k < 0 || slices.Compare(score[:], best[:]) < 0) {
 					k, x, best = at, b, score
 				}

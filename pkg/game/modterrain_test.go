@@ -247,7 +247,7 @@ func TestBlendedModGroupChecksAndPaints(t *testing.T) {
 	if err := mapload.CheckTileGroups(m, table); err != nil {
 		t.Fatalf("the game's load check refuses the painted map: %v", err)
 	}
-	if terrains := modBrushTerrains(table, nil, func(s string) string { return s }); len(terrains) != 3 || groupSwatchWord(drift) != mapedit.Variants(own)[0] {
+	if terrains := modBrushTerrains(table, nil, func(s string) string { return s }); len(terrains) != 2 || groupSwatchWord(drift) != mapedit.Variants(own)[0] {
 		t.Fatalf("terrain list rows %+v", terrains)
 	}
 }
