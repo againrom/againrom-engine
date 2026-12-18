@@ -25,6 +25,10 @@ modder or developer can notice gets no entry.
 - [ROM1] With Show Health on, a fallen unit keeps its health bar until its body becomes bones, and a flying unit keeps one at any stage; before, both lost it as soon as they fell.
 - [ROM1] A creature casting Acid Stream or Teleport from the edge of the map now wraps its target around the map as in the original; before, the spell aimed at the edge cell.
 
+### For map makers and modders
+
+- [BASE] In the map editor you can drag any edge or corner of the open map to grow or shrink it by one cell per cell of drag; the opposite edge stays, and the new outline and size show while dragging.
+
 ## 0.174.0
 
 ### For players

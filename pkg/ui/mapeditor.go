@@ -408,6 +408,7 @@ type MapEditor struct {
 	windowText                  []text.DrawCall // kept text the window draws after the scaler, at device resolution
 	focusedReference            int             // 1-based on the selected record; 0 means none
 	recordDrag                  *editorRecordDrag
+	mapResizeDrag               *mapResizeDrag
 	cancelledDrag               bool // consume the remainder of a cancelled press
 	textSmoothingEnabled        bool
 	textOverlay                 textOverlay
@@ -745,6 +746,9 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 	rail := e.doc.Viewer.cam.ViewW
 	p := image.Pt(x, y)
 	e.hoverAt(p)
+	if e.mapResizePointer(in, p, rail) {
+		return
+	}
 	if e.placePointer(in, p, rail) {
 		return
 	}
@@ -1114,6 +1118,7 @@ func (e *MapEditor) markerLines() []editorLine {
 			out = append(out, editorLine{float32(x) + d[0], float32(y) + d[1], float32(x) + d[2], float32(y) + d[3], editorCondition})
 		}
 	}
+	out = append(out, e.mapResizeLines()...)
 	out = append(out, e.borderLines()...)
 	out = append(out, e.areaLines()...)
 	out = append(out, e.wizardAreaLines()...)
@@ -1140,6 +1145,221 @@ func (e *MapEditor) cellBoxLines(r image.Rectangle, c color.RGBA) []editorLine {
 		}
 	}
 	return out
+}
+
+// mapResizeGrab is how near the map's screen border, in frame pixels, a press
+// grabs an edge or corner to drag the map's size.
+const mapResizeGrab = 6
+
+// mapResizeEdge names the borders a map resize drag holds.
+type mapResizeEdge uint8
+
+const (
+	mapResizeLeft mapResizeEdge = 1 << iota
+	mapResizeRight
+	mapResizeTop
+	mapResizeBottom
+)
+
+// mapResizeDrag is a drag of one map edge or corner: the edges it holds,
+// where it was pressed, its size while dragging and the anchor a resize keeps.
+type mapResizeDrag struct {
+	edge          mapResizeEdge
+	press         image.Point
+	width, height int
+	anchor        image.Point
+}
+
+// mapResizePointer drives a drag of the map's edge or corner: a press near a
+// border grabs that edge or corner, the cells of travel grow or shrink the map
+// about the opposite edge or corner, and the release applies the size through
+// commandResizeMap as one edit. A press a record, a trigger-area handle or the
+// selection box would claim stays theirs, and a release whose size did not
+// change is a click on the map. It reports whether it took the input, so the
+// map neither pans nor selects under the drag.
+func (e *MapEditor) mapResizePointer(in Input, p image.Point, rail int) bool {
+	d := e.mapResizeDrag
+	if d == nil {
+		if !in.PrimaryDown || in.Shift || e.down || e.recordDrag != nil || e.cancelledDrag ||
+			!e.free() || !e.editable() || e.blocksCanvas() || e.brushActive() {
+			return false
+		}
+		if _, ok := e.wholeMapHost(); !ok {
+			return false
+		}
+		if !p.In(image.Rect(-mapResizeGrab, -mapResizeGrab, rail+mapResizeGrab, e.doc.Viewer.cam.ViewH+mapResizeGrab)) {
+			return false
+		}
+		if len(e.hitsAt(p)) > 0 {
+			return false
+		}
+		if _, ok := e.areaHandleAt(p); ok {
+			return false
+		}
+		if _, ok := e.boxPress(p, -1); ok {
+			return false
+		}
+		edge := e.mapResizeEdgeAt(p)
+		if edge == 0 {
+			return false
+		}
+		e.mapResizeDrag = &mapResizeDrag{edge: edge, press: p, width: e.doc.Width, height: e.doc.Height, anchor: mapResizeAnchor(edge)}
+		e.down, e.moved = true, false
+		e.doc.Viewer.dragging = false
+		return true
+	}
+	d.width, d.height = e.mapResizeSize(d, p)
+	e.down = in.PrimaryDown
+	if !in.PrimaryDown {
+		e.mapResizeDrag = nil
+		if d.width != e.doc.Width || d.height != e.doc.Height {
+			if _, err := e.commandResizeMap(MapResize{Width: d.width, Height: d.height, Anchor: d.anchor}); err != nil {
+				e.message = err.Error()
+			}
+			return true
+		}
+		// A drag that changed no size is a click on the map.
+		e.selectAt(p)
+	}
+	return true
+}
+
+// cancelMapResizeDrag drops a map resize drag in progress, leaving the rest of
+// its press for the record drag's cancel to consume.
+func (e *MapEditor) cancelMapResizeDrag() {
+	if e.mapResizeDrag != nil {
+		e.mapResizeDrag = nil
+		e.cancelledDrag = e.down
+		if e.doc != nil {
+			e.doc.Viewer.dragging = false
+		}
+	}
+}
+
+// mapResizeAnchor is the anchor a drag of edge keeps: dragging the right edge
+// or bottom keeps the left or top, and the left or top edge keeps the right or
+// bottom; a corner combines both.
+func mapResizeAnchor(edge mapResizeEdge) image.Point {
+	anchor := image.Point{}
+	if edge&mapResizeLeft != 0 {
+		anchor.X = 2
+	}
+	if edge&mapResizeTop != 0 {
+		anchor.Y = 2
+	}
+	return anchor
+}
+
+// mapResizeSize is the map's size when the drag from d.press reaches p: each
+// cell of screen travel along a held edge changes that side by one cell, in the
+// direction the edge is pulled, while the opposite edge stays.
+func (e *MapEditor) mapResizeSize(d *mapResizeDrag, p image.Point) (int, int) {
+	z := e.doc.Viewer.cam.Zoom
+	if z <= 0 {
+		z = 1
+	}
+	cell := float64(terrain.CellSize) * z
+	dx := int(math.Round(float64(p.X-d.press.X) / cell))
+	dy := int(math.Round(float64(p.Y-d.press.Y) / cell))
+	w, h := e.doc.Width, e.doc.Height
+	if d.edge&mapResizeRight != 0 {
+		w += dx
+	}
+	if d.edge&mapResizeLeft != 0 {
+		w -= dx
+	}
+	if d.edge&mapResizeBottom != 0 {
+		h += dy
+	}
+	if d.edge&mapResizeTop != 0 {
+		h -= dy
+	}
+	return w, h
+}
+
+// mapResizeEdgeAt is the edge or corner of the open map a press at frame
+// point p would grab, or zero when it lies away from every border.
+func (e *MapEditor) mapResizeEdgeAt(p image.Point) mapResizeEdge {
+	v := e.doc.Viewer
+	w, h := e.doc.Width, e.doc.Height
+	x0, _ := v.cellScreenCorner(0, 0)
+	x1, _ := v.cellScreenCorner(w, 0)
+	top := mapBorderY(v, w, 0, float64(p.X))
+	bottom := mapBorderY(v, w, h, float64(p.X))
+	dl, dr := float64(p.X)-x0, x1-float64(p.X)
+	dt, db := float64(p.Y)-top, bottom-float64(p.Y)
+	var edge mapResizeEdge
+	// A side is grabbed only where its own border runs: the left and right
+	// borders end at the top and bottom rows, the top and bottom ones at the
+	// left and right columns.
+	if float64(p.Y) >= top-mapResizeGrab && float64(p.Y) <= bottom+mapResizeGrab {
+		if math.Abs(dl) <= mapResizeGrab && math.Abs(dl) <= math.Abs(dr) {
+			edge |= mapResizeLeft
+		} else if math.Abs(dr) <= mapResizeGrab {
+			edge |= mapResizeRight
+		}
+	}
+	if float64(p.X) >= x0-mapResizeGrab && float64(p.X) <= x1+mapResizeGrab {
+		if math.Abs(dt) <= mapResizeGrab && math.Abs(dt) <= math.Abs(db) {
+			edge |= mapResizeTop
+		} else if math.Abs(db) <= mapResizeGrab {
+			edge |= mapResizeBottom
+		}
+	}
+	return edge
+}
+
+// mapBorderY is the screen height of border row of the w-cell map at frame
+// column sx, following the ground between the two mesh corners the column meets.
+func mapBorderY(v *Viewer, w, row int, sx float64) float64 {
+	wx, _ := v.cam.ScreenToWorld(sx, 0)
+	col := int(math.Floor(wx / float64(terrain.CellSize)))
+	if col < 0 {
+		col = 0
+	}
+	if col >= w {
+		col = w - 1
+	}
+	x0, y0 := v.cellScreenCorner(col, row)
+	x1, y1 := v.cellScreenCorner(col+1, row)
+	if x1 == x0 {
+		return y0
+	}
+	t := (sx - x0) / (x1 - x0)
+	if t < 0 {
+		t = 0
+	} else if t > 1 {
+		t = 1
+	}
+	return y0 + (y1-y0)*t
+}
+
+// mapResizeLines outline the map's new border while a resize drag is in
+// progress, using the same ground outline as a trigger area.
+func (e *MapEditor) mapResizeLines() []editorLine {
+	d := e.mapResizeDrag
+	if d == nil || d.width <= 0 || d.height <= 0 {
+		return nil
+	}
+	return e.areaOutline(image.Rect(0, 0, d.width, d.height), editorGold)
+}
+
+// resizeLabelRows show the new size above the new map border while a resize
+// drag is in progress.
+func (e *MapEditor) resizeLabelRows() []mapLabel {
+	d := e.mapResizeDrag
+	if d == nil {
+		return nil
+	}
+	ox, oy := e.mapOrigin()
+	x, y := e.corner(image.Pt(0, 0))
+	return []mapLabel{{
+		source: labelResize,
+		anchor: image.Pt(int(math.Round(float64(x)+ox)), int(math.Round(float64(y)+oy))),
+		offset: image.Pt(4, 4), text: fmt.Sprintf("%d x %d", d.width, d.height),
+		padding: image.Pt(4, 1), ink: editorPaper, border: editorGold,
+		popup: labelPopupOmit, edge: labelUnbounded, layer: 4,
+	}}
 }
 
 // SetFrameLog asks for the game's frame log over the editor's frame loop, with

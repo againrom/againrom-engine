@@ -15,6 +15,7 @@ const (
 	labelGroup
 	labelHeight
 	labelHeightGesture
+	labelResize
 )
 
 type labelPopup uint8
@@ -59,6 +60,7 @@ func (e *MapEditor) mapLabels() []mapLabel {
 	rows = append(rows, e.markerLabelRows()...)
 	rows = append(rows, e.groupLabelRows()...)
 	rows = append(rows, e.heightLabelRows()...)
+	rows = append(rows, e.resizeLabelRows()...)
 	if len(rows) == 0 {
 		return nil
 	}

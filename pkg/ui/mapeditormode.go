@@ -226,6 +226,7 @@ const (
 func (e *MapEditor) leave(x exits) {
 	if x&leaveDrag != 0 {
 		e.cancelRecordDrag()
+		e.cancelMapResizeDrag()
 	}
 	if x&leavePick != 0 {
 		e.pick, e.pickNote, e.pickWhy = pickNone, "", ""

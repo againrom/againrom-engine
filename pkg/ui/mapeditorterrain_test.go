@@ -393,3 +393,113 @@ func vertexSpacing(t *testing.T, e *MapEditor, rects []image.Rectangle) int {
 	}
 	return k
 }
+
+// resizeDragHost records the MapResize of the one builder and answers a
+// document of the requested sides.
+type resizeDragHost struct {
+	modesFull
+	got  []MapResize
+	w, h int
+}
+
+func (p *resizeDragHost) RandomTerrain(seed uint32) (*InspectionDocument, error) {
+	return p.next("RandomTerrain %d", seed)
+}
+
+func (p *resizeDragHost) RandomHeights(seed uint32) (*InspectionDocument, error) {
+	return p.next("RandomHeights %d", seed)
+}
+
+func (p *resizeDragHost) ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error) {
+	p.got = append(p.got, r)
+	p.w, p.h = r.Width, r.Height
+	return MapResizeReport{}, p.doc(p.self), nil
+}
+
+func editorEdgeResizeHost(t *testing.T) (*MapEditor, *resizeDragHost) {
+	t.Helper()
+	h := &resizeDragHost{w: terrainSide, h: terrainSide}
+	h.calls, h.self = &modesCalls{}, h
+	h.doc = func(edits InspectionEdits) *InspectionDocument {
+		v, err := NewViewer("resize", terrain.Grid{Width: h.w, Height: h.h, Tiles: make([]uint16, h.w*h.h)}, &terrain.Tileset{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &InspectionDocument{Viewer: v, Source: "resize", Width: h.w, Height: h.h, SourceBytes: []byte("map"), Edits: edits}
+	}
+	e := NewMapEditor(panelFont(), nil, func(string) (*InspectionDocument, error) { return h.doc(h), nil })
+	if err := e.Open("resize"); err != nil {
+		t.Fatal(err)
+	}
+	e.Layout(1280, 800)
+	return e, h
+}
+
+func editorEdgeWindowPoint(e *MapEditor, c, r int) image.Point {
+	x, y := e.doc.Viewer.cellScreenCorner(c, r)
+	ox, oy := e.mapOrigin()
+	return image.Pt(int(x+ox), int(y+oy))
+}
+
+// A drag of the map's right edge by one cell grows the width with anchor X 0,
+// and a drag of the top edge by one cell upward grows the height with anchor
+// Y 2: both show the new size while dragging and pass the size and anchor
+// through the one builder on release as one edit.
+func TestMapEdgeDragResizesThroughTheOneBuilder(t *testing.T) {
+	e, h := editorEdgeResizeHost(t)
+	now := time.Unix(2, 0)
+	step := int(terrain.CellSize*e.doc.Viewer.cam.Zoom + 0.5)
+	if step < 1 {
+		step = 1
+	}
+	pointer := func(p image.Point, down bool) {
+		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: down}, now)
+	}
+	right := editorEdgeWindowPoint(e, e.doc.Width, e.doc.Height/2)
+	pointer(right, true)
+	if e.mapResizeDrag == nil {
+		t.Fatal("a press on the right border grabbed nothing")
+	}
+	pointer(right.Add(image.Pt(step, 0)), true)
+	if len(e.mapResizeLines()) == 0 {
+		t.Fatal("the drag draws no outline of the new border")
+	}
+	if labels := e.mapLabelsOf(labelResize); len(labels) != 1 || labels[0].text != "51 x 50" {
+		t.Fatalf("the drag labels %+v, want 51 x 50", labels)
+	}
+	if len(h.got) != 0 {
+		t.Fatalf("the drag resized before release: %+v", h.got)
+	}
+	pointer(right.Add(image.Pt(step, 0)), false)
+	if len(h.got) != 1 || h.got[0].Width != 51 || h.got[0].Height != 50 || h.got[0].Anchor != image.Pt(0, 0) {
+		t.Fatalf("the right edge drag resized with %+v", h.got)
+	}
+	if e.doc.Width != 51 || e.doc.Height != 50 {
+		t.Fatalf("after the right drag the map is %d x %d", e.doc.Width, e.doc.Height)
+	}
+	top := editorEdgeWindowPoint(e, e.doc.Width/2, 0)
+	pointer(top, true)
+	pointer(top.Add(image.Pt(0, -step)), true)
+	if e.mapResizeDrag == nil || e.mapResizeDrag.width != 51 || e.mapResizeDrag.height != 51 {
+		t.Fatalf("the top drag shows %+v", e.mapResizeDrag)
+	}
+	pointer(top.Add(image.Pt(0, -step)), false)
+	if len(h.got) != 2 || h.got[1].Width != 51 || h.got[1].Height != 51 || h.got[1].Anchor != image.Pt(0, 2) {
+		t.Fatalf("the top edge drag resized with %+v", h.got)
+	}
+	if e.doc.Width != 51 || e.doc.Height != 51 {
+		t.Fatalf("after the top drag the map is %d x %d", e.doc.Width, e.doc.Height)
+	}
+	// A press on a record inside the border grab zone selects the record, not
+	// the map edge: the click takes no resize and no resize drag starts.
+	e.doc.Records = append(e.doc.Records, InspectionRecord{Kind: KindUnit, Index: 0, Spatial: true, Cell: image.Pt(e.doc.Width-1, e.doc.Height/2), Size: image.Pt(1, 1)})
+	record := editorEdgeWindowPoint(e, e.doc.Width, e.doc.Height/2).Add(image.Pt(-3, step/2))
+	pointer(record, true)
+	if e.mapResizeDrag != nil {
+		t.Fatalf("a press on the record near the border grabbed the map edge: %+v", e.mapResizeDrag)
+	}
+	pointer(record, false)
+	if e.selected != len(e.doc.Records)-1 || len(h.got) != 2 {
+		t.Fatalf("the press on the record near the border selected %d and resized with %+v", e.selected, h.got)
+	}
+}
