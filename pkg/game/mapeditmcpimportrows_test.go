@@ -18,7 +18,8 @@ import (
 
 // importRows is an editor whose open mod is new and whose other mod, made
 // and saved by another editor at from, holds an armour with a sprite and a name in
-// both languages, a weapon, a material record of that weapon and a global.
+// both languages, a weapon, a material record of that weapon (the second row
+// the mod adds, since the armour is the first and a material may name it) and a global.
 type importRows struct {
 	modHarness
 	from   string
@@ -38,7 +39,7 @@ func newImportRows(t *testing.T, more ...func(h modHarness)) importRows {
 	h.must("write_items", map[string]any{"rows": []any{
 		newRow(itemsNewArmour, installValue(t, h.x, "Soft Mail"), "name.en", "Mail of Ash", "name.ru", "Пепельная кольчуга", "price", "55", "sprite", source),
 		newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "Star Blade")}})
-	h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewMaterial, strconv.Itoa(len(h.x.installItems())+1))}})
+	h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewMaterial, strconv.Itoa(len(h.x.installItems())+2))}})
 	h.must("write_globals", map[string]any{"rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins", "initial", "3")}})
 	for _, f := range more {
 		f(h)
