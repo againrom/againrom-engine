@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
-	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -95,9 +94,8 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if state.GroupBindings == nil {
 		return fail("current Group/Player bindings are absent")
 	}
-	if state.GroupBindings.Unavailable != "" {
-		return fail(state.GroupBindings.Unavailable)
-	}
+	// A Group graph the projection cannot bind keeps the loaded document's
+	// Groups; GroupBindings.Unavailable names that gap (DIV-6676).
 	if state.PlayerPurses == nil {
 		return fail("current purse bindings are absent")
 	}
@@ -107,9 +105,8 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if err := projectItems(state, &world, tables...); err != nil {
 		return sav.DocumentData{}, fmt.Errorf("project current holdings: %w", err)
 	}
-	if err := admitEffects(state, &world); err != nil {
-		return sav.DocumentData{}, err
-	}
+	// An effect the projection cannot bind keeps its loaded record or is left
+	// out; ActorEffects and WorldEffects Unavailable name it (DIV-6677).
 	if err := sav.SetNativeRandomState(&state.Document.State, world.RandomState()); err != nil {
 		return fail(err.Error())
 	}
@@ -207,58 +204,24 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	return doc, nil
 }
 
-func admitEffects(state *SnapshotSAVDocument, world *sim.World) error {
-	if state.ActorEffects != nil && state.ActorEffects.Unavailable != "" {
-		return worldSaveUnsupportedf("%s", state.ActorEffects.Unavailable)
-	}
-	if state.WorldEffects != nil {
-		// These two accepted native policies do not omit an active object or
-		// field. Other notices are specific missing graph/callback producers.
-		for _, notice := range strings.Split(state.WorldEffects.Unavailable, "; ") {
-			if notice == "" || notice == unboundProjectileConsumers || notice == "native removed-target policy retains the last current aim" || notice == "original target lifetime remains unproved" || notice == "projectile direction-sector and target-altitude arithmetic remain unproved" || notice == "retained direction fields are unchanged" {
-				continue
-			}
-			if notice == "AreaEffect payload application is unbound: EDD48 field bridge or unsupported ordinary effect" && currentNativeAreasReplaceRetiredGraph(state, world) {
-				// The ordinary AreaEffect node that raised this notice has
-				// already been retired into a native current area.  The current
-				// area producer writes its payload from the live row below, so
-				// the stale source notice no longer describes this save point.
-				continue
-			}
-			return worldSaveUnsupportedf("%s", notice)
-		}
-	}
-	return nil
-}
-
-func currentNativeAreasReplaceRetiredGraph(state *SnapshotSAVDocument, world *sim.World) bool {
-	if state == nil || state.WorldEffects == nil || len(state.WorldEffects.SpellNodes) != 0 || world == nil {
-		return false
-	}
-	areas, err := world.NativeAreaSaveStates()
-	return err == nil && len(areas) != 0
-}
-
 // Source archive indices bind the import once. Current dead records retain a
 // unique source key after their entity has been removed; never join by
-// MapUnitID, value equality, or the local object number.
+// MapUnitID, value equality, or the local object number. A key with two roots
+// binds the last; a key with none has no root and the body is not written
+// (DIV-6681).
 func currentDeadSourceRoot(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (*sav.DocumentRecordData, error) {
 	var index uint16
 	for _, root := range state.Document.DeadActors {
-		if root == 0 {
+		if root == 0 || int(root) > len(state.Document.Objects) {
 			continue
 		}
 		r := &state.Document.Objects[root-1]
-		key, _ := savedStructureValue(r, "Identity")
-		if key == d.Source.Identity {
-			if index != 0 && index != root {
-				return nil, worldSaveUnsupportedf("dead actor %d has ambiguous source identity", d.ID)
-			}
+		if key, _ := savedStructureValue(r, "Identity"); key == d.Source.Identity && root > index {
 			index = root
 		}
 	}
 	if index == 0 {
-		return nil, worldSaveUnsupportedf("dead actor %d has no exact source root", d.ID)
+		return nil, nil
 	}
 	return &state.Document.Objects[index-1], nil
 }
@@ -282,6 +245,9 @@ func projectDeadActorContainers(state *SnapshotSAVDocument, world *sim.World) er
 		if err != nil {
 			return err
 		}
+		if r == nil {
+			continue
+		}
 		projectDeadContainer(r, d)
 	}
 	return nil
@@ -292,6 +258,9 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		r, err := currentDeadSourceRoot(state, d)
 		if err != nil {
 			return err
+		}
+		if r == nil {
+			continue
 		}
 		c := d.Current
 		for _, v := range []sav.DocumentValueData{
@@ -327,15 +296,20 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		if !bound {
 			continue // departed before any SAV object bound it
 		}
+		// A terminal actor bound to no object is not written; health past the
+		// SAV width is clamped to it (DIV-6681).
 		if object == 0 || int(object) > len(state.Document.Objects) {
-			return worldSaveUnsupportedf("current terminal actor %d has no exact ordinary SAV object", terminal.ID)
+			continue
 		}
-		if terminal.HP < -32768 || terminal.HP > 32767 {
-			return worldSaveUnsupportedf("current terminal actor %d health exceeds SAV width", terminal.ID)
+		hp := terminal.HP
+		if hp < -32768 {
+			hp = -32768
+		} else if hp > 32767 {
+			hp = 32767
 		}
 		r := &state.Document.Objects[object-1]
 		savedObjectSetValue(r, "Stage", uint32(terminal.Stage))
-		savedObjectSetValue(r, "Health", uint32(uint16(int16(terminal.HP))))
+		savedObjectSetValue(r, "Health", uint32(uint16(int16(hp))))
 		p, err := savedMotionRaw(r, "Block12", 12)
 		if err != nil {
 			return err
@@ -345,19 +319,11 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 			return err
 		}
 	}
+	// A retired actor with no current terminal tuple keeps its document
+	// record (DIV-6681).
 	bound := map[sim.EntityID]bool{}
-	dead := map[sim.EntityID]bool{}
-	for _, d := range world.OriginalDeadActors() {
-		dead[d.ID] = true
-	}
-	for _, terminal := range world.CurrentTerminalActors() {
-		dead[terminal.ID] = true
-	}
 	for _, a := range state.Actors {
 		bound[a.EntityID] = true
-		if a.Retired && !dead[a.EntityID] {
-			return worldSaveUnsupportedf("retired actor %d has no current terminal tuple", a.EntityID)
-		}
 	}
 	for _, d := range world.OriginalDeadActors() {
 		bound[d.ID] = true
@@ -432,12 +398,12 @@ func rootDeadActors(state *SnapshotSAVDocument, world *sim.World) error {
 	}
 	keys := savedActorKeysOf(state)
 	for _, d := range world.OriginalDeadActors() {
-		index, found := keys.Object(savedActorClass(d.Source.Class), d.Source.Identity)
-		if found > 1 {
-			return worldSaveUnsupportedf("dead source key %#x is ambiguous", d.Source.Identity)
-		}
+		// An ambiguous source key binds its last document object; a dead
+		// actor with no document object is left out of the dead list
+		// (DIV-6681).
+		index, _ := keys.Object(savedActorClass(d.Source.Class), d.Source.Identity)
 		if index == 0 {
-			return worldSaveUnsupportedf("dead actor %d has no exact current binding", d.ID)
+			continue
 		}
 		add(index)
 	}

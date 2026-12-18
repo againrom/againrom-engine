@@ -270,17 +270,6 @@ func nativeCityData(roster, hired []mapload.PartyMember, table *mapload.Table, d
 	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHuman, nil)
 }
 
-// nativeCityDataApproximate is nativeCityData's DIV-1320/DIV-1321 fallback:
-// the same construction, but a member's Human basis is written as the
-// current live-derived approximation instead of refusing when no exact
-// source continuity survived (nativeCityApplyHumanApproximate).
-func nativeCityDataApproximate(roster, hired []mapload.PartyMember, table *mapload.Table, difficulty mapload.Difficulty) (sav.CityData, error) {
-	if err := nativeCityWideRows(slices.Concat(roster, hired), table); err != nil {
-		return sav.CityData{}, err
-	}
-	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHumanApproximate, nil)
-}
-
 func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload.Table, difficulty mapload.Difficulty,
 	attach func([]sav.CityObjectData, *sav.CityUnitData, mapload.PartyMember, *mapload.Table, uint32, *int) ([]sav.CityObjectData, error),
 	human func(*sav.CityUnitData, mapload.PartyMember, *mapload.Table) error, ids *cityRuntimeIDs) (sav.CityData, error) {

@@ -61,7 +61,7 @@ func TestReleaseCityGraftAllocatesFreeRuntimeID(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	party := f.ChargenParty(ui.ChargenResult{Name: "Graft witness", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
-	data, err := nativeCityDataApproximate(party, nil, f.Table, mapload.DifficultyNormal)
+	data, err := nativeCityData(party, nil, f.Table, mapload.DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)
 	}

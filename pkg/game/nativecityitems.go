@@ -73,14 +73,12 @@ func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCit
 }
 
 // nativeCityItemObject reuses the concrete combat and weight constructor.
-// A retained registry identity requires its original field and edge carriers,
-// which an isolated ItemInstance cannot supply. Fresh base Items use the
-// ITEM-CLASS-001 constructor weight1 only when no explicit weight is present.
+// A retained registry identity has no saved field and edge carriers here; the
+// item is written from its current values under the minted identity
+// (DIV-6680). Fresh base Items use the ITEM-CLASS-001 constructor weight1
+// only when no explicit weight is present.
 func nativeCityItemObject(item sim.ItemInstance, identity, owner uint32, table *mapload.Table) (sav.CityObjectData, error) {
-	if item.ObjectID != 0 {
-		return sav.CityObjectData{}, originalCityUnsupportedf(
-			"native city item code %d retains object identity %d without its saved field/edge registry; requires lossless .ags", item.Code, item.ObjectID)
-	}
+	item.ObjectID = 0
 	if err := item.ValidateWeight(); err != nil {
 		return sav.CityObjectData{}, originalCityUnsupportedf("native city item code %d has unsupported current operands: %v", item.Code, err)
 	}
@@ -248,53 +246,17 @@ const nativeCityEmptyContainerIndex = 10000
 // final (remintCityIdentities), so these only need internal consistency, the
 // same contract nativeCityIdentity's own doc states.
 func nativeCityAttachItems(objects []sav.CityObjectData, unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
-	if member.OriginalHuman != nil {
-		return nil, originalCityUnsupportedf(
-			"native city member %q retains source item/container state without its saved field/edge registry; requires lossless .ags", member.Name)
-	}
-	if member.Carry != nil && member.Carry.OrderedStacks != nil && member.Carry.LiveLoad == nil {
-		// An ordered pack with no accompanying current-load snapshot has no
-		// InsertIndex/Accumulator to verify a re-derived container total
-		// against (nativeCityAttachItemsConstruct's own weight-consistency
-		// check below needs current for that); accepting it here would
-		// flatten a stack this writer cannot actually attest to. Unchanged
-		// from before this story.
-		return nil, originalCityUnsupportedf(
-			"native city member %q retains source item/container state without its saved field/edge registry; requires lossless .ags", member.Name)
-	}
+	// A retained source basis, an ordered pack without a current-load
+	// snapshot and an invalid snapshot are written from the current items;
+	// their source field and edge registry is not carried (DIV-6680).
 	if member.Carry != nil && (member.Carry.OrderedStacks != nil || member.Carry.LiveLoad != nil) {
-		// A member who actually played a mission carries CarryParty's own
-		// mission-earned Carry (pkg/mapload/carry.go) forward: pack contents and
-		// worn weight the SIMULATION wrote, not a retained import binding
-		// (member.OriginalHuman, refused above, is the source state this writer
-		// still cannot represent). generatedworld1171.go's ConstructActorBasis now
-		// gives every from-nothing generated Human Source.Class==2 too
-		// (Stats/Attack/ Defence/Modifier built fresh from that same actor's own
-		// data.HumanState) — a from-nothing party member's Carry.LiveLoad no
-		// longer implies retained import continuity, so this call site takes
-		// nativeCityAttachItemsConstruct directly, and the sibling
-		// nativeCityHumanState (called right after this by
-		// nativeCityDataConstruct's own per-member loop, human(&unit, member,
-		// table)) verifies that basis fidelity itself, by reconstructing the exact
-		// sim.SourceActor a fresh derive of this same member would produce and
-		// comparing it field-for-field, rather than trusting Source.Class as a
-		// proxy. An ordinary TOWN save reaches this member after the mission ended
-		// and f.live is nil (frontend.go: "the town — where live is nil"), so
-		// there is no live sim.World left to query; member.Carry.OrderedStacks is
-		// that same live query's own answer, already taken once at the identical
-		// return boundary (CarryParty: "c.OrderedStacks, _ =
-		// w.CarriedStacks(ids[i])") — a later read of the same value, not a
-		// different source for it. nativeCityAttachItemsConstruct's own existing
-		// weight-consistency check (current.Inventory.Accumulator against the
-		// re-derived container total) still refuses a genuinely inconsistent
-		// container exactly as before.
-		if member.Carry.LiveLoad != nil {
-			if err := member.Carry.LiveLoad.Validate(); err != nil {
-				return nil, originalCityUnsupportedf(
-					"native city member %q has an invalid current load snapshot: %v", member.Name, err)
-			}
+		// A member who played a mission carries the pack contents and worn
+		// weight the simulation wrote at the return boundary.
+		load := member.Carry.LiveLoad
+		if load != nil && load.Validate() != nil {
+			load = nil
 		}
-		return nativeCityAttachItemsConstruct(objects, unit, member, table, owner, seq, member.Carry.LiveLoad, member.Carry.OrderedStacks, true)
+		return nativeCityAttachItemsConstruct(objects, unit, member, table, owner, seq, load, member.Carry.OrderedStacks, true)
 	}
 	return nativeCityAttachItemsConstruct(objects, unit, member, table, owner, seq, nil, nil, false)
 }
@@ -400,10 +362,9 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 	if len(unit.Container) == 0 {
 		unit.ContainerTails[0] = nativeCityEmptyContainerIndex
 	}
-	if current != nil {
-		if totalWeight != current.Inventory.Accumulator || !current.Inventory.ContainerPresent && len(carried) != 0 {
-			return nil, originalCityUnsupportedf("native city current container weight differs from ordered contents")
-		}
+	// A load snapshot that disagrees with the ordered contents is stale; the
+	// container keeps the total of the written contents (DIV-6680).
+	if current != nil && totalWeight == current.Inventory.Accumulator && (current.Inventory.ContainerPresent || len(carried) == 0) {
 		unit.ContainerFlag = 0
 		if current.Inventory.ContainerPresent {
 			unit.ContainerFlag = 1

@@ -14,10 +14,16 @@ func retireCurrentActors(state *SnapshotSAVDocument, world *sim.World) error {
 	}
 	world = world.WithGroupRegistry()
 	groups, _, _ := world.SavedGroups()
-	if gap, err := projectSavedGroupRoster(state, world, groups); err != nil {
+	// A roster gap keeps the document's Groups; the graph projection below
+	// names the gap (DIV-6676).
+	next, err := cloneSavedDocument(state)
+	if err != nil {
 		return err
-	} else if gap != "" {
-		return worldSaveUnsupportedf("%s", gap)
+	}
+	if gap, err := projectSavedGroupRoster(next, world, groups); err != nil {
+		return err
+	} else if gap == "" {
+		*state = *next
 	}
 	projectSavedPlayerCounts(state.Document)
 	held := make(map[sim.EntityID]bool)

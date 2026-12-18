@@ -161,6 +161,9 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16
 	groups, _, _ := w.SavedGroups()
 	for _, g := range groups {
 		b, ok := bindings[g.ID]
+		if !ok && state.GroupBindings.Unavailable != "" {
+			continue // a Group the roster left out (DIV-6676)
+		}
 		if !ok {
 			return nil, fmt.Errorf("current archive Group lacks exact binding")
 		}

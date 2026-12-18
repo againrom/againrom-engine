@@ -11,46 +11,13 @@ import (
 
 const nativeCityManaReserve = 95
 
-// Legacy construction entry point. Current saves use applyCurrentCityHuman.
-func nativeCityHumanState(member mapload.PartyMember, table *mapload.Table, unit sav.CityUnitData, approximate bool) (data.HumanState, error) {
-	if member.OriginalHuman != nil && !approximate {
-		return data.HumanState{}, originalCityUnsupportedf("native city retained Human basis requires source continuity; use lossless .ags")
-	}
-	if member.PotionEffect != nil {
-		return data.HumanState{}, originalCityUnsupportedf("native city timed potion requires lossless .ags")
-	}
+// nativeCityHumanState is the city Human of a member built from its current
+// values. A retained source basis that differs from them and a timed potion,
+// which the city record has no field for, are written as the current derived
+// state; the save never refuses (DIV-6679).
+func nativeCityHumanState(member mapload.PartyMember, table *mapload.Table, unit sav.CityUnitData) (data.HumanState, error) {
 	d, hp, mp := mapload.PartyDisplayWithTable(member, table)
-	h, err := nativeCityHumanFromDerived(member, table, unit, d, hp, mp)
-	if err != nil {
-		return data.HumanState{}, err
-	}
-	if member.Carry != nil && member.Carry.LiveLoad != nil {
-		load := member.Carry.LiveLoad
-		if err := load.Validate(); err != nil {
-			return data.HumanState{}, originalCityUnsupportedf("native city retained Human basis requires source continuity; use lossless .ags")
-		}
-		// HumanSourceActor has no data.HumanState input for these four:
-		// ConstructActorBasis (actorconstructor.go) sets them straight from
-		// the live entity, from the SAME d.Combat this function's own
-		// PartyDisplayWithTable call above already produced (Reach/
-		// AttackChargeTime/AttackRelaxTime), plus the constant true it
-		// writes for every actor that has gone through construction at all.
-		rebuilt := mapload.HumanSourceActor(h, 2)
-		rebuilt.Reach, rebuilt.AttackCharge, rebuilt.AttackRelax, rebuilt.EquipmentRuntimePresent =
-			uint8(d.Combat.Reach), uint8(d.Combat.AttackChargeTime), uint8(d.Combat.AttackRelaxTime), true
-		// TypeID round-trips within its OWN document's numbering convention
-		// (nativeCityUnitData's city-token construction here; whatever the
-		// mission document used when this member's basis was first built);
-		// the two need not agree and nothing downstream reads
-		// SourceActor.TypeID across that boundary (h.TypeID, a different,
-		// city-local copy, is what nativeCityApplyHumanState actually uses).
-		retained := load.Inventory.Source
-		retained.TypeID, rebuilt.TypeID = 0, 0
-		if retained != rebuilt && !approximate {
-			return data.HumanState{}, originalCityUnsupportedf("native city retained Human basis requires source continuity; use lossless .ags")
-		}
-	}
-	return h, nil
+	return nativeCityHumanFromDerived(member, table, unit, d, hp, mp)
 }
 
 // snapshotHumanField is a Human field a save takes from the loaded document
@@ -163,7 +130,9 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	}
 	next, err := h.WithRules(mapload.TableRules(table)).Derive()
 	if err != nil {
-		return h, originalCityUnsupportedf("native city Human derive: %v", err)
+		// The built basis words stay; only the derived words are left as built
+		// (DIV-6679).
+		return h, nil
 	}
 	// Stored combat and pool words remain current even outside the clamps a
 	// later derive applies. SAVE must not normalize them or refuse the state.
@@ -174,20 +143,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 }
 
 func nativeCityApplyHuman(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
-	return nativeCityApplyHumanDerived(unit, member, table, false)
-}
-
-// nativeCityApplyHumanApproximate is DIV-1320/DIV-1321's fallback shape of
-// nativeCityApplyHuman: same signature, so nativeCityDataConstruct's existing
-// injection point runs it unchanged, but a retained original or unreproducible
-// mission Human basis writes the live-derived approximation instead of
-// refusing (nativeCityHumanState's own doc comment).
-func nativeCityApplyHumanApproximate(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
-	return nativeCityApplyHumanDerived(unit, member, table, true)
-}
-
-func nativeCityApplyHumanDerived(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, approximate bool) error {
-	h, err := nativeCityHumanState(member, table, *unit, approximate)
+	h, err := nativeCityHumanState(member, table, *unit)
 	if err != nil {
 		return err
 	}

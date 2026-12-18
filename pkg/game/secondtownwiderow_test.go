@@ -109,7 +109,4 @@ func TestTownHeadAloneRefusesAHireRowAbove255(t *testing.T) {
 	if _, err := nativeCityData([]mapload.PartyMember{hero}, []mapload.PartyMember{hire}, table, mapload.DifficultyNormal); err == nil {
 		t.Fatal("the town head alone wrote the low byte of row 300")
 	}
-	if _, err := nativeCityDataApproximate([]mapload.PartyMember{hero}, []mapload.PartyMember{hire}, table, mapload.DifficultyNormal); err == nil {
-		t.Fatal("the approximate town head alone wrote the low byte of row 300")
-	}
 }

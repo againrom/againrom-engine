@@ -20,7 +20,7 @@ func partialCurrentGraph(t *testing.T, detached ...bool) (*FrontEnd, Snapshot, *
 
 // partialCurrentGraphAs returns the World as a LOAD candidate when candidate
 // is set: no cell planes yet, so a test imports the document's records first.
-func partialCurrentGraphAs(t *testing.T, candidate, detached bool) (*FrontEnd, Snapshot, *sim.World) {
+func partialCurrentGraphAs(t *testing.T, candidate, detached bool, edits ...func(*sim.SavedGroup)) (*FrontEnd, Snapshot, *sim.World) {
 	t.Helper()
 	f := cellStateFront(t)
 	campaign := saveCampaign()
@@ -51,6 +51,9 @@ func partialCurrentGraphAs(t *testing.T, candidate, detached bool) (*FrontEnd, S
 	g := sim.SavedGroup{ID: 71, Selector: 7, Authored: true, Owner: sim.SavedGroupReference{Class: 1, Owner: sim.SelfSlot},
 		Members: []sim.SavedGroupMember{{}, {Entity: 41, Bound: true}}, Words: []uint16{11, 19}, Path: []uint16{0x1010, 0x1212}}
 	g.AI[0x12], g.AI[0x20], g.AI[0x38], g.AI[0x45] = 19, 3, 3, 1
+	for _, edit := range edits {
+		edit(&g)
+	}
 	entities = append(entities, sim.Entity{ID: 0, X: 18, Y: 18, HP: 37, MaxHP: 37, Owner: sim.SelfSlot, TypeID: 1, Speed: 1, TokenSize: 1, Capacity: data.UnitCapacity()})
 	if detached {
 		entities[1].X, entities[1].Y, entities[1].OffMap = 54, 100, true

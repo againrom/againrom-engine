@@ -68,8 +68,19 @@ func TestReleaseSpellDelivery1183InstalledRulesAndNativeSave(t *testing.T) {
 			if err := projectSavedWorldEffects(state, w); err != nil {
 				t.Fatal(err)
 			}
-			if err := admitEffects(state, w); err != nil {
-				t.Fatal("released delivery refused", err)
+			// A released delivery leaves only the accepted native-policy notices.
+			admitted := map[string]bool{"": true, unboundProjectileConsumers: true,
+				"native removed-target policy retains the last current aim": true, "original target lifetime remains unproved": true,
+				"projectile direction-sector and target-altitude arithmetic remain unproved": true, "retained direction fields are unchanged": true}
+			if state.ActorEffects != nil && state.ActorEffects.Unavailable != "" {
+				t.Fatal("released delivery left an actor effect gap:", state.ActorEffects.Unavailable)
+			}
+			if state.WorldEffects != nil {
+				for _, notice := range strings.Split(state.WorldEffects.Unavailable, "; ") {
+					if !admitted[notice] {
+						t.Fatal("released delivery left a world effect gap:", notice)
+					}
+				}
 			}
 			captured, _, err := source.Snapshot(true)
 			if err != nil {

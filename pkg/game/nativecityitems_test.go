@@ -249,8 +249,8 @@ func TestNativeCityItemsRefuseMissingAndRetainedOperands(t *testing.T) {
 	member := mapload.PartyMember{Carry: &mapload.Carry{OrderedStacks: []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e01), 3)}}}
 	var unit sav.CityUnitData
 	seq := 0
-	if _, err := nativeCityAttachItems(nil, &unit, member, nil, 123, &seq); err == nil || !strings.Contains(err.Error(), "container state") {
-		t.Fatalf("stack flattened without a precise refusal: %v", err)
+	if stacked, err := nativeCityAttachItems(nil, &unit, member, nil, 123, &seq); err != nil || len(stacked) != 1 || binary.LittleEndian.Uint16(stacked[0].Item.Fields[2:4]) != 3 {
+		t.Fatalf("ordered pack without a load snapshot: %v", err)
 	}
 	member.Carry = &mapload.Carry{ItemInstances: []sim.ItemInstance{{Code: 0x0e1c, Kind: 5}}}
 	unit, seq = sav.CityUnitData{}, 0

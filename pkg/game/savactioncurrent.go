@@ -454,6 +454,9 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 					break
 				}
 			}
+			if !found && state.GroupBindings.Unavailable != "" {
+				continue // a Group the roster left out (DIV-6676)
+			}
 			if !found {
 				return fmt.Errorf("current Group lost its exact binding")
 			}

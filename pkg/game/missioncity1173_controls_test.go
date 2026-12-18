@@ -39,8 +39,8 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 	m.Carry.LiveLoad = load
 	e.ActorLoad, e.Load, e.Capacity, e.Speed, e.HumanMovement = load.Inventory, load.Load, load.Capacity, load.Speed, load.Movement
 	beforeMember, beforeActor := mapload.CloneParty([]mapload.PartyMember{m})[0], e
-	if _, err := nativeCityHumanState(m, nil, unit, false); err == nil {
-		t.Fatal("legacy constructor erased current load continuity")
+	if _, err := nativeCityHumanState(m, nil, unit); err != nil {
+		t.Fatal("city Human constructor refused a current load", err)
 	}
 	if err := nativeMissionHuman(&unit, m, nil, e); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,6 @@ func TestNativeMission1173CountedPackAndCurrentBook(t *testing.T) {
 	for name, change := range map[string]func(*mapload.PartyMember, []sim.ItemStack){
 		"count_overflow":   func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 65536 },
 		"zero_count":       func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 0 },
-		"changed_weight":   func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.Accumulator++ },
 		"absent_container": func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.ContainerPresent = false },
 		"source_human":     func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.Source.Class = 2 },
 		"invalid_book":     func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Book.Slots[1].ManaCost = 1 },
@@ -120,6 +119,16 @@ func TestNativeMission1173CountedPackAndCurrentBook(t *testing.T) {
 				t.Fatal("unrepresentable item/source state accepted")
 			}
 		})
+	}
+	// A load snapshot whose weight differs from the ordered contents is stale:
+	// the container is written with the total of the written contents.
+	stale := mapload.CloneParty([]mapload.PartyMember{m})[0]
+	stale.Carry.LiveLoad.Inventory.Accumulator++
+	var staleUnit sav.CityUnitData
+	staleSeq := 0
+	if _, err := nativeMissionItems(nil, &staleUnit, stale, nativeItemTestTable(), 123, &staleSeq, append([]sim.ItemStack(nil), ordered...)); err != nil ||
+		staleUnit.ContainerFlag != 1 || staleUnit.ContainerTails[1] != 20 {
+		t.Fatal("stale load snapshot", err, staleUnit.ContainerFlag, staleUnit.ContainerTails)
 	}
 	// A current ObjectID names the in-memory graph, not the next SAV graph.
 	// The single producer accepts it and mints a fresh file-local identity.

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -77,6 +78,62 @@ func firstSlotPlayer(state *SnapshotSAVDocument, slot uint32) (uint16, error) {
 		}
 	}
 	return 0, nil
+}
+
+// constructCurrentGroupRoster projects the Group roster onto a document the
+// mission SAVE is constructing, which holds no Group record yet. Trial runs on
+// copies of the binding lists find the Groups the projection cannot bind;
+// those are left out and their members get constructed actor roots. A gap
+// that names no Group leaves every Group out; one that remains with no Group
+// writes no roster. GroupBindings.Unavailable names the first gap (DIV-6676).
+func constructCurrentGroupRoster(state *SnapshotSAVDocument, world *sim.World, groups []sim.SavedGroup) error {
+	first := ""
+	for {
+		gap, err := projectSavedGroupRoster(groupRosterTrial(state), world, groups)
+		if err != nil {
+			return err
+		}
+		if gap == "" {
+			break
+		}
+		if first == "" {
+			first = gap
+		}
+		if len(groups) == 0 {
+			state.GroupBindings.Unavailable = first
+			return nil
+		}
+		kept := slices.DeleteFunc(slices.Clone(groups), func(g sim.SavedGroup) bool {
+			return strings.Contains(gap+" ", fmt.Sprintf("Group %d ", g.ID))
+		})
+		if len(kept) == len(groups) {
+			kept = nil
+		}
+		groups = kept
+	}
+	gap, err := projectSavedGroupRoster(state, world, groups)
+	if err != nil {
+		return err
+	}
+	if gap != "" {
+		return fmt.Errorf("current Group roster changed between trial and write: %s", gap)
+	}
+	state.GroupBindings.Unavailable = first
+	return nil
+}
+
+// groupRosterTrial is a copy of state whose binding lists, actor list and
+// object list a roster projection may change without touching state.
+func groupRosterTrial(state *SnapshotSAVDocument) *SnapshotSAVDocument {
+	trial := *state
+	doc := *state.Document
+	doc.Objects = slices.Clone(doc.Objects)
+	trial.Document = &doc
+	b := *state.GroupBindings
+	b.Groups, b.Members, b.Players = slices.Clone(b.Groups), slices.Clone(b.Members), slices.Clone(b.Players)
+	trial.GroupBindings = &b
+	trial.Actors = slices.Clone(state.Actors)
+	return &trial
 }
 
 // Rebuild only inline Player lists from the authoritative current registry.
@@ -200,7 +257,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 		current := g
 		current.Authored = false // only after constructor/reference authority above
 		if err := projectSavedGroupFields(&record, current, members, refKey, ownerKey); err != nil {
-			return "", err
+			return err.Error(), nil
 		}
 		b.InlineIndex = uint32(len(byPlayer[b.PlayerObject]))
 		byPlayer[b.PlayerObject] = append(byPlayer[b.PlayerObject], record)
@@ -216,5 +273,10 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 	slices.SortFunc(next, func(a, b SnapshotSAVGroupBinding) int { return cmp.Compare(a.ID, b.ID) })
 	bindings.Groups = next
 	slices.SortFunc(bindings.Members, savedGroupMemberCompare)
-	return "", appendCurrentActorRoots(state, world)
+	// A Group field or actor root the projection cannot write is a gap: the
+	// save keeps the loaded document's Groups (DIV-6676).
+	if err := appendCurrentActorRoots(state, world); err != nil {
+		return err.Error(), nil
+	}
+	return "", nil
 }

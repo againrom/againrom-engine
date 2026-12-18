@@ -105,7 +105,7 @@ func loadedActorLinkKey(state, loaded *SnapshotSAVDocument, world *sim.World, en
 			continue
 		}
 		root, err := currentDeadSourceRoot(state, d)
-		if err != nil {
+		if err != nil || root == nil {
 			return 0
 		}
 		written, _ := savedStructureValue(root, "Identity")

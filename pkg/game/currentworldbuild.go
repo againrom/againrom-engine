@@ -396,12 +396,8 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		return nil, err
 	}
 	groups, _, _ := w.SavedGroups()
-	gap, err := projectSavedGroupRoster(state, w, groups)
-	if err != nil {
+	if err := constructCurrentGroupRoster(state, w, groups); err != nil {
 		return nil, err
-	}
-	if gap != "" {
-		return nil, fmt.Errorf("current Group construction: %s", gap)
 	}
 	projectSavedPlayerCounts(&b.doc)
 	if err := b.currentSpatial(w, ms.Map, t, f.Archives.Containers); err != nil {
