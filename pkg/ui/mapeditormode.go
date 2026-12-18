@@ -412,6 +412,7 @@ func (e *MapEditor) toggleBrush(mode brushMode) {
 // restored when the panel closes. goals is set while the rows are the script
 // panel's arms.
 func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []InspectionGoal) {
+	e.closeServer()
 	e.barOwner = e.barWindow()
 	e.rememberListCancel("report")
 	e.report.open, e.report.rows, e.report.note, e.report.sel = true, rows, note, 0

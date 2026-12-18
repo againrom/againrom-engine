@@ -802,7 +802,7 @@ func (e *MapEditor) listKind() string {
 	switch {
 	case e.catalog:
 		return "catalog"
-	case e.report.open:
+	case e.report.open && !e.report.corner:
 		return "report"
 	case e.brushActive() || e.prompt.kind == promptPlace && e.prompt.add != nil && e.prompt.add.brush && e.brush.mode == brushObjects:
 		return "brush"

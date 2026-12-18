@@ -201,3 +201,28 @@ func TestMapEditorMapsWindowListsModsAndFileOpensAMapOrMod(t *testing.T) {
 		})
 	}
 }
+
+// Opening a map while the MCP server window stands leaves that corner window
+// the only window with the connection rows: the list popup is no second
+// connection window, and the corner window keeps its corner.
+func TestMapEditorMCPConnectionWindowIsNotListedTwiceAfterOpeningAMap(t *testing.T) {
+	e := startsWithModsEditor(t, &modListHost{})
+	e.SetMCPConnection("MCP http://127.0.0.1:8765/mcp", MCPDetail{Value: "http://127.0.0.1:8765/mcp"})
+	if err := e.openMap("scenario/10.alm"); err != nil {
+		t.Fatal(err)
+	}
+	e.listShown = true
+	if !e.serverShown() {
+		t.Fatal("opening a map closed the server window")
+	}
+	if k := e.listKind(); k == "report" {
+		t.Fatal("the list popup shows the server connection as a second report window")
+	}
+	if spec, ok := e.listSpec(); ok && len(spec.Rows) > 0 && spec.Rows[0].Label == "http://127.0.0.1:8765/mcp" {
+		t.Fatal("the list popup lists the connection rows")
+	}
+	e.openReport([]InspectionFinding{{Text: "x"}}, "Check", nil)
+	if e.serverShown() || e.listKind() != "report" {
+		t.Fatal("the map check report does not replace the server window")
+	}
+}
