@@ -501,6 +501,9 @@ var modPathRows = map[string]func(*MapEditor) pathQuestion{
 	"folder" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("folder") },
 	"output" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("output") },
 	"start.path" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("start.path") },
+	// The second-game folder's Choose button asks the system folder window;
+	// a host without one types the field.
+	"second-game" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("second-game") },
 }
 
 // modChoose ends the key of a folder row's Choose button.

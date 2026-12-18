@@ -289,14 +289,14 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 	if err != nil {
 		return pageImport{}, err
 	}
-	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault)
+	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault, "")
 }
 
 // structureRowImport is a class of name and key added to the structures
 // file: its picture bytes and, when ruin is not nil, its ruined picture
 // written into the mod's assets/structures as key.png and key-ruin.png; the
 // row blocks height rows of the picture's cells cells, with the given health.
-func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin []byte, cells image.Point, height, health int) (pageImport, error) {
+func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin []byte, cells image.Point, height, health int, origin string) (pageImport, error) {
 	rel, err := s.modAssetBytes(mod.StructurePicture.Kind, key+".png", picture)
 	if err != nil {
 		return pageImport{}, err
@@ -316,6 +316,10 @@ func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin 
 			fitFootprint(&r, cells)
 			r.Health = health
 			r.SetField("health")
+			if origin != "" {
+				r.Origin = origin
+				r.SetField("origin")
+			}
 			if ruinRel != "" {
 				r.Destroyed = rels[1]
 				r.SetField("destroyed")
@@ -337,6 +341,103 @@ func structurePictureSuffix(page string) string {
 	return ""
 }
 
+// otherStructureClass is the other game's structure class id that an import
+// offers and the palettes list: a fixed-size class whose sheet holds its whole
+// grid. Nil for any other id.
+func otherStructureClass(set *terrain.StructureSet, id int) (*terrain.StructureClass, bool) {
+	if set == nil || id < 1 || id >= len(set.Classes) {
+		return nil, false
+	}
+	c := set.Classes[id]
+	if c == nil || c.VariableSize || c.TileWidth <= 0 || c.TileHeight <= 0 || c.FullHeight <= 0 || len(c.Frames) < c.TileWidth*c.FullHeight {
+		return nil, false
+	}
+	return c, true
+}
+
+// otherObjectClass is the other game's object class placement byte b that an
+// import offers: a class the catalog names with a drawn frame.
+func otherObjectClass(set *terrain.StaticSet, b int) (*terrain.StaticClass, bool) {
+	if set == nil || b < 1 || b > 0xff || set.Classes[b] == nil || set.Classes[b].Frame == nil {
+		return nil, false
+	}
+	return set.Classes[b], true
+}
+
+// otherStructureValue is the palette choice value of the other game's
+// structure class id: a negative value no installed kind takes.
+// otherStructureOrigin is the origin key the editor writes in the mod row it
+// makes for the other game's structure class id; a row written by hand does
+// not carry it.
+func otherStructureOrigin(id int) string { return "second-game:" + strconv.Itoa(id) }
+
+func otherStructureValue(id int) int64 { return -1 - int64(id) }
+
+// otherStructureID is the other game's structure class id a palette choice
+// value names; false for an installed kind.
+func otherStructureIDOf(v int64) (int, bool) {
+	if v <= -2 && v >= -256 {
+		return int(-1 - v), true
+	}
+	return 0, false
+}
+
+// otherStructure is the mod row an import writes for one of the other game's
+// structure classes: its name, the file its key comes from, the class picture
+// and, when the class has one, its ruin as PNG, its footprint in cells, its
+// picture rows and its health.
+type otherStructure struct {
+	name, source   string
+	origin         string
+	picture, ruin  []byte
+	cells          image.Point
+	height, health int
+}
+
+// otherStructureRow is the row of the other game's structure class id, read
+// from the other game's install.
+func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
+	x := s.inspector
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return otherStructure{}, errors.New(x.word("editor.structures.import.none"))
+	}
+	c, ok := otherStructureClass(set, id)
+	if !ok {
+		return otherStructure{}, x.modGone("editor.structures.err.gone", strconv.Itoa(id))
+	}
+	name := strings.TrimSpace(c.Name)
+	source := name
+	if name == "" {
+		name, source = x.word("editor.structures.add.name"), c.Picture
+	}
+	n := c.TileWidth * c.FullHeight
+	encode := func(img image.Image) ([]byte, error) {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+		return buf.Bytes(), nil
+	}
+	picture, err := encode(composeCellSheets(c.Frames[:n], c.TileWidth, c.FullHeight))
+	if err != nil {
+		return otherStructure{}, err
+	}
+	var ruin []byte
+	if len(c.Frames) >= 2*n {
+		// The ruin is the sheet's last block; animation frames lie between.
+		if ruin, err = encode(composeCellSheets(c.Frames[len(c.Frames)-n:], c.TileWidth, c.FullHeight)); err != nil {
+			return otherStructure{}, err
+		}
+	}
+	health := s.otherStructureHealth(id)
+	if c.Indestructible {
+		health = 0
+	}
+	return otherStructure{name: name, source: source, origin: otherStructureOrigin(id), picture: picture, ruin: ruin,
+		cells: image.Pt(c.TileWidth, c.FullHeight), height: c.TileHeight, health: health}, nil
+}
+
 // structureImportField is the Structures page's choice of the other game's
 // structure classes, after the Add button; false when the manifest names no
 // install of the other game.
@@ -348,8 +449,8 @@ func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
 	}
 	f := ui.InspectionField{Key: structureImportKey, Label: x.word("editor.structures.import"), Meaning: x.word("editor.structures.import.help")}
 	for id := 1; id < len(set.Classes); id++ {
-		c := set.Classes[id]
-		if c == nil || c.VariableSize || c.TileWidth <= 0 || c.TileHeight <= 0 || c.FullHeight <= 0 || len(c.Frames) < c.TileWidth*c.FullHeight {
+		c, ok := otherStructureClass(set, id)
+		if !ok {
 			continue
 		}
 		label := strconv.Itoa(id)
@@ -370,52 +471,23 @@ func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
 // health taken from the class and the mod's own key made free among its rows.
 func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value string) (pageImport, error) {
 	x := s.inspector
-	set, ok := s.otherGameStructures()
-	if !ok {
+	id, err := strconv.Atoi(strings.TrimSpace(value))
+	if _, ok := s.otherGameStructures(); !ok {
 		return pageImport{}, errors.New(x.word("editor.structures.import.none"))
 	}
-	id, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || id < 1 || id >= len(set.Classes) {
+	if err != nil || id < 1 {
 		return pageImport{}, x.modGone("editor.structures.err.gone", value)
 	}
-	c := set.Classes[id]
-	if c == nil || c.VariableSize || c.TileWidth <= 0 || c.TileHeight <= 0 || c.FullHeight <= 0 || len(c.Frames) < c.TileWidth*c.FullHeight {
-		return pageImport{}, x.modGone("editor.structures.err.gone", value)
-	}
-	name := strings.TrimSpace(c.Name)
-	source := name
-	if name == "" {
-		name, source = x.word("editor.structures.add.name"), c.Picture
+	row, err := s.otherStructureRow(id)
+	if err != nil {
+		return pageImport{}, err
 	}
 	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
 	if err != nil {
 		return pageImport{}, err
 	}
-	key := structureKeyOf(source, held.Structures.Structures)
-	n := c.TileWidth * c.FullHeight
-	encode := func(img image.Image) ([]byte, error) {
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, img); err != nil {
-			return nil, err
-		}
-		return buf.Bytes(), nil
-	}
-	picture, err := encode(composeCellSheets(c.Frames[:n], c.TileWidth, c.FullHeight))
-	if err != nil {
-		return pageImport{}, err
-	}
-	var ruin []byte
-	if len(c.Frames) >= 2*n {
-		// The ruin is the sheet's last block; animation frames lie between.
-		if ruin, err = encode(composeCellSheets(c.Frames[len(c.Frames)-n:], c.TileWidth, c.FullHeight)); err != nil {
-			return pageImport{}, err
-		}
-	}
-	health := s.otherStructureHealth(id)
-	if c.Indestructible {
-		health = 0
-	}
-	return s.structureRowImport(name, key, picture, ruin, image.Pt(c.TileWidth, c.FullHeight), c.TileHeight, health)
+	key := structureKeyOf(row.source, held.Structures.Structures)
+	return s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin)
 }
 
 // structurePictureImport is the host file value as class i's picture of the
@@ -633,7 +705,7 @@ func (s *mapInspectionEdits) objectImportField() (ui.InspectionField, bool) {
 	}
 	f := ui.InspectionField{Key: objectImportKey, Label: x.word("editor.objects.import"), Meaning: x.word("editor.objects.import.help")}
 	for b := 1; b <= 0xff; b++ {
-		if c := set.Classes[b]; c != nil && c.Frame != nil {
+		if _, ok := otherObjectClass(set, b); ok {
 			f.Choices = append(f.Choices, x.textChoice(int64(b), fmt.Sprintf("%s (%d)", otherObjectName(catalog, b), b)))
 		}
 	}
@@ -662,7 +734,10 @@ func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string)
 	set, catalog, ok := s.otherGameObjects()
 	gone := x.modGone("editor.structures.err.gone", value)
 	b, err := strconv.Atoi(strings.TrimSpace(value))
-	if !ok || err != nil || b < 1 || b > 0xff || set.Classes[b] == nil || set.Classes[b].Frame == nil {
+	if !ok || err != nil {
+		return pageImport{}, gone
+	}
+	if _, frame := otherObjectClass(set, b); !frame {
 		return pageImport{}, gone
 	}
 	held, err := s.heldRows(w.Project, nil, mod.ObjectsFile)
@@ -711,4 +786,208 @@ func (s *mapInspectionEdits) otherStructureHealth(id int) int {
 		return 1000
 	}
 	return int(hp)
+}
+
+// otherStructureChoice is one of the other game's structure classes the map
+// editor's palettes list: its class id and the palette it lists in.
+type otherStructureChoice struct {
+	id      int
+	palette ui.Palette
+}
+
+// otherStructureChoices are the other game's structure classes the palettes
+// list, in class id order: a class lists in the palette the editor's one
+// palette rule gives its class data, with the health the other game's
+// Buildings table gives it where that table names its row.
+func (s *mapInspectionEdits) otherStructureChoices() []otherStructureChoice {
+	if !s.modPageHolds() {
+		return nil
+	}
+	if base := s.inspector.contextBase(); base.structures == nil || base.table == nil {
+		return nil
+	}
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return nil
+	}
+	art, _ := s.otherGameArt()
+	tables := s.inspector.editorTables()
+	var out []otherStructureChoice
+	for id := 1; id < len(set.Classes); id++ {
+		c, ok := otherStructureClass(set, id)
+		if !ok {
+			continue
+		}
+		_, inTable := mapload.StructureMaxHealth(art.table, byte(id))
+		if palette, _ := editorPalette(structurePaletteInput(c, inTable, tables)); palette != ui.PaletteNone {
+			out = append(out, otherStructureChoice{id: id, palette: palette})
+		}
+	}
+	return out
+}
+
+// otherGameCounts are how many structure and object classes the other
+// game's install offers to import; zero each when it names no valid install
+// or holds no such class.
+func (s *mapInspectionEdits) otherGameCounts() (structures, objects int) {
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return 0, 0
+	}
+	for id := 1; id < len(set.Classes); id++ {
+		if _, ok := otherStructureClass(set, id); ok {
+			structures++
+		}
+	}
+	if statics, catalog, ok := s.otherGameObjects(); ok && catalog != nil {
+		for b := 1; b <= 0xff; b++ {
+			if _, ok := otherObjectClass(statics, b); ok {
+				objects++
+			}
+		}
+	}
+	return structures, objects
+}
+
+// otherStructureKey is the mod row key the other game's structure class
+// takes among the rows held: the key of the row the editor wrote for it (the
+// row's origin and name are the class's), and whether that row exists; else a
+// new key made free among them. A row written by hand is never that row.
+func otherStructureKey(source, origin, name string, rows []mod.Structure) (string, bool) {
+	for _, r := range rows {
+		if r.Origin == origin && r.Name == name {
+			return r.Key, true
+		}
+	}
+	taken := make([]mod.Structure, len(rows))
+	for i, r := range rows {
+		taken[i].Key = r.Key
+	}
+	return structureKeyOf(source, taken), false
+}
+
+// otherStructureRowValues are the class ids of the mod rows the editor wrote
+// for the other game's classes in other: a row carrying the origin of one of
+// them. A row written by hand is not among them.
+func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoice) map[int64]bool {
+	out := map[int64]bool{}
+	if len(other) == 0 || s.workspace == nil || s.workspace.Project == nil {
+		return out
+	}
+	held, err := s.heldRows(s.workspace.Project, nil, mod.StructuresFile)
+	if err != nil {
+		return out
+	}
+	rows := held.Structures.Structures
+	for _, o := range other {
+		for _, r := range rows {
+			if r.Origin == otherStructureOrigin(o.id) {
+				if id, err := s.inspector.otherStructureRowID(rows, r.Key); err == nil {
+					out[id] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// otherStructureRowID is the runtime class id of the mod row key among the
+// rows held: the id the row holds when it exists, else the id a row appended
+// after the held rows takes.
+func (x *MapInspector) otherStructureRowID(rows []mod.Structure, key string) (int64, error) {
+	base := x.contextBase()
+	if base.structures == nil || base.table == nil {
+		return 0, errors.New(x.word("editor.structures.import.none"))
+	}
+	ordinals := mod.StructureIDs(mod.StructureData{Structures: rows})
+	ord, held := ordinals[key]
+	n := len(ordinals)
+	if !held {
+		ord, n = n, n+1
+	}
+	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), n)
+	if err != nil {
+		return 0, err
+	}
+	return int64(ids[ord]), nil
+}
+
+// checkOtherStructure refuses a structure kind step value that names the
+// other game's class the install does not offer: the other game's folder is
+// not a valid install or its class is not importable.
+func (s *mapInspectionEdits) checkOtherStructure(v int64) error {
+	x := s.inspector
+	id, ok := otherStructureIDOf(v)
+	if !ok {
+		return nil
+	}
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return errors.New(x.word("editor.structures.import.none"))
+	}
+	if _, ok := otherStructureClass(set, id); !ok {
+		return x.modGone("editor.structures.err.gone", strconv.Itoa(id))
+	}
+	return nil
+}
+
+// resolveOtherStructure is the class id a structure kind step value v places:
+// an installed kind answers v, and the other game's class value writes its
+// mod row and pictures when the mod holds none for it and answers the row's
+// runtime class id. In a draft step the row is staged into the step's
+// workspace and the mod context is built again; a preview writes nothing and
+// answers the id a row appended to the mod's rows takes.
+func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
+	id, other := otherStructureIDOf(v)
+	if !other {
+		return v, nil
+	}
+	x := s.inspector
+	if err := s.checkOtherStructure(v); err != nil {
+		return 0, err
+	}
+	w := s.workspace
+	var staged *editorWorkspaceState
+	if s.stage != nil {
+		var err error
+		if staged, err = s.stage.workspace(); err != nil {
+			return 0, err
+		}
+		w = staged
+	}
+	if w == nil || w.Project == nil {
+		return 0, errors.New(x.word("editor.structures.import.none"))
+	}
+	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
+	if err != nil {
+		return 0, err
+	}
+	row, err := s.otherStructureRow(id)
+	if err != nil {
+		return 0, err
+	}
+	key, found := otherStructureKey(row.source, row.origin, row.name, held.Structures.Structures)
+	if !found && staged != nil {
+		im, err := s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin)
+		if err != nil {
+			return 0, err
+		}
+		rels := make([]string, len(im.files))
+		for i, f := range im.files {
+			rels[i] = f.rel
+		}
+		putDraftFiles(staged, im.files, rels)
+		if im.edit != nil {
+			if err := im.edit(staged, rels); err != nil {
+				return 0, err
+			}
+		}
+		if err := s.draftModContext(staged); err != nil {
+			return 0, err
+		}
+		if held, err = s.heldRows(staged.Project, nil, mod.StructuresFile); err != nil {
+			return 0, err
+		}
+	}
+	return x.otherStructureRowID(held.Structures.Structures, key)
 }

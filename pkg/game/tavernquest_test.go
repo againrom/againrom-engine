@@ -50,7 +50,7 @@ func tavernQuestFront(t *testing.T, dir string) *FrontEnd {
 	f.Archives.Containers.Overlay("scenario/31.alm", func() ([]byte, error) { return []byte{0}, nil })
 	res := runTownModsFor(t, "rom1-en", dir, "quest")
 	f.Table.Mods.Globals, f.Table.Mods.Set = res.Data.Globals, res.Set
-	if _, _, err := f.setModMissions(res.Data.Missions, res.Data.Towns.HandedOut()); err != nil {
+	if _, err := f.setModMissions(res.Data.Missions, res.Data.Towns.HandedOut()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.SetModTowns(res.Towns); err != nil {

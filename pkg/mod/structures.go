@@ -47,6 +47,9 @@ type Structure struct {
 	// NoHover reports a class the cursor passes over without a card.
 	NoHover bool
 	Off     bool
+	// Origin marks a row the editor wrote for a class of the other game: the
+	// text "second-game:" and that class's id. A row written by hand has none.
+	Origin string
 
 	Fields []PatchField
 }
@@ -70,7 +73,7 @@ func (s Structure) Rows() int {
 
 // ParseStructures reads data/structures.toml of the mod id: [[structure]]
 // tables with the keys key, name, picture, destroyed, info_picture, width,
-// height, full_height, health, hover and off. A refusal names the file and
+// height, full_height, health, hover, origin and off. A refusal names the file and
 // the line.
 func ParseStructures(id, file string, data []byte) (StructureData, error) {
 	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
@@ -117,6 +120,8 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 				hasKey = true
 			case "name":
 				text(&s.Name)
+			case "origin":
+				text(&s.Origin)
 			case "picture":
 				text(&s.Picture)
 			case "destroyed":
@@ -142,7 +147,7 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 				}
 				s.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q (keys: key, name, picture, destroyed, info_picture, width, height, full_height, health, hover, off)", p.key)
+				err = bad(p.line, "unknown key %q (keys: key, name, picture, destroyed, info_picture, width, height, full_height, health, hover, origin, off)", p.key)
 			}
 			if err != nil {
 				return StructureData{}, err
@@ -182,6 +187,8 @@ func (s Structure) apply(r *Structure) {
 		switch f.Name {
 		case "name":
 			r.Name = s.Name
+		case "origin":
+			r.Origin = s.Origin
 		case "picture":
 			r.Picture, r.PictureBytes = s.Picture, s.PictureBytes
 		case "destroyed":
@@ -298,7 +305,7 @@ func structureSourceRows(list []Structure) ([]sourceRow, error) {
 			return nil, fmt.Errorf("structure %q: key: %w", s.Key, err)
 		}
 		pairs := []missionPair{{"key", q}}
-		for _, f := range []struct{ key, value string }{{"name", s.Name}, {"picture", s.Picture}, {"destroyed", s.Destroyed}, {"info_picture", s.InfoPicture}} {
+		for _, f := range []struct{ key, value string }{{"name", s.Name}, {"origin", s.Origin}, {"picture", s.Picture}, {"destroyed", s.Destroyed}, {"info_picture", s.InfoPicture}} {
 			if !sets(f.key) || f.value == "" {
 				continue
 			}

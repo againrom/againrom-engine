@@ -278,42 +278,60 @@ func (g *guestMission) clone() *guestMission {
 // lines naming the same mod, file and line. It runs once, after SetMods and
 // the other mod tables and before any game is opened.
 func (f *FrontEnd) SetModMissions(d mod.MissionData) (warnings []string, err error) {
-	_, notes, err := f.setModMissions(d, nil)
-	return notes.Lines(), err
+	answers, err := f.setModMissions(d, nil)
+	if err != nil {
+		return nil, err
+	}
+	mapWarnings, err := f.modMapWarnings(answers.merged)
+	if err != nil {
+		return nil, err
+	}
+	return append(append(answers.listing, mapWarnings...), answers.companions...).Lines(), nil
+}
+
+// missionSet is the missions step's answers: the overrides, the warnings of
+// the rows the listing did not list, the companions' warnings and the merged
+// rows the map rules run over afterwards.
+type missionSet struct {
+	overrides           []mod.Override
+	listing, companions mod.Warnings
+	merged              mod.MissionData
 }
 
 // setModMissions is SetModMissions answering the missions a later mod
 // replaced. The file form's maps are admitted first by the counterpart test
 // campaignMap, a file without a counterpart coming back as a warning; then
 // the records merge through mod.MergeMissions. handed are the mission
-// numbers the mods' town rows hand out, which reach an added mission.
-func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod.Override, mod.Warnings, error) {
+// numbers the mods' town rows hand out, which reach an added mission. The
+// map rules themselves run later (modMapWarnings), once the structures are
+// applied: they read the mod's own structure rows.
+func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missionSet, error) {
 	if declared.Empty() {
-		return nil, nil, nil
+		return missionSet{}, nil
 	}
 	if f == nil || f.Table == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return nil, nil, errors.New("the front end has no definition table or archives to carry the mods' missions")
+		return missionSet{}, errors.New("the front end has no definition table or archives to carry the mods' missions")
 	}
 	declared, unmatched, err := declared.ListedWarnings(f.campaignMap, nil)
 	if err != nil {
-		return nil, nil, err
+		return missionSet{}, err
 	}
 	f.Table.Mods.Set = f.Table.Mods.Set.Settled(declared)
 	f.Archives.mapChecks.settle(f.Table.Mods.Set)
 	if declared.Empty() {
-		return nil, unmatched, nil
+		return missionSet{listing: unmatched}, nil
 	}
 	declared.HandedOut = handed
 	d, overrides, err := mod.MergeMissions(declared)
 	if err != nil {
-		return nil, nil, err
+		return missionSet{}, err
 	}
 	spine := f.Campaign.Value()
 	held := campaignOf(f.Archives.Game()).missionNumbers(spine, f.Archives.Containers)
 	spine.Main, spine.Side, spine.Offered = held.Main, held.Side, held.Offered
 	c, err := spine.withModMissions(d)
 	if err != nil {
-		return nil, nil, err
+		return missionSet{}, err
 	}
 	src := f.Archives.Containers
 	var met mod.Warnings
@@ -322,44 +340,39 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 			return itemFileError(m.Mod, m.File, m.Line, format, args...)
 		}
 		if err := checkAdjust(f.Table, m); err != nil {
-			return nil, nil, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
+			return missionSet{}, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
 		}
 		if line, err := f.companionWarning(c, d, m); err != nil {
-			return nil, nil, bad("%v", err)
+			return missionSet{}, bad("%v", err)
 		} else if line != nil {
 			met = append(met, line)
 		}
 		address, _ := MissionMap(m.Number)
 		if m.Campaign() {
 			if err := f.checkReplacing(m, address); err != nil {
-				return nil, nil, bad("%v", err)
+				return missionSet{}, bad("%v", err)
 			}
 			if err := checkGuest(c, src, d, m); err != nil {
-				return nil, nil, bad("%v", err)
+				return missionSet{}, bad("%v", err)
 			}
 			if err := f.checkGuestParty(m, m.Number); err != nil {
-				return nil, nil, mod.WithWords(bad("%v", err), err)
+				return missionSet{}, mod.WithWords(bad("%v", err), err)
 			}
 			continue
 		}
 		if err := checkGuest(c, src, d, m); err != nil {
-			return nil, nil, bad("%v", err)
+			return missionSet{}, bad("%v", err)
 		}
 		town, _ := c.NextMission(d.Chain(m)[0].After)
 		if err := f.checkGuestParty(m, town.Mission); err != nil {
-			return nil, nil, mod.WithWords(itemFileError(m.Mod, m.File, m.PartyLine, "%v", err), err)
+			return missionSet{}, mod.WithWords(itemFileError(m.Mod, m.File, m.PartyLine, "%v", err), err)
 		}
 	}
-	warnings, err := f.modMapWarnings(d)
-	if err != nil {
-		return nil, nil, err
-	}
-	warnings = append(append(unmatched, warnings...), met...)
 	files := f.modFileLayer(mod.Precedence{}, nil)
 	selector := LanguageSelector(src)
 	for _, m := range d.Missions {
 		if err := files.checkDialogueVoices(m); err != nil {
-			return nil, nil, err
+			return missionSet{}, err
 		}
 		serve := func(address string, b []byte) error {
 			return files.serveBytes(m.Mod, m.File, address, b)
@@ -367,7 +380,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		address, _ := MissionMap(m.Number)
 		if m.Map != "" || len(m.MapBytes) != 0 {
 			if err := serve(address, m.MapBytes); err != nil {
-				return nil, nil, err
+				return missionSet{}, err
 			}
 		}
 		dir := missionPageDirSource.at(m.Number).path
@@ -385,22 +398,22 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 				continue
 			}
 			if err := serve(dir+name, EncodeInstallTextFile(pages[name].Bytes, selector)); err != nil {
-				return nil, nil, err
+				return missionSet{}, err
 			}
 		}
 		for _, name := range slices.Sorted(maps.Keys(m.DialogueFiles)) {
 			if err := serve(dir+"dialogs/"+name+".toml", m.DialogueFiles[name]); err != nil {
-				return nil, nil, err
+				return missionSet{}, err
 			}
 		}
 		if m.Title != "" {
 			if err := serve(dir+titlePage, []byte(EncodeModText(m.Title, selector))); err != nil {
-				return nil, nil, err
+				return missionSet{}, err
 			}
 		}
 		if m.Brief != "" {
 			if err := serve(dir+briefingPage, []byte(EncodeModText(m.Brief, selector))); err != nil {
-				return nil, nil, err
+				return missionSet{}, err
 			}
 		}
 	}
@@ -409,7 +422,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 	if f.Town != nil {
 		f.Town.camp = c
 	}
-	return overrides, warnings, nil
+	return missionSet{overrides: overrides, listing: unmatched, companions: met, merged: d}, nil
 }
 
 // checkGuest validates the mission and its chain. Where the companion it
@@ -828,12 +841,19 @@ func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.
 // modMapInspector is the map editor's inspector over this front end's tables,
 // the rule table's one reader at the mod load.
 func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
-	structures, err := f.Archives.mapChecks.structureSet(f.Archives.Containers)
-	if errors.Is(err, fs.ErrNotExist) {
-		structures, err = nil, nil // the structure-kind rule has no table to hold the map against
-	}
-	if err != nil {
-		return nil, err
+	// The structure set is the one the front end holds, with the mods' rows
+	// the structures step added; the install's registry alone reaches none
+	// of them.
+	structures := f.Structures
+	if structures == nil {
+		var err error
+		structures, err = f.Archives.mapChecks.structureSet(f.Archives.Containers)
+		if errors.Is(err, fs.ErrNotExist) {
+			structures, err = nil, nil // the structure-kind rule has no table to hold the map against
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &MapInspector{archives: f.Archives, table: f.Table, structures: structures}, nil
 }

@@ -19,11 +19,13 @@ func defaultPackageManifest(game base.Game) mod.Manifest {
 	return mod.Manifest{Version: "1.0.0", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}}
 }
 
-// secondGameKey is the manifest key naming the other game's install, and
-// secondGamePickKey the main page's action taking the starter's install for it.
+// secondGameKey is the manifest key naming the other game's install,
+// secondGameChooseKey the main page's action opening the folder window for
+// it and secondGamePickKey the action taking the starter's install for it.
 const (
-	secondGameKey     = "second-game"
-	secondGamePickKey = "second-game.pick"
+	secondGameKey       = "second-game"
+	secondGameChooseKey = "second-game.pick"
+	secondGamePickKey   = "second-game.starter"
 )
 
 // manifestOmitted are the string keys a new mod's manifest leaves out when
@@ -154,14 +156,52 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 		fields = append(fields, f)
 	}
 	// With no second game stored, the starter's install of the other game
-	// fills it in at one press.
+	// fills it in at one press; the row's Choose button opens the folder
+	// window (modFields), and the line reports the stored folder.
 	if p.Manifest.SecondGame == "" {
 		if _, ok := s.starterOtherInstall(); ok {
 			fields = append(fields, ui.InspectionField{Key: secondGamePickKey, Label: s.inspector.word("editor.mod.second-game.pick"),
 				Meaning: s.inspector.word("editor.mod.second-game.pick.help"), Action: true})
 		}
 	}
+	if p.Manifest.SecondGame != "" {
+		fields = append(fields, s.secondGameNote())
+	}
 	return fields
+}
+
+// secondGameNote is the Сведения line of the stored second-game folder:
+// which game and language its install is and how many structures and objects
+// it offers, or why the folder is not used.
+func (s *mapInspectionEdits) secondGameNote() ui.InspectionField {
+	x := s.inspector
+	root := strings.TrimSpace(s.workspace.Package.Manifest.SecondGame)
+	text := ""
+	if err := s.checkSecondGame(root); err != nil {
+		text = fmt.Sprintf(x.word("editor.mod.second-game.refused"), err.Error())
+	} else {
+		structures, objects := s.otherGameCounts()
+		text = fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), structures, objects)
+	}
+	return x.pageLine(ui.NoteInfo, secondGameKey+".info", "", text)
+}
+
+// checkSecondGame refuses a second-game folder that is not a valid install
+// of the other game: why it is not, in plain words. The editor's own game
+// is not the other game.
+func (s *mapInspectionEdits) checkSecondGame(root string) error {
+	x := s.inspector
+	info := InspectInstall(root)
+	if !info.Valid() {
+		if len(info.Missing) > 0 {
+			return fmt.Errorf(x.word("editor.mod.second-game.err.install"), strings.Join(info.Missing, ", "))
+		}
+		return errors.New(x.word("editor.mod.second-game.err.notinstall"))
+	}
+	if base.SameGame(info.Base.Profile.GameOf(), x.installGame()) {
+		return fmt.Errorf(x.word("editor.mod.second-game.err.same"), x.baseName(info.BaseID()))
+	}
+	return nil
 }
 
 func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionDocument, error) {
@@ -198,6 +238,14 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		}
 		var value any = text
 		switch {
+		case key == secondGameKey:
+			text = strings.TrimSpace(text)
+			if text != "" {
+				if err := s.checkSecondGame(text); err != nil {
+					return err
+				}
+			}
+			value = text
 		case row.Bases:
 			bases := manifestBases()
 			if n, err := strconv.Atoi(text); err == nil && n >= 0 && n < len(bases) {

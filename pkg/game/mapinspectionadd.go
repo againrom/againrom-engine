@@ -41,8 +41,14 @@ var newRecordKinds = map[ui.RecordKind]newRecordKind{
 		}},
 	ui.KindStructure: {edit: ui.KindStructure, required: []string{"kind"}, spatial: true,
 		add: func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error) {
-			_, err := s.AddStructure(r.Cell, recordValue(r, "kind"))
-			return s.newIndex(s.batch, ui.KindStructure), err
+			kind, err := s.resolveOtherStructure(recordValue(r, "kind"))
+			if err != nil {
+				return -1, err
+			}
+			if _, err := s.AddStructure(r.Cell, kind); err != nil {
+				return -1, err
+			}
+			return s.newIndex(s.batch, ui.KindStructure), nil
 		}},
 	// A sack is added with its first item; each other item is the
 	// sack's "additem" field, as the sack's popup adds one.
@@ -180,6 +186,10 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		}
 	}
 	index := -1
+	// An other game's structure class writes its mod row into the draft as
+	// the map edit is made; a refused edit leaves the mod's context as it was.
+	_, other := otherStructureIDOf(recordValue(r, "kind"))
+	oldMod := s.inspector.mod
 	next, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		if !r.Area.Empty() {
 			return s.addTrapArea(m, k, r, &index)
@@ -188,6 +198,9 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		index, err = s.addOn(m, k, r)
 		return err == nil, err
 	})
+	if err != nil && other {
+		s.inspector.setEditorMod(oldMod)
+	}
 	if next != nil {
 		next.AddedRecord = ui.RecordRef{Kind: k.edit, Index: index}
 	}
@@ -314,6 +327,12 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 				return err
 			}
 		case "kind":
+			if _, other := otherStructureIDOf(v); other {
+				if err := s.checkOtherStructure(v); err != nil {
+					return err
+				}
+				break
+			}
 			if err := s.inspector.checkStructureKind(v); err != nil {
 				return err
 			}
@@ -393,15 +412,42 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 			}
 		}
 	case "kind":
-		out.Palettes, _ = structurePalettes(s.inspector.structures, s.inspector.table, s.inspector.editorTables())
+		x := s.inspector
+		out.Palettes, _ = structurePalettes(x.structures, x.table, x.editorTables())
+		other := s.otherStructureChoices()
+		written := s.otherStructureRowValues(other)
+		var installed, added []int64
 		for _, c := range s.RecordChoices(ui.KindStructure, -1, "kind") {
-			if out.Palettes[c.Value] == ui.PaletteNone && s.inspector.catalogPalettes() {
+			if out.Palettes[c.Value] == ui.PaletteNone && x.catalogPalettes() {
 				// A list of the catalog leaves no row out.
 				out.Palettes[c.Value] = ui.PaletteOwn
 			}
-			if out.Palettes[c.Value] != ui.PaletteNone {
-				out.Choices = append(out.Choices, c)
+			if out.Palettes[c.Value] == ui.PaletteNone {
+				continue
 			}
+			// A mod row copied from the other game's class lists under that
+			// class alone, in the group the other game's classes make.
+			if written[c.Value] {
+				continue
+			}
+			out.Choices = append(out.Choices, c)
+			installed = append(installed, c.Value)
+		}
+		for _, o := range other {
+			v := otherStructureValue(o.id)
+			name := x.word("editor.structures.add.name")
+			if set, ok := s.otherGameStructures(); ok {
+				if c := set.Classes[o.id]; c != nil && strings.TrimSpace(c.Name) != "" {
+					name = strings.TrimSpace(c.Name)
+				}
+			}
+			out.Palettes[v] = o.palette
+			out.Choices = append(out.Choices, x.textChoice(v, fmt.Sprintf("%d: %s", o.id, name)))
+			added = append(added, v)
+		}
+		if len(added) > 0 {
+			out.Groups = []ui.InspectionChoiceGroup{{Values: installed},
+				{Head: x.inspectionUTF8(x.word("editor.structures.othergame")), Values: added}}
 		}
 		first()
 	case "item":
@@ -536,37 +582,72 @@ func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, va
 		}
 		return s.unitPreview(x.unitClass(int16(value)), 0)
 	case "kind", "kind-grid":
+		if id, ok := otherStructureIDOf(value); ok {
+			set, ok := s.otherGameStructures()
+			if !ok {
+				return nil
+			}
+			c, ok := otherStructureClass(set, id)
+			if !ok {
+				return nil
+			}
+			return s.otherStructurePreview(set, id, c)
+		}
 		if x.structures == nil || value <= 0 || value >= int64(len(x.structures.Classes)) {
 			return nil
 		}
 		if c := x.structures.Classes[value]; c != nil {
 			_, inTable := mapload.StructureMaxHealth(x.table, byte(value))
 			palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
-			if key == "kind-grid" && (structureGridMapPalettes[palette] || c.Picture == sharedStructurePicture) {
-				w, h := max(3, c.TileWidth), max(2, c.TileHeight)
-				g := terrain.Grid{Width: w, Height: h, Structures: []terrain.StructureRecord{{Key: uint32(value), VariableWidth: w, VariableHeight: h}}}
-				places, _, _ := terrain.StructurePlacements(g, x.structures, nil, 0)
-				var bounds image.Rectangle
-				for _, p := range places {
-					bounds = bounds.Union(p.Rect())
+			if key == "kind-grid" && (structureGridMapPalettes[palette] || c.Picture == sharedStructurePicture || c.Portrait == nil) {
+				if pic := structureGridPicture(x.structures, value, c); pic != nil {
+					return pic
 				}
-				if bounds.Empty() {
-					if c.PreviewFrame != nil {
-						return c.PreviewFrame.RGBA()
-					}
-					return nil
+				if c.PreviewFrame != nil {
+					return c.PreviewFrame.RGBA()
 				}
-				pic := image.NewRGBA(image.Rectangle{Max: bounds.Size()})
-				for _, p := range places {
-					at := p.TopLeft.Sub(bounds.Min)
-					terrain.BlitStatic(pic, p.Frame, at.X, at.Y)
-				}
-				return pic
+				return nil
 			}
 			return c.Portrait
 		}
 	}
 	return nil
+}
+
+// structureGridPicture is the picture the palette grid shows of class value
+// of set: the class's own frames placed on a small grid as the map draws
+// them. Nil when no frame places.
+func structureGridPicture(set *terrain.StructureSet, value int64, c *terrain.StructureClass) *image.RGBA {
+	w, h := max(3, c.TileWidth), max(2, c.TileHeight)
+	g := terrain.Grid{Width: w, Height: h, Structures: []terrain.StructureRecord{{Key: uint32(value), VariableWidth: w, VariableHeight: h}}}
+	places, _, _ := terrain.StructurePlacements(g, set, nil, 0)
+	var bounds image.Rectangle
+	for _, p := range places {
+		bounds = bounds.Union(p.Rect())
+	}
+	if bounds.Empty() {
+		return nil
+	}
+	pic := image.NewRGBA(image.Rectangle{Max: bounds.Size()})
+	for _, p := range places {
+		at := p.TopLeft.Sub(bounds.Min)
+		terrain.BlitStatic(pic, p.Frame, at.X, at.Y)
+	}
+	return pic
+}
+
+// otherStructurePreview is the palette picture of the other game's structure
+// class id of set: its registry picture where its palette takes one, else
+// its frames placed as the map draws them.
+func (s *mapInspectionEdits) otherStructurePreview(set *terrain.StructureSet, id int, c *terrain.StructureClass) *image.RGBA {
+	x := s.inspector
+	art, _ := s.otherGameArt()
+	_, inTable := mapload.StructureMaxHealth(art.table, byte(id))
+	palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
+	if !structureGridMapPalettes[palette] && c.Picture != sharedStructurePicture && c.Portrait != nil {
+		return c.Portrait
+	}
+	return structureGridPicture(set, int64(id), c)
 }
 
 // unitPreview is class sheet c's first frame at tier in the direction a

@@ -68,7 +68,7 @@ func registryFront(t *testing.T, d mod.MissionData, tavern, granted bool) *Front
 		}
 		towns.Offers = offers
 	}
-	if _, _, err := f.setModMissions(d, towns.HandedOut()); err != nil {
+	if _, err := f.setModMissions(d, towns.HandedOut()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.SetModTowns(towns); err != nil {

@@ -331,7 +331,7 @@ file and line. A list may span lines.
 | `requires` | ids the mod needs, each with an optional constraint such as `"base>=1.0"` (operators `>=`, `<=`, `>`, `<`, `=`, dotted numbers). The required mod must be enabled and loads before this one |
 | `conflicts` | ids that must not be enabled together with this mod |
 | `load-after` | ids this mod loads after when they are enabled; it orders and does not require |
-| `second-game` | optional string: the folder of the other game's install. It is a setting of the editor on this machine: the Structures page (structures and objects) and the Spells page offer that game's classes and spell pictures only while it resolves to a valid install of the other game, and placing one copies its pictures into the mod as PNG. The mod keeps no reference to the install after the copy; where the folder does not resolve the offer is absent and copied rows keep working |
+| `second-game` | optional string: the folder of the other game's install. It is a setting of the editor on this machine: the main page's Choose folder button opens the system folder window, and a folder that is not a valid install of the other game is refused in plain words; a Сведения line names the game, its language and the structures and objects it adds, or why the folder is not used. The map editor's Structures and Objects palettes list every class of the other game in one group of their own, with its picture; placing one on the map writes the mod's row and copies its pictures as PNG once, and a second placement reuses the row. The Spells page and the Structures page offer the other game's spell pictures, structures and objects only while the folder resolves to a valid install of the other game; where it does not, the offers are absent and written rows keep working |
 
 For compatibility, ordinary loading ignores non-string documentary `author`
 and `description` values and non-ID names in `conflicts` and `load-after`.
@@ -3182,6 +3182,7 @@ height = 1
 full_height = 2               # picture rows in cells, at least height; default height
 health = 100                  # 0 or absent: indestructible
 hover = true                  # false: no info window; default true
+origin = "second-game:4"      # optional, written by the editor; leave it out of a hand-written row
 ```
 
 The picture is `width` x `full_height` cells of 32 pixels, cut row by row from the top; a PNG pixel with alpha 0
@@ -3192,6 +3193,13 @@ class with health under Structures and one without under Objects. Its Structures
 in the file picker, edits its lines with the keys `newstructure`, `structure.<n>.<field>` and
 `structure.<n>.remove`, and removes it; removing a class a map places, or one whose removal moves a placed class's
 number, asks first. A save writes the rows and their pictures into the mod.
+
+The other game's classes list in the bar's Structures and Objects palettes, in a group of their own and with the
+picture the class draws; choosing one arms the cell pick, and a click on the map places it, writing the mod's row
+and its pictures the first time and reusing the row after. The editor marks the row it writes with `origin`, the
+text `second-game:` and the class's id; only a row so marked is hidden from the main palette and reused for that
+class, so a row written by hand with the same name stays listed and the class gets a row of its own. A class imported through the Structures page draws its
+picture in the palette at once, before and after Save mod.
 
 ## Objects
 

@@ -15,6 +15,11 @@ type ModDataReport struct {
 	Warnings  []string
 	warnings  mod.Warnings
 	Applied   []string
+	// missionWarnings, metWarnings and modMissions are the missions step's
+	// answers, kept until the structures are applied: the map rules read the
+	// mod's own structure rows, which apply after the missions.
+	missionWarnings, metWarnings mod.Warnings
+	modMissions                  mod.MissionData
 }
 
 // modDataApply applies one declared kind of the mods' data to the front end.
@@ -66,13 +71,12 @@ var modDataAppliers = map[string]modDataApply{
 	// on the table and build the folders.
 	"documents": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
 	"missions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, warnings, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
-		r.override(overrides)
+		answers, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
+		r.override(answers.overrides)
 		if err != nil {
 			return err
 		}
-		r.warnings = warnings
-		r.Warnings = warnings.Lines()
+		r.missionWarnings, r.metWarnings, r.modMissions = answers.listing, answers.companions, answers.merged
 		r.Applied = append(r.Applied, tableMissions(f.Table).Replacements()...)
 		return nil
 	},
@@ -129,5 +133,13 @@ func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
 			return r, err
 		}
 	}
+	// The missions apply before the structures; the map rules read the
+	// mod's structure rows and run once those are applied.
+	mapWarnings, err := f.modMapWarnings(r.modMissions)
+	if err != nil {
+		return r, err
+	}
+	r.warnings = append(append(r.missionWarnings, mapWarnings...), r.metWarnings...)
+	r.Warnings = r.warnings.Lines()
 	return r, nil
 }

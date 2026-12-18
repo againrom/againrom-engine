@@ -46,6 +46,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	for _, field := range []string{"folder", "output"} {
 		out = append(out, ui.InspectionField{Key: field + ".pick", Label: x.word("editor.pick.choose"), Action: true, Of: field, Meaning: x.word("editor.pick.folder.help")})
 	}
+	// The second-game folder is chosen in the same system folder window.
+	out = append(out, ui.InspectionField{Key: secondGameChooseKey, Label: x.word("editor.mod.second-game.choose"), Action: true, Of: secondGameKey,
+		Meaning: x.word("editor.pick.folder.help")})
 	s.normalizeModFields(out)
 	return s.missionBlock(out)
 }
@@ -467,7 +470,8 @@ func (x *MapInspector) modFieldLabel(key string) string {
 		"weapon": x.word("editor.mod.weapon"), "shield": x.word("editor.mod.shield"),
 		"armour": x.word("editor.mod.armour"), "add": x.word("editor.mod.add"),
 		"up": x.word("editor.mod.up"), "down": x.word("editor.mod.down"),
-		"remove": x.word("editor.mod.remove"),
+		"remove":              x.word("editor.mod.remove"),
+		"second-game.starter": x.word("editor.mod.second-game.pick"),
 	}
 	if label, ok := labels[key]; ok {
 		return label
