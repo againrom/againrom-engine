@@ -136,7 +136,7 @@ func installFind(items []installItem, name string) (installItem, bool) {
 }
 
 // itemChoice is a choice field of the install items keep admits, by their
-// game names and pictures, then of the weapon rows the mod adds in own; an
+// game names and pictures, then of the rows the mod adds in own; an
 // install item's value is its place in items counted from 1, an own row's
 // follows them. The record's item named current is the value; prompt
 // offers a first choice that picks none.
@@ -166,12 +166,18 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 		if f.ChoiceRows == nil {
 			f.ChoiceRows = map[int64]string{}
 		}
-		f.ChoiceRows[v] = "weapon." + w.Key
+		f.ChoiceRows[v] = w.Kind.Table() + "." + w.Key
 		if w.Key == current {
 			f.Value = v
 		}
 	}
 	return f
+}
+
+// materialRows are the rows of items a material record may name besides the
+// install's: the armour, shield and weapon rows the mod adds, in file order.
+func materialRows(items mod.ItemData) []mod.ItemRow {
+	return slices.DeleteFunc(slices.Clone(items.Rows), func(r mod.ItemRow) bool { return r.Kind != mod.ItemArmour && r.Kind != mod.ItemWeapon })
 }
 
 // pickedItem is the name the items file spells for the choice value of an
@@ -286,7 +292,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		s.itemChoice(itemsNewArmour, x.word("editor.items.new.armour"), x.word("editor.items.new.armour.help"), "", install, armourBase, nil, true),
 		s.itemChoice(itemsNewWeapon, x.word("editor.items.new.weapon"), x.word("editor.items.new.weapon.help"), "", install, weaponBase, nil, true),
 		s.itemChoice(itemsNewChange, x.word("editor.items.new.change"), x.word("editor.items.new.change.help"), "", install, anyItem, nil, true),
-		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, items.Of(mod.ItemWeapon), true),
+		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, materialRows(items), true),
 	}
 	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
 	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
@@ -412,13 +418,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		k := "weapon." + w.Key + "."
 		fields := append(names(k, w.NameKey), s.itemChoice(k+"base", x.word("editor.items.base"), x.word("editor.items.base.help"), w.Base, install, weaponBase, nil, false))
 		for _, wp := range mod.WeaponParams {
-			value := ""
-			if i := slices.IndexFunc(w.Params, func(v mod.WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
-				value = strconv.Itoa(int(w.Params[i].Value))
-			}
-			f := workspaceText(k+wp.Key, x.word("editor.items.param."+wp.Key), value)
-			f.Meaning = x.word("editor.items.param." + wp.Key + ".help")
-			fields = append(fields, f)
+			fields = append(fields, x.weaponParamField(k, wp, w.Params, "editor.items.param.keep", "editor.items.param.keep.help"))
 		}
 		fields = append(fields, sprite(k, w.Sprite, codeOf(w.Base))...)
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
@@ -453,6 +453,11 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 			f.Meaning = x.word(itemNumberWords[n.field]+".help") + " " + x.word("editor.items.unchanged")
 			fields = append(fields, f)
 		}
+		for _, wp := range mod.ChangeParams() {
+			if it.table == "weapon" || wp.Key == "for" {
+				fields = append(fields, x.weaponParamField(k, wp, c.Params, "editor.items.param.unchanged", "editor.items.unchanged"))
+			}
+		}
 		if c.Off != nil && !*c.Off {
 			fields = append(fields, x.keptLines(k, x.word("editor.items.kept.off"))...)
 		}
@@ -470,7 +475,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		if m.Allow {
 			allow = 1
 		}
-		fields := []ui.InspectionField{s.itemChoice(k+"item", x.word("editor.items.pair.item"), x.word("editor.items.pair.item.help"), m.Item, install, anyItem, items.Of(mod.ItemWeapon), false)}
+		fields := []ui.InspectionField{s.itemChoice(k+"item", x.word("editor.items.pair.item"), x.word("editor.items.pair.item.help"), m.Item, install, anyItem, materialRows(items), false)}
 		shape, material := -1, -1
 		if t != nil {
 			var f ui.InspectionField
@@ -489,8 +494,8 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 			if shape >= 0 && material >= 0 {
 				fields = append(fields, sprite(k, m.Sprite, int64(data.ComposeItemCode(material, it.class, shape, it.row)))...)
 			}
-		} else if w := items.Find(mod.ItemWeapon, m.Item); w >= 0 {
-			name = itemPlaceName(items.Rows[w].Name, m.Item)
+		} else if w := slices.IndexFunc(materialRows(items), func(r mod.ItemRow) bool { return r.Key == m.Item }); w >= 0 {
+			name = itemPlaceName(materialRows(items)[w].Name, m.Item)
 			fields = append(fields, sprite(k, m.Sprite, 0)...)
 		}
 		head := fmt.Sprintf(x.word("editor.items.material"), name)
@@ -539,6 +544,63 @@ func (s *mapInspectionEdits) scaleChoice(key, label, help, axis string, sc data.
 		}
 	}
 	return f, at
+}
+
+// weaponParamField is the field "<k><key>" of parameter wp a weapon row or a
+// change sets in set: a number typed, empty keeping the row's, or a choice
+// of its words after a first, keep, that keeps the row's; keepHelp says
+// what an empty number keeps.
+func (x *MapInspector) weaponParamField(k string, wp mod.WeaponParam, set []mod.WeaponParamValue, keep, keepHelp string) ui.InspectionField {
+	i := slices.IndexFunc(set, func(v mod.WeaponParamValue) bool { return v.Key == wp.Key })
+	label, help := x.word("editor.items.param."+wp.Key), x.word("editor.items.param."+wp.Key+".help")
+	if wp.Words == nil {
+		value := ""
+		if i >= 0 {
+			value = strconv.Itoa(int(set[i].Value))
+		}
+		f := workspaceText(k+wp.Key, label, value)
+		f.Meaning = help + " " + x.word(keepHelp)
+		return f
+	}
+	f := ui.InspectionField{Key: k + wp.Key, Label: label, Meaning: help, Value: 1, Choices: []ui.InspectionChoice{x.wordChoice(1, keep)}}
+	for j, w := range wp.Words {
+		f.Choices = append(f.Choices, x.wordChoice(int64(j+2), "editor.items.param."+wp.Key+"."+w.Word))
+		if i >= 0 && set[i].Value == w.Value {
+			f.Value = int64(j + 2)
+		}
+	}
+	return f
+}
+
+// setWeaponParam makes value, as weaponParamField takes it, the value of the
+// parameter key in params: a number or a word's choice, or none, which keeps
+// the row's. False for a key no parameter has.
+func (x *MapInspector) setWeaponParam(params *[]mod.WeaponParamValue, key, value string, gone error) (bool, error) {
+	at := slices.IndexFunc(mod.WeaponParams, func(p mod.WeaponParam) bool { return p.Key == key })
+	if at < 0 {
+		return false, nil
+	}
+	wp := mod.WeaponParams[at]
+	*params = slices.DeleteFunc(slices.Clone(*params), func(v mod.WeaponParamValue) bool { return v.Key == key })
+	if wp.Words != nil {
+		v, err := strconv.Atoi(value)
+		if err != nil || v < 1 || v > len(wp.Words)+1 {
+			return true, gone
+		}
+		if v > 1 {
+			*params = append(*params, mod.WeaponParamValue{WeaponParam: wp, Value: wp.Words[v-2].Value})
+		}
+		return true, nil
+	}
+	if value == "" {
+		return true, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return true, fmt.Errorf(x.word("editor.items.err.number"), x.word("editor.items.param."+key), value)
+	}
+	*params = append(*params, mod.WeaponParamValue{WeaponParam: wp, Value: int32(n)})
+	return true, nil
 }
 
 // shippedItemRow is the install's row named name in the armour, shield or
@@ -700,9 +762,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		return k.importFiles(im)
 	case itemsNewMaterial:
 		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			it, name, ok := pickedItem(value, install, anyItem, d.Of(mod.ItemWeapon))
+			it, name, ok := pickedItem(value, install, anyItem, materialRows(*d))
 			if !ok {
 				return gone
+			}
+			if i := d.Find(mod.ItemArmour, name); i >= 0 {
+				it = ownArmourItem(d.Rows[i], install)
 			}
 			d.Rows = append(d.Rows, x.newItemMaterial(it, name, 0, false))
 			return nil
@@ -833,16 +898,10 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 				return gone
 			}
 			w := &d.Rows[i]
-			switch p := slices.IndexFunc(mod.WeaponParams, func(p mod.WeaponParam) bool { return p.Key == field }); {
-			case p >= 0:
-				w.Params = slices.DeleteFunc(slices.Clone(w.Params), func(v mod.WeaponParamValue) bool { return v.Key == field })
-				if value != "" {
-					var n int32
-					if err := number(&n, x.word("editor.items.param."+field)); err != nil {
-						return err
-					}
-					w.Params = append(w.Params, mod.WeaponParamValue{WeaponParam: mod.WeaponParams[p], Value: n})
-				}
+			if ok, err := x.setWeaponParam(&w.Params, field, value, gone); ok {
+				return err
+			}
+			switch {
 			case field == "base":
 				_, name, ok := pickedItem(value, install, weaponBase, nil)
 				if !ok {
@@ -897,7 +956,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			case "off":
 				if c.Off != nil && *c.Off {
 					c.Off = nil
-					if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil {
+					if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && len(c.Params) == 0 {
 						d.Changes = slices.Delete(d.Changes, n, n+1)
 					}
 					return nil
@@ -907,6 +966,9 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			case "remove":
 				d.Changes = slices.Delete(d.Changes, n, n+1)
 			default:
+				if ok, err := x.setWeaponParam(&c.Params, field, value, gone); ok {
+					return err
+				}
 				return gone
 			}
 		default:
@@ -985,23 +1047,14 @@ func (x *MapInspector) newItemMaterial(it installItem, name string, cell int, al
 	shape, material := 0, 0
 	if cell > 0 {
 		shape, material = itemCellOf(cell)
-	} else if t != nil && it.name != "" {
-		var base data.Collection = t.Armors
-		switch it.table {
-		case "shield":
-			base = t.Shields
-		case "weapon":
-			base = t.Weapons
-		}
-		if masks, ok := base.(data.MaskTable); ok {
-			m := data.ItemMasks(masks, it.row)
-		find:
-			for s := 0; s < len(m) && s < t.Shapes.Len(); s++ {
-				for b := 0; b < data.ShopMaterials && b < t.Materials.Len(); b++ {
-					if m[s]&(1<<uint(b)) == 0 {
-						shape, material = s, b
-						break find
-					}
+	} else if t != nil {
+		m := it.masks
+	find:
+		for s := 0; s < len(m) && s < t.Shapes.Len(); s++ {
+			for b := 0; b < data.ShopMaterials && b < t.Materials.Len(); b++ {
+				if m[s]&(1<<uint(b)) == 0 {
+					shape, material = s, b
+					break find
 				}
 			}
 		}
@@ -1020,7 +1073,7 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 	t := x.contextBase().table
 	switch field {
 	case "item":
-		_, name, ok := pickedItem(value, install, anyItem, d.Of(mod.ItemWeapon))
+		_, name, ok := pickedItem(value, install, anyItem, materialRows(*d))
 		if !ok {
 			return gone
 		}

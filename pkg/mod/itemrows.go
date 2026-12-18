@@ -3,6 +3,7 @@ package mod
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -126,15 +127,46 @@ func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(i
 	if i < 0 {
 		return bad(p.line, "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
 	}
-	wp := WeaponParams[i]
-	if p.val.kind != tomlInt {
-		return bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+	v, err := weaponParamValue(WeaponParams[i], p, bad)
+	r.Params = append(r.Params, v)
+	return err
+}
+
+// weaponParamValue is the value pair p gives parameter wp: an integer within
+// its bounds, or one of its words; another value is refused at p's line.
+func weaponParamValue(wp WeaponParam, p tomlPair, bad func(int, string, ...any) error) (WeaponParamValue, error) {
+	out := WeaponParamValue{WeaponParam: wp, Line: p.line}
+	switch {
+	case wp.Flag:
+		if p.val.kind != tomlBool {
+			return out, bad(p.line, "%s must be true or false, not %s", p.key, p.val.kind)
+		}
+		out.Value = wp.Words[0].Value
+		if p.val.flag {
+			out.Value = wp.Words[1].Value
+		}
+	case wp.Words != nil:
+		var words []string
+		for _, w := range wp.Words {
+			words = append(words, w.Word)
+		}
+		i := slices.IndexFunc(wp.Words, func(w WeaponWord) bool { return p.val.kind == tomlString && w.Word == p.val.str })
+		if i < 0 {
+			shown := p.val.kind.String()
+			if p.val.kind == tomlString {
+				shown = fmt.Sprintf("%q", p.val.str)
+			}
+			return out, bad(p.line, "%s is %s; use %s", p.key, shown, strings.Join(words, ", "))
+		}
+		out.Value = wp.Words[i].Value
+	case p.val.kind != tomlInt:
+		return out, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+	case p.val.num < wp.Min || p.val.num > wp.Max:
+		return out, bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
+	default:
+		out.Value = int32(p.val.num)
 	}
-	if p.val.num < wp.Min || p.val.num > wp.Max {
-		return bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
-	}
-	r.Params = append(r.Params, WeaponParamValue{WeaponParam: wp, Value: int32(p.val.num), Line: p.line})
-	return nil
+	return out, nil
 }
 
 func (r *ItemRow) treasureField(p tomlPair, _ func() (string, error), bad func(int, string, ...any) error) error {
@@ -151,17 +183,29 @@ func (r *ItemRow) treasureField(p tomlPair, _ func() (string, error), bad func(i
 }
 
 // WeaponParam is one parameter of a weapon row a mod may set: its key, its
-// column in the row and the bounds of its value.
+// column in the row and the bounds of its value, or the words it is written
+// with. A flag's words are false and true, written bare.
 type WeaponParam struct {
 	Key      string
 	Column   int
 	Min, Max int64
+	Words    []WeaponWord
+	Flag     bool
+}
+
+// WeaponWord is a word a parameter is written with and the value it stores.
+type WeaponWord struct {
+	Word  string
+	Value int32
 }
 
 // WeaponParams lists the weapon row parameters a mod may set. Each column's
 // meaning is a pinned claim: price SHOP-103, weight ITEM-SCALE-017, the
 // damage pair ITEM-DMGCOL-018, to-hit and defence ITEM-SCALE-017, range
-// ITEM-221. Every other column keeps the base row's value.
+// ITEM-221; the kind (the skill a melee kind trains, 11 and 12 the fire and
+// water arms), swing, rest and two hands (2, which takes the shield off)
+// ITEM-WEAPCOL-021; for whom ITEM-220. Every other column keeps the base
+// row's value.
 var WeaponParams = []WeaponParam{
 	{Key: "price", Column: 2, Min: 0, Max: maxItemPrice},
 	{Key: "weight", Column: 3, Min: 0, Max: maxItemWeight},
@@ -170,6 +214,36 @@ var WeaponParams = []WeaponParam{
 	{Key: "to-hit", Column: 8, Min: 0, Max: 255},
 	{Key: "defence", Column: 9, Min: 0, Max: 255},
 	{Key: "range", Column: 11, Min: 1, Max: 255},
+	{Key: "kind", Column: 5, Words: []WeaponWord{{"blade", 1}, {"axe", 2}, {"bludgeon", 3}, {"pike", 4}, {"shooting", 5}, {"fire", 11}, {"water", 12}}},
+	{Key: "two-handed", Column: 14, Flag: true, Words: []WeaponWord{{"false", -1}, {"true", 2}}},
+	{Key: "for", Column: 15, Words: []WeaponWord{{"any", SuitAny}, {"fighter", SuitFighter}, {"mage", SuitMage}}},
+	{Key: "swing", Column: 12, Min: 1, Max: 255},
+	{Key: "rest", Column: 13, Min: 1, Max: 255},
+}
+
+// Text is the value as the items file writes it: its word, bare for a flag
+// and quoted otherwise, or its number.
+func (v WeaponParamValue) Text() string {
+	for _, w := range v.Words {
+		if w.Value == v.Value && v.Flag {
+			return w.Word
+		}
+		if w.Value == v.Value {
+			q, _ := writeString(w.Word)
+			return q
+		}
+	}
+	return strconv.Itoa(int(v.Value))
+}
+
+// ChangeParams are the parameters a [[change]] of a shipped row sets as a
+// weapon row does: every weapon parameter but price, weight and defence,
+// whose change keys are the item's own. Only for applies to an armour or
+// shield row.
+func ChangeParams() []WeaponParam {
+	return slices.DeleteFunc(slices.Clone(WeaponParams), func(p WeaponParam) bool {
+		return p.Key == "price" || p.Key == "weight" || p.Key == "defence"
+	})
 }
 
 // WeaponParamValue is one parameter a weapon row sets, with its line.

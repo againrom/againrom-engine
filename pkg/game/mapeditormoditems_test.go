@@ -109,8 +109,21 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	setItems(t, s, itemsNewMaterial, installValue(t, x, "Soft Mail"))
 	pair, _ := assetFile(t, "pair.png", assetPNG(t, 24, 24, color.RGBA{90, 90, 90, 255}))
 	setItems(t, s, "material.0.sprite", pair)
-	if len(s.undoWorkspace) != steps+10 {
-		t.Fatalf("steps %d, want 10", len(s.undoWorkspace)-steps)
+	// The weapon row's kind and hands, the shipped cap's for and the
+	// shipped dagger's range, each a choice of words or a number.
+	setItems(t, s, "weapon.weapon.kind", "5")
+	setItems(t, s, "weapon.weapon.two-handed", "3")
+	setItems(t, s, "change.0.for", "4")
+	setItems(t, s, itemsNewChange, installValue(t, x, "Dagger"))
+	setItems(t, s, "change.1.range", "4")
+	if len(s.undoWorkspace) != steps+15 {
+		t.Fatalf("steps %d, want 15", len(s.undoWorkspace)-steps)
+	}
+	if f, ok := itemsField(s, "weapon.weapon.kind"); !ok || f.Value != 5 || len(f.Choices) != 8 {
+		t.Fatalf("the weapon's kind %+v", f)
+	}
+	if _, ok := itemsField(s, "change.0.kind"); ok {
+		t.Fatal("the cap's change offers a weapon's kind")
 	}
 	if m, ok := modItemOf(x, "armour"); !ok || m.Price != 55 || !m.Stock {
 		t.Fatalf("the context's armour %+v, %v", m, ok)
@@ -124,10 +137,14 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	}
 	src := string(s.workspace.Project.Files[mod.ItemsFile])
 	for _, want := range []string{"[[item]]\nkey = \"armour\"", "Soft Mail", "price = 55", "[[weapon]]\nkey = \"weapon\"", "Dagger", "price = 300",
-		"[[change]]\nitem = \"Cap\"", "defence = 12", "off = true", "[[material]]\nitem = \"Soft Mail\"", "Common", "Iron", "allow = true", "sprite = \"assets/items/pair.png\""} {
+		"[[change]]\nitem = \"Cap\"", "defence = 12", "off = true", "[[material]]\nitem = \"Soft Mail\"", "Common", "Iron", "allow = true", "sprite = \"assets/items/pair.png\"",
+		"kind = \"pike\"", "two-handed = true", "for = \"mage\"", "[[change]]\nitem = \"Dagger\"", "range = 4"} {
 		if !strings.Contains(src, want) {
 			t.Fatalf("the items file lacks %q:\n%s", want, src)
 		}
+	}
+	if p := tab.Weapons.EntryParams(1); p[11] != 4 {
+		t.Fatalf("the context's dagger %v", p)
 	}
 	if f, ok := itemsField(s, "material.0.tier"); !ok || f.Value != 1 || len(f.Choices) != 2 {
 		t.Fatalf("the material's tier choice %+v", f)
@@ -160,7 +177,7 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	if got := tree(t, dir)[mod.ItemsFile]; got != string(s.workspace.Project.Files[mod.ItemsFile]) {
 		t.Fatalf("the saved items file:\n%s", got)
 	}
-	for range 11 {
+	for range 16 {
 		if _, err := s.Undo(); err != nil {
 			t.Fatal(err)
 		}
@@ -601,11 +618,46 @@ func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
 	sheet := packIconStream(9, 30, 40)
 	x.archives.Containers.Overlay(graphicsPrefix+data.ItemFigureLayerPath(data.FigureDirWomanMage, data.ItemCode(it.code)), func() ([]byte, error) { return sheet, nil })
 	grid = shownItemsField(t, s, itemsGridKey)
-	if !slices.Contains(grid.Shut, empty[1]) {
-		t.Fatalf("a cell the doll would not draw is open: shut %v", grid.Shut)
+	if len(grid.Shut) != 0 || grid.Marks[empty[1]] != "+" {
+		t.Fatalf("a cell of a row the doll draws is shut: %v", grid.Shut)
 	}
 	setItems(t, s, itemsGridKey, strconv.FormatInt(empty[1], 10))
-	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsCellSprite, pair); err == nil || len(s.undoWorkspace) != steps+2 {
-		t.Fatalf("a picture for a shut cell: %v, %d steps", err, len(s.undoWorkspace)-steps)
+	second, _ := assetFile(t, "second.png", assetPNG(t, 24, 24, color.RGBA{60, 90, 90, 255}))
+	setItems(t, s, itemsCellSprite, second)
+
+	// An added armour's grid: its own item is the common iron cell, and an
+	// empty cell takes a picture as a material record of its key, which the
+	// context makes an item of the row.
+	setItems(t, s, itemsNewArmour, installValue(t, x, "Soft Mail"))
+	grid = shownItemsField(t, s, itemsGridKey)
+	own := int64(itemCellValue(data.ModItemShape, data.ModItemMaterial))
+	if grid.Icons[own] == nil || grid.Marks[2] != "+" || len(grid.Choices) != 6 {
+		t.Fatalf("the added armour's grid: icons %v, marks %v", grid.Icons, grid.Marks)
+	}
+	setItems(t, s, itemsGridKey, strconv.FormatInt(own, 10))
+	if slices.ContainsFunc(s.WorkspaceFields(ui.ModItemsScope), func(f ui.InspectionField) bool { return f.Key == itemsCellOff }) {
+		t.Fatal("the row's own item offers a switch of its own")
+	}
+	setItems(t, s, itemsGridKey, "2")
+	third, _ := assetFile(t, "third.png", assetPNG(t, 24, 24, color.RGBA{90, 60, 90, 255}))
+	setItems(t, s, itemsCellSprite, third)
+	if len(s.undoWorkspace) != steps+5 {
+		t.Fatalf("steps %d, want 5", len(s.undoWorkspace)-steps)
+	}
+	src = string(s.workspace.Project.Files[mod.ItemsFile])
+	if !strings.Contains(src, "[[material]]\nitem = \"armour\"\ntier = \"Rare\"\nmaterial = \"Iron\"\nallow = true") {
+		t.Fatalf("the items file:\n%s", src)
+	}
+	var codes []data.ItemCode
+	for _, m := range x.mod.context.table.Mods.Items {
+		if m.Key == "armour" {
+			codes = append(codes, data.ItemCode(m.Code))
+		}
+	}
+	if len(codes) != 2 || codes[1] != data.ComposeItemCode(0, 7, 1, codes[0].D()) {
+		t.Fatalf("the context's armour items %v", codes)
+	}
+	if grid = shownItemsField(t, s, itemsGridKey); !slices.Contains(grid.Ticked, 2) {
+		t.Fatalf("the added pair is not ticked: %v", grid.Ticked)
 	}
 }

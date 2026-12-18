@@ -120,8 +120,9 @@ func TestSetModItemsMaterialRefusals(t *testing.T) {
 		{testMaterial("m", "Dagger", "Epic", "Iron", true), `data/items.toml:7: tier "Epic" is not one of "Common", "Rare"`},
 		{testMaterial("m", "Dagger", "Common", "Mithril", true), `data/items.toml:7: material "Mithril" is not one of`},
 		{testMaterial("m", "star", "Common", "Iron", true), `"star" is neither a row`},
+		{testMaterial("m", "a", "Common", "Iron", true), `tier "Common" material "Iron" of "a" is the item the row itself makes`},
 	} {
-		err := itemFront(fixtureItemTable(10, 5, 5)).SetModItems(mod.ItemData{Rows: []mod.ItemRow{c.m}})
+		err := itemFront(fixtureItemTable(10, 5, 5)).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testRow("a", "body", "Soft Mail"), c.m}})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.want, err)
 		}
@@ -131,7 +132,7 @@ func TestSetModItemsMaterialRefusals(t *testing.T) {
 func TestSetModItemsAddsAWeaponRowFromABaseRow(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	base := tab.Weapons.EntryParams(1)
-	w := testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 9, "damage-max": 14, "range": 3, "price": 300})
+	w := testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 9, "damage-max": 14, "range": 3, "price": 300, "kind": 4, "two-handed": 2, "for": 2, "swing": 9, "rest": 6})
 	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{w}}); err != nil {
 		t.Fatal(err)
 	}
@@ -139,12 +140,12 @@ func TestSetModItemsAddsAWeaponRowFromABaseRow(t *testing.T) {
 		t.Fatalf("weapons %d %q", tab.Weapons.Len(), tab.Weapons.EntryName(5))
 	}
 	p := tab.Weapons.EntryParams(5)
-	for col, v := range map[int]int32{2: 300, 6: 9, 7: 14, 11: 3} {
+	for col, v := range map[int]int32{2: 300, 6: 9, 7: 14, 11: 3, 5: 4, 14: 2, 15: 2, 12: 9, 13: 6} {
 		if p[col] != v {
 			t.Fatalf("column %d = %d", col, p[col])
 		}
 	}
-	for _, col := range []int{0, 1, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15, 16} {
+	for _, col := range []int{0, 1, 3, 4, 8, 9, 10, 16} {
 		if p[col] != base[col] {
 			t.Fatalf("column %d = %d, base %d", col, p[col], base[col])
 		}

@@ -199,10 +199,18 @@ func TestSetModItemsChangesExistingRows(t *testing.T) {
 	w, d := int32(20), int32(8)
 	err := itemFront(tab).SetModItems(mod.ItemData{Changes: []mod.ItemChange{
 		{Mod: "m", File: "data/items.toml", Line: 2, Item: "Chain Mail", Weight: &w, Defence: &d},
-		{Mod: "m", File: "data/items.toml", Line: 6, Item: "Dagger", Price: &w},
+		{Mod: "m", File: "data/items.toml", Line: 6, Item: "Dagger", Price: &w,
+			Params: testWeapon("m", "w", "Dagger", map[string]int32{"damage-max": 30, "range": 4, "kind": 11, "two-handed": 2}).Params},
+		{Mod: "m", File: "data/items.toml", Line: 9, Item: "Cap", Params: testWeapon("m", "w", "Dagger", map[string]int32{"for": 2}).Params},
 	}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if p := tab.Weapons.EntryParams(1); p[7] != 30 || p[11] != 4 || p[5] != 11 || p[14] != 2 {
+		t.Fatalf("the dagger's weapon keys: %v", p)
+	}
+	if p := tab.Armors.EntryParams(2); p[data.SutableForColumn] != mod.SuitMage {
+		t.Fatalf("the cap is for %d", p[data.SutableForColumn])
 	}
 	a, err := data.ArmorFromCode(data.ComposeItemCode(0, 7, 0, 3), tab.Shapes, tab.Materials, tab.Armors)
 	if err != nil || a.Weight != 20 || a.Defence != 8 {
@@ -226,9 +234,16 @@ func TestSetModItemsChangeRefusals(t *testing.T) {
 		want   string
 	}{
 		{mod.ItemChange{Item: "Gown", Weight: &n}, `no row named "Gown"`},
-		{mod.ItemChange{Item: "Dagger", Defence: &n}, `"Dagger" is a weapon; a change can set its price and weight only`},
+		{mod.ItemChange{Item: "Dagger", Defence: &n}, `"Dagger" is a weapon; a change sets its price, weight and damage-min`},
+		{mod.ItemChange{Item: "Soft Mail", Params: testWeapon("m", "w", "Dagger", map[string]int32{"kind": 1}).Params},
+			`"Soft Mail" is an item of the armour table; kind is a weapon's key`},
+		{mod.ItemChange{Item: "Dagger", Params: testWeapon("m", "w", "Dagger", map[string]int32{"damage-min": 200}).Params},
+			`weapon row "Dagger": damage-min is 200 and damage-max is 0`},
 	} {
 		c.change.Mod, c.change.File, c.change.Line = "m", "data/items.toml", 12
+		for i := range c.change.Params {
+			c.change.Params[i].Line = 12
+		}
 		err := itemFront(fixtureItemTable(10, 5, 5)).SetModItems(mod.ItemData{Changes: []mod.ItemChange{c.change}})
 		if err == nil || !strings.HasPrefix(err.Error(), `mod "m": data/items.toml:12: `) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.want, err)

@@ -817,6 +817,33 @@ emptied, so no shop sells it; an item of it a save already holds still loads.
 A change of an added row sets `off` only; its numbers are its own row's.
 The editor's Items page writes these tables (`docs/1666/story.md`).
 
+### Changes of a shipped row
+
+A `[[change]]` names a shipped row by `item` and sets any of these keys; each
+key it leaves out keeps the row's value.
+
+| key | rows | value |
+|---|---|---|
+| `price`, `weight` | every row | the common iron item's number, as `[[item]]` states it |
+| `defence`, `absorption` | armour and shield | the common iron item's number |
+| `damage-min`, `damage-max`, `to-hit`, `range` | weapon | as in a `[[weapon]]` row, the same bounds |
+| `kind`, `two-handed`, `swing`, `rest` | weapon | as in a `[[weapon]]` row |
+| `for` | every row | `any`, `fighter` or `mage`: parameter 15 (`ITEM-220`) |
+| `off` | every row | `true` or `false` (above) |
+
+A weapon key on an armour or shield row, `defence` or `absorption` on a weapon
+row, and a value out of its bounds are refused naming the file and the line.
+The damage of a changed weapon row is held to the rule of a `[[weapon]]` row
+over the shipped row's masks.
+
+```toml
+# Daggers reach two cells and only fighters use them.
+[[change]]
+item  = "Dagger"
+range = 2
+for   = "fighter"
+```
+
 ### Materials on a row
 
 Each armour, shield and weapon row holds one material mask per tier
@@ -825,7 +852,7 @@ other reader of the mask read the mask after the mods.
 
 | key | value |
 |---|---|
-| `item` | an armour, shield or weapon row's name, or the `key` of a weapon row this mod or one it loads after adds |
+| `item` | an armour, shield or weapon row's name, or the `key` of an `[[item]]` or `[[weapon]]` row this mod or one it loads after adds |
 | `tier` | `Common`, `Uncommon`, `Rare`, `Very Rare` or `Elven` |
 | `material` | a material's name: `Iron` to `Crystal`, or `None` |
 | `allow` | `true` adds the pair to the row, `false` removes it |
@@ -836,8 +863,19 @@ An allowed pair the install has no inventory picture of needs `sprite`; without
 it the mod is refused when it loads, naming the file, the line, the row, the
 tier and the material. A forbidden pair takes no `sprite` and no `name` and
 never rolls in a shop; LOAD tests no mask (`ITEM-224`), so an item of it a
-save already holds still loads. The doll paints the figure layers the install
-holds for the pair's code and paints none where the install has none.
+save already holds still loads. The doll paints a pair by its code's figure
+layers (`HERO-APPEAR-051`). A pair a mod adds to a shipped row has none in the
+install; it is painted, on each figure, with the layers of the row's first
+shipped pair that has them there, the second layer too on the slots that have
+one. A row with no layer on a figure paints none there, for every pair.
+
+An `[[item]]` row starts with one pair, common iron, which is the row itself:
+a `[[material]]` of that pair is refused, and `off` in a `[[change]]` switches
+it. Every other pair a `[[material]]` allows on the row's `key` is an item of
+the row: it is scaled from the row's numbers, named by the row's name unless
+it gives its own, pictured by its `sprite`, else the row's, else the stand-in's,
+and drawn as the row's item is. Shops roll it as they roll a shipped pair, and
+a save holds the row's stand-in for it.
 
 ```toml
 # A common bone pike, with its own picture and name.
@@ -870,6 +908,10 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `to-hit` | 8 | to-hit | `ITEM-SCALE-017` |
 | `defence` | 9 | defence | `ITEM-SCALE-017` |
 | `range` | 11 | reach in cells, 1 to 255, not scaled | `ITEM-221` |
+| `kind` | 5 | `blade`, `axe`, `bludgeon`, `pike` or `shooting` (1 to 5, the skill a blow trains and takes); `fire` or `water` (11, 12: the damage is the second component, of fire or water) | `ITEM-WEAPCOL-021` |
+| `swing`, `rest` | 12, 13 | the swing before a blow and the rest after it, 1 to 255 | `ITEM-WEAPCOL-021` |
+| `two-handed` | 14 | `true` (2: the shield comes off) or `false` (-1) | `ITEM-WEAPCOL-021` |
+| `for` | 15 | `any`, `fighter` or `mage` (3, 1, 2) | `ITEM-220` |
 | `sprite` | | optional: an 80x80 PNG, the inventory picture of every pair | |
 
 Price, weight, damage, to-hit and defence scale by tier and material as the
@@ -879,10 +921,8 @@ key you leave out), and for every tier and material the row's masks allow, the
 scaled base and spread must stay within 0..255 (a pair whose factor is above 1
 lowers the largest value you may write). A row that breaks either is refused
 when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
-4, 10 and 16 have no known reader
-(`ITEM-219`) and parameters 5, 12 to 15 choose the attack kind, the cadence,
-the two-handed rule and who may use the weapon; all of them stay the base
-row's. `[[material]]` tables name the new row by its `key`. A
+4, 10 and 16 have no known reader (`ITEM-219`) and stay the base row's.
+`[[material]]` tables name the new row by its `key`. A
 `data/wpnbodies.toml` record names it by its `key` as `weapon` to draw it with
 another body; the hero's class key stays the base row's.
 

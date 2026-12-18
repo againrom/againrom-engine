@@ -64,8 +64,10 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 	if _, ok := installFind(install, name); ok {
 		return "install:" + name
 	}
-	if items.Find(mod.ItemWeapon, name) >= 0 {
-		return "weapon:" + name
+	for _, k := range []mod.ItemKind{mod.ItemWeapon, mod.ItemArmour} {
+		if items.Find(k, name) >= 0 {
+			return k.Table() + ":" + name
+		}
 	}
 	return itemsOther
 }
@@ -73,8 +75,9 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 // itemBase is one thing the items page's base choice offers: id names it
 // as itemBlock.owner does, label and block are its choice and folder, it
 // the install row whose masks and figure sheets it has (for an added weapon
-// the row it copies), key the added row's key ("" for an install row) and
-// sprite its picture; grid marks a base its grid shows.
+// the row it copies, for an added armour ownArmourItem), key the added row's
+// key ("" for an install row) and sprite its picture; grid marks a base its
+// grid shows.
 type itemBase struct {
 	id, label, block, key, sprite string
 	it                            installItem
@@ -88,6 +91,22 @@ func (b itemBase) recordItem() string {
 		return b.key
 	}
 	return b.it.name
+}
+
+// ownArmour reports that b is an armour or shield row the mod adds.
+func (b itemBase) ownArmour() bool { return b.key != "" && b.it.table != "weapon" }
+
+// ownArmourItem is the grid's row of the armour or shield row r a mod adds:
+// its table and slot, its own item the one pair it starts with (the
+// reference pair, which the item layer makes of the row itself), and the
+// picture of its stand-in.
+func ownArmourItem(r mod.ItemRow, install []installItem) installItem {
+	it := installItem{table: "armour", shown: itemPlaceName(r.Name, r.Key), class: r.SlotNo, code: installOf(install, r.StandIn).code}
+	if r.SlotNo == data.ShieldShopClass(nil) {
+		it.table = "shield"
+	}
+	it.masks[data.ModItemShape] = 1 << data.ModItemMaterial
+	return it
 }
 
 // itemGridSize is the tiers and materials the grid shows: the masks' and
@@ -168,8 +187,10 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 				}
 				out = append(out, b)
 			case r.Kind == mod.ItemArmour && r.SlotNo == slot.Number:
-				out = append(out, itemBase{id: "item:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
-					block: block, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)})
+				b := itemBase{id: "item:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
+					block: block, it: ownArmourItem(r, install), grid: true, sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
+				b.label = count(b)
+				out = append(out, b)
 			}
 		}
 	}
@@ -240,23 +261,6 @@ func (s *mapInspectionEdits) heldItems() (mod.ItemData, error) {
 	return read.Items, err
 }
 
-// dollDraws reports that the install holds a figure sheet of code for one of
-// the four figures the hero's doll is drawn as (HERO-APPEAR-051). The doll
-// draws a worn item by its code's own sheet; a pair a mod adds to an install
-// row has none, so it draws only on a row whose pairs draw on no figure.
-func (x *MapInspector) dollDraws(code data.ItemCode) bool {
-	art := x.archives.artSource()
-	if art == nil {
-		return true
-	}
-	for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
-		if _, err := art.ReadFile(graphicsPrefix + data.ItemFigureLayerPath(dir, code)); err == nil {
-			return true
-		}
-	}
-	return false
-}
-
 // itemCellState is a grid cell's state: shipped and now its bit in the
 // shipped masks and after the mod's records.
 func (x *MapInspector) itemCellState(shipped, now bool) string {
@@ -273,9 +277,7 @@ func (x *MapInspector) itemCellState(shipped, now bool) string {
 
 // itemsGrid is the items page as it shows: the adders, the base choice,
 // the chosen base's grid of tiers by materials, and one group of the base's
-// own records, then the chosen cell's card with its material records. A
-// cell a mod cannot fill so that the doll draws it is shut, its tip saying
-// why.
+// own records, then the chosen cell's card with its material records.
 func (s *mapInspectionEdits) itemsGrid(adders []ui.InspectionField, blocks []itemBlock, items mod.ItemData, install []installItem) []ui.InspectionField {
 	x := s.inspector
 	out := slices.Clone(adders)
@@ -363,8 +365,7 @@ func (x *MapInspector) itemCellCode(b itemBase, shape, material int) data.ItemCo
 }
 
 // itemGridField is base b's grid: a column a tier, a row a material, each
-// cell its item's picture, its state in its tip, a shut cell where the mod
-// cannot make an item the doll draws.
+// cell its item's picture and its state in its tip, an empty cell marked.
 func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopShapes]uint16, install []installItem) ui.InspectionField {
 	x := s.inspector
 	t := x.contextBase().table
@@ -374,7 +375,6 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 	for i := range tiers {
 		f.ColHeads = append(f.ColHeads, x.inspectionUTF8(x.scaleText("tier", t.Shapes, i)))
 	}
-	drawn := !b.it.empty && x.dollDraws(data.ItemCode(b.it.code))
 	records := s.cellSprites(b)
 	for m := range materials {
 		used := slices.ContainsFunc(install, func(it installItem) bool {
@@ -396,9 +396,6 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 				}
 			case was:
 				f.Marks[v] = x.inspectionUTF8(x.word("editor.items.mark.off"))
-			case drawn:
-				tip = fmt.Sprintf(x.word("editor.items.cell.shut"), name)
-				f.Shut = append(f.Shut, v)
 			default:
 				f.Marks[v] = "+"
 			}
@@ -412,15 +409,18 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 }
 
 // itemCellPicture is the picture base b's cell v of code shows: its own
-// sprite in sprites, else an added weapon's sprite, else the install's
-// picture of code or, for an added weapon, of the pair it copies, as the
-// item layer serves them.
+// sprite in sprites, else an added row's sprite, else the install's
+// picture of code or, for an added weapon, of the pair it copies, for an
+// added armour of its stand-in, as the item layer serves them.
 func (s *mapInspectionEdits) itemCellPicture(b itemBase, sprites map[int64]string, v int64, code data.ItemCode) *image.RGBA {
 	rel := sprites[v]
 	if rel == "" {
 		rel = b.sprite
 	}
-	if b.key != "" {
+	switch {
+	case b.ownArmour():
+		code = data.ItemCode(b.it.code)
+	case b.key != "":
 		shape, material := itemCellOf(int(v))
 		code = data.ComposeItemCode(material, b.it.class, shape, b.it.row)
 	}
@@ -492,15 +492,13 @@ func (s *mapInspectionEdits) itemCard(b itemBase, shipped, now [data.ShopShapes]
 		return f
 	}
 	switch {
+	case was && is && !held && b.ownArmour():
+		out = append(out, x.pageLine(ui.NoteNone, "cell.own", "", x.word("editor.items.cell.ownrow")))
 	case was && is && !held:
 		out = append(out, langTextPair(x.editorTextLanguage(), itemsCellName, x.word("editor.items.name"), x.word("editor.items.cell.name.help"), func(string) string { return "" }, 0)...)
 		out = append(out, pick(x.word("editor.items.cell.own"), x.word("editor.items.sprite.help")),
 			ui.InspectionField{Key: itemsCellOff, Label: x.word("editor.items.cell.switchoff"), Meaning: x.word("editor.items.cell.switchoff.help"), Action: true, Inline: true})
 	case !was && !is:
-		if !b.it.empty && x.dollDraws(data.ItemCode(b.it.code)) {
-			out = append(out, x.pageLine(ui.NoteNone, "cell.shut", "", fmt.Sprintf(x.word("editor.items.cell.shut"), name)))
-			break
-		}
 		out = append(out, x.pageLine(ui.NoteNone, "cell.create", "", fmt.Sprintf(x.word("editor.items.cell.create"), name)),
 			pick(x.word("editor.items.cell.sprite"), x.word("editor.items.cell.sprite.help")))
 	}
@@ -656,17 +654,13 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 
 // cellSprite imports the host picture source as the picture of the chosen
 // cell in one draft step: an empty cell becomes an item the mod adds, a
-// game cell takes its own picture. A cell whose item the doll would not
-// draw is refused.
+// game cell takes its own picture. The doll draws a new pair with its row's
+// figure sheets, as the item layer serves them.
 func (s *mapInspectionEdits) cellSprite(source string, replace bool) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	b, cell, ok := s.chosenCell()
 	if !ok {
 		return nil, x.modGone("editor.items.err.gone", itemsCellSprite)
-	}
-	shape, m := itemCellOf(cell)
-	if b.it.masks[shape]&(1<<uint(m)) == 0 && !b.it.empty && x.dollDraws(data.ItemCode(b.it.code)) {
-		return nil, fmt.Errorf(x.word("editor.items.cell.shut"), x.itemCellName(b, x.itemCellCode(b, shape, m), shape, m))
 	}
 	_, d, err := s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
 		return s.cellSprite(source, true)

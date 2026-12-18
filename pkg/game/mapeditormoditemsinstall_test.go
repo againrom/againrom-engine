@@ -1,6 +1,8 @@
 package game
 
 import (
+	"bytes"
+	"image/color"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -10,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -96,33 +99,81 @@ func TestItemsPageOffersEveryInstallItemByTheGamesName(t *testing.T) {
 	}
 }
 
-// On each install, every item row the game makes items of has a figure
-// sheet the hero's doll draws, and a pair a mod adds to it would have none;
-// the weapon rows it makes no item of have none, so the items page opens
-// their empty cells only.
-func TestItemsPageOpensCellsOnlyOfRowsTheDollNeverDraws(t *testing.T) {
+// On each install, a pair a mod adds to an install row is drawn by the
+// hero's doll with the figure sheets of the row's first pair on each figure
+// (HERO-APPEAR-051), the second sheet too where its slot has one; the items
+// page opens every empty cell, and a picture makes one an item.
+func TestItemsPageNewPairOfAnInstallRowIsDrawnWithItsRowsSheets(t *testing.T) {
 	assets := os.Getenv("AGAINROM_ASSETS")
 	if assets == "" {
 		t.Skip("no AGAINROM_ASSETS: needs lawful install")
 	}
 	x, s := installItemsPage(t, assets)
-	var empty []string
+	tab := x.contextBase().table
+	tiers, materials := itemGridSize(tab)
+	type pair struct {
+		row         installItem
+		cell        int
+		code, first data.ItemCode
+	}
+	var pairs []pair
+	var rows []mod.ItemRow
 	for _, it := range x.installItems() {
 		if it.empty {
-			empty = append(empty, it.name)
+			continue
 		}
-		if x.dollDraws(data.ItemCode(it.code)) == it.empty {
-			t.Errorf("row %q (empty %v): the doll draws it %v", it.name, it.empty, !it.empty)
+		cell := 0
+		for v := 1; v <= tiers*materials*2 && cell == 0; v++ {
+			if sh, m := itemCellOf(v); sh < tiers && m < materials && it.masks[sh]&(1<<uint(m)) == 0 {
+				cell = v
+			}
+		}
+		if cell == 0 {
+			continue
+		}
+		sh, m := itemCellOf(cell)
+		pairs = append(pairs, pair{it, cell, data.ComposeItemCode(m, it.class, sh, it.row), data.ItemCode(it.code)})
+		rows = append(rows, mod.ItemRow{Kind: mod.ItemMaterial, Mod: "m", File: mod.ItemsFile, Line: len(rows) + 1, Item: it.name,
+			Tier: tab.Shapes.EntryName(sh), Material: tab.Materials.EntryName(m), Allow: true, Sprite: "assets/items/pair.png"})
+	}
+	f, err := NewFrontEnd(assets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupFrontAudio(t, f)
+	png := fixturePNG(t, 24, 24, func(int, int) color.NRGBA { return color.NRGBA{40, 60, 200, 255} })
+	if err := f.SetModItems(mod.ItemData{Rows: rows, Pictures: map[string][]byte{"assets/items/pair.png": png}}); err != nil {
+		t.Fatal(err)
+	}
+	fs, drawn := f.Archives.Containers, 0
+	for _, p := range pairs {
+		layers := []func(data.FigureDir, data.ItemCode) string{data.ItemFigureLayerPath}
+		if data.HasItemFigureSecondaryLayer(p.row.class) {
+			layers = append(layers, data.ItemFigureSecondaryLayerPath)
+		}
+		for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
+			for _, layer := range layers {
+				want, werr := fs.ReadFile(graphicsPrefix + layer(dir, p.first))
+				got, err := fs.ReadFile(graphicsPrefix + layer(dir, p.code))
+				if (werr == nil) != (err == nil) || !bytes.Equal(want, got) {
+					t.Errorf("%s %s: the new pair's sheet (%v) is not the first pair's (%v)", p.row.name, layer(dir, p.code), err, werr)
+				}
+				if err == nil {
+					drawn++
+				}
+			}
 		}
 	}
-	t.Logf("%s: rows of no item %q", assets, empty)
-	if len(empty) == 0 {
-		return
+	t.Logf("%s: %d rows take a new pair, %d sheets served", assets, len(pairs), drawn)
+	if len(pairs) == 0 || drawn == 0 {
+		t.Fatal("no new pair is drawn")
 	}
-	// A picture makes the first such row's first cell an item the item
-	// layer takes.
-	s.chooseItemBase("install:"+empty[0], itemCellValue(0, 0))
+	s.chooseItemBase("install:"+pairs[0].row.name, 0)
+	if grid := shownItemsField(t, s, itemsGridKey); len(grid.Shut) != 0 {
+		t.Fatalf("shut cells %v", grid.Shut)
+	}
+	s.chooseItemBase("install:"+pairs[0].row.name, pairs[0].cell)
 	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsCellSprite, facePNGSized(t, 32, 32)); err != nil {
-		t.Fatalf("a picture for %s: %v", empty[0], err)
+		t.Fatalf("a picture for %s: %v", pairs[0].row.name, err)
 	}
 }

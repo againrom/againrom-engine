@@ -76,7 +76,7 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 			pairs = opt(pairs, "sprite", r.Sprite)
 			for _, wp := range WeaponParams {
 				if i := slices.IndexFunc(r.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
-					pairs = append(pairs, missionPair{wp.Key, num(r.Params[i].Value)})
+					pairs = append(pairs, missionPair{wp.Key, r.Params[i].Text()})
 				}
 			}
 		case ItemTreasure:
@@ -104,6 +104,11 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 		}{{"defence", c.Defence}, {"absorption", c.Absorption}, {"weight", c.Weight}, {"price", c.Price}} {
 			if f.v != nil {
 				pairs = append(pairs, missionPair{f.key, num(*f.v)})
+			}
+		}
+		for _, wp := range ChangeParams() {
+			if i := slices.IndexFunc(c.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
+				pairs = append(pairs, missionPair{wp.Key, c.Params[i].Text()})
 			}
 		}
 		if c.Off != nil {

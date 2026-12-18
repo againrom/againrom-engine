@@ -168,6 +168,9 @@ type ItemChange struct {
 	Absorption *int32
 	Weight     *int32
 	Price      *int32
+	// Params are the parameters of ChangeParams it sets, in file order: a
+	// weapon row's, and for of any row.
+	Params []WeaponParamValue
 	// Off, when set, switches the row off (true) or back on: an item or
 	// weapon row a mod adds then takes no code, and a shipped row no shop
 	// place. It is the one field a change of an added row may set.
@@ -692,7 +695,16 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 		case "price":
 			dst, max = &c.Price, maxItemPrice
 		default:
-			return ItemChange{}, bad(p.line, "unknown key %q in [[change]]", p.key)
+			i := slices.IndexFunc(ChangeParams(), func(wp WeaponParam) bool { return wp.Key == p.key })
+			if i < 0 {
+				return ItemChange{}, bad(p.line, "unknown key %q in [[change]]", p.key)
+			}
+			v, err := weaponParamValue(ChangeParams()[i], p, bad)
+			if err != nil {
+				return ItemChange{}, err
+			}
+			c.Params = append(c.Params, v)
+			continue
 		}
 		if p.val.kind != tomlInt {
 			return ItemChange{}, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
@@ -706,7 +718,7 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 	if c.Item == "" {
 		return ItemChange{}, bad(t.line, "[[change]] has no item")
 	}
-	if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && c.Off == nil {
+	if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && c.Off == nil && len(c.Params) == 0 {
 		return ItemChange{}, bad(t.line, "[[change]] of %q changes nothing", c.Item)
 	}
 	return c, nil

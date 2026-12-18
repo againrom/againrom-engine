@@ -51,9 +51,10 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	price, off := int32(55), true
 	d.Rows[0].Price = price
 	d.Changes[0].Off = &off
+	d.Changes[0].Params = []WeaponParamValue{{WeaponParam: WeaponParams[9], Value: SuitMage}}
 	d.Rows = slices.DeleteFunc(d.Rows, func(r ItemRow) bool { return r.Kind == ItemMaterial })
 	d.Rows = append(d.Rows, ItemRow{Kind: ItemTreasure, Key: "cup", NameKey: "item.cup", Price: 300, Sprite: "assets/items/cup.png"},
-		ItemRow{Kind: ItemWeapon, Key: "star", NameKey: "item.star", Base: "Dagger", Params: []WeaponParamValue{{WeaponParam: WeaponParams[0], Value: 9}}})
+		ItemRow{Kind: ItemWeapon, Key: "star", NameKey: "item.star", Base: "Dagger", Params: []WeaponParamValue{{WeaponParam: WeaponParams[0], Value: 9}, {WeaponParam: WeaponParams[8], Value: 2}, {WeaponParam: WeaponParams[7], Value: 3}}})
 	out, err := kind.Write(ItemsFile, []byte(src), Data{Items: d})
 	if err != nil {
 		t.Fatal(err)
@@ -61,9 +62,9 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	want := strings.Replace(src, "price = 40\n", "price = 55\n", 1)
 	// A pair a kept record gains follows the blank lines after it, as the
 	// one row writer appends it.
-	want = strings.Replace(want, "price = 7\n\n", "price = 7\n\noff = true\n", 1)
+	want = strings.Replace(want, "price = 7\n\n", "price = 7\n\nfor = \"mage\"\noff = true\n", 1)
 	want = strings.Replace(want, "[[material]]\nitem = \"Soft Mail\"\ntier = \"Common\"\nmaterial = \"Bone\"\nallow = true\n",
-		"[[weapon]]\nkey = \"star\"\nname = \"item.star\"\nbase = \"Dagger\"\nprice = 9\n"+
+		"[[weapon]]\nkey = \"star\"\nname = \"item.star\"\nbase = \"Dagger\"\nprice = 9\nkind = \"bludgeon\"\ntwo-handed = true\n"+
 			"[[treasure]]\nkey = \"cup\"\nname = \"item.cup\"\nprice = 300\nsprite = \"assets/items/cup.png\"\n", 1)
 	if string(out) != want {
 		t.Fatalf("written:\n%s\nwant:\n%s", out, want)

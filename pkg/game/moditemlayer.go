@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/data"
@@ -105,9 +106,9 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 	armors, shields, weapons := classes[0], classes[1], classes[2]
 	var patches []mod.Patch[string, itemRecord]
 	// added is the mod that first added each key, so far in load order;
-	// weaponKeys are the keys of the added weapon rows among them.
+	// own are the kinds of the added armour and weapon rows among them.
 	added := map[string]string{}
-	weaponKeys := map[string]bool{}
+	own := map[string]mod.ItemKind{}
 	for _, id := range itemModOrder(items) {
 		for _, k := range addedKinds {
 			for _, r := range items.Of(k) {
@@ -126,13 +127,7 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 					if base == 0 {
 						return nil, itemFileError(r.Mod, r.File, r.BaseLine, "base %q: the weapon table has no row named %q", r.Base, r.Base)
 					}
-					made.params = slices.Clone(weapons.base.EntryParams(base))
-					for _, p := range r.Params {
-						for len(made.params) <= p.Column {
-							made.params = append(made.params, -1)
-						}
-						made.params[p.Column] = p.Value
-					}
+					made.params = withParams(weapons.base.EntryParams(base), r.Params)
 					made.class, made.masks, made.baseRow = weapons, data.ItemMasks(maskTable(weapons.base), base), base
 				}
 				patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, Key: r.Key,
@@ -144,7 +139,11 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 				if _, ok := added[r.Key]; !ok {
 					added[r.Key] = r.Mod
 				}
-				weaponKeys[r.Key] = k == mod.ItemWeapon
+				if k == mod.ItemTreasure {
+					delete(own, r.Key)
+				} else {
+					own[r.Key] = k
+				}
 			}
 		}
 		for _, c := range items.Changes {
@@ -152,7 +151,7 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 				continue
 			}
 			if _, own := added[c.Item]; own {
-				if c.Defence != nil || c.Absorption != nil || c.Weight != nil || c.Price != nil || c.Off == nil {
+				if c.Defence != nil || c.Absorption != nil || c.Weight != nil || c.Price != nil || len(c.Params) != 0 || c.Off == nil {
 					return nil, itemFileError(c.Mod, c.File, c.Line, "%q is a row a mod adds; a change of it sets off only, its numbers are in its own row", c.Item)
 				}
 				patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: c.Mod, File: c.File, Line: c.Line}, Key: c.Item,
@@ -169,7 +168,7 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 			if m.Mod != id {
 				continue
 			}
-			p, err := itemMaterialPatch(m, classes, t, weaponKeys)
+			p, err := itemMaterialPatch(m, classes, t, own)
 			if err != nil {
 				return nil, err
 			}
@@ -205,7 +204,19 @@ func itemChangePatch(c mod.ItemChange, classes []*itemClass, t *mapload.Table) (
 		return mod.Patch[string, itemRecord]{}, err
 	}
 	if cl.name == "weapon" && (c.Defence != nil || c.Absorption != nil) {
-		return mod.Patch[string, itemRecord]{}, itemFileError(c.Mod, c.File, c.Line, "%q is a weapon; a change can set its price and weight only", c.Item)
+		return mod.Patch[string, itemRecord]{}, itemFileError(c.Mod, c.File, c.Line, "%q is a weapon; a change sets its price, weight and %s, not defence or absorption", c.Item, changeParamKeys())
+	}
+	for _, p := range c.Params {
+		if cl.name != "weapon" && p.Key != "for" {
+			return mod.Patch[string, itemRecord]{}, itemFileError(c.Mod, c.File, p.Line, "%q is an item of the %s table; %s is a weapon's key, and a change sets its defence, absorption, weight, price and for", c.Item, cl.name, p.Key)
+		}
+	}
+	if cl.name == "weapon" {
+		row := cl.lookup(c.Item)
+		params := withParams(cl.base.EntryParams(row), c.Params)
+		if err := checkWeaponDamage(c.Mod, c.File, c.Line, "weapon row "+strconv.Quote(c.Item), c.Params, params, data.ItemMasks(maskTable(cl.base), row), t); err != nil {
+			return mod.Patch[string, itemRecord]{}, err
+		}
 	}
 	type set struct {
 		field string
@@ -224,6 +235,9 @@ func itemChangePatch(c mod.ItemChange, classes []*itemClass, t *mapload.Table) (
 			fields = append(fields, mod.PatchField{Name: s.field, Line: c.Line})
 		}
 	}
+	for _, p := range c.Params {
+		fields = append(fields, mod.PatchField{Name: p.Key, Line: p.Line})
+	}
 	off := false
 	if c.Off != nil {
 		off = *c.Off
@@ -234,20 +248,46 @@ func itemChangePatch(c mod.ItemChange, classes []*itemClass, t *mapload.Table) (
 			for _, s := range sets {
 				rec.params = data.WithReferenceColumn(rec.params, t.Shapes, t.Materials, s.a, s.v)
 			}
+			rec.params = withParams(rec.params, c.Params)
 		}}, nil
 }
 
-// itemMaterialPatch is one mask bit of a shipped row or of a weapon row a mod
-// loaded so far adds: the field "<tier> <material>".
-func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, weaponKeys map[string]bool) (mod.Patch[string, itemRecord], error) {
+// withParams is a copy of the row parameters p with each value of params in
+// its column; a short row is widened with the empty cell.
+func withParams(p []int32, params []mod.WeaponParamValue) []int32 {
+	out := slices.Clone(p)
+	for _, v := range params {
+		for len(out) <= v.Column {
+			out = append(out, -1)
+		}
+		out[v.Column] = v.Value
+	}
+	return out
+}
+
+// changeParamKeys are the keys of mod.ChangeParams, for a refusal.
+func changeParamKeys() string {
+	var keys []string
+	for _, p := range mod.ChangeParams() {
+		keys = append(keys, p.Key)
+	}
+	return strings.Join(keys, ", ")
+}
+
+// itemMaterialPatch is one mask bit of a shipped row or of an armour, shield
+// or weapon row a mod loaded so far adds: the field "<tier> <material>". The
+// reference pair of an added armour or shield row is the row's own item,
+// which no material record sets.
+func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, own map[string]mod.ItemKind) (mod.Patch[string, itemRecord], error) {
 	bad := func(line int, format string, args ...any) error {
 		return itemFileError(m.Mod, m.File, line, format, args...)
 	}
 	key := m.Item
-	if !weaponKeys[m.Item] {
+	kind, added := own[m.Item]
+	if !added {
 		var err error
 		if key, _, err = itemRowKey(m.Mod, m.File, m.Line, m.Item, classes); err != nil {
-			return mod.Patch[string, itemRecord]{}, bad(m.Line, "%q is neither a row of the armour, shield or weapon table nor the key of a weapon row this mod or one it loads after adds", m.Item)
+			return mod.Patch[string, itemRecord]{}, bad(m.Line, "%q is neither a row of the armour, shield or weapon table nor the key of an armour, shield or weapon row this mod or one it loads after adds", m.Item)
 		}
 	}
 	shape := scaleIndex(t.Shapes, m.Tier, data.ShopShapes)
@@ -257,6 +297,9 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, we
 	material := scaleIndex(t.Materials, m.Material, data.ShopMaterials)
 	if material < 0 {
 		return mod.Patch[string, itemRecord]{}, bad(m.Line, "material %q is not one of %s", m.Material, scaleNames(t.Materials, data.ShopMaterials))
+	}
+	if added && kind == mod.ItemArmour && shape == data.ModItemShape && material == data.ModItemMaterial {
+		return mod.Patch[string, itemRecord]{}, bad(m.Line, "tier %q material %q of %q is the item the row itself makes; a [[change]] with off switches it", m.Tier, m.Material, m.Item)
 	}
 	pair := itemPair{shape, material}
 	return mod.Patch[string, itemRecord]{Source: mod.Source{Mod: m.Mod, File: m.File, Line: m.Line}, Key: key,
@@ -289,21 +332,21 @@ func scaleIndex(s data.ScaleTable, name string, n int) int {
 	return -1
 }
 
-// checkWeaponDamage refuses a mod weapon row whose damage-min exceeds its
-// damage-max, or whose scaled base or spread leaves 0..255 on an allowed pair.
-func checkWeaponDamage(w mod.ItemRow, params []int32, masks [data.ShopShapes]uint16, t *mapload.Table) error {
+// checkWeaponDamage refuses a weapon row a mod adds or changes, named row,
+// whose damage-min exceeds its damage-max, or whose scaled base or spread
+// leaves 0..255 on an allowed pair; set are the parameters the record sets.
+func checkWeaponDamage(modID, file string, line int, row string, set []mod.WeaponParamValue, params []int32, masks [data.ShopShapes]uint16, t *mapload.Table) error {
 	if len(params) <= 7 {
 		return nil
 	}
 	lo, hi := params[6], params[7]
-	line := w.Line
-	for _, p := range w.Params {
+	for _, p := range set {
 		if p.Key == "damage-min" || p.Key == "damage-max" {
 			line = p.Line
 		}
 	}
 	if lo > hi {
-		return itemFileError(w.Mod, w.File, line, "weapon row %q: damage-min is %d and damage-max is %d; damage-min must not exceed damage-max", w.Key, lo, hi)
+		return itemFileError(modID, file, line, "%s: damage-min is %d and damage-max is %d; damage-min must not exceed damage-max", row, lo, hi)
 	}
 	for shape := 0; shape < data.ShopShapes && shape < t.Shapes.Len(); shape++ {
 		for material := 0; material < data.ShopMaterials && material < t.Materials.Len(); material++ {
@@ -312,8 +355,8 @@ func checkWeaponDamage(w mod.ItemRow, params []int32, masks [data.ShopShapes]uin
 			}
 			base, spread := data.WeaponDamageScaled(t.Shapes, t.Materials, shape, material, lo, hi)
 			if base < 0 || base > 255 || spread < 0 || spread > 255 {
-				return itemFileError(w.Mod, w.File, line, "weapon row %q: damage-min %d and damage-max %d scale to base %d and spread %d at tier %q material %q; both must stay within 0..255",
-					w.Key, lo, hi, base, spread, t.Shapes.EntryName(shape), t.Materials.EntryName(material))
+				return itemFileError(modID, file, line, "%s: damage-min %d and damage-max %d scale to base %d and spread %d at tier %q material %q; both must stay within 0..255",
+					row, lo, hi, base, spread, t.Shapes.EntryName(shape), t.Materials.EntryName(material))
 			}
 		}
 	}
@@ -323,13 +366,17 @@ func checkWeaponDamage(w mod.ItemRow, params []int32, masks [data.ShopShapes]uin
 // pairPicture is the inventory picture of one pair a mod allows: the sprite
 // the mod gives, else the install's icon of the code itself, else the
 // install's icon of from, the same pair of the shipped row an added weapon
-// row copies. A pair with none of them is refused at src.
+// row copies. A pair with none of them is refused at src. Sheets are the
+// pairs whose figure sheets the pair is worn with (HERO-APPEAR-051), on each
+// figure the first the install holds one of: the copied pair of an added
+// weapon row, and the shipped pairs of the row of a pair a mod adds to it.
 type pairPicture struct {
-	src  mod.Source
-	what string
-	code data.ItemCode
-	icon []byte
-	from data.ItemCode
+	src    mod.Source
+	what   string
+	code   data.ItemCode
+	icon   []byte
+	from   data.ItemCode
+	sheets []data.ItemCode
 }
 
 // pairPicturesOf names the pairs of rec a mod allows and lists their
@@ -338,6 +385,17 @@ type pairPicture struct {
 func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Table, rowSprite []byte, pictures map[string][]byte,
 	shown func(modID, file string, line int, name string) (string, error), names data.ItemNames) ([]pairPicture, error) {
 	var out []pairPicture
+	var siblings []data.ItemCode
+	if rec.added == nil {
+		shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
+		for shape := 0; shape < data.ShopShapes; shape++ {
+			for material := 0; material < data.ShopMaterials; material++ {
+				if shipped[shape]&(1<<uint(material)) != 0 {
+					siblings = append(siblings, data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.row))
+				}
+			}
+		}
+	}
 	for shape := 0; shape < data.ShopShapes; shape++ {
 		for material := 0; material < data.ShopMaterials; material++ {
 			pair, has := rec.pairs[itemPair{shape, material}]
@@ -351,6 +409,9 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 			if rec.adds(mod.ItemWeapon) {
 				p.src = mod.Source{Mod: rec.added.Mod, File: rec.added.File, Line: rec.added.Line}
 				p.from = data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.baseRow)
+				p.sheets = []data.ItemCode{p.from}
+			} else if newBit {
+				p.sheets = siblings
 			}
 			if has {
 				p.src = mod.Source{Mod: pair.Mod, File: pair.File, Line: pair.Line}
@@ -405,16 +466,32 @@ func modItemSprite(modID, file string, line int, dir, rel string, pictures map[s
 
 // servePairPictures serves the pictures of the pairs the mods allow, and
 // refuses a pair whose picture neither the mod nor the install gives. A pair
-// of an added weapon row is worn with the figure layers of the pair it copies.
+// is worn on each figure with the first of its sheets pairs' figure sheets the
+// install holds, the second sheet too where its slot has one.
 func servePairPictures(files *modFiles, pictures []pairPicture) error {
 	fs := files.fs
 	for _, p := range pictures {
 		icon := graphicsPrefix + data.ItemIconPath(p.code)
-		if p.from != 0 {
-			for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
-				from := graphicsPrefix + data.ItemFigureLayerPath(dir, p.from)
-				if err := files.serve(modFileEntry{mod: p.src.Mod, file: p.src.File, address: graphicsPrefix + data.ItemFigureLayerPath(dir, p.code),
-					read: func() ([]byte, error) { return fs.ReadFile(from) }}); err != nil {
+		layers := []func(data.FigureDir, data.ItemCode) string{data.ItemFigureLayerPath}
+		if data.HasItemFigureSecondaryLayer(p.code.B()) {
+			layers = append(layers, data.ItemFigureSecondaryLayerPath)
+		}
+		for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
+			for _, layer := range layers {
+				if len(p.sheets) == 0 {
+					break
+				}
+				read := func() ([]byte, error) {
+					var err error
+					for _, c := range p.sheets {
+						var b []byte
+						if b, err = fs.ReadFile(graphicsPrefix + layer(dir, c)); err == nil {
+							return b, nil
+						}
+					}
+					return nil, err
+				}
+				if err := files.serve(modFileEntry{mod: p.src.Mod, file: p.src.File, address: graphicsPrefix + layer(dir, p.code), read: read}); err != nil {
 					return err
 				}
 			}
@@ -503,6 +580,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 
 	var added []mapload.ModItem
 	var addedRows []mod.ItemRow
+	var addedCodes []data.ItemCode
 	names := make(data.ItemNames, len(t.Names)+len(items.Rows))
 	for k, v := range t.Names {
 		names[k] = v
@@ -581,13 +659,45 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
 				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
 			})
-			addedRows = append(addedRows, r)
+			addedRows, addedCodes = append(addedRows, r), append(addedCodes, code)
+			// Each pair the mod's material records allow is an item of the
+			// row: its masks let shops roll it, it is worn as the row's item
+			// is, and a save holds the row's stand-in for it.
+			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: data.ItemMaskRaw(rec.masks)}
+			for shape := 0; shape < data.ShopShapes; shape++ {
+				for material := 0; material < data.ShopMaterials; material++ {
+					if rec.masks[shape]&(1<<uint(material)) == 0 {
+						continue
+					}
+					pair := rec.pairs[itemPair{shape, material}]
+					c := data.ComposeItemCode(material, r.SlotNo, shape, row)
+					names[c] = names[code]
+					if pair.Name != "" {
+						names[c], err = shown(pair.Mod, pair.File, pair.NameLine, pair.Name)
+					}
+					if err != nil {
+						return nil, err
+					}
+					pp := p
+					pp.code = c
+					if pair.Sprite != "" {
+						if pp.icon, err = modItemSprite(pair.Mod, pair.File, pair.SpriteLine, pair.Dir, pair.Sprite, items.Pictures); err != nil {
+							return nil, err
+						}
+					}
+					pictures = append(pictures, pp)
+					added = append(added, mapload.ModItem{
+						Mod: r.Mod, Key: r.Key, Code: uint16(c), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
+						Price: data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, shape, material), Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
+					})
+				}
+			}
 		case rec.adds(mod.ItemWeapon):
 			w := *rec.added
 			if weapons.next > maxItemRow {
 				return nil, itemFileError(w.Mod, w.File, w.Line, "no free row: the weapon table holds %d rows, the most an item code names, and every one is in use", maxItemRow+1)
 			}
-			if err := checkWeaponDamage(w, rec.params, rec.masks, t); err != nil {
+			if err := checkWeaponDamage(w.Mod, w.File, w.Line, "weapon row "+strconv.Quote(w.Key), w.Params, rec.params, rec.masks, t); err != nil {
 				return nil, err
 			}
 			rec.row = weapons.next
@@ -704,7 +814,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 
 	for i, r := range addedRows {
-		if err := checkItemNumbers(r, data.ItemCode(added[i].Code), t); err != nil {
+		if err := checkItemNumbers(r, addedCodes[i], t); err != nil {
 			return nil, err
 		}
 	}
