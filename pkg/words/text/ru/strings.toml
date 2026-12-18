@@ -1655,7 +1655,7 @@
 "editor.wizard.a.property" = "Задать свойство отряда"
 "editor.wizard.a.castcell" = "Сотворить заклинание из точки в точку"
 "editor.wizard.a.cast.hint" = "Сила 0 творит с силой 99."
-"editor.wizard.a.castunit" = "Сотворить заклинание из точки в отряд"
+"editor.wizard.a.castunit" = "Сотворить заклинание из точки в юнита"
 "editor.wizard.a.trap" = "Поставить ловушку-заклинание на клетку"
 "editor.wizard.a.celltime" = "Задать оставшееся время эффектов на клетке"
 "editor.wizard.a.unittime" = "Задать оставшееся время эффектов на отряде"

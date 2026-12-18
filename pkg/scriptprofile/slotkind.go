@@ -75,6 +75,9 @@ func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot i
 	if ShowsText(condition, opcode, types, slot) {
 		return ParamMessage
 	}
+	if plain := types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt; !condition && plain && castSpell(opcode, plainArgument(types, slot)) {
+		return ParamSpell
+	}
 	if types[slot] >= ParamVariable {
 		return 0
 	}
@@ -98,6 +101,26 @@ func RegisterSlot(types [10]uint32) int {
 	return -1
 }
 
+// plainArgument is the index among the node's plain arguments of slot: the
+// slots before it that name no player, group, unit, item or structure.
+func plainArgument(types [10]uint32, slot int) int {
+	argument := 0
+	for _, tag := range types[:slot] {
+		switch tag {
+		case 2, 3, 4, 8, 9:
+		default:
+			argument++
+		}
+	}
+	return argument
+}
+
+// castSpell is the spell argument of the casts both games' actions 21 and
+// 24 build (TRIG-CAST-033, R2-ENGINE-1741, R2-ENGINE-1742).
+func castSpell(opcode uint32, argument int) bool {
+	return opcode == 21 && argument == 4 || opcode == 24 && argument == 2
+}
+
 func firstKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 	if slot == 0 && AddressesGlobal(condition, opcode) {
 		return ParamGlobal
@@ -106,16 +129,9 @@ func firstKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32
 		return ParamMessage
 	}
 	if !condition && (types[slot] == slotInt || types[slot] == slotConst) {
-		argument := 0
-		for _, tag := range types[:slot] {
-			switch tag {
-			case 2, 3, 4, 8, 9:
-			default:
-				argument++
-			}
-		}
+		argument := plainArgument(types, slot)
 		switch {
-		case opcode == 21 && argument == 4, opcode == 24 && argument == 2, opcode == 30 && argument == 0:
+		case castSpell(opcode, argument), opcode == 30 && argument == 0:
 			return ParamSpell
 		case opcode == 25 && argument == 0:
 			return ParamEntrySpell

@@ -632,6 +632,15 @@ func addEntryRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 38, Word: "editor.wizard.a.addentry", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}}}}
 }
 
+// The wizard's two casts, one reading for both games' actions 21 and 24:
+// the origin cell, the target, the spell from the spell list and the power.
+// Only action 21 turns power 0 into 99 (TRIG-CAST-033, R2-ENGINE-1741).
+var (
+	castCellPreset = WizardPreset{Order: 24, Word: "editor.wizard.a.castcell", Hint: "editor.wizard.a.cast.hint", Fields: castFields}
+	castUnitPreset = WizardPreset{Order: 25, Word: "editor.wizard.a.castunit", Fields: castFields}
+	castFields     = map[string]string{"cell": "from", "spell": "spell", "power": "power"}
+)
+
 // missionDollRow is the action that gives a unit a mod doll for the rest of
 // its mission, or its own doll back (DIV-6673): a row of both games' tables.
 func missionDollRow(ops Ops) Op {
@@ -712,13 +721,13 @@ var firstActions = []Op{
 	{ID: 20, Name: "Drop inventory", Word: "editor.action.op20", Decoded: true, Offered: true, Signature: sig(unit("unit")), // TRIG-DROPALL-024
 		Presets: []WizardPreset{}},
 	{ID: 21, Name: "Cast at cell", Word: "editor.action.op21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power")), // TRIG-CAST-033
-		Presets: []WizardPreset{{Order: 24, Word: "editor.wizard.a.castcell", Hint: "editor.wizard.a.cast.hint", Fields: map[string]string{"cell": "from", "spell": "spell", "power": "power"}}}},
+		Presets: []WizardPreset{castCellPreset}},
 	{ID: 22, Name: "Give group to player", Word: "editor.action.op22", Decoded: true, Offered: true, Signature: sig(group, player("player")), // PARTY-JOIN-025
 		Presets: []WizardPreset{{Order: 6, Word: "editor.wizard.a.givegroup"}}},
 	{ID: 23, Name: "Give money to player", Word: "editor.action.op23", Decoded: true, Offered: true, Signature: sig(player("player"), number("money")), // TRIG-MONEY-028
 		Presets: []WizardPreset{{Order: 1, Fields: map[string]string{"money": "gold"}}}},
 	{ID: 24, Name: "Cast at unit", Word: "editor.action.op24", Decoded: true, Offered: true, Signature: sig(cell("cell"), unit("unit"), number("spell"), number("power")), // TRIG-CAST-033
-		Presets: []WizardPreset{{Order: 25, Word: "editor.wizard.a.castunit", Fields: map[string]string{"cell": "from", "spell": "spell", "power": "power"}}}},
+		Presets: []WizardPreset{castUnitPreset}},
 	{ID: 25, Name: "Set cell tail", Word: "editor.action.op25", Decoded: true, Offered: true, Signature: sig(number("spell"), number("power"), cell("cell")), // TRIG-CELLTAIL-035
 		Presets: []WizardPreset{{Order: 26, Word: "editor.wizard.a.trap", Fields: map[string]string{"spell": "spell", "power": "power"}}}},
 	{ID: 26, Name: "Set structure field", Word: "editor.action.op26", Decoded: true, Offered: true, Signature: sig(structure, number("value")), // TRIG-CHECK-053
@@ -827,14 +836,16 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"))}, // R2-ENGINE-1743
 	unitOrderRow(OpsSecond, secondCommandVariants, 0),
-	{Ops: OpsSecond, ID: 17, Name: "Return unit to map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                            // R2-ENGINE-1744
-	{Ops: OpsSecond, ID: 18, Name: "Put unit in place of unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                                      // R2-ENGINE-1744
-	{Ops: OpsSecond, ID: 19, Name: "Give unit to player", Word: "editor.second.action.19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player"))},                                         // R2-ENGINE-1745
-	{Ops: OpsSecond, ID: 20, Name: "Drop unit's items", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                             // R2-ENGINE-1748
-	{Ops: OpsSecond, ID: 21, Name: "Cast spell from cell at cell", Word: "editor.second.action.21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power"))}, // R2-ENGINE-1741
-	{Ops: OpsSecond, ID: 22, Name: "Give group to player", Word: "editor.second.action.22", Decoded: true, Offered: true, Signature: sig(group, player("player"))},                                               // R2-ENGINE-1745
-	{Ops: OpsSecond, ID: 23, Name: "Give gold", Word: "editor.second.action.23", Decoded: true, Offered: true, Signature: sig(player("player"), number("money"))},                                                // R2-ENGINE-1746
-	{Ops: OpsSecond, ID: 24, Name: "Cast spell from cell at unit", Word: "editor.second.action.24", Decoded: true, Offered: true, Signature: sig(cell("cell"), unit("unit"), number("spell"), number("power"))},  // R2-ENGINE-1742
+	{Ops: OpsSecond, ID: 17, Name: "Return unit to map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                       // R2-ENGINE-1744
+	{Ops: OpsSecond, ID: 18, Name: "Put unit in place of unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))}, // R2-ENGINE-1744
+	{Ops: OpsSecond, ID: 19, Name: "Give unit to player", Word: "editor.second.action.19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player"))},    // R2-ENGINE-1745
+	{Ops: OpsSecond, ID: 20, Name: "Drop unit's items", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                        // R2-ENGINE-1748
+	{Ops: OpsSecond, ID: 21, Name: "Cast spell from cell at cell", Word: "editor.second.action.21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power")), // R2-ENGINE-1741
+		Presets: []WizardPreset{castCellPreset}},
+	{Ops: OpsSecond, ID: 22, Name: "Give group to player", Word: "editor.second.action.22", Decoded: true, Offered: true, Signature: sig(group, player("player"))}, // R2-ENGINE-1745
+	{Ops: OpsSecond, ID: 23, Name: "Give gold", Word: "editor.second.action.23", Decoded: true, Offered: true, Signature: sig(player("player"), number("money"))},  // R2-ENGINE-1746
+	{Ops: OpsSecond, ID: 24, Name: "Cast spell from cell at unit", Word: "editor.second.action.24", Decoded: true, Offered: true, Signature: sig(cell("cell"), unit("unit"), number("spell"), number("power")), // R2-ENGINE-1742
+		Presets: []WizardPreset{castUnitPreset}},
 	// Action 25 writes the cell event (p0, p1, source, target) on cell
 	// (p2, p3); the source and target are (p4, p5) and (p6, p7) when p4 is not
 	// 0 (R2-ENGINE-1775). Event 23 moves a unit that reaches the cell's centre

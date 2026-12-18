@@ -14,9 +14,9 @@ func TestScriptKindFollowsTheVocabulary(t *testing.T) {
 	for i := range types {
 		types[i] = 1
 	}
-	first := scriptKindIn(scriptprofile.For(scriptprofile.OpsFirst, false), false, 21, types, 4)
-	second := scriptKindIn(scriptprofile.For(scriptprofile.OpsSecond, false), false, 21, types, 4)
-	if first != ui.ScriptSpellParameter || second != types[4] {
+	first := scriptKindIn(scriptprofile.For(scriptprofile.OpsFirst, false), false, 30, types, 0)
+	second := scriptKindIn(scriptprofile.For(scriptprofile.OpsSecond, false), false, 30, types, 0)
+	if first != ui.ScriptSpellParameter || second != types[0] {
 		t.Fatalf("spell slot kinds: first %d second %d", first, second)
 	}
 	p := scriptprofile.For(scriptprofile.OpsSecond, false)

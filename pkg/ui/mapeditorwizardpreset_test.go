@@ -56,6 +56,37 @@ func TestWizardPresetsJoinOperationRows(t *testing.T) {
 	}
 }
 
+func TestWizardOffersBothCastsInBothGames(t *testing.T) {
+	want := map[uint32]struct {
+		word, hint string
+		kinds      []wizParamKind
+	}{
+		21: {"editor.wizard.a.castcell", "editor.wizard.a.cast.hint", []wizParamKind{wpCell, wpCell, wpSpell, wpNumber}},
+		24: {"editor.wizard.a.castunit", "", []wizParamKind{wpCell, wpUnit, wpSpell, wpNumber}},
+	}
+	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
+		for id, w := range want {
+			at := slices.IndexFunc(wizardTables[ops][0], func(it wizItem) bool { return it.opcode == id })
+			if at < 0 {
+				t.Fatalf("vocabulary %v does not offer action %d", ops, id)
+			}
+			it := wizardTables[ops][0][at]
+			var kinds []wizParamKind
+			for _, p := range it.params {
+				kinds = append(kinds, p.kind)
+			}
+			if it.labelWord != w.word || it.hintWord != w.hint || it.subject != subjectSpells || !slices.Equal(kinds, w.kinds) ||
+				it.params[0].labelWord != "editor.wizard.p.from" || it.params[3].labelWord != "editor.wizard.p.power" {
+				t.Errorf("vocabulary %v action %d: word %q, hint %q, subject %d, fields %v", ops, id, it.labelWord, it.hintWord, it.subject, kinds)
+			}
+			types, slots, _ := it.itemSlots(false)
+			if k := scriptprofile.SlotKind(scriptprofile.For(ops, false), false, id, types, slots[2]); k != scriptprofile.ParamSpell {
+				t.Errorf("vocabulary %v action %d: the spell slot reads as kind %d, not the spell list", ops, id, k)
+			}
+		}
+	}
+}
+
 func TestUnitChangesItsCellIsOfferedForBothGames(t *testing.T) {
 	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
 		at := slices.IndexFunc(wizardTables[ops][1], func(it wizItem) bool { return it.opcode == 0x4105 })
