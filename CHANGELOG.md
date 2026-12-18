@@ -53,6 +53,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's trigger wizard now offers the two spell casts of the second game as it does for the first: under Spells, cast a spell from a point at a point or at a unit, with the starting point, the target, the spell from the spell list and the power; before, the second game's casts had a bare spell number and no starting-point label.
 - [ROM1] Every empty cell of the Items page grid can now become an item from a picture: the hero's doll draws a new quality or material with the base's own figure. An armour or shield a mod adds fills its grid the same way, a mod weapon row sets its kind, hands, for whom, swing and rest, and a change of a game weapon sets its damage, to-hit, range and the same choices; a change of any game item sets who may use it.
 - [BASE] A mod's main page now has a Choose folder button for the other game's folder, and an Info line names that game, its language and what it adds, or why it is refused. The map editor's Structures and Objects palettes list every class of the other game in a group of their own with its pictures; placing one writes the mod's row and copies its pictures, an imported class shows its picture at once, and test play plays the placed classes.
+- [BASE] The mod window's Character adjustments page lists every mission's character adjustments and sets their character, statistics, skills and gear; add, remove or move an adjustment on the Missions page.
 
 ## 0.174.0
 

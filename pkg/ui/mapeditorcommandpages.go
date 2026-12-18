@@ -171,6 +171,9 @@ func (a ModRowAdd) Name() string {
 	return a.In + ".N." + a.Key
 }
 
+// The Character adjustments page has no read_ and write_ tool of its own
+// (they would pass the tool list's size bound): mod_page and set_mod_field
+// with the scope adjustments reach it.
 // modRowPages are the pages of rows, in tab order.
 var modRowPages = []ModRowPage{
 	{ModTerrainScope, "ground.GROUP (each ground the mod adds, by its tile group): name, kind (a choice of land kind), state (a line), remove (an action: remove instead); every ground is given, not only the one the page shows pressed",
@@ -178,6 +181,8 @@ var modRowPages = []ModRowPage{
 	{ModCharactersScope, "character.N: name.LANG (every language), face (a choice; 0 keeps the install's), remove (an action: remove instead)",
 		[]ModRowAdd{{Key: "new", Help: "a new character from an install one; value is its choice by number or label, as the page's new field lists it (with verbose)"},
 			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"}}, ""},
+	{ModAdjustmentsScope, "adjust.KEY.N (adjustment N of mission KEY): character (-1 main hero), the statistics and skills, the gear",
+		nil, ""},
 	{ModItemsScope, "item.KEY (an armour row the mod adds): name.LANG (every language), slot, stand-in, for, shop (choices), defence, absorption, weight, price, sprite (a png, imported), off (an action: switches the row off or on); weapon.KEY: name.LANG, base (a choice), its numbers (empty: the game's), sprite, off; change.N (by its place in the file): item (a choice), defence, absorption, weight, price (empty: the game's), off; material.N: item, tier, material, allow (choices), name.LANG while allowed, sprite; treasure.KEY: name.LANG, price, sprite, off",
 		[]ModRowAdd{{Key: "new.armour", Help: "an armour row from a game armour or shield; value is its choice by number or label"},
 			{Key: "new.weapon", Help: "a weapon row from a game weapon; value is its choice by number or label"},
@@ -387,12 +392,15 @@ func (e *MapEditor) modPageRead(scope string) (page []modPageField, rows []modPa
 func modPageReaders() []editorReader {
 	var out []editorReader
 	for _, p := range modRowPages {
+		if p.Scope == ModAdjustmentsScope {
+			continue
+		}
 		args := []commandArg{opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}
 		if p.Filter != "" {
 			args = append(args, opt("filter", textArg("Set the page's filter field first, as the page's own filter is set; it stays the page's filter, which write_"+p.Name()+" and set_mod_field "+p.Scope+" then see. Empty lists the page unfiltered; none keeps the filter the page holds")))
 		}
 		out = append(out, editorReader{name: "read_" + p.Name(),
-			help: "The " + p.Name() + " page of the mod window (W) whole, as its page shows it: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Name() + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows,
+			help: "The " + p.Name() + " page of the mod window (W) whole: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Name() + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows,
 			args: args,
 			read: func(e *MapEditor, raw json.RawMessage) (any, error) { return e.readModPage(p, raw) }})
 	}
@@ -403,6 +411,9 @@ func modPageReaders() []editorReader {
 func modPageCommands() []editorCommand {
 	var out []editorCommand
 	for _, p := range modRowPages {
+		if p.Scope == ModAdjustmentsScope {
+			continue
+		}
 		row := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
 			"key":    textArg("A row's key, as read_" + p.Name() + " lists it; none for a new row"),
 			"add":    textArg("For a new row, the page's add field, or for a row under a row that row's add field after its key: " + p.addHelp()),

@@ -122,19 +122,20 @@ const (
 	modPageItems          // the item rows the mod adds, changes or switches off
 	modPageFiles          // the install files the mod replaces
 	modPageCharacters
-	modPageSpells     // the mod's spell book and the spells' numbers
-	modPageDialogues  // the dialogues of the open map
-	modPageTowns      // the mod's towns and tavern offers
-	modPageBodies     // the mod's body sheets and the bodies its weapons are drawn with
-	modPageCompanions // the mod's companion join conditions
-	modPageScreens    // the mod's menu screens and actions
-	modPageSettings   // the mod's settings
-	modPageSpeakers   // the mod's speaker records
-	modPageGlobals    // the mod's global variables
-	modPageWorldMap   // the missions' points and passages on the world map
-	modPageDocuments  // the mod's document registers and their entries
-	modPageDolls      // the mod's paper dolls
-	modPageStructures // the mod's structure and object classes
+	modPageAdjustments // the mission starts' character adjustments
+	modPageSpells      // the mod's spell book and the spells' numbers
+	modPageDialogues   // the dialogues of the open map
+	modPageTowns       // the mod's towns and tavern offers
+	modPageBodies      // the mod's body sheets and the bodies its weapons are drawn with
+	modPageCompanions  // the mod's companion join conditions
+	modPageScreens     // the mod's menu screens and actions
+	modPageSettings    // the mod's settings
+	modPageSpeakers    // the mod's speaker records
+	modPageGlobals     // the mod's global variables
+	modPageWorldMap    // the missions' points and passages on the world map
+	modPageDocuments   // the mod's document registers and their entries
+	modPageDolls       // the mod's paper dolls
+	modPageStructures  // the mod's structure and object classes
 )
 
 type modPageRule struct {
@@ -162,6 +163,7 @@ var modPageWords = []modPageRule{
 	{name: "items", tabWord: "editor.mod.items", helpWord: "editor.items.help", emptyWord: "editor.items.empty"},
 	{name: "files", tabWord: "editor.mod.files", helpWord: "editor.files.help"},
 	{name: "characters", tabWord: "editor.mod.characters", helpWord: "editor.characters.help", emptyWord: "editor.characters.empty"},
+	{name: "adjustments", tabWord: "editor.mod.adjustments", helpWord: "editor.adjustments.help", emptyWord: "editor.adjustments.empty"},
 	{name: "spells", tabWord: "editor.mod.spells", helpWord: "editor.spells.help"},
 	{name: "dialogues", tabWord: "editor.mod.dialogues", helpWord: "editor.dialogues.help", dialogues: true},
 	{name: "towns", tabWord: "editor.mod.towns", helpWord: "editor.towns.help", emptyWord: "editor.towns.empty", firstColumn: 22},
@@ -187,6 +189,8 @@ const (
 	ModFilesScope = "installfiles"
 	// ModCharactersScope holds the mod's character names and faces.
 	ModCharactersScope = "characters"
+	// ModAdjustmentsScope is the characters the mod's missions change at a fresh start.
+	ModAdjustmentsScope = "adjustments"
 	// ModSpellsScope is the mod's spell rows and its book.
 	ModSpellsScope = "spells"
 	// ModDialoguesScope is the open map's dialogues.
@@ -240,7 +244,7 @@ const (
 var modScopePages = []struct {
 	page  int
 	scope string
-}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageStructures, ModStructuresScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}}
+}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageAdjustments, ModAdjustmentsScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageStructures, ModStructuresScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}}
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.

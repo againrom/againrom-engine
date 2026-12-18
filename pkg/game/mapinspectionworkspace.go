@@ -533,6 +533,7 @@ func workspaceScopeRows() []workspaceScope {
 			}, (*edits).worldMapHolds, nil},
 		rowsPage(modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField), terrainRows),
 		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersRows),
+		rowsPage(modPage(ui.ModAdjustmentsScope, (*edits).adjustmentsFields, (*edits).setAdjustmentsField), adjustmentsRows),
 		rowsPage(modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField), itemsRows),
 		rowsPage(modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField), spellsRows),
 		rowsPage(modPage(ui.ModTownsScope, (*edits).townsFields, (*edits).setTownsField), townsRows),

@@ -68,21 +68,22 @@ func (s *mapInspectionEdits) checkWarnings() mod.Warnings {
 
 // modPageTab is the tab word of each page a status warning opens.
 var modPageTab = map[string]string{
-	ui.ModMissionsPage:    "editor.mod.missions",
-	ui.ModTerrainScope:    "editor.mod.terrain",
-	ui.ModCharactersScope: "editor.mod.characters",
-	ui.ModItemsScope:      "editor.mod.items",
-	ui.ModSpellsScope:     "editor.mod.spells",
-	ui.ModTownsScope:      "editor.mod.towns",
-	ui.ModBodiesScope:     "editor.mod.bodies",
-	ui.ModCompanionsScope: "editor.mod.companions",
-	ui.ModScreensScope:    "editor.mod.screens",
-	ui.ModSettingsScope:   "editor.mod.settings",
-	ui.ModSpeakersScope:   "editor.mod.speakers",
-	ui.ModStructuresScope: "editor.mod.structures",
-	ui.ModGlobalsScope:    "editor.mod.globals",
-	ui.ModDocumentsScope:  "editor.mod.documents",
-	ui.ModDollsScope:      "editor.mod.dolls",
+	ui.ModMissionsPage:     "editor.mod.missions",
+	ui.ModTerrainScope:     "editor.mod.terrain",
+	ui.ModCharactersScope:  "editor.mod.characters",
+	ui.ModAdjustmentsScope: "editor.mod.adjustments",
+	ui.ModItemsScope:       "editor.mod.items",
+	ui.ModSpellsScope:      "editor.mod.spells",
+	ui.ModTownsScope:       "editor.mod.towns",
+	ui.ModBodiesScope:      "editor.mod.bodies",
+	ui.ModCompanionsScope:  "editor.mod.companions",
+	ui.ModScreensScope:     "editor.mod.screens",
+	ui.ModSettingsScope:    "editor.mod.settings",
+	ui.ModSpeakersScope:    "editor.mod.speakers",
+	ui.ModStructuresScope:  "editor.mod.structures",
+	ui.ModGlobalsScope:     "editor.mod.globals",
+	ui.ModDocumentsScope:   "editor.mod.documents",
+	ui.ModDollsScope:       "editor.mod.dolls",
 }
 
 // warningPage is the page that edits the file a check warning names, and

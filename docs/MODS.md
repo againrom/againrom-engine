@@ -2000,6 +2000,13 @@ In the map editor the Missions page shows each adjustment as rows
 `adjust.N.documents`, Up, Down, Remove) and an Add adjustment button; the editor tools' `write_mission`
 writes the same `adjust.N.*` fields and `mod_missions` reads `adjust` back.
 
+The mod window's Character adjustments page lists every adjustment of the
+mod's missions as one block each (`adjust.KEY.N`), headed by its mission and
+character: its character (the main hero included), the four statistics, the
+five skills and the gear fields of Row gear. The page edits them in the
+missions file; it adds, removes and moves no block, which the Missions page
+does.
+
 ### Row gear
 
 A party member and an adjust entry give a character gear with the same
