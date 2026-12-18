@@ -31,6 +31,8 @@ const (
 	// netWriteWait bounds one write, so a peer that stopped reading ends
 	// the session rather than holding the game.
 	netWriteWait = 10 * time.Second
+	// netCloseDrain bounds how long a closed connection keeps reading.
+	netCloseDrain = 2 * time.Second
 	// netChatTextLimit and netChatSenderLimit bound one chat line on the wire;
 	// netChatHistoryLimit bounds how many chat lines a peer queues.
 	netChatTextLimit    = 200
@@ -77,6 +79,7 @@ func (t *netTransport) read() {
 		pkt, err := readNetFrame(r)
 		if err != nil {
 			t.fail(err)
+			_ = t.conn.Close()
 			return
 		}
 		t.queue(pkt)
@@ -201,9 +204,20 @@ func (t *netTransport) Err() error {
 	return t.err
 }
 
-// Close ends the connection; the reader stops at its next read.
+// Close ends the connection. A TCP connection is closed on the write side
+// only and the reader drains what the peer still sends until the peer's end
+// or a short deadline, then closes it: closing at once with unread data
+// would reset the connection and the peer could lose the last packet sent,
+// a leave, and read the close as a lost connection.
 func (t *netTransport) Close() error {
 	t.fail(net.ErrClosed)
+	if tcp, ok := t.conn.(*net.TCPConn); ok {
+		t.wmu.Lock()
+		defer t.wmu.Unlock()
+		if tcp.CloseWrite() == nil {
+			return tcp.SetReadDeadline(time.Now().Add(netCloseDrain))
+		}
+	}
 	return t.conn.Close()
 }
 

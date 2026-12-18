@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] A player who leaves a network game now always ends the other player's game as a leave; before, the other side could show a lost connection.
+
 ## 0.174.0
 
 ### For players
