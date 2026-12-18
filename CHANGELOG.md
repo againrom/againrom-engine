@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM1] With Show Health on, a fallen unit keeps its health bar until its body becomes bones, and a flying unit keeps one at any stage; before, both lost it as soon as they fell.
 - [ROM1] A creature casting Acid Stream or Teleport from the edge of the map now wraps its target around the map as in the original; before, the spell aimed at the edge cell.
 - [BASE] On the hero screen a worn item is now taken off into the pack by double-clicking it, and the pane's corner buttons answer a single click; before, a single click on an item under a top corner button pressed the button.
+- [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
 

@@ -193,6 +193,27 @@ func TestInstantTwentyFourNamesItsTargetAndAnUnresolvedReferenceCastsNothing(t *
 	}
 }
 
+// TestScriptCastAtUnitKeepsAuthoredZeroPower is the unit arm's own power:
+// instant 24 has no default, so an authored zero is stored as 0, while instant
+// 21 still substitutes 99.
+func TestScriptCastAtUnitKeepsAuthoredZeroPower(t *testing.T) {
+	t.Parallel()
+
+	w := scWorld(t, fireOnce(t, []ScriptInstant{
+		unitNode(20, 15, scInertSpell, 0, scTarget),
+		cellNode(42, 33, 38, 33, scAreaSpell, 0),
+	}, 0, 1))
+	scPass(t, w)
+
+	want := []ScriptCast{
+		{FromX: 20, FromY: 15, Spell: scInertSpell, Power: 0, Target: scTarget, AtUnit: true},
+		{FromX: 42, FromY: 33, ToX: 38, ToY: 33, Spell: scAreaSpell, Power: scriptCastDefaultPower},
+	}
+	if got := w.ScriptCasts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the world holds %+v, want %+v", got, want)
+	}
+}
+
 // ---------------------------------------------------------------- AC-3
 
 func TestAPendingCastResolvesOnTheNextTickAndLeavesAnAreaEffect(t *testing.T) {

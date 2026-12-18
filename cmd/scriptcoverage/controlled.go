@@ -1053,12 +1053,8 @@ func castAtUnit(in sim.ScriptInstant, before, after instantObservation, run sim.
 		return false
 	}
 	c := after.Casts[len(after.Casts)-1]
-	power := uint16(in.Args[3])
-	if power == 0 {
-		power = 99
-	}
 	return c.AtUnit && c.Target == in.Unit && c.FromX == int32(uint8(in.Args[0])) && c.FromY == int32(uint8(in.Args[1])) &&
-		c.Spell == uint16(uint8(in.Args[2])) && c.Power == power
+		c.Spell == uint16(uint8(in.Args[2])) && c.Power == uint16(in.Args[3])
 }
 
 func cellTail(in sim.ScriptInstant, after instantObservation) bool {

@@ -7,8 +7,8 @@ package sim
 // actor list, which casts once and is then removed (`TRIG-CAST-033`,
 // `TRIG-CASTACTOR-044`). Instant 21 aims it at a cell and instant 24 at a unit;
 // the same constructor also serves the cell-entry unit-target helper
-// (UNIT-M10CAST-056). cellentry.go supplies that source without instant 21's
-// zero-power substitution.
+// (UNIT-M10CAST-056). cellentry.go and instant 24 carry the authored power
+// without instant 21's zero-power substitution.
 //
 // IT IS NOT AN ENTITY IN THIS BUILD, AND THAT IS THE DECODE'S OWN SHAPE. The
 // object has no health, no order, no group, no owner and no runtime id, and
@@ -42,19 +42,19 @@ type scriptCast struct {
 	AtUnit       bool
 }
 
-// scriptCastDefaultPower is the power the constructor substitutes for an
+// scriptCastDefaultPower is the power instant 21's arm substitutes for an
 // authored zero: the immediate 0x63 at L12471, ninety-nine. The arm reads `p5` and calls
 // the helper with the authored value when it is non-zero and with this immediate
 // when it is zero.
 //
 // EVERY SHIPPED INSTANT-21 NODE AUTHORS ZERO — all 70 across both preserved
 // roots (`TRIG-CASTACTOR-044`) — so the shipped campaign's cell casts run
-// entirely on this branch. Instant 24's nodes are not all zero: the shipped ones
-// author 0, 1, 99 and 100.
+// entirely on this branch. Instant 24 has no default: its shipped nodes author
+// 0, 1, 99 and 100, and it stores that word as is.
 const scriptCastDefaultPower = 99
 
-// scriptCastPower applies that substitution once, so the two instant arms cannot
-// come to disagree about it.
+// scriptCastPower applies instant 21's substitution; instant 24 stores its
+// authored power as is, zero included.
 func scriptCastPower(p int32) uint16 {
 	if uint16(p) == 0 {
 		return scriptCastDefaultPower
@@ -103,7 +103,8 @@ func (w *World) castAtCell(in ScriptInstant) {
 // castAtUnit is instant 24's whole arm. Its packed parameters are (fromX,
 // fromY, spell, power): the target is a REFERENCE and references are carried
 // beside Args rather than inside the packing, so the spell and the power sit
-// at 2 and 3 here where they sit at 4 and 5 above.
+// at 2 and 3 here where they sit at 4 and 5 above. The power is stored as
+// authored, zero included.
 //
 // A NODE WHOSE REFERENCE DID NOT RESOLVE CREATES NO CAST, which is the treatment
 // every other arm of this build gives an unresolved reference: entity id zero is
@@ -121,7 +122,7 @@ func (w *World) castAtUnit(in ScriptInstant) {
 	w.casts = append(w.casts, scriptCast{
 		FromX: uint8(in.Args[0]), FromY: uint8(in.Args[1]),
 		Spell:  spell,
-		Power:  scriptCastPower(in.Args[3]),
+		Power:  uint16(in.Args[3]),
 		Target: in.Unit, AtUnit: true,
 	})
 }
@@ -237,8 +238,8 @@ func (w *World) landAreaCast(c scriptCast, rule SpellRule, obs *castObs) (int32,
 // SC-1): a damaging row rolls its damage through applySpellDamage and a
 // restorative row heals through applySpellHealing, both at the CAST'S OWN POWER
 // rather than at a caster's — there is no caster to read a level or a Mind from,
-// and the power is what the script authored or the 99 the constructor
-// substituted.
+// and the power is what the script authored, or the 99 instant 21's constructor
+// substituted for a zero.
 //
 // A ROW THAT IS NEITHER USED TO LAND NOTHING, and 0165's own comment recorded
 // that as the story's chief limitation. It is no longer true: 1001 wired the
