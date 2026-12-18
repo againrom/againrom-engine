@@ -81,6 +81,12 @@ func (p MissionPlace) Dialogs() string {
 	return strings.TrimSuffix(p.Map, filepath.Ext(p.Map)) + mapDialogueSuffix
 }
 
+// IsSideFolder reports that name, a folder beside a map, is one of the map's
+// side folders: its pages (<stem>.text) or its dialogues (<stem>.dialogs).
+func IsSideFolder(name string) bool {
+	return MissionPlace{Map: strings.TrimSuffix(name, path.Ext(name)) + MapExt}.Companion(name + "/x")
+}
+
 func IsDialogueFile(rel string) bool {
 	rel = namefold.ModTree(rel)
 	return strings.HasSuffix(rel, ".toml") && strings.HasSuffix(path.Dir(rel), mapDialogueSuffix)

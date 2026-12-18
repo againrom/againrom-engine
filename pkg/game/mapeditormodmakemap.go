@@ -260,7 +260,7 @@ func folderNames(dir string) ([]string, error) {
 		switch {
 		case e.Type().IsRegular():
 			names = append(names, e.Name())
-		case e.IsDir() && strings.HasSuffix(namefold.ModTree(e.Name()), ".text"):
+		case e.IsDir() && mod.IsSideFolder(e.Name()):
 			root := filepath.Join(dir, e.Name())
 			err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
 				if err != nil || !de.Type().IsRegular() || strings.HasPrefix(de.Name(), ".") {
