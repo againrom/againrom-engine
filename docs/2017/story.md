@@ -50,5 +50,4 @@ Release tests at the release: none.
 
 ## Open debt
 
-- The editor's map check does not refuse a doll value no mod doll carries; such a doll draws no figure.
 - Story 2014's picture picker can replace the plain doll list of the wizard.

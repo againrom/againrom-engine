@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,9 +11,12 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -198,9 +202,65 @@ func TestMapReportWarnsOfAUnitTheMissionWillNotPlace(t *testing.T) {
 	}
 }
 
+// A change-doll action naming a doll the open mod does not have is a warning
+// on its trigger, and the same action naming a declared doll is not.
+func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
+	value := mod.DollValue("ffighter", 71)
+	actions := []scriptNode{
+		{label: "Drop location", opcode: dropActionOpcode, id: 99, values: []uint32{16, 16}, tags: []uint32{5, 6}},
+		{label: "Mission complete", opcode: scriptOpWin, id: 97},
+		{label: "Knight", opcode: scriptprofile.MissionDollOp, id: 1, values: []uint32{10, uint32(value)}, tags: []uint32{4, 1}},
+		{label: "Reset", opcode: scriptprofile.MissionDollOp, id: 2, values: []uint32{10, 0}, tags: []uint32{4, 1}},
+	}
+	o := synth.ALMOptions{Width: 40, Height: 40, Units: extendedUnits, Type7Payload: scriptPayload(actions, nil)}
+	b := built(t, o, nil, nil).Bytes()
+	raw, err := alm.AppendScriptRecord(b, alm.ScriptRecord{Variables: 100, Triggers: []alm.ScriptTrigger{
+		{Name: "Dolls", Once: 1, Acts: []uint32{99, 97, 1, 2}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := func(withDoll bool) string {
+		d := globalsMillCopy(t, raw, nil)
+		if withDoll {
+			writeFileAll(t, filepath.Join(d, "data", "dolls.toml"),
+				[]byte(fmt.Sprintf("[[doll]]\nfigure = \"ffighter\"\nface = 71\npicture = \"assets/dolls/knight.png\"\n")))
+			writeFileAll(t, filepath.Join(d, "assets", "dolls", "knight.png"), dollFixturePNG(t, dollPictureSize(), 255))
+		}
+		return d
+	}
+	for _, c := range []struct {
+		name     string
+		declared bool
+		want     bool
+	}{{"missing doll", false, true}, {"declared doll", true, false}} {
+		t.Run(c.name, func(t *testing.T) {
+			x, s := contextEditor(t)
+			n := openInW(t, s, dir(c.declared))
+			if x.mod == nil {
+				t.Fatal("the mod did not open")
+			}
+			rows := ofRule(n.Report(), "doll-value")
+			if !c.want {
+				if len(rows) != 0 {
+					t.Fatalf("declared doll findings %+v", rows)
+				}
+				return
+			}
+			if len(rows) != 1 || rows[0].Error || rows[0].Kind != ui.KindTrigger || rows[0].Index != 0 ||
+				!strings.Contains(rows[0].Text, fmt.Sprint(value)) {
+				t.Fatalf("doll findings %+v, want one warning on trigger 0 naming %d", rows, value)
+			}
+			if errs, _ := ui.CountFindings(n.Report()); errs != 0 {
+				t.Fatalf("%d errors would stop the save", errs)
+			}
+		})
+	}
+}
+
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
+	warnings := []string{"owner-slot", "doll-value", "extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {

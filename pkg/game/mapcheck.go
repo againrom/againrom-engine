@@ -18,6 +18,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -117,6 +118,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-5108; data/globals.toml of the mission's mod",
 		Meaning:   "a script node names a global its mod does not declare: it reads 0 and writes nothing",
 		run:       (*mapCheck).globalUndeclared},
+	{ID: "doll-value", Error: false,
+		Authority: "DIV-6673; pkg/mod/dolls.go DollValue, DollOfValue; data/dolls.toml of the open mod",
+		Meaning:   "a change-doll action names a doll the open mod does not have: such a doll draws no figure",
+		run:       (*mapCheck).dollValue},
 	{ID: ruleExtendedName, Error: false,
 		Authority: "ALM-REQ-055; the .almx name gate",
 		Meaning:   "the map carries the extended script record under a name other than .almx: it plays here with the record, and the original game does not run its triggers",
@@ -234,6 +239,8 @@ type mapCheck struct {
 
 	// globals is what the global rule reads of a mod's mission; nil skips it.
 	globals *modMapGlobals
+	// dolls are the open mod's dolls the doll rule checks a value against.
+	dolls []mod.Doll
 }
 
 // sourceMission is the campaign mission an installed scenario map belongs to,
@@ -265,7 +272,11 @@ func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorksp
 	if err != nil {
 		return []ui.InspectionFinding{{Error: true, Rule: ruleMapDecode, Text: err.Error()}}
 	}
-	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w))
+	var dolls []mod.Doll
+	if x.mod != nil {
+		dolls = x.modDollList(w)
+	}
+	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls)
 }
 
 // report answers the findings for the map the model holds, a failed check being
@@ -276,12 +287,16 @@ func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.M
 	if pages != nil {
 		globals = x.modMapGlobals(pages.Entry, w)
 	}
-	return x.reportNamed(model, source, "", pages, globals)
+	var dolls []mod.Doll
+	if x.mod != nil {
+		dolls = x.modDollList(w)
+	}
+	return x.reportNamed(model, source, "", pages, globals, dolls)
 }
 
 // reportNamed is report with the mission's map name; empty skips extended-name.
-func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals) []ui.InspectionFinding {
-	rows, err := x.checkNamedMap(model, source, name, pages, globals)
+func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll) []ui.InspectionFinding {
+	rows, err := x.checkNamedMap(model, source, name, pages, globals, dolls)
 	if err != nil {
 		rule := "mission-build"
 		if stop := (*mapStop)(nil); errors.As(err, &stop) {
@@ -296,10 +311,14 @@ func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, p
 }
 
 func (x *MapInspector) checkMapPages(model *mapedit.Editor, source string, pages *mod.MissionPages) ([]ui.InspectionFinding, error) {
-	return x.checkNamedMap(model, source, "", pages, nil)
+	var dolls []mod.Doll
+	if x.mod != nil {
+		dolls = x.modDollList(nil)
+	}
+	return x.checkNamedMap(model, source, "", pages, nil, dolls)
 }
 
-func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals) ([]ui.InspectionFinding, error) {
+func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll) ([]ui.InspectionFinding, error) {
 	if pages != nil && pages.Err != nil {
 		return nil, &mapStop{Rule: ruleTextsFolder, Err: pages.Err}
 	}
@@ -307,7 +326,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	if err != nil {
 		return nil, &mapStop{Rule: ruleMapDecode, Err: err}
 	}
-	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals}
+	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls}
 	c.script, c.scriptErr = m.Script()
 	c.loot, c.lootErr = m.Loot()
 	var errs, warnings []ui.InspectionFinding
@@ -541,6 +560,56 @@ func (c *mapCheck) scriptReference() []mapHit {
 						Text: c.say("editor.check.ref.group.empty", c.nodeKind(family.kind), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
 				}
 			}
+		}
+	}
+	return out
+}
+
+// dollValue warns of a change-doll action whose doll value no doll of the open
+// mod carries; 0 resets to the unit's own doll.
+func (c *mapCheck) dollValue() []mapHit {
+	if c.x == nil || c.x.mod == nil || c.scriptErr != nil {
+		return nil
+	}
+	held := map[int32]bool{}
+	for _, r := range c.dolls {
+		held[mod.DollValue(r.Figure, r.Face)] = true
+	}
+	values := map[uint32]int32{}
+	for _, n := range c.script.Actions {
+		if n.Opcode != scriptprofile.MissionDollOp || scriptKindIn(c.model.Profile(), false, n.Opcode, n.Type, 1) != ui.ScriptDollParameter {
+			continue
+		}
+		if v := int32(n.Value[1]); v != 0 && !held[v] {
+			values[n.ID] = v
+		}
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	var out []mapHit
+	used := map[uint32]bool{}
+	for i, t := range c.script.Triggers {
+		var seen []int32
+		for _, id := range t.Acts {
+			if id == 0 {
+				continue
+			}
+			v, ok := values[id]
+			if !ok {
+				continue
+			}
+			used[id] = true
+			if slices.Contains(seen, v) {
+				continue
+			}
+			seen = append(seen, v)
+			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.say("editor.check.doll", v)})
+		}
+	}
+	for i, n := range c.script.Actions {
+		if v, ok := values[n.ID]; ok && !used[n.ID] {
+			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: c.say("editor.check.dollnode", v)})
 		}
 	}
 	return out

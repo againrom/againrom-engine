@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 
 - [BASE] A weapon row whose damage a `[[material]]` or a `[[change]]` takes past a byte on an allowed pair is now refused when the mod loads, naming the file, row and pair, instead of being cut in play; in the map editor, setting the last field of a `[[change]]` back to «As in the game» now removes the change instead of leaving one the reader refuses.
 - [BASE] Test play (F5) in the map editor no longer refuses to start because of a problem in the open mod's missions file; it starts the game and shows the problem as a warning on the status line.
+- [BASE] A trigger action that changes a doll to a doll the mod does not have is now a warning in the map editor's check, naming the trigger and the value; before, the check passed it silently and the doll drew no figure.
 - [BASE] A structure whose owner is not among the map's players is now a warning in the map editor's check and no longer stops the save; the original only logs "Building without owner" and loads the map.
 - [BASE] A mission point you place on the world map now has a full dotted road from the town or the last mission, joining the map's roads at the nearest crossing; before, the road to a new point showed a single dot.
 - [BASE] In the map editor the Companions tab is gone: the companion rows are at the end of the Characters page. The Screens page now explains what a mod screen and a menu action are and previews each screen as the game draws it, and the Settings page explains that the mod's script reads those options.
