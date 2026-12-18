@@ -125,6 +125,9 @@ type installOptions struct {
 	// undecodableMaps are .alm entry names written into scenario.res carrying
 	// bytes that are not a map.
 	undecodableMaps []string
+	// scenarioRegistry is the installed scenario.reg entry's synthetic bytes;
+	// nil leaves the archive without one.
+	scenarioRegistry []byte
 }
 
 // containerEntry turns an address into the entry path inside the archive named by
@@ -273,6 +276,9 @@ func writeInstall(t *testing.T, o installOptions) string {
 	}
 	for _, name := range o.undecodableMaps {
 		entries = append(entries, synth.File{Path: name, Data: []byte("this is not a map")})
+	}
+	if o.scenarioRegistry != nil {
+		entries = append(entries, synth.File{Path: "scenario.reg", Data: o.scenarioRegistry})
 	}
 	if len(entries) == 0 {
 		entries = append(entries, synth.File{Path: "scenario.reg", Data: []byte("not a map")})

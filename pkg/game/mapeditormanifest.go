@@ -198,7 +198,7 @@ func (s *mapInspectionEdits) checkSecondGame(root string) error {
 		}
 		return errors.New(x.word("editor.mod.second-game.err.notinstall"))
 	}
-	if base.ModFamilyOf(info.Base.Profile.GameOf()) == base.ModFamilyOf(x.installGame()) {
+	if campaignOf(x.installGame()).ownsGame(info.Base.Profile.GameOf()) == nil {
 		return fmt.Errorf(x.word("editor.mod.second-game.err.same"), x.baseName(info.BaseID()))
 	}
 	return nil

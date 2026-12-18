@@ -948,8 +948,16 @@ func (f *FrontEnd) campaignMap(n int) error {
 }
 
 // installedCampaignMap refuses a number that is no mission of this install's
-// campaign, or whose map at address the install does not hold.
+// campaign, or whose map at address the install does not hold. A mod's own
+// campaign answers for its own missions' maps, which the mod serves.
 func (f *FrontEnd) installedCampaignMap(n int, address string) error {
+	if f.modCampaign() {
+		c := f.Campaign.Value()
+		if containsMission(c.Main, n) || containsMission(c.Side, n) || containsMission(c.Offered, n) {
+			return nil
+		}
+		return fmt.Errorf("number %d is no mission of this campaign", n)
+	}
 	numbers := campaignOf(f.Archives.Game()).missionNumbers(f.Campaign.Value(), f.Archives.Containers)
 	return numbers.Check(f.Archives.Containers, n, address)
 }

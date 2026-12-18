@@ -105,6 +105,14 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 			return nil, ModDataReport{}, err
 		}
 	}
+	if _, _, ok := modSource(served, ScenarioRegistry); ok {
+		if c, err = x.installCampaignFrom(served.Containers); err != nil {
+			return nil, ModDataReport{}, err
+		}
+	}
+	if err := checkModCampaignFrame(served, c); err != nil {
+		return nil, ModDataReport{}, err
+	}
 	defs.Bodies, _ = ReadBodyList(served.Containers)
 	share := readInstallShare(served)
 	// The editor's own unit bundle and font stand in the fork, as it opened them.
@@ -325,7 +333,13 @@ func (x *MapInspector) loadCampaign() (Campaign, error) {
 // registry's, or for a game whose campaign is a scenario bank with no
 // registry file, the missions its archive holds maps of.
 func (x *MapInspector) installCampaign() (Campaign, error) {
-	c, err := x.loadCampaign()
+	return x.installCampaignFrom(x.archives.Containers)
+}
+
+// installCampaignFrom is installCampaign over containers, so the editor's fork
+// reads the campaign a mod's scenario registry replaces.
+func (x *MapInspector) installCampaignFrom(containers *vfs.FS) (Campaign, error) {
+	c, err := campaignOf(x.installGame()).loadCampaign(containers)
 	if x.installGame().Edition().HasRegistry() {
 		return c, err
 	}

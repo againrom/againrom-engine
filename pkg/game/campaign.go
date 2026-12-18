@@ -811,3 +811,75 @@ func childNamed(section *reg.Node, name string) *reg.Node {
 	}
 	return nil
 }
+
+// maxCampaignMission is the highest main mission a mod's own campaign may
+// name: the mercenary tables stop at mission 150.
+const maxCampaignMission = 150
+
+// modCampaign reports whether a mod serves the campaign's own scenario
+// registry, so the campaign read for this front end is the mod's.
+func (f *FrontEnd) modCampaign() bool {
+	if f == nil || f.Campaign.Err() != nil {
+		return false
+	}
+	_, _, ok := modSource(f.Archives, ScenarioRegistry)
+	return ok
+}
+
+// checkModCampaignFrame refuses a mod's own campaign outside the frame the
+// original campaign plays in: main missions numbered by tens from 10 to 150,
+// starting at mission 10, and no other mission section; a mod's world map
+// names only those missions.
+func checkModCampaignFrame(a *Archives, c Campaign) error {
+	if modID, file, ok := modSource(a, ScenarioRegistry); ok {
+		at := mod.Source{Mod: modID, File: file}
+		for _, n := range c.Main {
+			if n > maxCampaignMission {
+				return at.Errorf("mission %d is above %d; a mod campaign's main missions are 10, 20, ... %d",
+					n, maxCampaignMission, maxCampaignMission)
+			}
+		}
+		if len(c.Side) > 0 {
+			return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d",
+				c.Side[0], maxCampaignMission)
+		}
+		if len(c.Main) == 0 {
+			return at.Errorf("no main mission is declared; a mod campaign starts at mission 10")
+		}
+		if c.Main[0] != 10 {
+			return at.Errorf("mission %d is the first main mission; a mod campaign starts at mission 10", c.Main[0])
+		}
+	}
+	if modID, file, ok := modSource(a, globalMapRegistry); ok && c.worldMap != nil && c.worldMap.data != nil {
+		at := mod.Source{Mod: modID, File: file}
+		for _, n := range slices.Sorted(maps.Keys(c.worldMap.data.Missions)) {
+			if n > maxCampaignMission {
+				return at.Errorf("mission %d is above %d; a mod campaign's main missions are 10, 20, ... %d",
+					n, maxCampaignMission, maxCampaignMission)
+			}
+			if n%mainMissionStride != 0 {
+				return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d",
+					n, maxCampaignMission)
+			}
+		}
+	}
+	return nil
+}
+
+// checkModCampaignTowns refuses a mod's own campaign whose towns layer adds a
+// second town: the frame holds one town.
+func checkModCampaignTowns(a *Archives, d mod.TownData, book *townBook) error {
+	if _, _, ok := modSource(a, ScenarioRegistry); !ok || book == nil {
+		return nil
+	}
+	if len(book.chapterTowns()) <= 1 {
+		return nil
+	}
+	for _, r := range d.Records {
+		if r.Off || r.Entry.ID == chapterTown {
+			continue
+		}
+		return r.Errorf("town %d is a second town; a mod campaign has one town", r.Entry.ID)
+	}
+	return d.First().Errorf("the town catalog has more than one town; a mod campaign has one town")
+}

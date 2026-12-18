@@ -206,15 +206,21 @@ func TestOnlyATextAndTheRegistryChangeState(t *testing.T) {
 	}
 }
 
-func TestInstallFilesAdmitOnlyTheMapRegistry(t *testing.T) {
+func TestInstallFilesAdmitTheInstallsRegistries(t *testing.T) {
 	dir := writeFiles(t, map[string]string{"files/common/world/data/Map.REG": "\xff\x00\xfe"})
 	files, err := ReadInstallFiles("m", dir, "en")
 	if err != nil || len(files) != 1 || files[0].Kind != FileRegistry || files[0].Address != "world/data/Map.REG" {
 		t.Fatalf("the registry: %+v %v", files, err)
 	}
-	_, err = ReadInstallFiles("m", writeFiles(t, map[string]string{"files/common/scenario/npc.reg": "x"}), "en")
+	for _, rel := range []string{"files/common/scenario/npc.reg", "files/common/scenario/scenario.reg", "files/common/scenario/globalmap.reg"} {
+		files, err = ReadInstallFiles("m", writeFiles(t, map[string]string{rel: "x"}), "en")
+		if err != nil || len(files) != 1 || files[0].Kind != FileRegistry || files[0].Address != strings.TrimPrefix(rel, "files/common/") {
+			t.Fatalf("%s: %+v %v", rel, files, err)
+		}
+	}
+	_, err = ReadInstallFiles("m", writeFiles(t, map[string]string{"files/common/scenario/units.reg": "x"}), "en")
 	if err == nil || !strings.Contains(err.Error(), "the game takes no install file of this kind") {
-		t.Fatalf("npc.reg: %v", err)
+		t.Fatalf("units.reg: %v", err)
 	}
 }
 

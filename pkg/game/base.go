@@ -19,6 +19,11 @@ func (f *FrontEnd) Base() base.Match {
 // mission, otherwise the profile default.
 func (f *FrontEnd) NewGameMission() int {
 	p := f.Base().Profile
+	if f != nil && f.modCampaign() {
+		if n, ok := f.Campaign.Value().FirstMission(); ok {
+			return n
+		}
+	}
 	if p.Limits.FirstMission > 0 {
 		return p.Limits.FirstMission
 	}

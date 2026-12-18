@@ -605,6 +605,11 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 		return nil, err
 	}
 	campaign, campaignErr := loadInstallCampaign(archives)
+	if campaignErr == nil {
+		if err := checkModCampaignFrame(archives, campaign); err != nil {
+			return nil, err
+		}
+	}
 	resources, err := newInstallResources(installInputs{Root: root, Share: share, Defs: defs, Sounds: soundBank,
 		Campaign: campaign, CampaignErr: campaignErr})
 	if err != nil {

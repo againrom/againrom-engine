@@ -29,6 +29,11 @@ const (
 
 const registryFile = "map.reg"
 
+// campaignRegistryFiles are the scenario archive's three registries a mod
+// may replace as install files: the campaign spine, the world map and the
+// NPC table beside it.
+var campaignRegistryFiles = []string{"scenario.reg", "globalmap.reg", "npc.reg"}
+
 // installFileKind reads extension admission from the tree table.
 func installFileKind(ext string) (FileKind, bool) {
 	for _, k := range dataKinds {
@@ -43,11 +48,18 @@ func installFileKind(ext string) (FileKind, bool) {
 	return "", false
 }
 
+// registryFileName reports whether name is a registry file's name: map.reg or
+// one of the campaign registries.
+func registryFileName(name string) bool {
+	name = namefold.Host(name)
+	return name == registryFile || slices.Contains(campaignRegistryFiles, name)
+}
+
 // InstallFileKind is the kind of install file at address by its extension;
 // false for a file the game takes no install file of.
 func InstallFileKind(address string) (FileKind, bool) {
 	kind, ok := installFileKind(namefold.Host(path.Ext(address)))
-	if ok && kind == FileRegistry && namefold.Host(path.Base(address)) != registryFile {
+	if ok && kind == FileRegistry && !registryFileName(path.Base(address)) {
 		return "", false
 	}
 	return kind, ok
@@ -155,7 +167,7 @@ func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (Ins
 	}
 	kind, ok := InstallFileKind(rel)
 	if !ok {
-		return bad("the game takes no install file of this kind; a mod carries .bmp pictures, .wav sounds, .txt texts and the map.reg registry")
+		return bad("the game takes no install file of this kind; a mod carries .bmp pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
 	}
 	if size > MaxInstallFileBytes {
 		return bad("is larger than %d bytes", MaxInstallFileBytes)

@@ -49,7 +49,7 @@ mission number. Only the manifest is required.
 | install pictures | `files/{layer}/**/*.bmp` | BMP | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
 | install texts | `files/{layer}/**/*.txt` | UTF-8 TXT | install path | common or en/ru |
-| install map registry | `files/{layer}/**/map.reg` | REG registry | install path | common or en/ru |
+| install registries | `files/{layer}/**/map.reg`, `files/{layer}/**/scenario.reg`, `files/{layer}/**/globalmap.reg`, `files/{layer}/**/npc.reg` | REG registry | install path | common or en/ru |
 | map by number | `<N>.alm`, `<N>.almx`, `maps/<N>.alm`, `maps/<N>.almx` | ALM or ALMX | campaign mission number | shared |
 | read-me | `README.md` | Markdown | fixed path; for people | shared |
 <!-- fixed-tree:end -->
@@ -473,7 +473,7 @@ mod reader takes a path with such a component (see "Packed mods").
 | picture | `.bmp` | the bit depth (8 or 24) and the size of the install's picture at that path |
 | sound | `.wav` | 8-bit or 16-bit PCM, or 4-bit Microsoft ADPCM; mono or stereo |
 | text | `.txt` | UTF-8; the game writes it into the install's bytes, so one file reads right on English and Russian. A character the install's alphabet has no byte for is refused |
-| registry | `map.reg` | the registry format; only `world/data/map.reg` (see "Route values") |
+| registry | `map.reg`, `scenario.reg`, `globalmap.reg`, `npc.reg` | the registry format; `map.reg` only at `world/data/map.reg` (see "Route values"), the other three at `scenario/` (see "Campaign registries") |
 
 Each file is at most 16 MiB. `againrom -check` and the launch refuse, naming
 the mod and the file: a file outside a language folder, a folder that is not
@@ -489,10 +489,10 @@ or `load-after`). The later mod's file is read and the check prints
 (<file>)`. Without an order the launch is refused naming both mods.
 
 A mod that sets no rule, holds no state data file and serves no text file
-(`.txt`) or `map.reg` changes no game state: it is listed after `state-free=`.
+(`.txt`) or registry changes no game state: it is listed after `state-free=`.
 A text feeds the definitions the game builds its state from (the body list,
 item names, class and spell tables), so a mod that serves any text is marked
-even when that text changes nothing; `map.reg` is marked the same way. A picture or a sound is only drawn and
+even when that text changes nothing; a registry is marked the same way. A picture or a sound is only drawn and
 played. A state-free mod is not written into a save's mod mark, so a save
 made with a mod of pictures and sounds loads without it. A mod that changes
 game state is marked, and its save is refused without it. A save whose mark
@@ -518,7 +518,8 @@ or another base is refused as below.
 
 A mod sets how far computer units search routes by carrying
 `files/<layer>/world/data/map.reg`, for the first and the second game alike. The file
-replaces the install's `map.reg`; no other `.reg` file is taken. The game reads
+replaces the install's `map.reg`; the scenario archive's three registries are
+taken only as "Campaign registries" states. The game reads
 `[Path Finding]` (`SpeedMultiplier`, `StaticScanAhead`, `DynamicScanAhead`,
 `StaticRefreshRate`, `DynamicRefreshRate`, `DynamicByStaticLookup`,
 `StaticIsntNeeded`, whole numbers; key names are cut to 15 characters),
@@ -557,6 +558,41 @@ Interactive dialogues); a replacement sound must decode as before.
 Not served: `speech.res`, `music.res`, loose files beside the install's
 resource files, and pictures in `.256`, `.16a`, `.16`, `.pal`, `.reg`,
 `.alm` form.
+
+## Campaign registries
+
+A mod brings its own campaign by replacing the install's three scenario
+registries under `files/`:
+
+```
+campaign-frame/
+  mod.toml
+  files/common/scenario/scenario.reg    the campaign's mission sections
+  files/common/scenario/globalmap.reg   the world map's objects
+  files/common/scenario/npc.reg         the NPC records
+  maps/10.alm                            a mission map
+  maps/30.text/title.txt                 its text page
+```
+
+The install's own campaign, world-map and NPC loaders read these files
+through the same overlay as every install file, and each must parse as a
+registry. A mod without these files plays exactly as before. Its maps under
+`maps/` and pages under `maps/<stem>.text/` serve its missions at
+`scenario/<N>.alm` and `main/text/battle/m<N>/`, and `data/missions.toml`
+works as Missions states.
+
+The mod's campaign plays in the original frame: the first main mission is
+10, main missions step by 10 to at most 150, and the campaign has one town.
+Every `[Mission<n>]` section of its `scenario.reg` is a main mission, and
+every `[MissionObjects]` key of its `globalmap.reg` names one of them;
+`LastMission` on a mission ends the campaign there. New Game with the mod
+active opens the mod's first main mission. A mission number that is not a
+multiple of 10, one above 150, or a second town is refused when the mod
+loads, naming the mod and the file.
+
+A save made in a mod's campaign writes the campaign position in the same
+fields and loads under that mod; a registry changes game state, so the save's
+mark names the mod.
 
 ## New terrain tiles
 

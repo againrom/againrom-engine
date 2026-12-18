@@ -98,6 +98,9 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkModCampaignTowns(f.Archives, d, book); err != nil {
+		return nil, err
+	}
 	c.Towns = book
 	f.Campaign = resolved(c, scenario)
 	f.Town = NewTown(c)

@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/audio"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/bmp"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/vfs"
@@ -109,6 +110,28 @@ func (b *modFiles) serveBytes(modID, file, address string, data []byte) error {
 	return b.serve(modFileEntry{mod: modID, file: file, address: address, read: func() ([]byte, error) { return slices.Clone(data), nil }})
 }
 
+// modSource returns the mod and the file that serve the install path address,
+// when a mod serves it.
+func (b *modFiles) modSource(address string) (modID, file string, ok bool) {
+	if b == nil {
+		return "", "", false
+	}
+	e, ok := b.owners[mod.FoldAddress(address)]
+	if !ok || e.mod == "" {
+		return "", "", false
+	}
+	return e.mod, e.file, true
+}
+
+// modSource returns the mod and the file that serve the install path address
+// through a's layer, when a mod serves it.
+func modSource(a *Archives, address string) (modID, file string, ok bool) {
+	if a == nil {
+		return "", "", false
+	}
+	return a.mods.modSource(address)
+}
+
 // serveInstallFiles checks each install file the mods carry against the
 // install of a and serves it: a picture as it stands, a sound as it stands
 // and a text in the install's own bytes. A file the game cannot use is
@@ -159,10 +182,18 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 			}
 			body = code.modTextFile(body, selector)
 		case mod.FileRegistry:
-			if mod.FoldAddress(file.Address) != terrainCostsAddress {
-				err = fmt.Errorf("the game reads the map registry at %s only", terrainCostsAddress)
-			} else if _, rerr := data.OriginalMapRegistry(file.Bytes); rerr != nil {
-				err = fmt.Errorf("the game cannot read this registry: %v", rerr)
+			switch mod.FoldAddress(file.Address) {
+			case terrainCostsAddress:
+				if _, rerr := data.OriginalMapRegistry(file.Bytes); rerr != nil {
+					err = fmt.Errorf("the game cannot read this registry: %v", rerr)
+				}
+			case mod.FoldAddress(ScenarioRegistry), mod.FoldAddress(globalMapRegistry), mod.FoldAddress(NPCRegistry):
+				if _, rerr := reg.Parse(file.Bytes); rerr != nil {
+					err = fmt.Errorf("the game cannot read this registry: %v", rerr)
+				}
+			default:
+				err = fmt.Errorf("the game reads the map registry at %s and the campaign registries at %s, %s and %s only",
+					terrainCostsAddress, ScenarioRegistry, globalMapRegistry, NPCRegistry)
 			}
 		default:
 			err = fmt.Errorf("the game takes no install file of kind %q", file.Kind)
