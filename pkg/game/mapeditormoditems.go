@@ -654,7 +654,7 @@ func (s *mapInspectionEdits) newItemRow(d *mod.ItemData, sets map[string]mod.Str
 // setItemsField makes one edit of the items page a draft step; a value the
 // items reader or the item layer refuses is refused in its words.
 func (s *mapInspectionEdits) setItemsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.itemsEdit, itemsBaseKey, itemsGridKey)
+	return s.modPageEdit(key, value, s.itemsEdit, itemsSlotKey, itemsBaseKey, itemsGridKey)
 }
 
 func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocument, error) {
@@ -662,7 +662,7 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 		return nil, nil
 	}
 	switch key {
-	case itemsBaseKey, itemsGridKey:
+	case itemsSlotKey, itemsBaseKey, itemsGridKey:
 		return nil, s.itemsView(key, value)
 	case itemsCellSprite:
 		if value != "" {

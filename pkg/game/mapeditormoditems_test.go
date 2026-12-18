@@ -578,9 +578,16 @@ func shownItemsField(t *testing.T, s *mapInspectionEdits, key string) ui.Inspect
 // shut and a picture for one is refused.
 func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
 	x, s, _ := itemsPage(t)
-	base := shownItemsField(t, s, itemsBaseKey)
-	at := slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft Mail") })
-	if at < 0 || len(base.Groups) == 0 {
+	var base ui.InspectionField
+	at := -1
+	for _, sl := range shownItemsField(t, s, itemsSlotKey).Choices {
+		setItems(t, s, itemsSlotKey, strconv.FormatInt(sl.Value, 10))
+		base = shownItemsField(t, s, itemsBaseKey)
+		if at = slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft Mail") }); at >= 0 {
+			break
+		}
+	}
+	if at < 0 {
 		t.Fatalf("the base choice %+v", base)
 	}
 	setItems(t, s, itemsBaseKey, strconv.FormatInt(base.Choices[at].Value, 10))
@@ -665,5 +672,42 @@ func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
 	}
 	if grid = shownItemsField(t, s, itemsGridKey); !slices.Contains(grid.Ticked, 2) {
 		t.Fatalf("the added pair is not ticked: %v", grid.Ticked)
+	}
+}
+
+// The slot choice lists each slot once, the base choice only that slot's
+// bases, and a base shows the grid at once.
+func TestItemsPageSlotThenBase(t *testing.T) {
+	_, s, _ := itemsPage(t)
+	slot := shownItemsField(t, s, itemsSlotKey)
+	slots, bases, grids := map[string]bool{}, map[string]bool{}, 0
+	for _, c := range slot.Choices {
+		if slots[c.Label] {
+			t.Fatalf("the slot choice lists %q twice", c.Label)
+		}
+		slots[c.Label] = true
+		setItems(t, s, itemsSlotKey, strconv.FormatInt(c.Value, 10))
+		if got := shownItemsField(t, s, itemsSlotKey).Value; got != c.Value {
+			t.Fatalf("slot %q chosen, %d shown", c.Label, got)
+		}
+		base := shownItemsField(t, s, itemsBaseKey)
+		if len(base.Choices) == 0 {
+			t.Fatalf("slot %q lists no base", c.Label)
+		}
+		for _, b := range base.Choices {
+			if bases[b.Label] {
+				t.Fatalf("base %q is listed under two slots", b.Label)
+			}
+			bases[b.Label] = true
+		}
+		if strings.HasSuffix(base.Choices[0].Label, "/6") {
+			grids++
+			if grid := shownItemsField(t, s, itemsGridKey); len(grid.Choices) != 6 {
+				t.Fatalf("slot %q shows a grid of %d cells, want 6", c.Label, len(grid.Choices))
+			}
+		}
+	}
+	if grids == 0 {
+		t.Fatal("no slot showed a grid")
 	}
 }

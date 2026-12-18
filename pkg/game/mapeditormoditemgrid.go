@@ -16,6 +16,7 @@ import (
 // The items page's grid keys: the chosen base and cell, which write
 // nothing, and the edits of the chosen cell and base.
 const (
+	itemsSlotKey    = "slot"
 	itemsBaseKey    = "base"
 	itemsGridKey    = "cells"
 	itemsCellSprite = "cell.sprite"
@@ -82,6 +83,7 @@ type itemBase struct {
 	id, label, block, key, sprite string
 	it                            installItem
 	grid                          bool
+	filled, total                 int
 	icon                          *image.RGBA
 }
 
@@ -158,12 +160,13 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 	t := x.contextBase().table
 	tiers, materials := itemGridSize(t)
 	var out []itemBase
-	count := func(b itemBase) string {
+	count := func(b *itemBase) {
 		if t == nil {
-			return b.label
+			return
 		}
-		_, now := itemGridMasks(b, items, t)
-		return fmt.Sprintf(x.word("editor.items.grid.count"), b.label, itemFilled(now, tiers, materials), tiers*materials)
+		_, now := itemGridMasks(*b, items, t)
+		b.filled, b.total = itemFilled(now, tiers, materials), tiers*materials
+		b.label = fmt.Sprintf(x.word("editor.items.grid.count"), b.label, b.filled, b.total)
 	}
 	for _, slot := range mod.EquipmentSlots() {
 		block := x.equipmentSlotLabel(slot.Name)
@@ -173,7 +176,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 			}
 			_, icon := s.ItemLook(it.code)
 			b := itemBase{id: "install:" + it.name, label: it.shown, block: block, it: it, grid: true, icon: icon}
-			b.label = count(b)
+			count(&b)
 			out = append(out, b)
 		}
 		for _, r := range items.Rows {
@@ -183,13 +186,13 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 				b := itemBase{id: "weapon:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
 					block: block, it: base, grid: base.name != "", sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, base.code)}
 				if b.grid {
-					b.label = count(b)
+					count(&b)
 				}
 				out = append(out, b)
 			case r.Kind == mod.ItemArmour && r.SlotNo == slot.Number:
 				b := itemBase{id: "item:" + r.Key, key: r.Key, label: fmt.Sprintf(x.word("editor.items.grid.own"), itemPlaceName(r.Name, r.Key)),
 					block: block, it: ownArmourItem(r, install), grid: true, sprite: r.Sprite, icon: s.itemsPicture(r.Sprite, installOf(install, r.StandIn).code)}
-				b.label = count(b)
+				count(&b)
 				out = append(out, b)
 			}
 		}
@@ -197,7 +200,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 	for _, it := range install {
 		if it.empty {
 			b := itemBase{id: "install:" + it.name, label: it.shown, block: x.word("editor.items.grid.empty"), it: it, grid: true}
-			b.label = count(b)
+			count(&b)
 			out = append(out, b)
 		}
 	}
@@ -247,8 +250,37 @@ func (s *mapInspectionEdits) itemsView(key, value string) error {
 	if v > len(bases) {
 		return gone
 	}
+	if key == itemsSlotKey {
+		slots := itemSlots(bases)
+		if v > len(slots) {
+			return gone
+		}
+		v = slots[v-1].first + 1
+	}
 	s.chooseItemBase(bases[v-1].id, 0)
 	return nil
+}
+
+// itemSlot is one place of the items page's first choice: the block of the
+// bases it holds, its place in the list of bases, and the sum of their cells.
+type itemSlot struct {
+	block         string
+	first         int
+	filled, total int
+}
+
+// itemSlots are the places the bases are listed under, one each, in the
+// order of the base list; the one place the slot choice is built from.
+func itemSlots(bases []itemBase) []itemSlot {
+	var out []itemSlot
+	for i, b := range bases {
+		if n := len(out); n == 0 || out[n-1].block != b.block {
+			out = append(out, itemSlot{block: b.block, first: i})
+		}
+		out[len(out)-1].filled += b.filled
+		out[len(out)-1].total += b.total
+	}
+	return out
 }
 
 // heldItems is the items file the draft holds.
@@ -287,21 +319,30 @@ func (s *mapInspectionEdits) itemsGrid(adders []ui.InspectionField, blocks []ite
 	}
 	at := s.chosenItemBase(bases)
 	b := bases[at]
+	slotChoice := ui.InspectionField{Key: itemsSlotKey, Label: x.word("editor.items.grid.slot"), Meaning: x.word("editor.items.grid.slot.help")}
+	for i, sl := range itemSlots(bases) {
+		label := sl.block
+		if sl.total > 0 {
+			label = fmt.Sprintf(x.word("editor.items.grid.count"), sl.block, sl.filled, sl.total)
+		}
+		if sl.block == b.block {
+			slotChoice.Value = int64(i + 1)
+		}
+		slotChoice.Choices = append(slotChoice.Choices, x.textChoice(int64(i+1), label))
+	}
 	choice := ui.InspectionField{Key: itemsBaseKey, Label: x.word("editor.items.grid.base"), Meaning: x.word("editor.items.grid.base.help"),
 		Value: int64(at + 1), Icons: map[int64]*image.RGBA{}}
 	for i, c := range bases {
+		if c.block != b.block {
+			continue
+		}
 		v := int64(i + 1)
 		choice.Choices = append(choice.Choices, x.textChoice(v, c.label))
 		if c.icon != nil {
 			choice.Icons[v] = c.icon
 		}
-		block := x.inspectionUTF8(c.block)
-		if n := len(choice.Groups); n == 0 || choice.Groups[n-1].Block != block {
-			choice.Groups = append(choice.Groups, ui.InspectionChoiceGroup{Block: block})
-		}
-		choice.Groups[len(choice.Groups)-1].Values = append(choice.Groups[len(choice.Groups)-1].Values, v)
 	}
-	out = append(out, choice)
+	out = append(out, slotChoice, choice)
 	head := b.label
 	var fields []ui.InspectionField
 	sub := func(n int, bl itemBlock) {

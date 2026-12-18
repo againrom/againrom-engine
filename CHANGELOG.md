@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The mod window's Items page now picks the place first ("Slot": gauntlets, helms, swords and so on, with the filled cells of its bases) and then the base in that place; choosing a base shows its material and rarity grid at once.
 - [BASE] Opening a map or a mod in the editor while its MCP server runs no longer shows a second, centred "MCP connection" window next to the corner one.
 - [BASE] The mod window's World map page draws the map across the whole width of the window, its proportions kept, scrolled by the wheel or the bar when the page has no height for it, and the mission selector, Clear and Test path stand under it; a click or a drop on the map still places the point at the same map coordinates.
 - [BASE] A weapon row whose damage a `[[material]]` or a `[[change]]` takes past a byte on an allowed pair is now refused when the mod loads, naming the file, row and pair, instead of being cut in play; in the map editor, setting the last field of a `[[change]]` back to «As in the game» now removes the change instead of leaving one the reader refuses.
