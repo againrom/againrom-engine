@@ -1297,9 +1297,12 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 		}
 	}
 	groups := modGroups(o.fields)
-	grid := false
+	grid, held := false, false
 	for i, f := range o.fields {
 		grid = grid || f.Grid
+		// A grid whose cells carry captions draws the mod's own things, so
+		// the page is not empty even when no thing's fields are chosen.
+		held = held || (f.Grid && len(f.Captions) > 0)
 		if f.Group == "" && f.Detail == "" {
 			at := len(s.Rows)
 			fieldRows(i, "", false)
@@ -1327,7 +1330,7 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	}
 	if len(groups) == 0 {
 		at := len(s.Rows)
-		if word := e.pageRules().emptyWord; word != "" {
+		if word := e.pageRules().emptyWord; word != "" && !held {
 			for _, part := range e.modLines(e.editorHostText(e.plainWord(word)), s.Width/2-40) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 			}
