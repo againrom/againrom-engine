@@ -159,16 +159,28 @@ func TestHumanKillValueStaysStoredUntilItemRefreshInBothGames(t *testing.T) {
 		ring := ItemInstance{Code: 0x0901, Kind: 1, Price: 10, Effects: []ItemEffect{{Kind: 2, Operand: 1}}}
 		equipWorld.carried[1] = []ItemStack{StackItem(ring, 1)}
 		Step(equipWorld, []Command{Equip(2, 0, EquipSlot(5))})
-		wantRefreshed := HumanExperienceValue(equipWorld.entities[1].SkillXP)
-		if got := equipWorld.entities[1].ExperienceValue(); got != wantRefreshed || got <= 200 {
-			t.Fatalf("after equip ExperienceValue = %d, want refreshed %d", got, wantRefreshed)
+		if got := equipWorld.equipment[1][4].Code; got != ring.Code {
+			t.Fatalf("equip left slot 5 code %#x, want %#x", got, ring.Code)
+		}
+		if got := equipWorld.entities[1].ExperienceValue(); got != 200 {
+			t.Fatalf("after equip ExperienceValue = %d, want stored 200", got)
+		}
+		Step(equipWorld, []Command{Unequip(2, EquipSlot(5))})
+		if !equipWorld.equipment[1][4].Empty() {
+			t.Fatal("unequip left slot 5 occupied")
+		}
+		if got := equipWorld.entities[1].ExperienceValue(); got != 200 {
+			t.Fatalf("after unequip ExperienceValue = %d, want stored 200", got)
+		}
+		if live := HumanExperienceValue(equipWorld.entities[1].SkillXP); live <= 200 {
+			t.Fatalf("victim lost skill XP across equipment change: live %d", live)
 		}
 
 		w.carried[1] = []ItemStack{StackItem(testPotion(ItemEffect{Kind: 6, Operand: 10}), 1)}
 		if !w.UseCarriedPotion(2, 0) {
 			t.Fatal("potion use refused")
 		}
-		wantRefreshed = HumanExperienceValue(w.entities[1].SkillXP)
+		wantRefreshed := HumanExperienceValue(w.entities[1].SkillXP)
 		if got := w.entities[1].ExperienceValue(); got != wantRefreshed || got <= 200 {
 			t.Fatalf("after potion use ExperienceValue = %d, want refreshed %d", got, wantRefreshed)
 		}

@@ -115,7 +115,6 @@ func (w *World) EquipSourceItem(id EntityID, item ItemInstance, operations ...So
 	if !ok || !old.Empty() && !n.sourcePutCarriedTraced(i, old, trace, oldTicket) || !n.sourceEquipmentLoad(i, 0) || !n.savedMutationValid() {
 		return false
 	}
-	n.entities[i].refreshExperienceValue()
 	*w = n
 	operation.publish(trace, 0)
 	return true
@@ -470,7 +469,6 @@ func (w *World) sourceEquipCommandTraced(i, index int, trace *sourceEquipmentTra
 	if !w.sourceEquipmentLoad(i, 0) {
 		return false
 	}
-	w.entities[i].refreshExperienceValue()
 	return true
 }
 
@@ -496,7 +494,6 @@ func (w *World) sourceUnequipCommandTraced(i, slot int, toPack bool, trace *sour
 	if !w.sourceEquipmentLoad(i, 0) {
 		return ItemInstance{}, false
 	}
-	w.entities[i].refreshExperienceValue()
 	return item, true
 }
 
