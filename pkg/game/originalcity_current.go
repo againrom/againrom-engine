@@ -12,17 +12,52 @@ import (
 // currentCityHuman is the member's Human from its current class-2 actor
 // load, with the runtime words that load carries.
 func currentCityHuman(member mapload.PartyMember) (data.HumanState, *sav.CityHumanRuntime, bool) {
-	if member.Carry == nil || member.Carry.LiveLoad == nil {
+	a := currentCityLoad(member)
+	if a == nil || a.Inventory.Source.Class != 2 {
 		return data.HumanState{}, nil, false
+	}
+	s := a.Inventory.Source
+	return mapload.SourceHumanState(s, a.Inventory.Accumulator), &sav.CityHumanRuntime{Reach: s.Reach, AttackCharge: s.AttackCharge, AttackRelax: s.AttackRelax,
+		HealthHundredths: a.HealthHundredths, ManaHundredths: a.ManaHundredths}, true
+}
+
+// currentCityLoad is the member's load snapshot while it is current state: it
+// validates, and a source Human load still holds the member's Hero.
+func currentCityLoad(member mapload.PartyMember) *sim.ActorLoadSnapshot {
+	if member.Carry == nil || member.Carry.LiveLoad == nil {
+		return nil
 	}
 	a := member.Carry.LiveLoad
-	s := a.Inventory.Source
-	h := mapload.SourceHumanState(s, a.Inventory.Accumulator)
-	if s.Class != 2 || a.Validate() != nil || h.Hero() != member.Hero {
-		return data.HumanState{}, nil, false
+	if a.Validate() != nil {
+		return nil
 	}
-	return h, &sav.CityHumanRuntime{Reach: s.Reach, AttackCharge: s.AttackCharge, AttackRelax: s.AttackRelax,
-		HealthHundredths: a.HealthHundredths, ManaHundredths: a.ManaHundredths}, true
+	if s := a.Inventory.Source; s.Class == 2 && mapload.SourceHumanState(s, a.Inventory.Accumulator).Hero() != member.Hero {
+		return nil
+	}
+	return a
+}
+
+// withoutStaleCityLoad drops a load snapshot that is not current state, so a
+// town record is written from the member's current values without it
+// (DIV-6679).
+func withoutStaleCityLoad(member mapload.PartyMember) mapload.PartyMember {
+	if member.Carry == nil || member.Carry.LiveLoad == nil || currentCityLoad(member) != nil {
+		return member
+	}
+	carry := *member.Carry
+	carry.LiveLoad = nil
+	member.Carry = &carry
+	return member
+}
+
+// currentCityParty is the party a town SAVE writes: each member without a
+// load snapshot that is not current state.
+func currentCityParty(party []mapload.PartyMember) []mapload.PartyMember {
+	out := make([]mapload.PartyMember, len(party))
+	for i, member := range party {
+		out[i] = withoutStaleCityLoad(member)
+	}
+	return out
 }
 
 // replayedMember reports whether an unreturned member still equals the

@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] Saving in town no longer fails with an "invariant" error when a hero's stats no longer match the state the last mission left; the save is written from the hero's current stats, and a portrait or spellbook the save cannot hold no longer stops it either.
 - [BASE] A mage ordered to attack an enemy beyond its spell's reach with its attack spell armed now walks closer until the spell can reach it and casts; before, it swung and nothing happened.
 - [BASE] Saving no longer fails over a group, a spell effect or a fallen body the game could not match, or over a companion's timed potion or carried pack on the way back to town; the save is written. Before, it was refused with an error.
 - [BASE] A player who leaves a network game now always ends the other player's game as a leave; before, the other side could show a lost connection.

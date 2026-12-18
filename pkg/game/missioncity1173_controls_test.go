@@ -62,12 +62,24 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 	if !reflect.DeepEqual(m, beforeMember) || e != beforeActor {
 		t.Fatal("native adapter mutated its inputs")
 	}
-	for _, change := range []func(*sim.Entity){func(e *sim.Entity) { e.HP-- }, func(e *sim.Entity) { e.ToHit++ }, func(e *sim.Entity) { e.ActorLoad.Source.Class = 2 }, func(e *sim.Entity) { e.HP, e.MaxHP = 65536, 65536 }} {
-		bad := e
+	// A wounded actor, a combat basis that differs from the derive, a source
+	// actor and pools past the record's width write the actor's current
+	// values; a face past seven bits writes the first face.
+	for name, change := range map[string]func(*sim.Entity){
+		"wounded": func(e *sim.Entity) { e.HP-- }, "to_hit": func(e *sim.Entity) { e.ToHit++ }, "face": func(*sim.Entity) {},
+		"source": func(e *sim.Entity) { e.ActorLoad.Source.Class = 2 }, "wide_pool": func(e *sim.Entity) { e.HP, e.MaxHP = 65536, 65536 }} {
+		bad, member := e, m
 		change(&bad)
+		if name == "face" {
+			member.FigureFace = 200
+		}
 		_, _, target := nativeMissionControl1173()
-		if err := nativeMissionHuman(&target, m, nil, bad); err == nil {
-			t.Fatal("unqualified or lossy Human accepted")
+		if err := nativeMissionHuman(&target, member, nil, bad); err != nil {
+			t.Fatal(name, "current Human refused:", err)
+		}
+		health, toHit := binary.LittleEndian.Uint16(target.Scalar2[16:]), binary.LittleEndian.Uint16(target.RawA6)
+		if health != uint16(min(bad.HP, 65535)) || toHit != uint16(bad.ToHit) || name == "face" && target.Scalar1[2]&0x7f != 1 {
+			t.Fatalf("%s: written health %d to-hit %d face %d", name, health, toHit, target.Scalar1[2])
 		}
 	}
 }
@@ -102,21 +114,36 @@ func TestNativeMission1173CountedPackAndCurrentBook(t *testing.T) {
 			t.Fatalf("book slot%d=%x want%x", i, got, want)
 		}
 	}
-	for name, change := range map[string]func(*mapload.PartyMember, []sim.ItemStack){
-		"count_overflow":   func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 65536 },
-		"zero_count":       func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 0 },
-		"absent_container": func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.ContainerPresent = false },
-		"source_human":     func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.Source.Class = 2 },
-		"invalid_book":     func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Book.Slots[1].ManaCost = 1 },
+	// Each shape writes the pack: a count past the field's width in two
+	// records, an empty stack in none; a book that does not validate from
+	// the installed rows of its known spells.
+	for name, c := range map[string]struct {
+		change func(*mapload.PartyMember, []sim.ItemStack)
+		counts []uint16
+	}{
+		"count_overflow":   {func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 65536 }, []uint16{65535, 1, 7}},
+		"zero_count":       {func(_ *mapload.PartyMember, p []sim.ItemStack) { p[0].Count = 0 }, []uint16{7}},
+		"absent_container": {func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.ContainerPresent = false }, []uint16{3, 7}},
+		"source_human":     {func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Carry.LiveLoad.Inventory.Source.Class = 2 }, []uint16{3, 7}},
+		"timed_potion":     {func(m *mapload.PartyMember, _ []sim.ItemStack) { m.PotionEffect = &sim.ActiveEffect{} }, []uint16{3, 7}},
+		"invalid_book":     {func(m *mapload.PartyMember, _ []sim.ItemStack) { m.Book.Slots[1].ManaCost = 1 }, []uint16{3, 7}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bad := mapload.CloneParty([]mapload.PartyMember{m})[0]
 			pack := append([]sim.ItemStack(nil), ordered...)
-			change(&bad, pack)
+			c.change(&bad, pack)
 			var target sav.CityUnitData
 			n := 0
-			if _, err := nativeMissionItems(nil, &target, bad, nativeItemTestTable(), 123, &n, pack); err == nil {
-				t.Fatal("unrepresentable item/source state accepted")
+			written, err := nativeMissionItems(nil, &target, bad, nativeItemTestTable(), 123, &n, pack)
+			if err != nil {
+				t.Fatal("current pack refused:", err)
+			}
+			var counts []uint16
+			for _, ref := range target.Container {
+				counts = append(counts, binary.LittleEndian.Uint16(written[ref-1].Item.Fields[2:4]))
+			}
+			if !reflect.DeepEqual(counts, c.counts) || target.SpellbookFlag != 1 || len(target.Spells) != 3 || target.Spells[1] != 0 {
+				t.Fatal("written pack or book", counts, target.Spells)
 			}
 		})
 	}

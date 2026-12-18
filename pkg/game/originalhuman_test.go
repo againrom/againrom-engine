@@ -457,8 +457,11 @@ func TestTrainedCityMalformedCurrentInputIsAtomic(t *testing.T) {
 			if err != nil {
 				return
 			}
-			if raw, err := f.ExportOriginalSave(s, "malformed"); err == nil || len(raw) != 0 {
-				t.Fatal("malformed current state emitted SAV", len(raw), err)
+			// A load snapshot that does not validate is not current state: the
+			// SAVE writes without it. Disagreeing pack mirrors still stop it.
+			raw, err := f.ExportOriginalSave(s, "malformed")
+			if name == "item" && (err == nil || len(raw) != 0) || name != "item" && (err != nil || len(raw) == 0) {
+				t.Fatal("malformed current state SAVE", len(raw), err)
 			}
 			if !reflect.DeepEqual(before, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || gold != f.Town.Gold() {
 				t.Fatal("SAVE changed malformed live input")
@@ -467,44 +470,42 @@ func TestTrainedCityMalformedCurrentInputIsAtomic(t *testing.T) {
 	}
 }
 
-func TestCurrentCityContradictoryHumanRefusesAtomically(t *testing.T) {
-	f := currentTrainingCity(t)
-	f.Carried[0].Hero.Body++
-	before, graph, gold := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone(), f.Town.Gold()
-	s, _, err := f.Snapshot(false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `city Human "hero" invariant: Hero disagrees with current actor load`
-	if raw, err := f.ExportCurrentSave(s, "contradictory Human"); err == nil || err.Error() != want || len(raw) != 0 {
-		t.Fatal("contradictory current mirrors were normalized", len(raw), err)
-	}
-	store := SaveStore{Dir: t.TempDir()}
-	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
-	if name, err := save(false); name != "" || err == nil || err.Error() != want {
-		t.Fatal("ordinary SAVE did not preserve the invariant failure", name, err)
-	}
-	if files, err := os.ReadDir(store.Dir); err != nil || len(files) != 0 {
-		t.Fatal("invariant failure published a file", files, err)
-	}
-	if !reflect.DeepEqual(before, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || gold != f.Town.Gold() {
-		t.Fatal("rejected SAVE changed live input")
-	}
-}
-
-func TestCurrentCityInvalidLoadNeverFallsThroughHumanConstruction(t *testing.T) {
-	f := currentTrainingCity(t)
-	member := trainingPartyMember(t, f, "hero")
-	member.Carry.LiveLoad.Load = 65536
-	prior := mapload.CloneParty([]mapload.PartyMember{member})[0]
-	unit := cityfixture.City(false).Objects[1].Unit
-	unchanged := cityfixture.City(false).Objects[1].Unit
-	const want = `city Human "hero" invariant: invalid current load: sim: original actor load/capacity exceeds signed word`
-	if err := applyCurrentCityHuman(unit, member, f.Table); err == nil || err.Error() != want {
-		t.Fatal("invalid current load reached Human construction", err)
-	}
-	if !reflect.DeepEqual(prior, member) || !reflect.DeepEqual(unit, unchanged) {
-		t.Fatal("failed Human construction changed its inputs")
+// A load snapshot that no longer holds the member's Hero, or one that does not
+// validate, is not current state: the town SAVE writes the Human from the
+// member's current values and it loads back.
+func TestCurrentCityStaleHumanLoadSaves(t *testing.T) {
+	for name, mutate := range map[string]func(*mapload.PartyMember){
+		"hero":    func(m *mapload.PartyMember) { m.Hero.Body++ },
+		"invalid": func(m *mapload.PartyMember) { m.Carry.LiveLoad.Load = 65536 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := currentTrainingCity(t)
+			mutate(&f.Carried[0])
+			before, graph, gold := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone(), f.Town.Gold()
+			store := SaveStore{Dir: t.TempDir()}
+			save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
+			if file, err := save(false); file == "" || err != nil {
+				t.Fatal("stale actor load refused the town SAVE:", err)
+			}
+			if !reflect.DeepEqual(before, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || gold != f.Town.Gold() {
+				t.Fatal("SAVE changed live input")
+			}
+			s, _, err := f.Snapshot(false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := f.ExportCurrentSave(s, "stale load")
+			if err != nil {
+				t.Fatal(err)
+			}
+			fresh := &FrontEnd{InstallResources: f.InstallResources}
+			if _, town, err := fresh.RestoreOriginal(raw); err != nil || !town {
+				t.Fatal("written town SAV does not load", town, err)
+			}
+			if after := trainingPartyMember(t, fresh, "hero"); after.Hero != before[0].Hero {
+				t.Fatalf("loaded Hero %+v, want the current %+v", after.Hero, before[0].Hero)
+			}
+		})
 	}
 }
 

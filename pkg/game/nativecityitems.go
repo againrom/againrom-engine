@@ -349,12 +349,18 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			continue
 		}
 		item = mapload.SourceConstructedItem(item, table)
-		ref, err := appendItem(item, false, stack.Count)
-		if err != nil {
-			return nil, err
+		// A stack is written in records of at most the count field's width;
+		// an empty stack writes none.
+		for left := stack.Count; left > 0; {
+			count := min(left, 65535)
+			left -= count
+			ref, err := appendItem(item, false, count)
+			if err != nil {
+				return nil, err
+			}
+			unit.Container = append(unit.Container, ref)
+			totalWeight += int32(int16(binary.LittleEndian.Uint16(objects[ref-1].Item.Fields[9:11]))) * int32(count)
 		}
-		unit.Container = append(unit.Container, ref)
-		totalWeight += int32(int16(binary.LittleEndian.Uint16(objects[ref-1].Item.Fields[9:11]))) * int32(stack.Count)
 	}
 	// A container holding nothing keeps the constructor's insertion index; one
 	// that received items on this path has no source index to carry.
@@ -372,10 +378,9 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		unit.ContainerTails = [2]uint32{current.Inventory.InsertIndex, uint32(current.Inventory.Accumulator)}
 	}
 
+	// A current book that does not validate still writes its known slots; an
+	// unlearned slot's parameters have no record (DIV-6688).
 	if currentBook && member.Book.State != sim.BookLegacy {
-		if err := member.Book.Validate(member.KnownSpells); err != nil {
-			return nil, err
-		}
 		if !member.Book.HasInstances() {
 			return objects, nil
 		}

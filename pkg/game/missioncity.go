@@ -173,29 +173,34 @@ func repairGeneratedHeroDefRow(doc *sav.DocumentData, ref uint16, member mapload
 	_ = savedValueField(&doc.Objects[ref-1], "T0C", uint32(row), savedValueRule{fault: ignoreMissing})
 }
 
+// nativeMissionItems writes a returned member's worn items and pack from the
+// current stacks. A retained source basis, a timed potion or a load snapshot
+// that does not validate does not stop it: the snapshot is used only while it
+// validates, and the record has no field for the rest (DIV-6679, DIV-6680).
 func nativeMissionItems(objects []sav.CityObjectData, unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, owner uint32, seq *int, ordered []sim.ItemStack) ([]sav.CityObjectData, error) {
-	if member.OriginalHuman != nil || member.Carry == nil || member.PotionEffect != nil {
-		return nil, originalCityUnsupportedf("native mission city requires a normalized native member")
-	}
-	load := member.Carry.LiveLoad
-	if load != nil {
-		if err := load.Validate(); err != nil || load.Inventory.Source.Class != 0 {
-			return nil, originalCityUnsupportedf("native mission city cannot construct retained source Human state")
-		}
+	var load *sim.ActorLoadSnapshot
+	if member.Carry != nil && member.Carry.LiveLoad != nil && member.Carry.LiveLoad.Validate() == nil {
+		load = member.Carry.LiveLoad
 	}
 	return nativeCityAttachItemsConstruct(objects, unit, member, table, owner, seq, load, ordered, true)
 }
 
+// nativeMissionHuman writes a returned member's Human from the live actor. A
+// retained source basis, a dead actor or pools short of their maxima do not
+// stop it; pools past the record's width are clamped, and a combat basis that
+// differs from the derive writes the actor's current values (DIV-6679).
 func nativeMissionHuman(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, e sim.Entity) error {
-	if e.SourceNow().Class != 0 || member.OriginalHuman != nil || member.Carry == nil || !e.Alive() || e.HP != e.MaxHP || e.Mana != e.MaxMana {
-		return originalCityUnsupportedf("native mission city Human lacks its normalized native basis")
-	}
+	member = withoutStaleCityLoad(member)
 	loadout := mapload.PartyLoadout(member, table)
 	equipped := mapload.MemberItemEquipment(member, table)
 	carried := mapload.MemberCarriedItems(member, table)
 	mapload.NormalizeShieldLoadout(&equipped, &carried, table)
 	mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter)
-	d := member.Hero.RecomputeWithSkillXP(member.Profile, loadout, member.Carry.SkillXP)
+	xp := e.SkillXP
+	if member.Carry != nil {
+		xp = member.Carry.SkillXP
+	}
+	d := member.Hero.RecomputeWithSkillXP(member.Profile, loadout, xp)
 	h, err := nativeCityHumanFromDerived(member, table, *unit, d, d.HealthMax, d.ManaMax)
 	if err != nil {
 		return err
@@ -203,22 +208,19 @@ func nativeMissionHuman(unit *sav.CityUnitData, member mapload.PartyMember, tabl
 	// The live actor's pools are maintained state. XP awards can leave them
 	// different from the next derive result; keep both the current values and
 	// the genuine future derive inputs without manufacturing a modifier.
-	for _, value := range []int32{e.HP, e.MaxHP, e.Mana, e.MaxMana} {
-		if value < 0 || value > 65535 {
-			return originalCityUnsupportedf("native mission city pool exceeds uint16")
-		}
-	}
-	h.Health, h.HealthMax, h.Mana, h.ManaMax = uint16(e.HP), uint16(e.MaxHP), uint16(e.Mana), uint16(e.MaxMana)
+	pool := func(v int32) uint16 { return uint16(min(max(v, 0), 65535)) }
+	h.Health, h.HealthMax, h.Mana, h.ManaMax = pool(e.HP), pool(e.MaxHP), pool(e.Mana), pool(e.MaxMana)
 	h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
 	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
-	if current := member.Carry.LiveLoad; current != nil {
+	if current := currentCityLoad(member); current != nil {
 		h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), uint16(int16(current.Capacity))
 		if current.Movement.Present {
 			h.Speed = uint16(current.Movement.RawSpeed)
 		}
 	}
-	if d.Combat.ToHit != e.ToHit || d.Combat.Defence != e.Defence || d.Combat.Absorption != e.Absorption || d.Skill != e.Skill {
-		return originalCityUnsupportedf("native mission city Human combat basis differs from current values")
+	h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = uint16(e.ToHit), uint16(e.Defence), uint16(e.Absorption)
+	for i, v := range e.Skill {
+		h.Attack.Skill[i] = uint16(v)
 	}
 	if err := nativeCityApplyHumanState(unit, member, h); err != nil {
 		return err

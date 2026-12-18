@@ -226,6 +226,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 }
 
 func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
+	s.Party = currentCityParty(s.Party)
 	doc, order, err := f.currentCityBase(s)
 	if err != nil {
 		return sav.DocumentData{}, err
@@ -308,18 +309,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 }
 
 func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table *mapload.Table) error {
-	if p.Carry != nil && p.Carry.LiveLoad != nil {
-		load := p.Carry.LiveLoad
-		if err := load.Validate(); err != nil {
-			return fmt.Errorf("city Human %q invariant: invalid current load: %w", p.ID, err)
-		}
-		if load.Inventory.Source.Class == 2 {
-			current := mapload.SourceHumanState(load.Inventory.Source, load.Inventory.Accumulator)
-			if current.Hero() != p.Hero {
-				return fmt.Errorf("city Human %q invariant: Hero disagrees with current actor load", p.ID)
-			}
-		}
-	}
+	p = withoutStaleCityLoad(p)
 	var h data.HumanState
 	var runtime *sav.CityHumanRuntime
 	if current, currentRuntime, ok := currentCityHuman(p); ok {
@@ -368,10 +358,9 @@ func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table 
 		unit.Scalar2[28], unit.Scalar2[29] = runtime.HealthHundredths, runtime.ManaHundredths
 		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = runtime.Reach, runtime.AttackCharge, runtime.AttackRelax
 	}
-	if p.Carry != nil && p.Carry.NativeHistory != nil {
-		if _, err := capturePartyNativeHistory(p); err != nil {
-			return err
-		}
+	// A native history that does not validate is not written; the record keeps
+	// the bytes built from the current values (DIV-6679).
+	if _, err := capturePartyNativeHistory(p); err == nil && p.Carry != nil && p.Carry.NativeHistory != nil {
 		h := p.Carry.NativeHistory
 		for n := range h.Basis.Base {
 			if h.Basis.BaseByteKnown(n) {

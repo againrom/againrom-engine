@@ -158,7 +158,10 @@ func nativeCityApplyHuman(unit *sav.CityUnitData, member mapload.PartyMember, ta
 func nativeCityApplyHumanState(unit *sav.CityUnitData, member mapload.PartyMember, h data.HumanState) error {
 	_, face := memberFigure(member)
 	if face < 1 || face > 127 {
-		return originalCityUnsupportedf("native city %s has no valid portrait face", member.Name)
+		// The record's face is seven bits; a face outside them is written as
+		// the first face, the one a member without a face is drawn with
+		// (DIV-6689).
+		face = 1
 	}
 	unit.Scalar1[2] = byte(face)
 	binary.LittleEndian.PutUint16(unit.Token[17:], h.TypeID)
