@@ -74,14 +74,14 @@ func TestWriteSpellsMakesTheWindowsEdit(t *testing.T) {
 	win, name := setup(t)
 	win.set(t, ui.ModSpellsScope, spellsGridKey, strconv.Itoa(slices.Index(rules.SpellCatalog(), name)+1))
 	// write_spells takes the rows from the last up, the globals first.
-	for _, c := range [][2]string{{spellGlobalKey + "mana_mul", "3/2"}, {"spell.mana", "20"}, {"spell.damage", "3-9"}} {
+	for _, c := range [][2]string{{spellGlobalKey + "mana_mul", "3/2"}, {"spell.mana", "20"}, {"spell.damage_min", "3"}, {"spell.damage_max", "9"}} {
 		if _, err := win.edits().SetWorkspaceField(ui.ModSpellsScope, c[0], c[1]); err != nil {
 			t.Fatalf("the window refuses %s = %s: %v", c[0], c[1], err)
 		}
 	}
 	viaMCP, _ := setup(t)
 	viaMCP.must("write_spells", map[string]any{"rows": []any{
-		row("spell."+name, "mana", "20", "damage", "3-9"), row("global.all", "mana_mul", "3/2")}})
+		row("spell."+name, "mana", "20", "damage_min", "3", "damage_max", "9"), row("global.all", "mana_mul", "3/2")}})
 	want, got := win.edits().workspace.Project.Files[mod.SpellsFile], viaMCP.edits().workspace.Project.Files[mod.SpellsFile]
 	if len(want) == 0 || string(want) != string(got) {
 		t.Fatalf("the window's spells file:\n%s\nthe MCP write's:\n%s", want, got)

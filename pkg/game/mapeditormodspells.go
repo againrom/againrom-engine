@@ -350,11 +350,7 @@ func (s *mapInspectionEdits) spellFields(base *mapload.Table, d mod.SpellData, o
 	num("radius", "editor.spells.radius", text(row.Radius), strconv.Itoa(int(game.Radius)))
 	num("duration", "editor.spells.duration", text(row.Duration), strconv.Itoa(int(game.SpellDuration)))
 	num("area_duration", "editor.spells.areaduration", text(row.AreaLife), strconv.Itoa(int(game.AreaDuration)))
-	damage := ""
-	if row.DamageMax.Set {
-		damage = fmt.Sprintf("%d-%d", row.DamageMin.Val, row.DamageMax.Val)
-	}
-	num("damage", "editor.spells.damage", damage, fmt.Sprintf("%d-%d", game.DamageMin, game.DamageMax))
+	out = append(out, s.spellDamageFields(base, d, row, game, prefix)...)
 	slot := ""
 	if p, ok := rules.GameSpellOf(g, id); ok && p.Slot != 0 {
 		slot = strconv.Itoa(int(p.Slot))
@@ -728,7 +724,14 @@ func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) err
 		case value != "" && slices.Contains(spellPictureKeys, field):
 			im, err = s.spellPictureImport(base, id, field, value)
 		default:
-			edit = func(d *mod.SpellData) error { return setSpellRowField(spellRow(d, id), field, value) }
+			edit = func(d *mod.SpellData) error {
+				r := spellRow(d, id)
+				if err := setSpellRowField(r, field, value); err != nil {
+					return err
+				}
+				completeDamagePair(base, id, r)
+				return nil
+			}
 		}
 		if err != nil {
 			return err
@@ -807,6 +810,15 @@ func setSpellRowField(r *mod.SpellRow, field, value string) error {
 		}
 		r.Off = mod.SpellBool{}
 		return nil
+	case "damage_min", "damage_max":
+		if value == "" {
+			r.DamageMin, r.DamageMax = mod.SpellInt{}, mod.SpellInt{}
+			return nil
+		}
+		if field == "damage_min" {
+			return num(&r.DamageMin)
+		}
+		return num(&r.DamageMax)
 	case "damage":
 		if value == "" {
 			r.DamageMin, r.DamageMax = mod.SpellInt{}, mod.SpellInt{}
@@ -893,4 +905,70 @@ func setSpellGlobal(g *mod.SpellGlobal, field, value string) error {
 		return nil
 	}
 	return wordErr("editor.err.spell.noglobal", field)
+}
+
+// spellDamageSums are the school skill plus Mind sums the damage line shows.
+var spellDamageSums = []int32{30, 60, 100, 130}
+
+// spellDamageFields lay a spell's damage out as its formula: the two base
+// columns the mod may set, the constants of the formula read-only, the
+// tables the row replaces them with, and the damage at a few sums of school
+// skill and Mind.
+func (s *mapInspectionEdits) spellDamageFields(base *mapload.Table, d mod.SpellData, row mod.SpellRow, game data.Spell, prefix string) []ui.InspectionField {
+	x := s.inspector
+	var out []ui.InspectionField
+	for _, c := range []struct {
+		key  string
+		v    mod.SpellInt
+		game int32
+	}{{"damage_min", row.DamageMin, game.DamageMin}, {"damage_max", row.DamageMax, game.DamageMax}} {
+		f := workspaceText(prefix+c.key, x.word("editor.spells."+c.key), "")
+		if c.v.Set {
+			f.TextValue = strconv.Itoa(int(c.v.Val))
+		}
+		f.Inherit, f.Inherited = true, strconv.Itoa(int(c.game))
+		f.Meaning = x.word("editor.spells." + c.key + ".help")
+		out = append(out, f)
+	}
+	pairs, ok := mapload.ModSpellDamage(base, d, row.Target, spellDamageSums)
+	if !ok {
+		return out
+	}
+	for _, c := range []string{"offset", "step", "cap"} {
+		label := x.word("editor.spells.damage_" + c)
+		line := x.dataLine(prefix+"damage_"+c, "", label+": "+x.word("editor.spells.damage_"+c+".value"))
+		line.Meaning = x.word("editor.spells.damage_" + c + ".help")
+		out = append(out, line)
+	}
+	if row.DamageFactor.Set || row.Power.Set || d.Global.DamageFactor.Set || d.Global.Power.Set {
+		out = append(out, x.pageLine(ui.NoteInfo, prefix+"damage_tables", "", x.word("editor.spells.damage_tables")))
+	}
+	line := ""
+	for i, p := range pairs {
+		if i > 0 {
+			line += "; "
+		}
+		line += fmt.Sprintf("%d: %d-%d", spellDamageSums[i], p[0], p[1])
+	}
+	return append(out, x.dataLine(prefix+"damage_result", line, fmt.Sprintf(x.word("editor.spells.damage_result"), line)))
+}
+
+// completeDamagePair gives a row holding one damage column the game's value
+// for the other, raised or lowered to keep the pair in order: the file keeps the pair
+// whole. Both columns empty leave the damage to the game.
+func completeDamagePair(base *mapload.Table, name string, r *mod.SpellRow) {
+	if r.DamageMin.Set == r.DamageMax.Set {
+		return
+	}
+	spells, err := data.LoadSpells(base.Spells)
+	n, ok := rules.SpellNumber(mapload.SpellGameOf(base), name)
+	if err != nil || !ok || n < 1 || n > len(spells) {
+		return
+	}
+	if !r.DamageMin.Set {
+		r.DamageMin = mod.SpellInt{Set: true, Val: min(spells[n-1].DamageMin, r.DamageMax.Val)}
+	}
+	if !r.DamageMax.Set {
+		r.DamageMax = mod.SpellInt{Set: true, Val: max(spells[n-1].DamageMax, r.DamageMin.Val)}
+	}
 }

@@ -355,3 +355,45 @@ func SpellGameProfileOf(t *Table) rules.SpellGameProfile {
 	p, _, _ := ModSpellProfile(t, d)
 	return p
 }
+
+// ModSpellDamage is the damage interval the spell target rolls under the
+// mod rows d at each school skill level plus Mind in sums: the rows'
+// columns, the global damage ratio and the row's or the global power and
+// damage_factor tables, read as a cast reads them. It reports false for a
+// spell the game lacks or one with no damage pair.
+func ModSpellDamage(t *Table, d mod.SpellData, target string, sums []int32) (pairs [][2]int64, ok bool) {
+	spells, err := data.LoadSpells(t.spells())
+	if err != nil {
+		return nil, false
+	}
+	i := modSpellIndex(spells, target)
+	if i < 0 {
+		return nil, false
+	}
+	maxDamage := int64(mod.SpellMaxDamage)
+	if t.SpellArms != nil {
+		maxDamage = 255
+	}
+	applyModSpells(t, spells, d, maxDamage)
+	rows := spellRules(spells)
+	if t.SpellArms != nil {
+		t.SpellArms(rows)
+	}
+	rule := rows[i]
+	if !rule.Damaging {
+		return nil, false
+	}
+	set, err := SpellFormulas(t, d)
+	if err != nil {
+		return nil, false
+	}
+	r, err := sim.Rules{}.WithSpellFormulas(set)
+	if err != nil {
+		return nil, false
+	}
+	for _, sum := range sums {
+		lo, hi := sim.SpellDamagePair(SpellGameOf(t), r, rule, sim.SpellPowerOf(r, rule, sum, 0))
+		pairs = append(pairs, [2]int64{lo, hi})
+	}
+	return pairs, true
+}

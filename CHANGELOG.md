@@ -32,6 +32,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission point you place on the world map now has a full dotted road from the town or the last mission, joining the map's roads at the nearest crossing; before, the road to a new point showed a single dot.
 - [BASE] In the map editor the Companions tab is gone: the companion rows are at the end of the Characters page. The Screens page now explains what a mod screen and a menu action are and previews each screen as the game draws it, and the Settings page explains that the mod's script reads those options.
 - [BASE] In the map editor you can drag any edge or corner of the open map to grow or shrink it by one cell per cell of drag; the opposite edge stays, and the new outline and size show while dragging.
+- [BASE] The mod Spells page now shows a spell's damage as its formula: the least and most base damage are two fields, the fixed 30 and 255 of the power rule are shown with help, and a line gives the damage at several skill sums; before, damage was one text field.
 
 ## 0.174.0
 

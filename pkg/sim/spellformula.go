@@ -19,6 +19,14 @@ func spellPowerUnder(r Rules, rule SpellRule, level, mind int32) int32 {
 	return spellPower(level, mind)
 }
 
+// SpellPowerOf is the power a cast of rule takes at school skill level and
+// Mind under the rule set r: the row's power table when it has one, else
+// level plus Mind less 30 held to 0..255 (MAGIC-POWER-004, R2-ENGINE-020,
+// DIV-2221).
+func SpellPowerOf(r Rules, rule SpellRule, level, mind int32) int32 {
+	return spellPowerUnder(r, rule, level, mind)
+}
+
 // SpellDamagePair is the damage interval a cast at power rolls in: the base
 // and the base plus the spread, a negative spread read as zero as the
 // damage and heal resolvers read it.

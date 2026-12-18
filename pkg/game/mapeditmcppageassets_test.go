@@ -194,7 +194,7 @@ func TestReadWriteSpellsPage(t *testing.T) {
 	flatPageCase{scope: ui.ModSpellsScope, read: read, same: true,
 		setup: func(*testing.T, modHarness) {},
 		write: func(flatPageRead) []any {
-			return []any{row("spell."+a, "mana", "20", "damage", "3-9"), row("spell."+b, "off", "2"), row("global.all", "mana_mul", "3/2")}
+			return []any{row("spell."+a, "mana", "20", "damage_min", "3", "damage_max", "9"), row("spell."+b, "off", "2"), row("global.all", "mana_mul", "3/2")}
 		},
 		finds: func(res modrt.Result) bool {
 			d := res.Spells

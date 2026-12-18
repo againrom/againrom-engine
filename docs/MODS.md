@@ -1126,6 +1126,17 @@ rows retain their existing delivery and popup routes. SAVE saturates an
 in-flight base or spread above 255 to 255;
 cold LOAD applies those saved bytes (`DIV-3002`, `DIV-2224`, `DIV-2327`).
 
+The Spells page shows a damaging spell's damage as this formula. Power is the
+school's skill plus Mind less 30, held to 0..255; k is power / 30 + 1; the cast
+rolls from the base least column times k to the base most column times k, each
+cut to a whole number. The page has one field for each base column
+(`damage_min`, `damage_max`, written as the row's `damage` pair; one typed
+alone takes the game's number for the other, kept in order), the fixed 30, 30
+and 255 as read-only lines with help, and a line of the damage at the skill
+plus Mind sums 30, 60, 100 and 130, read under the mod's columns, ratio and
+tables. The original fixes the 30 and the 30, so the file has no key for them;
+the per-power factor is the `damage_factor` table of Spell formula tables.
+
 ## Spell formula tables
 
 `data/spells.toml` can replace a spell's numbers with integer tables, in a
