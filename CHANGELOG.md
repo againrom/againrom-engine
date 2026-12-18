@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the map editor you can drag any edge or corner of the open map to grow or shrink it by one cell per cell of drag; the opposite edge stays, and the new outline and size show while dragging.
 - [BASE] The mod Spells page now shows a spell's damage as its formula: the least and most base damage are two fields, the fixed 30 and 255 of the power rule are shown with help, and a line gives the damage at several skill sums; before, damage was one text field.
 - [BASE] A mod water group painted near a lake shore now keeps its joint with the lake on its water sides and its shore only where it touches land, and the terrain list no longer offers the joint rows the rule paints itself; before, the whole border could turn to land shore and the joint row could be picked by hand.
+- [BASE] The mod window's Items page shows the chosen item as a grid of qualities by materials: a filled cell opens the item's card with its picture, name and the game's numbers and can switch it off in shops; an empty cell of a weapon the game makes no item of becomes a new item from a picture.
 
 ## 0.174.0
 

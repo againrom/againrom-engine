@@ -127,13 +127,19 @@ func TestReadWriteItemsPage(t *testing.T) {
 	kinds := []string{"item", "weapon", "change", "material"}
 	read := func(t *testing.T, h modHarness) flatPageRead {
 		rows := map[string]bool{}
-		for _, f := range h.edits().WorkspaceFields(ui.ModItemsScope) {
+		every, _ := h.edits().ModPageFields(ui.ModItemsScope)
+		for _, f := range every {
 			kind, rest, _ := strings.Cut(f.Key, ".")
 			if id, field, _ := strings.Cut(rest, "."); slices.Contains(kinds, kind) && field != "" {
 				rows[kind+"."+id] = true
 			}
 		}
-		return readShowsPage(t, h, ui.ModItemsScope, len(rows), pageAsShown(h, ui.ModItemsScope))
+		// The page shows one base's records at a time; every record shows in
+		// the page with every row.
+		return readShowsPage(t, h, ui.ModItemsScope, len(rows), func(row string) (string, []ui.InspectionField) {
+			every, _ := h.edits().ModPageFields(ui.ModItemsScope)
+			return row + ".", every
+		})
 	}
 	flatPageCase{scope: ui.ModItemsScope, read: read,
 		setup: adds(ui.ModItemsScope, itemsNewArmour, installValue(t, h.x, "Soft Mail"), itemsNewChange, installValue(t, h.x, "Dagger")),

@@ -54,6 +54,8 @@ type mapInspectionEdits struct {
 	objectiveNote                string         // the triggers whose sub-objective the last edit removed, "" for none
 	spell                        string         // the spells page's chosen spell, by catalog name
 	spellGlobals                 bool           // the spells page shows its globals unfolded
+	itemBase                     string         // the items page's chosen base, "<kind>:<name or key>"
+	itemCell                     int            // the items page's chosen cell of its grid (itemCellValue), 0 for none
 	worldMission                 int            // the World map page's chosen mission, 0 for its first
 	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot

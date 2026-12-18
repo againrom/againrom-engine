@@ -41,14 +41,21 @@ func itemIcons(x *MapInspector) {
 	}
 }
 
-// itemsField is the items page's field key; false when the page has none.
+// itemsField is the field key of the items page with every row; false when
+// the page has none.
 func itemsField(s *mapInspectionEdits, key string) (ui.InspectionField, bool) {
-	for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
+	for _, f := range itemsEvery(s) {
 		if f.Key == key {
 			return f, true
 		}
 	}
 	return ui.InspectionField{}, false
+}
+
+// itemsEvery is the items page with every row, as the page read gives it.
+func itemsEvery(s *mapInspectionEdits) []ui.InspectionField {
+	fields, _ := s.ModPageFields(ui.ModItemsScope)
+	return fields
 }
 
 // setItems makes one edit on the items page, failing the test on a refusal.
@@ -219,7 +226,7 @@ func TestItemsPageTypesOnlyNamesAndNumbers(t *testing.T) {
 		numbers = append(numbers, p.Key)
 	}
 	typed, choices := 0, 0
-	for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
+	for _, f := range itemsEvery(s) {
 		if f.ReadOnly || f.Action {
 			continue
 		}
@@ -485,7 +492,7 @@ func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 		}
 		setItems(t, s, "material.1.tier", "2")
 		var groups []string
-		for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
+		for _, f := range itemsEvery(s) {
 			if f.Group != "" && !slices.Contains(groups, f.Group) {
 				groups = append(groups, f.Group)
 			}
@@ -526,5 +533,79 @@ func TestItemsPageRefusesAMalformedRowKey(t *testing.T) {
 	}
 	if len(s.undoWorkspace) != steps {
 		t.Fatalf("a refused key made %d steps", len(s.undoWorkspace)-steps)
+	}
+}
+
+// shownItemsField is the field key of the items page as it shows.
+func shownItemsField(t *testing.T, s *mapInspectionEdits, key string) ui.InspectionField {
+	t.Helper()
+	for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
+		if f.Key == key {
+			return f
+		}
+	}
+	t.Fatalf("the items page shows no %s", key)
+	return ui.InspectionField{}
+}
+
+// The page shows the chosen base's grid, a tier a column and a material a
+// row. An empty cell takes a picture and becomes a pair the mod allows, a
+// game cell is switched off, each one draft step through the items file;
+// once the install holds a figure sheet of the base, its empty cells are
+// shut and a picture for one is refused.
+func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
+	x, s, _ := itemsPage(t)
+	base := shownItemsField(t, s, itemsBaseKey)
+	at := slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft Mail") })
+	if at < 0 || len(base.Groups) == 0 {
+		t.Fatalf("the base choice %+v", base)
+	}
+	setItems(t, s, itemsBaseKey, strconv.FormatInt(base.Choices[at].Value, 10))
+	grid := shownItemsField(t, s, itemsGridKey)
+	if len(grid.ColHeads) != 2 || len(grid.RowHeads) != 3 || len(grid.Choices) != 6 {
+		t.Fatalf("the grid has %d columns, %d rows, %d cells", len(grid.ColHeads), len(grid.RowHeads), len(grid.Choices))
+	}
+	var empty, game []int64
+	for _, c := range grid.Choices {
+		switch {
+		case grid.Icons[c.Value] != nil:
+			game = append(game, c.Value)
+		case grid.Marks[c.Value] == "+":
+			empty = append(empty, c.Value)
+		}
+	}
+	if len(empty) < 2 || len(game) == 0 {
+		t.Fatalf("the grid's empty cells %v, game cells %v", empty, game)
+	}
+	steps := len(s.undoWorkspace)
+	setItems(t, s, itemsGridKey, strconv.FormatInt(empty[0], 10))
+	shownItemsField(t, s, itemsCellSprite)
+	pair, _ := assetFile(t, "pair.png", assetPNG(t, 24, 24, color.RGBA{90, 90, 90, 255}))
+	setItems(t, s, itemsCellSprite, pair)
+	setItems(t, s, itemsGridKey, strconv.FormatInt(game[0], 10))
+	setItems(t, s, itemsCellOff, "")
+	if len(s.undoWorkspace) != steps+2 {
+		t.Fatalf("steps %d, want 2", len(s.undoWorkspace)-steps)
+	}
+	src := string(s.workspace.Project.Files[mod.ItemsFile])
+	for _, want := range []string{"[[material]]\nitem = \"Soft Mail\"", "allow = true", "sprite = \"assets/items/pair.png\"", "allow = false"} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("the items file lacks %q:\n%s", want, src)
+		}
+	}
+	grid = shownItemsField(t, s, itemsGridKey)
+	if !slices.Contains(grid.Ticked, empty[0]) || grid.Icons[empty[0]] == nil || grid.Marks[game[0]] == "" {
+		t.Fatalf("the grid after the edits: ticked %v, marks %v", grid.Ticked, grid.Marks)
+	}
+	it, _ := installFind(x.installItems(), "Soft Mail")
+	sheet := packIconStream(9, 30, 40)
+	x.archives.Containers.Overlay(graphicsPrefix+data.ItemFigureLayerPath(data.FigureDirWomanMage, data.ItemCode(it.code)), func() ([]byte, error) { return sheet, nil })
+	grid = shownItemsField(t, s, itemsGridKey)
+	if !slices.Contains(grid.Shut, empty[1]) {
+		t.Fatalf("a cell the doll would not draw is open: shut %v", grid.Shut)
+	}
+	setItems(t, s, itemsGridKey, strconv.FormatInt(empty[1], 10))
+	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsCellSprite, pair); err == nil || len(s.undoWorkspace) != steps+2 {
+		t.Fatalf("a picture for a shut cell: %v, %d steps", err, len(s.undoWorkspace)-steps)
 	}
 }

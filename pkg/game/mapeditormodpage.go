@@ -286,14 +286,18 @@ func (p *pageRows) follow(before, after, keys []string, at int) (removed, ok boo
 
 // ModPageFields is the page of scope as the MCP page read gives it: the
 // page's fields, with every row shown where the page shows one chosen row,
-// and its kinds of row.
+// and its kinds of row; no field where the window does not offer scope,
+// never the page as it shows in place of every row.
 func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, []ui.ModRowKind) {
 	r, ok := pageScope(scope)
 	if !ok || r.rows == nil || r.rows.draft == nil {
 		return s.WorkspaceFields(scope), nil
 	}
 	kinds := r.rows.shape()
-	if r.rows.every != nil && s.row().offersScope(scope) {
+	if !s.row().offersScope(scope) {
+		return nil, kinds
+	}
+	if r.rows.every != nil {
 		return r.rows.every(s), kinds
 	}
 	return s.WorkspaceFields(scope), kinds

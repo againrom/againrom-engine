@@ -278,6 +278,11 @@ type InspectionField struct {
 	// Captions, on a Grid field of W, name each cell under its picture, by
 	// the choice's value; the grid's Groups head its cells.
 	Captions map[int64]string `json:"-"`
+	// ColHeads and RowHeads, on a Grid field of W, lay its choices as a
+	// matrix, row by row, ColHeads naming its columns and RowHeads its rows;
+	// a cell without a picture shows its Marks text.
+	ColHeads []string `json:",omitempty"`
+	RowHeads []string `json:",omitempty"`
 	// Book, on a field of W, is the spell book its page shows under the
 	// grid, drawn by the game's book painter.
 	Book *InspectionBook `json:"-"`

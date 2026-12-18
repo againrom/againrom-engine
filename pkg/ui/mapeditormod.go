@@ -1085,10 +1085,31 @@ func (e *MapEditor) modGrid(f InspectionField, width int) *popupGrid {
 		indices[c.Value] = n
 		cell := popupGridCell{Icon: f.Icons[c.Value], Tip: c.Label, TipPictures: f.Variations[c.Value], Pressed: c.Value == f.Value,
 			Ticked: slices.Contains(f.Ticked, c.Value), Inert: slices.Contains(f.Shut, c.Value), Caption: f.Captions[c.Value]}
-		if f.Small && cell.Icon == nil {
+		if (f.Small || len(f.ColHeads) > 0) && cell.Icon == nil {
 			cell.Label = f.Marks[c.Value]
 		}
 		g.Cells = append(g.Cells, cell)
+	}
+	if len(f.ColHeads) > 0 {
+		// A matrix: its columns are the heads, each as wide as its widest
+		// word, its rows headed in a column as wide as the widest row head.
+		g.Cols, g.ColHeads, g.RowHeads, g.HeadFlat = len(f.ColHeads), f.ColHeads, f.RowHeads, true
+		if body := e.bodyFont(); body != nil {
+			line := fontHeight(body, 15) + popupRowExtra
+			g.HeadW, g.HeadH = 8, line
+			for _, h := range f.RowHeads {
+				g.HeadW = max(g.HeadW, body.Advance(h)+8)
+			}
+			for _, h := range f.ColHeads {
+				for _, word := range lineWords(h) {
+					g.Side = min(max(g.Side, body.Advance(word)+8), 2*gridCellSide)
+				}
+				if len(headLines(body, h, g.side()-4)) > 1 {
+					g.HeadH = 2 * line
+				}
+			}
+		}
+		return g
 	}
 	if body := e.bodyFont(); body != nil && g.CaptionH > 0 {
 		// A caption stands whole under its picture: the cell widens to the

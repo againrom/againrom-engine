@@ -40,17 +40,21 @@ var itemNumberWords = map[string]string{"defence": "editor.items.defence", "abso
 // installItem is one row of the install's armour, shield or weapon table as
 // the items page offers it: its table, its name as the items file spells it,
 // its row, the code class it composes and the code of its first allowed pair,
-// and the name the game shows for that code, in UTF-8.
+// the name the game shows for that code, in UTF-8, and its material masks;
+// empty marks a weapon row the game makes no item of.
 type installItem struct {
 	table, name, shown string
 	row, class         int
 	code               int64
+	masks              [data.ShopShapes]uint16
+	empty              bool
 }
 
 // installItems is the one list of the install's item rows the items page
 // offers: armour, then shields, then weapons. A name a table holds twice is
 // offered once, as the item layer keys its first row; a weapon the game has
-// no name for is not offered, and an armour it has none for is its row's name.
+// no name for is not offered unless its masks allow no pair, then by its
+// row's name as empty, and an armour it has none for is its row's name.
 func (x *MapInspector) installItems() []installItem {
 	t := x.contextBase().table
 	if t == nil {
@@ -73,13 +77,14 @@ func (x *MapInspector) installItems() []installItem {
 			seen[r.Name] = true
 			code := r.Code(r.FirstPair())
 			shown, ok := x.installItemName(code)
-			if !ok && c.table == "weapon" {
+			empty := r.Masks == [data.ShopShapes]uint16{}
+			if !ok && c.table == "weapon" && !empty {
 				continue
 			}
 			if !ok {
 				shown = vfs.DecodeText([]byte(r.Name))
 			}
-			out = append(out, installItem{table: c.table, name: r.Name, shown: shown, row: r.Row, class: r.Class, code: int64(code)})
+			out = append(out, installItem{table: c.table, name: r.Name, shown: shown, row: r.Row, class: r.Class, code: int64(code), masks: r.Masks, empty: empty && c.table == "weapon"})
 		}
 	}
 	return out
@@ -115,7 +120,7 @@ func anyItem(installItem) bool { return true }
 
 func armourBase(it installItem) bool { return it.table != "weapon" && itemSlotName(it.class) != "" }
 
-func weaponBase(it installItem) bool { return it.table == "weapon" }
+func weaponBase(it installItem) bool { return it.table == "weapon" && !it.empty }
 
 func standInFor(slot int) func(installItem) bool {
 	return func(it installItem) bool { return it.table != "weapon" && it.class == slot }
@@ -253,11 +258,16 @@ func itemThings(items mod.ItemData) int {
 	return n
 }
 
-// itemsFields is W's items page: the choices that add a record, then each
-// row the mod adds, each change of a game item and each material record.
-// Every item is chosen by its game name and picture, every picture through
-// the file choice; names are typed per language and numbers as numbers.
-func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
+// itemsFields is W's items page as it shows: the grid of the chosen base.
+func (s *mapInspectionEdits) itemsFields() []ui.InspectionField { return s.itemsPage(false) }
+
+// itemsPage is the items page: the choices that add a record, then each
+// record's fields, each row the mod adds, each change of a game item and
+// each material record under its heading where every is set, else the
+// grid of the chosen base (itemsGrid). Every item is chosen by its game
+// name and picture, every picture through the file choice; names are typed
+// per language and numbers as numbers.
+func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 	x := s.inspector
 	if !s.modPageHolds() {
 		return nil
@@ -281,6 +291,13 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
 	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
 	out = append(out, addTreasure)
+	var blocks []itemBlock
+	// block is one record's fields under its heading, owned by the base
+	// whose view shows it, and by its cell for a material record; own marks
+	// the fields of the added row the base is.
+	block := func(owner string, cell int, own bool, head string, fields ...ui.InspectionField) {
+		blocks = append(blocks, itemBlock{owner: owner, cell: cell, own: own, head: head, fields: fields})
+	}
 	heads := map[string]bool{}
 	group := func(head string, fields ...ui.InspectionField) {
 		// Two records may carry one name (two armours from one game item); a
@@ -389,7 +406,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		}
 		fields = append(fields, x.keptLines(k, kept...)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
-		group(offTag(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
+		block("item:"+r.Key, 0, true, offTag(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
 	for _, w := range items.Of(mod.ItemWeapon) {
 		k := "weapon." + w.Key + "."
@@ -405,14 +422,14 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		}
 		fields = append(fields, sprite(k, w.Sprite, codeOf(w.Base))...)
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
-		group(offTag(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), rowOff(items, w.Key)), append(fields, remove(k))...)
+		block("weapon:"+w.Key, 0, true, offTag(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), rowOff(items, w.Key)), append(fields, remove(k))...)
 	}
 	for _, r := range items.Of(mod.ItemTreasure) {
 		k := "treasure." + r.Key + "."
 		fields := append(names(k, r.NameKey), num(k+"price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
 		fields = append(fields, sprite(k, r.Sprite, 0)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
-		group(offTag(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
+		block("treasure:"+r.Key, 0, true, offTag(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
 	for i, c := range items.Changes {
 		if ownItem(items, c.Item) {
@@ -444,7 +461,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		if it.name != "" {
 			name = it.shown
 		}
-		group(offTag(fmt.Sprintf(x.word("editor.items.change"), name), c.Off != nil && *c.Off), append(fields, remove(k))...)
+		block(itemRecordOwner(items, install, c.Item), 0, false, offTag(fmt.Sprintf(x.word("editor.items.change"), name), c.Off != nil && *c.Off), append(fields, remove(k))...)
 	}
 	t := x.contextBase().table
 	for i, m := range items.Of(mod.ItemMaterial) {
@@ -486,9 +503,19 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			}
 			head = fmt.Sprintf(x.word("editor.items.materialstate"), head, x.scaleText("tier", t.Shapes, shape), x.scaleText("material", t.Materials, material), state)
 		}
-		group(head, append(fields, remove(k))...)
+		cell := 0
+		if shape >= 0 && material >= 0 {
+			cell = itemCellValue(shape, material)
+		}
+		block(itemRecordOwner(items, install, m.Item), cell, false, head, append(fields, remove(k))...)
 	}
-	return out
+	if every {
+		for _, b := range blocks {
+			group(b.head, b.fields...)
+		}
+		return out
+	}
+	return s.itemsGrid(out, blocks, items, install)
 }
 
 // scaleText is entry i of the tier or material scale sc by its word on axis.
@@ -565,12 +592,20 @@ func (s *mapInspectionEdits) newItemRow(d *mod.ItemData, sets map[string]mod.Str
 // setItemsField makes one edit of the items page a draft step; a value the
 // items reader or the item layer refuses is refused in its words.
 func (s *mapInspectionEdits) setItemsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.itemsEdit)
+	return s.modPageEdit(key, value, s.itemsEdit, itemsBaseKey, itemsGridKey)
 }
 
 func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocument, error) {
 	if value == "0" && slices.Contains(itemsPrompts, key) {
 		return nil, nil
+	}
+	switch key {
+	case itemsBaseKey, itemsGridKey:
+		return nil, s.itemsView(key, value)
+	case itemsCellSprite:
+		if value != "" {
+			return s.cellSprite(value, false)
+		}
 	}
 	if key == itemsNewTreasure && value != "" {
 		return s.newTreasure(value, false)
@@ -609,7 +644,8 @@ var itemsRows = pageRows{kinds: []pageKind{
 	placedKind("material", func(d mod.Data) int { return len(d.Items.Of(mod.ItemMaterial)) }),
 	keyedItemKind(mod.ItemTreasure),
 }, draft: (*mapInspectionEdits).itemsDraft, files: func(*editorModDocument) []string { return itemFiles() },
-	text: func(s *mapInspectionEdits) rowText { return s.itemNames }}
+	text:  func(s *mapInspectionEdits) rowText { return s.itemNames },
+	every: func(s *mapInspectionEdits) []ui.InspectionField { return s.itemsPage(true) }}
 
 // keyedItemKind is the page kind of the added rows of kind k, by their keys.
 func keyedItemKind(k mod.ItemKind) pageKind {
@@ -643,6 +679,8 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		}
 		return s.writeItemsDraft(k.w, func(d *mod.ItemData, sets map[string]mod.Strings) error {
 			s.newItemRow(d, sets, it)
+			r := d.Rows[len(d.Rows)-1]
+			s.chooseItemBase(r.Kind.Table()+":"+r.Key, 0)
 			return nil
 		})
 	case itemsNewChange:
@@ -651,13 +689,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			return gone
 		}
 		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			c := mod.ItemChange{Item: name}
-			if p, ok := x.shippedItemRow(name); ok && len(p) > 2 {
-				t := x.contextBase().table
-				price := data.ItemPrice(p[2], t.Shapes, t.Materials, data.ModItemShape, data.ModItemMaterial)
-				c.Price = &price
-			}
-			d.Changes = append(d.Changes, c)
+			d.Changes = append(d.Changes, x.newItemChange(name))
 			return nil
 		})
 	case itemsNewTreasure:
@@ -672,9 +704,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			if !ok {
 				return gone
 			}
-			d.Rows = append(d.Rows, x.newItemMaterial(it, name))
+			d.Rows = append(d.Rows, x.newItemMaterial(it, name, 0, false))
 			return nil
 		})
+	}
+	if edit, ok := s.cellEdit(key, value); ok {
+		return s.writeItemsDraft(k.w, edit)
 	}
 	record, id, field, ok := modRowIDs(key, 1)
 	if !ok || field == "" {
@@ -940,14 +975,17 @@ func setItemMaterialName(m *mod.ItemRow, sets map[string]mod.Strings, lang, valu
 	return nil
 }
 
-// newItemMaterial is the material record "new.material" adds for the item
-// it, named name: the first tier and material its masks do not allow, the
-// first of each for a weapon row the mod adds or a row that allows them all.
-// It is not allowed yet: a picture chosen for it, or the allow choice, does.
-func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemRow {
+// newItemMaterial is the one builder of a material record for the item it,
+// named name, allowing its pair or not by allow: the pair of grid cell
+// (itemCellValue); with cell 0, as "new.material" adds it, the first tier
+// and material its masks do not allow, the first of each for a weapon row
+// the mod adds or a row that allows them all.
+func (x *MapInspector) newItemMaterial(it installItem, name string, cell int, allow bool) mod.ItemRow {
 	t := x.contextBase().table
 	shape, material := 0, 0
-	if t != nil && it.name != "" {
+	if cell > 0 {
+		shape, material = itemCellOf(cell)
+	} else if t != nil && it.name != "" {
 		var base data.Collection = t.Armors
 		switch it.table {
 		case "shield":
@@ -968,7 +1006,7 @@ func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemRow 
 			}
 		}
 	}
-	m := mod.ItemRow{Kind: mod.ItemMaterial, Item: name}
+	m := mod.ItemRow{Kind: mod.ItemMaterial, Item: name, Allow: allow}
 	if t != nil {
 		m.Tier, m.Material = t.Shapes.EntryName(shape), t.Materials.EntryName(material)
 	}
@@ -1085,6 +1123,7 @@ func (s *mapInspectionEdits) newTreasureEdit() itemSpriteEdit {
 			sets[l][nameKey] = s.inspector.word("editor.items.treasure.name")
 		}
 		d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemTreasure, Key: key, NameKey: nameKey, Price: newTreasurePrice, Sprite: rel})
+		s.chooseItemBase("treasure:"+key, 0)
 		return nil
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"againrom/pkg/data"
 	"againrom/pkg/ui"
 )
 
@@ -86,11 +87,42 @@ func TestItemsPageOffersEveryInstallItemByTheGamesName(t *testing.T) {
 	}
 	want := 0
 	for _, it := range items {
-		if it.table == "weapon" || armourBase(it) {
+		if weaponBase(it) || armourBase(it) {
 			want++
 		}
 	}
 	if offered != want || offered == 0 {
 		t.Fatalf("offered %d choices of %d items", offered, want)
+	}
+}
+
+// On each install, every item row the game makes items of has a figure
+// sheet the hero's doll draws, and a pair a mod adds to it would have none;
+// the weapon rows it makes no item of have none, so the items page opens
+// their empty cells only.
+func TestItemsPageOpensCellsOnlyOfRowsTheDollNeverDraws(t *testing.T) {
+	assets := os.Getenv("AGAINROM_ASSETS")
+	if assets == "" {
+		t.Skip("no AGAINROM_ASSETS: needs lawful install")
+	}
+	x, s := installItemsPage(t, assets)
+	var empty []string
+	for _, it := range x.installItems() {
+		if it.empty {
+			empty = append(empty, it.name)
+		}
+		if x.dollDraws(data.ItemCode(it.code)) == it.empty {
+			t.Errorf("row %q (empty %v): the doll draws it %v", it.name, it.empty, !it.empty)
+		}
+	}
+	t.Logf("%s: rows of no item %q", assets, empty)
+	if len(empty) == 0 {
+		return
+	}
+	// A picture makes the first such row's first cell an item the item
+	// layer takes.
+	s.chooseItemBase("install:"+empty[0], itemCellValue(0, 0))
+	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsCellSprite, facePNGSized(t, 32, 32)); err != nil {
+		t.Fatalf("a picture for %s: %v", empty[0], err)
 	}
 }
