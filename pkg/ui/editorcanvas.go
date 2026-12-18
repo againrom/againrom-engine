@@ -34,6 +34,9 @@ type popupCanvas struct {
 	// Beside stands the canvas in the first of two columns, its view as tall
 	// as the sheet allows, with the rows in the second.
 	Beside bool
+	// Above stands the canvas over the rows, as wide as the popup; the rows
+	// follow under it.
+	Above bool
 	// Aside, when set with Beside, is the second column's width in pixels:
 	// the view takes the rest of the window, so the rows' column does not
 	// move with the sheet.

@@ -3,6 +3,10 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/draw"
+	"math"
+
+	"againrom/pkg/render/catmullrom"
 )
 
 // InspectionWorldMap is a W page's world map as the game composes it and
@@ -63,17 +67,89 @@ func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
 	return InspectionField{}, false
 }
 
-// modWorldMap is m as a canvas and its drop rule: each placed mark a dot and
-// a label on a dark plate beside it, inside the map, carried onto the map's
-// ground. A mark without a point has a box that holds nothing.
-func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDrop) {
-	size := image.Pt(640, 480)
+// worldMapSize is the size of the map the game composes.
+var worldMapSize = image.Pt(640, 480)
+
+// worldMapFrame is where the map picture stands on the canvas's sheet: Rect,
+// of the aspect of Orig, the map's own size. It is the one place that turns a
+// map point into a sheet point (Sheet, for drawing a mark) and a sheet point
+// into a map point (World, for a press or a drop), so a mark is drawn and
+// hit at the same place at any size.
+type worldMapFrame struct {
+	Orig image.Point
+	Rect image.Rectangle
+}
+
+// worldMapFit is the frame of a picture of size orig in a sheet of size room:
+// the largest size of the picture's aspect the room holds, centred.
+func worldMapFit(orig, room image.Point) worldMapFrame {
+	scale := math.Min(float64(room.X)/float64(orig.X), float64(room.Y)/float64(orig.Y))
+	if room.X <= 0 || room.Y <= 0 || scale <= 0 {
+		return worldMapFrame{orig, image.Rectangle{Max: orig}}
+	}
+	size := image.Pt(max(1, int(math.Round(float64(orig.X)*scale))), max(1, int(math.Round(float64(orig.Y)*scale))))
+	at := room.Sub(size).Div(2)
+	return worldMapFrame{orig, image.Rectangle{Min: at, Max: at.Add(size)}}
+}
+
+// local is the point p of the map as a point of the picture as drawn.
+func (w worldMapFrame) local(p image.Point) image.Point {
+	return image.Pt(int(math.Round(float64(p.X)*float64(w.Rect.Dx())/float64(w.Orig.X))), int(math.Round(float64(p.Y)*float64(w.Rect.Dy())/float64(w.Orig.Y))))
+}
+
+// Sheet is the sheet point of the map point p.
+func (w worldMapFrame) Sheet(p image.Point) image.Point { return w.Rect.Min.Add(w.local(p)) }
+
+// World is the map point at sheet point p; a point off the picture reads
+// off the map, which the game clamps.
+func (w worldMapFrame) World(p image.Point) image.Point {
+	at := p.Sub(w.Rect.Min)
+	return image.Pt(int(math.Round(float64(at.X)*float64(w.Orig.X)/float64(w.Rect.Dx()))), int(math.Round(float64(at.Y)*float64(w.Orig.Y)/float64(w.Rect.Dy()))))
+}
+
+// worldMapFrameOf is the frame the canvas of spec s shows field f's map in:
+// the picture's place on the sheet; a map without a picture stands at its own
+// size in the sheet's corner.
+func worldMapFrameOf(s popupSpec, f InspectionField) worldMapFrame {
+	orig := worldMapSize
+	if f.WorldMap.Picture != nil {
+		orig = f.WorldMap.Picture.Bounds().Size()
+	}
+	if s.Canvas == nil || s.Canvas.Picture == nil {
+		return worldMapFrame{orig, image.Rectangle{Max: orig}}
+	}
+	return worldMapFrame{orig, s.Canvas.Picture.Rect}
+}
+
+// modWorldMap is m as a canvas and its drop rule, the picture at the largest
+// size of its aspect that fits room, centred: each placed mark a dot and a
+// label on a dark plate beside it, inside the map, carried onto the map's
+// ground. A mark without a point has a box that holds nothing. A canvas made
+// without paint only measures the map: it keeps the picture unscaled.
+func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint bool) (*popupCanvas, []popupDrop) {
+	size := worldMapSize
 	if m.Picture != nil {
 		size = m.Picture.Bounds().Size()
 	}
+	frame := worldMapFit(size, room)
+	if m.Picture == nil {
+		frame = worldMapFrame{size, image.Rectangle{Max: size}}
+	}
+	size = frame.Rect.Size()
+	picture := m.Picture
+	if m.Picture != nil && paint {
+		picture = image.NewRGBA(frame.Rect)
+		if size == m.Picture.Bounds().Size() {
+			draw.Draw(picture, frame.Rect, m.Picture, m.Picture.Bounds().Min, draw.Src)
+		} else {
+			scaled := image.NewRGBA(image.Rectangle{Max: size})
+			catmullrom.Resample(scaled, m.Picture, float64(size.X)/float64(m.Picture.Bounds().Dx()), 0, 0)
+			draw.Draw(picture, frame.Rect, scaled, image.Point{}, draw.Src)
+		}
+	}
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
-	c := &popupCanvas{Picture: m.Picture, At: e.graphAt, Beside: true}
+	c := &popupCanvas{Picture: picture, At: e.graphAt, Above: true}
 	// Every placed point holds a dot no label covers. The chosen mark's label
 	// is set first; each other label stands on the first side of its dot
 	// (right, left, above, below) that lies on no dot or label, else steps down
@@ -81,7 +157,7 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 	var taken []image.Rectangle
 	for _, k := range m.Marks {
 		if k.Placed {
-			taken = append(taken, worldMapDot(k.At).Inset(-1))
+			taken = append(taken, worldMapDot(frame.local(k.At)).Inset(-1))
 		}
 	}
 	order := make([]int, 0, len(m.Marks))
@@ -116,8 +192,9 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 			b.Band = editorWarning
 		}
 		if k.Placed {
-			b.Area = worldMapLabel(k.At, image.Pt(w, h), size, taken)
+			b.Area = worldMapLabel(frame.local(k.At), image.Pt(w, h), size, taken)
 			taken = append(taken, b.Area)
+			b.Area = b.Area.Add(frame.Rect.Min)
 			c.Areas = append(c.Areas, canvasArea{Area: b.Area, Fill: editorPanel, Edge: editorPanel})
 		} else {
 			b.Inert, b.Empty = true, true
@@ -133,9 +210,12 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 		if k.Chosen {
 			fill = editorWarning
 		}
-		c.Boxes = append(c.Boxes, canvasBox{Area: worldMapDot(k.At), Inert: true, Fill: fill, Edge: editorPanel})
+		c.Boxes = append(c.Boxes, canvasBox{Area: worldMapDot(frame.Sheet(k.At)), Inert: true, Fill: fill, Edge: editorPanel})
 	}
 	c.Sheet = size
+	if m.Picture != nil {
+		c.Sheet = room
+	}
 	c.Height = c.Sheet.Y
 	return c, []popupDrop{{From: popupCanvasBox, To: popupCanvasGround, Word: "move"}}
 }
@@ -202,18 +282,16 @@ func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image
 	return r
 }
 
-// worldMapClick is a press on the map's ground at p in layout l: on another
-// mission's dot it chooses that mission; elsewhere on the picture it sends
-// field f the move of the chosen mission's point there. A chosen mission the
-// install's map places, or none, takes no point.
-func (e *MapEditor) worldMapClick(l popupLayout, f InspectionField, p image.Point) {
-	picture := image.Rect(0, 0, 640, 480)
-	if f.WorldMap.Picture != nil {
-		picture = f.WorldMap.Picture.Bounds()
-	}
+// worldMapClick is a press on the map's ground at p in layout l of spec s: on
+// another mission's dot it chooses that mission; elsewhere on the picture it
+// sends field f the move of the chosen mission's point there. A chosen
+// mission the install's map places, or none, takes no point.
+func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField, p image.Point) {
+	frame := worldMapFrameOf(s, f)
 	at := p.Sub(l.Canvas.Min.Sub(l.CanvasAt))
+	world := frame.World(at)
 	cell := image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}
-	if l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() || picture.Intersect(cell).Empty() {
+	if l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() || frame.Rect.Intersect(cell).Empty() {
 		return
 	}
 	chosen := WorldMapMark{}
@@ -222,13 +300,13 @@ func (e *MapEditor) worldMapClick(l popupLayout, f InspectionField, p image.Poin
 		case k.Number == 0:
 		case k.Chosen:
 			chosen = k
-		case k.Placed && !worldMapDot(k.At).Inset(-2).Intersect(cell).Empty():
+		case k.Placed && !worldMapDot(frame.Sheet(k.At)).Inset(-2).Intersect(cell).Empty():
 			_ = e.modAction(f.Key, fmt.Sprintf("choose %d", k.Number))
 			return
 		}
 	}
 	if chosen.Number > 0 && !chosen.Fixed {
-		_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", chosen.Number, at.X, at.Y))
+		_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", chosen.Number, world.X, world.Y))
 	}
 }
 
@@ -240,5 +318,18 @@ func (e *MapEditor) worldMapDrop(s popupSpec, f InspectionField, c popupCarry) {
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	at := c.at.Sub(l.Canvas.Min.Sub(l.CanvasAt))
-	_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", f.WorldMap.Marks[c.index].Number, at.X, at.Y))
+	world := worldMapFrameOf(s, f).World(at)
+	_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", f.WorldMap.Marks[c.index].Number, world.X, world.Y))
+}
+
+// PopupWorldMapPoint is the window point where the shown World map page draws
+// map point p; false while the page shows no map.
+func (e *MapEditor) PopupWorldMapPoint(p image.Point) (image.Point, bool) {
+	s, _, ok := e.objectSpec()
+	f, has := e.modWorldMapField()
+	if !ok || !has || s.Canvas == nil {
+		return image.Point{}, false
+	}
+	l := layoutPopup(s, e.font, e.bodyFont())
+	return worldMapFrameOf(s, f).Sheet(p).Add(l.Canvas.Min.Sub(l.CanvasAt)), true
 }

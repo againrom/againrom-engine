@@ -907,7 +907,10 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 				s.Canvas, s.Drops = e.modBook(f.Book, s.Width)
 			}
 			if f.WorldMap != nil {
-				s.Canvas, s.Drops = e.modWorldMap(f.WorldMap)
+				// The first pass shows the map as wide as the popup; the last
+				// fits it to the view the layout leaves it.
+				wide := s.Width - 2*popupPad
+				s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, image.Pt(wide, wide*worldMapSize.Y/worldMapSize.X), false)
 			}
 		}
 	}
@@ -1132,6 +1135,20 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if page.graph {
 		e.modFieldsTop = max(0, min(e.modFieldsTop, fieldsLines(s)-s.MaxRows))
 		s.ColumnTops = []int{e.modFieldsTop, e.modFieldsTop}
+	}
+	if f, ok := e.modWorldMapField(); ok && s.Canvas != nil && s.Canvas.Above {
+		// The map is as wide as the view the layout gives the canvas, its
+		// whole height on the sheet; the view's own bar and the wheel scroll
+		// what the page has no height for.
+		l := layoutPopup(s, e.font, e.bodyFont())
+		orig := worldMapSize
+		if f.WorldMap.Picture != nil {
+			orig = f.WorldMap.Picture.Bounds().Size()
+		}
+		room := image.Pt(l.Canvas.Dx(), l.Canvas.Dx()*orig.Y/orig.X)
+		if room.X > 0 && room.Y > 0 {
+			s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, room, true)
+		}
 	}
 	// modPress hits this spec itself, so it stands where objectSpec does.
 	e.keepInRoom(popObject, &s)
@@ -1458,7 +1475,7 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
 			e.modCarryClick(s, part, n)
 		} else if ok {
-			e.worldMapClick(l, f, p)
+			e.worldMapClick(s, l, f, p)
 		}
 		return true
 	}

@@ -34,6 +34,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] Opening a map or a mod in the editor while its MCP server runs no longer shows a second, centred "MCP connection" window next to the corner one.
+- [BASE] The mod window's World map page draws the map across the whole width of the window, its proportions kept, scrolled by the wheel or the bar when the page has no height for it, and the mission selector, Clear and Test path stand under it; a click or a drop on the map still places the point at the same map coordinates.
 - [BASE] A weapon row whose damage a `[[material]]` or a `[[change]]` takes past a byte on an allowed pair is now refused when the mod loads, naming the file, row and pair, instead of being cut in play; in the map editor, setting the last field of a `[[change]]` back to «As in the game» now removes the change instead of leaving one the reader refuses.
 - [BASE] Test play (F5) in the map editor no longer refuses to start because of a problem in the open mod's missions file; it starts the game and shows the problem as a warning on the status line.
 - [BASE] A trigger action that changes a doll to a doll the mod does not have is now a warning in the map editor's check, naming the trigger and the value; before, the check passed it silently and the doll drew no figure.

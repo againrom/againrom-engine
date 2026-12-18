@@ -1698,6 +1698,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	if !flow.cardBelow {
 		contentY += flow.cardBand()
 	}
+	canvasY := contentY
+	if c := s.Canvas; c != nil && c.Above {
+		contentY += c.height()
+	}
 	barShown := s.Body.MaxRows > 0 && popupBarCount(s) > s.Body.MaxRows
 	shareBar := 0
 	if barShown && !s.Body.ColumnBar {
@@ -1978,6 +1982,8 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	if c := s.Canvas; c != nil && c.Beside {
 		share := firstShare(s, contentRight-r.Min.X-popupPad, shareBar)
 		l.placeCanvas(c, image.Rect(r.Min.X, r.Min.Y, r.Min.X+popupPad+share, r.Max.Y), contentY, legend)
+	} else if c != nil && c.Above {
+		l.placeCanvas(c, r, canvasY, legend)
 	} else if c != nil {
 		y = l.placeCanvas(c, r, y, legend)
 	}

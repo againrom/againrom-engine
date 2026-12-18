@@ -38,8 +38,13 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 	if view.Dx() < 640 || view.Dy() < 480 {
 		t.Fatalf("the map shows in a view of %v, less than its 640x480", view.Size())
 	}
+	// The map is drawn as wide as the page: the click at the drawn place of
+	// the map point (300,200) places the mission at that point.
 	at := image.Pt(300, 200)
-	p := view.Min.Add(at)
+	p, ok := e.PopupWorldMapPoint(at)
+	if !ok || !p.In(view) || view.Dx() <= 640 {
+		t.Fatalf("map point %v is drawn at %v (%v) in a view of %v", at, p, ok, view)
+	}
 	for _, r := range rects {
 		if p.In(r) {
 			t.Fatalf("a label stands on the point clicked: %v", r)
