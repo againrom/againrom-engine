@@ -136,22 +136,26 @@ func TestEscortHealComparesSignedWords(t *testing.T) {
 	}
 }
 
-// Without a percentage the first game's floor is the constructor's 95 percent;
-// the second game, which no claim reaches, keeps the quarter.
+// No percentage: first game full mana, or 95 percent if equipped; second a quarter.
 func TestEscortHealFloorWithoutAPercentage(t *testing.T) {
 	for _, tc := range []struct {
 		second      bool
+		armed       bool
 		hp, maxMana int32
 		want        bool
 	}{
-		{false, 99, 1, true}, {false, 99, 2, false}, {false, 99, 3, false}, {false, 49, 2, true}, {false, 99, 4, false},
-		{true, 99, 3, true}, {true, 99, 4, false},
+		{false, false, 99, 1, false}, {false, false, 99, 3, false}, {false, false, 49, 2, true}, {false, false, 49, 4, true},
+		{false, true, 99, 1, true}, {false, true, 99, 2, false}, {false, true, 99, 3, false}, {false, true, 49, 2, true},
+		{true, false, 99, 3, true}, {true, false, 99, 4, false},
 	} {
 		w, _ := secondHealWorld(t, tc.second)
 		w.autoHealing[2] = autoHealingPolicy{}
+		if tc.armed {
+			w.equipment[1][slotWeapon] = ItemInstance{Code: 0x0901, Kind: 1}
+		}
 		w.entities[0].HP, w.entities[1].MaxMana = tc.hp, tc.maxMana
 		if got := w.escortHeal(1, 0); got != tc.want {
-			t.Errorf("second %v health %d maximum mana %d: %v, want %v", tc.second, tc.hp, tc.maxMana, got, tc.want)
+			t.Errorf("second %v armed %v health %d maximum mana %d: %v, want %v", tc.second, tc.armed, tc.hp, tc.maxMana, got, tc.want)
 		}
 	}
 }

@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] A player who leaves a network game now always ends the other player's game as a leave; before, the other side could show a lost connection.
+- [ROM1] A computer creature placed on a map with no item equipped now keeps all its mana as its heal reserve, so it heals its charge by the original's rule; before, it kept 95 percent.
 
 ## 0.174.0
 

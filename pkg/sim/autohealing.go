@@ -103,8 +103,24 @@ func (w *World) manaFloor(e Entity) int32 {
 	percent, present := w.AutoHealing(e.Owner)
 	if !present {
 		percent = w.game.absentFloorPercent
+		if w.game.bareFloorIsMaximum && w.wearsNothing(e.ID) {
+			percent = 100
+		}
 	}
 	return int32(int16(manaFloorWord(e.MaxMana, percent)))
+}
+
+func (w *World) wearsNothing(id EntityID) bool {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 || i >= len(w.equipment) {
+		return true
+	}
+	for _, it := range w.equipment[i] {
+		if !it.Empty() {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *World) unarmedHeal(ci int) (SpellRule, bool) {

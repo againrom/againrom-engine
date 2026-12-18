@@ -254,6 +254,7 @@ type gameProfile struct {
 	// absentFloorPercent: the floor's share of maximum mana for a Player that
 	// carries no percentage (DIV-2600).
 	absentFloorPercent uint32
+	bareFloorIsMaximum bool
 	// computerHealOwnSide: a computer mage's automatic heal reaches its own
 	// owner and allied owners alone (DIV-4756).
 	computerHealOwnSide bool
@@ -421,6 +422,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				skillAward:            firstGameSkillAward,
 				computerSupport:       supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
 				absentFloorPercent:    95,
+				bareFloorIsMaximum:    true,
 				cellEvent:             cellEventRelocating,
 				cellMoveStand:         scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
 				orders:                orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
