@@ -487,14 +487,14 @@ func (s *mapInspectionEdits) itemCard(b itemBase, shipped, now [data.ShopShapes]
 		return itemRecordCell(t, m) == s.itemCell
 	})
 	pick := func(label, help string) ui.InspectionField {
-		f := workspaceText(itemsCellSprite, x.word(label), "")
-		f.Meaning, f.Pick = x.word(help), []string{"png"}
+		f := workspaceText(itemsCellSprite, label, "")
+		f.Meaning, f.Pick = help, []string{"png"}
 		return f
 	}
 	switch {
 	case was && is && !held:
 		out = append(out, langTextPair(x.editorTextLanguage(), itemsCellName, x.word("editor.items.name"), x.word("editor.items.cell.name.help"), func(string) string { return "" }, 0)...)
-		out = append(out, pick("editor.items.cell.own", "editor.items.sprite.help"),
+		out = append(out, pick(x.word("editor.items.cell.own"), x.word("editor.items.sprite.help")),
 			ui.InspectionField{Key: itemsCellOff, Label: x.word("editor.items.cell.switchoff"), Meaning: x.word("editor.items.cell.switchoff.help"), Action: true, Inline: true})
 	case !was && !is:
 		if !b.it.empty && x.dollDraws(data.ItemCode(b.it.code)) {
@@ -502,7 +502,7 @@ func (s *mapInspectionEdits) itemCard(b itemBase, shipped, now [data.ShopShapes]
 			break
 		}
 		out = append(out, x.pageLine(ui.NoteNone, "cell.create", "", fmt.Sprintf(x.word("editor.items.cell.create"), name)),
-			pick("editor.items.cell.sprite", "editor.items.cell.sprite.help"))
+			pick(x.word("editor.items.cell.sprite"), x.word("editor.items.cell.sprite.help")))
 	}
 	return out
 }
@@ -526,10 +526,10 @@ func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, ma
 	if t == nil || code == 0 || t.Shapes == nil || t.Materials == nil {
 		return nil
 	}
-	line := func(n int, word string, args ...any) ui.InspectionField {
-		return x.pageLine(ui.NoteNone, "cell.number."+strconv.Itoa(n), "", fmt.Sprintf(x.word(word), args...))
+	line := func(n int, text string, args ...any) ui.InspectionField {
+		return x.pageLine(ui.NoteNone, "cell.number."+strconv.Itoa(n), "", fmt.Sprintf(text, args...))
 	}
-	out := []ui.InspectionField{line(0, "editor.items.cell.numbers")}
+	out := []ui.InspectionField{line(0, "%s", x.word("editor.items.cell.numbers"))}
 	var params []int32
 	for _, c := range []data.Collection{t.Weapons, t.Shields, t.Armors} {
 		if c != nil && code.D() < c.Len() && c == itemTableOf(t, b.it.table) {
@@ -537,22 +537,22 @@ func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, ma
 		}
 	}
 	if len(params) > 2 {
-		out = append(out, line(1, "editor.items.cell.price", data.ItemPrice(params[2], t.Shapes, t.Materials, shape, material)))
+		out = append(out, line(1, x.word("editor.items.cell.price"), data.ItemPrice(params[2], t.Shapes, t.Materials, shape, material)))
 	}
 	if w, ok, err := data.ItemCodeWeight(code, t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons); ok && err == nil {
-		out = append(out, line(2, "editor.items.cell.weight", w))
+		out = append(out, line(2, x.word("editor.items.cell.weight"), w))
 	}
 	if b.it.table == "weapon" {
 		if w, err := data.WeaponFromCode(code, t.Shapes, t.Materials, t.Weapons); err == nil {
-			out = append(out, line(3, "editor.items.cell.damage", w.DamageBase, w.DamageBase+w.DamageSpread), line(4, "editor.items.cell.tohit", w.ToHit),
-				line(5, "editor.items.cell.defence", w.Defence))
+			out = append(out, line(3, x.word("editor.items.cell.damage"), w.DamageBase, w.DamageBase+w.DamageSpread), line(4, x.word("editor.items.cell.tohit"), w.ToHit),
+				line(5, x.word("editor.items.cell.defence"), w.Defence))
 		}
 	} else if a, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors); err == nil && b.it.table == "armour" {
-		out = append(out, line(3, "editor.items.cell.defence", a.Defence), line(4, "editor.items.cell.absorption", a.Absorption))
+		out = append(out, line(3, x.word("editor.items.cell.defence"), a.Defence), line(4, x.word("editor.items.cell.absorption"), a.Absorption))
 	} else if sh, err := data.ShieldFromCode(code, t.Shapes, t.Materials, t.Shields); err == nil && b.it.table == "shield" {
-		out = append(out, line(3, "editor.items.cell.defence", sh.Defence), line(4, "editor.items.cell.absorption", sh.Absorption))
+		out = append(out, line(3, x.word("editor.items.cell.defence"), sh.Defence), line(4, x.word("editor.items.cell.absorption"), sh.Absorption))
 	}
-	return append(out, line(6, "editor.items.cell.magic", data.ItemMagCap(t.Shapes, t.Materials, shape, material)))
+	return append(out, line(6, x.word("editor.items.cell.magic"), data.ItemMagCap(t.Shapes, t.Materials, shape, material)))
 }
 
 // itemTableOf is t's armour, shield or weapon table by the name installItem

@@ -17,6 +17,7 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -117,6 +118,14 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		m.Class, m.Sex = heroWords(hero)
 	}
 	var plan *missionPackagePlan
+	// A problem the mod's mission rows have for the game's mod checks is a
+	// warning on the started line, not a refusal: the editor tells it and plays.
+	var warned []string
+	warn := func(e error) {
+		if line := x.inLanguage(e).Error(); !slices.Contains(warned, line) {
+			warned = append(warned, line)
+		}
+	}
 	if ws != nil && ws.Project != nil {
 		if err := s.unchangedModSource(); err != nil {
 			return "", wordErr("editor.err.tp.prefix", err)
@@ -124,6 +133,15 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		files, missions, current, _, e := s.retainedPackageFiles(b)
 		if e != nil {
 			return "", wordErr("editor.err.tp.prefix", e)
+		}
+		// The mod as its author wrote it is checked first: a refusal there is the
+		// game's own, since it would refuse the mod. The row test play adds or
+		// replaces for the chosen party is the editor's making, so its problems warn.
+		edited := s.looseMap() || party != nil && current.Campaign() && ws.Project.Selected >= 0
+		if edited {
+			if e := x.checkMissionSet(missions, projectView(nil, files)); e != nil {
+				return "", wordErr("editor.err.tp.prefix", e)
+			}
 		}
 		if s.looseMap() {
 			row, e := s.looseTestRow(ws, party, hero)
@@ -147,10 +165,21 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 			}
 		}
 		if e := x.checkMissionSet(missions, projectView(nil, files)); e != nil {
-			return "", wordErr("editor.err.tp.prefix", e)
+			if !edited {
+				return "", wordErr("editor.err.tp.prefix", e)
+			}
+			warn(e)
 		}
 		m = current
-		plan = &missionPackagePlan{ID: ws.Package.ID, Record: editorPackageRecord, Files: files, Check: x.admitMissionPackage, Expected: missions, Word: x.word}
+		admit := func(r modrt.Result) error {
+			e := x.admitMissionPackage(r)
+			if e != nil && edited {
+				warn(e)
+				return nil
+			}
+			return e
+		}
+		plan = &missionPackagePlan{ID: ws.Package.ID, Record: editorPackageRecord, Files: files, Check: admit, Expected: missions, Word: x.word}
 		if x.mod != nil {
 			plan.Source = x.mod.dir
 		}
@@ -199,7 +228,11 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if err := h.Start(h.Game, args); err != nil {
 		return "", wordErr("editor.err.tp.notstart", filepath.Base(h.Game), err)
 	}
-	return s.testPlayLine(filepath.Base(h.Game), s.shownMission(m.Kind == mod.MissionGuest, m.Number)), nil
+	line := s.testPlayLine(filepath.Base(h.Game), s.shownMission(m.Kind == mod.MissionGuest, m.Number))
+	for _, w := range warned {
+		line += ". " + fmt.Sprintf(x.word("editor.testplay.warn"), w)
+	}
+	return line, nil
 }
 
 // testPlayLine is the line a started test play answers: the game and the

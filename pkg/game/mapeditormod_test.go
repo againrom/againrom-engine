@@ -589,3 +589,37 @@ func builtCampaign(t *testing.T, f *testPlayFixture) {
 	f.x.table = companionTable(t)
 	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
 }
+
+// A mission row the mod checks dislike is a warning on the started line:
+// test play of a chosen party still writes the test mod and starts the game.
+func TestEditorTestPlayWarnsOfAMissionRowProblemAndStarts(t *testing.T) {
+	f, e := workspaceFixture(t)
+	dir := writeEditorProjectFixture(t, e)
+	rows := "[[mission]]\nkind='replace'\nkey='m20'\nnumber=20\nmap='first.alm'\nAutoGetMission=21\n[[mission]]\nkind='campaign'\nkey='m21'\nnumber=21\nmap='first.alm'\nAutoGetMission=22\n[[mission]]\nkind='campaign'\nkey='m22'\nnumber=22\nmap='second.alm'\n"
+	writeTestPlayInput(t, filepath.Join(dir, "data", "missions.toml"), []byte(rows))
+	original := bytes.Clone(e.Document().SourceBytes)
+	f.x.archives.Containers.Overlay("scenario/20.alm", func() ([]byte, error) { return bytes.Clone(original), nil })
+	f.x.table = characterFront().Table
+	if err := workspaceField(e, "package", 0, dir); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Document().Edits.(*mapInspectionEdits)
+	d, err := s.activateWorkspaceMission(1, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = d.Edits.(*mapInspectionEdits)
+	cards := s.TestPlayCards(0)
+	if len(cards) == 0 {
+		t.Fatal("the party window offers no card")
+	}
+	choice := make([]ui.TestPlayMember, len(cards))
+	choice[0].On = true
+	line, err := s.TestPlayParty(0, choice)
+	if err != nil || len(f.started) != 1 {
+		t.Fatalf("a mission row problem refused test play: %v starts=%d", err, len(f.started))
+	}
+	if !strings.Contains(line, "Warning: ") {
+		t.Fatalf("the started line does not warn of the row: %q", line)
+	}
+}
