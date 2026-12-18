@@ -376,3 +376,30 @@ func TestReleaseSecondMissionThirtyWithoutTheTalk(t *testing.T) {
 		t.Fatal("mission 30 without Iglez decided at entry", f.live.world.Outcome())
 	}
 }
+
+// TestSecondTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined starts missions
+// 20 and 50 the way test play does and checks the party: the hero alone
+// before Iglez and Daina join, the hero with both after.
+func TestSecondTestPlayPartyHoldsTheCompanionsTheCampaignHasJoined(t *testing.T) {
+	f := secondGameFront(t)
+	class, female := defaultChargenAxes()
+	res := ui.ChargenResult{Name: "Hero", Choices: []int{int(boolInt32(female)), int(boolInt32(class)), 0}, Stats: []int{31, 27, 24, 29}}
+	for _, c := range []struct {
+		mission int
+		members int
+		want    []int
+	}{{20, 1, nil}, {50, 3, []int{22, 23}}} {
+		if _, err := f.MissionBegin(c.mission)(res); err != nil {
+			t.Fatal(err)
+		}
+		got := secondCarriedIdentities(f)
+		for _, id := range c.want {
+			if !slices.Contains(got, id) {
+				t.Errorf("mission %d party %v lacks %d", c.mission, got, id)
+			}
+		}
+		if len(f.Carried) != c.members {
+			t.Errorf("mission %d party holds %d members, want %d", c.mission, len(f.Carried), c.members)
+		}
+	}
+}

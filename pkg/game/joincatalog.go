@@ -102,6 +102,52 @@ func (c joinCatalog) heroCompanions() (hero int, companions []int) {
 	return hero, companions
 }
 
+// joinedBy are the install companions of the starting hero the campaign has
+// joined to the party by the time mission n plays, in the catalog's order: a
+// talk-end row joins at the stage its topic names, a leave row after the
+// mission whose departure stores his identity in the row's slot, a map row
+// after the map that hands him over. None for a game whose party has no
+// starting hero.
+func (c joinCatalog) joinedBy(n int) []int {
+	_, companions := c.heroCompanions()
+	var out []int
+	for _, id := range companions {
+		for _, r := range c {
+			if r.Identity != id {
+				continue
+			}
+			first := 0
+			switch r.Trigger {
+			case base.JoinTalkEnd:
+				first = r.TalkTopic
+			case base.JoinLeave:
+				for _, d := range secondDepartures {
+					if slices.ContainsFunc(d.writes, func(w secondDepartureWrite) bool {
+						return w.slot == r.BankSlot && int(w.value) == id
+					}) {
+						first = d.from + 1
+					}
+				}
+			case base.JoinMap:
+				first = r.Chapter + 1
+			}
+			if first > 0 && n >= first && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// addJoinedBy joins the companions mission n's party holds in the campaign
+// (joinedBy) through the one membership builder, the way a new campaign
+// reaches mission n directly.
+func (s *CampaignSession) addJoinedBy(in townInstall, n int) {
+	for _, id := range in.joins().joinedBy(n) {
+		s.addPartyIdentity(in, id)
+	}
+}
+
 // holds reports that the catalog names companion npc anywhere.
 func (c joinCatalog) holds(npc int) bool {
 	return slices.ContainsFunc(c, func(r base.PartyIdentity) bool { return r.Identity == npc })

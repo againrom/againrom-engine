@@ -566,6 +566,7 @@ func (f *FrontEnd) generatorBegin(start generatorStart, to generatorTarget) func
 			if err := f.startGeneratedTown(res); err != nil || !to.reach {
 				return nil, err
 			}
+			f.CampaignSession.addJoinedBy(f.townInstall(), n)
 			f.Town.second.reach(n)
 			return f.MissionOpener(n), nil
 		}
