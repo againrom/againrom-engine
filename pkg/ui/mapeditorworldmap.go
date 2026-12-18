@@ -67,6 +67,34 @@ func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
 	return InspectionField{}, false
 }
 
+// worldMapScaled keeps the map picture drawn at one frame, so the page's
+// every composition reuses it; a new source or frame drops it.
+type worldMapScaled struct {
+	src   *image.RGBA
+	rect  image.Rectangle
+	image *image.RGBA
+	built int // how many times the picture was scaled
+}
+
+// get is src drawn at rect, scaled once per source and rect.
+func (w *worldMapScaled) get(src *image.RGBA, rect image.Rectangle) *image.RGBA {
+	if w.image != nil && w.src == src && w.rect == rect {
+		return w.image
+	}
+	size := rect.Size()
+	picture := image.NewRGBA(rect)
+	if size == src.Bounds().Size() {
+		draw.Draw(picture, rect, src, src.Bounds().Min, draw.Src)
+	} else {
+		scaled := image.NewRGBA(image.Rectangle{Max: size})
+		catmullrom.Resample(scaled, src, float64(size.X)/float64(src.Bounds().Dx()), 0, 0)
+		draw.Draw(picture, rect, scaled, image.Point{}, draw.Src)
+	}
+	w.src, w.rect, w.image = src, rect, picture
+	w.built++
+	return picture
+}
+
 // worldMapSize is the size of the map the game composes.
 var worldMapSize = image.Pt(640, 480)
 
@@ -138,14 +166,7 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 	size = frame.Rect.Size()
 	picture := m.Picture
 	if m.Picture != nil && paint {
-		picture = image.NewRGBA(frame.Rect)
-		if size == m.Picture.Bounds().Size() {
-			draw.Draw(picture, frame.Rect, m.Picture, m.Picture.Bounds().Min, draw.Src)
-		} else {
-			scaled := image.NewRGBA(image.Rectangle{Max: size})
-			catmullrom.Resample(scaled, m.Picture, float64(size.X)/float64(m.Picture.Bounds().Dx()), 0, 0)
-			draw.Draw(picture, frame.Rect, scaled, image.Point{}, draw.Src)
-		}
+		picture = e.worldMapScaled.get(m.Picture, frame.Rect)
 	}
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
