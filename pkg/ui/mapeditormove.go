@@ -318,7 +318,7 @@ func (e *MapEditor) dragRecord(in Input, p image.Point, rail int) bool {
 		}
 		return true
 	}
-	inside := p.In(image.Rect(0, 0, rail, e.doc.Viewer.cam.ViewH))
+	inside := e.onCanvas(p, rail, 0)
 	if e.recordDrag == nil && !e.down && in.PrimaryDown && inside && e.editable() {
 		if d, ok := e.dropPress(p); ok {
 			e.recordDrag = d

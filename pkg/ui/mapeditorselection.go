@@ -184,7 +184,7 @@ func (e *MapEditor) marqueePointer(in Input, p image.Point, rail int) bool {
 		if !in.Shift || !in.PrimaryDown || e.down || e.recordDrag != nil || e.cancelledDrag || !e.free() || e.blocksCanvas() {
 			return false
 		}
-		if !p.In(image.Rect(0, 0, rail, e.doc.Viewer.cam.ViewH)) {
+		if !e.onCanvas(p, rail, 0) {
 			return false
 		}
 		cell, ok := e.selectionCell(p)
@@ -228,7 +228,7 @@ func (e *MapEditor) boxPointer(in Input, p image.Point, rail int) bool {
 	if in.Shift || !in.PrimaryDown || e.down || e.recordDrag != nil || e.cancelledDrag || !e.free() || e.blocksCanvas() || e.brushActive() {
 		return false
 	}
-	if !p.In(image.Rect(0, 0, rail, e.doc.Viewer.cam.ViewH)) {
+	if !e.onCanvas(p, rail, 0) {
 		return false
 	}
 	cell, ok := e.selectionCell(p)

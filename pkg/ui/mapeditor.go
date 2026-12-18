@@ -1170,6 +1170,13 @@ type mapResizeDrag struct {
 	anchor        image.Point
 }
 
+// onCanvas reports whether p lies on the map canvas left of the rail,
+// grown by grow pixels on every side: the one canvas test of the editor's
+// pointer handlers.
+func (e *MapEditor) onCanvas(p image.Point, rail, grow int) bool {
+	return p.In(image.Rect(-grow, -grow, rail+grow, e.doc.Viewer.cam.ViewH+grow))
+}
+
 // mapResizePointer drives a drag of the map's edge or corner: a press near a
 // border grabs that edge or corner, the cells of travel grow or shrink the map
 // about the opposite edge or corner, and the release applies the size through
@@ -1187,7 +1194,7 @@ func (e *MapEditor) mapResizePointer(in Input, p image.Point, rail int) bool {
 		if _, ok := e.wholeMapHost(); !ok {
 			return false
 		}
-		if !p.In(image.Rect(-mapResizeGrab, -mapResizeGrab, rail+mapResizeGrab, e.doc.Viewer.cam.ViewH+mapResizeGrab)) {
+		if !e.onCanvas(p, rail, mapResizeGrab) {
 			return false
 		}
 		if len(e.hitsAt(p)) > 0 {

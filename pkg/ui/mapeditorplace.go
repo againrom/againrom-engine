@@ -638,14 +638,14 @@ func (e *MapEditor) placePointer(in Input, p image.Point, rail int) bool {
 		if e.pick != pickPlace || !in.PrimaryDown || e.down || e.recordDrag != nil || e.cancelledDrag {
 			return false
 		}
-		if !p.In(image.Rect(0, 0, rail, e.doc.Viewer.cam.ViewH)) {
+		if !e.onCanvas(p, rail, 0) {
 			return false
 		}
 		r.stroke = &placeStroke{cells: map[image.Point]bool{}}
 		e.doc.Viewer.dragging = false
 	}
 	e.down = in.PrimaryDown
-	if x, y, ok := e.doc.Viewer.groundCellAt(float64(p.X), float64(p.Y)); ok && e.pick == pickPlace && p.In(image.Rect(0, 0, rail, e.doc.Viewer.cam.ViewH)) {
+	if x, y, ok := e.doc.Viewer.groundCellAt(float64(p.X), float64(p.Y)); ok && e.pick == pickPlace && e.onCanvas(p, rail, 0) {
 		if cell := image.Pt(x, y); cell.In(image.Rect(0, 0, e.doc.Width, e.doc.Height)) && !r.stroke.cells[cell] {
 			r.stroke.cells[cell] = true
 			e.pickAt(p)
