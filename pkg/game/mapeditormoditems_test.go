@@ -146,6 +146,12 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	if p := tab.Weapons.EntryParams(1); p[11] != 4 {
 		t.Fatalf("the context's dagger %v", p)
 	}
+	// The dagger's change loses its last two fields and goes with them.
+	setItems(t, s, "change.1.range", "")
+	setItems(t, s, "change.1.price", "")
+	if held, err := s.heldItems(); err != nil || len(held.Changes) != 1 {
+		t.Fatalf("changes %+v, %v; want only the cap's", held.Changes, err)
+	}
 	if f, ok := itemsField(s, "material.0.tier"); !ok || f.Value != 1 || len(f.Choices) != 2 {
 		t.Fatalf("the material's tier choice %+v", f)
 	}
@@ -177,7 +183,7 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 	if got := tree(t, dir)[mod.ItemsFile]; got != string(s.workspace.Project.Files[mod.ItemsFile]) {
 		t.Fatalf("the saved items file:\n%s", got)
 	}
-	for range 16 {
+	for range 18 {
 		if _, err := s.Undo(); err != nil {
 			t.Fatal(err)
 		}

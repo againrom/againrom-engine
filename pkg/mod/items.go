@@ -177,6 +177,11 @@ type ItemChange struct {
 	Off *bool
 }
 
+// Empty reports that the change sets no field, which the reader refuses.
+func (c ItemChange) Empty() bool {
+	return c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && c.Off == nil && len(c.Params) == 0
+}
+
 // ItemData is what the mods of a set add and edit, in load order.
 type ItemData struct {
 	Rows    []ItemRow
@@ -718,7 +723,7 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 	if c.Item == "" {
 		return ItemChange{}, bad(t.line, "[[change]] has no item")
 	}
-	if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && c.Off == nil && len(c.Params) == 0 {
+	if c.Empty() {
 		return ItemChange{}, bad(t.line, "[[change]] of %q changes nothing", c.Item)
 	}
 	return c, nil

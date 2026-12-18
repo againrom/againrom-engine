@@ -38,6 +38,9 @@ type itemRecord struct {
 	// pairs are the [[material]] records that allow a pair, for its picture
 	// and its shown name.
 	pairs map[itemPair]mod.ItemRow
+	// by is the last record of a mod that changed the masks or the damage of
+	// a shipped weapon row; its zero value marks a row no mod touched there.
+	by mod.Source
 }
 
 // adds reports that the record is an added row of kind k.
@@ -249,6 +252,11 @@ func itemChangePatch(c mod.ItemChange, classes []*itemClass, t *mapload.Table) (
 				rec.params = data.WithReferenceColumn(rec.params, t.Shapes, t.Materials, s.a, s.v)
 			}
 			rec.params = withParams(rec.params, c.Params)
+			for _, p := range c.Params {
+				if p.Key == "damage-min" || p.Key == "damage-max" {
+					rec.by = mod.Source{Mod: c.Mod, File: c.File, Line: p.Line}
+				}
+			}
 		}}, nil
 }
 
@@ -318,6 +326,7 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, ow
 				delete(pairs, pair)
 			}
 			rec.pairs = pairs
+			rec.by = mod.Source{Mod: m.Mod, File: m.File, Line: m.Line}
 		}}, nil
 }
 
@@ -753,6 +762,14 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
 			if rec.masks == shipped && slices.Equal(rec.params, rec.class.base.EntryParams(rec.row)) && len(rec.pairs) == 0 {
 				continue
+			}
+			// The final masks and damage of a shipped weapon row a mod
+			// changed: a pair the masks allow must scale within a byte.
+			if rec.class.name == "weapon" && rec.by.File != "" {
+				name := rec.class.base.EntryName(rec.row)
+				if err := checkWeaponDamage(rec.by.Mod, rec.by.File, rec.by.Line, "weapon row "+strconv.Quote(name), nil, rec.params, rec.masks, t); err != nil {
+					return nil, err
+				}
 			}
 			row := data.OverlayRow{Name: rec.class.base.EntryName(rec.row), Params: rec.params}
 			if rec.masks != shipped {

@@ -956,9 +956,6 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			case "off":
 				if c.Off != nil && *c.Off {
 					c.Off = nil
-					if c.Defence == nil && c.Absorption == nil && c.Weight == nil && c.Price == nil && len(c.Params) == 0 {
-						d.Changes = slices.Delete(d.Changes, n, n+1)
-					}
 					return nil
 				}
 				on := true
@@ -1139,7 +1136,13 @@ func (s *mapInspectionEdits) writeItemsDraft(w *editorWorkspaceState, edit func(
 	if err := w.openProject(s.inspector.mod); err != nil {
 		return err
 	}
-	return kindFiles{s: s, w: w}.editRows(s.itemNames, itemFiles(), func(d *mod.Data) error { return edit(&d.Items, d.Strings) })
+	return kindFiles{s: s, w: w}.editRows(s.itemNames, itemFiles(), func(d *mod.Data) error {
+		err := edit(&d.Items, d.Strings)
+		// A [[change]] left with no field (its last one set back to the
+		// game's) is dropped: the reader refuses it.
+		d.Items.Changes = slices.DeleteFunc(d.Items.Changes, mod.ItemChange.Empty)
+		return err
+	})
 }
 
 // ImportItemSprite copies the host file source into the open mod under
