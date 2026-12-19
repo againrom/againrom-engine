@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.175.0
+
 ### For players
 
 - [ROM2] In the second-game shop, Undo, Buy, Sell and Exit and their numbers now stand where the original draws them in every town; before, Undo and Sell sat a pixel right and the numbers a pixel low.
