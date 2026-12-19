@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A hero's elemental protection from worn items now never drops below zero while the items are added in the original's order (weapon, shield, armour), so an item with a negative protection no longer cancels a positive one worn later.
 - [ROM1] A hero whose speed items and effects add up below zero and then change again now walks at the speed the original gives, and the saved game keeps the same speed modifier the original writes; a modifier above 24 is cleared before the next effect lands.
 - [BASE] The mod window's World map "Test path" no longer crawls at a frame every half second: each frame redraws only the changed part of the scaled map, and the road advances by elapsed time.
 - [BASE] Saving in town no longer fails when a hero's pack lists or shared items disagree, a hero's history is damaged or the heroes hold different auto-healing settings; the save is written from what the heroes carry now. A hero who comes back from a mission in a state the loaded save cannot hold no longer makes the other heroes lose what that save kept for them.

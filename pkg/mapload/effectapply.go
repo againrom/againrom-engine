@@ -59,7 +59,9 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 				// The current combat model has no physical Protection slot;
 				// this kind is outside shipped and generated populations.
 			case 21, 22, 23, 24, 25:
-				loadout.Mod.Protection[effect.Kind-21] += scalar
+				// Each add floors the word at zero, so the sum depends on the
+				// equip order (ITEM-349).
+				loadout.Mod.Protection[effect.Kind-21] = max(0, loadout.Mod.Protection[effect.Kind-21]+scalar)
 			case 26:
 				if fighter {
 					loadout.Mod.SkillBonus[data.SkillGeneral] += scalar
