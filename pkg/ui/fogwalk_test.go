@@ -80,6 +80,8 @@ var fogWalkTable = map[string]struct {
 		"filters the already-selected units down to those that cast the selected spell; the selection is units the player holds and sees, and it emits no map pixel"},
 	"hoverRegistrations": {fogWalkGated,
 		"the shared hover rectangles ask fogGateEntity before admitting a unit to the cursor, card, highlight or click"},
+	"mapFrameKey": {fogWalkNotADraw,
+		"digests the tint each entity paints under for the kept map picture; it draws no pixel and the tint gates nothing"},
 
 	// --- no map pixels ---
 	"beginSoundEntry":        {fogWalkNotADraw, "queues stage-one audio subjects; playHurt applies the existing visibility and placement gates when consumed"},

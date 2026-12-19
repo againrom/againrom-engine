@@ -128,9 +128,19 @@ func (e *MapEditor) mapLabelsOf(source mapLabelSource) []mapLabel {
 	return out
 }
 
-func (e *MapEditor) drawMapLabels(pic *image.RGBA) {
+// mapLabelRows are the map's labels in the order they paint: by layer.
+func (e *MapEditor) mapLabelRows() []mapLabel {
 	labels := e.mapLabels()
 	slices.SortStableFunc(labels, func(a, b mapLabel) int { return a.layer - b.layer })
+	return labels
+}
+
+func (e *MapEditor) drawMapLabels(pic *image.RGBA) {
+	e.drawMapLabelsOf(pic, e.mapLabelRows())
+}
+
+// drawMapLabelsOf paints the map's labels rows, as mapLabelRows ordered them.
+func (e *MapEditor) drawMapLabelsOf(pic *image.RGBA, labels []mapLabel) {
 	f := e.bodyFont()
 	for _, l := range labels {
 		clip := l.rect

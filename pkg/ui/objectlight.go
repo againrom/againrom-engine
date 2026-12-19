@@ -86,6 +86,8 @@ var lightCornerOffsets = [4]image.Point{{0, 0}, {1, 0}, {0, 1}, {1, 1}}
 // so a push omitting a source restores ordinary light.
 func (v *Viewer) SetLightSources(rows []LightSource) {
 	v.frameLight = buildLightPlane(rows)
+	var d chromeDigest
+	v.frameLightKey = d.sum(v.frameLight)
 }
 
 // buildLightPlane merges rows in order, each by its own rule.

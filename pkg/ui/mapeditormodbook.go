@@ -74,6 +74,8 @@ func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popup
 	if b.Art != nil {
 		c.Picture = composeSpellBar(b.Art, nil, b.Cells, b.Chosen, bar, cols, 0)
 		c.Picture.Rect = c.Picture.Rect.Add(image.Pt(1, 1+top))
+		var d chromeDigest
+		c.PictureKey = d.sum(b.Art, b.Cells, b.Chosen, bar.Size(), cols, top)
 	}
 	cells := bookCellRects(bar, cols)
 	for i, r := range cells[:min(len(cells), len(b.Cells))] {

@@ -94,21 +94,27 @@ func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
 // size and frame (a path preview composes one each paint) redraws only the
 // rectangle its pixels changed in, over the kept picture.
 type worldMapScaled struct {
-	src   *image.RGBA
-	rect  image.Rectangle
-	image *image.RGBA
-	last  *image.RGBA // a copy of src's pixels as drawn
-	built int         // how many times the picture was scaled whole
+	src    *image.RGBA
+	rect   image.Rectangle
+	image  *image.RGBA
+	last   *image.RGBA     // a copy of src's pixels as drawn
+	built  int             // how many times the picture was scaled whole
+	gen    uint64          // bumped each time the scaled picture's pixels change
+	opaque bool            // every pixel of src has full alpha
+	dirty  image.Rectangle // the picture's pixels changed by the last get
 }
 
 // get is src drawn at rect, scaled once per rect and then patched.
 func (w *worldMapScaled) get(src *image.RGBA, rect image.Rectangle) *image.RGBA {
+	w.dirty = image.Rectangle{}
 	if w.image != nil && w.src == src && w.rect == rect {
 		return w.image
 	}
 	size := rect.Size()
 	if w.image != nil && w.rect == rect && w.last != nil && w.last.Rect == src.Rect {
-		w.patch(src)
+		if w.dirty = w.patch(src); !w.dirty.Empty() {
+			w.gen++
+		}
 		w.src = src
 		return w.image
 	}
@@ -121,12 +127,26 @@ func (w *worldMapScaled) get(src *image.RGBA, rect image.Rectangle) *image.RGBA 
 	}
 	w.src, w.rect, w.last = src, rect, cloneRGBA(src)
 	w.built++
+	w.gen++
+	w.opaque = opaquePicture(src)
+	w.dirty = rect
 	return picture
 }
 
+// opaquePicture reports that every pixel of p has full alpha.
+func opaquePicture(p *image.RGBA) bool {
+	for i := 3; i < len(p.Pix); i += 4 {
+		if p.Pix[i] != 255 {
+			return false
+		}
+	}
+	return true
+}
+
 // patch redraws the part of the picture src changed, with the kernel's reach
-// around it, exactly as a whole redraw would.
-func (w *worldMapScaled) patch(src *image.RGBA) {
+// around it, exactly as a whole redraw would, and answers the rectangle of
+// the picture it redrew; empty when no pixel changed.
+func (w *worldMapScaled) patch(src *image.RGBA) image.Rectangle {
 	r := src.Rect
 	var d image.Rectangle
 	stride := r.Dx() * 4
@@ -142,16 +162,23 @@ func (w *worldMapScaled) patch(src *image.RGBA) {
 		for string(row[hi*4:hi*4+4]) == string(old[hi*4:hi*4+4]) {
 			hi--
 		}
+		for i := 3; i < len(row); i += 4 {
+			if row[i] != 255 {
+				w.opaque = false
+				break
+			}
+		}
 		d = d.Union(image.Rect(r.Min.X+lo, r.Min.Y+y, r.Min.X+hi+1, r.Min.Y+y+1))
 		copy(w.last.Pix[y*w.last.Stride:y*w.last.Stride+stride], row)
 	}
 	if d.Empty() {
-		return
+		return image.Rectangle{}
 	}
 	s := float64(w.rect.Dx()) / float64(r.Dx())
 	if w.rect.Size() == r.Size() {
-		draw.Draw(w.image, d.Add(w.rect.Min.Sub(r.Min)), src, d.Min, draw.Src)
-		return
+		at := d.Add(w.rect.Min.Sub(r.Min))
+		draw.Draw(w.image, at, src, d.Min, draw.Src)
+		return at
 	}
 	// A source pixel reaches the destination pixels within two source pixels.
 	reach := image.Rect(
@@ -160,6 +187,7 @@ func (w *worldMapScaled) patch(src *image.RGBA) {
 		int(math.Ceil(float64(w.rect.Min.X)+float64(d.Max.X-r.Min.X+2)*s)),
 		int(math.Ceil(float64(w.rect.Min.Y)+float64(d.Max.Y-r.Min.Y+2)*s))).Intersect(w.rect)
 	catmullrom.Resample(w.image.SubImage(reach).(*image.RGBA), src, s, float64(w.rect.Min.X), float64(w.rect.Min.Y))
+	return reach
 }
 
 // cloneRGBA is a copy of p with its own pixels.
@@ -245,6 +273,11 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
 	c := &popupCanvas{Picture: picture, At: e.graphAt, Above: true}
+	if m.Picture != nil && paint {
+		c.PictureKey = e.worldMapScaled.gen
+		c.PictureDirty = e.worldMapScaled.dirty
+		c.Opaque = e.worldMapScaled.opaque
+	}
 	// Every placed point holds a dot no label covers. The chosen mark's label
 	// is set first; each other label stands on the first side of its dot
 	// (right, left, above, below) that lies on no dot or label, else steps down

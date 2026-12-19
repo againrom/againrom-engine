@@ -23,12 +23,21 @@ type popupCanvas struct {
 	Sheet, At image.Point
 	Height    int
 	Picture   *image.RGBA
-	Areas     []canvasArea
-	Boxes     []canvasBox
-	Lines     []canvasLine
-	segments  controlLayout
-	Legend    []canvasMark
-	head      int
+	// PictureKey names the picture's pixels for the chrome's key: a builder
+	// whose picture is composed anew each call sets a value that changes only
+	// when its pixels do. Zero names the picture itself. PictureDirty is the
+	// picture's rectangle its last composition changed.
+	PictureKey   uint64
+	PictureDirty image.Rectangle
+	// Opaque marks a picture with no translucent pixel, which the sheet
+	// writes over the view in place of blending.
+	Opaque   bool
+	Areas    []canvasArea
+	Boxes    []canvasBox
+	Lines    []canvasLine
+	segments controlLayout
+	Legend   []canvasMark
+	head     int
 	// Beside stands the canvas in the first of two columns, its view as tall
 	// as the sheet allows, with the rows in the second.
 	Beside bool
@@ -323,7 +332,11 @@ func drawCanvasSheet(dst *image.RGBA, c *popupCanvas, l popupLayout, ink popupIn
 	clip := dst.SubImage(l.Canvas.Inset(1)).(*image.RGBA)
 	shift := l.Canvas.Min.Sub(l.CanvasAt)
 	if c.Picture != nil {
-		draw.Draw(clip, c.Picture.Bounds().Add(shift), c.Picture, c.Picture.Bounds().Min, draw.Over)
+		op := draw.Over
+		if c.Opaque {
+			op = draw.Src
+		}
+		draw.Draw(clip, c.Picture.Bounds().Add(shift), c.Picture, c.Picture.Bounds().Min, op)
 	}
 	for _, a := range c.Areas {
 		if r := a.Area.Add(shift); !r.Intersect(clip.Rect).Empty() {

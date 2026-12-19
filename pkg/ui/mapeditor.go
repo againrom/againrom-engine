@@ -1009,6 +1009,7 @@ func (e *MapEditor) drawPoints(screen *ebiten.Image) {
 		ensureLayerImage(&v.canvas, image.Pt(v.frameW, v.frameH))
 		v.canvas.Clear()
 		e.applyPlayerTint()
+		v.mapHeld = e.chromeHidesMap()
 		v.drawFrame(v.canvas)
 		if f, ok := e.placement(); ok {
 			e.drawPlacement(v.canvas, f)

@@ -47,7 +47,7 @@ func (e *MapEditor) SetChromeRegions(on bool) { e.chromeWhole = !on }
 // chromeCanvas draws the moved graph canvas into the settled chrome and
 // settles the view's text alone. It answers false, the chrome untouched,
 // when anything else may differ from the settled composition.
-func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
+func (e *MapEditor) chromeCanvas(layers []chromeLayer, object int) (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
 	c, o := &e.chromeSettled, &e.chromeObj
 	if e.chromeWhole || !e.textSmoothingEnabled || e.dragFades() || c.pic == nil || !o.valid || o.gen != c.gen || o.tipDrawn ||
 		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || !e.graphShown() || e.message != "" {
@@ -63,12 +63,51 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 		return !image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}.Intersect(area).Empty()
 	}
 	if l.Canvas.Empty() || l.Rect != o.rect || l.Canvas != o.view || l.CanvasBar != o.bar || !slices.Equal(l.CanvasLegend, o.legend) ||
-		!slices.Equal(s.Canvas.Legend, o.marks) || (e.pointerOK && !over(e.pointer)) || (o.pointerOK && !over(o.pointer)) || e.chromeOverCanvas(area) {
+		!slices.Equal(s.Canvas.Legend, o.marks) || (e.pointerOK && !over(e.pointer)) || (o.pointerOK && !over(o.pointer)) ||
+		chromeOverLayers(layers, object, area) {
 		return
 	}
 	if !reflect.DeepEqual(e.chromeSpecKey(s), o.spec) || o.encoder != e.hostTextSets || o.tip >= len(e.tip.windows) {
 		return
 	}
+	return e.chromeSettleCanvas(s, l, c.key, c.picture, l.Canvas.Union(l.CanvasBar))
+}
+
+// chromeCanvasPicture redraws the object window's canvas view over the
+// settled chrome when only the picture its canvas shows changed: the World
+// map page's path preview steps on while nothing else in the chrome does. It
+// answers false, the chrome untouched, when the view cannot be redrawn alone.
+func (e *MapEditor) chromeCanvasPicture(layers []chromeLayer, object int, key, picture uint64) (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
+	c, o := &e.chromeSettled, &e.chromeObj
+	if e.chromeWhole || !e.textSmoothingEnabled || e.dragFades() || c.pic == nil || !o.valid || o.gen != c.gen || o.tipDrawn ||
+		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || e.message != "" ||
+		object < 0 || object >= len(layers) || layers[object].window == nil {
+		return
+	}
+	w := layers[object].window
+	s, l := w.spec, w.layout
+	area := l.Canvas.Union(l.CanvasBar)
+	if s.Canvas == nil || l.Canvas.Empty() || e.objectFigureShown(s) || chromeOverLayers(layers, object, area) {
+		return
+	}
+	if o.tip >= len(e.tip.windows) || o.calls[0] < 0 || o.calls[1] < o.calls[0] || o.calls[1] > len(c.calls) {
+		return
+	}
+	// The picture's changed rectangle is the part of the view its step
+	// changed; a picture its builder named no rectangle for settles the
+	// whole view.
+	dirty := s.Canvas.PictureDirty.Add(l.Canvas.Min.Sub(l.CanvasAt)).Intersect(l.Canvas.Inset(1))
+	if dirty.Empty() {
+		dirty = area
+	}
+	return e.chromeSettleCanvas(s, l, key, picture, dirty)
+}
+
+// chromeSettleCanvas redraws the canvas view of object window s, laid out as
+// l, over the settled chrome and settles the view's text in region. key and
+// picture are the digests the settled chrome then holds.
+func (e *MapEditor) chromeSettleCanvas(s popupSpec, l popupLayout, key, picture uint64, region image.Rectangle) (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
+	c, o := &e.chromeSettled, &e.chromeObj
 	// The view's own text is the span the whole composition recorded; no
 	// text drawn after it may reach the view.
 	a, b := o.calls[0], o.calls[1]
@@ -90,7 +129,7 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 	calls = append(calls, c.calls[:a]...)
 	calls = append(calls, drawn...)
 	calls = append(calls, c.calls[b:]...)
-	grown, hashes, grew := textsmooth.Grow(c.settled, calls, area)
+	grown, hashes, grew := textsmooth.Grow(c.settled, calls, region)
 	if !grew {
 		e.dropSettled()
 		return
@@ -100,7 +139,7 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 	textsmooth.Erase(c.blit, within)
 	from := c.gen
 	e.chromeGen++
-	*c = chromeSettled{pic: c.pic, blit: c.blit, calls: calls, kept: text.MarkErased(settled.Kept()), settled: settled, gen: e.chromeGen}
+	*c = chromeSettled{pic: c.pic, blit: c.blit, calls: calls, kept: text.MarkErased(settled.Kept()), settled: settled, gen: e.chromeGen, key: key, picture: picture}
 	e.tip.windows[o.tip] = tipWindow{s, l}
 	e.chromeCanvasFrames++
 	o.calls = [2]int{a, a + len(drawn)}
@@ -112,8 +151,9 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 type ChromeWitness struct {
 	Pic, Blit, Text *image.RGBA
 	Kept            []text.DrawCall
-	// Canvas counts the frames the graph canvas alone was drawn, Part the frames
-	// settled in a region.
+	// Canvas counts the frames the canvas view alone was drawn (a moved graph
+	// canvas, or a canvas picture that changed), Part the frames settled in a
+	// region.
 	Canvas, Part int
 }
 

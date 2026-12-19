@@ -137,6 +137,16 @@ type Viewer struct {
 	playerPaused        bool
 	playerPauseLabel    string
 	editorView          bool // read-only authored map canvas; no mission HUD
+	// mapHeld says the map editor's chrome hides the map surface this frame,
+	// mapKept is the map layer's picture kept from the last frame the layers
+	// drew, and keptMapKey the digest of what that picture draws: a frame
+	// whose digest agrees draws the kept picture again.
+	mapHeld    bool
+	mapKept    *ebiten.Image
+	keptMapKey uint64
+	// mapDraws counts the frames drawMapLayers drew the map and mapReuses
+	// the frames the kept picture was drawn instead.
+	mapDraws, mapReuses int
 	wheelZoomPercent    int
 	missionCutscene     int // movie family, requested only by an accepted completion
 	musicAreas          musicAreaSource
@@ -600,8 +610,10 @@ type Viewer struct {
 	tintedImages map[spriteTintKey]*ebiten.Image
 
 	// frameLight is the frame's light plane, replaced from the frame's light
-	// source list on every game push (objectlight.go).
-	frameLight lightPlane
+	// source list on every game push (objectlight.go); frameLightKey is the
+	// digest of that plane, set where the plane is built.
+	frameLight    lightPlane
+	frameLightKey uint64
 
 	shadowMasks map[*terrain.StaticFrame]*ebiten.Image
 

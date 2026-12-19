@@ -1,10 +1,123 @@
 package ui
 
 import (
+	"bytes"
 	"image"
+	"image/color"
 	"testing"
 	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
+
+// worldMapPageHost is a workspace host whose World map page draws a map.
+type worldMapPageHost struct {
+	*modesWorkspace
+	world *InspectionWorldMap
+}
+
+func (h *worldMapPageHost) WorkspaceFields(scope string) []InspectionField {
+	if scope != ModWorldMapScope {
+		return h.modesWorkspace.WorkspaceFields(scope)
+	}
+	return []InspectionField{
+		{Key: "mission", Label: "Mission", Value: 20, Choices: []InspectionChoice{{Value: 20, Label: "20 Crossing"}}},
+		{Key: "map", Label: "Map", Text: true, TextValue: "20 10,10", WorldMap: h.world},
+	}
+}
+
+// The chrome is composed again only when what its parts draw changed:
+// composing it twice with no change composes it once, a change composes it
+// again with the pixels a fresh composition draws, and a step of the World
+// map page's path preview redraws the canvas view alone. The map layer
+// behind a window of the chrome is drawn again only when the map changes.
+func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
+	e, _ := newModesEditor(t, "workspace")
+	picture := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	for i := range picture.Pix {
+		picture.Pix[i] = 255
+	}
+	picture.Set(100, 100, color.RGBA{R: 200, G: 100, B: 50, A: 255})
+	world := &InspectionWorldMap{Picture: picture}
+	e.doc.Edits = &worldMapPageHost{modesWorkspace: e.doc.Edits.(*modesWorkspace), world: world}
+	e.Layout(1280, 800)
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	turnTo(t, e, modPageWorldMap)
+	pic, _, calls, _, step := e.chromePicture()
+	if len(calls) == 0 {
+		t.Fatal("the chrome captured no text")
+	}
+	composed := e.chromeComposes
+	for range 3 {
+		again, _, _, _, next := e.chromePicture()
+		if e.chromeComposes != composed {
+			t.Fatal("the unchanged chrome was composed again")
+		}
+		if next.gen != step.gen || !bytes.Equal(again.Pix, pic.Pix) {
+			t.Fatal("the unchanged chrome is not the settled one")
+		}
+	}
+
+	canvas := e.chromeCanvasFrames
+	stepped := cloneRGBA(picture)
+	stepped.Set(101, 120, color.RGBA{R: 200, G: 100, B: 50, A: 255})
+	world.Picture = stepped
+	e.refreshModFields()
+	moved, _, _, _, next := e.chromePicture()
+	if e.chromeComposes != composed || e.chromeCanvasFrames != canvas+1 {
+		t.Fatalf("a map step composed the chrome %d times and redrew the canvas %d times, want 0 and 1",
+			e.chromeComposes-composed, e.chromeCanvasFrames-canvas)
+	}
+	if next.gen == step.gen {
+		t.Fatal("the canvas step settled no text anew")
+	}
+	if fresh := e.ChromeImage(); !bytes.Equal(moved.Pix, fresh.Pix) {
+		t.Fatal("the canvas step draws other pixels than a fresh composition")
+	}
+	blend := cloneRGBA(stepped)
+	blend.SetRGBA(120, 130, color.RGBA{})
+	world.Picture = blend
+	e.refreshModFields()
+	blended, _, _, _, _ := e.chromePicture()
+	if fresh := e.ChromeImage(); !bytes.Equal(blended.Pix, fresh.Pix) {
+		t.Fatal("a canvas step with a translucent pixel draws other pixels than a fresh composition")
+	}
+
+	composed = e.chromeComposes
+	e.turnModPage(0)
+	changed, _, _, _, _ := e.chromePicture()
+	if e.chromeComposes != composed+1 {
+		t.Fatalf("the changed chrome was composed %d times, want 1", e.chromeComposes-composed)
+	}
+	if fresh := e.ChromeImage(); !bytes.Equal(changed.Pix, fresh.Pix) {
+		t.Fatal("the changed chrome draws other pixels than a fresh composition")
+	}
+	turnTo(t, e, modPageWorldMap)
+
+	screen := ebiten.NewImage(1280, 800)
+	defer screen.Dispose()
+	e.drawPoints(screen)
+	e.drawPoints(screen)
+	v := e.doc.Viewer
+	if !v.mapHeld || v.mapKept == nil {
+		t.Fatal("the mod window over the map kept no map frame")
+	}
+	draws, reuses := v.mapDraws, v.mapReuses
+	for range 3 {
+		e.drawPoints(screen)
+	}
+	if v.mapDraws != draws || v.mapReuses != reuses+3 {
+		t.Fatalf("an unchanged map behind the window drew %d times and was reused %d times, want 0 and 3",
+			v.mapDraws-draws, v.mapReuses-reuses)
+	}
+	v.grid.Tiles[0] ^= 1
+	e.drawPoints(screen)
+	if v.mapDraws != draws+1 {
+		t.Fatal("a changed map was not drawn again")
+	}
+}
 
 // A frame whose chrome is the picture and text the last frame settled is not
 // settled again: the second call answers the first call's upload.

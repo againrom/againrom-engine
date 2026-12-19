@@ -91,6 +91,7 @@ type editorChrome struct {
 	chromeWhole            bool // the chrome is always composed whole, never in a region
 	chromeCanvasFrames     int
 	chromePartFrames       int
+	chromeComposes         int       // the chrome compositions drawn, for the tests that count them
 	graphHeld              bool      // a drag holds the graph's sheet
 	graphKept              graphKeep // the canvas built of the graph page last drawn
 	graphBuilds            int       // the canvases built, for the tests that count them
@@ -1847,13 +1848,22 @@ func (e *MapEditor) ChromeImage() *image.RGBA {
 // that float over the map are left out: the docked panels, the bar and the
 // strip are drawn as they are, and chromeFaded draws the floating windows.
 func (e *MapEditor) chromeCompose(fade bool) *image.RGBA {
+	layers, _ := e.chromeLayers(fade)
+	return e.chromeDraw(layers)
+}
+
+// chromeDraw draws the chrome's prepared layers over a transparent
+// window-size picture.
+func (e *MapEditor) chromeDraw(layers []chromeLayer) *image.RGBA {
 	e.chromeObj = chromeObject{}
 	e.chromeWindows = e.chromeWindows[:0]
 	e.tip.windows = e.tip.windows[:0]
 	pic := e.chromeBlank()
-	layers, _ := e.chromeLayers(fade)
+	e.chromeComposes++
 	for _, l := range layers {
-		l.draw(pic)
+		if l.draw != nil {
+			l.draw(pic)
+		}
 	}
 	return pic
 }
@@ -1872,9 +1882,12 @@ func (e *MapEditor) drawBar(pic *image.RGBA, l popupLayout) {
 
 // drawFloating draws the windows that float over the map in stacking order.
 func (e *MapEditor) drawFloating(pic *image.RGBA) {
-	layers, _ := e.floatingLayers(nil)
-	for _, l := range layers {
-		l.draw(pic)
+	p := chromeParts{e: e, object: -1}
+	e.floatingLayers(&p)
+	for _, l := range p.layers {
+		if l.draw != nil {
+			l.draw(pic)
+		}
 	}
 }
 
@@ -1924,14 +1937,21 @@ func (e *MapEditor) drawListWindow(pic *image.RGBA, s popupSpec) {
 	e.drawGoalLinks(pic, s)
 }
 
+// objectFigureShown reports that the object window s draws a person's figure
+// in the unit window's place for it; any other record's picture is the
+// window's picture row.
+func (e *MapEditor) objectFigureShown(s popupSpec) bool {
+	if e.windowRules().scope != nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
+		return false // group popup, mod window
+	}
+	r := e.doc.Records[e.selected]
+	return r.Kind == KindUnit && unitDoll(e.unitSubject(s))
+}
+
 // drawObjectFigure draws a person's figure in the unit window's place for
 // it; any other record's picture is the window's picture row.
 func (e *MapEditor) drawObjectFigure(pic *image.RGBA, s popupSpec) {
-	if e.windowRules().scope != nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
-		return // group popup, mod window
-	}
-	r := e.doc.Records[e.selected]
-	if r.Kind != KindUnit || !unitDoll(e.unitSubject(s)) {
+	if !e.objectFigureShown(s) {
 		return
 	}
 	var doll *image.RGBA
@@ -2139,23 +2159,39 @@ type chromeStep struct {
 // chromePicture is the chrome as composed, the picture uploaded after the
 // smoothed text's cells are settled, every captured text call and the calls
 // the overlay draws. A composition that differs only in a region is settled
-// there alone.
+// there alone. The chrome is composed again only when the digest of what its
+// parts draw changed: a frame with the same digest shows the settled chrome,
+// and a frame whose object canvas picture alone changed redraws the canvas
+// view alone.
 func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep) {
 	e.specKeep = specKeep{on: true}
 	defer func() { e.specKeep = specKeep{} }()
+	fade := e.dragFades()
 	if !e.textSmoothingEnabled {
 		pic = e.ChromeImage()
 		return pic, pic, nil, nil, chromeStep{}
 	}
-	fade := e.dragFades()
 	c := &e.chromeSettled
+	layers, object := e.chromeLayers(fade)
 	if e.canvasMoved {
 		e.canvasMoved = false
-		if pic, blit, calls, kept, step, ok := e.chromeCanvas(); ok {
+		if pic, blit, calls, kept, step, ok := e.chromeCanvas(layers, object); ok {
 			return pic, blit, calls, kept, step
 		}
 	}
-	calls = text.Record(func() { pic = e.chromeCompose(fade) })
+	key, picture := e.chromeKeyOf(layers, fade)
+	if !fade && !e.chromeWhole && c.pic != nil && c.pic.Rect == image.Rect(0, 0, e.window.X, e.window.Y) && c.key == key {
+		if c.picture == picture {
+			// Nothing the chrome draws changed: the settled chrome is the
+			// picture this frame shows.
+			e.chromeObj.gen = c.gen
+			return c.pic, c.blit, c.calls, c.kept, chromeStep{gen: c.gen}
+		}
+		if pic, blit, calls, kept, step, ok := e.chromeCanvasPicture(layers, object, key, picture); ok {
+			return pic, blit, calls, kept, step
+		}
+	}
+	calls = text.Record(func() { pic = e.chromeDraw(layers) })
 	if fade {
 		e.dropSettled()
 	} else if c.pic != nil && c.pic.Rect == pic.Rect {
@@ -2166,6 +2202,7 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 			// kept text are the answer, and this picture is free for the next frame.
 			e.chromeRelease(pic)
 			e.chromeObj.gen = c.gen
+			c.key, c.picture = key, picture
 			return c.pic, c.blit, c.calls, c.kept, chromeStep{gen: c.gen}
 		}
 		if ok {
@@ -2175,7 +2212,7 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 			from := c.gen
 			e.chromeRelease(c.pic)
 			e.chromePartFrames++
-			*c = chromeSettled{pic: pic, blit: c.blit, calls: calls, kept: text.MarkErased(settled.Kept()), settled: settled, gen: e.chromeGen + 1}
+			*c = chromeSettled{pic: pic, blit: c.blit, calls: calls, kept: text.MarkErased(settled.Kept()), settled: settled, gen: e.chromeGen + 1, key: key, picture: picture}
 			e.chromeGen++
 			e.chromeObj.gen = c.gen
 			return c.pic, c.blit, calls, c.kept, chromeStep{gen: c.gen, from: from, dirty: grown}
@@ -2201,23 +2238,71 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 	if !fade {
 		e.dropSettled()
 		e.chromeGen++
-		*c = chromeSettled{pic: pic, blit: blit, calls: calls, kept: kept, settled: settled, gen: e.chromeGen}
+		*c = chromeSettled{pic: pic, blit: blit, calls: calls, kept: kept, settled: settled, gen: e.chromeGen, key: key, picture: picture}
 		e.chromeObj.gen = c.gen
 		return pic, blit, calls, kept, chromeStep{gen: c.gen}
 	}
 	return pic, blit, calls, kept, chromeStep{}
 }
 
+// chromeKeyOf is the digest of the chrome the layers draw and of the state
+// every part reads: the fonts, the book, the pointer and the press. picture
+// is the digest of the object window's canvas picture alone.
+func (e *MapEditor) chromeKeyOf(layers []chromeLayer, fade bool) (key, picture uint64) {
+	var d chromeDigest
+	state := chromeState{
+		window: e.window, font: e.font, body: e.bodyFont(), card: e.cardFont,
+		book: e.book, hasBook: e.hasBook, hostTextSets: e.hostTextSets,
+		pointer: e.pointer, pointerOK: e.pointerOK,
+		hoverCell: e.hoverCell, hoverOK: e.hoverOK,
+		drag: e.drag, dragFrom: e.dragFrom, dragEdge: e.dragEdge, dragCard: e.dragCard,
+		carry: e.carry, held: e.buttonPress, down: e.down, uiDown: e.uiDown, fade: fade,
+	}
+	key = d.sum(state)
+	picture = d.picture
+	for _, l := range layers {
+		key = (key ^ l.key) * digestPrime
+		picture = (picture ^ l.picture) * digestPrime
+	}
+	return key, picture
+}
+
+// chromeState is the editor state every chrome part reads beside the data of
+// its own layer.
+type chromeState struct {
+	window       image.Point
+	font, body   *editorFace
+	card         *editorFace
+	book         words.Book
+	hasBook      bool
+	hostTextSets int
+	pointer      image.Point
+	pointerOK    bool
+	hoverCell    image.Point
+	hoverOK      bool
+	drag         editorPopupID
+	dragFrom     image.Point
+	dragEdge     popupEdge
+	dragCard     int
+	carry        *popupCarry
+	held         buttonPress
+	down, uiDown bool
+	fade         bool
+}
+
 // chromeSettled is the last composition chromePicture settled: the picture
 // and the text calls it was composed from, the upload and the kept text it
-// settled to, and what each call settled to. A composition that equals it is
-// not settled again, and one that differs in a region is settled there only.
+// settled to, what each call settled to, and the digests of what it draws:
+// key of every part and picture of the object window's canvas picture alone.
+// A composition that equals it is not settled again, and one that differs in
+// a region is settled there only.
 type chromeSettled struct {
-	pic, blit *image.RGBA
-	calls     []text.DrawCall
-	kept      []text.DrawCall
-	settled   textsmooth.Settled
-	gen       uint64
+	pic, blit    *image.RGBA
+	calls        []text.DrawCall
+	kept         []text.DrawCall
+	settled      textsmooth.Settled
+	gen          uint64
+	key, picture uint64
 }
 
 // dropSettled forgets the settled composition, keeping its pictures.

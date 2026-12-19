@@ -52,14 +52,50 @@ func (v *Viewer) smoothMapPlacement() (unit camera.Camera, op ebiten.DrawImageOp
 
 // drawMap draws the map's world layers onto dst: at the camera's zoom, or,
 // where smoothMapPlacement answers, once at zoom 1 into the retained
-// composition, which drawFinalFrame then scales onto dst.
+// composition, which drawFinalFrame then scales onto dst. While the map
+// editor's chrome hides the map and the digest of what the layers draw is
+// the one the kept picture was composed from, the kept picture is drawn in
+// their place.
 func (v *Viewer) drawMap(dst *ebiten.Image) {
 	v.marksComposed = false
 	if unit, op, ok := v.smoothMapPlacement(); ok {
 		v.drawSmoothMap(dst, unit, op)
 		return
 	}
+	if v.editorView && v.mapHeld {
+		key := v.mapFrameKey()
+		if v.mapKept != nil && v.mapKept.Bounds().Size() == dst.Bounds().Size() && v.keptMapKey == key {
+			dst.DrawImage(v.mapKept, nil)
+			v.mapReuses++
+			return
+		}
+		v.mapDraws++
+		v.drawMapLayers(dst)
+		v.keepMapFrame(dst, key)
+		return
+	}
+	if v.mapKept != nil {
+		dropLayerImage(&v.mapKept)
+		v.keptMapKey = 0
+	}
+	v.mapDraws++
 	v.drawMapLayers(dst)
+}
+
+// keepMapFrame keeps the map layer's picture while the editor's chrome
+// hides the map, so a later frame whose map did not change draws it again.
+func (v *Viewer) keepMapFrame(dst *ebiten.Image, key uint64) {
+	size := dst.Bounds().Size()
+	if size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	kept := ensureLayerImage(&v.mapKept, size)
+	if kept == nil {
+		return
+	}
+	kept.Clear()
+	kept.DrawImage(dst, nil)
+	v.keptMapKey = key
 }
 
 // drawSmoothMap is drawMap's smooth branch. op is its own copy, so only this

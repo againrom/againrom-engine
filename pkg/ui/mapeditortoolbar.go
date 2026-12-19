@@ -305,9 +305,12 @@ func (e *MapEditor) toolWord(b toolButton) string {
 	return w
 }
 
-func (e *MapEditor) drawToolbar(pic *image.RGBA, floating bool) {
+// toolbarShown is the toolbar's layout with each cell's on and disabled
+// state, for the docked or the floating toolbar; false when that toolbar is
+// not shown.
+func (e *MapEditor) toolbarShown(floating bool) (popupLayout, bool) {
 	if floating != e.toolbarFloats() || !e.toolbarOn() {
-		return
+		return popupLayout{}, false
 	}
 	l := e.toolbarLayout()
 	states := e.toolStates()
@@ -315,6 +318,14 @@ func (e *MapEditor) drawToolbar(pic *image.RGBA, floating bool) {
 		cell := &l.Bar.Cells[i]
 		t := states[cell.Index]
 		cell.On, cell.Disabled = t.shown, t.closed
+	}
+	return l, true
+}
+
+func (e *MapEditor) drawToolbar(pic *image.RGBA, floating bool) {
+	l, ok := e.toolbarShown(floating)
+	if !ok {
+		return
 	}
 	if floating {
 		e.drawPlacedWindow(pic, popupSpec{}, l)
