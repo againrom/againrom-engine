@@ -51,6 +51,8 @@ const (
 	maxMissionGold   = 1_000_000
 	// MaxMissionNumber is the highest number a mission row runs as.
 	MaxMissionNumber = maxMissionNumber
+	// MaxMissionPayment is the highest Payment a mission row may state.
+	MaxMissionPayment = maxMissionGold
 	// MaxMissionTexts bounds the files a mission's text directory may hold.
 	MaxMissionTexts = 64
 	// MaxGuestParty bounds the members of a guest party.

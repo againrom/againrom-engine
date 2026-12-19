@@ -193,7 +193,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 	if _, ok := read.rows[dropped]; ok || read.under[added] == "" || read.value(t, kept, "talk.en") != "Words of the tavern" {
 		t.Fatalf("read_towns after the write: %+v", read.Rows)
 	}
-	pageRefuses(t, h, scope, "glyph", []any{row(kept, "talk.en", "Other words"), row("town.1", "name", "Harbor")})
+	pageRefuses(t, h, scope, "glyph", []any{row(kept, "talk.en", "Other words"), row("town.1", "name.en", "Harbor")})
 	ru := read.value(t, kept, "talk.ru")
 	pageWrite(t, h, scope, []any{row(kept, "talk.ru", "Слова таверны")})
 	if read = h.nestedRead(t, scope); read.value(t, kept, "talk.en") != "Words of the tavern" || read.value(t, kept, "talk.ru") != "Слова таверны" || ru == "Слова таверны" {

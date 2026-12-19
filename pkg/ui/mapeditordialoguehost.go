@@ -28,6 +28,10 @@ type InspectionDialogues interface {
 	// DialogueVoices are the install paths of the sounds a page may speak:
 	// the open mod's WAV files, sorted; none with no mod open.
 	DialogueVoices() []string
+	// ImportVoice imports the host file source as a sound of the open mod's
+	// files under sfx/voice, answering its install path; the import is one
+	// step of the mod, as the Files page's import is.
+	ImportVoice(source string) (string, *InspectionDocument, error)
 }
 
 // DialogueRef names a dialogue file: Folder is the folder of the open mod

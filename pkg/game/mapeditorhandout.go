@@ -641,7 +641,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 				r.When[i].Global.Mod = w.Package.ID
 			}
 		}
-	case "talk", "lasts", "once", "missionkey", "speaker":
+	case "talk", "lasts", "once", "missionkey", "speaker", "payment":
 		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Quest {
 			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
@@ -701,14 +701,32 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 	return r, nil
 }
 
-// tavernQuestValue is tavern row r with key talk or lasts set to text as
-// the towns file writes it, a talk by its bare name or its number in the
-// mod's dialogue folder (talkNames); empty text takes the key out.
-// missionkey names the mission by the key of the mod's mission row of that
-// number, 0 by its number; once is the page's 0 or 1.
+// tavernQuestValue is tavern row r with key talk, lasts, once, missionkey,
+// speaker or payment set to text as the towns file writes it. A talk is its
+// bare name or its number in the mod's dialogue folder (talkNames), empty
+// text takes the key out; missionkey names the mission by the key of the
+// mod's mission row of that number, 0 by its number; once is the page's 0
+// or 1; payment is the campaign mission row's Payment, 0 to
+// mod.MaxMissionPayment, and needs a campaign mission row of the mod.
 func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
 	x := s.inspector
 	switch key {
+	case "payment":
+		n, err := strconv.Atoi(text)
+		if err != nil || n < 0 || n > mod.MaxMissionPayment {
+			return r, fmt.Errorf(x.word("editor.towns.err.payment"), mod.MaxMissionPayment)
+		}
+		m := questMission(w.Project, r)
+		if m == nil {
+			return r, errors.New(x.word("editor.towns.err.paymentmission"))
+		}
+		if n == 0 {
+			m.Payment = nil
+		} else {
+			v := n
+			m.Payment = &v
+		}
+		return r, nil
 	case "missionkey":
 		n, err := strconv.Atoi(text)
 		if err != nil {

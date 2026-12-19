@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] In the mod window the Towns page now sets a tavern quest's payment and picks its speaker by the picture of its tavern figure, and the Dialog window edits a line's text in both languages and imports a WAV file as its voice; deleting the row takes its dialogue and voice out in one undo step.
 - [BASE] A mission's own title and briefing written in the mod window now show as the same letters on the world map, and the picture-card captions on the Structures page no longer show as garbled bytes in the Russian game; before, UTF-8 text reached the font unconverted.
 - [BASE] Adding a map from a folder to a mod now brings its dialogue folder along with its pages, so the map's dialogues are found in the mod; before, the game showed DIALOG NOT FOUND.
 - [BASE] Test play and mod loading now accept an item a mod adds (a new material on an armour, shield or weapon) lying in a sack on the mod's map, and the map's data summary no longer warns that its name is unresolved; a code no mod or install defines is still refused.

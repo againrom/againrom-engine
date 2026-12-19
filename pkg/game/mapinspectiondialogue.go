@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -157,6 +158,65 @@ func (s *mapInspectionEdits) DialogueVoices() []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// ImportVoice imports the host file source as a sound of the open mod's
+// files under sfx/voice, in the common folder, and answers its install
+// path: the Files page's one import writes it as one step of the mod.
+func (s *mapInspectionEdits) ImportVoice(source string) (_ string, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	x := s.inspector
+	if err := s.prepareWorkspace(); err != nil {
+		return "", nil, err
+	}
+	if err := s.modPageGate(); err != nil {
+		return "", nil, err
+	}
+	source = strings.TrimSpace(source)
+	if x.mod == nil || source == "" {
+		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+	}
+	address := mod.VoiceFolder + modAssetName(source)
+	if !mod.ValidVoice(address) {
+		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+	}
+	rel := mod.FilesDir + "/" + mod.CommonFiles + "/" + address
+	check := func(data []byte) error {
+		if _, err := mod.DraftInstallFile(x.mod.id, rel, data); err != nil {
+			return err
+		}
+		return modSoundError(data)
+	}
+	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, fmt.Errorf(x.word("editor.dialogue.err.novoicefile"), source))
+	if err != nil {
+		return "", nil, err
+	}
+	im := pageImport{files: []modDraftFile{{rel, data}}}
+	rels, doc, err := s.importModFiles(nil, im, false, func() (*ui.InspectionDocument, error) {
+		_, d, err := s.ImportVoice(source)
+		return d, err
+	})
+	if err != nil || len(rels) == 0 {
+		return "", nil, err
+	}
+	if address = voiceAddress(rels[0]); address == "" {
+		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+	}
+	return address, doc, nil
+}
+
+// voiceAddress is the install path of a file of the mod under files/, "" for
+// a file outside it.
+func voiceAddress(rel string) string {
+	rest, ok := strings.CutPrefix(rel, mod.FilesDir+"/")
+	if !ok {
+		return ""
+	}
+	_, address, two := strings.Cut(rest, "/")
+	if !two {
+		return ""
+	}
+	return address
 }
 
 // ReadDialogue is dialogue name; every node a reply names is kept as it stands.
@@ -766,3 +826,7 @@ func (f modTalkFolder) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
 func (f modTalkFolder) FreeMark(ui.DialogueData) int { return -1 }
 
 func (f modTalkFolder) DialogueVoices() []string { return f.s.DialogueVoices() }
+
+func (f modTalkFolder) ImportVoice(source string) (string, *ui.InspectionDocument, error) {
+	return f.s.ImportVoice(source)
+}

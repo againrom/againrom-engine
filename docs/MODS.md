@@ -2381,7 +2381,10 @@ cannot read, with the dialogue file and the node's line. A mission report
 (see Mission reports) plays each page's voice through the town talk in both
 games; the next page, Escape or leaving the talk stops it. The in-map
 dialogue does not play voices yet. The Dialog window's Voice list offers None
-and the open mod's WAV files under `sfx/` by name (`DIV-5798`).
+and the open mod's WAV files under `sfx/` by name (`DIV-5798`); its Import
+WAV button imports a WAV file of the computer into the mod's `files/common/sfx/voice/`
+folder and makes it the line's voice. The Dialog window edits the line's text
+in every language (`en` and `ru`), beside the editor's own text.
 
 ### Saves of an extended map
 
@@ -2692,15 +2695,18 @@ map at its point with its title and reward only once taken. A SAVE holds
 the record and its age; the lifetime is read from the row.
 
 The Towns page edits a tavern row's quest in place, each change one undo
-step: the mission as a choice over the mod's mission rows with a key, the
-talk as a choice over the `dialogs/` files with an Open dialogue button
-that shows it in the dialogue window, `lasts`, the speaker as a choice
-over the mod's speaker records, where "None" leaves `speaker` absent, and
-the town, where "Not stated (Plagat)" leaves `town` absent. Add condition appends a condition of
-a chosen kind; each condition shows its kind's fields and a Remove button.
-A value the launch check refuses is refused in its words. A talk a row
-names cannot be deleted. The dialogue tools take `folder = "dialogs"` for
-the same folder (`docs/MAPEDIT-MCP.md`).
+step: the mission as a choice over the mod's mission rows with a key, Payment
+as the gold the quest pays (`0..1000000`; it writes the named campaign
+mission row's `Payment`), `lasts`, the talk as a choice over the `dialogs/`
+files with an Open dialogue button that shows it in the dialogue window, the
+speaker as a strip of the figures the tavern draws, where "None" leaves
+`speaker` absent, and the town, where "Not stated (Plagat)" leaves `town`
+absent. Add condition appends a condition of a chosen kind; each condition
+shows its kind's fields and a Remove button. A value the launch check
+refuses is refused in its words. A talk a row names cannot be deleted;
+deleting a row takes out the dialogue it named and a voice only that
+dialogue played. The dialogue tools take `folder = "dialogs"` for the same
+folder (`docs/MAPEDIT-MCP.md`).
 
 ```toml
 [[tavern]]

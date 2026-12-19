@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strconv"
@@ -505,6 +506,9 @@ func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTa
 		}
 	}
 	out := []ui.InspectionField{key, talk}
+	payment := workspaceText(prefix+"payment", x.word("editor.towns.offer.payment"), strconv.Itoa(s.questPayment(w.Project, r)))
+	payment.Meaning = x.word("editor.towns.offer.payment.hint")
+	out = append(out, payment)
 	if r.Talk.Name != "" {
 		out = append(out, ui.InspectionField{Key: prefix + "talkopen", Of: prefix + "talk", Label: x.word("editor.towns.offer.dialogue.open"),
 			Meaning: x.word("editor.towns.offer.dialogue.open.hint"), Action: true, Column: 1, Dialogue: ui.DialogueRef{Folder: mod.ModDialogs, Name: r.Talk.Name}})
@@ -522,18 +526,58 @@ func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTa
 }
 
 // offerSpeakerField is the choice of a tavern row's speaker: None, the row's
-// NPC record, then each speaker record of the mod, valued by its number.
+// NPC record, then each speaker record of the mod, valued by its number, in
+// the picture strip of the figures the tavern draws.
 func (s *mapInspectionEdits) offerSpeakerField(prefix string, r town.OfferRow) ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: prefix + "speaker", Label: x.word("editor.towns.offer.speaker"), Meaning: x.word("editor.towns.offer.speaker.hint"),
-		Value: int64(r.Speaker), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.speaker.none")}}
+		Value: int64(r.Speaker), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.speaker.none")}, Strip: true, Icons: map[int64]*image.RGBA{}}
+	sheets := tavernSheets(ROM1TownDescription())
+	pics := map[string]*image.RGBA{}
 	for _, sp := range s.modSpeakerRecords() {
 		f.Choices = append(f.Choices, x.textChoice(int64(sp.ID), speakerName(sp)))
+		fig, ok := mod.ParseTavernFigure(sp.Figure)
+		if !ok || !slices.Contains(sheets, fig) {
+			continue
+		}
+		pic, tried := pics[fig.String()]
+		if !tried {
+			pic = x.tavernPicture(fig)
+			pics[fig.String()] = pic
+		}
+		if pic != nil {
+			f.Icons[int64(sp.ID)] = pic
+		}
 	}
 	if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {
 		f.Choices = append(f.Choices, x.textChoice(f.Value, fmt.Sprintf(x.word("editor.towns.offer.speaker.missing"), r.Speaker)))
 	}
 	return f
+}
+
+// questMission is the campaign mission row of the mod d that tavern row r
+// offers: the row the row's MissionKey names, else a campaign row of its
+// number; nil for none.
+func questMission(d *editorModDocument, r town.OfferRow) *mod.Mission {
+	for i := range d.Missions {
+		m := &d.Missions[i]
+		if m.Off || !m.Campaign() {
+			continue
+		}
+		if r.MissionKey != "" && m.Key == r.MissionKey || r.MissionKey == "" && r.Topic > 0 && m.Number == r.Topic {
+			return m
+		}
+	}
+	return nil
+}
+
+// questPayment is the gold a tavern row's quest pays: its campaign mission
+// row's Payment, 0 for a row that names none of the mod.
+func (s *mapInspectionEdits) questPayment(d *editorModDocument, r town.OfferRow) int {
+	if m := questMission(d, r); m != nil && m.Payment != nil {
+		return *m.Payment
+	}
+	return 0
 }
 
 // modSpeakerRecords are the open mod's speaker records that are not off, as
@@ -1321,7 +1365,13 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		if _, err := s.putHandout(w, rows, k, true, game, r, op); err != nil {
 			return err
 		}
-		return s.dropTalk(w, r)
+		if err := s.dropTalk(w, r); err != nil {
+			return err
+		}
+		if game {
+			return nil
+		}
+		return s.dropTalkDialogue(w, r)
 	}
 	if field == "talkopen" {
 		// The button opens the talk in the dialogue window; it writes nothing.
@@ -1351,7 +1401,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		return err
 	}
 	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue",
-		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker"}, field) && !strings.HasPrefix(field, "when.") {
+		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker", "payment"}, field) && !strings.HasPrefix(field, "when.") {
 		return gone
 	}
 	next, err := s.editHandout(w, r, field, value)

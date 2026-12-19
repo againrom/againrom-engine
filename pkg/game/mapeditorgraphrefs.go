@@ -164,6 +164,116 @@ func (s *mapInspectionEdits) dropTalk(w *editorWorkspaceState, before town.Offer
 	return s.moveOfferTalk(w, before, town.OfferRow{})
 }
 
+// dropTalkDialogue takes the dialogue a deleted tavern row named, and the
+// mod's sound files only that dialogue played, out of the project: a dialogue
+// another row of the draft names stays, and a sound another dialogue names
+// stays. It is the same draft step as the row's removal.
+func (s *mapInspectionEdits) dropTalkDialogue(w *editorWorkspaceState, before town.OfferRow) error {
+	name := before.Talk.Name
+	if name == "" || before.Place != "" || s.offerDialogueUsed(w, name) {
+		return nil
+	}
+	d := w.Project
+	rel := mod.ModDialogs + "/" + name + ".toml"
+	var voices []string
+	for held, b := range d.Files {
+		if b == nil || namefold.ModTree(held) != namefold.ModTree(rel) {
+			continue
+		}
+		if f, err := mod.ParseDialogue(rel, b); err == nil {
+			for _, n := range f.Nodes {
+				if n.Voice != "" && !slices.Contains(voices, n.Voice) {
+					voices = append(voices, n.Voice)
+				}
+			}
+		}
+	}
+	s.syncDialogueDrafts(d, mod.ModDialogs, map[string][]byte{name: nil})
+	for _, voice := range voices {
+		if s.dialogueVoiceUsed(w, voice) {
+			continue
+		}
+		if rel, ok := s.heldVoiceFile(d, voice); ok {
+			if err := (kindFiles{s: s, w: w}).drop(rel); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// offerDialogueUsed reports whether any other row of the draft w names the
+// dialogue name as its talk: the mod's rows over the install's.
+func (s *mapInspectionEdits) offerDialogueUsed(w *editorWorkspaceState, name string) bool {
+	book := s.townsBook()
+	if book == nil {
+		return false
+	}
+	uses := func(r town.OfferRow) bool { return r.Place == "" && r.Talk.Name == name }
+	var base []town.OfferRow
+	if stock := s.inspector.installFlow(); stock != nil {
+		base = stock.campaign.Towns.baseOffers(stock.campaign)
+	}
+	table := book.offerTable()
+	overridden := make(map[town.OfferKey]bool, len(w.Project.Towns))
+	for _, o := range w.Project.Towns {
+		overridden[o.Key()] = true
+		if o.Off {
+			continue
+		}
+		row, _ := keyed(base, o.Key())
+		o.Apply(&row)
+		if uses(row) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(base, func(r town.OfferRow) bool { return !overridden[table.Key(r)] && uses(r) })
+}
+
+// dialogueVoiceUsed reports whether a dialogue of the mod or the open map's
+// dialogues names the install path voice.
+func (s *mapInspectionEdits) dialogueVoiceUsed(w *editorWorkspaceState, voice string) bool {
+	uses := func(place string, b []byte) bool {
+		if b == nil {
+			return false
+		}
+		if d, err := mod.ParseDialogue(place, b); err == nil {
+			return slices.ContainsFunc(d.Nodes, func(n mod.DialogueNode) bool { return n.Voice == voice })
+		}
+		return false
+	}
+	for held, b := range w.Project.Files {
+		low := namefold.ModTree(held)
+		if mod.IsDialogueFile(low) && uses(held, b) {
+			return true
+		}
+	}
+	for name, b := range w.Dialogues {
+		if uses(name+".toml", b) {
+			return true
+		}
+	}
+	return false
+}
+
+// heldVoiceFile is the project's file of the mod that holds the install
+// path voice under files/, by its path in the mod.
+func (s *mapInspectionEdits) heldVoiceFile(d *editorModDocument, voice string) (string, bool) {
+	for rel, b := range d.Files {
+		if b == nil || !strings.HasPrefix(namefold.ModTree(rel), mod.FilesDir+"/") {
+			continue
+		}
+		rest, ok := strings.CutPrefix(rel, mod.FilesDir+"/")
+		if !ok {
+			continue
+		}
+		if _, address, two := strings.Cut(rest, "/"); two && mod.FoldAddress(address) == mod.FoldAddress(voice) {
+			return rel, true
+		}
+	}
+	return "", false
+}
+
 func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, after town.OfferRow) error {
 	d := w.Project
 	old, section, ok := s.talkAddress(before)

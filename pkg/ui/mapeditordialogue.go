@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"maps"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"againrom/pkg/locale"
+	"againrom/pkg/pathdialog"
 	"againrom/pkg/words"
 )
 
@@ -30,12 +33,17 @@ const (
 	dlgOnce        = "d.ronce"
 	dlgUnavailable = "d.runavail"
 	dlgVoice       = "d.voice"
+	dlgVoiceImport = "d.voiceimport"
+	// dlgTextPrefix starts the text field of the line's words in one
+	// language other than the editor's.
+	dlgTextPrefix = "d.text."
 )
 
 // The row actions of the reply part.
 const (
 	actAddReply    = "addreply"
 	actRemoveReply = "removereply"
+	actImportVoice = "importvoice"
 )
 
 // afterKind is what follows a line.
@@ -71,6 +79,9 @@ type dlgLine struct {
 	voice   string
 	keep    *DialogueNodeData
 	echo    map[string]string
+	// texts are the line's words in each language the window edits beside
+	// the editor's, as the read line or the window holds them.
+	texts map[string]string
 }
 
 // dialogSource is the dialogue file the window shows: its name, whether it
@@ -456,7 +467,7 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 	lines := map[int]*dlgLine{}
 	for i, n := range data.Nodes {
 		node := n
-		line := &dlgLine{open: -1, name: n.Name, voice: n.Voice, keep: &node}
+		line := &dlgLine{open: -1, name: n.Name, voice: n.Voice, keep: &node, texts: maps.Clone(n.Text)}
 		sex, class := false, false
 		for key := range n.Variants {
 			switch {
@@ -660,6 +671,16 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 				}
 			}
 		}
+		for l, v := range line.texts {
+			if l == lang {
+				continue
+			}
+			if strings.TrimSpace(v) == "" {
+				delete(node.Text, l)
+			} else {
+				node.Text[l] = v
+			}
+		}
 		switch {
 		case line.after == afterReply && len(line.replies) == 0:
 			return data, fmt.Errorf(e.plainWord("editor.dialogue.err.noreplies"), k+1)
@@ -804,6 +825,50 @@ func (e *MapEditor) dialogToFile() bool {
 		}
 	}
 	return false
+}
+
+// voiceImportQuestion asks for the WAV file of the host the line's voice
+// takes; the import reads it as the mod's sound and makes it the line's.
+func (e *MapEditor) voiceImportQuestion() pathQuestion {
+	return pathQuestion{
+		Question: pathdialog.Question{
+			Kind:    pathdialog.OpenFile,
+			Title:   e.word("editor.dialogue.voice.import"),
+			Filters: []pathdialog.Filter{{Name: "*.wav", Extensions: []string{"wav"}}},
+		},
+		chosen:   func(path string) { e.importDialogueVoice(path) },
+		fallback: func(error) { e.obj.note = e.word("editor.dialogue.err.novoice") },
+	}
+}
+
+// importDialogueVoice imports the host file source as the open mod's sound
+// and writes its install path into the selected line's voice.
+func (e *MapEditor) importDialogueVoice(source string) {
+	h, ok := e.dialogueHost()
+	if !ok {
+		return
+	}
+	path, _, err := h.ImportVoice(source)
+	if err != nil {
+		var ask *WorkspaceConfirmation
+		if errors.As(err, &ask) {
+			e.obj.note = ask.Message
+			return
+		}
+		e.obj.note = err.Error()
+		return
+	}
+	o := &e.obj
+	o.note, o.open = "", -1
+	if number, ok := e.selectedNumber(); ok {
+		e.lineAt(number).voice = path
+	}
+	o.messageChanged = true
+	e.dialogFields()
+	if f := e.dialogFieldAt(dlgVoice); f >= 0 {
+		o.focus = f
+	}
+	e.dialogPull()
 }
 
 // dialogueTarget is the name the dialogue file is written under.
@@ -1104,6 +1169,15 @@ func (e *MapEditor) dialogFields() {
 	}
 	add(InspectionField{Key: dlgAfter, Label: e.word("editor.dialogue.one.after"), Value: value, Choices: choices})
 	add(e.voiceField(line.voice))
+	add(InspectionField{Key: dlgVoiceImport, Of: dlgVoice, Label: e.word("editor.dialogue.voice.import"),
+		Meaning: e.word("editor.dialogue.voice.import.help"), Action: true, Pick: []string{"wav"}})
+	for _, l := range locale.All() {
+		if l.Code == e.dialogueLanguage() {
+			continue
+		}
+		add(InspectionField{Key: dlgTextPrefix + l.Code, Label: e.word("editor.dialogue.text." + l.Code),
+			Meaning: e.word("editor.dialogue.text.help"), Text: true, TextValue: line.texts[l.Code]})
+	}
 	r := e.openReply()
 	if r == nil {
 		return
@@ -1186,6 +1260,17 @@ func (e *MapEditor) dialogPull() {
 			line.voice = ""
 		case f.Key == dlgVoice && err == nil && n > 0 && n < len(f.Choices):
 			line.voice = f.Choices[n].Label
+		case f.Key == dlgVoiceImport:
+		case strings.HasPrefix(f.Key, dlgTextPrefix):
+			code := strings.TrimPrefix(f.Key, dlgTextPrefix)
+			if strings.TrimSpace(v) == "" {
+				delete(line.texts, code)
+			} else {
+				if line.texts == nil {
+					line.texts = map[string]string{}
+				}
+				line.texts[code] = v
+			}
 		case r == nil:
 		case f.Key == dlgReplyText:
 			if r.text == nil {
@@ -1330,6 +1415,7 @@ func (e *MapEditor) dialogRowButton(row, k int) bool {
 	f, hasField := o.rowField[row]
 	switch {
 	case act == actAddReply || act == actRemoveReply:
+	case act == actImportVoice:
 	case wizardRowActs[act] && o.wiz != nil && (!hasField || f >= o.extra):
 	default:
 		return false
@@ -1337,6 +1423,8 @@ func (e *MapEditor) dialogRowButton(row, k int) bool {
 	o.note, o.open = "", -1
 	e.dialogPull()
 	switch act {
+	case actImportVoice:
+		e.askPathQuestion(e.voiceImportQuestion())
 	case actAddReply:
 		number, ok := e.selectedNumber()
 		if !ok {
@@ -1475,6 +1563,25 @@ func (e *MapEditor) dialogRows(s *popupSpec, width int) {
 	if f := e.dialogFieldAt(dlgVoice); f >= 0 {
 		o.rowField[len(s.Rows)] = f
 		s.Rows = append(s.Rows, popupRow{Kind: popupChoice, Column: 1, Label: o.fields[f].Label, Value: choiceText(o.fields[f], o.buf[f]), Focus: o.focus == f, Help: o.fields[f].Meaning})
+	}
+	for _, l := range locale.All() {
+		if l.Code == e.dialogueLanguage() {
+			continue
+		}
+		f := e.dialogFieldAt(dlgTextPrefix + l.Code)
+		if f < 0 {
+			continue
+		}
+		o.rowField[len(s.Rows)] = f
+		r := popupRow{Kind: popupEdit, Column: 1, Label: o.fields[f].Label, Value: o.buf[f], Focus: o.focus == f, Help: o.fields[f].Meaning}
+		if r.Focus && e.bodyFont() != nil {
+			r.Caret = e.bodyFont().Advance(r.Value)
+		}
+		s.Rows = append(s.Rows, r)
+	}
+	if f := e.dialogFieldAt(dlgVoiceImport); f >= 0 {
+		o.rowActs[len(s.Rows)] = []string{actImportVoice}
+		s.Rows = append(s.Rows, popupRow{Kind: popupText, Column: 1, Buttons: []string{o.fields[f].Label}, ButtonTips: []string{o.fields[f].Meaning}})
 	}
 	if line.after != afterReply {
 		return
