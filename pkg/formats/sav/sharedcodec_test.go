@@ -17,20 +17,35 @@ func TestDiaryArraysRoundTripThroughBothPaths(t *testing.T) {
 	if got := decodeDiaryArrays(dw, w); !reflect.DeepEqual(got, d) {
 		t.Fatalf("decoded %+v, want %+v", got, d)
 	}
-	city, err := cityAppendDiary(nil, cityDiary{dwords: d.dwords, words: d.words, reference: 5})
+}
+
+// A city document read by the programme walker is written back byte for byte
+// by the programme step writer, with its diaries carried by the shared codec.
+func TestCitySaveRoundTripsThroughTheProgramme(t *testing.T) {
+	source := cityTestSource(t)
+	f, err := Open(source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := cityReadDiary(&cityCursor{b: city}, "diary")
+	doc, err := parseCityDocument(f.Body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(read.dwords, d.dwords) || !reflect.DeepEqual(read.words, d.words) || read.reference != 5 {
-		t.Fatalf("city diary read back as %+v", read)
+	doc.players[0].player.diary = cityDiary{diaryArrays: diaryArrays{dwords: []uint32{0, 7}, words: []uint16{1024, 3}}, reference: 5}
+	body, err := serializeCityDocument(doc)
+	if err != nil {
+		t.Fatal(err)
 	}
-	again, err := cityAppendDiary(nil, read)
-	if err != nil || !bytes.Equal(again, city) {
-		t.Fatalf("city diary rewrote differently: %v", err)
+	again, err := parseCityDocument(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(again.players[0].player.diary, doc.players[0].player.diary) {
+		t.Fatalf("diary read back as %+v", again.players[0].player.diary)
+	}
+	rewritten, err := serializeCityDocument(again)
+	if err != nil || !bytes.Equal(rewritten, body) {
+		t.Fatalf("city document rewrote differently: %v", err)
 	}
 }
 

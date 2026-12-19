@@ -188,9 +188,8 @@ func cityToDataDiary(v cityDiary, ref func(*cityObject) uint16) CityDiaryData {
 
 func cityFromDataDiary(v CityDiaryData, ref func(uint16) *cityObject) cityDiary {
 	return cityDiary{
-		dwords:    cityDataCopy(v.DWords),
-		words:     cityDataCopy(v.Words),
-		reference: v.Reference,
+		diaryArrays: diaryArrays{dwords: cityDataCopy(v.DWords), words: cityDataCopy(v.Words)},
+		reference:   v.Reference,
 	}
 }
 

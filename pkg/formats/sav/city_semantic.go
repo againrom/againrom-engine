@@ -1,7 +1,6 @@
 package sav
 
 import (
-	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
@@ -42,8 +41,7 @@ type cityGroup struct {
 }
 
 type cityDiary struct {
-	dwords    []uint32
-	words     []uint16
+	diaryArrays
 	reference uint32
 }
 
@@ -107,542 +105,519 @@ type cityDocument struct {
 	objects      map[uint16]*cityObject
 }
 
-type cityCursor struct {
-	b []byte
-	p int
+// The city's typed objects and the class programmes meet in one place: the
+// programme walker reads a Record graph, the programme step writer writes one,
+// and the two functions below are the only mapping between that graph and the
+// typed objects. No class body is laid out here.
+
+func cityClone(b []byte) []byte { return append([]byte(nil), b...) }
+
+// cityRunBytes is one straight run of a record's members as the bytes the
+// archive holds.
+func cityRunBytes(rec *Record, members []Member) ([]byte, error) {
+	return (Class{Name: rec.Class, Members: members}).encode(Fields{Value: rec.Value, Text: rec.Text, Raw: rec.Raw})
 }
 
-func (c *cityCursor) take(n int, what string) ([]byte, error) {
-	view := bytecursor.Cursor{B: c.b, Off: c.p, Fail: func(off, n, size int, what string) error {
-		return fmt.Errorf("sav: city %s at %d needs %d bytes (size %d)", what, off, n, size)
-	}}
-	b, err := view.Take(n, what)
-	if err == nil {
-		c.p = view.Off
-	}
-	return b, err
-}
-
-func (c *cityCursor) byte(what string) (byte, error) {
-	b, err := c.take(1, what)
+// cityRunFill sets a record's members from exactly the bytes of one run.
+func cityRunFill(rec *Record, members []Member, b []byte, what string) error {
+	f, err := (Class{Name: rec.Class, Members: members}).decode(b, 0)
 	if err != nil {
-		return 0, err
+		return fmt.Errorf("sav: city %s %s: %w", rec.Class, what, err)
 	}
-	return b[0], nil
+	if f.End != len(b) {
+		return fmt.Errorf("sav: city %s %s has %d bytes, want %d", rec.Class, what, len(b), f.End)
+	}
+	for k, v := range f.Value {
+		rec.Value[k] = v
+	}
+	for k, v := range f.Text {
+		rec.Text[k] = v
+	}
+	for k, v := range f.Raw {
+		rec.Raw[k] = cityClone(v)
+	}
+	return nil
 }
 
-func (c *cityCursor) u16(what string) (uint16, error) {
-	b, err := c.take(2, what)
-	if err != nil {
-		return 0, err
+func cityRawLen(rec *Record, name string, n int) ([]byte, error) {
+	b, ok := rec.Raw[name]
+	if !ok || len(b) != n {
+		return nil, fmt.Errorf("sav: city %s %s has %d bytes, want %d", rec.Class, name, len(b), n)
 	}
-	return binary.LittleEndian.Uint16(b), nil
+	return cityClone(b), nil
 }
 
-func (c *cityCursor) u32(what string) (uint32, error) {
-	b, err := c.take(4, what)
-	if err != nil {
-		return 0, err
+func cityDiaryOf(rec *Record) (cityDiary, error) {
+	if rec == nil || rec.Class != "Diary" {
+		return cityDiary{}, fmt.Errorf("sav: city Diary record is missing")
 	}
-	return binary.LittleEndian.Uint32(b), nil
+	return cityDiary{diaryArrays: decodeDiaryArrays(rec.Raw["Journal"], rec.Raw["JournalWords"]), reference: rec.Value["D2C"]}, nil
 }
 
-func (c *cityCursor) count(what string) (uint32, error) {
-	n, err := c.u16(what + " short count")
-	if err != nil || n != 0xffff {
-		return uint32(n), err
-	}
-	return c.u32(what + " wide count")
+func cityDiaryRecord(d cityDiary) *Record {
+	rec := newRecord("Diary", 0, 0)
+	dwords, words := d.encode()
+	rec.Counts["Journal"], rec.Raw["Journal"] = len(d.dwords), dwords
+	rec.Counts["JournalWords"], rec.Raw["JournalWords"] = len(d.words), words
+	rec.Value["D2C"] = d.reference
+	return rec
 }
 
-func (c *cityCursor) cstring(what string) (string, error) {
-	n8, err := c.byte(what + " length8")
-	if err != nil {
-		return "", err
+// cityObjectsFromRecords builds the typed object of every record the index
+// names, with the references between them rejoined.
+func cityObjectsFromRecords(index map[*Record]uint16) (map[*Record]*cityObject, error) {
+	objs := make(map[*Record]*cityObject, len(index))
+	for rec, i := range index {
+		objs[rec] = &cityObject{sourceIndex: i, class: rec.Class}
 	}
-	n := uint32(n8)
-	if n8 == 0xff {
-		n16, err := c.u16(what + " length16")
-		if err != nil {
-			return "", err
+	var refErr error
+	ref := func(r *Record) *cityObject {
+		o := objs[r]
+		if r != nil && o == nil && refErr == nil {
+			refErr = fmt.Errorf("sav: city %s reference has no archive index", r.Class)
 		}
-		n = uint32(n16)
-		if n16 == 0xffff {
-			n, err = c.u32(what + " length32")
-			if err != nil {
-				return "", err
+		return o
+	}
+	refs := func(rs []*Record) []*cityObject {
+		out := make([]*cityObject, len(rs))
+		for i, r := range rs {
+			out[i] = ref(r)
+		}
+		return out
+	}
+	one := func(rec *Record, name string) *cityObject {
+		if s := rec.RefSlots[name]; len(s) == 1 {
+			return ref(s[0])
+		}
+		if refErr == nil {
+			refErr = fmt.Errorf("sav: city %s has no %s reference slot", rec.Class, name)
+		}
+		return nil
+	}
+	for rec, obj := range objs {
+		var err error
+		switch rec.Class {
+		case "Player":
+			p := &cityPlayer{name: rec.Text["Name"]}
+			obj.player = p
+			if p.fixed, err = cityRunBytes(rec, playerMembers[1:]); err != nil {
+				return nil, err
 			}
+			for _, g := range rec.Groups {
+				cg := cityGroup{words20: leWords(g.Raw["G20"]), words3c: leWords(g.Raw["G4C"]), actors: refs(g.RefSlots["Actors"]),
+					f1c: g.Value["G1C"], f40: g.Value["G40"], f44: g.Value["G44"]}
+				if cg.raw80, err = cityRawLen(g, "G3C", 80); err != nil {
+					return nil, err
+				}
+				p.groups = append(p.groups, cg)
+			}
+			if p.raw32, err = cityRawLen(rec, PlayerTailName, PlayerTailLen); err != nil {
+				return nil, err
+			}
+			if d := rec.Refs["Diary"]; len(d) == 1 {
+				p.diary, err = cityDiaryOf(d[0])
+			} else {
+				err = fmt.Errorf("sav: city Player has no embedded Diary")
+			}
+		case "Unit", "Human", "Humanoid":
+			u := &cityUnit{}
+			obj.unit = u
+			if u.token, err = cityRunBytes(rec, tokenMembers); err != nil {
+				return nil, err
+			}
+			u.effects = refs(rec.RefSlots["Effects"])
+			u.words15c, u.words178, u.words158 = leWords(rec.Raw["U15C"]), leWords(rec.Raw["U178"]), leWords(rec.Raw["U158_90"])
+			for _, f := range []struct {
+				dst  *[]byte
+				name string
+				n    int
+			}{{&u.rawA6, "UA6", 24}, {&u.rawBE, "UBE", 22}, {&u.raw114, "U114", 24}, {&u.rawD4, "UD4", 64}, {&u.raw154, "U154", 180}, {&u.raw158, "U158", 148}} {
+				if *f.dst, err = cityRawLen(rec, f.name, f.n); err != nil {
+					return nil, err
+				}
+			}
+			if u.scalar1, err = cityRunBytes(rec, unitStoreA); err != nil {
+				return nil, err
+			}
+			u.reference74, u.reference78 = one(rec, HeldWeaponField), one(rec, HeldShieldField)
+			u.name = rec.Text["Name"]
+			if u.scalar2, err = cityRunBytes(rec, unitStoreB[1:]); err != nil {
+				return nil, err
+			}
+			u.reference68 = one(rec, "U68")
+			u.containerFlag = byte(rec.Value["HasInventory"])
+			if u.containerFlag != 0 {
+				u.container = refs(rec.RefSlots["Inventory"])
+				u.containerTails = [2]uint32{rec.Value["Inventory1C"], rec.Value["Inventory20"]}
+			}
+			u.spellbookFlag = byte(rec.Value["HasSpellbook"])
+			if u.spellbookFlag != 0 {
+				u.spellbookDWord, u.spellbookCount = rec.Value["SpellsHeader"], uint32(rec.Counts["Spells"])
+				if u.spellbookCount == 0 {
+					return nil, fmt.Errorf("sav: city %s present spellbook count is 0", rec.Class)
+				}
+				if s := rec.RefSlots["Spells"]; len(s) > 0 {
+					u.spells = refs(s)
+				}
+			}
+			if u.scalarTail, err = cityRunBytes(rec, unitStoreC); err != nil {
+				return nil, err
+			}
+			if rec.Class != "Unit" {
+				if u.xp, err = cityRawLen(rec, "H1CC", 24); err != nil {
+					return nil, err
+				}
+				u.equipment = append(refs(rec.RefSlots[WornField]), one(rec, "Diary"))
+			}
+		case "Item", "Armor", "Shield", "Weapon":
+			i := &cityItem{}
+			obj.item = i
+			if i.token, err = cityRunBytes(rec, tokenMembers); err != nil {
+				return nil, err
+			}
+			i.effects = refs(rec.RefSlots["Effects"])
+			if i.fields, err = cityRunBytes(rec, itemMembers); err != nil {
+				return nil, err
+			}
+			if members := cityItemDerived[rec.Class]; members != nil {
+				if i.derived, err = cityRunBytes(rec, members); err != nil {
+					return nil, err
+				}
+			}
+			if rec.Class == "Weapon" {
+				i.weaponExtra = one(rec, "WeaponSpell")
+			}
+		case savedclass.EffectName:
+			e := &cityEffect{}
+			obj.effect = e
+			if e.token, err = cityRunBytes(rec, tokenMembers); err != nil {
+				return nil, err
+			}
+			e.fields, err = cityRunBytes(rec, effectMembers)
+		case "Spell":
+			s := &citySpell{}
+			obj.spell = s
+			s.fields, err = cityRunBytes(rec, spellMembers)
+		case "Diary":
+			var d cityDiary
+			d, err = cityDiaryOf(rec)
+			obj.diary = &d
+		default:
+			err = fmt.Errorf("sav: city object has unsupported class %q", rec.Class)
 		}
-	}
-	if uint64(n) > uint64(len(c.b)-c.p) {
-		return "", fmt.Errorf("sav: city %s length %d overruns %d remaining bytes", what, n, len(c.b)-c.p)
-	}
-	b, err := c.take(int(n), what+" bytes")
-	return string(b), err
-}
-
-func cityCopyField(c *cityCursor, n int, what string) ([]byte, error) {
-	b, err := c.take(n, what)
-	if err != nil {
-		return nil, err
-	}
-	return append([]byte(nil), b...), nil
-}
-
-func cityWords(c *cityCursor, what string) ([]uint16, error) {
-	n, err := c.count(what + " count")
-	if err != nil {
-		return nil, err
-	}
-	if n > maxListElements || uint64(n) > uint64((len(c.b)-c.p)/2) {
-		return nil, fmt.Errorf("sav: city %s count %d exceeds its bounded remaining data", what, n)
-	}
-	raw, err := c.take(2*int(n), what)
-	if err != nil {
-		return nil, err
-	}
-	return leWords(raw), nil
-}
-
-func cityReadDiary(c *cityCursor, what string) (cityDiary, error) {
-	var d cityDiary
-	n, err := c.count(what + " dword count")
-	if err != nil {
-		return d, err
-	}
-	if n > maxListElements || uint64(n) > uint64((len(c.b)-c.p)/4) {
-		return d, fmt.Errorf("sav: city %s dword count %d exceeds its bounded remaining data", what, n)
-	}
-	raw, err := c.take(4*int(n), what+" dwords")
-	if err != nil {
-		return d, err
-	}
-	d.dwords = leDwords(raw)
-	d.words, err = cityWords(c, what+" words")
-	if err != nil {
-		return d, err
-	}
-	d.reference, err = c.u32(what + " reference")
-	return d, err
-}
-
-type cityArchiveReader struct {
-	c       *cityCursor
-	next    uint16
-	classes map[uint16]string
-	objects map[uint16]*cityObject
-}
-
-func newCityArchiveReader(c *cityCursor) *cityArchiveReader {
-	return &cityArchiveReader{c: c, next: 1, classes: map[uint16]string{}, objects: map[uint16]*cityObject{}}
-}
-
-func (r *cityArchiveReader) takeIndex(what string) (uint16, error) {
-	if r.next == 0 || r.next&0x8000 != 0 {
-		return 0, fmt.Errorf("sav: city %s exhausts the CArchive index space", what)
-	}
-	i := r.next
-	r.next++
-	return i, nil
-}
-
-func (r *cityArchiveReader) reference(what string) (*cityObject, error) {
-	tag, err := r.c.u16(what + " tag")
-	if err != nil || tag == 0 {
-		return nil, err
-	}
-	if tag != 0xffff && tag&0x8000 == 0 {
-		obj, ok := r.objects[tag]
-		if !ok {
-			return nil, fmt.Errorf("sav: city %s backreference %d has no earlier object", what, tag)
-		}
-		return obj, nil
-	}
-	var className string
-	if tag == 0xffff {
-		schema, err := r.c.u16(what + " schema")
-		if err != nil {
-			return nil, err
-		}
-		if schema != 1 {
-			return nil, fmt.Errorf("sav: city %s schema is %d, want 1", what, schema)
-		}
-		n, err := r.c.u16(what + " class length")
-		if err != nil {
-			return nil, err
-		}
-		if n == 0 || n > maxClassName {
-			return nil, fmt.Errorf("sav: city %s class length is %d", what, n)
-		}
-		name, err := r.c.take(int(n), what+" class name")
-		if err != nil {
-			return nil, err
-		}
-		className = string(name)
-		classIndex, err := r.takeIndex(what + " class")
-		if err != nil {
-			return nil, err
-		}
-		r.classes[classIndex] = className
-	} else {
-		var ok bool
-		className, ok = r.classes[tag&0x7fff]
-		if !ok {
-			return nil, fmt.Errorf("sav: city %s class index %d is unknown", what, tag&0x7fff)
-		}
-	}
-	index, err := r.takeIndex(what + " object")
-	if err != nil {
-		return nil, err
-	}
-	obj := &cityObject{sourceIndex: index, class: className}
-	r.objects[index] = obj
-	if err := r.body(what+" body", obj); err != nil {
-		return nil, err
-	}
-	return obj, nil
-}
-
-func (r *cityArchiveReader) referenceList(what string) ([]*cityObject, error) {
-	n, err := r.c.u32(what + " count")
-	if err != nil {
-		return nil, err
-	}
-	if n > maxListElements || uint64(n) > uint64((len(r.c.b)-r.c.p)/2) {
-		return nil, fmt.Errorf("sav: city %s count %d exceeds its bounded remaining data", what, n)
-	}
-	out := make([]*cityObject, int(n))
-	for i := range out {
-		out[i], err = r.reference(fmt.Sprintf("%s reference %d", what, i))
 		if err != nil {
 			return nil, err
 		}
 	}
-	return out, nil
+	if refErr != nil {
+		return nil, refErr
+	}
+	return objs, nil
 }
 
-func (r *cityArchiveReader) body(what string, obj *cityObject) error {
+// cityItemDerived is the run each item class carries past itemMembers.
+var cityItemDerived = map[string][]Member{"Weapon": weaponMembers, "Armor": armorMembers, "Shield": shieldMembers}
+
+// cityArchiveWriter writes city objects through the programme step writer.
+type cityArchiveWriter struct {
+	*archiveWriter
+	records map[*cityObject]*Record
+}
+
+func newCityArchiveWriter() *cityArchiveWriter {
+	return &cityArchiveWriter{archiveWriter: newArchiveWriter(), records: map[*cityObject]*Record{}}
+}
+
+func (w *cityArchiveWriter) reference(obj *cityObject) error {
+	rec, err := w.record(obj)
+	if err != nil {
+		return err
+	}
+	return w.archiveWriter.reference(rec, 0)
+}
+
+// indices answers the archive index each written object took.
+func (w *cityArchiveWriter) indices() map[*cityObject]uint16 {
+	out := make(map[*cityObject]uint16, len(w.records))
+	for obj, rec := range w.records {
+		if i, ok := w.archiveWriter.objects[rec]; ok {
+			out[obj] = i
+		}
+	}
+	return out
+}
+
+// record is the Record of a typed object, shared when the object is.
+func (w *cityArchiveWriter) record(obj *cityObject) (*Record, error) {
+	if obj == nil {
+		return nil, nil
+	}
+	if rec, ok := w.records[obj]; ok {
+		return rec, nil
+	}
+	rec := newRecord(obj.class, 0, 0)
+	w.records[obj] = rec
+	var err error
+	recs := func(os []*cityObject) []*Record {
+		out := make([]*Record, len(os))
+		for i, o := range os {
+			var r *Record
+			if r, err = w.record(o); err != nil {
+				return nil
+			}
+			out[i] = r
+		}
+		return out
+	}
+	slot := func(name string, o *cityObject) {
+		r, e := w.record(o)
+		if e != nil && err == nil {
+			err = e
+		}
+		rec.RefSlots[name] = []*Record{r}
+	}
+	list := func(name string, os []*cityObject) {
+		r := recs(os)
+		rec.Counts[name], rec.RefSlots[name] = len(os), r
+	}
+	words := func(name string, v []uint16) {
+		rec.Counts[name], rec.Raw[name] = len(v), appendLEWords(nil, v)
+	}
+	raw := func(name string, b []byte, n int) {
+		if len(b) != n && err == nil {
+			err = fmt.Errorf("sav: city %s %s has %d bytes, want %d", obj.class, name, len(b), n)
+		}
+		rec.Raw[name] = cityClone(b)
+	}
+	fill := func(members []Member, b []byte, what string) {
+		if e := cityRunFill(rec, members, b, what); e != nil && err == nil {
+			err = e
+		}
+	}
 	switch obj.class {
 	case "Player":
-		p, err := r.player(what)
-		obj.player = p
-		return err
+		p := obj.player
+		if p == nil {
+			return nil, fmt.Errorf("sav: city Player has no body")
+		}
+		rec.Text["Name"] = p.name
+		fill(playerMembers[1:], p.fixed, "fixed")
+		rec.Counts["Groups"] = len(p.groups)
+		for _, g := range p.groups {
+			gr := newRecord("Group", 0, 0)
+			words20, words3c := g.words20, g.words3c
+			gr.Counts["G20"], gr.Raw["G20"] = len(words20), appendLEWords(nil, words20)
+			gr.Counts["G4C"], gr.Raw["G4C"] = len(words3c), appendLEWords(nil, words3c)
+			if len(g.raw80) != 80 && err == nil {
+				err = fmt.Errorf("sav: city Player group raw80 has %d bytes, want 80", len(g.raw80))
+			}
+			gr.Raw["G3C"] = cityClone(g.raw80)
+			gr.Counts["Actors"], gr.RefSlots["Actors"] = len(g.actors), recs(g.actors)
+			gr.Value["G1C"], gr.Value["G40"], gr.Value["G44"] = g.f1c, g.f40, g.f44
+			rec.Groups = append(rec.Groups, gr)
+		}
+		raw(PlayerTailName, p.raw32, PlayerTailLen)
+		rec.Refs["Diary"], rec.Counts["Diary"] = []*Record{cityDiaryRecord(p.diary)}, 1
 	case "Unit", "Human", "Humanoid":
-		u, err := r.unit(what, obj.class)
-		obj.unit = u
-		return err
+		u := obj.unit
+		if u == nil {
+			return nil, fmt.Errorf("sav: city %s has no body", obj.class)
+		}
+		fill(tokenMembers, u.token, "Token")
+		list("Effects", u.effects)
+		words("U15C", u.words15c)
+		words("U178", u.words178)
+		words("U158_90", u.words158)
+		raw("UA6", u.rawA6, 24)
+		raw("UBE", u.rawBE, 22)
+		raw("U114", u.raw114, 24)
+		raw("UD4", u.rawD4, 64)
+		raw("U154", u.raw154, 180)
+		raw("U158", u.raw158, 148)
+		fill(unitStoreA, u.scalar1, "scalar1")
+		slot(HeldWeaponField, u.reference74)
+		slot(HeldShieldField, u.reference78)
+		rec.Text["Name"] = u.name
+		fill(unitStoreB[1:], u.scalar2, "scalar2")
+		slot("U68", u.reference68)
+		if u.containerFlag > 1 || u.spellbookFlag > 1 {
+			return nil, fmt.Errorf("sav: city %s has invalid presence flags %d/%d", obj.class, u.containerFlag, u.spellbookFlag)
+		}
+		rec.Value["HasInventory"] = uint32(u.containerFlag)
+		if u.containerFlag != 0 {
+			list("Inventory", u.container)
+			rec.Value["Inventory1C"], rec.Value["Inventory20"] = u.containerTails[0], u.containerTails[1]
+		}
+		rec.Value["HasSpellbook"] = uint32(u.spellbookFlag)
+		if u.spellbookFlag != 0 {
+			if u.spellbookCount != uint32(len(u.spells))+1 {
+				return nil, fmt.Errorf("sav: city %s spellbook count=%d refs=%d", obj.class, u.spellbookCount, len(u.spells))
+			}
+			rec.Value["SpellsHeader"], rec.Counts["Spells"] = u.spellbookDWord, int(u.spellbookCount)
+			rec.RefSlots["Spells"] = recs(u.spells)
+		}
+		fill(unitStoreC, u.scalarTail, "scalar tail")
+		if obj.class != "Unit" {
+			raw("H1CC", u.xp, 24)
+			if len(u.equipment) != EquipmentSlots+1 {
+				return nil, fmt.Errorf("sav: city %s equipment has %d refs, want %d", obj.class, len(u.equipment), EquipmentSlots+1)
+			}
+			rec.RefSlots[WornField] = recs(u.equipment[:EquipmentSlots])
+			rec.Counts[WornField] = EquipmentSlots
+			slot("Diary", u.equipment[EquipmentSlots])
+		}
 	case "Item", "Armor", "Shield", "Weapon":
-		i, err := r.readItem(what, obj.class)
-		obj.item = i
-		return err
+		i := obj.item
+		if i == nil {
+			return nil, fmt.Errorf("sav: city %s has no body", obj.class)
+		}
+		fill(tokenMembers, i.token, "Token")
+		list("Effects", i.effects)
+		fill(itemMembers, i.fields, "fields")
+		if members := cityItemDerived[obj.class]; members != nil {
+			fill(members, i.derived, "derived")
+		} else if len(i.derived) != 0 {
+			return nil, fmt.Errorf("sav: city %s derived has %d bytes, want 0", obj.class, len(i.derived))
+		}
+		if obj.class == "Weapon" {
+			slot("WeaponSpell", i.weaponExtra)
+		}
 	case savedclass.EffectName:
-		token, err := cityCopyField(r.c, 37, what+" Token")
-		if err != nil {
-			return err
+		if obj.effect == nil {
+			return nil, fmt.Errorf("sav: city Effect has no body")
 		}
-		fields, err := cityCopyField(r.c, 7, what+" fields")
-		obj.effect = &cityEffect{token: token, fields: fields}
-		return err
+		fill(tokenMembers, obj.effect.token, "Token")
+		fill(effectMembers, obj.effect.fields, "fields")
 	case "Spell":
-		fields, err := cityCopyField(r.c, 9, what+" fields")
-		obj.spell = &citySpell{fields: fields}
-		return err
+		if obj.spell == nil {
+			return nil, fmt.Errorf("sav: city Spell has no body")
+		}
+		fill(spellMembers, obj.spell.fields, "fields")
 	case "Diary":
-		diary, err := cityReadDiary(r.c, what)
-		obj.diary = &diary
-		return err
+		if obj.diary == nil {
+			return nil, fmt.Errorf("sav: city Diary has no body")
+		}
+		*rec = *cityDiaryRecord(*obj.diary)
 	default:
-		return fmt.Errorf("sav: city %s has unsupported class %q", what, obj.class)
+		return nil, fmt.Errorf("sav: cannot serialize city class %q", obj.class)
 	}
+	if err != nil {
+		return nil, err
+	}
+	return rec, nil
 }
 
-func (r *cityArchiveReader) player(what string) (*cityPlayer, error) {
-	p := &cityPlayer{}
-	var err error
-	p.name, err = r.c.cstring(what + " name")
+// cityReadReferences reads n archive references from b, as one reference
+// stream, and answers their typed objects with every object by archive index.
+func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[uint16]*cityObject, error) {
+	w := &walker{b: b, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: FirstGame}
+	roots, err := w.completeRoots(what, uint32(n), "Token", false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	p.fixed, err = cityCopyField(r.c, 51, what+" fixed fields")
+	if w.p != len(b) {
+		return nil, nil, fmt.Errorf("sav: trailing %s fields", what)
+	}
+	index := make(map[*Record]uint16, len(w.objects))
+	for i, r := range w.objects {
+		index[r] = i
+	}
+	graph, err := cityObjectsFromRecords(index)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	ng, err := r.c.u32(what + " group count")
-	if err != nil {
-		return nil, err
+	out := make([]*cityObject, len(roots))
+	for i, r := range roots {
+		out[i] = graph[r]
 	}
-	if ng > maxListElements {
-		return nil, fmt.Errorf("sav: city %s group count %d exceeds %d", what, ng, maxListElements)
+	objects := make(map[uint16]*cityObject, len(graph))
+	for r, o := range graph {
+		objects[index[r]] = o
 	}
-	for i := uint32(0); i < ng; i++ {
-		g := cityGroup{}
-		g.words20, err = cityWords(r.c, fmt.Sprintf("%s group %d words20", what, i))
-		if err != nil {
-			return nil, err
-		}
-		g.raw80, err = cityCopyField(r.c, 80, fmt.Sprintf("%s group %d raw80", what, i))
-		if err != nil {
-			return nil, err
-		}
-		g.words3c, err = cityWords(r.c, fmt.Sprintf("%s group %d words3c", what, i))
-		if err != nil {
-			return nil, err
-		}
-		g.actors, err = r.referenceList(fmt.Sprintf("%s group %d actors", what, i))
-		if err != nil {
-			return nil, err
-		}
-		if g.f1c, err = r.c.u32(fmt.Sprintf("%s group %d f1c", what, i)); err != nil {
-			return nil, err
-		}
-		if g.f40, err = r.c.u32(fmt.Sprintf("%s group %d f40", what, i)); err != nil {
-			return nil, err
-		}
-		if g.f44, err = r.c.u32(fmt.Sprintf("%s group %d f44", what, i)); err != nil {
-			return nil, err
-		}
-		p.groups = append(p.groups, g)
-	}
-	p.raw32, err = cityCopyField(r.c, 32, what+" raw32")
-	if err != nil {
-		return nil, err
-	}
-	p.diary, err = cityReadDiary(r.c, what+" embedded Diary")
-	if err != nil {
-		return nil, err
-	}
-	return p, nil
+	return out, objects, nil
 }
 
-func (r *cityArchiveReader) unit(what, class string) (*cityUnit, error) {
-	u := &cityUnit{}
-	var err error
-	u.token, err = cityCopyField(r.c, 37, what+" Token")
-	if err != nil {
-		return nil, err
+func cityTrailerBytes(t TrailerBody) []byte {
+	out := binary.LittleEndian.AppendUint32(nil, t.TurnTracing)
+	out = binary.LittleEndian.AppendUint32(out, t.ScriptTracing)
+	for _, v := range t.Residual {
+		out = binary.LittleEndian.AppendUint32(out, v)
 	}
-	u.effects, err = r.referenceList(what + " effects")
-	if err != nil {
-		return nil, err
-	}
-	u.words15c, err = cityWords(r.c, what+" words15c")
-	if err != nil {
-		return nil, err
-	}
-	u.words178, err = cityWords(r.c, what+" words178")
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range []struct {
-		dst  *[]byte
-		n    int
-		name string
-	}{
-		{&u.rawA6, 24, "raw-a6"}, {&u.rawBE, 22, "raw-be"},
-		{&u.raw114, 24, "raw-114"}, {&u.rawD4, 64, "raw-d4"},
-		{&u.raw154, 180, "raw-154"}, {&u.raw158, 148, "raw-158"},
-	} {
-		*f.dst, err = cityCopyField(r.c, f.n, what+" "+f.name)
-		if err != nil {
-			return nil, err
-		}
-	}
-	u.words158, err = cityWords(r.c, what+" words158")
-	if err != nil {
-		return nil, err
-	}
-	u.scalar1, err = cityCopyField(r.c, 19, what+" scalar1")
-	if err != nil {
-		return nil, err
-	}
-	u.reference74, err = r.reference(what + " reference74")
-	if err != nil {
-		return nil, err
-	}
-	u.reference78, err = r.reference(what + " reference78")
-	if err != nil {
-		return nil, err
-	}
-	u.name, err = r.c.cstring(what + " name")
-	if err != nil {
-		return nil, err
-	}
-	u.scalar2, err = cityCopyField(r.c, 55, what+" scalar2")
-	if err != nil {
-		return nil, err
-	}
-	u.reference68, err = r.reference(what + " reference68")
-	if err != nil {
-		return nil, err
-	}
-	u.containerFlag, err = r.c.byte(what + " container flag")
-	if err != nil {
-		return nil, err
-	}
-	if u.containerFlag > 1 {
-		return nil, fmt.Errorf("sav: city %s container flag is %d", what, u.containerFlag)
-	}
-	if u.containerFlag != 0 {
-		u.container, err = r.referenceList(what + " container")
-		if err != nil {
-			return nil, err
-		}
-		for i := range u.containerTails {
-			u.containerTails[i], err = r.c.u32(fmt.Sprintf("%s container tail %d", what, i))
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	u.spellbookFlag, err = r.c.byte(what + " spellbook flag")
-	if err != nil {
-		return nil, err
-	}
-	if u.spellbookFlag > 1 {
-		return nil, fmt.Errorf("sav: city %s spellbook flag is %d", what, u.spellbookFlag)
-	}
-	if u.spellbookFlag != 0 {
-		u.spellbookDWord, err = r.c.u32(what + " spellbook dword")
-		if err != nil {
-			return nil, err
-		}
-		u.spellbookCount, err = r.c.u32(what + " spellbook count")
-		if err != nil {
-			return nil, err
-		}
-		if u.spellbookCount == 0 || u.spellbookCount > maxListElements {
-			return nil, fmt.Errorf("sav: city %s present spellbook count is %d", what, u.spellbookCount)
-		}
-		for i := uint32(1); i < u.spellbookCount; i++ {
-			spell, err := r.reference(fmt.Sprintf("%s spellbook spell %d", what, i))
-			if err != nil {
-				return nil, err
-			}
-			u.spells = append(u.spells, spell)
-		}
-	}
-	u.scalarTail, err = cityCopyField(r.c, 17, what+" scalar tail")
-	if err != nil {
-		return nil, err
-	}
-	if class != "Unit" {
-		u.xp, err = cityCopyField(r.c, 24, what+" humanoid XP")
-		if err != nil {
-			return nil, err
-		}
-		for i := 0; i < 13; i++ {
-			ref, err := r.reference(fmt.Sprintf("%s equipment %d", what, i+1))
-			if err != nil {
-				return nil, err
-			}
-			u.equipment = append(u.equipment, ref)
-		}
-	}
-	return u, nil
-}
-
-func (r *cityArchiveReader) readItem(what, class string) (*cityItem, error) {
-	i := &cityItem{}
-	var err error
-	i.token, err = cityCopyField(r.c, 37, what+" Token")
-	if err != nil {
-		return nil, err
-	}
-	i.effects, err = r.referenceList(what + " effects")
-	if err != nil {
-		return nil, err
-	}
-	i.fields, err = cityCopyField(r.c, 12, what+" item fields")
-	if err != nil {
-		return nil, err
-	}
-	switch class {
-	case "Weapon":
-		i.derived, err = cityCopyField(r.c, 47, what+" Weapon fields")
-		if err == nil {
-			i.weaponExtra, err = r.reference(what + " Weapon reference")
-		}
-	case "Armor":
-		i.derived, err = cityCopyField(r.c, 23, what+" Armor fields")
-	case "Shield":
-		i.derived, err = cityCopyField(r.c, 22, what+" Shield fields")
-	}
-	if err != nil {
-		return nil, err
-	}
-	return i, nil
+	return out
 }
 
 func parseCityDocument(body []byte) (*cityDocument, error) {
-	c := &cityCursor{b: body}
-	d := &cityDocument{}
-	var err error
-	if d.counter04, err = c.u32("document counter04"); err != nil {
+	ad, err := parseArchiveDocumentFor(body, FirstGame)
+	if err != nil {
 		return nil, err
 	}
-	if d.counter00, err = c.u32("document counter00"); err != nil {
+	if ad.world != nil {
+		return nil, fmt.Errorf("sav: city authoring requires a no-world save, selector is 1")
+	}
+	if ad.marker != 0xbadface1 {
+		return nil, fmt.Errorf("sav: city document marker is %#08x", ad.marker)
+	}
+	graph, err := cityObjectsFromRecords(ad.origins)
+	if err != nil {
 		return nil, err
 	}
-	if d.mapName, err = c.cstring("document map name"); err != nil {
-		return nil, err
+	d := &cityDocument{
+		counter04: ad.head.CounterA, counter00: ad.head.CounterB, mapName: ad.head.MapName,
+		playerList: ad.head.PlayerListField, marker: ad.marker, globalDWord: ad.global,
+		trailerState: cityTrailerBytes(ad.trailer), objects: make(map[uint16]*cityObject, len(graph)),
 	}
-	for i := range d.head {
-		if d.head[i], err = c.u32(fmt.Sprintf("document head %d", i)); err != nil {
-			return nil, err
-		}
+	copy(d.head[:], ad.head.Reserved[:])
+	d.head[11], d.head[12] = ad.head.Mission, ad.head.Difficulty
+	for r, o := range graph {
+		d.objects[ad.origins[r]] = o
 	}
-	if d.playerList, err = c.u32("document player-list field"); err != nil {
-		return nil, err
-	}
-	ar := newCityArchiveReader(c)
-	if d.players, err = ar.referenceList("document Players"); err != nil {
-		return nil, err
-	}
-	for i, player := range d.players {
-		if player != nil && (player.class != "Player" || player.player == nil) {
+	for i, r := range ad.players {
+		d.players = append(d.players, graph[r])
+		if r != nil && (r.Class != "Player" || graph[r].player == nil) {
 			return nil, fmt.Errorf("sav: city Player %d is not a Player object", i)
 		}
 	}
-	if d.deadActors, err = ar.referenceList("document dead actors"); err != nil {
-		return nil, err
+	for _, r := range ad.dead {
+		d.deadActors = append(d.deadActors, graph[r])
 	}
-	if d.worldHalf, err = c.byte("document world-half selector"); err != nil {
-		return nil, err
-	}
-	if d.worldHalf != 0 {
-		return nil, fmt.Errorf("sav: city authoring requires a no-world save, selector is %d", d.worldHalf)
-	}
-	if d.marker, err = c.u32("document marker"); err != nil {
-		return nil, err
-	}
-	if d.marker != 0xbadface1 {
-		return nil, fmt.Errorf("sav: city document marker is %#08x", d.marker)
-	}
-	if d.globalDWord, err = c.u32("document global dword"); err != nil {
-		return nil, err
-	}
-	if d.trailerState, err = cityCopyField(c, 400, "document trailer state"); err != nil {
-		return nil, err
-	}
-	if remain := len(body) - c.p; remain != 0 {
-		if remain != 1 || c.p%2 == 0 {
-			return nil, fmt.Errorf("sav: city document has %d invalid trailing bytes at %d", remain, c.p)
-		}
-		c.p++ // one encoder-added byte; it is derived again, never retained
-	}
-	d.objects = ar.objects
 	return d, nil
 }
 
-type cityArchiveWriter struct {
-	b       []byte
-	next    uint16
-	classes map[string]uint16
-	objects map[*cityObject]uint16
-}
-
-func newCityArchiveWriter(prefix []byte) *cityArchiveWriter {
-	return &cityArchiveWriter{b: append([]byte(nil), prefix...), next: 1, classes: map[string]uint16{}, objects: map[*cityObject]uint16{}}
+func serializeCityDocument(d *cityDocument) ([]byte, error) {
+	if d.worldHalf != 0 {
+		return nil, fmt.Errorf("sav: city serializer refuses world-half=%d", d.worldHalf)
+	}
+	if d.marker != 0xbadface1 {
+		return nil, fmt.Errorf("sav: city serializer refuses marker %#08x", d.marker)
+	}
+	if len(d.trailerState) != 400 {
+		return nil, fmt.Errorf("sav: city trailer state has %d bytes, want 400", len(d.trailerState))
+	}
+	w := newCityArchiveWriter()
+	ad := &archiveDocument{marker: d.marker, global: d.globalDWord, prof: FirstGame}
+	ad.head = Head{CounterA: d.counter04, CounterB: d.counter00, MapName: d.mapName,
+		Mission: d.head[11], Difficulty: d.head[12], PlayerListField: d.playerList}
+	copy(ad.head.Reserved[:], d.head[:11])
+	ad.trailer.TurnTracing = binary.LittleEndian.Uint32(d.trailerState)
+	ad.trailer.ScriptTracing = binary.LittleEndian.Uint32(d.trailerState[4:])
+	for i := range ad.trailer.Residual {
+		ad.trailer.Residual[i] = binary.LittleEndian.Uint32(d.trailerState[8+4*i:])
+	}
+	for _, o := range d.players {
+		r, err := w.record(o)
+		if err != nil {
+			return nil, err
+		}
+		ad.players = append(ad.players, r)
+	}
+	for _, o := range d.deadActors {
+		r, err := w.record(o)
+		if err != nil {
+			return nil, err
+		}
+		ad.dead = append(ad.dead, r)
+	}
+	return serializeArchiveDocument(ad)
 }
 
 func cityAppendU16(dst []byte, v uint16) []byte { return binary.LittleEndian.AppendUint16(dst, v) }
@@ -678,328 +653,10 @@ func cityAppendCString(dst []byte, s string) ([]byte, error) {
 	return append(dst, s...), nil
 }
 
-func cityAppendWords(dst []byte, values []uint16) ([]byte, error) {
-	var err error
-	dst, err = cityAppendCount(dst, len(values))
-	if err != nil {
-		return nil, err
-	}
-	return appendLEWords(dst, values), nil
-}
-
-func cityAppendDiary(dst []byte, d cityDiary) ([]byte, error) {
-	var err error
-	dst, err = cityAppendCount(dst, len(d.dwords))
-	if err != nil {
-		return nil, err
-	}
-	dst = appendLEDwords(dst, d.dwords)
-	if dst, err = cityAppendWords(dst, d.words); err != nil {
-		return nil, err
-	}
-	return cityAppendU32(dst, d.reference), nil
-}
-
-func (w *cityArchiveWriter) takeIndex(what string) (uint16, error) {
-	if w.next == 0 || w.next&0x8000 != 0 {
-		return 0, fmt.Errorf("sav: city %s exhausts the CArchive index space", what)
-	}
-	i := w.next
-	w.next++
-	return i, nil
-}
-
-func (w *cityArchiveWriter) reference(obj *cityObject) error {
-	if obj == nil {
-		w.b = cityAppendU16(w.b, 0)
-		return nil
-	}
-	if index, ok := w.objects[obj]; ok {
-		w.b = cityAppendU16(w.b, index)
-		return nil
-	}
-	classIndex, seen := w.classes[obj.class]
-	if !seen {
-		if obj.class == "" || len(obj.class) > maxClassName {
-			return fmt.Errorf("sav: city class name %q has invalid length %d", obj.class, len(obj.class))
-		}
-		w.b = cityAppendU16(w.b, 0xffff)
-		w.b = cityAppendU16(w.b, 1)
-		w.b = cityAppendU16(w.b, uint16(len(obj.class)))
-		w.b = append(w.b, obj.class...)
-		var err error
-		classIndex, err = w.takeIndex("class " + obj.class)
-		if err != nil {
-			return err
-		}
-		w.classes[obj.class] = classIndex
-	} else {
-		w.b = cityAppendU16(w.b, 0x8000|classIndex)
-	}
-	objectIndex, err := w.takeIndex("object " + obj.class)
-	if err != nil {
-		return err
-	}
-	w.objects[obj] = objectIndex
-	return w.body(obj)
-}
-
-func (w *cityArchiveWriter) referenceList(refs []*cityObject) error {
-	if len(refs) > maxListElements {
-		return fmt.Errorf("sav: city reference list has %d elements", len(refs))
-	}
-	w.b = cityAppendU32(w.b, uint32(len(refs)))
-	for _, ref := range refs {
-		if err := w.reference(ref); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func cityRequireLen(class, field string, b []byte, n int) error {
-	if len(b) != n {
-		return fmt.Errorf("sav: city %s %s has %d bytes, want %d", class, field, len(b), n)
-	}
-	return nil
-}
-
-func (w *cityArchiveWriter) body(obj *cityObject) error {
-	switch obj.class {
-	case "Player":
-		if obj.player == nil {
-			return fmt.Errorf("sav: city Player has no body")
-		}
-		p := obj.player
-		if err := cityRequireLen("Player", "fixed", p.fixed, 51); err != nil {
-			return err
-		}
-		if err := cityRequireLen("Player", "raw32", p.raw32, 32); err != nil {
-			return err
-		}
-		var err error
-		w.b, err = cityAppendCString(w.b, p.name)
-		if err != nil {
-			return err
-		}
-		w.b = append(w.b, p.fixed...)
-		w.b = cityAppendU32(w.b, uint32(len(p.groups)))
-		for _, g := range p.groups {
-			if err := cityRequireLen("Player", "group raw80", g.raw80, 80); err != nil {
-				return err
-			}
-			if w.b, err = cityAppendWords(w.b, g.words20); err != nil {
-				return err
-			}
-			w.b = append(w.b, g.raw80...)
-			if w.b, err = cityAppendWords(w.b, g.words3c); err != nil {
-				return err
-			}
-			if err := w.referenceList(g.actors); err != nil {
-				return err
-			}
-			w.b = cityAppendU32(w.b, g.f1c)
-			w.b = cityAppendU32(w.b, g.f40)
-			w.b = cityAppendU32(w.b, g.f44)
-		}
-		w.b = append(w.b, p.raw32...)
-		w.b, err = cityAppendDiary(w.b, p.diary)
-		return err
-	case "Unit", "Human", "Humanoid":
-		if obj.unit == nil {
-			return fmt.Errorf("sav: city %s has no body", obj.class)
-		}
-		u := obj.unit
-		for _, f := range []struct {
-			name string
-			b    []byte
-			n    int
-		}{
-			{"Token", u.token, 37}, {"rawA6", u.rawA6, 24}, {"rawBE", u.rawBE, 22},
-			{"raw114", u.raw114, 24}, {"rawD4", u.rawD4, 64}, {"raw154", u.raw154, 180},
-			{"raw158", u.raw158, 148}, {"scalar1", u.scalar1, 19}, {"scalar2", u.scalar2, 55},
-			{"scalarTail", u.scalarTail, 17},
-		} {
-			if err := cityRequireLen(obj.class, f.name, f.b, f.n); err != nil {
-				return err
-			}
-		}
-		if obj.class != "Unit" {
-			if err := cityRequireLen(obj.class, "XP", u.xp, 24); err != nil {
-				return err
-			}
-			if len(u.equipment) != 13 {
-				return fmt.Errorf("sav: city %s equipment has %d refs, want 13", obj.class, len(u.equipment))
-			}
-		}
-		if u.containerFlag > 1 || u.spellbookFlag > 1 {
-			return fmt.Errorf("sav: city %s has invalid presence flags %d/%d", obj.class, u.containerFlag, u.spellbookFlag)
-		}
-		w.b = append(w.b, u.token...)
-		if err := w.referenceList(u.effects); err != nil {
-			return err
-		}
-		var err error
-		if w.b, err = cityAppendWords(w.b, u.words15c); err != nil {
-			return err
-		}
-		if w.b, err = cityAppendWords(w.b, u.words178); err != nil {
-			return err
-		}
-		for _, b := range [][]byte{u.rawA6, u.rawBE, u.raw114, u.rawD4, u.raw154, u.raw158} {
-			w.b = append(w.b, b...)
-		}
-		if w.b, err = cityAppendWords(w.b, u.words158); err != nil {
-			return err
-		}
-		w.b = append(w.b, u.scalar1...)
-		if err := w.reference(u.reference74); err != nil {
-			return err
-		}
-		if err := w.reference(u.reference78); err != nil {
-			return err
-		}
-		if w.b, err = cityAppendCString(w.b, u.name); err != nil {
-			return err
-		}
-		w.b = append(w.b, u.scalar2...)
-		if err := w.reference(u.reference68); err != nil {
-			return err
-		}
-		w.b = append(w.b, u.containerFlag)
-		if u.containerFlag != 0 {
-			if err := w.referenceList(u.container); err != nil {
-				return err
-			}
-			for _, v := range u.containerTails {
-				w.b = cityAppendU32(w.b, v)
-			}
-		}
-		w.b = append(w.b, u.spellbookFlag)
-		if u.spellbookFlag != 0 {
-			if u.spellbookCount != uint32(len(u.spells))+1 {
-				return fmt.Errorf("sav: city %s spellbook count=%d refs=%d", obj.class, u.spellbookCount, len(u.spells))
-			}
-			w.b = cityAppendU32(w.b, u.spellbookDWord)
-			w.b = cityAppendU32(w.b, u.spellbookCount)
-			for _, spell := range u.spells {
-				if err := w.reference(spell); err != nil {
-					return err
-				}
-			}
-		}
-		w.b = append(w.b, u.scalarTail...)
-		if obj.class != "Unit" {
-			w.b = append(w.b, u.xp...)
-			for _, item := range u.equipment {
-				if err := w.reference(item); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	case "Item", "Armor", "Shield", "Weapon":
-		if obj.item == nil {
-			return fmt.Errorf("sav: city %s has no body", obj.class)
-		}
-		i := obj.item
-		derivedLen := map[string]int{"Item": 0, "Armor": 23, "Shield": 22, "Weapon": 47}[obj.class]
-		if err := cityRequireLen(obj.class, "Token", i.token, 37); err != nil {
-			return err
-		}
-		if err := cityRequireLen(obj.class, "fields", i.fields, 12); err != nil {
-			return err
-		}
-		if err := cityRequireLen(obj.class, "derived", i.derived, derivedLen); err != nil {
-			return err
-		}
-		w.b = append(w.b, i.token...)
-		if err := w.referenceList(i.effects); err != nil {
-			return err
-		}
-		w.b = append(w.b, i.fields...)
-		w.b = append(w.b, i.derived...)
-		if obj.class == "Weapon" {
-			return w.reference(i.weaponExtra)
-		}
-		return nil
-	case savedclass.EffectName:
-		if obj.effect == nil {
-			return fmt.Errorf("sav: city Effect has no body")
-		}
-		if err := cityRequireLen(savedclass.EffectName, "Token", obj.effect.token, 37); err != nil {
-			return err
-		}
-		if err := cityRequireLen(savedclass.EffectName, "fields", obj.effect.fields, 7); err != nil {
-			return err
-		}
-		w.b = append(w.b, obj.effect.token...)
-		w.b = append(w.b, obj.effect.fields...)
-		return nil
-	case "Spell":
-		if obj.spell == nil {
-			return fmt.Errorf("sav: city Spell has no body")
-		}
-		if err := cityRequireLen("Spell", "fields", obj.spell.fields, 9); err != nil {
-			return err
-		}
-		w.b = append(w.b, obj.spell.fields...)
-		return nil
-	case "Diary":
-		if obj.diary == nil {
-			return fmt.Errorf("sav: city Diary has no body")
-		}
-		var err error
-		w.b, err = cityAppendDiary(w.b, *obj.diary)
-		return err
-	default:
-		return fmt.Errorf("sav: cannot serialize city class %q", obj.class)
-	}
-}
-
-func serializeCityDocument(d *cityDocument) ([]byte, error) {
-	var prefix []byte
-	prefix = cityAppendU32(prefix, d.counter04)
-	prefix = cityAppendU32(prefix, d.counter00)
-	var err error
-	prefix, err = cityAppendCString(prefix, d.mapName)
-	if err != nil {
-		return nil, err
-	}
-	for _, v := range d.head {
-		prefix = cityAppendU32(prefix, v)
-	}
-	prefix = cityAppendU32(prefix, d.playerList)
-	w := newCityArchiveWriter(prefix)
-	if err := w.referenceList(d.players); err != nil {
-		return nil, err
-	}
-	if err := w.referenceList(d.deadActors); err != nil {
-		return nil, err
-	}
-	if d.worldHalf != 0 {
-		return nil, fmt.Errorf("sav: city serializer refuses world-half=%d", d.worldHalf)
-	}
-	if d.marker != 0xbadface1 {
-		return nil, fmt.Errorf("sav: city serializer refuses marker %#08x", d.marker)
-	}
-	if len(d.trailerState) != 400 {
-		return nil, fmt.Errorf("sav: city trailer state has %d bytes, want 400", len(d.trailerState))
-	}
-	w.b = append(w.b, d.worldHalf)
-	w.b = cityAppendU32(w.b, d.marker)
-	w.b = cityAppendU32(w.b, d.globalDWord)
-	w.b = append(w.b, d.trailerState...)
-	if len(w.b)%2 != 0 {
-		w.b = append(w.b, 0)
-	}
-	return append([]byte(nil), w.b...), nil
-}
-
 func cloneCityDocument(source *cityDocument) *cityDocument {
 	objects := map[*cityObject]*cityObject{}
 	cloneDiary := func(d cityDiary) cityDiary {
-		return cityDiary{dwords: append([]uint32(nil), d.dwords...), words: append([]uint16(nil), d.words...), reference: d.reference}
+		return cityDiary{diaryArrays: diaryArrays{dwords: append([]uint32(nil), d.dwords...), words: append([]uint16(nil), d.words...)}, reference: d.reference}
 	}
 	var cloneObject func(*cityObject) *cityObject
 	cloneRefs := func(source []*cityObject) []*cityObject {

@@ -191,7 +191,7 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 	if bound {
 		return DocumentRecordData{}, fmt.Errorf("sav: standalone actor already has child bindings")
 	}
-	w := newCityArchiveWriter(nil)
+	w := newCityArchiveWriter()
 	if err := w.reference(&cityObject{class: class, unit: &u}); err != nil {
 		return DocumentRecordData{}, err
 	}

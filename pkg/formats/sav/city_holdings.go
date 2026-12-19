@@ -83,19 +83,7 @@ func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[uint16]*cityObject
 	if err != nil {
 		return nil, nil, err
 	}
-	r := newCityArchiveReader(&cityCursor{b: b})
-	var out []*cityObject
-	for range roots {
-		o, err := r.reference("current pack")
-		if err != nil {
-			return nil, nil, err
-		}
-		out = append(out, o)
-	}
-	if r.c.p != len(b) {
-		return nil, nil, fmt.Errorf("sav: trailing current pack fields")
-	}
-	return out, r.objects, nil
+	return cityReadReferences(b, len(roots), "current pack")
 }
 
 func ValidateCityItemGraph(g *CityItemGraph) error {
@@ -184,19 +172,15 @@ func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[uint16
 	if err != nil {
 		return empty, nil, err
 	}
-	c := newCityArchiveReader(&cityCursor{b: b})
+	got, byIndex, err := cityReadReferences(b, len(roots), "current worn")
+	if err != nil {
+		return empty, nil, err
+	}
 	var out [12]*cityObject
-	for i := range roots {
-		o, err := c.reference("current worn")
-		if err != nil {
-			return empty, nil, err
-		}
+	for i, o := range got {
 		out[order[i]] = o
 	}
-	if c.c.p != len(b) {
-		return empty, nil, fmt.Errorf("sav: trailing current worn fields")
-	}
-	return out, c.objects, nil
+	return out, byIndex, nil
 }
 
 func ValidateCityEquipmentGraph(g *CityEquipmentGraph) error {

@@ -193,15 +193,17 @@ func applyCityItemSales(d *cityDocument, actor *cityObject, sales []CityItemSale
 // for destroyed objects or silently drop dangling numeric identity references
 // (remintCityIdentities rejects those afterwards).
 func pruneCitySoldObjects(d *cityDocument) error {
-	w := newCityArchiveWriter(nil)
-	if err := w.referenceList(d.players); err != nil {
-		return err
+	w := newCityArchiveWriter()
+	for _, roots := range [][]*cityObject{d.players, d.deadActors} {
+		for _, object := range roots {
+			if err := w.reference(object); err != nil {
+				return err
+			}
+		}
 	}
-	if err := w.referenceList(d.deadActors); err != nil {
-		return err
-	}
-	d.objects = make(map[uint16]*cityObject, len(w.objects))
-	for object, index := range w.objects {
+	indices := w.indices()
+	d.objects = make(map[uint16]*cityObject, len(indices))
+	for object, index := range indices {
 		// Keep the detached source index as the join key for any native
 		// continuation carried beside this document. The map key is the new
 		// archive index; remapCityCurrentState translates the old key to it

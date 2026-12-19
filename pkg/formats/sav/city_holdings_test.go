@@ -31,7 +31,7 @@ func cityHoldingsFixture(t *testing.T) *CityItemGraph {
 	binary.LittleEndian.PutUint16(s[3:], 17)
 	binary.LittleEndian.PutUint32(s[5:], 0x71000030)
 	a.item.weaponExtra = &cityObject{class: "Spell", spell: &citySpell{fields: s}}
-	w := newCityArchiveWriter(nil)
+	w := newCityArchiveWriter()
 	if err := w.reference(a); err != nil {
 		t.Fatal(err)
 	}

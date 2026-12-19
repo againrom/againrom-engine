@@ -179,6 +179,17 @@ var spellMembers = []Member{
 	{Name: "This", Kind: KindIdentity},
 }
 
+// The three item subclasses' own runs, past itemMembers.
+var (
+	shieldMembers = []Member{{Name: "S50", Kind: KindRaw, Len: 22}}
+	armorMembers  = []Member{{Name: "A52", Kind: KindRaw, Len: 22}, {Name: "A50", Kind: KindU8}}
+	weaponMembers = []Member{
+		{Name: "W52", Kind: KindRaw, Len: 24},
+		{Name: "W6A", Kind: KindRaw, Len: 22},
+		{Name: "W50", Kind: KindU8},
+	}
+)
+
 // unitStoreA is Unit::Serialize's store arm up to the two equipment
 // references: 19 bytes.
 var unitStoreA = []Member{
@@ -251,22 +262,15 @@ var programmes = map[string][]step{
 	},
 	"Shield": {
 		{op: stpClass, class: "Item"},
-		{op: stpRun, members: []Member{{Name: "S50", Kind: KindRaw, Len: 22}}},
+		{op: stpRun, members: shieldMembers},
 	},
 	"Armor": {
 		{op: stpClass, class: "Item"},
-		{op: stpRun, members: []Member{
-			{Name: "A52", Kind: KindRaw, Len: 22},
-			{Name: "A50", Kind: KindU8},
-		}},
+		{op: stpRun, members: armorMembers},
 	},
 	"Weapon": {
 		{op: stpClass, class: "Item"},
-		{op: stpRun, members: []Member{
-			{Name: "W52", Kind: KindRaw, Len: 24},
-			{Name: "W6A", Kind: KindRaw, Len: 22},
-			{Name: "W50", Kind: KindU8},
-		}},
+		{op: stpRun, members: weaponMembers},
 		{op: stpObjRef, name: "WeaponSpell"},
 	},
 
