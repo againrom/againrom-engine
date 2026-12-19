@@ -73,7 +73,7 @@ func TestBookCastAwardReadsTableManaCostNotBookCacheInBothGames(t *testing.T) {
 		if got.Mana != 98 {
 			t.Fatalf("unit cast mana = %d, want 98 (book cache 2)", got.Mana)
 		}
-		wantUnitXP := mindScales[w.game.skillAward.mind]((40+1)/2, 60)
+		wantUnitXP := binaryMindGain((40+1)/2, 60)
 		if int64(got.SkillXP[5]) != wantUnitXP {
 			t.Fatalf("unit cast school XP = %d, want %d from table ManaCost 40 (not book cache 2)", got.SkillXP[5], wantUnitXP)
 		}
@@ -83,7 +83,7 @@ func TestBookCastAwardReadsTableManaCostNotBookCacheInBothGames(t *testing.T) {
 		if got.Mana != 96 {
 			t.Fatalf("cell cast mana = %d, want 96", got.Mana)
 		}
-		wantTotalXP := 2 * mindScales[w.game.skillAward.mind]((40+1)/2, 60)
+		wantTotalXP := 2 * binaryMindGain((40+1)/2, 60)
 		if int64(got.SkillXP[5]) != wantTotalXP {
 			t.Fatalf("after cell cast school XP = %d, want %d from table ManaCost 40", got.SkillXP[5], wantTotalXP)
 		}
@@ -150,7 +150,7 @@ func TestHumanKillValueStaysStoredUntilItemRefreshInBothGames(t *testing.T) {
 		killWithoutRefresh.entities[1].HasKillCredit, killWithoutRefresh.entities[1].KillCreditSource = true, 1
 		before := killWithoutRefresh.entities[0].SkillXP[1]
 		killWithoutRefresh.processKillCredit(1)
-		wantStored := mindScales[killWithoutRefresh.game.skillAward.mind](200/2, 30)
+		wantStored := binaryMindGain(200/2, 30)
 		if got := int64(killWithoutRefresh.entities[0].SkillXP[1] - before); got != wantStored {
 			t.Fatalf("kill without refresh paid %d, want %d from stored +0x1c 200", got, wantStored)
 		}
@@ -188,7 +188,7 @@ func TestHumanKillValueStaysStoredUntilItemRefreshInBothGames(t *testing.T) {
 		w.entities[1].HasKillCredit, w.entities[1].KillCreditSource = true, 1
 		before = w.entities[0].SkillXP[1]
 		w.processKillCredit(1)
-		wantAfter := mindScales[w.game.skillAward.mind](int64(wantRefreshed)/2, 30)
+		wantAfter := binaryMindGain(int64(wantRefreshed)/2, 30)
 		if got := int64(w.entities[0].SkillXP[1] - before); got != wantAfter {
 			t.Fatalf("kill after potion refresh paid %d, want %d from refreshed +0x1c %d", got, wantAfter, wantRefreshed)
 		}
