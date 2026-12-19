@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] A creature template that wears armour or a shield on the mod window Characters page is now harder to hit and takes less damage: the worn pieces add their defence and absorption to the creature, as they do to a person.
 - [BASE] The mod window's Characters page now holds unit templates: under a game character it changes, set its statistics, weapon, shield and gold once (`body`, `reaction`, `mind`, `spirit`, `weapon`, `shield`, `gold` in `data/characters.toml`); every unit of that character on the mod's maps plays with them, and a unit placed in the editor carries the gold.
 - [BASE] Deleting a tavern quest row on the mod window Towns page no longer takes a voice another dialogue of the mod still plays, and no longer removes a language copy of the voice when the common one is the row's; one undo still restores everything.
 - [BASE] A unit template on the mod window's Characters page now also sets armour pieces and the bag (`armour`, `pack`), takes the mod's own items as weapon, shield, armour or bag, and can change a creature (a Units row) as well as a person; every such unit on the mod's maps plays with it. Gold stays a value of each placed unit's own record.

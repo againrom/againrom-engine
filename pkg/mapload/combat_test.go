@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
@@ -413,5 +414,22 @@ func TestTicksDoNotMoveTheEight(t *testing.T) {
 	}
 	if got := eightOf(w.Entities()[0]); got != atLoad {
 		t.Errorf("after %d tick(s) the eight are %+v, want the %+v the load wrote", w.Tick(), got, atLoad)
+	}
+}
+
+// A mod unit template's worn armour adds its defence to the creature it is put
+// on, through the one fold a person's worn items take (ITEM-ARMFOLD-033).
+func TestACreatureTemplateArmourAddsToItsDefence(t *testing.T) {
+	t.Parallel()
+
+	p := armorRow(7)
+	p[9] = 11 // the Armors row's Defence column
+	tbl := combatTable("Wolf", combatRow(armFirstPair, true))
+	tbl.Shapes, tbl.Materials = identityScale(), identityScale()
+	tbl.Armors = defCollection{{}, {name: "Plate", params: p}}
+	base := loadOne(t, tbl, mapload.DifficultyNormal).Defence
+	tbl.Mods.Gear = map[mapload.GearTarget]mod.RowGear{{Creature: true, Row: 1}: {Armour: []string{"Plate"}}}
+	if got := loadOne(t, tbl, mapload.DifficultyNormal).Defence; got != base+11 {
+		t.Fatalf("defence %d, want %d plus the armour's 11", got, base)
 	}
 }

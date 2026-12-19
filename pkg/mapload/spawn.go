@@ -803,6 +803,14 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 				worn[slot] = gearWorn[slot]
 			}
 		}
+		// A worn shield or armour adds its defence and absorption to the unit
+		// it is equipped on, whatever the unit's class (ITEM-ARMFOLD-033,
+		// R2-ENGINE-4569): the one fold a person's worn items take.
+		if t.Shapes != nil && t.Materials != nil {
+			fold := data.FoldWear(equipmentFromSlots(itemEquipmentCodes(gearWorn)), t.Shapes, t.Materials, t.Shields, t.Armors)
+			d.Defence += fold.Defence
+			d.Absorption += fold.Absorption
+		}
 	}
 	return d, worn, nil
 }
