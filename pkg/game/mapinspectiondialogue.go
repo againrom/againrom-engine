@@ -314,7 +314,7 @@ func dialogueGone(f mod.Dialogue) []goneNode {
 
 // dialogueVariables is the variable count a once mark must be below.
 func dialogueVariables(m *mapedit.Editor) int {
-	if m.Extended() {
+	if formOf(m).ownVariables {
 		return m.ScriptVariables()
 	}
 	return m.Profile().Registers

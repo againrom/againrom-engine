@@ -945,7 +945,7 @@ func missionPlace(source string, extended bool) mod.MissionPlace {
 
 // place is missionPlace of the open map.
 func (s *mapInspectionEdits) place() mod.MissionPlace {
-	return missionPlace(s.source, s.model != nil && s.model.Extended())
+	return missionPlace(s.source, s.model != nil && s.model.Profile().Extended)
 }
 
 // packageProtected is what test play and Save mod package must not overlap.

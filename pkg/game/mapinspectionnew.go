@@ -121,15 +121,11 @@ func (x *MapInspector) WriteNewMap(source, path string) (string, []ui.Inspection
 		return "", nil, err
 	}
 	s := d.Edits.(*mapInspectionEdits)
-	root := ""
-	if x.archives != nil {
-		root = x.archives.Root
-	}
 	b, err := s.mapBytes(mapSaveBare)
 	if err != nil {
 		return "", nil, err
 	}
-	target, err := writeEditedMap(root, source, path, b, false)
+	target, err := s.writeEdited(path, b, nil, false)
 	if err != nil {
 		return "", nil, err
 	}

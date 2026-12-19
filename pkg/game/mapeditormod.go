@@ -306,7 +306,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 	}
 	d.Files[m.Map] = bytes.Clone(b)
 	d.Missions[d.Selected] = m
-	extended := map[string]bool{m.Key: s.model != nil && s.model.Extended()}
+	extended := map[string]bool{m.Key: s.model != nil && s.model.Profile().Extended}
 	layout, err := s.treeLayout(d, extended)
 	if err != nil {
 		return nil, nil, m, none, err

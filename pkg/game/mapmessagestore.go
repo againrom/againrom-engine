@@ -394,32 +394,52 @@ func (s *mapInspectionEdits) putPage(w *editorWorkspaceState, name, text string,
 			return err
 		}
 	}
-	if w.Sections == "" {
-		if len(text) > mod.MaxFileBytes {
-			return wordErr("editor.err.pagesize", mod.MaxFileBytes)
-		}
-		if _, exists := w.Pages[name]; !exists && len(w.Pages) >= mod.MaxMissionTexts {
-			return wordErr("editor.err.pagecount", mod.MaxMissionTexts)
-		}
-		w.Pages[name] = []byte(text)
-		return nil
-	}
-	lines := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
-	if !strings.HasSuffix(lines, "\r\n") {
-		lines += "\r\n"
-	}
-	next, err := withTextSection(string(w.Pages[w.Sections]), name, lines)
-	if errors.Is(err, errTextSectionTrailing) {
-		return wordErr("editor.err.sectiontrailing", name)
-	}
+	src := pageSources[w.Sections != ""]
+	key, value, err := src.entry(w, name, text)
 	if err != nil {
-		return wordErr("editor.err.sectionshadow", name)
+		return err
 	}
-	if len(next) > mod.MaxInstallFileBytes {
-		return wordErr("editor.err.pagesize", mod.MaxInstallFileBytes)
+	if len(value) > src.limit {
+		return wordErr("editor.err.pagesize", src.limit)
 	}
-	w.Pages[w.Sections] = []byte(next)
+	if _, exists := w.Pages[key]; src.counted && !exists && len(w.Pages) >= mod.MaxMissionTexts {
+		return wordErr("editor.err.pagecount", mod.MaxMissionTexts)
+	}
+	w.Pages[key] = value
 	return nil
+}
+
+// pageSource is where a store keeps a page the workspace writes: entry gives
+// the workspace file the page text goes into and that file's new bytes, limit
+// the bytes it may hold, and counted whether each such file is one of the
+// mission's page files, which the mission holds only so many of.
+type pageSource struct {
+	entry   func(w *editorWorkspaceState, name, text string) (key string, value []byte, err error)
+	limit   int
+	counted bool
+}
+
+// pageSources are the page sources by whether the store keeps the pages as
+// sections of one install text file: a page file of its own per page, or a
+// #key section of the file the workspace names.
+var pageSources = map[bool]pageSource{
+	false: {limit: mod.MaxFileBytes, counted: true, entry: func(_ *editorWorkspaceState, name, text string) (string, []byte, error) {
+		return name, []byte(text), nil
+	}},
+	true: {limit: mod.MaxInstallFileBytes, entry: func(w *editorWorkspaceState, name, text string) (string, []byte, error) {
+		lines := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+		if !strings.HasSuffix(lines, "\r\n") {
+			lines += "\r\n"
+		}
+		next, err := withTextSection(string(w.Pages[w.Sections]), name, lines)
+		if errors.Is(err, errTextSectionTrailing) {
+			return "", nil, wordErr("editor.err.sectiontrailing", name)
+		}
+		if err != nil {
+			return "", nil, wordErr("editor.err.sectionshadow", name)
+		}
+		return w.Sections, []byte(next), nil
+	}},
 }
 
 // freeMessage is the first number a new message in w may take: not

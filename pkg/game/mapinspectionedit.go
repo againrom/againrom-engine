@@ -618,17 +618,48 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 			template.describe(&row)
 		}
 		out = append(out, row)
-		if element, part, ok := stockItemField(f.Key); k == mapedit.KindLoot && ok && part == "recipe" {
-			out = append(out, s.stockRecipeFields(index, element)...)
+		if sec, ok := recordSections[k]; ok && sec.after != nil {
+			out = append(out, sec.after(s, index, f)...)
 		}
 	}
-	if locked && k == mapedit.KindPlayer {
-		out = append(out, s.inspector.playerNote())
-	}
-	if k == mapedit.KindTrigger {
-		out = append(out, ui.InspectionField{Key: "order", Label: "Trigger order (0 first)", Value: int64(index)})
+	if sec, ok := recordSections[k]; ok && sec.end != nil {
+		out = append(out, sec.end(s, index, locked)...)
 	}
 	return out
+}
+
+// recordSection is the fields a record kind adds to the shared panel: after
+// follows each field the table lists, end follows the last, with whether any
+// listed field is read-only.
+type recordSection struct {
+	after func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField
+	end   func(s *mapInspectionEdits, index int, locked bool) []ui.InspectionField
+}
+
+// recordSections are the sections of the record panel by kind: a loot stock's
+// recipe fields, the player's note and the trigger order.
+var recordSections map[mapedit.Kind]recordSection
+
+// init fills recordSections apart from its declaration: the writers reach the
+// panel again.
+func init() {
+	recordSections = map[mapedit.Kind]recordSection{
+		mapedit.KindLoot: {after: func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField {
+			if element, part, ok := stockItemField(f.Key); ok && part == "recipe" {
+				return s.stockRecipeFields(index, element)
+			}
+			return nil
+		}},
+		mapedit.KindPlayer: {end: func(s *mapInspectionEdits, _ int, locked bool) []ui.InspectionField {
+			if locked {
+				return []ui.InspectionField{s.inspector.playerNote()}
+			}
+			return nil
+		}},
+		mapedit.KindTrigger: {end: func(_ *mapInspectionEdits, index int, _ bool) []ui.InspectionField {
+			return []ui.InspectionField{{Key: "order", Label: "Trigger order (0 first)", Value: int64(index)}}
+		}},
+	}
 }
 
 // fieldWordLabel resolves a word-book field label, substituting the field's
@@ -893,6 +924,85 @@ func (s *mapInspectionEdits) setNewNodeOn(m *mapedit.Editor, k mapedit.Kind, ind
 	return s.setFieldOn(m, ui.KindTrigger, k, index, key, int64(id))
 }
 
+// fieldWrite is the writer of one section of a record kind: it answers
+// handled for a key its section owns, and the generic field table writes the
+// rest. The rows run in order.
+type fieldWrite struct {
+	kind  mapedit.Kind
+	write func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (handled, changed bool, err error)
+}
+
+// fieldWrites are the section writers of the record fields, one row per
+// section of a unit, a loot stock and a trigger.
+var fieldWrites []fieldWrite
+
+// init fills fieldWrites apart from its declaration: the writers reach
+// setField again.
+func init() {
+	fieldWrites = []fieldWrite{
+		{mapedit.KindUnit, func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (bool, bool, error) {
+			bag := s.row().bag
+			if prefix, field, ok := bag.unitRecipeField(key); ok {
+				if element, part, ok := bag.parseKey(prefix); ok {
+					c, err := bag.writeLine(s, m, index, element, part, &field, value)
+					return true, c, err
+				}
+				c, err := s.setWornRecipeField(m, index, prefix, field, value)
+				return true, c, err
+			}
+			if element, part, ok := bag.parseKey(key); ok {
+				c, err := bag.writeLine(s, m, index, element, part, nil, value)
+				return true, c, err
+			}
+			return false, false, nil
+		}},
+		{mapedit.KindUnit, func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (bool, bool, error) {
+			if slot, recipe := equipmentField(key); slot > 0 {
+				c, err := s.setEquipment(m, index, slot, recipe, value)
+				return true, c, err
+			}
+			return false, false, nil
+		}},
+		{mapedit.KindUnit, func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (bool, bool, error) {
+			var c bool
+			var err error
+			switch {
+			case key == "identity":
+				c, err = s.setIdentity(m, index, value)
+			case key == "level":
+				c, err = s.setMercenaryLevel(m, index, value)
+			case key == unitGoldField:
+				c, err = setUnitGold(m, index, value)
+			default:
+				if id, ok := unitBookSpell(key); ok {
+					c, err = s.setUnitBook(m, index, id, value)
+				} else if s.row().identityKeys[key] {
+					err = wordErr("editor.err.unitkey", key)
+				} else {
+					return false, false, nil
+				}
+			}
+			return true, c, err
+		}},
+		{mapedit.KindLoot, func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (bool, bool, error) {
+			return s.setStockItem(m, index, key, value)
+		}},
+		{mapedit.KindTrigger, func(s *mapInspectionEdits, m *mapedit.Editor, index int, key string, value int64) (bool, bool, error) {
+			if key != "order" {
+				return false, false, nil
+			}
+			if value < 0 || value >= int64(m.Count(mapedit.KindTrigger)) {
+				return true, false, wordErr("editor.err.triggerposition", value)
+			}
+			if value == int64(index) {
+				return true, false, nil
+			}
+			err := m.Reorder(mapedit.KindTrigger, index, int(value))
+			return true, err == nil, err
+		}},
+	}
+}
+
 // setFieldOn sets one numeric field on the model m after its checks.
 func (s *mapInspectionEdits) setFieldOn(m *mapedit.Editor, kind ui.RecordKind, k mapedit.Kind, index int, key string, value int64) (bool, error) {
 	return s.setField(m, kind, k, index, key, value, true)
@@ -900,50 +1010,13 @@ func (s *mapInspectionEdits) setFieldOn(m *mapedit.Editor, kind ui.RecordKind, k
 
 // setField is setFieldOn with the node's variable check when variable is set.
 func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k mapedit.Kind, index int, key string, value int64, variable bool) (bool, error) {
-	if k == mapedit.KindUnit {
-		bag := s.row().bag
-		if prefix, field, ok := bag.unitRecipeField(key); ok {
-			if element, part, ok := bag.parseKey(prefix); ok {
-				return bag.writeLine(s, m, index, element, part, &field, value)
-			}
-			return s.setWornRecipeField(m, index, prefix, field, value)
+	for _, w := range fieldWrites {
+		if w.kind != k {
+			continue
 		}
-		if element, part, ok := bag.parseKey(key); ok {
-			return bag.writeLine(s, m, index, element, part, nil, value)
-		}
-	}
-	if slot, recipe := equipmentField(key); k == mapedit.KindUnit && slot > 0 {
-		return s.setEquipment(m, index, slot, recipe, value)
-	}
-	if k == mapedit.KindUnit && key == "identity" {
-		return s.setIdentity(m, index, value)
-	}
-	if k == mapedit.KindUnit && key == "level" {
-		return s.setMercenaryLevel(m, index, value)
-	}
-	if k == mapedit.KindUnit && key == unitGoldField {
-		return setUnitGold(m, index, value)
-	}
-	if id, ok := unitBookSpell(key); k == mapedit.KindUnit && ok {
-		return s.setUnitBook(m, index, id, value)
-	}
-	if k == mapedit.KindUnit && s.row().identityKeys[key] {
-		return false, wordErr("editor.err.unitkey", key)
-	}
-	if k == mapedit.KindLoot {
-		if handled, changed, err := s.setStockItem(m, index, key, value); handled {
+		if handled, changed, err := w.write(s, m, index, key, value); handled {
 			return changed, err
 		}
-	}
-	if k == mapedit.KindTrigger && key == "order" {
-		if value < 0 || value >= int64(m.Count(k)) {
-			return false, wordErr("editor.err.triggerposition", value)
-		}
-		if value == int64(index) {
-			return false, nil
-		}
-		err := m.Reorder(k, index, int(value))
-		return err == nil, err
 	}
 	if err := scriptFieldAllowed(m, k, index, key, value); err != nil {
 		return false, err
@@ -1261,10 +1334,6 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root := ""
-	if s.inspector.archives != nil {
-		root = s.inspector.archives.Root
-	}
 	// A map whose own file holds its pages inside is saved with them or not
 	// at all: the pages go into the record or into the folder, and a save
 	// that can do neither writes nothing. A map whose row keeps no page files
@@ -1284,7 +1353,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	maps, grant := s.inspector.mapsFolder()
 	c.labels, c.dialogues = s.labelsForSave(), s.dialogueHeld()
 	labels, pages := c.labels, c.pages
-	target, err := writeEditedMapPages(root, s.source, path, b, c, s.inspector.pageLanguage(), overwrite, grant)
+	target, err := s.writeEdited(path, b, &c, overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {
 		s.saveNote, err = s.inspector.word("editor.save.eventtext"), nil
 	} else if errors.As(err, new(labelsUnwritten)) && target != "" {
@@ -1295,7 +1364,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 			return "", s.textsKept(s.inspector.fenceRefusal(err, maps))
 		}
 		s.noteUnwritten(err)
-		target, err = writeEditedMap(root, s.source, path, b, overwrite, grant)
+		target, err = s.writeEdited(path, b, nil, overwrite, grant)
 	}
 	if err != nil {
 		return "", s.inspector.fenceRefusal(err, maps)
@@ -1309,6 +1378,20 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 		s.checkpointPages()
 	}
 	return target, nil
+}
+
+// writeEdited is the one route an edited map takes to a host file: the map
+// alone through the fenced writer, or with its companions c when the save
+// keeps them. The target of Save As, of Save and of a new map is written here.
+func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions, overwrite bool, grants ...*runtimeProfileAccess) (string, error) {
+	root := ""
+	if s.inspector.archives != nil {
+		root = s.inspector.archives.Root
+	}
+	if c != nil {
+		return writeEditedMapPages(root, s.source, path, b, *c, s.inspector.pageLanguage(), overwrite, grants...)
+	}
+	return writeEditedMap(root, s.source, path, b, overwrite, grants...)
 }
 
 // encodeForSave is the model's map bytes, with the pages in the texts record

@@ -137,7 +137,7 @@ func wizardRoom(t ui.WizardTrigger, limits scriptprofile.Profile, extended bool)
 }
 
 func writeWizardTrigger(m *mapedit.Editor, t ui.WizardTrigger) error {
-	extended := m.Extended()
+	extended := m.Profile().Extended
 	limits := m.Profile()
 	if err := wizardRoom(t, limits, extended); err != nil {
 		return err

@@ -107,7 +107,7 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 		}
 		sc, texts, tc := own, s, mapedit.TriggerCopy{}
 		if from != nil {
-			if from.model.Extended() != m.Extended() || from.model.Format() != m.Format() {
+			if from.model.Profile().Extended != m.Profile().Extended || from.model.Format() != m.Format() {
 				return false, wordErr("editor.err.copyform")
 			}
 			if _, sc, err = wizardScript(from.model); err != nil {

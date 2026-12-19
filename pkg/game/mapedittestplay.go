@@ -327,7 +327,7 @@ func (x *MapInspector) testPlayMission(source string, b []byte, pkg *editorPacka
 			}
 		}
 	}
-	place := missionPlace(source, err == nil && model.Extended())
+	place := missionPlace(source, err == nil && model.Profile().Extended)
 	if pkg != nil {
 		m = pkg.mission(b, pages, place)
 		m.Mod = TestPlayModID

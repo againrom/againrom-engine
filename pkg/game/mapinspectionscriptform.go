@@ -67,11 +67,36 @@ func lifted(err error, key string, args ...any) error {
 	return l
 }
 
+// scriptForm is what a map's script form allows the editor: the columns the
+// sites that differ between the original and the extended record read, so no
+// site tests the form itself.
+type scriptForm struct {
+	// asksForm: a refusal that the extended record lifts becomes the form
+	// question, and the save folds or refuses by it.
+	asksForm bool
+	// ownVariables: the record holds its own variable count, which an edit
+	// raises past the highest variable a node names.
+	ownVariables bool
+	// wholeTrigger: a trigger set is always written as one trigger.
+	wholeTrigger bool
+	// textsInside: the pages may go inside the map file.
+	textsInside bool
+}
+
+// scriptForms is the form row of a map by its profile's Extended column.
+var scriptForms = map[bool]scriptForm{
+	false: {asksForm: true},
+	true:  {ownVariables: true, wholeTrigger: true, textsInside: true},
+}
+
+// formOf is the form row of map m.
+func formOf(m *mapedit.Editor) scriptForm { return scriptForms[m.Profile().Extended] }
+
 // formNeeded is the question an edit refused on original map m asks: the
 // refusal carries a limit the extended record lifts. Nil for any other.
 func formNeeded(m *mapedit.Editor, err error, word func(string) string) error {
 	var limit *mapedit.ScriptLimitError
-	if err == nil || m.Extended() || !errors.As(err, &limit) || !limit.Lifted() {
+	if err == nil || !formOf(m).asksForm || !errors.As(err, &limit) || !limit.Lifted() {
 		return nil
 	}
 	var own *liftedLimit
@@ -123,7 +148,7 @@ func extendedWords(l *mapedit.ScriptLimitError) (string, []any) {
 // ask it; nil where next carries the extended record. checkWords gives it
 // the row's words.
 func originalRefusal(before, next *mapedit.Editor) error {
-	if next.Extended() {
+	if !formOf(next).asksForm {
 		return nil
 	}
 	_, sc, err := wizardScript(next)
@@ -132,7 +157,7 @@ func originalRefusal(before, next *mapedit.Editor) error {
 		return nil
 	}
 	var held alm.Script
-	if before != nil && !before.Extended() {
+	if before != nil && formOf(before).asksForm {
 		if _, h, err := wizardScript(before); err == nil {
 			held = h
 		}
@@ -322,7 +347,7 @@ func foldScript(m *mapedit.Editor) error {
 // variable a node addresses, so every variable the script names is one the
 // record holds; the raise joins the edit it follows.
 func raiseVariables(m *mapedit.Editor) error {
-	if !m.Extended() {
+	if !formOf(m).ownVariables {
 		return nil
 	}
 	_, sc, err := wizardScript(m)
@@ -367,7 +392,7 @@ func triggerSlot(key string) (family string, n int, ok bool) {
 // trigger: on an extended map, or when a slot is one the 184-byte record
 // does not have (a fourth pair, a fifth action, a group).
 func wholeTrigger(m *mapedit.Editor, index int, values []ui.InspectionFieldValue) bool {
-	if m.Extended() {
+	if formOf(m).wholeTrigger {
 		return true
 	}
 	fields, err := m.Fields(mapedit.KindTrigger, index)
@@ -462,7 +487,7 @@ func (s *mapInspectionEdits) setTriggerSlots(m *mapedit.Editor, index int, value
 			t.Acts[n] = uint32(value)
 		}
 	}
-	if err := m.SetTriggerSlots(index, packTrigger(t, m.Extended())); err != nil {
+	if err := m.SetTriggerSlots(index, packTrigger(t, m.Profile().Extended)); err != nil {
 		return nil, err
 	}
 	return rest, nil
@@ -511,7 +536,7 @@ func packTrigger(t alm.ScriptTrigger, extended bool) alm.ScriptTrigger {
 // refused, unless the original records hold its script again and its texts
 // are not inside, when the save asks to fold it first.
 func (s *mapInspectionEdits) scriptSaveForm(path string) error {
-	if !s.model.Extended() {
+	if formOf(s.model).asksForm {
 		if !s.Offers(reflect.TypeFor[ui.InspectionScriptForm]()) {
 			return nil
 		}

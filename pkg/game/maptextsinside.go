@@ -23,13 +23,13 @@ import (
 // TextsInside reports that the save writes the pages inside the map: the
 // switch is on and the map is extended.
 func (s *mapInspectionEdits) TextsInside() bool {
-	return s.textsInside && s.model != nil && s.model.Extended()
+	return s.textsInside && s.model != nil && formOf(s.model).textsInside
 }
 
 // SetTextsInside turns the switch on or off. On an original map it answers
 // the script form question: only an extended map holds the record.
 func (s *mapInspectionEdits) SetTextsInside(on bool) error {
-	if on && s.model != nil && !s.model.Extended() {
+	if on && s.model != nil && !formOf(s.model).textsInside {
 		return &ui.ScriptFormNeeded{Why: words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.almx")}
 	}
 	s.textsInside = on
