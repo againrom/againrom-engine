@@ -205,7 +205,7 @@ func sameWords(lines []string, want string) bool {
 // foldAsked reports whether e asks to save as an original map, its note the
 // host's reason that the triggers fit again.
 func foldAsked(e *ui.MapEditor, x *MapInspector, w func(string, ...any) string) bool {
-	return x.inspectionUTF8(e.PromptTitle()) == w("editor.scriptform.foldtitle") && sameWords(e.PromptNotes(), w("editor.scriptform.fits"))
+	return e.PromptTitle() == w("editor.scriptform.foldtitle") && sameWords(e.PromptNotes(), w("editor.scriptform.fits"))
 }
 
 // Each edit an original trigger record cannot hold comes back from the host

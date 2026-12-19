@@ -48,6 +48,7 @@ func TestReleaseMapEditorUsedByFrames(t *testing.T) {
 				continue
 			}
 			e.Select(target.Record, true)
+			showUnitFull(t, e)
 			row := slices.Index(e.PopupRecordLinks(), want[0])
 			if row < 0 {
 				t.Fatal("missing Used by link")

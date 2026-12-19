@@ -268,7 +268,7 @@ func TestReleaseMapEditorParameterFrames(t *testing.T) {
 							r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: row})
 							trigClick(t, e, r, ok, "Open")
 							editorShot(t, e, dir, "parameter-open", image.Rectangle{})
-							r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 2})
+							r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, Caption: x.word("editor.trigger.back")})
 							trigClick(t, e, r, ok, "Back")
 							editorShot(t, e, dir, "parameter-back", image.Rectangle{})
 							break

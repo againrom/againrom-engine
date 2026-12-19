@@ -138,7 +138,7 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 		// The person setup window opens over the Map panel's rows, which it
 		// hides; the frames show the window alone, as the owner frames do.
 		closeMapPanel(t, e)
-		e.Select(recordOf(e.Document(), "Unit", i), true)
+		selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 		return e, overrideTyper{t: t, c: c, e: e, i: i, decode: x.messageUTF8}
 	}
 	fieldShot := func(e *ui.MapEditor, i int, key, name string) {
@@ -174,13 +174,13 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 		chosen = 2
 	}
 	typer.choose("face", chosen)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	sex := int64(1)
 	if figureDir.Female() {
 		sex = 0
 	}
 	typer.choose("sex", sex)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	_, _, picture, err := objectEdits(t, e).UnitSettings(i, nil)
 	if err != nil || picture == nil {
 		t.Fatal("native look has no installed doll preview", err)
@@ -191,7 +191,7 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 	if !bytes.Equal(beforeLook, e.Document().SourceBytes) {
 		t.Fatal("look Undo changed unrelated native bytes")
 	}
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	host := objectEdits(t, e)
 	fields := host.Fields("Unit", i)
 	npc, value, tried := int32(-1), int64(0), 0
@@ -212,7 +212,7 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 		t.Fatal("no drawable named character among the first ten")
 	}
 	typer.choose("identity", value)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	named, err := alm.Open(e.Document().SourceBytes)
 	if err != nil || named.Units[i].Flags&1 == 0 || int32(named.Units[i].ClassSubID) != npc {
 		t.Fatal("the identity choice did not write the named character", err)
@@ -222,7 +222,7 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 	if !bytes.Equal(beforeLook, e.Document().SourceBytes) {
 		t.Fatal("NPC Undo changed unrelated native bytes")
 	}
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	fields = objectEdits(t, e).Fields("Unit", i)
 	choices := fields[fieldIndex(t, fields, "carryadd")].Choices
 	if len(choices) < 2 {
@@ -241,7 +241,7 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 		undos++
 	}
 	recordFieldInput(t, e, "additem", choices[1].Value)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	fields = objectEdits(t, e).Fields("Unit", i)
 	// The person window's bag lists the added item.
 	bag := objectEdits(t, e).row().bag
@@ -264,19 +264,19 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 	if !bytes.Equal(beforeLook, e.Document().SourceBytes) {
 		t.Fatal("carried item Undo changed unrelated bytes")
 	}
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	fieldShot(e, i, "body", "human-fields-template")
 	for _, s := range []struct {
 		key string
 		v   int64
 	}{{"body", 40}, {"reaction", 45}, {"skill.blade", 9}, {"protection.fire", 60}, {"gear", 1}} {
 		typer.set(s.key, s.v)
-		e.Select(recordOf(e.Document(), "Unit", i), true)
+		selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	}
 	fieldShot(e, i, "body", "human-fields-set")
 	for _, k := range []string{"body", "reaction", "skill.blade", "protection.fire", "gear"} {
 		typer.set(k, overrideAbsent(k))
-		e.Select(recordOf(e.Document(), "Unit", i), true)
+		selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	}
 	fieldShot(e, i, "body", "human-fields-cleared")
 	// The refusal's two note lines grow the popup over the key strip.
@@ -288,6 +288,6 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 	})
 	e, typer = opened(key, i)
 	typer.set("protection.water", 80)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	fieldShot(e, i, "protection.water", "creature-fields-set")
 }

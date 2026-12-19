@@ -136,6 +136,8 @@ func TestReleaseMapEditor1118MoveUndoRedoSaveAsReopen(t *testing.T) {
 			closeSettings := func(editor *ui.MapEditor) {
 				if r, ok := editor.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1}); ok {
 					trigClick(t, editor, r, true, "Cancel settings")
+				} else if editor.UnitWindowMode() != "" {
+					_ = editor.Key("escape")
 				}
 			}
 			e.Layout(1280, 800)

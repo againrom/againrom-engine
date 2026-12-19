@@ -51,17 +51,18 @@ func TestReleaseMapEditorUnitWindowFrames(t *testing.T) {
 			t.Fatalf("the map has no %s", who)
 		}
 		e.Select(recordOf(e.Document(), "Unit", unit), true)
+		if e.UnitWindowMode() != "summary" || e.PlainView() {
+			t.Fatalf("%s: the window did not open compact: mode %q plain %v", who, e.UnitWindowMode(), e.PlainView())
+		}
 		for _, mode := range []string{"normal", "detailed"} {
-			if mode == "detailed" {
-				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
-				if !ok {
-					t.Fatalf("%s: the unit window offers no view switch", who)
-				}
-				p := r.Min.Add(r.Size().Div(2))
-				e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, now)
-				e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, now)
-				now = now.Add(time.Second)
+			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
+			if !ok {
+				t.Fatalf("%s: the unit window offers no view switch", who)
 			}
+			p := r.Min.Add(r.Size().Div(2))
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, now)
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, now)
+			now = now.Add(time.Second)
 			if e.PlainView() != (mode == "normal") {
 				t.Fatalf("%s: the window is not in its %s mode", who, mode)
 			}

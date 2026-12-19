@@ -472,14 +472,14 @@ func TestReleaseMapEditorUnitTierFrames(t *testing.T) {
 	key, _, i := tieredPlacement(t, x)
 	e = opened(key)
 	rec := recordOf(e.Document(), "Unit", i)
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	fields := objectEdits(t, e).Fields("Unit", i)
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: fieldIndex(t, fields, "identity")})
 	c.click(e, r, ok, "the identity field")
 	shot(e, "creature-tier-dropdown", image.Rect(r.Min.X, r.Max.Y, 1280, 800))
 
 	e = opened(key)
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	sectionTo(t, c, e, lootHeading)
 	cell := e.Document().Records[rec].Cell
 	p := e.CellPoint(cell)
@@ -490,7 +490,7 @@ func TestReleaseMapEditorUnitTierFrames(t *testing.T) {
 		return r.Arm != mapload.ArmUnits && r.Found() && !s.Suppressed && slices.ContainsFunc(s.Worn[1:], func(it sim.ItemInstance) bool { return !it.Empty() })
 	})
 	e = opened(key)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	sectionTo(t, c, e, lootHeading)
 	shot(e, "human-loot", image.Rectangle{})
 
@@ -498,7 +498,7 @@ func TestReleaseMapEditorUnitTierFrames(t *testing.T) {
 		return r.Arm != mapload.ArmUnits && s.Suppressed
 	})
 	e = opened(key)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	sectionTo(t, c, e, lootHeading)
 	shot(e, "npc-template-loot", image.Rectangle{})
 
@@ -506,7 +506,7 @@ func TestReleaseMapEditorUnitTierFrames(t *testing.T) {
 		return r.Arm == mapload.ArmNPC && r.Found()
 	})
 	e = opened(key)
-	e.Select(recordOf(e.Document(), "Unit", i), true)
+	selectUnitFull(t, e, recordOf(e.Document(), "Unit", i), true)
 	sectionTo(t, c, e, lootHeading)
 	shot(e, "npc-arm-loot", image.Rectangle{})
 }

@@ -49,6 +49,10 @@ func usedByEditor(t *testing.T) *ui.MapEditor {
 
 func selectUsedByObject(t *testing.T, e *ui.MapEditor, kind string) {
 	t.Helper()
+	if kind == "Unit" {
+		selectUnitFull(t, e, trigRecord(t, e, kind, 0), false)
+		return
+	}
 	if kind != "Group" {
 		e.Select(trigRecord(t, e, kind, 0), false)
 		return
@@ -149,7 +153,12 @@ func TestScriptUsedByKinds(t *testing.T) {
 func TestScriptUsedByEmptyAndUnopenable(t *testing.T) {
 	e := usedByEditor(t)
 	for _, kind := range []string{"Unit", "Structure", "Player"} {
-		e.Select(trigRecord(t, e, kind, 1), false)
+		rec := trigRecord(t, e, kind, 1)
+		if kind == "Unit" {
+			selectUnitFull(t, e, rec, false)
+		} else {
+			e.Select(rec, false)
+		}
 		// The unit window lists no triggers for a unit no trigger uses.
 		if strings.Contains(trigLines(e), "Used by: none") != (kind != "Unit") || strings.Contains(trigLines(e), "Used by") != (kind != "Unit") {
 			t.Fatal(kind, e.PopupLines())

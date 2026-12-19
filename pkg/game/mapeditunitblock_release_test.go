@@ -107,7 +107,7 @@ func TestReleaseEditorUnitBlockFrames(t *testing.T) {
 	}
 	closeMapPanel(t, e)
 	rec := recordOf(e.Document(), "Unit", i)
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	typer := overrideTyper{t: t, c: c, e: e, i: i, decode: x.messageUTF8}
 	vitals := func() {
 		t.Helper()
@@ -126,11 +126,11 @@ func TestReleaseEditorUnitBlockFrames(t *testing.T) {
 	shot(e, "unit-inherited")
 	typer.set("body", 40)
 	typer.set("hp", 50)
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	vitals()
 	shot(e, "unit-overridden")
 	typer.text("hp", "0")
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	vitals()
 	shot(e, "unit-health0")
 	_ = e.Key("escape")

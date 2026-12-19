@@ -56,6 +56,7 @@ type objectPlace struct {
 	details    int // the trigger details view shown, as triggerDetails
 	section    int // the person window's tab shown
 	identity   uint64
+	summary    bool // the unit window showed its small mode
 }
 
 func objectParameter(t uint32) bool {
@@ -63,7 +64,7 @@ func objectParameter(t uint32) bool {
 }
 
 func (e *MapEditor) objectPlace() objectPlace {
-	p := objectPlace{index: -1, top: e.objectTop, group: e.groupSel, details: e.triggerDetails, section: e.obj.section}
+	p := objectPlace{index: -1, top: e.objectTop, group: e.groupSel, details: e.triggerDetails, section: e.obj.section, summary: e.unitSummaryOpen}
 	if v, ok := e.scriptVariableRow(e.selected); ok {
 		p.kind, p.register = KindVariable, v.register
 		return p
@@ -156,6 +157,9 @@ func (e *MapEditor) backObject() {
 	} else {
 		if i := e.linkedRecord(RecordRef{Kind: p.kind, Index: p.index}, p.identity); i >= 0 {
 			e.Select(i, false)
+		}
+		if p.kind == KindUnit {
+			e.unitSummaryOpen = p.summary
 		}
 	}
 	e.objectBack, e.objectTop, e.triggerDetails = back, p.top, p.details

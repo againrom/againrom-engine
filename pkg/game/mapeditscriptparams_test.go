@@ -204,7 +204,7 @@ func TestScriptParameterOpenBackStack(t *testing.T) {
 	if e.Document().Records[e.Selected()].Kind != "Unit" {
 		t.Fatal("no unit")
 	}
-	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 2})
+	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, Caption: objectEdits(t, e).inspector.word("editor.trigger.back")})
 	trigClick(t, e, r, ok, "Back to node")
 	if e.Document().Records[e.Selected()].Kind != "Action" {
 		t.Fatal("no node after Back")
@@ -246,11 +246,7 @@ func TestScriptParameterOpenKindsAndCancel(t *testing.T) {
 			} else if string(e.Document().Records[e.Selected()].Kind) != tc.kind {
 				t.Fatal("wrong record")
 			}
-			back := 2
-			if tc.kind == "" {
-				back = 1 // after Delete group
-			}
-			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: back})
+			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, Caption: objectEdits(t, e).inspector.word("editor.trigger.back")})
 			trigClick(t, e, r, ok, "Back")
 			if e.Document().Records[e.Selected()].Kind != "Action" || !bytes.Equal(before, e.Document().SourceBytes) {
 				t.Fatal("Back changed map or lost node")

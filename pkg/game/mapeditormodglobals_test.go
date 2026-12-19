@@ -293,6 +293,7 @@ func TestGlobalActionAsksToExtendThePlainMap(t *testing.T) {
 	for _, book := range []string{"", "ru"} {
 		t.Run("lang="+book, func(t *testing.T) {
 			_, e, _ := millMod(t, book)
+			x := formHost(e).inspector
 			word := func(id string) string { return words.For(book).Text(id) }
 			setGlobal(t, formHost(e), ui.GlobalNewKey, "")
 			setGlobal(t, formHost(e), "global.0.name", "gold_paid")
@@ -302,7 +303,7 @@ func TestGlobalActionAsksToExtendThePlainMap(t *testing.T) {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: wizField(t, e, "a0.p0")})
 			trigClick(t, e, r, ok, "global slot")
 			choices := strings.Join(e.DropdownChoices(), "|")
-			if !strings.Contains(choices, "gold_paid") || !strings.Contains(choices, word("editor.param.newglobal")) {
+			if !strings.Contains(choices, "gold_paid") || !strings.Contains(choices, x.inspectionUTF8(word("editor.param.newglobal"))) {
 				t.Fatalf("the global slot offers %q", choices)
 			}
 			row := slices.IndexFunc(e.DropdownChoices(), func(c string) bool { return strings.Contains(c, "gold_paid") })

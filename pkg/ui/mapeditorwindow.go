@@ -1574,6 +1574,7 @@ func (e *MapEditor) objectSpecRows() (popupSpec, []int, bool) {
 				e.usedBySection(&s, &links, rows)
 			}
 		}
+		e.objectBackButton(&s)
 		e.viewSwitchButton(&s)
 		// Each mode stands every row high, scrolled only where the room is
 		// lower.
