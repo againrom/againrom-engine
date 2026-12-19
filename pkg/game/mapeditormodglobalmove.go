@@ -148,9 +148,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 		*s = saved
 		return move, nil, err
 	}
-	if len(s.undoWorkspace) == steps+2 {
-		s.undoWorkspace = s.undoWorkspace[:steps+1]
-	}
+	s.joinUndo(steps, steps+1)
 	return move, doc, nil
 }
 

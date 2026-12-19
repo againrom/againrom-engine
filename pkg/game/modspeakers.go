@@ -412,9 +412,7 @@ func (s *mapInspectionEdits) OneStep(write func() error) error {
 		s.redoWorkspace = redo
 		return err
 	}
-	if len(s.undoWorkspace) > mark+1 {
-		s.undoWorkspace = s.undoWorkspace[:mark+1]
-	}
+	s.joinUndo(mark, mark+1)
 	return nil
 }
 

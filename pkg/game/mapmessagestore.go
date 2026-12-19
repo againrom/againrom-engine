@@ -817,9 +817,7 @@ func (s *mapInspectionEdits) editObjective(n int, text string, order int) (*ui.I
 		*s = saved
 		return nil, err
 	}
-	if len(s.undoWorkspace) == steps+2 {
-		s.undoWorkspace = s.undoWorkspace[:steps+1]
-	}
+	s.joinUndo(steps, steps+1)
 	s.objectiveNote = ""
 	if len(lost) > 0 {
 		s.objectiveNote = fmt.Sprintf(s.inspector.word("editor.pages.objectivelost"), strings.Join(lost, ", "))

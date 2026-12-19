@@ -321,6 +321,16 @@ func (s *mapInspectionEdits) rememberWorkspace(mapEdit bool) {
 	s.workspaceHistory = true
 }
 
+// joinUndo is the one joiner of a map edit and a workspace edit: the steps
+// taken after mark are kept as steps up to keep in all. A step holds the map
+// and the workspace both, so the step that stays takes both back and forward.
+func (s *mapInspectionEdits) joinUndo(mark, keep int) {
+	keep = max(keep, mark)
+	if len(s.undoWorkspace) > keep {
+		s.undoWorkspace = s.undoWorkspace[:keep]
+	}
+}
+
 func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument, error) {
 	from, to := &s.redoWorkspace, &s.undoWorkspace
 	if undo {

@@ -33,8 +33,8 @@ func (s *mapInspectionEdits) WriteTrigger(t ui.WizardTrigger) (_ *ui.InspectionD
 		m.Squash(mark)
 		return changed, nil
 	})
-	if t.Join && d != nil && steps > 0 && len(s.undoWorkspace) == steps+1 {
-		s.undoWorkspace = s.undoWorkspace[:steps]
+	if t.Join && d != nil && steps > 0 {
+		s.joinUndo(steps, steps)
 	}
 	return d, err
 }

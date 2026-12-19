@@ -725,7 +725,6 @@ func (s *mapInspectionEdits) pointMessageParts(owner ui.InspectionMessageOwner, 
 	if err != nil {
 		return nil, 0, err
 	}
-	steps := len(s.undoWorkspace)
 	text, err := s.SetMessageParts(n, parts)
 	if err != nil {
 		*s = saved
@@ -734,9 +733,7 @@ func (s *mapInspectionEdits) pointMessageParts(owner ui.InspectionMessageOwner, 
 	if text != nil {
 		d = text
 	}
-	if steps > before {
-		s.undoWorkspace = s.undoWorkspace[:steps]
-	}
+	s.joinUndo(before, before+1)
 	return d, n, nil
 }
 
