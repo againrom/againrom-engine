@@ -302,10 +302,9 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 // templateSource reports that id is a row a Characters choice offers: a
 // person's row, and for a change of a game character a creature's too.
 func (s *mapInspectionEdits) templateSource(base *mapload.Table, id mapload.Identity, change bool) bool {
-	if id.Kind == mapload.UnitCreature {
-		return change && base.Units != nil && id.Row < base.Units.Len()
-	}
-	return base.Humans != nil && id.Row < base.Humans.Len()
+	tg := templateKindTarget[id.Kind]
+	rows := tg.rows(base)
+	return (change || !tg.changeOnly) && rows != nil && id.Row < rows.Len()
 }
 
 // creatureTarget reports that the edit r names creature rows: its target is
@@ -329,10 +328,7 @@ func (s *mapInspectionEdits) templateGold(id mapload.Identity) int32 {
 	if base == nil {
 		return 0
 	}
-	rows := base.Humans
-	if id.Kind == mapload.UnitCreature {
-		rows = base.Units
-	}
+	rows := templateKindTarget[id.Kind].rows(base)
 	if rows == nil || id.Row < 1 || id.Row >= rows.Len() {
 		return 0
 	}
@@ -489,10 +485,8 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			return gone
 		}
 		id, _ := x.identityOf(n)
-		base := x.contextBase().table.Humans
-		if id.Kind == mapload.UnitCreature {
-			base = x.contextBase().table.Units
-		}
+		tg := templateKindTarget[id.Kind]
+		base := tg.rows(x.contextBase().table)
 		r := mod.CharacterRow{}
 		if key == "new" {
 			r.Key = mod.RecordKey("character", func(key string) bool {
@@ -505,18 +499,8 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			if slices.ContainsFunc(d.Rows, func(c mod.CharacterRow) bool { return c.Target == r.Target }) {
 				return errors.New(x.word("editor.characters.err.changed"))
 			}
-			if id.Kind == mapload.UnitCreature {
-				def, err := data.NewUnitDef(r.Target, base.EntryParams(id.Row))
-				if err != nil {
-					return err
-				}
-				r.Stats[0] = max(1, min(mod.AdjustMost, def.Body))
-			} else {
-				def, err := data.NewHumanDef(r.Target, base.EntryParams(id.Row))
-				if err != nil {
-					return err
-				}
-				r.Face = max(1, min(mod.MaxFace, def.Face))
+			if err := tg.seed(&r, r.Target, base.EntryParams(id.Row)); err != nil {
+				return err
 			}
 		}
 		if key == "new" {

@@ -11,7 +11,7 @@ import (
 	"againrom/pkg/namefold"
 )
 
-// The refusals of MakeMission and MakeRow.
+// The refusals of MakeMission.
 var (
 	ErrMapNamed    = errors.New("map is already named by a mission")
 	ErrNotByName   = errors.New("map does not replace a mission by its file name")
@@ -19,35 +19,39 @@ var (
 	ErrReplaced    = errors.New("number already replaces a mission")
 )
 
-// MakeMission is the row that makes unused map e a mission of mod id: a guest
-// mission when replace is 0, else a replacement of mission number replace.
-// lang reads a language map. held is the install's answer for a number; nil
-// refuses any replacement.
-func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace int, lang string, held func(n int) error) (Mission, error) {
-	if e.Role() != MapUnused {
-		return Mission{}, ErrMapNamed
-	}
-	if replace != 0 {
-		if held == nil || held(replace) != nil {
-			return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, replace)
-		}
-		if _, ok := d.Replacing(replace); ok {
-			return Mission{}, fmt.Errorf("%w: %d", ErrReplaced, replace)
-		}
-		return missionRow(Mission{Kind: MissionReplace, Number: replace}, id, d, e, lang), nil
-	}
-	return missionRow(guest, id, d, e, lang), nil
+// ReplaceTarget is the mission a made row replaces: the zero value makes a guest
+// mission, Number names a mission number, and ByName takes the number from the
+// map's own file name.
+type ReplaceTarget struct {
+	Number int
+	ByName bool
 }
 
-// MakeRow is the replacing row of a map that replaces its mission by file name.
-func MakeRow(id string, d MissionData, e MapEntry, lang string, held func(n int) error) (Mission, error) {
-	if e.Role() != MapByName {
-		return Mission{}, ErrNotByName
+// MakeMission is the one builder of a mission row of map e in mod id: a guest
+// mission for the zero target, else a replacement of the target mission. A
+// guest or numbered row makes an unused map a mission; a by-name row is the
+// replacing row of a map that replaces its mission by file name. lang reads a
+// language map. held is the install's answer for a number; nil refuses any
+// replacement.
+func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace ReplaceTarget, lang string, held func(n int) error) (Mission, error) {
+	if replace.ByName {
+		if e.Role() != MapByName {
+			return Mission{}, ErrNotByName
+		}
+		replace.Number = e.Number
+	} else if e.Role() != MapUnused {
+		return Mission{}, ErrMapNamed
 	}
-	if held == nil || held(e.Number) != nil {
-		return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, e.Number)
+	if replace.Number == 0 && !replace.ByName {
+		return missionRow(guest, id, d, e, lang), nil
 	}
-	return missionRow(Mission{Kind: MissionReplace, Number: e.Number}, id, d, e, lang), nil
+	if held == nil || held(replace.Number) != nil {
+		return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, replace.Number)
+	}
+	if _, ok := d.Replacing(replace.Number); ok && !replace.ByName {
+		return Mission{}, fmt.Errorf("%w: %d", ErrReplaced, replace.Number)
+	}
+	return missionRow(Mission{Kind: MissionReplace, Number: replace.Number}, id, d, e, lang), nil
 }
 
 // missionRow is the one builder of a row of map e.

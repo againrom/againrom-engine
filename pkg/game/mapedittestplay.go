@@ -697,7 +697,7 @@ func (s *mapInspectionEdits) testPlayRow(w *editorWorkspaceState, own *mod.Missi
 		} else if replace, err = x.testPlayReplaceNumber(s.source, d); err != nil {
 			return mod.Mission{}, err
 		}
-		row, err = mod.MakeMission(w.Package.ID, data, e, guest, replace, x.pageLanguage(), x.missionAnswer())
+		row, err = mod.MakeMission(w.Package.ID, data, e, guest, mod.ReplaceTarget{Number: replace}, x.pageLanguage(), x.missionAnswer())
 		if err != nil {
 			return mod.Mission{}, err
 		}

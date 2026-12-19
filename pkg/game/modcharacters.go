@@ -54,88 +54,29 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 			}
 		}
 	}
-	edits := map[int]data.RowEdit{}
-	creatureEdits := map[int]data.RowEdit{}
+	edits := map[bool]map[int]data.RowEdit{false: {}, true: {}}
 	gear := map[mapload.GearTarget]mod.RowGear{}
 	var named []mapload.ModCharacter
 	for _, c := range rows {
-		rows := characterRows(base, c.Target)
-		if len(rows) == 0 && t.Units != nil {
-			if err := f.setCreatureTemplate(c, creatureEdits, gear); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if len(rows) == 0 {
+		tg, base, idx := templateTargetOf(t, c.Target)
+		if len(idx) == 0 {
 			return nil, itemFileError(c.Mod, c.File, c.Line, "no definition row is named %q, nor is %q a family of tier rows", c.Target, c.Target)
 		}
+		if templateKeysOf(c)&^tg.takes != 0 {
+			return nil, itemFileError(c.Mod, c.File, c.Line, tg.refusal, c.Target)
+		}
 		var names []string
-		for _, i := range rows {
-			name := base.EntryName(i)
-			names = append(names, name)
-			edit := edits[i]
-			if edit.Params == nil {
-				edit.Params = map[int]int32{}
+		for _, i := range idx {
+			names = append(names, base.EntryName(i))
+			at := mapload.GearTarget{Creature: tg.creature, Row: i}
+			edit, g := edits[tg.creature][i], gear[at]
+			if err := applyUnitTemplate(c, tg, base, i, &edit, &g); err != nil {
+				return nil, err
 			}
-			if edit.Cells == nil {
-				edit.Cells = map[int]string{}
+			edits[tg.creature][i] = edit
+			if g.Weapon != nil || g.Shield != nil || g.Armour != nil || len(g.Pack) != 0 || len(g.Wear) != 0 {
+				gear[at] = g
 			}
-			if len(base.EntryParams(i)) < data.HumanSlotsRequired {
-				return nil, itemFileError(c.Mod, c.File, c.Line, "the row %q carries no class and figure columns to edit", name)
-			}
-			if c.Kind != "" {
-				like, ok := characterKindRow(base, c.Kind, name)
-				if !ok {
-					return nil, itemFileError(c.Mod, c.File, c.KindLine, "no definition row is named %q, nor %q followed by the tier of %q", c.Kind, c.Kind, name)
-				}
-				p := base.EntryParams(like)
-				if len(p) < data.HumanSlotsRequired {
-					return nil, itemFileError(c.Mod, c.File, c.KindLine, "the row %q carries no class and figure columns to take", base.EntryName(like))
-				}
-				for _, slot := range []int{data.HumanSlotTypeID, data.HumanSlotFace, data.HumanSlotGender} {
-					edit.Params[slot] = p[slot]
-				}
-			}
-			if c.Face != 0 {
-				edit.Params[data.HumanSlotFace] = c.Face
-			}
-			for slot, v := range c.Stats {
-				if v != 0 {
-					edit.Params[slot] = v
-				}
-			}
-			if c.Weapon != nil {
-				edit.Cells[data.HumanCellWeapon] = *c.Weapon
-			}
-			if c.Shield != nil {
-				edit.Cells[data.HumanCellShield] = *c.Shield
-			}
-			if c.Armour != nil {
-				for cell := data.HumanCellArmour; cell < data.HumanCellCount; cell++ {
-					edit.Cells[cell] = ""
-					if k := cell - data.HumanCellArmour; k < len(c.Armour) {
-						edit.Cells[cell] = c.Armour[k]
-					}
-				}
-			}
-			if len(c.Pack) != 0 {
-				g := gear[mapload.GearTarget{Row: i}]
-				g.Pack = slices.Clone(c.Pack)
-				gear[mapload.GearTarget{Row: i}] = g
-			}
-			for _, g := range c.Strip {
-				switch g {
-				case mod.StripWeapon:
-					edit.Cells[data.HumanCellWeapon] = ""
-				case mod.StripShield:
-					edit.Cells[data.HumanCellShield] = ""
-				case mod.StripArmour:
-					for cell := data.HumanCellArmour; cell < data.HumanCellCount; cell++ {
-						edit.Cells[cell] = ""
-					}
-				}
-			}
-			edits[i] = edit
 		}
 		if c.Name != "" {
 			// A panel draws the install's own byte alphabet, not UTF-8.
@@ -146,11 +87,10 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 			named = append(named, mapload.ModCharacter{Mod: c.Mod, Rows: names, Name: shown})
 		}
 	}
-	edited := data.NewEditedRows(base, edits)
-	t.Humans = edited
-	f.Humans = edited
-	if len(creatureEdits) != 0 {
-		t.Units = data.NewEditedRows(t.Units, creatureEdits)
+	for _, tg := range templateTargets {
+		if len(edits[tg.creature]) != 0 {
+			tg.install(f, t, data.NewEditedRows(tg.rows(t), edits[tg.creature]))
+		}
 	}
 	t.Mods.Gear = gear
 	t.Mods.Characters = append(t.Mods.Characters[:0:0], named...)
@@ -260,43 +200,180 @@ func (in *InstallResources) modCharacterName(row string) (string, bool) {
 	return in.Table.Mods.CharacterName(row)
 }
 
-// setCreatureTemplate applies the unit template of a [[character]] edit whose
-// target names Units rows: the statistics edit the rows' parameters, and the
-// weapon, shield, armour and bag go to gear, which the creature's definition
-// reads. A creature row takes no name, kind, face or strip.
-func (f *FrontEnd) setCreatureTemplate(c mod.CharacterRow, edits map[int]data.RowEdit, gear map[mapload.GearTarget]mod.RowGear) error {
-	rows := characterRows(f.Table.Units, c.Target)
-	if len(rows) == 0 {
-		return itemFileError(c.Mod, c.File, c.Line, "no definition row is named %q, nor is %q a family of tier rows", c.Target, c.Target)
+// templateKeys are the keys of a [[character]] edit a unit kind may refuse.
+type templateKeys uint8
+
+const (
+	keyName templateKeys = 1 << iota
+	keyKind
+	keyFace
+	keyStrip
+)
+
+// templateKeysOf are the refusable keys the edit c sets.
+func templateKeysOf(c mod.CharacterRow) templateKeys {
+	var k templateKeys
+	if c.NameKey != "" {
+		k |= keyName
 	}
-	if c.NameKey != "" || c.Kind != "" || c.Face != 0 || len(c.Strip) != 0 {
-		return itemFileError(c.Mod, c.File, c.Line, "%q is a creature row; it takes the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold) only", c.Target)
+	if c.Kind != "" {
+		k |= keyKind
 	}
-	for _, i := range rows {
-		edit := edits[i]
-		if edit.Params == nil {
-			edit.Params = map[int]int32{}
+	if c.Face != 0 {
+		k |= keyFace
+	}
+	if len(c.Strip) != 0 {
+		k |= keyStrip
+	}
+	return k
+}
+
+// templateTarget is one unit kind's row of the unit template: the table of its
+// definition rows, where its weapon, shield and armour go (the row's cells, or
+// the gear map), and which refusable keys it takes.
+type templateTarget struct {
+	creature bool
+	// changeOnly: the Characters page offers the rows of this kind to change, not to copy.
+	changeOnly bool
+	rows       func(t *mapload.Table) data.Collection
+	install    func(f *FrontEnd, t *mapload.Table, edited *data.EditedRows)
+	minParams  int
+	inCells    bool
+	takes      templateKeys
+	refusal    string
+	// seed is the editor's start of a change of a row of this kind.
+	seed func(r *mod.CharacterRow, name string, params []int32) error
+}
+
+var humanTemplate = templateTarget{
+	rows:      func(t *mapload.Table) data.Collection { return t.Humans },
+	install:   func(f *FrontEnd, t *mapload.Table, e *data.EditedRows) { t.Humans, f.Humans = e, e },
+	minParams: data.HumanSlotsRequired,
+	inCells:   true,
+	takes:     keyName | keyKind | keyFace | keyStrip,
+	seed: func(r *mod.CharacterRow, name string, params []int32) error {
+		def, err := data.NewHumanDef(name, params)
+		if err != nil {
+			return err
 		}
-		for slot, v := range c.Stats {
-			if v != 0 {
-				edit.Params[slot] = v
+		r.Face = max(1, min(mod.MaxFace, def.Face))
+		return nil
+	},
+}
+
+var creatureTemplate = templateTarget{
+	creature:   true,
+	changeOnly: true,
+	rows:       func(t *mapload.Table) data.Collection { return t.Units },
+	install:    func(_ *FrontEnd, t *mapload.Table, e *data.EditedRows) { t.Units = e },
+	refusal:    "%q is a creature row; it takes the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold) only",
+	seed: func(r *mod.CharacterRow, name string, params []int32) error {
+		def, err := data.NewUnitDef(name, params)
+		if err != nil {
+			return err
+		}
+		r.Stats[0] = max(1, min(mod.AdjustMost, def.Body))
+		return nil
+	},
+}
+
+// templateTargets are the unit kinds in the order a target name is looked up.
+var templateTargets = []templateTarget{humanTemplate, creatureTemplate}
+
+// templateKindTarget is the template row of a placed unit's kind.
+var templateKindTarget = map[mapload.UnitKind]templateTarget{
+	mapload.UnitPerson:   humanTemplate,
+	mapload.UnitNamed:    humanTemplate,
+	mapload.UnitCreature: creatureTemplate,
+}
+
+// templateTargetOf is the first unit kind whose definition rows the target
+// names, with those rows.
+func templateTargetOf(t *mapload.Table, target string) (templateTarget, data.Collection, []int) {
+	for _, tg := range templateTargets {
+		if base := tg.rows(t); base != nil {
+			if rows := characterRows(base, target); len(rows) != 0 {
+				return tg, base, rows
 			}
 		}
-		edits[i] = edit
-		g := gear[mapload.GearTarget{Creature: true, Row: i}]
-		if c.Weapon != nil {
+	}
+	return templateTarget{}, nil, nil
+}
+
+// applyUnitTemplate is the one builder of a unit template: the edit c applied
+// to row of base, into the row's edit and its gear. A key the kind takes goes
+// where the target row says.
+func applyUnitTemplate(c mod.CharacterRow, tg templateTarget, base data.Collection, row int, edit *data.RowEdit, g *mod.RowGear) error {
+	name := base.EntryName(row)
+	if edit.Params == nil {
+		edit.Params = map[int]int32{}
+	}
+	if tg.inCells && edit.Cells == nil {
+		edit.Cells = map[int]string{}
+	}
+	if len(base.EntryParams(row)) < tg.minParams {
+		return itemFileError(c.Mod, c.File, c.Line, "the row %q carries no class and figure columns to edit", name)
+	}
+	if c.Kind != "" {
+		like, ok := characterKindRow(base, c.Kind, name)
+		if !ok {
+			return itemFileError(c.Mod, c.File, c.KindLine, "no definition row is named %q, nor %q followed by the tier of %q", c.Kind, c.Kind, name)
+		}
+		p := base.EntryParams(like)
+		if len(p) < data.HumanSlotsRequired {
+			return itemFileError(c.Mod, c.File, c.KindLine, "the row %q carries no class and figure columns to take", base.EntryName(like))
+		}
+		for _, slot := range []int{data.HumanSlotTypeID, data.HumanSlotFace, data.HumanSlotGender} {
+			edit.Params[slot] = p[slot]
+		}
+	}
+	if c.Face != 0 {
+		edit.Params[data.HumanSlotFace] = c.Face
+	}
+	for slot, v := range c.Stats {
+		if v != 0 {
+			edit.Params[slot] = v
+		}
+	}
+	if c.Weapon != nil {
+		if tg.inCells {
+			edit.Cells[data.HumanCellWeapon] = *c.Weapon
+		} else {
 			g.Weapon = c.Weapon
 		}
-		if c.Shield != nil {
+	}
+	if c.Shield != nil {
+		if tg.inCells {
+			edit.Cells[data.HumanCellShield] = *c.Shield
+		} else {
 			g.Shield = c.Shield
 		}
-		if c.Armour != nil {
+	}
+	if c.Armour != nil {
+		if !tg.inCells {
 			g.Armour = slices.Clone(c.Armour)
 		}
-		if len(c.Pack) != 0 {
-			g.Pack = slices.Clone(c.Pack)
+		for cell := data.HumanCellArmour; tg.inCells && cell < data.HumanCellCount; cell++ {
+			edit.Cells[cell] = ""
+			if k := cell - data.HumanCellArmour; k < len(c.Armour) {
+				edit.Cells[cell] = c.Armour[k]
+			}
 		}
-		gear[mapload.GearTarget{Creature: true, Row: i}] = g
+	}
+	if len(c.Pack) != 0 {
+		g.Pack = slices.Clone(c.Pack)
+	}
+	for _, s := range c.Strip {
+		switch s {
+		case mod.StripWeapon:
+			edit.Cells[data.HumanCellWeapon] = ""
+		case mod.StripShield:
+			edit.Cells[data.HumanCellShield] = ""
+		case mod.StripArmour:
+			for cell := data.HumanCellArmour; cell < data.HumanCellCount; cell++ {
+				edit.Cells[cell] = ""
+			}
+		}
 	}
 	return nil
 }

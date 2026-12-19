@@ -88,7 +88,7 @@ func (x *MapInspector) replaceNumbers(data mod.MissionData) []int {
 	return data.ReplaceNumbers(slices.Concat(c.Main, c.Side, c.Offered), x.missionAnswer())
 }
 
-// mapRefusal is a refusal of MakeMission or MakeRow in the editor's words.
+// mapRefusal is a refusal of MakeMission in the editor's words.
 func (x *MapInspector) mapRefusal(err error, rel string, n int) error {
 	switch {
 	case errors.Is(err, mod.ErrMapNamed):
@@ -196,7 +196,7 @@ func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) 
 			return err
 		}
 	}
-	row, err := mod.MakeMission(w.Package.ID, data, e, guest, replace, x.pageLanguage(), x.missionAnswer())
+	row, err := mod.MakeMission(w.Package.ID, data, e, guest, mod.ReplaceTarget{Number: replace}, x.pageLanguage(), x.missionAnswer())
 	if err != nil {
 		return x.mapRefusal(err, e.Path, replace)
 	}
@@ -219,7 +219,7 @@ func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, at int) {
 	if i < 0 {
 		return
 	}
-	row, err := mod.MakeRow(w.Package.ID, data, list[i], x.pageLanguage(), x.missionAnswer())
+	row, err := mod.MakeMission(w.Package.ID, data, list[i], mod.Mission{}, mod.ReplaceTarget{ByName: true}, x.pageLanguage(), x.missionAnswer())
 	if err != nil {
 		return
 	}

@@ -553,3 +553,31 @@ func TestCreatureUnitTemplateSavesReloadsAndApplies(t *testing.T) {
 		t.Fatalf("creature bag %d items", len(bag))
 	}
 }
+
+func TestUnitTemplateKeysApplyOnceForHumanAndCreature(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	front := itemFront(tab)
+	tab.Humans = dbCollection{{}, {name: "Guard_1", params: humansParams(30, 0, 2)}}
+	tab.Units = dbCollection{{}, {name: "Wolf_1", params: make([]int32, 30)}}
+	weapon := "Dagger"
+	tpl := mod.RowGear{Weapon: &weapon, Armour: []string{"Cap"}, Pack: []string{"Buckler"}}
+	chars := mod.CharacterData{Rows: []mod.CharacterRow{
+		{Mod: "m", File: mod.CharactersFile, Target: "Guard", Stats: [4]int32{45}, RowGear: tpl},
+		{Mod: "m", File: mod.CharactersFile, Target: "Wolf", Stats: [4]int32{45}, RowGear: tpl},
+	}}
+	if err := front.SetModCharacters(chars); err != nil {
+		t.Fatal(err)
+	}
+	if h, c := tab.Humans.EntryParams(1)[0], tab.Units.EntryParams(1)[0]; h != 45 || c != 45 {
+		t.Fatalf("body %d and %d", h, c)
+	}
+	human := tab.Mods.Gear[mapload.GearTarget{Row: 1}]
+	creature := tab.Mods.Gear[mapload.GearTarget{Creature: true, Row: 1}]
+	if !slices.Equal(human.Pack, creature.Pack) || len(creature.Pack) != 1 {
+		t.Fatalf("packs %v and %v", human.Pack, creature.Pack)
+	}
+	cells := tab.Humans.EntryStrings(1)
+	if cells[data.HumanCellArmour] != "Cap" || cells[data.HumanCellWeapon] != weapon || len(creature.Armour) != 1 || creature.Armour[0] != "Cap" || *creature.Weapon != weapon {
+		t.Fatalf("human cells %v, creature gear %+v", cells, creature)
+	}
+}

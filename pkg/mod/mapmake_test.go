@@ -36,7 +36,7 @@ func TestMakeMissionGuestIsTheEditorsDefaultGuestNamingTheMap(t *testing.T) {
 	}}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
 	guest := Mission{Mod: "x", Key: "map", Kind: MissionGuest, Number: 23, After: 21, Party: []GuestMember{{Character: "c"}}}
-	row, err := MakeMission("m", d, e, guest, 0, "en", heldOnly(22))
+	row, err := MakeMission("m", d, e, guest, ReplaceTarget{Number: 0}, "en", heldOnly(22))
 	if err != nil {
 		t.Fatalf("make guest: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestMakeMissionReplaceNTakesAMissionTheInstallHolds(t *testing.T) {
 	files := []string{MissionsFile, "maps/second.alm"}
 	d := MissionData{}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
-	row, err := MakeMission("m", d, e, Mission{}, 40, "en", heldOnly(40))
+	row, err := MakeMission("m", d, e, Mission{}, ReplaceTarget{Number: 40}, "en", heldOnly(40))
 	if err != nil {
 		t.Fatalf("make replace: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestMakeMissionRefusesANumberTheInstallLacks(t *testing.T) {
 	files := []string{MissionsFile, "maps/second.alm"}
 	d := MissionData{}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
-	if _, err := MakeMission("m", d, e, Mission{}, 41, "en", heldOnly(40)); err == nil {
+	if _, err := MakeMission("m", d, e, Mission{}, ReplaceTarget{Number: 41}, "en", heldOnly(40)); err == nil {
 		t.Fatal("replace 41 accepted; the install holds 40 only")
 	}
 }
@@ -72,7 +72,7 @@ func TestMakeMissionRefusesAMapThatAlreadyHasRows(t *testing.T) {
 	files := []string{MissionsFile, "maps/first.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: MissionsFile, Key: "first", Kind: MissionGuest, Number: 21, Map: "maps/first.alm"}}}
 	e := entryOf(t, MapList(files, "m", d), "maps/first.alm")
-	if _, err := MakeMission("m", d, e, Mission{}, 0, "en", heldOnly()); err == nil {
+	if _, err := MakeMission("m", d, e, Mission{}, ReplaceTarget{Number: 0}, "en", heldOnly()); err == nil {
 		t.Fatal("make mission on a map a row names was accepted")
 	}
 }
@@ -81,7 +81,7 @@ func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 	files := []string{MissionsFile, "10.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: "10.alm", Kind: MissionReplace, Number: 10, Map: "10.alm", byName: true}}}
 	e := entryOf(t, MapList(files, "m", d), "10.alm")
-	row, err := MakeRow("m", d, e, "en", heldOnly(10))
+	row, err := MakeMission("m", d, e, Mission{}, ReplaceTarget{ByName: true}, "en", heldOnly(10))
 	if err != nil {
 		t.Fatalf("make row: %v", err)
 	}
@@ -92,12 +92,12 @@ func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 
 func TestMakeRowOfALanguageMapCarriesTheLanguageMap(t *testing.T) {
 	e := MapEntry{Path: "maps/{lang}/10.alm", Stem: "10", Ext: ".alm", Files: []string{"maps/ru/10.alm"}, ByName: true, Number: 10}
-	row, err := MakeRow("m", MissionData{}, e, "ru", heldOnly(10))
+	row, err := MakeMission("m", MissionData{}, e, Mission{}, ReplaceTarget{ByName: true}, "ru", heldOnly(10))
 	if err != nil {
 		t.Fatalf("make row: %v", err)
 	}
 	e.ByName = false
-	want, err := MakeMission("m", MissionData{}, e, Mission{}, 10, "ru", heldOnly(10))
+	want, err := MakeMission("m", MissionData{}, e, Mission{}, ReplaceTarget{Number: 10}, "ru", heldOnly(10))
 	if err != nil {
 		t.Fatalf("make mission: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestMakeRowKeyIsAValidRowKeyOfTheStem(t *testing.T) {
 	files := []string{MissionsFile, "10.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: "10.alm", Kind: MissionReplace, Number: 10, Map: "10.alm", byName: true}}}
 	e := entryOf(t, MapList(files, "m", d), "10.alm")
-	row, err := MakeRow("m", d, e, "en", heldOnly(10))
+	row, err := MakeMission("m", d, e, Mission{}, ReplaceTarget{ByName: true}, "en", heldOnly(10))
 	if err != nil || row.Key != "m10" {
 		t.Fatalf("key %q, %v", row.Key, err)
 	}

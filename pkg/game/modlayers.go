@@ -67,20 +67,14 @@ func (mw *mapWorld) toggleLayer(id sim.EntityID, layer mapload.ModItem) {
 	if member == nil {
 		return
 	}
-	member.Layers = slices.Clone(mw.activeLayers(id))
-	if i := slices.Index(member.Layers, layer.Code); i >= 0 {
-		member.Layers = slices.Delete(member.Layers, i, i+1)
-		return
-	}
-	if e, ok := mw.entity(id); !ok || e.ActorLoad.Source.Class != 0 {
+	worn := slices.Clone(mw.activeLayers(id))
+	e, ok := mw.entity(id)
+	mayWear := ok && e.ActorLoad.Source.Class == 0 && mw.wearAllows(data.ItemCode(layer.Code))
+	next, refusal := toggleWornLayer(worn, layer, mw.invParty.table, mayWear)
+	member.Layers = next
+	if refusal != "" {
 		mw.refuseLayer()
-		return
 	}
-	if !mw.wearAllows(data.ItemCode(layer.Code)) {
-		mw.refuseLayer()
-		return
-	}
-	member.Layers = wearLayer(member.Layers, layer, mw.invParty.table)
 }
 
 // refuseLayer posts the town's wear refusal on the map message line, so a
@@ -110,19 +104,16 @@ func (t *shopController) shopToggleLayer(i int) (ui.TownAction, bool) {
 	if member == nil {
 		return ui.TownAction{}, true
 	}
-	if j := slices.Index(member.Layers, layer.Code); j >= 0 {
-		member.Layers = slices.Delete(slices.Clone(member.Layers), j, j+1)
-		t.composeShopFaces()
+	removing := slices.Contains(member.Layers, layer.Code)
+	next, refusal := toggleWornLayer(member.Layers, layer, t.in.Table, !mapload.HasSourceActor(*member) && t.shopUsable(data.ItemCode(layer.Code)))
+	if refusal != "" {
+		return ui.TownAction{}, true
+	}
+	member.Layers = next
+	t.composeShopFaces()
+	if removing {
 		return ui.TownInfo("removed"), true
 	}
-	if mapload.HasSourceActor(*member) {
-		return ui.TownAction{}, true
-	}
-	if !t.shopUsable(data.ItemCode(layer.Code)) {
-		return ui.TownAction{}, true
-	}
-	member.Layers = wearLayer(member.Layers, layer, t.in.Table)
-	t.composeShopFaces()
 	return ui.TownInfo("worn"), true
 }
 
@@ -137,4 +128,22 @@ func wearLayer(worn []uint16, layer mapload.ModItem, t *mapload.Table) []uint16 
 		next = append(next, code)
 	}
 	return append(next, layer.Code)
+}
+
+// layerRefused is the refusal word of toggleWornLayer: the member may not wear
+// the layer. The caller decides whether to show it.
+const layerRefused = "layer.refused"
+
+// toggleWornLayer is the one builder of a layer toggle: the worn list with the
+// layer taken off when it is worn, else with it put on in place of the layer at
+// its anchor and depth. mayWear is the caller's answer for the member and the
+// wear rule; a refused wear returns the list unchanged and layerRefused.
+func toggleWornLayer(worn []uint16, layer mapload.ModItem, table *mapload.Table, mayWear bool) ([]uint16, string) {
+	if i := slices.Index(worn, layer.Code); i >= 0 {
+		return slices.Delete(slices.Clone(worn), i, i+1), ""
+	}
+	if !mayWear {
+		return worn, layerRefused
+	}
+	return wearLayer(worn, layer, table), ""
 }
