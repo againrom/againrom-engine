@@ -239,8 +239,11 @@ func TestReleaseFPSReadoutCompositionAndSAVLoad(t *testing.T) {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
 	out := os.Getenv("AGAINROM_FPS_READOUT_WITNESS_DIR")
+	if out == "" {
+		out = t.TempDir()
+	}
 	if !filepath.IsAbs(out) || !filepath.IsAbs(f.Archives.Root) {
-		t.Fatal("AGAINROM_FPS_READOUT_WITNESS_DIR must name an absolute output directory outside the install")
+		t.Fatal("FPS readout output must name an absolute output directory outside the install")
 	}
 	resolvedOut, err := editorPhysicalDirectory(out)
 	if err != nil {

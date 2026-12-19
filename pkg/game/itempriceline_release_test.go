@@ -417,8 +417,8 @@ func TestReleaseShopItemInformationHasNoPriceLine(t *testing.T) {
 		t.Fatalf("table cell 0: grid number %d, want the stored price %d drawn", view.Table[0].Price, table[0].ShopItem.Price)
 	}
 
-	// Taking a worn item off with a tap on the doll puts it in the pack, where
-	// the grid draws half of its price and its information states none.
+	// Double-clicking a worn item on the doll takes it into the pack, where the
+	// grid draws half of its price and its information states none.
 	var taken sim.ItemInstance
 	slot := 0
 	for n := 1; n <= sim.EquipSlots && slot == 0; n++ {
@@ -431,7 +431,11 @@ func TestReleaseShopItemInformationHasNoPriceLine(t *testing.T) {
 	if slot == 0 {
 		t.Fatal("no worn item with a positive price could be taken off")
 	}
-	click("doll", slot)
+	p, err = point("doll", slot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missionDollDoubleClick(t, app, p.X, p.Y)
 	stacks := s.shopPackStacks()
 	k := slices.IndexFunc(stacks, func(st sim.ItemStack) bool { return st.Code == taken.Code && st.Price == taken.Price })
 	if k < 0 {
