@@ -48,6 +48,46 @@ const (
 	NoticeFailure NoticeKind = 3
 )
 
+// noticeKindRow is what a notice kind sets for its behaviour, as
+// noticeStyleRow does for its paint: whether it is a dialogue page (counted
+// for the backdrop, owning the pointer, drawn with replies), whether it is the
+// terminal loss that holds its input gate, the actions Return, Escape and the
+// second button take, and the controls the headless driver names by word.
+type noticeKindRow struct {
+	dialogue, terminal bool
+	enter, escape      NoticeAction
+	second             NoticeAction
+	// controls are the headless words of the panel's buttons, by lower-case
+	// word; a panel with none is not driven by word. secondGated words the
+	// second button's word only while the layout leaves it enabled.
+	controls    []noticeControl
+	secondGated bool
+}
+
+// noticeControl is one word the headless driver names and the button it
+// presses: the second button when second is set, else the first.
+type noticeControl struct {
+	word   string
+	second bool
+}
+
+var noticeKinds = [...]noticeKindRow{
+	NoticeDialogue: {dialogue: true, enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
+	NoticeOutcome:  {enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
+	NoticeSuccess: {enter: NoticeVictory, escape: NoticeContinue, second: NoticeContinue,
+		controls: []noticeControl{{"victory", false}, {"continue", true}}},
+	NoticeFailure: {terminal: true, enter: NoticeExitMain, escape: NoticeExitMain, second: NoticeLoadGame, secondGated: true,
+		controls: []noticeControl{{"exit to main menu", false}, {"load game", true}}},
+}
+
+// row is the kind's row; an unknown kind behaves as the outcome surface.
+func (k NoticeKind) row() noticeKindRow {
+	if int(k) < len(noticeKinds) {
+		return noticeKinds[k]
+	}
+	return noticeKinds[NoticeOutcome]
+}
+
 // NoticeStyle is how a layout is painted. The zero value is the plain notice
 // every fixture and the outcome surfaces use; the dialogue style is the
 // original's dialogue panel.
@@ -813,7 +853,7 @@ type Dialogue struct {
 // and it is here — at the one place the state is written — rather than at the
 // driver, so every caller gets it.
 func (v *Viewer) SetDialogue(d Dialogue) {
-	if !v.noticeOpen || v.noticeKind != NoticeDialogue {
+	if !v.noticeOpen || !v.noticeKind.row().dialogue {
 		v.dialogueBackdrop.shows = 0
 	}
 	v.dialogueBackdrop.shows++
@@ -823,7 +863,7 @@ func (v *Viewer) SetDialogue(d Dialogue) {
 
 // PageDialogue updates an existing page without invoking show again.
 func (v *Viewer) PageDialogue(d Dialogue) {
-	if !v.noticeOpen || v.noticeKind != NoticeDialogue {
+	if !v.noticeOpen || !v.noticeKind.row().dialogue {
 		v.SetDialogue(d)
 		return
 	}
@@ -861,7 +901,7 @@ func (v *Viewer) SetDialogueReplyHeld(i int) {
 // NoticeReplyCount is how many reply rows the open dialogue page shows: 0
 // when it shows its one button.
 func (v *Viewer) NoticeReplyCount() int {
-	if v == nil || !v.NoticeOpen() || v.noticeKind != NoticeDialogue || v.help != nil {
+	if v == nil || !v.NoticeOpen() || !v.noticeKind.row().dialogue || v.help != nil {
 		return 0
 	}
 	return len(v.noticeLayout().ReplyRows)
@@ -920,8 +960,8 @@ func (v *Viewer) NoticeFaceWindow() image.Rectangle {
 // words, and it would make "a window's shape is decided when it opens" false
 // for exactly the paths that do not mention it.
 func (v *Viewer) SetNotice(s string, kind NoticeKind) {
-	if kind == NoticeDialogue {
-		if !v.noticeOpen || v.noticeKind != NoticeDialogue {
+	if kind.row().dialogue {
+		if !v.noticeOpen || !v.noticeKind.row().dialogue {
 			v.dialogueBackdrop.shows = 0
 		}
 		v.dialogueBackdrop.shows++
@@ -937,7 +977,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 	v.noticeFaceSerial++
 	v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit, v.noticeReplyHeld = nil, nil, 0, 0
 	v.noticePic = nil
-	if kind == NoticeFailure {
+	if kind.row().terminal {
 		v.noticeTerminal = true
 		v.refreshFailureLoad()
 	}
@@ -947,7 +987,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 // opens, not every paint or pointer event.
 func (v *Viewer) setFailureLoadCheck(check func() bool) {
 	v.failureLoadCheck = check
-	if v.noticeOpen && v.noticeKind == NoticeFailure {
+	if v.noticeOpen && v.noticeKind.row().terminal {
 		v.refreshFailureLoad()
 	}
 }
@@ -1026,7 +1066,7 @@ func (v *Viewer) noticeLayout() Dialog {
 		index = 0
 	}
 	l := v.noticeLayouts[index].WithPortrait(v.noticePortrait).WithFaceWindow(v.noticeFaceWindow)
-	if v.noticeKind == NoticeDialogue {
+	if v.noticeKind.row().dialogue {
 		state := v.noticeButtonState
 		state.Disabled = state.Disabled || l.ButtonState.Disabled
 		l = l.WithDialogueButtonState(state).WithDialogueBackdrop(v.dialogueBackdrop.policy)
@@ -1135,28 +1175,22 @@ func (v *Viewer) noticeButtonAt(x, y int) bool {
 // noticeDefaultAction is Return's action. The first success child is Victory;
 // every single-button notice keeps the ordinary advance action.
 func (v *Viewer) noticeDefaultAction() NoticeAction {
-	if v != nil && v.noticeKind == NoticeFailure {
-		return NoticeExitMain
+	if v == nil {
+		return NoticeAdvance
 	}
-	if v != nil && v.noticeKind == NoticeSuccess {
-		return NoticeVictory
-	}
-	return NoticeAdvance
+	return v.noticeKind.row().enter
 }
 
 // noticeEscapeAction is the success panel's direct Continue/close route.
 func (v *Viewer) noticeEscapeAction() NoticeAction {
-	if v != nil && v.noticeKind == NoticeFailure {
-		return NoticeExitMain
+	if v == nil {
+		return NoticeAdvance
 	}
-	if v != nil && v.noticeKind == NoticeSuccess {
-		return NoticeContinue
-	}
-	return NoticeAdvance
+	return v.noticeKind.row().escape
 }
 
 func (v *Viewer) noticeDialogueInside(x, y int) bool {
-	if !v.NoticeOpen() || v.noticeKind != NoticeDialogue {
+	if !v.NoticeOpen() || !v.noticeKind.row().dialogue {
 		return false
 	}
 	_, at, scale, ok := v.noticePresent()
@@ -1174,10 +1208,7 @@ func (v *Viewer) noticeActionAt(x, y int) (NoticeAction, bool) {
 	case noticePrimaryButton:
 		return v.noticeDefaultAction(), true
 	case noticeSecondButton:
-		if v.noticeKind == NoticeFailure {
-			return NoticeLoadGame, true
-		}
-		return NoticeContinue, true
+		return v.noticeKind.row().second, true
 	}
 	return NoticeAdvance, false
 }

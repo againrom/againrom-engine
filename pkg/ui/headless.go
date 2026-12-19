@@ -815,25 +815,20 @@ func (a *App) HeadlessActivate(target string) error {
 		return a.headlessMenuButton(target)
 	}
 	if a.flow.screen == ScreenMap {
-		if a.flow.noticeOpen() && (a.flow.viewer.noticeKind == NoticeFailure || a.flow.viewer.noticeKind == NoticeSuccess) && !strings.EqualFold(target, "notice") {
+		if a.flow.noticeOpen() && len(a.flow.viewer.noticeKind.row().controls) > 0 && !strings.EqualFold(target, "notice") {
 			v := a.flow.viewer
 			l := v.noticeLayout()
+			row := v.noticeKind.row()
 			var button image.Rectangle
-			if v.noticeKind == NoticeSuccess {
-				switch strings.ToLower(target) {
-				case "victory":
-					button = l.Button
-				case "continue":
-					button = l.SecondaryButton
+			for _, c := range row.controls {
+				if strings.ToLower(target) != c.word {
+					continue
 				}
-			} else {
-				switch strings.ToLower(target) {
-				case "exit to main menu":
+				switch {
+				case !c.second:
 					button = l.Button
-				case "load game":
-					if !l.SecondaryDisabled {
-						button = l.SecondaryButton
-					}
+				case !row.secondGated || !l.SecondaryDisabled:
+					button = l.SecondaryButton
 				}
 			}
 			if button.Empty() {

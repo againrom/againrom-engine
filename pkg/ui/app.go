@@ -1160,7 +1160,7 @@ func (a *App) currentDialoguePointerOwner() (dialoguePointerOwner, bool) {
 		return a.townDialoguePointerOwner(picture), open
 	case ScreenMap:
 		v := a.flow.viewer
-		if v != nil && v.NoticeOpen() && v.noticeKind == NoticeDialogue {
+		if v != nil && v.NoticeOpen() && v.noticeKind.row().dialogue {
 			_, _, _, visible := v.noticePresent()
 			return dialoguePointerOwner{surface: ScreenMap, viewer: v, revision: uint64(v.noticeSerial)}, visible
 		}
@@ -1626,7 +1626,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 				}
 			}
 			mouseAction, mouseAdvance := a.flow.viewer.noticeActionAt(in.CursorX, in.CursorY)
-			dialogue := a.flow.viewer.noticeKind == NoticeDialogue
+			dialogue := a.flow.viewer.noticeKind.row().dialogue
 			if dialogue {
 				owner, _ := a.currentDialoguePointerOwner()
 				mouseAdvance = a.stepDialoguePointer(in, owner, a.flow.viewer.noticeDialogueInside(in.CursorX, in.CursorY))
