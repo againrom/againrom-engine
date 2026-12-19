@@ -61,8 +61,8 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 		{"shop mission zero", "[[shop]]\ntown = 1\nchapter = 30\nmission = 0\n", "data/towns.toml:4: mission"},
 		{"inn floor and stages", "[[inn]]\ntopic = 7\nnpc = 520\nfrom = 20\nstages = [31]\n", "states both stages and from"},
 		{"shop row twice", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\n[[shop]]\ntown = 1\nfrom = 30\nmission = 31\n",
-			"data/towns.toml:5: shop row town 1 chapter 30 mission 31 is named again; its first table is at line 1"},
-		{"unknown table", "[[gate]]\ntown = 1\n", `unknown table "gate" (this file holds [[town]], [[tavern]], [[shop]], [[school]] and [[inn]])`},
+			"data/towns.toml:5: town 1 chapter 30 mission 31 is named again; its first table is at line 1"},
+		{"unknown table", "[[gate]]\ntown = 1\n", `unknown table "gate" (this file holds [[town]], [[tavern]], [[shop]], [[school]], [[inn]])`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if _, _, err := ParseTowns("m", TownsFile, []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {

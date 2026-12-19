@@ -168,11 +168,11 @@ func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, st
 			}
 		}
 		if m.err != nil {
-			return MissionData{}, warnings, fmt.Errorf("mod %q: %w", m.Mod, m.err)
+			return MissionData{}, warnings, WithWords(fmt.Errorf("mod %q: %w", m.Mod, m.err), m.err)
 		}
 		for _, other := range kept {
 			if other.Mod == m.Mod && other.Number == m.Number {
-				return MissionData{}, warnings, Source{Mod: m.Mod, File: m.File}.Errorf(
+				return MissionData{}, warnings, refuseSource(Source{Mod: m.Mod, File: m.File}, "mapdup",
 					"%s is a map of mission %d too; keep one of the two files", other.File, m.Number)
 			}
 		}
@@ -182,10 +182,10 @@ func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, st
 			}
 			at := Source{Mod: row.Mod, File: row.File, Line: row.Line}
 			if row.Kind == MissionReplace && !row.Off {
-				return MissionData{}, warnings, at.Errorf("mission %d is replaced with %s here, and %s replaces it by its name; name %s as the map or remove one of them",
-					m.Number, row.Map, m.File, m.File)
+				return MissionData{}, warnings, refuseSource(at, "replacedhere", "mission %d is replaced with %s here, and %s replaces it by its name; name %[3]s as the map or remove one of them",
+					m.Number, row.Map, m.File)
 			}
-			return MissionData{}, warnings, at.Errorf("mission %d is declared here, and %s replaces it by its name; remove one of them", m.Number, m.File)
+			return MissionData{}, warnings, refuseSource(at, "declaredhere", "mission %d is declared here, and %s replaces it by its name; remove one of them", m.Number, m.File)
 		}
 		kept = append(kept, m)
 	}

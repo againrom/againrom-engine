@@ -409,7 +409,7 @@ func (d MissionData) checkChains() error {
 		}
 		for _, first := range d.Missions[:i] {
 			if !first.Campaign() && first.After == m.After && first.Heroes().Overlaps(m.Heroes()) {
-				return at(m).Errorf("mod %q already plays a mission after mission %d%s (mission %d, %s:%d); one mission follows one win",
+				return refuseSource(at(m), "chainmulti", "mod %q already plays a mission after mission %d%s (mission %d, %s:%d); one mission follows one win",
 					first.Mod, m.After, forHeroes(first.Heroes()&m.Heroes()), first.Number, first.File, first.Line)
 			}
 		}
@@ -420,7 +420,7 @@ func (d MissionData) checkChains() error {
 		}
 		hero := func(m Mission) bool { return slices.ContainsFunc(m.Party, func(g GuestMember) bool { return g.Hero }) }
 		if prev, ok := d.ByNumber(m.After); ok && hero(m) && !hero(prev) {
-			return Source{Mod: m.Mod, File: m.File, Line: m.PartyLine}.Errorf("mission %d names the hero, and mission %d before it in the chain does not; the hero enters a chain at its first link",
+			return refuseSource(Source{Mod: m.Mod, File: m.File, Line: m.PartyLine}, "chainhero", "mission %d names the hero, and mission %d before it in the chain does not; the hero enters a chain at its first link",
 				m.Number, prev.Number)
 		}
 		seen := []int{m.Number}
@@ -430,7 +430,7 @@ func (d MissionData) checkChains() error {
 				break
 			}
 			if slices.Contains(seen, prev.Number) {
-				return at(m).Errorf("mission %d is in a cycle of guest missions (%s); a chain starts after a campaign mission",
+				return refuseSource(at(m), "chaincycle", "mission %d is in a cycle of guest missions (%s); a chain starts after a campaign mission",
 					m.Number, cycleText(append(seen, prev.Number)))
 			}
 			seen = append(seen, prev.Number)
@@ -469,12 +469,12 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 	if err != nil {
 		return MissionData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return MissionData{}, bad(p.line, "%s is outside a [[mission]] table", p.key)
+		return MissionData{}, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[mission]]")
 	}
 	var out MissionData
 	type afterAt struct {
@@ -484,7 +484,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 	keys, numbers, afters := map[string]int{}, map[int]int{}, map[int][]afterAt{}
 	for _, t := range tables[1:] {
 		if t.name != "mission" || !t.array {
-			return MissionData{}, bad(t.line, "unknown table %q (this file holds [[mission]])", t.name)
+			return MissionData{}, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[mission]]")
 		}
 		m := Mission{Mod: id, File: file, Line: t.line, Kind: MissionGuest, Carry: CarryJoin, language: lang}
 		have := map[string]bool{}
@@ -492,17 +492,17 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			have[p.key] = true
 			number := func(dst *int, lo, hi int64) error {
 				if p.val.kind != tomlInt {
-					return bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+					return bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 				}
 				if p.val.num < lo || p.val.num > hi {
-					return bad(p.line, "%s is %d; use %d to %d", p.key, p.val.num, lo, hi)
+					return bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, lo, hi)
 				}
 				*dst = int(p.val.num)
 				return nil
 			}
 			str := func() (string, error) {
 				if p.val.kind != tomlString {
-					return "", bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+					return "", bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 				}
 				return p.val.str, nil
 			}
@@ -521,7 +521,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 				v, ok := look(k)
 				if !ok {
-					return bad(p.line, "%s names text key %q, which %s and %s do not hold", p.key, k, StringsFile(lang), StringsFile(locale.Fallback))
+					return bad(p.line, "textkey", "%s names text key %q, which %s and %s do not hold", p.key, k, StringsFile(lang), StringsFile(locale.Fallback))
 				}
 				*dst, *key = v, k
 				return nil
@@ -530,11 +530,11 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			switch p.key {
 			case "kind":
 				if m.Kind, err = str(); err == nil && m.Kind != MissionGuest && !m.Campaign() {
-					err = bad(p.line, "kind is %q; use %q or %q or %q", m.Kind, MissionGuest, MissionReplace, MissionCampaign)
+					err = bad(p.line, "choice", "%s is %q; use %s", "kind", m.Kind, strings.Join([]string{MissionGuest, MissionReplace, MissionCampaign}, ", "))
 				}
 			case "key":
 				if m.Key, err = str(); err == nil && !itemKeyPattern.MatchString(m.Key) {
-					err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", m.Key)
+					err = bad(p.line, "badkey", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", m.Key)
 				}
 			case "number":
 				err = number(&m.Number, 1, maxMissionNumber)
@@ -568,28 +568,28 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 			case "report":
 				if m.Report, err = str(); err == nil && !ValidDialogueName(m.Report) {
-					err = bad(p.line, "report %q is no dialogue name: use lower-case letters, digits and '_'", m.Report)
+					err = bad(p.line, "reportname", "report %q is no dialogue name: use lower-case letters, digits and '_'", m.Report)
 				}
 				m.ReportLine = p.line
 			case "report-place":
 				if m.ReportPlace, err = str(); err == nil && !slices.Contains(ReportPlaces, m.ReportPlace) {
-					err = bad(p.line, "report-place is %q; use %q", m.ReportPlace, strings.Join(ReportPlaces, `" or "`))
+					err = bad(p.line, "choice", "%s is %q; use %s", "report-place", m.ReportPlace, strings.Join(ReportPlaces, ", "))
 				}
 			case "passage":
 				if m.Passage, err = str(); err == nil && !slices.Contains(Passages, m.Passage) {
-					err = bad(p.line, "passage is %q; use \"%s\"", m.Passage, strings.Join(Passages, `" or "`))
+					err = bad(p.line, "choice", "%s is %q; use %s", "passage", m.Passage, strings.Join(Passages, ", "))
 				}
 			case "route_color":
 				if m.RouteColor, err = str(); err == nil {
 					if _, ok := RouteColorNamed(m.RouteColor); !ok {
-						err = bad(p.line, "route_color is %q; use \"%s\"", m.RouteColor, strings.Join(RouteColorNames(), `" or "`))
+						err = bad(p.line, "choice", "%s is %q; use %s", "route_color", m.RouteColor, strings.Join(RouteColorNames(), ", "))
 					}
 				}
 			case "map-point":
 				var mp town.MapPoint
 				if mp, err = townMapPoint(file, p); err == nil {
 					if cerr := mp.Check(); cerr != nil {
-						err = bad(p.line, "map-point %v", cerr)
+						err = bad(p.line, "field", "%s: %v", "map-point", cerr)
 					}
 					m.MapPoint = &mp
 				}
@@ -599,7 +599,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				err = text(&m.Brief, &m.BriefKey)
 			case "carry":
 				if m.Carry, err = str(); err == nil && m.Carry != CarryJoin {
-					err = bad(p.line, "carry is %q; only %q is supported (the guest joins through the next town's grant)", m.Carry, CarryJoin)
+					err = bad(p.line, "choice", "%s is %q; use %s", "carry", m.Carry, CarryJoin)
 				}
 			case "party":
 				m.PartyLine = p.line
@@ -620,7 +620,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 						sex = word
 					}
 					if _, perr := herokind.Parse(class, sex); perr != nil {
-						err = bad(p.line, "%v", perr)
+						err = bad(p.line, "field", "%s: %v", p.key, perr)
 					}
 					m.Class, m.Sex = class, sex
 				}
@@ -629,13 +629,13 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				m.Adjust, err = parseAdjust(file, p)
 			case OffField:
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
 				} else if !p.val.flag {
-					err = bad(p.line, "off = false switches nothing; leave the key out")
+					err = bad(p.line, "offfalse", "off = false switches nothing; leave the key out")
 				}
 				m.Off, m.OffLine = true, p.line
 			default:
-				err = bad(p.line, "unknown key %q in [[mission]]", p.key)
+				err = bad(p.line, "unknownkey", "unknown key %q in [[%s]]", p.key, "mission")
 			}
 			if err != nil {
 				return MissionData{}, err
@@ -644,14 +644,14 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		if m.Off {
 			for _, p := range t.pairs {
 				if p.key != OffField && p.key != "number" && p.key != "kind" {
-					return MissionData{}, bad(p.line, "[[mission]] switches mission %d off and sets %s; an off table holds number and off", m.Number, p.key)
+					return MissionData{}, bad(p.line, "missionoffkey", "[[mission]] switches mission %d off and sets %s; an off table holds number and off", m.Number, p.key)
 				}
 			}
 			if !have["number"] {
-				return MissionData{}, bad(t.line, "[[mission]] has no number")
+				return MissionData{}, bad(t.line, "nofield", "[[%s]] has no %s", "mission", "number")
 			}
 			if first, dup := numbers[m.Number]; dup {
-				return MissionData{}, bad(t.line, "mission number %d is already used at line %d", m.Number, first)
+				return MissionData{}, bad(t.line, "dupnumber", "mission number %d is already used at line %d", m.Number, first)
 			}
 			numbers[m.Number] = t.line
 			m.Carry = ""
@@ -659,10 +659,10 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			continue
 		}
 		if have["report-place"] && m.Report == "" {
-			return MissionData{}, bad(t.line, "report-place requires report")
+			return MissionData{}, bad(t.line, "needs", "%s needs %s", "report-place", "report")
 		}
 		if m.Report != "" && !have["map"] {
-			return MissionData{}, bad(m.ReportLine, "report names a dialogue of the mission's map folder; the row names no map")
+			return MissionData{}, bad(m.ReportLine, "reportnomap", "report names a dialogue of the mission's map folder; the row names no map")
 		}
 		need := []string{"key", "number", "map", "after"}
 		if m.Campaign() {
@@ -672,31 +672,31 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			}
 			for _, p := range t.pairs {
 				if p.key == "class" || p.key == "sex" {
-					return MissionData{}, bad(p.line, "%s belongs to a guest mission; a replacing mission plays for every starting hero", p.key)
+					return MissionData{}, bad(p.line, "replaceguest", "%s belongs to a guest mission; a replacing mission plays for every starting hero", p.key)
 				}
 				if p.key == "after" {
-					return MissionData{}, bad(p.line, "%s belongs to a guest mission; a replacing mission takes the campaign's", p.key)
+					return MissionData{}, bad(p.line, "replaceafter", "%s belongs to a guest mission; a replacing mission takes the campaign's", p.key)
 				}
 			}
 			if m.Guest == 0 {
 				if have["chapter"] || have["carry"] {
-					return MissionData{}, bad(t.line, "chapter and carry require guest")
+					return MissionData{}, bad(t.line, "chaptercarry", "chapter and carry require guest")
 				}
 				m.Carry = ""
 			}
 			if m.MainParty && m.GuestParty() || m.Guest != 0 && len(m.Party) != 0 || have["guest"] && have["party"] {
-				return MissionData{}, bad(t.line, "choose party = main, guest with chapter, or a party array")
+				return MissionData{}, bad(t.line, "partychoice", "choose party = main, guest with chapter, or a party array")
 			}
 			if !m.GuestParty() && have["gold"] {
-				return MissionData{}, bad(t.line, "gold belongs to a guest mission party")
+				return MissionData{}, bad(t.line, "goldparty", "gold belongs to a guest mission party")
 			}
 		} else if have["party"] {
 			for _, p := range t.pairs {
 				if m.MainParty && (slices.Contains(guestFormOnly, p.key) || p.key == "gold") {
-					return MissionData{}, bad(p.line, "%s belongs to a guest party; party = main plays the main party with its own purse", p.key)
+					return MissionData{}, bad(p.line, "mainpartykey", "%s belongs to a guest party; party = main plays the main party with its own purse", p.key)
 				}
 				if slices.Contains(guestFormOnly, p.key) {
-					return MissionData{}, bad(p.line, "%s belongs to the guest form; a mission with a party names its members in party", p.key)
+					return MissionData{}, bad(p.line, "partyformkey", "%s belongs to the guest form; a mission with a party names its members in party", p.key)
 				}
 			}
 			m.Carry = ""
@@ -704,25 +704,25 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			// A row after a win that names no player plays the main party.
 			for _, p := range t.pairs {
 				if slices.Contains(guestFormOnly, p.key) || p.key == "gold" {
-					return MissionData{}, bad(p.line, "%s belongs to a guest party; a row without party plays the main party with its own purse", p.key)
+					return MissionData{}, bad(p.line, "nopartykey", "%s belongs to a guest party; a row without party plays the main party with its own purse", p.key)
 				}
 			}
 			m.MainParty, m.Carry = true, ""
 		}
 		if !m.Campaign() && (m.AutoGetMission != nil || m.Payment != nil) {
-			return MissionData{}, bad(t.line, "AutoGetMission and Payment require kind = campaign or replace")
+			return MissionData{}, bad(t.line, "autoneeds", "AutoGetMission and Payment require kind = campaign or replace")
 		}
 		for _, k := range need {
 			if !have[k] {
-				return MissionData{}, bad(t.line, "[[mission]] has no %s", k)
+				return MissionData{}, bad(t.line, "nofield", "[[%s]] has no %s", "mission", k)
 			}
 		}
 		if first, dup := keys[m.Key]; dup {
-			return MissionData{}, bad(t.line, "mission key %q is already used at line %d", m.Key, first)
+			return MissionData{}, bad(t.line, "dupkey", "mission key %q is already used at line %d", m.Key, first)
 		}
 		keys[m.Key] = t.line
 		if first, dup := numbers[m.Number]; dup {
-			return MissionData{}, bad(t.line, "mission number %d is already used at line %d", m.Number, first)
+			return MissionData{}, bad(t.line, "dupnumber", "mission number %d is already used at line %d", m.Number, first)
 		}
 		numbers[m.Number] = t.line
 		if m.Campaign() {
@@ -731,12 +731,12 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		}
 		for _, first := range afters[m.After] {
 			if shared := first.heroes & m.Heroes(); shared != 0 {
-				return MissionData{}, bad(t.line, "a mission already plays after mission %d%s at line %d", m.After, forHeroes(shared), first.line)
+				return MissionData{}, bad(t.line, "afterdup", "a mission already plays after mission %d%s at line %d", m.After, forHeroes(shared), first.line)
 			}
 		}
 		afters[m.After] = append(afters[m.After], afterAt{t.line, m.Heroes()})
 		if m.Number == m.After {
-			return MissionData{}, bad(t.line, "mission %d cannot play after itself", m.Number)
+			return MissionData{}, bad(t.line, "afterself", "mission %d cannot play after itself", m.Number)
 		}
 		out.Missions = append(out.Missions, m)
 	}
@@ -770,24 +770,24 @@ func partyKeys(p tomlPair) (keys []string, ok bool) {
 // members, as the array of tables names them. The party builder is the
 // same one for every form.
 func (m *Mission) setPartyKeys(file string, p tomlPair, keys []string) error {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	if len(keys) > MaxGuestParty {
-		return bad("party has %d members; a guest party has 1 to %d", len(keys), MaxGuestParty)
+		return bad("partysize", "party has %d members; a guest party has 1 to %d", len(keys), MaxGuestParty)
 	}
 	for i, k := range keys {
 		if k == "" {
-			return bad("party member %d: character is empty", i+1)
+			return bad("memberempty", "party member %d: character is empty", i+1)
 		}
 		if k == PartyMain {
-			return bad("party member %d: %q is the whole main party and stands alone as party = %q", i+1, k, k)
+			return bad("partywhole", "party member %d: %q is the whole main party and stands alone as party = %[2]q", i+1, k)
 		}
 		if slices.Contains(keys[:i], k) {
 			if k == PartyHero {
-				return bad("party names the hero twice")
+				return bad("partyherotwice", "party names the hero twice")
 			}
-			return bad("party names character %q twice", k)
+			return bad("partychartwice", "party names character %q twice", k)
 		}
 	}
 	for _, k := range keys {
@@ -803,19 +803,19 @@ func (m *Mission) setPartyKeys(file string, p tomlPair, keys []string) error {
 // parseGuestParty reads party, an array of inline tables with the keys
 // character or hero, level, weapon, shield, armour, skills and spells.
 func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	if p.val.kind != tomlArray {
-		return nil, bad("party must be an array of { character = ... } tables, not %s", p.val.kind)
+		return nil, bad("partyarray", "party must be an array of { character = ... } tables, not %s", p.val.kind)
 	}
 	if n := len(p.val.list); n == 0 || n > MaxGuestParty {
-		return nil, bad("party has %d members; a guest party has 1 to %d", n, MaxGuestParty)
+		return nil, bad("partysize", "party has %d members; a guest party has 1 to %d", n, MaxGuestParty)
 	}
 	var out []GuestMember
 	for i, v := range p.val.list {
 		if v.kind != tomlInline {
-			return nil, bad("party member %d is %s; write { character = \"...\" }", i+1, v.kind)
+			return nil, bad("membertable", "party member %d is %s; write { character = \"...\" }", i+1, v.kind)
 		}
 		var g GuestMember
 		has := map[string]bool{}
@@ -823,7 +823,7 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 			has[f.key] = true
 			str := func() (string, error) {
 				if f.val.kind != tomlString {
-					return "", bad("party member %d: %s must be a string, not %s", i+1, f.key, f.val.kind)
+					return "", bad("membermuststr", "party member %d: %s must be a string, not %s", i+1, f.key, f.val.kind)
 				}
 				return f.val.str, nil
 			}
@@ -831,26 +831,26 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 			switch f.key {
 			case "character":
 				if g.Character, err = str(); err == nil && g.Character == "" {
-					err = bad("party member %d: character is empty", i+1)
+					err = bad("memberempty", "party member %d: character is empty", i+1)
 				}
 			case "level":
 				switch {
 				case f.val.kind != tomlInt:
-					err = bad("party member %d: level must be an integer, not %s", i+1, f.val.kind)
+					err = bad("memberlevelint", "party member %d: level must be an integer, not %s", i+1, f.val.kind)
 				case f.val.num < 1 || f.val.num > MaxGuestLevel:
-					err = bad("party member %d: level is %d; use 1 to %d", i+1, f.val.num, MaxGuestLevel)
+					err = bad("memberlevel", "party member %d: level is %d; use 1 to %d", i+1, f.val.num, MaxGuestLevel)
 				default:
 					g.Level = int(f.val.num)
 				}
 			case "hero":
 				if f.val.kind != tomlBool || !f.val.flag {
-					err = bad("party member %d: hero must be true; a member that is not the hero names a character", i+1)
+					err = bad("memberhero", "party member %d: hero must be true; a member that is not the hero names a character", i+1)
 				}
 				g.Hero = true
 			default:
 				if gear, gerr := readGear(&g.RowGear, f.key, f.val); gear {
 					if gerr != nil {
-						err = bad("party member %d: %v", i+1, gerr)
+						err = bad("memberfield", "party member %d: %v", i+1, gerr)
 					}
 					break
 				}
@@ -860,11 +860,11 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 					for _, r := range GuestRows {
 						keys += ", " + r.Key
 					}
-					err = bad("party member %d: unknown key %q (%s)", i+1, f.key, keys)
+					err = bad("memberunknown", "party member %d: unknown key %q (%s)", i+1, f.key, keys)
 					break
 				}
 				if !row.Valid(f.val) {
-					err = bad("party member %d: %s must be %s (%s); leave the key out to keep the member's own", i+1, row.Key, row.Want, row.Hint)
+					err = bad("memberwant", "party member %d: %s must be %s (%s); leave the key out to keep the member's own", i+1, row.Key, row.Want, row.Hint)
 				}
 				row.Set(&g, f.val.str)
 			}
@@ -875,17 +875,17 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 		if g.Hero {
 			for _, key := range append([]string{"character", "level"}, GearKeys...) {
 				if has[key] {
-					return nil, bad("party member %d is the hero and takes no %s; the hero comes as he stands", i+1, key)
+					return nil, bad("memberherokey", "party member %d is the hero and takes no %s; the hero comes as he stands", i+1, key)
 				}
 			}
 		} else if !has["character"] {
-			return nil, bad("party member %d has no character", i+1)
+			return nil, bad("membernochar", "party member %d has no character", i+1)
 		}
 		if slices.ContainsFunc(out, func(o GuestMember) bool { return o.ID() == g.ID() && o.Hero == g.Hero }) {
 			if g.Hero {
-				return nil, bad("party names the hero twice")
+				return nil, bad("partyherotwice", "party names the hero twice")
 			}
-			return nil, bad("party names character %q twice", g.Character)
+			return nil, bad("partychartwice", "party names character %q twice", g.Character)
 		}
 		out = append(out, g)
 	}
@@ -898,13 +898,10 @@ func missionPath(p, lang string) string { return strings.ReplaceAll(p, langToken
 // Every file stays inside the folder; a refusal names the file and the line
 // of the declaration.
 func (m *Mission) ReadFiles(dir string) error {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: m.File, Line: m.Line, Msg: fmt.Sprintf(format, args...)}
-	}
 	if m.Map != "" {
 		b, _, err := MissionMap.ReadIn(dir, m.Map)
 		if err != nil {
-			return WithWords(bad("map: %v", err), err)
+			return atRow(m.File, m.Line, WithWords(fmt.Errorf("map: %v", err), err))
 		}
 		m.MapBytes = b
 		if m.DialogueFiles, err = m.readDialogues(dir); err != nil {
@@ -922,7 +919,7 @@ func (m *Mission) ReadFiles(dir string) error {
 	layer, err := m.ReadPageLayer(PageMod, dir, m.language)
 	m.TextFiles, m.OtherLanguageTexts = layer.Files, layer.Other
 	if err != nil {
-		return WithWords(bad("texts: %v", err), err)
+		return atRow(m.File, m.Line, WithWords(fmt.Errorf("texts: %v", err), err))
 	}
 	return nil
 }
@@ -948,7 +945,7 @@ type PageRef struct {
 func DialoguePages(folder string, files map[string][]byte, ref PageRef) ([]DialogueNode, error) {
 	b, ok := files[ref.Name]
 	if !ok {
-		return nil, &ItemFileError{File: ref.File, Line: ref.Line, Msg: fmt.Sprintf("%s names dialogue %q, which %s does not hold", ref.Key, ref.Name, folder)}
+		return nil, badAt(ref.File, ref.Line, "nodialogue", "%s names dialogue %q, which %s does not hold", ref.Key, ref.Name, folder)
 	}
 	d, err := ParseDialogue(folder+"/"+ref.Name+".toml", b)
 	if err != nil {
@@ -1001,7 +998,7 @@ func DialogueFolder(dir, folder string, drafts map[string][]byte, under, file st
 		files = DialogueFiles(names, MaxFileBytes, func(e string) ([]byte, bool) {
 			b, _, err := t.ReadInside(folder + "/" + e)
 			if err != nil {
-				readErr = WithWords(&ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}, err)
+				readErr = atRow(file, line, WithWords(fmt.Errorf("dialogues: %v", err), err))
 				return nil, false
 			}
 			return b, true
@@ -1073,7 +1070,7 @@ func (m Mission) ReadTexts(dir, lang string) (files map[string][]byte, other map
 	otherLang := locale.Other(lang)
 	inside, held, err := m.mapTexts(dir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", m.Map, err)
+		return nil, nil, inFile(m.Map, err)
 	}
 	record := insidePages{held: held, own: [2]map[string][]byte{{}, {}}, other: map[string][]byte{}}
 	for name, b := range inside {
@@ -1162,13 +1159,13 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 				if otherLanguage {
 					continue
 				}
-				return fmt.Errorf("the map's texts record holds %s, which is not a mission text file name (a-z, 0-9 and '_', then .txt)", name)
+				return refuseWords("textname", "the map's texts record holds %s, which is not a mission text file name (a-z, 0-9 and '_', then .txt)", name)
 			}
 			if _, exists := files[name]; exists {
 				continue
 			}
 			if len(files) >= MaxMissionTexts {
-				return fmt.Errorf("at most %d files", MaxMissionTexts)
+				return refuseWords("textsmax", "at most %d files", MaxMissionTexts)
 			}
 			files[name] = pages[name]
 			if otherLanguage {
@@ -1201,7 +1198,7 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 			if otherLanguage || folder != declared && folder != fallback {
 				return nil
 			}
-			return fmt.Errorf("texts %q is not a path inside its folder", folder)
+			return refuseWords("textspath", "texts %q is not a path inside its folder", folder)
 		}
 		entries, err := t.ReadDir(folder)
 		if os.IsNotExist(err) {
@@ -1219,13 +1216,13 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 				if folder == fallback || otherLanguage {
 					continue
 				}
-				return fmt.Errorf("%s is not a mission text file name (a-z, 0-9 and '_', then .txt)", filepath.Join(dir, filepath.FromSlash(folder), e.Name()))
+				return refuseWords("textname", "%s is not a mission text file name (a-z, 0-9 and '_', then .txt)", filepath.Join(dir, filepath.FromSlash(folder), e.Name()))
 			}
 			if _, exists := files[e.Name()]; exists {
 				continue
 			}
 			if len(files) >= MaxMissionTexts {
-				return fmt.Errorf("at most %d files", MaxMissionTexts)
+				return refuseWords("textsmax", "at most %d files", MaxMissionTexts)
 			}
 			b, _, err := t.ReadInside(folder + "/" + e.Name())
 			if err != nil {
@@ -1252,7 +1249,8 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 		}
 	}
 	if !found {
-		return nil, nil, fmt.Errorf("no such folder %s: %w", filepath.Join(dir, filepath.FromSlash(folders[len(folders)-1])), os.ErrNotExist)
+		folder := filepath.Join(dir, filepath.FromSlash(folders[len(folders)-1]))
+		return nil, nil, Refuse(whyID("nofolder"), fmt.Errorf("no such folder %s: %w", folder, os.ErrNotExist), folder)
 	}
 	return files, other, nil
 }

@@ -59,7 +59,7 @@ func TestParseMissionsReadsAMission(t *testing.T) {
 
 func TestParseMissionsRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"outside", "key = \"a\"\n", "data/missions.toml:1: key is outside a [[mission]] table"},
+		{"outside", "key = \"a\"\n", "data/missions.toml:1: key is outside a table (this file holds [[mission]])"},
 		{"unknown table", "[[join]]\n", `data/missions.toml:1: unknown table "join"`},
 		{"unknown key", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nwhen = 1", 1), `data/missions.toml:13: unknown key "when"`},
 		{"zero number", strings.Replace(goodMission, "number   = 25", "number   = 0", 1), "data/missions.toml:4: number is 0; use 1 to 65535"},
@@ -67,7 +67,7 @@ func TestParseMissionsRefusalsNameFileAndLine(t *testing.T) {
 		{"outside path", strings.Replace(goodMission, `"mission/{lang}/map.alm"`, `"../map.alm"`, 1), `data/missions.toml:5: map "../map.alm" is not a path inside the mod folder`},
 		{"absolute path", strings.Replace(goodMission, `"mission/{lang}/map.alm"`, `"/map.alm"`, 1), `data/missions.toml:5: map "/map.alm" is not a path inside the mod folder`},
 		{"text key", strings.Replace(goodMission, `title    = "t"`, `title    = "x"`, 1), `data/missions.toml:7: title names text key "x"`},
-		{"carry", strings.Replace(goodMission, `"join"`, `"gold"`, 1), `data/missions.toml:13: carry is "gold"; only "join" is supported`},
+		{"carry", strings.Replace(goodMission, `"join"`, `"gold"`, 1), `data/missions.toml:13: carry is "gold"; use join`},
 		{"chapter without guest", strings.Replace(goodMission, "guest    = 22\n", "", 1), "data/missions.toml:10: chapter belongs to a guest party; a row without party plays the main party"},
 		{"adjust key", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ character = \"npc23\", luck = 5 }]", 1), `data/missions.toml:13: adjust entry 1: unknown key "luck"`},
 		{"adjust value", strings.Replace(goodMission, "gold     = 50", "gold     = 50\nadjust = [{ hero = true, body = 101 }]", 1), `data/missions.toml:13: adjust entry 1: body is 101; set 1 to 100`},

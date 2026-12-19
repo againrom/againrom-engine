@@ -197,7 +197,7 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 				return WithWords(&ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q: %v", t.Entry.Picture, err)}, err)
 			}
 			if _, err := png.Decode(bytes.NewReader(data)); err != nil {
-				return &ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q is not a PNG: %v", t.Entry.Picture, err)}
+				return badAt(rel, t.LineOf("picture"), "notpng", "picture %q is not a PNG: %v", t.Entry.Picture, err)
 			}
 			t.PictureFile = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir}
 			t.Entry.Picture = ModDescriptionName(r.Mod, path)
@@ -234,7 +234,7 @@ func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) er
 		if row.MissionKey != "" {
 			m, ok := d.Missions.Find(r.Mod, row.MissionKey)
 			if !ok {
-				return &ItemFileError{File: rel, Line: line("mission"), Msg: fmt.Sprintf("mission %q is not the key of a mission row of mod %q", row.MissionKey, r.Mod)}
+				return badAt(rel, line("mission"), "missionrow", "mission %q is not the key of a mission row of mod %q", row.MissionKey, r.Mod)
 			}
 			row.Topic, row.Kind = m.Number, town.OfferMission
 		}

@@ -198,16 +198,16 @@ func TestTownsReadOfferRowsOfBothTables(t *testing.T) {
 // A refusal names the file and the line.
 func TestTownsRefuseBrokenTables(t *testing.T) {
 	for _, c := range []struct{ src, want string }{
-		{"id = 1\n", "data/towns.toml:1: id is outside a [[town]] table"},
+		{"id = 1\n", "data/towns.toml:1: id is outside a table (this file holds [[town]]"},
 		{"[[city]]\nid = 1\n", `data/towns.toml:1: unknown table "city"`},
 		{"[[town]]\nname = \"A\"\n", "data/towns.toml:1: [[town]] has no id"},
 		{"[[town]]\nid = 1\n", "data/towns.toml:1: [[town]] 1 changes nothing"},
-		{"[[town]]\nid = 0\nname = \"A\"\n", "data/towns.toml:2: id is 0, outside 1.."},
+		{"[[town]]\nid = 0\nname = \"A\"\n", "data/towns.toml:2: id is 0; use 1 to"},
 		{"[[town]]\nid = 1\ncolour = 3\n", `data/towns.toml:3: unknown key "colour" in [[town]]`},
 		{"[[town]]\nid = 1\nname = 3\n", "data/towns.toml:3: name must be a string"},
-		{"[[town]]\nid = 1\noff = true\nname = \"A\"\n", "data/towns.toml:1: [[town]] 1 switches the town off and sets other keys"},
+		{"[[town]]\nid = 1\noff = true\nname = \"A\"\n", "data/towns.toml:1: [[town]] 1 switches the row off and sets other keys"},
 		{"[[town]]\nid = 1\noff = 1\n", "data/towns.toml:3: off must be true or false"},
-		{"[[town]]\nid = 1\nmissions = [0]\n", "data/towns.toml:3: missions holds 0"},
+		{"[[town]]\nid = 1\nmissions = [0]\n", "data/towns.toml:3: missions is 0; use 1 to"},
 		{"[[town]]\nid = 1\nmap-point = 3\n", "data/towns.toml:3: map-point must be an inline table"},
 		{"[[town]]\nid = 1\nmap-point = { at = 3 }\n", `data/towns.toml:3: unknown key "at" in map-point`},
 		{"[[town]]\nid = 1\nmap-point = { record = false }\n", "data/towns.toml:3: map-point record must be true"},
@@ -216,9 +216,9 @@ func TestTownsRefuseBrokenTables(t *testing.T) {
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\n", "data/towns.toml:1: [[tavern]] town 1 chapter 50 npc 41 changes nothing"},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\ntext = \"x.txt\"\n", `data/towns.toml:5: unknown key "text" in [[tavern]]`},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\noff = true\nmission = 3\n", "switches the row off and sets other keys"},
-		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\nmission = -1\n", "data/towns.toml:5: mission is -1, outside 0.."},
+		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\nmission = -1\n", "data/towns.toml:5: mission is -1; use 0 to"},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\nmission = 0\n[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\noff = true\n",
-			"data/towns.toml:6: tavern row town 1 chapter 50 npc 41 is named again; its first table is at line 1"},
+			"data/towns.toml:6: town 1 chapter 50 npc 41 is named again; its first table is at line 1"},
 	} {
 		if _, _, err := ParseTowns("m", TownsFile, []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: %v, want %q", c.src, err, c.want)

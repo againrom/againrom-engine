@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] A mistake in a mod's missions, towns, items or pack files is now refused in Russian words in the mod window, the editor report and the mod load message, naming the file, line and key, instead of an English error (about 140 refusals of the mission, town and item readers).
 - [BASE] A creature template that wears armour or a shield on the mod window Characters page is now harder to hit and takes less damage: the worn pieces add their defence and absorption to the creature, as they do to a person.
 - [BASE] A mistake in a mod's spell, body, dialogue, setting, speaker, character, terrain, screen, manifest or file-reference rows, or in the mod folder itself, is now refused in the reader's language (Russian words), naming the file, row and field, in the mod window, the editor report and the game's mod load message, instead of an English Go error.
 - [BASE] The mod window's Characters page now holds unit templates: under a game character it changes, set its statistics, weapon, shield and gold once (`body`, `reaction`, `mind`, `spirit`, `weapon`, `shield`, `gold` in `data/characters.toml`); every unit of that character on the mod's maps plays with them, and a unit placed in the editor carries the gold.

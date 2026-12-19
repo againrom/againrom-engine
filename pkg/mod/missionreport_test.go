@@ -42,7 +42,7 @@ func TestMissionReportRefusals(t *testing.T) {
 		{"report = \"gone\"\n", reportDialogue, "report names dialogue \"gone\""},
 		{"report = \"debrief\"\n", withReplies, "maps/town.dialogs/debrief.toml:4: node 1 offers replies"},
 		{"report = \"debrief\"\nreport-place = \"shop\"\n", reportDialogue, "report-place"},
-		{"report-place = \"inn\"\n", reportDialogue, "report-place requires report"},
+		{"report-place = \"inn\"\n", reportDialogue, "report-place needs report"},
 		{"report = \"Bad Name\"\n", reportDialogue, "report"},
 	} {
 		_, err := reportMission(t, c.row, map[string]string{"maps/town.almx": "map", "maps/town.dialogs/debrief.toml": c.file})

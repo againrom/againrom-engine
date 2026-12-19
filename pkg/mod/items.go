@@ -225,12 +225,12 @@ func ParseStrings(file string, data []byte) (Strings, error) {
 		return nil, fileError(file, err)
 	}
 	if len(tables) > 1 {
-		return nil, &ItemFileError{File: file, Line: tables[1].line, Msg: "a strings file holds key = \"text\" lines and no table"}
+		return nil, badAt(file, tables[1].line, "stringstable", "a strings file holds key = \"text\" lines and no table")
 	}
 	out := Strings{}
 	for _, p := range tables[0].pairs {
 		if p.val.kind != tomlString {
-			return nil, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%q must be a string", p.key)}
+			return nil, badAt(file, p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 		}
 		out[p.key] = p.val.str
 	}
@@ -241,7 +241,7 @@ func ParseStrings(file string, data []byte) (Strings, error) {
 // parser and the editor ask it.
 func CheckTextKey(key string) error {
 	if key == "" {
-		return errors.New("the key is empty")
+		return refuseWords("emptykey", "the key is empty")
 	}
 	return nil
 }
@@ -281,7 +281,7 @@ func writeStrings(rel string, source []byte, d Data) ([]byte, error) {
 			if errors.As(err, &held) {
 				return err
 			}
-			return &ItemFileError{File: rel, Msg: err.Error()}
+			return atRow(rel, 0, err)
 		},
 		mismatch: "the written pairs do not read back as the pairs given",
 		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
@@ -325,7 +325,7 @@ func layStrings(rel string, source []byte, want Strings) ([]byte, error) {
 	var added []string
 	for k := range want {
 		if err := CheckTextKey(k); err != nil {
-			return nil, &ItemFileError{File: rel, Msg: err.Error()}
+			return nil, atRow(rel, 0, err)
 		}
 		if _, ok := before[k]; !ok {
 			added = append(added, k)
@@ -358,7 +358,7 @@ func layStrings(rel string, source []byte, want Strings) ([]byte, error) {
 		case len(added) > 0:
 			row, err := pair(added[0], want[added[0]], eol)
 			if err != nil {
-				return nil, &ItemFileError{File: rel, Msg: err.Error()}
+				return nil, atRow(rel, 0, err)
 			}
 			lines[p.line-1], added = bom+row, added[1:]
 		default:
@@ -372,7 +372,7 @@ func layStrings(rel string, source []byte, want Strings) ([]byte, error) {
 		}
 		row, err := pair(k, want[k], "\n")
 		if err != nil {
-			return nil, &ItemFileError{File: rel, Msg: err.Error()}
+			return nil, atRow(rel, 0, err)
 		}
 		out += row
 	}
@@ -386,9 +386,13 @@ func fileError(file string, err error) error {
 	var line int
 	if n, _ := fmt.Sscanf(msg, "line %d:", &line); n == 1 {
 		msg = strings.TrimSpace(msg[strings.Index(msg, ":")+1:])
-		return &ItemFileError{File: file, Line: line, Msg: msg}
 	}
-	return &ItemFileError{File: file, Msg: msg}
+	held := &ItemFileError{File: file, Line: line, Msg: msg}
+	var r *WordRefusal
+	if errors.As(err, &r) {
+		return Refuse("editor.mod.why.infile", held, file, r)
+	}
+	return held
 }
 
 // LoadStrings reads the strings of lang from the mod at dir, its folder or
@@ -397,14 +401,14 @@ func LoadStrings(dir, lang string) (Strings, error) {
 	file := StringsFile(lang)
 	t, err := OpenTree(dir)
 	if err != nil {
-		return nil, &ItemFileError{File: file, Msg: err.Error()}
+		return nil, atRow(file, 0, err)
 	}
 	if _, err := t.Lstat(file); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
 	data, _, err := t.ReadInside(file)
 	if err != nil {
-		return nil, WithWords(&ItemFileError{File: file, Msg: err.Error()}, err)
+		return nil, atRow(file, 0, err)
 	}
 	return ParseStrings(file, data)
 }
@@ -477,12 +481,12 @@ func parseItems(id, dir, file string, data []byte, text func(string) (string, bo
 	if err != nil {
 		return ItemData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return ItemData{}, bad(p.line, "%s is outside an [[item]] or [[change]] table (or [[material]], [[weapon]], [[treasure]])", p.key)
+		return ItemData{}, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[item]], [[change]], [[material]], [[weapon]], [[treasure]]")
 	}
 	var out ItemData
 	keys := map[string]int{}
@@ -497,7 +501,7 @@ func parseItems(id, dir, file string, data []byte, text func(string) (string, bo
 		}
 		kind, ok := itemKindOf(t.name)
 		if !t.array || !ok {
-			return ItemData{}, bad(t.line, "unknown table %q (this file holds [[item]], [[change]], [[material]], [[weapon]] and [[treasure]])", t.name)
+			return ItemData{}, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[item]], [[change]], [[material]], [[weapon]], [[treasure]]")
 		}
 		row := itemKinds[kind].blank
 		row.Mod, row.Dir, row.File, row.Line, row.Kind = id, dir, file, t.line, kind
@@ -513,18 +517,18 @@ func parseItems(id, dir, file string, data []byte, text func(string) (string, bo
 // itemRowFrom is the one reader of an added row of every kind.
 func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) (string, bool), lang string) (ItemRow, error) {
 	file, k := r.File, itemKinds[r.Kind]
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	have := map[string]int{}
 	for _, p := range t.pairs {
 		have[p.key] = p.line
 		str := func() (string, error) {
 			if k.strict && (p.val.kind != tomlString || strings.TrimSpace(p.val.str) == "") {
-				return "", bad(p.line, "%s must be a non-empty string", p.key)
+				return "", bad(p.line, "nonempty", "%s must be a non-empty string", p.key)
 			}
 			if p.val.kind != tomlString {
-				return "", bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+				return "", bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 			}
 			return p.val.str, nil
 		}
@@ -540,7 +544,7 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 			}
 		case p.key == "key" && k.keyed:
 			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
-				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
+				err = bad(p.line, "badkey", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
 			}
 		default:
 			err = k.field(&r, p, str, bad)
@@ -551,7 +555,7 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 	}
 	for _, need := range k.required {
 		if _, ok := have[need]; !ok {
-			return r, bad(t.line, "[[%s]] has no %s", t.name, need)
+			return r, bad(t.line, "nofield", "[[%s]] has no %s", t.name, need)
 		}
 	}
 	if k.check != nil {
@@ -560,7 +564,7 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 		}
 	}
 	if line, ok := have["anchor"]; ok && r.Layer == "" {
-		return r, bad(line, "anchor needs layer = \"under\" or \"over\"")
+		return r, bad(line, "anchorlayer", "anchor needs layer = \"under\" or \"over\"")
 	}
 	if r.Layer != "" && r.Anchor == "" {
 		r.Anchor, r.AnchorNo = r.Slot, ItemSlots[r.Slot]
@@ -574,20 +578,20 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 	}
 	if k.keyed {
 		if first, dup := keys[r.Key]; dup {
-			return r, bad(t.line, "%s %q is already used at line %d", k.keyWord, r.Key, first)
+			return r, bad(t.line, "dupkey", "%q is already used at line %d", r.Key, first)
 		}
 		keys[r.Key] = t.line
 	}
 	return r, nil
 }
 
-func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(int, string, string, ...any) error) error {
 	num := func(max int64) (int32, error) {
 		if p.val.kind != tomlInt {
-			return 0, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+			return 0, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 		}
 		if p.val.num < 0 || p.val.num > max {
-			return 0, bad(p.line, "%s is %d, outside 0..%d", p.key, p.val.num, max)
+			return 0, bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 0, max)
 		}
 		return int32(p.val.num), nil
 	}
@@ -598,9 +602,9 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 			n, ok := ItemSlots[r.Slot]
 			if !ok {
 				if r.Slot == "weapon" {
-					err = bad(p.line, "slot \"weapon\": a mod cannot add a weapon yet (slots: %s)", strings.Join(ItemSlotNames(), ", "))
+					err = bad(p.line, "slotweapon", "slot \"weapon\": a mod cannot add a weapon yet (slots: %s)", strings.Join(ItemSlotNames(), ", "))
 				} else {
-					err = bad(p.line, "unknown slot %q (slots: %s)", r.Slot, strings.Join(ItemSlotNames(), ", "))
+					err = bad(p.line, "unknownslot", "unknown slot %q (slots: %s)", r.Slot, strings.Join(ItemSlotNames(), ", "))
 				}
 			}
 			r.SlotNo = n
@@ -616,7 +620,7 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 	case "stand-in":
 		r.StandInLine = p.line
 		if r.StandIn, err = str(); err == nil && strings.TrimSpace(r.StandIn) == "" {
-			err = bad(p.line, "stand-in is empty")
+			err = bad(p.line, "nonempty", "%s is empty", "stand-in")
 		}
 	case "for":
 		var who string
@@ -629,7 +633,7 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 			case "mage":
 				r.Suit = SuitMage
 			default:
-				err = bad(p.line, "for is %q; use any, fighter or mage", who)
+				err = bad(p.line, "choice", "%s is %q; use %s", "for", who, "any, fighter, mage")
 			}
 		}
 	case "layer":
@@ -642,36 +646,36 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 			case LayerUnder, LayerOver:
 				r.Layer = placement
 			default:
-				err = bad(p.line, "layer is %q; use under, main or over", placement)
+				err = bad(p.line, "choice", "%s is %q; use %s", "layer", placement, "under, main, over")
 			}
 		}
 	case "anchor":
 		if r.Anchor, err = str(); err == nil {
 			n, ok := AnchorSlots[r.Anchor]
 			if !ok {
-				err = bad(p.line, "unknown anchor %q (anchors: %s)", r.Anchor, strings.Join(AnchorSlotNames(), ", "))
+				err = bad(p.line, "unknownanchor", "unknown anchor %q (anchors: %s)", r.Anchor, strings.Join(AnchorSlotNames(), ", "))
 			}
 			r.AnchorNo = n
 		}
 	case "figure":
 		r.FigureLine = p.line
 		if r.Figure, err = str(); err == nil && strings.TrimSpace(r.Figure) == "" {
-			err = bad(p.line, "figure is empty")
+			err = bad(p.line, "nonempty", "%s is empty", "figure")
 		}
 	case "shop":
 		if p.val.kind != tomlBool {
-			err = bad(p.line, "shop must be true or false, not %s", p.val.kind)
+			err = bad(p.line, "mustbool", "%s must be true or false, not %s", "shop", p.val.kind)
 		}
 		r.Stock = p.val.flag
 	default:
-		err = bad(p.line, "unknown key %q in [[item]]", p.key)
+		err = bad(p.line, "unknownkey", "unknown key %q in [[%s]]", p.key, "item")
 	}
 	return err
 }
 
 func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	c := ItemChange{Mod: id, File: file, Line: t.line}
 	for _, p := range t.pairs {
@@ -680,13 +684,13 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 		switch p.key {
 		case "item":
 			if p.val.kind != tomlString || p.val.str == "" {
-				return ItemChange{}, bad(p.line, "item must be the name of a row, as a string")
+				return ItemChange{}, bad(p.line, "changeitem", "item must be the name of a row, as a string")
 			}
 			c.Item = p.val.str
 			continue
 		case "off":
 			if p.val.kind != tomlBool {
-				return ItemChange{}, bad(p.line, "off must be true or false, not %s", p.val.kind)
+				return ItemChange{}, bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
 			}
 			off := p.val.flag
 			c.Off = &off
@@ -702,7 +706,7 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 		default:
 			i := slices.IndexFunc(ChangeParams(), func(wp WeaponParam) bool { return wp.Key == p.key })
 			if i < 0 {
-				return ItemChange{}, bad(p.line, "unknown key %q in [[change]]", p.key)
+				return ItemChange{}, bad(p.line, "unknownkey", "unknown key %q in [[%s]]", p.key, "change")
 			}
 			v, err := weaponParamValue(ChangeParams()[i], p, bad)
 			if err != nil {
@@ -712,19 +716,19 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 			continue
 		}
 		if p.val.kind != tomlInt {
-			return ItemChange{}, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+			return ItemChange{}, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 		}
 		if p.val.num < 0 || p.val.num > max {
-			return ItemChange{}, bad(p.line, "%s is %d, outside 0..%d", p.key, p.val.num, max)
+			return ItemChange{}, bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 0, max)
 		}
 		v := int32(p.val.num)
 		*dst = &v
 	}
 	if c.Item == "" {
-		return ItemChange{}, bad(t.line, "[[change]] has no item")
+		return ItemChange{}, bad(t.line, "nofield", "[[%s]] has no %s", "change", "item")
 	}
 	if c.Empty() {
-		return ItemChange{}, bad(t.line, "[[change]] of %q changes nothing", c.Item)
+		return ItemChange{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", "change", c.Item)
 	}
 	return c, nil
 }

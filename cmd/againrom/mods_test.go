@@ -100,7 +100,7 @@ func TestMissingOrMalformedModIsRefusedByName(t *testing.T) {
 	for _, c := range []struct{ mods, want string }{
 		{"alpha,ghost", `mod "ghost"`},
 		{"bad", `mod "bad"`},
-		{"road", `mod "road": data/missions.toml:5: route_color is "pink"; use "road" or "red"`},
+		{"road", `mod "road": data/missions.toml:5: route_color is "pink"; use road, red`},
 		{"../alpha", "not a valid mod id"},
 		{"alpha,alpha", "named twice"},
 	} {

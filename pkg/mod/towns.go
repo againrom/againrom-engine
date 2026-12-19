@@ -2,7 +2,6 @@ package mod
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -30,7 +29,7 @@ func TownArtFiles(d *town.Description) ([]TownArtFile, error) {
 	seen := map[string]bool{}
 	for _, e := range d.ArtEntries() {
 		if e.Bound && strings.HasPrefix(e.Key, ModArtPrefix) {
-			return nil, fmt.Errorf("art %q is bound at run time and cannot name a file of the mod", e.Name)
+			return nil, refuseWords("artbound", "art %q is bound at run time and cannot name a file of the mod", e.Name)
 		}
 		for _, key := range e.Keys() {
 			name, ok := strings.CutPrefix(key, ModArtPrefix)
@@ -39,7 +38,7 @@ func TownArtFiles(d *town.Description) ([]TownArtFile, error) {
 			}
 			rel, err := TownArt.Path(name)
 			if err != nil {
-				return nil, fmt.Errorf("art %q: %v", key, err)
+				return nil, refuseWords("field", "art %q: %v", key, err)
 			}
 			out = append(out, TownArtFile{Key: key, Path: rel})
 			seen[key] = true
@@ -357,7 +356,7 @@ var offerTavernMission = func() offerKey {
 			return number(file, p, r)
 		}
 		if !itemKeyPattern.MatchString(p.val.str) {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("mission %q is not a mission row key (1 to 32 of a-z, 0-9 and _, starting with a letter)", p.val.str)}
+			return badAt(file, p.line, "badkey", "mission %q is not a mission row key (1 to 32 of a-z, 0-9 and _, starting with a letter)", p.val.str)
 		}
 		r.MissionKey, r.Topic, r.Kind = p.val.str, 0, town.OfferMission
 		return nil
@@ -379,7 +378,7 @@ var offerTavernMission = func() offerKey {
 var offerTalk = offerKey{name: "talk",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
 		if p.val.kind != tomlString || !ValidDialogueName(p.val.str) {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("talk must name a dialogue of %s/ by its file name without .toml", ModDialogs)}
+			return badAt(file, p.line, "talkname", "talk must name a dialogue of %s/ by its file name without .toml", ModDialogs)
 		}
 		r.Talk = town.TalkDialogue{Name: p.val.str}
 		return nil
@@ -411,7 +410,7 @@ var offerLasts = offerKey{name: "lasts",
 var offerOnce = offerKey{name: "once",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
 		if p.val.kind != tomlBool {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("once must be true or false, not %s", p.val.kind)}
+			return badAt(file, p.line, "mustbool", "%s must be true or false, not %s", "once", p.val.kind)
 		}
 		r.Once = p.val.flag
 		return nil
@@ -425,7 +424,7 @@ var offerOnce = offerKey{name: "once",
 var offerSpeaker = offerKey{name: "speaker",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
 		if p.val.kind != tomlInt || p.val.num < FirstModSpeaker || p.val.num > LastModSpeaker {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("speaker must be a mod's speaker record, from %d to %d; npc names the install's record", FirstModSpeaker, LastModSpeaker)}
+			return badAt(file, p.line, "speakerrange", "speaker must be a mod's speaker record, from %d to %d; npc names the install's record", FirstModSpeaker, LastModSpeaker)
 		}
 		r.Speaker = int(p.val.num)
 		return nil
@@ -447,7 +446,7 @@ func offerCondition(form string) offerKey {
 		read: func(file string, p tomlPair, r *town.OfferRow) error {
 			list, err := readConditions(form, p.val)
 			if err != nil {
-				return &ItemFileError{File: file, Line: p.line, Msg: err.Error()}
+				return atRow(file, p.line, err)
 			}
 			r.State(form, list...)
 			return nil
@@ -483,12 +482,12 @@ func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
 	switch form {
 	case town.FormWhen:
 		if v.kind != tomlArray {
-			return nil, fmt.Errorf("when must be an array of inline tables, not %s", v.kind)
+			return nil, refuseWords("mustinlinearr", "%s must be an array of inline tables, not %s", "when", v.kind)
 		}
 		tables = v.list
 	case town.FormWon:
 		if v.kind != tomlArray {
-			return nil, fmt.Errorf("won must be an array of integers, not %s", v.kind)
+			return nil, refuseWords("mustintarr", "%s must be an array of integers, not %s", "won", v.kind)
 		}
 		for _, n := range v.list {
 			tables = append(tables, inline("won", n))
@@ -497,9 +496,9 @@ func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
 		id := slices.IndexFunc(v.tbl, func(q tomlPair) bool { return q.key == "id" })
 		switch {
 		case v.kind != tomlInline:
-			return nil, fmt.Errorf("global must be an inline table { id = N, cmp = C, value = V }, not %s", v.kind)
+			return nil, refuseWords("globalshape", "global must be an inline table { id = N, cmp = C, value = V }, not %s", v.kind)
 		case id < 0:
-			return nil, errors.New("global has no id")
+			return nil, refuseWords("globalid", "global has no id")
 		}
 		t := inline("global", v.tbl[id].val)
 		for _, q := range v.tbl {
@@ -512,7 +511,7 @@ func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
 		words := map[string]map[string]string{town.FormClass: classHero, town.FormSex: sexHero}[form]
 		hero, ok := words[v.str]
 		if v.kind != tomlString || !ok {
-			return nil, fmt.Errorf("%s must be one of %s", form, strings.Join(slices.Sorted(maps.Keys(words)), ", "))
+			return nil, refuseWords("oneof", "%s must be one of %s", form, strings.Join(slices.Sorted(maps.Keys(words)), ", "))
 		}
 		tables = []tomlValue{inline("hero", tomlValue{kind: tomlString, str: hero})}
 	}
@@ -520,7 +519,7 @@ func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
 	for _, t := range tables {
 		c, err := readCondition(t)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %v", conditionKey(form), err)
+			return nil, refuseWords("field", "%s: %v", conditionKey(form), err)
 		}
 		out = append(out, c)
 	}
@@ -531,25 +530,25 @@ func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
 func readCondition(v tomlValue) (town.OfferCondition, error) {
 	var c town.OfferCondition
 	if v.kind != tomlInline || len(v.tbl) == 0 {
-		return c, fmt.Errorf("a condition is an inline table, not %s", v.kind)
+		return c, refuseWords("condtable", "a condition is an inline table, not %s", v.kind)
 	}
 	kind := slices.IndexFunc(conditionKeys, func(keys []string) bool { return keys[0] == v.tbl[0].key })
 	if kind < 0 {
-		return c, fmt.Errorf("a condition starts with won, global, chapter, companion or hero, not %q", v.tbl[0].key)
+		return c, refuseWords("condstart", "a condition starts with won, global, chapter, companion or hero, not %q", v.tbl[0].key)
 	}
 	for _, q := range v.tbl {
 		if !slices.Contains(conditionKeys[kind], q.key) {
-			return c, fmt.Errorf("unknown key %q in a %s condition (keys: %s)", q.key, conditionKeys[kind][0], strings.Join(conditionKeys[kind], ", "))
+			return c, refuseWords("condkey", "unknown key %q in a %s condition (keys: %s)", q.key, conditionKeys[kind][0], strings.Join(conditionKeys[kind], ", "))
 		}
 		num := func(lo, hi int64) (int64, error) {
 			if q.val.kind != tomlInt || q.val.num < lo || q.val.num > hi {
-				return 0, fmt.Errorf("%s must be an integer from %d to %d", q.key, lo, hi)
+				return 0, refuseWords("intfrom", "%s must be an integer from %d to %d", q.key, lo, hi)
 			}
 			return q.val.num, nil
 		}
 		word := func(words ...string) (string, error) {
 			if q.val.kind != tomlString || len(words) > 0 && !slices.Contains(words, q.val.str) || q.val.str == "" {
-				return "", fmt.Errorf("%s must be one of %s", q.key, strings.Join(words, ", "))
+				return "", refuseWords("oneof", "%s must be one of %s", q.key, strings.Join(words, ", "))
 			}
 			return q.val.str, nil
 		}
@@ -588,7 +587,7 @@ func readCondition(v tomlValue) (town.OfferCondition, error) {
 	case c.Chapter != 0:
 		c.Global = town.OfferGlobal{}
 	case c.Companion != "" && c.In == "":
-		return c, fmt.Errorf("a companion condition states in = %q or %q", town.CompanionInParty, town.CompanionMet)
+		return c, refuseWords("compin", "a companion condition states in = %q or %q", town.CompanionInParty, town.CompanionMet)
 	}
 	return c, nil
 }
@@ -843,12 +842,12 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 	if err != nil {
 		return nil, nil, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return nil, nil, bad(p.line, "%s is outside a [[town]] table (or a [[tavern]] or [[inn]] table)", p.key)
+		return nil, nil, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[town]], [[tavern]], [[shop]], [[school]], [[inn]]")
 	}
 	var out []TownRecord
 	var rows []OfferRecord
@@ -861,21 +860,21 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 				return nil, nil, err
 			}
 			if first, dup := seenRow[r.Key()]; dup {
-				return nil, nil, bad(t.line, "%s row %v is named again; its first table is at line %d", r.Table, r.Key(), first)
+				return nil, nil, bad(t.line, "dupkey", "%v is named again; its first table is at line %d", r.Key(), first)
 			}
 			seenRow[r.Key()] = t.line
 			rows = append(rows, r)
 			continue
 		}
 		if t.name != "town" || !t.array {
-			return nil, nil, bad(t.line, "unknown table %q (this file holds [[town]], [[tavern]], [[shop]], [[school]] and [[inn]])", t.name)
+			return nil, nil, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[town]], [[tavern]], [[shop]], [[school]], [[inn]]")
 		}
 		r, err := townRecordFrom(id, file, t)
 		if err != nil {
 			return nil, nil, err
 		}
 		if first, dup := seen[r.Entry.ID]; dup {
-			return nil, nil, bad(t.line, "town %d is named again; its first table is at line %d", r.Entry.ID, first)
+			return nil, nil, bad(t.line, "dupnumber", "town %d is named again; its first table is at line %d", r.Entry.ID, first)
 		}
 		seen[r.Entry.ID] = t.line
 		out = append(out, r)
@@ -887,8 +886,8 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 // the row, the fields the table sets and off, which switches the row off
 // and stands alone.
 func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (OfferRecord, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	r := OfferRecord{Source: Source{Mod: id, File: file, Line: t.line}, Table: table}
 	r.Row.Place = table.Place()
@@ -902,11 +901,11 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 			err = offerTables[table][i].read(file, p, &r.Row)
 		case p.key == OffField:
 			if p.val.kind != tomlBool {
-				err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+				err = bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
 			}
 			r.Off = p.val.flag
 		default:
-			err = bad(p.line, "unknown key %q in [[%s]] (keys: %s)", p.key, table, strings.Join(offerKeyNames(table, false), ", "))
+			err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, table, strings.Join(offerKeyNames(table, false), ", "))
 		}
 		if err != nil {
 			return OfferRecord{}, err
@@ -931,16 +930,16 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 	for _, k := range offerTables[table] {
 		switch {
 		case k.stands != "" && named[k.name] && named[k.stands]:
-			return OfferRecord{}, bad(t.line, "[[%s]] states both %s and %s; a row stands in one chapter or from one on", table, k.stands, k.name)
+			return OfferRecord{}, bad(t.line, "statesboth", "[[%s]] states both %s and %s; a row stands in one chapter or from one on", table, k.stands, k.name)
 		case k.key && !k.optional && !named[k.name] && !slices.ContainsFunc(offerTables[table], func(alt offerKey) bool { return alt.stands == k.name && named[alt.name] }):
-			return OfferRecord{}, bad(t.line, "[[%s]] has no %s; %s name the row", table, k.name, proseList(keys))
+			return OfferRecord{}, bad(t.line, "nofieldrow", "[[%s]] has no %s; %s name the row", table, k.name, proseList(keys))
 		}
 	}
 	switch {
 	case len(r.Fields) == 0 && table.Place() == "":
-		return OfferRecord{}, bad(t.line, "[[%s]] %v changes nothing", table, r.Key())
+		return OfferRecord{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", table, r.Key())
 	case r.Off && len(r.Fields) > 1:
-		return OfferRecord{}, bad(t.line, "[[%s]] %v switches the row off and sets other keys; off = true stands alone", table, r.Key())
+		return OfferRecord{}, bad(t.line, "offalone", "[[%s]] %v switches the row off and sets other keys; off = true stands alone", table, r.Key())
 	}
 	return r, nil
 }
@@ -956,7 +955,7 @@ func proseList(names []string) string {
 // townInts reads an array of integers, each from min to the bound.
 func townInts(file string, p tomlPair, min int64) ([]int, error) {
 	if p.val.kind != tomlArray {
-		return nil, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s must be an array of integers, not %s", p.key, p.val.kind)}
+		return nil, badAt(file, p.line, "mustintarr", "%s must be an array of integers, not %s", p.key, p.val.kind)
 	}
 	out := []int{}
 	for _, v := range p.val.list {
@@ -970,8 +969,8 @@ func townInts(file string, p tomlPair, min int64) ([]int, error) {
 }
 
 func townRecordFrom(id, file string, t tomlTable) (TownRecord, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	r := TownRecord{Source: Source{Mod: id, File: file, Line: t.line}}
 	hasID := false
@@ -983,13 +982,13 @@ func townRecordFrom(id, file string, t tomlTable) (TownRecord, error) {
 			r.Entry.ID, err = townInt(file, p, 1)
 		case p.key == OffField:
 			if p.val.kind != tomlBool {
-				err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+				err = bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
 			}
 			r.Off = p.val.flag
 		case ok:
 			err = k.read(file, p, &r.Entry)
 		default:
-			err = bad(p.line, "unknown key %q in [[town]] (keys: %s)", p.key, strings.Join(townFields, ", "))
+			err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "town", strings.Join(townFields, ", "))
 		}
 		if err != nil {
 			return TownRecord{}, err
@@ -1000,11 +999,11 @@ func townRecordFrom(id, file string, t tomlTable) (TownRecord, error) {
 	}
 	switch {
 	case !hasID:
-		return TownRecord{}, bad(t.line, "[[town]] has no id")
+		return TownRecord{}, bad(t.line, "nofield", "[[%s]] has no %s", "town", "id")
 	case len(r.Fields) == 0:
-		return TownRecord{}, bad(t.line, "[[town]] %d changes nothing", r.Entry.ID)
+		return TownRecord{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", "town", r.Entry.ID)
 	case r.Off && len(r.Fields) > 1:
-		return TownRecord{}, bad(t.line, "[[town]] %d switches the town off and sets other keys; off = true stands alone", r.Entry.ID)
+		return TownRecord{}, bad(t.line, "offalone", "[[%s]] %v switches the row off and sets other keys; off = true stands alone", "town", r.Entry.ID)
 	}
 	return r, nil
 }
@@ -1013,9 +1012,9 @@ func townRecordFrom(id, file string, t tomlTable) (TownRecord, error) {
 func townString(file string, p tomlPair) (string, error) {
 	switch {
 	case p.val.kind != tomlString:
-		return "", &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s must be a string, not %s", p.key, p.val.kind)}
+		return "", badAt(file, p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 	case strings.TrimSpace(p.val.str) == "":
-		return "", &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s is empty", p.key)}
+		return "", badAt(file, p.line, "nonempty", "%s is empty", p.key)
 	}
 	return p.val.str, nil
 }
@@ -1024,9 +1023,9 @@ func townString(file string, p tomlPair) (string, error) {
 func townInt(file string, p tomlPair, min int64) (int, error) {
 	switch {
 	case p.val.kind != tomlInt:
-		return 0, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s must be an integer, not %s", p.key, p.val.kind)}
+		return 0, badAt(file, p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 	case p.val.num < min || p.val.num > 1<<20:
-		return 0, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s is %d, outside %d..%d", p.key, p.val.num, min, 1<<20)}
+		return 0, badAt(file, p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, min, 1<<20)
 	}
 	return int(p.val.num), nil
 }
@@ -1052,19 +1051,19 @@ func (r TownRecord) LineOf(name string) int {
 }
 
 func intList(file string, p tomlPair, min int64) ([]int, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	if p.val.kind != tomlArray {
-		return nil, bad("%s must be an array of integers, not %s", p.key, p.val.kind)
+		return nil, bad("mustintarr", "%s must be an array of integers, not %s", p.key, p.val.kind)
 	}
 	out := []int{}
 	for _, v := range p.val.list {
 		if v.kind != tomlInt {
-			return nil, bad("%s holds %s; use integers", p.key, v.kind)
+			return nil, bad("holdsnotint", "%s holds %s; use integers", p.key, v.kind)
 		}
 		if v.num < min || v.num > 1<<20 {
-			return nil, bad("%s holds %d, outside %d..%d", p.key, v.num, min, 1<<20)
+			return nil, bad("range", "%s is %d; use %d to %d", p.key, v.num, min, 1<<20)
 		}
 		out = append(out, int(v.num))
 	}
@@ -1073,12 +1072,12 @@ func intList(file string, p tomlPair, min int64) ([]int, error) {
 
 func stringList(file string, p tomlPair) ([]string, error) {
 	if p.val.kind != tomlArray {
-		return nil, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s must be an array of strings, not %s", p.key, p.val.kind)}
+		return nil, badAt(file, p.line, "muststrarr", "%s must be an array of strings, not %s", p.key, p.val.kind)
 	}
 	out := []string{}
 	for _, v := range p.val.list {
 		if v.kind != tomlString {
-			return nil, &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("%s holds %s; use strings", p.key, v.kind)}
+			return nil, badAt(file, p.line, "holdsnotstr", "%s holds %s; use strings", p.key, v.kind)
 		}
 		out = append(out, v.str)
 	}
@@ -1088,12 +1087,12 @@ func stringList(file string, p tomlPair) ([]string, error) {
 // townMapPoint reads map-point: an inline table of object, record, or
 // point with rect.
 func townMapPoint(file string, p tomlPair) (town.MapPoint, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	var mp town.MapPoint
 	if p.val.kind != tomlInline {
-		return mp, bad("map-point must be an inline table { object = n }, { record = true } or { point = [x, y], rect = [x, y, w, h] }, not %s", p.val.kind)
+		return mp, bad("mappointshape", "map-point must be an inline table { object = n }, { record = true } or { point = [x, y], rect = [x, y, w, h] }, not %s", p.val.kind)
 	}
 	for _, q := range p.val.tbl {
 		q.line = p.line
@@ -1101,12 +1100,12 @@ func townMapPoint(file string, p tomlPair) (town.MapPoint, error) {
 		switch q.key {
 		case "object":
 			if q.val.kind != tomlInt || q.val.num < 1 || q.val.num > 1<<16 {
-				err = bad("map-point object must be an object number from 1")
+				err = bad("mappointobject", "map-point object must be an object number from 1")
 			}
 			mp.Object = int(q.val.num)
 		case "record":
 			if q.val.kind != tomlBool || !q.val.flag {
-				err = bad("map-point record must be true")
+				err = bad("mappointrecord", "map-point record must be true")
 			}
 			mp.Record = true
 		case "point":
@@ -1114,7 +1113,7 @@ func townMapPoint(file string, p tomlPair) (town.MapPoint, error) {
 		case "rect":
 			mp.Rect, err = intList(file, q, 0)
 		default:
-			err = bad("unknown key %q in map-point (keys: object, record, point, rect)", q.key)
+			err = bad("mappointkey", "unknown key %q in map-point (keys: object, record, point, rect)", q.key)
 		}
 		if err != nil {
 			return town.MapPoint{}, err

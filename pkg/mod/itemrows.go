@@ -29,8 +29,8 @@ type itemKind struct {
 	keyed    bool
 	strict   bool
 	keyWord  string
-	field    func(r *ItemRow, p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error
-	check    func(r ItemRow, bad func(int, string, ...any) error) error
+	field    func(r *ItemRow, p tomlPair, str func() (string, error), bad func(int, string, string, ...any) error) error
+	check    func(r ItemRow, bad func(int, string, string, ...any) error) error
 }
 
 var itemKinds = [...]itemKind{
@@ -89,7 +89,7 @@ func (d ItemData) Nth(k ItemKind, n int) int {
 	return -1
 }
 
-func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func(int, string, string, ...any) error) error {
 	var err error
 	switch p.key {
 	case "item":
@@ -100,23 +100,23 @@ func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func
 		r.Material, err = str()
 	case "allow":
 		if p.val.kind != tomlBool {
-			err = bad(p.line, "allow must be true or false, not %s", p.val.kind)
+			err = bad(p.line, "mustbool", "%s must be true or false, not %s", "allow", p.val.kind)
 		}
 		r.Allow, r.AllowLine = p.val.flag, p.line
 	default:
-		err = bad(p.line, "unknown key %q in [[material]] (keys: item, tier, material, allow, sprite, name)", p.key)
+		err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "material", "item, tier, material, allow, sprite, name")
 	}
 	return err
 }
 
-func forbiddenMaterial(r ItemRow, bad func(int, string, ...any) error) error {
+func forbiddenMaterial(r ItemRow, bad func(int, string, string, ...any) error) error {
 	if !r.Allow && (r.Sprite != "" || r.NameKey != "") {
-		return bad(r.AllowLine, "a forbidden material takes no sprite and no name")
+		return bad(r.AllowLine, "forbiddenmaterial", "a forbidden material takes no sprite and no name")
 	}
 	return nil
 }
 
-func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(int, string, string, ...any) error) error {
 	if p.key == "base" {
 		var err error
 		r.BaseLine = p.line
@@ -125,7 +125,7 @@ func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(i
 	}
 	i := weaponParamIndex(p.key)
 	if i < 0 {
-		return bad(p.line, "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
+		return bad(p.line, "weaponparam", "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
 	}
 	v, err := weaponParamValue(WeaponParams[i], p, bad)
 	r.Params = append(r.Params, v)
@@ -134,12 +134,12 @@ func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(i
 
 // weaponParamValue is the value pair p gives parameter wp: an integer within
 // its bounds, or one of its words; another value is refused at p's line.
-func weaponParamValue(wp WeaponParam, p tomlPair, bad func(int, string, ...any) error) (WeaponParamValue, error) {
+func weaponParamValue(wp WeaponParam, p tomlPair, bad func(int, string, string, ...any) error) (WeaponParamValue, error) {
 	out := WeaponParamValue{WeaponParam: wp, Line: p.line}
 	switch {
 	case wp.Flag:
 		if p.val.kind != tomlBool {
-			return out, bad(p.line, "%s must be true or false, not %s", p.key, p.val.kind)
+			return out, bad(p.line, "mustbool", "%s must be true or false, not %s", p.key, p.val.kind)
 		}
 		out.Value = wp.Words[0].Value
 		if p.val.flag {
@@ -156,27 +156,27 @@ func weaponParamValue(wp WeaponParam, p tomlPair, bad func(int, string, ...any) 
 			if p.val.kind == tomlString {
 				shown = fmt.Sprintf("%q", p.val.str)
 			}
-			return out, bad(p.line, "%s is %s; use %s", p.key, shown, strings.Join(words, ", "))
+			return out, bad(p.line, "choice", "%s is %s; use %s", p.key, shown, strings.Join(words, ", "))
 		}
 		out.Value = wp.Words[i].Value
 	case p.val.kind != tomlInt:
-		return out, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+		return out, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 	case p.val.num < wp.Min || p.val.num > wp.Max:
-		return out, bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
+		return out, bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, wp.Min, wp.Max)
 	default:
 		out.Value = int32(p.val.num)
 	}
 	return out, nil
 }
 
-func (r *ItemRow) treasureField(p tomlPair, _ func() (string, error), bad func(int, string, ...any) error) error {
+func (r *ItemRow) treasureField(p tomlPair, _ func() (string, error), bad func(int, string, string, ...any) error) error {
 	switch {
 	case p.key != "price":
-		return bad(p.line, "unknown key %q in [[treasure]] (keys: key, name, price, sprite)", p.key)
+		return bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "treasure", "key, name, price, sprite")
 	case p.val.kind != tomlInt:
-		return bad(p.line, "price must be an integer, not %s", p.val.kind)
+		return bad(p.line, "mustint", "%s must be an integer, not %s", "price", p.val.kind)
 	case p.val.num < 1 || p.val.num > maxItemPrice:
-		return bad(p.line, "price is %d, outside 1..%d", p.val.num, maxItemPrice)
+		return bad(p.line, "range", "%s is %d; use %d to %d", "price", p.val.num, 1, maxItemPrice)
 	}
 	r.Price = int32(p.val.num)
 	return nil

@@ -30,7 +30,7 @@ func readGear(g *RowGear, key string, v tomlValue) (bool, error) {
 	switch key {
 	case "weapon", "shield":
 		if v.kind != tomlString {
-			return true, fmt.Errorf("%s must be a string, not %s", key, v.kind)
+			return true, refuseWords("muststr", "%s must be a string, not %s", key, v.kind)
 		}
 		s := v.str
 		if key == "weapon" {
@@ -40,22 +40,22 @@ func readGear(g *RowGear, key string, v tomlValue) (bool, error) {
 		}
 	case "armour":
 		if v.kind != tomlArray {
-			return true, fmt.Errorf("armour must be an array of item names, not %s", v.kind)
+			return true, refuseWords("armourarr", "armour must be an array of item names, not %s", v.kind)
 		}
 		if len(v.list) > maxGuestArmour {
-			return true, fmt.Errorf("armour names %d items; a row holds %d", len(v.list), maxGuestArmour)
+			return true, refuseWords("armourmax", "armour names %d items; a row holds %d", len(v.list), maxGuestArmour)
 		}
 		g.Armour = []string{}
 		for _, a := range v.list {
 			if a.kind != tomlString {
-				return true, fmt.Errorf("armour holds %s; use item names as strings", a.kind)
+				return true, refuseWords("armourstr", "armour holds %s; use item names as strings", a.kind)
 			}
 			g.Armour = append(g.Armour, a.str)
 		}
 	case "pack", "wear":
 		items, err := adjustItems(v)
 		if err != nil {
-			return true, fmt.Errorf("%s %v", key, err)
+			return true, refuseWords("field", "%s: %v", key, err)
 		}
 		if key == "pack" {
 			g.Pack = items

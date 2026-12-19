@@ -64,13 +64,13 @@ func TestParseItemsRefusalsNameFileAndLine(t *testing.T) {
 		{"missing text", strings.Replace(row(""), `"n"`, `"item.none"`, 1), 3, `text key "item.none" is not in text/en/strings.toml`},
 		{"unknown key", row("colour = 3\n"), 6, `unknown key "colour"`},
 		{"wrong type", row("defence = \"high\"\n"), 6, "defence must be an integer"},
-		{"out of range", row("defence = 900\n"), 6, "outside 0..250"},
-		{"negative", row("price = -1\n"), 6, "outside 0.."},
+		{"out of range", row("defence = 900\n"), 6, "use 0 to 250"},
+		{"negative", row("price = -1\n"), 6, "use 0 to"},
 		{"bad sprite", row("sprite = \"../x.png\"\n"), 6, "not a clean path"},
 		{"sprite extension", row("sprite = \"x.bmp\"\n"), 6, "not a .png file"},
-		{"bad for", row("for = \"all\"\n"), 6, "use any, fighter or mage"},
-		{"duplicate key", row("") + row(""), 6, `item key "a" is already used at line 1`},
-		{"stray top key", "key = \"a\"\n", 1, "outside an [[item]] or [[change]] table"},
+		{"bad for", row("for = \"all\"\n"), 6, "use any, fighter, mage"},
+		{"duplicate key", row("") + row(""), 6, `"a" is already used at line 1`},
+		{"stray top key", "key = \"a\"\n", 1, "is outside a table (this file holds [[item]]"},
 		{"unknown table", "[item]\nkey = \"a\"\n", 0, "line 1: arrays of tables"},
 		{"empty change", "[[change]]\nitem = \"Chain Mail\"\n", 1, "changes nothing"},
 		{"change without item", "[[change]]\nprice = 3\n", 1, "has no item"},
@@ -202,7 +202,7 @@ func TestParseItemsRefusesBadLayers(t *testing.T) {
 		line        int
 		want        string
 	}{
-		{"unknown placement", "layer = \"beside\"\n", 6, `layer is "beside"; use under, main or over`},
+		{"unknown placement", "layer = \"beside\"\n", 6, `layer is "beside"; use under, main, over`},
 		{"layer type", "layer = 3\n", 6, "layer must be a string"},
 		{"unknown anchor", "layer = \"over\"\nanchor = \"belt\"\n", 7, `unknown anchor "belt"`},
 		{"anchor without layer", "anchor = \"body\"\n", 6, `anchor needs layer = "under" or "over"`},

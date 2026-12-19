@@ -27,7 +27,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		return Manifest{}, nil, err
 	}
 	if t.Packed() {
-		return Manifest{}, nil, fmt.Errorf("%s is a packed mod already; pack takes a mod folder", dir)
+		return Manifest{}, nil, refuseWords("packedalready", "%s is a packed mod already; pack takes a mod folder", dir)
 	}
 	e := Load(dir)
 	if e.Err != nil {
@@ -43,29 +43,29 @@ func Pack(dir string) (Manifest, []byte, error) {
 	}
 	var entries []res.WriteEntry
 	err = t.WalkVisible(func(rel string, d fs.DirEntry) error {
-		bad := func(format string, args ...any) error {
-			return Source{Mod: id, File: rel}.Errorf(format, args...)
+		bad := func(word, format string, args ...any) error {
+			return refuseSource(Source{Mod: id, File: rel}, word, format, args...)
 		}
 		switch {
 		case d.IsDir():
 			entries = append(entries, res.WriteEntry{Path: rel, Dir: true})
 			return nil
 		case !d.Type().IsRegular():
-			return bad("is a link or another non-regular file; a packed mod holds folders and files")
+			return bad("packlink", "is a link or another non-regular file; a packed mod holds folders and files")
 		}
 		if !description.Admits(rel) {
 			return nil
 		}
 		info, err := d.Info()
 		if err != nil {
-			return bad("%v", err)
+			return bad("packread", "%v", err)
 		}
 		if info.Size() > MaxInstallFileBytes {
-			return bad("is larger than %d bytes, more than any mod reader takes", MaxInstallFileBytes)
+			return bad("packsize", "is larger than %d bytes, more than any mod reader takes", MaxInstallFileBytes)
 		}
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 		if err != nil {
-			return bad("%v", err)
+			return bad("packread", "%v", err)
 		}
 		entries = append(entries, res.WriteEntry{Path: rel, Data: b})
 		return nil
@@ -88,7 +88,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		original := e.Path
 		parent, name := path.Dir(original), path.Base(original)
 		if err := checkPackedComponent(name); err != nil {
-			return Manifest{}, nil, Source{Mod: id, File: original}.Errorf("cannot be packed: %v", err)
+			return Manifest{}, nil, refuseSource(Source{Mod: id, File: original}, "unpackable", "cannot be packed: %v", err)
 		}
 		short := name
 		if _, err := res.EncodeName(name); len(name) > res.MaxNameBytes || err != nil {
@@ -112,14 +112,14 @@ func Pack(dir string) (Manifest, []byte, error) {
 			return Manifest{}, nil, err
 		}
 		if len(data) > MaxInstallFileBytes {
-			return Manifest{}, nil, Source{Mod: id, File: packedNamesFile}.Errorf("name table is larger than %d bytes", MaxInstallFileBytes)
+			return Manifest{}, nil, refuseSource(Source{Mod: id, File: packedNamesFile}, "packnames", "name table is larger than %d bytes", MaxInstallFileBytes)
 		}
 		entries = append(entries, res.WriteEntry{Path: packedNamesFile, Data: data})
 	}
 	b, err := res.Write(entries)
 	var name *res.NameError
 	if errors.As(err, &name) {
-		return Manifest{}, nil, Source{Mod: id, File: name.Path}.Errorf("cannot be packed: %s", name.Reason)
+		return Manifest{}, nil, refuseSource(Source{Mod: id, File: name.Path}, "unpackable", "cannot be packed: %s", name.Reason)
 	}
 	if err != nil {
 		return Manifest{}, nil, fmt.Errorf("mod %q: %w", id, err)
@@ -145,7 +145,7 @@ func refuseFoldTwins(id string, entries []res.WriteEntry) error {
 	for _, e := range entries {
 		k := namefold.ModTree(e.Path)
 		if other, dup := seen[k]; dup {
-			return Source{Mod: id, File: e.Path}.Errorf("cannot be packed: names the same file as %s; names compare without case", other)
+			return refuseSource(Source{Mod: id, File: e.Path}, "packtwin", "cannot be packed: names the same file as %s; names compare without case", other)
 		}
 		seen[k] = e.Path
 	}
