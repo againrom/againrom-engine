@@ -294,6 +294,16 @@ func writeString(s string) (string, error) {
 	return b.String(), nil
 }
 
+// quoteText is s as writeString writes it for a caller that has no error to
+// give: a byte that is not UTF-8 is written as a question mark.
+func quoteText(s string) string {
+	q, err := writeString(strings.ToValidUTF8(s, "?"))
+	if err != nil {
+		return `""`
+	}
+	return q
+}
+
 func writeStringList(list []string) (string, error) {
 	parts := make([]string, len(list))
 	for i, s := range list {

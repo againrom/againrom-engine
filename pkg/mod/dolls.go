@@ -139,15 +139,9 @@ func ReadDolls(id, dir, rel string, src []byte, pending func(rel string) ([]byte
 	for i := range dolls.Dolls {
 		r := &dolls.Dolls[i]
 		r.Dir = dir
-		if pending != nil {
-			if b, ok := pending(r.Picture); ok {
-				r.PictureBytes = b
-				continue
-			}
-		}
-		b, _, err := DollPicture.ReadIn(dir, r.Picture)
+		b, err := readPicture(DollPicture, dir, "picture", r.Picture, pending, pictureFailAt(rel, r.Line))
 		if err != nil {
-			return DollData{}, WithWords(&ItemFileError{File: rel, Line: r.Line, Msg: fmt.Sprintf("picture %q: %v", r.Picture, err)}, err)
+			return DollData{}, err
 		}
 		r.PictureBytes = b
 	}

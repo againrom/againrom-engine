@@ -366,7 +366,7 @@ var offerTavernMission = func() offerKey {
 	}
 	k.write = func(r town.OfferRow) string {
 		if r.MissionKey != "" {
-			return strconv.Quote(r.MissionKey)
+			return quoteText(r.MissionKey)
 		}
 		return strconv.Itoa(r.Topic)
 	}
@@ -384,7 +384,7 @@ var offerTalk = offerKey{name: "talk",
 		return nil
 	},
 	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.Talk = src.Talk },
-	write: func(r town.OfferRow) string { return strconv.Quote(r.Talk.Name) },
+	write: func(r town.OfferRow) string { return quoteText(r.Talk.Name) },
 	has:   func(r town.OfferRow) bool { return r.Talk.Name != "" }}
 
 // offerLasts is a tavern row's lifetime in main missions; 0 lasts until
@@ -626,7 +626,7 @@ func writeConditions(form string, list []town.OfferCondition) string {
 	word := func(words map[string]string) string {
 		for k, hero := range words {
 			if len(list) > 0 && list[0].Hero == hero {
-				return strconv.Quote(k)
+				return quoteText(k)
 			}
 		}
 		return `""`

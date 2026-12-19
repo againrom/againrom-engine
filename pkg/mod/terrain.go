@@ -241,7 +241,7 @@ func (d TerrainData) checkWaterJoints(file string) error {
 func shown(v tomlValue) string {
 	switch v.kind {
 	case tomlString:
-		return strconv.Quote(v.str)
+		return quoteText(v.str)
 	case tomlInt:
 		return strconv.FormatInt(v.num, 10)
 	}

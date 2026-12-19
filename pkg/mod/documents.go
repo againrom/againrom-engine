@@ -209,19 +209,18 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		if _, err := DocumentPicture.Path(value); err != nil {
 			return nil, bad(line, "%v", err)
 		}
-		if pending != nil {
-			if b, ok := pending(value); ok {
-				return b, nil
+		held := pending
+		if dir == "" {
+			held = func(rel string) ([]byte, bool) {
+				if pending != nil {
+					if b, ok := pending(rel); ok {
+						return b, true
+					}
+				}
+				return nil, true
 			}
 		}
-		if dir == "" {
-			return nil, nil
-		}
-		b, _, err := DocumentPicture.ReadIn(dir, value)
-		if err != nil {
-			return nil, WithWords(bad(line, "picture %q: %v", value, err), err)
-		}
-		return b, nil
+		return readPicture(DocumentPicture, dir, "picture", value, held, pictureFailAt(file, line))
 	}
 	var out DocumentData
 	at := map[int32]int{}

@@ -88,10 +88,7 @@ func manifestValues(data []byte) (map[string]string, error) {
 func tomlText(v tomlValue) string {
 	switch v.kind {
 	case tomlString:
-		if q, err := writeString(v.str); err == nil {
-			return q
-		}
-		return strconv.Quote(v.str)
+		return quoteText(v.str)
 	case tomlInt:
 		return strconv.FormatInt(v.num, 10)
 	case tomlBool:

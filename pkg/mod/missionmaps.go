@@ -235,7 +235,7 @@ func (d MissionData) Replacements() []string {
 			case len(m.Party) != 0:
 				var members []string
 				for _, member := range m.Party {
-					members = append(members, strconv.Quote(member.Character))
+					members = append(members, quoteText(member.Character))
 				}
 				fields = append(fields, "party = ["+strings.Join(members, ", ")+"]")
 			default:

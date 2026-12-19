@@ -354,15 +354,9 @@ func ReadStructures(id, dir, rel string, src []byte, pending func(rel string) ([
 			if f.rel == "" {
 				continue
 			}
-			if pending != nil {
-				if b, ok := pending(f.rel); ok {
-					*f.dst = b
-					continue
-				}
-			}
-			b, _, err := StructurePicture.ReadIn(dir, f.rel)
+			b, err := readPicture(StructurePicture, dir, f.field, f.rel, pending, pictureFailAt(rel, s.fieldLine(f.field)))
 			if err != nil {
-				return StructureData{}, WithWords(&ItemFileError{File: rel, Line: s.fieldLine(f.field), Msg: fmt.Sprintf("%s %q: %v", f.field, f.rel, err)}, err)
+				return StructureData{}, err
 			}
 			*f.dst = b
 		}

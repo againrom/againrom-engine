@@ -82,15 +82,9 @@ func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]b
 		if s.Picture == "" {
 			continue
 		}
-		if pending != nil {
-			if b, ok := pending(s.Picture); ok {
-				s.PictureBytes = b
-				continue
-			}
-		}
-		data, _, err := SpeakerPicture.ReadIn(dir, s.Picture)
+		data, err := readPicture(SpeakerPicture, dir, "picture", s.Picture, pending, pictureFailAt(rel, s.fieldLine("picture")))
 		if err != nil {
-			return SpeakerData{}, WithWords(&ItemFileError{File: rel, Line: s.fieldLine("picture"), Msg: fmt.Sprintf("picture %q: %v", s.Picture, err)}, err)
+			return SpeakerData{}, err
 		}
 		s.PictureBytes = data
 	}

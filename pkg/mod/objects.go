@@ -264,15 +264,9 @@ func ReadObjects(id, dir, rel string, src []byte, pending func(rel string) ([]by
 		if o.Picture == "" {
 			continue
 		}
-		if pending != nil {
-			if b, ok := pending(o.Picture); ok {
-				o.PictureBytes = b
-				continue
-			}
-		}
-		b, _, err := ObjectPicture.ReadIn(dir, o.Picture)
+		b, err := readPicture(ObjectPicture, dir, "picture", o.Picture, pending, pictureFailAt(rel, o.fieldLine("picture")))
 		if err != nil {
-			return ObjectData{}, WithWords(&ItemFileError{File: rel, Line: o.fieldLine("picture"), Msg: fmt.Sprintf("picture %q: %v", o.Picture, err)}, err)
+			return ObjectData{}, err
 		}
 		o.PictureBytes = b
 	}

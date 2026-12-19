@@ -238,7 +238,7 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 			switch {
 			case !v.On:
 			case v.Add:
-				fields = append(fields, key+" = "+strconv.Quote(v.String()))
+				fields = append(fields, key+" = "+quoteText(v.String()))
 			default:
 				fields = append(fields, key+" = "+v.String())
 			}
