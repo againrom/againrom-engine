@@ -246,6 +246,10 @@ func readDialogue(held map[string][]byte, name string) (ui.DialogueData, error) 
 		for _, r := range n.Replies {
 			reply := ui.DialogueReplyData{Text: maps.Clone(r.Text), Next: r.Next, Once: r.Once, Mark: r.Mark, Disabled: r.Disabled}
 			for _, c := range r.When {
+				if c.Hero != "" {
+					reply.Pairs = append(reply.Pairs, ui.WizardPair{Hero: c.Hero})
+					continue
+				}
 				reply.Pairs = append(reply.Pairs, ui.WizardPair{Left: ui.WizardNode{ID: uint32(c.Left), Keep: true},
 					Right: ui.WizardNode{ID: uint32(c.Right), Keep: true}, Cmp: uint32(c.Cmp)})
 			}
@@ -274,6 +278,9 @@ func dialogueRefs(files map[string][]byte, skip string) (conds, acts map[uint32]
 		for _, n := range f.Nodes {
 			for _, r := range n.Replies {
 				for _, c := range r.When {
+					if c.Hero != "" {
+						continue
+					}
 					conds[uint32(c.Left)]++
 					conds[uint32(c.Right)]++
 				}
@@ -292,6 +299,9 @@ func dialogueGone(f mod.Dialogue) []goneNode {
 	for _, n := range f.Nodes {
 		for _, r := range n.Replies {
 			for _, c := range r.When {
+				if c.Hero != "" {
+					continue
+				}
 				out = append(out, goneNode{true, uint32(c.Left)}, goneNode{true, uint32(c.Right)})
 			}
 			for _, id := range r.Do {
@@ -603,6 +613,9 @@ func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string,
 	for _, n := range d.Nodes {
 		for _, r := range n.Replies {
 			for _, p := range r.Pairs {
+				if p.Hero != "" {
+					continue
+				}
 				planned[[2]uint32{1, p.Left.ID}]++
 				planned[[2]uint32{1, p.Right.ID}]++
 			}
@@ -620,6 +633,10 @@ func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string,
 				return wordErr("editor.dialogue.err.rows", most.Pairs, most.Actions)
 			}
 			for j, p := range r.Pairs {
+				if p.Hero != "" {
+					pairs[i][k] = append(pairs[i][k], mod.DialogueCondition{Hero: p.Hero})
+					continue
+				}
 				var ids [2]uint32
 				for side, n := range []ui.WizardNode{p.Left, p.Right} {
 					if ids[side], err = wizardNode(m, true, n, condRefs, planned); err != nil {

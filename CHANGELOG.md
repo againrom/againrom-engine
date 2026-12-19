@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 - [BASE] On the Russian install the map editor's unit card now shows a placed person's name in Russian letters again; before, a name taken from a class title or a table row was drawn as «?».
 - [BASE] The map editor's mod window Items page now has a picture field for the selected pair's own doll layer on each of the four figures, with a small preview; empty keeps the borrowed layer, and saving writes the pair's doll_ keys.
 - [BASE] Any edit on a mod window page, a number on the Items page, a town field or a mission row, no longer waits on the mission pages and map checks it cannot change: in a mod with hundreds of mission pages it takes about a tenth of a second.
+- [BASE] A mod dialogue reply's `when` now accepts the same starting hero conditions as a tavern or inn offer row (`hero = "warrior"`, `"mage"`, `"male"` or `"female"`), so a reply can be offered by the starting hero's class or sex; the Dialog window shows and edits them with the reply's other conditions.
 
 ## 0.175.0
 

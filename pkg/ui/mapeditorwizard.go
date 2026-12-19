@@ -42,6 +42,7 @@ const (
 	wpDialogue  // the name of a dialogue file, kept in the action's label
 	wpGlobal    // a choice of the mod's global variables and a new one
 	wpDoll      // a choice of the mod's dolls and the reset to the unit's own
+	wpHero      // a choice of the starting hero condition's four hero words
 )
 
 // wizParam is one parameter of an item: its kind, its label's word, its
@@ -103,6 +104,9 @@ type wizItem struct {
 	// interactive marks the dialog item that starts a dialogue file: it and
 	// the message item are one list entry, the row's source choosing.
 	interactive bool
+	// hero marks a dialogue reply's starting hero condition row, which writes
+	// no script node.
+	hero bool
 }
 
 var (
@@ -166,9 +170,10 @@ const (
 	subjectSpells
 	subjectVariables
 	subjectGlobals
+	subjectHeroes
 )
 
-var wizSubjectWords = []string{"editor.wizard.s.mission", "editor.wizard.s.units", "editor.wizard.s.players", "editor.wizard.s.groups", "editor.wizard.s.cells", "editor.wizard.s.items", "editor.wizard.s.structures", "editor.wizard.s.spells", "editor.wizard.s.variables", "editor.wizard.s.globals"}
+var wizSubjectWords = []string{"editor.wizard.s.mission", "editor.wizard.s.units", "editor.wizard.s.players", "editor.wizard.s.groups", "editor.wizard.s.cells", "editor.wizard.s.items", "editor.wizard.s.structures", "editor.wizard.s.spells", "editor.wizard.s.variables", "editor.wizard.s.globals", "editor.towns.when.hero"}
 
 // isDialog reports a parameter that only the dialog window edits: where the
 // dialog comes from, the page it shows or the dialogue file's name.
@@ -200,8 +205,10 @@ var wizardTables = map[scriptprofile.Ops][2][]wizItem{
 	scriptprofile.OpsSecond: {opItems(scriptprofile.OpRows(scriptprofile.OpsSecond, false)), opItems(scriptprofile.OpRows(scriptprofile.OpsSecond, true))},
 }
 
-// opItems builds both games' ready rows from operation slots and preset values.
-func opItems(rows []scriptprofile.Op) []wizItem {
+// opItems builds both games' ready rows from operation slots and preset
+// values, and with dialogue adds the starting hero condition row of a
+// dialogue reply.
+func opItems(rows []scriptprofile.Op, dialogue ...bool) []wizItem {
 	var out []wizItem
 	for _, op := range rows {
 		for _, preset := range op.ReadyPresets() {
@@ -260,6 +267,13 @@ func opItems(rows []scriptprofile.Op) []wizItem {
 		}
 	}
 	slices.SortStableFunc(out, func(a, b wizItem) int { return cmp.Compare(a.order, b.order) })
+	if len(dialogue) > 0 && dialogue[0] {
+		out = append(out, wizItem{
+			labelWord: "editor.towns.when.hero", subject: subjectHeroes, hero: true,
+			opcode: math.MaxUint32, rightParam: -1,
+			params: []wizParam{{kind: wpHero, labelWord: "editor.towns.when.hero"}},
+		})
+	}
 	return out
 }
 
@@ -445,12 +459,15 @@ func (e *MapEditor) wizItems(condition bool) []wizItem {
 	if condition {
 		items = t[1]
 	}
-	if script != nil && len(script.Targets[ScriptGlobalParameter]) > 0 {
-		return items
+	if script == nil || len(script.Targets[ScriptGlobalParameter]) == 0 {
+		// Outside a mod no global exists to name: the rows would write nodes
+		// that never act.
+		items = slices.DeleteFunc(slices.Clone(items), func(it wizItem) bool { return it.subject == subjectGlobals })
 	}
-	// Outside a mod no global exists to name: the rows would write nodes
-	// that never act.
-	return slices.DeleteFunc(slices.Clone(items), func(it wizItem) bool { return it.subject == subjectGlobals })
+	if condition && e.dialog != nil && e.messagePage != 0 {
+		items = append(slices.Clone(items), opItems(nil, true)...)
+	}
+	return items
 }
 
 // paramTypes are the slot types a parameter kind fills.
@@ -539,7 +556,10 @@ type wizRow struct {
 	left, right, act uint32
 	cmp, group       uint32
 	swapped          bool
-	vals, orig       []string
+	// hero is the starting hero word of a row read from a dialogue reply;
+	// "" for a condition pair and an action.
+	hero       string
+	vals, orig []string
 }
 
 // wizardState is the wizard's rows, whether a row was added or removed,
@@ -574,8 +594,18 @@ func (e *MapEditor) loadWizard(v scriptView) {
 // wizardRows are trigger t's pairs and actions as rows, as it stands.
 func (e *MapEditor) wizardRows(t *InspectionTrigger) []wizRow {
 	var rows []wizRow
-	for k := range t.Left {
-		if t.Left[k] == 0 && t.Right[k] == 0 {
+	for k := 0; k < len(t.Left) || k < len(t.Heroes); k++ {
+		hero := ""
+		if k < len(t.Heroes) {
+			hero = t.Heroes[k]
+		}
+		if hero != "" {
+			r := wizRow{condition: true, item: e.heroItem(), hero: hero}
+			r.vals = []string{strconv.Itoa(r.item), strconv.Itoa(max(0, dialogueHeroIndex(hero)))}
+			rows = append(rows, r)
+			continue
+		}
+		if k >= len(t.Left) || t.Left[k] == 0 && t.Right[k] == 0 {
 			continue
 		}
 		r := wizRow{condition: true, item: -1, left: t.Left[k], right: t.Right[k], cmp: t.Cmp[k], group: t.GroupOf(k)}
@@ -595,6 +625,17 @@ func (e *MapEditor) wizardRows(t *InspectionTrigger) []wizRow {
 		rows[i].orig = append([]string(nil), rows[i].vals...)
 	}
 	return rows
+}
+
+// heroItem is the row item of a starting hero condition.
+func (e *MapEditor) heroItem() int {
+	items := e.wizItems(true)
+	if i := slices.IndexFunc(items, func(it wizItem) bool { return it.hero }); i >= 0 {
+		return i
+	}
+	// A dialogue's parts are read before its window is shown; the hero
+	// condition item stands after the script items then.
+	return len(items)
 }
 
 // keptPlan is trigger index as it stands, every pair and action kept, with
@@ -956,6 +997,9 @@ func (e *MapEditor) paramField(condition bool, i, k int, value string) Inspectio
 	case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpGlobal, wpDoll:
 		f.Value = n
 		f.Choices = e.registryChoices(condition, it, k, n)
+	case wpHero:
+		f.Value = n
+		f.Choices = e.dialogueHeroChoices()
 	case wpCommand:
 		f.Value = n
 		for _, c := range e.orderCommands(it.opcode) {
@@ -1520,6 +1564,20 @@ func (e *MapEditor) rowsPlan(t WizardTrigger, rows []wizRow) (WizardTrigger, err
 		for k := range row.vals {
 			unchanged = unchanged && strings.TrimSpace(row.vals[k]) == strings.TrimSpace(row.orig[k])
 		}
+		items := e.wizItems(row.condition)
+		if row.condition && row.item >= 0 && row.item < len(items) && items[row.item].hero {
+			word := row.hero
+			if !unchanged || word == "" {
+				it := items[row.item]
+				nums, err := e.wizardParam(it, 0, row.vals[1])
+				if err != nil {
+					return t, err
+				}
+				word = dialogueHeroWord(int(nums[0]))
+			}
+			t.Pairs = append(t.Pairs, WizardPair{Hero: word})
+			continue
+		}
 		if row.item < 0 || unchanged {
 			if row.condition {
 				t.Pairs = append(t.Pairs, WizardPair{Left: WizardNode{ID: row.left, Keep: true}, Right: WizardNode{ID: row.right, Keep: true}, Cmp: row.cmp, Group: row.group})
@@ -1666,6 +1724,10 @@ func (e *MapEditor) wizardParam(it wizItem, k int, text string) ([]int64, error)
 	case wpUnit, wpPlayer:
 		if nums[0] <= 0 {
 			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.node.unset"))
+		}
+	case wpHero:
+		if nums[0] < 0 || nums[0] >= int64(len(dialogueHeroWords)) {
+			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.object.number"))
 		}
 	}
 	return nums, nil

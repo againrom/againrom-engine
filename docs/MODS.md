@@ -2430,16 +2430,25 @@ lower-case letters, digits and underscores raises an interactive dialogue
 instead of an event text. The file is `maps/<map>.dialogs/<name>.toml` (or under
 `maps/{lang}/`). It holds `[[node]]` tables, each followed by its `[[reply]]`
 tables, at most four per node; the first node opens the dialogue. A node has
-`id` and a text per language (`en = "..."`, `ru = "..."`). A reply has a text
+`id` and a text per language (`en = "..."`, `ru = "..."`). A node may also
+give its text for starting heroes under keys `<lang>_<variant>`, such as
+`en_woman`, `ru_mage` or `en_man_fighter`: a variant is `woman` or `man`,
+`mage` or `fighter`, or one of `woman_mage`, `woman_fighter`, `man_mage` and
+`man_fighter`, and a node uses one family (`woman`/`man`, `mage`/`fighter` or
+the four of both). A page shows the variant of the hero's sex and class, else
+of the sex, else of the class, else the node's own text. A reply has a text
 the same way and, all optional, `next` (a node id; absent ends the dialogue),
 `do` (action node ids of the map, run as a trigger runs them), `when`
-(condition pairs `{ left = N, right = N, cmp = N }` over condition node ids, all
-of which must hold), `unavailable` (`"hidden"`, the default, or `"disabled"`,
-greyed and not choosable) and `once = true` with `mark = N`, the script variable
-that records the choice. A reply holds as many conditions and actions as an
-extended trigger, 64 of each: all its conditions must hold (there is no OR
-group), and its actions run in list order, then the once mark. A long `when` or
-`do` list may run over several lines inside its brackets. In the Dialog window
+(condition rows, all of which must hold: condition pairs `{ left = N,
+right = N, cmp = N }` over condition node ids, and starting hero conditions
+`{ hero = "warrior" }`, `"mage"`, `"male"` or `"female"`, the same hero
+condition an offer row's `when` takes), `unavailable` (`"hidden"`, the
+default, or `"disabled"`, greyed and not choosable) and `once = true` with
+`mark = N`, the script variable that records the choice. A reply holds as
+many conditions and actions as an extended trigger, 64 of each: all its
+conditions must hold (there is no OR group), and its actions run in list
+order, then the once mark. A long `when` or `do` list may run over several
+lines inside its brackets. In the Dialog window
 an open reply shows every condition row and every action row, built as the
 trigger window builds them, with Add condition, Add action and each row's
 Remove; Alt+Up and Alt+Down move the row in focus among the rows of its kind. A

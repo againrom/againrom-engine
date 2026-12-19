@@ -30,13 +30,15 @@ type WizardNode struct {
 }
 
 // WizardPair is one condition row: its two sides and their comparison code
-// (TRIG-CMP-006).
+// (TRIG-CMP-006). Hero, when set, is a dialogue reply's starting hero
+// condition, one of the four hero words; Left, Right and Cmp are zero then.
 type WizardPair struct {
 	Left, Right WizardNode
 	Cmp         uint32
 	// Group is the condition's OR group on an extended map; the original
 	// record holds group 0 alone.
 	Group uint32
+	Hero  string
 }
 
 // WizardTrigger is the trigger the wizard writes: Index -1 adds a trigger.

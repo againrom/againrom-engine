@@ -143,6 +143,9 @@ func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[
 			for r, reply := range n.Replies {
 				var ids []int32
 				for _, w := range reply.When {
+					if w.Hero != "" {
+						continue
+					}
 					for _, node := range []int{w.Left, w.Right} {
 						if id, ok := name(true, uint32(node)); ok && !slices.Contains(ids, id) {
 							ids = append(ids, id)

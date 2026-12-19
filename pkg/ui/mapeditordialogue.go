@@ -128,6 +128,31 @@ func heroKey(h HeroAudience) string {
 	return ""
 }
 
+// dialogueHeroWords are the starting hero words a reply's hero condition
+// names, in the order a towns file lists its hero words.
+var dialogueHeroWords = []string{"warrior", "mage", "male", "female"}
+
+// dialogueHeroWord is the hero condition word at place index, "" when none.
+func dialogueHeroWord(index int) string {
+	if index < 0 || index >= len(dialogueHeroWords) {
+		return ""
+	}
+	return dialogueHeroWords[index]
+}
+
+// dialogueHeroIndex is the place of hero condition word, -1 for none.
+func dialogueHeroIndex(word string) int { return slices.Index(dialogueHeroWords, word) }
+
+// dialogueHeroChoices are the choices of a hero condition, each hero word by
+// its place and its label.
+func (e *MapEditor) dialogueHeroChoices() []InspectionChoice {
+	out := make([]InspectionChoice, len(dialogueHeroWords))
+	for i, w := range dialogueHeroWords {
+		out[i] = InspectionChoice{int64(i), e.word("editor.towns.when.hero." + w)}
+	}
+	return out
+}
+
 // snippetRunes is the most letters of a line's text its list entry shows.
 const snippetRunes = 28
 
@@ -451,6 +476,7 @@ func (e *MapEditor) replyRows(r DialogueReplyData) []wizRow {
 	for _, p := range r.Pairs {
 		t.Left, t.Right = append(t.Left, p.Left.ID), append(t.Right, p.Right.ID)
 		t.Cmp, t.Group = append(t.Cmp, p.Cmp), append(t.Group, p.Group)
+		t.Heroes = append(t.Heroes, p.Hero)
 	}
 	for _, a := range r.Actions {
 		t.Acts = append(t.Acts, a.ID)

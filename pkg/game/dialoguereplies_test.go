@@ -2,13 +2,17 @@ package game
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
+	"againrom/pkg/modrt"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -268,5 +272,76 @@ ru = "Нет."
 	}
 	if len(mw.mission.replies) != 2 || mw.mission.replies[0].text != EncodeModText("Да.", 0) || mw.mission.replies[1].text != "No." {
 		t.Errorf("replies %+v", mw.mission.replies)
+	}
+}
+
+// A replacement mod mission on the lawful install offers the reply whose hero
+// conditions name a mage and a woman only to the female mage; the other
+// heroes see the reply with no hero condition.
+func TestReleaseDialogueReplyHeroConditionShowsForFemaleMage(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	install := os.Getenv("AGAINROM_ASSETS")
+	if install == "" {
+		t.Skip("no AGAINROM_ASSETS: the reply hero condition needs a lawful install")
+	}
+	lang := modrt.LanguageFor(BaseID(InspectInstall(install)))
+	root := t.TempDir()
+	dir := filepath.Join(root, "reply-hero")
+	files := map[string][]byte{
+		"mod.toml": []byte("id = \"reply-hero\"\ntitle = \"Reply hero\"\nversion = \"1.0.0\"\n" +
+			"author = \"Againrom\"\ndescription = \"A reply for one starting hero.\"\napi = 1\n" +
+			"applies-to = [\"rom1\"]\nentry = \"main.star\"\n"),
+		"main.star": []byte("def init(game, settings):\n    game.data.add(\"data/missions.toml\")\n"),
+		"data/missions.toml": []byte("[[mission]]\nkind = \"replace\"\nkey = \"reply\"\nnumber = 20\n" +
+			"map = \"maps/hero.almx\"\n"),
+		"maps/hero.almx": interactiveExtendedMap(t),
+		"maps/hero.dialogs/elder.toml": []byte(`[[node]]
+id = 1
+en = "Who are you?"
+ru = "Кто ты?"
+
+[[reply]]
+en = "Only a female mage sees this."
+ru = "Это видит только женщина-маг."
+when = [{ hero = "mage" }, { hero = "female" }]
+
+[[reply]]
+en = "Everyone sees this."
+ru = "Это видит каждый."
+`),
+	}
+	for name, b := range files {
+		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(name)), b)
+	}
+	want := map[string]string{"en": "Only a female mage sees this.", "ru": "Это видит только женщина-маг."}[lang]
+	for _, c := range []struct {
+		name    string
+		hero    herokind.Kind
+		replies int
+	}{
+		{"female mage", herokind.FemaleMage, 2},
+		{"male fighter", herokind.MaleFighter, 1},
+	} {
+		f := guestFront(t, root, "reply-hero")
+		app := f.App("reply hero")
+		if err := app.OpenMission(f.MissionOpenerWith(20, heroParty(c.hero))); err != nil {
+			t.Fatalf("%s: open mission 20: %v", c.name, err)
+		}
+		for range 40 {
+			f.live.tick()
+		}
+		mw := f.live
+		if mw.mission.dialogue == nil {
+			t.Fatalf("%s: the dialogue did not open", c.name)
+		}
+		if len(mw.mission.replies) != c.replies {
+			t.Fatalf("%s sees %d replies, want %d: %+v", c.name, len(mw.mission.replies), c.replies, mw.mission.replies)
+		}
+		if c.name == "female mage" {
+			selector := LanguageSelector(f.Archives.Containers)
+			if got, expected := mw.mission.replies[0].text, EncodeModText(want, selector); got != expected {
+				t.Fatalf("on the %s install the reply shows %q, want %q", lang, got, expected)
+			}
+		}
 	}
 }

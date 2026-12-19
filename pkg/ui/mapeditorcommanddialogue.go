@@ -14,9 +14,9 @@ import (
 // The dialogue tools read and write a dialogue file as data. A node's text
 // keys are the file's: a language code, or a language code and a hero
 // variant key joined by an underscore. A reply links to the map's actions
-// by number (do) and to condition pairs by their node numbers (when); new
-// conditions and actions are written as write_trigger rows, as the window's
-// new-action route writes them.
+// by number (do) and to condition rows by their node numbers or a starting
+// hero word (when); new conditions and actions are written as write_trigger
+// rows, as the window's new-action route writes them.
 
 // dialogueArgs is one dialogue as the tools read and write it.
 type dialogueArgs struct {
@@ -80,9 +80,10 @@ type dialogueReplyArgs struct {
 }
 
 type dialogueWhen struct {
-	Left  uint32 `json:"left"`
-	Right uint32 `json:"right"`
-	Cmp   uint32 `json:"cmp"`
+	Left  *uint32 `json:"left,omitempty"`
+	Right *uint32 `json:"right,omitempty"`
+	Cmp   *uint32 `json:"cmp,omitempty"`
+	Hero  string  `json:"hero,omitempty"`
 }
 
 // dialogueLimit is the largest node number, speaker and next a file takes.
@@ -91,9 +92,10 @@ const dialogueLimit = 1 << 20
 func dialogueNodesArg() map[string]any {
 	text := map[string]any{"type": "object", "description": "Text by language code (ru, en); a node also by language and hero variant (ru_woman, ru_man, ru_mage, ru_fighter, ru_woman_mage ...), one variant family per node",
 		"additionalProperties": map[string]any{"type": "string"}}
-	when := map[string]any{"type": "array", "description": "Existing condition pairs by node number: left, right and cmp 0..5",
-		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"left", "right", "cmp"},
-			"properties": map[string]any{"left": intArg("Left condition node"), "right": intArg("Right condition node"), "cmp": intArg("Comparison 0..5")}}}
+	when := map[string]any{"type": "array", "description": "Condition pairs (left, right, cmp 0..5) or a hero word",
+		"items": map[string]any{"type": "object", "additionalProperties": false,
+			"properties": map[string]any{"left": intArg("Left condition node"), "right": intArg("Right condition node"),
+				"cmp": intArg("Comparison 0..5"), "hero": textArg("warrior, mage, male, female")}}}
 	reply := map[string]any{
 		"text":        text,
 		"next":        intArg("Node number the reply leads to; 0 ends the dialogue"),
@@ -264,13 +266,30 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	}
 	sc := e.doc.Script
 	for _, w := range r.When {
-		if w.Cmp > 5 {
-			return reply, words.Refuse("editor.refusal.cmp", w.Cmp)
+		if w.Hero != "" {
+			if !slices.Contains(dialogueHeroWords, w.Hero) {
+				return reply, words.Refuse("editor.refusal.hero_word", w.Hero)
+			}
+			reply.Pairs = append(reply.Pairs, WizardPair{Hero: w.Hero})
+			continue
 		}
-		if sc == nil || !known(sc.Conditions, w.Left) || !known(sc.Conditions, w.Right) {
-			return reply, words.Refuse("editor.refusal.map_has_no_condition", w.Left, w.Right)
+		var left, right, cmp uint32
+		if w.Left != nil {
+			left = *w.Left
 		}
-		reply.Pairs = append(reply.Pairs, WizardPair{Left: WizardNode{ID: w.Left, Keep: true}, Right: WizardNode{ID: w.Right, Keep: true}, Cmp: w.Cmp})
+		if w.Right != nil {
+			right = *w.Right
+		}
+		if w.Cmp != nil {
+			cmp = *w.Cmp
+		}
+		if cmp > 5 {
+			return reply, words.Refuse("editor.refusal.cmp", cmp)
+		}
+		if sc == nil || !known(sc.Conditions, left) || !known(sc.Conditions, right) {
+			return reply, words.Refuse("editor.refusal.map_has_no_condition", left, right)
+		}
+		reply.Pairs = append(reply.Pairs, WizardPair{Left: WizardNode{ID: left, Keep: true}, Right: WizardNode{ID: right, Keep: true}, Cmp: cmp})
 	}
 	for _, id := range r.Do {
 		if sc == nil || !known(sc.Actions, id) {
@@ -325,7 +344,12 @@ func dialogueToArgs(name string, d DialogueData) dialogueArgs {
 				reply.Unavailable = "disabled"
 			}
 			for _, p := range r.Pairs {
-				reply.When = append(reply.When, dialogueWhen{Left: p.Left.ID, Right: p.Right.ID, Cmp: p.Cmp})
+				if p.Hero != "" {
+					reply.When = append(reply.When, dialogueWhen{Hero: p.Hero})
+					continue
+				}
+				left, right, cmp := p.Left.ID, p.Right.ID, p.Cmp
+				reply.When = append(reply.When, dialogueWhen{Left: &left, Right: &right, Cmp: &cmp})
 			}
 			for _, a := range r.Actions {
 				reply.Do = append(reply.Do, a.ID)

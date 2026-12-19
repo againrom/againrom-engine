@@ -123,7 +123,11 @@ func layDialogue(d Dialogue) ([]byte, error) {
 			if len(r.When) != 0 {
 				parts := make([]string, len(r.When))
 				for k, c := range r.When {
-					parts[k] = fmt.Sprintf("{ left = %d, right = %d, cmp = %d }", c.Left, c.Right, c.Cmp)
+					if c.Hero != "" {
+						parts[k] = fmt.Sprintf("{ hero = %q }", c.Hero)
+					} else {
+						parts[k] = fmt.Sprintf("{ left = %d, right = %d, cmp = %d }", c.Left, c.Right, c.Cmp)
+					}
 				}
 				b.WriteString("when = [" + strings.Join(parts, ", ") + "]\n")
 			}

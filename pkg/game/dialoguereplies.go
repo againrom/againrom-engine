@@ -3,6 +3,7 @@ package game
 import (
 	"strconv"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -173,11 +174,21 @@ func (mw *mapWorld) nodePage() ui.Dialogue {
 	return shown
 }
 
-// replyHolds reports that every condition pair of r holds, each asked of the
-// world's one pair evaluator through the check subscripts the script compiled.
-// A pair naming a condition node the script does not have does not hold.
+// replyHolds reports that every condition of r holds: a hero condition is
+// tested on the starting hero of the dialogue's audience by the offer rows'
+// hero sets, and a condition pair is asked of the world's one pair evaluator
+// through the check subscripts the script compiled. A pair naming a condition
+// node the script does not have does not hold.
 func (mw *mapWorld) replyHolds(r mod.DialogueReply) bool {
+	aud := mw.mission.dialogueAudience
+	hero := herokind.Of(aud.HeroMage, aud.HeroFemale)
 	for _, c := range r.When {
+		if c.Hero != "" {
+			if !heroSets[c.Hero].Holds(hero) {
+				return false
+			}
+			continue
+		}
 		left, lok := mw.mission.state.CheckOf[uint32(c.Left)]
 		right, rok := mw.mission.state.CheckOf[uint32(c.Right)]
 		if !lok || !rok || !mw.world.ConditionHolds(sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true}) {

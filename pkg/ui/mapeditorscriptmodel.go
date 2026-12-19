@@ -196,6 +196,10 @@ type InspectionTrigger struct {
 	Left, Right, Cmp, Group []uint32
 	Acts                    []uint32
 	Once                    uint32
+	// Heroes names the starting hero condition of each row that states one
+	// in place of a condition pair, in step with Left; a dialogue reply's
+	// hero conditions use it.
+	Heroes []string
 }
 
 // GroupOf is condition p's OR group, 0 past the groups t spells.

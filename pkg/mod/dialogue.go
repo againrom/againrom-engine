@@ -18,10 +18,14 @@ import (
 // under the language's code. A node may name its speaker (speaker = the
 // speaker record), tell its words apart by the hero's sex or class under keys
 // such as en_woman, en_mage or en_man_fighter, and continue to a node with
-// next when it has no replies. A reply's next is the node it pages to (0 or
+// next when it has no replies.
+
+// A reply's next is the node it pages to (0 or
 // absent ends the dialogue); a node may carry the name the editor shows; do
 // lists action node ids and when lists condition pairs by condition node ids
-// and comparison code, as a trigger does; once offers the reply until it is chosen and records the choice in
+// and comparison code, as a trigger does, and starting hero conditions
+// { hero = "warrior" | "mage" | "male" | "female" }, as an offer row's
+// when does; once offers the reply until it is chosen and records the choice in
 // script variable mark; unavailable is hidden (default) or disabled. A reply
 // holds as many conditions and actions as an extended trigger does.
 
@@ -80,9 +84,14 @@ func (t DialogueText) Words(lang string) string {
 	return ""
 }
 
-// DialogueCondition is one condition pair: the two condition node ids a
-// trigger's pair names and its comparison code.
-type DialogueCondition struct{ Left, Right, Cmp int }
+// DialogueCondition is one condition of a reply: a condition pair, the two
+// condition node ids a trigger's pair names and its comparison code, or a
+// starting hero condition, Hero naming one of the four hero words. A hero
+// condition holds Left, Right and Cmp zero.
+type DialogueCondition struct {
+	Left, Right, Cmp int
+	Hero             string
+}
 
 // DialogueReply is one answer of a node.
 type DialogueReply struct {
@@ -481,8 +490,16 @@ func dialogueList[T any](p tomlPair, max int, bad dialogueBad, item func(tomlVal
 
 func readDialogueCondition(v tomlValue, line int, bad dialogueBad) (DialogueCondition, error) {
 	var c DialogueCondition
-	if v.kind != tomlInline {
-		return c, bad(line, "when holds { left = N, right = N, cmp = N } tables")
+	if v.kind != tomlInline || len(v.tbl) == 0 {
+		return c, bad(line, "when holds { left = N, right = N, cmp = N } and { hero = \"...\" } tables")
+	}
+	if v.tbl[0].key == "hero" {
+		held, err := readCondition(v)
+		if err != nil {
+			return c, bad(line, "%v", err)
+		}
+		c.Hero = held.Hero
+		return c, nil
 	}
 	seen := map[string]bool{}
 	for _, p := range v.tbl {
