@@ -16,18 +16,11 @@ import (
 // the trigger pair/short-circuit/decision/latch record. Every assertion is
 // made at the production value and fails if the named behaviour changes.
 func TestTriggerClosureRejectsExtraOperationAndDropCells(t *testing.T) {
-	cases := []struct {
-		name string
-		run  func(t *testing.T)
-	}{
-		{"52-key filter rejects an extra operation", triggerClosureDenominator},
-		{"drop nodes inspect DropCells and coordinates", triggerClosureDropCells},
-		{"checks assert exact silence and a two-result census", triggerClosureCheckSilence},
-		{"triggers assert pair, short-circuit, decision and latch", triggerClosureTriggers},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, tc.run)
-	}
+	// Direct calls, so the gated-test scan sees the asset-root subtests.
+	t.Run("52-key filter rejects an extra operation", func(t *testing.T) { triggerClosureDenominator(t) })
+	t.Run("drop nodes inspect DropCells and coordinates", func(t *testing.T) { triggerClosureDropCells(t) })
+	t.Run("checks assert exact silence and a two-result census", func(t *testing.T) { triggerClosureCheckSilence(t) })
+	t.Run("triggers assert pair, short-circuit, decision and latch", func(t *testing.T) { triggerClosureTriggers(t) })
 }
 
 func triggerClosureDenominator(t *testing.T) {
