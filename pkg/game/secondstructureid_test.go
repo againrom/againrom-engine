@@ -69,7 +69,7 @@ func TestSecondMissionStartWritesEachStructureWithItsMapIDPlus0x6000(t *testing.
 		t.Fatal(err)
 	}
 	var page []byte
-	for _, name := range []string{"game0000.sav", "page.sav"} {
+	for _, name := range []string{"game9999.sav", "page.sav"} {
 		raw, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)

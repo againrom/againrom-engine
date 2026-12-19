@@ -68,7 +68,7 @@ func missionAutosaveRow(t *testing.T, f *FrontEnd, store SaveStore, mission int)
 	t.Helper()
 	store.Selector = f.textSelector()
 	rows := savesOfGame(store.Dir, f.savedGame(), store.Selector)
-	label := fmt.Sprintf("autosave start mission %d", mission)
+	label := f.missionStartAutosaveLabel(mission)
 	for _, row := range rows {
 		if row.Label == label {
 			raw, err := store.Read(row.Name)
@@ -77,7 +77,7 @@ func missionAutosaveRow(t *testing.T, f *FrontEnd, store SaveStore, mission int)
 			}
 			file, err := sav.Open(raw)
 			if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != uint32(missionStartTick(f.live.world)) ||
-				asciiLabel(file.Label, f.textSelector()) != fmt.Sprintf("autosave start mission %d", mission) {
+				asciiLabel(file.Label, f.textSelector()) != label {
 				t.Fatal("invalid ordinary tick-zero mission autosave", err)
 			}
 			return row
@@ -102,7 +102,7 @@ func missionAutosaveWitness(t *testing.T, f *FrontEnd, app *ui.App, store SaveSt
 		t.Fatal(err)
 	}
 	file, err := sav.Open(raw)
-	label := fmt.Sprintf("autosave start mission %d", mission)
+	label := f.missionStartAutosaveLabel(mission)
 	if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != uint32(missionStartTick(f.live.world)) ||
 		asciiLabel(file.Label, f.textSelector()) != label || f.live.world.Tick() != missionStartTick(f.live.world) {
 		t.Fatal("mission start did not write the accepted tick-zero state and exact label", err)

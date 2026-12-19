@@ -91,9 +91,15 @@ type gameFiles struct {
 	// savePages are the game's own load and save pages, or nil for the
 	// first game's LOAD window and save dialog. ownSaves makes both pages
 	// list only this game's game*.sav files by their label.
-	savePages       func(*FrontEnd) *ui.SavePages
-	ownSaves        bool
-	boundedSaveView bool
+	savePages func(*FrontEnd) *ui.SavePages
+	ownSaves  bool
+	// missionAutosaveSlot is the fixed file base a mission-start autosave
+	// overwrites; empty claims the smallest unused gameNNNN slot.
+	missionAutosaveSlot string
+	// missionAutosaveLabel is the label a mission-start autosave carries from
+	// the game's words; nil keeps "autosave start mission N".
+	missionAutosaveLabel func(ui.Words) string
+	boundedSaveView      bool
 	// characterDelete shows Delete on the character list page: the first
 	// game's page has it (MENU-ROUTE-163); the second game's page has
 	// Accept, Delete, Rename and Cancel (owner's picture of the original).
@@ -400,13 +406,17 @@ var secondGameFiles = gameFiles{
 	itemNamer:            mapload.RowItemNamer,
 	itemRows:             bagItemRows,
 	// R2-ASSET-085.
-	autoCastCaptions:  []int{170, 171, 172, 173},
-	savePages:         secondSavePages,
-	ownSaves:          true,
-	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
-	netSeats:          [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
-	sessionConfig:     "srv.cfg",
-	sessionHeroLabels: true,
+	autoCastCaptions: []int{170, 171, 172, 173},
+	savePages:        secondSavePages,
+	ownSaves:         true,
+	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save overwrites
+	// game9999.sav and carries the patch.txt row 55 label.
+	missionAutosaveSlot:  "game9999",
+	missionAutosaveLabel: func(w ui.Words) string { return w.RestartLastMission },
+	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
+	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
+	sessionConfig:        "srv.cfg",
+	sessionHeroLabels:    true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,
 	heroSpeaker:   21,

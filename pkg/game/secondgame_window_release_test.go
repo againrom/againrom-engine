@@ -263,3 +263,61 @@ func TestReleaseSecondGameMissionEntryAutosaveColdLoads(t *testing.T) {
 	}
 	secondAssertSample(t, secondSaveSampleNow(t, f, app), secondSaveSampleNow(t, cold, loaded))
 }
+
+// The Load list's Restart last mission row is the second game's mission-start
+// save: game9999.sav labelled patch.txt row 55, and choosing it loads that
+// file (R2-ENGINE-271, R2-ENGINE-438, R2-ENGINE-571; DIV-1282).
+func TestReleaseSecondGameMissionStartSaveIsTheRestartLastMissionRow(t *testing.T) {
+	f := secondGameFront(t)
+	dir := t.TempDir()
+	app := secondPageApp(t, f, dir)
+	enterSecondCampaignMission(t, app)
+	patch, err := openInstallContainers(f.Archives, patchArchive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowText, ok := LoadTextTable(patch, patchTextPath, f.textCode()).At(55)
+	if !ok {
+		t.Fatal("patch.txt row 55 is absent")
+	}
+	want, ok := decodeSaveLabel(rowText, f.textSelector())
+	if !ok {
+		t.Fatalf("patch.txt row 55 %q does not decode as a save label", rowText)
+	}
+	// A decoy town save proves the row loads game9999.sav, not the newer
+	// numbered file.
+	if err := os.WriteFile(filepath.Join(dir, "game0000.sav"),
+		secondFixtureTown("Decoy town", secondFixtureHero(), 44), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows := ownGameSaves(dir, f.textSelector(), f.savedGame())
+	found := false
+	for _, r := range rows {
+		if r.Name == "game9999.sav" {
+			found = true
+			if r.Label != want {
+				t.Fatalf("game9999.sav label %q, want %q", r.Label, want)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("mission entry wrote %v, want game9999.sav", rows)
+	}
+	cold := secondGameFront(t)
+	coldApp := secondPageApp(t, cold, dir)
+	if err := coldApp.HeadlessActivate("load game"); err != nil || coldApp.Screen() != ui.ScreenLoad {
+		t.Fatal("load page", err, coldApp.Screen())
+	}
+	listed := false
+	for _, r := range coldApp.HeadlessRows() {
+		if r.Text == want {
+			listed = true
+		}
+	}
+	if !listed {
+		t.Fatalf("load rows %v, want %q", coldApp.HeadlessRows(), want)
+	}
+	if err := coldApp.HeadlessActivate(want); err != nil || coldApp.Screen() != ui.ScreenMap || cold.liveMission != 10 {
+		t.Fatalf("Restart row loaded screen %v mission %d: %v", coldApp.Screen(), cold.liveMission, err)
+	}
+}

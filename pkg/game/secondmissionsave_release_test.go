@@ -148,8 +148,9 @@ func secondMissionColdAt(t *testing.T, out, name string, mission int) (*FrontEnd
 	cold := secondGameFront(t)
 	app := cold.App("cold first mission")
 	app.Layout(1024, 768)
-	cold.ConfigureSaveSeams(app, SaveStore{Dir: out}, OriginalStore{}, nil)
-	_, list, _ := cold.SaveSeams(SaveStore{Dir: out}, OriginalStore{}, nil)
+	store := SaveStore{Dir: out, Selector: cold.textSelector()}
+	cold.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	_, list, _ := cold.SaveSeams(store, OriginalStore{}, nil)
 	groundAppLoad(t, app, list, localOriginalSaveToken(name))
 	if !cold.live.mission.resumed || cold.liveMission != mission {
 		t.Fatal("LOAD reran fresh mission entry")

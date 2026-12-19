@@ -1,6 +1,10 @@
 package game
 
-import "testing"
+import (
+	"testing"
+
+	"againrom/pkg/base"
+)
 
 // The mission-start autosave of the second game holds the Diary the previous
 // mission ended with, and a cold LOAD of it keeps the count.
@@ -17,9 +21,10 @@ func TestReleaseSecondMissionSaveAtStartKeepsKnowledge(t *testing.T) {
 	if f.liveMission != 20 || enemyCardCount(f.live.world, row) != 5 {
 		t.Fatalf("mission %d opened with count %d, want mission 20 with 5", f.liveMission, enemyCardCount(f.live.world, row))
 	}
-	saves, _ := secondSaveFiles(out)
+	saves := savesOfGame(out, base.GameROM2, f.textSelector())
+	label := f.missionStartAutosaveLabel(20)
 	for _, s := range saves {
-		if s.Label != "autosave start mission 20" {
+		if s.Label != label {
 			continue
 		}
 		cold, _ := secondMissionColdAt(t, out, s.Name, 20)

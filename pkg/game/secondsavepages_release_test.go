@@ -169,7 +169,7 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	}
 	files := func() []string {
 		var out []string
-		for _, e := range ownGameSaves(dir, 0, f.savedGame()) {
+		for _, e := range ownGameSaves(dir, f.textSelector(), f.savedGame()) {
 			out = append(out, e.Name+"="+e.Label)
 		}
 		return out
@@ -180,13 +180,15 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 		t.Fatalf("mission entry wrote %v, want its one autosave", start)
 	}
 
-	// The save page shows the Empty Slot row above the listed saves.
+	// The save page shows the Empty Slot row above the listed saves; the
+	// mission-start slot game9999 is one of the two the page does not list
+	// (R2-ENGINE-440).
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("save page", err, app.Screen())
 	}
 	rows := app.HeadlessRows()
-	if len(rows) != 2 || rows[0].Text != pages.Save.EmptySlot {
-		t.Fatalf("save page rows %v, want the Empty Slot and the autosave", rows)
+	if len(rows) != 1 || rows[0].Text != pages.Save.EmptySlot {
+		t.Fatalf("save page rows %v, want the Empty Slot alone", rows)
 	}
 	if strings.ContainsRune(rows[0].Text, '?') || strings.TrimSpace(rows[0].Text) == "" {
 		t.Fatalf("Empty Slot row %q does not decode from the installed text", rows[0].Text)
@@ -240,7 +242,7 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	for _, r := range coldApp.HeadlessRows() {
 		labels = append(labels, r.Text)
 	}
-	if want := []string{"Page three", "Page two", ownGameSaves(dir, 0, f.savedGame())[2].Label}; !reflect.DeepEqual(labels, want) {
+	if want := []string{"Page three", "Page two", ownGameSaves(dir, f.textSelector(), f.savedGame())[2].Label}; !reflect.DeepEqual(labels, want) {
 		t.Fatalf("load rows %q, want %q", labels, want)
 	}
 	several := secondFrame(t, coldApp)
@@ -266,7 +268,7 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	if err := os.Chtimes(filepath.Join(dir, "Page one.sav"), old, old); err != nil {
 		t.Fatal(err)
 	}
-	if rows := ownGameSaves(dir, 0, f.savedGame()); rows[0].Name != "Page two.sav" {
+	if rows := ownGameSaves(dir, f.textSelector(), f.savedGame()); rows[0].Name != "Page two.sav" {
 		t.Fatalf("an older Page one.sav still lists first: %v", rows)
 	}
 

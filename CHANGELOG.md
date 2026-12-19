@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [ROM2] In the second-game shop, the numbers on the four command buttons now stand centred on their buttons as the original draws them; before, a number of odd width sat a pixel left.
+- [ROM2] On a mission start the second game now writes the Restart last mission save, and choosing that row in the Load list restarts the mission from it; before, the save took a new numbered slot labelled as an autosave, so that row was missing.
 - [ROM1] A hero whose speed modifier a negative sum had cleared keeps it cleared after a save and a load, so the next item change gives the speed the original gives.
 - [ROM1] A mage who reads a spell book of a spell it already knows now uses up that book without learning it again; before, the book stayed in the pack. Prismatic Spray now ranks a moving enemy by the nearest cell of its footprint where it stands, and Heal or Drain Life cast at a cell with no target unit draws no particles; before, the moving enemy was ranked by its cell and a stray shower played.
 - [ROM1] Unexplored ground no longer shows through the fog of war: pixels of a steep cliff slope that the fog skipped, such as rock edges beside the explored area, are now covered like the rest of the unexplored map.

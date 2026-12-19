@@ -161,7 +161,7 @@ func TestSecondMissionStartWritesEachSignpostAsAPointerWithItsSlot(t *testing.T)
 			t.Fatal(err)
 		}
 		var page []byte
-		for _, name := range []string{"game0000.sav", "page.sav"} {
+		for _, name := range []string{"game9999.sav", "page.sav"} {
 			raw, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
 				t.Fatalf("mission %d: %v", tc.mission, err)

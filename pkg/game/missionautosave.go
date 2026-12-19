@@ -4,9 +4,40 @@ import (
 	"fmt"
 	"time"
 
+	"againrom/pkg/savename"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
+
+// missionStartAutosaveLabel is the label a mission-start autosave writes:
+// the game's own word when its profile names one, else the authored label.
+func (f *FrontEnd) missionStartAutosaveLabel(mission int) string {
+	if word := filesOf(f.savedGame()).missionAutosaveLabel; word != nil {
+		if text := word(f.Words); text != "" {
+			if label, ok := decodeSaveLabel(text, f.textSelector()); ok {
+				return label
+			}
+		}
+	}
+	return fmt.Sprintf("autosave start mission %d", mission)
+}
+
+// writeMissionStartAutosave writes raw as the game's mission-start save:
+// the fixed slot its profile names replaces the previous file, else the
+// smallest unused gameNNNN slot takes it.
+func (f *FrontEnd) writeMissionStartAutosave(store SaveStore, original OriginalStore, raw []byte) error {
+	if slot := filesOf(f.savedGame()).missionAutosaveSlot; slot != "" {
+		prepared, err := prepareNamedSave(store.Dir, validatedSaveName(slot),
+			[]namedSavePayload{{savename.Original, raw}}, []string{original.Dir}, nil, store.profile)
+		if err != nil {
+			return err
+		}
+		_, err = prepared.Commit(true)
+		return err
+	}
+	_, err := store.WriteOriginal(original.Dir, raw)
+	return err
+}
 
 // missionStartTick is the tick a mission is entered at: the first game's
 // mission start runs one session step itself, so it is entered at 1.
@@ -36,12 +67,12 @@ func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, orig
 	}
 	notifySaveCapture(observers, "entry", captured)
 	view, captured := f.detachedExporter(captured)
-	label := fmt.Sprintf("autosave start mission %d", f.liveMission)
+	label := f.missionStartAutosaveLabel(f.liveMission)
 	inline := f.runsAutosaveInline()
 	q.submit(inline, false, prefix, func() autosaveResult {
 		raw, _, err := view.playerMissionSave(captured, label)
 		if err == nil {
-			_, err = store.WriteOriginal(original.Dir, raw)
+			err = view.writeMissionStartAutosave(store, original, raw)
 		}
 		if err != nil {
 			return autosaveResult{err: err, message: prefix + view.playerSaveError(err).Error()}
