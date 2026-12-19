@@ -45,6 +45,8 @@ func TestReleaseEditorCharacterCardsMatchGameSample(t *testing.T) {
 			}
 			entities := mw.entityDraws()
 			for i, want := range entities {
+				want.Name = x.messageUTF8([]byte(want.Name))
+				want.Char.Name = x.messageUTF8([]byte(want.Char.Name))
 				e.Select(recordOf(e.Document(), "Unit", i), false)
 				got, ok := e.UnitCharacterSubject()
 				if !ok || got.Name != want.Name || got.UnitNameIndex != want.UnitNameIndex || got.Char != want.Char || got.Combat != want.Combat || got.HP != want.HP || got.MaxHP != want.MaxHP || got.Mana != want.Mana || got.MaxMana != want.MaxMana || got.Speed != want.Speed || got.KnownSpells != want.KnownSpells {

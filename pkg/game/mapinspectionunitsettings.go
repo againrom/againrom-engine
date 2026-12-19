@@ -20,7 +20,7 @@ type inspectionUnitViews struct {
 	entities []ui.MapEntity
 	pictures map[uint32]*ui.InspectionUnitPreview
 	// names is the names page the entities were drawn under; kindNames is
-	// each unit's name without its authored one, in the font's bytes.
+	// each unit's name without its authored one.
 	names     map[uint16]string
 	kindNames map[int]string
 	// source is the model bytes the world was built from.
@@ -75,7 +75,7 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	if s.inspector.panelWords != nil {
 		v.SetWords(s.inspector.editorWords(*s.inspector.panelWords))
 	}
-	mw, err := openMapWorld(m, s.inspector.table, s.inspector.units, v)
+	mw, err := openMapWorld(m, s.inspector.editorNameTable(s.inspector.table), s.inspector.editorUnits(s.inspector.units), v)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,6 +92,42 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	}
 	c.world, c.worldMap = mw, m
 	return mw, m, nil
+}
+
+// editorNameTable is table with its table-row NPC names decoded to UTF-8: the
+// editor draws a placed person's name from them and hands ui UTF-8 only.
+func (x *MapInspector) editorNameTable(table *mapload.Table) *mapload.Table {
+	if table == nil || len(table.NPCNames) == 0 {
+		return table
+	}
+	copied := *table
+	copied.NPCNames = make([]string, len(table.NPCNames))
+	for i, name := range table.NPCNames {
+		copied.NPCNames[i] = x.fontUTF8(name)
+	}
+	return &copied
+}
+
+// editorUnits is units with each class title decoded to UTF-8: the editor
+// draws a unit's class name and hands ui UTF-8 only.
+func (x *MapInspector) editorUnits(units *terrain.UnitSet) *terrain.UnitSet {
+	if units == nil {
+		return nil
+	}
+	copied := *units
+	if units.Classes != nil {
+		copied.Classes = make(map[int32]*terrain.UnitClass, len(units.Classes))
+		for id, c := range units.Classes {
+			if c == nil {
+				copied.Classes[id] = nil
+				continue
+			}
+			class := *c
+			class.Name = x.fontUTF8(class.Name)
+			copied.Classes[id] = &class
+		}
+	}
+	return &copied
 }
 
 func (s *mapInspectionEdits) UnitSettings(index int, values []ui.InspectionFieldValue) (_ ui.MapEntity, _ []ui.InspectionField, _ *ui.InspectionUnitPreview, said error) {

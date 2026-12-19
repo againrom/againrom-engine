@@ -30,6 +30,7 @@ pkg/ui.TestReleaseUsableStructureRegistryAdmission
 pkg/game.TestReleaseMapEditorUsedByFrames
 pkg/game.TestReleaseMapEditorUnitWindowFrames
 pkg/game.TestReleaseEditorCharacterCardsMatchGameSample
+pkg/game.TestReleaseMapEditorUnitCardNamesShowRussianLetters
 pkg/game.TestReleaseEditorInheritedHintsWithStatOverride
 pkg/game.TestReleaseEditorInteractionFrames
 pkg/game.TestAttackTargetOwnerSave

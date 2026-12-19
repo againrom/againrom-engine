@@ -21,6 +21,10 @@ modder or developer can notice gets no entry.
 
 - [ROM1] A hero whose speed modifier a negative sum had cleared keeps it cleared after a save and a load, so the next item change gives the speed the original gives.
 
+### For map makers and modders
+
+- [BASE] On the Russian install the map editor's unit card now shows a placed person's name in Russian letters again; before, a name taken from a class title or a table row was drawn as «?».
+
 ## 0.175.0
 
 ### For players
