@@ -97,8 +97,8 @@ func (k DataKind) takes(rel string) bool {
 	return false
 }
 
-// Describe is the file description shared by packing, hashing and the check report.
-func (t Tree) Describe() (TreeDescription, error) {
+// describe is the file description read from the files.
+func (t Tree) describe() (TreeDescription, error) {
 	var out TreeDescription
 	references := map[string]string{}
 	patterns := map[string]string{}

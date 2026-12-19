@@ -581,8 +581,8 @@ func (d *packedDir) ReadDir(n int) ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// Digest is ContentDigest of the tree.
-func (t Tree) Digest() (string, error) {
+// digest is ContentDigest of the tree, read from its files.
+func (t Tree) digest() (string, error) {
 	paths, err := t.Files()
 	if err != nil {
 		return "", err
