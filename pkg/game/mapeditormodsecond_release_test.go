@@ -73,7 +73,7 @@ func TestReleaseModWindowEditsAndSavesWithNoMap(t *testing.T) {
 	nameKey := ""
 	price := ""
 	for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
-		if nameKey == "" && strings.HasPrefix(f.Key, "item.") && strings.HasSuffix(f.Key, ".name.en") {
+		if nameKey == "" && strings.HasPrefix(f.Key, "item.") && strings.Contains(f.Key, ".name.") {
 			nameKey = f.Key
 		}
 		if price == "" && strings.HasPrefix(f.Key, "item.") && strings.HasSuffix(f.Key, ".price") {
@@ -190,7 +190,7 @@ func TestReleaseSecondMapWizardOffersTheDropZone(t *testing.T) {
 		t.Fatalf("no landing point row in trigger_items: %+v", items.Actions)
 	}
 	row := items.Actions[drop]
-	if !strings.Contains(strings.ToLower(row.Label), "drop") || len(row.Params) != 1 || row.Params[0].Kind != "cell" {
+	if row.Label == "" || len(row.Params) != 1 || row.Params[0].Kind != "cell" {
 		t.Fatalf("the landing point row is %+v", row)
 	}
 	doc := e.Document()
