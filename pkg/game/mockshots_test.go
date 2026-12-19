@@ -105,8 +105,8 @@ func mockOpenDialogFromAction(t *testing.T, e *ui.MapEditor, page int) {
 				continue
 			}
 			for j, ln := range e.PopupLines() {
-				// The Russian words are in the host's encoding.
-				if strings.HasPrefix(ln, "Open Dialog") || strings.HasPrefix(ln, "\x8e\xe2\xaa\xe0\xeb\xe2\xec \x84\xa8\xa0\xab\xae\xa3") {
+				// The Russian words arrive as UTF-8.
+				if strings.HasPrefix(ln, "Open Dialog") || strings.HasPrefix(ln, "Открыть Диалог") {
 					rr, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: j})
 					mockClicker(t).click(e, rr, ok, "Open Dialog")
 					return

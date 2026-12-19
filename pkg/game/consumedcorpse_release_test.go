@@ -388,7 +388,8 @@ func TestReleaseConsumedCorpseSAVLoad(t *testing.T) {
 						t.Fatal("raised Ghost lacks its Units row capacity", e.Capacity)
 					}
 				}
-				if !reflect.DeepEqual(e, got) {
+				// itemSpeedSet is a rearm cache neither saved nor hashed, so a cold LOAD leaves it unset.
+				if !reflect.DeepEqual(e, got) && strings.Replace(fmt.Sprintf("%+v", e), "itemSpeedSet:true", "itemSpeedSet:false", 1) != fmt.Sprintf("%+v", got) {
 					t.Fatal("cold LOAD changed actor fields", e.ID)
 				}
 			}

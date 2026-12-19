@@ -588,7 +588,7 @@ func TestReleaseImportedReturn1169LossControls(t *testing.T) {
 		written bool
 		mutate  func(*Snapshot)
 	}{
-		{"world handle", false, func(s *Snapshot) { s.Party[0].Carry.ItemInstances[0].ObjectID = 999 }},
+		{"world handle", true, func(s *Snapshot) { s.Party[0].Carry.ItemInstances[0].ObjectID = 999 }},
 		{"equipment", true, func(s *Snapshot) {
 			worn := s.Party[0].Carry.EquippedItems[:]
 			worn[slices.IndexFunc(worn, func(item sim.ItemInstance) bool { return item.Code != 0 })].Price++

@@ -57,7 +57,7 @@ func TestPlaceMissionMovesAReplacementTheGraphShows(t *testing.T) {
 	if n, ok := graphMissionOf(s, "detour"); !ok || n.Number != 31 || !n.MapMark {
 		t.Fatalf("the graph shows the moved replacement at %+v", n)
 	}
-	for number, words := range map[int]string{99: "no mission of this install's campaign", 10: "already used"} {
+	for number, words := range map[int]string{99: "no mission of this install's campaign", 10: "is used again"} {
 		msg := toolError(t, tool("place_mission", map[string]any{"mission": "detour", "kind": "replace", "number": number}))
 		if !strings.Contains(msg, words) {
 			t.Fatalf("replacing %d is refused with %q", number, msg)

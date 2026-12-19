@@ -689,11 +689,16 @@
     },
     {
       "command": "pointer",
-      "action": "move",
+      "action": "release",
       "at": {
-        "doll_slot": 1,
-        "offset_x": 3,
-        "offset_y": 3
+        "doll_slot": 1
+      }
+    },
+    {
+      "command": "pointer",
+      "action": "press",
+      "at": {
+        "doll_slot": 1
       }
     },
     {

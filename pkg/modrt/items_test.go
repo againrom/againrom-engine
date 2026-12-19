@@ -79,7 +79,7 @@ func TestItemDataFileRefusalsNameModFileAndLine(t *testing.T) {
 		{"missing text key", with(strings.Replace(itemRowSrc, `item.a`, `item.zzz`, 1), nil), `mod "m": data/items.toml:3: text key "item.zzz" is not in text/en/strings.toml`},
 		{"unknown key", with(itemRowSrc+"colour = 1\n", nil), `mod "m": data/items.toml:7: unknown key "colour"`},
 		{"missing file", map[string]string{}, `mod "m": main.star:2: game.data.add("data/items.toml"): data/items.toml: no such file in the mod folder`},
-		{"strings syntax", with(itemRowSrc, map[string]string{"text/en/strings.toml": "\"item.a\" = 3\n"}), `mod "m": text/en/strings.toml:1: "item.a" must be a string`},
+		{"strings syntax", with(itemRowSrc, map[string]string{"text/en/strings.toml": "\"item.a\" = 3\n"}), `mod "m": text/en/strings.toml:1: item.a must be a string, not an integer`},
 	}
 	for _, c := range cases {
 		_, err := loadItemMod(t, "rom1-en", c.files)

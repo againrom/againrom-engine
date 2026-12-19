@@ -3,15 +3,16 @@ package game
 import (
 	"crypto/sha256"
 	"fmt"
+	"strings"
 	"testing"
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/render/text"
 )
 
-// fontDigest hashes a font's whole Go value.
+// fontDigest hashes a font's whole Go value, less the Encode field the map editor sets.
 func fontDigest(font *text.Font) string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%#v", *font))))
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Replace(fmt.Sprintf("%#v", *font), ", Encode:(func(string) string)(nil)", "", 1))))
 }
 
 // oneLoaderFontDigests, per language selector, are the fonts the two former
