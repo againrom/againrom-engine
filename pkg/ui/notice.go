@@ -893,6 +893,14 @@ func (v *Viewer) NoticeSpeaker() (portrait bool, face *image.RGBA) {
 	return v.noticePortrait, v.noticeFace
 }
 
+// NoticeFaceWindow is the window cut from the face the open notice was pushed
+// with, or the zero rectangle when the speaker's record states none. It is
+// written with the face and covered by the same serial, so a witness hands the
+// layout the crop the draw uses.
+func (v *Viewer) NoticeFaceWindow() image.Rectangle {
+	return v.noticeFaceWindow
+}
+
 // SetNotice opens a notice over the map screen: the words to show and which
 // surface they use.
 //

@@ -20,6 +20,35 @@ func TestDialoguePortraitSelectedSourceWindows(t *testing.T) {
 	}
 }
 
+// A speaker's window cuts the 88x108 dialogue surface at its source box and
+// places it at destination (8,7) measured from the surface's bottom edge.
+func TestDialoguePortraitDrawsTheSpeakersWindow(t *testing.T) {
+	face := image.NewRGBA(image.Rect(0, 0, 160, 240))
+	for y := 0; y < 240; y++ {
+		for x := 0; x < 160; x++ {
+			face.SetRGBA(x, y, color.RGBA{R: uint8(x + 1), G: uint8(y + 1), B: 24, A: 255})
+		}
+	}
+	l := AuthoredDialogueLayout().WithPortrait(true).WithFaceWindow(NoticeFaceWindow(15, 21))
+	l.Frame = &DialogFrame{PortraitBack: image.NewRGBA(image.Rect(0, 0, 160, 240)), Portrait: image.NewRGBA(image.Rect(0, 0, 88, 108))}
+	pic := RenderNotice(l, dialogueClaimFont(), "", face)
+	at := l.Portrait.Min.Add(image.Pt(8, 108-7-NoticeFaceWindow(15, 21).Dy()))
+	for y := 0; y < 96; y++ {
+		for x := 0; x < 72; x++ {
+			want := dialoguePackedColor(dialoguePackedWord(face.RGBAAt(15+x, 21+y), l.DialogueBackdrop.Layout), l.DialogueBackdrop.Layout)
+			if got := pic.RGBAAt(at.X+x, at.Y+y); got != want {
+				t.Fatalf("portrait (%d,%d) at %v = %v, want %v", x, y, at, got, want)
+			}
+		}
+	}
+	defaultLayout := AuthoredDialogueLayout().WithPortrait(true)
+	defaultLayout.Frame = l.Frame
+	defaultWindow := RenderNotice(defaultLayout, dialogueClaimFont(), "", face)
+	if defaultWindow.RGBAAt(at.X, at.Y) == pic.RGBAAt(at.X, at.Y) {
+		t.Error("the default window draws the type window's corner")
+	}
+}
+
 func TestDialoguePortraitPackedCopyRowsKeysClipsAndGuards(t *testing.T) {
 	source := []uint16{1, 0, 0x8000, 0x8001, 91, 92, 93, 94, 2, 3, 4, 5, 95, 96, 97, 98, 6, 7, 8, 9, 99, 100, 101, 102, 10, 11, 12, 13, 103, 104, 105, 106}
 	for _, keyed := range []bool{false, true} {

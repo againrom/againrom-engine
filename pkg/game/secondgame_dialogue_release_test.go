@@ -1,14 +1,17 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/render/backdrop"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -194,6 +197,7 @@ func TestReleaseSecondGameMissionTenAllDialoguePages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	trollPages := 0
 	for event := 1; event <= 7; event++ {
 		if !mw.openDialogue(event) {
 			t.Fatalf("mission10 event%d did not open", event)
@@ -211,10 +215,15 @@ func TestReleaseSecondGameMissionTenAllDialoguePages(t *testing.T) {
 				t.Fatalf("event%d page%d not delivered", event, part)
 			}
 			portrait, face := mw.view.NoticeSpeaker()
-			layout := front.Words.OnLayout(ui.AuthoredDialogueLayout()).WithPortrait(portrait)
+			window := mw.view.NoticeFaceWindow()
+			layout := front.Words.OnLayout(ui.AuthoredDialogueLayout()).WithPortrait(portrait).WithFaceWindow(window)
 			layout.Frame = front.gameMenuArt()
 			picture := image.NewRGBA(image.Rect(0, 0, 640, 480))
 			ui.ComposeDialogueNotice(picture, layout, front.Font.Value(), body, face, layout.Box.Min)
+			if speaker, named := EventPartSpeaker(payload, part, audience); named && speaker == 623 {
+				trollPages++
+				checkSecondGameTrollPortrait(t, front, face, window, layout, picture)
+			}
 			if out := os.Getenv("AGAINROM_ROM2_DIALOGUE_FRAMES"); out != "" {
 				writeFramePNG(t, filepath.Join(out, fmt.Sprintf("%s-event%d-page%d.png", filepath.Base(os.Getenv("AGAINROM_ASSETS")), event, part)), picture)
 			}
@@ -236,5 +245,62 @@ func TestReleaseSecondGameMissionTenAllDialoguePages(t *testing.T) {
 			}
 		}
 		t.Logf("event%d delivered %d pages", event, pages)
+	}
+	if trollPages == 0 {
+		t.Fatal("mission10 dialogue pages named no troll speaker 623")
+	}
+}
+
+// checkSecondGameTrollPortrait checks the installed troll speaker against the
+// claims' source box and destination: 72x96 at (15,21) drawn at (8,7) from the
+// 88x108 surface's bottom edge (R2-ENGINE-819, R2-ENGINE-821).
+func checkSecondGameTrollPortrait(t *testing.T, front *FrontEnd, face *image.RGBA,
+	window image.Rectangle, layout ui.Dialog, frame *image.RGBA) {
+	t.Helper()
+	wantWindow := image.Rect(15, 21, 87, 117)
+	if window != wantWindow {
+		t.Fatalf("troll speaker window = %v, want %v", window, wantWindow)
+	}
+	wantFace, err := readInstallBMP(front.Archives.Containers, graphicsPrefix+"infowindow/Troll4.bmp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyBlack(wantFace)
+	if face == nil || face.Bounds() != wantFace.Bounds() || !bytes.Equal(face.Pix, wantFace.Pix) {
+		t.Fatal("troll speaker face is not the installed Troll4.bmp")
+	}
+	art := front.gameMenuArt()
+	if art == nil || art.Portrait == nil {
+		t.Fatal("no installed portrait border art")
+	}
+	pane := layout.Box.Min.Add(layout.Portrait.Min)
+	at := image.Pt(8, 108-7-wantWindow.Dy())
+	checked, bad := 0, 0
+	for y := 0; y < wantWindow.Dy(); y++ {
+		for x := 0; x < wantWindow.Dx(); x++ {
+			local := at.Add(image.Pt(x, y))
+			if art.Portrait.RGBAAt(local.X, 107-local.Y).A != 0 {
+				continue
+			}
+			src := face.RGBAAt(wantWindow.Min.X+x, wantWindow.Min.Y+y)
+			if src.A == 0 || src.R>>3 == 0 && src.G>>2 == 0 && src.B>>3 == 0 {
+				continue
+			}
+			want := dialoguePackedPicture(src)
+			if layout.DialogueBackdrop.Layout == backdrop.RGB555 {
+				want = color.RGBA{uint8(int(src.R>>3) * 255 / 31), uint8(int(src.G>>3) * 255 / 31), uint8(int(src.B>>3) * 255 / 31), src.A}
+			}
+			got := frame.RGBAAt(pane.X+local.X, pane.Y+local.Y)
+			checked++
+			if got != want {
+				if bad < 5 {
+					t.Errorf("troll portrait (%d,%d) at %v: frame %v, Troll4.bmp %v", x, y, local, got, want)
+				}
+				bad++
+			}
+		}
+	}
+	if checked < 1000 || bad != 0 {
+		t.Errorf("troll portrait: %d pixels checked, %d differ", checked, bad)
 	}
 }
