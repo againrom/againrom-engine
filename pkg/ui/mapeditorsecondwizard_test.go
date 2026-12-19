@@ -107,3 +107,48 @@ func TestSecondGameTriggerWizardOffersTheOperationRows(t *testing.T) {
 		t.Fatalf("the new action is written as %+v", n)
 	}
 }
+
+// The second game's wizard offers the common checks as the first game's rows:
+// a group's member count, a unit in a rectangle, a unit's health and a unit
+// alive or dead (R2-ENGINE-1696, R2-ENGINE-1730, R2-ENGINE-2916). The health
+// row written is check 4 on the unit with selector 6.
+func TestSecondGameTriggerWizardOffersTheCommonCheckRows(t *testing.T) {
+	e, host := wizardChoiceEditor(t)
+	e.Layout(1920, 1080)
+	e.doc.Script.Limits = scriptprofile.Second
+	e.doc.Script.Catalog = secondCatalog()
+	v, ok := e.scriptPopup()
+	if !ok || v.trigger == nil {
+		t.Fatal("no trigger popup")
+	}
+	e.loadWizard(v)
+	items := e.wizItems(true)
+	row := func(op uint32, word string) int {
+		return slices.IndexFunc(items, func(it wizItem) bool { return it.opcode == op && it.labelWord == word })
+	}
+	for _, r := range []struct {
+		op   uint32
+		word string
+	}{{1, "editor.wizard.c2.groupcount"}, {2, "editor.wizard.c2.unitarea"}, {4, "editor.wizard.c.health"},
+		{5, "editor.wizard.c.unitdead"}, {5, "editor.wizard.c.unitalive"}, {8, "editor.wizard.c2.playercount"}} {
+		if row(r.op, r.word) < 0 {
+			t.Errorf("no ready row %s of check %d", r.word, r.op)
+		}
+	}
+	health := row(4, "editor.wizard.c.health")
+	e.wizardRowButton(actAddPair, 0, false)
+	n := 0
+	for e.WizardField("c"+string(rune('0'+n+1))+".item") >= 0 {
+		n++
+	}
+	wizardChoose(t, e, "c"+string(rune('0'+n))+".item", int64(health))
+	e.obj.open = -1
+	e.applyWizard(v)
+	if len(host.plans) != 1 {
+		t.Fatalf("%d writes, note %q", len(host.plans), e.obj.note)
+	}
+	p := host.plans[0].Pairs
+	if l := p[len(p)-1].Left; l.Keep || l.Opcode != 4 || l.Types[1] != scriptInt || l.Values[1] != 6 {
+		t.Fatalf("the health check is written as %+v", p[len(p)-1])
+	}
+}

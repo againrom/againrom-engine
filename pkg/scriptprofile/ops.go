@@ -767,17 +767,25 @@ var firstActions = []Op{
 // Action 6's vector follows its selector (R2-ENGINE-1726); check 65538
 // stores two and carries none. An id absent here is shown by its raw number.
 var secondChecks = []Op{
-	{Ops: OpsSecond, Condition: true, ID: 1, Name: "Units in group", Word: "editor.second.check.1", Decoded: true, Offered: true, Signature: sig(group)},
+	{Ops: OpsSecond, Condition: true, ID: 1, Name: "Units in group", Word: "editor.second.check.1", Decoded: true, Offered: true, Signature: sig(group), // R2-ENGINE-1696, R2-ENGINE-1452
+		Presets: []WizardPreset{{Order: 6, Word: "editor.wizard.c2.groupcount", ChooseCmp: true, Compared: "count"}}},
 	// No installed node holds check 2; its body tests U's cell against the
 	// four corner scalars, inclusive, and no other record holds an area
 	// (R2-ENGINE-1730, R2-ENGINE-2134).
-	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit inside box", Word: "editor.second.check.2", Decoded: true, Offered: true, Shape: ShapeBox, Signature: sig(unit("unit"), cell("corner"), cell("corner2"))},
+	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit inside box", Word: "editor.second.check.2", Decoded: true, Offered: true, Shape: ShapeBox, Signature: sig(unit("unit"), cell("corner"), cell("corner2")),
+		Presets: []WizardPreset{{Order: 1, Word: "editor.wizard.c2.unitarea", Right: 1, Also: [][2]int64{{1, 0}}}}},
 	{Ops: OpsSecond, Condition: true, ID: 3, Name: "Unit within N cells of a cell", Word: "editor.second.check.3", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""), number(""), number("limit"))},
-	{Ops: OpsSecond, Condition: true, ID: 4, Name: "Unit health", Word: "editor.second.check.4", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector"))},
-	{Ops: OpsSecond, Condition: true, ID: 5, Name: "Unit alive", Word: "editor.second.check.5", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, Condition: true, ID: 4, Name: "Unit health", Word: "editor.second.check.4", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector")), // R2-ENGINE-1315, R2-ENGINE-2916
+		Presets: []WizardPreset{{Order: 12, Word: "editor.wizard.c.health", Fixed: []uint32{6}, Cmp: 2, ChooseCmp: true, Compared: "health"}}},
+	{Ops: OpsSecond, Condition: true, ID: 5, Name: "Unit alive", Word: "editor.second.check.5", Decoded: true, Offered: true, Signature: sig(unit("unit")), // R2-ENGINE-1696
+		Presets: []WizardPreset{
+			{Order: 5, Word: "editor.wizard.c.unitdead", Also: [][2]int64{{1, 1}}},
+			{Order: 10, Word: "editor.wizard.c.unitalive", Cmp: 1, Also: [][2]int64{{0, 1}}},
+		}},
 	{Ops: OpsSecond, Condition: true, ID: 6, Name: "Cells between two units", Word: "editor.second.check.6", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},
 	{Ops: OpsSecond, Condition: true, ID: 7, Name: "Cells from unit to cell", Word: "editor.second.check.7", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell"))},
-	{Ops: OpsSecond, Condition: true, ID: 8, Name: "Units of player", Word: "editor.second.check.8", Decoded: true, Offered: true, Signature: sig(player("player"))},
+	{Ops: OpsSecond, Condition: true, ID: 8, Name: "Units of player", Word: "editor.second.check.8", Decoded: true, Offered: true, Signature: sig(player("player")), // R2-ENGINE-1696, R2-ENGINE-1452
+		Presets: []WizardPreset{{Order: 7, Word: "editor.wizard.c2.playercount", ChooseCmp: true, Compared: "count"}}},
 	{Ops: OpsSecond, Condition: true, ID: 9, Name: "Map id of the unit's attack target", Word: "editor.second.check.9", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, Condition: true, ID: 10, Name: "Relation between players", Word: "editor.second.check.10", Decoded: true, Offered: true, Signature: sig(player("player"), player("player2"))},
 	{Ops: OpsSecond, Condition: true, ID: 11, Name: "No effect", Word: "editor.second.check.11", Decoded: true},
