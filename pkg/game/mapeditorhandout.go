@@ -174,7 +174,7 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	if r.Place == "" && offerRowOf(k.Table).Ordered {
 		out = append(out, s.offerOrderFields("", r)...)
 	}
-	out = append(out, workspaceText("town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)), s.offerStageField("", k.Table, r), s.offerFromField("", k.Table, r))
+	out = append(out, s.offerTownField("", k.Table, r), s.offerStageField("", k.Table, r), s.offerFromField("", k.Table, r))
 	out = append(out, s.offerConditions("", k.Table, r)...)
 	out = append(out, s.offerTopicFields("", k.Table, r)...)
 	if r.Place == "" {

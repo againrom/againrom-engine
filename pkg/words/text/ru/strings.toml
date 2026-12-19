@@ -3039,7 +3039,7 @@
 "editor.towns.offer.once.every" = "При каждом визите"
 "editor.towns.offer.once.on" = "Один раз"
 "editor.towns.offer.town" = "Город"
-"editor.towns.offer.town.hint" = "Город, в таверне которого звучит разговор. Если не указан, разговор звучит в Плагате."
+"editor.towns.offer.town.hint" = "Город, которому принадлежит строка. Строка таверны без города стоит в Плагате."
 "editor.towns.offer.town.default" = "Не указан (%s)"
 "editor.towns.when.add" = "Добавить условие"
 "editor.towns.when.add.hint" = "Разговор звучит, когда выполнены все условия. Новое условие начинается с первого значения; измените его потом."

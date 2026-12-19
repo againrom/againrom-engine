@@ -314,7 +314,7 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		}
 		if offerRowOf(k.Table).Topics {
 			out = append(out, s.offerTopicFields(prefix, k.Table, r)...)
-			out = append(out, workspaceText(prefix+"town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)))
+			out = append(out, s.offerTownField(prefix, k.Table, r))
 		} else {
 			out = append(out, mission)
 		}
@@ -593,20 +593,36 @@ func (s *mapInspectionEdits) modSpeakerRecords() []mod.Speaker {
 	return slices.DeleteFunc(held.Speakers.Speakers, func(r mod.Speaker) bool { return r.Off })
 }
 
-// offerTownField is the choice of a tavern row's town: each town of the
-// game and the mod, and the row that names none, which stands in Plagat
+// offerTownField is the one town field of every offer table, on the Towns
+// page and the Hand-out page alike: a choice over the game's towns and the
+// mod's own. A table whose rows may name no town (Quest) leads with the
+// entry for the row that names none, which stands in its default town
 // (mod.TavernTownDefault).
 func (s *mapInspectionEdits) offerTownField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
 	x := s.inspector
 	book, d := s.townsBook(), s.workspace.Project
-	_, plagat, _, _ := townValues(book, d, mod.TavernTownDefault)
-	f := ui.InspectionField{Key: prefix + "town", Label: x.word("editor.towns.offer.town"), Meaning: x.word("editor.towns.offer.town.hint"), Value: int64(r.Town),
-		Choices: []ui.InspectionChoice{x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), x.townShown(plagat)))}}
-	for _, id := range townIDs(book, d) {
-		_, entry, _, _ := townValues(book, d, id)
-		f.Choices = append(f.Choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
+	f := ui.InspectionField{Key: prefix + "town", Label: x.word("editor.towns.offer.town"), Meaning: x.word("editor.towns.offer.town.hint"), Value: int64(r.Town)}
+	if book != nil {
+		if offerRowOf(table).Quest {
+			_, dflt, _, _ := townValues(book, d, mod.TavernTownDefault)
+			f.Choices = append(f.Choices, x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), x.townShown(dflt))))
+		}
+		ids := townIDs(book, d)
+		if ids == nil {
+			// A catalog that takes no layer (the second game's) still lists its towns.
+			ids = book.catalog.IDs()
+			for _, rec := range d.TownRecords {
+				if !slices.Contains(ids, rec.Entry.ID) {
+					ids = append(ids, rec.Entry.ID)
+				}
+			}
+		}
+		for _, id := range ids {
+			_, entry, _, _ := townValues(book, d, id)
+			f.Choices = append(f.Choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
+		}
 	}
-	if offerTownDefault(d, table, r) {
+	if offerRowOf(table).Quest && offerTownDefault(d, table, r) {
 		f.Value = 0
 	}
 	if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {

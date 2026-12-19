@@ -325,3 +325,22 @@ func TestModTownsPageAddsATownWithNamesDescriptionAndPicture(t *testing.T) {
 		}
 	}
 }
+
+// Every offer table's town field is the one choice over the game's and the
+// mod's towns; a tavern row's field shows its default when none is set.
+func TestOfferTablesShareOneTownField(t *testing.T) {
+	_, s, _ := handoutEditFixture(t, "english", "")
+	d := s.workspace.Project
+	d.TownRecords = append(d.TownRecords, mod.TownRecord{Entry: town.Entry{ID: 99, Name: "Newtown"}})
+	tavern := s.offerTownField("offer.", town.TavernTable, town.OfferRow{})
+	shop := s.offerTownField("", town.ShopTable, town.OfferRow{Town: 99})
+	rest := func(f ui.InspectionField) []ui.InspectionChoice {
+		return slices.DeleteFunc(slices.Clone(f.Choices), func(c ui.InspectionChoice) bool { return c.Value == 0 })
+	}
+	if !slices.ContainsFunc(shop.Choices, func(c ui.InspectionChoice) bool { return c.Value == 99 }) || !slices.Equal(rest(tavern), rest(shop)) {
+		t.Fatal(tavern.Choices, shop.Choices)
+	}
+	if tavern.Value != 0 || tavern.Choices[0].Value != 0 || shop.Value != 99 {
+		t.Fatal(tavern.Value, tavern.Choices, shop.Value)
+	}
+}

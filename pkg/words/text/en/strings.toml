@@ -3042,7 +3042,7 @@
 "editor.towns.offer.once.every" = "At every visit"
 "editor.towns.offer.once.on" = "Once"
 "editor.towns.offer.town" = "Town"
-"editor.towns.offer.town.hint" = "The town whose tavern holds the talk. Not stated, it stands in Plagat."
+"editor.towns.offer.town.hint" = "The town the row belongs to. A tavern row that names none stands in Plagat."
 "editor.towns.offer.town.default" = "Not stated (%s)"
 "editor.towns.when.add" = "Add condition"
 "editor.towns.when.add.hint" = "Every condition must hold for the talk to be heard. A new condition starts from its first value; change it afterwards."
