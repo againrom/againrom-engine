@@ -57,6 +57,13 @@ type Entry struct {
 	// NameKey is the mod text key the title is read from in the play
 	// language; empty reads Name alone.
 	NameKey string `json:"name-key,omitempty"`
+	// Brief is the town's description text on the world map; BriefKey is the
+	// mod text key it is read from in the play language.
+	Brief    string `json:"brief,omitempty"`
+	BriefKey string `json:"brief-key,omitempty"`
+	// Picture names the town's picture, a PNG of the mod that declared it
+	// (the mod's ID and the path inside it once loaded).
+	Picture string `json:"picture,omitempty"`
 	// OpensAfter is the mission whose win opens the town to travel; zero
 	// opens it from the start.
 	OpensAfter int `json:"opens-after,omitempty"`

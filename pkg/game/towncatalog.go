@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"image"
 	"slices"
 
 	"againrom/pkg/base"
@@ -66,6 +67,9 @@ type townBook struct {
 	catalog      *town.Catalog
 	descriptions map[string]*town.Description
 	art          map[*town.Description]map[string][]byte
+	// pictures are the PNG pictures of the mods' towns, by the entry's
+	// Picture.
+	pictures map[string]image.Image
 	// loads are the deferred art reads of each description in art.
 	loads map[*town.Description]*townArtLoads
 	// addedOffers are the catalog's offer rows a mod added over layer 0.

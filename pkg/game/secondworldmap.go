@@ -258,6 +258,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 		in.text = func(kind string, id int) (string, string) { return s.assets.worldMapRecordText(t.in, kind, id) }
 	}
 	v := s.view(in)
+	t.townPictures(&v)
 	if row.History && t.in.Archives != nil && t.in.Archives.Containers != nil {
 		a := s.assets
 		for i := range v.Missions {
@@ -386,4 +387,30 @@ func (p *worldMapPage) tick() ui.TownAction {
 		p.host.worldFlag1Frame++
 	}
 	return worldMapTick(p)
+}
+
+// townPictures gives each town record of v the description text and the
+// picture its catalog entry holds, a mod's own town: the text in the
+// install's alphabet and the picture as the record's marker.
+func (t *townScreen) townPictures(v *ui.WorldMapView) {
+	if t.sess == nil || t.sess.Town == nil || t.sess.Town.camp.Towns == nil {
+		return
+	}
+	book := t.sess.Town.camp.Towns
+	for i := range v.Missions {
+		m := &v.Missions[i]
+		if m.Kind != placeTown {
+			continue
+		}
+		e, ok := book.catalog.Town(m.Number)
+		if !ok {
+			continue
+		}
+		if e.Brief != "" {
+			m.Briefing = EncodeModText(e.Brief, t.in.textSelector())
+		}
+		if pic := book.pictures[e.Picture]; pic != nil {
+			m.Marker = pic
+		}
+	}
 }

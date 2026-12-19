@@ -1,9 +1,11 @@
 package game
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
+	"image/png"
 	"io/fs"
 	"maps"
 	"slices"
@@ -138,6 +140,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	described := map[string]mod.Source{}
 	firstOf := map[string]mod.Source{}
 	patches := make([]mod.Patch[int, town.Entry], 0, len(d.Records))
+	pictures := map[string]image.Image{}
 	for _, r := range d.Records {
 		// A first-game town is a chapter town; the catalog's other hook
 		// set and offer source would add a town that never shows.
@@ -157,6 +160,13 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 				r.Entry.Name = shown
 				encoded = true
 			}
+		}
+		if r.PictureFile != nil {
+			img, err := png.Decode(bytes.NewReader(r.PictureFile.Data))
+			if err != nil {
+				return nil, nil, r.Source.Errorf("picture %s: %v", r.PictureFile.Path, err)
+			}
+			pictures[r.Entry.Picture] = img
 		}
 		if r.Description != nil {
 			data[r.Entry.Description] = r.Description.Data
@@ -229,7 +239,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	if err != nil {
 		return nil, nil, err
 	}
-	book := &townBook{catalog: catalogOf(l.Records), descriptions: map[string]*town.Description{}}
+	book := &townBook{catalog: catalogOf(l.Records), descriptions: map[string]*town.Description{}, pictures: pictures}
 	for _, e := range book.catalog.Towns {
 		desc := decoded[e.Description]
 		book.descriptions[e.Description] = desc

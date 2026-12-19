@@ -1,7 +1,9 @@
 package mod
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
 	"slices"
 
 	"againrom/pkg/rules"
@@ -174,7 +176,7 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 	}
 	var look func(string) (string, bool)
 	for i := range records {
-		if records[i].Entry.NameKey != "" {
+		if records[i].Entry.NameKey != "" || records[i].Entry.BriefKey != "" {
 			if look, err = r.text(); err != nil {
 				return err
 			}
@@ -189,6 +191,17 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 	for i := range records {
 		t := &records[i]
 		t.Dir = r.Dir
+		if slices.ContainsFunc(t.Fields, func(f PatchField) bool { return f.Name == "picture" }) {
+			data, path, err := TownPicture.ReadIn(r.Dir, t.Entry.Picture)
+			if err != nil {
+				return WithWords(&ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q: %v", t.Entry.Picture, err)}, err)
+			}
+			if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+				return &ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q is not a PNG: %v", t.Entry.Picture, err)}
+			}
+			t.PictureFile = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir}
+			t.Entry.Picture = ModDescriptionName(r.Mod, path)
+		}
 		if !slices.ContainsFunc(t.Fields, func(f PatchField) bool { return f.Name == "description" }) ||
 			!TownDescription.Names(t.Entry.Description) {
 			continue

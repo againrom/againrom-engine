@@ -257,6 +257,9 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		add.Meaning, add.Detail = x.word("editor.handout.npc"), "add"
 	}
 	out = append(out, add)
+	addTown := workspaceText("addtown", x.word("editor.towns.addtown"), "")
+	addTown.Meaning = x.word("editor.towns.addtown.hint")
+	out = append(out, addTown)
 	chapters := make([]ui.InspectionChoice, 0, len(main))
 	_, allMissions := s.campaignMissions(d)
 	missions := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.nothing")}
@@ -833,7 +836,7 @@ func (s *mapInspectionEdits) townGroupLabel(now town.Entry, rec *mod.TownRecord)
 // town's row in the list; a town only an offer names has the row alone.
 func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument, id int, opens []ui.InspectionChoice, sets map[string]mod.Strings) ([]ui.InspectionField, string) {
 	x := s.inspector
-	base, now, rec, _ := townValues(book, d, id)
+	base, now, rec, inGame := townValues(book, d, id)
 	if now.NameKey != "" {
 		if v := sets[x.editorTextLanguage()][now.NameKey]; v != "" {
 			now.Name = v
@@ -849,7 +852,7 @@ func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument
 	case rec != nil && rec.Off:
 		out = append(out, ui.InspectionField{Key: prefix + "on", Label: x.word("editor.towns.switchon"), Meaning: x.word("editor.towns.switchon.hint"), Action: true, Column: 1})
 	default:
-		if rec != nil {
+		if rec != nil && inGame {
 			out = append(out, x.pageLine(ui.NoteInfo, prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.opensLabel(d, base.OpensAfter))))
 		}
 		out = append(out, langTextPair(x.editorTextLanguage(), prefix+"name", x.word("editor.towns.name"), x.word("editor.towns.name.hint"), func(l string) string {
@@ -858,6 +861,15 @@ func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument
 			}
 			return now.Name
 		}, 0)...)
+		out = append(out, langTextPair(x.editorTextLanguage(), prefix+"brief", x.word("editor.towns.brief"), x.word("editor.towns.brief.hint"), func(l string) string {
+			if now.BriefKey != "" {
+				return sets[l][now.BriefKey]
+			}
+			return now.Brief
+		}, 0)...)
+		pic := workspaceText(prefix+"picture", x.word("editor.towns.picture"), now.Picture)
+		pic.Meaning, pic.Pick = x.word("editor.towns.picture.hint"), []string{"png"}
+		out = append(out, pic)
 		o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
 		if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
 			o.Choices = append(o.Choices, x.textChoice(o.Value, s.opensLabel(d, now.OpensAfter)))
@@ -873,7 +885,7 @@ func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument
 		if rec != nil {
 			var kept []string
 			for _, f := range rec.Fields {
-				if !slices.Contains([]string{"name", "name-key", "opens-after", "map-point", mod.OffField}, f.Name) {
+				if !slices.Contains([]string{"name", "name-key", "brief", "brief-key", "picture", "opens-after", "map-point", mod.OffField}, f.Name) {
 					kept = append(kept, f.Name)
 				}
 			}
@@ -924,6 +936,15 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 			return gone
 		}
 		return s.addOffer(w, npc, 0)
+	case key == "addtown":
+		if strings.TrimSpace(value) == "" {
+			return nil
+		}
+		if err := s.addTown(w, book, value); err != nil {
+			return err
+		}
+		_, err := s.missionDraft(w)
+		return err
 	case strings.HasPrefix(key, "town."):
 		_, id, field, ok := modRowKey(key)
 		if !ok || field == "" {
@@ -931,6 +952,22 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 		}
 		if field == "addoffer" {
 			return s.addTownOffer(w, id)
+		}
+		if field == "picture" {
+			if strings.TrimSpace(value) == "" {
+				return nil
+			}
+			rel, data, err := s.modAssetDraft("towns", value, modAssetName(value))
+			if err != nil {
+				return err
+			}
+			if err := k.importFiles(pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
+				return s.editTown(w, book, id, "picture", rels[0])
+			}}); err != nil {
+				return err
+			}
+			_, err = s.missionDraft(w)
+			return err
 		}
 		if !townCatalogTakesLayer(book.catalog) {
 			return gone
@@ -1145,18 +1182,26 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		}
 		rec.Entry.Name = v
 		set("name", v != "" && v != base.Name)
-	case strings.HasPrefix(field, "name."):
-		lang, ok := strings.CutPrefix(field, "name.")
-		if !ok || !slices.Contains(textLanguages(), lang) {
+	case strings.HasPrefix(field, "name.") || strings.HasPrefix(field, "brief."):
+		// A town's name and its description text are each one mod text key
+		// holding the text of every language.
+		what, lang, _ := strings.Cut(field, ".")
+		if !slices.Contains(textLanguages(), lang) {
 			return x.modGone("editor.towns.err.gone")
 		}
+		keyOf := func(e *town.Entry) *string { return &e.NameKey }
+		plainOf, limit, keyName, baseKey := func(e *town.Entry) *string { return &e.Name }, 40, "name-key", base.NameKey
+		if what == "brief" {
+			keyOf = func(e *town.Entry) *string { return &e.BriefKey }
+			plainOf, limit, keyName, baseKey = func(e *town.Entry) *string { return &e.Brief }, maxTownBrief, "brief-key", base.BriefKey
+		}
 		v := strings.TrimSpace(value)
-		if utf8.RuneCountInString(v) > 40 || !utf8.ValidString(v) {
-			return errors.New(x.word("editor.towns.err.name"))
+		if utf8.RuneCountInString(v) > limit || !utf8.ValidString(v) {
+			return errors.New(x.word("editor.towns.err." + what))
 		}
 		err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
 			sets := t.Strings
-			key := rec.Entry.NameKey
+			key := *keyOf(&rec.Entry)
 			if key == "" && v == "" {
 				return nil
 			}
@@ -1167,16 +1212,16 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 				}
 			}
 			shared := key != "" && (slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool {
-				return r.Entry.ID != id && r.Entry.NameKey == key
+				return r.Entry.ID != id && *keyOf(&r.Entry) == key
 			}) || s.keyCitedElsewhere(d, key, mod.TownsFile))
 			if key == "" || shared {
 				for _, l := range textLanguages() {
-					if values[l] == "" && rec.Entry.Name != "" {
-						values[l] = rec.Entry.Name
+					if values[l] == "" && *plainOf(&rec.Entry) != "" {
+						values[l] = *plainOf(&rec.Entry)
 					}
 				}
-				key = newModText(sets, "town."+strconv.Itoa(id)+".name", values)
-				rec.Entry.NameKey = key
+				key = newModText(sets, "town."+strconv.Itoa(id)+"."+what, values)
+				*keyOf(&rec.Entry) = key
 			}
 			if v == "" {
 				delete(sets[lang], key)
@@ -1190,14 +1235,17 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 				for _, l := range textLanguages() {
 					delete(sets[l], key)
 				}
-				rec.Entry.NameKey = ""
+				*keyOf(&rec.Entry) = ""
 			}
 			return nil
 		})
 		if err != nil {
 			return err
 		}
-		set("name-key", rec.Entry.NameKey != "" && rec.Entry.NameKey != base.NameKey)
+		set(keyName, *keyOf(&rec.Entry) != "" && *keyOf(&rec.Entry) != baseKey)
+	case field == "picture":
+		rec.Entry.Picture = strings.TrimSpace(value)
+		set("picture", rec.Entry.Picture != "" && rec.Entry.Picture != base.Picture)
 	case field == "opens":
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < 0 {
@@ -1244,6 +1292,32 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		d.TownRecords = append(d.TownRecords, rec)
 	}
 	return nil
+}
+
+// maxTownBrief is the most characters a town's description text holds.
+const maxTownBrief = 400
+
+// addTown adds a town of the mod's own: it takes the first town's
+// description, hooks, offers and map point, and the name typed in the
+// editor's language; the name, description text and picture are edited after
+// as any town's.
+func (s *mapInspectionEdits) addTown(w *editorWorkspaceState, book *townBook, name string) error {
+	first, ok := book.catalog.Town(chapterTown)
+	if !ok {
+		return s.inspector.modGone("editor.towns.err.gone")
+	}
+	d := w.Project
+	id := 0
+	for _, n := range townIDs(book, d) {
+		id = max(id, n)
+	}
+	id++
+	d.TownRecords = append(d.TownRecords, mod.TownRecord{
+		Source: mod.Source{Mod: w.Package.ID, File: mod.TownsFile},
+		Entry:  town.Entry{ID: id, Description: first.Description, Hooks: first.Hooks, Offers: first.Offers, MapPoint: first.MapPoint},
+		Fields: []mod.PatchField{{Name: "description"}, {Name: "hooks"}, {Name: "offers"}, {Name: "map-point"}},
+	})
+	return s.editTown(w, book, id, "name."+s.inspector.editorTextLanguage(), name)
 }
 
 // addTownOffer adds an offer to town id, said by the first character of the

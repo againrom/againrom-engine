@@ -2,11 +2,16 @@ package game
 
 import (
 	"bytes"
+	"image"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"againrom/internal/witness"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/text"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -250,5 +255,73 @@ func TestModTownsPageRefusesATownAndOfferAMissionNeeds(t *testing.T) {
 	}
 	if book == nil || !slices.Contains(book.catalog.IDs(), 1) {
 		t.Fatal("no first-game town book")
+	}
+}
+
+// A town added on the Towns page with an en and a ru name, a description and
+// a picture is written to the mod, read back by the towns reader, and shown
+// by the game's town catalogue in the play language.
+func TestModTownsPageAddsATownWithNamesDescriptionAndPicture(t *testing.T) {
+	_, s, _ := handoutEditFixture(t, "russian", "")
+	drawn := alphabetFont()
+	for i := range drawn.Glyphs {
+		drawn.Glyphs[i].Pixels[0] = text.Pixel{Level: text.MaxLevel, Painted: true}
+	}
+	s.inspector.font = drawn
+	host := filepath.Join(t.TempDir(), "port.png")
+	if err := os.WriteFile(host, witness.Bytes(t, image.NewRGBA(image.Rect(0, 0, 8, 8))), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	setTowns(t, s, "addtown", "Гавань")
+	setTowns(t, s, "town.2.name.en", "Harbor")
+	setTowns(t, s, "town.2.brief.en", "A quiet port.")
+	setTowns(t, s, "town.2.brief.ru", "Тихий порт.")
+	setTowns(t, s, "town.2.picture", host)
+	d := s.workspace.Project
+	src, _, err := d.townsDraft()
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, _, err := mod.ParseTowns("port", mod.TownsFile, src)
+	if err != nil || len(records) != 1 || records[0].Entry.ID != 2 || records[0].Entry.Picture != "assets/towns/port.png" ||
+		records[0].Entry.NameKey == "" || records[0].Entry.BriefKey == "" {
+		t.Fatalf("the written town reads back %+v: %v\n%s", records, err, src)
+	}
+	dir := t.TempDir()
+	writeTownMod(t, dir, "port", string(src))
+	for rel, data := range d.Files {
+		writeFileAll(t, filepath.Join(dir, "port", filepath.FromSlash(rel)), data)
+	}
+	for _, c := range []struct{ base, name, brief string }{{"rom1-en", "Harbor", "A quiet port."}, {"rom1-ru", "Гавань", "Тихий порт."}} {
+		res := runTownModsFor(t, c.base, dir, "port")
+		font := alphabetFont()
+		for i := range font.Glyphs {
+			font.Glyphs[i].Pixels[0] = text.Pixel{Level: text.MaxLevel, Painted: true}
+		}
+		if c.base == "rom1-ru" {
+			font.Selector = text.SelectorConverting
+		}
+		f := layerFront(t)
+		f.Font = resolved(font, nil)
+		if _, err := f.SetModTowns(res.Towns); err != nil {
+			t.Fatalf("%s: %v", c.base, err)
+		}
+		f.Town.Arrive()
+		sc := f.TownScreen().(*townScreen)
+		sc.enterWorldMap()
+		v := sc.WorldMapView()
+		if v.Problem != "" {
+			t.Fatalf("%s world map: %s", c.base, v.Problem)
+		}
+		i := slices.IndexFunc(v.Missions, func(m ui.WorldMapMission) bool { return m.Kind == placeTown && m.Number == 2 })
+		if i < 0 {
+			t.Fatalf("%s: the world map lists no town 2: %+v", c.base, v.Missions)
+		}
+		m := v.Missions[i]
+		name, _ := decodeSaveLabel(m.Title, font.Selector)
+		brief, _ := decodeSaveLabel(m.Briefing, font.Selector)
+		if name != c.name || brief != c.brief || m.Marker == nil || m.Marker.Bounds().Dx() != 8 {
+			t.Fatalf("%s shows %q, %q, picture %v", c.base, name, brief, m.Marker)
+		}
 	}
 }

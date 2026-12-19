@@ -104,6 +104,32 @@ var townKeys = []townKey{
 		write: townStringWrite(func(e *town.Entry) *string { return &e.NameKey }),
 	},
 	{
+		name: "brief",
+		read: func(file string, p tomlPair, e *town.Entry) (err error) {
+			e.Brief, err = townString(file, p)
+			return err
+		},
+		copy: func(dst *town.Entry, src town.Entry) {
+			dst.Brief, dst.BriefKey = src.Brief, ""
+		},
+		write: townStringWrite(func(e *town.Entry) *string { return &e.Brief }),
+	},
+	{
+		name: "brief-key",
+		read: func(file string, p tomlPair, e *town.Entry) (err error) {
+			e.BriefKey, err = townString(file, p)
+			return err
+		},
+		copy: func(dst *town.Entry, src town.Entry) {
+			dst.BriefKey = src.BriefKey
+			if src.BriefKey != "" && src.Brief != "" {
+				dst.Brief = src.Brief
+			}
+		},
+		write: townStringWrite(func(e *town.Entry) *string { return &e.BriefKey }),
+	},
+	townStringKey("picture", func(e *town.Entry) *string { return &e.Picture }),
+	{
 		name: "opens-after",
 		read: func(file string, p tomlPair, e *town.Entry) (err error) {
 			e.OpensAfter, err = townInt(file, p, 0)
@@ -181,19 +207,20 @@ func townStringWrite(field func(*town.Entry) *string) func(town.Entry) (string, 
 	}
 }
 
-// ResolveTownNames sets each record's title to the text of its name key
-// when text answers one, and keeps the name the record states otherwise.
+// ResolveTownNames sets each record's title and description to the text of
+// its name key and brief key when text answers one, and keeps the text the
+// record states otherwise.
 func ResolveTownNames(records []TownRecord, text func(key string) (string, bool)) {
 	if text == nil {
 		return
 	}
 	for i := range records {
 		r := &records[i]
-		if r.Entry.NameKey == "" {
-			continue
-		}
-		if v, ok := text(r.Entry.NameKey); ok && v != "" {
+		if v, ok := text(r.Entry.NameKey); r.Entry.NameKey != "" && ok && v != "" {
 			r.Entry.Name = v
+		}
+		if v, ok := text(r.Entry.BriefKey); r.Entry.BriefKey != "" && ok && v != "" {
+			r.Entry.Brief = v
 		}
 	}
 }
@@ -212,6 +239,10 @@ type TownRecord struct {
 	// is then the mod's ID and that path, the description's name in the
 	// merged catalog.
 	Description *TownDescriptionFile
+	// PictureFile is set when the record names a picture: its path inside the
+	// mod folder and its PNG bytes. Entry.Picture is then the mod's ID and
+	// that path.
+	PictureFile *TownDescriptionFile
 }
 
 // TownDescriptionFile is a town description a mod carries.

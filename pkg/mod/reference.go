@@ -45,6 +45,7 @@ var (
 	MissionTexts     = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"texts"}, loose: true, role: referencePages}
 	TownDescription  = Reference{Kind: "towns", tables: []string{"town"}, fields: []string{"description"}, exts: []string{".json"}, loose: true, role: referenceTown}
 	TownArt          = Reference{Kind: "towns", loose: true}
+	TownPicture      = Reference{Kind: "towns", tables: []string{"town"}, fields: []string{"picture"}, exts: []string{".png"}, loose: true}
 	SpeakerPicture   = Reference{Kind: "speakers", tables: []string{"speaker"}, fields: []string{"picture"}, loose: true}
 	StructurePicture = Reference{Kind: "structures", tables: []string{"structure"}, fields: []string{"picture", "destroyed", "info_picture"}, exts: []string{".png"}}
 	ObjectPicture    = Reference{Kind: "objects", tables: []string{"object"}, fields: []string{"picture"}, exts: []string{".png"}}

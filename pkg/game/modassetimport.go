@@ -38,6 +38,7 @@ var modAssets = []modAsset{
 	{folder: speakerAssets, ref: mod.SpeakerPicture, check: func(b []byte) error { _, err := decodeSpeakerPicture(b); return err }},
 	{folder: "towns", ref: mod.TownDescription, check: func(b []byte) error { _, err := town.Parse(b); return err }},
 	{folder: "towns", ref: mod.TownArt, check: func(b []byte) error { _, err := decodeModPicture(b, bmpDepth(b)); return err }},
+	{folder: "towns", ref: mod.TownPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
 	{folder: mod.SpellIcon.Kind, ref: mod.SpellIcon, check: func(b []byte) error { _, err := decodeSpellIcon(b); return err }},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(true)},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(false)},

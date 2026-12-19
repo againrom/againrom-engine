@@ -33,7 +33,7 @@ mission number. Only the manifest is required.
 | documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and entry picture | shared; text keys |
 | dolls | `data/dolls.toml`, `assets/dolls/*.png` | TOML subset; PNG | held file; row picture | shared |
 | missions | `data/missions.toml` | TOML subset | held file; row map and texts | shared; {lang} in map |
-| towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp` | TOML subset; JSON; BMP; UTF-8 TXT | held file; description; mod: art; talk install path | shared; name and talk texts per language |
+| towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp`, `assets/towns/**/*.png` | TOML subset; JSON; BMP; PNG; UTF-8 TXT | held file; description; mod: art; talk install path | shared; name, description and talk texts per language |
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
 | structures | `data/structures.toml`, `assets/structures/*.png` | TOML subset; PNG | held file; row picture, destroyed and info_picture | shared |
 | objects | `data/objects.toml`, `assets/objects/*.png` | TOML subset; PNG | held file; row picture | shared |
@@ -2493,6 +2493,9 @@ off with `off = true`. The second game's catalog takes no `[[town]]` or
 | `map-point` | one source: `{ object = n }` (an object of the world map), `{ record = true }` (the map description's record), or `{ point = [x, y], rect = [x, y, w, h] }`, a point and its click rect stated in world-map pixels |
 | `name` | the town's title on the map and on the home scroll, in UTF-8; the game draws it in the install's font, and a character the font has no glyph for is refused; it is the fallback when `name-key` has no text |
 | `name-key` | a text key of the mod's `text/<lang>/strings.toml`: the town's title in the play language, read from the language's text, else English; a record whose key has no text keeps `name` |
+| `brief` | the town's description text on the world map, up to 400 characters; the fallback when `brief-key` has no text |
+| `brief-key` | a text key of the mod's `text/<lang>/strings.toml`: the description in the play language, read from the language's text, else English |
+| `picture` | a `.png` file inside the mod folder (`assets/towns/port.png`), drawn on the world map at the town |
 | `opens-after` | the mission whose win opens the town; 0 is open from the start |
 | `missions` | the missions the town's buildings offer |
 | `cite` | the sources the record rests on, a list of strings |

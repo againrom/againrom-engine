@@ -53,7 +53,7 @@ func missingTownKeys(t *testing.T, data []byte) []string {
 
 // eastEntry sets every field a [[town]] table can set.
 var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapters", Offers: "chapter-keys",
-	MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: `Восток "East" \ 1`, NameKey: "town.east.name",
+	MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: `Восток "East" \ 1`, NameKey: "town.east.name", Brief: "East port", BriefKey: "town.east.brief", Picture: "assets/towns/east.png",
 	OpensAfter: 20, Missions: []int{31, 32}, Cite: []string{"TOWN-489", "owner"}}
 
 // A written towns file holds every key the decoder reads, in each table, and
@@ -61,7 +61,7 @@ var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapte
 // file without one key's line is reported as missing that key.
 func TestWriteTownsHoldsEveryKeyTheDecoderReads(t *testing.T) {
 	base := town.Entry{ID: 1, Description: "rom1", Hooks: "chapters", Offers: "chapter-keys",
-		MapPoint: town.MapPoint{Object: 1}, Name: "TOWN", NameKey: "town.base.name", Cite: []string{"TOWN-489"}}
+		MapPoint: town.MapPoint{Object: 1}, Name: "TOWN", NameKey: "town.base.name", Brief: "BRIEF", BriefKey: "town.base.brief", Picture: "assets/towns/base.png", Cite: []string{"TOWN-489"}}
 	data, err := WriteTowns([]string{"head line", ""}, []town.Entry{base, eastEntry})
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +110,8 @@ func TestWriteTownsForms(t *testing.T) {
 	if string(data) != want {
 		t.Fatalf("got\n%s\nwant\n%s", data, want)
 	}
-	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"name", "name-key"}) {
-		t.Fatalf("missing %v, want only name and name-key", missing)
+	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"name", "name-key", "brief", "brief-key", "picture"}) {
+		t.Fatalf("missing %v, want only name, name-key, brief, brief-key and picture", missing)
 	}
 }
 
