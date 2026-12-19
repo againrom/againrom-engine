@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/render/text"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -271,18 +272,87 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 	}
 }
 
+// TestSecondShopPlaqueAnchorsCheckTheCaptionPositions draws the second
+// game's four shop command captions from each town's profile offsets and
+// checks the draw anchors against R2-ENGINE-4640: labels at P+(554,34),
+// (553,84), (553,133), (554,179) and values at P+(554,52), (553,99),
+// (553,148), (554,197) below the page origin.
+func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
+	font := &text.Font{Glyphs: make([]text.Glyph, 224)}
+	for i := range font.Glyphs {
+		font.Glyphs[i] = text.Glyph{Width: 4, Height: 16, Advance: 4}
+	}
+	labels := [4]string{"Undo", "Buy", "Sell", "Exit"}
+	wantLabels := [4]image.Point{{554, 34}, {553, 84}, {553, 133}, {554, 179}}
+	wantValues := [4]image.Point{{554, 52}, {553, 99}, {553, 148}, {554, 197}}
+	for id := 1; id <= 3; id++ {
+		r := secondTownDescription(id).Room("shop")
+		l := ui.FirstShopLayout()
+		l.Character, l.Book = false, false
+		for i := range l.LabelOffset {
+			l.LabelOffset[i] = r.Shop.LabelOffset[i].Pt()
+			l.ValueOffset[i] = r.Shop.ValueOffset[i].Pt()
+		}
+		v := ui.ShopScreenView{Font: font, Layout: &l, Purse: 1000, Buy: 1000, Sell: 1000, Total: 1000,
+			Words: ui.Words{ShopUndo: labels[0], ShopBuy: labels[1], ShopSell: labels[2], ShopExit: labels[3]},
+			Live:  [4]bool{true, true, true, true}}
+		calls := text.Record(func() { ui.ComposeShopScreen(v, image.Point{}, false, nil, false) })
+		for i, r := range l.Button {
+			rows := map[int][]text.DrawCall{}
+			for _, call := range calls {
+				if !call.Flat && image.Pt(call.X, call.Y).In(r) {
+					rows[call.Y] = append(rows[call.Y], call)
+				}
+			}
+			if len(rows) != 2 {
+				t.Fatalf("town %d button %d: %d caption rows, want 2: %v", id, i, len(rows), rows)
+			}
+			var tops []int
+			for y := range rows {
+				tops = append(tops, y)
+			}
+			slices.Sort(tops)
+			for row, want := range []image.Point{wantLabels[i], wantValues[i]} {
+				caption := labels[i]
+				if row == 1 {
+					caption = "1,000"
+				}
+				w, _ := font.Measure(caption)
+				line := rows[tops[row]]
+				x := line[0].X
+				for _, call := range line[1:] {
+					x = min(x, call.X)
+				}
+				got := image.Pt(x+w/2, tops[row]+font.Height()/2)
+				if got != want {
+					t.Errorf("town %d button %d row %d: anchor %v, want %v", id, i, row, got, want)
+				}
+			}
+		}
+	}
+}
+
 // TestSecondShopRoomsCarryTheOriginalsArt checks the shop rooms' data: the
 // pack strip, its arrows, the gold picture and backinv.bmp in every town;
-// town 1's measured label offsets and its category layers, the subtree
-// each category's region matches on the catalogue shots (DIV-4091).
+// the caption offsets of R2-ENGINE-4640 in every town and its category
+// layers, the subtree each category's region matches on the catalogue shots
+// (DIV-4091).
 func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
+	labelOffset := [4]town.Point{{0, 6}, {0, 4}, {0, 6}, {0, 6}}
+	valueOffset := [4]town.Point{{0, 1}, {0, -1}, {0, 1}, {0, 1}}
 	for id := 1; id <= 3; id++ {
 		r := secondTownDescription(id).Room("shop")
 		if r == nil || r.Shop == nil || !r.Shop.MoneyLast || !r.Shop.MoneySigned || !r.Shop.TableShelfBack {
 			t.Fatalf("town %d: shop rules %+v", id, r)
 		}
-		if id > 1 && r.Shop.ValueOffset != ([4]town.Point{}) {
-			t.Errorf("town %d value offsets %v, want zero", id, r.Shop.ValueOffset)
+		if r.Shop.LabelOffset != labelOffset || r.Shop.ValueOffset != valueOffset {
+			t.Errorf("town %d label offsets %v value offsets %v, want %v and %v",
+				id, r.Shop.LabelOffset, r.Shop.ValueOffset, labelOffset, valueOffset)
+		}
+		for _, claim := range []string{"R2-ENGINE-2672", "R2-ENGINE-1385", "R2-ENGINE-4640"} {
+			if !slices.Contains(r.Shop.Cite, claim) {
+				t.Errorf("town %d shop rules do not cite %s", id, claim)
+			}
 		}
 		keys := map[string]string{}
 		for _, a := range r.Art {
@@ -299,12 +369,6 @@ func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 		t.Errorf("first game shop marks MoneySigned")
 	}
 	r := secondTownDescription(1).Room("shop")
-	if want := [4]town.Point{{1, 6}, {0, 4}, {1, 6}, {0, 6}}; r.Shop.LabelOffset != want {
-		t.Errorf("town 1 label offsets %v, want %v", r.Shop.LabelOffset, want)
-	}
-	if want := [4]town.Point{{0, 0}, {0, -2}, {0, 0}, {0, 0}}; r.Shop.ValueOffset != want {
-		t.Errorf("town 1 value offsets %v, want %v", r.Shop.ValueOffset, want)
-	}
 	keys := map[string]string{}
 	for _, a := range r.Scene.Art {
 		keys[a.Name] = a.Key

@@ -130,9 +130,9 @@ var shopShelfDrawRects = [4]image.Rectangle{
 // serves his hover tooltip.
 var shopMerchantRect = image.Rect(277, 112, 353, 288)
 
-// The four command buttons, top to bottom (SHOP-SCREEN-035). Each carries one
-// number and one command: purse, buy total, sell total, and the projected purse
-// after those trades (owner-directed, DIV-170).
+// The four command buttons, top to bottom (SHOP-SCREEN-035, R2-ENGINE-4640).
+// Each carries one number and one command: purse, buy total, sell total, and
+// the projected purse after those trades (owner-directed, DIV-170).
 var shopButtonRects = [4]image.Rectangle{
 	image.Rect(494, 15, 614, 67),
 	image.Rect(483, 67, 623, 113),

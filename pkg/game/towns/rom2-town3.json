@@ -304,8 +304,8 @@
        {"name": "plaque-player", "format": "picture", "key": "graphics/interface/costm%d.bmp", "index": [{"count": 7, "base": 1, "cite": ["R2-ENGINE-249"]}], "transparent": "black", "cite": ["R2-ENGINE-249"]}
      ],
      "pane": {"rect": [480, 238, 640, 480], "book": true, "book_offset": [0, 2], "cite": ["R2-ENGINE-249", "R2-SESSION-204", "R2-SESSION-217"]},
-     "shop": {"speech-dir": "shop_druid", "money-last": true, "money-signed": true, "table-shelf-back": true,
-       "cite": ["R2-ENGINE-354", "R2-SESSION-206", "R2-ENGINE-402", "R2-ENGINE-3574", "DIV-4090", "DIV-4092", "DIV-6129"]},
+     "shop": {"speech-dir": "shop_druid", "money-last": true, "money-signed": true, "table-shelf-back": true, "label-offset": [[0, 6], [0, 4], [0, 6], [0, 6]], "value-offset": [[0, 1], [0, -1], [0, 1], [0, 1]],
+       "cite": ["R2-ENGINE-354", "R2-SESSION-206", "R2-ENGINE-402", "R2-ENGINE-2672", "R2-ENGINE-3574", "R2-ENGINE-4640", "R2-ENGINE-1385", "DIV-4090", "DIV-4092", "DIV-6129"]},
      "buttons": [
        {"name": "shelf/0", "rect": [169, 112, 257, 224], "caption": 62, "cite": ["R2-ENGINE-269", "DIV-3064"]},
        {"name": "shelf/1", "rect": [169, 52, 265, 112], "caption": 64, "cite": ["R2-ENGINE-269", "DIV-3064"]},

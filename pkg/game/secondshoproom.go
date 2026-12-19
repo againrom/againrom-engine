@@ -256,7 +256,8 @@ func shopButton(r *town.RoomSpec, name string) *town.ButtonSpec {
 // dressShop fills the room's parts of a frame: the town's shop art
 // (R2-ENGINE-249), its scene's interior, and the first layout with the
 // town's category and keeper rectangles (R2-ENGINE-354, DIV-3064); a closed
-// category has no rectangle; the room's shop rules move the plaque labels.
+// category has no rectangle; the room's shop rules move the plaque captions
+// to the anchors of R2-ENGINE-2672 and R2-ENGINE-4640.
 // A room with a pane spec shows the character
 // panel (R2-SESSION-204, R2-SESSION-217).
 func (t *townScreen) dressShop(v *ui.ShopScreenView) {

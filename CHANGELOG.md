@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] In the second-game shop, Undo, Buy, Sell and Exit and their numbers now stand where the original draws them in every town; before, Undo and Sell sat a pixel right and the numbers a pixel low.
 - [ROM1] A hero's elemental protection from worn items now never drops below zero while the items are added in the original's order (weapon, shield, armour), so an item with a negative protection no longer cancels a positive one worn later.
 - [ROM1] A hero whose speed items and effects add up below zero and then change again now walks at the speed the original gives, and the saved game keeps the same speed modifier the original writes; a modifier above 24 is cleared before the next effect lands.
 - [BASE] The mod window's World map "Test path" no longer crawls at a frame every half second: each frame redraws only the changed part of the scaled map, and the road advances by elapsed time.
