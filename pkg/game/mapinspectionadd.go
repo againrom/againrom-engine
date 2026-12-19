@@ -29,11 +29,33 @@ type newRecordKind struct {
 	optional []string
 	spatial  bool
 	add      func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error)
+	// checked are keys AddRecord checks even when r holds no value of them.
+	checked []string
+	// area adds one record on every cell of r.Area and checks that area; a
+	// kind without it refuses an area. Nil too for whole.
+	area *newRecordArea
+	// whole is a kind AddRecord adds in one call of its own, outside the
+	// model change and the field step; the other callers refuse the kind.
+	whole func(s *mapInspectionEdits, r ui.InspectionNewRecord) (*ui.InspectionDocument, error)
+}
+
+// newRecordArea is how a kind of new record fills an area of cells.
+type newRecordArea struct {
+	check func(s *mapInspectionEdits, r ui.InspectionNewRecord) error
+	add   func(s *mapInspectionEdits, m *mapedit.Editor, k newRecordKind, r ui.InspectionNewRecord, index *int) (bool, error)
+}
+
+var trapArea = &newRecordArea{
+	check: (*mapInspectionEdits).checkTrapArea,
+	add:   (*mapInspectionEdits).addTrapArea,
 }
 
 var newRecordKinds = map[ui.RecordKind]newRecordKind{
 	ui.KindEnchantment: {edit: ui.KindEnchantment, required: []string{"template"}, optional: []string{"link"}, spatial: true,
-		add: (*mapInspectionEdits).addTrap},
+		add: (*mapInspectionEdits).addTrap, checked: []string{"spell"}, area: trapArea},
+	ui.KindMessage: {whole: func(s *mapInspectionEdits, _ ui.InspectionNewRecord) (*ui.InspectionDocument, error) {
+		return s.NewMessage(ui.InspectionMessageOwner{Kind: ui.KindMessage})
+	}},
 	ui.KindUnit: {edit: ui.KindUnit, required: []string{"identity"}, spatial: true,
 		add: func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error) {
 			_, err := s.AddUnitIdentity(r.Cell, recordValue(r, "identity"))
@@ -152,7 +174,7 @@ func recordValue(r ui.InspectionNewRecord, key string) int64 {
 
 func newRecordKindOf(kind ui.RecordKind) (newRecordKind, error) {
 	k, ok := newRecordKinds[kind]
-	if !ok {
+	if !ok || k.whole != nil {
 		return newRecordKind{}, fmt.Errorf("the editor adds no %s record", strings.ToLower(kind.String()))
 	}
 	return k, nil
@@ -165,8 +187,8 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		return nil, s.refuse()
 	}
 	defer s.worded(&said)
-	if r.Kind == ui.KindMessage {
-		return s.NewMessage(ui.InspectionMessageOwner{Kind: ui.KindMessage})
+	if w := newRecordKinds[r.Kind]; w.whole != nil {
+		return w.whole(s, r)
 	}
 	k, err := newRecordKindOf(r.Kind)
 	if err != nil {
@@ -175,8 +197,8 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 	if !k.complete(r) {
 		return nil, fmt.Errorf("the new %s lacks a value", strings.ToLower(r.Kind.String()))
 	}
-	if r.Kind == ui.KindEnchantment {
-		if err := s.checkNewValue(r, "spell"); err != nil {
+	for _, key := range k.checked {
+		if err := s.checkNewValue(r, key); err != nil {
 			return nil, err
 		}
 	}
@@ -192,7 +214,10 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 	oldMod := s.inspector.mod
 	next, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		if !r.Area.Empty() {
-			return s.addTrapArea(m, k, r, &index)
+			if k.area == nil {
+				return false, s.checkTrapArea(r)
+			}
+			return k.area.add(s, m, k, r, &index)
 		}
 		var err error
 		index, err = s.addOn(m, k, r)
@@ -295,7 +320,10 @@ func (s *mapInspectionEdits) CheckNewRecord(r ui.InspectionNewRecord, key string
 		return nil
 	}
 	if !r.Area.Empty() {
-		return s.checkTrapArea(r)
+		if k.area == nil {
+			return s.checkTrapArea(r)
+		}
+		return k.area.check(s, r)
 	}
 	_, _, err = s.trialAdd(k, r)
 	return err

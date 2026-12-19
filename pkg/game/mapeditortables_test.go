@@ -66,3 +66,22 @@ func TestPaletteKindsAreAddableInTheirFormat(t *testing.T) {
 		}
 	}
 }
+
+// Every kind on a row's Add palette is added through its row of
+// newRecordKinds, and every row is on a palette.
+func TestEveryPaletteKindAddsThroughItsRow(t *testing.T) {
+	onPalette := map[ui.RecordKind]bool{}
+	for format, row := range editRows {
+		for _, k := range row.adds {
+			onPalette[k] = true
+			if nk, ok := newRecordKinds[k]; !ok || (nk.add == nil) == (nk.whole == nil) {
+				t.Errorf("format %v palette kind %v has no one-way row", format, k)
+			}
+		}
+	}
+	for k := range newRecordKinds {
+		if !onPalette[k] {
+			t.Errorf("row of kind %v is on no palette", k)
+		}
+	}
+}
