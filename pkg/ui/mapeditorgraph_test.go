@@ -63,8 +63,8 @@ func graphEditor(t *testing.T, page CampaignGraphPage) (*MapEditor, *modesCalls)
 	e.doc.Edits.(*modesWorkspace).graph = page
 	_ = e.Key("package")
 	_ = e.Key("package")
-	if !e.modWindow || e.modPage != modPageGraph {
-		t.Fatalf("W shows page %d, open %v", e.modPage, e.modWindow)
+	if !e.ModWindowOpen() || e.modPage != modPageGraph {
+		t.Fatalf("W shows page %d, open %v", e.modPage, e.ModWindowOpen())
 	}
 	return e, calls
 }
@@ -182,7 +182,7 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 		t.Fatalf("page %d tabs %q", e.modPage, s.Tabs)
 	}
 	for _, want := range []int{modPageGraph, modPageFields} {
-		if _ = e.Key("package"); e.modPage != want || !e.modWindow {
+		if _ = e.Key("package"); e.modPage != want || !e.ModWindowOpen() {
 			t.Fatalf("the window's key shows page %d, want %d", e.modPage, want)
 		}
 	}
@@ -332,8 +332,8 @@ func TestCampaignGraphMovesUnderItsView(t *testing.T) {
 			t.Fatalf("%s: the sheet stands at %v, want %v (%v)", tc.key, at(), tc.want, err)
 		}
 	}
-	if !e.modWindow || e.modPage != modPageGraph {
-		t.Fatalf("a key left the page: window %v page %d", e.modWindow, e.modPage)
+	if !e.ModWindowOpen() || e.modPage != modPageGraph {
+		t.Fatalf("a key left the page: window %v page %d", e.ModWindowOpen(), e.modPage)
 	}
 	ground := center(l.CanvasBoxes.rect(0))
 	e.Pointer(Input{CursorX: ground.X, CursorY: ground.Y, WheelY: -1}, time.Unix(1, 0))
@@ -357,8 +357,8 @@ func TestCampaignGraphMovesUnderItsView(t *testing.T) {
 	if got := at(); got.Y <= 0 {
 		t.Fatalf("the bar's lower arrow left the sheet at %v", got)
 	}
-	if e.Dirty() || !e.modWindow {
-		t.Fatalf("moving the graph: dirty %v window %v", e.Dirty(), e.modWindow)
+	if e.Dirty() || !e.ModWindowOpen() {
+		t.Fatalf("moving the graph: dirty %v window %v", e.Dirty(), e.ModWindowOpen())
 	}
 }
 

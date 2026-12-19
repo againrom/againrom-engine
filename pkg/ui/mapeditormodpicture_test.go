@@ -40,8 +40,8 @@ func TestModWindowDrawsNoPictureOfASelectedRecord(t *testing.T) {
 	e.doc.Records[0].Preview = treeFrame()
 	_ = e.Key("package")
 	_ = e.Key("package")
-	if !e.modWindow || e.modPage != modPageGraph {
-		t.Fatalf("W is on page %d, open %v", e.modPage, e.modWindow)
+	if !e.ModWindowOpen() || e.modPage != modPageGraph {
+		t.Fatalf("W is on page %d, open %v", e.modPage, e.ModWindowOpen())
 	}
 	s, _, ok := e.modSpec()
 	if !ok {

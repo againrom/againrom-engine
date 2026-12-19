@@ -112,7 +112,7 @@ func TestModWindowCtrlTabIsNotTheFieldTab(t *testing.T) {
 	at := e.obj.focus
 	updateEditorKeys(t, e, ebiten.KeyControl, ebiten.KeyTab)
 	updateEditorKeys(t, e, ebiten.KeyControl, ebiten.KeyShift, ebiten.KeyTab)
-	if e.obj.focus != at || !e.modWindow {
+	if e.obj.focus != at || !e.ModWindowOpen() {
 		t.Fatalf("Ctrl+Tab moved W's place from %d to %d", at, e.obj.focus)
 	}
 	for _, key := range []string{"nextmap", "prevmap"} {

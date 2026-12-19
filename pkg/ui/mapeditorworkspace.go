@@ -378,7 +378,7 @@ func (e *MapEditor) keyWorkspace(key string) error {
 	e.leave(leaveDrag | leavePick | leaveReport)
 	if key == "package" {
 		e.message = ""
-		e.modWindow = true
+		e.selectWindow(&modWindowRow)
 		e.modConfirm = ""
 		e.objectHidden = false
 		e.modPage = modPageFields

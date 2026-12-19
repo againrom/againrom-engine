@@ -432,8 +432,8 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 		t.Fatalf("warning note click: clicked %v page %d", clicked, e.modPage)
 	}
 	_ = e.Key("package")
-	if e.modPage != modPageGraph || !e.modWindow {
-		t.Fatalf("the window's key left page %d, open %v", e.modPage, e.modWindow)
+	if e.modPage != modPageGraph || !e.ModWindowOpen() {
+		t.Fatalf("the window's key left page %d, open %v", e.modPage, e.ModWindowOpen())
 	}
 	// Wrapped warnings scroll by records, each shown whole.
 	var texts []string
@@ -490,11 +490,11 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 	host.graph = modesGraph()
 	e.doc, e.catalog = nil, true
 	e.SetModHost(func() ModWindowHost { return noMapHost{host} })
-	if err := e.Key("pages"); err != nil || e.modWindow || e.message == "" {
-		t.Fatalf("pages with no map: %v window %v message %q", err, e.modWindow, e.message)
+	if err := e.Key("pages"); err != nil || e.ModWindowOpen() || e.message == "" {
+		t.Fatalf("pages with no map: %v window %v message %q", err, e.ModWindowOpen(), e.message)
 	}
-	if err := e.Key("package"); err != nil || !e.modWindow {
-		t.Fatalf("W with no map: %v window %v", err, e.modWindow)
+	if err := e.Key("package"); err != nil || !e.ModWindowOpen() {
+		t.Fatalf("W with no map: %v window %v", err, e.ModWindowOpen())
 	}
 	if field, _, _ := e.FieldFocus(); field != -1 || e.obj.focus != -1 {
 		t.Fatalf("W with no map: field %d, control %d", field, e.obj.focus)
@@ -510,7 +510,7 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 		_ = e.ChromeImage()
 	}
 	modesClick(e, center(l.Tabs[1]))
-	if e.modPage != modPageGraph || !e.modWindow {
+	if e.modPage != modPageGraph || !e.ModWindowOpen() {
 		t.Fatalf("the graph tab left page %d", e.modPage)
 	}
 	for _, key := range []string{"tab", "backtab", "package", "package"} {
@@ -523,8 +523,8 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 	s, _, _ = e.modSpec()
 	l = layoutPopup(s, e.font, e.bodyFont())
 	modesClick(e, center(l.Buttons[0]))
-	if !e.modWindow || e.doc != nil {
-		t.Fatalf("Open other left window %v map %v", e.modWindow, e.doc != nil)
+	if !e.ModWindowOpen() || e.doc != nil {
+		t.Fatalf("Open other left window %v map %v", e.ModWindowOpen(), e.doc != nil)
 	}
 	if e.prompt.kind != promptMapsFolder || e.prompt.scope != "folder" || e.message == "" {
 		t.Fatalf("Open other with no path window: prompt %d for %q, message %q", e.prompt.kind, e.prompt.scope, e.message)
@@ -534,8 +534,8 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 	s, _, _ = e.modSpec()
 	l = layoutPopup(s, e.font, e.bodyFont())
 	modesClick(e, center(l.Buttons[len(l.Buttons)-1]))
-	if e.modWindow || !e.catalog {
-		t.Fatalf("Close left window %v catalog %v (confirm %q, prompt %d, message %q)", e.modWindow, e.catalog, e.modConfirm, e.prompt.kind, e.message)
+	if e.ModWindowOpen() || !e.catalog {
+		t.Fatalf("Close left window %v catalog %v (confirm %q, prompt %d, message %q)", e.ModWindowOpen(), e.catalog, e.modConfirm, e.prompt.kind, e.message)
 	}
 }
 

@@ -154,9 +154,9 @@ type editorMode struct {
 	// dialog is the dialogue file the dialog window shows, nil when it shows
 	// message pages or is shut.
 	dialog     *dialogSource
-	modWindow  bool
-	modPage    int // W's page shown, one of the modPage constants
-	modGridTop int // the first row of the mod page's grid that shows
+	windowRow  *objectWindowRules // the selected window row; nil is the object window
+	modPage    int                // W's page shown, one of the modPage constants
+	modGridTop int                // the first row of the mod page's grid that shows
 	// msgGridTop is the first row of the message popup's speaker grid.
 	msgGridTop int
 	// modStripTop is the first cell each picture strip shows, by field key.

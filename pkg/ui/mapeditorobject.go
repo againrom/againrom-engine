@@ -164,6 +164,10 @@ type objectWindowRules struct {
 	chain, characterSuffix, source string
 	toolbar                        []string
 	searchChoices, keepOnSwitch    bool
+	// modal marks the mod window's row; bind points a row's state columns at
+	// the editor's own.
+	modal bool
+	bind  func(*MapEditor, *objectWindowRules)
 }
 
 type windowNotes struct {
@@ -172,19 +176,32 @@ type windowNotes struct {
 }
 
 func (e *MapEditor) windowRules() objectWindowRules {
-	if !e.modWindow {
+	if e.windowRow == nil {
 		return objectWindowRules{record: e.selected}
 	}
-	return e.modWindowRules()
+	w := *e.windowRow
+	if w.bind != nil {
+		w.bind(e, &w)
+	}
+	return w
 }
+
+// selectWindow makes row the window the object window shows; nil is the
+// object window's own row. It is the only writer of the selection.
+func (e *MapEditor) selectWindow(row *objectWindowRules) { e.windowRow = row }
 
 var modWindowRow objectWindowRules
 
 func (e *MapEditor) modWindowRules() objectWindowRules {
 	w := modWindowRow
+	modWindowBind(e, &w)
+	return w
+}
+
+// modWindowBind points the mod row's scroll columns at the editor's state.
+func modWindowBind(e *MapEditor, w *objectWindowRules) {
 	w.notes.top, w.notes.last = &e.modNotesTop, &e.modNotesMore
 	w.fieldsTop, w.gridTop = &e.modFieldsTop, &e.modGridTop
-	return w
 }
 
 func init() {
@@ -196,7 +213,7 @@ func init() {
 		notes: windowNotes{lines: modNotesShown},
 		chain: ModChainKey, characterSuffix: ".character", source: "source",
 		toolbar:       []string{"add", "up", "down", "remove"},
-		searchChoices: true, keepOnSwitch: true,
+		searchChoices: true, keepOnSwitch: true, modal: true, bind: modWindowBind,
 	}
 }
 
@@ -1449,7 +1466,7 @@ func (e *MapEditor) closeObject() {
 	if e.windowRules().scope != nil {
 		e.obj.doc = nil
 	}
-	e.modWindow = false
+	e.selectWindow(nil)
 	e.graphLink = false
 	e.modConfirm = ""
 	e.messagePage, e.dialog = 0, nil

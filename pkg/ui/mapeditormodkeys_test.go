@@ -25,8 +25,8 @@ func TestModWindowOpensWithTheMapKeyboard(t *testing.T) {
 			}
 			for range 2 {
 				update(ebiten.KeyW)
-				if field, _, _ := e.FieldFocus(); field != -1 || !e.modWindow || e.obj.focus != -1 {
-					t.Fatalf("W: field %d, control %d, open %v", field, e.obj.focus, e.modWindow)
+				if field, _, _ := e.FieldFocus(); field != -1 || !e.ModWindowOpen() || e.obj.focus != -1 {
+					t.Fatalf("W: field %d, control %d, open %v", field, e.obj.focus, e.ModWindowOpen())
 				}
 				if e.chromeHit(p) != popNone {
 					t.Fatalf("the map probe at %v is covered by chrome", p)
@@ -40,11 +40,11 @@ func TestModWindowOpensWithTheMapKeyboard(t *testing.T) {
 					t.Fatal("the opening window took the map's arrow")
 				}
 				update(ebiten.KeyT)
-				if e.brush.mode == brushOff || !e.modWindow {
+				if e.brush.mode == brushOff || !e.ModWindowOpen() {
 					t.Fatal("the opening window took the terrain key or closed")
 				}
 				update(ebiten.KeyT)
-				if !e.FocusModField("title") || e.Key("escape") != nil || e.modWindow {
+				if !e.FocusModField("title") || e.Key("escape") != nil || e.ModWindowOpen() {
 					t.Fatal("the focused window did not close for reopening")
 				}
 			}
@@ -58,8 +58,8 @@ func TestModWindowOpensWithTheMapKeyboard(t *testing.T) {
 // are the map's.
 func TestModWindowKeepsFieldKeysAndAMapPressGivesThemToTheMap(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
-	if err := e.Key("package"); err != nil || !e.modWindow {
-		t.Fatalf("W: %v, open %v", err, e.modWindow)
+	if err := e.Key("package"); err != nil || !e.ModWindowOpen() {
+		t.Fatalf("W: %v, open %v", err, e.ModWindowOpen())
 	}
 	s, _, _ := e.modSpec()
 	for _, rr := range layoutPopup(s, e.font, e.bodyFont()).Rows {
@@ -109,8 +109,8 @@ func TestModWindowKeepsFieldKeysAndAMapPressGivesThemToTheMap(t *testing.T) {
 	}
 	update(true)
 	update(false)
-	if e.objectTyping() || !e.modWindow {
-		t.Fatalf("after a press on the map: typing %v, window %v", e.objectTyping(), e.modWindow)
+	if e.objectTyping() || !e.ModWindowOpen() {
+		t.Fatalf("after a press on the map: typing %v, window %v", e.objectTyping(), e.ModWindowOpen())
 	}
 	update(false, ebiten.KeyArrowLeft)
 	if c.X == x {

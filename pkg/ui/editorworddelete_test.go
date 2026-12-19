@@ -109,7 +109,7 @@ func TestEditorDropdownBackspaceKeepsRuneDeletion(t *testing.T) {
 		{"", ""}, {"a", ""}, {"два", "дв"}, {"one два", "one дв"}, {"a𝔸", "a"},
 	} {
 		e := NewMapEditor(nil, nil, nil)
-		e.modWindow = true
+		e.selectWindow(&modWindowRow)
 		e.obj.record, e.obj.open = modObjectRecord, 0
 		e.obj.search = tc.before
 		e.obj.choice = NewPicker([]PickerRow{{Text: "one два", Choosable: true}})

@@ -1044,7 +1044,7 @@ func (e *MapEditor) openDialogueIn(folder, name string, fresh bool, owner *Inspe
 	e.dialog = src
 	e.messageFor, e.messageNew = owner, InspectionMessageOwner{}
 	e.messagePage, e.messageFrom = NewMessagePage, NewMessagePage
-	e.modWindow = false
+	e.selectWindow(nil)
 	e.objectHidden, e.objectTop = false, 0
 	e.obj.doc = nil
 	e.loadObject()
@@ -1091,7 +1091,7 @@ func (e *MapEditor) closeDialogue() bool {
 	}
 	e.dialog, e.messagePage, e.messageFor = nil, 0, nil
 	e.obj.doc = nil
-	e.modWindow = true
+	e.selectWindow(&modWindowRow)
 	return true
 }
 

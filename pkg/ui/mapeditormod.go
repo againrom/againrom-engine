@@ -111,7 +111,7 @@ func (e *MapEditor) FocusModField(key string) bool {
 	return false
 }
 
-func (e *MapEditor) ModWindowOpen() bool { return e.modWindow }
+func (e *MapEditor) ModWindowOpen() bool { return e.windowRules().modal }
 
 // InspectionModMaps is a host that lists the maps of its open mod: the
 // package field "map", one choice per map with its role, the map these
@@ -186,8 +186,9 @@ func (e *MapEditor) openModRow(n int) {
 // mod window. A refusal shows in the message and leaves the window open.
 func (e *MapEditor) openMod(path string) {
 	e.catalogMods.held = false
-	if !e.modWindow {
-		e.modWindow, e.objectHidden = true, false
+	if !e.ModWindowOpen() {
+		e.selectWindow(&modWindowRow)
+		e.objectHidden = false
 		e.dropObject()
 		e.loadObject()
 	}
@@ -347,7 +348,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	e.modStatus = ""
 	e.modRefusal = ""
 	e.message = ""
-	e.modWindow = true
+	e.selectWindow(&modWindowRow)
 	e.objectHidden = false
 	e.dropObject()
 	e.loadObject()
@@ -675,7 +676,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		return true, e.keyTestPlay(key)
 	case "undo", "redo":
 		err := e.keyHistory(key)
-		e.modWindow = true
+		e.selectWindow(&modWindowRow)
 		e.objectHidden = false
 		e.obj.doc = nil
 		e.loadObject()
@@ -806,7 +807,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 // entered keeps the focus, so nothing typed is lost or read as a map key.
 func (e *MapEditor) modYieldKeys() {
 	o := &e.obj
-	if e.windowRules().key == nil || e.prompt.open() || e.modConfirm != "" || o.doc != e.doc || o.record != modObjectRecord {
+	if e.windowRules().key == nil || e.prompt.open() || e.modConfirm != "" || o.doc != e.doc || o.record != e.windowRules().record {
 		return
 	}
 	if o.focus >= 0 && o.focus < len(o.fields) && o.focus < len(o.buf) && o.buf[o.focus] != fieldInput(o.fields[o.focus]) {

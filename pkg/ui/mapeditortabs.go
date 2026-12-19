@@ -243,7 +243,8 @@ func (e *MapEditor) keyMapStep(key string) error {
 	}
 	e.ShowOpenMap((e.shownMap + step) % n)
 	if window.keepOnSwitch {
-		e.modWindow, e.objectHidden, e.obj.doc = true, false, nil
+		e.selectWindow(&modWindowRow)
+		e.objectHidden, e.obj.doc = false, nil
 		e.loadObject()
 		e.objectSpec()
 	}

@@ -152,7 +152,7 @@ func TestCampaignGraphCanvasEditsUseWorkspaceFields(t *testing.T) {
 			}
 			graphEditAction(t, e, "graph.link")
 			_ = e.Key("escape")
-			if e.graphLink || !e.modWindow {
+			if e.graphLink || !e.ModWindowOpen() {
 				t.Fatal("Esc did not cancel just the pending arrow")
 			}
 			if err := e.Key("saveas"); err != nil {
