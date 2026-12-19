@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] The mod window's Characters page now holds unit templates: under a game character it changes, set its statistics, weapon, shield and gold once (`body`, `reaction`, `mind`, `spirit`, `weapon`, `shield`, `gold` in `data/characters.toml`); every unit of that character on the mod's maps plays with them, and a unit placed in the editor carries the gold.
 - [BASE] A unit opened from a trigger's script in the map editor now has a Back button again, in the small unit window and the full one, and returns to the trigger with the draft kept.
 - [BASE] In the map editor, a second-game map now offers the "Drop zone (the party starts here)" row in the trigger wizard, copies, moves and deletes its traps and spells with an area selection, and lists every map of a mod that paints a ground or places a building class; before, the row was missing and those maps were left out.
 - [BASE] The map editor's MCP server now reads and edits every mod window page through its general tools: it turns to a page by name, reads its fields, sets a field and presses a row's button as a click does, and an empty page or a row button out of view is no longer refused.

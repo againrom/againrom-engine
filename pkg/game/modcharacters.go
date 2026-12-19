@@ -14,7 +14,8 @@ import (
 // It runs once, after SetMods and before any game is opened.
 //
 // An edit names definition rows (a row, or every tier of a family) and changes
-// the class and figure columns of those rows only, takes equipment off their
+// the class and figure columns of those rows, sets the statistics and the
+// weapon and shield cells a unit template gives, takes equipment off their
 // cells, and gives them a display name. Everything that builds a person from a
 // row reads the edited row, so a tavern candidate, a hired squad, a saved party
 // and a mission's placement of the row agree. A refusal names the mod, the file
@@ -88,6 +89,17 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 			}
 			if c.Face != 0 {
 				edit.Params[data.HumanSlotFace] = c.Face
+			}
+			for slot, v := range c.Stats {
+				if v != 0 {
+					edit.Params[slot] = v
+				}
+			}
+			if c.Weapon != nil {
+				edit.Cells[data.HumanCellWeapon] = *c.Weapon
+			}
+			if c.Shield != nil {
+				edit.Cells[data.HumanCellShield] = *c.Shield
 			}
 			for _, g := range c.Strip {
 				switch g {

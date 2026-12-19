@@ -1937,6 +1937,16 @@ load order, including family and individual-row edits that overlap. No
 `load-after` is required for target edits: a later `kind` replaces the
 earlier face with its own, then its explicit `face` applies if present.
 
+A `target` table is also a unit template, the values a kind of unit has when
+placed. It takes `body`, `reaction`, `mind` and `spirit` (1 to 100), `weapon`
+and `shield` (an item name; `""` empties the cell) and `gold` (1 to 1000000).
+A statistic, weapon or shield replaces that of the definition rows, so every
+unit of them on the mod's maps plays with it. `gold` is written into the unit's
+own loot record when the editor places a unit of those rows on a map; a unit
+already on a map keeps its gold. The Characters page shows these rows under a
+game character it changes; 0 or "Choose..." leaves the game's value. Armour is
+not a template key.
+
 ```toml
 [[character]]
 key  = "sellsword"

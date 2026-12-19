@@ -17,6 +17,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/internal/witness"
 	"againrom/pkg/data"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/text"
@@ -457,5 +458,50 @@ func TestModCharactersPageNewCharactersTakeTheRecordKeyRule(t *testing.T) {
 	}
 	if want := mod.RecordKey("character", func(k string) bool { return k == rows.Rows[0].Key }); rows.Rows[1].Key != want {
 		t.Fatalf("second key %q, the rule makes %q", rows.Rows[1].Key, want)
+	}
+}
+
+// A unit template set on the Characters page (a statistic, a weapon, gold) is
+// saved to the mod, reads back, and a unit of that definition row placed in the
+// editor carries the gold, while the game's row the mod's data edits carries the
+// statistic and the weapon.
+func TestModCharactersPageUnitTemplateReachesPlacedUnits(t *testing.T) {
+	x, s, _ := charactersPage(t, "en")
+	addCharacter(t, s, "change")
+	setCharacter(t, s, "character.0.body", "40")
+	setCharacter(t, s, "character.0.weapon", strconv.FormatInt(characterField(t, s, "character.0.weapon").Choices[1].Value, 10))
+	setCharacter(t, s, "character.0.gold", "250")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	look := func(string) (string, bool) { return "-", true }
+	back, err := mod.ParseCharacters("m", mod.CharactersFile, s.workspace.Project.Files[mod.CharactersFile], look, "en")
+	if err != nil || len(back.Rows) != 1 {
+		t.Fatalf("reload: %+v, %v", back, err)
+	}
+	r := back.Rows[0]
+	if r.Target != "Guard_1" || r.Stats[0] != 40 || r.Weapon == nil || *r.Weapon == "" || r.Gold != 250 {
+		t.Fatalf("template read back as %+v", r)
+	}
+	if _, err := s.AddUnitIdentity(image.Pt(12, 12), identityChoiceValue(mapload.Identity{Kind: mapload.UnitPerson, Row: 1})); err != nil {
+		t.Fatalf("place: %v", err)
+	}
+	m, _ := s.model.Map()
+	index := len(m.AuthoredUnits) - 1
+	stock, err := s.model.UnitStock(index)
+	if err != nil || stock < 0 {
+		t.Fatalf("placed unit has no loot record: %d, %v", stock, err)
+	}
+	if gold, err := s.model.FieldValue(mapedit.KindLoot, stock, "gold"); err != nil || gold != 250 {
+		t.Fatalf("placed unit gold %d, %v", gold, err)
+	}
+	table := *x.contextBase().table
+	f := &FrontEnd{InstallResources: InstallResources{Table: &table, Humans: table.Humans}}
+	if err := f.SetModCharacters(back); err != nil {
+		t.Fatal(err)
+	}
+	def, err := data.NewHumanDef("Guard_1", f.Humans.EntryParams(1))
+	if err != nil || def.Body != 40 || f.Humans.EntryStrings(1)[data.HumanCellWeapon] != *r.Weapon {
+		t.Fatalf("game row: body %d, weapon %q, %v", def.Body, f.Humans.EntryStrings(1)[data.HumanCellWeapon], err)
 	}
 }

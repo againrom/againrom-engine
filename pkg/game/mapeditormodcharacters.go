@@ -283,6 +283,9 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 			}
 			out = append(out, langTextPair(x.editorTextLanguage(), prefix+"name", x.word("editor.characters.name"), hint, func(l string) string { return sets[l][r.NameKey] }, 0)...)
 			out = append(out, s.characterFace(prefix+"face", r))
+			if r.Target != "" {
+				out = append(out, s.characterTemplateFields(prefix, r)...)
+			}
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "remove", Label: x.word("editor.characters.remove"),
 			Meaning: x.word("editor.characters.remove.hint"), Action: true, Column: 1})
@@ -291,6 +294,100 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 		}
 	}
 	return out
+}
+
+// templateGold is the gold the open mod's unit template gives a person placed
+// as id: the last change of a definition row of that person that sets it; 0
+// when no mod is open, the person is no row's or the loot head has no gold.
+func (s *mapInspectionEdits) templateGold(id mapload.Identity) int32 {
+	if s.workspace == nil || s.workspace.Project == nil || id.Kind == mapload.UnitCreature {
+		return 0
+	}
+	base := s.inspector.contextBase().table
+	if base == nil || base.Humans == nil || id.Row < 1 || id.Row >= base.Humans.Len() {
+		return 0
+	}
+	held, err := s.heldRows(s.workspace.Project, s.characterNames, mod.CharactersFile)
+	if err != nil {
+		return 0
+	}
+	var gold int32
+	for _, r := range held.Characters.Rows {
+		if r.Target != "" && r.Gold != 0 && slices.Contains(characterRows(base.Humans, r.Target), id.Row) {
+			gold = r.Gold
+		}
+	}
+	return gold
+}
+
+// templateGear is the item choice of the weapon or shield cell of a unit
+// template: the install's weapons or shields, the cell's item chosen.
+func (s *mapInspectionEdits) templateGear(key string, r mod.CharacterRow) (ui.InspectionField, func(installItem) bool) {
+	x := s.inspector
+	label, current, keep := x.word("editor.mod.weapon"), r.Weapon, weaponBase
+	if key == "shield" {
+		label, current, keep = x.word("editor.mod.shield"), r.Shield, func(it installItem) bool { return it.table == "shield" }
+	}
+	name := ""
+	if current != nil {
+		name = *current
+	}
+	return s.itemChoice(key, label, x.word("editor.characters.gear.hint"), name, x.installItems(), keep, nil, true), keep
+}
+
+// characterTemplateFields are the rows of a unit template on a game character's
+// change: the four statistics, the weapon and shield and the gold a unit of
+// its rows is placed with. A zero or unchosen row leaves the game's value.
+func (s *mapInspectionEdits) characterTemplateFields(prefix string, r mod.CharacterRow) []ui.InspectionField {
+	x := s.inspector
+	var out []ui.InspectionField
+	for i, key := range mod.AdjustStats {
+		out = append(out, ui.InspectionField{Key: prefix + key, Label: x.word("editor.unit.override." + key),
+			Meaning: x.word("editor.characters.stat.hint"), Value: int64(r.Stats[i])})
+	}
+	for _, key := range []string{"weapon", "shield"} {
+		f, _ := s.templateGear(key, r)
+		f.Key = prefix + key
+		out = append(out, f)
+	}
+	return append(out, ui.InspectionField{Key: prefix + "gold", Label: x.word("editor.mod.gold"),
+		Meaning: x.word("editor.characters.gold.hint"), Value: int64(r.Gold)})
+}
+
+// setTemplateField sets one unit template row of r from its page value.
+func (s *mapInspectionEdits) setTemplateField(r *mod.CharacterRow, field, value string) bool {
+	n, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || r.Target == "" {
+		return false
+	}
+	switch field {
+	case "weapon", "shield":
+		f, keep := s.templateGear(field, *r)
+		_, name, ok := pickedItem(value, s.inspector.installItems(), keep, nil)
+		if !ok && n != 0 || !ok && len(f.Choices) == 0 {
+			return false
+		}
+		cell := &r.Weapon
+		if field == "shield" {
+			cell = &r.Shield
+		}
+		*cell = nil
+		if ok {
+			*cell = &name
+		}
+		return true
+	case "gold":
+		if n < 0 || n > mod.MaxTemplateGold {
+			return false
+		}
+		r.Gold = int32(n)
+		return true
+	}
+	if i := slices.Index(mod.AdjustStats[:], field); i >= 0 && n >= 0 && n <= mod.AdjustMost {
+		r.Stats[i] = int32(n)
+		return true
+	}
+	return false
 }
 
 func (s *mapInspectionEdits) setCharactersField(key, value string) (*ui.InspectionDocument, error) {
@@ -422,7 +519,11 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 				return gone
 			}
 			r.Face = int32(n)
-			if r.Target != "" && r.Face == 0 && r.NameKey == "" && r.Kind == "" && len(r.Strip) == 0 {
+			if r.Target != "" && !r.Changes() {
+				d.Rows = slices.Delete(d.Rows, i, i+1)
+			}
+		case !r.Off && s.setTemplateField(r, field, value):
+			if r.Target != "" && !r.Changes() {
 				d.Rows = slices.Delete(d.Rows, i, i+1)
 			}
 		case strings.HasPrefix(field, "name.") && !r.Off:

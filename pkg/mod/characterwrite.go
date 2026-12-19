@@ -45,6 +45,27 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 			}
 			r.pairs = append(r.pairs, missionPair{"strip", q})
 		}
+		for i, key := range AdjustStats {
+			if c.Stats[i] != 0 {
+				r.pairs = append(r.pairs, missionPair{key, strconv.Itoa(int(c.Stats[i]))})
+			}
+		}
+		for _, f := range []struct {
+			key   string
+			value *string
+		}{{"weapon", c.Weapon}, {"shield", c.Shield}} {
+			if f.value != nil {
+				if err := add(f.key, *f.value); err != nil {
+					return nil, err
+				}
+				if *f.value == "" {
+					r.pairs = append(r.pairs, missionPair{f.key, `""`})
+				}
+			}
+		}
+		if c.Gold != 0 {
+			r.pairs = append(r.pairs, missionPair{"gold", strconv.Itoa(int(c.Gold))})
+		}
 		if c.Off {
 			r.pairs = append(r.pairs, missionPair{OffField, "true"})
 		}

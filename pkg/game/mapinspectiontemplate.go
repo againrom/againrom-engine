@@ -47,6 +47,11 @@ func (s *mapInspectionEdits) placeRecord(m *mapedit.Editor, cell image.Point, ki
 						return false, err
 					}
 				}
+				if gold := s.templateGold(id); gold != 0 {
+					if _, err = setUnitGold(m, index, int64(gold)); err != nil {
+						return false, err
+					}
+				}
 			}
 		case rosterStructure:
 			if err = s.inspector.checkRosterKind(value); err == nil {
