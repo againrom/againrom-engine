@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"strconv"
+	"time"
 
 	"againrom/pkg/render/catmullrom"
 )
@@ -33,13 +35,33 @@ func (e *MapEditor) worldMapPlaying() bool {
 	return ok && f.WorldMap.Playing
 }
 
-// worldMapStep advances a running path preview by one frame and shows the
-// page again with its focus kept.
+// worldMapPaint is one paint of the game's map; a path preview runs at its
+// pace whatever the frame rate of the window.
+const worldMapPaint = time.Second / 60
+
+// worldMapStep advances a running path preview by the paints the time since
+// its last step holds (at most 6 at once) and shows the page again with its
+// focus kept.
 func (e *MapEditor) worldMapStep() {
 	if !e.worldMapPlaying() {
+		e.worldMapStepAt = time.Time{}
 		return
 	}
-	if _, err := e.commandSetMapField(mapField{Scope: ModWorldMapScope, Key: WorldMapStepKey}); err == nil {
+	now := time.Now()
+	n := 1
+	if !e.worldMapStepAt.IsZero() {
+		n = min(max(int(now.Sub(e.worldMapStepAt)/worldMapPaint), 0), 6)
+	}
+	if n == 0 {
+		return
+	}
+	// Keep the remainder of the paint the steps did not use.
+	if e.worldMapStepAt.IsZero() || n == 6 {
+		e.worldMapStepAt = now
+	} else {
+		e.worldMapStepAt = e.worldMapStepAt.Add(time.Duration(n) * worldMapPaint)
+	}
+	if _, err := e.commandSetMapField(mapField{Scope: ModWorldMapScope, Key: WorldMapStepKey, Value: strconv.Itoa(n)}); err == nil {
 		e.refreshModFields()
 	}
 }
@@ -68,31 +90,83 @@ func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
 }
 
 // worldMapScaled keeps the map picture drawn at one frame, so the page's
-// every composition reuses it; a new source or frame drops it.
+// every composition reuses it; a new frame drops it. A new source of the same
+// size and frame (a path preview composes one each paint) redraws only the
+// rectangle its pixels changed in, over the kept picture.
 type worldMapScaled struct {
 	src   *image.RGBA
 	rect  image.Rectangle
 	image *image.RGBA
-	built int // how many times the picture was scaled
+	last  *image.RGBA // a copy of src's pixels as drawn
+	built int         // how many times the picture was scaled whole
 }
 
-// get is src drawn at rect, scaled once per source and rect.
+// get is src drawn at rect, scaled once per rect and then patched.
 func (w *worldMapScaled) get(src *image.RGBA, rect image.Rectangle) *image.RGBA {
 	if w.image != nil && w.src == src && w.rect == rect {
 		return w.image
 	}
 	size := rect.Size()
+	if w.image != nil && w.rect == rect && w.last != nil && w.last.Rect == src.Rect {
+		w.patch(src)
+		w.src = src
+		return w.image
+	}
 	picture := image.NewRGBA(rect)
+	w.image = picture
 	if size == src.Bounds().Size() {
 		draw.Draw(picture, rect, src, src.Bounds().Min, draw.Src)
 	} else {
-		scaled := image.NewRGBA(image.Rectangle{Max: size})
-		catmullrom.Resample(scaled, src, float64(size.X)/float64(src.Bounds().Dx()), 0, 0)
-		draw.Draw(picture, rect, scaled, image.Point{}, draw.Src)
+		catmullrom.Resample(picture, src, float64(size.X)/float64(src.Bounds().Dx()), float64(rect.Min.X), float64(rect.Min.Y))
 	}
-	w.src, w.rect, w.image = src, rect, picture
+	w.src, w.rect, w.last = src, rect, cloneRGBA(src)
 	w.built++
 	return picture
+}
+
+// patch redraws the part of the picture src changed, with the kernel's reach
+// around it, exactly as a whole redraw would.
+func (w *worldMapScaled) patch(src *image.RGBA) {
+	r := src.Rect
+	var d image.Rectangle
+	stride := r.Dx() * 4
+	for y := 0; y < r.Dy(); y++ {
+		row, old := src.Pix[y*src.Stride:y*src.Stride+stride], w.last.Pix[y*w.last.Stride:y*w.last.Stride+stride]
+		if string(row) == string(old) {
+			continue
+		}
+		lo, hi := 0, stride/4-1
+		for string(row[lo*4:lo*4+4]) == string(old[lo*4:lo*4+4]) {
+			lo++
+		}
+		for string(row[hi*4:hi*4+4]) == string(old[hi*4:hi*4+4]) {
+			hi--
+		}
+		d = d.Union(image.Rect(r.Min.X+lo, r.Min.Y+y, r.Min.X+hi+1, r.Min.Y+y+1))
+		copy(w.last.Pix[y*w.last.Stride:y*w.last.Stride+stride], row)
+	}
+	if d.Empty() {
+		return
+	}
+	s := float64(w.rect.Dx()) / float64(r.Dx())
+	if w.rect.Size() == r.Size() {
+		draw.Draw(w.image, d.Add(w.rect.Min.Sub(r.Min)), src, d.Min, draw.Src)
+		return
+	}
+	// A source pixel reaches the destination pixels within two source pixels.
+	reach := image.Rect(
+		int(math.Floor(float64(w.rect.Min.X)+float64(d.Min.X-r.Min.X-2)*s)),
+		int(math.Floor(float64(w.rect.Min.Y)+float64(d.Min.Y-r.Min.Y-2)*s)),
+		int(math.Ceil(float64(w.rect.Min.X)+float64(d.Max.X-r.Min.X+2)*s)),
+		int(math.Ceil(float64(w.rect.Min.Y)+float64(d.Max.Y-r.Min.Y+2)*s))).Intersect(w.rect)
+	catmullrom.Resample(w.image.SubImage(reach).(*image.RGBA), src, s, float64(w.rect.Min.X), float64(w.rect.Min.Y))
+}
+
+// cloneRGBA is a copy of p with its own pixels.
+func cloneRGBA(p *image.RGBA) *image.RGBA {
+	c := *p
+	c.Pix = append([]uint8(nil), p.Pix...)
+	return &c
 }
 
 // worldMapSize is the size of the map the game composes.

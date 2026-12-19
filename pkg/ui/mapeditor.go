@@ -402,6 +402,7 @@ type MapEditor struct {
 	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
 	specKeep                    specKeep            // the object spec built once within one chrome composition
 	worldMapScaled              worldMapScaled      // the world map picture scaled once per size
+	worldMapStepAt              time.Time           // when the path preview last stepped
 	hostTextSets                int                 // how many host text encoders were set
 	doc                         *InspectionDocument
 	font                        *text.Font

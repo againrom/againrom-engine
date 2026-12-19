@@ -319,9 +319,11 @@ func (s *mapInspectionEdits) toggleWorldPath() error {
 
 // stepWorldPath advances the path preview one paint, as the game's map does
 // (tick); the preview ends where the game's travel arrives.
-func (s *mapInspectionEdits) stepWorldPath() {
-	if s.worldPlay != nil && s.worldPlay.tick() {
-		s.worldPlay = nil
+func (s *mapInspectionEdits) stepWorldPath(paints int) {
+	for range max(paints, 1) {
+		if s.worldPlay != nil && s.worldPlay.tick() {
+			s.worldPlay = nil
+		}
 	}
 }
 
@@ -369,7 +371,8 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 	case ui.WorldMapPlayKey:
 		return nil, s.toggleWorldPath()
 	case ui.WorldMapStepKey:
-		s.stepWorldPath()
+		paints, _ := strconv.Atoi(v)
+		s.stepWorldPath(paints)
 		return nil, nil
 	}
 	// Any other edit or choice ends a preview of the old road.
