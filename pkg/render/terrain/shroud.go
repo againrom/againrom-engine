@@ -12,13 +12,14 @@ const ShroudLevels = 17
 // ShroudLevel is the shroud level of native pixel (i, y) of a terrain quad
 // whose corners stand at rows yTL, yTR, yBL, yBR and carry the levels lv in
 // the order TL, TR, BL, BR (TERR-FOG-037, TERR-FOG-083): InterpSpan down
-// column i's terrain span. A row outside the span takes the nearest span row;
-// a column with an empty span reports false and is left as it is.
+// column i's terrain span. A row outside the span takes the nearest span row.
+// A column whose span is empty or folded (a cliff quad whose bottom edge lies
+// above its top edge) is still painted by the terrain quad, so it takes the
+// level of its top row rather than staying unshrouded; the second result is
+// always true and remains so callers need not change.
 func ShroudLevel(yTL, yTR, yBL, yBR int, lv [4]uint8, i, y int) (int, bool) {
 	top, h := cellQuad{yTL: yTL, yTR: yTR, yBL: yBL, yBR: yBR}.span(i)
-	if h <= 0 {
-		return 0, false
-	}
+	h = max(h, 1)
 	j := min(max(y-top, 0), h-1)
 	return min(max(InterpSpan(lv[0], lv[1], lv[2], lv[3], i, j, CellSize, h), 0), ShroudLevels-1), true
 }

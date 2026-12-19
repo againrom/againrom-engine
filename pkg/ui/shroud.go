@@ -64,9 +64,7 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	}
 	top := edge(0.0, yTR, i, 0.0 < yTR)
 	h := edge(yBL, yBR, i, yBL >= yBR) - top
-	if h < 0.5 {
-		return c
-	}
+	h = max(h, 1.0)
 	j := clamp(floor(custom.y)-top, 0.0, h-1.0)
 	lv := floor(colour*16.0 + 0.5)
 	lt := lv.x*512.0 + (lv.y-lv.x)*16.0*i

@@ -150,11 +150,11 @@ func TestInstalledMissionTenOwnNameInUnitCard(t *testing.T) {
 		e.Select(recordOf(e.Document(), "Unit", i), true)
 		subject, ok := e.UnitCharacterSubject()
 		name, _ := ui.PanelSubjectName(subject)
-		want := x.table.NPCNames[51]
+		want := x.messageUTF8([]byte(x.table.NPCNames[51]))
 		if !ok || name != want {
-			t.Fatalf("mission10 unit 51 card name %q; want NPC 52 name %q", x.messageUTF8([]byte(name)), x.messageUTF8([]byte(want)))
+			t.Fatalf("mission10 unit 51 card name %q; want NPC 52 name %q", name, want)
 		}
-		t.Logf("unit 51 NPC 52 text/npcnames.txt line 52: %s", x.messageUTF8([]byte(want)))
+		t.Logf("unit 51 NPC 52 text/npcnames.txt line 52: %s", want)
 		return
 	}
 	t.Fatal("mission10 has no unit 51")

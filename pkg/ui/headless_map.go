@@ -19,10 +19,7 @@ import (
 func (v *Viewer) HeadlessMapFrame(cell image.Point, w, h int) (*image.RGBA, []HeadlessArtDraw, error) {
 	saved := *v.cam
 	defer func() { *v.cam = saved }()
-	v.cam.ViewW, v.cam.ViewH = w, h
-	v.cam.SetZoom(1)
-	v.cam.CenterOn(v.cellWorldCentre(cell))
-	v.refreshHoverLighting()
+	v.HeadlessCentreOn(cell, w, h)
 	pix, draws, err := v.headlessMapLayers()
 	if err != nil {
 		return nil, nil, err
@@ -133,4 +130,14 @@ func compositeHeadlessArt(dst *image.RGBA, d HeadlessArtDraw) {
 			dst.SetRGBA(x, y, color.RGBA{mix(src[0], o.R), mix(src[1], o.G), mix(src[2], o.B), 255})
 		}
 	}
+}
+
+// HeadlessCentreOn puts a w by h zoom-1 camera on cell, as HeadlessMapFrame
+// does, and leaves it there so HeadlessShroudMask and the art witnesses read
+// the same view.
+func (v *Viewer) HeadlessCentreOn(cell image.Point, w, h int) {
+	v.cam.ViewW, v.cam.ViewH = w, h
+	v.cam.SetZoom(1)
+	v.cam.CenterOn(v.cellWorldCentre(cell))
+	v.refreshHoverLighting()
 }
