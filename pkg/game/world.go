@@ -2736,7 +2736,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		if !readable || !mw.invParty.mage {
 			return
 		}
-		if reader, ok := mw.world.Entity(id); !ok || !sim.EntityBookReader(reader, game).Admits(spell) {
+		if reader, ok := mw.world.Entity(id); !ok || !mw.playerMayManage(id, false) || !sim.EntityBookReader(reader, game).Admits(spell) {
 			return
 		}
 		mw.pending = append(mw.pending, sim.ReadBook(id, sim.ItemSlot(idx)))

@@ -80,3 +80,23 @@ func TestPrismaticSprayFlipsThePrimaryOwnerBeforeSelecting(t *testing.T) {
 		t.Fatal("selector did not flip the primary owner hostile")
 	}
 }
+
+func TestPrismaticSprayRanksAMovingCandidateByItsFineCentre(t *testing.T) {
+	w := prismaticWorld(t, 0,
+		prismaticFoeAt(2, 9, 1),
+		prismaticFoeAt(3, 4, 1),
+		prismaticFoeAt(4, 3, 2),
+	)
+	w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{
+		Entity: 3, Current: true,
+		Position: SavedActorPosition{Cell: 1<<8 | 4, PackedCell: 1<<8 | 4, FineX: 0, FineY: 128},
+	}}}
+	ci, ti := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)
+	var ids []EntityID
+	for _, i := range w.prismaticVictims(ci, ti, prismaticTestRule, 0) {
+		ids = append(ids, w.entities[i].ID)
+	}
+	if want := []EntityID{2, 3}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("victims %v, want the primary and the moving foe whose fine centre is nearer %v", ids, want)
+	}
+}

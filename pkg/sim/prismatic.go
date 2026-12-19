@@ -85,7 +85,7 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 	facing := w.headingBetween(caster, primary)
 	scores := make([]uint32, len(cands))
 	for k, i := range cands {
-		scores[k] = (uint32(edgeDistance(&caster, &w.entities[i]))<<8 + w.prismaticTurnCost(facing, caster, w.entities[i])) & 0xffff
+		scores[k] = (uint32(w.targetEdgeDistance(caster, w.entities[i]))<<8 + w.prismaticTurnCost(facing, caster, w.entities[i])) & 0xffff
 		if !reach.keeps(scores[k], radius) {
 			scores[k] = 65535
 		}

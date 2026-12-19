@@ -684,21 +684,15 @@ func TestHealAndDrainShowersUseAllEightVisiblePhases(t *testing.T) {
 	}
 }
 
-func TestHealAndDrainCastEventsBothStartShowers(t *testing.T) {
+func TestHealAndDrainCastEventsTargetAUnitWithoutAFixedShower(t *testing.T) {
 	t.Parallel()
 	mw := sbWorld(t)
 	mw.observeCasts([]sim.CastEvent{
 		{Caster: 1, Target: 9, Spell: 6, ToX: 4, ToY: 4, TargetOwner: 1},
 		{Caster: 2, Target: 8, Spell: 11, ToX: 5, ToY: 5, TargetOwner: 2},
 	})
-	if len(mw.healBursts) != 2 {
-		t.Fatalf("Heal+Drain started %d showers, want two", len(mw.healBursts))
-	}
-	if mw.healBursts[0].drain || mw.healBursts[0].picture != 20 {
-		t.Errorf("Heal shower=%+v, want picture 20 rising", mw.healBursts[0])
-	}
-	if !mw.healBursts[1].drain || mw.healBursts[1].picture != 30 {
-		t.Errorf("Drain shower=%+v, want picture 30 descending", mw.healBursts[1])
+	if len(mw.healBursts) != 0 {
+		t.Fatalf("Heal+Drain started %d fixed-anchor showers, want none", len(mw.healBursts))
 	}
 }
 

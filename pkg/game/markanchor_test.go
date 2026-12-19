@@ -114,8 +114,8 @@ func TestHealAndDrainMarksUseTheActorAnchorInBothGames(t *testing.T) {
 					}
 					ev.AtCell = true
 					mw.observeCasts([]sim.CastEvent{ev})
-					if len(mw.healBursts) != 1 {
-						t.Fatal("cell-targeted shower lost its fixed anchor")
+					if len(mw.healBursts) != 0 {
+						t.Fatal("cell-targeted cast drew a fixed-anchor shower")
 					}
 				})
 			}

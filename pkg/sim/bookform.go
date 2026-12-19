@@ -15,6 +15,9 @@ type bookForm struct {
 	kind, effect uint8
 	part, row    uint16
 	slotted      bool
+	// consumeKnown is the server use arm's known-spell consumption; the
+	// first game's R0935 deletes the book and teaches nothing.
+	consumeKnown bool
 }
 
 // The first game's book is the decoded Book object kind 5 with one teach
@@ -22,7 +25,7 @@ type bookForm struct {
 // (DIV-3043's codes); it is read by the first game's rule on owner direction
 // and teaches only a spell the book holds, 1..29 (DIV-4369).
 var bookForms = [...]bookForm{
-	rules.SpellGameFirst:  {kind: 5, effect: 42},
+	rules.SpellGameFirst:  {kind: 5, effect: 42, consumeKnown: true},
 	rules.SpellGameSecond: {part: 14, row: 0x80, slotted: true},
 }
 

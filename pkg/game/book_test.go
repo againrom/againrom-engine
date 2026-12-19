@@ -109,7 +109,7 @@ func TestInventoryBookUseKeepsABookOfAKnownSpell(t *testing.T) {
 	}
 }
 
-func TestReadBookCommandOfAKnownSpellKeepsTheBookWithoutTheWindow(t *testing.T) {
+func TestReadBookCommandOfAKnownSpellConsumesTheBookWithoutLearning(t *testing.T) {
 	book := gameSpellBook(26)
 	mw := bookMission(t, true, book, book)
 	mw.enqueueEquip(0)
@@ -122,10 +122,10 @@ func TestReadBookCommandOfAKnownSpellKeepsTheBookWithoutTheWindow(t *testing.T) 
 	sim.Step(mw.world, []sim.Command{sim.ReadBook(7, sim.ItemSlot(0))})
 	afterItems, _ := mw.world.CarriedItems(7)
 	afterEntity := releaseEntity(t, mw, 7)
-	if !reflect.DeepEqual(afterItems, beforeItems) {
-		t.Fatalf("carried before %#v after %#v, want the known book kept", beforeItems, afterItems)
+	if len(afterItems) != 0 {
+		t.Fatalf("carried after %#v, want the known book used up", afterItems)
 	}
 	if afterEntity.Book != beforeEntity.Book || afterEntity.KnownSpells != beforeEntity.KnownSpells {
-		t.Fatalf("a refused read changed the reader: %+v -> %+v", beforeEntity, afterEntity)
+		t.Fatalf("a repeated read changed the reader: %+v -> %+v", beforeEntity, afterEntity)
 	}
 }

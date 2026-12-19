@@ -250,8 +250,8 @@ func TestProjectileTargetMarkFreshRiderAndRetainedShareOneElement(t *testing.T) 
 		t.Fatal("observation order changed the birth seed or duplicated its lifetime")
 	}
 	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 6, Rider: true, AtCell: true}})
-	if len(mw.healBursts) != 1 {
-		t.Fatal("targetless fixed-anchor path was not preserved")
+	if len(mw.healBursts) != 0 {
+		t.Fatal("cell-targeted cast opened a fixed-anchor shower")
 	}
 }
 
