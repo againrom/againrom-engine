@@ -274,7 +274,37 @@ func (e *MapEditor) commandPress(a pressArgs) (editorChange, error) {
 		e.windowClick(c.rect)
 		return editorChange{doc: changedDoc(before, e.doc)}, nil
 	}
+	if ch, ok, err := e.pressModField(a); ok {
+		return ch, err
+	}
 	return editorChange{}, words.Refuse("editor.refusal.popup_shows_no_control", a.Key, strings.Join(keys, ", "))
+}
+
+// pressModField presses a mod window action field or row button that is not
+// laid out, as a click on its button does.
+func (e *MapEditor) pressModField(a pressArgs) (editorChange, bool, error) {
+	if e.windowRules().action == nil || e.objectHidden {
+		return editorChange{}, false, nil
+	}
+	before := e.doc
+	for i, f := range e.obj.fields {
+		if f.Key != a.Key || !f.Action || f.ReadOnly || a.Field != "" && a.Field != f.Of || a.Value != "" && a.Value != f.TextValue {
+			continue
+		}
+		if err := e.applyModField(); err != nil {
+			return editorChange{}, true, err
+		}
+		if len(f.Pick) > 0 {
+			e.obj.focus = i
+			e.askPathQuestion(e.modPickQuestion(f))
+			return editorChange{doc: changedDoc(before, e.doc)}, true, nil
+		}
+		if err := e.modAction(f.Key, f.TextValue); err != nil {
+			return editorChange{}, true, err
+		}
+		return editorChange{doc: changedDoc(before, e.doc)}, true, nil
+	}
+	return editorChange{}, false, nil
 }
 
 // changedDoc is after when a control replaced the document, else nil.
@@ -434,14 +464,23 @@ func (e *MapEditor) modPageNames() []string {
 	return out
 }
 
+// modPageAliases are other names of W's pages.
+var modPageAliases = map[string]string{"companions": "characters", "world map": "worldmap"}
+
 // commandModPage shows W's page name as a click on its tab does.
 func (e *MapEditor) commandModPage(name string) (editorChange, error) {
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err
 	}
-	at := slices.Index(e.modPageNames(), name)
+	names := e.modPageNames()
+	at := slices.Index(names, name)
 	if at < 0 {
-		return editorChange{}, words.Refuse("editor.refusal.mod_window_shows_no", name, strings.Join(e.modPageNames(), ", "))
+		if alias, ok := modPageAliases[name]; ok {
+			at = slices.Index(names, alias)
+		}
+	}
+	if at < 0 {
+		return editorChange{}, words.Refuse("editor.refusal.mod_window_shows_no", name, strings.Join(names, ", "))
 	}
 	if e.modPage != e.modPages()[at] {
 		e.turnModPage(at)

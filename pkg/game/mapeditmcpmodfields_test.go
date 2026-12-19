@@ -500,6 +500,107 @@ func TestModFieldsConfirmedAnswersOnlyAPendingQuestion(t *testing.T) {
 	}
 }
 
+// Every mod window page is selected by its name, reads its fields and
+// companion rows on the Characters page, and the generic tools set a field
+// and press a row button as a click does.
+func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
+	h := modFieldsMod(t, pagesInstall)
+	h.set(t, "package", "adjust.0.add", "")
+	for _, c := range []struct{ page, scope string }{
+		{"characters", ui.ModCharactersScope}, {"terrain", ui.ModTerrainScope},
+		{"items", ui.ModItemsScope}, {"spells", ui.ModSpellsScope},
+		{"towns", ui.ModTownsScope}, {"bodies", ui.ModBodiesScope},
+		{"companions", ui.ModCompanionsScope}, {"screens", ui.ModScreensScope},
+		{"settings", ui.ModSettingsScope}, {"speakers", ui.ModSpeakersScope},
+		{"globals", ui.ModGlobalsScope}, {"structures", ui.ModStructuresScope},
+		{"documents", ui.ModDocumentsScope}, {"dolls", ui.ModDollsScope},
+		{"adjustments", ui.ModAdjustmentsScope}, {"worldmap", ui.ModWorldMapScope},
+		{"dialogues", ui.ModDialoguesScope},
+	} {
+		want := c.page
+		if want == "companions" {
+			// Companion rows stand on the Characters page.
+			want = "characters"
+		}
+		r := h.must("mod_page", map[string]any{"name": c.page})
+		var rep struct {
+			Fields   []modFieldRead `json:"fields"`
+			ModPage  string         `json:"mod_page"`
+			ModPages []string       `json:"mod_pages"`
+		}
+		if err := json.Unmarshal(asJSONBytes(t, commandReport(t, r)), &rep); err != nil {
+			t.Fatal(err)
+		}
+		if rep.ModPage != want || !slices.Contains(rep.ModPages, want) {
+			t.Fatalf("mod_page %s shows %q, pages %v", c.page, rep.ModPage, rep.ModPages)
+		}
+		if c.page == "companions" && slices.Contains(rep.ModPages, "companions") {
+			t.Fatalf("the held companions page is listed: %v", rep.ModPages)
+		}
+		read := h.fields(t, c.scope)
+		if len(read.Fields) == 0 {
+			t.Fatalf("mod_fields %s lists no fields", c.scope)
+		}
+		shown := map[string]bool{}
+		for _, f := range rep.Fields {
+			shown[f.Key] = true
+		}
+		for _, f := range read.Fields {
+			if !shown[f.Key] {
+				t.Fatalf("mod_page %s shows no field %s of mod_fields", c.page, f.Key)
+			}
+		}
+	}
+	// An empty adjustment page reads no field without a refusal.
+	empty := modFieldsMod(t, pagesInstall)
+	empty.must("mod_page", map[string]any{"name": "adjustments"})
+	if read := empty.fields(t, ui.ModAdjustmentsScope); len(read.Fields) != 0 {
+		t.Fatalf("the empty adjustments page lists %+v", read.Fields)
+	}
+	// A companion join added through the scope shows on Characters page.
+	comp := modFieldsMod(t, pagesInstall)
+	comp.must("mod_page", map[string]any{"name": "companions"})
+	comp.set(t, ui.ModCompanionsScope, companionsAddKey, "")
+	comp.must("mod_page", map[string]any{"name": "companions"})
+	st := commandReport(t, comp.must("state", map[string]any{}))
+	found := false
+	for _, f := range asJSON(t, st["fields"]).([]any) {
+		if f.(map[string]any)["key"] == "join.0.talk" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the Characters page shows no companion join field: %v", st["fields"])
+	}
+	// set_mod_field sets one field as set_popup_field's click and typing do.
+	set := modFieldsMod(t, pagesInstall)
+	click := modFieldsMod(t, pagesInstall)
+	for _, m := range []modHarness{set, click} {
+		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
+		m.must("mod_page", map[string]any{"name": "globals"})
+	}
+	set.set(t, ui.ModGlobalsScope, "global.0.name", "mill_coins")
+	click.must("set_popup_field", map[string]any{"key": "global.0.name", "value": "mill_coins"})
+	if !bytes.Equal(workspaceBytes(set.edits().workspace), workspaceBytes(click.edits().workspace)) {
+		t.Fatal("set_mod_field differs from the click and typing of the field")
+	}
+	if got, ok := set.value(t, ui.ModGlobalsScope, "global.0.name"); !ok || got != "mill_coins" {
+		t.Fatalf("global.0.name reads %q (%v)", got, ok)
+	}
+	// press presses a row's button, chosen or not, as set_mod_field does.
+	press, other := modFieldsMod(t, pagesInstall), modFieldsMod(t, pagesInstall)
+	for _, m := range []modHarness{press, other} {
+		m.must("mod_page", map[string]any{"name": "globals"})
+		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
+		m.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
+	}
+	press.must("press", map[string]any{"key": "global.0.remove"})
+	other.set(t, ui.ModGlobalsScope, "global.0.remove", "")
+	if !bytes.Equal(workspaceBytes(press.edits().workspace), workspaceBytes(other.edits().workspace)) {
+		t.Fatal("press of a row's button differs from set_mod_field")
+	}
+}
+
 func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")

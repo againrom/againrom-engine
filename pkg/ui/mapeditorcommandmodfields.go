@@ -71,10 +71,20 @@ func (e *MapEditor) modScope(scope string) (modScopeView, error) {
 			v.buttons = append(v.buttons, b)
 		}
 	}
-	if len(v.fields) == 0 && len(v.buttons) == 0 {
+	if len(v.fields) == 0 && len(v.buttons) == 0 && !e.modScopePageShown(scope) {
 		return v, words.Refuse("editor.refusal.mod_window_shows_nothing", scope)
 	}
 	return v, nil
+}
+
+// modScopePageShown reports that W shows the page of scope.
+func (e *MapEditor) modScopePageShown(scope string) bool {
+	for _, p := range modScopePages {
+		if p.scope == scope {
+			return slices.Contains(e.modPages(), p.page)
+		}
+	}
+	return false
 }
 
 // modScopeButtons are scope's buttons.
