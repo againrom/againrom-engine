@@ -366,7 +366,7 @@ func TestModFieldsSetTheGraphScopesAndTowns(t *testing.T) {
 		return "no talk field"
 	}
 	modPageCase{scope: ui.ModTownsScope, add: adds(ui.ModTownsScope, "add", "5"), keyOf: talk, set: [2]string{"", "Words of the tavern"},
-		refuse: [3]string{"town.1.name", "Harbor", "glyph"},
+		refuse: [3]string{"town.1.name.en", "Harbor", "glyph"},
 		finds: func(_ mod.Entry, res modrt.Result) bool {
 			return len(res.Towns.Offers) == 1 && res.Towns.Offers[0].Row.NPC == 5
 		}}.round(t, h)

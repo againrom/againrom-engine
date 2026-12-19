@@ -172,6 +172,16 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 	if err != nil {
 		return err
 	}
+	var look func(string) (string, bool)
+	for i := range records {
+		if records[i].Entry.NameKey != "" {
+			if look, err = r.text(); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	ResolveTownNames(records, look)
 	if err := ResolveTavernRows(r, d, rel, rows); err != nil {
 		return err
 	}

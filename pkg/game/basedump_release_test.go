@@ -55,7 +55,8 @@ func releaseBaseDump(t *testing.T, f *FrontEnd, mods string) []byte {
 }
 
 // The base dump of the install lists its town with every key the towns
-// decoder reads. The name is the home title the world map draws, as UTF-8
+// decoder reads that the install's town has a value for; name-key holds none
+// there. The name is the home title the world map draws, as UTF-8
 // that encodes back to the install's bytes: Cyrillic on the Russian
 // install.
 func TestReleaseBaseDumpListsTheTownWithEveryKey(t *testing.T) {
@@ -71,8 +72,8 @@ func TestReleaseBaseDumpListsTheTownWithEveryKey(t *testing.T) {
 	for _, field := range r.Fields {
 		have = append(have, field.Name)
 	}
-	if keys := townLayerKeys(t); !slices.Equal(have, keys) {
-		t.Fatalf("town %d holds the keys %v, want the decoder's %v", r.Entry.ID, have, keys)
+	if keys := slices.DeleteFunc(townLayerKeys(t), func(k string) bool { return k == "name-key" }); !slices.Equal(have, keys) {
+		t.Fatalf("town %d holds the keys %v, want the decoder's %v without the optional name-key", r.Entry.ID, have, keys)
 	}
 	back, err := encodeSaveLabel(r.Entry.Name, f.textSelector())
 	if err != nil || back != f.Words.WorldHomeTitle {

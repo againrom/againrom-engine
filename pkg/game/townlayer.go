@@ -141,6 +141,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 	for _, r := range d.Records {
 		// A first-game town is a chapter town; the catalog's other hook
 		// set and offer source would add a town that never shows.
+		encoded := false
 		for _, field := range r.Fields {
 			at := mod.Source{Mod: r.Mod, File: r.File, Line: field.Line}
 			switch {
@@ -148,12 +149,13 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 				return nil, nil, at.Errorf("town %d takes hooks %q; a first-game town takes hooks = %q", r.Entry.ID, r.Entry.Hooks, townHooksChapters)
 			case field.Name == "offers" && r.Entry.Offers != townOffersChapterKeys:
 				return nil, nil, at.Errorf("town %d takes offers %q; a first-game town takes offers = %q", r.Entry.ID, r.Entry.Offers, townOffersChapterKeys)
-			case field.Name == "name":
+			case (field.Name == "name" || field.Name == "name-key") && !encoded && r.Entry.Name != "":
 				shown, err := encode(r.Entry.Name)
 				if err != nil {
 					return nil, nil, at.Errorf("the name %q cannot be drawn by this install: %v", r.Entry.Name, err)
 				}
 				r.Entry.Name = shown
+				encoded = true
 			}
 		}
 		if r.Description != nil {

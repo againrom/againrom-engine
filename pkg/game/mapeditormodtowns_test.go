@@ -40,11 +40,12 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 	for _, entry := range []string{"english", "russian"} {
 		t.Run(entry, func(t *testing.T) {
 			_, s, _ := handoutEditFixture(t, entry, "")
-			name := townsField(t, s, "town.1.name")
-			if name.TextValue != "" {
-				t.Fatalf("a game town with no name of its own shows %q", name.TextValue)
+			own := map[string]string{"english": "en", "russian": "ru"}[entry]
+			name := townsField(t, s, "town.1.name."+own)
+			if name.TextValue != "" || name.Tag != languageLabel(own) {
+				t.Fatalf("a game town with no name of its own shows %q (%s)", name.TextValue, name.Tag)
 			}
-			if _, err := s.SetWorkspaceField(ui.ModTownsScope, "town.1.name", "Harbor"); err == nil || !strings.Contains(err.Error(), "glyph") {
+			if _, err := s.SetWorkspaceField(ui.ModTownsScope, "town.1.name."+own, "Harbor"); err == nil || !strings.Contains(err.Error(), "glyph") {
 				t.Fatalf("a name the install cannot draw: %v", err)
 			}
 			before := workspaceBytes(s.workspace)
@@ -88,7 +89,6 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 				t.Fatalf("the added offer is %+v", d.Towns)
 			}
 			k := townsOfferName(town.TavernTable.Key(d.Towns[0].Row))
-			own := map[string]string{"english": "en", "russian": "ru"}[entry]
 			if talk := townsField(t, s, k+"talk."+own); talk.TextValue == "" {
 				t.Fatalf("the new offer has no %s talk", own)
 			}
@@ -119,6 +119,21 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 			if len(s.workspace.Project.Towns) != 0 {
 				t.Fatal("the mod's offer stayed after Delete offer")
 			}
+			s.inspector.font = alphabetFont()
+			edit("name."+own, "Harbor")
+			d = s.workspace.Project
+			if len(d.TownRecords) != 1 || d.TownRecords[0].Entry.NameKey == "" {
+				t.Fatalf("the per-language name made %+v", d.TownRecords)
+			}
+			key := d.TownRecords[0].Entry.NameKey
+			sets, err := heldTexts(s, d)
+			if err != nil || sets[own][key] != "Harbor" {
+				t.Fatalf("the %s strings read %+v after Harbor: %v", own, sets, err)
+			}
+			src, _, err = d.townsDraft()
+			if err != nil || !strings.Contains(string(src), `name-key = "`+key+`"`) {
+				t.Fatalf("the town after the per-language name:\n%s\n%v", src, err)
+			}
 		})
 	}
 }
@@ -129,7 +144,7 @@ func TestModTownsPageListsATownsOffersWithoutItsNameAndAddsATalkToIt(t *testing.
 	_, s, _ := handoutEditFixture(t, "english", "")
 	townRows := func() (texts, keys []string, group string) {
 		fields := s.WorkspaceFields(ui.ModTownsScope)
-		group = townsField(t, s, "town.1.name").Group
+		group = townsField(t, s, "town.1.name.en").Group
 		for _, f := range fields {
 			if f.Table == nil {
 				continue

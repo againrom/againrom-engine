@@ -19,6 +19,7 @@ hooks       = "chapters"
 offers      = "chapter-keys"
 map-point   = { point = [430, 230], rect = [410, 205, 40, 30] }
 name        = "East"
+name-key    = "town.east.name"
 opens-after = 20
 missions    = [31]
 cite        = ["owner"]
@@ -39,7 +40,7 @@ map-point = { object = 3 }
 		t.Fatalf("%d records", len(rs))
 	}
 	want := town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapters", Offers: "chapter-keys",
-		MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: "East", OpensAfter: 20,
+		MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: "East", NameKey: "town.east.name", OpensAfter: 20,
 		Missions: []int{31}, Cite: []string{"owner"}}
 	if !reflect.DeepEqual(rs[0].Entry, want) || rs[0].Line != 2 || rs[0].Mod != "east" || rs[0].File != TownsFile {
 		t.Fatalf("record %+v, want %+v", rs[0], want)
@@ -48,8 +49,8 @@ map-point = { object = 3 }
 	for _, f := range rs[0].Fields {
 		names = append(names, f.Name)
 	}
-	if !reflect.DeepEqual(names, []string{"description", "hooks", "offers", "map-point", "name", "opens-after", "missions", "cite"}) ||
-		rs[0].LineOf("missions") != 10 || rs[0].LineOf("id") != 2 {
+	if !reflect.DeepEqual(names, []string{"description", "hooks", "offers", "map-point", "name", "name-key", "opens-after", "missions", "cite"}) ||
+		rs[0].LineOf("missions") != 11 || rs[0].LineOf("id") != 2 {
 		t.Fatalf("fields %v", names)
 	}
 	if !rs[1].Off || len(rs[1].Fields) != 1 || rs[1].Fields[0].Name != OffField {

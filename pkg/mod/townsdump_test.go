@@ -53,7 +53,7 @@ func missingTownKeys(t *testing.T, data []byte) []string {
 
 // eastEntry sets every field a [[town]] table can set.
 var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapters", Offers: "chapter-keys",
-	MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: `Восток "East" \ 1`,
+	MapPoint: town.MapPoint{Point: []int{430, 230}, Rect: []int{410, 205, 40, 30}}, Name: `Восток "East" \ 1`, NameKey: "town.east.name",
 	OpensAfter: 20, Missions: []int{31, 32}, Cite: []string{"TOWN-489", "owner"}}
 
 // A written towns file holds every key the decoder reads, in each table, and
@@ -61,7 +61,7 @@ var eastEntry = town.Entry{ID: 2, Description: "towns/east.json", Hooks: "chapte
 // file without one key's line is reported as missing that key.
 func TestWriteTownsHoldsEveryKeyTheDecoderReads(t *testing.T) {
 	base := town.Entry{ID: 1, Description: "rom1", Hooks: "chapters", Offers: "chapter-keys",
-		MapPoint: town.MapPoint{Object: 1}, Name: "TOWN", Cite: []string{"TOWN-489"}}
+		MapPoint: town.MapPoint{Object: 1}, Name: "TOWN", NameKey: "town.base.name", Cite: []string{"TOWN-489"}}
 	data, err := WriteTowns([]string{"head line", ""}, []town.Entry{base, eastEntry})
 	if err != nil {
 		t.Fatal(err)
@@ -94,9 +94,9 @@ func TestWriteTownsHoldsEveryKeyTheDecoderReads(t *testing.T) {
 	}
 }
 
-// An entry with no name writes no name key; every other key stays, and the
-// file still reads back to the entry. The map point's other forms and empty
-// lists are written in the decoder's format.
+// An entry with no name or name key writes neither; every other key stays,
+// and the file still reads back to the entry. The map point's other forms
+// and empty lists are written in the decoder's format.
 func TestWriteTownsForms(t *testing.T) {
 	entries := []town.Entry{
 		{ID: 1, Description: "rom2-town1", Hooks: "destinations", Offers: "scenario-bank", MapPoint: town.MapPoint{Record: true}},
@@ -110,8 +110,8 @@ func TestWriteTownsForms(t *testing.T) {
 	if string(data) != want {
 		t.Fatalf("got\n%s\nwant\n%s", data, want)
 	}
-	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"name"}) {
-		t.Fatalf("missing %v, want only name", missing)
+	if missing := missingTownKeys(t, data); !slices.Equal(missing, []string{"name", "name-key"}) {
+		t.Fatalf("missing %v, want only name and name-key", missing)
 	}
 }
 

@@ -516,6 +516,62 @@ func TestModTownNameDrawsInTheInstallAlphabet(t *testing.T) {
 	}
 }
 
+// A mod town's name is read in the play language: the name-key text in en
+// and ru shows under each base, and a town with one name shows it in both.
+func TestModTownNameShowsInThePlayLanguage(t *testing.T) {
+	shown := func(t *testing.T, base string, res modrt.Result) string {
+		t.Helper()
+		font := alphabetFont()
+		for i := range font.Glyphs {
+			font.Glyphs[i].Pixels[0] = text.Pixel{Level: text.MaxLevel, Painted: true}
+		}
+		if base == "rom1-ru" {
+			font.Selector = text.SelectorConverting
+		}
+		f := layerFront(t)
+		f.Font = resolved(font, nil)
+		if _, err := f.SetModTowns(res.Towns); err != nil {
+			t.Fatal(err)
+		}
+		f.Town.Arrive()
+		s := f.TownScreen().(*townScreen)
+		s.enterWorldMap()
+		v := s.WorldMapView()
+		if v.Problem != "" {
+			t.Fatalf("%s world map: %s", base, v.Problem)
+		}
+		name, ok := decodeSaveLabel(v.Words.WorldHomeTitle, font.Selector)
+		if !ok {
+			t.Fatalf("%s title % x does not decode", base, v.Words.WorldHomeTitle)
+		}
+		return name
+	}
+	dir := t.TempDir()
+	writeTownMod(t, dir, "names", "[[town]]\nid = 1\nname-key = \"town.home\"\n")
+	writeFileAll(t, filepath.Join(dir, "names", filepath.FromSlash(mod.StringsFile("en"))), []byte("\"town.home\" = \"West\"\n"))
+	writeFileAll(t, filepath.Join(dir, "names", filepath.FromSlash(mod.StringsFile("ru"))), []byte("\"town.home\" = \"Запад\"\n"))
+	for _, c := range []struct{ base, name string }{{"rom1-en", "West"}, {"rom1-ru", "Запад"}} {
+		res := runTownModsFor(t, c.base, dir, "names")
+		if len(res.Towns.Records) != 1 || res.Towns.Records[0].Entry.Name != c.name {
+			t.Fatalf("%s records %+v", c.base, res.Towns.Records)
+		}
+		if got := shown(t, c.base, res); got != c.name {
+			t.Fatalf("%s shows %q, want %q", c.base, got, c.name)
+		}
+	}
+	one := t.TempDir()
+	writeTownMod(t, one, "one", "[[town]]\nid = 1\nname = \"Home\"\n")
+	for _, base := range []string{"rom1-en", "rom1-ru"} {
+		res := runTownModsFor(t, base, one, "one")
+		if len(res.Towns.Records) != 1 || res.Towns.Records[0].Entry.Name != "Home" {
+			t.Fatalf("%s records %+v", base, res.Towns.Records)
+		}
+		if got := shown(t, base, res); got != "Home" {
+			t.Fatalf("%s shows %q, want Home", base, got)
+		}
+	}
+}
+
 // A name made of characters the install encodes but its font draws blank is
 // refused at the record, naming the character: the English install stores
 // every Windows-1251 byte, and its font draws the Cyrillic capitals but not

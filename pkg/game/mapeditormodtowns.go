@@ -235,6 +235,10 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		return nil
 	}
 	d := s.workspace.Project
+	var sets map[string]mod.Strings
+	if textRead, err := s.heldRows(d, nil, textFiles()...); err == nil {
+		sets = textRead.Strings
+	}
 	shown, off, base, err := s.townOffers(s.workspace)
 	if err != nil {
 		shown, off = nil, nil
@@ -371,7 +375,7 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		opens = append(opens, x.textChoice(int64(n), s.missionLabel(d, n)))
 	}
 	for _, id := range s.townsListed(book, d, shown, off) {
-		part, label := s.townPartFields(book, d, id, opens)
+		part, label := s.townPartFields(book, d, id, opens, sets)
 		start := len(out)
 		out = append(out, part...)
 		out = append(out, s.headingLine("town."+strconv.Itoa(id)+".talks", x.word("editor.towns.part.talks")), x.pageLine(ui.NoteHint, "town."+strconv.Itoa(id)+".talkshelp", "", x.word("editor.towns.talks.help")))
@@ -783,9 +787,14 @@ func (s *mapInspectionEdits) townGroupLabel(now town.Entry, rec *mod.TownRecord)
 
 // townPartFields are the fields of the Town part of town id's view and the
 // town's row in the list; a town only an offer names has the row alone.
-func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument, id int, opens []ui.InspectionChoice) ([]ui.InspectionField, string) {
+func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument, id int, opens []ui.InspectionChoice, sets map[string]mod.Strings) ([]ui.InspectionField, string) {
 	x := s.inspector
 	base, now, rec, _ := townValues(book, d, id)
+	if now.NameKey != "" {
+		if v := sets[x.editorTextLanguage()][now.NameKey]; v != "" {
+			now.Name = v
+		}
+	}
 	label := s.townGroupLabel(now, rec)
 	if !townCatalogTakesLayer(book.catalog) {
 		return nil, label
@@ -799,9 +808,12 @@ func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument
 		if rec != nil {
 			out = append(out, x.pageLine(ui.NoteInfo, prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.opensLabel(d, base.OpensAfter))))
 		}
-		f := workspaceText(prefix+"name", x.word("editor.towns.name"), now.Name)
-		f.Meaning = x.word("editor.towns.name.hint")
-		out = append(out, f)
+		out = append(out, langTextPair(x.editorTextLanguage(), prefix+"name", x.word("editor.towns.name"), x.word("editor.towns.name.hint"), func(l string) string {
+			if now.NameKey != "" {
+				return sets[l][now.NameKey]
+			}
+			return now.Name
+		}, 0)...)
 		o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
 		if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
 			o.Choices = append(o.Choices, x.textChoice(o.Value, s.opensLabel(d, now.OpensAfter)))
@@ -817,7 +829,7 @@ func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument
 		if rec != nil {
 			var kept []string
 			for _, f := range rec.Fields {
-				if !slices.Contains([]string{"name", "opens-after", "map-point", mod.OffField}, f.Name) {
+				if !slices.Contains([]string{"name", "name-key", "opens-after", "map-point", mod.OffField}, f.Name) {
 					kept = append(kept, f.Name)
 				}
 			}
@@ -1060,13 +1072,13 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 			rec.Fields = slices.Delete(rec.Fields, at, at+1)
 		}
 	}
-	switch field {
-	case "reset":
+	switch {
+	case field == "reset":
 		if i >= 0 {
 			d.TownRecords = slices.Delete(d.TownRecords, i, i+1)
 		}
 		return nil
-	case "on":
+	case field == "on":
 		if i >= 0 && rec.Off {
 			// The table the file held keeps every key its writer wrote; only a
 			// record the file did not hold leaves.
@@ -1077,26 +1089,79 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 			}
 		}
 		return nil
-	case "off":
+	case field == "off":
 		if m, ok := s.townNeededBy(w, book, id); ok {
 			return s.neededError(s.inspector.word("editor.towns.err.townneeded"), m)
 		}
 		rec.Off, rec.Entry, rec.Fields = true, town.Entry{ID: id}, []mod.PatchField{{Name: mod.OffField}}
-	case "name":
+	case field == "name":
 		v := strings.TrimSpace(value)
 		if n := utf8.RuneCountInString(v); n > 40 || !utf8.ValidString(v) {
 			return errors.New(x.word("editor.towns.err.name"))
 		}
 		rec.Entry.Name = v
 		set("name", v != "" && v != base.Name)
-	case "opens":
+	case strings.HasPrefix(field, "name."):
+		lang, ok := strings.CutPrefix(field, "name.")
+		if !ok || !slices.Contains(textLanguages(), lang) {
+			return x.modGone("editor.towns.err.gone")
+		}
+		v := strings.TrimSpace(value)
+		if utf8.RuneCountInString(v) > 40 || !utf8.ValidString(v) {
+			return errors.New(x.word("editor.towns.err.name"))
+		}
+		err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
+			sets := t.Strings
+			key := rec.Entry.NameKey
+			if key == "" && v == "" {
+				return nil
+			}
+			values := map[string]string{}
+			if key != "" {
+				for _, l := range textLanguages() {
+					values[l] = sets[l][key]
+				}
+			}
+			shared := key != "" && (slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool {
+				return r.Entry.ID != id && r.Entry.NameKey == key
+			}) || s.keyCitedElsewhere(d, key, mod.TownsFile))
+			if key == "" || shared {
+				for _, l := range textLanguages() {
+					if values[l] == "" && rec.Entry.Name != "" {
+						values[l] = rec.Entry.Name
+					}
+				}
+				key = newModText(sets, "town."+strconv.Itoa(id)+".name", values)
+				rec.Entry.NameKey = key
+			}
+			if v == "" {
+				delete(sets[lang], key)
+			} else {
+				if sets[lang] == nil {
+					sets[lang] = mod.Strings{}
+				}
+				sets[lang][key] = v
+			}
+			if !slices.ContainsFunc(textLanguages(), func(l string) bool { return sets[l][key] != "" }) {
+				for _, l := range textLanguages() {
+					delete(sets[l], key)
+				}
+				rec.Entry.NameKey = ""
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		set("name-key", rec.Entry.NameKey != "" && rec.Entry.NameKey != base.NameKey)
+	case field == "opens":
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < 0 {
 			return x.modGone("editor.towns.err.gone")
 		}
 		rec.Entry.OpensAfter = n
 		set("opens-after", n != base.OpensAfter)
-	case "x", "y":
+	case field == "x" || field == "y":
 		v := strings.TrimSpace(value)
 		if v == "" {
 			// One emptied number never takes the point the record states

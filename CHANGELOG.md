@@ -72,6 +72,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mod's main page now has a Choose folder button for the other game's folder, and an Info line names that game, its language and what it adds, or why it is refused. The map editor's Structures and Objects palettes list every class of the other game in a group of their own with its pictures; placing one writes the mod's row and copies its pictures, an imported class shows its picture at once, and test play plays the placed classes.
 - [BASE] The mod window's Character adjustments page lists every mission's character adjustments and sets their character, statistics, skills and gear; add, remove or move an adjustment on the Missions page.
 - [BASE] A mod can now bring its own campaign, world map and NPC files, with its maps and texts, and play as its own campaign: New Game opens its first mission and the campaign ends at its last mission; a mission number that is not a multiple of 10, one above 150, or a second town is refused when the mod loads.
+- [BASE] The mod window's Towns page now edits a town's name for each language, and the game shows the name in the play language; a town with one name shows it in both languages.
 
 ## 0.174.0
 

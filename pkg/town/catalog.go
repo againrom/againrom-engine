@@ -54,6 +54,9 @@ type Entry struct {
 	// Name is the town's title on the world map's travel card; empty draws
 	// the map's own town word.
 	Name string `json:"name,omitempty"`
+	// NameKey is the mod text key the title is read from in the play
+	// language; empty reads Name alone.
+	NameKey string `json:"name-key,omitempty"`
 	// OpensAfter is the mission whose win opens the town to travel; zero
 	// opens it from the start.
 	OpensAfter int `json:"opens-after,omitempty"`

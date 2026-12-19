@@ -242,7 +242,7 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 		if err != nil {
 			return err
 		}
-		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view.drafts)
+		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view.drafts, look)
 	}
 	return nil
 }
@@ -251,11 +251,12 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 // src, read as the game reads the file, so a check refuses a row with its
 // file and line: a tavern row's mission key and talk resolve against
 // result's missions and the mod's dialogue folder at dir under drafts.
-func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[string][]byte) error {
+func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[string][]byte, look func(string) (string, bool)) error {
 	records, offers, err := mod.ParseTowns(id, mod.TownsFile, src)
 	if err != nil {
 		return err
 	}
+	mod.ResolveTownNames(records, look)
 	talks, err := mod.ModTalks(dir, drafts)
 	if err != nil {
 		return err

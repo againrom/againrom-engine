@@ -78,7 +78,31 @@ var townKeys = []townKey{
 			return v, ok, nil
 		},
 	},
-	townStringKey("name", func(e *town.Entry) *string { return &e.Name }),
+	{
+		name: "name",
+		read: func(file string, p tomlPair, e *town.Entry) (err error) {
+			e.Name, err = townString(file, p)
+			return err
+		},
+		copy: func(dst *town.Entry, src town.Entry) {
+			dst.Name, dst.NameKey = src.Name, ""
+		},
+		write: townStringWrite(func(e *town.Entry) *string { return &e.Name }),
+	},
+	{
+		name: "name-key",
+		read: func(file string, p tomlPair, e *town.Entry) (err error) {
+			e.NameKey, err = townString(file, p)
+			return err
+		},
+		copy: func(dst *town.Entry, src town.Entry) {
+			dst.NameKey = src.NameKey
+			if src.NameKey != "" && src.Name != "" {
+				dst.Name = src.Name
+			}
+		},
+		write: townStringWrite(func(e *town.Entry) *string { return &e.NameKey }),
+	},
 	{
 		name: "opens-after",
 		read: func(file string, p tomlPair, e *town.Entry) (err error) {
@@ -139,15 +163,38 @@ func townStringKey(name string, field func(*town.Entry) *string) townKey {
 			*field(e), err = townString(file, p)
 			return err
 		},
-		copy: func(dst *town.Entry, src town.Entry) { *field(dst) = *field(&src) },
-		write: func(e town.Entry) (string, bool, error) {
-			s := *field(&e)
-			if strings.TrimSpace(s) == "" {
-				return "", false, nil
-			}
-			v, err := writeString(s)
-			return v, err == nil, err
-		},
+		copy:  func(dst *town.Entry, src town.Entry) { *field(dst) = *field(&src) },
+		write: townStringWrite(field),
+	}
+}
+
+// townStringWrite writes field of e as the value of its key; false when it
+// holds text the file leaves out.
+func townStringWrite(field func(*town.Entry) *string) func(town.Entry) (string, bool, error) {
+	return func(e town.Entry) (string, bool, error) {
+		s := *field(&e)
+		if strings.TrimSpace(s) == "" {
+			return "", false, nil
+		}
+		v, err := writeString(s)
+		return v, err == nil, err
+	}
+}
+
+// ResolveTownNames sets each record's title to the text of its name key
+// when text answers one, and keeps the name the record states otherwise.
+func ResolveTownNames(records []TownRecord, text func(key string) (string, bool)) {
+	if text == nil {
+		return
+	}
+	for i := range records {
+		r := &records[i]
+		if r.Entry.NameKey == "" {
+			continue
+		}
+		if v, ok := text(r.Entry.NameKey); ok && v != "" {
+			r.Entry.Name = v
+		}
 	}
 }
 
@@ -956,8 +1003,8 @@ func townInt(file string, p tomlPair, min int64) (int, error) {
 // Apply writes the fields the record sets into e.
 func (r TownRecord) Apply(e *town.Entry) {
 	e.ID = r.Entry.ID
-	for _, f := range r.Fields {
-		if k, ok := townKeyNamed(f.Name); ok {
+	for _, k := range townKeys {
+		if slices.ContainsFunc(r.Fields, func(f PatchField) bool { return f.Name == k.name }) {
 			k.copy(e, r.Entry)
 		}
 	}
