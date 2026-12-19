@@ -53,7 +53,7 @@ func spellSourceRows(d SpellData) ([]sourceRow, error) {
 		}
 		q, err := writeString(value)
 		if err != nil {
-			firstErr = fmt.Errorf("%s: %w", key, err)
+			firstErr = refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 			return ""
 		}
 		return q

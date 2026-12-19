@@ -49,7 +49,7 @@ func (r SetRecord) Set() (Set, error) {
 		for _, v := range m.Settings {
 			val, err := parseRecordedValue(v)
 			if err != nil {
-				return Set{}, fmt.Errorf("mod %q setting %s: %v", m.ID, v.Key, err)
+				return Set{}, refuseIn("editor.mod.wrap.modsetting", fmt.Errorf("mod %q setting %s: %v", m.ID, v.Key, err), err, m.ID, v.Key)
 			}
 			e.Settings = append(e.Settings, SettingValue{Key: v.Key, Value: val})
 		}
@@ -63,17 +63,17 @@ func parseRecordedValue(v SettingRecord) (Value, error) {
 	case "int":
 		n, err := strconv.ParseInt(v.Value, 10, 64)
 		if err != nil {
-			return Value{}, fmt.Errorf("%q is not an integer", v.Value)
+			return Value{}, Refuse("editor.mod.why.value.notint", fmt.Errorf("%q is not an integer", v.Value), v.Value)
 		}
 		return Value{Kind: KindInt, Int: n}, nil
 	case "bool":
 		b, err := strconv.ParseBool(v.Value)
 		if err != nil {
-			return Value{}, fmt.Errorf("%q is not a boolean", v.Value)
+			return Value{}, Refuse("editor.mod.why.value.notbool", fmt.Errorf("%q is not a boolean", v.Value), v.Value)
 		}
 		return Value{Kind: KindBool, Bool: b}, nil
 	case "choice":
 		return Value{Kind: KindChoice, Str: v.Value}, nil
 	}
-	return Value{}, fmt.Errorf("unknown kind %q", v.Kind)
+	return Value{}, Refuse("editor.mod.why.value.badkind", fmt.Errorf("unknown kind %q", v.Kind), v.Kind)
 }

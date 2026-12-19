@@ -103,7 +103,7 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 				gifts, gerr := adjustItems(f.val)
 				for _, g := range gifts {
 					if _, _, ok := DocumentGift(g); !ok && gerr == nil {
-						gerr = fmt.Errorf("%q is no register id or register.entry of 1 to %d", g, MaxDocumentRegisters)
+						gerr = Refuse("editor.mod.why.adj.register", fmt.Errorf("%q is no register id or register.entry of 1 to %d", g, MaxDocumentRegisters), g, MaxDocumentRegisters)
 					}
 				}
 				if gerr != nil {
@@ -186,7 +186,7 @@ func ParseAdjustValue(s string) (AdjustValue, error) {
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		return AdjustValue{}, fmt.Errorf("is %q; set 1 to %d, or write \"+N\" or \"-N\"", s, AdjustMost)
+		return AdjustValue{}, Refuse("editor.mod.why.adj.value", fmt.Errorf("is %q; set 1 to %d, or write \"+N\" or \"-N\"", s, AdjustMost), fmt.Sprintf("%q", s), AdjustMost)
 	}
 	return adjustNumber(tomlValue{kind: tomlInt, num: n})
 }
@@ -197,7 +197,7 @@ func adjustNumber(v tomlValue) (AdjustValue, error) {
 	switch v.kind {
 	case tomlInt:
 		if v.num < 1 || v.num > AdjustMost {
-			return AdjustValue{}, fmt.Errorf("is %d; set 1 to %d, or write \"+N\" or \"-N\"", v.num, AdjustMost)
+			return AdjustValue{}, Refuse("editor.mod.why.adj.value", fmt.Errorf("is %d; set 1 to %d, or write \"+N\" or \"-N\"", v.num, AdjustMost), v.num, AdjustMost)
 		}
 		return AdjustValue{On: true, N: int(v.num)}, nil
 	case tomlString:
@@ -205,20 +205,20 @@ func adjustNumber(v tomlValue) (AdjustValue, error) {
 		if err == nil && (v.str[0] == '+' || v.str[0] == '-') && n != 0 && n >= -AdjustMost && n <= AdjustMost {
 			return AdjustValue{On: true, Add: true, N: n}, nil
 		}
-		return AdjustValue{}, fmt.Errorf("is %q; write \"+N\" or \"-N\" with N 1 to %d", v.str, AdjustMost)
+		return AdjustValue{}, Refuse("editor.mod.why.adj.sign", fmt.Errorf("is %q; write \"+N\" or \"-N\" with N 1 to %d", v.str, AdjustMost), v.str, AdjustMost)
 	}
-	return AdjustValue{}, fmt.Errorf("must be an integer or a \"+N\" or \"-N\" string, not %s", v.kind)
+	return AdjustValue{}, Refuse("editor.mod.why.adj.type", fmt.Errorf("must be an integer or a \"+N\" or \"-N\" string, not %s", v.kind), v.kind)
 }
 
 // adjustItems reads a list of item names.
 func adjustItems(v tomlValue) ([]string, error) {
 	if v.kind != tomlArray || len(v.list) == 0 || len(v.list) > maxAdjustItems {
-		return nil, fmt.Errorf("must be an array of 1 to %d item names", maxAdjustItems)
+		return nil, Refuse("editor.mod.why.adj.items", fmt.Errorf("must be an array of 1 to %d item names", maxAdjustItems), maxAdjustItems)
 	}
 	var out []string
 	for _, s := range v.list {
 		if s.kind != tomlString || s.str == "" {
-			return nil, fmt.Errorf("holds %s; use item names as strings", s.kind)
+			return nil, Refuse("editor.mod.why.adj.itemstr", fmt.Errorf("holds %s; use item names as strings", s.kind), s.kind)
 		}
 		out = append(out, s.str)
 	}
@@ -257,7 +257,7 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 		if len(a.Documents) != 0 {
 			q, err := writeStringList(a.Documents)
 			if err != nil {
-				return "", fmt.Errorf("adjust.documents: %w", err)
+				return "", refuseIn("editor.mod.wrap.field", fmt.Errorf("adjust.documents: %w", err), err, "adjust.documents")
 			}
 			fields = append(fields, "documents = "+q)
 		}

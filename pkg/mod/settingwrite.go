@@ -22,7 +22,9 @@ func writeSettings(rel string, source []byte, d Data) ([]byte, error) {
 		parse:    ParseSettings,
 		rows:     settingSourceRows,
 		mismatch: rel + ": the written rows do not read back as the rows given",
-		wrap:     func(err error) error { return fmt.Errorf("%s: %w", rel, err) },
+		wrap: func(err error) error {
+			return refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", rel, err), err, rel)
+		},
 	})
 }
 
@@ -34,14 +36,14 @@ func settingSourceRows(list []Setting) ([]sourceRow, error) {
 		var pairs []missionPair
 		label, err := settingLabelValue(s.Labels)
 		if err != nil {
-			return nil, fmt.Errorf("setting %s: label: %w", s.Key, err)
+			return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: label: %w", s.Key, err), err, s.Key, "label")
 		}
 		if label != "" {
 			pairs = append(pairs, missionPair{"label", label})
 		}
 		typ, err := writeString(s.Kind.String())
 		if err != nil {
-			return nil, fmt.Errorf("setting %s: type: %w", s.Key, err)
+			return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: type: %w", s.Key, err), err, s.Key, "type")
 		}
 		pairs = append(pairs, missionPair{"type", typ})
 		switch s.Kind {
@@ -53,11 +55,11 @@ func settingSourceRows(list []Setting) ([]sourceRow, error) {
 		case KindChoice:
 			def, err := writeString(s.Default.Str)
 			if err != nil {
-				return nil, fmt.Errorf("setting %s: default: %w", s.Key, err)
+				return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: default: %w", s.Key, err), err, s.Key, "default")
 			}
 			choices, err := writeStringList(s.Choices)
 			if err != nil {
-				return nil, fmt.Errorf("setting %s: choices: %w", s.Key, err)
+				return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: choices: %w", s.Key, err), err, s.Key, "choices")
 			}
 			pairs = append(pairs, missionPair{"default", def}, missionPair{"choices", choices})
 		}
@@ -75,7 +77,7 @@ func settingLabelValue(labels map[string]string) (string, error) {
 		if v := labels[l.Code]; v != "" {
 			q, err := writeString(v)
 			if err != nil {
-				return "", fmt.Errorf("%s: %w", l.Code, err)
+				return "", refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", l.Code, err), err, l.Code)
 			}
 			parts = append(parts, l.Code+" = "+q)
 		}

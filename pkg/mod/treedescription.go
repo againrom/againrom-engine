@@ -141,7 +141,7 @@ func (t Tree) Describe() (TreeDescription, error) {
 			}
 			tables, err := parseTOMLWith(src, tomlOptions{arrays: true, quotedKeys: true})
 			if err != nil {
-				return out, fmt.Errorf("%s: %w", file, err)
+				return out, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", file, err), err, file)
 			}
 			for _, row := range tables {
 				for _, ref := range k.references {

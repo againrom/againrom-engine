@@ -339,7 +339,7 @@ func TestModWindowWordsAreRussianInRussian(t *testing.T) {
 		}
 		n++
 		// A pure format ("%s: %d") holds no word of either language.
-		if en.Text(id) == ru.Text(id) && strings.Trim(en.Text(id), "%sd: ") != "" {
+		if en.Text(id) == ru.Text(id) && strings.Trim(en.Text(id), "%sdv: ") != "" {
 			t.Errorf("%s reads %q in both languages", id, en.Text(id))
 		}
 	}

@@ -36,14 +36,14 @@ func companionSourceRows(joins []CompanionJoin) ([]sourceRow, error) {
 			if set("key") {
 				q, err := writeString(j.Key)
 				if err != nil {
-					return nil, fmt.Errorf("key: %w", err)
+					return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("key: %w", err), err, "key")
 				}
 				pairs = append(pairs, missionPair{"key", q})
 			}
 			if set("building") {
 				q, err := writeString(j.Building)
 				if err != nil {
-					return nil, fmt.Errorf("building: %w", err)
+					return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("building: %w", err), err, "building")
 				}
 				pairs = append(pairs, missionPair{"building", q})
 			}

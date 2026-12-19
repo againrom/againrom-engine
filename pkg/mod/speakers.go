@@ -261,10 +261,10 @@ func MoveSpeakerMaps(src []byte, moves []FileMove) (out []byte, moved bool, err 
 		line := s.fieldLine("map") - 1
 		q, err := writeString(moves[i].To)
 		if err != nil {
-			return nil, false, fmt.Errorf("line %d: %w", line+1, err)
+			return nil, false, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", line+1, err), err, line+1)
 		}
 		if _, err = rewritePair(lines, line, 0, q); err != nil {
-			return nil, false, fmt.Errorf("line %d: %w", line+1, err)
+			return nil, false, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", line+1, err), err, line+1)
 		}
 		moved = true
 	}

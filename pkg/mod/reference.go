@@ -65,23 +65,23 @@ func (r Reference) Names(value string) bool {
 // none.
 func (r Reference) Path(value string) (string, error) {
 	if value == "" || strings.ContainsAny(value, "\\:\x00") || path.IsAbs(value) {
-		return "", fmt.Errorf(errReferenceInside, value)
+		return "", Refuse("editor.mod.why.ref.inside", fmt.Errorf(errReferenceInside, value), value)
 	}
 	rel := path.Clean(value)
 	if outside := rel == "." || rel == ".." || strings.HasPrefix(rel, "../"); !r.loose && (outside || rel != value) {
-		return "", fmt.Errorf("%q is not a clean path inside the mod folder", value)
+		return "", Refuse("editor.mod.why.ref.clean", fmt.Errorf("%q is not a clean path inside the mod folder", value), value)
 	} else if outside {
-		return "", fmt.Errorf(errReferenceInside, value)
+		return "", Refuse("editor.mod.why.ref.inside", fmt.Errorf(errReferenceInside, value), value)
 	}
 	if len(r.exts) != 0 && !r.Names(rel) {
-		return "", fmt.Errorf("%q is not a %s file", value, strings.Join(r.exts, " or "))
+		return "", Refuse("editor.mod.why.ref.ext", fmt.Errorf("%q is not a %s file", value, strings.Join(r.exts, " or ")), value, strings.Join(r.exts, ", "))
 	}
 	if err := refuseDotted(rel); err != nil {
 		return "", err
 	}
 	for _, c := range strings.Split(rel, "/") {
 		if err := checkPackedComponent(c); err != nil {
-			return "", fmt.Errorf("%s: %v", rel, err)
+			return "", refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %v", rel, err), err, rel)
 		}
 	}
 	return rel, nil

@@ -70,11 +70,11 @@ func OpenTree(path string) (Tree, error) {
 	}
 	a, err := res.OpenFileIndex(path)
 	if err != nil {
-		return Tree{}, fmt.Errorf("%s: %w", path, err)
+		return Tree{}, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", path, err), err, path)
 	}
 	p, err := newPackedTree(a)
 	if err != nil {
-		return Tree{}, fmt.Errorf("%s: %w", path, err)
+		return Tree{}, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", path, err), err, path)
 	}
 	return Tree{path: path, packed: p}, nil
 }
@@ -245,11 +245,11 @@ func (t Tree) WalkVisible(fn func(rel string, d fs.DirEntry) error) error {
 
 func modFilePath(name string) (string, error) {
 	if name == "" || strings.ContainsAny(name, "\\:\x00") || path.IsAbs(name) || strings.HasPrefix(name, "/") {
-		return "", fmt.Errorf("%q is not a path inside the mod folder", name)
+		return "", Refuse("editor.mod.why.ref.inside", fmt.Errorf("%q is not a path inside the mod folder", name), name)
 	}
 	rel := path.Clean(name)
 	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
-		return "", fmt.Errorf("%q is not a path inside the mod folder", name)
+		return "", Refuse("editor.mod.why.ref.inside", fmt.Errorf("%q is not a path inside the mod folder", name), name)
 	}
 	if err := refuseDotted(rel); err != nil {
 		return "", err
@@ -279,9 +279,9 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 		case !ok:
 			return nil, "", missing()
 		case n.Dir:
-			return nil, "", fmt.Errorf("%s is not a file", rel)
+			return nil, "", Refuse("editor.mod.why.tree.notfile", fmt.Errorf("%s is not a file", rel), rel)
 		case n.Size > MaxFileBytes:
-			return nil, "", fmt.Errorf("%s is larger than %d bytes", rel, MaxFileBytes)
+			return nil, "", Refuse("editor.mod.why.tree.big", fmt.Errorf("%s is larger than %d bytes", rel, MaxFileBytes), rel, MaxFileBytes)
 		}
 		data, err := t.packed.read(n)
 		return data, rel, err
@@ -299,14 +299,14 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 		return nil, "", missing()
 	}
 	if real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
-		return nil, "", fmt.Errorf("%q leads outside the mod folder", name)
+		return nil, "", Refuse("editor.mod.why.tree.outside", fmt.Errorf("%q leads outside the mod folder", name), name)
 	}
 	st, err := os.Stat(real)
 	if err != nil || !st.Mode().IsRegular() {
-		return nil, "", fmt.Errorf("%s is not a file", rel)
+		return nil, "", Refuse("editor.mod.why.tree.notfile", fmt.Errorf("%s is not a file", rel), rel)
 	}
 	if st.Size() > MaxFileBytes {
-		return nil, "", fmt.Errorf("%s is larger than %d bytes", rel, MaxFileBytes)
+		return nil, "", Refuse("editor.mod.why.tree.big", fmt.Errorf("%s is larger than %d bytes", rel, MaxFileBytes), rel, MaxFileBytes)
 	}
 	data, err := os.ReadFile(real)
 	return data, rel, err
@@ -349,11 +349,11 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 		if namefold.ModTree(n.Name) != packedNamesFile {
 			continue
 		}
-		bad := func(reason any) error {
-			return fmt.Errorf("%s: reserved for the packed mod name table: %v", packedNamesFile, reason)
+		bad := func(reason error) error {
+			return refuseIn("editor.mod.why.tree.table", fmt.Errorf("%s: reserved for the packed mod name table: %v", packedNamesFile, reason), reason, packedNamesFile)
 		}
 		if table >= 0 || n.Dir || n.Size > MaxInstallFileBytes {
-			return nil, bad("expected one file of at most 16 MiB")
+			return nil, bad(Refuse("editor.mod.why.tree.tablesize", errors.New("expected one file of at most 16 MiB")))
 		}
 		table = i
 		data, err := a.ReadNode(i)
@@ -362,23 +362,23 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 		}
 		var names packedNames
 		if !utf8.Valid(data) {
-			return nil, bad("the table is not UTF-8 text")
+			return nil, bad(Refuse("editor.mod.why.value.notutf8", errors.New("the table is not UTF-8 text")))
 		}
 		if err := json.Unmarshal(data, &names); err != nil {
 			return nil, bad(err)
 		}
 		if names.Version != 1 || len(names.Entries) == 0 || len(names.Entries) > len(nodes)-1 {
-			return nil, bad("expected version 1 and one entry per renamed node")
+			return nil, bad(Refuse("editor.mod.why.tree.tableshape", errors.New("expected version 1 and one entry per renamed node")))
 		}
 		for _, entry := range names.Entries {
 			if !fs.ValidPath(entry.Path) || entry.Path == "." || strings.Contains(entry.Path, `\`) {
-				return nil, bad(fmt.Sprintf("%q is not an archive path", entry.Path))
+				return nil, bad(Refuse("editor.mod.why.tree.tablepath", fmt.Errorf("%q is not an archive path", entry.Path), entry.Path))
 			}
 			if err := checkPackedComponent(entry.Name); err != nil {
 				return nil, bad(err)
 			}
 			if _, dup := aliases[entry.Path]; dup {
-				return nil, bad(fmt.Sprintf("%s is given twice", entry.Path))
+				return nil, bad(Refuse("editor.mod.why.tree.tabletwice", fmt.Errorf("%s is given twice", entry.Path), entry.Path))
 			}
 			aliases[entry.Path] = entry.Name
 		}
@@ -392,7 +392,7 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 			}
 			n := nodes[i]
 			if n.Name == "" || n.Name == "." || n.Name == ".." || strings.ContainsAny(n.Name, `/\`) {
-				return fmt.Errorf("the archive holds the name %q, which no mod folder can hold", n.Name)
+				return Refuse("editor.mod.why.tree.archivename", fmt.Errorf("the archive holds the name %q, which no mod folder can hold", n.Name), n.Name)
 			}
 			rawPath := path.Join(rawParent, n.Name)
 			if name, ok := aliases[rawPath]; ok {
@@ -400,7 +400,7 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 				delete(aliases, rawPath)
 			}
 			if parent == t.root && namefold.ModTree(n.Name) == packedNamesFile {
-				return fmt.Errorf("%s is reserved for the packed mod name table", n.Name)
+				return Refuse("editor.mod.why.tree.reservedname", fmt.Errorf("%s is reserved for the packed mod name table", n.Name), n.Name)
 			}
 			p := n.Name
 			if parent.path != "." {
@@ -408,7 +408,7 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 			}
 			key := namefold.ModTree(p)
 			if other, dup := t.byKey[key]; dup {
-				return fmt.Errorf("the archive holds %s and %s, one name in a folder", other.path, p)
+				return Refuse("editor.mod.why.tree.samename", fmt.Errorf("the archive holds %s and %s, one name in a folder", other.path, p), other.path, p)
 			}
 			c := &packedNode{index: i, name: n.Name, path: p, Dir: n.Dir, Size: n.Size}
 			t.byKey[key] = c
@@ -426,7 +426,7 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 		return nil, err
 	}
 	if len(aliases) != 0 {
-		return nil, fmt.Errorf("%s: a name table entry names no archive node", packedNamesFile)
+		return nil, Refuse("editor.mod.why.tree.tablenode", fmt.Errorf("%s: a name table entry names no archive node", packedNamesFile), packedNamesFile)
 	}
 	return t, nil
 }
@@ -444,7 +444,7 @@ func dottedPath(p string) bool {
 
 func refuseDotted(p string) error {
 	if dottedPath(filepath.ToSlash(p)) {
-		return fmt.Errorf("%s: a name starting with a dot is not read from a mod", filepath.ToSlash(p))
+		return Refuse("editor.mod.why.tree.dotted", fmt.Errorf("%s: a name starting with a dot is not read from a mod", filepath.ToSlash(p)), filepath.ToSlash(p))
 	}
 	return nil
 }

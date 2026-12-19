@@ -25,25 +25,25 @@ func WriteManifest(source []byte, values map[string]any) ([]byte, error) {
 	encoded := map[string]string{}
 	for key, value := range values {
 		if !slices.Contains(manifestKeyNames(), key) {
-			return nil, fmt.Errorf("%q is not a mod.toml key", key)
+			return nil, Refuse("editor.mod.why.man.notkey", fmt.Errorf("%q is not a mod.toml key", key), key)
 		}
 		switch v := value.(type) {
 		case string:
 			q, err := writeString(v)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", key, err)
+				return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 			}
 			encoded[key] = q
 		case []string:
 			q, err := writeStringList(v)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", key, err)
+				return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 			}
 			encoded[key] = q
 		case int:
 			encoded[key] = strconv.Itoa(v)
 		default:
-			return nil, fmt.Errorf("%s: unsupported manifest value %T", key, value)
+			return nil, Refuse("editor.mod.why.man.valuetype", fmt.Errorf("%s: unsupported manifest value %T", key, value), key, value)
 		}
 	}
 	return writeRowFile(source, encoded, rowFile[map[string]string]{
@@ -130,7 +130,7 @@ func layManifest(source []byte, encoded map[string]string) ([]byte, error) {
 			continue
 		}
 		if _, err := rewritePair(lines, p.line-1, 0, value); err != nil {
-			return nil, fmt.Errorf("line %d: %w", p.line, err)
+			return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", p.line, err), err, p.line)
 		}
 		delete(encoded, p.key)
 	}

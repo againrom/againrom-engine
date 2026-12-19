@@ -35,7 +35,7 @@ func bodySourceRows(bodies []BodySheet) ([]sourceRow, error) {
 	for i, b := range bodies {
 		name, err := writeString(b.Name)
 		if err != nil {
-			return nil, fmt.Errorf("body %q: name: %w", b.Name, err)
+			return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: name: %w", b.Name, err), err, b.Name, "name")
 		}
 		pairs := []missionPair{{"name", name}}
 		switch {
@@ -44,11 +44,11 @@ func bodySourceRows(bodies []BodySheet) ([]sourceRow, error) {
 		default:
 			heroes, err := writeString(b.Heroes)
 			if err != nil {
-				return nil, fmt.Errorf("body %q: heroes: %w", b.Name, err)
+				return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes: %w", b.Name, err), err, b.Name, "heroes")
 			}
 			heroesLight, err := writeString(b.HeroesLight)
 			if err != nil {
-				return nil, fmt.Errorf("body %q: heroes_l: %w", b.Name, err)
+				return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes_l: %w", b.Name, err), err, b.Name, "heroes_l")
 			}
 			pairs = append(pairs,
 				missionPair{"heroes", heroes},
@@ -101,7 +101,7 @@ func weaponSourceRows(weapons []WeaponBody) ([]sourceRow, error) {
 		if w.Weapon != "" {
 			q, err := writeString(w.Weapon)
 			if err != nil {
-				return nil, fmt.Errorf("weapon: %w", err)
+				return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("weapon: %w", err), err, "weapon")
 			}
 			pairs = append(pairs, missionPair{"weapon", q})
 		}
@@ -110,7 +110,7 @@ func weaponSourceRows(weapons []WeaponBody) ([]sourceRow, error) {
 		}
 		body, err := writeString(w.Body)
 		if err != nil {
-			return nil, fmt.Errorf("body: %w", err)
+			return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("body: %w", err), err, "body")
 		}
 		pairs = append(pairs, missionPair{"body", body})
 		rows[i], lines[i] = sourceRow{table: "weapon", pairs: pairs}, w.Line

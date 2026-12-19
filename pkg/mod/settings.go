@@ -84,24 +84,24 @@ func (s Setting) Parse(text string) (Value, error) {
 	case KindInt:
 		n, err := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
 		if err != nil {
-			return Value{}, fmt.Errorf("%q is not an integer", text)
+			return Value{}, Refuse("editor.mod.why.value.notint", fmt.Errorf("%q is not an integer", text), text)
 		}
 		if n < s.Min || n > s.Max {
-			return Value{}, fmt.Errorf("%d is outside %d..%d", n, s.Min, s.Max)
+			return Value{}, Refuse("editor.mod.why.value.range", fmt.Errorf("%d is outside %d..%d", n, s.Min, s.Max), n, s.Min, s.Max)
 		}
 		return Value{Kind: KindInt, Int: n}, nil
 	case KindBool:
 		if on, ok := ini.Bool(text); ok {
 			return Value{Kind: KindBool, Bool: on}, nil
 		}
-		return Value{}, fmt.Errorf("%q is not true or false", text)
+		return Value{}, Refuse("editor.mod.why.value.notbool", fmt.Errorf("%q is not true or false", text), text)
 	}
 	for _, c := range s.Choices {
 		if c == text {
 			return Value{Kind: KindChoice, Str: c}, nil
 		}
 	}
-	return Value{}, fmt.Errorf("%q is not one of %s", text, strings.Join(s.Choices, ", "))
+	return Value{}, Refuse("editor.mod.why.value.notchoice", fmt.Errorf("%q is not one of %s", text, strings.Join(s.Choices, ", ")), text, strings.Join(s.Choices, ", "))
 }
 
 // LoadSettings reads settings.toml of the mod at dir, its folder or its RES
@@ -120,7 +120,7 @@ func LoadSettings(dir string) ([]Setting, error) {
 	}
 	out, err := ParseSettings(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", filepath.Join(dir, SettingsName), err)
+		return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", filepath.Join(dir, SettingsName), err), err, filepath.Join(dir, SettingsName))
 	}
 	return out, nil
 }
@@ -132,13 +132,13 @@ func ParseSettings(data []byte) ([]Setting, error) {
 		return nil, err
 	}
 	if len(tables[0].pairs) != 0 {
-		return nil, fmt.Errorf("line %d: a setting is a [table]; %s is outside one", tables[0].pairs[0].line, tables[0].pairs[0].key)
+		return nil, Refuse("editor.mod.why.set.outside", fmt.Errorf("line %d: a setting is a [table]; %s is outside one", tables[0].pairs[0].line, tables[0].pairs[0].key), tables[0].pairs[0].line, tables[0].pairs[0].key)
 	}
 	var out []Setting
 	for _, t := range tables[1:] {
 		s, err := settingFrom(t)
 		if err != nil {
-			return nil, fmt.Errorf("setting %s (line %d): %w", t.name, t.line, err)
+			return nil, refuseIn("editor.mod.wrap.settingline", fmt.Errorf("setting %s (line %d): %w", t.name, t.line, err), err, t.name, t.line)
 		}
 		out = append(out, s)
 	}
@@ -147,7 +147,7 @@ func ParseSettings(data []byte) ([]Setting, error) {
 
 func settingFrom(t tomlTable) (Setting, error) {
 	if !ValidSettingKey(t.name) {
-		return Setting{}, errors.New("the key must be 1 to 32 of a-z, 0-9 and '_', starting with a letter")
+		return Setting{}, Refuse("editor.mod.why.set.key", errors.New("the key must be 1 to 32 of a-z, 0-9 and '_', starting with a letter"))
 	}
 	s := Setting{Key: t.name}
 	var typ string
@@ -163,10 +163,10 @@ func settingFrom(t tomlTable) (Setting, error) {
 			case tomlInline:
 				for _, q := range p.val.tbl {
 					if q.val.kind != tomlString {
-						return Setting{}, fmt.Errorf("line %d: label.%s must be a string", p.line, q.key)
+						return Setting{}, Refuse("editor.mod.why.set.labelstr", fmt.Errorf("line %d: label.%s must be a string", p.line, q.key), p.line, q.key)
 					}
 					if _, ok := locale.ByCode(q.key); !ok {
-						return Setting{}, fmt.Errorf("line %d: label has no language %q (use %s)", p.line, q.key, labelCodes())
+						return Setting{}, Refuse("editor.mod.why.set.labelcode", fmt.Errorf("line %d: label has no language %q (use %s)", p.line, q.key, labelCodes()), p.line, q.key, labelCodes())
 					}
 					if s.Labels == nil {
 						s.Labels = map[string]string{}
@@ -174,11 +174,11 @@ func settingFrom(t tomlTable) (Setting, error) {
 					s.Labels[q.key] = q.val.str
 				}
 			default:
-				return Setting{}, fmt.Errorf("line %d: label must be a string or { en = \"...\", ru = \"...\" }", p.line)
+				return Setting{}, Refuse("editor.mod.why.set.labeltype", fmt.Errorf("line %d: label must be a string or { en = \"...\", ru = \"...\" }", p.line), p.line)
 			}
 		case "type":
 			if p.val.kind != tomlString {
-				return Setting{}, fmt.Errorf("line %d: type must be a string", p.line)
+				return Setting{}, Refuse("editor.mod.why.set.typestr", fmt.Errorf("line %d: type must be a string", p.line), p.line)
 			}
 			typ = p.val.str
 		case "default":
@@ -189,70 +189,70 @@ func settingFrom(t tomlTable) (Setting, error) {
 			hi = p
 		case "choices":
 			if p.val.kind != tomlArray {
-				return Setting{}, fmt.Errorf("line %d: choices must be an array of strings", p.line)
+				return Setting{}, Refuse("editor.mod.why.set.choicesarr", fmt.Errorf("line %d: choices must be an array of strings", p.line), p.line)
 			}
 			for _, c := range p.val.list {
 				if c.kind != tomlString {
-					return Setting{}, fmt.Errorf("line %d: choices must be an array of strings", p.line)
+					return Setting{}, Refuse("editor.mod.why.set.choicesarr", fmt.Errorf("line %d: choices must be an array of strings", p.line), p.line)
 				}
 				choices = append(choices, c.str)
 			}
 		default:
-			return Setting{}, fmt.Errorf("line %d: unknown key %q", p.line, p.key)
+			return Setting{}, Refuse("editor.mod.why.set.unknownkey", fmt.Errorf("line %d: unknown key %q", p.line, p.key), p.line, p.key)
 		}
 	}
 	if def == nil {
-		return Setting{}, errors.New("default is missing")
+		return Setting{}, Refuse("editor.mod.why.set.nodefault", errors.New("default is missing"))
 	}
 	switch typ {
 	case "int":
 		s.Kind = KindInt
 		if def.val.kind != tomlInt {
-			return Setting{}, fmt.Errorf("line %d: default must be %s", def.line, tomlInt)
+			return Setting{}, Refuse("editor.mod.why.set.defaultint", fmt.Errorf("line %d: default must be %s", def.line, tomlInt), def.line)
 		}
 		if lo == nil || hi == nil {
-			return Setting{}, errors.New("an int setting needs min and max")
+			return Setting{}, Refuse("editor.mod.why.set.nominmax", errors.New("an int setting needs min and max"))
 		}
 		if lo.val.kind != tomlInt || hi.val.kind != tomlInt {
-			return Setting{}, fmt.Errorf("line %d: min and max must be integers", lo.line)
+			return Setting{}, Refuse("editor.mod.why.set.minmaxint", fmt.Errorf("line %d: min and max must be integers", lo.line), lo.line)
 		}
 		s.Min, s.Max = lo.val.num, hi.val.num
 		if s.Min > s.Max {
-			return Setting{}, fmt.Errorf("line %d: min %d is above max %d", lo.line, s.Min, s.Max)
+			return Setting{}, Refuse("editor.mod.why.set.minabove", fmt.Errorf("line %d: min %d is above max %d", lo.line, s.Min, s.Max), lo.line, s.Min, s.Max)
 		}
 		if def.val.num < s.Min || def.val.num > s.Max {
-			return Setting{}, fmt.Errorf("line %d: default %d is outside %d..%d", def.line, def.val.num, s.Min, s.Max)
+			return Setting{}, Refuse("editor.mod.why.set.defaultrange", fmt.Errorf("line %d: default %d is outside %d..%d", def.line, def.val.num, s.Min, s.Max), def.line, def.val.num, s.Min, s.Max)
 		}
 		s.Default = Value{Kind: KindInt, Int: def.val.num}
 	case "bool":
 		s.Kind = KindBool
 		if def.val.kind != tomlBool {
-			return Setting{}, fmt.Errorf("line %d: default must be %s", def.line, tomlBool)
+			return Setting{}, Refuse("editor.mod.why.set.defaultbool", fmt.Errorf("line %d: default must be %s", def.line, tomlBool), def.line)
 		}
 		if lo != nil || hi != nil || len(choices) != 0 {
-			return Setting{}, errors.New("a bool setting takes no min, max or choices")
+			return Setting{}, Refuse("editor.mod.why.set.boolextra", errors.New("a bool setting takes no min, max or choices"))
 		}
 		s.Default = Value{Kind: KindBool, Bool: def.val.flag}
 	case "choice":
 		s.Kind = KindChoice
 		if def.val.kind != tomlString {
-			return Setting{}, fmt.Errorf("line %d: default must be %s", def.line, tomlString)
+			return Setting{}, Refuse("editor.mod.why.set.defaultstr", fmt.Errorf("line %d: default must be %s", def.line, tomlString), def.line)
 		}
 		if len(choices) == 0 {
-			return Setting{}, errors.New("a choice setting needs choices")
+			return Setting{}, Refuse("editor.mod.why.set.nochoices", errors.New("a choice setting needs choices"))
 		}
 		if lo != nil || hi != nil {
-			return Setting{}, errors.New("a choice setting takes no min or max")
+			return Setting{}, Refuse("editor.mod.why.set.choicesminmax", errors.New("a choice setting takes no min or max"))
 		}
 		s.Choices = choices
 		if _, err := s.Parse(def.val.str); err != nil {
-			return Setting{}, fmt.Errorf("line %d: default: %w", def.line, err)
+			return Setting{}, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: default: %w", def.line, err), err, def.line)
 		}
 		s.Default = Value{Kind: KindChoice, Str: def.val.str}
 	case "":
-		return Setting{}, errors.New("type is missing (int, bool or choice)")
+		return Setting{}, Refuse("editor.mod.why.set.notype", errors.New("type is missing (int, bool or choice)"))
 	default:
-		return Setting{}, fmt.Errorf("type %q is not int, bool or choice", typ)
+		return Setting{}, Refuse("editor.mod.why.set.badtype", fmt.Errorf("type %q is not int, bool or choice", typ), typ)
 	}
 	return s, nil
 }
@@ -275,14 +275,14 @@ func ResolveSettings(modID string, decl []Setting, given map[string]string) ([]S
 		if text, ok := given[s.Key]; ok {
 			var err error
 			if v, err = s.Parse(text); err != nil {
-				return nil, fmt.Errorf("mod %q setting %s: %w", modID, s.Key, err)
+				return nil, refuseIn("editor.mod.wrap.modsetting", fmt.Errorf("mod %q setting %s: %w", modID, s.Key, err), err, modID, s.Key)
 			}
 		}
 		out = append(out, SettingValue{Key: s.Key, Value: v})
 	}
 	for key := range given {
 		if !known[key] {
-			return nil, fmt.Errorf("mod %q has no setting %q", modID, key)
+			return nil, Refuse("editor.mod.why.set.nosuch", fmt.Errorf("mod %q has no setting %q", modID, key), modID, key)
 		}
 	}
 	return out, nil
@@ -300,19 +300,19 @@ func (f SettingFlag) String() string { return f.Mod + "." + f.Key + "=" + f.Valu
 func ParseSettingFlag(arg string) (SettingFlag, error) {
 	eq := strings.IndexByte(arg, '=')
 	if eq < 0 {
-		return SettingFlag{}, fmt.Errorf("-mod-setting %q: want <mod>.<key>=<value>", arg)
+		return SettingFlag{}, Refuse("editor.mod.why.set.flagform", fmt.Errorf("-mod-setting %q: want <mod>.<key>=<value>", arg), arg)
 	}
 	name := arg[:eq]
 	dot := strings.LastIndexByte(name, '.')
 	if dot <= 0 || dot == len(name)-1 {
-		return SettingFlag{}, fmt.Errorf("-mod-setting %q: want <mod>.<key>=<value>", arg)
+		return SettingFlag{}, Refuse("editor.mod.why.set.flagform", fmt.Errorf("-mod-setting %q: want <mod>.<key>=<value>", arg), arg)
 	}
 	f := SettingFlag{Mod: name[:dot], Key: name[dot+1:], Value: arg[eq+1:]}
 	if !ValidID(f.Mod) {
-		return SettingFlag{}, fmt.Errorf("-mod-setting %q: %q is not a valid mod id", arg, f.Mod)
+		return SettingFlag{}, Refuse("editor.mod.why.set.flagmod", fmt.Errorf("-mod-setting %q: %q is not a valid mod id", arg, f.Mod), arg, f.Mod)
 	}
 	if !ValidSettingKey(f.Key) {
-		return SettingFlag{}, fmt.Errorf("-mod-setting %q: %q is not a valid setting key", arg, f.Key)
+		return SettingFlag{}, Refuse("editor.mod.why.set.flagkey", fmt.Errorf("-mod-setting %q: %q is not a valid setting key", arg, f.Key), arg, f.Key)
 	}
 	return f, nil
 }

@@ -155,7 +155,7 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 			pairs, err = quoted(pairs, "icon", r.Icon)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("register %d: %w", r.ID, err)
+			return nil, refuseIn("editor.mod.wrap.register", fmt.Errorf("register %d: %w", r.ID, err), err, r.ID)
 		}
 		rows = append(rows, sourceRow{table: "register", identity: id, pairs: pairs})
 		for _, e := range r.Entries {
@@ -165,7 +165,7 @@ func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
 				pairs, err = quoted(pairs, "picture", e.Picture)
 			}
 			if err != nil {
-				return nil, fmt.Errorf("register %d entry %d: %w", r.ID, e.ID, err)
+				return nil, refuseIn("editor.mod.wrap.registerentry", fmt.Errorf("register %d entry %d: %w", r.ID, e.ID, err), err, r.ID, e.ID)
 			}
 			rows = append(rows, sourceRow{table: "entry", identity: id + "." + n, pairs: pairs})
 		}

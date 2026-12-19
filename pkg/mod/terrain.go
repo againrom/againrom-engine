@@ -260,17 +260,17 @@ func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
 			}
 			qKind, err := writeString(kind)
 			if err != nil {
-				return nil, fmt.Errorf("group %d: kind: %w", g.Group, err)
+				return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: kind: %w", g.Group, err), err, g.Group, "kind")
 			}
 			qName, err := writeString(g.Name)
 			if err != nil {
-				return nil, fmt.Errorf("group %d: name: %w", g.Group, err)
+				return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: name: %w", g.Group, err), err, g.Group, "name")
 			}
 			pairs := []missionPair{{"group", strconv.Itoa(g.Group)}, {"kind", qKind}}
 			if g.Secondary >= 1 && int(g.Secondary) <= len(TerrainKinds) {
 				qSecondary, err := writeString(TerrainKinds[g.Secondary-1])
 				if err != nil {
-					return nil, fmt.Errorf("group %d: secondary: %w", g.Group, err)
+					return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: secondary: %w", g.Group, err), err, g.Group, "secondary")
 				}
 				pairs = append(pairs, missionPair{"secondary", qSecondary})
 			}
@@ -285,7 +285,7 @@ func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
 			if g.HasMinimap {
 				qMinimap, err := writeString(TerrainColour(g.Minimap))
 				if err != nil {
-					return nil, fmt.Errorf("group %d: minimap: %w", g.Group, err)
+					return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: minimap: %w", g.Group, err), err, g.Group, "minimap")
 				}
 				pairs = append(pairs, missionPair{"minimap", qMinimap})
 			}
@@ -306,7 +306,7 @@ func TerrainColour(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.
 // ParseTerrainColour reads a minimap colour written "#rrggbb".
 func ParseTerrainColour(s string) (color.RGBA, error) {
 	if len(s) != 7 || s[0] != '#' {
-		return color.RGBA{}, fmt.Errorf("not #rrggbb")
+		return color.RGBA{}, Refuse("editor.mod.why.terr.colour", fmt.Errorf("not #rrggbb"))
 	}
 	v, err := strconv.ParseUint(s[1:], 16, 32)
 	if err != nil {

@@ -302,7 +302,7 @@ func structureSourceRows(list []Structure) ([]sourceRow, error) {
 		}
 		q, err := writeString(s.Key)
 		if err != nil {
-			return nil, fmt.Errorf("structure %q: key: %w", s.Key, err)
+			return nil, refuseIn("editor.mod.wrap.structure", fmt.Errorf("structure %q: key: %w", s.Key, err), err, s.Key, "key")
 		}
 		pairs := []missionPair{{"key", q}}
 		for _, f := range []struct{ key, value string }{{"name", s.Name}, {"origin", s.Origin}, {"picture", s.Picture}, {"destroyed", s.Destroyed}, {"info_picture", s.InfoPicture}} {
@@ -311,7 +311,7 @@ func structureSourceRows(list []Structure) ([]sourceRow, error) {
 			}
 			q, err := writeString(f.value)
 			if err != nil {
-				return nil, fmt.Errorf("structure %q: %s: %w", s.Key, f.key, err)
+				return nil, refuseIn("editor.mod.wrap.structure", fmt.Errorf("structure %q: %s: %w", s.Key, f.key, err), err, s.Key, f.key)
 			}
 			pairs = append(pairs, missionPair{f.key, q})
 		}

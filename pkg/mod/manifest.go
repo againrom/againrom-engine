@@ -75,7 +75,7 @@ type Manifest struct {
 func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 	strict := len(authoring) != 0 && authoring[0]
 	if len(data) > maxManifest {
-		return Manifest{}, fmt.Errorf("manifest is larger than %d bytes", maxManifest)
+		return Manifest{}, Refuse("editor.mod.why.man.big", fmt.Errorf("manifest is larger than %d bytes", maxManifest), maxManifest)
 	}
 	var m Manifest
 	seen := map[string]bool{}
@@ -86,7 +86,7 @@ func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 	for _, p := range tables[0].pairs {
 		row, ok := ManifestKeyNamed(p.key)
 		if !ok {
-			return Manifest{}, fmt.Errorf("line %d: %q is not a mod.toml key; the keys are %s", p.line, p.key, strings.Join(manifestKeyNames(), ", "))
+			return Manifest{}, Refuse("editor.mod.why.man.unknownkey", fmt.Errorf("line %d: %q is not a mod.toml key; the keys are %s", p.line, p.key, strings.Join(manifestKeyNames(), ", ")), p.line, p.key, strings.Join(manifestKeyNames(), ", "))
 		}
 		seen[p.key] = true
 		value, err := manifestValue(row, p)
@@ -94,17 +94,17 @@ func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 			if !strict && row.Lenient {
 				continue
 			}
-			return Manifest{}, fmt.Errorf("line %d: %s: %w", p.line, p.key, err)
+			return Manifest{}, refuseIn("editor.mod.wrap.manifestline", fmt.Errorf("line %d: %s: %w", p.line, p.key, err), err, p.line, p.key)
 		}
 		row.Set(&m, value)
 	}
 	for _, f := range []struct{ name, v string }{{"id", m.ID}, {"title", m.Title}, {"version", m.Version}} {
 		if strings.TrimSpace(f.v) == "" {
-			return Manifest{}, fmt.Errorf("%s is missing or empty", f.name)
+			return Manifest{}, Refuse("editor.mod.why.man.missing", fmt.Errorf("%s is missing or empty", f.name), f.name)
 		}
 	}
 	if !ValidID(m.ID) {
-		return Manifest{}, fmt.Errorf("id %q is not valid: use 1 to 64 of a-z, 0-9, '.', '_', '-', starting with a letter or digit", m.ID)
+		return Manifest{}, Refuse("editor.mod.why.man.badid", fmt.Errorf("id %q is not valid: use 1 to 64 of a-z, 0-9, '.', '_', '-', starting with a letter or digit", m.ID), m.ID)
 	}
 	if !seen["applies-to"] {
 		m.AppliesTo = []string{base.AllBases}
@@ -113,14 +113,14 @@ func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 		m.API = 1
 	}
 	if len(m.AppliesTo) == 0 {
-		return Manifest{}, errors.New("applies-to is empty")
+		return Manifest{}, Refuse("editor.mod.why.man.appliesempty", errors.New("applies-to is empty"))
 	}
 	if !strict {
 		return m, nil
 	}
 	for _, value := range m.Requires {
 		if _, err := ParseDep(value); err != nil {
-			return Manifest{}, fmt.Errorf("requires: %w", err)
+			return Manifest{}, refuseIn("editor.mod.wrap.field", fmt.Errorf("requires: %w", err), err, "requires")
 		}
 	}
 	for _, list := range []struct {
@@ -129,7 +129,7 @@ func ParseManifest(data []byte, authoring ...bool) (Manifest, error) {
 	}{{"conflicts", m.Conflicts}, {"load-after", m.LoadAfter}} {
 		for _, id := range list.ids {
 			if !ValidID(id) {
-				return Manifest{}, fmt.Errorf("%s: %q is not a mod id", list.key, id)
+				return Manifest{}, Refuse("editor.mod.why.man.listmodid", fmt.Errorf("%s: %q is not a mod id", list.key, id), list.key, id)
 			}
 		}
 	}
@@ -143,28 +143,28 @@ func manifestValue(row ManifestKey, p tomlPair) (any, error) {
 	switch row.Value {
 	case ManifestString:
 		if v.kind != tomlString {
-			return nil, errors.New("expected a quoted string")
+			return nil, Refuse("editor.mod.why.value.quoted", errors.New("expected a quoted string"))
 		}
 		return v.str, nil
 	case ManifestInt:
 		if v.kind != tomlInt || int64(int(v.num)) != v.num {
-			return nil, errors.New("expected an integer")
+			return nil, Refuse("editor.mod.why.value.integer", errors.New("expected an integer"))
 		}
 		return int(v.num), nil
 	}
 	if p.last > p.line && !row.Continued {
-		return nil, errors.New("the array must be on one line")
+		return nil, Refuse("editor.mod.why.value.oneline", errors.New("the array must be on one line"))
 	}
 	if v.kind == tomlString {
 		return []string{v.str}, nil
 	}
 	if v.kind != tomlArray {
-		return nil, errors.New("expected a quoted string or an array of them")
+		return nil, Refuse("editor.mod.why.value.quotedorarray", errors.New("expected a quoted string or an array of them"))
 	}
 	var out []string
 	for _, item := range v.list {
 		if item.kind != tomlString {
-			return nil, errors.New("expected a quoted string")
+			return nil, Refuse("editor.mod.why.value.quoted", errors.New("expected a quoted string"))
 		}
 		out = append(out, item.str)
 	}
@@ -265,7 +265,7 @@ func continueList(first string, lines []string, n int) (string, int, string, boo
 func onlyComment(rest string) error {
 	rest = strings.TrimSpace(rest)
 	if rest != "" && rest[0] != '#' {
-		return fmt.Errorf("unexpected text %q after the value", rest)
+		return Refuse("editor.mod.why.value.trailing", fmt.Errorf("unexpected text %q after the value", rest), rest)
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ var stringEscapes = [...][2]byte{{'"', '"'}, {'\\', '\\'}, {'n', '\n'}, {'r', '\
 // writeString is s as a basic string readString reads back.
 func writeString(s string) (string, error) {
 	if !utf8.ValidString(s) {
-		return "", errors.New("string is not valid UTF-8")
+		return "", Refuse("editor.mod.why.value.notutf8", errors.New("string is not valid UTF-8"))
 	}
 	var b strings.Builder
 	b.WriteByte('"')
@@ -309,17 +309,17 @@ func writeStringList(list []string) (string, error) {
 // readString reads a basic or literal string at the start of v.
 func readString(v string) (value, rest string, err error) {
 	if v == "" {
-		return "", "", errors.New("no value")
+		return "", "", Refuse("editor.mod.why.value.novalue", errors.New("no value"))
 	}
 	switch v[0] {
 	case '\'':
 		end := strings.IndexByte(v[1:], '\'')
 		if end < 0 {
-			return "", "", errors.New("unterminated string")
+			return "", "", Refuse("editor.mod.why.value.unterminated", errors.New("unterminated string"))
 		}
 		out := v[1 : 1+end]
 		if !utf8.ValidString(out) {
-			return "", "", errors.New("string is not valid UTF-8")
+			return "", "", Refuse("editor.mod.why.value.notutf8", errors.New("string is not valid UTF-8"))
 		}
 		return out, v[2+end:], nil
 	case '"':
@@ -329,26 +329,26 @@ func readString(v string) (value, rest string, err error) {
 			case '"':
 				out := b.String()
 				if !utf8.ValidString(out) {
-					return "", "", errors.New("string is not valid UTF-8")
+					return "", "", Refuse("editor.mod.why.value.notutf8", errors.New("string is not valid UTF-8"))
 				}
 				return out, v[i+1:], nil
 			case '\\':
 				i++
 				if i >= len(v) {
-					return "", "", errors.New("unterminated string")
+					return "", "", Refuse("editor.mod.why.value.unterminated", errors.New("unterminated string"))
 				}
 				k := slices.IndexFunc(stringEscapes[:], func(e [2]byte) bool { return e[0] == v[i] })
 				if k < 0 {
-					return "", "", fmt.Errorf("unsupported escape \\%c", v[i])
+					return "", "", Refuse("editor.mod.why.value.escape", fmt.Errorf("unsupported escape \\%c", v[i]), v[i])
 				}
 				b.WriteByte(stringEscapes[k][1])
 			default:
 				b.WriteByte(c)
 			}
 		}
-		return "", "", errors.New("unterminated string")
+		return "", "", Refuse("editor.mod.why.value.unterminated", errors.New("unterminated string"))
 	}
-	return "", "", errors.New("expected a quoted string")
+	return "", "", Refuse("editor.mod.why.value.quoted", errors.New("expected a quoted string"))
 }
 
 // Entry is one mod, a folder or a packed RES file, and what reading it gave.
@@ -372,7 +372,7 @@ func Load(dir string) Entry {
 	if err != nil || t.Packed() {
 		id, ok := packedID(e.Folder)
 		if !ok {
-			e.Err = fmt.Errorf("a packed mod's file is named %s<id>%s with a valid id, not %q", PackedPrefix, PackedExt, e.Folder)
+			e.Err = Refuse("editor.mod.why.man.packname", fmt.Errorf("a packed mod's file is named %s<id>%s with a valid id, not %q", PackedPrefix, PackedExt, e.Folder), PackedPrefix, PackedExt, e.Folder)
 			return e
 		}
 		e.Folder, what = id, "file"
@@ -387,7 +387,11 @@ func Load(dir string) Entry {
 		return e
 	}
 	if e.Manifest, e.Err = ParseManifest(data); e.Err == nil && e.Manifest.ID != e.Folder {
-		e.Err = fmt.Errorf("manifest id %q does not match the %s name %q", e.Manifest.ID, what, filepath.Base(dir))
+		id := "editor.mod.why.man.idfolder"
+		if what == "file" {
+			id = "editor.mod.why.man.idfile"
+		}
+		e.Err = Refuse(id, fmt.Errorf("manifest id %q does not match the %s name %q", e.Manifest.ID, what, filepath.Base(dir)), e.Manifest.ID, filepath.Base(dir))
 	}
 	if e.Err == nil {
 		e.Err = checkKindNames(t)
@@ -435,7 +439,7 @@ func Scan(modsDir string) ([]Entry, error) {
 // twoForms refuses a mod id the mods directory holds twice: as the folder or
 // packed file a and as b.
 func twoForms(id, a, b string) error {
-	return fmt.Errorf("mod %q is both %s and %s; keep one of them", id, a, b)
+	return Refuse("editor.mod.why.man.twoforms", fmt.Errorf("mod %q is both %s and %s; keep one of them", id, a, b), id, a, b)
 }
 
 // Resolve loads the named mods from modsDir in the order given. A name that is
@@ -448,9 +452,9 @@ func Resolve(modsDir string, ids []string) ([]Entry, error) {
 	for _, id := range ids {
 		switch {
 		case !ValidID(id):
-			return nil, fmt.Errorf("mod %q: not a valid mod id", id)
+			return nil, Refuse("editor.mod.why.man.listbad", fmt.Errorf("mod %q: not a valid mod id", id), id)
 		case seen[id]:
-			return nil, fmt.Errorf("mod %q: named twice", id)
+			return nil, Refuse("editor.mod.why.man.listtwice", fmt.Errorf("mod %q: named twice", id), id)
 		}
 		seen[id] = true
 		dir := filepath.Join(modsDir, id)
@@ -465,11 +469,11 @@ func Resolve(modsDir string, ids []string) ([]Entry, error) {
 		case isPacked:
 			dir = packed
 		case !isDir:
-			return nil, fmt.Errorf("mod %q: no folder %s and no packed file %s", id, dir, PackedName(id))
+			return nil, Refuse("editor.mod.why.man.nomod", fmt.Errorf("mod %q: no folder %s and no packed file %s", id, dir, PackedName(id)), id, dir, PackedName(id))
 		}
 		e := Load(dir)
 		if e.Err != nil {
-			return nil, fmt.Errorf("mod %q: %s: %v", id, filepath.Join(dir, ManifestName), e.Err)
+			return nil, refuseIn("editor.mod.wrap.modfile", fmt.Errorf("mod %q: %s: %v", id, filepath.Join(dir, ManifestName), e.Err), e.Err, id, filepath.Join(dir, ManifestName))
 		}
 		out = append(out, e)
 	}

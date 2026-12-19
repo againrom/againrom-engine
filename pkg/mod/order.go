@@ -40,7 +40,7 @@ func ParseDep(text string) (Dep, error) {
 	i := strings.IndexAny(text, "<>=")
 	if i < 0 {
 		if !ValidID(text) {
-			return Dep{}, fmt.Errorf("%q is not a mod id", text)
+			return Dep{}, Refuse("editor.mod.why.value.notmodid", fmt.Errorf("%q is not a mod id", text), text)
 		}
 		return Dep{ID: text}, nil
 	}
@@ -56,26 +56,26 @@ func ParseDep(text string) (Dep, error) {
 	switch d.Op {
 	case ">=", "<=", ">", "<", "=":
 	default:
-		return Dep{}, fmt.Errorf("%q: comparison %q is not one of >= <= > < =", text, d.Op)
+		return Dep{}, Refuse("editor.mod.why.ord.op", fmt.Errorf("%q: comparison %q is not one of >= <= > < =", text, d.Op), text, d.Op)
 	}
 	if !ValidID(d.ID) {
-		return Dep{}, fmt.Errorf("%q is not a mod id", d.ID)
+		return Dep{}, Refuse("editor.mod.why.value.notmodid", fmt.Errorf("%q is not a mod id", d.ID), d.ID)
 	}
 	if _, err := versionParts(d.Version); err != nil {
-		return Dep{}, fmt.Errorf("%q: %w", text, err)
+		return Dep{}, refuseIn("editor.mod.wrap.field", fmt.Errorf("%q: %w", text, err), err, text)
 	}
 	return d, nil
 }
 
 func versionParts(v string) ([]int, error) {
 	if v == "" {
-		return nil, fmt.Errorf("version is empty")
+		return nil, Refuse("editor.mod.why.ord.noversion", fmt.Errorf("version is empty"))
 	}
 	var out []int
 	for _, p := range strings.Split(v, ".") {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 {
-			return nil, fmt.Errorf("version %q is not dotted numbers", v)
+			return nil, Refuse("editor.mod.why.ord.version", fmt.Errorf("version %q is not dotted numbers", v), v)
 		}
 		out = append(out, n)
 	}
@@ -220,7 +220,7 @@ func Fit(m Manifest, base string) []Refusal {
 	var out []Refusal
 	if m.API != SupportedAPI {
 		out = append(out, Refusal{Kind: RefusedAPI, Mod: m.ID, API: m.API,
-			err: fmt.Errorf("mod %q: api %d is not supported (this game runs api %d)", m.ID, m.API, SupportedAPI)})
+			err: Refuse("editor.mod.why.ord.api", fmt.Errorf("mod %q: api %d is not supported (this game runs api %d)", m.ID, m.API, SupportedAPI), m.ID, m.API, SupportedAPI)})
 	}
 	if !Applies(m.AppliesTo, base) {
 		bases := strings.Join(m.AppliesTo, ",")
@@ -258,20 +258,20 @@ func Order(mods []Entry, base string) Ordering {
 		for _, c := range m.Conflicts {
 			if _, ok := byID[c]; ok {
 				refused = append(refused, Refusal{Kind: RefusedConflict, Mod: id, Other: c,
-					err: fmt.Errorf("mod %q conflicts with the enabled mod %q", id, c)})
+					err: Refuse("editor.mod.why.ord.conflict", fmt.Errorf("mod %q conflicts with the enabled mod %q", id, c), id, c)})
 			}
 		}
 		for _, r := range m.Requires {
 			d, err := ParseDep(r)
 			if err != nil {
 				refused = append(refused, Refusal{Kind: RefusedRequirementUnreadable, Mod: id, Requirement: r,
-					err: fmt.Errorf("mod %q: requires: %w", id, err)})
+					err: refuseIn("editor.mod.wrap.modkey", fmt.Errorf("mod %q: requires: %w", id, err), err, id, "requires")})
 				continue
 			}
 			dep, ok := byID[d.ID]
 			if !ok {
 				refused = append(refused, Refusal{Kind: RefusedRequirementMissing, Mod: id, Other: d.ID, Requirement: r,
-					err: fmt.Errorf("mod %q requires %q, which is not enabled", id, r)})
+					err: Refuse("editor.mod.why.ord.notenabled", fmt.Errorf("mod %q requires %q, which is not enabled", id, r), id, r)})
 				continue
 			}
 			after[id] = append(after[id], d.ID)
@@ -279,10 +279,10 @@ func Order(mods []Entry, base string) Ordering {
 			switch {
 			case err != nil:
 				refused = append(refused, Refusal{Kind: RefusedRequirementUnreadable, Mod: id, Other: d.ID, Requirement: r,
-					err: fmt.Errorf("mod %q: requires %q: %w", id, r, err)})
+					err: refuseIn("editor.mod.wrap.modrequires", fmt.Errorf("mod %q: requires %q: %w", id, r, err), err, id, r)})
 			case !ok:
 				refused = append(refused, Refusal{Kind: RefusedRequirementVersion, Mod: id, Other: d.ID, Requirement: r, Version: dep.Manifest.Version,
-					err: fmt.Errorf("mod %q requires %q but %q %s is enabled", id, r, d.ID, dep.Manifest.Version)})
+					err: Refuse("editor.mod.why.ord.versionmiss", fmt.Errorf("mod %q requires %q but %q %s is enabled", id, r, d.ID, dep.Manifest.Version), id, r, d.ID, dep.Manifest.Version)})
 			}
 		}
 		for _, l := range m.LoadAfter {
@@ -328,7 +328,7 @@ func Order(mods []Entry, base string) Ordering {
 				}
 			}
 			refused = append(refused, Refusal{Kind: RefusedCycle, Mod: left[0], Cycle: left,
-				err: fmt.Errorf("mods %s require or load after each other in a cycle", strings.Join(left, ", "))})
+				err: Refuse("editor.mod.why.ord.cycle", fmt.Errorf("mods %s require or load after each other in a cycle", strings.Join(left, ", ")), strings.Join(left, ", "))})
 			cycle = true
 			continue
 		}

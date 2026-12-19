@@ -19,7 +19,9 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 		parse:    func(data []byte) (Dialogue, error) { return ParseDialogue(d.File, data) },
 		rows:     func(x Dialogue) ([]sourceRow, error) { return dialogueRows(x), nil },
 		mismatch: "written file does not read back as given",
-		wrap:     func(err error) error { return fmt.Errorf("dialogue %s: %w", d.File, err) },
+		wrap: func(err error) error {
+			return refuseIn("editor.mod.wrap.dialoguewhole", fmt.Errorf("dialogue %s: %w", d.File, err), err, d.File)
+		},
 		plan: func([]byte) ([]sourceRow, []sourceRow, error) {
 			return nil, dialogueRows(d), nil
 		},
@@ -73,7 +75,7 @@ func layDialogue(d Dialogue) ([]byte, error) {
 		if n.Name != "" {
 			q, err := writeString(n.Name)
 			if err != nil {
-				return nil, fmt.Errorf("dialogue %s: name: %w", d.File, err)
+				return nil, refuseIn("editor.mod.wrap.dialogue", fmt.Errorf("dialogue %s: name: %w", d.File, err), err, d.File, "name")
 			}
 			b.WriteString("name = " + q + "\n")
 		}
@@ -86,19 +88,19 @@ func layDialogue(d Dialogue) ([]byte, error) {
 		if n.Voice != "" {
 			q, err := writeString(n.Voice)
 			if err != nil {
-				return nil, fmt.Errorf("dialogue %s: voice: %w", d.File, err)
+				return nil, refuseIn("editor.mod.wrap.dialogue", fmt.Errorf("dialogue %s: voice: %w", d.File, err), err, d.File, "voice")
 			}
 			b.WriteString("voice = " + q + "\n")
 		}
 		if err := writeDialogueText(&b, n.Text); err != nil {
-			return nil, fmt.Errorf("dialogue %s: %w", d.File, err)
+			return nil, refuseIn("editor.mod.wrap.dialoguewhole", fmt.Errorf("dialogue %s: %w", d.File, err), err, d.File)
 		}
 		for _, key := range DialogueVariantKeys() {
 			for _, l := range locale.All() {
 				if s, ok := n.Variants[key][l.Code]; ok {
 					q, err := writeString(s)
 					if err != nil {
-						return nil, fmt.Errorf("dialogue %s: %s_%s: %w", d.File, l.Code, key, err)
+						return nil, refuseIn("editor.mod.wrap.dialogue", fmt.Errorf("dialogue %s: %s_%s: %w", d.File, l.Code, key, err), err, d.File, l.Code+"_"+key)
 					}
 					b.WriteString(l.Code + "_" + key + " = " + q + "\n")
 				}
@@ -107,7 +109,7 @@ func layDialogue(d Dialogue) ([]byte, error) {
 		for _, r := range n.Replies {
 			b.WriteString("\n[[reply]]\n")
 			if err := writeDialogueText(&b, r.Text); err != nil {
-				return nil, fmt.Errorf("dialogue %s: %w", d.File, err)
+				return nil, refuseIn("editor.mod.wrap.dialoguewhole", fmt.Errorf("dialogue %s: %w", d.File, err), err, d.File)
 			}
 			if r.Next != 0 {
 				b.WriteString("next = " + strconv.Itoa(r.Next) + "\n")
@@ -143,7 +145,7 @@ func writeDialogueText(b *strings.Builder, t DialogueText) error {
 		if s, ok := t[l.Code]; ok {
 			q, err := writeString(s)
 			if err != nil {
-				return fmt.Errorf("%s: %w", l.Code, err)
+				return refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", l.Code, err), err, l.Code)
 			}
 			b.WriteString(l.Code + " = " + q + "\n")
 		}

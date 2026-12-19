@@ -187,7 +187,7 @@ func globalSourceRows(list []Global) ([]sourceRow, error) {
 	for i, g := range list {
 		name, err := writeString(g.Name)
 		if err != nil {
-			return nil, fmt.Errorf("global %d: name: %w", g.ID, err)
+			return nil, refuseIn("editor.mod.wrap.global", fmt.Errorf("global %d: name: %w", g.ID, err), err, g.ID, "name")
 		}
 		pairs := []missionPair{{"id", strconv.Itoa(int(g.ID))}, {"name", name}}
 		if g.Initial != 0 {
@@ -197,7 +197,7 @@ func globalSourceRows(list []Global) ([]sourceRow, error) {
 			if v, ok := g.Notes[l.Code]; ok {
 				q, err := writeString(v)
 				if err != nil {
-					return nil, fmt.Errorf("global %d: %s: %w", g.ID, l.Code, err)
+					return nil, refuseIn("editor.mod.wrap.global", fmt.Errorf("global %d: %s: %w", g.ID, l.Code, err), err, g.ID, l.Code)
 				}
 				pairs = append(pairs, missionPair{l.Code, q})
 			}

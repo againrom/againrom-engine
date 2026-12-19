@@ -32,7 +32,7 @@ func screenSourceRows(list []Screen) ([]sourceRow, error) {
 		add := func(key, value string) error {
 			q, err := writeString(value)
 			if err != nil {
-				return fmt.Errorf("screen %q: %s: %w", s.Key, key, err)
+				return refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: %s: %w", s.Key, key, err), err, s.Key, key)
 			}
 			row.pairs = append(row.pairs, missionPair{key, q})
 			return nil
@@ -59,7 +59,7 @@ func screenSourceRows(list []Screen) ([]sourceRow, error) {
 			case s.Game:
 				place = PlaceGame
 			default:
-				return nil, fmt.Errorf("screen %q has no menu to open from", s.Key)
+				return nil, Refuse("editor.mod.why.screen.nomenu", fmt.Errorf("screen %q has no menu to open from", s.Key), s.Key)
 			}
 			for _, f := range []missionPair{{"key", s.Key}, {"kind", s.Kind}, {"title", s.TitleKey}, {"menu", s.MenuKey}, {"place", place}} {
 				if err := add(f.key, f.value); err != nil {
@@ -70,13 +70,13 @@ func screenSourceRows(list []Screen) ([]sourceRow, error) {
 			case ScreenInfo:
 				q, err := writeStringList(s.TextKeys)
 				if err != nil {
-					return nil, fmt.Errorf("screen %q: text: %w", s.Key, err)
+					return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: text: %w", s.Key, err), err, s.Key, "text")
 				}
 				row.pairs = append(row.pairs, missionPair{"text", q})
 			case ScreenList:
 				q, err := writeStringList(s.ItemKeys)
 				if err != nil {
-					return nil, fmt.Errorf("screen %q: items: %w", s.Key, err)
+					return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: items: %w", s.Key, err), err, s.Key, "items")
 				}
 				row.pairs = append(row.pairs, missionPair{"items", q})
 			case ScreenTable:
@@ -84,7 +84,7 @@ func screenSourceRows(list []Screen) ([]sourceRow, error) {
 				for j, r := range s.RowKeys {
 					q, err := writeStringList(r[:])
 					if err != nil {
-						return nil, fmt.Errorf("screen %q: rows: %w", s.Key, err)
+						return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: rows: %w", s.Key, err), err, s.Key, "rows")
 					}
 					pairs[j] = q
 				}

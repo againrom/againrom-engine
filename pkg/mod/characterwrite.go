@@ -25,7 +25,7 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 			}
 			q, err := writeString(value)
 			if err != nil {
-				return fmt.Errorf("%s: %w", key, err)
+				return refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 			}
 			r.pairs = append(r.pairs, missionPair{key, q})
 			return nil
@@ -41,7 +41,7 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 		if len(c.Strip) != 0 {
 			q, err := writeStringList(c.Strip)
 			if err != nil {
-				return nil, fmt.Errorf("strip: %w", err)
+				return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("strip: %w", err), err, "strip")
 			}
 			r.pairs = append(r.pairs, missionPair{"strip", q})
 		}
@@ -72,7 +72,7 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 			}
 			q, err := writeStringList(l.items)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", l.key, err)
+				return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", l.key, err), err, l.key)
 			}
 			r.pairs = append(r.pairs, missionPair{l.key, q})
 		}

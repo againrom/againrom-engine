@@ -59,7 +59,7 @@ func speakerSourceRows(list []Speaker) ([]sourceRow, error) {
 		add := func(key, value string) error {
 			q, err := writeString(value)
 			if err != nil {
-				return fmt.Errorf("speaker %d: %s: %w", s.ID, key, err)
+				return refuseIn("editor.mod.wrap.speaker", fmt.Errorf("speaker %d: %s: %w", s.ID, key, err), err, s.ID, key)
 			}
 			pairs = append(pairs, missionPair{key, q})
 			return nil

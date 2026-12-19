@@ -202,11 +202,11 @@ func dollSourceRows(list []Doll) ([]sourceRow, error) {
 		face := strconv.Itoa(int(r.Face))
 		figure, err := writeString(r.Figure)
 		if err != nil {
-			return nil, fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err)
+			return nil, refuseIn("editor.mod.wrap.doll", fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err), err, r.Figure, r.Face)
 		}
 		picture, err := writeString(r.Picture)
 		if err != nil {
-			return nil, fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err)
+			return nil, refuseIn("editor.mod.wrap.doll", fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err), err, r.Figure, r.Face)
 		}
 		pairs := []missionPair{{"figure", figure}, {"face", face}, {"picture", picture}}
 		rows[i] = sourceRow{table: "doll", identity: r.Figure + "." + face, pairs: pairs}
