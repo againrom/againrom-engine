@@ -275,7 +275,7 @@ func (s *mapInspectionEdits) documentPicture(k kindFiles, i, entry int, field, v
 		}
 		name = fmt.Sprintf("register%d-entry%d%s", r.ID, id, path.Ext(modAssetName(value)))
 	}
-	rel, data, err := s.modAssetDraft(documentAssets, value, name)
+	rel, data, err := s.modAssetDraft(documentAssets, value, name, noSlot)
 	if err != nil {
 		return err
 	}

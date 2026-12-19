@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/draw"
 	"image/png"
 	"path"
 	"path/filepath"
@@ -187,12 +186,10 @@ func structureLook(b []byte) *image.RGBA {
 	if len(b) == 0 {
 		return nil
 	}
-	img, err := png.Decode(bytes.NewReader(b))
+	out, err := modPictureRGBA(b, plainPictureRule)
 	if err != nil {
 		return nil
 	}
-	out := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
-	draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Src)
 	return out
 }
 
@@ -278,15 +275,12 @@ func structureKeyOf(source string, taken []mod.Structure) string {
 // structureSize is the cells a picture of b covers, refusing a size the class
 // grid cannot cut.
 func (x *MapInspector) structureSize(b []byte) (image.Point, error) {
-	cfg, err := png.DecodeConfig(bytes.NewReader(b))
+	img, err := decodeModPicture(b, structureGridRule)
 	if err != nil {
-		return image.Point{}, errors.New(x.word("editor.structures.err.notpng"))
+		return image.Point{}, x.inLanguage(err)
 	}
 	cs := terrain.CellSize
-	if cfg.Width%cs != 0 || cfg.Height%cs != 0 || cfg.Width/cs > mod.MaxStructureSide || cfg.Height/cs > mod.MaxStructureSide || cfg.Width == 0 || cfg.Height == 0 {
-		return image.Point{}, fmt.Errorf(x.word("editor.structures.err.size"), cfg.Width, cfg.Height, cs, mod.MaxStructureSide*cs)
-	}
-	return image.Pt(cfg.Width/cs, cfg.Height/cs), nil
+	return image.Pt(img.Bounds().Dx()/cs, img.Bounds().Dy()/cs), nil
 }
 
 // fitFootprint sets row r to a picture of cells: its width, its picture
@@ -315,7 +309,7 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 		return pageImport{}, err
 	}
 	key := structureKeyOf(value, held.Structures.Structures)
-	_, data, err := s.modAssetDraft(structureAssets, value, key+".png")
+	_, data, err := s.modAssetDraft(structureAssets, value, key+".png", noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
@@ -553,7 +547,7 @@ func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i i
 			})
 		}}, true, nil
 	}
-	rel, data, err := s.modAssetDraft(structureAssets, value, r.Key+suffix+".png")
+	rel, data, err := s.modAssetDraft(structureAssets, value, r.Key+suffix+".png", noSlot)
 	if err != nil {
 		return pageImport{}, false, err
 	}
@@ -569,11 +563,8 @@ func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i i
 			}
 		}
 	default:
-		cfg, cerr := png.DecodeConfig(bytes.NewReader(data))
-		if cerr != nil {
-			err = errors.New(x.word("editor.structures.err.notpng"))
-		} else if cfg.Width > mod.MaxInfoWidth || cfg.Height > mod.MaxInfoHeight {
-			err = fmt.Errorf(x.word("editor.structures.err.infosize"), cfg.Width, cfg.Height, mod.MaxInfoWidth, mod.MaxInfoHeight)
+		if _, err = decodeModPicture(data, structureEditorInfoRule); err != nil {
+			err = x.inLanguage(err)
 		}
 	}
 	if err != nil {
@@ -707,7 +698,7 @@ func (s *mapInspectionEdits) structureRemoveAsk(d mod.StructureData, i int) *ui.
 		return nil
 	}
 	ordinals := mod.StructureIDs(d)
-	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(ordinals))
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(ordinals), "structures", true)
 	if err != nil {
 		return nil
 	}
@@ -939,7 +930,7 @@ func (x *MapInspector) otherStructureRowID(rows []mod.Structure, key string) (in
 	if !held {
 		ord, n = n, n+1
 	}
-	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), n)
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), n, "structures", true)
 	if err != nil {
 		return 0, err
 	}

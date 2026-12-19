@@ -155,8 +155,7 @@ func modSpellPicture(ref mod.Reference, p mod.SpellPicture, pictures map[string]
 
 // decodeSpellIcon is the book icon a mod's PNG gives: exactly one book cell.
 func decodeSpellIcon(b []byte) (*image.RGBA, error) {
-	side := data.SpellIconSide
-	return decodeFixedPicture(b, image.Pt(side, side), wordRef("editor.spells.err.iconsize"))
+	return modPictureRGBA(b, spellIconRule())
 }
 
 // spellSheetRow is the projectile row of picture id a mod's sheet b at rel

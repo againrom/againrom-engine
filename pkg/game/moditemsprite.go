@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"sort"
 )
 
@@ -22,28 +21,11 @@ const maxModIconSide = 80
 // modIconSprite converts PNG bytes into a .16a stream. The error says why the
 // picture was refused.
 func modIconSprite(src []byte) ([]byte, error) {
-	img, err := readItemPicture(src)
+	img, err := decodeModPicture(src, itemPictureRule)
 	if err != nil {
 		return nil, err
 	}
 	return encodeSpriteA(img)
-}
-
-// readItemPicture decodes the PNG bytes of a mod item picture; the error
-// says why the picture was refused.
-func readItemPicture(src []byte) (image.Image, error) {
-	cfg, err := png.DecodeConfig(bytes.NewReader(src))
-	if err != nil {
-		return nil, fmt.Errorf("not a readable PNG: %v", err)
-	}
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxModIconSide || cfg.Height > maxModIconSide {
-		return nil, fmt.Errorf("the picture is %dx%d; an item picture is 1 to %d pixels on each side", cfg.Width, cfg.Height, maxModIconSide)
-	}
-	img, err := png.Decode(bytes.NewReader(src))
-	if err != nil {
-		return nil, fmt.Errorf("not a readable PNG: %v", err)
-	}
-	return img, nil
 }
 
 type iconPixel struct {

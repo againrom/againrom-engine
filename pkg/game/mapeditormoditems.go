@@ -207,11 +207,14 @@ func (s *mapInspectionEdits) itemNames(d *editorModDocument) (func(key string) (
 	}, nil
 }
 
+// itemPicture is the picture of an item sprite file b.
+func itemPicture(b []byte) (image.Image, error) { return decodeModPicture(b, itemPictureRule) }
+
 // itemsPicture is the picture the items page shows for a record: the
 // draft's picture at rel, else the game item's picture by code; nil for
 // none.
 func (s *mapInspectionEdits) itemsPicture(rel string, code int64) *image.RGBA {
-	return s.itemsPictureBy(rel, code, readItemPicture)
+	return s.itemsPictureBy(rel, code, itemPicture)
 }
 
 // itemsPictureBy is itemsPicture with the draft's picture read by read.
@@ -244,7 +247,7 @@ func (s *mapInspectionEdits) itemPictureFields(key, field, rel string, code int6
 	x := s.inspector
 	f := workspaceText(key+field, x.word("editor.items."+field), rel)
 	f.Meaning, f.Pick = x.word("editor.items.sprite.help"), []string{"png"}
-	read, lookKey := readItemPicture, "look"
+	read, lookKey := itemPicture, "look"
 	if field != "sprite" {
 		f.Meaning = x.word("editor.items.doll.help")
 		read, lookKey = dollLayerPreview, field+"look"
@@ -1172,11 +1175,11 @@ func (s *mapInspectionEdits) importItemSprite(source, field string, replace bool
 // itemSpriteImport is the host picture source on its way into the mod as
 // an item sprite, with edit's change of the items given its path.
 func (s *mapInspectionEdits) itemSpriteImport(source, field string, edit itemSpriteEdit) (pageImport, error) {
-	var own []func([]byte) error
+	slot := noSlot
 	if dollSlot(field) >= 0 {
-		own = append(own, func(b []byte) error { _, err := decodeDollPreview(b); return err })
+		slot = dollLayerSlot
 	}
-	rel, data, err := s.modAssetDraft(mod.ItemSprite.Kind, source, modAssetName(source), own...)
+	rel, data, err := s.modAssetDraft(mod.ItemSprite.Kind, source, modAssetName(source), slot)
 	if err != nil {
 		return pageImport{}, err
 	}

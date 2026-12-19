@@ -1,10 +1,8 @@
 package game
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"image"
 	"io/fs"
 	"maps"
 	"path"
@@ -13,7 +11,6 @@ import (
 
 	"againrom/pkg/audio"
 	"againrom/pkg/data"
-	"againrom/pkg/formats/bmp"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -309,51 +306,22 @@ func shadowedArchives() []string {
 	return out
 }
 
-// bmpDepth is the bits per pixel a BMP's header states, 0 for bytes too
-// short to hold one.
-func bmpDepth(b []byte) int {
-	if len(b) < 30 {
-		return 0
-	}
-	return int(binary.LittleEndian.Uint16(b[28:]))
-}
-
-// decodeModPicture decodes a BMP as the game's decoder for bits per pixel
-// reads it.
-func decodeModPicture(b []byte, bits int) (image.Image, error) {
-	switch bits {
-	case bmp.BitsPerPixel:
-		pic, err := bmp.DecodeRGBA(b)
-		if err != nil {
-			return nil, err
-		}
-		return pic, nil
-	case bmp.IndexedBitsPerPixel:
-		pic, err := bmp.DecodePaletted(b)
-		if err != nil {
-			return nil, err
-		}
-		return pic, nil
-	}
-	return nil, fmt.Errorf("bmp: %d bits per pixel; the game reads %d or %d", bits, bmp.IndexedBitsPerPixel, bmp.BitsPerPixel)
-}
-
 // checkModPicture refuses a picture the game cannot draw in place of the
 // install's: one the install's own decoder for that file does not read, or of
 // another size, which the screens that draw the picture at fixed places
 // cannot take.
 func checkModPicture(installed, modded []byte) error {
 	bits := bmpDepth(installed)
-	want, err := decodeModPicture(installed, bits)
+	want, err := decodeModPicture(installed, modPictureRule{format: pictureBMP, bmpBits: bits})
 	if err != nil {
 		return fmt.Errorf("the install's picture at this path is not one the game decodes (%v)", err)
 	}
-	got, err := decodeModPicture(modded, bits)
-	if err != nil {
+	if _, err := decodeModPicture(modded, replacementPictureRule(want, bits)); err != nil {
+		var size *wrongPictureSize
+		if errors.As(err, &size) {
+			return err
+		}
 		return fmt.Errorf("the game cannot decode this picture as the install's %d-bit picture: %v", bits, err)
-	}
-	if g, w := got.Bounds(), want.Bounds(); g.Size() != w.Size() {
-		return fmt.Errorf("the picture is %dx%d; the install's is %dx%d, the size the game draws it at", g.Dx(), g.Dy(), w.Dx(), w.Dy())
 	}
 	return nil
 }

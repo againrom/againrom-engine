@@ -201,7 +201,7 @@ func (s *mapInspectionEdits) dollImport(project *editorModDocument, i int, value
 			return pageImport{}, fmt.Errorf(x.word("editor.dolls.err.full"), figure)
 		}
 	}
-	rel, data, err := s.modAssetDraft(dollAssets, value, dollFile(figure, face))
+	rel, data, err := s.modAssetDraft(dollAssets, value, dollFile(figure, face), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}

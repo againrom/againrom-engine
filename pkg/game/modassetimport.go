@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image/png"
 	"io/fs"
 	"os"
 	"path"
@@ -21,12 +20,20 @@ import (
 
 // modAsset is one sort of file a mod keeps under assets: the folder of its
 // data kind, its extension, the rule its path passes and the check the
-// loader of that kind runs on its bytes.
+// loader of that kind runs on its bytes. A row with a slot is the same sort
+// of file read for one slot of a page, and takes the extension of the
+// folder's row with no slot.
 type modAsset struct {
-	folder, ext string
-	ref         mod.Reference
-	check       func([]byte) error
+	folder, slot, ext string
+	ref               mod.Reference
+	check             func([]byte) error
 }
+
+// noSlot is the slot of a file the folder's own sort of check reads.
+const noSlot = ""
+
+// dollLayerSlot is the slot of an item picture drawn on the paper doll.
+const dollLayerSlot = "doll"
 
 // modAssets is every sort of file the tree keeps under assets. The import
 // takes a file of each; a sort is added here, with its loader's own check.
@@ -34,29 +41,38 @@ type modAsset struct {
 // there, which is where each row's extension comes from.
 var modAssets = []modAsset{
 	{folder: "items", ref: mod.ItemSprite, check: func(b []byte) error { _, err := modIconSprite(b); return err }},
-	{folder: "bodies", ref: mod.BodySheetPicture, check: func(b []byte) error { _, err := decodeBodySheet(b); return err }},
+	{folder: "bodies", ref: mod.BodySheetPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
 	{folder: speakerAssets, ref: mod.SpeakerPicture, check: func(b []byte) error { _, err := decodeSpeakerPicture(b); return err }},
 	{folder: "towns", ref: mod.TownDescription, check: func(b []byte) error { _, err := town.Parse(b); return err }},
-	{folder: "towns", ref: mod.TownArt, check: func(b []byte) error { _, err := decodeModPicture(b, bmpDepth(b)); return err }},
-	{folder: "towns", ref: mod.TownPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
+	{folder: "towns", ref: mod.TownArt, check: func(b []byte) error { _, err := decodeModPicture(b, bmpPictureRule); return err }},
+	{folder: "towns", ref: mod.TownPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
 	{folder: mod.SpellIcon.Kind, ref: mod.SpellIcon, check: func(b []byte) error { _, err := decodeSpellIcon(b); return err }},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(true)},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(false)},
-	{folder: documentAssets, ref: mod.DocumentPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
-	{folder: mod.StructurePicture.Kind, ref: mod.StructurePicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
+	{folder: documentAssets, ref: mod.DocumentPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
+	{folder: mod.StructurePicture.Kind, ref: mod.StructurePicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
 	{folder: mod.DollPicture.Kind, ref: mod.DollPicture, check: func(b []byte) error { _, err := encodeDollSheet(b); return err }},
-	{folder: mod.ObjectPicture.Kind, ref: mod.ObjectPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
+	{folder: "items", slot: dollLayerSlot, ref: mod.ItemSprite, check: func(b []byte) error { _, err := decodeDollPreview(b); return err }},
+	{folder: mod.ObjectPicture.Kind, ref: mod.ObjectPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
 }
 
 func init() {
 	seen := map[string]int{}
 	for i := range modAssets {
 		a := &modAssets[i]
+		if a.slot != noSlot {
+			continue
+		}
 		k, _ := mod.AssetKind(a.folder)
 		if _, exts := k.AssetPlace(); seen[a.folder] < len(exts) {
 			a.ext = exts[seen[a.folder]]
 		}
 		seen[a.folder]++
+	}
+	for i := range modAssets {
+		if a := &modAssets[i]; a.slot != noSlot {
+			a.ext = modAssets[slices.IndexFunc(modAssets, func(o modAsset) bool { return o.folder == a.folder && o.slot == noSlot })].ext
+		}
 	}
 }
 
@@ -92,17 +108,13 @@ func modAssetName(source string) string {
 // a folder the editor writes, the name pass the kind's reference rule, and
 // the bytes pass the check the kind's loader runs, or the one check given
 // for a file the kind's loader reads another way.
-func (s *mapInspectionEdits) modAssetDraft(kind, source, name string, own ...func([]byte) error) (string, []byte, error) {
+func (s *mapInspectionEdits) modAssetDraft(kind, source, name, slot string) (string, []byte, error) {
 	x := s.inspector
-	rel, asset, err := s.modAssetPlace(kind, name)
+	rel, asset, err := s.modAssetPlace(kind, slot, name)
 	if err != nil {
 		return "", nil, err
 	}
-	check := asset.check
-	if len(own) > 0 {
-		check = own[0]
-	}
-	data, err := x.hostFileBytes(source, mod.MaxFileBytes, check, x.notModAsset(kind, name))
+	data, err := x.hostFileBytes(source, mod.MaxFileBytes, asset.check, x.notModAsset(kind, name))
 	if err != nil {
 		return "", nil, err
 	}
@@ -113,7 +125,7 @@ func (s *mapInspectionEdits) modAssetDraft(kind, source, name string, own ...fun
 // host file: a copy from a game install the editor reads.
 func (s *mapInspectionEdits) modAssetBytes(kind, name string, data []byte) (string, error) {
 	x := s.inspector
-	rel, asset, err := s.modAssetPlace(kind, name)
+	rel, asset, err := s.modAssetPlace(kind, noSlot, name)
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +140,7 @@ func (s *mapInspectionEdits) modAssetBytes(kind, name string, data []byte) (stri
 
 // modAssetPlace is the path in the open mod a file of kind named name
 // takes and the sort of asset it is.
-func (s *mapInspectionEdits) modAssetPlace(kind, name string) (string, *modAsset, error) {
+func (s *mapInspectionEdits) modAssetPlace(kind, slot, name string) (string, *modAsset, error) {
 	x := s.inspector
 	if err := s.modWritable(); err != nil {
 		return "", nil, err
@@ -139,8 +151,10 @@ func (s *mapInspectionEdits) modAssetPlace(kind, name string) (string, *modAsset
 		if a.folder != kind {
 			continue
 		}
-		takes = append(takes, a.ext)
-		if namefold.HostEqual(path.Ext(name), a.ext) {
+		if a.slot == noSlot {
+			takes = append(takes, a.ext)
+		}
+		if a.slot == slot && namefold.HostEqual(path.Ext(name), a.ext) {
 			asset = &modAssets[i]
 		}
 	}
@@ -162,7 +176,7 @@ func (s *mapInspectionEdits) modAssetPlace(kind, name string) (string, *modAsset
 func (x *MapInspector) notModAsset(kind, name string) error {
 	var takes []string
 	for _, a := range modAssets {
-		if a.folder == kind {
+		if a.folder == kind && a.slot == noSlot {
 			takes = append(takes, a.ext)
 		}
 	}
@@ -202,7 +216,7 @@ func (x *MapInspector) hostFileBytes(source string, limit int64, check func([]by
 	}
 	if err := check(data); err != nil {
 		var wrong *wrongPictureSize
-		if errors.As(err, &wrong) {
+		if errors.As(err, &wrong) && wrong.crop {
 			return nil, x.pictureCrop(source, wrong)
 		}
 		return nil, x.inLanguage(err)
@@ -256,7 +270,7 @@ func (s *mapInspectionEdits) ImportModAsset(kind, source string, replace bool) (
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}
-	rel, data, err := s.modAssetDraft(kind, source, modAssetName(source))
+	rel, data, err := s.modAssetDraft(kind, source, modAssetName(source), noSlot)
 	if err != nil {
 		return "", nil, err
 	}

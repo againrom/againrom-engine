@@ -354,7 +354,7 @@ func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) 
 			continue
 		}
 		problem := ""
-		img, err := decodeBodySheet(raw)
+		img, err := decodeModPicture(raw, plainPictureRule)
 		if err == nil {
 			_, err = cutBodySheet(img, b)
 		}
@@ -440,7 +440,7 @@ func (s *mapInspectionEdits) bodyAddImport(source string) (pageImport, error) {
 	if source == "" {
 		return pageImport{}, errors.New(x.word("editor.bodies.err.nofile"))
 	}
-	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
@@ -475,7 +475,7 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 // the plain or the light armour sheet of body i.
 func (s *mapInspectionEdits) bodyPictureImport(i int, light bool, source string) (pageImport, error) {
 	x := s.inspector
-	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}

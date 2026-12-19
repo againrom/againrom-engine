@@ -146,7 +146,7 @@ func TestStructuresPageEditsAClass(t *testing.T) {
 	}
 
 	base := x.contextBase()
-	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows))
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows), "structures", true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@ func (s *mapInspectionEdits) bodyPicture(project *editorModDocument, bodies []mo
 			return nil
 		}
 		return x.pickPicture(fmt.Sprintf("body:%s:%d:%d:%d", name, len(raw), b.Width, b.Height), func() *image.RGBA {
-			img, err := decodeBodySheet(raw)
+			img, err := decodeModPicture(raw, plainPictureRule)
 			if err != nil {
 				return nil
 			}

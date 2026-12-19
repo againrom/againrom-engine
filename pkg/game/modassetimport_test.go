@@ -212,9 +212,9 @@ func TestImportRefusesWhatTheKindsLoaderRefuses(t *testing.T) {
 			small := assetPNG(t, 4, 4, color.RGBA{A: 255})
 			_, itemWords := modIconSprite(wide)
 			_, faceWords := decodeSpeakerPicture(small)
-			_, sheetWords := decodeBodySheet([]byte("text"))
+			_, sheetWords := decodeModPicture([]byte("text"), plainPictureRule)
 			_, townWords := town.Parse([]byte("{"))
-			_, artWords := decodeModPicture([]byte("text"), bmpDepth([]byte("text")))
+			_, artWords := decodeModPicture([]byte("text"), bmpPictureRule)
 			for _, tc := range []struct {
 				kind, name string
 				data       []byte

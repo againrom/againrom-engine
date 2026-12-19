@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"image"
-	"image/draw"
-	"image/png"
 	"path"
 	"path/filepath"
 	"slices"
@@ -30,34 +28,7 @@ func speakerPictureSize() image.Point { return ui.NoticeFaceWindow(0, 0).Size() 
 // decodeSpeakerPicture is the face a mod's PNG gives, refused unless it is a
 // PNG of the pane's size.
 func decodeSpeakerPicture(b []byte) (*image.RGBA, error) {
-	return decodeFixedPicture(b, speakerPictureSize(), wordRef("editor.speaker.err.size"))
-}
-
-// wrongPictureSize is the refusal of a picture of another size than the kind
-// takes. It keeps the picture and the size wanted, so an import can offer to
-// cut the wanted size out of it.
-type wrongPictureSize struct {
-	refusal error
-	picture image.Image
-	want    image.Point
-}
-
-func (e *wrongPictureSize) Error() string { return e.refusal.Error() }
-func (e *wrongPictureSize) Unwrap() error { return e.refusal }
-
-// decodeFixedPicture is a mod's PNG of exactly want pixels; sizeWord is the
-// refusal of another size, given the size it is and the size it must be.
-func decodeFixedPicture(b []byte, want image.Point, sizeWord wordRef) (*image.RGBA, error) {
-	decoded, err := png.Decode(bytes.NewReader(b))
-	if err != nil {
-		return nil, wordErr("editor.speaker.err.notpng")
-	}
-	if got := decoded.Bounds().Size(); got != want {
-		return nil, &wrongPictureSize{refusal: wordErr(string(sizeWord), got.X, got.Y, want.X, want.Y), picture: decoded, want: want}
-	}
-	out := image.NewRGBA(image.Rect(0, 0, want.X, want.Y))
-	draw.Draw(out, out.Bounds(), decoded, decoded.Bounds().Min, draw.Src)
-	return out, nil
+	return modPictureRGBA(b, speakerPictureRule())
 }
 
 // speakerLayer turns merged mod records into the catalog's layer, each name in
@@ -327,7 +298,7 @@ func (s *mapInspectionEdits) CanAddSpeaker(unit int, miss ui.SpeakerMiss) bool {
 // the unit is composed; make speaker writes no picture (AddUnitSpeaker).
 func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, error) {
 	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
-		return s.modAssetDraft(speakerAssets, picture, file)
+		return s.modAssetDraft(speakerAssets, picture, file, noSlot)
 	})
 }
 

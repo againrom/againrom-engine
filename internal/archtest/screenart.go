@@ -35,7 +35,7 @@ var screenArtOtherKinds = map[string]string{
 	"pkg/game/cursorregistry.go":    "cursors",
 	"pkg/game/font.go":              "fonts",
 	"pkg/game/inventory.go":         "item icons",
-	"pkg/game/modfiles.go":          "a mod's install picture checked against the install's before it is served",
+	"pkg/game/modpicture.go":        "a mod's install picture checked against the install's before it is served",
 	"pkg/mod/files.go":              "the kinds of install file a mod may carry",
 	"pkg/mod/reference.go":          "the extensions of the files a mod row names",
 	"pkg/game/nativecity.go":        "campaign marker names a save carries",

@@ -96,12 +96,12 @@ func TestModStructureClassIsPlacedAndDrawnDestroyed(t *testing.T) {
 }
 
 // modStructureFront is a front end over a fresh map holding two objects of one
-// mod class, with the class added by setModStructures as the launch adds it.
+// mod class, with the class added by setModClasses as the launch adds it.
 func modStructureFront(t *testing.T, row mod.Structure) (*FrontEnd, uint32) {
 	t.Helper()
 	table := actorRegistryTable()
 	table.Buildings = dbCollection{{}, {name: "Fixture", params: []int32{1, 1, 0, 100, 1, 1}}}
-	ids, err := modStructureClassIDs(firstFreeStructureID(&terrain.StructureSet{}, table.Buildings), 1)
+	ids, err := modClassIDs(firstFreeStructureID(&terrain.StructureSet{}, table.Buildings), 1, "structures", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func modStructureFront(t *testing.T, row mod.Structure) (*FrontEnd, uint32) {
 		Campaign:   resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil),
 	}}
 	f.SetDeterministicFrames(true)
-	if _, err := f.setModStructures(mod.Data{Structures: mod.StructureData{Structures: []mod.Structure{row}}}); err != nil {
+	if _, err := setModClasses(f, mod.Data{Structures: mod.StructureData{Structures: []mod.Structure{row}}}, structureClassKind); err != nil {
 		t.Fatal(err)
 	}
 	return f, kind

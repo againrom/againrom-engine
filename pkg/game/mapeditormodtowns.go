@@ -973,7 +973,7 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 			if strings.TrimSpace(value) == "" {
 				return nil
 			}
-			rel, data, err := s.modAssetDraft("towns", value, modAssetName(value))
+			rel, data, err := s.modAssetDraft("towns", value, modAssetName(value), noSlot)
 			if err != nil {
 				return err
 			}

@@ -1,13 +1,9 @@
 package game
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
-	"image/draw"
-	"image/png"
 	"maps"
 	"slices"
 
@@ -22,81 +18,147 @@ import (
 // none": a mod's class has no shadow shape to shear.
 const modStructureNoShadow = 20000
 
-// firstFreeStructureID is the class id after the last the install's
-// structure set or Buildings table names.
+// modClassKind is one sort of mod class row: the ids its classes take, the
+// install registry they join and how a class is built from a row. Every
+// field is set by every kind.
+type modClassKind[R, C any] struct {
+	noun      string // the rows, as a refusal names them
+	registry  string // the install registry the rows join, as a refusal names it
+	behaviour bool   // the ids skip those the world reads as behaviour
+	empty     func(mod.Data) bool
+	rows      func(mod.Data) (rows []R, overrides []mod.Override, ordinals map[string]int, err error)
+	key       func(R) string
+	nameKey   func(R) string
+	build     func(id int, r R, name string) (C, error)
+	// open answers the first free id of the install's registry and the join
+	// of the built classes to it; ok is false for an install with no registry.
+	open func(f *FrontEnd) (first int, join func(placed []int, rows []R, classes []C, ids []int), ok bool)
+}
+
+// structureClassKind is the Structures kind: its classes join the structure
+// set and the Buildings table.
+var structureClassKind = modClassKind[mod.Structure, *terrain.StructureClass]{
+	noun: "structures", registry: "structure", behaviour: true,
+	empty: func(d mod.Data) bool { return d.Structures.Empty() },
+	rows: func(d mod.Data) ([]mod.Structure, []mod.Override, map[string]int, error) {
+		records, overrides, err := mod.MergeStructures(d.Structures)
+		return records, overrides, mod.StructureIDs(d.Structures), err
+	},
+	key:     func(s mod.Structure) string { return s.Key },
+	nameKey: func(s mod.Structure) string { return s.Name },
+	build: func(id int, s mod.Structure, name string) (*terrain.StructureClass, error) {
+		return modStructureClass(int32(id), s, name)
+	},
+	open: func(f *FrontEnd) (int, func([]int, []mod.Structure, []*terrain.StructureClass, []int), bool) {
+		if f.Structures == nil || f.Table == nil {
+			return 0, nil, false
+		}
+		return firstFreeStructureID(f.Structures, f.Table.Buildings), func(placed []int, records []mod.Structure, classes []*terrain.StructureClass, ids []int) {
+			set := *f.Structures
+			rows := map[int]data.OverlayRow{}
+			for i, s := range records {
+				set.Classes[placed[i]] = classes[i]
+				rows[placed[i]] = data.OverlayRow{Name: classes[i].Name, Params: modStructureEntry(s)}
+			}
+			f.Structures = &set
+			f.Table.Buildings = data.NewRowOverlay(f.Table.Buildings, rows)
+			kept := f.Table.KeepsOnZeroWord
+			f.Table.KeepsOnZeroWord = func(kind uint32) bool {
+				if slices.Contains(ids, int(uint8(kind))) {
+					return true
+				}
+				if kept != nil {
+					return kept(kind)
+				}
+				return mapload.DefaultKeepsOnZeroWord(kind)
+			}
+		}, true
+	},
+}
+
+// firstFreeStructureID is the class id after the last the install's structure
+// set or Buildings table names.
 func firstFreeStructureID(set *terrain.StructureSet, buildings data.Collection) int {
 	last := 0
 	if buildings != nil {
 		last = buildings.Len() - 1
 	}
-	for id, c := range set.Classes {
-		if c != nil && id > last {
+	return firstFreeClassID(len(set.Classes), func(id int) bool { return set.Classes[id] != nil }, last)
+}
+
+// firstFreeClassID is the id after the highest id below n that present names,
+// or after floor when that is higher.
+func firstFreeClassID(n int, present func(id int) bool, floor int) int {
+	last := floor
+	for id := 0; id < n; id++ {
+		if id > last && present(id) {
 			last = id
 		}
 	}
 	return last + 1
 }
 
-// setModStructures adds the mods' structure rows to the install's structure
-// set and to the Buildings table, each under its runtime class id, so the
-// map's type-4 records resolve, draw, block and take damage as an install
-// class does.
-func (f *FrontEnd) setModStructures(d mod.Data) ([]mod.Override, error) {
-	if d.Structures.Empty() {
-		return nil, nil
-	}
-	records, overrides, err := mod.MergeStructures(d.Structures)
-	if err != nil {
-		return nil, err
-	}
-	if f.Structures == nil || f.Table == nil {
-		return nil, errors.New("the install has no structure registry for the mods to add to")
-	}
-	ordinals := mod.StructureIDs(d.Structures)
-	ids, err := modStructureClassIDs(firstFreeStructureID(f.Structures, f.Table.Buildings), len(ordinals))
-	if err != nil {
-		return nil, err
-	}
-	set := *f.Structures
-	rows := map[int]data.OverlayRow{}
-	for _, s := range records {
-		id := ids[ordinals[s.Key]]
-		class, err := modStructureClass(int32(id), s, structureName(d, f.Archives, s))
-		if err != nil {
-			return nil, err
+// modClassIDs are the count class ids a mod's rows take, in order: the free
+// ids from first up to 255, leaving out every id the world reads as behaviour
+// where the kind says so.
+func modClassIDs(first, count int, noun string, behaviour bool) ([]int, error) {
+	ids := make([]int, 0, count)
+	for id := first; id < 256 && len(ids) < count; id++ {
+		if !behaviour || !sim.BehaviourStructureKind(uint16(id)) {
+			ids = append(ids, id)
 		}
-		set.Classes[id] = class
-		rows[id] = data.OverlayRow{Name: class.Name, Params: modStructureEntry(s)}
 	}
-	f.Structures = &set
-	f.Table.Buildings = data.NewRowOverlay(f.Table.Buildings, rows)
-	kept := f.Table.KeepsOnZeroWord
-	f.Table.KeepsOnZeroWord = func(kind uint32) bool {
-		if slices.Contains(ids, int(uint8(kind))) {
-			return true
-		}
-		if kept != nil {
-			return kept(kind)
-		}
-		return mapload.DefaultKeepsOnZeroWord(kind)
+	if len(ids) < count {
+		return nil, fmt.Errorf("the mods declare %d %s and the install leaves room for %d", count, noun, len(ids))
 	}
-	return overrides, nil
+	return ids, nil
 }
 
-// structureName is the name the row's name key has in the mod's strings,
-// else the row's own text.
-func structureName(d mod.Data, a *Archives, s mod.Structure) string {
+// modRowName is the name the row's name key has in the mod's strings, else
+// the row's own text.
+func modRowName(d mod.Data, a *Archives, nameKey string) string {
 	if a != nil {
-		if t, ok := d.Strings[string(a.Base.Profile.Language)][s.Name]; ok {
+		if t, ok := d.Strings[string(a.Base.Profile.Language)][nameKey]; ok {
 			return t
 		}
 	}
 	for _, l := range slices.Sorted(maps.Keys(d.Strings)) {
-		if t, ok := d.Strings[l][s.Name]; ok {
+		if t, ok := d.Strings[l][nameKey]; ok {
 			return t
 		}
 	}
-	return s.Name
+	return nameKey
+}
+
+// setModClasses adds the mods' rows of kind to the install's registry, each
+// under its runtime class id, so the map's records resolve, draw, block and
+// take damage as an install class does.
+func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C]) ([]mod.Override, error) {
+	if kind.empty(d) {
+		return nil, nil
+	}
+	records, overrides, ordinals, err := kind.rows(d)
+	if err != nil {
+		return nil, err
+	}
+	first, join, ok := kind.open(f)
+	if !ok {
+		return nil, fmt.Errorf("the install has no %s registry for the mods to add to", kind.registry)
+	}
+	ids, err := modClassIDs(first, len(ordinals), kind.noun, kind.behaviour)
+	if err != nil {
+		return nil, err
+	}
+	placed := make([]int, len(records))
+	classes := make([]C, len(records))
+	for i, r := range records {
+		placed[i] = ids[ordinals[kind.key(r)]]
+		if classes[i], err = kind.build(placed[i], r, modRowName(d, f.Archives, kind.nameKey(r))); err != nil {
+			return nil, err
+		}
+	}
+	join(placed, records, classes, ids)
+	return overrides, nil
 }
 
 // modStructureEntry is the Buildings parameters of a row: its footprint, its
@@ -117,14 +179,10 @@ func modStructureClass(id int32, s mod.Structure, name string) (*terrain.Structu
 	bad := func(field string, err error) error {
 		return s.Errorf(field, "structure %q: %v", s.Key, err)
 	}
-	size := image.Pt(s.Width*terrain.CellSize, s.FullHeight*terrain.CellSize)
 	decode := func(field string, raw []byte) (image.Image, error) {
-		img, err := png.Decode(bytes.NewReader(raw))
+		img, err := decodeModPicture(raw, structureClassRule(s))
 		if err != nil {
-			return nil, bad(field, fmt.Errorf("not a readable PNG: %v", err))
-		}
-		if got := img.Bounds().Size(); got != size {
-			return nil, bad(field, fmt.Errorf("the picture is %dx%d; width %d and full_height %d make it %dx%d", got.X, got.Y, s.Width, s.FullHeight, size.X, size.Y))
+			return nil, bad(field, err)
 		}
 		return img, nil
 	}
@@ -152,15 +210,10 @@ func modStructureClass(id int32, s mod.Structure, name string) (*terrain.Structu
 		Inspectable:    !s.NoHover,
 	}
 	if len(s.InfoPicBytes) != 0 {
-		info, err := png.Decode(bytes.NewReader(s.InfoPicBytes))
+		rgba, err := modPictureRGBA(s.InfoPicBytes, structureInfoRule)
 		if err != nil {
-			return nil, bad("info_picture", fmt.Errorf("not a readable PNG: %v", err))
+			return nil, bad("info_picture", err)
 		}
-		if b := info.Bounds(); b.Dx() > mod.MaxInfoWidth || b.Dy() > mod.MaxInfoHeight {
-			return nil, bad("info_picture", fmt.Errorf("the picture is %dx%d; the info window holds at most %dx%d", b.Dx(), b.Dy(), mod.MaxInfoWidth, mod.MaxInfoHeight))
-		}
-		rgba := image.NewRGBA(image.Rect(0, 0, info.Bounds().Dx(), info.Bounds().Dy()))
-		draw.Draw(rgba, rgba.Bounds(), info, info.Bounds().Min, draw.Src)
 		c.Portrait = rgba
 	} else {
 		c.Portrait = modStructureOwnPortrait(images[0])
@@ -233,19 +286,4 @@ func cellFrames(cells [][]color.NRGBA, width, height int) []*terrain.StaticFrame
 		out[i] = f
 	}
 	return out
-}
-
-// modStructureClassIDs are the n class ids a mod's rows take, in order: the
-// free ids from first on, leaving out every id the world reads as behaviour.
-func modStructureClassIDs(first, n int) ([]int, error) {
-	ids := make([]int, 0, n)
-	for id := first; id < 256 && len(ids) < n; id++ {
-		if !sim.BehaviourStructureKind(uint16(id)) {
-			ids = append(ids, id)
-		}
-	}
-	if len(ids) < n {
-		return nil, fmt.Errorf("the mods declare %d structures and the install leaves room for %d", n, len(ids))
-	}
-	return ids, nil
 }

@@ -51,7 +51,7 @@ func otherClassID(t *testing.T, x *MapInspector, s *mapInspectionEdits) int64 {
 	t.Helper()
 	rows := structuresDraft(t, s).Structures
 	base := x.contextBase()
-	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows))
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows), "structures", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 		t.Fatalf("the hand-written row %d is not in the palette %+v", handID, listed.Choices)
 	}
 	base := x.contextBase()
-	ids, err := modStructureClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows)+1)
+	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(rows)+1, "structures", true)
 	if err != nil {
 		t.Fatal(err)
 	}

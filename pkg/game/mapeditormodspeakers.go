@@ -226,7 +226,7 @@ func (s *mapInspectionEdits) speakerAddImport(value string) (pageImport, error) 
 	if err != nil {
 		return pageImport{}, err
 	}
-	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
+	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
@@ -316,7 +316,7 @@ func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone erro
 		return pageImport{}, gone
 	}
 	id := held.Speakers.Speakers[i].ID
-	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
+	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}

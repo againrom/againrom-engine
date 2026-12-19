@@ -107,7 +107,7 @@ func (s *mapInspectionEdits) importSpellPicture(base *mapload.Table, name, field
 // spellPictureImport is the host file source on its way into the mod as
 // the picture field of catalog spell name's row.
 func (s *mapInspectionEdits) spellPictureImport(base *mapload.Table, name, field, source string) (pageImport, error) {
-	rel, b, err := s.modAssetDraft(mod.SpellIcon.Kind, source, modAssetName(source))
+	rel, b, err := s.modAssetDraft(mod.SpellIcon.Kind, source, modAssetName(source), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}

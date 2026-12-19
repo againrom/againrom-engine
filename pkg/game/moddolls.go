@@ -95,7 +95,7 @@ func (f *FrontEnd) setModDolls(d mod.DollData) error {
 // decodeDollPreview is the picture a Dolls page shows for a doll's PNG,
 // refused unless it is a PNG of the doll's size.
 func decodeDollPreview(b []byte) (*image.RGBA, error) {
-	return decodeFixedPicture(b, dollPictureSize(), wordRef("editor.doll.err.size"))
+	return modPictureRGBA(b, dollPictureRule())
 }
 
 // withMissionDoll is fig drawn as doll, the value a change-doll action gave

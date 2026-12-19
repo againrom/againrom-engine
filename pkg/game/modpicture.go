@@ -1,0 +1,274 @@
+package game
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+
+	"againrom/pkg/data"
+	"againrom/pkg/formats/bmp"
+	"againrom/pkg/mod"
+	terrain "againrom/pkg/render/terrain"
+)
+
+// modPictureFormat is the file format a kind of mod picture takes.
+type modPictureFormat uint8
+
+const (
+	picturePNG modPictureFormat = iota
+	pictureBMP
+	pictureEither // a BMP when the bytes begin "BM", else a PNG
+)
+
+// modPictureSize is how a kind of mod picture limits its size.
+type modPictureSize uint8
+
+const (
+	sizeFree  modPictureSize = iota
+	sizeExact                // exactly w x h pixels
+	sizeMax                  // 1 to w pixels wide and 1 to h pixels high
+	sizeGrid                 // whole cells of w pixels, at most h cells a side (0 for no bound) and cells cells in all (0 for no bound)
+)
+
+// modPictureBacking is what a PNG is drawn over.
+type modPictureBacking uint8
+
+const (
+	backingNone  modPictureBacking = iota // the decoded picture as it is
+	backingBlack                          // a PNG drawn over black, into an RGBA
+)
+
+// modPictureRule is one kind of mod picture: its format, its size, what it
+// is drawn over and the words of its refusals. A word or text that is empty
+// leaves the refusal to the English default.
+type modPictureRule struct {
+	format   modPictureFormat
+	bmpBits  int // the bits per pixel a BMP is read at; 0 reads the depth its own header states
+	size     modPictureSize
+	w, h     int
+	cells    int
+	backing  modPictureBacking
+	crop     bool    // a size refusal keeps the picture so an import can offer a crop
+	notPNG   wordRef // the refusal of bytes that are not a PNG
+	sizeWord wordRef // the refusal of another size, given the size it is and the two limits
+	sizeText string  // the same in English, a format over the same four numbers
+}
+
+// wrongPictureSize is the refusal of a picture of another size than the kind
+// takes. It keeps the size it is and, for a kind that offers a crop, the
+// picture and the size wanted, so an import can cut the wanted size out of it.
+type wrongPictureSize struct {
+	refusal error
+	picture image.Image
+	want    image.Point
+	crop    bool
+	got     image.Point
+	aligned bool // a grid kind: the sides are whole cells
+	count   int  // a grid kind: the cells in the picture
+}
+
+func (e *wrongPictureSize) Error() string { return e.refusal.Error() }
+func (e *wrongPictureSize) Unwrap() error { return e.refusal }
+
+// decodeModPicture is the picture b holds under rule, or the refusal of it.
+// A PNG's size is read from its header before its pixels are decoded, except
+// where the refusal keeps the picture.
+func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
+	if rule.format == pictureBMP || rule.format == pictureEither && bytes.HasPrefix(b, []byte("BM")) {
+		bits := rule.bmpBits
+		if bits == 0 {
+			bits = bmpDepth(b)
+		}
+		img, err := decodeBMPPicture(b, bits)
+		if err != nil {
+			return nil, err
+		}
+		if err := rule.checkSize(img.Bounds().Size(), img); err != nil {
+			return nil, err
+		}
+		return img, nil
+	}
+	if !rule.crop {
+		cfg, err := png.DecodeConfig(bytes.NewReader(b))
+		if err != nil {
+			return nil, rule.notPNGError(err)
+		}
+		if err := rule.checkSize(image.Pt(cfg.Width, cfg.Height), nil); err != nil {
+			return nil, err
+		}
+	}
+	img, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		return nil, rule.notPNGError(err)
+	}
+	if rule.crop {
+		if err := rule.checkSize(img.Bounds().Size(), img); err != nil {
+			return nil, err
+		}
+	}
+	if rule.backing == backingBlack {
+		out := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
+		draw.Draw(out, out.Bounds(), image.NewUniform(color.Black), image.Point{}, draw.Src)
+		draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Over)
+		return out, nil
+	}
+	return img, nil
+}
+
+// modPictureRGBA is decodeModPicture's picture copied into an RGBA at the
+// origin.
+func modPictureRGBA(b []byte, rule modPictureRule) (*image.RGBA, error) {
+	img, err := decodeModPicture(b, rule)
+	if err != nil {
+		return nil, err
+	}
+	out := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
+	draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Src)
+	return out, nil
+}
+
+func (r modPictureRule) notPNGError(err error) error {
+	if r.notPNG != "" {
+		return wordErr(string(r.notPNG))
+	}
+	return fmt.Errorf("not a readable PNG: %v", err)
+}
+
+// checkSize is the refusal of a picture of size got, nil when the rule takes
+// it. picture is the decoded picture when there is one.
+func (r modPictureRule) checkSize(got image.Point, picture image.Image) error {
+	var ok, aligned bool
+	count := 0
+	a, b := r.w, r.h
+	switch r.size {
+	case sizeFree:
+		return nil
+	case sizeExact:
+		ok = got == image.Pt(r.w, r.h)
+	case sizeMax:
+		ok = got.X >= 1 && got.X <= r.w && got.Y >= 1 && got.Y <= r.h
+	case sizeGrid:
+		aligned = got.X%r.w == 0 && got.Y%r.w == 0
+		if aligned {
+			count = (got.X / r.w) * (got.Y / r.w)
+		}
+		ok = aligned && count >= 1 && (r.h == 0 || got.X/r.w <= r.h && got.Y/r.w <= r.h) && (r.cells == 0 || count <= r.cells)
+		b = r.w * r.h
+	}
+	if ok {
+		return nil
+	}
+	refusal := fmt.Errorf("the picture is %dx%d, which this kind of picture does not take", got.X, got.Y)
+	switch {
+	case r.sizeWord != "":
+		refusal = wordErr(string(r.sizeWord), got.X, got.Y, a, b)
+	case r.sizeText != "":
+		refusal = fmt.Errorf(r.sizeText, got.X, got.Y, a, b)
+	}
+	return &wrongPictureSize{refusal: refusal, picture: picture, want: image.Pt(r.w, r.h), crop: r.crop, got: got, aligned: aligned, count: count}
+}
+
+// decodeBMPPicture decodes a BMP as the game's decoder for bits per pixel
+// reads it.
+func decodeBMPPicture(b []byte, bits int) (image.Image, error) {
+	switch bits {
+	case bmp.BitsPerPixel:
+		pic, err := bmp.DecodeRGBA(b)
+		if err != nil {
+			return nil, err
+		}
+		return pic, nil
+	case bmp.IndexedBitsPerPixel:
+		pic, err := bmp.DecodePaletted(b)
+		if err != nil {
+			return nil, err
+		}
+		return pic, nil
+	}
+	return nil, fmt.Errorf("bmp: %d bits per pixel; the game reads %d or %d", bits, bmp.IndexedBitsPerPixel, bmp.BitsPerPixel)
+}
+
+// bmpDepth is the bits per pixel a BMP's header states, 0 for bytes too
+// short to hold one.
+func bmpDepth(b []byte) int {
+	if len(b) < 30 {
+		return 0
+	}
+	return int(binary.LittleEndian.Uint16(b[28:]))
+}
+
+// The rows: every kind of mod picture the engine decodes.
+
+// plainPictureRule is a PNG of any size: a body sheet, a town or document
+// picture, and the structure and object files an import takes before the
+// class reads them.
+var plainPictureRule = modPictureRule{}
+
+// bmpPictureRule is a BMP of any size, at the depth its header states.
+var bmpPictureRule = modPictureRule{format: pictureBMP}
+
+// itemPictureRule is an item picture: at most 80 pixels each way.
+var itemPictureRule = modPictureRule{size: sizeMax, w: maxModIconSide, h: maxModIconSide,
+	sizeText: "the picture is %[1]dx%[2]d; an item picture is 1 to %[3]d pixels on each side"}
+
+// groundPictureRule is a ground picture, a PNG or a BMP of whole cells, from
+// one to groundSquares of them; a PNG is drawn over black.
+var groundPictureRule = modPictureRule{format: pictureEither, size: sizeGrid, w: terrain.CellSize, cells: groundSquares, backing: backingBlack}
+
+// objectPictureRule is an object picture: at most mod.MaxObjectSide each way.
+var objectPictureRule = modPictureRule{size: sizeMax, w: mod.MaxObjectSide, h: mod.MaxObjectSide,
+	sizeText: "the picture is %[1]dx%[2]d; each side must be 1 to %[3]d pixels"}
+
+// structureInfoRule is a structure's info window picture: at most the
+// window's figure pane.
+var structureInfoRule = modPictureRule{size: sizeMax, w: mod.MaxInfoWidth, h: mod.MaxInfoHeight,
+	sizeText: "the picture is %[1]dx%[2]d; the info window holds at most %[3]dx%[4]d"}
+
+// structureEditorInfoRule is the same picture as the Structures page words it.
+var structureEditorInfoRule = modPictureRule{size: sizeMax, w: mod.MaxInfoWidth, h: mod.MaxInfoHeight,
+	notPNG: wordRef("editor.structures.err.notpng"), sizeWord: wordRef("editor.structures.err.infosize")}
+
+// structureGridRule is a structure's picture as the Structures page takes it:
+// whole cells, at most mod.MaxStructureSide a side.
+var structureGridRule = modPictureRule{size: sizeGrid, w: terrain.CellSize, h: mod.MaxStructureSide,
+	notPNG: wordRef("editor.structures.err.notpng"), sizeWord: wordRef("editor.structures.err.size")}
+
+// structureClassRule is the picture of a structure row of s: its width and
+// full height in cells, exactly.
+func structureClassRule(s mod.Structure) modPictureRule {
+	size := image.Pt(s.Width*terrain.CellSize, s.FullHeight*terrain.CellSize)
+	return modPictureRule{size: sizeExact, w: size.X, h: size.Y,
+		sizeText: fmt.Sprintf("the picture is %%[1]dx%%[2]d; width %d and full_height %d make it %%[3]dx%%[4]d", s.Width, s.FullHeight)}
+}
+
+// speakerPictureRule is a speaker's face: the pane's size, with a crop on offer.
+func speakerPictureRule() modPictureRule {
+	size := speakerPictureSize()
+	return modPictureRule{size: sizeExact, w: size.X, h: size.Y, crop: true,
+		notPNG: wordRef("editor.speaker.err.notpng"), sizeWord: wordRef("editor.speaker.err.size")}
+}
+
+// spellIconRule is a spell's book icon: one book cell.
+func spellIconRule() modPictureRule {
+	return modPictureRule{size: sizeExact, w: data.SpellIconSide, h: data.SpellIconSide, crop: true,
+		notPNG: wordRef("editor.speaker.err.notpng"), sizeWord: wordRef("editor.spells.err.iconsize")}
+}
+
+// dollPictureRule is a doll's picture: the portrait's size.
+func dollPictureRule() modPictureRule {
+	size := dollPictureSize()
+	return modPictureRule{size: sizeExact, w: size.X, h: size.Y, crop: true,
+		notPNG: wordRef("editor.speaker.err.notpng"), sizeWord: wordRef("editor.doll.err.size")}
+}
+
+// replacementPictureRule is a BMP that stands in for the installed picture
+// installed: read at the depth the installed one has, of the size it has.
+func replacementPictureRule(installed image.Image, bits int) modPictureRule {
+	size := installed.Bounds().Size()
+	return modPictureRule{format: pictureBMP, bmpBits: bits, size: sizeExact, w: size.X, h: size.Y,
+		sizeText: "the picture is %[1]dx%[2]d; the install's is %[3]dx%[4]d, the size the game draws it at"}
+}

@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
 	"maps"
 	"os"
 	"path/filepath"
@@ -340,19 +339,14 @@ func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source
 	if err != nil {
 		return err
 	}
-	pic, err := groundPicture(data, func(w, h int) error {
-		if w%terrain.CellSize != 0 || h%terrain.CellSize != 0 {
-			return fmt.Errorf(x.word("editor.terrain.err.size"), file, w, h)
-		}
-		if n := (w / terrain.CellSize) * (h / terrain.CellSize); n < 1 || n > groundSquares {
-			return fmt.Errorf(x.word("editor.terrain.err.count"), file, n, groundSquares)
-		}
-		return nil
-	})
+	pic, err := modPictureRGBA(data, groundPictureRule)
 	if err != nil {
-		var plain groundSizeError
-		if errors.As(err, &plain) {
-			return plain.err
+		var wrong *wrongPictureSize
+		if errors.As(err, &wrong) {
+			if !wrong.aligned {
+				return fmt.Errorf(x.word("editor.terrain.err.size"), file, wrong.got.X, wrong.got.Y)
+			}
+			return fmt.Errorf(x.word("editor.terrain.err.count"), file, wrong.count, groundSquares)
 		}
 		return unread(err)
 	}
@@ -375,43 +369,6 @@ func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source
 			return nil
 		}, nil, nil)(kindFiles{s: s, w: w})
 	}})
-}
-
-// groundSizeError carries a refusal of a picture's size in the page's words.
-type groundSizeError struct{ err error }
-
-func (e groundSizeError) Error() string { return e.err.Error() }
-
-// groundPicture is the PNG or BMP picture data holds, its size first held to
-// fits; a BMP is read as a mod's picture, at the depths the game reads.
-func groundPicture(data []byte, fits func(w, h int) error) (*image.RGBA, error) {
-	if bytes.HasPrefix(data, []byte("BM")) {
-		pic, err := decodeModPicture(data, bmpDepth(data))
-		if err != nil {
-			return nil, err
-		}
-		if err := fits(pic.Bounds().Dx(), pic.Bounds().Dy()); err != nil {
-			return nil, groundSizeError{err}
-		}
-		out := image.NewRGBA(image.Rect(0, 0, pic.Bounds().Dx(), pic.Bounds().Dy()))
-		draw.Draw(out, out.Bounds(), pic, pic.Bounds().Min, draw.Src)
-		return out, nil
-	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	if err := fits(cfg.Width, cfg.Height); err != nil {
-		return nil, groundSizeError{err}
-	}
-	pic, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	out := image.NewRGBA(image.Rect(0, 0, pic.Bounds().Dx(), pic.Bounds().Dy()))
-	draw.Draw(out, out.Bounds(), image.NewUniform(color.Black), image.Point{}, draw.Src)
-	draw.Draw(out, out.Bounds(), pic, pic.Bounds().Min, draw.Over)
-	return out, nil
 }
 
 // groundStrips are the four strips of the squares of pic, a whole number of
