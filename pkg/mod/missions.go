@@ -1218,6 +1218,7 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 			return err
 		}
 		found = true
+		readEntry := t.ReadListed(folder)
 		for _, e := range entries {
 			if e.IsDir() {
 				continue
@@ -1234,7 +1235,7 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 			if len(files) >= MaxMissionTexts {
 				return refuseWords("textsmax", "at most %d files", MaxMissionTexts)
 			}
-			b, _, err := t.ReadInside(folder + "/" + e.Name())
+			b, _, err := readEntry(e)
 			if err != nil {
 				return err
 			}

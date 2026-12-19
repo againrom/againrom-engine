@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"os"
 	"slices"
 	"sync"
+	"time"
 )
 
 // treeMemo holds, for each folder tree, the description and the digest of the
@@ -103,4 +105,50 @@ func (t Tree) Digest() (string, error) {
 	treeMemo.digest[t.path] = memoDigest{stamp, v}
 	treeMemo.Unlock()
 	return v, nil
+}
+
+// listings holds the last listing of each folder host walks: a read of one
+// file looks each folder of its path up by name, and a mod of hundreds of
+// mission pages lists the same folder for every page.
+var listings = struct {
+	sync.Mutex
+	byDir map[string]memoListing
+}{byDir: map[string]memoListing{}}
+
+const listingsMax = 256
+
+// listingQuiet is how long a folder must have gone unchanged before its
+// listing is trusted: a change inside the folder's own time tick keeps the
+// same modification time.
+const listingQuiet = 2 * time.Second
+
+type memoListing struct {
+	mod     time.Time
+	entries []fs.DirEntry
+}
+
+// listDir is os.ReadDir remembering the listing while the folder's
+// modification time stays the same and is older than listingQuiet.
+func listDir(dir string) ([]fs.DirEntry, error) {
+	st, err := os.Stat(dir)
+	if err != nil || !st.IsDir() {
+		return os.ReadDir(dir)
+	}
+	listings.Lock()
+	m, ok := listings.byDir[dir]
+	listings.Unlock()
+	if ok && m.mod.Equal(st.ModTime()) {
+		return m.entries, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || time.Since(st.ModTime()) < listingQuiet {
+		return entries, err
+	}
+	listings.Lock()
+	if len(listings.byDir) >= listingsMax {
+		clear(listings.byDir)
+	}
+	listings.byDir[dir] = memoListing{st.ModTime(), entries}
+	listings.Unlock()
+	return entries, nil
 }

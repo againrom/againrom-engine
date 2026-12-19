@@ -103,7 +103,7 @@ func (t Tree) Packed() bool { return t.packed != nil }
 // name first, then a name equal under namefold.ModTree. A name the listing
 // does not hold under that rule is not found, whatever the host's own folding
 // would open, so a folder and its pack answer one way.
-func (t Tree) host(name string) (string, error) { return t.hostIn(name, os.ReadDir) }
+func (t Tree) host(name string) (string, error) { return t.hostIn(name, listDir) }
 
 // hostIn is host over the listings list answers.
 func (t Tree) hostIn(name string, list func(string) ([]fs.DirEntry, error)) (string, error) {
@@ -310,6 +310,43 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	}
 	data, err := os.ReadFile(real)
 	return data, rel, err
+}
+
+// ReadListed reads the regular files of one folder as ReadInside reads each,
+// for entries that hold the folder's listing: the folder is resolved and
+// checked against the mod's top once, not once per file. A file it cannot
+// answer so is read by ReadInside.
+func (t Tree) ReadListed(folder string) func(e fs.DirEntry) ([]byte, string, error) {
+	slow := func(e fs.DirEntry) ([]byte, string, error) { return t.ReadInside(folder + "/" + e.Name()) }
+	if t.packed != nil {
+		return slow
+	}
+	rel, err := modFilePath(folder)
+	if err != nil {
+		return slow
+	}
+	dir, err := t.host(rel)
+	if err != nil {
+		return slow
+	}
+	root, err := resolvedPath(t.path)
+	if err != nil {
+		return slow
+	}
+	real, err := resolvedPath(dir)
+	if err != nil || real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
+		return slow
+	}
+	return func(e fs.DirEntry) ([]byte, string, error) {
+		if !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") {
+			return slow(e)
+		}
+		if info, err := e.Info(); err != nil || info.Size() > MaxFileBytes {
+			return slow(e)
+		}
+		data, err := os.ReadFile(filepath.Join(real, e.Name()))
+		return data, path.Join(rel, e.Name()), err
+	}
 }
 
 // packedArchive is what a packed tree reads: the RES index, from a file or

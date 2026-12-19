@@ -168,7 +168,10 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if err := draftTerrain(&result, m, lang, view); err != nil {
 		return err
 	}
-	m.loaded, m.checks = &result, &modMapChecks{}
+	m.loaded = &result
+	if m.checks == nil {
+		m.checks = &modMapChecks{}
+	}
 	issue := checkMissionProjection(x.word, m.described.Missions, result.Missions)
 	admission := result
 	if draft != nil && draft.Project != nil {
