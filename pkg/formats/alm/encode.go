@@ -10,7 +10,7 @@ package alm
 import (
 	"fmt"
 
-	"golang.org/x/text/encoding/charmap"
+	"againrom/pkg/formats/textinput"
 )
 
 // encodeError is the type of this file's three rejection causes. It is a
@@ -73,7 +73,7 @@ func encodeASCII(s string) ([]byte, error) {
 
 // encodeCP1251 is the write half of decodeCP1251.
 func encodeCP1251(s string) ([]byte, error) {
-	b, err := charmap.Windows1251.NewEncoder().Bytes([]byte(s))
+	b, err := textinput.Windows1251.Encode(s)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFieldUnencodable, err)
 	}

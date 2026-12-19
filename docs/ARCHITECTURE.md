@@ -63,7 +63,7 @@ allow-map; the two must stay identical.
 |---|---|---|
 | `pkg/formats/res` | `pkg/namefold` | stdlib + `golang.org/x/text` + the name folding leaf |
 | `pkg/formats/reg` | `pkg/namefold` | **stdlib + the name folding leaf only**, enforced (`.reg` stores bytes and the parser converts none of them, so it takes no text-encoding dependency) |
-| `pkg/formats/alm` | `pkg/scriptprofile` | stdlib + `golang.org/x/text` + the script limits leaf |
+| `pkg/formats/alm` | `pkg/scriptprofile`, `pkg/rowtable`, `pkg/formats/textinput` | stdlib plus the script limits leaf, the row table leaf and the text codec leaf, which owns the Windows-1251 table |
 | `pkg/formats/spr256` | `pkg/formats/pal` | **stdlib only** (`.256` carries no strings) |
 | `pkg/formats/spr16` | `pkg/formats/pal` | **stdlib only**, enforced (neither 16-bit grammar carries text, so it takes no text-encoding dependency) |
 | `pkg/formats/databin` | — | **stdlib only**, enforced (the table's names are handed back as the file's own bytes and no character encoding is applied, so it takes no text-encoding dependency) |

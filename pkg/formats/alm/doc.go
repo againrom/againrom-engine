@@ -45,8 +45,8 @@
 // retained bytes for the interpreted view. See
 // docs/0023-alm-roundtrip-writer/spec.md.
 //
-// Tier: pkg/formats/* is the lowest layer. It may import only the Go standard
-// library plus golang.org/x/text (charmap.Windows1251 for the CP1251
-// description) and must not import any other againrom package. See
+// Tier: pkg/formats/* is the lowest layer. This package imports the Go
+// standard library and the text codec leaf pkg/formats/textinput, which owns
+// the Windows-1251 table the description reads and writes. See
 // docs/ARCHITECTURE.md.
 package alm

@@ -8,7 +8,7 @@ import (
 	"math"
 	"slices"
 
-	"golang.org/x/text/encoding/charmap"
+	"againrom/pkg/formats/textinput"
 )
 
 // Layout constants for the ROM1 .alm map container (little-endian): a 20-byte
@@ -997,9 +997,10 @@ func decodeASCII(b []byte) string {
 // decodeCP1251 decodes a NUL-terminated Windows-1251 field to UTF-8. CP1251
 // is an ASCII superset, so an ASCII description decodes unchanged.
 func decodeCP1251(b []byte) string {
-	s, err := charmap.Windows1251.NewDecoder().Bytes(cstr(b))
+	raw := cstr(b)
+	s, err := textinput.Windows1251.Decode(raw)
 	if err != nil {
-		return string(cstr(b))
+		return string(raw)
 	}
-	return string(s)
+	return s
 }

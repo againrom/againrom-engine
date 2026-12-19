@@ -194,3 +194,30 @@ func TestDecodeByteRefusesWhatEncodeRuneNeverProduces(t *testing.T) {
 		}
 	}
 }
+
+// TestCodePageOneTableRoundTrip checks the one Windows-1251 table map text and
+// typed text share: every byte from 0x80 to 0xFF decodes to one rune and
+// encodes back to itself, except the unassigned byte 0x98, whose rune the
+// table refuses to encode.
+func TestCodePageOneTableRoundTrip(t *testing.T) {
+	for n := 0x80; n <= 0xff; n++ {
+		decoded, err := Windows1251.Decode([]byte{byte(n)})
+		if err != nil {
+			t.Fatalf("byte %#02x decode: %v", n, err)
+		}
+		runes := []rune(decoded)
+		if len(runes) != 1 {
+			t.Fatalf("byte %#02x decoded to %d runes: %q", n, len(runes), decoded)
+		}
+		encoded, err := Windows1251.Encode(decoded)
+		if n == 0x98 {
+			if err == nil || runes[0] != '�' {
+				t.Errorf("unassigned byte %#02x: decoded %q, encode error %v", n, decoded, err)
+			}
+			continue
+		}
+		if err != nil || len(encoded) != 1 || encoded[0] != byte(n) {
+			t.Errorf("byte %#02x decoded %q, encoded % x, error %v", n, decoded, encoded, err)
+		}
+	}
+}

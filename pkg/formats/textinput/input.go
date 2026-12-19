@@ -12,6 +12,23 @@ import (
 	"againrom/pkg/locale"
 )
 
+// Windows1251 is the one Windows-1251 table map text fields and typed text
+// share. Decode answers the text of raw bytes and Encode the code page's bytes
+// of s; an unassigned byte decodes to U+FFFD and a rune outside the table is
+// refused. Each caller keeps its own control-byte and selector rules around it.
+var Windows1251 codePageTable
+
+type codePageTable struct{}
+
+func (codePageTable) Decode(raw []byte) (string, error) {
+	s, err := charmap.Windows1251.NewDecoder().Bytes(raw)
+	return string(s), err
+}
+
+func (codePageTable) Encode(s string) ([]byte, error) {
+	return charmap.Windows1251.NewEncoder().Bytes([]byte(s))
+}
+
 // codePageCodes holds each rune's answer of codePageByte once it is
 // asked: the editor encodes every word of every frame.
 var codePageCodes sync.Map
@@ -29,7 +46,7 @@ func codePageByte(r rune) (byte, bool) {
 	}
 	c := codePageCode{}
 	if r >= 0x20 && r != 0x7f {
-		if b, err := charmap.Windows1251.NewEncoder().Bytes([]byte(string(r))); err == nil && len(b) == 1 && b[0] >= 0x20 && b[0] != 0x7f {
+		if b, err := Windows1251.Encode(string(r)); err == nil && len(b) == 1 && b[0] >= 0x20 && b[0] != 0x7f {
 			c = codePageCode{b[0], true}
 		}
 	}
@@ -92,11 +109,11 @@ func DecodeByte(b byte, selector int) (rune, bool) {
 			v += 0x10
 		}
 	}
-	decoded, err := charmap.Windows1251.NewDecoder().Bytes([]byte{v})
+	decoded, err := Windows1251.Decode([]byte{v})
 	if err != nil {
 		return 0, false
 	}
-	runes := []rune(string(decoded))
+	runes := []rune(decoded)
 	if len(runes) != 1 || runes[0] == '�' {
 		return 0, false
 	}

@@ -40,7 +40,7 @@ const starlarkModule = "go.starlark.net"
 var allow = map[string][]string{
 	"pkg/formats/res":    {"pkg/namefold"},
 	"pkg/formats/reg":    {"pkg/namefold"},
-	"pkg/formats/alm":    {"pkg/scriptprofile", "pkg/rowtable"},
+	"pkg/formats/alm":    {"pkg/scriptprofile", "pkg/rowtable", "pkg/formats/textinput"},
 	"pkg/formats/spr256": {"pkg/formats/pal"},
 	"pkg/formats/spr16":  {"pkg/formats/pal"},
 	// The byte-cursor leaf is the one bounded little-endian reader; the SAV
