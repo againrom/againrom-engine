@@ -63,6 +63,19 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 				}
 			}
 		}
+		for _, l := range []struct {
+			key   string
+			items []string
+		}{{"armour", c.Armour}, {"pack", c.Pack}} {
+			if l.items == nil || l.key == "pack" && len(l.items) == 0 {
+				continue
+			}
+			q, err := writeStringList(l.items)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", l.key, err)
+			}
+			r.pairs = append(r.pairs, missionPair{l.key, q})
+		}
 		if c.Gold != 0 {
 			r.pairs = append(r.pairs, missionPair{"gold", strconv.Itoa(int(c.Gold))})
 		}

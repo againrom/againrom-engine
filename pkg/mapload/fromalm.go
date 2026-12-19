@@ -958,7 +958,9 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		return spawnBlock{}, err
 	}
 	if ok {
-		return unitRowBlock(int32(u.ClassID), Resolve(u, t).Index, def, worn, t).withTailStats(u.Tail), nil
+		b := unitRowBlock(int32(u.ClassID), Resolve(u, t).Index, def, worn, t).withTailStats(u.Tail)
+		b.carried = UnitRowCarried(t, Resolve(u, t).Index)
+		return b, nil
 	}
 
 	h, w, hworn, hcarried, ok, err := definitionForHuman(u, t)

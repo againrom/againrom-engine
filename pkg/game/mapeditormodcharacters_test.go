@@ -469,7 +469,7 @@ func TestModCharactersPageUnitTemplateReachesPlacedUnits(t *testing.T) {
 	x, s, _ := charactersPage(t, "en")
 	addCharacter(t, s, "change")
 	setCharacter(t, s, "character.0.body", "40")
-	setCharacter(t, s, "character.0.weapon", strconv.FormatInt(characterField(t, s, "character.0.weapon").Choices[1].Value, 10))
+	setCharacter(t, s, "character.0.weapon", strconv.FormatInt(characterField(t, s, "character.0.weapon").Choices[2].Value, 10))
 	setCharacter(t, s, "character.0.gold", "250")
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
@@ -503,5 +503,53 @@ func TestModCharactersPageUnitTemplateReachesPlacedUnits(t *testing.T) {
 	def, err := data.NewHumanDef("Guard_1", f.Humans.EntryParams(1))
 	if err != nil || def.Body != 40 || f.Humans.EntryStrings(1)[data.HumanCellWeapon] != *r.Weapon {
 		t.Fatalf("game row: body %d, weapon %q, %v", def.Body, f.Humans.EntryStrings(1)[data.HumanCellWeapon], err)
+	}
+}
+
+// A creature template with an armour piece, a bag item and a weapon the mod
+// itself adds is written, reads back whole, and applies: the creature row takes
+// the statistic, the weapon resolves through the item tables the mod extends,
+// and the creature's definition reads the armour and the bag.
+func TestCreatureUnitTemplateSavesReloadsAndApplies(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	front := itemFront(tab)
+	if err := front.SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "spear", "Dagger", nil)}}); err != nil {
+		t.Fatal(err)
+	}
+	spear := tab.Weapons.EntryName(tab.Weapons.Len() - 1)
+	tab.Humans = dbCollection{{}, {name: "Guard_1", params: humansParams(30, 0, 2)}}
+	params := make([]int32, 30)
+	params[0] = 20
+	tab.Units = dbCollection{{}, {name: "Wolf_1", params: params}}
+	row := mod.CharacterRow{Mod: "m", File: mod.CharactersFile, Target: "Wolf", Stats: [4]int32{45},
+		RowGear: mod.RowGear{Weapon: &spear, Armour: []string{"Cap"}, Pack: []string{"Buckler"}}}
+	kind, _ := mod.WrittenKind(mod.CharactersFile)
+	b, err := kind.Write(mod.CharactersFile, nil, mod.Data{Characters: mod.CharacterData{Rows: []mod.CharacterRow{row}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back mod.Data
+	if err := kind.ReadHeld(mod.DataReader{Mod: "m", Dir: t.TempDir()}, &back, mod.CharactersFile, b); err != nil || len(back.Characters.Rows) != 1 {
+		t.Fatalf("reload: %v, %+v", err, back.Characters)
+	}
+	r := back.Characters.Rows[0]
+	if r.Stats[0] != 45 || r.Weapon == nil || *r.Weapon != spear || len(r.Armour) != 1 || r.Armour[0] != "Cap" || len(r.Pack) != 1 || r.Pack[0] != "Buckler" {
+		t.Fatalf("template read back as %+v", r)
+	}
+	if err := front.SetModCharacters(back.Characters); err != nil {
+		t.Fatal(err)
+	}
+	if got := tab.Units.EntryParams(1)[0]; got != 45 {
+		t.Fatalf("creature body %d", got)
+	}
+	if err := mapload.CheckCharacterCells(tab, map[int]string{data.HumanCellWeapon: spear}); err != nil {
+		t.Fatalf("the mod's weapon %q does not resolve: %v", spear, err)
+	}
+	g := tab.Mods.Gear[mapload.GearTarget{Creature: true, Row: 1}]
+	if g.Weapon == nil || *g.Weapon != spear || len(g.Armour) != 1 || len(g.Pack) != 1 {
+		t.Fatalf("creature gear %+v", g)
+	}
+	if bag := mapload.UnitRowCarried(tab, 1); len(bag) != 1 {
+		t.Fatalf("creature bag %d items", len(bag))
 	}
 }

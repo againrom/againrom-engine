@@ -90,13 +90,14 @@ type CharacterRow struct {
 
 	// A unit template, on an edit of definition rows (Target) only: Stats are
 	// body, reaction, mind and spirit (AdjustStats) the rows take, 0 leaving
-	// a statistic as the game has it; Weapon and Shield name the item the
-	// rows' cells hold, nil leaving the cell and "" emptying it; Gold is the
-	// gold a unit of those rows is placed with in the editor, 0 for none.
-	// TemplateLine is the line of the first of them.
-	Stats        [4]int32
-	Weapon       *string
-	Shield       *string
+	// a statistic as the game has it; the gear is the one gear of a mission
+	// row (Wear is no template key): Weapon and Shield name the cells, nil
+	// leaving a cell and "" emptying it, Armour sets all eight armour cells
+	// when not nil, Pack is the bag; Gold is the gold a unit of those rows is
+	// placed with in the editor, 0 for none. The target is a person's row or a
+	// creature's. TemplateLine is the line of the first of them.
+	Stats [4]int32
+	RowGear
 	Gold         int32
 	TemplateLine int
 }
@@ -107,7 +108,7 @@ const MaxTemplateGold = 1000000
 // Template reports that the row sets a statistic, a weapon or shield cell or
 // gold for the units of its definition rows.
 func (r CharacterRow) Template() bool {
-	return r.Stats != [4]int32{} || r.Weapon != nil || r.Shield != nil || r.Gold != 0
+	return r.Stats != [4]int32{} || r.Weapon != nil || r.Shield != nil || r.Armour != nil || len(r.Pack) != 0 || r.Gold != 0
 }
 
 // Changes reports that an edit of definition rows sets anything.
@@ -227,19 +228,12 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			default:
 				r.Stats[slices.Index(AdjustStats[:], p.key)] = int32(p.val.num)
 			}
-		case "weapon", "shield":
+		case "weapon", "shield", "armour", "pack":
 			if r.TemplateLine == 0 {
 				r.TemplateLine = p.line
 			}
-			if p.val.kind != tomlString {
-				err = bad(p.line, "%s must be an item name, not %s", p.key, p.val.kind)
-				break
-			}
-			v := p.val.str
-			if p.key == "weapon" {
-				r.Weapon = &v
-			} else {
-				r.Shield = &v
+			if _, gerr := readGear(&r.RowGear, p.key, p.val); gerr != nil {
+				err = bad(p.line, "%v", gerr)
 			}
 		case OffField:
 			r.OffLine = p.line
@@ -268,14 +262,14 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 	case hasTarget:
 		for _, k := range []string{"row", OffField} {
 			if line, ok := have[k]; ok {
-				return CharacterRow{}, bad(line, "%s belongs to a character (key); an edit of %q takes name, kind, face, strip and the unit template keys (body, reaction, mind, spirit, weapon, shield, gold)", k, r.Target)
+				return CharacterRow{}, bad(line, "%s belongs to a character (key); an edit of %q takes name, kind, face, strip and the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold)", k, r.Target)
 			}
 		}
 		if !r.Changes() {
 			return CharacterRow{}, bad(t.line, "[[character]] of %q changes nothing", r.Target)
 		}
 	default:
-		for _, k := range []string{"kind", "strip", "body", "reaction", "mind", "spirit", "weapon", "shield", "gold"} {
+		for _, k := range []string{"kind", "strip", "body", "reaction", "mind", "spirit", "weapon", "shield", "armour", "pack", "gold"} {
 			if line, ok := have[k]; ok {
 				return CharacterRow{}, bad(line, "%s edits a definition row (target); character %q takes row, name, face and off", k, r.Key)
 			}

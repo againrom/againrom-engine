@@ -769,6 +769,10 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	// eight folded fields back onto d therefore preserves both the additions
 	// and the assignments; the spell pair follows from the same block below.
 	strs := c.EntryStrings(index)
+	gear, geared := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
+	if geared && gear.Weapon != nil {
+		strs = []string{*gear.Weapon}
+	}
 	w, weaponItem, weaponErr := unitWeaponItem(strs, t)
 	if weaponErr != nil {
 		return data.UnitDef{}, [sim.EquipSlots]sim.ItemInstance{}, weaponErr
@@ -787,7 +791,60 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 		weaponItem = sourceWeaponItem(weaponItem, *w, t)
 		weaponItem = SourceEquippedItem(weaponItem, t)
 	}
-	return d, wornFromWeaponItem(weaponItem), nil
+	worn := wornFromWeaponItem(weaponItem)
+	if geared {
+		cells, _ := creatureGearCells(gear)
+		gearWorn, _, _, gerr := wearRowItems(cells, t)
+		if gerr != nil {
+			return data.UnitDef{}, worn, gerr
+		}
+		for slot := range worn {
+			if worn[slot].Empty() {
+				worn[slot] = gearWorn[slot]
+			}
+		}
+	}
+	return d, worn, nil
+}
+
+// creatureGearCells are the shield and eight armour cells a mod unit template
+// gives a creature row, as a person's row spells them; the weapon cell is empty
+// because a creature's weapon is its own string. The second answer is the
+// bag.
+func creatureGearCells(g mod.RowGear) ([]string, []string) {
+	cells := make([]string, cellCount)
+	if g.Shield != nil {
+		cells[cellShield] = *g.Shield
+	}
+	for i, a := range g.Armour {
+		if cellArmorFrom+i < cellCount {
+			cells[cellArmorFrom+i] = a
+		}
+	}
+	return cells, g.Pack
+}
+
+// UnitRowCarried is what the open mods' unit template puts in the bag of a unit
+// of the Units row at index: the bag items, then what its shield and armour
+// cells have no slot for.
+func UnitRowCarried(t *Table, index int) []sim.ItemInstance {
+	g, ok := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
+	if !ok {
+		return nil
+	}
+	cells, pack := creatureGearCells(g)
+	_, carried, _, _ := wearRowItems(cells, t)
+	return appendBag(carried, pack, t)
+}
+
+// appendBag adds the items names spell, those the item tables know, to carried.
+func appendBag(carried []sim.ItemInstance, names []string, t *Table) []sim.ItemInstance {
+	for _, name := range names {
+		if item, ok := CheatItem(name, t); ok {
+			carried = append(carried, item)
+		}
+	}
+	return carried
 }
 
 func wornFromWeaponItem(item sim.ItemInstance) [sim.EquipSlots]sim.ItemInstance {
@@ -923,6 +980,9 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 	worn, rawCarried, wep, err := HumanRowEquipment(c.EntryStrings(r.Index), t)
 	if err != nil {
 		return data.HumanDef{}, nil, [sim.EquipSlots]sim.ItemInstance{}, nil, false, err
+	}
+	if g, geared := t.Mods.Gear[GearTarget{Row: r.Index}]; geared {
+		rawCarried = appendBag(rawCarried, g.Pack, t)
 	}
 	return d, wep, worn, rawCarried, true, nil
 }
@@ -1351,6 +1411,9 @@ type ModContext struct {
 	// Characters are the characters the mods edited, for the names the panels
 	// show.
 	Characters []ModCharacter
+	// Gear is the weapon, shield, armour and bag the mods' unit templates give a
+	// creature row, and the bag they give a person's row.
+	Gear map[GearTarget]mod.RowGear
 	// Catalog is the character catalog the mods merged over the install's
 	// npc.reg records; nil when no mod's characters file made one.
 	Catalog []mod.Character
@@ -1407,3 +1470,10 @@ type ModItem struct {
 // FolderKey is the item key of the folder of register id: no treasure key
 // holds a dot, so it names no other item of its mod.
 func FolderKey(id int32) string { return fmt.Sprintf("register.%d", id) }
+
+// GearTarget names a definition row of a unit template: a Units row when
+// Creature, else a Humans row.
+type GearTarget struct {
+	Creature bool
+	Row      int
+}

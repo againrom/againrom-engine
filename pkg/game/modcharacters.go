@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"againrom/pkg/data"
@@ -54,9 +55,17 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 		}
 	}
 	edits := map[int]data.RowEdit{}
+	creatureEdits := map[int]data.RowEdit{}
+	gear := map[mapload.GearTarget]mod.RowGear{}
 	var named []mapload.ModCharacter
 	for _, c := range rows {
 		rows := characterRows(base, c.Target)
+		if len(rows) == 0 && t.Units != nil {
+			if err := f.setCreatureTemplate(c, creatureEdits, gear); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if len(rows) == 0 {
 			return nil, itemFileError(c.Mod, c.File, c.Line, "no definition row is named %q, nor is %q a family of tier rows", c.Target, c.Target)
 		}
@@ -101,6 +110,19 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 			if c.Shield != nil {
 				edit.Cells[data.HumanCellShield] = *c.Shield
 			}
+			if c.Armour != nil {
+				for cell := data.HumanCellArmour; cell < data.HumanCellCount; cell++ {
+					edit.Cells[cell] = ""
+					if k := cell - data.HumanCellArmour; k < len(c.Armour) {
+						edit.Cells[cell] = c.Armour[k]
+					}
+				}
+			}
+			if len(c.Pack) != 0 {
+				g := gear[mapload.GearTarget{Row: i}]
+				g.Pack = slices.Clone(c.Pack)
+				gear[mapload.GearTarget{Row: i}] = g
+			}
 			for _, g := range c.Strip {
 				switch g {
 				case mod.StripWeapon:
@@ -127,6 +149,10 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 	edited := data.NewEditedRows(base, edits)
 	t.Humans = edited
 	f.Humans = edited
+	if len(creatureEdits) != 0 {
+		t.Units = data.NewEditedRows(t.Units, creatureEdits)
+	}
+	t.Mods.Gear = gear
 	t.Mods.Characters = append(t.Mods.Characters[:0:0], named...)
 	t.Mods.Catalog = catalog
 	return overrides, nil
@@ -232,4 +258,45 @@ func (in *InstallResources) modCharacterName(row string) (string, bool) {
 		return "", false
 	}
 	return in.Table.Mods.CharacterName(row)
+}
+
+// setCreatureTemplate applies the unit template of a [[character]] edit whose
+// target names Units rows: the statistics edit the rows' parameters, and the
+// weapon, shield, armour and bag go to gear, which the creature's definition
+// reads. A creature row takes no name, kind, face or strip.
+func (f *FrontEnd) setCreatureTemplate(c mod.CharacterRow, edits map[int]data.RowEdit, gear map[mapload.GearTarget]mod.RowGear) error {
+	rows := characterRows(f.Table.Units, c.Target)
+	if len(rows) == 0 {
+		return itemFileError(c.Mod, c.File, c.Line, "no definition row is named %q, nor is %q a family of tier rows", c.Target, c.Target)
+	}
+	if c.NameKey != "" || c.Kind != "" || c.Face != 0 || len(c.Strip) != 0 {
+		return itemFileError(c.Mod, c.File, c.Line, "%q is a creature row; it takes the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold) only", c.Target)
+	}
+	for _, i := range rows {
+		edit := edits[i]
+		if edit.Params == nil {
+			edit.Params = map[int]int32{}
+		}
+		for slot, v := range c.Stats {
+			if v != 0 {
+				edit.Params[slot] = v
+			}
+		}
+		edits[i] = edit
+		g := gear[mapload.GearTarget{Creature: true, Row: i}]
+		if c.Weapon != nil {
+			g.Weapon = c.Weapon
+		}
+		if c.Shield != nil {
+			g.Shield = c.Shield
+		}
+		if c.Armour != nil {
+			g.Armour = slices.Clone(c.Armour)
+		}
+		if len(c.Pack) != 0 {
+			g.Pack = slices.Clone(c.Pack)
+		}
+		gear[mapload.GearTarget{Creature: true, Row: i}] = g
+	}
+	return nil
 }
