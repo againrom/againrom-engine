@@ -130,10 +130,13 @@ type plaqueFace struct {
 }
 
 // plaqueCaption is a caption line centred in Rect; Fit trims it to fit.
+// Centre places the line's midpoint on the rectangle's midpoint rather than
+// the band's own centre.
 type plaqueCaption struct {
-	Text string
-	Rect image.Rectangle
-	Fit  bool
+	Text   string
+	Rect   image.Rectangle
+	Fit    bool
+	Centre bool
 }
 
 // plaqueInk is a plaque caption's colour by state.
@@ -387,7 +390,11 @@ func drawPlaque(dst *image.RGBA, f *text.Font, b pushButton) {
 		}
 		w, h := f.Measure(s)
 		at := c.Rect.Min.Add(offset)
-		f.Draw(dst, s, at.X+(c.Rect.Dx()-w)/2, at.Y+(c.Rect.Dy()-h)/2, ink)
+		x, y := at.X+(c.Rect.Dx()-w)/2, at.Y+(c.Rect.Dy()-h)/2
+		if c.Centre {
+			x, y = at.X+c.Rect.Dx()/2-w/2, at.Y+c.Rect.Dy()/2-h/2
+		}
+		f.Draw(dst, s, x, y, ink)
 	}
 }
 

@@ -292,6 +292,7 @@ func (t *townScreen) dressShop(v *ui.ShopScreenView) {
 		for i, o := range s.ValueOffset {
 			l.ValueOffset[i] = o.Pt()
 		}
+		l.CentreCaptions = s.CentreCaptions
 	}
 	if p := r.Pane; p != nil {
 		// The pane and its doll are the campaign party's, the shop's

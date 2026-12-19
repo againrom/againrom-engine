@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"os"
 	"slices"
 	"testing"
 
@@ -280,7 +281,7 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 	font := &text.Font{Glyphs: make([]text.Glyph, 224)}
 	for i := range font.Glyphs {
-		font.Glyphs[i] = text.Glyph{Width: 4, Height: 16, Advance: 4}
+		font.Glyphs[i] = text.Glyph{Width: 5, Height: 16, Advance: 5}
 	}
 	labels := [4]string{"Undo", "Buy", "Sell", "Exit"}
 	wantLabels := [4]image.Point{{554, 34}, {553, 84}, {553, 133}, {554, 179}}
@@ -293,6 +294,7 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 			l.LabelOffset[i] = r.Shop.LabelOffset[i].Pt()
 			l.ValueOffset[i] = r.Shop.ValueOffset[i].Pt()
 		}
+		l.CentreCaptions = r.Shop.CentreCaptions
 		v := ui.ShopScreenView{Font: font, Layout: &l, Purse: 1000, Buy: 1000, Sell: 1000, Total: 1000,
 			Words: ui.Words{ShopUndo: labels[0], ShopBuy: labels[1], ShopSell: labels[2], ShopExit: labels[3]},
 			Live:  [4]bool{true, true, true, true}}
@@ -332,6 +334,96 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 	}
 }
 
+// TestSecondShopPlaqueAnchorsOnTheInstall draws towns 2 and 3's shop pages
+// from the Russian second-game install beside the checkout, or the root
+// AGAINROM_ASSETS names, and checks the command plaques at the anchors of
+// R2-ENGINE-2672 and R2-ENGINE-4640 for values of both widths, and a
+// pressed plaque one pixel lower.
+func TestSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
+	root := os.Getenv("AGAINROM_ASSETS")
+	if root == "" {
+		root = seatPath("gameversions/rom2-ru")
+	}
+	if root == "" {
+		t.Skip("no AGAINROM_ASSETS or gameversions/rom2-ru install beside the checkout")
+	}
+	t.Setenv("AGAINROM_ASSETS", root)
+	wantLabels := [4]image.Point{{554, 34}, {553, 84}, {553, 133}, {554, 179}}
+	wantValues := [4]image.Point{{554, 52}, {553, 99}, {553, 148}, {554, 197}}
+	for _, id := range []int{2, 3} {
+		t.Run(fmt.Sprintf("town %d", id), func(t *testing.T) {
+			f, app, s, _ := secondShopLaterTown(t, id)
+			secondShopEnter(t, f, app, s)
+			v := s.ShopScreen()
+			font := v.Font
+			if v.ButtonStyle != nil && v.ButtonStyle.Font != nil {
+				font = v.ButtonStyle.Font
+			}
+			if font == nil || font.Height() == 0 {
+				t.Fatal("the shop page has no command font")
+			}
+			names := [4]string{v.Words.ShopUndo, v.Words.ShopBuy, v.Words.ShopSell, v.Words.ShopExit}
+			purse, buy, sell, total := v.Purse, v.Buy, v.Sell, v.Total
+			for _, shown := range [][4]int32{{0, 0, 0, 0}, {1000, -3, 997, 10}, {100, 15, 1000, 997}} {
+				v.Purse, v.Sell, v.Total = shown[0], shown[2], shown[3]
+				v.Buy = shown[1]
+				if v.BuyDebit {
+					v.Buy = -shown[1]
+				}
+				for i := range v.Layout.Button {
+					caption := [2]string{names[i], ui.GroupDigits(int64(shown[i]))}
+					want := [2]image.Point{wantLabels[i], wantValues[i]}
+					for pressed := range 2 {
+						if pressed == 1 && !v.Live[i] {
+							continue
+						}
+						hover, hasHover := image.Point{}, pressed == 1
+						if hasHover {
+							r := v.Layout.Button[i]
+							hover = r.Min.Add(r.Max).Div(2)
+							v.Press = ui.ShopControl{Kind: ui.ShopControlButton, Index: i}
+						} else {
+							v.Press = ui.ShopControl{}
+						}
+						calls := text.Record(func() { ui.ComposeShopScreen(v, hover, hasHover, nil, false) })
+						r := v.Layout.Button[i]
+						rows := map[int][]text.DrawCall{}
+						for _, call := range calls {
+							if !call.Flat && image.Pt(call.X, call.Y).In(r) {
+								rows[call.Y] = append(rows[call.Y], call)
+							}
+						}
+						if len(rows) != 2 {
+							t.Fatalf("town %d button %d pressed %t: %d caption rows, want 2: %v", id, i, pressed == 1, len(rows), rows)
+						}
+						var tops []int
+						for y := range rows {
+							tops = append(tops, y)
+						}
+						slices.Sort(tops)
+						for row := range 2 {
+							if pressed == 1 {
+								want[row].Y++
+							}
+							w, _ := font.Measure(caption[row])
+							line := rows[tops[row]]
+							x := line[0].X
+							for _, call := range line[1:] {
+								x = min(x, call.X)
+							}
+							got := image.Pt(x+w/2, tops[row]+font.Height()/2)
+							if got != want[row] {
+								t.Errorf("town %d button %d pressed %t row %d (%q): anchor %v, want %v", id, i, pressed == 1, row, caption[row], got, want[row])
+							}
+						}
+					}
+				}
+			}
+			v.Purse, v.Buy, v.Sell, v.Total = purse, buy, sell, total
+		})
+	}
+}
+
 // TestSecondShopRoomsCarryTheOriginalsArt checks the shop rooms' data: the
 // pack strip, its arrows, the gold picture and backinv.bmp in every town;
 // the caption offsets of R2-ENGINE-4640 in every town and its category
@@ -349,6 +441,9 @@ func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 			t.Errorf("town %d label offsets %v value offsets %v, want %v and %v",
 				id, r.Shop.LabelOffset, r.Shop.ValueOffset, labelOffset, valueOffset)
 		}
+		if !r.Shop.CentreCaptions {
+			t.Errorf("town %d shop captions are not centred", id)
+		}
 		for _, claim := range []string{"R2-ENGINE-2672", "R2-ENGINE-1385", "R2-ENGINE-4640"} {
 			if !slices.Contains(r.Shop.Cite, claim) {
 				t.Errorf("town %d shop rules do not cite %s", id, claim)
@@ -365,8 +460,9 @@ func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 			}
 		}
 	}
-	if rom1Shop := ROM1TownDescription().Room("shop"); rom1Shop.Shop.MoneySigned {
-		t.Errorf("first game shop marks MoneySigned")
+	if rom1Shop := ROM1TownDescription().Room("shop"); rom1Shop.Shop.MoneySigned || rom1Shop.Shop.CentreCaptions {
+		t.Errorf("first game shop marks MoneySigned %t or CentreCaptions %t",
+			rom1Shop.Shop.MoneySigned, rom1Shop.Shop.CentreCaptions)
 	}
 	r := secondTownDescription(1).Room("shop")
 	keys := map[string]string{}

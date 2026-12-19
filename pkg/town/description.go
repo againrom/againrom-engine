@@ -543,8 +543,9 @@ type RegionSpec struct {
 // ShopSpec is a shop page's rules as data. MoneyLast shows gold after the
 // bag's items; MoneySigned draws the money cell signed; TableShelfBack draws
 // merchant items on the table on shelf backs; LabelOffset and ValueOffset
-// move each command plaque's label and value lines; ShelfGems dims a shelf
-// scroll gem when it cannot turn.
+// move each command plaque's label and value lines; CentreCaptions centres
+// each line on its plaque's midpoint; ShelfGems dims a shelf scroll gem when
+// it cannot turn.
 type ShopSpec struct {
 	SpeechDir      string   `json:"speech-dir"`
 	MoneyLast      bool     `json:"money-last"`
@@ -553,6 +554,7 @@ type ShopSpec struct {
 	TableShelfBack bool     `json:"table-shelf-back"`
 	LabelOffset    [4]Point `json:"label-offset"`
 	ValueOffset    [4]Point `json:"value-offset"`
+	CentreCaptions bool     `json:"centre-captions"`
 	Cite           []string `json:"cite"`
 }
 

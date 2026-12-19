@@ -1270,6 +1270,7 @@ func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonP
 	}
 	comp := shopPanel
 	comp.Body, comp.Plaques, comp.LabelShift, comp.ValueShift = l.Buttons, l.Button[:], l.LabelOffset[:], l.ValueOffset[:]
+	comp.CentreCaptions = l.CentreCaptions
 	comp.Ink = v.ButtonStyle.plaqueInk(comp.Ink)
 	v.ButtonStyle.shift(&comp)
 	return buildButtonPanel(comp, art, buttons)

@@ -59,9 +59,11 @@ type ShopLayout struct {
 	TableScroll bool
 
 	// LabelOffset and ValueOffset move each command button's label and value
-	// lines from their shared bands.
-	LabelOffset [4]image.Point
-	ValueOffset [4]image.Point
+	// lines from their shared bands. CentreCaptions centres each line on its
+	// plaque's midpoint instead of its band's left inset.
+	LabelOffset    [4]image.Point
+	ValueOffset    [4]image.Point
+	CentreCaptions bool
 }
 
 // firstShopLayout is the first game's page (SHOP-SCREEN-030 … 035,
