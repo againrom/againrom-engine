@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] In the map editor's mod window, hovering a cell of the items grid (or any grid) in a resized window now names that cell, its tier and material and its real state, instead of a cell some rows above.
 - [BASE] A mission with passage "brief" now shows a black screen with its title and text centred instead of the world map, and a road on the world map starts only from a point the same party won, so a party with none of its own gets the destination cross alone.
 - [BASE] The mod window has a button in its title bar that stretches it over the whole editor screen and back, on every tab; the World map tab's map now leaves room for its settings in a 1280x720 editor window, where they ran off the screen.
 - [BASE] A mod's `[[material]]` or `[[item]]` row may give a pair its own picture on the inventory doll with `doll_mfighter`, `doll_mmage`, `doll_ffighter` and `doll_fmage`; before, a pair a mod added to a shipped row could only borrow the layer of a shipped pair, so on a figure the install has no layer for, such as a mage in boots, nothing was drawn.

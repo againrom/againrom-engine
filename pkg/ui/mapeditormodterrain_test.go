@@ -341,3 +341,54 @@ func TestModTerrainGridStaysInsideTheEditorWindow(t *testing.T) {
 		}
 	}
 }
+
+// matrixOfHost is a mod host whose terrain page is a matrix of 8 rows and 5
+// columns, each cell naming itself in its tip.
+type matrixOfHost struct{ *modesWorkspace }
+
+func (h matrixOfHost) WorkspaceFields(scope string) []InspectionField {
+	if scope != ModTerrainScope {
+		return h.modesWorkspace.WorkspaceFields(scope)
+	}
+	grid := InspectionField{Key: "grounds", Label: "Cells", Grid: true, Value: 1, Marks: map[int64]string{},
+		ColHeads: []string{"A", "B", "C", "D", "E"}}
+	for r := range 8 {
+		grid.RowHeads = append(grid.RowHeads, fmt.Sprint("Row ", r))
+		for c := range 5 {
+			v := int64(r*5 + c + 1)
+			grid.Choices = append(grid.Choices, InspectionChoice{Value: v, Label: fmt.Sprintf("cell %d/%d", r, c)})
+			grid.Marks[v] = "+"
+		}
+	}
+	var out []InspectionField
+	for i := range 14 {
+		out = append(out, InspectionField{Key: fmt.Sprint("name", i), Label: fmt.Sprint("Name ", i), Text: true, TextValue: "x"})
+	}
+	return append(out, grid)
+}
+
+// Over every cell of a matrix the mod window draws, the hover tip is that
+// cell's own, with the body paged down and the window kept in the editor.
+func TestModMatrixTipNamesTheCellUnderThePointer(t *testing.T) {
+	for _, size := range []image.Point{{640, 480}, {1024, 768}} {
+		e, _, _ := manyGroundsEditor(t, size, false)
+		e.doc.Edits = matrixOfHost{e.doc.Edits.(manyGroundsHost).modesWorkspace}
+		e.showModPage(e.modPage)
+		s0, _, _ := e.objectSpec()
+		e.places[popObject].size, e.places[popObject].key = image.Pt(size.X-40, size.Y-40), s0.Title
+		s, _, ok := e.objectSpec()
+		if !ok || s.Grid == nil {
+			t.Fatalf("%v: no grid", size)
+		}
+		l := layoutPopup(s, e.font, e.bodyFont())
+		if len(l.GridCells) == 0 {
+			t.Fatalf("%v: no cell shown", size)
+		}
+		for i, r := range l.GridCells {
+			want := s.Grid.Cells[l.gridIndex(i)].Tip
+			if tip, _, ok := e.gridTipAt(center(r)); !ok || tip != want {
+				t.Fatalf("%v: cell %d tip %q, want %q", size, i, tip, want)
+			}
+		}
+	}
+}
