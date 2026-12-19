@@ -65,6 +65,7 @@ func (mw *mapWorld) installCharacterDerivations(ms *Mission, t *mapload.Table) {
 				if levels, lifted := liftedSkills(e.Skill, c.member.Hero.Skill, bonus, mw.world.Rules()); lifted && mw.world.SetSkillLevels(c.id, levels) {
 					mw.derivedSkills[c.id] = derivedSkillState{}
 				}
+				mw.seedItemSpeed(c, e, items)
 			}
 			if e.ActorLoad.Source.Class != 0 {
 				mw.refreshSourceCharacter(e)
@@ -128,17 +129,46 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	// Read the current member's weapon latch; entry derivation inputs are
 	// frozen and cannot record a later equip, unequip or sale.
 	everEquipped := mw.resolveWeaponMaterialized(mw.missionPartyMember(c.id), eq)
-	loadout, ok := mapload.ResolveItemLoadout(items, c.member.Weapon, everEquipped, c.table)
-	if !ok {
-		return
-	}
-	loadout.RotationSpeed = mapload.RotationSpeedBase(c.member.Hired(), c.member.HiredRotationSpeed, c.member.Class, c.table)
-	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter)
-	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
 	previous := items
 	if mw.invSubjectSet && c.id == sim.EntityID(mw.invSubject.ID) {
 		previous = mw.invEquipmentItems
 	}
+	sheet, ok := mw.deriveSheet(c, e, member, items, previous, everEquipped)
+	if !ok {
+		return
+	}
+	d, loadout, hero, spellID := sheet.d, sheet.loadout, sheet.hero, sheet.spellID
+	if !mw.world.SetDerived(c.id, simDerivedBlock(d, spellID, e.WeaponSpellSource)) {
+		return
+	}
+	c.member.Hero = member.Hero
+	reportOriginalProfileRetirement(mw.world, e)
+	mw.settleSkillBonus(c.id, loadout.Mod.SkillBonus)
+	mw.derivedSkills[c.id] = derivedSkillState{d.Skill, e.NativeTraining}
+	mw.derivedPotions[c.id] = e.PotionStats
+	mw.world.SetPotionHeadroom(c.id, mapload.PotionHeadroom(hero, d, c.member.Profile, loadout.Rules))
+	mw.projectDerivedCharacter(c.id, d)
+}
+
+// derivedSheet is one actor's live derived sheet with the inputs it came from.
+type derivedSheet struct {
+	d       data.Derived
+	loadout data.Loadout
+	hero    data.Hero
+	spellID uint16
+}
+
+// deriveSheet is the one producer of a native actor's derived sheet from its
+// worn items. A rearm applies it; the install of the derivations reads the
+// item part of the speed modifier from it for an actor that has not rearmed.
+func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload.PartyMember, items, previous [sim.EquipSlots]sim.ItemInstance, everEquipped bool) (derivedSheet, bool) {
+	loadout, ok := mapload.ResolveItemLoadout(items, c.member.Weapon, everEquipped, c.table)
+	if !ok {
+		return derivedSheet{}, false
+	}
+	loadout.RotationSpeed = mapload.RotationSpeedBase(c.member.Hired(), c.member.HiredRotationSpeed, c.member.Class, c.table)
+	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter)
+	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
 	mapload.ApplyKeptSecondaryDamage(&loadout, e, previous, items)
 	mapload.AddLayers(&loadout, mw.activeLayers(c.id), c.table)
 	hero := mapload.PotionHero(member.Hero, e.PotionStats)
@@ -155,16 +185,7 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 		spellID = e.WeaponSpell
 		d.Combat.SpellPower = e.WeaponSpellLevel
 	}
-	if !mw.world.SetDerived(c.id, simDerivedBlock(d, spellID, e.WeaponSpellSource)) {
-		return
-	}
-	c.member.Hero = member.Hero
-	reportOriginalProfileRetirement(mw.world, e)
-	mw.settleSkillBonus(c.id, loadout.Mod.SkillBonus)
-	mw.derivedSkills[c.id] = derivedSkillState{d.Skill, e.NativeTraining}
-	mw.derivedPotions[c.id] = e.PotionStats
-	mw.world.SetPotionHeadroom(c.id, mapload.PotionHeadroom(hero, d, c.member.Profile, loadout.Rules))
-	mw.projectDerivedCharacter(c.id, d)
+	return derivedSheet{d, loadout, hero, spellID}, true
 }
 
 // projectDerivedCharacter copies a native actor's derived sheet into the
@@ -271,4 +292,22 @@ func applyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 		reportOriginalProfileRetirement(w, before)
 	}
 	return weapon, ok
+}
+
+// seedItemSpeed gives a native Human that has not rearmed the item part of its
+// speed modifier the current loadout derives. A SAV holds the modifier but not
+// the part of it the worn items made, so a LOAD re-derives it here: the next
+// rearm then carries the saved modifier, a cleared one included.
+func (mw *mapWorld) seedItemSpeed(c characterDerive, e sim.Entity, items [sim.EquipSlots]sim.ItemInstance) {
+	if !e.Humanoid {
+		return
+	}
+	var eq data.Equipment
+	for slot, item := range items {
+		eq.SetCode(slot+1, data.ItemCode(item.Code))
+	}
+	everEquipped := c.member.WeaponMaterialized || mw.weaponFallbackSpent(eq)
+	if sheet, ok := mw.deriveSheet(&c, e, c.member, items, items, everEquipped); ok {
+		mw.world.SeedItemSpeed(c.id, sheet.d.SpeedModifier)
+	}
 }

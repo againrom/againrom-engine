@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [ROM1] A hero whose speed modifier a negative sum had cleared keeps it cleared after a save and a load, so the next item change gives the speed the original gives.
+
 ## 0.175.0
 
 ### For players

@@ -217,3 +217,17 @@ func TestRearmCarriesTheClearedModifier(t *testing.T) {
 	rearmSpeed(t, w, 16, -4) // the item part moves from -9 to -4: 0 + 5
 	assertNativeSpeed(t, w.entities[i], 25, 5, 11, 11)
 }
+
+// A LOAD stores the item part of the modifier from the worn items, so the
+// rearm after it carries the cleared modifier as an unloaded one does.
+func TestSeededItemSpeedCarriesTheClearedModifierAfterLoad(t *testing.T) {
+	w, i := overloadHuman(t, 6020)
+	rearmSpeed(t, w, 20, 0)
+	rearmSpeed(t, w, 11, -9)
+	w.entities[i].itemSpeed, w.entities[i].itemSpeedSet = 0, false
+	if !w.SeedItemSpeed(w.entities[i].ID, -9) || w.SeedItemSpeed(w.entities[i].ID, 5) {
+		t.Fatal("the seed must store once and refuse an actor that holds one")
+	}
+	rearmSpeed(t, w, 16, -4)
+	assertNativeSpeed(t, w.entities[i], 25, 5, 11, 11)
+}

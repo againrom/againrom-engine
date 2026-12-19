@@ -62,6 +62,17 @@ type DerivedBlock struct {
 	BodyPresent bool
 }
 
+// SeedItemSpeed stores the item part of a native Human's speed modifier for an
+// actor no rearm has stored it for, as a LOAD derives it from the worn items.
+func (w *World) SeedItemSpeed(id EntityID, item int32) bool {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 || !w.entities[i].nativeHumanoid() || w.entities[i].itemSpeedSet {
+		return false
+	}
+	w.entities[i].itemSpeed, w.entities[i].itemSpeedSet = item, true
+	return true
+}
+
 // SetDerived applies a live sheet without refilling pools, or a placement's
 // initial definition at tick zero. Live recomputes clamp falling maxima and
 // reapply active spell deltas.
