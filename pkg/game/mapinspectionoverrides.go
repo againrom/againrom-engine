@@ -248,7 +248,7 @@ func (x *MapInspector) gearError(u alm.Unit) error {
 // of model: each present override beside its template value, then how a
 // field clears. template is the placement's template sheet.
 func (x *MapInspector) overrideLines(model *mapedit.Editor, i int, template unitSheet) []ui.InspectionLine {
-	enc := x.inspectionUTF8
+	enc := plainText
 	out := []ui.InspectionLine{{Text: enc(x.word("editor.unit.overrides")), Role: "heading"}}
 	var set []string
 	rows := rowFor(model).overrides

@@ -30,7 +30,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		}
 		if f.Key == "id" && x.mod != nil {
 			f.ReadOnly = true
-			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
+			f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + x.readOnlyValue(*f)}}
 		}
 	}
 	out = append(out, s.missionFields(s.workspace, &p)...)
@@ -95,7 +95,7 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 		case "kind":
 			if p.Kind == mod.MissionCampaign {
 				f.ReadOnly, f.Text, f.TextValue = true, true, x.word("editor.mod.campaign")
-				f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label + ": " + f.TextValue)}}
+				f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + f.TextValue}}
 				break
 			}
 			f.Text = false
@@ -133,7 +133,7 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 		}
 		if f.Key == "chapter" || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || (campaign && p.Guest == 0 && len(p.Party) == 0 || p.MainParty) && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
 			f.ReadOnly = true
-			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
+			f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + x.readOnlyValue(*f)}}
 		}
 	}
 	landing := int64(missionLanding(p.mission(nil, nil, mod.MissionPlace{})))
@@ -156,7 +156,7 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 			for i := range out {
 				if f := &out[i]; f.Key == "AutoGetMission" || f.Key == "landing" {
 					f.ReadOnly = true
-					f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
+					f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + x.readOnlyValue(*f)}}
 				}
 			}
 		}
@@ -218,7 +218,7 @@ func (s *mapInspectionEdits) missionBlock(out []ui.InspectionField) []ui.Inspect
 	}
 	if summary != "" {
 		chain := ui.InspectionField{Key: ui.ModChainKey, ReadOnly: true, Text: true, TextValue: summary, Column: 1, Group: x.word("editor.mod.source"),
-			Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(summary)}}}
+			Lines: []ui.InspectionLine{{Text: summary}}}
 		if chosen {
 			chain.Value = 1
 		}
@@ -331,7 +331,7 @@ func fieldLabel(f ui.InspectionField) string {
 // the word for none where it is a number 0 that no choice names.
 func (x *MapInspector) readOnlyValue(f ui.InspectionField) string {
 	if !f.Text && f.Value == 0 && !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == 0 }) {
-		return x.inspectionUTF8(x.word("editor.graph.none"))
+		return x.word("editor.graph.none")
 	}
 	return fieldLabel(f)
 }
@@ -344,7 +344,7 @@ func (s *mapInspectionEdits) catalogChoices(key string) ([]ui.InspectionChoice, 
 	var choices []ui.InspectionChoice
 	value := int64(0)
 	for i, c := range s.modCharacters() {
-		name := x.inspectionUTF8(c.Name)
+		name := c.Name
 		if name == "" {
 			name = c.Key
 		}
@@ -354,7 +354,7 @@ func (s *mapInspectionEdits) catalogChoices(key string) ([]ui.InspectionChoice, 
 				break
 			}
 		}
-		choices = append(choices, encodedChoice(int64(i), name+" ("+x.inspectionUTF8(c.Key)+")"))
+		choices = append(choices, encodedChoice(int64(i), name+" ("+c.Key+")"))
 		if c.Key == key {
 			value = int64(i)
 		}
@@ -457,7 +457,7 @@ func (x *MapInspector) heroField(key, word string) ui.InspectionField {
 // modLine is a read-only line of the mission page: key's label and text.
 func (x *MapInspector) modLine(key, text string) ui.InspectionField {
 	label := x.modFieldLabel(key)
-	return ui.InspectionField{Key: key, Label: label, Column: 1, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(label + ": " + text)}}}
+	return ui.InspectionField{Key: key, Label: label, Column: 1, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: label + ": " + text}}}
 }
 
 func (x *MapInspector) modFieldLabel(key string) string {

@@ -303,7 +303,7 @@ func TestReleaseMapEditorHelpLinesFitTheRail(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	for _, line := range ui.EditorHelpLinesIn(x.archives.Base.Profile.Language) {
-		if width := x.font.Advance(x.inspectionUTF8(line)); width > 300 {
+		if width := x.font.Advance(x.faceEncode(line)); width > 300 {
 			t.Errorf("%q is %d wide; the rail holds 300", line, width)
 		}
 	}

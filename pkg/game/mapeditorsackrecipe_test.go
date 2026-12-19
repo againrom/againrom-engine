@@ -66,7 +66,7 @@ func sackRecipeWindow(t *testing.T, s *mapInspectionEdits, lang string, plain bo
 	c := &editorClicker{t: t}
 	e := viewsWindow(t, s, plain, ui.KindUnit)
 	e.SetWords(words.For(lang))
-	e.SetHostTextEncoder(s.inspector.inspectionUTF8)
+	e.SetHostTextEncoder(s.inspector.faceEncode)
 	e.Layout(1920, 1080)
 	openUnitStock(t, e)
 	if plain {
@@ -238,11 +238,11 @@ func TestEditorSackViewListsTheItemRows(t *testing.T) {
 					t.Errorf("%s offers no choice %d %q: %v", key, value, label, f.Choices)
 				}
 			}
-			has("item1", stockDuplicate, x.inspectionUTF8(x.word("editor.inventory.duplicate")))
+			has("item1", stockDuplicate, plainText(x.word("editor.inventory.duplicate")))
 			has("recipe1", 0, "")
-			has("recipe1", -1, x.inspectionUTF8(x.word("editor.equipment.newrecipe")))
+			has("recipe1", -1, plainText(x.word("editor.equipment.newrecipe")))
 			has("recipe1", int64(recipe+1), "")
-			copyLabel := x.inspectionUTF8(fmt.Sprintf(x.word("editor.inventory.recipecopy"), fmt.Sprintf(x.word("editor.inventory.recipe"), recipe+1, x.word("editor.param.nospell"), 0)))
+			copyLabel := plainText(fmt.Sprintf(x.word("editor.inventory.recipecopy"), fmt.Sprintf(x.word("editor.inventory.recipe"), recipe+1, x.word("editor.param.nospell"), 0)))
 			has("recipe2", -int64(recipe+1)-1, copyLabel)
 			for _, key := range []string{"item1", "recipe1", "recipe1.power", "recipe1.addeffect", "recipe2"} {
 				if !showField(t, e, c, key) {

@@ -121,8 +121,8 @@ func showField(t *testing.T, e *ui.MapEditor, c *editorClicker, key string) bool
 	// An editor with the host's encoder holds its rows in the font's code
 	// page; a fixture editor without one holds the label as it stands.
 	label := f.Label
-	if host, ok := e.Document().Edits.(*mapInspectionEdits); ok {
-		label = host.inspector.inspectionUTF8(label)
+	if _, ok := e.Document().Edits.(*mapInspectionEdits); ok {
+		label = plainText(label)
 	}
 	e.ScrollDetails(-1000)
 	for range 80 {
@@ -254,7 +254,7 @@ func TestEditorViewsPlaceEveryHostField(t *testing.T) {
 // stand once, under their own heading, in the bag and loot section.
 func TestEditorViewsUnitLootStandsWithTheBag(t *testing.T) {
 	s, _ := viewsMap(t)
-	heading := s.inspector.inspectionUTF8(s.inspector.word("editor.unit.loot"))
+	heading := plainText(s.inspector.word("editor.unit.loot"))
 	loot := 0
 	for _, f := range viewsWindow(t, s, false, ui.KindUnit).ObjectFields() {
 		if f.ReadOnly && f.Section == "stats" {

@@ -60,7 +60,7 @@ func TestEditorIdentityGroupsKeepTableOrderAndEveryRow(t *testing.T) {
 				for _, row := range wantRows[i] {
 					want = append(want, identityValue(int(kind), row))
 				}
-				if g.Head != x.inspectionUTF8(heads[i]) || g.Block != x.inspectionUTF8(block) || !slices.Equal(g.Values, want) {
+				if g.Head != plainText(heads[i]) || g.Block != plainText(block) || !slices.Equal(g.Values, want) {
 					t.Errorf("group %d = %+v, want %q / %q / %v", i, g, block, heads[i], want)
 				}
 				if i > 0 {

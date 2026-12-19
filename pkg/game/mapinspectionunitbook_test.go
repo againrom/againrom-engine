@@ -216,7 +216,7 @@ func TestSecondEditorRefusesTheUnitBookAndManaMax(t *testing.T) {
 	}
 	word := x.word("editor.map.secondbook")
 	f, ok := fieldOfKey(fields, unitBookField)
-	if !ok || f.Book != nil || len(f.Lines) != 1 || f.Lines[0].Text != x.inspectionUTF8(word) {
+	if !ok || f.Book != nil || len(f.Lines) != 1 || f.Lines[0].Text != plainText(word) {
 		t.Fatalf("second-game book field %+v, want the refusal %q", f, word)
 	}
 	if _, err := host.SetField(ui.KindUnit, 0, unitBookPrefix+"1", 1); err == nil || err.Error() != word {

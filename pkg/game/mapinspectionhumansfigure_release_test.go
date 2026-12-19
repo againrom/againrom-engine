@@ -22,7 +22,7 @@ func TestReleaseEditorIdentityHumansHoverShowsTheComposedFigure(t *testing.T) {
 	s := e.Document().Edits.(*mapInspectionEdits)
 	choices, _ := x.identityChoices(s.mission())
 	groups := x.identityGroups(choices)
-	humans := x.inspectionUTF8(x.word("editor.unit.groups.humans"))
+	humans := plainText(x.word("editor.unit.groups.humans"))
 	i := slices.IndexFunc(groups, func(g ui.InspectionChoiceGroup) bool { return g.Head == humans })
 	if i < 0 || len(groups[i].Values) == 0 {
 		t.Fatal("no Humans group")

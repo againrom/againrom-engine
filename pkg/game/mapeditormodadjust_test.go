@@ -324,7 +324,7 @@ func TestAdjustDocumentsPickerWritesTheTextFieldsList(t *testing.T) {
 	if !ok || armourName == "" {
 		t.Fatalf("fixture armour %#x has no table name", armour)
 	}
-	wantLabel := s.inspector.inspectionUTF8(fmt.Sprintf("%d: %s", weapon, vfs.DecodeText(weaponRaw)))
+	wantLabel := plainText(fmt.Sprintf("%d: %s", weapon, vfs.DecodeText(weaponRaw)))
 	listed := false
 	for _, f := range s.WorkspaceFields("package") {
 		if f.Key == "adjust.0.wear" {

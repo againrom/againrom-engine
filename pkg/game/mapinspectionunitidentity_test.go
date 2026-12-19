@@ -204,12 +204,12 @@ func TestEditorUnitPopupStatesItsSpeaker(t *testing.T) {
 		}
 		if miss.Cause == ui.SpeakerShown {
 			label, _ := x.speakerLabel(firstHeroRoles, n)
-			if !strings.Contains(text, x.inspectionUTF8(label)) {
+			if !strings.Contains(text, plainText(label)) {
 				t.Errorf("unit %d is shown as speaker %d, the popup says %q", unit, n, text)
 			}
 			continue
 		}
-		why := x.inspectionUTF8(x.word(speakerMissWord(miss.Cause)))
+		why := plainText(x.word(speakerMissWord(miss.Cause)))
 		if cut := strings.Index(why, "%"); cut >= 0 {
 			why = why[:cut]
 		}

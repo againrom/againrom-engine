@@ -219,7 +219,7 @@ func (s *mapInspectionEdits) screenPreview(key string, sc mod.Screen, sets map[s
 	f.Label, f.Wrap = x.word("editor.screens.preview"), true
 	f.Lines = nil
 	for _, l := range lines {
-		f.Lines = append(f.Lines, ui.InspectionLine{Text: x.inspectionUTF8(l)})
+		f.Lines = append(f.Lines, ui.InspectionLine{Text: l})
 	}
 	return f
 }

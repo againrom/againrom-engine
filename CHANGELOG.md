@@ -35,6 +35,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] On the Russian install every map editor window (Mod tabs, Mission, Trigger, Dialogue, Characters, Items, Spells, Towns, Bodies, Screens, Settings, Structures, the unit card and the choice lists) draws its labels, dropdown values, notices and names whole: letters were drawn as «?» because the text was converted to the font twice.
 - [BASE] On the Russian install the map editor's Maps window shows map names whole again; since 0.174.53 some letters of a name were drawn as «?».
 - [BASE] A mistake in a mod's missions, towns, items or pack files is now refused in Russian words in the mod window, the editor report and the mod load message, naming the file, line and key, instead of an English error (about 140 refusals of the mission, town and item readers).
 - [BASE] The town of an offer row on the mod window is now picked from one list of towns (the game's and the mod's own) on every page: a shop, school or inn row on the Hand-out page and an inn row on the Towns page no longer take a typed number; a tavern row still shows its default town when none is set.

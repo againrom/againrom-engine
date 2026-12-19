@@ -71,7 +71,7 @@ func TestReleaseScriptSpellCurrentPicksPreserveEveryMap(t *testing.T) {
 					t.Fatal(key, n.Opcode, v, "no installed spell name")
 				}
 				kind := scriptParameterKind(false, n.Opcode, n.Types, slot)
-				want := fmt.Sprintf("%d: %s", v, name)
+				want := fmt.Sprintf("%d: %s", v, x.fontUTF8(name))
 				found := false
 				for _, row := range sc.Targets[kind] {
 					found = found || row.Value == v && row.ChoiceText() == want

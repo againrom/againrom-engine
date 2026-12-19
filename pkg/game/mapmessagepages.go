@@ -87,7 +87,7 @@ func (x *MapInspector) speakerRole(roles []heroRole, id int64) (string, bool) {
 func (x *MapInspector) heroFaceNotes(roles []heroRole) map[int64]string {
 	notes := make(map[int64]string, len(roles))
 	for _, r := range roles {
-		notes[r.ID] = x.inspectionUTF8(x.word("editor.message.herofacetip"))
+		notes[r.ID] = x.word("editor.message.herofacetip")
 	}
 	return notes
 }
@@ -174,7 +174,7 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	if len(source) > 1 {
 		s.heroFaces(ui.HeroAudience(source[1]), &icons, notes)
 	}
-	return []ui.InspectionField{workspaceText("body", x.inspectionUTF8(x.word("editor.pages.body")), body), {Key: "speaker", Label: x.inspectionUTF8(x.word("editor.message.speaker")), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes, Grid: true, Captions: captions}}
+	return []ui.InspectionField{workspaceText("body", x.word("editor.pages.body"), body), {Key: "speaker", Label: x.word("editor.message.speaker"), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes, Grid: true, Captions: captions}}
 }
 
 // speakerChoiceName is a speaker choice's label without its leading id: the
@@ -201,13 +201,13 @@ func (s *mapInspectionEdits) heroFaces(heroes ui.HeroAudience, icons *map[int64]
 	for _, role := range s.row().heroRoles {
 		face, known := s.heroFace(role.ID, heroes)
 		if !known {
-			notes[role.ID] = x.inspectionUTF8(x.word("editor.message.herofaceunknown"))
+			notes[role.ID] = x.word("editor.message.herofaceunknown")
 			continue
 		}
 		if *icons == nil {
 			*icons = map[int64]*image.RGBA{}
 		}
-		(*icons)[role.ID], notes[role.ID] = face, x.inspectionUTF8(x.word("editor.message.herofacecell"))
+		(*icons)[role.ID], notes[role.ID] = face, x.word("editor.message.herofacecell")
 	}
 }
 
@@ -468,8 +468,8 @@ func (s *mapInspectionEdits) MessageFit(parts []ui.InspectionMessagePart, i int)
 	if i < 0 || i >= len(parts) {
 		return 0, 0
 	}
-	body := s.inspector.inspectionUTF8(parts[i].Body)
-	return ui.MessageBoxFit(s.inspector.font, body, ui.MessageBox{Portrait: messageHasSpeaker(parts)})
+	body := parts[i].Body
+	return ui.MessageBoxFit(s.inspector.font, s.inspector.faceEncode(body), ui.MessageBox{Portrait: messageHasSpeaker(parts)})
 }
 
 // partUnchanged is the editor's rule for a message text that does not fit: a

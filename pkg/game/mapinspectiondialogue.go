@@ -518,7 +518,7 @@ func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d 
 		box := ui.MessageBox{Portrait: dialogueNodePortrait(n.Speaks)}
 		if len(n.Replies) > 0 {
 			for _, r := range n.Replies {
-				box.Replies = append(box.Replies, s.inspector.inspectionUTF8(r.Text[lang]))
+				box.Replies = append(box.Replies, r.Text[lang])
 			}
 		}
 		return box
@@ -550,7 +550,12 @@ func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d 
 					continue
 				}
 			}
-			if used, limit := ui.MessageBoxFit(s.inspector.font, s.inspector.inspectionUTF8(texts[key]), box); used > limit && limit > 0 {
+			measured := box
+			measured.Replies = nil
+			for _, r := range box.Replies {
+				measured.Replies = append(measured.Replies, s.inspector.faceEncode(r))
+			}
+			if used, limit := ui.MessageBoxFit(s.inspector.font, s.inspector.faceEncode(texts[key]), measured); used > limit && limit > 0 {
 				label := n.Name
 				if label == "" {
 					label = "#" + strconv.Itoa(n.ID)

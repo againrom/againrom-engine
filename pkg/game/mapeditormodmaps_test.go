@@ -93,7 +93,7 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 			e.Layout(1280, 800)
 			dir := modMapsMod(t, f.x, e, e.Document().SourceBytes)
 			m1 := openMapsFile(t, tree(t, dir), "map1.alm")
-			if got, want := modMapsRows(t, e), f.x.inspectionUTF8(lang.rows); got != want {
+			if got, want := modMapsRows(t, e), plainText(lang.rows); got != want {
 				t.Fatalf("the map list:\n got %q\nwant %q", got, want)
 			}
 			if err := modMapsOpen(t, e, 2); err == nil || !strings.Contains(err.Error(), lang.missing) {

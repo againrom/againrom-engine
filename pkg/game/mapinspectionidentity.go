@@ -78,7 +78,7 @@ var creatureIdentityGroups = []struct {
 }
 
 func (x *MapInspector) identityGroups(choices []ui.InspectionChoice) []ui.InspectionChoiceGroup {
-	utf := x.inspectionUTF8
+	utf := plainText
 	creatures, people := utf(x.word("editor.unit.groups.creatures")), utf(x.word("editor.unit.groups.people"))
 	var groups []ui.InspectionChoiceGroup
 	for _, group := range creatureIdentityGroups {
@@ -226,7 +226,7 @@ func (x *MapInspector) mercenaryOf(id mapload.Identity) (typ, level int, ok bool
 // composes from the starting hero (Row NotFound) has no name of its own:
 // the game names it by the hero too.
 func (x *MapInspector) identityName(id mapload.Identity) string {
-	return x.inspectionUTF8(x.identityText(id))
+	return x.identityText(id)
 }
 
 // identityText is identityName as engine text: the install's row names are
@@ -257,7 +257,7 @@ func (x *MapInspector) identityText(id mapload.Identity) string {
 // cell; a unit whose keys reach nothing in a start of mission is named by
 // its class key.
 func (x *MapInspector) unitLabel(u alm.Unit, mission int) string {
-	return x.inspectionUTF8(x.unitText(u, mission))
+	return x.unitText(u, mission)
 }
 
 // unitText is unitLabel as engine text, the name a speaker made of the unit
@@ -623,7 +623,7 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 				return nil
 			}
 			if x.panelWords != nil {
-				v.SetWords(*x.panelWords)
+				v.SetWords(x.editorWords(*x.panelWords))
 			}
 			if world, err = openMapWorld(plain, t, x.units, v); err != nil {
 				world = nil
@@ -750,7 +750,7 @@ func (x *MapInspector) keysField(u alm.Unit) (ui.InspectionField, bool) {
 	if !x.table.ClassPlacementFields() {
 		return ui.InspectionField{}, false
 	}
-	enc := x.inspectionUTF8
+	enc := plainText
 	arm := mapload.Resolve(u, x.table).Arm
 	unread := x.word("editor.unit.key.unread")
 	class, sub, flag, def := x.word("editor.unit.key.class.person"), x.word("editor.unit.key.sub.face"), x.word("editor.unit.key.npcflag.off"), unread
@@ -781,7 +781,7 @@ func (x *MapInspector) keysField(u alm.Unit) (ui.InspectionField, bool) {
 // not: UnitSpeaker's answer in the speaker pick's words.
 func (s *mapInspectionEdits) speakerField(unit int) ui.InspectionField {
 	x := s.inspector
-	enc := x.inspectionUTF8
+	enc := plainText
 	n, miss := s.UnitSpeaker(unit)
 	record := func(id int64) string {
 		label, _ := s.speakerLabel(id)

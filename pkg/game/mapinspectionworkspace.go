@@ -435,7 +435,7 @@ func workspaceText(key, label, value string) ui.InspectionField {
 // kind other than ui.NoteNone makes it a note: the page shows it in its notes
 // block, marked by its kind, and not as a row.
 func (x *MapInspector) pageLine(note ui.NoteKind, key, group, text string) ui.InspectionField {
-	return ui.InspectionField{Key: key, Group: group, ReadOnly: true, Text: true, TextValue: text, Note: note, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
+	return ui.InspectionField{Key: key, Group: group, ReadOnly: true, Text: true, TextValue: text, Note: note, Lines: []ui.InspectionLine{{Text: text}}}
 }
 
 // dataLine is a line showing text whose value is v, data an import copies.

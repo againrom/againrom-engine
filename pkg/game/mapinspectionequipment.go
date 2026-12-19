@@ -88,7 +88,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 		choices := []ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.inherit"), x.wordChoice(0, "editor.equipment.empty")}
 		var shut []int64
 		if r.Arm == mapload.ArmNPC {
-			choices[1].Label, shut = x.inspectionUTF8(x.word("editor.equipment.npcempty")), []int64{0}
+			choices[1].Label, shut = x.word("editor.equipment.npcempty"), []int64{0}
 		}
 		for _, choice := range x.recordCatalog("item") {
 			if target, ok := mapload.EquipTarget(data.ItemCode(choice.Value), x.table); ok && target == slot.Number {
@@ -108,7 +108,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 			Choices: choices, Shut: shut, Meaning: meaning}
 		if (slot.Number == 3 || slot.Number == 11) && len(choices) == 2 && value <= 0 {
 			field.ReadOnly = true
-			field.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(label + ": " + x.word("editor.equipment.empty"))}}
+			field.Lines = []ui.InspectionLine{{Text: label + ": " + x.word("editor.equipment.empty")}}
 		}
 		out = append(out, field)
 		if value > 0 {

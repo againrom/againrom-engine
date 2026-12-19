@@ -94,9 +94,9 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 		e := r.entry
 		rowKey := "start.mod." + strconv.Itoa(i)
 		label := r.label
-		lines := []ui.InspectionLine{{Text: x.inspectionUTF8(label)}}
+		lines := []ui.InspectionLine{{Text: label}}
 		if issue := x.startEntryIssue(e); issue != "" {
-			lines = append(lines, ui.InspectionLine{Text: x.inspectionUTF8(issue)})
+			lines = append(lines, ui.InspectionLine{Text: issue})
 		}
 		out = append(out, ui.InspectionField{
 			Key:       rowKey,

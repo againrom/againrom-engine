@@ -76,9 +76,9 @@ func (x *MapInspector) spellsLook() *spellsLook {
 // the font's bytes; the catalog name, spaced, for a spell the game lacks.
 func (x *MapInspector) spellLabel(name string, id int) string {
 	if t, ok := x.spellsLook().names.At(id - 1); ok && id > 0 {
-		return t
+		return x.fontUTF8(t)
 	}
-	return x.inspectionUTF8(strings.ReplaceAll(name, "_", " "))
+	return strings.ReplaceAll(name, "_", " ")
 }
 
 // spellMarks are the texts the catalog cells without a picture show, one
@@ -189,7 +189,7 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 		id, ok := rules.SpellNumber(g, name)
 		label := x.spellLabel(name, id)
 		if !ok {
-			label = x.inspectionUTF8(fmt.Sprintf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " ")))
+			label = fmt.Sprintf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " "))
 			grid.Shut = append(grid.Shut, v)
 		}
 		grid.Choices = append(grid.Choices, encodedChoice(v, label))
@@ -204,14 +204,14 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 			grid.Value = v
 		}
 	}
-	grid.Groups = []ui.InspectionChoiceGroup{{Head: x.inspectionUTF8(grid.Label)}}
+	grid.Groups = []ui.InspectionChoiceGroup{{Head: grid.Label}}
 	for _, c := range grid.Choices {
 		grid.Groups[0].Values = append(grid.Groups[0].Values, c.Value)
 	}
 	out = append(out, grid)
 
-	book := &ui.InspectionBook{Art: look.art, Grow: x.inspectionUTF8(fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions())),
-		Caption: x.inspectionUTF8(x.word("editor.spells.book")),
+	book := &ui.InspectionBook{Art: look.art, Grow: fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions()),
+		Caption: x.word("editor.spells.book"),
 		Drops: []ui.InspectionDrop{
 			{From: ui.DropBook, To: ui.DropBook, Word: "move"},
 			{From: ui.DropGrid, To: ui.DropBook, Word: "add"},
@@ -236,7 +236,7 @@ func (x *MapInspector) bookCells(g rules.SpellGame, rows, ground []uint16, own m
 	cells, tips := make([]ui.SpellEntry, len(rows)), make([]string, len(rows))
 	for i, id := range rows {
 		if id == 0 {
-			tips[i] = x.inspectionUTF8(x.word("editor.spells.empty"))
+			tips[i] = x.word("editor.spells.empty")
 			continue
 		}
 		name := rules.SpellProfile(g)[id-1].Name
@@ -244,7 +244,7 @@ func (x *MapInspector) bookCells(g rules.SpellGame, rows, ground []uint16, own m
 		cells[i] = ui.SpellEntry{ID: uint32(id), Name: label, Icon: cutBookIcon(look.atlas, ground, own, id)}
 		tips[i] = label
 		if !slices.Contains(ground, id) && own[id] == nil {
-			tips[i] = x.inspectionUTF8(fmt.Sprintf(x.word("editor.spells.nopicture"), strings.ReplaceAll(name, "_", " ")))
+			tips[i] = fmt.Sprintf(x.word("editor.spells.nopicture"), strings.ReplaceAll(name, "_", " "))
 		}
 	}
 	markMovedSpells(cells, rows, ground, own)
@@ -307,7 +307,7 @@ const spellsGlobalRow = "all"
 // spellHead is the heading of catalog spell name, number id of the game.
 func (x *MapInspector) spellHead(name string, id int) string {
 	// The install's name is in the font's bytes already.
-	return fmt.Sprintf(x.inspectionUTF8(x.word("editor.spells.spell")), x.spellLabel(name, id))
+	return fmt.Sprintf(x.word("editor.spells.spell"), x.spellLabel(name, id))
 }
 
 // inGroup is fields under the heading group.

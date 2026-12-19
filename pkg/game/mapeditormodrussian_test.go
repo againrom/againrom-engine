@@ -79,7 +79,7 @@ func TestRussianModWindowMissionRowsKeepTheirWords(t *testing.T) {
 	}
 	lines := e.PopupLines()
 	for _, n := range []int{10, 20, 30} {
-		want := f.x.inspectionUTF8(fmt.Sprintf("m%d / %s: %d", n, replace, n))
+		want := plainText(fmt.Sprintf("m%d / %s: %d", n, replace, n))
 		if !slices.Contains(lines, want) {
 			t.Errorf("no row reads %q:\n%q", f.x.messageUTF8([]byte(want)), lines)
 		}

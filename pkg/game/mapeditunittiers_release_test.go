@@ -272,7 +272,7 @@ func TestReleaseMapEditorUnitValuesEqualTheGame(t *testing.T) {
 			}
 			compared++
 			v := sheets[i].Values
-			line := x.inspectionUTF8(fmt.Sprintf(x.word("editor.unit.combat"), v.ToHit, v.DamageMin, v.DamageMax, v.Defence, v.Absorption))
+			line := plainText(fmt.Sprintf(x.word("editor.unit.combat"), v.ToHit, v.DamageMin, v.DamageMax, v.Defence, v.Absorption))
 			rec := d.Records[recordOf(d, "Unit", i)]
 			if !slices.ContainsFunc(rec.Lines, func(l ui.InspectionLine) bool { return l.Text == line }) {
 				t.Errorf("%s unit %d: the popup does not show %q", key, i, line)
@@ -468,7 +468,7 @@ func TestReleaseMapEditorUnitTierFrames(t *testing.T) {
 	_ = e.Key("down")
 	shot(e, "new-unit-tier", image.Rectangle{})
 
-	lootHeading := x.inspectionUTF8(x.word("editor.unit.loot"))
+	lootHeading := plainText(x.word("editor.unit.loot"))
 	key, _, i := tieredPlacement(t, x)
 	e = opened(key)
 	rec := recordOf(e.Document(), "Unit", i)

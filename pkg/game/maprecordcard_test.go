@@ -76,7 +76,7 @@ func TestFirstEditorRecordCardsShowAllValuesInBothLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			w := func(id string) string { return x.inspectionUTF8(x.word(id)) }
+			w := func(id string) string { return plainText(x.word(id)) }
 			check := func(kind ui.RecordKind, idx int, wants ...string) ui.InspectionRecord {
 				t.Helper()
 				r := recordByKind(t, d, kind, idx)

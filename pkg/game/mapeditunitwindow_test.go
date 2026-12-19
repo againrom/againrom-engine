@@ -18,7 +18,7 @@ func unitWindowFixture(t *testing.T, lang string, plain bool) (*mapInspectionEdi
 	s.inspector.recordOptions = nil
 	e := viewsWindow(t, s, plain, ui.KindUnit)
 	e.SetWords(words.For(lang))
-	e.SetHostTextEncoder(s.inspector.inspectionUTF8)
+	e.SetHostTextEncoder(s.inspector.faceEncode)
 	e.Layout(1920, 1080)
 	return s, e
 }

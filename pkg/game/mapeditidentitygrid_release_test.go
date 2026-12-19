@@ -43,7 +43,7 @@ func TestReleaseMapEditorIdentityGridUsesInstalledRowsAndTiers(t *testing.T) {
 		if group.Block == "" || group.Head == "" || len(group.Values) == 0 {
 			t.Fatal("installed grid has an empty group", group)
 		}
-		if group.Head == x.inspectionUTF8(x.word("editor.unit.groups.humans")) {
+		if group.Head == plainText(x.word("editor.unit.groups.humans")) {
 			continue
 		}
 		values = append(values, group.Values...)
@@ -79,7 +79,7 @@ func TestReleaseMapEditorIdentityGridUsesInstalledRowsAndTiers(t *testing.T) {
 		t.Fatal("installed grid loses identities or its two blocks")
 	}
 	for switched, block := range []string{"creatures", "people"} {
-		members := blocks[x.inspectionUTF8(x.word("editor.unit.groups."+block))]
+		members := blocks[plainText(x.word("editor.unit.groups."+block))]
 		if len(members) == 0 {
 			t.Fatal("installed block is empty", block)
 		}

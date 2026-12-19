@@ -61,12 +61,12 @@ func TestReleaseMessagePickerParts(t *testing.T) {
 					body = decoded
 				}
 				first, lines := messageFirstLine(body)
-				want := x.inspectionUTF8(fmt.Sprintf("%d: %s", row.Value, first))
+				want := plainText(fmt.Sprintf("%d: %s", row.Value, first))
 				if row.Name != want || row.Choice != want {
 					t.Errorf("row differs from game part 1: got %q want %q", row.Choice, want)
 				}
 				for _, line := range lines {
-					if !strings.Contains(row.Text, x.inspectionUTF8(line)) {
+					if !strings.Contains(row.Text, plainText(line)) {
 						t.Errorf("the whole text lacks %q", line)
 					}
 				}

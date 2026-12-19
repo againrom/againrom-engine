@@ -93,7 +93,7 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 	}
 	l.named = map[string]string{}
 	for _, c := range s.modCharacters() {
-		name := x.inspectionUTF8(c.Name)
+		name := c.Name
 		if name == "" {
 			name = c.Key
 		}

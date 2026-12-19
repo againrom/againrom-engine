@@ -109,7 +109,7 @@ func TestFirstMapPagesWindowListsItsPagesAndTheirReaders(t *testing.T) {
 	for _, c := range s.WorkspaceFields("pages")[0].Choices {
 		labels = append(labels, c.Label)
 	}
-	want := []string{x.inspectionUTF8("briefing.txt: " + x.word("editor.text.unnamed")), x.inspectionUTF8("event02.txt: " + fmt.Sprintf(x.word("editor.node.action"), action+1))}
+	want := []string{plainText("briefing.txt: " + x.word("editor.text.unnamed")), plainText("event02.txt: " + fmt.Sprintf(x.word("editor.node.action"), action+1))}
 	if !slices.Equal(labels, want) {
 		t.Fatalf("page choices %q, want %q", labels, want)
 	}

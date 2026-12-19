@@ -80,7 +80,7 @@ func TestEditorUnitNameInBothViews(t *testing.T) {
 						t.Fatalf("the field shows %q after the edit", f.TextValue)
 					}
 					if subject, ok := e.UnitCharacterSubject(); ok {
-						if shown, _ := ui.PanelSubjectName(subject); shown != s.inspector.inspectionUTF8(name) {
+						if shown, _ := ui.PanelSubjectName(subject); shown != plainText(name) {
 							t.Fatalf("the card shows %q", shown)
 						}
 					} else if plain {

@@ -43,7 +43,7 @@ type structureLabel struct{ named, missing string }
 
 func (w structureLabel) line(x *MapInspector, entry structureEntry, o alm.Object) string {
 	if !entry.present {
-		return fmt.Sprintf(x.inspectionUTF8(x.word(w.missing)), o.Kind)
+		return fmt.Sprintf(x.word(w.missing), o.Kind)
 	}
-	return fmt.Sprintf(x.inspectionUTF8(x.word(w.named)), x.inspectionUTF8(entry.name), entry.row)
+	return fmt.Sprintf(x.word(w.named), entry.name, entry.row)
 }

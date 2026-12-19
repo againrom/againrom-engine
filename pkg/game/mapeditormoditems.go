@@ -95,7 +95,7 @@ func (x *MapInspector) installItems() []installItem {
 // the game names by no word. The install stores the name in its code page;
 // this is where the mod pages decode it, as the engine decodes stored text.
 func (x *MapInspector) installItemName(code data.ItemCode) (string, bool) {
-	name := mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameWeapon})
+	name := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameWeapon}))
 	if name == "" {
 		return "", false
 	}

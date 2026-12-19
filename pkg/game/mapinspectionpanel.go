@@ -171,7 +171,7 @@ func mapFacts(m *alm.Map, err error, r *editRow, name alm.TextField) ui.Inspecti
 // value as itself so it is kept until the author picks another
 // (ALM-MODE-070).
 func (x *MapInspector) modeField(v uint32) ui.InspectionField {
-	f := ui.InspectionField{Key: ui.ModeFieldKey, Label: x.inspectionUTF8(x.word("editor.panel.mode")), Value: int64(v)}
+	f := ui.InspectionField{Key: ui.ModeFieldKey, Label: x.word("editor.panel.mode"), Value: int64(v)}
 	f.Choices = []ui.InspectionChoice{
 		x.wordChoice(int64(ui.MapModeSingle), "editor.mode.single"),
 		x.wordChoice(int64(ui.MapModeMultiplayer), "editor.mode.multi"),

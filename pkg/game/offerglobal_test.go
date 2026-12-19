@@ -167,7 +167,7 @@ func pickGlobalCondition(t *testing.T, s *mapInspectionEdits) {
 	}
 	choice := func(f ui.InspectionField, label string) string {
 		t.Helper()
-		i := slices.IndexFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Label == s.inspector.inspectionUTF8(label) })
+		i := slices.IndexFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Label == plainText(label) })
 		if i < 0 {
 			t.Fatalf("field %s has no choice %q: %v", f.Key, label, f.Choices)
 		}

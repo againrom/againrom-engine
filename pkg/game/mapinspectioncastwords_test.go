@@ -19,7 +19,7 @@ func TestEditorTrapWordsReachTheRussianFontOnce(t *testing.T) {
 	x.font = &text.Font{Selector: text.SelectorConverting}
 	x.archives = &Archives{Base: base.Match{Profile: base.Profile{Language: "russian"}}}
 	e.SetWords(words.For("russian"))
-	e.SetHostTextEncoder(x.inspectionUTF8)
+	e.SetHostTextEncoder(x.faceEncode)
 	e.Select(recordIndex(t, e, "Enchantment", 0), false)
 	lines := e.PopupLines()
 	want := x.word("editor.cast.spell")
@@ -33,7 +33,7 @@ func TestEditorTrapWordsReachTheRussianFontOnce(t *testing.T) {
 	if !found {
 		t.Errorf("no popup line starts with the spell field name %q: %q", want, lines)
 	}
-	if _, err := s.SetField("Enchantment", 0, "power", 101); err == nil || strings.Contains(x.inspectionUTF8(err.Error()), "?") {
+	if _, err := s.SetField("Enchantment", 0, "power", 101); err == nil || strings.Contains(plainText(err.Error()), "?") {
 		t.Errorf("range message %v", err)
 	}
 }

@@ -414,14 +414,14 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 	f := ui.InspectionField{Key: itemsGridKey, Label: x.word("editor.items.grid.cells"), Grid: true, Value: int64(s.itemCell),
 		Icons: map[int64]*image.RGBA{}, Marks: map[int64]string{}}
 	for i := range tiers {
-		f.ColHeads = append(f.ColHeads, x.inspectionUTF8(x.scaleText("tier", t.Shapes, i)))
+		f.ColHeads = append(f.ColHeads, x.scaleText("tier", t.Shapes, i))
 	}
 	records := s.cellSprites(b)
 	for m := range materials {
 		used := slices.ContainsFunc(install, func(it installItem) bool {
 			return slices.ContainsFunc(it.masks[:], func(w uint16) bool { return w&(1<<uint(m)) != 0 })
 		})
-		f.RowHeads = append(f.RowHeads, x.inspectionUTF8(x.scaleText("material", t.Materials, m)))
+		f.RowHeads = append(f.RowHeads, x.scaleText("material", t.Materials, m))
 		for sh := range tiers {
 			v := int64(itemCellValue(sh, m))
 			bit := uint16(1) << uint(m)
@@ -436,7 +436,7 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 					f.Ticked = append(f.Ticked, v)
 				}
 			case was:
-				f.Marks[v] = x.inspectionUTF8(x.word("editor.items.mark.off"))
+				f.Marks[v] = x.word("editor.items.mark.off")
 			default:
 				f.Marks[v] = "+"
 			}

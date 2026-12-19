@@ -361,7 +361,7 @@ func (x *MapInspector) npcRowName(id int64) string {
 		c.table, c.mission, c.rows, c.builds = x.table, x.identityMission, map[int32]string{}, c.builds+1
 		for _, ident := range mapload.Identities(x.table, x.identityMission) {
 			if _, seen := c.rows[ident.NPC]; !seen && ident.Kind == mapload.UnitNamed && ident.Row > 0 && ident.Row < x.table.Humans.Len() {
-				c.rows[ident.NPC] = x.table.Humans.EntryName(ident.Row)
+				c.rows[ident.NPC] = x.fontUTF8(x.table.Humans.EntryName(ident.Row))
 			}
 		}
 	}
@@ -418,7 +418,7 @@ func (x *MapInspector) heroLabels(roles []heroRole, format, roleFormat string, e
 // editorHeroLabels are the hero band's labels in the editor's words and the
 // font's bytes.
 func (x *MapInspector) editorHeroLabels(roles []heroRole) ui.HeroLabels {
-	return x.heroLabels(roles, x.word("editor.param.hero"), x.word("editor.param.herorole"), x.inspectionUTF8)
+	return x.heroLabels(roles, x.word("editor.param.hero"), x.word("editor.param.herorole"), plainText)
 }
 
 // editorHero is the player's hero the editor's speakers are built with: a

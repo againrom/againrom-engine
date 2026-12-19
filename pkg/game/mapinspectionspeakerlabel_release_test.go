@@ -23,8 +23,8 @@ func TestReleaseDialogueSpeakerIsNamedByItsRecordsLine(t *testing.T) {
 	if len(x.table.NPCNames) < 58 || x.table.NPCNames[56] == "" || x.table.NPCNames[56] == x.table.NPCNames[57] {
 		t.Fatalf("the install's name table does not hold lines 57 and 58: %d lines", len(x.table.NPCNames))
 	}
-	want := fmt.Sprintf("57: %s", x.inspectionUTF8(x.messageUTF8([]byte(x.table.NPCNames[56]))))
-	other := x.inspectionUTF8(x.messageUTF8([]byte(x.table.NPCNames[57])))
+	want := fmt.Sprintf("57: %s", plainText(x.messageUTF8([]byte(x.table.NPCNames[56]))))
+	other := plainText(x.messageUTF8([]byte(x.table.NPCNames[57])))
 	label, ok := x.speakerLabel(firstHeroRoles, 57)
 	if !ok || label != x.messageUTF8([]byte(x.table.NPCNames[56])) {
 		t.Fatalf("speaker 57 is labelled %q, %v; want the name on line 57 of the name table", label, ok)

@@ -37,7 +37,7 @@ func TestReleaseEditorCharacterCardsMatchGameSample(t *testing.T) {
 				t.Fatal(err)
 			}
 			if x.panelWords != nil {
-				v.SetWords(*x.panelWords)
+				v.SetWords(x.editorWords(*x.panelWords))
 			}
 			mw, err := openMapWorld(m, x.table, x.units, v)
 			if err != nil {

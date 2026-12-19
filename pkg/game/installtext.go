@@ -884,6 +884,7 @@ var (
 	missionPageSource     = &textSource{}
 	installedPageSource   = &textSource{codec: pageUTF8}
 	editorPageSource      = &textSource{held: true, codec: heldPageUTF8}
+	editorFontSource      = &textSource{held: true, codec: pageUTF8}
 	reportPartSource      = &textSource{held: true, codec: storedUTF8}
 	creditsRollSource     = &textSource{address: mainPrefix + "text/credits.txt", codec: fontBytes, limit: 256 * 1024, maxLines: 4096, form: lfLines, edge: edgeFinalLF}
 	hallCreditsSource     = &textSource{address: mainPrefix + "text/credits.txt", codec: fontUTF8, form: lfLines, edge: edgeTrimSpace}

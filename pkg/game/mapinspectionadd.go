@@ -394,7 +394,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 				continue
 			}
 			out.Value, out.Text = s.newFieldDefault(r, key)
-			out.Label = s.inspector.inspectionUTF8(s.inspector.word(f.Label))
+			out.Label = s.inspector.word(f.Label)
 			out.Bounds = &ui.InspectionStepBounds{Min: f.Min, Max: f.Max}
 			if key == "castkind" {
 				out.Choices = s.RecordChoices(ui.KindEnchantment, -1, key)
@@ -447,7 +447,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 		}
 		if len(added) > 0 {
 			out.Groups = []ui.InspectionChoiceGroup{{Values: installed},
-				{Head: x.inspectionUTF8(x.word("editor.structures.othergame")), Values: added}}
+				{Head: x.word("editor.structures.othergame"), Values: added}}
 		}
 		first()
 	case "item":

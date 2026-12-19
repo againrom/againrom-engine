@@ -133,7 +133,7 @@ func TestCompanionChoicesHoldTheCampaignsCompanionsByRole(t *testing.T) {
 					}
 				}
 			}
-			if labels[22] != f.x.inspectionUTF8(c.traitor) || labels[23] != f.x.inspectionUTF8(c.monk) || !strings.Contains(labels[31], "Brian") {
+			if labels[22] != plainText(c.traitor) || labels[23] != plainText(c.monk) || !strings.Contains(labels[31], "Brian") {
 				t.Fatalf("companion choices %v, want %q, %q and Brian", labels, c.traitor, c.monk)
 			}
 		})

@@ -504,13 +504,10 @@ func (x *MapInspector) messageTargets(targets map[uint32][]ui.InspectionScriptTa
 		if len(lines) > 1 {
 			line += textfit.Mark
 		}
-		label := x.inspectionUTF8(fmt.Sprintf(st.label+": %s", m.n, line))
-		for i := range lines {
-			lines[i] = x.inspectionUTF8(lines[i])
-		}
+		label := fmt.Sprintf(st.label+": %s", m.n, line)
 		rows = append(rows, ui.InspectionScriptTarget{Value: m.n, Record: -1, Name: label, Choice: label, Text: strings.Join(lines, "\n"), Page: m.name})
 	}
-	rows = append(rows, ui.InspectionScriptTarget{Record: -1, Name: x.inspectionUTF8(x.word("editor.message.new")), NewChoice: ui.NewMessageChoice})
+	rows = append(rows, ui.InspectionScriptTarget{Record: -1, Name: x.word("editor.message.new"), NewChoice: ui.NewMessageChoice})
 	targets[ui.ScriptMessageParameter] = rows
 	x.objectiveTargets(targets, w, st)
 }
@@ -523,7 +520,7 @@ func (x *MapInspector) objectiveTargets(targets map[uint32][]ui.InspectionScript
 	if w != nil {
 		for i, text := range x.objectiveTexts(w, st) {
 			line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-			label := x.inspectionUTF8(fmt.Sprintf("%d: %s", i+1, line))
+			label := fmt.Sprintf("%d: %s", i+1, line)
 			rows = append(rows, ui.InspectionScriptTarget{Value: uint32(i + 1), Record: -1, Name: label, Choice: label})
 		}
 	}
@@ -534,7 +531,7 @@ func (x *MapInspector) objectiveTargets(targets map[uint32][]ui.InspectionScript
 		{Value: 4, Name: x.word("editor.param.objective.failed")},
 	}
 	for i := range states {
-		states[i].Record, states[i].Name = -1, x.inspectionUTF8(states[i].Name)
+		states[i].Record = -1
 		states[i].Choice = states[i].Name
 	}
 	targets[ui.ScriptObjectiveStateParameter] = states

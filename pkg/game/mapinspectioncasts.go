@@ -109,7 +109,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	if e.X == 0 && e.Y == 0 {
 		return r
 	}
-	word := func(key string) string { return x.inspectionUTF8(x.word(castWords[key].Word)) }
+	word := func(key string) string { return x.word(castWords[key].Word) }
 	spell := fmt.Sprintf("%d", uint16(e.SpellRaw))
 	for _, c := range x.recordCatalog("spell") {
 		if c.Value == int64(uint16(e.SpellRaw)) {
@@ -134,11 +134,11 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.Label = fmt.Sprintf(word("trap"), word(from), word(to), spell, uint16(e.SpellRaw>>16))
 		if cast.trap != "" {
 			source, target := e.Elements[0], e.Elements[1]
-			r.Label = fmt.Sprintf(x.inspectionUTF8(x.word(cast.trap)), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low), uint8(target.Kind), uint8(target.Low))
+			r.Label = fmt.Sprintf(x.word(cast.trap), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low), uint8(target.Kind), uint8(target.Low))
 		}
 		if move := cast.move; move != 0 && uint32(uint8(e.SpellRaw)) == move {
 			target := e.Elements[1]
-			r.Label = fmt.Sprintf(x.inspectionUTF8(x.word("editor.cast.teleport")), e.X, e.Y, uint8(target.Kind), uint8(target.Low))
+			r.Label = fmt.Sprintf(x.word("editor.cast.teleport"), e.X, e.Y, uint8(target.Kind), uint8(target.Low))
 		}
 	case e.A == 8:
 		r.UnitBook = true
@@ -174,7 +174,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	}
 	r.SetSize = setSize
 	if setSize > 0 {
-		note := fmt.Sprintf(x.inspectionUTF8(x.word("editor.cast.set")), setSize)
+		note := fmt.Sprintf(x.word("editor.cast.set"), setSize)
 		r.Label += " / " + note
 	}
 	return r

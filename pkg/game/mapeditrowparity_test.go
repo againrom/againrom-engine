@@ -88,7 +88,7 @@ func TestEditRowSpeakerLabelsFollowTheOpenMap(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := x.inspectionUTF8(x.word(tc.word))
+		want := plainText(x.word(tc.word))
 		if d.HeroRoles[2] != want {
 			t.Errorf("role %q, want %q", d.HeroRoles[2], want)
 		}

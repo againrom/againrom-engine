@@ -19,12 +19,13 @@ func TestReplyTextSurvivesEditingTheOtherReplyFields(t *testing.T) {
 	} {
 		t.Run(tc.lang, func(t *testing.T) {
 			e, x := fontEditor(t, emptyScriptMap(t, 40), tc.selector, tc.lang)
+			_ = x
 			s := formHost(e)
 			if _, err := s.ExtendScript(); err != nil {
 				t.Fatal(err)
 			}
 			w := words.For(tc.lang)
-			label := func(key string) string { return x.inspectionUTF8(w.Text(key)) }
+			label := func(key string) string { return plainText(w.Text(key)) }
 			wizNewTrigger(t, e, "Mill")
 			wizPress(t, e, "+action", 0)
 			trigChoose(t, e, wizField(t, e, "a0.item"), w.Text("editor.wizard.a.dialog"))

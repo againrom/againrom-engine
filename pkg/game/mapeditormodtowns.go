@@ -436,7 +436,7 @@ func (s *mapInspectionEdits) townsListed(book *townBook, d *editorModDocument, s
 
 // headingLine is a heading across a town's view.
 func (s *mapInspectionEdits) headingLine(key, text string) ui.InspectionField {
-	return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: s.inspector.inspectionUTF8(text), Role: "heading"}}}
+	return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: text, Role: "heading"}}}
 }
 
 // tableShares are the columns of a town's talks table in percent: chapter,
@@ -454,7 +454,7 @@ func (s *mapInspectionEdits) talksTable(key string, book *townBook, rows []ui.In
 	}
 	f := ui.InspectionField{Key: key, ReadOnly: true, Text: true, Table: &ui.InspectionTable{Heads: heads, Shares: tableShares(book), Rows: rows}}
 	for _, r := range rows {
-		f.Lines = append(f.Lines, ui.InspectionLine{Text: x.inspectionUTF8(strings.Join(r.Cells, ", "))})
+		f.Lines = append(f.Lines, ui.InspectionLine{Text: strings.Join(r.Cells, ", ")})
 	}
 	return f
 }

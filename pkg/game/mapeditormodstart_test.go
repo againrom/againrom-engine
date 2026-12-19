@@ -401,7 +401,7 @@ func TestStartScreenChooseFolderIsRememberedInTheProfile(t *testing.T) {
 	called = cancelled
 	clickChoose := func() {
 		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
-		label := x.inspectionUTF8(x.word("editor.mod.start.choose"))
+		label := plainText(x.word("editor.mod.start.choose"))
 		for n := range e.PopupLines() {
 			if b := e.PopupRowButtons(n); len(b) == 1 && b[0] == label {
 				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: n})

@@ -105,14 +105,10 @@ func (x *MapInspector) itemList(items []sim.ItemInstance, hostText bool) string 
 		if hostText {
 			return none
 		}
-		return x.inspectionUTF8(none)
+		return none
 	}
 	list := strings.Join(names, ", ")
-	if hostText {
-		decoded, _ := decodeFontText([]byte(list), x.pageCode().Selector)
-		return string(decoded)
-	}
-	return list
+	return x.fontUTF8(list)
 }
 
 // unitDefinition names the definition placement u sets, resolved as r, in
@@ -120,10 +116,10 @@ func (x *MapInspector) itemList(items []sim.ItemInstance, hostText bool) string 
 // or the definition id no row answers. A placement whose class alone
 // selects its row sets none and gives "".
 func (x *MapInspector) unitDefinition(u alm.Unit, r mapload.Resolution) string {
-	enc := x.inspectionUTF8
+	enc := plainText
 	switch {
 	case (r.Arm == mapload.ArmNPC || r.Arm == mapload.ArmServerID) && r.Found() && x.table != nil && x.table.Humans != nil:
-		return fmt.Sprintf(enc(x.word("editor.unit.definition")), r.Index, x.table.Humans.EntryName(r.Index))
+		return fmt.Sprintf(enc(x.word("editor.unit.definition")), r.Index, x.fontUTF8(x.table.Humans.EntryName(r.Index)))
 	case r.Arm == mapload.ArmServerID:
 		id := u.ServerID
 		if x.table == nil || x.table.ClassPlacementFields() {
@@ -139,7 +135,7 @@ func (x *MapInspector) unitDefinition(u alm.Unit, r mapload.Resolution) string {
 // word is encoded and every installed name keeps its own bytes.
 func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet, words sheetWords) []ui.InspectionLine {
 	v := s.Values
-	enc := x.inspectionUTF8
+	enc := plainText
 	var out []ui.InspectionLine
 	head := func(text string) { out = append(out, ui.InspectionLine{Text: text, Role: "heading"}) }
 	line := func(text string) { out = append(out, ui.InspectionLine{Text: text}) }
@@ -147,9 +143,9 @@ func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet,
 	line(enc(x.word(cmp.Or(words.scaling, "editor.unit.scaling"))))
 	switch {
 	case r.Arm == mapload.ArmUnits && r.Found():
-		line(fmt.Sprintf(enc(x.word("editor.unit.row")), r.Index, x.table.Units.EntryName(r.Index)))
+		line(fmt.Sprintf(enc(x.word("editor.unit.row")), r.Index, x.fontUTF8(x.table.Units.EntryName(r.Index))))
 	case r.Found():
-		line(fmt.Sprintf(enc(x.word("editor.unit.template")), r.Index, x.table.Humans.EntryName(r.Index)))
+		line(fmt.Sprintf(enc(x.word("editor.unit.template")), r.Index, x.fontUTF8(x.table.Humans.EntryName(r.Index))))
 	default:
 		line(enc(x.word("editor.unit.defaults")))
 	}
@@ -170,7 +166,7 @@ func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet,
 		for _, id := range v.Spells {
 			name := fmt.Sprintf("spell %d", id)
 			if x.table != nil && x.table.Spells != nil && int(id) < x.table.Spells.Len() {
-				name = x.table.Spells.EntryName(int(id))
+				name = x.fontUTF8(x.table.Spells.EntryName(int(id)))
 			}
 			names = append(names, name)
 		}
@@ -185,7 +181,7 @@ func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet,
 
 func (x *MapInspector) corpseDropLines(s unitSheet) []ui.InspectionLine {
 	v := s.Values
-	enc := x.inspectionUTF8
+	enc := plainText
 	var out []ui.InspectionLine
 	head := func(text string) { out = append(out, ui.InspectionLine{Text: text, Role: "heading"}) }
 	line := func(text string) { out = append(out, ui.InspectionLine{Text: text}) }

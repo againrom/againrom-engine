@@ -237,7 +237,7 @@ var mockShotTable = []mockShot{
 		}
 		configure(t, e, key)
 		messageField(t, e, e.DialogChoiceField())
-		messageChoiceClick(t, e, s.x.inspectionUTF8(s.x.word("editor.message.newdialog")))
+		messageChoiceClick(t, e, plainText(s.x.word("editor.message.newdialog")))
 		s.frame(t, e, "message-new")
 	}},
 	{"t4", "variable", func(t *testing.T, s *mockShots) {
@@ -348,7 +348,7 @@ var mockShotTable = []mockShot{
 		}
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: -1, K: 1, Flag: false})
 		trigClick(t, e, r, ok, "Add OR group")
-		trigChoose(t, e, wizField(t, e, "c3.item"), s.x.inspectionUTF8(s.x.word("editor.wizard.c.always")))
+		trigChoose(t, e, wizField(t, e, "c3.item"), plainText(s.x.word("editor.wizard.c.always")))
 		r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 		trigClick(t, e, r, ok, "Apply")
 		s.frame(t, e, "scriptform")

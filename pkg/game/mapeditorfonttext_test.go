@@ -17,7 +17,7 @@ import (
 func fontEditor(t *testing.T, b []byte, selector int, lang string) (*ui.MapEditor, *MapInspector) {
 	t.Helper()
 	x := &MapInspector{tiles: &terrain.Tileset{}, rules: []mapRule{}, font: &text.Font{Selector: selector}}
-	trigChoiceBytes = x.inspectionUTF8
+	trigChoiceBytes = plainText
 	path := filepath.Join(t.TempDir(), "goal.alm")
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)

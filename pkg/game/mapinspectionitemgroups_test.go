@@ -83,7 +83,7 @@ func TestEditorItemGroupsPartitionCodesByKind(t *testing.T) {
 		if offer.Groups[0].Block != x.itemGroupWord("kind", "Two Handed Sword", "twohandedsword") {
 			t.Fatal("kind caption did not follow the table")
 		}
-		if lang == "russian" && offer.Groups[0].Block != x.inspectionUTF8("Двуручные мечи") {
+		if lang == "russian" && offer.Groups[0].Block != plainText("Двуручные мечи") {
 			t.Fatal("Russian kind caption is missing")
 		}
 	}

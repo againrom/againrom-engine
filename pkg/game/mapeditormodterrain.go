@@ -95,14 +95,14 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 	}
 	grid := ui.InspectionField{Key: terrainGridKey, Label: x.word("editor.terrain.grounds"), Grid: true, Value: int64(s.ground),
 		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}, Captions: map[int64]string{}}
-	gameCells, modCells := ui.InspectionChoiceGroup{Head: x.inspectionUTF8(x.word("editor.terrain.captiongame"))}, ui.InspectionChoiceGroup{Head: x.inspectionUTF8(x.word("editor.terrain.captionmod"))}
+	gameCells, modCells := ui.InspectionChoiceGroup{Head: x.word("editor.terrain.captiongame")}, ui.InspectionChoiceGroup{Head: x.word("editor.terrain.captionmod")}
 	cell := func(value int64, name string, words []uint16) {
 		grid.Choices = append(grid.Choices, x.textChoice(value, name))
 		if value < 0 {
 			gameCells.Values = append(gameCells.Values, value)
 		} else {
 			modCells.Values = append(modCells.Values, value)
-			grid.Captions[value] = x.inspectionUTF8(name)
+			grid.Captions[value] = name
 		}
 		for _, w := range words {
 			if pic := swatchOf(x.tiles, w); pic != nil {

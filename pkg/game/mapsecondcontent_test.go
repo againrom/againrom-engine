@@ -58,7 +58,7 @@ func TestSecondUnitOverridesAreHealthAndMaximumHealth(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 	unit = 0
-	if text := lines(d); !strings.Contains(text, x.inspectionUTF8(x.word("editor.unit.overrides"))) || !strings.Contains(text, x.inspectionUTF8(x.word("editor.unit.override.none"))) {
+	if text := lines(d); !strings.Contains(text, plainText(x.word("editor.unit.overrides"))) || !strings.Contains(text, plainText(x.word("editor.unit.override.none"))) {
 		t.Fatalf("the section of a unit with no override reads:\n%s", text)
 	}
 	var doc *ui.InspectionDocument
@@ -78,7 +78,7 @@ func TestSecondUnitOverridesAreHealthAndMaximumHealth(t *testing.T) {
 		}
 	}
 	text := lines(doc)
-	heading := x.inspectionUTF8(x.word("editor.unit.overrides"))
+	heading := plainText(x.word("editor.unit.overrides"))
 	if at := strings.Index(text, heading); at < 0 {
 		t.Fatalf("no override section:\n%s", text)
 	} else {
@@ -92,7 +92,7 @@ func TestSecondUnitOverridesAreHealthAndMaximumHealth(t *testing.T) {
 			t.Fatalf("the section offers %q:\n%s", key, text)
 		}
 	}
-	if !strings.Contains(text, x.inspectionUTF8(x.word("editor.second.unit.override.note"))) {
+	if !strings.Contains(text, plainText(x.word("editor.second.unit.override.note"))) {
 		t.Fatalf("the section lacks the second game's note:\n%s", text)
 	}
 }

@@ -71,12 +71,13 @@ func TestCyrillicScriptNamesReadBackAsTyped(t *testing.T) {
 	}
 
 	x, re, _ := openTextMap(t, saved)
+	_ = x
 	d := re.Document()
 	trig, cond := trigRecord(t, re, "Trigger", 0), trigRecord(t, re, "Condition", 0)
-	if got, want := d.Records[trig].Label, x.inspectionUTF8(trigger); got != want {
+	if got, want := d.Records[trig].Label, plainText(trigger); got != want {
 		t.Errorf("the record list receives trigger % x, want the font's % x", got, want)
 	}
-	if got, want := d.Records[cond].Label, x.inspectionUTF8(condition); got != want {
+	if got, want := d.Records[cond].Label, plainText(condition); got != want {
 		t.Errorf("the record list receives condition % x, want the font's % x", got, want)
 	}
 	if got := d.Script.Triggers[0].Name; got != trigger {

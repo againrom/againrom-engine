@@ -17,7 +17,7 @@ func wantChoiceWords(t *testing.T, x *MapInspector, f ui.InspectionField, words 
 	}
 	for i, id := range words {
 		w := x.word(id)
-		if want := EncodeHostText(w, x.font.Selector); f.Choices[i].Label != want {
+		if want := w; f.Choices[i].Label != want {
 			t.Fatalf("%s choice %d is %q, want %q", f.Key, i, f.Choices[i].Label, want)
 		}
 	}

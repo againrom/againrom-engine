@@ -599,7 +599,7 @@ func (s *mapInspectionEdits) gearItemChoices() ([]ui.InspectionChoice, map[strin
 		}
 		label := c.Label
 		if shown, ok := s.itemGearDisplay(c.Value); ok {
-			label = x.inspectionUTF8(fmt.Sprintf("%d: %s", c.Value, shown))
+			label = fmt.Sprintf("%d: %s", c.Value, shown)
 		}
 		choices = append(choices, encodedChoice(c.Value, label))
 	}
@@ -622,8 +622,8 @@ func (s *mapInspectionEdits) itemGearName(code int64) (string, bool) {
 	c := data.ItemCode(code)
 	if c.Family() == data.ItemCarried && x.table.MagicItems != nil {
 		if row := int(uint8(c)); row > 0 && row < x.table.MagicItems.Len() {
-			if name := mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: c, Keyless: true,
-				Rows: &mapload.ItemRows{Table: mapload.ItemRowMagic, Row: row}}); name != "" {
+			if name := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: c, Keyless: true,
+				Rows: &mapload.ItemRows{Table: mapload.ItemRowMagic, Row: row}})); name != "" {
 				return name, true
 			}
 		}
@@ -638,7 +638,7 @@ func (s *mapInspectionEdits) itemGearDisplay(code int64) (string, bool) {
 	if x.table == nil || code <= 0 || code > 65535 {
 		return "", false
 	}
-	raw := mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: data.ItemCode(code), Form: mapload.ItemNameEditorList})
+	raw := x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: data.ItemCode(code), Form: mapload.ItemNameEditorList}))
 	if raw == "" {
 		return "", false
 	}

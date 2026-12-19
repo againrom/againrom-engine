@@ -34,7 +34,7 @@ func (s *mapInspectionEdits) unitBookFields(index int) []ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: unitBookField, Label: x.word("editor.unit.book"), ReadOnly: true}
 	if w := s.row().unitBookWord; w != "" {
-		f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(x.word(w))}}
+		f.Lines = []ui.InspectionLine{{Text: x.word(w)}}
 		return []ui.InspectionField{f}
 	}
 	view, err := s.model.Map()
@@ -61,7 +61,7 @@ func (s *mapInspectionEdits) unitBookFields(index int) []ui.InspectionField {
 		default:
 			cells[i].Dim = true
 		}
-		tips[i] = fmt.Sprintf(x.inspectionUTF8(x.word(word)), tips[i])
+		tips[i] = fmt.Sprintf(x.word(word), tips[i])
 	}
 	f.Section, f.Meaning = "identity", x.word("editor.unit.book.note")
 	f.Book = &ui.InspectionBook{Art: x.spellsLook().art, Cells: cells, Tips: tips, Toggle: unitBookPrefix}

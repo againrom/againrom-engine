@@ -611,7 +611,7 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 		}
 		if sw, ok := s.row().unitSwitches[f.Key]; ok && k == mapedit.KindUnit {
 			row.Choices = []ui.InspectionChoice{s.inspector.wordChoice(0, sw.off), s.inspector.wordChoice(1, sw.on)}
-			row.Meaning = s.inspector.inspectionUTF8(s.inspector.word(sw.note))
+			row.Meaning = s.inspector.word(sw.note)
 		}
 		if template != nil {
 			template.unitFieldValue(&row)
@@ -669,7 +669,7 @@ func (s *mapInspectionEdits) recordFieldDetails(kind ui.RecordKind, index int) [
 		}
 		var value string
 		if f.Text != nil {
-			value = s.inspector.inspectionUTF8(s.model.ReadText(f, rec))
+			value = s.model.ReadText(f, rec)
 		} else {
 			v := f.Read(rec)
 			value = strconv.FormatInt(v, 10)
@@ -680,7 +680,7 @@ func (s *mapInspectionEdits) recordFieldDetails(kind ui.RecordKind, index int) [
 				}
 			}
 		}
-		out = append(out, s.inspector.inspectionUTF8(label)+": "+value)
+		out = append(out, label+": "+value)
 	}
 	return out
 }

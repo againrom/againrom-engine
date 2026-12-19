@@ -222,7 +222,7 @@ func TestEditorCellSpellsNoneDeletesAndRefusesAdd(t *testing.T) {
 			}
 			before := s.model.Bytes()
 			e.Select(recordIndex(t, e, "Enchantment", template), false)
-			noSpell := s.inspector.inspectionUTF8(s.inspector.word("editor.param.nospell"))
+			noSpell := plainText(s.inspector.word("editor.param.nospell"))
 			trigChoose(t, e, 0, noSpell)
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 			messageClick(t, e, r, ok)

@@ -73,7 +73,7 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 		return nil, nil, err
 	}
 	if s.inspector.panelWords != nil {
-		v.SetWords(*s.inspector.panelWords)
+		v.SetWords(s.inspector.editorWords(*s.inspector.panelWords))
 	}
 	mw, err := openMapWorld(m, s.inspector.table, s.inspector.units, v)
 	if err != nil {
@@ -81,7 +81,7 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	}
 	mw.authoredNames = make(map[uint16]string, len(c.names))
 	for id, name := range c.names {
-		mw.authoredNames[id] = s.inspector.inspectionUTF8(name)
+		mw.authoredNames[id] = name
 	}
 	c.entities = mw.entityDraws()
 	// The same builder without the names page is the name an empty field

@@ -24,7 +24,7 @@ func (s *mapInspectionEdits) BrushTerrains() []ui.BrushTerrain {
 	for i, p := range mapedit.Palette {
 		out[i] = ui.BrushTerrain{Class: int(p.Class), Name: p.Name, Swatch: swatches[i]}
 	}
-	return append(out, modBrushTerrains(s.inspector.table, s.inspector.tiles, s.inspector.inspectionUTF8)...)
+	return append(out, modBrushTerrains(s.inspector.table, s.inspector.tiles, plainText)...)
 }
 
 // terrainSwatches is one picture per Palette row: the cell its base word
@@ -87,7 +87,7 @@ func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 	for i, v := range values {
 		rows[i].Code = v
 		if v != 0 {
-			rows[i].Name = s.inspector.inspectionUTF8(s.inspector.word(s.row().sceneryLabel))
+			rows[i].Name = s.inspector.word(s.row().sceneryLabel)
 		}
 	}
 	return rows

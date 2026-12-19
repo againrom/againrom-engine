@@ -43,7 +43,7 @@ func TestChoiceLabelEncodingIsPerRuneAndPlainInASCII(t *testing.T) {
 		}
 		for _, n := range []int{0, 7, 65535} {
 			for _, name := range named {
-				want := fmt.Sprintf("%d: %s", n, x.inspectionUTF8(name))
+				want := fmt.Sprintf("%d: %s", n, plainText(name))
 				if got := x.textChoice(int64(n), fmt.Sprintf("%d: %s", n, name)); got.Label != want || got.Value != int64(n) {
 					t.Errorf("selector %d numbered %q is %q, want %q", selector, name, got.Label, want)
 				}
@@ -54,7 +54,7 @@ func TestChoiceLabelEncodingIsPerRuneAndPlainInASCII(t *testing.T) {
 		}
 		for _, a := range named {
 			for _, b := range named {
-				if got, want := x.inspectionUTF8(a+" ("+b+")"), x.inspectionUTF8(a)+" ("+x.inspectionUTF8(b)+")"; got != want {
+				if got, want := plainText(a+" ("+b+")"), plainText(a)+" ("+plainText(b)+")"; got != want {
 					t.Errorf("selector %d joins %q and %q as %q, want %q", selector, a, b, got, want)
 				}
 			}

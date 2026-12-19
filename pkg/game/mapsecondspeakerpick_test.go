@@ -100,7 +100,7 @@ func TestSecondMapClickPicksTheSpeaker(t *testing.T) {
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0})
 		messageClick(t, e, r, ok)
 		click(tc.cell)
-		why := host.inspector.inspectionUTF8(host.inspector.word("editor.speaker.err.nopicture"))
+		why := plainText(host.inspector.word("editor.speaker.err.nopicture"))
 		if refused := strings.Contains(strings.Join(e.PopupLines(), "\n"), why); refused != (tc.want == "") {
 			t.Fatalf("click %d: the refusal is shown %v:\n%s", i, refused, trigLines(e))
 		}

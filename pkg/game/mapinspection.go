@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -198,9 +199,13 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		e.SetWords(words.For(x.archives.Base.Profile.Language))
 	}
 	if x.panelWords != nil {
-		e.SetCommandWords(x.panelWords.Command)
+		command := x.panelWords.Command
+		for i, w := range command {
+			command[i] = x.fontUTF8(w)
+		}
+		e.SetCommandWords(command)
 	}
-	e.SetHostTextEncoder(x.inspectionUTF8, func(value string) string { return x.messageUTF8([]byte(value)) })
+	e.SetHostTextEncoder(x.faceEncode, func(value string) string { return x.messageUTF8([]byte(value)) })
 	return e
 }
 
@@ -226,8 +231,9 @@ func (x *MapInspector) pageCode() TextCode {
 	return TextCode{Selector: x.font.Selector}
 }
 
-// inspectionUTF8 keeps Cyrillic names readable on fonts without a code page.
-func (x *MapInspector) inspectionUTF8(s string) string {
+// faceEncode is the editor face's one conversion of UTF-8 text to the font.
+// Only the face and font measurement call it; text handed to ui stays UTF-8.
+func (x *MapInspector) faceEncode(s string) string {
 	selector := 0
 	if x.font != nil {
 		selector = x.font.Selector
@@ -244,7 +250,7 @@ func (x *MapInspector) wordChoice(value int64, id string) ui.InspectionChoice {
 // textChoice is a choice whose label is host text, a mod key or a name the
 // modder typed, written in the font's encoding.
 func (x *MapInspector) textChoice(value int64, text string) ui.InspectionChoice {
-	return encodedChoice(value, x.inspectionUTF8(text))
+	return encodedChoice(value, text)
 }
 
 // encodedChoice is the one builder of a choice: its label is already in the
@@ -345,7 +351,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	v.SetAnimated(false)
 	v.SetOwnArt(true)
 	if x.panelWords != nil {
-		v.SetWords(*x.panelWords)
+		v.SetWords(x.editorWords(*x.panelWords))
 	}
 	v.SetTimeFlow(false)
 	v.ShowReadout(false)
@@ -434,14 +440,14 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		multi := len(x.tiersOf(u)) > 1
 		if multi {
-			r.Label += x.inspectionUTF8(fmt.Sprintf("  %s %d", x.word("editor.unit.tier"), u.ClassSubID))
+			r.Label += fmt.Sprintf("  %s %d", x.word("editor.unit.tier"), u.ClassSubID)
 		}
 		if e.Frame == nil {
 			r.Warning = "Unresolved unit art; anchor shown"
 		}
 		resolved := mapload.Resolve(u, x.table)
 		if !resolved.Found() {
-			r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf(x.inspectionUTF8(x.word(row.unitNoRowWord)), row.unitNoRowID(u)))
+			r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf(x.word(row.unitNoRowWord), row.unitNoRowID(u)))
 		}
 		r.Definition = x.unitDefinition(u, resolved)
 		r.Name = x.unitLabel(u, x.testPlayNumber(w))
@@ -456,9 +462,9 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 				r.Lines = append(r.Lines, x.overrideLines(model, i, template)...)
 			}
 			v := sheets[i].Values
-			r.Hover = r.Name + x.inspectionUTF8("  "+fmt.Sprintf(x.word("editor.unit.hover"), v.HP, v.MaxHP))
+			r.Hover = r.Name + "  " + fmt.Sprintf(x.word("editor.unit.hover"), v.HP, v.MaxHP)
 		} else {
-			r.Lines = append(r.Lines, ui.InspectionLine{Text: x.inspectionUTF8(fmt.Sprintf(x.word("editor.unit.unavailable"), x.inLanguage(sheetErr))), Role: "warning"})
+			r.Lines = append(r.Lines, ui.InspectionLine{Text: fmt.Sprintf(x.word("editor.unit.unavailable"), x.inLanguage(sheetErr)), Role: "warning"})
 		}
 		entities = append(entities, e)
 		add(r)
@@ -538,7 +544,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		return fmt.Sprintf("class %d", b), []string{fmt.Sprintf("Overlay byte: %d", b)}
 	}
 	if row := rowFor(model); row.sceneryLabel != "" {
-		label, detail := x.inspectionUTF8(x.word(row.sceneryLabel)), x.inspectionUTF8(x.word(row.sceneryDetail))
+		label, detail := x.word(row.sceneryLabel), x.word(row.sceneryDetail)
 		sceneryText = func(byte) (string, []string) { return label, []string{detail} }
 	}
 	for i, b := range m.Overlay {
@@ -569,13 +575,13 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		add(x.inspectionEnchantment(i, e, m, spellSetSizes[ui.RecordRef{Kind: ui.KindEnchantment, Index: i}], castViewOf(model)))
 	}
 	for i, g := range m.Groups {
-		name := x.inspectionUTF8(model.TextField(alm.PlayerNameText).Decode([]byte(g.Name)))
+		name := model.TextField(alm.PlayerNameText).Decode([]byte(g.Name))
 		add(inspectionPlayer(model, i, name))
 	}
 	script, scriptErr := m.Script()
 	if scriptErr == nil {
 		limits := model.Profile()
-		inspectScript(d, m, script, limits, x.inspectionUTF8, model.TextField(alm.PlayerNameText))
+		inspectScript(d, m, script, limits, plainText, model.TextField(alm.PlayerNameText))
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels = liveLabels(script, limits, labels)
 		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row, heroes)
@@ -630,7 +636,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf("Unresolved enchantment grammar: %d authored records", m.TileMarkers.Count))
 		}
 		if section == 0 {
-			r.Details = append(r.Details, x.inspectionUTF8(model.TextField(alm.MapNameText).Decode([]byte(m.Name))), x.inspectionUTF8(m.Description), fmt.Sprintf("Metadata: %+v", m.Meta))
+			r.Details = append(r.Details, model.TextField(alm.MapNameText).Decode([]byte(m.Name)), m.Description, fmt.Sprintf("Metadata: %+v", m.Meta))
 		}
 		add(r)
 	}
@@ -655,4 +661,52 @@ func joinInspectionWarning(a, b string) string {
 		return b
 	}
 	return a + "; " + b
+}
+
+// plainText is the identity encoder: the editor hands ui UTF-8 and the face
+// converts it once, so the encoder parameters of the label builders get this.
+func plainText(s string) string { return s }
+
+// fontUTF8 is s, text the install stores in the font's code page, as UTF-8.
+// The editor hands ui UTF-8 only, so install text is decoded where it enters.
+func (x *MapInspector) fontUTF8(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool { return r >= 0x80 }) {
+		return s
+	}
+	return installText(nil, editorFontSource.holding([]byte(s)), x.pageCode()).text()
+}
+
+// editorWords is w with every install string decoded to UTF-8: the unit card
+// the editor draws through its face reads its names and labels from them.
+func (x *MapInspector) editorWords(w ui.Words) ui.Words {
+	var walk func(v reflect.Value)
+	walk = func(v reflect.Value) {
+		switch v.Kind() {
+		case reflect.String:
+			if v.CanSet() {
+				v.SetString(x.fontUTF8(v.String()))
+			}
+		case reflect.Slice:
+			if v.CanSet() && !v.IsNil() {
+				copied := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+				reflect.Copy(copied, v)
+				v.Set(copied)
+				for i := 0; i < v.Len(); i++ {
+					walk(v.Index(i))
+				}
+			}
+		case reflect.Array:
+			for i := 0; i < v.Len(); i++ {
+				walk(v.Index(i))
+			}
+		case reflect.Struct:
+			for i := 0; i < v.NumField(); i++ {
+				if v.Field(i).CanSet() {
+					walk(v.Field(i))
+				}
+			}
+		}
+	}
+	walk(reflect.ValueOf(&w).Elem())
+	return w
 }

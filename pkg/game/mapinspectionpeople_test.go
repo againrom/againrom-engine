@@ -85,7 +85,7 @@ func TestEditorIdentityPeopleGroupByRoleAndDrawnClass(t *testing.T) {
 			s := peopleIdentityEditor(t, lang)
 			x := s.inspector
 			step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
-			people := x.inspectionUTF8(x.word("editor.unit.groups.people"))
+			people := plainText(x.word("editor.unit.groups.people"))
 			var got []ui.InspectionChoiceGroup
 			for _, g := range step.Groups {
 				if g.Block == people {
@@ -96,7 +96,7 @@ func TestEditorIdentityPeopleGroupByRoleAndDrawnClass(t *testing.T) {
 				t.Fatalf("people block has %d groups %+v, want %d", len(got), got, len(want))
 			}
 			for i, g := range got {
-				if g.Head != x.inspectionUTF8(heads[lang][i]) || !slices.Equal(g.Values, want[i]) {
+				if g.Head != plainText(heads[lang][i]) || !slices.Equal(g.Values, want[i]) {
 					t.Errorf("group %d = %q %v, want %q %v", i, g.Head, g.Values, heads[lang][i], want[i])
 				}
 			}

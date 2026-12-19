@@ -42,10 +42,7 @@ func TestReleaseMapEditorWorkspaceRoutesAndTexts(t *testing.T) {
 	if got := e.Document().SourceBytes[meta+0x30 : meta+0x36]; !bytes.Equal(got, []byte{0xca, 0xe0, 0xf0, 0xf2, 0xe0, 0}) {
 		t.Fatalf("map name bytes %x", got)
 	}
-	fontName := string([]byte{0xca, 0xe0, 0xf0, 0xf2, 0xe0})
-	if x.font.Selector == 1 {
-		fontName = string([]byte{0x8a, 0xa0, 0xe0, 0xe2, 0xa0})
-	}
+	fontName := "Карта" // the face encodes it once; the document holds UTF-8
 	shown := false
 	for _, r := range e.Document().Records {
 		if r.Section == 0 {
@@ -55,7 +52,7 @@ func TestReleaseMapEditorWorkspaceRoutesAndTexts(t *testing.T) {
 		}
 	}
 	if !shown {
-		t.Fatal("map name did not cross the installed-font boundary exactly once")
+		t.Fatal("map name did not reach the document as UTF-8")
 	}
 	pages := map[string]string{"title.txt": "Карта", "briefing.txt": "Задание\nПродолжение", "briefmap.txt": "Дорога\nДом", "event01.txt": "<part=1>\nПривет\nВторая строка", "tips01.txt": "Совет\nДальше", "event100.txt": "<part=1>\nСотое сообщение", "tips100.txt": "Сотый совет"}
 	for _, name := range []string{"title.txt", "briefing.txt", "briefmap.txt", "event01.txt", "tips01.txt", "event100.txt", "tips100.txt"} {

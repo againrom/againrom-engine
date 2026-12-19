@@ -171,7 +171,7 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	// above the grid under its name.
 	grid, _ = terrainField(s, terrainGridKey)
 	last := grid.Choices[len(grid.Choices)-1]
-	if f, ok := terrainField(s, "13.name"); !ok || f.Group != "Ледник" || last.Value != 13 || last.Label != s.inspector.inspectionUTF8("Ледник") || grid.Value != 13 ||
+	if f, ok := terrainField(s, "13.name"); !ok || f.Group != "Ледник" || last.Value != 13 || last.Label != plainText("Ледник") || grid.Value != 13 ||
 		grid.Icons[13] == nil || len(grid.Variations[13]) != 6 || len(grid.Choices) != len(mapedit.Palette)+1 {
 		t.Fatalf("the ground's cell %+v of %d, %d variations, name %+v", last, len(grid.Choices), len(grid.Variations[13]), f)
 	}

@@ -27,7 +27,7 @@ func TestEditorNativeChoiceWordsUseFontBytesInBothLanguages(t *testing.T) {
 					t.Fatal("missing choice", key, choice)
 				}
 				want, _ := textinput.EncodeText(latinForm(words.For(lang).Text(word)), 0, textinput.Substitute)
-				if f.Choices[choice].Label != want {
+				if s.inspector.faceEncode(f.Choices[choice].Label) != want {
 					t.Fatalf("%s choice %d is not font-encoded: %q != %q", key, choice, f.Choices[choice].Label, want)
 				}
 			}
@@ -53,7 +53,7 @@ func TestEditorNativeChoiceWordsUseFontBytesInBothLanguages(t *testing.T) {
 			// map maker's language.
 			plain := map[string]string{"en": "No recipe (plain item)", "ru": "Без рецепта (простой предмет)"}[lang]
 			want, _ := textinput.EncodeText(latinForm(plain), 0, textinput.Substitute)
-			if c := recipeChoices(s, fieldChoiceAsk{key: "recipe"}); len(c) == 0 || c[0].Label != want {
+			if c := recipeChoices(s, fieldChoiceAsk{key: "recipe"}); len(c) == 0 || s.inspector.faceEncode(c[0].Label) != want {
 				t.Fatalf("recipe choices %v, want %q first", c, plain)
 			}
 		})
@@ -71,7 +71,7 @@ func TestEditorRecipeChoicesKeepCatalogNamesAndUnknownSpellNumbers(t *testing.T)
 			s, _, recipe := sackRecipeMap(t, tc.lang, false)
 			x := s.inspector
 			x.font = &text.Font{Selector: tc.selector}
-			x.recordOptions = map[string][]ui.InspectionChoice{"spell": {{Value: 5, Label: "5: " + x.inspectionUTF8(tc.name)}}}
+			x.recordOptions = map[string][]ui.InspectionChoice{"spell": {{Value: 5, Label: "5: " + plainText(tc.name)}}}
 			for _, spell := range []int64{5, 29} {
 				if err := s.model.SetField(mapedit.KindEnchantment, recipe, "spell", spell); err != nil {
 					t.Fatal(err)
@@ -85,7 +85,7 @@ func TestEditorRecipeChoicesKeepCatalogNamesAndUnknownSpellNumbers(t *testing.T)
 					if c.Value != int64(recipe+1) && c.Value != -int64(recipe+1)-1 {
 						continue
 					}
-					if !strings.Contains(c.Label, x.inspectionUTF8(want)) || strings.Contains(c.Label, "?") || strings.Contains(c.Label, fmt.Sprintf("spell%d", spell)) {
+					if !strings.Contains(c.Label, plainText(want)) || strings.Contains(c.Label, "?") || strings.Contains(c.Label, fmt.Sprintf("spell%d", spell)) {
 						t.Errorf("spell %d recipe choice %d: %q, want intact %q", spell, c.Value, c.Label, want)
 					}
 					found++

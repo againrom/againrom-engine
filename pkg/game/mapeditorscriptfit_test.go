@@ -84,7 +84,7 @@ func TestScriptsPopupButtonsFitTheirCaptions(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s %s: button %q has no rectangle", c.name, what, w(id))
 				}
-				if adv := x.font.Advance(x.inspectionUTF8(w(id))); adv > r.Dx() {
+				if adv := x.font.Advance(x.faceEncode(w(id))); adv > r.Dx() {
 					t.Errorf("%s %s: %q is %d px wide in a %d px button", c.name, what, w(id), adv, r.Dx())
 				}
 				if !r.In(popup) {

@@ -20,16 +20,17 @@ func TestEditorIdentityTabAndRowNames(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			s := peopleIdentityEditor(t, lang)
 			x := s.inspector
+			_ = x
 			step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
-			creatures := x.inspectionUTF8(names[lang][0])
-			people := x.inspectionUTF8(names[lang][1])
+			creatures := plainText(names[lang][0])
+			people := plainText(names[lang][1])
 			if !slices.ContainsFunc(step.Groups, func(g ui.InspectionChoiceGroup) bool { return g.Block == creatures }) {
 				t.Errorf("no tab named %q", names[lang][0])
 			}
 			if !slices.ContainsFunc(step.Groups, func(g ui.InspectionChoiceGroup) bool { return g.Block == people }) {
 				t.Errorf("no tab named %q", names[lang][1])
 			}
-			if len(step.Groups) == 0 || step.Groups[0].Block != creatures || step.Groups[0].Head != x.inspectionUTF8(names[lang][2]) {
+			if len(step.Groups) == 0 || step.Groups[0].Block != creatures || step.Groups[0].Head != plainText(names[lang][2]) {
 				t.Errorf("first row is not %q under %q", names[lang][2], names[lang][0])
 			}
 		})
@@ -42,11 +43,12 @@ func TestEditorIdentityTabAndRowNames(t *testing.T) {
 func TestEditorIdentityHumansRowHoldsOneCellPerSpriteType(t *testing.T) {
 	s := peopleIdentityEditor(t, "en")
 	x := s.inspector
+	_ = x
 	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
-	creatures := x.inspectionUTF8("Humans and Creatures")
+	creatures := plainText("Humans and Creatures")
 	var humans []int64
 	for _, g := range step.Groups {
-		if g.Block == creatures && g.Head == x.inspectionUTF8("Humans") {
+		if g.Block == creatures && g.Head == plainText("Humans") {
 			humans = g.Values
 			break
 		}
@@ -77,7 +79,7 @@ func TestEditorIdentityNamedTabKeepsEveryGroup(t *testing.T) {
 			s := peopleIdentityEditor(t, lang)
 			x := s.inspector
 			step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
-			people := x.inspectionUTF8(x.word("editor.unit.groups.people"))
+			people := plainText(x.word("editor.unit.groups.people"))
 			var got []ui.InspectionChoiceGroup
 			for _, g := range step.Groups {
 				if g.Block == people {
@@ -88,7 +90,7 @@ func TestEditorIdentityNamedTabKeepsEveryGroup(t *testing.T) {
 				t.Fatalf("named tab has %d groups, want %d", len(got), len(want))
 			}
 			for i, g := range got {
-				if g.Head != x.inspectionUTF8(heads[lang][i]) || !slices.Equal(g.Values, want[i]) {
+				if g.Head != plainText(heads[lang][i]) || !slices.Equal(g.Values, want[i]) {
 					t.Errorf("group %d = %q %v, want %q %v", i, g.Head, g.Values, heads[lang][i], want[i])
 				}
 			}

@@ -44,10 +44,10 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 			groups[u.GroupID]++
 		}
 	}
-	add(mapload.ScriptGroup, scriptprofile.PartyHeroesGroup, -1, x.inspectionUTF8(x.word("editor.param.heroesgroup")), "", 0)
+	add(mapload.ScriptGroup, scriptprofile.PartyHeroesGroup, -1, x.word("editor.param.heroesgroup"), "", 0)
 	for _, r := range d.Records {
 		if n := uint32(r.Index + 1); r.Kind == ui.KindPlayer && n < limits.Players {
-			add(mapload.ScriptGroup, scriptprofile.PlayerGroupValue(n), -1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.playergroup")), r.Label), "", 0)
+			add(mapload.ScriptGroup, scriptprofile.PlayerGroupValue(n), -1, fmt.Sprintf(x.word("editor.param.playergroup"), r.Label), "", 0)
 		}
 	}
 	held := map[uint32][]int{}
@@ -58,9 +58,9 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 	}
 	for _, g := range order {
-		name := fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.groupchoice")), g, groups[g])
+		name := fmt.Sprintf(x.word("editor.param.groupchoice"), g, groups[g])
 		if shared[g] {
-			name += x.inspectionUTF8(x.word("editor.param.groupshared"))
+			name += x.word("editor.param.groupshared")
 		}
 		add(mapload.ScriptGroup, g, -1, name, "", groups[g])
 		out[mapload.ScriptGroup][len(out[mapload.ScriptGroup])-1].Held = held[g]
@@ -79,10 +79,10 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		case ui.KindStructure:
 			id := uint32(m.Objects[r.Index].Field12)
 			if id > 0 && counts[r.Kind][id] == 1 {
-				add(mapload.ScriptStructure, id, i, r.Label, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.structurechoice")), id, r.Label), 0)
+				add(mapload.ScriptStructure, id, i, r.Label, fmt.Sprintf(x.word("editor.param.structurechoice"), id, r.Label), 0)
 			}
 		case ui.KindPlayer:
-			add(mapload.ScriptPlayer, uint32(r.Index+1), i, r.Label, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.playerchoice")), r.Label), 0)
+			add(mapload.ScriptPlayer, uint32(r.Index+1), i, r.Label, fmt.Sprintf(x.word("editor.param.playerchoice"), r.Label), 0)
 		}
 	}
 	for id := uint32(10001); id <= 11000; id++ {
@@ -123,19 +123,19 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		selector uint32
 		word     string
 	}{{selector: 6, word: "editor.param.property.health"}, {selector: 15, word: "editor.param.property.defence"}, {selector: 16, word: "editor.param.property.absorption"}} { // TRIG-PROPERTY-036
-		add(ui.ScriptPropertyParameter, p.selector, -1, x.inspectionUTF8(x.word(p.word)), "", 0)
+		add(ui.ScriptPropertyParameter, p.selector, -1, x.word(p.word), "", 0)
 	}
 	if x.mod != nil {
 		for _, g := range x.modGlobalList(w) {
-			add(ui.ScriptGlobalParameter, uint32(g.ID), -1, x.inspectionUTF8(g.Name), "", 0)
+			add(ui.ScriptGlobalParameter, uint32(g.ID), -1, g.Name, "", 0)
 		}
-		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.inspectionUTF8(x.word("editor.param.newglobal")), NewChoice: ui.NewGlobalChoice})
+		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.word("editor.param.newglobal"), NewChoice: ui.NewGlobalChoice})
 	}
 	// The change-doll action offers the mod's dolls, then the unit's own doll.
 	for _, r := range x.modDollList(w) {
-		add(ui.ScriptDollParameter, uint32(mod.DollValue(r.Figure, r.Face)), -1, x.inspectionUTF8(dollName(r)), "", 0)
+		add(ui.ScriptDollParameter, uint32(mod.DollValue(r.Figure, r.Face)), -1, dollName(r), "", 0)
 	}
-	add(ui.ScriptDollParameter, 0, -1, x.inspectionUTF8(x.word("editor.param.dollreset")), "", 0)
+	add(ui.ScriptDollParameter, 0, -1, x.word("editor.param.dollreset"), "", 0)
 	registers := map[uint32]bool{}
 	for _, nodes := range [][]ui.InspectionScriptNode{d.Script.Actions, d.Script.Conditions} {
 		for _, n := range nodes {
@@ -154,14 +154,14 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	}
 	slices.Sort(vars)
 	for i, r := range vars {
-		name := x.inspectionUTF8(fmt.Sprintf(x.word("editor.scripts.variable"), r))
+		name := fmt.Sprintf(x.word("editor.scripts.variable"), r)
 		if uint64(r) < uint64(len(sc.Conditions)) {
 			if label := presetVariableLabel(sc.Conditions[r]); label != "" {
-				name = x.inspectionUTF8(label)
+				name = label
 			}
 		}
 		if label, ok := d.Script.Labels[r]; ok {
-			name = x.inspectionUTF8(label)
+			name = label
 		}
 		add(ui.ScriptVariableParameter, r, -2-i, name, "", 0)
 	}
@@ -175,13 +175,13 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	fresh := false
 	for r := uint32(99); r < 100 && !fresh; r-- {
 		if !registers[r] && r != uint32(limits.TickRegister) && (sc.Extended || uint64(r) >= uint64(len(sc.Conditions))) {
-			add(ui.ScriptVariableParameter, r, -1, x.inspectionUTF8(x.word("editor.param.newvariable")), "", 0)
+			add(ui.ScriptVariableParameter, r, -1, x.word("editor.param.newvariable"), "", 0)
 			fresh = true
 		}
 	}
 	for r := uint32(100); r < scriptprofile.ExtendedVariables && !fresh; r++ {
 		if !registers[r] {
-			add(ui.ScriptVariableParameter, r, -1, x.inspectionUTF8(x.word("editor.param.newvariable")), "", 0)
+			add(ui.ScriptVariableParameter, r, -1, x.word("editor.param.newvariable"), "", 0)
 			fresh = true
 		}
 	}

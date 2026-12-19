@@ -57,7 +57,7 @@ func TestInspectionEquipmentPreviewTipNames(t *testing.T) {
 				t.Fatal(err)
 			}
 			meaning := fields[fieldIndex(t, fields, "wear1")].Meaning
-			drawn, ok := DecodeInstallTextFile([]byte(x.inspectionUTF8(meaning)), tc.selector)
+			drawn, ok := DecodeInstallTextFile([]byte(x.faceEncode(meaning)), tc.selector)
 			if !ok || bytes.ContainsRune(drawn, '?') || !bytes.Contains(drawn, []byte(tc.sword)) ||
 				!bytes.Contains(drawn, []byte(tc.mace)) || !bytes.Contains(drawn, []byte(tc.potion)) {
 				t.Fatalf("weapon tip displays %q, want %q, %q and %q", drawn, tc.sword, tc.mace, tc.potion)

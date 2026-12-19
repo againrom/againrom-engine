@@ -111,7 +111,7 @@ func TestPalettesListTheOtherGamesClassesAndTheMainPageChecksItsFolder(t *testin
 	}
 	note := pageField(t, s, "package", secondGameKey+".info")
 	added := fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), 1, 1)
-	if note.Note != ui.NoteInfo || len(note.Lines) != 1 || note.Lines[0].Text != x.inspectionUTF8(added) {
+	if note.Note != ui.NoteInfo || len(note.Lines) != 1 || note.Lines[0].Text != plainText(added) {
 		t.Fatalf("the Сведения line %+v, want %q", note, added)
 	}
 	_, err := s.SetWorkspaceField("package", secondGameKey, t.TempDir())
@@ -127,7 +127,7 @@ func TestPalettesListTheOtherGamesClassesAndTheMainPageChecksItsFolder(t *testin
 	}
 
 	other := otherStructureValue(otherStructureID)
-	head := x.inspectionUTF8(x.word("editor.structures.othergame"))
+	head := plainText(x.word("editor.structures.othergame"))
 	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindStructure}, "kind")
 	if len(step.Groups) != 2 || step.Groups[0].Head != "" || step.Groups[1].Head != head ||
 		!slices.Equal(step.Groups[0].Values, []int64{1}) || !slices.Equal(step.Groups[1].Values, []int64{other}) {

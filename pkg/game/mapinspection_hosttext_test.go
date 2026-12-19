@@ -11,14 +11,14 @@ import (
 func TestInspectionHostTextFoldsEditorGlyphs(t *testing.T) {
 	x := &MapInspector{font: &text.Font{Selector: 1}}
 	want := EncodeInstallText(`"Елка" еще`, 1)
-	if got := x.inspectionUTF8("«Ёлка» ещё"); got != want || want == "" {
+	if got := x.faceEncode("«Ёлка» ещё"); got != want || want == "" {
 		t.Errorf("host text = % x, want % x", got, want)
 	}
-	if got := x.inspectionUTF8("“x” ° №"); got != `"x" ? ?` {
+	if got := x.faceEncode("“x” ° №"); got != `"x" ? ?` {
 		t.Errorf("host text = %q", got)
 	}
 	en := &MapInspector{font: &text.Font{Selector: 0}}
-	if got, want := en.inspectionUTF8("«a"), "\xaba"; got != want {
+	if got, want := en.faceEncode("«a"), "\xaba"; got != want {
 		t.Errorf("selector 0 host text = % x, want % x", got, want)
 	}
 }

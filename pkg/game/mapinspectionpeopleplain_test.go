@@ -71,7 +71,7 @@ func TestEditorPlainUnitWindowOffersTheMercenaryLevel(t *testing.T) {
 	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindUnit}, "identity")
 	var labels []string
 	for _, g := range step.Groups {
-		if g.Head == x.inspectionUTF8(x.word("editor.unit.groups.mercenaries")) {
+		if g.Head == plainText(x.word("editor.unit.groups.mercenaries")) {
 			for _, v := range g.Values {
 				i := slices.IndexFunc(step.Choices, func(c ui.InspectionChoice) bool { return c.Value == v })
 				labels = append(labels, step.Choices[i].Label)

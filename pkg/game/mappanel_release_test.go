@@ -171,9 +171,9 @@ func TestReleaseMapPanelLinesOfInstalledMaps(t *testing.T) {
 	x := installedInspector(t)
 	w := func(id string, a ...any) string {
 		if len(a) == 0 {
-			return x.inspectionUTF8(x.word(id))
+			return plainText(x.word(id))
 		}
-		return x.inspectionUTF8(fmt.Sprintf(x.word(id), a...))
+		return plainText(fmt.Sprintf(x.word(id), a...))
 	}
 	line := func(label, value string) string {
 		return strings.Join(strings.Fields(w(label)+" "+value), " ")
@@ -344,7 +344,7 @@ func TestReleaseMapPanelFrames(t *testing.T) {
 	_ = w.Key("escape")
 	c := &editorClicker{t: t, now: time.Unix(1, 0)}
 	n := slices.IndexFunc(e.PanelLines(), func(l string) bool {
-		return strings.HasPrefix(l, x.inspectionUTF8(x.word("editor.panel.mode"))+" ")
+		return strings.HasPrefix(l, plainText(x.word("editor.panel.mode"))+" ")
 	})
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPanelRow, N: n})
 	c.click(e, r, ok, "the Mode line")

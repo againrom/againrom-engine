@@ -63,7 +63,7 @@ func TestBrushObjectsFollowTheRow(t *testing.T) {
 	x := secondTestInspector(t)
 	x.objectRows = rows
 	second := &mapInspectionEdits{inspector: x, model: m}
-	name := x.inspectionUTF8(x.word("editor.second.scenery"))
+	name := plainText(x.word("editor.second.scenery"))
 	got := second.BrushObjects()
 	if len(got) != 2 || got[0].Code != 0 || got[0].Name != "" || got[1].Code == 0 || got[1].Name != name {
 		t.Errorf("second game brush rows %+v, want the clear row and %q", got, name)

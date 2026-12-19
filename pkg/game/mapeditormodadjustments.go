@@ -42,7 +42,7 @@ func (s *mapInspectionEdits) adjustmentCharacter(key string) string {
 	}
 	for _, c := range s.modCharacters() {
 		if c.Key == key && c.Name != "" {
-			return x.inspectionUTF8(c.Name)
+			return c.Name
 		}
 	}
 	return key

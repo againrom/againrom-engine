@@ -32,7 +32,7 @@ func heroLabelInspector(t *testing.T, p base.Profile, sel int) *MapInspector {
 		archives: &Archives{Containers: fsys, Base: base.Match{Profile: p}},
 		table: &mapload.Table{NPCCatalog: &data.NPCCatalog{Entries: []data.NPCEntry{
 			{ID: 21, Section: "npc21"}, {ID: 25, Section: "npc25", Name: "Oracle"}, {ID: 26, Section: "npc26", Name: "Gatekeeper"}}}}}
-	trigChoiceBytes = x.inspectionUTF8
+	trigChoiceBytes = plainText
 	return x
 }
 
@@ -98,8 +98,8 @@ func TestHeroLabelsNameTheSpeakerRoleOnAFirstGameMap(t *testing.T) {
 				for _, target := range targets {
 					if target.Value == value {
 						found = true
-						if target.Name != x.inspectionUTF8(want) {
-							t.Errorf("unit choice %d reads %q, want %q", value, target.Name, x.inspectionUTF8(want))
+						if target.Name != plainText(want) {
+							t.Errorf("unit choice %d reads %q, want %q", value, target.Name, plainText(want))
 						}
 					}
 				}

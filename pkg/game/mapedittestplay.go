@@ -822,7 +822,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 		}
 		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
 		card := guestCard(x.table, p.Mage, in.guestKits(g, town, ref))
-		card.Name, card.Key, card.Portrait = x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
+		card.Name, card.Key, card.Portrait = x.messageUTF8([]byte(p.Name)), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
 		for n, v := range mod.GuestGears {
 			for i, r := range mod.GuestRows {
 				if len(r.Values) > 0 && card.Picks[i]&(1<<(n+1)) != 0 {

@@ -49,7 +49,7 @@ func (x *MapInspector) tiersOf(u alm.Unit) []unitTier {
 			continue
 		}
 		seen[r.Index] = true
-		out = append(out, unitTier{Face: uint16(k), Index: r.Index, Name: x.table.Units.EntryName(r.Index)})
+		out = append(out, unitTier{Face: uint16(k), Index: r.Index, Name: x.fontUTF8(x.table.Units.EntryName(r.Index))})
 	}
 	if c := x.tiers; c != nil {
 		if c.byKey == nil {

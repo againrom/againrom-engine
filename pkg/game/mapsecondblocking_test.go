@@ -28,7 +28,7 @@ func TestSecondMapBlockingBrushAndRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := d.Edits.(*mapInspectionEdits)
-	name := x.inspectionUTF8(x.word("editor.second.scenery"))
+	name := plainText(x.word("editor.second.scenery"))
 	rows := host.BrushObjects()
 	if len(rows) != 2 || rows[0].Code != 0 || rows[1].Code == 0 || rows[1].Name != name || strings.ContainsAny(name, "0123456789") {
 		t.Fatalf("the object rows are %+v, want the clear row and %q", rows, name)
@@ -36,7 +36,7 @@ func TestSecondMapBlockingBrushAndRecord(t *testing.T) {
 	if host.BrushObjectIcon(rows[1].Code) != nil {
 		t.Fatal("the blocking row shows an object class picture")
 	}
-	detail := x.inspectionUTF8(x.word("editor.second.scenery.detail"))
+	detail := plainText(x.word("editor.second.scenery.detail"))
 	if r := recordByKind(t, d, ui.KindScenery, held); r.Label != name || !slices.Equal(r.Details, []string{detail}) {
 		t.Fatalf("the type-3 record reads %q %q", r.Label, r.Details)
 	}

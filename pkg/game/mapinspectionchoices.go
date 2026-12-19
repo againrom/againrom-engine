@@ -272,8 +272,8 @@ func recipeItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 	}
 	var out []ui.InspectionChoice
 	for i, item := range loot.Records[a.index].Elements {
-		name := mapload.ItemDisplayName(s.inspector.table, mapload.ItemSubject{Code: data.ItemCode(item.ItemCode()), Form: mapload.ItemNameEditorList})
-		place := s.inspector.inspectionUTF8(fmt.Sprintf(s.inspector.word("editor.plain.item"), i+1))
+		name := s.inspector.fontUTF8(mapload.ItemDisplayName(s.inspector.table, mapload.ItemSubject{Code: data.ItemCode(item.ItemCode()), Form: mapload.ItemNameEditorList}))
+		place := fmt.Sprintf(s.inspector.word("editor.plain.item"), i+1)
 		out = append(out, encodedChoice(int64(i+1), place+": "+name))
 	}
 	return out
@@ -287,10 +287,7 @@ func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 		return "", nil
 	}
 	subject := editorItemSubject(x.table, uint16(code))
-	name := mapload.ItemDisplayName(x.table, subject)
-	if subject.Rows != nil {
-		name = x.inspectionUTF8(name)
-	}
+	name := x.fontUTF8(mapload.ItemDisplayName(x.table, subject))
 	var src entrySource
 	if art := x.archives.artSource(); art != nil {
 		src = art
@@ -318,14 +315,14 @@ func recipeChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoic
 	for i, recipe := range m.Enchantments {
 		if recipe.X == 0 && recipe.Y == 0 {
 			id := int64(uint16(recipe.SpellRaw))
-			spell := fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.spellnumber")), id)
+			spell := fmt.Sprintf(x.word("editor.inventory.spellnumber"), id)
 			for _, c := range spells {
 				if c.Value == id {
 					spell = strings.TrimPrefix(c.Label, fmt.Sprintf("%d: ", id))
 					break
 				}
 			}
-			out = append(out, encodedChoice(int64(i+1), fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipe")), i+1, spell, len(recipe.Elements))))
+			out = append(out, encodedChoice(int64(i+1), fmt.Sprintf(x.word("editor.inventory.recipe"), i+1, spell, len(recipe.Elements))))
 		}
 	}
 	return out
@@ -344,7 +341,7 @@ func stockRecipeChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspection
 	x := s.inspector
 	out := []ui.InspectionChoice{shared[0], x.wordChoice(-1, "editor.equipment.newrecipe")}
 	for _, c := range shared[1:] {
-		out = append(out, encodedChoice(-c.Value-1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipecopy")), c.Label)))
+		out = append(out, encodedChoice(-c.Value-1, fmt.Sprintf(x.word("editor.inventory.recipecopy"), c.Label)))
 	}
 	return append(out, shared[1:]...)
 }
@@ -393,7 +390,7 @@ func (s *mapInspectionEdits) withSecondItemChoice(rows []ui.InspectionChoice, co
 			return rows
 		}
 	}
-	name := mapload.ItemDisplayName(x.table, subject)
+	name := x.fontUTF8(mapload.ItemDisplayName(x.table, subject))
 	return append(rows, x.textChoice(int64(code), fmt.Sprintf("%d: %s", code, name)))
 }
 
@@ -438,16 +435,13 @@ func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Col
 			}
 			c := pick(x.table)
 			for i := 1; c != nil && i < c.Len(); i++ {
-				name := c.EntryName(i)
+				name := x.fontUTF8(c.EntryName(i))
 				if skipUnnamed && name == "" {
 					continue
 				}
 				sid, ok := serverID(c.EntryParams(i))
 				if !ok {
 					continue
-				}
-				if encode {
-					name = x.inspectionUTF8(name)
 				}
 				emit(int64(uint32(sid)), name)
 			}
@@ -499,7 +493,7 @@ var secondChoiceCatalogs = editorChoiceCatalogs{
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			for row := 1; x.table != nil && x.table.Buildings != nil && row < x.table.Buildings.Len(); row++ {
 				if _, name, ok := mapload.BuildingName(x.table, uint32(row)); ok && row <= math.MaxUint8 {
-					emit(int64(row), x.inspectionUTF8(name))
+					emit(int64(row), name)
 				}
 			}
 		},
@@ -657,7 +651,7 @@ var recordCatalogRows = []choiceCatalog{
 		}
 		for _, code := range mapload.ShippedItemCodes(x.table) {
 			if code != 0 {
-				emit(int64(code), mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList}))
+				emit(int64(code), x.fontUTF8(mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList})))
 			}
 		}
 		for _, code := range x.modPairCodes() {
@@ -665,7 +659,7 @@ var recordCatalogRows = []choiceCatalog{
 		}
 	}, built: func(x *MapInspector, rows []ui.InspectionChoice) { x.itemGroups = x.itemChoiceGroups(rows) }},
 	{cache: "spell", rows: func(x *MapInspector, emit func(int64, string)) {
-		emit(0, x.inspectionUTF8(x.word("editor.param.nospell")))
+		emit(0, x.word("editor.param.nospell"))
 		var names *TextTable
 		if x.archives != nil {
 			names = LoadTextTable(x.archives.Containers, SpellNamesTextPath, InstallTextCode(x.archives.Containers, x.archives.Game().Edition()))
@@ -682,7 +676,7 @@ var recordCatalogRows = []choiceCatalog{
 					continue
 				}
 			}
-			emit(int64(i), name)
+			emit(int64(i), x.fontUTF8(name))
 		}
 	}},
 	magicCatalog("effect", false),
@@ -709,7 +703,7 @@ func magicCatalog(cache string, head bool) choiceCatalog {
 				nameID = 49
 			}
 			if nameID < x.table.Magic.Len() {
-				emit(int64(id), x.table.Magic.EntryName(nameID))
+				emit(int64(id), x.fontUTF8(x.table.Magic.EntryName(nameID)))
 			}
 		}
 	}}

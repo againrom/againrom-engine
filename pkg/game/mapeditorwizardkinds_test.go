@@ -434,7 +434,7 @@ func TestTriggerWizardAsksToExtendTheMapForAConditionOnTheLastRegister(t *testin
 		book := words.For(c.profile.Language)
 		e.Select(trigRecord(t, e, "Trigger", 0), true)
 		wizPress(t, e, "+action", 0)
-		trigChoose(t, e, wizField(t, e, "a1.item"), x.inspectionUTF8(book.Text("editor.wizard.a.addvar")))
+		trigChoose(t, e, wizField(t, e, "a1.item"), plainText(book.Text("editor.wizard.a.addvar")))
 		wizApply(t, e)
 		sc := wizScript(t, e.Document().SourceBytes)
 		if n := wizNode(t, sc.Actions, sc.Triggers[0].Acts[1]); n.Opcode != 8 || n.Value[0] != 99 {

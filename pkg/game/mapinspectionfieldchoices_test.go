@@ -24,7 +24,7 @@ func referenceFieldChoices(s *mapInspectionEdits, kind string, index int, key st
 		k, _ := editKind(ui.RecordKind(kind))
 		return referenceScriptParameterChoices(s, *script, k, index, key)
 	}
-	return referenceScriptFieldChoices(kind, key, *script, s.inspector.inspectionUTF8)
+	return referenceScriptFieldChoices(kind, key, *script, plainText)
 }
 
 var addDialogAsks = [][2]string{{"Enchantment", "castkind"}, {"Enchantment", "range"}, {"Enchantment", "spell"},
@@ -109,9 +109,9 @@ func referenceSackChoices(s *mapInspectionEdits, index int, key string) ([]ui.In
 		if len(shared) == 0 {
 			return shared, true
 		}
-		out := []ui.InspectionChoice{shared[0], {Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.newrecipe"))}}
+		out := []ui.InspectionChoice{shared[0], {Value: -1, Label: plainText(x.word("editor.equipment.newrecipe"))}}
 		for _, c := range shared[1:] {
-			out = append(out, ui.InspectionChoice{Value: -c.Value - 1, Label: fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipecopy")), c.Label)})
+			out = append(out, ui.InspectionChoice{Value: -c.Value - 1, Label: fmt.Sprintf(plainText(x.word("editor.inventory.recipecopy")), c.Label)})
 		}
 		return append(out, shared[1:]...), true
 	}
@@ -130,7 +130,7 @@ func referenceSackChoices(s *mapInspectionEdits, index int, key string) ([]ui.In
 	if len(rows) == 0 {
 		return rows, true
 	}
-	duplicate := ui.InspectionChoice{Value: -1, Label: x.inspectionUTF8(x.word("editor.inventory.duplicate"))}
+	duplicate := ui.InspectionChoice{Value: -1, Label: plainText(x.word("editor.inventory.duplicate"))}
 	return append([]ui.InspectionChoice{rows[0], duplicate}, rows[1:]...), true
 }
 
@@ -143,7 +143,7 @@ func referenceRecordChoices(s *mapInspectionEdits, kind string, index int, key s
 	if kind == "Enchantment" && key == "castkind" {
 		var out []ui.InspectionChoice
 		for i := 0; i < 4; i++ {
-			out = append(out, ui.InspectionChoice{Value: int64(i), Label: s.inspector.inspectionUTF8(s.inspector.word(castWords[fmt.Sprintf("mode%d", i)].Word))})
+			out = append(out, ui.InspectionChoice{Value: int64(i), Label: plainText(s.inspector.word(castWords[fmt.Sprintf("mode%d", i)].Word))})
 		}
 		return out
 	}
@@ -154,12 +154,12 @@ func referenceRecordChoices(s *mapInspectionEdits, kind string, index int, key s
 		}
 		var out []ui.InspectionChoice
 		for i, p := range m.Groups {
-			out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: fmt.Sprintf("%d: %s", i+1, s.inspector.inspectionUTF8(alm.PlayerNameText.Decode([]byte(p.Name))))})
+			out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: fmt.Sprintf("%d: %s", i+1, plainText(alm.PlayerNameText.Decode([]byte(p.Name))))})
 		}
 		return out
 	}
 	if key == "face" {
-		out := []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.unit.look.inherit"))}}
+		out := []ui.InspectionChoice{{Value: 0, Label: plainText(s.inspector.word("editor.unit.look.inherit"))}}
 		m, err := s.model.Map()
 		if err != nil || index < 0 || index >= len(m.Units) {
 			return out
@@ -192,12 +192,12 @@ func referenceRecordChoices(s *mapInspectionEdits, kind string, index int, key s
 		return append(out, choices...)
 	}
 	if key == "sex" {
-		return []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.unit.look.male"))}, {Value: 1, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.unit.look.female"))}}
+		return []ui.InspectionChoice{{Value: 0, Label: plainText(s.inspector.word("editor.unit.look.male"))}, {Value: 1, Label: plainText(s.inspector.word("editor.unit.look.female"))}}
 	}
 	if key == "facing" && kind == string(ui.KindUnit) {
-		out := []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.unit.facing.random"))}}
+		out := []ui.InspectionChoice{{Value: 0, Label: plainText(s.inspector.word("editor.unit.facing.random"))}}
 		for d := int64(1); d <= alm.FacingDirections; d++ {
-			out = append(out, ui.InspectionChoice{Value: d, Label: s.inspector.inspectionUTF8(s.inspector.word(fmt.Sprintf("editor.unit.facing.%d", d)))})
+			out = append(out, ui.InspectionChoice{Value: d, Label: plainText(s.inspector.word(fmt.Sprintf("editor.unit.facing.%d", d)))})
 		}
 		return out
 	}

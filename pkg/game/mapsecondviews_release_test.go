@@ -31,7 +31,7 @@ func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 			_ = e.Key("passview")
 		}
 		_ = e.Key("passview")
-		if on, _, _ := e.ToolbarState("passview"); !on || !strings.Contains(e.StatusLine(), x.inspectionUTF8(x.word("editor.view.secondpass"))) {
+		if on, _, _ := e.ToolbarState("passview"); !on || !strings.Contains(e.StatusLine(), plainText(x.word("editor.view.secondpass"))) {
 			t.Errorf("%s: the passability view is on %v, status %q", source, on, e.StatusLine())
 		}
 		for i, arm := range d.Passability {

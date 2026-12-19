@@ -31,7 +31,7 @@ func motionWindow(t *testing.T, s *mapInspectionEdits, lang string, plain, treeO
 	}
 	e := ui.NewMapEditor(nil, nil, func(string) (*ui.InspectionDocument, error) { return doc, nil })
 	e.SetWords(words.For(words.Language(lang)))
-	e.SetHostTextEncoder(s.inspector.inspectionUTF8)
+	e.SetHostTextEncoder(s.inspector.faceEncode)
 	e.SetCardFont(viewsCardFont())
 	e.Layout(1920, 1080)
 	view := map[bool]string{true: "plain", false: "technical"}[plain]
@@ -225,7 +225,7 @@ func TestEditorUnitSpeedSightFacingInBothViews(t *testing.T) {
 						}
 					}
 					facing := fields[fieldIndex(t, fields, "facing")]
-					random := s.inspector.inspectionUTF8(s.inspector.word("editor.unit.facing.random"))
+					random := plainText(s.inspector.word("editor.unit.facing.random"))
 					if len(facing.Choices) != 1+alm.FacingDirections || facing.Value != 0 || facing.Choices[0].Label != random {
 						t.Fatalf("facing offers %v at %d", facing.Choices, facing.Value)
 					}

@@ -346,7 +346,7 @@ func TestDialogVariantHeroSpeakerFaceByCell(t *testing.T) {
 	if len(parts) != 2 {
 		t.Fatalf("page 7 reads as %d cells", len(parts))
 	}
-	unknown := s.inspector.inspectionUTF8(variantWord("editor.message.herofaceunknown"))
+	unknown := plainText(variantWord("editor.message.herofaceunknown"))
 	// The cells' heroes as the dialog editor asks for them: the woman's
 	// cell is the woman mage and the woman fighter (bits 0 and 1), the man's
 	// the man mage and the man fighter (bits 2 and 3).

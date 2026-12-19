@@ -169,20 +169,20 @@ func TestReleaseMapInspection1092EveryAuthoredPlacement(t *testing.T) {
 				t.Fatalf("%s missing loot record %d", key, i)
 			}
 			details := strings.Join(rec.Details, "\n")
-			wantOwner := fmt.Sprintf("%s: %d", x.inspectionUTF8(x.word("editor.plain.owner")), owner)
-			wantGold := fmt.Sprintf("%s: %d", x.inspectionUTF8(x.word("editor.plain.gold")), gold)
-			wantItems := fmt.Sprintf("%s: %d", x.inspectionUTF8(x.word("editor.card.items")), n)
+			wantOwner := fmt.Sprintf("%s: %d", plainText(x.word("editor.plain.owner")), owner)
+			wantGold := fmt.Sprintf("%s: %d", plainText(x.word("editor.plain.gold")), gold)
+			wantItems := fmt.Sprintf("%s: %d", plainText(x.word("editor.card.items")), n)
 			if !strings.Contains(details, wantOwner) || !strings.Contains(details, wantGold) || !strings.Contains(details, wantItems) {
 				t.Fatalf("%s loot %d header not inspectable:\n%s", key, i, details)
 			}
 			for k := 0; k < n; k++ {
 				e := b[20+k*10:]
 				code, raw, link := binary.LittleEndian.Uint16(e), binary.LittleEndian.Uint16(e[4:]), binary.LittleEndian.Uint32(e[6:])
-				wantItem := fmt.Sprintf("%s: %d", x.inspectionUTF8(fmt.Sprintf(x.word("editor.plain.item"), k+1)), code)
-				wantRaw := fmt.Sprintf("%s: %d", x.inspectionUTF8(fmt.Sprintf(x.word("editor.plain.dispatch"), k+1)), raw)
-				wantRecipe := x.inspectionUTF8(fmt.Sprintf(x.word("editor.plain.recipe"), k+1)) + ": "
+				wantItem := fmt.Sprintf("%s: %d", plainText(fmt.Sprintf(x.word("editor.plain.item"), k+1)), code)
+				wantRaw := fmt.Sprintf("%s: %d", plainText(fmt.Sprintf(x.word("editor.plain.dispatch"), k+1)), raw)
+				wantRecipe := plainText(fmt.Sprintf(x.word("editor.plain.recipe"), k+1)) + ": "
 				if link == 0 {
-					wantRecipe += x.inspectionUTF8(x.word("editor.inventory.norecipe"))
+					wantRecipe += plainText(x.word("editor.inventory.norecipe"))
 				}
 				if !strings.Contains(details, wantItem) || !strings.Contains(details, wantRaw) || !strings.Contains(details, wantRecipe) || (link > 0 && !strings.Contains(details, fmt.Sprintf("%d", link))) {
 					t.Fatalf("%s loot %d element %d not inspectable:\n%s", key, i, k, details)

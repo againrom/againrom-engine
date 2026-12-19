@@ -6,7 +6,6 @@ import (
 	"testing"
 	"unicode"
 
-	"againrom/pkg/formats/textinput"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -71,17 +70,8 @@ func TestEditorSackRecipeChoicesUseInstalledLanguage(t *testing.T) {
 				if c.Value == 0 || c.Value == -1 {
 					continue
 				}
-				var label strings.Builder
-				latin := false
-				for _, b := range []byte(c.Label) {
-					r, ok := textinput.DecodeByte(b, x.font.Selector)
-					if !ok {
-						t.Fatalf("recipe choice has invalid font byte %#x", b)
-					}
-					label.WriteRune(r)
-					latin = latin || unicode.In(r, unicode.Latin)
-				}
-				text := label.String()
+				text := c.Label
+				latin := strings.IndexFunc(text, func(r rune) bool { return unicode.In(r, unicode.Latin) }) >= 0
 				if ru && latin {
 					t.Errorf("Russian sack recipe contains Latin letters: %q", text)
 				}
@@ -101,7 +91,7 @@ func TestEditorSackRecipeChoicesUseInstalledLanguage(t *testing.T) {
 				spell := int(uint16(m.Enchantments[recipe-1].SpellRaw))
 				if spell > 0 {
 					name, ok := names.At(spell - 1)
-					if !ok || !strings.Contains(c.Label, name) {
+					if !ok || !strings.Contains(c.Label, x.fontUTF8(name)) {
 						t.Errorf("recipe choice does not show installed spell %d's name: %q", spell, text)
 					}
 				}
