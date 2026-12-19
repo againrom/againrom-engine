@@ -98,12 +98,7 @@ func TestReleaseShopDollHitUsesOnlyPaintedFigurePixels(t *testing.T) {
 		if before[slot] == 0 {
 			t.Fatalf("mask pixel %v names empty slot %d", p, slot+1)
 		}
-		if err := app.HeadlessPointer("press", p.X, p.Y); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessPointer("release", p.X, p.Y); err != nil {
-			t.Fatal(err)
-		}
+		missionDollDoubleClick(t, app, p.X, p.Y)
 		after := *s.shopWornSlots(s.shopMemberIndex())
 		want := before
 		want[slot] = 0
@@ -122,12 +117,7 @@ func TestReleaseShopDollHitUsesOnlyPaintedFigurePixels(t *testing.T) {
 		if before[slot] == 0 {
 			t.Fatalf("former name-row point %v names empty slot %d", p, slot+1)
 		}
-		if err := app.HeadlessPointer("press", p.X, p.Y); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessPointer("release", p.X, p.Y); err != nil {
-			t.Fatal(err)
-		}
+		missionDollDoubleClick(t, app, p.X, p.Y)
 		after := *s.shopWornSlots(s.shopMemberIndex())
 		if after[slot] != 0 {
 			t.Fatalf("App did not route former name-row point %v to occupied slot %d: before=%v after=%v", p, slot+1, before, after)

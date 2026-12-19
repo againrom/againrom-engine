@@ -112,7 +112,7 @@ func TestReleaseShopBuyAndSellTotalsDrawBelowCaptions(t *testing.T) {
 			break
 		}
 	}
-	point("doll", 1, "press", "release")
+	point("doll", 1, "press", "release", "press", "release")
 	for i, cell := range s.ShopScreen().Pack {
 		if cell.Occupied() && cell.Price > 0 {
 			point("pack", i, "press", "release")

@@ -9,7 +9,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// An item taken off the shown character by a tap and dragged back over each of
+// An item taken off the shown character by a double click and dragged back over each of
 // the pane's six rectangles is worn again, while the pane shows the figure and
 // while it shows the statistics card, and the release presses no rectangle: the
 // picker keeps its member and the pane its mode and its book. An item picked up
@@ -106,9 +106,9 @@ func TestReleaseShopItemReleasedOnEachPaneRectangleIsWorn(t *testing.T) {
 		if worn()[slot-1] == 0 {
 			return
 		}
-		edges(dollAt(), "press", "release")
+		edges(dollAt(), "press", "release", "press", "release")
 		if worn()[slot-1] != 0 || carried(code) == 0 {
-			t.Fatalf("%s: a tap on slot %d left %#x worn and %d carried, want it carried", label, slot, worn()[slot-1], carried(code))
+			t.Fatalf("%s: a double click on slot %d left %#x worn and %d carried, want it carried", label, slot, worn()[slot-1], carried(code))
 		}
 	}
 	untouched := func(label string, statistics bool) {

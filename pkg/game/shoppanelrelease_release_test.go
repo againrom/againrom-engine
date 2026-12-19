@@ -158,9 +158,9 @@ func TestReleaseShopPanelReleaseRoutesByStamp(t *testing.T) {
 		t.Fatal("the shown member wears nothing")
 	}
 	code := s.shopWornSlots(s.shopMemberIndex())[slot-1]
-	press(pointOf("doll", slot), "press", "release")
+	press(pointOf("doll", slot), "press", "release", "press", "release")
 	if s.shopWornSlots(s.shopMemberIndex())[slot-1] != 0 {
-		t.Fatalf("a tap on slot %d left %#x worn", slot, code)
+		t.Fatalf("a double click on slot %d left %#x worn", slot, code)
 	}
 	packCell := func() image.Point {
 		t.Helper()
@@ -182,7 +182,7 @@ func TestReleaseShopPanelReleaseRoutesByStamp(t *testing.T) {
 	if got := s.shopWornSlots(s.shopMemberIndex())[slot-1]; got != code || f.Town.Gold() != gold {
 		t.Fatalf("pack object over the panel: slot %d wears %#x gold %d, want %#x and %d", slot, got, f.Town.Gold(), code, gold)
 	}
-	press(pointOf("doll", slot), "press", "release")
+	press(pointOf("doll", slot), "press", "release", "press", "release")
 	press(packCell(), "press")
 	press(pointOf("table", 0), "move", "release")
 	if len(f.Shop.Table()) != 1 || !f.Shop.Table()[0].Mine {

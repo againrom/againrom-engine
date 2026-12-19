@@ -55,7 +55,7 @@ func releaseBaseDump(t *testing.T, f *FrontEnd, mods string) []byte {
 }
 
 // The base dump of the install lists its town with every key the towns
-// decoder reads that the install's town has a value for; name-key holds none
+// decoder reads that the install's town has a value for; name-key, brief, brief-key and picture hold none
 // there. The name is the home title the world map draws, as UTF-8
 // that encodes back to the install's bytes: Cyrillic on the Russian
 // install.
@@ -72,8 +72,14 @@ func TestReleaseBaseDumpListsTheTownWithEveryKey(t *testing.T) {
 	for _, field := range r.Fields {
 		have = append(have, field.Name)
 	}
-	if keys := slices.DeleteFunc(townLayerKeys(t), func(k string) bool { return k == "name-key" }); !slices.Equal(have, keys) {
-		t.Fatalf("town %d holds the keys %v, want the decoder's %v without the optional name-key", r.Entry.ID, have, keys)
+	// The install's town names no name-key, brief, brief-key or picture, so
+	// the dump lists none of those four optional keys.
+	if r.Entry.NameKey != "" || r.Entry.Brief != "" || r.Entry.BriefKey != "" || r.Entry.Picture != "" {
+		t.Fatalf("town %d holds name-key %q, brief %q, brief-key %q, picture %q", r.Entry.ID, r.Entry.NameKey, r.Entry.Brief, r.Entry.BriefKey, r.Entry.Picture)
+	}
+	optional := []string{"name-key", "brief", "brief-key", "picture"}
+	if keys := slices.DeleteFunc(townLayerKeys(t), func(k string) bool { return slices.Contains(optional, k) }); !slices.Equal(have, keys) {
+		t.Fatalf("town %d holds the keys %v, want the decoder's %v without the optional %v", r.Entry.ID, have, keys, optional)
 	}
 	back, err := encodeSaveLabel(r.Entry.Name, f.textSelector())
 	if err != nil || back != f.Words.WorldHomeTitle {

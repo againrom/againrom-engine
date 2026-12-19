@@ -190,10 +190,10 @@ func TestReleaseShopPaneReleaseBySourceOverEachRectangle(t *testing.T) {
 				}
 			}
 			toggle()
-			edges(pointOf("doll", slot), "press", "release")
+			edges(pointOf("doll", slot), "press", "release", "press", "release")
 			toggle()
 			if worn()[slot-1] != 0 {
-				t.Fatalf("%s: a tap on slot %d left %#x worn", label, slot, worn()[slot-1])
+				t.Fatalf("%s: a double click on slot %d left %#x worn", label, slot, worn()[slot-1])
 			}
 			goods, gold := shopGoods(s), f.Town.Gold()
 			edges(packPoint(code), "press")
