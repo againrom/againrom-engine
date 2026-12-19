@@ -71,6 +71,7 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 				pairs = opt(pairs, "anchor", r.Anchor)
 			}
 			pairs = opt(pairs, "figure", r.Figure)
+			pairs = dollPairs(pairs, r, opt)
 		case ItemWeapon:
 			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"base", str("base", r.Base)}}
 			pairs = opt(pairs, "sprite", r.Sprite)
@@ -86,6 +87,7 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 			pairs = []missionPair{{"item", str("item", r.Item)}, {"tier", str("tier", r.Tier)}, {"material", str("material", r.Material)}, {"allow", strconv.FormatBool(r.Allow)}}
 			pairs = opt(pairs, "sprite", r.Sprite)
 			pairs = opt(pairs, "name", r.NameKey)
+			pairs = dollPairs(pairs, r, opt)
 			identity, rank = "material "+r.Item+"\x00"+r.Tier+"\x00"+r.Material, changeRank+1
 		}
 		if firstErr != nil {
@@ -134,4 +136,12 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 	}
 	numberRows(rows, lines)
 	return rows, nil
+}
+
+// dollPairs appends the layer pictures an item or pair row gives.
+func dollPairs(pairs []missionPair, r ItemRow, opt func([]missionPair, string, string) []missionPair) []missionPair {
+	for i, rel := range r.Doll {
+		pairs = opt(pairs, DollKey(i), rel)
+	}
+	return pairs
 }

@@ -95,7 +95,7 @@ func TestParseItemsRefusesBadMaterialsAndWeaponRows(t *testing.T) {
 		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Iron\"\n", "data/items.toml:1: [[material]] has no allow"},
 		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nallow = true\n", "data/items.toml:1: [[material]] has no material"},
 		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Iron\"\nallow = \"yes\"\n", "data/items.toml:5: allow must be true or false"},
-		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Iron\"\nallow = false\nsprite = \"a.png\"\n", "data/items.toml:5: a forbidden material takes no sprite and no name"},
+		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Iron\"\nallow = false\nsprite = \"a.png\"\n", "data/items.toml:5: a forbidden material takes no sprite, no doll layer and no name"},
 		{"[[material]]\nitem = \"Spear\"\ntier = \"Common\"\nmaterial = \"Iron\"\nallow = true\ncolour = 3\n", `data/items.toml:6: unknown key "colour" in [[material]]`},
 		{"[[weapon]]\nkey = \"w\"\nname = \"n\"\nbase = \"Spear\"\nattack-type = 2\n", `data/items.toml:5: "attack-type" is not a weapon parameter a mod may set`},
 		{"[[weapon]]\nkey = \"w\"\nname = \"n\"\nbase = \"Spear\"\ncharge = 2\n", `data/items.toml:5: "charge" is not a weapon parameter a mod may set`},

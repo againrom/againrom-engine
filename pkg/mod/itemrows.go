@@ -104,14 +104,14 @@ func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func
 		}
 		r.Allow, r.AllowLine = p.val.flag, p.line
 	default:
-		err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "material", "item, tier, material, allow, sprite, name")
+		err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "material", "item, tier, material, allow, sprite, name, doll_mfighter, doll_mmage, doll_ffighter, doll_fmage")
 	}
 	return err
 }
 
 func forbiddenMaterial(r ItemRow, bad func(int, string, string, ...any) error) error {
-	if !r.Allow && (r.Sprite != "" || r.NameKey != "") {
-		return bad(r.AllowLine, "forbiddenmaterial", "a forbidden material takes no sprite and no name")
+	if !r.Allow && (r.Sprite != "" || r.NameKey != "" || r.Doll != [4]string{}) {
+		return bad(r.AllowLine, "forbiddenmaterial", "a forbidden material takes no sprite, no doll layer and no name")
 	}
 	return nil
 }

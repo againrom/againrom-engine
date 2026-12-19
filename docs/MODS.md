@@ -894,6 +894,7 @@ other reader of the mask read the mask after the mods.
 | `allow` | `true` adds the pair to the row, `false` removes it |
 | `sprite` | optional: an 80x80 PNG, the pair's inventory picture |
 | `name` | optional: a text key, the pair's shown name |
+| `doll_mfighter`, `doll_mmage`, `doll_ffighter`, `doll_fmage` | optional: a 160x240 PNG, the pair's own layer on that figure |
 
 An allowed pair the install has no inventory picture of needs `sprite`; without
 it the mod is refused when it loads, naming the file, the line, the row, the
@@ -904,6 +905,17 @@ layers (`HERO-APPEAR-051`). A pair a mod adds to a shipped row has none in the
 install; it is painted, on each figure, with the layers of the row's first
 shipped pair that has them there, the second layer too on the slots that have
 one. A row with no layer on a figure paints none there, for every pair.
+
+A `doll_` key gives the pair its own first layer on one figure: `doll_mfighter`
+(man fighter), `doll_mmage`, `doll_ffighter` or `doll_fmage`. The PNG follows the
+rules of a doll's picture (`assets/dolls`): 160 by 240, every pixel clear or
+opaque, at most 256 colours. The install's layers of every slot are one frame of
+that size, so the picture is one frame too. A figure with no `doll_` key keeps
+the borrowed layer; one the install holds no layer for stays bare unless the key
+gives it one. The key sets the first layer only: the second layer of a slot that
+has one stays the borrowed one. An `[[item]]` row takes the same keys and they
+become the layer of each of its pairs, which a `[[material]]` on the row's `key`
+may replace by its own. A forbidden pair takes no `doll_` key.
 
 An `[[item]]` row starts with one pair, common iron, which is the row itself:
 a `[[material]]` of that pair is refused, and `off` in a `[[change]]` switches
@@ -922,6 +934,18 @@ material = "Bone"
 allow    = true
 sprite   = "assets/items/bone-pike.png"
 name     = "item.bone_pike"
+```
+
+```toml
+# Rare meteoric chain boots, drawn on both fighters with the mod's layer.
+[[material]]
+item          = "Chain Boots"
+tier          = "Rare"
+material      = "Meteoric"
+allow         = true
+sprite        = "assets/items/meteoric-chain-boots.png"
+doll_mfighter = "assets/items/meteoric-boots-man.png"
+doll_ffighter = "assets/items/meteoric-boots-woman.png"
 ```
 
 ### Weapon rows

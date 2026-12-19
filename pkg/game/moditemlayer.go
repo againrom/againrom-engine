@@ -386,6 +386,9 @@ type pairPicture struct {
 	icon   []byte
 	from   data.ItemCode
 	sheets []data.ItemCode
+	// doll is the pair's own figure layer on each figure of mod.DollFigures,
+	// in the game's sheet format; nil keeps the borrowed layer there.
+	doll [4][]byte
 }
 
 // pairPicturesOf names the pairs of rec a mod allows and lists their
@@ -438,8 +441,12 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 					}
 					p.icon = icon
 				}
+				var err error
+				if p.doll, err = modItemDolls(pair, pictures, p.doll); err != nil {
+					return nil, err
+				}
 			}
-			if newBit || p.icon != nil {
+			if newBit || p.icon != nil || slices.ContainsFunc(p.doll[:], func(b []byte) bool { return b != nil }) {
 				out = append(out, p)
 			}
 		}
@@ -458,19 +465,42 @@ func rowName(rec itemRecord) string {
 // modItemSprite is the inventory picture a mod's PNG gives, in the game's
 // icon format. A path pictures holds is read from there, not from dir.
 func modItemSprite(modID, file string, line int, dir, rel string, pictures map[string][]byte) ([]byte, error) {
+	return modItemPicture(modID, file, line, "sprite", dir, rel, pictures, modIconSprite)
+}
+
+// modItemDolls is the figure layers row r gives, in the game's sheet format,
+// over own: a figure r gives none keeps own's.
+func modItemDolls(r mod.ItemRow, pictures map[string][]byte, own [4][]byte) ([4][]byte, error) {
+	for i, rel := range r.Doll {
+		if rel == "" {
+			continue
+		}
+		sheet, err := modItemPicture(r.Mod, r.File, r.DollLine[i], mod.DollKey(i), r.Dir, rel, pictures, encodeDollSheet)
+		if err != nil {
+			return own, err
+		}
+		own[i] = sheet
+	}
+	return own, nil
+}
+
+// modItemPicture reads the PNG of a mod item row's key and makes it the
+// game's picture by encode. A path pictures holds is read from there, not
+// from dir.
+func modItemPicture(modID, file string, line int, key, dir, rel string, pictures map[string][]byte, encode func([]byte) ([]byte, error)) ([]byte, error) {
 	clean, err := mod.ItemSprite.Path(rel)
 	png, held := pictures[clean]
 	if err == nil && !held {
 		png, _, err = mod.ItemSprite.ReadIn(dir, rel)
 	}
 	if err != nil {
-		return nil, mod.WithWords(itemFileError(modID, file, line, "sprite %q: %v", rel, err), err)
+		return nil, mod.WithWords(itemFileError(modID, file, line, "%s %q: %v", key, rel, err), err)
 	}
-	icon, err := modIconSprite(png)
+	picture, err := encode(png)
 	if err != nil {
-		return nil, itemFileError(modID, file, line, "sprite %q: %v", rel, err)
+		return nil, itemFileError(modID, file, line, "%s %q: %v", key, rel, err)
 	}
-	return icon, nil
+	return picture, nil
 }
 
 // servePairPictures serves the pictures of the pairs the mods allow, and
@@ -485,12 +515,19 @@ func servePairPictures(files *modFiles, pictures []pairPicture) error {
 		if data.HasItemFigureSecondaryLayer(p.code.B()) {
 			layers = append(layers, data.ItemFigureSecondaryLayerPath)
 		}
-		for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
-			for _, layer := range layers {
-				if len(p.sheets) == 0 {
+		for di, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
+			for li, layer := range layers {
+				own := p.doll[di]
+				if li > 0 {
+					own = nil
+				}
+				if len(p.sheets) == 0 && own == nil {
 					break
 				}
 				read := func() ([]byte, error) {
+					if own != nil {
+						return own, nil
+					}
 					var err error
 					for _, c := range p.sheets {
 						var b []byte
@@ -609,6 +646,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 		in     data.ItemCode
 		figure data.ItemCode
 		icon   []byte
+		doll   [4][]byte
 	}
 	var pictures []picture
 	var pairPictures []pairPicture
@@ -659,6 +697,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					return nil, err
 				}
 			}
+			if p.doll, err = modItemDolls(r, items.Pictures, p.doll); err != nil {
+				return nil, err
+			}
 			pictures = append(pictures, p)
 			price := data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, data.ModItemShape, data.ModItemMaterial)
 			if price != r.Price {
@@ -693,6 +734,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 						if pp.icon, err = modItemSprite(pair.Mod, pair.File, pair.SpriteLine, pair.Dir, pair.Sprite, items.Pictures); err != nil {
 							return nil, err
 						}
+					}
+					if pp.doll, err = modItemDolls(pair, items.Pictures, pp.doll); err != nil {
+						return nil, err
 					}
 					pictures = append(pictures, pp)
 					added = append(added, mapload.ModItem{
@@ -881,9 +925,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					return nil, err
 				}
 			}
-			for _, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
+			for di, dir := range []data.FigureDir{data.FigureDirManFighter, data.FigureDirManMage, data.FigureDirWomanFighter, data.FigureDirWomanMage} {
 				other := counterpartDir(dir)
-				for _, paths := range [][3]string{
+				for li, paths := range [][3]string{
 					{data.ItemFigureLayerPath(dir, p.code), data.ItemFigureLayerPath(dir, p.figure), data.ItemFigureLayerPath(other, p.figure)},
 					{data.ItemFigureSecondaryLayerPath(dir, p.code), data.ItemFigureSecondaryLayerPath(dir, p.figure), data.ItemFigureSecondaryLayerPath(other, p.figure)},
 				} {
@@ -891,7 +935,14 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					if p.row.Figure != "" {
 						alt = graphicsPrefix + paths[2]
 					}
+					own := p.doll[di]
+					if li > 0 {
+						own = nil
+					}
 					read := func() ([]byte, error) {
+						if own != nil {
+							return own, nil
+						}
 						b, err := fs.ReadFile(from)
 						if err != nil && alt != "" {
 							b, err = fs.ReadFile(alt)

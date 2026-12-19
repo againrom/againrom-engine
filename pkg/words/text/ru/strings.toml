@@ -3956,7 +3956,7 @@
 "editor.mod.why.unknowntable" = "неизвестная таблица %v; в этом файле бывают %v"
 "editor.mod.why.unpackable" = "не упаковать: %v"
 "editor.mod.why.weaponparam" = "%v мод менять не может (допустимы: key, name, base, sprite, %v); остальные параметры берутся из базовой строки"
-"editor.mod.why.forbiddenmaterial" = "запрещенному материалу нельзя давать sprite и name"
+"editor.mod.why.forbiddenmaterial" = "запрещенному материалу нельзя давать sprite, doll_* и name"
 "editor.mod.why.nofolder" = "нет папки %v"
 "editor.mod.wrap.field" = "%s: %v"
 "editor.mod.wrap.line" = "строка %d: %v"

@@ -3959,7 +3959,7 @@
 "editor.mod.why.unknowntable" = "unknown table %v; this file holds %v"
 "editor.mod.why.unpackable" = "cannot be packed: %v"
 "editor.mod.why.weaponparam" = "%v is not a weapon parameter a mod may set (keys: key, name, base, sprite, %v); every other parameter keeps the base row's value"
-"editor.mod.why.forbiddenmaterial" = "a forbidden material takes no sprite and no name"
+"editor.mod.why.forbiddenmaterial" = "a forbidden material takes no sprite, no doll layer and no name"
 "editor.mod.why.nofolder" = "there is no folder %v"
 "editor.mod.wrap.field" = "%s: %v"
 "editor.mod.wrap.line" = "line %d: %v"

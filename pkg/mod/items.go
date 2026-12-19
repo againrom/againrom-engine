@@ -105,6 +105,10 @@ type ItemRow struct {
 	// Sprite is the PNG of the inventory picture, relative to the mod folder.
 	Sprite     string
 	SpriteLine int
+	// Doll holds, by DollFigures place, the PNG of the figure layer the item
+	// or pair is worn with on that figure; empty keeps the borrowed layer.
+	Doll     [4]string
+	DollLine [4]int
 	// Price of a treasure is one unit's; a shop buys it for half.
 	Price int32
 
@@ -542,6 +546,12 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 			if r.Sprite, err = str(); err == nil {
 				_, err = ItemSprite.Check(file, p.line, "sprite", r.Sprite)
 			}
+		case dollKeyFigure(p.key) >= 0 && (k.table == "item" || k.table == "material"):
+			i := dollKeyFigure(p.key)
+			r.DollLine[i] = p.line
+			if r.Doll[i], err = str(); err == nil {
+				_, err = ItemSprite.Check(file, p.line, p.key, r.Doll[i])
+			}
 		case p.key == "key" && k.keyed:
 			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
 				err = bad(p.line, "badkey", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
@@ -731,4 +741,20 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 		return ItemChange{}, bad(t.line, "changesnothing", "[[%s]] %v changes nothing", "change", c.Item)
 	}
 	return c, nil
+}
+
+// dollKeyPrefix starts the key that gives an item or pair the PNG of its
+// figure layer on one figure: doll_mfighter, doll_mmage, doll_ffighter or
+// doll_fmage.
+const dollKeyPrefix = "doll_"
+
+// DollKey is the key that names the layer picture of DollFigures place i.
+func DollKey(i int) string { return dollKeyPrefix + DollFigures[i] }
+
+// dollKeyFigure is the DollFigures place key names a layer picture of, or -1.
+func dollKeyFigure(key string) int {
+	if fig, ok := strings.CutPrefix(key, dollKeyPrefix); ok {
+		return slices.Index(DollFigures, fig)
+	}
+	return -1
 }
