@@ -10,34 +10,41 @@ import (
 )
 
 // missionStartAutosaveLabel is the label a mission-start autosave writes:
-// the game's own word when its profile names one, else the authored label.
+// the game's row label when it decodes, else the authored label.
 func (f *FrontEnd) missionStartAutosaveLabel(mission int) string {
-	if word := filesOf(f.savedGame()).missionAutosaveLabel; word != nil {
-		if text := word(f.Words); text != "" {
-			if label, ok := decodeSaveLabel(text, f.textSelector()); ok {
-				return label
-			}
+	if text := filesOf(f.savedGame()).missionAutosaveLabel(f.Words, mission); text != "" {
+		if label, ok := decodeSaveLabel(text, f.textSelector()); ok {
+			return label
 		}
 	}
 	return fmt.Sprintf("autosave start mission %d", mission)
 }
 
 // writeMissionStartAutosave writes raw as the game's mission-start save:
-// the fixed slot its profile names replaces the previous file, else the
-// smallest unused gameNNNN slot takes it.
+// the slot its profile names takes it: a fixed slot replaces the previous
+// file, nextFreeSlot claims the smallest unused gameNNNN slot.
 func (f *FrontEnd) writeMissionStartAutosave(store SaveStore, original OriginalStore, raw []byte) error {
-	if slot := filesOf(f.savedGame()).missionAutosaveSlot; slot != "" {
-		prepared, err := prepareNamedSave(store.Dir, validatedSaveName(slot),
-			[]namedSavePayload{{savename.Original, raw}}, []string{original.Dir}, nil, store.profile)
-		if err != nil {
-			return err
-		}
-		_, err = prepared.Commit(true)
+	return writeMissionStartSlot(store, original, filesOf(f.savedGame()).missionAutosaveSlot, raw)
+}
+
+// writeMissionStartSlot writes raw at the row's mission-start slot.
+func writeMissionStartSlot(store SaveStore, original OriginalStore, slot string, raw []byte) error {
+	if slot == nextFreeSlot {
+		_, err := store.WriteOriginal(original.Dir, raw)
 		return err
 	}
-	_, err := store.WriteOriginal(original.Dir, raw)
+	prepared, err := prepareNamedSave(store.Dir, validatedSaveName(slot),
+		[]namedSavePayload{{savename.Original, raw}}, []string{original.Dir}, nil, store.profile)
+	if err != nil {
+		return err
+	}
+	_, err = prepared.Commit(true)
 	return err
 }
+
+// nextFreeSlot is the missionAutosaveSlot value that claims the smallest
+// unused gameNNNN slot instead of naming one.
+const nextFreeSlot = "game####"
 
 // missionStartTick is the tick a mission is entered at: the first game's
 // mission start runs one session step itself, so it is entered at 1.

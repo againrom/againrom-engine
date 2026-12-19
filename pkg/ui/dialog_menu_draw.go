@@ -43,10 +43,7 @@ func (a *App) gameMenuAcknowledgement() string {
 	if a.flow.menuFont == nil || a.flow.msg == "" {
 		return ""
 	}
-	message := a.flow.words.SaveAcknowledgement
-	if message == "" {
-		message = AuthoredWords().SaveAcknowledgement
-	}
+	message := a.flow.saveAcknowledgement()
 	if a.flow.msg == message || a.flow.msg == a.flow.saveRefused {
 		return a.flow.msg
 	}

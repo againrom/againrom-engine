@@ -291,17 +291,62 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 	// Retirement and recovery share the transaction's lock, so the last
 	// writer to leave the active set sees every earlier retired alias, skips
 	// paths still active and reaps all paths the OS now permits.
-	result, err := hostfile.Commit(hostfile.Set{
-		Files:   []hostfile.File{{Path: dir.path, Data: data, Overwrite: hostfile.Refuse}},
-		Dir:     dir.path,
-		Temp:    saveTempPatternFor(tempBase, ext),
-		Sync:    true,
-		Claim:   nameAt,
-		Recover: isOwnedSaveTempName,
-		DirInfo: dir.info,
-		Ops:     claimOps{s.fileOps()},
-		Check: func(step hostfile.Step, _ int) error {
-			if step != hostfile.StepPublish || validate == nil {
+	result, err := commitSaveRow(dir, saveWriteRow{
+		files:   []hostfile.File{{Path: dir.path, Data: data, Overwrite: hostfile.Refuse}},
+		temp:    saveTempPatternFor(tempBase, ext),
+		claim:   nameAt,
+		recover: isOwnedSaveTempName,
+		ops:     claimOps{s.fileOps()},
+		fence: func(current saveDirectoryIdentity, _ int) error {
+			if validate == nil {
+				return nil
+			}
+			return validate(current)
+		},
+		words: claimedSaveWords,
+	})
+	if err != nil {
+		return "", err
+	}
+	return result.Name, nil
+}
+
+// claimedSaveWords are the failure words of a save written under a claimed
+// free name.
+var claimedSaveWords = hostfile.Words{
+	Create:       "create temporary save: %w",
+	Write:        "write temporary save: %w",
+	Sync:         "synchronize temporary save: %w",
+	Close:        "close temporary save: %w",
+	Publish:      "publish save %s: %w",
+	NoCommit:     "publish save %s returned without committing a final path",
+	NoName:       "no free original save name in game0000 through game9999 (" + savename.Original + " or " + savename.Extended + ")",
+	Cleanup:      "remove failed temporary save %s; it remains hidden and the next save will retry cleanup: %w",
+	CloseCleanup: "close failed temporary save during cleanup: %w",
+}
+
+// saveWriteRow is the data that tells one write into a save directory from
+// another: its files, staging pattern, claimed name, file operations, words
+// and the fence run before each file is published.
+type saveWriteRow struct {
+	files   []hostfile.File
+	temp    string
+	claim   saveNameAt
+	recover func(string) bool
+	ops     hostfile.Ops
+	words   hostfile.Words
+	fence   func(current saveDirectoryIdentity, file int) error
+}
+
+// commitSaveRow is the one save-directory write: it stages and publishes the
+// row's files in dir and, before each publication, refuses a directory that
+// is no longer the one resolved, then asks the row's fence.
+func commitSaveRow(dir saveDirectoryIdentity, r saveWriteRow) (hostfile.Result, error) {
+	return hostfile.Commit(hostfile.Set{
+		Files: r.files, Dir: dir.path, Temp: r.temp, Sync: true,
+		Claim: r.claim, Recover: r.recover, DirInfo: dir.info, Ops: r.ops, Words: r.words,
+		Check: func(step hostfile.Step, i int) error {
+			if step != hostfile.StepPublish {
 				return nil
 			}
 			current, err := resolveSaveDirectory(dir.path)
@@ -311,24 +356,9 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 			if !os.SameFile(dir.info, current.info) {
 				return errors.New("save directory changed before publication")
 			}
-			return validate(current)
-		},
-		Words: hostfile.Words{
-			Create:       "create temporary save: %w",
-			Write:        "write temporary save: %w",
-			Sync:         "synchronize temporary save: %w",
-			Close:        "close temporary save: %w",
-			Publish:      "publish save %s: %w",
-			NoCommit:     "publish save %s returned without committing a final path",
-			NoName:       "no free original save name in game0000 through game9999 (" + savename.Original + " or " + savename.Extended + ")",
-			Cleanup:      "remove failed temporary save %s; it remains hidden and the next save will retry cleanup: %w",
-			CloseCleanup: "close failed temporary save during cleanup: %w",
+			return r.fence(current, i)
 		},
 	})
-	if err != nil {
-		return "", err
-	}
-	return result.Name, nil
 }
 
 func resolveSaveDirectory(dir string) (saveDirectoryIdentity, error) {

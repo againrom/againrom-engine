@@ -266,22 +266,15 @@ func commitNamedSaveSet(dir saveDirectoryIdentity, targets []namedSaveTarget, fe
 			rows[i].Seen = hostfile.SeenPresent
 		}
 	}
-	_, err := hostfile.Commit(hostfile.Set{
-		Files: rows, Dir: dir.path, Temp: namedSaveStage, Sync: true, Ops: files,
-		Check: func(step hostfile.Step, i int) error {
-			if step != hostfile.StepPublish {
-				return nil
-			}
-			current, err := resolveSaveDirectory(dir.path)
-			if err != nil || !os.SameFile(dir.info, current.info) {
-				return fmt.Errorf("save directory changed before publication")
-			}
-			if _, err := namedSaveDirectory(dir.path, fences, profiles...); err != nil {
+	_, err := commitSaveRow(dir, saveWriteRow{
+		files: rows, temp: namedSaveStage, ops: files,
+		fence: func(current saveDirectoryIdentity, i int) error {
+			if _, err := namedSaveDirectory(current.path, fences, profiles...); err != nil {
 				return err
 			}
 			return checkNamedSaveTarget(targets[i])
 		},
-		Words: hostfile.Words{
+		words: hostfile.Words{
 			Stage:       "prepare save files: %w",
 			StageBackup: "prepare overwrite backup: %w",
 			Publish:     "publish %s: %w",

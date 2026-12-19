@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"strings"
+	"time"
 
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
@@ -320,15 +321,11 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			f.sayEngine(f.word("save.nowhere"))
 			return
 		}
-		_, err := f.saveGame(f.menuBack == ScreenMap)
-		if err != nil {
-			f.sayEngine(err.Error())
+		if _, err := f.saveGame(f.menuBack == ScreenMap); err != nil {
+			f.saveFailed(saveRowPage, err)
 			return
 		}
-		f.sayInstall(f.words.SaveAcknowledgement)
-		if f.msg == "" {
-			f.sayInstall(AuthoredWords().SaveAcknowledgement)
-		}
+		f.sayInstall(f.saveAcknowledgement())
 	case gameMenuModScreen:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) && rows[selection].Mod > 0 {
 			f.openModScreen(rows[selection].Mod-1, ScreenGameMenu, selection)
@@ -701,22 +698,72 @@ func (f *flow) loadChosen() {
 	if f.loadGame == nil || i < 0 || i >= len(f.saves) {
 		return
 	}
-	open, town, err := f.loadGame(f.saves[i].Name)
-	notice, err := loadNoticeOf(err)
-	if err == nil && f.openLoadNotice(notice, town) {
+	name := f.saves[i].Name
+	notice, handled, err := f.loadRequest(func() (MapOpener, bool, error) { return f.loadGame(name) })
+	if handled {
 		return
-	}
-	if err == nil {
-		err = f.loadPrepared(open, town)
 	}
 	if err == nil && notice != nil {
 		f.sayEngine(f.modMismatchWindow(*notice).modMismatchText())
 	}
-	if f.openLoadRefusal(err) {
+	if err != nil {
+		f.sayEngine(loadFailure(f.words.Engine, name, err))
+	}
+}
+
+// loadRequest is the one load: it opens the save, lets a town load under
+// changed mods open the Load page's mod window, prepares the load and lets a
+// load refused for the mods open that window. handled reports that a window
+// took the result; otherwise the notice and the error are the caller's to say.
+func (f *flow) loadRequest(load func() (MapOpener, bool, error)) (notice *ModMismatch, handled bool, err error) {
+	open, town, err := load()
+	notice, err = loadNoticeOf(err)
+	if err == nil && f.openLoadNotice(notice, town) {
+		return notice, true, nil
+	}
+	if err == nil {
+		err = f.loadPrepared(open, town)
+	}
+	return notice, f.openLoadRefusal(err), err
+}
+
+// saveRow is what one save trigger says when it fails: the engine word that
+// opens its failure line on the message line, or none to say the error alone
+// on the page.
+type saveRow struct{ failed func(*flow) string }
+
+var (
+	// saveRowPage is the game menu's Save and the save dialog.
+	saveRowPage  = saveRow{}
+	saveRowQuick = saveRow{func(f *flow) string { return f.menuWord("quick.save_failed") }}
+	saveRowTimed = saveRow{func(f *flow) string { return f.menuWord("autosave.timed_failed") }}
+)
+
+// saveAcknowledgement is the word a finished save answers with: the
+// installed one, else the authored one.
+func (f *flow) saveAcknowledgement() string {
+	if f.words.SaveAcknowledgement != "" {
+		return f.words.SaveAcknowledgement
+	}
+	return AuthoredWords().SaveAcknowledgement
+}
+
+// saveFailed says a save's failure in the row's words.
+func (f *flow) saveFailed(row saveRow, err error) {
+	if row.failed == nil {
+		f.sayEngine(err.Error())
 		return
 	}
-	if err != nil {
-		f.sayEngine(loadFailure(f.words.Engine, f.saves[i].Name, err))
+	f.postLine(row.failed(f) + ": " + f.menuText(words.Said(f.words.Engine, err)))
+}
+
+// postLine puts an install-encoded message on the map's message line, or on
+// the town line off the map.
+func (f *flow) postLine(message string) {
+	if f.screen == ScreenMap && f.viewer != nil {
+		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
+	} else {
+		f.sayInstall(message)
 	}
 }
 

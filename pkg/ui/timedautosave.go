@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"time"
-
-	"againrom/pkg/words"
 )
 
 type TimedAutosaveSettings struct {
@@ -64,19 +62,14 @@ func (a *App) pollTimedAutosave(exit, unfocused bool) {
 	}
 	ready := !exit && !unfocused && a.cutscene == nil && !a.cutsceneDrain && f.savePoint(saveAutosave).open()
 	if err := f.gameOptions.Autosave.Poll(f.viewer, f.screen == ScreenMap, ready); err != nil {
-		a.postAutosaveMessage(f.word("autosave.timed_failed") + ": " + words.Said(f.words.Engine, err))
+		f.saveFailed(saveRowTimed, err)
 	}
 }
 
 func (a *App) postAutosaveMessage(message string) {
 	f := a.flow
 	// Autosave notices and failures are engine text (UTF-8).
-	message = f.menuText(message)
-	if f.screen == ScreenMap && f.viewer != nil {
-		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
-	} else {
-		f.sayInstall(message)
-	}
+	f.postLine(f.menuText(message))
 }
 
 func (f *flow) timedAutosaveLabels(d *gameOptionsDraft) (string, string) {

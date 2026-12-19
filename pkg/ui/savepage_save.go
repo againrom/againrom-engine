@@ -121,17 +121,14 @@ func (f *flow) commitSavePage(overwrite bool) {
 	_, err := e.prepared.Commit(overwrite)
 	e.prepared = nil
 	if err != nil {
-		f.sayEngine(err.Error())
+		f.saveFailed(saveRowPage, err)
 		if v.page.keyboardFocus {
 			v.setFocus(saveNameControl)
 		}
 		return
 	}
 	f.saveDialogSeams.Directory = e.request.Directory
-	message := f.words.SaveAcknowledgement
-	if message == "" {
-		message = AuthoredWords().SaveAcknowledgement
-	}
+	message := f.saveAcknowledgement()
 	if notice != "" {
 		message += " " + notice
 	}

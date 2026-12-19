@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 
@@ -93,12 +94,12 @@ type gameFiles struct {
 	// list only this game's game*.sav files by their label.
 	savePages func(*FrontEnd) *ui.SavePages
 	ownSaves  bool
-	// missionAutosaveSlot is the fixed file base a mission-start autosave
-	// overwrites; empty claims the smallest unused gameNNNN slot.
+	// missionAutosaveSlot is the file base a mission-start autosave
+	// overwrites, or nextFreeSlot for the smallest unused gameNNNN slot.
 	missionAutosaveSlot string
-	// missionAutosaveLabel is the label a mission-start autosave carries from
-	// the game's words; nil keeps "autosave start mission N".
-	missionAutosaveLabel func(ui.Words) string
+	// missionAutosaveLabel is the label a mission-start autosave of the
+	// given mission carries.
+	missionAutosaveLabel func(w ui.Words, mission int) string
 	boundedSaveView      bool
 	// characterDelete shows Delete on the character list page: the first
 	// game's page has it (MENU-ROUTE-163); the second game's page has
@@ -250,28 +251,30 @@ func (g *gameFiles) spellcasterValue(value, maxMana int32, spells uint32, person
 const terrainCostsAddress = worldPrefix + "data/map.reg"
 
 var firstGameFiles = gameFiles{
-	heroLabelSpeakers: []int64{21, 22, 23, 24, 25, 26},
-	editorTables:      firstEditorTables,
-	choiceCatalogs:    firstChoiceCatalogs,
-	hire:              &tavernHires,
-	hover:             ui.KindRectangleHover,
-	cursorHotspots:    firstCursorHotspots,
-	portraitWindows:   portraitWindowProfile{fallback: ui.AuthoredDialogueLayout().PortraitWindow},
-	missionPackClosed: true,
-	purseMoneyWord:    true,
-	missionScreen:     ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp},
-	boundedSaveView:   true,
-	characterDelete:   true,
-	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2},
-	netSeats:          [2]uint32{sim.SelfSlot, netSecondSlot},
-	characters:        firstCharacterFiles,
-	orderThresholds:   true,
-	heroSavedType:     true,
-	missionBookClosed: true,
-	table:             databin.ROM1Layout,
-	openMap:           alm.Open,
-	compileScript:     mapload.CompileScript,
-	menuLayout:        menu.FirstLayout,
+	missionAutosaveSlot:  nextFreeSlot,
+	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
+	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
+	editorTables:         firstEditorTables,
+	choiceCatalogs:       firstChoiceCatalogs,
+	hire:                 &tavernHires,
+	hover:                ui.KindRectangleHover,
+	cursorHotspots:       firstCursorHotspots,
+	portraitWindows:      portraitWindowProfile{fallback: ui.AuthoredDialogueLayout().PortraitWindow},
+	missionPackClosed:    true,
+	purseMoneyWord:       true,
+	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp},
+	boundedSaveView:      true,
+	characterDelete:      true,
+	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2},
+	netSeats:             [2]uint32{sim.SelfSlot, netSecondSlot},
+	characters:           firstCharacterFiles,
+	orderThresholds:      true,
+	heroSavedType:        true,
+	missionBookClosed:    true,
+	table:                databin.ROM1Layout,
+	openMap:              alm.Open,
+	compileScript:        mapload.CompileScript,
+	menuLayout:           menu.FirstLayout,
 	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
 		return ReadEventText(src, mission, event)
 	},
@@ -412,7 +415,7 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save overwrites
 	// game9999.sav and carries the patch.txt row 55 label.
 	missionAutosaveSlot:  "game9999",
-	missionAutosaveLabel: func(w ui.Words) string { return w.RestartLastMission },
+	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },
 	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
 	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:        "srv.cfg",
