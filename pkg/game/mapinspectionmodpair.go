@@ -10,10 +10,11 @@ import (
 // at the code's tier holds the code's material. The tables are the ones the
 // game reads after the mods (the table the open mod's context carries), so a
 // pair a [[material]] forbids has no bit and is not allowed. With no mod open
-// it answers false: the install's own name table decides alone.
+// it answers false, unless modTable says the table is the loaded mods' (the
+// mod load's map check): the install's own name table decides alone.
 func (x *MapInspector) modItemPair(code data.ItemCode) bool {
 	t := x.table
-	if x.mod == nil || t == nil {
+	if (x.mod == nil && !x.modTable) || t == nil {
 		return false
 	}
 	return pairAllowed(t, code)
@@ -47,7 +48,7 @@ func pairAllowed(t *mapload.Table, code data.ItemCode) bool {
 // list holds none of: the pairs a [[material]] adds to a shipped row.
 func (x *MapInspector) modPairCodes() []data.ItemCode {
 	t := x.table
-	if x.mod == nil || t == nil {
+	if (x.mod == nil && !x.modTable) || t == nil {
 		return nil
 	}
 	named := map[data.ItemCode]bool{}

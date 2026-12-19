@@ -855,7 +855,7 @@ func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
 			return nil, err
 		}
 	}
-	return &MapInspector{archives: f.Archives, table: f.Table, structures: structures}, nil
+	return &MapInspector{archives: f.Archives, table: f.Table, structures: structures, modTable: f.Table != nil && !f.Table.Mods.Set.Empty()}, nil
 }
 
 // checkModMaps runs the map editor's rule table over the map of every mission

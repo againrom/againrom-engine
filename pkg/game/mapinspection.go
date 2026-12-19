@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
@@ -38,6 +39,7 @@ type MapInspector struct {
 	font           *text.Font
 	body           *text.Font // the documents font: rows, labels, values and report text
 	Maps           []MapEntry
+	modTable       bool             // the table is the one the loaded mods extended (the mod load path)
 	mod            *editorMod       // the mod folder Save writes into; nil for Save As
 	laid           *laidContext     // the mod context table and tiles hold, over the context beneath; nil: none laid
 	installKeep    installPagesKeep // the install pages of the last mission asked for
@@ -505,7 +507,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 				}
 			}
 			for n, e := range l.Elements {
-				if !mapload.ResolveItemName(x.table, editorItemSubject(x.table, e.ItemCode())).Known {
+				if !mapload.ResolveItemName(x.table, editorItemSubject(x.table, e.ItemCode())).Known && !x.modItemPair(data.ItemCode(e.ItemCode())) {
 					r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf("Item %d name unresolved", n))
 				}
 			}
