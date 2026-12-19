@@ -42,8 +42,11 @@ var copyLayerRows = [...]copyLayer{
 }
 
 // RecordLayer is the layer the records of kind k travel in; zero for a kind
-// no layer names.
+// no layer names. A cell spell record travels with the cell's object plane.
 func RecordLayer(k RecordKind) CopyLayers {
+	if k == KindEnchantment {
+		return CopyObjects
+	}
 	for _, l := range copyLayerRows {
 		if l.record && l.kind == k {
 			return l.layer
@@ -59,6 +62,9 @@ func (l CopyLayers) kinds() []RecordKind {
 		if r.record && l&r.layer != 0 {
 			out = append(out, r.kind)
 		}
+	}
+	if l&CopyObjects != 0 {
+		out = append(out, KindEnchantment)
 	}
 	return out
 }

@@ -500,6 +500,19 @@ func (r *editRow) offersAdd(kind ui.RecordKind) bool {
 	return r.addsBeyond == nil || r.addsBeyond.has(kind) || slices.Contains(r.adds, kind)
 }
 
+// selects reports whether a selection, a group edit or a copy takes a record
+// of kind on this format: the kinds the row moves, and the first game's
+// placed kinds where the row names none.
+func (r *editRow) selects(kind ui.RecordKind) bool {
+	if r.moves == nil {
+		return kind.Placed()
+	}
+	if _, ok := editKinds[kind]; !ok {
+		return false
+	}
+	return r.moves.has(kind)
+}
+
 // offersScope reports whether the row's workspace offers scope.
 func (r *editRow) offersScope(scope string) bool {
 	return !slices.Contains(r.scopesOff, scope)

@@ -881,5 +881,6 @@ var secondActions = []Op{
 	// copy names the same node, so the list gains no entry. The list is the
 	// party placement's drop list (R2-ENGINE-2650).
 	{Ops: OpsSecond, ID: constantOp, Name: "Drop cell", Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
-		CopyNamed: true},
+		CopyNamed: true,
+		Presets:   []WizardPreset{{Order: 12, Word: "editor.wizard.a.drop", SubjectWord: "editor.wizard.s.mission"}}},
 }

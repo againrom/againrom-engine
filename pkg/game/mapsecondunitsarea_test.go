@@ -164,4 +164,42 @@ func TestSecondAreaCopyPastesBesideTheEdgeRing(t *testing.T) {
 			t.Fatalf("cell x=%d holds height %d after the paste", x, h)
 		}
 	}
+
+	// The area copy, move and delete also take a cell spell record: the row's
+	// moves list holds it, as the first game's placed kinds do there.
+	raw, _ := secondCellRecordsMap()
+	x := secondTestInspector(t)
+	d, err := x.inspect(raw, "second.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spells := d.Edits.(*mapInspectionEdits)
+	if !spells.SelectionTakes(ui.KindEnchantment) {
+		t.Fatal("the second game's selection refuses a cell spell record")
+	}
+	spellClip, _, err := spells.CopyArea([]ui.RecordRef{{Kind: ui.KindEnchantment, Index: 0}}, image.Rect(8, 8, 12, 12))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := spells.PasteRecords(spellClip, image.Pt(20, 20)); err != nil {
+		t.Fatal(err)
+	}
+	if got := spells.model.Count(mapedit.KindEnchantment); got != 5 {
+		t.Fatalf("the pasted map holds %d cell spell records, want 5", got)
+	}
+	if x, err := spells.model.FieldValue(mapedit.KindEnchantment, 4, "triggerx"); err != nil || x != 22 {
+		t.Fatalf("the pasted trap is at x %d, %v; want 22", x, err)
+	}
+	if _, err := spells.MoveRecords([]ui.RecordRef{{Kind: ui.KindEnchantment, Index: 0}}, image.Pt(1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if x, err := spells.model.FieldValue(mapedit.KindEnchantment, 0, "triggerx"); err != nil || x != 11 {
+		t.Fatalf("the moved trap is at x %d, %v; want 11", x, err)
+	}
+	if _, err := spells.DeleteRecords([]ui.RecordRef{{Kind: ui.KindEnchantment, Index: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := spells.model.Count(mapedit.KindEnchantment); got != 4 {
+		t.Fatalf("after the delete the map holds %d cell spell records, want 4", got)
+	}
 }

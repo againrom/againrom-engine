@@ -503,8 +503,13 @@ func (s *mapInspectionEdits) mapsHolding(holds func(*alm.Map) bool) []string {
 				if !drafted {
 					b, err = modDataFile(s.inspector.mod.dir, rel)
 				}
-				unread = err != nil
-				m, _ = alm.Open(b)
+				if err != nil {
+					unread = true
+				} else if model, openErr := s.inspector.openModel(b); openErr != nil {
+					unread = true
+				} else if m, err = model.Map(); err != nil {
+					unread = true
+				}
 			}
 			if unread || paints(m) {
 				out = append(out, rel)

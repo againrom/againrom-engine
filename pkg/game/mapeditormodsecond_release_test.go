@@ -3,15 +3,17 @@
 package game
 
 import (
+	"encoding/json"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/base"
+	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
@@ -139,8 +141,8 @@ func TestReleaseSecondGameModListsTheInstallMissions(t *testing.T) {
 	}
 	for _, a := range actions {
 		for _, b := range a.Buttons {
-			if strings.Contains(b.Value, "|") {
-				if !strings.HasPrefix(b.Value, strconv.Itoa(first)+"|") || !strings.Contains(b.Caption, strconv.Itoa(first)) {
+			if b.Pick != nil {
+				if !slices.ContainsFunc(b.Pick.Choices, func(c ui.InspectionChoice) bool { return c.Value == int64(first) }) {
 					t.Errorf("replace button %+v is not for mission %d", b, first)
 				}
 				return
@@ -148,6 +150,95 @@ func TestReleaseSecondGameModListsTheInstallMissions(t *testing.T) {
 		}
 	}
 	t.Fatalf("no replace button among %+v", actions)
+}
+
+// On a second-game map the trigger wizard shows the landing point row the
+// first game's map shows and writes the drop cell the editor then saves.
+func TestReleaseSecondMapWizardOffersTheDropZone(t *testing.T) {
+	x := installedInspector(t)
+	if x.installGame() != base.GameROM2 {
+		t.Skip("requires a second-game install")
+	}
+	sources, _ := installedSecondMaps(t, x)
+	e := x.Editor()
+	e.Layout(1920, 1080)
+	source := ""
+	for _, s := range sources {
+		if err := e.Open(s); err == nil {
+			source = s
+			break
+		}
+	}
+	if source == "" {
+		t.Fatal("no second-game map opens")
+	}
+	if e.PanelOpen() {
+		closeMapPanel(t, e)
+	}
+	_, must := editorMCP(t, e)
+	type triggerRow struct {
+		Item   string
+		Label  string
+		Params []struct{ Kind string }
+	}
+	var items struct{ Actions []triggerRow }
+	if err := json.Unmarshal([]byte(must("trigger_items", map[string]any{"verbose": true}).Content[0].Text), &items); err != nil {
+		t.Fatal(err)
+	}
+	drop := slices.IndexFunc(items.Actions, func(it triggerRow) bool { return it.Item == "a.drop" })
+	if drop < 0 {
+		t.Fatalf("no landing point row in trigger_items: %+v", items.Actions)
+	}
+	row := items.Actions[drop]
+	if !strings.Contains(strings.ToLower(row.Label), "drop") || len(row.Params) != 1 || row.Params[0].Kind != "cell" {
+		t.Fatalf("the landing point row is %+v", row)
+	}
+	doc := e.Document()
+	tx, ty := doc.Width/2, doc.Height/2
+	for {
+		clash := false
+		for _, p := range doc.Drops {
+			if p.X == tx && p.Y == ty {
+				clash = true
+				break
+			}
+		}
+		if !clash {
+			break
+		}
+		tx = (tx + 1) % doc.Width
+	}
+	must("write_trigger", map[string]any{"name": "Landing", "actions": []any{
+		map[string]any{"item": "a.drop", "params": []any{[]int{tx, ty}}},
+	}})
+	target := filepath.Join(t.TempDir(), "landing.alm")
+	host := e.Document().Edits.(*mapInspectionEdits)
+	if _, err := host.SaveAs(target); err != nil {
+		var refusal *ui.ReportRefusal
+		if !errors.As(err, &refusal) {
+			t.Fatal(err)
+		}
+		host.AllowErrors()
+		if _, err := host.SaveAs(target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := x.Open(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := d.Edits.(*mapInspectionEdits).model.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := false
+	for _, c := range mapload.DropCells(view) {
+		kept = kept || int(c.X) == tx && int(c.Y) == ty
+	}
+	if !kept {
+		t.Fatalf("the saved map's drop cells %v lack %d,%d", mapload.DropCells(view), tx, ty)
+	}
+	t.Logf("%s: landing point row %q kept drop cell %d,%d", source, row.Label, tx, ty)
 }
 
 func TestReleaseEditorCampaignReadFollowsTheInstallGame(t *testing.T) {

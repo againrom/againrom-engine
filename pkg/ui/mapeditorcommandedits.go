@@ -463,7 +463,7 @@ func (e *MapEditor) groupRefs(refs []RecordRef) ([]RecordRef, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !r.Kind.Placed() || !r.Spatial {
+		if !e.takesSelection(r.Kind) || !r.Spatial {
 			return nil, words.Refuse("editor.refusal.selection_takes_no_record", ref.Kind)
 		}
 		if slices.Contains(refs[:i], ref) {
@@ -967,7 +967,7 @@ func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
 			}
 		default:
 			st.report["delete"] = true
-			if !ref.Kind.Placed() || !r.Spatial {
+			if !e.takesSelection(ref.Kind) || !r.Spatial {
 				st.refusal = words.Refuse("editor.refusal.selection_takes_no_record_delete", ref.Kind)
 			} else {
 				st.edit = func() error { _, err := e.commandDelete(ref); return err }

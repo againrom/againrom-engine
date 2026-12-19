@@ -349,7 +349,10 @@ func placeWords(m *mapedit.Editor, cell image.Point, x, y uint32) (uint32, uint3
 func (s *mapInspectionEdits) Move(kind ui.RecordKind, index int, cell image.Point) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	ref := ui.RecordRef{Kind: kind, Index: index}
-	if k, err := selectionKind(kind); err == nil {
+	if err := s.moveGate([]ui.RecordRef{ref}); err != nil {
+		return nil, err
+	}
+	if k, err := s.selectionKind(kind); err == nil {
 		x, y, err := s.model.Position(k, index)
 		if err != nil {
 			return nil, err

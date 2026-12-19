@@ -38,10 +38,10 @@ func secondCatalog() InspectionScriptCatalog {
 // On a second-game map the trigger wizard offers a ready row for each
 // operation row whose slots and effect a claim reads: check 2 with a box,
 // check 21 with a structure, action 6 under every group command, actions 21
-// and 24; action 25, whose terrain effect is unread, and the compiler
-// parameter are not offered. A stored action the rows read shows as its row,
-// a new row is added, not refused, and Apply writes it as the second game's
-// operation with its slots.
+// and 24, and the landing point action 65538. Action 25, whose terrain effect
+// is unread, and the compiler parameter are not offered. A stored action the
+// rows read shows as its row, a new row is added, not refused, and Apply
+// writes it as the second game's operation with its slots.
 func TestSecondGameTriggerWizardOffersTheOperationRows(t *testing.T) {
 	e, host := wizardChoiceEditor(t)
 	e.Layout(1920, 1080)
@@ -72,10 +72,8 @@ func TestSecondGameTriggerWizardOffersTheOperationRows(t *testing.T) {
 			t.Errorf("no ready row for action %d", id)
 		}
 	}
-	for _, id := range []uint32{0x10002} {
-		if _, ok := actions[id]; ok {
-			t.Errorf("action %d has a ready row", id)
-		}
+	if it, ok := actions[0x10002]; !ok || it.labelWord != "editor.wizard.a.drop" || it.subject != subjectMission {
+		t.Errorf("the landing point row is %+v", it)
 	}
 	if p := checks[2].params; len(p) < 2 || p[1].kind != wpBox || checks[21].params[0].kind != wpStructure {
 		t.Errorf("check 2 parameters %+v, check 21 %+v", p, checks[21].params)

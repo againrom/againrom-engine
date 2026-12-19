@@ -81,7 +81,7 @@ func (e *MapEditor) copyRefs(c mapsCopy) ([]RecordRef, image.Rectangle, error) {
 		refs, _ := e.ruleRecords(s)
 		refs = slices.DeleteFunc(refs, func(ref RecordRef) bool {
 			r, err := e.recordOf(ref.Kind, ref.Index)
-			return err != nil || !r.Kind.Placed() || !r.Spatial
+			return err != nil || !e.takesSelection(r.Kind) || !r.Spatial
 		})
 		if len(refs) == 0 {
 			return nil, image.Rectangle{}, words.Refuse("editor.refusal.rule_selects_no_unit")

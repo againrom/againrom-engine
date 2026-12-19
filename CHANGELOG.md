@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] In the map editor, a second-game map now offers the "Drop zone (the party starts here)" row in the trigger wizard, copies, moves and deletes its traps and spells with an area selection, and lists every map of a mod that paints a ground or places a building class; before, the row was missing and those maps were left out.
 - [BASE] The map editor's MCP server now reads and edits every mod window page through its general tools: it turns to a page by name, reads its fields, sets a field and presses a row's button as a click does, and an empty page or a row button out of view is no longer refused.
 - [BASE] In the mod window the Towns page now sets a tavern quest's payment and picks its speaker by the picture of its tavern figure, and the Dialog window edits a line's text in both languages and imports a WAV file as its voice; deleting the row takes its dialogue and voice out in one undo step.
 - [BASE] A mission's own title and briefing written in the mod window now show as the same letters on the world map, and the picture-card captions on the Structures page no longer show as garbled bytes in the Russian game; before, UTF-8 text reached the font unconverted.

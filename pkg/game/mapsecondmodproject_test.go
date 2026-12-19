@@ -13,6 +13,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/base"
 	"againrom/pkg/campaignset"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
@@ -90,6 +91,9 @@ func TestSecondProjectMapOffersTheModSeams(t *testing.T) {
 	}
 	if _, ok := ui.Seam[ui.ModWindowHost](host); !ok {
 		t.Error("no mod window host")
+	}
+	if got := host.mapsHolding(func(m *alm.Map) bool { return true }); len(got) != 4 {
+		t.Fatalf("the mod's maps scan lists %v, want all four", got)
 	}
 }
 

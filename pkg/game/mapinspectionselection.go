@@ -90,12 +90,19 @@ func (c *selectionClip) Patch() image.Point {
 	return image.Pt(c.patch.W, c.patch.H)
 }
 
-// selectionKind is the model section of a kind the group selection takes.
-func selectionKind(kind ui.RecordKind) (mapedit.Kind, error) {
-	if kind.Placed() {
-		return editKinds[kind], nil
+// selectionKind is the model section of a kind the group selection takes:
+// the row's selectable kinds.
+func (s *mapInspectionEdits) selectionKind(kind ui.RecordKind) (mapedit.Kind, error) {
+	if k, ok := editKinds[kind]; ok && s.row().selects(kind) {
+		return k, nil
 	}
 	return 0, wordErr("editor.err.groupkind")
+}
+
+// SelectionTakes reports whether a record of kind stands on the map and a
+// selection, a group edit or a copy takes it: the map format's row.
+func (s *mapInspectionEdits) SelectionTakes(kind ui.RecordKind) bool {
+	return s.row().selects(kind)
 }
 
 // recordName is the status note's name of a record.
@@ -143,7 +150,7 @@ func (s *mapInspectionEdits) CopyRecords(refs []ui.RecordRef) (_ ui.InspectionCl
 	}
 	clip := &selectionClip{source: source, from: s.source, host: s}
 	for _, ref := range refs {
-		k, err := selectionKind(ref.Kind)
+		k, err := s.selectionKind(ref.Kind)
 		if err != nil {
 			return nil, "", err
 		}
@@ -312,12 +319,24 @@ func (s *mapInspectionEdits) MoveRecords(refs []ui.RecordRef, offset image.Point
 	return s.moveSet(nil, items, nil, refs)
 }
 
+// moveGate refuses a record move the row's moves list leaves off.
+func (s *mapInspectionEdits) moveGate(refs []ui.RecordRef) error {
+	for _, ref := range refs {
+		if !s.row().moves.has(ref.Kind) {
+			return s.refuse()
+		}
+	}
+	return nil
+}
+
 // moveSet is the one check of a record move: all or nothing.
 func (s *mapInspectionEdits) moveSet(first func(*mapedit.Editor) (bool, error), items []groupPlacement, extra func(*mapedit.Editor) []string, keep []ui.RecordRef) (ui.SelectionEdit, error) {
-	for _, it := range items {
-		if !s.row().moves.has(it.ref.Kind) {
-			return ui.SelectionEdit{}, s.refuse()
-		}
+	refs := make([]ui.RecordRef, len(items))
+	for i, it := range items {
+		refs[i] = it.ref
+	}
+	if err := s.moveGate(refs); err != nil {
+		return ui.SelectionEdit{}, err
 	}
 	return s.groupEditOn(first, items, s.inspector.word("editor.selection.moved"), extra, keep, true)
 }
@@ -336,7 +355,7 @@ func (s *mapInspectionEdits) recordCell(ref ui.RecordRef) (image.Point, error) {
 		y, err := s.model.FieldValue(mapedit.KindEnchantment, ref.Index, mapedit.CellTriggerY.Key())
 		return image.Pt(int(x), int(y)), err
 	}
-	k, err := selectionKind(ref.Kind)
+	k, err := s.selectionKind(ref.Kind)
 	if err != nil {
 		return image.Point{}, err
 	}
@@ -366,7 +385,7 @@ func (s *mapInspectionEdits) movePlacement(ref ui.RecordRef, cell image.Point, f
 			return index, err
 		}}, nil
 	}
-	k, err := selectionKind(ref.Kind)
+	k, err := s.selectionKind(ref.Kind)
 	if err != nil {
 		return groupPlacement{}, err
 	}
@@ -383,6 +402,9 @@ func (s *mapInspectionEdits) movePlacement(ref ui.RecordRef, cell image.Point, f
 // moveItems are the placements that move every record by offset cells, each
 // keeping its fraction within the cell.
 func (s *mapInspectionEdits) moveItems(refs []ui.RecordRef, offset image.Point) ([]groupPlacement, error) {
+	if err := s.moveGate(refs); err != nil {
+		return nil, err
+	}
 	var items []groupPlacement
 	view, err := s.model.Map()
 	if err != nil {
@@ -701,7 +723,7 @@ func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionE
 	d, err := s.setEdit(func(m *mapedit.Editor) (bool, error) {
 		refusals, deleted = nil, 0
 		for i, err := range applySteps(m, len(order), func(i int) error {
-			k, err := selectionKind(order[i].Kind)
+			k, err := s.selectionKind(order[i].Kind)
 			if err == nil {
 				err = s.deleteGate(order[i].Kind)
 			}

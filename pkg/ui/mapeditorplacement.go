@@ -186,7 +186,7 @@ func (e *MapEditor) placement() (placementFrame, bool) {
 func (e *MapEditor) pastePlacement(f *placementFrame, d *InspectionDocument, clip InspectionClip) {
 	v := d.Viewer
 	for _, r := range e.newRecords(d) {
-		if r.Kind.Placed() {
+		if e.takesSelection(r.Kind) {
 			f.Sprites = append(f.Sprites, e.recordSprites(v, r, image.Point{})...)
 			f.Cells = append(f.Cells, placementCells{Rect: r.footprint()})
 		}

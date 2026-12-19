@@ -58,6 +58,25 @@ type InspectionSelection interface {
 	PasteRecords(clip InspectionClip, cell image.Point) (SelectionEdit, error)
 }
 
+// InspectionSelectionKinds is the optional seam of a host that names the
+// record kinds its map takes into a selection, a group edit and a copy: true
+// when the record of kind stands on the map and a selection takes it.
+type InspectionSelectionKinds interface {
+	SelectionTakes(kind RecordKind) bool
+}
+
+// takesSelection reports that kind's records stand on the map and a
+// selection, a group edit or a copy takes them: the host's answer, else the
+// kind's placed row.
+func (e *MapEditor) takesSelection(kind RecordKind) bool {
+	if e.doc != nil {
+		if h, ok := e.doc.Edits.(InspectionSelectionKinds); ok {
+			return h.SelectionTakes(kind)
+		}
+	}
+	return kind.Placed()
+}
+
 // ClipTrigger is a trigger of the map a clip came from that names a record
 // of the clip: its index and name there, and Left, the records it names that
 // the clip does not hold.
@@ -277,7 +296,7 @@ func (e *MapEditor) selectCellsOf(a, b image.Point, kinds []RecordKind) {
 func (e *MapEditor) cellRecords(box image.Rectangle, kinds []RecordKind) []RecordRef {
 	var refs []RecordRef
 	for _, r := range e.doc.Records {
-		if r.Kind.Placed() && r.Spatial && r.Cell.In(box) && (len(kinds) == 0 || slices.Contains(kinds, r.Kind)) {
+		if e.takesSelection(r.Kind) && r.Spatial && r.Cell.In(box) && (len(kinds) == 0 || slices.Contains(kinds, r.Kind)) {
 			refs = append(refs, RecordRef{r.Kind, r.Index})
 		}
 	}
@@ -289,7 +308,7 @@ func (e *MapEditor) cellRecords(box image.Rectangle, kinds []RecordKind) []Recor
 func (e *MapEditor) toggleAt(p image.Point) {
 	hit := -1
 	for _, i := range e.hitsAt(p) {
-		if k := e.doc.Records[i].Kind; k.Placed() && (hit < 0 || k.DragRank() < e.doc.Records[hit].Kind.DragRank()) {
+		if k := e.doc.Records[i].Kind; e.takesSelection(k) && (hit < 0 || k.DragRank() < e.doc.Records[hit].Kind.DragRank()) {
 			hit = i
 		}
 	}
@@ -297,7 +316,7 @@ func (e *MapEditor) toggleAt(p image.Point) {
 		return
 	}
 	refs := slices.Clone(e.selection.refs)
-	if len(refs) == 0 && e.selected >= 0 && e.selected < len(e.doc.Records) && e.doc.Records[e.selected].Kind.Placed() {
+	if len(refs) == 0 && e.selected >= 0 && e.selected < len(e.doc.Records) && e.takesSelection(e.doc.Records[e.selected].Kind) {
 		r := e.doc.Records[e.selected]
 		refs = []RecordRef{{r.Kind, r.Index}}
 	}
@@ -326,7 +345,7 @@ func (e *MapEditor) selectionRefs() []RecordRef {
 		return e.selection.refs
 	}
 	if e.doc != nil && e.selected >= 0 && e.selected < len(e.doc.Records) {
-		if r := e.doc.Records[e.selected]; r.Kind.Placed() && r.Spatial {
+		if r := e.doc.Records[e.selected]; e.takesSelection(r.Kind) && r.Spatial {
 			return []RecordRef{{r.Kind, r.Index}}
 		}
 	}
