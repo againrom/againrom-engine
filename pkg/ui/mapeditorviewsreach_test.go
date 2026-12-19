@@ -94,7 +94,7 @@ func TestMapEditorWindowReachesEveryField(t *testing.T) {
 						// screen the editor takes.
 						e.Layout(1920, 1080)
 					}
-					e.Select(record, false)
+					selectUnitFull(e, record, false)
 					e.objectSpec()
 					reached := map[string]bool{}
 					for _, section := range wideSections(e) {
@@ -198,7 +198,7 @@ func TestMapEditorPlainWordsShowWhole(t *testing.T) {
 		for _, width := range wideWidths {
 			for _, v := range variants {
 				e := wideEditor(t, lang, width, "plain", v.set)
-				e.Select(v.record, false)
+				selectUnitFull(e, v.record, false)
 				e.objectSpec()
 				where := fmt.Sprintf("%s editor %d %s", lang, width, e.doc.Records[v.record].Kind)
 				openBlocks(t, e)

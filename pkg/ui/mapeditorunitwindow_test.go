@@ -46,6 +46,16 @@ func (h *namedHost) Fields(kind RecordKind, index int) []InspectionField {
 
 var namedField = InspectionField{Key: "name", Label: "Name", Section: "identity", Text: true, TextValue: "Gildarius"}
 
+// selectUnitFull selects index and leaves the unit window in the mode the
+// profile chose, as a Details click does from the small window.
+func selectUnitFull(e *MapEditor, index int, jump bool) bool {
+	ok := e.Select(index, jump)
+	if e.UnitWindowMode() == "summary" {
+		e.unitSummaryOpen = false
+	}
+	return ok
+}
+
 func (h *namedHost) UnitSettings(index int, values []InspectionFieldValue) (MapEntity, []InspectionField, *InspectionUnitPreview, error) {
 	entity, fields, preview, err := h.cardHost.UnitSettings(index, values)
 	if h.name.TextValue == "" {
@@ -78,6 +88,9 @@ func namedUnitEditor(t *testing.T, lang string, class int64, plain bool, name In
 	e.props.plain = plain
 	e.Layout(1920, 1080)
 	e.Select(viewsUnit, false)
+	if e.UnitWindowMode() == "summary" {
+		e.unitSummaryOpen = false
+	}
 	return e, named
 }
 

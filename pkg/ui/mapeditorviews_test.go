@@ -253,7 +253,7 @@ func technicalViewsText(t *testing.T) string {
 			}
 			for section := 0; section < sections; section++ {
 				e, _ := viewsEditor(t, lang)
-				e.Select(record, false)
+				selectUnitFull(e, record, false)
 				e.objectSpec()
 				e.obj.section = section
 				fmt.Fprintf(&b, "== %s %s section %d\n%s", lang, e.doc.Records[record].Kind, section, viewsWindowText(e))

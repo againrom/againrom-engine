@@ -84,7 +84,7 @@ func speakerPickEditor(t *testing.T, lang string) (*MapEditor, *speakerPickEdits
 	}
 	e.places[popObject].at, e.places[popObject].placed = image.Pt(e.window.X, e.window.Y), true
 	e.Fit()
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	e.openMessage(1)
 	if _, _, ok := e.objectSpec(); !ok || e.messagePage != 1 {
 		t.Fatal("the message popup did not open")

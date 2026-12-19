@@ -602,6 +602,8 @@
 "editor.unit.look.note" = "Смена пола закрепляет текущее лицо в размещении. Записи NPC сохраняют свою внешность."
 "editor.unit.look.missing" = "Нет предпросмотра"
 "editor.unit.details" = "Подробно"
+"editor.unit.compact" = "Кратко"
+"editor.unit.field.experience" = "Опыт"
 "editor.unit.meaning.tier" = "Вариант типа юнита: %d"
 "editor.unit.meaning.class" = "Определяется по классу юнита"
 "editor.unit.meaning.definition" = "ID шаблона человека: %d"

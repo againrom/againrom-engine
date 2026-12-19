@@ -16,7 +16,7 @@ func TestEditorPersonFigureStandsAtTheGameSize(t *testing.T) {
 			_ = e.Open("popups")
 			e.doc.Edits = &personPortraitProbe{&personSettingsProbe{&settingsPreviewProbe{popupHost: host}}}
 			e.Layout(size.X, size.Y)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			e.props.plain = plain
 			s, _, ok := e.objectSpec()
 			if !ok || e.obj.unit.picture == nil {

@@ -49,7 +49,7 @@ func shrinkWindows() []struct {
 		{"unit object", func(t *testing.T) *MapEditor {
 			e, _ := popupEditor(t)
 			_ = e.Open("popups")
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			return e
 		}},
 	}
@@ -166,7 +166,7 @@ func TestEditorDetailedUnitWindowIsAsWideAsItsContent(t *testing.T) {
 	for _, size := range []image.Point{{1920, 1080}, {1280, 1024}, {640, 480}} {
 		e := wideEditor(t, "en", 1920, "technical", nil)
 		e.Layout(size.X, size.Y)
-		e.Select(viewsUnit, false)
+		selectUnitFull(e, viewsUnit, false)
 		s, _, ok := e.objectSpec()
 		if !ok || e.PlainView() {
 			t.Fatalf("%v: no detailed unit window", size)

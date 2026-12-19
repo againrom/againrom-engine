@@ -32,7 +32,7 @@ func TestEditorPersonWindowOwnerFrames(t *testing.T) {
 			_ = e.Open("popups")
 			e.doc.Edits = &personPortraitProbe{&personSettingsProbe{&settingsPreviewProbe{popupHost: host}}}
 			e.Layout(size.X, size.Y)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			s, _, _ := e.objectSpec()
 			l := layoutPopup(s, e.font, e.bodyFont())
 			pic := e.ChromeImage()
@@ -56,7 +56,7 @@ func TestEditorPersonDetailedViewShowsEverySectionAtOnce(t *testing.T) {
 			_ = e.Open("popups")
 			e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
 			e.Layout(size.X, size.Y)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			s, _, _ := e.objectSpec()
 			if len(s.Tabs) != 0 {
 				t.Fatal("the detailed view still has tabs", s.Tabs)
@@ -103,7 +103,7 @@ func TestEditorPersonNativeTabFromEveryField(t *testing.T) {
 			_ = e.Open("popups")
 			e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
 			e.Layout(size.X, size.Y)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			e.objectSpec()
 			updateEditorKeys(t, e, ebiten.KeyTab)
 			if e.obj.focus < 0 {
@@ -143,7 +143,7 @@ func TestEditorPersonEveryFieldRemainsReachable(t *testing.T) {
 			e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
 			e.SetBodyFont(solidFont15())
 			e.Layout(size.X, size.Y)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			e.objectSpec()
 			for section, name := range []string{"identity", "equipment", "inventory", "stats"} {
 				e.obj.section = section

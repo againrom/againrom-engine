@@ -30,7 +30,7 @@ func TestEditorPersonWindowNativeDraftSaveAndColdLoad(t *testing.T) {
 			if err := e.Open("person.alm"); err != nil {
 				t.Fatal(err)
 			}
-			e.Select(recordOf(doc, "Unit", 0), false)
+			selectUnitFull(t, e, recordOf(doc, "Unit", 0), false)
 			c := &editorClicker{t: t}
 			var field func(string) ui.InspectionField
 			field = func(key string) ui.InspectionField {
@@ -92,7 +92,7 @@ func TestEditorPersonWindowNativeDraftSaveAndColdLoad(t *testing.T) {
 			if !bytes.Equal(raw, s.model.Bytes()) || s.CanUndo() {
 				t.Fatal("Cancel wrote the native draft")
 			}
-			e.Select(recordOf(doc, "Unit", 0), false)
+			selectUnitFull(t, e, recordOf(doc, "Unit", 0), false)
 			choose("face", 7)
 			choose("sex", 0)
 			choose("identity", identityChoiceValue(mapload.Identity{Kind: mapload.UnitPerson, Row: 2}))

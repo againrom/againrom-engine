@@ -20,7 +20,7 @@ func TestEditorPersonWindowUsedByHoldsTheLayoutProperties(t *testing.T) {
 			Targets: map[uint32][]InspectionScriptTarget{scriptUnit: {{Record: 0, Uses: []InspectionScriptUse{{Node: id}}}}},
 		}
 		e.Layout(size.X, size.Y)
-		e.Select(0, false)
+		selectUnitFull(e, 0, false)
 		e.objectSpec()
 		if !e.nativeUnitWindow() {
 			t.Fatalf("%v: the person window is not open", size)
@@ -46,7 +46,7 @@ func TestEditorPersonWindowListsItsUsedByLinks(t *testing.T) {
 		Targets: map[uint32][]InspectionScriptTarget{scriptUnit: {{Record: 0, Uses: []InspectionScriptUse{{Node: id}}}}},
 	}
 	e.Layout(800, 600)
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	e.objectSpec()
 	if !e.nativeUnitWindow() {
 		t.Fatal("the person window is not open")

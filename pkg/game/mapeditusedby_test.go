@@ -13,7 +13,7 @@ import (
 
 func TestObjectUsedByProductionPopup(t *testing.T) {
 	e := parameterEditor(t)
-	e.Select(trigRecord(t, e, "Unit", 0), false)
+	selectUnitFull(t, e, trigRecord(t, e, "Unit", 0), false)
 	if got := strings.Join(e.PopupLines(), "\n"); !strings.Contains(got, "Used by") || !strings.Contains(got, "Rule") || !strings.Contains(got, "objects") {
 		t.Fatalf("unit popup lacks its trigger and node: %s", got)
 	}

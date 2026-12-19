@@ -289,6 +289,20 @@ func (e *MapEditor) switchView() {
 	e.savePanels()
 }
 
+// unitSummaryBack returns a full unit window to its small mode, keeping the
+// window where it stands. The draft stays as typed.
+func (e *MapEditor) unitSummaryBack() {
+	if !e.unitWindowShown() || e.unitSummaryOpen {
+		return
+	}
+	if s, _, ok := e.objectSpec(); ok {
+		e.holdPopup(popObject, layoutPopup(s, e.font, e.bodyFont()).Rect.Min)
+	}
+	e.obj.open, e.obj.focus = -1, -1
+	e.objectTop = 0
+	e.unitSummaryOpen = true
+}
+
 // viewSwitchButton puts the offered view switch at the left end of the
 // window's button row, the window widened to hold the whole row.
 func (e *MapEditor) viewSwitchButton(s *popupSpec) {

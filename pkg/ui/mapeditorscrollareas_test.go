@@ -113,7 +113,7 @@ func TestEveryEditorScrollAreaAnswersWheelTrackAndThumb(t *testing.T) {
 			e, _ := popupEditor(t)
 			e.Layout(1920, 1080)
 			_ = e.Open("popups")
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			e.objectSpec()
 			for i := 0; i < 80; i++ {
 				e.obj.fields[1].Choices = append(e.obj.fields[1].Choices, InspectionChoice{Value: int64(i + 100), Label: fmt.Sprint(i)})
@@ -134,7 +134,7 @@ func TestEveryEditorScrollAreaAnswersWheelTrackAndThumb(t *testing.T) {
 			e, _ := popupEditor(t)
 			e.Layout(1920, 1080)
 			_ = e.Open("popups")
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			for i := 0; i < 100; i++ {
 				e.doc.Records[0].Details = append(e.doc.Records[0].Details, fmt.Sprint(i))
 			}

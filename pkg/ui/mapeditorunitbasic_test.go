@@ -68,6 +68,9 @@ func cardEditor(t *testing.T, lang string, class int64, narrow bool) (*MapEditor
 		t.Fatal(err)
 	}
 	e.Select(viewsUnit, false)
+	if e.UnitWindowMode() == "summary" {
+		e.unitSummaryOpen = false
+	}
 	return e, h
 }
 

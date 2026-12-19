@@ -653,6 +653,7 @@ func (e *MapEditor) Select(index int, jump bool) bool {
 	e.replaceGroup(nil)
 	e.noteSelection("", nil)
 	r := e.doc.Records[index]
+	e.unitSummaryOpen = r.Kind == KindUnit
 	if jump && r.Spatial {
 		e.centerOn(r.Cell)
 	}

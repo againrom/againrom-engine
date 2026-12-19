@@ -17,7 +17,7 @@ func TestEditorDetailedViewWheelScrollsOnlyWhereRowsOverflow(t *testing.T) {
 				e := cornerEditor(t, lang)
 				e.props.plain = false
 				e.Layout(size.X, size.Y)
-				e.Select(viewsUnit, false)
+				selectUnitFull(e, viewsUnit, false)
 				before, _, _ := e.objectSpec()
 				rect := layoutPopup(before, e.font, e.bodyFont()).Rect
 				rows := layoutPopup(before, e.font, e.bodyFont()).Rows

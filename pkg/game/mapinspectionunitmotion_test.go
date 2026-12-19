@@ -40,7 +40,7 @@ func motionWindow(t *testing.T, s *mapInspectionEdits, lang string, plain, treeO
 		t.Fatal(err)
 	}
 	at := slices.IndexFunc(doc.Records, func(r ui.InspectionRecord) bool { return r.Kind == ui.KindUnit })
-	e.Select(at, false)
+	selectUnitFull(t, e, at, false)
 	if e.PlainView() != plain {
 		t.Fatalf("plain %v, want %v", e.PlainView(), plain)
 	}

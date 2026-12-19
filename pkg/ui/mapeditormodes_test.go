@@ -383,11 +383,11 @@ func modesAct(e *MapEditor, name string) string {
 	}
 	switch name {
 	case "ui:select0":
-		e.Select(0, false)
+		selectUnitFull(e, 0, false)
 	case "ui:select2":
 		e.Select(2, false)
 	case "ui:group":
-		e.Select(0, false)
+		selectUnitFull(e, 0, false)
 		p := cell(20, 10)
 		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true, Shift: true}, time.Unix(1, 0))
 		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, Shift: true}, time.Unix(1, 0))

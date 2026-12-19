@@ -400,22 +400,31 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	}
 	var shown []string
 	if native {
-		shown = e.unitSectionsShown(mode, card)
-		s.Width = e.unitWindowWidth() - 32
-		column := e.unitColumnWidth(*s)
-		s.ColumnWidth = column - 2*popupPad
-		full := min(len(e.unitSectionsShown(unitModes[unitModeDetailed], card)), max(1, s.Width/column))
-		s.CentreSize = image.Pt(min(e.popupBounds().Dx(), full*column+widgetSpriteSize+2), e.popupRoom().Dy()-16)
-		s.Columns = max(1, min(len(shown), s.Width/column))
-		if o.band {
+		if mode.small {
+			// The small window is one column of essentials.
+			s.Width = min(e.unitWindowWidth()-32, max(e.unitColumnWidth(*s), 420))
+			s.ColumnWidth = s.Width - 2*popupPad
 			s.Columns = 1
+			s.CentreSize = image.Pt(min(e.popupBounds().Dx(), s.Width+widgetSpriteSize+2), e.popupRoom().Dy()-16)
+			s.At = e.keptCorner(popObject)
+		} else {
+			shown = e.unitSectionsShown(mode, card)
+			s.Width = e.unitWindowWidth() - 32
+			column := e.unitColumnWidth(*s)
+			s.ColumnWidth = column - 2*popupPad
+			full := min(len(e.unitSectionsShown(unitModes[unitModeDetailed], card)), max(1, s.Width/column))
+			s.CentreSize = image.Pt(min(e.popupBounds().Dx(), full*column+widgetSpriteSize+2), e.popupRoom().Dy()-16)
+			s.Columns = max(1, min(len(shown), s.Width/column))
+			if o.band {
+				s.Columns = 1
+			}
+			// A window nobody resized is as wide as its columns need, not as
+			// wide as the editor allows.
+			if e.places[popObject].size.X == 0 {
+				s.Width = min(s.Width, s.Columns*column)
+			}
+			s.At = e.keptCorner(popObject)
 		}
-		// A window nobody resized is as wide as its columns need, not as
-		// wide as the editor allows.
-		if e.places[popObject].size.X == 0 {
-			s.Width = min(s.Width, s.Columns*column)
-		}
-		s.At = e.keptCorner(popObject)
 	}
 	textWidth := 378
 	if native {
@@ -655,6 +664,10 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	case plainShown:
 		e.plainFieldRows(s, links, plain, fieldRows, textWidth)
 	case native:
+		if mode.small {
+			e.unitSmallRows(s, links, fieldRows)
+			break
+		}
 		// Each shown section under its heading, in its column: its fields,
 		// the card after the identity section's, the figure as the doll's.
 		// A group heading that repeats its section's heading is left out.
@@ -743,6 +756,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	}
 	if native && mode.edits {
 		s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
+	}
+	if native && mode.backWord != "" {
+		s.Buttons = append(s.Buttons, e.word(mode.backWord))
 	}
 	o.viewOffer = e.viewOffered()
 	if o.note != "" && w.notes.lines == 0 {
@@ -1245,6 +1261,10 @@ func (e *MapEditor) endFieldTyping() {
 func (e *MapEditor) objectButton(n int) {
 	if run := e.windowRules().runButton; run != nil {
 		_ = run(e, n)
+		return
+	}
+	if n == 3 && e.unitWindowShown() && e.unitModeShown().backWord != "" {
+		e.unitSummaryBack()
 		return
 	}
 	if n == 2 && e.messagePage != 0 && e.dialog != nil && !e.dialog.fresh {

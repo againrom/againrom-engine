@@ -15,7 +15,7 @@ var chromeRectStates = []struct {
 	act  func(e *MapEditor)
 }{
 	{"list", func(*MapEditor) {}},
-	{"unit", func(e *MapEditor) { e.Select(0, false) }},
+	{"unit", func(e *MapEditor) { selectUnitFull(e, 0, false) }},
 	{"structure", func(e *MapEditor) { e.Select(5, false) }},
 	{"trigger", func(e *MapEditor) { e.Select(7, false) }},
 	{"players", func(e *MapEditor) { _ = e.Key("players") }},
@@ -24,7 +24,7 @@ var chromeRectStates = []struct {
 	// The windows at the places the editor gives them.
 	{"unit-own", func(e *MapEditor) {
 		e.places[popObject].placed, e.places[popList].placed = false, false
-		e.Select(0, false)
+		selectUnitFull(e, 0, false)
 	}},
 	{"trigger-own", func(e *MapEditor) {
 		e.places[popObject].placed, e.places[popList].placed = false, false

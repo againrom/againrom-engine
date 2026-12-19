@@ -40,7 +40,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["Apply" "Cancel" "Reset overrides"]
+buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 1
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -83,7 +83,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["Apply" "Cancel" "Reset overrides"]
+buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 2
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -126,7 +126,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["Apply" "Cancel" "Reset overrides"]
+buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Unit section 3
 title "Unit #0"
 1 "Identity and look" "" [] ""
@@ -169,7 +169,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["Apply" "Cancel" "Reset overrides"]
+buttons ["Apply" "Cancel" "Reset overrides" "Compact"]
 == en Structure section 0
 title "Structure #0"
 4 "Cell" "20,20  2x2" [] ""
@@ -244,7 +244,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2"]
+buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2" "\xca\xf0\xe0\xf2\xea\xee"]
 == ru Unit section 1
 title "Unit #0"
 1 "\xcf\xe5\xf0\xf1\xee\xed\xe0\xe6 \xe8 \xee\xe1\xeb\xe8\xea" "" [] ""
@@ -287,7 +287,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2"]
+buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2" "\xca\xf0\xe0\xf2\xea\xee"]
 == ru Unit section 2
 title "Unit #0"
 1 "\xcf\xe5\xf0\xf1\xee\xed\xe0\xe6 \xe8 \xee\xe1\xeb\xe8\xea" "" [] ""
@@ -330,7 +330,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2"]
+buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2" "\xca\xf0\xe0\xf2\xea\xee"]
 == ru Unit section 3
 title "Unit #0"
 1 "\xcf\xe5\xf0\xf1\xee\xed\xe0\xe6 \xe8 \xee\xe1\xeb\xe8\xea" "" [] ""
@@ -373,7 +373,7 @@ title "Unit #0"
 2 "Add carried item" "0" [] ""
 3 "Carried item 1" "0x0102: Mace" [] ""
 tabs [] active 0 columns 3
-buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2"]
+buttons ["\xcf\xf0\xe8\xec\xe5\xed\xe8\xf2\xfc" "\xce\xf2\xec\xe5\xed\xe0" "\xd1\xe1\xf0\xee\xf1 \xef\xe0\xf0\xe0\xec\xe5\xf2\xf0\xee\xe2" "\xca\xf0\xe0\xf2\xea\xee"]
 == ru Structure section 0
 title "Structure #0"
 4 "\xca\xeb\xe5\xf2\xea\xe0" "20,20  2x2" [] ""

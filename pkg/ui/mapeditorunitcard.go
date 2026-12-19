@@ -10,24 +10,26 @@ import (
 // The unit window is one window in three modes. The detailed mode shows every
 // section a unit has data for, each in its column: who the unit is with its
 // card, the doll, the equipment and the bag. The normal mode is the same
-// window less the parts unitModes names, and the summary mode is the doll
-// alone under the unit's name, with Details as its switch. The card is drawn
-// cardScale times its size and edits each value it states in place: an input
-// stands where the card draws the value. The switch changes what shows, never
-// a value: the modes edit the one draft and Apply writes it through
-// applyObject.
+// window less the parts unitModes names. The summary mode, the small window
+// every unit opens in, shows the essentials with Details as its switch to a
+// full mode; a full mode has Compact as its way back. The card is drawn
+// cardScale times its size and edits each value it states in place. The
+// switch changes what shows, never a value: the modes edit the one draft and
+// Apply writes it through applyObject.
 
 // unitMode is one mode of the unit window: what it leaves out of the detailed
 // window, whole sections and single fields, or the only sections it shows;
-// whether it shows the character card and the edits (Apply, Cancel, Reset
-// and the triggers that use the unit); and its switch's caption, empty for
-// the view switch's.
+// whether it is the small window, shows the character card and the edits
+// (Apply, Cancel, Reset and the triggers that use the unit); and its switch
+// and way-back captions, empty for none.
 type unitMode struct {
 	name           string
 	sections, keys []string
 	only           []string
+	small          bool
 	card, edits    bool
 	switchWord     string
+	backWord       string
 }
 
 // The unit window's modes, by their place in unitModes.
@@ -37,22 +39,29 @@ const (
 	unitModeSummary
 )
 
+// unitSmallKeys are the fields the summary mode shows, in the order the small
+// window states them.
+var unitSmallKeys = []string{"name", "identity", "definition", "owner", "group", "level", "hp", "hpmax"}
+
 // unitModes are the unit window's detailed mode, the profile's "technical"
-// view; its normal mode, the profile's "plain" view; and the summary mode a
-// map click on the unit opens.
+// view; its normal mode, the profile's "plain" view; and the summary mode,
+// the small window every unit opens in.
 var unitModes = [...]unitMode{
-	unitModeDetailed: {name: "detailed", card: true, edits: true},
-	unitModeNormal:   {name: "normal", sections: []string{"equipment", "inventory"}, keys: []string{"face", "sex"}, card: true, edits: true},
-	unitModeSummary:  {name: "summary", only: []string{"doll"}, switchWord: "editor.unit.details"},
+	unitModeDetailed: {name: "detailed", card: true, edits: true, backWord: "editor.unit.compact"},
+	unitModeNormal:   {name: "normal", sections: []string{"equipment", "inventory"}, keys: []string{"face", "sex"}, card: true, edits: true, backWord: "editor.unit.compact"},
+	unitModeSummary:  {name: "summary", small: true, switchWord: "editor.unit.details"},
 }
 
 // leaves reports that the mode does not show field f.
 func (m unitMode) leaves(f InspectionField) bool {
+	if m.small {
+		return !slices.Contains(unitSmallKeys, f.Key)
+	}
 	return slices.Contains(m.sections, f.Section) || slices.Contains(m.keys, f.Key) || m.only != nil && !slices.Contains(m.only, f.Section)
 }
 
-// unitModeShown is the mode the unit window shows: the summary while a map
-// click opened it, else the mode the profile chose.
+// unitModeShown is the mode the unit window shows: the summary while a unit
+// was opened and has not switched to a full mode, else the profile's mode.
 func (e *MapEditor) unitModeShown() unitMode {
 	switch {
 	case e.unitSummaryOpen:
@@ -77,7 +86,7 @@ func (e *MapEditor) UnitWindowMode() string {
 // draws none.
 func (e *MapEditor) UnitFace() (image.Rectangle, bool) {
 	s, _, ok := e.objectSpec()
-	if !ok || !e.unitWindowShown() {
+	if !ok || !e.unitWindowShown() || e.unitModeShown().small {
 		return image.Rectangle{}, false
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
@@ -101,6 +110,9 @@ var unitColumns = []string{"identity", "doll", "equipment", "inventory"}
 // has data for in mode m: identity always, the doll for a person's card, a
 // section of fields while the mode shows one of them.
 func (e *MapEditor) unitSectionsShown(m unitMode, card *PanelSubject) []string {
+	if m.small {
+		return []string{"identity"}
+	}
 	r := e.doc.Records[e.selected]
 	var out []string
 	for _, section := range unitColumns {
@@ -476,4 +488,75 @@ func (e *MapEditor) UnitFieldPlaces() map[string]string {
 		}
 	}
 	return out
+}
+
+// unitSmallRows adds to s the small window's rows: its editable essential
+// fields in the order name, class, player, group, level or experience,
+// health and maximum health, then the position as text.
+func (e *MapEditor) unitSmallRows(s *popupSpec, links *[]int, field func(int, string, bool) int) {
+	o := &e.obj
+	r := e.doc.Records[e.selected]
+	keyField := func(key string) bool {
+		i := slices.IndexFunc(o.fields, func(f InspectionField) bool { return f.Key == key })
+		if i < 0 || hiddenField(r, o.fields[i]) {
+			return false
+		}
+		return field(i, "", false) >= 0
+	}
+	text := func(label, value string) {
+		s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: label, Value: value}), append(*links, 0)
+	}
+	if !keyField("name") {
+		text(e.word("editor.unit.field.name"), e.unitSmallName())
+	}
+	if !keyField("identity") && !keyField("definition") {
+		keyField("class")
+	}
+	keyField("owner")
+	keyField("group")
+	if !keyField("level") {
+		text(e.word("editor.unit.field.experience"), e.unitSmallExperience())
+	}
+	keyField("hp")
+	keyField("hpmax")
+	text(e.word("editor.plain.position"), e.unitSmallPosition())
+}
+
+// unitSmallName is the name the small window shows where the unit window has
+// no name field: the host's display name for the unit, else its card's name.
+func (e *MapEditor) unitSmallName() string {
+	if e.obj.unit.ok && e.obj.unit.entity.Name != "" {
+		return e.obj.unit.entity.Name
+	}
+	if card, _ := e.unitSettings(); card != nil {
+		if name, ok := PanelSubjectName(*card); ok {
+			return name
+		}
+	}
+	return ""
+}
+
+// unitSmallExperience is the experience the small window shows where the unit
+// has no level field: the value the game builds for it.
+func (e *MapEditor) unitSmallExperience() string {
+	if e.obj.unit.ok {
+		return fmt.Sprintf("%d", e.obj.unit.entity.Char.Experience)
+	}
+	if card, _ := e.unitSettings(); card != nil {
+		return fmt.Sprintf("%d", card.Char.Experience)
+	}
+	return "0"
+}
+
+// unitSmallPosition is the cell the small window shows for the unit, as the
+// pending move leaves it.
+func (e *MapEditor) unitSmallPosition() string {
+	cell := image.Point{}
+	if e.doc != nil && e.selected >= 0 && e.selected < len(e.doc.Records) {
+		cell = e.doc.Records[e.selected].Cell
+	}
+	if e.obj.move != nil {
+		cell = *e.obj.move
+	}
+	return fmt.Sprintf("%d, %d", cell.X, cell.Y)
 }

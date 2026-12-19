@@ -231,7 +231,7 @@ func technicalReachText(t *testing.T) string {
 		for _, width := range wideWidths {
 			for _, record := range []int{viewsUnit, viewsStructure, viewsSack} {
 				e := wideEditor(t, lang, width, "technical", nil)
-				e.Select(record, false)
+				selectUnitFull(e, record, false)
 				e.objectSpec()
 				for _, section := range wideSections(e) {
 					openSection(t, e, section)

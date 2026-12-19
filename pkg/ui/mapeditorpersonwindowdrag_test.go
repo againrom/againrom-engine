@@ -13,7 +13,7 @@ func TestEditorPersonWindowDragPastEveryEdgeStillDraws(t *testing.T) {
 			_ = e.Open("popups")
 			e.doc.Edits = &personPortraitProbe{&personSettingsProbe{&settingsPreviewProbe{popupHost: host}}}
 			e.Layout(800, 600)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			if _, _, ok := e.objectSpec(); !ok || !e.nativeUnitWindow() {
 				t.Fatal("the person window is not open")
 			}

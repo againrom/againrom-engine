@@ -10,7 +10,7 @@ func TestMapEditorRecordWindowFloatsWithoutRightPanel(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := panelsEditor(t, 1920, 1080, lang)
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			s, _, ok := e.objectSpec()
 			if !ok {
 				t.Fatal("selected record has no window")

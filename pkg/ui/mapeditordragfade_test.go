@@ -15,7 +15,7 @@ func dragFadeEditor(t *testing.T) (*MapEditor, *modesCalls, popupLayout) {
 	e.Layout(1920, 1080)
 	e.Fit()
 	e.places[popObject].at, e.places[popObject].placed = e.CellPoint(image.Pt(26, 20)), true
-	if !e.Select(0, false) {
+	if !selectUnitFull(e, 0, false) {
 		t.Fatal("unit 0 does not select")
 	}
 	s, _, ok := e.objectSpec()

@@ -31,7 +31,7 @@ func TestEditorPersonWindowFacingPadInBothViews(t *testing.T) {
 				h.self, e.doc.Edits = p, p
 				e.props.plain = plain
 				e.obj.doc = nil
-				e.Select(0, false)
+				selectUnitFull(e, 0, false)
 				e.objectSpec()
 				if !e.nativeUnitWindow() || e.PlainView() != plain {
 					t.Fatalf("person window %v, plain %v", e.nativeUnitWindow(), e.PlainView())

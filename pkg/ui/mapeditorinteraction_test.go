@@ -106,7 +106,7 @@ func TestEditorCardKeepsUsedByLinesInContentColumn(t *testing.T) {
 		Actions: []InspectionScriptNode{{Record: id, Label: strings.Repeat("Long reference ", 12)}},
 		Targets: map[uint32][]InspectionScriptTarget{scriptUnit: {{Record: 0, Uses: []InspectionScriptUse{{Node: id}}}}},
 	}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	s, links, _ := e.objectSpec()
 	first := -1
 	for i, link := range links {
@@ -156,7 +156,7 @@ func TestEditorUnitCardRebuildsForDraftWithoutApply(t *testing.T) {
 	e, host := popupEditor(t)
 	_ = e.Open("popups")
 	e.doc.Edits = &settingsPreviewProbe{popupHost: host}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	s, _, _ := e.objectSpec()
 	if s.Card == nil {
 		t.Fatal("unit settings omit game card")
@@ -210,7 +210,7 @@ func TestEditorUnitDraftHidesFieldsTheResolvedIdentityDoesNotRead(t *testing.T) 
 	e, host := popupEditor(t)
 	_ = e.Open("popups")
 	e.doc.Edits = &settingsPreviewProbe{popupHost: host, hide: true}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	if _, _, ok := e.objectSpec(); !ok {
 		t.Fatal("missing object popup")
 	}
@@ -226,7 +226,7 @@ func TestEditorReadOnlyDraftLinesCannotReceiveFocusOrWrites(t *testing.T) {
 	e, host := popupEditor(t)
 	_ = e.Open("popups")
 	e.doc.Edits = &settingsPreviewProbe{popupHost: host, readOnly: true}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_, _, _ = e.objectSpec()
 	last := len(e.obj.fields) - 1
 	if e.fieldRow(last) >= 0 || e.nextObjectField(last-1) != 0 {
@@ -266,7 +266,7 @@ func TestEditorListsClampAndThumbFollowsPointer(t *testing.T) {
 				m = s.List
 				bar = listBar(l.List, m)
 			case "dropdown":
-				e.Select(0, false)
+				selectUnitFull(e, 0, false)
 				e.objectSpec()
 				o := &e.obj
 				for i := 0; i < 80; i++ {
@@ -280,7 +280,7 @@ func TestEditorListsClampAndThumbFollowsPointer(t *testing.T) {
 				m = d.List
 				bar = listBar(d.listBox(e.bodyFont()), m)
 			case "details":
-				e.Select(0, false)
+				selectUnitFull(e, 0, false)
 				for i := 0; i < 100; i++ {
 					e.doc.Records[0].Details = append(e.doc.Records[0].Details, fmt.Sprint(i))
 				}
@@ -408,7 +408,7 @@ func TestEditorCancelClosesAndRestoresDraftAndPromptState(t *testing.T) {
 		t.Run(control, func(t *testing.T) {
 			e, h := popupEditor(t)
 			_ = e.Open("popups")
-			e.Select(0, false)
+			selectUnitFull(e, 0, false)
 			e.objectSpec()
 			raw := append([]byte(nil), e.doc.SourceBytes...)
 			selection := e.selected
@@ -439,7 +439,7 @@ func TestEditorCancelClosesAndRestoresDraftAndPromptState(t *testing.T) {
 func TestEditorObjectCellPickRemainsADraftOnCancel(t *testing.T) {
 	e, h := popupEditor(t)
 	_ = e.Open("popups")
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	e.objectSpec()
 	raw := append([]byte(nil), e.doc.SourceBytes...)
 	e.objectRowPress(popupRowButton, e.obj.cell)

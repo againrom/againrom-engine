@@ -88,7 +88,7 @@ func TestEditorPersonWindowLeavesTheStatusLine(t *testing.T) {
 	_ = e.Open("popups")
 	e.doc.Edits = &personPortraitProbe{&personSettingsProbe{&settingsPreviewProbe{popupHost: host}}}
 	e.Layout(640, 480)
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	s, _, ok := e.objectSpec()
 	if !ok || !e.nativeUnitWindow() {
 		t.Fatal("the person window is not open")

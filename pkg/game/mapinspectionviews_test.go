@@ -72,7 +72,7 @@ func viewsWindow(t *testing.T, s *mapInspectionEdits, plain bool, kind ui.Record
 	if at < 0 {
 		t.Fatalf("no %s record", kind)
 	}
-	e.Select(at, false)
+	selectUnitFull(t, e, at, false)
 	if e.PlainView() != plain {
 		t.Fatalf("%s window plain %v, want %v", kind, e.PlainView(), plain)
 	}
@@ -408,7 +408,7 @@ func TestEditorViewsKeepUnknownBytes(t *testing.T) {
 	b := inspectionFixtureBytes(t)
 	_, e, _ := openTestMapEditor(t, b)
 	e.SetPanelProfile(nil, os.ErrNotExist, nil)
-	e.Select(0, false)
+	selectUnitFull(t, e, 0, false)
 	if !e.PlainView() {
 		t.Fatal("the unit window opened technical")
 	}

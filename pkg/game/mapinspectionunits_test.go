@@ -115,7 +115,7 @@ func enterField(e *ui.MapEditor, field int, text string) error {
 
 func TestMapEditorClonesAUnitOntoAClickedCell(t *testing.T) {
 	b, e := openAuthoring(t)
-	e.Select(0, true)
+	selectUnitFull(t, e, 0, true)
 	// The front window floats over the map: the target is the first cell
 	// from (9,10) to the right that the window leaves uncovered.
 	uncovered := func() image.Point {
@@ -135,7 +135,7 @@ func TestMapEditorClonesAUnitOntoAClickedCell(t *testing.T) {
 	if len(authoredUnits(t, e)) != 2 {
 		t.Fatal("a click without C cloned")
 	}
-	e.Select(0, true)
+	selectUnitFull(t, e, 0, true)
 	_ = e.Key("clone")
 	cell = uncovered()
 	clickCell(e, cell)
@@ -165,7 +165,7 @@ func TestMapEditorDeletesTheSelectedUnit(t *testing.T) {
 		t.Fatal("delete without a selection changed the map")
 	}
 	_ = e.Key("escape")
-	e.Select(0, true)
+	selectUnitFull(t, e, 0, true)
 	if err := e.Key("delete"); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestMapEditorDeletesTheSelectedUnit(t *testing.T) {
 // owner and its hit points, each one Undo step.
 func TestMapEditorSetsUnitFieldsWithChecks(t *testing.T) {
 	b, e := openAuthoring(t)
-	e.Select(1, true)
+	selectUnitFull(t, e, 1, true)
 	person := func(row int) string {
 		return strconv.FormatInt(identityChoiceValue(mapload.Identity{Kind: mapload.UnitPerson, Row: row}), 10)
 	}

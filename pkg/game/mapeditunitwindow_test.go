@@ -110,7 +110,7 @@ func TestEditorAnimalOpensThePersonsUnitWindow(t *testing.T) {
 	_, person := unitWindowFixture(t, "", false)
 	_, animal := openAuthoring(t)
 	animal.Layout(1920, 1080)
-	animal.Select(1, false)
+	selectUnitFull(t, animal, 1, false)
 	c := &editorClicker{t: t}
 	for name, e := range map[string]*ui.MapEditor{"person": person, "animal": animal} {
 		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch}); !ok {

@@ -44,7 +44,7 @@ func derivedEditor(t *testing.T, lang string, panel bool, shift int, npc bool) *
 		t.Fatal(err)
 	}
 	e.Layout(1920, 1080)
-	e.Select(viewsUnit, false)
+	selectUnitFull(e, viewsUnit, false)
 	return e
 }
 

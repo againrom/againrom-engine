@@ -156,7 +156,7 @@ func followChecks(t *testing.T) string {
 	t.Helper()
 	e, _ := popupEditor(t)
 	_ = e.Open("popups")
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_, l0 := objectLayout(t, e)
 	var edit0 popupRowRect
 	for _, r := range l0.Rows {

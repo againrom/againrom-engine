@@ -114,7 +114,7 @@ func TestMessageSpeakerPickButtonShowsItIsArmed(t *testing.T) {
 	if e.Selected() != 1 {
 		t.Fatalf("the click after the second press selected record %d, want the unit 1", e.Selected())
 	}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	e.openMessage(1)
 	pressSpeakerPick(t, e, 0)
 	_ = e.Key("escape")

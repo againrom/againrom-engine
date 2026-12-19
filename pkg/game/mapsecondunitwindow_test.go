@@ -30,7 +30,7 @@ func secondUnitWindow(t *testing.T, plain bool) (*ui.MapEditor, *mapInspectionEd
 	if at < 0 {
 		t.Fatal("no unit record")
 	}
-	e.Select(at, false)
+	selectUnitFull(t, e, at, false)
 	return e, doc.Edits.(*mapInspectionEdits)
 }
 

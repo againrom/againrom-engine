@@ -119,7 +119,7 @@ func TestEditorGroupPopupFollowsUndoRedoAndEdits(t *testing.T) {
 		t.Fatalf("the member row opened record %d", e.selected)
 	}
 	// A group left with no member closes its popup.
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	openGroup(t, e)
 	if err := e.adoptEdit(h.regroup(2, 2), nil); err != nil {
 		t.Fatal(err)

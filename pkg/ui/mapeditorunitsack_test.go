@@ -122,7 +122,7 @@ func sackRow(e *MapEditor) int {
 // window to the detailed view first.
 func openUnitBag(t *testing.T, e *MapEditor, view string) {
 	t.Helper()
-	e.Select(viewsUnit, false)
+	selectUnitFull(e, viewsUnit, false)
 	if view == "plain" {
 		if sackRow(e) >= 0 || strings.Contains(strings.Join(e.PopupLines(), "\n"), "Bag: Mace") {
 			t.Fatalf("the basic view shows the bag:\n%s", strings.Join(e.PopupLines(), "\n"))

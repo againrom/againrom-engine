@@ -17,7 +17,7 @@ import (
 func TestEditorUnitBlockWritesInheritAndExplicitZero(t *testing.T) {
 	raw, e := openAuthoring(t)
 	rec := recordIndex(t, e, "Unit", 0)
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	typer := overrideTyper{t: t, c: &editorClicker{t: t, now: time.Unix(1, 0)}, e: e, i: 0}
 	witness := func(before []byte, key string, v int64) []byte {
 		t.Helper()
@@ -43,7 +43,7 @@ func TestEditorUnitBlockWritesInheritAndExplicitZero(t *testing.T) {
 	}{{"hp", "0", 0}, {"hp", "", -1}, {"mana", "0", 0}, {"mana", "", -1}, {"body", "5", 5}, {"body", "", 0}, {"protection.fire", "9", 9}} {
 		before := e.Document().SourceBytes
 		typer.text(c.key, c.text)
-		e.Select(rec, true)
+		selectUnitFull(t, e, rec, true)
 		if got := value(c.key); got != c.want || !bytes.Equal(e.Document().SourceBytes, witness(before, c.key, c.want)) {
 			t.Fatalf("%s %q: value %d, want %d with SetField's bytes", c.key, c.text, got, c.want)
 		}
@@ -53,7 +53,7 @@ func TestEditorUnitBlockWritesInheritAndExplicitZero(t *testing.T) {
 	}
 
 	typer.clear("protection.fire")
-	e.Select(rec, true)
+	selectUnitFull(t, e, rec, true)
 	if value("protection.fire") != 0 || !bytes.Equal(e.Document().SourceBytes, raw) {
 		t.Fatal("Inherit did not clear the protection back to the bytes before")
 	}

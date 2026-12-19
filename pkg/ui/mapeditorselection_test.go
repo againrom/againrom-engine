@@ -85,7 +85,7 @@ func TestMapEditorRectangleSelectsExactlyTheRecordsInside(t *testing.T) {
 
 func TestMapEditorShiftClickAddsAndRemovesARecord(t *testing.T) {
 	e, _ := newModesEditor(t, "full")
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	selectionClick(e, image.Pt(20, 10))
 	if !slices.Equal(e.selection.refs, []RecordRef{refUnit0, refUnit1}) || !e.selectionShown() {
 		t.Fatalf("Shift click on Unit 1 left %v", e.selection.refs)
@@ -122,7 +122,7 @@ func TestMapEditorGroupDragMovesTheGroupByTheRecordsOffset(t *testing.T) {
 	}
 	// Control: one selected record moves alone.
 	e, calls = newModesEditor(t, "full")
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	selectionDrag(e, image.Pt(10, 10), image.Pt(14, 12), false)
 	if got := lastCall(calls); got != "Move Unit 0 (14,12)" {
 		t.Errorf("single drag called %q", got)
@@ -175,7 +175,7 @@ func TestMapEditorGroupKeys(t *testing.T) {
 	// Control: one selected record deletes alone, and a paste with nothing
 	// copied calls nothing and says so.
 	e, calls = newModesEditor(t, "full")
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_ = e.Key("delete")
 	if got := lastCall(calls); got != "Delete Unit 0" {
 		t.Errorf("single delete called %q", got)

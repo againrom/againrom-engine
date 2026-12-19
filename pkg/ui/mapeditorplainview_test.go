@@ -25,7 +25,7 @@ func plainEditor(t *testing.T, lang string, profile []byte, record int) (*MapEdi
 		return nil
 	})
 	e.Layout(1280, 800)
-	e.Select(record, false)
+	selectUnitFull(e, record, false)
 	return e, h, saved
 }
 
@@ -291,7 +291,7 @@ func TestMapEditorViewChoiceRoundTrip(t *testing.T) {
 		}
 	}
 	bare, _ := viewsEditor(t, "en")
-	bare.Select(viewsUnit, false)
+	selectUnitFull(bare, viewsUnit, false)
 	if bare.PlainView() {
 		t.Fatal("an editor without a profile shows the plain view")
 	}

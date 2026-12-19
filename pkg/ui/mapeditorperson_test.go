@@ -53,13 +53,13 @@ func TestEditorPersonWindowFitsAndPaintsBothLanguages(t *testing.T) {
 					return encoded
 				})
 				e.Layout(size.X, size.Y)
-				e.Select(0, false)
+				selectUnitFull(e, 0, false)
 				raw := bytes.Clone(e.doc.SourceBytes)
 				for section := 0; section < 4; section++ {
 					e.obj.section = section
 					s, _, ok := e.objectSpec()
 					l := layoutPopup(s, e.font, e.bodyFont())
-					if !ok || !l.Rect.In(image.Rectangle{Max: size}) || len(l.Tabs) != 0 || len(l.Buttons) != 3 || s.Card == nil {
+					if !ok || !l.Rect.In(image.Rectangle{Max: size}) || len(l.Tabs) != 0 || len(l.Buttons) != 4 || s.Card == nil {
 						t.Fatal("person layout", size, section, l.Rect)
 					}
 					for _, r := range l.Buttons {
@@ -146,7 +146,7 @@ func TestEditorPersonKeyboardChoosesBeforeApplying(t *testing.T) {
 	e, host := popupEditor(t)
 	_ = e.Open("popups")
 	e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_ = e.Key("field")
 	if e.prompt.open() || !e.objectTyping() {
 		t.Fatal("E did not open the person window")
@@ -182,7 +182,7 @@ func TestEditorPersonTabKeepsFocusVisibleAcrossSections(t *testing.T) {
 	_ = e.Open("popups")
 	e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
 	e.Layout(640, 480)
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_ = e.Key("field")
 	seen := map[string]bool{}
 	for range 60 {
@@ -207,7 +207,7 @@ func TestEditorPersonNumericDraftKeepsTypingUndo(t *testing.T) {
 	e, host := popupEditor(t)
 	_ = e.Open("popups")
 	e.doc.Edits = &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_ = e.Key("field")
 	original := e.obj.buf[e.obj.focus]
 	_ = e.Key("selectall")

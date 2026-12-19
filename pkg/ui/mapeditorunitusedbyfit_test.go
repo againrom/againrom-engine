@@ -33,7 +33,7 @@ func TestUnitWindowUsedByLinksFitAndOpenTheirOwnObject(t *testing.T) {
 			e.Layout(size.X, size.Y)
 			// open shows the unit with its Used by fold open, scrolled by top.
 			open := func(top int) (popupSpec, []int, popupLayout) {
-				e.Select(0, false)
+				selectUnitFull(e, 0, false)
 				e.objectSpec()
 				e.obj.usesTurned = true
 				e.ScrollDetails(top)

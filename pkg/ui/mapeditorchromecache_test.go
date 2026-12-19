@@ -103,7 +103,7 @@ func TestEditorUnitNameTypingBuildsPreviewAfterPause(t *testing.T) {
 	_ = e.Open("popups")
 	counted := &countedUnitHost{personSettingsProbe: &personSettingsProbe{&settingsPreviewProbe{popupHost: host}}}
 	e.doc.Edits = counted
-	e.Select(0, false)
+	selectUnitFull(e, 0, false)
 	_ = e.Key("field")
 	e.objectSpec()
 	name := -1

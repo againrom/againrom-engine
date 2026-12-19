@@ -45,7 +45,7 @@ func TestEditorPlainUnitWindowOffersTheMercenaryLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.SetPanelProfile(nil, os.ErrNotExist, nil)
-	e.Select(recordOf(doc, "Unit", index), false)
+	selectUnitFull(t, e, recordOf(doc, "Unit", index), false)
 	if !e.PlainView() {
 		t.Fatal("the unit window opened technical")
 	}
@@ -99,7 +99,7 @@ func TestEditorPlainUnitWindowOffersTheMercenaryLevel(t *testing.T) {
 
 	for _, plain := range []bool{true, false} {
 		e.SetPanelProfile(nil, os.ErrNotExist, nil)
-		e.Select(recordOf(doc, "Unit", 0), false)
+		selectUnitFull(t, e, recordOf(doc, "Unit", 0), false)
 		if !plain {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlViewSwitch})
 			c.click(e, r, ok, "view switch")

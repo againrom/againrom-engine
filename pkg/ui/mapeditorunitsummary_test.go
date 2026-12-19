@@ -2,16 +2,16 @@ package ui
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 )
 
-// The summary mode is the detailed mode reduced by the one builder: its rows
-// are the detailed mode's rows, in order, less every field row, heading and
-// card row, so only the doll column's figure and portrait stand; it shows no
-// card and no edit button, and its switch reads Details.
+// The summary mode is the small mode of the one builder: the essentials of
+// the detailed mode in the small order, with Experience and Position stated,
+// no card, no figure, no edit button, and Details as its switch.
 func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 	type shown struct {
-		kind         popupRowKind
 		label, value string
 		hold         popupHold
 		portrait     bool
@@ -25,7 +25,7 @@ func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 		}
 		var out []shown
 		for i, row := range s.Rows {
-			r := shown{kind: row.Kind, label: row.Label, value: row.Value, hold: row.Hold, portrait: row.Portrait != nil}
+			r := shown{label: row.Label, value: row.Value, hold: row.Hold, portrait: row.Portrait != nil}
 			if f, ok := e.obj.rowField[i]; ok {
 				r.key = e.obj.fields[f].Key
 			}
@@ -33,39 +33,42 @@ func TestEditorUnitSummaryModeIsTheDetailedModeReduced(t *testing.T) {
 		}
 		return s, out
 	}
-	faces := 0
-	defer func() {
-		if faces == 0 {
-			t.Error("no unit's summary shows a face")
-		}
-	}()
 	for _, lang := range []string{"en", "ru"} {
 		for _, class := range []int64{300, 301} {
 			name := fmt.Sprintf("%s class %d", lang, class)
 			e := unitWindowEditor(t, lang, class, false)
 			whole, detailed := build(e, false)
 			s, summary := build(e, true)
-			at, figures := 0, 0
+			all := map[string]bool{}
+			for _, r := range detailed {
+				if r.key != "" {
+					all[r.key] = true
+				}
+			}
+			keys := map[string]bool{}
 			for _, r := range summary {
-				if r.key != "" || r.hold != holdFigure && !r.portrait {
+				if r.hold == holdFigure || r.portrait {
+					t.Errorf("%s: the summary shows a figure or portrait", name)
+				}
+				if r.key == "" {
+					continue
+				}
+				if !slices.Contains(unitSmallKeys, r.key) || !all[r.key] {
 					t.Errorf("%s: the summary shows row %q %q (%s)", name, r.label, r.value, r.key)
 				}
-				for at < len(detailed) && detailed[at] != r {
-					at++
-				}
-				if at == len(detailed) {
-					t.Fatalf("%s: the summary's row %q is not the detailed mode's, in its order", name, r.label)
-				}
-				at++
+				keys[r.key] = true
 			}
-			for _, d := range detailed {
-				if d.hold == holdFigure || d.portrait {
-					figures++
+			for key := range all {
+				if slices.Contains(unitSmallKeys, key) && !keys[key] {
+					t.Errorf("%s: the summary hides the essential field %s", name, key)
 				}
 			}
-			faces += figures
-			if figures != len(summary) {
-				t.Errorf("%s: the summary shows %d of the detailed mode's %d figure and portrait rows", name, len(summary), figures)
+			lines := strings.Join(e.PopupLines(), "\n")
+			for _, word := range []string{"editor.unit.field.experience", "editor.plain.position"} {
+				label := e.word(word)
+				if !strings.Contains(lines, label) {
+					t.Errorf("%s: the summary lacks %q in %q", name, label, lines)
+				}
 			}
 			if whole.Card == nil || s.Card != nil || len(s.Buttons) != 0 || s.SwitchButton != e.word("editor.unit.details") {
 				t.Errorf("%s: the summary shows card %v, buttons %q, switch %q", name, s.Card != nil, s.Buttons, s.SwitchButton)
