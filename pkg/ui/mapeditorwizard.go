@@ -104,9 +104,12 @@ type wizItem struct {
 	// interactive marks the dialog item that starts a dialogue file: it and
 	// the message item are one list entry, the row's source choosing.
 	interactive bool
-	// hero marks a dialogue reply's starting hero condition row, which writes
-	// no script node.
-	hero bool
+}
+
+// readsHero marks a dialogue reply's starting hero condition row, which writes
+// no script node: its one parameter reads a hero word.
+func (it wizItem) readsHero() bool {
+	return len(it.params) == 1 && it.params[0].kind == wpHero
 }
 
 var (
@@ -269,7 +272,7 @@ func opItems(rows []scriptprofile.Op, dialogue ...bool) []wizItem {
 	slices.SortStableFunc(out, func(a, b wizItem) int { return cmp.Compare(a.order, b.order) })
 	if len(dialogue) > 0 && dialogue[0] {
 		out = append(out, wizItem{
-			labelWord: "editor.towns.when.hero", subject: subjectHeroes, hero: true,
+			labelWord: "editor.towns.when.hero", subject: subjectHeroes,
 			opcode: math.MaxUint32, rightParam: -1,
 			params: []wizParam{{kind: wpHero, labelWord: "editor.towns.when.hero"}},
 		})
@@ -630,7 +633,7 @@ func (e *MapEditor) wizardRows(t *InspectionTrigger) []wizRow {
 // heroItem is the row item of a starting hero condition.
 func (e *MapEditor) heroItem() int {
 	items := e.wizItems(true)
-	if i := slices.IndexFunc(items, func(it wizItem) bool { return it.hero }); i >= 0 {
+	if i := slices.IndexFunc(items, func(it wizItem) bool { return it.readsHero() }); i >= 0 {
 		return i
 	}
 	// A dialogue's parts are read before its window is shown; the hero
@@ -1565,7 +1568,7 @@ func (e *MapEditor) rowsPlan(t WizardTrigger, rows []wizRow) (WizardTrigger, err
 			unchanged = unchanged && strings.TrimSpace(row.vals[k]) == strings.TrimSpace(row.orig[k])
 		}
 		items := e.wizItems(row.condition)
-		if row.condition && row.item >= 0 && row.item < len(items) && items[row.item].hero {
+		if row.condition && row.item >= 0 && row.item < len(items) && items[row.item].readsHero() {
 			word := row.hero
 			if !unchanged || word == "" {
 				it := items[row.item]

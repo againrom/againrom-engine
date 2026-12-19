@@ -518,9 +518,6 @@ func (e *MapEditor) menuItems(menu string) []menuItem {
 	return out
 }
 
-// brushMenuKeys is the row key of each brush mode: its toolbar button's.
-var brushMenuKeys = map[brushMode]string{brushTerrain: "brush.terrain", brushHeight: "brush.height", brushObjects: "brush.objects", brushPassability: "brush.passability", brushBridge: "brush.bridge"}
-
 // menuDropdown is the open menu as a drop-down anchored on its bar entry,
 // whose list ends inside the window and is wide enough for its longest row;
 // a disabled row draws in the hint ink and cannot be chosen.
@@ -673,9 +670,9 @@ func (e *MapEditor) menuAct(key string) {
 	case "border":
 		e.view.hideBorder = !e.view.hideBorder
 	case "brush.terrain", "brush.height", "brush.objects", "brush.passability", "brush.bridge":
-		for mode, k := range brushMenuKeys {
-			if k == key {
-				e.chooseBrush(mode)
+		for mode, r := range brushModes {
+			if r.menu == key && key != "" {
+				e.chooseBrush(brushMode(mode))
 			}
 		}
 	case "areas":
@@ -1737,7 +1734,7 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 	if e.prompt.kind == promptPlace && e.message == "" {
 		return popupSpec{}, false
 	}
-	if a, ok := promptTable[e.prompt.kind]; ok {
+	if a, ok := promptTable[e.prompt.kind]; ok && a.spec != nil {
 		return a.spec(e), true
 	}
 	w := e.popupWide(popPrompt, min(560, e.window.X-16))
@@ -2640,7 +2637,7 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			}
 			return
 		}
-		if a, ok := promptTable[e.prompt.kind]; ok {
+		if a, ok := promptTable[e.prompt.kind]; ok && a.clicked != nil {
 			a.clicked(e, p, double)
 			return
 		}

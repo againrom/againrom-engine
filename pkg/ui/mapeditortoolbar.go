@@ -86,11 +86,11 @@ func init() {
 		{key: "records", word: "editor.view.records", kind: toolAction, off: noMap, menu: "file"},
 		{key: "close", word: "editor.menu.exit", ruleBefore: true, kind: toolAction, menu: "file"},
 		{key: "select", icon: &iconSelect, word: "editor.tool.select", kind: toolPick, cell: image.Pt(1, 0), off: noMap, menu: "tools"},
-		{key: brushMenuKeys[brushTerrain], icon: &iconTerrain, word: "editor.tool.terrain", keyRow: "terrain", kind: toolPick, cell: image.Pt(1, 1), off: noBrush, menu: "tools", headingWord: "editor.tool.brushes"},
-		{key: brushMenuKeys[brushHeight], icon: &iconHeight, word: "editor.tool.height", keyRow: "height", kind: toolPick, cell: image.Pt(1, 2), off: noBrush, menu: "tools"},
-		{key: brushMenuKeys[brushObjects], icon: &iconObjects, word: "editor.tool.objects", keyRow: "objects", kind: toolPick, cell: image.Pt(1, 3), off: noBrush, menu: "tools"},
-		{key: brushMenuKeys[brushPassability], icon: &iconPassability, word: "editor.tool.passability", keyRow: "passability", kind: toolPick, cell: image.Pt(1, 4), off: noBrush, menu: "tools"},
-		{key: brushMenuKeys[brushBridge], icon: &iconBridge, word: "editor.tool.bridge", kind: toolPick, cell: image.Pt(1, 6), off: noBrush, menu: "tools"},
+		{key: brushModes[brushTerrain].menu, icon: &iconTerrain, word: "editor.tool.terrain", keyRow: "terrain", kind: toolPick, cell: image.Pt(1, 1), off: noBrush, menu: "tools", headingWord: "editor.tool.brushes"},
+		{key: brushModes[brushHeight].menu, icon: &iconHeight, word: "editor.tool.height", keyRow: "height", kind: toolPick, cell: image.Pt(1, 2), off: noBrush, menu: "tools"},
+		{key: brushModes[brushObjects].menu, icon: &iconObjects, word: "editor.tool.objects", keyRow: "objects", kind: toolPick, cell: image.Pt(1, 3), off: noBrush, menu: "tools"},
+		{key: brushModes[brushPassability].menu, icon: &iconPassability, word: "editor.tool.passability", keyRow: "passability", kind: toolPick, cell: image.Pt(1, 4), off: noBrush, menu: "tools"},
+		{key: brushModes[brushBridge].menu, icon: &iconBridge, word: "editor.tool.bridge", kind: toolPick, cell: image.Pt(1, 6), off: noBrush, menu: "tools"},
 		{key: "drawarea", icon: &iconDrawArea, word: "editor.tool.drawarea", keyRow: "drawarea", kind: toolPick, cell: image.Pt(1, 5), off: func(e *MapEditor) bool { return !e.editable() }, menu: "tools"},
 		{key: "newtrigger", word: "editor.tool.newtrigger", keyRow: "newtrigger", kind: toolAction, off: func(e *MapEditor) bool { return !e.addNowOpen(KindTrigger) }, menu: "tools"},
 		{key: "copytrigger", word: "editor.tool.copytrigger", kind: toolAction, off: func(e *MapEditor) bool { return !e.copyHost() }, menu: "tools"},
@@ -226,7 +226,7 @@ func (e *MapEditor) currentTool() string {
 	case e.pick == pickTrapArea:
 		return "traparea"
 	case e.brushActive():
-		return brushMenuKeys[e.brush.mode]
+		return brushModes[e.brush.mode].menu
 	}
 	return "select"
 }

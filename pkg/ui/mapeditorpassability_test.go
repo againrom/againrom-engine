@@ -109,10 +109,10 @@ func toolRect(t *testing.T, e *MapEditor, key string) image.Rectangle {
 func TestMapEditorToolsMenuEntersEachBrush(t *testing.T) {
 	e, _ := passEditor(t)
 	for _, want := range []brushMode{brushTerrain, brushHeight, brushObjects, brushPassability} {
-		r, _ := e.FindControl(ControlQuery{Role: ControlToolbar, Key: brushMenuKeys[want]})
+		r, _ := e.FindControl(ControlQuery{Role: ControlToolbar, Key: brushModes[want].menu})
 		passClick(e, r)
 		if e.brush.mode != want || e.menu != "" {
-			t.Fatalf("%s: mode %d menu %q, want mode %d", brushMenuKeys[want], e.brush.mode, e.menu, want)
+			t.Fatalf("%s: mode %d menu %q, want mode %d", brushModes[want].menu, e.brush.mode, e.menu, want)
 		}
 	}
 	height, _ := e.FindControl(ControlQuery{Role: ControlToolbar, Key: "brush.height"})

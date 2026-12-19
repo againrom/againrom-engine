@@ -6,7 +6,6 @@ import (
 	"againrom/pkg/words"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -328,9 +327,6 @@ func (e *MapEditor) allHelpLines() []string {
 	return out
 }
 
-// brushScreens is the help screen of each brush mode.
-var brushScreens = map[brushMode]helpScreen{brushTerrain: screenTerrain, brushHeight: screenHeight, brushObjects: screenObjects, brushPassability: screenPassability, brushBridge: screenBridge}
-
 // pickScreens is the help screen of each armed pick.
 var pickScreens = map[pickKind]helpScreen{pickClone: screenClone, pickDrop: screenDrop, pickGoal: screenGoal, pickMove: screenMove, pickPlace: screenPlace}
 
@@ -344,7 +340,7 @@ func (e *MapEditor) helpScreen() helpScreen {
 		return screenPrompt
 	}
 	if e.brushActive() {
-		return brushScreens[e.brush.mode]
+		return brushModes[e.brush.mode].screen
 	}
 	if s, ok := pickScreens[e.pick]; ok {
 		return s
@@ -554,48 +550,6 @@ func (e *MapEditor) keyEnter(string) error {
 	}
 	if a, ok := promptTable[e.prompt.kind]; ok {
 		return a.accept(e)
-	}
-	switch e.prompt.kind {
-	case promptPlace:
-		return nil
-	case promptField, promptWorkspace:
-		return e.setField(e.prompt.path)
-	case promptItemRecipe:
-		return e.setItemRecipe(e.prompt.path)
-	case promptModChoice:
-		pick, chosen := e.prompt.pick, strings.TrimSpace(e.prompt.path)
-		e.dropPrompt()
-		if pick == nil {
-			return nil
-		}
-		// The chosen number goes before the map's path, as the action takes it.
-		return e.modAction(pick.key, chosen+"|"+pick.value)
-	case promptRectangle:
-		e.askNewMode(MapSourceKey(SourceNew, strings.TrimSpace(e.prompt.path)))
-		return nil
-	case promptForestShare:
-		e.setForestShare(e.prompt.path)
-		return nil
-	case promptSeed:
-		return e.applyRandom(e.prompt.path)
-	case promptSave:
-		return e.saveAs(strings.TrimSpace(e.prompt.path))
-	case promptOpen:
-		return e.Open(strings.TrimSpace(e.prompt.path))
-	case promptOpenAny:
-		path := strings.TrimSpace(e.prompt.path)
-		e.dropPrompt()
-		e.openChosenPath(path)
-		return nil
-	case promptVariableLabel:
-		return e.labelVariablePrompt()
-	case promptMapsFolder:
-		folder, key := strings.TrimSpace(e.prompt.path), e.prompt.scope
-		if key == "" {
-			key = "addmaps"
-		}
-		e.dropPrompt()
-		return e.modAction(key, folder)
 	}
 	if len(e.report.goals) > 0 {
 		e.armGoal()

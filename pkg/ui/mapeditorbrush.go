@@ -173,8 +173,31 @@ const (
 	brushMaxStrength   = 31
 )
 
-// brushKeyModes is the brush mode each brush key switches.
-var brushKeyModes = map[string]brushMode{"terrain": brushTerrain, "height": brushHeight, "objects": brushObjects, "passability": brushPassability, "bridge": brushBridge}
+// brushRow is one brush mode as data: the key that switches it, its toolbar
+// button's row key, and its help screen.
+type brushRow struct {
+	key, menu string
+	screen    helpScreen
+}
+
+// brushModes is the one table of brush modes, indexed by mode.
+var brushModes = [brushModeCount]brushRow{
+	brushTerrain:     {"terrain", "brush.terrain", screenTerrain},
+	brushHeight:      {"height", "brush.height", screenHeight},
+	brushObjects:     {"objects", "brush.objects", screenObjects},
+	brushPassability: {"passability", "brush.passability", screenPassability},
+	brushBridge:      {"bridge", "brush.bridge", screenBridge},
+}
+
+// brushKeyMode is the brush mode the brush key switches, brushOff for none.
+func brushKeyMode(key string) brushMode {
+	for m, r := range brushModes {
+		if r.key == key && key != "" {
+			return brushMode(m)
+		}
+	}
+	return brushOff
+}
 
 // terrainWord is the word the terrain list gives the palette row the host
 // names name; a name the table lacks reads as the host gave it.
@@ -669,7 +692,7 @@ func (e *MapEditor) brushRowButton(row, k int) {
 func (e *MapEditor) brushKey(key string) bool {
 	switch key {
 	case "terrain", "height", "objects", "passability", "bridge":
-		mode := brushKeyModes[key]
+		mode := brushKeyMode(key)
 		if e.brushHost() == nil || e.catalog {
 			return true
 		}
