@@ -2530,7 +2530,8 @@ editable row has a label and a (?) help line in the editor's language.
 - Items chooses a slot, then a base (a game item or a row the mod adds) and
   shows the base's grid of tiers by materials. A game base's numbers are one
   change record, and a cell is a material record: its own picture and name, its
-  own numbers (empty while the game derives them) and whether the shops may
+  own numbers (empty while the game derives them), its own doll layer on each
+  figure (a 160x240 picture; empty keeps the borrowed layer) and whether the shops may
   roll it. The page adds no new armour or weapon row; rows a mod already holds
   open as bases. The name is typed per language. Stands in for and Copied from
   are item choices. A new treasure is made from a picture. A picture row is the

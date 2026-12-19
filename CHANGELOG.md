@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] On the Russian install the map editor's unit card now shows a placed person's name in Russian letters again; before, a name taken from a class title or a table row was drawn as «?».
+- [BASE] The map editor's mod window Items page now has a picture field for the selected pair's own doll layer on each of the four figures, with a small preview; empty keeps the borrowed layer, and saving writes the pair's doll_ keys.
 
 ## 0.175.0
 

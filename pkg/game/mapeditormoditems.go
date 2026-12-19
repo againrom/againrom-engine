@@ -211,12 +211,17 @@ func (s *mapInspectionEdits) itemNames(d *editorModDocument) (func(key string) (
 // draft's picture at rel, else the game item's picture by code; nil for
 // none.
 func (s *mapInspectionEdits) itemsPicture(rel string, code int64) *image.RGBA {
+	return s.itemsPictureBy(rel, code, readItemPicture)
+}
+
+// itemsPictureBy is itemsPicture with the draft's picture read by read.
+func (s *mapInspectionEdits) itemsPictureBy(rel string, code int64, read func([]byte) (image.Image, error)) *image.RGBA {
 	if rel != "" {
 		d, err := s.projectOrOpen()
 		if err != nil {
 			return nil
 		}
-		pic, err := readItemPicture(d.Files[rel])
+		pic, err := read(d.Files[rel])
 		if err != nil {
 			return nil
 		}
@@ -229,6 +234,28 @@ func (s *mapInspectionEdits) itemsPicture(rel string, code int64) *image.RGBA {
 		return icon
 	}
 	return nil
+}
+
+// itemPictureFields are the picture field of a record's key field (its inventory
+// sprite or a doll layer) holding rel and the look beside it: the draft's
+// picture, else for a sprite the game item code's own; a doll layer drawn at
+// half its side, and none while it is empty.
+func (s *mapInspectionEdits) itemPictureFields(key, field, rel string, code int64) []ui.InspectionField {
+	x := s.inspector
+	f := workspaceText(key+field, x.word("editor.items."+field), rel)
+	f.Meaning, f.Pick = x.word("editor.items.sprite.help"), []string{"png"}
+	read, lookKey := readItemPicture, "look"
+	if field != "sprite" {
+		f.Meaning = x.word("editor.items.doll.help")
+		read, lookKey = dollLayerPreview, field+"look"
+	}
+	fs := []ui.InspectionField{f}
+	if pic := s.itemsPictureBy(rel, code, read); pic != nil {
+		fs = append(fs, ui.InspectionField{Key: key + lookKey, ReadOnly: true, Picture: pic})
+	} else if rel != "" {
+		fs = append(fs, x.pageLine(ui.NoteInfo, key+"nopicture", "", x.word("editor.items.sprite.missing")))
+	}
+	return fs
 }
 
 // rowOff reports that a change of items switches the row key off.
@@ -328,17 +355,6 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 			return sets[l][nameKey]
 		}, 0)
 	}
-	sprite := func(key, rel string, code int64) []ui.InspectionField {
-		f := workspaceText(key+"sprite", x.word("editor.items.sprite"), rel)
-		f.Meaning, f.Pick = x.word("editor.items.sprite.help"), []string{"png"}
-		fs := []ui.InspectionField{f}
-		if pic := s.itemsPicture(rel, code); pic != nil {
-			fs = append(fs, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: pic})
-		} else if rel != "" {
-			fs = append(fs, x.pageLine(ui.NoteInfo, key+"nopicture", "", x.word("editor.items.sprite.missing")))
-		}
-		return fs
-	}
 	switchRow := func(key string, off bool) []ui.InspectionField {
 		label := x.word("editor.items.off")
 		var fs []ui.InspectionField
@@ -393,7 +409,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 			num(k+"absorption", "editor.items.absorption", "editor.items.absorption.help", r.Absorption),
 			num(k+"weight", "editor.items.weight", "editor.items.weight.help", r.Weight),
 			num(k+"price", "editor.items.price", "editor.items.price.help", r.Price))
-		fields = append(fields, sprite(k, r.Sprite, codeOf(r.StandIn))...)
+		fields = append(fields, s.itemPictureFields(k, "sprite", r.Sprite, codeOf(r.StandIn))...)
 		var kept []string
 		if r.Layer != "" {
 			kept = append(kept, x.word("editor.items.kept.layer"))
@@ -411,14 +427,14 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		for _, wp := range mod.WeaponParams {
 			fields = append(fields, x.weaponParamField(k, wp, w.Params, "editor.items.param.keep", "editor.items.param.keep.help"))
 		}
-		fields = append(fields, sprite(k, w.Sprite, codeOf(w.Base))...)
+		fields = append(fields, s.itemPictureFields(k, "sprite", w.Sprite, codeOf(w.Base))...)
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
 		block("weapon:"+w.Key, 0, true, offTag(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), rowOff(items, w.Key)), append(fields, remove(k))...)
 	}
 	for _, r := range items.Of(mod.ItemTreasure) {
 		k := "treasure." + r.Key + "."
 		fields := append(names(k, r.NameKey), num(k+"price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
-		fields = append(fields, sprite(k, r.Sprite, 0)...)
+		fields = append(fields, s.itemPictureFields(k, "sprite", r.Sprite, 0)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
 		block("treasure:"+r.Key, 0, true, offTag(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
@@ -483,11 +499,14 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		if it, ok := installFind(install, m.Item); ok {
 			name = it.shown
 			if shape >= 0 && material >= 0 {
-				fields = append(fields, sprite(k, m.Sprite, int64(data.ComposeItemCode(material, it.class, shape, it.row)))...)
+				fields = append(fields, s.itemPictureFields(k, "sprite", m.Sprite, int64(data.ComposeItemCode(material, it.class, shape, it.row)))...)
 			}
 		} else if w := slices.IndexFunc(materialRows(items), func(r mod.ItemRow) bool { return r.Key == m.Item }); w >= 0 {
 			name = itemPlaceName(materialRows(items)[w].Name, m.Item)
-			fields = append(fields, sprite(k, m.Sprite, 0)...)
+			fields = append(fields, s.itemPictureFields(k, "sprite", m.Sprite, 0)...)
+		}
+		for i := range mod.DollFigures {
+			fields = append(fields, s.itemPictureFields(k, mod.DollKey(i), m.Doll[i], 0)...)
 		}
 		head := fmt.Sprintf(x.word("editor.items.material"), name)
 		if t != nil && shape >= 0 && material >= 0 {
@@ -629,19 +648,22 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 		return nil, s.itemsView(key, value)
 	case itemsCellSprite:
 		if value != "" {
-			return s.cellSprite(value, false)
+			return s.cellSprite("sprite", value, false)
 		}
+	}
+	if f, ok := strings.CutPrefix(key, itemsCellPrefix); ok && dollSlot(f) >= 0 && value != "" {
+		return s.cellSprite(f, value, false)
 	}
 	if key == itemsNewTreasure && value != "" {
 		return s.newTreasure(value, false)
 	}
-	if record, id, field, ok := modRowIDs(key, 1); ok && field == "sprite" && value != "" {
+	if record, id, field, ok := modRowIDs(key, 1); ok && (field == "sprite" || record == "material" && dollSlot(field) >= 0) && value != "" {
 		switch record {
 		case "item", "weapon", "treasure":
 			_, d, err := s.ImportItemSprite(id, value, false)
 			return d, err
 		case "material":
-			return s.materialSprite(id, value, false)
+			return s.materialSprite(id, field, value, false)
 		}
 	}
 	return s.editKind(func(k kindFiles) error { return s.itemsDraft(k, key, value) })
@@ -694,7 +716,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	}
 	switch key {
 	case itemsNewTreasure:
-		im, err := s.itemSpriteImport(value, s.newTreasureEdit())
+		im, err := s.itemSpriteImport(value, "sprite", s.newTreasureEdit())
 		if err != nil {
 			return err
 		}
@@ -707,12 +729,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	if !ok || field == "" {
 		return gone
 	}
-	if field == "sprite" && value != "" && (record == "item" || record == "weapon" || record == "treasure" || record == "material") {
+	if value != "" && (field == "sprite" && (record == "item" || record == "weapon" || record == "treasure" || record == "material") || record == "material" && dollSlot(field) >= 0) {
 		edit := itemRowSprite(id, x.modGone("editor.items.err.gone", id))
 		if record == "material" {
-			edit = materialSpriteEdit(id, x.modGone("editor.items.err.gone", "material."+id+".sprite"))
+			edit = materialSpriteEdit(id, field, x.modGone("editor.items.err.gone", "material."+id+"."+field))
 		}
-		im, err := s.itemSpriteImport(value, edit)
+		im, err := s.itemSpriteImport(value, field, edit)
 		if err != nil {
 			return err
 		}
@@ -1022,7 +1044,7 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 		}
 		m.Allow = v == 0
 		if !m.Allow {
-			m.Sprite, m.Name, m.NameKey = "", "", ""
+			m.Sprite, m.Name, m.NameKey, m.Doll = "", "", "", [4]string{}
 			m.Numbers, m.NoShop = nil, false
 		}
 	case "sprite":
@@ -1030,6 +1052,10 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 	case "remove":
 		d.Rows = slices.Delete(d.Rows, i, i+1)
 	default:
+		if f := dollSlot(field); f >= 0 {
+			m.Doll[f] = ""
+			return nil
+		}
 		return gone
 	}
 	return nil
@@ -1078,7 +1104,7 @@ func (s *mapInspectionEdits) writeItemsDraft(w *editorWorkspaceState, edit func(
 // it the sprite of the added row key, in one draft step through the one
 // file import.
 func (s *mapInspectionEdits) ImportItemSprite(key, source string, replace bool) (string, *ui.InspectionDocument, error) {
-	return s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
+	return s.importItemSprite(source, "sprite", replace, func() (*ui.InspectionDocument, error) {
 		_, d, err := s.ImportItemSprite(key, source, true)
 		return d, err
 	}, itemRowSprite(key, s.inspector.modGone("editor.items.err.gone", key)))
@@ -1090,7 +1116,7 @@ type itemSpriteEdit func(d *mod.ItemData, sets map[string]mod.Strings, rel strin
 // newTreasure imports the host picture source into the open mod and adds a
 // treasure that shows it, in one draft step through the one file import.
 func (s *mapInspectionEdits) newTreasure(source string, replace bool) (*ui.InspectionDocument, error) {
-	_, d, err := s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importItemSprite(source, "sprite", replace, func() (*ui.InspectionDocument, error) {
 		return s.newTreasure(source, true)
 	}, s.newTreasureEdit())
 	return d, err
@@ -1128,11 +1154,11 @@ func itemRowSprite(key string, gone error) itemSpriteEdit {
 // importItemSprite imports the host picture source and makes edit's change
 // of the items with its path in the same draft step; again repeats the
 // import once a held file may be replaced.
-func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again func() (*ui.InspectionDocument, error), edit itemSpriteEdit) (string, *ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) importItemSprite(source, field string, replace bool, again func() (*ui.InspectionDocument, error), edit itemSpriteEdit) (string, *ui.InspectionDocument, error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}
-	im, err := s.itemSpriteImport(source, edit)
+	im, err := s.itemSpriteImport(source, field, edit)
 	if err != nil {
 		return "", nil, err
 	}
@@ -1145,8 +1171,12 @@ func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again
 
 // itemSpriteImport is the host picture source on its way into the mod as
 // an item sprite, with edit's change of the items given its path.
-func (s *mapInspectionEdits) itemSpriteImport(source string, edit itemSpriteEdit) (pageImport, error) {
-	rel, data, err := s.modAssetDraft(mod.ItemSprite.Kind, source, modAssetName(source))
+func (s *mapInspectionEdits) itemSpriteImport(source, field string, edit itemSpriteEdit) (pageImport, error) {
+	var own []func([]byte) error
+	if dollSlot(field) >= 0 {
+		own = append(own, func(b []byte) error { _, err := decodeDollPreview(b); return err })
+	}
+	rel, data, err := s.modAssetDraft(mod.ItemSprite.Kind, source, modAssetName(source), own...)
 	if err != nil {
 		return pageImport{}, err
 	}
@@ -1159,16 +1189,16 @@ func (s *mapInspectionEdits) itemSpriteImport(source string, edit itemSpriteEdit
 // material record at place n of the items file and allows its pair: the
 // reader takes a sprite on an allowed pair only, and forbidding the pair
 // takes its sprite and name off.
-func (s *mapInspectionEdits) materialSprite(n, source string, replace bool) (*ui.InspectionDocument, error) {
-	_, d, err := s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
-		return s.materialSprite(n, source, true)
-	}, materialSpriteEdit(n, s.inspector.modGone("editor.items.err.gone", "material."+n+".sprite")))
+func (s *mapInspectionEdits) materialSprite(n, field, source string, replace bool) (*ui.InspectionDocument, error) {
+	_, d, err := s.importItemSprite(source, field, replace, func() (*ui.InspectionDocument, error) {
+		return s.materialSprite(n, field, source, true)
+	}, materialSpriteEdit(n, field, s.inspector.modGone("editor.items.err.gone", "material."+n+"."+field)))
 	return d, err
 }
 
 // materialSpriteEdit makes rel the sprite of the material record at place
 // n and allows its pair.
-func materialSpriteEdit(n string, gone error) itemSpriteEdit {
+func materialSpriteEdit(n, field string, gone error) itemSpriteEdit {
 	return func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
 		i, err := strconv.Atoi(n)
 		if err == nil && i >= 0 {
@@ -1177,7 +1207,39 @@ func materialSpriteEdit(n string, gone error) itemSpriteEdit {
 		if err != nil || i < 0 {
 			return gone
 		}
-		d.Rows[i].Sprite, d.Rows[i].Allow = rel, true
+		d.Rows[i].Allow = true
+		if f := dollSlot(field); f >= 0 {
+			d.Rows[i].Doll[f] = rel
+		} else {
+			d.Rows[i].Sprite = rel
+		}
 		return nil
 	}
+}
+
+// dollSlot is the DollFigures place the material field names a figure layer
+// picture of, or -1.
+func dollSlot(field string) int {
+	for i := range mod.DollFigures {
+		if field == mod.DollKey(i) {
+			return i
+		}
+	}
+	return -1
+}
+
+// dollLayerPreview is the doll layer picture b at half its side, the small
+// look the items page shows.
+func dollLayerPreview(b []byte) (image.Image, error) {
+	pic, err := decodeDollPreview(b)
+	if err != nil {
+		return nil, err
+	}
+	out := image.NewRGBA(image.Rect(0, 0, pic.Bounds().Dx()/2, pic.Bounds().Dy()/2))
+	for y := 0; y < out.Bounds().Dy(); y++ {
+		for x := 0; x < out.Bounds().Dx(); x++ {
+			out.Set(x, y, pic.At(pic.Bounds().Min.X+2*x, pic.Bounds().Min.Y+2*y))
+		}
+	}
+	return out, nil
 }

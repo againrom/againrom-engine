@@ -20,6 +20,7 @@ const (
 	itemsBaseKey    = "base"
 	itemsGridKey    = "cells"
 	itemsCellSprite = "cell.sprite"
+	itemsCellPrefix = "cell."
 	itemsCellOff    = "cell.off"
 	itemsCellName   = "cell.name"
 	itemsCellNum    = "cell.num."
@@ -637,7 +638,11 @@ func (s *mapInspectionEdits) itemCellOwnNumbers(b itemBase) []ui.InspectionField
 		shop.Value = 1
 	}
 	shop.Choices = []ui.InspectionChoice{x.wordChoice(1, "editor.items.no"), x.wordChoice(2, "editor.items.yes")}
-	return append(out, shop)
+	out = append(out, shop)
+	for i := range mod.DollFigures {
+		out = append(out, s.itemPictureFields(itemsCellPrefix, mod.DollKey(i), rec.Doll[i], 0)...)
+	}
+	return out
 }
 
 // pairNumberEdit is the edit of the chosen cell's number key to value: empty
@@ -740,7 +745,7 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 			d.Changes = append(d.Changes, x.newItemChange(name))
 			return nil
 		}, true
-	case key != itemsCellOff && key != itemsCellShop && !named && !strings.HasPrefix(key, itemsCellNum):
+	case key != itemsCellOff && key != itemsCellShop && !named && !strings.HasPrefix(key, itemsCellNum) && dollSlot(strings.TrimPrefix(key, itemsCellPrefix)) < 0:
 		return nil, false
 	}
 	b, cell, ok := s.chosenCell()
@@ -759,6 +764,12 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 			return nil
 		}, true
 	}
+	if f := dollSlot(strings.TrimPrefix(key, itemsCellPrefix)); f >= 0 {
+		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
+			d.Rows[x.cellMaterialRecord(d, b, cell)].Doll[f] = ""
+			return nil
+		}, true
+	}
 	if number, ok := strings.CutPrefix(key, itemsCellNum); ok {
 		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
 			return x.pairNumberEdit(&d.Rows[x.cellMaterialRecord(d, b, cell)], number, value)
@@ -773,16 +784,21 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 // cell in one draft step: an empty cell becomes an item the mod adds, a
 // game cell takes its own picture. The doll draws a new pair with its row's
 // figure sheets, as the item layer serves them.
-func (s *mapInspectionEdits) cellSprite(source string, replace bool) (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) cellSprite(field, source string, replace bool) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	b, cell, ok := s.chosenCell()
 	if !ok {
 		return nil, x.modGone("editor.items.err.gone", itemsCellSprite)
 	}
-	_, d, err := s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
-		return s.cellSprite(source, true)
+	_, d, err := s.importItemSprite(source, field, replace, func() (*ui.InspectionDocument, error) {
+		return s.cellSprite(field, source, true)
 	}, func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
-		d.Rows[x.cellMaterialRecord(d, b, cell)].Sprite = rel
+		r := &d.Rows[x.cellMaterialRecord(d, b, cell)]
+		if f := dollSlot(field); f >= 0 {
+			r.Doll[f] = rel
+		} else {
+			r.Sprite = rel
+		}
 		return nil
 	})
 	return d, err

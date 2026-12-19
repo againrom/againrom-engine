@@ -45,6 +45,7 @@ var weaponLatchSites = map[string]string{
 	"mapload.MemberWeapon":                "reads it when selecting current equipment or the unused starting fallback",
 	"game.materializeStartingWeapon":      "raises it; the only assignment across both scanned packages",
 	"game.resolveWeaponMaterialized":      "reads it, and raises it through the writer when slot 1 is occupied for real",
+	"game.seedItemSpeed":                  "reads it at LOAD as rearm does, to seed the saved speed modifier",
 	"game.shopWeaponFallbackCode":         "reads it: a raised latch means the shop offers no fallback code",
 	"game.missionDollEquipment": "reads it: a raised latch means the opening doll composes slot 1 from the array alone " +
 		"(split out of buildInventorySubject, round-2 twelfth pass, 2026-08-17, C1b, so world.go's own tracker seed " +

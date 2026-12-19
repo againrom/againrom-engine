@@ -90,14 +90,19 @@ func modAssetName(source string) string {
 // host file source as a draft of kind named name, at assets/<kind>/<name>.
 // It answers the draft's path and bytes and changes nothing. The mod must be
 // a folder the editor writes, the name pass the kind's reference rule, and
-// the bytes pass the check the kind's loader runs.
-func (s *mapInspectionEdits) modAssetDraft(kind, source, name string) (string, []byte, error) {
+// the bytes pass the check the kind's loader runs, or the one check given
+// for a file the kind's loader reads another way.
+func (s *mapInspectionEdits) modAssetDraft(kind, source, name string, own ...func([]byte) error) (string, []byte, error) {
 	x := s.inspector
 	rel, asset, err := s.modAssetPlace(kind, name)
 	if err != nil {
 		return "", nil, err
 	}
-	data, err := x.hostFileBytes(source, mod.MaxFileBytes, asset.check, x.notModAsset(kind, name))
+	check := asset.check
+	if len(own) > 0 {
+		check = own[0]
+	}
+	data, err := x.hostFileBytes(source, mod.MaxFileBytes, check, x.notModAsset(kind, name))
 	if err != nil {
 		return "", nil, err
 	}
