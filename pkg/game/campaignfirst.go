@@ -15,7 +15,7 @@ import (
 // firstCampaignRules is the first game's campaign service: numbered chapters
 // over one town, a world map between them and the chapter record in every
 // save.
-type firstCampaignRules struct{}
+type firstCampaignRules struct{ sharedCampaignRules }
 
 func (firstCampaignRules) townAdapter(t *townScreen) townCampaignAdapter {
 	return chapterTownCampaign{t}
@@ -77,29 +77,6 @@ func (firstCampaignRules) validateAuthored(_ *sav.DocumentData, a *currentAction
 func (firstCampaignRules) undecodedSave(error) error { return nil }
 
 func (firstCampaignRules) statesCampaign(*currentSessionData) bool { return false }
-
-func (firstCampaignRules) carryHall(*Snapshot) {}
-
-func (firstCampaignRules) canEnter(*Town, int) bool { return true }
-
-// place: the party stands in its live mission while one is open, and
-// otherwise in the town its town state belongs to once the campaign has
-// reached the town; before that it stands nowhere.
-func (firstCampaignRules) place(s *CampaignSession) partyPlace {
-	switch {
-	case s == nil:
-		return partyPlace{}
-	case s.live != nil && s.liveMission > 0:
-		return partyPlace{kind: placeMission, id: s.liveMission}
-	case s.Town.Open():
-		return partyPlace{kind: placeTown, id: s.Town.townID()}
-	}
-	return partyPlace{}
-}
-
-func (firstCampaignRules) enterMission(*Town, int) {}
-
-func (firstCampaignRules) seatWorld(missionRequest, *Mission) error { return nil }
 
 func (firstCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
 	return worldSelectedOnceFromSnapshot(worldMapMarkerMissions(src.campaign.town))

@@ -48,8 +48,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.FrontEnd.finalizeCurrentPlaneResidue":                   {worldCarrierSet},
 	"againrom/pkg/game.finalizeCurrentWorldEffectTokens":                       {worldCarrierSet},
 	"againrom/pkg/game.campaignService.seatWorld":                              {worldCarrierSet},
-	"againrom/pkg/game.firstCampaignRules.seatWorld":                           {worldCarrierSet},
-	"againrom/pkg/game.secondCampaignRules.seatWorld":                          {worldCarrierSet},
+	"againrom/pkg/game.sharedCampaignRules.seatWorld":                          {worldCarrierSet},
 	"againrom/pkg/game.seatLoadedDocument":                                     {worldCarrierSet},
 	"againrom/pkg/game.joinLoadedActors":                                       {worldCarrierSet},
 	"againrom/pkg/game.retainLoadedDead":                                       {worldCarrierSet},
@@ -106,12 +105,12 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/sim.World.SeatScriptGlobals":                                 {"againrom/pkg/game.seatModGlobals"},
 	"againrom/pkg/sim.World.SeatDocumentRegisters":                             {"againrom/pkg/game.seatModDocuments", "againrom/pkg/game.restoreCurrentScriptProgram"},
 	"againrom/pkg/sim.World.SeatMissionDolls":                                  {"againrom/pkg/game.restoreCurrentScriptProgram"},
-	"againrom/pkg/sim.World.SetROM2ScenarioState":                              {"againrom/pkg/game.secondCampaignRules.seatWorld"},
+	"againrom/pkg/sim.World.SetROM2ScenarioState":                              {"againrom/pkg/game.sharedCampaignRules.seatWorld"},
 	"againrom/pkg/sim.World.SetSavedProjectiles":                               {"againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.seedProjectileCounter"},
 	"againrom/pkg/sim.World.SetSavedSpellEffects":                              {"againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.applyOriginalSpellEffects"},
 	"againrom/pkg/sim.World.RestoreStructureUseMetadata":                       {"againrom/pkg/game.restorePointerSlots", "againrom/pkg/game.mapWorld.restoreStructureUseMetadata"},
 	"againrom/pkg/sim.World.SetLoadedRecord":                                   {worldCarrierSet, "againrom/pkg/game.restoreSavedDocumentDecoded"},
-	"againrom/pkg/sim.World.LoadedRecord":                                      {worldCarrierSet, "againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.secondCampaignRules.seatWorld"},
+	"againrom/pkg/sim.World.LoadedRecord":                                      {worldCarrierSet, "againrom/pkg/game.leaveUnboundEffectsOut", "againrom/pkg/game.sharedCampaignRules.seatWorld"},
 }
 
 const worldCarrierSet = "againrom/pkg/game.worldCarrierSet"

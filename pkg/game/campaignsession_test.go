@@ -256,3 +256,37 @@ func TestMissionEntryStopsWhenTheInstallRefusesTheMap(t *testing.T) {
 		t.Fatalf("audio %+v live %v after a refused decode", *audio, e.ports.session.live != nil)
 	}
 }
+
+// TestFirstGameCampaignRulesTakeTheSharedBodies: a first-game session holds
+// no second-campaign state, so the shared bodies answer as the first game.
+func TestFirstGameCampaignRulesTakeTheSharedBodies(t *testing.T) {
+	r := firstCampaignRules{}
+	town := NewTown(Campaign{})
+	if town.second != nil || !r.canEnter(town, 10) || !r.canEnter(nil, 10) {
+		t.Fatal("a first-game town refused a mission or holds a second campaign")
+	}
+	r.enterMission(town, 10)
+	if town.second != nil {
+		t.Fatal("entering a mission seated a second campaign")
+	}
+	if p := r.place(nil); p != (partyPlace{}) {
+		t.Fatalf("place of no session = %+v", p)
+	}
+	s := &CampaignSession{Town: town}
+	want := partyPlace{}
+	if town.Open() {
+		want = partyPlace{kind: placeTown, id: town.townID()}
+	}
+	if p := r.place(s); p != want {
+		t.Fatalf("place = %+v, want %+v", p, want)
+	}
+	s.live, s.liveMission = &mapWorld{}, 10
+	if p := r.place(s); p != (partyPlace{kind: placeMission, id: 10}) {
+		t.Fatalf("live place = %+v", p)
+	}
+	snap := &Snapshot{}
+	r.carryHall(snap)
+	if err := r.seatWorld(missionRequest{town: town}, nil); err != nil {
+		t.Fatalf("seatWorld: %v", err)
+	}
+}

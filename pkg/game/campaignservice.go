@@ -2,11 +2,13 @@ package game
 
 import (
 	"errors"
+	"fmt"
 
 	"againrom/pkg/base"
 	"againrom/pkg/campaignset"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -195,3 +197,62 @@ func (m *missionNotices) edition() base.Edition {
 
 // files are the file readers of the game the mission's table belongs to.
 func (mw *mapWorld) files() *gameFiles { return mw.mission.files() }
+
+// sharedCampaignRules is the one body of the campaign rules both games answer
+// alike. A first-game session never holds Town.second (a first-game save
+// refuses a second-campaign record, and only destination town entries seat
+// the bank), so every second-campaign branch below is idle there and the
+// first game's answer remains.
+type sharedCampaignRules struct{}
+
+func (sharedCampaignRules) carryHall(s *Snapshot) {
+	if s.second != nil && s.Fame != nil && s.Fame.Known {
+		s.second.Kept = s.second.Kept.withHall(s.Fame.Time, s.Fame.Events)
+	}
+}
+
+// place: the destinations campaign's current place when the town holds one;
+// otherwise the party stands in its live mission while one is open, and
+// in the town its town state belongs to once the campaign has reached the
+// town; before that it stands nowhere.
+func (sharedCampaignRules) place(s *CampaignSession) partyPlace {
+	switch {
+	case s == nil:
+		return partyPlace{}
+	case s.Town != nil && s.Town.second != nil:
+		return s.Town.second.current
+	case s.live != nil && s.liveMission > 0:
+		return partyPlace{kind: placeMission, id: s.liveMission}
+	case s.Town.Open():
+		return partyPlace{kind: placeTown, id: s.Town.townID()}
+	}
+	return partyPlace{}
+}
+
+func (sharedCampaignRules) canEnter(town *Town, n int) bool {
+	return town == nil || town.second == nil || town.second.canEnter(n)
+}
+
+func (sharedCampaignRules) enterMission(town *Town, n int) {
+	if town != nil && town.second != nil {
+		town.second.current, town.second.mapOpen = partyPlace{kind: placeMission, id: n}, nil
+	}
+}
+
+func (sharedCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
+	// A fresh mission clears its span of the campaign bank; an original
+	// mission file's bank is the live one it saved and is seated unchanged.
+	// An engine document's policy record has already restored the live
+	// bank, which the campaign's copy of mission entry must not replace; the
+	// World's loaded-record carrier names that LOAD.
+	if r.snap == nil && r.town != nil && r.town.second != nil && (r.fresh() || ms.World.LoadedRecord() != sim.LoadedDocument) {
+		bank := r.town.second.bank
+		if r.fresh() {
+			enterLocation(&bank)
+		}
+		if !ms.World.SetROM2ScenarioState(bank) {
+			return fmt.Errorf("campaign mission has no ROM2 scenario bank")
+		}
+	}
+	return nil
+}

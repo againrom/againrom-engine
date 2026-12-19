@@ -157,49 +157,6 @@ func (secondCampaignRules) statesCampaign(s *currentSessionData) bool {
 	return s != nil && s.Second != nil
 }
 
-func (secondCampaignRules) carryHall(s *Snapshot) {
-	if s.second != nil && s.Fame != nil && s.Fame.Known {
-		s.second.Kept = s.second.Kept.withHall(s.Fame.Time, s.Fame.Events)
-	}
-}
-
-// place is the destinations campaign's current place; a session that holds
-// no such campaign yet answers as the first game.
-func (r secondCampaignRules) place(s *CampaignSession) partyPlace {
-	if s != nil && s.Town != nil && s.Town.second != nil {
-		return s.Town.second.current
-	}
-	return r.firstCampaignRules.place(s)
-}
-
-func (secondCampaignRules) canEnter(town *Town, n int) bool {
-	return town == nil || town.second == nil || town.second.canEnter(n)
-}
-
-func (secondCampaignRules) enterMission(town *Town, n int) {
-	if town != nil && town.second != nil {
-		town.second.current, town.second.mapOpen = partyPlace{kind: placeMission, id: n}, nil
-	}
-}
-
-func (secondCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
-	// A fresh mission clears its span of the campaign bank; an original
-	// mission file's bank is the live one it saved and is seated unchanged.
-	// An engine document's policy record has already restored the live
-	// bank, which the campaign's copy of mission entry must not replace; the
-	// World's loaded-record carrier names that LOAD.
-	if r.snap == nil && r.town != nil && r.town.second != nil && (r.fresh() || ms.World.LoadedRecord() != sim.LoadedDocument) {
-		bank := r.town.second.bank
-		if r.fresh() {
-			enterLocation(&bank)
-		}
-		if !ms.World.SetROM2ScenarioState(bank) {
-			return fmt.Errorf("campaign mission has no ROM2 scenario bank")
-		}
-	}
-	return nil
-}
-
 func (r secondCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
 	if src.campaign.town.second == nil {
 		return r.firstCampaignRules.selectedMarkers(f, src)
