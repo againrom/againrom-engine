@@ -103,15 +103,42 @@ func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func
 			err = bad(p.line, "mustbool", "%s must be true or false, not %s", "allow", p.val.kind)
 		}
 		r.Allow, r.AllowLine = p.val.flag, p.line
+	case "shop":
+		if p.val.kind != tomlBool {
+			err = bad(p.line, "mustbool", "%s must be true or false, not %s", "shop", p.val.kind)
+		}
+		r.NoShop, r.ShopLine = !p.val.flag, p.line
 	default:
-		err = bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "material", "item, tier, material, allow, sprite, name, doll_mfighter, doll_mmage, doll_ffighter, doll_fmage")
+		i := slices.IndexFunc(PairNumberKeys, func(k PairNumberKey) bool { return k.Key == p.key })
+		if i < 0 {
+			return bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "material", "item, tier, material, allow, sprite, name, shop, doll_mfighter, doll_mmage, doll_ffighter, doll_fmage, "+pairNumberNames())
+		}
+		switch {
+		case p.val.kind != tomlInt:
+			err = bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
+		case p.val.num < 0 || p.val.num > PairNumberKeys[i].Max:
+			err = bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 0, PairNumberKeys[i].Max)
+		default:
+			r.Numbers = append(r.Numbers, PairNumber{Key: p.key, Value: int32(p.val.num), Line: p.line})
+		}
 	}
 	return err
+}
+
+func pairNumberNames() string {
+	names := make([]string, len(PairNumberKeys))
+	for i, k := range PairNumberKeys {
+		names[i] = k.Key
+	}
+	return strings.Join(names, ", ")
 }
 
 func forbiddenMaterial(r ItemRow, bad func(int, string, string, ...any) error) error {
 	if !r.Allow && (r.Sprite != "" || r.NameKey != "" || r.Doll != [4]string{}) {
 		return bad(r.AllowLine, "forbiddenmaterial", "a forbidden material takes no sprite, no doll layer and no name")
+	}
+	if !r.Allow && (len(r.Numbers) > 0 || r.NoShop) {
+		return bad(r.AllowLine, "forbiddenmaterial", "a forbidden material takes no numbers and no shop")
 	}
 	return nil
 }

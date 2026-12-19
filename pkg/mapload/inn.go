@@ -201,7 +201,7 @@ func innEnchantData(t *Table) sim.InnEnchantData {
 			if !c.Family().Equipment() || t.Shapes == nil || t.Materials == nil {
 				return 0
 			}
-			return data.ItemMagCap(t.Shapes, t.Materials, c.C(), c.A())
+			return data.CodeMagCap(c, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors)
 		},
 		Row: func(tag uint8) (int32, int32, bool) {
 			if t.Magic == nil || tag == 0 {

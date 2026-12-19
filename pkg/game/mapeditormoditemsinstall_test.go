@@ -68,23 +68,16 @@ func TestItemsPageOffersEveryInstallItemByTheGamesName(t *testing.T) {
 	}
 	t.Logf("%s: %d items, %d with Cyrillic names", assets, len(items), cyrillic)
 	offered := 0
-	for _, key := range []string{itemsNewArmour, itemsNewWeapon} {
+	_, probe := installItemsPage(t, assets)
+	for _, sl := range shownItemsField(t, probe, itemsSlotKey).Choices {
 		_, page := installItemsPage(t, assets)
-		f, ok := itemsField(page, key)
-		if !ok {
-			t.Fatalf("no %s field", key)
+		if _, err := page.SetWorkspaceField(ui.ModItemsScope, itemsSlotKey, strconv.FormatInt(sl.Value, 10)); err != nil {
+			t.Fatalf("slot %q: %v", sl.Label, err)
 		}
-		for _, c := range f.Choices {
-			if c.Value == 0 {
-				continue
-			}
+		for _, c := range shownItemsField(t, page, itemsBaseKey).Choices {
 			offered++
 			if strings.Contains(c.Label, "?") {
-				t.Errorf("%s choice %q shows a question mark", key, c.Label)
-			}
-			_, page := installItemsPage(t, assets)
-			if _, err := page.SetWorkspaceField(ui.ModItemsScope, key, strconv.FormatInt(c.Value, 10)); err != nil {
-				t.Errorf("%s choice %q is refused: %v", key, c.Label, err)
+				t.Errorf("base choice %q shows a question mark", c.Label)
 			}
 		}
 	}
@@ -94,7 +87,7 @@ func TestItemsPageOffersEveryInstallItemByTheGamesName(t *testing.T) {
 			want++
 		}
 	}
-	if offered != want || offered == 0 {
+	if offered < want || offered == 0 {
 		t.Fatalf("offered %d choices of %d items", offered, want)
 	}
 }

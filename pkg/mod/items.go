@@ -157,6 +157,52 @@ type ItemRow struct {
 	Material  string
 	Allow     bool
 	AllowLine int
+	// Numbers are the numbers the pair states itself, each overriding that
+	// pair alone (PairNumberKeys); NoShop, from shop = false, keeps an allowed
+	// pair out of the shops' candidates.
+	Numbers  []PairNumber
+	NoShop   bool
+	ShopLine int
+}
+
+// PairNumber is one number a [[material]] states for its pair, with its line.
+type PairNumber struct {
+	Key   string
+	Value int32
+	Line  int
+}
+
+// PairNumberKey is a number a pair may state and the most it may be. Price,
+// weight, defence and absorption share the [[change]] keys' bounds; the
+// weapon numbers are those of a weapon row's columns.
+type PairNumberKey struct {
+	Key    string
+	Max    int64
+	Weapon bool
+	Armour bool
+}
+
+// PairNumberKeys are the numbers a [[material]] may state: Weapon keys apply
+// to a weapon row's pair alone and Armour keys to an armour or shield row's.
+var PairNumberKeys = []PairNumberKey{
+	{Key: "price", Max: maxItemPrice},
+	{Key: "weight", Max: maxItemWeight},
+	{Key: "defence", Max: maxItemDefence},
+	{Key: "absorption", Max: maxItemAbsorption, Armour: true},
+	{Key: "mana", Max: maxItemWeight},
+	{Key: "damage-min", Max: 255, Weapon: true},
+	{Key: "damage-max", Max: 255, Weapon: true},
+	{Key: "to-hit", Max: 255, Weapon: true},
+}
+
+// Number is the number the row states for key.
+func (r ItemRow) Number(key string) (int32, bool) {
+	for _, n := range r.Numbers {
+		if n.Key == key {
+			return n.Value, true
+		}
+	}
+	return 0, false
 }
 
 // ItemChange edits fields of an item the game already has. A nil field is left

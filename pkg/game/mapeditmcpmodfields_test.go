@@ -53,6 +53,10 @@ func pagesInstall(t *testing.T, x *MapInspector) string {
 // set is one set_mod_field call that must be taken.
 func (h modHarness) set(t *testing.T, scope, key, value string) map[string]any {
 	t.Helper()
+	if scope == ui.ModItemsScope && isSeedItemKey(key) {
+		seedItem(t, h.edits(), key, value)
+		return map[string]any{}
+	}
 	r := h.tool("set_mod_field", map[string]any{"scope": scope, "key": key, "value": value})
 	if r.IsError {
 		t.Fatalf("set_mod_field %s %s = %q: %s", scope, key, value, r.Content[0].Text)

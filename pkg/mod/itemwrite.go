@@ -88,6 +88,14 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 			pairs = opt(pairs, "sprite", r.Sprite)
 			pairs = opt(pairs, "name", r.NameKey)
 			pairs = dollPairs(pairs, r, opt)
+			if r.NoShop {
+				pairs = append(pairs, missionPair{"shop", "false"})
+			}
+			for _, k := range PairNumberKeys {
+				if v, ok := r.Number(k.Key); ok {
+					pairs = append(pairs, missionPair{k.Key, num(v)})
+				}
+			}
 			identity, rank = "material "+r.Item+"\x00"+r.Tier+"\x00"+r.Material, changeRank+1
 		}
 		if firstErr != nil {

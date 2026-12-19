@@ -8,6 +8,8 @@ type OverlayRow struct {
 	// Raw is the row's record bytes: the ten-byte block of five material masks
 	// for an armour, shield or weapon row. A nil Raw keeps the base row's.
 	Raw []byte
+	// Pairs are the numbers a mod states for single pairs of the row.
+	Pairs map[PairKey]PairNumbers
 }
 
 // RowOverlay is a Collection that answers rows of a base collection except
@@ -34,7 +36,7 @@ func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 		if i < 1 {
 			continue
 		}
-		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Raw: append([]byte(nil), r.Raw...)}
+		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Raw: append([]byte(nil), r.Raw...), Pairs: r.Pairs}
 		if i+1 > o.n {
 			o.n = i + 1
 		}
@@ -90,4 +92,16 @@ func (o *RowOverlay) EntryRaw(i int) []byte {
 	return nil
 }
 
+// PairNumbers is the numbers the overlay row, else the base, holds for the pair.
+func (o *RowOverlay) PairNumbers(row, shape, material int) PairNumbers {
+	if r, ok := o.rows[row]; ok {
+		return r.Pairs[PairKey{shape, material}]
+	}
+	if o.inBase(row) {
+		return PairOf(o.base, row, shape, material)
+	}
+	return PairNumbers{}
+}
+
 var _ MaskTable = (*RowOverlay)(nil)
+var _ PairTable = (*RowOverlay)(nil)

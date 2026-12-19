@@ -22,10 +22,6 @@ import (
 // "material" by its place in the file; the "new." fields add a record from
 // the install item chosen.
 const (
-	itemsNewArmour   = "new.armour"
-	itemsNewWeapon   = "new.weapon"
-	itemsNewChange   = "new.change"
-	itemsNewMaterial = "new.material"
 	itemsNewTreasure = "new.treasure"
 )
 
@@ -288,12 +284,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 	}
 	items, sets := read.Items, read.Strings
 	install := x.installItems()
-	out := []ui.InspectionField{
-		s.itemChoice(itemsNewArmour, x.word("editor.items.new.armour"), x.word("editor.items.new.armour.help"), "", install, armourBase, nil, true),
-		s.itemChoice(itemsNewWeapon, x.word("editor.items.new.weapon"), x.word("editor.items.new.weapon.help"), "", install, weaponBase, nil, true),
-		s.itemChoice(itemsNewChange, x.word("editor.items.new.change"), x.word("editor.items.new.change.help"), "", install, anyItem, nil, true),
-		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, materialRows(items), true),
-	}
+	var out []ui.InspectionField
 	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
 	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
 	out = append(out, addTreasure)
@@ -623,34 +614,6 @@ func (x *MapInspector) shippedItemRow(name string) (params []int32, ok bool) {
 	return nil, false
 }
 
-// newItemRow adds the row "new.armour" or "new.weapon" makes from the
-// install item it: an armour row worn where it is and standing in for it,
-// or a weapon row copying it. Its key is the record key rule's "armour" or
-// "weapon", numbered while held; its name, in every language, is the item's game name under
-// a key the one key maker makes.
-func (s *mapInspectionEdits) newItemRow(d *mod.ItemData, sets map[string]mod.Strings, it installItem) {
-	prefix := "armour"
-	if it.table == "weapon" {
-		prefix = "weapon"
-	}
-	key := mod.RecordKey(prefix, func(k string) bool {
-		return d.Find(mod.ItemArmour, k) >= 0 || d.Find(mod.ItemWeapon, k) >= 0
-	})
-	nameKey := makeTextKey(sets, "item."+key)
-	name := []rune(it.shown)
-	if len(name) > 40 {
-		name = name[:40]
-	}
-	for _, l := range textLanguages() {
-		sets[l][nameKey] = string(name)
-	}
-	if it.table == "weapon" {
-		d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemWeapon, Key: key, NameKey: nameKey, Base: it.name})
-		return
-	}
-	d.Rows = append(d.Rows, mod.ItemRow{Key: key, NameKey: nameKey, Slot: itemSlotName(it.class), SlotNo: it.class, StandIn: it.name, Suit: mod.SuitAny})
-}
-
 // setItemsField makes one edit of the items page a draft step; a value the
 // items reader or the item layer refuses is refused in its words.
 func (s *mapInspectionEdits) setItemsField(key, value string) (*ui.InspectionDocument, error) {
@@ -686,7 +649,7 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 
 // itemsPrompts are the items page's choices that add a record; their
 // first choice, 0, adds none.
-var itemsPrompts = []string{itemsNewArmour, itemsNewWeapon, itemsNewChange, itemsNewMaterial}
+var itemsPrompts []string
 
 // itemsRows is the items page written whole: the added armour and weapon
 // rows by their keys, the changes of game items and the material records
@@ -730,48 +693,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		return nil
 	}
 	switch key {
-	case itemsNewArmour, itemsNewWeapon:
-		keep := armourBase
-		if key == itemsNewWeapon {
-			keep = weaponBase
-		}
-		it, _, ok := pickedItem(value, install, keep, nil)
-		if !ok {
-			return gone
-		}
-		return s.writeItemsDraft(k.w, func(d *mod.ItemData, sets map[string]mod.Strings) error {
-			s.newItemRow(d, sets, it)
-			r := d.Rows[len(d.Rows)-1]
-			s.chooseItemBase(r.Kind.Table()+":"+r.Key, 0)
-			return nil
-		})
-	case itemsNewChange:
-		_, name, ok := pickedItem(value, install, anyItem, nil)
-		if !ok {
-			return gone
-		}
-		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			d.Changes = append(d.Changes, x.newItemChange(name))
-			return nil
-		})
 	case itemsNewTreasure:
 		im, err := s.itemSpriteImport(value, s.newTreasureEdit())
 		if err != nil {
 			return err
 		}
 		return k.importFiles(im)
-	case itemsNewMaterial:
-		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			it, name, ok := pickedItem(value, install, anyItem, materialRows(*d))
-			if !ok {
-				return gone
-			}
-			if i := d.Find(mod.ItemArmour, name); i >= 0 {
-				it = ownArmourItem(d.Rows[i], install)
-			}
-			d.Rows = append(d.Rows, x.newItemMaterial(it, name, 0, false))
-			return nil
-		})
 	}
 	if edit, ok := s.cellEdit(key, value); ok {
 		return s.writeItemsDraft(k.w, edit)
@@ -1096,6 +1023,7 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 		m.Allow = v == 0
 		if !m.Allow {
 			m.Sprite, m.Name, m.NameKey = "", "", ""
+			m.Numbers, m.NoShop = nil, false
 		}
 	case "sprite":
 		m.Sprite = ""

@@ -894,6 +894,10 @@ other reader of the mask read the mask after the mods.
 | `allow` | `true` adds the pair to the row, `false` removes it |
 | `sprite` | optional: an 80x80 PNG, the pair's inventory picture |
 | `name` | optional: a text key, the pair's shown name |
+| `price`, `weight`, `defence`, `mana` | optional: the pair's own number, in place of the one derived from the row's column |
+| `absorption` | optional, armour and shield rows: the pair's own absorption |
+| `damage-min`, `damage-max`, `to-hit` | optional, weapon rows: the pair's own damage and to-hit |
+| `shop` | optional, `false` keeps the pair out of the shops; the default `true` lets them roll it |
 | `doll_mfighter`, `doll_mmage`, `doll_ffighter`, `doll_fmage` | optional: a 160x240 PNG, the pair's own layer on that figure |
 
 An allowed pair the install has no inventory picture of needs `sprite`; without
@@ -934,6 +938,34 @@ material = "Bone"
 allow    = true
 sprite   = "assets/items/bone-pike.png"
 name     = "item.bone_pike"
+```
+
+A number a `[[material]]` states overrides that pair alone: every reader of an
+item's numbers (the shop's price and the sell price, the weight, the armour, the
+damage, the mana capacity, the inventory card and the editor's numbers) reads it
+from the same place that derives the others. A number left out stays derived from
+the row's column by the tier and the material, so a `[[change]]` of the row still
+moves every pair that states none. The bounds are those of the `[[change]]` keys
+(price, weight, defence 0 to 250, absorption 0 to 50) and of a weapon row's
+columns (0 to 255); a number out of its bound, an `absorption` on a weapon pair,
+a weapon number on an armour or shield pair, and any number or `shop` on a
+forbidden pair are refused naming the file and the line. A save holds item
+codes only: the numbers come from the loaded mod. `shop = false` keeps a real
+item (a map, a trigger or a reward may give it) that no shop rolls by itself.
+The editor's Items page shows each number as a field of the chosen pair, empty
+while the game derives it, and the shop choice beside them.
+
+```toml
+# A common bone pike worth 900 gold, a defence of 3, never rolled by a shop.
+[[material]]
+item     = "Pike"
+tier     = "Common"
+material = "Bone"
+allow    = true
+sprite   = "assets/items/bone-pike.png"
+price    = 900
+defence  = 3
+shop     = false
 ```
 
 ```toml
@@ -2495,15 +2527,15 @@ editable row has a label and a (?) help line in the editor's language.
   the place it shows: a mission's name or briefing, an item's name, or no place
   yet. New text for offers the places that have no text; the key maker of the
   mod text code names the new key, and its English and Russian texts are typed.
-- Items starts a new armour or weapon from a choice of the install's items, by
-  game name and picture. The row takes the next free key (`armour`,
-  `armour_2`, `weapon`, ...), the item's name in every language under a key the editor
-  makes, and for armour the item's slot and the item as its stand-in. The name
-  is typed per language. Stands in for, Copied from and Change a game item are
-  item choices. A material record is three choices: the item, the tier and the
-  material; it is allowed by choosing its picture or the Allowed choice. A
-  Picture row is the file choice; the row below shows the picture, or the game
-  item's own when the row has none.
+- Items chooses a slot, then a base (a game item or a row the mod adds) and
+  shows the base's grid of tiers by materials. A game base's numbers are one
+  change record, and a cell is a material record: its own picture and name, its
+  own numbers (empty while the game derives them) and whether the shops may
+  roll it. The page adds no new armour or weapon row; rows a mod already holds
+  open as bases. The name is typed per language. Stands in for and Copied from
+  are item choices. A new treasure is made from a picture. A picture row is the
+  file choice; the row below shows the picture, or the game item's own when the
+  row has none.
 
 ## Towns
 

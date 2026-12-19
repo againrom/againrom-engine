@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] A mod's material record can now set the numbers of its own pair (price, weight, defence, absorption, mana capacity, damage and to-hit) and keep the pair out of the shops with `shop = false`, and the map editor's Items page shows them as fields of the chosen pair; the pickers that added a row of a game item are gone.
 - [BASE] In the map editor's mod window, hovering a cell of the items grid (or any grid) in a resized window now names that cell, its tier and material and its real state, instead of a cell some rows above.
 - [BASE] A mission with passage "brief" now shows a black screen with its title and text centred instead of the world map, and a road on the world map starts only from a point the same party won, so a party with none of its own gets the destination cross alone.
 - [BASE] The mod window has a button in its title bar that stretches it over the whole editor screen and back, on every tab; the World map tab's map now leaves room for its settings in a 1280x720 editor window, where they ran off the screen.

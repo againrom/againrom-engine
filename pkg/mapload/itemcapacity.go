@@ -27,7 +27,7 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		return row
 	}
 	capacity := func(effects []sim.ItemEffect) int64 {
-		left := int64(data.ItemMagCap(t.Shapes, t.Materials, code.C(), code.A()))
+		left := int64(data.CodeMagCap(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors))
 		for _, e := range effects {
 			left -= rowOf(e.Kind).Points(e.Operand)
 		}

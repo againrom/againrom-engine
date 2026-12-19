@@ -61,6 +61,10 @@ func itemsEvery(s *mapInspectionEdits) []ui.InspectionField {
 // setItems makes one edit on the items page, failing the test on a refusal.
 func setItems(t *testing.T, s *mapInspectionEdits, key, value string) {
 	t.Helper()
+	if isSeedItemKey(key) {
+		seedItem(t, s, key, value)
+		return
+	}
 	if _, err := s.SetWorkspaceField(ui.ModItemsScope, key, value); err != nil {
 		t.Fatalf("%s = %q: %v", key, value, err)
 	}
@@ -205,17 +209,9 @@ func TestItemsPageAddsChangesAndSwitchesOffRows(t *testing.T) {
 func TestItemsPageRefusesAFieldByTheReadersRule(t *testing.T) {
 	x, s, _ := itemsPage(t)
 	steps := len(s.undoWorkspace)
-	for _, c := range []struct{ key, value string }{
-		{itemsNewArmour, "99"}, {itemsNewArmour, installValue(t, x, "Dagger")}, {itemsNewWeapon, installValue(t, x, "Cap")},
-		{itemsNewChange, "No Such Row"}, {itemsNewMaterial, "-1"},
-	} {
-		if _, err := s.SetWorkspaceField(ui.ModItemsScope, c.key, c.value); err == nil {
-			t.Fatalf("%s = %q was taken", c.key, c.value)
-		}
-	}
 	for _, key := range []string{itemsNewArmour, itemsNewWeapon, itemsNewChange, itemsNewMaterial} {
-		if _, err := s.SetWorkspaceField(ui.ModItemsScope, key, "0"); err != nil {
-			t.Fatalf("the prompt of %s: %v", key, err)
+		if _, err := s.SetWorkspaceField(ui.ModItemsScope, key, "1"); err == nil {
+			t.Fatalf("%s: the page no longer offers a picker that adds a row", key)
 		}
 	}
 	if len(s.undoWorkspace) != steps {

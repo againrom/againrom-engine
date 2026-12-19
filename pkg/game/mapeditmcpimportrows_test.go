@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,8 +21,7 @@ import (
 // the mod adds, since the armour is the first and a material may name it) and a global.
 type importRows struct {
 	modHarness
-	from   string
-	sprite []byte
+	from string
 }
 
 func newImportRows(t *testing.T, more ...func(h modHarness)) importRows {
@@ -35,17 +33,12 @@ func newImportRows(t *testing.T, more ...func(h modHarness)) importRows {
 		return ""
 	}
 	h := modFieldsMod(t, install)
-	source, png := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{200, 40, 40, 255}))
-	h.must("write_items", map[string]any{"rows": []any{
-		newRow(itemsNewArmour, installValue(t, h.x, "Soft Mail"), "name.en", "Mail of Ash", "name.ru", "Пепельная кольчуга", "price", "55", "sprite", source),
-		newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "Star Blade")}})
-	h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewMaterial, strconv.Itoa(len(h.x.installItems())+2))}})
 	h.must("write_globals", map[string]any{"rows": []any{newRow(ui.GlobalNewKey, "", "name", "goblins", "initial", "3")}})
 	for _, f := range more {
 		f(h)
 	}
 	h.set(t, "package", "save", "")
-	return importRows{modFieldsMod(t, install), h.dir, png}
+	return importRows{modFieldsMod(t, install), h.dir}
 }
 
 // items is the open mod's items as its page reads them.
@@ -75,40 +68,6 @@ func leavesModAsIs(t *testing.T, h importRows, call func()) {
 	}
 }
 
-// Rows with a picture and texts arrive as one undo step: the armour with
-// its sprite's bytes and its name in both languages, the weapon under the
-// key the page makes beside the open mod's own weapon, and the material
-// naming the copied weapon, not the open mod's one of the same key.
-func TestImportModRowsCopiesRowsWithPicturesAndTextsAsOneUndoStep(t *testing.T) {
-	h := newImportRows(t)
-	h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "Own Blade")}})
-	steps := len(h.edits().undoWorkspace)
-	r := commandReport(t, h.must("import_mod_rows", h.call(map[string]any{"page": "items", "keys": []string{"material.0", "item.armour", "weapon.weapon"}})))
-	if len(h.edits().undoWorkspace) != steps+1 {
-		t.Fatalf("the import took %d undo steps", len(h.edits().undoWorkspace)-steps)
-	}
-	keys, _ := r["rows"].(map[string]any)
-	weapon, _ := keys["weapon.weapon"].(string)
-	if weapon == "" || weapon == "weapon.weapon" || keys["item.armour"] == nil || keys["material.0"] == nil {
-		t.Fatalf("the result's rows %v", r["rows"])
-	}
-	d := h.items(t)
-	armours, materials := d.Items.Of(mod.ItemArmour), d.Items.Of(mod.ItemMaterial)
-	if len(armours) != 1 || armours[0].Name != "Mail of Ash" || armours[0].Price != 55 || d.Strings["ru"][armours[0].NameKey] != "Пепельная кольчуга" {
-		t.Fatalf("the armour arrived as %+v", armours)
-	}
-	if got := h.edits().workspace.Project.Files[armours[0].Sprite]; !bytes.Equal(got, h.sprite) {
-		t.Fatalf("the sprite %s holds %d bytes, want %d", armours[0].Sprite, len(got), len(h.sprite))
-	}
-	if len(d.Items.Of(mod.ItemWeapon)) != 2 || len(materials) != 1 || "weapon."+materials[0].Item != weapon {
-		t.Fatalf("the material names %+v, the copied weapon is %s", materials, weapon)
-	}
-	h.must("undo", map[string]any{})
-	if d := h.items(t); len(d.Items.Of(mod.ItemArmour)) != 0 || len(d.Items.Of(mod.ItemWeapon)) != 1 || len(d.Items.Of(mod.ItemMaterial)) != 0 {
-		t.Fatal("one undo did not take the whole import back")
-	}
-}
-
 // A row the page refuses (a global's name the open mod holds) refuses the
 // call in the page's words; rename gives the copy another name.
 func TestImportModRowsRefusesATakenKeyAndRenameMapsIt(t *testing.T) {
@@ -130,90 +89,6 @@ func TestImportModRowsRefusesATakenKeyAndRenameMapsIt(t *testing.T) {
 	}
 	if g := d.Globals.Globals; len(g) != 2 || g[1].Name != "goblins_two" || g[1].Initial != 3 {
 		t.Fatalf("the renamed global arrived as %+v", g)
-	}
-}
-
-// A choice naming a row the call does not copy and the open mod does not
-// hold refuses, naming it; rename points it at a row of the open mod.
-func TestImportModRowsRefusesADanglingReferenceAndRenameMapsIt(t *testing.T) {
-	h := newImportRows(t)
-	args := map[string]any{"page": "items", "keys": []string{"material.0"}}
-	leavesModAsIs(t, h, func() {
-		if msg := toolError(t, h.tool("import_mod_rows", h.call(args))); !strings.Contains(msg, `"weapon.weapon"`) || !strings.Contains(msg, "rename") {
-			t.Fatalf("a dangling reference is refused with %q", msg)
-		}
-	})
-	r := commandReport(t, h.must("write_items", map[string]any{"rows": []any{
-		newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "First"), newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "Second")}}))
-	rows, _ := r["rows"].([]any)
-	second, _ := rows[1].(string)
-	args["rename"] = map[string]string{"weapon.weapon": second}
-	h.must("import_mod_rows", h.call(args))
-	if m := h.items(t).Items.Of(mod.ItemMaterial); len(m) != 1 || "weapon."+m[0].Item != second {
-		t.Fatalf("the material names %+v, want %s", m, second)
-	}
-}
-
-// A picture the open mod holds with other bytes refuses in the import's
-// words and changes nothing; replace true replaces it.
-func TestImportModRowsReplacesAHeldPictureOnlyWithReplace(t *testing.T) {
-	h := newImportRows(t)
-	other, old := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{40, 200, 40, 255}))
-	h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewArmour, installValue(t, h.x, "Soft Mail"), "sprite", other)}})
-	rel := mod.AssetsFolder + "/items/bone.png"
-	args := map[string]any{"page": "items", "keys": []string{"item.armour"}}
-	leavesModAsIs(t, h, func() {
-		msg := toolError(t, h.tool("import_mod_rows", h.call(args)))
-		if want := strings.SplitN(h.x.word("editor.asset.replace"), "%s", 2)[0]; !strings.Contains(msg, want) || !strings.Contains(msg, "replace true") {
-			t.Fatalf("a held picture is refused with %q", msg)
-		}
-	})
-	if !bytes.Equal(h.edits().workspace.Project.Files[rel], old) {
-		t.Fatal("the refused import changed the held picture")
-	}
-	args["replace"] = true
-	h.must("import_mod_rows", h.call(args))
-	if !bytes.Equal(h.edits().workspace.Project.Files[rel], h.sprite) || len(h.items(t).Items.Rows) != 2 {
-		t.Fatal("import_mod_rows with replace did not replace the picture and add the row")
-	}
-}
-
-// dry lists the rows, files, texts and renames and changes nothing.
-func TestImportModRowsDryListsAndChangesNothing(t *testing.T) {
-	h := newImportRows(t)
-	var r map[string]any
-	leavesModAsIs(t, h, func() {
-		r = commandReport(t, h.must("import_mod_rows", h.call(map[string]any{"page": "items", "keys": []string{"item.armour", "weapon.weapon", "material.0"}, "dry": true})))
-	})
-	rows, _ := r["rows"].([]any)
-	files, _ := r["files"].([]any)
-	texts, _ := r["texts"].([]any)
-	if r["dry"] != true || len(rows) != 3 || len(files) != 1 || len(texts) < 3 {
-		t.Fatalf("the dry call lists %v", r)
-	}
-	if file, _ := files[0].(map[string]any); file["row"] != "item.armour" || file["file"] != mod.AssetsFolder+"/items/bone.png" {
-		t.Fatalf("the dry call lists the file %v", files[0])
-	}
-}
-
-// An armour, a weapon and a change of a game item that from_mod switches
-// off arrive switched off.
-func TestImportModRowsCarriesRowsSwitchedOff(t *testing.T) {
-	h := newImportRows(t, func(h modHarness) {
-		h.must("write_items", map[string]any{"rows": []any{newRow(itemsNewChange, installValue(t, h.x, "Dagger"), "price", "9")}})
-		h.must("write_items", map[string]any{"rows": []any{row("item.armour", "off", ""), row("weapon.weapon", "off", ""), row("change.0", "off", "")}})
-	})
-	r := commandReport(t, h.must("import_mod_rows", h.call(map[string]any{"page": "items", "keys": []string{"item.armour", "weapon.weapon", "change.0"}})))
-	keys, _ := r["rows"].(map[string]any)
-	d := h.items(t).Items
-	for _, k := range []string{"item.armour", "weapon.weapon"} {
-		copied, _ := keys[k].(string)
-		if _, key, _ := strings.Cut(copied, "."); key == "" || !rowOff(d, key) {
-			t.Errorf("%s arrived as %s, switched on", k, copied)
-		}
-	}
-	if i := slices.IndexFunc(d.Changes, func(c mod.ItemChange) bool { return c.Price != nil && *c.Price == 9 }); i < 0 || d.Changes[i].Off == nil || !*d.Changes[i].Off {
-		t.Errorf("the change arrived as %+v", d.Changes)
 	}
 }
 

@@ -257,19 +257,22 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 	// collection indices already found above.
 	code := ComposeItemCode(material, weaponItemClass, shape, row)
 
+	own := PairOf(weapons, row, shape, material)
+	dmgMax := base + damageByte(float64(p[weaponPhysicalMaxSlot])*dmg-float64(base))
+	base, dmgMax = pairOr(own.DamageMin, base), pairOr(own.DamageMax, dmgMax)
 	return Weapon{
 		Name:         name,
 		Row:          int32(row),
 		Code:         code,
 		DamageBase:   base,
-		DamageSpread: damageByte(float64(p[weaponPhysicalMaxSlot])*dmg - float64(base)),
-		ToHit:        ftol(float64(p[weaponToHitSlot])*factor(scaleToHitSlot) + 0.5),
-		Defence:      ftol(float64(p[weaponDefenceSlot])*factor(scaleDefenceSlot) + 0.5),
+		DamageSpread: max(dmgMax-base, 0),
+		ToHit:        pairOr(own.ToHit, ftol(float64(p[weaponToHitSlot])*factor(scaleToHitSlot)+0.5)),
+		Defence:      pairOr(own.Defence, ftol(float64(p[weaponDefenceSlot])*factor(scaleDefenceSlot)+0.5)),
 		AttackType:   kind,
 		ChargeTime:   p[weaponChargeSlot],
 		RelaxTime:    p[weaponRelaxSlot],
 		Range:        cellOr(p[weaponRangeSlot], defaultRange),
-		Weight:       itemWeight(p, shape, material, shapes, materials),
+		Weight:       pairOr(own.Weight, itemWeight(p, shape, material, shapes, materials)),
 	}, nil
 }
 

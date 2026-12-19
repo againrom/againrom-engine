@@ -292,10 +292,20 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, ow
 	}
 	key := m.Item
 	kind, added := own[m.Item]
+	weapon := kind == mod.ItemWeapon
 	if !added {
 		var err error
-		if key, _, err = itemRowKey(m.Mod, m.File, m.Line, m.Item, classes); err != nil {
+		var class *itemClass
+		if key, class, err = itemRowKey(m.Mod, m.File, m.Line, m.Item, classes); err != nil {
 			return mod.Patch[string, itemRecord]{}, bad(m.Line, "%q is neither a row of the armour, shield or weapon table nor the key of an armour, shield or weapon row this mod or one it loads after adds", m.Item)
+		}
+		weapon = class.name == "weapon"
+	}
+	for _, n := range m.Numbers {
+		for _, k := range mod.PairNumberKeys {
+			if k.Key == n.Key && (k.Weapon && !weapon || k.Armour && weapon) {
+				return mod.Patch[string, itemRecord]{}, bad(n.Line, "%s is not a number of %s", n.Key, map[bool]string{true: "a weapon pair", false: "an armour or shield pair"}[weapon])
+			}
 		}
 	}
 	shape := scaleIndex(t.Shapes, m.Tier, data.ShopShapes)
@@ -328,6 +338,47 @@ func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, ow
 			rec.pairs = pairs
 			rec.by = mod.Source{Mod: m.Mod, File: m.File, Line: m.Line}
 		}}, nil
+}
+
+// checkPairDamage refuses a pair whose own damage-min is above its damage-max.
+func checkPairDamage(pairs map[itemPair]mod.ItemRow) error {
+	for _, m := range pairs {
+		lo, okLo := m.Number("damage-min")
+		hi, okHi := m.Number("damage-max")
+		if okLo && okHi && lo > hi {
+			return itemFileError(m.Mod, m.File, m.Line, "damage-min %d is above damage-max %d", lo, hi)
+		}
+	}
+	return nil
+}
+
+// pairNumbersOf is the numbers a [[material]] row states for its pair.
+func pairNumbersOf(m mod.ItemRow) data.PairNumbers {
+	n := data.PairNumbers{NoShop: m.NoShop}
+	for _, v := range m.Numbers {
+		val := v.Value
+		for key, dst := range map[string]**int32{"price": &n.Price, "weight": &n.Weight, "defence": &n.Defence, "absorption": &n.Absorption,
+			"mana": &n.ManaCap, "damage-min": &n.DamageMin, "damage-max": &n.DamageMax, "to-hit": &n.ToHit} {
+			if key == v.Key {
+				*dst = &val
+			}
+		}
+	}
+	return n
+}
+
+// pairNumberTable is the numbers of the pairs that state any, or nil.
+func pairNumberTable(pairs map[itemPair]mod.ItemRow) map[data.PairKey]data.PairNumbers {
+	var out map[data.PairKey]data.PairNumbers
+	for k, m := range pairs {
+		if n := pairNumbersOf(m); !n.Empty() {
+			if out == nil {
+				out = map[data.PairKey]data.PairNumbers{}
+			}
+			out[data.PairKey{Shape: k.shape, Material: k.material}] = n
+		}
+	}
+	return out
 }
 
 // scaleIndex is the index of the entry of s named name among its first n
@@ -713,7 +764,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			// Each pair the mod's material records allow is an item of the
 			// row: its masks let shops roll it, it is worn as the row's item
 			// is, and a save holds the row's stand-in for it.
-			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: data.ItemMaskRaw(rec.masks)}
+			class.rows[row] = data.OverlayRow{Name: r.Key, Params: class.rows[row].Params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairNumberTable(rec.pairs)}
 			for shape := 0; shape < data.ShopShapes; shape++ {
 				for material := 0; material < data.ShopMaterials; material++ {
 					if rec.masks[shape]&(1<<uint(material)) == 0 {
@@ -741,7 +792,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					pictures = append(pictures, pp)
 					added = append(added, mapload.ModItem{
 						Mod: r.Mod, Key: r.Key, Code: uint16(c), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
-						Price: data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, shape, material), Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
+						Price: pairNumbersOf(pair).PriceOr(data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, shape, material)), Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
 					})
 				}
 			}
@@ -757,7 +808,10 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			weapons.next++
 			bodies = bodies.WithAddedRow(rec.row, rec.baseRow)
 			addedWeapons++
-			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: data.ItemMaskRaw(rec.masks)}
+			if err := checkPairDamage(rec.pairs); err != nil {
+				return nil, err
+			}
+			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairNumberTable(rec.pairs)}
 			name, err := shown(w.Mod, w.File, w.NameLine, w.Name)
 			if err != nil {
 				return nil, err
@@ -774,7 +828,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					names[code] = name
 					added = append(added, mapload.ModItem{Mod: w.Mod, Key: w.Key, Code: uint16(code), Row: uint8(rec.row),
 						StandInCode: uint16(data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.baseRow)), StandInRow: uint8(rec.baseRow),
-						Price: data.ItemPrice(rec.params[2], t.Shapes, t.Materials, shape, material)})
+						Price: pairNumbersOf(rec.pairs[itemPair{shape, material}]).PriceOr(data.ItemPrice(rec.params[2], t.Shapes, t.Materials, shape, material))})
 				}
 			}
 			pics, err := pairPicturesOf(rec, rec.masks, t, sprite, items.Pictures, shown, names)
@@ -815,7 +869,10 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					return nil, err
 				}
 			}
-			row := data.OverlayRow{Name: rec.class.base.EntryName(rec.row), Params: rec.params}
+			if err := checkPairDamage(rec.pairs); err != nil {
+				return nil, err
+			}
+			row := data.OverlayRow{Name: rec.class.base.EntryName(rec.row), Params: rec.params, Pairs: pairNumberTable(rec.pairs)}
 			if rec.masks != shipped {
 				row.Raw = data.ItemMaskRaw(rec.masks)
 			}

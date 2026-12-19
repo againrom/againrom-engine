@@ -203,7 +203,7 @@ func itemPrice(code data.ItemCode, collection data.Collection, table *Table) int
 	if len(params) <= 2 {
 		return 0
 	}
-	return data.ItemPrice(params[2], table.Shapes, table.Materials, code.C(), code.A())
+	return data.PairPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials)
 }
 
 func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection data.Collection, table *Table) sim.ItemInstance {
@@ -300,7 +300,7 @@ func baseItemPrice(code data.ItemCode, table *Table) (int32, bool) {
 	if len(params) <= 2 {
 		return 0, false
 	}
-	return data.ItemPrice(params[2], table.Shapes, table.Materials, code.C(), code.A()), true
+	return data.PairPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials), true
 }
 
 // SpellBookCost reads the one installed Spells cell used as a readable

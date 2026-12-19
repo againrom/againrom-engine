@@ -154,6 +154,8 @@ func fillShield(name string, shape, material, row int, shapes, materials ScaleTa
 	p := shieldRowParams(shields, row)
 	defence, absorption := wearProtection(p, shape, material, shapes, materials)
 	weight := itemWeight(p, shape, material, shapes, materials)
+	own := PairOf(shields, row, shape, material)
+	defence, absorption, weight = pairOr(own.Defence, defence), pairOr(own.Absorption, absorption), pairOr(own.Weight, weight)
 	return Shield{Name: name, Row: int32(row), Code: code,
 		Defence: defence, Absorption: absorption, Weight: weight}
 }
@@ -334,6 +336,8 @@ func fillArmor(shape, material, row int, shapes, materials ScaleTable, armors Co
 	defence, absorption := wearProtection(p, shape, material, shapes, materials)
 
 	weight := itemWeight(p, shape, material, shapes, materials)
+	own := PairOf(armors, row, shape, material)
+	defence, absorption, weight = pairOr(own.Defence, defence), pairOr(own.Absorption, absorption), pairOr(own.Weight, weight)
 
 	return Armor{Row: int32(row), Code: code, Slot: slot,
 		Defence: defence, Absorption: absorption, Weight: weight}, nil

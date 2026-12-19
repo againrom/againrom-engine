@@ -286,9 +286,7 @@ func TestTextFieldsOnScreensAndItemMaterialsShowTheEditorLanguageOnly(t *testing
 			if _, err := s.SetWorkspaceField(ui.ModScreensScope, "screen.0.title."+lang, "Chronicle "+lang); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsNewMaterial, installValue(t, x, "Soft Mail")); err != nil {
-				t.Fatal(err)
-			}
+			seedItem(t, s, itemsNewMaterial, installValue(t, x, "Soft Mail"))
 			if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.sprite", facePNGSized(t, 16, 16)); err != nil {
 				t.Fatal(err)
 			}
@@ -311,9 +309,7 @@ func TestTextFieldsOnScreensAndItemMaterialsShowTheEditorLanguageOnly(t *testing
 
 func TestRussianOnlyMaterialNameLoadsOnBothBases(t *testing.T) {
 	x, s, dir := charactersPage(t, "ru")
-	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsNewMaterial, installValue(t, x, "Soft Mail")); err != nil {
-		t.Fatal(err)
-	}
+	seedItem(t, s, itemsNewMaterial, installValue(t, x, "Soft Mail"))
 	if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.sprite", facePNGSized(t, 16, 16)); err != nil {
 		t.Fatal(err)
 	}

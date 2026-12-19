@@ -1286,5 +1286,5 @@ func (t *shopController) tableItemValue(item sim.ItemInstance) int32 {
 	if len(p) <= 2 || p[2] < 0 {
 		return 0
 	}
-	return data.ItemPrice(p[2], table.Shapes, table.Materials, c.C(), c.A())
+	return data.PairPrice(coll, c.D(), c.C(), c.A(), table.Shapes, table.Materials)
 }

@@ -141,17 +141,16 @@ func TestReadWriteItemsPage(t *testing.T) {
 			return row + ".", every
 		})
 	}
-	flatPageCase{scope: ui.ModItemsScope, read: read,
+	flatPageCase{scope: ui.ModItemsScope, read: read, same: true,
 		setup: adds(ui.ModItemsScope, itemsNewArmour, installValue(t, h.x, "Soft Mail"), itemsNewChange, installValue(t, h.x, "Dagger")),
 		write: func(flatPageRead) []any {
-			return []any{row("item.armour", "price", "55", "name.en", "Mail of Ash"), row("change.0", "price", "7"),
-				newRow(itemsNewWeapon, installValue(t, h.x, "Dagger"), "name.en", "Star Blade")}
+			return []any{row("item.armour", "price", "55", "name.en", "Mail of Ash"), row("change.0", "price", "7")}
 		},
 		finds: func(res modrt.Result) bool {
 			d := res.Items
-			a, w := d.Of(mod.ItemArmour), d.Of(mod.ItemWeapon)
+			a := d.Of(mod.ItemArmour)
 			return len(a) == 1 && a[0].Price == 55 && len(d.Changes) == 1 && d.Changes[0].Price != nil && *d.Changes[0].Price == 7 &&
-				len(w) == 1 && w[0].Name == "Star Blade" && a[0].Name == "Mail of Ash"
+				a[0].Name == "Mail of Ash"
 		},
 		refuse: []any{row("item.armour", "price", "66"), row("change.0", "price", "a lot")}, words: "a lot"}.round(t, h)
 
@@ -165,6 +164,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 		t.Fatal("the sprite's import is not one undo step")
 	}
 	other, _ := assetFile(t, "bone.png", assetPNG(t, 32, 32, color.RGBA{40, 200, 40, 255}))
+	adds(ui.ModItemsScope, itemsNewWeapon, installValue(t, h.x, "Dagger"))(t, h)
 	refusedAsHeld(t, h, ui.ModItemsScope, []any{row("weapon.weapon", "sprite", other)})
 	// The write makes the refusals set_mod_field makes: an action answered
 	// confirmed with no question.

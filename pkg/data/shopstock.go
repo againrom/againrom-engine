@@ -212,7 +212,11 @@ func ShopPool(c MaskTable, class ShopClass, shapes, materials ScaleTable, ceilin
 		base := r.Params[itemPriceColumn]
 		suit, _ := SuitabilityFromParams(r.Params)
 		for shape, material := range r.Pairs() {
-			v := ItemValue(base, shapes, materials, shape, material)
+			own := PairOf(c, r.Row, shape, material)
+			if own.NoShop {
+				continue
+			}
+			v := pairOr(own.Price, ItemValue(base, shapes, materials, shape, material))
 			if v < 0 || v > ceiling {
 				continue
 			}
@@ -222,8 +226,8 @@ func ShopPool(c MaskTable, class ShopClass, shapes, materials ScaleTable, ceilin
 			}
 			out = append(out, ShopCandidate{
 				Code:       r.Code(shape, material),
-				Price:      ItemPrice(base, shapes, materials, shape, material),
-				MagCap:     ItemMagCap(shapes, materials, shape, material),
+				Price:      pairOr(own.Price, ItemPrice(base, shapes, materials, shape, material)),
+				MagCap:     pairOr(own.ManaCap, ItemMagCap(shapes, materials, shape, material)),
 				Row:        r.Row,
 				Shape:      shape,
 				Material:   material,

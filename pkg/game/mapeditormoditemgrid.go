@@ -22,6 +22,8 @@ const (
 	itemsCellSprite = "cell.sprite"
 	itemsCellOff    = "cell.off"
 	itemsCellName   = "cell.name"
+	itemsCellNum    = "cell.num."
+	itemsCellShop   = "cell.shop"
 	itemsBaseChange = "base.change"
 	// itemsOther owns the records of an item neither the install nor the
 	// mod has.
@@ -523,6 +525,9 @@ func (s *mapInspectionEdits) itemCard(b itemBase, shipped, now [data.ShopShapes]
 			out = append(out, ui.InspectionField{Key: "cell.look", ReadOnly: true, Picture: pic})
 		}
 		out = append(out, x.itemCellNumbers(b, code, shape, material)...)
+		if !(b.ownArmour() && shape == data.ModItemShape && material == data.ModItemMaterial) {
+			out = append(out, s.itemCellOwnNumbers(b)...)
+		}
 	}
 	held := slices.ContainsFunc(s.cellRecords(b), func(m mod.ItemRow) bool {
 		return itemRecordCell(t, m) == s.itemCell
@@ -570,13 +575,14 @@ func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, ma
 	}
 	out := []ui.InspectionField{line(0, "%s", x.word("editor.items.cell.numbers"))}
 	var params []int32
+	var c0 data.Collection
 	for _, c := range []data.Collection{t.Weapons, t.Shields, t.Armors} {
 		if c != nil && code.D() < c.Len() && c == itemTableOf(t, b.it.table) {
-			params = c.EntryParams(code.D())
+			params, c0 = c.EntryParams(code.D()), c
 		}
 	}
 	if len(params) > 2 {
-		out = append(out, line(1, x.word("editor.items.cell.price"), data.ItemPrice(params[2], t.Shapes, t.Materials, shape, material)))
+		out = append(out, line(1, x.word("editor.items.cell.price"), data.PairPrice(c0, code.D(), shape, material, t.Shapes, t.Materials)))
 	}
 	if w, ok, err := data.ItemCodeWeight(code, t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons); ok && err == nil {
 		out = append(out, line(2, x.word("editor.items.cell.weight"), w))
@@ -591,7 +597,66 @@ func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, ma
 	} else if sh, err := data.ShieldFromCode(code, t.Shapes, t.Materials, t.Shields); err == nil && b.it.table == "shield" {
 		out = append(out, line(3, x.word("editor.items.cell.defence"), sh.Defence), line(4, x.word("editor.items.cell.absorption"), sh.Absorption))
 	}
-	return append(out, line(6, x.word("editor.items.cell.magic"), data.ItemMagCap(t.Shapes, t.Materials, shape, material)))
+	return append(out, line(6, x.word("editor.items.cell.magic"), data.CodeMagCap(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors)))
+}
+
+// pairKeyApplies reports that base b's table takes the pair number key.
+func pairKeyApplies(b itemBase, k mod.PairNumberKey) bool {
+	weapon := b.it.table == "weapon"
+	return !(k.Weapon && !weapon || k.Armour && weapon)
+}
+
+// itemCellOwnNumbers are the fields of the numbers the chosen cell states for
+// itself, and whether the shops may roll it, read from its material record:
+// an empty number stays as the game computes it, the figure the lines above
+// show; the field's own meaning names the key.
+func (s *mapInspectionEdits) itemCellOwnNumbers(b itemBase) []ui.InspectionField {
+	x := s.inspector
+	t := x.contextBase().table
+	var rec mod.ItemRow
+	for _, m := range s.cellRecords(b) {
+		if m.Allow && itemRecordCell(t, m) == s.itemCell {
+			rec = m
+		}
+	}
+	var out []ui.InspectionField
+	for _, k := range mod.PairNumberKeys {
+		if !pairKeyApplies(b, k) {
+			continue
+		}
+		text := ""
+		if v, ok := rec.Number(k.Key); ok {
+			text = strconv.Itoa(int(v))
+		}
+		f := workspaceText(itemsCellNum+k.Key, x.word("editor.items.pair."+k.Key), text)
+		f.Meaning = fmt.Sprintf(x.word("editor.items.pair.number.help"), k.Max)
+		out = append(out, f)
+	}
+	shop := ui.InspectionField{Key: itemsCellShop, Label: x.word("editor.items.pair.shop"), Meaning: x.word("editor.items.pair.shop.help"), Value: 2}
+	if rec.NoShop {
+		shop.Value = 1
+	}
+	shop.Choices = []ui.InspectionChoice{x.wordChoice(1, "editor.items.no"), x.wordChoice(2, "editor.items.yes")}
+	return append(out, shop)
+}
+
+// pairNumberEdit is the edit of the chosen cell's number key to value: empty
+// leaves the number to the game, else it is an integer within the key's bound.
+func (x *MapInspector) pairNumberEdit(r *mod.ItemRow, key, value string) error {
+	i := slices.IndexFunc(mod.PairNumberKeys, func(k mod.PairNumberKey) bool { return k.Key == key })
+	if i < 0 {
+		return x.modGone("editor.items.err.gone", key)
+	}
+	r.Numbers = slices.DeleteFunc(r.Numbers, func(n mod.PairNumber) bool { return n.Key == key })
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || n < 0 || int64(n) > mod.PairNumberKeys[i].Max {
+		return fmt.Errorf(x.word("editor.items.err.number"), x.word("editor.items.pair."+key), value)
+	}
+	r.Numbers = append(r.Numbers, mod.PairNumber{Key: key, Value: int32(n)})
+	return nil
 }
 
 // itemTableOf is t's armour, shield or weapon table by the name installItem
@@ -675,7 +740,7 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 			d.Changes = append(d.Changes, x.newItemChange(name))
 			return nil
 		}, true
-	case key != itemsCellOff && !named:
+	case key != itemsCellOff && key != itemsCellShop && !named && !strings.HasPrefix(key, itemsCellNum):
 		return nil, false
 	}
 	b, cell, ok := s.chosenCell()
@@ -686,6 +751,17 @@ func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, ma
 		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
 			d.Rows = append(d.Rows, x.newItemMaterial(b.it, b.recordItem(), cell, false))
 			return nil
+		}, true
+	}
+	if key == itemsCellShop {
+		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
+			d.Rows[x.cellMaterialRecord(d, b, cell)].NoShop = value == "1"
+			return nil
+		}, true
+	}
+	if number, ok := strings.CutPrefix(key, itemsCellNum); ok {
+		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
+			return x.pairNumberEdit(&d.Rows[x.cellMaterialRecord(d, b, cell)], number, value)
 		}, true
 	}
 	return func(d *mod.ItemData, sets map[string]mod.Strings) error {
