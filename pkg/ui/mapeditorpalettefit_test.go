@@ -3,7 +3,9 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -298,5 +300,24 @@ func TestMapEditorBrushWindowKeepsItsListRows(t *testing.T) {
 	avail := e.mapArea().Dy() - 4*(fontHeight(e.bodyFont(), 15)+popupRowExtra) - 40
 	if want := max(3, min(18, avail/pitch)); s.ListRows != want || l.ListRows != want {
 		t.Fatalf("the list shows %d rows (spec %d), want %d", l.ListRows, s.ListRows, want)
+	}
+}
+
+func TestSackPaletteListsPlacedSacksAndAPressSelectsOne(t *testing.T) {
+	e := newPlacementLayoutEditor(t, "en")
+	s, _ := paletteGrid(t, e, "sacks")
+	at := e.recordsOf(3)
+	head := slices.IndexFunc(s.Rows, func(r popupRow) bool { return r.Label == e.word("editor.sacks.placed") })
+	if len(at) == 0 || head < 0 || len(s.Rows) != head+1+len(at) {
+		t.Fatalf("%d placed sacks, head at %d, %d rows", len(at), head, len(s.Rows))
+	}
+	for k, i := range at {
+		c := e.doc.Records[i].Cell
+		if want := fmt.Sprintf("cell %d, %d: ", c.X, c.Y); !strings.HasPrefix(s.Rows[head+1+k].Value, want) {
+			t.Fatalf("row %d is %q, want it to start %q", k, s.Rows[head+1+k].Value, want)
+		}
+	}
+	if !e.placedSackPress(s, head+len(at)) || e.Selected() != at[len(at)-1] {
+		t.Fatalf("a press on the last placed sack selected %d, want %d", e.Selected(), at[len(at)-1])
 	}
 }

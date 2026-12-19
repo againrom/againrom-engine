@@ -710,6 +710,9 @@ func (e *MapEditor) sackRows() []popupRow {
 		return nil
 	}
 	rows := []popupRow{{Kind: popupText, Label: e.word("editor.sacks.next")}}
+	if len(e.place.sack) == 0 {
+		rows = append(rows, popupRow{Kind: popupText, Label: e.word("editor.sacks.hint")})
+	}
 	for _, v := range e.place.sack {
 		label := strconv.FormatInt(v, 10)
 		for _, c := range e.placeChoices(kind, key) {
@@ -723,7 +726,57 @@ func (e *MapEditor) sackRows() []popupRow {
 		}
 		rows = append(rows, row)
 	}
+	return append(rows, e.placedSackRows(kind, key)...)
+}
+
+// placedSackRows list the sacks already on the map under the palette's
+// item rows: the first item's picture and name, the cell and the item
+// count. A press on one is placedSackPress.
+func (e *MapEditor) placedSackRows(kind RecordKind, key string) []popupRow {
+	at := e.recordsOf(3)
+	if len(at) == 0 || e.doc.Edits == nil {
+		return nil
+	}
+	rows := []popupRow{{Kind: popupText, Label: e.word("editor.sacks.placed")}}
+	for _, i := range at {
+		r := e.doc.Records[i]
+		first, n := int64(0), 0
+		for _, f := range e.doc.Edits.Fields(r.Kind, r.Index) {
+			if d, ok := strings.CutPrefix(f.Key, "item"); ok && f.Value > 0 {
+				if _, err := strconv.Atoi(d); err == nil {
+					if n++; n == 1 {
+						first = f.Value
+					}
+				}
+			}
+		}
+		row := popupRow{Kind: popupText, Label: strconv.FormatInt(first, 10),
+			Value: fmt.Sprintf(e.word("editor.sacks.row"), r.Cell.X, r.Cell.Y, n)}
+		for _, c := range e.placeChoices(kind, key) {
+			if c.Value == first {
+				row.Label = c.Label
+			}
+		}
+		if pic := e.placeIcon(kind, key, first); pic != nil {
+			row.Icons = []*image.RGBA{pic}
+		}
+		rows = append(rows, row)
+	}
 	return rows
+}
+
+// placedSackPress is a press on row n of s, the Sacks palette: a placed
+// sack's row selects the sack and centres the map on it, as a press on a
+// record's row in the list does.
+func (e *MapEditor) placedSackPress(s popupSpec, n int) bool {
+	head := slices.IndexFunc(s.Rows, func(r popupRow) bool {
+		return r.Kind == popupText && r.Label == e.word("editor.sacks.placed")
+	})
+	at := e.recordsOf(3)
+	if head < 0 || n <= head || n-head-1 >= len(at) {
+		return false
+	}
+	return e.Select(at[n-head-1], true)
 }
 
 // sackRowPress is a press on row n of s, the Sacks palette: a ticked item's

@@ -2629,6 +2629,7 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 		case popupRowControl, popupRowLine:
 			if s.Rows[n].HeadOf > 0 {
 				e.playerHeadPress(s.Rows[n])
+			} else if e.placedSackPress(s, n) {
 			} else if n == e.placeOwnerAt(s) {
 				e.placeOwnerOpen()
 			}
