@@ -1652,12 +1652,12 @@ party  = [{ character = "npc22" }, { character = "sellsword", level = 2, weapon 
 In the first game a win that opens the next mission with no town between
 leads into it by a passage (DIV-6037). The road is walked by the party
 that plays the next mission, its row's `party` (the main party without
-one). It walks from the point of the last mission with a point that party
+one). It walks from the point of the last mission with a point that same party
 won on the line of wins that opened one another, to the next mission's
-point; a mission without a point does not move the party. Two missions in
-a row that parties other than the main party play are one journey: the
-second walks from the first's point, and so does a guest link from the
-link before it. The main party waits where it won while another party
+point; a mission without a point does not move the party. A point another
+party won is not its own: a party with no point of its own to leave from
+gets the destination cross alone. A guest link walks from the link before
+it. The main party waits where it won while another party
 plays, and walks on from there. When no won mission on the line has a
 point, the main party starts where it stands, as the installed campaign
 does.
@@ -1667,24 +1667,27 @@ does.
 | value | the player sees |
 |---|---|
 | `map` | the world map with the road from the party's point to the mission's point; arrival opens the mission. When the party has no point to leave from (a companion party's first mission) and the mission has a point, only the destination cross plays at the mission's point: no road, no party move |
-| `brief` | the world map with the mission's scroll open: its title and world-map text (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`), and the town scroll turned into the continue button; it, or Enter, opens the mission |
+| `brief` | a black screen with the mission's title and world-map text centred, standing in for the road (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`); no map; a click anywhere, or Enter, opens the mission |
 | `none` | the mission opens at once |
 
 Without `passage`, the road shows when the party has a point to walk from
 and the mission has a point (the registry's, else the row's `map-point`);
 the cross alone shows when only the mission has a point and its party has
-none to leave from; otherwise a mission a mod's row names shows `brief`,
+none to leave from, also for a `campaign` row the win's `AutoGetMission`
+reaches; otherwise a mission a mod's row names shows `brief`,
 and an installed mission no row names opens at once, as before. A
 `campaign` or `replace` row the won mission's `AutoGetMission` reaches
 starts as an installed mission does, as 20 starts after 10: the road when
-both ends have one, else it opens at once, with no cross and no text
-screen. `map` for a mission with no point shows `brief`. A SAVE is refused
+both ends have one, the cross alone when only the mission has a point, else
+it opens at once, with no text screen. `map` for a mission with no point shows `brief`. A SAVE is refused
 while a passage leads into a guest link, which the win has already begun.
 
-For example, 11 and 12 between 10 and 20: the win of 10 opens 11 at once
+For example, 11 and 12 between 10 and 20: the win of 10 shows the cross alone at 11's point
 (its party has no point to leave from),
-the win of 11 walks from 11's point to 12's, and the win of 12 walks the
-main party from 10's point to 20, the road the installed campaign shows:
+the win of 11 shows the cross alone at 12's point (party npc23 has won
+no point of its own; npc22's point is not its own), and the win of 12
+walks the main party from 10's point to 20, the road the installed campaign
+shows:
 
 ```toml
 [[mission]]

@@ -537,8 +537,13 @@ func legacyLayoutPopup(s popupSpec, title, body *editorFace) popupLayout {
 		l.Tabs = tabStrip{Captions: s.Tabs, PerLine: flow.tabsPerLine}.rects(image.Pt(r.Min.X+popupPad, l.Title.Max.Y), w-2*popupPad, pitch)
 	}
 	l.Close = image.Rect(r.Max.X-l.Title.Dy(), r.Min.Y+2, r.Max.X-2, l.Title.Max.Y-2)
+	left := l.Close
+	if s.Stretch != "" {
+		l.Stretch = left.Sub(image.Pt(left.Dx()+4, 0))
+		left = l.Stretch
+	}
 	if s.TitleHelp != "" {
-		l.TitleHelp = l.Close.Sub(image.Pt(l.Close.Dx()+4, 0))
+		l.TitleHelp = left.Sub(image.Pt(left.Dx()+4, 0))
 	}
 	contentRight := r.Max.X - popupPad
 	cardY := r.Min.Y + titleH + popupPad

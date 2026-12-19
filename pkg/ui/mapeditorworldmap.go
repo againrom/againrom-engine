@@ -460,3 +460,22 @@ func (e *MapEditor) PopupWorldMapPoint(p image.Point) (image.Point, bool) {
 	l := layoutPopup(s, e.font, e.bodyFont())
 	return worldMapFrameOf(s, f).Sheet(p).Add(l.Canvas.Min.Sub(l.CanvasAt)), true
 }
+
+// modWorldMapRoom is the room the first pass gives a map of size orig that is
+// wide across: its own height, but no more than a window of the editor's size
+// leaves beside the page's settings.
+func (e *MapEditor) modWorldMapRoom(wide int, orig image.Point) image.Point {
+	return image.Pt(wide, min(wide*orig.Y/orig.X, max(240, e.modWindowSize().Y-380)))
+}
+
+// modWorldMapFit is the room the map gets in the laid-out window s: as wide
+// as the view, and as high as the window leaves once everything else on the
+// page has its place, so the whole map shows with no scroll. The map keeps
+// its proportions inside the room, and a press on it reads through the same
+// scale.
+func (e *MapEditor) modWorldMapFit(s popupSpec, f InspectionField, wide int, orig image.Point) image.Point {
+	probe := unsizedSpec(s)
+	probe.Canvas, _ = e.modWorldMap(f.WorldMap, image.Pt(wide, 1), false)
+	rest := layoutPopup(probe, e.font, e.bodyFont()).Rect.Dy() - probe.Canvas.height()
+	return image.Pt(wide, max(1, min(wide*orig.Y/orig.X, e.modWindowSize().Y-rest)))
+}

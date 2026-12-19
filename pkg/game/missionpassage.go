@@ -38,14 +38,14 @@ func missionWalker(missions mod.MissionData, n int) string {
 
 // passageOrigin is the mission successor's party walks from after the win
 // of n: the last mission with a point that party won on the line of wins
-// that opened successor, n first; other parties' links count as one party.
+// that opened successor, n first; a point another party won is not its own.
 // A mission without a point does not move the party. Without one the main
 // party stands where it stands, which answers n.
 func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) (int, bool) {
 	walker := missionWalker(missions, successor)
 	same := func(x int) bool {
 		w := missionWalker(missions, x)
-		return w == walker || w != mod.PartyMain && walker != mod.PartyMain
+		return w == walker
 	}
 	if (same(n) || guestLink(missions, n, successor)) && point(n) {
 		return n, true
@@ -117,9 +117,9 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 		p.kind = passageBrief
 	case road:
 		p.kind = passageMap
-	case installed && declared == "":
 	case row != nil && !walks && point(successor):
 		p.kind, p.crossOnly = passageMap, true
+	case installed && declared == "":
 	case row != nil:
 		p.kind = passageBrief
 	}

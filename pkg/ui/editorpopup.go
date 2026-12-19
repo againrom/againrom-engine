@@ -522,6 +522,11 @@ type popupSpec struct {
 	// CloseLabel is the title row button's caption; empty is the close
 	// button's x.
 	CloseLabel string
+	// Stretch is the tip of the title row's stretch button, left of the close
+	// button: it makes the window the whole editor room and back. StretchOn
+	// is that the window stands stretched. Empty draws no button.
+	Stretch   string
+	StretchOn bool
 	// SwitchButton is the caption of a button the button row holds at its
 	// left end, apart from Buttons and as wide as its caption; empty is
 	// none.
@@ -638,6 +643,8 @@ type popupLayout struct {
 	gripHover          bool
 	// TitleHelp is the title's (?) mark, left of Close; empty without one.
 	TitleHelp image.Rectangle
+	// Stretch is the title's stretch button, left of Close; empty without one.
+	Stretch image.Rectangle
 	// SwitchButton is the button row's SwitchButton, empty for none.
 	SwitchButton image.Rectangle
 	Rows         []popupRowRect
@@ -1673,8 +1680,13 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 	}
 	if !l.Title.Empty() {
 		l.Close = image.Rect(r.Max.X-l.Title.Dy(), r.Min.Y+popupTitleInset, r.Max.X-popupTitleInset, l.Title.Max.Y-popupTitleInset)
+		left := l.Close
+		if s.Title.Stretch != "" {
+			l.Stretch = left.Sub(image.Pt(left.Dx()+4, 0))
+			left = l.Stretch
+		}
 		if s.Title.Help != "" {
-			l.TitleHelp = l.Close.Sub(image.Pt(l.Close.Dx()+4, 0))
+			l.TitleHelp = left.Sub(image.Pt(left.Dx()+4, 0))
 		}
 	}
 	contentRight := r.Max.X - popupPad
@@ -2252,6 +2264,7 @@ const (
 	popupBody                     // the popup's ground: consumed, no action
 	popupTitle                    // the title bar: a drag moves the popup
 	popupClose                    // the close button
+	popupStretch                  // the stretch button
 	popupRowLine                  // a row's label or value
 	popupRowSlot                  // one picture card of a row of cards
 	popupTabPage
@@ -2290,6 +2303,9 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 	}
 	if p.In(l.Close) {
 		return popupClose, 0
+	}
+	if p.In(l.Stretch) {
+		return popupStretch, 0
 	}
 	if p.In(l.Title) {
 		return popupTitle, 0
@@ -2545,6 +2561,14 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		drawFrame(dst, panelFrame(l.Title, ink.TitleGround, ink.Edge))
 		if title != nil {
 			end := l.Close.Min.X
+			if !l.Stretch.Empty() {
+				end = l.Stretch.Min.X
+				mark := "[]"
+				if s.Title.StretchOn {
+					mark = "--"
+				}
+				drawPushButton(dst, body, pushButton{Press: held, Rect: l.Stretch, Label: mark, Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(l.Stretch)})
+			}
 			if !l.TitleHelp.Empty() {
 				end = l.TitleHelp.Min.X
 				drawHelpMark(dst, body, l.TitleHelp, ink, pointerOK && pointer.In(l.TitleHelp))
@@ -2870,6 +2894,9 @@ func popupTipAt(bounds image.Rectangle, title, body *editorFace, spec popupSpec,
 	}
 	if s.Bar != nil {
 		return barTipAt(bounds, body, l, p)
+	}
+	if p.In(l.Stretch) {
+		return helpTip(bounds, body, l.Stretch, s.Title.Stretch), true
 	}
 	if p.In(l.TitleHelp) {
 		return helpTip(bounds, body, l.TitleHelp, s.Title.Help), true

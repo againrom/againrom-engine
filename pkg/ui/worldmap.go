@@ -107,6 +107,9 @@ type WorldMapView struct {
 	// MarkersOverRoute draws the mission markers after the route dots
 	// instead of before them.
 	MarkersOverRoute bool
+	// Brief shows Missions[0]'s title and text centred on a black screen in
+	// place of the map: a passage's text, which any press or Enter ends.
+	Brief bool
 	// Text is drawn last, over every sprite, when present.
 	Text *WorldMapTextBlock
 	// PointerPicks reports that the pointer targets the nearest record and a
@@ -325,6 +328,11 @@ func worldMapTaskFlag(v WorldMapView) int {
 // testable without an Ebitengine window or a lawful install.
 func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	if v.Brief && len(v.Missions) > 0 {
+		draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.RGBA{A: 255}}, image.Point{}, draw.Src)
+		drawWorldMapBrief(dst, v, v.Missions[0])
+		return dst
+	}
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: worldMapFallback}, image.Point{}, draw.Src)
 	if worldMapImagePresent(v.Background) {
 		draw.Draw(dst, dst.Bounds(), v.Background, v.Background.Bounds().Min, draw.Src)
@@ -596,5 +604,41 @@ func worldMapImagePresent(pic image.Image) bool {
 		return !v.IsNil()
 	default:
 		return true
+	}
+}
+
+// drawWorldMapBrief draws the record's title and its text, wrapped, each line
+// centred on the screen as a block.
+func drawWorldMapBrief(dst *image.RGBA, v WorldMapView, m WorldMapMission) {
+	font := v.DetailFont
+	if font == nil {
+		font = v.Font
+	}
+	if font == nil {
+		return
+	}
+	title := v.Font
+	if title == nil {
+		title = font
+	}
+	ink := color.RGBA{R: 255, G: 245, B: 210, A: 255}
+	var lines []string
+	for _, line := range strings.Split(strings.ReplaceAll(m.Briefing, "\r", ""), "\n") {
+		if strings.TrimSpace(line) != "" {
+			lines = append(lines, tooltipFlowLines(line, font, 480)...)
+		}
+	}
+	_, th := title.Measure(m.Title)
+	_, lh := font.Measure("Ag")
+	step := lh + 4
+	y := (dst.Bounds().Dy() - (th + 12 + len(lines)*step)) / 2
+	if m.Title != "" {
+		w, _ := title.Measure(m.Title)
+		title.Draw(dst, m.Title, (dst.Bounds().Dx()-w)/2, y, ink)
+	}
+	y += th + 12
+	for i, line := range lines {
+		w, _ := font.Measure(line)
+		font.Draw(dst, line, (dst.Bounds().Dx()-w)/2, y+i*step, ink)
 	}
 }

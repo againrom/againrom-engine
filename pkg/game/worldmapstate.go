@@ -325,7 +325,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	if s.brief && len(v.Missions) > 0 {
 		// The record's scroll stands open with its text, the town card
 		// titled as the continue button.
-		v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = false, true, 0, 0
+		v.Brief, v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = true, false, true, 0, 0
 		v.Missions[0].Problem = ""
 		v.Words.WorldHomeTitle = in.words.OutcomeContinue
 		if v.Words.WorldHomeTitle == "" {

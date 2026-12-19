@@ -64,7 +64,8 @@ type uiPlace struct {
 // uiTitle is the title row: its words, the (?) mark's help and the close
 // button's caption.
 type uiTitle struct {
-	Text, Help, Close string
+	Text, Help, Close, Stretch string
+	StretchOn                  bool
 }
 
 // uiBody is the rows: their columns and each column's first row, the label
@@ -164,7 +165,7 @@ func specTree(s popupSpec) uiNode {
 		Size: s.Size, MinWidth: s.MinWidth, Fit: s.Fit, Drag: s.Drag, CentreSize: s.CentreSize,
 	}}
 	add := func(n uiNode) { root.Children = append(root.Children, n) }
-	add(uiNode{Kind: uiTitleKind, Word: s.Title, Data: uiTitle{Help: s.TitleHelp, Close: s.CloseLabel}})
+	add(uiNode{Kind: uiTitleKind, Word: s.Title, Data: uiTitle{Help: s.TitleHelp, Close: s.CloseLabel, Stretch: s.Stretch, StretchOn: s.StretchOn}})
 	if len(s.Tabs) > 0 {
 		add(uiNode{Kind: uiTabsKind, Data: tabStrip{Captions: s.Tabs, Active: s.ActiveTab, Switch: s.TabSwitch}})
 	}

@@ -548,3 +548,9 @@ func (e *MapEditor) placePopup(id editorPopupID, at image.Point) {
 	}
 	p.at = layoutPopup(s, e.font, e.bodyFont()).Rect.Min
 }
+
+// unsizedSpec is s at its natural size, as a layout probe reads it.
+func unsizedSpec(s popupSpec) popupSpec {
+	s.Size, s.MinWidth = image.Point{}, 0
+	return s
+}

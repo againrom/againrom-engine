@@ -114,11 +114,8 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if s.brief {
-		// A passage's text: the town card continues, nothing else answers.
-		if i, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok && i < 0 {
-			return c.arriveWorldMap()
-		}
-		return ui.TownAction{}
+		// A passage's text: any press continues.
+		return c.arriveWorldMap()
 	}
 	if s.pickNearest() {
 		if s.travelling() {

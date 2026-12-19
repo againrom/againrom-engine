@@ -294,12 +294,12 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 		start11              string
 		road12               color.RGBA
 	}{
-		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, "", color.RGBA{}},
+		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, "cross", color.RGBA{}},
 		{"11 the same with passage map", npc22 + at11 + asMap, npc23, false, false, [2]int{22, 23}, "cross", color.RGBA{}},
 		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, "", color.RGBA{}},
 		{"11 without a point with passage brief", npc22 + asBrief, npc23, false, false, [2]int{22, 23}, "brief", color.RGBA{}},
 		{"links with points, loaded inside 12", npc22 + at11 + asMap, npc23 + at12, true, true, [2]int{22, 23}, "cross", magenta},
-		{"links with points, 12's row names its road's colour", npc22 + at11, npc23 + at12 + "route_color = \"orange\"\n", true, false, [2]int{22, 23}, "", orange},
+		{"links with points, 12's row names its road's colour", npc22 + at11, npc23 + at12 + "route_color = \"orange\"\n", true, false, [2]int{22, 23}, "cross", orange},
 		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, "", color.RGBA{}},
 		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, "", color.RGBA{}},
 	} {
@@ -325,7 +325,7 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 			}
 			plays()
 			if dest := winPassage(t, f, 11); c.walk12 {
-				roadOf(t, passageScreen(t, f, dest), image.Pt(12, 23), image.Pt(22, 23), 12, c.road12)
+				crossOf(t, passageScreen(t, f, dest), image.Pt(22, 23), 12, c.road12)
 			} else {
 				atOnce(t, f, dest, 12)
 			}
@@ -375,6 +375,22 @@ func TestPassageBriefShowsTheRowsTextFirst(t *testing.T) {
 	m := worldMapEntryBuilder{assets: s.art.worldMap(), in: s.in}.record(worldMapEntry{place: partyPlace{id: 20}, text: "mission-files", point: "registry"})
 	if m.Title != "Mission 20" || m.Briefing != "Briefing unavailable" {
 		t.Fatalf("mission 20 without a row or files reads %q %q, want the default", m.Title, m.Briefing)
+	}
+}
+
+// A brief passage is a black screen with the row's title and text near its
+// centre, no map, and a press anywhere opens the mission.
+func TestPassageBriefIsABlackTextScreen(t *testing.T) {
+	f := passageFront(t, passageRows("party = \"npc22\"\npassage = \"brief\"\n", ""))
+	openMissionFlow(t, f, 10)
+	s := passageScreen(t, f, winPassage(t, f, 10))
+	v := s.WorldMapView()
+	pic := ui.ComposeWorldMap(v)
+	if !v.Brief || pic.RGBAAt(5, 5) != (color.RGBA{A: 255}) || pic.RGBAAt(320, 20) != (color.RGBA{A: 255}) {
+		t.Fatalf("the text screen is brief %t with corner %v", v.Brief, pic.RGBAAt(5, 5))
+	}
+	if act := s.WorldMapClick(image.Pt(5, 5)); act.Open == nil {
+		t.Fatalf("a press on the text screen did not open the mission: %+v", act)
 	}
 }
 

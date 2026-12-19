@@ -67,6 +67,9 @@ const (
 // modWindowSize is the mod window's size for a page of any rows: its own size
 // or what the editor's room holds of it.
 func (e *MapEditor) modWindowSize() image.Point {
+	if e.modFull {
+		return image.Pt(e.window.X-16, e.popupRoom().Dy()-8)
+	}
 	return image.Pt(min(modWindowWidth, e.window.X-16), min(modWindowHeight, e.popupRoom().Dy()-8))
 }
 
@@ -880,14 +883,14 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	e.loadObject()
 	o := &e.obj
 	o.rowActs, o.modKeys, o.modPicks = map[int][]string{}, map[int][]string{}, map[int][]*InspectionField{}
-	s := popupSpec{Title: e.word("editor.mod.window"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
+	s := popupSpec{Title: e.word("editor.mod.window"), Stretch: e.word("editor.mod.stretch"), StretchOn: e.modFull, At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
 	var links []int
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
 		s.TabSwitch = true
 	}
 	size := e.modWindowSize()
 	s.Width = e.popupWide(popObject, min(modWindowFallback, e.window.X-16))
-	if size.X == modWindowWidth && size.Y == modWindowHeight {
+	if e.modFull || size.X == modWindowWidth && size.Y == modWindowHeight {
 		// A room that holds the whole window gives every page this one size;
 		// a smaller room fits each page to what it holds.
 		e.presetSize(popObject, &s, size)
@@ -911,7 +914,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 				// The first pass shows the map as wide as the popup; the last
 				// fits it to the view the layout leaves it.
 				wide := s.Width - 2*popupPad
-				s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, image.Pt(wide, wide*worldMapSize.Y/worldMapSize.X), false)
+				s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, e.modWorldMapRoom(wide, worldMapSize), false)
 			}
 		}
 	}
@@ -1146,7 +1149,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		if f.WorldMap.Picture != nil {
 			orig = f.WorldMap.Picture.Bounds().Size()
 		}
-		room := image.Pt(l.Canvas.Dx(), l.Canvas.Dx()*orig.Y/orig.X)
+		room := e.modWorldMapFit(s, f, l.Canvas.Dx(), orig)
 		if room.X > 0 && room.Y > 0 {
 			s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, room, true)
 		}
@@ -1437,6 +1440,10 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	}
 	if part == popupButton {
 		e.modButton(n)
+		return true
+	}
+	if part == popupStretch {
+		e.modFull = !e.modFull
 		return true
 	}
 	if part == popupTab {

@@ -289,6 +289,7 @@ func layoutParts(s popupSpec, l popupLayout) []pagePart {
 	add("window", l.Rect)
 	add("title", l.Title)
 	add("close", l.Close)
+	add("title-stretch", l.Stretch)
 	add("title-help", l.TitleHelp)
 	for _, r := range l.Tabs {
 		add("tab", r)

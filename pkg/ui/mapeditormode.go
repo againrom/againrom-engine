@@ -172,22 +172,24 @@ type editorMode struct {
 	// asks the next layout to scroll the list to that line, and modRefusal
 	// is the one line W shows for the field its last edit refused.
 	modFieldsTop, modListLine int
-	modFieldsKey              [2]int // the page and chosen thing modFieldsTop belongs to
-	modReveal                 bool
-	modRefusal                string
-	modConfirm                string
-	modConfirmLabel           string
-	modConfirmMission         string // the mission row a pending question of the mission tools is about
-	modStatus                 string
-	modDiscarding             bool // the leave question's discard is opening the folder
-	catalog                   bool
-	prompt                    editorPrompt
-	pick                      pickKind
-	pickNote                  string // what the last click of the armed pick found
-	pickWhy                   string // why that click found no speaker, whole, for the message popup
-	brush                     brushState
-	report                    reportState
-	panel                     bool // the Map panel stands in the list popup under any list
+	// modFull is that the mod window stands stretched over the editor room.
+	modFull           bool
+	modFieldsKey      [2]int // the page and chosen thing modFieldsTop belongs to
+	modReveal         bool
+	modRefusal        string
+	modConfirm        string
+	modConfirmLabel   string
+	modConfirmMission string // the mission row a pending question of the mission tools is about
+	modStatus         string
+	modDiscarding     bool // the leave question's discard is opening the folder
+	catalog           bool
+	prompt            editorPrompt
+	pick              pickKind
+	pickNote          string // what the last click of the armed pick found
+	pickWhy           string // why that click found no speaker, whole, for the message popup
+	brush             brushState
+	report            reportState
+	panel             bool // the Map panel stands in the list popup under any list
 }
 
 // keptMode is the part of the mode an open map keeps while another map is

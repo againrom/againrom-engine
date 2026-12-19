@@ -48,6 +48,9 @@ func naturalWidth(s *popupSpec, title, body *editorFace, least int) int {
 		if s.TitleHelp != "" {
 			marks += titleH + 4
 		}
+		if s.Stretch != "" {
+			marks += titleH + 4
+		}
 		width = max(width, 2*popupPad+sectionFont(title, body).Advance(s.Title)+marks)
 	}
 	for _, r := range s.Rows {
