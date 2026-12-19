@@ -50,9 +50,6 @@ type PlayWorld struct {
 	// reached is what the drive actually walked into. See playCensus.
 	reached playCensus
 
-	// documents is where a pickup sends quest documents: the starting hero.
-	documents sim.SackDocuments
-
 	// The announcement half. ann derives raises from the world's own latch
 	// array; mission, src and audience are what turns a raised number into the
 	// text a player would have read; announced is every one so far, in the
@@ -560,8 +557,6 @@ func NewPlayWorld(ms *Mission) *PlayWorld {
 		World:  ms.World,
 		Script: mapload.ScriptUnits(ms.Map, ms.Party),
 		Party:  append([]sim.EntityID(nil), ms.Start.IDs...),
-
-		documents: questDocuments(ms.Party, ms.Start.IDs),
 	}
 	return p
 }
@@ -591,7 +586,7 @@ func (p *PlayWorld) pickUp(id sim.EntityID, x, y int32) error {
 			return fmt.Errorf("pick_item: the sack at (%d,%d) went before entity %d arrived", x, y, id)
 		}
 		if e.X == x && e.Y == y {
-			switch _, outcome := p.World.PickUpSackUnderfoot(id, p.documents); outcome {
+			switch _, outcome := p.World.PickUpSackUnderfoot(id); outcome {
 			case sim.SackPickupTaken:
 				return nil
 			case sim.SackPickupNone, sim.SackPickupRefused:

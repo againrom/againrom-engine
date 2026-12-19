@@ -3112,6 +3112,7 @@ func TestSwitchingInventoryHeroesTransfersNoCharacterState(t *testing.T) {
 				Hero: data.Hero{Skill: reniesta.Skill}, Worn: reniestaEq},
 		},
 		Start: mapload.Start{IDs: []sim.EntityID{danathID, reniestaID}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	before, err := w.MarshalBinary()
 	if err != nil {
@@ -3192,6 +3193,7 @@ func TestSwitchInventorySubjectAppliesTheSameWeaponFallbackAsTheFigure(t *testin
 				Weapon: &data.Weapon{Code: fallbackWeapon}, Worn: allyEq},
 		},
 		Start: mapload.Start{IDs: []sim.EntityID{allyID}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	if !mw.invSubjectSet {
 		t.Fatal("openMission set no inventory subject over a one-member party")
@@ -3310,6 +3312,7 @@ func TestRefreshAppearanceAgreesWithTheDollOverAFallbackWeapon(t *testing.T) {
 				Weapon: &data.Weapon{Code: fallbackWeapon}, Worn: allyEq},
 		},
 		Start: mapload.Start{IDs: []sim.EntityID{allyID}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	if !mw.invSubjectSet {
 		t.Fatal("openMission set no inventory subject over a one-member party")
@@ -3558,6 +3561,7 @@ func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 			{Name: "Mercenary", MercenaryType: 1, Worn: mercEquipment},
 		},
 		Start: mapload.Start{IDs: []sim.EntityID{7, 8, 9}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	before, err := w.MarshalBinary()
 	if err != nil {
@@ -3630,6 +3634,7 @@ func TestACompanionPickupCreditsThePrimaryPurseAndDocumentSurface(t *testing.T) 
 			{Name: "Reniesta", PlayerCharacter: true, CompanionNPC: 22, Mage: true},
 		},
 		Start: mapload.Start{IDs: []sim.EntityID{7, 8}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	mw.switchInventorySubject(8)
 	mw.grab(0, 0, 0, ui.GrabUnderfoot)
@@ -3673,6 +3678,7 @@ func TestDocumentPickupWithoutAPrimaryHeroIsAtomic(t *testing.T) {
 	ms := &Mission{Number: 1, Map: m, World: w,
 		Party: []mapload.PartyMember{{Name: "Reniesta", PlayerCharacter: true, CompanionNPC: 22}},
 		Start: mapload.Start{IDs: []sim.EntityID{8}}}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	before, err := w.MarshalBinary()
 	if err != nil {

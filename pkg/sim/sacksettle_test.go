@@ -175,7 +175,7 @@ func TestPickUpSackCreditsAndReportsTheTakersOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taken, outcome := w.PickUpSackUnderfoot(7, SackDocuments{})
+	taken, outcome := w.PickUpSackUnderfoot(7)
 	if outcome != SackPickupTaken {
 		t.Fatalf("outcome %d, want taken", outcome)
 	}

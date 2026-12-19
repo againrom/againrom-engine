@@ -151,7 +151,7 @@ func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 // PickUpSackUnderfoot is the pickup key and the headless take: the taker takes
 // the sack on its own cell once it has arrived there. A taker mid-strike gets
 // the pickup order for its cell instead, so the take waits for the strike.
-func (w *World) PickUpSackUnderfoot(taker EntityID, docs SackDocuments) (SackPickup, SackPickupOutcome) {
+func (w *World) PickUpSackUnderfoot(taker EntityID) (SackPickup, SackPickupOutcome) {
 	i := indexOfEntity(w.entities, taker)
 	if i < 0 {
 		return SackPickup{}, SackPickupNone
@@ -174,7 +174,7 @@ func (w *World) PickUpSackUnderfoot(taker EntityID, docs SackDocuments) (SackPic
 	if !ok {
 		return SackPickup{}, SackPickupNone
 	}
-	return w.pickUpSack(taker, sack, docs)
+	return w.pickUpSack(taker, sack, w.sackDocuments)
 }
 
 // SackPickupSettled is one pending pickup the order's arm ended, and how.
@@ -184,7 +184,8 @@ type SackPickupSettled struct {
 }
 
 // SetSackDocuments names where the pickup order's take inside Step sends the
-// quest documents. The session sets it from the party; a load sets it again.
+// quest documents. The mission build sets it from the party; a load keeps it
+// (UnmarshalBinary decodes into a copy of the World).
 func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 
 // stepSackPickups is the pickup order's own arm, run by Step before the
@@ -247,7 +248,8 @@ func (w *World) collectNext(taken SackPickup, collect bool) SackPickup {
 // CheatPickupAll is #pickup all: every ground sack, first to last, is the
 // hero's pickup (MENU-108, R2-ENGINE-301), and told hears each take. Without a
 // starting hero the hero holds the documents. A refused take stops it.
-func (w *World) CheatPickupAll(hero EntityID, docs SackDocuments, told func(SackPickup)) error {
+func (w *World) CheatPickupAll(hero EntityID, told func(SackPickup)) error {
+	docs := w.sackDocuments
 	if !docs.Held {
 		docs.Holder, docs.Held = hero, true
 	}

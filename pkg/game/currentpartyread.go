@@ -375,6 +375,7 @@ func restoreCurrentPartyMembers(ms *Mission, a *currentActionData, t *mapload.Ta
 	}
 	if a.Party != nil {
 		ms.Party, ms.Start.IDs = party, ids
+		ms.bindSackDocuments()
 	}
 	if a.Roster != nil {
 		ms.Start.Roster = roster

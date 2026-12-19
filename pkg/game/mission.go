@@ -339,9 +339,21 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", addr, err)
 	}
-	return &Mission{Number: n, Address: addr, Map: m, World: w, Start: st, Party: mapload.OwnParty(party),
+	own := mapload.OwnParty(party)
+	// The quest documents of a sack pick-up go to the starting hero, bound
+	// here where every start path builds its World.
+	ms := &Mission{Number: n, Address: addr, Map: m, World: w, Start: st, Party: own,
 		Raises: rep.Raises, Dialogues: rep.Dialogues, ActionOf: rep.ActionOf, CheckOf: rep.CheckOf,
-		RaiseErr: raiseErr, OmittedActions: rep.OmittedActions, OmittedChecks: rep.OmittedChecks}, nil
+		RaiseErr: raiseErr, OmittedActions: rep.OmittedActions, OmittedChecks: rep.OmittedChecks}
+	ms.bindSackDocuments()
+	return ms, nil
+}
+
+// bindSackDocuments names the starting hero of the mission's party as the
+// holder of the quest documents a sack pick-up takes. The build calls it, and
+// so does a load that replaces the party.
+func (ms *Mission) bindSackDocuments() {
+	ms.World.SetSackDocuments(questDocuments(ms.Party, ms.Start.IDs))
 }
 
 // campaignScriptRefs resolves a map script's hero-band references against the

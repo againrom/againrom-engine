@@ -135,6 +135,7 @@ func (r *sackRecord) mission(name string, ents []sim.Entity, sacks []sim.Sack, p
 	}
 	r.w, r.mw = w, nil
 	r.ms = &Mission{Number: 1, Map: worldFixtureMap(), World: w, Party: members, Start: mapload.Start{IDs: party}}
+	bindFixtureDocuments(r.ms)
 	r.ids = r.ids[:0]
 	for _, e := range ents {
 		r.ids = append(r.ids, e.ID)

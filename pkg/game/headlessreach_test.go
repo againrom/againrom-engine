@@ -99,7 +99,7 @@ func liveTakeAt(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32) sim.Sac
 		livePlaceAndWalk(t, mw, id, x, y)
 	}
 	waitHeadlessCrossing(t, mw.world, id, func() { mw.tick() })
-	return takeUnderfoot(t, mw.world, id, x, y, mw.questDocuments())
+	return takeUnderfoot(t, mw.world, id, x, y)
 }
 
 // worldTakeAt is liveTakeAt over bare Steps on a mission without a map.
@@ -134,12 +134,12 @@ func waitHeadlessCrossing(t *testing.T, w *sim.World, id sim.EntityID, step func
 	}
 }
 
-func takeUnderfoot(t *testing.T, w *sim.World, id sim.EntityID, x, y int32, docs sim.SackDocuments) sim.Sack {
+func takeUnderfoot(t *testing.T, w *sim.World, id sim.EntityID, x, y int32) sim.Sack {
 	t.Helper()
 	if e, _ := w.Entity(id); e.X != x || e.Y != y {
 		t.Fatalf("actor %d stopped at (%d,%d), short of the sack at (%d,%d)", id, e.X, e.Y, x, y)
 	}
-	taken, outcome := w.PickUpSackUnderfoot(id, docs)
+	taken, outcome := w.PickUpSackUnderfoot(id)
 	sack := taken.Sack
 	if outcome != sim.SackPickupTaken {
 		t.Fatalf("actor %d took no sack at (%d,%d)", id, x, y)

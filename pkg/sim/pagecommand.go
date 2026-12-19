@@ -149,7 +149,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 // pickup the arm ended; a taker mid-strike is recorded with the pickup order
 // for its cell, which the caller queues for the next advance.
 func (w *World) applyUnderfoot(c Command, obs *castObs) {
-	taken, outcome := w.PickUpSackUnderfoot(c.Entity, w.sackDocuments)
+	taken, outcome := w.PickUpSackUnderfoot(c.Entity)
 	if outcome == SackPickupTaken || outcome == SackPickupOrder {
 		obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	}

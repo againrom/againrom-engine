@@ -135,6 +135,7 @@ func namedGrabWorld(t *testing.T, w *sim.World, ids []sim.EntityID, names []stri
 	for i, name := range names {
 		ms.Party = append(ms.Party, mapload.PartyMember{PlayerCharacter: true, StartingHero: i == 0, Name: name})
 	}
+	bindFixtureDocuments(ms)
 	mw := openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 	mw.invParty.table = eqDefsTable(t)
 	return mw
@@ -242,4 +243,10 @@ func TestSackTakeNamesEachLinesOwnHolder(t *testing.T) {
 	if got, want := take(7), announced("Picked up 40 gold (Gord)", "Picked up Sword (Gord)", "Picked up "+doc+" (Gord)"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the hero's take posted %+v, want %+v", got, want)
 	}
+}
+
+// bindFixtureDocuments is the quest documents binding of a fixture mission put
+// together by hand: a started mission's build binds them (mission.go).
+func bindFixtureDocuments(ms *Mission) {
+	ms.bindSackDocuments()
 }

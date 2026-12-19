@@ -1096,7 +1096,6 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// syncJoinedHeroes; guardedCharacterLost reads their current ownership.
 	mw.mission.guarded = guardedEntities(ms.Party, ms.Start.IDs)
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(ms.Party, ms.Start.IDs))
-	mw.world.SetSackDocuments(mw.questDocuments())
 	// A restored world may already contain a map actor handed to the player.
 	// Discover it before the inventory and first post-open projection are built;
 	// the save's party prefix deliberately did not mint it a second time.
@@ -1284,7 +1283,6 @@ func (mw *mapWorld) syncJoinedHeroes() {
 	mw.mission.state.Party = party
 	mw.mission.state.Start.IDs = ids
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(party, ids))
-	mw.world.SetSackDocuments(mw.questDocuments())
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]
 		member := &mw.mission.party[i]
@@ -3993,14 +3991,14 @@ func (mw *mapWorld) announcePickup(taken sim.SackPickup) {
 // cheatPickupAll is #pickup all over the World's pickup, with each sack's
 // pickup lines.
 func (mw *mapWorld) cheatPickupAll(hero sim.EntityID) error {
-	return mw.world.CheatPickupAll(hero, mw.questDocuments(), mw.announcePickup)
+	return mw.world.CheatPickupAll(hero, mw.announcePickup)
 }
 
 // PickUpUnderfoot is the pickup key's world half for a mission driven without
 // a map: the World's take of the sack on the actor's cell, quest documents to
 // the starting hero, the pickup completing on the next Step.
 func (m *Mission) PickUpUnderfoot(id sim.EntityID) (sim.Sack, bool) {
-	taken, outcome := m.World.PickUpSackUnderfoot(id, questDocuments(m.Party, m.Start.IDs))
+	taken, outcome := m.World.PickUpSackUnderfoot(id)
 	return taken.Sack, outcome == sim.SackPickupTaken
 }
 
@@ -4025,14 +4023,6 @@ func (mw *mapWorld) cancelQueuedPickupPredecessors(id sim.EntityID) {
 	}
 	mw.pending = kept
 	mw.pendingIgnored = ignored
-}
-
-// questDocuments is where this window's pickups send quest documents.
-func (mw *mapWorld) questDocuments() sim.SackDocuments {
-	if mw == nil || mw.mission == nil {
-		return questDocuments(nil, nil)
-	}
-	return questDocuments(mw.mission.party, mw.mission.ids)
 }
 
 // primaryPartyID is this window's starting hero.
