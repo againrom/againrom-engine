@@ -13,6 +13,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
+	"againrom/pkg/formats/textinput"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -112,7 +113,7 @@ func passageFront(t *testing.T, src string) *FrontEnd {
 		return f
 	}
 	f.Table.Mods.Set = mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "flow", Version: "1", Digest: "synthetic"}}}
-	words := map[string]string{"west.title": "WEST ROW", "west.brief": "The west row's briefing."}
+	words := map[string]string{"west.title": "WEST ROW", "west.brief": "The west row's briefing.", "west.ru": "Прямая дорога", "west.rub": "Ёлка у ворот: «ключ» — под камнем"}
 	look := func(k string) (string, bool) { v, ok := words[k]; return v, ok }
 	d, err := mod.ParseMissions("flow", mod.MissionsFile, []byte(src), look, "en")
 	if err != nil {
@@ -374,5 +375,29 @@ func TestPassageBriefShowsTheRowsTextFirst(t *testing.T) {
 	m := worldMapEntryBuilder{assets: s.art.worldMap(), in: s.in}.record(worldMapEntry{place: partyPlace{id: 20}, text: "mission-files", point: "registry"})
 	if m.Title != "Mission 20" || m.Briefing != "Briefing unavailable" {
 		t.Fatalf("mission 20 without a row or files reads %q %q, want the default", m.Title, m.Briefing)
+	}
+}
+
+// A row's own Russian title and briefing reach the world map in the install's
+// byte alphabet, so the font draws the same letters the author wrote.
+func TestWorldMapCaptionOfARowReadsBackAsItsRussianText(t *testing.T) {
+	f := passageFront(t, passageRows("", "party = \"npc23\"\ntitle = \"west.ru\"\nbriefing = \"west.rub\"\npassage = \"brief\"\n"))
+	m := worldMapEntryBuilder{assets: f.worldMapAssets(), in: &f.InstallResources}.record(worldMapEntry{place: partyPlace{id: 12}, text: "mission-files", point: "registry"})
+	read := func(s string) string {
+		var out []rune
+		for _, b := range []byte(s) {
+			r, ok := textinput.DecodeByte(b, f.InstallResources.textSelector())
+			if !ok {
+				t.Fatalf("byte %#x of %q is no letter", b, s)
+			}
+			out = append(out, r)
+		}
+		return string(out)
+	}
+	if got := read(m.Title); got != "Прямая дорога" {
+		t.Fatalf("title reads %q", got)
+	}
+	if got := read(m.Briefing); got != "Елка у ворот: \"ключ\" - под камнем" {
+		t.Fatalf("briefing reads %q", got)
 	}
 }

@@ -375,13 +375,6 @@ func (a *worldMapAssets) missionText(src entrySource, mission int, row *mod.Miss
 		}
 		a.texts[mission] = t
 	}
-	// A mod row's own title and briefing come before the text files.
-	if row != nil && row.Title != "" {
-		t.title = row.Title
-	}
-	if row != nil && row.Brief != "" {
-		t.brief = row.Brief
-	}
 	return t
 }
 
@@ -1173,6 +1166,18 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		if b.in != nil && b.in.Archives != nil && b.in.Archives.Containers != nil {
 			words := a.missionText(b.in.Archives.Containers, m.Number, b.missionRow(m.Number))
 			m.Title, m.Briefing = words.title, words.brief
+			// A mod row's own title and briefing come before the text files;
+			// they are UTF-8 in the mod, so they take the install alphabet
+			// the font draws, as the mission's own pages do.
+			if row := b.missionRow(m.Number); row != nil {
+				sel := b.in.textSelector()
+				if row.Title != "" {
+					m.Title = EncodeModText(row.Title, sel)
+				}
+				if row.Brief != "" {
+					m.Briefing = EncodeModText(row.Brief, sel)
+				}
+			}
 		}
 	}
 	if e.text == "town-label" && m.Title == "" {

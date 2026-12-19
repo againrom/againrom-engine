@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] A mission's own title and briefing written in the mod window now show as the same letters on the world map, and the picture-card captions on the Structures page no longer show as garbled bytes in the Russian game; before, UTF-8 text reached the font unconverted.
 - [BASE] Adding a map from a folder to a mod now brings its dialogue folder along with its pages, so the map's dialogues are found in the mod; before, the game showed DIALOG NOT FOUND.
 - [BASE] Test play and mod loading now accept an item a mod adds (a new material on an armour, shield or weapon) lying in a sack on the mod's map, and the map's data summary no longer warns that its name is unresolved; a code no mod or install defines is still refused.
 - [BASE] The map editor's Sacks window now lists the sacks already on the map under the item grid, each with its first item's picture and name, its cell and its item count; pressing a row selects that sack and centres the map on it. Several items still go into one sack by ticking them before placing.

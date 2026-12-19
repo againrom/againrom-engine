@@ -525,7 +525,12 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
 			}
 			if len(f.Slots) > 0 {
-				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Slots: f.Slots, Lines: slotCardLines}), append(*links, 0)
+				// The cards' words are UTF-8; the font draws the host text.
+				cards := slices.Clone(f.Slots)
+				for k := range cards {
+					cards[k].Caption, cards[k].Action, cards[k].Empty = e.editorHostText(cards[k].Caption), e.editorHostText(cards[k].Action), e.editorHostText(cards[k].Empty)
+				}
+				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Slots: cards, Lines: slotCardLines}), append(*links, 0)
 			}
 			if w.action != nil && len(s.Rows) > body {
 				e.modRowButtons(&s.Rows[body], body, f.Key)
