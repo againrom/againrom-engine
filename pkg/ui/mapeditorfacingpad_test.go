@@ -293,7 +293,7 @@ func TestEditorFacingPadRowsAndTipStayInViewport(t *testing.T) {
 		for _, surface := range []string{"plain", "detailed"} {
 			t.Run(lang+"/"+surface, func(t *testing.T) {
 				e, h := facingPadEditor(t, lang)
-				e.font = wordsFont(lang)
+				e.font = e.face(wordsFont(lang))
 				pad := (popupRow{Label: "Facing", Value: h.choices[3].Label}).withChoices(h.choices, h.pad, "3")
 				s := popupSpec{Title: "Unit", At: image.Pt(10, 10), Width: 900, Top: 1, MaxRows: 1,
 					Rows:  []popupRow{{Kind: popupText, Label: "Before"}, pad, {Kind: popupEdit, Label: "Following row", Value: "123"}},

@@ -10,7 +10,7 @@ func TestEditorBarWrapsOnlyInANarrowWindow(t *testing.T) {
 	e, _ := popupEditor(t)
 	_ = e.Open("popups")
 	// The installed fonts advance about 7 pixels a character.
-	e.font = panelFont()
+	e.font = e.face(panelFont())
 	for k := range e.font.Glyphs {
 		e.font.Glyphs[k].Advance = 7
 	}

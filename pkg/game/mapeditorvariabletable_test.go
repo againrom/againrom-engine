@@ -58,7 +58,7 @@ func variableTableEditor(t *testing.T, l scriptAddLang, b []byte) (*ui.MapEditor
 	e.Layout(1920, 1080)
 	closeMapPanel(t, e)
 	book := words.For(l.profile.Language)
-	return e, x.inspectionUTF8, func(id string, a ...any) string { return x.inspectionUTF8(fmt.Sprintf(book.Text(id), a...)) }
+	return e, func(s string) string { return s }, func(id string, a ...any) string { return fmt.Sprintf(book.Text(id), a...) }
 }
 
 // variableTableToggle presses the Window menu's Variables table row.

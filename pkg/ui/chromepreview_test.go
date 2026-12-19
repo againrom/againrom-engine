@@ -99,7 +99,7 @@ func TestChromePreviewUsesEditorRects(t *testing.T) {
 
 func TestMapEditorChromeBarControlsUseLayoutHits(t *testing.T) {
 	e, _, _ := menuEditor(t, "en")
-	e.body = wordsFont("en")
+	e.body = e.face(wordsFont("en"))
 	e.Layout(1920, 1080)
 	file, _ := e.controlBarRect("file")
 	chromeClick(e, center(file))

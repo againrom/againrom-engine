@@ -17,6 +17,7 @@ import (
 func fontEditor(t *testing.T, b []byte, selector int, lang string) (*ui.MapEditor, *MapInspector) {
 	t.Helper()
 	x := &MapInspector{tiles: &terrain.Tileset{}, rules: []mapRule{}, font: &text.Font{Selector: selector}}
+	trigChoiceBytes = x.inspectionUTF8
 	path := filepath.Join(t.TempDir(), "goal.alm")
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
@@ -50,12 +51,6 @@ func TestEditorNotesAndDefaultNamesDrawWithoutReplacementMarks(t *testing.T) {
 		lang     string
 	}{{1, "ru"}, {0, ""}, {0, "ru"}} {
 		book := words.For(tc.lang)
-		enc := func(w string) string {
-			if tc.selector == 0 {
-				w = latinForm(w)
-			}
-			return EncodeHostText(w, tc.selector)
-		}
 		e, x := fontEditor(t, triggerMap(t), tc.selector, tc.lang)
 		where := book.Lang() + "/" + string(rune('0'+tc.selector))
 		if _, err := formHost(e).ExtendScript(); err != nil {
@@ -63,13 +58,13 @@ func TestEditorNotesAndDefaultNamesDrawWithoutReplacementMarks(t *testing.T) {
 		}
 		wizNewTrigger(t, e, "Mill")
 		wizPress(t, e, "+action", 0)
-		trigChoose(t, e, wizField(t, e, "a0.item"), enc(book.Text("editor.wizard.a.dialog")))
+		trigChoose(t, e, wizField(t, e, "a0.item"), book.Text("editor.wizard.a.dialog"))
 		wizPress(t, e, "a0.item", 0)
 		noQuestions(t, e, x, where+" dialogue window")
-		trigChoose(t, e, dlgField(t, e, "d.after"), enc(book.Text("editor.dialogue.one.replychoice")))
+		trigChoose(t, e, dlgField(t, e, "d.after"), book.Text("editor.dialogue.one.replychoice"))
 		dlgPress(t, e, "removereply")
 		dlgApply(t, e)
-		if tc.selector == 1 && !strings.Contains(strings.Join(e.PopupLines(), "\n"), enc(book.Text("editor.dialogue.one.after"))) {
+		if tc.selector == 1 && !strings.Contains(strings.Join(e.PopupLines(), "\n"), book.Text("editor.dialogue.one.after")) {
 			t.Errorf("%s: the window is not drawn in the editor's words:\n%s", where, x.messageUTF8([]byte(trigLines(e))))
 		}
 		noQuestions(t, e, x, where+" refusal")
@@ -85,7 +80,7 @@ func TestTriggerDetailRefusalDrawsWithoutReplacementMarks(t *testing.T) {
 	trigDetails(t, e)
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 11, K: 0, Flag: false})
 	trigClick(t, e, r, ok, "Edit action 1")
-	trigChoose(t, e, 1, EncodeHostText(book.Text("editor.action.op23"), 1))
+	trigChoose(t, e, 1, book.Text("editor.action.op23"))
 	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 	trigClick(t, e, r, ok, "Apply")
 	if !strings.Contains(x.messageUTF8([]byte(trigLines(e))), "Игрок: выберите значение из списка.") {

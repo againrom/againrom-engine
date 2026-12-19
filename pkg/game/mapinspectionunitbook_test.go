@@ -75,7 +75,7 @@ func TestEditorUnitBookTogglesTheUnitSpellRecord(t *testing.T) {
 			if book.Label != x.word("editor.unit.book") || book.Book == nil {
 				t.Fatalf("book field %q holds no book", book.Label)
 			}
-			caption := slices.Index(e.PopupLines(), x.inspectionUTF8(x.word("editor.unit.book.uses")))
+			caption := slices.Index(e.PopupLines(), x.word("editor.unit.book.uses"))
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: caption})
 			c.click(e, r, ok && caption >= 0, "the book caption")
 			_, boxes := e.PopupCanvasBoxes()
@@ -83,7 +83,7 @@ func TestEditorUnitBookTogglesTheUnitSpellRecord(t *testing.T) {
 			if len(boxes) < len(book.Book.Cells) || cell < 0 {
 				t.Fatalf("the book window shows %d boxes for %d cells, first off cell %d:\n%s", len(boxes), len(book.Book.Cells), cell, strings.Join(e.PopupLines(), "\n"))
 			}
-			if lines, note := strings.Join(e.PopupLines(), " "), x.inspectionUTF8(book.Meaning); !strings.Contains(lines, note) {
+			if lines, note := strings.Join(e.PopupLines(), " "), book.Meaning; !strings.Contains(lines, note) {
 				t.Fatalf("the book window states no note %q:\n%s", note, lines)
 			}
 			id := uint16(book.Book.Cells[cell].ID)
@@ -136,7 +136,7 @@ func TestEditorUnitBookTogglesTheUnitSpellRecord(t *testing.T) {
 			}
 			_, boxes = e.PopupCanvasBoxes()
 			c.click(e, boxes[kind], true, "the kind's spell")
-			want := x.inspectionUTF8(strings.Replace(x.word("editor.err.bookkind"), "%d", strconv.Itoa(int(known)), 1))
+			want := strings.Replace(x.word("editor.err.bookkind"), "%d", strconv.Itoa(int(known)), 1)
 			if lines := strings.Join(e.PopupLines(), " "); !strings.Contains(lines, want) {
 				t.Fatalf("taking a kind's spell away states no %q:\n%s", want, lines)
 			}

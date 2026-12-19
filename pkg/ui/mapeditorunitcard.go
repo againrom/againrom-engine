@@ -346,7 +346,7 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 		}
 		// The card states the value; the row is its input, the field's
 		// notes its tip.
-		tip := []string{e.editorHostText(o.fields[i].Label)}
+		tip := []string{o.fields[i].Label}
 		if o.fields[i].Inherit && !inputs[i].whole {
 			tip = append(tip, e.groupNote(o.fields[i].Group))
 		}
@@ -372,7 +372,7 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 		if stored := strings.TrimSpace(row.Value); stored != "" && !inputs[i].whole && !sameNumber(stored, value) {
 			name := strings.TrimSpace(label)
 			if name == "" {
-				name = e.editorHostText(o.fields[i].Label)
+				name = o.fields[i].Label
 			}
 			why := strings.Join(meaning, " ")
 			if why == "" {
@@ -430,7 +430,7 @@ func (e *MapEditor) cardRows(s *popupSpec, links *[]int, field func(i int, label
 		}
 		w, _ := font.Measure(label)
 		o.rowField[len(s.Rows)] = book
-		s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Over: []PanelField{f}, Label: label, Tip: e.editorHostText(o.fields[book].Label),
+		s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Over: []PanelField{f}, Label: label, Tip: o.fields[book].Label,
 			Place: image.Rectangle{Min: image.Pt(x, y).Mul(cardScale), Max: image.Pt(x+w, y+lineH).Mul(cardScale)}}), append(*links, 0)
 	}
 	for _, r := range CharacterPanelReport(layout, font, *s.Card) {

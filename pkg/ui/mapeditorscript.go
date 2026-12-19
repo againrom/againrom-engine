@@ -71,7 +71,7 @@ func (e *MapEditor) goalText(g InspectionGoal) string {
 		}
 		label := fmt.Sprintf(format, g.OpenIndex+1)
 		if g.OpenKind == KindTrigger && e.doc.Script != nil && g.OpenIndex < len(e.doc.Script.Triggers) {
-			label += "  " + e.editorHostText(e.doc.Script.Triggers[g.OpenIndex].Name)
+			label += "  " + e.doc.Script.Triggers[g.OpenIndex].Name
 		}
 		if g.HasCell {
 			label += fmt.Sprintf(e.word("editor.arms.at"), g.Cell.X, g.Cell.Y)

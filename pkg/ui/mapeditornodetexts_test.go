@@ -85,10 +85,10 @@ func TestSecondGameTextCaptionsPassThroughTheFontEncoder(t *testing.T) {
 	spec, _ := e.scriptSpec(v)
 	seen := 0
 	for _, r := range spec.Rows {
-		if strings.Contains(r.Label, "Текст") && !strings.HasPrefix(r.Label, "font:") {
-			t.Fatalf("caption not encoded: %q", r.Label)
+		if strings.HasPrefix(r.Label, "font:") {
+			t.Fatalf("caption converted before drawing: %q", r.Label)
 		}
-		if strings.HasPrefix(r.Label, "font:Текст") {
+		if strings.HasPrefix(r.Label, "Текст") {
 			seen++
 		}
 	}

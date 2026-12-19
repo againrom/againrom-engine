@@ -28,10 +28,12 @@ func heroLabelInspector(t *testing.T, p base.Profile, sel int) *MapInspector {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &MapInspector{tiles: &terrain.Tileset{}, rules: []mapRule{}, font: &text.Font{Selector: sel},
+	x := &MapInspector{tiles: &terrain.Tileset{}, rules: []mapRule{}, font: &text.Font{Selector: sel},
 		archives: &Archives{Containers: fsys, Base: base.Match{Profile: p}},
 		table: &mapload.Table{NPCCatalog: &data.NPCCatalog{Entries: []data.NPCEntry{
 			{ID: 21, Section: "npc21"}, {ID: 25, Section: "npc25", Name: "Oracle"}, {ID: 26, Section: "npc26", Name: "Gatekeeper"}}}}}
+	trigChoiceBytes = x.inspectionUTF8
+	return x
 }
 
 // heroLoseMap is a map whose lose trigger fires when hero 2 (10002) dies,

@@ -70,6 +70,11 @@ type Font struct {
 	Glyphs   []Glyph
 	Spacing  int
 	Selector int
+	// Encode, when set, turns every string handed to Advance, Measure, Draw and
+	// PaintedAt into the font's bytes before the bytes select records. It is nil
+	// on a game font, whose text is already in the font's bytes; the editor sets
+	// it on its own copy so its UTF-8 text is converted in this one place.
+	Encode func(string) string
 }
 
 // SelectorConverting is the one language selector under which a byte is moved
@@ -205,6 +210,9 @@ func (f *Font) advance(i int, g *Glyph) int {
 // A byte selecting no record — possible only against a font with no records at
 // all — contributes nothing and moves the pen not at all.
 func (f *Font) walk(s string, visit func(g *Glyph, penX int)) int {
+	if f != nil && f.Encode != nil {
+		s = f.Encode(s)
+	}
 	pen := 0
 	for i := 0; i < len(s); i++ {
 		r := f.index(s[i])

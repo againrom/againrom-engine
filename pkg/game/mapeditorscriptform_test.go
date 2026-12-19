@@ -298,7 +298,7 @@ func TestTriggerWindowExtendsTheMapOnceAndSavesItAsAlmx(t *testing.T) {
 			apply()
 			asked := func() {
 				t.Helper()
-				if !slices.Contains(e.OpenWindows(), "prompt") || x.inspectionUTF8(e.PromptTitle()) != w("editor.scriptform.title") {
+				if !slices.Contains(e.OpenWindows(), "prompt") || e.PromptTitle() != w("editor.scriptform.title") {
 					t.Fatalf("no question to extend the map: %q %q", e.OpenWindows(), e.PromptNotes())
 				}
 			}

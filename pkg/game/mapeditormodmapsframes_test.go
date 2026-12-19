@@ -57,7 +57,7 @@ func TestEditorModMapListDrawsInEachLanguage(t *testing.T) {
 				e.SetWords(words.For(entry))
 				e.Layout(size.X, size.Y)
 				modMapsMod(t, f.x, e, synth.ALM(synth.ALMOptions{Width: 8, Height: 8, Name: "mission"}))
-				drawn := f.x.inspectionUTF8
+				drawn := func(s string) string { return s }
 				// whole checks each map the lines show: every word of its role
 				// stands whole. With all, every map of the mod is shown; without,
 				// the map shown and as many more as the window has room for.

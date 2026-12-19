@@ -30,8 +30,7 @@ func unitWindowFixture(t *testing.T, lang string, plain bool) (*mapInspectionEdi
 func TestEditorUnitBagListsGoldThenLootThenItems(t *testing.T) {
 	for _, lang := range []string{"", "russian"} {
 		for _, plain := range []bool{false, true} {
-			s, e := unitWindowFixture(t, lang, plain)
-			x := s.inspector
+			_, e := unitWindowFixture(t, lang, plain)
 			fields := e.ObjectFields()
 			var bag []string
 			for _, f := range fields {
@@ -62,7 +61,7 @@ func TestEditorUnitBagListsGoldThenLootThenItems(t *testing.T) {
 			}
 			lines := e.PopupLines()
 			row := func(i int) int {
-				label := x.inspectionUTF8(fields[i].Label) + " "
+				label := fields[i].Label + " "
 				return slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, label) })
 			}
 			loot := slices.Index(lines, fields[fieldIndex(t, fields, "loot")].Lines[0].Text)

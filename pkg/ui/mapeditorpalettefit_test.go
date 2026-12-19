@@ -137,11 +137,6 @@ func TestSpellPaletteShowsNumbersAndHoverNamesWithoutBookIcons(t *testing.T) {
 func TestSpellPaletteUsesRussianRecordTerms(t *testing.T) {
 	e := newPlacementLayoutEditor(t, "ru")
 	e.SetHostTextEncoder(func(s string) string { return "font:" + s })
-	h := e.doc.Edits.(*placementLayoutHost)
-	for i := range h.templates.Choices {
-		c := &h.templates.Choices[i]
-		c.Label = e.editorHostText(c.Label)
-	}
 	paletteGrid(t, e, "cellspells")
 	for _, want := range []string{"Отряд: его заклинание", "Постройка: она колдует"} {
 		r, ok := e.FindControl(ControlQuery{Role: ControlListButton, N: 0, K: 1})
@@ -150,7 +145,7 @@ func TestSpellPaletteUsesRussianRecordTerms(t *testing.T) {
 		}
 		chromeClick(e, center(r))
 		s := mustListSpec(t, e)
-		if s.Rows[0].Value != e.editorHostText(want) {
+		if s.Rows[0].Value != want {
 			t.Fatalf("Where = %q, want %q", s.Rows[0].Value, want)
 		}
 	}

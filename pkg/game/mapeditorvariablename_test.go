@@ -45,7 +45,7 @@ func TestScriptVariableNameIgnoresDefaultPresetLabel(t *testing.T) {
 		before := wizScript(t, b)
 		for _, l := range scriptAddLangs {
 			e, x, w := scriptAddEditor(t, l, b)
-			want := w("editor.scripts.variable", 99)
+			want := x.inspectionUTF8(w("editor.scripts.variable", 99))
 			if c.authored {
 				want = x.inspectionUTF8("Gold")
 			}

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/words"
 	"bytes"
 	"errors"
 	"image"
@@ -23,7 +24,7 @@ func TestUnitChangesItsCellEditorRoundTrip(t *testing.T) {
 			e.Fit()
 			wizNewTrigger(t, e, "Departure")
 			wizPress(t, e, "", 0)
-			trigChoose(t, e, wizField(t, e, "c0.item"), word("editor.wizard.c.leftcell"))
+			trigChoose(t, e, wizField(t, e, "c0.item"), leftCellWord(lang))
 			trigChoose(t, e, wizField(t, e, "c0.p0"), "15,14")
 			if got := trigLines(e); !strings.Contains(got, "15,14") {
 				t.Fatal("the list choice names no unit", got)
@@ -60,7 +61,7 @@ func TestUnitChangesItsCellEditorRoundTrip(t *testing.T) {
 			}
 			reopened, _, _ := scriptAddEditor(t, lang, b)
 			reopened.Select(trigRecord(t, reopened, "Trigger", len(sc.Triggers)-1), true)
-			if lines := trigLines(reopened); !strings.Contains(lines, word("editor.wizard.c.leftcell")) || !strings.Contains(lines, "12,14") {
+			if lines := trigLines(reopened); !strings.Contains(lines, leftCellWord(lang)) || !strings.Contains(lines, "12,14") {
 				t.Fatal("reopened row", lines)
 			}
 			if _, err := host.FoldScript(); err == nil || !bytes.Equal(b, host.model.Bytes()) {
@@ -155,11 +156,11 @@ func TestUnitChangesItsCellMissionSave(t *testing.T) {
 func TestUnitChangesItsCellOffersHeroesAndPlacedUnits(t *testing.T) {
 	for _, lang := range scriptAddLangs {
 		t.Run(lang.name, func(t *testing.T) {
-			e, _, word := scriptAddEditor(t, lang, triggerMap(t))
+			e, _, _ := scriptAddEditor(t, lang, triggerMap(t))
 			e.Fit()
 			wizNewTrigger(t, e, "Departure")
 			wizPress(t, e, "", 0)
-			trigChoose(t, e, wizField(t, e, "c0.item"), word("editor.wizard.c.leftcell"))
+			trigChoose(t, e, wizField(t, e, "c0.item"), leftCellWord(lang))
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: wizField(t, e, "c0.p0")})
 			trigClick(t, e, r, ok, "unit field")
 			choices := e.DropdownChoices()
@@ -176,11 +177,11 @@ func TestUnitChangesItsCellOffersHeroesAndPlacedUnits(t *testing.T) {
 }
 
 func heroChoice(t *testing.T, lang scriptAddLang) string {
-	e, _, word := scriptAddEditor(t, lang, triggerMap(t))
+	e, _, _ := scriptAddEditor(t, lang, triggerMap(t))
 	e.Fit()
 	wizNewTrigger(t, e, "Departure")
 	wizPress(t, e, "", 0)
-	trigChoose(t, e, wizField(t, e, "c0.item"), word("editor.wizard.c.leftcell"))
+	trigChoose(t, e, wizField(t, e, "c0.item"), leftCellWord(lang))
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: wizField(t, e, "c0.p0")})
 	trigClick(t, e, r, ok, "unit field")
 	return e.DropdownChoices()[4]
@@ -193,7 +194,7 @@ func TestUnitChangesItsCellHeroEditorRoundTrip(t *testing.T) {
 			e.Fit()
 			wizNewTrigger(t, e, "Departure")
 			wizPress(t, e, "", 0)
-			trigChoose(t, e, wizField(t, e, "c0.item"), word("editor.wizard.c.leftcell"))
+			trigChoose(t, e, wizField(t, e, "c0.item"), leftCellWord(lang))
 			hero, _, _ := strings.Cut(heroChoice(t, lang), ":")
 			trigChoose(t, e, wizField(t, e, "c0.p0"), hero)
 			wizPress(t, e, "+action", 0)
@@ -224,4 +225,10 @@ func TestUnitChangesItsCellHeroEditorRoundTrip(t *testing.T) {
 			}
 		})
 	}
+}
+
+// leftCellWord is the wizard's left-cell check as the editor words it, in
+// UTF-8: the window keeps its text that way and converts it as it draws.
+func leftCellWord(l scriptAddLang) string {
+	return words.For(l.profile.Language).Text("editor.wizard.c.leftcell")
 }

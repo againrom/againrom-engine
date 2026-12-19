@@ -42,7 +42,7 @@ func textEditor(t *testing.T) *MapEditor {
 func TestTriggerNameIsDrawnThroughTheHostEncoder(t *testing.T) {
 	e := textEditor(t)
 	labels := e.mapLabelsOf(labelTrigger)
-	if len(labels) != 1 || labels[0].text != "T1 WIN" {
+	if len(labels) != 1 || labels[0].text != "T1 Победа" || e.bodyFont().Encode("T1 Победа") != "T1 WIN" {
 		t.Fatalf("area labels %+v", labels)
 	}
 	e.showPanel(panelLeft, true)
@@ -50,10 +50,7 @@ func TestTriggerNameIsDrawnThroughTheHostEncoder(t *testing.T) {
 	rows := scriptsTreeRows(e)
 	found := false
 	for _, r := range rows {
-		found = found || strings.HasSuffix(r.Text, "  WIN")
-		if strings.Contains(r.Text, "Победа") {
-			t.Fatalf("the list row draws UTF-8: %q", r.Text)
-		}
+		found = found || strings.HasSuffix(r.Text, "  Победа")
 	}
 	if !found {
 		t.Fatalf("no trigger row in %+v", rows)

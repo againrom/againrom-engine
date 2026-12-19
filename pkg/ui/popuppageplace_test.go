@@ -12,7 +12,7 @@ func TestMockupPlacesTheTriggerWindowAsTheEditorDoes(t *testing.T) {
 	font := wordsFont("en")
 	for _, size := range []image.Point{{640, 480}, {800, 600}, {1920, 1080}} {
 		e, _ := wizardChoiceEditor(t)
-		e.font = font
+		e.font = e.face(font)
 		e.SetBodyFont(font)
 		e.Layout(size.X, size.Y)
 		e.places[popObject] = popupStanding{}

@@ -275,7 +275,7 @@ func TestReleaseMapPanelSaveIntoModWithBothWarningsWritesTheMap(t *testing.T) {
 	}
 	lines := strings.Join(e.PromptNotes(), "") // a wrapped line keeps its space
 	for _, id := range []string{"editor.panel.start.none", "editor.panel.victory.none"} {
-		if want := x.inspectionUTF8(x.word(id)); !strings.Contains(lines, want) {
+		if want := x.word(id); !strings.Contains(lines, want) {
 			t.Errorf("the notice %q lacks %q", lines, want)
 		}
 	}

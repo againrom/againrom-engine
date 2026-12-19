@@ -148,7 +148,7 @@ func (e *MapEditor) triggerLabelRows() []mapLabel {
 		out = append(out, mapLabel{
 			source: labelTrigger, index: a.Trigger,
 			anchor: image.Pt(int(float64(x)+ox), int(float64(y)+oy)), above: true,
-			text: fmt.Sprintf("T%d %s", a.Trigger+1, e.editorHostText(t.Name)), maxTextWidth: 160,
+			text: fmt.Sprintf("T%d %s", a.Trigger+1, t.Name), maxTextWidth: 160,
 			padding: image.Pt(4, 1), ink: ink, border: ink,
 			popup: labelPopupLeft, edge: labelInside,
 			collides: labelTrigger, moveDown: true, stopAtBottom: true, layer: 2,

@@ -32,14 +32,14 @@ type mockupChrome struct {
 	menu                   dropdown
 	search                 popupLayout
 	tip                    popupTip
-	body                   *text.Font
+	body                   *editorFace
 	bounds                 image.Rectangle
 	tabLayout              tabLayout
 	statusSpec, legendSpec popupSpec
 	status, legend         popupLayout
 }
 
-func newMockupChrome(p chromePreview, lang string, window image.Point, title, body *text.Font, encode, decode func(string) string) (*mockupChrome, error) {
+func newMockupChrome(p chromePreview, lang string, window image.Point, title, body *editorFace, encode, decode func(string) string) (*mockupChrome, error) {
 	if window.X < 1920 || window.Y < 1080 {
 		return nil, fmt.Errorf("editor chrome needs at least 1920x1080")
 	}
@@ -50,7 +50,7 @@ func newMockupChrome(p chromePreview, lang string, window image.Point, title, bo
 		return nil, fmt.Errorf("search, an open menu and a tool hover are separate preview states")
 	}
 	if title == nil {
-		title = &text.Font{Glyphs: make([]text.Glyph, 256-text.FirstChar)}
+		title = &editorFace{Glyphs: make([]text.Glyph, 256-text.FirstChar)}
 		for i := range title.Glyphs {
 			title.Glyphs[i] = text.Glyph{Advance: 8, Height: 15}
 		}

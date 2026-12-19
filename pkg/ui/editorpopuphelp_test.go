@@ -76,12 +76,12 @@ func TestModPagesSayWhatTheyAreForBehindTheTitleMark(t *testing.T) {
 		}
 		e, _ := modMapActionsEditor(t, lang, image.Pt(1280, 800))
 		s, _, _ := e.modSpec()
-		want := e.editorHostText(e.plainWord("editor.mod.missions.help") + "\n" + e.plainWord("editor.mod.keys"))
+		want := (e.plainWord("editor.mod.missions.help") + "\n" + e.plainWord("editor.mod.keys"))
 		if s.TitleHelp != want {
 			t.Errorf("%s: the Missions page's title help is %q", lang, s.TitleHelp)
 		}
 		for _, note := range s.Notes {
-			if strings.Contains(note, e.editorHostText("Ctrl+S")) {
+			if strings.Contains(note, ("Ctrl+S")) {
 				t.Errorf("%s: the keys stand in the window: %q", lang, note)
 			}
 		}

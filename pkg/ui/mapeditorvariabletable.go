@@ -55,7 +55,7 @@ func (e *MapEditor) variableTableRows() []variableTableRow {
 	for i, v := range e.scriptVariables() {
 		name := strconv.FormatUint(uint64(v.register), 10)
 		if v.label != "" {
-			name += "  " + e.editorHostText(v.label)
+			name += "  " + v.label
 		}
 		if len(v.uses) == 0 {
 			rows = append(rows, variableTableRow{cells: [4]string{name, "", "", ""}, record: -2 - i})

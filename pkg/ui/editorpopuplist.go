@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
 )
 
@@ -47,7 +46,7 @@ func (l listBox) fitCells(fit textfit.Spec, full string, width int) string {
 }
 
 // listHeadFont is the heading face for column measurement, wrapping and paint.
-func listHeadFont(title, body *text.Font) *text.Font {
+func listHeadFont(title, body *editorFace) *editorFace {
 	if title != nil {
 		return title
 	}
@@ -57,7 +56,7 @@ func listHeadFont(title, body *text.Font) *text.Font {
 // sectionFont is the face of an editor window's title and section headings,
 // for measuring and paint: the window's plain body face, in the heading ink,
 // where the decorative title face draws capitals that read as other letters.
-func sectionFont(title, body *text.Font) *text.Font {
+func sectionFont(title, body *editorFace) *editorFace {
 	if body != nil {
 		return body
 	}
@@ -67,8 +66,8 @@ func sectionFont(title, body *text.Font) *text.Font {
 // listColumnNeeds are the widths list's columns ask: each the wider of its
 // head in the heading face and its widest cell in the body face, every row
 // counted, plus the column gap.
-func listColumnNeeds(list uiList, heading, body *text.Font) []int {
-	measure := func(face *text.Font, s string) int {
+func listColumnNeeds(list uiList, heading, body *editorFace) []int {
+	measure := func(face *editorFace, s string) int {
 		if face != nil {
 			return face.Advance(s)
 		}
@@ -100,7 +99,7 @@ func listColumnNeeds(list uiList, heading, body *text.Font) []int {
 // fits, each column takes its need and the room left is parted by the
 // shares. Otherwise the columns whose need fits keep it and the columns that
 // are cut share the room those leave equally.
-func listColumnWidths(list uiList, heading, body *text.Font, width int) []int {
+func listColumnWidths(list uiList, heading, body *editorFace, width int) []int {
 	need := listColumnNeeds(list, heading, body)
 	out := make([]int, len(need))
 	total := 0
@@ -138,7 +137,7 @@ func listColumnWidths(list uiList, heading, body *text.Font, width int) []int {
 }
 
 // listCellTip reads a clipped list row or cell's full model text.
-func listCellTip(bounds image.Rectangle, body *text.Font, list uiList, box listBox, p image.Point) (popupTip, bool) {
+func listCellTip(bounds image.Rectangle, body *editorFace, list uiList, box listBox, p image.Point) (popupTip, bool) {
 	row, k, ok := box.CellAt(p)
 	if !ok || list.Picker == nil || len(box.Columns) > 0 && k < 0 {
 		return popupTip{}, false

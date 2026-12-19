@@ -361,7 +361,7 @@ func (e *MapEditor) lineSnippet(number int) string {
 		if utf8.RuneCountInString(s) > snippetRunes {
 			s = string([]rune(s)[:snippetRunes]) + "..."
 		}
-		return e.editorHostText(s)
+		return s
 	}
 	return ""
 }
@@ -395,7 +395,7 @@ func (e *MapEditor) dialogueLanguage() string {
 
 // hostUTF8 is text typed or kept in the font's encoding as UTF-8.
 func (e *MapEditor) hostUTF8(s string) string {
-	if e.hostDecode != nil {
+	if e.hostDecode != nil && (isASCII(s) || !utf8.ValidString(s)) {
 		return e.hostDecode(s)
 	}
 	return s
@@ -423,11 +423,11 @@ func boolInt(b bool) int64 {
 func (e *MapEditor) replyHead(r dlgReply) string {
 	lang := e.dialogueLanguage()
 	if s := strings.TrimSpace(r.text[lang]); s != "" {
-		return e.editorHostText(s)
+		return s
 	}
 	for _, s := range slices.Sorted(maps.Keys(r.text)) {
 		if t := strings.TrimSpace(r.text[s]); t != "" {
-			return e.editorHostText(t)
+			return t
 		}
 	}
 	return e.word("editor.dialogue.noreply.text")
@@ -846,12 +846,12 @@ func (e *MapEditor) applyDialogue() {
 	}
 	data, err := e.dialogData()
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	name, err := e.dialogueTarget()
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	w := dialogueWrite{Name: name, Data: data}
@@ -869,19 +869,19 @@ func (e *MapEditor) applyDialogue() {
 	if e.messageFor != nil {
 		owner, oerr := e.dialogOwner()
 		if oerr != nil {
-			o.note = e.editorHostText(oerr.Error())
+			o.note = oerr.Error()
 			return
 		}
 		a := &owner.Trigger.Actions[owner.Action]
 		if err := e.setDialogueNode(a, true, name); err != nil {
-			o.note = e.editorHostText(err.Error())
+			o.note = err.Error()
 			return
 		}
 		w.Owner = &owner
 	}
 	if _, err := e.commandWriteDialogue(w); err != nil {
 		if !e.askScriptForm(err, e.applyDialogue) {
-			o.note = e.editorHostText(err.Error())
+			o.note = err.Error()
 		}
 		return
 	}
@@ -895,12 +895,12 @@ func (e *MapEditor) reopenDialogue(name string) {
 	o := &e.obj
 	data, err := h.ReadDialogue(name)
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	parts, lines, err := e.dialogueParts(data)
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	place := 0
@@ -1037,7 +1037,7 @@ func (e *MapEditor) deleteDialogue() {
 		return
 	}
 	if _, err := e.commandDeleteDialogue(DialogueRef{Folder: d.folder, Name: d.name}); err != nil {
-		e.obj.note = e.editorHostText(err.Error())
+		e.obj.note = err.Error()
 		return
 	}
 	e.obj.messageChanged = false
@@ -1437,8 +1437,6 @@ func (e *MapEditor) replyScope() *popupScope {
 		}
 	}
 	bind("text", dlgReplyText)
-	// The field holds UTF-8; the row draws in the font's bytes, converted here once.
-	top.Values["text"] = e.editorHostText(top.Values["text"])
 	bind("next", dlgNext)
 	bind("once", dlgOnce)
 	bind("unavailable", dlgUnavailable)

@@ -2,8 +2,6 @@ package ui
 
 import (
 	"image"
-
-	"againrom/pkg/render/text"
 )
 
 // popupTip is the editor's one tip element: the whole text it shows, that
@@ -68,7 +66,7 @@ type tipShape struct {
 // layoutTip lays out the one tip of text and picture for the element at
 // anchor, shaped by how: the picture stands under the text, the box under
 // the anchor at its left edge, or over it where bounds end first.
-func layoutTip(bounds image.Rectangle, body *text.Font, anchor image.Rectangle, full string, picture image.Image, how tipShape) popupTip {
+func layoutTip(bounds image.Rectangle, body *editorFace, anchor image.Rectangle, full string, picture image.Image, how tipShape) popupTip {
 	width := how.Width
 	if width <= 0 {
 		width = bounds.Dx()
@@ -103,18 +101,18 @@ func layoutTip(bounds image.Rectangle, body *text.Font, anchor image.Rectangle, 
 
 // hoverTip is the tip of a grid cell, a toolbar button or a choice's row:
 // as wide as its widest line, kept inside bounds.
-func hoverTip(bounds image.Rectangle, body *text.Font, anchor image.Rectangle, full string, picture image.Image) popupTip {
+func hoverTip(bounds image.Rectangle, body *editorFace, anchor image.Rectangle, full string, picture image.Image) popupTip {
 	return layoutTip(bounds, body, anchor, full, picture, tipShape{Fit: true, Pull: true, Clip: true})
 }
 
-func valueTip(bounds image.Rectangle, body *text.Font, at image.Rectangle, full string) popupTip {
+func valueTip(bounds image.Rectangle, body *editorFace, at image.Rectangle, full string) popupTip {
 	return layoutTip(bounds, body, at, full, nil, tipShape{Width: min(popupTipW, bounds.Dx()), Measure: editorMeasure(body), Pull: true, Clip: true, Scroll: true})
 }
 
 // helpTip is the tip of a (?) mark at r: popupHelpW wide, the help wrapped
 // to as many body lines as it takes, kept inside bounds and scrolled where
 // the lines are more than bounds hold; it shows at once.
-func helpTip(bounds image.Rectangle, body *text.Font, r image.Rectangle, help string) popupTip {
+func helpTip(bounds image.Rectangle, body *editorFace, r image.Rectangle, help string) popupTip {
 	tip := layoutTip(bounds, body, r, help, nil, tipShape{Width: min(popupHelpW, bounds.Dx()), Pull: true, Clip: true, Scroll: true})
 	tip.Help = true
 	return tip
@@ -131,7 +129,7 @@ func (t popupTip) key() string {
 
 // drawPopupTip paints tip t in the editor's window inks: the title ground
 // framed in the edge ink, the lines in the value ink, the picture under them.
-func drawPopupTip(dst *image.RGBA, body *text.Font, t popupTip, ink popupInk) {
+func drawPopupTip(dst *image.RGBA, body *editorFace, t popupTip, ink popupInk) {
 	if dst == nil || body == nil || t.Rect.Empty() {
 		return
 	}

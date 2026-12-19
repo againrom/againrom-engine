@@ -104,7 +104,7 @@ func TestReleaseDialogueShippedPagePopup(t *testing.T) {
 		}
 		e.Select(recordIndex(t, e, "Action", i), false)
 		for row, line := range e.PopupLines() {
-			if strings.HasPrefix(line, x.inspectionUTF8(x.word("editor.param.open"))) {
+			if strings.HasPrefix(line, x.word("editor.param.open")) {
 				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: row})
 				messageClick(t, e, r, ok)
 				break

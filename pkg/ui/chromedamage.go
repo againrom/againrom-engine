@@ -158,7 +158,6 @@ func (e *MapEditor) chromeSpecKey(s popupSpec) popupSpec {
 	for i := range s.Rows {
 		if v := s.Rows[i].Edit; v != nil {
 			c := *v
-			c.encode = nil
 			s.Rows[i].Edit = &c
 		}
 	}

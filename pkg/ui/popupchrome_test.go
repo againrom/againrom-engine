@@ -114,7 +114,7 @@ func TestChromeDescriptionFitsAtEditorTarget(t *testing.T) {
 							}
 						}
 					}
-					if sample.Hover != "" && (c.tip.Rect.Empty() || c.tip.Help || !strings.Contains(c.tip.Text, m.encode(long))) {
+					if sample.Hover != "" && (c.tip.Rect.Empty() || c.tip.Help || !strings.Contains(c.tip.Text, long)) {
 						t.Fatalf("tip lacks the complete clipped value: %+v", c.tip)
 					}
 				})

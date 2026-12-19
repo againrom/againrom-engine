@@ -53,7 +53,7 @@ func TestReleaseTestPlayOfANewMapStartsAtOnce(t *testing.T) {
 	_ = e.Key("enter")
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})
 	c.click(e, r, ok, "the mode button")
-	endless := strings.Join(strings.Fields(x.inspectionUTF8(x.word("editor.panel.victory")+" "+x.word("editor.panel.victory.none"))), " ")
+	endless := strings.Join(strings.Fields(x.word("editor.panel.victory")+" "+x.word("editor.panel.victory.none")), " ")
 	openedPrefix, _, _ := strings.Cut(x.word("editor.testplay.opened"), "%s")
 	check := func(when string) {
 		t.Helper()
@@ -149,7 +149,7 @@ func TestReleaseTestPlayOfAMapWithAnotherWarningStillAsks(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = e.Key("testplay")
-	start := strings.Fields(x.inspectionUTF8(x.word("editor.panel.start")))[0]
+	start := strings.Fields(x.word("editor.panel.start"))[0]
 	if !e.TestPartyOpen() || !strings.Contains(noticeWords(e.PromptNotes()), start) || len(*started) != 0 {
 		t.Fatalf("party window %v, notes %q, launches %d", e.TestPartyOpen(), e.PromptNotes(), len(*started))
 	}

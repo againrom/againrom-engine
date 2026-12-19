@@ -202,7 +202,7 @@ func TestMapEditorUnitBasicViewIsTheCardWithItsInputs(t *testing.T) {
 					i, edits := e.obj.rowField[at.Index]
 					if editable {
 						inputs++
-						if !edits || e.obj.fields[i].Key != key || row.Kind != popupEdit || at.Control != at.Rect || !strings.Contains(row.Tip, e.editorHostText(e.obj.fields[i].Label)) {
+						if !edits || e.obj.fields[i].Key != key || row.Kind != popupEdit || at.Control != at.Rect || !strings.Contains(row.Tip, e.obj.fields[i].Label) {
 							t.Errorf("%s: %q is not the %s input: %+v", name, c.label, key, row)
 						}
 						if at.Rect.Min.Y != value.Min.Y+1 || at.Rect.Max.Y != value.Max.Y-1 || at.Rect.Dx() < e.bodyFont().Advance(row.Value)+2*editTextX {

@@ -80,7 +80,7 @@ func questionWindows() []questionWindow {
 			e.openPrompt(editorPrompt{kind: promptScriptForm, form: &formPrompt{need: &ScriptFormNeeded{Fold: true, Why: e.plainWord("editor.scriptform.fits")}}})
 		}},
 		{"areatrigger", func(e *MapEditor) {
-			choice := picker(e.editorHostText("New trigger"), e.editorHostText("Trigger 12: the party reaches the far bridge over the river"))
+			choice := picker(("New trigger"), ("Trigger 12: the party reaches the far bridge over the river"))
 			e.openPrompt(editorPrompt{kind: promptAreaTrigger, area: &areaPrompt{box: image.Rect(3, 4, 10, 12), choice: choice}})
 		}},
 		{"areashared", func(e *MapEditor) {
@@ -97,8 +97,8 @@ func questionWindows() []questionWindow {
 		}},
 		{"groupwarn", func(e *MapEditor) {
 			warn := []groupWarning{
-				{group: 2, users: []string{e.editorHostText("Trigger 1: Bridge"), e.editorHostText("Action 4: Move group 2")}},
-				{group: 5, users: []string{e.editorHostText("Trigger 3: Gate")}},
+				{group: 2, users: []string{("Trigger 1: Bridge"), ("Action 4: Move group 2")}},
+				{group: 5, users: []string{("Trigger 3: Gate")}},
 			}
 			e.openPrompt(editorPrompt{kind: promptGroupWarn, group: &groupPrompt{warn: warn}})
 		}},
@@ -258,7 +258,7 @@ func TestGroupWarningHasALinePerUser(t *testing.T) {
 			return
 		}
 		head := func(g int) string { return fmt.Sprintf(e.word("editor.group.warnhead"), g) }
-		want := []string{head(2), e.editorHostText("Trigger 1: Bridge"), e.editorHostText("Action 4: Move group 2"), head(5), e.editorHostText("Trigger 3: Gate")}
+		want := []string{head(2), ("Trigger 1: Bridge"), ("Action 4: Move group 2"), head(5), ("Trigger 3: Gate")}
 		if strings.Join(s.Notes, "|") != strings.Join(want, "|") {
 			t.Errorf("notes %q, want %q", s.Notes, want)
 		}

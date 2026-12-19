@@ -251,7 +251,7 @@ func (e *MapEditor) fieldTitle() string {
 			return label
 		}
 	}
-	return e.editorHostText(f.Label)
+	return f.Label
 }
 
 func (e *MapEditor) setField(text string) error {

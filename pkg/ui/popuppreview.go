@@ -6,7 +6,6 @@ import (
 	"image"
 	"strings"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/words"
 )
@@ -79,7 +78,7 @@ func (m *EditorMockup) placePreview(p *popupPreview, word func(string) string) {
 		e.panels.state[i] = panelState{Restored: true, Width: p.DockSize}
 		m.paint = e.inPanel(m.paint, i)
 		m.plain.CloseLabel = word(sidePanels[i].minimizeWord)
-		m.paint.CloseLabel = m.encode(m.plain.CloseLabel)
+		m.paint.CloseLabel = m.plain.CloseLabel
 	default:
 		s := &m.paint
 		room := e.popupBounds()
@@ -104,11 +103,11 @@ func (m *EditorMockup) placePreview(p *popupPreview, word func(string) string) {
 	}
 }
 
-func (m *EditorMockup) previewFit(face *text.Font, value string, width int) string {
+func (m *EditorMockup) previewFit(face *editorFace, value string, width int) string {
 	if face == nil {
 		return value
 	}
-	fit := textfit.Spec{Measure: func(s string) int { return face.Advance(m.encode(s)) }}
+	fit := textfit.Spec{Measure: func(s string) int { return face.Advance(s) }}
 	return fit.Fit(value, width)
 }
 

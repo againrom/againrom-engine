@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // personHidden are the keys of the person window's fields it shows in
@@ -108,12 +106,12 @@ func (e *MapEditor) objectBackButton(s *popupSpec) {
 
 // fitButtons widens s so its whole button row lies inside the popup, each
 // button at the width popupButtonWidths gives it in the font body.
-func fitButtons(s *popupSpec, body *text.Font) {
+func fitButtons(s *popupSpec, body *editorFace) {
 	s.Width = max(s.Width, buttonRowWidth(specWindow(*s), body))
 }
 
 // buttonRowWidth is the width the popup needs for its button row.
-func buttonRowWidth(s uiWindow, body *text.Font) int {
+func buttonRowWidth(s uiWindow, body *editorFace) int {
 	row := popupPad
 	for _, bw := range popupButtonWidths(s, body) {
 		row += bw + popupPad

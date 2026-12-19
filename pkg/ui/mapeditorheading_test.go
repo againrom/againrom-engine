@@ -10,7 +10,7 @@ import (
 
 // heavyFont is panelFont with a second painted pixel beside each glyph's
 // first: a face that draws differently from the plain one.
-func heavyFont() *text.Font {
+func heavyFont() *editorFace {
 	f := panelFont()
 	for k := range f.Glyphs {
 		g := &f.Glyphs[k]
@@ -30,7 +30,7 @@ func TestListBoxDrawsHeadingRowsInTheHeadingFace(t *testing.T) {
 	body, heavy := panelFont(), heavyFont()
 	m := NewPicker([]PickerRow{{Text: "Triggers", Heading: true}, {Text: "Trigger one", Choosable: true}})
 	box := newListBox(image.Rect(10, 10, 210, 10), 2, body)
-	render := func(face *text.Font) *image.RGBA {
+	render := func(face *editorFace) *image.RGBA {
 		l := box
 		l.HeadingFace = face
 		dst := image.NewRGBA(image.Rect(0, 0, 260, 120))

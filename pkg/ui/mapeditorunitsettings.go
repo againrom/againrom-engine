@@ -135,7 +135,7 @@ func (e *MapEditor) unitSettingsFor(commit bool) (*PanelSubject, []InspectionFie
 				o.note = ""
 			}
 		} else if e.nativeUnitWindow() {
-			o.note = e.editorHostText(err.Error())
+			o.note = err.Error()
 		}
 	}
 	if !o.unit.ok {

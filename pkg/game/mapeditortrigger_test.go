@@ -115,6 +115,10 @@ func trigRecord(t *testing.T, e *ui.MapEditor, kind string, index int) int {
 	return -1
 }
 
+// trigChoiceBytes encodes a choice the editor keeps as UTF-8 into the font's bytes,
+// so a word asked for in either form finds its row.
+var trigChoiceBytes func(string) string
+
 // trigChoose opens field n's drop-down or picture grid and chooses the row
 // or cell whose text holds want.
 func trigChoose(t *testing.T, e *ui.MapEditor, n int, want string) {
@@ -139,7 +143,7 @@ func trigChoose(t *testing.T, e *ui.MapEditor, n int, want string) {
 		if i := slices.Index(choices, want); i >= 0 && row != i {
 			continue
 		}
-		if strings.Contains(c, want) {
+		if strings.Contains(c, want) || trigChoiceBytes != nil && (strings.Contains(trigChoiceBytes(c), want) || strings.Contains(c, trigChoiceBytes(want))) {
 			for k := 0; k < len(choices)+10; k++ {
 				if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: row}); ok {
 					trigClick(t, e, r, ok, "choice "+want)

@@ -75,13 +75,13 @@ func (e *MapEditor) scriptRowText(id, section int) string {
 		return e.recordSummary(id)
 	}
 	if v.trigger != nil {
-		return fmt.Sprintf(e.word("editor.trigger.title"), v.index+1) + "  " + e.editorHostText(v.trigger.Name)
+		return fmt.Sprintf(e.word("editor.trigger.title"), v.index+1) + "  " + v.trigger.Name
 	}
 	title := fmt.Sprintf(e.word("editor.node.condition"), v.index+1)
 	if !v.condition {
 		title = fmt.Sprintf(e.word("editor.node.action"), v.index+1)
 	}
-	caption := e.editorHostText(v.node.Label)
+	caption := v.node.Label
 	if !v.condition && e.nodeParameterKind(v, v.node.Opcode, v.node.Types, 0) == ScriptMessageParameter {
 		title = fmt.Sprintf(e.word("editor.node.message"), v.index+1)
 		caption = e.messageFirstLine(v.node.Values[0])
@@ -207,10 +207,10 @@ func (e *MapEditor) variableTitle(v scriptVariableView) string {
 // of the constant it names, else empty.
 func (e *MapEditor) variableLabel(v scriptVariableView) string {
 	if v.label != "" {
-		return e.editorHostText(v.label)
+		return v.label
 	}
 	if n, ok := e.scriptViewOf(v.constant); ok && n.node != nil && n.node.VariableLabel != "" {
-		return e.editorHostText(n.node.VariableLabel)
+		return n.node.VariableLabel
 	}
 	return ""
 }

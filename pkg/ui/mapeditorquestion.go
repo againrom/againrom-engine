@@ -3,8 +3,6 @@ package ui
 import (
 	"fmt"
 	"image"
-
-	"againrom/pkg/render/text"
 )
 
 // questionMeasure is the most a question's note line asks for, in average
@@ -52,7 +50,7 @@ func (e *MapEditor) questionSpec(q question) popupSpec {
 		kind, head = NoteInfo, "editor.notes.info"
 	}
 	q.noteHead, q.noteTag = e.word(head), e.noteTag(kind)
-	s := q.spec(e.word("editor.question.keys"), e.font, body, nil, e.window, func(w int) int { return e.popupWide(popPrompt, w) })
+	s := q.spec(e.word("editor.question.keys"), e.font, body, e.window, func(w int) int { return e.popupWide(popPrompt, w) })
 	s.Bounds = e.popupBounds()
 	if s.List != nil {
 		list := s.List
@@ -70,17 +68,13 @@ func (e *MapEditor) questionSpec(q question) popupSpec {
 
 // spec is q as a popup in an editor window of size window: keys, filled
 // with the first button, ends the help; the width is naturalWidth, as wide
-// gives it and at most the window less 16. encode is the font's bytes of a
-// string; nil keeps it.
-func (q question) spec(keys string, title, body *text.Font, encode func(string) string, window image.Point, wide func(int) int) popupSpec {
-	if encode == nil {
-		encode = func(s string) string { return s }
-	}
+// gives it and at most the window less 16.
+func (q question) spec(keys string, title, body *editorFace, window image.Point, wide func(int) int) popupSpec {
 	measure := func(t string) int {
 		if body == nil {
 			return 8 * len([]rune(t))
 		}
-		return body.Advance(encode(t))
+		return body.Advance(t)
 	}
 	s := popupSpec{Title: q.title, Rows: q.rows, Grid: q.grid, Buttons: q.buttons, Disabled: q.disabled, NoteInk: editorWarning, LabelWidth: 1}
 	if q.state {
@@ -95,7 +89,7 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 	if q.list != nil {
 		s.List, s.ListRows = q.list, q.listRows
 	}
-	sizeGrid(s.Grid, q.high, body, encode, window)
+	sizeGrid(s.Grid, q.high, body, window)
 	s.Notes = q.notes
 	if q.noteTag != "" {
 		kind := NoteWarning
@@ -110,9 +104,8 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 			s.NoteMeta = append(s.NoteMeta, m)
 		}
 	}
-	enc := encodedSpec(s, encode)
-	w := naturalWidth(&enc, title, body, s.LabelWidth)
-	s.LabelWidth, s.Notes = enc.LabelWidth, nil
+	w := naturalWidth(&s, title, body, s.LabelWidth)
+	s.Notes = nil
 	if wide != nil {
 		w = wide(w)
 	}
@@ -132,7 +125,7 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 // head two lines high when a name needs them, and a row high (at most a
 // column's width) where a cell shows a picture or the name standing for
 // it, else a line. A grid without columns keeps its sizes.
-func sizeGrid(g *popupGrid, high int, body *text.Font, encode func(string) string, window image.Point) {
+func sizeGrid(g *popupGrid, high int, body *editorFace, window image.Point) {
 	if g == nil || g.Cols <= 0 {
 		return
 	}
@@ -140,14 +133,14 @@ func sizeGrid(g *popupGrid, high int, body *text.Font, encode func(string) strin
 	g.HeadW, g.HeadH = 8, line
 	for _, h := range g.RowHeads {
 		if body != nil {
-			for _, l := range g.rowHeadLines(body, encode(h)) {
+			for _, l := range g.rowHeadLines(body, h) {
 				g.HeadW = max(g.HeadW, body.Advance(l)+8)
 			}
 		}
 	}
 	g.Side = max(24, min(g.side(), (window.X-16-2*popupPad-g.HeadW)/g.Cols))
 	for _, h := range g.ColHeads {
-		if len(headLines(body, encode(h), g.side()-4)) > 1 {
+		if len(headLines(body, h, g.side()-4)) > 1 {
 			g.HeadH = 2 * line
 		}
 	}
@@ -157,7 +150,7 @@ func sizeGrid(g *popupGrid, high int, body *text.Font, encode func(string) strin
 	g.RowHigh = nil
 	for row := range g.Rows {
 		h := line + 4
-		if body != nil && row < len(g.RowHeads) && len(g.rowHeadLines(body, encode(g.RowHeads[row]))) > 1 {
+		if body != nil && row < len(g.RowHeads) && len(g.rowHeadLines(body, g.RowHeads[row])) > 1 {
 			h = 2*fontHeight(body, 15) + 4
 		}
 		for col := range g.Cols {

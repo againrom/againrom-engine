@@ -323,7 +323,7 @@ func (e *MapEditor) groupTo(units []RecordRef, group, player int, skips []string
 		return
 	}
 	if _, err := e.commandSetUnitsGroup(unitsGroup{Units: units, Group: group}); err != nil {
-		e.noteSelection(e.editorHostText(err.Error()), nil)
+		e.noteSelection(err.Error(), nil)
 		return
 	}
 	note := fmt.Sprintf(e.word("editor.group.removed"), len(units))

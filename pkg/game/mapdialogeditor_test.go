@@ -85,14 +85,14 @@ func unchanged(t *testing.T, s *mapInspectionEdits, model []byte, pages map[stri
 func TestStartDialogIsNamedAndItsRowShowsOnlyConfigure(t *testing.T) {
 	for _, lang := range []struct{ book, name, button string }{{"", "Start dialog", "Configure"}, {"russian", "Начать диалог", "Настроить"}} {
 		t.Run(lang.name, func(t *testing.T) {
-			e, s := dialogFixture(t)
+			e, _ := dialogFixture(t)
 			if got := words.For(lang.book).Text("editor.wizard.a.dialog"); got != lang.name {
 				t.Fatalf("the action's word is %q", got)
 			}
 			if lang.book != "" {
 				e.SetWords(words.For(lang.book))
 			}
-			lang.name, lang.button = s.inspector.inspectionUTF8(lang.name), s.inspector.inspectionUTF8(lang.button)
+
 			e.Select(recordIndex(t, e, "Trigger", 0), false)
 			lines := e.PopupLines()
 			row := slices.IndexFunc(lines, func(l string) bool { return strings.HasSuffix(l, " "+lang.name) })

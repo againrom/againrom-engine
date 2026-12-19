@@ -34,7 +34,7 @@ func TestModCharactersPageTitleAndRowsHaveHelp(t *testing.T) {
 			e.doc.Edits = charactersHost{modesWorkspace: host, full: full, lang: lang}
 			e.showModPage(modPageCharacters)
 			s, _, ok := e.modSpec()
-			want := e.editorHostText(e.plainWord("editor.characters.help") + "\n" + e.plainWord("editor.mod.keys"))
+			want := (e.plainWord("editor.characters.help") + "\n" + e.plainWord("editor.mod.keys"))
 			if !ok || s.TitleHelp != want || layoutPopup(s, e.font, e.bodyFont()).TitleHelp.Empty() {
 				t.Fatalf("%s full %v: Characters title help %q, want %q", lang, full, s.TitleHelp, want)
 			}
@@ -44,12 +44,12 @@ func TestModCharactersPageTitleAndRowsHaveHelp(t *testing.T) {
 			for row, field := range e.obj.rowField {
 				f := e.obj.fields[field]
 				if f.Action {
-					if len(s.Rows[row].ButtonTips) != 1 || s.Rows[row].ButtonTips[0] != e.editorHostText(f.Meaning) {
+					if len(s.Rows[row].ButtonTips) != 1 || s.Rows[row].ButtonTips[0] != f.Meaning {
 						t.Errorf("%s full %v: button %s has tips %q", lang, full, f.Key, s.Rows[row].ButtonTips)
 					}
 					continue
 				}
-				if f.Meaning == "" || s.Rows[row].Help != e.editorHostText(f.Meaning) {
+				if f.Meaning == "" || s.Rows[row].Help != f.Meaning {
 					t.Errorf("%s full %v: field %s has popup help %q", lang, full, f.Key, s.Rows[row].Help)
 				}
 			}

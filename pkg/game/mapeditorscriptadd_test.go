@@ -55,7 +55,7 @@ var scriptAddLangs = []scriptAddLang{
 }
 
 // scriptAddEditor opens b at 1920x1080 in l's words and answers the
-// editor, its host and word, which gives an editor word in the font's bytes.
+// editor, its host and word, which gives an editor word as UTF-8.
 func scriptAddEditor(t *testing.T, l scriptAddLang, b []byte) (*ui.MapEditor, *MapInspector, func(id string, a ...any) string) {
 	t.Helper()
 	x := heroLabelInspector(t, l.profile, l.sel)
@@ -63,7 +63,7 @@ func scriptAddEditor(t *testing.T, l scriptAddLang, b []byte) (*ui.MapEditor, *M
 	e.Layout(1920, 1080)
 	closeMapPanel(t, e)
 	book := words.For(l.profile.Language)
-	return e, x, func(id string, a ...any) string { return x.inspectionUTF8(fmt.Sprintf(book.Text(id), a...)) }
+	return e, x, func(id string, a ...any) string { return fmt.Sprintf(book.Text(id), a...) }
 }
 
 // A condition no pair names offers Add to trigger in its popup, EN and RU.
@@ -84,11 +84,11 @@ func TestScriptsListedConditionGoesIntoATrigger(t *testing.T) {
 		}{{2, 3, false}, {3, 4, true}} {
 			for _, trigger := range []int{-1, 1, 0} {
 				name := fmt.Sprintf("%s condition %d into trigger %d", l.name, c.id, trigger)
-				e, x, w := scriptAddEditor(t, l, b)
+				e, _, w := scriptAddEditor(t, l, b)
 				e.Select(trigRecord(t, e, "Condition", c.index), false)
 				node := e.Document().Script.Conditions[c.index]
 				field := parameterField(node, len(node.Types))
-				choice := w("editor.area.newtrigger")
+				choice := words.For(l.profile.Language).Text("editor.area.newtrigger")
 				if trigger >= 0 {
 					choice = fmt.Sprintf("T%d %s", trigger+1, before.Triggers[trigger].Name)
 				}
@@ -96,7 +96,7 @@ func TestScriptsListedConditionGoesIntoATrigger(t *testing.T) {
 				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 				trigClick(t, e, r, ok, "Apply")
 				if trigger == 0 {
-					if !slices.Contains(e.OpenWindows(), "prompt") || x.inspectionUTF8(e.PromptTitle()) != w("editor.scriptform.title") || !bytes.Equal(e.Document().SourceBytes, b) {
+					if !slices.Contains(e.OpenWindows(), "prompt") || e.PromptTitle() != w("editor.scriptform.title") || !bytes.Equal(e.Document().SourceBytes, b) {
 						t.Fatalf("%s: a full trigger did not ask to extend the map: %q", name, e.PromptNotes())
 					}
 					r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})

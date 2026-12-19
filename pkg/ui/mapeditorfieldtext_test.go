@@ -45,7 +45,7 @@ func TestEditorFieldDrawsNoCharacterOutsideIt(t *testing.T) {
 		t.Errorf("unfocused edit and pick fields draw %d characters outside them, at x %v", len(out), out)
 	}
 	box := image.Rect(10, 10, 90, 30)
-	v := &editorTextView{text: long, caret: len([]rune(long)), anchor: len([]rune(long)), span: editorTextSpan{0, len([]rune(long))}, encode: func(s string) string { return s }}
+	v := &editorTextView{text: long, caret: len([]rune(long)), anchor: len([]rune(long)), span: editorTextSpan{0, len([]rune(long))}}
 	row := popupRow{Kind: popupEdit, Value: long, Focus: true, Edit: v}
 	calls = text.Record(func() {
 		drawEditorInput(image.NewRGBA(image.Rect(0, 0, 100, 40)), f, row, box, editorPopupInk, editorLight)
@@ -67,7 +67,7 @@ func TestEditorFocusedFieldCutsNoCharacterAtItsEdges(t *testing.T) {
 	box := image.Rect(10, 10, 90, 30)
 	for n := 10; n < 40; n++ {
 		long := strings.Repeat("\\02 guest-chain", 3)[:n]
-		v := &editorTextView{text: long, caret: n, anchor: n, span: editorTextSpan{0, n}, encode: func(s string) string { return s }}
+		v := &editorTextView{text: long, caret: n, anchor: n, span: editorTextSpan{0, n}}
 		row := popupRow{Kind: popupEdit, Value: long, Focus: true, Edit: v}
 		calls := text.Record(func() {
 			drawEditorInput(image.NewRGBA(image.Rect(0, 0, 100, 40)), f, row, box, editorPopupInk, editorLight)

@@ -48,7 +48,7 @@ func (e *MapEditor) triggerChoices() []InspectionChoice {
 	out := []InspectionChoice{{-1, e.word("editor.area.newtrigger")}}
 	if e.doc.Script != nil {
 		for i, t := range e.doc.Script.Triggers {
-			out = append(out, InspectionChoice{int64(i), fmt.Sprintf("T%d %s", i+1, e.editorHostText(t.Name))})
+			out = append(out, InspectionChoice{int64(i), fmt.Sprintf("T%d %s", i+1, t.Name)})
 		}
 	}
 	return out
@@ -86,7 +86,7 @@ func (e *MapEditor) placeCheck(trigger int, row wizRow) string {
 		return ""
 	}
 	if err != nil {
-		return e.editorHostText(err.Error())
+		return err.Error()
 	}
 	e.leave(leavePrompt)
 	if ch.record != nil {
@@ -128,7 +128,7 @@ func (e *MapEditor) listedToTrigger(id uint32, trigger int) string {
 		return ""
 	}
 	if err != nil {
-		return e.editorHostText(err.Error())
+		return err.Error()
 	}
 	e.leave(leavePrompt)
 	if ch.record != nil {
@@ -176,7 +176,7 @@ func (e *MapEditor) triggerRowPlacing(v scriptView) func() {
 func (e *MapEditor) labelVariablePrompt() error {
 	_, register, err := e.commandLabelVariable(e.prompt.register, e.prompt.path)
 	if err != nil {
-		e.message = e.editorHostText(err.Error())
+		e.message = err.Error()
 		return nil
 	}
 	e.leave(leavePrompt)

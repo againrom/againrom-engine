@@ -123,7 +123,7 @@ func TestEditorUnitWindowCardEditsTheNameUnderNoHeading(t *testing.T) {
 			if row.Kind != popupHeading {
 				continue
 			}
-			if row.Label == e.editorHostText(stats) {
+			if row.Label == stats {
 				t.Errorf("the window heads its card %q", stats)
 			}
 			if row.Label == e.word("editor.person.equipment") {

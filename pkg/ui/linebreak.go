@@ -195,7 +195,7 @@ var (
 	gameMenuRule = lineRule{Unit: unitRune, Breaks: " ", Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}
 	// editorRule: nothing lost, a space may start a line.
-	editorRule = lineRule{Breaks: " ", FoldNewlines: true, Lossless: true, Edge: true, EmptyLine: true, Whole: true}
+	editorRule = lineRule{Unit: unitRune, Breaks: " ", FoldNewlines: true, Lossless: true, Edge: true, EmptyLine: true, Whole: true}
 	// messageRule: the map message line.
 	messageRule = lineRule{Breaks: " ", Strict: true, Edge: true, Overflow: overflowKeep, NeedWidth: true, Whole: true}
 	// modScreenRule: mod screens.

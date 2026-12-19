@@ -167,9 +167,9 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 		}
 		add(popupRow{Kind: popupText, Value: strconv.Itoa(m.players[i] + 1), HeadOf: head}, 1)
 		if f := m.names[i]; f.Key != "" {
-			name := popupRow{Kind: popupEdit, Value: e.editorHostText(f.TextValue), HeadOf: head}
+			name := popupRow{Kind: popupEdit, Value: f.TextValue, HeadOf: head}
 			if focus == i {
-				name.Value, name.Focus = e.editorHostText(typed), true
+				name.Value, name.Focus = typed, true
 				name.Edit = e.inputView(editorTextSpan{0, len([]rune(typed))}, false)
 			}
 			add(name, 2)
@@ -186,11 +186,9 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 // value named, and a relation under the other player's label with its
 // value's name and picture.
 func (e *MapEditor) playerFieldRow(f InspectionField) popupRow {
-	row := popupRow{Kind: popupText, Label: e.editorHostText(f.Label), Value: fieldInput(f)}
+	row := popupRow{Kind: popupText, Label: f.Label, Value: fieldInput(f)}
 	if len(f.Choices) > 0 {
 		row.Value = choiceText(f, row.Value)
-	} else if f.Text {
-		row.Value = e.editorHostText(row.Value)
 	}
 	switch {
 	case f.Key == playerNameField && f.Text:
@@ -217,7 +215,7 @@ func (e *MapEditor) playerTitle(r InspectionRecord) string {
 	name := r.Label
 	m := e.relationMatrixOf()
 	if k := slices.Index(m.players, r.Index); k >= 0 && m.names[k].Key != "" {
-		name = e.editorHostText(m.names[k].TextValue)
+		name = m.names[k].TextValue
 	}
 	return fmt.Sprintf(e.word("editor.player.title"), r.Index+1, name)
 }
@@ -305,7 +303,7 @@ func (e *MapEditor) playerDeleteSpec() popupSpec {
 	m, index, name := e.relationMatrixOf(), e.prompt.del.Index, ""
 	for i, p := range m.players {
 		if p == index {
-			name = e.editorHostText(m.names[i].TextValue)
+			name = m.names[i].TextValue
 		}
 	}
 	note := fmt.Sprintf(e.word("editor.players.deletetext"), index+1, name)

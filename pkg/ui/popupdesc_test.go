@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/words"
 )
 
@@ -368,7 +367,7 @@ func TestPageElementsAreTheLayoutsRectangles(t *testing.T) {
 	d := triggerWizardDesc()
 	for _, size := range []image.Point{{640, 480}, {800, 600}, {1920, 1080}} {
 		for _, lang := range []string{"en", "ru"} {
-			for _, font := range []*text.Font{nil, wordsFont(lang)} {
+			for _, font := range []*editorFace{nil, wordsFont(lang)} {
 				m, err := NewEditorMockup(d.encode(), lang, size, font, font, nil)
 				if err != nil {
 					t.Fatal(err)

@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // The object popup edits every field of the selected record at once. Its
@@ -291,7 +289,7 @@ func (e *MapEditor) hostTable(s *popupSpec, t *InspectionTable) {
 	for i, r := range t.Rows {
 		cells := make([]string, len(r.Cells))
 		for k, c := range r.Cells {
-			cells[k] = e.editorHostText(c)
+			cells[k] = c
 		}
 		rows[i].Text, rows[i].Choosable = strings.Join(cells, "\t"), true
 		o.tableKeys = append(o.tableKeys, r.Key)
@@ -306,7 +304,7 @@ func (e *MapEditor) hostTable(s *popupSpec, t *InspectionTable) {
 		if len(t.Shares) > 0 {
 			share = t.Shares[min(k, len(t.Shares)-1)]
 		}
-		s.ListColumns = append(s.ListColumns, listColumn{Head: e.editorHostText(h), Share: share})
+		s.ListColumns = append(s.ListColumns, listColumn{Head: h, Share: share})
 	}
 }
 
@@ -467,7 +465,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		}
 		if heads && f.Group != group {
 			group = f.Group
-			s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.editorHostText(f.Group), Help: e.groupNote(f.Group)}), append(*links, 0)
+			s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: f.Group, Help: e.groupNote(f.Group)}), append(*links, 0)
 		}
 		body := len(s.Rows)
 		if f.ReadOnly {
@@ -479,7 +477,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			}
 			if id := e.linkedRecord(f.Link); id >= 0 {
 				if label == "" {
-					label = e.editorHostText(f.Label)
+					label = f.Label
 				}
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Label: "> " + label}), append(*links, -(id+1))
 			}
@@ -495,7 +493,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if len(lines) == 0 && f.Text && f.TextValue != "" {
 				// A read-only text field that gives no lines of its own
 				// reads as its label and value.
-				lines = []InspectionLine{{Text: e.editorHostText(strings.TrimPrefix(f.Label+": "+f.TextValue, ": "))}}
+				lines = []InspectionLine{{Text: strings.TrimPrefix(f.Label+": "+f.TextValue, ": ")}}
 			}
 			// A line that carries row buttons (a table row of a list page)
 			// takes its column's width less its buttons.
@@ -525,11 +523,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
 			}
 			if len(f.Slots) > 0 {
-				// The cards' words are UTF-8; the font draws the host text.
-				cards := slices.Clone(f.Slots)
-				for k := range cards {
-					cards[k].Caption, cards[k].Action, cards[k].Empty = e.editorHostText(cards[k].Caption), e.editorHostText(cards[k].Action), e.editorHostText(cards[k].Empty)
-				}
+				cards := f.Slots
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Slots: cards, Lines: slotCardLines}), append(*links, 0)
 			}
 			if w.action != nil && len(s.Rows) > body {
@@ -550,12 +544,12 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		n := len(s.Rows)
 		o.rowField[n] = i
 		if label == "" {
-			label = e.editorHostText(f.Label)
+			label = f.Label
 		}
 		// A text kept per language says which language this field edits;
 		// a pair of fields tags each of its halves instead.
 		if _, hasPair := pairOf[i]; f.Tag != "" && !hasPair && label != "" {
-			label += " (" + e.editorHostText(f.Tag) + ")"
+			label += " (" + f.Tag + ")"
 		}
 		// A window of several columns gives each label its column or a line
 		// of its own (popupFlowOf), so its labels stay whole.
@@ -570,7 +564,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				row = e.stripRow(row, f, o.buf[i])
 			}
 		} else if f.Text {
-			row.Value = e.editorHostText(o.buf[i])
+			row.Value = o.buf[i]
 		}
 		if f.Wrap && row.Kind == popupEdit {
 			row.Kind, row.Lines, row.Whole = popupMultiline, 1, true
@@ -589,13 +583,13 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			row.Kind = popupText
 			row.Label = ""
 			row.Value = ""
-			row.Buttons = []string{e.editorHostText(f.Label)}
+			row.Buttons = []string{f.Label}
 			row.Armed, row.Focus = []bool{row.Focus}, false
 			if f.Meaning != "" {
-				row.ButtonTips = []string{e.editorHostText(f.Meaning)}
+				row.ButtonTips = []string{f.Meaning}
 			}
 			if f.Off != "" {
-				row.Disabled, row.ButtonTips = []bool{true}, []string{e.editorHostText(f.Off)}
+				row.Disabled, row.ButtonTips = []bool{true}, []string{f.Off}
 			}
 		}
 		if f.CellPair != "" && e.editable() {
@@ -645,21 +639,18 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if j, hasPair := pairOf[i]; hasPair && row.Kind == popupEdit {
 			f2 := o.fields[j]
 			val2 := o.buf[j]
-			if f2.Text {
-				val2 = e.editorHostText(val2)
-			}
 			caret2 := 0
 			if j == o.focus {
 				if b := e.bodyFont(); b != nil {
 					caret2 = b.Advance(val2)
 				}
 			}
-			row.Tag = e.editorHostText(f.Tag)
-			row.Pair = &popupRowPair{Value: val2, Tag: e.editorHostText(f2.Tag), Focus: j == o.focus, Caret: caret2}
+			row.Tag = f.Tag
+			row.Pair = &popupRowPair{Value: val2, Tag: f2.Tag, Focus: j == o.focus, Caret: caret2}
 			o.rowField2[n] = j
 		}
 		if meaning != "" && !f.Action {
-			row.Help = e.editorHostText(meaning)
+			row.Help = meaning
 		}
 		if w.action != nil && !f.Action {
 			e.modRowButtons(&row, n, f.Key)
@@ -696,7 +687,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				if !in || f.Parent != "" && f.Parent != o.detail || s.Card != nil && e.onCard(i) || mode.leaves(f) {
 					continue
 				}
-				fieldRows(i, "", e.editorHostText(f.Group) != heading)
+				fieldRows(i, "", f.Group != heading)
 			}
 			switch {
 			case section == "identity" && s.Card != nil && !o.band:
@@ -1097,7 +1088,7 @@ func (e *MapEditor) openDropdown() (dropdown, bool) {
 		if rr.Index == e.fieldRow(o.open) {
 			d := e.rowDropdown(rr.Control, s.Rows[rr.Index].Value, o.choice, e.choiceWindow(o.open, o.choice.Len()), true, o.fields[o.open].ListAll)
 			if o.search != "" {
-				d.Text = e.editorHostText(o.search)
+				d.Text = o.search
 			}
 			return d, true
 		}
@@ -1126,7 +1117,7 @@ func (e *MapEditor) drawRowDropdowns(pic *image.RGBA) {
 }
 
 // drawEditorDropdown paints drop-down d and notes its open list as a chrome window.
-func (e *MapEditor) drawEditorDropdown(pic *image.RGBA, f *text.Font, d dropdown) {
+func (e *MapEditor) drawEditorDropdown(pic *image.RGBA, f *editorFace, d dropdown) {
 	e.noteDropdown(d, f)
 	drawDropdown(pic, f, nil, d, nil, e.pointer, e.pointerOK)
 }
@@ -1401,7 +1392,7 @@ func (e *MapEditor) applyObject() {
 			return
 		}
 		if err != nil {
-			o.note = e.editorHostText(err.Error())
+			o.note = err.Error()
 			return
 		}
 		o.open, o.note = -1, ""
@@ -1424,7 +1415,7 @@ func (e *MapEditor) applyObject() {
 		if !f.Text {
 			n, err := fieldNumber(f, o.buf[i])
 			if err != nil {
-				o.note = e.editorHostText(e.fieldNumberNote(f, err))
+				o.note = e.fieldNumberNote(f, err)
 				return
 			}
 			v.Value = n
@@ -1436,7 +1427,7 @@ func (e *MapEditor) applyObject() {
 	}
 	section, detail, native := o.section, o.detail, e.nativeUnitWindow()
 	if _, err := e.commandSetObject(recordFields{Kind: kind, Index: index, Values: values, Move: o.move}); err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	o.open, o.note = -1, ""

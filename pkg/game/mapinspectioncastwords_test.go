@@ -22,7 +22,7 @@ func TestEditorTrapWordsReachTheRussianFontOnce(t *testing.T) {
 	e.SetHostTextEncoder(x.inspectionUTF8)
 	e.Select(recordIndex(t, e, "Enchantment", 0), false)
 	lines := e.PopupLines()
-	want := x.inspectionUTF8(x.word("editor.cast.spell"))
+	want := x.word("editor.cast.spell")
 	found := false
 	for _, line := range lines {
 		if strings.Contains(line, "?") {

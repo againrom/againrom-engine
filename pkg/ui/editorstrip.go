@@ -4,8 +4,6 @@ import (
 	"image"
 	"strconv"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // stripRows is the lines a strip's cells stand high, under the row's label.
@@ -40,7 +38,7 @@ func stripCells(box image.Rectangle, n, first, pitch int) ([]image.Rectangle, in
 // drawStrip paints a strip row's arrows and cells: the arrows as push
 // buttons, each cell through drawGridCell, the one painter of picture cells,
 // with the choice's label as its caption and the chosen one sunk.
-func drawStrip(dst *image.RGBA, body *text.Font, held *buttonPress, over func(image.Rectangle) bool, l popupLayout, rr popupRowRect, row popupRow, ink popupInk) {
+func drawStrip(dst *image.RGBA, body *editorFace, held *buttonPress, over func(image.Rectangle) bool, l popupLayout, rr popupRowRect, row popupRow, ink popupInk) {
 	capH := 0
 	if body != nil {
 		capH = fontHeight(body, 15) + 2

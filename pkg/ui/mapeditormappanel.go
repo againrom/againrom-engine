@@ -146,7 +146,7 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		if strings.TrimSpace(s) == "" {
 			return e.word("editor.panel.none")
 		}
-		return e.editorHostText(s)
+		return s
 	}
 	link := func(l panelLink) panelLink {
 		if f.NoMetadata {
@@ -250,7 +250,7 @@ func (e *MapEditor) victoryLine(f InspectionMapFacts, found []InspectionFinding)
 		}
 		l.value = e.word(word)
 	case len(wins) == 1:
-		l.value = fmt.Sprintf(e.word("editor.panel.victory.one"), e.editorHostText(wins[0]))
+		l.value = fmt.Sprintf(e.word("editor.panel.victory.one"), wins[0])
 	default:
 		l.value = fmt.Sprintf(e.word("editor.panel.victory.many"), len(wins))
 	}
@@ -591,7 +591,7 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 func (e *MapEditor) newModeSpec() popupSpec {
 	var notes []string
 	if e.message != "" {
-		notes = append(notes, e.editorHostText(e.message))
+		notes = append(notes, e.message)
 	}
 	row := popupRow{Kind: popupEdit, Label: e.word("editor.newmap.height"), Value: e.prompt.path, Focus: true}
 	if f := e.bodyFont(); f != nil {

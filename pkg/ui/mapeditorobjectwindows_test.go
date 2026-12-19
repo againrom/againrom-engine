@@ -139,7 +139,7 @@ func TestObjectWindowStructureTitleIsTheScriptName(t *testing.T) {
 	for lang, want := range map[string]string{"en": "Structure 3: Hall", "ru": "Постройка 3: Hall"} {
 		e := objectWindowsEditor(t, lang, 1)
 		e.Select(viewsStructure, false)
-		if s, _ := objectLayout(t, e); s.Title != e.editorHostText(want) {
+		if s, _ := objectLayout(t, e); s.Title != want {
 			t.Errorf("%s: title %q, want %q", lang, s.Title, want)
 		}
 	}
@@ -156,7 +156,7 @@ func TestObjectWindowSackDetailsAreRussian(t *testing.T) {
 	for _, r := range s.Rows {
 		labels = append(labels, r.Label)
 	}
-	if !slices.Contains(labels, e.editorHostText("Предмет 1: встроенный вызов")) {
+	if !slices.Contains(labels, ("Предмет 1: встроенный вызов")) {
 		t.Errorf("the Details fold has no Russian dispatch row: %q", labels)
 	}
 	if slices.ContainsFunc(labels, func(l string) bool { return strings.Contains(l, "native dispatch") }) {
@@ -169,7 +169,7 @@ func TestObjectWindowReadOnlyNoteIsTheTitleHelp(t *testing.T) {
 	e := objectWindowsEditor(t, "ru", 1)
 	e.Select(windowsScenery, false)
 	s, l := objectLayout(t, e)
-	if s.TitleHelp != e.editorHostText("У этой записи нет изменяемых полей.") || len(s.Notes) != 0 || l.TitleHelp.Empty() {
+	if s.TitleHelp != ("У этой записи нет изменяемых полей.") || len(s.Notes) != 0 || l.TitleHelp.Empty() {
 		t.Errorf("title help %q notes %q mark %v", s.TitleHelp, s.Notes, l.TitleHelp)
 	}
 }
@@ -186,7 +186,7 @@ func TestObjectWindowGroupMembersRow(t *testing.T) {
 		t.Fatal("no group window")
 	}
 	row := s.Rows[1]
-	if row.Label != e.editorHostText("Состав") || row.Value != "12" || len(row.Icons) != 12 {
+	if row.Label != ("Состав") || row.Value != "12" || len(row.Icons) != 12 {
 		t.Fatalf("members row %q %q with %d icons", row.Label, row.Value, len(row.Icons))
 	}
 	for i, id := range g.members {
@@ -278,14 +278,14 @@ func TestObjectWindowViewSwitchIsARowButton(t *testing.T) {
 	e.props.plain = true
 	e.Select(viewsStructure, false)
 	s, l := objectLayout(t, e)
-	if s.SwitchButton != e.editorHostText("Вид: Обычный") || len(l.Buttons) == 0 || l.SwitchButton.Empty() {
+	if s.SwitchButton != ("Вид: Обычный") || len(l.Buttons) == 0 || l.SwitchButton.Empty() {
 		t.Fatalf("switch %q at %v, buttons %v", s.SwitchButton, l.SwitchButton, l.Buttons)
 	}
 	if l.SwitchButton.Min.Y != l.Buttons[0].Min.Y || l.SwitchButton.Dy() != l.Buttons[0].Dy() {
 		t.Errorf("switch %v is not in the button row %v", l.SwitchButton, l.Buttons)
 	}
 	clickSwitch(t, e)
-	if s, _ := objectLayout(t, e); s.SwitchButton != e.editorHostText("Вид: Подробный") {
+	if s, _ := objectLayout(t, e); s.SwitchButton != ("Вид: Подробный") {
 		t.Errorf("switched caption %q", s.SwitchButton)
 	}
 }

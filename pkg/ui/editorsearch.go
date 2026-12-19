@@ -1,8 +1,7 @@
 package ui
 
+// editorSearchText is value as UTF-8: text the editor keeps as UTF-8 stays,
+// and installed font bytes the game tier hands over are decoded.
 func (e *MapEditor) editorSearchText(value string) string {
-	if e.hostDecode != nil {
-		return e.hostDecode(value)
-	}
-	return value
+	return e.hostUTF8(value)
 }

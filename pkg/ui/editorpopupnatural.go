@@ -3,8 +3,6 @@ package ui
 import (
 	"image"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // naturalWidth is the width spec s asks for at its natural size in
@@ -19,7 +17,7 @@ import (
 // list of columns for its columns' need; a grid for its head column, its
 // columns and scrollbar. A grid with LabelHeads takes its head column from
 // the label column. It is the one measure of a window's width.
-func naturalWidth(s *popupSpec, title, body *text.Font, least int) int {
+func naturalWidth(s *popupSpec, title, body *editorFace, least int) int {
 	measure := func(t string) int { return 8 * len([]rune(t)) }
 	if body != nil {
 		measure = body.Advance

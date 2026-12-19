@@ -3,14 +3,12 @@ package ui
 import (
 	"fmt"
 	"image"
-
-	"againrom/pkg/render/text"
 )
 
 // questionPlace is where the editor stands question s in an editor window
 // of size window: the corner in the middle and the bounds, as
 // questionSpec stands it.
-func questionPlace(s popupSpec, title, body *text.Font, window image.Point) (image.Point, image.Rectangle) {
+func questionPlace(s popupSpec, title, body *editorFace, window image.Point) (image.Point, image.Rectangle) {
 	e := NewMapEditor(title, nil, nil)
 	e.catalog = false
 	e.SetBodyFont(body)

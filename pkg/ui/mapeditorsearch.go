@@ -196,7 +196,7 @@ func (e *MapEditor) searchRow() popupRow {
 }
 
 func (e *MapEditor) searchFieldRow() popupRow {
-	return popupRow{Kind: popupEdit, Value: e.editorHostText(e.search.text), Hint: e.word("editor.bar.search"), FitEdit: true}
+	return popupRow{Kind: popupEdit, Value: e.search.text, Hint: e.word("editor.bar.search"), FitEdit: true}
 }
 
 // searchInputAt is the search field's text view under p: a press there makes

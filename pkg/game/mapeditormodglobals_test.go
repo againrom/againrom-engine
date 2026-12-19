@@ -236,7 +236,7 @@ func TestGlobalsDeclaredInTheEditorPlayAfterARename(t *testing.T) {
 	for _, book := range []string{"", "ru"} {
 		t.Run("lang="+book, func(t *testing.T) {
 			e, x, own := globalsMillEditor(t, book)
-			word := func(id string) string { return x.inspectionUTF8(words.For(book).Text(id)) }
+			word := func(id string) string { return words.For(book).Text(id) }
 			if err := modMapsOpen(t, e, 1); err != nil {
 				t.Fatal(err)
 			}
@@ -252,7 +252,7 @@ func TestGlobalsDeclaredInTheEditorPlayAfterARename(t *testing.T) {
 			trigChoose(t, e, wizField(t, e, "c0.p0"), "driven")
 			wizType(t, e, "c0.p1", "1")
 			trigChoose(t, e, wizField(t, e, "a0.item"), word("editor.wizard.a.setglobal"))
-			trigChoose(t, e, wizField(t, e, "a0.p0"), word("editor.param.newglobal"))
+			trigChoose(t, e, wizField(t, e, "a0.p0"), x.inspectionUTF8(word("editor.param.newglobal")))
 			wizType(t, e, "a0.p1", "42")
 			wizApply(t, e)
 			tr := wizScript(t, e.Document().SourceBytes).Triggers[2]
@@ -293,8 +293,7 @@ func TestGlobalActionAsksToExtendThePlainMap(t *testing.T) {
 	for _, book := range []string{"", "ru"} {
 		t.Run("lang="+book, func(t *testing.T) {
 			_, e, _ := millMod(t, book)
-			x := formHost(e).inspector
-			word := func(id string) string { return x.inspectionUTF8(words.For(book).Text(id)) }
+			word := func(id string) string { return words.For(book).Text(id) }
 			setGlobal(t, formHost(e), ui.GlobalNewKey, "")
 			setGlobal(t, formHost(e), "global.0.name", "gold_paid")
 			wizNewTrigger(t, e, "Pay")

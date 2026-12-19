@@ -259,8 +259,6 @@ func (e *MapEditor) copyArea(box image.Rectangle, l CopyLayers) error {
 	if c, ok := clip.(InspectionClipLayers); ok && l != CopyAll {
 		clip = c.Only(l)
 		note = fmt.Sprintf(e.word("editor.copylayers.copied"), box.Dx(), box.Dy(), e.copyLayerNames(l), len(refs))
-	} else {
-		note = e.editorHostText(note)
 	}
 	if clip == nil || clip.Len() == 0 {
 		e.noteSelection(e.word("editor.copylayers.empty"), nil)

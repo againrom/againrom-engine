@@ -15,7 +15,7 @@ import (
 func answersEditor(t *testing.T, lang string) (*MapEditor, *modesCalls) {
 	t.Helper()
 	e, calls := newModesEditor(t, "workspace")
-	e.font = wordsFont(lang)
+	e.font = e.face(wordsFont(lang))
 	e.SetWords(words.For(lang))
 	e.SetHostTextEncoder(func(s string) string {
 		encoded, _ := textinput.EncodeText(s, e.font.Selector, textinput.Substitute)

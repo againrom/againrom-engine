@@ -77,7 +77,7 @@ func (e *MapEditor) newGlobal(f int) error {
 	had := heldGlobals(e.doc)
 	next, err := e.commandAddGlobal()
 	if err != nil {
-		e.obj.note = e.editorHostText(err.Error())
+		e.obj.note = err.Error()
 		return err
 	}
 	made := addedGlobal(next, had)
@@ -93,6 +93,6 @@ func (e *MapEditor) newGlobal(f int) error {
 		}
 	}
 	o.buf[f] = strconv.FormatUint(uint64(made.Value), 10)
-	o.note = e.editorHostText(fmt.Sprintf(e.word("editor.globals.added"), made.Name))
+	o.note = fmt.Sprintf(e.word("editor.globals.added"), made.Name)
 	return nil
 }

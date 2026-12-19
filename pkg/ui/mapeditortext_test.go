@@ -32,7 +32,7 @@ func (p *editorTextEdits) SaveAs(string) (string, error) {
 	return "", errors.New("writer must not run during modal presentation")
 }
 
-func selectedTextEditor(t *testing.T, font *text.Font, size image.Point) (*MapEditor, *editorTextEdits) {
+func selectedTextEditor(t *testing.T, font *editorFace, size image.Point) (*MapEditor, *editorTextEdits) {
 	t.Helper()
 	edits := &editorTextEdits{}
 	doc := &InspectionDocument{Viewer: litViewer(t), Source: "fixture-map", SourceBytes: []byte("synthetic authored map"),

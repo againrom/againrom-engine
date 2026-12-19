@@ -270,7 +270,7 @@ func (g *popupGrid) least() int {
 
 // rowHeadLines are the lines of the row head s, drawn in body: one, or two
 // when the head is wider than HeadWrap.
-func (g *popupGrid) rowHeadLines(body *text.Font, s string) []string {
+func (g *popupGrid) rowHeadLines(body *editorFace, s string) []string {
 	if g.HeadWrap > 0 {
 		return headLines(body, s, g.HeadWrap)
 	}
@@ -504,7 +504,7 @@ type popupSpec struct {
 	// instead of focused.
 	TabSwitch bool
 	Card      *PanelSubject
-	CardFont  *text.Font
+	CardFont  *editorFace
 	CardAside int
 	// CardScale draws the card that many times its size, 0 and 1 its own;
 	// CardBelow stands the card under the rows, across the row width.
@@ -781,7 +781,7 @@ func listShares(columns []listColumn) []int {
 // listHeadLines are the widths of s's list columns at popup width w, their
 // heads, each wrapped in the heading face to its column, and the height of
 // their band.
-func listHeadLines(s uiWindow, heading, body *text.Font, w int) ([]int, [][]string, int) {
+func listHeadLines(s uiWindow, heading, body *editorFace, w int) ([]int, [][]string, int) {
 	if s.List.Picker == nil || len(s.List.Columns) == 0 {
 		return nil, nil, 0
 	}
@@ -789,7 +789,7 @@ func listHeadLines(s uiWindow, heading, body *text.Font, w int) ([]int, [][]stri
 }
 
 // listHeadsIn is listHeadLines for list in a box room wide, bar excluded.
-func listHeadsIn(list uiList, heading, body *text.Font, room int) ([]int, [][]string, int) {
+func listHeadsIn(list uiList, heading, body *editorFace, room int) ([]int, [][]string, int) {
 	room -= 2 * listTextX
 	widths := listColumnWidths(list, heading, body, room)
 	stops := columnStops(widths, room)
@@ -827,7 +827,7 @@ func cardOnTop(width, aside int) bool {
 // rowButtonWidths are the widths of row's own buttons: the default button
 // width, a caption's own width for a row that names its buttons, or a small
 // square for a card's cross.
-func rowButtonWidths(s uiWindow, row popupRow, body *text.Font, pitch int) []int {
+func rowButtonWidths(s uiWindow, row popupRow, body *editorFace, pitch int) []int {
 	caps := rowButtons(s, row)
 	ws := make([]int, len(caps))
 	for k, c := range caps {
@@ -884,11 +884,11 @@ func rowHasControl(row popupRow) bool {
 
 // tabCaptionWidth is the width one tab needs for its caption: the caption
 // and the tab's side padding.
-func tabCaptionWidth(body *text.Font, caption string) int { return body.Advance(caption) + 16 }
+func tabCaptionWidth(body *editorFace, caption string) int { return body.Advance(caption) + 16 }
 
 // popupFlowOf is popup s's flow at outer width w: popupFlowRows, and the list
 // box's place and heads when a row hosts it.
-func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
+func popupFlowOf(s uiWindow, title, body *editorFace, w, pitch int) popupFlow {
 	f := popupFlowRows(s, title, body, w, pitch)
 	if i := s.hostRow(); i >= 0 {
 		f.hostList(s, listHeadFont(title, body), body, w, i)
@@ -898,7 +898,7 @@ func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 
 // hostList sizes the list box that row i hosts: its column's width, the
 // widths and head lines of its columns and the row's height.
-func (f *popupFlow) hostList(s uiWindow, heading, body *text.Font, w, i int) {
+func (f *popupFlow) hostList(s uiWindow, heading, body *editorFace, w, i int) {
 	contentRight := w - popupPad
 	if s.Card.Subject != nil && !f.cardTop {
 		contentRight -= cardAside(s) + popupPad
@@ -930,7 +930,7 @@ func (f *popupFlow) hostList(s uiWindow, heading, body *text.Font, w, i int) {
 //
 // The tabs of every popup take as many lines as keep every caption whole.
 // With Fit set the card stands above the rows when cardOnTop says so.
-func popupFlowRows(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
+func popupFlowRows(s uiWindow, title, body *editorFace, w, pitch int) popupFlow {
 	f := popupFlow{tabsPerLine: len(s.Tabs.Captions), rowExtra: make([]int, len(s.Body.Rows)), labelOver: make([]bool, len(s.Body.Rows))}
 	if len(s.Tabs.Captions) > 0 {
 		f.tabLines = 1
@@ -1124,7 +1124,7 @@ func pictureRow(row popupRow) bool {
 
 // multilineView is what a multi-line row shows in control: its text wrapped
 // to the control and how many lines the control holds.
-func multilineView(body *text.Font, row popupRow, control image.Rectangle) (lines []string, visible int) {
+func multilineView(body *editorFace, row popupRow, control image.Rectangle) (lines []string, visible int) {
 	for _, line := range strings.Split(row.Value, "\n") {
 		lines = append(lines, editorTextLines(body, line, control.Dx()-8)...)
 	}
@@ -1154,7 +1154,7 @@ func multilineRows(row popupRow) int {
 	return 6
 }
 
-func fontHeight(f *text.Font, fallback int) int {
+func fontHeight(f *editorFace, fallback int) int {
 	if f != nil && f.Height() > 0 {
 		return f.Height()
 	}
@@ -1169,7 +1169,7 @@ const popupMinRows = 3
 
 // popupMinWidth is the narrowest a sized popup gets: the width where its
 // buttons and each row's own buttons still fit beside a label and a field.
-func popupMinWidth(s uiWindow, body *text.Font) int {
+func popupMinWidth(s uiWindow, body *editorFace) int {
 	w := max(240, buttonRowWidth(s, body))
 	pitch := fontHeight(body, 15) + popupRowExtra
 	for _, row := range s.Body.Rows {
@@ -1231,7 +1231,7 @@ func (l *popupLayout) placeListHeads(flow popupFlow, left, y, width int) {
 
 // placeHostedList stands the list box, with its heads, in row rect, which
 // hostList sized.
-func (l *popupLayout) placeHostedList(flow popupFlow, rect image.Rectangle, rows int, body *text.Font) {
+func (l *popupLayout) placeHostedList(flow popupFlow, rect image.Rectangle, rows int, body *editorFace) {
 	if len(flow.listHeads) > 0 {
 		l.placeListHeads(flow, rect.Min.X, rect.Min.Y, flow.hostW)
 	}
@@ -1294,7 +1294,7 @@ func popupColumnWidth(s uiWindow, room int) int {
 // popupFit is a sized popup's flexible part for outer height h: the list rows,
 // the scrolled rows and the extra lines of the first multi-line field, and the
 // least height that keeps them usable. s.Body.Rows is not modified.
-func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
+func popupFit(s uiWindow, body *editorFace, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
 	fixed := titleH + popupPad + s.Notes.height(pitch) + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
 	fixed += flow.buttonLines * (pitch + 4 + popupPad)
 	// A card beside the rows stays clear of the note and button lines.
@@ -1404,7 +1404,7 @@ func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int)
 }
 
 // layoutPopup lays out the window a popupSpec describes, through its tree.
-func layoutPopup(s popupSpec, title, body *text.Font) popupLayout {
+func layoutPopup(s popupSpec, title, body *editorFace) popupLayout {
 	return layoutWindow(specTree(s), title, body)
 }
 
@@ -1413,7 +1413,7 @@ func layoutPopup(s popupSpec, title, body *text.Font) popupLayout {
 // gives way in order until it fits: the body pages, the list shows fewer
 // rows down to its least, the notes fold behind the title's (?) mark. The
 // layout keeps the window as laid out for the painter and the hit tests.
-func layoutWindow(root uiNode, title, body *text.Font) popupLayout {
+func layoutWindow(root uiNode, title, body *editorFace) popupLayout {
 	s := windowOf(root)
 	if s.Bar != nil && s.Bar.Strip {
 		l := layoutBarStrip(*s.Bar, s.Place.Bounds, title, body)
@@ -1434,7 +1434,7 @@ func layoutWindow(root uiNode, title, body *text.Font) popupLayout {
 
 // giveWay takes the steps of layoutWindow's order on a window taller than
 // room, each only while the window is still too tall.
-func giveWay(s uiWindow, l popupLayout, room int, title, body *text.Font) (uiWindow, popupLayout) {
+func giveWay(s uiWindow, l popupLayout, room int, title, body *editorFace) (uiWindow, popupLayout) {
 	// The body pages: a window that sets no MaxRows from its Page, one that
 	// does with fewer rows; a sized window's own fit sets its rows.
 	count, top := popupRowCount(s), s.Body.Page
@@ -1503,7 +1503,7 @@ func (l popupLayout) window(spec popupSpec) uiWindow {
 // close button, the shown rows, the list box, the note lines and the button
 // row. A window with a Size takes that size (no smaller than its content
 // allows) and fits its flexible rows to it.
-func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
+func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 	// A card a row holds takes no place of its own: the rows are laid out as
 	// if there were none, then the card stands at its row.
 	subject := s.Card.Subject
@@ -2072,7 +2072,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 // room under the title and over the notes and the button row, less the two
 // rows beside it. A text taller than that scrolls in its field. The rows are
 // copied only when one grows.
-func wholeRows(s uiWindow, flow popupFlow, body *text.Font, w, pitch, titleH int) []popupRow {
+func wholeRows(s uiWindow, flow popupFlow, body *editorFace, w, pitch, titleH int) []popupRow {
 	rows := s.Body.Rows
 	if body == nil {
 		return rows
@@ -2193,7 +2193,7 @@ func layoutCards(s uiWindow, l *popupLayout) {
 // popupButtonWidths are the widths of the button row's buttons: the spec's
 // button width, or the default, each widened to its caption where the
 // caption needs more, so no caption paints past its button.
-func popupButtonWidths(s uiWindow, body *text.Font) []int {
+func popupButtonWidths(s uiWindow, body *editorFace) []int {
 	bw := popupButtonW
 	if s.Buttons.Least > 0 {
 		bw = s.Buttons.Least
@@ -2205,7 +2205,7 @@ func popupButtonWidths(s uiWindow, body *text.Font) []int {
 	return ws
 }
 
-func popupCaptionWidth(body *text.Font, caption string, least int) int {
+func popupCaptionWidth(body *editorFace, caption string, least int) int {
 	if body != nil {
 		return max(least, body.Advance(caption)+16)
 	}
@@ -2214,7 +2214,7 @@ func popupCaptionWidth(body *text.Font, caption string, least int) int {
 
 // switchButtonWidth is the width of s's SwitchButton, as wide as its
 // caption; 0 for none.
-func switchButtonWidth(s uiWindow, body *text.Font) int {
+func switchButtonWidth(s uiWindow, body *editorFace) int {
 	if s.Buttons.Switch == "" {
 		return 0
 	}
@@ -2395,7 +2395,7 @@ const (
 	popupKeepWide = 48
 )
 
-func popupTitleHeight(title *text.Font) int {
+func popupTitleHeight(title *editorFace) int {
 	return fontHeight(title, 15) + popupRowExtra
 }
 
@@ -2480,7 +2480,7 @@ type popupInk struct {
 // drawPopup is the one editor popup painter: the frame, the title bar and its
 // close button, each shown row's label and control, the list box, the notes
 // and the buttons, each through the widget kit's builder.
-func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, spec popupSpec, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
+func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, spec popupSpec, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
 	s := l.window(spec)
 	var held *buttonPress
 	if len(press) > 0 {
@@ -2788,7 +2788,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 }
 
 // drawHelpMark draws a (?) mark in box r, lit while the pointer is over it.
-func drawHelpMark(dst *image.RGBA, body *text.Font, r image.Rectangle, ink popupInk, hover bool) {
+func drawHelpMark(dst *image.RGBA, body *editorFace, r image.Rectangle, ink popupInk, hover bool) {
 	ground := ink.Ground
 	if hover {
 		ground = ink.TitleGround
@@ -2811,7 +2811,7 @@ func foldIndent(row popupRow) int {
 // rowFull is shown row rr's whole text, label then value, and whether the
 // painter cuts any part of it: the label to its column, a value to its
 // control, by the same widths the painter clips to.
-func rowFull(title, body *text.Font, row popupRow, rr popupRowRect) (string, bool) {
+func rowFull(title, body *editorFace, row popupRow, rr popupRowRect) (string, bool) {
 	if row.Swatch != nil {
 		return row.Label, rr.LabelCut
 	}
@@ -2853,7 +2853,7 @@ func choiceTextRoom(c image.Rectangle) int {
 // over no row or the row shows its text whole: a (?) mark's help, a cut
 // row's whole text or the row's own Tip. Over the grid it is the whole
 // upright column head; a cell's Tip is the editor's hover tip (tipAt).
-func popupTipAt(bounds image.Rectangle, title, body *text.Font, spec popupSpec, l popupLayout, p image.Point, pointerOK bool) (popupTip, bool) {
+func popupTipAt(bounds image.Rectangle, title, body *editorFace, spec popupSpec, l popupLayout, p image.Point, pointerOK bool) (popupTip, bool) {
 	if !pointerOK {
 		return popupTip{}, false
 	}
@@ -2976,7 +2976,7 @@ func popupTipAt(bounds image.Rectangle, title, body *text.Font, spec popupSpec, 
 // the label's column at the control's height (empty without one), then its
 // icons after its value, each square at the control's height, as many as
 // the control holds.
-func rowPictureBoxes(body *text.Font, rr popupRowRect, row popupRow) (portrait image.Rectangle, icons []image.Rectangle) {
+func rowPictureBoxes(body *editorFace, rr popupRowRect, row popupRow) (portrait image.Rectangle, icons []image.Rectangle) {
 	if rr.Control.Empty() {
 		return image.Rectangle{}, nil
 	}
@@ -3006,7 +3006,7 @@ func rowPortraitBox(rr popupRowRect) image.Rectangle {
 
 // drawRowPictures draws a row's portrait and icons at rowPictureBoxes, each
 // by the editor's picture element.
-func drawRowPictures(dst *image.RGBA, body *text.Font, l popupLayout, rr popupRowRect, row popupRow, label color.RGBA) {
+func drawRowPictures(dst *image.RGBA, body *editorFace, l popupLayout, rr popupRowRect, row popupRow, label color.RGBA) {
 	if len(row.Slots) > 0 {
 		pitch := fontHeight(body, 15) + popupRowExtra
 		for k, box := range slotBoxes(rr.Rect, len(row.Slots), pitch) {
@@ -3066,7 +3066,7 @@ func slotBoxes(r image.Rectangle, n, pitch int) []slotBox {
 // headLines are the lines a flat column head s takes in a column width
 // pixels wide: one, or two when s is wider and breaks at a space with the
 // first line as long as fits.
-func headLines(body *text.Font, s string, width int) []string {
+func headLines(body *editorFace, s string, width int) []string {
 	if body == nil || body.Advance(s) <= width {
 		return []string{s}
 	}
@@ -3081,7 +3081,7 @@ func headLines(body *text.Font, s string, width int) []string {
 // drawPopupGrid paints a grid's shown cells, each a push button holding its
 // picture, sunk and framed while chosen and ticked while marked, and the
 // grid's bar.
-func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, g *popupGrid, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
+func drawPopupGrid(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, g *popupGrid, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
 	var held *buttonPress
 	if len(press) > 0 {
 		held = press[0]
@@ -3142,7 +3142,7 @@ func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA
 // the cell's picture, sunk and framed while chosen and ticked while marked,
 // with its caption in a band captionH high under the picture. A popup grid
 // and a picture strip both draw their cells through it.
-func drawGridCell(dst *image.RGBA, body *text.Font, held *buttonPress, hover bool, c image.Rectangle, cell popupGridCell, captionH int, ink popupInk) {
+func drawGridCell(dst *image.RGBA, body *editorFace, held *buttonPress, hover bool, c image.Rectangle, cell popupGridCell, captionH int, ink popupInk) {
 	if cell.Inert {
 		drawFrame(dst, panelFrame(c, ink.TitleGround, ink.Edge))
 		if body != nil && cell.Icon == nil && cell.Label != "" {
@@ -3188,7 +3188,7 @@ func drawGridCell(dst *image.RGBA, body *text.Font, held *buttonPress, hover boo
 // above r's bottom and is centred across r. It is the one way the editor
 // draws upright text. The line is drawn into its own picture in its own
 // capture window, so no smoothed-text overlay redraws its glyphs unturned.
-func drawTextUp(dst *image.RGBA, body *text.Font, s string, r image.Rectangle, ink color.RGBA) {
+func drawTextUp(dst *image.RGBA, body *editorFace, s string, r image.Rectangle, ink color.RGBA) {
 	if body == nil || s == "" {
 		return
 	}

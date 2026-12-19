@@ -375,7 +375,7 @@ func (e *MapEditor) selectionKey(key string) error {
 			return err
 		}
 		e.selection.clip = clip
-		e.noteSelection(e.editorHostText(note), nil)
+		e.noteSelection(note, nil)
 		return nil
 	}
 	if e.selection.clip == nil || e.selection.clip.Len() == 0 {
@@ -484,7 +484,7 @@ func (e *MapEditor) adoptSelection(r SelectionEdit, err error) error {
 		}
 		e.setSelection(r.Selected)
 	}
-	e.noteSelection(e.editorHostText(r.Note), r.Refusals)
+	e.noteSelection(r.Note, r.Refusals)
 	return nil
 }
 
@@ -493,7 +493,7 @@ func (e *MapEditor) adoptSelection(r SelectionEdit, err error) error {
 func (e *MapEditor) noteSelection(note string, refusals []string) {
 	e.selection.note, e.selection.refusals = note, nil
 	for _, r := range refusals {
-		e.selection.refusals = append(e.selection.refusals, e.editorHostText(r))
+		e.selection.refusals = append(e.selection.refusals, r)
 	}
 }
 

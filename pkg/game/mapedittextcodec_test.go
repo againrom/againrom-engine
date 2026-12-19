@@ -91,8 +91,8 @@ func TestCyrillicScriptNamesReadBackAsTyped(t *testing.T) {
 		}
 	}
 	re.Select(trig, true)
-	if lines := trigLines(re); !strings.Contains(lines, x.inspectionUTF8(trigger)) {
-		t.Errorf("the trigger popup's name row lacks the font's bytes for %q:\n% x", trigger, lines)
+	if lines := trigLines(re); !strings.Contains(lines, trigger) {
+		t.Errorf("the trigger popup's name row lacks %q:\n%s", trigger, lines)
 	}
 	before := append([]byte(nil), d.SourceBytes...)
 	next, err := d.Edits.(ui.InspectionFieldSet).SetFields("Trigger", 0, []ui.InspectionFieldValue{

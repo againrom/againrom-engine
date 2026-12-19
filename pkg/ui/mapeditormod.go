@@ -339,7 +339,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		}
 		// The refusal of one field stands in the window's notes, not in a
 		// message that covers the window.
-		e.obj.note = e.editorHostText(err.Error())
+		e.obj.note = err.Error()
 		e.modRefusal = e.obj.note
 		return err
 	}
@@ -422,7 +422,7 @@ func (e *MapEditor) chooseNewThing(before []string) {
 // names the mission row the question of a mission tool is about.
 func (e *MapEditor) askModQuestion(ask *WorkspaceConfirmation, mission string) {
 	e.modConfirm = ask.Action
-	e.modConfirmLabel = e.editorHostText(ask.Confirm)
+	e.modConfirmLabel = ask.Confirm
 	e.modStatus = ask.Message
 	e.modConfirmMission = mission
 }
@@ -985,7 +985,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if !status.Open {
 		helpWord = "editor.mod.start.help"
 	}
-	s.TitleHelp = e.editorHostText(e.plainWord(helpWord) + "\n" + keys)
+	s.TitleHelp = (e.plainWord(helpWord) + "\n" + keys)
 	e.modStatusLinks = map[int]int{}
 	// The page's own notes block (the page's note fields) stands first in
 	// s.Notes; the window's notes block follows it.
@@ -996,7 +996,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		e.addNote(&foot, NoteWarning, "", e.modRefusal, width)
 	}
 	if note := e.modSaveState(); note != "" {
-		e.addNote(&foot, NoteInfo, "", e.editorHostText(note), width)
+		e.addNote(&foot, NoteInfo, "", note, width)
 	}
 	if status.Open {
 		// A refusal the page's mission line already says is not said twice.
@@ -1010,7 +1010,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			if issue == shown {
 				continue
 			}
-			e.addNote(&foot, NoteWarning, "", e.editorHostText(issue), width)
+			e.addNote(&foot, NoteWarning, "", issue, width)
 		}
 		if e.modConfirm == "" {
 			// A warning that repeats is shown once, with its count.
@@ -1029,7 +1029,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 					text += fmt.Sprintf(" x%d", n)
 				}
 				first := len(foot.Notes)
-				e.addNote(&foot, NoteWarning, "", e.editorHostText(text), width)
+				e.addNote(&foot, NoteWarning, "", text, width)
 				if page, ok := modPageNamed(warn.Page); ok {
 					for at := first; at < len(foot.Notes); at++ {
 						e.modStatusLinks[at] = page
@@ -1080,7 +1080,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[from:to]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
 	}
 	if len(foot.Notes) > 0 {
-		foot.NoteMeta[0].Head = e.editorHostText(fmt.Sprintf(e.plainWord("editor.notes.head"), entries))
+		foot.NoteMeta[0].Head = fmt.Sprintf(e.plainWord("editor.notes.head"), entries)
 	}
 	// The page's block comes first, the window's after it; a link's line is
 	// counted from the top of the notes.
@@ -1262,12 +1262,12 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 		s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word("editor.mod.mapactions")}), append(*links, 0)
 	}
 	for _, a := range actions {
-		row := popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), e.editorHostText(a.Label), s.Width-20), Column: 0}
+		row := popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), a.Label, s.Width-20), Column: 0}
 		var keys, values []string
 		var picks []*InspectionField
 		for _, b := range a.Buttons {
-			row.Buttons = append(row.Buttons, e.editorHostText(b.Caption))
-			row.ButtonTips = append(row.ButtonTips, e.editorHostText(b.Tip))
+			row.Buttons = append(row.Buttons, b.Caption)
+			row.ButtonTips = append(row.ButtonTips, b.Tip)
 			keys, values, picks = append(keys, b.Key), append(values, b.Value), append(picks, b.Pick)
 		}
 		add(row, keys, values, picks)
@@ -1324,14 +1324,14 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 				e.modListLine = len(s.Rows)
 			}
 			e.modListRow[len(s.Rows)] = k
-			label := e.editorHostText(g)
+			label := g
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: label, Tip: label, Focus: k == chosen, List: true}), append(*links, 0)
 		}
 	}
 	if len(groups) == 0 {
 		at := len(s.Rows)
 		if word := e.pageRules().emptyWord; word != "" && !held {
-			for _, part := range e.modLines(e.editorHostText(e.plainWord(word)), s.Width/2-40) {
+			for _, part := range e.modLines(e.plainWord(word), s.Width/2-40) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 			}
 		}
@@ -1345,11 +1345,11 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	if !slices.ContainsFunc(o.fields, func(f InspectionField) bool { return f.Group == g && f.Detail == view }) {
 		view = ""
 	}
-	head := popupRow{Kind: popupText, Label: e.editorHostText(g), Tip: e.editorHostText(g), Column: 1}
+	head := popupRow{Kind: popupText, Label: g, Tip: g, Column: 1}
 	var keys []string
 	for _, f := range o.fields {
 		if f.Group == g && f.Detail == view && f.Action && f.Of == "" && !f.Inline {
-			head.Buttons, keys = append(head.Buttons, e.editorHostText(f.Label)), append(keys, f.Key)
+			head.Buttons, keys = append(head.Buttons, f.Label), append(keys, f.Key)
 		}
 	}
 	o.rowActs[len(s.Rows)], o.modKeys[len(s.Rows)] = make([]string, len(keys)), keys
@@ -1394,7 +1394,7 @@ func (e *MapEditor) modRowButtons(row *popupRow, n int, key string) {
 	}
 	for _, f := range o.fields {
 		if f.Action && f.Of == key {
-			row.Buttons, row.ButtonTips = append(row.Buttons, e.editorHostText(f.Label)), append(row.ButtonTips, e.editorHostText(f.Meaning))
+			row.Buttons, row.ButtonTips = append(row.Buttons, f.Label), append(row.ButtonTips, f.Meaning)
 			o.rowActs[n], o.modKeys[n] = append(o.rowActs[n], f.TextValue), append(o.modKeys[n], f.Key)
 		}
 	}

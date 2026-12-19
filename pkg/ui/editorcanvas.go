@@ -6,8 +6,6 @@ import (
 	"image/draw"
 	"slices"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // popupCanvas is a drawing as data: boxes of text and the lines between
@@ -141,7 +139,7 @@ const canvasSwatch = 12
 // legendPlaces is where each legend word stands, its swatch first, relative
 // to the legend's corner, in lines a text line and a gap high that wrap at
 // width; and the height the lines take.
-func (c *popupCanvas) legendPlaces(body *text.Font, width int) ([]image.Rectangle, int) {
+func (c *popupCanvas) legendPlaces(body *editorFace, width int) ([]image.Rectangle, int) {
 	if c == nil || len(c.Legend) == 0 {
 		return nil, 0
 	}
@@ -266,7 +264,7 @@ func (l *popupLayout) placeCanvas(c *popupCanvas, r image.Rectangle, y int, lege
 
 // drawCanvasLegend paints the canvas's legend: each word's swatch in its
 // ink, then the word in the popup's label ink.
-func drawCanvasLegend(dst *image.RGBA, body *text.Font, c *popupCanvas, l popupLayout, ink popupInk) {
+func drawCanvasLegend(dst *image.RGBA, body *editorFace, c *popupCanvas, l popupLayout, ink popupInk) {
 	for i, at := range l.CanvasLegend {
 		if i >= len(c.Legend) {
 			return
@@ -371,7 +369,7 @@ func (l popupLayout) canvasButtons(c *popupCanvas, over int, held *buttonPress) 
 // drawCanvasWords paints each box's band over its frame or button, then the
 // canvas's text: each line's label on the ground, over the line, then the
 // text of each box that shows: its lines, and its marks after the first line.
-func drawCanvasWords(dst *image.RGBA, body *text.Font, c *popupCanvas, l popupLayout, ink popupInk, over int) {
+func drawCanvasWords(dst *image.RGBA, body *editorFace, c *popupCanvas, l popupLayout, ink popupInk, over int) {
 	for i, b := range c.Boxes {
 		if b.Chosen && !l.canvasShown(i).Empty() {
 			// The chosen box stands in a frame of its Edge ink, two pixels thick.
@@ -459,7 +457,7 @@ func drawCanvasLine(dst *image.RGBA, line canvasLine, shift image.Point) {
 
 // canvasTipAt is the tip of the canvas box under p: the box's Tip, whole,
 // under the box.
-func canvasTipAt(bounds image.Rectangle, body *text.Font, c *popupCanvas, l popupLayout, p image.Point) (popupTip, bool) {
+func canvasTipAt(bounds image.Rectangle, body *editorFace, c *popupCanvas, l popupLayout, p image.Point) (popupTip, bool) {
 	if c == nil || body == nil {
 		return popupTip{}, false
 	}
@@ -479,7 +477,7 @@ func canvasTipAt(bounds image.Rectangle, body *text.Font, c *popupCanvas, l popu
 
 // drawCanvasView paints a canvas's view: sheet, box buttons and words, all
 // cut at the view's edge, so a picture clipped to the view gets the same pixels.
-func drawCanvasView(dst *image.RGBA, body *text.Font, c *popupCanvas, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, held *buttonPress) {
+func drawCanvasView(dst *image.RGBA, body *editorFace, c *popupCanvas, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, held *buttonPress) {
 	over := l.canvasOver(pointer, pointerOK)
 	drawCanvasSheet(dst, c, l, ink)
 	clip := dst.SubImage(l.Canvas.Inset(1)).(*image.RGBA)

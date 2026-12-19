@@ -360,14 +360,14 @@ func (e *MapEditor) pathLine(f InspectionField, width int) string {
 	}
 	head := ""
 	if f.Label != "" {
-		head = e.editorHostText(f.Label + ": ")
+		head = f.Label + ": "
 	}
 	body := e.bodyFont()
 	if body == nil {
-		return head + e.editorHostText(path)
+		return head + path
 	}
-	fit := textfit.Spec{Measure: body.Advance, Unit: textfit.Byte, Side: textfit.Start}
-	return head + fit.Fit(e.editorHostText(path), width-body.Advance(head))
+	fit := textfit.Spec{Measure: body.Advance, Unit: textfit.Rune, Side: textfit.Start}
+	return head + fit.Fit(path, width-body.Advance(head))
 }
 
 // InspectionChoice is one value a field can take; Label is in the font's bytes.
@@ -405,7 +405,7 @@ type MapEditor struct {
 	worldMapStepAt              time.Time           // when the path preview last stepped
 	hostTextSets                int                 // how many host text encoders were set
 	doc                         *InspectionDocument
-	font                        *text.Font
+	font                        *editorFace
 	maps                        []EditorMap
 	open                        InspectionOpener
 	modHost                     func() ModWindowHost
@@ -474,9 +474,19 @@ type MapEditor struct {
 }
 
 func NewMapEditor(font *text.Font, maps []EditorMap, open InspectionOpener) *MapEditor {
-	return &MapEditor{font: font, maps: maps, open: open, selected: -1, editorMode: editorMode{catalog: true}, window: image.Pt(1280, 800), textSmoothingEnabled: true,
+	e := &MapEditor{maps: maps, open: open, selected: -1, editorMode: editorMode{catalog: true}, window: image.Pt(1280, 800), textSmoothingEnabled: true,
 		editorChrome: editorChrome{obj: objectEdit{record: -1, focus: -1, open: -1, cell: -1, pickField: -1}}}
+	e.font = e.face(font)
+	return e
 }
+
+// face is f drawn and measured through the editor's host encoder.
+func (e *MapEditor) face(f *text.Font) *editorFace {
+	return newEditorFace(f, hostConverter(e.hostEncoder))
+}
+
+// hostEncoder is the encoder the editor faces convert through, read at each draw.
+func (e *MapEditor) hostEncoder() func(string) string { return e.hostText }
 
 func (e *MapEditor) SetTextSmoothing(enabled bool) { e.textSmoothingEnabled = enabled }
 
@@ -1033,28 +1043,25 @@ func (e *MapEditor) textAtWindow() bool {
 	return m.call == nil || m.call.Name != "frame"
 }
 
-// The message is UTF-8, converted once as the box draws. Installed labels are in
-// the font encoding already and never pass through this twice.
+// editorHostText is s in the font encoding. The editor face calls it as it
+// draws or measures; nothing else draws a converted string.
 func (e *MapEditor) editorHostText(s string) string {
-	if e.hostText != nil {
-		return e.hostText(s)
-	}
-	return s
+	return hostConverter(e.hostEncoder)(s)
 }
 
 // editorTextLines breaks s to width in the font's advance, nothing lost: the
 // lines laid end to end are s with its newlines made spaces.
-func editorTextLines(f *text.Font, s string, width int) []string {
+func editorTextLines(f *editorFace, s string, width int) []string {
 	return editorRule.plain(lineBox{Measure: advanceOf(f), Width: width}, s)
 }
 
-// editorFit is how the editor fits its text: in the font's bytes, one byte
-// one glyph, cut at the end.
-func editorFit(f *text.Font) textfit.Spec {
-	return textfit.Spec{Measure: f.Advance, Unit: textfit.Byte, Side: textfit.End}
+// editorFit is how the editor fits its text: in its UTF-8 characters, one
+// character one glyph, cut at the end.
+func editorFit(f *editorFace) textfit.Spec {
+	return textfit.Spec{Measure: f.Advance, Unit: textfit.Rune, Side: textfit.End}
 }
 
-func editorClip(f *text.Font, s string, width int) string {
+func editorClip(f *editorFace, s string, width int) string {
 	if f == nil {
 		return s
 	}

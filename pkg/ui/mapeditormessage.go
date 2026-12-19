@@ -489,7 +489,7 @@ func (e *MapEditor) messageSpec() (popupSpec, []int, bool) {
 	}
 	if f := e.dialogFieldAt(dlgFile); f >= 0 {
 		o.rowField[len(s.Rows)] = f
-		s.Rows = append(s.Rows, popupRow{Kind: popupEdit, Label: o.fields[f].Label, Help: e.word("editor.dialogue.file.help"), Value: e.editorHostText(o.buf[f]), Focus: o.focus == f})
+		s.Rows = append(s.Rows, popupRow{Kind: popupEdit, Label: o.fields[f].Label, Help: e.word("editor.dialogue.file.help"), Value: o.buf[f], Focus: o.focus == f})
 	}
 	if i, end, ok := e.cardOf(selected); ok {
 		e.messageCard(&s, i, end, ranks[selected], live)
@@ -616,12 +616,12 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 		}
 		if part.Other != "" {
 			o.rowOpen[len(s.Rows)], o.rowActs[len(s.Rows)] = c, []string{actDropOther}
-			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word("editor.message.other"), Value: e.editorHostText(part.Other), Help: e.word("editor.message.other.help"),
+			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word("editor.message.other"), Value: part.Other, Help: e.word("editor.message.other.help"),
 				Buttons: []string{e.word("editor.message.mark.remove")}, ButtonTips: []string{e.word("editor.message.other.remove.tip")}})
 		}
 		lines := strings.Split(o.buf[2*c], "\n")
 		for k := range lines {
-			lines[k] = e.editorHostText(strings.TrimSuffix(lines[k], "\r"))
+			lines[k] = strings.TrimSuffix(lines[k], "\r")
 		}
 		o.rowField[len(s.Rows)] = 2 * c
 		scroll, scrolled := o.textFirst[2*c]
@@ -639,7 +639,7 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 		if part := o.messageParts[c]; part.Never {
 			line, _, _ := strings.Cut(part.Body, "\n")
 			o.rowOpen[len(s.Rows)], o.rowActs[len(s.Rows)] = c, []string{actDropVariant}
-			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: fmt.Sprintf(e.word("editor.message.never"), e.editorHostText(strings.TrimSuffix(line, "\r"))), Help: e.word("editor.message.never.help"),
+			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: fmt.Sprintf(e.word("editor.message.never"), strings.TrimSuffix(line, "\r")), Help: e.word("editor.message.never.help"),
 				Buttons: []string{e.word("editor.message.mark.remove")}, ButtonTips: []string{e.word("editor.message.never.remove.tip")}})
 		}
 	}
@@ -805,7 +805,7 @@ func (e *MapEditor) chooseDialog(value int64) {
 	if page == NewMessagePage {
 		owner, err := e.dialogOwner()
 		if err != nil {
-			o.note = e.editorHostText(err.Error())
+			o.note = err.Error()
 			return
 		}
 		e.messageNew = owner
@@ -877,7 +877,7 @@ func (e *MapEditor) applyMessage() {
 		}
 		if err != nil {
 			if !e.askScriptForm(err, e.applyMessage) {
-				e.obj.note = e.editorHostText(err.Error())
+				e.obj.note = err.Error()
 			}
 			return
 		}
@@ -890,7 +890,7 @@ func (e *MapEditor) applyMessage() {
 		return
 	}
 	if _, err := e.commandWriteMessage(messageWrite{Page: e.messagePage, Parts: parts, Units: e.madeSpeakerParts(parts)}); err != nil {
-		e.obj.note = e.editorHostText(err.Error())
+		e.obj.note = err.Error()
 		return
 	}
 	e.obj.doc = nil
@@ -903,14 +903,14 @@ func (e *MapEditor) createMessage(parts []InspectionMessagePart) {
 	if e.messageFor != nil {
 		var err error
 		if owner, err = e.dialogOwner(); err != nil {
-			e.obj.note = e.editorHostText(err.Error())
+			e.obj.note = err.Error()
 			return
 		}
 		// A dialogue file that no longer needs one becomes message pages.
 		if e.dialog != nil && owner.Trigger != nil && owner.Action < len(owner.Trigger.Actions) {
 			a := &owner.Trigger.Actions[owner.Action]
 			if err := e.setDialogueNode(a, false, ""); err != nil {
-				e.obj.note = e.editorHostText(err.Error())
+				e.obj.note = err.Error()
 				return
 			}
 		}
@@ -918,7 +918,7 @@ func (e *MapEditor) createMessage(parts []InspectionMessagePart) {
 	ch, err := e.commandWriteMessage(messageWrite{Owner: &owner, Page: NewMessagePage, Parts: parts, Units: e.madeSpeakerParts(parts)})
 	if err != nil {
 		if !e.askScriptForm(err, e.applyMessage) {
-			e.obj.note = e.editorHostText(err.Error())
+			e.obj.note = err.Error()
 		}
 		return
 	}
@@ -1263,7 +1263,7 @@ func (e *MapEditor) newMessage(field int) {
 	if v, ok := e.scriptPopup(); ok && v.trigger != nil && e.obj.wiz != nil {
 		plan, err := e.wizardPlan(v)
 		if err != nil {
-			e.obj.note = e.editorHostText(err.Error())
+			e.obj.note = err.Error()
 			return
 		}
 		row, _ := e.wizardRowOf(field)
@@ -1292,7 +1292,7 @@ func (e *MapEditor) newPageMessage(host InspectionMessageMaker, owner Inspection
 	next, err := host.NewMessage(owner)
 	if err != nil {
 		if !e.askScriptForm(err, func() { e.newPageMessage(host, owner) }) {
-			e.obj.note = e.editorHostText(err.Error())
+			e.obj.note = err.Error()
 		}
 		return
 	}
@@ -1345,7 +1345,7 @@ func (e *MapEditor) configureDialog(r int) {
 		}
 		name := strings.TrimSpace(row.vals[k+1])
 		if err := e.openDialogue(name, !e.dialogueExists("", name), owner); err != nil {
-			e.obj.note = e.editorHostText(err.Error())
+			e.obj.note = err.Error()
 		}
 		return
 	}

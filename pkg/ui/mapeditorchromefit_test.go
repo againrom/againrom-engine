@@ -82,7 +82,7 @@ func TestEditorChromeFrameworkFitsAndHitsAtEditorTarget(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := menuEditor(t, lang)
 			e.SetBodyFont(wordsFont(lang))
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			bounds := image.Rect(0, 0, 1920, 1080)
 			inside := func(r image.Rectangle) {
 				t.Helper()

@@ -58,7 +58,7 @@ func (e *MapEditor) trapAreaDrawn(box image.Rectangle) {
 	}
 	ch, err := e.commandAddRecord(rec)
 	if err != nil {
-		e.message = e.editorHostText(err.Error())
+		e.message = err.Error()
 		return
 	}
 	if ch.doc != nil {

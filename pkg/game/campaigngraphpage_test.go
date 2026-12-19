@@ -54,7 +54,7 @@ func TestEditorGraphPageDrawsInEachLanguage(t *testing.T) {
 				}
 				showGraph(t, e)
 				book := words.For(entry)
-				drawn := func(id string) string { return f.x.inspectionUTF8(book.Text(id)) }
+				drawn := func(id string) string { return book.Text(id) }
 				lines := strings.Join(e.PopupLines(), "\n")
 				first, _, _ := strings.Cut(drawn(caption), ".")
 				want := []string{first, drawn("editor.graph.start")}

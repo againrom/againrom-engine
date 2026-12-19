@@ -116,9 +116,9 @@ func (e *MapEditor) saveNoticeLine() string {
 		if (cadence{period: savedNoticeShown, gate: gateAtLeast}).due(n.at, e.saveNow()) {
 			return ""
 		}
-		return fmt.Sprintf(e.word("editor.save.written"), e.editorHostText(n.detail))
+		return fmt.Sprintf(e.word("editor.save.written"), n.detail)
 	case saveFailed:
-		return fmt.Sprintf(e.word("editor.save.failed"), e.editorHostText(n.detail))
+		return fmt.Sprintf(e.word("editor.save.failed"), n.detail)
 	}
 	return ""
 }

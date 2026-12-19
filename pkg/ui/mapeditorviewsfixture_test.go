@@ -133,7 +133,7 @@ func wideDocument(h *wideHost) *InspectionDocument {
 // wider: every glyph ten pixels with its spacing, sixteen high. The
 // installed EN and RU body fonts are sixteen high and their editor words
 // average under ten pixels a letter.
-func wordsFont(lang string) *text.Font {
+func wordsFont(lang string) *editorFace {
 	f := &text.Font{Spacing: 2, Glyphs: make([]text.Glyph, 224)}
 	if lang == "ru" {
 		f.Selector = text.SelectorConverting
@@ -150,7 +150,7 @@ func wordsFont(lang string) *text.Font {
 
 // cardFont is a card font of the installed card's proportions: ten pixels
 // high, six a letter, so the card's lines fit its 242 pixels.
-func cardFont() *text.Font {
+func cardFont() *editorFace {
 	f := &text.Font{Spacing: 1, Glyphs: make([]text.Glyph, 224)}
 	for k := range f.Glyphs {
 		g := text.Glyph{Width: 5, Height: 10, Pixels: make([]text.Pixel, 5*10), Advance: 5}

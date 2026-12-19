@@ -49,10 +49,9 @@ func TestEditorEndInCRLFLine(t *testing.T) {
 func TestEditorCRLFMultilineSelectionMatchesLF(t *testing.T) {
 	render := func(value string) *image.RGBA {
 		pic := image.NewRGBA(image.Rect(0, 0, 240, 100))
-		v := &editorTextView{text: value, caret: len([]rune(value)), multiline: true,
-			encode: func(s string) string { return strings.ReplaceAll(s, "\r", "?") }}
+		v := &editorTextView{text: value, caret: len([]rune(value)), multiline: true}
 		row := popupRow{Kind: popupMultiline, Focus: true, Edit: v}
-		drawEditorInput(pic, panelFont(), row, pic.Bounds(), editorPopupInk, editorLight)
+		drawEditorInput(pic, newEditorFace(panelFont(), func(s string) string { return strings.ReplaceAll(s, "\r", "?") }), row, pic.Bounds(), editorPopupInk, editorLight)
 		return pic
 	}
 	if !reflect.DeepEqual(render("First\r\nSecond").Pix, render("First\nSecond").Pix) {

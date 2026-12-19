@@ -185,7 +185,7 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 					t.Fatal(err)
 				}
 				lines := e.ListLines()
-				if len(lines) < 5 || strings.TrimSpace(lines[0]) != f.x.inspectionUTF8(lang.group) {
+				if len(lines) < 5 || strings.TrimSpace(lines[0]) != lang.group {
 					t.Fatalf("the Open window's first group: %q", lines)
 				}
 				for n, line := range lines[:5] {
@@ -213,7 +213,7 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 			if e.OpenMapCount() != 3 || e.ShownMap() != 2 || !third.InMod() || len(third.workspace.Project.Missions) != len(first.workspace.Project.Missions) {
 				t.Fatalf("the Open window on a third map: %d maps, shown %d", e.OpenMapCount(), e.ShownMap())
 			}
-			if lines := e.ListLines(); len(lines) > 0 && strings.TrimSpace(lines[0]) == f.x.inspectionUTF8(lang.group) {
+			if lines := e.ListLines(); len(lines) > 0 && strings.TrimSpace(lines[0]) == lang.group {
 				t.Fatal("the Open window stayed after its choice")
 			}
 

@@ -233,7 +233,7 @@ func TestReleaseScriptUndyingSAVContinuation(t *testing.T) {
 	dir := guestMods(t, guestModID)
 	saveEditedGuestMap(t, x, dir, func(e *ui.MapEditor) {
 		n := authorUndyingScript(t, e)
-		undyingFrames(t, e, n, lang, os.Getenv("AGAINROM_UNDYING_FRAMES"), x.inspectionUTF8)
+		undyingFrames(t, e, n, lang, os.Getenv("AGAINROM_UNDYING_FRAMES"), func(s string) string { return s })
 	})
 
 	// The run without a SAVE.

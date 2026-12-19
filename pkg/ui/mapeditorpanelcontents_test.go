@@ -17,7 +17,7 @@ func TestNaturalMapPanelFitsBesideTheDock(t *testing.T) {
 			p.facts.Description = strings.TrimSpace(strings.Repeat("Hold the northern bridge. ", 32))
 			e, _ := mapPanelEditor(t, p, nil)
 			e.SetWords(words.For(lang))
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.SetPanelProfile(nil, nil, nil)
@@ -58,7 +58,7 @@ func TestDockedSaveOutcomeStaysVisibleAtMinimum(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := panelsEditor(t, 1920, 1080, lang)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.SetPanelProfile([]byte(`{"bottom":{"minimized":false,"width":1}}`), nil, nil)
@@ -107,7 +107,7 @@ func TestShortReportReservesOnlyItsFindings(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := panelsEditor(t, 1920, 1080, lang)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.SetPanelProfile([]byte(`{"bottom":{"minimized":false,"width":1}}`), nil, nil)
@@ -165,7 +165,7 @@ func TestReportDockDragKeepsThreeFindings(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := panelsEditor(t, 1920, 1080, lang)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.SetPanelProfile([]byte(`{"bottom":{"minimized":true,"width":96}}`), nil, e.panels.save)
@@ -242,7 +242,7 @@ func TestMapPanelPagesWithFixedTitleAndFullValueTip(t *testing.T) {
 			p.facts.Description = strings.TrimSpace(strings.Repeat("Hold the northern bridge. ", 24))
 			e, _ := mapPanelEditor(t, p, nil)
 			e.SetWords(words.For(lang))
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.Layout(1920, 1080)
@@ -286,7 +286,7 @@ func TestObjectsPanelClippedMemberTipAndSelection(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := panelsEditor(t, 1920, 1080, lang)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetBodyFont(e.font)
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			name := strings.TrimSpace(strings.Repeat("Northern bridge guard ", 8))

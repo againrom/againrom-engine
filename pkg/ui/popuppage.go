@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/words"
 )
@@ -28,7 +27,7 @@ type EditorMockup struct {
 	window       image.Point
 	plain, paint popupSpec
 	layout       popupLayout
-	title, body  *text.Font
+	title, body  *editorFace
 	// doll is the person's figure at the game's size figure, and missing
 	// the line its room shows without one.
 	doll    *image.RGBA
@@ -52,7 +51,7 @@ type EditorMockup struct {
 // name a sample word key stands for, when it names one.
 type mockupPerson struct {
 	card     *PanelSubject
-	cardFont *text.Font
+	cardFont *editorFace
 	doll     *image.RGBA
 	picture  func(name string) *image.RGBA
 	name     func(key string) (string, bool)
@@ -76,11 +75,11 @@ func ScreenDescription(name string) ([]byte, error) {
 // the words of lang. title and body are the editor's fonts and encode its
 // host text encoder; nil fonts lay out at layoutPopup's fallback sizes and
 // a nil encode keeps the text as it is.
-func NewEditorMockup(desc []byte, lang string, window image.Point, title, body *text.Font, encode func(string) string) (*EditorMockup, error) {
+func NewEditorMockup(desc []byte, lang string, window image.Point, title, body *editorFace, encode func(string) string) (*EditorMockup, error) {
 	return newEditorMockup(desc, lang, window, title, body, encode, mockupPerson{})
 }
 
-func newEditorMockup(desc []byte, lang string, window image.Point, title, body *text.Font, encode func(string) string, person mockupPerson) (*EditorMockup, error) {
+func newEditorMockup(desc []byte, lang string, window image.Point, title, body *editorFace, encode func(string) string, person mockupPerson) (*EditorMockup, error) {
 	d, err := parsePopupDesc(desc)
 	if err != nil {
 		return nil, err
@@ -91,6 +90,9 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 	if encode == nil {
 		encode = func(s string) string { return s }
 	}
+	host := func() func(string) string { return encode }
+	convert := hostConverter(host)
+	title, body = newEditorFace(title, convert), newEditorFace(body, convert)
 	sample := d.Sample
 	if sample == nil {
 		sample = &popupScope{}
@@ -120,7 +122,7 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 	var made []popupMade
 	m.plain, made = d.build(sample, word)
 	if body != nil && m.plain.Width > 0 {
-		measure := func(s string) int { return body.Advance(encode(s)) }
+		measure := func(s string) int { return body.Advance(s) }
 		column := (m.plain.Width-2*popupPad)/max(1, m.plain.Columns) - popupPad
 		m.plain.Rows, made = madeRowLines(m.plain.Rows, made, lineBox{Measure: measure, Width: column})
 	}
@@ -136,7 +138,7 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 		// A flow grid row's head stands in a column as wide as its widest
 		// head.
 		for _, h := range g.RowHeads {
-			g.HeadW = max(g.HeadW, body.Advance(encode(h))+8)
+			g.HeadW = max(g.HeadW, body.Advance(h)+8)
 		}
 	}
 	if d.List != nil {
@@ -152,13 +154,14 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 		if d.Grid != nil {
 			q.high = d.Grid.High
 		}
-		m.plain = q.spec(word("editor.question.keys"), title, body, encode, window, nil)
+		m.plain = q.spec(word("editor.question.keys"), title, body, window, nil)
 	} else if body != nil && m.plain.Width > 0 {
 		// Notes are lines: each note wraps to the window's text width, as the
 		// prompt wraps its message.
-		m.plain.wrapNotes(func(s string) int { return body.Advance(encode(s)) })
+		m.plain.wrapNotes(func(s string) int { return body.Advance(s) })
 	}
-	m.paint = encodedSpec(m.plain, encode)
+	m.paint = m.plain
+	m.paint.Rows = slices.Clone(m.plain.Rows)
 	for i, r := range m.paint.Rows {
 		if r.Focus && body != nil {
 			m.paint.Rows[i].Caret = body.Advance(r.Value)
@@ -183,7 +186,7 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 		if person.card == nil {
 			person.card = sample.card()
 		}
-		m.doll, m.figure, m.missing = person.doll, gameFigureSize(person.doll, window), encode(word("editor.unit.look.missing"))
+		m.doll, m.figure, m.missing = person.doll, gameFigureSize(person.doll, window), word("editor.unit.look.missing")
 		m.paint.Card, m.paint.CardFont, m.paint.CardAside = person.card, person.cardFont, figureAside(m.figure)
 	}
 	if p := d.Preview; p != nil {
@@ -249,7 +252,7 @@ func (e *MapEditor) Mockup(desc []byte, lang string, window image.Point) (*Edito
 			}
 		}
 	}
-	return newEditorMockup(desc, lang, window, e.font, e.bodyFont(), e.editorHostText, person)
+	return newEditorMockup(desc, lang, window, e.font, e.bodyFont(), e.hostText, person)
 }
 
 // messagePicture is the portrait a "message:P:K" sample names: the face the message window shows beside part K of message page P, as that part's heroes see it; nil for any other name or without a map.
@@ -282,7 +285,7 @@ func (e *MapEditor) messagePicture(name string) *image.RGBA {
 // A card widens the window by its column, field columns given up while the
 // window is wider than its bounds, and the window grows to hold a figure of
 // size figure under the card.
-func triggerPlace(s *popupSpec, title, body *text.Font, window, figure image.Point) {
+func triggerPlace(s *popupSpec, title, body *editorFace, window, figure image.Point) {
 	e := NewMapEditor(title, nil, nil)
 	e.catalog = false
 	e.SetBodyFont(body)
@@ -331,64 +334,6 @@ func (s *popupScope) card() *PanelSubject {
 	return c
 }
 
-// encodedSpec is s with its text in the font's bytes.
-func encodedSpec(s popupSpec, encode func(string) string) popupSpec {
-	all := func(list []string) []string {
-		out := make([]string, len(list))
-		for i, t := range list {
-			out[i] = encode(t)
-		}
-		return out
-	}
-	s.Title, s.TitleHelp, s.CloseLabel, s.SwitchButton = encode(s.Title), encode(s.TitleHelp), encode(s.CloseLabel), encode(s.SwitchButton)
-	s.Tabs, s.Buttons, s.Notes = all(s.Tabs), all(s.Buttons), all(s.Notes)
-	if len(s.NoteMeta) > 0 {
-		meta := slices.Clone(s.NoteMeta)
-		for i := range meta {
-			meta[i].Tag, meta[i].Head = encode(meta[i].Tag), encode(meta[i].Head)
-		}
-		s.NoteMeta = meta
-	}
-	columns := make([]listColumn, len(s.ListColumns))
-	for i, c := range s.ListColumns {
-		columns[i] = listColumn{Head: encode(c.Head), Share: c.Share}
-	}
-	s.ListColumns = columns
-	rows := make([]popupRow, len(s.Rows))
-	for i, r := range s.Rows {
-		r.Label, r.Value, r.Hint, r.Help = encode(r.Label), encode(r.Value), encode(r.Hint), encode(r.Help)
-		r.Buttons = all(r.Buttons)
-		rows[i] = r
-	}
-	s.Rows = rows
-	if s.List != nil {
-		var list []PickerRow
-		for _, r := range s.List.Rows() {
-			if len(s.ListColumns) > 0 {
-				// Tabs belong to the list structure, not the font alphabet.
-				r.Text = strings.Join(all(strings.SplitN(r.Text, "\t", len(s.ListColumns))), "\t")
-			} else {
-				r.Text = encode(r.Text)
-			}
-			list = append(list, r)
-		}
-		chosen := s.List.Selection()
-		s.List = NewPicker(list).SetWindow(s.ListRows)
-		s.List.Select(chosen)
-	}
-	if s.Grid != nil {
-		g := *s.Grid
-		g.RowHeads, g.ColHeads = all(g.RowHeads), all(g.ColHeads)
-		g.Cells = make([]popupGridCell, len(s.Grid.Cells))
-		for i, c := range s.Grid.Cells {
-			c.Label, c.Tip = encode(c.Label), encode(c.Tip)
-			g.Cells[i] = c
-		}
-		s.Grid = &g
-	}
-	return s
-}
-
 // Picture is the window painted by the editor's popup painter over the
 // popup's title ground.
 func (m *EditorMockup) Picture() *image.RGBA {
@@ -423,7 +368,7 @@ type pagePicture struct {
 // pagePictures are the boxes of the pictures layout l's shown rows hold,
 // where the painter draws them (rowPictureBoxes), each named by names in
 // the same order, the portrait's first; a row names none without names.
-func pagePictures(body *text.Font, l popupLayout, rows []popupRow, names map[int][]string) []pagePicture {
+func pagePictures(body *editorFace, l popupLayout, rows []popupRow, names map[int][]string) []pagePicture {
 	var out []pagePicture
 	for _, rr := range l.Rows {
 		portrait, icons := rowPictureBoxes(body, rr, rows[rr.Index])
@@ -476,7 +421,7 @@ func (m *EditorMockup) Page() []byte {
 	w := specWindow(m.plain)
 	measure := func(s string) int {
 		if m.body != nil {
-			return m.body.Advance(m.encode(s))
+			return m.body.Advance(s)
 		}
 		return len([]rune(s)) * 8
 	}
@@ -495,7 +440,7 @@ func (m *EditorMockup) Page() []byte {
 	if len(w.List.Columns) > 0 {
 		headMeasure := func(s string) int {
 			if f := listHeadFont(m.title, m.body); f != nil {
-				return f.Advance(m.encode(s))
+				return f.Advance(s)
 			}
 			return len([]rune(s)) * 8
 		}

@@ -377,7 +377,7 @@ func (e *MapEditor) askNextLeave(step leaveStep) bool {
 // mapTabCaption is the tab caption of open map document d: its mission
 // number, its name, and a star while it has unsaved changes.
 func (e *MapEditor) mapTabCaption(d *InspectionDocument) string {
-	name := e.editorHostText(d.Name)
+	name := d.Name
 	if strings.TrimSpace(name) == "" {
 		name = e.leaveName(d.Source)
 	}
@@ -418,7 +418,7 @@ func (e *MapEditor) mapTabsRect() image.Rectangle {
 
 func (e *MapEditor) mapTabStrip() (tabStrip, tabLayout) {
 	t, _ := e.mapTabs()
-	fit := textfit.Spec{Measure: editorMeasure(e.font), Unit: textfit.Byte}
+	fit := textfit.Spec{Measure: editorMeasure(e.font), Unit: textfit.Rune}
 	l := t.layout(e.mapTabsRect().Inset(mapTabPad), fit)
 	if len(l.rects) > 0 {
 		l.closeTip = e.word("editor.tabs.close")

@@ -1073,7 +1073,7 @@ func (e *MapEditor) treeMembers(c editorCategory) []treeMember {
 				text := e.scriptRowText(id, section)
 				key := e.treeKey(text)
 				if v, ok := e.scriptViewOf(id); ok && v.trigger != nil {
-					key = e.treeKey(fmt.Sprintf(e.word("editor.trigger.title"), v.index+1), e.editorHostText(v.trigger.Name))
+					key = e.treeKey(fmt.Sprintf(e.word("editor.trigger.title"), v.index+1), v.trigger.Name)
 				}
 				out = append(out, treeMember{text: text, key: key, section: headings[section], row: treeRow{of: c.key, member: true, record: id}})
 			}
@@ -1236,7 +1236,7 @@ func (e *MapEditor) treeSpec() (popupSpec, bool) {
 	e.tree.rows = kinds
 	s := e.treeSearchSpec()
 	search := &s.Rows[0]
-	search.Value = e.editorHostText(e.tree.search)
+	search.Value = e.tree.search
 	if e.treeTyping() {
 		search.Focus = true
 		search.Edit = e.inputView(editorTextSpan{0, len([]rune(e.tree.search))}, false)

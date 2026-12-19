@@ -6,8 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-
-	"againrom/pkg/render/text"
 )
 
 // TestEditorTreeLaysOutAsTheFlatSpec lays out every movable window of the
@@ -76,7 +74,7 @@ func TestEditorTreeLaysOutModWindowsAsTheFlatSpec(t *testing.T) {
 	}
 }
 
-func treeMatchesSpec(t *testing.T, name string, s popupSpec, title, body *text.Font) {
+func treeMatchesSpec(t *testing.T, name string, s popupSpec, title, body *editorFace) {
 	t.Helper()
 	// The flat reference predates fixed-width columns and the canvas beside
 	// the rows.
@@ -149,7 +147,7 @@ func legacyFitGrid(s popupSpec, w, rest, sizedH int, sized bool) *popupGrid {
 	return &fit
 }
 
-func legacyListHeadLines(s popupSpec, body *text.Font, w int) ([][]string, int) {
+func legacyListHeadLines(s popupSpec, body *editorFace, w int) ([][]string, int) {
 	if s.List == nil || len(s.ListColumns) == 0 {
 		return nil, 0
 	}
@@ -174,11 +172,11 @@ func legacyCardAside(s popupSpec) int {
 	return max(legacyCardSize(s).X, s.CardAside)
 }
 
-func legacyRowButtonWidths(s popupSpec, row popupRow, body *text.Font, pitch int) []int {
+func legacyRowButtonWidths(s popupSpec, row popupRow, body *editorFace, pitch int) []int {
 	return rowButtonWidths(specWindow(s), row, body, pitch)
 }
 
-func legacyPopupFlowOf(s popupSpec, body *text.Font, w, pitch int) popupFlow {
+func legacyPopupFlowOf(s popupSpec, body *editorFace, w, pitch int) popupFlow {
 	f := popupFlow{tabsPerLine: len(s.Tabs), rowExtra: make([]int, len(s.Rows)), labelOver: make([]bool, len(s.Rows))}
 	if len(s.Tabs) > 0 {
 		f.tabLines = 1
@@ -286,7 +284,7 @@ func legacyPopupFlowOf(s popupSpec, body *text.Font, w, pitch int) popupFlow {
 	return f
 }
 
-func legacyPopupMinWidth(s popupSpec, body *text.Font) int {
+func legacyPopupMinWidth(s popupSpec, body *editorFace) int {
 	w := max(240, legacyButtonRowWidth(s, body))
 	pitch := fontHeight(body, 15) + popupRowExtra
 	for _, row := range s.Rows {
@@ -330,7 +328,7 @@ func legacyPopupRowsHeight(s popupSpec, flow popupFlow, pitch, shown int) int {
 	return slices.Max(heights)
 }
 
-func legacyPopupFit(s popupSpec, body *text.Font, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
+func legacyPopupFit(s popupSpec, body *editorFace, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
 	fixed := titleH + popupPad + (uiNotes{Lines: s.Notes, Meta: s.NoteMeta}).height(pitch) + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
 	fixed += flow.buttonLines * (pitch + 4 + popupPad)
 	cardLeast := 0
@@ -416,7 +414,7 @@ func legacyPopupFit(s popupSpec, body *text.Font, flow popupFlow, pitch, titleH,
 	return listRows, rowsFit, extraLines, minH
 }
 
-func legacyLayoutPopup(s popupSpec, title, body *text.Font) popupLayout {
+func legacyLayoutPopup(s popupSpec, title, body *editorFace) popupLayout {
 	subject := s.Card
 	if legacyCardHeld(s) {
 		s.Card = nil
@@ -910,7 +908,7 @@ func legacyLayoutCards(s popupSpec, l *popupLayout) {
 	}
 }
 
-func legacyPopupButtonWidths(s popupSpec, body *text.Font) []int {
+func legacyPopupButtonWidths(s popupSpec, body *editorFace) []int {
 	bw := popupButtonW
 	if s.ButtonW > 0 {
 		bw = s.ButtonW
@@ -925,14 +923,14 @@ func legacyPopupButtonWidths(s popupSpec, body *text.Font) []int {
 	return ws
 }
 
-func legacySwitchButtonWidth(s popupSpec, body *text.Font) int {
+func legacySwitchButtonWidth(s popupSpec, body *editorFace) int {
 	if s.SwitchButton == "" {
 		return 0
 	}
 	return legacyPopupButtonWidths(popupSpec{Buttons: []string{s.SwitchButton}, ButtonW: 48}, body)[0]
 }
 
-func legacyButtonRowWidth(s popupSpec, body *text.Font) int {
+func legacyButtonRowWidth(s popupSpec, body *editorFace) int {
 	row := popupPad
 	for _, bw := range legacyPopupButtonWidths(s, body) {
 		row += bw + popupPad

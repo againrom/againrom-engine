@@ -46,7 +46,7 @@ func TestEditorWindowsReadTheirDescriptions(t *testing.T) {
 			e, _ := newModesEditor(t, "full")
 			e.message = "Saved."
 			s, ok := e.promptSpecBase()
-			if !ok || len(s.Rows) != 1 || s.Rows[0].Value != e.editorHostText("Saved.") || len(s.Buttons) != 1 {
+			if !ok || len(s.Rows) != 1 || s.Rows[0].Value != ("Saved.") || len(s.Buttons) != 1 {
 				t.Fatalf("the message window shows rows %+v, buttons %v", s.Rows, s.Buttons)
 			}
 			return s, e

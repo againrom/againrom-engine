@@ -33,7 +33,7 @@ func (e *MapEditor) promptTitle() string {
 	}
 	if e.prompt.kind == promptMapsFolder && e.prompt.scope != "" {
 		if f, ok := e.modFocusField(); ok {
-			return e.editorHostText(f.Label)
+			return f.Label
 		}
 	}
 	if w, ok := promptWords[e.prompt.kind]; ok {
@@ -55,7 +55,7 @@ func (e *MapEditor) promptHelp() string {
 		parts = append(parts, e.word(w.help))
 	} else if fields := e.promptFields(); e.prompt.fields() && e.prompt.field < len(fields) {
 		if m := fields[e.prompt.field].Meaning; m != "" {
-			parts = append(parts, e.editorHostText(m))
+			parts = append(parts, m)
 		}
 	}
 	if e.prompt.fields() && e.prompt.kind != promptItemRecipe {

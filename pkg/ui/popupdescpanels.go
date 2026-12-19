@@ -6,7 +6,6 @@ import (
 	"image/color"
 
 	"againrom/pkg/render/terrain"
-	"againrom/pkg/render/text"
 	"againrom/pkg/words"
 )
 
@@ -52,7 +51,7 @@ type mockupPanels struct {
 	hover   string
 }
 
-func buildMockupPanels(d popupDesc, lang string, window image.Point, title, body *text.Font, encode, decode func(string) string) (*mockupPanels, error) {
+func buildMockupPanels(d popupDesc, lang string, window image.Point, title, body *editorFace, encode, decode func(string) string) (*mockupPanels, error) {
 	if window.X < 1920 || window.Y < 1080 {
 		return nil, fmt.Errorf("panel description needs a window at least 1920x1080")
 	}
@@ -75,7 +74,7 @@ func buildMockupPanels(d popupDesc, lang string, window image.Point, title, body
 	}
 	label := ""
 	if d.Sample != nil {
-		label = encode(d.Sample.Values["structure"])
+		label = d.Sample.Values["structure"]
 	}
 	e.doc = &InspectionDocument{Viewer: viewer, Width: side, Height: side, Records: []InspectionRecord{
 		{Key: 1, Kind: KindStructure, Label: label, ScriptID: 1, Cell: image.Pt(18, 24), Size: image.Pt(2, 2), Spatial: true},
@@ -91,7 +90,7 @@ func buildMockupPanels(d popupDesc, lang string, window image.Point, title, body
 	add := func(s popupSpec, i int) {
 		l := layoutPopup(s, title, body)
 		floating := e.panelFloats(i)
-		part := mockupPanel{kind: "strip", spec: s, plain: encodedSpec(s, decode), layout: l}
+		part := mockupPanel{kind: "strip", spec: s, plain: s, layout: l}
 		if floating {
 			part.kind = "window"
 		}
@@ -122,7 +121,7 @@ func buildMockupPanels(d popupDesc, lang string, window image.Point, title, body
 	return scene, nil
 }
 
-func (s *mockupPanels) draw(dst *image.RGBA, title, body *text.Font) {
+func (s *mockupPanels) draw(dst *image.RGBA, title, body *editorFace) {
 	ink := editorPopupInk
 	drawFrame(dst, panelFrame(s.canvas, ink.Ground, editorGridInk))
 	for _, p := range s.panels {

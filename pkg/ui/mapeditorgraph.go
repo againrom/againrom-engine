@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/words"
 )
 
@@ -334,7 +333,7 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 		e.modRowButtons(&s.Rows[len(s.Rows)-1], len(s.Rows)-1, graphCaptionKey)
 		switch {
 		case e.graphMission > 0 && !e.graphPicked && !e.graphAdd:
-			text(e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.mission"), e.graphMission)))
+			text(fmt.Sprintf(e.plainWord("editor.graph.mission"), e.graphMission))
 		case !e.graphPicked && !e.graphAdd:
 			text(e.word("editor.graph.nothing"))
 		}
@@ -395,7 +394,7 @@ func (e *MapEditor) graphHeroes(h HeroAudience) string {
 // graphBox is node n's box without its place: its text, marks and tip. A
 // mission with a map to open takes a press; every other node is a frame.
 func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
-	number := func(format string) string { return e.editorHostText(fmt.Sprintf(format, n.Number)) }
+	number := func(format string) string { return fmt.Sprintf(format, n.Number) }
 	ink := GraphInk(n)
 	b := canvasBox{Inert: true, Fill: editorPanel, Edge: ink, Band: ink}
 	switch n.Kind {
@@ -405,13 +404,13 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 		b.Bare, b.Band = true, graphNoBand
 		b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.town"))}, number(e.plainWord("editor.graph.town.tip"))
 		if n.Name != "" && !n.Destination {
-			b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.town.named"), n.Name, n.Number))
+			b.Lines[0] = fmt.Sprintf(e.plainWord("editor.graph.town.named"), n.Name, n.Number)
 		}
 		if n.Destination {
 			b.Tip = number(e.plainWord("editor.graph.destination.tip"))
 		}
 	case GraphFilm:
-		files := e.editorHostText(n.Title)
+		files := n.Title
 		when := e.word("editor.graph.film.line.start")
 		b.Lines, b.Tip = []string{e.word("editor.graph.kind.film"), when}, e.word("editor.graph.film.start")
 		if n.Number > 0 {
@@ -429,12 +428,12 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 		case n.Empty:
 			b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.inn.none"))}, e.word("editor.graph.handout.none")
 			if n.Name != "" {
-				b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.inn.none.named"), n.Name))
+				b.Lines[0] = fmt.Sprintf(e.plainWord("editor.graph.inn.none.named"), n.Name)
 			}
 		default:
 			b.Lines = []string{number(e.plainWord("editor.graph.inn"))}
 			if n.Name != "" {
-				b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.inn.named"), n.Name))
+				b.Lines[0] = fmt.Sprintf(e.plainWord("editor.graph.inn.named"), n.Name)
 			}
 		}
 		quest := n.Title
@@ -442,12 +441,12 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 			reward := PaymentLine(Words{WorldPayment: e.plainWord("editor.graph.reward")}, n.Payment)
 			quest = strings.TrimPrefix(quest+", "+reward, ", ")
 		}
-		if quest = e.editorHostText(quest); quest != "" && !n.Empty {
+		if quest != "" && !n.Empty {
 			b.Lines = append(b.Lines, quest)
 			b.Tip += " " + quest
 		}
 	case GraphMission:
-		title := e.editorHostText(n.Title)
+		title := n.Title
 		b.Lines = []string{number(e.plainWord("editor.graph.mission")), title}
 		for _, m := range e.graphMarks(n) {
 			b.Marks = append(b.Marks, m.canvasMark)
@@ -480,7 +479,7 @@ type wrapKey struct {
 
 // wrapKept is the texts of the mod window broken to a width in one font.
 type wrapKept struct {
-	font  *text.Font
+	font  *editorFace
 	lines map[wrapKey][]string
 }
 
@@ -505,7 +504,7 @@ func (e *MapEditor) modLines(words string, width int) []string {
 // fonts that measure it, the word book that names it and the selection that
 // marks it. The sheet's scroll point is not one: it is set on each read.
 type graphKey struct {
-	font, body *text.Font
+	font, body *editorFace
 	book       words.Book
 	hasBook    bool
 	picked     bool

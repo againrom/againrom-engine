@@ -895,9 +895,9 @@ func (e *MapEditor) scriptSpec(v scriptView) (popupSpec, []int) {
 	for i, f := range o.fields {
 		row := popupRow{Kind: popupEdit, Label: f.Label, Value: o.buf[i]}
 		if scriptprofile.NodeTextKey(f.Key) {
-			row.Value = e.editorHostText(o.buf[i])
+			row.Value = o.buf[i]
 			if f.Key != "name" {
-				row.Label = e.editorHostText(f.Label)
+				row.Label = f.Label
 			}
 		}
 		var acts []string

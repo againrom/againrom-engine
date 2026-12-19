@@ -607,7 +607,7 @@ func (e *MapEditor) areaAdd(box image.Rectangle, trigger int) string {
 		return ""
 	}
 	if err != nil {
-		return e.editorHostText(err.Error())
+		return err.Error()
 	}
 	e.leave(leavePrompt)
 	if ch.record != nil {

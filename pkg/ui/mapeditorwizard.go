@@ -1709,7 +1709,7 @@ func (e *MapEditor) applyWizard(v scriptView) {
 	}
 	t, err := e.wizardPlan(v)
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	t.Join = e.joinsAdd(v.index)
@@ -1724,7 +1724,7 @@ func (e *MapEditor) applyWizard(v scriptView) {
 		return
 	}
 	if err != nil {
-		o.note = e.editorHostText(err.Error())
+		o.note = err.Error()
 		return
 	}
 	o.open, o.note = -1, ""

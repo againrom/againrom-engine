@@ -326,17 +326,17 @@ func TestMapEditorViewSwitchNamesBasicAndDetailed(t *testing.T) {
 				s, _, _ := e.objectSpec()
 				return s.SwitchButton
 			}
-			if got := caption(); got != e.editorHostText(c.basic) || !e.PlainView() {
+			if got := caption(); got != c.basic || !e.PlainView() {
 				t.Errorf("%s record %d: switch %q plain %v, want %q", c.lang, record, got, e.PlainView(), c.basic)
 			}
 			clickSwitch(t, e)
-			if got := caption(); got != e.editorHostText(c.detailed) || e.PlainView() {
+			if got := caption(); got != c.detailed || e.PlainView() {
 				t.Errorf("%s record %d: switched %q plain %v, want %q", c.lang, record, got, e.PlainView(), c.detailed)
 			}
 		}
 		old, _, _ := plainEditor(t, c.lang, []byte(`{"right":{"minimized":true,"view":"technical","width":520}}`), viewsUnit)
 		old.Layout(1920, 1080)
-		if s, _, _ := old.objectSpec(); s.SwitchButton != old.editorHostText(c.detailed) || old.PlainView() {
+		if s, _, _ := old.objectSpec(); s.SwitchButton != c.detailed || old.PlainView() {
 			t.Errorf("%s: the technical profile opens %q plain %v, want %q", c.lang, s.SwitchButton, old.PlainView(), c.detailed)
 		}
 	}

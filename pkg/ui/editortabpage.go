@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
 )
 
@@ -101,7 +100,7 @@ func (t tabStrip) layout(bounds image.Rectangle, fit textfit.Spec) tabLayout {
 	return l
 }
 
-func editorMeasure(f *text.Font) func(string) int {
+func editorMeasure(f *editorFace) func(string) int {
 	if f == nil {
 		return func(s string) int { return 8 * len(s) }
 	}
@@ -146,7 +145,7 @@ func (l tabLayout) hit(p image.Point) (popupPart, int) {
 	return popupMiss, 0
 }
 
-func (t tabStrip) draw(dst *image.RGBA, f *text.Font, l tabLayout, held *buttonPress, part popupPart, at int) {
+func (t tabStrip) draw(dst *image.RGBA, f *editorFace, l tabLayout, held *buttonPress, part popupPart, at int) {
 	for i, tab := range l.rects {
 		chosen := t.Switch && l.active == i
 		if chosen && dst != nil && f != nil {

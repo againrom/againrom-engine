@@ -40,9 +40,9 @@ func TestReleaseMapEditorSelectionFrames(t *testing.T) {
 	}
 	word := func(id string, a ...any) string {
 		if len(a) == 0 {
-			return x.inspectionUTF8(x.word(id))
+			return x.word(id)
 		}
-		return x.inspectionUTF8(fmt.Sprintf(x.word(id), a...))
+		return fmt.Sprintf(x.word(id), a...)
 	}
 	status := func(e *ui.MapEditor, what string, want ...string) {
 		t.Helper()
@@ -290,7 +290,7 @@ func TestReleaseMapEditorPasteTakesAShippedFlier(t *testing.T) {
 		t.Fatalf("scenario/10.alm has no free Water or Mountain cell for the flier at %v", from)
 	}
 	at = from.Add(d)
-	word := func(id string, a ...any) string { return x.inspectionUTF8(fmt.Sprintf(x.word(id), a...)) }
+	word := func(id string, a ...any) string { return fmt.Sprintf(x.word(id), a...) }
 	copyUnit := func(i int) {
 		t.Helper()
 		e.Select(recordIndex(t, e, "Unit", i), true)
@@ -353,7 +353,7 @@ func TestReleaseMapEditorGroupNoteFitsTheStatusStrip(t *testing.T) {
 			fmt.Sprintf(x.word("editor.selection.outside"), name, far, far),
 			fmt.Sprintf(x.word("editor.selection.closed"), name, far, far, strings.Join(s.armWords(allArms), ", ")),
 		} {
-			if x.body.Advance(x.inspectionUTF8(r)) > x.body.Advance(x.inspectionUTF8(widest)) {
+			if x.body.Advance(r) > x.body.Advance(widest) {
 				widest = r
 			}
 		}
@@ -422,7 +422,7 @@ func TestReleaseMapEditorGroupNoteFitsTheStatusStrip(t *testing.T) {
 	}
 	e.Document().Edits = widestRefusals{host, []string{widest, widest, widest}}
 	pasteAt(t, e, c)
-	if st := e.StatusLine(); !strings.Contains(st, x.inspectionUTF8(fmt.Sprintf(x.word("editor.selection.pasted"), n, n))) {
+	if st := e.StatusLine(); !strings.Contains(st, fmt.Sprintf(x.word("editor.selection.pasted"), n, n)) {
 		t.Fatalf("the paste of %d units moved by %v onto open cells: %q", n, d, st)
 	}
 	line, width, whole, limit := e.StatusFit()
@@ -431,9 +431,9 @@ func TestReleaseMapEditorGroupNoteFitsTheStatusStrip(t *testing.T) {
 		t.Fatalf("the status line %q is %d wide; the strip holds %d", line, width, limit)
 	}
 	full := e.StatusLine()
-	more := x.inspectionUTF8(fmt.Sprintf(x.word("editor.selection.more"), 1))
-	head := x.inspectionUTF8(widest)
-	esc := x.inspectionUTF8(x.word("editor.keys.selectionclear"))
+	more := fmt.Sprintf(x.word("editor.selection.more"), 1)
+	head := widest
+	esc := x.word("editor.keys.selectionclear")
 	if strings.Count(full, head) < 2 || !strings.Contains(full, more) || strings.Contains(full, esc) {
 		t.Fatalf("group feedback %q does not show the named refusals and count", full)
 	}

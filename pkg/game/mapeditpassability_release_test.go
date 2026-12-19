@@ -166,7 +166,7 @@ func TestReleaseMapEditorPassabilityFollowsEveryEdit(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	book := words.For(x.archives.Base.Profile.Language)
-	word := func(id string) string { return x.inspectionUTF8(book.Text(id)) }
+	word := func(id string) string { return book.Text(id) }
 	e := x.Editor()
 	e.Layout(1280, 800)
 	if err := e.Open("scenario/10.alm"); err != nil {
@@ -356,7 +356,7 @@ func TestReleaseMapEditorPassabilityFrames(t *testing.T) {
 	tool(e, "grid")
 	shot(e, "view-grid")
 	tool(e, "passview")
-	if s := hoverStatus(e, water); !strings.Contains(s, x.inspectionUTF8(words.For(x.archives.Base.Profile.Language).Text("editor.pass.water"))) {
+	if s := hoverStatus(e, water); !strings.Contains(s, words.For(x.archives.Base.Profile.Language).Text("editor.pass.water")) {
 		t.Fatalf("status %q does not name Water", s)
 	}
 	shot(e, "view-grid-passability")
@@ -389,7 +389,7 @@ func TestReleaseMapEditorStatusFitsWithPassability(t *testing.T) {
 	c := image.Pt(d.Width/2, d.Height/2)
 	d.Passability[c.Y*d.Width+c.X] = ui.PassArm(mapload.GroundBorder) | ui.PassArm(mapload.GroundMountain) | ui.PassArm(mapload.GroundWater) | ui.PassArm(mapload.GroundFlag) | ui.PassArm(mapload.GroundObject)
 	e.ShowCell(c)
-	tail := x.inspectionUTF8(x.word("editor.keys.help"))
+	tail := x.word("editor.keys.help")
 	check := func() string {
 		t.Helper()
 		hoverStatus(e, c)

@@ -5,8 +5,6 @@ import (
 	"image/color"
 	"slices"
 	"strings"
-
-	"againrom/pkg/render/text"
 )
 
 // NoteKind is what a note line is: a warning (something blocks or breaks), a
@@ -95,7 +93,7 @@ func (n uiNotes) height(pitch int) int {
 }
 
 // tagWidth is the column the kind tags take at the start of a framed line.
-func (n uiNotes) tagWidth(body *text.Font) int {
+func (n uiNotes) tagWidth(body *editorFace) int {
 	w := 0
 	for _, m := range n.Meta {
 		if m.Kind != NoteNone && m.Tag != "" && body != nil {
@@ -180,7 +178,7 @@ func (n uiNotes) inkOf(k NoteKind) color.RGBA {
 
 // draw paints the notes' frames, headings and lines; line draws one text in
 // its box.
-func (n uiNotes) draw(dst *image.RGBA, l popupLayout, title, body *text.Font, ink popupInk, line func(image.Rectangle, string, color.RGBA)) {
+func (n uiNotes) draw(dst *image.RGBA, l popupLayout, title, body *editorFace, ink popupInk, line func(image.Rectangle, string, color.RGBA)) {
 	for _, r := range l.NoteFrames {
 		outline(dst, r.Intersect(l.Rect), ink.Edge)
 	}
@@ -221,7 +219,7 @@ func (e *MapEditor) fieldNotes(f InspectionField) []pageNote {
 		out = append(out, pageNote{f.Note, line.Text})
 	}
 	if len(out) == 0 && f.Text && f.TextValue != "" {
-		out = append(out, pageNote{f.Note, e.editorHostText(strings.TrimPrefix(f.Label+": "+f.TextValue, ": "))})
+		out = append(out, pageNote{f.Note, strings.TrimPrefix(f.Label+": "+f.TextValue, ": ")})
 	}
 	return out
 }

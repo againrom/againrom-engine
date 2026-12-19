@@ -49,7 +49,7 @@ func (e *MapEditor) unitBookSpec(f InspectionField) (popupSpec, []int) {
 	r := e.doc.Records[e.selected]
 	width := bookAtlasW(bookColumnsOf(len(f.Book.Cells))) + 2*(bookGrow+bookGrowGap) + 2*popupPad
 	sc := &popupScope{Lists: map[string][]popupScope{}}
-	for list, text := range map[string]string{"lines": e.editorHostText(f.Meaning), "notes": e.obj.note} {
+	for list, text := range map[string]string{"lines": f.Meaning, "notes": e.obj.note} {
 		for _, line := range editorTextLines(e.bodyFont(), text, width-2*popupPad) {
 			if text == "" {
 				break
@@ -58,7 +58,7 @@ func (e *MapEditor) unitBookSpec(f InspectionField) (popupSpec, []int) {
 		}
 	}
 	s, _ := unitBookDesc().build(sc, e.word)
-	s.Title, s.At, s.Width, s.Bounds = e.recordTitle(r)+": "+e.editorHostText(f.Label), e.keptCorner(popObject), width, e.popupBounds()
+	s.Title, s.At, s.Width, s.Bounds = e.recordTitle(r)+": "+f.Label, e.keptCorner(popObject), width, e.popupBounds()
 	s.Canvas, _ = e.modBook(f.Book, width)
 	e.objectBackButton(&s)
 	return s, make([]int, len(s.Rows))
@@ -78,6 +78,6 @@ func (e *MapEditor) unitBookPress(f InspectionField, n int) {
 	r := e.doc.Records[e.selected]
 	e.obj.note = ""
 	if _, err := e.commandSetField(fieldEdit{Kind: r.Kind, Index: r.Index, Value: InspectionFieldValue{Key: b.Toggle + strconv.Itoa(int(b.Cells[n].ID)), Value: on}}); err != nil {
-		e.obj.note = e.editorHostText(err.Error())
+		e.obj.note = err.Error()
 	}
 }

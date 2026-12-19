@@ -51,7 +51,7 @@ func (e *MapEditor) againNote(note string) {
 func (e *MapEditor) scriptFormSpec() popupSpec {
 	var notes []string
 	if why := e.prompt.form.need.Why; why != "" {
-		notes = []string{e.editorHostText(why)}
+		notes = []string{why}
 	}
 	if e.prompt.form.need.Fold {
 		return e.questionSpec(question{title: e.word("editor.scriptform.foldtitle"), help: e.word("editor.scriptform.foldtitle.help"),

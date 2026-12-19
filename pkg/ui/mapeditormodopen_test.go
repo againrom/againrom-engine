@@ -170,7 +170,7 @@ func TestModWindowOpenWithoutAPathWindowAsksForTheTypedPath(t *testing.T) {
 func modesWordsEditor(t *testing.T, host, lang string, size image.Point) *MapEditor {
 	t.Helper()
 	e, _ := newModesEditor(t, host)
-	e.font = wordsFont(lang)
+	e.font = e.face(wordsFont(lang))
 	e.SetWords(words.For(lang))
 	e.SetHostTextEncoder(func(s string) string {
 		encoded, _ := textinput.EncodeText(s, e.font.Selector, textinput.Substitute)
@@ -280,7 +280,7 @@ func TestModWindowLabelsAreWholeInBothLanguages(t *testing.T) {
 				}
 			}
 			for _, f := range fields {
-				if label := e.editorHostText(f.Label); !f.Action && !whole[label] {
+				if label := f.Label; !f.Action && !whole[label] {
 					t.Errorf("%s %v: label %q is not drawn whole", lang, size, f.Label)
 				}
 			}

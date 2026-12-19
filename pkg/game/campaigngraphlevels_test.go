@@ -95,7 +95,7 @@ func TestCampaignGraphStandsByTensInKindColoursWithFilms(t *testing.T) {
 					}
 				}
 				showGraph(t, e)
-				drawn := func(id string) string { return f.x.inspectionUTF8(book.Text(id)) }
+				drawn := func(id string) string { return book.Text(id) }
 				page := f.x.modHost().(ui.ModCampaignGraph).CampaignGraph()
 				mission := map[int]ui.CampaignGraphNode{}
 				var films []ui.CampaignGraphNode

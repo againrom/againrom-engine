@@ -27,7 +27,7 @@ func TestReplyTextSurvivesEditingTheOtherReplyFields(t *testing.T) {
 			label := func(key string) string { return x.inspectionUTF8(w.Text(key)) }
 			wizNewTrigger(t, e, "Mill")
 			wizPress(t, e, "+action", 0)
-			trigChoose(t, e, wizField(t, e, "a0.item"), label("editor.wizard.a.dialog"))
+			trigChoose(t, e, wizField(t, e, "a0.item"), w.Text("editor.wizard.a.dialog"))
 			wizPress(t, e, "a0.item", 0)
 			dlgType(t, e, ui.DialogueLineText, "Hello")
 			dlgChoose(t, e, "d.after", label("editor.dialogue.one.replychoice"))

@@ -16,7 +16,7 @@ func (e *MapEditor) triggerScope(v scriptView) *popupScope {
 		once = "editor.trigger.once.yes"
 	}
 	top := &popupScope{
-		Values: map[string]string{"number": strconv.Itoa(v.index + 1), "name": e.editorHostText(o.buf[trigName])},
+		Values: map[string]string{"number": strconv.Itoa(v.index + 1), "name": o.buf[trigName]},
 		Words:  map[string]string{"once": once},
 		Fields: map[string]int{"name": trigName, "once": trigOnce},
 		Lists:  map[string][]popupScope{},

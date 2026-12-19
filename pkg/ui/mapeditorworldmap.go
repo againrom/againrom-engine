@@ -273,13 +273,12 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 		if k.Chosen && k.Name != "" {
 			label += " " + k.Name
 		}
-		label = e.editorHostText(label)
 		w := 3 * line
 		if body != nil {
 			w = body.Advance(label)
 		}
 		w, h := min(w+2*canvasBoxPad, size.X), line+2*canvasBoxPad
-		b := canvasBox{Lines: []string{label}, Tip: e.editorHostText(k.Tip), Fixed: k.Fixed, Inert: k.Number == 0}
+		b := canvasBox{Lines: []string{label}, Tip: k.Tip, Fixed: k.Fixed, Inert: k.Number == 0}
 		if b.Inert {
 			b.Fill, b.Edge = editorPanel, editorGold
 		}

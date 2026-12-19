@@ -288,7 +288,7 @@ func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 		}
 		row := -1
 		for n := range e.PopupLines() {
-			if b := e.PopupRowButtons(n); len(b) == 1 && b[0] == f.x.inspectionUTF8(f.x.word("editor.mod.open")) {
+			if b := e.PopupRowButtons(n); len(b) == 1 && b[0] == f.x.word("editor.mod.open") {
 				row = n + 1 // the second of the three rows: mission 20
 				break
 			}

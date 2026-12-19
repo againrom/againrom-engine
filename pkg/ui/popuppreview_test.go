@@ -32,7 +32,7 @@ func TestDescriptionPanelPreviews(t *testing.T) {
 				t.Fatalf("round trip: %v", err)
 			}
 			for _, r := range m.layout.Rows {
-				if !r.Rect.In(m.layout.Rect) || font.Advance(m.paint.Rows[r.Index].Label) > r.Label.Dx()-2 {
+				if !r.Rect.In(m.layout.Rect) || m.body.Advance(m.paint.Rows[r.Index].Label) > r.Label.Dx()-2 {
 					t.Fatalf("row %d: label or rectangle does not fit", r.Index)
 				}
 			}

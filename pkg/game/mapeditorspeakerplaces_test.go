@@ -31,7 +31,7 @@ func speakerPlacesMap() []byte {
 // field.
 func openMessageLink(t *testing.T, e *ui.MapEditor, book words.Book) {
 	t.Helper()
-	link := e.Document().Edits.(*mapInspectionEdits).inspector.inspectionUTF8(book.Text("editor.param.open") + " ")
+	link := book.Text("editor.param.open") + " "
 	for i, line := range e.PopupLines() {
 		if strings.HasPrefix(line, link) {
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: i})

@@ -48,7 +48,7 @@ func TestPanelDescriptionUsesTheEditorFrame(t *testing.T) {
 					if !l.TitleHelp.Empty() {
 						titleEnd = l.TitleHelp.Min.X
 					}
-					if part.spec.Title != "" && font.Advance(part.spec.Title) > titleEnd-l.Title.Min.X-popupPad-2 {
+					if part.spec.Title != "" && font.Advance(encode(part.spec.Title)) > titleEnd-l.Title.Min.X-popupPad-2 {
 						t.Errorf("title does not fit frame %v", l.Rect)
 					}
 					if l.gripRect().Empty() != (part.kind != "window") {

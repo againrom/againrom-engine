@@ -55,7 +55,7 @@ func TestDescriptionGridHeadWidthIsTheEditorsRule(t *testing.T) {
 			t.Fatalf("%s: grid %+v", lang, g)
 		}
 		want := *g
-		sizeGrid(&want, 0, font, func(s string) string { return s }, image.Pt(800, 600))
+		sizeGrid(&want, 0, font, image.Pt(800, 600))
 		if g.HeadW != want.HeadW {
 			t.Errorf("%s: the mockup's Mode head is %d wide, the editor's rule gives %d", lang, g.HeadW, want.HeadW)
 		}

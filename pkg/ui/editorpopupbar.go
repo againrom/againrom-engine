@@ -2,8 +2,6 @@ package ui
 
 import (
 	"image"
-
-	"againrom/pkg/render/text"
 )
 
 type popupBar struct {
@@ -61,7 +59,7 @@ type measuredBarGroup struct {
 	Width  int
 }
 
-func measureBarGroups(b popupBar, side, captionMin int, title, body *text.Font) []measuredBarGroup {
+func measureBarGroups(b popupBar, side, captionMin int, title, body *editorFace) []measuredBarGroup {
 	groups := make([]measuredBarGroup, 0, len(b.Groups))
 	count := 0
 	for _, g := range b.Groups {
@@ -105,7 +103,7 @@ func barRunWidth(groups []measuredBarGroup, gap int) int {
 	return width
 }
 
-func layoutBarStrip(b popupBar, room image.Rectangle, title, body *text.Font) popupLayout {
+func layoutBarStrip(b popupBar, room image.Rectangle, title, body *editorFace) popupLayout {
 	side, scale := b.Height, 1
 	groups := measureBarGroups(b, side, popupButtonW, title, body)
 	width := room.Dx() - 2*b.Inset
@@ -180,7 +178,7 @@ func layoutBarStrip(b popupBar, room image.Rectangle, title, body *text.Font) po
 	return l
 }
 
-func pictureBarSize(b popupBar, room image.Rectangle, title *text.Font) (image.Point, toolSize) {
+func pictureBarSize(b popupBar, room image.Rectangle, title *editorFace) (image.Point, toolSize) {
 	var cells image.Point
 	for _, g := range b.Groups {
 		for _, entry := range g.Entries {
@@ -215,7 +213,7 @@ func placePictureBar(b popupBar, room image.Rectangle, z toolSize) popupBarLayou
 	return l
 }
 
-func drawPopupBar(dst *image.RGBA, title, body *text.Font, b popupBar, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, held *buttonPress) {
+func drawPopupBar(dst *image.RGBA, title, body *editorFace, b popupBar, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, held *buttonPress) {
 	if !l.Bar.Grip.Empty() {
 		drawIcon(dst, l.Bar.Grip, b.Grip, false, l.Bar.Scale)
 	}
@@ -236,7 +234,7 @@ func drawPopupBar(dst *image.RGBA, title, body *text.Font, b popupBar, l popupLa
 	}
 }
 
-func barTipAt(bounds image.Rectangle, body *text.Font, l popupLayout, p image.Point) (popupTip, bool) {
+func barTipAt(bounds image.Rectangle, body *editorFace, l popupLayout, p image.Point) (popupTip, bool) {
 	cell, ok := l.Bar.cellAt(p)
 	if !ok {
 		return popupTip{}, false

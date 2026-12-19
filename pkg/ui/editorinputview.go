@@ -6,7 +6,6 @@ import (
 	"image/draw"
 	"unicode/utf8"
 
-	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
 )
 
@@ -23,7 +22,6 @@ type editorTextView struct {
 	text          string
 	caret, anchor int
 	span          editorTextSpan
-	encode        func(string) string
 	multiline     bool
 	first         int
 	// scrolled keeps the view at first while the caret is elsewhere.
@@ -49,7 +47,7 @@ func editorTextSpans(s string, width int, measure func(string) int) []editorText
 
 func (e *MapEditor) textMeasure(s string) int {
 	if f := e.bodyFont(); f != nil {
-		return f.Advance(e.editorHostText(s))
+		return f.Advance(s)
 	}
 	return 0
 }
@@ -59,7 +57,7 @@ func (e *MapEditor) inputView(span editorTextSpan, multiline bool) *editorTextVi
 	if m == nil {
 		return nil
 	}
-	return &editorTextView{text: m.Text, caret: m.Caret, anchor: m.Anchor, span: span, multiline: multiline, encode: e.editorHostText}
+	return &editorTextView{text: m.Text, caret: m.Caret, anchor: m.Anchor, span: span, multiline: multiline}
 }
 
 func (e *MapEditor) promptInputRows(width int) []popupRow {
@@ -81,7 +79,7 @@ func (e *MapEditor) promptInputRows(width int) []popupRow {
 	var rows []popupRow
 	for i := start; i < end; i++ {
 		span := spans[i]
-		value := e.editorHostText(string(r[span.from:span.to]))
+		value := string(r[span.from:span.to])
 		row := popupRow{Kind: popupEdit, Value: value, Focus: i == caretLine, Edit: e.inputView(span, false)}
 		row.Caret = e.textMeasure(string(r[span.from:max(span.from, min(span.to, m.Caret))]))
 		rows = append(rows, row)
@@ -135,11 +133,11 @@ func (e *MapEditor) typedRows(s popupSpec, typed func(int) bool) popupSpec {
 	return s
 }
 
-func (v *editorTextView) spans(box image.Rectangle, f *text.Font) ([]editorTextSpan, int) {
+func (v *editorTextView) spans(box image.Rectangle, f *editorFace) ([]editorTextSpan, int) {
 	if !v.multiline {
 		return []editorTextSpan{v.span}, 0
 	}
-	spans := editorTextSpans(v.text, box.Dx()-8, func(s string) int { return f.Advance(v.encode(s)) })
+	spans := editorTextSpans(v.text, box.Dx()-8, func(s string) int { return f.Advance(s) })
 	r := []rune(v.text)
 	visible := max(1, (box.Dy()-8)/fontHeight(f, 15))
 	line := len(spans) - 1
@@ -162,25 +160,25 @@ func (v *editorTextView) spans(box image.Rectangle, f *text.Font) ([]editorTextS
 	return spans[start:min(len(spans), start+visible)], start
 }
 
-func (v *editorTextView) lineOffsets(span editorTextSpan, box image.Rectangle, f *text.Font) (string, int, int, int, int) {
+func (v *editorTextView) lineOffsets(span editorTextSpan, box image.Rectangle, f *editorFace) (string, int, int, int, int) {
 	r := []rune(v.text)
 	lo, hi := min(v.caret, v.anchor), max(v.caret, v.anchor)
-	measure := func(at int) int { return f.Advance(v.encode(string(r[span.from:max(span.from, min(span.to, at))]))) }
+	measure := func(at int) int { return f.Advance(string(r[span.from:max(span.from, min(span.to, at))])) }
 	caret := measure(v.caret)
 	shift := 0
 	if !v.multiline {
 		shift = max(0, caret-(box.Dx()-12))
 	}
-	return v.encode(string(r[span.from:span.to])), caret - shift, measure(lo) - shift, measure(hi) - shift, shift
+	return string(r[span.from:span.to]), caret - shift, measure(lo) - shift, measure(hi) - shift, shift
 }
 
 // shownRun is the part of span a one-line field shows with its text moved
 // left by shift: the characters that lie wholly between left and right, x
 // being where the first starts. The field draws only these, so it cuts no
 // character at its edges, where a cut one may show no pixel at all.
-func (v *editorTextView) shownRun(span editorTextSpan, f *text.Font, shift, left, right int) (string, int) {
+func (v *editorTextView) shownRun(span editorTextSpan, f *editorFace, shift, left, right int) (string, int) {
 	r := []rune(v.text)
-	at := func(i int) int { return f.Advance(v.encode(string(r[span.from:i]))) - shift }
+	at := func(i int) int { return f.Advance(string(r[span.from:i])) - shift }
 	from := span.from
 	for from < span.to && at(from) < left {
 		from++
@@ -189,14 +187,14 @@ func (v *editorTextView) shownRun(span editorTextSpan, f *text.Font, shift, left
 	for to < span.to && at(to+1) <= right {
 		to++
 	}
-	return v.encode(string(r[from:to])), at(from)
+	return string(r[from:to]), at(from)
 }
 
 // drawEditRow is the editor's one text field painter: the typed input
 // while row carries its text view, else the field's well with its value, or
 // its hint while empty, a value longer than the field ending in an ellipsis
 // at the room rowFull measures.
-func drawEditRow(dst *image.RGBA, body *text.Font, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {
+func drawEditRow(dst *image.RGBA, body *editorFace, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {
 	if row.Focus && dst != nil {
 		// A focused field is framed in the caret's white, a mark a hovered
 		// control does not carry.
@@ -218,7 +216,7 @@ func drawEditRow(dst *image.RGBA, body *text.Font, row popupRow, box image.Recta
 	})
 }
 
-func editFieldText(body *text.Font, row popupRow, box image.Rectangle) (string, bool) {
+func editFieldText(body *editorFace, row popupRow, box image.Rectangle) (string, bool) {
 	room := box.Dx() - 2 - editTextX
 	if row.Value == "" {
 		return editorClip(body, row.Hint, room), true
@@ -230,10 +228,10 @@ func editFieldText(body *text.Font, row popupRow, box image.Rectangle) (string, 
 		return editorClip(body, row.Value, room), false
 	}
 	// A value too long for its field keeps its start and its end.
-	return textfit.Spec{Measure: body.Advance, Unit: textfit.Byte, Side: textfit.Middle}.Fit(row.Value, room), false
+	return textfit.Spec{Measure: body.Advance, Unit: textfit.Rune, Side: textfit.Middle}.Fit(row.Value, room), false
 }
 
-func drawEditorInput(dst *image.RGBA, f *text.Font, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {
+func drawEditorInput(dst *image.RGBA, f *editorFace, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {
 	v := row.Edit
 	if f == nil {
 		if v.multiline {
@@ -294,7 +292,7 @@ func drawEditorInput(dst *image.RGBA, f *text.Font, row popupRow, box image.Rect
 	}
 }
 
-func (v *editorTextView) hit(p image.Point, box image.Rectangle, f *text.Font) int {
+func (v *editorTextView) hit(p image.Point, box image.Rectangle, f *editorFace) int {
 	if f == nil {
 		return v.span.to
 	}
@@ -308,7 +306,7 @@ func (v *editorTextView) hit(p image.Point, box image.Rectangle, f *text.Font) i
 	x := p.X - box.Min.X - 4 + shift
 	r, used := []rune(v.text), 0
 	for at := span.from; at < span.to; at++ {
-		w := f.Advance(v.encode(string(r[at])))
+		w := f.Advance(string(r[at]))
 		if x < used+w/2 {
 			return at
 		}

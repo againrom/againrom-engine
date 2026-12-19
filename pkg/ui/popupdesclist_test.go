@@ -88,7 +88,7 @@ func TestDescriptionListColumnsFitPageAndTipAtEditorTarget(t *testing.T) {
 					}
 				}
 				tip, ok := popupTipAt(image.Rect(0, 0, 1920, 1080), f, f, m.paint, l, center(l.List.Cell(count-1-top, 3)), true)
-				if !ok || tip.Text != m.encode(long) || !tip.Rect.In(image.Rect(0, 0, 1920, 1080)) || tip.Help {
+				if !ok || tip.Text != long || !tip.Rect.In(image.Rect(0, 0, 1920, 1080)) || tip.Help {
 					t.Fatalf("whole cell tip %+v, present %v", tip, ok)
 				}
 				if !bytes.Contains(page, []byte(`title="`+html.EscapeString(long)+`"`)) || !bytes.Contains(page, []byte(textfit.Mark)) {
@@ -102,7 +102,7 @@ func TestDescriptionListColumnsFitPageAndTipAtEditorTarget(t *testing.T) {
 	}
 }
 
-func mockupHostEncoder(f *text.Font) func(string) string {
+func mockupHostEncoder(f *editorFace) func(string) string {
 	return func(s string) string {
 		out, _ := textinput.EncodeText(s, f.Selector, textinput.Substitute)
 		return out
@@ -135,7 +135,7 @@ func TestDescriptionPlainListFitsPagesAndShowsFullRowTip(t *testing.T) {
 				return m
 			}
 			m := mock()
-			if m.plain.List.Rows()[0].Choosable || m.layout.List.Rect.Dx()-2*listTextX < f.Advance(m.encode(short)) {
+			if m.plain.List.Rows()[0].Choosable || m.layout.List.Rect.Dx()-2*listTextX < m.body.Advance(short) {
 				t.Fatalf("short list at %v does not fit or allows its heading to be chosen", m.layout.List.Rect)
 			}
 			d.Sample.Lists["keys"] = append(d.Sample.Lists["keys"],
@@ -152,7 +152,7 @@ func TestDescriptionPlainListFitsPagesAndShowsFullRowTip(t *testing.T) {
 				t.Fatalf("hovered row hit %v/%d", part, n)
 			}
 			tip := m.previewTip()
-			if tip.Anchor != m.layout.List.rowTextBox(r, m.paint.List.Rows()[hover]) || tip.Text != m.encode(long) || !tip.Rect.In(bounds) {
+			if tip.Anchor != m.layout.List.rowTextBox(r, m.paint.List.Rows()[hover]) || tip.Text != long || !tip.Rect.In(bounds) {
 				t.Fatal("the shared tip lacks the whole row or exceeds the editor bounds")
 			}
 			painted := 0
@@ -251,7 +251,7 @@ func TestDescriptionListColumnsPaintEachCellInsideItsColumn(t *testing.T) {
 					}
 					for i, c := range got {
 						glyph := image.Rect(c.X, c.Y, c.X+c.Glyph.Width, c.Y+c.Glyph.Height)
-						if c.X != box.Min.X+m.body.Advance(want[:i]) || c.Glyph != m.body.GlyphFor(want[i]) || !glyph.In(box) {
+						if c.X != box.Min.X+rawFont(m.body).Advance(want[:i]) || c.Glyph != m.body.GlyphFor(want[i]) || !glyph.In(box) {
 							t.Errorf("row %d column %d glyph %d at %d,%d leaves %v or selects the wrong glyph", row, k, i, c.X, c.Y, box)
 						}
 					}
@@ -286,7 +286,7 @@ func TestDescriptionListColumnsPaintEachCellInsideItsColumn(t *testing.T) {
 			}
 			cell := l.List.Cell(0, 3)
 			tip, ok := popupTipAt(s.Bounds, e.font, e.bodyFont(), s, l, center(cell), true)
-			if want := e.editorHostText(table.Rows[0].Cells[3]); !ok || tip.Text != want {
+			if want := table.Rows[0].Cells[3]; !ok || tip.Text != want {
 				t.Fatalf("the cut cell's tip is %q (%v), want %q", tip.Text, ok, want)
 			}
 			modesClick(e, center(l.List.Row(0)))
@@ -333,7 +333,7 @@ func TestDescriptionListFewRowsKeepTheirNaturalColumnWidth(t *testing.T) {
 						d.Sample.Lists["uses"] = append(d.Sample.Lists["uses"], item)
 						rows = append(rows, row)
 					}
-					heading := body
+					heading := rawFont(body)
 					if wideHead {
 						heading = wordsFont(lang)
 						heading.Spacing += 4
@@ -347,7 +347,7 @@ func TestDescriptionListFewRowsKeepTheirNaturalColumnWidth(t *testing.T) {
 							t.Fatal("the heading fixture has no glyph overhang")
 						}
 						for _, row := range rows {
-							cellWidth, _ := body.Measure(m.encode(row[2]))
+							cellWidth, _ := m.body.Measure(row[2])
 							if headWidth <= cellWidth {
 								t.Fatal("the heading is not wider than every cell")
 							}
@@ -387,7 +387,7 @@ func TestDescriptionListFewRowsKeepTheirNaturalColumnWidth(t *testing.T) {
 							}
 						}
 						for _, row := range rows {
-							cellWidth, _ := body.Measure(m.encode(row[k]))
+							cellWidth, _ := m.body.Measure(row[k])
 							need[k] = max(need[k], cellWidth+listColumnGap)
 						}
 					}
@@ -408,7 +408,7 @@ func TestDescriptionListFewRowsKeepTheirNaturalColumnWidth(t *testing.T) {
 					}
 					for row := 0; row < min(len(rows), m.layout.List.Rows); row++ {
 						for k, full := range rows[row] {
-							cellWidth, _ := body.Measure(m.encode(full))
+							cellWidth, _ := m.body.Measure(full)
 							if cellWidth > m.layout.List.Cell(row, k).Dx() {
 								t.Errorf("short row %d column %d does not fit", row, k)
 							}
@@ -518,4 +518,12 @@ func TestDescriptionListStandsItsPictureBesideIt(t *testing.T) {
 			t.Errorf("the page holds %d %s, not %d", n, part, want)
 		}
 	}
+}
+
+// rawFont is f without its editor conversion, to measure bytes already in the
+// font's encoding.
+func rawFont(f *text.Font) *text.Font {
+	c := *f
+	c.Encode = nil
+	return &c
 }

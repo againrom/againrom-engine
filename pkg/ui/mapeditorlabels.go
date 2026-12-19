@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"slices"
+	"unicode/utf8"
 )
 
 type mapLabelSource uint8
@@ -150,8 +151,9 @@ func (e *MapEditor) drawMapLabels(pic *image.RGBA) {
 				continue
 			}
 			for len(label) > 0 && x < clip.Min.X {
-				x += f.Advance(label[:1])
-				label = label[1:]
+				_, n := utf8.DecodeRuneInString(label)
+				x += f.Advance(label[:n])
+				label = label[n:]
 			}
 			label = editorClip(f, label, clip.Max.X-x)
 		}

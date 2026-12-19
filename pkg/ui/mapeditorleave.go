@@ -118,7 +118,7 @@ func (e *MapEditor) leaveName(source string) string {
 	if k := ParseMapSource(source).Kind; k != SourceScenario && k != SourceNew {
 		source = filepath.Base(filepath.FromSlash(source))
 	}
-	return e.editorHostText(source)
+	return source
 }
 
 // leavePress is a press on the question.

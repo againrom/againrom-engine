@@ -240,7 +240,7 @@ func TestReleaseMapEditorParameterFrames(t *testing.T) {
 			for _, trigger := range sc.Triggers {
 				e.Select(trigger.Record, false)
 				lines := trigLines(e)
-				if strings.Contains(lines, x.inspectionUTF8(x.word("editor.param.unit"))) && strings.Contains(lines, x.inspectionUTF8(x.word("editor.param.player"))) {
+				if strings.Contains(lines, x.word("editor.param.unit")) && strings.Contains(lines, x.word("editor.param.player")) {
 					editorShot(t, e, dir, "parameter-trigger-summary", image.Rectangle{})
 					t.Logf("summary frame from %s trigger %q", key, trigger.Name)
 					summary = true
@@ -262,7 +262,7 @@ func TestReleaseMapEditorParameterFrames(t *testing.T) {
 					_ = e.Key("escape")
 					if tag == 4 {
 						for row, line := range e.PopupLines() {
-							if !strings.HasPrefix(line, x.inspectionUTF8(x.word("editor.param.open"))) {
+							if !strings.HasPrefix(line, x.word("editor.param.open")) {
 								continue
 							}
 							r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: row})

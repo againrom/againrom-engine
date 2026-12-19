@@ -60,7 +60,7 @@ func TestMapEditorMessageBoxShowsTextOnceConverted(t *testing.T) {
 					t.Fatalf("no message box: %v %v", ok, s.Rows)
 				}
 				got := strings.Join(lines, " ")
-				want := oneByteHost(c.want(e))
+				want := c.want(e)
 				if got != want || strings.Contains(got, "?") && !strings.Contains(want, "?") {
 					t.Fatalf("the box shows %q, want %q", got, want)
 				}

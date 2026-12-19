@@ -150,7 +150,7 @@ func TestModWindowMissionsPageShowsEveryMapCaptionWhole(t *testing.T) {
 					ModMapAction{Label: "9.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.guest"), 31, 20)})
 				s0, _, _ := e.modSpec()
 				stem, tail := "", ": "+fmt.Sprintf(e.plainWord("editor.mod.map.byname"), 20)
-				for e.bodyFont().Advance(e.editorHostText(stem+tail)) <= s0.Width/2-52 {
+				for e.bodyFont().Advance((stem + tail)) <= s0.Width/2-52 {
 					stem += "m"
 				}
 				p.actions = append(p.actions, ModMapAction{Label: stem + tail})
@@ -173,10 +173,10 @@ func TestModWindowMissionsPageShowsEveryMapCaptionWhole(t *testing.T) {
 					for _, a := range p.actions {
 						found := false
 						for _, r := range s.Rows {
-							found = found || r.Label == e.editorHostText(a.Label)
+							found = found || r.Label == a.Label
 						}
 						for _, rr := range l.Rows {
-							if s.Rows[rr.Index].Label == e.editorHostText(a.Label) && e.bodyFont().Advance(s.Rows[rr.Index].Label) > rr.Label.Dx() {
+							if s.Rows[rr.Index].Label == a.Label && e.bodyFont().Advance(s.Rows[rr.Index].Label) > rr.Label.Dx() {
 								t.Errorf("caption %q is wider than its room %v", a.Label, rr.Label)
 							}
 						}

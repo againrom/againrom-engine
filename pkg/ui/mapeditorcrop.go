@@ -226,7 +226,7 @@ func (e *MapEditor) pictureCropSpec() popupSpec {
 	sheet := p.shown()
 	b := p.req.Picture.Bounds()
 	c := &popupCanvas{Picture: sheet, Sheet: sheet.Bounds().Size(), Height: sheet.Bounds().Dy()}
-	q := question{title: fmt.Sprintf(e.word("editor.crop.title"), e.editorHostText(p.req.Name)), help: e.word("editor.crop.help"),
+	q := question{title: fmt.Sprintf(e.word("editor.crop.title"), p.req.Name), help: e.word("editor.crop.help"),
 		canvas: c, state: true,
 		notes:   []string{fmt.Sprintf(e.word("editor.crop.note"), b.Dx(), b.Dy(), p.req.Want.X, p.req.Want.Y)},
 		buttons: []string{e.word("editor.crop.save"), e.word("editor.button.cancel")}}

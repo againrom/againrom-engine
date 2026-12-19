@@ -66,7 +66,7 @@ func TestScriptsPopupButtonsFitTheirCaptions(t *testing.T) {
 		e.Layout(1920, 1080)
 		closeMapPanel(t, e)
 		book := words.For(x.archives.Base.Profile.Language)
-		w := func(id string, a ...any) string { return x.inspectionUTF8(fmt.Sprintf(book.Text(id), a...)) }
+		w := func(id string, a ...any) string { return fmt.Sprintf(book.Text(id), a...) }
 		check := func(what string, want []string) {
 			t.Helper()
 			buttons := e.PopupButtons()
@@ -84,7 +84,7 @@ func TestScriptsPopupButtonsFitTheirCaptions(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s %s: button %q has no rectangle", c.name, what, w(id))
 				}
-				if adv := x.font.Advance(w(id)); adv > r.Dx() {
+				if adv := x.font.Advance(x.inspectionUTF8(w(id))); adv > r.Dx() {
 					t.Errorf("%s %s: %q is %d px wide in a %d px button", c.name, what, w(id), adv, r.Dx())
 				}
 				if !r.In(popup) {

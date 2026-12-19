@@ -382,7 +382,7 @@ func (e *MapEditor) addPicked(p, cell image.Point) {
 	}
 	ch, err := e.commandAddRecord(record)
 	if err != nil {
-		r.note = e.editorHostText(err.Error())
+		r.note = err.Error()
 		e.armPick(pickPlace)
 		return
 	}

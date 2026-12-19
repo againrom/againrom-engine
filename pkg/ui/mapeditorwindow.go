@@ -59,8 +59,8 @@ type editorChrome struct {
 	formAgreed bool
 	// dropSel is the drop zone, plus one, the drop tool has selected.
 	dropSel                int
-	body                   *text.Font
-	cardFont               *text.Font
+	body                   *editorFace
+	cardFont               *editorFace
 	book                   words.Book
 	hasBook                bool
 	commandWords           [8]string
@@ -146,16 +146,18 @@ type editorView struct {
 
 // SetBodyFont sets the plain font of rows, labels, values and report text.
 // Titles, the top bar and headings keep the editor's first font.
-func (e *MapEditor) SetBodyFont(f *text.Font) { e.body = f }
+func (e *MapEditor) SetBodyFont(f *text.Font) {
+	e.body = e.face(f)
+}
 
-func (e *MapEditor) SetCardFont(f *text.Font) { e.cardFont = f }
+func (e *MapEditor) SetCardFont(f *text.Font) { e.cardFont = e.face(f) }
 
 // SetWords sets the word table the editor's own words are read from.
 func (e *MapEditor) SetWords(b words.Book) { e.book, e.hasBook = b, true }
 
 func (e *MapEditor) SetCommandWords(w [8]string) { e.commandWords = w }
 
-func (e *MapEditor) bodyFont() *text.Font {
+func (e *MapEditor) bodyFont() *editorFace {
 	if e.body != nil {
 		return e.body
 	}
@@ -165,7 +167,7 @@ func (e *MapEditor) bodyFont() *text.Font {
 // word is the editor's word of id in the editor's language, in the font's
 // encoding.
 func (e *MapEditor) word(id string) string {
-	return e.editorHostText(e.plainWord(id))
+	return e.plainWord(id)
 }
 
 // plainWord is the editor's word of id as UTF-8 text, for text the map keeps.
@@ -193,7 +195,7 @@ func (e *MapEditor) barHeight() int {
 
 type barRectsKey struct {
 	window     image.Point
-	font, body *text.Font
+	font, body *editorFace
 	book       words.Book
 	hasBook    bool
 	tabs       bool
@@ -864,9 +866,9 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 			// A map of several roles gives each role after the first its own line.
 			for k, part := range choiceLines(list, n) {
 				if k == 0 {
-					rows, maps = append(rows, PickerRow{Text: "  " + e.editorHostText(part), Choosable: true}), append(maps, -(n+2))
+					rows, maps = append(rows, PickerRow{Text: "  " + part, Choosable: true}), append(maps, -(n+2))
 				} else {
-					rows, maps = append(rows, PickerRow{Text: "      " + e.editorHostText(part)}), append(maps, -1)
+					rows, maps = append(rows, PickerRow{Text: "      " + part}), append(maps, -1)
 				}
 			}
 		}
@@ -893,7 +895,7 @@ func (e *MapEditor) catalogRows() ([]PickerRow, []int) {
 	if mods := e.openMods(); len(mods) > 0 {
 		rows, maps = append(rows, PickerRow{Text: e.word("editor.picker.mods")}), append(maps, -1)
 		for n, m := range mods {
-			rows, maps = append(rows, PickerRow{Text: "  " + e.editorHostText(m.Label), Choosable: true}), append(maps, catalogModTarget(n))
+			rows, maps = append(rows, PickerRow{Text: "  " + m.Label, Choosable: true}), append(maps, catalogModTarget(n))
 		}
 	}
 	return rows, maps
@@ -941,7 +943,7 @@ func (e *MapEditor) listRows(kind string) ([]PickerRow, int) {
 		for n, id := range e.rows() {
 			text := e.recordSummary(id)
 			if v, ok := e.scriptViewOf(id); ok && v.trigger != nil {
-				text = fmt.Sprintf(e.word("editor.trigger.title"), v.index+1) + "  " + e.editorHostText(v.trigger.Name)
+				text = fmt.Sprintf(e.word("editor.trigger.title"), v.index+1) + "  " + v.trigger.Name
 			}
 			rows = append(rows, PickerRow{Text: text, Choosable: true})
 			if id == e.selected {
@@ -1251,7 +1253,7 @@ func (e *MapEditor) findingNotes(width int) []string {
 	if !ok || f.Rule == keyListRule || f.Text == "" {
 		return nil
 	}
-	lines := editorTextLines(e.bodyFont(), e.editorHostText(f.Text), width)
+	lines := editorTextLines(e.bodyFont(), f.Text, width)
 	if len(lines) > 5 {
 		lines = append(lines[:4], e.continuedLine(lines[4], width))
 	}
@@ -1747,7 +1749,7 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		sc.flag("asking")
 	}
 	if e.message != "" {
-		for _, line := range editorTextLines(e.bodyFont(), e.editorHostText(e.message), text) {
+		for _, line := range editorTextLines(e.bodyFont(), e.message, text) {
 			sc.Lists["lines"] = append(sc.Lists["lines"], popupScope{Values: map[string]string{"line": line}})
 		}
 		if e.message == e.messageKept {
@@ -1766,7 +1768,7 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		// fold whole into the title's (?) help and take the kept line with
 		// it. The body keeps the first five lines, a continued sixth and the
 		// kept line; the help keeps the whole text.
-		lines := editorTextLines(e.bodyFont(), e.editorHostText(e.message), text)
+		lines := editorTextLines(e.bodyFont(), e.message, text)
 		if len(lines) > 6 {
 			more := lines[5] + textfit.Mark
 			if f := e.bodyFont(); f != nil {
@@ -1903,7 +1905,7 @@ func (e *MapEditor) drawPlacedWindow(pic *image.RGBA, s popupSpec, l popupLayout
 
 // noteDropdown notes the open list of drop-down d, laid out in f, as the
 // frame drawDropdown draws around it.
-func (e *MapEditor) noteDropdown(d dropdown, f *text.Font) {
+func (e *MapEditor) noteDropdown(d dropdown, f *editorFace) {
 	if d.Open && d.List != nil {
 		e.noteWindow(d.listFrame(f))
 	}
@@ -1971,7 +1973,7 @@ func figureHeight(s popupSpec, l popupLayout, figure image.Point) int {
 // drawFigure is the person window's figure: doll at the game's size figure
 // at the right of its room in window s laid out as l, or missing written
 // there without a doll. The window was sized to hold it.
-func drawFigure(pic *image.RGBA, s popupSpec, l popupLayout, doll *image.RGBA, figure image.Point, body *text.Font, missing string) {
+func drawFigure(pic *image.RGBA, s popupSpec, l popupLayout, doll *image.RGBA, figure image.Point, body *editorFace, missing string) {
 	whole := figureRoom(s, l, figure)
 	box := whole.Intersect(pic.Bounds())
 	if bandLines(specWindow(s)) > 0 {
@@ -2018,8 +2020,8 @@ func (e *MapEditor) statusSpec() popupSpec {
 	return statusStripSpec(e.statusRect(), e.statusText(), e.helpLines())
 }
 
-func statusRowText(f *text.Font, full string, r image.Rectangle) string {
-	return (textfit.Spec{Measure: editorMeasure(f), Unit: textfit.Byte}).Fit(full, r.Dx()-popupTextInset)
+func statusRowText(f *editorFace, full string, r image.Rectangle) string {
+	return (textfit.Spec{Measure: editorMeasure(f), Unit: textfit.Rune}).Fit(full, r.Dx()-popupTextInset)
 }
 
 func (e *MapEditor) StatusFit() (line string, width, whole, limit int) {
@@ -2060,12 +2062,12 @@ func (e *MapEditor) statusParts(note string) []string {
 		if e.Dirty() {
 			mark = "* "
 		}
-		parts = append(parts, mark+e.editorHostText(e.doc.Source))
+		parts = append(parts, mark+e.doc.Source)
 		if line := e.saveNoticeLine(); line != "" {
 			parts = append(parts, line)
 		}
 		if e.saveNote != "" && e.saveNoteFor == e.doc.Source {
-			parts = append(parts, e.editorHostText(e.saveNote))
+			parts = append(parts, e.saveNote)
 		}
 		if e.doc.AgainromOnly {
 			parts = append(parts, e.word("editor.againrom.map"))

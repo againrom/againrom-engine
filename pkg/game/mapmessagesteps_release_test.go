@@ -76,7 +76,7 @@ func TestReleaseTriggerMessageEditsAndUndo(t *testing.T) {
 	page := s.freeMessage(&editorWorkspaceState{Pages: pages})
 	configure(t, e, key)
 	messageField(t, e, e.DialogChoiceField())
-	newDialog := x.inspectionUTF8(x.word("editor.message.newdialog"))
+	newDialog := x.word("editor.message.newdialog")
 	messageChoiceClick(t, e, newDialog)
 	if !strings.Contains(trigLines(e), newDialog) {
 		t.Fatal("the dialog choice did not start a new dialog", e.PopupLines())

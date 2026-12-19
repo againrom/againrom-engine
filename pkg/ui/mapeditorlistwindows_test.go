@@ -184,7 +184,7 @@ func TestWindowedReportKeepsTitleAndShowsOutcomeWithTotals(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			host := &askingEdits{reportModEdits: reportModEdits{reportEdits{rows: reportRows, dirty: true}}}
 			e := reportEditor(t, host)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetWords(words.For(lang))
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.Layout(listWindowScreen.X, listWindowScreen.Y)
@@ -226,12 +226,12 @@ func TestEditorKeysFitTheFullSaveLineAndShareTheRowTip(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			target := strings.TrimSpace(strings.Repeat("long-mod-name ", 16))
 			e := modSaveEditor(t, &modSaveEdits{target: target})
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetWords(words.For(lang))
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.Layout(listWindowScreen.X, listWindowScreen.Y)
 			_ = e.Key("help")
-			want := e.editorHostText(fmt.Sprintf(e.plainWord("editor.keys.modsave"), target))
+			want := fmt.Sprintf(e.plainWord("editor.keys.modsave"), target)
 			s := mustListSpec(t, e)
 			last := s.List.Len() - 1
 			if got := s.List.Rows()[last].Text; got != want {
@@ -302,7 +302,7 @@ func TestScenarioRowOpensRecordAboveItsList(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e := scriptsListEditor(t)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.SetWords(words.For(lang))
 			e.SetHostTextEncoder(mockupHostEncoder(e.font))
 			e.Layout(listWindowScreen.X, listWindowScreen.Y)
@@ -329,7 +329,7 @@ func TestFloatingReportRowOpensRecordAboveItsList(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			for _, grow := range []image.Point{{}, {300, 200}} {
 				e := reportEditor(t, &reportEdits{rows: reportRows})
-				e.font = wordsFont(lang)
+				e.font = e.face(wordsFont(lang))
 				e.SetWords(words.For(lang))
 				e.SetHostTextEncoder(mockupHostEncoder(e.font))
 				e.Layout(listWindowScreen.X, listWindowScreen.Y)

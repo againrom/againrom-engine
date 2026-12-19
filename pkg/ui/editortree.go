@@ -3,8 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-
-	"againrom/pkg/render/text"
 )
 
 // An editor window is a tree of elements. The root is the window; its
@@ -94,7 +92,7 @@ type uiBody struct {
 // a band under the rows that scroll with them.
 type uiCard struct {
 	Subject   *PanelSubject
-	Font      *text.Font
+	Font      *editorFace
 	Aside     int
 	Scale     int
 	Below     bool

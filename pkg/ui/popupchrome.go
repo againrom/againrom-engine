@@ -21,7 +21,7 @@ func (c *mockupChrome) layoutChromeExtras(sample chromePreview) {
 	if len(sample.Status) > 0 {
 		parts := make([]string, len(sample.Status))
 		for i, part := range sample.Status {
-			parts[i] = e.editorHostText(part)
+			parts[i] = part
 		}
 		c.statusSpec = statusStripSpec(e.statusRect(), statusSummary(parts), e.helpLines())
 		c.status = layoutPopup(c.statusSpec, e.font, c.body)
@@ -35,7 +35,7 @@ func (c *mockupChrome) layoutChromeExtras(sample chromePreview) {
 	}
 	var rows []popupRow
 	for i, label := range sample.Players[:min(len(sample.Players), len(editorPlayerTints))] {
-		rows = append(rows, playerSwatchRow(i, sample.FocusPlayer, e.editorHostText(label)))
+		rows = append(rows, playerSwatchRow(i, sample.FocusPlayer, label))
 	}
 	if len(rows) > 0 {
 		c.legendSpec = playerLegendSpec(e.mapArea(), rows, editorMeasure(c.body), 0)
@@ -44,7 +44,7 @@ func (c *mockupChrome) layoutChromeExtras(sample chromePreview) {
 	if len(sample.Hits) > 0 && sample.Query != nil {
 		rows := make([]PickerRow, 0, len(sample.Hits))
 		for _, hit := range sample.Hits {
-			label := searchItemLabel(hit.Category, e.editorHostText(hit.Name), e.word)
+			label := searchItemLabel(hit.Category, hit.Name, e.word)
 			rows = append(rows, menuPickerRow(menuItem{key: searchKey, label: label}))
 		}
 		list := NewPicker(rows)

@@ -11,7 +11,7 @@ func TestMapTabUsesNaturalWidthWhenBothFit(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			e, _, _ := menuEditor(t, lang)
-			e.font = wordsFont(lang)
+			e.font = e.face(wordsFont(lang))
 			e.doc.Name = strings.Repeat("A", 106)
 			e.openMaps = []*openMap{{doc: e.doc}, {doc: &InspectionDocument{Name: "Gate"}}}
 			run := e.mapTabsRect().Inset(mapTabPad)

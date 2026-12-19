@@ -2,8 +2,6 @@ package ui
 
 import (
 	"image"
-
-	"againrom/pkg/render/text"
 )
 
 // headColumnGap is the gap between two controls of a matrix row's head
@@ -16,7 +14,7 @@ const headColumnGap = 4
 // control's natural width, so every caption and value shows whole and the
 // columns line up from row to row; the grid's head column takes their sum.
 // It writes each such row's Place and the grid's HeadW.
-func placeHeadColumn(g *popupGrid, rows []popupRow, cols []int, body *text.Font) {
+func placeHeadColumn(g *popupGrid, rows []popupRow, cols []int, body *editorFace) {
 	widths := map[int]int{}
 	n := 0
 	for i, r := range rows {
@@ -43,7 +41,7 @@ func placeHeadColumn(g *popupGrid, rows []popupRow, cols []int, body *text.Font)
 
 // headControlWidth is a head column control's natural width: what its
 // caption or value needs inside the room the painter gives it.
-func headControlWidth(r popupRow, body *text.Font, side int) int {
+func headControlWidth(r popupRow, body *editorFace, side int) int {
 	advance := func(s string) int {
 		if body == nil {
 			return 8 * len(s)

@@ -278,6 +278,7 @@ func TestThePartyWindowShowsALongNameWhole(t *testing.T) {
 				}
 				return string(b)
 			}
+			body = e.face(body)
 			e.body = body
 			for _, size := range []image.Point{{640, 480}, {1280, 960}} {
 				e.Layout(size.X, size.Y)
