@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] On the Russian install the map editor's Maps window shows map names whole again; since 0.174.53 some letters of a name were drawn as «?».
 - [BASE] A mistake in a mod's missions, towns, items or pack files is now refused in Russian words in the mod window, the editor report and the mod load message, naming the file, line and key, instead of an English error (about 140 refusals of the mission, town and item readers).
 - [BASE] The town of an offer row on the mod window is now picked from one list of towns (the game's and the mod's own) on every page: a shop, school or inn row on the Hand-out page and an inn row on the Towns page no longer take a typed number; a tavern row still shows its default town when none is set.
 - [ROM2] The trigger wizard on a second-game map now offers the common checks as ready rows worded as on a first-game map: units in a group, units a player has (living or unconscious), a unit inside an area, a unit's health, and a unit dead or alive; the rest of the second game's checks and actions already had rows.

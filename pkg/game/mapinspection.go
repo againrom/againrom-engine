@@ -188,7 +188,7 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		if e.FromArchive {
 			key = ui.MapSourceKey(ui.SourceScenario, e.Source)
 		}
-		rows = append(rows, ui.EditorMap{Key: key, Label: x.inspectionUTF8(e.Text()), Multiplayer: !e.FromArchive})
+		rows = append(rows, ui.EditorMap{Key: key, Label: e.Text(), Multiplayer: !e.FromArchive})
 	}
 	e := ui.NewMapEditor(x.font, rows, x.Open)
 	e.SetModHost(x.modHost)
