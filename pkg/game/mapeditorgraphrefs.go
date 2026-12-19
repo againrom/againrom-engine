@@ -244,7 +244,7 @@ func (s *mapInspectionEdits) dialogueVoiceUsed(w *editorWorkspaceState, voice st
 	}
 	for held, b := range w.Project.Files {
 		low := namefold.ModTree(held)
-		if mod.IsDialogueFile(low) && uses(held, b) {
+		if (mod.IsDialogueFile(low) || (strings.HasPrefix(low, mod.ModDialogs+"/") && strings.HasSuffix(low, ".toml"))) && uses(held, b) {
 			return true
 		}
 	}
@@ -257,8 +257,11 @@ func (s *mapInspectionEdits) dialogueVoiceUsed(w *editorWorkspaceState, voice st
 }
 
 // heldVoiceFile is the project's file of the mod that holds the install
-// path voice under files/, by its path in the mod.
+// path voice under files/, by its path in the mod: the one in the common
+// folder, else the only one. A copy held in a language folder beside a common
+// one is another file of the mod and stays.
 func (s *mapInspectionEdits) heldVoiceFile(d *editorModDocument, voice string) (string, bool) {
+	var found []string
 	for rel, b := range d.Files {
 		if b == nil || !strings.HasPrefix(namefold.ModTree(rel), mod.FilesDir+"/") {
 			continue
@@ -267,9 +270,15 @@ func (s *mapInspectionEdits) heldVoiceFile(d *editorModDocument, voice string) (
 		if !ok {
 			continue
 		}
-		if _, address, two := strings.Cut(rest, "/"); two && mod.FoldAddress(address) == mod.FoldAddress(voice) {
-			return rel, true
+		if folder, address, two := strings.Cut(rest, "/"); two && mod.FoldAddress(address) == mod.FoldAddress(voice) {
+			if folder == mod.CommonFiles {
+				return rel, true
+			}
+			found = append(found, rel)
 		}
+	}
+	if len(found) == 1 {
+		return found[0], true
 	}
 	return "", false
 }
