@@ -2855,7 +2855,7 @@ layer 0.
 | `any` | bank slots of which at least one must hold a value other than 0 |
 | `off` | `true` switches the row off and stands alone in its table |
 
-In the editor, the Towns page edits inn rows and their talk text. The Campaign graph groups offers by town.
+In the editor, the Towns page edits inn rows (character, town, stage, conditions) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
 Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
 A list a table sets replaces the row's list. The talk speaks the section

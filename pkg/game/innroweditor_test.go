@@ -210,3 +210,53 @@ func TestInnGraphDistinguishesTopics(t *testing.T) {
 		}
 	}
 }
+
+// A second-game inn talk authored on the Towns page (character, stage and
+// the text of each language) saves, reloads, and the second game's inn lists
+// it and plays its text in the play language.
+func TestSecondGameInnTalkAuthoredOnTheTownsPagePlaysInTheInn(t *testing.T) {
+	root := t.TempDir()
+	writeInnMod(t, root, "inn", "# Inn rows.\n")
+	dir := filepath.Join(root, "inn")
+	// The install holds one language; the modder's own copy of the other
+	// language's town text is what a section of that language is edited in.
+	writeFileAll(t, filepath.Join(dir, "files", "ru", filepath.FromSlash(secondTownText)), []byte("#npc2108talk31\r\n<part=1 npc=2108>\r\nСтарые слова.\r\n"))
+	s := innEditor(t, dir)
+	setTowns(t, s, "add", "4321")
+	key := townsOfferName(town.OfferKey{Table: town.InnTable, NPC: 4321, Topic: 0})
+	setTowns(t, s, key+"talk.en", "Ford words.")
+	setTowns(t, s, key+"talk.ru", "Слова брода.")
+	setTowns(t, s, key+"stages", "30")
+	setTowns(t, s, key+"town", "2")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	again := innEditor(t, dir)
+	if got := townsField(t, again, key+"talk.en").TextValue; got != "Ford words." {
+		t.Fatal(got)
+	}
+	if !strings.Contains(tree(t, dir)["files/ru/"+secondTownText], "Слова брода.") {
+		t.Fatal("the Russian text is not saved")
+	}
+	f, app, screen := secondModFront(t, 4321)
+	res := runTownModsFor(t, "rom2-en", root, "inn")
+	own, err := serveModFiles(f.Archives, res.Files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Archives = own
+	if _, err := f.SetModTowns(res.Towns); err != nil {
+		t.Fatal(err)
+	}
+	f.Town.second = innAt(2, 30, nil)
+	app.SetTown(screen)
+	screen.Choose(0)
+	rows := screen.Rows()
+	if len(rows) != 6 || rows[4].Text != "TALK 4321" {
+		t.Fatal("inn rows", rows)
+	}
+	screen.Choose(4)
+	if body, ok := screen.dialogueBody(); !ok || !strings.Contains(body, "Ford words.") {
+		t.Fatalf("TALK 4321 shows %q", body)
+	}
+}
