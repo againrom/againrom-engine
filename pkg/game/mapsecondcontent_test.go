@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -160,6 +161,100 @@ func TestSecondTestPlayLineNamesTheMissingCompanionList(t *testing.T) {
 	first := openNewHost(t, "new/32x32")
 	if plain := first.testPlayLine("allods.exe", 7); plain != fmt.Sprintf(first.inspector.word("editor.testplay.opened"), "allods.exe", 7) {
 		t.Fatalf("the first game's line is %q", plain)
+	}
+}
+
+// F5 on a second-game map of the installed game offers the heroes the game's
+// new-game screen offers, read from its generator description, and starts the
+// game with the hero the party window chose.
+func TestSecondMapTestPlayOffersTheInstallHeroesAndStartsWithTheChosenOne(t *testing.T) {
+	x := installedInspector(t)
+	if x.installGame() != base.GameROM2 {
+		t.Skip("requires a second-game install")
+	}
+	probe := ""
+	for _, entry := range x.Maps {
+		if entry.Err != nil || !entry.FromArchive {
+			continue
+		}
+		if source := ui.MapSourceKey(ui.SourceScenario, entry.Source); sourceMission(source) > 0 {
+			probe = source
+			break
+		}
+	}
+	if probe == "" {
+		t.Fatal("the install holds no scenario map")
+	}
+	started := &[][]string{}
+	profile := t.TempDir()
+	game := filepath.Join(t.TempDir(), "allods2.exe")
+	if err := os.WriteFile(game, []byte("program"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := x.archives.Root
+	x.SetTestPlay(TestPlayHost{
+		Profile: func() (RuntimeProfile, error) {
+			return ResolveRuntimeProfile(filepath.Join(profile, "saves"), "", "", root)
+		},
+		Game: game,
+		Start: func(program string, args []string) error {
+			*started = append(*started, append([]string{program}, args...))
+			return nil
+		},
+	})
+	l := GeneratorDescription(x.archives.Base.Profile)
+	if l == nil {
+		t.Fatal("the second game's install names no generator")
+	}
+	offered := herokind.Set(0)
+	for _, h := range l.PreCreate.Heroes {
+		offered |= herokind.SetOf(herokind.Of(h.Class != 0, h.Sex != 0))
+	}
+	e := x.Editor()
+	e.Layout(1280, 800)
+	if err := e.Open(probe); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
+	for h := range ui.TestPlayHeroes {
+		cards := s.TestPlayCards(h)
+		if offered.Holds(herokind.Kind(h)) {
+			if len(cards) == 0 || !cards[0].Hero {
+				t.Fatalf("%s: the party window offers %d cards for %s", probe, len(cards), herokind.Kind(h))
+			}
+		} else if cards != nil {
+			t.Fatalf("%s: the party window offers %d cards for %s the install does not start", probe, len(cards), herokind.Kind(h))
+		}
+	}
+	chosen := herokind.Kind(ui.TestPlayHeroes - 1)
+	for !offered.Holds(chosen) && chosen > 0 {
+		chosen--
+	}
+	if err := e.Key("testplay"); err != nil || !e.TestPartyOpen() {
+		t.Fatalf("F5 on %s: %v, party window %t", probe, err, e.TestPartyOpen())
+	}
+	button, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 1})
+	if !ok {
+		t.Fatal("the party window has no hero kind button")
+	}
+	for i := 0; e.TestPartyHero() != chosen.Index(); i++ {
+		if i == ui.TestPlayHeroes {
+			t.Fatalf("the party window never shows %s", chosen)
+		}
+		partyPressAt(e, button)
+	}
+	if err := e.Key("enter"); err != nil || len(*started) != 1 {
+		t.Fatalf("Start with %s: %v, launches %d", chosen, err, len(*started))
+	}
+	args := (*started)[0]
+	if at := slices.Index(args, "-hero"); at < 0 || at+1 >= len(args) || args[at+1] != chosen.Word() {
+		t.Fatalf("launch %q does not start %s", args, chosen)
+	}
+	if at := slices.Index(args, "-mission"); at < 0 || at+1 >= len(args) || args[at+1] != strconv.Itoa(sourceMission(probe)) {
+		t.Fatalf("launch %q does not open mission %d", args, sourceMission(probe))
 	}
 }
 

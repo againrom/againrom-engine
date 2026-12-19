@@ -559,12 +559,34 @@ func heroWords(hero herokind.Kind) (class, sex string) {
 }
 
 // testPlayHeroes are the heroes the open map's test mission plays for: the
-// open package's class and sex, every hero when it names none.
+// open package's class and sex, else the kinds the install's new-game screen
+// offers, read from its generator description.
 func (s *mapInspectionEdits) testPlayHeroes() herokind.Set {
-	if s.workspace == nil || s.testPlayAsDeclared() {
+	if s.workspace != nil && !s.testPlayAsDeclared() {
+		return herokind.Named(s.workspace.Package.Class, s.workspace.Package.Sex)
+	}
+	return s.inspector.newGameHeroes()
+}
+
+// newGameHeroes are the hero kinds the install's new-game screen offers: the
+// pictures of its generator description as the screen chooses them, every hero
+// when the description or the install names none.
+func (x *MapInspector) newGameHeroes() herokind.Set {
+	if x == nil || x.archives == nil {
 		return herokind.Every
 	}
-	return herokind.Named(s.workspace.Package.Class, s.workspace.Package.Sex)
+	l := GeneratorDescription(x.archives.Base.Profile)
+	if l == nil {
+		return herokind.Every
+	}
+	var set herokind.Set
+	for _, h := range l.PreCreate.Heroes {
+		set |= herokind.SetOf(herokind.Of(h.Class != 0, h.Sex != 0))
+	}
+	if set == 0 {
+		return herokind.Every
+	}
+	return set
 }
 
 // testPlayFirstLink is the mission a chosen party's test mission plays
@@ -619,8 +641,9 @@ func (s *mapInspectionEdits) testPlayKind(kind string) string {
 
 // testPlayReplaceNumber is the mission a replacing test row replaces: the map's
 // own number when the install's campaign holds it, else the first mission the
-// install holds that no row of project d names. It refuses only when the
-// install holds no such mission.
+// install holds that no row of project d names. A numbered scenario map the
+// campaign cannot run is refused by checkMissionRoute, the builder the first
+// game's test play uses; it refuses a map with no campaign mission to replace.
 func (x *MapInspector) testPlayReplaceNumber(source string, d *editorModDocument) (int, error) {
 	c, err := x.loadCampaign()
 	if err != nil {
@@ -630,15 +653,20 @@ func (x *MapInspector) testPlayReplaceNumber(source string, d *editorModDocument
 	free := func(n int) bool {
 		return d == nil || !slices.ContainsFunc(d.Missions, func(m mod.Mission) bool { return !m.Off && m.Number == n })
 	}
-	if n := sourceMission(source); slices.Contains(held.Main, n) && free(n) {
-		return n, nil
+	if n := sourceMission(source); n > 0 {
+		if err := x.checkMissionRoute(mod.Mission{Kind: mod.MissionReplace, Number: n}); err != nil {
+			return 0, err
+		}
+		if free(n) {
+			return n, nil
+		}
 	}
 	for _, n := range held.Main {
 		if free(n) {
 			return n, nil
 		}
 	}
-	return 0, wordErr("editor.err.tp.noguest")
+	return 0, wordErr("editor.err.tp.noreplace")
 }
 
 // testPlayRow is the one builder of the test mod's mission row for the open
@@ -859,10 +887,31 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 // TestPlayRefusal is the campaign's refusal of every test play, nil when the
 // install's campaign allows it or no install is open.
 func (s *mapInspectionEdits) TestPlayRefusal() error {
-	if s.inspector.archives == nil {
+	x := s.inspector
+	if x == nil || x.archives == nil {
 		return nil
 	}
-	return filesOf(s.inspector.archives.Game()).testMissionRefusals[s.row().testMission]
+	kind := s.row().testMission
+	if err := filesOf(x.archives.Game()).testMissionRefusals[kind]; err != nil {
+		return err
+	}
+	if !testMissionPlans[kind].replaces {
+		return nil
+	}
+	var d *editorModDocument
+	if s.workspace != nil {
+		d = s.workspace.Project
+		if !s.looseMap() {
+			if !testMissionPlans[s.testPlayKind(s.workspace.Package.Kind)].replaces {
+				return nil
+			}
+			if n := s.workspace.Package.Number; n > 0 {
+				return x.checkMissionRoute(mod.Mission{Kind: mod.MissionReplace, Number: n})
+			}
+		}
+	}
+	_, err := x.testPlayReplaceNumber(s.source, d)
+	return err
 }
 
 // testMissionPlans is, by mission kind, how the test mod finds the mission
@@ -873,17 +922,9 @@ var testMissionPlans = map[string]testMissionPlan{
 		return x.testPlayGuestMission()
 	}},
 	mod.MissionReplace: {replaces: true, find: func(x *MapInspector, source string) (mod.Mission, error) {
-		c, err := x.loadCampaign()
+		number, err := x.testPlayReplaceNumber(source, nil)
 		if err != nil {
 			return mod.Mission{}, err
-		}
-		held := campaignOf(x.installGame()).missionNumbers(c, x.archives.Containers)
-		number := sourceMission(source)
-		if !slices.Contains(held.Main, number) && !slices.Contains(held.Side, number) && !slices.Contains(held.Offered, number) {
-			if len(held.Main) == 0 {
-				return mod.Mission{}, wordErr("editor.err.tp.noguest")
-			}
-			number = held.Main[0]
 		}
 		return mod.Mission{Mod: TestPlayModID, File: mod.MissionsFile, Kind: mod.MissionReplace, Key: "map", Number: number}, nil
 	}},

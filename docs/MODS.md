@@ -4178,10 +4178,13 @@ missing or failed game program is named on the message line.
 
 On the second game F5 opens the same window with the hero card alone: the
 game's character registry holds no companion record, so there are no companion
-cards, and the status line says the game holds no companion list. The test
-mission is a replacing mission carrying the chosen party; the hero kind is
-passed as `-hero`, and campaign problems of the chosen party are warnings, not
-a refusal.
+cards, and the status line says the game holds no companion list. The kind
+button offers the heroes the second game's new-game screen offers, read from
+its generator description. The test mission is a replacing mission carrying
+the chosen party; the hero kind is passed as `-hero`, and campaign problems of
+the chosen party are warnings, not a refusal. F5 refuses a map the campaign
+cannot run: a numbered scenario map whose mission the campaign does not hold
+names that mission, and a map no campaign mission is left to replace says so.
 
 On the first game F5 first opens one window that asks who plays the map. It
 holds six cards in a row: the hero, then the

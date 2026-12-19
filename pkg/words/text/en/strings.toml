@@ -2872,6 +2872,7 @@
 "editor.testplay.nocompanions" = "This game holds no companion list: the party window offers the hero alone."
 "editor.err.noinstall" = "no install is open"
 "editor.err.tp.noguest" = "the campaign has no won mission whose town grants a companion, so no guest mission can be declared"
+"editor.err.tp.noreplace" = "the campaign has no mission the map can replace"
 "editor.err.tp.noprofiledir" = "no player profile directory"
 "editor.err.tp.notrecorded" = "%s is not a recorded test play file"
 "editor.err.tp.overlap" = "%s %s %s %s %s"
