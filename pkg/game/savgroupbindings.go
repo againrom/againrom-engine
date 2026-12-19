@@ -198,10 +198,7 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 			return nil, fmt.Errorf("saved SAV Group member disagrees with actor binding")
 		}
 	}
-	out := *src
-	out.Groups, out.Members = slices.Clone(src.Groups), slices.Clone(src.Members)
-	out.Players = slices.Clone(src.Players)
-	return &out, nil
+	return savedMetaClone(src)
 }
 
 func savedGroupPlayerObjects(src *SnapshotSAVGroupBindings, doc *sav.DocumentData, roots map[uint16]bool) (map[uint32]uint16, error) {

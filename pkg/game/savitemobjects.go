@@ -10,12 +10,23 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/graphcopy"
 	"againrom/pkg/sim"
 )
 
 type SnapshotSAVContainerBinding struct {
 	Owner       sim.SavedObjectOwner
 	Unavailable string
+}
+
+// savedMetaClone is the one copy of a saved-metadata family: validators check
+// the family against its document, then the copy shares nothing with src.
+func savedMetaClone[T any](src *T) (*T, error) {
+	out, ok := graphcopy.Clone(src)
+	if !ok {
+		return nil, errors.New("saved SAV metadata cannot be copied")
+	}
+	return out, nil
 }
 
 type savedFault int
@@ -640,7 +651,7 @@ func savedObjectCoverage(c sim.SavedObjectCoverage) string {
 	return fmt.Sprintf("unknown=%x; %s", uint64(c.Unknown), c.Unsupported)
 }
 
-func cloneSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentData, out *SnapshotSAVObjectBindings) error {
+func checkSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentData) error {
 	if src.Version == 1 {
 		if len(src.Items)+len(src.Effects)+len(src.Spells)+len(src.Containers) != 0 {
 			return fmt.Errorf("legacy SAV object metadata carries new owners")
@@ -656,9 +667,8 @@ func cloneSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentDat
 	}
 	for _, group := range []struct {
 		in    []SnapshotSAVObjectBinding
-		dst   *[]SnapshotSAVObjectBinding
 		class string
-	}{{src.Items, &out.Items, "Item"}, {src.Effects, &out.Effects, savedclass.EffectName}, {src.Spells, &out.Spells, "Spell"}} {
+	}{{src.Items, "Item"}, {src.Effects, savedclass.EffectName}, {src.Spells, "Spell"}} {
 		if len(group.in) > sim.MaxSavedObjects {
 			return fmt.Errorf("saved SAV child metadata exceeds bounds")
 		}
@@ -675,7 +685,6 @@ func cloneSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentDat
 				seenObject[row.ObjectIndex] = true
 			}
 		}
-		*group.dst = slices.Clone(group.in)
 	}
 	if len(src.Containers) > sim.MaxSavedObjects {
 		return fmt.Errorf("saved SAV container metadata exceeds bounds")
@@ -687,6 +696,5 @@ func cloneSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentDat
 		}
 		seenOwner[c.Owner] = true
 	}
-	out.Containers = slices.Clone(src.Containers)
 	return nil
 }

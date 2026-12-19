@@ -81,7 +81,7 @@ func cloneSavedPlayerPurses(src *SnapshotSAVPlayerPurses, doc *sav.DocumentData,
 	if !slices.Equal(src.Players, want) {
 		return nil, fmt.Errorf("saved SAV Player purse coverage differs from exact Player bindings")
 	}
-	return &SnapshotSAVPlayerPurses{Version: 1, Players: slices.Clone(src.Players)}, nil
+	return savedMetaClone(src)
 }
 
 func savedPlayerPurseWorld(state *SnapshotSAVDocument, world *sim.World, compareMoney bool) error {

@@ -218,9 +218,7 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 			}
 		}
 	}
-	next := *src
-	next.Rows = slices.Clone(src.Rows)
-	return &next, nil
+	return savedMetaClone(src)
 }
 
 func remapSavedActorEffects(state *SnapshotSAVDocument, permutation []uint16) error {

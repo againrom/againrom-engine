@@ -369,25 +369,21 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 	if src.Version != 1 || doc == nil || doc.World == nil || len(src.Areas) > 0x7fff || len(src.Unavailable) > 4096 || strings.ContainsRune(src.Unavailable, 0) {
 		return fail()
 	}
-	out := *src
-	out.TokenObjects = slices.Clone(src.TokenObjects)
-	if len(out.TokenObjects) > 65534 {
+	if len(src.TokenObjects) > 65534 {
 		return fail()
 	}
 	tokenSeen := map[uint16]bool{}
-	for _, object := range out.TokenObjects {
+	for _, object := range src.TokenObjects {
 		if int(object) > len(doc.Objects) || object != 0 && tokenSeen[object] {
 			return fail()
 		}
 		tokenSeen[object] = true
 	}
-	out.Areas = slices.Clone(src.Areas)
-	out.SpellNodes = slices.Clone(src.SpellNodes)
-	if len(out.SpellNodes) > 65534 {
+	if len(src.SpellNodes) > 65534 {
 		return fail()
 	}
 	spellSeen := map[uint16]bool{}
-	for _, row := range out.SpellNodes {
+	for _, row := range src.SpellNodes {
 		if int(row.ObjectIndex) > len(doc.Objects) || int(row.PayloadIndex) > len(doc.Objects) || row.ObjectIndex != 0 && spellSeen[row.ObjectIndex] {
 			return fail()
 		}
@@ -395,19 +391,18 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 			spellSeen[row.ObjectIndex] = true
 		}
 	}
-	out.ProjectileIDs = slices.Clone(src.ProjectileIDs)
-	if len(out.ProjectileIDs) > 65535 || len(out.ProjectileIDs) > 0 && !out.Projectiles {
+	if len(src.ProjectileIDs) > 65535 || len(src.ProjectileIDs) > 0 && !src.Projectiles {
 		return fail()
 	}
-	for i, id := range out.ProjectileIDs {
-		if i > 0 && out.ProjectileIDs[i-1] >= id {
+	for i, id := range src.ProjectileIDs {
+		if i > 0 && src.ProjectileIDs[i-1] >= id {
 			return fail()
 		}
 	}
 	incoming := savedDocumentIncoming(doc)
 	seen := map[uint16]bool{}
-	for i, row := range out.Areas {
-		if row.ID == 0 || i > 0 && out.Areas[i-1].ID >= row.ID || int(row.ObjectIndex) > len(doc.Objects) || int(row.ChildIndex) > len(doc.Objects) {
+	for i, row := range src.Areas {
+		if row.ID == 0 || i > 0 && src.Areas[i-1].ID >= row.ID || int(row.ObjectIndex) > len(doc.Objects) || int(row.ChildIndex) > len(doc.Objects) {
 			return fail()
 		}
 		if row.ObjectIndex == 0 {
@@ -416,17 +411,17 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 			}
 			continue
 		}
-		if seen[row.ObjectIndex] || len(out.SpellNodes) == 0 && (row.ChildIndex == 0 || seen[row.ChildIndex] || incoming[row.ObjectIndex] != 1 || incoming[row.ChildIndex] != 1) {
+		if seen[row.ObjectIndex] || len(src.SpellNodes) == 0 && (row.ChildIndex == 0 || seen[row.ChildIndex] || incoming[row.ObjectIndex] != 1 || incoming[row.ChildIndex] != 1) {
 			return fail()
 		}
 		seen[row.ObjectIndex], seen[row.ChildIndex] = true, true
 		object := &doc.Objects[row.ObjectIndex-1]
 		refs, ok := savedObjectRefs(object, "AE44")
-		if object.Class != savedclass.AreaEffectName || len(out.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []uint16{row.ChildIndex}) {
+		if object.Class != savedclass.AreaEffectName || len(src.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []uint16{row.ChildIndex}) {
 			return fail()
 		}
 	}
-	return &out, nil
+	return savedMetaClone(src)
 }
 
 func remapSavedWorldEffects(state *SnapshotSAVDocument, permutation []uint16) error {

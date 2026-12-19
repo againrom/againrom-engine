@@ -96,10 +96,13 @@ func cloneSavedObjectBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentD
 			}
 		}
 	}
-	out := &SnapshotSAVObjectBindings{Version: src.Version, Sacks: slices.Clone(src.Sacks), Unavailable: slices.Clone(src.Unavailable)}
+	out, err := savedMetaClone(src)
+	if err != nil {
+		return nil, err
+	}
 	out.Unavailable = append(out.Unavailable, drift...)
 	slices.SortFunc(out.Unavailable, func(a, b SnapshotSAVObjectCoverage) int { return int(a.ObjectIndex) - int(b.ObjectIndex) })
-	if err := cloneSavedItemBindings(src, doc, out); err != nil {
+	if err := checkSavedItemBindings(src, doc); err != nil {
 		return nil, err
 	}
 	return out, nil
