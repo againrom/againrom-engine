@@ -273,7 +273,7 @@ func TestEditorForkCarriesEveryFieldTheLaunchSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	table := *x.table
-	launch, _ := newInstallResources(installInputs{Root: x.archives.Root, Share: readInstallShare(x.archives),
+	launch, _ := newInstallResources(installInputs{Root: x.archives.Root, Share: readInstallShare(x.archives, nil),
 		Defs: &Definitions{Table: &table}, Campaign: c})
 	f, _, err := x.admittedFork(modrt.Result{}, nil)
 	if err != nil || f == nil {

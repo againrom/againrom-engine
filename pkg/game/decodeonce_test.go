@@ -60,7 +60,7 @@ func TestUnitRegistryIsParsedOnce(t *testing.T) {
 	)
 	files := []synth.File{{Path: UnitRegistry[len(graphicsPrefix):], Data: unitsReg}}
 	src := &addressCounter{src: regGraphicsContainers(t, files), reads: map[string]int{}}
-	set, sounds, err := loadUnitRegistry(src)
+	set, sounds, err := loadUnitRegistry(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestUnitRegistryIsParsedOnce(t *testing.T) {
 	if s := sounds[1]; !slices.Equal(s.Slots, []int32{4, 0, 5}) || s.AttackDelay != 7 {
 		t.Fatalf("class 1 sound = %+v", s)
 	}
-	if _, _, err := loadUnitRegistry(nil); err == nil {
+	if _, _, err := loadUnitRegistry(nil, nil); err == nil {
 		t.Fatal("a nil source answered a registry")
 	}
 }

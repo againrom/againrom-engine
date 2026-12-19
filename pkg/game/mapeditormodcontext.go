@@ -114,7 +114,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		return nil, ModDataReport{}, err
 	}
 	defs.Bodies, _ = ReadBodyList(served.Containers)
-	share := readInstallShare(served)
+	share := readInstallShare(served, x.units)
 	// The editor's own unit bundle and font stand in the fork, as it opened them.
 	share.units, share.unitsErr = x.units, nil
 	share.structures, share.structuresErr = base.structures, nil

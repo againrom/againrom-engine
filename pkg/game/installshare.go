@@ -97,16 +97,17 @@ func loadModInstallShare(root string, files mod.FileData, sounds *SoundBank) (*i
 			return nil, err
 		}
 	}
-	return readInstallShare(archives), nil
+	return readInstallShare(archives, nil), nil
 }
 
 // readInstallShare reads the registries and the lazy town art of archives, as
 // they are served now: the launch's and the editor's mod fork's one share.
-func readInstallShare(archives *Archives) *installShare {
+// units is the unit set the caller already holds, nil to decode it.
+func readInstallShare(archives *Archives, units *terrain.UnitSet) *installShare {
 	s := &installShare{archives: archives}
 	s.statics, s.staticsErr = LoadStatics(archives.Containers)
 	s.structures, s.structuresErr = LoadStructures(archives.Containers)
-	s.units, s.unitSounds, s.unitsErr = loadUnitRegistry(archives.Containers)
+	s.units, s.unitSounds, s.unitsErr = loadUnitRegistry(archives.Containers, units)
 	square, src := TownDescription(archives.Base.Profile), archives.artSource()
 	art := newTownArtLoads(square, src)
 	s.townSchool, s.townTavern, s.townSquare = art.school, art.tavern, art.square
