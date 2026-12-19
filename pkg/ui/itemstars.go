@@ -138,16 +138,58 @@ func shiftItemStarPhases(phases []uint32, delta int) {
 	}
 }
 
+// starPhases is the one star phase clock of a grid: a phase per visible
+// slot, kept with the grid position it was last reconciled at, so a scroll
+// moves the phases with the slots (shiftItemStarPhases) and a resize keeps what
+// still fits. The shop's three grids and the mission pack bar each own one.
+type starPhases struct {
+	cells  []uint32
+	at     int
+	synced bool
+}
+
+// sync reconciles the grid to n slots at position at: a grid not yet synced
+// starts clear, a resized one keeps its leading phases, and a moved one
+// shifts. No slots drops the phases.
+func (p *starPhases) sync(n, at int) {
+	switch {
+	case n <= 0:
+		p.cells, p.at, p.synced = nil, at, false
+	case !p.synced:
+		p.restart(n, at)
+	default:
+		if len(p.cells) != n {
+			resized := make([]uint32, n)
+			copy(resized, p.cells)
+			p.cells = resized
+		}
+		shiftItemStarPhases(p.cells, at-p.at)
+		p.at = at
+	}
+}
+
+// restart clears the phases of n slots standing at position at.
+func (p *starPhases) restart(n, at int) {
+	p.cells, p.at, p.synced = make([]uint32, n), at, true
+}
+
+// advance credits one step to each slot whose star shows, but not the omitted
+// slot (the cell a single item was lifted from); omit is -1 for none.
+func (p *starPhases) advance(shows func(i int) bool, omit int) {
+	for i := range p.cells {
+		if i != omit && shows(i) {
+			p.cells[i]++
+		}
+	}
+}
+
 // shopStarState is the paint-owned phase array for the three measured shop
 // grids. It never enters TownScreen or a save. Offsets and producer changes
 // reconcile before a paint; eligible cells advance once after that paint.
 type shopStarState struct {
-	ready                   bool
-	chosen, member          int
-	shelfOffset, packOffset int
-	tableOffset             int
-	shelf                   [shopShelfN]uint32
-	table, pack             [shopStripN]uint32
+	ready              bool
+	chosen, member     int
+	shelf, table, pack starPhases
 }
 
 func (s *shopStarState) reset() { *s = shopStarState{} }
@@ -159,23 +201,19 @@ func (s *shopStarState) prepare(v *ShopScreenView, origin ShopControl, dragging 
 	if !s.ready {
 		s.ready = true
 		s.chosen, s.member = v.Chosen, v.Member
-		s.shelfOffset, s.packOffset, s.tableOffset = v.ShelfOffset, v.PackOffset, v.TableOffset
 	}
-	shiftItemStarPhases(s.table[:], v.TableOffset-s.tableOffset)
-	s.tableOffset = v.TableOffset
+	s.table.sync(shopStripN, v.TableOffset)
 	if s.chosen != v.Chosen {
-		s.shelf = [shopShelfN]uint32{}
-		s.chosen, s.shelfOffset = v.Chosen, v.ShelfOffset
+		s.shelf.restart(shopShelfN, v.ShelfOffset)
+		s.chosen = v.Chosen
 	} else {
-		shiftItemStarPhases(s.shelf[:], v.ShelfOffset-s.shelfOffset)
-		s.shelfOffset = v.ShelfOffset
+		s.shelf.sync(shopShelfN, v.ShelfOffset)
 	}
 	if s.member != v.Member {
-		s.pack = [shopStripN]uint32{}
-		s.member, s.packOffset = v.Member, v.PackOffset
+		s.pack.restart(shopStripN, v.PackOffset)
+		s.member = v.Member
 	} else {
-		shiftItemStarPhases(s.pack[:], v.PackOffset-s.packOffset)
-		s.packOffset = v.PackOffset
+		s.pack.sync(shopStripN, v.PackOffset)
 	}
 	s.copyPhases(v)
 	if dragging {
@@ -185,11 +223,11 @@ func (s *shopStarState) prepare(v *ShopScreenView, origin ShopControl, dragging 
 
 func (s *shopStarState) copyPhases(v *ShopScreenView) {
 	for i := range v.Shelf {
-		v.Shelf[i].StarPhase = s.shelf[i]
+		v.Shelf[i].StarPhase = s.shelf.cells[i]
 	}
 	for i := range v.Table {
-		v.Table[i].StarPhase = s.table[i]
-		v.Pack[i].StarPhase = s.pack[i]
+		v.Table[i].StarPhase = s.table.cells[i]
+		v.Pack[i].StarPhase = s.pack.cells[i]
 	}
 }
 
@@ -225,22 +263,37 @@ func (s *shopStarState) advance(v *ShopScreenView) {
 	if s == nil || !s.ready || v == nil {
 		return
 	}
-	for i := range v.Shelf {
-		if v.Shelf[i].Star && v.Shelf[i].Icon != nil {
-			s.shelf[i]++
-		}
+	shows := func(cells []ShopCell) func(int) bool {
+		return func(i int) bool { return cells[i].Star && cells[i].Icon != nil }
 	}
+	s.shelf.advance(shows(v.Shelf[:]), -1)
 	if !v.bookOpen() {
-		for i := range v.Table {
-			if v.Table[i].Star && v.Table[i].Icon != nil {
-				s.table[i]++
-			}
-		}
+		s.table.advance(shows(v.Table[:]), -1)
 	}
-	for i := range v.Pack {
-		if v.Pack[i].Star && v.Pack[i].Icon != nil {
-			s.pack[i]++
-		}
-	}
+	s.pack.advance(shows(v.Pack[:]), -1)
 	s.copyPhases(v)
+}
+
+// itemCellLayers is one item cell as the shop's grids and the mission pack bar
+// build it: the layers, each a painter or nil for none. paintItemCell is the
+// one order they go down in, so the cell's layering is stated once. The shop
+// lays the trail before the quantity; the mission pack bar after it, which
+// TrailLast says.
+type itemCellLayers struct {
+	Back, Picture, Label, Mark, Trail, Quantity, Plaque func()
+	TrailLast                                           bool
+}
+
+// paintItemCell runs the layers: back, picture, label, mark, then trail and
+// quantity in the cell's order, then the plaque.
+func paintItemCell(l itemCellLayers) {
+	order := []func(){l.Back, l.Picture, l.Label, l.Mark, l.Trail, l.Quantity, l.Plaque}
+	if l.TrailLast {
+		order[4], order[5] = l.Quantity, l.Trail
+	}
+	for _, paint := range order {
+		if paint != nil {
+			paint()
+		}
+	}
 }

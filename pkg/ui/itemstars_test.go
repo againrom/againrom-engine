@@ -137,22 +137,22 @@ func TestViewerMissionStarClockMovesOnlyOnTheTickSeam(t *testing.T) {
 	if _, _, ok := v.packBarPresent(); !ok {
 		t.Fatal("setup: eligible inventory has no pack bar")
 	}
-	if got := append([]uint32(nil), v.packStarPhases...); len(got) == 0 || got[0] != 0 {
+	if got := append([]uint32(nil), v.packStars.cells...); len(got) == 0 || got[0] != 0 {
 		t.Fatalf("initial phases = %v, want visible slot zero at phase 0", got)
 	}
-	if _, _, ok := v.packBarPresent(); !ok || v.packStarPhases[0] != 0 {
-		t.Fatalf("second paint moved phase to %v; a repaint is not mission message 0x401", v.packStarPhases)
+	if _, _, ok := v.packBarPresent(); !ok || v.packStars.cells[0] != 0 {
+		t.Fatalf("second paint moved phase to %v; a repaint is not mission message 0x401", v.packStars.cells)
 	}
 
 	v.AdvanceInventoryStars()
-	if got := v.packStarPhases[0]; got != 1 {
+	if got := v.packStars.cells[0]; got != 1 {
 		t.Fatalf("one actual tick-seam advance = %d, want 1", got)
 	}
-	if _, _, ok := v.packBarPresent(); !ok || v.packStarPhases[0] != 1 {
-		t.Fatalf("paint after one tick moved phase to %v, want it held at 1", v.packStarPhases)
+	if _, _, ok := v.packBarPresent(); !ok || v.packStars.cells[0] != 1 {
+		t.Fatalf("paint after one tick moved phase to %v, want it held at 1", v.packStars.cells)
 	}
 	v.AdvanceInventoryStars()
-	if got := v.packStarPhases[0]; got != 2 {
+	if got := v.packStars.cells[0]; got != 2 {
 		t.Fatalf("second actual tick-seam advance = %d, want 2", got)
 	}
 }
@@ -241,7 +241,7 @@ func TestAppShopCompositionAdvancesBeforeEachPaint(t *testing.T) {
 	if got := second.RGBAAt(target.X, target.Y); got != (color.RGBA{R: 68, G: 8, B: 72, A: 0xff}) {
 		t.Fatalf("second paint pixel %v = %+v, want independently blended q=2 point", target, got)
 	}
-	if got := a.shopStars.table[0]; got != 2 {
+	if got := a.shopStars.table.cells[0]; got != 2 {
 		t.Fatalf("two successful App paints stored phase %d, want 2", got)
 	}
 }

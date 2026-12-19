@@ -263,7 +263,7 @@ type Chargen struct {
 	setup        ChargenSetup
 	name         string
 	lastPressed  int // the picture the last hero press chose (TEXT-074)
-	caret        nameCaret
+	caret        caretBlink
 	choiceIndex  []int // current option index, one per Choices row
 	statValue    []int // current value, one per Stats row
 	focus        int   // row index into the combined list, choices then stats

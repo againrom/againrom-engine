@@ -947,29 +947,36 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	if !cell.Occupied() {
 		return
 	}
-	if art != nil && int(cell.Back) < len(art.Back) {
-		blit(dst, art.Back[cell.Back], r.Min.X, r.Min.Y)
-	}
-	lightShopCell(dst, r, cell.Selected)
-	if cell.Icon != nil {
-		b := cell.Icon.Bounds()
-		blit(dst, cell.Icon, r.Min.X+(shopCellSize-b.Dx())/2, r.Min.Y+(shopCellSize-b.Dy())/2)
-	}
-	// Shop order is background, base icon, trail, quantity, then the later
+	// Shop order is background, base icon, name, trail, quantity, then the later
 	// price layers (ITEM-STARCOMP-100). The +1 y origin is the measured shop
 	// painter's own placement; drawItemStarTrail applies only the global clip.
+	layers := itemCellLayers{
+		Back: func() {
+			if art != nil && int(cell.Back) < len(art.Back) {
+				blit(dst, art.Back[cell.Back], r.Min.X, r.Min.Y)
+			}
+			lightShopCell(dst, r, cell.Selected)
+		},
+	}
+	if cell.Icon != nil {
+		layers.Picture = func() {
+			b := cell.Icon.Bounds()
+			blit(dst, cell.Icon, r.Min.X+(shopCellSize-b.Dx())/2, r.Min.Y+(shopCellSize-b.Dy())/2)
+		}
+	}
 	if cell.Icon == nil && font != nil {
-		drawShopCellText(dst, font, cell.Text, r)
+		layers.Label = func() { drawShopCellText(dst, font, cell.Text, r) }
 	}
 	if cell.Star && cell.Icon != nil {
-		drawItemStarTrail(dst, image.Pt(r.Min.X, r.Min.Y+1), cell.StarPhase, field)
+		layers.Trail = func() { drawItemStarTrail(dst, image.Pt(r.Min.X, r.Min.Y+1), cell.StarPhase, field) }
 	}
 	if cell.Count > 1 && priceFont != nil {
-		drawShopQuantity(dst, priceFont, int64(cell.Count), r)
+		layers.Quantity = func() { drawShopQuantity(dst, priceFont, int64(cell.Count), r) }
 	}
 	if !cell.Unpriced {
-		drawShopPlaque(dst, art, priceFont, cell, r)
+		layers.Plaque = func() { drawShopPlaque(dst, art, priceFont, cell, r) }
 	}
+	paintItemCell(layers)
 }
 
 // ShopCellSide is the side of one cell in pixels.

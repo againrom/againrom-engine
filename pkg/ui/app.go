@@ -4311,13 +4311,24 @@ func (a *App) drawCursor(screen *ebiten.Image) {
 	if !ok {
 		return
 	}
-	var op ebiten.DrawImageOptions
-	op.Filter = ebiten.FilterNearest
-	op.GeoM.Scale(c.Scale, c.Scale)
-	op.GeoM.Translate(c.X, c.Y)
 	// The cursor is scaled by the same a.place.Scale() as the composite it
 	// is drawn over, so it shares that composite's scaler (owner direction).
-	drawFinalFrame(screen, a.cursorTex.upload(c.Pic), &op, &cursorSharpBuf, a.frameFilter())
+	blitPointer(screen, a.cursorTex.upload(c.Pic), c.X, c.Y, c.Scale, func(dst, img *ebiten.Image, op *ebiten.DrawImageOptions) {
+		drawFinalFrame(dst, img, op, &cursorSharpBuf, a.frameFilter())
+	})
+}
+
+// blitPointer is the one pointer painter: img scaled by scale about its
+// corner and placed at window position (x, y), nearest-filtered, through put.
+// The engine's own cursor on the non-map screens and the mission pointer's
+// three pictures both draw here, so a scale, filter or placement fix lands
+// once.
+func blitPointer(dst, img *ebiten.Image, x, y, scale float64, put func(dst, img *ebiten.Image, op *ebiten.DrawImageOptions)) {
+	var op ebiten.DrawImageOptions
+	op.Filter = ebiten.FilterNearest
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(x, y)
+	put(dst, img, &op)
 }
 
 // drawGameMenuOverMap places the shared menu layer over the mission when the

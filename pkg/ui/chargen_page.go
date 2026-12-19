@@ -655,11 +655,10 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 		}
 		promptAt, nameAt := promptOrigin(l, font, c.setup.PreCreate.Prompt), pre.Name.TextAt.Pt()
 		put(dst, c.setup.PreCreate.Prompt, promptAt.X, promptAt.Y, pre.Name.Prompt.Ink.RGBA())
-		name := c.NameText()
-		if c.CaretVisible() {
-			name += "|"
-		}
-		put(dst, name, nameAt.X, nameAt.Y, pre.Name.Ink.RGBA())
+		field := editField{Rect: dst.Bounds(), Focus: true, Phase: c.CaretVisible(), Look: &editLook{Plain: true, Tail: "|", At: &nameAt}}
+		drawEditField(dst, field, func(at image.Point) {
+			put(dst, field.Shown(c.NameText()), at.X, at.Y, pre.Name.Ink.RGBA())
+		})
 	}
 	c.paintSparkle(dst)
 	composeChargenTip(dst, c, tipState)

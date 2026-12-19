@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/draw"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -198,10 +197,13 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 		return nil, image.Point{}
 	}
 	pic := image.NewRGBA(image.Rect(0, 0, width, v.font.Height()+messageShadow+8))
-	draw.Draw(pic, pic.Bounds(), &image.Uniform{C: color.RGBA{R: 8, G: 8, B: 8, A: 230}}, image.Point{}, draw.Src)
-	caption := "> " + string(line) + "_"
-	v.font.DrawFlat(pic, caption, 4+messageShadow, 4+messageShadow, messageShadowColor)
-	v.font.Draw(pic, caption, 4, 4, messageInkColor(MessageWhite))
+	at := image.Pt(4, 4)
+	field := editField{Rect: pic.Bounds(), Focus: true, Phase: true, Look: &editLook{Plain: true, Fill: true, Ground: color.RGBA{R: 8, G: 8, B: 8, A: 230}, Tail: "_", At: &at}}
+	drawEditField(pic, field, func(at image.Point) {
+		caption := field.Shown("> " + string(line))
+		v.font.DrawFlat(pic, caption, at.X+messageShadow, at.Y+messageShadow, messageShadowColor)
+		v.font.Draw(pic, caption, at.X, at.Y, messageInkColor(MessageWhite))
+	})
 	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
 }
 

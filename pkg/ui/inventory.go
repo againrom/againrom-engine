@@ -461,25 +461,32 @@ func renderPackBarArt(s InventorySubject, scroll, cols int, bar image.Rectangle,
 		}
 		// Paint the ground first, then the base icon in the complete 80x80
 		// rectangle. The previous box.Inset(1) path cut an 80x80 installed
-		// icon down to 78x78.
-		if art == nil {
-			drawInventoryCell(img, box, nil, invCellBorder)
-		} else if pic != nil {
-			blit(img, art.PackItem, box.Min.X, box.Min.Y)
+		// icon down to 78x78. Mission order is base, quantity, trail. The trail
+		// receives the decoded icon origin and the full-width layer carries it
+		// to the final-frame clip.
+		layers := itemCellLayers{
+			TrailLast: true,
+			Back: func() {
+				if art == nil {
+					drawInventoryCell(img, box, nil, invCellBorder)
+				} else if pic != nil {
+					blit(img, art.PackItem, box.Min.X, box.Min.Y)
+				}
+			},
+			Picture: func() { drawInventoryPicture(img, box, pic) },
 		}
-		drawInventoryPicture(img, box, pic)
 		if pic != nil && idx < len(s.PackShortcutMarks) {
-			drawQuickSpellMark(img, f, box, s.PackShortcutMarks[idx])
+			layers.Mark = func() { drawQuickSpellMark(img, f, box, s.PackShortcutMarks[idx]) }
 		}
 		if pic != nil && idx >= 0 && idx < len(s.PackCount) {
-			drawInventoryPackCount(img, box, bar.Dy(), s.PackCount[idx], idx < len(s.PackPurse) && s.PackPurse[idx], f)
+			layers.Quantity = func() {
+				drawInventoryPackCount(img, box, bar.Dy(), s.PackCount[idx], idx < len(s.PackPurse) && s.PackPurse[idx], f)
+			}
 		}
-		// Mission order is base, quantity, trail. The trail receives the
-		// decoded icon origin and the full-width layer carries it to the
-		// final-frame clip.
 		if pic != nil && i < len(phases) && idx >= 0 && idx < len(s.PackStars) && s.PackStars[idx] {
-			drawItemStarTrail(img, box.Min, phases[i], &itemStarFields[0])
+			layers.Trail = func() { drawItemStarTrail(img, box.Min, phases[i], &itemStarFields[0]) }
 		}
+		paintItemCell(layers)
 	}
 
 	back, fwd := packScrollRects(bar, cols)
@@ -1096,7 +1103,7 @@ func (v *Viewer) packBarPresent() (*image.RGBA, image.Point, bool) {
 		}
 	}
 	v.syncPackStarPhases(scroll, cols)
-	pic := renderPackBarArt(subject, scroll, cols, bar, v.cardFont(), v.packStarPhases, v.packStarOmit(), v.bottomHUDArt)
+	pic := renderPackBarArt(subject, scroll, cols, bar, v.cardFont(), v.packStars.cells, v.packStarOmit(), v.bottomHUDArt)
 	if !eligible {
 		drawPackNoHeroText(pic, packCellRects(bar, cols), bar.Min, v.words.NoHeroSelected, v.cardFont(), v.font, v.bottomHUDArt != nil)
 	}
@@ -1142,36 +1149,17 @@ func (v *Viewer) AdvanceInventoryStars() {
 	scroll := v.packScrollAt(cols)
 	v.syncPackStarPhases(scroll, cols)
 	omit := v.packStarOmit()
-	for i := range v.packStarPhases {
-		idx := scroll + i
-		if idx == omit || idx < 0 || idx >= len(v.invSubject.Pack) || idx >= len(v.invSubject.PackStars) {
-			continue
-		}
-		if v.invSubject.Pack[idx] != nil && v.invSubject.PackStars[idx] {
-			v.packStarPhases[i]++
-		}
+	if omit >= 0 {
+		omit -= scroll
 	}
+	v.packStars.advance(func(i int) bool {
+		idx := scroll + i
+		return idx >= 0 && idx < len(v.invSubject.Pack) && idx < len(v.invSubject.PackStars) &&
+			v.invSubject.Pack[idx] != nil && v.invSubject.PackStars[idx]
+	}, omit)
 }
 
-func (v *Viewer) syncPackStarPhases(scroll, cols int) {
-	if cols <= 0 {
-		v.packStarPhases = nil
-		v.packStarCols, v.packStarScroll = 0, scroll
-		return
-	}
-	if v.packStarCols == 0 {
-		v.packStarPhases = make([]uint32, cols)
-		v.packStarCols, v.packStarScroll = cols, scroll
-		return
-	}
-	if v.packStarCols != cols {
-		resized := make([]uint32, cols)
-		copy(resized, v.packStarPhases)
-		v.packStarPhases, v.packStarCols = resized, cols
-	}
-	shiftItemStarPhases(v.packStarPhases, scroll-v.packStarScroll)
-	v.packStarScroll = scroll
-}
+func (v *Viewer) syncPackStarPhases(scroll, cols int) { v.packStars.sync(cols, scroll) }
 
 func (v *Viewer) packStarOmit() int {
 	if !v.dragActive || v.dragCandKind != dragFromPack || v.dragCandIdx < 0 || v.dragCandIdx >= len(v.invSubject.PackCount) {

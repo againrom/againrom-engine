@@ -999,13 +999,11 @@ type Viewer struct {
 	packScroll  int
 	packScrolls map[uint32]int
 	packImg     *ebiten.Image
-	// packStarPhases belongs to visible grid slots, not item identities
-	// (ITEM-STARPHASE-099). packStarScroll/packStarCols are the last geometry
-	// reconciled by syncPackStarPhases so scrolling can move phases with the
-	// exact asymmetric rule instead of resetting every item.
-	packStarPhases []uint32
-	packStarScroll int
-	packStarCols   int
+	// packStars belongs to visible grid slots, not item identities
+	// (ITEM-STARPHASE-099). It keeps the last geometry reconciled by
+	// syncPackStarPhases so scrolling can move phases with the exact
+	// asymmetric rule instead of resetting every item.
+	packStars starPhases
 
 	// invGrab is whether the gesture currently in progress BEGAN on the open
 	// inventory window (hotfix: the window swallows its own clicks).
@@ -3949,12 +3947,10 @@ func (v *Viewer) drawPointer(dst *ebiten.Image, scale, originX, originY float64)
 		return originX + float64(at.X)*scale, originY + float64(at.Y)*scale
 	}
 	blit := func(img *ebiten.Image, at image.Point, layer string) {
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(scale, scale)
 		x, y := place(at)
-		op.GeoM.Translate(x, y)
-		blitPointerLayer(dst, img, &op, layer)
+		blitPointer(dst, img, x, y, scale, func(dst, img *ebiten.Image, op *ebiten.DrawImageOptions) {
+			blitPointerLayer(dst, img, op, layer)
+		})
 	}
 
 	if pic, at, ok := v.attackPointerPresent(); ok {

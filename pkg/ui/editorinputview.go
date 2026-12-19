@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-	"image/draw"
 	"unicode/utf8"
 
 	"againrom/pkg/render/textfit"
@@ -266,30 +265,39 @@ func drawEditorInput(dst *image.RGBA, f *editorFace, row popupRow, box image.Rec
 		})
 		return
 	}
-	drawFrame(dst, panelFrame(box, ink.Ground, ink.Edge))
-	clip := dst.SubImage(box.Inset(3)).(*image.RGBA)
+	clip := box.Inset(3)
+	panel := panelFrame(box, ink.Ground, ink.Edge)
+	look := &editLook{Plain: true, Panel: &panel, Clip: clip, CaretInk: value}
 	y := box.Min.Y + 4
 	lo, hi := min(v.caret, v.anchor), max(v.caret, v.anchor)
 	runes := []rune(v.text)
+	type line struct {
+		label string
+		y     int
+	}
+	var lines []line
 	for _, span := range spans {
 		label, caret, from, to, _ := v.lineOffsets(span, box, f)
 		if lo != hi && hi > span.to && lo <= span.to {
 			to += 5
 		}
+		var s editSpan
 		if to > from {
-			r := image.Rect(box.Min.X+4+from, y, box.Min.X+4+to, y+fontHeight(f, 15)).Intersect(clip.Bounds())
-			draw.Draw(clip, r, image.NewUniform(editorSelectInk), image.Point{}, draw.Src)
+			s.Sel = image.Rect(box.Min.X+4+from, y, box.Min.X+4+to, y+fontHeight(f, 15))
 		}
-		f.Draw(clip, label, box.Min.X+4, y, value)
 		if row.Focus && v.caret >= span.from && v.caret <= span.lastCaret(runes) {
-			for yy := y; yy < y+fontHeight(f, 15); yy++ {
-				if p := image.Pt(box.Min.X+4+caret, yy); p.In(clip.Bounds()) {
-					clip.SetRGBA(p.X, p.Y, value)
-				}
-			}
+			s.Caret = image.Rect(box.Min.X+4+caret, y, box.Min.X+5+caret, y+fontHeight(f, 15))
 		}
+		look.Spans = append(look.Spans, s)
+		lines = append(lines, line{label, y})
 		y += fontHeight(f, 15)
 	}
+	drawEditField(dst, editField{Rect: box, Look: look}, func(image.Point) {
+		pic := dst.SubImage(clip).(*image.RGBA)
+		for _, l := range lines {
+			f.Draw(pic, l.label, box.Min.X+4, l.y, value)
+		}
+	})
 }
 
 func (v *editorTextView) hit(p image.Point, box image.Rectangle, f *editorFace) int {

@@ -42,11 +42,11 @@ func admissionTrace() string {
 		line("caret", ms, "%v", c.on())
 	}
 
-	var n nameCaret
+	var n caretBlink
 	for i, ms := range admissionClock {
 		n.restart = i == 13
 		n.paint(admissionAt(ms), i != 9, 500*time.Millisecond)
-		line("namecaret", ms, "%v", n.visible())
+		line("namecaret", ms, "%v", n.on())
 	}
 
 	var v voiceMemory
