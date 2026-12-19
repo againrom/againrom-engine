@@ -216,12 +216,24 @@ func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, b
 	return w.applyEffectDeltaMode(i, kind, amount, 0)
 }
 
+// speedModifierPrelude is the signed modifier speed above which an effect
+// dispatch zeroes it (ITEM-EFFSYM-148).
+const speedModifierPrelude = 24
+
 func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
 	if i < 0 || i >= len(w.entities) {
 		return 0, false
 	}
 	if w.entities[i].ActorLoad.Source.Class != 0 {
 		return w.sourceEffectMode(i, kind, amount, mode)
+	}
+	// ITEM-EFFSYM-148 (High): a signed modifier speed above 24 is zeroed
+	// before every dispatch of any kind, and the dispatch ends in a recompute.
+	if e := &w.entities[i]; e.nativeHumanoid() && int16(e.SpeedModifier) > speedModifierPrelude {
+		e.Speed -= e.SpeedModifier
+		e.SpeedModifier = 0
+		e.clearSpeedModifierBasis()
+		e.deriveNativeHumanSpeed()
 	}
 	before := w.entities[i]
 	next, landed, moves := effectLandingMode(w.rules.StatClamp(), before, kind, amount, mode)

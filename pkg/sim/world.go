@@ -232,11 +232,16 @@ type Entity struct {
 	// +0xd8 word). Speed less it is the base the overload penalty acts on
 	// (deriveNativeHumanSpeed). It is zero on every other entity.
 	SpeedModifier int32
-	Transit       uint16
-	TransitTotal  uint16
-	Stride        NativeStride
-	GroupSpeed    uint8
-	Facing        uint8
+	// itemSpeed is the item part of SpeedModifier the last native rearm
+	// stored (DIV-2760); itemSpeedSet says a rearm has stored it. It is a
+	// cache of the loadout, neither hashed nor saved.
+	itemSpeed    int32
+	itemSpeedSet bool
+	Transit      uint16
+	TransitTotal uint16
+	Stride       NativeStride
+	GroupSpeed   uint8
+	Facing       uint8
 	// TurnRemaining is the last call's pre-step estimate. A completed call keeps
 	// one interval until the next actor update. TurnTotal is the message count;
 	// later rate changes affect the server step, not the client message run.

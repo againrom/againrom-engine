@@ -103,14 +103,31 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	}
 	// Reconcile attached magnitudes when the fresh base cannot sustain them.
 	// The raw modifier changes by that history delta, not by a sheet inverse.
+	// A native Human that a rearm has stored before carries its stored
+	// modifier: the new loadout's item part replaces the prior loadout's, and a
+	// modifier a negative sum cleared stays cleared (SAV-1116, MOVE-RATE-053).
+	// Any other actor rebuilds the modifier from items and standing effects.
+	carry := e.nativeHumanoid() && e.itemSpeedSet
 	speed := d.Speed + w.effectDelta(id, EffectSpeed)
+	if carry {
+		speed = d.Speed + e.SpeedModifier - e.itemSpeed
+	}
+	raw := speed
 	if speed < minEffectSpeed {
 		w.redistributeShortfall(id, EffectSpeed, -1, minEffectSpeed-speed)
 		speed = minEffectSpeed
 	}
-	e.Speed, e.SpeedModifier = speed, 0
+	if carry {
+		e.SpeedModifier += d.SpeedModifier - e.itemSpeed + speed - raw
+		e.Speed = speed
+	} else {
+		e.Speed, e.SpeedModifier = speed, 0
+		if e.nativeHumanoid() {
+			e.SpeedModifier = d.SpeedModifier + speed - d.Speed
+		}
+	}
 	if e.nativeHumanoid() {
-		e.SpeedModifier = d.SpeedModifier + speed - d.Speed
+		e.itemSpeed, e.itemSpeedSet = d.SpeedModifier, true
 	}
 	nativeModifierEffectDelta(e, EffectSpeed, w.effectDelta(id, EffectSpeed)-priorSpeed)
 	e.HumanMovement = HumanMovement{}

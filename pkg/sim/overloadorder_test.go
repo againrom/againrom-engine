@@ -205,3 +205,15 @@ func TestClearedModifierClearsTheBasisWord(t *testing.T) {
 		t.Fatalf("cleared modifier word %#04x, live %d; want 0, 0", got, w.entities[i].SpeedModifier)
 	}
 }
+
+// SAV-1116, MOVE-RATE-053: a negative sum clears the stored modifier, and the
+// next rearm adds the change of the item part to that zero. The prior item
+// part is the loadout the earlier rearm stored.
+func TestRearmCarriesTheClearedModifier(t *testing.T) {
+	w, i := overloadHuman(t, 6020)
+	rearmSpeed(t, w, 20, 0)
+	rearmSpeed(t, w, 11, -9) // floor 6 less 9 is negative: the modifier clears
+	assertNativeSpeed(t, w.entities[i], 20, 0, -3, 253)
+	rearmSpeed(t, w, 16, -4) // the item part moves from -9 to -4: 0 + 5
+	assertNativeSpeed(t, w.entities[i], 25, 5, 11, 11)
+}
