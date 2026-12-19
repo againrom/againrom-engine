@@ -11,7 +11,6 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
-	"againrom/pkg/vfs"
 )
 
 // rowList is a table's rows of per-character rows as its one editor moves
@@ -642,7 +641,7 @@ func (s *mapInspectionEdits) itemGearDisplay(code int64) (string, bool) {
 	if raw == "" {
 		return "", false
 	}
-	return vfs.DecodeText([]byte(raw)), true
+	return raw, true
 }
 
 // gearItemListFields are one adjust wear or pack list as the sack picker

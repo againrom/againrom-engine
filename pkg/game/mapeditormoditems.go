@@ -99,7 +99,7 @@ func (x *MapInspector) installItemName(code data.ItemCode) (string, bool) {
 	if name == "" {
 		return "", false
 	}
-	return vfs.DecodeText([]byte(name)), true
+	return name, true
 }
 
 // itemSlotName is the items file's name of the slot numbered no; "" for a
