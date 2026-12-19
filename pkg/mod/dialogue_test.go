@@ -118,6 +118,11 @@ func TestMissionReadsTheDialogueFilesBesideItsMap(t *testing.T) {
 	if !(MissionPlace{Map: "maps/town.almx"}).Companion("maps/town.dialogs/elder.toml") || !IsMissionFile("maps/town.dialogs/elder.toml") {
 		t.Error("the dialogue file is not one of the map's files")
 	}
+	m, dir = dialogueMission(t, map[string]string{"maps/town.almx": "map", "maps/town.dialogs/elder.toml": string(fixture)})
+	m.Kind, m.Class = MissionReplace, "fighter"
+	if err := m.ReadFiles(dir); err == nil || !strings.Contains(err.Error(), "carries pages or dialogues") {
+		t.Errorf("a replacing mission for one class kept its dialogues: %v", err)
+	}
 	m, dir = dialogueMission(t, map[string]string{"maps/town.almx": "map"})
 	if err := m.ReadFiles(dir); err != nil || m.DialogueFiles != nil {
 		t.Errorf("a map with no dialogues: %v %v", m.DialogueFiles, err)

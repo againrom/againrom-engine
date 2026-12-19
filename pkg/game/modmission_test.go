@@ -31,6 +31,9 @@ func guestFixtureFront(t *testing.T) *FrontEnd {
 	if err := os.WriteFile(filepath.Join(dir, "scenario", "26.alm"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "scenario", "31.alm"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	fs, err := vfs.Open(nil, []string{dir})
 	if err != nil {
 		t.Fatal(err)

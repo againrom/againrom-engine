@@ -671,8 +671,11 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				need = need[:2]
 			}
 			for _, p := range t.pairs {
-				if p.key == "class" || p.key == "sex" {
-					return MissionData{}, bad(p.line, "replaceguest", "%s belongs to a guest mission; a replacing mission plays for every starting hero", p.key)
+				if (p.key == "class" || p.key == "sex") && m.Kind != MissionReplace {
+					return MissionData{}, bad(p.line, "replaceguest", "%s belongs to a guest mission or a replacing one; a campaign mission plays for every starting hero", p.key)
+				}
+				if m.Heroes() != herokind.Every && !slices.Contains(heroReplaceKeys, p.key) && !(p.key == "party" && p.val.kind == tomlString && p.val.str == PartyMain) {
+					return MissionData{}, bad(p.line, "replacehero", "%s cannot go with class or sex; a replacing mission for some starting heroes names only its key, number, map and party = \"main\"", p.key)
 				}
 				if p.key == "after" {
 					return MissionData{}, bad(p.line, "replaceafter", "%s belongs to a guest mission; a replacing mission takes the campaign's", p.key)
@@ -742,6 +745,10 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 	}
 	return out, nil
 }
+
+// heroReplaceKeys are the keys a replacing mission for some starting heroes
+// holds: its map is the one thing the hero chooses.
+var heroReplaceKeys = []string{"kind", "key", "number", "map", "class", "sex"}
 
 // guestFormOnly are the keys of the guest form a mission with a party does
 // not take.
@@ -920,6 +927,9 @@ func (m *Mission) ReadFiles(dir string) error {
 	m.TextFiles, m.OtherLanguageTexts = layer.Files, layer.Other
 	if err != nil {
 		return atRow(m.File, m.Line, WithWords(fmt.Errorf("texts: %v", err), err))
+	}
+	if m.Kind == MissionReplace && m.Heroes() != herokind.Every && (len(m.TextFiles) != 0 || len(m.DialogueFiles) != 0) {
+		return atRow(m.File, m.Line, fmt.Errorf("map %s carries pages or dialogues; a replacing mission for some starting heroes holds only its map, because the pages of a mission are read by its number for every hero", m.Map))
 	}
 	return nil
 }
@@ -1253,4 +1263,19 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 		return nil, nil, Refuse(whyID("nofolder"), fmt.Errorf("no such folder %s: %w", folder, os.ErrNotExist), folder)
 	}
 	return files, other, nil
+}
+
+// HeroReplacing reports that a replacing mission of mission n plays for only
+// some starting heroes: its map is then served at HeroMapAddress.
+func (d MissionData) HeroReplacing(n int) (Mission, bool) {
+	if m, ok := d.Replacing(n); ok && m.Heroes() != herokind.Every {
+		return m, true
+	}
+	return Mission{}, false
+}
+
+// HeroMapAddress is the address a replacing mission for some heroes serves
+// its map at, beside the install's map at address that the other heroes play.
+func HeroMapAddress(address string) string {
+	return strings.TrimSuffix(address, ".alm") + ".hero.alm"
 }

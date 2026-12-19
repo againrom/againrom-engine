@@ -19,9 +19,10 @@ import (
 // heroMissionMaps are the maps the hero-mission fixture names, one per
 // mission, which the test writes beside the fixture's copy.
 var heroMissionMaps = map[string][]byte{
-	"fighter":     synth.ALM(synth.ALMOptions{Width: 4, Height: 4, Name: "fighter"}),
-	"mage_male":   synth.ALM(synth.ALMOptions{Width: 4, Height: 6, Name: "mage_male"}),
-	"mage_female": synth.ALM(synth.ALMOptions{Width: 6, Height: 4, Name: "mage_female"}),
+	"fighter":         synth.ALM(synth.ALMOptions{Width: 4, Height: 4, Name: "fighter"}),
+	"mage_male":       synth.ALM(synth.ALMOptions{Width: 4, Height: 6, Name: "mage_male"}),
+	"mage_female":     synth.ALM(synth.ALMOptions{Width: 6, Height: 4, Name: "mage_female"}),
+	"replace_fighter": synth.ALM(synth.ALMOptions{Width: 5, Height: 5, Name: "replace_fighter"}),
 }
 
 // heroMissionMod is the hero-mission fixture with its maps, its missions
@@ -173,5 +174,41 @@ func TestModMissionsWhoseHeroesOverlapAreRefusedByTheLoader(t *testing.T) {
 	want := "a mission already plays after mission 20 for a female fighter at line"
 	if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "data/missions.toml") {
 		t.Fatalf("%v, want %q", err, want)
+	}
+}
+
+// A replacing mission that names a class opens its map for a starting hero of
+// that class and leaves the install's map to the other class; the file form
+// keeps the key through the writer, and the row takes no other key.
+const heroReplaceRow = "\n[[mission]]\nkey = \"fighter_31\"\nkind = \"replace\"\nnumber = 31\nmap = \"maps/replace_fighter.alm\"\nclass = \"fighter\"\n"
+
+func TestModReplacingMissionPlaysForItsStartingHeroOnly(t *testing.T) {
+	missions, err := heroMissionMod(t, func(s string) string { return s + heroReplaceRow })
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := guestFixtureFront(t)
+	if _, err := f.SetModMissions(missions); err != nil {
+		t.Fatal(err)
+	}
+	d := f.Table.Mods.Missions
+	base, _ := MissionMap(31)
+	for k, mapKey := range map[herokind.Kind]string{herokind.MaleFighter: "replace_fighter", herokind.FemaleFighter: "replace_fighter", herokind.MaleMage: "", herokind.FemaleMage: ""} {
+		addr := heroMissionMap(base, 31, d, heroParty(k))
+		b, err := f.Archives.Containers.ReadFile(addr)
+		if err != nil {
+			t.Fatalf("a %v: %v", k, err)
+		}
+		if mapKey == "" && string(b) != "x" || mapKey != "" && !bytes.Equal(b, heroMissionMaps[mapKey]) {
+			t.Fatalf("a %v opens %s, %d bytes", k, addr, len(b))
+		}
+	}
+	row, _ := d.Replacing(31)
+	out, err := mod.WriteMissions(nil, nil, []mod.Mission{row})
+	if err != nil || !bytes.Contains(out, []byte(`class = "fighter"`)) {
+		t.Fatalf("writer: %v\n%s", err, out)
+	}
+	if _, err := heroMissionMod(t, func(s string) string { return s + heroReplaceRow + "gold = 5\n" }); err == nil {
+		t.Fatal("a replacing mission for one class took another key")
 	}
 }

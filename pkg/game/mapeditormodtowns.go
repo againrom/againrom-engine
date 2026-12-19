@@ -1491,7 +1491,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		return err
 	}
 	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue",
-		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker", "payment"}, field) && !strings.HasPrefix(field, "when.") {
+		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker", "payment", town.FormClass, town.FormSex}, field) && !strings.HasPrefix(field, "when.") {
 		return gone
 	}
 	next, err := s.editHandout(w, r, field, value)

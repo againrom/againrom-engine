@@ -315,3 +315,13 @@ func (g *guestMission) guestEntry(n int) ([]mapload.PartyMember, uint32, bool) {
 	}
 	return g.party(), uint32(g.mission.Gold), true
 }
+
+// heroMissionMap is the map address mission n opens from: the address of the
+// install's map, or the one a mod's replacing mission serves for the starting
+// hero of party when that mission names the hero's class and sex.
+func heroMissionMap(address string, n int, missions mod.MissionData, party []mapload.PartyMember) string {
+	if m, ok := missions.HeroReplacing(n); ok && m.Heroes().Holds(mapload.StartingHeroKind(mapload.HeroHold{Party: party})) {
+		return mod.HeroMapAddress(address)
+	}
+	return address
+}

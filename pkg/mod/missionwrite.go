@@ -58,12 +58,19 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			p = append(p, missionPair{"map-point", v})
 		}
 	}
+	if m.Kind == MissionReplace && !m.GuestParty() && !m.MainParty {
+		for _, v := range []missionPair{{"class", m.Class}, {"sex", m.Sex}} {
+			if v.value != "" {
+				p = append(p, missionPair{v.key, str(v.key, v.value)})
+			}
+		}
+	}
 	if !m.Campaign() || m.GuestParty() || m.MainParty {
 		if !m.Campaign() {
 			p = append(p, missionPair{"after", strconv.Itoa(m.After)})
 		}
 		for _, v := range []missionPair{{"class", m.Class}, {"sex", m.Sex}} {
-			if v.value != "" && !m.Campaign() {
+			if v.value != "" && (!m.Campaign() || m.Kind == MissionReplace) {
 				p = append(p, missionPair{v.key, str(v.key, v.value)})
 			}
 		}

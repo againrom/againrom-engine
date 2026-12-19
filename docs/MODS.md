@@ -1396,8 +1396,8 @@ add a mission; see Campaign flow below.
 | `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character, with the same gear keys as a party member: what the mission's fresh start changes in him (see Character adjustments and Row gear) |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
 | `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
-| `class` | optional, guest missions only; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
-| `sex` | optional, guest missions only; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
+| `class` | optional, a guest mission or a replacing mission; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
+| `sex` | optional, a guest mission or a replacing mission; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) |
@@ -1798,7 +1798,7 @@ plays after mission 20 for a female fighter at line 1". A later link of a
 chain is chosen by the starting hero of the waiting party, not by the guest.
 A SAVE inside any of the missions names that mission, so a LOAD plays the
 same map; the town SAV after its win keeps that mission's guest. A replacing
-mission plays for every hero and takes neither key.
+mission plays for every hero unless it names `class` or `sex`: then the mod's map opens for a starting hero of that class and sex, and any other hero plays the install's map. Such a row holds only `kind`, `key`, `number`, `map`, `class`, `sex` and `party = "main"`, and one row holds a number. Its map folder carries no pages or dialogues: the pages of a mission are read by its number for every hero, so a row with them is refused at load with its file and line. A town offer row takes the same two keys, and the mod window's mission and offer forms show both.
 
 ```toml
 [[mission]]

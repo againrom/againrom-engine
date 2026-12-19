@@ -43,8 +43,8 @@ func TestSecondEditorTablesHoldOnlyWhatIsNamed(t *testing.T) {
 	if !reflect.DeepEqual(got.handoutBuildings, []town.OfferTable{town.InnTable}) {
 		t.Errorf("inn buildings %v", got.handoutBuildings)
 	}
-	if len(got.heroChoices)+len(got.itemSuits) != 0 {
-		t.Errorf("second-game tables hold rows no claim names: %+v", got)
+	if len(got.itemSuits) != 0 || !reflect.DeepEqual(got.heroChoices, modHeroChoices) {
+		t.Errorf("second-game tables hold rows no claim names, or lack the inn hero choices: %+v", got)
 	}
 }
 

@@ -49,15 +49,17 @@ func (t editorTables) suitsNone() string {
 	return "editor.tables.none"
 }
 
+var modHeroChoices = map[string][3][2]string{
+	"class": {{"", "editor.mod.anyhero"}, {herokind.Fighter, "editor.message.hero.fighter"}, {herokind.Mage, "editor.message.hero.mage"}},
+	"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
+}
+
 var firstEditorTables = editorTables{
 	// The Magic Symbol (structures.reg ID 27).
 	objectKinds:      []int32{27},
 	handoutBuildings: []town.OfferTable{town.TavernTable, town.ShopTable, town.SchoolTable},
-	heroChoices: map[string][3][2]string{
-		"class": {{"", "editor.mod.anyhero"}, {herokind.Fighter, "editor.message.hero.fighter"}, {herokind.Mage, "editor.message.hero.mage"}},
-		"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
-	},
-	itemSuits: []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
+	heroChoices:      modHeroChoices,
+	itemSuits:        []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
 }
 
 // secondPlainKinds are the type-4 kinds with no loader branch, no client map
@@ -83,6 +85,7 @@ var secondEditorTables = editorTables{
 	objectKinds:      secondPlainKinds(),
 	rosterKinds:      secondPlainKinds(),
 	handoutBuildings: []town.OfferTable{town.InnTable},
+	heroChoices:      modHeroChoices,
 	suitsWord:        "editor.items.for.datarow",
 }
 

@@ -262,12 +262,26 @@ func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTabl
 	won := workspaceText(prefix+"won", x.word("editor.handout.won"), strings.Join(listed, ", "))
 	won.Meaning = x.word("editor.handout.won.hint")
 	out := append([]ui.InspectionField{won}, s.offerGlobalFields(prefix, r.Global(), true)...)
+	out = append(out, s.offerHeroField(prefix, town.FormClass, r), s.offerHeroField(prefix, town.FormSex, r))
 	for i, c := range r.Stated(town.FormWhen) {
 		out = append(out, s.conditionFields(prefix+"when."+strconv.Itoa(i+1)+".", i+1, r, c)...)
 	}
 	add := ui.InspectionField{Key: prefix + "addwhen", Label: x.word("editor.towns.when.add"), Meaning: x.word("editor.towns.when.add.hint"),
 		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.when.add.choose")}, s.conditionKindChoices()...)}
 	return append(out, add)
+}
+
+// offerHeroField is the choice of the starting hero's class or sex, by form,
+// that row r is offered for, any hero when it states none: the mission form's
+// heroField over the row's class or sex key.
+func (s *mapInspectionEdits) offerHeroField(prefix, form string, r town.OfferRow) ui.InspectionField {
+	word := ""
+	if text, ok := mod.OfferValue(s.townsBook().offerTable().Of(r), form, r); ok {
+		word, _ = strconv.Unquote(text)
+	}
+	f := s.inspector.heroField(form, word)
+	f.Key, f.Column = prefix+form, 0
+	return f
 }
 
 // offerGlobalFields are the fields of a global condition g, when the mod
@@ -618,6 +632,17 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		} else {
 			r.Stages, r.From = list, 0
 		}
+	case town.FormClass, town.FormSex:
+		word, ok := s.inspector.editorTables().heroWord(key, value)
+		if !ok {
+			return r, fmt.Errorf(s.inspector.word("editor.towns.when.err.value"), value)
+		}
+		r.State(key)
+		if word != "" {
+			if err := mod.SetOfferValue(s.townsBook().offerTable().Of(r), key, strconv.Quote(word), &r); err != nil {
+				return r, err
+			}
+		}
 	case "addwhen":
 		text := strings.TrimSpace(value)
 		if text == "" || text == "0" {
@@ -880,9 +905,13 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 				}
 			case "npc", "topic":
 				return rowPick(key), nil
-			case "global", "globalcmp", "globalvalue":
+			case "global", "globalcmp", "globalvalue", town.FormClass, town.FormSex:
+				stated := next.Global().Set()
 				field = "global"
-				if rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }); !next.Global().Set() {
+				if op == town.FormClass || op == town.FormSex {
+					field, stated = op, len(next.Stated(op)) > 0
+				}
+				if rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }); !stated {
 					if len(rec.Fields) == 0 && i >= 0 {
 						d.Towns = slices.Delete(d.Towns, i, i+1)
 					} else if len(rec.Fields) > 0 {

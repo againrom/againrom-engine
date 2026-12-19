@@ -66,8 +66,10 @@ func TestParseMissionsRefusesMissionsWhoseHeroesOverlap(t *testing.T) {
 		"class word":   {heroMission("a", 25, "class = \"Mage\"\n"), `data/missions.toml:8: class: class "Mage" is neither "fighter" nor "mage"`},
 		"sex word":     {heroMission("a", 25, "sex = \"woman\"\n"), `data/missions.toml:8: sex: sex "woman" is neither "male" nor "female"`},
 		"not a string": {heroMission("a", 25, "class = 1\n"), "data/missions.toml:8: class must be a string"},
-		"replace": {"[[mission]]\nkind = \"replace\"\nkey = \"r\"\nnumber = 20\nmap = \"r.alm\"\nclass = \"mage\"\n",
-			"data/missions.toml:6: class belongs to a guest mission; a replacing mission plays for every starting hero"},
+		"campaign": {"[[mission]]\nkind = \"campaign\"\nkey = \"r\"\nnumber = 20\nmap = \"r.alm\"\nclass = \"mage\"\n",
+			"data/missions.toml:6: class belongs to a guest mission or a replacing one"},
+		"replace": {"[[mission]]\nkind = \"replace\"\nkey = \"r\"\nnumber = 20\nmap = \"r.alm\"\nclass = \"mage\"\ngold = 5\n",
+			"data/missions.toml:7: gold cannot go with class or sex"},
 		"off": {"[[mission]]\nnumber = 25\noff = true\nsex = \"male\"\n", "switches mission 25 off and sets sex"},
 	} {
 		if _, err := ParseMissions("m", MissionsFile, []byte(c.src), missionText, "en"); err == nil || !strings.Contains(err.Error(), c.want) {

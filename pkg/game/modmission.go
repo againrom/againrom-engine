@@ -378,6 +378,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 			return files.serveBytes(m.Mod, m.File, address, b)
 		}
 		address, _ := MissionMap(m.Number)
+		if m.Campaign() && m.Heroes() != herokind.Every {
+			address = mod.HeroMapAddress(address)
+		}
 		if m.Map != "" || len(m.MapBytes) != 0 {
 			if err := serve(address, m.MapBytes); err != nil {
 				return missionSet{}, err

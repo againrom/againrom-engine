@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mission script that casts a spell at a unit with power 0 now uses power 0, as the mission says; before, it used power 99.
 
 ### For map makers and modders
+- [BASE] A mod's replacing mission may name a class and a sex, so its map opens only for a starting hero of that kind and the others play the install's map; the mod window's offer rows show the same two choices.
 - [BASE] On the Russian install every map editor window (Mod tabs, Mission, Trigger, Dialogue, Characters, Items, Spells, Towns, Bodies, Screens, Settings, Structures, the unit card and the choice lists) draws its labels, dropdown values, notices and names whole: letters were drawn as «?» because the text was converted to the font twice.
 - [BASE] On the Russian install the map editor's Items page shows the game's item names in the Base list and the gear lists again; they were drawn as «?» since 0.174.75.
 - [BASE] On the Russian install the map editor's Maps window shows map names whole again; since 0.174.53 some letters of a name were drawn as «?».

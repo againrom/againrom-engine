@@ -29,14 +29,14 @@ func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
 	}
 }
 
-func TestMissionWriterDropsHeroWordsOfAReplacingMission(t *testing.T) {
+func TestMissionWriterKeepsHeroWordsOfAReplacingMission(t *testing.T) {
 	m := Mission{Kind: MissionReplace, Key: "m10", Number: 10, Map: "maps/m10.almx", MainParty: true, Class: "mage", Sex: "female"}
 	got, err := WriteMissions(nil, nil, []Mission{m})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(got, []byte("class")) || bytes.Contains(got, []byte("sex")) {
-		t.Fatalf("replacing mission carries hero words:\n%s", got)
+	if !bytes.Contains(got, []byte("class")) || !bytes.Contains(got, []byte("sex")) {
+		t.Fatalf("replacing mission lost its hero words:\n%s", got)
 	}
 	m.Kind, m.After = MissionGuest, 5
 	got, err = WriteMissions(nil, nil, []Mission{m})
