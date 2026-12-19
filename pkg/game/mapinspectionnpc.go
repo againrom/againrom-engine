@@ -165,24 +165,48 @@ func (s *mapInspectionEdits) speakerResolver(sp *editorSpeakers) *speakerResolve
 // has no face has no entry.
 func (s *mapInspectionEdits) npcPortraits(choices []ui.InspectionChoice) map[int64]*image.RGBA {
 	x := s.inspector
-	if x == nil || x.table == nil || x.archives == nil {
+	if x == nil || x.table == nil {
 		return nil
 	}
-	sp := s.missionStart()
+	var sp *editorSpeakers
 	var r *speakerResolver
+	var layer []data.NPCLayerRecord
+	layerBuilt := false
 	out := map[int64]*image.RGBA{}
 	for _, c := range choices {
-		pic, tried := sp.faces[c.Value]
+		var pic *image.RGBA
+		tried := false
+		if sp != nil {
+			pic, tried = sp.faces[c.Value]
+		}
 		if !tried {
-			if r == nil {
-				r = s.speakerResolver(sp)
-			}
-			if c.Value >= 0 && c.Value <= math.MaxInt32 {
-				if face, window, ok := r.SpeakerFace(int(c.Value)); ok {
-					pic = ui.SpeakerPortrait(face, window)
+			if x.archives != nil {
+				if sp == nil {
+					sp = s.missionStart()
+				}
+				if r == nil {
+					r = s.speakerResolver(sp)
+				}
+				if c.Value >= 0 && c.Value <= math.MaxInt32 {
+					if face, window, ok := r.SpeakerFace(int(c.Value)); ok {
+						pic = ui.SpeakerPortrait(face, window)
+					}
 				}
 			}
-			sp.faces[c.Value] = pic
+			if pic == nil && c.Value >= 0 && c.Value <= math.MaxInt32 {
+				if !layerBuilt {
+					layer, layerBuilt = s.modSpeakerLayer(), true
+				}
+				for _, rec := range layer {
+					if int64(rec.ID) == c.Value && rec.Face.Kind == data.NPCModPicture && rec.Face.Picture != nil {
+						pic = ui.SpeakerPortrait(rec.Face.Picture, ui.NoticeFaceWindow(rec.Face.WindowX, rec.Face.WindowY))
+						break
+					}
+				}
+			}
+			if sp != nil {
+				sp.faces[c.Value] = pic
+			}
 		}
 		if pic != nil {
 			out[c.Value] = pic

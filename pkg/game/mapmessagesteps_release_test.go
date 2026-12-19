@@ -85,8 +85,7 @@ func TestReleaseTriggerMessageEditsAndUndo(t *testing.T) {
 	e.TextInput(body)
 	fields := s.MessageFields(ui.NewMessagePage)
 	messageField(t, e, 1)
-	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: 1})
-	messageClick(t, e, r, ok)
+	messageChoiceClick(t, e, fields[1].Choices[1].Label)
 	messageButton(t, e, 0)
 	want := fmt.Sprintf("<part=1,npc=%d>\n%s", fields[1].Choices[1].Value, body)
 	if string(s.workspace.Pages[messageFilename(page)]) != want || len(s.undoWorkspace) != steps+1 {

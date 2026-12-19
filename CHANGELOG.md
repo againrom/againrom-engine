@@ -39,6 +39,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the second game the map editor's Characters page now lists the install's own companions, Iglez and Daina, under the main hero, and a companion join added there is grouped under the hero; the first game is unchanged.
 
 - [BASE] The map editor's unit window now opens as a small window showing the unit's name and class, player and group, level or experience, health and position, with Details to open the full window and Compact to return.
+- [BASE] In the map editor the speaker of a dialogue line and of a message is now picked from a grid of small portraits with each speaker's name under it, the mod window Speakers page's speakers and the install speakers included, instead of from a text list; clicking a portrait picks the speaker.
 - [BASE] The mod window's Structures page labels the destroyed-picture line "No destroyed picture - add one" or "Replace the destroyed picture", so a class copied from the other game that has no ruin picture gets one from a PNG; the row's own values are what plays.
 - [BASE] A mod structure without `info_picture` now shows its own map picture, scaled to fit, in the hover portrait of the right panel; before, it showed a generic fallback picture.
 - [BASE] The mod window's Terrain page no longer says the mod has no grounds of its own while the Mod ground section lists them; the note now shows only when that section is empty.

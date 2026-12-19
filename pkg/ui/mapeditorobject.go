@@ -98,6 +98,9 @@ type objectEdit struct {
 	pickField           int
 	// signature is the operation and group command types was set for.
 	signature [2]int64
+	// messageGrid is 1 + the field of the message popup's open speaker grid;
+	// 0 is closed.
+	messageGrid int
 	// wiz is the trigger wizard's rows, nil when the popup is no wizard.
 	wiz            *wizardState
 	messageParts   []InspectionMessagePart
@@ -974,6 +977,15 @@ func (e *MapEditor) objectRowPress(part popupPart, n int) {
 	if e.messagePage != 0 && e.dialogRowPress(n) {
 		return
 	}
+	if e.messagePage != 0 && o.messageGrid != 0 {
+		i, ok := o.rowField[n]
+		if part == popupRowControl2 {
+			i, ok = o.rowField2[n]
+		}
+		if !ok || i < 0 || i >= len(o.fields) || !o.fields[i].Grid {
+			o.messageGrid = 0
+		}
+	}
 	if id, ok := o.rowBlock[n]; ok {
 		e.toggleBlock(id)
 		return
@@ -1010,6 +1022,14 @@ func (e *MapEditor) objectRowPress(part popupPart, n int) {
 		return
 	}
 	o.focus = i
+	if e.messagePage != 0 && o.fields[i].Grid && len(o.fields[i].Choices) > 0 {
+		if o.messageGrid == i+1 {
+			o.messageGrid = 0
+		} else {
+			o.messageGrid, o.open, o.search, e.msgGridTop = i+1, -1, "", 0
+		}
+		return
+	}
 	if w.action != nil && o.fields[i].Action && len(o.fields[i].Pick) == 0 {
 		_ = w.action(e, o.fields[i].Key, "")
 		return
@@ -1140,25 +1160,33 @@ func (e *MapEditor) chooseObjectChoice(row int) {
 	if index < 0 {
 		return
 	}
-	selected := row
-	row = index
-	if slices.Contains(o.fields[o.open].Shut, o.fields[o.open].Choices[row].Value) {
+	e.chooseFieldChoice(o.open, index, row)
+}
+
+// chooseFieldChoice sets field to its choice row and closes the open picker.
+func (e *MapEditor) chooseFieldChoice(field, row, selected int) {
+	o := &e.obj
+	if field < 0 || field >= len(o.fields) || row < 0 || row >= len(o.fields[field].Choices) {
 		return
 	}
-	if f := e.dialogChoiceField(); f >= 0 && o.open == f {
+	if slices.Contains(o.fields[field].Shut, o.fields[field].Choices[row].Value) {
+		return
+	}
+	if f := e.dialogChoiceField(); f >= 0 && field == f {
 		e.chooseDialog(o.fields[f].Choices[row].Value)
 		return
 	}
-	if r := newRecordRowOf(o.fields[o.open].Choices[row].Value); r != nil && r.fits(e, o.open) {
-		field := o.open
+	if r := newRecordRowOf(o.fields[field].Choices[row].Value); r != nil && r.fits(e, field) {
 		o.open = -1
 		_ = r.create(e, field)
 		return
 	}
-	field, value := o.open, o.fields[o.open].Choices[row].Value
+	value := o.fields[field].Choices[row].Value
 	commit := e.messageChoiceAlone(field, value)
 	o.buf[field] = strconv.FormatInt(value, 10)
-	o.choice.Select(selected)
+	if o.choice != nil {
+		o.choice.Select(selected)
+	}
 	o.open = -1
 	e.retypeNode()
 	if commit {
@@ -1167,6 +1195,38 @@ func (e *MapEditor) chooseObjectChoice(row int) {
 	if commit := e.windowRules().commitField; commit != nil {
 		_ = commit(e)
 	}
+}
+
+// messageGridPress picks choice n of the message popup's open speaker grid.
+func (e *MapEditor) messageGridPress(n int) {
+	o := &e.obj
+	field := o.messageGrid - 1
+	if e.messagePage == 0 || field < 0 || field >= len(o.fields) || field >= len(o.buf) {
+		o.messageGrid = 0
+		return
+	}
+	if n < 0 || n >= len(o.fields[field].Choices) {
+		return
+	}
+	o.messageGrid, e.msgGridTop = 0, 0
+	o.open = field
+	e.chooseFieldChoice(field, n, n)
+}
+
+// messageGridField is the message popup's open speaker grid field, with its
+// value read from the typed text.
+func (e *MapEditor) messageGridField() (InspectionField, bool) {
+	o := &e.obj
+	f := o.messageGrid - 1
+	if e.messagePage == 0 || f < 0 || f >= len(o.fields) || f >= len(o.buf) || !o.fields[f].Grid || len(o.fields[f].Choices) == 0 {
+		return InspectionField{}, false
+	}
+	field := o.fields[f]
+	field.Value = 0
+	if n, err := strconv.ParseInt(strings.TrimSpace(o.buf[f]), 10, 64); err == nil {
+		field.Value = n
+	}
+	return field, true
 }
 
 // chooseObjectChoiceKeep sets the open drop-down's field to its highlighted
@@ -1398,7 +1458,7 @@ func (e *MapEditor) closeObject() {
 	e.modConfirm = ""
 	e.messagePage, e.dialog = 0, nil
 	e.objectHidden, e.unitSummaryOpen = true, false
-	e.obj.open, e.obj.focus = -1, -1
+	e.obj.open, e.obj.focus, e.obj.messageGrid = -1, -1, 0
 	e.groupSel = editorGroup{}
 	e.objectBack = nil
 	e.selection.hidden = true

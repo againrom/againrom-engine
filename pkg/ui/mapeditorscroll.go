@@ -259,9 +259,13 @@ func (e *MapEditor) objectAreas() []scrollArea {
 		}
 		out = append(out, a)
 	}
-	if w.gridTop != nil {
-		if ms, _, ok := w.rows(e); ok && ms.Grid != nil {
-			if a, ok := e.gridArea(layoutPopup(ms, e.font, e.bodyFont()), ms.Grid, w.gridTop, &e.objectWheel); ok {
+	if ok && s.Grid != nil {
+		top := w.gridTop
+		if top == nil && e.messagePage != 0 {
+			top = &e.msgGridTop
+		}
+		if top != nil {
+			if a, ok := e.gridArea(l, s.Grid, top, &e.objectWheel); ok {
 				out = append(out, a)
 			}
 		}

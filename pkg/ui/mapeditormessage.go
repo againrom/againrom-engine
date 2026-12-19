@@ -515,6 +515,12 @@ func (e *MapEditor) messageSpec() (popupSpec, []int, bool) {
 	s.LabelWidth = messageFaceColumn
 	s.wrapNotes(advanceOf(e.bodyFont()))
 	e.pageObjectRows(&s, true)
+	if f, ok := e.messageGridField(); ok {
+		if g := e.modGrid(f, s.Width); g != nil {
+			g.Top = e.msgGridTop
+			s.Grid = g
+		}
+	}
 	// The list scrolls alone; the line's fields beside it scroll apart
 	// from it when they pass the window's height.
 	if s.MaxRows <= 0 {
@@ -727,7 +733,7 @@ func (e *MapEditor) reshapeMessageCards(parts []InspectionMessagePart) {
 	}
 	gone := o.messageGone
 	e.loadMessageFields(parts)
-	o.messageGone, o.messageChanged, o.open, o.focus = gone, true, -1, -1
+	o.messageGone, o.messageChanged, o.open, o.focus, o.messageGrid = gone, true, -1, -1, 0
 }
 
 // dialogStarters are the triggers, by index, with an action that starts
@@ -944,6 +950,7 @@ func (e *MapEditor) loadMessageFields(parts []InspectionMessagePart) {
 	}
 	o := &e.obj
 	o.messageParts, o.fields, o.buf, o.textFirst = slices.Clone(parts), nil, nil, nil
+	o.messageGrid, e.msgGridTop = 0, 0
 	for _, part := range parts {
 		fields := host.MessageFields(e.messagePage, part.Source, int(part.Heroes))
 		if len(fields) != 2 {
@@ -1023,6 +1030,7 @@ func (e *MapEditor) messageRowButton(row, button int) {
 		switch acts[button] {
 		case actPickParam:
 			if f, ok := o.rowField[row]; ok {
+				o.messageGrid = 0
 				e.armParamPick(f, false)
 			}
 			return

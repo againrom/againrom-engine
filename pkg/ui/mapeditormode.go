@@ -157,6 +157,8 @@ type editorMode struct {
 	modWindow  bool
 	modPage    int // W's page shown, one of the modPage constants
 	modGridTop int // the first row of the mod page's grid that shows
+	// msgGridTop is the first row of the message popup's speaker grid.
+	msgGridTop int
 	// modStripTop is the first cell each picture strip shows, by field key.
 	modStripTop map[string]int
 	// modStatusLinks maps a status note line index to the W page a press on

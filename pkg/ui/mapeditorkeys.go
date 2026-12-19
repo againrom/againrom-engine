@@ -466,6 +466,8 @@ func (e *MapEditor) keyEscape(string) error {
 		e.menu = ""
 	case e.dropdownOpen():
 		e.obj.open = -1
+	case e.obj.messageGrid != 0:
+		e.obj.messageGrid = 0
 	case e.objectTyping():
 		e.cancelPopup()
 	case e.treeTyping():

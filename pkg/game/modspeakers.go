@@ -245,13 +245,38 @@ func (s *mapInspectionEdits) speakerCatalog() *data.NPCCatalog {
 	return mapSpeakerCatalog(s.inspector.table, rows, s.inspector.speakerSelector())
 }
 
+// modSpeakerLayer is the open mod's speaker records as a catalog layer,
+// each record's picture read from the project's drafts; none when no mod
+// folder is open with a workspace.
+func (s *mapInspectionEdits) modSpeakerLayer() []data.NPCLayerRecord {
+	x := s.inspector
+	if x == nil || x.mod == nil || x.mod.packed || s.workspace == nil || s.workspace.Project == nil {
+		return nil
+	}
+	records := s.modSpeakerRecords()
+	if len(records) == 0 {
+		return nil
+	}
+	layer, err := speakerSourceLayer(records, records, x.speakerSelector())
+	if err != nil {
+		return nil
+	}
+	return layer
+}
+
 // speakerLabel is speaker id's label as the message popup builds it, read
 // over the open map's own speakers record too; false when no record holds id.
 func (s *mapInspectionEdits) speakerLabel(id int64) (string, bool) {
 	roles := s.row().heroRoles
-	if alm.InMapSpeakerBand(id) {
-		e, ok := s.speakerCatalog().Entry(int32(id))
-		return s.inspector.npcName(e, roles), ok
+	if alm.InMapSpeakerBand(id) || id >= int64(mod.FirstModSpeaker) {
+		if e, ok := s.speakerCatalog().Entry(int32(id)); ok {
+			return s.inspector.npcName(e, roles), true
+		}
+		for _, r := range s.modSpeakerLayer() {
+			if int64(r.ID) == id {
+				return s.inspector.npcName(r.NPCEntry, roles), true
+			}
+		}
 	}
 	return s.inspector.speakerLabel(roles, id)
 }

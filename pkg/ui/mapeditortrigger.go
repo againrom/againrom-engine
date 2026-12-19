@@ -1505,6 +1505,23 @@ func (e *MapEditor) controlPopupGridCellRect(n int) (image.Rectangle, bool) {
 	return image.Rectangle{}, false
 }
 
+// PopupGridCells are the shown object popup's grid cells as text: each
+// cell's tip, or its caption where it has no tip, in cell order.
+func (e *MapEditor) PopupGridCells() []string {
+	s, _, ok := e.objectSpec()
+	if !ok || s.Grid == nil {
+		return nil
+	}
+	out := make([]string, len(s.Grid.Cells))
+	for i, c := range s.Grid.Cells {
+		out[i] = c.Tip
+		if out[i] == "" {
+			out[i] = c.Caption
+		}
+	}
+	return out
+}
+
 // PopupRowButtons are the captions of popup row n's own buttons.
 func (e *MapEditor) PopupRowButtons(n int) []string {
 	s, _, ok := e.objectSpec()

@@ -2708,7 +2708,23 @@ func (e *MapEditor) objectPress(p image.Point) {
 	}
 	s, links, _ := e.objectSpec()
 	l := layoutPopup(s, e.font, e.bodyFont())
-	switch part, n := l.hit(p); part {
+	part, n := l.hit(p)
+	if e.messagePage != 0 && e.obj.messageGrid != 0 && part != popupGridPart && part != popupGridBar {
+		field := -1
+		if part == popupRowControl || part == popupRowLine || part == popupRowButton {
+			if i, ok := e.obj.rowField[n]; ok {
+				field = i
+			}
+		}
+		if field < 0 || field >= len(e.obj.fields) || !e.obj.fields[field].Grid {
+			e.obj.messageGrid = 0
+		}
+	}
+	switch part {
+	case popupGridPart:
+		if e.messagePage != 0 {
+			e.messageGridPress(n)
+		}
 	case popupTab:
 		e.obj.section, e.obj.open, e.obj.focus, e.objectTop = n, -1, -1, 0
 	case popupClose:

@@ -135,10 +135,23 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	choices := []ui.InspectionChoice{x.wordChoice(-1, "editor.message.nospeaker")}
 	roles := s.row().heroRoles
 	choices = append(choices, x.npcChoices(255, roles)...)
-	for _, e := range s.speakerCatalog().Records() {
-		if e.InMap() {
-			choices = append(choices, x.textChoice(int64(e.ID), fmt.Sprintf("%d: %s", e.ID, x.npcName(e, roles))))
+	layer := s.modSpeakerLayer()
+	merge := func(e data.NPCEntry) {
+		id := int64(e.ID)
+		c := x.textChoice(id, fmt.Sprintf("%d: %s", e.ID, x.npcName(e, roles)))
+		if i := slices.IndexFunc(choices, func(c ui.InspectionChoice) bool { return c.Value == id }); i >= 0 {
+			choices[i] = c
+		} else {
+			choices = append(choices, c)
 		}
+	}
+	for _, e := range s.speakerCatalog().Records() {
+		if e.InMap() || e.Mod != "" {
+			merge(e)
+		}
+	}
+	for _, r := range layer {
+		merge(r.NPCEntry)
 	}
 	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int {
 		if ra, rb := speakerRank(roles, a.Value), speakerRank(roles, b.Value); ra != rb {
@@ -153,11 +166,26 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	if !found {
 		choices = append(choices, x.textChoice(speaker, strconv.FormatInt(speaker, 10)))
 	}
+	captions := make(map[int64]string, len(choices))
+	for _, c := range choices {
+		captions[c.Value] = speakerChoiceName(c.Label)
+	}
 	icons, notes := s.npcPortraits(choices), x.heroFaceNotes(roles)
 	if len(source) > 1 {
 		s.heroFaces(ui.HeroAudience(source[1]), &icons, notes)
 	}
-	return []ui.InspectionField{workspaceText("body", x.inspectionUTF8(x.word("editor.pages.body")), body), {Key: "speaker", Label: x.inspectionUTF8(x.word("editor.message.speaker")), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes}}
+	return []ui.InspectionField{workspaceText("body", x.inspectionUTF8(x.word("editor.pages.body")), body), {Key: "speaker", Label: x.inspectionUTF8(x.word("editor.message.speaker")), Value: speaker, Choices: choices, Icons: icons, IconTip: true, IconNotes: notes, Grid: true, Captions: captions}}
+}
+
+// speakerChoiceName is a speaker choice's label without its leading id: the
+// speaker's name under its portrait in the grid.
+func speakerChoiceName(label string) string {
+	if i := strings.Index(label, ": "); i > 0 {
+		if _, err := strconv.ParseInt(label[:i], 10, 64); err == nil {
+			return label[i+2:]
+		}
+	}
+	return label
 }
 
 // heroFaces gives the speakers whose person depends on the player's hero the

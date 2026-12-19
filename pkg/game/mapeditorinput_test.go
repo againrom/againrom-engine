@@ -28,8 +28,7 @@ func TestEditorMessageStartsTypingWithoutFocusClick(t *testing.T) {
 	_ = e.Key("enter")
 	e.TextInput("World")
 	messageField(t, e, 1)
-	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: 1})
-	messageClick(t, e, r, ok)
+	messageChoiceClick(t, e, "21: ")
 	messageButton(t, e, 0)
 	if got := string(s.workspace.Pages["event01.txt"]); got != "<part=1,npc=21>\nПривет\nWorld" {
 		t.Fatal("no-focus path", got)

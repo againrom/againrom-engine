@@ -172,23 +172,7 @@ func TestReleaseDialogueThreeSpeakersTestPlay(t *testing.T) {
 		dialogueField(t, e, 2*part)
 		e.TextInput(fmt.Sprintf("Dialogue line %d", part+1))
 		dialogueField(t, e, 2*part+1)
-		chosen := -1
-		for i, choice := range e.DropdownChoices() {
-			if strings.HasPrefix(choice, fmt.Sprintf("%d:", part+21)) {
-				chosen = i
-			}
-		}
-		if chosen < 0 {
-			t.Fatal("role speaker absent")
-		}
-		e.ScrollDropdown(-1000)
-		for {
-			if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: chosen}); ok {
-				messageClick(t, e, r, ok)
-				break
-			}
-			e.ScrollDropdown(1)
-		}
+		messageChoiceClick(t, e, fmt.Sprintf("%d:", part+21))
 	}
 	dialogueButton(t, e, 1, 0) // the cross of card 2
 	messageFrame(t, e, x.pageLanguage(), "dialog-editor-three-cards-one-removed")

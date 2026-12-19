@@ -2,13 +2,18 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"image"
+	"image/color"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -358,4 +363,49 @@ func TestSpeakerAndHeroVariantsSurviveBothStores(t *testing.T) {
 			t.Fatalf("no page holds the woman's and the man's cell with speaker 51")
 		}
 	})
+}
+
+// The speaker picker shows the install speakers and the open mod's Speakers
+// page records, each with its small portrait and name; clicking a speaker
+// writes the same number the list wrote.
+func TestSpeakerPickerShowsInstallAndModSpeakerPortraits(t *testing.T) {
+	e, s, dir := modSpeakerEditor(t)
+	const modSpeaker = mod.FirstModSpeaker
+	ink := color.RGBA{R: 11, G: 22, B: 33, A: 255}
+	pic := filepath.Join(dir, filepath.FromSlash(speakerPictureFile(modSpeaker)))
+	if err := os.MkdirAll(filepath.Dir(pic), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	speakerPNG(t, pic, ink)
+	writeModText(t, dir, mod.SpeakersFile, fmt.Sprintf("[[speaker]]\nid = %d\nname = \"Karl\"\npicture = %q\n", modSpeaker, speakerPictureFile(modSpeaker)))
+	if err := s.inspector.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	fields := s.MessageFields(1)
+	if len(fields) != 2 {
+		t.Fatalf("page 1 has fields %+v", fields)
+	}
+	speaker := fields[1]
+	if !speaker.Grid || speaker.Icons == nil || speaker.Captions == nil {
+		t.Fatalf("speaker field has no picture grid: %+v", speaker)
+	}
+	install := int64(25)
+	if speaker.Icons[install] == nil {
+		t.Fatal("the install speaker carries no portrait")
+	}
+	if speaker.Captions[modSpeaker] != "Karl" {
+		t.Fatalf("the mod speaker's caption is %q, want Karl", speaker.Captions[modSpeaker])
+	}
+	if got := speaker.Icons[modSpeaker]; got == nil || got.RGBAAt(48, 40) != ink {
+		t.Fatalf("the mod speaker's portrait is %v, want its picture", got != nil)
+	}
+	openPageOne(t, e)
+	trigChoose(t, e, e.DialogueField(ui.DialogueLineSpeaker), "Karl")
+	if got := e.DialogueText(ui.DialogueLineSpeaker); got != "20000" {
+		t.Fatalf("the picked speaker field holds %q, want 20000", got)
+	}
+	messageButton(t, e, 0)
+	if page := string(s.workspace.Pages["event01.txt"]); !strings.Contains(page, "npc=20000") {
+		t.Fatalf("Apply wrote %q", page)
+	}
 }

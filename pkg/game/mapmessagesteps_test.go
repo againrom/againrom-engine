@@ -32,6 +32,19 @@ func triggerMessageFixture(t *testing.T, shared bool) (*ui.MapEditor, *mapInspec
 func messageChoiceClick(t *testing.T, e *ui.MapEditor, want string) {
 	t.Helper()
 	choices := e.DropdownChoices()
+	if len(choices) == 0 {
+		grid := e.PopupGridCells()
+		for cell, label := range grid {
+			if !strings.Contains(label, want) {
+				continue
+			}
+			if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupGridCell, N: cell}); ok {
+				messageClick(t, e, r, ok)
+				return
+			}
+		}
+		t.Fatalf("no message grid choice %q in %q", want, grid)
+	}
 	e.ScrollDropdown(-len(choices))
 	for row, label := range choices {
 		if !strings.Contains(label, want) {

@@ -115,13 +115,25 @@ func trigRecord(t *testing.T, e *ui.MapEditor, kind string, index int) int {
 	return -1
 }
 
-// trigChoose opens field n's drop-down and chooses the row whose text holds
-// want.
+// trigChoose opens field n's drop-down or picture grid and chooses the row
+// or cell whose text holds want.
 func trigChoose(t *testing.T, e *ui.MapEditor, n int, want string) {
 	t.Helper()
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: n})
 	trigClick(t, e, r, ok, "field")
 	choices := e.DropdownChoices()
+	if len(choices) == 0 {
+		grid := e.PopupGridCells()
+		for cell, c := range grid {
+			if strings.Contains(c, want) {
+				if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupGridCell, N: cell}); ok {
+					trigClick(t, e, r, ok, "grid cell "+want)
+					return
+				}
+			}
+		}
+		t.Fatalf("field %d offers no %q in its grid %q", n, want, grid)
+	}
 	e.ScrollDropdown(-len(choices))
 	for row, c := range choices {
 		if i := slices.Index(choices, want); i >= 0 && row != i {

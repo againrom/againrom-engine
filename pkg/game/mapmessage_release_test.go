@@ -174,8 +174,7 @@ func TestReleaseMessagePickerCampaignPage(t *testing.T) {
 	messageField(t, e, 0)
 	e.TextInput(body)
 	messageField(t, e, 1)
-	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: 1})
-	messageClick(t, e, r, ok)
+	messageChoiceClick(t, e, fields[1].Choices[1].Label)
 	messageButton(t, e, 0)
 	speaker := fields[1].Choices[1].Value
 	want := []byte(fmt.Sprintf("<part=1,npc=%d>\n%s", speaker, body))

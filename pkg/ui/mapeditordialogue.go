@@ -1248,7 +1248,7 @@ func (e *MapEditor) selectLine(number int) {
 		e.leave(leavePick)
 		o.pickField = -1
 	}
-	o.sel, o.open, o.focus, o.fieldsTop = number, -1, -1, 0
+	o.sel, o.open, o.focus, o.fieldsTop, o.messageGrid = number, -1, -1, 0, 0
 	e.dialogFields()
 	o.focus = e.firstMessageField()
 	e.keepLineShown(number)
@@ -1278,7 +1278,7 @@ func (e *MapEditor) keepLineShown(number int) {
 // reselect rebuilds the reply part for the line on show after a card was
 // added, struck or restored.
 func (e *MapEditor) reselect() {
-	e.obj.open = -1
+	e.obj.open, e.obj.messageGrid = -1, 0
 	e.dialogFields()
 }
 
@@ -1297,7 +1297,7 @@ func (e *MapEditor) toggleReply(i int) {
 	} else {
 		line.open = i
 	}
-	o.open, o.focus = -1, -1
+	o.open, o.focus, o.messageGrid = -1, -1, 0
 	e.dialogFields()
 }
 
