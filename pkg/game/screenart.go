@@ -8,7 +8,6 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/bmp"
-	"againrom/pkg/formats/spr256"
 	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/screenart"
@@ -156,20 +155,16 @@ func (s screenArtSource) Sprites(key string) []image.Image {
 		return nil
 	}
 	if strings.HasSuffix(namefold.Archive(key), ".256") {
-		raw, err := s.src.ReadFile(key)
+		sheet, err := readInstallSheet(s.src, key, sheetKind256)
 		if err != nil {
 			return nil
 		}
-		sheet, err := spr256.Decode(raw)
-		if err != nil {
+		table := sheet.ownTable()
+		if table == nil {
 			return nil
 		}
-		table, ok := sheet.Table()
-		if !ok {
-			return nil
-		}
-		out := make([]image.Image, len(sheet.Frames))
-		for i, f := range sheet.Frames {
+		out := make([]image.Image, len(sheet.b.Frames))
+		for i, f := range sheet.b.Frames {
 			out[i] = f.RGBA(table)
 		}
 		return out
