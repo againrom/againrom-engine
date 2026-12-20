@@ -100,3 +100,31 @@ func TestSavedWeaponCastBorrowReadsAReleaseCharge(t *testing.T) {
 		}
 	}
 }
+
+// A body in DeadActors that died pursuing keeps order 5 with a zero target,
+// which check opcode 9 reads without a null test; the pass writes order 0.
+// A pursuit with its target and another order with a zero target stay.
+func TestSealCastSourcesWritesNoPursuitWithoutItsTarget(t *testing.T) {
+	actor := func(class string, kind byte, target uint32) sav.DocumentRecordData {
+		r := castSourceActor(0x10, 0, 0, 0, 0)
+		r.Class = class
+		order, _ := savedMotionRaw(&r, "U158", 148)
+		order[8] = kind
+		binary.LittleEndian.PutUint32(order[0xc:], target)
+		return r
+	}
+	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{
+		actor("Unit", 5, 0),
+		actor("Human", 6, 0),
+		actor("Unit", 5, 0x51000f60),
+		actor("Unit", 0xb, 0),
+		actor("Unit", 2, 0),
+	}, DeadActors: []uint16{1}}
+	sealCastSources(&doc)
+	for object, want := range []byte{0, 0, 5, 0xb, 2} {
+		order, _ := savedMotionRaw(&doc.Objects[object], "U158", 148)
+		if order[8] != want {
+			t.Errorf("object %d: order %d, want %d", object+1, order[8], want)
+		}
+	}
+}

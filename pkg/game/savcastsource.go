@@ -22,12 +22,24 @@ func sealCastSources(doc *sav.DocumentData) {
 	books, scrolls := currentCastObjects(doc)
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
-		if r.Class != "Human" && r.Class != "Unit" || scrolls[uint16(i+1)] {
+		if r.Class != "Human" && r.Class != "Unit" {
+			continue
+		}
+		// A pursuit, order 5 or 6, names its target at +0x0c (AI-PURSUE-040).
+		// Check opcode 9 reads that target with no null test, and LOAD keeps a
+		// zero there (TRIG-TARGETID-032, SAV-1262). A pursuit with no target,
+		// such as a body's retained order, is written as order 0: the
+		// constructor's order and the original's on its dying actors (AI-449,
+		// AI-332).
+		order, errOrder := savedMotionRaw(r, "U158", 148)
+		if errOrder == nil && (order[8] == 5 || order[8] == 6) && binary.LittleEndian.Uint32(order[0xc:]) == 0 {
+			order[8] = 0
+		}
+		if scrolls[uint16(i+1)] {
 			continue
 		}
 		state, errState := savedMotionRaw(r, "U54", 4)
 		phase, errPhase := savedMotionRaw(r, "U58", 4)
-		order, errOrder := savedMotionRaw(r, "U158", 148)
 		spell, errSpell := savedStructureValue(r, "U64")
 		if errState != nil || errPhase != nil || errOrder != nil || errSpell != nil {
 			continue
