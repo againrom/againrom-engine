@@ -54,6 +54,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 - [BASE] The map editor's MCP server can now switch the view layers on and off, recall a unit group by its number and frame it, and open a map from the Map window's catalogue.
+- [ROM2] In the trigger wizard of a second-game map, "Order a unit" now sits after "Take a unit off the map" in the unit actions, as in the first game; before, it came ahead of the ready rows.
 - [ROM2] The Units palette lists Other creatures in name order, and the second-game trigger window names the formation mode and effect layer slots instead of leaving them blank.
 - [ROM2] The trigger wizard of a second-game map now offers ready rows for win, lose, set variable, relations, items, units, groups, gold, spell times and unit properties as the first game does, and a relation action and the effect check name their slots.
 - [BASE] A mod can hold creatures of its own in `data/creatures.toml`, and the map editor lists the second game's creatures in the Units palette of a first-game mod with the `second-game` folder set: placing one copies its sheets, colours, portrait, sounds and stats into the mod, which then plays it without the second game.

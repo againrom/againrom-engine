@@ -862,7 +862,7 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit")), // R2-ENGINE-1743
 		Presets: []WizardPreset{{Order: 8, Word: "editor.wizard.a.unitoff"}}},
-	unitOrderRow(OpsSecond, secondCommandVariants, 0),
+	unitOrderRow(OpsSecond, secondCommandVariants, 8),
 	{Ops: OpsSecond, ID: 17, Name: "Return unit to map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit")), // R2-ENGINE-1744
 		Presets: []WizardPreset{{Order: 9, Word: "editor.wizard.a.unitback"}}},
 	{Ops: OpsSecond, ID: 18, Name: "Put unit in place of unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2")), // R2-ENGINE-1744
