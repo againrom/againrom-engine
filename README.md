@@ -83,7 +83,27 @@ shops, the inn and saving run.
 
 LOAD lists the saves in the saves folder (see [Saves](#saves)), not those in
 the install folder. To load a save the original made, copy its `game*.sav`
-file into the saves folder. Multiplayer is not available yet.
+file into the saves folder.
+
+## Multiplayer
+
+Multiplayer runs in both games. Press **multi player** in the main menu and
+choose a character, or New Character. Accept it, then press OK in Select
+Connection. TCP/IP Settings asks for an address. Leave it blank to play the map
+alone.
+
+For two players, one player hosts and the other joins. The host types a
+listening address (`0.0.0.0` takes every interface), presses Create and
+chooses a map. When the other player is listed in the lobby, the host presses
+Create again to start. The other player types the host's address
+and presses Join. An address without a port uses port 7410, so the host must
+allow TCP on that port. The engine runs no separate server: the host's own
+game listens, and the two games run the map in step. Each player commands his
+own hero. A difference between the two worlds, a lost connection or a player
+who leaves ends the game for both.
+
+Not done yet: more than two players, a dedicated server, and a list of games
+(the Server button does nothing). Both heroes start on the map's one drop cell.
 
 ## Install on Windows
 
@@ -175,7 +195,8 @@ the system; install their distribution packages:
 The map editor is part of the game program: `againrom.exe --editor`
 (`./againrom --editor` on macOS and Linux). Select a base in the starter and press **Map editor** (**Редактор карт** on a Russian install). See
 `docs/MODS.md` in the source repository for its keys. It opens the maps of a
-Rage of Mages II base too; the F5 test play is not available for that game.
+Rage of Mages II base too, and F5 test play runs on its maps as it does on the
+first game's.
 
 ## Starter settings
 
