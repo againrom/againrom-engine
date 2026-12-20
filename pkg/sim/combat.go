@@ -812,6 +812,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		e.AttackPhase, e.AttackCountdown = AttackReady, 0
 		return
 	}
+	attackerID := w.entities[i].ID
+	victimID := EntityID(0)
+	if !structure {
+		victimID = e.AttackTarget
+	}
 	if casting {
 		w.releaseWeaponSpell(i, ti, rule, obs)
 	} else {
@@ -821,8 +826,15 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			w.resolveBlow(i, ti, obs)
 		}
 	}
+	i = indexOfEntity(w.entities, attackerID)
+	if i < 0 {
+		return
+	}
 	e = &w.entities[i]
-	if !structure && !casting {
+	if !structure {
+		ti = indexOfEntity(w.entities, victimID)
+	}
+	if !structure && !casting && ti >= 0 {
 		w.endAttackOnBody(i, ti)
 	}
 	// Crossing the target to -10 clears this attack at the damage site. Do not
@@ -915,6 +927,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 // as advanceAttack already hands it to releaseWeaponSpell.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
+	attackerID, victimID := a.ID, t.ID
 	if !w.blowInReach(*a, *t) || t.MaxHP == 0 || t.MaxHP < 0 && !w.game.blow.negativeMaxBlows {
 		return
 	}
@@ -1033,6 +1046,11 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	// The physical award is reconsidered after the rider. A spell that drives
 	// the victim to -10 or below suppresses it even though the physical result
 	// itself was positive.
+	ai, ti = indexOfEntity(w.entities, attackerID), indexOfEntity(w.entities, victimID)
+	if ai < 0 || ti < 0 {
+		return
+	}
+	a, t = &w.entities[ai], &w.entities[ti]
 	if !w.entities[ti].InLife(LifeBones) {
 		w.payExperience(ai, ti, dmg, aliveBeforeBlow)
 	}

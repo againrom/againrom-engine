@@ -1290,7 +1290,30 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 		return false
 	}
 	if arm.controlSpirit {
-		return w.queueControlSpirit(ai, ti)
+		if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
+			return false
+		}
+		corpse := w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y)
+		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[corpse]) {
+			return false
+		}
+		if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
+			return false
+		}
+		if _, ok := w.NextEntityID(); !ok {
+			return false
+		}
+		casterID := w.entities[ai].ID
+		consumed, raised := w.raiseControlSpirit(ai, ti)
+		if consumed && raised != 0 {
+			if ci := indexOfEntity(w.entities, casterID); ci >= 0 {
+				w.markSpellEffect(ci, w.controlSpiritSpell())
+			}
+			if ri := indexOfEntity(w.entities, raised); ri >= 0 {
+				w.markSpellEffect(ri, w.controlSpiritSpell())
+			}
+		}
+		return consumed
 	}
 	if rule.Area {
 		t := w.entities[ti]
@@ -1311,6 +1334,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 
 func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
+	casterID, targetID := a.ID, t.ID
 	// 1. the victim must still accept this weapon's spell row.
 	if !spellTargetable(*t, rule) || prismaticBodyPrimary(*t, rule) {
 		return
@@ -1340,11 +1364,16 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 		return
 	}
 
-	w.markSpellEffect(ai, rule.ID)
-	if rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
+	ai, ti = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, targetID)
+	if ai >= 0 {
+		w.markSpellEffect(ai, rule.ID)
+	}
+	if ti >= 0 && rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
 		w.markSpellEffect(ti, rule.ID)
 	}
-	obs.record(w, ai, ti, rule, true)
+	if ai >= 0 && ti >= 0 {
+		obs.record(w, ai, ti, rule, true)
+	}
 
 	// There is deliberately no half-mana award here. Event producers inside the
 	// apply have already paid any damage or pseudo-damage training they caused.
@@ -1366,6 +1395,7 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 // converges on ordinaryEffect's same -10 boundary.
 func (w *World) weaponRiderApply(ai, ti int, positiveLivingHit bool, obs *castObs) {
 	a := w.entities[ai]
+	casterID, targetID := a.ID, w.entities[ti].ID
 	rule, ok := weaponRiderSpellFor(w.spells, a)
 	if !ok || !w.wornWeaponHoldsSpell(a) {
 		return
@@ -1376,11 +1406,16 @@ func (w *World) weaponRiderApply(ai, ti int, positiveLivingHit bool, obs *castOb
 	if !w.weaponSpellApply(ai, ti, rule, a.WeaponSpellLevel, obs) {
 		return
 	}
-	w.markSpellEffect(ai, rule.ID)
-	if rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
+	ai, ti = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, targetID)
+	if ai >= 0 {
+		w.markSpellEffect(ai, rule.ID)
+	}
+	if ti >= 0 && rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
 		w.markSpellEffect(ti, rule.ID)
 	}
-	obs.record(w, ai, ti, rule, true)
+	if ai >= 0 && ti >= 0 {
+		obs.record(w, ai, ti, rule, true)
+	}
 }
 
 // applySpellHealing rolls a restorative cast (MAGIC-302, MAGIC-485,

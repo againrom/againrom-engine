@@ -26,10 +26,7 @@ func TestItemReleaseOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing
 	w := csItemWorld(t, DomainAir)
 	targetBefore := w.entities[1]
 	if !w.weaponSpellApply(0, 1, csRule(), 0, nil) {
-		t.Fatal("weaponSpellApply refused Control Spirit, want it queued")
-	}
-	if len(w.entities) != 3 {
-		t.Fatalf("the release changed the entity list at once: %d entities", len(w.entities))
+		t.Fatal("weaponSpellApply refused Control Spirit, want it raised")
 	}
 	Step(w, nil)
 	if len(w.entities) != 3 {
@@ -114,7 +111,7 @@ func TestControlSpiritTakesNoBodyPastBonesAtTheCell(t *testing.T) {
 	}
 }
 
-// No corpse in the target's cell: nothing is queued.
+// No corpse in the target's cell: nothing is raised.
 func TestItemReleaseOfControlSpiritWithoutACorpseAtTheCellDoesNothing(t *testing.T) {
 	w := csItemWorld(t, DomainAir)
 	w.entities[2].X = 5
@@ -127,7 +124,7 @@ func TestItemReleaseOfControlSpiritWithoutACorpseAtTheCellDoesNothing(t *testing
 func TestTwoItemReleasesShareOneCorpseOnce(t *testing.T) {
 	w := csItemWorld(t, DomainAir)
 	if !w.weaponSpellApply(0, 1, csRule(), 0, nil) || w.weaponSpellApply(0, 1, csRule(), 0, nil) {
-		t.Fatal("want the first release queued and the second refused")
+		t.Fatal("want the first release raised and the second refused")
 	}
 }
 

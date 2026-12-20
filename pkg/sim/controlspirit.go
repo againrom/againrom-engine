@@ -76,11 +76,6 @@ func (w *World) raiseTemplate(e Entity) (SpellCreature, bool) {
 	return w.spellCreature(k.name)
 }
 
-type controlSpiritRaise struct {
-	Caster EntityID
-	X, Y   int32
-}
-
 func bonesCorpse(e Entity) bool { return !e.Alive() && e.Decay == DecayBones }
 
 // controlSpiritCorpseAt applies kind priority, then dead-list order at the
@@ -98,62 +93,6 @@ func (w *World) controlSpiritCorpseAt(x, y int32) int {
 		}
 	}
 	return -1
-}
-
-// queueControlSpirit admits a weapon or item release; its caller keeps entity
-// indices, so drainControlSpirit consumes the corpse later. Only the target's
-// cell is read.
-func (w *World) queueControlSpirit(ai, ti int) bool {
-	if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
-		return false
-	}
-	if _, ok := w.NextEntityID(); !ok {
-		return false
-	}
-	x, y := w.entities[ti].X, w.entities[ti].Y
-	corpse := w.controlSpiritCorpseAt(x, y)
-	if corpse < 0 {
-		return false
-	}
-	if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
-		return false
-	}
-	corpses := 0
-	for _, e := range w.entities {
-		if _, ok := w.corpseRaiseProfile().kind(e); ok && e.X == x && e.Y == y {
-			corpses++
-		}
-	}
-	claimed := 0
-	for _, r := range w.burst.raises {
-		if r.X == x && r.Y == y {
-			claimed++
-		}
-	}
-	if claimed >= corpses {
-		return false
-	}
-	w.burst.raises = append(w.burst.raises, controlSpiritRaise{Caster: w.entities[ai].ID, X: x, Y: y})
-	return true
-}
-
-func (w *World) drainControlSpirit() {
-	queue := w.burst.raises
-	w.burst.raises = nil
-	for _, r := range queue {
-		ci := indexOfEntity(w.entities, r.Caster)
-		if ci < 0 {
-			continue
-		}
-		ti := w.controlSpiritCorpseAt(r.X, r.Y)
-		if ti < 0 {
-			continue
-		}
-		if _, raised := w.raiseControlSpirit(ci, ti); raised != 0 {
-			w.markSpellEffect(indexOfEntity(w.entities, r.Caster), w.controlSpiritSpell())
-			w.markSpellEffect(indexOfEntity(w.entities, raised), w.controlSpiritSpell())
-		}
-	}
 }
 
 // raiseControlSpirit applies the corpse profile and the shared actor builder.

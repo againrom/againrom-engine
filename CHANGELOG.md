@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] Dragging a worn item off a hero on the mission screen now starts after the same real mouse distance wherever on the figure you press, so a short drag that worked on one hero no longer fails on another.
+- [ROM1] A Control Spirit staff or item now raises the dead creature during the same attack instead of one moment later.
 - [BASE] On a short window the column filler art below the character panel is no longer drawn under the lower character card; before, the card was laid over it.
 - [ROM2] Loading a second-game mission save that holds no game speed now keeps the speed you were playing at instead of refusing the save.
 - [ROM1] On the character generator's first page, moving the pointer over another hero picture with the left button held now lights that picture without changing the name, as in the original.

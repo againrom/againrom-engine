@@ -988,7 +988,15 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// removal writes one bit and no order — and resumes the fight if it is
 	// returned, unless the victim has itself left the map or become invisible
 	// to it, which advanceAttack answers for.
+	ids := make([]EntityID, len(w.entities))
 	for i := range w.entities {
+		ids[i] = w.entities[i].ID
+	}
+	for pos, id := range ids {
+		i := indexOfEntity(w.entities, id)
+		if i < 0 {
+			continue
+		}
 		e := &w.entities[i]
 		w.settleIdleOrderProgress(i)
 		if !activity.actorActive(e) {
@@ -1005,7 +1013,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			}
 			continue
 		}
-		if e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || i < len(retreatHolds) && retreatHolds[i] || i < len(cellHeld) && cellHeld[i] {
+		if e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || pos < len(retreatHolds) && retreatHolds[pos] || pos < len(cellHeld) && cellHeld[pos] {
 			continue
 		}
 		if adm := w.admission(i); adm.waits(executeStrike) || e.PendingOrder.Kind != PendingNone && adm.progress == 0 {
@@ -1018,6 +1026,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		loaded := e.AttackPhase != AttackReady
 		weaponRelease := e.AttackPhase == AttackCasting
 		w.advanceAttack(i, obs)
+		i = indexOfEntity(w.entities, id)
+		if i < 0 {
+			continue
+		}
+		e = &w.entities[i]
 		if weaponRelease && e.AttackPhase != AttackCasting && e.PendingOrder.Kind == PendingScroll {
 			if w.cancelScroll(i) {
 				e = &w.entities[i]
@@ -1063,7 +1076,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// flying body can be removed by the ladder. Run the same scan again after
 	// the ladder for a downed actor whose decay walk itself crossed below zero;
 	// processNewKillCredits deletes each consumed id from this tick's set.
-	w.drainControlSpirit()
 	w.processNewKillCredits(standing)
 	w.decayPass()
 	w.processNewKillCredits(standing)

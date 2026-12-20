@@ -8,14 +8,9 @@ const fireBallBurstSegments = 22
 // burstState is the World's burst bookkeeping. phases is the installed phase
 // count of the burst picture's sheet; due holds the cells of blasts that
 // landed during the current effect walk and wait for their record.
-//
-// raises is the end-of-pass queue of weapon and item releases of Control Spirit
-// (controlspirit.go). It lives here because it is per-pass scratch like due:
-// empty at every tick boundary, outside the byte form and the digest.
 type burstState struct {
 	phases uint16
 	due    []burstCell
-	raises []controlSpiritRaise
 	// raised is the actor the last Control Spirit raise built, which a book
 	// cast's tail marks: a pooled id is not the next id.
 	raised EntityID
