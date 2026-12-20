@@ -1133,7 +1133,7 @@ func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]b
 	var comments strings.Builder
 	for _, l := range head {
 		if strings.ContainsAny(l, "\r\n") {
-			return nil, fmt.Errorf("a comment line of %s holds a line break", TownsFile)
+			return nil, refuseWords("towncomment", "a comment line of %s holds a line break", TownsFile)
 		}
 		comments.WriteString(strings.TrimRight("# "+l, " ") + "\n")
 	}
@@ -1143,7 +1143,7 @@ func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]b
 		for _, k := range townKeys {
 			_, ok, err := k.write(e)
 			if err != nil {
-				return nil, fmt.Errorf("town %d: %s: %w", e.ID, k.name, err)
+				return nil, refuseIn("editor.mod.wrap.town", fmt.Errorf("town %d: %s: %w", e.ID, k.name, err), err, e.ID, k.name)
 			}
 			if ok {
 				rec.Fields = append(rec.Fields, PatchField{Name: k.name})
@@ -1192,7 +1192,7 @@ func layTowns(comments []byte, entries []town.Entry, offers []OfferRecord) ([]by
 		for _, k := range townKeys {
 			v, ok, err := k.write(e)
 			if err != nil {
-				return nil, fmt.Errorf("town %d: %s: %w", e.ID, k.name, err)
+				return nil, refuseIn("editor.mod.wrap.town", fmt.Errorf("town %d: %s: %w", e.ID, k.name, err), err, e.ID, k.name)
 			}
 			if ok {
 				fmt.Fprintf(&b, "%-11s = %s\n", k.name, v)
@@ -1266,11 +1266,11 @@ func OfferValue(table town.OfferTable, key string, r town.OfferRow) (string, boo
 func SetOfferValue(table town.OfferTable, key, text string, r *town.OfferRow) error {
 	i := slices.IndexFunc(offerTables[table], func(k offerKey) bool { return k.name == key })
 	if i < 0 {
-		return fmt.Errorf("[[%s]] has no key %q", table, key)
+		return refuseWords("offerkey", "[[%s]] has no key %q", table, key)
 	}
 	tables, err := parseTOML([]byte(key + " = " + text))
 	if err != nil || len(tables) == 0 || len(tables[0].pairs) != 1 {
-		return fmt.Errorf("%s: %q is not one value", key, text)
+		return refuseWords("offervalue", "%s: %q is not one value", key, text)
 	}
 	return offerTables[table][i].read(TownsFile, tables[0].pairs[0], r)
 }
@@ -1309,7 +1309,7 @@ func townPairs(r TownRecord) ([]missionPair, error) {
 		}
 		v, ok, err := k.write(r.Entry)
 		if err != nil {
-			return nil, fmt.Errorf("town %d: %s: %w", r.Entry.ID, k.name, err)
+			return nil, refuseIn("editor.mod.wrap.town", fmt.Errorf("town %d: %s: %w", r.Entry.ID, k.name, err), err, r.Entry.ID, k.name)
 		}
 		if !ok {
 			return nil, fmt.Errorf("town %d: %s holds no value %s can write", r.Entry.ID, k.name, TownsFile)

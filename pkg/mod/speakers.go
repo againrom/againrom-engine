@@ -67,18 +67,18 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 	if err != nil {
 		return SpeakerData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return SpeakerData{}, bad(p.line, "%s is outside a [[speaker]] table", p.key)
+		return SpeakerData{}, bad(p.line, "spk.outside", "%s is outside a [[speaker]] table", p.key)
 	}
 	var out SpeakerData
 	seen := map[int32]bool{}
 	for _, t := range tables[1:] {
 		if t.name != "speaker" || !t.array {
-			return SpeakerData{}, bad(t.line, "unknown table %q (this file holds [[speaker]])", t.name)
+			return SpeakerData{}, bad(t.line, "spk.table", "unknown table %q (this file holds [[speaker]])", t.name)
 		}
 		s := Speaker{Mod: id, File: file, Line: t.line}
 		hasID, hasMap, hasUnit := false, false, false
@@ -86,7 +86,7 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 			var err error
 			text := func(dst *string) {
 				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "%s must be a string that is not empty", p.key)
+					err = bad(p.line, "spk.string", "%s must be a string that is not empty", p.key)
 					return
 				}
 				*dst = p.val.str
@@ -94,9 +94,9 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 			switch p.key {
 			case "id":
 				if p.val.kind != tomlInt {
-					err = bad(p.line, "id must be an integer, not %s", p.val.kind)
+					err = bad(p.line, "spk.idint", "id must be an integer, not %s", p.val.kind)
 				} else if p.val.num < FirstModSpeaker || p.val.num > LastModSpeaker {
-					err = bad(p.line, "id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records", p.val.num, FirstModSpeaker, LastModSpeaker)
+					err = bad(p.line, "spk.idrange", "id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records", p.val.num, FirstModSpeaker, LastModSpeaker)
 				}
 				s.ID, hasID = int32(p.val.num), true
 			case "name":
@@ -108,21 +108,21 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 				hasMap = true
 			case "unit":
 				if p.val.kind != tomlInt || p.val.num < 1 || p.val.num > 65535 {
-					err = bad(p.line, "unit must be a unit's script number, from 1 to 65535")
+					err = bad(p.line, "spk.unit", "unit must be a unit's script number, from 1 to 65535")
 				}
 				s.Unit, hasUnit = int32(p.val.num), true
 			case "figure":
 				text(&s.Figure)
 				if _, ok := ParseTavernFigure(s.Figure); err == nil && !ok {
-					err = bad(p.line, "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
+					err = bad(p.line, "spk.figure", "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
 				}
 			case OffField:
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "spk.off", "off must be true or false, not %s", p.val.kind)
 				}
 				s.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q (keys: id, name, picture, map, unit, figure, off)", p.key)
+				err = bad(p.line, "spk.unknown", "unknown key %q (keys: id, name, picture, map, unit, figure, off)", p.key)
 			}
 			if err != nil {
 				return SpeakerData{}, err
@@ -132,14 +132,14 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 			}
 		}
 		if !hasID {
-			return SpeakerData{}, bad(t.line, "[[speaker]] has no id")
+			return SpeakerData{}, bad(t.line, "spk.noid", "[[speaker]] has no id")
 		}
 		if seen[s.ID] {
-			return SpeakerData{}, bad(t.line, "speaker record %d stands twice in this file", s.ID)
+			return SpeakerData{}, bad(t.line, "spk.twice", "speaker record %d stands twice in this file", s.ID)
 		}
 		seen[s.ID] = true
 		if hasMap != hasUnit {
-			return SpeakerData{}, bad(t.line, "a speaker record names map and unit together or neither of them")
+			return SpeakerData{}, bad(t.line, "spk.mapunit", "a speaker record names map and unit together or neither of them")
 		}
 		s.Bound = hasMap
 		out.Speakers = append(out.Speakers, s)

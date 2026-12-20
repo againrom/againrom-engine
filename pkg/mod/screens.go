@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -115,21 +114,18 @@ func (d ScreenData) CheckSlots() error {
 	for _, s := range d.Screens {
 		if IsAction(s.Kind) {
 			if first, dup := actions[s.Kind]; dup {
-				return &ItemFileError{File: s.File, Line: s.Line, Msg: fmt.Sprintf(
-					"action %q is already added by mod %q", s.Kind, first)}
+				return atRow(s.File, s.Line, refuseWords("scr.actiontwice", "action %q is already added by mod %q", s.Kind, first))
 			}
 			actions[s.Kind] = s.Mod
 		}
 		if s.Main {
 			if main++; main > MaxMainMenuScreens {
-				return &ItemFileError{File: s.File, Line: s.Line, Msg: fmt.Sprintf(
-					"screen %q does not fit: the main menu has %d slots for mod screens", s.Key, MaxMainMenuScreens)}
+				return atRow(s.File, s.Line, refuseWords("scr.mainfull", "screen %q does not fit: the main menu has %d slots for mod screens", s.Key, MaxMainMenuScreens))
 			}
 		}
 		if s.Game {
 			if game++; game > MaxGameMenuScreens {
-				return &ItemFileError{File: s.File, Line: s.Line, Msg: fmt.Sprintf(
-					"screen %q does not fit: the game menu has %d slots for mod screens", s.Key, MaxGameMenuScreens)}
+				return atRow(s.File, s.Line, refuseWords("scr.gamefull", "screen %q does not fit: the game menu has %d slots for mod screens", s.Key, MaxGameMenuScreens))
 			}
 		}
 	}
@@ -144,18 +140,18 @@ func ParseScreens(id, file string, data []byte, text func(key string) (string, b
 	if err != nil {
 		return ScreenData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return ScreenData{}, bad(p.line, "%s is outside a [[screen]] table", p.key)
+		return ScreenData{}, bad(p.line, "scr.outside", "%s is outside a [[screen]] table", p.key)
 	}
 	var out ScreenData
 	keys := map[string]int{}
 	for _, t := range tables[1:] {
 		if !t.array || t.name != "screen" && t.name != "action" {
-			return ScreenData{}, bad(t.line, "unknown table %q (this file holds [[screen]] and [[action]])", t.name)
+			return ScreenData{}, bad(t.line, "scr.table", "unknown table %q (this file holds [[screen]] and [[action]])", t.name)
 		}
 		var s Screen
 		var err error
@@ -168,7 +164,7 @@ func ParseScreens(id, file string, data []byte, text func(key string) (string, b
 			return ScreenData{}, err
 		}
 		if first, dup := keys[s.Key]; dup {
-			return ScreenData{}, bad(t.line, "screen key %q is already used at line %d", s.Key, first)
+			return ScreenData{}, bad(t.line, "scr.keytwice", "screen key %q is already used at line %d", s.Key, first)
 		}
 		keys[s.Key] = t.line
 		out.Screens = append(out.Screens, s)
@@ -180,8 +176,8 @@ func ParseScreens(id, file string, data []byte, text func(key string) (string, b
 }
 
 func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), lang string) (Screen, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	s := Screen{Mod: id, File: file, Line: t.line}
 	have := map[string]int{}
@@ -192,24 +188,24 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 		have[p.key] = p.line
 		str := func() (string, error) {
 			if p.val.kind != tomlString {
-				return "", bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+				return "", bad(p.line, "scr.string", "%s must be a string, not %s", p.key, p.val.kind)
 			}
 			return p.val.str, nil
 		}
 		keyList := func() ([]string, error) {
 			if p.val.kind != tomlArray {
-				return nil, bad(p.line, "%s must be an array of text keys, not %s", p.key, p.val.kind)
+				return nil, bad(p.line, "scr.keysarray", "%s must be an array of text keys, not %s", p.key, p.val.kind)
 			}
 			if len(p.val.list) == 0 {
-				return nil, bad(p.line, "%s is empty", p.key)
+				return nil, bad(p.line, "scr.empty", "%s is empty", p.key)
 			}
 			if len(p.val.list) > maxScreenLines {
-				return nil, bad(p.line, "%s has %d entries; a screen holds at most %d", p.key, len(p.val.list), maxScreenLines)
+				return nil, bad(p.line, "scr.toomany", "%s has %d entries; a screen holds at most %d", p.key, len(p.val.list), maxScreenLines)
 			}
 			out := make([]string, len(p.val.list))
 			for i, v := range p.val.list {
 				if v.kind != tomlString {
-					return nil, bad(p.line, "%s entry %d must be a text key, not %s", p.key, i+1, v.kind)
+					return nil, bad(p.line, "scr.entry", "%s entry %d must be a text key, not %s", p.key, i+1, v.kind)
 				}
 				out[i] = v.str
 			}
@@ -219,14 +215,14 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 		switch p.key {
 		case "key":
 			if s.Key, err = str(); err == nil && !itemKeyPattern.MatchString(s.Key) {
-				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", s.Key)
+				err = bad(p.line, "scr.key", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", s.Key)
 			}
 		case "kind":
 			if s.Kind, err = str(); err == nil {
 				switch s.Kind {
 				case ScreenInfo, ScreenList, ScreenTable:
 				default:
-					err = bad(p.line, "unknown screen kind %q (kinds: %s, %s, %s)", s.Kind, ScreenInfo, ScreenList, ScreenTable)
+					err = bad(p.line, "scr.kind", "unknown screen kind %q (kinds: %s, %s, %s)", s.Kind, ScreenInfo, ScreenList, ScreenTable)
 				}
 			}
 		case "title":
@@ -244,7 +240,7 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 				case PlaceBoth:
 					s.Main, s.Game = true, true
 				default:
-					err = bad(p.line, "place is %q; use %s, %s or %s", place, PlaceMain, PlaceGame, PlaceBoth)
+					err = bad(p.line, "scr.place", "place is %q; use %s, %s or %s", place, PlaceMain, PlaceGame, PlaceBoth)
 				}
 			}
 		case "text":
@@ -253,26 +249,26 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 			itemKeys, err = keyList()
 		case "rows":
 			if p.val.kind != tomlArray {
-				err = bad(p.line, "rows must be an array of [label key, value key] pairs, not %s", p.val.kind)
+				err = bad(p.line, "scr.rowsarray", "rows must be an array of [label key, value key] pairs, not %s", p.val.kind)
 				break
 			}
 			if len(p.val.list) == 0 {
-				err = bad(p.line, "rows is empty")
+				err = bad(p.line, "scr.rowsempty", "rows is empty")
 				break
 			}
 			if len(p.val.list) > maxScreenLines {
-				err = bad(p.line, "rows has %d entries; a screen holds at most %d", len(p.val.list), maxScreenLines)
+				err = bad(p.line, "scr.rowsmany", "rows has %d entries; a screen holds at most %d", len(p.val.list), maxScreenLines)
 				break
 			}
 			for i, v := range p.val.list {
 				if v.kind != tomlArray || len(v.list) != 2 || v.list[0].kind != tomlString || v.list[1].kind != tomlString {
-					err = bad(p.line, "rows entry %d must be a pair [\"label key\", \"value key\"]", i+1)
+					err = bad(p.line, "scr.rowspair", "rows entry %d must be a pair [\"label key\", \"value key\"]", i+1)
 					break
 				}
 				rowKeys = append(rowKeys, [2]string{v.list[0].str, v.list[1].str})
 			}
 		default:
-			err = bad(p.line, "unknown key %q in [[screen]]", p.key)
+			err = bad(p.line, "scr.unknown", "unknown key %q in [[screen]]", p.key)
 		}
 		if err != nil {
 			return Screen{}, err
@@ -280,7 +276,7 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 	}
 	for _, need := range []string{"key", "kind", "title", "menu", "place"} {
 		if _, ok := have[need]; !ok {
-			return Screen{}, bad(t.line, "[[screen]] has no %s", need)
+			return Screen{}, bad(t.line, "scr.missing", "[[screen]] has no %s", need)
 		}
 	}
 	body := map[string]struct {
@@ -293,22 +289,22 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 	}
 	for _, k := range []string{"text", "items", "rows"} {
 		if b := body[k]; b.kind != s.Kind && b.set {
-			return Screen{}, bad(have[k], "%s belongs to kind %q, not to kind %q", k, b.kind, s.Kind)
+			return Screen{}, bad(have[k], "scr.kindkey", "%s belongs to kind %q, not to kind %q", k, b.kind, s.Kind)
 		}
 	}
 	for _, k := range []string{"text", "items", "rows"} {
 		if b := body[k]; b.kind == s.Kind && !b.set {
-			return Screen{}, bad(t.line, "kind %q needs %s", s.Kind, k)
+			return Screen{}, bad(t.line, "scr.kindneeds", "kind %q needs %s", s.Kind, k)
 		}
 	}
 	s.TitleKey, s.MenuKey, s.TextKeys, s.ItemKeys, s.RowKeys = titleKey, menuKey, paragraphKeys, itemKeys, rowKeys
 	resolve := func(key string, line int, what string, maxRunes int) (string, error) {
 		v, ok := text(key)
 		if !ok {
-			return "", bad(line, "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
 		}
 		if n := utf8.RuneCountInString(strings.TrimSpace(v)); n == 0 || n > maxRunes {
-			return "", bad(line, "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxRunes)
+			return "", bad(line, "scr.length", "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxRunes)
 		}
 		return v, nil
 	}
@@ -352,8 +348,8 @@ func screenFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 // `confirm` (the label of the confirming row, the entry's label by default).
 // Every text is a key of the mod's strings file.
 func actionFrom(id, file string, t tomlTable, text func(string) (string, bool), lang string) (Screen, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	s := Screen{Mod: id, File: file, Line: t.line, Game: true}
 	have := map[string]int{}
@@ -361,43 +357,43 @@ func actionFrom(id, file string, t tomlTable, text func(string) (string, bool), 
 	for _, p := range t.pairs {
 		have[p.key] = p.line
 		if p.val.kind != tomlString {
-			return Screen{}, bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+			return Screen{}, bad(p.line, "scr.string", "%s must be a string, not %s", p.key, p.val.kind)
 		}
 		switch p.key {
 		case "key":
 			if s.Key = p.val.str; !itemKeyPattern.MatchString(s.Key) {
-				return Screen{}, bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", s.Key)
+				return Screen{}, bad(p.line, "scr.key", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", s.Key)
 			}
 		case "action":
 			switch p.val.str {
 			case ActionAbandon, ActionRestart:
 				s.Kind = p.val.str
 			default:
-				return Screen{}, bad(p.line, "unknown action %q (actions: %s, %s)", p.val.str, ActionAbandon, ActionRestart)
+				return Screen{}, bad(p.line, "scr.action", "unknown action %q (actions: %s, %s)", p.val.str, ActionAbandon, ActionRestart)
 			}
 		case "menu":
 			menuKey = p.val.str
 		case "confirm":
 			confirmKey = p.val.str
 		case "place":
-			return Screen{}, bad(p.line, "an [[action]] is always in the in-game menu over a mission; it takes no place")
+			return Screen{}, bad(p.line, "scr.actionplace", "an [[action]] is always in the in-game menu over a mission; it takes no place")
 		default:
-			return Screen{}, bad(p.line, "unknown key %q in [[action]]", p.key)
+			return Screen{}, bad(p.line, "scr.actunknown", "unknown key %q in [[action]]", p.key)
 		}
 	}
 	for _, need := range []string{"key", "action", "menu"} {
 		if _, ok := have[need]; !ok {
-			return Screen{}, bad(t.line, "[[action]] has no %s", need)
+			return Screen{}, bad(t.line, "scr.actmissing", "[[action]] has no %s", need)
 		}
 	}
 	s.MenuKey, s.ConfirmKey = menuKey, confirmKey
 	resolve := func(key string, line int, what string) (string, error) {
 		v, ok := text(key)
 		if !ok {
-			return "", bad(line, "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "scr.nokey", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
 		}
 		if n := utf8.RuneCountInString(strings.TrimSpace(v)); n == 0 || n > maxActionMenuRunes {
-			return "", bad(line, "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxActionMenuRunes)
+			return "", bad(line, "scr.length", "the text of %q has %d characters; %s has 1 to %d", key, n, what, maxActionMenuRunes)
 		}
 		return v, nil
 	}

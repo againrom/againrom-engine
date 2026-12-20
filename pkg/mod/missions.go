@@ -1052,7 +1052,7 @@ func (m *Mission) ReadFiles(dir string) error {
 		return atRow(m.File, m.Line, WithWords(fmt.Errorf("texts: %v", err), err))
 	}
 	if m.Kind == MissionReplace && m.Heroes() != herokind.Every && (len(m.TextFiles) != 0 || len(m.DialogueFiles) != 0) {
-		return atRow(m.File, m.Line, fmt.Errorf("map %s carries pages or dialogues; a replacing mission for some starting heroes holds only its map, because the pages of a mission are read by its number for every hero", m.Map))
+		return atRow(m.File, m.Line, refuseWords("replacepages", "map %s carries pages or dialogues; a replacing mission for some starting heroes holds only its map, because the pages of a mission are read by its number for every hero", m.Map))
 	}
 	return nil
 }

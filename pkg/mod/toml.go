@@ -82,7 +82,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		limit = maxDataFile
 	}
 	if len(data) > limit {
-		return nil, fmt.Errorf("file is larger than %d bytes", limit)
+		return nil, refuseWords("tomlsize", "file is larger than %d bytes", limit)
 	}
 	tables := []tomlTable{{}}
 	seenTable, seenArray := map[string]bool{}, map[string]bool{}
@@ -95,7 +95,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		if t[0] == '[' {
 			if strings.HasPrefix(t, "[[") {
 				if !o.arrays {
-					return nil, fmt.Errorf("line %d: arrays of tables are not supported", n+1)
+					return nil, refuseWords("tomlarrays", "line %d: arrays of tables are not supported", n+1)
 				}
 				end := strings.Index(t, "]]")
 				if end < 0 {
@@ -106,10 +106,10 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 					return nil, Refuse("editor.mod.why.tomltable", fmt.Errorf("line %d: %q is not a plain table name", n+1, name), n+1, name)
 				}
 				if err := onlyComment(t[end+2:]); err != nil {
-					return nil, fmt.Errorf("line %d: %w", n+1, err)
+					return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", n+1, err), err, n+1)
 				}
 				if seenTable[name] && !seenArray[name] {
-					return nil, fmt.Errorf("line %d: %s is a table and an array of tables", n+1, name)
+					return nil, refuseWords("tomltabarray", "line %d: %s is a table and an array of tables", n+1, name)
 				}
 				seenTable[name], seenArray[name] = true, true
 				tables = append(tables, tomlTable{name: name, line: n + 1, array: true})
@@ -124,10 +124,10 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 				return nil, Refuse("editor.mod.why.tomltable", fmt.Errorf("line %d: %q is not a plain table name", n+1, name), n+1, name)
 			}
 			if err := onlyComment(t[end+1:]); err != nil {
-				return nil, fmt.Errorf("line %d: %w", n+1, err)
+				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", n+1, err), err, n+1)
 			}
 			if seenTable[name] {
-				return nil, fmt.Errorf("line %d: table %s is given twice", n+1, name)
+				return nil, refuseWords("tomltabtwice", "line %d: table %s is given twice", n+1, name)
 			}
 			seenTable[name] = true
 			tables = append(tables, tomlTable{name: name, line: n + 1})
@@ -137,14 +137,14 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		if o.quotedKeys && (t[0] == '"' || t[0] == '\'') {
 			k, rest, err := readString(t)
 			if err != nil {
-				return nil, fmt.Errorf("line %d: %w", n+1, err)
+				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", n+1, err), err, n+1)
 			}
 			rest = strings.TrimSpace(rest)
 			if !strings.HasPrefix(rest, "=") {
 				return nil, Refuse("editor.mod.why.tomlpair", fmt.Errorf("line %d: expected key = value", n+1), n+1)
 			}
 			if err := CheckTextKey(k); err != nil {
-				return nil, fmt.Errorf("line %d: %w", n+1, err)
+				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", n+1, err), err, n+1)
 			}
 			key, after = k, rest[1:]
 		} else {
@@ -164,7 +164,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		if strings.HasPrefix(strings.TrimSpace(after), "[") {
 			code, last, _, closed := continueList(after, lines, n)
 			if !closed {
-				return nil, fmt.Errorf("line %d: %s: the array is not closed", first+1, key)
+				return nil, refuseWords("tomlarrayopen", "line %d: %s: the array is not closed", first+1, key)
 			}
 			if last > n {
 				after, n = code, last
@@ -172,15 +172,15 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		}
 		val, rest, err := parseTOMLValue(strings.TrimSpace(after))
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %s: %w", first+1, key, err)
+			return nil, refuseIn("editor.mod.wrap.linekey", fmt.Errorf("line %d: %s: %w", first+1, key, err), err, first+1, key)
 		}
 		if err := onlyComment(rest); err != nil {
-			return nil, fmt.Errorf("line %d: %s: %w", first+1, key, err)
+			return nil, refuseIn("editor.mod.wrap.linekey", fmt.Errorf("line %d: %s: %w", first+1, key, err), err, first+1, key)
 		}
 		cur := &tables[len(tables)-1]
 		for _, p := range cur.pairs {
 			if p.key == key {
-				return nil, fmt.Errorf("line %d: %s is given twice", first+1, key)
+				return nil, refuseWords("tomlkeytwice", "line %d: %s is given twice", first+1, key)
 			}
 		}
 		cur.pairs = append(cur.pairs, tomlPair{key: key, val: val, line: first + 1, last: n + 1})
@@ -191,7 +191,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 func parseTOMLValue(v string) (tomlValue, string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return tomlValue{}, "", errors.New("no value")
+		return tomlValue{}, "", Refuse("editor.mod.why.value.novalue", errors.New("no value"))
 	}
 	switch c := v[0]; {
 	case c == '"' || c == '\'':
@@ -213,7 +213,7 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 			if strings.HasPrefix(rest, ",") {
 				rest = strings.TrimSpace(rest[1:])
 			} else if !strings.HasPrefix(rest, "]") {
-				return tomlValue{}, "", errors.New("expected ',' or ']' in the array")
+				return tomlValue{}, "", Refuse("editor.mod.why.tomlsep", errors.New("expected ',' or ']' in the array"))
 			}
 		}
 	case c == '{':
@@ -225,15 +225,15 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 			}
 			eq := strings.IndexByte(rest, '=')
 			if eq <= 0 {
-				return tomlValue{}, "", errors.New("expected key = value in the inline table")
+				return tomlValue{}, "", Refuse("editor.mod.why.tomlinpair", errors.New("expected key = value in the inline table"))
 			}
 			key := strings.TrimSpace(rest[:eq])
 			if !validKey(key) {
-				return tomlValue{}, "", fmt.Errorf("%q is not a plain key", key)
+				return tomlValue{}, "", refuseWords("tomlinkey", "%q is not a plain key", key)
 			}
 			for _, p := range pairs {
 				if p.key == key {
-					return tomlValue{}, "", fmt.Errorf("%s is given twice in the inline table", key)
+					return tomlValue{}, "", refuseWords("tomlinlinetwice", "%s is given twice in the inline table", key)
 				}
 			}
 			item, after, err := parseTOMLValue(rest[eq+1:])
@@ -245,7 +245,7 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 			if strings.HasPrefix(rest, ",") {
 				rest = strings.TrimSpace(rest[1:])
 			} else if !strings.HasPrefix(rest, "}") {
-				return tomlValue{}, "", errors.New("expected ',' or '}' in the inline table")
+				return tomlValue{}, "", Refuse("editor.mod.why.tomlinsep", errors.New("expected ',' or '}' in the inline table"))
 			}
 		}
 	case strings.HasPrefix(v, "true") && wordEnd(v, 4):
@@ -258,15 +258,15 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 			end++
 		}
 		if end < len(v) && (v[end] == '.' || v[end] == 'e' || v[end] == 'E' || v[end] == '_' || v[end] == ':' || v[end] == '-') {
-			return tomlValue{}, "", errors.New("only decimal integers are supported")
+			return tomlValue{}, "", Refuse("editor.mod.why.tomldecimal", errors.New("only decimal integers are supported"))
 		}
 		n, err := strconv.ParseInt(v[:end], 10, 64)
 		if err != nil {
-			return tomlValue{}, "", fmt.Errorf("%q is not an integer", v[:end])
+			return tomlValue{}, "", Refuse("editor.mod.why.value.notint", fmt.Errorf("%q is not an integer", v[:end]), v[:end])
 		}
 		return tomlValue{kind: tomlInt, num: n}, v[end:], nil
 	}
-	return tomlValue{}, "", fmt.Errorf("cannot read the value %q", v)
+	return tomlValue{}, "", refuseWords("tomlvalue", "cannot read the value %q", v)
 }
 
 // wordEnd reports whether v[i:] starts a new token rather than continuing a word.
@@ -300,7 +300,7 @@ func rewritePair(lines []string, n, from int, value string) (last int, err error
 	line := lines[n]
 	eq := strings.IndexByte(line[from:], '=')
 	if eq < 0 {
-		return n, errors.New("missing assignment")
+		return n, Refuse("editor.mod.why.tomlassign", errors.New("missing assignment"))
 	}
 	start := from + eq + 1
 	for start < len(line) && (line[start] == ' ' || line[start] == '\t') {
@@ -309,18 +309,18 @@ func rewritePair(lines []string, n, from int, value string) (last int, err error
 	key := strings.TrimSpace(strings.TrimPrefix(line[:from+eq], string(utf8BOM)))
 	code, last, tail, closed := continueList(line[start:], lines, n)
 	if !closed {
-		return n, fmt.Errorf("%s: the array is not closed", key)
+		return n, refuseWords("tomlarrclosed", "%s: the array is not closed", key)
 	}
 	old, rest, err := parseTOMLValue(code)
 	if err == nil {
 		err = onlyComment(rest)
 	}
 	if err != nil {
-		return n, fmt.Errorf("%s: %w", key, err)
+		return n, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 	}
 	next, _, err := parseTOMLValue(value)
 	if err != nil {
-		return n, fmt.Errorf("%s: new value: %w", key, err)
+		return n, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
 	}
 	if last == n {
 		tail = line[start+len(code):]

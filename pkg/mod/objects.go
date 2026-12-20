@@ -53,18 +53,18 @@ func ParseObjects(id, file string, data []byte) (ObjectData, error) {
 	if err != nil {
 		return ObjectData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return ObjectData{}, bad(p.line, "%s is outside a [[object]] table", p.key)
+		return ObjectData{}, bad(p.line, "obj.outside", "%s is outside a [[object]] table", p.key)
 	}
 	var out ObjectData
 	seen := map[string]bool{}
 	for _, t := range tables[1:] {
 		if t.name != "object" || !t.array {
-			return ObjectData{}, bad(t.line, "unknown table %q (this file holds [[object]])", t.name)
+			return ObjectData{}, bad(t.line, "obj.table", "unknown table %q (this file holds [[object]])", t.name)
 		}
 		o := Object{Mod: id, File: file, Line: t.line}
 		hasKey := false
@@ -72,7 +72,7 @@ func ParseObjects(id, file string, data []byte) (ObjectData, error) {
 			var err error
 			text := func(dst *string) {
 				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "%s must be a string that is not empty", p.key)
+					err = bad(p.line, "obj.string", "%s must be a string that is not empty", p.key)
 					return
 				}
 				*dst = p.val.str
@@ -81,7 +81,7 @@ func ParseObjects(id, file string, data []byte) (ObjectData, error) {
 			case "key":
 				text(&o.Key)
 				if err == nil && !objectKeyPattern.MatchString(o.Key) {
-					err = bad(p.line, "key %q must be 1 to 32 characters of a-z, 0-9 and _, starting with a letter", o.Key)
+					err = bad(p.line, "obj.key", "key %q must be 1 to 32 characters of a-z, 0-9 and _, starting with a letter", o.Key)
 				}
 				hasKey = true
 			case "name":
@@ -90,16 +90,16 @@ func ParseObjects(id, file string, data []byte) (ObjectData, error) {
 				text(&o.Picture)
 			case "tree":
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "tree must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "obj.tree", "tree must be true or false, not %s", p.val.kind)
 				}
 				o.Tree = p.val.flag
 			case OffField:
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "obj.off", "off must be true or false, not %s", p.val.kind)
 				}
 				o.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q (keys: key, name, picture, tree, off)", p.key)
+				err = bad(p.line, "obj.unknown", "unknown key %q (keys: key, name, picture, tree, off)", p.key)
 			}
 			if err != nil {
 				return ObjectData{}, err
@@ -109,10 +109,10 @@ func ParseObjects(id, file string, data []byte) (ObjectData, error) {
 			}
 		}
 		if !hasKey {
-			return ObjectData{}, bad(t.line, "[[object]] has no key")
+			return ObjectData{}, bad(t.line, "obj.nokey", "[[object]] has no key")
 		}
 		if seen[o.Key] {
-			return ObjectData{}, bad(t.line, "object %q stands twice in this file", o.Key)
+			return ObjectData{}, bad(t.line, "obj.twice", "object %q stands twice in this file", o.Key)
 		}
 		seen[o.Key] = true
 		out.Objects = append(out.Objects, o)

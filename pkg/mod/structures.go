@@ -80,18 +80,18 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 	if err != nil {
 		return StructureData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return StructureData{}, bad(p.line, "%s is outside a [[structure]] table", p.key)
+		return StructureData{}, bad(p.line, "str.outside", "%s is outside a [[structure]] table", p.key)
 	}
 	var out StructureData
 	seen := map[string]bool{}
 	for _, t := range tables[1:] {
 		if t.name != "structure" || !t.array {
-			return StructureData{}, bad(t.line, "unknown table %q (this file holds [[structure]])", t.name)
+			return StructureData{}, bad(t.line, "str.table", "unknown table %q (this file holds [[structure]])", t.name)
 		}
 		s := Structure{Mod: id, File: file, Line: t.line}
 		hasKey := false
@@ -99,14 +99,14 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 			var err error
 			text := func(dst *string) {
 				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "%s must be a string that is not empty", p.key)
+					err = bad(p.line, "str.string", "%s must be a string that is not empty", p.key)
 					return
 				}
 				*dst = p.val.str
 			}
 			number := func(dst *int, lo, hi int64) {
 				if p.val.kind != tomlInt || p.val.num < lo || p.val.num > hi {
-					err = bad(p.line, "%s must be an integer from %d to %d", p.key, lo, hi)
+					err = bad(p.line, "str.int", "%s must be an integer from %d to %d", p.key, lo, hi)
 					return
 				}
 				*dst = int(p.val.num)
@@ -115,7 +115,7 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 			case "key":
 				text(&s.Key)
 				if err == nil && !structureKeyPattern.MatchString(s.Key) {
-					err = bad(p.line, "key %q must be 1 to 32 characters of a-z, 0-9 and _, starting with a letter", s.Key)
+					err = bad(p.line, "str.key", "key %q must be 1 to 32 characters of a-z, 0-9 and _, starting with a letter", s.Key)
 				}
 				hasKey = true
 			case "name":
@@ -138,16 +138,16 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 				number(&s.Health, 0, MaxStructureHealth)
 			case "hover":
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "hover must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "str.hover", "hover must be true or false, not %s", p.val.kind)
 				}
 				s.NoHover = !p.val.flag
 			case OffField:
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "str.off", "off must be true or false, not %s", p.val.kind)
 				}
 				s.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q (keys: key, name, picture, destroyed, info_picture, width, height, full_height, health, hover, origin, off)", p.key)
+				err = bad(p.line, "str.unknown", "unknown key %q (keys: key, name, picture, destroyed, info_picture, width, height, full_height, health, hover, origin, off)", p.key)
 			}
 			if err != nil {
 				return StructureData{}, err
@@ -157,10 +157,10 @@ func ParseStructures(id, file string, data []byte) (StructureData, error) {
 			}
 		}
 		if !hasKey {
-			return StructureData{}, bad(t.line, "[[structure]] has no key")
+			return StructureData{}, bad(t.line, "str.nokey", "[[structure]] has no key")
 		}
 		if seen[s.Key] {
-			return StructureData{}, bad(t.line, "structure %q stands twice in this file", s.Key)
+			return StructureData{}, bad(t.line, "str.twice", "structure %q stands twice in this file", s.Key)
 		}
 		seen[s.Key] = true
 		out.Structures = append(out.Structures, s)

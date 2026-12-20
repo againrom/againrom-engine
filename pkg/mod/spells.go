@@ -376,7 +376,7 @@ func ParseSpells(id, file string, data []byte, setting func(name string) (int64,
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return SpellData{}, spellBad(file, p.line, "%s is outside a [global] or [[spell]] table", p.key)
+		return SpellData{}, badAt(file, p.line, "spl.outside", "%s is outside a [global] or [[spell]] table", p.key)
 	}
 	r := spellReader{file: file, setting: setting}
 	var out SpellData
@@ -399,14 +399,10 @@ func ParseSpells(id, file string, data []byte, setting func(name string) (int64,
 			}
 			out.Rows = append(out.Rows, row)
 		default:
-			return SpellData{}, spellBad(file, t.line, "unknown table %q (this file holds [global] and [[spell]])", t.name)
+			return SpellData{}, badAt(file, t.line, "spl.table", "unknown table %q (this file holds [global] and [[spell]])", t.name)
 		}
 	}
 	return out, nil
-}
-
-func spellBad(file string, line int, format string, args ...any) error {
-	return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
 }
 
 type spellReader struct {
@@ -414,8 +410,8 @@ type spellReader struct {
 	setting func(string) (int64, bool)
 }
 
-func (r spellReader) bad(line int, format string, args ...any) error {
-	return spellBad(r.file, line, format, args...)
+func (r spellReader) bad(line int, id, format string, args ...any) error {
+	return badAt(r.file, line, id, format, args...)
 }
 
 func (r spellReader) integer(name string, v tomlValue, line int) (int64, error) {
@@ -424,19 +420,19 @@ func (r spellReader) integer(name string, v tomlValue, line int) (int64, error) 
 		return v.num, nil
 	case tomlString:
 		if !strings.HasPrefix(v.str, "@") {
-			return 0, r.bad(line, "%s must be an integer or \"@setting\", not the text %q", name, v.str)
+			return 0, r.bad(line, "spl.inttext", "%s must be an integer or \"@setting\", not the text %q", name, v.str)
 		}
 		key := v.str[1:]
 		if r.setting == nil {
-			return 0, r.bad(line, "%s names the setting %q, and this file has none to read", name, key)
+			return 0, r.bad(line, "spl.setnone", "%s names the setting %q, and this file has none to read", name, key)
 		}
 		n, ok := r.setting(key)
 		if !ok {
-			return 0, r.bad(line, "%s names the setting %q, which is not an integer setting of this mod", name, key)
+			return 0, r.bad(line, "spl.setnotint", "%s names the setting %q, which is not an integer setting of this mod", name, key)
 		}
 		return n, nil
 	}
-	return 0, r.bad(line, "%s must be an integer or \"@setting\", not %s", name, v.kind)
+	return 0, r.bad(line, "spl.intorset", "%s must be an integer or \"@setting\", not %s", name, v.kind)
 }
 
 func (r spellReader) ranged(name string, v tomlValue, line int, lo, hi int64) (SpellInt, error) {
@@ -445,7 +441,7 @@ func (r spellReader) ranged(name string, v tomlValue, line int, lo, hi int64) (S
 		return SpellInt{}, err
 	}
 	if n < lo || n > hi {
-		return SpellInt{}, r.bad(line, "%s is %d, outside %d..%d", name, n, lo, hi)
+		return SpellInt{}, r.bad(line, "spl.range", "%s is %d, outside %d..%d", name, n, lo, hi)
 	}
 	return SpellInt{Set: true, Val: int32(n), Line: line}, nil
 }
@@ -459,10 +455,10 @@ func (r spellReader) table(name string, v tomlValue, line int) (SpellTable, erro
 	}
 	lo, hi, entries := rules.FormulaBounds(f)
 	if v.kind != tomlArray {
-		return SpellTable{}, r.bad(line, "%s must be an array of integers, not %s", name, v.kind)
+		return SpellTable{}, r.bad(line, "spl.intarray", "%s must be an array of integers, not %s", name, v.kind)
 	}
 	if len(v.list) == 0 || len(v.list) > entries {
-		return SpellTable{}, r.bad(line, "%s has %d entries, want 1..%d", name, len(v.list), entries)
+		return SpellTable{}, r.bad(line, "spl.entries", "%s has %d entries, want 1..%d", name, len(v.list), entries)
 	}
 	vals := make([]int32, len(v.list))
 	for i, item := range v.list {
@@ -471,7 +467,7 @@ func (r spellReader) table(name string, v tomlValue, line int) (SpellTable, erro
 			return SpellTable{}, err
 		}
 		if n < int64(lo) || n > int64(hi) {
-			return SpellTable{}, r.bad(line, "%s entry %d is %d, outside %d..%d", name, i, n, lo, hi)
+			return SpellTable{}, r.bad(line, "spl.entryrange", "%s entry %d is %d, outside %d..%d", name, i, n, lo, hi)
 		}
 		vals[i] = int32(n)
 	}
@@ -483,28 +479,28 @@ func (r spellReader) boolean(name string, v tomlValue, line int) (SpellBool, err
 		return SpellBool{Set: true, Val: v.flag, Line: line}, nil
 	}
 	if v.kind != tomlString {
-		return SpellBool{}, r.bad(line, "%s must be true, false or \"@setting\", not %s", name, v.kind)
+		return SpellBool{}, r.bad(line, "spl.boolset", "%s must be true, false or \"@setting\", not %s", name, v.kind)
 	}
 	n, err := r.integer(name, v, line)
 	if err != nil {
 		return SpellBool{}, err
 	}
 	if n != 0 && n != 1 {
-		return SpellBool{}, r.bad(line, "%s is %d from its setting, which must be 0 or 1", name, n)
+		return SpellBool{}, r.bad(line, "spl.setbool", "%s is %d from its setting, which must be 0 or 1", name, n)
 	}
 	return SpellBool{Set: true, Val: n == 1, Line: line}, nil
 }
 
 func (r spellReader) choice(name string, v tomlValue, line int, names []string) (SpellChoice, error) {
 	if v.kind != tomlString || !containsName(names, v.str) {
-		return SpellChoice{}, r.bad(line, "%s must be one of %s", name, strings.Join(names, ", "))
+		return SpellChoice{}, r.bad(line, "spl.oneof", "%s must be one of %s", name, strings.Join(names, ", "))
 	}
 	return SpellChoice{Set: true, Val: v.str, Line: line}, nil
 }
 
 func (r spellReader) ratio(name string, v tomlValue, line int) (SpellRatio, error) {
 	if v.kind != tomlArray || len(v.list) != 2 {
-		return SpellRatio{}, r.bad(line, "%s must be [numerator, denominator]", name)
+		return SpellRatio{}, r.bad(line, "spl.ratio", "%s must be [numerator, denominator]", name)
 	}
 	num, err := r.integer(name+" numerator", v.list[0], line)
 	if err != nil {
@@ -515,10 +511,10 @@ func (r spellReader) ratio(name string, v tomlValue, line int) (SpellRatio, erro
 		return SpellRatio{}, err
 	}
 	if num < 0 || num > SpellMaxRatio {
-		return SpellRatio{}, r.bad(line, "%s numerator is %d, outside 0..%d", name, num, SpellMaxRatio)
+		return SpellRatio{}, r.bad(line, "spl.numer", "%s numerator is %d, outside 0..%d", name, num, SpellMaxRatio)
 	}
 	if den < 1 || den > SpellMaxRatio {
-		return SpellRatio{}, r.bad(line, "%s denominator is %d, outside 1..%d", name, den, SpellMaxRatio)
+		return SpellRatio{}, r.bad(line, "spl.denom", "%s denominator is %d, outside 1..%d", name, den, SpellMaxRatio)
 	}
 	return SpellRatio{Set: true, Num: num, Den: den, Line: line}, nil
 }
@@ -557,7 +553,7 @@ func (r spellReader) global(t tomlTable) (SpellGlobal, error) {
 			}
 			continue
 		case "magnitude":
-			return SpellGlobal{}, r.bad(p.line, "magnitude has no [global] table: each spell's magnitude arm has its own shape, so give it in a [[spell]]")
+			return SpellGlobal{}, r.bad(p.line, "spl.magnitude", "magnitude has no [global] table: each spell's magnitude arm has its own shape, so give it in a [[spell]]")
 		case "book_size":
 			v, err := r.ranged("book_size", p.val, p.line, 1, int64(rules.SpellBookPositions()))
 			if err != nil {
@@ -566,7 +562,7 @@ func (r spellReader) global(t tomlTable) (SpellGlobal, error) {
 			g.BookSize = v
 			continue
 		default:
-			return SpellGlobal{}, r.bad(p.line, "unknown key %q in [global] (keys: damage_mul, heal_mul, mana_mul, range_mul, radius_mul, duration_mul, power, damage_factor, range_bonus, duration_factor, book_size)", p.key)
+			return SpellGlobal{}, r.bad(p.line, "spl.globalkey", "unknown key %q in [global] (keys: damage_mul, heal_mul, mana_mul, range_mul, radius_mul, duration_mul, power, damage_factor, range_bonus, duration_factor, book_size)", p.key)
 		}
 		v, err := r.ratio(p.key, p.val, p.line)
 		if err != nil {
@@ -585,10 +581,10 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 		switch p.key {
 		case "target":
 			if p.val.kind != tomlString {
-				return SpellRow{}, r.bad(p.line, "target must be a string, not %s", p.val.kind)
+				return SpellRow{}, r.bad(p.line, "spl.targetstr", "target must be a string, not %s", p.val.kind)
 			}
 			if strings.TrimSpace(p.val.str) == "" {
-				return SpellRow{}, r.bad(p.line, "target is empty")
+				return SpellRow{}, r.bad(p.line, "spl.targetempty", "target is empty")
 			}
 			row.Target = p.val.str
 			continue
@@ -641,7 +637,7 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 		case "imported":
 			row.Imported, err = r.boolean("imported", p.val, p.line)
 		default:
-			err = r.bad(p.line, "unknown key %q in [[spell]] (keys: target, %s)", p.key, strings.Join(SpellFieldNames(), ", "))
+			err = r.bad(p.line, "spl.spellkey", "unknown key %q in [[spell]] (keys: target, %s)", p.key, strings.Join(SpellFieldNames(), ", "))
 		}
 		if err != nil {
 			return SpellRow{}, err
@@ -649,22 +645,22 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 		changes = true
 	}
 	if row.Target == "" {
-		return SpellRow{}, r.bad(t.line, "[[spell]] has no target")
+		return SpellRow{}, r.bad(t.line, "spl.notarget", "[[spell]] has no target")
 	}
 	if !changes {
-		return SpellRow{}, r.bad(t.line, "[[spell]] of %q changes nothing", row.Target)
+		return SpellRow{}, r.bad(t.line, "spl.nochange", "[[spell]] of %q changes nothing", row.Target)
 	}
 	if row.Off.Val && row.BookPosition.Set {
-		return SpellRow{}, r.bad(row.BookPosition.Line, "%s is off, so book_position does not apply to it", row.Target)
+		return SpellRow{}, r.bad(row.BookPosition.Line, "spl.bookoff", "%s is off, so book_position does not apply to it", row.Target)
 	}
 	if row.CastRow != nil && !row.Cast.Set {
-		return SpellRow{}, r.bad(row.CastRow.Line, "cast_row of %s needs cast, the picture it is the row of", row.Target)
+		return SpellRow{}, r.bad(row.CastRow.Line, "spl.castrow", "cast_row of %s needs cast, the picture it is the row of", row.Target)
 	}
 	if row.BurstRow != nil && !row.Burst.Set {
-		return SpellRow{}, r.bad(row.BurstRow.Line, "burst_row of %s needs burst, the picture it is the row of", row.Target)
+		return SpellRow{}, r.bad(row.BurstRow.Line, "spl.burstrow", "burst_row of %s needs burst, the picture it is the row of", row.Target)
 	}
 	if row.Imported.Val && len(row.Pictures()) == 0 {
-		return SpellRow{}, r.bad(row.Imported.Line, "imported marks the pictures of %s, and the row names none", row.Target)
+		return SpellRow{}, r.bad(row.Imported.Line, "spl.imported", "imported marks the pictures of %s, and the row names none", row.Target)
 	}
 	return row, nil
 }
@@ -672,7 +668,7 @@ func (r spellReader) row(id string, t tomlTable) (SpellRow, error) {
 // picture reads a row's picture field: a path the reference rule admits.
 func (r spellReader) picture(id string, ref Reference, p tomlPair) (SpellPicture, error) {
 	if p.val.kind != tomlString {
-		return SpellPicture{}, r.bad(p.line, "%s must be a path in the mod, not %s", p.key, p.val.kind)
+		return SpellPicture{}, r.bad(p.line, "spl.path", "%s must be a path in the mod, not %s", p.key, p.val.kind)
 	}
 	rel, err := ref.Check(r.file, p.line, p.key, p.val.str)
 	if err != nil {
@@ -685,14 +681,14 @@ func (r spellReader) picture(id string, ref Reference, p tomlPair) (SpellPicture
 func (r spellReader) sheet(p tomlPair) (*SpellSheet, error) {
 	keys := SpellSheetKeys()
 	if p.val.kind != tomlInline {
-		return nil, r.bad(p.line, "%s must be { %s }, not %s", p.key, strings.Join(keys, ", "), p.val.kind)
+		return nil, r.bad(p.line, "spl.inline", "%s must be { %s }, not %s", p.key, strings.Join(keys, ", "), p.val.kind)
 	}
 	s := &SpellSheet{Line: p.line}
 	dst := s.Ints()
 	for _, q := range p.val.tbl {
 		i := slices.Index(keys, q.key)
 		if i < 0 {
-			return nil, r.bad(p.line, "unknown key %q in %s (keys: %s)", q.key, p.key, strings.Join(keys, ", "))
+			return nil, r.bad(p.line, "spl.subkey", "unknown key %q in %s (keys: %s)", q.key, p.key, strings.Join(keys, ", "))
 		}
 		v, err := r.ranged(p.key+"."+q.key, q.val, p.line, spellSheetBounds[i][0], spellSheetBounds[i][1])
 		if err != nil {
@@ -701,14 +697,14 @@ func (r spellReader) sheet(p tomlPair) (*SpellSheet, error) {
 		*dst[i] = v
 	}
 	if len(p.val.tbl) == 0 {
-		return nil, r.bad(p.line, "%s changes nothing", p.key)
+		return nil, r.bad(p.line, "spl.subnothing", "%s changes nothing", p.key)
 	}
 	return s, nil
 }
 
 func (r spellReader) damage(row *SpellRow, p tomlPair) error {
 	if p.val.kind != tomlInline {
-		return r.bad(p.line, "damage must be { min = N, max = N }, not %s", p.val.kind)
+		return r.bad(p.line, "spl.damagetype", "damage must be { min = N, max = N }, not %s", p.val.kind)
 	}
 	for _, q := range p.val.tbl {
 		switch q.key {
@@ -725,38 +721,38 @@ func (r spellReader) damage(row *SpellRow, p tomlPair) error {
 			}
 			row.DamageMax = v
 		default:
-			return r.bad(p.line, "unknown key %q in damage (keys: min, max)", q.key)
+			return r.bad(p.line, "spl.damagekey", "unknown key %q in damage (keys: min, max)", q.key)
 		}
 	}
 	if !row.DamageMin.Set || !row.DamageMax.Set {
-		return r.bad(p.line, "damage needs both min and max")
+		return r.bad(p.line, "spl.damageboth", "damage needs both min and max")
 	}
 	if row.DamageMin.Val > row.DamageMax.Val {
-		return r.bad(p.line, "damage.min %d is above damage.max %d", row.DamageMin.Val, row.DamageMax.Val)
+		return r.bad(p.line, "spl.damageorder", "damage.min %d is above damage.max %d", row.DamageMin.Val, row.DamageMax.Val)
 	}
 	if row.DamageMax.Val == 0 {
-		return r.bad(p.line, "damage is 0 to 0; a spell that does no damage or healing is not edited this way")
+		return r.bad(p.line, "spl.damagezero", "damage is 0 to 0; a spell that does no damage or healing is not edited this way")
 	}
 	return nil
 }
 
 func (r spellReader) effect(p tomlPair) (*SpellEffectEdit, error) {
 	if p.val.kind != tomlInline {
-		return nil, r.bad(p.line, "effect must be { kind, magnitude, mode, duration }, not %s", p.val.kind)
+		return nil, r.bad(p.line, "spl.effecttype", "effect must be { kind, magnitude, mode, duration }, not %s", p.val.kind)
 	}
 	e := &SpellEffectEdit{Line: p.line}
 	for _, q := range p.val.tbl {
 		switch q.key {
 		case "kind", "mode":
 			if q.val.kind != tomlString {
-				return nil, r.bad(p.line, "effect.%s must be a string, not %s", q.key, q.val.kind)
+				return nil, r.bad(p.line, "spl.effectstr", "effect.%s must be a string, not %s", q.key, q.val.kind)
 			}
 			names, dst := SpellEffectKinds(), &e.Kind
 			if q.key == "mode" {
 				names, dst = SpellEffectModes(), &e.Mode
 			}
 			if !containsName(names, q.val.str) {
-				return nil, r.bad(p.line, "effect.%s is %q (use %s)", q.key, q.val.str, strings.Join(names, ", "))
+				return nil, r.bad(p.line, "spl.effectuse", "effect.%s is %q (use %s)", q.key, q.val.str, strings.Join(names, ", "))
 			}
 			*dst = q.val.str
 		case "magnitude":
@@ -772,11 +768,11 @@ func (r spellReader) effect(p tomlPair) (*SpellEffectEdit, error) {
 			}
 			e.Duration = v
 		default:
-			return nil, r.bad(p.line, "unknown key %q in effect (keys: kind, magnitude, mode, duration)", q.key)
+			return nil, r.bad(p.line, "spl.effectkey", "unknown key %q in effect (keys: kind, magnitude, mode, duration)", q.key)
 		}
 	}
 	if e.Kind == "" && e.Mode == "" && !e.Magnitude.Set && !e.Duration.Set {
-		return nil, r.bad(p.line, "effect changes nothing")
+		return nil, r.bad(p.line, "spl.effectnothing", "effect changes nothing")
 	}
 	return e, nil
 }

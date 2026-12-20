@@ -31,7 +31,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 	}
 	e := Load(dir)
 	if e.Err != nil {
-		return Manifest{}, nil, fmt.Errorf("mod folder %s: %v", dir, e.Err)
+		return Manifest{}, nil, refuseIn("editor.mod.wrap.modfolder", fmt.Errorf("mod folder %s: %v", dir, e.Err), e.Err, dir)
 	}
 	id := e.Manifest.ID
 	if _, err := ReadInstallFiles(id, dir, CommonFiles); err != nil {
@@ -122,15 +122,15 @@ func Pack(dir string) (Manifest, []byte, error) {
 		return Manifest{}, nil, refuseSource(Source{Mod: id, File: name.Path}, "unpackable", "cannot be packed: %s", name.Reason)
 	}
 	if err != nil {
-		return Manifest{}, nil, fmt.Errorf("mod %q: %w", id, err)
+		return Manifest{}, nil, refuseIn("editor.mod.wrap.mod", fmt.Errorf("mod %q: %w", id, err), err, id)
 	}
 	packed, err := openPackedBytes(PackedName(id), b)
 	if err != nil {
-		return Manifest{}, nil, fmt.Errorf("mod %q: the packed file does not read back: %w", id, err)
+		return Manifest{}, nil, refuseIn("editor.mod.wrap.packback", fmt.Errorf("mod %q: the packed file does not read back: %w", id, err), err, id)
 	}
 	want, err := t.Digest()
 	if err != nil {
-		return Manifest{}, nil, fmt.Errorf("mod %q: %w", id, err)
+		return Manifest{}, nil, refuseIn("editor.mod.wrap.mod", fmt.Errorf("mod %q: %w", id, err), err, id)
 	}
 	if got, err := packed.Digest(); err != nil || got != want {
 		return Manifest{}, nil, fmt.Errorf("mod %q: the packed file reads back as other files than the folder (%v)", id, err)

@@ -92,7 +92,7 @@ func (r Reference) Path(value string) (string, error) {
 func (r Reference) Check(file string, line int, field, value string) (string, error) {
 	rel, err := r.Path(value)
 	if err != nil {
-		return "", &ItemFileError{File: file, Line: line, Msg: field + " " + err.Error()}
+		return "", atRow(file, line, refuseIn("editor.mod.wrap.fieldof", fmt.Errorf("%s %w", field, err), err, field))
 	}
 	return rel, nil
 }

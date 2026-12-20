@@ -45,7 +45,7 @@ func missionPairs(m Mission) ([]missionPair, error) {
 		}
 		q, err := writeString(value)
 		if err != nil {
-			firstErr = fmt.Errorf("%s: %w", key, err)
+			firstErr = refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 			return ""
 		}
 		return q
@@ -419,7 +419,7 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 				}
 			}
 			if err != nil {
-				return nil, fmt.Errorf("line %d: %w", p.line, err)
+				return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", p.line, err), err, p.line)
 			}
 		}
 		text := strings.Join(block, "") + tails[index]
@@ -453,14 +453,14 @@ func RewriteValues(source []byte, edits []ValueEdit) ([]byte, error) {
 	lines := strings.SplitAfter(string(source), "\n")
 	for _, e := range edits {
 		if e.Line < 1 || e.Line > len(lines) {
-			return nil, fmt.Errorf("line %d is not in the file", e.Line)
+			return nil, refuseWords("linegone", "line %d is not in the file", e.Line)
 		}
 		q, err := writeString(e.Value)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", e.Line, err)
+			return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
 		}
 		if _, err := rewritePair(lines, e.Line-1, 0, q); err != nil {
-			return nil, fmt.Errorf("line %d: %w", e.Line, err)
+			return nil, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", e.Line, err), err, e.Line)
 		}
 	}
 	out := []byte(strings.Join(lines, ""))
