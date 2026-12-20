@@ -102,17 +102,6 @@ func (secondCampaignRules) chat() *chatAdapter { return &secondChat }
 // campaign runs in campaign mode (R2-ENGINE-296).
 func (secondCampaignRules) chatCampaign(town *Town) bool { return town != nil && town.second != nil }
 
-// hires reads the campaign's bank when the town holds the campaign; a town
-// without it enters as the first game's.
-func (secondCampaignRules) hires(town *Town, table *mapload.Table) hireState {
-	if town == nil || town.second == nil {
-		return hireState{town: town, table: table}
-	}
-	s := town.second.hireState()
-	s.town, s.table = town, table
-	return s
-}
-
 func (secondCampaignRules) routeStages() []routeStage { return secondRouteStages }
 
 func (secondCampaignRules) eventTags() eventTags { return secondEventTags }

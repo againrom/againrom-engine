@@ -228,6 +228,17 @@ func (sharedCampaignRules) place(s *CampaignSession) partyPlace {
 	return partyPlace{}
 }
 
+// hires reads the campaign's bank when the town holds the campaign; a town
+// without it reads its pools alone.
+func (sharedCampaignRules) hires(town *Town, table *mapload.Table) hireState {
+	if town == nil || town.second == nil {
+		return hireState{town: town, table: table}
+	}
+	s := town.second.hireState()
+	s.town, s.table = town, table
+	return s
+}
+
 func (sharedCampaignRules) canEnter(town *Town, n int) bool {
 	return town == nil || town.second == nil || town.second.canEnter(n)
 }

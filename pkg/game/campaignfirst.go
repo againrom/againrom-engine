@@ -54,11 +54,6 @@ func (firstCampaignRules) chat() *chatAdapter { return &firstChat }
 // chatCampaign: the first game's adapter has no campaign rule.
 func (firstCampaignRules) chatCampaign(*Town) bool { return false }
 
-// hires: the first game keeps no hire bank.
-func (firstCampaignRules) hires(town *Town, table *mapload.Table) hireState {
-	return hireState{town: town, table: table}
-}
-
 func (firstCampaignRules) routeStages() []routeStage { return firstRouteStages }
 
 func (firstCampaignRules) eventTags() eventTags { return firstEventTags }

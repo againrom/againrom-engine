@@ -60,6 +60,7 @@ var ProfileAllowed = map[string]string{
 	"pkg/game/campaignservice.go#campaignOf":            "the one picker of the campaign service",
 	"pkg/game/campaignservice.go#carryHall":             "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#place":                 "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#hires":                 "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#canEnter":              "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#enterMission":          "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#seatWorld":             "the shared campaign rules guard the second campaign state both games answer through",

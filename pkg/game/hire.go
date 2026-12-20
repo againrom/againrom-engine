@@ -11,13 +11,13 @@ import (
 // hireRow is one hire of a game's hire rows: the identity a hired member
 // carries, as its tavern type when tavern holds and as its campaign hire
 // number otherwise, the row arm its actor resolves through, and the bank
-// slots of its selection, availability and town. A game without a hire bank
-// holds the slots 0.
+// slots of its selection, availability, town and stage. A tavern row reads
+// the town's chapter stock and holds the slots 0.
 type hireRow struct {
-	identity                      int
-	tavern                        bool
-	arm                           mapload.CampaignActorProfile
-	selection, availability, town int
+	identity                             int
+	tavern                               bool
+	arm                                  mapload.CampaignActorProfile
+	selection, availability, town, stage int
 }
 
 // holds reports whether m is a member hired by r.
@@ -64,22 +64,28 @@ func (c *secondCampaign) hireState() hireState {
 }
 
 // hireProfile is one game's hire as data: its rows, the moment the producer
-// builds a member, the cost source, the walk the offers take, the stage a
-// row's arm reads, what offers a row and what selects it, which rows march
-// at mission entry, and for a squad game the squad size and price.
+// builds a member, the cost source, whether a member wears its joined
+// spells, and the order the offers take. What offers a row, what selects
+// it, which rows march at mission entry and the stage a row's arm reads are
+// the row's own values over the hire state; a gold hire offers the row's
+// whole pool as one squad at the squad price.
 type hireProfile struct {
 	rows       []hireRow
 	moment     hireMoment
 	cost       hireCost
 	wornSpells bool
-	walk       func(s hireState) []int
-	stage      func(s hireState) int
-	offered    func(s hireState, r hireRow) int
-	selected   func(s hireState, r hireRow) bool
-	marches    func(s hireState, r hireRow) bool
-	squad      func(s hireState, r hireRow) (count, capacity int)
-	price      func(s hireState, r hireRow, count int) (int, bool)
+	order      hireOrder
 }
+
+// hireOrder is the walk the offers take.
+type hireOrder int
+
+const (
+	// hireRowOrder offers the rows in row order.
+	hireRowOrder hireOrder = iota
+	// hireStockOrder offers them in the town's tavern stock order.
+	hireStockOrder
+)
 
 // row is the hire row of identity id.
 func (p *hireProfile) row(id int) (hireRow, bool) {
@@ -87,6 +93,75 @@ func (p *hireProfile) row(id int) (hireRow, bool) {
 		return hireRow{}, false
 	}
 	return p.rows[id-1], true
+}
+
+// walk is p's rows in the order its offers take over s.
+func (p *hireProfile) walk(s hireState) []hireRow {
+	if p.order != hireStockOrder {
+		return p.rows
+	}
+	var walk []hireRow
+	for _, id := range tavernStockWalk(s.town.tavernStockIDs) {
+		if r, ok := p.row(id); ok {
+			walk = append(walk, r)
+		}
+	}
+	return walk
+}
+
+// stageOf is the stage r's arm reads over s: the chapter's mercenary level
+// for a tavern row, the row's stage slot otherwise.
+func (r hireRow) stageOf(s hireState) int {
+	if r.tavern {
+		return mercenaryLevel(s.town.Chapter())
+	}
+	return int(s.bank[r.stage])
+}
+
+// offered is the offer kind of r over s, 0 for none. A tavern row offers a
+// hire when the chapter lists its type, the type is enabled, hired nowhere
+// else and its pool holds a member. A bank row offers a hire standing in the
+// party's town whose availability is 1 (a hire) or 2 (a refusal).
+func (r hireRow) offered(s hireState) int {
+	if r.tavern {
+		t, typ := s.town, r.identity
+		if !slices.Contains(t.ChapterData().Mercenaries, typ) || !t.MercenaryEnabled(typ) || t.mercenaryHiredElsewhere(typ) || t.MercenaryPool(typ) <= 0 {
+			return 0
+		}
+		return 1
+	}
+	if s.bank == nil {
+		return 0
+	}
+	kind := s.bank[r.availability]
+	if int(s.bank[r.town]) != s.here || kind != 1 && kind != 2 {
+		return 0
+	}
+	return int(kind)
+}
+
+// selected reports whether r is hired over s: the town's hired flag of a
+// tavern row, the row's selection word otherwise.
+func (r hireRow) selected(s hireState) bool {
+	if r.tavern {
+		return s.town.MercenaryHired(r.identity)
+	}
+	return s.bank[r.selection] > 0
+}
+
+// marches reports whether r enters the mission at entry over s: a bank row
+// whose selection and availability are set. A tavern row never does.
+func (r hireRow) marches(s hireState) bool {
+	return !r.tavern && s.bank[r.selection] != 0 && s.bank[r.availability] != 0
+}
+
+// squad is r's squad over s: the type's whole pool, its capacity, and the
+// squad price, ok false when the table prices none.
+func (r hireRow) squad(s hireState) (count, capacity, price int, ok bool) {
+	count = s.town.MercenaryPool(r.identity)
+	capacity = max(s.town.MercenaryCapacity(r.identity), count)
+	price, ok = mercenarySquadPrice(s.table, s.town.Chapter(), r.identity, count)
+	return count, capacity, price, ok
 }
 
 // tavernHires is the first game's hire: mercenary types 1 and 2 are the
@@ -108,74 +183,45 @@ var tavernHires = hireProfile{
 		}
 		return rows
 	}(),
-	moment: hireAtOffer, cost: hireGold, wornSpells: true,
-	walk:  func(s hireState) []int { return tavernStockWalk(s.town.tavernStockIDs) },
-	stage: func(s hireState) int { return mercenaryLevel(s.town.Chapter()) },
-	offered: func(s hireState, r hireRow) int {
-		t, typ := s.town, r.identity
-		if !slices.Contains(t.ChapterData().Mercenaries, typ) || !t.MercenaryEnabled(typ) || t.mercenaryHiredElsewhere(typ) || t.MercenaryPool(typ) <= 0 {
-			return 0
-		}
-		return 1
-	},
-	selected: func(s hireState, r hireRow) bool { return s.town.MercenaryHired(r.identity) },
-	squad: func(s hireState, r hireRow) (int, int) {
-		count := s.town.MercenaryPool(r.identity)
-		return count, max(s.town.MercenaryCapacity(r.identity), count)
-	},
-	price: func(s hireState, r hireRow, count int) (int, bool) {
-		return mercenarySquadPrice(s.table, s.town.Chapter(), r.identity, count)
-	},
+	moment: hireAtOffer, cost: hireGold, wornSpells: true, order: hireStockOrder,
 }
 
 // The hire bank: hire h (1..20) has selection slot 511+h, availability slot
-// 531+h and town slot 551+h (R2-ENGINE-221, R2-ENGINE-380).
+// 531+h and town slot 551+h (R2-ENGINE-221, R2-ENGINE-380); every hire reads
+// its stage from the campaign stage, slot 768.
 const (
 	secondHireSlots        = 20
 	secondHireSelection    = 512
 	secondHireAvailability = 532
 	secondHireTown         = 552
+	secondHireStage        = 768
 )
 
 // bankHires is the second game's hire: hire h resolves through the Humans
 // or Units row keyed 10000+10h and its stage variant. A hire toggles the
 // row's selection word, and mission entry builds each hire whose selection
-// and availability are set. An offer is a hire standing in the party's town
-// whose availability is 1 (a hire) or 2 (a refusal).
+// and availability are set.
 var bankHires = hireProfile{
 	rows: func() []hireRow {
 		rows := make([]hireRow, secondHireSlots)
 		for i := range rows {
-			rows[i] = hireRow{identity: i + 1, selection: secondHireSelection + i, availability: secondHireAvailability + i, town: secondHireTown + i,
+			rows[i] = hireRow{identity: i + 1, selection: secondHireSelection + i, availability: secondHireAvailability + i, town: secondHireTown + i, stage: secondHireStage,
 				arm: mapload.CampaignActorProfile{ServerBase: 10000, ServerStride: 10, StageDivisor: 10, StageBias: -2,
 					Temporary: true, RowFigure: true, RowRotation: true, RowDefinition: true}}
 		}
 		return rows
 	}(),
-	moment: hireAtEntry, cost: hireBankBit,
-	stage: func(s hireState) int { return int(s.bank[768]) },
-	offered: func(s hireState, r hireRow) int {
-		if s.bank == nil {
-			return 0
-		}
-		kind := s.bank[r.availability]
-		if int(s.bank[r.town]) != s.here || kind != 1 && kind != 2 {
-			return 0
-		}
-		return int(kind)
-	},
-	selected: func(s hireState, r hireRow) bool { return s.bank[r.selection] > 0 },
-	marches:  func(s hireState, r hireRow) bool { return s.bank[r.selection] != 0 && s.bank[r.availability] != 0 },
+	moment: hireAtEntry, cost: hireBankBit, wornSpells: false, order: hireRowOrder,
 }
 
 // hireMembers is the one hire producer: count members of profile p's row
-// id, each resolved through the row's arm at the stage p reads over s.
+// id, each resolved through the row's arm at the stage the row reads over s.
 func hireMembers(p *hireProfile, s hireState, id, count int) ([]mapload.PartyMember, bool) {
 	r, ok := p.row(id)
 	if !ok || s.table == nil || count <= 0 {
 		return nil, false
 	}
-	spec := mapload.CampaignActorSpec{Profile: r.arm, Identity: r.identity, Stage: p.stage(s), Hire: !r.tavern}
+	spec := mapload.CampaignActorSpec{Profile: r.arm, Identity: r.identity, Stage: r.stageOf(s), Hire: !r.tavern}
 	if r.tavern {
 		spec.MercenaryType = uint8(r.identity)
 	}
@@ -194,33 +240,24 @@ func hireMembers(p *hireProfile, s hireState, id, count int) ([]mapload.PartyMem
 }
 
 // hireOffers is the hire options of the one offer list: each row p offers
-// over s, in p's walk, as an option of the kind p offers it with the row's
-// identity as NPC key and its selection as the high bit; a squad option
+// over s, in p's walk, as an option of the kind the row offers with its
+// identity as NPC key and its selection as the high bit; a gold hire's option
 // carries its size, capacity, price and whether the purse affords it.
 func hireOffers(p *hireProfile, s hireState) []innOffer {
-	walk := p.rows
-	if p.walk != nil {
-		walk = nil
-		for _, id := range p.walk(s) {
-			if r, ok := p.row(id); ok {
-				walk = append(walk, r)
-			}
-		}
-	}
 	var out []innOffer
-	for _, r := range walk {
-		kind := p.offered(s, r)
+	for _, r := range p.walk(s) {
+		kind := r.offered(s)
 		if kind == 0 {
 			continue
 		}
-		o := innOffer{kind: kind, npc: r.identity, high: p.selected(s, r)}
-		if p.squad != nil {
-			o.count, o.capacity = p.squad(s, r)
-			price, ok := p.price(s, r, o.count)
+		o := innOffer{kind: kind, npc: r.identity, high: r.selected(s)}
+		if p.cost == hireGold {
+			var ok bool
+			o.count, o.capacity, o.price, ok = r.squad(s)
 			if !ok {
 				continue
 			}
-			o.price, o.affordable = price, o.high || price <= s.town.Gold()
+			o.affordable = o.high || o.price <= s.town.Gold()
 		}
 		out = append(out, o)
 	}
@@ -243,7 +280,7 @@ func enterHires(rules campaignService, files *gameFiles, party []mapload.PartyMe
 	seen := make([]bool, len(p.rows)+1)
 	for _, m := range party {
 		if i := slices.IndexFunc(p.rows, func(r hireRow) bool { return r.holds(m) }); i >= 0 {
-			if seen[i+1] || !p.marches(s, p.rows[i]) {
+			if seen[i+1] || !p.rows[i].marches(s) {
 				continue
 			}
 			seen[i+1] = true
@@ -251,12 +288,12 @@ func enterHires(rules campaignService, files *gameFiles, party []mapload.PartyMe
 		out = append(out, m)
 	}
 	for _, r := range p.rows {
-		if seen[r.identity] || !p.marches(s, r) {
+		if seen[r.identity] || !r.marches(s) {
 			continue
 		}
 		members, ok := hireMembers(p, s, r.identity, 1)
 		if !ok {
-			return nil, fmt.Errorf("campaign hire %d at stage %d has no actor template", r.identity, p.stage(s))
+			return nil, fmt.Errorf("campaign hire %d at stage %d has no actor template", r.identity, r.stageOf(s))
 		}
 		out = append(out, members[0])
 	}
