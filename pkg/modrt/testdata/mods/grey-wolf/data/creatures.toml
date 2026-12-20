@@ -1,0 +1,8 @@
+[[creature]]
+key = "grey_wolf"
+name = "Grey wolf"
+sheet = "assets/creatures/grey_wolf/sprites.256"
+info_picture = "assets/creatures/grey_wolf/info.bmp"
+face = 1
+class = { Width = 16, Height = 16, CenterX = 8, CenterY = 12, SelectionX1 = 4, SelectionX2 = 12, SelectionY1 = 4, SelectionY2 = 14, Flip = 1, MovePhases = 1, MoveAnimTime = [2], MoveAnimFrame = [0], AttackPhases = 1, AttackAnimTime = [2], AttackAnimFrame = [0], DyingPhases = 1, BonePhases = 1, TileSize = 1 }
+stats = [20, 40, 10, 10, 50, 40, 0, 0, 20, 16, 6, 3, 7, -1, 20, 20, 0, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 10, 0, 10, 1, 10, 60, 10, 30, 0, -1, -1, -1]

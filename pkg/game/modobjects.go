@@ -20,17 +20,18 @@ var objectClassKind = modClassKind[mod.Object, *terrain.StaticClass]{
 	key:     func(o mod.Object) string { return o.Key },
 	nameKey: func(o mod.Object) string { return o.Name },
 	build:   func(_ int, o mod.Object, name string) (*terrain.StaticClass, error) { return modObjectClass(o, name) },
-	open: func(f *FrontEnd) (int, func([]int, []mod.Object, []*terrain.StaticClass, []int), bool) {
+	open: func(f *FrontEnd) (int, func([]int, []mod.Object, []*terrain.StaticClass, []int) error, bool) {
 		if f.Statics == nil {
 			return 0, nil, false
 		}
 		first := firstFreeClassID(len(f.Statics.Classes), func(id int) bool { return f.Statics.Classes[id] != nil }, 0)
-		return first, func(placed []int, _ []mod.Object, classes []*terrain.StaticClass, _ []int) {
+		return first, func(placed []int, _ []mod.Object, classes []*terrain.StaticClass, _ []int) error {
 			set := *f.Statics
 			for i, class := range classes {
 				set.Classes[placed[i]] = class
 			}
 			f.Statics = &set
+			return nil
 		}, true
 	},
 }

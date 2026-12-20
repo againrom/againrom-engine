@@ -108,6 +108,13 @@ func staticsOf(src terrain.EntrySource, classes *ObjectCatalog) *terrain.StaticS
 	return set
 }
 
+// sheetCheck refuses bytes the sheet cache cannot decode: a mod's unit sheet
+// is read as the install's sheets are.
+func sheetCheck(b []byte) error {
+	_, err := spr256.Decode(b)
+	return err
+}
+
 // sheetCache reads and decodes each .256 sheet once per load, remembering the
 // failures as well as the successes: a nil entry is a sheet that is absent or
 // will not decode, and a second class naming it must not re-read it to find that

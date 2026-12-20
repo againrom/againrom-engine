@@ -1,0 +1,195 @@
+package game
+
+import (
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+
+	"againrom/pkg/data"
+	"againrom/pkg/mod"
+	terrain "againrom/pkg/render/terrain"
+	"againrom/pkg/sim"
+)
+
+// modCreatureSoundBase is the first sound slot a mod creature's sounds take:
+// past every slot a sound registry names, eight slots a class.
+const modCreatureSoundBase = 0x10000
+
+// modCreatureClassOwn are the units.reg keys the engine sets for a mod
+// creature, which its row's class table does not state: its identity, its
+// files, its tiers (the colour tables beside the sheet), its corpse (itself)
+// and its sounds (the row's sounds).
+var modCreatureClassOwn = map[string]bool{"ID": true, "File": true, "DescText": true, "Sound": true, "InfoPicture": true,
+	"Parent": true, "Palette": true, "Dying": true, "InMapEditor": true, "Index": true}
+
+// modCreature is one creature row built: its registry class, its drawn
+// class and its Units row.
+type modCreature struct {
+	reg    data.UnitClass
+	drawn  *terrain.UnitClass
+	params []int32
+	name   string
+}
+
+// creatureClassKind is the Creatures kind: a row's class joins the unit set,
+// its sounds the sound bank, its flight geometry the flight inputs and its
+// row the Units table, under one id that is its class and its type id.
+var creatureClassKind = modClassKind[mod.Creature, *modCreature]{
+	noun: "creatures", registry: "unit", behaviour: false,
+	empty: func(d mod.Data) bool { return d.Creatures.Empty() },
+	rows: func(d mod.Data) ([]mod.Creature, []mod.Override, map[string]int, error) {
+		records, overrides, err := mod.MergeCreatures(d.Creatures)
+		return records, overrides, mod.CreatureIDs(d.Creatures), err
+	},
+	key:     func(c mod.Creature) string { return c.Key },
+	nameKey: func(c mod.Creature) string { return c.Name },
+	build: func(id int, c mod.Creature, name string) (*modCreature, error) {
+		return buildModCreature(int32(id), c, name)
+	},
+	open: func(f *FrontEnd) (int, func([]int, []mod.Creature, []*modCreature, []int) error, bool) {
+		if f.Units == nil || f.Table == nil || f.Table.Units == nil {
+			return 0, nil, false
+		}
+		return firstFreeCreatureID(f.Units, f.Table.Units), func(placed []int, rows []mod.Creature, built []*modCreature, _ []int) error {
+			return f.joinModCreatures(placed, rows, built)
+		}, true
+	},
+}
+
+// firstFreeCreatureID is the id after the last class the unit set holds and
+// the last type id a Units row names.
+func firstFreeCreatureID(set *terrain.UnitSet, units data.Collection) int {
+	last := 0
+	for id := range set.Classes {
+		last = max(last, int(id))
+	}
+	for i := 0; i < units.Len(); i++ {
+		if typeID, _, ok := data.UnitKeyPair(units.EntryParams(i)); ok {
+			last = max(last, int(typeID))
+		}
+	}
+	return last + 1
+}
+
+// modCreatureBase is the sheet path, without its extension, a row's sheet is
+// served at inside the graphics container.
+func modCreatureBase(c mod.Creature) string {
+	return path.Join("mod", c.Mod, "creatures", c.Key, "sprites")
+}
+
+// memorySource is a graphics source of the bytes it holds.
+type memorySource map[string][]byte
+
+func (m memorySource) ReadFile(name string) ([]byte, error) {
+	if b, ok := m[name]; ok {
+		return b, nil
+	}
+	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+}
+
+// buildModCreature is a row's class under id: the class table's keys, the
+// engine's own keys, and the sheet and colour tables drawn by the one unit
+// loader (unitSet) the install's classes take.
+func buildModCreature(id int32, c mod.Creature, name string) (*modCreature, error) {
+	reg := data.UnitClass{ID: id, Parent: -1, Dying: id, DescText: name, Palette: int32(len(c.PaletteBytes))}
+	for _, k := range c.Class {
+		if modCreatureClassOwn[k.Name] {
+			return nil, c.Errorf("class", "creature %q: the engine sets class key %s", c.Key, k.Name)
+		}
+		var v any = k.Int
+		if k.Array {
+			v = k.Ints
+		}
+		if err := reg.SetKeyValue(k.Name, v); err != nil {
+			return nil, c.Errorf("class", "creature %q: %v", c.Key, err)
+		}
+	}
+	base := modCreatureBase(c)
+	sheet, overlay := data.UnitSheetPaths(base)
+	src := memorySource{graphicsPrefix + sheet: c.SheetBytes}
+	if c.OverlayBytes != nil {
+		src[graphicsPrefix+overlay] = c.OverlayBytes
+	}
+	for i, b := range c.PaletteBytes {
+		src[graphicsPrefix+path.Join(path.Dir(base), mod.CreaturePaletteName(i+1))] = b
+	}
+	classes, err := data.NewUnitClassesAt([]data.UnitClass{reg}, []string{base})
+	if err != nil {
+		return nil, c.Errorf("sheet", "creature %q: %v", c.Key, err)
+	}
+	drawn := unitSet(src, classes).Classes[id]
+	if drawn == nil || len(drawn.Frames) == 0 {
+		return nil, c.Errorf("sheet", "creature %q: sheet %q holds no frame the unit loader reads", c.Key, c.Sheet)
+	}
+	if total := reg.Anim().Total; len(drawn.Frames) < total {
+		return nil, c.Errorf("sheet", "creature %q: sheet %q holds %d frames and the class keys address %d", c.Key, c.Sheet, len(drawn.Frames), total)
+	}
+	if c.Face > max(1, len(c.PaletteBytes)) && len(c.PaletteBytes) > 0 {
+		return nil, c.Errorf("face", "creature %q: face %d has no colour table beside the sheet", c.Key, c.Face)
+	}
+	return &modCreature{reg: reg, drawn: drawn, params: data.WithUnitKeyPair(c.Stats, id, int32(c.Face)), name: name}, nil
+}
+
+// joinModCreatures puts the built creatures under their ids: each class into
+// the unit set, its portrait at its address, its sounds into the bank, its
+// flight geometry into the flight inputs, and its row past the Units
+// table's last.
+func (f *FrontEnd) joinModCreatures(placed []int, rows []mod.Creature, built []*modCreature) error {
+	set := *f.Units
+	set.Classes = maps.Clone(f.Units.Classes)
+	sounds := maps.Clone(f.SoundClasses)
+	if sounds == nil {
+		sounds = map[int32]UnitSound{}
+	}
+	added := map[int][]byte{}
+	overlay := map[int]data.OverlayRow{}
+	n := f.Table.Units.Len()
+	var regs []data.UnitClass
+	var bases []string
+	for i, c := range rows {
+		id, b := int32(placed[i]), built[i]
+		class := *b.drawn
+		if len(c.InfoPicBytes) > 0 {
+			name := path.Join("mod", c.Mod, "creatures", c.Key)
+			if err := f.modFileLayer(mod.Precedence{}, nil).serveBytes(c.Mod, c.File, graphicsPrefix+data.PortraitPath(name), c.InfoPicBytes); err != nil {
+				return err
+			}
+			class.Portrait = name
+		}
+		class.Corpse = &class
+		set.Classes[id] = &class
+		slots := make([]int32, len(c.SoundBytes))
+		for k, raw := range c.SoundBytes {
+			if len(raw) == 0 {
+				continue
+			}
+			slot := modCreatureSoundBase + int(id)*8 + k
+			slots[k], added[slot] = int32(slot), raw
+		}
+		sounds[id] = UnitSound{Slots: slots, AttackDelay: b.reg.AttackDelay}
+		overlay[n+i] = data.OverlayRow{Name: b.name, Params: b.params}
+		regs, bases = append(regs, b.reg), append(bases, modCreatureBase(c))
+	}
+	f.Units, f.SoundClasses = &set, sounds
+	if len(added) > 0 {
+		f.SoundBank = f.SoundBank.withSlots(added)
+	}
+	f.Table.Units = data.NewRowOverlay(f.Table.Units, overlay)
+	if in := f.Table.FlightInputs; in != nil {
+		classes, err := data.NewUnitClassesAt(regs, bases)
+		if err != nil {
+			return fmt.Errorf("creatures: %w", err)
+		}
+		own := *in
+		own.Classes = maps.Clone(in.Classes)
+		if own.Classes == nil {
+			own.Classes = map[int32]sim.FlightClass{}
+		}
+		for _, r := range installedClassRows(classes) {
+			own.Classes[r.ID] = r.FlightClass
+		}
+		f.Table.FlightInputs = &own
+	}
+	return nil
+}

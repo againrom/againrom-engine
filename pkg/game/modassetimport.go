@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"againrom/pkg/formats/pal"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/town"
@@ -54,6 +55,10 @@ var modAssets = []modAsset{
 	{folder: mod.DollPicture.Kind, ref: mod.DollPicture, check: func(b []byte) error { _, err := encodeDollSheet(b); return err }},
 	{folder: "items", slot: dollLayerSlot, ref: mod.ItemSprite, check: func(b []byte) error { _, err := decodeDollPreview(b); return err }},
 	{folder: mod.ObjectPicture.Kind, ref: mod.ObjectPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
+	{folder: mod.CreatureSheet.Kind, ref: mod.CreatureSheet, check: sheetCheck},
+	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePalette, check: func(b []byte) error { _, err := pal.Decode(b); return err }},
+	{folder: mod.CreatureSheet.Kind, ref: mod.CreaturePicture, check: func(b []byte) error { _, err := decodeModPicture(b, bmpPictureRule); return err }},
+	{folder: mod.CreatureSheet.Kind, ref: mod.CreatureSound, check: modSoundError},
 }
 
 func init() {

@@ -307,6 +307,22 @@ func draftObjects(r DataReader, d *Data, view DraftView, _ func() (textLookup, e
 	return nil
 }
 
+// draftCreatures puts the draft of the creatures file, with the drafted
+// files it names, over d's rows; none when absent.
+func draftCreatures(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
+	src, _ := view.Draft(CreaturesFile)
+	d.Creatures = CreatureData{Order: d.Creatures.Order}
+	if src == nil {
+		return nil
+	}
+	list, err := ReadCreatures(r.Mod, r.Dir, CreaturesFile, src, view.Draft)
+	if err != nil {
+		return err
+	}
+	d.Creatures = list
+	return nil
+}
+
 // draftSpeakers puts the draft of the speakers file, with the drafted
 // pictures it names, over d's records; none when absent.
 func draftSpeakers(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {

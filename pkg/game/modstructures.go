@@ -32,7 +32,7 @@ type modClassKind[R, C any] struct {
 	build     func(id int, r R, name string) (C, error)
 	// open answers the first free id of the install's registry and the join
 	// of the built classes to it; ok is false for an install with no registry.
-	open func(f *FrontEnd) (first int, join func(placed []int, rows []R, classes []C, ids []int), ok bool)
+	open func(f *FrontEnd) (first int, join func(placed []int, rows []R, classes []C, ids []int) error, ok bool)
 }
 
 // structureClassKind is the Structures kind: its classes join the structure
@@ -49,11 +49,11 @@ var structureClassKind = modClassKind[mod.Structure, *terrain.StructureClass]{
 	build: func(id int, s mod.Structure, name string) (*terrain.StructureClass, error) {
 		return modStructureClass(int32(id), s, name)
 	},
-	open: func(f *FrontEnd) (int, func([]int, []mod.Structure, []*terrain.StructureClass, []int), bool) {
+	open: func(f *FrontEnd) (int, func([]int, []mod.Structure, []*terrain.StructureClass, []int) error, bool) {
 		if f.Structures == nil || f.Table == nil {
 			return 0, nil, false
 		}
-		return firstFreeStructureID(f.Structures, f.Table.Buildings), func(placed []int, records []mod.Structure, classes []*terrain.StructureClass, ids []int) {
+		return firstFreeStructureID(f.Structures, f.Table.Buildings), func(placed []int, records []mod.Structure, classes []*terrain.StructureClass, ids []int) error {
 			set := *f.Structures
 			rows := map[int]data.OverlayRow{}
 			for i, s := range records {
@@ -72,6 +72,7 @@ var structureClassKind = modClassKind[mod.Structure, *terrain.StructureClass]{
 				}
 				return mapload.DefaultKeepsOnZeroWord(kind)
 			}
+			return nil
 		}, true
 	},
 }
@@ -157,7 +158,9 @@ func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C]) (
 			return nil, err
 		}
 	}
-	join(placed, records, classes, ids)
+	if err := join(placed, records, classes, ids); err != nil {
+		return nil, err
+	}
 	return overrides, nil
 }
 

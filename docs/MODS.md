@@ -37,6 +37,7 @@ mission number. Only the manifest is required.
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
 | structures | `data/structures.toml`, `assets/structures/*.png` | TOML subset; PNG | held file; row picture, destroyed and info_picture | shared |
 | objects | `data/objects.toml`, `assets/objects/*.png` | TOML subset; PNG | held file; row picture | shared |
+| creatures | `data/creatures.toml`, `assets/creatures/**/*.256`, `assets/creatures/**/*.pal`, `assets/creatures/**/*.bmp`, `assets/creatures/**/*.wav` | TOML subset; unit sheets, colour tables, BMP, WAV | held file; row sheet, info_picture and sounds | shared |
 | settings | `settings.toml` | TOML subset | held file | shared; labels per language |
 | manifest | `mod.toml` | TOML subset | required fixed path | shared |
 | entry script | `main.star` | Starlark | optional fixed path; existing manifest entry | shared |
@@ -170,6 +171,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/1985/story.md` |
 | objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
+| creatures | `data/creatures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Creatures, `docs/2032/story.md` |
 | settings | `settings.toml` | the table name | configuration | no: a setting is its mod's own | `docs/1267/story.md` |
 
 The base dump writes layer 0 of towns only; the other catalog kinds have no
@@ -3379,8 +3381,8 @@ A class with no `info_picture` shows its own `picture`, scaled to fit and centre
 
 A row the editor wrote for a class of the other game carries `origin = "second-game:<id>"`. The row is that class made the mod's own: placing it copies its picture, its ruin picture (when the other game has one), size and health into the row once, and the game then builds the class from the row alone, so no later value of the other game replaces a field of the row. What the modder sets in the row (picture, `destroyed`, `name`, `health`) is what plays; a class that had no ruin gets one by the Structures page's "No destroyed picture - add one" line, which imports a PNG of the picture's size, and "Replace the destroyed picture" changes an existing one. A destroyed structure draws the ruin picture; with none it keeps its picture.
 
-The other game's classes list in the bar's Structures and Objects palettes, in a group of their own and with the
-picture the class draws; choosing one arms the cell pick, and a click on the map places it, writing the mod's row
+The other game's classes list in the bar's Structures and Objects palettes, and its creatures in the Units palette
+(see Creatures), in a group of their own and with the picture the class draws; choosing one arms the cell pick, and a click on the map places it, writing the mod's row
 and its pictures the first time and reusing the row after. The editor marks the row it writes with `origin`, the
 text `second-game:` and the class's id; only a row so marked is hidden from the main palette and reused for that
 class, so a row written by hand with the same name stays listed and the class gets a row of its own. A class imported through the Structures page draws its
@@ -3410,6 +3412,58 @@ cell's bottom edge. A class plays no animation, blocks no cell, needs no destroy
 picture and has no info window. The editor lists a mod class under Trees when
 `tree = true` and under Decor otherwise. Not yet in the editor: a page to add and
 edit the rows; write the file by hand.
+
+## Creatures
+
+`data/creatures.toml` holds a mod's own creatures: a unit class and its Units row
+under one id. A map places a creature by that id as its unit class and by `face`
+as its tier. The install's classes and Units rows keep their ids; each row takes
+the next id above the highest class id and Units type id, in the order the mods
+state their distinct keys (off rows included). Ids end at 255; more rows are
+refused, naming both counts.
+
+```toml
+[[creature]]
+key = "wolf_5"                                  # a-z, 0-9, _; 1 to 32 characters
+name = "Wolf.5"                                 # a text key of text/<lang>/strings.toml, else shown as written
+sheet = "assets/creatures/wolf_5/sprites.256"   # the unit sheet: every frame of every direction
+info_picture = "assets/creatures/wolf_5/info.bmp"  # optional: the info window's portrait
+sounds = ["assets/creatures/wolf_5/sound1.wav", "", "", "", ""]  # optional: up to 5 WAV slots
+face = 1                                        # 1 to 4: the tier; its colour table must lie beside the sheet
+class = { Width = 128, Height = 128, MovePhases = 8, MoveAnimTime = [2, 2, 2, 2, 2, 2, 2, 2] }  # units.reg keys
+stats = [20, 40, 10]                            # the Units row's columns, 1 to 64 ints
+origin = "second-game:202"                      # optional, written by the editor
+off = false                                     # switches a row off and keeps its class id
+```
+
+Beside the sheet the loader reads `spritesb.256` (the outline sheet, optional) and
+the colour tables `palette.pal`, `palette2.pal`, `palette3.pal`, `palette4.pal`, one a
+tier, stopping at the first absent one; `face` must name one it found. `class`
+states the units.reg keys the sheet needs (size, centre, selection box, phases and
+animation tables); the engine sets `ID`, `File`, `DescText`, `Sound`, `InfoPicture`,
+`Parent`, `Palette`, `Dying`, `InMapEditor` and `Index` itself and refuses them in
+the row. A sheet with fewer frames than the class's animation tables address is
+refused. `stats` is the Units row from its first column; the engine writes the
+type id and face into it. A dead creature leaves itself as its corpse.
+
+The creature plays by the first game's unit rules: its stats row, its class's
+animation and its sounds; a placed creature saves and loads as any unit of the mod.
+
+### Creatures of the other game
+
+With the mod page's `second-game` folder set on a first-game mod, the Units
+palette lists the second game's Units rows in the group "Other game's creatures",
+each with the picture its class draws at its face. Placing one writes a row with
+`origin = "second-game:<Units row number>"` and copies into `assets/creatures/<key>/` the
+class's sheet, outline sheet, the colour table of the row's face (as
+`palette.pal`, so the row's `face` is 1 whatever the second game's face was), the
+portrait and the sound slots, then states the class keys and the Units columns
+this game reads (the rest dropped, short rows padded with -1). The first placement
+writes the row; a later one reuses it, and the written row stays out of the
+palette's other groups; a row of the same name written by hand lists as any mod row. The mod then plays the
+creature with the second game's folder gone. A second-game mod does not list
+first-game creatures: its map places a creature by a server id the row does not
+carry.
 
 ## Base dump
 

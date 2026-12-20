@@ -35,8 +35,8 @@ func fixtureMods(t *testing.T) []string {
 			names = append(names, e.Name())
 		}
 	}
-	if len(names) != 27 {
-		t.Fatalf("%d fixture mods, want 27: %v", len(names), names)
+	if len(names) != 28 {
+		t.Fatalf("%d fixture mods, want 28: %v", len(names), names)
 	}
 	return names
 }

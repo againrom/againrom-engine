@@ -83,8 +83,8 @@ func TestExplicitAddConfirmsHeldFileOnce(t *testing.T) {
 
 func TestFixtureDataWithoutScriptsAndOriginalDigests(t *testing.T) {
 	ids := fixtureMods(t)
-	if len(ids) != 27 {
-		t.Fatalf("%d fixtures, want 27", len(ids))
+	if len(ids) != 28 {
+		t.Fatalf("%d fixtures, want 28", len(ids))
 	}
 	for _, id := range ids {
 		t.Run(id, func(t *testing.T) {

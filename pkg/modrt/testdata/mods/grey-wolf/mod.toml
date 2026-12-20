@@ -1,0 +1,8 @@
+id          = "grey-wolf"
+title       = "Grey wolf"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Holds a creature of its own."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

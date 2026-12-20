@@ -51,6 +51,19 @@ var (
 	ObjectPicture    = Reference{Kind: "objects", tables: []string{"object"}, fields: []string{"picture"}, exts: []string{".png"}}
 	SpellIcon        = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"icon"}, exts: []string{".png"}}
 	SpellEffect      = Reference{Kind: "spells", tables: []string{"spell"}, fields: []string{"cast", "burst"}, exts: []string{".16a", ".256"}}
+	CreatureSheet    = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"sheet"}, exts: []string{".256"}}
+	CreaturePicture  = Reference{Kind: "creatures", tables: []string{"creature"}, fields: []string{"info_picture"}, exts: []string{".bmp"}}
+	CreaturePalette  = Reference{Kind: "creatures", exts: []string{".pal"}}
+	CreatureSound    = Reference{Kind: "creatures", exts: []string{".wav"}}
+)
+
+// The files a creature row's folder holds by name: the sheet the editor
+// writes, the outline sheet the loader reads beside any sheet, and the
+// portrait the editor writes.
+const (
+	CreatureSheetName    = "sprites.256"
+	CreatureOverlay      = "spritesb.256"
+	CreaturePortraitName = "info.bmp"
 )
 
 const errReferenceInside = "%q is not a path inside the mod folder"

@@ -108,6 +108,11 @@ var modDataAppliers = map[string]modDataApply{
 		r.override(overrides)
 		return err
 	},
+	"creatures": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		overrides, err := setModClasses(f, d, creatureClassKind)
+		r.override(overrides)
+		return err
+	},
 	"terrain":  func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
 	"settings": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
 }

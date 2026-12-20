@@ -130,6 +130,12 @@ func spritePath(base string) string {
 	return base + ".256"
 }
 
+// UnitSheetPaths are the sheet and overlay entries of a unit whose files lie
+// at base, as a class's SpritePath and OverlayPath name them.
+func UnitSheetPaths(base string) (sheet, overlay string) {
+	return spritePath(base), overlayPath(base)
+}
+
 func overlayPath(base string) string {
 	if base == "" {
 		return ""

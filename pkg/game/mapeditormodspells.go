@@ -55,6 +55,12 @@ type otherGameArt struct {
 	statics    *terrain.StaticSet
 	catalog    *ObjectCatalog
 	table      *mapload.Table
+	// units and unitClasses are the other game's unit classes, drawn and as
+	// its registry states them; sounds its sound bank; src its graphics.
+	units       *terrain.UnitSet
+	unitClasses *data.UnitClasses
+	sounds      *SoundBank
+	src         terrain.EntrySource
 }
 
 // spellsLook is the install's look of the book; empty parts without an

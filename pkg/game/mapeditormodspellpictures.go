@@ -207,10 +207,16 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 		if host, err := installpath.New(root).Path(GraphicsArchive); err == nil {
 			if src, err := OpenContainers(host); err == nil {
 				look.otherArt.structures, _ = LoadStructures(src)
+				look.otherArt.src = src
+				look.otherArt.unitClasses, _ = loadUnitClasses(src)
+				if look.otherArt.unitClasses != nil {
+					look.otherArt.units = unitSet(src, look.otherArt.unitClasses)
+				}
+				look.otherArt.sounds = OpenSounds(root)
 				if a, err := OpenArchives(root); err == nil {
 					if b, err := a.Containers.ReadFile(tableAddress); err == nil {
 						if f, err := parseDefinitionTable(b, a.Base.Profile.GameOf()); err == nil {
-							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings)}
+							look.otherArt.table = &mapload.Table{Buildings: f.Collection(databin.Buildings), Units: f.Collection(databin.Units)}
 						}
 					}
 				}

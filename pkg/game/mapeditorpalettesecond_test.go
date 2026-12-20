@@ -110,7 +110,7 @@ func TestPalettesListTheOtherGamesClassesAndTheMainPageChecksItsFolder(t *testin
 		t.Fatalf("the folder button %+v", choose)
 	}
 	note := pageField(t, s, "package", secondGameKey+".info")
-	added := fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), 1, 1)
+	added := fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), 1, 1, 0)
 	if note.Note != ui.NoteInfo || len(note.Lines) != 1 || note.Lines[0].Text != plainText(added) {
 		t.Fatalf("the Сведения line %+v, want %q", note, added)
 	}

@@ -126,6 +126,15 @@ func readObjects(r DataReader, d *Data, rel string, src []byte) error {
 	return nil
 }
 
+func readCreatures(r DataReader, d *Data, rel string, src []byte) error {
+	list, err := ReadCreatures(r.Mod, r.Dir, rel, src, r.Draft)
+	if err != nil {
+		return err
+	}
+	d.Creatures.Creatures = append(d.Creatures.Creatures, list.Creatures...)
+	return nil
+}
+
 func readCompanions(r DataReader, d *Data, rel string, src []byte) error {
 	joins, err := ParseCompanions(r.Mod, rel, src)
 	if err != nil {

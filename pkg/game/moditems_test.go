@@ -13,7 +13,6 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/text"
-	"io/fs"
 )
 
 // itemTable is a table in the shape of the shipped item tables: a base
@@ -391,15 +390,6 @@ func TestModIconSpriteRoundTripsThroughTheGamesDecoder(t *testing.T) {
 	if err != nil || img.Bounds().Dx() != 6 || img.Pix[3] != 0 {
 		t.Fatalf("%v", err)
 	}
-}
-
-type memorySource map[string][]byte
-
-func (m memorySource) ReadFile(name string) ([]byte, error) {
-	if b, ok := m[name]; ok {
-		return b, nil
-	}
-	return nil, fs.ErrNotExist
 }
 
 func TestModIconSpriteReducesManyColoursAndRunsLongBlankSpans(t *testing.T) {

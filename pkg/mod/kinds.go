@@ -27,6 +27,7 @@ const (
 	SpeakersFile         = "data/speakers.toml"
 	StructuresFile       = "data/structures.toml"
 	ObjectsFile          = "data/objects.toml"
+	CreaturesFile        = "data/creatures.toml"
 	SpellsFile           = "data/spells.toml"
 	TerrainFile          = "data/terrain.toml"
 	TownsFile            = "data/towns.toml"
@@ -457,6 +458,23 @@ var dataKinds = []DataKind{
 		},
 	},
 	{
+		Format: "TOML subset; unit sheets, colour tables, BMP, WAV", Language: "shared", Found: "held file; row sheet, info_picture and sounds", State: true,
+		Paths:      []string{"assets/creatures/**/*.256", "assets/creatures/**/*.pal", "assets/creatures/**/*.bmp", "assets/creatures/**/*.wav"},
+		references: []Reference{CreatureSheet, CreaturePicture},
+		Name:       "creatures", Files: []string{CreaturesFile}, Key: "`key`, a name of 1 to 32 characters of a-z, 0-9 and _",
+		Class: CatalogData, Layer: LayerMerged,
+		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",
+		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
+		read:   readCreatures, write: writeCreatures,
+		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftCreatures,
+		summary: func(d Data) string {
+			if d.Creatures.Empty() {
+				return ""
+			}
+			return fmt.Sprintf("creatures=%d", len(d.Creatures.Creatures))
+		},
+	},
+	{
 		Format: "TOML subset", Language: "shared; labels per language", Found: "held file", State: false,
 
 		Name: "settings", Files: []string{SettingsName}, Key: "the table name",
@@ -677,6 +695,8 @@ type Data struct {
 	Structures StructureData
 	// Objects are the object classes each mod declares.
 	Objects ObjectData
+	// Creatures are the creatures each mod declares.
+	Creatures CreatureData
 	// Globals are the global variables each mod declares.
 	Globals GlobalData
 	// Documents are the document registers each mod declares.
@@ -729,5 +749,8 @@ func (d *Data) SetOrder(order Precedence) {
 	}
 	if !d.Objects.Empty() {
 		d.Objects.Order = order
+	}
+	if !d.Creatures.Empty() {
+		d.Creatures.Order = order
 	}
 }

@@ -58,7 +58,11 @@ var newRecordKinds = map[ui.RecordKind]newRecordKind{
 	}},
 	ui.KindUnit: {edit: ui.KindUnit, required: []string{"identity"}, spatial: true,
 		add: func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error) {
-			_, err := s.AddUnitIdentity(r.Cell, recordValue(r, "identity"))
+			identity, err := s.resolveOtherCreature(recordValue(r, "identity"))
+			if err != nil {
+				return -1, err
+			}
+			_, err = s.AddUnitIdentity(r.Cell, identity)
 			return s.newIndex(s.batch, ui.KindUnit), err
 		}},
 	ui.KindStructure: {edit: ui.KindStructure, required: []string{"kind"}, spatial: true,
@@ -344,6 +348,12 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 	for _, v := range recordValues(r, key) {
 		switch key {
 		case "identity":
+			if _, other := otherCreatureRowOf(v); other {
+				if err := s.checkOtherCreature(v); err != nil {
+					return err
+				}
+				break
+			}
 			if _, ok := s.identityOf(v); r.Kind == ui.KindUnit && !ok {
 				return wordErr("editor.err.identity")
 			}
@@ -433,6 +443,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 	case "identity":
 		out.Choices, out.Shut = s.inspector.identityChoices(s.mission())
 		out.Groups = s.inspector.identityGroups(out.Choices)
+		s.otherCreatureGroup(&out)
 		for _, c := range out.Choices {
 			if !slices.Contains(out.Shut, c.Value) {
 				out.Value = c.Value

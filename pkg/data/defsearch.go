@@ -144,6 +144,17 @@ func UnitKeyPair(p []int32) (typeID, face int32, ok bool) {
 	return p[unitTypeIDSlot], p[unitFaceSlot], true
 }
 
+// WithUnitKeyPair is a copy of units row p with typeID and face in the
+// columns UnitKeyPair reads, the row lengthened to hold them.
+func WithUnitKeyPair(p []int32, typeID, face int32) []int32 {
+	out := append([]int32(nil), p...)
+	for len(out) <= unitFaceSlot {
+		out = append(out, 0)
+	}
+	out[unitTypeIDSlot], out[unitFaceSlot] = typeID, face
+	return out
+}
+
 // HumanTypeID is the type id column of a humans row, the key
 // FindHumanByType compares.
 func HumanTypeID(p []int32) (int32, bool) { return slotValue(p, humanTypeIDSlot) }

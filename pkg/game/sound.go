@@ -122,6 +122,25 @@ type SoundBank struct {
 	entries map[int]string // slot -> archive-relative address, .wav appended
 	cache   map[int]soundCacheEntry
 	named   map[string]soundCacheEntry
+	// added are the WAV bytes of slots past the registry's, the sounds a
+	// mod's creatures bring.
+	added map[int][]byte
+}
+
+// withSlots is a copy of b that also answers each slot of added with its WAV
+// bytes; b itself is unchanged. A nil b answers a bank of those slots alone.
+func (b *SoundBank) withSlots(added map[int][]byte) *SoundBank {
+	out := &SoundBank{cache: map[int]soundCacheEntry{}, added: map[int][]byte{}}
+	if b != nil {
+		out.src, out.entries = b.src, b.entries
+		for slot, raw := range b.added {
+			out.added[slot] = raw
+		}
+	}
+	for slot, raw := range added {
+		out.added[slot] = raw
+	}
+	return out
 }
 
 // NamedSample is namedSample for pkg/ui's chrgen requests (ui.NamedSoundBank).
@@ -213,6 +232,10 @@ func (b *SoundBank) Sample(slot int) (audio.Sample, bool) {
 // decode is Sample's uncached half: the registry-resolved address, read and
 // decoded, or false at either step.
 func (b *SoundBank) decode(slot int) (audio.Sample, bool) {
+	if raw, ok := b.added[slot]; ok {
+		s, err := audio.DecodeWAV(raw, audio.DeviceRate)
+		return s, err == nil
+	}
 	path, ok := b.entries[slot]
 	if !ok {
 		return audio.Sample{}, false

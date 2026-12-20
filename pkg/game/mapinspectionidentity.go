@@ -346,6 +346,10 @@ func (s *mapInspectionEdits) identityPicturesOf(choices []ui.InspectionChoice, s
 		if _, done := pictures[c.Value]; done {
 			continue
 		}
+		if row, other := otherCreatureRowOf(c.Value); other {
+			pictures[c.Value] = s.otherCreaturePicture(row)
+			continue
+		}
 		id, ok := x.identityOf(c.Value)
 		if !ok {
 			continue

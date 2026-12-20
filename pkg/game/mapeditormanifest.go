@@ -170,8 +170,8 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 }
 
 // secondGameNote is the Сведения line of the stored second-game folder:
-// which game and language its install is and how many structures and objects
-// it offers, or why the folder is not used.
+// which game and language its install is and how many structures, objects
+// and creatures it offers, or why the folder is not used.
 func (s *mapInspectionEdits) secondGameNote() ui.InspectionField {
 	x := s.inspector
 	root := strings.TrimSpace(s.workspace.Package.Manifest.SecondGame)
@@ -180,7 +180,7 @@ func (s *mapInspectionEdits) secondGameNote() ui.InspectionField {
 		text = fmt.Sprintf(x.word("editor.mod.second-game.refused"), err.Error())
 	} else {
 		structures, objects := s.otherGameCounts()
-		text = fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), structures, objects)
+		text = fmt.Sprintf(x.word("editor.mod.second-game.added"), x.baseName(InspectInstall(root).BaseID()), structures, objects, s.otherCreatureCount())
 	}
 	return x.pageLine(ui.NoteInfo, secondGameKey+".info", "", text)
 }
