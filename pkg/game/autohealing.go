@@ -35,10 +35,8 @@ func (mw *mapWorld) autoHealingSetting() int {
 			mode = 2
 		}
 	}
-	for _, c := range mw.pending {
-		if c.Kind == sim.KindPlayerParameter && c.Player == mw.localSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterAutoHealing {
-			mode = int(c.Y)
-		}
+	if y, queued := mw.queuedParameter(sim.PlayerParameterAutoHealing); queued {
+		mode = int(y)
 	}
 	return mode
 }

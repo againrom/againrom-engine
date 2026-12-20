@@ -39,7 +39,7 @@ type gameOptionRow struct {
 	// initial is the value a new profile starts at, per Game Options column.
 	initial func(column string) int
 	// graphics is the renderer flag a graphics option is held, stored and
-	// drawn as. A graphics row is written with its group (setGraphicsOption)
+	// drawn as. A graphics row is written with its group (setGameOption)
 	// and the live map takes the whole group.
 	graphics *graphicsFlag
 	// session reads the copy of the value the session holds; remember writes
@@ -251,8 +251,8 @@ func (s OptionsStore) gameOptions() (ui.GameOptionValues, [len(gameOptionKeys)]b
 	if err != nil {
 		return values, present, err
 	}
-	for i, key := range gameOptionKeys {
-		values[i], present[i] = optionInt{key, 0, ui.GameOption(i).Choices() - 1}.read(m)
+	for i := range gameOptionKeys {
+		values[i], present[i] = gameOptionInt(ui.GameOption(i)).read(m)
 	}
 	return values, present, nil
 }
@@ -269,7 +269,7 @@ func (s OptionsStore) setGameOption(o ui.GameOption, value int) error {
 	if int(o) >= len(gameOptionKeys) {
 		return fmt.Errorf("invalid game option %d", o)
 	}
-	return s.setInts(optionInt{gameOptionKeys[o], 0, o.Choices() - 1}.at(value))
+	return s.setInts(gameOptionInt(o).at(value))
 }
 
 // sessionValue is the row's value without the profile or the live map.
@@ -337,17 +337,23 @@ func boolOption(on bool) int {
 }
 
 // setGameOption writes one option: the live map's refusal, the store, the
-// application record, the session copy and the live map, in that order.
+// application record, the session copy and the live map, in that order. A
+// graphics row is written with its group: every graphics row is stored with
+// the rows' needs applied, the session holds the group, and the live map
+// takes the whole group whether or not the page is on the map.
 func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	if !o.Offered(f.optionColumn(), value) {
 		return fmt.Errorf("invalid game option %d value %d", o, value)
 	}
 	r := &gameOptionRows[o]
-	if r.graphics != nil {
-		return f.setGraphicsOption(onMap, o, value)
-	}
+	var group ui.GameOptionValues
+	group[o] = value
 	live := f.live
-	if !onMap {
+	if r.graphics != nil {
+		f.graphicsValues(&group)
+		group[o] = value
+		group = group.Constrained()
+	} else if !onMap {
 		live = nil
 	}
 	if live != nil && r.check != nil {
@@ -356,12 +362,25 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 		}
 	}
 	if f.Options.Path != "" {
-		if err := f.Options.setGameOption(o, value); err != nil {
+		var set []optionValue
+		for m, row := range gameOptionRows {
+			if ui.GameOption(m) == o || (r.graphics != nil && row.graphics != nil) {
+				set = append(set, gameOptionInt(ui.GameOption(m)).at(group[m]))
+			}
+		}
+		if err := f.Options.setInts(set...); err != nil {
 			return err
 		}
 	}
 	if live != nil && r.recorded {
 		f.ensureGameOptionApplication(live)
+	}
+	if r.graphics != nil {
+		f.graphics = graphicsValues(group)
+		if live != nil {
+			live.view.SetGraphicsOptions(f.graphics)
+		}
+		return nil
 	}
 	if r.remember != nil {
 		r.remember(f, value)
@@ -461,12 +480,10 @@ func (p *PersistenceContext) ensureGameOptionApplication(mw *mapWorld) {
 func (mw *mapWorld) formationSetting() int {
 	mode, _ := mw.world.CommandFormationMode(mw.localSlot)
 	value := int(sim.FormationSettingOfMode(mode))
-	for _, c := range mw.pending {
-		if c.Kind == sim.KindPlayerParameter && c.Player == mw.localSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterFormation {
-			value = int(c.Y)
-			if value < 0 || value > 2 {
-				value = 1
-			}
+	if y, queued := mw.queuedParameter(sim.PlayerParameterFormation); queued {
+		value = int(y)
+		if value < 0 || value > 2 {
+			value = 1
 		}
 	}
 	return value
@@ -540,4 +557,9 @@ func (f *FrontEnd) wireGameOptions(a *ui.App) {
 		}
 	}
 	a.SetGameOptionControls(c)
+}
+
+// gameOptionInt is the options-file key of option o with its range.
+func gameOptionInt(o ui.GameOption) optionInt {
+	return optionInt{gameOptionKeys[o], 0, o.Choices() - 1}
 }

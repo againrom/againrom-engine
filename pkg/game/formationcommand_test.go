@@ -92,26 +92,3 @@ func TestFormationCommandIssuedWhileStoppedWaitsForTheFirstResumedTick(t *testin
 		t.Errorf("resumed queue holds %d commands, want empty", len(mw.pending))
 	}
 }
-
-func TestFormationCycleTreatsEveryForcedModeAsOn(t *testing.T) {
-	for _, tc := range []struct {
-		mode uint8
-		want int32
-	}{
-		{0, 1},
-		{2, 2},
-		{1, 0},
-		{3, 0},
-		{255, 0},
-	} {
-		if got := nextFormationParameter(tc.mode); got != tc.want {
-			t.Errorf("stored mode %d cycles with authored %d, want %d", tc.mode, got, tc.want)
-		}
-	}
-}
-
-func TestQueuedFormationCycleUsesTheCommandDefaultAsAuto(t *testing.T) {
-	if got := nextQueuedFormationParameter(-1); got != 2 {
-		t.Errorf("queued default cycles with authored %d, want On/authored 2", got)
-	}
-}

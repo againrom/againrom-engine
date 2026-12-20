@@ -19,11 +19,8 @@ func (s OptionsStore) SoundOptions(fallback SoundOptions) (SoundOptions, error) 
 	if err != nil {
 		return fallback, err
 	}
-	switch m[soundEnabledKey] {
-	case "0":
-		fallback.Enabled = false
-	case "1":
-		fallback.Enabled = true
+	if enabled, ok := soundEnabledOption.read(m); ok {
+		fallback.Enabled = enabled != 0
 	}
 	if volume, ok := masterVolumeOption.read(m); ok {
 		fallback.Volume = volume

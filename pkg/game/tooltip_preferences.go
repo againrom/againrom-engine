@@ -2,31 +2,25 @@ package game
 
 import (
 	"fmt"
-	"strconv"
 
 	"againrom/pkg/ui"
 )
 
 const tooltipDelayKey = "TooltipDelay"
 
+var tooltipDelayOption = optionInt{tooltipDelayKey, 0, 500}
+
 func (s OptionsStore) TooltipDelay() (int, error) {
-	m, err := s.readAll()
-	if err != nil {
-		return ui.DefaultTooltipDelay, err
+	ms, err := s.readInt(tooltipDelayOption, ui.DefaultTooltipDelay)
+	if !ui.ValidTooltipDelay(ms) {
+		ms = ui.DefaultTooltipDelay
 	}
-	ms, err := strconv.Atoi(m[tooltipDelayKey])
-	if err != nil || !ui.ValidTooltipDelay(ms) {
-		return ui.DefaultTooltipDelay, nil
-	}
-	return ms, nil
+	return ms, err
 }
 
 func (s OptionsStore) SetTooltipDelay(ms int) error {
 	if !ui.ValidTooltipDelay(ms) {
 		return fmt.Errorf("invalid tooltip delay %d", ms)
 	}
-	return s.update(func(m map[string]string) error {
-		m[tooltipDelayKey] = strconv.Itoa(ms)
-		return nil
-	})
+	return s.setInts(tooltipDelayOption.at(ms))
 }

@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 func TestRetreatCycleQueuesParameterThreePersistsAndWaitsForTheTick(t *testing.T) {
@@ -136,7 +137,7 @@ func TestRetreatCommandsIssuedWhileStoppedRemainOrderedUntilResume(t *testing.T)
 	}
 }
 
-func TestNextWimpyModeFallsBackSafely(t *testing.T) {
+func TestRetreatCycleFallsBackSafely(t *testing.T) {
 	for _, tc := range []struct{ in, want int }{
 		{wimpyModeOff, wimpyModeLow},
 		{wimpyModeLow, wimpyModeHigh},
@@ -144,8 +145,9 @@ func TestNextWimpyModeFallsBackSafely(t *testing.T) {
 		{-1, wimpyModeLow},
 		{99, wimpyModeLow},
 	} {
-		if got := nextWimpyMode(tc.in); got != tc.want {
-			t.Errorf("nextWimpyMode(%d) = %d, want %d", tc.in, got, tc.want)
+		mw := &mapWorld{}
+		if got := mw.cycleOption(ui.GameOptionRetreat, tc.in); got != tc.want {
+			t.Errorf("cycle of %d = %d, want %d", tc.in, got, tc.want)
 		}
 	}
 }

@@ -15,21 +15,39 @@ type PendingGameOption struct {
 	Value  int
 }
 
+// eachQueuedParameter is the one scan of a command queue for a player's
+// Player-parameter commands, in queue order.
+func eachQueuedParameter(commands []sim.Command, player uint32, visit func(parameter sim.PlayerParameter, value int32)) {
+	for _, c := range commands {
+		if c.Kind == sim.KindPlayerParameter && c.Player == player {
+			visit(sim.PlayerParameter(c.X), c.Y)
+		}
+	}
+}
+
+// queuedParameter is the value the latest waiting command of the local player
+// sets the parameter to; queued is false when none waits.
+func (mw *mapWorld) queuedParameter(parameter sim.PlayerParameter) (value int32, queued bool) {
+	eachQueuedParameter(mw.pending, mw.localSlot, func(p sim.PlayerParameter, y int32) {
+		if p == parameter {
+			value, queued = y, true
+		}
+	})
+	return value, queued
+}
+
 func pendingGameOptions(commands []sim.Command, player uint32) []PendingGameOption {
 	var out []PendingGameOption
-	for _, c := range commands {
-		if c.Kind != sim.KindPlayerParameter || c.Player != player {
-			continue
-		}
+	eachQueuedParameter(commands, player, func(p sim.PlayerParameter, y int32) {
 		for o, r := range gameOptionRows {
-			if r.queue == nil || sim.PlayerParameter(c.X) != r.queue.parameter {
+			if r.queue == nil || p != r.queue.parameter {
 				continue
 			}
-			if v, ok := r.queue.value(c.Y); ok {
+			if v, ok := r.queue.value(y); ok {
 				out = append(out, PendingGameOption{ui.GameOption(o), v})
 			}
 		}
-	}
+	})
 	return out
 }
 

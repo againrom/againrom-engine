@@ -219,8 +219,10 @@ const (
 )
 
 var (
-	gameSpeedOption = optionInt{gameSpeedKey, terrain.CadenceRungMin, terrain.CadenceRungMax}
-	wimpyModeOption = optionInt{wimpyModeKey, wimpyModeOff, wimpyModeHigh}
+	gameSpeedOption     = optionInt{gameSpeedKey, terrain.CadenceRungMin, terrain.CadenceRungMax}
+	wimpyModeOption     = optionInt{wimpyModeKey, wimpyModeOff, wimpyModeHigh}
+	tipsModeOption      = optionInt{tipsModeKey, 0, 1}
+	textSmoothingOption = optionInt{textSmoothingKey, 0, 1}
 )
 
 func defaultGameSpeedRung() int {
@@ -229,18 +231,8 @@ func defaultGameSpeedRung() int {
 
 // TipsMode reads the stored preference.
 func (s OptionsStore) TipsMode() (bool, error) {
-	if s.Path == "" {
-		return true, nil
-	}
-	m, err := s.readAll()
-	if err != nil {
-		return true, err
-	}
-	v, ok := m[tipsModeKey]
-	if !ok {
-		return true, nil
-	}
-	return v != "0", nil
+	v, err := s.readInt(tipsModeOption, 1)
+	return v != 0, err
 }
 
 // TextSmoothing reads owner decision method C's own stored preference
@@ -249,18 +241,8 @@ func (s OptionsStore) TipsMode() (bool, error) {
 // predates its own key: absent or malformed reads as the new default rather
 // than silently turning it off.
 func (s OptionsStore) TextSmoothing() (bool, error) {
-	if s.Path == "" {
-		return true, nil
-	}
-	m, err := s.readAll()
-	if err != nil {
-		return true, err
-	}
-	v, ok := m[textSmoothingKey]
-	if !ok {
-		return true, nil
-	}
-	return v != "0", nil
+	v, err := s.readInt(textSmoothingOption, 1)
+	return v != 0, err
 }
 
 // SetTextSmoothing writes the preference, keeping every other key already in
@@ -282,10 +264,7 @@ func (s OptionsStore) SetFrameSmoothing(on bool) error {
 }
 
 func (s OptionsStore) setSwitch(key string, on bool) error {
-	return s.update(func(m map[string]string) error {
-		m[key] = strconv.Itoa(boolOption(on))
-		return nil
-	})
+	return s.setInts(optionInt{key, 0, 1}.at(boolOption(on)))
 }
 
 // SetTipsMode writes the preference, keeping every other key already in the
