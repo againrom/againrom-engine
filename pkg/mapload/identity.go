@@ -83,14 +83,14 @@ func npcPlacement(npc int32) (alm.Unit, bool) {
 // in a start of mission, its kinds in the rule's order. The named kind is
 // present only where the table has npc records.
 func Identities(t *Table, mission int) []Identity {
-	return t.unitKeys().identities(t, mission, true)
+	return ListedIdentities(t, mission, true)
 }
 
-// CatalogIdentities is Identities without the test that a placement can be
-// keyed to the row: every named Units and Humans row of the table, for a list
-// of the catalog that places nothing.
-func CatalogIdentities(t *Table, mission int) []Identity {
-	return t.unitKeys().identities(t, mission, false)
+// ListedIdentities is Identities when keyed; otherwise it drops the test that
+// a placement can be keyed to the row: every named Units and Humans row of
+// the table, for a list of the catalog that places nothing.
+func ListedIdentities(t *Table, mission int, keyed bool) []Identity {
+	return t.unitKeys().identities(t, mission, keyed)
 }
 
 // Place is u keyed to id in a start of mission: the keys id's rung reads

@@ -1358,7 +1358,7 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 	ports := f.missionPorts()
 	ports.dressWorld(mw)
 	if !e.FromArchive {
-		mw.usePlayerColours(mv.Map)
+		mw.usePlayerColours(mv.Map, playerRowColours)
 	}
 	if err := f.applyFreshGameOptions(mw, nil); err != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err

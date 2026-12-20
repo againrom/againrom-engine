@@ -30,16 +30,17 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 // (R2-ASSET-148's sheet and portrait from the first capture).
 func TestNewMissionPanelsAreEachGamesData(t *testing.T) {
 	for _, tc := range []struct {
-		name                     string
-		files                    *gameFiles
-		packClosed, heroSelected bool
+		name       string
+		files      *gameFiles
+		packClosed bool
+		selected   []int
 	}{
-		{"first", &firstGameFiles, true, false},
-		{"second", &secondGameFiles, true, true},
+		{"first", &firstGameFiles, true, nil},
+		{"second", &secondGameFiles, true, []int{0}},
 	} {
-		if tc.files.missionPackClosed != tc.packClosed || tc.files.missionHeroSelected != tc.heroSelected {
-			t.Errorf("%s game: pack closed %v, hero selected %v; want %v, %v", tc.name,
-				tc.files.missionPackClosed, tc.files.missionHeroSelected, tc.packClosed, tc.heroSelected)
+		if tc.files.missionPackClosed != tc.packClosed || !slices.Equal(tc.files.missionSelectedStarts, tc.selected) {
+			t.Errorf("%s game: pack closed %v, selected starts %v; want %v, %v", tc.name,
+				tc.files.missionPackClosed, tc.files.missionSelectedStarts, tc.packClosed, tc.selected)
 		}
 	}
 }

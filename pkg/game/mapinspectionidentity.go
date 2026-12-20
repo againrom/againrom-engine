@@ -266,10 +266,8 @@ func (x *MapInspector) unitText(u alm.Unit, mission int) string {
 	cell := unitCell(u)
 	id, _, ok := mapload.IdentifyAt(u, x.table, mission)
 	if !ok || x.table == nil {
-		if x.catalogPalettes() {
-			return fmt.Sprintf(x.word("editor.unit.label.norow"), u.ServerID, u.UnitID, cell.X, cell.Y)
-		}
-		return fmt.Sprintf(x.word("editor.unit.label.none"), u.ClassID, u.UnitID, cell.X, cell.Y)
+		row := x.editorCatalog()
+		return fmt.Sprintf(x.word(unkeyedUnitWords[row.unkeyedKey]), row.unkeyedKey.of(u), u.UnitID, cell.X, cell.Y)
 	}
 	return fmt.Sprintf(x.word("editor.unit.label"), x.word(identityKindWords[id.Kind].kindWord), x.identityText(id), u.UnitID, cell.X, cell.Y)
 }
@@ -285,10 +283,7 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 	if !ok || x.identities == nil || x.identityMission != mission {
 		choices, x.identities, x.identityMission = nil, map[int64]mapload.Identity{}, mission
 		x.mercenaryLevels, x.identityDraws = map[int]map[int]int{}, nil
-		ids := mapload.Identities(x.table, mission)
-		if x.catalogPalettes() {
-			ids = mapload.CatalogIdentities(x.table, mission)
-		}
+		ids := mapload.ListedIdentities(x.table, mission, x.editorCatalog().keyedOnly)
 		for _, id := range ids {
 			if typ, level, ok := x.mercenaryOf(id); ok {
 				if x.mercenaryLevels[typ] == nil {

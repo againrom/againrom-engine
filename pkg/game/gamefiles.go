@@ -35,9 +35,9 @@ type gameFiles struct {
 	cursorHotspots  [28]image.Point
 	table           databin.Layout
 	mapFormat       alm.Format
-	// catalogPalettes: the editor's unit and structure palettes list every
-	// data.bin row by its name, and a placement names its row or says it has none.
-	catalogPalettes bool
+	// editorCatalog is how the editor's unit and structure palettes list the
+	// data.bin rows and name a placement whose keys reach none.
+	editorCatalog editorCatalogRow
 	// editorTables are the tables the map editor's routes read.
 	editorTables   editorTables
 	choiceCatalogs editorChoiceCatalogs
@@ -70,9 +70,9 @@ type gameFiles struct {
 	// damage from the spell its attack releases, the readout this build kept
 	// before ITEM-211 and HERO-172: no second-game claim states either.
 	releasedSpellReadout bool
-	// shippedPlayerColours draws a shipped mission's owners under the colour
-	// of their map player row; false keeps the owner ordinal (R2-ENGINE-963).
-	shippedPlayerColours bool
+	// shippedOwnerColours is the column a shipped mission's owners take their
+	// colour from: the map player row's, or the owner ordinal (R2-ENGINE-963).
+	shippedOwnerColours ownerColourSource
 	// itemNameKeys is the key half of the item-name table; the lines are
 	// main.res text/itemname.txt in both games (R2-ENGINE-267).
 	itemNameKeys string
@@ -133,11 +133,11 @@ type gameFiles struct {
 	// off: the first game's MISSION-ROUTE-093, the second game's R2-ENGINE-588
 	// (DIV-4020).
 	missionPackClosed bool
-	// missionHeroSelected selects the party's hero when a new mission opens,
-	// so the portrait, the command grid and the sheet show him under the
-	// opening dialogue, as the second game's original draws them
-	// (R2-ASSET-148).
-	missionHeroSelected bool
+	// missionSelectedStarts are the indexes of the mission's start units a
+	// new mission opens with selected: the second game's hero, so the
+	// portrait, the command grid and the sheet show him under the opening
+	// dialogue, as its original draws them (R2-ASSET-148).
+	missionSelectedStarts []int
 	// purseMoneyWord makes the inventory purse's hover the install's one-line
 	// money word.
 	purseMoneyWord bool
@@ -305,7 +305,7 @@ var firstGameFiles = gameFiles{
 	testMissionRefusals:    nil,
 	dollSounds:             dollSoundProfile{},
 	characterSounds:        ui.CharacterSounds{},
-	catalogPalettes:        false,
+	editorCatalog:          firstEditorCatalog,
 	task:                   missionTextPages{},
 	carryStockOnly:         false,
 	spellArms:              nil,
@@ -314,7 +314,7 @@ var firstGameFiles = gameFiles{
 	deathItems:             nil,
 	storedWeaponSpell:      false,
 	releasedSpellReadout:   false,
-	shippedPlayerColours:   false,
+	shippedOwnerColours:    ownerOrdinalColours,
 	itemPacket:             "",
 	itemRows:               nil,
 	autoCastCaptions:       nil,
@@ -322,7 +322,7 @@ var firstGameFiles = gameFiles{
 	ownSaves:               false,
 	sessionConfig:          "",
 	sessionHeroLabels:      false,
-	missionHeroSelected:    false,
+	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{Session: &sessionMenuConduct},
 	humanSpeakers:          false,
 	heroSpeaker:            0,
@@ -355,15 +355,15 @@ var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.S
 	DiplomacyBars: 8}
 
 var secondGameFiles = gameFiles{
-	messagePolicy:        reportMessagePolicy,
-	testMissionRefusals:  map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
-	characters:           secondCharacterFiles,
-	characterDelete:      true,
-	catalogPalettes:      true,
-	editorTables:         secondEditorTables,
-	choiceCatalogs:       secondChoiceCatalogs,
-	shippedPlayerColours: true,
-	hire:                 &bankHires,
+	messagePolicy:       reportMessagePolicy,
+	testMissionRefusals: map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
+	characters:          secondCharacterFiles,
+	characterDelete:     true,
+	editorCatalog:       secondEditorCatalog,
+	editorTables:        secondEditorTables,
+	choiceCatalogs:      secondChoiceCatalogs,
+	shippedOwnerColours: playerRowColours,
+	hire:                &bankHires,
 	dollSounds: dollSoundProfile{mixed: dollAnyGain,
 		on: dollSoundSource{member: "put_on.wav"}, off: dollSoundSource{member: "put_off.wav"}},
 	characterSounds: ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
@@ -413,19 +413,19 @@ var secondGameFiles = gameFiles{
 			102: {X: 15, Y: 21},
 		},
 	},
-	fogStampAtRest:      true,
-	planeCosts:          terrainCostsAddress,
-	missionPackClosed:   true,
-	missionHeroSelected: true,
-	missionScreen:       ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, PickUsableInExploredGround: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true},
-	gameMenu:            secondGameMenu,
-	missionBookClosed:   true,
-	dialogueDefault:     dialogueDefaultText,
-	table:               databin.ROM2Layout,
-	mapFormat:           alm.SecondFormat,
-	scriptCompiler:      mapload.SecondGameScript,
-	menuLayout:          menu.SecondLayout,
-	task:                missionTextPages{sections: true},
+	fogStampAtRest:        true,
+	planeCosts:            terrainCostsAddress,
+	missionPackClosed:     true,
+	missionSelectedStarts: []int{0},
+	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, PickUsableInExploredGround: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true},
+	gameMenu:              secondGameMenu,
+	missionBookClosed:     true,
+	dialogueDefault:       dialogueDefaultText,
+	table:                 databin.ROM2Layout,
+	mapFormat:             alm.SecondFormat,
+	scriptCompiler:        mapload.SecondGameScript,
+	menuLayout:            menu.SecondLayout,
+	task:                  missionTextPages{sections: true},
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
 		text := installText(src, missionTextSource.at(mission), InstallTextCode(src, e))
 		if !text.present() {

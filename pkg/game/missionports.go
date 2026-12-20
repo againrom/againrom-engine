@@ -61,9 +61,7 @@ func (s installMission) loadPartyBodies(ms *Mission, units *terrain.UnitSet) {
 func (s installMission) openMissionDriver(ms *Mission, units *terrain.UnitSet, v *ui.Viewer) *mapWorld {
 	npcFaces := missionSpeakerFaces(s.in.Table, mapSpeakerRows(ms.Map), s.in.textSelector(), s.in.NPCFaces)
 	mw := openMission(ms, s.in.Table, units, v, s.in.Archives.Containers, s.in.Faces, npcFaces)
-	if usesAuthoredColours(newMissionIdentity(ms.Number, nil, tableMissions(s.in.Table)), tableFiles(s.in.Table)) {
-		mw.usePlayerColours(ms.Map)
-	}
+	mw.usePlayerColours(ms.Map, missionColourSource(newMissionIdentity(ms.Number, nil, tableMissions(s.in.Table)), tableFiles(s.in.Table)))
 	return mw
 }
 

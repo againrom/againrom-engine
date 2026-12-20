@@ -56,7 +56,7 @@ func TestReleaseEditorHealthZeroUnitDrawsFallen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw.usePlayerColours(m) // as a mission start does
+	mw.usePlayerColours(m, playerRowColours) // as a mission start does
 	mw.entityDraws()
 	mw.scene += 1 << 20
 	var want *ui.MapEntity

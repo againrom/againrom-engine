@@ -457,9 +457,9 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 		written := s.otherStructureRowValues(other)
 		var installed, added []int64
 		for _, c := range s.RecordChoices(ui.KindStructure, -1, "kind") {
-			if out.Palettes[c.Value] == ui.PaletteNone && x.catalogPalettes() {
+			if out.Palettes[c.Value] == ui.PaletteNone {
 				// A list of the catalog leaves no row out.
-				out.Palettes[c.Value] = ui.PaletteOwn
+				out.Palettes[c.Value] = x.editorCatalog().unlisted
 			}
 			if out.Palettes[c.Value] == ui.PaletteNone {
 				continue

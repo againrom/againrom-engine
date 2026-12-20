@@ -722,7 +722,45 @@ func magicCatalog(cache string, head bool) choiceCatalog {
 	}}
 }
 
-// catalogPalettes reports that the install's palettes list every catalog row.
-func (x *MapInspector) catalogPalettes() bool {
-	return filesOf(x.installGame()).catalogPalettes
+// editorCatalogRow is how the editor's palettes list an install's data.bin
+// rows: the identities alone a placement can be keyed to, or every named
+// row; and the label of a unit whose keys reach no row.
+type editorCatalogRow struct {
+	// keyedOnly lists only the identities a placement can be keyed to.
+	keyedOnly bool
+	// unlisted is the palette of a structure row no palette lists.
+	unlisted ui.Palette
+	// unkeyedKey is the placement key the label of a unit whose keys reach
+	// no row prints, in that key's word, with its unit and its cell.
+	unkeyedKey placementKey
+}
+
+// placementKey names the key of a placement a label prints.
+type placementKey uint8
+
+const (
+	classKey placementKey = iota
+	serverKey
+)
+
+// unkeyedUnitWords are the labels of a unit whose keys reach no row, by the
+// key they print.
+var unkeyedUnitWords = [...]string{classKey: "editor.unit.label.none", serverKey: "editor.unit.label.norow"}
+
+// of is u's key k as a number.
+func (k placementKey) of(u alm.Unit) int64 {
+	return [...]int64{classKey: int64(u.ClassID), serverKey: int64(u.ServerID)}[k]
+}
+
+// firstEditorCatalog lists the identities a placement can be keyed to and
+// names an unkeyed unit by its class key; secondEditorCatalog lists every
+// row and names it by its server id.
+var (
+	firstEditorCatalog  = editorCatalogRow{keyedOnly: true, unlisted: ui.PaletteNone, unkeyedKey: classKey}
+	secondEditorCatalog = editorCatalogRow{keyedOnly: false, unlisted: ui.PaletteOwn, unkeyedKey: serverKey}
+)
+
+// editorCatalog is the install's row of the editor's catalog lists.
+func (x *MapInspector) editorCatalog() editorCatalogRow {
+	return filesOf(x.installGame()).editorCatalog
 }
