@@ -196,7 +196,7 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 	e.SetBodyFont(x.body)
 	e.SetCardFont(x.cardFont)
 	if x.archives != nil {
-		e.SetWords(words.For(x.archives.Base.Profile.Language))
+		e.SetWords(words.For(x.pageLanguage()))
 	}
 	if x.panelWords != nil {
 		command := x.panelWords.Command
@@ -222,19 +222,16 @@ func (x *MapInspector) mapTitle(e MapEntry) string {
 	return installText(x.archives.Containers, editorTitleSource.at(n), x.pageCode()).text()
 }
 
-// pageCode is the text code the editor decodes page text under: its font's
+// pageCode is the text code the editor decodes page text under: its text
 // selector.
 func (x *MapInspector) pageCode() TextCode {
-	if x.font == nil {
-		return TextCode{}
-	}
-	return TextCode{Selector: x.font.Selector}
+	return TextCode{Selector: x.textSelector()}
 }
 
 // faceEncode is the editor face's one conversion of UTF-8 text to the font.
 // Only the face and font measurement call it; text handed to ui stays UTF-8.
 func (x *MapInspector) faceEncode(s string) string {
-	selector := FontSelector(x.font, 0)
+	selector := x.textSelector()
 	return encodeHostText(s, selector, hostLatinWithoutCodePage)
 }
 

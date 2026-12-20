@@ -131,14 +131,6 @@ func checkRowSpeakers(towns mod.TownData, catalog *data.NPCCatalog) error {
 	return nil
 }
 
-// speakerSelector is the install's text selector, 0 with no install open.
-func (x *MapInspector) speakerSelector() int {
-	if x.archives == nil || x.archives.Containers == nil {
-		return 0
-	}
-	return LanguageSelector(x.archives.Containers)
-}
-
 // speakerMapKey is the map's path in the mod the editor saves into, when the
 // open map lives in that mod.
 func (s *mapInspectionEdits) speakerMapKey() (string, bool) {
@@ -212,7 +204,7 @@ func (s *mapInspectionEdits) speakerCatalog() *data.NPCCatalog {
 	if s.model != nil {
 		rows, _ = s.model.MapSpeakers()
 	}
-	return mapSpeakerCatalog(s.inspector.table, rows, s.inspector.speakerSelector())
+	return mapSpeakerCatalog(s.inspector.table, rows, s.inspector.textSelector())
 }
 
 // modSpeakerLayer is the open mod's speaker records as a catalog layer,
@@ -227,7 +219,7 @@ func (s *mapInspectionEdits) modSpeakerLayer() []data.NPCLayerRecord {
 	if len(records) == 0 {
 		return nil
 	}
-	layer, err := speakerSourceLayer(records, records, x.speakerSelector())
+	layer, err := speakerSourceLayer(records, records, x.textSelector())
 	if err != nil {
 		return nil
 	}
@@ -445,7 +437,7 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if name == "" {
 		return 0, x.inLanguage(wordErr("editor.speaker.add.noname"))
 	}
-	if _, err := encodeSaveLabel(name, x.speakerSelector()); err != nil {
+	if _, err := encodeSaveLabel(name, x.textSelector()); err != nil {
 		return 0, x.inLanguage(wordErr("editor.speaker.err.undrawable", name))
 	}
 	unitID, renumber, err := s.speakerUnitNumber(unit)

@@ -170,7 +170,7 @@ func (x *MapInspector) installEventText(a textAddress) ([]byte, error) {
 		return nil, raw.err()
 	}
 	code := InstallTextCode(src, x.archives.Game().Edition())
-	text, ok := code.modTextOf(raw.bytes(), LanguageSelector(src))
+	text, ok := code.modTextOf(raw.bytes(), x.textSelector())
 	if !ok {
 		return nil, errors.New(x.word("editor.text.codec"))
 	}
@@ -344,7 +344,8 @@ func (s *mapInspectionEdits) setPageField(key, value string) (*ui.InspectionDocu
 }
 
 // textSelector is the selector the game shows this install's text under:
-// the editor font's, which the install's language sets.
+// the editor font's, which the install's language sets. Every editor text
+// check and code reads it.
 func (x *MapInspector) textSelector() int {
 	language := 0
 	if x.archives != nil && x.archives.Containers != nil {

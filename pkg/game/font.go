@@ -51,7 +51,9 @@ var LanguagePath = installinfo.LanguagePath
 // LanguageSelector forwards to the one language selector.
 func LanguageSelector(src terrain.EntrySource) int { return installinfo.LanguageSelector(src) }
 
-// FontSelector is font's selector, or fallback with no font.
+// FontSelector is the one text selector: font's selector, or with no font
+// the reader's no-font answer (InstallResources 0, MapInspector the
+// install's language).
 func FontSelector(font *text.Font, fallback int) int {
 	if font != nil {
 		return font.Selector

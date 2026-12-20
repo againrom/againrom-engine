@@ -116,7 +116,7 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	}
 	mapload.WithdrawBorderPlacements(m)
 	sp.m, sp.tiers = m, entityTiers(m, t)
-	sp.records = missionSpeakerFaces(t, mapSpeakerRows(authored), s.inspector.speakerSelector(), speakerFaces(t))
+	sp.records = missionSpeakerFaces(t, mapSpeakerRows(authored), s.inspector.textSelector(), speakerFaces(t))
 	started, err := startInspection(m, t, inspectionRow{route: inspectRoster})
 	world, roster := started.world, started.roster
 	if err != nil || world == nil {

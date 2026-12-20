@@ -1064,7 +1064,7 @@ func (c *mapCheck) modDroppedCharacters(p *mod.MissionPages) []mapHit {
 	if c.x.archives == nil || c.x.archives.Containers == nil {
 		return nil
 	}
-	selector := LanguageSelector(c.x.archives.Containers)
+	selector := c.x.textSelector()
 	names := make([]string, 0, len(p.Pages))
 	for name := range p.Pages {
 		names = append(names, name)

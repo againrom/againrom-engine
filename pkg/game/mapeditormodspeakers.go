@@ -40,7 +40,7 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 			default:
 				if _, err := decodeSpeakerPicture(r.PictureBytes); err != nil && len(r.PictureBytes) != 0 {
 					problem = x.inLanguage(err).Error()
-				} else if _, err := encodeSaveLabel(r.Name, x.speakerSelector()); err != nil {
+				} else if _, err := encodeSaveLabel(r.Name, x.textSelector()); err != nil {
 					problem = fmt.Sprintf(x.word("editor.speaker.err.undrawable"), r.Name)
 				}
 			}
@@ -283,7 +283,7 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 		if value == "" {
 			return wordErr("editor.speaker.add.noname")
 		}
-		if _, err := encodeSaveLabel(value, x.speakerSelector()); err != nil {
+		if _, err := encodeSaveLabel(value, x.textSelector()); err != nil {
 			return x.inLanguage(wordErr("editor.speaker.err.undrawable", value))
 		}
 		r.Name = value
