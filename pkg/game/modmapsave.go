@@ -98,7 +98,7 @@ func (x *MapInspector) SetMod(dir string) error {
 	}
 	lang := locale.Fallback
 	if root != "" {
-		if l, ok := locale.ByBaseSuffix(BaseID(InspectInstall(root))); ok {
+		if l, ok := locale.ByBaseSuffix(x.archives.BaseID()); ok {
 			lang = l.Code
 		}
 	}

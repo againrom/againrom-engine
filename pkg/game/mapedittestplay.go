@@ -801,10 +801,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 		return nil, nil
 	}
 	rows := campaignOf(x.archives.Game()).testPlayParty()
-	in, catalog, town, selector := x.townInstall(), installCharacters(x.table), x.testPlayNumber(s.testPlayOfferWorkspace()), 0
-	if x.font != nil {
-		selector = x.font.Selector
-	}
+	in, catalog, town, selector := x.townInstall(), installCharacters(x.table), x.testPlayNumber(s.testPlayOfferWorkspace()), FontSelector(x.font, 0)
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}
 	heroCard := guestCard(x.table, hero.Mage(), 0)

@@ -101,10 +101,7 @@ func run(args []string, out *os.File) error {
 // it for every row, then asks ui.MapListHint the same question
 // pkg/ui.pickerTooltip asks in play.
 func writeMapListHint(f *game.FrontEnd, font *text.Font, path string, out *os.File) error {
-	selector := 0
-	if font != nil {
-		selector = font.Selector
-	}
+	selector := game.FontSelector(font, 0)
 	var row ui.PickerRow
 	found := false
 	for _, e := range f.Maps {

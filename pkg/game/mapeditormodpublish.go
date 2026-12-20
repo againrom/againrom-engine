@@ -64,7 +64,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if err != nil {
 		return err
 	}
-	result, err := modrt.Load(entries, BaseID(InspectInstall(x.archives.Root)), nil, modrt.Options{})
+	result, err := modrt.Load(entries, x.archives.BaseID(), nil, modrt.Options{})
 	if err != nil {
 		return err
 	}

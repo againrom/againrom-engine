@@ -148,7 +148,7 @@ func (x *MapInspector) contextError(err error) string {
 // document the editor edits, and Save admits them again. The refusal is kept
 // for the overview and the context holds every other kind.
 func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView, draft *editorWorkspaceState) error {
-	base := BaseID(InspectInstall(root))
+	base := x.archives.BaseID()
 	m.base = base
 	result, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{})
 	if err != nil {

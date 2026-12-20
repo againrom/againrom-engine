@@ -134,10 +134,7 @@ func (s *mapInspectionEdits) unitNameAllowed(name string) error {
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxUnitNameRunes || strings.ContainsFunc(name, unicode.IsControl) {
 		return fmt.Errorf(x.word("editor.unit.name.refused"), maxUnitNameRunes)
 	}
-	selector := 0
-	if x.font != nil {
-		selector = x.font.Selector
-	}
+	selector := FontSelector(x.font, 0)
 	if r, dropped := ModTextDropped([]byte(name), selector); dropped {
 		return wordErr("editor.err.unitname.glyph", fmt.Sprintf("%U", r))
 	}

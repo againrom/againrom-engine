@@ -101,13 +101,13 @@ func enchantmentFields(e *Editor, rec []byte) []Field {
 		if IsTrapKind(binary.LittleEndian.Uint16(rec[12:])) {
 			cell := []Field{
 				{Key: "link", Label: "editor.cast.link", Offset: 14, Width: 4, Min: 0, Max: math.MaxUint32},
-				{Cell: CellTriggerX, Key: "triggerx", Label: "editor.cast.x", Offset: 4, Width: 4, Min: 0, Max: 255},
-				{Cell: CellTriggerY, Key: "triggery", Label: "editor.cast.y", Offset: 8, Width: 4, Min: 0, Max: 255},
+				{Cell: CellTriggerX, Key: CellTriggerX.Key(), Label: "editor.cast.x", Offset: 4, Width: 4, Min: 0, Max: 255},
+				{Cell: CellTriggerY, Key: CellTriggerY.Key(), Label: "editor.cast.y", Offset: 8, Width: 4, Min: 0, Max: 255},
 				{Key: "castkind", Label: "editor.cast.kind", Offset: 12, Width: 2, Min: 0, Max: 3},
-				{Cell: CellSourceX, Key: "sourcex", Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
-				{Cell: CellSourceY, Key: "sourcey", Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255},
-				{Cell: CellTargetX, Key: "targetx", Label: "editor.cast.targetx", Offset: 32, Width: 2, Min: 0, Max: 255},
-				{Cell: CellTargetY, Key: "targety", Label: "editor.cast.targety", Offset: 34, Width: 2, Min: 0, Max: 255},
+				{Cell: CellSourceX, Key: CellSourceX.Key(), Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
+				{Cell: CellSourceY, Key: CellSourceY.Key(), Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255},
+				{Cell: CellTargetX, Key: CellTargetX.Key(), Label: "editor.cast.targetx", Offset: 32, Width: 2, Min: 0, Max: 255},
+				{Cell: CellTargetY, Key: CellTargetY.Key(), Label: "editor.cast.targety", Offset: 34, Width: 2, Min: 0, Max: 255},
 			}
 			if move := scriptprofile.VocabularyOf(e.Profile().Ops).CellMove; move != 0 && uint32(binary.LittleEndian.Uint16(rec[18:])) == move {
 				cell = cellMoveFields(cell)

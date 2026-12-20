@@ -178,7 +178,7 @@ func (x *MapInspector) startEntryIssue(e mod.Entry) string {
 	if x.archives == nil {
 		return ""
 	}
-	base := BaseID(InspectInstall(x.archives.Root))
+	base := x.archives.BaseID()
 	if _, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{}); err != nil {
 		return err.Error()
 	}

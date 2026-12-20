@@ -132,6 +132,19 @@ func InstallFile(root, rel string) (string, error) {
 // Game is the game of the profile the root was detected as.
 func (a *Archives) Game() base.Game { return a.Base.Profile.GameOf() }
 
+// BaseID names the base game of the open install as mods name it: the profile
+// found when the archives were opened, else what a look at the root says (a
+// root no profile matches, or none at all).
+func (a *Archives) BaseID() string {
+	if a != nil {
+		if id := a.Base.ID(); id != "" {
+			return id
+		}
+		return BaseID(InspectInstall(a.Root))
+	}
+	return BaseID(InspectInstall(""))
+}
+
 // OpenArchives opens all five required archives under root, in a fixed order,
 // and returns the first failure with the path in the message.
 //

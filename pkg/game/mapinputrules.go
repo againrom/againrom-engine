@@ -114,10 +114,7 @@ func (s *mapInspectionEdits) InputRule(scope string, kind ui.RecordKind, key str
 		return 0, nil
 	}
 	x := s.inspector
-	selector := 0
-	if x.font != nil {
-		selector = x.font.Selector
-	}
+	selector := FontSelector(x.font, 0)
 	return mod.MaxFileBytes, func(r rune) int {
 		if unicode.IsControl(r) {
 			return 0

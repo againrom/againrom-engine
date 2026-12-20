@@ -234,10 +234,7 @@ func (x *MapInspector) pageCode() TextCode {
 // faceEncode is the editor face's one conversion of UTF-8 text to the font.
 // Only the face and font measurement call it; text handed to ui stays UTF-8.
 func (x *MapInspector) faceEncode(s string) string {
-	selector := 0
-	if x.font != nil {
-		selector = x.font.Selector
-	}
+	selector := FontSelector(x.font, 0)
 	return encodeHostText(s, selector, hostLatinWithoutCodePage)
 }
 
