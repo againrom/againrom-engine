@@ -109,24 +109,6 @@ func TestCreatureResistanceHeadingFollowsEdition(t *testing.T) {
 	}
 }
 
-func TestCastNeedsSightFollowsEdition(t *testing.T) {
-	for _, tc := range []struct {
-		id   string
-		want bool
-	}{
-		{ROM1EN, true}, {ROM1RU, true}, {ROM1Demo, true},
-		{ROM2EN, false}, {ROM2RU, false}, {ROM2, false},
-	} {
-		profile, ok := Find(tc.id)
-		if !ok {
-			t.Fatalf("profile %s is absent", tc.id)
-		}
-		if got := profile.CastNeedsSight(); got != tc.want {
-			t.Errorf("profile %s cast needs sight = %v, want %v", tc.id, got, tc.want)
-		}
-	}
-}
-
 // The second game plays its two logo movies and then its intro, cutpaths
 // row 0, before the menu (R2-ENGINE-338, R2-ENGINE-423, DIV-4098); the first
 // game keeps its logos and intro.

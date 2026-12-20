@@ -395,6 +395,11 @@ func (d ScriptDialect) name() string {
 // game's script state: its gameProfile's holdsScriptState.
 func (d ScriptDialect) HoldsScriptState() bool { return newGameProfile(d).holdsScriptState }
 
+// CastNeedsSight reports whether a cast at a unit asks sight in the game of
+// dialect d: its gameProfile's castSight row, the one rule the World's
+// admission and the mission map's cast cursor both read.
+func (d ScriptDialect) CastNeedsSight() bool { return newGameProfile(d).castSight == castSightAsked }
+
 // scriptLimits returns the script profile of g: the dialect table's row.
 func (g gameProfile) scriptLimits() scriptprofile.Profile {
 	return g.dialect.Profile()

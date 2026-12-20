@@ -51,11 +51,6 @@ type Edition struct {
 	// release test of that data skips an install of another edition.
 	FirstData bool
 
-	// CastNeedsSight makes the mission map's cast cursor stand only over a
-	// cell one of whose four corners is in current sight; elsewhere an armed
-	// cast shows the move cursor and a click moves.
-	CastNeedsSight bool
-
 	// ItemPrices names the effect-price row of shopstock.ItemPriceRows.
 	ItemPrices string
 
@@ -267,7 +262,6 @@ var firstEdition = Edition{
 	WorldMap:                  "rom1",
 	CreatureResistanceHeading: true,
 	FirstData:                 true,
-	CastNeedsSight:            true,
 	ItemPrices:                "rom1",
 	Tips:                      "rom1",
 	Options:                   "rom1",
@@ -382,8 +376,6 @@ func SlotWords() []string {
 func (p Profile) Edition() Edition { return p.GameOf().Edition() }
 
 func (p Profile) CreatureResistanceHeading() bool { return p.Edition().CreatureResistanceHeading }
-
-func (p Profile) CastNeedsSight() bool { return p.Edition().CastNeedsSight }
 
 // HasFirstData reports whether the profile reads the data the first game ships.
 func (p Profile) HasFirstData() bool { return p.Edition().FirstData }

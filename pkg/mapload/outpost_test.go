@@ -83,15 +83,15 @@ func TestMissionStartBuildsTheMapsOutposts(t *testing.T) {
 // The type-10 records decode in file order; a position past the map's action
 // array names no action slot; a payload that is not whole records gives none.
 func TestOutpostsDecodeTheTypeTenEntries(t *testing.T) {
-	got := mapload.Outposts(outpostMap(2, [4]uint32{7, 0xFFFFFFFC, 3, 9}, [4]uint32{8, 40, 0, 0}), &mapload.Table{Build: sim.BuildRules{OutpostSpread: true}})
+	got := mapload.Outposts(outpostMap(2, [4]uint32{7, 0xFFFFFFFC, 3, 9}, [4]uint32{8, 40, 0, 0}), nil)
 	want := []sim.OutpostEntry{{Group: 7, Percent: -4, Flags: 3, Action: sim.OutpostNoAction},
 		{Group: 8, Percent: 40, Action: sim.OutpostNoAction}}
-	if !got.Runs || !got.Spread || len(got.Entries) != 2 || got.Entries[0] != want[0] || got.Entries[1] != want[1] {
+	if !got.Runs || len(got.Entries) != 2 || got.Entries[0] != want[0] || got.Entries[1] != want[1] {
 		t.Fatalf("Outposts = %+v, want %+v", got, want)
 	}
 	m := outpostMap(2)
 	m.Extension[0] = make([]byte, 15)
-	if got := mapload.Outposts(m, nil); len(got.Entries) != 0 || got.Spread {
+	if got := mapload.Outposts(m, nil); len(got.Entries) != 0 {
 		t.Fatalf("a torn payload gave %+v", got)
 	}
 }

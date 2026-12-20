@@ -21,15 +21,14 @@ func SelfMark(m *alm.Map) (runs bool, self uint32) {
 }
 
 // Outposts is what the map gives the type-10 pass: the gate, type-0 dword
-// 0x84 above 1 (R2-ENGINE-509); whether the build keeps the members' spread
-// (t.Build.OutpostSpread, R2-ENGINE-511); and the type-10 entries in file order.
+// 0x84 above 1 (R2-ENGINE-509); and the type-10 entries in file order.
 // An entry names its action by position; the entry carries the action slot
 // that position has (R2-ENGINE-1670), and none past the array.
 func Outposts(m *alm.Map, t *Table) sim.OutpostMap {
 	if m == nil {
 		return sim.OutpostMap{Rule: sim.MapOutpostRule}
 	}
-	out := sim.OutpostMap{Runs: m.Meta.Word70 > 1, Spread: t != nil && t.Build.OutpostSpread, Rule: sim.MapOutpostRule}
+	out := sim.OutpostMap{Runs: m.Meta.Word70 > 1, Rule: sim.MapOutpostRule}
 	entries, _ := m.OutpostEntries()
 	var actions []alm.ScriptNode
 	if src, err := m.Script(); err == nil && len(entries) != 0 {

@@ -43,7 +43,8 @@ func worldPasses(w *World, n int) {
 
 func TestOutpostTypeTenPassBuildsOneOutpostPerComputerGroup(t *testing.T) {
 	w := outpostWorld(t)
-	w.DeclareOutposts(OutpostMap{Runs: true, Spread: true, Entries: []OutpostEntry{
+	w.SetBuildRules(BuildRules{OutpostSpread: true})
+	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{
 		{Group: 7, Percent: 50, Flags: 2}, {Group: 8, Percent: 30, Flags: 0}, {Group: 7, Percent: -4, Flags: 3},
 	}})
 	if len(w.Outposts()) != 3 {
@@ -88,7 +89,7 @@ func TestOutpostShutGateAndFirstGameBuildNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.DeclareOutposts(OutpostMap{Spread: true, Entries: []OutpostEntry{{Group: 7, Percent: 5, Flags: 2}}})
+	w.DeclareOutposts(OutpostMap{Entries: []OutpostEntry{{Group: 7, Percent: 5, Flags: 2}}})
 	after, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +180,8 @@ func TestOutpostCountdownStartsAtDecayStageThree(t *testing.T) {
 
 func TestOutpostWithSpreadPlacesAroundItsCentre(t *testing.T) {
 	w := outpostWorld(t)
-	w.DeclareOutposts(OutpostMap{Runs: true, Spread: true, Entries: []OutpostEntry{{Group: 7, Percent: 0, Flags: 2}}})
+	w.SetBuildRules(BuildRules{OutpostSpread: true})
+	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{{Group: 7, Percent: 0, Flags: 2}}})
 	if !w.remove([]EntityID{2, 3}) {
 		t.Fatal("remove")
 	}

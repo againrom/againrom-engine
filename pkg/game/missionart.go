@@ -72,7 +72,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	art.cardFont = s.in.presentationFont(s.scope.cardRole, true)
 	art.labelFont = s.in.unitLabelFont()
 	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
-	art.castNeedsSight = s.in.profile().CastNeedsSight()
+	art.castNeedsSight = editionDialect(s.in.profile().Edition()).CastNeedsSight()
 	art.attackPointer = s.in.AttackPointer.Value()
 	art.commandPanel = s.in.CommandPanelArt.Value()
 	art.bottomHUD = s.in.BottomHUDArt.Value()

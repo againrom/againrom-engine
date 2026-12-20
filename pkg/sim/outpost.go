@@ -28,13 +28,14 @@ type Outpost struct {
 }
 
 // OutpostMap is what a map gives the type-10 pass: whether the pass runs
-// (type-0 dword 0x84 above 1, R2-ENGINE-509), whether the build keeps the
-// members' spread as the radius (R2-ENGINE-511), and the entries in file order.
+// (type-0 dword 0x84 above 1, R2-ENGINE-509) and the entries in file order.
+// Whether a map's Outposts keep the members' spread as the radius is the
+// build's OutpostSpread (R2-ENGINE-511).
 // Rule is the entry's: gate, owners, delay, member ids.
 type OutpostMap struct {
-	Runs, Spread bool
-	Entries      []OutpostEntry
-	Rule         OutpostRule
+	Runs    bool
+	Entries []OutpostEntry
+	Rule    OutpostRule
 }
 
 // OutpostRule is the part of the type-10 pass an entry states as data: whether
@@ -113,7 +114,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		if fixed {
 			o.Reload = sessionReturnPasses
 		}
-		if in.Spread {
+		if w.build.OutpostSpread && !fixed {
 			o.Radius = memberExtent(w.entities, members)
 		}
 		for _, e := range in.Entries {

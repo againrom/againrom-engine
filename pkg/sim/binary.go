@@ -2435,7 +2435,6 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.sourceDerive = src.sourceDerive
 	w.mergeOperands = src.mergeOperands
 	w.deathItems = src.deathItems
-	w.straightCone = src.straightCone
 	w.build = src.build
 	w.burst.phases = src.burst.phases
 	w.flightInputs = src.flightInputs
