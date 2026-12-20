@@ -287,7 +287,7 @@ func (e *MapEditor) barWindow() string {
 		}
 		return e.barOwner
 	case "brush":
-		if e.brush.mode == brushObjects {
+		if e.shownBrush().list == brushListObjects {
 			if e.brush.forest.trees || e.brush.forest.on {
 				return "trees"
 			}

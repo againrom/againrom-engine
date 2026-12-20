@@ -64,15 +64,10 @@ type InspectionChoiceGroup struct {
 	Values      []int64
 }
 
-var placeGridSides = map[RecordKind]int{KindStructure: 2*(gridCellSide-8) + 8}
-
-// placeKey is the step each kind's palette grid chooses.
-var placeKey = map[RecordKind]string{KindUnit: "identity", KindStructure: "kind", KindSack: "item", KindEnchantment: "spell"}
-
 // placeGridShell is kind's grid with no cells: it shows every row the room
 // holds.
 func placeGridShell(kind RecordKind, top int) *popupGrid {
-	return &popupGrid{Top: top, Side: placeGridSides[kind]}
+	return &popupGrid{Top: top, Side: recordKinds[kind].grid.side}
 }
 
 // placeGridKind is the record kind and the Add step the shown tab's grid
@@ -82,12 +77,12 @@ func (e *MapEditor) placeGridKind() (kind RecordKind, key string, ok bool) {
 	if _, host := e.paletteHost(); !host || e.listKind() != "records" {
 		return "", "", false
 	}
-	for _, kind := range []RecordKind{KindUnit, KindStructure, KindSack, KindEnchantment} {
-		if kind == KindEnchantment && !e.editable() {
+	for kind, row := range recordKinds {
+		if row.grid.step == "" || row.grid.editOnly && !e.editable() {
 			continue
 		}
-		if recordKinds[kind].filter == e.filter {
-			return kind, placeKey[kind], true
+		if row.filter == e.filter {
+			return kind, row.grid.step, true
 		}
 	}
 	return "", "", false
@@ -99,12 +94,9 @@ func (e *MapEditor) placeGridKind() (kind RecordKind, key string, ok bool) {
 // object brush's one-kind mode the structure kinds of the Objects palette.
 func (e *MapEditor) placeGridOf() (kind RecordKind, key string, palette Palette, ok bool) {
 	if kind, key, ok := e.placeGridKind(); ok {
-		if kind == KindStructure {
-			return kind, key, PaletteStructures, true
-		}
-		return kind, key, PaletteOwn, true
+		return kind, key, recordKinds[kind].grid.palette, true
 	}
-	if _, host := e.addHost(); host && e.listKind() == "brush" && e.brush.mode == brushObjects && !e.brush.forest.on && !e.brush.forest.trees {
+	if _, host := e.addHost(); host && e.listKind() == "brush" && e.shownBrush().list == brushListObjects && !e.brush.forest.on && !e.brush.forest.trees {
 		return KindStructure, "kind", PaletteObjects, true
 	}
 	return "", "", PaletteOwn, false
@@ -170,7 +162,7 @@ func (e *MapEditor) brushPlaceGridHeight() int {
 	if _, _, palette, ok := e.placeGridOf(); !ok || palette != PaletteObjects || len(e.placeShown()) == 0 {
 		return 0
 	}
-	return (&popupGrid{Rows: gridLeastRows, Side: placeGridSides[KindStructure]}).height() + fontHeight(e.bodyFont(), 15) + popupRowExtra
+	return (&popupGrid{Rows: gridLeastRows, Side: recordKinds[KindStructure].grid.side}).height() + fontHeight(e.bodyFont(), 15) + popupRowExtra
 }
 
 // placeIcon is the host's picture of choice value of kind's step key, read
@@ -193,11 +185,8 @@ func (e *MapEditor) placeIcon(kind RecordKind, key string, value int64) *image.R
 		return pic
 	}
 	previewKey := key
-	if kind == KindStructure && key == "kind" {
-		previewKey = "kind-grid"
-	}
-	if kind == KindUnit && key == "identity" {
-		previewKey = "identity-grid"
+	if g := recordKinds[kind].grid; g.preview != "" && key == g.step {
+		previewKey = g.preview
 	}
 	pic := host.NewRecordPreview(kind, previewKey, value)
 	e.place.icons[k] = pic
@@ -266,20 +255,20 @@ func (e *MapEditor) placeGridSpec() (*popupGrid, string, bool) {
 			}
 		}
 		cell := popupGridCell{Icon: e.placeIcon(kind, key, c.Value), Pressed: pressed, Tip: c.Label}
-		switch {
-		case kind == KindUnit && key == "identity":
+		switch g := recordKinds[kind].grid; {
+		case g.tipPicture && key == g.step:
 			cell.TipPicture = e.placeTipPicture(kind, key, c.Value)
-		case kind == KindSack:
+		case g.ticks:
 			cell.Pressed, cell.Ticked = false, slices.Contains(e.place.sack, c.Value)
-		case kind == KindEnchantment && cell.Icon == nil:
+		case g.cast && cell.Icon == nil:
 			// A spell the book has no icon for shows its number.
 			cell.Label = strconv.FormatInt(c.Value, 10)
 		}
 		g.Cells = append(g.Cells, cell)
 	}
 	groups, blocks := e.placeGroups(choices)
-	if kind == KindSack {
-		if r != nil && r.kind == KindSack {
+	if recordKinds[kind].grid.ticks {
+		if r != nil && r.kind == kind {
 			note = r.note
 		}
 		// One long grid: a head row per folder, its items under it.
@@ -343,7 +332,7 @@ func (e *MapEditor) placeBlock(blocks []string) int {
 // of a grid whose groups fall in two or more, the shown block pressed. The
 // grid then shows that block alone, without its block heading.
 func (e *MapEditor) placeSwitch(s *popupSpec) {
-	if kind, _, _, _ := e.placeGridOf(); kind != KindUnit {
+	if kind, _, _, _ := e.placeGridOf(); !recordKinds[kind].grid.blocks {
 		return
 	}
 	if _, blocks := e.placeGroups(e.placeShown()); len(blocks) > 1 {
@@ -356,7 +345,7 @@ func (e *MapEditor) placeSwitch(s *popupSpec) {
 // placeSwitchTo is a press on the grid switch's tab n: the grid shows that
 // block from its top.
 func (e *MapEditor) placeSwitchTo(n int) {
-	if kind, _, _, _ := e.placeGridOf(); kind != KindUnit {
+	if kind, _, _, _ := e.placeGridOf(); !recordKinds[kind].grid.blocks {
 		return
 	}
 	_, blocks := e.placeGroups(e.placeShown())
@@ -379,7 +368,8 @@ func (e *MapEditor) placeChoose(n int) {
 		return
 	}
 	v := choices[n].Value
-	if kind == KindSack {
+	g := recordKinds[kind].grid
+	if g.ticks {
 		e.sackTick(v)
 		return
 	}
@@ -387,7 +377,7 @@ func (e *MapEditor) placeChoose(n int) {
 		e.leave(leavePick | leavePrompt)
 		return
 	}
-	if kind == KindEnchantment {
+	if g.cast {
 		e.place.cast.set(key, v)
 	}
 	e.placeStart(kind, map[string]int64{key: v})
@@ -448,7 +438,7 @@ func (e *MapEditor) placeOwner() (int64, bool) {
 		if pick.key != 0 {
 			v = 0
 			for _, r := range e.doc.Records {
-				if r.Kind == KindPlayer && r.Key == pick.key {
+				if recordKinds[r.Kind].owner && r.Key == pick.key {
 					v = int64(r.Index) + 1
 				}
 			}
@@ -467,7 +457,7 @@ func (e *MapEditor) placeOwner() (int64, bool) {
 // palettes: one choice showing the chosen player, whose list of players
 // opens on its row. ok is false on any other palette.
 func (e *MapEditor) placeOwnerRow() (popupRow, bool) {
-	if kind, _, _, ok := e.placeGridOf(); !ok || kind != KindUnit && kind != KindStructure {
+	if kind, _, _, ok := e.placeGridOf(); !ok || !recordKinds[kind].owned {
 		return popupRow{}, false
 	}
 	choices, _ := e.placeOwners()
@@ -579,7 +569,7 @@ func (e *MapEditor) placeOwnerTo(k int) {
 	}
 	pick := placeOwnerPick{value: choices[k].Value}
 	for _, r := range e.doc.Records {
-		if r.Kind == KindPlayer && int64(r.Index)+1 == pick.value {
+		if recordKinds[r.Kind].owner && int64(r.Index)+1 == pick.value {
 			pick.key = r.Key
 		}
 	}
@@ -668,15 +658,16 @@ func (e *MapEditor) placedNote(r *addRun) {
 // Traps and spells palette's settings.
 func (e *MapEditor) placeValues(run *addRun) {
 	owner, hasOwner := e.placeOwner()
+	g := recordKinds[run.kind].grid
 	for i, st := range run.steps {
 		switch {
 		case st.Key == addOwner.Key && hasOwner:
 			run.texts[i] = strconv.FormatInt(owner, 10)
-		case run.kind == KindSack && st.Control == addMany:
+		case g.ticks && st.Control == addMany:
 			run.many[i] = slices.Clone(e.place.sack)
-		case run.kind == KindEnchantment && st.Key == "template":
+		case g.cast && st.Key == "template":
 			run.texts[i] = strconv.FormatInt(e.castTemplate(), 10)
-		case run.kind == KindEnchantment:
+		case g.cast:
 			if v, ok := e.place.cast.values[st.Key]; ok {
 				run.texts[i] = strconv.FormatInt(v, 10)
 			}
@@ -696,7 +687,7 @@ func (e *MapEditor) sackTick(v int64) {
 	switch {
 	case len(e.place.sack) == 0 && placing:
 		e.leave(leavePick | leavePrompt)
-	case len(e.place.sack) > 0 && (!placing || r.kind != KindSack):
+	case len(e.place.sack) > 0 && (!placing || !recordKinds[r.kind].grid.ticks):
 		e.placeStart(KindSack, nil)
 	}
 }
@@ -706,7 +697,7 @@ func (e *MapEditor) sackTick(v int64) {
 // button.
 func (e *MapEditor) sackRows() []popupRow {
 	kind, key, _, ok := e.placeGridOf()
-	if !ok || kind != KindSack {
+	if !ok || !recordKinds[kind].grid.ticks {
 		return nil
 	}
 	rows := []popupRow{{Kind: popupText, Label: e.word("editor.sacks.next")}}

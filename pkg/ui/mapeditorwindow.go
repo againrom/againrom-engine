@@ -804,7 +804,7 @@ func (e *MapEditor) listKind() string {
 		return "catalog"
 	case e.report.open && !e.report.corner:
 		return "report"
-	case e.brushActive() || e.prompt.kind == promptPlace && e.prompt.add != nil && e.prompt.add.brush && e.brush.mode == brushObjects:
+	case e.brushActive() || e.prompt.kind == promptPlace && e.prompt.add != nil && e.prompt.add.brush && e.shownBrush().list == brushListObjects:
 		return "brush"
 	case e.listShown && e.doc != nil && e.filter == editorVariablesFilter:
 		return "variables"
@@ -918,7 +918,7 @@ func (e *MapEditor) listRows(kind string) ([]PickerRow, int) {
 		sel = e.report.sel
 	case "brush":
 		var terrains []BrushTerrain
-		if h := e.brushHost(); h != nil && e.brush.mode == brushTerrain {
+		if h := e.brushHost(); h != nil && e.shownBrush().list == brushListTerrain {
 			terrains = h.BrushTerrains()
 		}
 		for n, s := range e.brushRows() {
@@ -2720,11 +2720,11 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			}
 		case popupGridPart:
 			switch {
-			case e.listKind() == "brush" && e.brush.mode == brushHeight:
+			case e.listKind() == "brush" && e.shownBrush().grid == brushGridHeight:
 				e.heightModePress(n)
 			case e.listKind() == "brush" && e.forestOn():
 				e.forestGridPress(n)
-			case e.listKind() == "brush" && e.brush.mode == brushTerrain:
+			case e.listKind() == "brush" && e.shownBrush().grid == brushGridVariants:
 				e.terrainVariantPress(n)
 			case e.listKind() == "brush":
 				e.placeChoose(n)

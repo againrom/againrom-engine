@@ -164,8 +164,8 @@ type objectWindowRules struct {
 	chain, characterSuffix, source string
 	toolbar                        []string
 	searchChoices, keepOnSwitch    bool
-	// modal marks the mod window's row; bind points a row's state columns at
-	// the editor's own.
+	// modal marks the mod window's row; bind points a row's state columns
+	// and its record at the editor's own.
 	modal bool
 	bind  func(*MapEditor, *objectWindowRules)
 }
@@ -176,19 +176,31 @@ type windowNotes struct {
 }
 
 func (e *MapEditor) windowRules() objectWindowRules {
-	if e.windowRow == nil {
-		return objectWindowRules{record: e.selected}
+	row := e.windowRow
+	if row == nil {
+		row = &objectWindowRow
 	}
-	w := *e.windowRow
-	if w.bind != nil {
-		w.bind(e, &w)
-	}
+	w := *row
+	w.bind(e, &w)
 	return w
 }
 
-// selectWindow makes row the window the object window shows; nil is the
-// object window's own row. It is the only writer of the selection.
+// selectWindow makes row the window the object window shows; an editor that
+// selected none shows objectWindowRow. It is the only writer of the selection.
 func (e *MapEditor) selectWindow(row *objectWindowRules) { e.windowRow = row }
+
+// objectWindowRow is the object window's own row: the selected map record's
+// fields, buffered until Apply, with no scope, buttons, notes or toolbar.
+var objectWindowRow = objectWindowRules{
+	record: -1, scope: nil, rows: nil, commitField: nil,
+	buttons: nil, runButton: nil, action: nil, key: nil,
+	notes: windowNotes{}, fieldsTop: nil, gridTop: nil,
+	chain: "", characterSuffix: "", source: "", toolbar: nil,
+	searchChoices: false, keepOnSwitch: false, modal: false, bind: objectWindowBind,
+}
+
+// objectWindowBind points the object row's record at the selected one.
+func objectWindowBind(e *MapEditor, w *objectWindowRules) { w.record = e.selected }
 
 var modWindowRow objectWindowRules
 
@@ -1466,7 +1478,7 @@ func (e *MapEditor) closeObject() {
 	if e.windowRules().scope != nil {
 		e.obj.doc = nil
 	}
-	e.selectWindow(nil)
+	e.selectWindow(&objectWindowRow)
 	e.graphLink = false
 	e.modConfirm = ""
 	e.messagePage, e.dialog = 0, nil

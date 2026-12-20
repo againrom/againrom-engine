@@ -29,7 +29,7 @@ func terrainVariantShape(n int) (cols, rows int) {
 func (e *MapEditor) terrainVariantGridSpec() (*popupGrid, bool) {
 	n := e.brushVariants()
 	class, ok := e.brushTerrainClass()
-	if e.brush.mode != brushTerrain || n < 2 || !ok {
+	if e.shownBrush().grid != brushGridVariants || n < 2 || !ok {
 		return nil, false
 	}
 	fill := e.brushFill()

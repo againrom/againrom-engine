@@ -98,7 +98,7 @@ func (e *MapEditor) cancelPopup(target ...editorPopupID) {
 			r, placing := e.addRunning()
 			e.leave(leavePick | leavePrompt)
 			e.message = ""
-			if placing && r.brush && e.brush.mode != brushObjects {
+			if placing && r.brush && e.shownBrush().list != brushListObjects {
 				e.objectBrush(false)
 			}
 		}

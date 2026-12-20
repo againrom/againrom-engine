@@ -13,7 +13,7 @@ const heightModeSide = 34
 // raisingHeight reports whether the Height tool's Raise or Lower row is
 // chosen: the rows that read the mode and the strength.
 func (e *MapEditor) raisingHeight() bool {
-	return e.brush.mode == brushHeight && e.brush.sel[brushHeight] < heightSetRow
+	return e.shownBrush().list == brushListHeight && e.brush.sel[e.brush.mode] < heightSetRow
 }
 
 // levelling reports whether a Raise or Lower stroke levels its path.
@@ -63,7 +63,7 @@ func (e *MapEditor) heightModeWord(m BrushHeightMode) string {
 // row headed by the row's word, a picture button per mode, the chosen one
 // pressed. The head's width is the window's label column (brushFit).
 func (e *MapEditor) heightModeGridSpec() (*popupGrid, bool) {
-	if e.brush.mode != brushHeight {
+	if e.shownBrush().grid != brushGridHeight {
 		return nil, false
 	}
 	g := &popupGrid{Side: heightModeSide, Rows: 1, Cols: int(heightModeCount), RowHeads: []string{e.word("editor.brush.mode")}}

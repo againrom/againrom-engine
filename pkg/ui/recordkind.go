@@ -1,5 +1,10 @@
 package ui
 
+import (
+	"slices"
+	"strings"
+)
+
 // RecordKind is the word id of an editor record kind, the Kind of an
 // InspectionRecord and of a RecordRef. Its row in recordKinds states what the
 // kind can do; the editor and its host read those capabilities and compare a
@@ -48,30 +53,100 @@ const (
 type recordKindRow struct {
 	owned, placed, scripted, listed bool
 	editable, fielded, addressed    bool
-	rank, filter                    int
-	stocks                          []RecordKind // the kinds of stock record the host makes for one, by the owner's own kind; none: none
+	// owner: the record is what an owned record's owner slot names; recipes:
+	// an item recipe adds its items to the record.
+	owner, recipes bool
+	rank, filter   int
+	stocks         []RecordKind // the kinds of stock record the host makes for one, by the owner's own kind; none: none
+	// grid is the palette grid that places the kind's records; sprites what
+	// the map draws for one of its records.
+	grid    kindGrid
+	sprites recordSprites
+	// A message write the record owns selects the newest record of kind
+	// pageAdopts; with pageNewAdopts, a write for a new record selects the
+	// newest of its own kind; otherwise the write selects its owner.
+	pageAdopts    RecordKind
+	pageNewAdopts bool
+	shifts        []shiftingKey // the field sets that move or remove other records of the kind
+}
+
+// shiftingKey is a field set that moves or removes other records of the kind
+// it edits: a set of key, or of every key with key as prefix; with zero, only
+// a set to the number 0; with named, only in a call that names a record of
+// that kind.
+type shiftingKey struct {
+	key          string
+	prefix, zero bool
+	named        RecordKind
+}
+
+// shifts reports whether setting v, in a call naming refs, is this set.
+func (s shiftingKey) shifts(v InspectionFieldValue, refs []RecordRef) bool {
+	switch {
+	case s.prefix && !strings.HasPrefix(v.Key, s.key), !s.prefix && v.Key != s.key:
+		return false
+	case s.zero && (v.Text || v.Value != 0):
+		return false
+	}
+	return s.named == "" || slices.ContainsFunc(refs, func(r RecordRef) bool { return r.Kind == s.named })
+}
+
+// kindGrid is a kind's palette grid on its own list tab; the zero value for
+// a kind with none. step is the Add step its cells choose, palette the
+// palette the tab shows, side its cell side (zero: the default) and preview
+// the preview key its step's cells draw under (empty: the step's own).
+// editOnly shows the tab only on an editable document; tipPicture gives a
+// cell the choice's picture as its tip; blocks switches the grid by block
+// tab; ticks makes a press tick the choice into the next record's holdings,
+// one long grid with a head row per folder; cast makes a press set the cast
+// palette, whose settings the placed record takes, and numbers a cell with
+// no icon.
+type kindGrid struct {
+	step, preview                string
+	palette                      Palette
+	side                         int
+	editOnly, tipPicture, blocks bool
+	ticks, cast                  bool
+}
+
+// recordSprites is what the map draws for a record of a kind: the plane
+// sprite of its inspection kind (InspectionNone: none), a flat structure's
+// floor, and the sack on its cell.
+type recordSprites struct {
+	body  InspectionKind
+	floor bool
+	sack  bool
 }
 
 // recordKinds holds every record kind the editor knows: the one place a
 // kind's abilities are written.
 var recordKinds = map[RecordKind]recordKindRow{
-	KindUnit:        {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1, stocks: []RecordKind{KindStock}},
-	KindSack:        {placed: true, listed: true, editable: true, fielded: true, rank: 2, filter: 3},
-	KindStructure:   {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2, stocks: []RecordKind{KindShopStock, KindInnOffer}},
-	KindStock:       {listed: true, editable: true, fielded: true, filter: 3},
-	KindShopStock:   {listed: true, editable: true, fielded: true, filter: 3},
-	KindInnOffer:    {listed: true, editable: true, fielded: true, filter: 3},
-	KindScenery:     {listed: true, filter: 4},
-	KindPlayer:      {listed: true, fielded: true, filter: editorPlayersFilter},
-	KindTrigger:     {scripted: true, fielded: true},
-	KindCondition:   {scripted: true, fielded: true},
-	KindAction:      {scripted: true, fielded: true},
-	KindEnchantment: {fielded: true, listed: true, editable: true, rank: 4, filter: editorCellSpellsFilter},
-	KindSection:     {},
-	KindMessage:     {},
-	KindMod:         {},
-	KindDrop:        {},
-	KindVariable:    {},
+	KindUnit: {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1, stocks: []RecordKind{KindStock},
+		shifts:  []shiftingKey{{key: bookToggle, prefix: true, zero: true, named: KindEnchantment}},
+		grid:    kindGrid{step: "identity", preview: "identity-grid", palette: PaletteOwn, tipPicture: true, blocks: true},
+		sprites: recordSprites{body: InspectionUnit}},
+	KindSack: {placed: true, listed: true, editable: true, fielded: true, recipes: true, rank: 2, filter: 3,
+		grid:    kindGrid{step: "item", palette: PaletteOwn, ticks: true},
+		sprites: recordSprites{sack: true}},
+	KindStructure: {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2, stocks: []RecordKind{KindShopStock, KindInnOffer},
+		grid:    kindGrid{step: "kind", preview: "kind-grid", palette: PaletteStructures, side: 2*(gridCellSide-8) + 8},
+		sprites: recordSprites{body: InspectionStructure, floor: true}},
+	KindStock:     {listed: true, editable: true, fielded: true, recipes: true, filter: 3},
+	KindShopStock: {listed: true, editable: true, fielded: true, filter: 3},
+	KindInnOffer:  {listed: true, editable: true, fielded: true, filter: 3},
+	KindScenery:   {listed: true, filter: 4},
+	KindPlayer:    {listed: true, fielded: true, owner: true, filter: editorPlayersFilter},
+	KindTrigger:   {scripted: true, fielded: true, pageNewAdopts: true, shifts: []shiftingKey{{key: "order"}}},
+	KindCondition: {scripted: true, fielded: true},
+	KindAction:    {scripted: true, fielded: true},
+	KindEnchantment: {fielded: true, listed: true, editable: true, rank: 4, filter: editorCellSpellsFilter,
+		grid:   kindGrid{step: "spell", palette: PaletteOwn, editOnly: true, cast: true},
+		shifts: []shiftingKey{{key: "spell", zero: true}}},
+	KindSection:  {},
+	KindMessage:  {pageAdopts: KindAction},
+	KindMod:      {},
+	KindDrop:     {},
+	KindVariable: {},
 }
 
 // Owned reports a kind whose records carry an owner slot.

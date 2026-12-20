@@ -145,23 +145,20 @@ func (e *MapEditor) placement() (placementFrame, bool) {
 					index = max(index, rec.Index)
 				}
 			}
+			sprites := recordKinds[r.Kind].sprites
 			for _, s := range v.planeSprites() {
-				kind := InspectionUnit
-				if r.Kind == KindStructure {
-					kind = InspectionStructure
-				}
-				if (r.Kind == KindUnit || r.Kind == KindStructure) && s.Inspection.Kind == kind && int(s.Inspection.ID) == index {
+				if sprites.body != InspectionNone && s.Inspection.Kind == sprites.body && int(s.Inspection.ID) == index {
 					f.Sprites = append(f.Sprites, s)
 				}
 			}
 			for _, p := range v.structurePlacements() {
-				if r.Kind == KindStructure && p.Class != nil && p.Class.Flat && int(p.StructureID) == index {
+				if sprites.floor && p.Class != nil && p.Class.Flat && int(p.StructureID) == index {
 					if rect, ok := spriteScreenRect(p.Rect(), v.cam); ok {
 						f.Sprites = append(f.Sprites, staticScreenRect{screenRect: rect, Frame: p.Frame, Brightness: 1})
 					}
 				}
 			}
-			if r.Kind == KindSack {
+			if sprites.sack {
 				places := v.sackLayer()
 				if len(places) > 0 {
 					p := places[len(places)-1]
@@ -328,12 +325,13 @@ func (e *MapEditor) recordSprites(v *Viewer, r InspectionRecord, offset image.Po
 		s.Y += float64(delta.Y) / v.place.Scale()
 		out = append(out, s)
 	}
+	sprites := recordKinds[r.Kind].sprites
 	for _, s := range v.planeSprites() {
-		if (r.Kind == KindUnit && s.Inspection.Kind == InspectionUnit || r.Kind == KindStructure && s.Inspection.Kind == InspectionStructure) && int(s.Inspection.ID) == r.Index {
+		if sprites.body != InspectionNone && s.Inspection.Kind == sprites.body && int(s.Inspection.ID) == r.Index {
 			add(s)
 		}
 	}
-	if r.Kind == KindSack {
+	if sprites.sack {
 		for _, s := range v.sackLayer() {
 			if s.Cell == r.Cell {
 				if rect, ok := spriteScreenRect(s.Rect(), v.cam); ok {
@@ -344,7 +342,7 @@ func (e *MapEditor) recordSprites(v *Viewer, r InspectionRecord, offset image.Po
 		}
 	}
 	for _, s := range v.structurePlacements() {
-		if r.Kind == KindStructure && int(s.StructureID) == r.Index && s.Class != nil && s.Class.Flat {
+		if sprites.floor && int(s.StructureID) == r.Index && s.Class != nil && s.Class.Flat {
 			if rect, ok := spriteScreenRect(s.Rect(), v.cam); ok {
 				add(staticScreenRect{screenRect: rect, Frame: s.Frame})
 			}

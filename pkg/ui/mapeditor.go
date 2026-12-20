@@ -592,7 +592,7 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	e.listRestore = nil
 	e.Layout(e.window.X, e.window.Y)
 	x := leaveDrag | leavePick | leaveReport | leaveCatalog | leavePrompt | leavePanel | leaveObject
-	if e.brush.mode == brushObjects {
+	if e.shownBrush().list == brushListObjects {
 		x |= leaveBrush
 	}
 	e.leave(x)

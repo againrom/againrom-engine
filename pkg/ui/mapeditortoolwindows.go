@@ -48,7 +48,7 @@ func (e *MapEditor) barWindowSet() barWindowSet {
 	}
 	if run, ok := e.addRunning(); ok {
 		s.placing = run.kind
-		_, s.choice, _ = e.placing(placeKey[run.kind])
+		_, s.choice, _ = e.placing(recordKinds[run.kind].grid.step)
 	}
 	return s
 }
@@ -130,7 +130,7 @@ func (e *MapEditor) restoreBarWindows(s barWindowSet) {
 		e.placeStart(kind, nil)
 	case kind != "":
 		if slices.ContainsFunc(e.placeShown(), func(c InspectionChoice) bool { return c.Value == s.choice }) {
-			e.placeStart(kind, map[string]int64{placeKey[kind]: s.choice})
+			e.placeStart(kind, map[string]int64{recordKinds[kind].grid.step: s.choice})
 		}
 	}
 	if s.metadata != "" {

@@ -99,10 +99,10 @@ func (e *MapEditor) listGridTop() *int {
 		if e.forestOn() {
 			return &e.brush.forest.top
 		}
-		switch e.brush.mode {
-		case brushObjects:
+		switch e.shownBrush().grid {
+		case brushGridPlace:
 			return e.placeTop()
-		case brushTerrain:
+		case brushGridVariants:
 			return &e.brush.variantTop
 		}
 		return nil

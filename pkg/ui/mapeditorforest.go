@@ -48,11 +48,11 @@ type forestState struct {
 
 // forestOn reports whether the object brush is in its Forest mode.
 func (e *MapEditor) forestOn() bool {
-	return e.brush.mode == brushObjects && e.brush.forest.on
+	return e.shownBrush().list == brushListObjects && e.brush.forest.on
 }
 
 func (e *MapEditor) brushErases() bool {
-	return e.forestOn() || e.brush.mode == brushBridge
+	return e.forestOn() || e.shownBrush().erases
 }
 
 // forestShare is the share a forest stroke takes.

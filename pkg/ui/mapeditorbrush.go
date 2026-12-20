@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 
 	"againrom/pkg/intmath"
 )
@@ -174,20 +175,82 @@ const (
 )
 
 // brushRow is one brush mode as data: the key that switches it, its toolbar
-// button's row key, and its help screen.
+// button's row key, its help screen, the plane its strokes paint and the one
+// its hover marker walks, where its list rows and its grid come from, its
+// window, whether its shape is the fixed rectangle and whether the right
+// button erases. Every reader of the shown mode reads its row.
 type brushRow struct {
 	key, menu string
 	screen    helpScreen
+	plane     BrushPlane
+	marker    BrushPlane
+	list      brushList
+	grid      brushGrid
+	window    brushWindow
+	rectangle bool
+	erases    bool
 }
 
-// brushModes is the one table of brush modes, indexed by mode.
+// brushList is the source of a brush window's list rows, and so of the value
+// a stroke paints. brushListObjects is the object classes, whose window turns
+// into the Trees windows while the Trees palette or Forest mode is on.
+type brushList uint8
+
+const (
+	brushListNone brushList = iota
+	brushListTerrain
+	brushListHeight
+	brushListObjects
+	brushListPassability
+)
+
+// brushGrid is the picture grid a brush window shows above its list; Forest
+// mode shows its kinds grid instead.
+type brushGrid uint8
+
+const (
+	brushGridNone     brushGrid = iota
+	brushGridVariants           // the chosen ground's look-alike tiles
+	brushGridHeight             // the Raise and Lower modes
+	brushGridPlace              // the object place grid
+)
+
+// brushModes is the one table of brush modes, indexed by mode. brushOff is
+// the zero row: no list, no grid, no window.
 var brushModes = [brushModeCount]brushRow{
-	brushTerrain:     {"terrain", "brush.terrain", screenTerrain},
-	brushHeight:      {"height", "brush.height", screenHeight},
-	brushObjects:     {"objects", "brush.objects", screenObjects},
-	brushPassability: {"passability", "brush.passability", screenPassability},
-	brushBridge:      {"bridge", "brush.bridge", screenBridge},
+	brushTerrain: {key: "terrain", menu: "brush.terrain", screen: screenTerrain,
+		plane: BrushPlaneTerrain, marker: BrushPlaneTerrain, list: brushListTerrain, grid: brushGridVariants,
+		window: brushWindow{titleWord: "editor.brush.terrain", helpWords: []string{"editor.brush.terrain.help"},
+			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowFill, brushRowMask}, list: true, picture: true}},
+	brushHeight: {key: "height", menu: "brush.height", screen: screenHeight,
+		plane: BrushPlaneHeight, marker: BrushPlaneTerrain, list: brushListHeight, grid: brushGridHeight,
+		window: brushWindow{titleWord: "editor.brush.height", helpWords: []string{"editor.brush.height.help"},
+			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowStrength}, list: true}},
+	brushObjects: {key: "objects", menu: "brush.objects", screen: screenObjects,
+		plane: BrushPlaneObjects, marker: BrushPlaneTerrain, list: brushListObjects, grid: brushGridPlace,
+		window: brushWindow{titleWord: "editor.bar.objects", helpWords: []string{"editor.bar.objects.help"},
+			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true, picture: true}},
+	brushPassability: {key: "passability", menu: "brush.passability", screen: screenPassability,
+		plane: BrushPlanePassability, marker: BrushPlaneTerrain, list: brushListPassability,
+		window: brushWindow{titleWord: "editor.brush.passability",
+			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true}},
+	brushBridge: {key: "bridge", menu: "brush.bridge", screen: screenBridge,
+		plane: BrushPlaneBridge, marker: BrushPlaneBridge, rectangle: true, erases: true,
+		window: brushWindow{titleWord: "editor.brush.bridge", helpWords: []string{"editor.brush.bridge.help"},
+			rows: []brushRowKind{brushRowSize, brushRowShape}}},
 }
+
+// The Trees windows the objects list shows while the Trees palette is on:
+// One kind lists the tree classes, Forest ticks its kinds in the grid alone.
+var (
+	treesWindow = brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"},
+		rows: []brushRowKind{brushRowTool, brushRowSize, brushRowShape}, list: true, picture: true}
+	forestWindow = brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"},
+		rows: []brushRowKind{brushRowTool, brushRowSize, brushRowShape, brushRowDensity}}
+)
+
+// shownBrush is the shown brush mode's row; the zero row while none is on.
+func (e *MapEditor) shownBrush() brushRow { return brushModes[e.brush.mode] }
 
 // brushKeyMode is the brush mode the brush key switches, brushOff for none.
 func brushKeyMode(key string) brushMode {
@@ -297,14 +360,14 @@ const maxBrushHeight = 127
 
 // settingHeight reports whether the height brush's Set height row is chosen.
 func (e *MapEditor) settingHeight() bool {
-	return e.brush.mode == brushHeight && e.brush.sel[brushHeight] == heightSetRow
+	return e.shownBrush().list == brushListHeight && e.brush.sel[e.brush.mode] == heightSetRow
 }
 
 // samplingHeight reports whether the height brush's Sample height row is
 // chosen: the press takes the pressed cell's height and the drag sets every
 // cell the brush covers to it.
 func (e *MapEditor) samplingHeight() bool {
-	return e.brush.mode == brushHeight && e.brush.sel[brushHeight] == heightSampleRow
+	return e.shownBrush().list == brushListHeight && e.brush.sel[e.brush.mode] == heightSampleRow
 }
 
 // dragTarget is the height a pointer at p has dragged the gesture to: the
@@ -332,8 +395,8 @@ func (e *MapEditor) brushRows() []string {
 	if !e.brushWindowOf().list {
 		return nil
 	}
-	switch e.brush.mode {
-	case brushTerrain:
+	switch e.shownBrush().list {
+	case brushListTerrain:
 		var rows []string
 		if h := e.brushHost(); h != nil {
 			for _, t := range h.BrushTerrains() {
@@ -341,17 +404,17 @@ func (e *MapEditor) brushRows() []string {
 			}
 		}
 		return rows
-	case brushHeight:
+	case brushListHeight:
 		// The first row raises the cells, the second lowers them, the third
 		// sets a height and the fourth paints a sampled one.
 		return []string{e.word("editor.brush.raise"), e.word("editor.brush.lower"), e.word("editor.brush.setheight"), e.word("editor.brush.sampleheight")}
-	case brushPassability:
+	case brushListPassability:
 		var rows []string
 		for _, r := range e.passBrushRows() {
 			rows = append(rows, e.word(r.Word))
 		}
 		return rows
-	case brushObjects:
+	case brushListObjects:
 		var rows []string
 		if h := e.brushHost(); h != nil {
 			for _, o := range e.brushObjectRows() {
@@ -378,7 +441,7 @@ func (e *MapEditor) brushPicture() (pic *image.RGBA, ok bool) {
 		return nil, false
 	}
 	sel := e.brush.sel[e.brush.mode]
-	if e.brush.mode == brushTerrain {
+	if e.shownBrush().list == brushListTerrain {
 		if terrains := h.BrushTerrains(); sel >= 0 && sel < len(terrains) {
 			if f, ok := Seam[InspectionBrushFill](h); ok {
 				if fill := e.brushFill(); fill.Mode == BrushFillVariant {
@@ -476,32 +539,18 @@ const (
 // Terrain window's fill row shows for a ground with look-alike tiles; its
 // mask row always.
 func (e *MapEditor) brushWindowOf() brushWindow {
-	sized := []brushRowKind{brushRowSize, brushRowShape}
-	switch e.brush.mode {
-	case brushTerrain:
-		w := brushWindow{titleWord: "editor.brush.terrain", helpWords: []string{"editor.brush.terrain.help"}, rows: sized, list: true, picture: true}
-		if e.brushVariants() > 1 {
-			w.rows = append(w.rows, brushRowFill)
-		}
-		w.rows = append(w.rows, brushRowMask)
-		return w
-	case brushHeight:
-		return brushWindow{titleWord: "editor.brush.height", helpWords: []string{"editor.brush.height.help"}, rows: append(sized, brushRowStrength), list: true}
-	case brushPassability:
-		return brushWindow{titleWord: "editor.brush.passability", rows: sized, list: true}
-	case brushBridge:
-		return brushWindow{titleWord: "editor.brush.bridge", helpWords: []string{"editor.brush.bridge.help"}, rows: sized}
-	case brushObjects:
-		if !e.brush.forest.trees && !e.brush.forest.on {
-			return brushWindow{titleWord: "editor.bar.objects", helpWords: []string{"editor.bar.objects.help"}, rows: sized, list: true, picture: true}
-		}
-		tool := append([]brushRowKind{brushRowTool}, sized...)
-		if e.brush.forest.on {
-			return brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"}, rows: append(tool, brushRowDensity)}
-		}
-		return brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"}, rows: tool, list: true, picture: true}
+	r := e.shownBrush()
+	w := r.window
+	if r.list == brushListObjects && e.brush.forest.on {
+		w = forestWindow
+	} else if r.list == brushListObjects && e.brush.forest.trees {
+		w = treesWindow
 	}
-	return brushWindow{}
+	if !slices.Contains(w.rows, brushRowFill) || e.brushVariants() > 1 {
+		return w
+	}
+	w.rows = slices.DeleteFunc(slices.Clone(w.rows), func(k brushRowKind) bool { return k == brushRowFill })
+	return w
 }
 
 // brushPopupRows are the brush window's rows above its grid and list.
@@ -528,7 +577,7 @@ func (e *MapEditor) brushRow(k brushRowKind) popupRow {
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.size"), Value: fmt.Sprint(e.brushRadius()), Buttons: steps,
 			Help: e.word("editor.brush.size.help")}
 	case brushRowShape:
-		if e.brush.mode == brushBridge {
+		if e.shownBrush().rectangle {
 			return popupRow{Kind: popupText, Label: e.word("editor.brush.shape"), Value: e.word("editor.brush.rectangle")}
 		}
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.shape"), Value: e.brushShapeWord(e.brush.shape),
@@ -671,7 +720,7 @@ func (e *MapEditor) brushRowButton(row, k int) {
 	case brushRowSize:
 		e.setBrushRadius(e.brushRadius() + 2*k - 1)
 	case brushRowShape:
-		if e.brush.mode != brushBridge {
+		if !e.shownBrush().rectangle {
 			e.brush.shape = BrushShape(k)
 		}
 	case brushRowStrength:
@@ -740,7 +789,7 @@ func (e *MapEditor) objectBrush(forest bool) {
 	if e.brushHost() == nil || e.catalog {
 		return
 	}
-	if e.brush.mode == brushObjects && e.brush.forest.on == forest && e.brush.forest.trees == forest {
+	if e.shownBrush().list == brushListObjects && e.brush.forest.on == forest && e.brush.forest.trees == forest {
 		e.closeBarWindow()
 		return
 	}
@@ -876,14 +925,15 @@ func (e *MapEditor) brushCommit() {
 	}
 	op := BrushStroke{Radius: e.brushRadius(), Shape: e.brush.shape, Cells: cells}
 	sel := e.brush.sel[e.brush.mode]
-	switch e.brush.mode {
-	case brushBridge:
-		op.Plane, op.Value = BrushPlaneBridge, 1
+	r := e.shownBrush()
+	op.Plane = r.plane
+	switch r.list {
+	case brushListNone:
+		op.Value = 1
 		if thin {
 			op.Value = 0
 		}
-	case brushHeight:
-		op.Plane = BrushPlaneHeight
+	case brushListHeight:
 		switch {
 		case sel < heightSetRow:
 			op.Value, op.Mode = e.brushStrength(), e.brush.heightMode
@@ -897,12 +947,12 @@ func (e *MapEditor) brushCommit() {
 		default:
 			return
 		}
-	case brushObjects:
+	case brushListObjects:
 		objects := e.brushObjectRows()
 		if sel >= len(objects) {
 			return
 		}
-		op.Plane, op.Value = BrushPlaneObjects, objects[sel].Code
+		op.Value = objects[sel].Code
 		if e.forestOn() {
 			forest, ok := e.forestStroke(thin)
 			if !ok {
@@ -910,18 +960,18 @@ func (e *MapEditor) brushCommit() {
 			}
 			op.Value, op.Forest = 0, forest
 		}
-	case brushPassability:
+	case brushListPassability:
 		rows := e.passBrushRows()
 		if sel < 0 || sel >= len(rows) {
 			return
 		}
-		op.Plane, op.Value = BrushPlanePassability, rows[sel].Value
+		op.Value = rows[sel].Value
 	default:
 		terrains := host.BrushTerrains()
 		if sel >= len(terrains) {
 			return
 		}
-		op.Plane, op.Value, op.Fill, op.Mask = BrushPlaneTerrain, terrains[sel].Class, e.brushFill(), e.brush.mask
+		op.Value, op.Fill, op.Mask = terrains[sel].Class, e.brushFill(), e.brush.mask
 	}
 	if _, err := e.commandPaint(op); err != nil {
 		e.message = err.Error()
@@ -1018,9 +1068,7 @@ func (e *MapEditor) brushMarkerLines() []editorLine {
 		centres = []image.Point{e.brush.hover}
 	}
 	marker := BrushStroke{Radius: e.brushRadius(), Shape: e.brush.shape, Cells: centres}
-	if e.brush.mode == brushBridge {
-		marker.Plane = BrushPlaneBridge
-	}
+	marker.Plane = e.shownBrush().marker
 	if e.settingHeight() || e.samplingHeight() {
 		marker.Plane, marker.Set, marker.Flat = BrushPlaneHeight, true, e.samplingHeight()
 	}

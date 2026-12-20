@@ -198,10 +198,10 @@ func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
 	var ref *RecordRef
 	switch {
 	case next == nil || w.Owner == nil:
-	case w.Owner.Kind == KindMessage:
-		ref = newestOf(next, KindAction)
-	case w.Owner.Kind == KindTrigger && w.Owner.Index < 0:
-		ref = newestOf(next, KindTrigger)
+	case recordKinds[w.Owner.Kind].pageAdopts != "":
+		ref = newestOf(next, recordKinds[w.Owner.Kind].pageAdopts)
+	case recordKinds[w.Owner.Kind].pageNewAdopts && w.Owner.Index < 0:
+		ref = newestOf(next, w.Owner.Kind)
 	default:
 		ref = &RecordRef{Kind: w.Owner.Kind, Index: w.Owner.Index}
 	}
@@ -654,7 +654,7 @@ func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error)
 	if _, ok := Seam[InspectionRecords](e.doc.Edits); !ok {
 		return a, errNoEditHost
 	}
-	if a.Kind != KindStock && a.Kind != KindSack {
+	if !recordKinds[a.Kind].recipes {
 		return a, words.Refuse("editor.refusal.recipe_goes_stock_sack")
 	}
 	_, err = e.recordOf(a.Kind, a.Index)
@@ -994,10 +994,7 @@ func shiftingSet(refs []RecordRef, kind RecordKind, values []InspectionFieldValu
 	for _, v := range values {
 		switch {
 		case len(refs) < 2:
-		case kind == KindTrigger && v.Key == "order",
-			kind == KindEnchantment && v.Key == "spell" && !v.Text && v.Value == 0,
-			kind == KindUnit && strings.HasPrefix(v.Key, bookToggle) && !v.Text && v.Value == 0 &&
-				slices.ContainsFunc(refs, func(r RecordRef) bool { return r.Kind == KindEnchantment }):
+		case slices.ContainsFunc(recordKinds[kind].shifts, func(s shiftingKey) bool { return s.shifts(v, refs) }):
 			return words.Refuse("editor.refusal.record_shifts_other_records", v.Key, kind)
 		}
 	}

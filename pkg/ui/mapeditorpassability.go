@@ -112,7 +112,7 @@ func (e *MapEditor) passabilityShown() bool {
 	if e.doc == nil || len(e.doc.Passability) != e.doc.Width*e.doc.Height || len(e.doc.Passability) == 0 {
 		return false
 	}
-	return e.view.passability || e.brushActive() && e.brush.mode == brushPassability
+	return e.view.passability || e.brushActive() && e.shownBrush().list == brushListPassability
 }
 
 // borderShown reports whether the map carries the border view: the Layers
@@ -233,7 +233,7 @@ func (e *MapEditor) hoverHeight() (string, bool) {
 	if g := e.brush.set; g != nil && e.brush.down {
 		return fmt.Sprintf(e.word("editor.height.target"), g.base-e.heightZero(), g.target-e.heightZero()), true
 	}
-	if !e.hoverOK || !e.brushActive() || e.brush.mode != brushHeight {
+	if !e.hoverOK || !e.brushActive() || e.shownBrush().list != brushListHeight {
 		return "", false
 	}
 	h, ok := e.cellHeightAt(e.hoverCell)

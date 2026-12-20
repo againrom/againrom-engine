@@ -117,11 +117,11 @@ func (e *MapEditor) emptyPaletteNote() []string {
 		if len(e.forestKinds()) == 0 {
 			out = append(out, e.word("editor.palette.notrees"))
 		}
-	case e.listKind() == "brush" && e.brush.mode == brushObjects && e.brush.forest.trees:
+	case e.listKind() == "brush" && e.shownBrush().list == brushListObjects && e.brush.forest.trees:
 		if len(e.brushObjectRows()) < 2 {
 			out = append(out, e.word("editor.palette.notrees"))
 		}
-	case e.listKind() == "brush" && e.brush.mode == brushObjects:
+	case e.listKind() == "brush" && e.shownBrush().list == brushListObjects:
 		if len(e.brushObjectRows()) < 2 {
 			out = append(out, e.word("editor.palette.noobjects"))
 		}
