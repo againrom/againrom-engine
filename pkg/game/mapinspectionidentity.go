@@ -618,17 +618,15 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 			if err != nil {
 				return nil
 			}
-			v, err := ui.NewViewer("", terrain.Grid{Width: plain.Width, Height: plain.Height, Tiles: terrain.RenderTileWords(plain.Tiles), Altitudes: plain.Altitudes, ModWater: modWaterOf(x.table)}, x.tiles)
+			v, err := x.bareViewer(plain)
 			if err != nil {
 				return nil
 			}
-			if x.panelWords != nil {
-				v.SetWords(x.editorWords(*x.panelWords))
-			}
-			if world, err = openMapWorld(plain, t, x.units, v); err != nil {
-				world = nil
+			started, err := startInspection(plain, t, inspectionRow{route: inspectViewed, units: x.units, viewer: v})
+			if err != nil {
 				return nil
 			}
+			world = started.view
 		}
 		fig, ok := world.figures[id]
 		if !ok || x.archives == nil {
@@ -647,10 +645,11 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 // record has no entry. The map is started, so a caller that keeps m passes a
 // fresh decode.
 func (x *MapInspector) startedArt(m *alm.Map, t *mapload.Table, mission int) (map[sim.EntityID]*terrain.UnitClass, error) {
-	w, st, err := mapload.StartCampaignMission(m, t, openDifficulty, nil, mission)
+	started, err := startInspection(m, t, inspectionRow{route: inspectCampaign, mission: mission})
 	if err != nil {
 		return nil, err
 	}
+	w, st := started.world, started.start
 	src := x.archives.artSource()
 	list, _ := ReadBodyList(src)
 	ms := &Mission{Number: mission, Map: m, World: w, Start: st}

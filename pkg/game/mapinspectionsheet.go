@@ -63,15 +63,78 @@ func valuesOf(e sim.Entity) unitValues {
 	return v
 }
 
+// inspectionRoute is how far the editor starts a map for a view or a check.
+type inspectionRoute uint8
+
+const (
+	// inspectWorld is the world builder alone, over a copy of the map without
+	// its unrostered placements.
+	inspectWorld inspectionRoute = iota
+	// inspectRoster is the world builder over the map as given, with the
+	// person roster beside the world.
+	inspectRoster
+	// inspectViewed is the world the game opens a plain map as, over a viewer.
+	inspectViewed
+	// inspectCampaign is a campaign mission start without a script.
+	inspectCampaign
+	// inspectCheck is the mission build with its script and party placement.
+	inspectCheck
+)
+
+// inspectionRow is what the editor starts a map with beside the map and table.
+type inspectionRow struct {
+	route   inspectionRoute
+	mission int              // campaign and check: the mission number
+	source  string           // check: where the map came from, to name a failure
+	units   *terrain.UnitSet // viewed: the unit art
+	viewer  *ui.Viewer       // viewed
+}
+
+// inspectionStart is the started map: its world and what the route adds.
+type inspectionStart struct {
+	world  *sim.World
+	roster map[sim.EntityID]mapload.PartyMember
+	start  mapload.Start
+	view   *mapWorld
+}
+
+// startInspection is the one start of a map for an editor view or check, at
+// the difficulty the game opens a map with. A route may change m.
+func startInspection(m *alm.Map, t *mapload.Table, row inspectionRow) (inspectionStart, error) {
+	switch row.route {
+	case inspectRoster:
+		w, roster, err := mapload.FromALMRoster(m, t, openDifficulty)
+		return inspectionStart{world: w, roster: roster}, err
+	case inspectViewed:
+		mw, err := openMapWorld(m, t, row.units, row.viewer)
+		if err != nil {
+			return inspectionStart{}, err
+		}
+		return inspectionStart{world: mw.world, view: mw}, nil
+	case inspectCampaign:
+		w, st, err := mapload.StartCampaignMission(m, t, openDifficulty, nil, row.mission)
+		return inspectionStart{world: w, start: st}, err
+	case inspectCheck:
+		ms, err := StartMissionFrom(m, row.source, row.mission, t, openDifficulty, nil)
+		if err != nil {
+			return inspectionStart{}, err
+		}
+		return inspectionStart{world: ms.World, start: ms.Start}, nil
+	}
+	w, err := mapload.FromALMWith(m, t, openDifficulty)
+	return inspectionStart{world: w}, err
+}
+
 // unitSheets builds the world the game builds from m at Normal difficulty,
 // the middle choice and the identity (UNIT-GATE-012), and reads each
 // placement's actor: the world builder mints placement i as entity i. A map
 // the builder refuses yields its error and no sheet.
 func unitSheets(m *alm.Map, t *mapload.Table) ([]unitSheet, error) {
-	w, err := mapload.FromALMWith(m, t, mapload.DifficultyNormal)
+	started, err := startInspection(m, t, inspectionRow{})
 	if err != nil {
 		return nil, err
 	}
+	w := started.world
 	// A placement whose owner names no Player is no entity and keeps the empty
 	// sheet; the others take their entity's.
 	out := make([]unitSheet, len(m.Units))

@@ -179,17 +179,55 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 // decoded the bytes itself still reports the entry rather than a bare error.
 func StartMissionFrom(m *alm.Map, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
 	party []mapload.PartyMember) (*Mission, error) {
-	row := rowAdjust{list: newMissionIdentity(n, nil, tableMissions(t)).adjust(), hero: heroKey(party)}
-	placed, authored, t, err := placeParty(m, t, party, nil, row)
-	if err != nil {
-		return nil, err
+	ms, _, err := startCarriedMission(m, addr, n, t, diff, party, missionCarry{place: true,
+		row: rowAdjust{list: newMissionIdentity(n, nil, tableMissions(t)).adjust(), hero: heroKey(party)}})
+	return ms, err
+}
+
+// missionCarry is the carry row of a mission start: what the start does with
+// the party and the table beside the decoded map. The headless start places
+// the party with its mission row and carries nothing else; the door fills the
+// row from the campaign it enters from.
+type missionCarry struct {
+	place       bool      // the party is placed on the map with row's adjust list
+	row         rowAdjust // the mission row's adjust list and the main hero
+	authored    []alm.Unit
+	materialize bool                                // each placed member's carry is materialized
+	draws       func() *sim.Draws                   // the start's seeded draws; nil for fixed draws
+	table       func(*mapload.Table) *mapload.Table // the start's table over the placed one
+}
+
+// startCarriedMission is the one start of decoded map m as mission n for the
+// door and the headless start: the party placed and carried as c says, the
+// world built, the authored placements kept. It reads no install. It returns
+// the table the world was built with.
+func startCarriedMission(m *alm.Map, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
+	party []mapload.PartyMember, c missionCarry) (*Mission, *mapload.Table, error) {
+	placed, authored := party, c.authored
+	if c.place {
+		var err error
+		if placed, authored, t, err = placeParty(m, t, party, c.authored, c.row); err != nil {
+			return nil, nil, err
+		}
+		if c.materialize {
+			for i, member := range placed {
+				placed[i] = entryMember(member, t)
+			}
+		}
 	}
-	ms, err := startMissionFromWith(m, addr, n, t, diff, placed, nil)
+	var draws *sim.Draws
+	if c.draws != nil {
+		draws = c.draws()
+	}
+	if c.table != nil {
+		t = c.table(t)
+	}
+	ms, err := startMissionFromWith(m, addr, n, t, diff, placed, draws)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ms.authoredUnits = authored
-	return ms, nil
+	return ms, t, nil
 }
 
 // rowAdjust is a mission row's adjust list and the main hero's registry key.

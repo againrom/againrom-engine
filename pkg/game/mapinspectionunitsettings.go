@@ -68,17 +68,15 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := ui.NewViewer("", terrain.Grid{Width: m.Width, Height: m.Height, Tiles: terrain.RenderTileWords(m.Tiles), Altitudes: m.Altitudes, ModWater: modWaterOf(s.inspector.table)}, s.inspector.tiles)
+	v, err := s.inspector.bareViewer(m)
 	if err != nil {
 		return nil, nil, err
 	}
-	if s.inspector.panelWords != nil {
-		v.SetWords(s.inspector.editorWords(*s.inspector.panelWords))
-	}
-	mw, err := openMapWorld(m, s.inspector.editorNameTable(s.inspector.table), s.inspector.editorUnits(s.inspector.units), v)
+	started, err := startInspection(m, s.inspector.editorNameTable(s.inspector.table), inspectionRow{route: inspectViewed, units: s.inspector.editorUnits(s.inspector.units), viewer: v})
 	if err != nil {
 		return nil, nil, err
 	}
+	mw := started.view
 	mw.authoredNames = make(map[uint16]string, len(c.names))
 	for id, name := range c.names {
 		mw.authoredNames[id] = name

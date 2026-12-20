@@ -335,15 +335,19 @@ func DirMaps(root string, loose *vfs.FS) (NamedReader, error) {
 func (d *dirMaps) Names() []string { return d.names }
 
 func (d *dirMaps) Read(name string) ([]byte, error) {
-	return readMapSource(nil, d.loose, ui.SourceLoose, name)
+	return readMapSource(nil, d.loose, ui.MapSource{Kind: ui.SourceLoose, Path: name})
 }
 
-// readMapSource is the one read of an install's map by source kind, for the
-// lists and the editor.
-func readMapSource(containers, loose *vfs.FS, kind ui.MapSourceKind, name string) ([]byte, error) {
-	fsys, address, missing := loose, name, "no loose filesystem"
-	if kind == ui.SourceScenario {
-		fsys, address, missing = containers, scenarioPrefix+name, "no container filesystem"
+// readMapSource is the one read of a map by its source, for the lists and the
+// editor: a scenario map from the containers, a loose map from the loose
+// filesystem, a host file from the host. A new map has no bytes to read.
+func readMapSource(containers, loose *vfs.FS, src ui.MapSource) ([]byte, error) {
+	fsys, address, missing := loose, src.Path, "no loose filesystem"
+	switch src.Kind {
+	case ui.SourceHost:
+		return os.ReadFile(src.Path)
+	case ui.SourceScenario:
+		fsys, address, missing = containers, scenarioPrefix+src.Path, "no container filesystem"
 	}
 	if fsys == nil {
 		return nil, fmt.Errorf("%s", missing)
@@ -397,7 +401,7 @@ func ArchiveMaps(containers *vfs.FS) NamedReader {
 func (m *archiveMaps) Names() []string { return m.names }
 
 func (m *archiveMaps) Read(name string) ([]byte, error) {
-	return readMapSource(m.containers, nil, ui.SourceScenario, name)
+	return readMapSource(m.containers, nil, ui.MapSource{Kind: ui.SourceScenario, Path: name})
 }
 
 // MultiplayerMapRule is one game's multiplayer map choice rule: MinWord70

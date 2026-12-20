@@ -82,12 +82,12 @@ func TestMapSourceReadsLooseAndRefusesAMissingFilesystem(t *testing.T) {
 	}
 	for _, name := range []string{"Tomb.ALM", "tomb.alm"} {
 		viaList, err1 := list.Read(name)
-		viaSource, err2 := readMapSource(nil, loose, ui.SourceLoose, name)
+		viaSource, err2 := readMapSource(nil, loose, ui.MapSource{Kind: ui.SourceLoose, Path: name})
 		if err1 != nil || err2 != nil || string(viaList) != "map" || string(viaSource) != "map" {
 			t.Errorf("%s: list %q %v, source %q %v", name, viaList, err1, viaSource, err2)
 		}
 	}
-	if _, err := readMapSource(nil, loose, ui.SourceScenario, "1.alm"); err == nil {
+	if _, err := readMapSource(nil, loose, ui.MapSource{Kind: ui.SourceScenario, Path: "1.alm"}); err == nil {
 		t.Error("a scenario map read without a container filesystem")
 	}
 	if got, want := ui.MapSourceKey(ui.SourceScenario, "1.alm"), scenarioPrefix+"1.alm"; got != want {

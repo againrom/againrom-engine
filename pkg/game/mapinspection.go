@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"image"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"againrom/pkg/render/text"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 	"againrom/pkg/words"
 )
 
@@ -268,23 +268,22 @@ func (x *MapInspector) wordChoices(ids ...string) []ui.InspectionChoice {
 // Open accepts a catalogue key or an explicit host ALM path. It returns a
 // completely prepared candidate; MapEditor commits it only on success.
 func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {
-	var b []byte
-	var err error
-	note := ""
-	switch src := ui.ParseMapSource(source); src.Kind {
-	case ui.SourceNew:
+	src := ui.ParseMapSource(source)
+	if src.Kind == ui.SourceNew {
 		return x.openNew(source)
-	case ui.SourceScenario, ui.SourceLoose:
-		b, err = readMapSource(x.archives.Containers, x.archives.Loose, src.Kind, src.Path)
-	default:
-		b, err = os.ReadFile(source)
-		if err == nil {
-			// A map of a mod folder is opened as the mod's.
-			note = x.joinMapMod(source)
-		}
 	}
+	var containers, loose *vfs.FS
+	if x.archives != nil {
+		containers, loose = x.archives.Containers, x.archives.Loose
+	}
+	b, err := readMapSource(containers, loose, src)
 	if err != nil {
 		return nil, wordCause(err, "editor.err.open", source)
+	}
+	note := ""
+	if src.Kind == ui.SourceHost {
+		// A map of a mod folder is opened as the mod's.
+		note = x.joinMapMod(source)
 	}
 	d, err := x.inspect(b, source)
 	if err == nil && note != "" && d.OpenNote == "" {
@@ -323,6 +322,27 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	return d, err
 }
 
+// viewerRow is the editor's row of the one map viewer build: the editor's
+// statics and structures drawn, no block plane and no game viewer settings.
+func (x *MapInspector) viewerRow(title string) mapViewerRow {
+	return mapViewerRow{title: title, table: x.table, tiles: x.tiles,
+		layer:      StaticLayer{Set: x.statics, Art: true, AnimGate: terrain.AnimGateTiles},
+		structures: StructureLayer{Set: x.structures, Art: true}}
+}
+
+// bareViewer is the editor's viewer of map m for a started world nobody
+// looks at: the terrain alone, with the editor's words.
+func (x *MapInspector) bareViewer(m *alm.Map) (*ui.Viewer, error) {
+	v, err := newMapViewer(m, mapViewerRow{table: x.table, tiles: x.tiles, bare: true})
+	if err != nil {
+		return nil, err
+	}
+	if x.panelWords != nil {
+		v.SetWords(x.editorWords(*x.panelWords))
+	}
+	return v, nil
+}
+
 func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *editorWorkspaceState) (*ui.InspectionDocument, error) {
 	var labels map[uint32]string
 	if w != nil {
@@ -334,9 +354,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	// No block plane: the editor must show border cells too. No fog plane,
 	// scripts, mission party substitution or runtime spawns.
-	g := mapGrid(m, nil, x.table)
-	v, err := ui.NewViewerWithStatics(source, g, x.tiles.Admit(m.Meta.Bitmask), x.statics, true, false,
-		terrain.AnimGateTiles, x.structures, true)
+	v, err := newMapViewer(m, x.viewerRow(source))
 	if err != nil {
 		return nil, err
 	}
@@ -467,6 +485,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		add(r)
 	}
 	v.SetEntities(entities)
+	g := mapGrid(m, nil, x.table)
 	for i, o := range m.Objects {
 		r := ui.InspectionRecord{Kind: ui.KindStructure, Section: 4, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), Spatial: true, Size: image.Pt(1, 1), Footprint: feet.structures[i], Label: fmt.Sprintf("kind %d", o.Kind), Player: int(o.Field0E & 0xffff), ScriptID: int(o.Field12), SpellLink: int64(structureBindingID(o))}
 		one := g

@@ -614,7 +614,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		// party IDs and the person roster name different saved entities.
 		withdrawSavedPartyPlacements(mv.Map, r.party)
 	}
-	entryParty := r.party
+	carry := missionCarry{authored: authored}
 	if r.fresh() {
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
@@ -623,31 +623,26 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		if town == nil {
 			town = ports.session.Town
 		}
-		row := rowAdjust{list: town.missionIdentity(r.n, tableMissions(table)).adjust(), hero: heroKey(ports.session.Carried)}
-		var err error
-		if entryParty, authored, table, err = placeParty(mv.Map, table, r.party, authored, row); err != nil {
-			return nil, nil, err
-		}
-		for i, member := range entryParty {
-			entryParty[i] = entryMember(member, table)
-		}
-	}
-	var draws *sim.Draws
-	if r.fresh() {
-		draws = missionRandom(ports.random)
+		carry.place, carry.materialize = true, true
+		carry.row = rowAdjust{list: town.missionIdentity(r.n, tableMissions(table)).adjust(), hero: heroKey(ports.session.Carried)}
+		carry.draws = func() *sim.Draws { return missionRandom(ports.random) }
 	}
 	// A World built from the map alone, a fresh start or a prepared map that
 	// loads no document, holds the start construction: one kind of World.
 	constructed := r.fresh() || r.snap == nil && fog == nil
-	if !constructed && table != nil {
-		// A resumed World takes its cell planes from what it loads, never
-		// from a construction it would then replace.
-		loaded := *table
-		loaded.Build.GameType = r.fill.gameType
-		loaded.GuestHero = r.hero.traits()
-		loaded.DocumentCellPlanes = true
-		table = &loaded
-	} else if table != nil {
+	carry.table = func(table *mapload.Table) *mapload.Table {
+		if table == nil {
+			return nil
+		}
+		if !constructed {
+			// A resumed World takes its cell planes from what it loads, never
+			// from a construction it would then replace.
+			loaded := *table
+			loaded.Build.GameType = r.fill.gameType
+			loaded.GuestHero = r.hero.traits()
+			loaded.DocumentCellPlanes = true
+			return &loaded
+		}
 		started := *table
 		started.Build.GameType = r.fill.gameType
 		started.GuestHero = r.hero.traits()
@@ -659,13 +654,12 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 				started.Waiting = append(started.Waiting, entryMember(member, table))
 			}
 		}
-		table = &started
+		return &started
 	}
-	ms, err := startMissionFromWith(mv.Map, addr, r.n, table, diff, entryParty, draws)
+	ms, table, err := startCarriedMission(mv.Map, addr, r.n, table, diff, r.party, carry)
 	if err != nil {
 		return nil, nil, err
 	}
-	ms.authoredUnits = authored
 	ports.install.nameJoinedRoster(ms)
 	if r.fresh() {
 		if err := seedCurrentCityObjects(ms, r.town, table, ports.cityBase); err != nil {

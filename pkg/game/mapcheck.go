@@ -429,7 +429,7 @@ func (c *mapCheck) missionBuild() []mapHit {
 	if err != nil {
 		return []mapHit{{Text: err.Error()}}
 	}
-	if _, err := StartMissionFrom(m, c.source, sourceMission(c.source), c.x.table, mapload.DifficultyNormal, nil); err != nil {
+	if _, err := startInspection(m, c.x.table, inspectionRow{route: inspectCheck, mission: sourceMission(c.source), source: c.source}); err != nil {
 		return []mapHit{{Text: err.Error()}}
 	}
 	return nil
@@ -699,8 +699,8 @@ func (c *mapCheck) structureKind() []mapHit {
 func (c *mapCheck) builtWorld() *sim.World {
 	if !c.worldRan {
 		c.worldRan = true
-		if w, err := mapload.FromALMWith(c.m, c.x.table, mapload.DifficultyNormal); err == nil {
-			c.world = w
+		if started, err := startInspection(c.m, c.x.table, inspectionRow{}); err == nil {
+			c.world = started.world
 		}
 	}
 	return c.world

@@ -231,7 +231,43 @@ func LoadMapViewerFor(g base.Game, table *mapload.Table, tiles *terrain.Tileset,
 	if title == "" {
 		title = fallbackTitle
 	}
+	viewer, err := newMapViewer(m, mapViewerRow{title: title, table: table, tiles: tiles, markers: markers, layer: layer,
+		structures: structures, block: true, files: filesOf(g)})
+	if err != nil {
+		return nil, err
+	}
+	return &MapView{Viewer: viewer, Map: m, Title: title}, nil
+}
 
+// mapViewerRow is what a map viewer is built with beside the decoded map. The
+// game's row carries the passability plane and the game file row's viewer
+// settings; the editor's carries neither, so it shows border cells. A bare
+// row is the terrain alone over the whole tileset: the viewer a started world
+// needs and nobody looks at.
+type mapViewerRow struct {
+	title      string
+	table      *mapload.Table
+	tiles      *terrain.Tileset
+	markers    Markers
+	layer      StaticLayer
+	structures StructureLayer
+	block      bool
+	bare       bool
+	files      *gameFiles
+}
+
+// newMapViewer is the one build of a viewer over a decoded map, for the game
+// and the editor alike.
+func newMapViewer(m *alm.Map, row mapViewerRow) (*ui.Viewer, error) {
+	if row.bare {
+		g := mapGrid(m, nil, row.table)
+		g.Overlay, g.Structures = nil, nil
+		return ui.NewViewer(row.title, g, row.tiles)
+	}
+	var block []uint8
+	if row.block {
+		block = mapload.Passability(m)
+	}
 	// The altitudes ride along with the tile words: they are part of the map,
 	// so this one load path hands both to the viewer and the viewer decides
 	// what to do with them. Both entry points come through here, so the game
@@ -248,7 +284,7 @@ func LoadMapViewerFor(g base.Game, table *mapload.Table, tiles *terrain.Tileset,
 	// all. It is DERIVED rather than decoded, and this is the tier where that
 	// can happen: the rule that derives it may not be imported by the viewer's
 	// own tier, and the one value it needs from the map is the map this
-	// function has just opened. So the margin the viewer dims and the margin
+	// function is given. So the margin the viewer dims and the margin
 	// the simulation refuses to walk into are one derivation called twice over
 	// one decoded map, not two rules kept in agreement — Passability is the
 	// same call pkg/mapload's own world builder makes, and there is no second
@@ -264,16 +300,18 @@ func LoadMapViewerFor(g base.Game, table *mapload.Table, tiles *terrain.Tileset,
 	// an empty list for a nil bundle whatever the records hold. Gating them on
 	// the bundle would make the map layers a viewer sees depend on what the
 	// caller loaded rather than on what the map contains.
-	viewer, err := ui.NewViewerWithStatics(title, mapGrid(m, mapload.Passability(m), table), tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
+	markers, layer, structures := row.markers, row.layer, row.structures
+	viewer, err := ui.NewViewerWithStatics(row.title, mapGrid(m, block, row.table), row.tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
 	if err != nil {
 		return nil, err
 	}
-	files := filesOf(g)
-	viewer.SetSpellTakesBody(files.spellTakesBody)
-	viewer.SetSpellBookShown(!files.missionBookClosed)
-	viewer.SetPackShown(!files.missionPackClosed)
-	viewer.SetMissionScreen(files.missionScreen)
-	viewer.SetHoverProfile(files.hover)
+	if files := row.files; files != nil {
+		viewer.SetSpellTakesBody(files.spellTakesBody)
+		viewer.SetSpellBookShown(!files.missionBookClosed)
+		viewer.SetPackShown(!files.missionPackClosed)
+		viewer.SetMissionScreen(files.missionScreen)
+		viewer.SetHoverProfile(files.hover)
+	}
 
 	// Cells are derived once and handed over per overlay. An overlay that was
 	// not asked for is left at its zero state rather than set to "off with
@@ -294,5 +332,5 @@ func LoadMapViewerFor(g base.Game, table *mapload.Table, tiles *terrain.Tileset,
 			viewer.SetUnits(true, units)
 		}
 	}
-	return &MapView{Viewer: viewer, Map: m, Title: title}, nil
+	return viewer, nil
 }
