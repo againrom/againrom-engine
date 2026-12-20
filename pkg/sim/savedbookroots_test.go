@@ -10,8 +10,16 @@ func bookRootWorld(t *testing.T) *World {
 	spell := SourceItemSpell{Present: true, ID: 1, Range: 9, Defensive: 0x83, ManaCost: 54321}
 	book := Spellbook{State: BookPresent}
 	book.Slots[0] = BookSpell{Range: spell.Range, Defensive: spell.Defensive, ManaCost: spell.ManaCost}
-	value := ItemStack{Code: 0x111, Count: 1, Kind: 2, WeightPresent: true, Weight: 1,
-		SourceEquipment: SourceEquipment{Class: SourceWeapon, Spell: spell}}
+	value := ItemStack{
+		ItemInstance: ItemInstance{
+			Code:            0x111,
+			Kind:            2,
+			WeightPresent:   true,
+			Weight:          1,
+			SourceEquipment: SourceEquipment{Class: SourceWeapon, Spell: spell},
+		},
+		Count: 1,
+	}
 	next := SavedObjectID(1)
 	item, effects, child, err := ConstructSavedItem(value, func() (SavedObjectID, SavedObjectToken, error) {
 		id := next

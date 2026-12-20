@@ -242,7 +242,7 @@ func savedItemRecord(doc *sav.DocumentData, index uint16) (sim.SavedItemObject, 
 			return out, err
 		}
 	}
-	out.Value = sim.ItemStack{Code: uint16(v[0]), Count: v[1], Kind: uint8(v[2]), Price: int32(out.Token.T1C), Weight: int16(v[7]), WeightPresent: true}
+	out.Value = sim.ItemStack{ItemInstance: sim.ItemInstance{Code: uint16(v[0]), Kind: uint8(v[2]), Price: int32(out.Token.T1C), Weight: int16(v[7]), WeightPresent: true}, Count: v[1]}
 	out.F45, out.F46, out.F47, out.F48 = uint8(v[3]), uint8(v[4]), uint8(v[5]), uint16(v[6])
 	if out.Value.Code == 0 || out.Value.Count == 0 {
 		return out, fmt.Errorf("saved SAV Item has zero code/count")

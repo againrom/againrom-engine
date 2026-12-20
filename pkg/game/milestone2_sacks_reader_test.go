@@ -263,7 +263,7 @@ func sack1151Spell(r *sackByteRecord) sim.SourceItemSpell {
 
 func (s sackByteSource) item(r *sackByteRecord, id sim.SavedObjectID) sim.ItemStack {
 	v := r.values
-	x := sim.ItemStack{ObjectID: id, Code: uint16(v["F40"]), Count: v["F42"], Kind: uint8(v["F44"]), Price: int32(v["T1C"]), Weight: int16(v["F4A"]), WeightPresent: true}
+	x := sim.ItemStack{ItemInstance: sim.ItemInstance{ObjectID: id, Code: uint16(v["F40"]), Kind: uint8(v["F44"]), Price: int32(v["T1C"]), Weight: int16(v["F4A"]), WeightPresent: true}, Count: v["F42"]}
 	for _, ref := range r.refs["Effects"] {
 		child := s.rows[ref]
 		if child != nil && child.class == "Effect" && child.values["E0C"] == 0 {

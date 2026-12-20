@@ -10,10 +10,19 @@ import (
 
 func currentChildGraph1172(t *testing.T) (*sim.SavedObjects, sim.SavedItemObject) {
 	t.Helper()
-	value := sim.ItemStack{Code: 0x0111, Count: 3, Kind: 2, Price: 91, WeightPresent: true, Weight: -7,
-		Effects: []sim.ItemEffect{{Kind: 3, Mode: 2, Operand: 0x81234567}, {Kind: 3, Mode: 2, Operand: 0x81234567}},
-		SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 9, OwnKind: 4,
-			Spell: sim.SourceItemSpell{Present: true, ID: 12, Range: 8, Defensive: 1, ManaCost: 17}}}
+	value := sim.ItemStack{
+		ItemInstance: sim.ItemInstance{
+			Code:          0x0111,
+			Kind:          2,
+			Price:         91,
+			WeightPresent: true,
+			Weight:        -7,
+			Effects:       []sim.ItemEffect{{Kind: 3, Mode: 2, Operand: 0x81234567}, {Kind: 3, Mode: 2, Operand: 0x81234567}},
+			SourceEquipment: sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: 9, OwnKind: 4,
+				Spell: sim.SourceItemSpell{Present: true, ID: 12, Range: 8, Defensive: 1, ManaCost: 17}},
+		},
+		Count: 3,
+	}
 	value.SourceEquipment.Attack[3], value.SourceEquipment.Defence[7] = 28, 51
 	next := sim.SavedObjectID(1)
 	row, effects, spell, err := sim.ConstructSavedItem(value, func() (sim.SavedObjectID, sim.SavedObjectToken, error) {

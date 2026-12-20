@@ -81,7 +81,7 @@ func TestTheAddArmCreatesOneUnitInTheNamedUnitsContainer(t *testing.T) {
 	w := itWorld(t, fireOnce(t, []ScriptInstant{addNode(itCure)}, 0), nil)
 	runPass(t, w)
 
-	if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{Code: itCure, Count: 1}) {
+	if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itCure}, Count: 1}) {
 		t.Errorf("the hero's container is %+v, want one element {0x0e1e 1}", got)
 	}
 	if got := itStacks(t, w, itSecond); len(got) != 0 {
@@ -97,7 +97,7 @@ func TestTwoAddsOfOneCodeLeaveOneElementAtCountTwo(t *testing.T) {
 	w := itWorld(t, fireOnce(t, []ScriptInstant{addNode(itCure), addNode(itCure)}, 0, 1), nil)
 	runPass(t, w)
 
-	if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{Code: itCure, Count: 2}) {
+	if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itCure}, Count: 2}) {
 		t.Errorf("the hero's container is %+v, want ONE element {0x0e1e 2} and not two places", got)
 	}
 }
@@ -114,7 +114,7 @@ func TestAnAddOntoAHeldCodeKeepsThatElementsPlace(t *testing.T) {
 	runPass(t, w)
 
 	got := itStacks(t, w, itHero)
-	if !itEqual(got, ItemStack{Code: itOther, Count: 2}, ItemStack{Code: itThird, Count: 1}) {
+	if !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itOther}, Count: 2}, ItemStack{ItemInstance: ItemInstance{Code: itThird}, Count: 1}) {
 		t.Errorf("the hero's container is %+v, want [{0x0e1a 2} {0x0e25 1}] — the first element's "+
 			"count raised at its own place", got)
 	}
@@ -140,13 +140,13 @@ func TestTheTakeArmRemovesExactlyOneUnit(t *testing.T) {
 		want  []ItemStack
 	}{
 		{"a stack of two loses one and keeps its place",
-			[]uint16{itCure, itCure}, itCure, []ItemStack{{Code: itCure, Count: 1}}},
+			[]uint16{itCure, itCure}, itCure, []ItemStack{{ItemInstance: ItemInstance{Code: itCure}, Count: 1}}},
 		{"a stack of one is removed whole",
 			[]uint16{itCure}, itCure, nil},
 		{"a stack of five loses exactly one",
-			[]uint16{itCure, itCure, itCure, itCure, itCure}, itCure, []ItemStack{{Code: itCure, Count: 4}}},
+			[]uint16{itCure, itCure, itCure, itCure, itCure}, itCure, []ItemStack{{ItemInstance: ItemInstance{Code: itCure}, Count: 4}}},
 		{"a code the container does not hold changes nothing",
-			[]uint16{itOther}, itCure, []ItemStack{{Code: itOther, Count: 1}}},
+			[]uint16{itOther}, itCure, []ItemStack{{ItemInstance: ItemInstance{Code: itOther}, Count: 1}}},
 		{"an empty container changes nothing",
 			nil, itCure, nil},
 	}
@@ -181,7 +181,7 @@ func TestTheTakeArmLeavesEveryOtherElementWhereItWas(t *testing.T) {
 	runPass(t, w)
 
 	got := itStacks(t, w, itHero)
-	want := []ItemStack{{Code: itCure, Count: 1}, {Code: itOther, Count: 1}, {Code: itThird, Count: 1}}
+	want := []ItemStack{{ItemInstance: ItemInstance{Code: itCure}, Count: 1}, {ItemInstance: ItemInstance{Code: itOther}, Count: 1}, {ItemInstance: ItemInstance{Code: itThird}, Count: 1}}
 	if !itEqual(got, want...) {
 		t.Errorf("the hero's container is %+v, want %+v — only the named code's count moved", got, want)
 	}
@@ -199,7 +199,7 @@ func TestTheTakeArmWritesOnlyTheNamedUnitsContainer(t *testing.T) {
 	if got := itStacks(t, w, itHero); len(got) != 0 {
 		t.Errorf("the hero's container is %+v, want nothing", got)
 	}
-	if got := itStacks(t, w, itSecond); !itEqual(got, ItemStack{Code: itCure, Count: 2}) {
+	if got := itStacks(t, w, itSecond); !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itCure}, Count: 2}) {
 		t.Errorf("the other entity's container is %+v, want {0x0e1e 2} untouched", got)
 	}
 }
@@ -442,7 +442,7 @@ func TestTheContainerInvariantSurvivesBothArms(t *testing.T) {
 	runPass(t, w)
 
 	got := itStacks(t, w, itHero)
-	if !itEqual(got, ItemStack{Code: itOther, Count: 1}) {
+	if !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itOther}, Count: 1}) {
 		t.Fatalf("the hero's container is %+v, want [{0x0e1a 1}] — two adds and two takes of "+
 			"one code cancel and leave the untouched element alone", got)
 	}
@@ -476,10 +476,10 @@ func TestWhichContainerAnItemArmWritesIsTheIdAndNotThePlace(t *testing.T) {
 	reverse := build(t, []Entity{{ID: itSecond, X: 2, Y: 2, HP: 5, MaxHP: 5}, {ID: itHero, X: 1, Y: 1, HP: 5, MaxHP: 5}})
 
 	for _, w := range []*World{forward, reverse} {
-		if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{Code: itCure, Count: 1}) {
+		if got := itStacks(t, w, itHero); !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itCure}, Count: 1}) {
 			t.Errorf("the hero's container is %+v, want {0x0e1e 1} whichever order the world was declared in", got)
 		}
-		if got := itStacks(t, w, itSecond); !itEqual(got, ItemStack{Code: itOther, Count: 1}) {
+		if got := itStacks(t, w, itSecond); !itEqual(got, ItemStack{ItemInstance: ItemInstance{Code: itOther}, Count: 1}) {
 			t.Errorf("the other entity's container is %+v, want {0x0e1a 1} untouched", got)
 		}
 	}

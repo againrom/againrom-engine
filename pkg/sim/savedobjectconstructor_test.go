@@ -7,10 +7,19 @@ import (
 )
 
 func TestConstructSavedItem1172DistinctChildrenAndCurrentOperands(t *testing.T) {
-	value := ItemStack{Code: 0x0101, Count: 3, Kind: 2, Price: 91, Weight: -7, WeightPresent: true,
-		Effects: []ItemEffect{{Kind: 3, Mode: 2, Operand: 0x81234567}, {Kind: 3, Mode: 2, Operand: 0x81234567}},
-		SourceEquipment: SourceEquipment{Class: SourceWeapon, DefinitionRow: 9, OwnKind: 4,
-			Spell: SourceItemSpell{Present: true, ID: 12, Range: 8, Defensive: 1, ManaCost: 17}}}
+	value := ItemStack{
+		ItemInstance: ItemInstance{
+			Code:          0x0101,
+			Kind:          2,
+			Price:         91,
+			Weight:        -7,
+			WeightPresent: true,
+			Effects:       []ItemEffect{{Kind: 3, Mode: 2, Operand: 0x81234567}, {Kind: 3, Mode: 2, Operand: 0x81234567}},
+			SourceEquipment: SourceEquipment{Class: SourceWeapon, DefinitionRow: 9, OwnKind: 4,
+				Spell: SourceItemSpell{Present: true, ID: 12, Range: 8, Defensive: 1, ManaCost: 17}},
+		},
+		Count: 3,
+	}
 	value.SourceEquipment.Attack[3], value.SourceEquipment.Defence[7] = 28, 51
 	before := value.Clone()
 	next := SavedObjectID(1)
@@ -54,8 +63,8 @@ func TestConstructSavedItem1172RefusesUnspecifiedAndOverflow(t *testing.T) {
 		return 1, SavedObjectToken{Identity: 1}, nil
 	}
 	for _, value := range []ItemStack{
-		{Code: 0x0e1e, Count: 1},
-		{Code: 0x0e1e, Count: 65536, WeightPresent: true},
+		{ItemInstance: ItemInstance{Code: 0x0e1e}, Count: 1},
+		{ItemInstance: ItemInstance{Code: 0x0e1e, WeightPresent: true}, Count: 65536},
 	} {
 		if _, _, _, err := ConstructSavedItem(value, mint); err == nil {
 			t.Fatal("unsupported constructor accepted", value)
@@ -64,7 +73,7 @@ func TestConstructSavedItem1172RefusesUnspecifiedAndOverflow(t *testing.T) {
 	if called {
 		t.Fatal("refused constructor consumed allocator")
 	}
-	base := ItemStack{Code: 0x0101, Count: 1, WeightPresent: true}
+	base := ItemStack{ItemInstance: ItemInstance{Code: 0x0101, WeightPresent: true}, Count: 1}
 	row, _, _, err := ConstructSavedItem(base, mint)
 	if err != nil || row.Value.SourceEquipment.Class != 0 || row.Value.Code != base.Code {
 		t.Fatal("explicit base Item became equipment", row, err)
@@ -135,7 +144,7 @@ func TestAcquiredSavedItem1172FailedInsertionDoesNotAllocate(t *testing.T) {
 	w := acquiredPackWorld1172(t)
 	w.entities[0].ActorLoad.Present, w.entities[0].ActorLoad.ContainerPresent = true, false
 	before := w.encode()
-	if w.addCarried(0, ItemStack{Code: 0x0e12, Count: 1, WeightPresent: true}) {
+	if w.addCarried(0, ItemStack{ItemInstance: ItemInstance{Code: 0x0e12, WeightPresent: true}, Count: 1}) {
 		t.Fatal("absent destination accepted acquisition")
 	}
 	if !bytes.Equal(before, w.encode()) {

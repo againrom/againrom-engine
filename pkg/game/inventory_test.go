@@ -811,7 +811,7 @@ func TestBuildInventoryPackComposesOneIconPerCodeInCarriedOrder(t *testing.T) {
 	}
 
 	pack, _, unread := buildInventoryPack(src, nil,
-		[]sim.ItemStack{{Code: packCode1, Count: 1}, {Code: packCode2, Count: 1}}, map[uint16]*image.RGBA{})
+		[]sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 1}, {ItemInstance: sim.ItemInstance{Code: packCode2}, Count: 1}}, map[uint16]*image.RGBA{})
 
 	if len(unread) != 0 {
 		t.Fatalf("unread = %v, want none — both codes are in the archive", unread)
@@ -841,7 +841,7 @@ func TestBuildInventoryPackComposesEveryCarriedElementWithNoCap(t *testing.T) {
 	stacks := make([]sim.ItemStack, carried)
 	src := missionSource{}
 	for i := range stacks {
-		stacks[i] = sim.ItemStack{Code: uint16(0x1100 | (i + 1)), Count: 1}
+		stacks[i] = sim.ItemStack{ItemInstance: sim.ItemInstance{Code: uint16(0x1100 | (i + 1))}, Count: 1}
 		addr := graphicsPrefix + data.ItemIconPath(data.ItemCode(stacks[i].Code))
 		src[addr] = packIconStream(byte(i), 0, 0)
 	}
@@ -880,7 +880,7 @@ func TestBuildInventoryPackReportsUnreadAddressesInCarriedOrder(t *testing.T) {
 	src := missionSource{addr2: packIconStream(0, 0xff, 0)} // only the middle code reads
 
 	pack, _, unread := buildInventoryPack(src, nil, []sim.ItemStack{
-		{Code: packCode1, Count: 1}, {Code: packCode2, Count: 1}, {Code: packCode3, Count: 1},
+		{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 1}, {ItemInstance: sim.ItemInstance{Code: packCode2}, Count: 1}, {ItemInstance: sim.ItemInstance{Code: packCode3}, Count: 1},
 	}, map[uint16]*image.RGBA{})
 
 	want := []string{addr1, addr3}
@@ -913,7 +913,7 @@ func TestBuildInventoryPackRefusesANilSourceWithoutPanicking(t *testing.T) {
 	}
 
 	pack, _, unread := buildInventoryPack(nil, nil,
-		[]sim.ItemStack{{Code: packCode1, Count: 1}, {Code: packCode2, Count: 1}}, map[uint16]*image.RGBA{})
+		[]sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 1}, {ItemInstance: sim.ItemInstance{Code: packCode2}, Count: 1}}, map[uint16]*image.RGBA{})
 
 	for i, p := range pack {
 		if p != nil {
@@ -936,14 +936,14 @@ func TestBuildInventoryPackCacheAvoidsRereadingAResolvedCode(t *testing.T) {
 	src := countingSource{missionSource{addr: packIconStream(0xff, 0, 0)}, &reads}
 	cache := map[uint16]*image.RGBA{}
 
-	if _, _, unread := buildInventoryPack(src, nil, []sim.ItemStack{{Code: packCode1, Count: 1}}, cache); len(unread) != 0 {
+	if _, _, unread := buildInventoryPack(src, nil, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 1}}, cache); len(unread) != 0 {
 		t.Fatalf("unread = %v, want none", unread)
 	}
 	if reads != 1 {
 		t.Fatalf("reads after the first compose = %d, want 1", reads)
 	}
 
-	if _, _, unread := buildInventoryPack(src, nil, []sim.ItemStack{{Code: packCode1, Count: 1}}, cache); len(unread) != 0 {
+	if _, _, unread := buildInventoryPack(src, nil, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 1}}, cache); len(unread) != 0 {
 		t.Fatalf("unread = %v, want none", unread)
 	}
 	if reads != 1 {
@@ -958,7 +958,7 @@ func TestBuildInventoryPackAnswersEachElementsOwnCount(t *testing.T) {
 	src := missionSource{addr1: packIconStream(0xff, 0, 0)} // packCode2 is left unread on purpose
 
 	_, counts, unread := buildInventoryPack(src, nil,
-		[]sim.ItemStack{{Code: packCode1, Count: 3}, {Code: packCode2, Count: 70_000}}, map[uint16]*image.RGBA{})
+		[]sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: packCode1}, Count: 3}, {ItemInstance: sim.ItemInstance{Code: packCode2}, Count: 70_000}}, map[uint16]*image.RGBA{})
 
 	if len(unread) != 1 {
 		t.Fatalf("unread = %v, want exactly one address — packCode2's own", unread)

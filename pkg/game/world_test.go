@@ -3134,7 +3134,7 @@ func TestSwitchingInventoryHeroesTransfersNoCharacterState(t *testing.T) {
 		t.Fatalf("selected inventory subject = id %d, mage %v, figure %q; want Reniesta's own presentation",
 			mw.invSubject.ID, mw.invParty.mage, mw.invParty.figureDir)
 	}
-	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{Code: reniestaItem, Count: 1}) {
+	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: reniestaItem}, Count: 1}) {
 		t.Fatalf("Reniesta inventory stacks = %v, want only her own %#04x", got, reniestaItem)
 	}
 	if got := inventoryGold(mw.invSubject); got != 0 {
@@ -3580,7 +3580,7 @@ func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 		if mw.invParty.primary {
 			t.Fatalf("temporary party id %d was marked campaign-primary", id)
 		}
-		if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{Code: tc.item, Count: 1}) {
+		if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: tc.item}, Count: 1}) {
 			t.Fatalf("temporary party id %d pack = %v, want only %#04x", id, got, tc.item)
 		}
 		if got := mw.currentEquipment(); got != equipmentFromSlots(tc.equipment) {
@@ -3596,7 +3596,7 @@ func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 	if got := mw.invSubject.ID; got != 8 {
 		t.Fatalf("selecting hired party id 9 moved the inventory subject to %d, want it left at 8", got)
 	}
-	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{Code: allyItem, Count: 1}) {
+	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: allyItem}, Count: 1}) {
 		t.Fatalf("selecting hired party id 9 left pack %v, want the ally's %#04x", got, allyItem)
 	}
 	if got := mw.currentEquipment(); got != equipmentFromSlots(allyEquipment) {
@@ -3660,7 +3660,7 @@ func TestACompanionPickupCreditsThePrimaryPurseAndDocumentSurface(t *testing.T) 
 	if got := inventoryGold(mw.invSubject); got != 40 {
 		t.Fatalf("Danath inventory displays gold %d after companion pickup, want 40", got)
 	}
-	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{Code: uint16(data.QuestDocumentCode), Count: 2}) {
+	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: uint16(data.QuestDocumentCode)}, Count: 2}) {
 		t.Fatalf("Danath inventory stacks = %v, want one document element at count 2", got)
 	}
 }

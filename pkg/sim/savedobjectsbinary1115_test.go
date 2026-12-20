@@ -15,7 +15,7 @@ func binaryObjectsWorld1115(t *testing.T) *World {
 	ground := SavedObjectOwner{Kind: SavedOwnerSack, Object: 100}
 	item := func(id SavedObjectID, owner SavedObjectOwner, code uint16, count uint32) SavedItemObject {
 		return SavedItemObject{ID: id, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Owner: owner,
-			Value: ItemStack{ObjectID: id, Code: code, Kind: 1, Price: -27, Count: count, WeightPresent: true, Weight: -3},
+			Value: ItemStack{ItemInstance: ItemInstance{ObjectID: id, Code: code, Kind: 1, Price: -27, WeightPresent: true, Weight: -3}, Count: count},
 			Token: SavedObjectToken{Position: [12]byte{1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23},
 				RuntimeID: 0x87654321, T0C: 13, T0E: 0xbeef, T08: 0xcafebabe, T18: 0xabcd, T1C: 0xffffffe5, Identity: 0xf1234567, Reference: 0x9abcdef0},
 			F45: 0xf1, F46: 0xf2, F47: 0xf3, F48: 0xa987,

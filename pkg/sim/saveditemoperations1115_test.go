@@ -115,7 +115,7 @@ func bindOperationsPack(t *testing.T, w *World, i int) *SavedObjects {
 func operationsPack1115(t *testing.T) *World {
 	t.Helper()
 	w := mustWorld(t, 1115, Bounds{8, 8}, []Entity{{ID: 7, X: 1, Y: 1, HP: 20, MaxHP: 20}, {ID: 8, X: 2, Y: 1, HP: 20, MaxHP: 20}})
-	w.carried[0] = []ItemStack{{Code: 0x204, Kind: 1, Price: 31, Count: 3, WeightPresent: true, Weight: 2}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x204, Kind: 1, Price: 31, WeightPresent: true, Weight: 2}, Count: 3}}
 	w.recomputeLoad(0)
 	bindOperationsPack1115(t, w, 0)
 	return w

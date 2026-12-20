@@ -20,7 +20,7 @@ func TestSessionShopSaleTableItemWornKeepsEveryUnit(t *testing.T) {
 		app.SetTown(f.townUI)
 	}
 	w := f.live.world
-	if !w.CheatAddItem(hero, sim.ItemStack{Code: axe, Kind: 2, Count: 1, Price: 40}) {
+	if !w.CheatAddItem(hero, sim.ItemStack{ItemInstance: sim.ItemInstance{Code: axe, Kind: 2, Price: 40}, Count: 1}) {
 		t.Fatal("the hero refused the axe")
 	}
 	f.live.useStructure(uint32(hero), uint32(w.Structures()[0].ID))

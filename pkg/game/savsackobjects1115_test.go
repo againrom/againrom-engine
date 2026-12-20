@@ -211,7 +211,7 @@ func TestSackObjects1115ProductionGrabAndUnboundPour(t *testing.T) {
 				break
 			}
 		}
-		if !found || !f.live.world.ReplaceStock(sim.Stock{ID: donor, Items: []uint16{0x1234}, OrderedStacks: []sim.ItemStack{{Code: 0x1234, Count: 1}}}) {
+		if !found || !f.live.world.ReplaceStock(sim.Stock{ID: donor, Items: []uint16{0x1234}, OrderedStacks: []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: 0x1234}, Count: 1}}}) {
 			t.Fatal("unbound native donor setup failed")
 		}
 		if err := f.live.world.MoveCarried(donor, e.ID, 0x1234, 1); err != nil {
@@ -313,7 +313,7 @@ func TestSackObjects1115ProductionGrabAndUnboundPour(t *testing.T) {
 			t.Fatal(err)
 		}
 		pack, ok := fresh.live.world.CarriedStacks(e.ID)
-		if !ok || len(pack) != 1 || !sim.StackStateEqual(pack[0], sim.ItemStack{Code: 0x1234, Count: 1}) || fresh.live.world.Hash() != f.live.world.Hash() {
+		if !ok || len(pack) != 1 || !sim.StackStateEqual(pack[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: 0x1234}, Count: 1}) || fresh.live.world.Hash() != f.live.world.Hash() {
 			t.Fatal("pickup changed the native plain Item or continuation", pack)
 		}
 		if s := snapshotCurrentObjects(t, fresh); s.SavedDocument.Objects.Sacks[0].ObjectIndex != 0 || s.SavedDocument.Objects.Sacks[0].Unavailable != "" {

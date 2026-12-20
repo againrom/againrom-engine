@@ -362,7 +362,7 @@ func TestCityObjectTopologyCapturesSurvivorRegistryAndExplicitBooks(t *testing.T
 		t.Fatal("capture changed the live registry")
 	}
 	for i := range r.Items {
-		r.Items[i].Value = sim.ItemStack{Code: uint16(300 + i), Count: 17, Price: -53}
+		r.Items[i].Value = sim.ItemStack{ItemInstance: sim.ItemInstance{Code: uint16(300 + i), Price: -53}, Count: 17}
 		r.Items[i].Token.RuntimeID = uint32(100 + i)
 	}
 	for i := range r.Effects {

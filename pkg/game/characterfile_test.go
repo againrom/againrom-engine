@@ -112,7 +112,7 @@ func TestSecondCharacterFileCarriesWornAndCarriedItems(t *testing.T) {
 	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	sessionGain(t, f)
 	hero := secondMissionActor(t, f.live.world)
-	if !f.live.world.CheatAddItem(hero.ID, sim.ItemStack{Code: eqSwordCode, Count: 1}) {
+	if !f.live.world.CheatAddItem(hero.ID, sim.ItemStack{ItemInstance: sim.ItemInstance{Code: eqSwordCode}, Count: 1}) {
 		t.Fatal("the carried sword was refused")
 	}
 	worn, carried := fileWorn(t, f), fileCarried(t, f)

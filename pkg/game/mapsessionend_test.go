@@ -69,7 +69,7 @@ func sessionGain(t *testing.T, f *FrontEnd) [data.SkillSlots]int32 {
 	t.Helper()
 	w, mw := f.live.world, f.live
 	hero := secondMissionActor(t, w)
-	if !w.CheatAddItem(hero.ID, sim.ItemStack{Code: eqSwordCode, Count: 1}) {
+	if !w.CheatAddItem(hero.ID, sim.ItemStack{ItemInstance: sim.ItemInstance{Code: eqSwordCode}, Count: 1}) {
 		t.Fatal("the sword was refused")
 	}
 	carried, _ := w.CarriedItems(hero.ID)

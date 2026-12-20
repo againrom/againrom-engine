@@ -318,8 +318,17 @@ func modTestAddArmor(t *testing.T, doc *sav.DocumentData, code uint16, row uint8
 	t.Helper()
 	r, err := savedCurrentItemRecord(sim.SavedItemObject{
 		Token: sim.SavedObjectToken{T0C: row},
-		Value: sim.ItemStack{Code: code, Count: 1, Kind: 1, Price: 120, Weight: 6, WeightPresent: true,
-			SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: row}},
+		Value: sim.ItemStack{
+			ItemInstance: sim.ItemInstance{
+				Code:            code,
+				Kind:            1,
+				Price:           120,
+				Weight:          6,
+				WeightPresent:   true,
+				SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: row},
+			},
+			Count: 1,
+		},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

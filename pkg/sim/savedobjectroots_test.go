@@ -11,7 +11,7 @@ func sharedItemWorld(t *testing.T) *World {
 	t.Helper()
 	w := mustWorld(t, 42, Bounds{8, 8}, []Entity{{ID: 7, X: 1, Y: 1, HP: 10}, {ID: 8, X: 2, Y: 2, HP: 10}})
 	makeItem := func(id SavedObjectID, code uint16, count uint32, effects []SavedObjectID) SavedItemObject {
-		v := ItemStack{ObjectID: id, Code: code, Count: count, WeightPresent: true, Weight: 2, Price: 17}
+		v := ItemStack{ItemInstance: ItemInstance{ObjectID: id, Code: code, WeightPresent: true, Weight: 2, Price: 17}, Count: count}
 		for range effects {
 			v.Effects = append(v.Effects, ItemEffect{Kind: 8, Mode: 1, Operand: 17})
 		}
@@ -347,7 +347,7 @@ func legacyItemSuffix(row SavedItemObject, container SavedObjectContainer) []byt
 func TestSharedItemLegacyOwnerBinaryMigrationAndAtomicCorruption(t *testing.T) {
 	w := mustWorld(t, 23, Bounds{8, 8}, []Entity{{ID: 7, X: 1, Y: 1}})
 	owner := SavedObjectOwner{Kind: SavedOwnerActorPack, Entity: 7}
-	row := SavedItemObject{ID: 1, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Owner: owner, Value: ItemStack{ObjectID: 1, Code: 0x101, Count: 1, Price: 17, WeightPresent: true, Weight: 2}, Token: SavedObjectToken{T1C: 17, Identity: 31}}
+	row := SavedItemObject{ID: 1, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Owner: owner, Value: ItemStack{ItemInstance: ItemInstance{ObjectID: 1, Code: 0x101, Price: 17, WeightPresent: true, Weight: 2}, Count: 1}, Token: SavedObjectToken{T1C: 17, Identity: 31}}
 	c := SavedObjectContainer{Owner: owner, Present: true, InsertIndex: 1, Accumulator: 2, Items: []SavedObjectID{1}}
 	r := &SavedObjects{Version: 1, NextID: 2, Items: []SavedItemObject{row}, Containers: []SavedObjectContainer{c}}
 	if err := r.MigrateLegacyOwners(); err != nil {

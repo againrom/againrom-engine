@@ -223,8 +223,8 @@ func itemNameSurfaces(t *testing.T) map[string][]string {
 			}
 		}
 		for _, code := range []uint16{0x0e01, 0x0e02, 0x0e03, 0x0e04, 0x0101, 0x7777, 0x6600, 0x1234} {
-			pickup = append(pickup, pickupLinesForItems([]namedStack{{stack: sim.ItemStack{Code: code, Count: 2}, name: "Hero"}}, tab.t, &words)...)
-			pickup = append(pickup, grantLinesForItems([]namedStack{{stack: sim.ItemStack{Code: code, Count: 1}, name: "Hero"}}, tab.t, &words)...)
+			pickup = append(pickup, pickupLinesForItems([]namedStack{{stack: sim.ItemStack{ItemInstance: sim.ItemInstance{Code: code}, Count: 2}, name: "Hero"}}, tab.t, &words)...)
+			pickup = append(pickup, grantLinesForItems([]namedStack{{stack: sim.ItemStack{ItemInstance: sim.ItemInstance{Code: code}, Count: 1}, name: "Hero"}}, tab.t, &words)...)
 		}
 		out[tab.name+"/itemName"], out[tab.name+"/itemInfoLines"], out[tab.name+"/pickup"] = names, info, pickup
 		out[tab.name+"/shopBookLabel"] = []string{shopBookLabel(tab.t)}

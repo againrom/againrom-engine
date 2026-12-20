@@ -202,7 +202,7 @@ func boundPackWorld1115(t *testing.T) *World {
 	t.Helper()
 	w := goldPickupSavedWorld(t, 31)
 	owner := SavedObjectOwner{Kind: SavedOwnerActorPack, Entity: 7}
-	value := ItemStack{ObjectID: 19, Code: 0x3185, Count: 1}
+	value := ItemStack{ItemInstance: ItemInstance{ObjectID: 19, Code: 0x3185}, Count: 1}
 	w.savedObjects.Items = []SavedItemObject{{ID: 19, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Value: value}}
 	w.savedObjects.Containers = append(w.savedObjects.Containers, SavedObjectContainer{Owner: owner, Present: true, Items: []SavedObjectID{19}})
 	w.carried[0] = []ItemStack{value}

@@ -392,7 +392,7 @@ func TestItemInstanceInfoLinesComposeNoPriceLine(t *testing.T) {
 		t.Errorf("priced name-only item: lines = %q, want %q", got, want)
 	}
 	for _, price := range []int32{-1, 321} {
-		stacks := []sim.ItemStack{{Code: eqNoSlotCode, Price: price, Count: 1}}
+		stacks := []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: eqNoSlotCode, Price: price}, Count: 1}}
 		got := packInfoLines(stacks, table)
 		if len(got) != 1 || !slices.Equal(got[0], []string{name}) {
 			t.Errorf("pack stack priced %d: lines = %q, want [%q]", price, got, name)
@@ -469,7 +469,7 @@ func TestSlotInfoLinesFillsOnlyOccupiedSlotsInSlotOrder(t *testing.T) {
 // restated for the popup's own text.
 func TestPackInfoLinesFollowsTheStacksOwnOrder(t *testing.T) {
 	table := eqDefsTable(t)
-	stacks := []sim.ItemStack{{Code: eqSwordCode, Count: 1}, {Code: eqNoSlotCode, Count: 3}}
+	stacks := []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: eqSwordCode}, Count: 1}, {ItemInstance: sim.ItemInstance{Code: eqNoSlotCode}, Count: 3}}
 
 	got := packInfoLines(stacks, table)
 	if len(got) != 2 {

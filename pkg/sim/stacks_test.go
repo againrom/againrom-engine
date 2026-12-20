@@ -16,6 +16,8 @@ package sim
 // what a pin exists to refuse.
 
 import (
+	"bytes"
+	"encoding/json"
 	"testing"
 )
 
@@ -71,7 +73,7 @@ func TestAnAuthoredContainerFoldsAndReadsBackBothWays(t *testing.T) {
 	if !ok {
 		t.Fatal("CarriedStacks(1) answered not-ok for an entity this world holds")
 	}
-	want := []ItemStack{{Code: stPotion, Count: 3}, {Code: stOther, Count: 1}}
+	want := []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 3}, {ItemInstance: ItemInstance{Code: stOther}, Count: 1}}
 	if !equalStacks(got, want) {
 		t.Errorf("CarriedStacks(1) = %+v, want %+v — one place per code, first-seen order, counts summed",
 			got, want)
@@ -105,7 +107,7 @@ func TestCarriedStacksHandsBackACopy(t *testing.T) {
 	first[0].Code = stOther
 
 	second, _ := w.CarriedStacks(1)
-	if !equalStacks(second, []ItemStack{{Code: stPotion, Count: 2}}) {
+	if !equalStacks(second, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 2}}) {
 		t.Errorf("mutating one call's result reached the world: CarriedStacks(1) = %+v", second)
 	}
 }
@@ -132,7 +134,7 @@ func TestTakingASackMergesIntoTheTaker(t *testing.T) {
 	}
 
 	got, _ := w.CarriedStacks(1)
-	if !equalStacks(got, []ItemStack{{Code: stPotion, Count: 3}}) {
+	if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 3}}) {
 		t.Errorf("CarriedStacks(1) = %+v, want one element of %#x at count 3", got, stPotion)
 	}
 	if codes, _ := w.Carried(1); len(codes) != 3 {
@@ -187,7 +189,7 @@ func TestGiveAllMergesIntoTheReceiver(t *testing.T) {
 	runPass(t, w)
 
 	got, _ := w.CarriedStacks(receiver)
-	if !equalStacks(got, []ItemStack{{Code: stPotion, Count: 4}}) {
+	if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 4}}) {
 		t.Errorf("CarriedStacks(receiver) = %+v, want one element of %#x at count 4", got, stPotion)
 	}
 	if left, _ := w.CarriedStacks(giver); len(left) != 0 {
@@ -212,7 +214,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 			t.Errorf("slot 1 = %#x, want %#x", got[0], stPotion)
 		}
 		got, _ := w.CarriedStacks(1)
-		if !equalStacks(got, []ItemStack{{Code: stPotion, Count: 2}}) {
+		if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 2}}) {
 			t.Errorf("CarriedStacks(1) = %+v, want one element of %#x at count 2 — one unit left, in its own place",
 				got, stPotion)
 		}
@@ -234,7 +236,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 				t.Errorf("slot 1 = %#x, want %#x", got[0], stPotion)
 			}
 			got, _ := w.CarriedStacks(1)
-			want := []ItemStack{{Code: stPotion, Count: 2}, {Code: stWorn, Count: 1}}
+			want := []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 2}, {ItemInstance: ItemInstance{Code: stWorn}, Count: 1}}
 			if !equalStacks(got, want) {
 				t.Errorf("CarriedStacks(1) = %+v, want %+v", got, want)
 			}
@@ -253,7 +255,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 				t.Errorf("slot 1 = %#x, want %#x", got[0], stPotion)
 			}
 			got, _ := w.CarriedStacks(1)
-			want := []ItemStack{{Code: stPotion, Count: 2}, {Code: stWorn, Count: 2}}
+			want := []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 2}, {ItemInstance: ItemInstance{Code: stWorn}, Count: 2}}
 			if !equalStacks(got, want) {
 				t.Errorf("CarriedStacks(1) = %+v, want %+v — the displaced unit joins the element "+
 					"already holding its code, and takes no place of its own", got, want)
@@ -278,7 +280,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 			t.Errorf("slot 1 = %#x, want %#x", got[0], stOther)
 		}
 		got, _ := w.CarriedStacks(1)
-		if !equalStacks(got, []ItemStack{{Code: stWorn, Count: 1}}) {
+		if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stWorn}, Count: 1}}) {
 			t.Errorf("CarriedStacks(1) = %+v, want the displaced %#x at count 1, in the vacated place",
 				got, stWorn)
 		}
@@ -314,7 +316,7 @@ func TestEquipMergesADisplacedCodeIntoTheElementThatHoldsIt(t *testing.T) {
 		t.Errorf("slot 1 = %#x, want the equipped %#x", got[0], stOther)
 	}
 	got, _ := w.CarriedStacks(1)
-	want := []ItemStack{{Code: stWorn, Count: 2}, {Code: stThird, Count: 1}}
+	want := []ItemStack{{ItemInstance: ItemInstance{Code: stWorn}, Count: 2}, {ItemInstance: ItemInstance{Code: stThird}, Count: 1}}
 	if !equalStacks(got, want) {
 		t.Errorf("CarriedStacks(1) = %+v, want %+v — the displaced code joins the element holding it, "+
 			"at that element's own place", got, want)
@@ -360,10 +362,10 @@ func TestAWorldHoldingACountedElementRoundTripsByteIdentically(t *testing.T) {
 		t.Fatalf("the round-tripped world hashes %#016x, the original %#016x", back.Hash(), w.Hash())
 	}
 
-	if got, _ := back.CarriedStacks(1); !equalStacks(got, []ItemStack{{Code: stPotion, Count: 3}}) {
+	if got, _ := back.CarriedStacks(1); !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 3}}) {
 		t.Errorf("entity 1 decoded as %+v, want one element of %#x at count 3", got, stPotion)
 	}
-	want2 := []ItemStack{{Code: stOther, Count: 1}, {Code: stThird, Count: 1}}
+	want2 := []ItemStack{{ItemInstance: ItemInstance{Code: stOther}, Count: 1}, {ItemInstance: ItemInstance{Code: stThird}, Count: 1}}
 	if got, _ := back.CarriedStacks(2); !equalStacks(got, want2) {
 		t.Errorf("entity 2 decoded as %+v, want %+v", got, want2)
 	}
@@ -418,7 +420,7 @@ func TestARecordNamingOneCodeSeventyThousandTimesFoldsWithoutLoss(t *testing.T) 
 	const units uint32 = 70000
 
 	w := mustWorld(t, 1, Bounds{Width: 4, Height: 4}, []Entity{{ID: 1, X: 1, Y: 1}})
-	w.carried[0] = []ItemStack{{Code: stPotion, Count: units}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: units}}
 	form := mustMarshal(t, w)
 
 	// The payload really does name the code that many times: the record's own
@@ -432,7 +434,7 @@ func TestARecordNamingOneCodeSeventyThousandTimesFoldsWithoutLoss(t *testing.T) 
 		t.Fatalf("UnmarshalBinary: %v", err)
 	}
 	got, _ := back.CarriedStacks(1)
-	if !equalStacks(got, []ItemStack{{Code: stPotion, Count: units}}) {
+	if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: units}}) {
 		t.Errorf("the folded record is %+v, want one element of %#x at count %d — "+
 			"a 16-bit count would have left %d here", got, stPotion, units, units-65536)
 	}
@@ -455,10 +457,10 @@ func TestFoldingIsIdempotentAndInvertsExpansion(t *testing.T) {
 
 	cases := [][]ItemStack{
 		nil,
-		{{Code: stPotion, Count: 1}},
-		{{Code: stPotion, Count: 3}},
-		{{Code: stPotion, Count: 3}, {Code: stOther, Count: 1}},
-		{{Code: stOther, Count: 1}, {Code: stPotion, Count: 70000}, {Code: stThird, Count: 2}},
+		{{ItemInstance: ItemInstance{Code: stPotion}, Count: 1}},
+		{{ItemInstance: ItemInstance{Code: stPotion}, Count: 3}},
+		{{ItemInstance: ItemInstance{Code: stPotion}, Count: 3}, {ItemInstance: ItemInstance{Code: stOther}, Count: 1}},
+		{{ItemInstance: ItemInstance{Code: stOther}, Count: 1}, {ItemInstance: ItemInstance{Code: stPotion}, Count: 70000}, {ItemInstance: ItemInstance{Code: stThird}, Count: 2}},
 	}
 	for _, c := range cases {
 		if got := foldContainer(c); !equalStacks(got, c) {
@@ -483,18 +485,18 @@ func TestFoldingMergesIntoTheFirstPlaceAndDropsACountOfZero(t *testing.T) {
 		want []ItemStack
 	}{
 		{"two runs of one code join at the first place",
-			[]ItemStack{{Code: stPotion, Count: 1}, {Code: stOther, Count: 2}, {Code: stPotion, Count: 4}},
-			[]ItemStack{{Code: stPotion, Count: 5}, {Code: stOther, Count: 2}}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 1}, {ItemInstance: ItemInstance{Code: stOther}, Count: 2}, {ItemInstance: ItemInstance{Code: stPotion}, Count: 4}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 5}, {ItemInstance: ItemInstance{Code: stOther}, Count: 2}}},
 		{"a count of zero is dropped and takes no place",
-			[]ItemStack{{Code: stPotion, Count: 1}, {Code: stOther, Count: 0}, {Code: stThird, Count: 2}},
-			[]ItemStack{{Code: stPotion, Count: 1}, {Code: stThird, Count: 2}}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 1}, {ItemInstance: ItemInstance{Code: stOther}, Count: 0}, {ItemInstance: ItemInstance{Code: stThird}, Count: 2}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 1}, {ItemInstance: ItemInstance{Code: stThird}, Count: 2}}},
 		{"a code held only at zero disappears entirely",
-			[]ItemStack{{Code: stOther, Count: 0}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stOther}, Count: 0}},
 			nil},
 		{"counts sum with no limit test, and wrap rather than saturate",
-			[]ItemStack{{Code: stPotion, Count: 1 << 31}, {Code: stPotion, Count: 1 << 31},
-				{Code: stPotion, Count: 7}},
-			[]ItemStack{{Code: stPotion, Count: 7}}}, // 2^31 + 2^31 wraps to 0, then + 7
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 1 << 31}, {ItemInstance: ItemInstance{Code: stPotion}, Count: 1 << 31},
+				{ItemInstance: ItemInstance{Code: stPotion}, Count: 7}},
+			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 7}}}, // 2^31 + 2^31 wraps to 0, then + 7
 	}
 	for _, tc := range cases {
 		if got := foldContainer(tc.in); !equalStacks(got, tc.want) {
@@ -512,7 +514,7 @@ func TestEquippingTheLastUnitRemovesTheElement(t *testing.T) {
 	Step(w, []Command{{Kind: KindEquip, Entity: 1, X: 0, Y: 1}})
 
 	got, _ := w.CarriedStacks(1)
-	if !equalStacks(got, []ItemStack{{Code: stThird, Count: 1}}) {
+	if !equalStacks(got, []ItemStack{{ItemInstance: ItemInstance{Code: stThird}, Count: 1}}) {
 		t.Errorf("CarriedStacks(1) = %+v, want only %#x left — an element at 0 does not exist",
 			got, stThird)
 	}
@@ -562,5 +564,28 @@ func TestUnitsAreConservedAcrossTheActsThatMerge(t *testing.T) {
 	}
 	if eq, _ := w.Equipped(taker); eq[0] != stPotion {
 		t.Errorf("slot 1 = %#x, want the one unit the equip moved (%#x)", eq[0], stPotion)
+	}
+}
+
+// TestAStackKeepsItsJSONForm: the cell writes its item's own members with
+// Count between Price and Weight, the form World bytes hash, and reads back.
+func TestAStackKeepsItsJSONForm(t *testing.T) {
+	item := ItemInstance{ObjectID: 7, Code: 0x0e06, Kind: 3, Effects: []ItemEffect{{Kind: 1, Mode: 2, Operand: 40}},
+		Price: -50, Weight: -5, WeightPresent: true, NativeRecord: &NativeItemRecord{Class: 2}, LoadedWord: 9}
+	cell := StackItem(item, 12)
+	got, err := json.Marshal(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(got, []byte(`{"ObjectID":7,"Code":3590,"Kind":3,"Effects":[{"Kind":1,"Mode":2,"Operand":40}],"Price":-50,"Count":12,"Weight":-5,"WeightPresent":true,`)) {
+		t.Fatalf("form %s", got)
+	}
+	plain, _ := json.Marshal(item)
+	if want := bytes.Replace(got, []byte(`"Count":12,`), nil, 1); !bytes.Equal(want, plain) {
+		t.Fatalf("members %s, item %s", want, plain)
+	}
+	var back ItemStack
+	if err := json.Unmarshal(got, &back); err != nil || !StackStateEqual(back, cell) || back.LoadedWord != 9 {
+		t.Fatalf("read back %+v, %v", back, err)
 	}
 }

@@ -28,14 +28,14 @@ func itemUnitBases() []struct {
 	name string
 	cell itemUnitCell
 } {
-	plain := sim.ItemStack{Code: 0x1234, Kind: 1, Price: 100, Count: 2, Weight: 3, WeightPresent: true}
-	potion := sim.ItemStack{Code: 0x0e05, Kind: 3, Price: 50, Count: 3, Effects: []sim.ItemEffect{{Kind: 7, Operand: 9}}}
-	weapon := sim.ItemStack{Code: 0x2108, Kind: 2, Price: 400, Count: 1, Effects: []sim.ItemEffect{{Kind: 4, Operand: 2}, {Kind: 5, Mode: 1, Operand: 3}}}
+	plain := sim.ItemStack{ItemInstance: sim.ItemInstance{Code: 0x1234, Kind: 1, Price: 100, Weight: 3, WeightPresent: true}, Count: 2}
+	potion := sim.ItemStack{ItemInstance: sim.ItemInstance{Code: 0x0e05, Kind: 3, Price: 50, Effects: []sim.ItemEffect{{Kind: 7, Operand: 9}}}, Count: 3}
+	weapon := sim.ItemStack{ItemInstance: sim.ItemInstance{Code: 0x2108, Kind: 2, Price: 400, Effects: []sim.ItemEffect{{Kind: 4, Operand: 2}, {Kind: 5, Mode: 1, Operand: 3}}}, Count: 1}
 	weapon.SourceEquipment.Class = sim.SourceWeapon
 	weapon.SourceEquipment.Attack[3] = 6
 	weapon.SourceEquipment.Spell = sim.SourceItemSpell{Present: true, ID: 4, Range: 5, ManaCost: 12}
-	native := sim.ItemStack{Code: 0x3302, Kind: 1, Price: 70, Count: 1, NativeRecord: &sim.NativeItemRecord{Class: 1, F45: 2, Token: sim.SavedObjectToken{Identity: 11, T08: 3}}}
-	object := sim.ItemStack{ObjectID: 9, Code: 0x1234, Kind: 1, Price: 100, Count: 1, Effects: []sim.ItemEffect{}}
+	native := sim.ItemStack{ItemInstance: sim.ItemInstance{Code: 0x3302, Kind: 1, Price: 70, NativeRecord: &sim.NativeItemRecord{Class: 1, F45: 2, Token: sim.SavedObjectToken{Identity: 11, T08: 3}}}, Count: 1}
+	object := sim.ItemStack{ItemInstance: sim.ItemInstance{ObjectID: 9, Code: 0x1234, Kind: 1, Price: 100, Effects: []sim.ItemEffect{}}, Count: 1}
 	return []struct {
 		name string
 		cell itemUnitCell

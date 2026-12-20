@@ -88,7 +88,7 @@ func TestTradeCarriedBuysAndSellsAtomically(t *testing.T) {
 
 func TestTradeCarriedKeepsSavedObjectsAndReloads(t *testing.T) {
 	w := mustWorld(t, 7, Bounds{8, 8}, []Entity{{ID: 7, X: 1, Y: 1, HP: 20, MaxHP: 20}, {ID: 8, X: 2, Y: 1, HP: 20, MaxHP: 20}})
-	w.carried[0] = []ItemStack{{Code: 0x204, Kind: 1, Price: 31, Count: 3, WeightPresent: true, Weight: 2}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x204, Kind: 1, Price: 31, WeightPresent: true, Weight: 2}, Count: 3}}
 	w.recomputeLoad(0)
 	bindOperationsPack(t, w, 0)
 	if !w.TradeCarried(7, []int{0}, []ItemStack{StackItem(PlainItem(0xe05), 1)}, 12) {

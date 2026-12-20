@@ -77,7 +77,9 @@ func TestOrderedStockRequiresFullInstanceAndBoundedQuantities(t *testing.T) {
 		"empty order":      func(s *Stock) { s.OrderedStacks = []ItemStack{} },
 		"zero count":       func(s *Stock) { s.OrderedStacks[0].Count = 0 },
 		"zero code":        func(s *Stock) { s.OrderedStacks[0].Code = 0 },
-		"null residue":     func(s *Stock) { s.OrderedStacks = append(s.OrderedStacks, ItemStack{Price: 1}) },
+		"null residue": func(s *Stock) {
+			s.OrderedStacks = append(s.OrderedStacks, ItemStack{ItemInstance: ItemInstance{Price: 1}})
+		},
 		"absent container": func(s *Stock) { s.LoadState = &ActorLoadSnapshot{Inventory: ActorLoad{Present: true}} },
 	} {
 		t.Run(name, func(t *testing.T) {

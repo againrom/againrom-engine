@@ -17,7 +17,7 @@ func objectToken1115(seed uint8, price int32) SavedObjectToken {
 
 func objectItem1115(id SavedObjectID, owner SavedObjectOwner, count uint32) SavedItemObject {
 	return SavedItemObject{ID: id, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Owner: owner,
-		Value: ItemStack{ObjectID: id, Code: 0x3185, Kind: 1, Price: -27, Count: count, WeightPresent: true, Weight: 2},
+		Value: ItemStack{ItemInstance: ItemInstance{ObjectID: id, Code: 0x3185, Kind: 1, Price: -27, WeightPresent: true, Weight: 2}, Count: count},
 		Token: objectToken1115(13, -27), F45: 0x91, F46: 0xff, F47: 0x5e, F48: 0x8765}
 }
 

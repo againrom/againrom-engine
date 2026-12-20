@@ -26,8 +26,17 @@ func TestCurrentEquipmentRecordNeverNamesDefinitionRowZero(t *testing.T) {
 		{"retained nonzero row", 0x110f, sim.SourceWeapon, 13, 13, "Weapon", 13},
 	} {
 		row := sim.SavedItemObject{ID: 1, Token: sim.SavedObjectToken{Identity: 0x62000010, RuntimeID: 1, T0C: c.tokenRow},
-			Value: sim.ItemStack{ObjectID: 1, Code: c.code, Count: 1, Kind: 1, WeightPresent: true, Weight: 1,
-				SourceEquipment: sim.SourceEquipment{Class: c.class, DefinitionRow: c.valueRow}}}
+			Value: sim.ItemStack{
+				ItemInstance: sim.ItemInstance{
+					ObjectID:        1,
+					Code:            c.code,
+					Kind:            1,
+					WeightPresent:   true,
+					Weight:          1,
+					SourceEquipment: sim.SourceEquipment{Class: c.class, DefinitionRow: c.valueRow},
+				},
+				Count: 1,
+			}}
 		r, err := savedCurrentItemRecord(row, map[sim.SavedObjectID]uint16{})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
@@ -38,7 +47,7 @@ func TestCurrentEquipmentRecordNeverNamesDefinitionRowZero(t *testing.T) {
 		}
 	}
 	item := sim.SavedItemObject{ID: 1, Token: sim.SavedObjectToken{Identity: 0x62000010, T0C: 0},
-		Value: sim.ItemStack{ObjectID: 1, Code: 0x912d, Count: 1, WeightPresent: true, Weight: 1}}
+		Value: sim.ItemStack{ItemInstance: sim.ItemInstance{ObjectID: 1, Code: 0x912d, WeightPresent: true, Weight: 1}, Count: 1}}
 	r, err := savedCurrentItemRecord(item, map[sim.SavedObjectID]uint16{})
 	if got, _ := savedStructureValue(&r, "T0C"); err != nil || r.Class != "Item" || got != 0 {
 		t.Errorf("unclassed Item: %s row %d (%v); want Item row 0", r.Class, got, err)

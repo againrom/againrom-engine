@@ -171,7 +171,7 @@ func TestInstantTwentyDropsTheWholeContainerAtTheUnitsFeet(t *testing.T) {
 	t.Parallel()
 
 	w := engWorld(t, engRel(t), engFighter(1, 2, 5, 5))
-	w.carried[0] = []ItemStack{{Code: 0x111, Count: 2}, {Code: 0x222, Count: 1}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x111}, Count: 2}, {ItemInstance: ItemInstance{Code: 0x222}, Count: 1}}
 	laNode(w, ScriptInstant{Op: ScriptInstantDropAll, Unit: 1, HasUnit: true})
 
 	if got, _ := w.CarriedStacks(1); len(got) != 0 {
@@ -199,7 +199,7 @@ func TestInstantTwentyMergesIntoASackAlreadyThere(t *testing.T) {
 
 	w := engWorld(t, engRel(t), engFighter(1, 2, 5, 5))
 	w.pourSack(5, 5, 9, plainItems([]uint16{0x333}))
-	w.carried[0] = []ItemStack{{Code: 0x111, Count: 1}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x111}, Count: 1}}
 	laNode(w, ScriptInstant{Op: ScriptInstantDropAll, Unit: 1, HasUnit: true})
 
 	sacks := w.Sacks()
@@ -233,7 +233,7 @@ func TestInstantTwentyRefusesWhatItCannotDrop(t *testing.T) {
 			t.Parallel()
 			w := engWorld(t, engRel(t), engFighter(1, 2, tc.at[0], tc.at[1]))
 			if tc.hold {
-				w.carried[0] = []ItemStack{{Code: 0x111, Count: 1}}
+				w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x111}, Count: 1}}
 			}
 			before := laForm(t, w)
 			laNode(w, tc.in)

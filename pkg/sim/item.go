@@ -1,7 +1,10 @@
 package sim
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"againrom/pkg/itemvalue"
 	"againrom/pkg/shopstock"
@@ -386,29 +389,37 @@ func itemEffectScalar(effect ItemEffect) int32 {
 	return int32(int16(shopstock.OperandLow(effect.Operand)))
 }
 
-// ItemStack is one container cell. Its instance fields are flattened to keep
-// the longstanding Code/Count API usable by display callers; Instance is the
-// only conversion back to the canonical object.
+// ItemStack is one container cell: an item and how many of it the cell
+// holds. The item's fields read through the embedded ItemInstance, so a new
+// item field is one field on ItemInstance.
 type ItemStack struct {
-	ObjectID        SavedObjectID
-	Code            uint16
-	Kind            uint8
-	Effects         []ItemEffect
-	Price           int32
-	Count           uint32
-	Weight          int16
-	WeightPresent   bool
-	SourceEquipment SourceEquipment
-	NativeRecord    *NativeItemRecord
-	LoadedWord      itemvalue.Bytes `json:",omitempty"`
-	innMarked       bool
+	ItemInstance
+	Count uint32
 }
 
-// StackItem constructs a container cell without exposing the embedding detail
-// to callers that already have a complete instance.
+// MarshalJSON writes the cell as one object with Count between Price and
+// Weight, the order the World bytes and their hash have always carried. The
+// item's own fields come from ItemInstance's reflected form; no field list
+// is written here.
+func (s ItemStack) MarshalJSON() ([]byte, error) {
+	item, err := json.Marshal(s.ItemInstance)
+	if err != nil {
+		return nil, err
+	}
+	at := bytes.Index(item, []byte(`,"Weight":`))
+	if at < 0 {
+		return nil, fmt.Errorf("sim: item form has no Weight member")
+	}
+	out := make([]byte, 0, len(item)+20)
+	out = append(out, item[:at]...)
+	out = append(out, `,"Count":`...)
+	out = strconv.AppendUint(out, uint64(s.Count), 10)
+	return append(out, item[at:]...), nil
+}
+
+// StackItem constructs a container cell holding a copy of item.
 func StackItem(item ItemInstance, count uint32) ItemStack {
-	item = item.Clone()
-	return ItemStack{ObjectID: item.ObjectID, Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, NativeRecord: item.NativeRecord, LoadedWord: item.LoadedWord, innMarked: item.innMarked}
+	return ItemStack{ItemInstance: item.Clone(), Count: count}
 }
 
 // PlainStack is the compatibility constructor for code-only producers.
@@ -418,21 +429,21 @@ func PlainStack(code uint16, count uint32) ItemStack {
 
 // Clone returns a deep copy of the stack and its item instance.
 func (s ItemStack) Clone() ItemStack {
-	s.Effects = append([]ItemEffect(nil), s.Effects...)
-	s.NativeRecord = cloneNativeItemRecord(s.NativeRecord)
+	s.ItemInstance = s.ItemInstance.Clone()
 	return s
 }
 
-// Instance returns the complete object represented by this cell.
+// Instance returns a copy of the item this cell holds.
 func (s ItemStack) Instance() ItemInstance {
-	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: append([]ItemEffect(nil), s.Effects...), Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: cloneNativeItemRecord(s.NativeRecord), LoadedWord: s.LoadedWord, innMarked: s.innMarked}
+	return s.ItemInstance.Clone()
 }
 
 // StackStateEqual compares the complete persisted cell, including the stored
 // price which ItemEqual deliberately ignores outside Potion stacking.
 func StackStateEqual(a, b ItemStack) bool {
-	return a.ObjectID == b.ObjectID && a.Code == b.Code && a.Kind == b.Kind && a.Price == b.Price &&
-		a.Count == b.Count && a.Weight == b.Weight && a.WeightPresent == b.WeightPresent && a.SourceEquipment == b.SourceEquipment && itemEffectsEqual(a.Effects, b.Effects) && nativeItemRecordEqual(a.NativeRecord, b.NativeRecord) && a.innMarked == b.innMarked
+	x, y := a.ItemInstance, b.ItemInstance
+	return a.Count == b.Count && x.ObjectID == y.ObjectID && x.Code == y.Code && x.Kind == y.Kind && x.Price == y.Price &&
+		x.Weight == y.Weight && x.WeightPresent == y.WeightPresent && x.SourceEquipment == y.SourceEquipment && itemEffectsEqual(x.Effects, y.Effects) && nativeItemRecordEqual(x.NativeRecord, y.NativeRecord) && x.innMarked == y.innMarked
 }
 
 func cloneItems(in []ItemInstance) []ItemInstance {

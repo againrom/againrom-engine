@@ -11,7 +11,7 @@ import (
 func TestLoadedItemBytesTravelInTheWorldForm(t *testing.T) {
 	world := func() *World {
 		w := mustWorld(t, 7, Bounds{Width: 8, Height: 8}, []Entity{{ID: 1, X: 2, Y: 2}})
-		w.carried[0] = []ItemStack{{Code: 0x0101, Count: 1}, {Code: 0x0202, Count: 1}}
+		w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x0101}, Count: 1}, {ItemInstance: ItemInstance{Code: 0x0202}, Count: 1}}
 		w.equipment[0][0] = ItemInstance{Code: 0x0101}
 		return w
 	}

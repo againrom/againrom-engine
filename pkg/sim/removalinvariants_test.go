@@ -46,7 +46,7 @@ func TestRaisingACorpseKeepsEveryLaterBodysOwnItems(t *testing.T) {
 	w := hlGhostWorld(t, 30, []SpellRule{{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}},
 		tmpl, caster, corpse, bystander)
 	w.entities[1].HP, w.entities[1].Decay = -10, DecayBones
-	w.carried[2] = []ItemStack{{Code: 4242, Count: 3}}
+	w.carried[2] = []ItemStack{{ItemInstance: ItemInstance{Code: 4242}, Count: 3}}
 	w.equipment[2] = [EquipSlots]ItemInstance{1: PlainItem(777)}
 
 	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 25})

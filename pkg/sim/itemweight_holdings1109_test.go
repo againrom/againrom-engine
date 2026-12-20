@@ -17,7 +17,7 @@ func TestInstanceWeightOriginalStockLateResidueIsAtomic(t *testing.T) {
 				t.Fatal(err)
 			}
 			hash := w.Hash()
-			first := OriginalActorStock{ID: 1, Carried: []ItemStack{{Code: 0x0e06, Count: 3, Weight: -5, WeightPresent: true}}}
+			first := OriginalActorStock{ID: 1, Carried: []ItemStack{{ItemInstance: ItemInstance{Code: 0x0e06, Weight: -5, WeightPresent: true}, Count: 3}}}
 			last := OriginalActorStock{ID: 2}
 			bad := ItemInstance{Code: 0x0101, Weight: -7} // absent, nonzero residue
 			switch slot {
@@ -46,12 +46,12 @@ func TestInstanceWeightOriginalStockKeepsKindPriceAndPresence(t *testing.T) {
 	// Literal cells differ by exactly one retained field. None may disappear
 	// in ImportOriginalActorStock, nor in the post-weight native canonical fold.
 	want := []ItemStack{
-		{Code: 0x0701, Kind: 1, Price: 50, Count: 2, Weight: 0, WeightPresent: true},
-		{Code: 0x0701, Kind: 2, Price: 50, Count: 3, Weight: 0, WeightPresent: true},
-		{Code: 0x0701, Kind: 1, Price: 51, Count: 4, Weight: 0, WeightPresent: true},
-		{Code: 0x0701, Kind: 1, Price: 50, Count: 5, Weight: -7, WeightPresent: true},
-		{Code: 0x0701, Kind: 1, Price: 50, Count: 6, Weight: 9, WeightPresent: true},
-		{Code: 0x0701, Kind: 1, Price: 50, Count: 7},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 1, Price: 50, Weight: 0, WeightPresent: true}, Count: 2},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 2, Price: 50, Weight: 0, WeightPresent: true}, Count: 3},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 1, Price: 51, Weight: 0, WeightPresent: true}, Count: 4},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 1, Price: 50, Weight: -7, WeightPresent: true}, Count: 5},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 1, Price: 50, Weight: 9, WeightPresent: true}, Count: 6},
+		{ItemInstance: ItemInstance{Code: 0x0701, Kind: 1, Price: 50}, Count: 7},
 	}
 	if err := w.ImportOriginalActorStock([]OriginalActorStock{{ID: 1, Carried: want}}); err != nil {
 		t.Fatal(err)

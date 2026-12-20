@@ -38,9 +38,9 @@ func TestInstanceWeightNonpartyBothLoadDoorsAndNewTransfer(t *testing.T) {
 		11: {Code: 0x0c01, Kind: 1, Price: 70, Weight: -3, WeightPresent: true, SourceEquipment: sim.SourceEquipment{Class: sim.SourceArmor, DefinitionRow: 1, OwnKind: 12}},
 	}
 	pack := []sim.ItemStack{
-		{Code: 0x0e06, Kind: 3, Price: 50, Count: 5, Weight: -5, WeightPresent: true},
-		{Code: 0x0e06, Kind: 3, Price: 50, Count: 2, Weight: 0, WeightPresent: true},
-		{Code: 0x0e06, Kind: 3, Price: 50, Count: 3, Weight: 8, WeightPresent: true},
+		{ItemInstance: sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50, Weight: -5, WeightPresent: true}, Count: 5},
+		{ItemInstance: sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50, Weight: 0, WeightPresent: true}, Count: 2},
+		{ItemInstance: sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50, Weight: 8, WeightPresent: true}, Count: 3},
 	}
 	assert := func(w *sim.World, transferred bool) {
 		t.Helper()
@@ -51,7 +51,7 @@ func TestInstanceWeightNonpartyBothLoadDoorsAndNewTransfer(t *testing.T) {
 		if transferred {
 			wantPack[0].Count = 3
 			other, _ := w.CarriedStacks(poolEntity(t, w, 92).ID)
-			if !reflect.DeepEqual(other, []sim.ItemStack{{Code: 0x0e06, Kind: 3, Price: 50, Count: 2, Weight: -5, WeightPresent: true}}) {
+			if !reflect.DeepEqual(other, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: 0x0e06, Kind: 3, Price: 50, Weight: -5, WeightPresent: true}, Count: 2}}) {
 				t.Fatalf("new transfer lost signed weight/count: %+v", other)
 			}
 		}

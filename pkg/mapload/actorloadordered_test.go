@@ -31,11 +31,11 @@ func TestExplicitPartyPackRetainsNullOrderCountsAndNativeAbsence(t *testing.T) {
 
 func TestExplicitPartyPackRejectsMalformedCountsWithoutPrefix(t *testing.T) {
 	for _, bad := range []sim.ItemStack{
-		{Code: 0x101}, {Count: 1}, {Price: 7}, {Code: 0x101, Count: ^uint32(0)},
+		{ItemInstance: sim.ItemInstance{Code: 0x101}}, {Count: 1}, {ItemInstance: sim.ItemInstance{Price: 7}}, {ItemInstance: sim.ItemInstance{Code: 0x101}, Count: ^uint32(0)},
 	} {
 		member := mapload.PartyMember{ID: "hero", Carry: &mapload.Carry{Items: []uint16{0x101}, ItemInstances: []sim.ItemInstance{{Code: 0x101}}}}
 		before := mapload.CloneParty([]mapload.PartyMember{member})[0]
-		if err := mapload.UpdatePartyLoadOrdered(before, &member, nil, true, false, []sim.ItemStack{{Code: 0x102, Count: 1}, bad}); err == nil {
+		if err := mapload.UpdatePartyLoadOrdered(before, &member, nil, true, false, []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: 0x102}, Count: 1}, bad}); err == nil {
 			t.Fatal("malformed explicit container accepted", bad)
 		}
 		if !reflect.DeepEqual(member, before) {

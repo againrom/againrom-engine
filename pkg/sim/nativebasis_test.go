@@ -153,7 +153,7 @@ func TestNativeBasisBodyFollowsActualCappedPermanentGain(t *testing.T) {
 	w := nativeBasisWorld(t)
 	w.entities[0].NativeBasis = (NativeActorBasis{}).WithBody(17)
 	w.entities[0].PotionHeadroom[0] = 5
-	w.carried[0] = []ItemStack{{Code: 1, Count: 1, Kind: 3, Effects: []ItemEffect{{Kind: 2, Operand: 7}}}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 1, Kind: 3, Effects: []ItemEffect{{Kind: 2, Operand: 7}}}, Count: 1}}
 	if !w.UseCarriedPotion(0, 0) {
 		t.Fatal("potion fixture refused")
 	}

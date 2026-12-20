@@ -173,7 +173,7 @@ func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
 				t.Run(c.name+"/"+source+"/"+gesture, func(t *testing.T) {
 					var carried []sim.ItemStack
 					if source == "carried" {
-						carried = []sim.ItemStack{{Code: eqMaceCode, Kind: 2, Count: 1, Price: 40}}
+						carried = []sim.ItemStack{{ItemInstance: sim.ItemInstance{Code: eqMaceCode, Kind: 2, Price: 40}, Count: 1}}
 					}
 					v := visitEnter(t, c, carried...)
 					s, w := v.f.townUI, v.f.live.world

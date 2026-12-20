@@ -5235,8 +5235,8 @@ func TestCarriedCodesAndPursesRoundTripByteIdentically(t *testing.T) {
 	t.Parallel()
 
 	w := mustWorld(t, 1, Bounds{Width: 4, Height: 4}, []Entity{{ID: 1, X: 1, Y: 1}, {ID: 2, X: 2, Y: 2}})
-	w.carried[0] = []ItemStack{{Code: 0x0101, Count: 1}, {Code: 0x0202, Count: 1}}
-	w.carried[1] = []ItemStack{{Code: 0x0303, Count: 1}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x0101}, Count: 1}, {ItemInstance: ItemInstance{Code: 0x0202}, Count: 1}}
+	w.carried[1] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x0303}, Count: 1}}
 	w.purses[0] = 500
 	w.purses[relationSlots-1] = 999999
 
@@ -5287,7 +5287,7 @@ func TestTwoWorldsDifferingOnlyInOneEntitysCarriedCodesHashDifferently(t *testin
 
 	a := base(t)
 	b := base(t)
-	b.carried[1] = []ItemStack{{Code: 7, Count: 1}}
+	b.carried[1] = []ItemStack{{ItemInstance: ItemInstance{Code: 7}, Count: 1}}
 
 	if a.Hash() == b.Hash() {
 		t.Errorf("worlds differing in one entity's carried codes both hash %#016x", a.Hash())
@@ -5337,7 +5337,7 @@ func TestUnmarshalRefusesACarriedCodeOfZeroNamingTheEntity(t *testing.T) {
 	t.Parallel()
 
 	w := mustWorld(t, 1, Bounds{Width: 4, Height: 4}, []Entity{{ID: 1, X: 1, Y: 1}})
-	w.carried[0] = []ItemStack{{Code: 9, Count: 1}}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 9}, Count: 1}}
 	valid, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatalf("MarshalBinary: %v", err)

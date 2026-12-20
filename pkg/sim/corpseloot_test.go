@@ -594,10 +594,10 @@ func TestAWorldWithADeathRoundTripsAndKeepsTheFormVersion(t *testing.T) {
 // down and pours both into its sack; a session hero's return waits on it.
 func TestSavedPackBodyWithAnUnboundStackFirstIsTornDown(t *testing.T) {
 	w := goldPickupSavedWorld(t, 31)
-	bound := ItemStack{ObjectID: 19, Code: 0x3185, Count: 1}
+	bound := ItemStack{ItemInstance: ItemInstance{ObjectID: 19, Code: 0x3185}, Count: 1}
 	w.savedObjects.Items = []SavedItemObject{{ID: 19, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Value: bound}}
 	w.savedObjects.Containers = append(w.savedObjects.Containers, SavedObjectContainer{Owner: SavedObjectOwner{Kind: SavedOwnerActorPack, Entity: 7}, Present: true})
-	w.carried[0] = []ItemStack{{Code: 0x3186, Count: 1}, bound}
+	w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x3186}, Count: 1}, bound}
 	w.syncSavedPack(0)
 	_ = mustMarshal(t, w)
 	Step(w, []Command{TerminalKill(7)})
