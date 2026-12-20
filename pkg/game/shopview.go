@@ -711,7 +711,7 @@ func (t *shopController) itemInfo(instance sim.ItemInstance) []string {
 // class 14 item is, carries 0 where the stored price is the -1 sentinel
 // (SHOP-MISSION-019); every other kind carries its price unchanged.
 func shopClientPrice(code data.ItemCode, price int32) int32 {
-	if price == -1 && code.B() == data.ItemClassCarried {
+	if price == -1 && code.Family() == data.ItemCarried {
 		return 0
 	}
 	return price

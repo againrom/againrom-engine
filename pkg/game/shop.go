@@ -646,17 +646,6 @@ func shopShelfForItem(item ShopItem, table *mapload.Table) ShopShelf {
 	return shopShelfFor(item.Code)
 }
 
-// The three class values this file reads off an item code's field B. They are
-// pkg/data's own weaponItemClass and shieldItemClass, which that package does
-// not export, and the upper bound of an equipment slot — an armour's field B is
-// its own Slot column. Spelled here because the shelf a sold item lands on is a
-// SHOP rule and not an item rule; nothing else in this file reads a class.
-const (
-	shopWeaponClass   = 1
-	shopShieldClass   = 2
-	shopArmourMaxSlot = 12
-)
-
 // shopSeed derives the generator's seed from campaign state.
 //
 // THE THREE INPUTS ARE ALL RECOMPUTED FROM WHAT A SAVE ALREADY CARRIES, which is

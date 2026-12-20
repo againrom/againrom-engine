@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/big"
 
+	"againrom/pkg/data"
 	"againrom/pkg/intmath"
 )
 
@@ -70,10 +71,9 @@ const (
 // (MAGIC-MARK-061), the even half of MAGIC-PIC-026's pair and the picture id
 // the record's art resolves through.
 //
-// It restates the arithmetic rather than calling pkg/data's CastPicture: this
-// package is a render leaf and may not import pkg/data. The two are the same
-// expression and neither derives from the other.
-func MarkKind(spell int) int { return 2*spell + 8 }
+// It reads pkg/data's CastPicture, the one mapping from a spell to its cast
+// picture, so the mark kind and the picture cannot drift apart.
+func MarkKind(spell int) int { return data.CastPicture(spell) }
 
 // EffectMarkRecords is the whole dispatch (MAGIC-MARK-061): the records the
 // geometry program contributes for an actor whose class TileSize is tileSize,

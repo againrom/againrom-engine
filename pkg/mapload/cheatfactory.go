@@ -83,13 +83,18 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	}
 	pack, _ := w.CarriedStacks(e.ID)
 	worn, _ = w.EquippedItems(e.ID)
-	var human *data.HumanState
+	var derive []humanBasis
 	if e.Humanoid {
-		h := cheatHumanState(e)
-		human = &h
+		derive = []humanBasis{{
+			Body:       e.NativeBasis.Body,
+			Fighter:    e.NativeClass.Fighter,
+			Base:       data.ReadHumanAttack(e.NativeBasis.Base[:]),
+			Modifier:   SourceHumanState(sim.SourceActor{Modifier: e.NativeBasis.Modifier}, 0).Modifier,
+			Resistance: e.NativeBasis.Defence[16],
+		}}
 	}
 	initial := e.NativeBasis
-	e, _, err = ConstructActorBasis(e, roster[e.ID], &placement, &local, 1, 1, human, 0)
+	e, _, err = ConstructActorBasis(e, roster[e.ID], &placement, &local, 1, 1, nil, 0, derive...)
 	if err != nil {
 		return sim.Entity{}, nil, worn, err
 	}
@@ -190,9 +195,4 @@ func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Uni
 		}
 	}
 	return -1, placement, fmt.Errorf("actor name is unknown")
-}
-
-func cheatHumanState(e sim.Entity) data.HumanState {
-	return humanFromEntity(e, humanBasis{Body: e.NativeBasis.Body, Fighter: e.NativeClass.Fighter, Base: data.ReadHumanAttack(e.NativeBasis.Base[:]),
-		Modifier: SourceHumanState(sim.SourceActor{Modifier: e.NativeBasis.Modifier}, 0).Modifier, Resistance: e.NativeBasis.Defence[16]})
 }

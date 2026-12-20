@@ -187,7 +187,7 @@ func shopItemSpeech(item ShopItem, game rules.SpellGame, names shopSpeechRules, 
 			return name, true
 		}
 	}
-	kind, number := int(item.Code.B())&names.kindMask, int(item.Code.D())&names.numberMask
+	kind, number := int(item.Code.Class())&names.kindMask, int(item.Code.D())&names.numberMask
 	if kind < names.kinds[0] || kind > names.kinds[1] {
 		return "", false
 	}

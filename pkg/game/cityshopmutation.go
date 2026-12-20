@@ -107,7 +107,7 @@ func cityJoinForm(held, incoming sim.ItemInstance, table *mapload.Table) (sim.It
 
 func cityConstructItem(v sim.ItemInstance, table *mapload.Table) sim.ItemInstance {
 	built := mapload.SourceConstructedItem(v, table)
-	if b := data.ItemCode(v.Code).B(); !built.WeightPresent && (b < 1 || b > 12) {
+	if !built.WeightPresent && !data.ItemCode(v.Code).Family().Equipment() {
 		built.WeightPresent, built.Weight = true, 1
 	}
 	return built

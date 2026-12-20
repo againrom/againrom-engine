@@ -307,7 +307,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 	lines := itemBaseInfoLines(itemTemplateCode(table, item.Code), table, &words)
 	// Class-14 spell effects continue the name line (TEXT-090, TEXT-092,
 	// R2-ENGINE-712).
-	book := item.Code&0xf00 == 0xe00
+	book := data.ItemCode(item.Code).Family() == data.ItemCarried
 	magic := false
 	for index, effect := range item.Effects {
 		if !book && !magic {

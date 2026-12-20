@@ -43,8 +43,14 @@ var itemFamilies = func() (t [16]ItemFamily) {
 	return t
 }()
 
+// Class is an item code's class: field B, the equipment slot or carried
+// class the code names. It is the one reader of the class as a number, for
+// callers that carry it into a shelf order or a speech name; Family is the
+// one reader of the class as one of the four families.
+func (c ItemCode) Class() int { return c.B() }
+
 // Family is the one reader of an item code's class: the family field B names.
-func (c ItemCode) Family() ItemFamily { return itemFamilies[c.B()] }
+func (c ItemCode) Family() ItemFamily { return itemFamilies[c.Class()] }
 
 // Equipment reports a weapon, a shield or an armour.
 func (f ItemFamily) Equipment() bool { return f >= ItemWeapon && f <= ItemArmour }
@@ -134,9 +140,9 @@ func ComposeItemCode(material, class, shape, row int) ItemCode {
 // reader of its code both see which form of the value they are holding.
 func (c ItemCode) Name() string {
 	if c.Family() == ItemCarried {
-		return fmt.Sprintf("%02d%02d%03d", c.A(), c.B(), int(c&0xff))
+		return fmt.Sprintf("%02d%02d%03d", c.A(), c.Class(), int(c&0xff))
 	}
-	return fmt.Sprintf("%02d%02d%1d%02d", c.A(), c.B(), c.C(), c.D())
+	return fmt.Sprintf("%02d%02d%1d%02d", c.A(), c.Class(), c.C(), c.D())
 }
 
 // FigureDir is the archive directory a character's figure sheets sit under

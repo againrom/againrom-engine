@@ -24,7 +24,7 @@ func shopSortShelf(items []ShopItem, t *mapload.Table) {
 	}
 	shopstock.ShelfOrder[ShopItem]{
 		Flag:  func(it ShopItem) bool { return shopOrderOf(it.Code, t).class == shopFlagFighter },
-		Kind:  func(it ShopItem) int { return it.Code.B() },
+		Kind:  func(it ShopItem) int { return it.Code.Class() },
 		Group: func(it ShopItem) int { return shopWeaponGroup(it.Code, t) },
 		Price: func(it ShopItem) int64 { return int64(it.Price) },
 	}.Sort(items)
@@ -81,8 +81,8 @@ const (
 // shopOrderOf is one item code's flag, kind and weapon group.
 func shopOrderOf(c data.ItemCode, t *mapload.Table) shopItemOrder {
 	suit, known := data.SuitabilityFromCode(c, t.Weapons, t.Shields, t.Armors)
-	o := shopItemOrder{class: shopFlagRank(suit, known), kind: c.B()}
-	if o.kind == shopWeaponClass {
+	o := shopItemOrder{class: shopFlagRank(suit, known), kind: c.Class()}
+	if c.Family() == data.ItemWeapon {
 		o.group = shopWeaponGroup(c, t)
 	}
 	return o

@@ -120,9 +120,10 @@ var allow = map[string][]string{
 	"pkg/mapedit":   {"pkg/formats/alm", "pkg/intmath", "pkg/scriptprofile"},
 	"pkg/editormcp": {"pkg/hostfile"},
 	"pkg/render":    {"pkg/sim", "pkg/vfs"},
-	// Terrain decodes bitmaps through the format leaf and reads the tile-group
-	// mask constant from the map format, its one owner; menus bind loader sets.
-	"pkg/render/terrain":    {"pkg/formats/bmp", "pkg/formats/alm", "pkg/intmath"},
+	// Terrain decodes bitmaps through the format leaf, reads the tile-group
+	// mask constant from the map format, its one owner, and reads the cast
+	// picture mapping from the data tier; menus bind loader sets.
+	"pkg/render/terrain":    {"pkg/formats/bmp", "pkg/formats/alm", "pkg/data", "pkg/intmath"},
 	"pkg/render/refraction": {},
 	"pkg/render/backdrop":   {},
 	"pkg/render/camera":     {},

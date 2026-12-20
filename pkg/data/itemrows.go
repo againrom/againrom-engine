@@ -22,15 +22,14 @@ type ItemRowNames struct {
 // ItemRows is the one reader of an item code's kind row and material row
 // names. A collection or table that is nil reads as no rows.
 func ItemRows(c ItemCode, weapons, shields, armors Collection, materials ScaleTable) ItemRowNames {
-	slot, ok := EquipSlotFor(c)
-	if !ok {
+	if _, ok := EquipSlotFor(c); !ok {
 		return ItemRowNames{}
 	}
 	rows := armors
-	switch slot {
-	case weaponItemClass:
+	switch c.Family() {
+	case ItemWeapon:
 		rows = weapons
-	case shieldItemClass:
+	case ItemShield:
 		rows = shields
 	}
 	out := ItemRowNames{Equipment: true}

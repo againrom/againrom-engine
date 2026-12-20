@@ -285,9 +285,9 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 // in ResolveWeapon. A code whose field B is not weaponItemClass names no
 // weapon, and a row with no name names none either; both are refused.
 func WeaponFromCode(c ItemCode, shapes, materials ScaleTable, weapons Collection) (Weapon, error) {
-	if c.B() != weaponItemClass {
+	if c.Family() != ItemWeapon {
 		return Weapon{}, fmt.Errorf("data: item code 0x%04x: field B is %d, not the weapon class %d",
-			uint16(c), c.B(), weaponItemClass)
+			uint16(c), c.Class(), weaponItemClass)
 	}
 	row := c.D()
 	if weapons == nil || row >= weapons.Len() || weapons.EntryName(row) == "" {
@@ -415,7 +415,7 @@ func ftol(f float64) int32 {
 // carry the column. A caller must read that as "no answer" rather than as a
 // kind of its own.
 func AttackTypeFromCode(c ItemCode, weapons Collection) (int32, bool) {
-	if c.B() != weaponItemClass || weapons == nil {
+	if c.Family() != ItemWeapon || weapons == nil {
 		return 0, false
 	}
 	row := c.D()

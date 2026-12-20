@@ -20,6 +20,8 @@ const maxTokenRow = 0xffff
 // humanRow, when positive, is the caller's own resolved Humans row for a
 // party Human with no placement; the class search below cannot tell a
 // companion's PC_ row from the first creature row sharing its TypeID.
+// derive, when given, is the humanBasis data the derive block uses in place
+// of the row and roster inputs; a cheat spawn supplies it.
 // humanBasis is what humanFromEntity takes beyond the entity.
 type humanBasis struct {
 	Body       uint16
@@ -55,7 +57,7 @@ func humanFromEntity(e sim.Entity, in humanBasis) data.HumanState {
 	return h
 }
 
-func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, t *Table, key, runtime uint32, human *data.HumanState, humanRow int) (sim.Entity, string, error) {
+func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, t *Table, key, runtime uint32, human *data.HumanState, humanRow int, derive ...humanBasis) (sim.Entity, string, error) {
 	if t == nil {
 		return e, "", fmt.Errorf("actor constructor lacks definitions")
 	}
@@ -111,9 +113,9 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 			row, face, body, name = n, uint8(d.Face), d.Body, units.EntryName(n)
 		}
 	}
-	class, basis := sim.GeneratedUnitBinding, uint8(1)
+	class, binding := sim.GeneratedUnitBinding, uint8(1)
 	if e.Humanoid {
-		class, basis = sim.GeneratedHumanBinding, 2
+		class, binding = sim.GeneratedHumanBinding, 2
 	}
 	// The initial Document supplies the zero deadline. The common clock
 	// importer binds it once, atomically with motion, before the first tick.
@@ -124,12 +126,20 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 			base.Skill[i] = uint16(v)
 		}
 	}
-	h := humanFromEntity(e, humanBasis{Body: uint16(body), Fighter: !e.Humanoid || member.Profile.Fighter, Base: base})
-	if e.Humanoid {
-		if human == nil {
+	in := humanBasis{Body: uint16(body), Fighter: !e.Humanoid || member.Profile.Fighter, Base: base}
+	if len(derive) > 0 {
+		in = derive[0]
+	}
+	var h data.HumanState
+	if e.Humanoid && human != nil {
+		h = *human
+	} else {
+		if e.Humanoid && len(derive) == 0 {
 			return e, "", fmt.Errorf("actor %d lacks its maintained Human constructor basis", e.ID)
 		}
-		h = *human
+		h = humanFromEntity(e, in)
+	}
+	if e.Humanoid {
 		e.Speed, e.Capacity, e.ScanRange = int32(int16(h.Speed)), int32(int16(h.Capacity)), uint8(h.Sight>>8)
 		// The legacy potion-headroom cache has no consumer after source arithmetic
 		// is installed; permanent caps live in Human.Modifier.StatCap instead.
@@ -137,7 +147,7 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 	} else {
 		h.Modifier.HealthRegeneration, h.Modifier.ManaRegeneration = uint16(e.HealthRegeneration), uint16(e.ManaRegeneration)
 	}
-	s := HumanSourceActor(h, basis)
+	s := HumanSourceActor(h, binding)
 	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax), true
 	e.SourceBinding = sim.SourceBinding{Class: class, Identity: key, RuntimeID: runtime, TokenRow: uint16(row), TypeID: uint16(e.TypeID), Face: face}
 	if member.Membership().Is(CampaignMember) {

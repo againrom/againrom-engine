@@ -25,7 +25,7 @@ func TestCityShopSoldStaffKeepsCurrentSourceWithoutOwnedSpell(t *testing.T) {
 			}
 			f.Table.Materials = materials
 			plain := sim.ItemInstance{Code: 0x8101, Kind: 2, Price: 733, Effects: []sim.ItemEffect{{Kind: 41, Operand: 65537}}}
-			if code := data.ItemCode(plain.Code); code.B() != shopWeaponClass || code.A() != 8 || code.D() != 1 {
+			if code := data.ItemCode(plain.Code); code.Family() != data.ItemWeapon || code.A() != 8 || code.D() != 1 {
 				t.Fatal("staff code has invalid class, material or definition row", code)
 			}
 			built := mapload.SourceConstructedItem(plain.Clone(), f.Table)

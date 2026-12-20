@@ -102,7 +102,7 @@ func nativeCityItemObject(item sim.ItemInstance, identity, owner uint32, table *
 		derived = make([]byte, 22)
 		copy(derived, item.SourceEquipment.Defence[:])
 	default:
-		if b := data.ItemCode(item.Code).B(); b >= 1 && b <= 12 {
+		if data.ItemCode(item.Code).Family().Equipment() {
 			return sav.CityObjectData{}, originalCityUnsupportedf(
 				"native city save has no installed Weapons/Armor/Shields row to bind item code %d", item.Code)
 		}

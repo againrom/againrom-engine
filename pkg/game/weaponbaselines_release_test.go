@@ -66,3 +66,38 @@ func TestReleaseShippedWeaponsShowTheOriginalsBasePairs(t *testing.T) {
 		}
 	}
 }
+
+// Every shipped weapon code resolves back to the piece its compiled name
+// resolves to: WeaponFromCode and ResolveWeapon answer one piece.
+func TestWeaponFromCodeMatchesResolvedName(t *testing.T) {
+	f := releaseFront(t)
+	table := f.Table
+	shapes, materials := min(table.Shapes.Len(), 8), min(table.Materials.Len(), 16)
+	rows := min(table.Weapons.Len(), 32)
+	checked := 0
+	for shape := 0; shape < shapes; shape++ {
+		for material := 0; material < materials; material++ {
+			for row := 1; row < rows; row++ {
+				if table.Weapons.EntryName(row) == "" {
+					continue
+				}
+				code := data.ComposeItemCode(material, 1, shape, row)
+				got, err := data.WeaponFromCode(code, table.Shapes, table.Materials, table.Weapons)
+				if err != nil {
+					t.Fatalf("WeaponFromCode(0x%04x): %v", uint16(code), err)
+				}
+				want, err := data.ResolveWeapon(got.Name, table.Shapes, table.Materials, table.Weapons)
+				if err != nil {
+					t.Fatalf("ResolveWeapon(%q) for 0x%04x: %v", got.Name, uint16(code), err)
+				}
+				if got != want {
+					t.Errorf("WeaponFromCode(0x%04x) = %+v\nResolveWeapon(%q) = %+v", uint16(code), got, got.Name, want)
+				}
+				checked++
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no shipped weapon code was checked")
+	}
+}

@@ -194,7 +194,7 @@ func (f *FrontEnd) witnessTownResponses(report io.Writer) error {
 		// class and row parts, drawn by the shop stream (SHOP-116).
 		name := item.name
 		if name == "" {
-			prefix := fmt.Sprintf("speech/shop/s%02di%02dp", value.Code.B(), value.Code.D())
+			prefix := fmt.Sprintf("speech/shop/s%02di%02dp", value.Code.Class(), value.Code.D())
 			name = prefix + "1.wav"
 			if last := f.SpeechBank.last; strings.HasPrefix(last, prefix) {
 				name = last

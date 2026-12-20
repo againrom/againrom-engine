@@ -190,9 +190,9 @@ func shieldRowParams(shields Collection, row int) []int32 {
 // identically to what ResolveShield answers for the name the code was
 // composed from.
 func ShieldFromCode(c ItemCode, shapes, materials ScaleTable, shields Collection) (Shield, error) {
-	if b := c.B(); b != shieldItemClass {
+	if c.Family() != ItemShield {
 		return Shield{}, fmt.Errorf("data: item code 0x%04x: field B is %d, not a shield's class %d",
-			uint16(c), b, shieldItemClass)
+			uint16(c), c.Class(), shieldItemClass)
 	}
 	row := c.D()
 	if len(shieldRowParams(shields, row)) == 0 {
@@ -355,10 +355,9 @@ func wearProtection(p []int32, shape, material int, shapes, materials ScaleTable
 }
 
 func ArmorFromCode(c ItemCode, shapes, materials ScaleTable, armors Collection) (Armor, error) {
-	b := c.B()
-	if b == weaponItemClass || b == shieldItemClass || !validEquipSlot(b) {
+	if c.Family() != ItemArmour {
 		return Armor{}, fmt.Errorf("data: item code 0x%04x: field B is %d, not an armour's equipment slot",
-			uint16(c), b)
+			uint16(c), c.Class())
 	}
 
 	row := c.D()
