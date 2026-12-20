@@ -470,12 +470,12 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 		FirstMapPoint: true,
 		// REG-SCN-063: the scenario's own declared successor, or -1
 		// where [Mission<chapter>] declares none.
-		AutoGetMission: autoGetMissionValue(f.Campaign.Value(), chapter),
+		AutoGetMission: autoGetMissionValue(f.CampaignSession.heroCampaign(f.Campaign.Value()), chapter),
 		LastMission:    lastMissionValue(f.Campaign.Value(), chapter),
 	}
 	if len(out.PermanentMercenaries) == 0 {
 		var implied []int
-		for _, mission := range impliedMercenaryUnlocks(f.Campaign.Value(), chapter) {
+		for _, mission := range impliedMercenaryUnlocks(f.CampaignSession.heroCampaign(f.Campaign.Value()), chapter) {
 			implied = appendMercenaries(implied, f.Campaign.Value().Chapters[mission].EnableMercenary)
 		}
 		out.PermanentMercenaries = u16sFromInts(implied)

@@ -195,7 +195,7 @@ func (d *editorModDocument) selected(p editorPackageSpec, word func(string) stri
 	m.Kind, m.Number = p.Kind, p.Number
 	m.After, m.Guest, m.Chapter, m.Gold = p.After, p.Guest, p.Chapter, p.Gold
 	m.Class, m.Sex = p.Class, p.Sex
-	m.AutoGetMission, m.MainParty = p.AutoGetMission, p.MainParty
+	m.AutoGetMission, m.Links, m.MainParty = p.AutoGetMission, slices.Clone(p.Links), p.MainParty
 	m.Report, m.ReportPlace, m.RouteColor = p.Report, p.ReportPlace, p.RouteColor
 	m.Party = mod.CloneMission(mod.Mission{Party: p.Party}).Party
 	m.Adjust = mod.CloneAdjust(p.Adjust)

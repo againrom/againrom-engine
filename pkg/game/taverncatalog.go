@@ -109,6 +109,24 @@ func (s *CampaignSession) bindAudience() {
 	}
 }
 
+// heroCampaign is campaign c as the session's starting hero plays it
+// (forHero): the hero the town's offer rows are tested on.
+func (s *CampaignSession) heroCampaign(c Campaign) Campaign {
+	if len(c.Links) == 0 {
+		return c
+	}
+	return c.forHero(s.offerAudience().hero)
+}
+
+// campaign is the town's campaign as the starting hero of the party bound to
+// it plays it; the campaign itself while no party is bound.
+func (t *Town) campaign() Campaign {
+	if t.audience == nil || len(t.camp.Links) == 0 {
+		return t.camp
+	}
+	return t.camp.forHero(t.audience().hero)
+}
+
 // offerAudience is the party's answer to a row's conditions: the starting
 // hero, and whether a character's registry key stands in the party, or in
 // the registry of met characters (the party and the waiting records).

@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/campaignset"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/vfs"
 )
@@ -126,7 +127,10 @@ type Campaign struct {
 	// AutoGetMission key, keyed by the mission that declares it.
 	//
 	// AutoAdvance is how this is read.
-	Auto         map[int]int
+	Auto map[int]int
+	// Links are the mods' AutoGetMission lists, keyed by the mission whose
+	// row states one; forHero reads them into Auto for one starting hero.
+	Links        map[int][]mod.AutoLink
 	TownAfter    map[int]bool
 	TownBoundary int
 	missionTowns map[int][]int
@@ -288,6 +292,26 @@ type Chapter struct {
 func (c Campaign) AutoAdvance(n int) (int, bool) {
 	v, ok := c.Auto[n]
 	return v, ok
+}
+
+// forHero is the campaign as a starting hero of kind k plays it: each list of
+// Links read into Auto as the variant that admits him (mod.LinkFor). A
+// campaign with no list is itself.
+func (c Campaign) forHero(k herokind.Kind) Campaign {
+	if len(c.Links) == 0 {
+		return c
+	}
+	auto := maps.Clone(c.Auto)
+	if auto == nil {
+		auto = map[int]int{}
+	}
+	for n, links := range c.Links {
+		if next, ok := mod.LinkFor(links, k); ok {
+			auto[n] = next
+		}
+	}
+	c.Auto = auto
+	return c
 }
 
 // autoGetMissionValue is the SAV Campaign+0x110 (AutoGetMission) value a
@@ -511,7 +535,7 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 	if err := d.ValidateCampaign(c.Main, c.Side, c.Offered, c.Auto, retained); err != nil {
 		return Campaign{}, err
 	}
-	c.Auto, c.Chapters, c.Side = maps.Clone(c.Auto), maps.Clone(c.Chapters), slices.Clone(c.Side)
+	c.Auto, c.Chapters, c.Side, c.Links = maps.Clone(c.Auto), maps.Clone(c.Chapters), slices.Clone(c.Side), maps.Clone(c.Links)
 	c.TownAfter = maps.Clone(c.TownAfter)
 	if c.TownAfter == nil {
 		c.TownAfter = map[int]bool{}
@@ -524,8 +548,8 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 	}
 	linked := map[int]bool{}
 	for _, m := range d.Missions {
-		if m.AutoGetMission != nil && *m.AutoGetMission != -1 {
-			linked[*m.AutoGetMission] = true
+		for _, l := range m.AutoLinks() {
+			linked[l.Mission] = true
 		}
 	}
 	for _, m := range d.Missions {
@@ -536,10 +560,16 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 		if added {
 			c.Side = append(c.Side, m.Number)
 		}
-		if m.AutoGetMission != nil {
+		if m.SetsLink() {
 			delete(c.TownAfter, m.Number)
 			delete(c.Auto, m.Number)
-			if *m.AutoGetMission != -1 {
+			delete(c.Links, m.Number)
+			if len(m.Links) != 0 {
+				if c.Links == nil {
+					c.Links = map[int][]mod.AutoLink{}
+				}
+				c.Links[m.Number] = slices.Clone(m.Links)
+			} else if *m.AutoGetMission != -1 {
 				c.Auto[m.Number] = *m.AutoGetMission
 			}
 		}
@@ -551,26 +581,31 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 		// A mission a town hands out that no link reaches and with no link of
 		// its own is a side mission: its win returns to the town it was taken
 		// in (DIV-5612). A link into it keeps the ordinary route.
-		handed := added && m.AutoGetMission == nil && slices.Contains(d.HandedOut, m.Number) && !linked[m.Number]
-		if _, automatic := c.AutoAdvance(m.Number); (added || m.AutoGetMission != nil) && !automatic && !handed {
+		handed := added && !m.SetsLink() && slices.Contains(d.HandedOut, m.Number) && !linked[m.Number]
+		_, automatic := c.AutoAdvance(m.Number)
+		if automatic = automatic || len(c.Links[m.Number]) != 0; (added || m.SetsLink()) && !automatic && !handed {
 			c.TownAfter[m.Number] = true
 		}
 	}
 	c.missionTowns = map[int][]int{}
-	for _, root := range c.Main {
-		path, _, offer, ok := c.winRoute(root, root)
-		if !ok {
-			continue
-		}
-		if offer.Town {
-			for _, mission := range path {
-				if !slices.Contains(c.missionTowns[mission], offer.Mission) {
-					c.missionTowns[mission] = append(c.missionTowns[mission], offer.Mission)
+	// Every starting hero's links lead to the towns a mission belongs to.
+	for _, k := range herokind.PictureOrder {
+		h := c.forHero(k)
+		for _, root := range c.Main {
+			path, _, offer, ok := h.winRoute(root, root)
+			if !ok {
+				continue
+			}
+			if offer.Town {
+				for _, mission := range path {
+					if !slices.Contains(c.missionTowns[mission], offer.Mission) {
+						c.missionTowns[mission] = append(c.missionTowns[mission], offer.Mission)
+					}
 				}
 			}
-		}
-		if c.after(path[len(path)-1], root, false).town && (c.TownBoundary == 0 || offer.Mission < c.TownBoundary) {
-			c.TownBoundary = offer.Mission
+			if h.after(path[len(path)-1], root, false).town && (c.TownBoundary == 0 || offer.Mission < c.TownBoundary) {
+				c.TownBoundary = offer.Mission
+			}
 		}
 	}
 	slices.Sort(c.Side)

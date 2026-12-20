@@ -213,8 +213,8 @@ func (d MissionData) Replacements() []string {
 		if m.Kind == MissionCampaign {
 			var fields []string
 			line := m.Line
-			if m.AutoGetMission != nil {
-				fields = append(fields, fmt.Sprintf("AutoGetMission = %d", *m.AutoGetMission))
+			if m.SetsLink() {
+				fields = append(fields, "AutoGetMission = "+m.linkValue(func(_, v string) string { return quoteText(v) }))
 				if m.AutoLine > 0 {
 					line = m.AutoLine
 				}
@@ -244,8 +244,8 @@ func (d MissionData) Replacements() []string {
 			out = append(out, fmt.Sprintf("mission %d %s by mod %q, declared at %s:%d", m.Number, strings.Join(fields, ", "), m.Mod, m.File, line))
 			continue
 		}
-		if m.AutoGetMission != nil {
-			out = append(out, fmt.Sprintf("mission %d AutoGetMission = %d by mod %q, declared at %s:%d", m.Number, *m.AutoGetMission, m.Mod, m.File, m.AutoLine))
+		if m.SetsLink() {
+			out = append(out, fmt.Sprintf("mission %d AutoGetMission = %s by mod %q, declared at %s:%d", m.Number, m.linkValue(func(_, v string) string { return quoteText(v) }), m.Mod, m.File, m.AutoLine))
 		}
 		if m.Kind != MissionReplace {
 			continue

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -26,7 +27,7 @@ type rowList interface {
 }
 
 // rowsOf is the rowList of a slice of rows whose character key and gear row
-// gives; a table left with no row is nil.
+// gives, both nil for a row with neither; a table left with no row is nil.
 type rowsOf[T any] struct {
 	list *[]T
 	row  func(*T) (*string, *mod.RowGear)
@@ -36,12 +37,16 @@ func (r rowsOf[T]) Len() int { return len(*r.list) }
 
 func (r rowsOf[T]) Key(i int) string {
 	key, _ := r.row(&(*r.list)[i])
+	if key == nil {
+		return ""
+	}
 	return *key
 }
 
 func (r rowsOf[T]) SetKey(i int, key string) {
-	k, _ := r.row(&(*r.list)[i])
-	*k = key
+	if k, _ := r.row(&(*r.list)[i]); k != nil {
+		*k = key
+	}
 }
 
 func (r rowsOf[T]) Gear(i int) *mod.RowGear {
@@ -51,8 +56,9 @@ func (r rowsOf[T]) Gear(i int) *mod.RowGear {
 
 func (r rowsOf[T]) Add(key string) {
 	var v T
-	k, _ := r.row(&v)
-	*k = key
+	if k, _ := r.row(&v); k != nil {
+		*k = key
+	}
 	*r.list = append(*r.list, v)
 }
 
@@ -73,7 +79,10 @@ func (r rowsOf[T]) Swap(i, j int) { (*r.list)[i], (*r.list)[j] = (*r.list)[j], (
 // none); add, the word of its Add button, and shown, whether Add shows over
 // n rows; full, last, none and field, the words of its refusals (no room,
 // the last row, no such row, no such field); fields and edit, its own
-// fields between the character and the gear.
+// fields between the character and the gear. A table with newRow names no
+// character and carries no gear: its own fields are the whole row, newRow
+// makes the row Add appends, and campaign shows it on campaign and
+// replacing rows only.
 type missionRowTable struct {
 	rows                    func(p *editorPackageSpec) rowList
 	hero                    bool
@@ -83,10 +92,13 @@ type missionRowTable struct {
 	full, last, none, field string
 	fields                  func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField
 	edit                    func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error)
+	newRow                  func(p *editorPackageSpec)
+	campaign                bool
 }
 
 // missionRowTables are the tables of ui.ModMissionRowTables, in its order:
-// the party's members, then the adjust's entries.
+// the party's members, the adjust's entries, then the AutoGetMission list's
+// variants.
 var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 	rows: func(p *editorPackageSpec) rowList {
 		return rowsOf[mod.GuestMember]{&p.Party, func(g *mod.GuestMember) (*string, *mod.RowGear) { return &g.Character, &g.RowGear }}
@@ -151,6 +163,66 @@ var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 		*v = n
 		return true, nil
 	},
+}, {
+	rows: func(p *editorPackageSpec) rowList {
+		return rowsOf[mod.AutoLink]{&p.Links, func(*mod.AutoLink) (*string, *mod.RowGear) { return nil, nil }}
+	},
+	most: 4, label: "editor.mod.link", add: "editor.mod.addlink",
+	shown: func(int) bool { return true },
+	full:  "editor.mod.err.linksfull", none: "editor.mod.err.nolink", field: "editor.mod.err.linkfield",
+	fields: func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField {
+		x := s.inspector
+		l := p.Links[at]
+		mission := s.successorField(s.CampaignGraph(), p.Number, &l.Mission)
+		mission.Key, mission.Label, mission.Column = prefix+"mission", fmt.Sprintf("%s %d", x.word("editor.mod.link"), at+1), 1
+		mission.Choices = slices.DeleteFunc(mission.Choices, func(c ui.InspectionChoice) bool { return c.Value <= 0 })
+		out := []ui.InspectionField{mission}
+		for _, w := range []struct{ key, word string }{{"class", l.Class}, {"sex", l.Sex}} {
+			f := x.heroField(w.key, w.word)
+			f.Key, f.Parent = prefix+w.key, prefix
+			out = append(out, f)
+		}
+		return out
+	},
+	edit: func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
+		l := &p.Links[at]
+		switch field {
+		case "mission":
+			n, err := strconv.Atoi(strings.TrimSpace(value))
+			if err != nil || n < 1 || n > 65535 {
+				return true, errors.New(s.inspector.word("editor.graph.err.successor"))
+			}
+			l.Mission = n
+		case "class", "sex":
+			word, ok := s.inspector.editorTables().heroWord(field, value)
+			if !ok {
+				return true, fmt.Errorf(s.inspector.word("editor.mod.err.linkfield"), field)
+			}
+			if field == "class" {
+				l.Class = word
+			} else {
+				l.Sex = word
+			}
+		default:
+			return false, nil
+		}
+		return true, nil
+	},
+	// The first Add makes the number one variant for each class; a later
+	// one adds a variant to the same mission for the modder to narrow.
+	newRow: func(p *editorPackageSpec) {
+		if len(p.Links) == 0 {
+			n := 0
+			if p.AutoGetMission != nil && *p.AutoGetMission > 0 {
+				n = *p.AutoGetMission
+			}
+			p.AutoGetMission = nil
+			p.Links = []mod.AutoLink{{Mission: n, Class: herokind.Fighter}, {Mission: n, Class: herokind.Mage}}
+			return
+		}
+		p.Links = append(p.Links, mod.AutoLink{Mission: p.Links[len(p.Links)-1].Mission})
+	},
+	campaign: true,
 }}
 
 // missionRowTableOf is the table key's field or button belongs to.
@@ -193,6 +265,10 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 		if t.most > 0 && l.Len() >= t.most {
 			return fmt.Errorf(word(t.full), t.most)
 		}
+		if t.newRow != nil {
+			t.newRow(p)
+			return nil
+		}
 		key, err := s.firstFreeKey(t.hero, func(key string) bool { return named(key, -1) })
 		if err != nil {
 			return err
@@ -227,8 +303,10 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 		if done, err := t.edit(s, p, at, field, value); done {
 			return err
 		}
-		if done, err := s.editGear(l.Gear(at), field, value); done {
-			return err
+		if g := l.Gear(at); g != nil {
+			if done, err := s.editGear(g, field, value); done {
+				return err
+			}
 		}
 		return fmt.Errorf(word(t.field), field)
 	}
@@ -245,6 +323,11 @@ func (s *mapInspectionEdits) rowTableFields(name string, t missionRowTable, p *e
 	var out []ui.InspectionField
 	for n := range l.Len() {
 		prefix := fmt.Sprintf("%s.%d.", name, n)
+		if t.newRow != nil {
+			out = append(out, t.fields(s, p, n, prefix)...)
+			out = append(out, s.rowActions(prefix)...)
+			continue
+		}
 		choices, value := s.catalogChoices(l.Key(n))
 		if t.hero {
 			if l.Key(n) == mod.PartyHero {
@@ -259,12 +342,19 @@ func (s *mapInspectionEdits) rowTableFields(name string, t missionRowTable, p *e
 		out = append(out, ui.InspectionField{Key: prefix + "character", Label: label, Value: value, Choices: choices, Column: 1})
 		out = append(out, t.fields(s, p, n, prefix)...)
 		out = append(out, s.gearFields(prefix, *l.Gear(n))...)
-		for _, action := range []string{"up", "down", "remove"} {
-			out = append(out, ui.InspectionField{Key: prefix + action, Label: x.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
-		}
+		out = append(out, s.rowActions(prefix)...)
 	}
 	if n := l.Len(); t.shown(n) && (t.most == 0 || n < t.most) {
 		out = append(out, ui.InspectionField{Key: name + ".0.add", Label: x.word(t.add), Column: 1, Action: true})
+	}
+	return out
+}
+
+// rowActions are a row's Up, Down and Remove under prefix.
+func (s *mapInspectionEdits) rowActions(prefix string) []ui.InspectionField {
+	var out []ui.InspectionField
+	for _, action := range []string{"up", "down", "remove"} {
+		out = append(out, ui.InspectionField{Key: prefix + action, Label: s.inspector.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
 	}
 	return out
 }

@@ -149,6 +149,10 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 		if campaign {
 			f := s.successorField(s.CampaignGraph(), p.Number, p.AutoGetMission)
 			f.Meaning, f.Column = x.word("editor.graph.flowhint"), 1
+			if len(p.Links) != 0 {
+				f.ReadOnly, f.Text, f.TextValue = true, true, x.word("editor.mod.linkbyhero")
+				f.Lines = []ui.InspectionLine{{Text: f.Label + ": " + f.TextValue}}
+			}
 			out = append(out, f)
 		}
 		out = append(out, ui.InspectionField{Key: "landing", Label: x.word("editor.mod.landing"), Value: landing, Column: 1, Choices: choices})
@@ -194,6 +198,9 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 		out = append(out, s.missionTextFields(key)...)
 	}
 	for i, t := range missionRowTables {
+		if t.campaign && !campaign {
+			continue
+		}
 		out = append(out, s.rowTableFields(ui.ModMissionRowTables[i], t, p)...)
 	}
 	s.normalizeModFields(out)

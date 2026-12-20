@@ -368,7 +368,7 @@ func chapterRoute(f *FrontEnd, n, successor int) winRoute {
 	// map judges it.
 	mapped := (worldMapEntryBuilder{assets: a, in: &f.InstallResources}).record(worldMapEntry{place: partyPlace{id: successor}, point: "registry"}).Enabled
 	unmapped := travels && a != nil && a.data != nil && !mapped && !guest
-	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor, unmapped)
+	route := f.CampaignSession.routeAfterWin(f.CampaignSession.heroCampaign(f.Campaign.Value()), n, successor, unmapped)
 	if route != winMission || !travels {
 		return route
 	}

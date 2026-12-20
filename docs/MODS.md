@@ -1447,7 +1447,7 @@ add a mission; see Campaign flow below.
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
-| `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
+| `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link; or a list of variants `[{ mission = 13, class = "fighter" }, { mission = 14, class = "mage" }]`, each `mission` with optional `class` and `sex`, the successor of the starting hero the variant admits (see Missions by starting hero) |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
 | `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character, with the same gear keys as a party member: what the mission's fresh start changes in him (see Character adjustments and Row gear) |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
@@ -1885,6 +1885,32 @@ after   = 20
 party   = "npc22"
 class   = "mage"
 sex     = "female"
+```
+
+A `campaign` or `replace` row's `AutoGetMission` chooses its successor by
+the starting hero in the same words. Instead of a number it takes a list of
+variants, each a `mission` with optional `class` and `sex`; a variant that
+names neither is the default and admits every hero no other variant admits.
+The win opens the variant of the starting hero with no town between, and the
+mission it opens is an ordinary campaign mission with its own `Payment` and
+`AutoGetMission`. A list in which two variants admit one hero, or which
+leaves a hero with no variant and holds no default, is refused at load with
+its file and line. The chain checks (unknown missions, installed side
+missions, cycles, a link back to the current main mission) run on every
+hero's chain. A SAVE inside the chosen mission loads that mission. The mod
+window's mission form shows the list as one row a variant (mission, class,
+sex); its Add makes a number one variant a class.
+
+```toml
+[[mission]]
+kind = "campaign"
+key = "fork"
+number = 12
+map = "maps/fork.alm"
+AutoGetMission = [
+  { mission = 13, class = "fighter" },
+  { mission = 14, class = "mage" },
+]
 ```
 
 ### Guest parties

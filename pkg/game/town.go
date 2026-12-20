@@ -462,7 +462,7 @@ func (t *Town) Arrive() {
 			for _, main := range t.camp.Main {
 				if main >= first && t.camp.offers(main) && !t.won[main] {
 					t.main = main
-					t.records.loadMain(t.camp, main, false)
+					t.records.loadMain(t.campaign(), main, false)
 					t.selected = main
 					break
 				}
@@ -504,7 +504,7 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 			return false, false
 		}
 		payment := r.payment
-		side, accepted = t.progress.complete(t.camp, n)
+		side, accepted = t.progress.complete(t.campaign(), n)
 		if !accepted {
 			return false, false
 		}
@@ -527,15 +527,16 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 	t.gold += t.camp.Reward(n)
 	t.applyMercenaryUnlocks(n)
 	side = t.records.removeChild(n)
-	a := t.camp.after(n, t.main, false)
+	camp := t.campaign()
+	a := camp.after(n, t.main, false)
 	taken := false
 	if a.declared || a.record != 0 {
 		if a.follow {
-			taken = t.records.follow(t.camp, a.record) && a.declared
+			taken = t.records.follow(camp, a.record) && a.declared
 			t.main, t.selected = t.records.main.mission, a.record
 		} else if a.record != t.main {
 			t.main = a.record
-			t.records.loadMain(t.camp, a.record, a.announce)
+			t.records.loadMain(camp, a.record, a.announce)
 		}
 	}
 	t.refreshAvailable()
@@ -554,11 +555,11 @@ func (t *Town) advanceMain(completed int) {
 	}
 	previous := t.main
 	t.main = completed
-	if a := t.camp.after(completed, previous, false); containsMission(t.camp.Main, a.record) {
+	if a := t.campaign().after(completed, previous, false); containsMission(t.camp.Main, a.record) {
 		t.main = a.record
 	}
 	if t.main != previous {
-		t.records.loadMain(t.camp, t.main, false)
+		t.records.loadMain(t.campaign(), t.main, false)
 	}
 }
 
@@ -569,7 +570,7 @@ func (t *Town) activateMission(mission int) {
 	if t != nil && t.progress == nil {
 		if mission > t.main && containsMission(t.camp.Main, mission) {
 			t.main = mission
-			t.records.loadMain(t.camp, mission, false)
+			t.records.loadMain(t.campaign(), mission, false)
 			t.refreshAvailable()
 		}
 		t.selectMission(mission)

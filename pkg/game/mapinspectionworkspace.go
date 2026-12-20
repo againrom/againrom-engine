@@ -27,7 +27,9 @@ type editorPackageSpec struct {
 	Number, After, Guest, Chapter, Gold int
 	Party                               []mod.GuestMember
 	AutoGetMission                      *int `json:",omitempty"`
-	MainParty                           bool `json:",omitempty"`
+	// Links is the row's AutoGetMission list; AutoGetMission is nil with it.
+	Links     []mod.AutoLink `json:",omitempty"`
+	MainParty bool           `json:",omitempty"`
 	// Adjust is the row's adjust: the characters its fresh start changes.
 	Adjust []mod.Adjustment `json:",omitempty"`
 	// Class and Sex are the guest row's hero words, empty when the row
@@ -48,6 +50,7 @@ type editorRouteSpec struct {
 	Number         int
 	Party          []mod.GuestMember
 	AutoGetMission *int
+	Links          []mod.AutoLink
 	MainParty      bool
 	Class, Sex     string
 }
@@ -62,7 +65,7 @@ func (p *editorPackageSpec) swapRoute() {
 		return &n
 	}
 	kept := &editorRouteSpec{Number: p.Number, After: p.After, Guest: p.Guest, Chapter: p.Chapter, Gold: p.Gold, Party: party(p.Party),
-		AutoGetMission: auto(p.AutoGetMission), MainParty: p.MainParty, Class: p.Class, Sex: p.Sex}
+		AutoGetMission: auto(p.AutoGetMission), Links: slices.Clone(p.Links), MainParty: p.MainParty, Class: p.Class, Sex: p.Sex}
 	next := editorRouteSpec{}
 	if p.Kept != nil {
 		next = *p.Kept
@@ -71,7 +74,7 @@ func (p *editorPackageSpec) swapRoute() {
 	if next.Number != 0 {
 		p.Number = next.Number
 	}
-	p.Party, p.AutoGetMission, p.MainParty = party(next.Party), auto(next.AutoGetMission), next.MainParty
+	p.Party, p.AutoGetMission, p.Links, p.MainParty = party(next.Party), auto(next.AutoGetMission), slices.Clone(next.Links), next.MainParty
 	p.Class, p.Sex, p.Kept = next.Class, next.Sex, kept
 }
 
@@ -124,6 +127,7 @@ func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
 	party := mod.CloneMission(mod.Mission{Party: w.Package.Party})
 	next.Package.Party = party.Party
 	next.Package.Adjust = mod.CloneAdjust(w.Package.Adjust)
+	next.Package.Links = slices.Clone(w.Package.Links)
 	if w.Package.AutoGetMission != nil {
 		v := *w.Package.AutoGetMission
 		next.Package.AutoGetMission = &v
@@ -746,6 +750,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 	}
 	switch key {
 	case "AutoGetMission":
+		p.Links = nil
 		if v := strings.TrimSpace(value); v == "" || v == "0" {
 			p.AutoGetMission = nil
 		} else {
@@ -928,7 +933,7 @@ func (p editorPackageSpec) mission(b []byte, pages map[string][]byte, place mod.
 		// replaced mission; the second game's test play writes it this way.
 		m.Party = mod.CloneMission(mod.Mission{Party: p.Party}).Party
 	}
-	m.AutoGetMission, m.MainParty = p.AutoGetMission, p.MainParty
+	m.AutoGetMission, m.Links, m.MainParty = p.AutoGetMission, slices.Clone(p.Links), p.MainParty
 	m.Report, m.ReportPlace, m.RouteColor = p.Report, p.ReportPlace, p.RouteColor
 	return m
 }

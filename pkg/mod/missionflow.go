@@ -1,6 +1,11 @@
 package mod
 
-import "slices"
+import (
+	"maps"
+	"slices"
+
+	"againrom/pkg/herokind"
+)
 
 // ValidateCampaign checks the merged declarations against the install's sections.
 func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]int, retained ...map[int]int) error {
@@ -30,33 +35,60 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 		}
 	}
 	for _, m := range d.Missions {
-		if m.AutoGetMission == nil {
-			continue
+		at := m.linkSource()
+		for _, l := range m.AutoLinks() {
+			if !slices.Contains(known, l.Mission) {
+				return at.Errorf("AutoGetMission names unknown mission %d", l.Mission)
+			}
+			if slices.Contains(installed, l.Mission) && !slices.Contains(main, l.Mission) {
+				return at.Errorf("AutoGetMission names installed side mission %d; use a later main mission or an added mission", l.Mission)
+			}
 		}
-		at := Source{Mod: m.Mod, File: m.File, Line: m.AutoLine}
-		if at.Line == 0 {
-			at.Line = m.Line
+	}
+	// Each starting hero plays one chain: the links of the rows as his
+	// variants choose them. The checks below run on every hero's chain, so
+	// they reach every variant a hero can take.
+	reached := map[int]bool{}
+	for _, k := range herokind.PictureOrder {
+		chain := maps.Clone(links)
+		for _, m := range d.Missions {
+			if !m.SetsLink() {
+				continue
+			}
+			delete(chain, m.Number)
+			if next, ok := m.LinkFor(k); ok {
+				chain[m.Number] = next
+			}
 		}
-		next := *m.AutoGetMission
-		if next == -1 {
-			delete(links, m.Number)
-			continue
+		if err := d.checkChain(chain, installed, main, len(known), retained...); err != nil {
+			return err
 		}
-		if !slices.Contains(known, next) {
-			return at.Errorf("AutoGetMission names unknown mission %d", next)
-		}
-		if slices.Contains(installed, next) && !slices.Contains(main, next) {
-			return at.Errorf("AutoGetMission names installed side mission %d; use a later main mission or an added mission", next)
-		}
-		links[m.Number] = next
+		maps.Copy(reached, LinkReached(installed, chain, len(known)))
 	}
 	for _, m := range d.Missions {
-		if m.AutoGetMission == nil {
-			continue
+		if m.Campaign() && !slices.Contains(installed, m.Number) && !reached[m.Number] && !slices.Contains(d.HandedOut, m.Number) {
+			return Source{Mod: m.Mod, File: m.File, Line: m.Line}.Errorf("added mission %d is not reached by AutoGetMission or handed out by a town row", m.Number)
 		}
-		at := Source{Mod: m.Mod, File: m.File, Line: m.AutoLine}
-		if at.Line == 0 {
-			at.Line = m.Line
+	}
+	return nil
+}
+
+// linkSource is where the row's AutoGetMission stands, its row where the
+// line is not known.
+func (m Mission) linkSource() Source {
+	at := Source{Mod: m.Mod, File: m.File, Line: m.AutoLine}
+	if at.Line == 0 {
+		at.Line = m.Line
+	}
+	return at
+}
+
+// checkChain refuses a cycle of links and a link that leads back to or
+// below the main mission the campaign stands on.
+func (d MissionData) checkChain(links map[int]int, installed, main []int, limit int, retained ...map[int]int) error {
+	for _, m := range d.Missions {
+		if !m.SetsLink() {
+			continue
 		}
 		seen := map[int]bool{m.Number: true}
 		for n := m.Number; ; {
@@ -65,7 +97,7 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 				break
 			}
 			if seen[next] {
-				return at.Errorf("AutoGetMission cycle from mission %d through mission %d", m.Number, next)
+				return m.linkSource().Errorf("AutoGetMission cycle from mission %d through mission %d", m.Number, next)
 			}
 			seen[next], n = true, next
 		}
@@ -77,30 +109,20 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 				current = main
 			}
 		}
-		for n, steps := root, 0; steps <= len(known); steps++ {
+		for n, steps := root, 0; steps <= limit; steps++ {
 			next, ok := links[n]
 			if !ok {
 				break
 			}
 			if next <= current {
-				if m, ok := d.CampaignMission(n); ok && m.AutoGetMission != nil {
-					line := m.AutoLine
-					if line == 0 {
-						line = m.Line
-					}
-					return Source{Mod: m.Mod, File: m.File, Line: line}.Errorf("AutoGetMission %d is not above current main mission %d", next, current)
+				if m, ok := d.CampaignMission(n); ok && m.SetsLink() {
+					return m.linkSource().Errorf("AutoGetMission %d is not above current main mission %d", next, current)
 				}
 			}
 			if slices.Contains(main, next) {
 				current = next
 			}
 			n = next
-		}
-	}
-	reached := LinkReached(installed, links, len(known))
-	for _, m := range d.Missions {
-		if m.Campaign() && !slices.Contains(installed, m.Number) && !reached[m.Number] && !slices.Contains(d.HandedOut, m.Number) {
-			return Source{Mod: m.Mod, File: m.File, Line: m.Line}.Errorf("added mission %d is not reached by AutoGetMission or handed out by a town row", m.Number)
 		}
 	}
 	return nil

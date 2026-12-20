@@ -14,6 +14,29 @@ import (
 
 type missionPair struct{ key, value string }
 
+// linkValue is the row's AutoGetMission value as a file states it: the
+// number, or the list with one { mission, class, sex } table a variant;
+// str quotes a word.
+func (m Mission) linkValue(str func(key, value string) string) string {
+	if len(m.Links) == 0 {
+		if m.AutoGetMission == nil {
+			return ""
+		}
+		return strconv.Itoa(*m.AutoGetMission)
+	}
+	variants := make([]string, len(m.Links))
+	for i, l := range m.Links {
+		fields := []string{"mission = " + strconv.Itoa(l.Mission)}
+		for _, w := range []missionPair{{"class", l.Class}, {"sex", l.Sex}} {
+			if w.value != "" {
+				fields = append(fields, w.key+" = "+str(w.key, w.value))
+			}
+		}
+		variants[i] = "{ " + strings.Join(fields, ", ") + " }"
+	}
+	return "[" + strings.Join(variants, ", ") + "]"
+}
+
 func missionPairs(m Mission) ([]missionPair, error) {
 	var firstErr error
 	str := func(key, value string) string {
@@ -41,8 +64,8 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			p = p[:len(p)-1]
 		}
 	}
-	if m.AutoGetMission != nil {
-		p = append(p, missionPair{"AutoGetMission", strconv.Itoa(*m.AutoGetMission)})
+	if m.SetsLink() {
+		p = append(p, missionPair{"AutoGetMission", m.linkValue(str)})
 	}
 	if m.Payment != nil {
 		p = append(p, missionPair{"Payment", strconv.Itoa(*m.Payment)})
@@ -460,6 +483,7 @@ func CloneMission(m Mission) Mission {
 		v := *m.AutoGetMission
 		m.AutoGetMission = &v
 	}
+	m.Links = slices.Clone(m.Links)
 	if m.Payment != nil {
 		v := *m.Payment
 		m.Payment = &v

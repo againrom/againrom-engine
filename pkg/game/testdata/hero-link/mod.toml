@@ -1,0 +1,8 @@
+id          = "hero-link"
+title       = "Hero link"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Missions 10, 11 and 12 follow one another; the win of 12 opens mission 13 for a fighter and mission 14 for a mage, and both lead on to 20. The tests that read this mod write its maps beside it."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

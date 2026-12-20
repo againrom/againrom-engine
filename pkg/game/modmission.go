@@ -449,12 +449,20 @@ func checkGuest(c Campaign, src *vfs.FS, d mod.MissionData, m mod.Mission) error
 	if !slices.Contains(c.Main, root.After) {
 		return fmt.Errorf("after %d is not a main mission of this install's campaign, nor a guest mission of the active mods", root.After)
 	}
-	_, next, ok := c.opensTown(root.After)
-	switch {
-	case next != -1:
-		return fmt.Errorf("mission %d is followed by mission %d, not by a town", root.After, next)
-	case !ok:
-		return fmt.Errorf("the win of mission %d opens no town", root.After)
+	// An AutoGetMission list links the win for each starting hero, so the
+	// win must open a town for every one of them.
+	for _, k := range herokind.PictureOrder {
+		hero := ""
+		if len(c.Links[root.After]) != 0 {
+			hero = " for a " + k.String()
+		}
+		_, next, ok := c.forHero(k).opensTown(root.After)
+		switch {
+		case next != -1:
+			return fmt.Errorf("mission %d is followed by mission %d%s, not by a town", root.After, next, hero)
+		case !ok:
+			return fmt.Errorf("the win of mission %d opens no town%s", root.After, hero)
+		}
 	}
 	return nil
 }

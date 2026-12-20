@@ -42,7 +42,9 @@ func (in *InstallResources) townInstall() townInstall {
 }
 
 func (f *FrontEnd) townInstall() townInstall {
-	return f.runtime.townInstall(&f.InstallResources)
+	in := f.runtime.townInstall(&f.InstallResources)
+	in.campaign = f.CampaignSession.heroCampaign(in.campaign)
+	return in
 }
 
 // townInstall is the install's definitions for a town operation with the

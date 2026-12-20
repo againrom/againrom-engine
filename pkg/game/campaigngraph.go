@@ -176,7 +176,7 @@ func (g *campaignGraph) missionNode(n int) (int, bool) {
 		if m.Kind == mod.MissionGuest {
 			node.GuestAfter = m.After
 		}
-		node.FlowMark = node.FlowMark || m.Campaign() && m.AutoGetMission != nil
+		node.FlowMark = node.FlowMark || m.Campaign() && m.SetsLink()
 		node.PartyMark = node.PartyMark || m.GuestParty()
 	}
 	g.mission[n] = g.node(node)

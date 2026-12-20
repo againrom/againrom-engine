@@ -1,0 +1,40 @@
+# Missions 10, 11 and 12 follow one another with no town between. The win of
+# 12 opens 13 for a fighter and 14 for a mage; each leads on to mission 20.
+[[mission]]
+kind = "campaign"
+key = "first"
+number = 10
+AutoGetMission = 11
+
+[[mission]]
+kind = "campaign"
+key = "road"
+number = 11
+map = "maps/road.alm"
+AutoGetMission = 12
+
+[[mission]]
+kind = "campaign"
+key = "fork"
+number = 12
+map = "maps/fork.alm"
+AutoGetMission = [
+  { mission = 13, class = "fighter" },
+  { mission = 14, class = "mage" },
+]
+
+[[mission]]
+kind = "campaign"
+key = "fighter_way"
+number = 13
+map = "maps/fighter_way.alm"
+AutoGetMission = 20
+Payment = 50
+
+[[mission]]
+kind = "campaign"
+key = "mage_way"
+number = 14
+map = "maps/mage_way.alm"
+AutoGetMission = 20
+Payment = 60

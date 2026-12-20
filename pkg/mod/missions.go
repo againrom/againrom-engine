@@ -110,10 +110,13 @@ type Mission struct {
 	TitleKey string `json:",omitempty"`
 	BriefKey string `json:",omitempty"`
 	// Campaign rows may replace routing and payment without replacing a map.
-	AutoGetMission *int `json:",omitempty"`
-	AutoLine       int  `json:",omitempty"`
-	Payment        *int `json:",omitempty"`
-	MainParty      bool `json:",omitempty"`
+	// AutoGetMission is the number form; Links is the list form, one mission
+	// for each starting hero (LinkFor), and leaves AutoGetMission nil.
+	AutoGetMission *int       `json:",omitempty"`
+	Links          []AutoLink `json:",omitempty"`
+	AutoLine       int        `json:",omitempty"`
+	Payment        *int       `json:",omitempty"`
+	MainParty      bool       `json:",omitempty"`
 	// Passage is how the win before the mission leads into it: PassageMap,
 	// PassageBrief or PassageNone; empty is the default the game decides.
 	Passage string `json:",omitempty"`
@@ -238,6 +241,62 @@ func (d MissionData) Empty() bool { return len(d.Missions) == 0 && len(d.maps) =
 func (m Mission) Heroes() herokind.Set { return herokind.Named(m.Class, m.Sex) }
 
 func (m Mission) Campaign() bool { return m.Kind == MissionReplace || m.Kind == MissionCampaign }
+
+// AutoLink is one variant of an AutoGetMission list: the mission a win
+// opens for the starting heroes Class and Sex admit, as a guest row's keys
+// name them. A variant that names neither is the default: it admits every
+// hero no other variant of its list admits.
+type AutoLink struct {
+	Mission    int
+	Class, Sex string `json:",omitempty"`
+}
+
+// SetsLink reports that the row sets AutoGetMission: a number, -1 or a list.
+func (m Mission) SetsLink() bool { return m.AutoGetMission != nil || len(m.Links) != 0 }
+
+// AutoLinks is the row's AutoGetMission as variants: the list, or the number
+// as one default variant; none for -1 or no AutoGetMission.
+func (m Mission) AutoLinks() []AutoLink {
+	if len(m.Links) != 0 {
+		return m.Links
+	}
+	if m.AutoGetMission != nil && *m.AutoGetMission != -1 {
+		return []AutoLink{{Mission: *m.AutoGetMission}}
+	}
+	return nil
+}
+
+// linkHeroes are the starting heroes each variant of links admits: its own
+// class and sex, and for the default every hero no other variant admits.
+func linkHeroes(links []AutoLink) []herokind.Set {
+	sets := make([]herokind.Set, len(links))
+	named := herokind.Set(0)
+	for i, l := range links {
+		if l.Class != "" || l.Sex != "" {
+			sets[i] = herokind.Named(l.Class, l.Sex)
+			named |= sets[i]
+		}
+	}
+	for i, l := range links {
+		if l.Class == "" && l.Sex == "" {
+			sets[i] = herokind.Every &^ named
+		}
+	}
+	return sets
+}
+
+// LinkFor is the mission a win opens through links for a starting hero of
+// kind k: the variant that admits him, chosen as a guest row after a win is
+// (herokind.Choose); false where none does.
+func LinkFor(links []AutoLink, k herokind.Kind) (int, bool) {
+	if i := herokind.Choose(k, linkHeroes(links), -1); i >= 0 {
+		return links[i].Mission, true
+	}
+	return 0, false
+}
+
+// LinkFor is the mission the row's win opens for a starting hero of kind k.
+func (m Mission) LinkFor(k herokind.Kind) (int, bool) { return LinkFor(m.AutoLinks(), k) }
 
 func (m Mission) GuestParty() bool { return m.Guest != 0 || len(m.Party) != 0 }
 
@@ -547,6 +606,11 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case "gold":
 				err = number(&m.Gold, 0, maxMissionGold)
 			case "AutoGetMission", "Payment":
+				if p.key == "AutoGetMission" && p.val.kind == tomlArray {
+					m.Links, err = parseAutoLinks(file, p)
+					m.AutoLine = p.line
+					break
+				}
 				v, lo, hi := 0, int64(-1), int64(maxMissionNumber)
 				if p.key == "Payment" {
 					lo, hi = 0, maxMissionGold
@@ -712,7 +776,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			}
 			m.MainParty, m.Carry = true, ""
 		}
-		if !m.Campaign() && (m.AutoGetMission != nil || m.Payment != nil) {
+		if !m.Campaign() && (m.SetsLink() || m.Payment != nil) {
 			return MissionData{}, bad(t.line, "autoneeds", "AutoGetMission and Payment require kind = campaign or replace")
 		}
 		for _, k := range need {
@@ -742,6 +806,65 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			return MissionData{}, bad(t.line, "afterself", "mission %d cannot play after itself", m.Number)
 		}
 		out.Missions = append(out.Missions, m)
+	}
+	return out, nil
+}
+
+// parseAutoLinks reads an AutoGetMission list, one { mission, class, sex }
+// table a variant, with class and sex read as a guest row's. It refuses two
+// variants that admit one hero (two defaults among them) and a list with no
+// default that leaves a hero with no variant.
+func parseAutoLinks(file string, p tomlPair) ([]AutoLink, error) {
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
+	}
+	if len(p.val.list) == 0 {
+		return nil, bad("linkempty", "AutoGetMission is an empty list; write a number, -1 or { mission = n } tables")
+	}
+	var out []AutoLink
+	for i, v := range p.val.list {
+		shape := bad("linkvariant", "AutoGetMission variant %d must be { mission = n } with class and sex optional", i+1)
+		if v.kind != tomlInline {
+			return nil, shape
+		}
+		var l AutoLink
+		for _, f := range v.tbl {
+			switch {
+			case f.key == "mission" && f.val.kind == tomlInt && f.val.num >= 1 && f.val.num <= maxMissionNumber:
+				l.Mission = int(f.val.num)
+			case (f.key == "class" || f.key == "sex") && f.val.kind == tomlString:
+				if f.key == "class" {
+					l.Class = f.val.str
+				} else {
+					l.Sex = f.val.str
+				}
+				if _, err := herokind.Parse(l.Class, l.Sex); err != nil {
+					return nil, bad("linkhero", "AutoGetMission variant %d: %v", i+1, err)
+				}
+			default:
+				return nil, shape
+			}
+		}
+		if l.Mission == 0 {
+			return nil, shape
+		}
+		out = append(out, l)
+	}
+	sets := linkHeroes(out)
+	covered := herokind.Set(0)
+	for j, l := range out {
+		for i := range j {
+			if l.Class == "" && l.Sex == "" && out[i].Class == "" && out[i].Sex == "" {
+				return nil, bad("linkshared", "AutoGetMission variants %d and %d both admit %s", i+1, j+1, herokind.Every)
+			}
+			if shared := sets[i] & sets[j]; shared != 0 {
+				return nil, bad("linkshared", "AutoGetMission variants %d and %d both admit %s", i+1, j+1, shared)
+			}
+		}
+		covered |= sets[j]
+	}
+	if left := herokind.Every &^ covered; left != 0 {
+		return nil, bad("linkleft", "AutoGetMission leaves %s with no variant; add one, or one that names neither class nor sex", left)
 	}
 	return out, nil
 }

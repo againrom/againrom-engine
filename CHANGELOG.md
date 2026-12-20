@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A campaign or replacing mission's `AutoGetMission` now takes a list of variants by the starting hero's `class` and `sex`, so the win of one mission can open mission 13 for a fighter and mission 14 for a mage with no town between; the mod window's mission form edits the list one row a variant.
 - [BASE] On the Russian install the map editor's unit card now shows a placed person's name in Russian letters again; before, a name taken from a class title or a table row was drawn as «?».
 - [BASE] The map editor's mod window Items page now has a picture field for the selected pair's own doll layer on each of the four figures, with a small preview; empty keeps the borrowed layer, and saving writes the pair's doll_ keys.
 - [BASE] Any edit on a mod window page, a number on the Items page, a town field or a mission row, no longer waits on the mission pages and map checks it cannot change: in a mod with hundreds of mission pages it takes about a tenth of a second.

@@ -109,10 +109,10 @@ func (t *Town) prepareOfferedRecord(mission int) bool {
 	}
 	if r.record(mission) == nil {
 		if t.progress != nil {
-			t.progress.loadMain(t.camp, mission, false)
+			t.progress.loadMain(t.campaign(), mission, false)
 		} else {
 			t.main, t.selected = mission, mission
-			t.records.loadMain(t.camp, mission, false)
+			t.records.loadMain(t.campaign(), mission, false)
 		}
 		t.refreshAvailable()
 	}

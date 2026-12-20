@@ -88,7 +88,7 @@ func openedBy(missions mod.MissionData, c Campaign, won func(int) bool, x int) (
 func (t *townScreen) missionPassage(n, successor int) passage {
 	b := worldMapEntryBuilder{assets: t.art.worldMap(), in: t.in}
 	point := func(x int) bool { return b.missionPoint(x).Enabled }
-	return passageOf(tableMissions(t.in.Table), t.in.Campaign.Value(), t.sess.Town.Done, n, successor, point)
+	return passageOf(tableMissions(t.in.Table), t.sess.heroCampaign(t.in.Campaign.Value()), t.sess.Town.Done, n, successor, point)
 }
 
 // passageOf is the one decision of the passage from won mission n into

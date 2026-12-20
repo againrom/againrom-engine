@@ -47,6 +47,11 @@ func (s *mapInspectionEdits) missionReferences(w *editorWorkspaceState, old, num
 		if err := change(mod.MissionsFile+" / "+m.Key+" / AutoGetMission", m.AutoGetMission); err != nil {
 			return err
 		}
+		for j := range m.Links {
+			if err := change(mod.MissionsFile+" / "+m.Key+" / AutoGetMission", &m.Links[j].Mission); err != nil {
+				return err
+			}
+		}
 	}
 	for i := range d.TownRecords {
 		e := &d.TownRecords[i].Entry
