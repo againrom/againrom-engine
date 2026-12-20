@@ -38,7 +38,7 @@ func TestInnRowAsDataBuildsTheBoardPage(t *testing.T) {
 func TestInnRowGivenABoardShowsItsPageCaptionsAndActions(t *testing.T) {
 	const mode town.InnMode = "testboard"
 	row := *hostInnProfiles[innSessionMode]
-	row.board = innBoard{cards: true, shows: boardVisitPage, awardColumns: 2,
+	row.board = innBoard{cards: true, visitPage: true, awardColumns: 2,
 		awardCaption: map[int]int{mainSlotGetQuest: mainSlotAboutAward, mainSlotAboutQuest: mainSlotGetAward}}
 	hostInnProfiles[mode] = &row
 	defer delete(hostInnProfiles, mode)

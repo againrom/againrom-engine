@@ -227,10 +227,10 @@ func (t *townScreen) openQuestInn(mw *mapWorld, hero sim.EntityID, owner uint32)
 // rewardLine is the reward line for the one entry o of a reward list.
 func (t *townScreen) rewardLine(o sim.InnOption) string {
 	var gold, experience, items int32
-	switch o.Key {
-	case "treasuremoney":
+	switch sim.InnRewardShowOf(o.Key) {
+	case sim.InnRewardMoney:
 		gold = o.Amount
-	case "treasurexp":
+	case sim.InnRewardXP:
 		experience = o.Amount
 	default:
 		items = 1
@@ -512,11 +512,11 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	}
 	cell := ui.ShopCell{Back: ui.ShopBackItem, Unpriced: true, Count: uint32(max(o.Amount, 0)), Selected: i == t.composed.seat}
 	mw := t.visit.live
-	switch {
-	case o.Key == "treasurexp":
+	switch show := sim.InnRewardShowOf(o.Key); {
+	case show == sim.InnRewardXP:
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
 		in.hover = cell.Text
-	case o.Key == "treasureally":
+	case show == sim.InnRewardAlly:
 		key := "inn.reward.ally"
 		cell.Text = []string{t.in.engineWord(key)}
 		in.hover = t.allyName(*o)
@@ -568,7 +568,7 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 			in.frames = []image.Image{icons[card.Slot]}
 		}
 		t.rewardCell(list, i, &in)
-		if s.quest.Kind == 0 && s.quest.Key == "treasureally" {
+		if s.quest.Kind == 0 && sim.InnRewardShowOf(s.quest.Key) == sim.InnRewardAlly {
 			if pic := t.allyPortrait(*s.quest); pic != nil {
 				person := placeNotePerson(r.Seats, v.Size(), font, "", pic)
 				in.person = &person
@@ -577,7 +577,7 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 		seats = append(seats, in)
 	}
 	seat := t.composed.seat
-	if seat >= 0 && seat < len(list) && list[seat].quest.Kind == 0 && list[seat].quest.Key == "treasureally" {
+	if seat >= 0 && seat < len(list) && list[seat].quest.Kind == 0 && sim.InnRewardShowOf(list[seat].quest.Key) == sim.InnRewardAlly {
 		// The selected ally reward shows the gift's look in the figure frame.
 		if pic := t.allyPortrait(*list[seat].quest); pic != nil {
 			return seats, placeNotePerson(r.Seats, v.Size(), font, "", pic)

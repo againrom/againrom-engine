@@ -21,16 +21,18 @@ type innTalkText struct {
 	hireKey string
 }
 
+// innProfile is one Inn row; every row names every field. actors are the
+// ways the row finds the person behind a seat's NPC number, tried in order.
 type innProfile struct {
-	liveOffers                               bool
-	tokenActors, identityActors, keyedActors bool
-	disablePoorHire, squadHire               bool
-	joinOnOpen, applyTalk                    bool
-	queueOffers                              bool
-	leaveScene, soundBeforeTalk              bool
-	hire                                     *hireProfile
-	talkText                                 innTalkText
-	rows                                     innRowProfile
+	liveOffers                  bool
+	actors                      []innActorSource
+	disablePoorHire, squadHire  bool
+	joinOnOpen, applyTalk       bool
+	queueOffers                 bool
+	leaveScene, soundBeforeTalk bool
+	hire                        *hireProfile
+	talkText                    innTalkText
+	rows                        innRowProfile
 	// The page: the list of seats and how many are hires, the room page's
 	// seat inputs and selected person, the main-text slot of the mark a
 	// hired or GIVEN seat shows and the caption placement it shows in (nil:
@@ -45,34 +47,19 @@ type innProfile struct {
 	board          innBoard
 }
 
-// innBoardShow is what else an Inn page's board shows beyond its cards and
-// reward captions.
-type innBoardShow uint8
-
-const (
-	boardVisitPage    innBoardShow = 1 << iota // a map visit shows this page, not the delivery list
-	boardHidesRoomTip                          // the room's tip is not shown
-)
-
 // innBoard is what a map visit's Inn page shows of its row; the zero board
 // is a page of the room's own seats, captions and tip. cards: the page
 // seats its cards in the room's quest seat grid under the map-quests
-// plaques. awardCaption: the main text row each caption takes while the
-// page lists a reward; awardColumns: the reward list's cells per row (the
-// list takes the cards' first cell and steps). shows: the page flags.
+// plaques. visitPage: a map visit shows this page, not the delivery list.
+// hidesTip: the room's tip is not shown. awardCaption: the main text row
+// each caption takes while the page lists a reward; awardColumns: the
+// reward list's cells per row (the list takes the cards' first cell and
+// steps).
 type innBoard struct {
-	cards        bool
-	shows        innBoardShow
-	awardCaption map[int]int
-	awardColumns int
+	cards, visitPage, hidesTip bool
+	awardCaption               map[int]int
+	awardColumns               int
 }
-
-// has reports whether the board has show flag s.
-func (b innBoard) has(s innBoardShow) bool { return b.shows&s != 0 }
-
-// sessionBoard is the session map Inn's board.
-var sessionBoard = innBoard{cards: true, shows: boardVisitPage | boardHidesRoomTip, awardColumns: 3,
-	awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}
 
 // pageBoard is the shown page's board: its row's on a map visit's page, the
 // zero board on any other page.
@@ -143,21 +130,29 @@ var hostInnProfiles map[town.InnMode]*innProfile
 // which a package-level initializer may not.
 func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
-		town.InnChapter: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, liveOffers: true,
-			tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
-			talkText: innTalkText{section: false, hireKey: ""},
-			rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
-				quiet: "the tavern is quiet - nobody here has work in this chapter"},
-			mark: secondInnHiredMark},
-		town.InnBank: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, identityActors: true, keyedActors: true,
-			applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
-			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-			mark: secondInnHiredMark},
-		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, identityActors: true, keyedActors: true,
-			applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
-			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-			mark: mainSlotQuestGiven, board: sessionBoard,
-			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}}},
+		town.InnChapter: {liveOffers: true, actors: []innActorSource{actorTokens},
+			disablePoorHire: true, squadHire: true, joinOnOpen: true, applyTalk: false, queueOffers: true,
+			leaveScene: false, soundBeforeTalk: false, hire: &tavernHires, talkText: innTalkText{section: false, hireKey: ""},
+			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
+				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
+			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
+			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
+		town.InnBank: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
+			disablePoorHire: false, squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
+			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
+				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
+			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
+			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
+		innSessionMode: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
+			disablePoorHire: false, squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
+			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
+				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
+			seatList: questSeatList, pageSeats: questPageSeats, mark: mainSlotQuestGiven,
+			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
+			pageFont:       cardPageFont, openSeat: -1, board: innBoard{cards: true, visitPage: true, hidesTip: true, awardColumns: 3,
+				awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}},
 	}
 }
 
@@ -428,6 +423,17 @@ func innSeats(p innProfile, home *Town, options, hires []innOffer, heard ...int)
 	return out, n
 }
 
+// innActorSource is one way an Inn row finds the person behind a seat's
+// NPC number.
+type innActorSource uint8
+
+const (
+	actorIdentity innActorSource = iota // a party member whose companion or campaign identity is the NPC
+	actorHire                           // the row's hire member for a hire NPC
+	actorTokens                         // the NPC record's tokens over the live cast; always answers
+	actorKeyed                          // the NPC's party identity character, else its campaign actor; always answers
+)
+
 type innActorInput struct {
 	party  []mapload.PartyMember
 	stock  []tavernStockActor
@@ -445,71 +451,88 @@ type innPerson struct {
 	object tavernTalkObject
 }
 
-// innActor resolves membership, hire templates, token matches and fallback
-// records in that order, using only the strategies enabled by the profile.
+// innActor is the person behind npc: the first of the row's actor ways
+// that answers, none when none does.
 func innActor(p innProfile, npc int, in innActorInput) innPerson {
-	if p.identityActors {
-		for _, m := range in.party {
-			if m.Membership().Matches(mapload.CompanionMember, npc) || m.Membership().Matches(mapload.CampaignMember, npc) {
-				return innPerson{member: m, known: true}
-			}
+	for _, way := range p.actors {
+		if person, ok := innActorBy(way, p.hire, npc, in); ok {
+			return person
 		}
-	}
-	if p.keyedActors && p.hire != nil {
-		if _, hire := p.hire.row(npc); hire {
-			s := in.campaign.hireState()
-			s.table = in.install.Table
-			members, ok := hireMembers(p.hire, s, npc, 1)
-			if !ok {
-				return innPerson{}
-			}
-			return innPerson{member: members[0], known: true}
-		}
-	}
-	if p.tokenActors {
-		rec, known, party, stock := in.record, in.known, in.party, in.stock
-		if known && rec.Kind == data.NPCModPicture {
-			// A mod's speaker record answers no live actor: its cell draws
-			// the sheet its figure names, none without one, and its face
-			// stands below the panel.
-			fig, _ := mod.ParseTavernFigure(in.figure)
-			return innPerson{object: tavernTalkObject{live: -1, hero: fig.Hero, mage: fig.Mage, human: !fig.Hero, sheet: fig.Sheet}}
-		}
-		if known && rec.Tokens.Has(data.NPCTokenPlatoon) && mapload.TableEdition(nil).TavernType(npc) {
-			return innPerson{object: platoonTalkObject(npc, party)}
-		}
-		cast := tavernTalkCast(party, stock)
-		if known && !rec.Tokens.Has(data.NPCTokenPlatoon) {
-			if a, ok := cast.resolveNPC(int32(npc), rec); ok {
-				o := tavernTalkObject{live: int(a.id), hero: a.hero, mage: a.fig.Dir.Mage(), human: !a.hero}
-				if i := int(a.id); i < len(party) {
-					o.sheet = int(party[i].TavernType())
-				} else {
-					o.stock = stock[i-len(party)].typ
-					o.sheet = o.stock
-				}
-				return innPerson{object: o}
-			}
-		}
-		o := tavernTalkObject{live: -1, sheet: npc}
-		if known {
-			t := rec.Tokens
-			o.hero, o.human, o.mage = t.Has(data.NPCTokenHero), t.Has(data.NPCTokenHuman), t.Has(data.NPCTokenMage)
-			if (t.Has(data.NPCTokenMyClass) || t.Has(data.NPCTokenNotMyClass)) && cast.hasPlayer {
-				o.mage = cast.playerDir.Mage() == t.Has(data.NPCTokenMyClass)
-			}
-		}
-		return innPerson{object: o}
-	}
-	if p.keyedActors {
-		if _, ok := tableEdition(in.install.Table).PartyIdentity(npc); ok {
-			m, ok := in.install.townInstall().character(mapload.CharacterSpec{NPC: int32(npc)}, in.install.localizedNPCName(npc-1, ""), in.party)
-			return innPerson{member: m, known: ok}
-		}
-		m, ok := mapload.CampaignActor(in.install.Table, mapload.CampaignActorSpec{Profile: mapload.CampaignActorProfile{ServerBase: int32(npc), PlayerCharacter: true, UnitPerson: true}}, nil)
-		return innPerson{member: m, known: ok}
 	}
 	return innPerson{}
+}
+
+// innActorBy is the person way finds behind npc with hire profile hire, ok
+// false when the way does not answer for npc.
+func innActorBy(way innActorSource, hire *hireProfile, npc int, in innActorInput) (innPerson, bool) {
+	switch way {
+	case actorIdentity:
+		for _, m := range in.party {
+			if m.Membership().Matches(mapload.CompanionMember, npc) || m.Membership().Matches(mapload.CampaignMember, npc) {
+				return innPerson{member: m, known: true}, true
+			}
+		}
+	case actorHire:
+		if hire == nil {
+			return innPerson{}, false
+		}
+		if _, ok := hire.row(npc); ok {
+			s := in.campaign.hireState()
+			s.table = in.install.Table
+			members, ok := hireMembers(hire, s, npc, 1)
+			if !ok {
+				return innPerson{}, true
+			}
+			return innPerson{member: members[0], known: true}, true
+		}
+	case actorTokens:
+		return tokenActor(npc, in), true
+	case actorKeyed:
+		if _, ok := tableEdition(in.install.Table).PartyIdentity(npc); ok {
+			m, ok := in.install.townInstall().character(mapload.CharacterSpec{NPC: int32(npc)}, in.install.localizedNPCName(npc-1, ""), in.party)
+			return innPerson{member: m, known: ok}, true
+		}
+		m, ok := mapload.CampaignActor(in.install.Table, mapload.CampaignActorSpec{Profile: mapload.CampaignActorProfile{ServerBase: int32(npc), PlayerCharacter: true, UnitPerson: true}}, nil)
+		return innPerson{member: m, known: ok}, true
+	}
+	return innPerson{}, false
+}
+
+// tokenActor is the talk object npc's record tokens name over the live cast.
+func tokenActor(npc int, in innActorInput) innPerson {
+	rec, known, party, stock := in.record, in.known, in.party, in.stock
+	if known && rec.Kind == data.NPCModPicture {
+		// A mod's speaker record answers no live actor: its cell draws
+		// the sheet its figure names, none without one, and its face
+		// stands below the panel.
+		fig, _ := mod.ParseTavernFigure(in.figure)
+		return innPerson{object: tavernTalkObject{live: -1, hero: fig.Hero, mage: fig.Mage, human: !fig.Hero, sheet: fig.Sheet}}
+	}
+	if known && rec.Tokens.Has(data.NPCTokenPlatoon) && mapload.TableEdition(nil).TavernType(npc) {
+		return innPerson{object: platoonTalkObject(npc, party)}
+	}
+	cast := tavernTalkCast(party, stock)
+	if known && !rec.Tokens.Has(data.NPCTokenPlatoon) {
+		if a, ok := cast.resolveNPC(int32(npc), rec); ok {
+			o := tavernTalkObject{live: int(a.id), hero: a.hero, mage: a.fig.Dir.Mage(), human: !a.hero}
+			if i := int(a.id); i < len(party) {
+				o.sheet = int(party[i].TavernType())
+			} else {
+				o.stock = stock[i-len(party)].typ
+				o.sheet = o.stock
+			}
+			return innPerson{object: o}
+		}
+	}
+	o := tavernTalkObject{live: -1, sheet: npc}
+	if known {
+		t := rec.Tokens
+		o.hero, o.human, o.mage = t.Has(data.NPCTokenHero), t.Has(data.NPCTokenHuman), t.Has(data.NPCTokenMage)
+		if (t.Has(data.NPCTokenMyClass) || t.Has(data.NPCTokenNotMyClass)) && cast.hasPlayer {
+			o.mage = cast.playerDir.Mage() == t.Has(data.NPCTokenMyClass)
+		}
+	}
+	return innPerson{object: o}
 }
 
 type innVerb uint8

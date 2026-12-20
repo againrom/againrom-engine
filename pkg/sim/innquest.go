@@ -659,25 +659,7 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 			if !q.Ready {
 				return nil
 			}
-			items := len(q.Prizes)
-			if q.Enchant != 0 {
-				items--
-			}
-			out = nil
-			for j := range items {
-				out = append(out, InnOption{Key: "treasureitem", Item: q.Prizes[j].Code, quest: i, prize: j})
-			}
-			out = append(out, InnOption{Key: "treasuremoney", Amount: q.payment(), quest: i}, InnOption{Key: "treasurexp", Amount: q.payment(), quest: i})
-			if q.Ally != 0 {
-				out = append(out, InnOption{Key: "treasureally", Subject: uint32(q.Ally), quest: i})
-			}
-			if q.Enchant != 0 {
-				out = append(out, InnOption{Key: "treasureenchant", Item: q.Prizes[items].Code, quest: i, prize: items})
-			}
-			for j := range out {
-				out[j].Request = uint32(j)
-			}
-			return out
+			return q.rewardList(i)
 		}
 	}
 	return out
@@ -822,28 +804,11 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 }
 
 // payInnOption pays the one chosen entry of a finished quest's reward list
-// to the visitor: gold to the purse, experience through skill training, an
-// item to the pack, the enchant entry by innEnchant (R2-ENGINE-2342,
-// R2-ENGINE-2369).
+// to the visitor through its reward row; an entry no row keys pays nothing
+// and succeeds.
 func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
-	switch o.Key {
-	case "treasuremoney":
-		return w.creditMoney(e.Owner, uint32(q.payment()))
-	case "treasurexp":
-		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
-	case "treasureitem":
-		if o.prize >= len(q.Prizes) {
-			return false
-		}
-		count := uint32(1)
-		if len(q.PrizeCounts) == len(q.Prizes) && q.PrizeCounts[o.prize] != 0 {
-			count = uint32(q.PrizeCounts[o.prize])
-		}
-		return w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Purse(e.Owner))
-	case "treasureally":
-		return w.innAllyJoin(e, q.Ally)
-	case "treasureenchant":
-		return o.prize < len(q.Prizes) && w.innEnchant(e, q, q.Prizes[o.prize])
+	if row, ok := innRewardOf(o.Key); ok {
+		return row.pay(w, e, q, o)
 	}
 	return true
 }
