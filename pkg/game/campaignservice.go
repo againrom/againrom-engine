@@ -69,13 +69,10 @@ type campaignService interface {
 	// bankWin reports whether a win, through the mission seam when seam
 	// holds, takes the finisher's bank row set.
 	bankWin(f *FrontEnd, seam bool) bool
-	// The mission driver's campaign behaviour: the movie a departure picks,
-	// and the speaker audience.
+	// The mission driver's campaign behaviour: the movie a departure picks.
 	// The per-mission text, the outcome text and the objectives panel are
 	// gameFiles.objectives rows.
 	openMission(v *ui.Viewer)
-	messagePolicy() missionMessagePolicy
-	eventAudience(mw *mapWorld) (EventAudience, bool)
 	// The chat command adapter, and whether a mission opened from town runs
 	// in the campaign that adapter admits commands in.
 	chat() *chatAdapter

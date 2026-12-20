@@ -28,12 +28,13 @@ type missionMessagePolicy struct {
 	objectives bool
 }
 
-// The campaign service supplies the delivery row. Latches reduce the ordered
-// report pipeline by discarding raises while a notice owns the screen.
-var missionMessagePolicies = [...]missionMessagePolicy{
-	{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true},
-	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, heroFall: true, deathLines: true},
-}
+// The delivery rows the games' file rows name in their messagePolicy column.
+// Latches reduce the ordered report pipeline by discarding raises while a
+// notice owns the screen.
+var (
+	latchMessagePolicy  = missionMessagePolicy{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true}
+	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, heroFall: true, deathLines: true}
+)
 
 // characterDeadLife is how long the character-dead lines stay on the message
 // line.
@@ -65,10 +66,10 @@ var missionMessageSpecials = [...]struct {
 var sessionMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1,
 	deathOrder: true, heroFall: true, deathLines: true, objectives: true}
 
-// messagePolicy is the campaign's delivery row, or on a session map the
-// session row over the campaign's source.
+// messagePolicy is the game's delivery row, or on a session map the
+// session row over the game's source.
 func (m *missionNotices) messagePolicy() missionMessagePolicy {
-	p := m.campaign().messagePolicy()
+	p := m.files().messagePolicy
 	if m.session() {
 		source := p.source
 		p = sessionMessagePolicy
@@ -113,7 +114,7 @@ func (mw *mapWorld) applyMissionMessage(event int32) bool {
 			p := mw.mission.messagePolicy()
 			column := p.specials
 			if p.objectives && (event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4) {
-				column = missionMessagePolicies[1].specials
+				column = reportMessagePolicy.specials
 			}
 			effect = row.effects[column]
 			break

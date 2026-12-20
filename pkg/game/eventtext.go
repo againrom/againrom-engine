@@ -278,55 +278,48 @@ type eventTags interface {
 	speaker(tag string) (int, bool)
 }
 
+// eventTagRow is the one eventTags of the games: whether the four speaker
+// arms run after the four hero arms, whether the npcalive= and npcdead= gates
+// run, and how a tag names its speaker. The zero row is the first game's.
+type eventTagRow struct {
+	// heroArmsOnly skips the four speaker arms and their gate.
+	heroArmsOnly bool
+	// presenceGates rejects a tag whose npcalive= names a speaker not on the
+	// map, or whose npcdead= names one on it.
+	presenceGates bool
+	// keyedSpeaker reads a tag's speaker as the second game's npc= number.
+	keyedSpeaker bool
+}
+
 // firstEventTags read the eight arms with the speaker gate.
-type firstEventTags struct{}
+var firstEventTags = eventTagRow{}
 
 // secondEventTags read the four hero arms and the npcalive= and npcdead=
 // gates.
-type secondEventTags struct{}
+var secondEventTags = eventTagRow{heroArmsOnly: true, presenceGates: true, keyedSpeaker: true}
 
 func (a EventAudience) tagRules() eventTags {
 	if a.tags == nil {
-		return firstEventTags{}
+		return firstEventTags
 	}
 	return a.tags
 }
 
-func (secondEventTags) speaker(tag string) (int, bool) { return secondGameTagNumber(tag, speakerTag) }
-
-func (firstEventTags) speaker(tag string) (int, bool) { return tagSpeaker(tag) }
-
-func (secondEventTags) accepts(a EventAudience, tag string) bool {
-	for _, arm := range eventArms[:4] {
-		if !containsFold(tag, arm.lit) {
-			continue
-		}
-		have := a.HeroFemale
-		if !arm.sex {
-			have = a.HeroMage
-		}
-		if have != arm.want {
-			return false
-		}
+func (r eventTagRow) speaker(tag string) (int, bool) {
+	if r.keyedSpeaker {
+		return secondGameTagNumber(tag, speakerTag)
 	}
-	for _, gate := range []struct {
-		key  string
-		want bool
-	}{{"npcalive=", true}, {"npcdead=", false}} {
-		if npc, named := secondGameTagNumber(tag, gate.key); named {
-			present := a.NPCPresent != nil && a.NPCPresent(npc)
-			if present != gate.want {
-				return false
-			}
-		}
-	}
-	return true
+	return tagSpeaker(tag)
 }
 
-func (firstEventTags) accepts(a EventAudience, tag string) bool {
+// accepts is the one tag acceptance over the row's arms and gates.
+func (r eventTagRow) accepts(a EventAudience, tag string) bool {
 	var sexF, mageF, gate, asked bool
-	bare := withoutHeroArms(tag)
-	for _, arm := range eventArms {
+	arms, bare := eventArms[:4], ""
+	if !r.heroArmsOnly {
+		arms, bare = eventArms, withoutHeroArms(tag)
+	}
+	for _, arm := range arms {
 		body := tag
 		if arm.speaker {
 			body = bare
@@ -355,6 +348,20 @@ func (firstEventTags) accepts(a EventAudience, tag string) bool {
 		}
 		if have != arm.want {
 			return false
+		}
+	}
+	if !r.presenceGates {
+		return true
+	}
+	for _, gate := range []struct {
+		key  string
+		want bool
+	}{{"npcalive=", true}, {"npcdead=", false}} {
+		if npc, named := secondGameTagNumber(tag, gate.key); named {
+			present := a.NPCPresent != nil && a.NPCPresent(npc)
+			if present != gate.want {
+				return false
+			}
 		}
 	}
 	return true

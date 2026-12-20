@@ -95,7 +95,7 @@ func TestDialogueTuneMissionOpenAndAdvanceUseTheSharedReader(t *testing.T) {
 		t.Fatal("mission advance lost tune", n, ok)
 	}
 	for _, tag := range []string{"tune=-1", "tune=no", "tune=9999999999999", "iamfemale tune=3"} {
-		r := readDialoguePart([]byte("<part=1 "+tag+">\r\nWords"), 1, EventAudience{tags: secondEventTags{}}, nil)
+		r := readDialoguePart([]byte("<part=1 "+tag+">\r\nWords"), 1, EventAudience{tags: secondEventTags}, nil)
 		if r.musicTune() != -1 {
 			t.Fatal("invalid or rejected tag produced tune", tag)
 		}

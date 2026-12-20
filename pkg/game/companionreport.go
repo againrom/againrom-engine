@@ -1,23 +1,11 @@
 package game
 
-// eventAudience is the audience an event text of this mission is read for: the
-// campaign's own when it answers one, on a session map the session's in either
-// game, and otherwise the mission's, whose speaker half derives every hero
-// speaker's sex from the starting hero.
+// eventAudience is the audience an event text of this mission is read for:
+// the mission's, whose speaker half derives every hero speaker's sex from the
+// starting hero, read with the tag row of the mission's campaign. A speaker is
+// present while an on-map unit carries its key; only a row with presence gates
+// asks.
 func (mw *mapWorld) eventAudience(int) EventAudience {
-	m := mw.mission
-	if m.session() {
-		return mw.secondGameAudience()
-	}
-	if audience, ok := m.campaign().eventAudience(mw); ok {
-		return audience
-	}
-	return m.audience
-}
-
-// secondGameAudience is the second game's speaker audience: a speaker is
-// present while an on-map unit carries its key.
-func (mw *mapWorld) secondGameAudience() EventAudience {
 	m := mw.mission
 	audience := m.audience
 	audience.tags = m.campaign().eventTags()

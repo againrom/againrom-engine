@@ -49,12 +49,6 @@ func (firstCampaignRules) bankWin(*FrontEnd, bool) bool { return false }
 
 func (firstCampaignRules) openMission(*ui.Viewer) {}
 
-func (firstCampaignRules) messagePolicy() missionMessagePolicy { return missionMessagePolicies[0] }
-
-func (firstCampaignRules) eventAudience(*mapWorld) (EventAudience, bool) {
-	return EventAudience{}, false
-}
-
 func (firstCampaignRules) chat() *chatAdapter { return &firstChat }
 
 // chatCampaign: the first game's adapter has no campaign rule.
@@ -67,7 +61,7 @@ func (firstCampaignRules) hires(town *Town, table *mapload.Table) hireState {
 
 func (firstCampaignRules) routeStages() []routeStage { return firstRouteStages }
 
-func (firstCampaignRules) eventTags() eventTags { return firstEventTags{} }
+func (firstCampaignRules) eventTags() eventTags { return firstEventTags }
 
 func (firstCampaignRules) newGameLimit(p base.Profile) string {
 	return fmt.Sprintf("no character generation; new game opens mission %d with the default party", p.Mission())

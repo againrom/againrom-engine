@@ -70,7 +70,7 @@ func hostRecordScreen(d *town.Description, second bool) *townScreen {
 		town.second = newSecondCampaign()
 	}
 	s := &townScreen{shopController: shopController{sess: &CampaignSession{Town: town}, in: &InstallResources{}},
-		defaults: d, art: fakeTownArt{}, tags: secondEventTags{}}
+		defaults: d, art: fakeTownArt{}, tags: secondEventTags}
 	if second {
 		s.adapter = destinationTownCampaign{s}
 	}
@@ -223,7 +223,7 @@ func TestTownTalkCursorRecord(t *testing.T) {
 	sess := &CampaignSession{Town: &Town{second: newSecondCampaign()}}
 	mk := func() *townScreen {
 		s := &townScreen{shopController: shopController{sess: sess, in: &InstallResources{NPCFaces: map[int32]data.NPCFace{31: {}}}},
-			art: fakeTownArt{}, tags: secondEventTags{}}
+			art: fakeTownArt{}, tags: secondEventTags}
 		s.adapter = destinationTownCampaign{s}
 		s.defaults = townDescriptions["rom2-town1"]
 		return s

@@ -17,8 +17,8 @@ func talkReaderGames() map[string]func(c talkCursor) (string, bool) {
 		}
 	}
 	return map[string]func(c talkCursor) (string, bool){
-		"first":  read(firstEventTags{}, firstTownTalkProfile),
-		"second": read(secondEventTags{}, secondTownTalkProfile),
+		"first":  read(firstEventTags, firstTownTalkProfile),
+		"second": read(secondEventTags, secondTownTalkProfile),
 	}
 }
 
@@ -147,7 +147,7 @@ func TestFirstTownTalkCursorThroughTheSeat(t *testing.T) {
 func TestSecondTownTalkCursorThroughTheSeat(t *testing.T) {
 	c := newSecondCampaign()
 	s := &townScreen{shopController: shopController{sess: &CampaignSession{Town: &Town{second: c}}, in: &InstallResources{}},
-		art: fakeTownArt{}, tags: secondEventTags{}}
+		art: fakeTownArt{}, tags: secondEventTags}
 	for round := 0; round < 2; round++ {
 		s.setTownDialogue("", []byte("<part=1>\r\nOne\r\n<part=2>\r\nTwo\r\n"))
 		for part, text := range []string{"One", "Two\r\n"} {

@@ -387,7 +387,7 @@ func SecondTownSpeechCensus(root string, report io.Writer) error {
 		payload := []byte(body.section(key))
 		for _, present := range []bool{false, true} {
 			for kind := herokind.MaleFighter; herokind.Every.Holds(kind); kind++ {
-				audience := EventAudience{HeroFemale: kind.Female(), HeroMage: kind.Mage(), tags: secondEventTags{},
+				audience := EventAudience{HeroFemale: kind.Female(), HeroMage: kind.Mage(), tags: secondEventTags,
 					NPCPresent: func(int) bool { return present }}
 				var c talkCursor
 				c.openSection(key, payload)

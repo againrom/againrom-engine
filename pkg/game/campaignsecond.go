@@ -96,12 +96,6 @@ func (secondCampaignRules) bankWin(f *FrontEnd, seam bool) bool {
 // selects it at acknowledgement.
 func (secondCampaignRules) openMission(v *ui.Viewer) { v.SetCompletionCutscene("") }
 
-func (secondCampaignRules) messagePolicy() missionMessagePolicy { return missionMessagePolicies[1] }
-
-func (secondCampaignRules) eventAudience(mw *mapWorld) (EventAudience, bool) {
-	return mw.secondGameAudience(), true
-}
-
 func (secondCampaignRules) chat() *chatAdapter { return &secondChat }
 
 // chatCampaign: a mission opened while the town holds the destinations
@@ -121,7 +115,7 @@ func (secondCampaignRules) hires(town *Town, table *mapload.Table) hireState {
 
 func (secondCampaignRules) routeStages() []routeStage { return secondRouteStages }
 
-func (secondCampaignRules) eventTags() eventTags { return secondEventTags{} }
+func (secondCampaignRules) eventTags() eventTags { return secondEventTags }
 
 func (secondCampaignRules) newGameLimit(base.Profile) string {
 	return "native character selection is unavailable; new game opens the initial campaign town with the default hero"

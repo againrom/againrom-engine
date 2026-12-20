@@ -439,7 +439,7 @@ func plantedHero(k herokind.Kind) []mapload.PartyMember {
 // eventTags are the tag rules of the game the editor's install is.
 func (x *MapInspector) eventTags() eventTags {
 	if x == nil || x.archives == nil {
-		return firstEventTags{}
+		return firstEventTags
 	}
 	return campaignOf(x.archives.Game()).eventTags()
 }

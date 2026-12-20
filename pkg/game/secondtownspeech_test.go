@@ -58,7 +58,7 @@ func secondSpeechTown(t *testing.T, hero mapload.PartyMember) (*townScreen, *tav
 	speech := &tavernInteriorRecorder{}
 	f.SoundPlayer, f.speech.player = &tavernInteriorRecorder{}, speech
 	s := &townScreen{shopController: shopController{in: &f.InstallResources, sess: &f.CampaignSession},
-		sound: runtimeTownAudio{&f.RuntimeServices}, art: fakeTownArt{}, tags: secondEventTags{}}
+		sound: runtimeTownAudio{&f.RuntimeServices}, art: fakeTownArt{}, tags: secondEventTags}
 	s.adapter = destinationTownCampaign{s}
 	s.defaults = townDescriptions["rom2-town1"]
 	f.townUI = s

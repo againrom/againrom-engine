@@ -143,6 +143,8 @@ type gameFiles struct {
 	purseMoneyWord bool
 	// missionScreen is the game's mission screen layout data.
 	missionScreen ui.MissionScreen
+	// messagePolicy is the delivery row of the game's mission messages.
+	messagePolicy missionMessagePolicy
 	// gameMenu is the game's game-menu data.
 	gameMenu ui.GameMenuProfile
 	// dialogueDefault is the text a mission dialogue shows when its message
@@ -249,6 +251,7 @@ func (g *gameFiles) spellcasterValue(value, maxMana int32, spells uint32, person
 const terrainCostsAddress = worldPrefix + "data/map.reg"
 
 var firstGameFiles = gameFiles{
+	messagePolicy:        latchMessagePolicy,
 	missionAutosaveSlot:  nextFreeSlot,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
 	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
@@ -351,6 +354,7 @@ var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.S
 	DiplomacyBars: 8}
 
 var secondGameFiles = gameFiles{
+	messagePolicy:        reportMessagePolicy,
 	testMissionRefusals:  map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:           secondCharacterFiles,
 	characterDelete:      true,

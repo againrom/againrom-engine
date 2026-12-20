@@ -47,8 +47,8 @@ type talkGame struct {
 
 func talkGames() map[string]talkGame {
 	return map[string]talkGame{
-		"first":  {firstEventTags{}, firstTownTalkProfile},
-		"second": {secondEventTags{}, secondTownTalkProfile},
+		"first":  {firstEventTags, firstTownTalkProfile},
+		"second": {secondEventTags, secondTownTalkProfile},
 	}
 }
 
@@ -184,7 +184,7 @@ func TestSecondTownScreenTalkFollowsData(t *testing.T) {
 	for _, x := range []int{2, 7} {
 		s := &townScreen{shopController: shopController{sess: &CampaignSession{Town: &Town{second: newSecondCampaign()}},
 			in: &InstallResources{NPCFaces: map[int32]data.NPCFace{42: {HasWindow: true, WindowX: x, WindowY: 3}}}},
-			art: fakeTownArt{}, tags: secondEventTags{}}
+			art: fakeTownArt{}, tags: secondEventTags}
 		s.setTownDialogue("", []byte(payload))
 		v := s.view()
 		if !v.Open || v.Page.Text != "One" || v.Page.FaceWindow != ui.NoticeFaceWindow(x, 3) || !v.Page.Portrait {
@@ -228,7 +228,7 @@ func TestTownTalkRowsDriveTextSpeechAndDefaultTown(t *testing.T) {
 	if got, ok := townSpeechTagPath(firstTownTalkProfile.speech, `MAIN\TEXT\INN\NPC\NPC22M30.TXT`, "part=1", 1, EventAudience{}); !ok || got != "speech/inn/npc/npc22m30p1.wav" {
 		t.Errorf("leaf row = %q, %v", got, ok)
 	}
-	audience := EventAudience{tags: secondEventTags{}}
+	audience := EventAudience{tags: secondEventTags}
 	if got, ok := townSpeechTagPath(secondTownTalkProfile.speech, "npc5talk7", "npc=5, part=1", 1, audience); !ok || got != "speech/talk/0005t007p01.wav" {
 		t.Errorf("section row = %q, %v", got, ok)
 	}

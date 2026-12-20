@@ -17,14 +17,23 @@ const (
 	chatKeyUnits
 )
 
-// chatAdapter is one game's chat command adapter: its command table, the rule
-// that admits a command line before the table is searched, its debug letters
-// and the rules the parser defers to. The parser holds no rule of either game.
+// chatAdapter is one game's chat command adapter: its command table, the
+// admission columns a command line passes before the table is searched, its
+// debug letters and the rules the parser defers to. The parser holds no rule
+// of either game.
 type chatAdapter struct {
 	commands []chatCommandRow
-	admit    func(mw *mapWorld, line string) chatAdmission
-	keys     map[byte]chatKey
-	help     []string
+	// participantRule refuses every command on a map declaring more than one
+	// participant (MENU-100).
+	participantRule bool
+	// hostOutsideCampaign tests only the host and latency commands outside
+	// the campaign (R2-ENGINE-296).
+	hostOutsideCampaign bool
+	// unlockGate, when set, is the prefix a locked Player's line may only
+	// unlock with; the unlock runs no command (R2-ENGINE-297).
+	unlockGate string
+	keys       map[byte]chatKey
+	help       []string
 	// echo shows an ordinary line as chat and prints the debug letters'
 	// state lines.
 	echo      bool
@@ -70,7 +79,7 @@ var firstChat = chatAdapter{
 	},
 	keys: map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help: []string{"<Alt-h> Help", "<Alt-q> Safe mode", "<Alt-t> Script tracing", "<Alt-i> Turn statistics", "<Alt-d> Turn tracing", "<Alt-u> Mission units stats"},
-	echo: true, replyTime: 3 * time.Second,
+	echo: true, replyTime: 3 * time.Second, participantRule: true,
 	launchLine: "#Chicken",
 }
 
@@ -105,38 +114,26 @@ var secondChat = chatAdapter{
 		{text: "#victory", effect: chatVictory},
 		{text: "#event ", effect: chatEventMessage},
 	},
+	hostOutsideCampaign: true, unlockGate: secondUnlock,
 	keys:       map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode},
 	replyTime:  5 * time.Second,
 	launchLine: secondUnlock, unlockOnLoad: true,
 }
 
-// The admission rules reach the adapters again through the replies they send,
-// so they are attached once the tables exist.
-func init() {
-	firstChat.admit = firstChatAdmit
-	secondChat.admit = secondChatAdmit
-}
-
-// firstChatAdmit: a map declaring more than one participant refuses every
-// command (MENU-100).
-func firstChatAdmit(mw *mapWorld, _ string) chatAdmission {
-	if mw.mission.state != nil && mw.mission.state.Map != nil && int32(mw.mission.state.Map.Meta.Word70) > 1 {
+// admit is the one admission of a command line, read from the adapter's
+// columns in order: the participant rule, the campaign's command set, the
+// unlock gate.
+func (g *chatAdapter) admit(mw *mapWorld, line string) chatAdmission {
+	if g.participantRule && mw.mission.state != nil && mw.mission.state.Map != nil && int32(mw.mission.state.Map.Meta.Word70) > 1 {
 		return chatEnds
 	}
-	return chatCommands
-}
-
-// secondChatAdmit: outside the campaign only the host and latency commands
-// are tested (R2-ENGINE-296); a locked Player's line can only unlock, and the
-// unlock runs no command (R2-ENGINE-297).
-func secondChatAdmit(mw *mapWorld, line string) chatAdmission {
-	if !mw.cheats.campaign {
+	if g.hostOutsideCampaign && !mw.cheats.campaign {
 		return chatHostCommands
 	}
-	if mw.cheats.privilege[mw.localSlot] > 50 {
+	if g.unlockGate == "" || mw.cheats.privilege[mw.localSlot] > 50 {
 		return chatCommands
 	}
-	if strings.HasPrefix(line, secondUnlock) {
+	if strings.HasPrefix(line, g.unlockGate) {
 		mw.chatUnlock("", 5)
 	}
 	return chatEnds

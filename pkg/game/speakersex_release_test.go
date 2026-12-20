@@ -195,7 +195,7 @@ func speakerSexCensus(t *testing.T, f *FrontEnd, faces map[int32]data.NPCFace, m
 
 // nestedEventTags is the first game's tag rule with the speaker arms testing
 // the whole body, `iam*` literals included: the loss control for the cut.
-type nestedEventTags struct{ firstEventTags }
+type nestedEventTags struct{ eventTagRow }
 
 func (nestedEventTags) accepts(a EventAudience, tag string) bool {
 	for _, arm := range eventArms {

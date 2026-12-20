@@ -39,7 +39,7 @@ func TestSpeechHeroAndMessageAudienceKeepTheirBaseEncoding(t *testing.T) {
 			if bit := ui.HeroOf(r.mage, r.female); bit != r.bit || ui.HeroCells(true, true)[r.cell] != r.bit {
 				t.Fatalf("bit %d, cell %d; want bit %d", bit, r.cell, r.bit)
 			}
-			audience := EventAudience{HeroFemale: r.female, HeroMage: r.mage, tags: secondEventTags{}}
+			audience := EventAudience{HeroFemale: r.female, HeroMage: r.mage, tags: secondEventTags}
 			name, ok := townSpeechTagPath(original.speech, "npc5talk7", "npc=21, part=1", 1, audience)
 			if want := "speech/talk/0021" + r.letter + "007p01.wav"; !ok || name != want {
 				t.Fatalf("speech %q, %v; want %q", name, ok, want)

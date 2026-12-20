@@ -385,13 +385,13 @@ func TestModSpeakerNumberWrapsToTheBottomOfTheBand(t *testing.T) {
 func TestSpeakerNumberTopIsReadWholeByBothGames(t *testing.T) {
 	number := strconv.Itoa(mod.LastModSpeaker)
 	tag := "part=1,npc=" + number
-	if got, named := (firstEventTags{}).speaker(tag); !named || got != mod.LastModSpeaker {
+	if got, named := firstEventTags.speaker(tag); !named || got != mod.LastModSpeaker {
 		t.Fatalf("the first game read %d %v", got, named)
 	}
-	if got, named := (secondEventTags{}).speaker(tag); !named || got != mod.LastModSpeaker {
+	if got, named := secondEventTags.speaker(tag); !named || got != mod.LastModSpeaker {
 		t.Fatalf("the second game read %d %v", got, named)
 	}
-	if got, _ := (secondEventTags{}).speaker("part=1,npc=" + number + "9"); got == mod.LastModSpeaker*10+9 {
+	if got, _ := secondEventTags.speaker("part=1,npc=" + number + "9"); got == mod.LastModSpeaker*10+9 {
 		t.Fatalf("the second game reads six digits; the band could end higher")
 	}
 }

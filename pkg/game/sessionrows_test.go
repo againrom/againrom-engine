@@ -39,7 +39,7 @@ func TestFirstGameSessionTakesTheSessionDeliveryChatAudienceAndMenu(t *testing.T
 	if got := len(mw.view.MessageLines()); got != before {
 		t.Fatalf("session chat posted %d lines, want none", got-before)
 	}
-	if a := mw.eventAudience(1); a.NPCPresent == nil || a.tagRules() != (firstEventTags{}) {
+	if a := mw.eventAudience(1); a.NPCPresent == nil || a.tagRules() != firstEventTags {
 		t.Fatalf("session audience %+v, want the session adapter over the first game's tags", a)
 	}
 	if first, second := filesOf(base.GameROM1).gameMenu.Session, filesOf(base.GameROM2).gameMenu.Session; first == nil || first != second {
@@ -49,7 +49,7 @@ func TestFirstGameSessionTakesTheSessionDeliveryChatAudienceAndMenu(t *testing.T
 	m.buildings.visits = false
 	m.open, m.pendingMessages = true, nil
 	mw.acceptMissionMessages([]int32{7}, messageLatches)
-	if m.messagePolicy() != missionMessagePolicies[0] || len(m.pendingMessages) != 0 || mw.chatGame() != &firstChat {
+	if m.messagePolicy() != latchMessagePolicy || len(m.pendingMessages) != 0 || mw.chatGame() != &firstChat {
 		t.Fatalf("a first-game campaign map kept %v under an open notice or took another row", m.pendingMessages)
 	}
 }

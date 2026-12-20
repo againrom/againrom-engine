@@ -59,7 +59,7 @@ func nonZeroTownScreen() *townScreen {
 	ts.worldMapOf = newSecondCampaign()
 	ts.worldMapAt = &secondMapOpening{from: partyPlace{kind: placeTown, id: 1}}
 	ts.start = func() error { return nil }
-	ts.tags = firstEventTags{}
+	ts.tags = firstEventTags
 	ts.tip = roomTip{of: &secondCampaign{}, room: "inn", text: "old", closed: true, revision: 1, away: true, second: true}
 	ts.talkHost = ts
 	ts.talkWindow.SetVisual(ui.DialogueButtonState{Hover: true, Pressed: true, Inside: true, Disabled: true}, ui.DialogueBackdrop{Clipped: true, Clip: image.Rect(1, 2, 3, 4)})
