@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] On the character generator's first page, moving the pointer over another hero picture with the left button held now lights that picture without changing the name, as in the original.
 - [ROM1] With the original random generator on, the stars in item cells now follow the hall of fame of the profile in use: a missing or empty hall there places them as the original's missing hall does; before, only the installed hall decided.
 - [ROM1] On a first-game multiplayer map, a script message raised while a dialogue is open now waits and shows after it closes, in the order raised, as in the second game; before, it was lost.
 - [ROM1] On a first-game multiplayer map, typed chat follows the second game's session rules: an ordinary line is no longer echoed on the message line and the H, I and U debug letters do nothing.

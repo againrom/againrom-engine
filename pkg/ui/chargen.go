@@ -368,6 +368,19 @@ func (c *Chargen) PreChoice() int {
 	return c.preChoice
 }
 
+// LightPreChoice lights one of male fighter, male mage, female fighter and
+// female mage, in that order, as the pointer moves over it with the left
+// button held (TEXT-074, DIV-1495). It has effect only on the pre-create
+// stage and for 0 <= choice < generatorHeroes; it sets c.preChoice and
+// nothing else: no name is written and the picture is not remembered as
+// the last pressed.
+func (c *Chargen) LightPreChoice(choice int) {
+	if c == nil || c.stage != PreCreateStage || choice < 0 || choice >= generatorHeroes {
+		return
+	}
+	c.preChoice = choice
+}
+
 // SelectPreChoice chooses one of male fighter, male mage, female fighter and
 // female mage, in that order. It has effect only on the pre-create stage.
 //
@@ -380,7 +393,7 @@ func (c *Chargen) SelectPreChoice(choice int) {
 	if c == nil || c.stage != PreCreateStage || choice < 0 || choice >= generatorHeroes {
 		return
 	}
-	c.preChoice = choice
+	c.LightPreChoice(choice)
 	if pre := c.setup.PreCreate; pre != nil && (!pre.LastPress || choice != c.lastPressed) && c.defaultName() && pre.HeroNames[choice] != "" {
 		c.name = pre.HeroNames[choice]
 	}

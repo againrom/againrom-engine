@@ -89,6 +89,62 @@ func TestPreCreateHeroPressWritesOnlyOverADefault(t *testing.T) {
 	}
 }
 
+// TEXT-074 / DIV-1495: moving a held left button onto another hero picture
+// lights that picture only. The name field and the last pressed picture stay
+// as the earlier press left them, so a later press on the lit picture still
+// writes its name.
+func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
+	setup := chargenNamedSetup()
+	setup.Name = "Unnamed"
+	art := &ChargenPresentation{Layout: testGenerator()}
+	for choice := range art.Choices {
+		for state := range art.Choices[choice] {
+			art.Choices[choice][state] = image.NewRGBA(image.Rect(0, 0, 16, 24))
+		}
+	}
+	setup.PreCreate = &ChargenPreCreate{
+		HeroNames: [4]string{"Danath", "Fergard", "Naira", "Reniesta"},
+		Unnamed:   "Unnamed",
+		EnterName: "Danath",
+		LastPress: true,
+		Art:       art,
+	}
+	c := NewChargen(setup)
+	a := newTestApp(t, appRows(1), okLoader(t))
+	if err := a.OpenChargen(c, nil); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1_700_000_000, 0)
+	step := func(id chargenControl, down, pressed, released bool, when time.Time) {
+		t.Helper()
+		p := preControlRect(c, id).Min
+		a.step(appInput{
+			CursorX: p.X, CursorY: p.Y, PrimaryPressed: pressed, PrimaryReleased: released,
+			Viewer: Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: down},
+		}, when)
+	}
+	// A real press on picture A (1) writes its name and remembers it.
+	step(chargenChoice1, true, true, false, now)
+	if c.PreChoice() != 1 || c.NameText() != "Fergard" {
+		t.Fatalf("press on picture A = %q, picture %d; want Fergard, 1", c.NameText(), c.PreChoice())
+	}
+	// A held-button tick over picture B (2) lights B and nothing else.
+	step(chargenChoice2, true, false, false, now.Add(time.Millisecond))
+	if c.PreChoice() != 2 || c.NameText() != "Fergard" {
+		t.Fatalf("held move onto picture B = %q, picture %d; want Fergard, 2", c.NameText(), c.PreChoice())
+	}
+	// The release over B changes nothing either.
+	step(chargenChoice2, false, false, true, now.Add(2*time.Millisecond))
+	if c.PreChoice() != 2 || c.NameText() != "Fergard" {
+		t.Fatalf("release over picture B = %q, picture %d; want Fergard, 2", c.NameText(), c.PreChoice())
+	}
+	// A press on B still writes B's name: B was never stored as pressed.
+	step(chargenChoice2, true, true, false, now.Add(3*time.Millisecond))
+	if c.PreChoice() != 2 || c.NameText() != "Naira" {
+		t.Fatalf("press on picture B = %q, picture %d; want Naira, 2", c.NameText(), c.PreChoice())
+	}
+}
+
 // TEXT-073: Back enters the page again: the first picture is lit and counts
 // as pressed, a default becomes its name, a typed name and the difficulty stay.
 func TestPreCreateBackEntersThePageAgain(t *testing.T) {
