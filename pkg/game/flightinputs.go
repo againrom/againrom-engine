@@ -14,13 +14,20 @@ import (
 )
 
 // flightProfile is a game's record producer profile. registryRows reads the
-// installed registries at load, else the loaded art's rows; drawnClass takes
-// geometry from the class the client draws (spellClientClass).
+// installed registries at load, else the loaded art's rows; classRule is the
+// class whose geometry a map world's actors fly with, which every row names.
 type flightProfile struct {
 	sim.FlightProfile
 	registryRows bool
-	drawnClass   bool
+	classRule    func(*mapWorld) sim.FlightClassRule
 }
+
+// storedFlightClass is flightClassRule, which reads no map world.
+func storedFlightClass(*mapWorld) sim.FlightClassRule { return flightClassRule }
+
+// drawnFlightClassRule takes geometry from the class the client draws
+// (spellClientClass).
+func (mw *mapWorld) drawnFlightClassRule() sim.FlightClassRule { return mw.drawnFlightClass }
 
 func loadFlightInputs(src terrain.EntrySource, spells *data.SpellPresentation, profile flightProfile) (*sim.FlightInputs, error) {
 	if !profile.registryRows {
@@ -40,7 +47,7 @@ func flightInputsWith(src terrain.EntrySource, spells *data.SpellPresentation, p
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	in := buildFlightInputs(spells, profile.FlightProfile, flightClassRule, installedPictureRows(pictures), installedClassRows(classes))
+	in := buildFlightInputs(spells, profile.FlightProfile, profile.classRule(nil), installedPictureRows(pictures), installedClassRows(classes))
 	return &in, nil
 }
 
@@ -129,11 +136,7 @@ func (mw *mapWorld) bindFlightInputs() {
 		return
 	}
 	profile := mw.files().flight
-	rule := flightClassRule
-	if profile.drawnClass {
-		rule = mw.drawnFlightClass
-	}
-	mw.world.SetFlightInputs(buildFlightInputs(mw.spells(), profile.FlightProfile, rule, syntheticPictureRows(mw.spells().Game, mw.projectiles), syntheticClassRows(mw.units)))
+	mw.world.SetFlightInputs(buildFlightInputs(mw.spells(), profile.FlightProfile, profile.classRule(mw), syntheticPictureRows(mw.spells().Game, mw.projectiles), syntheticClassRows(mw.units)))
 }
 
 func (mw *mapWorld) drawnFlightClass(e sim.Entity) int32 { return mw.spellClientClass(e.ID, e.Class) }

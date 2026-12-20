@@ -130,71 +130,30 @@ func modSource(a *Archives, address string) (modID, file string, ok bool) {
 }
 
 // serveInstallFiles checks each install file the mods carry against the
-// install of a and serves it: a picture as it stands, a sound as it stands
-// and a text in the install's own bytes. A file the game cannot use is
-// refused, naming the mod, the file and the reason.
+// install of a and serves it: a file the install holds by the row of its kind
+// (modFileKinds), a file it does not hold by the row of the family of new
+// files its kind and path fall in (modNewFiles). A file the game cannot use
+// is refused, naming the mod, the file and the reason.
 func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error {
-	selector := LanguageSelector(a.Containers)
-	code := InstallTextCode(a.Containers, a.Game().Edition())
+	c := modFileCheck{selector: LanguageSelector(a.Containers), code: InstallTextCode(a.Containers, a.Game().Edition())}
 	for _, file := range files {
 		installed, err := b.installed(file.Address)
-		if errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FileText && isCampaignTextLeaf(file.Address) {
-			err = nil
-		}
-		if _, _, strip := terrain.ModGroupStrip(mod.FoldAddress(file.Address)); errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FilePicture && strip {
-			// A strip of a tile group past the install's is new: it is held
-			// to the loader's strip rule, not to an installed picture.
-			if _, serr := terrain.ReadStrip(file.Bytes); serr != nil {
-				return file.Errorf("the terrain strip %s is not one the tile loader reads (an 8-bit BMP with its own colour table, %d px wide, 1 to %d cells of %d px): %v",
-					file.Address, terrain.CellSize, terrain.MaxStripFrames, terrain.CellSize, serr)
+		c.installed = installed
+		var check func(modFileCheck, mod.InstallFile) ([]byte, error)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			i := slices.IndexFunc(modNewFiles, func(r modNewFileRow) bool { return r.kind == file.Kind && r.admits(file.Address) })
+			if i >= 0 {
+				check = modNewFiles[i].check
+				break
 			}
-			if err := b.serveBytes(file.Mod, file.File, file.Address, file.Bytes); err != nil {
-				return err
-			}
-			continue
-		}
-		if errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FileSound && mod.IsVoiceFile(file.Address) {
-			// A new sound of the voice folder is read only as a page's
-			// voice; checkDialogueVoices holds it to the sound check there.
-			if err := b.serveBytes(file.Mod, file.File, file.Address, file.Bytes); err != nil {
-				return err
-			}
-			continue
-		}
-		if errors.Is(err, fs.ErrNotExist) {
 			return file.Errorf("the install holds no file %s; a mod shadows a file the archives %s hold, and may add a numbered mission page, offer dialogue or terrain strip of a group it adds (%s), or a dialogue voice under %s", file.Address, strings.Join(shadowedArchives(), ", "), terrain.GroupStripPath(mod.FirstModTerrainGroup, 0), mod.VoiceFolder)
-		}
-		if err != nil {
+		case err != nil:
 			return file.Errorf("the install's file %s: %v", file.Address, err)
-		}
-		body := file.Bytes
-		switch file.Kind {
-		case mod.FilePicture:
-			err = checkModPicture(installed, body)
-		case mod.FileSound:
-			err = modSoundError(body)
-		case mod.FileText:
-			if r, dropped := ModTextDropped(body, selector); dropped {
-				err = fmt.Errorf("the install's alphabet has no %q (%U)", r, r)
-			}
-			body = code.modTextFile(body, selector)
-		case mod.FileRegistry:
-			switch mod.FoldAddress(file.Address) {
-			case terrainCostsAddress:
-				if _, rerr := data.OriginalMapRegistry(file.Bytes); rerr != nil {
-					err = fmt.Errorf("the game cannot read this registry: %v", rerr)
-				}
-			case mod.FoldAddress(ScenarioRegistry), mod.FoldAddress(globalMapRegistry), mod.FoldAddress(NPCRegistry):
-				if _, rerr := reg.Parse(file.Bytes); rerr != nil {
-					err = fmt.Errorf("the game cannot read this registry: %v", rerr)
-				}
-			default:
-				err = fmt.Errorf("the game reads the map registry at %s and the campaign registries at %s, %s and %s only",
-					terrainCostsAddress, ScenarioRegistry, globalMapRegistry, NPCRegistry)
-			}
 		default:
-			err = fmt.Errorf("the game takes no install file of kind %q", file.Kind)
+			check = modFileKindCheck(file.Kind)
 		}
+		body, err := check(c, file)
 		if err != nil {
 			return file.Errorf("%v", err)
 		}
@@ -203,6 +162,115 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 		}
 	}
 	return nil
+}
+
+// modFileCheck is what a mod's install file is checked against: the
+// install's text selector and code, and the install's own file of the same
+// path.
+type modFileCheck struct {
+	selector  int
+	code      TextCode
+	installed []byte
+}
+
+// modFileKindRow is the check an install file of kind meets before it
+// shadows the install's: the bytes it serves, or why the game cannot use it.
+type modFileKindRow struct {
+	kind  mod.FileKind
+	check func(modFileCheck, mod.InstallFile) ([]byte, error)
+}
+
+// modFileKinds are the kinds of install file a mod may shadow.
+var modFileKinds = []modFileKindRow{
+	{kind: mod.FilePicture, check: func(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+		return f.Bytes, checkModPicture(c.installed, f.Bytes)
+	}},
+	{kind: mod.FileSound, check: func(_ modFileCheck, f mod.InstallFile) ([]byte, error) { return f.Bytes, modSoundError(f.Bytes) }},
+	{kind: mod.FileText, check: modTextCheck},
+	{kind: mod.FileRegistry, check: modRegistryCheck},
+}
+
+// modFileKindCheck is the check of kind's row; a kind with no row is refused.
+func modFileKindCheck(kind mod.FileKind) func(modFileCheck, mod.InstallFile) ([]byte, error) {
+	if i := slices.IndexFunc(modFileKinds, func(r modFileKindRow) bool { return r.kind == kind }); i >= 0 {
+		return modFileKinds[i].check
+	}
+	return func(modFileCheck, mod.InstallFile) ([]byte, error) {
+		return nil, fmt.Errorf("the game takes no install file of kind %q", kind)
+	}
+}
+
+// modNewFileRow is a family of install paths a mod may add a file at that
+// the install does not hold: the kind and paths it admits, and the check the
+// new file meets.
+type modNewFileRow struct {
+	kind   mod.FileKind
+	admits func(address string) bool
+	check  func(modFileCheck, mod.InstallFile) ([]byte, error)
+}
+
+// modNewFiles are the families of new install files. A campaign text leaf
+// is a text like any other. A strip of a tile group past the install's is
+// held to the loader's strip rule, not to an installed picture. A new sound
+// of the voice folder is read only as a page's voice; checkDialogueVoices
+// holds it to the sound check there.
+var modNewFiles = []modNewFileRow{
+	{kind: mod.FileText, admits: isCampaignTextLeaf, check: modTextCheck},
+	{kind: mod.FilePicture, admits: func(address string) bool {
+		_, _, strip := terrain.ModGroupStrip(mod.FoldAddress(address))
+		return strip
+	}, check: modStripCheck},
+	{kind: mod.FileSound, admits: mod.IsVoiceFile, check: func(_ modFileCheck, f mod.InstallFile) ([]byte, error) { return f.Bytes, nil }},
+}
+
+// modTextCheck serves a text in the install's own bytes, refusing a rune
+// the install's alphabet lacks.
+func modTextCheck(c modFileCheck, f mod.InstallFile) ([]byte, error) {
+	var err error
+	if r, dropped := ModTextDropped(f.Bytes, c.selector); dropped {
+		err = fmt.Errorf("the install's alphabet has no %q (%U)", r, r)
+	}
+	return c.code.modTextFile(f.Bytes, c.selector), err
+}
+
+// modStripCheck holds a new terrain strip to the tile loader's strip rule.
+func modStripCheck(_ modFileCheck, f mod.InstallFile) ([]byte, error) {
+	if _, err := terrain.ReadStrip(f.Bytes); err != nil {
+		return nil, fmt.Errorf("the terrain strip %s is not one the tile loader reads (an 8-bit BMP with its own colour table, %d px wide, 1 to %d cells of %d px): %v",
+			f.Address, terrain.CellSize, terrain.MaxStripFrames, terrain.CellSize, err)
+	}
+	return f.Bytes, nil
+}
+
+// modRegistryRow is a registry a mod may replace: its folded install path
+// and the read the game gives it.
+type modRegistryRow struct {
+	folded string
+	read   func([]byte) error
+}
+
+// modRegistries are the map registry and the campaign registries.
+var modRegistries = []modRegistryRow{
+	{folded: terrainCostsAddress, read: func(b []byte) error { _, err := data.OriginalMapRegistry(b); return err }},
+	{folded: mod.FoldAddress(ScenarioRegistry), read: parseModRegistry},
+	{folded: mod.FoldAddress(globalMapRegistry), read: parseModRegistry},
+	{folded: mod.FoldAddress(NPCRegistry), read: parseModRegistry},
+}
+
+func parseModRegistry(b []byte) error { _, err := reg.Parse(b); return err }
+
+// modRegistryCheck serves a registry the game can read at its path.
+func modRegistryCheck(_ modFileCheck, f mod.InstallFile) ([]byte, error) {
+	folded := mod.FoldAddress(f.Address)
+	i := slices.IndexFunc(modRegistries, func(r modRegistryRow) bool { return r.folded == folded })
+	if i < 0 {
+		return nil, fmt.Errorf("the game reads the map registry at %s and the campaign registries at %s, %s and %s only",
+			terrainCostsAddress, ScenarioRegistry, globalMapRegistry, NPCRegistry)
+	}
+	if err := modRegistries[i].read(f.Bytes); err != nil {
+		return nil, fmt.Errorf("the game cannot read this registry: %v", err)
+	}
+	return f.Bytes, nil
 }
 
 // modSoundError is the one sound check of a mod's sound: nil when the sound

@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"hash/fnv"
+	"reflect"
 	"testing"
 
 	"againrom/pkg/base"
@@ -38,10 +39,10 @@ var flightWitnessDigests = map[string]string{
 // releases its shot, and not the first game's.
 func TestFlightProfilesAreGameData(t *testing.T) {
 	if got, want := secondGameFiles.flight, (flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient,
-		StartFromMovedCaster: true, ShotsNeedArt: true}, drawnClass: true}); got != want {
+		StartFromMovedCaster: true, ShotsNeedArt: true}, classRule: (*mapWorld).drawnFlightClassRule}); !sameFlightProfile(got, want) {
 		t.Fatalf("second game's flight profile %+v, want %+v", got, want)
 	}
-	if got, want := firstGameFiles.flight, (flightProfile{registryRows: true}); got != want {
+	if got, want := firstGameFiles.flight, (flightProfile{registryRows: true, classRule: storedFlightClass}); !sameFlightProfile(got, want) {
 		t.Fatalf("first game's flight profile %+v, want %+v", got, want)
 	}
 	for _, second := range []bool{false, true} {
@@ -76,6 +77,12 @@ func TestFlightProfilesAreGameData(t *testing.T) {
 }
 
 var flightWitnessFamilies = []string{"shot", "book", "staff", "staged", "fire-ball", "client-lightning", "client-chain", "teleport-moved"}
+
+// sameFlightProfile compares two profiles, their class rules by function.
+func sameFlightProfile(a, b flightProfile) bool {
+	return a.FlightProfile == b.FlightProfile && a.registryRows == b.registryRows &&
+		reflect.ValueOf(a.classRule).Pointer() == reflect.ValueOf(b.classRule).Pointer()
+}
 
 func TestFlightRecordsMatchTheirPinnedRuns(t *testing.T) {
 	for _, game := range []string{"first", "second"} {

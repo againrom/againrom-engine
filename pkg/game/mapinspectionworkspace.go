@@ -536,7 +536,28 @@ func workspaceScopeRows() []workspaceScope {
 		r.rows = &p
 		return r
 	}
+	// A page of the open map shows no field and takes no write with no map
+	// open, and reads and writes once the workspace is ready.
+	mapPage := func(scope string, fields func(*edits) []ui.InspectionField, set func(*edits, string, string) (*ui.InspectionDocument, error)) workspaceScope {
+		return page(scope, func(s *edits) []ui.InspectionField {
+			if s.model == nil || s.prepareWorkspace() != nil {
+				return nil
+			}
+			return fields(s)
+		}, func(s *edits, key, value string) (*ui.InspectionDocument, error) {
+			if s.model == nil {
+				return nil, wordErr("editor.mod.nomap")
+			}
+			if err := s.prepareWorkspace(); err != nil {
+				return nil, err
+			}
+			return set(s, key, value)
+		})
+	}
 	return []workspaceScope{
+		mapPage("metadata", (*edits).metadataFields, (*edits).setMapMetadata),
+		mapPage("pages", (*edits).pageFields, (*edits).setPageField),
+		page("package", (*edits).packageFields, (*edits).setPackageField),
 		{"campaign.", (*edits).campaignFields, (*edits).setCampaignField, nil, nil},
 		page("handout", (*edits).handoutFields, (*edits).setHandoutField),
 		page(ui.GraphAddScope, (*edits).addMapFields, (*edits).setAddMapField),
@@ -581,67 +602,71 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 	if r, ok := pageScope(scope); ok {
 		return r.fields(s, scope)
 	}
-	if s.model == nil && scope != "package" {
-		return nil
-	}
-	if err := s.prepareWorkspace(); err != nil {
-		return nil
-	}
-	switch scope {
-	case "metadata":
-		m, err := s.model.Map()
-		if err != nil {
-			return nil
-		}
-		name, desc := s.metaTexts()
-		out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), s.MapFacts().Description)}
-		if !alm.HasMetaWords(s.model.Format()) {
-			return out
-		}
-		for _, row := range []struct {
-			key   string
-			value uint32
-		}{{"angle", math.Float32bits(m.Angle)}, {"0c", m.Meta.Word0C}, {"10", m.Meta.Word10}, {"14", m.Meta.Word14}, {"18", m.Meta.Bitmask}, {ui.ModeFieldKey, m.Meta.Word70}, {"74", m.Meta.Word74}} {
-			if row.key == ui.ModeFieldKey {
-				out = append(out, s.inspector.modeField(row.value))
-				continue
-			}
-			out = append(out, ui.InspectionField{Key: row.key, Label: "Raw " + row.key + " bits (effect unknown)", Value: int64(row.value)})
-		}
-		return out
-	case "pages":
-		return s.pageFields()
-	case "package":
-		if s.inspector.mod == nil {
-			return s.startScreenFields()
-		}
-		p := s.workspace.Package
-		dir := s.inspector.mod.dir
-		out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title)}
-		out = append(out, s.manifestFields()...)
-		if m := s.workspace.Project; m != nil {
-			field := ui.InspectionField{Key: "source", Label: "Source mission / Up, Down"}
-			for n, entry := range m.Missions {
-				name := entry.RowID()
-				if entry.Title != "" {
-					name = entry.Title + " (" + entry.RowID() + ")"
-				}
-				if entry.Off {
-					name = s.inspector.word("editor.mod.disabled")
-				}
-				if entry.Kind == mod.MissionReplace {
-					name += " / " + s.inspector.word("editor.mod.replace")
-				}
-				field.Choices = append(field.Choices, s.inspector.textChoice(int64(n+1), fmt.Sprintf("%s: %d", name, entry.Number)))
-				if n == m.Selected {
-					field.Value = int64(n + 1)
-				}
-			}
-			out = append(out, field)
-		}
-		return s.modFields(out)
+	if s.model != nil {
+		// A scope no row takes readies the workspace as a page's read does.
+		_ = s.prepareWorkspace()
 	}
 	return nil
+}
+
+// metadataFields are the open map's name, description and meta words.
+func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
+	m, err := s.model.Map()
+	if err != nil {
+		return nil
+	}
+	name, desc := s.metaTexts()
+	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), s.MapFacts().Description)}
+	if !alm.HasMetaWords(s.model.Format()) {
+		return out
+	}
+	for _, row := range []struct {
+		key   string
+		value uint32
+	}{{"angle", math.Float32bits(m.Angle)}, {"0c", m.Meta.Word0C}, {"10", m.Meta.Word10}, {"14", m.Meta.Word14}, {"18", m.Meta.Bitmask}, {ui.ModeFieldKey, m.Meta.Word70}, {"74", m.Meta.Word74}} {
+		if row.key == ui.ModeFieldKey {
+			out = append(out, s.inspector.modeField(row.value))
+			continue
+		}
+		out = append(out, ui.InspectionField{Key: row.key, Label: "Raw " + row.key + " bits (effect unknown)", Value: int64(row.value)})
+	}
+	return out
+}
+
+// packageFields are the mod's package fields, or the start screen's with no
+// mod open.
+func (s *mapInspectionEdits) packageFields() []ui.InspectionField {
+	if s.prepareWorkspace() != nil {
+		return nil
+	}
+	if s.inspector.mod == nil {
+		return s.startScreenFields()
+	}
+	p := s.workspace.Package
+	dir := s.inspector.mod.dir
+	out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title)}
+	out = append(out, s.manifestFields()...)
+	if m := s.workspace.Project; m != nil {
+		field := ui.InspectionField{Key: "source", Label: "Source mission / Up, Down"}
+		for n, entry := range m.Missions {
+			name := entry.RowID()
+			if entry.Title != "" {
+				name = entry.Title + " (" + entry.RowID() + ")"
+			}
+			if entry.Off {
+				name = s.inspector.word("editor.mod.disabled")
+			}
+			if entry.Kind == mod.MissionReplace {
+				name += " / " + s.inspector.word("editor.mod.replace")
+			}
+			field.Choices = append(field.Choices, s.inspector.textChoice(int64(n+1), fmt.Sprintf("%s: %d", name, entry.Number)))
+			if n == m.Selected {
+				field.Value = int64(n + 1)
+			}
+		}
+		out = append(out, field)
+	}
+	return s.modFields(out)
 }
 
 // opensMod reports whether a W field change opens, unpacks or closes a mod
@@ -665,8 +690,20 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	if r, ok := pageScope(scope); ok {
 		return r.set(s, scope, key, value)
 	}
-	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != secondGamePickKey && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
-		if scope != "package" || !opensMod(scope, key, value) {
+	if s.model == nil {
+		return nil, wordErr("editor.mod.nomap")
+	}
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("unknown workspace %q", scope)
+}
+
+// setPackageField writes a package field, or opens, unpacks or closes a mod
+// with no map open.
+func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionDocument, error) {
+	if s.model == nil && (!isManifestField(key) && !campaignFieldKey(key) && key != secondGamePickKey && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
+		if !opensMod("package", key, value) {
 			return nil, wordErr("editor.mod.nomap")
 		}
 		if strings.TrimSpace(value) == "" {
@@ -676,15 +713,6 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	}
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
-	}
-	if scope == "metadata" {
-		return s.setMapMetadata(key, value)
-	}
-	if scope == "pages" {
-		return s.setPageField(key, value)
-	}
-	if scope != "package" {
-		return nil, fmt.Errorf("unknown workspace %q", scope)
 	}
 	if key == "folder" {
 		return s.openOrCreateWorkspace(strings.TrimSpace(value))
