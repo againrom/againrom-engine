@@ -175,11 +175,11 @@ func TestReplyLightChangesThePictureAndRowsDoNotOverlap(t *testing.T) {
 	if reflect.DeepEqual(before, lit.Pix) {
 		t.Error("lighting reply 1 left the picture unchanged")
 	}
-	if p := layoutNoticeBox(v.noticeLayout(), v.font).Pushes; p[0].sunk() || !p[0].Hover || p[1].sunk() || p[1].Hover {
+	if p := layoutDialog(v.noticeLayout(), v.font).Pushes; p[0].sunk() || !p[0].Hover || p[1].sunk() || p[1].Hover {
 		t.Error("the lit row is not hover-inked and raised, or another row is lit or sunk")
 	}
 	v.SetDialogueReplyHeld(1)
-	if p := layoutNoticeBox(v.noticeLayout(), v.font).Pushes; !p[0].sunk() || p[1].sunk() {
+	if p := layoutDialog(v.noticeLayout(), v.font).Pushes; !p[0].sunk() || p[1].sunk() {
 		t.Error("the held row is not sunk, or another row is")
 	}
 }
@@ -189,7 +189,7 @@ func TestReplyLightChangesThePictureAndRowsDoNotOverlap(t *testing.T) {
 func TestReplyRowSinksOnlyWhileAPressIsHeld(t *testing.T) {
 	a, seam := replyApp(t, replyTexts(3))
 	sunk := func() bool {
-		return layoutNoticeBox(seam.v.noticeLayout(), seam.v.font).Pushes[1].sunk()
+		return layoutDialog(seam.v.noticeLayout(), seam.v.font).Pushes[1].sunk()
 	}
 	at, other := rowCentre(seam.v, 2), rowCentre(seam.v, 1)
 	step := func(action string, p image.Point) {

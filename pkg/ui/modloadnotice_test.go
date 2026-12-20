@@ -93,7 +93,7 @@ func TestAQuickLoadUnderChangedModsNamesWhatWent(t *testing.T) {
 		t.Fatalf("window %v on %v: %q %q, message %q", open, a.Screen(), got.Title, got.Rows, a.flow.msg)
 	}
 	pix := loadScrollTestFrame(t, a)
-	l := newNoticeWindowLayout(a.flow.menuFont, loadPanel, 1)
+	l := layoutDialog(Dialog{Panel: loadPanel}, a.flow.menuFont)
 	lines := a.flow.loadUI.mismatch.noticeLines(a.flow.menuFont, l, a.modMismatchDisplay)
 	if len(lines) < len(changedModsRows) || len(lines) > l.List.Rows {
 		t.Fatalf("%d lines in a well of %d", len(lines), l.List.Rows)

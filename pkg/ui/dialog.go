@@ -14,8 +14,8 @@ import (
 // notice window over Panel); the frame is art or colours by value, a dialog's
 // parts are data the painter reads the same way for every value. The notice
 // windows, the gold editor, the game menu, the save page's frames and
-// buttons, the authored notices, the help panel and town talk are values of
-// it. The map editor's windows are not: they are popupSpec trees.
+// buttons, the authored notices, the help panel, town talk, the cutscene
+// library and the mod screens are values of it. The map editor's windows are not: they are popupSpec trees.
 type Dialog struct {
 	// Title heads a notice window; Top is its first shown line.
 	Title string
@@ -30,11 +30,13 @@ type Dialog struct {
 	Frame  *DialogFrame
 	Frames []dialogFrame
 	// Lines, Pushes and Edit are parts stated as data; Bar is a scroll bar
-	// drawn over the frames argument (or BarFrames from a notice).
+	// drawn over the frames argument (or BarFrames from a notice), and
+	// Picker the shared list with its bar over the same frames.
 	Lines  []dialogLine
 	Pushes []pushButton
 	Edit   *dialogEdit
 	Bar    *vScrollBar
+	Picker *dialogPicker
 
 	// A notice window's words and answer shape. Runs are its rows, each a
 	// run of plain and alert ink; the zero ShapeSize lays out a list window
@@ -163,8 +165,8 @@ type dialogLayout struct {
 	// after clamping.
 	List       listBox
 	TopClamped int
-	// Frames, Lines, Pushes, Edit, Bar and BarFrames are the painted parts;
-	// BarLive makes the bar answer the pointer as a list window's does.
+	// Frames, Lines, Pushes, Edit, Bar, BarFrames and Picker are the painted
+	// parts; BarLive makes the bar answer the pointer as a list window's does.
 	Frames    []dialogFrame
 	Lines     []dialogLine
 	Pushes    []pushButton
@@ -172,6 +174,7 @@ type dialogLayout struct {
 	Bar       *vScrollBar
 	BarFrames []*image.RGBA
 	BarLive   bool
+	Picker    *dialogPicker
 	// Wells and Bars are the empty lists beside a list window's first.
 	Wells []editField
 	Bars  []vScrollBar
@@ -201,6 +204,14 @@ type dialogLine struct {
 type dialogFrame struct {
 	Spec frameSpec
 	Body bool
+}
+
+// dialogPicker is a dialog's shared list: its box, the list over its rows
+// and each row's text, painted by drawListBox with the pointer.
+type dialogPicker struct {
+	Box  listBox
+	List *Picker
+	Text listRowText
 }
 
 // dialogEdit is a dialog's edit field: the field's look and the line drawn in
@@ -245,8 +256,8 @@ func drawDialogLines(dst *image.RGBA, f *text.Font, lines []dialogLine) {
 }
 
 // drawDialogParts paints a given dialog's parts over its frames: the edit
-// field, the buttons, the scroll bar, the lines and the answers, each read
-// the same way for every value. The rows form has none of them.
+// field, the wells, the list, the buttons, the scroll bar, the lines and the
+// answers, each read the same way for every value.
 func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dialog, l dialogLayout, pointer image.Point, pointerOK bool) {
 	if l.Edit != nil {
 		var label func(image.Point)
@@ -264,6 +275,9 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	}
 	for _, b := range l.Bars {
 		drawVScrollBar(dst, frames, b)
+	}
+	if p := l.Picker; p != nil {
+		drawListBox(dst, f, frames, p.Box, p.List, p.Text, pointer, pointerOK)
 	}
 	for _, b := range l.Pushes {
 		drawPushButton(dst, f, b)
@@ -355,14 +369,155 @@ func paintDialog(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dialog, 
 	drawDialogParts(dst, f, frames, s, l, pointer, pointerOK)
 }
 
-// layoutDialog is the one dialog layout: a notice box, authored in the design
-// space and composed at the picture's origin, or a notice window over its
-// Panel.
+// layoutDialog is the one dialog layout. It stands the window (window), then
+// runs every placement step in one order, each placing its part only where
+// the value names it: the frame, the answers, the text box, the list, the
+// title, the buttons and reply rows, the list's rows, heads, hint and bar,
+// the text lines and the body text with its bar.
 func layoutDialog(s Dialog, f *text.Font) dialogLayout {
-	if !s.Panel.Empty() {
-		return layoutNoticeWindow(s, f)
+	b := s.window()
+	l := dialogLayout{Rect: b, Body: b, Frames: s.Frames, Lines: s.Lines, Bar: s.Bar, Picker: s.Picker, Portrait: s.Portrait,
+		LinePitch: s.LinePitch, Answers: s.answerRects(b)}
+	if l.Frames == nil {
+		l.Frames = []dialogFrame{s.windowFrame(b)}
 	}
-	return layoutNoticeBox(s, f)
+	if s.Edit != nil {
+		e := *s.Edit
+		e.Field.Rect = e.Field.Rect.Add(b.Min)
+		l.Edit = &e
+	}
+	if s.TextWidth > 0 {
+		x, bottom := b.Min.X+(b.Dx()-s.TextWidth)/2, b.Max.Y
+		if len(l.Answers) > 0 {
+			bottom = l.Answers[0].Min.Y
+		}
+		l.Text = image.Rect(x, b.Min.Y+s.TextTop, x+s.TextWidth, bottom)
+	}
+	var others []listBox
+	var heads []image.Point
+	if s.listed() {
+		placeDialogList(&l, s, f)
+		others, heads = splitNoticeLists(&l, len(s.Heads))
+	}
+	if top, ok := s.titleTop(); ok {
+		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+top, b.Max.X-8, b.Min.Y+top+24)
+	}
+	placeDialogButtons(&l, s)
+	if f == nil {
+		return l
+	}
+	display := dialogDisplayOf(s)
+	if !l.HeadingBox.Empty() {
+		l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, display(s.Title), l.HeadingBox), s.TitleInk))
+	}
+	if s.listed() {
+		placeDialogListRows(&l, s, f, others, heads)
+	}
+	if !l.Text.Empty() {
+		placeDialogTextLines(&l, s, f)
+	}
+	if !s.Text.Empty() {
+		layoutNoticeBody(&l, s, f, s.styleRow())
+	}
+	return l
+}
+
+// window is the dialog's window: a box is a window whose panel is the box at
+// the design origin, as large as the box; a window of ShapeSize, or Window,
+// stands centred on Panel; a list window of neither is Panel less
+// noticeWindowInset.
+func (s Dialog) window() image.Rectangle {
+	panel, size := s.Panel, cmp.Or(s.ShapeSize, s.Window)
+	if panel.Empty() {
+		panel, size = image.Rectangle{Max: s.Box.Size()}, s.Box.Size()
+	}
+	if size == (image.Point{}) {
+		return panel.Inset(noticeWindowInset)
+	}
+	at := panel.Min.Add(panel.Size().Sub(size).Div(2))
+	return image.Rectangle{Min: at, Max: at.Add(size)}
+}
+
+// listed reports a list window: a window over Panel with no ShapeSize.
+func (s Dialog) listed() bool { return !s.Panel.Empty() && s.ShapeSize == (image.Point{}) }
+
+// answerRects places the answers in window b: AnswerSize, AnswerGap apart
+// and AnswerBottom above its bottom, or noticeOK-sized, a window margin apart
+// and 12 above it when AnswerSize is unset. A list window keeps its first
+// answer's place with no answers, as its list and hint end above it.
+func (s Dialog) answerRects(b image.Rectangle) []image.Rectangle {
+	n := len(s.Answers)
+	if s.listed() {
+		n = max(n, 1)
+	}
+	if n == 0 {
+		return nil
+	}
+	if s.AnswerSize == (image.Point{}) {
+		return noticeAnswers(b, image.Pt(noticeOKWidth, noticeOKHeight), noticeWindowMargin, 12, n)
+	}
+	return noticeAnswers(b, s.AnswerSize, s.AnswerGap, s.AnswerBottom, n)
+}
+
+// titleTop is the title box's offset below the window's top, when the value
+// has a title or is a list window: TitleTop when set, else 52 above ListTop
+// when that is set (the title's line 40 pixels above the first list row),
+// else 10.
+func (s Dialog) titleTop() (int, bool) {
+	if s.Title == "" && !s.listed() {
+		return 0, false
+	}
+	switch {
+	case s.TitleTop != 0:
+		return s.TitleTop, true
+	case s.ListTop != 0:
+		return s.ListTop - 52, true
+	}
+	return 10, true
+}
+
+// windowFrame is the frame of a dialog with no given frames over window b:
+// b less the style's shadow band; the art's body with the backdrop's pixel
+// format when the style's shadows fall on the scene; the value's Fill and
+// Border when the art is not whole and they are set; the bare window
+// otherwise.
+func (s Dialog) windowFrame(b image.Rectangle) dialogFrame {
+	inset := s.shadowBand()
+	body := image.Rect(b.Min.X, b.Min.Y, b.Max.X-inset, b.Max.Y-inset)
+	if !s.Frame.valid() && (s.Fill != color.RGBA{} || s.Border != color.RGBA{}) {
+		return dialogFrame{Spec: panelFrame(body, s.Fill, s.Border)}
+	}
+	spec := windowFrame(body, s.Frame)
+	if !s.Frame.valid() || !s.shadowsOnScene() {
+		return dialogFrame{Spec: spec}
+	}
+	spec.Policy = s.DialogueBackdrop
+	spec.Policy.FrameClipped = false
+	return dialogFrame{Spec: spec, Body: true}
+}
+
+// placeDialogList places a list window's list and hint between its title
+// and its first answer: ListTop (40 unless set) below the window's top,
+// ListMargin (a window margin unless set) in from its sides, ListRows rows
+// when set (with heads, one more and a row higher, the heads' row), else as
+// many as fit above the hint.
+func placeDialogList(l *dialogLayout, s Dialog, f *text.Font) {
+	b, answer := l.Rect, l.Answers[0]
+	m := cmp.Or(s.ListMargin, noticeWindowMargin)
+	top, rows := b.Min.Y+cmp.Or(s.ListTop, 40), s.ListRows
+	pitch := newListBox(image.Rect(0, 0, 1, 0), 1, f).Pitch
+	switch {
+	case rows > 0 && len(s.Heads) > 0:
+		top, rows = top-pitch, rows+1
+	case rows == 0:
+		hintHeight := noticeHintLines * (listFallbackPitch - listPitchExtra + 1)
+		if f != nil && f.Height() > 0 {
+			hintHeight = noticeHintLines * (f.Height() + 1)
+		}
+		rows = max((answer.Min.Y-8-hintHeight-8-listBottomExtra-top)/pitch, 1)
+	}
+	l.List = newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize, top), rows, f)
+	l.Hint = image.Rect(b.Min.X+m, l.List.Rect.Max.Y+8, b.Max.X-m, answer.Min.Y-4)
 }
 
 // noticeStyleRow is what a notice style sets for the layout and the painter,
@@ -415,20 +570,11 @@ func (s Dialog) styleRow() noticeStyleRow {
 	return noticeStyles[NoticeStylePlain]
 }
 
-// layoutNoticeBox lays out a Box description: its children are relative to
-// the box's origin, so the picture's top-left corner is that origin. Frames
-// given are used as they are; otherwise the frame is the art when it is
-// valid and the value's colours when it is not. Button, SecondaryButton,
-// Portrait, Text and Scrollbar become parts when they have area.
-func layoutNoticeBox(s Dialog, f *text.Font) dialogLayout {
-	size := s.Box.Size()
-	row := s.styleRow()
-	l := dialogLayout{Rect: image.Rectangle{Max: size}, Frames: s.Frames, Lines: s.Lines,
-		Edit: s.Edit, Bar: s.Bar, Portrait: s.Portrait}
-	if l.Frames == nil {
-		l.Frames = []dialogFrame{noticeBoxFrame(s, row, size)}
-	}
-	state := s.ButtonState
+// placeDialogButtons places the box's buttons as pushes in the style's ramp:
+// Button, SecondaryButton when the style draws it, then the reply rows, then
+// the given pushes.
+func placeDialogButtons(l *dialogLayout, s Dialog) {
+	row, state := s.styleRow(), s.ButtonState
 	if !s.Button.Empty() {
 		l.Pushes = append(l.Pushes, pushButton{Rect: s.Button, Label: s.ButtonLabel, Ramp: row.ramp, Hover: state.Hover,
 			Pressed: state.Pressed, Inside: state.Inside, Disabled: state.Disabled, Policy: s.DialogueBackdrop})
@@ -448,29 +594,6 @@ func layoutNoticeBox(s Dialog, f *text.Font) dialogLayout {
 			Hover: lit, Pressed: s.ReplyHeld == i+1 && !off, Inside: lit, Disabled: off, Policy: s.DialogueBackdrop})
 	}
 	l.Pushes = append(l.Pushes, s.Pushes...)
-	if f != nil && !s.Text.Empty() {
-		layoutNoticeBody(&l, s, f, row)
-	}
-	return l
-}
-
-// noticeBoxFrame is the frame of a notice with no given frames: the box less
-// the style's shadow band, the art's body with the backdrop's pixel format
-// when the style's shadows fall on the scene, and the value's colours when
-// the art is not whole.
-func noticeBoxFrame(s Dialog, row noticeStyleRow, size image.Point) dialogFrame {
-	inset := s.shadowBand()
-	body := image.Rect(0, 0, size.X-inset, size.Y-inset)
-	if !s.Frame.valid() {
-		return dialogFrame{Spec: panelFrame(body, s.Fill, s.Border)}
-	}
-	spec := windowFrame(body, s.Frame)
-	if !s.shadowsOnScene() {
-		return dialogFrame{Spec: spec}
-	}
-	spec.Policy = s.DialogueBackdrop
-	spec.Policy.FrameClipped = false
-	return dialogFrame{Spec: spec, Body: true}
 }
 
 // layoutNoticeBody lays out the body text and the scroll bar beside it: the
@@ -515,26 +638,14 @@ func layoutNoticeBody(l *dialogLayout, s Dialog, f *text.Font, row noticeStyleRo
 	}
 }
 
-// layoutNoticeWindow lays out a notice window over Panel, the page under it:
-// the zero shape a list window (the panel less noticeWindowInset), a ShapeSize
-// a text window of that size centred on the panel, its lines wrapped to
-// TextWidth and each centred one every LinePitch pixels.
-func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
-	if s.ShapeSize != (image.Point{}) {
-		return layoutNoticeText(s, f)
-	}
-	l := newNoticeWindowLayout(f, s.Panel, len(s.Answers))
-	shapeNoticeWindow(&l, s, f)
-	others, heads := splitNoticeLists(&l, len(s.Heads))
-	l.Frames = []dialogFrame{{Spec: windowFrame(l.Body, s.Frame)}}
-	if f == nil {
-		return l
-	}
+// placeDialogListRows fills a list window: the heads, the empty lists'
+// wells and bars (or a frame per row when ListRows is set), the rows of
+// Runs from Top and of Lists, the hint, the list's well and its live bar.
+func placeDialogListRows(l *dialogLayout, s Dialog, f *text.Font, others []listBox, heads []image.Point) {
 	display := dialogDisplayOf(s)
-	lines := noticeWindowLines(s, f, l)
+	lines := noticeWindowLines(s, f, *l)
 	top := min(max(s.Top, 0), noticeMaxTop(len(lines), l.List.Rows))
 	l.TopClamped = top
-	l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, display(s.Title), l.HeadingBox), s.TitleInk))
 	for i, at := range heads {
 		head := dialogLine{Runs: []inkRun{{Text: display(s.Heads[i])}}, At: at, Ink: townShellText}
 		if i < len(s.HeadInks) {
@@ -584,37 +695,15 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 	if s.ListRows == 0 {
 		l.Edit = &dialogEdit{Field: listWell(l.List)}
 	}
-	bar := noticeBar(l, top, len(lines))
+	bar := noticeBar(*l, top, len(lines))
 	l.Bar, l.BarLive = &bar, true
-	return l
 }
 
-// layoutNoticeText is the text form of a notice window.
-func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
-	at := s.Panel.Min.Add(s.Panel.Size().Sub(s.ShapeSize).Div(2))
-	b := image.Rectangle{Min: at, Max: at.Add(s.ShapeSize)}
-	answers := noticeAnswers(b, s.AnswerSize, s.AnswerGap, s.AnswerBottom, len(s.Answers))
-	x := b.Min.X + (s.ShapeSize.X-s.TextWidth)/2
-	bottom := b.Max.Y
-	if len(answers) > 0 {
-		bottom = answers[0].Min.Y
-	}
-	l := dialogLayout{Rect: b, Body: b, Text: image.Rect(x, b.Min.Y+s.TextTop, x+s.TextWidth, bottom), Answers: answers, LinePitch: s.LinePitch}
-	l.Frames = []dialogFrame{{Spec: windowFrame(b, s.Frame)}}
-	if s.Edit != nil {
-		e := *s.Edit
-		e.Field.Rect = e.Field.Rect.Add(b.Min)
-		l.Edit = &e
-	}
-	if f == nil {
-		return l
-	}
-	if s.Title != "" {
-		top := cmp.Or(s.TitleTop, 10)
-		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+top, b.Max.X-8, b.Min.Y+top+24)
-		l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, dialogDisplayOf(s)(s.Title), l.HeadingBox), s.TitleInk))
-	}
-	for i, ln := range noticeWindowLines(s, f, l) {
+// placeDialogTextLines sets the rows of Runs in the text box, one every
+// LinePitch pixels while a line fits, each centred or, with TextLeft, at
+// the box's left edge.
+func placeDialogTextLines(l *dialogLayout, s Dialog, f *text.Font) {
+	for i, ln := range noticeWindowLines(s, f, *l) {
 		y := l.Text.Min.Y + i*l.LinePitch
 		if y+f.Height() > l.Text.Max.Y {
 			break
@@ -628,34 +717,6 @@ func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
 			x = l.Text.Min.X
 		}
 		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(x, y), Ink: cmp.Or(s.TextInk, townShellText), AlertInk: noticeAlertInk})
-	}
-	return l
-}
-
-// shapeNoticeWindow applies s's window size, list rows and answer places to
-// the list window layout l.
-func shapeNoticeWindow(l *dialogLayout, s Dialog, f *text.Font) {
-	b := l.Body
-	if s.Window != (image.Point{}) {
-		at := s.Panel.Min.Add(s.Panel.Size().Sub(s.Window).Div(2))
-		b = image.Rectangle{Min: at, Max: at.Add(s.Window)}
-		l.Rect, l.Body = b, b
-		// The title's line stands 40 pixels above the first list row.
-		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+s.ListTop-52, b.Max.X-8, b.Min.Y+s.ListTop-28)
-	}
-	if s.AnswerSize != (image.Point{}) {
-		l.Answers = noticeAnswers(b, s.AnswerSize, s.AnswerGap, s.AnswerBottom, max(len(s.Answers), 1))
-	}
-	if s.ListRows > 0 {
-		m := cmp.Or(s.ListMargin, noticeWindowMargin)
-		// With heads the lists stand one row lower, each head in that row.
-		top, rows := b.Min.Y+s.ListTop, s.ListRows
-		if len(s.Heads) > 0 {
-			top -= newListBox(image.Rect(0, 0, 1, 0), 1, f).Pitch
-			rows++
-		}
-		l.List = newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize, top), rows, f)
-		l.Hint = image.Rect(b.Min.X+m, l.List.Rect.Max.Y+8, b.Max.X-m, l.Answers[0].Min.Y-4)
 	}
 }
 

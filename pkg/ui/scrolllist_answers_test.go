@@ -116,7 +116,7 @@ func scrollScenarios() []scrollScenario {
 		}},
 		{"notice window", []int{0, 1, 7, 30}, func(t *testing.T) (func(int), func(appInput), func() string) {
 			w := &dialogRun{}
-			l := newNoticeWindowLayout(gameMenuTestFont(), loadPanel, 1)
+			l := layoutDialog(Dialog{Panel: loadPanel}, gameMenuTestFont())
 			const lines = 60
 			return func(start int) { w.top = start },
 				func(in appInput) { w.scrollStep(in, image.Pt(-1, -1), false, l, lines) },

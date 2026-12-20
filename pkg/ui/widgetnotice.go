@@ -88,33 +88,6 @@ func (l dialogLayout) answerAt(p image.Point) (int, bool) {
 	return 0, false
 }
 
-// newNoticeWindowLayout lays a list window with answers answers out over
-// panel, the page under it: the body is the panel less noticeWindowInset, so
-// the page's own buttons lie under the window. The list takes the rows the
-// body leaves between the title and the hint.
-func newNoticeWindowLayout(f *text.Font, panel image.Rectangle, answers int) dialogLayout {
-	b := panel.Inset(noticeWindowInset)
-	m := noticeWindowMargin
-	buttons := noticeAnswers(b, image.Pt(noticeOKWidth, noticeOKHeight), m, 12, max(answers, 1))
-	ok := buttons[0]
-	hintHeight := noticeHintLines * (listFallbackPitch - listPitchExtra + 1)
-	if f != nil && f.Height() > 0 {
-		hintHeight = noticeHintLines * (f.Height() + 1)
-	}
-	top := b.Min.Y + 40
-	probe := newListBox(image.Rect(0, 0, 1, 0), 1, f)
-	rows := max((ok.Min.Y-8-hintHeight-8-listBottomExtra-top)/probe.Pitch, 1)
-	list := newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize, top), rows, f)
-	return dialogLayout{
-		Rect:       b,
-		Body:       b,
-		HeadingBox: image.Rect(b.Min.X+8, b.Min.Y+10, b.Max.X-8, b.Min.Y+34),
-		List:       list,
-		Hint:       image.Rect(b.Min.X+m, list.Rect.Max.Y+8, b.Max.X-m, ok.Min.Y-4),
-		Answers:    buttons,
-	}
-}
-
 // noticeLines wraps every row to the list's text width, or a text window's
 // width with no indent. display turns a run's text into the bytes the font
 // draws.

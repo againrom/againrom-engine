@@ -315,30 +315,34 @@ func (a *App) composeCutsceneLibrary() *image.RGBA {
 	layout := a.cutsceneLayout()
 	panel := windowFrame(layout.Panel.Rectangle(), a.flow.menuArt)
 	panel.Snap = true
-	drawFrame(dst, panel)
+	spec := Dialog{Box: dst.Bounds(), Frames: []dialogFrame{{Spec: panel}}}
 	font := a.flow.menuFont
 	if font == nil {
+		drawDialog(dst, nil, spec)
 		return dst
 	}
-	drawTownShellText(dst, font, a.media.words.Title, layout.Title.Rectangle(), townShellText)
 	entries := a.seenCutscenes()
-	list := a.movieList()
-	pointer, pointerOK := a.pointerFrame()
 	box := a.movieListBox()
-	drawListBox(dst, font, a.media.scroll, box, list, func(row, _ int) string { return entries[row].Title }, pointer, pointerOK)
+	spec.Picker = &dialogPicker{Box: box, List: a.movieList(), Text: func(row, _ int) string { return entries[row].Title }}
+	spec.Lines = []dialogLine{inkedLine(townShellTitleLine(font, a.media.words.Title, layout.Title.Rectangle()), townShellText)}
 	// The message line stands a button's height and a gap above the buttons.
 	messageY := layout.OK.Rectangle().Min.Y - 26
-	if len(entries) == 0 {
-		font.Draw(dst, a.flow.menuDisplayText(a.mediaMessages().Empty), box.Rect.Min.X+4, messageY, townShellText)
+	message := func(s string, x int) {
+		spec.Lines = append(spec.Lines, dialogLine{Runs: []inkRun{{Text: a.flow.menuDisplayText(s)}}, At: image.Pt(x, messageY), Ink: townShellText})
 	}
+	if len(entries) == 0 {
+		message(a.mediaMessages().Empty, box.Rect.Min.X+4)
+	}
+	pointer, pointerOK := a.pointerFrame()
 	for i, r := range []image.Rectangle{layout.OK.Rectangle(), layout.Cancel.Rectangle()} {
 		inside := pointerOK && pointer.In(r)
-		drawPushButton(dst, font, pushButton{Rect: r, Label: []string{a.media.words.OK, a.media.words.Cancel}[i],
+		spec.Pushes = append(spec.Pushes, pushButton{Rect: r, Label: []string{a.media.words.OK, a.media.words.Cancel}[i],
 			Hover: inside, Pressed: a.media.press.Pressed(i), Inside: inside})
 	}
 	if a.media.message != "" {
-		font.Draw(dst, a.flow.menuDisplayText(a.media.message), box.Rect.Min.X, messageY, townShellText)
+		message(a.media.message, box.Rect.Min.X)
 	}
+	paintDialog(dst, font, a.media.scroll, spec, layoutDialog(spec, font), pointer, pointerOK)
 	return dst
 }
 

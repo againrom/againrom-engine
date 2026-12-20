@@ -319,12 +319,17 @@ func (a *App) drawModText(pix *image.RGBA, s string, x, y int) {
 
 // drawModCentered draws s centred in r.
 func (a *App) drawModCentered(pix *image.RGBA, s string, r image.Rectangle) {
+	at := a.modCentredAt(s, r)
+	a.drawModText(pix, s, at.X, at.Y)
+}
+
+// modCentredAt is the top left of s centred in r.
+func (a *App) modCentredAt(s string, r image.Rectangle) image.Point {
 	h := debugtext.LineHeight
 	if f := a.flow.menuFont; f != nil {
 		h = f.Height()
 	}
-	w := a.modMeasure(s)
-	a.drawModText(pix, s, r.Min.X+(r.Dx()-w)/2, r.Min.Y+(r.Dy()-h)/2)
+	return image.Pt(r.Min.X+(r.Dx()-a.modMeasure(s))/2, r.Min.Y+(r.Dy()-h)/2)
 }
 
 // composeModScreen draws the page in the load window's frame, font and colours.
@@ -337,8 +342,24 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 	s := f.modUI.screens[f.modUI.open]
 	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	f.menuPlacement().backdrop.paint(a, pix)
-	drawFrame(pix, windowFrame(f.windowPanel(windowMod), f.menuArt))
-	a.drawModCentered(pix, s.Title, modTitleBox)
+	spec := Dialog{Box: pix.Bounds(), Frames: []dialogFrame{{Spec: windowFrame(f.windowPanel(windowMod), f.menuArt)}}}
+	font := f.menuFont
+	// Each text is a line of the dialog in the install's code page; without
+	// the install font the debug text draws it as given over the dialog.
+	put := func(s string, x, y int) {
+		if s == "" {
+			return
+		}
+		if font != nil {
+			s = f.menuDisplayText(s)
+		}
+		spec.Lines = append(spec.Lines, dialogLine{Runs: []inkRun{{Text: s}}, At: image.Pt(x, y), Ink: townShellText})
+	}
+	centred := func(s string, r image.Rectangle) {
+		at := a.modCentredAt(s, r)
+		put(s, at.X, at.Y)
+	}
+	centred(s.Title, modTitleBox)
 
 	lines := a.modLines(s)
 	pitch, visible := a.modLineHeight(), a.modVisibleLines()
@@ -356,22 +377,34 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 		x := modBodyBox.Min.X
 		switch s.Kind {
 		case ModScreenList:
-			a.drawModText(pix, l.left, x, y)
-			a.drawModText(pix, l.right, x+modIndent, y)
+			put(l.left, x, y)
+			put(l.right, x+modIndent, y)
 		case ModScreenTable:
-			a.drawModText(pix, l.left, x, y)
-			a.drawModText(pix, l.right, x+labelW+modIndent, y)
+			put(l.left, x, y)
+			put(l.right, x+labelW+modIndent, y)
 		default:
-			a.drawModText(pix, l.left, x, y)
+			put(l.left, x, y)
 		}
 	}
 	pointer, pointerOK := a.pointerFrame()
 	if len(lines) > visible {
-		drawVScrollBar(pix, a.media.scroll, a.modBar(top).withPointer(pointer, pointerOK))
+		bar := a.modBar(top).withPointer(pointer, pointerOK)
+		spec.Bar = &bar
 	}
 	inside := pointerOK && pointer.In(modBackButton)
-	a.drawModButton(pix, pushButton{Rect: modBackButton, Label: a.modBackCaption(), Literal: true,
-		Hover: inside, Inside: inside, Pressed: f.modUI.backPress.Pressed(0)}, false)
+	back := pushButton{Rect: modBackButton, Label: a.modBackCaption(), Literal: true,
+		Hover: inside, Inside: inside, Pressed: f.modUI.backPress.Pressed(0)}
+	if font == nil {
+		centred(back.Label, back.Rect)
+		back.Label = ""
+	}
+	spec.Pushes = []pushButton{back}
+	paintDialog(pix, font, a.media.scroll, spec, layoutDialog(spec, font), pointer, pointerOK)
+	if font == nil {
+		for _, ln := range spec.Lines {
+			debugtext.Draw(pix, ln.Runs[0].Text, ln.At.X, ln.At.Y)
+		}
+	}
 	return pix, nil
 }
 
