@@ -298,7 +298,16 @@ func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 	if x.recordPictures["item"] == nil {
 		x.recordPictures["item"] = map[int64]*image.RGBA{}
 	}
-	icon, _ := itemIcon(src, x.table, uint16(code), x.recordPictures["item"])
+	if x.recordPictures["item.icons"] == nil {
+		x.recordPictures["item.icons"] = map[int64]*image.RGBA{}
+	}
+	var icon *image.RGBA
+	if m, ok := s.itemSpriteRow(code); ok {
+		icon = s.itemsPictureBy(m.Sprite, 0, itemPicture)
+	} else {
+		icon, _ = itemIcon(src, x.table, uint16(code), x.recordPictures["item.icons"])
+	}
+	x.recordPictures["item"][code] = icon
 	return name, icon
 }
 

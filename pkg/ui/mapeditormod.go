@@ -906,6 +906,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		for _, f := range o.fields {
 			if f.Grid {
 				s.Grid = e.modGrid(f, s.Width)
+				s.GridInColumn = f.GridInColumn
 			}
 			if f.Book != nil {
 				s.Canvas, s.Drops = e.modBook(f.Book, s.Width)

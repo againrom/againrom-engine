@@ -590,8 +590,11 @@ type popupSpec struct {
 	// whose own width was narrower than popupMinWidth keeps that width as
 	// its least.
 	MinWidth int
-	// Grid, when set, stands between the rows and the list.
-	Grid *popupGrid
+	// Grid, when set, stands between the rows and the list; GridInColumn
+	// stands it instead in the left column of a popup of several, directly
+	// under that column's last row, at the column's width.
+	Grid         *popupGrid
+	GridInColumn bool
 	// Canvas, when set, is a drawing between the grid and the list.
 	Canvas *popupCanvas
 	// Drops are the drag and drop rules between the grid's cells and the
@@ -667,10 +670,12 @@ type popupLayout struct {
 	ListRows, RowsFit int
 	// Grid is the grid's box, GridBar its scroll bar, GridCells the shown
 	// cells' boxes from cell GridFirst on, GridCols its columns, GridTop its
-	// first shown row and GridRows the rows shown.
+	// first shown row and GridRows the rows shown. GridInColumn marks a grid
+	// standing in the first column, under its rows.
 	Grid, GridBar                          image.Rectangle
 	GridCells                              []image.Rectangle
 	GridFirst, GridCols, GridTop, GridRows int
+	GridInColumn                           bool
 	// GridRowHeads and GridColHeads are the shown headings' boxes, from
 	// row GridTop and column 0 on; GridInert marks the shown cells that
 	// take no press.
@@ -1225,6 +1230,18 @@ func popupRowsHeight(s uiWindow, flow popupFlow, pitch, shown int) int {
 	return slices.Max(heights)
 }
 
+// popupColumnHeight is the height of the shown rows of column in a popup of
+// several.
+func popupColumnHeight(s uiWindow, flow popupFlow, pitch, shown, column int) int {
+	h := 0
+	for _, i := range popupShownRows(s, shown) {
+		if c, _ := popupRowPosition(s, i); c == column {
+			h += flow.rowHeight(s.Body.Rows[i], i, pitch)
+		}
+	}
+	return h
+}
+
 // placeListHeads stands the head of each column of the list box width wide at
 // left, over a list whose heads' band starts at y.
 func (l *popupLayout) placeListHeads(flow popupFlow, left, y, width int) {
@@ -1625,6 +1642,11 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 		rowsH = popupRowsHeight(s, flow, pitch, shown)
 		barH = rowsH
 	}
+	inColumn := s.Body.GridInColumn && s.Body.Columns > 1 && s.Grid != nil
+	leftRowsH := 0
+	if inColumn {
+		leftRowsH = popupColumnHeight(s, flow, pitch, shown, 0)
+	}
 	h := titleH + padY + flow.cardBand() + rowsH
 	var list listBox
 	if s.listBelow() {
@@ -1633,8 +1655,28 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 	}
 	h += s.Notes.height(pitch) + padY
 	h += flow.buttonLines * (pitch + 4 + popupPad)
-	s.Grid = fitGrid(s, w, h, sizedH, sized)
-	h += s.Grid.height()
+	gridW, gridRest := w, h
+	if inColumn {
+		// The grid takes the first column's width and the room under its rows.
+		barShown := s.Body.MaxRows > 0 && popupBarCount(s) > s.Body.MaxRows
+		shareBar := 0
+		if barShown && !s.Body.ColumnBar {
+			shareBar = widgetSpriteSize + 2
+		}
+		right := w - popupPad
+		if barShown && !(s.Body.ColumnBar && s.Body.Columns > 1) {
+			right -= widgetSpriteSize + 2
+		}
+		left, columnRight := popupColumnSpan(s, 0, right, shareBar, barShown, 0)
+		gridW = (columnRight - left) + 2*popupPad
+		gridRest = h - rowsH + leftRowsH
+	}
+	s.Grid = fitGrid(s, gridW, gridRest, sizedH, sized)
+	if inColumn {
+		h = h - rowsH + max(rowsH, leftRowsH+s.Grid.height())
+	} else {
+		h += s.Grid.height()
+	}
 	legend, head := s.Canvas.legendPlaces(body, w-2*popupPad)
 	if beside := s.Canvas != nil && s.Canvas.Beside; beside {
 		// The canvas stands in the first column, so it takes the rows' height
@@ -1668,7 +1710,7 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 			r = r.Add(image.Pt(0, s.Place.Bounds.Min.Y-r.Min.Y))
 		}
 	}
-	l := popupLayout{Rect: r, Pitch: pitch, ListRows: s.List.Rows, RowsFit: s.Body.MaxRows,
+	l := popupLayout{Rect: r, Pitch: pitch, ListRows: s.List.Rows, RowsFit: s.Body.MaxRows, GridInColumn: inColumn,
 		docked: s.Place.Docked, splitter: s.Place.Splitter, gripHover: s.Place.GripHover}
 	l.Title = image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+titleH)
 	if s.Bar != nil {
@@ -1880,7 +1922,11 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 		y += rowH
 	}
 	if s.Body.Columns > 1 {
-		y = contentY + rowsH
+		if inColumn {
+			y = contentY + leftRowsH
+		} else {
+			y = contentY + rowsH
+		}
 	}
 	switch {
 	case s.Card.Subject != nil && flow.cardBelow && flow.bandScrolls:
@@ -1947,24 +1993,28 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 	if g := s.Grid; g != nil {
 		side, shown, top := g.side(), max(1, g.Rows), y
 		l.GridRows = shown
-		l.GridCols = g.columns(r.Dx() - 2*popupPad - g.HeadW)
+		gridLeft, gridRight := r.Min.X+popupPad, r.Max.X-popupPad
+		if inColumn {
+			gridLeft, gridRight = popupColumnSpan(s, r.Min.X, contentRight, shareBar, barShown, 0)
+		}
+		l.GridCols = g.columns(gridRight - gridLeft - g.HeadW)
 		total := g.totalRows(l.GridCols)
 		l.GridTop = max(0, min(g.Top, total-shown))
-		x := r.Min.X + popupPad + g.HeadW
+		x := gridLeft + g.HeadW
 		for c := 0; c < len(g.ColHeads) && c < l.GridCols; c++ {
 			l.GridColHeads = append(l.GridColHeads, image.Rect(x+c*side, y, x+(c+1)*side, y+g.headHeight()))
 		}
 		y += g.headHeight()
 		l.Grid = image.Rect(x, y, x+l.GridCols*side, y+g.rowsHigh(l.GridTop, shown))
 		if total > shown {
-			l.GridBar = image.Rect(r.Max.X-popupPad-widgetSpriteSize, y, r.Max.X-popupPad, l.Grid.Max.Y)
+			l.GridBar = image.Rect(gridRight-widgetSpriteSize, y, gridRight, l.Grid.Max.Y)
 		}
 		l.GridFirst = l.GridTop * l.GridCols
 		rows := g.rows(l.GridCols)
 		for k, at := 0, y; k < shown && l.GridTop+k < len(rows); k++ {
 			row, high := rows[l.GridTop+k], g.rowHigh(l.GridTop+k)
 			if row.Head != "" || len(g.Groups) == 0 && l.GridTop+k < len(g.RowHeads) {
-				left, right := r.Min.X+popupPad, x
+				left, right := gridLeft, x
 				if len(g.Groups) > 0 {
 					left, right = x, l.Grid.Max.X
 				}
@@ -1975,7 +2025,7 @@ func placeWindow(s uiWindow, title, body *editorFace) popupLayout {
 				if held.HeadOf != l.GridTop+k+1 || !held.placed() {
 					continue
 				}
-				box := held.Place.Add(image.Pt(r.Min.X+popupPad, at))
+				box := held.Place.Add(image.Pt(gridLeft, at))
 				rr := popupRowRect{Index: index, Rect: box, Control: box}
 				if len(held.Buttons) > 0 {
 					rr.Control, rr.Buttons, rr.Button, rr.Off = image.Rectangle{}, []image.Rectangle{box}, box, held.Disabled

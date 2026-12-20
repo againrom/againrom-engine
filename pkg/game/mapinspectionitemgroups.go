@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -64,4 +65,50 @@ func (s *mapInspectionEdits) itemPictures(choices []ui.InspectionChoice) map[int
 		_, _ = s.ItemLook(choice.Value)
 	}
 	return s.inspector.recordPictures["item"]
+}
+
+// itemSpriteRow is the last held material row that allows its material and
+// names a picture for item code: the row the page pairs with the code, the
+// one its grid cell shows; false for none.
+func (s *mapInspectionEdits) itemSpriteRow(code int64) (mod.ItemRow, bool) {
+	x := s.inspector
+	if x == nil || x.mod == nil {
+		return mod.ItemRow{}, false
+	}
+	items, err := s.heldItems()
+	if err != nil {
+		return mod.ItemRow{}, false
+	}
+	t := x.contextBase().table
+	if t == nil || t.Shapes == nil || t.Materials == nil {
+		return mod.ItemRow{}, false
+	}
+	install := x.installItems()
+	var out mod.ItemRow
+	found := false
+	for _, m := range items.Of(mod.ItemMaterial) {
+		if !m.Allow || m.Sprite == "" {
+			continue
+		}
+		shape, material := scaleIndex(t.Shapes, m.Tier, data.ShopShapes), scaleIndex(t.Materials, m.Material, data.ShopMaterials)
+		if shape < 0 || material < 0 {
+			continue
+		}
+		if it, ok := installFind(install, m.Item); ok {
+			if int64(data.ComposeItemCode(material, it.class, shape, it.row)) == code {
+				out, found = m, true
+			}
+			continue
+		}
+		for _, r := range items.Of(mod.ItemWeapon) {
+			if r.Key != m.Item {
+				continue
+			}
+			base := installOf(install, r.Base)
+			if base.name != "" && int64(data.ComposeItemCode(material, base.class, shape, base.row)) == code {
+				out, found = m, true
+			}
+		}
+	}
+	return out, found
 }

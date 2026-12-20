@@ -80,8 +80,17 @@ func (e *MapEditor) gridArea(l popupLayout, g *popupGrid, top *int, wheel *float
 		return scrollArea{}, false
 	}
 	rects := []image.Rectangle{l.Grid, l.GridBar, l.RowsViewport}
-	for _, rr := range l.Rows {
-		rects = append(rects, rr.Rect)
+	if l.GridInColumn {
+		rects = []image.Rectangle{l.Grid, l.GridBar}
+		for _, rr := range l.Rows {
+			if rr.Rect.Min.X <= l.Grid.Min.X {
+				rects = append(rects, rr.Rect)
+			}
+		}
+	} else {
+		for _, rr := range l.Rows {
+			rects = append(rects, rr.Rect)
+		}
 	}
 	most := g.totalRows(l.GridCols) - l.GridRows
 	return rangeArea(l.GridBar, l.GridTop, most, l.GridRows, rects, wheel, func(n int) {

@@ -281,6 +281,9 @@ type InspectionField struct {
 	// picture cells (Icons), each named under its picture; a press picks
 	// the choice. Variations are each choice's hover pictures.
 	Grid bool `json:",omitempty"`
+	// GridInColumn stands the grid in the first column of a popup of several,
+	// directly under that column's last row, at the column's width.
+	GridInColumn bool `json:",omitempty"`
 	// Strip, on a choice field with Icons, shows the choices as one strip of
 	// picture cells across the page under the label, scrolled by arrows.
 	Strip      bool                    `json:",omitempty"`

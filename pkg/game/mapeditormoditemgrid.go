@@ -414,7 +414,7 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 	x := s.inspector
 	t := x.contextBase().table
 	tiers, materials := itemGridSize(t)
-	f := ui.InspectionField{Key: itemsGridKey, Label: x.word("editor.items.grid.cells"), Grid: true, Value: int64(s.itemCell),
+	f := ui.InspectionField{Key: itemsGridKey, Label: x.word("editor.items.grid.cells"), Grid: true, GridInColumn: true, Value: int64(s.itemCell),
 		Icons: map[int64]*image.RGBA{}, Marks: map[int64]string{}}
 	for i := range tiers {
 		f.ColHeads = append(f.ColHeads, x.scaleText("tier", t.Shapes, i))
