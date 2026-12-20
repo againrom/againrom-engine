@@ -24,7 +24,7 @@ func TestASpellPayloadWithoutACasterSkipsBlessCurseAndAttribution(t *testing.T) 
 		sort.Slice(w.attached, func(i, j int) bool { return w.attached[i].Spell < w.attached[j].Spell })
 		script := &scriptedDraws{answers: map[int32][]int32{100: {80, 80}, 200: {100}, 4: {2}}}
 		w.rng.scripted = script
-		if got := w.directDamage(ci, 1, 5, 4, 2); got != 7 {
+		if got := spellRowOf(testFirstGame).damageAmount(w, ci, 1, 5, 4, 2); got != 7 {
 			t.Errorf("caster index %d: damage = %d, want 7", ci, got)
 		}
 		return script.widths

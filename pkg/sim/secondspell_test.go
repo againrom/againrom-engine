@@ -50,10 +50,10 @@ func TestSecondHealDrawsOneToSpread(t *testing.T) {
 }
 
 func TestSecondDrainLifeIsCutByAstralResistance(t *testing.T) {
-	if got := secondDrainAmount(4, 25, 1); got != (4+1+1)*75/100 {
-		t.Errorf("secondDrainAmount(4, astral 25, draw 1) = %d, want %d", got, (4+1+1)*75/100)
+	if got := spellRowOf(testSecondGame).drainAfter(4+1+1, 25); got != (4+1+1)*75/100 {
+		t.Errorf("Drain Life 4+1+1 under astral 25 = %d, want %d", got, (4+1+1)*75/100)
 	}
-	if got := secondDrainAmount(4, 150, 0); got != (4+1)*(100-150)/100 {
+	if got := spellRowOf(testSecondGame).drainAfter(4+1, 150); got != (4+1)*(100-150)/100 {
 		t.Errorf("astral resistance above 100 left %d, want %d", got, (4+1)*(100-150)/100)
 	}
 	drain := secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true})
@@ -66,7 +66,7 @@ func TestSecondDrainLifeIsCutByAstralResistance(t *testing.T) {
 	w := spSecondWorld(t, 9, []SpellRule{drain}, caster, victim)
 	base, spread := SpellColumnDamage(drain.DamageMin, drain.DamageMax, 0)
 	probe := w.rng
-	amount := secondDrainAmount(base, 50, probe.uniform(secondDrawSpan(spread)))
+	amount := spellRowOf(testSecondGame).drainAfter(base+1+int64(probe.uniform(secondDrawSpan(spread))), 50)
 	if !w.ordinaryEffectPayload(0, 1, drain, 0, blowDirect) {
 		t.Fatal("second-game Drain Life did not land")
 	}

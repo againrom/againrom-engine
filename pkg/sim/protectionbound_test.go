@@ -15,7 +15,7 @@ func TestSecondSpellDamageReadsTheProtectionWordUnbounded(t *testing.T) {
 		victim := spEnt(2, 1, 0)
 		victim.Protection[0] = c.protection
 		w := spSecondWorld(t, 3, nil, spEnt(1, 0, 0), victim)
-		if got := w.secondSpellDamage(1, 40, 0, 1); got != c.want {
+		if got := w.spellRow().damageAmount(w, 0, 1, 40, 0, 1); got != c.want {
 			t.Errorf("protection %d: damage %d, want %d", c.protection, got, c.want)
 		}
 	}

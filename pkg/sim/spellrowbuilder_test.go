@@ -23,7 +23,7 @@ func TestSpellRowsComeFromTheOneTable(t *testing.T) {
 		if row.wholeColumns != c.wholeColumns || row.armRows != c.armRows {
 			t.Errorf("%s: row marks wholeColumns %v armRows %v", c.name, row.wholeColumns, row.armRows)
 		}
-		if row.damage == nil || row.heal == nil || row.columns == nil || row.poison == nil || row.drain.amount == nil || row.drain.credit == nil {
+		if row.poisonDivisor == 0 {
 			t.Errorf("%s: the row leaves a rule unset", c.name)
 		}
 	}

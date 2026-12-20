@@ -7,8 +7,8 @@ package sim
 // attacker and flips no relation (AI-826, R2-ENGINE-1892).
 func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-	drain := w.spellRow().drain
-	amount := min(drain.amount(w, ti, base, spread), int64(w.entities[ti].HP)+10)
+	row := w.spellRow()
+	amount := min(row.drainAmount(w, ti, base, spread), int64(w.entities[ti].HP)+10)
 	if amount <= 0 {
 		return
 	}
@@ -19,7 +19,7 @@ func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
 	w.reportHealthLoss(before, ti)
 	w.clearFelled(ti)
 	if ci >= 0 {
-		drain.credit(w, ci, ti, rule)
+		row.creditDrain(w, ci, ti, rule)
 	}
 	if ci >= 0 {
 		hp := int64(w.entities[ci].HP) + amount

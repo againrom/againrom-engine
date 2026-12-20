@@ -3,22 +3,35 @@ package sim
 import "againrom/pkg/rules"
 
 // spellRow is how a game's spell rows run: the one place the two games'
-// amount rolls, damage columns and arm rows differ. spellRows is indexed by
-// the World's spell game; no code asks a spell row which game it is from.
+// amount rolls, damage columns and arm rows differ. It holds values only;
+// one roll body per amount reads them. spellRows is indexed by the World's
+// spell game; no code asks a spell row which game it is from.
 type spellRow struct {
-	// drain rolls Drain Life's amount and credits its kill.
-	drain drainBody
-	// damage rolls a direct-damage cast's amount.
-	damage func(w *World, ci, vi int, base, spread int64, school uint8) int64
-	// heal rolls a healing cast's amount.
-	heal func(w *World, base, spread int64) int64
-	// columns turns a row's damage columns into the cast's base and spread.
-	columns func(dmin, dmax, power int32) (base, spread int64)
+	// spanFloor holds the spread of a 1..spread draw of Heal and Drain Life
+	// at least this value: 0 lets a zero spread draw R(-1) and answer one
+	// (MAGIC-302), 1 draws R(0) (R2-ENGINE-026).
+	spanFloor int64
+	// drainAstral: the Drain Life roll is scaled by the target's signed
+	// Astral resistance with no bound (R2-ENGINE-2232).
+	drainAstral bool
+	// drainWord: the Drain Life roll keeps a signed 16-bit word.
+	drainWord bool
+	// drainCredits: every Drain Life hit that takes health stores the caster
+	// and the spell as the victim's killer (R2-ENGINE-1767); the kill route
+	// applies its own class, health and owner test.
+	drainCredits bool
+	// physicalStep: a direct-damage roll first runs the physical step on the
+	// payload's empty pair and takes its draws, and a zero pair then draws
+	// nothing more (MAGIC-301).
+	physicalStep bool
+	// clampUnresisted: a damage roll with no school is held at 0 too; else
+	// only a resisted roll is (R2-ENGINE-1830).
+	clampUnresisted bool
 	// wholeColumns: columns above 255 stay whole, so a payload byte cannot
 	// hold the pair.
 	wholeColumns bool
-	// poison scales Poison Cloud's point magnitude.
-	poison func(mag, power int32) int32
+	// poisonDivisor scales Poison Cloud's point magnitude by power/divisor+1.
+	poisonDivisor int32
 	// armRows: the arm table's second-game rows apply.
 	armRows bool
 	// durationWraps: the slow law's duration word keeps the low 16 bits of
@@ -28,64 +41,79 @@ type spellRow struct {
 	pulseAboveCeiling bool
 }
 
-// drainBody holds how a game rolls Drain Life's amount and credits the kill.
-type drainBody struct {
-	amount func(w *World, ti int, base, spread int64) int64
-	credit func(w *World, ci, ti int, rule SpellRule)
+// spellRows holds each game's spell row; every row names every column.
+var spellRows = [rules.SpellGameSecond + 1]spellRow{
+	rules.SpellGameFirst: {
+		spanFloor:         0,
+		drainAstral:       false,
+		drainWord:         true,
+		drainCredits:      false,
+		physicalStep:      true,
+		clampUnresisted:   true,
+		wholeColumns:      true,
+		poisonDivisor:     30,
+		armRows:           false,
+		durationWraps:     false,
+		pulseBeforeFreeze: false,
+		pulseAboveCeiling: true,
+	},
+	rules.SpellGameSecond: {
+		spanFloor:         1,
+		drainAstral:       true,
+		drainWord:         false,
+		drainCredits:      true,
+		physicalStep:      false,
+		clampUnresisted:   false,
+		wholeColumns:      true,
+		poisonDivisor:     45,
+		armRows:           true,
+		durationWraps:     true,
+		pulseBeforeFreeze: true,
+		pulseAboveCeiling: true,
+	},
 }
 
-// spellRows holds each game's spell row, filled in init because its bodies
-// reach the World's own spell rules. The second game's drain stores the
-// caster and the spell as the victim's killer on every hit that takes health
-// (R2-ENGINE-1767); the kill route applies its own class, health and owner
-// test.
-var spellRows [rules.SpellGameSecond + 1]spellRow
+// fromOne is the row's 1..spread draw of Heal and Drain Life:
+// 1 + R(max(spread, spanFloor) - 1).
+func (s *spellRow) fromOne(w *World, spread int64) int64 {
+	return 1 + int64(w.uniform(int32(max(spread, s.spanFloor))-1))
+}
 
-func init() {
-	spellRows = [rules.SpellGameSecond + 1]spellRow{
-		rules.SpellGameFirst: {
-			drain: drainBody{
-				amount: func(w *World, _ int, base, spread int64) int64 {
-					return int64(int16(base + w.firstFromOne(spread)))
-				},
-				credit: func(*World, int, int, SpellRule) {},
-			},
-			damage: func(w *World, ci, vi int, base, spread int64, school uint8) int64 {
-				return w.directDamage(ci, vi, base, spread, school)
-			},
-			heal: func(w *World, base, spread int64) int64 {
-				return base + w.firstFromOne(spread)
-			},
-			columns:           SpellColumnDamage,
-			wholeColumns:      true,
-			poison:            PoisonMagnitude,
-			pulseAboveCeiling: true,
-		},
-		rules.SpellGameSecond: {
-			drain: drainBody{
-				amount: func(w *World, ti int, base, spread int64) int64 {
-					return secondDrainAmount(base, w.entities[ti].Protection[4], w.uniform(secondDrawSpan(spread)))
-				},
-				credit: func(w *World, ci, ti int, rule SpellRule) {
-					w.entities[ti].KillCreditSource, w.entities[ti].HasKillCredit = w.entities[ci].ID, true
-					w.entities[ti].KillCreditSpell = int8(rule.ID)
-				},
-			},
-			damage: func(w *World, _, vi int, base, spread int64, school uint8) int64 {
-				return w.secondSpellDamage(vi, base, spread, school)
-			},
-			heal: func(w *World, base, spread int64) int64 {
-				return base + 1 + int64(w.uniform(secondDrawSpan(spread)))
-			},
-			columns:           SpellColumnDamage,
-			wholeColumns:      true,
-			poison:            func(mag, power int32) int32 { return poisonMagnitude(mag, power, 45) },
-			armRows:           true,
-			durationWraps:     true,
-			pulseBeforeFreeze: true,
-			pulseAboveCeiling: true,
-		},
+// healAmount rolls a healing cast's amount: base plus the 1..spread draw.
+func (s *spellRow) healAmount(w *World, base, spread int64) int64 {
+	return base + s.fromOne(w, spread)
+}
+
+// drainAmount rolls Drain Life's amount against the target ti before the cap.
+func (s *spellRow) drainAmount(w *World, ti int, base, spread int64) int64 {
+	return s.drainAfter(base+s.fromOne(w, spread), w.entities[ti].Protection[4])
+}
+
+// drainAfter is a Drain Life roll v after the row's Astral word astral and
+// width: v*(100-astral)/100 truncated toward zero where drainAstral holds.
+func (s *spellRow) drainAfter(v int64, astral int32) int64 {
+	if s.drainAstral {
+		v = scaleByResistance(v, int16(astral))
 	}
+	if s.drainWord {
+		v = int64(int16(v))
+	}
+	return v
+}
+
+// creditDrain stores the caster ci and the spell as the killer of ti where
+// the row's drain credits the kill.
+func (s *spellRow) creditDrain(w *World, ci, ti int, rule SpellRule) {
+	if !s.drainCredits {
+		return
+	}
+	w.entities[ti].KillCreditSource, w.entities[ti].HasKillCredit = w.entities[ci].ID, true
+	w.entities[ti].KillCreditSpell = int8(rule.ID)
+}
+
+// poisonOf is Poison Cloud's point magnitude at power under the row.
+func (s *spellRow) poisonOf(mag, power int32) int32 {
+	return poisonMagnitude(mag, power, s.poisonDivisor)
 }
 
 // spellRowOf is the row of the game g; a game with no row runs the first.
@@ -112,7 +140,7 @@ func (w *World) formSpellRow() *spellRow {
 func (s *spellRow) damageUnder(r Rules, rule SpellRule, power int32) (base, spread int64) {
 	f, ok := r.SpellFormulaAt(rules.FormulaDamage, rule.ID, power)
 	if !ok {
-		return s.columns(rule.DamageMin, rule.DamageMax, power)
+		return SpellColumnDamage(rule.DamageMin, rule.DamageMax, power)
 	}
 	base = int64(rule.DamageMin) * int64(f) / 30
 	return base, int64(rule.DamageMax)*int64(f)/30 - base

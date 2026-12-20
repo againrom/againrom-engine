@@ -16,7 +16,7 @@ var pointMagnitudes = func() (out [lastBookSpellID + 1]func(row *spellRow, mag, 
 		arm := spellArmOf(uint16(i))
 		switch {
 		case arm.poisonScaled:
-			out[i] = func(row *spellRow, mag, power int32) int32 { return row.poison(mag, power) }
+			out[i] = func(row *spellRow, mag, power int32) int32 { return row.poisonOf(mag, power) }
 		case arm.magnitude != nil:
 			out[i] = func(_ *spellRow, mag, power int32) int32 { return arm.magnitude(mag, power) }
 		}

@@ -19,14 +19,6 @@ func secondDrawSpan(spread int64) int32 {
 	return int32(max(spread, 1) - 1)
 }
 
-// secondDrainAmount is the second game's Drain Life roll before the cap:
-// (base + U[1, spread]) scaled by the target's signed Astral resistance with
-// no bound (R2-ENGINE-026, R2-ENGINE-2232). draw is the 0-based draw of
-// secondDrawSpan.
-func secondDrainAmount(base int64, astral, draw int32) int64 {
-	return scaleByResistance(base+1+int64(draw), int16(astral))
-}
-
 // secondBlankCurse is the second game's Stone Curse whose Effects string
 // parses to no kind. Its cast attaches a blank timed effect under the row's
 // own id (R2-ENGINE-453): kind none, magnitude 0. The record alone holds its

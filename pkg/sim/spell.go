@@ -435,7 +435,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		mag = arm.magnitude(mag, low)
 	}
 	if arm.poisonScaled {
-		mag = w.spellRow().poison(mag, power)
+		mag = w.spellRow().poisonOf(mag, power)
 	}
 	if arm.stoneCurse {
 		// THE MAGNITUDE IS THE ROW'S OWN COLUMN AND NOT A LITERAL HERE.
@@ -1232,7 +1232,7 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 			base, spread = (base*4)&0xff, (spread*4)&0xff
 		}
 	}
-	amount := w.spellRow().damage(w, ci, vi, base, spread, rule.School)
+	amount := w.spellRow().damageAmount(w, ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)
 	w.reportHealthLoss(before, vi)
 	// A blow that fells its victim leaves the same residue any other one
@@ -1241,46 +1241,40 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	w.clearFelled(vi)
 }
 
-// directDamage is the first game's unit resolver for a damage payload
-// (MAGIC-301). The physical step runs on the payload's empty pair and takes
-// its draws: the spread draw, the source's Bless and Curse rolls and the
-// accuracy roll. None of them vetoes or changes the elemental part. A
-// nonzero pair then draws base plus 0..spread inclusive, and a nonzero
-// signed resistance of the school scales it by (100-r)/100 with the 0.75
-// bias; a negative result lands as zero.
-func (w *World) directDamage(ci, vi int, base, spread int64, school uint8) int64 {
-	w.uniform(0)
-	if ci >= 0 && ci < len(w.entities) {
-		source := w.entities[ci].ID
-		blessed := false
-		if chance, ok := w.attachedMagnitude(source, w.blessingSpell()); ok {
-			blessed = w.uniform(100) < chance
+// damageAmount rolls a direct-damage payload's amount under the row
+// (MAGIC-301, R2-ENGINE-1830). Under physicalStep the physical step runs on
+// the payload's empty pair first and takes its draws: the spread draw, the
+// source's Bless and Curse rolls and the accuracy roll. None of them vetoes
+// or changes the elemental part, and a zero pair answers 0. The pair draws
+// base plus 0..spread inclusive; a school in 1..5 scales it by its signed
+// protection word, unbounded, by (100-r)/100 with the 0.75 bias. A resisted
+// result below 0 is 0, and so is an unresisted one under clampUnresisted.
+func (s *spellRow) damageAmount(w *World, ci, vi int, base, spread int64, school uint8) int64 {
+	if s.physicalStep {
+		w.uniform(0)
+		if ci >= 0 && ci < len(w.entities) {
+			source := w.entities[ci].ID
+			blessed := false
+			if chance, ok := w.attachedMagnitude(source, w.blessingSpell()); ok {
+				blessed = w.uniform(100) < chance
+			}
+			if _, ok := w.attachedMagnitude(source, w.cursingSpell()); ok && !blessed {
+				w.uniform(100)
+			}
 		}
-		if _, ok := w.attachedMagnitude(source, w.cursingSpell()); ok && !blessed {
-			w.uniform(100)
+		w.uniform(hitRollSpan)
+		if base == 0 && spread == 0 {
+			return 0
 		}
-	}
-	w.uniform(hitRollSpan)
-	if base == 0 && spread == 0 {
-		return 0
 	}
 	v := base + int64(w.uniform(int32(spread)))
 	if school >= 1 && school <= 5 {
-		v = ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1]))
+		return max(ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1])), 0)
 	}
-	return max(v, 0)
-}
-
-// secondSpellDamage is the second game's roll: base plus the spread draw.
-// The resolver bounds no protection word: a word of 0 leaves the roll, one
-// above 100 gives 0 and a negative one raises it; a result below 0 is 0
-// (R2-ENGINE-1830).
-func (w *World) secondSpellDamage(vi int, base, spread int64, school uint8) int64 {
-	amount := base + int64(w.uniform(int32(spread)))
-	if school >= 1 && school <= 5 {
-		amount = max(ResistedSpellDamage(amount, int16(w.entities[vi].Protection[school-1])), 0)
+	if s.clampUnresisted {
+		return max(v, 0)
 	}
-	return amount
+	return v
 }
 
 func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *castObs) bool {
@@ -1431,18 +1425,12 @@ func (w *World) applySpellHealing(vi int, rule SpellRule, power int32) {
 	if spread < 0 {
 		spread = 0
 	}
-	amount := w.spellRow().heal(w, base, spread)
+	amount := w.spellRow().healAmount(w, base, spread)
 	if cap := int64(target.MaxHP) - int64(target.HP); amount > cap {
 		amount = cap
 	}
 	target.setCurrentHealth(int32(int64(target.HP) + amount))
 	w.restoreAfterHealthGain(vi, before)
-}
-
-// firstFromOne is the first game's 1..spread draw of Heal and Drain Life,
-// 1 + R(spread-1): a spread of zero still draws and answers one (MAGIC-302).
-func (w *World) firstFromOne(spread int64) int64 {
-	return 1 + int64(w.uniform(int32(max(spread, 0))-1))
 }
 
 // spellFXLife is how many ticks a spell effect mark stands. It is AUTHORED:
