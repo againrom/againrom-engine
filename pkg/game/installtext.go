@@ -478,6 +478,17 @@ func (t *TextTable) Lines() int {
 	return len(t.lines)
 }
 
+// Overlay writes each target the table states a line for, at the line index
+// that keys it; a target the table is silent on keeps its word. It is the one
+// loop by which an install's dialog words replace a window's defaults.
+func (t *TextTable) Overlay(rows map[int]*string) {
+	for i, p := range rows {
+		if s, ok := t.At(i); ok {
+			*p = s
+		}
+	}
+}
+
 // At is line i, and whether the table states one there.
 //
 // AN EMPTY LINE IS ABSENT. `main.txt` ships blank lines at 91 and 93, and the

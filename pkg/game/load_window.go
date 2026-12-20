@@ -17,11 +17,7 @@ func (f *FrontEnd) wireLoadWindow(a *ui.App) {
 		Delete: book.Text("save.delete"), Cancel: book.Text("save.cancel"), Confirm: book.Text("load.window.confirm")}
 	if f.Archives != nil {
 		t := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		for i, p := range map[int]*string{151: &w.Title, 24: &w.Subtitle, 0: &w.OK, 157: &w.Delete, 1: &w.Cancel, 158: &w.Confirm} {
-			if s, ok := t.At(i); ok {
-				*p = s
-			}
-		}
+		t.Overlay(map[int]*string{151: &w.Title, 24: &w.Subtitle, 0: &w.OK, 157: &w.Delete, 1: &w.Cancel, 158: &w.Confirm})
 	}
 	a.SetLoadWindowWords(w)
 	if f.Archives != nil {
@@ -46,12 +42,8 @@ func (f *FrontEnd) connectionWords() ui.ConnectionWords {
 // protocol row.
 func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
 	w := ui.ConnectionWords{Protocol: protocol}
-	for i, p := range map[int]*string{146: &w.Select, 149: &w.Settings, 116: &w.Prompt, 142: &w.CreateOrJoin, 83: &w.Games,
-		85: &w.Players, 87: &w.Join, 86: &w.Create, 0: &w.OK, 1: &w.Cancel} {
-		if s, ok := t.At(i); ok {
-			*p = s
-		}
-	}
+	t.Overlay(map[int]*string{146: &w.Select, 149: &w.Settings, 116: &w.Prompt, 142: &w.CreateOrJoin, 83: &w.Games,
+		85: &w.Players, 87: &w.Join, 86: &w.Create, 0: &w.OK, 1: &w.Cancel})
 	return w
 }
 

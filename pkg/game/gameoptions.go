@@ -501,11 +501,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 		return w
 	}
 	t := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-	for i, p := range map[int]*string{150: &w.Title, 156: &w.Tips, 0: &w.OK, 1: &w.Cancel, 50: &w.Speed} {
-		if s, ok := t.At(i); ok {
-			*p = s
-		}
-	}
+	t.Overlay(map[int]*string{150: &w.Title, 156: &w.Tips, 0: &w.OK, 1: &w.Cancel, 50: &w.Speed})
 	files := filesOf(f.Archives.Game())
 	patched := false
 	for o, r := range gameOptionRows {

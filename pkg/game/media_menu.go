@@ -91,11 +91,7 @@ func (f *FrontEnd) wireMediaMenu(a *ui.App) {
 	words := ui.CutsceneLibraryWords{Title: "View Cutscenes", OK: "OK", Cancel: "Cancel"}
 	if f.Archives != nil && f.Archives.Containers != nil {
 		t := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		for i, p := range map[int]*string{153: &words.Title, 0: &words.OK, 1: &words.Cancel} {
-			if s, ok := t.At(i); ok {
-				*p = s
-			}
-		}
+		t.Overlay(map[int]*string{153: &words.Title, 0: &words.OK, 1: &words.Cancel})
 	}
 	seen, _ := f.Options.EncounteredCutscenes()
 	a.SetCutsceneLibrary(f.movieCatalog(), seen, f.Options.EncounterCutscene, words)

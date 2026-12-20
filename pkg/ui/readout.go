@@ -661,7 +661,7 @@ func (v *Viewer) readoutPresent(frames int) (*image.RGBA, image.Point, bool) {
 		// says it must are written together or not at all.
 		var pic *image.RGBA
 		v.readoutText = text.Record(func() {
-			pic = composeItems(v.readoutLayout, v.font, readoutItems(v.readoutLayout, s))
+			pic = composeRows(v.readoutLayout, v.font, readoutReader(s))
 		})
 		v.readoutPic, v.readoutFresh = pic, true
 		v.readoutKey = key
@@ -678,5 +678,10 @@ func (v *Viewer) readoutPresent(frames int) (*image.RGBA, image.Point, bool) {
 // dropping every row whose field has no value, through the unit panel's own
 // row resolver.
 func readoutItems(l PanelLayout, s readoutSubject) []panelItem {
-	return resolveRows(l, rowReader{text: func(f PanelField) (string, bool) { return readoutText(s, f) }})
+	return resolveRows(l, readoutReader(s))
+}
+
+// readoutReader is the debug readout's subject as a row reader.
+func readoutReader(s readoutSubject) rowReader {
+	return rowReader{text: func(f PanelField) (string, bool) { return readoutText(s, f) }}
 }

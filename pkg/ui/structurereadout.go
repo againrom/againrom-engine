@@ -127,12 +127,12 @@ func composeStructureReadout(lines [3]string, f *text.Font) *image.RGBA {
 	if !ok {
 		return nil
 	}
-	return composeItems(l, f, resolveRows(l, rowReader{text: func(field PanelField) (string, bool) {
+	return composeRows(l, f, rowReader{text: func(field PanelField) (string, bool) {
 		if field == PanelFieldHealth {
 			return lines[2], true
 		}
 		return "", true
-	}}))
+	}})
 }
 
 // structureReadoutPresent anchors the centred lines to the card box, or

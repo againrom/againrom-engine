@@ -1496,11 +1496,16 @@ func (it panelItem) String() string {
 // like the shipped layout's SKILL/XP row — a hero who trained nothing has
 // no SKILL and still has XP — needs no rule of its own at the call site.
 func panelItems(l PanelLayout, s PanelSubject) []panelItem {
-	return resolveRows(l, rowReader{
+	return resolveRows(l, panelReader(l, s))
+}
+
+// panelReader is the unit panel's subject as a row reader.
+func panelReader(l PanelLayout, s PanelSubject) rowReader {
+	return rowReader{
 		text:  func(f PanelField) (string, bool) { return panelText(s, f) },
 		label: func(f PanelField, fallback string) string { return panelLabel(s, f, fallback) },
 		blank: func(f PanelField) bool { return l.CompactCard && s.Char.Mage && f == PanelFieldToHit },
-	})
+	}
 }
 
 // rowReader is a subject's field reader as data: the text of a field and
@@ -2023,7 +2028,14 @@ func panelBox(l PanelLayout, f *text.Font, lines []panelLine) image.Point {
 // placed outside. A guard here would be the one branch with no counterpart in
 // the measurement beside it.
 func composePanel(l PanelLayout, f *text.Font, s PanelSubject) *image.RGBA {
-	return composeItems(l, f, panelItems(l, s))
+	return composeRows(l, f, panelReader(l, s))
+}
+
+// composeRows is the one stat box: a layout's rows resolved against a reader
+// and painted. The unit panel, the debug readout and the structure readout
+// are readers of it.
+func composeRows(l PanelLayout, f *text.Font, rd rowReader) *image.RGBA {
+	return composeItems(l, f, resolveRows(l, rd))
 }
 
 // composeItems paints a box of already-resolved rows and returns it, or nil

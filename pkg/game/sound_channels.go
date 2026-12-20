@@ -84,14 +84,10 @@ func (f *FrontEnd) wireSoundOptions(a *ui.App) {
 	}
 	if f.Archives != nil {
 		table := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		for i, target := range map[int]*string{7: &controls.Words.Title, 0: &controls.Words.OK,
+		table.Overlay(map[int]*string{7: &controls.Words.Title, 0: &controls.Words.OK,
 			16: &controls.Words.Labels[audio.MusicChannel], 17: &controls.Words.Labels[audio.EffectsChannel],
 			18: &controls.Words.Labels[audio.SpeechChannel], 165: &controls.Words.Acknowledgments,
-			143: &controls.Words.Tracks, 9: &controls.Words.RandomOrder, 12: &controls.Words.Play, 14: &controls.Words.Stop} {
-			if word, ok := table.At(i); ok {
-				*target = word
-			}
-		}
+			143: &controls.Words.Tracks, 9: &controls.Words.RandomOrder, 12: &controls.Words.Play, 14: &controls.Words.Stop})
 	}
 	f.wireMusicPreferences(&controls)
 	a.SetSoundOptionControls(controls)
