@@ -37,7 +37,7 @@ func currentChildGraph1172(t *testing.T) (*sim.SavedObjects, sim.SavedItemObject
 
 func TestCityHoldings1172CurrentChildFieldsAndLosses(t *testing.T) {
 	r, row := currentChildGraph1172(t)
-	g, err := cityItemGraphFromWorld(r, 7)
+	g, _, err := cityReturnGraphFromWorld(r, 7, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestCityHoldings1172CurrentChildFieldsAndLosses(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bad := r.Clone()
 			edit(bad)
-			if _, err := cityItemGraphFromWorld(bad, 7); err == nil {
+			if _, _, err := cityReturnGraphFromWorld(bad, 7, false); err == nil {
 				t.Fatal("current graph loss was admitted")
 			}
 		})

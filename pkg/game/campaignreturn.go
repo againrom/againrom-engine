@@ -241,8 +241,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	}
 	// PARTY-ENDCULL-026 expires attached effects before restoring the pools.
 	// Keep the real actor mapping until current-source return admission ends.
-	packs := captureCityItemGraphs(party, w, ids)
-	worn := captureCityEquipmentGraphs(party, w, ids)
+	packs, worn := captureCityGraphs(party, w, ids)
 	s.Carried = carried
 	s.Town.takeMapJoined(roster, s.Carried)
 	if s.Town != nil && w != nil {

@@ -426,17 +426,20 @@ func cityGroupsFromLoaded(party []mapload.PartyMember, loaded *SnapshotOriginalC
 	for _, p := range party {
 		member[p.ID] = true
 	}
-	return cityGroupsOver(loadedPlayerGroups(source), func(a uint16) (string, bool) {
-		if a == 0 || int(a) > len(source.Objects) || source.Objects[a-1].Unit == nil {
-			return "", false
+	byActor := map[uint16]string{}
+	for i := range source.Objects {
+		if source.Objects[i].Unit == nil {
+			continue
 		}
-		identity, ok := cityTokenIdentity(source.Objects[a-1].Unit.Token)
+		identity, ok := cityTokenIdentity(source.Objects[i].Unit.Token)
 		if !ok {
-			return "", false
+			continue
 		}
-		id := boundTo[identity]
-		return id, member[id]
-	})
+		if id := boundTo[identity]; member[id] {
+			byActor[uint16(i+1)] = id
+		}
+	}
+	return cityGroupsOver(loadedPlayerGroups(source), byActor)
 }
 
 // cityGroupsFromGraph is the live membership of a town loaded from a file
@@ -470,10 +473,7 @@ func cityGroupsFromGraph(graph sav.SavedActorGraph, party []mapload.PartyMember,
 				Actors: g.Members, F1c: g.Selector, F40: g.Reference.Key, F44: g.Owner.Key})
 		}
 	}
-	return cityGroupsOver(loadedGroups(key, groups), func(a uint16) (string, bool) {
-		id, ok := byArchive[a]
-		return id, ok
-	})
+	return cityGroupsOver(loadedGroups(key, groups), byArchive)
 }
 
 // cityGroupsFromCurrent is the live membership of a town loaded from a current
@@ -494,10 +494,7 @@ func cityGroupsFromCurrent(city sav.CityData, a *currentActionData) []cityLiveGr
 			objectID[b.Object] = id
 		}
 	}
-	return cityGroupsOver(loadedPlayerGroups(city), func(object uint16) (string, bool) {
-		id, ok := objectID[object]
-		return id, ok
-	})
+	return cityGroupsOver(loadedPlayerGroups(city), objectID)
 }
 
 func applicationCurrentRaw(app *SnapshotApplicationState) (OriginalStateData, error) {

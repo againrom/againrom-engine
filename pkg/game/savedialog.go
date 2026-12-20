@@ -232,8 +232,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	mission := f.live.mission
 	party := mapload.CloneParty(mission.party)
 	ids := append([]sim.EntityID(nil), mission.ids...)
-	packs := captureCityItemGraphs(party, &world, ids)
-	worn := captureCityEquipmentGraphs(party, &world, ids)
+	packs, worn := captureCityGraphs(party, &world, ids)
 	carryParty, carryIDs := withoutFallenBodies(party, ids, &world)
 	n.Carried, n.Town.cityObjects, err = currentMissionCityParty(&world, mission.state.savedDocument, carryParty, carryIDs, mission.state.Start.Roster, n.Table)
 	if err != nil {

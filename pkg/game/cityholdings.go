@@ -101,63 +101,6 @@ func checkCityEquipmentGraph(g *sav.CityEquipmentGraph, p mapload.PartyMember) e
 	return nil
 }
 
-// Capture a closed legacy equipment fragment when one exists. The current
-// city topology carries the complete graph independently of this fragment.
-func captureCityEquipmentGraphs(party []mapload.PartyMember, w *sim.World, ids []sim.EntityID) map[string]*sav.CityEquipmentGraph {
-	if w == nil || len(party) != len(ids) || w.SavedObjects() == nil {
-		return nil
-	}
-	if _, err := w.MarshalBinary(); err != nil {
-		return nil
-	}
-	r := w.SavedObjects()
-	graphs := make(map[string]*sav.CityEquipmentGraph)
-	for i, p := range party {
-		g, err := cityEquipmentGraphFromWorld(r, ids[i])
-		if err != nil || p.ID == "" || graphs[p.ID] != nil {
-			return nil
-		}
-		graphs[p.ID] = g
-	}
-	return graphs
-}
-
-// Empty worn slots have no ItemRoot; an all-zero fragment is valid.
-func cityEquipmentGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.CityEquipmentGraph, error) {
-	g := &sav.CityEquipmentGraph{}
-	var slots [12]sim.SavedObjectID
-	var rows []sim.SavedItemObject
-	for _, root := range r.ItemRoots {
-		if root.Owner.Kind != sim.SavedOwnerActorWorn || root.Owner.Entity != entity {
-			continue
-		}
-		row, exists := r.Item(root.ID)
-		if !exists || row.Retired || root.Owner.Slot == 0 || root.Owner.Slot > sim.EquipSlots || row.Coverage != (sim.SavedObjectCoverage{}) {
-			return nil, fmt.Errorf("city return has foreign or unsupported worn item")
-		}
-		position := root.Owner.Slot - 1
-		if slots[position] != 0 {
-			return nil, fmt.Errorf("city return worn slot %d repeats", position)
-		}
-		slots[position] = row.ID
-		rows = append(rows, row)
-	}
-	objects, indices, err := cityGraphFromWorld(r, rows, "worn set")
-	if err != nil {
-		return nil, err
-	}
-	for i, id := range slots {
-		if id != 0 {
-			g.Slots[i] = indices[id]
-		}
-	}
-	g.Objects = objects
-	if err := sav.ValidateCityEquipmentGraph(g); err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
 func checkCityItemGraph(g *sav.CityItemGraph, p mapload.PartyMember) error {
 	if err := sav.ValidateCityItemGraph(g); err != nil {
 		return err
@@ -219,58 +162,103 @@ func checkCityItemGraph(g *sav.CityItemGraph, p mapload.PartyMember) error {
 	return nil
 }
 
-// Capture an optional closed legacy pack fragment before native handles clear.
-func captureCityItemGraphs(party []mapload.PartyMember, w *sim.World, ids []sim.EntityID) map[string]*sav.CityItemGraph {
+// captureCityGraphs captures the closed legacy pack and worn-equipment
+// fragments before native handles clear. Each map is nil when any member of
+// the party cannot be captured; the two are independent.
+func captureCityGraphs(party []mapload.PartyMember, w *sim.World, ids []sim.EntityID) (map[string]*sav.CityItemGraph, map[string]*sav.CityEquipmentGraph) {
 	if w == nil || len(party) != len(ids) || w.SavedObjects() == nil {
-		return nil
+		return nil, nil
 	}
 	if _, err := w.MarshalBinary(); err != nil {
-		return nil
+		return nil, nil
 	}
 	r := w.SavedObjects()
-	graphs := make(map[string]*sav.CityItemGraph)
+	packs, worn := make(map[string]*sav.CityItemGraph), make(map[string]*sav.CityEquipmentGraph)
 	for i, p := range party {
-		g, err := cityItemGraphFromWorld(r, ids[i])
-		if err != nil || p.ID == "" || graphs[p.ID] != nil {
-			return nil
+		if packs != nil {
+			g, _, err := cityReturnGraphFromWorld(r, ids[i], false)
+			if err != nil || p.ID == "" || packs[p.ID] != nil {
+				packs = nil
+			} else {
+				packs[p.ID] = g
+			}
 		}
-		graphs[p.ID] = g
+		if worn != nil {
+			_, g, err := cityReturnGraphFromWorld(r, ids[i], true)
+			if err != nil || p.ID == "" || worn[p.ID] != nil {
+				worn = nil
+			} else {
+				worn[p.ID] = g
+			}
+		}
 	}
-	return graphs
+	return packs, worn
 }
 
-func cityItemGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.CityItemGraph, error) {
-	owner := sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: entity}
-	var container *sim.SavedObjectContainer
-	for i := range r.Containers {
-		if r.Containers[i].Owner == owner {
-			container = &r.Containers[i]
-		}
-	}
-	if container == nil || container.Coverage != (sim.SavedObjectCoverage{}) {
-		return nil, fmt.Errorf("city return pack lacks complete registry")
-	}
-	g := &sav.CityItemGraph{Present: container.Present, InsertIndex: container.InsertIndex, Accumulator: container.Accumulator}
+// cityReturnGraphFromWorld is the one builder of a city return graph: the
+// pack of entity (worn false) or its worn set (worn true). Only the graph the
+// flag names is returned; an empty worn slot has no ItemRoot and an all-zero
+// fragment is valid.
+func cityReturnGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID, worn bool) (*sav.CityItemGraph, *sav.CityEquipmentGraph, error) {
 	var rows []sim.SavedItemObject
-	for position, id := range container.Items {
-		row, ok := r.Item(id)
-		if !ok || row.Retired || !r.HasLocation(id, sim.SavedItemLocation{Owner: owner, Index: uint32(position)}) || row.Coverage != (sim.SavedObjectCoverage{}) {
-			return nil, fmt.Errorf("city return has foreign or unsupported item")
+	var slots [12]sim.SavedObjectID
+	pack := &sav.CityItemGraph{}
+	noun := "pack"
+	if worn {
+		noun = "worn set"
+		for _, root := range r.ItemRoots {
+			if root.Owner.Kind != sim.SavedOwnerActorWorn || root.Owner.Entity != entity {
+				continue
+			}
+			row, exists := r.Item(root.ID)
+			if !exists || row.Retired || root.Owner.Slot == 0 || root.Owner.Slot > sim.EquipSlots || row.Coverage != (sim.SavedObjectCoverage{}) {
+				return nil, nil, fmt.Errorf("city return has foreign or unsupported worn item")
+			}
+			position := root.Owner.Slot - 1
+			if slots[position] != 0 {
+				return nil, nil, fmt.Errorf("city return worn slot %d repeats", position)
+			}
+			slots[position] = row.ID
+			rows = append(rows, row)
 		}
-		rows = append(rows, row)
+	} else {
+		owner := sim.SavedObjectOwner{Kind: sim.SavedOwnerActorPack, Entity: entity}
+		var container *sim.SavedObjectContainer
+		for i := range r.Containers {
+			if r.Containers[i].Owner == owner {
+				container = &r.Containers[i]
+			}
+		}
+		if container == nil || container.Coverage != (sim.SavedObjectCoverage{}) {
+			return nil, nil, fmt.Errorf("city return pack lacks complete registry")
+		}
+		pack = &sav.CityItemGraph{Present: container.Present, InsertIndex: container.InsertIndex, Accumulator: container.Accumulator}
+		for position, id := range container.Items {
+			row, ok := r.Item(id)
+			if !ok || row.Retired || !r.HasLocation(id, sim.SavedItemLocation{Owner: owner, Index: uint32(position)}) || row.Coverage != (sim.SavedObjectCoverage{}) {
+				return nil, nil, fmt.Errorf("city return has foreign or unsupported item")
+			}
+			rows = append(rows, row)
+		}
 	}
-	objects, indices, err := cityGraphFromWorld(r, rows, "pack")
+	objects, indices, err := cityGraphFromWorld(r, rows, noun)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if worn {
+		g := &sav.CityEquipmentGraph{Objects: objects}
+		for i, id := range slots {
+			if id != 0 {
+				g.Slots[i] = indices[id]
+			}
+		}
+		return nil, g, sav.ValidateCityEquipmentGraph(g)
 	}
 	for _, row := range rows {
-		g.Inventory = append(g.Inventory, indices[row.ID])
+		pack.Inventory = append(pack.Inventory, indices[row.ID])
 	}
-	g.Objects = objects
-	if err := sav.ValidateCityItemGraph(g); err != nil {
-		return nil, err
-	}
-	return g, nil
+	pack.Objects = objects
+	return pack, nil, sav.ValidateCityItemGraph(pack)
 }
 
 // cityGraphFromWorld builds a closed city return graph from its root items.

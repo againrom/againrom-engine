@@ -259,17 +259,18 @@ func loadedGroups(key uint32, groups []sav.CityGroupData) []loadedPlayerGroup {
 	return out
 }
 
-// cityGroupsOver builds live groups from loaded ones, naming each actor's
-// member through resolve. A member is placed once, in the first group naming
+// cityGroupsOver is the one live group reader: it builds live groups from
+// loaded ones, naming each actor's member through byActor, the actor
+// reference to party member table each source supplies. A member is placed once, in the first group naming
 // it. A group the file lists with no actor is kept; a group whose actors none
 // resolves is dropped.
-func cityGroupsOver(loaded []loadedPlayerGroup, resolve func(uint16) (string, bool)) []cityLiveGroup {
+func cityGroupsOver(loaded []loadedPlayerGroup, byActor map[uint16]string) []cityLiveGroup {
 	var out []cityLiveGroup
 	placed := map[string]bool{}
 	for _, g := range loaded {
 		live := cityLiveGroup{Payload: g.payload}
 		for _, a := range g.actors {
-			if id, ok := resolve(a); ok && !placed[id] {
+			if id, ok := byActor[a]; ok && !placed[id] {
 				placed[id] = true
 				live.Members = append(live.Members, id)
 			}
