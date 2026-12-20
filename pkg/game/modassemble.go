@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,7 +17,7 @@ import (
 )
 
 func missionPageName(name string) bool {
-	if name == titlePage || name == briefingPage || name == briefMapPage || name == unitNamesPage {
+	if slices.Contains(missionPageFiles, name) {
 		return true
 	}
 	if _, ok := objectivePageNumber(name); ok {

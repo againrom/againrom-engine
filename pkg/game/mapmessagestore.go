@@ -67,6 +67,10 @@ const (
 	messagePageForm = eventPagePrefix + "%02d.txt"
 )
 
+// missionPageFiles are the fixed names of a mission's own page files; the numbered
+// pages are the prefixes missionPageName reads beside them.
+var missionPageFiles = []string{titlePage, briefingPage, briefMapPage, unitNamesPage}
+
 // missionPageNamed is a typed name as a mission page file.
 func missionPageNamed(value string) (string, error) {
 	name := strings.ToLower(value)
