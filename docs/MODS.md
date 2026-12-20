@@ -2744,7 +2744,8 @@ A row switched off is refused at launch when a companion join of a loaded
 mod (`data/companions.toml`) waits for that talk in that chapter; the
 refusal names the towns mod, its file, line and row, and the companions
 mod with its file and line. The companions kind applies first, so the
-towns layer sees every join.
+towns layer sees every join. Before the join, her doll in the talk wears
+her record if the campaign holds one, else the start of her catalog row.
 
 Two mods that set one row need `load-after` or `requires`, as for towns; the
 check prints each override. A row a mod adds shows in its own town's

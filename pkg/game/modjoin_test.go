@@ -59,6 +59,30 @@ func TestSetModCompanionsRefusesWhatTheCampaignDoesNotBearOut(t *testing.T) {
 	}
 }
 
+// TestTalkJoinDollsShowsTheWaitingRecord proves the talk doll of a mod's
+// tavern join: with no mod join recorded no doll resolves, and with the join
+// recorded a session whose town holds companion 22's waiting record draws her
+// from it without consuming it.
+func TestTalkJoinDollsShowsTheWaitingRecord(t *testing.T) {
+	f := joinFixtureFront(t)
+	s := &CampaignSession{Town: &Town{main: 30}}
+	if dolls := s.talkJoinDolls(f.townInstall()); len(dolls) != 0 {
+		t.Fatalf("without a mod join the talk has dolls %v", dolls)
+	}
+	if err := f.SetModCompanions(mod.CompanionData{Joins: []mod.CompanionJoin{joinOf(30, 22, 22)}}); err != nil {
+		t.Fatal(err)
+	}
+	member := mapload.PartyMember{CompanionNPC: 22}
+	s = &CampaignSession{Town: &Town{main: 30, guest: &guestMission{member: &member}}}
+	dolls := s.talkJoinDolls(f.townInstall())
+	if got, ok := dolls[22]; !ok || got.CompanionNPC != 22 || len(dolls) != 1 {
+		t.Fatalf("the talk holds dolls %v, want companion 22", dolls)
+	}
+	if got, ok := s.Town.waitingRecord(companionKey(22)); !ok || got.CompanionNPC != 22 {
+		t.Fatalf("the talk doll consumed the waiting record: %v, %v", got, ok)
+	}
+}
+
 // The town companion is whatever the registry's AddHero arrays name: the
 // fixture's chapter 40 grants 23, so a join naming 23 is a town join and 25,
 // which no AddHero names, is not.

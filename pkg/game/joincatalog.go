@@ -231,23 +231,65 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	if len(s.Carried) == 0 || s.Town.registryDead(companionKey(row.Identity)) {
 		return false
 	}
-	// One person per key: a companion the registry holds joins as his record.
-	member, ok := s.Town.takeGuestJoining(row.Identity)
-	if !ok {
-		name := ""
-		if !row.TownGrant {
-			name = in.localizedNPC(row.Identity-1, "")
-		}
-		member, ok = in.character(mapload.CharacterSpec{NPC: int32(row.Identity), Mission: row.Chapter}, name, s.Carried)
-		if ok {
-			joinedWornSpells(member.WornItems[:], in.table)
-		}
-	}
+	member, ok := s.companionRecord(in, row, s.Town.takeGuestJoining)
 	if !ok {
 		return false
 	}
 	s.Carried = mapload.OwnParty(append(s.Carried, member))
 	return true
+}
+
+// companionRecord is the member joinMember builds for row: one person per
+// key, so the waiting record record answers for his identity when the town
+// holds one, else the member in.character builds from his catalog row,
+// wearing the spells the catalog joins.
+func (s *CampaignSession) companionRecord(in townInstall, row base.PartyIdentity, record func(npc int) (mapload.PartyMember, bool)) (mapload.PartyMember, bool) {
+	member, ok := record(row.Identity)
+	if ok {
+		return member, true
+	}
+	name := ""
+	if !row.TownGrant {
+		name = in.localizedNPC(row.Identity-1, "")
+	}
+	member, ok = in.character(mapload.CharacterSpec{NPC: int32(row.Identity), Mission: row.Chapter}, name, s.Carried)
+	if ok {
+		joinedWornSpells(member.WornItems[:], in.table)
+	}
+	return member, ok
+}
+
+// talkJoinDolls are the members a mod's tavern talk joins in the current
+// chapter, by the talk's NPC, as their talk doll shows them before the
+// join: the town's waiting record for her when it holds one, else the
+// start of her catalog row. It reads the waiting record without consuming
+// it and changes no session state.
+func (s *CampaignSession) talkJoinDolls(in townInstall) map[int]mapload.PartyMember {
+	if s == nil || s.Town == nil || in.table == nil {
+		return nil
+	}
+	var out map[int]mapload.PartyMember
+	for _, row := range in.joins() {
+		if row.Trigger != base.JoinTalkOpen || row.Building != mod.BuildingTavern || row.Chapter != s.Town.Chapter() {
+			continue
+		}
+		if slices.ContainsFunc(s.Carried, func(p mapload.PartyMember) bool {
+			return p.Membership().Matches(mapload.CompanionMember, row.Identity)
+		}) || s.Town.registryDead(companionKey(row.Identity)) {
+			continue
+		}
+		member, ok := s.companionRecord(in, row, func(n int) (mapload.PartyMember, bool) {
+			return s.Town.waitingRecord(companionKey(n))
+		})
+		if !ok {
+			continue
+		}
+		if out == nil {
+			out = map[int]mapload.PartyMember{}
+		}
+		out[row.TalkNPC] = member
+	}
+	return out
 }
 
 // rejoinWaiting is waitingParty on the live party, ending each record taken.

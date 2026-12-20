@@ -805,6 +805,9 @@ func (t *townScreen) shopFaces(src entrySource, party []mapload.PartyMember, pla
 	t.resolver = speakerResolver{src: src, units: t.in.Units, npcFaces: t.in.NPCFaces,
 		portraits: make(map[string]*image.RGBA), figurePics: make(map[figureCacheKey]*image.RGBA),
 		playerFigure: playerFigure, playerFigures: playerFigures}
+	// A mod's tavern talk shows the companion about to join in what she
+	// wears now, before the join adds her to the party.
+	t.resolver.campaignActors = t.sess.talkJoinDolls(t.in.townInstall())
 	if t.room == roomTavern {
 		t.resolver.cast = t.tavernSpeakerCast()
 	}
