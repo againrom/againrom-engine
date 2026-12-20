@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"againrom/pkg/words"
 )
 
 // A multiplayer map's menu lists Diplomacy and neither Save nor Load, each
@@ -120,7 +122,86 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 		t.Fatal("the window opened again does not show the kept mark")
 	}
 	f.pages.menu = GameMenuProfile{}
-	if f.rebuildGameMenu(gameMenuDiplomacyPage, 0); len(f.menuRows()) != len(state)*3+2 {
-		t.Fatalf("first game: %d rows, want three columns per player", len(f.menuRows()))
+	if f.rebuildGameMenu(gameMenuDiplomacyPage, 0); len(f.menuRows()) != len(state)*4+2 {
+		t.Fatalf("first game: %d rows, want four columns per player", len(f.menuRows()))
+	}
+}
+
+func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
+	for _, h := range []struct{ header, next string }{
+		{AuthoredWords().DiplomacyHeader, "SILENT"},
+		{"    Player           enemy  alliance  silent", "silent"},
+	} {
+		for _, lang := range []string{"english", "russian"} {
+			a := nativeMenuApp(t, image.Pt(1024, 768))
+			f := a.flow
+			w := installedWords()
+			w.Engine = words.For(lang)
+			w.DiplomacyHeader = ""
+			if h.header != AuthoredWords().DiplomacyHeader {
+				w.DiplomacyHeader = h.header
+			}
+			f.words = w
+			f.pages.menu = gameMenuProfiles[0].profile
+			visible := words.For(lang).Text("diplomacy.visible")
+			wantHeader := strings.Replace(h.header, h.next, visible+"  "+h.next, 1)
+			state := []GameMenuRelation{{Slot: 2, Name: "Hi"}}
+			kept := 0
+			f.viewer.SetGameMenuContext(func() GameMenuContext {
+				return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap, Relations: state,
+					Diplomacy: func(r []GameMenuRelation) { kept, state = kept+1, r }}
+			})
+			now := time.Unix(0, 0)
+			click := func(r image.Rectangle) {
+				x, y, ok := a.nativeFrameToWindow(r.Min.Add(r.Size().Div(2)))
+				if !ok {
+					t.Fatalf("control %v not on the window", r)
+				}
+				a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, now)
+				a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now)
+			}
+			f.closeGameMenu()
+			f.openGameMenu(ScreenMap)
+			a.step(appInput{Typed: "d"}, now)
+			if _, ok := f.settingsPage(); !ok || f.menuPage != gameMenuDiplomacyPage {
+				t.Fatalf("d opened page %v", f.menuPage)
+			}
+			if got := f.diplomacyHeader(); got != wantHeader {
+				t.Fatalf("%s %q: header %q, want %q", lang, h.header, got, wantHeader)
+			}
+			if extras := a.diplomacyExtras(); extras[0].label != wantHeader {
+				t.Fatalf("%s %q: caption %q, want %q", lang, h.header, extras[0].label, wantHeader)
+			}
+			var controls []settingsControl
+			for _, r := range f.menuRows() {
+				controls = append(controls, a.diplomacyControl(r))
+			}
+			if len(controls) != len(state)*4+2 {
+				t.Fatalf("%s %q: %d controls, want four checkboxes per player, OK and Cancel", lang, h.header, len(controls))
+			}
+			fields := strings.Fields(wantHeader)
+			centres := f.diplomacyColumnCentres(4)
+			for c := 0; c+1 < len(centres); c++ {
+				if need := (f.menuFont.Advance(fields[c+1]) + f.menuFont.Advance(fields[c+2]) + 1) / 2; centres[c+1]-centres[c] < need {
+					t.Fatalf("%s %q: columns %q and %q overlap: centres %v", lang, h.header, fields[c+1], fields[c+2], centres)
+				}
+			}
+			for i, c := range controls[:len(controls)-2] {
+				word := fields[1+i%4]
+				at := strings.Index(wantHeader, word)
+				centre := diplomacyHeaderAt(diplomacyBars).X + f.menuFont.Advance(wantHeader[:at]) + f.menuFont.Advance(word)/2
+				if c.kind != settingsCheck || (c.rect.Min.X+c.rect.Max.X)/2 != centre || !c.rect.In(diplomacyBarRect(diplomacyBars, i/4)) || c.on {
+					t.Fatalf("%s %q: checkbox %d (%s) = %+v, want on its player's bar under x %d", lang, h.header, i, word, c, centre)
+				}
+			}
+			click(controls[2].rect)
+			if !f.diplomacy.relations[0].Marks[DiplomacyVisible] || state[0].Marks[DiplomacyVisible] || kept != 0 {
+				t.Fatalf("%s %q: a click did not mark the window's Visible copy alone", lang, h.header)
+			}
+			click(controls[len(controls)-2].rect)
+			if f.menuPage != gameMenuRoot || kept != 1 || !state[0].Marks[DiplomacyVisible] {
+				t.Fatalf("%s %q: OK page %v, kept %d, state %+v", lang, h.header, f.menuPage, kept, state)
+			}
+		}
 	}
 }

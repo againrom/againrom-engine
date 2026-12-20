@@ -112,6 +112,7 @@
 "options.autocast_minimum" = "Минимальный"
 "options.autocast_average" = "Средний"
 "options.autocast_maximum" = "Максимальный"
+"diplomacy.visible" = "ОБЗОР"
 
 # Timed autosave rows; %d is the minute count.
 "autosave.toggle" = "Автосохранение"

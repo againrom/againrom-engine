@@ -35,9 +35,9 @@ const (
 	diplomacyCheck     = 24
 )
 
-// firstGameDiplomacyColumns are the first game's columns, its header's
-// enemy, alliance and silent.
-var firstGameDiplomacyColumns = []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, DiplomacySilent}
+// firstGameDiplomacyColumns are the first game's columns: its
+// enemy, alliance, visible and silent.
+var firstGameDiplomacyColumns = []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, DiplomacyVisible, DiplomacySilent}
 
 func (p GameMenuProfile) diplomacyColumns() []DiplomacyColumn {
 	if p.DiplomacyColumns == nil {
@@ -98,7 +98,33 @@ func (f *flow) keepDiplomacy() {
 }
 
 func (f *flow) diplomacyHeader() string {
-	return cmp.Or(f.words.DiplomacyHeader, AuthoredWords().DiplomacyHeader)
+	header := cmp.Or(f.words.DiplomacyHeader, AuthoredWords().DiplomacyHeader)
+	columns := f.pages.menu.diplomacyColumns()
+	pos := slices.Index(columns, DiplomacyVisible)
+	if pos < 0 || len(spaceWords(header)) != len(columns) {
+		return header
+	}
+	visible := f.words.Engine.Text("diplomacy.visible")
+	if pos+1 == len(columns) {
+		return header + "  " + visible
+	}
+	word := 0
+	for i := 0; i < len(header); {
+		if header[i] == ' ' {
+			i++
+			continue
+		}
+		j := i
+		for j < len(header) && header[j] != ' ' {
+			j++
+		}
+		if word == pos+1 {
+			return header[:i] + visible + "  " + header[i:]
+		}
+		word++
+		i = j
+	}
+	return header
 }
 
 // diplomacyAdvance is s's drawn width.

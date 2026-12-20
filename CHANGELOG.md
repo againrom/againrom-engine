@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] The Diplomacy window of a first-game multiplayer map now has the fourth column, Visible, to share your view with another player, as in the second game; before, it had only Enemy, Alliance and Silent.
 - [BASE] A short drag in the shop now starts after the same mouse distance wherever you press, on a scaled window.
 - [BASE] Dragging a worn item off a hero on the mission screen now starts after the same real mouse distance wherever on the figure you press, so a short drag that worked on one hero no longer fails on another.
 - [ROM1] A Control Spirit staff or item now raises the dead creature during the same attack instead of one moment later.
