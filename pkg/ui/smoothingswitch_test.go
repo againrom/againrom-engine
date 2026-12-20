@@ -142,7 +142,7 @@ func TestFilmSmoothingOffUsesHardPixels(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		a.SetFrameSmoothing(on)
 		*calls = nil
-		a.drawCutscene(ebiten.NewImage(900, 675))
+		a.drawCutscene(ebiten.NewImage(900, 675), a.cutsceneOverlay())
 		want := "catmullrom"
 		if !on {
 			want = "nearest"

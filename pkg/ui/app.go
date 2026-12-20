@@ -1441,9 +1441,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.flow.screen == ScreenChargen && a.flow.chargen != nil {
 		a.flow.chargen.advancePresentation(now, !in.Unfocused)
 	}
-	if a.flow.screen == ScreenCutsceneLibrary || a.flow.screen == ScreenCredits {
-		a.stepMedia(in, now)
-		return false
+	if h := screenHandlers[a.flow.screen]; h.OwnsTick {
+		return h.Step(a, &in, now)
 	}
 	a.flow.settleCover()
 	if clock, ok := a.flow.town.(TownSeatClock); ok {
@@ -1580,733 +1579,730 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.stepGameFunctionKeys(in) {
 		return false
 	}
-	if a.flow.screen == ScreenGameMenu && a.flow.menuBack == ScreenMap && a.flow.viewer != nil {
-		a.flow.viewer.pollNet()
-		if a.flow.viewer.TakeNetChangeMap() {
-			a.flow.changeSessionMap(false)
-			return false
-		}
-	}
 	if h, ok := screenHandlers[a.flow.screen]; ok && h.Step != nil {
-		return h.Step(a, in, now)
+		return h.Step(a, &in, now)
 	}
-	switch a.flow.screen {
-	case ScreenMap:
-		quickBlocked := in.Unfocused || a.flow.popupOpen()
-		// THE FRAME GUARD'S OWN BASELINE. Captured before the advance below runs,
-		// so the comparison after it can ask the one question that stays true
-		// across every destination a notice can choose: did THIS statement change
-		// what viewer is adopted.
-		viewer := a.flow.viewer
-		if viewer != nil && viewer.goldModalOpen() {
-			if a.flow.noticeOpen() {
-				viewer.cancelGold()
-			} else {
-				viewer.blink.tick(now)
-				in = a.stepGoldModal(viewer, in)
-			}
-		}
+	return false
+}
 
-		// Dialogue owns its complete pointer gesture before the map sees input.
-		// The outcome panels retain their press actions and release suppression.
-		// Return selects the default action; Escape is handled above.
-		if a.flow.noticeOpen() && a.flow.viewer.NoticeReplyCount() > 0 {
-			if k := a.stepDialogueReplies(&in); k > 0 {
-				a.flow.advanceNotice(NoticeReply1 + NoticeAction(k-1))
-			}
-		} else if a.flow.noticeOpen() {
-			if hv := a.flow.viewer; hv.help != nil {
-				hv.helpTab(in.PaneMode)
-				hv.helpKeys(in.Up, in.Down, in.PageUp, in.PageDown)
-				if hv.helpPointer(in) {
-					in.PrimaryPressed = false
-				}
-			}
-			mouseAction, mouseAdvance := a.flow.viewer.noticeActionAt(in.CursorX, in.CursorY)
-			dialogue := a.flow.viewer.noticeKind.row().dialogue
-			if dialogue {
-				owner, _ := a.currentDialoguePointerOwner()
-				mouseAdvance = a.stepDialoguePointer(in, owner, a.flow.viewer.noticeDialogueInside(in.CursorX, in.CursorY))
-				in.PrimaryPressed, in.PrimaryReleased = false, false
-			} else {
-				mouseAdvance = a.stepNoticeButtons(&in)
-			}
-			if in.Enter || mouseAdvance {
+// stepMap is the mission map screen's Step. It steps a copy of the tick's
+// input and writes the copy back on return, so the deferred steps of App.step
+// read the input as the map left it.
+func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
+	in := *at
+	defer func() { *at = in }()
+	quickBlocked := in.Unfocused || a.flow.popupOpen()
+	// THE FRAME GUARD'S OWN BASELINE. Captured before the advance below runs,
+	// so the comparison after it can ask the one question that stays true
+	// across every destination a notice can choose: did THIS statement change
+	// what viewer is adopted.
+	viewer := a.flow.viewer
+	if viewer != nil && viewer.goldModalOpen() {
+		if a.flow.noticeOpen() {
+			viewer.cancelGold()
+		} else {
+			viewer.blink.tick(now)
+			in = a.stepGoldModal(viewer, in)
+		}
+	}
+
+	// Dialogue owns its complete pointer gesture before the map sees input.
+	// The outcome panels retain their press actions and release suppression.
+	// Return selects the default action; Escape is handled above.
+	if a.flow.noticeOpen() && a.flow.viewer.NoticeReplyCount() > 0 {
+		if k := a.stepDialogueReplies(&in); k > 0 {
+			a.flow.advanceNotice(NoticeReply1 + NoticeAction(k-1))
+		}
+	} else if a.flow.noticeOpen() {
+		if hv := a.flow.viewer; hv.help != nil {
+			hv.helpTab(in.PaneMode)
+			hv.helpKeys(in.Up, in.Down, in.PageUp, in.PageDown)
+			if hv.helpPointer(in) {
 				in.PrimaryPressed = false
-				action := a.flow.viewer.noticeDefaultAction()
-				if mouseAdvance {
-					action = mouseAction
-				}
-				a.flow.advanceNotice(action)
 			}
 		}
-		// A POPUP TAKES EVERY OTHER MAP-SCREEN INPUT. The product's author has now
-		// taken the rest. The gate is ONE early return below, after the advance;
-		// the three inputs above are the whole of what still answers while a popup
-		// is up.
+		mouseAction, mouseAdvance := a.flow.viewer.noticeActionAt(in.CursorX, in.CursorY)
+		dialogue := a.flow.viewer.noticeKind.row().dialogue
+		if dialogue {
+			owner, _ := a.currentDialoguePointerOwner()
+			mouseAdvance = a.stepDialoguePointer(in, owner, a.flow.viewer.noticeDialogueInside(in.CursorX, in.CursorY))
+			in.PrimaryPressed, in.PrimaryReleased = false, false
+		} else {
+			mouseAdvance = a.stepNoticeButtons(&in)
+		}
+		if in.Enter || mouseAdvance {
+			in.PrimaryPressed = false
+			action := a.flow.viewer.noticeDefaultAction()
+			if mouseAdvance {
+				action = mouseAction
+			}
+			a.flow.advanceNotice(action)
+		}
+	}
+	// A POPUP TAKES EVERY OTHER MAP-SCREEN INPUT. The product's author has now
+	// taken the rest. The gate is ONE early return below, after the advance;
+	// the three inputs above are the whole of what still answers while a popup
+	// is up.
+	//
+	// THE GUARD IS THE VIEWER, NOT THE SCREEN. Until this story every
+	// destination a notice could choose left the map screen — the menu, or
+	// the map list — so "did the screen change" and "did the advance
+	// navigate" were the same question. AN ADVANCE ONTO A SUCCESSOR IS NOT:
+	// enter() sets f.screen back to ScreenMap on the very statement that
+	// adopts the new viewer, so a screen test here would read ScreenMap before
+	// the advance and ScreenMap after it and see no change — and the rest of
+	// this arm would go on to tick, step and command a mission that press had
+	// no part in (AC-9, R-2). The viewer identity is what actually moved:
+	// leaveMap nils it and enter replaces it, on every one of the seam's
+	// destinations, and a notice that only paged is the one case that touches
+	// neither.
+	if a.flow.viewer != viewer || a.flow.screen != ScreenMap {
+		// A destination was taken. Whatever it left showing — the menu, the map
+		// list, or a freshly adopted successor — is laid out here and nowhere
+		// else on this arm, which is what every other route that adopts a viewer
+		// already does on the statement it adopts one (OpenMission, both choose()
+		// sites, the chargen door). Skipping it for this one route would leave a
+		// successor's camera at whatever size its Viewer happened to be built
+		// with and its armed start view unapplied — the one door into a map
+		// screen that never sized itself to its window (AC-13).
+		a.syncViewerLayout()
+		return false
+	}
+
+	// The five cadence keys, resolved BEFORE the advance below. A press
+	// therefore takes effect on the frame it is made on: the stop this frame
+	// set is already set when the advance asks whether to run, and the rate
+	// this frame selected is already the rate it runs at.
+	//
+	// It is the ONLY call to it and it is on THIS ARM, which is the whole of
+	// "on every other screen all five do nothing" — the menu and picker
+	// arms have no statement to reach a cadence through.
+	//
+	// It moves no camera and changes no selection: those are v.step's and
+	// v.command's below, and this call touches neither.
+	stepped := !a.flow.popupOpen()
+	a.flow.stepCadence(in.Pause && !quickBlocked, in.Faster, in.Slower, in.Unpaced, in.Paced)
+	if stepped && in.Faster != in.Slower && !in.AttackHeld && a.flow.viewer != nil {
+		a.flow.viewer.postSpeedNotice(a.flow.rung)
+	}
+	if in.SpeedReset && a.flow.resetCadence() && a.flow.viewer != nil {
+		a.flow.viewer.postSpeedNotice(a.flow.rung)
+	}
+
+	// ONE advance, here and nowhere else in the front-end. The call is
+	// unconditional on this arm and absent from every other, so "once per
+	// map-screen tick" is a property of there being a single call site on a
+	// single arm rather than a rule someone has to keep.
+	//
+	// IT STAYS UNCONDITIONAL UNDER AN OPEN NOTICE, and that is deliberate
+	// rather than something 0073 forgot. A suspended world is one that has
+	// been TOLD it is stopped, by the cadence call above — not one that is
+	// no longer asked. The far side consumes its pacing baseline on every call
+	// including the stopped one, so the span a notice covers is spent as it
+	// passes. Not calling would leave that span owed, and the first call after
+	// a dismissal would pay it up to its catch-up bound: a quarter-second of
+	// world time in one frame, every walking unit jumping. It would freeze the
+	// world's own readout for the same span too, because that push rides this
+	// call.
+	//
+	// Nil is the ordinary case for a loader that put nothing under the map.
+	if tick := a.flow.tick; tick != nil {
+		tick()
+	}
+	if a.flow.viewer != nil && a.flow.viewer.TakeNetChangeMap() {
+		a.flow.changeSessionMap(false)
+		return false
+	}
+	if v := a.flow.viewer; v != nil {
+		// The same method the standalone viewer's Update calls. Routing the
+		// map screen through it is what makes the two entry points' camera
+		// behaviour one thing rather than two that must be kept in step.
 		//
-		// THE GUARD IS THE VIEWER, NOT THE SCREEN. Until this story every
-		// destination a notice could choose left the map screen — the menu, or
-		// the map list — so "did the screen change" and "did the advance
-		// navigate" were the same question. AN ADVANCE ONTO A SUCCESSOR IS NOT:
-		// enter() sets f.screen back to ScreenMap on the very statement that
-		// adopts the new viewer, so a screen test here would read ScreenMap before
-		// the advance and ScreenMap after it and see no change — and the rest of
-		// this arm would go on to tick, step and command a mission that press had
-		// no part in (AC-9, R-2). The viewer identity is what actually moved:
-		// leaveMap nils it and enter replaces it, on every one of the seam's
-		// destinations, and a notice that only paged is the one case that touches
-		// neither.
-		if a.flow.viewer != viewer || a.flow.screen != ScreenMap {
-			// A destination was taken. Whatever it left showing — the menu, the map
-			// list, or a freshly adopted successor — is laid out here and nowhere
-			// else on this arm, which is what every other route that adopts a viewer
-			// already does on the statement it adopts one (OpenMission, both choose()
-			// sites, the chargen door). Skipping it for this one route would leave a
-			// successor's camera at whatever size its Viewer happened to be built
-			// with and its armed start view unapplied — the one door into a map
-			// screen that never sized itself to its window (AC-13).
-			a.syncViewerLayout()
+		// ITS ORDER AGAINST THE ADVANCE ABOVE IS NOW LOAD-BEARING, and until 0077
+		// it was not: this comment said the two were independent because neither
+		// read what the other wrote, and that was true while the step only moved
+		// a camera. A POPUP IS RAISED INSIDE THE ADVANCE — the far side settles
+		// its notices inside the tick loop — so the step's own gate below sees
+		// it on the very frame it is raised on. Reversing these two statements
+		// would leave a selection rectangle latched into the first frame the box
+		// is drawn on, and nothing else in the tree would fail.
+		//
+		// It is also why it stands FIRST among the viewer's statements now,
+		// where the lattice used to: the popup gate below has to be one
+		// statement, and the step must run under it rather than beside it.
+		v.step(in.Viewer, now)
+
+		if a.flow.popupOpen() {
 			return false
 		}
+		in.suppressAltLetters()
+		// Backspace empties the message line and does nothing else (MENU-061).
+		if in.ClearMessages {
+			v.ClearMessages()
+		}
+		if in.FPS {
+			v.ToggleFPS()
+		}
+		v.quickSpellLabels = missionShortcutMarks(a.activeMissionKeys(), a.player.keys)
+		if !quickBlocked {
+			for slot, pressed := range in.QuickSpell {
+				if in.BindItem[slot] {
+					v.bindShortcutItem(slot, in.CursorX, in.CursorY)
+				}
+				if in.BindSpell[slot] {
+					v.quickSpell(slot, true, in.CursorX, in.CursorY)
+				}
+				if pressed && !in.BindItem[slot] && !in.BindSpell[slot] {
+					v.quickSpell(slot, false, in.CursorX, in.CursorY)
+				}
+			}
+		}
 
-		// The five cadence keys, resolved BEFORE the advance below. A press
-		// therefore takes effect on the frame it is made on: the stop this frame
-		// set is already set when the advance asks whether to run, and the rate
-		// this frame selected is already the rate it runs at.
+		// THE CAMPAIGN DOCUMENTS PANEL'S OWN DOOR. The request was raised inside
+		// the advance above, by the tier that reads item codes, and it is drained
+		// HERE — on the map arm, below the popup gate — because that is this
+		// build's reading of the original's own gate on the panel's only shower:
+		// `campaign+0x3dc == 1`, which TOWN-352 reads as bit 0 alone, the mission
+		// frame up with no other surface over it. Below the popup gate is the
+		// same statement in this build's terms (DIV-298).
 		//
-		// It is the ONLY call to it and it is on THIS ARM, which is the whole of
-		// "on every other screen all five do nothing" — the menu and picker
-		// arms have no statement to reach a cadence through.
+		// It returns, because the panel is a screen: every statement
+		// below this one on this arm reads a map screen that is no
+		// longer showing. A refusal — nothing collected — falls through
+		// and the rest of the arm runs as it always did, which is what
+		// makes an unusable item do nothing rather than open an empty
+		// sheet.
 		//
-		// It moves no camera and changes no selection: those are v.step's and
-		// v.command's below, and this call touches neither.
-		stepped := !a.flow.popupOpen()
-		a.flow.stepCadence(in.Pause && !quickBlocked, in.Faster, in.Slower, in.Unpaced, in.Paced)
-		if stepped && in.Faster != in.Slower && !in.AttackHeld && a.flow.viewer != nil {
-			a.flow.viewer.postSpeedNotice(a.flow.rung)
-		}
-		if in.SpeedReset && a.flow.resetCadence() && a.flow.viewer != nil {
-			a.flow.viewer.postSpeedNotice(a.flow.rung)
-		}
-
-		// ONE advance, here and nowhere else in the front-end. The call is
-		// unconditional on this arm and absent from every other, so "once per
-		// map-screen tick" is a property of there being a single call site on a
-		// single arm rather than a rule someone has to keep.
-		//
-		// IT STAYS UNCONDITIONAL UNDER AN OPEN NOTICE, and that is deliberate
-		// rather than something 0073 forgot. A suspended world is one that has
-		// been TOLD it is stopped, by the cadence call above — not one that is
-		// no longer asked. The far side consumes its pacing baseline on every call
-		// including the stopped one, so the span a notice covers is spent as it
-		// passes. Not calling would leave that span owed, and the first call after
-		// a dismissal would pay it up to its catch-up bound: a quarter-second of
-		// world time in one frame, every walking unit jumping. It would freeze the
-		// world's own readout for the same span too, because that push rides this
-		// call.
-		//
-		// Nil is the ordinary case for a loader that put nothing under the map.
-		if tick := a.flow.tick; tick != nil {
-			tick()
-		}
-		if a.flow.viewer != nil && a.flow.viewer.TakeNetChangeMap() {
-			a.flow.changeSessionMap(false)
-			return false
-		}
-		if v := a.flow.viewer; v != nil {
-			// The same method the standalone viewer's Update calls. Routing the
-			// map screen through it is what makes the two entry points' camera
-			// behaviour one thing rather than two that must be kept in step.
-			//
-			// ITS ORDER AGAINST THE ADVANCE ABOVE IS NOW LOAD-BEARING, and until 0077
-			// it was not: this comment said the two were independent because neither
-			// read what the other wrote, and that was true while the step only moved
-			// a camera. A POPUP IS RAISED INSIDE THE ADVANCE — the far side settles
-			// its notices inside the tick loop — so the step's own gate below sees
-			// it on the very frame it is raised on. Reversing these two statements
-			// would leave a selection rectangle latched into the first frame the box
-			// is drawn on, and nothing else in the tree would fail.
-			//
-			// It is also why it stands FIRST among the viewer's statements now,
-			// where the lattice used to: the popup gate below has to be one
-			// statement, and the step must run under it rather than beside it.
-			v.step(in.Viewer, now)
-
-			if a.flow.popupOpen() {
+		// A Shop structure use opens the town's Shop page over the mission
+		// on the same gate; the map's clock stands while it shows (DIV-4219).
+		// The standing requests are taken in row order, so a refused panel
+		// lets the Shop page open in the same frame.
+		for {
+			kind, ok := v.TakeCoverRequest()
+			if !ok {
+				break
+			}
+			if a.flow.openCover(kind, ScreenMap) {
+				a.syncViewerLayout()
 				return false
 			}
-			in.suppressAltLetters()
-			// Backspace empties the message line and does nothing else (MENU-061).
-			if in.ClearMessages {
-				v.ClearMessages()
-			}
-			if in.FPS {
-				v.ToggleFPS()
-			}
-			v.quickSpellLabels = missionShortcutMarks(a.activeMissionKeys(), a.player.keys)
-			if !quickBlocked {
-				for slot, pressed := range in.QuickSpell {
-					if in.BindItem[slot] {
-						v.bindShortcutItem(slot, in.CursorX, in.CursorY)
-					}
-					if in.BindSpell[slot] {
-						v.quickSpell(slot, true, in.CursorX, in.CursorY)
-					}
-					if pressed && !in.BindItem[slot] && !in.BindSpell[slot] {
-						v.quickSpell(slot, false, in.CursorX, in.CursorY)
-					}
-				}
-			}
+		}
 
-			// THE CAMPAIGN DOCUMENTS PANEL'S OWN DOOR. The request was raised inside
-			// the advance above, by the tier that reads item codes, and it is drained
-			// HERE — on the map arm, below the popup gate — because that is this
-			// build's reading of the original's own gate on the panel's only shower:
-			// `campaign+0x3dc == 1`, which TOWN-352 reads as bit 0 alone, the mission
-			// frame up with no other surface over it. Below the popup gate is the
-			// same statement in this build's terms (DIV-298).
-			//
-			// It returns, because the panel is a screen: every statement
-			// below this one on this arm reads a map screen that is no
-			// longer showing. A refusal — nothing collected — falls through
-			// and the rest of the arm runs as it always did, which is what
-			// makes an unusable item do nothing rather than open an empty
-			// sheet.
-			//
-			// A Shop structure use opens the town's Shop page over the mission
-			// on the same gate; the map's clock stands while it shows (DIV-4219).
-			// The standing requests are taken in row order, so a refused panel
-			// lets the Shop page open in the same frame.
-			for {
-				kind, ok := v.TakeCoverRequest()
-				if !ok {
-					break
-				}
-				if a.flow.openCover(kind, ScreenMap) {
-					a.syncViewerLayout()
-					return false
-				}
-			}
+		// THE LATTICE. It moves no camera, no selection and no world — it
+		// changes what the frame draws and nothing else — so its position among
+		// the viewer's statements is not observable, and it is early only so that
+		// the frame this press lands on is already drawn with the answer.
+		//
+		// It is the ONLY call to it and it is on THIS ARM, which is the
+		// whole of "on every other screen it does nothing": the menu and
+		// picker arms have no statement to reach a viewer through.
+		if in.Grid && a.cheatsUnlocked() {
+			v.ToggleGrid()
+		}
 
-			// THE LATTICE. It moves no camera, no selection and no world — it
-			// changes what the frame draws and nothing else — so its position among
-			// the viewer's statements is not observable, and it is early only so that
-			// the frame this press lands on is already drawn with the answer.
-			//
-			// It is the ONLY call to it and it is on THIS ARM, which is the
-			// whole of "on every other screen it does nothing": the menu and
-			// picker arms have no statement to reach a viewer through.
-			if in.Grid && a.cheatsUnlocked() {
-				v.ToggleGrid()
-			}
+		// THE READOUT, beside the lattice and under its rules exactly. It moves
+		// no camera, no selection and no world; its position on this arm is
+		// therefore not observable, and it is early only so that the frame this
+		// press lands on is already drawn with the answer.
+		//
+		// It is the ONLY call to it and it is on THIS ARM, which is the
+		// whole of "on every other screen it does nothing": the menu and
+		// picker arms have no statement to reach a viewer through.
+		//
+		// It is a HIDE, not a show. The box is on from the moment a map
+		// opens — a readout that had to be switched on could not report the
+		// key that switched it on — so this key exists for the frame the
+		// owner wants clean.
+		if in.Readout && a.cheatsUnlocked() {
+			v.ToggleReadout()
+		}
 
-			// THE READOUT, beside the lattice and under its rules exactly. It moves
-			// no camera, no selection and no world; its position on this arm is
-			// therefore not observable, and it is early only so that the frame this
-			// press lands on is already drawn with the answer.
-			//
-			// It is the ONLY call to it and it is on THIS ARM, which is the
-			// whole of "on every other screen it does nothing": the menu and
-			// picker arms have no statement to reach a viewer through.
-			//
-			// It is a HIDE, not a show. The box is on from the moment a map
-			// opens — a readout that had to be switched on could not report the
-			// key that switched it on — so this key exists for the frame the
-			// owner wants clean.
-			if in.Readout && a.cheatsUnlocked() {
-				v.ToggleReadout()
+		// THE DAMAGE NUMERALS, beside the lattice and the readout and under their
+		// rules exactly. It moves no camera, no selection and no world, so its
+		// position on this arm is not observable, and it is here only so that the
+		// frame this press lands on is already composed with the answer.
+		//
+		// It is the ONLY call to it and it is on THIS ARM, which is the
+		// whole of "on every other screen it does nothing".
+		//
+		// It is a HIDE, not a show: figures are drawn from the moment a map
+		// opens, which is the original's own default, so this key exists for
+		// the frame the owner wants clean. And it gates CREATION rather than
+		// drawing, so turning it back on reveals nothing that accrued while
+		// it was off.
+		if in.Numerals {
+			if !a.flow.cycleGameOption(GameOptionDamage) {
+				v.ToggleDamageNumerals()
+				on, _ := v.DamageNumerals()
+				v.postSettingNotice(noticeSlotFlyingDamage, noticeState(on))
+			} else {
+				a.postOptionNotice(v, GameOptionDamage, noticeSlotFlyingDamage)
 			}
+		}
 
-			// THE DAMAGE NUMERALS, beside the lattice and the readout and under their
-			// rules exactly. It moves no camera, no selection and no world, so its
-			// position on this arm is not observable, and it is here only so that the
-			// frame this press lands on is already composed with the answer.
-			//
-			// It is the ONLY call to it and it is on THIS ARM, which is the
-			// whole of "on every other screen it does nothing".
-			//
-			// It is a HIDE, not a show: figures are drawn from the moment a map
-			// opens, which is the original's own default, so this key exists for
-			// the frame the owner wants clean. And it gates CREATION rather than
-			// drawing, so turning it back on reveals nothing that accrued while
-			// it was off.
-			if in.Numerals {
-				if !a.flow.cycleGameOption(GameOptionDamage) {
-					v.ToggleDamageNumerals()
-					on, _ := v.DamageNumerals()
-					v.postSettingNotice(noticeSlotFlyingDamage, noticeState(on))
-				} else {
-					a.postOptionNotice(v, GameOptionDamage, noticeSlotFlyingDamage)
-				}
+		// THE DAY/NIGHT SWITCH AND THE LIGHTING-CLOCK SCRUB, beside the three
+		// above and under their rules exactly. Neither moves a camera, a
+		// selection or a world — both rebuild the light the frame is drawn by
+		// and nothing else — so their position on this arm is not observable,
+		// and they are here only so that the frame each press lands on is already
+		// lit with the answer.
+		//
+		// They are the ONLY calls to either and they are on THIS ARM, which
+		// is the whole of "on every other screen they do nothing".
+		//
+		// THE SWITCH IS ON WHEN A MAP OPENS, which is the original's
+		// compiled default, so N is the key for the fixed sun rather than
+		// for the moving one — the reverse of the lattice and the readout,
+		// and stated because the asymmetry is easy to read as a bug.
+		if in.TimeFlow {
+			if !a.flow.cycleGameOption(GameOptionDayNight) {
+				v.ToggleTimeFlow()
+				v.postSettingNotice(noticeSlotDayNight, noticeState(v.TimeFlow()))
+			} else {
+				a.postOptionNotice(v, GameOptionDayNight, noticeSlotDayNight)
 			}
+		}
+		if in.AutoHealing && a.flow.cycleGameOption(GameOptionAutoHealing) {
+			a.postOptionNotice(v, GameOptionAutoHealing, noticeSlotAutoHealing)
+		}
+		if in.LightStep {
+			v.StepLightClock()
+		}
 
-			// THE DAY/NIGHT SWITCH AND THE LIGHTING-CLOCK SCRUB, beside the three
-			// above and under their rules exactly. Neither moves a camera, a
-			// selection or a world — both rebuild the light the frame is drawn by
-			// and nothing else — so their position on this arm is not observable,
-			// and they are here only so that the frame each press lands on is already
-			// lit with the answer.
-			//
-			// They are the ONLY calls to either and they are on THIS ARM, which
-			// is the whole of "on every other screen they do nothing".
-			//
-			// THE SWITCH IS ON WHEN A MAP OPENS, which is the original's
-			// compiled default, so N is the key for the fixed sun rather than
-			// for the moving one — the reverse of the lattice and the readout,
-			// and stated because the asymmetry is easy to read as a bug.
-			if in.TimeFlow {
-				if !a.flow.cycleGameOption(GameOptionDayNight) {
-					v.ToggleTimeFlow()
-					v.postSettingNotice(noticeSlotDayNight, noticeState(v.TimeFlow()))
-				} else {
-					a.postOptionNotice(v, GameOptionDayNight, noticeSlotDayNight)
-				}
+		// THE SHOW-HEALTH SETTING, beside the four above and under their rules
+		// exactly (round 3). It moves no camera, no selection and no world — it
+		// decides which units statusBars answers for — so its position
+		// on this arm is not observable.
+		//
+		// It is the ONLY call to it and it is on THIS ARM, which is the
+		// whole of "on every other screen it does nothing".
+		//
+		// It is a HIDE, not a show: bars are drawn from the moment a map
+		// opens, so the switch's first press is the "Show Health Off" the
+		// shipped caption names (`DIV-333`).
+		if in.ShowHealth {
+			if !a.flow.cycleGameOption(GameOptionHealth) {
+				v.ToggleShowHealth()
+				v.postSettingNotice(noticeSlotShowHealth, noticeState(v.HealthBarsShown()))
+			} else {
+				a.postOptionNotice(v, GameOptionHealth, noticeSlotShowHealth)
 			}
-			if in.AutoHealing && a.flow.cycleGameOption(GameOptionAutoHealing) {
-				a.postOptionNotice(v, GameOptionAutoHealing, noticeSlotAutoHealing)
-			}
-			if in.LightStep {
-				v.StepLightClock()
-			}
+		}
 
-			// THE SHOW-HEALTH SETTING, beside the four above and under their rules
-			// exactly (round 3). It moves no camera, no selection and no world — it
-			// decides which units statusBars answers for — so its position
-			// on this arm is not observable.
-			//
-			// It is the ONLY call to it and it is on THIS ARM, which is the
-			// whole of "on every other screen it does nothing".
-			//
-			// It is a HIDE, not a show: bars are drawn from the moment a map
-			// opens, so the switch's first press is the "Show Health Off" the
-			// shipped caption names (`DIV-333`).
-			if in.ShowHealth {
-				if !a.flow.cycleGameOption(GameOptionHealth) {
-					v.ToggleShowHealth()
-					v.postSettingNotice(noticeSlotShowHealth, noticeState(v.HealthBarsShown()))
-				} else {
-					a.postOptionNotice(v, GameOptionHealth, noticeSlotShowHealth)
-				}
+		// CTRL+F'S FORMATION PLAYER COMMAND. It is below the popup gate and on
+		// the map arm alone, so modal/text-entry surfaces and every town surface
+		// consume it. The viewer holds only the injected seam: the existing
+		// formation byte remains simulation state and this press reaches it only
+		// after the world's ordinary queued advance.
+		if in.Formation {
+			if !a.flow.cycleGameOption(GameOptionFormation) {
+				v.cycleFormation()
+			} else {
+				a.postOptionNotice(v, GameOptionFormation, noticeSlotFormation)
 			}
+		}
 
-			// CTRL+F'S FORMATION PLAYER COMMAND. It is below the popup gate and on
-			// the map arm alone, so modal/text-entry surfaces and every town surface
-			// consume it. The viewer holds only the injected seam: the existing
-			// formation byte remains simulation state and this press reaches it only
-			// after the world's ordinary queued advance.
-			if in.Formation {
-				if !a.flow.cycleGameOption(GameOptionFormation) {
-					v.cycleFormation()
-				} else {
-					a.postOptionNotice(v, GameOptionFormation, noticeSlotFormation)
-				}
+		// CTRL+W'S RETREAT PLAYER COMMAND. It shares Formation's map/popup
+		// boundaries and queued-command timing. Plain F stays the pick-up, so
+		// the same press cannot also pick up a sack through Grab below.
+		if in.Retreat {
+			if !a.flow.cycleGameOption(GameOptionRetreat) {
+				v.cycleRetreat()
+			} else {
+				a.postOptionNotice(v, GameOptionRetreat, noticeSlotRetreat)
 			}
+		}
 
-			// CTRL+W'S RETREAT PLAYER COMMAND. It shares Formation's map/popup
-			// boundaries and queued-command timing. Plain F stays the pick-up, so
-			// the same press cannot also pick up a sack through Grab below.
-			if in.Retreat {
-				if !a.flow.cycleGameOption(GameOptionRetreat) {
-					v.cycleRetreat()
-				} else {
-					a.postOptionNotice(v, GameOptionRetreat, noticeSlotRetreat)
-				}
-			}
+		// THE PAUSE KEY'S MODAL TEXT (`keyboard.tsv` row 20, round 3). It stands
+		// BELOW the popup gate, which is this build's own spelling of that row's
+		// "repeat blocked by modal state": a press made while a notice, the
+		// in-game menu or the documents panel is up never reaches this line, so
+		// the key cannot stack one notice on another or re-raise its own.
+		//
+		// It falls through rather than returning. The notice takes effect
+		// on the frame after this one, exactly as a notice the far side
+		// raises inside the advance does, and the popup gate holds the
+		// world from that frame on.
+		if in.PauseText {
+			a.flow.showTextNotice(v.Words().PauseNotice)
+		}
 
-			// THE PAUSE KEY'S MODAL TEXT (`keyboard.tsv` row 20, round 3). It stands
-			// BELOW the popup gate, which is this build's own spelling of that row's
-			// "repeat blocked by modal state": a press made while a notice, the
-			// in-game menu or the documents panel is up never reaches this line, so
-			// the key cannot stack one notice on another or re-raise its own.
-			//
-			// It falls through rather than returning. The notice takes effect
-			// on the frame after this one, exactly as a notice the far side
-			// raises inside the advance does, and the popup gate holds the
-			// world from that frame on.
-			if in.PauseText {
-				a.flow.showTextNotice(v.Words().PauseNotice)
-			}
+		// F1'S HELP PANEL (MENU-051): below the popup gate, so every popup
+		// ignores the key, and on the map arm alone, so the town ignores it.
+		if in.Help {
+			a.flow.showHelp(a.flow.helpBody(v.Words().HelpText))
+		}
 
-			// F1'S HELP PANEL (MENU-051): below the popup gate, so every popup
-			// ignores the key, and on the map arm alone, so the town ignores it.
-			if in.Help {
-				a.flow.showHelp(a.flow.helpBody(v.Words().HelpText))
-			}
+		// THE FOG-OF-WAR DEBUG REVEAL, beside the four diagnostics above and
+		// under their rules exactly. It moves no camera, no selection and no
+		// world — it changes only whether fogAt answers visible for every cell
+		// — so its position on this arm is not observable, and it is here only
+		// so that the frame this press lands on is already composed with the
+		// answer.
+		//
+		// It is the ONLY call to it and it is on THIS ARM, which is the
+		// whole of "on every other screen it does nothing".
+		if in.Reveal && !quickBlocked && a.cheatsUnlocked() {
+			v.ToggleFogReveal()
+		}
 
-			// THE FOG-OF-WAR DEBUG REVEAL, beside the four diagnostics above and
-			// under their rules exactly. It moves no camera, no selection and no
-			// world — it changes only whether fogAt answers visible for every cell
-			// — so its position on this arm is not observable, and it is here only
-			// so that the frame this press lands on is already composed with the
-			// answer.
-			//
-			// It is the ONLY call to it and it is on THIS ARM, which is the
-			// whole of "on every other screen it does nothing".
-			if in.Reveal && !quickBlocked && a.cheatsUnlocked() {
-				v.ToggleFogReveal()
-			}
+		// THE AUTOCAST TOGGLE, beside the display switches and under the same
+		// fence: it moves no camera, no selection and no world of this package's,
+		// so its position on this arm is not observable, and it sits ABOVE the
+		// command path below so the press that flips it cannot also be read as
+		// part of a gesture.
+		//
+		// toggleAutocast DECIDES EVERYTHING (spellbook.go): no sink, no
+		// unit, no spell and an unowned unit are all no-ops there, so
+		// there is no second gate written out here.
+		if in.Autocast {
+			v.toggleAutocast()
+		}
+		// The quality-of-life keys sit under the same fence: W hands the
+		// selection to the weapon swap and Home restores the default zoom;
+		// End is read beside the cadence keys (DIV-2948, DIV-2950).
+		if in.WeaponSwap {
+			v.swapWeapons()
+		}
+		if in.Quests {
+			v.ToggleQuests()
+		}
+		if in.ZoomReset {
+			v.resetZoom()
+		}
 
-			// THE AUTOCAST TOGGLE, beside the display switches and under the same
-			// fence: it moves no camera, no selection and no world of this package's,
-			// so its position on this arm is not observable, and it sits ABOVE the
-			// command path below so the press that flips it cannot also be read as
-			// part of a gesture.
-			//
-			// toggleAutocast DECIDES EVERYTHING (spellbook.go): no sink, no
-			// unit, no spell and an unowned unit are all no-ops there, so
-			// there is no second gate written out here.
-			if in.Autocast {
-				v.toggleAutocast()
-			}
-			// The quality-of-life keys sit under the same fence: W hands the
-			// selection to the weapon swap and Home restores the default zoom;
-			// End is read beside the cadence keys (DIV-2948, DIV-2950).
-			if in.WeaponSwap {
-				v.swapWeapons()
-			}
-			if in.Quests {
-				v.ToggleQuests()
-			}
-			if in.ZoomReset {
-				v.resetZoom()
-			}
+		if in.Inventory {
+			v.toggleHudPanel(hudPanelPack)
+		}
+		if in.Worn {
+			v.toggleHudPanel(hudPanelWorn)
+		}
+		if in.Book {
+			v.toggleHudPanel(hudPanelBook)
+		}
+		if in.Doll {
+			v.toggleHudPanel(hudPanelDoll)
+		}
 
-			if in.Inventory {
+		// SPACE, THE ORIGINAL'S OWN PAIR TOGGLE (`keyboard.tsv`): both
+		// closed opens both, and either open closes each open one. It is
+		// deliberately NOT `in.Inventory && in.Book` -- that reading opens
+		// the closed half of a mixed pair, which is the one case the two
+		// rows of the table exist to separate.
+		if in.Panels && !v.returnHero() {
+			pack, book := v.hudShown(hudPanelPack), v.hudShown(hudPanelBook)
+			switch {
+			case !pack && !book:
 				v.toggleHudPanel(hudPanelPack)
-			}
-			if in.Worn {
-				v.toggleHudPanel(hudPanelWorn)
-			}
-			if in.Book {
 				v.toggleHudPanel(hudPanelBook)
-			}
-			if in.Doll {
-				v.toggleHudPanel(hudPanelDoll)
-			}
-
-			// SPACE, THE ORIGINAL'S OWN PAIR TOGGLE (`keyboard.tsv`): both
-			// closed opens both, and either open closes each open one. It is
-			// deliberately NOT `in.Inventory && in.Book` -- that reading opens
-			// the closed half of a mixed pair, which is the one case the two
-			// rows of the table exist to separate.
-			if in.Panels && !v.returnHero() {
-				pack, book := v.hudShown(hudPanelPack), v.hudShown(hudPanelBook)
-				switch {
-				case !pack && !book:
+			default:
+				if pack {
 					v.toggleHudPanel(hudPanelPack)
+				}
+				if book {
 					v.toggleHudPanel(hudPanelBook)
-				default:
-					if pack {
-						v.toggleHudPanel(hudPanelPack)
-					}
-					if book {
-						v.toggleHudPanel(hudPanelBook)
-					}
 				}
 			}
+		}
 
-			// THE TWO SELECTION KEYS, beside the switches and above the command path
-			// for the switches' own reason: a key that writes the selection must not
-			// also be read as part of a gesture. Both are pure viewer state and reach
-			// no world seam; the selection reply below hears what they selected.
-			if in.SelectAll {
-				v.selectAllOwnedUnits()
-			}
-			if in.GroupKey {
-				v.groupKey(in.GroupDigit, in.Viewer.Ctrl, in.Viewer.Alt, in.Viewer.Shift)
-			}
+		// THE TWO SELECTION KEYS, beside the switches and above the command path
+		// for the switches' own reason: a key that writes the selection must not
+		// also be read as part of a gesture. Both are pure viewer state and reach
+		// no world seam; the selection reply below hears what they selected.
+		if in.SelectAll {
+			v.selectAllOwnedUnits()
+		}
+		if in.GroupKey {
+			v.groupKey(in.GroupDigit, in.Viewer.Ctrl, in.Viewer.Alt, in.Viewer.Shift)
+		}
 
-			// The frame's buttons, AFTER the camera step, and the accumulator is why:
-			// command judges a release by how far this gesture has travelled, and
-			// this tick's own delta is raised inside dragIntent, which v.step above
-			// has just run. Judging the release first would judge it on everything
-			// the gesture did EXCEPT the movement that ended it.
-			//
-			// So this arm's call order IS observable, and the disclosed cost is that
-			// an order formed on this frame reaches the NEXT advance — one frame
-			// plus at most one tick period later — rather than the one already run
-			// above. The advance stays first, unconditional and single, which is what
-			// keeps it one per map-screen tick whether an order was issued or not.
+		// The frame's buttons, AFTER the camera step, and the accumulator is why:
+		// command judges a release by how far this gesture has travelled, and
+		// this tick's own delta is raised inside dragIntent, which v.step above
+		// has just run. Judging the release first would judge it on everything
+		// the gesture did EXCEPT the movement that ended it.
+		//
+		// So this arm's call order IS observable, and the disclosed cost is that
+		// an order formed on this frame reaches the NEXT advance — one frame
+		// plus at most one tick period later — rather than the one already run
+		// above. The advance stays first, unconditional and single, which is what
+		// keeps it one per map-screen tick whether an order was issued or not.
+		//
+		// A nil seam is the ordinary case for a loader that put nothing
+		// under the map, exactly as a nil tick is: the gesture is still
+		// resolved and the selection still moves, and the orders it
+		// produced have nowhere to go.
+		//
+		// k ORDERS ARE k CALLS, in the ascending id decide emitted them in. The
+		// seam keeps its three scalars: widening it to take a collection would
+		// put a collection in this tier for the far side to consume, and give the
+		// far side a second append path beside the one statement that both queues
+		// an order and marks its entity commanded. They are all appended before
+		// the next advance truncates the queue, which is what makes "one frame's
+		// orders reach ONE advance, in issue order" that truncation's position
+		// rather than a new rule. THE ARMING KEY, read BEFORE the gesture and on
+		// this arm alone. Before, so that a key and a press arriving in one frame
+		// arm and then spend, in that order — which is the two- click shape
+		// collapsed into one frame, and the only reading under which "the next
+		// press is the consuming press" is true of every frame rather than of
+		// most of them.
+		//
+		// It reads the selection the PREVIOUS frame ended holding, which is
+		// the selection the player was looking at when he pressed the key.
+		if in.Attack {
+			v.armAttack()
+		}
+
+		// THE THREE AIMING KEYS, beside the attack key and under both of its
+		// rules (docs/1028-command-panel contract B3/B4 for Move): read BEFORE
+		// the gesture, so a key and a press arriving in one frame arm and then
+		// spend in that order, and on this arm alone. Each toggles its own order,
+		// and raising any one lowers the other two — armCommand's own
+		// statement, so no ordering here can leave two arms up.
+		//
+		// PATROL IS READ FIRST, then March, then Move, so a frame that
+		// somehow saw all three ends with Move armed. That is arbitrary
+		// and it is written down as arbitrary: what matters is that it is
+		// a defined single outcome rather than three flags in an
+		// undefined set.
+		if in.Patrol {
+			v.armCommand(commandPatrol)
+		}
+		if in.March {
+			v.armCommand(commandSwarm)
+		}
+		if in.Move {
+			v.armCommand(commandMove)
+		}
+		if in.Defend {
+			v.armDefend()
+		}
+		// C arms Cast mode over a nonempty selection that can cast and is
+		// consumed silently over one that cannot (MENU-054, MENU-055).
+		if in.Cast {
+			v.castKey()
+		}
+
+		// THE MODIFIER, beside the key and under the same two rules: read before
+		// the gesture, and on this arm alone.
+		//
+		// Before, so that a modifier pressed and a press made in one frame
+		// arm and then spend in that order — the same reading the key's own
+		// position rests on.
+		//
+		// On this arm alone, and BELOW the popup gate above, which is the whole
+		// of "a popup takes it too": the viewer's step has already lowered the
+		// mode by the time that gate returns, and this line is never reached to
+		// raise it again.
+		//
+		// It ASSIGNS the level rather than testing it, so a tick with the
+		// modifier up is what lowers the mode. That is why there is no `if`
+		// here and why there must not be one: a guarded call would make the
+		// latch a one-way raise.
+		v.setAttackHeld(in.AttackHeld)
+		v.setSackHighlight(in.HighlightHeld && !in.Unfocused)
+
+		// THE CHARACTER PANE'S MENU CORNER IS DRAINED HERE, immediately after the
+		// gesture that could have raised it. Rect F posts `0x416`, which
+		// `MENU-ESC-010` (High for the handler identity and both rects) reads on
+		// the frame window's own `VK_ESCAPE` arm under `campaign+0x3dc == 1` —
+		// so the corner and the key reach one surface, and this calls the same
+		// `escape()` arm rather than a second opener beside it. The corner's own
+		// tooltip in the original is `text/main.txt` line 15, `Main Menu <ESC>`,
+		// which names the pairing outright.
+		//
+		// IT RUNS BEFORE THE ORDERS ARE ISSUED, not after: the menu holds
+		// the mission still (`holdMapUnderMenu`), so a frame that opens it
+		// must not also walk the party.
+		ords, ordsOK := v.command(in)
+		// The E key, a group recall, a click and a marquee each record what
+		// they selected; one reply for the frame follows the gesture, before
+		// the menu door can leave the map.
+		v.replySelection(now)
+		if v.TakeCharacterPaneMenu() {
+			a.flow.escape()
+			a.syncViewerLayout()
+			return
+		}
+		if ordsOK {
+			// TWO SEAMS, ONE WALK. The frame decided one list, in ascending id, and
+			// each member goes out through the seam of its own kind — so k orders
+			// are k calls whichever kind they are, and the emission order is the
+			// list's rather than two lists' interleaving.
 			//
 			// A nil seam is the ordinary case for a loader that put nothing
-			// under the map, exactly as a nil tick is: the gesture is still
-			// resolved and the selection still moves, and the orders it
-			// produced have nowhere to go.
-			//
-			// k ORDERS ARE k CALLS, in the ascending id decide emitted them in. The
-			// seam keeps its three scalars: widening it to take a collection would
-			// put a collection in this tier for the far side to consume, and give the
-			// far side a second append path beside the one statement that both queues
-			// an order and marks its entity commanded. They are all appended before
-			// the next advance truncates the queue, which is what makes "one frame's
-			// orders reach ONE advance, in issue order" that truncation's position
-			// rather than a new rule. THE ARMING KEY, read BEFORE the gesture and on
-			// this arm alone. Before, so that a key and a press arriving in one frame
-			// arm and then spend, in that order — which is the two- click shape
-			// collapsed into one frame, and the only reading under which "the next
-			// press is the consuming press" is true of every frame rather than of
-			// most of them.
-			//
-			// It reads the selection the PREVIOUS frame ended holding, which is
-			// the selection the player was looking at when he pressed the key.
-			if in.Attack {
-				v.armAttack()
-			}
-
-			// THE THREE AIMING KEYS, beside the attack key and under both of its
-			// rules (docs/1028-command-panel contract B3/B4 for Move): read BEFORE
-			// the gesture, so a key and a press arriving in one frame arm and then
-			// spend in that order, and on this arm alone. Each toggles its own order,
-			// and raising any one lowers the other two — armCommand's own
-			// statement, so no ordering here can leave two arms up.
-			//
-			// PATROL IS READ FIRST, then March, then Move, so a frame that
-			// somehow saw all three ends with Move armed. That is arbitrary
-			// and it is written down as arbitrary: what matters is that it is
-			// a defined single outcome rather than three flags in an
-			// undefined set.
-			if in.Patrol {
-				v.armCommand(commandPatrol)
-			}
-			if in.March {
-				v.armCommand(commandSwarm)
-			}
-			if in.Move {
-				v.armCommand(commandMove)
-			}
-			if in.Defend {
-				v.armDefend()
-			}
-			// C arms Cast mode over a nonempty selection that can cast and is
-			// consumed silently over one that cannot (MENU-054, MENU-055).
-			if in.Cast {
-				v.castKey()
-			}
-
-			// THE MODIFIER, beside the key and under the same two rules: read before
-			// the gesture, and on this arm alone.
-			//
-			// Before, so that a modifier pressed and a press made in one frame
-			// arm and then spend in that order — the same reading the key's own
-			// position rests on.
-			//
-			// On this arm alone, and BELOW the popup gate above, which is the whole
-			// of "a popup takes it too": the viewer's step has already lowered the
-			// mode by the time that gate returns, and this line is never reached to
-			// raise it again.
-			//
-			// It ASSIGNS the level rather than testing it, so a tick with the
-			// modifier up is what lowers the mode. That is why there is no `if`
-			// here and why there must not be one: a guarded call would make the
-			// latch a one-way raise.
-			v.setAttackHeld(in.AttackHeld)
-			v.setSackHighlight(in.HighlightHeld && !in.Unfocused)
-
-			// THE CHARACTER PANE'S MENU CORNER IS DRAINED HERE, immediately after the
-			// gesture that could have raised it. Rect F posts `0x416`, which
-			// `MENU-ESC-010` (High for the handler identity and both rects) reads on
-			// the frame window's own `VK_ESCAPE` arm under `campaign+0x3dc == 1` —
-			// so the corner and the key reach one surface, and this calls the same
-			// `escape()` arm rather than a second opener beside it. The corner's own
-			// tooltip in the original is `text/main.txt` line 15, `Main Menu <ESC>`,
-			// which names the pairing outright.
-			//
-			// IT RUNS BEFORE THE ORDERS ARE ISSUED, not after: the menu holds
-			// the mission still (`holdMapUnderMenu`), so a frame that opens it
-			// must not also walk the party.
-			ords, ordsOK := v.command(in)
-			// The E key, a group recall, a click and a marquee each record what
-			// they selected; one reply for the frame follows the gesture, before
-			// the menu door can leave the map.
-			v.replySelection(now)
-			if v.TakeCharacterPaneMenu() {
-				a.flow.escape()
-				a.syncViewerLayout()
-				return
-			}
-			if ordsOK {
-				// TWO SEAMS, ONE WALK. The frame decided one list, in ascending id, and
-				// each member goes out through the seam of its own kind — so k orders
-				// are k calls whichever kind they are, and the emission order is the
-				// list's rather than two lists' interleaving.
-				//
-				// A nil seam is the ordinary case for a loader that put nothing
-				// under the map, exactly as a nil tick is, and an order of that
-				// kind then reaches nothing.
-				issue, strike, march := a.flow.order, a.flow.attack, a.flow.march
-				pick := a.flow.grab
-				var spoken []uint32
-				var gesture VoiceGesture
-				speak := func(g VoiceGesture, id uint32) {
-					if v.commandAcknowledgment != nil {
-						gesture = g
-						spoken = append(spoken, id)
-					}
-				}
-				for _, ord := range ords {
-					// Dispatch each admitted order to its typed sink in selection order.
-					switch ord.kind {
-					case orderKindDefend:
-						if v.defendSink != nil {
-							v.defendSink(ord.entity, ord.victim)
-							speak(VoiceDefend, ord.entity)
-						}
-					case orderKindTown:
-						if v.structureUseSink != nil {
-							v.structureUseSink(ord.entity, ord.victim)
-							speak(VoiceTown, ord.entity)
-						}
-					case orderKindAttack, orderKindCast:
-						if strike != nil {
-							strike(ord.entity, ord.victim, ord.spell, ord.x, ord.y, ord.cell)
-							// A cast order asks for no reply (VIDEO-067).
-							if ord.kind == orderKindAttack {
-								speak(VoiceAttack, ord.entity)
-							}
-						}
-					case orderKindSwarm, orderKindPatrol:
-						if march != nil {
-							march(ord.entity, ord.kind == orderKindPatrol, ord.x, ord.y)
-							if ord.kind == orderKindPatrol {
-								speak(VoicePatrol, ord.entity)
-							} else {
-								speak(VoiceSwarm, ord.entity)
-							}
-						}
-					case orderKindPickup:
-						// THE MAP'S PICK-UP CURSOR REACHES THE SAME SEAM THE
-						// PICK-UP KEY DOES (`AI-CLICK-050` arm `0x21`) and
-						// names what the key cannot: the unit the cursor's own
-						// gate selected, and the cell the sack stands on. That
-						// is `ITEM-PICK-016`'s own payload for `0x21`, and it
-						// is what closed `DIV-292` -- until round 4 this call
-						// passed nothing and the transfer acted for the
-						// inventory window's subject at ITS cell, so a click
-						// on a sack the selected hero was not already standing
-						// on did nothing at all.
-						if pick != nil {
-							pick(ord.entity, ord.x, ord.y, GrabAtCell)
-							speak(VoicePickup, ord.entity)
-						}
-					case orderKindMove:
-						if issue != nil {
-							issue(ord.entity, ord.x, ord.y)
-							speak(VoiceMove, ord.entity)
-						}
-					}
-				}
-				if len(spoken) != 0 {
-					v.commandAcknowledgment(gesture, spoken, now)
+			// under the map, exactly as a nil tick is, and an order of that
+			// kind then reaches nothing.
+			issue, strike, march := a.flow.order, a.flow.attack, a.flow.march
+			pick := a.flow.grab
+			var spoken []uint32
+			var gesture VoiceGesture
+			speak := func(g VoiceGesture, id uint32) {
+				if v.commandAcknowledgment != nil {
+					gesture = g
+					spoken = append(spoken, id)
 				}
 			}
-
-			// THE TWO BLOW KEYS, read AFTER the gesture and on this arm alone. After,
-			// so that a unit selected by the very tap of this frame can be hit by a
-			// key pressed with it — the selection this reads is the one the frame
-			// ended holding, not the one it began with.
-			//
-			// The marked set is taken ONCE and both keys walk it, so a frame that
-			// saw both issues a kill and a chip for the same units rather than a
-			// chip for whatever the kill left. Neither writes to the selection:
-			// they read the same filter the marks and the orders read, through the
-			// viewer's own method, and hand ids to the seam.
-			//
-			// A nil seam is the ordinary case for a loader that put nothing under
-			// the map, exactly as a nil tick is, and the keys then reach nothing.
-			if (in.Kill || in.Chip) && a.cheatsUnlocked() {
-				if affect := a.flow.affect; affect != nil {
-					marked := v.marked()
-					// Each key's own emission is ascending id, which is what makes
-					// a frame's blows a function of the set and not of the walk.
-					if in.Kill {
-						for _, id := range marked {
-							affect(id, true)
+			for _, ord := range ords {
+				// Dispatch each admitted order to its typed sink in selection order.
+				switch ord.kind {
+				case orderKindDefend:
+					if v.defendSink != nil {
+						v.defendSink(ord.entity, ord.victim)
+						speak(VoiceDefend, ord.entity)
+					}
+				case orderKindTown:
+					if v.structureUseSink != nil {
+						v.structureUseSink(ord.entity, ord.victim)
+						speak(VoiceTown, ord.entity)
+					}
+				case orderKindAttack, orderKindCast:
+					if strike != nil {
+						strike(ord.entity, ord.victim, ord.spell, ord.x, ord.y, ord.cell)
+						// A cast order asks for no reply (VIDEO-067).
+						if ord.kind == orderKindAttack {
+							speak(VoiceAttack, ord.entity)
 						}
 					}
-					if in.Chip {
-						for _, id := range marked {
-							affect(id, false)
+				case orderKindSwarm, orderKindPatrol:
+					if march != nil {
+						march(ord.entity, ord.kind == orderKindPatrol, ord.x, ord.y)
+						if ord.kind == orderKindPatrol {
+							speak(VoicePatrol, ord.entity)
+						} else {
+							speak(VoiceSwarm, ord.entity)
 						}
+					}
+				case orderKindPickup:
+					// THE MAP'S PICK-UP CURSOR REACHES THE SAME SEAM THE
+					// PICK-UP KEY DOES (`AI-CLICK-050` arm `0x21`) and
+					// names what the key cannot: the unit the cursor's own
+					// gate selected, and the cell the sack stands on. That
+					// is `ITEM-PICK-016`'s own payload for `0x21`, and it
+					// is what closed `DIV-292` -- until round 4 this call
+					// passed nothing and the transfer acted for the
+					// inventory window's subject at ITS cell, so a click
+					// on a sack the selected hero was not already standing
+					// on did nothing at all.
+					if pick != nil {
+						pick(ord.entity, ord.x, ord.y, GrabAtCell)
+						speak(VoicePickup, ord.entity)
+					}
+				case orderKindMove:
+					if issue != nil {
+						issue(ord.entity, ord.x, ord.y)
+						speak(VoiceMove, ord.entity)
 					}
 				}
 			}
+			if len(spoken) != 0 {
+				v.commandAcknowledgment(gesture, spoken, now)
+			}
+		}
 
-			// Collect addresses the current selection; the silent underfoot key
-			// leaves the inventory subject to the wiring tier.
-			if in.Grab && (!in.GrabReply || !in.Viewer.Ctrl) {
-				if grab := a.flow.grab; grab != nil {
-					if in.GrabReply {
-						if v.selectionSummary()&selSummaryNeutral == 0 {
-							for k, id := range v.marked() {
-								grab(id, k, 0, GrabCollect)
-							}
-						}
-					} else {
-						grab(0, 0, 0, GrabUnderfoot)
-					}
-					if in.GrabReply && !in.Viewer.Ctrl && v.selectionSummary()&selSummaryNeutral == 0 {
-						v.replyOrder(VoicePickup, v.marked(), now)
+		// THE TWO BLOW KEYS, read AFTER the gesture and on this arm alone. After,
+		// so that a unit selected by the very tap of this frame can be hit by a
+		// key pressed with it — the selection this reads is the one the frame
+		// ended holding, not the one it began with.
+		//
+		// The marked set is taken ONCE and both keys walk it, so a frame that
+		// saw both issues a kill and a chip for the same units rather than a
+		// chip for whatever the kill left. Neither writes to the selection:
+		// they read the same filter the marks and the orders read, through the
+		// viewer's own method, and hand ids to the seam.
+		//
+		// A nil seam is the ordinary case for a loader that put nothing under
+		// the map, exactly as a nil tick is, and the keys then reach nothing.
+		if (in.Kill || in.Chip) && a.cheatsUnlocked() {
+			if affect := a.flow.affect; affect != nil {
+				marked := v.marked()
+				// Each key's own emission is ascending id, which is what makes
+				// a frame's blows a function of the set and not of the walk.
+				if in.Kill {
+					for _, id := range marked {
+						affect(id, true)
 					}
 				}
-			}
-
-			// THE TWO CELL-FREE STANDING ORDERS, read AFTER the gesture and on this
-			// arm alone, on the two blow keys' own grounds: after, so that a unit
-			// selected by the very tap of this frame can be ordered by a key pressed
-			// with it — the selection this reads is the one the frame ENDED
-			// holding.
-			//
-			// The marked set is taken ONCE and both keys walk it, so a frame
-			// that saw both issues both, each over the same units — and the far
-			// side resolves the second, because the last order applied inside
-			// one advance is the one that stands. Neither writes to the
-			// selection: they read the same filter the marks, the orders and the
-			// blows read.
-			//
-			// A nil seam is the ordinary case for a loader that put nothing
-			// under the map, exactly as a nil tick is, and the keys then reach
-			// nothing.
-			//
-			// PENDING GUARD AND STAND GROUND (docs/1028-command-panel contract
-			// B2) join the two keys here rather than opening a second call to
-			// a.flow.stance: a press on the panel's own Guard or Stand Ground
-			// cell sets one of v's two one-shot flags (commandpanel.go), and
-			// consumeCommandStancePending reads and clears both every tick
-			// whether or not either was set, so a tick with neither pressed
-			// costs one pair of false reads and nothing else.
-			pendingGuard, pendingStandGround := v.consumeCommandStancePending()
-			if in.PlayerRetreat {
-				v.issuePlayerRetreat()
-			}
-			v.replyRetreat(now)
-			if in.Guard || in.StandGround || in.Support || pendingGuard || pendingStandGround {
-				if stance := a.flow.stance; stance != nil {
-					marked := v.marked()
-					if in.Guard || pendingGuard {
-						for _, id := range marked {
-							stance(id, StanceGuard)
-						}
-						v.replyOrder(VoiceGuard, marked, now)
-					}
-					if in.StandGround || pendingStandGround {
-						for _, id := range marked {
-							stance(id, StanceStandGround)
-						}
-						v.replyOrder(VoiceStandGround, marked, now)
-					}
-					if in.Support {
-						for _, id := range marked {
-							stance(id, StanceSupport)
-						}
-						// L calls the defend gesture (R2-ENGINE-1179).
-						v.replyOrder(VoiceDefend, marked, now)
+				if in.Chip {
+					for _, id := range marked {
+						affect(id, false)
 					}
 				}
 			}
 		}
-	case ScreenChargen:
-		a.stepChargen(in, now)
+
+		// Collect addresses the current selection; the silent underfoot key
+		// leaves the inventory subject to the wiring tier.
+		if in.Grab && (!in.GrabReply || !in.Viewer.Ctrl) {
+			if grab := a.flow.grab; grab != nil {
+				if in.GrabReply {
+					if v.selectionSummary()&selSummaryNeutral == 0 {
+						for k, id := range v.marked() {
+							grab(id, k, 0, GrabCollect)
+						}
+					}
+				} else {
+					grab(0, 0, 0, GrabUnderfoot)
+				}
+				if in.GrabReply && !in.Viewer.Ctrl && v.selectionSummary()&selSummaryNeutral == 0 {
+					v.replyOrder(VoicePickup, v.marked(), now)
+				}
+			}
+		}
+
+		// THE TWO CELL-FREE STANDING ORDERS, read AFTER the gesture and on this
+		// arm alone, on the two blow keys' own grounds: after, so that a unit
+		// selected by the very tap of this frame can be ordered by a key pressed
+		// with it — the selection this reads is the one the frame ENDED
+		// holding.
+		//
+		// The marked set is taken ONCE and both keys walk it, so a frame
+		// that saw both issues both, each over the same units — and the far
+		// side resolves the second, because the last order applied inside
+		// one advance is the one that stands. Neither writes to the
+		// selection: they read the same filter the marks, the orders and the
+		// blows read.
+		//
+		// A nil seam is the ordinary case for a loader that put nothing
+		// under the map, exactly as a nil tick is, and the keys then reach
+		// nothing.
+		//
+		// PENDING GUARD AND STAND GROUND (docs/1028-command-panel contract
+		// B2) join the two keys here rather than opening a second call to
+		// a.flow.stance: a press on the panel's own Guard or Stand Ground
+		// cell sets one of v's two one-shot flags (commandpanel.go), and
+		// consumeCommandStancePending reads and clears both every tick
+		// whether or not either was set, so a tick with neither pressed
+		// costs one pair of false reads and nothing else.
+		pendingGuard, pendingStandGround := v.consumeCommandStancePending()
+		if in.PlayerRetreat {
+			v.issuePlayerRetreat()
+		}
+		v.replyRetreat(now)
+		if in.Guard || in.StandGround || in.Support || pendingGuard || pendingStandGround {
+			if stance := a.flow.stance; stance != nil {
+				marked := v.marked()
+				if in.Guard || pendingGuard {
+					for _, id := range marked {
+						stance(id, StanceGuard)
+					}
+					v.replyOrder(VoiceGuard, marked, now)
+				}
+				if in.StandGround || pendingStandGround {
+					for _, id := range marked {
+						stance(id, StanceStandGround)
+					}
+					v.replyOrder(VoiceStandGround, marked, now)
+				}
+				if in.Support {
+					for _, id := range marked {
+						stance(id, StanceSupport)
+					}
+					// L calls the defend gesture (R2-ENGINE-1179).
+					v.replyOrder(VoiceDefend, marked, now)
+				}
+			}
+		}
 	}
 	return false
 }
@@ -4091,8 +4087,8 @@ func (a *App) composeScreen() (*image.RGBA, error) {
 // uniformly. Mission screens alone expand their mission logical frame.
 func (a *App) Draw(screen *ebiten.Image) {
 	defer a.captureScreenshot(screen)
-	if a.cutscene != nil {
-		a.drawCutscene(screen)
+	if pic := a.cutsceneOverlay(); pic != nil {
+		a.drawCutscene(screen, pic)
 		return
 	}
 	a.applyPointerMode(true)

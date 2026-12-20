@@ -67,7 +67,7 @@ func drawSites(t *testing.T, s float64, on bool) map[string][2]any {
 	put("cursor", p, sc)
 	*calls = nil
 	a.cutscene = &video.Player{}
-	a.drawCutscene(ebiten.NewImage(a.winW, a.winH))
+	a.drawCutscene(ebiten.NewImage(a.winW, a.winH), a.cutsceneOverlay())
 	p, sc = pathOf(*calls, func(c finalBlit) bool { return c.src == a.cutsceneCanvas })
 	put("cutscene", p, sc)
 

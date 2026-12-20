@@ -292,12 +292,22 @@ func (a *App) cutsceneScreen() image.Point {
 	return image.Pt(frame.W, frame.H)
 }
 
-func (a *App) drawCutscene(screen *ebiten.Image) {
+// cutsceneOverlay is the movie frame that covers every screen while a
+// cutscene plays, nil when none plays. Draw and headlessFrame ask it before
+// any screen draws.
+func (a *App) cutsceneOverlay() *image.RGBA {
+	if a.cutscene == nil {
+		return nil
+	}
+	return a.composeCutscene()
+}
+
+// drawCutscene paints the cutscene overlay's frame pic onto screen.
+func (a *App) drawCutscene(screen *ebiten.Image, pic *image.RGBA) {
 	ebiten.SetCursorMode(ebiten.CursorModeHidden)
 	// The ordinary draw path sees this same cache on the first restored frame.
 	a.flow.cursor.SetPointerHidden(true)
 	screen.Fill(color.Black)
-	pic := a.composeCutscene()
 	size := pic.Rect.Size()
 	ensureLayerImage(&a.cutsceneCanvas, size).WritePixels(pic.Pix)
 	place := a.place

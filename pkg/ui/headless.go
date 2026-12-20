@@ -341,8 +341,7 @@ func (a *App) headlessFrame(scaled bool) (pix *image.RGBA, note string, err erro
 	if scaled {
 		return a.headlessWindowFrame()
 	}
-	if a.cutscene != nil {
-		pix := a.composeCutscene()
+	if pix := a.cutsceneOverlay(); pix != nil {
 		a.finishCutscenePresentation()
 		return pix, "", nil
 	}

@@ -76,7 +76,7 @@ func TestPlacementOperationsAnswerAsTheBaseBranches(t *testing.T) {
 				if state == "load" {
 					ticks := 0
 					f.tick = func() { ticks++ }
-					screenHandlers[ScreenLoad].Step(a, appInput{}, time.Unix(0, 0))
+					screenHandlers[ScreenLoad].Step(a, &appInput{}, time.Unix(0, 0))
 					add("hold", ticks)
 					pix, err := a.composePage(f.loadView())
 					add("backdrop", pixHash(pix), err)

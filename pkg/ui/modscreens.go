@@ -553,11 +553,11 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 
 func init() {
 	screenHandlers[ScreenMod] = ScreenHandler{
-		Step: func(a *App, in appInput, now time.Time) bool {
+		Step: func(a *App, in *appInput, now time.Time) bool {
 			if a.flow.modUI.back == ScreenGameMenu {
-				a.holdMapUnderMenu(in, now)
+				a.holdMapUnderMenu(*in, now)
 			}
-			a.stepModScreen(in)
+			a.stepModScreen(*in)
 			return false
 		},
 		Compose: func(a *App) (*image.RGBA, error) { return a.composeModScreen() },
