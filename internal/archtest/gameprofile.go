@@ -65,6 +65,9 @@ var ProfileAllowed = map[string]string{
 	"pkg/game/campaignservice.go#seatWorld":       "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#selectedMarkers": "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#beforeAdvance":   "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#captureMission":  "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/saverefusal.go#exportable":          "the one save point rule guards the second campaign state both games answer through",
+	"pkg/game/saverefusal.go#refuseCompleted":     "the one save point rule guards the second campaign state both games answer through",
 }
 
 // ProfileDebt is the findings not yet moved, per file. A count may only

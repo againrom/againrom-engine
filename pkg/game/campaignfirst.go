@@ -20,32 +20,7 @@ func (firstCampaignRules) townAdapter(t *townScreen) townCampaignAdapter {
 	return chapterTownCampaign{t}
 }
 
-func (firstCampaignRules) townSavePoint(f *FrontEnd) error {
-	if !f.Town.Open() {
-		return firstRefusals.refuse(refusedNoGame)
-	}
-	return nil
-}
-
 func (firstCampaignRules) refusals() *refusalTable { return firstRefusals }
-
-func (firstCampaignRules) captureMission(_ *FrontEnd, s *Snapshot) { s.noticeOpen = false }
-
-func (firstCampaignRules) exportable(Snapshot) error { return nil }
-
-func (firstCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
-	if s.Mission != 0 {
-		return nil
-	}
-	t, err := restoreTown(f.Campaign.Value(), s)
-	if err != nil {
-		return err
-	}
-	if f.Campaign.Value().completedBy(t) {
-		return firstRefusals.refuse(refusedCompleted)
-	}
-	return nil
-}
 
 // recordProfile: the chapter progress states every record, and a SAVE
 // writes the current chapter's offer labels. Its town save states no

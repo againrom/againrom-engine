@@ -150,11 +150,11 @@ func TestSecondSaveRefusalNamesTheReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (secondCampaignRules{}).exportable(s); !errors.Is(err, refusedNotice) || !errors.Is(err, errSavingUnavailable) {
+	if err := secondRefusals.exportable(s); !errors.Is(err, refusedNotice) || !errors.Is(err, errSavingUnavailable) {
 		t.Fatalf("victory panel exportable: %v", err)
 	}
 	s.Residue.MissionLost = true
-	if err := (secondCampaignRules{}).exportable(s); !errors.Is(err, refusedLost) {
+	if err := secondRefusals.exportable(s); !errors.Is(err, refusedLost) {
 		t.Fatalf("lost mission exportable: %v", err)
 	}
 	if err := app.HeadlessKey("escape"); err != nil {

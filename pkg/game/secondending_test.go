@@ -119,14 +119,14 @@ func TestSecondCampaignRefusesATownSaveAtTheEnd(t *testing.T) {
 	f.Campaign = resolved(Campaign{EndStage: secondEndStage(t)}, nil)
 	var c currentSecondCampaign
 	c.Bank[768] = 120
-	if err := (secondCampaignRules{}).refuseCompleted(f, Snapshot{second: &c}); !errors.Is(err, refusedCompleted) {
+	if err := secondRefusals.refuseCompleted(f, Snapshot{second: &c}); !errors.Is(err, refusedCompleted) {
 		t.Fatalf("town save at the end stage: %v", err)
 	}
-	if err := (secondCampaignRules{}).refuseCompleted(f, Snapshot{Mission: 96, second: &c}); err != nil {
+	if err := secondRefusals.refuseCompleted(f, Snapshot{Mission: 96, second: &c}); err != nil {
 		t.Fatalf("mission save at the end stage: %v", err)
 	}
 	c.Bank[768] = 110
-	if err := (secondCampaignRules{}).refuseCompleted(f, Snapshot{second: &c}); err != nil {
+	if err := secondRefusals.refuseCompleted(f, Snapshot{second: &c}); err != nil {
 		t.Fatalf("town save before the end stage: %v", err)
 	}
 }

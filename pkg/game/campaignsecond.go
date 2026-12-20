@@ -6,7 +6,6 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
-	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -22,79 +21,7 @@ func (secondCampaignRules) townAdapter(t *townScreen) townCampaignAdapter {
 	return destinationTownCampaign{t}
 }
 
-// townSavePoint refuses a town that holds an open talk, the world map (the
-// party has left every place) and a town the engine does not save yet.
-func (secondCampaignRules) townSavePoint(f *FrontEnd) error {
-	var c *secondCampaign
-	if f.Town != nil {
-		c = f.Town.second
-	}
-	switch {
-	case f.Town.secondSavePoint():
-		return nil
-	case f.Town.secondNoticePending():
-		return secondRefusals.refuse(refusedTalk)
-	case c != nil && c.current == (partyPlace{}):
-		return secondRefusals.refuse(refusedWorldMap)
-	}
-	return secondRefusals.refuse(refusedHere)
-}
-
 func (secondCampaignRules) refusals() *refusalTable { return secondRefusals }
-
-func (secondCampaignRules) captureMission(f *FrontEnd, s *Snapshot) {
-	if f.live.view != nil {
-		animation := f.live.view.SaveAnimation()
-		s.mapAnimation = &animation
-		s.mapMotion = captureCurrentMapMotion(f.live)
-	}
-	if bank, ok := f.live.world.ROM2ScenarioState(); ok {
-		s.liveBank = &bank
-	}
-	m := f.live.mission
-	s.noticeOpen = m != nil && m.open
-	s.victoryContinued = m != nil && m.delayedVictory && !m.victoryTaken && m.outcome == sim.OutcomeWon
-}
-
-// exportable admits a quiet town and a mission map without a standing
-// message. A won mission is admitted once the player answered its panel
-// with Continue (owner direction, DIV-4298); a lost one never is.
-func (secondCampaignRules) exportable(s Snapshot) error {
-	if s.second == nil {
-		return secondRefusals.refuse(refusedHere)
-	}
-	if s.Mission == 0 {
-		if s.noticeOpen {
-			return secondRefusals.refuse(refusedTalk)
-		}
-		if s.second.validateTown() != nil || len(s.World) != 0 || len(s.Party) == 0 || s.Residue.hasMissionState() {
-			return secondRefusals.refuse(refusedHere)
-		}
-		return s.second.validate()
-	}
-	var w sim.World
-	if err := w.UnmarshalBinary(s.World); err != nil {
-		return err
-	}
-	switch {
-	case s.Residue.MissionLost || w.Outcome() == sim.OutcomeLost:
-		return secondRefusals.refuse(refusedLost)
-	case s.noticeOpen || w.Outcome() == sim.OutcomeWon && !s.victoryContinued:
-		return secondRefusals.refuse(refusedNotice)
-	case !secondSaveMission(int(s.Mission)) || s.second.Current != (currentSecondLocation{1, int(s.Mission)}) || s.Residue.FogVisible == nil || !w.Script().Dialect().HoldsScriptState():
-		return secondRefusals.refuse(refusedHere)
-	}
-	return s.second.validate()
-}
-
-// refuseCompleted refuses a town save at the bank's end stage, the campaign
-// the ending leaves no save point after (DIV-906).
-func (secondCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
-	if s.Mission == 0 && s.second != nil && f.Campaign.Value().endedAt(s.second.Bank[768]) {
-		return secondRefusals.refuse(refusedCompleted)
-	}
-	return nil
-}
 
 // recordProfile: the bank states the record of a session that holds the
 // destinations campaign; its town record carries its own home word, and a

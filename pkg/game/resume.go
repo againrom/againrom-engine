@@ -128,7 +128,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
-		if err := f.campaign().townSavePoint(f); err != nil {
+		if err := f.campaign().refusals().townSavePoint(f); err != nil {
 			return Snapshot{}, "", err
 		}
 		s.shop = f.captureShop()

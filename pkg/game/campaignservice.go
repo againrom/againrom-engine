@@ -24,18 +24,12 @@ type campaignService interface {
 	townAdapter(t *townScreen) townCampaignAdapter
 	// place is where the session's party stands: a town or a mission.
 	place(s *CampaignSession) partyPlace
-	// townSavePoint refuses a save taken off the map when the town is not
-	// at a save point.
-	townSavePoint(f *FrontEnd) error
-	// refusals is the game's save point refusal table.
+	// refusals is the game's save point refusal table; its rules
+	// (townSavePoint, exportable, refuseCompleted) decide every save point.
 	refusals() *refusalTable
 	// captureMission records the mission-only state a save taken on the map
 	// carries for this campaign.
 	captureMission(f *FrontEnd, s *Snapshot)
-	// exportable refuses a captured session this campaign cannot write.
-	exportable(s Snapshot) error
-	// refuseCompleted refuses a town save of a campaign already completed.
-	refuseCompleted(f *FrontEnd, s Snapshot) error
 	// recordProfile is the campaign's part of the campaign record a SAV
 	// carries: a record it states itself, that record's home word and the
 	// offer label source.
@@ -196,6 +190,28 @@ func (sharedCampaignRules) carryHall(s *Snapshot) {
 	if s.second != nil && s.Fame != nil && s.Fame.Known {
 		s.second.Kept = s.second.Kept.withHall(s.Fame.Time, s.Fame.Events)
 	}
+}
+
+// captureMission: a snapshot with second-campaign state records the map's
+// animation and motion, the live bank, whether a notice stands and whether a
+// won mission's panel was answered with Continue; a snapshot without it
+// records no open notice.
+func (sharedCampaignRules) captureMission(f *FrontEnd, s *Snapshot) {
+	if s.second == nil {
+		s.noticeOpen = false
+		return
+	}
+	if f.live.view != nil {
+		animation := f.live.view.SaveAnimation()
+		s.mapAnimation = &animation
+		s.mapMotion = captureCurrentMapMotion(f.live)
+	}
+	if bank, ok := f.live.world.ROM2ScenarioState(); ok {
+		s.liveBank = &bank
+	}
+	m := f.live.mission
+	s.noticeOpen = m != nil && m.open
+	s.victoryContinued = m != nil && m.delayedVictory && !m.victoryTaken && m.outcome == sim.OutcomeWon
 }
 
 // place: the destinations campaign's current place when the town holds one;

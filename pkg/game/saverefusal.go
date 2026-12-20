@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strconv"
 
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -72,6 +73,97 @@ func refusals(rows ...saveRefusal) *refusalTable {
 
 func (t *refusalTable) refuse(c refusalCondition) error { return t[c] }
 
+// holds reports whether the table has a row for condition c. A table that
+// holds refusedHere admits a save only at a point the session's
+// second-campaign state states; a first-game session holds no such state
+// (sharedCampaignRules), so the rules' second-campaign tests are idle there.
+func (t *refusalTable) holds(c refusalCondition) bool { return t[c] != (saveRefusal{}) }
+
+// townSavePoint refuses a save taken off the map: a town that holds an open
+// talk, the world map (the party has left every place), and a town the table
+// refuses here; otherwise a town that is not open.
+func (t *refusalTable) townSavePoint(f *FrontEnd) error {
+	var c *secondCampaign
+	if f.Town != nil {
+		c = f.Town.second
+	}
+	switch {
+	case f.Town.secondSavePoint():
+		return nil
+	case f.Town.secondNoticePending():
+		return t.refuse(refusedTalk)
+	case c != nil && c.current == (partyPlace{}):
+		return t.refuse(refusedWorldMap)
+	case t.holds(refusedHere):
+		return t.refuse(refusedHere)
+	case !f.Town.Open():
+		return t.refuse(refusedNoGame)
+	}
+	return nil
+}
+
+// exportable admits a snapshot with no second-campaign state unless the
+// table refuses it here. With that state it admits a quiet town and a
+// mission map without a standing message. A won mission is admitted once the
+// player answered its panel with Continue (owner direction, DIV-4298); a
+// lost one never is.
+func (t *refusalTable) exportable(s Snapshot) error {
+	if s.second == nil {
+		if t.holds(refusedHere) {
+			return t.refuse(refusedHere)
+		}
+		return nil
+	}
+	if s.Mission == 0 {
+		if s.noticeOpen {
+			return t.refuse(refusedTalk)
+		}
+		if s.second.validateTown() != nil || len(s.World) != 0 || len(s.Party) == 0 || s.Residue.hasMissionState() {
+			return t.refuse(refusedHere)
+		}
+		return s.second.validate()
+	}
+	var w sim.World
+	if err := w.UnmarshalBinary(s.World); err != nil {
+		return err
+	}
+	switch {
+	case s.Residue.MissionLost || w.Outcome() == sim.OutcomeLost:
+		return t.refuse(refusedLost)
+	case s.noticeOpen || w.Outcome() == sim.OutcomeWon && !s.victoryContinued:
+		return t.refuse(refusedNotice)
+	case !secondSaveMission(int(s.Mission)) || s.second.Current != (currentSecondLocation{1, int(s.Mission)}) || s.Residue.FogVisible == nil || !w.Script().Dialect().HoldsScriptState():
+		return t.refuse(refusedHere)
+	}
+	return s.second.validate()
+}
+
+// refuseCompleted refuses a town save of a completed campaign: at the bank's
+// end stage when the snapshot holds a bank, the campaign the ending leaves no
+// save point after (DIV-906); otherwise when the restored town completed it.
+// admitSave asks it after exportable, so a snapshot without a bank reaches
+// it only in a game whose table does not refuse that snapshot here.
+func (t *refusalTable) refuseCompleted(f *FrontEnd, s Snapshot) error {
+	if s.Mission != 0 {
+		return nil
+	}
+	campaign := f.Campaign.Value()
+	if s.second != nil {
+		if campaign.endedAt(s.second.Bank[768]) {
+			return t.refuse(refusedCompleted)
+		}
+		return nil
+	}
+	town, err := restoreTown(campaign, s)
+	if err != nil {
+		return err
+	}
+	if campaign.completedBy(town) {
+		return t.refuse(refusedCompleted)
+	}
+	return nil
+}
+
 var (
 	firstRefusals = refusals(
 		saveRefusal{condition: refusedNoGame, word: "save.refused.no_game"},
@@ -122,12 +214,12 @@ func (f *FrontEnd) admitSave(s Snapshot) error {
 	if f.campaign().ownsGame(s.game) != nil {
 		return errors.New("captured save game differs from installed game")
 	}
-	rules := campaignOf(s.game)
+	rules := campaignOf(s.game).refusals()
 	if err := rules.exportable(s); err != nil {
 		return err
 	}
 	if s.WorldMapReturn != nil {
-		return rules.refusals().refuse(refusedWorldMapReturn)
+		return rules.refuse(refusedWorldMapReturn)
 	}
 	return rules.refuseCompleted(f, s)
 }

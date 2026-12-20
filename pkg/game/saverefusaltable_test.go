@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"againrom/pkg/base"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -77,13 +79,13 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 // The rules return their game's rows; the first game's dialog keeps its text.
 func TestSaveRefusalRoutesReadTheirTable(t *testing.T) {
 	f := &FrontEnd{}
-	if err := (firstCampaignRules{}).townSavePoint(f); err != firstRefusals.refuse(refusedNoGame) {
+	if err := firstRefusals.townSavePoint(f); err != firstRefusals.refuse(refusedNoGame) {
 		t.Fatalf("first-game town save point: %v", err)
 	}
-	if err := (secondCampaignRules{}).townSavePoint(f); err != secondRefusals.refuse(refusedHere) {
+	if err := secondRefusals.townSavePoint(f); err != secondRefusals.refuse(refusedHere) {
 		t.Fatalf("second-game town save point: %v", err)
 	}
-	if err := (secondCampaignRules{}).exportable(Snapshot{}); err != secondRefusals.refuse(refusedHere) {
+	if err := secondRefusals.exportable(Snapshot{}); err != secondRefusals.refuse(refusedHere) {
 		t.Fatalf("second-game exportable with no bank: %v", err)
 	}
 	f.Words.Engine = words.For("")
@@ -95,5 +97,59 @@ func TestSaveRefusalRoutesReadTheirTable(t *testing.T) {
 	_, err := seams.Prepare(ui.SaveRequest{Directory: dir, Name: "refused", Format: ui.SaveSAV})
 	if err == nil || err.Error() != "there is no game to save yet" {
 		t.Fatalf("first-game named SAVE: %v, want today's text", err)
+	}
+}
+
+// The first game's save point rules give its own answers: a closed town is
+// no game, every snapshot is exportable, a town save of a completed
+// campaign is refused, and a map capture over an open won notice records no
+// notice, animation, motion or bank.
+func TestFirstGameSaveRefusalsAndCaptureUnchanged(t *testing.T) {
+	c := Campaign{Main: []int{30}, Last: map[int]bool{30: true}}
+	f := &FrontEnd{InstallResources: InstallResources{Campaign: resolved(c, nil)}, CampaignSession: CampaignSession{Town: NewTown(c)}}
+	rules := campaignOf(base.GameROM1)
+	table := rules.refusals()
+	if table != firstRefusals {
+		t.Fatal("first game reads another refusal table")
+	}
+	if err := table.townSavePoint(f); err != firstRefusals.refuse(refusedNoGame) {
+		t.Fatalf("closed town: %v", err)
+	}
+	f.Town.open = true
+	if err := table.townSavePoint(f); err != nil {
+		t.Fatalf("open town: %v", err)
+	}
+	town := func() Snapshot {
+		var s Snapshot
+		snapshotTown(f.Town, &s, rules)
+		return s
+	}
+	s := town()
+	if s.second != nil {
+		t.Fatal("first-game town captured second-campaign state")
+	}
+	if err := table.exportable(s); err != nil {
+		t.Fatalf("town exportable: %v", err)
+	}
+	if err := table.exportable(Snapshot{Mission: 30, World: []byte{1}}); err != nil {
+		t.Fatalf("mission exportable: %v", err)
+	}
+	if err := table.refuseCompleted(f, s); err != nil {
+		t.Fatalf("town before the ending: %v", err)
+	}
+	f.Town.Won(30)
+	s = town()
+	if err := table.refuseCompleted(f, s); err != firstRefusals.refuse(refusedCompleted) {
+		t.Fatalf("town after the ending: %v", err)
+	}
+	s.Mission = 30
+	if err := table.refuseCompleted(f, s); err != nil {
+		t.Fatalf("mission after the ending: %v", err)
+	}
+	f.live = &mapWorld{view: &ui.Viewer{}, mission: &missionNotices{open: true, delayedVictory: true, outcome: sim.OutcomeWon}}
+	s = Snapshot{Mission: 30, noticeOpen: true}
+	rules.captureMission(f, &s)
+	if s.noticeOpen || s.victoryContinued || s.mapAnimation != nil || s.mapMotion != nil || s.liveBank != nil {
+		t.Fatalf("first-game capture: notice %v continued %v animation %v motion %v bank %v", s.noticeOpen, s.victoryContinued, s.mapAnimation != nil, s.mapMotion != nil, s.liveBank != nil)
 	}
 }

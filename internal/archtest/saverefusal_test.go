@@ -32,8 +32,8 @@ func TestCheckSaveRefusal(t *testing.T) {
 func TestSaveRefusalIsOneTable(t *testing.T) {
 	files := saveRefusalSources(t)
 	rules, vs := checkSaveRefusal(files)
-	if rules < 6 {
-		t.Fatalf("save point rule methods read = %d, want at least 6 (three per game); the scan guards nothing", rules)
+	if rules < 3 {
+		t.Fatalf("save point rule methods read = %d, want at least 3 (one per rule); the scan guards nothing", rules)
 	}
 	for _, v := range vs {
 		t.Error(v)

@@ -236,7 +236,7 @@ func TestTownTalkCursorRecord(t *testing.T) {
 	rebuilt := mk()
 	fmt.Fprintf(&b, "second re-entered: %s open=%v\n", hostRecordCursor(rebuilt.campaignTalk()), rebuilt.talkOpen())
 	g := &FrontEnd{CampaignSession: *sess}
-	fmt.Fprintf(&b, "second save: %v\n", secondCampaignRules{}.townSavePoint(g))
+	fmt.Fprintf(&b, "second save: %v\n", secondRefusals.townSavePoint(g))
 	rebuilt.endTalk()
 	fmt.Fprintf(&b, "second ended: %s open=%v\n", hostRecordCursor(rebuilt.campaignTalk()), rebuilt.talkOpen())
 	if got := b.String(); got != hostRecordTalkWant {
