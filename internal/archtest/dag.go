@@ -213,8 +213,10 @@ var allow = map[string][]string{
 	// classdump's -databin verb reaches the definition table through the vfs
 	// tier and resolves a map's placements through the map-loading tier, so its
 	// row grows by those two and by the table's own parser.
+	// classdump's -campaign verb opens an install root through pkg/game, so
+	// that row joins the set.
 	"cmd/classdump": {"internal/toolwalk", "pkg/data", "pkg/formats/reg", "pkg/formats/res", "pkg/formats/alm",
-		"pkg/formats/databin", "pkg/vfs", "pkg/mapload", "pkg/namefold"},
+		"pkg/formats/databin", "pkg/game", "pkg/vfs", "pkg/mapload", "pkg/namefold"},
 	// almtool's pass verb censuses the passability plane a map describes, and
 	// it counts through the derivation's own classifier rather than a copy of
 	// it, so the tool reaches the tier that owns that classifier.

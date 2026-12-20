@@ -242,7 +242,11 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 	if ti < 0 || payload == nil || !spellTargetable(w.entities[ti], rule) {
 		return
 	}
-	if payload.IsDirectDamage() && SavedAreaPayloadSupported(payload) {
+	read, ok := readSavedPayload(payload)
+	if !ok {
+		return
+	}
+	if read.direct {
 		applySavedDirectDamage(&rule, payload)
 		rule.Delivery = 1
 		if w.ordinaryEffect(ci, ti, rule, 0) {
@@ -250,16 +254,10 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		}
 		return
 	}
-	kind, mode, known := savedAreaPayload(payload)
-	if !known {
-		return
-	}
 	if handled, _ := w.ownerlessPointTarget(ci, ti, rule); handled {
 		return
 	}
-	mag := itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: payload.E40})
-	applied := w.applyPointEffect(ci, ti, rule, kind, mag, uint16(payload.E40>>16), mode)
-	if applied {
+	if w.applyPointEffect(ci, ti, rule, read.kind, read.mag, read.dur, read.mode) {
 		w.pointAttribution(ci, ti, rule)
 		w.markSpellEffect(ti, rule.ID)
 	}

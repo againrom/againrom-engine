@@ -295,6 +295,7 @@ func sheetCampaignRoot(t *testing.T) string {
 		{Path: "npc.reg", Data: synth.NPCReg(nil)},
 	}))
 	write("world.res", synth.Archive([]synth.File{{Path: "data/data.bin", Data: sheetDataBin()}}))
+	writeRequiredArchives(write)
 	return dir
 }
 

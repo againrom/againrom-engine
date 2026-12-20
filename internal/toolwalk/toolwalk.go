@@ -1,6 +1,6 @@
 // Package toolwalk is what the developer tools share to reach a town, a shop
-// door and a definition table: one town opener, one room door, and one opener
-// of a single named archive that needs no whole install.
+// door and a definition table: one town opener, one room door, and one reader
+// of a bare archive's definition table.
 package toolwalk
 
 import (
@@ -132,33 +132,18 @@ func EnterShopDoor(t ui.TownScreen) error {
 // addressed below the archive's own identity.
 const dataBinPath = "data/data.bin"
 
-// OpenArchives opens the archives at paths with no install around them and
-// returns the filesystem with each archive's identity, the leading address
-// segment of every entry in it.
-func OpenArchives(paths ...string) (*vfs.FS, []string, error) {
-	identities := make([]string, len(paths))
-	for i, path := range paths {
-		identity, err := vfs.Identity(path)
-		if err != nil {
-			return nil, nil, err
-		}
-		identities[i] = identity
-	}
-	fsys, err := vfs.Open(paths, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	return fsys, identities, nil
-}
-
 // ReadDataBin reads and parses the definition table out of the archive at
 // path. It returns the table, its address and its byte length.
 func ReadDataBin(path string) (*databin.File, string, int, error) {
-	fsys, identities, err := OpenArchives(path)
+	identity, err := vfs.Identity(path)
 	if err != nil {
 		return nil, "", 0, err
 	}
-	address := identities[0] + "/" + dataBinPath
+	fsys, err := game.OpenContainers(path)
+	if err != nil {
+		return nil, "", 0, err
+	}
+	address := identity + "/" + dataBinPath
 	b, err := fsys.ReadFile(address)
 	if err != nil {
 		return nil, "", 0, err

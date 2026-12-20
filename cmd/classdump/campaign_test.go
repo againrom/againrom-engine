@@ -13,6 +13,15 @@ import (
 	"againrom/internal/synth"
 )
 
+// writeRequiredArchives writes the three archives a campaign root needs
+// beside the scenario and world containers: the install's own archive set.
+func writeRequiredArchives(write func(name string, b []byte)) {
+	stub := synth.Archive([]synth.File{{Path: "stub.bin", Data: []byte("stub")}})
+	for _, name := range []string{"main.res", "graphics.res", "movies.res"} {
+		write(name, stub)
+	}
+}
+
 // campaignRoot lays a synthetic asset root: a campaign container holding one map
 // and the NPC registry, a world container holding the definition table, and one
 // loose map beside them — which is the shape of the corpus the verb covers.
@@ -39,6 +48,7 @@ func campaignRoot(t *testing.T) string {
 		{Path: "npc.reg", Data: synth.NPCReg(map[int32]int32{51: 509})},
 	}))
 	write("world.res", synth.Archive([]synth.File{{Path: "data/data.bin", Data: synthDataBin()}}))
+	writeRequiredArchives(write)
 	write("loose.alm", synth.ALM(synth.ALMOptions{
 		Width: 32, Height: 32,
 		Units: []synth.ALMUnit{{X: 0x0A80, Y: 0x0A80, ClassID: 201}}, // units, matching nothing
@@ -147,6 +157,7 @@ func TestCampaignVerbReportsTheNPCArmsTwoRoutes(t *testing.T) {
 		{Path: "npc.reg", Data: synth.NPCReg(map[int32]int32{51: 900})},
 	}))
 	write("world.res", synth.Archive([]synth.File{{Path: "data/data.bin", Data: synthDataBin()}}))
+	writeRequiredArchives(write)
 
 	var out bytes.Buffer
 	if err := run([]string{"-campaign", dir, "10.alm"}, &out); err != nil {

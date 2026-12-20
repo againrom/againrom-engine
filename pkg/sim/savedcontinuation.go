@@ -320,11 +320,42 @@ func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
 	return kind, mode, kind != EffectNone && e.E0C > 0 && e.E0C <= BookIDs
 }
 
+// savedPayload is one saved effect payload decoded from its wire layout: the
+// frozen direct-damage block, or the ordinary kind, mode, magnitude and
+// duration the point and area apply paths both read.
+type savedPayload struct {
+	direct bool
+	kind   EffectKind
+	mode   EffectMode
+	mag    int32
+	dur    uint16
+}
+
+// readSavedPayload is the one reader of a saved effect payload's layout.
+func readSavedPayload(e *SavedEffect) (savedPayload, bool) {
+	if e.IsDirectDamage() && SavedAreaPayloadSupported(e) {
+		return savedPayload{direct: true}, true
+	}
+	kind, mode, ok := savedAreaPayload(e)
+	if !ok {
+		return savedPayload{}, false
+	}
+	return savedPayload{
+		kind: kind, mode: mode,
+		mag: itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.E40}),
+		dur: uint16(e.E40 >> 16),
+	}, true
+}
+
 func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cells []uint16, caster ...EntityID) {
 	if areaRow(w.spellArm(d.Spell)).inert {
 		return
 	}
-	if e.AE44.IsDirectDamage() && SavedAreaPayloadSupported(e.AE44) {
+	payload, ok := readSavedPayload(e.AE44)
+	if !ok {
+		return
+	}
+	if payload.direct {
 		if rule, ok := w.findSpell(uint32(d.Spell)); ok {
 			applySavedDirectDamage(&rule, e.AE44)
 			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode}
@@ -333,10 +364,6 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 			}
 			w.applyAreaCells(area, rule, cells)
 		}
-		return
-	}
-	kind, mode, known := savedAreaPayload(e.AE44)
-	if !known {
 		return
 	}
 	rule, ok := w.findSpell(uint32(e.AE44.E0C))
@@ -359,8 +386,7 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 				if len(caster) != 0 {
 					ci = indexOfEntity(w.entities, caster[0])
 				}
-				mag := itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.AE44.E40})
-				applied := w.applyPointEffect(ci, at, rule, kind, mag, uint16(e.AE44.E40>>16), mode)
+				applied := w.applyPointEffect(ci, at, rule, payload.kind, payload.mag, payload.dur, payload.mode)
 				if applied {
 					w.markSpellEffect(at, rule.ID)
 					if w.areaHitCountsAsBlow(rule) && len(caster) != 0 {

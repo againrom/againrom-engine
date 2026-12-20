@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
 	"againrom/pkg/formats/reg"
+	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
 	"againrom/pkg/vfs"
@@ -46,20 +46,26 @@ type campaign struct {
 	scenarioPrefix string
 }
 
-// openCampaign opens both archives under root and loads what a placement
-// resolves against.
+// openCampaign opens the install's archives under root and loads what a
+// placement resolves against.
 //
-// It opens the two host files by name under the root it is given. That root is a
-// command-line argument and nothing here has a default, which is what keeps the
-// tool honest about golden rule 3 while still being able to walk a whole install.
+// That root is a command-line argument and nothing here has a default, which is
+// what keeps the tool honest about golden rule 3 while still being able to walk
+// a whole install.
 func openCampaign(root string) (*campaign, error) {
-	scenarioPath := filepath.Join(root, scenarioArchive)
-	worldPath := filepath.Join(root, worldArchive)
-	fsys, ids, err := toolwalk.OpenArchives(scenarioPath, worldPath)
+	archives, err := game.OpenArchives(root)
 	if err != nil {
 		return nil, err
 	}
-	scenarioID, worldID := ids[0], ids[1]
+	fsys := archives.Containers
+	scenarioID, err := vfs.Identity(filepath.Join(root, scenarioArchive))
+	if err != nil {
+		return nil, err
+	}
+	worldID, err := vfs.Identity(filepath.Join(root, worldArchive))
+	if err != nil {
+		return nil, err
+	}
 
 	tableAddr := worldID + "/" + dataBinPath
 	b, err := fsys.ReadFile(tableAddr)
