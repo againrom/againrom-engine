@@ -74,7 +74,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 		a = &currentActionData{Version: 1}
 	}
 	a.Session = &currentSessionData{Game: s.game, Second: s.second.clone(), Offered: s.Offered, Won: slices.Clone(s.Won), ConsumedHeroGrants: slices.Clone(s.ConsumedHeroGrants)}
-	campaignOf(s.game).recordDifficulty(s, a.Session)
+	recordTownDifficulty(campaignOf(s.game), s, a.Session)
 	a.Session.Taken, a.Session.OfferLabels = slices.Clone(s.Taken), cloneOfferLabels(s.OfferLabels)
 	a.Session.Guest = s.guest.record()
 	a.Session.GuestWaiting = s.guestWaiting

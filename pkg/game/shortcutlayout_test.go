@@ -37,7 +37,7 @@ func TestShortcutLayoutSecondFileCellsBindFromTheFirstKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stated, err := fileCampaign(sf).fileState(sf)
+	stated, err := fileStateOf(fileCampaign(sf), sf)
 	if err != nil {
 		t.Fatal(err)
 	}

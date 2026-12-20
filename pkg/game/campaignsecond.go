@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"againrom/pkg/base"
-	"againrom/pkg/campaignset"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -99,12 +98,27 @@ func (secondCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
 
 // recordProfile: the bank states the record of a session that holds the
 // destinations campaign; its town record carries its own home word, and a
-// SAVE writes the offer labels as LOAD stated them.
+// SAVE writes the offer labels as LOAD stated them. Its town save states the
+// difficulty, its files hold a session in the campaign tail, and its missions
+// are the maps the install holds.
 
 func (secondCampaignRules) recordProfile() campaignRecordProfile {
 	return campaignRecordProfile{stated: secondStatedRecord,
-		statedHome:  [campaignRecordKinds]campaignHome{townRecord: homeTown},
-		offerLabels: offerLabelsAsLoaded}
+		statedHome:     [campaignRecordKinds]campaignHome{townRecord: homeTown},
+		offerLabels:    offerLabelsAsLoaded,
+		townDifficulty: true,
+		fileSession:    secondTailSession,
+		heldMapsWhile:  secondContinues}
+}
+
+// secondTailSession is the session of a second-game file's campaign tail.
+func secondTailSession(sf *sav.File) (*currentSessionData, error) {
+	session, err := secondFileSession(sf)
+	if err != nil {
+		return nil, err
+	}
+	session.Game = base.GameROM2
+	return session, nil
 }
 
 func secondStatedRecord(s Snapshot) (sav.CampaignProjection, bool) {
@@ -203,19 +217,6 @@ func (secondCampaignRules) newGameLimit(base.Profile) string {
 	return "native character selection is unavailable; new game opens the initial campaign town with the default hero"
 }
 
-func (secondCampaignRules) captureDifficulty(f *FrontEnd, s *Snapshot, onMap bool) {
-	if !onMap {
-		s.Difficulty = f.Difficulty
-	}
-}
-
-func (secondCampaignRules) recordDifficulty(s Snapshot, record *currentSessionData) {
-	if s.Mission == 0 {
-		difficulty := s.Difficulty
-		record.Difficulty = &difficulty
-	}
-}
-
 func (secondCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, error) {
 	if level := int32(word); level >= 1 && level <= 3 {
 		return mapload.Difficulty(level), nil
@@ -224,21 +225,6 @@ func (secondCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, er
 }
 
 func (secondCampaignRules) difficultyRecord(mapload.Difficulty) (uint32, bool) { return 0, false }
-
-// fileState reads a Bsg& file's session from the campaign tail; an empty
-// shortcut array binds no cell (DIV-4153, DIV-4154).
-func (secondCampaignRules) fileState(sf *sav.File) (originalFileState, error) {
-	quick, err := fileQuickSpells(sf, secondCampaignRules{}, 0)
-	if err != nil {
-		return originalFileState{}, err
-	}
-	session, err := secondFileSession(sf)
-	if err != nil {
-		return originalFileState{}, err
-	}
-	session.Game = base.GameROM2
-	return originalFileState{quickSpells: quick, session: session, fileView: true}, nil
-}
 
 func (secondCampaignRules) loadsCharacterName() bool { return true }
 
@@ -257,19 +243,6 @@ func (secondCampaignRules) testPlayParty() []testPlayCompanion { return nil }
 
 // loadCampaign: the second game states no scenario registry.
 func (secondCampaignRules) loadCampaign(*vfs.FS) (Campaign, error) { return Campaign{}, nil }
-
-// missionNumbers are the ordinary mission ids whose map the install holds.
-func (secondCampaignRules) missionNumbers(_ Campaign, fsys *vfs.FS) campaignset.Numbers {
-	var held campaignset.Numbers
-	for n := 1; secondContinues(n); n++ {
-		if address, _ := MissionMap(n); fsys != nil {
-			if _, err := fsys.ReadFile(address); err == nil {
-				held.Main = append(held.Main, n)
-			}
-		}
-	}
-	return held
-}
 
 type destinationTownCampaign struct{ t *townScreen }
 

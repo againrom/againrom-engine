@@ -87,7 +87,7 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if err != nil {
 		return nil, err
 	}
-	stated, err := fileCampaign(sf).fileState(sf)
+	stated, err := fileStateOf(fileCampaign(sf), sf)
 	if err != nil {
 		return nil, err
 	}

@@ -649,7 +649,7 @@ func (x *MapInspector) testPlayReplaceNumber(source string, d *editorModDocument
 	if err != nil {
 		return 0, err
 	}
-	held := campaignOf(x.installGame()).missionNumbers(c, x.archives.Containers)
+	held := missionNumbersOf(campaignOf(x.installGame()), c, x.archives.Containers)
 	free := func(n int) bool {
 		return d == nil || !slices.ContainsFunc(d.Missions, func(m mod.Mission) bool { return !m.Off && m.Number == n })
 	}

@@ -629,7 +629,7 @@ func TestSecondFixtureHeroWalks(t *testing.T) {
 
 func TestSecondFileSessionReadsTheCampaignTail(t *testing.T) {
 	sf := secondSavedFile(t, 0, [2]uint32{1, placeTown}, [2]uint32{10, placeMission})
-	stated, err := fileCampaign(sf).fileState(sf)
+	stated, err := fileStateOf(fileCampaign(sf), sf)
 	if err != nil {
 		t.Fatalf("fileState: %v", err)
 	}
@@ -764,14 +764,14 @@ func TestValidateOriginalGameNamesABsgFileTheSecondGames(t *testing.T) {
 // refusal in a first-game file (DIV-4154).
 func TestOriginalQuickSpellsEmptyArrayIsTheSecondGamesOnly(t *testing.T) {
 	second := secondSavedFile(t, 0, [2]uint32{1, placeTown})
-	if got, err := fileCampaign(second).fileState(second); err != nil || got.quickSpells != (spellSlots()) {
+	if got, err := fileStateOf(fileCampaign(second), second); err != nil || got.quickSpells != (spellSlots()) {
 		t.Fatalf("second game: %v %v", got, err)
 	}
 	first, err := sav.Open(originalContainer(sav.Magic, savedTrailer(append(savedBody(0, tenActors()), 0)), shortcutsStore()))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if _, err := fileCampaign(first).fileState(first); err == nil {
+	if _, err := fileStateOf(fileCampaign(first), first); err == nil {
 		t.Fatal("a first-game file with an empty shortcut array is accepted")
 	}
 }
@@ -792,7 +792,7 @@ func TestSecondMissionFileStateReads(t *testing.T) {
 	hero.spells, hero.bookSlots = []uint8{24, 29}, 30
 	for _, b := range [][]byte{secondFixtureTown("town", hero, 44), secondMissionFile(hero, secondMissionStore(4, 0, -1))} {
 		sf := open(b)
-		stated, err := fileCampaign(sf).fileState(sf)
+		stated, err := fileStateOf(fileCampaign(sf), sf)
 		if err != nil || !stated.fileView || stated.session == nil || stated.session.Second == nil {
 			t.Fatalf("fileState %+v %v", stated, err)
 		}
@@ -806,7 +806,7 @@ func TestSecondMissionFileStateReads(t *testing.T) {
 	if n, err := extra.ExtraTokens(); n != 1 || err != nil {
 		t.Fatalf("extra Tokens %d %v", n, err)
 	}
-	if _, err := fileCampaign(extra).fileState(extra); err != nil {
+	if _, err := fileStateOf(fileCampaign(extra), extra); err != nil {
 		t.Fatalf("a Token after the Sacks refuses the file: %v", err)
 	}
 	if got, err := extra.VirtualCasters(); err != nil || len(got) != 0 {
@@ -929,7 +929,7 @@ func TestBsgTownShopGridIsBounded(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fileCampaign(sf).fileState(sf); err == nil || !strings.Contains(err.Error(), "shop record") {
+		if _, err := fileStateOf(fileCampaign(sf), sf); err == nil || !strings.Contains(err.Error(), "shop record") {
 			t.Fatalf("cell %+v: %v", bad, err)
 		}
 		if _, err := decodeOriginalSource(b, mapload.ModContext{}, sim.Rules{}, Campaign{}); err == nil {

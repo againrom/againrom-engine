@@ -12,7 +12,7 @@ var campaignRecordOwners = map[string][]string{
 	"againrom/pkg/game.FrontEnd.campaignTail":              {"againrom/pkg/game.FrontEnd.overlayCampaignRecord"},
 	"againrom/pkg/game.FrontEnd.overlayCampaignRecord":     {campaignRecordProjection},
 	"againrom/pkg/game.campaignRecordRouteOf":              {campaignRecordProjection},
-	"againrom/pkg/game.campaignService.recordProfile":      {campaignRecordProjection, "againrom/pkg/game.snapshotTown"},
+	"againrom/pkg/game.campaignService.recordProfile":      {campaignRecordProjection, "againrom/pkg/game.snapshotTown", "againrom/pkg/game.captureTownDifficulty", "againrom/pkg/game.recordTownDifficulty", "againrom/pkg/game.fileStateOf", "againrom/pkg/game.missionNumbersOf"},
 	"againrom/pkg/game.firstCampaignRules.recordProfile":   {campaignRecordProjection, "againrom/pkg/game.snapshotTown"},
 	"againrom/pkg/game.secondCampaignRules.recordProfile":  {campaignRecordProjection, "againrom/pkg/game.snapshotTown"},
 	"againrom/pkg/game.secondStatedRecord":                 {"againrom/pkg/game.secondCampaignRules.recordProfile"},

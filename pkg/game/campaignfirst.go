@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"againrom/pkg/base"
-	"againrom/pkg/campaignset"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
@@ -49,7 +48,8 @@ func (firstCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
 }
 
 // recordProfile: the chapter progress states every record, and a SAVE
-// writes the current chapter's offer labels.
+// writes the current chapter's offer labels. Its town save states no
+// difficulty, its files state no session, and its missions are the registry's.
 func (firstCampaignRules) recordProfile() campaignRecordProfile {
 	return campaignRecordProfile{offerLabels: offerLabelsOfChapter}
 }
@@ -110,22 +110,12 @@ func (firstCampaignRules) newGameLimit(p base.Profile) string {
 	return fmt.Sprintf("no character generation; new game opens mission %d with the default party", p.Mission())
 }
 
-func (firstCampaignRules) captureDifficulty(*FrontEnd, *Snapshot, bool) {}
-
-func (firstCampaignRules) recordDifficulty(Snapshot, *currentSessionData) {}
-
 func (firstCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, error) {
 	return campaignDifficulty(int64(word))
 }
 
 func (firstCampaignRules) difficultyRecord(d mapload.Difficulty) (uint32, bool) {
 	return uint32(d) - 1, true
-}
-
-// fileState reads the shortcut cells; the file states no session.
-func (firstCampaignRules) fileState(sf *sav.File) (originalFileState, error) {
-	quick, err := originalQuickSpells(sf)
-	return originalFileState{quickSpells: quick}, err
 }
 
 func (firstCampaignRules) loadsCharacterName() bool { return false }
@@ -138,10 +128,6 @@ func (firstCampaignRules) ownsGame(g base.Game) error {
 }
 
 func (firstCampaignRules) loadCampaign(fsys *vfs.FS) (Campaign, error) { return LoadCampaign(fsys) }
-
-func (firstCampaignRules) missionNumbers(c Campaign, _ *vfs.FS) campaignset.Numbers {
-	return campaignset.Numbers{Main: c.Main, Side: c.Side, Offered: c.Offered}
-}
 
 // testPlayParty are the campaign's companions in the order they join: the
 // three the towns grant, each at the level of the town that grants him and

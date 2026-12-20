@@ -327,7 +327,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 		return missionSet{}, err
 	}
 	spine := f.Campaign.Value()
-	held := campaignOf(f.Archives.Game()).missionNumbers(spine, f.Archives.Containers)
+	held := missionNumbersOf(campaignOf(f.Archives.Game()), spine, f.Archives.Containers)
 	spine.Main, spine.Side, spine.Offered = held.Main, held.Side, held.Offered
 	c, err := spine.withModMissions(d)
 	if err != nil {
@@ -969,7 +969,7 @@ func (f *FrontEnd) installedCampaignMap(n int, address string) error {
 		}
 		return fmt.Errorf("number %d is no mission of this campaign", n)
 	}
-	numbers := campaignOf(f.Archives.Game()).missionNumbers(f.Campaign.Value(), f.Archives.Containers)
+	numbers := missionNumbersOf(campaignOf(f.Archives.Game()), f.Campaign.Value(), f.Archives.Containers)
 	return numbers.Check(f.Archives.Containers, n, address)
 }
 

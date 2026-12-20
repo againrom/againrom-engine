@@ -116,6 +116,14 @@ type campaignRecordProfile struct {
 	statedHome [campaignRecordKinds]campaignHome
 	// offerLabels is the source of the offer labels a SAVE writes.
 	offerLabels offerLabelSource
+	// townDifficulty is that a town save carries the session's difficulty.
+	townDifficulty bool
+	// fileSession reads the session a file's campaign tail holds; nil where
+	// the file states no session.
+	fileSession func(sf *sav.File) (*currentSessionData, error)
+	// heldMapsWhile bounds the mission numbers the install's maps give; nil
+	// where the registry's numbers stand.
+	heldMapsWhile func(n int) bool
 }
 
 // offerLabelSource is where the offer labels a SAVE writes come from.

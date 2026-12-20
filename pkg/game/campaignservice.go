@@ -99,9 +99,6 @@ type campaignService interface {
 	// loadCampaign reads the campaign spine the install states; a game that
 	// states none answers the empty campaign.
 	loadCampaign(fsys *vfs.FS) (Campaign, error)
-	// missionNumbers are the numbers a mod mission may name as a campaign
-	// mission, over campaign c and the install's maps.
-	missionNumbers(c Campaign, fsys *vfs.FS) campaignset.Numbers
 	// testPlayParty are the companions the party window before a test play
 	// offers beside the hero, in the window's order; nil for a game whose
 	// registry holds no companion list, when the window offers the hero alone.
@@ -112,12 +109,6 @@ type campaignService interface {
 	// newGameLimit states where a new game opens on profile p when p has no
 	// character generation.
 	newGameLimit(p base.Profile) string
-	// captureDifficulty gives a save s taken off the map the difficulty the
-	// campaign records there: the second game's, the session's own.
-	captureDifficulty(f *FrontEnd, s *Snapshot, onMap bool)
-	// recordDifficulty writes the difficulty a save of s carries in its
-	// session record: the second game's town save, its own; the first's, none.
-	recordDifficulty(s Snapshot, record *currentSessionData)
 	// difficultyRecord is the campaign record word a save at difficulty d
 	// carries: the first game's, d minus one; the second's keeps its word.
 	difficultyRecord(d mapload.Difficulty) (uint32, bool)
@@ -125,10 +116,6 @@ type campaignService interface {
 	// ownsGame refuses a save whose engine record names a game other than
 	// this campaign's.
 	ownsGame(g base.Game) error
-	// fileState is what an original save file of this game states in its
-	// own records, read before any state changes; the first game's files
-	// state no session (fileCampaign).
-	fileState(sf *sav.File) (originalFileState, error)
 	// loadsCharacterName is that the mission LOAD reads REG Character/Name
 	// and writes it over the name the document carried (R2-SESSION-661).
 	loadsCharacterName() bool
@@ -255,6 +242,61 @@ func (sharedCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
 		}
 	}
 	return nil
+}
+
+// captureTownDifficulty gives a save s taken off the map the difficulty the
+// campaign records there: the session's own where its town save states one.
+func captureTownDifficulty(c campaignService, f *FrontEnd, s *Snapshot, onMap bool) {
+	if c.recordProfile().townDifficulty && !onMap {
+		s.Difficulty = f.Difficulty
+	}
+}
+
+// recordTownDifficulty writes the difficulty a town save of s carries in its
+// session record.
+func recordTownDifficulty(c campaignService, s Snapshot, record *currentSessionData) {
+	if c.recordProfile().townDifficulty && s.Mission == 0 {
+		difficulty := s.Difficulty
+		record.Difficulty = &difficulty
+	}
+}
+
+// fileStateOf is what an original save file of campaign c states in its own
+// records, read before any state changes: the shortcut cells in c's layout
+// and, where c's file holds a campaign tail, its session (DIV-4153, DIV-4154).
+func fileStateOf(c campaignService, sf *sav.File) (originalFileState, error) {
+	quick, err := fileQuickSpells(sf, c, 0)
+	if err != nil {
+		return originalFileState{}, err
+	}
+	read := c.recordProfile().fileSession
+	if read == nil {
+		return originalFileState{quickSpells: quick}, nil
+	}
+	session, err := read(sf)
+	if err != nil {
+		return originalFileState{}, err
+	}
+	return originalFileState{quickSpells: quick, session: session, fileView: true}, nil
+}
+
+// missionNumbersOf are the numbers a mod mission may name as a campaign
+// mission: the registry's over campaign camp, or the ordinary mission ids
+// whose map the install holds.
+func missionNumbersOf(c campaignService, camp Campaign, fsys *vfs.FS) campaignset.Numbers {
+	while := c.recordProfile().heldMapsWhile
+	if while == nil {
+		return campaignset.Numbers{Main: camp.Main, Side: camp.Side, Offered: camp.Offered}
+	}
+	var held campaignset.Numbers
+	for n := 1; while(n); n++ {
+		if address, _ := MissionMap(n); fsys != nil {
+			if _, err := fsys.ReadFile(address); err == nil {
+				held.Main = append(held.Main, n)
+			}
+		}
+	}
+	return held
 }
 
 // selectedMarkers: a first-game town restores the markers its snapshot
