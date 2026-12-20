@@ -1219,7 +1219,7 @@ func TestARaiseEarnsOneRowAndATickWithoutOneEarnsNothing(t *testing.T) {
 	// test advances the world directly (below) and so never reaches the
 	// per-frame recompute that would otherwise supply them.
 	a := sim.Entity{ID: hero, X: 3, Y: 3, HP: 100, MaxHP: 100, Reach: 1,
-		Owner: 2, GainsXP: true, TypeID: sim.HumanTypeID, Mind: reward.Mind, SkillXP: reward.SkillXP,
+		Owner: sim.SelfSlot, GainsXP: true, TypeID: sim.HumanTypeID, Mind: reward.Mind, SkillXP: reward.SkillXP,
 		XPSlot: uint8(data.SkillBlade), DamageBase: 5, AlwaysHits: true,
 		AttackCharge: 1, AttackRelax: 1}
 	a.Skill[data.SkillBlade] = h.Skill[data.SkillBlade]

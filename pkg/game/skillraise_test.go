@@ -22,7 +22,7 @@ func skillRaiseFixture(t *testing.T) (*mapWorld, sim.EntityID, sim.EntityID) {
 	h := eqBladeHero()
 	reward := h.Reward()
 	a := sim.Entity{ID: hero, X: 3, Y: 3, HP: 100, MaxHP: 100, Reach: 1,
-		Owner: 2, GainsXP: true, TypeID: sim.HumanTypeID, Mind: reward.Mind, SkillXP: reward.SkillXP,
+		Owner: sim.SelfSlot, GainsXP: true, TypeID: sim.HumanTypeID, Mind: reward.Mind, SkillXP: reward.SkillXP,
 		XPSlot: uint8(data.SkillBlade), DamageBase: 5, AlwaysHits: true, AttackCharge: 1, AttackRelax: 1}
 	a.Skill[data.SkillBlade] = h.Skill[data.SkillBlade]
 	v := sim.Entity{ID: victim, X: 4, Y: 3, HP: 1_000_000, MaxHP: 1_000_000,

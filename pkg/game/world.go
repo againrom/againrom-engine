@@ -3532,6 +3532,9 @@ func (mw *mapWorld) awardSave() {
 	}
 }
 
+// skillRises posts a line for each slot a known character raised since the
+// last call, only while the local player owns it: a companion given to another
+// player still trains, but its rise is not the player's notice (DIV-1449).
 func (mw *mapWorld) skillRises() []string {
 	var rows []string
 	var words *ui.Words
@@ -3547,7 +3550,7 @@ func (mw *mapWorld) skillRises() []string {
 			mw.skillPosted = make(map[sim.EntityID][data.SkillSlots]int32)
 		}
 		mw.skillPosted[e.ID] = e.Skill
-		if !seen || e.Skill == last {
+		if !seen || e.Skill == last || e.Owner != mw.localSlot {
 			continue
 		}
 		if words == nil {
