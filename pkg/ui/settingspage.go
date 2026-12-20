@@ -388,11 +388,14 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 
 // settingsControlAt is the first enabled control a press at p reaches.
 func settingsControlAt(controls []settingsControl, p image.Point) (int, bool) {
+	rows := make(controlLayout, 0, len(controls))
 	for i, c := range controls {
-		if c.disabled || c.kind < settingsCheck || !p.In(c.hit()) {
-			continue
+		if c.kind >= settingsCheck {
+			rows = append(rows, controlRow{id: i, rect: c.hit(), Disabled: c.disabled})
 		}
-		return i, true
+	}
+	if r, ok := rows.hit(p); ok {
+		return r.id, true
 	}
 	return -1, false
 }

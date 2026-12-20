@@ -382,15 +382,23 @@ func detailedControlAt(c *Chargen, p image.Point) chargenControl {
 			}
 		}
 	}
+	if r, ok := detailedControlLayout(c, hasMask).hit(p); ok {
+		return chargenControl(r.id)
+	}
+	return chargenNone
+}
+
+// detailedControlLayout is the detail page's controls in detailedHitOrder;
+// when the column mask answers the skills, the skills have no row.
+func detailedControlLayout(c *Chargen, hasMask bool) controlLayout {
+	rows := make(controlLayout, 0, len(detailedHitOrder))
 	for _, id := range detailedHitOrder {
 		if hasMask && id >= chargenSkill0 && id <= chargenSkill4 {
 			continue
 		}
-		if p.In(detailedControlRect(c, id)) {
-			return id
-		}
+		rows = append(rows, controlRow{id: int(id), rect: detailedControlRect(c, id)})
 	}
-	return chargenNone
+	return rows
 }
 
 // preControlLayout is the pre-create page's controls, built from its layout

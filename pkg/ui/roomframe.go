@@ -19,7 +19,10 @@ type RoomHit struct {
 	Enabled bool
 }
 
-func roomHitAt(rows []RoomHit, p image.Point, panel RoomPanel) (RoomControl, bool, bool) {
+// roomControls is the layout of rows; a two-line panel's buttons take their
+// enabled value from the panel, and a button the panel lacks has no row.
+func roomControls(rows []RoomHit, panel RoomPanel) controlSet[RoomControl] {
+	var s controlSet[RoomControl]
 	for _, row := range rows {
 		enabled := row.Enabled
 		if panel.TwoLines && row.Control.Surface.Kind == TownSurfaceControlButton {
@@ -29,14 +32,19 @@ func roomHitAt(rows []RoomHit, p image.Point, panel RoomPanel) (RoomControl, boo
 			}
 			enabled = panel.Values[i].Enabled
 		}
-		if p.In(row.Rect) {
-			if !enabled {
-				return RoomControl{}, true, false
-			}
-			return row.Control, true, enabled
-		}
+		s.add(row.Control, row.Rect, !enabled)
 	}
-	return RoomControl{}, false, false
+	return s
+}
+
+// roomHitAt is the row under p, whether one is, and whether it acts: a
+// disabled row takes the press and refuses it.
+func roomHitAt(rows []RoomHit, p image.Point, panel RoomPanel) (RoomControl, bool, bool) {
+	c, disabled, hit := roomControls(rows, panel).under(p)
+	if !hit || disabled {
+		return RoomControl{}, hit, false
+	}
+	return c, true, true
 }
 
 // ControlAt resolves the page's ordered controls, shared pane and scene.

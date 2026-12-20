@@ -156,8 +156,19 @@ func (v RoomSchool) controlAt(page RoomPage, p image.Point) (RoomControl, bool) 
 		return RoomControl{}, false
 	}
 	i := v.Class*5 + slot
-	if i < 0 || i >= len(page.Cells) || !page.Cells[i].Enabled {
+	if !v.cellLayout(page, r).holds(i, p) {
 		return RoomControl{}, false
 	}
 	return RoomControl{Surface: TownSurfaceControl{Kind: TownSurfaceControlCell, Index: i}}, true
+}
+
+// cellLayout is the shown class's five cells on its panel r: the mask names
+// the cell, and a cell the page lacks or disables holds no point.
+func (v RoomSchool) cellLayout(page RoomPage, r image.Rectangle) controlLayout {
+	rows := make(controlLayout, 0, 5)
+	for i := v.Class * 5; i < v.Class*5+5; i++ {
+		on := i >= 0 && i < len(page.Cells) && page.Cells[i].Enabled
+		rows = append(rows, controlRow{id: i, rect: r, Disabled: !on})
+	}
+	return rows
 }

@@ -49,6 +49,49 @@ func (l controlLayout) holds(id int, p image.Point) bool {
 	return !r.Disabled && p.In(r.rect)
 }
 
+// under returns the first control row that contains p, Disabled or not: a
+// screen whose disabled control takes the press and refuses it asks this.
+func (l controlLayout) under(p image.Point) (controlRow, bool) {
+	for _, r := range l {
+		if p.In(r.rect) {
+			return r, true
+		}
+	}
+	return controlRow{}, false
+}
+
+// controlSet is a layout whose rows name controls of a screen's own control
+// type: row i has id i and names controls[i]. A screen adds its controls in
+// its hit order.
+type controlSet[T any] struct {
+	rows     controlLayout
+	controls []T
+}
+
+// add appends control c at rectangle r.
+func (s *controlSet[T]) add(c T, r image.Rectangle, disabled bool) {
+	s.rows = append(s.rows, controlRow{id: len(s.controls), rect: r, Disabled: disabled})
+	s.controls = append(s.controls, c)
+}
+
+// hit is the control of the layout's hit at p.
+func (s controlSet[T]) hit(p image.Point) (T, bool) {
+	if r, ok := s.rows.hit(p); ok {
+		return s.controls[r.id], true
+	}
+	var zero T
+	return zero, false
+}
+
+// under is the control of the layout's first row containing p, and whether
+// that row is Disabled.
+func (s controlSet[T]) under(p image.Point) (c T, disabled, ok bool) {
+	if r, ok := s.rows.under(p); ok {
+		return s.controls[r.id], r.Disabled, true
+	}
+	return c, false, false
+}
+
 // The controls of a SavePage's layout: the three push buttons by their
 // latch ids, then the name box.
 const pageNameControl = loadCancelButton + 1

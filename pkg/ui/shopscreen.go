@@ -483,58 +483,41 @@ func ShopControlAt(p image.Point) (ShopControl, bool) {
 // corners on pane's own rectangle. A panel the layout does not show answers no
 // control.
 func (l *ShopLayout) controlAt(p image.Point, pane TownCharacterView) (ShopControl, bool) {
-	if p.In(l.PackLeft) {
-		return ShopControl{Kind: ShopControlPackLeft}, true
-	}
-	if p.In(l.PackRight) {
-		return ShopControl{Kind: ShopControlPackRight}, true
-	}
+	return l.controls(pane).hit(p)
+}
+
+// controls is the layout's controls in controlAt's order, the character
+// panel's corners on pane's own rectangle.
+func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
+	var s controlSet[ShopControl]
+	s.add(ShopControl{Kind: ShopControlPackLeft}, l.PackLeft, false)
+	s.add(ShopControl{Kind: ShopControlPackRight}, l.PackRight, false)
 	for i, r := range l.Button {
-		if p.In(r) {
-			return ShopControl{Kind: ShopControlButton, Index: i}, true
-		}
+		s.add(ShopControl{Kind: ShopControlButton, Index: i}, r, false)
 	}
-	if p.In(l.ArrowUp) {
-		return ShopControl{Kind: ShopControlArrowUp}, true
-	}
-	if p.In(l.ArrowDown) {
-		return ShopControl{Kind: ShopControlArrowDown}, true
-	}
+	s.add(ShopControl{Kind: ShopControlArrowUp}, l.ArrowUp, false)
+	s.add(ShopControl{Kind: ShopControlArrowDown}, l.ArrowDown, false)
 	for i := 0; i < shopShelfN; i++ {
-		if p.In(l.ShelfCellRect(i)) {
-			return ShopControl{Kind: ShopControlShelfCell, Index: i}, true
-		}
+		s.add(ShopControl{Kind: ShopControlShelfCell, Index: i}, l.ShelfCellRect(i), false)
 	}
 	for i := 0; i < shopStripN; i++ {
-		if p.In(l.TableCellRect(i)) {
-			return ShopControl{Kind: ShopControlTableCell, Index: i}, true
+		s.add(ShopControl{Kind: ShopControlTableCell, Index: i}, l.TableCellRect(i), false)
+		s.add(ShopControl{Kind: ShopControlPackCell, Index: i}, l.PackCellRect(i), false)
+	}
+	if l.Character {
+		r := pane.paneRect()
+		s.add(ShopControl{Kind: ShopControlPickerPrev}, CharacterPaneCornerRect(r, CharacterPanePrev), false)
+		s.add(ShopControl{Kind: ShopControlPickerNext}, CharacterPaneCornerRect(r, CharacterPaneNext), false)
+		s.add(ShopControl{Kind: ShopControlCharacterMode}, CharacterPaneCornerRect(r, CharacterPaneMode), false)
+		if l.Book && !pane.NoBook && CharacterPaneCornerLive(false, CharacterPaneShop, CharacterPaneBook) {
+			s.add(ShopControl{Kind: ShopControlBook}, CharacterPaneCornerRect(r, CharacterPaneBook), false)
 		}
-		if p.In(l.PackCellRect(i)) {
-			return ShopControl{Kind: ShopControlPackCell, Index: i}, true
-		}
 	}
-	r := pane.paneRect()
-	if l.Character && p.In(CharacterPaneCornerRect(r, CharacterPanePrev)) {
-		return ShopControl{Kind: ShopControlPickerPrev}, true
-	}
-	if l.Character && p.In(CharacterPaneCornerRect(r, CharacterPaneNext)) {
-		return ShopControl{Kind: ShopControlPickerNext}, true
-	}
-	if l.Character && p.In(CharacterPaneCornerRect(r, CharacterPaneMode)) {
-		return ShopControl{Kind: ShopControlCharacterMode}, true
-	}
-	if l.Character && l.Book && !pane.NoBook && shopBookCornerHitAt(r, p) {
-		return ShopControl{Kind: ShopControlBook}, true
-	}
-	if p.In(l.Merchant) {
-		return ShopControl{Kind: ShopControlMerchant}, true
-	}
+	s.add(ShopControl{Kind: ShopControlMerchant}, l.Merchant, false)
 	for i, r := range l.ShelfPick {
-		if p.In(r) {
-			return ShopControl{Kind: ShopControlShelfPick, Index: i}, true
-		}
+		s.add(ShopControl{Kind: ShopControlShelfPick, Index: i}, r, false)
 	}
-	return ShopControl{}, false
+	return s
 }
 
 // shopDollHover describes the shown member's own VISIBLE figure over mask —
@@ -596,30 +579,16 @@ const (
 // is tested first.
 func shopRegionAt(v ShopScreenView, p image.Point) shopItemRegion {
 	l := v.layout()
-	switch {
-	case l.Character && !l.NoWear && p.In(shopCharacterView(v).paneRect()):
-		return shopRegionPanel
-	case p.In(l.Pack):
-		return shopRegionPack
-	case p.In(l.Table):
-		return shopRegionTable
-	case p.In(l.Shelf):
-		return shopRegionShelf
+	rows := make(controlLayout, 0, 4)
+	if l.Character && !l.NoWear {
+		rows = append(rows, controlRow{id: int(shopRegionPanel), rect: shopCharacterView(v).paneRect()})
+	}
+	rows = append(rows, controlRow{id: int(shopRegionPack), rect: l.Pack},
+		controlRow{id: int(shopRegionTable), rect: l.Table}, controlRow{id: int(shopRegionShelf), rect: l.Shelf})
+	if r, ok := rows.hit(p); ok {
+		return shopItemRegion(r.id)
 	}
 	return shopRegionNone
-}
-
-// shopBookCornerHitAt reports whether p is inside rect B's decoded hit
-// rectangle on the shop's pane r, the book control DrawTownCharacterRegion
-// draws. CharacterPaneCornersAt returns every corner a point reaches,
-// TOWN-355's overlap included; this asks only whether Book is among them.
-func shopBookCornerHitAt(r image.Rectangle, p image.Point) bool {
-	for _, c := range CharacterPaneCornersAt(r, CharacterPaneShop, 0, p) {
-		if c == CharacterPaneBook {
-			return true
-		}
-	}
-	return false
 }
 
 // shopCharacterView is the one projection ComposeShopScreen paints and the
@@ -721,10 +690,14 @@ func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
 		return SpellEntry{}, 0, false
 	}
 	first := v.townBookFirst()
+	var rows controlLayout
 	for i, r := range bookCellRects(shopTableRegion.Add(v.layout().BookOffset), shopSpellColumns()) {
-		if p.In(r) && first+i < len(v.Spells) {
-			return v.Spells[first+i], first + i, true
+		if first+i < len(v.Spells) {
+			rows = append(rows, controlRow{id: first + i, rect: r})
 		}
+	}
+	if r, ok := rows.hit(p); ok {
+		return v.Spells[r.id], r.id, true
 	}
 	return SpellEntry{}, 0, false
 }

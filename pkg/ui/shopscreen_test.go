@@ -520,7 +520,7 @@ func TestShopDollSlotAtReadsTheMask(t *testing.T) {
 // still visible outside the Book control's own rectangle. It does not derive
 // expected coverage from the hit helper.
 //
-// Rect B's own hit rectangle (shopBookCornerHitAt) is excluded here by
+// Rect B's own hit rectangle (the Book row of ShopLayout.controls) is excluded here by
 // geometry, not by paint (round-2 adversarial review, owner item: the
 // near-black control boxes now sitting on shipped art, carried forward to
 // round-2's own deletion of the authored Book plaque). Book no longer paints
@@ -545,7 +545,7 @@ func TestShopDollHitAreaMatchesEveryVisibleSyntheticFigurePixel(t *testing.T) {
 			q := p.Sub(shopFigureRect.Min)
 			bottomControl := p.In(image.Rect(480, 440, 508, 480)) || p.In(image.Rect(481, 443, 513, 475)) ||
 				p.In(image.Rect(599, 443, 631, 475)) || p.In(image.Rect(606, 444, 638, 476))
-			want := p.In(townCharacterFigure) && !shopBookCornerHitAt(shopCharRegion, p) && !bottomControl &&
+			want := p.In(townCharacterFigure) && !p.In(CharacterPaneCornerRect(shopCharRegion, CharacterPaneBook)) && !bottomControl &&
 				frame.RGBAAt(p.X, p.Y) == figure.RGBAAt(q.X, q.Y)
 			n, got := shopDollSlotAt(v, mask, p)
 			if got != want || got && n != 4 {
