@@ -23,10 +23,10 @@ func bodyWordsRecord(t *testing.T, identity uint32, words map[string]uint32) sav
 	return r
 }
 
-func bodyWordsOf(t *testing.T, r *sav.DocumentRecordData) map[string]uint32 {
+func bodyWordsOf(t *testing.T, r *sav.DocumentRecordData, names []string) map[string]uint32 {
 	t.Helper()
 	out := map[string]uint32{}
-	for _, name := range loadedTerminalWords {
+	for _, name := range names {
 		if name == "U58" {
 			raw, err := savedMotionRaw(r, name, 4)
 			if err != nil {
@@ -48,7 +48,9 @@ func bodyWordsOf(t *testing.T, r *sav.DocumentRecordData) map[string]uint32 {
 // a DeadActors root in no Group, and keeps the words it was built with when
 // the loaded root is a Group member.
 func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
-	words := map[string]uint32{"U58": 5, "U136": 1, "U138": 3443, "U134": 8, "UA2": 60, "U48": 1}
+	terminalWords := map[string]uint32{"U58": 5, "U136": 1, "U138": 3443, "U134": 8, "UA2": 60, "U48": 1}
+	words := maps.Clone(terminalWords)
+	words["U90"] = 22
 	for _, grouped := range []bool{false, true} {
 		loaded := &sav.DocumentData{Objects: []sav.DocumentRecordData{bodyWordsRecord(t, 0x2c24500, words)}, DeadActors: []uint16{1}}
 		if grouped {
@@ -61,12 +63,26 @@ func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
 		if err := keepLoadedBodyWords(&r, &SnapshotSAVDocument{Document: loaded}, loadedTerminalWords); err != nil {
 			t.Fatal(err)
 		}
-		want := words
+		want := terminalWords
 		if grouped {
 			want = built
 		}
-		if got := bodyWordsOf(t, &r); !maps.Equal(got, want) {
+		if got := bodyWordsOf(t, &r, loadedTerminalWords); !maps.Equal(got, want) {
 			t.Fatalf("grouped %v: words %v, want %v", grouped, got, want)
+		}
+		// A dead body the World holds as an entity also takes its loaded
+		// run end and load word U90 (DIV-4144).
+		built = map[string]uint32{"U138": 0, "U90": 0}
+		r = bodyWordsRecord(t, 0x2c24500, built)
+		if err := keepLoadedBodyWords(&r, &SnapshotSAVDocument{Document: loaded}, loadedBodyWords); err != nil {
+			t.Fatal(err)
+		}
+		want = map[string]uint32{"U138": 3443, "U90": 22}
+		if grouped {
+			want = built
+		}
+		if got := bodyWordsOf(t, &r, loadedBodyWords); !maps.Equal(got, want) {
+			t.Fatalf("grouped %v: body words %v, want %v", grouped, got, want)
 		}
 	}
 }

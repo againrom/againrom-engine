@@ -9,8 +9,12 @@ import (
 
 // A body loaded on the dead list and in no Group is never on the tick list
 // (SAV-1171), so the original writes its action-run end as LOAD read it. The
-// World holds no carrier for a body's run end (DIV-4059).
-var loadedBodyWords = []string{"U138"}
+// World holds no carrier for a body's run end (DIV-4059). A dead body the
+// World holds as an entity also writes its loaded load word U90 (DIV-4144):
+// the World's computed word replaces it after the dead join empties the
+// body's containers, and whether the World moved the body's items after
+// LOAD is not tracked separately.
+var loadedBodyWords = []string{"U138", "U90"}
 
 // A body that is no entity, a terminal record or a record no map unit binds,
 // has no World carrier for its order phase and completion, attack charge,

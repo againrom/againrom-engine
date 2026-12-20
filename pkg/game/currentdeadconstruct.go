@@ -74,14 +74,18 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 }
 
 // retainedDeadValues and retainedDeadBlocks are the actor values a dead record
-// whose body the World holds as no entity takes from its loaded record: the
-// load word, which only a derive or a weight change rewrites (SAV-1378), the
-// reach, own weight and mana hundredths, the mover block with its search
-// radius (AI-693), the order record and the attack, defence and modifier
-// blocks. The World carries none of them for such a body.
+// whose body the World holds as no entity takes from its loaded record. The
+// values are the load word, which only a derive or a weight change rewrites
+// (SAV-1378), the reach, own weight, mana hundredths, attack relax, mana
+// floor, mana and the cast cell words U60 and U61. The blocks are the mover
+// block with its search radius (AI-693), the order record, the attack,
+// defence and modifier blocks, and the counted U16 lists U15C, U178 and
+// U158_90 (the static and dynamic route lists and the patrol ring), whose
+// count the record carries beside their raw bytes. The World carries none of
+// them for such a body.
 var (
-	retainedDeadValues = []string{"U90", "U12C", "U8E", "UA3"}
-	retainedDeadBlocks = []string{"U154", "U158", "UA6", "UBE", "UD4"}
+	retainedDeadValues = []string{"U90", "U12C", "U8E", "UA3", "U60", "U61", "U135", "UA0", "Mana"}
+	retainedDeadBlocks = []string{"U154", "U158", "UA6", "UBE", "UD4", "U15C", "U178", "U158_90"}
 )
 
 // retainDeadValues writes retainedDeadValues and retainedDeadBlocks of a dead
@@ -106,6 +110,17 @@ func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordDa
 	}
 	for _, field := range source.Raw {
 		if !slices.Contains(retainedDeadBlocks, field.Name) {
+			continue
+		}
+		if count, counted := savedStructureCount(source, field.Name); counted {
+			// A counted U16 list carries its count beside its raw bytes and
+			// is empty in the constructed record.
+			if err := savedStructureSetRaw(record, field.Name, field.Bytes); err != nil {
+				return err
+			}
+			if err := savedStructureSetCount(record, field.Name, count); err != nil {
+				return err
+			}
 			continue
 		}
 		if _, err := savedActorRaw(record, field.Name, len(field.Bytes)); err != nil {

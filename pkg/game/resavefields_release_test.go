@@ -120,39 +120,41 @@ func TestReleaseOriginalResaveReferenceAndHumanLoad(t *testing.T) {
 			}
 			before, dead := humanLoadWords(t, &loaded)
 			after, _ := humanLoadWords(t, &out)
-			// A dead body the World holds as an entity writes the entity's
-			// load (DIV-4144); it is counted, not required.
+			// A dead body the World holds as an entity keeps its loaded
+			// load word too (DIV-4144).
 			held := map[uint32]bool{}
 			for _, d := range f.live.world.OriginalDeadActors() {
 				if _, ok := f.live.world.Entity(d.ID); ok {
 					held[d.Source.Identity] = true
 				}
 			}
-			paired, absent, heldMoved := 0, 0, 0
+			paired, absent, heldBodies, differing := 0, 0, 0, 0
 			for key, want := range before {
 				got, ok := after[key]
 				if !ok {
 					continue
 				}
 				paired++
-				if dead[key] && held[key] {
-					if got != want {
-						heldMoved++
-					}
-					continue
-				}
 				if dead[key] {
-					absent++
+					if held[key] {
+						heldBodies++
+					} else {
+						absent++
+					}
 				}
 				if got != want {
+					differing++
 					t.Errorf("Human %d (dead %v) U90 after SAVE %d, loaded %d", key, dead[key], int16(got), int16(want))
 				}
 			}
 			if paired == 0 {
 				t.Fatal("no loaded Human is in the SAVE")
 			}
-			t.Logf("References kept %v, loaded misses %v; %d of %d Humans paired by Identity, %d dead with no entity; %d dead entity bodies write another U90 (DIV-4144)",
-				keptAfter, missedBefore, paired, len(before), absent, heldMoved)
+			if differing != 0 {
+				t.Errorf("%d Humans write another U90 after SAVE, want 0 (DIV-4144)", differing)
+			}
+			t.Logf("References kept %v, loaded misses %v; %d of %d Humans paired by Identity, %d dead with no entity, %d dead entity bodies keep their loaded U90 (DIV-4144)",
+				keptAfter, missedBefore, paired, len(before), absent, heldBodies)
 		})
 	}
 }

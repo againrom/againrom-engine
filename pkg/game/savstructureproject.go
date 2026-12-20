@@ -273,6 +273,25 @@ func savedStructureSetRaw(record *sav.DocumentRecordData, name string, raw []byt
 	return fmt.Errorf("missing structure block %s", name)
 }
 
+func savedStructureCount(record *sav.DocumentRecordData, name string) (uint32, bool) {
+	for _, field := range record.Counts {
+		if field.Name == name {
+			return field.Count, true
+		}
+	}
+	return 0, false
+}
+
+func savedStructureSetCount(record *sav.DocumentRecordData, name string, count uint32) error {
+	for i := range record.Counts {
+		if record.Counts[i].Name == name {
+			record.Counts[i].Count = count
+			return nil
+		}
+	}
+	return fmt.Errorf("missing structure count %s", name)
+}
+
 // Unregistered structures join only a unique root at the same kind and cell.
 func projectUnregisteredStructureGeometry(document *sav.DocumentData, world *sim.World) {
 	if document.World == nil {

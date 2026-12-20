@@ -14,12 +14,20 @@ type deadLoadedValue struct {
 	value uint32
 }
 
-var deadLoadedValues = []deadLoadedValue{{"U12C", 7}, {"U8E", 41}, {"UA3", 70}, {"U90", 22}}
+var deadLoadedValues = []deadLoadedValue{
+	{"U12C", 7}, {"U8E", 41}, {"UA3", 70}, {"U90", 22},
+	{"U60", 9}, {"U61", 12}, {"U135", 33}, {"UA0", 44}, {"Mana", 55},
+}
 
 // deadLoadedBlocks are the raw blocks the test fills in the loaded file; byte
 // 8 of the mover block is its search radius. The five skill level words of a
-// Human's attack block stay within the original cap, which SAVE applies.
-var deadLoadedBlocks = []string{"U154", "U158", "UA6", "UBE", "UD4"}
+// Human's attack block stay within the original cap, which SAVE applies. The
+// counted U16 lists take their count from deadLoadedLists.
+var deadLoadedBlocks = []string{"U154", "U158", "UA6", "UBE", "UD4", "U15C", "U178", "U158_90"}
+
+// deadLoadedLists is the element count of each counted U16 list in
+// deadLoadedBlocks; its raw block is two bytes per element.
+var deadLoadedLists = map[string]int{"U15C": 3, "U178": 2, "U158_90": 4}
 
 // deadLoadedBlock is the pattern the test writes into block name.
 func deadLoadedBlock(name string, width int) []byte {
@@ -83,7 +91,12 @@ func TestDeadRecordKeepsItsLoadedActorValues(t *testing.T) {
 			mustSetValue(r, v.name, v.value)
 		}
 		for _, name := range deadLoadedBlocks {
-			mustSetRaw(r, name, deadLoadedBlock(name, len(mustRawField(t, r, name))))
+			width := len(mustRawField(t, r, name))
+			if count, counted := deadLoadedLists[name]; counted {
+				width = 2 * count
+				mustSetCount(r, name, uint32(count))
+			}
+			mustSetRaw(r, name, deadLoadedBlock(name, width))
 		}
 	})
 	f := openCurrentRetainedRuntime(t, currentRetainedRuntimeFront(t), raw)
@@ -108,6 +121,11 @@ func TestDeadRecordKeepsItsLoadedActorValues(t *testing.T) {
 			got := mustRawField(t, &r, name)
 			if want := deadLoadedBlock(name, len(got)); !bytes.Equal(got, want) {
 				t.Fatalf("cycle %d: %s %x, want the loaded %x", cycle, name, got, want)
+			}
+			if count, counted := deadLoadedLists[name]; counted {
+				if got := mustCountValue(&r, name); got != uint32(count) {
+					t.Fatalf("cycle %d: %s count %d, want the loaded %d", cycle, name, got, count)
+				}
 			}
 		}
 		stage, _ := savedStructureValue(&r, "Stage")
