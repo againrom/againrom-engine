@@ -109,6 +109,31 @@ func SpellPrice(c20, level int32) int64 {
 	return v
 }
 
+// ScaledValue is trunc(price x shape x material), 0 for a product that is not
+// a finite number: the value the shop window compares, in both games.
+func ScaledValue(price int32, shape, material float64) int32 {
+	return truncate32(float64(price) * shape * material)
+}
+
+// ScaledPrice is trunc(price x shape x material + 0.5), the price of one unit.
+func ScaledPrice(price int32, shape, material float64) int32 {
+	return truncate32(float64(price)*shape*material + 0.5)
+}
+
+func truncate32(f float64) int32 {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0
+	}
+	return int32(math.Trunc(f))
+}
+
+// ScrollValue is trunc(c20*SpellRankFactor(power)/50), the stored value one
+// scroll spell adds: SpellPrice's rank factor at a fiftieth of the base, in
+// place of ten times it. False outside a 64-bit integer.
+func ScrollValue(c20, power int32) (int64, bool) {
+	return SpellTruncate(float64(c20) * SpellRankFactor(power) / 50)
+}
+
 func effectScalar(mode uint8, operand uint32) int32 {
 	if mode == 0 || mode == 8 {
 		return int32(operand)

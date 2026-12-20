@@ -325,3 +325,26 @@ func TestSecondShopPutDropsAnEntryWithNoReadBack(t *testing.T) {
 		t.Fatalf("undo: shelf %+v, want %+v; bag %v", s.shelves[0], want, bag)
 	}
 }
+
+// buyBag settles the basket through Buy into the bag and the purse: the
+// calls the town room makes, with the bag as the pack.
+func (s *Shop) buyBag(bag *[]sim.ItemInstance, gold *int) bool {
+	bought, spent, ok := s.Buy(int32(*gold))
+	if !ok {
+		return false
+	}
+	s.toBag(bag, bought)
+	*gold -= int(spent)
+	return len(bought) > 0
+}
+
+// sellBag settles the sale through SellFor into the purse as the town room
+// credits it.
+func (s *Shop) sellBag(gold *int) bool {
+	paid, ok := s.SellFor(int32(*gold))
+	if !ok {
+		return false
+	}
+	*gold = s.credit(*gold, paid)
+	return true
+}

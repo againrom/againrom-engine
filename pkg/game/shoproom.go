@@ -96,11 +96,7 @@ func (t *shopController) shopSell() ui.TownAction {
 		return ui.TownAction{}
 	}
 	*t.deal() = *shop
-	if t.deal().profile().wrapSellCredit {
-		t.sess.Town.gold = int(int32(uint32(t.sess.Town.gold) + uint32(paid)))
-	} else {
-		t.sess.Town.gold += int(paid)
-	}
+	t.sess.Town.gold = t.deal().credit(t.sess.Town.gold, paid)
 	t.finishOriginalCitySale(candidate, before, gold, int(paid))
 	msg := fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())
 	if left := len(t.deal().Table()); left > 0 {
@@ -1258,33 +1254,13 @@ func (t *shopController) shopItemValue(item sim.ItemInstance) int32 {
 }
 
 // tableItemValue is the first game's price of an item put on the table: the
-// price it carries, else the one its code's collection row gives.
+// price it carries, else the one its code's row gives.
 func (t *shopController) tableItemValue(item sim.ItemInstance) int32 {
 	if item.Price != 0 {
 		return item.Price
 	}
-	c := data.ItemCode(item.Code)
-	table := t.in.Table
-	if table == nil {
+	if t.in.Table == nil {
 		return 0
 	}
-	var coll data.Collection
-	switch c.Family() {
-	case data.ItemWeapon:
-		coll = table.Weapons
-	case data.ItemShield:
-		coll = table.Shields
-	case data.ItemArmour:
-		coll = table.Armors
-	default:
-		return mapload.ItemInstanceFromCode(item.Code, table).Price
-	}
-	if coll == nil || c.D() <= 0 || c.D() >= coll.Len() || coll.EntryName(c.D()) == "" {
-		return 0
-	}
-	p := coll.EntryParams(c.D())
-	if len(p) <= 2 || p[2] < 0 {
-		return 0
-	}
-	return data.PairPrice(coll, c.D(), c.C(), c.A(), table.Shapes, table.Materials)
+	return mapload.ItemInstanceFromCode(item.Code, t.in.Table).Price
 }

@@ -86,7 +86,7 @@ var allow = map[string][]string{
 	"pkg/vfs":        {"pkg/formats/res", "pkg/installpath", "pkg/namefold"},
 	// The data tier classifies a spell row's damage pair by asking the
 	// simulation's spell-arm table, the one owner of which arm heals or drains.
-	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable"},
+	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable", "pkg/shopstock"},
 	// The simulation's item effect is the shop stock generator's effect record,
 	// one type for the item and for the enchant that draws it.
 	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass", "pkg/itemvalue", "pkg/rowtable"},

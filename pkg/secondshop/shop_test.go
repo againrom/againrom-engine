@@ -62,7 +62,8 @@ func count(items []Item) map[Kind]int {
 // trunc((1.2^log2(budget/(10*c20)) - 1)*30), budget min(2*max - P, 100*P),
 // capped by the level field and 100; 0 when none (R2-ENGINE-265).
 func levelCap(tb Tables, it Item, s int, cat Category) int {
-	p := int64(tb.baseProduct(it) + 0.5)
+	_, unit := tb.basePrice(it)
+	p := int64(unit)
 	budget := min(2*int64(cat.Max)-p, 100*p)
 	c20 := param(tb.Spells, s, colEnchant)
 	if c20 <= 0 || budget <= 0 {

@@ -49,6 +49,16 @@ func PairPrice(c Collection, row, shape, material int, shapes, materials ScaleTa
 		ItemPrice(c.EntryParams(row)[itemPriceColumn], shapes, materials, shape, material))
 }
 
+// EquipmentPrice is PairPrice behind the one guard every caller shares: false
+// where the collection is absent, the row is outside it or the row carries no
+// price column.
+func EquipmentPrice(c Collection, row, shape, material int, shapes, materials ScaleTable) (int32, bool) {
+	if c == nil || row <= 0 || row >= c.Len() || len(c.EntryParams(row)) <= itemPriceColumn {
+		return 0, false
+	}
+	return PairPrice(c, row, shape, material, shapes, materials), true
+}
+
 // CodeMagCap is the mana capacity of the item a code names: the pair's own,
 // else the tier's and the material's.
 func CodeMagCap(c ItemCode, shapes, materials ScaleTable, weapons, shields, armors Collection) int32 {

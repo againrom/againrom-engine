@@ -608,6 +608,15 @@ func (s *Shop) SellFor(purse int32) (paid int32, ok bool) {
 	return int32(got), ok
 }
 
+// credit is the purse after a sale paid paid: the second game's 32-bit add
+// wraps, the first game's does not.
+func (s *Shop) credit(gold int, paid int32) int {
+	if s.profile().wrapSellCredit {
+		return int(int32(uint32(gold) + uint32(paid)))
+	}
+	return gold + int(paid)
+}
+
 // shopShelfFor is which shelf an item sold to the merchant lands on
 // (SHOP-SELL-010): a weapon on the weapon shelf, an armour or a shield on the
 // armour shelf, and anything else on the Magic Items shelf — the original's own

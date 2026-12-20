@@ -239,39 +239,6 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem) {
 	}
 }
 
-// buyBag settles an affordable basket into the bag. A short purse or an item
-// with no bag form refuses the whole purchase.
-func (s *Shop) buyBag(bag *[]sim.ItemInstance, gold *int) bool {
-	for _, it := range s.side(false) {
-		if _, ok := s.tables.Units(secondItem(it)); !ok {
-			return false
-		}
-	}
-	bought, spent, ok := s.shopDeal.buy(s.rules(), int64(*gold))
-	if !ok {
-		return false
-	}
-	s.toBag(bag, bought)
-	*gold -= int(spent)
-	return len(bought) > 0
-}
-
-// sellBag settles the sale (R2-ENGINE-266): each priced item credits its sale
-// credit and goes to its category (R2-ENGINE-333); one of price 0 stays on
-// the table (R2-ENGINE-2339).
-func (s *Shop) sellBag(gold *int) bool {
-	paid, ok := s.shopDeal.sell(s.rules(), int64(*gold))
-	if !ok {
-		return false
-	}
-	if s.profile().wrapSellCredit {
-		*gold = int(int32(uint32(*gold) + uint32(paid)))
-	} else {
-		*gold += int(paid)
-	}
-	return true
-}
-
 // undo ends the deal (R2-ENGINE-266): the offered units return to the bag,
 // the shop's items go to their category by placement.
 func (s *Shop) undo(bag *[]sim.ItemInstance) {

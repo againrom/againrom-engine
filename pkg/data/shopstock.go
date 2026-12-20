@@ -1,6 +1,10 @@
 package data
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/shopstock"
+)
 
 // The shop's candidate pool and what a candidate is worth (SHOP-POOL-006,
 // SHOP-POOL-021, SHOP-PRICE-011, SHOP-MISSION-019).
@@ -96,8 +100,7 @@ func ItemMagCap(shapes, materials ScaleTable, shape, material int) int32 {
 // (SHOP-POOL-021). No rounding addend — that is ItemPrice's, and the difference
 // between the two is exactly the `+0.5` SHOP-POOL-006's retraction turned on.
 func ItemValue(price int32, shapes, materials ScaleTable, shape, material int) int32 {
-	return ftol(float64(price) * scale(shapes, shape, scalePriceSlot) *
-		scale(materials, material, scalePriceSlot))
+	return shopstock.ScaledValue(price, scale(shapes, shape, scalePriceSlot), scale(materials, material, scalePriceSlot))
 }
 
 // ItemPrice is what one unit costs: `trunc(price x shape x material + 0.5)`
@@ -108,8 +111,7 @@ func ItemValue(price int32, shapes, materials ScaleTable, shape, material int) i
 // IT READS NO CUSTOMER, which is the whole of SHOP-PRICE-011: there is no
 // parameter here a hero, a party or a purse could reach.
 func ItemPrice(price int32, shapes, materials ScaleTable, shape, material int) int32 {
-	return ftol(float64(price)*scale(shapes, shape, scalePriceSlot)*
-		scale(materials, material, scalePriceSlot) + 0.5)
+	return shopstock.ScaledPrice(price, scale(shapes, shape, scalePriceSlot), scale(materials, material, scalePriceSlot))
 }
 
 // itemMask is row's own 16-bit material mask for shape, or 0 where the row

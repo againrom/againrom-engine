@@ -184,9 +184,11 @@ func (t Tables) equipment(k Kind) Collection {
 	return nil
 }
 
-// baseProduct is column2 x material factor x class factor.
-func (t Tables) baseProduct(it Item) float64 {
-	return float64(param(t.equipment(it.Table), it.Row, colPrice)) * factor(t.Materials, it.Material, factorPrice) * factor(t.Shapes, it.Class, factorPrice)
+// basePrice is column2 x material factor x class factor through the shared
+// item price formula: the product truncated, and rounded to the unit price.
+func (t Tables) basePrice(it Item) (value, price int32) {
+	p, shape, material := param(t.equipment(it.Table), it.Row, colPrice), factor(t.Shapes, it.Class, factorPrice), factor(t.Materials, it.Material, factorPrice)
+	return shopstock.ScaledValue(p, shape, material), shopstock.ScaledPrice(p, shape, material)
 }
 
 // Part is an equipment row's body part, the item code's slot field.
@@ -229,6 +231,7 @@ func (t Tables) Price(it Item) int64 {
 	var p int64
 	switch it.Table {
 	case Armor, Shield, Weapon:
+		_, unit := t.basePrice(it)
 		var magic, spells shopstock.Params
 		if t.Magic != nil {
 			magic = t.Magic
@@ -236,7 +239,7 @@ func (t Tables) Price(it Item) int64 {
 		if t.Spells != nil {
 			spells = t.Spells
 		}
-		return shopstock.EffectsPrice(int64(t.baseProduct(it)+0.5), it.Effects, itemClass(it.Table), magic, spells, shopstock.SecondItemPrice)
+		return shopstock.EffectsPrice(int64(unit), it.Effects, itemClass(it.Table), magic, spells, shopstock.SecondItemPrice)
 	case Magic:
 		p = int64(param(t.MagicItems, it.Row, colMagic))
 	case Book:
@@ -274,11 +277,10 @@ const (
 func (t Tables) Candidates(c Category, rnd Rand) []Item {
 	var out []Item
 	enchanted := c.Mask&bitEnchanted != 0
-	inRange := func(price float64) bool {
-		p := int64(price)
-		return p >= int64(c.Min) && p <= int64(c.Max)
+	inRange := func(price int64) bool {
+		return price >= int64(c.Min) && price <= int64(c.Max)
 	}
-	admit := func(it Item, price float64) bool {
+	admit := func(it Item, price int64) bool {
 		if enchanted {
 			return math.Pow(float64(c.Min), 0.4) <= float64(t.levelProduct(it))
 		}
@@ -321,7 +323,7 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 						continue
 					}
 					it := Item{Table: tb.kind, Row: row, Class: class, Material: m}
-					if admit(it, t.baseProduct(it)) {
+					if value, _ := t.basePrice(it); admit(it, int64(value)) {
 						out = append(out, it)
 					}
 				}
@@ -333,7 +335,7 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 	if c.Mask&kindMagic != 0 {
 		for s := 1; s <= bookSpells; s++ {
 			it := Item{Table: Book, Spell: s}
-			if !bookSkipped[s] && inRange(float64(t.Price(it))) {
+			if !bookSkipped[s] && inRange(t.Price(it)) {
 				out = append(out, it)
 			}
 		}
@@ -343,7 +345,7 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 				row = i + superOffset
 			}
 			it := Item{Table: Magic, Row: row}
-			if inRange(float64(t.Price(it))) {
+			if inRange(t.Price(it)) {
 				out = append(out, it)
 			}
 		}

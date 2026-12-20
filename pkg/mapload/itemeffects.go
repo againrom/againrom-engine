@@ -196,14 +196,11 @@ func unsignedPowerPrefix(s string) (int64, error) {
 }
 
 func itemPrice(code data.ItemCode, collection data.Collection, table *Table) int32 {
-	if table == nil || collection == nil || code.D() <= 0 || code.D() >= collection.Len() {
+	if table == nil {
 		return 0
 	}
-	params := collection.EntryParams(code.D())
-	if len(params) <= 2 {
-		return 0
-	}
-	return data.PairPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials)
+	price, _ := data.EquipmentPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials)
+	return price
 }
 
 func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection data.Collection, table *Table) sim.ItemInstance {
@@ -293,14 +290,10 @@ func baseItemPrice(code data.ItemCode, table *Table) (int32, bool) {
 		}
 		return params[0], true
 	}
-	if table.Shapes == nil || table.Materials == nil || collection == nil || code.D() <= 0 || code.D() >= collection.Len() {
+	if table.Shapes == nil || table.Materials == nil {
 		return 0, false
 	}
-	params := collection.EntryParams(code.D())
-	if len(params) <= 2 {
-		return 0, false
-	}
-	return data.PairPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials), true
+	return data.EquipmentPrice(collection, code.D(), code.C(), code.A(), table.Shapes, table.Materials)
 }
 
 // SpellBookCost reads the one installed Spells cell used as a readable
@@ -352,7 +345,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 			if len(params) <= 20 {
 				continue
 			}
-			term, ok := shopstock.SpellTruncate(float64(params[20]) * shopstock.SpellRankFactor(shopstock.OperandPower(e.Operand)) / 50)
+			term, ok := shopstock.ScrollValue(params[20], shopstock.OperandPower(e.Operand))
 			if !ok {
 				continue
 			}
