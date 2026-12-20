@@ -56,6 +56,9 @@ type townTalkProfile struct {
 	mercenaryFaces bool
 	// speech names the recording each page asks for.
 	speech townSpeechNames
+	// gateText is the town text section the closed gate shows; empty opens
+	// the gate's town dialogue instead.
+	gateText string
 }
 
 // firstTownTalkProfile and secondTownTalkProfile are the two rows of the
@@ -75,6 +78,7 @@ var firstTownTalkProfile = townTalkProfile{
 		plainLetter:  0,
 		heroFallback: false,
 	},
+	gateText: "",
 }
 
 // secondTownTalkProfile's speech is R2-ENGINE-802's: the families and their
@@ -94,6 +98,7 @@ var secondTownTalkProfile = townTalkProfile{
 		plainLetter:  't',
 		heroFallback: true,
 	},
+	gateText: secondGateText,
 }
 
 // townTalkRules is each host talk rule's profile; an unnamed rule takes the

@@ -69,13 +69,7 @@ func townVocabulary() town.Vocabulary {
 	for name := range townConditions {
 		v.Conditions = append(v.Conditions, name)
 	}
-	for name := range roomValues {
-		v.Values = append(v.Values, name)
-	}
-	for name := range secondTownConditions {
-		v.Conditions = append(v.Conditions, name)
-	}
-	for name := range secondTownValues {
+	for name := range sceneValues {
 		v.Values = append(v.Values, name)
 	}
 	for _, words := range []*[]string{&v.Hooks, &v.Conditions, &v.Values, &v.Events, &v.Pages} {
@@ -149,12 +143,12 @@ func townRoomName(r townRoom) string {
 	return ""
 }
 
-// townConditions answers the conditions the description names.
+// townConditions answers the conditions a town description names, under
+// either campaign: a condition read from the scenario bank is false where
+// the campaign keeps none.
 var townConditions = map[string]func(t *townScreen) bool{
 	// The gate opens on a mission to play or a town to travel to.
-	"gate-open": func(t *townScreen) bool {
-		return t.campaignTown().condition("gate-open")
-	},
+	"gate-open":     func(t *townScreen) bool { return t.campaignTown().gateOpen() },
 	"save-admitted": func(t *townScreen) bool { return t.saveAdmitted() },
 	// The school's tip popup exists: built at entry and not closed.
 	"school-tip": func(t *townScreen) bool { return t.tipShown("school") },
@@ -162,6 +156,43 @@ var townConditions = map[string]func(t *townScreen) bool{
 	// town's Inn its campaign seats and Sleep, Hire and Talk.
 	"map-quests": func(t *townScreen) bool { return t.questPage() },
 	"town-inn":   func(t *townScreen) bool { return !t.questPage() },
+	"shelf-0":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 0 }),
+	"shelf-1":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 1 }),
+	"shelf-2":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 2 }),
+	"shelf-3":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 3 }),
+	// bank-770-set is the druid shop's fourth-category gate, Scenario query
+	// 0x302 (R2-ENGINE-259).
+	"bank-770-set": bankCondition(func(c *secondCampaign) bool { return c.bank[770] != 0 }),
+}
+
+// sceneValues answers the values a town description names, under either
+// campaign: a value read from the scenario bank is -1 where the campaign
+// keeps none. The stage is Scenario variable 0x300, bank slot 768
+// (R2-ENGINE-234).
+var sceneValues = map[string]func(t *townScreen) int{
+	"shop-chosen":  func(t *townScreen) int { return t.shopChosen },
+	"member-class": (*townScreen).schoolMemberClass,
+	"school-hover": func(t *townScreen) int { return t.schoolHover },
+	"stage":        bankValue(func(c *secondCampaign) int { return int(c.bank[768]) }),
+	"shelf":        bankValue(func(c *secondCampaign) int { return c.shop.category }),
+}
+
+// bankCondition is a condition read from the campaign's scenario bank.
+func bankCondition(f func(*secondCampaign) bool) func(*townScreen) bool {
+	return func(t *townScreen) bool {
+		c := t.state()
+		return c != nil && f(c)
+	}
+}
+
+// bankValue is a value read from the campaign's scenario bank.
+func bankValue(f func(*secondCampaign) int) func(*townScreen) int {
+	return func(t *townScreen) int {
+		if c := t.state(); c != nil {
+			return f(c)
+		}
+		return -1
+	}
 }
 
 // townHooks are the campaign hooks the description names, each run for the
@@ -176,8 +207,8 @@ var townHooks = map[string]townHook{
 	"shop-open":  {run: secondShopOpen, offers: "scenario-bank"},
 	"shop-leave": {run: func(t *townScreen, _ string) { t.leaveSecondShop() }, offers: "scenario-bank"},
 	"gate-closed": {run: func(t *townScreen, _ string) {
-		if t.hostRules().Talk == town.TalkSection {
-			t.squareAction = t.openTownText(secondGateText)
+		if text := townTalkRule(t.hostRules().Talk).gateText; text != "" {
+			t.squareAction = t.openTownText(text)
 			return
 		}
 		t.composeShopFaces()

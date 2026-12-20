@@ -122,13 +122,6 @@ func roomPageArt(d *town.Description, room string, src terrain.EntrySource) (*sc
 // school lesson and a change of the shown member's class.
 var roomEvents = []string{"rack", "merchant-yes", "merchant-no", "train", "class-change"}
 
-// roomValues answers the values the description names.
-var roomValues = map[string]func(t *townScreen) int{
-	"shop-chosen":  func(t *townScreen) int { return t.shopChosen },
-	"member-class": (*townScreen).schoolMemberClass,
-	"school-hover": func(t *townScreen) int { return t.schoolHover },
-}
-
 func (t *townScreen) inTavernInterior() bool {
 	return t != nil && (t.room == roomTavern || t.room == roomTalk && t.dialogueBuilding == TownTavern)
 }

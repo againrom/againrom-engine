@@ -20,26 +20,6 @@ var townRowText = map[string]string{"inn": "TAVERN", "gate": "GATES",
 	"girl1": "GIRL 1", "girl2": "GIRL 2", "guard": "GUARD", "dervish": "DERVISH",
 	"innkeeper": "INNKEEPER", "shopkeeper": "SHOPKEEPER", "shop": "SHOP"}
 
-// secondTownConditions answers the conditions the second game's town
-// descriptions name.
-var secondTownConditions = map[string]func(c *secondCampaign) bool{
-	"gate-open": (*secondCampaign).gateOpen,
-	"shelf-0":   func(c *secondCampaign) bool { return c.shop.category == 0 },
-	"shelf-1":   func(c *secondCampaign) bool { return c.shop.category == 1 },
-	"shelf-2":   func(c *secondCampaign) bool { return c.shop.category == 2 },
-	"shelf-3":   func(c *secondCampaign) bool { return c.shop.category == 3 },
-	// bank-770-set is the druid shop's fourth-category gate, Scenario query
-	// 0x302 (R2-ENGINE-259).
-	"bank-770-set": func(c *secondCampaign) bool { return c.bank[770] != 0 },
-}
-
-// secondTownValues answers the values the second game's town descriptions
-// name: the stage is Scenario variable 0x300, bank slot 768 (R2-ENGINE-234).
-var secondTownValues = map[string]func(c *secondCampaign) int{
-	"stage": func(c *secondCampaign) int { return int(c.bank[768]) },
-	"shelf": func(c *secondCampaign) int { return c.shop.category },
-}
-
 // secondGateText is the town text section the closed gate shows
 // (R2-ENGINE-241).
 const secondGateText = "plagatguard"

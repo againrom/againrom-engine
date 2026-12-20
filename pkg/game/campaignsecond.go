@@ -290,18 +290,10 @@ func (c destinationTownCampaign) endTalk() {
 		c.t.endInnTalk(*o)
 	}
 }
-func (c destinationTownCampaign) condition(name string) bool {
-	if f := secondTownConditions[name]; f != nil && c.bank() != nil {
-		return f(c.bank())
-	}
-	return false
+func (c destinationTownCampaign) gateOpen() bool {
+	return c.bank() != nil && c.bank().gateOpen()
 }
-func (c destinationTownCampaign) value(name string) int {
-	if f := secondTownValues[name]; f != nil && c.bank() != nil {
-		return f(c.bank())
-	}
-	return -1
-}
+func (destinationTownCampaign) offerCount(string) int { return -1 }
 func (c destinationTownCampaign) savePoint() bool {
 	return c.bank() != nil && c.t.sess.Town.secondSavePoint()
 }

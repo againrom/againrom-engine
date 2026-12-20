@@ -170,7 +170,7 @@ func TestRom2TownTwoDescriptionShape(t *testing.T) {
 	}
 	c := newSecondCampaign()
 	c.bank[768] = 30
-	if v := secondTownValues["stage"](c); v != 30 {
+	if v := sceneValues["stage"](&townScreen{adapter: bankAdapter{c: c}}); v != 30 {
 		t.Errorf("stage value %d, want bank slot 768", v)
 	}
 }
@@ -235,3 +235,11 @@ func TestRom2TownThreeDescriptionShape(t *testing.T) {
 		}
 	}
 }
+
+// bankAdapter is a campaign adapter that answers only its scenario bank.
+type bankAdapter struct {
+	townCampaignAdapter
+	c *secondCampaign
+}
+
+func (a bankAdapter) bank() *secondCampaign { return a.c }

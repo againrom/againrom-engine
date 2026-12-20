@@ -188,6 +188,15 @@ func (t *townScreen) Rows() []ui.TownRow {
 	return t.squareRows()
 }
 
+// townHints is the text a square hint row shows beside its count, by the
+// count the hotspot names.
+var townHints = map[string]string{
+	"tavern-offers": "%d with something to say",
+	"shop-offers":   "%d on the shelf",
+	"school-offers": "%d on the board",
+	"missions":      "%d mission(s) available",
+}
+
 func (t *townScreen) squareRows() []ui.TownRow {
 	s := t.squareView()
 	if s == nil {
@@ -205,15 +214,8 @@ func (t *townScreen) squareRows() []ui.TownRow {
 		}
 		if t.hostRules().Rows == town.RowsChapterHints {
 			hint := ""
-			switch h.Hint {
-			case "tavern-offers":
-				hint = fmt.Sprintf("%d with something to say", t.campaignTown().value(h.Hint))
-			case "shop-offers":
-				hint = fmt.Sprintf("%d on the shelf", t.campaignTown().value(h.Hint))
-			case "school-offers":
-				hint = fmt.Sprintf("%d on the board", t.campaignTown().value(h.Hint))
-			case "missions":
-				hint = fmt.Sprintf("%d mission(s) available", t.campaignTown().value(h.Hint))
+			if form, ok := townHints[h.Hint]; ok {
+				hint = fmt.Sprintf(form, t.campaignTown().offerCount(h.Hint))
 			}
 			label = fmt.Sprintf("%-8s  %s", label, hint)
 		}

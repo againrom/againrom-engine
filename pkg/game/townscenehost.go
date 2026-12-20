@@ -146,14 +146,14 @@ func (t *townScreen) sceneCondition(name string) bool {
 	if c := townConditions[name]; c != nil {
 		return c(t)
 	}
-	return t.campaignTown().condition(name)
+	return false
 }
 
 func (t *townScreen) sceneValue(name string) int {
-	if v := roomValues[name]; v != nil {
+	if v := sceneValues[name]; v != nil {
 		return v(t)
 	}
-	return t.campaignTown().value(name)
+	return -1
 }
 
 // PlaySound plays through the room's audio scope at the slot's priority and

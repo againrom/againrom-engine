@@ -142,10 +142,10 @@ func (c chapterTownCampaign) endTalk() {
 	c.t.mercenaryTalk = 0
 	c.t.rereadTip(c.t.roomName())
 }
-func (c chapterTownCampaign) condition(name string) bool {
-	return name == "gate-open" && c.ready() && (c.t.sess.Town.gateMission() != -1 || len(c.t.sess.Town.travelTowns()) > 0)
+func (c chapterTownCampaign) gateOpen() bool {
+	return c.ready() && (c.t.sess.Town.gateMission() != -1 || len(c.t.sess.Town.travelTowns()) > 0)
 }
-func (c chapterTownCampaign) value(name string) int {
+func (c chapterTownCampaign) offerCount(name string) int {
 	if !c.ready() {
 		return -1
 	}

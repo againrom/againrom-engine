@@ -15,8 +15,12 @@ type townCampaignAdapter interface {
 	// does to the campaign.
 	talkSeated() bool
 	endTalk()
-	condition(string) bool
-	value(string) int
+	// gateOpen reports whether the town's gate opens: a mission to play or
+	// a town to travel to.
+	gateOpen() bool
+	// offerCount is the count a square hint row names; -1 where the
+	// campaign keeps none.
+	offerCount(string) int
 	savePoint() bool
 	leave()
 	bank() *secondCampaign
