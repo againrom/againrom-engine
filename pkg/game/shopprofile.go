@@ -24,6 +24,7 @@ type shopProfile struct {
 	put                                                func(*Shop, []ShopItem, ShopItem) []ShopItem
 	order                                              func(*Shop) func([]ShopItem) []int
 	join                                               func(ShopItem, ShopItem) bool
+	lotJoin                                            func(ShopItem, ShopItem) bool
 	fill                                               func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
 	rawStream, ordinalSeed, clickEpoch, derivedRecords bool
 	blockRestock, refillOnEntry, undoOnEntry           bool
@@ -31,12 +32,18 @@ type shopProfile struct {
 	unsold                                             []data.ItemCode
 }
 
+// chapterShopProfile and bankShopProfile are the two rows of the one shop:
+// each names every field, and the deal, arrival and entry code read them as
+// values with no branch on which shop it is.
 var chapterShopProfile = shopProfile{
 	shown:         func(t *townScreen) bool { return t.displayRoom() == "shop" },
 	fillOnArrival: true,
+	arrivalRefill: func(*Shop, shopArrival) bool { return false },
 	binding:       (*townScreen).chapterShopRow,
-	wholeBasket:   true, fallback: ShelfMagic,
-	ordinalSeed: true, clickEpoch: true, derivedRecords: true, blockRestock: true,
+	wholeBasket:   true, keepEmptied: false, wrapSellCredit: false, fallback: ShelfMagic,
+	rawStream: false, ordinalSeed: true, clickEpoch: true, derivedRecords: true,
+	blockRestock: true, refillOnEntry: false, undoOnEntry: false, resetCategoryOnFill: false,
+	departures: nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
@@ -54,7 +61,11 @@ var chapterShopProfile = shopProfile{
 		}
 		return shopstock.Insert(items, shopShelfStack(s.tbl), i)
 	},
-	order: func(*Shop) func([]ShopItem) []int { return nil },
+	order: func(*Shop) func([]ShopItem) []int { return func([]ShopItem) []int { return nil } },
+	// The deal opens a new place for every lot; the page joins a merchant's
+	// lot to a held place of an equal item.
+	join:    func(ShopItem, ShopItem) bool { return false },
+	lotJoin: func(ShopItem, ShopItem) bool { return true },
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
 		copy(out[:], shopstock.Generate(s.stockProfile(t, r), r))
 		return
@@ -65,12 +76,13 @@ func init() { chapterShopProfile.visits = chapterVisits }
 
 var bankShopProfile = shopProfile{
 	shown:         (*townScreen).bankShopShown,
+	fillOnArrival: false,
 	arrivalRefill: (*Shop).refill, visits: bankVisits,
-	blockRestock: true, resetCategoryOnFill: true,
 	binding:     (*townScreen).bankShopRow,
-	wholeBasket: true, wrapSellCredit: true,
-	keepEmptied: true, fallback: ShelfBooks,
-	rawStream: true, refillOnEntry: true, undoOnEntry: true,
+	wholeBasket: true, keepEmptied: true, wrapSellCredit: true, fallback: ShelfBooks,
+	rawStream: true, ordinalSeed: false, clickEpoch: false, derivedRecords: false,
+	blockRestock: true, refillOnEntry: true, undoOnEntry: true, resetCategoryOnFill: true,
+	unsold: nil,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
 		moved.Count, rest.Count = int32(n), i.Count-int32(n)
@@ -94,11 +106,8 @@ var bankShopProfile = shopProfile{
 	order: func(s *Shop) func([]ShopItem) []int {
 		return func(items []ShopItem) []int { return s.tables.Order(secondItems(items)) }
 	},
-	join: func(a, b ShopItem) bool {
-		x, okA := secondItemOf(a)
-		y, okB := secondItemOf(b)
-		return okA && okB && secondshop.Stacking.Merges(x, y)
-	},
+	join:    bankShopJoin,
+	lotJoin: bankShopJoin,
 	fill: func(s *Shop, _ *mapload.Table, src shopDrawSource) [shopShelfCount][]ShopItem {
 		tables := s.tables
 		tables.Rolls = secondshop.Rolls{Factor: int(s.stockMultiplier), Source: func() shopstock.Source {
@@ -108,6 +117,13 @@ var bankShopProfile = shopProfile{
 	},
 	departures: bankShopDepartures(), stages: bankShopStages(),
 	unlocks: []shopRecordPatch{{record: 3, category: 3, field: shopRecordMaskOr, value: secondShopClass4}},
+}
+
+// bankShopJoin joins two second-game lots the stacking rule merges.
+func bankShopJoin(a, b ShopItem) bool {
+	x, okA := secondItemOf(a)
+	y, okB := secondItemOf(b)
+	return okA && okB && secondshop.Stacking.Merges(x, y)
 }
 
 func (s *Shop) profile() *shopProfile {

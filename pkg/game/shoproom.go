@@ -188,18 +188,17 @@ func shopFindJoinPlace(table []ShopPlace, item ShopItem, mine bool, from ShopShe
 }
 
 // shopJoin is the page's rule for a lot joining a held table place or pack
-// stack: an equal item. A merchant's lot also needs the deal's join where
-// its rules set one (the second game's: a stackable item, R2-ENGINE-265);
-// the customer's units join as every pack merge joins them, equally
-// enchanted items included (DIV-1473, DIV-4584). The first game's rules set
-// no join.
+// stack: an equal item. A merchant's lot also needs its profile's lotJoin
+// (the second game's: a stackable item, R2-ENGINE-265; the first game's:
+// any equal item); the customer's units join as every pack merge joins
+// them, equally enchanted items included (DIV-1473, DIV-4584).
 func (t *shopController) shopJoin(mine bool) func(held, lot ShopItem) bool {
-	var join func(a, b ShopItem) bool
+	join := func(ShopItem, ShopItem) bool { return true }
 	if d := t.deal(); d != nil && !mine {
-		join = d.rules().join
+		join = d.profile().lotJoin
 	}
 	return func(held, lot ShopItem) bool {
-		return shopItemEqual(held, lot) && (join == nil || join(held, lot))
+		return shopItemEqual(held, lot) && join(held, lot)
 	}
 }
 

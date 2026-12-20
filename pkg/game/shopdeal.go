@@ -56,8 +56,8 @@ type shopRules[T any, S ~int] struct {
 	shelve func(T) S
 	// put files an item on a shelf: its merge and its order.
 	put func([]T, T) []T
-	// join, when set, lets a lot put on the table join an equal place of
-	// the same side instead of opening a new one.
+	// join lets a lot put on the table join an equal place of the same
+	// side instead of opening a new one.
 	join func(a, b T) bool
 	// unsold names an item the sale leaves on the table; one of price 0
 	// stays under any rules.
@@ -166,12 +166,10 @@ func (d *shopDeal[T, S]) takeFromShelf(r shopRules[T, S], shelf S, i int, n int6
 // addPlace opens place p, or grows the first place of its side its item
 // joins, the shop's only off one shelf.
 func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
-	if r.join != nil {
-		for i := range d.table {
-			if d.table[i].Mine == p.Mine && (p.Mine || d.table[i].From == p.From) && r.join(d.table[i].ShopItem, p.ShopItem) {
-				d.growPlace(r, i, r.count(p.ShopItem))
-				return
-			}
+	for i := range d.table {
+		if d.table[i].Mine == p.Mine && (p.Mine || d.table[i].From == p.From) && r.join(d.table[i].ShopItem, p.ShopItem) {
+			d.growPlace(r, i, r.count(p.ShopItem))
+			return
 		}
 	}
 	d.table = append(d.table, p)

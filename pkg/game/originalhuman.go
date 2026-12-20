@@ -2,7 +2,6 @@ package game
 
 import (
 	"encoding/binary"
-	"fmt"
 	"reflect"
 
 	"againrom/pkg/data"
@@ -97,31 +96,34 @@ func (b originalCityBinding) expectedMember() (mapload.PartyMember, error) {
 	return replayCityMember(b)
 }
 
-func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMember) (bool, string) {
+// originalCityLesson is the lesson of a member trained by his Human state: a
+// source Human, or a retained SAV Human whose binding records the lesson.
+// False leaves the member to the native level table.
+func (t *townScreen) originalCityLesson(slot int, member *mapload.PartyMember) (schoolLesson, string, bool) {
 	if mapload.HasSourceActor(*member) {
 		h, _, ok := currentCityHuman(*member)
 		if !ok {
-			return true, "training requires consistent current Human fields"
+			return schoolLesson{}, "training requires consistent current Human fields", true
 		}
 		if err := mapload.ValidatePartyLoad(*member); err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		if err := h.ProjectionError(); err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		candidate, price, err := mapload.TrainSourceParty(*member, slot, mapload.TableRules(t.in.Table))
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		next, _, ok := currentCityHuman(candidate)
 		if !ok {
-			return true, "training produced inconsistent current Human fields"
+			return schoolLesson{}, "training produced inconsistent current Human fields", true
 		}
 		if err := next.ProjectionError(); err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		if price <= 0 {
-			return true, "training price is outside the supported purse domain"
+			return schoolLesson{}, "training price is outside the supported purse domain", true
 		}
 		if candidate.OriginalHuman != nil {
 			candidate.OriginalHuman = mapload.BindOriginalHuman(candidate, next)
@@ -129,20 +131,12 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 		refreshDerivedPartyBook(&candidate, t.in.Table)
 		graph, err := prepareCityTrainingBook(t.sess.originalCity, t.sess.Town.cityObjects, *member, candidate)
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
-		if !t.sess.Town.spend(int(price)) {
-			return true, fmt.Sprintf("training costs %d", price)
-		}
-		*member, t.sess.Town.cityObjects = candidate, graph
-		if t.room == roomSchool {
-			t.schoolPage().Event("train")
-		}
-		t.composeShopFaces()
-		return true, fmt.Sprintf("trained %s to %d for %d", schoolSkillName(member.Mage, slot), member.Hero.Skill[slot], price)
+		return schoolLesson{price: int(price), learn: func() { *member, t.sess.Town.cityObjects = candidate, graph }}, "", true
 	}
 	if t.sess.originalCity == nil {
-		return false, ""
+		return schoolLesson{}, "", false
 	}
 	for i := range t.sess.originalCity.bindings {
 		b := &t.sess.originalCity.bindings[i]
@@ -150,10 +144,10 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 			continue
 		}
 		if b.returned != nil && mapload.HasSourceActor(*member) {
-			return false, ""
+			return schoolLesson{}, "", false
 		}
 		if b.baseline.OriginalHuman == nil {
-			return false, ""
+			return schoolLesson{}, "", false
 		}
 		comparison := *b
 		if b.salesVersion == 0 {
@@ -161,20 +155,20 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 		}
 		expected, err := comparison.expectedMember()
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		basis := mapload.CloneParty([]mapload.PartyMember{expected})[0]
 		if member.OriginalHuman != nil && member.OriginalHuman.Retired {
 			retained := *member.OriginalHuman
 			retained.Retired = false
 			if !reflect.DeepEqual(&retained, expected.OriginalHuman) {
-				return true, "SAV training has invalid retained Human state"
+				return schoolLesson{}, "SAV training has invalid retained Human state", true
 			}
 			if err := retained.State.FighterProjectionError(); err != nil {
-				return true, err.Error()
+				return schoolLesson{}, err.Error(), true
 			}
 			// Without current actor operands, use native school arithmetic.
-			return false, ""
+			return schoolLesson{}, "", false
 		}
 		var cityHuman *data.HumanState
 		if t.sess.Town.cityObjects != nil {
@@ -183,7 +177,7 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 				cityHuman = &state
 			}
 			if err := member.Book.Validate(member.KnownSpells); err != nil {
-				return true, err.Error()
+				return schoolLesson{}, err.Error(), true
 			}
 			expected.Book, expected.KnownSpells = member.Book, member.KnownSpells
 			// A current-city SAV owns the materialized Human, item instances and
@@ -204,37 +198,37 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 		}
 		if !unchanged && member.OriginalHuman == nil {
 			// Native current state, as for a retired Human.
-			return false, ""
+			return schoolLesson{}, "", false
 		}
 		if !unchanged {
-			return true, "SAV training requires unchanged items and character state"
+			return schoolLesson{}, "SAV training requires unchanged items and character state", true
 		}
 		h, ok := member.OriginalHumanState()
 		if !ok && cityHuman != nil {
 			h, ok = *cityHuman, true
 		}
 		if !ok {
-			return true, "SAV training has no valid Human state"
+			return schoolLesson{}, "SAV training has no valid Human state", true
 		}
 		if err := h.ProjectionError(); err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		price, err := h.TrainingPrice(slot)
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		next, err := h.WithRules(mapload.TableRules(t.in.Table)).Train(slot)
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		if err := next.ProjectionError(); err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
 		if price <= 0 {
-			return true, "SAV training price is outside the supported purse domain"
+			return schoolLesson{}, "SAV training price is outside the supported purse domain", true
 		}
 		if len(b.training) >= maxCityTraining {
-			return true, "SAV training history exceeds the save bound"
+			return schoolLesson{}, "SAV training history exceeds the save bound", true
 		}
 		candidate := mapload.CloneParty([]mapload.PartyMember{*member})[0]
 		if candidate.Carry == nil {
@@ -247,21 +241,15 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 		refreshPartyBook(b.gameRules, &candidate, b.spellRules)
 		graph, err := prepareCityTrainingBook(t.sess.originalCity, t.sess.Town.cityObjects, *member, candidate)
 		if err != nil {
-			return true, err.Error()
+			return schoolLesson{}, err.Error(), true
 		}
-		if !t.sess.Town.spend(int(price)) {
-			return true, fmt.Sprintf("training costs %d", price)
-		}
-		*member = candidate
-		t.sess.Town.cityObjects = graph
-		b.training = append(b.training, uint8(slot))
-		if t.room == roomSchool {
-			t.schoolPage().Event("train")
-		}
-		t.composeShopFaces()
-		return true, fmt.Sprintf("trained %s to %d for %d", schoolSkillName(member.Mage, slot), member.Hero.Skill[slot], price)
+		return schoolLesson{price: int(price), learn: func() {
+			*member = candidate
+			t.sess.Town.cityObjects = graph
+			b.training = append(b.training, uint8(slot))
+		}}, "", true
 	}
-	return false, ""
+	return schoolLesson{}, "", false
 }
 
 func memberSchoolPrice(m mapload.PartyMember, slot int) int {

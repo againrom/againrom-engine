@@ -289,7 +289,7 @@ func (s *Shop) refill(a shopArrival) bool {
 // shop's own policy, whose bindings reach the world map that calls this.
 func (c *secondCampaign) refillShop(a shopArrival) bool {
 	p := c.shop.policy
-	if c.current.kind != placeTown || p == nil || p.arrivalRefill == nil {
+	if c.current.kind != placeTown || p == nil {
 		return false
 	}
 	a.location = c.current.id
