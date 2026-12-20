@@ -527,43 +527,31 @@ func (t *shopController) shopWearItemValuesOrdered(slot int, item sim.ItemInstan
 	member := t.shopPartyMember(i)
 	before := mapload.CloneParty([]mapload.PartyMember{*member})[0]
 	member.RetireOriginalHuman()
-	// other is the item the wear takes off the opposite hand, and otherSlot
-	// its one-based slot: a shield leaves when the new weapon fills both hands,
-	// and a weapon that fills both hands leaves when the new item is a shield.
-	var other sim.ItemInstance
-	otherSlot := 0
 	// A shield beside the legacy drawn-weapon fallback first makes that weapon
-	// real. A weapon that leaves a hand free is worn in slot 1 beside the
-	// shield; any other goes to the pack, and the shield is worn alone.
+	// real in slot 1; the wear rule below then takes it to the pack when it
+	// fills both hands, and the shield is worn alone.
 	if slot == 2 && worn[0].Empty() {
 		if code, ok := t.shopWeaponFallbackCode(i); ok {
-			fallback := mapload.ItemInstanceFromCode(code, t.in.Table)
 			materializeStartingWeapon(member)
-			if mapload.WeaponAllowsShield(data.ItemCode(code), t.in.Table) {
-				worn[0] = fallback
-			} else {
-				other, otherSlot = fallback, 1
-			}
+			worn[0] = mapload.ItemInstanceFromCode(code, t.in.Table)
 		}
 	}
 	old := worn[slot-1]
-	switch slot {
-	case 1:
+	if slot == 1 {
 		if old.Empty() {
 			if code, ok := t.shopWeaponFallbackCode(i); ok {
 				old = mapload.ItemInstanceFromCode(code, t.in.Table)
 			}
 		}
 		materializeStartingWeapon(member)
-		if !mapload.WeaponAllowsShield(data.ItemCode(item.Code), t.in.Table) {
-			other, otherSlot = worn[1], 2
-			worn[1] = sim.ItemInstance{}
-		}
-	case 2:
-		if !worn[0].Empty() && !mapload.WeaponAllowsShield(data.ItemCode(worn[0].Code), t.in.Table) {
-			other, otherSlot = worn[0], 1
-			worn[0] = sim.ItemInstance{}
-		}
+	}
+	// other is the item the wear takes off the opposite hand, and otherSlot
+	// its one-based slot (mapload.EquipmentDisplacement).
+	var other sim.ItemInstance
+	otherSlot := mapload.EquipmentDisplacement(slot, item.Code, *worn, t.in.Table)
+	if otherSlot != 0 {
+		other = worn[otherSlot-1]
+		worn[otherSlot-1] = sim.ItemInstance{}
 	}
 	worn[slot-1] = wearTown(t.in.Table, slot, item.Clone())
 	syncShopWornCodes(member, *worn)
