@@ -53,6 +53,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 - [ROM2] The Units palette lists Other creatures in name order, and the second-game trigger window names the formation mode and effect layer slots instead of leaving them blank.
+- [ROM2] The trigger wizard of a second-game map now offers ready rows for win, lose, set variable, relations, items, units, groups, gold, spell times and unit properties as the first game does, and a relation action and the effect check name their slots.
 - [BASE] A mod can hold creatures of its own in `data/creatures.toml`, and the map editor lists the second game's creatures in the Units palette of a first-game mod with the `second-game` folder set: placing one copies its sheets, colours, portrait, sounds and stats into the mod, which then plays it without the second game.
 - [BASE] A trigger condition now tests the main hero's class: the trigger wizard's "The main hero is of a class", fighter or mage, also written over MCP, is true when the campaign's starting hero is of that class and false on a map with no campaign hero.
 - [ROM1] A continuous spell effect from a mod whose duration counter is above 9600 and divisible by 8 now keeps pulsing on every timer step, and a zero counter wraps to 65535 and stays, as the original does; before, the first never pulsed and the second was removed.

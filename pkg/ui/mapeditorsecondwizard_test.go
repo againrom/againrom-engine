@@ -85,7 +85,7 @@ func TestSecondGameTriggerWizardOffersTheOperationRows(t *testing.T) {
 		}
 	}
 	w := e.obj.wiz
-	if r := w.rows; len(r) != 4 || r[2].item < 0 || e.wizItems(false)[r[2].item].labelWord != "editor.second.action.4" || r[3].item != -1 {
+	if r := w.rows; len(r) != 4 || r[2].item < 0 || e.wizItems(false)[r[2].item].labelWord != "editor.wizard.a.win" || r[3].item != -1 {
 		t.Fatalf("the stored rows read %+v", r)
 	}
 	e.wizardRowButton(actAddAct, 0, false)

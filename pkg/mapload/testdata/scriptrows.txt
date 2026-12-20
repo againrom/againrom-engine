@@ -82,7 +82,7 @@
 1 true 0x17|Campaign variable|DO-|1:scenariovar
 1 true 0x18|Sub-objective state|DO-|1:objective
 1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:layer
-1 true 0x1a|Unit effect active|DO-|4:unit,1:
+1 true 0x1a|Unit effect active|DO-|4:unit,1:effect
 1 true 0x1b|Unit on cell centre|DO-|none
 1 true 0x10002|Number|DO-|none
 1 false 0x1|Add 1 to a session counter and to register 902|DO-|empty
@@ -93,7 +93,7 @@
 1 false 0x6|Group command|DO-|none
 1 false 0x8|Add 1 to variable|DO-|1:variable
 1 false 0x9|No effect|D--|none
-1 false 0xa|Change relation|DO-|1:,1:,1:value
+1 false 0xa|Change relation|DO-|1:player,1:player2,1:value
 1 false 0xb|Item from first unit's bag to second unit's bag (effect not read)|DO-|4:unit,4:unit2,8:item
 1 false 0xc|Give new item|DO-|4:unit,8:item
 1 false 0xd|Destroy unit's item|DO-|4:unit,8:item
