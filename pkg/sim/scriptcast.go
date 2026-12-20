@@ -225,7 +225,7 @@ func (w *World) scriptCastDestination(c scriptCast, rule SpellRule) (int, int32,
 		return -1, int32(c.ToX), int32(c.ToY), rule.Area
 	}
 	i := indexOfEntity(w.entities, c.Target)
-	if i < 0 || !spellTargetable(w.entities[i], rule) || !rule.Area && prismaticBodyPrimary(w.entities[i], rule) {
+	if i < 0 || !spellTargetable(w.entities[i], rule) {
 		return -1, 0, 0, false
 	}
 	return i, w.entities[i].X, w.entities[i].Y, true

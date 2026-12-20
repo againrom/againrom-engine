@@ -1053,8 +1053,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		return false
 	}
 	vi := indexOfEntity(w.entities, victim)
-	if vi < 0 || !rule.Restorative && !spellTargetable(w.entities[vi], rule) ||
-		prismaticBodyPrimary(w.entities[vi], rule) && !w.bookAlreadyPaid(caster.ID, spellID) {
+	if vi < 0 || !rule.Restorative && !spellTargetable(w.entities[vi], rule) {
 		return false
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
@@ -1330,7 +1329,7 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	casterID, targetID := a.ID, t.ID
 	// 1. the victim must still accept this weapon's spell row.
-	if !spellTargetable(*t, rule) || prismaticBodyPrimary(*t, rule) {
+	if !spellTargetable(*t, rule) {
 		return
 	}
 	// 2. and must not be the caster itself.
@@ -2059,9 +2058,6 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 	target := w.entities[vi]
 	if !rule.Restorative && !spellTargetable(target, rule) {
 		return "target state refuses spell"
-	}
-	if prismaticBodyPrimary(target, rule) && !w.bookAlreadyPaid(caster.ID, spellID) {
-		return "prismatic primary is a body"
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
 		return "damaging self target"
@@ -2927,7 +2923,7 @@ func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID
 	}
 	var kept []int
 	for _, ti := range w.autoCastCandidates(ci, autoCastTargets, rule.HealHostile) {
-		if t := w.entities[ti]; spellTargetable(t, rule) && !prismaticBodyPrimary(t, rule) {
+		if t := w.entities[ti]; spellTargetable(t, rule) {
 			kept = append(kept, ti)
 		}
 	}
@@ -2961,7 +2957,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			continue
 		}
 		t := w.entities[i]
-		if !spellTargetable(t, rule) || prismaticBodyPrimary(t, rule) {
+		if !spellTargetable(t, rule) {
 			continue
 		}
 		if w.unsafeUnorderedArea(ci, i, rule) {

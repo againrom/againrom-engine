@@ -132,7 +132,7 @@ func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool
 
 // preparePrismatic queues one delivery per selected victim, in output order.
 func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
-	if ti < 0 || ti >= len(w.entities) || prismaticBodyPrimary(w.entities[ti], rule) {
+	if ti < 0 || ti >= len(w.entities) || !spellTargetable(w.entities[ti], rule) {
 		return nil
 	}
 	var victims []CellPoint

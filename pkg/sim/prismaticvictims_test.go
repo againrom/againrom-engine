@@ -164,20 +164,40 @@ func TestPrismaticSprayFallsBackToBodiesWhenTheGroupSeesNoLivingFoe(t *testing.T
 	}
 }
 
-func TestPrismaticSprayRefusesABodyAsThePrimary(t *testing.T) {
-	body := prismaticFoeAt(2, 3, 1)
-	body.HP, body.Decay = -2, DecayFallen
-	w := prismaticWorld(t, 0, body, prismaticFoeAt(3, 4, 4))
-	events := StepObserved(w, []Command{spCast(1, 2, 14)})
-	if len(events) != 0 || len(w.deliveries) != 0 || len(w.bookCasts) != 0 || w.entities[0].Mana != 100 {
-		t.Fatalf("player order at a body: events %d deliveries %d casts %d mana %d, want a refusal",
-			len(events), len(w.deliveries), len(w.bookCasts), w.entities[0].Mana)
-	}
-	if w.beginBookSpell(0, 2, 14) {
-		t.Fatal("an AI cast admitted a body as the primary")
-	}
-	if id, ok := w.autoCastTarget(0, prismaticTestRule); !ok || id != 3 {
-		t.Fatalf("AI target %d %v, want the living foe 3", id, ok)
+// A downed primary keeps taking Prismatic Spray's damage until -10, from a
+// book cast and from a mage's staff alike (DIV-072); at -10 it is no target.
+func TestPrismaticSprayFinishesADownedPrimary(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		hp    int32
+		staff bool
+		hit   bool
+	}{
+		{"book cast at a downed body", 0, false, true},
+		{"staff at a downed body", 0, true, true},
+		{"book cast at -10", -10, false, false},
+		{"staff at -10", -10, true, false},
+	} {
+		body := prismaticFoeAt(2, 2, 1)
+		body.HP, body.MaxHP, body.Decay, body.DyingTime = c.hp, 300, DecayFallen, 2000
+		w, control := prismaticWorld(t, 0, body), prismaticWorld(t, 0, body)
+		cmd := spCast(1, 2, 14)
+		if c.staff {
+			w.entities[0].WeaponSpell, w.entities[0].WeaponSpellLevel = 14, 30
+			w.entities[0].AttackCharge, w.entities[0].AttackRelax = 2, 4
+			cmd = Attack(1, 2)
+		}
+		Step(w, []Command{cmd})
+		Step(control, nil)
+		for range 60 {
+			Step(w, nil)
+			Step(control, nil)
+		}
+		// The control holds the body's own decay walk without the caster's order.
+		got, idle := spAt(t, w, 2).HP, spAt(t, control, 2).HP
+		if c.hit != (got < idle) {
+			t.Errorf("%s: health %d, %d without the order; want damage %v", c.name, got, idle, c.hit)
+		}
 	}
 }
 

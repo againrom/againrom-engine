@@ -104,7 +104,7 @@ func consumerAnswers(arm uint16, second bool) map[string]int {
 		"applies":          boolAnswer(spellApplicable(rule)),
 		"atActor":          boolAnswer(castsAtActor(rule)),
 		"drain":            boolAnswer(spellFinishesBody(rule)),
-		"prismatic":        boolAnswer(prismaticBodyPrimary(Entity{}, rule) && raysFlag(spellFlagAreaHitsHi, arm)),
+		"prismatic":        boolAnswer(raysFlag(spellFlagAreaHitsHi, arm)),
 		"teleport":         boolAnswer(w.presentedAtAdmission(rule)),
 		"manualOnly":       boolAnswer(!autoCastable(rule)),
 		"formulaMagnitude": boolAnswer(MagnitudeArm(arm)),

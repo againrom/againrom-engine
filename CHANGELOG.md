@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [ROM1] A mage ordered to cast at a distant enemy now stops as soon as the spell reaches it, as in the original, so Fire Wall is cast one cell closer than Fire Arrow; before, he walked on until he saw the enemy himself.
 - [ROM1] Saving in a mission no longer fails when a hero carries an item with magic the game could not read from an original save, or an item it cannot fully build from the game's tables; the item is saved as a town save writes it.
+- [ROM1] A staff or spell that casts Prismatic Spray now hurts a fallen creature lying at 0 health or below, so it finishes the creature at -10 as other attacks do; before, the rainbow did nothing to it.
 - [ROM1] The Diplomacy window of a first-game multiplayer map now has the fourth column, Visible, to share your view with another player, as in the second game; before, it had only Enemy, Alliance and Silent.
 - [ROM1] A save made after a monster died while chasing someone, such as the troll at the bridge to Skrakan's tower, no longer crashes the original game when loaded there.
 - [BASE] A short drag in the shop now starts after the same mouse distance wherever you press, on a scaled window.

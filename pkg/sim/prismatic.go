@@ -1,12 +1,5 @@
 package sim
 
-// prismaticBodyPrimary reports a body aimed as Prismatic Spray's primary.
-// A body is never the primary (owner, DIV-072); a fan already paid at
-// admission has passed this gate and keeps its release.
-func prismaticBodyPrimary(target Entity, rule SpellRule) bool {
-	return spellArmOf(rule.arm()).prismatic && !target.Living()
-}
-
 // castGroup is the group whose shared sight chooses the secondaries:
 // the caster's saved Group, else its command or map group, else the caster
 // alone. A player order has already built a one-member command group.

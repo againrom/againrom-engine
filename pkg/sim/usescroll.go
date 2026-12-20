@@ -207,7 +207,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		}
 	} else {
 		ti := indexOfEntity(w.entities, target)
-		if ti < 0 || !spellTargetable(w.entities[ti], rule) || prismaticBodyPrimary(w.entities[ti], rule) || w.entities[ti].OffMap {
+		if ti < 0 || !spellTargetable(w.entities[ti], rule) || w.entities[ti].OffMap {
 			return false
 		}
 		x, y = w.entities[ti].X, w.entities[ti].Y
@@ -429,7 +429,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		}
 		if !c.AtCell && !c.FanPrepared {
 			ti := indexOfEntity(w.entities, c.Target)
-			if ti < 0 || !spellTargetable(w.entities[ti], rule) || prismaticBodyPrimary(w.entities[ti], rule) || w.entities[ti].OffMap {
+			if ti < 0 || !spellTargetable(w.entities[ti], rule) || w.entities[ti].OffMap {
 				if !w.cancelScrollAt(ci, k) {
 					k++
 				}

@@ -229,26 +229,6 @@ func TestClearedUndyingKillPaysAsAPlainKill(t *testing.T) {
 	}
 }
 
-// Prismatic Spray refuses a body as its primary, and an undying unit at
-// health 0 or below is no body.
-func TestPrismaticTakesAnUndyingUnitAsPrimary(t *testing.T) {
-	rule := SpellRule{ID: prismaticSpellID}
-	for _, c := range []struct {
-		e    Entity
-		body bool
-	}{
-		{Entity{HP: 1, MaxHP: 10}, false},
-		{Entity{HP: 0, MaxHP: 10}, true},
-		{Entity{HP: -5, MaxHP: 10}, true},
-		{Entity{HP: 0, MaxHP: 10, Undying: true}, false},
-		{Entity{HP: -5, MaxHP: 10, Undying: true}, false},
-	} {
-		if got := prismaticBodyPrimary(c.e, rule); got != c.body {
-			t.Errorf("health %d undying %v: body primary %v, want %v", c.e.HP, c.e.Undying, got, c.body)
-		}
-	}
-}
-
 // The session wrapper's live decay leaves an undying unit's negative health
 // alone and walks a plain unit's.
 func TestLiveDecaySkipsAnUndyingUnit(t *testing.T) {
