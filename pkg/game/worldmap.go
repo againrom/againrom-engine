@@ -382,6 +382,15 @@ func (a *worldMapAssets) missionText(src entrySource, mission int, row *mod.Miss
 // the map's centre.
 var worldMapNoPoint = image.Pt(320, 240)
 
+// worldMapFallbackOffset is where a mission the registry does not place and
+// whose mod row states no point stands on the map: beside the party's home
+// town, so the mission stays reachable rather than blocking it.
+var worldMapFallbackOffset = image.Pt(28, 0)
+
+// worldMapFallbackSize is the side of the click rectangle around such a
+// mission's anchor, the size a mod row's map rectangle takes ([x, y, 20, 20]).
+const worldMapFallbackSize = 20
+
 // townMapPoint is where place stands on map a by its map point, a town
 // entry's or a mission row's: the point and rectangle mp states, the point
 // of the registry object it names, or the point of the description's
@@ -1159,7 +1168,7 @@ func (b worldMapEntryBuilder) missionPoint(n int) ui.WorldMapMission {
 
 func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	a := b.assets
-	objectFound := false
+	objectFound, fallback := false, false
 	m := ui.WorldMapMission{Number: e.place.id, Kind: e.place.kind, Title: e.label, Payment: e.payment, Enabled: true}
 	if e.text == "mission-files" {
 		m.Title = fmt.Sprintf("Mission %d", m.Number)
@@ -1209,13 +1218,23 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 			// map-point says; it has no registry object.
 			m.Object = -1
 			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
+		} else if a != nil && state == missionAbsent && e.place.kind != placeTown && e.admission == "mission" {
+			// Owner decision: a campaign mission the registry does not
+			// place and whose mod row states no point stands beside the
+			// party's home town instead of being blocked on the map.
+			if home := worldMapHome(chapterTownEntry, a); home != worldMapNoPoint {
+				anchor := home.Add(worldMapFallbackOffset)
+				m.Object, m.Enabled, fallback = -1, true, true
+				m.Anchor = anchor
+				m.Region = image.Rect(anchor.X, anchor.Y, anchor.X+worldMapFallbackSize, anchor.Y+worldMapFallbackSize)
+			}
 		}
 	} else if a != nil && a.desc != nil {
 		m.Anchor, m.Enabled = a.desc.point(e.place.kind, e.place.id)
 	} else {
 		m.Enabled = false
 	}
-	if !e.region {
+	if !e.region && !fallback {
 		m.Region = image.Rectangle{}
 	}
 	if !m.Enabled && !objectFound {
