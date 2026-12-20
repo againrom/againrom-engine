@@ -192,8 +192,8 @@ func generatorCost(c ui.GeneratorCost, v int) int {
 
 // generatorProfile is a game's hero generator row: where each picture's
 // preset comes from, what the party producer reads and what an accepted
-// result begins. Each game's gameFiles holds one; generatorSetup,
-// generatorParty and generatorBegin read it for both games.
+// result begins. Each game's gameFiles holds one and names every field;
+// generatorSetup, generatorParty and generatorBegin read it for both games.
 type generatorProfile struct {
 	// templates makes each picture's Humans template row its statistic preset
 	// and the hero's base row (R2-ENGINE-285, R2-ASSET-076). Without it the
@@ -201,9 +201,10 @@ type generatorProfile struct {
 	// which the original's Forward loads (HERO-STAT-001, HERO-CHARGEN-083;
 	// DIV-1277), and the base row is data.ChargenBase's over f.Humans.
 	templates bool
-	// classProfile gives a hero without a base row his class's plain profile;
-	// without it he keeps the constructor default (HERO-163, HERO-164).
-	classProfile bool
+	// missingProfile is the profile of a hero without a base row, by class
+	// (fighter, mage): the constructor default in the first game (HERO-163,
+	// HERO-164), the class's plain profile in the second.
+	missingProfile [2]data.Profile
 	// campaignOutfit takes the hero's weapon and school skill levels from the
 	// description's campaign part (R2-ENGINE-290), and a description
 	// without one makes no party. Without it the hero holds the trained slot's
@@ -632,11 +633,7 @@ func (f *FrontEnd) generatorParty(res ui.ChargenResult) []mapload.PartyMember {
 	} else {
 		row, i, ok = data.ChargenBase(humans, mage, female)
 	}
-	missing := constructorDefaultProfile()
-	if p.classProfile {
-		missing = data.Profile{Fighter: !mage, HealthColumn: true}
-	}
-	profile, face, book, cells := chargenProfile(row, ok, humans, i, missing)
+	profile, face, book, cells := chargenProfile(row, ok, humans, i, p.missingProfile[boolInt32(mage)])
 
 	spread := data.Spread{
 		Body:     chargenStatValue(res, chargenStatBody),

@@ -69,7 +69,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	}
 	art.minimapPaint = missionMinimapPaint(s.in, !s.scope.noLookup)
 	art.font = s.in.Font.Value()
-	art.cardFont = s.in.presentationFont(s.scope.cardRole, true)
+	art.cardFont = s.in.pickFont(fontPick{s.scope.cardRole, fontInstall}, nil)
 	art.labelFont = s.in.unitLabelFont()
 	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
 	art.castNeedsSight = editionDialect(s.in.profile().Edition()).CastNeedsSight()

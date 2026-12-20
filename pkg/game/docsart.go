@@ -233,7 +233,7 @@ func (p *Presentation) documentFont(in *InstallResources) *text.Font {
 		return nil
 	}
 	// Share the generator's name font: same font, same selector.
-	if name := in.presentationFont(fontName, false); name != nil {
+	if name := in.pickFont(nameFontPick, nil); name != nil {
 		return p.docFontCache.store(name)
 	}
 	font, err := LoadFont(in.Archives.Containers, DocumentFont, FontCoverage)

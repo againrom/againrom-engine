@@ -36,10 +36,10 @@ func TestPresentationFontRowsPerWidget(t *testing.T) {
 		if got := in.tipFont(); got != c.tip {
 			t.Errorf("%s: tip font %p, want %p", c.label, got, c.tip)
 		}
-		if got := in.presentationFont(fontCard, false); got != c.hover {
+		if got := in.pickFont(hoverFontPick, nil); got != c.hover {
 			t.Errorf("%s: bare card font %p, want %p", c.label, got, c.hover)
 		}
-		if got := in.presentationFont(fontName, false); got != c.name {
+		if got := in.pickFont(nameFontPick, nil); got != c.name {
 			t.Errorf("%s: name font %p, want %p", c.label, got, c.name)
 		}
 		doc := &text.Font{}

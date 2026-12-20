@@ -67,14 +67,18 @@ func (b roomTipBuilder) view(row *ui.TipRow, text string, revision uint64) ui.Ti
 	return v
 }
 
-// font is the install's tip font, or the generator's text font where the
-// row's panel style names it.
+// tipPanelFontPicks maps a tip panel's font word to its font source row; any
+// other word is the tip font's.
+var tipPanelFontPicks = map[string]fontPick{"text": textTipFontPick}
+
+// font is the font the row's panel style names: the generator's text font
+// for "text", else the tip font.
 func (b roomTipBuilder) font(row *ui.TipRow) *text.Font {
-	a := b.in.ChargenAssets
-	if TipTable(b.in.profile().Edition()).Panel(row).Font == "text" && a != nil && a.Presentation != nil && a.Presentation.Font != nil {
-		return a.Presentation.Font
+	pick, ok := tipPanelFontPicks[TipTable(b.in.profile().Edition()).Panel(row).Font]
+	if !ok {
+		pick = tipFontPick
 	}
-	return b.in.tipFont()
+	return b.in.pickFont(pick, nil)
 }
 
 func (t *townScreen) tips() roomTipBuilder {
@@ -252,53 +256,86 @@ func (f *FrontEnd) tipFont() *text.Font {
 	return f.InstallResources.tipFont()
 }
 
-// fontRole names which of the generation screen's fonts a widget draws in.
+// fontRole names one font a widget can draw in.
 type fontRole int
 
 const (
-	// fontCard is the text font of the card, column and price texts.
+	// fontCard is the generator's text font of the card, column and price texts.
 	fontCard fontRole = iota
-	// fontTip is the tip and card panels' font.
+	// fontTip is the generator's tip and card panels' font.
 	fontTip
 	// fontName is the generator's name font, which the document text shares.
 	fontName
-	// fontInstall names no generator font: the install's own font.
+	// fontInstall is the install's own font.
 	fontInstall
+	// fontDocument is the document font the pick's document source holds.
+	fontDocument
 )
 
-// presentationFont is the generation screen's font for a role. Without one it
-// is the install's font when fallback is set, else nil.
-func (in *InstallResources) presentationFont(role fontRole, fallback bool) *text.Font {
-	if a := in.ChargenAssets; a != nil && a.Presentation != nil {
-		var f *text.Font
-		switch role {
-		case fontCard:
-			f = a.Presentation.Font
-		case fontTip:
-			f = a.Presentation.TipFont
-		case fontName:
-			f = a.Presentation.NameFont
-		}
-		if f != nil {
+// fontPick is a widget's font source row: the roles it reads in order. The
+// widget draws in the first one present.
+type fontPick []fontRole
+
+// The font source rows of the widgets.
+var (
+	tipFontPick      = fontPick{fontTip, fontInstall}
+	cardFontPick     = fontPick{fontCard, fontInstall}
+	hoverFontPick    = fontPick{fontCard}
+	nameFontPick     = fontPick{fontName}
+	textTipFontPick  = fontPick{fontCard, fontTip, fontInstall}
+	installFontPick  = fontPick{fontInstall}
+	documentFontPick = fontPick{fontDocument}
+)
+
+// documentFonts is a source of the document font.
+type documentFonts interface{ documentFont() *text.Font }
+
+// pickFont is the one font pick: the first font of row present. The document
+// role reads doc, and a nil doc holds none. Nil when no role is present.
+func (in *InstallResources) pickFont(row fontPick, doc documentFonts) *text.Font {
+	for _, role := range row {
+		if f := in.roleFont(role, doc); f != nil {
 			return f
 		}
 	}
-	if !fallback {
-		return nil
-	}
-	return in.Font.Value()
+	return nil
 }
 
-func (in *InstallResources) tipFont() *text.Font { return in.presentationFont(fontTip, true) }
+func (in *InstallResources) roleFont(role fontRole, doc documentFonts) *text.Font {
+	switch role {
+	case fontInstall:
+		return in.Font.Value()
+	case fontDocument:
+		if doc == nil {
+			return nil
+		}
+		return doc.documentFont()
+	}
+	a := in.ChargenAssets
+	if a == nil || a.Presentation == nil {
+		return nil
+	}
+	switch role {
+	case fontCard:
+		return a.Presentation.Font
+	case fontTip:
+		return a.Presentation.TipFont
+	case fontName:
+		return a.Presentation.NameFont
+	}
+	return nil
+}
 
-func (in *InstallResources) missionCardFont() *text.Font { return in.presentationFont(fontCard, true) }
+func (in *InstallResources) tipFont() *text.Font { return in.pickFont(tipFontPick, nil) }
+
+func (in *InstallResources) missionCardFont() *text.Font { return in.pickFont(cardFontPick, nil) }
 
 // hoverStyle is the generator description's hover style, which every hover
 // box of the game draws in, and the text font it names; nil where the
 // description names none or the generator did not load.
 func (in *InstallResources) hoverStyle() (*ui.GeneratorHover, *text.Font) {
 	if a := in.ChargenAssets; a != nil && a.Presentation != nil && a.Presentation.Layout != nil {
-		return a.Presentation.Layout.Hover, in.presentationFont(fontCard, false)
+		return a.Presentation.Layout.Hover, in.pickFont(hoverFontPick, nil)
 	}
 	return nil, nil
 }

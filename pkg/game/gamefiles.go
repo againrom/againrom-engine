@@ -297,7 +297,8 @@ var firstGameFiles = gameFiles{
 	// TAVERN-035, TEXT-135.
 	bookSpellcaster: true,
 	unitVoices:      firstGameVoices,
-	generator:       generatorProfile{documents: true, start: generatorStartMission},
+	generator: generatorProfile{templates: false, missingProfile: [2]data.Profile{constructorDefaultProfile(), constructorDefaultProfile()},
+		campaignOutfit: false, documents: true, roomCard: false, start: generatorStartMission},
 	// DIV-6220: the second game's sub-objectives, read from page files.
 	objectives: objectivesProfile{subobjectives: true},
 	// The second game's columns, which the first game leaves at their zero.
@@ -490,7 +491,8 @@ var secondGameFiles = gameFiles{
 	heldMarks:    secondHeldMarks,
 	objectives:   objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
 	unitVoices:   secondGameVoices,
-	generator:    generatorProfile{templates: true, classProfile: true, campaignOutfit: true, roomCard: true, start: generatorStartTown},
+	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
+		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
 	// The first game's columns, which the second game leaves at their zero.
 	heroLabelSpeakers:   nil,
 	boundedSaveView:     false,
