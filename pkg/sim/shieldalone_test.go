@@ -79,6 +79,26 @@ func TestSourceShieldStandsAloneAndTakesAWeaponFillingBothHandsOff(t *testing.T)
 	}
 }
 
+// ITEM-309: only Hands 2 fills both hands, so the Flame Thrower (attack type
+// 11, Hands -1) leaves the second hand free for a shield.
+func TestSourceAllowsShieldUsesHandsOnly(t *testing.T) {
+	weapon := func(attackType, hands int32) ItemInstance {
+		return ItemInstance{Code: 0x0101, SourceEquipment: SourceEquipment{
+			Class:      SourceWeapon,
+			Definition: SourceWeaponDefinition{Present: true, AttackType: attackType, Hands: hands},
+		}}
+	}
+	if !sourceAllowsShield(weapon(11, -1)) {
+		t.Error("attack type 11, Hands -1 was refused a shield")
+	}
+	if sourceAllowsShield(weapon(11, 2)) {
+		t.Error("attack type 11, Hands 2 was allowed a shield")
+	}
+	if !sourceAllowsShield(weapon(2, -1)) {
+		t.Error("attack type 2, Hands -1 was refused a shield")
+	}
+}
+
 // Taking a weapon off, into the pack or out to the caller, leaves a worn
 // shield where it is.
 func TestSourceUnequippingWeaponLeavesTheShieldWorn(t *testing.T) {

@@ -227,9 +227,13 @@ func sourceEquipmentSlot(item ItemInstance, actor SourceActor) (int, bool) {
 	return 0, false
 }
 
+// HandsLeaveShieldFree reports whether a weapon's Hands value leaves the
+// second hand free for a shield: per ITEM-309 only Hands 2 fills both hands.
+func HandsLeaveShieldFree(hands int32) bool { return hands != 2 }
+
 func sourceAllowsShield(item ItemInstance) bool {
 	d := item.SourceEquipment.Definition
-	return item.SourceEquipment.Class == SourceWeapon && d.Present && d.AttackType < 10 && d.Hands != 2
+	return item.SourceEquipment.Class == SourceWeapon && d.Present && HandsLeaveShieldFree(d.Hands)
 }
 
 func (w *World) sourcePrepareWeaponTraced(item *ItemInstance, trace *sourceEquipmentTrace, ticket uint32) bool {

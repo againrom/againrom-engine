@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A hero who keeps an original save's equipment now keeps a shield beside a Flame Thrower, as in the original; before, the shield was taken off, unlike a hero equipped in town.
 - [ROM1] A hero a mission places with a staff, such as the companion on mission 150, now casts the staff spell instead of striking with it, and a save keeps that.
 - [ROM1] A mage ordered to cast at a distant enemy now stops as soon as the spell reaches it, as in the original, so Fire Wall is cast one cell closer than Fire Arrow; before, he walked on until he saw the enemy himself.
 - [ROM1] Saving in a mission no longer fails when a hero carries an item with magic the game could not read from an original save, or an item it cannot fully build from the game's tables; the item is saved as a town save writes it.

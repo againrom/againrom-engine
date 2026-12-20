@@ -21,7 +21,7 @@ func WeaponAllowsShield(code data.ItemCode, t *Table) bool {
 		return false
 	}
 	hands, ok := weaponHands(&w, t)
-	return ok && hands != 2
+	return ok && sim.HandsLeaveShieldFree(hands)
 }
 
 func EquipmentDisplacement(slot int, code uint16, worn [sim.EquipSlots]sim.ItemInstance, t *Table) int {
