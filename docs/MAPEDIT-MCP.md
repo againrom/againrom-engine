@@ -502,7 +502,7 @@ effect is seen in a mission only.
 The unit settings window's Apply is `set_object`; its preview is
 `unit_settings`.
 
-No route resizes an open map. Save, Save As and Open remain the tools
+`resize_map` resizes an open map. Save, Save As and Open remain the tools
 above.
 
 ## Flags
