@@ -99,33 +99,92 @@ func (a *App) cpuTownWiden(f *townCPUPass) error {
 }
 
 func (a *App) layerTownDialogue(_ *ebiten.Image, f *townWindowPass) {
-	present := f.present
-	if a.wideDialogue != nil {
-		calls, span := text.Captured(), a.wideDialogueCalls
-		shows := townDialogueShows(a.flow.town)
-		a.dialogueBackdrop.drawWithCalls(present, &a.presentLog, shows, calls[:span[0]])
-		remap := a.dialogueBackdrop.plan(present.Bounds(), shows)
-		remapCaptured(calls[span[1]:], remap.rect, remap.table, remap.shows)
-		art, body := townDialogueFrame(a.flow.town)
-		at := planDetachedDialogue(present.Bounds(), a.wideDialogue, a.dialogueBackdrop.policy).at
-		a.dialogueBackdrop.drawFrameShadows(present, &a.presentLog, art, body, at, 1, calls[:span[0]])
-		if mask := a.dialogueBackdrop.shadowMask; mask != nil && art.valid() {
-			remapCapturedMask(calls[span[1]:], mask.Rect, a.dialogueBackdrop.shadowTable(), mask, mask.Rect.Min, true)
-		}
+	if a.wideDialogue == nil {
+		return
 	}
-	paintDetachedTownDialogue(present, a.wideDialogue, &a.presentLog, a.dialogueBackdrop.policy)
+	calls, span := text.Captured(), a.wideDialogueCalls
+	placed := planDetachedDialogue(f.present.Bounds(), a.wideDialogue, a.dialogueBackdrop.policy)
+	target := windowDialogueTarget{dst: f.present, log: &a.presentLog, under: calls[:span[0]], room: calls[span[1]:]}
+	planTownDialogueOverlay(a.flow.town, placed).run(target, &a.dialogueBackdrop)
 }
 
 func (a *App) cpuTownDialogue(f *townCPUPass) error {
 	if f.dialogue != nil {
-		p := planDetachedDialogue(f.wide.Bounds(), f.dialogue, a.dialogueBackdrop.policy)
-		a.dialogueBackdrop.apply(f.wide, townDialogueShows(a.flow.town))
-		art, body := townDialogueFrame(a.flow.town)
-		a.dialogueBackdrop.applyFrameShadows(f.wide, art, body, p.at, nil)
-		p.paint(f.wide)
+		placed := planDetachedDialogue(f.wide.Bounds(), f.dialogue, a.dialogueBackdrop.policy)
+		planTownDialogueOverlay(a.flow.town, placed).run(rgbaDialogueTarget{dst: f.wide}, &a.dialogueBackdrop)
 	}
 	return nil
 }
+
+// townDialogueOverlay is the open town dialogue over a room: the backdrop,
+// the room glyphs it recolours, the frame shadow, then the placed picture.
+// run is that order for the native frame, the headless wide frame and the
+// window's wide frame; a target runs each step on its own surface.
+type townDialogueOverlay struct {
+	placed detachedDialoguePlan
+	shows  uint64
+	art    *DialogFrame
+	body   image.Rectangle
+}
+
+// townDialogueTarget is the surface a townDialogueOverlay paints.
+type townDialogueTarget interface {
+	bounds() image.Rectangle
+	roomCalls() []text.DrawCall
+	backdrop(s *dialogueBackdropState, shows uint64)
+	frameShadows(s *dialogueBackdropState, art *DialogFrame, body image.Rectangle, at image.Point)
+	picture(p detachedDialoguePlan)
+}
+
+func planTownDialogueOverlay(t TownScreen, placed detachedDialoguePlan) townDialogueOverlay {
+	art, body := townDialogueFrame(t)
+	return townDialogueOverlay{placed: placed, shows: townDialogueShows(t), art: art, body: body}
+}
+
+func (o townDialogueOverlay) run(dst townDialogueTarget, s *dialogueBackdropState) {
+	dst.backdrop(s, o.shows)
+	remap := s.plan(dst.bounds(), o.shows)
+	remapCaptured(dst.roomCalls(), remap.rect, remap.table, remap.shows)
+	dst.frameShadows(s, o.art, o.body, o.placed.at)
+	dst.picture(o.placed)
+}
+
+// rgbaDialogueTarget is a CPU picture; room are the glyphs captured on it.
+type rgbaDialogueTarget struct {
+	dst  *image.RGBA
+	room []text.DrawCall
+}
+
+func (t rgbaDialogueTarget) bounds() image.Rectangle    { return t.dst.Bounds() }
+func (t rgbaDialogueTarget) roomCalls() []text.DrawCall { return t.room }
+func (t rgbaDialogueTarget) backdrop(s *dialogueBackdropState, shows uint64) {
+	s.apply(t.dst, shows)
+}
+func (t rgbaDialogueTarget) frameShadows(s *dialogueBackdropState, art *DialogFrame, body image.Rectangle, at image.Point) {
+	s.applyFrameShadows(t.dst, art, body, at, t.room)
+}
+func (t rgbaDialogueTarget) picture(p detachedDialoguePlan) { p.paint(t.dst) }
+
+// windowDialogueTarget is the window's wide canvas: under are the glyphs
+// captured before the dialogue, room those of the room composed after it.
+type windowDialogueTarget struct {
+	dst         *ebiten.Image
+	log         *pixelLog
+	under, room []text.DrawCall
+}
+
+func (t windowDialogueTarget) bounds() image.Rectangle    { return t.dst.Bounds() }
+func (t windowDialogueTarget) roomCalls() []text.DrawCall { return t.room }
+func (t windowDialogueTarget) backdrop(s *dialogueBackdropState, shows uint64) {
+	s.drawWithCalls(t.dst, t.log, shows, t.under)
+}
+func (t windowDialogueTarget) frameShadows(s *dialogueBackdropState, art *DialogFrame, body image.Rectangle, at image.Point) {
+	s.drawFrameShadows(t.dst, t.log, art, body, at, 1, t.under)
+	if mask := s.shadowMask; mask != nil && art.valid() {
+		remapCapturedMask(t.room, mask.Rect, s.shadowTable(), mask, mask.Rect.Min, true)
+	}
+}
+func (t windowDialogueTarget) picture(p detachedDialoguePlan) { p.draw(t.dst, t.log) }
 
 // layerTownGameMenu runs the game menu plan on the wide canvas: the dim, the
 // frame shadow, then the native panel and its message line.

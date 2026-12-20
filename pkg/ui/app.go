@@ -4176,7 +4176,11 @@ func paintDetachedTownDialogue(dst *ebiten.Image, dialogue *image.RGBA, log *pix
 	if len(policies) > 0 {
 		policy = policies[0]
 	}
-	p := planDetachedDialogue(dst.Bounds(), dialogue, policy)
+	planDetachedDialogue(dst.Bounds(), dialogue, policy).draw(dst, log)
+}
+
+// draw runs the plan on a GPU destination.
+func (p detachedDialoguePlan) draw(dst *ebiten.Image, log *pixelLog) {
 	if p.clip.Empty() {
 		return
 	}
@@ -4747,14 +4751,11 @@ func overlayTownDialogueWithPolicy(pix *image.RGBA, t TownScreen, state *dialogu
 	if !open || dialogue == nil {
 		return
 	}
-	state.apply(pix, townDialogueShows(t))
-	remap := state.plan(pix.Bounds(), townDialogueShows(t))
-	remapCaptured(text.Captured()[:start], remap.rect, remap.table, remap.shows)
 	ox, oy := dialogueOrigin(dialogue)
-	art, body := townDialogueFrame(t)
-	state.applyFrameShadows(pix, art, body, image.Pt(ox, oy), text.Captured()[:start])
-	shiftCapture(start, image.Pt(ox, oy))
-	composeDialogueImageWithPolicy(pix, dialogue, image.Pt(ox, oy), state.policy)
+	at := image.Pt(ox, oy)
+	placed := detachedDialoguePlan{pic: dialogue, at: at, clip: dialoguePolicyClip(state.policy, pix.Bounds())}
+	planTownDialogueOverlay(t, placed).run(rgbaDialogueTarget{dst: pix, room: text.Captured()[:start]}, state)
+	shiftCapture(start, at)
 }
 
 func (a *App) composeTownScreen() (*image.RGBA, error) {

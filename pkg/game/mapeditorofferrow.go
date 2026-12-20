@@ -12,7 +12,8 @@ import (
 // editor (editHandout, editOffer and their helpers) serves: its fields, their
 // order and its page keys. A new offer table is a row of offerTableRows, not
 // a branch of the editor. A table without a row (a building's) is the zero
-// row: a chapter, a mission and no further field.
+// row: a chapter, a mission and no further field. Every row names every
+// field.
 type offerTableRow struct {
 	Table town.OfferTable
 	// Prefix is the key prefix of the table's rows on the Towns page, Of
@@ -52,7 +53,7 @@ var offerTableRows = []offerTableRow{{
 		}
 		return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
 	},
-	Ordered: true, Quest: true, FromWord: "editor.handout.from.one",
+	Ordered: true, Quest: true, Topics: false, FromWord: "editor.handout.from.one",
 	Heads:  []string{"editor.towns.head.chapter", "editor.towns.head.character", "editor.towns.head.gives", "editor.towns.head.sounds"},
 	Shares: []int{7, 25, 40, 28},
 	Cells: func(s *mapInspectionEdits, d *editorModDocument, book *townBook, r town.OfferRow, off bool) []string {
@@ -70,10 +71,10 @@ var offerTableRows = []offerTableRow{{
 		return fmt.Sprintf(s.inspector.word("editor.towns.offer.title"), who, r.Chapter())
 	},
 }, {
-	Table: town.InnTable, Prefix: "inn", Parts: 2,
-	ID:     func(k *town.OfferKey) []*int { return []*int{&k.Topic, &k.NPC} },
-	Name:   func(k town.OfferKey) string { return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC) },
-	Topics: true, FromWord: "editor.handout.from.list",
+	Table: town.InnTable, Prefix: "inn", Of: "", Parts: 2,
+	ID:      func(k *town.OfferKey) []*int { return []*int{&k.Topic, &k.NPC} },
+	Name:    func(k town.OfferKey) string { return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC) },
+	Ordered: false, Quest: false, Topics: true, FromWord: "editor.handout.from.list",
 	Heads:  []string{"editor.towns.head.character", "editor.towns.head.topic"},
 	Shares: []int{45, 55},
 	Cells: func(s *mapInspectionEdits, _ *editorModDocument, _ *townBook, r town.OfferRow, _ bool) []string {
