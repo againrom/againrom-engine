@@ -167,7 +167,7 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error {
 	gone := wordErr("editor.speakers.err.gone", key)
 	if key == speakersAddKey {
-		im, err := s.speakerAddImport(value)
+		im, err := s.speakerPageImport(value)
 		if err != nil {
 			return err
 		}
@@ -200,7 +200,7 @@ func (s *mapInspectionEdits) addSpeakerFrom(value string) (*ui.InspectionDocumen
 }
 
 func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*ui.InspectionDocument, error) {
-	im, err := s.speakerAddImport(value)
+	im, err := s.speakerPageImport(value)
 	if err != nil {
 		return nil, err
 	}
@@ -210,31 +210,55 @@ func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*u
 	return doc, err
 }
 
-// speakerAddImport is the add of a record of a free number with the host
-// file value as its picture.
-func (s *mapInspectionEdits) speakerAddImport(value string) (pageImport, error) {
+// speakerAddImport is the one add of a speaker record of a free number: the
+// face picture draws for the file name the record takes, and the record named
+// name, bound by bind (nil: unbound), in the speakers file in the same draft
+// step. The file the step writes is read back as the run reads it.
+func (s *mapInspectionEdits) speakerAddImport(name string, bind func(*mod.Speaker), picture func(file string) (string, []byte, error)) (pageImport, int32, error) {
+	x := s.inspector
+	own, err := s.draftSpeakersFile()
+	if err != nil {
+		return pageImport{}, 0, err
+	}
+	id, err := x.freeSpeakerNumber(own)
+	if err != nil {
+		return pageImport{}, 0, err
+	}
+	rel, data, err := picture(path.Base(speakerPictureFile(id)))
+	if err != nil {
+		return pageImport{}, 0, err
+	}
+	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
+		err := s.editSpeakers(w, func(d *mod.SpeakerData) error {
+			rec := mod.NewSpeaker(id, name, rels[0])
+			if bind != nil {
+				bind(&rec)
+			}
+			d.Speakers = append(d.Speakers, rec)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		m := x.mod
+		if _, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, w.Project.Files[mod.SpeakersFile], projectView(nil, w.Project.Files).Draft); err != nil {
+			return x.libraryRefusal(err)
+		}
+		return nil
+	}}, id, nil
+}
+
+// speakerPageImport is the Speakers page's add: a record named New speaker,
+// unbound, with the host file value as its picture.
+func (s *mapInspectionEdits) speakerPageImport(value string) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
 		return pageImport{}, wordErr("editor.speakers.err.nopath")
 	}
-	own, err := s.draftSpeakersFile()
-	if err != nil {
-		return pageImport{}, err
-	}
-	id, err := x.freeSpeakerNumber(own)
-	if err != nil {
-		return pageImport{}, err
-	}
-	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)), noSlot)
-	if err != nil {
-		return pageImport{}, err
-	}
-	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
-		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
-			d.Speakers = append(d.Speakers, mod.NewSpeaker(id, x.word("editor.speaker.add.name"), rels[0]))
-			return nil
-		})
-	}}, nil
+	im, _, err := s.speakerAddImport(x.word("editor.speaker.add.name"), nil, func(file string) (string, []byte, error) {
+		return s.modAssetDraft(speakerAssets, value, file, noSlot)
+	})
+	return im, err
 }
 
 // editSpeaker makes the rename or removal of record i. A record a message

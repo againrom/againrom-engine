@@ -169,7 +169,7 @@ func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	held, err := s.heldRows(project, nil, mod.GlobalsFile)
+	held, err := x.modGlobalData(project)
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
@@ -177,7 +177,7 @@ func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
 	out := []ui.InspectionField{add}
 	users := s.globalUsers(s.workspace)
 	lang := x.pageLanguage()
-	for i, g := range held.Globals.Globals {
+	for i, g := range held {
 		key := "global." + strconv.Itoa(i) + "."
 		start := len(out)
 		name := workspaceText(key+"name", x.word("editor.globals.name"), g.Name)
@@ -304,6 +304,13 @@ func (s *mapInspectionEdits) editGlobal(d *mod.GlobalData, i int, field, value s
 	return nil
 }
 
+// modGlobalData is the one read of the globals the open mod declares in the
+// project d (nil: the mod's own files).
+func (x *MapInspector) modGlobalData(d *editorModDocument) ([]mod.Global, error) {
+	held, err := x.heldRows(d, nil, mod.GlobalsFile)
+	return held.Globals.Globals, err
+}
+
 // modGlobalList is the globals the open mod declares in the draft of w.
 func (x *MapInspector) modGlobalList(w *editorWorkspaceState) []mod.Global {
 	if x.mod == nil {
@@ -313,9 +320,9 @@ func (x *MapInspector) modGlobalList(w *editorWorkspaceState) []mod.Global {
 	if w != nil {
 		d = w.Project
 	}
-	held, err := x.heldRows(d, nil, mod.GlobalsFile)
+	list, err := x.modGlobalData(d)
 	if err != nil {
 		return nil
 	}
-	return held.Globals.Globals
+	return list
 }

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"image"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -495,44 +494,16 @@ func (s *mapInspectionEdits) writeModSpeaker(unit int, name, key string, unitID 
 	if err := s.prepareWorkspace(); err != nil {
 		return 0, err
 	}
-	before, err := s.draftSpeakersFile()
+	im, id, err := s.speakerAddImport(name, func(r *mod.Speaker) { r.Bind(key, int32(unitID)) }, picture)
 	if err != nil {
 		return 0, err
 	}
-	id, err := x.freeSpeakerNumber(before)
-	if err != nil {
-		return 0, err
-	}
-	face, pic, err := picture(path.Base(speakerPictureFile(id)))
-	if err != nil {
-		return 0, err
-	}
-	rec := mod.NewSpeaker(id, name, face)
-	rec.Bind(key, int32(unitID))
-	own, err := mod.ParseSpeakers(m.id, mod.SpeakersFile, before)
-	if err != nil {
-		return 0, s.inspector.libraryRefusal(err)
-	}
-	own.Speakers = append(own.Speakers, rec)
-	src, err := writeHeld(mod.SpeakersFile, before, mod.Data{Speakers: own})
-	if err != nil {
-		return 0, s.inspector.libraryRefusal(err)
-	}
-	if _, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, src, speakerDraftFiles(s.workspace, rec.Picture, pic)); err != nil {
-		return 0, s.inspector.libraryRefusal(err)
-	}
+	im.own = true
 	write := func(w *editorWorkspaceState) error {
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		if rec.Picture == "" {
-			w.Project.Files[mod.SpeakersFile] = src
-			return nil
-		}
-		_, _, err := s.importModFiles(w, pageImport{files: []modDraftFile{{rec.Picture, pic}}, own: true, edit: func(w *editorWorkspaceState, _ []string) error {
-			w.Project.Files[mod.SpeakersFile] = src
-			return nil
-		}}, false, nil)
+		_, _, err := s.importModFiles(w, im, false, nil)
 		return err
 	}
 	if !renumber {
