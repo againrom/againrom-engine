@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.176.0
+
 ### For players
 
 - [ROM1] A hero who keeps an original save's equipment now keeps a shield beside a Flame Thrower, as in the original; before, the shield was taken off, unlike a hero equipped in town.
