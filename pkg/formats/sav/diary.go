@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"encoding/binary"
 	"fmt"
 )
@@ -203,21 +204,21 @@ func (f *File) SetDiary(rec *Record, d Diary) error {
 	if err != nil {
 		return err
 	}
-	w := &walker{b: f.Body, p: rec.Off, prof: f.profile()}
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: rec.Off}, prof: f.profile()}
 	n1, err := w.count()
 	if err != nil || n1 != d.Length {
 		return fmt.Errorf("sav: diary at %d: cannot relocate its own dword array", rec.Off)
 	}
-	journalOff := w.p
+	journalOff := w.Off
 	if journalOff+len(dwords) > len(f.Body) {
 		return fmt.Errorf("sav: diary at %d: dword array overruns the file", rec.Off)
 	}
-	w.p += len(dwords)
+	w.Off += len(dwords)
 	n2, err := w.count()
 	if err != nil || n2 != d.Length {
 		return fmt.Errorf("sav: diary at %d: cannot relocate its own word array", rec.Off)
 	}
-	wordsOff := w.p
+	wordsOff := w.Off
 	if wordsOff+len(words) > len(f.Body) {
 		return fmt.Errorf("sav: diary at %d: word array overruns the file", rec.Off)
 	}

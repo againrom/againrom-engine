@@ -143,21 +143,22 @@ func (f *File) SetPlayerListField(v uint32) error {
 // and children.
 // ---------------------------------------------------------------------------
 
-// editCampaign parses TailRest as a campaign record, lets edit mutate the
-// detached value, and writes the result back only if edit succeeds.
+// editCampaign lets edit mutate a detached copy of the parsed campaign record
+// and writes the result back only if edit succeeds.
 // serializeCityCampaign never reorders or resizes a field edit did not touch
 // (city_campaign.go), so a scalar edit changes only its own fixed-width
-// dword and a collection edit reflows only what follows it. It also refreshes
-// the cached CampaignProjection (f.campaign/f.campaignErr) exactly as
-// splitTail does on Open, so File.Campaign() reflects an edit at once.
+// dword and a collection edit reflows only what follows it. It then reads the
+// new TailRest through readTail, as splitTail does on Open, so
+// File.Campaign() reflects an edit at once.
 func (f *File) editCampaign(edit func(*cityCampaign) error) error {
 	if len(f.TailRest) == 0 {
 		return fmt.Errorf("sav: file has no campaign record")
 	}
-	cc, err := parseCityCampaign(f.TailRest)
+	shared, err := f.campaignTail()
 	if err != nil {
 		return fmt.Errorf("sav: campaign record: %w", err)
 	}
+	cc := cloneCityCampaign(shared)
 	if err := edit(cc); err != nil {
 		return err
 	}
@@ -166,11 +167,7 @@ func (f *File) editCampaign(edit func(*cityCampaign) error) error {
 		return err
 	}
 	f.TailRest = out
-	if projection, err := parseCampaignProjection(out); err != nil {
-		f.campaign, f.campaignErr = nil, err
-	} else {
-		f.campaign, f.campaignErr = &projection, nil
-	}
+	f.readTail()
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
@@ -510,12 +511,12 @@ func (w *cityArchiveWriter) record(obj *cityObject) (*Record, error) {
 // cityReadReferences reads n archive references from b, as one reference
 // stream, and answers their typed objects with every object by archive index.
 func cityReadReferences(b []byte, n int, what string) ([]*cityObject, map[uint16]*cityObject, error) {
-	w := &walker{b: b, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: FirstGame}
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: FirstGame}
 	roots, err := w.completeRoots(what, uint32(n), "Token", false)
 	if err != nil {
 		return nil, nil, err
 	}
-	if w.p != len(b) {
+	if w.Off != len(b) {
 		return nil, nil, fmt.Errorf("sav: trailing %s fields", what)
 	}
 	index := make(map[*Record]uint16, len(w.objects))

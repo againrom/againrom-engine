@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"bytes"
 	"encoding/binary"
 	"strings"
@@ -9,7 +10,7 @@ import (
 
 func readArchive1115(t *testing.T, b []byte, n int, retain bool) []*Record {
 	t.Helper()
-	w := &walker{b: b, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: retain}
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: retain}
 	var roots []*Record
 	for i := 0; i < n; i++ {
 		r, err := w.object(0)
@@ -18,8 +19,8 @@ func readArchive1115(t *testing.T, b []byte, n int, retain bool) []*Record {
 		}
 		roots = append(roots, r)
 	}
-	if w.p != len(b) {
-		t.Fatalf("reader stopped at %d of %d", w.p, len(b))
+	if w.Off != len(b) {
+		t.Fatalf("reader stopped at %d of %d", w.Off, len(b))
 	}
 	return roots
 }
@@ -102,12 +103,12 @@ func TestArchive1115PlayerGroupsBooksAndInlineDiary(t *testing.T) {
 	if err := f.readHead(); err != nil {
 		t.Fatal(err)
 	}
-	w := &walker{b: f.Body, p: f.Head.End, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
 	p, err := w.object(0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected := append([]byte(nil), f.Body[f.Head.End:w.p]...)
+	expected := append([]byte(nil), f.Body[f.Head.End:w.Off]...)
 	roots := detachArchiveRecords([]*Record{p})
 	clear(f.Body)
 	got, err := serializeArchiveReferences(roots)

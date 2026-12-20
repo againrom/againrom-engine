@@ -79,6 +79,9 @@ type File struct {
 	// Campaign so they cannot mutate the File through the projection.
 	campaign    *CampaignProjection
 	campaignErr error
+	// tail is the one parse of a first-game TailRest that campaign names;
+	// readTail sets both, and every reader of the record reads it.
+	tail *cityCampaign
 
 	// secondTail is a second-game file's campaign tail after the store.
 	secondTail    *SecondTail
@@ -172,6 +175,7 @@ func Open(b []byte) (*File, error) {
 // must still open after it: refusing one here would trade a section that file
 // does not have for the whole of the file that it does.
 func (f *File) splitTail(tail []byte) {
+	f.tail = nil
 	n, err := reg.Size(tail)
 	if err != nil {
 		f.Store, f.TailRest = nil, append([]byte(nil), tail...)
@@ -185,17 +189,8 @@ func (f *File) splitTail(tail []byte) {
 	f.Store = append([]byte(nil), tail[:n]...)
 	f.TailRest = append([]byte(nil), tail[n:]...)
 	f.store = parsed
-	if f.SecondGame() {
-		f.secondTail, f.secondTailErr = parseSecondTail(f.TailRest)
-		return
-	}
-	if len(f.TailRest) != 0 {
-		campaign, err := parseCampaignProjection(f.TailRest)
-		if err != nil {
-			f.campaignErr = err
-		} else {
-			f.campaign = &campaign
-		}
+	if len(f.TailRest) != 0 || f.profile().scenarioTail {
+		f.readTail()
 	}
 }
 

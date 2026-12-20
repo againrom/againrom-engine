@@ -1,6 +1,9 @@
 package sav
 
-import "testing"
+import (
+	"againrom/pkg/formats/bytecursor"
+	"testing"
+)
 
 func deadWeaponSentinelRecord(t *testing.T) *Record {
 	t.Helper()
@@ -15,10 +18,10 @@ func deadWeaponSentinelRecord(t *testing.T) *Record {
 		b = append(b, v)
 	}
 	b = append(b, 0, 0)
-	w := &walker{b: b, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
+	w := &walker{Cursor: bytecursor.Cursor{B: b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}}
 	r, err := w.object(0)
-	if err != nil || w.p != len(b) {
-		t.Fatalf("sentinel weapon: %v end=%d/%d", err, w.p, len(b))
+	if err != nil || w.Off != len(b) {
+		t.Fatalf("sentinel weapon: %v end=%d/%d", err, w.Off, len(b))
 	}
 	return r
 }

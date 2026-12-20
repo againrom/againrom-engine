@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"fmt"
 	"sort"
 )
@@ -28,7 +29,7 @@ func (f *File) SpellEffectArchiveLocation() (SpellEffectArchiveLocation, bool, e
 	if f == nil || f.Head.End < 0 || f.Head.End > len(f.Body) {
 		return SpellEffectArchiveLocation{}, false, fmt.Errorf("sav: invalid SpellEffect archive prefix")
 	}
-	w := &walker{b: f.Body, p: f.Head.End, next: 1, prof: f.profile(),
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(),
 		classes: map[uint16]string{}, objects: map[uint16]*Record{}}
 	if _, err := w.playerRecords(f.Head.PlayerCount); err != nil {
 		return SpellEffectArchiveLocation{}, false, err
@@ -36,18 +37,18 @@ func (f *File) SpellEffectArchiveLocation() (SpellEffectArchiveLocation, bool, e
 	if _, err := w.groundCountedList("dead actors", "Unit"); err != nil {
 		return SpellEffectArchiveLocation{}, false, err
 	}
-	if w.p >= len(w.b) {
+	worldFlag, err := w.U8("world selector")
+	if err != nil {
 		return SpellEffectArchiveLocation{}, false, fmt.Errorf("sav: missing world selector")
 	}
-	present := w.b[w.p] != 0
-	w.p++
+	present := worldFlag != 0
 	if !present {
 		return SpellEffectArchiveLocation{}, false, nil
 	}
 	if _, err := w.groundCountedList("Buildings", "Building"); err != nil {
 		return SpellEffectArchiveLocation{}, true, err
 	}
-	loc := SpellEffectArchiveLocation{Off: w.p, NextIndex: int(w.next), Classes: w.classes}
+	loc := SpellEffectArchiveLocation{Off: w.Off, NextIndex: int(w.next), Classes: w.classes}
 	for id, r := range w.objects {
 		loc.Objects = append(loc.Objects, SpellEffectPriorObject{Index: id, Off: r.Off, Class: r.Class})
 	}

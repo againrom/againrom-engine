@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"errors"
 	"reflect"
 	"testing"
@@ -119,7 +120,7 @@ func TestSavedSpellbook1096RefusesMalformedMembership(t *testing.T) {
 		})
 	}
 	for _, payload := range [][]byte{{2}, {1}, {1, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff}} {
-		w := &walker{b: payload}
+		w := &walker{Cursor: bytecursor.Cursor{B: payload}}
 		err := w.step(step{op: stpFlagged, name: "HasSpellbook", sub: programmes["Spellbook"]}, newRecord("Human", 0, 1), 0)
 		if !errors.Is(err, ErrSpellbook) {
 			t.Fatalf("malformed bytes %x: %v", payload, err)

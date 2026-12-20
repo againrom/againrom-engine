@@ -42,7 +42,7 @@ var allow = map[string][]string{
 	"pkg/formats/reg":    {"pkg/namefold"},
 	"pkg/formats/alm":    {"pkg/scriptprofile", "pkg/rowtable", "pkg/formats/textinput"},
 	"pkg/formats/spr256": {"pkg/formats/pal"},
-	"pkg/formats/spr16":  {"pkg/formats/pal"},
+	"pkg/formats/spr16":  {"pkg/formats/bytecursor", "pkg/formats/pal"},
 	// The byte-cursor leaf is the one bounded little-endian reader; the SAV
 	// and databin decoders share it and keep their own error texts.
 	"pkg/formats/bytecursor": {},

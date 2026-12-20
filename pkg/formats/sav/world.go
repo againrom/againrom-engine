@@ -76,33 +76,33 @@ type WorldHalf struct {
 // worldHalf reads the terrain and session at the envelope's current cursor.
 // Counts carry their actual payload starts: WriteCount may use two or six bytes.
 func (w *walker) worldHalf() (*WorldHalf, error) {
-	out := &WorldHalf{BlocksOff: w.p}
+	out := &WorldHalf{BlocksOff: w.Off}
 	n, err := w.count()
 	if err != nil {
 		return nil, err
 	}
-	out.BlocksDataOff = w.p
+	out.BlocksDataOff = w.Off
 	if err := w.skip("terrain blocks", n*4); err != nil {
 		return nil, err
 	}
 	out.Blocks = make([]BlockRecord, n)
 	for i := range out.Blocks {
-		v := u32(w.b, out.BlocksDataOff+4*i)
+		v := u32(w.B, out.BlocksDataOff+4*i)
 		out.Blocks[i] = BlockRecord{Cell: uint16(v >> 16), Dyn: uint8(v >> 8), Static: uint8(v)}
 	}
-	out.CellRecOff = w.p
+	out.CellRecOff = w.Off
 	out.CellRecCount, err = w.count()
 	if err != nil {
 		return nil, err
 	}
-	out.CellRecDataOff = w.p
+	out.CellRecDataOff = w.Off
 	if err := w.skip("terrain cells", out.CellRecCount*w.profile().cellLen); err != nil {
 		return nil, err
 	}
 	if err := w.skip("terrain identity", 4); err != nil {
 		return nil, err
 	}
-	out.SessionOff = w.p
+	out.SessionOff = w.Off
 	if err := w.skip("session", w.profile().sessionLen); err != nil {
 		return nil, err
 	}

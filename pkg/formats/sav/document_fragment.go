@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"bytes"
 	"encoding/json"
@@ -195,12 +196,12 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 	if err := w.reference(&cityObject{class: class, unit: &u}); err != nil {
 		return DocumentRecordData{}, err
 	}
-	reader := walker{b: w.b, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
+	reader := walker{Cursor: bytecursor.Cursor{B: w.b}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true}
 	r, err := reader.object(0)
 	if err != nil {
 		return DocumentRecordData{}, err
 	}
-	if reader.p != len(w.b) {
+	if reader.Off != len(w.b) {
 		return DocumentRecordData{}, fmt.Errorf("sav: standalone actor has unread bytes")
 	}
 	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}

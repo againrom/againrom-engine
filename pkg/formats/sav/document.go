@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"fmt"
 )
@@ -34,31 +35,31 @@ func (f *File) exactDocument() (*document, bool, error) {
 	if f == nil {
 		return nil, false, fmt.Errorf("sav: document requires a save")
 	}
-	w := &walker{b: f.Body, p: f.Head.End, next: 1, prof: f.profile(),
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, prof: f.profile(),
 		classes: map[uint16]string{}, objects: map[uint16]*Record{}}
 	players, err := w.playerRecords(f.Head.PlayerCount)
 	if err != nil {
 		return nil, false, err
 	}
-	deadRoots := DocumentDeadRootLocation{CountOff: w.p}
+	deadRoots := DocumentDeadRootLocation{CountOff: w.Off}
 	dead, err := w.groundCountedList("dead actors", "Unit", &deadRoots.RefOffs)
 	if err != nil {
 		return nil, false, err
 	}
-	if w.p >= len(w.b) {
-		return nil, false, fmt.Errorf("sav: missing world selector at %d", w.p)
+	worldFlag, err := w.U8("world selector")
+	if err != nil {
+		return nil, false, fmt.Errorf("sav: missing world selector at %d", w.Off)
 	}
-	present := w.b[w.p] != 0
-	w.p++
+	present := worldFlag != 0
 	doc := &document{players: players, dead: dead, deadRoots: deadRoots, priorItems: make(map[*Record]bool)}
 	if present {
 		var err error
-		buildingsOff := w.p
+		buildingsOff := w.Off
 		doc.buildings, err = w.groundCountedList("Buildings", "Building")
 		if err != nil {
 			return nil, true, err
 		}
-		buildingsEnd := w.p
+		buildingsEnd := w.Off
 		doc.effects, err = w.groundCountedList("SpellEffects", savedclass.SpellEffectName)
 		if err != nil {
 			return nil, true, err
@@ -93,16 +94,16 @@ func (f *File) exactDocument() (*document, bool, error) {
 			return nil, present, err
 		}
 	}
-	doc.trailerOff = w.p
+	doc.trailerOff = w.Off
 	trailer, err := w.readTrailerBody()
 	if err != nil {
 		return nil, present, err
 	}
 	doc.trailer = trailer
-	doc.end = w.p
+	doc.end = w.Off
 	// The codec aligns an odd logical endpoint by one unconstrained byte.
-	if len(w.b) != w.p+(w.p&1) {
-		return nil, present, fmt.Errorf("sav: document ends at %d, decoded size %d", w.p, len(w.b))
+	if len(w.B) != w.Off+(w.Off&1) {
+		return nil, present, fmt.Errorf("sav: document ends at %d, decoded size %d", w.Off, len(w.B))
 	}
 	if err := w.applyFileRows(f, true); err != nil {
 		return nil, present, err

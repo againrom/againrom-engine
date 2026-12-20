@@ -37,7 +37,7 @@ func (f *File) ActorPools(current ...uint16) ([]ActorPools, error) {
 // playerRecords advances the shared archive counter through the exact bounded
 // list. GroundSacks uses the same traversal before reaching the later lists.
 func (w *walker) playerRecords(n uint32) ([]*Record, error) {
-	if w.p < 0 || w.p > len(w.b) || n > maxListElements || uint64(n) > uint64((len(w.b)-w.p)/2) {
+	if w.Off < 0 || w.Remaining() < 0 || n > maxListElements || uint64(n) > uint64(w.Remaining()/2) {
 		return nil, fmt.Errorf("sav: Players count %d exceeds bounded remaining data", n)
 	}
 	out := make([]*Record, 0, int(n))

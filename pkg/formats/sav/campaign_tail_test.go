@@ -10,6 +10,17 @@ import (
 	"againrom/pkg/formats/reg"
 )
 
+// parseCampaignProjection is the projection readTail builds over one parse
+// of b as a first-game TailRest.
+func parseCampaignProjection(b []byte) (CampaignProjection, error) {
+	f := &File{TailRest: b}
+	f.readTail()
+	if f.campaignErr != nil {
+		return CampaignProjection{}, f.campaignErr
+	}
+	return *f.campaign, nil
+}
+
 func campaignDWords(values ...uint32) []byte {
 	var out []byte
 	for _, value := range values {

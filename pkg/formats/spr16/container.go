@@ -3,6 +3,8 @@ package spr16
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/formats/bytecursor"
 )
 
 // Layout constants for the shared .16a/.16 container (little-endian). See the
@@ -54,28 +56,27 @@ func records(data []byte, start int) ([]record, error) {
 		return nil, fmt.Errorf("spr16: frame count %d exceeds the %d cap", count, maxFrameCount)
 	}
 
-	trailerStart := len(data) - trailerSize
 	recs := make([]record, 0, count)
-	pos := start
+	c := bytecursor.Cursor{B: data[:len(data)-trailerSize], Off: start}
 	for i := 0; i < count; i++ {
-		if pos+frameHeaderSize > trailerStart {
+		header, err := c.Take(frameHeaderSize, "frame header")
+		if err != nil {
 			return nil, fmt.Errorf("spr16: frame %d header does not fit before the trailer", i)
 		}
-		width := binary.LittleEndian.Uint32(data[pos : pos+4])
-		height := binary.LittleEndian.Uint32(data[pos+4 : pos+8])
-		dataSize := binary.LittleEndian.Uint32(data[pos+8 : pos+12])
+		width := binary.LittleEndian.Uint32(header)
+		height := binary.LittleEndian.Uint32(header[4:])
+		dataSize := binary.LittleEndian.Uint32(header[8:])
 		if width > maxDimension || height > maxDimension {
 			return nil, fmt.Errorf("spr16: frame %d is %dx%d, over the %d dimension cap", i, width, height, maxDimension)
 		}
 		if dataSize > maxDataSize {
 			return nil, fmt.Errorf("spr16: frame %d block of %d bytes exceeds the %d-byte cap", i, dataSize, maxDataSize)
 		}
-		blockStart := pos + frameHeaderSize
-		if blockStart+int(dataSize) > trailerStart {
+		block, err := c.Take(int(dataSize), "frame block")
+		if err != nil {
 			return nil, fmt.Errorf("spr16: frame %d block (%d bytes) does not fit before the trailer", i, dataSize)
 		}
-		recs = append(recs, record{width: width, height: height, block: data[blockStart : blockStart+int(dataSize)]})
-		pos = blockStart + int(dataSize)
+		recs = append(recs, record{width: width, height: height, block: block})
 	}
 	return recs, nil
 }

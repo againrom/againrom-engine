@@ -125,13 +125,13 @@ func (w *walker) groundCountedList(name, class string, refOffsets ...*[]int) ([]
 }
 
 func (w *walker) groundList(name string, n uint32, class string, refOffsets ...*[]int) ([]*Record, error) {
-	if n > maxListElements || uint64(n) > uint64((len(w.b)-w.p)/2) {
+	if n > maxListElements || uint64(n) > uint64(w.Remaining()/2) {
 		return nil, fmt.Errorf("sav: %s count %d exceeds bounded remaining data", name, n)
 	}
 	out := make([]*Record, 0, int(n))
 	for i := uint32(0); i < n; i++ {
 		for _, offsets := range refOffsets {
-			*offsets = append(*offsets, w.p)
+			*offsets = append(*offsets, w.Off)
 		}
 		record, err := w.object(0)
 		if err != nil {

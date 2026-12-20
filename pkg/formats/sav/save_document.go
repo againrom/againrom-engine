@@ -63,10 +63,10 @@ func parseSaveDocument(b []byte) (*saveDocument, error) {
 		}
 	}
 	if prof.scenarioTail {
-		d.second, err = parseSecondTail(f.TailRest)
+		d.second, err = f.scenarioTail()
 		d.campaign = &cityCampaign{}
 	} else {
-		d.campaign, err = parseCityCampaign(f.TailRest)
+		d.campaign, err = f.campaignTail()
 	}
 	if err != nil {
 		return nil, err

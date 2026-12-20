@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"bytes"
 	"encoding/binary"
@@ -258,7 +259,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err := f.readHead(); err != nil {
 		return nil, err
 	}
-	w := &walker{b: body, p: f.Head.End, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: prof}
+	w := &walker{Cursor: bytecursor.Cursor{B: body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, retainGraph: true, prof: prof}
 	d := &archiveDocument{head: f.Head, prof: prof}
 	var err error
 	d.players, err = w.completeRoots("Players", f.Head.PlayerCount, "Player", true)
@@ -269,11 +270,11 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err != nil {
 		return nil, err
 	}
-	if w.p >= len(body) {
+	worldFlag, err := w.U8("world selector")
+	if err != nil {
 		return nil, fmt.Errorf("sav: archive lacks world selector")
 	}
-	present := body[w.p] != 0
-	w.p++
+	present := worldFlag != 0
 	if present {
 		world := &archiveWorld{}
 		d.world = world
@@ -329,8 +330,8 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err != nil {
 		return nil, err
 	}
-	if len(body) != w.p+(w.p&1) {
-		return nil, fmt.Errorf("sav: archive ends at %d, decoded size %d", w.p, len(body))
+	if len(body) != w.Off+(w.Off&1) {
+		return nil, fmt.Errorf("sav: archive ends at %d, decoded size %d", w.Off, len(body))
 	}
 	// Source coordinates are deliberately absent from the detached document.
 	d.head.MapNameOff, d.head.MissionOff, d.head.DifficultyOff, d.head.End = 0, 0, 0, 0
@@ -341,7 +342,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 // Unlike playerRecords, this preserves every Player reference slot, including
 // nulls and repeated objects. All five roots share one archive state.
 func (w *walker) completeRoots(name string, n uint32, class string, nullable bool) ([]*Record, error) {
-	if n > maxListElements || uint64(n) > uint64((len(w.b)-w.p)/2) {
+	if n > maxListElements || uint64(n) > uint64(w.Remaining()/2) {
 		return nil, fmt.Errorf("sav: %s count %d exceeds bounded remaining data", name, n)
 	}
 	out := make([]*Record, int(n))

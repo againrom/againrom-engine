@@ -104,9 +104,12 @@ func BuiltPlayerPreference(tail []byte) [PlayerPreferenceLen]byte {
 }
 
 // FirstGame is the first game's profile, the one every engine document uses.
-var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgramme,
-	cellLen: cellRecLen, cellTail: true, cellTriggerAt: 0x2c, sessionLen: sessionLen, session: firstSessionLayout, maxSpellID: bookIDCeiling,
-	shortcutBytes: 16, playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
+// Both profiles name every field, so each flag is a value read of its row.
+var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: groupProgramme,
+	cellLen: cellRecLen, sessionLen: sessionLen, cellTail: true, cellTriggerAt: 0x2c, cellFootprintAt: 0, cellEmbeddedKeyAt: 0,
+	leafState: false, session: firstSessionLayout, extraList: false, maxSpellID: bookIDCeiling, mainSkill: false, packedActorState: false,
+	shortcutBytes: 16, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, form: nil,
+	playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
 
 // SecondGame is the second game's `Bsg&` profile. Its Token head stores the
 // +0x0c word as u16 (38 bytes, R2-ENGINE-209); Unit carries a 184-byte sixth
@@ -117,9 +120,10 @@ var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgr
 // R2-ENGINE-2372) and Building has no Tavern (R2-ENGINE-1820). Humanoid's raw
 // 24 holds the main skill and the five school experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
-	cellLen: secondCellLen, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
-	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, form: secondForm,
-	creatureSpells: secondCreatureSpells}
+	cellLen: secondCellLen, sessionLen: secondSessionLen, cellTail: false, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a,
+	leafState: true, session: secondSessionLayout, extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true,
+	shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, form: secondForm,
+	playerFormation: "", creatureSpells: secondCreatureSpells}
 
 // secondForm is the second game's records written from an engine document:
 // the trailer's two words are 0xBADFACE1 (R2-SESSION-018); Player's 2,560

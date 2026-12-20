@@ -137,7 +137,7 @@ func (f *File) CityProvenance() (*CityProvenance, error) {
 	if len(f.TailRest) == 0 {
 		return nil, fmt.Errorf("sav: city save has no campaign record")
 	}
-	campaign, err := parseCityCampaign(f.TailRest)
+	campaign, err := f.campaignTail()
 	if err != nil {
 		return nil, err
 	}

@@ -542,8 +542,7 @@ const maxListElements = 1 << 16
 // walker holds the archive state one walk needs: the position, the shared
 // index counter, and what each index named.
 type walker struct {
-	b       []byte
-	p       int
+	bytecursor.Cursor
 	next    uint16
 	classes map[uint16]string
 	objects map[uint16]*Record
@@ -563,7 +562,7 @@ func (f *File) Walk() (*Record, error) {
 	if f.Head.End < 0 || f.Head.End > len(f.Body) {
 		return nil, fmt.Errorf("sav: Player list offset is outside the document")
 	}
-	w := &walker{b: f.Body, p: f.Head.End, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, prof: f.profile()}
+	w := &walker{Cursor: bytecursor.Cursor{B: f.Body, Off: f.Head.End}, next: 1, classes: map[uint16]string{}, objects: map[uint16]*Record{}, prof: f.profile()}
 	if f.Head.PlayerCount > maxListElements {
 		return nil, fmt.Errorf("sav: Player count exceeds bound")
 	}
@@ -587,7 +586,7 @@ func (f *File) Walk() (*Record, error) {
 // arms that carry data, the object's own record.
 func (w *walker) object(depth int) (*Record, error) {
 	if depth > maxWalkDepth {
-		return nil, fmt.Errorf("sav: object nesting past %d at %d", maxWalkDepth, w.p)
+		return nil, fmt.Errorf("sav: object nesting past %d at %d", maxWalkDepth, w.Off)
 	}
 	tag, err := w.u16()
 	if err != nil {
@@ -606,7 +605,7 @@ func (w *walker) object(depth int) (*Record, error) {
 		name, ok := w.classes[tag&^instanceTagBit]
 		if !ok {
 			return nil, fmt.Errorf("sav: tag %#04x at %d names class index %d, which the "+
-				"stream has not introduced", tag, w.p-2, tag&^instanceTagBit)
+				"stream has not introduced", tag, w.Off-2, tag&^instanceTagBit)
 		}
 		return w.body(name, depth)
 	default:
@@ -616,7 +615,7 @@ func (w *walker) object(depth int) (*Record, error) {
 		rec, ok := w.objects[tag]
 		if !ok {
 			return nil, fmt.Errorf("sav: back-reference to object %d at %d, which the walk "+
-				"has not read", tag, w.p-2)
+				"has not read", tag, w.Off-2)
 		}
 		return rec, nil
 	}
@@ -625,22 +624,23 @@ func (w *walker) object(depth int) (*Record, error) {
 // classRecord reads a class introduction — the schema, the name length and the
 // name — and takes the next index for it.
 func (w *walker) classRecord() (string, error) {
-	if w.p+4 > len(w.b) {
-		return "", fmt.Errorf("sav: class introduction at %d overruns the stream", w.p)
+	if w.Remaining() < 4 {
+		return "", fmt.Errorf("sav: class introduction at %d overruns the stream", w.Off)
 	}
-	if u16(w.b, w.p) != 1 {
-		return "", fmt.Errorf("sav: class schema %d at %d is unsupported", u16(w.b, w.p), w.p)
+	head := w.Cursor
+	if schema, _ := head.U16(""); schema != 1 {
+		return "", fmt.Errorf("sav: class schema %d at %d is unsupported", schema, w.Off)
 	}
-	w.p += 2
-	n := int(u16(w.b, w.p))
-	w.p += 2
-	if n == 0 || n > maxClassName || w.p+n > len(w.b) {
-		return "", fmt.Errorf("sav: class name of %d bytes at %d is not one", n, w.p)
+	length, _ := head.U16("")
+	w.Cursor = head
+	n := int(length)
+	if n == 0 || n > maxClassName || n > w.Remaining() {
+		return "", fmt.Errorf("sav: class name of %d bytes at %d is not one", n, w.Off)
 	}
-	name := string(w.b[w.p : w.p+n])
-	w.p += n
+	text, _ := w.Take(n, "")
+	name := string(text)
 	if w.next == 0 || w.next&instanceTagBit != 0 {
-		return "", fmt.Errorf("sav: archive class index space exhausted at %d", w.p)
+		return "", fmt.Errorf("sav: archive class index space exhausted at %d", w.Off)
 	}
 	w.classes[w.next] = name
 	w.next++
@@ -659,16 +659,16 @@ func (w *walker) body(class string, depth int) (*Record, error) {
 			"cannot step over its record", class)
 	}
 	if w.next == 0 || w.next&instanceTagBit != 0 {
-		return nil, fmt.Errorf("sav: archive object index space exhausted at %d", w.p)
+		return nil, fmt.Errorf("sav: archive object index space exhausted at %d", w.Off)
 	}
-	rec := newRecord(class, w.p, w.next)
+	rec := newRecord(class, w.Off, w.next)
 	rec.prof = w.prof
 	w.objects[w.next] = rec
 	w.next++
 	if err := w.programme(prog, rec, depth); err != nil {
 		return rec, fmt.Errorf("%s at %d: %w", class, rec.Off, err)
 	}
-	rec.End = w.p
+	rec.End = w.Off
 	return rec, nil
 }
 
@@ -686,13 +686,13 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 	switch s.op {
 	case stpRun:
 		if s.name == "UnitBlocks" {
-			rec.UnitBlocksOff = w.p
+			rec.UnitBlocksOff = w.Off
 		} else if s.name == "UnitControl" {
-			rec.UnitControlOff = w.p
+			rec.UnitControlOff = w.Off
 		} else if s.name == "UnitState" {
-			rec.UnitStateOff = w.p
+			rec.UnitStateOff = w.Off
 		} else if s.name == "HumanoidXP" {
-			rec.HumanoidXPOff = w.p
+			rec.HumanoidXPOff = w.Off
 		}
 		return w.run(s.members, rec)
 	case stpClass:
@@ -710,12 +710,12 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		// object, so w.next must not move and w.objects must not gain an
 		// entry: a later back-reference names the objects the archive
 		// numbered, and inserting one here would shift every one of them.
-		sub := newRecord(s.class, w.p, 0)
+		sub := newRecord(s.class, w.Off, 0)
 		sub.prof = w.prof
 		if err := w.programme(prog, sub, depth); err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
-		sub.End = w.p
+		sub.End = w.Off
 		rec.Refs[s.name] = append(rec.Refs[s.name], sub)
 		rec.Counts[s.name]++
 		return nil
@@ -756,14 +756,14 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		return nil
 	case stpU16List:
 		if s.name == "U15C" {
-			rec.UnitRoutesOff = w.p
+			rec.UnitRoutesOff = w.Off
 		}
 		n, err := w.count()
 		if err != nil {
 			return err
 		}
 		rec.Counts[s.name] += n
-		start := w.p
+		start := w.Off
 		if err := w.skip(s.name, 2*n); err != nil {
 			return err
 		}
@@ -773,7 +773,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		// through the same non-retaining walker ActorGraph uses, the same
 		// way U158_90's Patrol already does.
 		if rec.Class == "Group" || s.name == "U158_90" || s.name == "U15C" || s.name == "U178" || w.retainGraph {
-			rec.Raw[s.name] = append([]byte(nil), w.b[start:w.p]...)
+			rec.Raw[s.name] = append([]byte(nil), w.B[start:w.Off]...)
 		}
 		return nil
 	case stpDWordArray:
@@ -796,21 +796,20 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 			return err
 		}
 		rec.Counts[s.name] += n
-		start := w.p
+		start := w.Off
 		if err := w.skip(s.name, s.n*n); err != nil {
 			return err
 		}
-		rec.Raw[s.name] = append([]byte(nil), w.b[start:w.p]...)
+		rec.Raw[s.name] = append([]byte(nil), w.B[start:w.Off]...)
 		return nil
 	case stpFlagged:
-		if w.p >= len(w.b) {
+		flag, err := w.U8(s.name)
+		if err != nil {
 			if s.name == "HasSpellbook" {
 				return fmt.Errorf("%w: missing presence flag", ErrSpellbook)
 			}
 			return fmt.Errorf("%s has no presence flag", s.name)
 		}
-		flag := w.b[w.p]
-		w.p++
 		rec.Value[s.name] = uint32(flag)
 		if flag == 0 {
 			return nil
@@ -840,7 +839,7 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		// (ITEM-SAVE-014), so they are two dwords in the file whether or not
 		// the list was empty. The tail's own start is recorded once, here,
 		// while the walk already knows it.
-		rec.ContainerTailOff[s.name] = w.p
+		rec.ContainerTailOff[s.name] = w.Off
 		for _, suffix := range []string{"1C", "20"} {
 			v, err := w.u32()
 			if err != nil {
@@ -891,12 +890,12 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 		}
 		rec.Counts[s.name] += int(n)
 		for i := uint32(0); i < n; i++ {
-			group := newRecord("Group", w.p, 0)
+			group := newRecord("Group", w.Off, 0)
 			group.prof = w.prof
 			if err := w.programme(w.groupSteps(), group, depth); err != nil {
 				return fmt.Errorf("group %d: %w", i, err)
 			}
-			group.End = w.p
+			group.End = w.Off
 			rec.Groups = append(rec.Groups, group)
 			rec.Refs["Actors"] = append(rec.Refs["Actors"], group.Refs["Actors"]...)
 			rec.Counts["Actors"] += group.Counts["Actors"]
@@ -911,10 +910,10 @@ func (w *walker) step(s step, rec *Record, depth int) error {
 // record filed for it would be a record with no class.
 func (w *walker) ref(name string, rec *Record, depth int) error {
 	if rec.Class == "Group" && name == "Actors" {
-		rec.GroupActorRefOffs = append(rec.GroupActorRefOffs, w.p)
+		rec.GroupActorRefOffs = append(rec.GroupActorRefOffs, w.Off)
 	}
 	if (rec.Class == "Human" || rec.Class == "Humanoid") && name == "Diary" {
-		rec.DiaryRefOff = w.p
+		rec.DiaryRefOff = w.Off
 	}
 	obj, err := w.object(depth + 1)
 	if err != nil {
@@ -932,12 +931,12 @@ func (w *walker) ref(name string, rec *Record, depth int) error {
 }
 
 func (w *walker) retainArray(rec *Record, name string, size int) error {
-	start := w.p
+	start := w.Off
 	if err := w.skip(name, size); err != nil {
 		return err
 	}
 	if w.retainGraph || rec.Class == "Diary" {
-		rec.Raw[name] = append([]byte(nil), w.b[start:w.p]...)
+		rec.Raw[name] = append([]byte(nil), w.B[start:w.Off]...)
 	}
 	return nil
 }
@@ -946,40 +945,43 @@ func (w *walker) retainArray(rec *Record, name string, size int) error {
 func (w *walker) run(members []Member, rec *Record) error {
 	for _, m := range members {
 		if m.Kind == KindCString {
-			if w.p >= len(w.b) {
+			text := w.Cursor
+			length, err := text.U8(m.Name)
+			if err != nil {
 				return fmt.Errorf("%s has no length byte", m.Name)
 			}
-			n := int(w.b[w.p])
+			n := int(length)
 			if n == 0xff {
 				return fmt.Errorf("%s: extended or Unicode CString is unsupported", m.Name)
 			}
-			if w.p+1+n > len(w.b) {
+			b, err := text.Take(n, m.Name)
+			if err != nil {
 				return fmt.Errorf("%s of %d bytes overruns the stream", m.Name, n)
 			}
-			rec.Text[m.Name] = string(w.b[w.p+1 : w.p+1+n])
-			w.p += 1 + n
+			rec.Text[m.Name] = string(b)
+			w.Cursor = text
 			continue
 		}
 		width, ok := m.Kind.width(m.Len)
 		if !ok || width <= 0 {
 			return fmt.Errorf("%s has no width", m.Name)
 		}
-		if w.p+width > len(w.b) {
+		b, err := w.Take(width, m.Name)
+		if err != nil {
 			return fmt.Errorf("%s overruns the stream", m.Name)
 		}
 		switch m.Kind {
 		case KindU8:
-			rec.Value[m.Name] = uint32(w.b[w.p])
+			rec.Value[m.Name] = uint32(b[0])
 		case KindU16, KindU16Saturated:
-			rec.Value[m.Name] = uint32(u16(w.b, w.p))
+			rec.Value[m.Name] = uint32(u16(b, 0))
 		case KindU32, KindIdentity, KindReference:
-			rec.Value[m.Name] = u32(w.b, w.p)
+			rec.Value[m.Name] = u32(b, 0)
 		case KindU32Obfuscated:
-			rec.Value[m.Name] = u32(w.b, w.p) ^ obfuscator
+			rec.Value[m.Name] = u32(b, 0) ^ obfuscator
 		case KindRaw:
-			rec.Raw[m.Name] = w.b[w.p : w.p+width]
+			rec.Raw[m.Name] = b
 		}
-		w.p += width
 	}
 	return nil
 }
@@ -999,13 +1001,9 @@ func (w *walker) count() (int, error) {
 		return 0, err
 	}
 	if big > maxListElements {
-		return 0, fmt.Errorf("sav: a list of %d elements at %d", big, w.p)
+		return 0, fmt.Errorf("sav: a list of %d elements at %d", big, w.Off)
 	}
 	return int(big), nil
-}
-
-func (w *walker) walkerStream(fail bytecursor.Overrun) *bytecursor.Cursor {
-	return &bytecursor.Cursor{B: w.b, Off: w.p, Fail: fail}
 }
 
 func pastStream(off, _, size int, what string) error {
@@ -1016,31 +1014,20 @@ func overrunStream(off, n, _ int, what string) error {
 	return fmt.Errorf("%s of %d bytes at %d overruns the stream", what, n, off)
 }
 
+// u16, u32 and skip are the walker's reads that keep the cursor's own
+// overrun text; a read that fails moves nothing.
 func (w *walker) u16() (uint16, error) {
-	c := w.walkerStream(pastStream)
-	v, err := c.U16("a word")
-	if err != nil {
-		return 0, err
-	}
-	w.p = c.Off
-	return v, nil
+	w.Fail = pastStream
+	return w.U16("a word")
 }
 
 func (w *walker) u32() (uint32, error) {
-	c := w.walkerStream(pastStream)
-	v, err := c.U32("a dword")
-	if err != nil {
-		return 0, err
-	}
-	w.p = c.Off
-	return v, nil
+	w.Fail = pastStream
+	return w.U32("a dword")
 }
 
 func (w *walker) skip(what string, n int) error {
-	c := w.walkerStream(overrunStream)
-	if _, err := c.Take(n, what); err != nil {
-		return err
-	}
-	w.p = c.Off
-	return nil
+	w.Fail = overrunStream
+	_, err := w.Take(n, what)
+	return err
 }

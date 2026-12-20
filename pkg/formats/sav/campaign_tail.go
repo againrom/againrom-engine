@@ -99,11 +99,48 @@ func (f *File) CampaignDifficulty() (word uint32, ok bool, err error) {
 	if _, ok, err = f.Campaign(); !ok || err != nil {
 		return 0, ok, err
 	}
-	cc, err := parseCityCampaign(f.TailRest)
+	cc, err := f.campaignTail()
 	if err != nil {
 		return 0, false, fmt.Errorf("sav: campaign record: %w", err)
 	}
 	return cc.scalars[1], true, nil
+}
+
+// readTail is the one parse of TailRest after the state store. The profile
+// names the grammar: the second game's scenario tail, or the first game's
+// campaign record, which Campaign, CampaignDifficulty, City, the save
+// document and editCampaign all read from this parse.
+func (f *File) readTail() {
+	if f.profile().scenarioTail {
+		f.secondTail, f.secondTailErr = parseSecondTail(f.TailRest)
+		return
+	}
+	f.tail, f.campaign, f.campaignErr = nil, nil, nil
+	cc, err := parseCampaignTail(f.TailRest, campaignTailVoice{})
+	if err != nil {
+		f.campaignErr = err
+		return
+	}
+	campaign := projectCityCampaign(cc)
+	f.tail, f.campaign = cc, &campaign
+}
+
+// campaignTail is the parsed campaign record of TailRest, shared and not to be
+// mutated. A record readTail did not take is parsed in the city wording,
+// which also admits a marker picture past maxCampaignElements.
+func (f *File) campaignTail() (*cityCampaign, error) {
+	if f.tail != nil {
+		return f.tail, nil
+	}
+	return parseCityCampaign(f.TailRest)
+}
+
+// scenarioTail is the second game's parsed tail, shared and not to be mutated.
+func (f *File) scenarioTail() (*SecondTail, error) {
+	if f.secondTail != nil || f.secondTailErr != nil {
+		return f.secondTail, f.secondTailErr
+	}
+	return parseSecondTail(f.TailRest)
 }
 
 func cloneCampaignRecord(in CampaignRecord) CampaignRecord {
@@ -143,14 +180,6 @@ func campaignRecord(b cityCampaignBase) CampaignRecord {
 		ShopMin: b.dwords[3], ShopMax: b.dwords[4], Announced: b.dwords[5] != 0,
 		AddHero: b.arrays[0], EnableMercenary: b.arrays[1],
 	}
-}
-
-func parseCampaignProjection(b []byte) (CampaignProjection, error) {
-	cc, err := parseCampaignTail(b, campaignTailVoice{})
-	if err != nil {
-		return CampaignProjection{}, err
-	}
-	return projectCityCampaign(cc), nil
 }
 
 // projectCityCampaign names the fields of one tail parse; its slices are the
