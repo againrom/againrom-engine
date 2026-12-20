@@ -57,12 +57,12 @@ type cutsceneAudioDevice struct {
 
 // cutsceneSession owns one stream's player. A gain arriving while Play holds
 // the player's lock waits in pending; Stop closes channels and run makes the
-// calls on the player.
+// calls on the player. mu is the device shell's lock.
 type cutsceneSession struct {
 	q       *cutsceneAudioQueue
 	pl      cutscenePlayer
 	stop    chan struct{}
-	mu      sync.Mutex
+	mu      *sync.Mutex
 	played  chan struct{}
 	pending float64
 	queued  bool
@@ -90,9 +90,7 @@ func (s *cutsceneSession) hasPlayed() bool {
 	}
 }
 
-func (s *cutsceneSession) setGain(gain float64) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *cutsceneSession) setGainLocked(gain float64) {
 	if s.hasPlayed() {
 		s.pl.SetVolume(gain)
 		return
@@ -113,7 +111,7 @@ func (d *cutsceneAudioDevice) Start(rate, channels int) {
 		return
 	}
 	pl.SetVolume(d.gain())
-	d.s = &cutsceneSession{q: q, pl: pl, stop: make(chan struct{}), played: make(chan struct{})}
+	d.s = &cutsceneSession{q: q, pl: pl, stop: make(chan struct{}), mu: &d.mu, played: make(chan struct{})}
 	go d.s.run()
 }
 
@@ -157,7 +155,7 @@ func (d *cutsceneAudioDevice) SetSettings(st audio.Settings) {
 	}
 	d.retune(st, func() {
 		if d.s != nil {
-			d.s.setGain(d.gain())
+			d.s.setGainLocked(d.gain())
 		}
 	})
 }

@@ -69,7 +69,8 @@ type DeliveryBackendState struct {
 }
 
 // SharedAudio is the delivery device: the shared shell plus one settings value
-// per channel group and the delivery buffers its service plays.
+// per channel group (the shell keeps the last one set) and the delivery
+// buffers its service plays.
 type SharedAudio struct {
 	deviceShell
 	Service       *audio.Service
@@ -301,9 +302,9 @@ func (s *SharedAudio) SetSettings(group audio.Channel, st audio.Settings) {
 	if s == nil || group >= audio.ChannelCount {
 		return
 	}
-	s.mu.Lock()
-	s.groups[group] = st
-	s.mu.Unlock()
+	s.retune(st, func() { s.groups[group] = st })
+	// The service retunes the group's buffers; a buffer records under the
+	// shell lock, so the service runs after retune releases it.
 	s.Service.SetSettings(group, st)
 }
 

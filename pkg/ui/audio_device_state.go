@@ -52,8 +52,6 @@ func AudioDeviceState(player any) (audio.Settings, []float64, bool) {
 		if d.s == nil {
 			return d.st, nil, true
 		}
-		d.s.mu.Lock()
-		defer d.s.mu.Unlock()
 		if d.s.hasPlayed() {
 			return d.st, gain(d.s.pl), true
 		}
