@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] On a first-game multiplayer map, a script message raised while a dialogue is open now waits and shows after it closes, in the order raised, as in the second game; before, it was lost.
+- [ROM1] On a first-game multiplayer map, typed chat follows the second game's session rules: an ordinary line is no longer echoed on the message line and the H, I and U debug letters do nothing.
+- [ROM1] On a first-game multiplayer map, a window opened from the game menu closes the menu with it, and Abort Game opens with Return selected, as in the second game.
 - [ROM1] A unit walking a planned route through a cell that terrain has since closed, such as a Wall of Earth, now steps around it next to the closed cell as the original's near search does; before, it threw the route away and planned a new one.
 - [ROM2] Stone Curse on a unit whose Earth protection is above 100, or cast at a negative power, now draws its duration as the original does, so it can turn the unit to stone for good; before, such a cast did nothing.
 - [ROM1] In the first game's Load window, clicking a row with no save now selects the last save, and Load or a double click with no save closes the window as Cancel does; before, the press was ignored and Load did nothing.

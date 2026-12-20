@@ -319,7 +319,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	sessionHeroLabels:      false,
 	missionHeroSelected:    false,
-	gameMenu:               ui.GameMenuProfile{},
+	gameMenu:               ui.GameMenuProfile{Session: &sessionMenuConduct},
 	humanSpeakers:          false,
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
@@ -339,7 +339,11 @@ var firstGameFiles = gameFiles{
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
 // Its windows keep their frame shadow in the panel: no claim of this game
 // states the remap of the scene under a menu window.
-var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
+// sessionMenuConduct is a session map's menu conduct in either game, the
+// second game's (DIV-6712).
+var sessionMenuConduct = ui.GameMenuConduct{WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}
+
+var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
 	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, WindowsCloseMenu: true,
 	EndQuestFocus: 1, AbortGameFocus: 2,
 	DiplomacyColumns: []ui.DiplomacyColumn{ui.DiplomacyEnemy, ui.DiplomacyAlliance, ui.DiplomacyVisible, ui.DiplomacySilent},

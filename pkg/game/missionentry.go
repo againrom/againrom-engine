@@ -229,6 +229,10 @@ type buildingRule struct {
 	fell func(mw *mapWorld)
 }
 
+// session is a multiplayer session's map: its building visits mark it, and
+// its delivery, chat and audience are the session's rows in either game.
+func (m *missionNotices) session() bool { return m != nil && m.buildings.visits }
+
 // fresh is a mission started rather than resumed.
 func (r missionRequest) fresh() bool { return r.snap == nil && r.prepare == nil }
 

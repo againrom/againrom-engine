@@ -59,13 +59,20 @@ var missionMessageSpecials = [...]struct {
 	{ReservedMessageNumber, [2]missionMessageEffect{messageLoss, messageLoss}},
 }
 
-// messagePolicy is the campaign's delivery row; a session map takes the
-// second game's specials column in either game, so event 250 is New Mission
-// (DIV-6572).
+// sessionMessagePolicy is the delivery row of a session map in either game:
+// the ordered report with hold, its specials and death rows (DIV-6572,
+// DIV-6710). The source stays the campaign's, the channel its script raises on.
+var sessionMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1,
+	deathOrder: true, heroFall: true, deathLines: true, objectives: true}
+
+// messagePolicy is the campaign's delivery row, or on a session map the
+// session row over the campaign's source.
 func (m *missionNotices) messagePolicy() missionMessagePolicy {
 	p := m.campaign().messagePolicy()
-	if m != nil && m.buildings.visits {
-		p.specials = missionMessagePolicies[1].specials
+	if m.session() {
+		source := p.source
+		p = sessionMessagePolicy
+		p.source = source
 	}
 	return p
 }

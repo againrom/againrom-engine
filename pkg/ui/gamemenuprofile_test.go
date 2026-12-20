@@ -37,10 +37,14 @@ func TestWindowLastButtonLeavesByTheGamesProfile(t *testing.T) {
 			game    string
 			profile GameMenuProfile
 			closes  bool
-		}{{"first", firstMenuProfile, false}, {"second", secondMenuProfile, true}} {
+		}{{"first", firstMenuProfile, false}, {"second", secondMenuProfile, true},
+			{"first session", GameMenuProfile{Session: &GameMenuConduct{WindowsCloseMenu: true}}, true}} {
 			t.Run(tc.name+"/"+p.game, func(t *testing.T) {
 				f := openMissionMenu(t)
 				f.pages.menu = p.profile
+				if p.profile.Session != nil {
+					f.menuContext.Exit = GameMenuExitLeavesMap
+				}
 				tc.open(f)
 				tc.end(f)
 				if p.closes {
@@ -76,19 +80,28 @@ func TestConfirmationFirstFocusByProfile(t *testing.T) {
 		profile          GameMenuProfile
 		endQuest, abort  int
 		endRow, abortRow gameMenuAction
+		session          bool
 	}{
-		{"first", firstMenuProfile, 0, 0, gameMenuConfirmEndQuest, gameMenuExitMain},
-		{"second", secondMenuProfile, 1, 2, gameMenuExitMain, gameMenuPageReturn},
+		{"first", firstMenuProfile, 0, 0, gameMenuConfirmEndQuest, gameMenuExitMain, false},
+		{"second", secondMenuProfile, 1, 2, gameMenuExitMain, gameMenuPageReturn, false},
+		{"first session", GameMenuProfile{Session: &GameMenuConduct{WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}},
+			1, 2, gameMenuExitMain, gameMenuPageReturn, true},
 	} {
 		t.Run(p.game, func(t *testing.T) {
 			f := openMissionMenu(t)
 			f.pages.menu = p.profile
+			if p.session {
+				f.menuContext.Exit = GameMenuExitLeavesMap
+			}
 			f.applyGameMenuAction(gameMenuEndQuest)
 			if got := f.menuList.Selection(); got != p.endQuest || f.menuRows()[got].Action != p.endRow {
 				t.Fatalf("End Quest focus row %d action %v", got, f.menuRows()[got].Action)
 			}
 			g := openTownMenu(t)
 			g.pages.menu = p.profile
+			if p.session {
+				g.menuContext.Exit = GameMenuExitLeavesMap
+			}
 			g.applyGameMenuAction(gameMenuAbortGame)
 			if got := g.menuList.Selection(); got != p.abort || g.menuRows()[got].Action != p.abortRow {
 				t.Fatalf("Abort Game focus row %d action %v", got, g.menuRows()[got].Action)

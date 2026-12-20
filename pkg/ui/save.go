@@ -552,6 +552,27 @@ type GameMenuProfile struct {
 	// DiplomacyBars is how many player bars that window shows; zero is the
 	// first game's seven.
 	DiplomacyBars int
+	// Session is a multiplayer session's conduct, one row for either game;
+	// nil keeps the fields above.
+	Session *GameMenuConduct
+}
+
+// GameMenuConduct is how the menu's windows close and where its
+// confirmation pages open their focus.
+type GameMenuConduct struct {
+	WindowsCloseMenu bool
+	EndQuestFocus    int
+	AbortGameFocus   int
+}
+
+// menuConduct is the open menu's conduct: the session row on a session map,
+// else the game's own fields.
+func (f *flow) menuConduct() GameMenuConduct {
+	p := f.pages.menu
+	if p.Session != nil && f.menuContext.Session() {
+		return *p.Session
+	}
+	return GameMenuConduct{WindowsCloseMenu: p.WindowsCloseMenu, EndQuestFocus: p.EndQuestFocus, AbortGameFocus: p.AbortGameFocus}
 }
 
 // SetGameMenuProfile adopts the game's game-menu data.
@@ -560,7 +581,7 @@ func (a *App) SetGameMenuProfile(p GameMenuProfile) { a.flow.pages.menu = p }
 // leaveMenuWindow ends a window or page opened from the menu by the game's
 // profile: the whole menu closes, or the root shows again.
 func (f *flow) leaveMenuWindow(selection int) {
-	if f.pages.menu.WindowsCloseMenu {
+	if f.menuConduct().WindowsCloseMenu {
 		f.closeGameMenu()
 		return
 	}
@@ -657,7 +678,7 @@ func (f *flow) leaveLoadScreen(v pageView, message string) {
 	v.ui.resetPointer()
 	v.ui.role = nil
 	back := f.loadBack
-	if back == ScreenGameMenu && f.pages.menu.WindowsCloseMenu {
+	if back == ScreenGameMenu && f.menuConduct().WindowsCloseMenu {
 		f.closeGameMenu()
 		return
 	}

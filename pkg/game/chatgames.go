@@ -35,8 +35,15 @@ type chatAdapter struct {
 	unlockOnLoad bool
 }
 
-// chatGame is the adapter of the mission's campaign service.
-func (mw *mapWorld) chatGame() *chatAdapter { return mw.mission.campaign().chat() }
+// chatGame is the adapter of the mission's campaign service. A session map
+// takes the second game's in either game: outside the campaign it tests only
+// the host and latency commands (R2-ENGINE-296, DIV-6711).
+func (mw *mapWorld) chatGame() *chatAdapter {
+	if mw.mission.session() {
+		return &secondChat
+	}
+	return mw.mission.campaign().chat()
+}
 
 // The first game's commands: MENU-099 through MENU-114, MENU-062 for the debug
 // letters.

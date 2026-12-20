@@ -117,13 +117,13 @@ func init() {
 		},
 		gameMenuEndQuestConfirmation: {
 			openAction: gameMenuEndQuest,
-			openFocus:  func(f *flow) int { return f.pages.menu.EndQuestFocus },
+			openFocus:  func(f *flow) int { return f.menuConduct().EndQuestFocus },
 			rows:       (*flow).endQuestRows,
 			panel:      menuPanelTown,
 		},
 		gameMenuAbortGameConfirmation: {
 			openAction: gameMenuAbortGame,
-			openFocus:  func(f *flow) int { return f.pages.menu.AbortGameFocus },
+			openFocus:  func(f *flow) int { return f.menuConduct().AbortGameFocus },
 			rows:       (*flow).abortGameRows,
 			panel:      menuPanelTown,
 		},
