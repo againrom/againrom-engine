@@ -417,3 +417,35 @@ func TestWorldMapCaptionOfARowReadsBackAsItsRussianText(t *testing.T) {
 		t.Fatalf("briefing reads %q", got)
 	}
 }
+
+// A companion party whose line of wins holds no point of its own walks from
+// its last won mission with a point anywhere in the campaign, the highest
+// mission number first; without one it gets the destination cross alone.
+func TestPassageCompanionWalksFromItsLastWonPointAcrossATown(t *testing.T) {
+	missions := mod.MissionData{Missions: []mod.Mission{
+		{Number: 12, Party: []mod.GuestMember{{Character: "npc23"}}},
+		{Number: 30},
+		{Number: 33, Party: []mod.GuestMember{{Character: "npc23"}}},
+	}}
+	point := func(n int) bool { return n == 12 || n == 30 || n == 33 }
+	for _, c := range []struct {
+		name             string
+		won12            bool
+		from             int
+		walks, crossOnly bool
+	}{
+		{"12 won with a point", true, 12, true, false},
+		{"no won point anywhere", false, 30, false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			won := func(n int) bool { return n == 30 || c.won12 && n == 12 }
+			p := passageOf(missions, Campaign{}, won, 30, 33, point)
+			if p.from != c.from || p.kind != passageMap || p.crossOnly != c.crossOnly {
+				t.Fatalf("passage 30 to 33: from %d kind %d crossOnly %t, want from %d map crossOnly %t", p.from, p.kind, p.crossOnly, c.from, c.crossOnly)
+			}
+			if c.walks != (p.from != 30 && point(p.from) && point(33)) {
+				t.Fatalf("road of 30 to 33: %t", c.walks)
+			}
+		})
+	}
+}

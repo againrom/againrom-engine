@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For map makers and modders
+
+- [ROM1] A companion party's road to its next mission now starts at the last mission with a point it won anywhere in the campaign, also after a town, the highest mission number first; before, the road was lost after a town and only the destination cross showed.
+
 ## 0.176.0
 
 ### For players

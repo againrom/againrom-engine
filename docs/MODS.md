@@ -1712,7 +1712,9 @@ leads into it by a passage (DIV-6037). The road is walked by the party
 that plays the next mission, its row's `party` (the main party without
 one). It walks from the point of the last mission with a point that same party
 won on the line of wins that opened one another, to the next mission's
-point; a mission without a point does not move the party. A point another
+point; when that line holds none, a companion party walks from its last
+won mission with a point anywhere in the campaign, the highest mission
+number first; a mission without a point does not move the party. A point another
 party won is not its own: a party with no point of its own to leave from
 gets the destination cross alone. A guest link walks from the link before
 it. The main party waits where it won while another party
@@ -1772,6 +1774,11 @@ AutoGetMission = 20
 party = "npc23"
 map-point = { object = 4 }
 ```
+
+Had npc23 won an earlier mission 5 with a point, the line of wins that
+opened 12 holds no point of its own, so the win of 11 walks npc23 across
+the town from 5's point, its last won mission with a point anywhere in the
+campaign, to 12's point.
 
 ### Road colours
 

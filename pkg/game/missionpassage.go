@@ -39,8 +39,12 @@ func missionWalker(missions mod.MissionData, n int) string {
 // passageOrigin is the mission successor's party walks from after the win
 // of n: the last mission with a point that party won on the line of wins
 // that opened successor, n first; a point another party won is not its own.
-// A mission without a point does not move the party. Without one the main
-// party stands where it stands, which answers n.
+// A mission without a point does not move the party. Without one on the
+// line, a companion party walks from the last mission with a point it won
+// anywhere in the campaign, the highest mission number first, since the
+// session keeps wins in an unordered set (Town.Done). Without one the main
+// party stands where it stands, which answers n; a companion with no won
+// point anywhere answers n, false.
 func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) (int, bool) {
 	walker := missionWalker(missions, successor)
 	same := func(x int) bool {
@@ -59,6 +63,18 @@ func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, 
 			return prev, true
 		}
 		x = prev
+	}
+	if walker != mod.PartyMain {
+		last, found := 0, false
+		for _, m := range missions.Missions {
+			if m.Number != successor && won(m.Number) && point(m.Number) &&
+				missionWalker(missions, m.Number) == walker && (!found || m.Number > last) {
+				last, found = m.Number, true
+			}
+		}
+		if found {
+			return last, true
+		}
 	}
 	return n, walker == mod.PartyMain
 }
