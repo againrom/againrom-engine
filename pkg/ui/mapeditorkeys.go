@@ -340,7 +340,7 @@ func (e *MapEditor) helpScreen() helpScreen {
 		return screenPrompt
 	}
 	if e.brushActive() {
-		return brushModes[e.brush.mode].screen
+		return brushModes[e.brush.mode].help
 	}
 	if s, ok := pickScreens[e.pick]; ok {
 		return s

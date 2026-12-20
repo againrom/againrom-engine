@@ -181,7 +181,7 @@ const (
 // button erases. Every reader of the shown mode reads its row.
 type brushRow struct {
 	key, menu string
-	screen    helpScreen
+	help      helpScreen
 	plane     BrushPlane
 	marker    BrushPlane
 	list      brushList
@@ -218,23 +218,23 @@ const (
 // brushModes is the one table of brush modes, indexed by mode. brushOff is
 // the zero row: no list, no grid, no window.
 var brushModes = [brushModeCount]brushRow{
-	brushTerrain: {key: "terrain", menu: "brush.terrain", screen: screenTerrain,
+	brushTerrain: {key: "terrain", menu: "brush.terrain", help: screenTerrain,
 		plane: BrushPlaneTerrain, marker: BrushPlaneTerrain, list: brushListTerrain, grid: brushGridVariants,
 		window: brushWindow{titleWord: "editor.brush.terrain", helpWords: []string{"editor.brush.terrain.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowFill, brushRowMask}, list: true, picture: true}},
-	brushHeight: {key: "height", menu: "brush.height", screen: screenHeight,
+	brushHeight: {key: "height", menu: "brush.height", help: screenHeight,
 		plane: BrushPlaneHeight, marker: BrushPlaneTerrain, list: brushListHeight, grid: brushGridHeight,
 		window: brushWindow{titleWord: "editor.brush.height", helpWords: []string{"editor.brush.height.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowStrength}, list: true}},
-	brushObjects: {key: "objects", menu: "brush.objects", screen: screenObjects,
+	brushObjects: {key: "objects", menu: "brush.objects", help: screenObjects,
 		plane: BrushPlaneObjects, marker: BrushPlaneTerrain, list: brushListObjects, grid: brushGridPlace,
 		window: brushWindow{titleWord: "editor.bar.objects", helpWords: []string{"editor.bar.objects.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true, picture: true}},
-	brushPassability: {key: "passability", menu: "brush.passability", screen: screenPassability,
+	brushPassability: {key: "passability", menu: "brush.passability", help: screenPassability,
 		plane: BrushPlanePassability, marker: BrushPlaneTerrain, list: brushListPassability,
 		window: brushWindow{titleWord: "editor.brush.passability",
 			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true}},
-	brushBridge: {key: "bridge", menu: "brush.bridge", screen: screenBridge,
+	brushBridge: {key: "bridge", menu: "brush.bridge", help: screenBridge,
 		plane: BrushPlaneBridge, marker: BrushPlaneBridge, rectangle: true, erases: true,
 		window: brushWindow{titleWord: "editor.brush.bridge", helpWords: []string{"editor.brush.bridge.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape}}},
