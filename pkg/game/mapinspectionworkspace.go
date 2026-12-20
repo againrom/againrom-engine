@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -668,7 +667,7 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	}
 	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != secondGamePickKey && key != "source" && key != "map" && key != "makemission" && key != "addmaps" && key != copyModMapsKey && key != copyModMapsReplaceKey && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != startPathKey && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
 		if scope != "package" || !opensMod(scope, key, value) {
-			return nil, errors.New(s.inspector.word("editor.mod.nomap"))
+			return nil, wordErr("editor.mod.nomap")
 		}
 		if strings.TrimSpace(value) == "" {
 			return s.closeMod(true)
@@ -756,7 +755,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		} else {
 			n, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil {
-				return errors.New(s.inspector.word("editor.graph.err.successor"))
+				return wordErr("editor.graph.err.successor")
 			}
 			p.AutoGetMission = &n
 		}
@@ -768,7 +767,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 			value = mod.MissionReplace
 		}
 		if value != mod.MissionGuest && value != mod.MissionReplace {
-			return errors.New(s.inspector.word("editor.mod.err.routekind"))
+			return wordErr("editor.mod.err.routekind")
 		}
 		if value != p.Kind {
 			p.Kind = value
@@ -785,7 +784,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		names := mod.RouteColorNames()
 		if err != nil || n < 0 || n > len(names) {
-			return fmt.Errorf(s.inspector.word("editor.mod.err.range"), s.inspector.word("editor.mod.routecolor"), 0, len(names))
+			return wordErr("editor.mod.err.range", wordRef("editor.mod.routecolor"), 0, len(names))
 		}
 		p.RouteColor = ""
 		if n > 0 {
@@ -794,7 +793,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 	case "class", "sex":
 		word, ok := s.inspector.editorTables().heroWord(key, value)
 		if !ok {
-			return fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+			return wordErr("editor.mod.err.packagefield", key)
 		}
 		if key == "class" {
 			p.Class = word
@@ -808,7 +807,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 			maxValue, minValue = 1_000_000, 0
 		}
 		if err != nil || n < minValue || n > maxValue {
-			return fmt.Errorf(s.inspector.word("editor.mod.err.range"), s.inspector.modFieldLabel(key), minValue, maxValue)
+			return wordErr("editor.mod.err.range", s.inspector.modFieldLabel(key), minValue, maxValue)
 		}
 		switch key {
 		case "number":
@@ -827,7 +826,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		case "gold":
 			p.Gold = int(n)
 		default:
-			return fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+			return wordErr("editor.mod.err.packagefield", key)
 		}
 	}
 	return nil
@@ -840,15 +839,15 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value string) error {
 	d := w.Project
 	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
-		return errors.New(s.inspector.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	value = strings.TrimSpace(value)
 	if !mod.ValidRecordKey(value) {
-		return errors.New(s.inspector.word("editor.mod.err.key"))
+		return wordErr("editor.mod.err.key")
 	}
 	for i, m := range d.Missions {
 		if i != d.Selected && m.Key == value {
-			return fmt.Errorf(s.inspector.word("editor.mod.err.keytaken"), value, m.Number)
+			return wordErr("editor.mod.err.keytaken", value, m.Number)
 		}
 	}
 	d.Missions[d.Selected].Key = value

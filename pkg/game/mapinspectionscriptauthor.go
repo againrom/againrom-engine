@@ -568,14 +568,14 @@ func (s *mapInspectionEdits) LabelVariable(register uint32, label string) (_ *ui
 	defer s.worded(&said)
 	label = strings.TrimSpace(label)
 	if label != "" && !labelAllowed(label) {
-		return nil, fmt.Errorf(s.inspector.word("editor.labels.bad"), maxLabelRunes)
+		return nil, wordErr("editor.labels.bad", maxLabelRunes)
 	}
 	variable := false
 	for _, t := range s.scriptTargets[ui.ScriptVariableParameter] {
 		variable = variable || t.Value == register
 	}
 	if !variable {
-		return nil, fmt.Errorf(s.inspector.word("editor.labels.notvariable"), register)
+		return nil, wordErr("editor.labels.notvariable", register)
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
 		if label == "" {

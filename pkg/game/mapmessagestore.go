@@ -480,7 +480,7 @@ func (s *mapInspectionEdits) addMessageChecked(w *editorWorkspaceState, text str
 	n := s.freeMessage(w)
 	err := s.putPage(w, fmt.Sprintf(s.row().messages.message, n), text, check)
 	if bound := (*liftedLimit)(nil); errors.As(err, &bound) && bound.ID == "editor.err.pagecount" {
-		err = fmt.Errorf(s.inspector.word("editor.message.full"), mod.MaxMissionTexts)
+		err = wordErr("editor.message.full", mod.MaxMissionTexts)
 	}
 	return n, err
 }

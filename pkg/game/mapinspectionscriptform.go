@@ -550,7 +550,7 @@ func (s *mapInspectionEdits) scriptSaveForm(path string) error {
 	}
 	t := words.For(s.inspector.pageLanguage())
 	if s.TextsInside() {
-		return errors.New(t.Text("editor.save.textsinside.almx"))
+		return wordErr("editor.save.textsinside.almx")
 	}
 	trial := s.model.Clone()
 	if err := foldScript(trial); err != nil {
@@ -558,7 +558,7 @@ func (s *mapInspectionEdits) scriptSaveForm(path string) error {
 		if errors.As(err, &limit) {
 			err = errors.New(limitWords(limit, t.Text))
 		}
-		return fmt.Errorf(t.Text("editor.scriptform.almx"), err)
+		return wordErr("editor.scriptform.almx", err)
 	}
 	return &ui.ScriptFormNeeded{Fold: true, Why: t.Text("editor.scriptform.fits")}
 }
