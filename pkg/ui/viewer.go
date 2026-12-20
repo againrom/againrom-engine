@@ -645,12 +645,10 @@ type Viewer struct {
 	dragMoved int
 	held      bool
 
-	// dragWinX/dragWinY is the window cursor at the last tick the drag
-	// observed, and dragWinPath is its accumulated window-pixel path since the
-	// anchor. dragMoved is derived from that path through the placement's own
-	// rational scale when both the placement and the window cursor are known.
-	dragWinX, dragWinY int
-	dragWinPath        int
+	// dragWinPath is the window cursor path of the current drag gesture,
+	// accumulated since the anchor; dragMoved is its span through the
+	// placement's rational scale when the placement and cursor are known.
+	dragWinPath windowDragPath
 
 	// pressX/pressY is where the CURRENT gesture's button went down, in screen
 	// pixels, and boxing is which gesture that press began: true for one that
@@ -3197,6 +3195,26 @@ func keyboardPanIntent(in Input) (dx, dy float64) {
 	return dx, dy
 }
 
+// windowDragPath is pointer travel in window pixels since begin, converted
+// to frame pixels through the placement's rational scale.
+type windowDragPath struct {
+	x, y, path int
+}
+
+func (p *windowDragPath) begin(x, y int) {
+	p.x, p.y = x, y
+	p.path = 0
+}
+
+func (p *windowDragPath) advance(x, y int) {
+	p.path += intmath.Abs(x-p.x) + intmath.Abs(y-p.y)
+	p.x, p.y = x, y
+}
+
+func (p windowDragPath) span(place frame.Placement) int {
+	return place.WindowSpanToFrame(p.path)
+}
+
 // dragIntent resolves this tick's pan from a primary-button drag, in world
 // pixels. It is called only while in.PrimaryDown; step itself clears
 // v.dragging once the button reads up, since dragIntent has nothing to decide
@@ -3234,20 +3252,16 @@ func (v *Viewer) dragIntent(in Input) (dx, dy float64) {
 		// button's (`AI-INPUT-127`).
 		v.boxing = v.commandMode
 		v.dragMoved = 0
-		v.dragWinX, v.dragWinY = v.winCursorX, v.winCursorY
-		v.dragWinPath = 0
+		v.dragWinPath.begin(v.winCursorX, v.winCursorY)
 		return 0, 0
 	}
 
 	sdx := in.CursorX - v.dragX
 	sdy := in.CursorY - v.dragY
 	v.dragX, v.dragY = in.CursorX, in.CursorY
-	wdx := v.winCursorX - v.dragWinX
-	wdy := v.winCursorY - v.dragWinY
-	v.dragWinX, v.dragWinY = v.winCursorX, v.winCursorY
-	v.dragWinPath += intmath.Abs(wdx) + intmath.Abs(wdy)
+	v.dragWinPath.advance(v.winCursorX, v.winCursorY)
 	if v.place.Valid() && v.hasWinCursor {
-		v.dragMoved = v.place.WindowSpanToFrame(v.dragWinPath)
+		v.dragMoved = v.dragWinPath.span(v.place)
 	} else {
 		v.dragMoved += intmath.Abs(sdx) + intmath.Abs(sdy)
 	}

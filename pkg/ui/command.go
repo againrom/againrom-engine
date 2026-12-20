@@ -1501,7 +1501,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	if in.PrimaryPressed {
 		v.held = true
 		v.dragMoved = 0
-		v.dragWinPath = 0
+		v.dragWinPath.begin(v.winCursorX, v.winCursorY)
 	}
 
 	// THE LEFT BUTTON IS THE ONE THAT ACTS, AND IT ACTS ON THE RELEASE

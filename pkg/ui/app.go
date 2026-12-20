@@ -803,15 +803,10 @@ type App struct {
 	// a frozen clock and this one cannot.
 	headlessClock time.Time
 
-	// The shop's own drag machine (1005 round 2), command.go's dragCandKind
-	// family held here instead of on a Viewer: the shop has none. Armed by a
-	// press on the doll, the shelf grid or the pack strip; shopDragMoved is
-	// the Manhattan distance from the press point to wherever the cursor
-	// stands THIS FRAME, a high-water mark rather than dragIntent's own
-	// per-frame accumulation (command.go, viewer.go) — the shop has no camera
-	// pan to share the same measurement with, and a straight distance from
-	// one fixed point answers the one question this machine asks (has this
-	// gesture crossed TapSlop) exactly as well.
+	// The shop's own drag machine, command.go's dragCandKind family held
+	// here instead of on a Viewer: the shop has none. shopDragPath is the
+	// window-pixel travel since the press; shopDragMoved is its high-water
+	// frame-pixel span through the window placement.
 	shopDragArmed bool
 	// shopButtonPress latches the shop's command buttons by index.
 	shopButtonPress buttonLatch
@@ -825,8 +820,10 @@ type App struct {
 	// base keeps the origin bound to that one absolute source record.
 	shopDragOriginBase int
 	shopDragMoved      int
-	shopPressX         int
-	shopPressY         int
+	shopDragPath       windowDragPath
+	// shopPressX/shopPressY are the frame-pixel fallback press point.
+	shopPressX int
+	shopPressY int
 
 	// shopDragIcon is the item carried on the cursor while a shop drag is past
 	// TapSlop (round-2 adversarial review, item 2, `DIV-090` retired):
@@ -2522,6 +2519,7 @@ func (a *App) activatePicker(list *Picker, choose func()) {
 func (a *App) clearShopDrag() {
 	a.shopUseTap = nil
 	a.shopDragArmed, a.shopDragOrigin, a.shopDragMoved = false, ShopControl{}, 0
+	a.shopDragPath = windowDragPath{}
 	a.shopButtonPress.Clear()
 	a.shopDragOriginBase = 0
 	a.shopDragIcon = nil
@@ -2873,12 +2871,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// which is why this runs BEFORE the release case below rather than
 		// only in the press arm.
 		if a.shopDragArmed {
-			// THIS SUMS FRAME PIXELS, AFTER WindowToFrame's OWN SCALE DIVISION —
-			// command.go's mission-side accumulator sums raw window pixels instead,
-			// so the same TapSlop reads as a different real distance on the two
-			// screens (round-2 adversarial review, eleventh pass, judged and left
-			// open — command.go's own TapSlop doc, closure.md).
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+			// The window-pixel path converts through the placement's scale.
+			a.shopDragPath.advance(in.CursorX, in.CursorY)
+			if a.place.Valid() {
+				if d := a.shopDragPath.span(a.place); d > a.shopDragMoved {
+					a.shopDragMoved = d
+				}
+			} else if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				if d := intmath.Abs(p.X-a.shopPressX) + intmath.Abs(p.Y-a.shopPressY); d > a.shopDragMoved {
 					a.shopDragMoved = d
 				}
@@ -2919,6 +2918,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.shopUseTap = nil
 				}
 				a.shopPressX, a.shopPressY = p.X, p.Y
+				a.shopDragPath.begin(in.CursorX, in.CursorY)
 				a.shopDragMoved = 0
 				a.shopButtonPress.Clear()
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)

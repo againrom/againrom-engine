@@ -16,7 +16,7 @@ func (a *App) SetQuickSaveControls(c QuickSaveControls) { a.flow.loadUI.quick = 
 func (v *Viewer) cancelPointerGesture() {
 	v.dragging, v.held, v.boxing = false, false, false
 	v.dragMoved = 0
-	v.dragWinPath = 0
+	v.dragWinPath = windowDragPath{}
 	v.primaryDown, v.secondaryDown = false, false
 	v.rightDragging, v.rightPanned = false, false
 	v.middleDragging = false

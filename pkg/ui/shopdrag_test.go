@@ -625,3 +625,38 @@ func TestTheApplicationDragReleasedOutsideEverySurfaceIsANoOp(t *testing.T) {
 		t.Errorf("clicked = %v, want none", town.clicked)
 	}
 }
+
+// TestShopDragMovedIsTheSameWindowTravelWhereverThePressStarts presses the
+// doll and a shelf cell on a scaled window, moves four window pixels and
+// checks both read the same frame span.
+func TestShopDragMovedIsTheSameWindowTravelWhereverThePressStarts(t *testing.T) {
+	a, _ := shopDragTestApp(t)
+	a.Layout(1000, 750)
+	now := time.Unix(1_700_000_000, 0)
+	toWindow := func(p image.Point) image.Point {
+		x, y, ok := a.place.FrameToWindow(p)
+		if !ok {
+			t.Fatalf("frame point %v has no window position at %+v", p, a.place)
+		}
+		return image.Pt(x, y)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		press image.Point
+	}{
+		{"doll", toWindow(shopDragDollPoint)},
+		{"shelf cell", toWindow(shopDragShelfPoint)},
+	} {
+		a.step(appInput{CursorX: tc.press.X, CursorY: tc.press.Y, PrimaryPressed: true}, now)
+		if !a.shopDragArmed {
+			t.Fatalf("%s: press at %v did not arm the shop drag", tc.name, tc.press)
+		}
+		move := tc.press.Add(image.Pt(4, 0))
+		a.step(appInput{CursorX: move.X, CursorY: move.Y}, now)
+		if a.shopDragMoved != 3 {
+			t.Errorf("%s: shopDragMoved = %d after four window pixels, want 3", tc.name, a.shopDragMoved)
+		}
+		a.step(appInput{CursorX: move.X, CursorY: move.Y, PrimaryReleased: true}, now)
+	}
+}
