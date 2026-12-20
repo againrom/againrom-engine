@@ -133,7 +133,7 @@ func TestSAVLocalSettingsKeepUnrecordedApplicationFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := readOriginalApplicationState(&doc)
+	want, err := documentApplicationOrigin(&doc).state()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestSAVLocalSettingsKeepUnrecordedApplicationFields(t *testing.T) {
 	}
 	want.ShowHP, want.FlyingHP, want.ShowTimeFlow = boolToInt32(view.ShowHealth), boolToInt32(view.FlyingHP), boolToInt32(view.TimeFlow)
 	want.Formation, want.Wimpy, want.ViewX, want.ViewY = 2, 0, 13, 13
-	got, err := readOriginalApplicationState(&doc)
+	got, err := documentApplicationOrigin(&doc).state()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("local settings projection = %+v, want %+v: %v", got, want, err)
 	}
@@ -162,7 +162,7 @@ func TestSAVAbsentApplicationUsesDocumentAndRecordedCamera(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := readOriginalApplicationState(&doc)
+	want, err := documentApplicationOrigin(&doc).state()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestSAVAbsentApplicationUsesDocumentAndRecordedCamera(t *testing.T) {
 		t.Fatal(err)
 	}
 	want.ViewX, want.ViewY = 13, 13
-	got, err := readOriginalApplicationState(&doc)
+	got, err := documentApplicationOrigin(&doc).state()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("absent application projection = %+v, want %+v: %v", got, want, err)
 	}

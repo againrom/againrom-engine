@@ -382,7 +382,7 @@ func TestApplicationLegacyCapturesCurrentViewWithoutRestoringHistoricalOptions(t
 	if err := projectApplicationState(current.SavedDocument.Document, current, f.live.world); err != nil {
 		t.Fatal(err)
 	}
-	written, err := readOriginalApplicationState(current.SavedDocument.Document)
+	written, err := documentApplicationOrigin(current.SavedDocument.Document).state()
 	if err != nil || len(written.Selection) != 0 {
 		t.Fatal("historical selection replaced the empty current selection", written, err)
 	}

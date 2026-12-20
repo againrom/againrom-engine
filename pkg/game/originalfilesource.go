@@ -31,11 +31,7 @@ type originalFileSource struct {
 	missionHolds func(*originalSource) bool
 	// readApplication is the row's read of the mission's application state
 	// at that moment.
-	readApplication func(*originalSource, *Mission) (*fileApplication, error)
-	// frameHolds is this row's test of a mission's first frame.
-	frameHolds func(ms *Mission, original bool) bool
-	// frame is what the row restores on the first frame.
-	frame              *firstFrameSource
+	readApplication    func(*originalSource, *Mission) (*fileApplication, error)
 	captureHolds       func(*mapWorld) bool
 	captureApplication func(*mapWorld) (OriginalStateData, error)
 	adoptMission       func(*originalSource, *Mission)
@@ -87,18 +83,16 @@ func originalFileSources() []originalFileSource {
 			},
 		},
 		{
-			name:       "decoded document",
-			frameHolds: func(_ *Mission, original bool) bool { return original },
-			frame:      documentFirstFrame(),
-		},
-		{
 			name:         "file state store",
 			missionHolds: func(src *originalSource) bool { return src.fileView && src.missionDocument.Document == nil },
 			readApplication: func(src *originalSource, ms *Mission) (*fileApplication, error) {
-				return readFileApplication(src.sf, ms.World)
+				store, present, err := src.sf.StateData()
+				if err != nil || !present {
+					return nil, err
+				}
+				origin := applicationOrigin{store: store, rows: data.SpellPresentationOf(ms.World.SpellGame()).BookRows, wordSelection: src.sf.WordSelection()}
+				return origin.read(ms.World, func() (map[uint32]uint32, error) { return sourceBoundActorIDs(ms.World), nil })
 			},
-			frameHolds: func(ms *Mission, _ bool) bool { return ms.fileApplication != nil },
-			frame:      fileStoreFirstFrame(),
 		},
 		{
 			name: "captured mission document",
@@ -106,7 +100,7 @@ func originalFileSources() []originalFileSource {
 				return (mw.applicationState == nil || mw.applicationState.LocalOnly) && mw.mission != nil && mw.mission.state != nil && mw.mission.state.savedDocument != nil && mw.mission.state.savedDocument.Document != nil
 			},
 			captureApplication: func(mw *mapWorld) (OriginalStateData, error) {
-				return readOriginalApplicationState(mw.mission.state.savedDocument.Document)
+				return documentApplicationOrigin(mw.mission.state.savedDocument.Document).state()
 			},
 		},
 		{
@@ -180,20 +174,52 @@ func (src *originalSource) adoptMissionState(ms *Mission) {
 	}
 }
 
-func readOriginalApplicationState(doc *sav.DocumentData) (OriginalStateData, error) {
+// applicationOrigin is where a saved application state is read: a state
+// store, the book rows its Pressed index counts in, and whether its selection
+// is the word array. A mission file's store (the file state store row) and an
+// original save's decoded document (documentApplicationOrigin) are its two
+// instances; err is an origin that could not be stated.
+type applicationOrigin struct {
+	store         sav.DocumentStateData
+	rows          []uint16
+	wordSelection bool
+	err           error
+}
+
+// documentApplicationOrigin is an original save's decoded document as an
+// application origin: the first game's book rows and its profile's selection.
+func documentApplicationOrigin(doc *sav.DocumentData) applicationOrigin {
 	if doc == nil {
-		return OriginalStateData{}, fmt.Errorf("original application document is absent")
+		return applicationOrigin{err: fmt.Errorf("original application document is absent")}
 	}
 	prof, err := sav.ProfileNamed(doc.Game)
 	if err != nil {
-		return OriginalStateData{}, err
+		return applicationOrigin{err: err}
 	}
-	return originalApplicationStateOf(doc.State, originalBookIDs, prof.WordSelection())
+	return applicationOrigin{store: doc.State, rows: originalBookIDs, wordSelection: prof.WordSelection()}
 }
 
-// originalApplicationStateOf reads the application leaves of a state store;
-// rows is the book slot table the Pressed index names.
-func originalApplicationStateOf(store sav.DocumentStateData, rows []uint16, wordSelection bool) (OriginalStateData, error) {
+// read is the one reader of a saved application state for a World: the
+// origin's application leaves, then the runtime ID of each actor (ids) and
+// structure its selection may name.
+func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, error)) (*fileApplication, error) {
+	raw, err := o.state()
+	if err != nil {
+		return nil, err
+	}
+	actors, err := ids()
+	if err != nil {
+		return nil, err
+	}
+	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), skipUnheld: w.SkipsUnheldSelection()}, nil
+}
+
+// state reads the application leaves of the origin's store.
+func (o applicationOrigin) state() (OriginalStateData, error) {
+	if o.err != nil {
+		return OriginalStateData{}, o.err
+	}
+	store, rows, wordSelection := o.store, o.rows, o.wordSelection
 	var state OriginalStateData
 	for _, leaf := range []struct {
 		path string
@@ -261,24 +287,16 @@ func originalSelectionState(store sav.DocumentStateData, wordSelection bool) ([]
 	return out, nil
 }
 
-// readFileApplication reads a mission file's application state for a world
-// whose actors the file's import has bound.
-func readFileApplication(sf *sav.File, w *sim.World) (*fileApplication, error) {
-	store, present, err := sf.StateData()
-	if err != nil || !present {
-		return nil, err
-	}
-	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(w.SpellGame()).BookRows, sf.WordSelection())
-	if err != nil {
-		return nil, err
-	}
+// sourceBoundActorIDs is the runtime ID of each living actor a mission file's
+// import bound to a source record.
+func sourceBoundActorIDs(w *sim.World) map[uint32]uint32 {
 	ids := map[uint32]uint32{}
 	for _, e := range w.Entities() {
 		if e.Alive() && e.SourceBinding.Class >= 1 && e.SourceBinding.Class <= 3 {
 			ids[uint32(e.ID)] = e.SourceBinding.RuntimeID
 		}
 	}
-	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(w), skipUnheld: w.SkipsUnheldSelection()}, nil
+	return ids
 }
 
 // Actor bindings keep runtime IDs distinct from saved addresses and object
@@ -347,62 +365,17 @@ func applicationActorIDs(doc *sav.DocumentData, bindings []SnapshotSAVActor, wor
 	return byEntity, nil
 }
 
-// fileStoreFirstFrame is a mission file without a complete document: the
-// state store's application leaves, read at LOAD with the actor IDs of the
-// import's source bindings (readFileApplication). The store holds no engine
-// action leaf, so it supplies no current view and no animation; its fog
-// plane is the opener's, and the first frame adds none.
-func fileStoreFirstFrame() *firstFrameSource {
-	return &firstFrameSource{
-		application: func(mw *mapWorld) (*fileApplication, []uint16, error) {
-			return mw.mission.state.fileApplication, mw.spells().BookRows, nil
-		},
-	}
-}
-
-// documentFirstFrame is an original save's decoded document: its
-// application leaves with the actor IDs of the document's actor table, its
-// current view and animation, and its fog plane over the opener's.
-func documentFirstFrame() *firstFrameSource {
-	return &firstFrameSource{
-		application: documentApplication,
-		current: func(mw *mapWorld) (*currentActionData, error) {
-			return readCurrentActions(mw.mission.state.savedDocument.Document)
-		},
-		fog: func(mw *mapWorld, cells int) ([]byte, error) {
-			return originalFogPlane(mw.mission.state.savedDocument.Document, cells)
-		},
-		animation: true,
-	}
-}
-
-func documentApplication(mw *mapWorld) (*fileApplication, []uint16, error) {
-	document := mw.mission.state.savedDocument
-	if document == nil || document.Document == nil {
-		return nil, nil, nil
-	}
-	raw, err := readOriginalApplicationState(document.Document)
-	if err != nil {
-		return nil, nil, err
-	}
-	ids, err := applicationActorIDs(document.Document, document.Actors, mw.world)
-	if err != nil {
-		return nil, nil, err
-	}
-	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(mw.world), skipUnheld: mw.world.SkipsUnheldSelection()}, originalBookIDs, nil
-}
-
-// firstFrameSourceOf is the source of a mission's first frame, the table's
-// first row holding for the mission: the decoded document of an original
-// save, else a mission file's state store; nil where the mission has neither.
+// firstFrameSourceOf is the one builder of a mission's first-frame source:
+// the decoded document of an original save, else the application a mission
+// file's state store gave at LOAD; nil where the mission has neither.
 func firstFrameSourceOf(ms *Mission, original bool) *firstFrameSource {
-	if ms == nil {
+	switch {
+	case ms == nil:
 		return nil
-	}
-	for _, row := range originalFileSources() {
-		if row.frameHolds != nil && row.frameHolds(ms, original) {
-			return row.frame
-		}
+	case original:
+		return &firstFrameSource{document: ms.savedDocument}
+	case ms.fileApplication != nil:
+		return &firstFrameSource{loaded: ms.fileApplication}
 	}
 	return nil
 }

@@ -184,7 +184,7 @@ func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projected, err := readOriginalApplicationState(&doc)
+	projected, err := documentApplicationOrigin(&doc).state()
 	if err != nil || projected.ViewX != 12 || projected.ViewY != 24 || projected.Speed != 0 {
 		t.Fatalf("SAV did not project camera and speed: %+v %v", projected, err)
 	}
@@ -219,7 +219,7 @@ func checkRawApplication1170(t *testing.T, raw []byte, want OriginalStateData) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readOriginalApplicationState(&doc)
+	got, err := documentApplicationOrigin(&doc).state()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("raw application = %+v, want %+v: %v", got, want, err)
 	}

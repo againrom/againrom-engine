@@ -105,7 +105,7 @@ func TestReleaseMissionTwentyKeepsCameraThroughSAVAndCommonTicks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := readOriginalApplicationState(&doc)
+	raw, err := documentApplicationOrigin(&doc).state()
 	if err != nil || raw.ViewY != viewOriginFloor {
 		t.Fatalf("ordinary SAV Y=%d, want floor %d: %v", raw.ViewY, viewOriginFloor, err)
 	}
@@ -164,7 +164,7 @@ func TestReleaseMissionEightyOneCameraKeepsItsOwnEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := readOriginalApplicationState(&doc)
+	raw, err := documentApplicationOrigin(&doc).state()
 	if err != nil || raw.ViewY != originalViewFloor(want.ViewY) {
 		t.Fatalf("ordinary mission 81 Y=%d, live=%v: %v", raw.ViewY, want.ViewY, err)
 	}

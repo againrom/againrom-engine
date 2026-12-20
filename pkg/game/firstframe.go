@@ -1,36 +1,48 @@
 package game
 
 // firstFrameSource is the source a mission's first frame restores its
-// application state from: an original save's decoded document, or a mission
-// file's state store. What a source supplies is data of it; a nil reader is
-// a part that source does not restore.
+// application state from. Its parts are data it states: the application a
+// mission file's state store gave at LOAD, or an original save's decoded
+// document, which also states the current view, the explored plane over the
+// opener's (readOriginalFog) and the animation clock. firstFrameSourceOf
+// builds it.
 type firstFrameSource struct {
-	// application is the saved application state with the runtime ID of each
-	// actor and structure its selection may name, and the book rows its
-	// pressed index counts in; a nil state is no first frame.
-	application func(mw *mapWorld) (*fileApplication, []uint16, error)
-	// current is the engine action leaf whose view overlays the state.
-	current func(mw *mapWorld) (*currentActionData, error)
-	// fog is the explored plane the first frame installs over the one the
-	// opener installed from the file (readOriginalFog).
-	fog func(mw *mapWorld, cells int) ([]byte, error)
-	// animation restores the animation clock current states.
-	animation bool
+	// loaded is the application read at LOAD with the import's source
+	// bindings (the file state store row).
+	loaded *fileApplication
+	// document is the decoded document with its actor table; nil restores no
+	// current view, explored plane or animation.
+	document *SnapshotSAVDocument
+}
+
+// application is the saved application state with the runtime ID of each
+// actor and structure its selection may name; nil is no first frame.
+func (src *firstFrameSource) application(mw *mapWorld) (*fileApplication, error) {
+	if src.document == nil {
+		return src.loaded, nil
+	}
+	document := src.document.Document
+	if document == nil {
+		return nil, nil
+	}
+	return documentApplicationOrigin(document).read(mw.world, func() (map[uint32]uint32, error) {
+		return applicationActorIDs(document, src.document.Actors, mw.world)
+	})
 }
 
 // firstFrame is the source's application state over the viewer's current
 // state; nil where the source holds none.
 func (src *firstFrameSource) firstFrame(mw *mapWorld) (*SnapshotApplicationState, error) {
-	app, rows, err := src.application(mw)
+	app, err := src.application(mw)
 	if err != nil || app == nil {
 		return nil, err
 	}
-	s, err := app.view(mw.view.SaveApplication(), rows)
+	s, err := app.view(mw.view.SaveApplication())
 	if err != nil {
 		return nil, err
 	}
-	if src.current != nil {
-		actions, err := src.current(mw)
+	if src.document != nil {
+		actions, err := readCurrentActions(src.document.Document)
 		if err != nil {
 			return nil, err
 		}

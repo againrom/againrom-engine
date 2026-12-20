@@ -6,7 +6,7 @@ package archtest
 // read moment and each group source have one production site, its row. A read
 // reached any other way is a second builder of the source.
 var originalFileSourceOwners = map[string][]string{
-	"againrom/pkg/game.readFileApplication":          {originalFileSourceTable},
+	"againrom/pkg/game.sourceBoundActorIDs":          {originalFileSourceTable},
 	"againrom/pkg/game.applyOriginalBuildingCasters": {originalFileSourceTable},
 	"againrom/pkg/game.cityGroupsFromLoaded":         {originalFileSourceTable},
 	"againrom/pkg/game.cityGroupsFromGraph":          {originalFileSourceTable},
@@ -15,7 +15,6 @@ var originalFileSourceOwners = map[string][]string{
 	"againrom/pkg/game.originalFileSources": {
 		"againrom/pkg/game.originalTownSource",
 		"againrom/pkg/game.originalSource.readMissionApplication",
-		"againrom/pkg/game.firstFrameSourceOf",
 		"againrom/pkg/game.FrontEnd.captureApplicationState",
 		"againrom/pkg/game.originalSource.adoptMissionState",
 	},
@@ -23,17 +22,19 @@ var originalFileSourceOwners = map[string][]string{
 	"againrom/pkg/game.CampaignSession.adoptTownGroups":       {"againrom/pkg/game.CampaignSession.restoreOriginalTown"},
 	"againrom/pkg/game.originalSource.readMissionApplication": {"againrom/pkg/game.originalSource.prepareMission"},
 	"againrom/pkg/game.originalSource.adoptMissionState":      {"againrom/pkg/game.originalSource.prepareMission"},
-	"againrom/pkg/game.readOriginalApplicationState": {
-		"againrom/pkg/game.documentApplication",
+	"againrom/pkg/game.documentApplicationOrigin": {
+		"againrom/pkg/game.firstFrameSource.application",
 		"againrom/pkg/game.validateOriginalApplicationSource",
 		originalFileSourceTable,
 		"againrom/pkg/game.projectApplicationState",
 	},
-	"againrom/pkg/game.originalApplicationStateOf": {
-		"againrom/pkg/game.readOriginalApplicationState",
-		"againrom/pkg/game.readFileApplication",
+	"againrom/pkg/game.applicationOrigin.state": {
+		"againrom/pkg/game.applicationOrigin.read",
+		"againrom/pkg/game.validateOriginalApplicationSource",
+		originalFileSourceTable,
+		"againrom/pkg/game.projectApplicationState",
 	},
-	"againrom/pkg/game.applicationActorIDs":   {"againrom/pkg/game.documentApplication", "againrom/pkg/game.projectApplicationState"},
+	"againrom/pkg/game.applicationActorIDs":   {"againrom/pkg/game.firstFrameSource.application", "againrom/pkg/game.projectApplicationState"},
 	"againrom/pkg/game.applicationCurrentRaw": {"againrom/pkg/game.projectCurrentSession", "againrom/pkg/game.projectCityApplication", "againrom/pkg/game.projectApplicationState"},
 }
 

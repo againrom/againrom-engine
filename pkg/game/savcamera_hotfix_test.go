@@ -39,7 +39,7 @@ func TestReleaseMissionSaveReopensAtTheSavedCamera(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := readOriginalApplicationState(&doc)
+	saved, err := documentApplicationOrigin(&doc).state()
 	if err != nil {
 		t.Fatal(err)
 	}

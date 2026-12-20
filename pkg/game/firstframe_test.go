@@ -42,6 +42,7 @@ func firstFrameDigest(t *testing.T, f *FrontEnd, ids map[uint32]uint32) string {
 // view, fog plane and animation, the store none of them.
 func TestTheFirstFrameSourceStatesWhatItRestores(t *testing.T) {
 	file := &Mission{fileApplication: &fileApplication{}}
+	saved := &Mission{fileApplication: &fileApplication{}, savedDocument: &SnapshotSAVDocument{}}
 	for _, c := range []struct {
 		name     string
 		ms       *Mission
@@ -50,16 +51,16 @@ func TestTheFirstFrameSourceStatesWhatItRestores(t *testing.T) {
 	}{
 		{"no mission", nil, true, ""},
 		{"documentless mission file", file, false, "store"},
-		{"original save", file, true, "document"},
+		{"original save", saved, true, "document"},
 		{"native mission", &Mission{}, false, ""},
 	} {
 		src := firstFrameSourceOf(c.ms, c.original)
 		got := ""
 		switch {
 		case src == nil:
-		case src.current != nil && src.fog != nil && src.animation:
+		case src.document != nil && src.document == c.ms.savedDocument && src.loaded == nil:
 			got = "document"
-		case src.current == nil && src.fog == nil && !src.animation:
+		case src.document == nil && src.loaded != nil && src.loaded == c.ms.fileApplication:
 			got = "store"
 		default:
 			got = "mixed"

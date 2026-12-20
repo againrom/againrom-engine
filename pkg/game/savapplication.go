@@ -122,11 +122,12 @@ func pressedSpellID(rows []uint16, index int32) (uint32, error) {
 	return uint32(rows[index]), nil
 }
 
-// fileApplication is a mission file's application state read from its
-// state store, with the runtime ID of each imported living actor and of each
-// saved structure.
+// fileApplication is a saved application state read from its origin's state
+// store, with the book rows its Pressed index counts in and the runtime ID of
+// each bound actor and of each saved structure.
 type fileApplication struct {
 	raw        OriginalStateData
+	rows       []uint16
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
 	skipUnheld bool
@@ -148,7 +149,7 @@ func applicationStructureIDs(w *sim.World) map[uint32]uint32 {
 
 // view is the file's first frame over the viewer's current state: camera,
 // selection, panels, options, the pressed spell and the speed's period.
-func (a *fileApplication) view(view ui.SaveApplicationState, rows []uint16) (*SnapshotApplicationState, error) {
+func (a *fileApplication) view(view ui.SaveApplicationState) (*SnapshotApplicationState, error) {
 	selection, structures, err := applicationSelection(a.raw.Selection, a.ids, a.structures, a.skipUnheld)
 	if err != nil {
 		return nil, err
@@ -161,7 +162,7 @@ func (a *fileApplication) view(view ui.SaveApplicationState, rows []uint16) (*Sn
 	view.ViewX, view.ViewY, view.Zoom = float64(raw.ViewX), float64(raw.ViewY), 1
 	view.InventoryOpen, view.SpellBookOpen = raw.InventoryOpen != 0, raw.BookOpen != 0
 	view.ShowHealth, view.FlyingHP, view.TimeFlow = raw.ShowHP != 0, raw.FlyingHP != 0, raw.ShowTimeFlow != 0
-	view.PressedSpell, _ = pressedSpellID(rows, raw.Pressed)
+	view.PressedSpell, _ = pressedSpellID(a.rows, raw.Pressed)
 	view.PeriodUS, view.Unpaced = terrain.SpeedIndexPeriod(int(raw.Speed)), false
 	return &SnapshotApplicationState{Version: applicationStateVersion, View: view, Baseline: view, Original: raw, WimpyBaseline: normalizedWimpy(raw.Wimpy)}, nil
 }
@@ -229,7 +230,7 @@ func validateOriginalApplicationSource(doc *sav.DocumentData) error {
 	if _, _, err := sav.NativeRandomState(doc.State); err != nil {
 		return err
 	}
-	if _, err := readOriginalApplicationState(doc); err != nil {
+	if _, err := documentApplicationOrigin(doc).state(); err != nil {
 		return err
 	}
 	_, err := originalFogPlane(doc, -1)
@@ -368,11 +369,11 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 	if err := validateApplicationState(s); err != nil {
 		return err
 	}
-	if src != nil && src.fog != nil {
+	if src != nil && src.document != nil {
 		if mw.fog == nil {
 			return fmt.Errorf("original application has no native fog plane")
 		}
-		plane, err := src.fog(mw, len(mw.fog.explored))
+		plane, err := originalFogPlane(src.document.Document, len(mw.fog.explored))
 		if err != nil {
 			return err
 		}
@@ -405,8 +406,8 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 	// scheduled lighting cache after installing the saved time-flow setting.
 	mw.view.RestoreScheduledLightClock(mw.world.Tick())
 	mw.setCadenceMode(s.View.PeriodUS, s.View.PlayerPaused, s.View.Unpaced, false)
-	if src != nil && src.animation {
-		actions, err := src.current(mw)
+	if src != nil && src.document != nil {
+		actions, err := readCurrentActions(src.document.Document)
 		if err != nil {
 			return err
 		}
@@ -610,7 +611,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err := validateApplicationState(app); err != nil {
 			return err
 		}
-		original, err := readOriginalApplicationState(doc)
+		original, err := documentApplicationOrigin(doc).state()
 		if err != nil {
 			return err
 		}

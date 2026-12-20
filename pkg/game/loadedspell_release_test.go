@@ -200,7 +200,7 @@ func TestReleaseOriginalSavedSpellLoadsAsTheBookChosenArm(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			state, err := readOriginalApplicationState(&doc)
+			state, err := documentApplicationOrigin(&doc).state()
 			if err != nil {
 				t.Fatal(err)
 			}

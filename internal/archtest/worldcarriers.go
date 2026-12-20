@@ -190,7 +190,7 @@ var worldCarrierNilDocumentOwners = []string{
 	"againrom/pkg/game.currentTerminalObjectIdentity",
 	"againrom/pkg/game.currentWorldDocument",
 	"againrom/pkg/game.deadRecordObject",
-	"againrom/pkg/game.documentApplication",
+	"againrom/pkg/game.firstFrameSource.application",
 	"againrom/pkg/game.generatedCurrentMissionDocument",
 	"againrom/pkg/game.importOriginalActorEffects",
 	"againrom/pkg/game.importOriginalCellPlanes",

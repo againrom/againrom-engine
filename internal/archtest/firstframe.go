@@ -3,18 +3,17 @@ package archtest
 // firstFrameOwners names, for each reader of a mission's first-frame
 // application state, the production functions that may reference it. The
 // first frame restores through the one restore, whose source is the save's
-// decoded document or its mission file's state store; a direct read of
-// either elsewhere is a second restore.
+// decoded document or its mission file's state store, one firstFrameSource
+// built by firstFrameSourceOf; a direct read of either elsewhere is a second
+// restore.
 var firstFrameOwners = map[string][]string{
-	"againrom/pkg/game.readFileApplication":              {originalFileSourceTable},
-	"againrom/pkg/game.documentApplication":              {"againrom/pkg/game.documentFirstFrame"},
-	"againrom/pkg/game.documentFirstFrame":               {originalFileSourceTable},
-	"againrom/pkg/game.fileStoreFirstFrame":              {originalFileSourceTable},
 	"againrom/pkg/game.firstFrameSourceOf":               {firstFrameRestore},
 	"againrom/pkg/game.firstFrameSource.firstFrame":      {firstFrameRestore},
+	"againrom/pkg/game.firstFrameSource.application":     {"againrom/pkg/game.firstFrameSource.firstFrame"},
+	"againrom/pkg/game.applicationOrigin.read":           {originalFileSourceTable, "againrom/pkg/game.firstFrameSource.application"},
 	"againrom/pkg/game.fileApplication.view":             {"againrom/pkg/game.firstFrameSource.firstFrame"},
 	"againrom/pkg/game.applyCurrentView":                 {"againrom/pkg/game.firstFrameSource.firstFrame"},
-	"againrom/pkg/game.originalFogPlane":                 {"againrom/pkg/game.documentFirstFrame", "againrom/pkg/game.validateOriginalApplicationSource"},
+	"againrom/pkg/game.originalFogPlane":                 {firstFrameRestore, "againrom/pkg/game.validateOriginalApplicationSource"},
 	"againrom/pkg/game.mapWorld.restoreApplicationState": {"againrom/pkg/game.settleLoadedApplication"},
 }
 

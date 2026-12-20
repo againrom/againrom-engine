@@ -816,7 +816,7 @@ func TestSecondMissionFileStateReads(t *testing.T) {
 	if err != nil || !present {
 		t.Fatalf("StateData %v %v", present, err)
 	}
-	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(rules.SpellGameSecond).BookRows, true)
+	raw, err := applicationOrigin{store: store, rows: data.SpellPresentationOf(rules.SpellGameSecond).BookRows, wordSelection: true}.state()
 	if err != nil || raw.Speed != 8 || raw.BookOpen != 1 || raw.Pressed != 6 || raw.ViewX != 8 || raw.ViewY != 29 || raw.Selection[0] != 1 {
 		t.Fatalf("application %+v %v", raw, err)
 	}
@@ -831,7 +831,7 @@ func TestSecondMissionFileStateReads(t *testing.T) {
 				copied.ValueRecords[i].Value = value
 			}
 		}
-		raw, err := originalApplicationStateOf(copied, data.SpellPresentationOf(rules.SpellGameSecond).BookRows, true)
+		raw, err := applicationOrigin{store: copied, rows: data.SpellPresentationOf(rules.SpellGameSecond).BookRows, wordSelection: true}.state()
 		return raw.Selection, err
 	}
 	if got, err := selection(sav.CityStateValueData{Kind: 2, Int32: 0x1234}); err != nil || !slices.Equal(got, []uint32{0x34}) {

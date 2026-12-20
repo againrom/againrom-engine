@@ -18,16 +18,16 @@ func TestOriginalFileSourcesRejectCaptureAndCasterBypasses(t *testing.T) {
 	const head = `package game
 type FrontEnd struct{}
 type originalSource struct{}
-func readOriginalApplicationState() {}
+func documentApplicationOrigin() {}
 func applyOriginalBuildingCasters() {}
-func originalFileSources() { readOriginalApplicationState(); applyOriginalBuildingCasters() }
+func originalFileSources() { documentApplicationOrigin(); applyOriginalBuildingCasters() }
 `
 	for _, tc := range []struct {
 		name, source, want string
 	}{
 		{"table", "func (f *FrontEnd) captureApplicationState() { originalFileSources() }", ""},
-		{"capture bypass", "func (f *FrontEnd) captureApplicationState() { readOriginalApplicationState() }", "FrontEnd.captureApplicationState references"},
-		{"capture function value", "func (f *FrontEnd) captureApplicationState() { read := readOriginalApplicationState; read() }", "FrontEnd.captureApplicationState references"},
+		{"capture bypass", "func (f *FrontEnd) captureApplicationState() { documentApplicationOrigin() }", "FrontEnd.captureApplicationState references"},
+		{"capture function value", "func (f *FrontEnd) captureApplicationState() { read := documentApplicationOrigin; read() }", "FrontEnd.captureApplicationState references"},
 		{"caster bypass", "func restore() { applyOriginalBuildingCasters() }", "restore references"},
 		{"caster function value", "var caster = applyOriginalBuildingCasters", "package scope references"},
 	} {
