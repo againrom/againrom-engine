@@ -20,8 +20,8 @@ var originalFileSourceOwners = map[string][]string{
 	},
 	"againrom/pkg/game.originalTownSource":                    {"againrom/pkg/game.CampaignSession.adoptTownGroups"},
 	"againrom/pkg/game.CampaignSession.adoptTownGroups":       {"againrom/pkg/game.CampaignSession.restoreOriginalTown"},
-	"againrom/pkg/game.originalSource.readMissionApplication": {"againrom/pkg/game.originalSource.prepareMission"},
-	"againrom/pkg/game.originalSource.adoptMissionState":      {"againrom/pkg/game.originalSource.prepareMission"},
+	"againrom/pkg/game.originalSource.readMissionApplication": {"againrom/pkg/game.originalLoadSteps"},
+	"againrom/pkg/game.originalSource.adoptMissionState":      {"againrom/pkg/game.originalLoadSteps"},
 	"againrom/pkg/game.documentApplicationOrigin": {
 		"againrom/pkg/game.firstFrameSource.application",
 		"againrom/pkg/game.validateOriginalApplicationSource",

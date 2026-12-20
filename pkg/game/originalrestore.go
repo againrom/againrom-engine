@@ -473,12 +473,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 // and starting the world. The opener installs the returned fog plane after it.
 func (src *originalSource) prepareMission(in originalInstall, plan *originalMissionPlan) func(*alm.Map) (*originalFog, error) {
 	sf, n, restored, report := src.sf, src.campaign.mission, plan.restored, plan.report
-	graph, dead, missionDocument, documentOrigins := src.graph, src.dead, src.missionDocument, src.documentOrigins
-	tails, hasTails, cellRecords, hasCellRecords := src.tails, src.hasTails, src.cellRecords, src.hasCellRecords
-	spellEffects, hasSpellEffects, projectiles, hasProjectiles := src.spellEffects, src.hasSpellEffects, src.projectiles, src.hasProjectiles
-	buildings, hasBuildings, ground, hasGround, groundUnsupported := src.buildings, src.hasBuildings, src.ground, src.hasGround, src.groundUnsupported
-	session, hasSession := src.session, src.hasSession
-	holdings, pools, books, profiles := src.holdings, src.pools, src.books, src.profiles
+	graph, dead, missionDocument, hasGround := src.graph, src.dead, src.missionDocument, src.hasGround
 	// The opener installs the returned fog plane after prepare.
 	return func(m *alm.Map) (*originalFog, error) {
 		r := OriginalSaveResume{
@@ -520,83 +515,11 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			g = &originalFog{}
 		}
 		g.after = func(ms *Mission) error {
-			if err := applyOriginalCellTails(ms, tails, hasTails, &r); err != nil {
-				return err
-			}
-			if err := applyOriginalStructuresCurrent(ms, buildings, hasBuildings, in.table, in.archives.Containers, missionDocument, &r, src.campaign.actions, sf); err != nil {
-				return err
-			}
-			src.adoptMissionState(ms)
-			if err := applyOriginalCellRecords(ms, cellRecords, hasCellRecords, registry, &r); err != nil {
-				return err
-			}
-			if err := applyOriginalSpellEffects(ms, spellEffects, hasSpellEffects, &r); err != nil {
-				return err
-			}
-			if err := applyOriginalProjectiles(ms, projectiles, hasProjectiles, &r); err != nil {
-				return err
-			}
-			if err := applyOriginalGround(ms, ground, src.groundIDs, hasGround, groundUnsupported, in.table, &r); err != nil {
-				return err
-			}
-			if err := admitOriginalActorRegistry(ms, registry, in.table, missionDocument); err != nil {
-				return err
-			}
-			if err := decodeWorldCarriersFrom(archiveLiving, carrierDecode{w: ms.World, ms: ms, src: src, report: &r, table: in.table}); err != nil {
-				return err
-			}
-			if err := applyOriginalSession(ms, session, hasSession, &r); err != nil {
-				return err
-			}
-			if err := restoreOriginalActors(ms, holdings, pools, books, in.table, &r, profiles); err != nil {
-				return err
-			}
-			if err := applyOriginalFacings(ms, sf.Actors, r.Party.SourceOffsets); err != nil {
-				return err
-			}
-			if err := decodeWorldCarriersFrom(archiveDead, carrierDecode{w: ms.World, ms: ms, src: src, report: &r}); err != nil {
-				return err
-			}
-			if err := applyOriginalActorSpellbooks(ms, slices.DeleteFunc(slices.Clone(books), func(b sav.ActorSpellbook) bool { return !b.Corpse }), &r); err != nil {
-				return err
-			}
-			if err := applyOriginalGroups(ms, src.dead, &r); err != nil {
-				return err
-			}
-			if err := importSavedDocument(ms, missionDocument, documentOrigins); err != nil {
-				return err
-			}
-			if err := restoreOriginalRandomState(ms, src.campaign.randomSession, src.currentRandom); err != nil {
-				return err
-			}
-			if err := importOriginalCellPlanes(ms, in.archives.Containers, in.table.ModTerrain(), src.heldDocument); err != nil {
-				return err
-			}
-			if err := importSecondPlayers(ms, src.heldDocument); err != nil {
-				return err
-			}
-			if err := importSavedSackObjects(ms, ms.savedDocument); err != nil {
-				return err
-			}
-			if err := applyOriginalDying(ms, &r); err != nil {
-				return err
-			}
-			if err := importOriginalActorEffects(ms); err != nil {
-				return err
-			}
-			if err := importOriginalWorldEffects(ms, in.table, in.archives.Containers, src.heldDocument, &r); err != nil {
-				return err
-			}
-			if err := restoreOriginalActions(ms, in.table); err != nil {
-				return err
-			}
-			restoreLoadedRuntimeIDs(ms, missionDocument, documentOrigins)
-			if err := src.readMissionApplication(ms); err != nil {
-				return err
-			}
-			ms.resumeBookWalk = true
-			if err := decodeWorldCarriersFrom(entryRecord, carrierDecode{w: ms.World, ms: ms}); err != nil {
-				return err
+			l := originalLoad{ms: ms, src: src, in: in, registry: registry, r: &r}
+			for _, step := range originalLoadSteps() {
+				if err := step.run(l); err != nil {
+					return err
+				}
 			}
 			currentGroups, _, _ := ms.World.SavedGroups()
 			r.GroupsRestored, r.GroupIssues = len(currentGroups), ms.World.SavedGroupIssues()
@@ -609,5 +532,97 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 		}
 		g.done = report
 		return g, nil
+	}
+}
+
+// originalLoad is what an original LOAD step reads and writes: the mission
+// the opener built, the source and install the LOAD reads, the actor
+// registry the prepare hook built and the report the steps fill.
+type originalLoad struct {
+	ms       *Mission
+	src      *originalSource
+	in       originalInstall
+	registry *originalActorRegistry
+	r        *OriginalSaveResume
+}
+
+// originalLoadStep is one step of an original LOAD once the fog plane is
+// applied. apply binds the step's arguments from the load; a step without
+// apply runs every carrier row that decodes carrier.
+type originalLoadStep struct {
+	apply   func(l originalLoad) error
+	carrier carrierRecord
+}
+
+func (s originalLoadStep) run(l originalLoad) error {
+	if s.apply != nil {
+		return s.apply(l)
+	}
+	return decodeWorldCarriersFrom(s.carrier, carrierDecode{w: l.ms.World, ms: l.ms, src: l.src, report: l.r, table: l.in.table})
+}
+
+// originalLoadSteps is the order of an original LOAD's World writes once the
+// fog plane is applied. The after hook runs the steps in table order; a new
+// record is placed here, by its row.
+func originalLoadSteps() []originalLoadStep {
+	return []originalLoadStep{
+		{apply: func(l originalLoad) error { return applyOriginalCellTails(l.ms, l.src.tails, l.src.hasTails, l.r) }},
+		{apply: func(l originalLoad) error {
+			return applyOriginalStructuresCurrent(l.ms, l.src.buildings, l.src.hasBuildings, l.in.table, l.in.archives.Containers, l.src.missionDocument, l.r, l.src.campaign.actions, l.src.sf)
+		}},
+		{apply: func(l originalLoad) error { l.src.adoptMissionState(l.ms); return nil }},
+		{apply: func(l originalLoad) error {
+			return applyOriginalCellRecords(l.ms, l.src.cellRecords, l.src.hasCellRecords, l.registry, l.r)
+		}},
+		{apply: func(l originalLoad) error {
+			return applyOriginalSpellEffects(l.ms, l.src.spellEffects, l.src.hasSpellEffects, l.r)
+		}},
+		{apply: func(l originalLoad) error {
+			return applyOriginalProjectiles(l.ms, l.src.projectiles, l.src.hasProjectiles, l.r)
+		}},
+		{apply: func(l originalLoad) error {
+			return applyOriginalGround(l.ms, l.src.ground, l.src.groundIDs, l.src.hasGround, l.src.groundUnsupported, l.in.table, l.r)
+		}},
+		{apply: func(l originalLoad) error {
+			return admitOriginalActorRegistry(l.ms, l.registry, l.in.table, l.src.missionDocument)
+		}},
+		{carrier: archiveLiving},
+		{apply: func(l originalLoad) error { return applyOriginalSession(l.ms, l.src.session, l.src.hasSession, l.r) }},
+		{apply: func(l originalLoad) error {
+			return restoreOriginalActors(l.ms, l.src.holdings, l.src.pools, l.src.books, l.in.table, l.r, l.src.profiles)
+		}},
+		{apply: func(l originalLoad) error {
+			return applyOriginalFacings(l.ms, l.src.sf.Actors, l.r.Party.SourceOffsets)
+		}},
+		{carrier: archiveDead},
+		{apply: func(l originalLoad) error {
+			corpses := slices.DeleteFunc(slices.Clone(l.src.books), func(b sav.ActorSpellbook) bool { return !b.Corpse })
+			return applyOriginalActorSpellbooks(l.ms, corpses, l.r)
+		}},
+		{apply: func(l originalLoad) error { return applyOriginalGroups(l.ms, l.src.dead, l.r) }},
+		{apply: func(l originalLoad) error {
+			return importSavedDocument(l.ms, l.src.missionDocument, l.src.documentOrigins)
+		}},
+		{apply: func(l originalLoad) error {
+			return restoreOriginalRandomState(l.ms, l.src.campaign.randomSession, l.src.currentRandom)
+		}},
+		{apply: func(l originalLoad) error {
+			return importOriginalCellPlanes(l.ms, l.in.archives.Containers, l.in.table.ModTerrain(), l.src.heldDocument)
+		}},
+		{apply: func(l originalLoad) error { return importSecondPlayers(l.ms, l.src.heldDocument) }},
+		{apply: func(l originalLoad) error { return importSavedSackObjects(l.ms, l.ms.savedDocument) }},
+		{apply: func(l originalLoad) error { return applyOriginalDying(l.ms, l.r) }},
+		{apply: func(l originalLoad) error { return importOriginalActorEffects(l.ms) }},
+		{apply: func(l originalLoad) error {
+			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
+		}},
+		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
+		{apply: func(l originalLoad) error {
+			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins)
+			return nil
+		}},
+		{apply: func(l originalLoad) error { return l.src.readMissionApplication(l.ms) }},
+		{apply: func(l originalLoad) error { l.ms.resumeBookWalk = true; return nil }},
+		{carrier: entryRecord},
 	}
 }
