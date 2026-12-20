@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -295,6 +297,34 @@ func TestApplicationOriginalFogDefaultsMissingFirstState(t *testing.T) {
 		if v != want {
 			t.Fatalf("cell %d = %d, want %d", i, v, want)
 		}
+	}
+}
+
+func TestApplicationOriginalSecondGameSpeedDefaultsToTheHeldSpeed(t *testing.T) {
+	_, source, _ := applicationSnapshotFixture(t)
+	doc, err := sav.CloneDocumentData(*source.SavedDocument.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	speed := -1
+	for i := range doc.State.ValueRecords {
+		if doc.State.ValueRecords[i].Path == "/GameOptions/Speed" {
+			speed = i
+		}
+	}
+	if speed < 0 {
+		t.Fatal("fixture must carry the Speed leaf")
+	}
+	doc.State.ValueRecords = slices.Delete(doc.State.ValueRecords, speed, speed+1)
+	rows := data.SpellPresentationOf(rules.SpellGameSecond).BookRows
+	for _, tc := range []struct{ held, want int32 }{{12, 8}, {3, 3}} {
+		raw, err := applicationOrigin{store: doc.State, rows: rows, wordSelection: true}.withHeldSpeed(int(tc.held)).state()
+		if err != nil || raw.Speed != tc.want {
+			t.Fatalf("held speed %d reads %d, want %d: %v", tc.held, raw.Speed, tc.want, err)
+		}
+	}
+	if _, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeldSpeed(3).state(); err == nil {
+		t.Fatal("a first-game document without the Speed leaf was accepted")
 	}
 }
 

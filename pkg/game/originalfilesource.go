@@ -100,7 +100,7 @@ func originalFileSources() []originalFileSource {
 				return (mw.applicationState == nil || mw.applicationState.LocalOnly) && mw.mission != nil && mw.mission.state != nil && mw.mission.state.savedDocument != nil && mw.mission.state.savedDocument.Document != nil
 			},
 			captureApplication: func(mw *mapWorld) (OriginalStateData, error) {
-				return documentApplicationOrigin(mw.mission.state.savedDocument.Document).state()
+				return documentApplicationOrigin(mw.mission.state.savedDocument.Document).withHeldSpeed(nearestOriginalSpeed(mw.clock.Period())).state()
 			},
 		},
 		{
@@ -183,7 +183,16 @@ type applicationOrigin struct {
 	store         sav.DocumentStateData
 	rows          []uint16
 	wordSelection bool
+	heldSpeed     int32
+	speedHeld     bool
 	err           error
+}
+
+// withHeldSpeed names the speed index a running map held before the load: a
+// second-game store without /GameOptions/Speed keeps it (R2-ENGINE-4602).
+func (o applicationOrigin) withHeldSpeed(speed int) applicationOrigin {
+	o.heldSpeed, o.speedHeld = int32(speed), true
+	return o
 }
 
 // documentApplicationOrigin is an original save's decoded document as an
@@ -231,6 +240,20 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 		{"/Inventory/IsOpen", &state.InventoryOpen}, {"/SpellBook/IsOpen", &state.BookOpen},
 		{"/SpellBook/Pressed", &state.Pressed}, {"/View/X", &state.ViewX}, {"/View/Y", &state.ViewY},
 	} {
+		if leaf.path == "/GameOptions/Speed" && wordSelection {
+			_, present, err := store.ReadLeaf(leaf.path)
+			if err != nil {
+				return state, err
+			}
+			if !present {
+				held := int32(terrain.DefaultSpeedIndex)
+				if o.speedHeld {
+					held = o.heldSpeed
+				}
+				*leaf.dst = int32(terrain.ClampSpeedIndex(int(held)))
+				continue
+			}
+		}
 		value, err := readStateLeaf(store, leaf.path, 2)
 		if err != nil {
 			return state, err

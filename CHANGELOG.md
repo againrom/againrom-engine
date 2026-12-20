@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] Loading a second-game mission save that holds no game speed now keeps the speed you were playing at instead of refusing the save.
 - [ROM1] On the character generator's first page, moving the pointer over another hero picture with the left button held now lights that picture without changing the name, as in the original.
 - [ROM1] With the original random generator on, the stars in item cells now follow the hall of fame of the profile in use: a missing or empty hall there places them as the original's missing hall does; before, only the installed hall decided.
 - [ROM1] On a first-game multiplayer map, a script message raised while a dialogue is open now waits and shows after it closes, in the order raised, as in the second game; before, it was lost.

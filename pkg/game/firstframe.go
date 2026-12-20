@@ -25,7 +25,7 @@ func (src *firstFrameSource) application(mw *mapWorld) (*fileApplication, error)
 	if document == nil {
 		return nil, nil
 	}
-	return documentApplicationOrigin(document).read(mw.world, func() (map[uint32]uint32, error) {
+	return documentApplicationOrigin(document).withHeldSpeed(nearestOriginalSpeed(mw.clock.Period())).read(mw.world, func() (map[uint32]uint32, error) {
 		return applicationActorIDs(document, src.document.Actors, mw.world)
 	})
 }
