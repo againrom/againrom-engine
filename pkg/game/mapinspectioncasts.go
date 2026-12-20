@@ -32,16 +32,15 @@ func castViewOf(m *mapedit.Editor) castView {
 	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord}
 }
 
-var castWords = map[string]struct{ Word string }{
-	"spell": {Word: "editor.cast.spell"}, "power": {Word: "editor.cast.power"}, "link": {Word: "editor.cast.link"},
-	"triggerx": {Word: "editor.cast.x"}, "triggery": {Word: "editor.cast.y"}, "castkind": {Word: "editor.cast.kind"},
-	"sourcex": {Word: "editor.cast.sourcex"}, "sourcey": {Word: "editor.cast.sourcey"},
-	"targetx": {Word: "editor.cast.targetx"}, "targety": {Word: "editor.cast.targety"},
-	"tile": {Word: "editor.cast.tile"}, "unit": {Word: "editor.cast.unit"}, "structure": {Word: "editor.cast.structure"},
-	"trap": {Word: "editor.cast.trap"}, "book": {Word: "editor.cast.book"}, "caster": {Word: "editor.cast.caster"}, "unknown": {Word: "editor.cast.unknown"},
-	"mode0": {Word: "editor.cast.mode0"}, "mode1": {Word: "editor.cast.mode1"}, "mode2": {Word: "editor.cast.mode2"}, "mode3": {Word: "editor.cast.mode3"},
-
-	"unbound": {Word: "editor.cast.unbound"}, "castpower": {Word: "editor.cast.castpower"},
+// castWords are the words of a type-9 record's label. The field names come
+// from the field tables, which key each cell by its mapedit.CellRole.
+var castWords = struct {
+	Unknown, Trap, Tile, Structure, Unit, Book, Caster, Unbound string
+	Mode                                                        [4]string
+}{
+	Unknown: "editor.cast.unknown", Trap: "editor.cast.trap", Tile: "editor.cast.tile", Structure: "editor.cast.structure",
+	Unit: "editor.cast.unit", Book: "editor.cast.book", Caster: "editor.cast.caster", Unbound: "editor.cast.unbound",
+	Mode: [4]string{"editor.cast.mode0", "editor.cast.mode1", "editor.cast.mode2", "editor.cast.mode3"},
 }
 
 var cellSpellTemplates = []struct {
@@ -109,7 +108,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	if e.X == 0 && e.Y == 0 {
 		return r
 	}
-	word := func(key string) string { return x.word(castWords[key].Word) }
+	word := x.word
 	spell := fmt.Sprintf("%d", uint16(e.SpellRaw))
 	for _, c := range x.recordCatalog("spell") {
 		if c.Value == int64(uint16(e.SpellRaw)) {
@@ -117,21 +116,21 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 			break
 		}
 	}
-	r.Label = fmt.Sprintf(word("unknown"), e.A)
+	r.Label = fmt.Sprintf(word(castWords.Unknown), e.A)
 	switch {
 	case mapedit.IsTrapKind(e.A) && len(e.Elements) >= 2:
 		r.Cell, r.Size, r.Spatial = image.Pt(int(e.X), int(e.Y)), image.Pt(1, 1), true
 		for _, cell := range e.Elements[:2] {
 			r.LinkedCells = append(r.LinkedCells, image.Pt(int(cell.Kind), int(cell.Low)))
 		}
-		from, to := "tile", "tile"
+		from, to := castWords.Tile, castWords.Tile
 		if e.A&1 != 0 {
-			from = "structure"
+			from = castWords.Structure
 		}
 		if e.A&2 != 0 {
-			to = "unit"
+			to = castWords.Unit
 		}
-		r.Label = fmt.Sprintf(word("trap"), word(from), word(to), spell, uint16(e.SpellRaw>>16))
+		r.Label = fmt.Sprintf(word(castWords.Trap), word(from), word(to), spell, uint16(e.SpellRaw>>16))
 		if cast.trap != "" {
 			source, target := e.Elements[0], e.Elements[1]
 			r.Label = fmt.Sprintf(x.word(cast.trap), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low), uint8(target.Kind), uint8(target.Low))
@@ -143,7 +142,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	case e.A == 8:
 		r.UnitBook = true
 		r.Cell, r.Spatial = image.Pt(int(e.X), int(e.Y)), true
-		r.Label = fmt.Sprintf(word("book"), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16))
+		r.Label = fmt.Sprintf(word(castWords.Book), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16))
 		if m != nil {
 			for _, u := range m.Units {
 				if uint32(u.UnitID) == uint32(e.B)|uint32(e.C)<<16 {
@@ -155,7 +154,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.FixedCell = true
 	case e.A == 4:
 		r.Cell, r.Spatial = image.Pt(int(e.X), int(e.Y)), true
-		r.Label = fmt.Sprintf(word("caster"), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16), e.Tag)
+		r.Label = fmt.Sprintf(word(castWords.Caster), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16), e.Tag)
 		if m != nil {
 			for _, o := range m.Objects {
 				if structureBindingID(o) == uint32(e.B)|uint32(e.C)<<16 {
@@ -170,7 +169,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.Size, r.Marker = image.Pt(1, 1), spell
 	}
 	if !spellBound(m, e) {
-		r.Label = fmt.Sprintf(word("unbound"), r.Label)
+		r.Label = fmt.Sprintf(word(castWords.Unbound), r.Label)
 	}
 	r.SetSize = setSize
 	if setSize > 0 {

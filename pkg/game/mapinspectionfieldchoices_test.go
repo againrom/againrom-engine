@@ -143,7 +143,7 @@ func referenceRecordChoices(s *mapInspectionEdits, kind string, index int, key s
 	if kind == "Enchantment" && key == "castkind" {
 		var out []ui.InspectionChoice
 		for i := 0; i < 4; i++ {
-			out = append(out, ui.InspectionChoice{Value: int64(i), Label: plainText(s.inspector.word(castWords[fmt.Sprintf("mode%d", i)].Word))})
+			out = append(out, ui.InspectionChoice{Value: int64(i), Label: plainText(s.inspector.word(castWords.Mode[i]))})
 		}
 		return out
 	}

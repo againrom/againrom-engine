@@ -206,7 +206,7 @@ func scriptLinkChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 func castKindChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
 	var out []ui.InspectionChoice
 	for i := 0; i < 4; i++ {
-		out = append(out, s.inspector.wordChoice(int64(i), castWords[fmt.Sprintf("mode%d", i)].Word))
+		out = append(out, s.inspector.wordChoice(int64(i), castWords.Mode[i]))
 	}
 	return out
 }

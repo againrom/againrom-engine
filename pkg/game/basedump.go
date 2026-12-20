@@ -62,7 +62,7 @@ func (f *FrontEnd) WriteBaseDump(dir string) (BaseDumpReport, error) {
 	if err != nil {
 		return BaseDumpReport{}, err
 	}
-	report := BaseDumpReport{Dir: abs, Base: BaseID(InspectInstall(f.Archives.Root))}
+	report := BaseDumpReport{Dir: abs, Base: f.Archives.BaseID()}
 	if err := refuseBaseDumpInInstall(f.Archives.Root, abs); err != nil {
 		return BaseDumpReport{}, err
 	}
