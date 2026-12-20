@@ -89,15 +89,7 @@ func savedObjectRefIDs(ids []sim.SavedObjectID, indices map[sim.SavedObjectID]ui
 }
 
 func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObjectID]uint16) (sav.DocumentRecordData, error) {
-	class := "Item"
-	switch row.Value.SourceEquipment.Class {
-	case sim.SourceWeapon:
-		class = "Weapon"
-	case sim.SourceArmor:
-		class = "Armor"
-	case sim.SourceShield:
-		class = "Shield"
-	}
+	class := savedItemClassName(row.Value.SourceEquipment.Class)
 	if class != "Item" {
 		// A token minted while the Item was unclassed carries no row.
 		row.Token.T0C = equipmentDefinitionRow(row.Value.Code, row.Value.SourceEquipment.DefinitionRow)

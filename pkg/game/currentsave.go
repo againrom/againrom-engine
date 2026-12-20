@@ -321,7 +321,7 @@ func (b *generatedDocumentBuilder) currentCityHoldings(index uint16, member mapl
 }
 func currentCityItem(item sim.ItemInstance, t *mapload.Table) sim.ItemInstance {
 	kind := item.Kind
-	item = constructedGeneratedItem(item, t)
+	item = cityItemWeight(mapload.SourceConstructedItem(item, t))
 	item.Kind = kind
 	item.ObjectID = 0
 	return item

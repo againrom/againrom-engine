@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
-	"math"
 	"strings"
 	"testing"
 
@@ -212,8 +211,6 @@ func TestNativeCityItemsRefuseMissingAndRetainedOperands(t *testing.T) {
 		edit  func(*sim.ItemInstance)
 		want  string
 	}{
-		{"shape operands", nil, func(*sim.ItemInstance) {}, "F48 constructor operands"},
-		{"nonfinite", &mapload.Table{Shapes: nativeItemScale{1, 1, 1, math.Inf(1)}, Materials: nativeItemScale{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, func(*sim.ItemInstance) {}, "F48 constructor product"},
 		{"first spell", nativeItemTestTable(), func(i *sim.ItemInstance) {
 			i.Effects = []sim.ItemEffect{{Kind: 41, Operand: 29}, {Kind: 41, Operand: 1}}
 		}, "first kind41 id 29"},

@@ -18,35 +18,6 @@ import (
 // IS W6A/A52/S50 and .OwnKind IS W50/A50 by that type's own doc comment, so
 // the shapes agree by construction, not by parallel guesswork.
 
-// nativeCityItemToken extends nativeCityToken with the one generic Token
-// field only an Item/Weapon/Armor/Shield head uses: price at this+0x1c
-// (bytes 25:29 — SAV-OBJ-014's own byte map: "u32 this+0x1c" follows the
-// u16 marker at this+0x0e and precedes the identity/reference pair every
-// non-Player class shares). Every other offset is the same shared 37-byte
-// head nativeCityToken already builds and city_test.go already proves valid
-// for a Human; SAV-OBJ-014 (promoted) establishes that head is
-// byte-identical in role across nine of the ten non-Player classes, Item
-// among them.
-//
-// HERO-SKILLGATE-074
-func nativeCityItemToken(identity, owner uint32, row byte, price int32) []byte {
-	b := nativeCityToken(identity, owner, row, 0x21)
-	binary.LittleEndian.PutUint32(b[25:29], uint32(price))
-	return b
-}
-
-// nativeCityItemFields writes the established Item fields. Shape/material
-// and the uncolumned F48 constructor result are supplied separately below.
-// The final F47 byte remains outside the admitted constructor's known fields.
-func nativeCityItemFields(code, stack uint16, kind uint8, weight int16) []byte {
-	f := make([]byte, 12)
-	binary.LittleEndian.PutUint16(f[0:2], code)
-	binary.LittleEndian.PutUint16(f[2:4], stack)
-	f[4] = kind
-	binary.LittleEndian.PutUint16(f[9:11], uint16(weight))
-	return f
-}
-
 type nativeCityItemConstruction struct {
 	Shape, Material uint8
 	F48             uint16
@@ -72,72 +43,59 @@ func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCit
 	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(c.A()), F48: uint16(int32(math.Trunc(v)))}, nil
 }
 
-// nativeCityItemObject reuses the concrete combat and weight constructor.
-// A retained registry identity has no saved field and edge carriers here; the
-// item is written from its current values under the minted identity
-// (DIV-6680). Fresh base Items use the ITEM-CLASS-001 constructor weight1
-// only when no explicit weight is present.
-func nativeCityItemObject(item sim.ItemInstance, identity, owner uint32, table *mapload.Table) (sav.CityObjectData, error) {
-	item.ObjectID = 0
-	if err := item.ValidateWeight(); err != nil {
-		return sav.CityObjectData{}, originalCityUnsupportedf("native city item code %d has unsupported current operands: %v", item.Code, err)
+// nativeCityItemObjects writes one record of count units of item through
+// cityItemRecord as mission city objects: the Item, then each Effect and the
+// owned Spell, to follow base objects. mint is the document's identity
+// allocator; every token names owner.
+func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner uint32, table *mapload.Table, mint func() uint32) ([]sav.CityObjectData, error) {
+	var id sim.SavedObjectID
+	row, effects, spell, err := cityItemRecord(sim.StackItem(item, count), table, func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
+		id++
+		var token sim.SavedObjectToken
+		_, err := binary.Decode(nativeCityToken(mint(), owner, 0, 0x21), binary.LittleEndian, &token)
+		return id, token, err
+	})
+	if err != nil {
+		return nil, originalCityUnsupportedf("native city item code %d has unsupported current operands: %v", item.Code, err)
 	}
-	class := "Item"
+	v := row.Value
+	token, _ := binary.Append(nil, binary.LittleEndian, row.Token)
+	fields := make([]byte, 12)
+	binary.LittleEndian.PutUint16(fields[0:2], v.Code)
+	binary.LittleEndian.PutUint16(fields[2:4], uint16(v.Count))
+	fields[4], fields[5], fields[6], fields[11] = v.Kind, row.F45, row.F46, row.F47
+	binary.LittleEndian.PutUint16(fields[7:9], row.F48)
+	binary.LittleEndian.PutUint16(fields[9:11], uint16(v.Weight))
 	var derived []byte
-	row := item.SourceEquipment.DefinitionRow
-	switch item.SourceEquipment.Class {
+	s := v.SourceEquipment
+	switch s.Class {
 	case sim.SourceWeapon:
-		class = "Weapon"
-		derived = make([]byte, 47)
-		copy(derived[:24], item.SourceEquipment.Attack[:])
-		copy(derived[24:46], item.SourceEquipment.Defence[:])
-		derived[46] = item.SourceEquipment.OwnKind
+		derived = append(append(append(derived, s.Attack[:]...), s.Defence[:]...), s.OwnKind)
 	case sim.SourceArmor:
-		class = "Armor"
-		derived = make([]byte, 23)
-		copy(derived[:22], item.SourceEquipment.Defence[:])
-		derived[22] = item.SourceEquipment.OwnKind
+		derived = append(append(derived, s.Defence[:]...), s.OwnKind)
 	case sim.SourceShield:
-		class = "Shield"
-		derived = make([]byte, 22)
-		copy(derived, item.SourceEquipment.Defence[:])
-	default:
-		if data.ItemCode(item.Code).Family().Equipment() {
-			return sav.CityObjectData{}, originalCityUnsupportedf(
-				"native city save has no installed Weapons/Armor/Shields row to bind item code %d", item.Code)
-		}
-		row = 0
-		if !item.WeightPresent {
-			item.Weight, item.WeightPresent = 1, true
-		}
+		derived = append(derived, s.Defence[:]...)
 	}
-	if !item.WeightPresent {
-		return sav.CityObjectData{}, originalCityUnsupportedf("native city item code %d has no explicit equipment weight", item.Code)
+	out := []sav.CityObjectData{{Class: savedItemClassName(s.Class), Item: &sav.CityItemData{Token: token, Fields: fields, Derived: derived}}}
+	// ITEM-SAVE-014 / ITEM-EFFSAVE-077 place a counted, ordered list of
+	// Effect references before the Item fields, outside its Derived tail.
+	// Native item effects have state zero (SAV-776).
+	for _, effect := range effects {
+		effectFields := make([]byte, 7)
+		effectFields[0], effectFields[1] = effect.Value.Kind, effect.Value.Mode
+		binary.LittleEndian.PutUint32(effectFields[2:6], effect.Value.Operand)
+		effectToken, _ := binary.Append(nil, binary.LittleEndian, effect.Token)
+		out = append(out, sav.CityObjectData{Class: savedclass.EffectName, Effect: &sav.CityEffectData{Token: effectToken, Fields: effectFields}})
+		out[0].Item.Effects = append(out[0].Item.Effects, uint16(base+len(out)))
 	}
-	if item.SourceEquipment.EffectsUnsupported {
-		return sav.CityObjectData{}, originalCityUnsupportedf("native city item code %d has unsupported retained Effect state", item.Code)
+	if spell != nil {
+		spellFields := nativeCitySpellFields(sim.SpellRule{ID: uint16(spell.Value.ID), MaxRange: spell.Value.Range,
+			ManaCost: int32(spell.Value.ManaCost)}, spell.This)
+		spellFields[2] = spell.Value.Defensive
+		out = append(out, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: spellFields}})
+		out[0].Item.WeaponExtra = uint16(base + len(out))
 	}
-	if class != "Item" {
-		row = equipmentDefinitionRow(item.Code, row)
-	}
-	token := nativeCityItemToken(identity, owner, row, item.Price)
-	fields := nativeCityItemFields(item.Code, 1, item.Kind, item.Weight)
-	if class != "Item" && item.NativeRecord == nil {
-		construction, err := nativeCityItemConstructionFor(item.Code, table)
-		if err != nil {
-			return sav.CityObjectData{}, err
-		}
-		fields[5], fields[6] = construction.Shape, construction.Material
-		binary.LittleEndian.PutUint16(fields[7:9], construction.F48)
-	}
-	if history := item.NativeRecord; history != nil {
-		current := history.Token
-		current.T0C, current.T1C = row, uint32(item.Price)
-		token, _ = binary.Append(nil, binary.LittleEndian, current)
-		fields[5], fields[6], fields[11] = history.F45, history.F46, history.F47
-		binary.LittleEndian.PutUint16(fields[7:9], history.F48)
-	}
-	return sav.CityObjectData{Class: class, Item: &sav.CityItemData{Token: token, Fields: fields, Derived: derived}}, nil
+	return out, nil
 }
 
 // A saved owned Spell is current state. Only a freshly equipped weapon needs
@@ -288,32 +246,13 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		if len(objects) > 65535-extra || len(item.Effects) > 65535-extra-len(objects) {
 			return 0, originalCityUnsupportedf("native city item effects exceed the object reference range")
 		}
-		obj, err := nativeCityItemObject(item, mint(), owner, table)
+		item.SourceEquipment.Spell = spell
+		written, err := nativeCityItemObjects(len(objects), item, count, owner, table, mint)
 		if err != nil {
 			return 0, err
 		}
-		binary.LittleEndian.PutUint16(obj.Item.Fields[2:4], uint16(count))
-		objects = append(objects, obj)
-		ref := uint16(len(objects))
-		// ITEM-SAVE-014 / ITEM-EFFSAVE-077 place a counted, ordered list of
-		// Effect references before the Item fields, outside its Derived tail.
-		// Native item effects have state zero (SAV-776).
-		for _, effect := range item.Effects {
-			fields := make([]byte, 7)
-			fields[0], fields[1] = effect.Kind, effect.Mode
-			binary.LittleEndian.PutUint32(fields[2:6], effect.Operand)
-			objects = append(objects, sav.CityObjectData{Class: savedclass.EffectName, Effect: &sav.CityEffectData{
-				Token: nativeCityToken(mint(), owner, 0, 0), Fields: fields,
-			}})
-			obj.Item.Effects = append(obj.Item.Effects, uint16(len(objects)))
-		}
-		if spell.Present {
-			fields := nativeCitySpellFields(sim.SpellRule{ID: uint16(spell.ID), MaxRange: spell.Range,
-				ManaCost: int32(spell.ManaCost)}, mint())
-			fields[2] = spell.Defensive
-			objects = append(objects, sav.CityObjectData{Class: "Spell", Spell: &sav.CitySpellData{Fields: fields}})
-			obj.Item.WeaponExtra = uint16(len(objects))
-		}
+		objects = append(objects, written...)
+		ref := uint16(len(objects) - len(written) + 1)
 		return ref, nil
 	}
 	unit.Equipment = make([]uint16, 13)

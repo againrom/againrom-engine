@@ -451,7 +451,7 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 				}
 			}
 			var sequence sim.SavedObjectID
-			row, _, _, err := sim.ConstructSavedItem(sim.StackItem(value, count), func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
+			row, _, _, err := cityItemRecord(sim.StackItem(value, count), b.table, func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
 				sequence++
 				if sequence == 1 {
 					if source, present := p.graph.ItemRecords[node.ID]; present {
@@ -480,11 +480,6 @@ func (p *cityObjectProjection) emit(b *generatedDocumentBuilder, a *currentActio
 				}
 			}
 			row.ID, row.Effects, row.Spell = id, slices.Clone(node.Effects), node.Spell
-			if value.SourceEquipment.Class != 0 && value.NativeRecord == nil {
-				if construction, err := nativeCityItemConstructionFor(value.Code, b.table); err == nil {
-					row.F45, row.F46, row.F48 = construction.Shape, construction.Material, construction.F48
-				}
-			}
 			if source, present := p.graph.ItemRecords[node.ID]; present {
 				row.F45, row.F46, row.F47, row.F48 = source.F45, source.F46, source.F47, source.F48
 			}
