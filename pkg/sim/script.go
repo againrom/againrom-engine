@@ -762,16 +762,16 @@ func newScriptOn(dialect ScriptDialect, m scriptMachine, checks []ScriptCheck, i
 	// what the map asked for.
 	poisoned := make([]bool, registers)
 	var gaps []ScriptGap
-	rows := profile.scriptRows
+	ops := profile.scriptOps
 	for i := range cp {
-		if cp[i].Late || m.supportsCheck(cp[i].Op) || rows.check[cp[i].Op] != nil {
+		if cp[i].Late || m.supportsCheck(cp[i].Op) || ops.check[cp[i].Op].own {
 			continue
 		}
 		gaps = append(gaps, ScriptGap{Kind: ScriptGapCheck, Op: cp[i].Op, Index: int32(i)})
 		poisoned[cp[i].Register] = true
 	}
 	for i := range ip {
-		if m.supportsInstant(ip[i]) || rows.instant[ip[i].Op] != nil || profile.runsGroupArm(ip[i]) {
+		if m.supportsInstant(ip[i]) || ops.instant[ip[i].Op].own || profile.runsGroupArm(ip[i]) {
 			continue
 		}
 		g := ScriptGap{Kind: ScriptGapInstant, Op: ip[i].Op, Index: int32(i)}
@@ -1253,47 +1253,44 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 	if tr != nil {
 		before, lostBefore = w.checkResult(c.Register), w.lost
 	}
-	dispatched, wrote := true, false
-	silence := ScriptSilenceNone
-	write := func(v int32) {
-		w.setRegister(c.Register, v)
-		wrote = true
-	}
+	out := checkOutcome{w: w, register: c.Register, dispatched: true, silence: ScriptSilenceNone}
 	defer func() {
-		tr.check(i, c, before, lostBefore, dispatched, wrote, silence, w)
+		tr.check(i, c, before, lostBefore, out.dispatched, out.wrote, out.silence, w)
 	}()
 	if c.Late {
-		dispatched, silence = false, ScriptSilenceLateReference
+		out.dispatched, out.silence = false, ScriptSilenceLateReference
 		return
 	}
-	if body := w.game.scriptRows.check[c.Op]; body != nil {
-		v, ok := body(w, c)
-		if ok {
-			write(v)
-		} else {
-			silence = ScriptSilenceNoUnit
-		}
-		return
-	}
-	if !w.scriptMachine().supportsCheck(c.Op) {
-		dispatched, silence = false, ScriptSilenceUnsupported
+	op := w.game.scriptOps.check[c.Op]
+	if !op.own && !w.scriptMachine().supportsCheck(c.Op) {
+		out.dispatched, out.silence = false, ScriptSilenceUnsupported
 		tr.silence(i, c, ScriptSilenceUnsupported)
 		return
 	}
-	switch c.Op {
-	case ScriptCheckConstant:
+	// An arm this build does not implement has no row and writes nothing.
+	// It is already in Script.Unsupported and its readers are already inert;
+	// there is deliberately no default that writes a value.
+	if op.arm != nil {
+		op.arm(w, c, i, tr, &out)
+	}
+}
+
+// sharedCheckOps are the check op bodies both games share, one row per
+// opcode. A game's own rows replace them in its op table (newScriptOpTable).
+var sharedCheckOps = map[int32]checkArm{
+	ScriptCheckConstant: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// Preset at build time, never dispatched. Writing it here would
 		// overwrite every instant that has since set the variable it is.
-		dispatched, silence = false, ScriptSilenceBuildTimeConstant
-		return
+		out.dispatched, out.silence = false, ScriptSilenceBuildTimeConstant
+	},
 
-	case ScriptCheckVIP:
+	ScriptCheckVIP: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// Writes NO register. A trigger comparing two of these compares two
 		// registers nothing ever writes and is permanently false — which is what
 		// makes a "protect this unit" objective a trigger with no action.
 		e, ok := w.scriptEntity(c.Unit, c.HasUnit)
 		if !ok {
-			silence = ScriptSilenceNoUnit
+			out.silence = ScriptSilenceNoUnit
 			tr.silence(i, c, ScriptSilenceNoUnit)
 			return
 		}
@@ -1301,21 +1298,21 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 			w.lost++
 			tr.vipLoss(i, c.Unit)
 		}
-		silence = ScriptSilenceVIPNoValue
-		return
+		out.silence = ScriptSilenceVIPNoValue
+	},
 
-	case ScriptCheckGroupCount:
+	ScriptCheckGroupCount: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// Count the resolved registry's current members, excluding downed actors.
 		if !c.HasGroup {
-			silence = ScriptSilenceNoGroup
+			out.silence = ScriptSilenceNoGroup
 			tr.silence(i, c, ScriptSilenceNoGroup)
 			return
 		}
 		n := int32(0)
 		groups, err := w.resolveSavedGroups(c.Group)
 		if err != nil {
-			silence = ScriptSilenceUnsupported
-			tr.silence(i, c, silence)
+			out.silence = ScriptSilenceUnsupported
+			tr.silence(i, c, out.silence)
 			return
 		}
 		for _, g := range groups {
@@ -1325,34 +1322,34 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 				}
 			}
 		}
-		write(n)
-		return
+		out.write(n)
+	},
 
-	case ScriptCheckVariable:
+	ScriptCheckVariable: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// The variable read, and the reason a mission variable and a check
 		// result share one array: the subscript is the AUTHORED number, not a
 		// compiled one, so a map may name a register a check overwrites every
 		// pass. That collision is the map's to make and is reproduced.
-		write(w.registerAt(c.Args[0]))
-		return
+		out.write(w.registerAt(c.Args[0]))
+	},
 
-	case scriptprofile.ReadGlobalOp: // DIV-5108: 0 for a global the World does not hold
-		write(w.globalAt(c.Args[0]))
-		return
+	scriptprofile.ReadGlobalOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) { // DIV-5108: 0 for a global the World does not hold
+		out.write(w.globalAt(c.Args[0]))
+	},
 
-	case scriptprofile.RegisterOpenedOp:
-		write(w.documentOpened(c.Args[0]))
-		return
+	scriptprofile.RegisterOpenedOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		out.write(w.documentOpened(c.Args[0]))
+	},
 
-	case scriptprofile.EntryReadOp:
-		write(w.documentRead(c.Args[0], c.Args[1]))
-		return
+	scriptprofile.EntryReadOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		out.write(w.documentRead(c.Args[0], c.Args[1]))
+	},
 
-	case scriptprofile.HeroClassOp:
-		write(w.heroOfClass(c.Args[0]))
-		return
+	scriptprofile.HeroClassOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		out.write(w.heroOfClass(c.Args[0]))
+	},
 
-	case ScriptCheckSackAt:
+	ScriptCheckSackAt: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// THE SACK QUERY. It belongs HERE, beside ScriptCheckVariable, and not in
 		// the second switch below: a check-14 node carries two plain X/Y
 		// parameters and NAMES NO UNIT, so the second switch — reached only
@@ -1374,12 +1371,12 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		if w.sackAt(c.Args[0]&0xff, c.Args[1]&0xff) {
 			v = 1
 		}
-		write(v)
-		return
+		out.write(v)
+	},
 
-	case ScriptCheckPopulation:
+	ScriptCheckPopulation: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		if !c.HasPlayer {
-			silence = ScriptSilenceNoPlayer
+			out.silence = ScriptSilenceNoPlayer
 			tr.silence(i, c, ScriptSilenceNoPlayer)
 			return
 		}
@@ -1389,12 +1386,12 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 				n++
 			}
 		}
-		write(n)
-		return
+		out.write(n)
+	},
 
-	case ScriptCheckNearest:
+	ScriptCheckNearest: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		if !c.HasPlayer {
-			silence = ScriptSilenceNoPlayer
+			out.silence = ScriptSilenceNoPlayer
 			tr.silence(i, c, ScriptSilenceNoPlayer)
 			return
 		}
@@ -1408,10 +1405,10 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 				best = d
 			}
 		}
-		write(best)
-		return
+		out.write(best)
+	},
 
-	case ScriptCheckRelation:
+	ScriptCheckRelation: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// WHAT ONE PLAYER THINKS OF ANOTHER. It belongs HERE, beside
 		// ScriptCheckPopulation and ScriptCheckNearest, and not in the second
 		// switch: a check-10 node NAMES NO UNIT, so the second switch — reached
@@ -1425,14 +1422,14 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		//
 		// THE MASK TO TWO BITS IS THE POINT.
 		if !c.HasPlayer || !c.HasPlayer2 {
-			silence = ScriptSilenceNoPlayer
+			out.silence = ScriptSilenceNoPlayer
 			tr.silence(i, c, ScriptSilenceNoPlayer)
 			return
 		}
-		write(int32(w.relations.Byte(c.Player, c.Player2) & 3))
-		return
+		out.write(int32(w.relations.Byte(c.Player, c.Player2) & 3))
+	},
 
-	case ScriptCheckStructField:
+	ScriptCheckStructField: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
 		// THE STRUCTURE FIELD GETTER (1033 B3, `TRIG-CHECK-053`). It belongs
 		// HERE, beside ScriptCheckSackAt and the group/population/nearest/
 		// relation arms above, and not in the second switch below: a check-21
@@ -1456,29 +1453,17 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		// shipped content is the one outcome that must not ship.
 		st, ok := w.scriptStructure(c.Structure, c.HasStructure)
 		if !ok {
-			silence = ScriptSilenceNoStructure
+			out.silence = ScriptSilenceNoStructure
 			tr.silence(i, c, ScriptSilenceNoStructure)
 			return
 		}
-		write(int32(int16(st.Field42)))
-		return
+		out.write(int32(int16(st.Field42)))
+	},
 
-	case ScriptCheckDead11, ScriptCheckDead13:
-		silence = ScriptSilenceDeadCheck
-		return
-	}
+	ScriptCheckDead11: deadCheckArm,
+	ScriptCheckDead13: deadCheckArm,
 
-	e, ok := w.scriptEntity(c.Unit, c.HasUnit)
-	if !ok {
-		// The reference did not resolve, so there is nothing to measure. No
-		// register is written, exactly as for an unimplemented arm.
-		silence = ScriptSilenceNoUnit
-		tr.silence(i, c, ScriptSilenceNoUnit)
-		return
-	}
-
-	switch c.Op {
-	case scriptprofile.UnitLeftCellOp:
+	scriptprofile.UnitLeftCellOp: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		v := int32(0)
 		if int(i) < len(w.scriptCells) {
 			m := &w.scriptCells[i]
@@ -1487,46 +1472,53 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 			}
 			*m = ScriptCell{X: e.X, Y: e.Y, Seen: true}
 		}
-		write(v)
+		out.write(v)
+	}),
 
-	case ScriptCheckHealthBelow:
-		write(healthBelow(e, c.Args[0]))
+	ScriptCheckHealthBelow: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
+		out.write(healthBelow(e, c.Args[0]))
+	}),
 
-	case ScriptCheckInBox:
+	ScriptCheckInBox: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		v := int32(0)
 		if e.X >= c.Args[0] && e.X <= c.Args[2] && e.Y >= c.Args[1] && e.Y <= c.Args[3] {
 			v = 1
 		}
-		write(v)
+		out.write(v)
+	}),
 
-	case ScriptCheckWithin:
+	ScriptCheckWithin: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		v := int32(0)
 		if scriptDistance(e.X, e.Y, c.Args[0], c.Args[1]) <= int64(c.Args[2]) {
 			v = 1
 		}
-		write(v)
+		out.write(v)
+	}),
 
-	case ScriptCheckAlive:
+	ScriptCheckAlive: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		v := int32(1)
 		if !w.scriptAlive(e) && !(c.Args[ScriptAliveHeldBody] != 0 && e.InLife(LifeDowned)) {
 			v = 0
 		}
-		write(v)
+		out.write(v)
+	}),
 
-	case ScriptCheckDistance:
-		write(scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1])))
+	ScriptCheckDistance: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
+		out.write(scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1])))
+	}),
 
-	case ScriptCheckUnitDistance:
+	ScriptCheckUnitDistance: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		other, ok2 := w.scriptEntity(c.Unit2, c.HasUnit2)
 		// A dead unit at either end answers the saturated byte rather than a
 		// distance, so a dead unit reads as unreachably far and not as adjacent.
 		if !ok2 || scriptDead(e) || scriptDead(other) {
-			write(0xff)
+			out.write(0xff)
 			return
 		}
-		write(scriptByte(scriptDistance(e.X, e.Y, other.X, other.Y)))
+		out.write(scriptByte(scriptDistance(e.X, e.Y, other.X, other.Y)))
+	}),
 
-	case ScriptCheckHealth:
+	ScriptCheckHealth: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		// THE HEALTH GATE (1033 B1, `TRIG-CHECK-051`). The register takes the
 		// unit's own current health, sign-extended, but ONLY when the node's
 		// own first plain parameter equals scriptCheckHealthGate; off the
@@ -1542,12 +1534,13 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		// shipped content; it is kept because the arm's own gate is a
 		// property of the vocabulary and not of the corpus.
 		if c.Args[0] == scriptCheckHealthGate {
-			write(e.HP)
+			out.write(e.HP)
 		} else {
-			silence = ScriptSilenceHealthGate
+			out.silence = ScriptSilenceHealthGate
 		}
+	}),
 
-	case ScriptCheckItemDistance:
+	ScriptCheckItemDistance: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		// THE ITEM-GATED DISTANCE (1033 B2, `TRIG-CHECK-052`). The node's own X/Y
 		// are read 8 bits wide, and the helper masks every coordinate it
 		// subtracts, so the mask that stood on these two parameters is gone.
@@ -1560,59 +1553,13 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 				v = scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1]))
 			}
 		}
-		write(v)
+		out.write(v)
+	}),
 
-	case ScriptCheckItemTestAlias, ScriptCheckItemTest:
-		// THE ITEM TEST (`TRIG-ITEMTEST-040`). Opcodes 12 and 17 run through one
-		// shared case: the claim establishes that their two original bodies are
-		// byte-identical apart from a call displacement resolving to the same
-		// finder.
-		//
-		// The arm reads
-		// the item code out of the compiled record and the container off the
-		// named unit, and writes 1 when the container holds that code and 0
-		// when it does not.
-		//
-		// IT WRITES NO SIMULATION STATE BEYOND ITS OWN REGISTER, which is the
-		// row's own word. The routine the check calls is the finder instants 11
-		// and 13 call first; those two act on what it returns and this one only
-		// answers whether it returned anything.
-		//
-		// THE CONTAINER ONLY, NOT THE TWELVE WORN PLACES. The finder is called
-		// with `ECX = unit+0x7c`, which is the carried container, and equipment is
-		// different state at a different offset. A hero WEARING the named item and
-		// carrying none of it answers 0.
-		//
-		// THE COMPARISON IS CODE AGAINST CODE WITH NO MASK. Both sides are packed
-		// uint16 codes: pkg/mapload converts the map file's Target_Item to one at
-		// bind time, and a container element already holds one.
-		//
-		// A NODE NAMING NO ITEM ANSWERS 0 RATHER THAN WRITING NOTHING, and the
-		// PRESENCE FLAG is what decides it, not the code being zero. HasItem is
-		// false when the condition authored no Target_Item parameter, and the arm
-		// answers 0 without reading any container. The alternative -- searching
-		// for code 0 and relying on no container ever holding one -- makes the
-		// answer depend on a property of the carry store rather than on the
-		// record, and it leaves the flag parsed and unread. scriptItemHolder,
-		// which the item instants share, tests its own flag the same way. Every
-		// check-17 node the shipped maps author binds an item -- 23 of them -- so
-		// this case is not reachable from a script compiled off a map file. It IS
-		// reachable from a save: a form below version 57 carries no item reference
-		// at all, and one this build could not rebind from the mission it opened
-		// resumes with the flag false (`DIV-276`).
-		//
-		// A DEAD OR DYING UNIT IS NOT A SPECIAL CASE. The arm has no health
-		// test; a fallen actor still holds its container until the death pass
-		// pours it out, and that pass is what changes the answer.
-		v := int32(0)
-		if c.HasItem {
-			if i := indexOfEntity(w.entities, c.Unit); i >= 0 && containerHolds(w.carried[i], c.Item) {
-				v = 1
-			}
-		}
-		write(v)
+	ScriptCheckItemTestAlias: itemTestCheckArm,
+	ScriptCheckItemTest:      itemTestCheckArm,
 
-	case ScriptCheckTargetID:
+	ScriptCheckTargetID: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		// THE PURSUIT TARGET'S AUTHORED MAP ID (`TRIG-TARGETID-032`). The register
 		// takes the map id of the unit the named subject is currently pursuing,
 		// and 0 when it is pursuing nothing.
@@ -1654,12 +1601,66 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 				v = int32(w.entities[ti].MapUnitID)
 			}
 		}
-		write(v)
-	}
-	// An arm this build does not implement reaches no case and writes nothing.
-	// It is already in Script.Unsupported and its readers are already inert;
-	// there is deliberately no default that writes a value.
+		out.write(v)
+	}),
 }
+
+// deadCheckArm is check opcodes 11 and 13: dead arms, which write no register.
+func deadCheckArm(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+	out.silence = ScriptSilenceDeadCheck
+}
+
+// itemTestCheckArm is check opcodes 12 and 17, one arm under two numbers.
+var itemTestCheckArm = unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
+	// THE ITEM TEST (`TRIG-ITEMTEST-040`). Opcodes 12 and 17 run through one
+	// shared arm: the claim establishes that their two original bodies are
+	// byte-identical apart from a call displacement resolving to the same
+	// finder.
+	//
+	// The arm reads
+	// the item code out of the compiled record and the container off the
+	// named unit, and writes 1 when the container holds that code and 0
+	// when it does not.
+	//
+	// IT WRITES NO SIMULATION STATE BEYOND ITS OWN REGISTER, which is the
+	// row's own word. The routine the check calls is the finder instants 11
+	// and 13 call first; those two act on what it returns and this one only
+	// answers whether it returned anything.
+	//
+	// THE CONTAINER ONLY, NOT THE TWELVE WORN PLACES. The finder is called
+	// with `ECX = unit+0x7c`, which is the carried container, and equipment is
+	// different state at a different offset. A hero WEARING the named item and
+	// carrying none of it answers 0.
+	//
+	// THE COMPARISON IS CODE AGAINST CODE WITH NO MASK. Both sides are packed
+	// uint16 codes: pkg/mapload converts the map file's Target_Item to one at
+	// bind time, and a container element already holds one.
+	//
+	// A NODE NAMING NO ITEM ANSWERS 0 RATHER THAN WRITING NOTHING, and the
+	// PRESENCE FLAG is what decides it, not the code being zero. HasItem is
+	// false when the condition authored no Target_Item parameter, and the arm
+	// answers 0 without reading any container. The alternative -- searching
+	// for code 0 and relying on no container ever holding one -- makes the
+	// answer depend on a property of the carry store rather than on the
+	// record, and it leaves the flag parsed and unread. scriptItemHolder,
+	// which the item instants share, tests its own flag the same way. Every
+	// check-17 node the shipped maps author binds an item -- 23 of them -- so
+	// this case is not reachable from a script compiled off a map file. It IS
+	// reachable from a save: a form below version 57 carries no item reference
+	// at all, and one this build could not rebind from the mission it opened
+	// resumes with the flag false (`DIV-276`).
+	//
+	// A DEAD OR DYING UNIT IS NOT A SPECIAL CASE. The arm has no health
+	// test; a fallen actor still holds its container until the death pass
+	// pours it out, and that pass is what changes the answer.
+	v := int32(0)
+	if c.HasItem {
+		if i := indexOfEntity(w.entities, c.Unit); i >= 0 && containerHolds(w.carried[i], c.Item) {
+			v = 1
+		}
+	}
+	out.write(v)
+})
 
 // handOver moves an actor to a new owner's singleton Group and applies
 // Stand Ground, including the current post and pending-order reset (AI-351).
@@ -1754,44 +1755,59 @@ func (w *World) runInstant(in ScriptInstant) {
 }
 
 func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
-	if body := w.game.scriptRows.instant[in.Op]; body != nil {
-		body(w, in, obs)
+	op := w.game.scriptOps.instant[in.Op]
+	if !op.own && !w.scriptMachine().supportsInstant(in) && !w.game.runsGroupArm(in) {
 		return
 	}
-	if !w.scriptMachine().supportsInstant(in) && !w.game.runsGroupArm(in) {
-		return
+	if op.arm != nil {
+		op.arm(w, in, obs)
 	}
-	switch in.Op {
-	case ScriptInstantMessage:
+}
 
-	case ScriptInstantSetVariable:
+// sharedInstantOps are the instant op bodies both games share, one row
+// per opcode. A game's own rows replace them in its op table
+// (newScriptOpTable).
+var sharedInstantOps = map[int32]instantArm{
+	ScriptInstantMessage: func(w *World, in ScriptInstant, obs *castObs) {},
+
+	ScriptInstantSetVariable: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setRegisterAt(in.Args[0], in.Args[1])
-	case ScriptInstantIncVariable:
+	},
+	ScriptInstantIncVariable: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setRegisterAt(in.Args[0], w.registerAt(in.Args[0])+1)
-	case scriptprofile.SetGlobalOp: // DIV-5108: wraps as a register does
+	},
+	scriptprofile.SetGlobalOp: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5108: wraps as a register does
 		w.setGlobal(in.Args[0], in.Args[1])
-	case scriptprofile.AddGlobalOp:
+	},
+	scriptprofile.AddGlobalOp: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setGlobal(in.Args[0], w.globalAt(in.Args[0])+in.Args[1])
-	case scriptprofile.GiveFolderOp:
+	},
+	scriptprofile.GiveFolderOp: func(w *World, in ScriptInstant, obs *castObs) {
 		w.giveDocumentFolder(in, obs)
-	case scriptprofile.AddEntryOp:
+	},
+	scriptprofile.AddEntryOp: func(w *World, in ScriptInstant, obs *castObs) {
 		w.addDocumentEntry(in.Args[0], in.Args[1])
-	case scriptprofile.MissionDollOp:
+	},
+	scriptprofile.MissionDollOp: func(w *World, in ScriptInstant, obs *castObs) {
 		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
 			w.setMissionDoll(in.Unit, in.Args[0])
 		}
-	case ScriptInstantWin:
+	},
+	ScriptInstantWin: func(w *World, in ScriptInstant, obs *castObs) {
 		w.won++
-	case ScriptInstantLose:
+	},
+	ScriptInstantLose: func(w *World, in ScriptInstant, obs *castObs) {
 		w.lost++
+	},
 
-	case ScriptInstantRelation:
+	ScriptInstantRelation: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE DIPLOMACY WRITE. Converted to the roster-slot type the relation
 		// uses; the third value, in.Args[2], is the addend and stays at its own
 		// width, exactly as changeRelation wants it.
 		w.relations.changeRelation(uint32(in.Args[0]), uint32(in.Args[1]), in.Args[2])
+	},
 
-	case ScriptInstantGiveGroup:
+	ScriptInstantGiveGroup: func(w *World, in ScriptInstant, obs *castObs) {
 		// The group hand-over. A LINEAR SCAN over the world's own ordered
 		// entities, and no membership index is built: an index would be a second
 		// representation of a fact this arm is the only thing in the tree that
@@ -1831,8 +1847,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		for _, i := range members {
 			w.handOver(i, in.Player)
 		}
+	},
 
-	case ScriptInstantGiveUnit:
+	ScriptInstantGiveUnit: func(w *World, in ScriptInstant, obs *castObs) {
 		// The unit hand-over, resolved THROUGH THE WORLD rather than through the
 		// compiled reference alone. That reference is an entity id fixed at
 		// compile time and the world it runs against may no longer hold that
@@ -1845,14 +1862,16 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.handOver(i, in.Player)
 		}
+	},
 
-	case ScriptInstantGiveMoney:
+	ScriptInstantGiveMoney: func(w *World, in ScriptInstant, obs *castObs) {
 		if in.HasPlayer && in.Player < w.players() {
 			before := w.purses[in.Player]
 			w.creditMoney(in.Player, uint32(in.Args[0]))
 			obs.recordPurseCredit(in.Player, before, w.purses[in.Player])
 		}
-	case ScriptInstantGiveAll:
+	},
+	ScriptInstantGiveAll: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE POUR: the WHOLE of Unit's container becomes the tail of Unit2's —
 		// appended, IN UNIT'S OWN ORDER, after whatever Unit2 already held — and
 		// Unit's container becomes NIL rather than truncated, the same state every
@@ -1929,8 +1948,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if w != live {
 			*live = *w
 		}
+	},
 
-	case ScriptInstantAddItem:
+	ScriptInstantAddItem: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE CREATION: one unit of the node's own code appears in the named
 		// unit's container. Nothing is taken from anywhere — this arm reads no
 		// source at all, which is the whole difference between it and the
@@ -1969,8 +1989,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if obs != nil && i < len(live.carried) {
 			obs.recordItemGrant(live.entities[i].ID, held, cloneStacks(live.carried[i]))
 		}
+	},
 
-	case ScriptInstantTakeItem:
+	ScriptInstantTakeItem: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE REMOVAL: exactly ONE unit of the node's own code leaves the named
 		// unit's container and is destroyed.
 		//
@@ -2006,8 +2027,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 			w.consumeCarriedUnit(i, k)
 			return
 		}
+	},
 
-	case ScriptInstantTakeOffMap:
+	ScriptInstantTakeOffMap: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE REMOVAL. Resolved THROUGH THE WORLD by id on the unit hand-over's
 		// own ground: the reference is fixed at compile time and the world it runs
 		// against may no longer hold that entity, so a miss does nothing. The
@@ -2019,8 +2041,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.takeOffMap(i)
 		}
+	},
 
-	case ScriptInstantReturnToMap:
+	ScriptInstantReturnToMap: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE RETURN. Same resolution, same refusals. The bounded search, the
 		// failure that changes nothing and the absence of a retry are all
 		// returnToMap's.
@@ -2030,8 +2053,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.returnToMap(i)
 		}
+	},
 
-	case ScriptInstantSwapOnMap:
+	ScriptInstantSwapOnMap: func(w *World, in ScriptInstant, obs *castObs) {
 		if !in.HasUnit || !in.HasUnit2 {
 			return
 		}
@@ -2043,8 +2067,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		x, y := w.entities[gi].X, w.entities[gi].Y
 		w.takeOffMap(gi)
 		w.placeNear(ri, x, y)
+	},
 
-	case ScriptInstantGroupOffMap:
+	ScriptInstantGroupOffMap: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE GROUP REMOVAL: instant 16's arm once per member, in ascending entity
 		// id. Neither this arm nor the one below tests the member first, neither
 		// touches group membership, and a group id no entity carries changes
@@ -2055,8 +2080,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		for _, i := range w.groupMembers(in.Group) {
 			w.takeOffMap(i)
 		}
+	},
 
-	case ScriptInstantGroupOnMap:
+	ScriptInstantGroupOnMap: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE GROUP RETURN: instant 17's arm once per member. EACH MEMBER SEARCHES
 		// FROM ITS OWN RETAINED CELL, because the arm it calls reads that cell off
 		// the member — the original walks the group's list and hands each member
@@ -2069,9 +2095,10 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		for _, i := range w.groupMembers(in.Group) {
 			w.returnToMap(i)
 		}
+	},
 
-	case ScriptInstantGroupOrder, scriptprofile.UnitOrderOp:
-		w.cmdGroupOrder(in)
+	ScriptInstantGroupOrder:   groupOrderInstantArm,
+	scriptprofile.UnitOrderOp: groupOrderInstantArm,
 
 	// THE THREE SPELL ARMS (0165). The two cast arms only APPEND a pending
 	// record: nothing is cast here, because the decoded machine appends a
@@ -2079,15 +2106,18 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 	// (scriptcast.go, stepScriptCasts). Instant 29 writes now, because its
 	// own arm is a walk of six slots and a word store with nothing deferred
 	// (celleffect.go, `TRIG-CELLEFFECT-045`).
-	case ScriptInstantCastAtCell:
+	ScriptInstantCastAtCell: func(w *World, in ScriptInstant, obs *castObs) {
 		w.castAtCell(in)
-	case ScriptInstantCastAtUnit:
+	},
+	ScriptInstantCastAtUnit: func(w *World, in ScriptInstant, obs *castObs) {
 		w.castAtUnit(in)
-	case ScriptInstantCellEffectAge:
+	},
+	ScriptInstantCellEffectAge: func(w *World, in ScriptInstant, obs *castObs) {
 		w.setCellEffectTime(in.Args[0], in.Args[1], in.Args[2], in.Args[3])
+	},
 
 	// THE LAST FIVE (0166).
-	case ScriptInstantFormation:
+	ScriptInstantFormation: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE FORMATION MODE. The player is a REFERENCE and the mode is a plain
 		// parameter, which is the whole content of the amendment this arm is built
 		// on: a reference-typed slot takes no `p` index (`TRIG-PARAM-030`), so the
@@ -2098,8 +2128,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 			return
 		}
 		w.setFormationMode(in.Player, in.Args[0])
+	},
 
-	case ScriptInstantDropAll:
+	ScriptInstantDropAll: func(w *World, in ScriptInstant, obs *castObs) {
 		// DROP ALL, resolved through the world by id on the unit hand-over's own
 		// ground.
 		if !in.HasUnit {
@@ -2108,13 +2139,15 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.dropAll(i)
 		}
+	},
 
-	case ScriptInstantCellTail:
+	ScriptInstantCellTail: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE CELL TAIL. It names no reference at all: its plain parameters
 		// are the spell, the power and the cell, then the game's own bytes.
 		w.setCellTail(in)
+	},
 
-	case ScriptInstantUnitEffectAge:
+	ScriptInstantUnitEffectAge: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE ATTACHED EFFECT'S DURATION (TRIG-EFFECTTIME-034).
 		if !in.HasUnit {
 			return
@@ -2122,8 +2155,9 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.setUnitEffectTime(i, in.Args[0], in.Args[1])
 		}
+	},
 
-	case ScriptInstantProperty:
+	ScriptInstantProperty: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE PROPERTY SETTER.
 		if !in.HasUnit {
 			return
@@ -2131,19 +2165,22 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.setUnitProperty(i, in.Args[0], in.Args[1])
 		}
+	},
 
-	case ScriptInstantUndying:
+	ScriptInstantUndying: func(w *World, in ScriptInstant, obs *castObs) {
 		if !in.HasUnit {
 			return
 		}
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.setUndying(i, in.Args[0] != 0)
 		}
+	},
 
-	case scriptprofile.TeleportCellOp: // DIV-5200: to the nearest free cell when the target is taken
+	scriptprofile.TeleportCellOp: func(w *World, in ScriptInstant, obs *castObs) { // DIV-5200: to the nearest free cell when the target is taken
 		w.teleportCellOccupants(in.Args[0], in.Args[1], in.Args[2], in.Args[3], obs)
+	},
 
-	case ScriptInstantStructField:
+	ScriptInstantStructField: func(w *World, in ScriptInstant, obs *castObs) {
 		// THE STRUCTURE FIELD SETTER (1033 B3, `TRIG-CHECK-053`): the
 		// referenced structure's Field42 becomes the low 16 bits of the
 		// node's own first plain parameter, unconditionally — no selector,
@@ -2158,7 +2195,13 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 				w.structures[i].Field42 = uint16(in.Args[0])
 			}
 		}
-	}
+	},
+}
+
+// groupOrderInstantArm is instant 6 and the extended unit order, one arm.
+func groupOrderInstantArm(w *World, in ScriptInstant, obs *castObs) {
+	w.cmdGroupOrder(in)
+
 }
 
 // setUnitEffectTime is instant 30's dispatch leaf (TRIG-EFFECTTIME-034). The
@@ -2957,5 +3000,5 @@ func (w *World) scriptMachine() scriptMachine {
 
 // scriptInstantRuns reports whether w's machine and game run the instant.
 func (w *World) scriptInstantRuns(in ScriptInstant) bool {
-	return w.scriptMachine().supportsInstant(in) || w.game.scriptRows.instant[in.Op] != nil || w.game.runsGroupArm(in)
+	return w.scriptMachine().supportsInstant(in) || w.game.scriptOps.instant[in.Op].own || w.game.runsGroupArm(in)
 }

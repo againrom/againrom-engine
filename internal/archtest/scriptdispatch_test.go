@@ -30,7 +30,7 @@ func TestScriptOpHasOneDispatch(t *testing.T) {
 				t.Errorf("%s holds %q, the second route the one dispatch replaced", filepath.Base(f), name)
 			}
 		}
-		if strings.Contains(text, "scriptRows.") && filepath.Base(f) != "script.go" {
+		if strings.Contains(text, "scriptOps.") && filepath.Base(f) != "script.go" {
 			t.Errorf("%s reads the script op table outside script.go", filepath.Base(f))
 		}
 	}

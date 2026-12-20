@@ -73,9 +73,9 @@ type gameProfile struct {
 	buildingCasters buildingCasterRule
 	// outposts: the map's type-10 pass builds Outposts (DeclareOutposts).
 	outposts bool
-	// scriptRows: the game's own script op bodies, added to the shared ones;
-	// a dialect without rows runs the shared bodies only.
-	scriptRows scriptOpRows
+	// scriptOps: the game's one script op table, the shared bodies with the
+	// game's own rows in their place.
+	scriptOps scriptOpTable
 	// dialect is the script dialect this profile serves.
 	dialect ScriptDialect
 	// holdsScriptState: the World holds the second game's script state.
@@ -452,7 +452,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				tickClock:                  sessionTickClock,
 				buildingCasters:            buildingCastersDropped,
 				outposts:                   false,
-				scriptRows:                 firstGameRows,
+				scriptOps:                  firstGameOps,
 				dialect:                    ScriptROM1,
 				holdsScriptState:           false,
 				objectives:                 objectivesOwn,
@@ -580,7 +580,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,
-				scriptRows:                 secondGameRows,
+				scriptOps:                  secondGameOps,
 				dialect:                    ScriptROM2,
 				holdsScriptState:           true,
 				objectives:                 objectivesInBank,

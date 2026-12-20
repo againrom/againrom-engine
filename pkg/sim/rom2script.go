@@ -61,8 +61,7 @@ type scriptOpRows struct {
 	instant map[int32]func(*World, ScriptInstant, *castObs)
 }
 
-// secondGameRows is the one table of the second game's op bodies. Every
-// profile holds these same maps, so profiles compare equal by content.
+// secondGameRows is the one table of the second game's own op bodies.
 var secondGameRows = secondGameScriptRows()
 
 // firstGameRows are the first game's rows: instant 36 alone, the second
