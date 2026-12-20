@@ -520,10 +520,11 @@ func TestTavernOfferRequiresMissionUnlockAndStockAndUnaffordableHireIsAtomic(t *
 		t.Fatalf("unaffordable hire mutated gold=%d pool=%d hired=%v party=%#v",
 			f.Town.Gold(), f.Town.MercenaryPool(3), f.Town.MercenaryHired(3), f.Carried)
 	}
-	sounds := s.tavernSlotRequests[tavernSlotHireRefused]
+	rec := addRoomSounds(f)
+	from := len(rec.requests)
 	s.pressMercenary(3)
-	if got := s.tavernSlotRequests[tavernSlotHireRefused]; got != sounds+1 {
-		t.Fatalf("unaffordable hire requested the refusal sound %d times, want %d", got, sounds+1)
+	if keys := rec.keys(from); len(keys) != 1 || !requested(rec, from, "town/shop/nofit.wav") {
+		t.Fatalf("unaffordable hire requested the tavern room sounds %v, want the hire-short sound once", keys)
 	}
 }
 

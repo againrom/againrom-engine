@@ -116,12 +116,8 @@ type townScreen struct {
 	// a cell index, because an accepted offer or a hired/returned squad can
 	// change the finite producer list underneath it.
 	tavernSelection tavernCandidateKey
-	// tavernSlotRequests counts the tavern's own numbered sound slots the
-	// room has requested. The slot's file is not identified, so a request
-	// is recorded and no sample plays.
-	tavernSlotRequests map[int]int
-	schoolCell         int
-	schoolHover        int
+	schoolCell      int
+	schoolHover     int
 	// rewardStars steps once per room paint: the reward cells' sparkle clock.
 	rewardStars uint32
 	// schoolSpent marks the teacher speech latches already used since the room
@@ -226,7 +222,6 @@ func (t *townScreen) resetForNewGame() {
 	t.speechTableRelease, t.detachedHolder = false, false
 	t.shelfBase, t.packBase, t.tableBase = 0, 0, 0
 	t.shopMember, t.tavernSelection, t.schoolCell = 0, tavernCandidateKey{}, schoolNoSelection
-	t.tavernSlotRequests = nil
 	t.schoolSpent = [schoolLatchCount]bool{}
 	t.schoolHover = -1
 	t.rewardStars = 0

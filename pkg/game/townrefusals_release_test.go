@@ -8,11 +8,12 @@ import (
 
 // TestReleaseTownRefusalsPostNoLineOnInstall drives Sleep, a hire past the
 // purse and a training past the purse through the installed tavern and school
-// of the root under test. None posts a line; the hire refusal requests tavern
-// sound slot 0xa0 and the others request no tavern slot.
+// of the root under test. None posts a line; the hire refusal raises the
+// tavern's hire-short room sound and the others raise no room sound.
 func TestReleaseTownRefusalsPostNoLineOnInstall(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
+	rec := addRoomSounds(f)
 	f.Carried = f.NextParty()
 	f.Town.Won(10)
 	f.Town.Won(20)
@@ -36,14 +37,15 @@ func TestReleaseTownRefusalsPostNoLineOnInstall(t *testing.T) {
 	typ := mercs[0].Type
 	s.tavernSelection = tavernCandidateKey{kind: tavernCandidateMercenary, id: typ}
 	f.Town.gold = 0
-	if act := s.townSurfaceButton(tavernButtonHire); act.Msg != "" || s.tavernSlotRequests[tavernSlotHireRefused] != 1 ||
-		f.Town.MercenaryHired(typ) {
-		t.Fatalf("hire past the purse = %q, requests %v, hired %v", act.Msg, s.tavernSlotRequests, f.Town.MercenaryHired(typ))
+	from := len(rec.requests)
+	if act := s.townSurfaceButton(tavernButtonHire); act.Msg != "" || f.Town.MercenaryHired(typ) {
+		t.Fatalf("hire past the purse = %q, hired %v", act.Msg, f.Town.MercenaryHired(typ))
 	}
-	if len(s.tavernSlotRequests) != 1 {
-		t.Fatalf("tavern slot requests = %v, want only the refusal slot", s.tavernSlotRequests)
+	if keys := rec.keys(from); len(keys) != 1 || !requested(rec, from, "town/shop/nofit.wav") {
+		t.Fatalf("hire past the purse room sounds = %v, want only the tavern hire-short request", keys)
 	}
 
+	from = len(rec.requests)
 	s.room, s.schoolCell = roomSchool, schoolNoSelection
 	if act := s.townSurfaceButton(0); act.Msg != "" {
 		t.Fatalf("Train without selection = %q", act.Msg)
@@ -61,7 +63,7 @@ func TestReleaseTownRefusalsPostNoLineOnInstall(t *testing.T) {
 	if act := s.townSurfaceButton(0); act.Msg != "" || f.Carried[0].Hero.Skill[slot] != level || f.Town.Gold() != price-1 {
 		t.Fatalf("Train past the purse = %q, level %d -> %d, gold %d", act.Msg, level, f.Carried[0].Hero.Skill[slot], f.Town.Gold())
 	}
-	if len(s.tavernSlotRequests) != 1 {
-		t.Fatalf("training requested tavern slots: %v", s.tavernSlotRequests)
+	if keys := rec.keys(from); len(keys) != 0 {
+		t.Fatalf("training room sounds = %v, want none", keys)
 	}
 }

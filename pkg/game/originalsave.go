@@ -446,36 +446,6 @@ func applyOriginalSession(ms *Mission, state sim.OriginalSession, present bool,
 	return nil
 }
 
-// exportOriginalMissionSession writes a world's hundred live trigger-result
-// registers and its two carried raw session spans into a decoded original
-// save's own world half, at the offsets SAV-SESS-031 gives them
-// (docs/1130/story.md). It is the native-writer half of this story: the
-// counterpart read is SessionState, and the counterpart mutation seam is
-// applyOriginalSession above it.
-//
-// IT NEVER TOUCHES THE BETWEEN-MISSION FORM. A city save has no world half at
-// all (SAV-SESS-031), so f.World == nil there and this refuses rather than
-// silently doing nothing — a caller that reaches this function for a town
-// save has already mismatched a save to a save kind.
-func exportOriginalMissionSession(f *sav.File, w *sim.World) error {
-	if f == nil || f.World == nil {
-		return fmt.Errorf("original mission session export: this save has no world session")
-	}
-	if w == nil {
-		return fmt.Errorf("original mission session export: nil world")
-	}
-	regs := w.ScriptRegisters()
-	for i, v := range regs {
-		if err := f.SetTriggerResult(i, v); err != nil {
-			return err
-		}
-	}
-	if err := f.SetRawHead(w.RawSessionHead()); err != nil {
-		return err
-	}
-	return f.SetRawMid(w.RawSessionMid())
-}
-
 // readOriginalFog decodes the save's explored-terrain record against a
 // decoded map, and reports nil where the save carries none.
 //

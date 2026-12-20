@@ -35,31 +35,6 @@ func applyOriginalSpellEffects(ms *Mission, effects []sav.SpellEffect, present b
 	return nil
 }
 
-// This historical fixed-shape helper is retained for round-trip callers.
-// Ordinary SAVE uses the current Document producer, including graph retirement.
-func exportOriginalSpellEffects(f *sav.File, w *sim.World) error {
-	if f == nil || f.World == nil {
-		return fmt.Errorf("original spell effects export: this save has no world session")
-	}
-	if w == nil {
-		return fmt.Errorf("original spell effects export: nil world")
-	}
-	_, present, err := f.SpellEffects()
-	if err != nil {
-		return err
-	}
-	if !present {
-		return fmt.Errorf("original spell effects export: this save has no world session")
-	}
-	conv := newSavedSpellEffectConverter()
-	saved := w.SavedSpellEffects()
-	out := make([]sav.SpellEffect, len(saved))
-	for i, s := range saved {
-		out[i] = conv.toSav(s)
-	}
-	return f.SetSpellEffects(out)
-}
-
 // spellEffectConverter turns a sav.File's own decoded SpellEffect graph into
 // its sim.SavedSpellEffect projection, converting each shared *sav.Effect or
 // *sav.SpellEffect object exactly once — on its first encounter, in archive
@@ -113,56 +88,5 @@ func (c *spellEffectConverter) nestedPtr(e *sav.SpellEffect) *sim.SavedSpellEffe
 	out := &sim.SavedSpellEffect{}
 	c.nested[e] = out
 	*out = c.toSaved(*e)
-	return out
-}
-
-// savedSpellEffectConverter is spellEffectConverter reversed, for
-// exportOriginalSpellEffects. sav.SetSpellEffects itself only reads Class and
-// each record's own scalar/presence fields (spelleffect.go), never the value
-// struct's own Off, so leaving Off zero here is not a loss.
-type savedSpellEffectConverter struct {
-	effects map[*sim.SavedEffect]*sav.Effect
-	nested  map[*sim.SavedSpellEffect]*sav.SpellEffect
-}
-
-func newSavedSpellEffectConverter() *savedSpellEffectConverter {
-	return &savedSpellEffectConverter{
-		effects: map[*sim.SavedEffect]*sav.Effect{},
-		nested:  map[*sim.SavedSpellEffect]*sav.SpellEffect{},
-	}
-}
-
-func (c *savedSpellEffectConverter) toSav(s sim.SavedSpellEffect) sav.SpellEffect {
-	return sav.SpellEffect{
-		Class: s.Class, SE40: s.SE40, SE41: s.SE41,
-		PE48: c.effect(s.PE48), PE44: s.PE44,
-		AE48: s.AE48, AE4C: s.AE4C, AE44: c.effect(s.AE44),
-		ST44: c.nestedPtr(s.ST44), ST48: c.nestedPtr(s.ST48), ST4C: s.ST4C,
-	}
-}
-
-func (c *savedSpellEffectConverter) effect(s *sim.SavedEffect) *sav.Effect {
-	if s == nil {
-		return nil
-	}
-	if out, ok := c.effects[s]; ok {
-		return out
-	}
-	out := &sav.Effect{Class: s.Class, E3C: s.E3C, E3D: s.E3D, E40: s.E40, E0C: s.E0C,
-		DirectDamage: s.DirectDamage}
-	c.effects[s] = out
-	return out
-}
-
-func (c *savedSpellEffectConverter) nestedPtr(s *sim.SavedSpellEffect) *sav.SpellEffect {
-	if s == nil {
-		return nil
-	}
-	if out, ok := c.nested[s]; ok {
-		return out
-	}
-	out := &sav.SpellEffect{}
-	c.nested[s] = out
-	*out = c.toSav(*s)
 	return out
 }

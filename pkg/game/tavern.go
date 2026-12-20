@@ -130,22 +130,9 @@ func (t *townScreen) mercenaryPartyCount(typ int) int {
 	return n
 }
 
-// tavernSlotHireRefused is the tavern's sound slot offset requested when a
-// hire is refused for a price above the money left (TAVERN-LINES-022). The
-// slot's file is not identified by any claim.
-const tavernSlotHireRefused = 0xa0
-
-// requestTavernSlotSound records one request of a numbered tavern sound slot.
-func (t *townScreen) requestTavernSlotSound(slot int) {
-	if t.tavernSlotRequests == nil {
-		t.tavernSlotRequests = make(map[int]int)
-	}
-	t.tavernSlotRequests[slot]++
-}
-
 // pressMercenary hires or returns a squad the way the tavern's upper button
-// does. A hire refused for its price requests the refusal sound slot and posts
-// no line; no other refusal posts a line either (TAVERN-LINES-022).
+// does. A hire refused for its price raises the tavern's hire-short room event
+// and posts no line; no other refusal posts a line either (TAVERN-LINES-022).
 func (t *townScreen) pressMercenary(typ int) {
 	if t == nil || t.sess == nil || t.sess.Town == nil {
 		return
@@ -161,7 +148,6 @@ func (t *townScreen) pressMercenary(typ int) {
 	}
 	if !hired {
 		if price, priced := t.mercenaryPrice(typ, t.sess.Town.MercenaryPool(typ)); priced && price > t.sess.Town.Gold() {
-			t.requestTavernSlotSound(tavernSlotHireRefused)
 			t.raiseRoomEvent(roomTavern, roomEventHireShort)
 		}
 	}
