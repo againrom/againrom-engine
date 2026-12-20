@@ -432,6 +432,8 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 			if err != nil {
 				return nil, nil, err
 			}
+			// The retained row item is the one the placement wears unedited.
+			inherited = placedPersonWorn(inherited, false, t)
 		}
 		for _, element := range stock.items {
 			item := element.item

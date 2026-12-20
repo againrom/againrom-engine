@@ -19,3 +19,20 @@ func TestCurrentCorpseLoadClearsRemovedWeaponCache(t *testing.T) {
 		t.Fatal("cold corpse cannot SAVE", err)
 	}
 }
+
+// A current dead body reads its record's loaded load word; the World keeps the
+// computed word the dead join gave the body before SAVE.
+func TestCurrentDeadBodyHoldsItsComputedLoad(t *testing.T) {
+	w := deadWorld(t)
+	d := deadInput(2, 4, -237)
+	e := &w.entities[1]
+	e.X, e.Y, e.HP = 4, 3, -237
+	e.ActorLoad.Present, e.Load = true, 2
+	e.HumanMovement = HumanMovement{Present: true, Load: 2, Capacity: 10}
+	if err := w.ImportOriginalDeadActors([]OriginalDeadActor{d}, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if want := w.loadOf(1); e.Load != want || e.HumanMovement.Load != want {
+		t.Fatalf("current dead body load %d movement %d, want the computed %d", e.Load, e.HumanMovement.Load, want)
+	}
+}

@@ -66,6 +66,12 @@ func TestModLinesKeepTheirBytesOnTheFixtures(t *testing.T) {
 	if err := os.CopyFS(modsDir, os.DirFS(exampleModsDir)); err != nil {
 		t.Fatal(err)
 	}
+	// The repository ignores a .256 file, so the creature fixture's sheet is
+	// written here.
+	sheet := filepath.Join(modsDir, "grey-wolf", "assets", "creatures", "grey_wolf", "sprites.256")
+	if err := os.WriteFile(sheet, []byte("sheet"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var ids []string
 	for _, e := range entries {
 		if !e.IsDir() {

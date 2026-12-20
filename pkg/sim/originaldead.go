@@ -182,6 +182,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		if currentIDs[d.ID] {
 			e := &w.entities[indexOfEntity(w.entities, d.ID)]
 			e.Decay, e.Dwell, e.CorpseDecayed, e.SuppressCorpseLoot = DecayStage(s.Stage), 0, true, true
+			w.settleCurrentBodyLoad(indexOfEntity(w.entities, d.ID))
 			if r.Source.MaxHPPresent {
 				e.MaxHP = r.Source.MaxHP
 			}

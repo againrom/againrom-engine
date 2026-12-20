@@ -1006,13 +1006,18 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 	if g, geared := t.Mods.Gear[GearTarget{Row: r.Index}]; geared {
 		rawCarried = appendBag(rawCarried, g.Pack, t)
 	}
-	// A placed person's template equip builds his worn Weapon's Spell; a Hero
-	// placement is built without the equip, and the second game keeps the row's.
-	hero := r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID))
+	worn = placedPersonWorn(worn, r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID)), t)
+	return d, wep, worn, rawCarried, true, nil
+}
+
+// placedPersonWorn is a placed person's row worn set as his template equip
+// gives it: the equip builds the worn Weapon's Spell. A Hero placement is
+// built without the equip, and the second game keeps the row's.
+func placedPersonWorn(worn [sim.EquipSlots]sim.ItemInstance, hero bool, t *Table) [sim.EquipSlots]sim.ItemInstance {
 	if _, _, spell := worn[cellWeapon].CastSpell(); spell && !hero && !t.CarriedWornSpellBuild {
 		worn[cellWeapon] = SourceEquippedItem(worn[cellWeapon], t)
 	}
-	return d, wep, worn, rawCarried, true, nil
+	return worn
 }
 
 // HumanRowEquipment resolves one Humans row's own complete starting

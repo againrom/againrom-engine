@@ -528,11 +528,14 @@ func TestReleaseMBrigand3KeepsOneStaffThroughDeathPickupEquipSaveAndCast(t *test
 		t.Fatalf("M_Brigand3 u97 = %+v", mage)
 	}
 	worn, _ := ms.World.EquippedItems(mage.ID)
-	staff := worn[0]
-	spell, power, ok := staff.CastSpell()
-	if !ok || spell != mage.WeaponSpell || power != mage.WeaponSpellLevel || power != 15 {
-		t.Fatalf("M_Brigand3 staff/source = %+v / %+v", staff, mage)
+	spell, power, ok := worn[0].CastSpell()
+	if !ok || spell != mage.WeaponSpell || power != mage.WeaponSpellLevel || power != 15 || !worn[0].SourceEquipment.Spell.Present {
+		t.Fatalf("M_Brigand3 staff/source = %+v / %+v", worn[0], mage)
 	}
+	// The placed person's template equip built the worn staff's Spell; the
+	// death removal deletes it (ITEM-187, ITEM-DEATH-012).
+	staff := worn[0].Clone()
+	staff.SourceEquipment.Spell = sim.SourceItemSpell{}
 
 	releaseTerminalDeath(t, ms.World, mage.ID)
 	if !releaseSackAtContains(ms.World.Sacks(), mage.X, mage.Y, staff) {
@@ -552,7 +555,7 @@ func TestReleaseMBrigand3KeepsOneStaffThroughDeathPickupEquipSaveAndCast(t *test
 		t.Fatalf("party pack after pickup = %+v, want staff %+v", stacks, staff)
 	}
 	sim.Step(ms.World, []sim.Command{{Kind: sim.KindEquip, Entity: taker, X: int32(stackIndex), Y: 1}})
-	// The party's equip builds the Spell the shipped actor's staff lacks
+	// The party's equip builds the Spell the death removal deleted
 	// (ITEM-187, DIV-3362).
 	rule := mapload.SpellRules(f.Table)[uint8(spell)-1]
 	wornStaff := staff.Clone()

@@ -290,6 +290,21 @@ func (w *World) recomputeLoad(i int) {
 	w.entities[i].HumanMovement = HumanMovement{}
 }
 
+// settleCurrentBodyLoad gives a dead body read back as a current entity the
+// computed load word the dead join gave it before SAVE. SAVE writes the body's
+// loaded word U90 (DIV-4144), which LOAD reads into Load; the World holds the
+// computed word, so a cold LOAD keeps the World it saved.
+func (w *World) settleCurrentBodyLoad(i int) {
+	if i < 0 || i >= len(w.entities) {
+		return
+	}
+	e := &w.entities[i]
+	e.Load = w.loadOf(i)
+	if e.HumanMovement.Present {
+		e.HumanMovement.Load = e.Load
+	}
+}
+
 // recomputeLoads writes every entity's load. It is what a whole-world act calls
 // — construction, a weight-table declaration — where a per-entity producer calls
 // recomputeLoad instead.

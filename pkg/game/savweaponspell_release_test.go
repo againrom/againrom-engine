@@ -315,8 +315,10 @@ func townCompanionStaff(t *testing.T, stored bool) (*FrontEnd, int) {
 	}
 	reachabilityWalkArrive(t, f, "Staff companion")
 	func() {
-		firstGameFiles.storedWeaponSpell = stored
-		defer func() { firstGameFiles.storedWeaponSpell = false }()
+		// The second game's rule keeps the row's Weapon at the template equip
+		// and at the join.
+		firstGameFiles.storedWeaponSpell, f.Table.CarriedWornSpellBuild = stored, stored
+		defer func() { firstGameFiles.storedWeaponSpell, f.Table.CarriedWornSpellBuild = false, false }()
 		f.addChapterCompanions(f.Town.Chapter())
 	}()
 	for i, p := range f.Carried {
