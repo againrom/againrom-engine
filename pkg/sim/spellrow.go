@@ -25,6 +25,7 @@ type spellRow struct {
 	// its product, with no ceiling (R2-ENGINE-4046).
 	durationWraps     bool
 	pulseBeforeFreeze bool
+	pulseAboveCeiling bool
 }
 
 // drainBody holds how a game rolls Drain Life's amount and credits the kill.
@@ -55,9 +56,10 @@ func init() {
 			heal: func(w *World, base, spread int64) int64 {
 				return base + w.firstFromOne(spread)
 			},
-			columns:      SpellColumnDamage,
-			wholeColumns: true,
-			poison:       PoisonMagnitude,
+			columns:           SpellColumnDamage,
+			wholeColumns:      true,
+			poison:            PoisonMagnitude,
+			pulseAboveCeiling: true,
 		},
 		rules.SpellGameSecond: {
 			drain: drainBody{
@@ -81,6 +83,7 @@ func init() {
 			armRows:           true,
 			durationWraps:     true,
 			pulseBeforeFreeze: true,
+			pulseAboveCeiling: true,
 		},
 	}
 }

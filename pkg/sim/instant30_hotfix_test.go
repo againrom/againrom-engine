@@ -157,12 +157,15 @@ func TestInstantThirtyZeroDurationRoundTripsBeforeNextEffectPass(t *testing.T) {
 
 	Step(w, nil)
 	Step(&loaded, nil)
-	if got := loaded.ActiveEffects(); len(got) != 2 || got[0].Target != 1 || got[0].Spell != 21 ||
-		got[1].Target != 2 || got[1].Spell != 20 {
-		t.Fatalf("next ordinary effect pass left %+v, want only the two nonmatches", got)
+	if got := loaded.ActiveEffects(); len(got) != 4 ||
+		got[0].Target != 1 || got[0].Spell != 20 || got[0].Remaining != 65535 ||
+		got[1].Target != 1 || got[1].Spell != 21 ||
+		got[2].Target != 1 || got[2].Spell != 276 || got[2].Remaining != 65535 ||
+		got[3].Target != 2 || got[3].Spell != 20 {
+		t.Fatalf("next ordinary effect pass left %+v, want both zero aliases wrapped above the ceiling", got)
 	}
 	if got, want := laForm(t, &loaded), laForm(t, w); !bytes.Equal(got, want) {
-		t.Error("loaded world and source world diverged when the next effect pass removed both aliases")
+		t.Error("loaded world and source world diverged when the next effect pass wrapped both aliases")
 	}
 	if loaded.Hash() != w.Hash() {
 		t.Errorf("post-removal hashes differ: loaded=%#016x source=%#016x", loaded.Hash(), w.Hash())
@@ -286,8 +289,8 @@ func TestInstantThirtyUsesByteEffectIDFullParameterAndWordDuration(t *testing.T)
 			}
 			if duration == 0 {
 				Step(w, nil)
-				if len(w.attached) != 0 {
-					t.Errorf("zero-duration record survived the next ordinary effect step: %+v", w.attached)
+				if len(w.attached) != 1 || w.attached[0].Remaining != 65535 {
+					t.Errorf("zero-duration record did not wrap above the ceiling on the next ordinary effect step: %+v", w.attached)
 				}
 			}
 		})

@@ -80,6 +80,41 @@ func TestOriginalEffects1161ContinuousFrozenAndActionMask(t *testing.T) {
 	}
 }
 
+func TestFirstGameContinuousPulsesAboveCeiling(t *testing.T) {
+	w := originalAttachmentWorld(t)
+	e := ActiveEffect{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -1, Remaining: 9608}
+	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{e}); err != nil {
+		t.Fatal(err)
+	}
+	before := w.entities[0].HP
+	w.stepAttachedEffects()
+	if w.attached[0].Remaining != 9608 || w.entities[0].HP != before-1 {
+		t.Fatal("first pulse above ceiling did not apply once")
+	}
+	w.stepAttachedEffects()
+	if w.attached[0].Remaining != 9608 || w.entities[0].HP != before-2 {
+		t.Fatal("second pulse above ceiling did not apply again")
+	}
+
+	w = originalAttachmentWorld(t)
+	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -1, Remaining: 9601}}); err != nil {
+		t.Fatal(err)
+	}
+	w.stepAttachedEffects()
+	if w.attached[0].Remaining != 9601 || w.entities[0].HP != 50 {
+		t.Fatal("non-multiple above ceiling changed")
+	}
+
+	w = originalAttachmentWorld(t)
+	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -1}}); err != nil {
+		t.Fatal(err)
+	}
+	w.stepAttachedEffects()
+	if len(w.attached) != 1 || w.attached[0].Remaining != 65535 || w.entities[0].HP != 49 {
+		t.Fatal("zero counter did not wrap and pulse once")
+	}
+}
+
 func TestOriginalEffects1161RejectsLossAndInvalidAdmissionAtomically(t *testing.T) {
 	base := ActiveEffect{Target: 1, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 7, Remaining: 8}
 	for name, edit := range map[string]func(*ActiveEffect){

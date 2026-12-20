@@ -362,12 +362,12 @@ func TestInstantThirtyWritesAZeroDuration(t *testing.T) {
 	if got := w.ActiveEffects()[0].Remaining; got != 0 {
 		t.Fatalf("the canonical effect has %d tick(s) left, want the authored 0", got)
 	}
-	Step(w, nil)
-	if got := w.ActiveEffects(); len(got) != 0 {
-		t.Errorf("after a tick the canonical effect remains: %+v", got)
-	}
 	if got := laEnt(t, w, 1); got.SpellFX != 0 || got.SpellFXSpell != 0 {
 		t.Errorf("the canonical write created a presentation mark %d/%d", got.SpellFX, got.SpellFXSpell)
+	}
+	Step(w, nil)
+	if got := w.ActiveEffects(); len(got) != 1 || got[0].Remaining != 65535 {
+		t.Errorf("after a tick the zero counter did not wrap: %+v", got)
 	}
 }
 

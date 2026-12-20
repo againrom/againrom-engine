@@ -725,7 +725,7 @@ func (w *World) stepAttachedEffects() {
 				continue
 			}
 		}
-		pulseFirst := w.spellRow().pulseBeforeFreeze
+		pulseFirst := w.spellRow().pulseBeforeFreeze || w.spellRow().pulseAboveCeiling
 		if !effectIsTimed(e.Mode) || !pulseFirst && e.Remaining > 9600 {
 			i++
 			continue
