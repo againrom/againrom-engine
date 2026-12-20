@@ -31,6 +31,9 @@ type formWrapper struct {
 	trailer wrapperTrailer
 	base    wrapperBase
 	decode  func(*World, []byte, formProof) error
+	// encode appends the section when the World holds one. It is nil on a
+	// version the next row's encode writes instead.
+	encode func(*World, []byte) []byte
 }
 
 // wrapperBase admits the version of the form a wrapper wraps.
@@ -48,75 +51,87 @@ func baseSpellGraph(_, base byte) bool {
 }
 
 // formWrappers is the one list of World form wrappers, outermost first.
-// CheckSaveForm, unmarshalForm and HasStructureBlockingForm read it. It is
-// filled in init because each decoder decodes its base through unmarshalForm.
+// appendFormWrappers writes in its order; CheckSaveForm, unmarshalForm and
+// HasStructureBlockingForm read it. It is filled in init because each decoder
+// decodes its base through unmarshalForm.
 var formWrappers []formWrapper
+
+// appendFormWrappers writes every wrapper the World holds around the plain
+// form b, innermost first.
+func (w *World) appendFormWrappers(b []byte) []byte {
+	for i := len(formWrappers) - 1; i >= 0; i-- {
+		if encode := formWrappers[i].encode; encode != nil {
+			b = encode(w, b)
+		}
+	}
+	return b
+}
 
 func init() {
 	formWrappers = []formWrapper{
-		{itemSpeedFormVersion, "ISP1", trailerSpan32, baseOlder, (*World).unmarshalItemSpeeds},
-		{missionDollFormVersion, "DOL1", trailerSpan32, baseOlder, (*World).unmarshalMissionDolls},
-		{innRecordFormVersion, "INR1", trailerSpan32, baseOlder, (*World).unmarshalInnRecords},
-		{innMarkFormVersion, "INM1", trailerSpan32, baseOlder, (*World).unmarshalInnMarks},
-		{documentFormVersion, "DOC1", trailerSpan32, baseOlder, (*World).unmarshalDocuments},
-		{objectiveFormVersion, "OBJ1", trailerSpan32, baseOlder, (*World).unmarshalObjectives},
-		{blessMarkFormVersion, "BLM1", trailerSpan32, baseOlder, (*World).unmarshalBlessMarks},
-		{cellMoveWordFormVersion, "CMW1", trailerSpan32, baseOlder, (*World).unmarshalCellMoveWords},
-		{actorCastFormVersion, "ACF1", trailerSpan32, baseOlder, (*World).unmarshalActorCasts},
-		{rom2MissionSaveFormVersion, "R2M1", trailerSpan32, baseOlder, (*World).unmarshalROM2MissionSave},
-		{widePlayersFormVersion, "WPL1", trailerSpan32, baseOlder, (*World).unmarshalWidePlayers},
-		{corpseDecayedFormVersion, "CRD1", trailerSpan32, baseOlder, (*World).unmarshalCorpseDecayed},
-		{outpostFormVersion, "OPS1", trailerSpan32, baseOlder, (*World).unmarshalOutposts},
-		{walkRefreshFormVersion, "WLK1", trailerSpan32, baseOlder, (*World).unmarshalWalkRefresh},
-		{scriptGlobalFormVersion, "GLB1", trailerSpan32, baseOlder, (*World).unmarshalScriptGlobals},
-		{structureOwnerFormVersion, "SOW1", trailerSpan32, baseOlder, (*World).unmarshalStructureOwners},
-		{wideRegistersFormVersion, "WRG1", trailerSpan32, baseOlder, (*World).unmarshalWideRegisters},
-		{areaHitFormVersion, "AHC1", trailerSpan32, baseOlder, (*World).unmarshalAreaHitCounts},
-		{beyondBookFormVersion, "BYB1", trailerSpan32, baseOlder, (*World).unmarshalBeyondBooks},
-		{actorKindFormVersion, "AKW1", trailerSpan32, baseOlder, (*World).unmarshalActorKinds},
-		{deadRankFormVersion, "DRK1", trailerSpan32, baseOlder, (*World).unmarshalDeadRanks},
-		{purseFormVersion, "PUR1", trailerSpan32, baseOlder, (*World).unmarshalPurses},
-		{victimKindFormVersion, "VKL1", trailerSpan32, baseOlder, (*World).unmarshalVictimKinds},
-		{deathItemFormVersion, "DIT1", trailerSpan32, baseOlder, (*World).unmarshalDeathItems},
-		{extendedScriptFormVersion, "XSC1", trailerSpan32, baseOlder, (*World).unmarshalExtendedScript},
-		{rewardMarkFormVersion, "RWM1", trailerSpan32, baseOlder, (*World).unmarshalRewardMarks},
-		{buildingCasterFormVersion, "BCS1", trailerSpan32, baseOlder, (*World).unmarshalBuildingCasters},
-		{summonKeyFormVersion, "SMK1", trailerSpan32, baseOlder, (*World).unmarshalSummonKeys},
-		{tokenRowFormVersion, "TKR1", trailerSpan32, baseOlder, (*World).unmarshalTokenRows},
-		{scriptSlotFormVersion, "SLT1", trailerSpan32, baseOlder, (*World).unmarshalScriptSlots},
-		{runtimeIDFormVersion, "RID1", trailerSpan32, baseOlder, (*World).unmarshalRuntimeIDs},
-		{passiveBodyFormVersion, "PBC1", trailerSpan32, baseOlder, (*World).unmarshalPassiveBodies},
-		{moverRadiusFormVersion, "MRD1", trailerSpan32, baseOlder, (*World).unmarshalMoverRadii},
-		{walkClaimFormVersion, "WCL1", trailerSpan32, baseOlder, (*World).unmarshalWalkClaims},
-		{flightRunFormVersion, "FLR1", trailerSpan32, baseOlder, (*World).unmarshalFlightRuns},
-		{originalDeadHealthFormVersion, "DMH1", trailerSpan32, baseOlder, (*World).unmarshalOriginalDeadHealth},
-		{moverFormVersion, "MVR1", trailerSpan32, baseOlder, (*World).unmarshalMovers},
-		{autoCastFormVersion, "ACS1", trailerPairs8, baseOlder, (*World).unmarshalAutoCastSettings},
-		{bodyReferenceFormVersion, "BDR1", trailerSpan32, baseOlder, (*World).unmarshalBodyReferences},
-		{speedModifierFormVersion, "SPM1", trailerSpan32, baseOlder, (*World).unmarshalSpeedModifiers},
-		{heldOrderFormVersion, "HLD1", trailerSpan32, baseOlder, (*World).unmarshalHeldOrders},
-		{pursuitSearchFormVersion, "PRS1", trailerSpan32, baseOlder, (*World).unmarshalPursuitSearches},
-		{escortFormVersion, "ESC1", trailerSpan32, baseOlder, (*World).unmarshalEscortResidues},
-		{turnStateFormVersion, "TRN1", trailerSpan32, baseOlder, (*World).unmarshalTurnStates},
-		{nativeScalarFormVersion, "NSC1", trailerSpan32, baseOlder, (*World).unmarshalNativeScalars},
-		{nativeItemFormVersion, "NIR1", trailerSpan32, baseOlder, (*World).unmarshalNativeItemRecords},
-		{nativeLiveFormVersion, "NLB1", trailerSpan32, baseOlder, (*World).unmarshalNativeLiveBlocks},
-		{currentPlayerFormVersion, "CPP1", trailerSpan32, baseOlder, (*World).unmarshalCurrentPlayers},
-		{playerParticipantFormVersion, "PPT1", trailerSpan32, baseOlder, (*World).unmarshalPlayerParticipants},
-		{nativeBasisFormVersion, "NAB1", trailerSpan32, baseOlder, (*World).unmarshalNativeActorBases},
-		{bookSelectionFormVersion, "BSL1", trailerSpan32, baseOlder, (*World).unmarshalBookSelections},
-		{nativeClassFormVersion, "CLS1", trailerSpan32, baseOlder, (*World).unmarshalNativeClasses},
-		{rom2ScriptFormVersion, "R2S1", trailerSpan32, baseOlder, (*World).unmarshalROM2ScriptState},
-		{nativeTrainingFormVersion, "TRN1", trailerSpan32, baseOlder, (*World).unmarshalNativeTraining},
-		{areaCostFormVersion, "ACP1", trailerSpan32, baseOlder, (*World).unmarshalAreaCosts},
-		{creatureSpellFormVersion, "CSP1", trailerSpan32, baseOlder, (*World).unmarshalCreatureSpells},
-		{pendingOrderFormVersion, "ORD1", trailerSpan32, baseOlder, (*World).unmarshalPendingOrders},
-		{tacticalFormVersion, "TAC1", trailerSpan32, baseOther, (*World).unmarshalTactical},
-		{structureBlockingFormVersion, "SBK1", trailerSpan32, baseOther, (*World).unmarshalStructureBlocking},
-		{currentTerminalFormVersion, "CTA1", trailerSpan32, baseAny, (*World).unmarshalCurrentTerminalActors},
-		{currentAreaFormVersion, "SPG1", trailerSpan32, baseSpellGraph, (*World).unmarshalSavedSpellGraph},
-		{spellGraphFormVersion, "SPG1", trailerSpan32, baseSpellGraph, (*World).unmarshalSavedSpellGraph},
-		{autoHealingFormVersion, "AHL1", trailerSpan16, baseAny, (*World).unmarshalAutoHealing},
+		{itemSpeedFormVersion, "ISP1", trailerSpan32, baseOlder, (*World).unmarshalItemSpeeds, (*World).appendItemSpeeds},
+		{missionDollFormVersion, "DOL1", trailerSpan32, baseOlder, (*World).unmarshalMissionDolls, (*World).appendMissionDolls},
+		{innRecordFormVersion, "INR1", trailerSpan32, baseOlder, (*World).unmarshalInnRecords, (*World).appendInnRecords},
+		{innMarkFormVersion, "INM1", trailerSpan32, baseOlder, (*World).unmarshalInnMarks, (*World).appendInnMarks},
+		{documentFormVersion, "DOC1", trailerSpan32, baseOlder, (*World).unmarshalDocuments, (*World).appendDocuments},
+		{objectiveFormVersion, "OBJ1", trailerSpan32, baseOlder, (*World).unmarshalObjectives, (*World).appendObjectives},
+		{blessMarkFormVersion, "BLM1", trailerSpan32, baseOlder, (*World).unmarshalBlessMarks, (*World).appendBlessMarks},
+		{cellMoveWordFormVersion, "CMW1", trailerSpan32, baseOlder, (*World).unmarshalCellMoveWords, (*World).appendCellMoveWords},
+		{actorCastFormVersion, "ACF1", trailerSpan32, baseOlder, (*World).unmarshalActorCasts, (*World).appendActorCasts},
+		{rom2MissionSaveFormVersion, "R2M1", trailerSpan32, baseOlder, (*World).unmarshalROM2MissionSave, (*World).appendROM2MissionSave},
+		{widePlayersFormVersion, "WPL1", trailerSpan32, baseOlder, (*World).unmarshalWidePlayers, (*World).appendWidePlayers},
+		{corpseDecayedFormVersion, "CRD1", trailerSpan32, baseOlder, (*World).unmarshalCorpseDecayed, (*World).appendCorpseDecayed},
+		{outpostFormVersion, "OPS1", trailerSpan32, baseOlder, (*World).unmarshalOutposts, (*World).appendOutposts},
+		{walkRefreshFormVersion, "WLK1", trailerSpan32, baseOlder, (*World).unmarshalWalkRefresh, (*World).appendWalkRefresh},
+		{scriptGlobalFormVersion, "GLB1", trailerSpan32, baseOlder, (*World).unmarshalScriptGlobals, (*World).appendScriptGlobals},
+		{structureOwnerFormVersion, "SOW1", trailerSpan32, baseOlder, (*World).unmarshalStructureOwners, (*World).appendStructureOwners},
+		{wideRegistersFormVersion, "WRG1", trailerSpan32, baseOlder, (*World).unmarshalWideRegisters, (*World).appendWideRegisters},
+		{areaHitFormVersion, "AHC1", trailerSpan32, baseOlder, (*World).unmarshalAreaHitCounts, (*World).appendAreaHitCounts},
+		{beyondBookFormVersion, "BYB1", trailerSpan32, baseOlder, (*World).unmarshalBeyondBooks, (*World).appendBeyondBooks},
+		{actorKindFormVersion, "AKW1", trailerSpan32, baseOlder, (*World).unmarshalActorKinds, (*World).appendActorKinds},
+		{deadRankFormVersion, "DRK1", trailerSpan32, baseOlder, (*World).unmarshalDeadRanks, (*World).appendDeadRanks},
+		{purseFormVersion, "PUR1", trailerSpan32, baseOlder, (*World).unmarshalPurses, (*World).appendPurses},
+		{victimKindFormVersion, "VKL1", trailerSpan32, baseOlder, (*World).unmarshalVictimKinds, (*World).appendVictimKinds},
+		{buildingCasterFormVersion, "BCS1", trailerSpan32, baseOlder, (*World).unmarshalBuildingCasters, (*World).appendBuildingCasters},
+		{deathItemFormVersion, "DIT1", trailerSpan32, baseOlder, (*World).unmarshalDeathItems, (*World).appendDeathItems},
+		{extendedScriptFormVersion, "XSC1", trailerSpan32, baseOlder, (*World).unmarshalExtendedScript, (*World).appendExtendedScript},
+		{rewardMarkFormVersion, "RWM1", trailerSpan32, baseOlder, (*World).unmarshalRewardMarks, (*World).appendRewardMarks},
+		{summonKeyFormVersion, "SMK1", trailerSpan32, baseOlder, (*World).unmarshalSummonKeys, (*World).appendSummonKeys},
+		{tokenRowFormVersion, "TKR1", trailerSpan32, baseOlder, (*World).unmarshalTokenRows, (*World).appendTokenRows},
+		{scriptSlotFormVersion, "SLT1", trailerSpan32, baseOlder, (*World).unmarshalScriptSlots, (*World).appendScriptSlots},
+		{runtimeIDFormVersion, "RID1", trailerSpan32, baseOlder, (*World).unmarshalRuntimeIDs, (*World).appendRuntimeIDs},
+		{passiveBodyFormVersion, "PBC1", trailerSpan32, baseOlder, (*World).unmarshalPassiveBodies, (*World).appendPassiveBodies},
+		{moverRadiusFormVersion, "MRD1", trailerSpan32, baseOlder, (*World).unmarshalMoverRadii, (*World).appendMoverRadii},
+		{walkClaimFormVersion, "WCL1", trailerSpan32, baseOlder, (*World).unmarshalWalkClaims, (*World).appendWalkClaims},
+		{flightRunFormVersion, "FLR1", trailerSpan32, baseOlder, (*World).unmarshalFlightRuns, (*World).appendFlightRuns},
+		{originalDeadHealthFormVersion, "DMH1", trailerSpan32, baseOlder, (*World).unmarshalOriginalDeadHealth, (*World).appendOriginalDeadHealth},
+		{moverFormVersion, "MVR1", trailerSpan32, baseOlder, (*World).unmarshalMovers, (*World).appendMovers},
+		{autoCastFormVersion, "ACS1", trailerPairs8, baseOlder, (*World).unmarshalAutoCastSettings, (*World).appendAutoCastSettings},
+		{bodyReferenceFormVersion, "BDR1", trailerSpan32, baseOlder, (*World).unmarshalBodyReferences, (*World).appendBodyReferences},
+		{speedModifierFormVersion, "SPM1", trailerSpan32, baseOlder, (*World).unmarshalSpeedModifiers, (*World).appendSpeedModifiers},
+		{heldOrderFormVersion, "HLD1", trailerSpan32, baseOlder, (*World).unmarshalHeldOrders, (*World).appendHeldOrders},
+		{pursuitSearchFormVersion, "PRS1", trailerSpan32, baseOlder, (*World).unmarshalPursuitSearches, (*World).appendPursuitSearches},
+		{escortFormVersion, "ESC1", trailerSpan32, baseOlder, (*World).unmarshalEscortResidues, (*World).appendEscortResidues},
+		{turnStateFormVersion, "TRN1", trailerSpan32, baseOlder, (*World).unmarshalTurnStates, (*World).appendTurnStates},
+		{nativeScalarFormVersion, "NSC1", trailerSpan32, baseOlder, (*World).unmarshalNativeScalars, (*World).appendNativeScalars},
+		{nativeItemFormVersion, "NIR1", trailerSpan32, baseOlder, (*World).unmarshalNativeItemRecords, (*World).appendNativeItemRecords},
+		{nativeLiveFormVersion, "NLB1", trailerSpan32, baseOlder, (*World).unmarshalNativeLiveBlocks, (*World).appendNativeLiveBlocks},
+		{currentPlayerFormVersion, "CPP1", trailerSpan32, baseOlder, (*World).unmarshalCurrentPlayers, nil},
+		{playerParticipantFormVersion, "PPT1", trailerSpan32, baseOlder, (*World).unmarshalPlayerParticipants, (*World).appendPlayerParticipants},
+		{nativeBasisFormVersion, "NAB1", trailerSpan32, baseOlder, (*World).unmarshalNativeActorBases, (*World).appendNativeActorBases},
+		{bookSelectionFormVersion, "BSL1", trailerSpan32, baseOlder, (*World).unmarshalBookSelections, (*World).appendBookSelections},
+		{nativeClassFormVersion, "CLS1", trailerSpan32, baseOlder, (*World).unmarshalNativeClasses, (*World).appendNativeClasses},
+		{rom2ScriptFormVersion, "R2S1", trailerSpan32, baseOlder, (*World).unmarshalROM2ScriptState, (*World).appendROM2ScriptState},
+		{nativeTrainingFormVersion, "TRN1", trailerSpan32, baseOlder, (*World).unmarshalNativeTraining, (*World).appendNativeTraining},
+		{areaCostFormVersion, "ACP1", trailerSpan32, baseOlder, (*World).unmarshalAreaCosts, (*World).appendAreaCosts},
+		{creatureSpellFormVersion, "CSP1", trailerSpan32, baseOlder, (*World).unmarshalCreatureSpells, (*World).appendCreatureSpells},
+		{pendingOrderFormVersion, "ORD1", trailerSpan32, baseOlder, (*World).unmarshalPendingOrders, (*World).appendPendingOrders},
+		{tacticalFormVersion, "TAC1", trailerSpan32, baseOther, (*World).unmarshalTactical, (*World).appendTactical},
+		{structureBlockingFormVersion, "SBK1", trailerSpan32, baseOther, (*World).unmarshalStructureBlocking, (*World).appendStructureBlocking},
+		{currentTerminalFormVersion, "CTA1", trailerSpan32, baseAny, (*World).unmarshalCurrentTerminalActors, (*World).appendCurrentTerminalActors},
+		{currentAreaFormVersion, "SPG1", trailerSpan32, baseSpellGraph, (*World).unmarshalSavedSpellGraph, nil},
+		{spellGraphFormVersion, "SPG1", trailerSpan32, baseSpellGraph, (*World).unmarshalSavedSpellGraph, (*World).appendSavedSpellGraph},
+		{autoHealingFormVersion, "AHL1", trailerSpan16, baseAny, (*World).unmarshalAutoHealing, (*World).appendAutoHealing},
 	}
 }
 

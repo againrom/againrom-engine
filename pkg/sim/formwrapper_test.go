@@ -8,6 +8,8 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -99,6 +101,47 @@ func TestFormWrappersNameEveryWrapperVersion(t *testing.T) {
 	}
 	for v := range listed {
 		t.Errorf("formWrappers names version %d, which no FormVersion constant declares", v)
+	}
+}
+
+// The World form writes its wrappers only from formWrappers: no production
+// file but the table names a listed encoder, and a row without one is
+// written by the next row's.
+func TestWorldFormOrderIsTheWrapperTable(t *testing.T) {
+	encoders, rows := map[string]bool{}, 0
+	for i, fw := range formWrappers {
+		if fw.encode == nil {
+			if i+1 == len(formWrappers) || formWrappers[i+1].encode == nil {
+				t.Fatalf("%s (%d) has no encoder and no next row writes it", fw.tag, fw.version)
+			}
+			continue
+		}
+		rows++
+		name := runtime.FuncForPC(reflect.ValueOf(fw.encode).Pointer()).Name()
+		encoders[strings.TrimSuffix(name[strings.LastIndex(name, ".")+1:], "-fm")] = true
+	}
+	if len(encoders) != rows {
+		t.Fatalf("%d distinct encoders on %d rows", len(encoders), rows)
+	}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") || name == "formwrapper.go" {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && encoders[sel.Sel.Name] {
+				t.Errorf("%s: %s writes a listed wrapper outside formWrappers", fset.Position(sel.Pos()), sel.Sel.Name)
+			}
+			return true
+		})
 	}
 }
 

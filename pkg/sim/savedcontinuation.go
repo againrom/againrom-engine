@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"againrom/pkg/rules"
+	"againrom/pkg/savedclass"
 )
 
 // SavedWorldEffects binds only proved consumers of the carried SAV records.
@@ -345,6 +346,47 @@ func readSavedPayload(e *SavedEffect) (savedPayload, bool) {
 		mag: itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.E40}),
 		dur: uint16(e.E40 >> 16),
 	}, true
+}
+
+// savedPayloadSource is the data one saved effect payload is built from: the
+// spell it names, the rule and power word its table damage or point effect
+// reads, the point-effect target, the mode bits whose word carries a duration,
+// and an explicit damage pair that replaces the table damage.
+type savedPayloadSource struct {
+	spell        uint8
+	rule         SpellRule
+	power        int32
+	target       int
+	timedMask    EffectMode
+	damage       bool // base and spread replace the table damage
+	base, spread int64
+	inert        bool // no point effect without damage
+	bare         bool // the bare Effect naming the spell, built later
+}
+
+// writeSavedPayload is the one producer of a saved effect payload, the
+// layout readSavedPayload reads: frozen direct damage, a point effect, or the
+// bare Effect naming the spell.
+func (w *World) writeSavedPayload(s savedPayloadSource) SavedEffect {
+	out := SavedEffect{Class: savedclass.EffectName, E0C: s.spell}
+	switch {
+	case s.bare:
+	case s.damage || s.rule.Damaging:
+		base, spread := s.base, s.spread
+		if !s.damage {
+			base, spread = w.spellRow().damageUnder(w.rules, s.rule, s.power)
+		}
+		out.Class = savedclass.DirectDamageName
+		out.DirectDamage[19], out.DirectDamage[20], out.DirectDamage[21] = clampByte(base), clampByte(spread), s.rule.School
+	case !s.inert:
+		kind, magnitude, duration, mode := w.pointEffect(s.target, s.rule, s.power)
+		out.E3C, out.E3D = OriginalEffectKind(kind), uint8(mode)
+		out.E40 = uint32(magnitude)
+		if mode&s.timedMask != 0 {
+			out.E40 = uint32(uint16(magnitude)) | uint32(duration)<<16
+		}
+	}
+	return out
 }
 
 func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cells []uint16, caster ...EntityID) {

@@ -15,16 +15,10 @@ type SpellDeliverySaveState struct {
 	TransportStopped, ChildStopped bool                  `json:"-"`
 }
 
-func (w *World) preparedSpellPayload(rule SpellRule, power int32, target int) SavedEffect {
-	parts := savedSpellParts{timedMask: 7}
-	if rule.Damaging {
-		base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-		parts.direct, parts.base, parts.spread, parts.school = true, clampByte(base), clampByte(spread), rule.School
-	} else {
-		kind, magnitude, duration, mode := w.pointEffect(target, rule, power)
-		parts.point, parts.kind, parts.magnitude, parts.duration, parts.mode = true, kind, magnitude, duration, mode
-	}
-	return savedSpellEffect(uint8(rule.ID), parts)
+// deliveryPayloadSource is the saved payload data of a queued delivery: the
+// table damage or the point effect on target at the cast power.
+func deliveryPayloadSource(rule SpellRule, power int32, target int) savedPayloadSource {
+	return savedPayloadSource{spell: uint8(rule.ID), rule: rule, power: power, target: target, timedMask: 7}
 }
 
 func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
@@ -34,7 +28,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 		if a.Mode == areaModeCloud {
 			a.Remaining = spellDurationOf(w.spellRow(), w.rules, d.Rule, d.Power, durationArea) - 1
 		}
-		a.Payload = w.preparedSpellPayload(d.Rule, d.Power, indexOfEntity(w.entities, d.Target))
+		a.Payload = w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
 		if d.Payload != nil {
 			a.Payload = *d.Payload
 		}
@@ -43,7 +37,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 		} else if d.AtCell && areaRow(d.Rule.arm()).sacrifice {
 			// Sacrifice constructs its payload from impact-time pools. The
 			// queued table payload is not yet the effect that will be applied.
-			a.Payload = savedSpellEffect(uint8(d.Rule.ID), savedSpellParts{})
+			a.Payload = w.writeSavedPayload(savedPayloadSource{spell: uint8(d.Rule.ID), bare: true})
 		}
 		p := CurrentDeliveryPolicy{BirthTick: d.BirthTick, FanHead: d.FanHead, Caster: d.Caster, HasCaster: d.HasCaster, Power: d.Power,
 			DerivedArea: d.Current == nil, Restorative: d.Rule.Restorative, Distribution: d.Rule.Distribution}

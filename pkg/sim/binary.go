@@ -1652,13 +1652,11 @@ func (w *World) tailCapacity(body int) int {
 	return n
 }
 
-// encodeInto writes the whole byte form: the form of play, then the passive
-// terminal contents, the runtime ids, the script slots and the wide token
-// rows as the outer sections, the mod globals, the walk counters, then a
-// wider game's Players past the first game's width outermost. Hash digests
-// these bytes.
+// encodeInto writes the whole byte form: the plain form, then every form
+// wrapper the World holds in the order formWrappers lists. Hash digests these
+// bytes.
 func (w *World) encodeInto(b []byte) []byte {
-	return w.appendItemSpeeds(w.appendMissionDolls(w.appendInnRecords(w.appendInnMarks(w.appendDocuments(w.appendObjectives(w.appendBlessMarks(w.appendCellMoveWords(w.appendActorCasts(w.appendROM2MissionSave(w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b)))))))))))))))))))))))))))))))))
+	return w.appendFormWrappers(w.encodePlayInto(b))
 }
 
 func (w *World) appendCorpseDecayed(b []byte) []byte {
@@ -1755,7 +1753,7 @@ func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
 	return nil
 }
 
-// encodePlayInto writes every section except the passive terminal contents.
+// encodePlayInto writes the plain form: every section except the form wrappers.
 func (w *World) encodePlayInto(b []byte) []byte {
 	n := w.binaryBodyLen()
 	if cap(b) < n {
@@ -1929,7 +1927,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpell)
 		// A wait of wrappedRecovery writes its low byte 0 here; the second-game
 		// section names it (rom2SaveFlagWait).
-		b[o+219] = byte(e.CastWait)
+		b[o+219], _ = waitByte(e)
 		// THE MARK'S REMAINING TICKS ARE A WORD SINCE VERSION 50. It renders the
 		// attached effect's own duration field, which is a word in the thing being
 		// reconstructed and which instant 30 writes `(u16)p1` into; the campaign
@@ -2241,8 +2239,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	w.encodeActorLoads(b, o)
 	w.relations.encodeInto(b[len(b)-relationLen:])
 	payload := w.appendAttackNotices(w.appendSavedWorldEffects(w.appendSavedFormations(w.appendStructureUses(w.appendScorched(w.appendGroupRoam(w.appendActionClocks(w.appendCarriedResumeState(w.appendSavedObjects(w.appendSavedCellPlanes(w.appendSavedMotions(w.appendNativeStrides(w.appendSavedGroupPlayerSection(w.appendSavedStructureSection(w.appendSavedGroups(w.appendSessionClock(b))))))))))))))))
-	payload = w.appendNativeItemRecords(w.appendNativeLiveBlocks(w.appendPlayerParticipants(w.appendNativeActorBases(w.appendBookSelections(w.appendNativeClasses(w.appendROM2ScriptState(w.appendNativeTraining(w.appendAreaCosts(w.appendCreatureSpells(w.appendPendingOrders(w.appendTactical(w.appendStructureBlocking(w.appendCurrentTerminalActors(w.appendSavedSpellGraph(w.appendAutoHealing(w.appendSpellDeliveries(w.appendEntityIDFloor(payload))))))))))))))))))
-	return w.appendMoverRadii(w.appendWalkClaims(w.appendFlightRuns(w.appendOriginalDeadHealth(w.appendMovers(w.appendAutoCastSettings(w.appendBodyReferences(w.appendSpeedModifiers(w.appendHeldOrders(w.appendPursuitSearches(w.appendEscortResidues(w.appendTurnStates(w.appendNativeScalars(payload)))))))))))))
+	return w.appendSpellDeliveries(w.appendEntityIDFloor(payload))
 }
 
 // MarshalBinary returns the world's canonical byte form: versioned,

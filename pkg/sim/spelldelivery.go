@@ -108,7 +108,7 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.Rule.bookInstance, d.Rule.bookDefensive, d.Rule.itemCast = false, 0, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
 	if !d.Rule.Damaging || !w.spellRow().wholeDamageColumns(d.Rule) {
-		payload := w.preparedSpellPayload(d.Rule, d.Power, indexOfEntity(w.entities, d.Target))
+		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
 		d.Payload = &payload
 	}
 	w.prepareEffectAppend()
@@ -155,13 +155,12 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		current := d.Current
 		if d.ConstructSacrifice && current != nil {
 			v := *current
-			v.Payload = w.preparedSpellPayload(d.Rule, d.Power, -1)
+			src := deliveryPayloadSource(d.Rule, d.Power, -1)
 			if ci := indexOfEntity(w.entities, d.Caster); d.HasCaster && ci >= 0 {
 				base, spread := sacrificeDamage(w.entities[ci], uint16(d.Power))
-				if base != 0 || spread != 0 {
-					v.Payload = savedSpellEffect(uint8(d.Rule.ID), savedSpellParts{direct: true, base: uint8(base), spread: uint8(spread), school: d.Rule.School})
-				}
+				src.damage, src.base, src.spread = base != 0 || spread != 0, int64(base), int64(spread)
 			}
+			v.Payload = w.writeSavedPayload(src)
 			current = &v
 			// The ordinary graph carries only the unconstructed Effect/E0C
 			// placeholder for a deferred sacrifice. Let the impact-time rule

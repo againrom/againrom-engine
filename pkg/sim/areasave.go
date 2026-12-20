@@ -38,7 +38,7 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 			row.Stage = uint8(phase / 3)
 			row.Remaining = 2 - phase%3
 		}
-		payload := areaSavePayload(w, e, rule)
+		payload := w.writeSavedPayload(w.areaPayloadSource(e, rule))
 		row.Payload = payload
 		if e.Current != nil {
 			row.Payload, row.Radius, row.Stopped = e.Current.Payload, e.Current.Radius, e.Current.Stopped
@@ -53,17 +53,14 @@ func OriginalEffectKind(kind EffectKind) uint8 {
 	return r.Number
 }
 
-func areaSavePayload(w *World, e cellEffect, rule SpellRule) SavedEffect {
-	parts := savedSpellParts{timedMask: 0xff}
-	if rule.Damaging || e.DamageMin != 0 || e.DamageMax != 0 {
-		base, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
-		if e.DamageMin != 0 || e.DamageMax != 0 {
-			base, spread = int64(e.DamageMin), int64(e.DamageMax-e.DamageMin)
-		}
-		parts.direct, parts.base, parts.spread, parts.school = true, clampByte(base), clampByte(spread), rule.School
-	} else if !areaRow(w.spellArm(e.Spell)).inert {
-		kind, magnitude, duration, mode := w.pointEffect(-1, rule, areaPowerWord(e.Power))
-		parts.point, parts.kind, parts.magnitude, parts.duration, parts.mode = true, kind, magnitude, duration, mode
+// areaPayloadSource is the saved payload data of a standing area: an explicit
+// damage pair replaces the table damage, and an inert area carries no point
+// effect.
+func (w *World) areaPayloadSource(e cellEffect, rule SpellRule) savedPayloadSource {
+	s := savedPayloadSource{spell: uint8(e.Spell), rule: rule, power: areaPowerWord(e.Power), target: -1, timedMask: 0xff,
+		inert: areaRow(w.spellArm(e.Spell)).inert}
+	if e.DamageMin != 0 || e.DamageMax != 0 {
+		s.damage, s.base, s.spread = true, int64(e.DamageMin), int64(e.DamageMax-e.DamageMin)
 	}
-	return savedSpellEffect(uint8(e.Spell), parts)
+	return s
 }
