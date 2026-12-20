@@ -79,9 +79,8 @@ var missionLayers = []missionLayer{
 	{name: "spellbook", window: (*Viewer).layerSpellbook, cpu: (*Viewer).cpuSpellbook},
 	{name: "chat entry", window: (*Viewer).layerChatEntry, cpu: (*Viewer).cpuChatEntry},
 	{name: "cursor mode", window: (*Viewer).layerCursorMode, cpuSkips: "the system cursor mode, not a picture"},
-	// The right column's children: minimap, command panel, character panel
-	// (MENU-237, R2-ENGINE-4175). The filler stands under the character
-	// card, which a short frame lays over it (DIV-6340).
+	// The right column's children; no filler paints when the card's
+	// top is above the filler's bottom (MENU-237, DIV-6340).
 	{name: "minimap", window: (*Viewer).layerMinimap, cpu: (*Viewer).cpuMinimap},
 	{name: "command panel", window: (*Viewer).layerCommandPanel, cpu: (*Viewer).cpuCommandPanel},
 	{name: "panel", window: (*Viewer).layerPanel, cpu: (*Viewer).cpuPanel},

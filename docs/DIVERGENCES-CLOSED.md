@@ -11,6 +11,12 @@ come from the same sequence and are never reissued.
 Nothing is appended here directly. A row is written in `DIVERGENCES.md`, and it arrives here only by
 being closed.
 
+## Mission column filler against the character card
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-6340 | mission UI / the right column's filler against the character card (both games) | - | `MENU-237` (High) and `R2-ENGINE-4175` (High): the column paints minimap, command panel, character panel, filler in that order; the filler repaints only when its own height is at least the character panel's | The filler is not painted when the character card would overlap it: the column gate answers not present while the card box's top is above the filler rect's bottom; at 768 the filler still paints before the card (`TestMissionCardFitsShortFrameAndKeepsBasePlacement`) | FIDELITY-DEBT | The engine's short-frame column overlaps the card and the filler; the original's gate keeps them apart, so no overlap is drawn there | - | CLOSED |
+
 ## ROM2 skill award kind word and main skill
 
 | ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |

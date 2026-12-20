@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] On a short window the column filler art below the character panel is no longer drawn under the lower character card; before, the card was laid over it.
 - [ROM2] Loading a second-game mission save that holds no game speed now keeps the speed you were playing at instead of refusing the save.
 - [ROM1] On the character generator's first page, moving the pointer over another hero picture with the left button held now lights that picture without changing the name, as in the original.
 - [BASE] The kill cheat commands now lower health only and the units fall on the next tick, as in the original, instead of falling at once.

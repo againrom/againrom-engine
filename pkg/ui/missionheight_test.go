@@ -98,6 +98,12 @@ func TestMissionFrameColumnKeepsSlots(t *testing.T) {
 				{"missionCard", image.Pt(848, height-242), image.Pt(176, 242)},
 			} {
 				got, ok := rec[c.layer]
+				if c.layer == "filler" && height == 720 {
+					if ok {
+						t.Errorf("column %d height %d: filler drawn under the card", screen.ColumnW, height)
+					}
+					continue
+				}
 				if !ok || got.origin != c.at || got.size != c.size {
 					t.Errorf("column %d height %d layer %s: %v present %v, want origin %v size %v", screen.ColumnW, height, c.layer, got, ok, c.at, c.size)
 				}
@@ -120,7 +126,8 @@ func TestMissionCardFitsShortFrameAndKeepsBasePlacement(t *testing.T) {
 		t.Run([]string{"first game", "second game"}[i], func(t *testing.T) {
 			for _, c := range []struct {
 				height, top, panelOverlap, fillerOverlap int
-			}{{720, 478, 2, 46}, {768, 526, 0, 0}} {
+				fillerDrawn                              bool
+			}{{720, 478, 2, 46, false}, {768, 526, 0, 0, true}} {
 				v := columnViewer(t)
 				v.SetMissionScreen(screen)
 				v.Layout(1024, c.height)
@@ -163,8 +170,18 @@ func TestMissionCardFitsShortFrameAndKeepsBasePlacement(t *testing.T) {
 						fillerIndex = j
 					}
 				}
-				if panelIndex < 0 || fillerIndex < 0 || cardIndex <= panelIndex || cardIndex <= fillerIndex {
-					t.Errorf("height %d: card must draw above panel and filler; order %v", c.height, order)
+				if panelIndex < 0 || cardIndex <= panelIndex {
+					t.Errorf("height %d: card must draw above panel; order %v", c.height, order)
+				}
+				pic, _, fillerPresent := v.columnFillerPresent()
+				if c.fillerDrawn {
+					if !fillerPresent || pic == nil || fillerIndex < 0 || cardIndex <= fillerIndex {
+						t.Errorf("height %d: filler must draw before the card; present %v layer %d order %v",
+							c.height, fillerPresent, fillerIndex, order)
+					}
+				} else if fillerPresent || fillerIndex >= 0 {
+					t.Errorf("height %d: filler must not draw under the card; present %v layer %d order %v",
+						c.height, fillerPresent, fillerIndex, order)
 				}
 			}
 		})

@@ -335,12 +335,17 @@ func (v *Viewer) missionCardPresentWith(blank bool) (*image.RGBA, image.Point, b
 	return v.missionCardPic, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
 }
 
+// columnFillerPresent is the filler, or false when the card covers it.
 func (v *Viewer) columnFillerPresent() (image.Image, image.Point, bool) {
 	if v.paneFillerArt == nil {
 		return nil, image.Point{}, false
 	}
-	box, ok := columnFillerRect(image.Pt(v.frameW, v.frameH))
+	area := image.Pt(v.frameW, v.frameH)
+	box, ok := columnFillerRect(area)
 	if !ok {
+		return nil, image.Point{}, false
+	}
+	if card, ok := missionCardBoxRect(area); ok && card.Min.Y < box.Max.Y {
 		return nil, image.Point{}, false
 	}
 	at := box.Min
