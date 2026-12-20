@@ -26,6 +26,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	if f.Archives != nil {
 		f.hallStore.OriginalDir = f.Archives.Root
 	}
+	f.buildItemStarGrids()
 	// EVERY SAV LABEL THIS WIRING READS OR WRITES GOES THROUGH ONE INSTALL'S
 	// OWN CODE PAGE: the caller supplies bare stores, and this is the one seam
 	// that knows which install is actually running.

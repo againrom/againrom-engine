@@ -54,6 +54,7 @@ var formWrappers []formWrapper
 
 func init() {
 	formWrappers = []formWrapper{
+		{itemSpeedFormVersion, "ISP1", trailerSpan32, baseOlder, (*World).unmarshalItemSpeeds},
 		{missionDollFormVersion, "DOL1", trailerSpan32, baseOlder, (*World).unmarshalMissionDolls},
 		{innRecordFormVersion, "INR1", trailerSpan32, baseOlder, (*World).unmarshalInnRecords},
 		{innMarkFormVersion, "INM1", trailerSpan32, baseOlder, (*World).unmarshalInnMarks},

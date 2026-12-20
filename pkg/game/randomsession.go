@@ -30,12 +30,26 @@ func (f *FrontEnd) SetRandomLaunch(seed uint64, fixed, original bool) (notice st
 		notice = "original random: this game has no evidence for its original generator; the default mode runs (DIV-2748)"
 		fmt.Fprintln(os.Stderr, notice)
 	}
+	f.buildItemStarGrids()
+	return notice
+}
+
+// buildItemStarGrids builds the item-star grids in the session's random mode
+// after the draws of the hall of fame start-up reads (DIV-2735). The launch
+// builds them before a profile is chosen; the save seams build them again
+// once the profile's hall is known, before any screen draws a star.
+func (f *FrontEnd) buildItemStarGrids() {
+	ui.SetOriginalItemStarsAfter(f.Random != nil && f.Random.Mode() == random.Original, f.hallLead())
+}
+
+// hallLead is the draws start-up takes before the grids from the hall of fame
+// it reads: the profile's when one is named, else the install's.
+func (f *FrontEnd) hallLead() func(*random.MSVC) {
 	store := f.hallStore
 	if store.OriginalDir == "" && f.Archives != nil {
 		store.OriginalDir = f.Archives.Root
 	}
-	ui.SetOriginalItemStarsAfter(svc.Mode() == random.Original, store.startupDraws())
-	return notice
+	return store.startupDraws()
 }
 
 // randomService answers the runtime's random service, made over seed zero

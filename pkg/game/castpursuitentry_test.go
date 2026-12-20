@@ -24,6 +24,9 @@ func castEntryFront(t *testing.T, cell bool) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A live Human holds the item part of its speed modifier its map open
+	// stored (DIV-2760); its loadout gives none.
+	w.SeedItemSpeed(1, 0)
 	f.live.world, f.live.mission.state.World = w, w
 	command := sim.Cast(1, 2, 6)
 	if cell {

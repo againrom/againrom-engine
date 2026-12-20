@@ -62,6 +62,7 @@ type ActorValues struct {
 	NativeClassPresent                                       bool                    `json:",omitempty"`
 	MovementFallback                                         *ActorMovementFallback  `json:",omitempty"`
 	SpeedSplit                                               *ActorSpeedSplit        `json:",omitempty"`
+	ItemSpeed                                                *int32                  `json:",omitempty"`
 	RuntimeType                                              *ActorRuntimeType       `json:",omitempty"`
 	RuntimeID                                                *ActorRuntimeCoordinate `json:",omitempty"`
 	DeadSourceHealth                                         *ActorDeadSourceHealth  `json:",omitempty"`
@@ -150,6 +151,10 @@ func (e Entity) Values() ActorValues {
 		word, modifier := uint16(e.SpeedWord()), e.SpeedModifierWord()
 		if word != uint16(e.Speed) || int32(int16(modifier)) != e.SpeedModifier {
 			v.SpeedSplit = &ActorSpeedSplit{word, modifier, e.Speed, e.SpeedModifier}
+		}
+		if e.itemSpeedSet {
+			item := e.itemSpeed
+			v.ItemSpeed = &item
 		}
 	}
 	for i, field := range actorNumericFields(&e) {
@@ -492,6 +497,11 @@ func (e *Entity) restoreSpeedSplit(v ActorValues) error {
 	}
 	wire := uint16(e.ActorLoad.Source.Modifier[4]) | uint16(e.ActorLoad.Source.Modifier[5])<<8
 	e.SpeedModifier = int32(int16(wire))
+	// A SAV written before the item part was saved carries none: the map
+	// LOAD derives it from the worn items (SeedItemSpeed).
+	if v.ItemSpeed != nil {
+		e.itemSpeed, e.itemSpeedSet = *v.ItemSpeed, true
+	}
 	if s := v.SpeedSplit; s != nil {
 		if uint16(e.Speed) == s.SpeedWire {
 			e.Speed = s.Speed

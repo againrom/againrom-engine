@@ -43,6 +43,7 @@ func insertFixtureRuntimeIDs(w *sim.World) *sim.World {
 // older form held none, so the peel drops the section's records.
 func beforeWalkRefreshForm(t *testing.T, form []byte) []byte {
 	t.Helper()
+	form = beforeItemSpeedForm(t, form)
 	if len(form) == 0 || form[0] != 145 {
 		return form
 	}
@@ -53,6 +54,27 @@ func beforeWalkRefreshForm(t *testing.T, form []byte) []byte {
 	span := uint64(binary.LittleEndian.Uint32(form[end-9:]))
 	if span > uint64(end-9-38) {
 		t.Fatal("invalid walk-refresh span", span)
+	}
+	base := form[end-5]
+	form = bytes.Clone(form[:end-9-int(span)])
+	form[0] = base
+	return form
+}
+
+// beforeItemSpeedForm peels the item speed wrapper (version 158, tag ISP1)
+// a World holding a native Human's stored item part writes outermost.
+func beforeItemSpeedForm(t *testing.T, form []byte) []byte {
+	t.Helper()
+	if len(form) == 0 || form[0] != 158 {
+		return form
+	}
+	end := len(form)
+	if end < 47 || string(form[end-4:]) != "ISP1" || form[end-5] >= 158 {
+		t.Fatal("invalid item speed wrapper")
+	}
+	span := uint64(binary.LittleEndian.Uint32(form[end-9:]))
+	if span == 0 || span%8 != 0 || span > uint64(end-9-38) {
+		t.Fatal("invalid item speed span", span)
 	}
 	base := form[end-5]
 	form = bytes.Clone(form[:end-9-int(span)])

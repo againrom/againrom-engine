@@ -233,8 +233,8 @@ type Entity struct {
 	// (deriveNativeHumanSpeed). It is zero on every other entity.
 	SpeedModifier int32
 	// itemSpeed is the item part of SpeedModifier the last native rearm
-	// stored (DIV-2760); itemSpeedSet says a rearm has stored it. It is a
-	// cache of the loadout, neither hashed nor saved.
+	// stored (DIV-2760); itemSpeedSet says a rearm or a LOAD has stored it.
+	// The ISP1 form and ActorValues.ItemSpeed carry both.
 	itemSpeed    int32
 	itemSpeedSet bool
 	Transit      uint16

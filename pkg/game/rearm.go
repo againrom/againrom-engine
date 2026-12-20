@@ -295,9 +295,10 @@ func applyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 }
 
 // seedItemSpeed gives a native Human that has not rearmed the item part of its
-// speed modifier the current loadout derives. A SAV holds the modifier but not
-// the part of it the worn items made, so a LOAD re-derives it here: the next
-// rearm then carries the saved modifier, a cleared one included.
+// speed modifier the current loadout derives. A first-game SAV this engine
+// writes carries the part and its LOAD stores it, so this stores nothing; an
+// original SAV, an older one and a second-game LOAD derive it here, and the
+// next rearm then carries the saved modifier, a cleared one included.
 func (mw *mapWorld) seedItemSpeed(c characterDerive, e sim.Entity, items [sim.EquipSlots]sim.ItemInstance) {
 	if !e.Humanoid {
 		return

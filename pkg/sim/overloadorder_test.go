@@ -90,12 +90,28 @@ func TestSpeedModifierByteForm(t *testing.T) {
 		t.Fatal("a world without a modifier carries the section", err)
 	}
 	rearmSpeed(t, w, 25, -3)
+	// The rearm stores the item part -3, which the ISP1 form carries over
+	// the modifier's SPM1 form (DIV-2760).
+	stored, err := w.MarshalBinary()
+	if err != nil || stored[0] != itemSpeedFormVersion || CheckSaveForm(stored) != nil {
+		t.Fatal("item speed section", err)
+	}
+	var back World
+	if err := back.UnmarshalBinary(stored); err != nil || back.Hash() != w.Hash() || back.entities[0].itemSpeed != -3 || !back.entities[0].itemSpeedSet {
+		t.Fatal("item speed round trip", err)
+	}
+	foreign := bytes.Clone(stored)
+	binary.LittleEndian.PutUint32(foreign[len(foreign)-17:], 77)
+	if back.UnmarshalBinary(foreign) == nil {
+		t.Fatal("an item speed on an absent entity accepted")
+	}
+	w.entities[0].itemSpeedSet = false
 	form, err := w.MarshalBinary()
 	if err != nil || form[0] != speedModifierFormVersion || CheckSaveForm(form) != nil {
 		t.Fatal("modifier section", err)
 	}
 	var cold World
-	if err := cold.UnmarshalBinary(form); err != nil || cold.Hash() != w.Hash() || cold.entities[0].SpeedModifier != -3 {
+	if err := cold.UnmarshalBinary(form); err != nil || cold.Hash() != w.Hash() || cold.entities[0].SpeedModifier != -3 || cold.entities[0].itemSpeedSet {
 		t.Fatal("modifier round trip", err)
 	}
 	start := len(form) - 9 - int(binary.LittleEndian.Uint32(form[len(form)-9:]))
@@ -163,6 +179,17 @@ func TestNativeHumanSpeedSplitOnLOAD(t *testing.T) {
 	if unit.restoreValues(ActorValues{LoadPresent: true, SourceClass: 1, SpeedSplit: split}) == nil {
 		t.Fatal("a speed split on a source Unit was accepted")
 	}
+	// The saved item part of the modifier is stored as the rearm stored it
+	// (DIV-2760); an actor LOAD does not restore as a native Human, such as a
+	// Unit, takes none.
+	item := int32(-9)
+	carried := loaded(22, 0)
+	if err := carried.restoreValues(ActorValues{LoadPresent: true, ItemSpeed: &item}); err != nil || carried.itemSpeed != -9 || !carried.itemSpeedSet {
+		t.Fatal("the saved item speed was not restored", err)
+	}
+	if err := unit.restoreValues(ActorValues{LoadPresent: true, SourceClass: 1, ItemSpeed: &item}); err != nil || unit.itemSpeedSet {
+		t.Fatal("a source Unit took an item speed", err)
+	}
 }
 
 // An engine SAV written before the split holds an overloaded hasted Human's
@@ -224,6 +251,9 @@ func TestSeededItemSpeedCarriesTheClearedModifierAfterLoad(t *testing.T) {
 	w, i := overloadHuman(t, 6020)
 	rearmSpeed(t, w, 20, 0)
 	rearmSpeed(t, w, 11, -9)
+	if v := w.entities[i].Values(); v.ItemSpeed == nil || *v.ItemSpeed != -9 {
+		t.Fatal("SAVE does not write the stored item speed", v.ItemSpeed)
+	}
 	w.entities[i].itemSpeed, w.entities[i].itemSpeedSet = 0, false
 	if !w.SeedItemSpeed(w.entities[i].ID, -9) || w.SeedItemSpeed(w.entities[i].ID, 5) {
 		t.Fatal("the seed must store once and refuse an actor that holds one")

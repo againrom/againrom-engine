@@ -83,3 +83,62 @@ func (w *World) unmarshalSpeedModifiers(data []byte, proof formProof) error {
 	*w = next
 	return nil
 }
+
+// itemSpeedFormVersion carries the item part of each native Human's speed
+// modifier that a rearm or a LOAD stored, in a game that holds it as state
+// (DIV-2760). A World where none is stored writes no form and keeps its bytes.
+const itemSpeedFormVersion byte = 158
+
+func (w *World) appendItemSpeeds(b []byte) []byte {
+	if !w.game.itemSpeedState {
+		return b
+	}
+	ws := beginWrapper(b)
+	le := binary.LittleEndian
+	for _, e := range w.entities {
+		if e.itemSpeedSet && e.nativeHumanoid() {
+			b = le.AppendUint32(b, uint32(e.ID))
+			b = le.AppendUint32(b, uint32(e.itemSpeed))
+		}
+	}
+	if len(b) == ws.at {
+		return b
+	}
+	return endWrapper(b, ws, itemSpeedFormVersion)
+}
+
+func (w *World) unmarshalItemSpeeds(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed item speed section") }
+	env, ok := readWrapper(data, itemSpeedFormVersion)
+	if !ok {
+		return fail()
+	}
+	s := env.section()
+	if len(s) == 0 || len(s)%speedModifierRecordLen != 0 {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	if len(s)/speedModifierRecordLen > len(next.entities) {
+		return fail()
+	}
+	entities := append([]Entity(nil), next.entities...)
+	le := binary.LittleEndian
+	last := -1
+	for ; len(s) > 0; s = s[speedModifierRecordLen:] {
+		i := indexOfEntity(entities, EntityID(le.Uint32(s)))
+		if i <= last || !entities[i].nativeHumanoid() {
+			return fail()
+		}
+		entities[i].itemSpeed, entities[i].itemSpeedSet = int32(le.Uint32(s[4:])), true
+		last = i
+	}
+	next.entities = entities
+	if !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
+}

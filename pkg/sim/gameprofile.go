@@ -339,6 +339,10 @@ type gameProfile struct {
 	cellEntries       bool
 	walkAgeListedOnly bool
 	retreatProgress   retreatProgressRule
+	// itemSpeedState: the item part of a native Human's speed modifier is
+	// World state the form and the SAV carry (DIV-2760); otherwise it is a
+	// cache a LOAD derives from the worn items.
+	itemSpeedState bool
 }
 
 type scriptRegisterSeed struct{ register, value int32 }
@@ -544,6 +548,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEntries:                false,
 				walkAgeListedOnly:          false,
 				retreatProgress:            retreatProgressStrikeCast,
+				itemSpeedState:             true,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -693,6 +698,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEntries:       true,
 				walkAgeListedOnly: true,
 				retreatProgress:   retreatProgressEvery,
+				itemSpeedState:    false,
 			}
 		}},
 	)

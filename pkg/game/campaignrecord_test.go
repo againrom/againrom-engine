@@ -23,7 +23,7 @@ import (
 var campaignRecordBaseDigests = map[string]string{
 	// The loaded computer Player's zero-length Diary is kept, not rebuilt
 	// at the Units length.
-	"mission progress/sav":               "8ddd8fe6e9494f631ea2fdaa",
+	"mission progress/sav":               "66212778d248892ce0cb7bfe",
 	"mission progress/snapshot campaign": "d1b0dad36e60fe233e101fa6",
 	"second mission file/resave":         "02265bc37924a5c29e681210",
 	"second mission file/sav":            "02265bc37924a5c29e681210",
