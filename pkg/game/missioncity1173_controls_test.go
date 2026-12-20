@@ -39,10 +39,10 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 	m.Carry.LiveLoad = load
 	e.ActorLoad, e.Load, e.Capacity, e.Speed, e.HumanMovement = load.Inventory, load.Load, load.Capacity, load.Speed, load.Movement
 	beforeMember, beforeActor := mapload.CloneParty([]mapload.PartyMember{m})[0], e
-	if _, err := nativeCityHumanState(m, nil, unit); err != nil {
+	if _, _, err := (cityHumanSource{}).state(m, nil, unit); err != nil {
 		t.Fatal("city Human constructor refused a current load", err)
 	}
-	if err := nativeMissionHuman(&unit, m, nil, e); err != nil {
+	if err := (cityHumanSource{live: &e}).write(&unit, m, nil); err != nil {
 		t.Fatal(err)
 	}
 	word := func(n int) uint16 { return binary.LittleEndian.Uint16(unit.Scalar2[2*n:]) }
@@ -74,7 +74,7 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 			member.FigureFace = 200
 		}
 		_, _, target := nativeMissionControl1173()
-		if err := nativeMissionHuman(&target, member, nil, bad); err != nil {
+		if err := (cityHumanSource{live: &bad}).write(&target, member, nil); err != nil {
 			t.Fatal(name, "current Human refused:", err)
 		}
 		health, toHit := binary.LittleEndian.Uint16(target.Scalar2[16:]), binary.LittleEndian.Uint16(target.RawA6)

@@ -100,11 +100,11 @@ func (s *CampaignSession) missionCityProvenance(in townInstall, city, captured S
 			e, ok := current[member.ID]
 			if !ok {
 				if nativeCityGraftableMember(member, in.campaign) {
-					return nativeCityApplyHuman(unit, member, table)
+					return cityHumanSource{}.write(unit, member, table)
 				}
 				return originalCityUnsupportedf("native mission city lacks current member %s", member.ID)
 			}
-			return nativeMissionHuman(unit, member, table, e)
+			return cityHumanSource{live: &e}.write(unit, member, table)
 		}
 		attach := func(objects []sav.CityObjectData, unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
 			if _, exists := current[member.ID]; !exists && nativeCityGraftableMember(member, in.campaign) {
@@ -183,50 +183,4 @@ func nativeMissionItems(objects []sav.CityObjectData, unit *sav.CityUnitData, me
 		load = member.Carry.LiveLoad
 	}
 	return nativeCityAttachItemsConstruct(objects, unit, member, table, owner, seq, load, ordered, true)
-}
-
-// nativeMissionHuman writes a returned member's Human from the live actor. A
-// retained source basis, a dead actor or pools short of their maxima do not
-// stop it; pools past the record's width are clamped, and a combat basis that
-// differs from the derive writes the actor's current values (DIV-6679).
-func nativeMissionHuman(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, e sim.Entity) error {
-	member = currentCityMember(member, table)
-	loadout := mapload.PartyLoadout(member, table)
-	equipped := mapload.MemberItemEquipment(member, table)
-	carried := mapload.MemberCarriedItems(member, table)
-	mapload.NormalizeShieldLoadout(&equipped, &carried, table)
-	mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter)
-	xp := e.SkillXP
-	if member.Carry != nil {
-		xp = member.Carry.SkillXP
-	}
-	d := member.Hero.RecomputeWithSkillXP(member.Profile, loadout, xp)
-	h, err := nativeCityHumanFromDerived(member, table, *unit, d, d.HealthMax, d.ManaMax)
-	if err != nil {
-		return err
-	}
-	// The live actor's pools are maintained state. XP awards can leave them
-	// different from the next derive result; keep both the current values and
-	// the genuine future derive inputs without manufacturing a modifier.
-	pool := func(v int32) uint16 { return uint16(min(max(v, 0), 65535)) }
-	h.Health, h.HealthMax, h.Mana, h.ManaMax = pool(e.HP), pool(e.MaxHP), pool(e.Mana), pool(e.MaxMana)
-	h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
-	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
-	if current := currentCityLoad(member); current != nil {
-		h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), uint16(int16(current.Capacity))
-		if current.Movement.Present {
-			h.Speed = uint16(current.Movement.RawSpeed)
-		}
-	}
-	h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = uint16(e.ToHit), uint16(e.Defence), uint16(e.Absorption)
-	for i, v := range e.Skill {
-		h.Attack.Skill[i] = uint16(v)
-	}
-	if err := nativeCityApplyHumanState(unit, member, h); err != nil {
-		return err
-	}
-	// Reuse the current runtime field mapping used by source Humans.
-	unit.Scalar2[28], unit.Scalar2[29] = e.HealthHundredths, e.ManaHundredths
-	unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax)
-	return nil
 }

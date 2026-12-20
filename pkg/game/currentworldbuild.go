@@ -568,8 +568,7 @@ func currentRecordActor(e sim.Entity, member, hero mapload.PartyMember, placemen
 		}
 		member.Hero = mapload.PotionHero(member.Hero, e.PotionStats)
 		unit := nativeCityUnitData(key, 0, member, member, t, [sav.UnitStatWords]uint16{}, [sav.CharacterSkillSlots]uint16{})
-		d, hp, mp := mapload.PartyDisplayWithTable(member, t)
-		h, err := nativeCityHumanFromDerived(member, t, unit, d, hp, mp)
+		h, _, err := cityHumanSource{}.state(member, t, unit)
 		if err != nil {
 			return e, "", err
 		}

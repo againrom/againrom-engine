@@ -1,7 +1,7 @@
 // Package game corpus proof that a resave writes each named character's
 // actor+0x130 (U130, HERO-XP-077's six-slot experience aggregate) as the
 // LOAD left it. An original SAV's record carries a source basis, so
-// currentActorSource and applyCurrentCityHuman keep the stored aggregate. An
+// currentActorSource and the town cityHumanSource keep the stored aggregate. An
 // Againrom-written SAV's members load without a Human basis (DIV-2885), and
 // the SAVE builds their aggregate from the six skill counters (DIV-2472).
 package game

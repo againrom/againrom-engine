@@ -11,13 +11,163 @@ import (
 
 const nativeCityManaReserve = 95
 
-// nativeCityHumanState is the city Human of a member built from its current
-// values. A retained source basis that differs from them and a timed potion,
-// which the city record has no field for, are written as the current derived
-// state; the save never refuses (DIV-6679).
-func nativeCityHumanState(member mapload.PartyMember, table *mapload.Table, unit sav.CityUnitData) (data.HumanState, error) {
-	d, hp, mp := mapload.PartyDisplayWithTable(member, table)
-	return nativeCityHumanFromDerived(member, table, unit, d, hp, mp)
+// cityHumanSource is the data a city Human record is written from. Every save
+// form that writes a Human names its source here; write is the one writer.
+// The zero source is the member's own derived state: a retained source basis
+// that differs from it and a timed potion, which the record has no field for,
+// are written as the current derived state; the save never refuses
+// (DIV-6679).
+type cityHumanSource struct {
+	// town is the member as a town record holds it: its current class-2 load
+	// or retained Human state before a derived one, the carried skill
+	// experience and load, and the validated native history bytes.
+	town bool
+	// live is the returned mission actor. Its pools, combat words and runtime
+	// words are maintained state and overwrite the derived ones; pools past
+	// the record's width are clamped (DIV-6679).
+	live *sim.Entity
+	// load is a source actor load written as it stands.
+	load *sim.ActorLoadSnapshot
+}
+
+// write fills the Human fields of unit for member from the source. A source
+// with no runtime words takes reach and attack times from the derived combat.
+func (s cityHumanSource) write(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
+	if s.town || s.live != nil {
+		member = currentCityMember(member, table)
+	}
+	h, runtime, err := s.state(member, table, *unit)
+	if err != nil {
+		return err
+	}
+	if err := nativeCityApplyHumanState(unit, member, h); err != nil {
+		return err
+	}
+	if runtime == nil {
+		d, _, _ := mapload.PartyDisplayWithTable(member, table)
+		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)
+	} else {
+		unit.Scalar2[28], unit.Scalar2[29] = runtime.HealthHundredths, runtime.ManaHundredths
+		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = runtime.Reach, runtime.AttackCharge, runtime.AttackRelax
+	}
+	// currentCityMember kept the native history only where it validates.
+	if c := member.Carry; s.town && c != nil && c.NativeHistory != nil {
+		h := c.NativeHistory
+		for n := range h.Basis.Base {
+			if h.Basis.BaseByteKnown(n) {
+				unit.Raw114[n] = h.Basis.Base[n]
+			}
+		}
+		for n := range h.Basis.Modifier {
+			if h.Basis.ModifierByteKnown(n) {
+				unit.RawD4[n] = h.Basis.Modifier[n]
+			}
+		}
+		if h.Basis.BodyKnown {
+			binary.LittleEndian.PutUint16(unit.Scalar2, h.Basis.Body)
+		}
+		if h.Class.Present {
+			unit.Scalar1[3] &^= 4
+			if !h.Class.Fighter {
+				unit.Scalar1[3] |= 4
+			}
+		}
+	}
+	return nil
+}
+
+// state is the Human state and runtime words of member from the source.
+func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table, unit sav.CityUnitData) (data.HumanState, *sav.CityHumanRuntime, error) {
+	switch {
+	case s.load != nil:
+		load, source := s.load, s.load.Inventory.Source
+		h := mapload.SourceHumanState(source, load.Inventory.Accumulator)
+		h.Speed, h.Weight, h.Load, h.Capacity = uint16(load.Speed), uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)
+		if load.Movement.Present {
+			h.Speed = uint16(load.Movement.RawSpeed)
+		}
+		return h, &sav.CityHumanRuntime{Reach: source.Reach, AttackCharge: source.AttackCharge, AttackRelax: source.AttackRelax,
+			HealthHundredths: load.HealthHundredths, ManaHundredths: load.ManaHundredths}, nil
+	case s.live != nil:
+		e := *s.live
+		loadout := mapload.PartyLoadout(member, table)
+		equipped := mapload.MemberItemEquipment(member, table)
+		carried := mapload.MemberCarriedItems(member, table)
+		mapload.NormalizeShieldLoadout(&equipped, &carried, table)
+		mapload.ApplyItemEffects(&loadout, equipped, member.Profile.Fighter)
+		xp := e.SkillXP
+		if member.Carry != nil {
+			xp = member.Carry.SkillXP
+		}
+		d := member.Hero.RecomputeWithSkillXP(member.Profile, loadout, xp)
+		h, err := nativeCityHumanFromDerived(member, table, unit, d, d.HealthMax, d.ManaMax)
+		if err != nil {
+			return data.HumanState{}, nil, err
+		}
+		// XP awards can leave the live pools different from the next derive
+		// result; keep both the current values and the genuine future derive
+		// inputs without manufacturing a modifier.
+		pool := func(v int32) uint16 { return uint16(min(max(v, 0), 65535)) }
+		h.Health, h.HealthMax, h.Mana, h.ManaMax = pool(e.HP), pool(e.MaxHP), pool(e.Mana), pool(e.MaxMana)
+		h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
+		h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
+		if current := currentCityLoad(member); current != nil {
+			h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), uint16(int16(current.Capacity))
+			if current.Movement.Present {
+				h.Speed = uint16(current.Movement.RawSpeed)
+			}
+		}
+		h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = uint16(e.ToHit), uint16(e.Defence), uint16(e.Absorption)
+		for i, v := range e.Skill {
+			h.Attack.Skill[i] = uint16(v)
+		}
+		return h, &sav.CityHumanRuntime{Reach: e.Reach, AttackCharge: uint8(e.AttackCharge), AttackRelax: uint8(e.AttackRelax),
+			HealthHundredths: e.HealthHundredths, ManaHundredths: e.ManaHundredths}, nil
+	case !s.town:
+		d, hp, mp := mapload.PartyDisplayWithTable(member, table)
+		h, err := nativeCityHumanFromDerived(member, table, unit, d, hp, mp)
+		return h, nil, err
+	}
+	var h data.HumanState
+	var runtime *sav.CityHumanRuntime
+	if current, currentRuntime, ok := currentCityHuman(member); ok {
+		h, runtime = current, currentRuntime
+	} else if current, ok := member.OriginalHumanState(); ok {
+		h = current
+	} else {
+		d, hp, mp := mapload.PartyDisplayWithTable(member, table)
+		var err error
+		h, err = nativeCityHumanFromDerived(member, table, unit, d, hp, mp)
+		if err != nil {
+			return data.HumanState{}, nil, err
+		}
+		if member.Carry != nil && !mapload.TableRules(table).UsesSchoolPoolExperience() {
+			h.Experience = 0
+			for _, xp := range member.Carry.SkillXP {
+				h.Experience += uint32(xp)
+			}
+		}
+	}
+	h.HasSpellbook = member.Book.WirePresent(member.KnownSpells)
+	if member.Carry != nil {
+		for i, xp := range member.Carry.SkillXP {
+			h.SkillXP[i] = uint32(xp)
+		}
+	}
+	if member.Carry != nil && member.Carry.LiveLoad != nil {
+		load := member.Carry.LiveLoad
+		h.Weight, h.Load, h.Capacity = uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)
+		h.Speed = uint16(load.Speed)
+		if load.Movement.Present {
+			h.Speed = uint16(load.Movement.RawSpeed)
+		}
+		if runtime == nil {
+			runtime = &sav.CityHumanRuntime{HealthHundredths: load.HealthHundredths, ManaHundredths: load.ManaHundredths}
+			d, _, _ := mapload.PartyDisplayWithTable(member, table)
+			runtime.Reach, runtime.AttackCharge, runtime.AttackRelax = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)
+		}
+	}
+	return h, runtime, nil
 }
 
 // snapshotHumanField is a Human field a save takes from the loaded document
@@ -140,19 +290,6 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	// sight word. The native preview exposes their unladen/integer forms.
 	h.Speed, h.Load, h.Sight, h.ManaFloor, h.MoverSpeed = next.Speed, next.Load, next.Sight, next.ManaFloor, next.MoverSpeed
 	return h, nil
-}
-
-func nativeCityApplyHuman(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
-	h, err := nativeCityHumanState(member, table, *unit)
-	if err != nil {
-		return err
-	}
-	if err := nativeCityApplyHumanState(unit, member, h); err != nil {
-		return err
-	}
-	d, _, _ := mapload.PartyDisplayWithTable(member, table)
-	unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)
-	return nil
 }
 
 func nativeCityApplyHumanState(unit *sav.CityUnitData, member mapload.PartyMember, h data.HumanState) error {

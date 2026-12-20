@@ -89,19 +89,10 @@ func currentMemberActorRecord(member, hero mapload.PartyMember, table *mapload.T
 		if source.Class == 1 {
 			class = "Unit"
 		}
-		h := mapload.SourceHumanState(source, load.Inventory.Accumulator)
-		if err := nativeCityApplyHumanState(&unit, member, h); err != nil {
+		if err := (cityHumanSource{load: load}).write(&unit, member, table); err != nil {
 			return sav.DocumentRecordData{}, err
 		}
-		unit.Scalar2[28], unit.Scalar2[29] = load.HealthHundredths, load.ManaHundredths
-		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = source.Reach, source.AttackCharge, source.AttackRelax
-		for i, value := range []uint16{uint16(load.Speed), uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)} {
-			if i == 0 && load.Movement.Present {
-				value = uint16(load.Movement.RawSpeed)
-			}
-			binary.LittleEndian.PutUint16(unit.Scalar2[(4+i)*2:], value)
-		}
-	} else if err := applyCurrentCityHuman(&unit, member, table); err != nil {
+	} else if err := (cityHumanSource{town: true}).write(&unit, member, table); err != nil {
 		return sav.DocumentRecordData{}, err
 	}
 	if saved := member.Saved; saved != nil {

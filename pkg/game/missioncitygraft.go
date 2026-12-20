@@ -62,7 +62,7 @@ func graftNativeCityMember(data sav.CityData, member, hero mapload.PartyMember, 
 	if err != nil {
 		return data, err
 	}
-	if err := nativeCityApplyHuman(&unit, member, table); err != nil {
+	if err := (cityHumanSource{}).write(&unit, member, table); err != nil {
 		return data, err
 	}
 	objects = append(objects, sav.CityObjectData{Class: "Human", Unit: &unit})

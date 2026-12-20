@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
@@ -172,7 +171,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 		return objects, nil
 	}
 	applyHuman := func(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table) error {
-		if err := applyCurrentCityHuman(unit, member, table); err != nil {
+		if err := (cityHumanSource{town: true}).write(unit, member, table); err != nil {
 			return err
 		}
 		// The member's held placement cell is the cell the town SAVE names.
@@ -308,82 +307,6 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 	}
 	writeQuickSpellLeaf(&doc, shortcuts)
 	return doc, nil
-}
-
-func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table *mapload.Table) error {
-	p = currentCityMember(p, table)
-	var h data.HumanState
-	var runtime *sav.CityHumanRuntime
-	if current, currentRuntime, ok := currentCityHuman(p); ok {
-		h, runtime = current, currentRuntime
-	} else if current, ok := p.OriginalHumanState(); ok {
-		h = current
-	} else {
-		d, hp, mp := mapload.PartyDisplayWithTable(p, table)
-		var err error
-		h, err = nativeCityHumanFromDerived(p, table, *unit, d, hp, mp)
-		if err != nil {
-			return err
-		}
-		if p.Carry != nil && !mapload.TableRules(table).UsesSchoolPoolExperience() {
-			h.Experience = 0
-			for _, xp := range p.Carry.SkillXP {
-				h.Experience += uint32(xp)
-			}
-		}
-	}
-	h.HasSpellbook = p.Book.WirePresent(p.KnownSpells)
-	if p.Carry != nil {
-		for i, xp := range p.Carry.SkillXP {
-			h.SkillXP[i] = uint32(xp)
-		}
-	}
-	if p.Carry != nil && p.Carry.LiveLoad != nil {
-		load := p.Carry.LiveLoad
-		h.Weight, h.Load, h.Capacity = uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)
-		h.Speed = uint16(load.Speed)
-		if load.Movement.Present {
-			h.Speed = uint16(load.Movement.RawSpeed)
-		}
-		if runtime == nil {
-			runtime = &sav.CityHumanRuntime{HealthHundredths: load.HealthHundredths, ManaHundredths: load.ManaHundredths}
-			d, _, _ := mapload.PartyDisplayWithTable(p, table)
-			runtime.Reach, runtime.AttackCharge, runtime.AttackRelax = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)
-		}
-	}
-	if err := nativeCityApplyHumanState(unit, p, h); err != nil {
-		return err
-	}
-	d, _, _ := mapload.PartyDisplayWithTable(p, table)
-	unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)
-	if runtime != nil {
-		unit.Scalar2[28], unit.Scalar2[29] = runtime.HealthHundredths, runtime.ManaHundredths
-		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = runtime.Reach, runtime.AttackCharge, runtime.AttackRelax
-	}
-	// currentCityMember kept the native history only where it validates.
-	if p.Carry != nil && p.Carry.NativeHistory != nil {
-		h := p.Carry.NativeHistory
-		for n := range h.Basis.Base {
-			if h.Basis.BaseByteKnown(n) {
-				unit.Raw114[n] = h.Basis.Base[n]
-			}
-		}
-		for n := range h.Basis.Modifier {
-			if h.Basis.ModifierByteKnown(n) {
-				unit.RawD4[n] = h.Basis.Modifier[n]
-			}
-		}
-		if h.Basis.BodyKnown {
-			binary.LittleEndian.PutUint16(unit.Scalar2, h.Basis.Body)
-		}
-		if h.Class.Present {
-			unit.Scalar1[3] &^= 4
-			if !h.Class.Fighter {
-				unit.Scalar1[3] |= 4
-			}
-		}
-	}
-	return nil
 }
 
 func (b *generatedDocumentBuilder) currentCityHoldings(index uint16, member mapload.PartyMember, a *currentActionData, locations ...*[]currentPartyHoldingLocation) error {

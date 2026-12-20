@@ -24,7 +24,7 @@ import (
 // mercenary pool arithmetic need no special-case code: they are simply
 // whatever f.Carried/f.Town currently hold.
 //
-// Known Human fields are written together by nativeCityApplyHuman. Current
+// Known Human fields are written together by cityHumanSource.write. Current
 // attack/defence, maintained class-skill bases, equipment/effect modifiers,
 // period words, load, sight and movement rate have separate owners. Original
 // LOAD consumes these bytes; our DefRow fallback is not evidence that zero
@@ -210,7 +210,7 @@ func nativeCityHumanHiredMembers(party []mapload.PartyMember) []mapload.PartyMem
 // nativeCityUnitData builds one generated Human object at the correct raw
 // block lengths for every field city_semantic.go's archive reader requires.
 // This allocates the record; nativeCityAttachItems supplies its owned graph
-// and nativeCityApplyHuman then fills the known Human fields together. Only
+// and cityHumanSource.write then fills the known Human fields together. Only
 // the remaining unpromoted tails retain zero defaults (DIV-879).
 func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember, table *mapload.Table, stats [sav.UnitStatWords]uint16, skillLevels [sav.CharacterSkillSlots]uint16) sav.CityUnitData {
 	scalar2 := make([]byte, 55)
@@ -267,7 +267,7 @@ func nativeCityData(roster, hired []mapload.PartyMember, table *mapload.Table, d
 	if err := nativeCityWideRows(slices.Concat(roster, hired), table); err != nil {
 		return sav.CityData{}, err
 	}
-	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHuman, nil)
+	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, cityHumanSource{}.write, nil)
 }
 
 func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload.Table, difficulty mapload.Difficulty,
