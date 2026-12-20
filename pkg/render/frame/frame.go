@@ -168,6 +168,18 @@ func (p Placement) Scale() float64 {
 	return float64(p.num) / float64(p.den)
 }
 
+// WindowSpanToFrame converts a cursor travel of n window pixels into frame
+// pixels, rounding up: ceil(n*den/num) for a valid placement. It exists so a
+// drag can judge a frame-pixel threshold without deriving the conversion from
+// Scale(), which the package doc excludes from decisions. A non-positive n or an
+// invalid placement returns n unchanged.
+func (p Placement) WindowSpanToFrame(n int) int {
+	if !p.Valid() || n <= 0 {
+		return n
+	}
+	return int(ceilDiv(int64(n)*p.den, p.num))
+}
+
 // Origin is the top-left corner of the scaled frame within the window, in window
 // pixels, for building a draw transform only.
 //

@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"testing"
+
+	"againrom/pkg/render/frame"
 )
 
 // The doll figure's own interactivity (1005, "the interactive doll", round
@@ -888,4 +890,96 @@ func TestDollDoubleClickUnderATopCornerTakesOffAndSingleClickPressesTheButton(t 
 			t.Error("dragActive is true after a double click that never crossed TapSlop")
 		}
 	})
+}
+
+// TestDollSlotDragToPackUnequipsAtEveryScaledPressPixel drives a three-pixel
+// window drag from every window pixel over one doll slot's mask in a scaled
+// placement, and requires the drag to arm and the pack-bar release to name the
+// slot for every press pixel alike.
+func TestDollSlotDragToPackUnequipsAtEveryScaledPressPixel(t *testing.T) {
+	const winW, winH = 2400, 1200
+
+	setup := func(t *testing.T) (*Viewer, image.Rectangle) {
+		t.Helper()
+		v, _ := openDollAt(t)
+		v.frameW, v.frameH = MissionFrameW, MissionFrameH
+		v.place = frame.Fit(MissionFrameW, MissionFrameH, winW, winH)
+		box, ok := v.dollBox()
+		if !ok {
+			t.Fatal("setup: dollBox answered false in the scaled placement")
+		}
+		return v, box
+	}
+
+	probe, box := setup(t)
+	origin := characterPaneFigureOrigin(box)
+	mask := probe.invSubject.SlotMask
+	fxMin, fyMin := box.Max.X, box.Max.Y
+	fxMax, fyMax := -1, -1
+	for i, code := range mask.Slot {
+		if code != 1 {
+			continue
+		}
+		mx, my := i%mask.W, i/mask.W
+		fx, fy := dollMaskPoint(box, mx, my-dollMaskClearY)
+		fxMin, fyMin = min(fxMin, fx), min(fyMin, fy)
+		fxMax, fyMax = max(fxMax, fx), max(fyMax, fy)
+	}
+	if fxMax < fxMin || fyMax < fyMin {
+		t.Fatal("setup: the fixture's mask marks no slot 1 pixel")
+	}
+	wx0, wy0, ok := probe.place.FrameToWindow(image.Pt(fxMin, fyMin))
+	if !ok {
+		t.Fatal("setup: the slot's first frame pixel has no window pixel")
+	}
+	wx1, wy1, ok := probe.place.FrameToWindow(image.Pt(fxMax+1, fyMax+1))
+	if !ok {
+		t.Fatal("setup: the slot's frame pixel past the end has no window pixel")
+	}
+	var presses []image.Point
+	for y := wy0; y < wy1; y++ {
+		for x := wx0; x < wx1; x++ {
+			fx, fy := probe.windowToFrame(x, y)
+			mx, my := fx-origin.X, fy-origin.Y
+			if mx >= 0 && mx < mask.W && my >= 0 && my < mask.H && mask.Slot[my*mask.W+mx] == 1 {
+				presses = append(presses, image.Pt(x, y))
+			}
+		}
+	}
+	if len(presses) < 2 {
+		t.Fatalf("setup: only %d window pixels map onto slot 1's mask, need several phases", len(presses))
+	}
+
+	for _, press := range presses {
+		v, box := setup(t)
+		origin := characterPaneFigureOrigin(box)
+		m := v.invSubject.SlotMask
+		fx, fy := v.windowToFrame(press.X, press.Y)
+		mx, my := fx-origin.X, fy-origin.Y
+		if mx < 0 || mx >= m.W || my < 0 || my >= m.H || m.Slot[my*m.W+mx] != 1 {
+			t.Fatalf("press pixel (%d,%d) maps to frame (%d,%d), outside the slot mask", press.X, press.Y, fx, fy)
+		}
+		cellX, cellY := packCellCenter(t, v, 2)
+		releaseX, releaseY, ok := v.place.FrameToWindow(image.Pt(cellX, cellY))
+		if !ok {
+			t.Fatalf("setup: pack cell centre (%d,%d) has no window pixel", cellX, cellY)
+		}
+
+		dollPress(v, press.X, press.Y)
+		if v.dragCandKind != dragFromDoll || v.dragCandIdx != 0 {
+			t.Fatalf("press at window (%d,%d): candidate = (%v,%d), want slot 0 from the doll",
+				press.X, press.Y, v.dragCandKind, v.dragCandIdx)
+		}
+		dollMove(v, press.X+3, press.Y+3)
+		if !v.dragActive {
+			t.Fatalf("press at window (%d,%d) moved to (%d,%d): dragActive=false, dragMoved=%d, want an armed drag",
+				press.X, press.Y, press.X+3, press.Y+3, v.dragMoved)
+		}
+		dollRelease(v, releaseX, releaseY)
+		idx, ok := v.TakeInventoryDollUnequip()
+		if !ok || idx != 0 {
+			t.Fatalf("release over the pack bar after press at (%d,%d): TakeInventoryDollUnequip=(%d,%v), want (0,true)",
+				press.X, press.Y, idx, ok)
+		}
+	}
 }

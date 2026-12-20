@@ -645,6 +645,13 @@ type Viewer struct {
 	dragMoved int
 	held      bool
 
+	// dragWinX/dragWinY is the window cursor at the last tick the drag
+	// observed, and dragWinPath is its accumulated window-pixel path since the
+	// anchor. dragMoved is derived from that path through the placement's own
+	// rational scale when both the placement and the window cursor are known.
+	dragWinX, dragWinY int
+	dragWinPath        int
+
 	// pressX/pressY is where the CURRENT gesture's button went down, in screen
 	// pixels, and boxing is which gesture that press began: true for one that
 	// draws a selection rectangle, false for one that pans.
@@ -3200,11 +3207,12 @@ func keyboardPanIntent(in Input) (dx, dy float64) {
 // zoom — the same cursor-anchoring principle ZoomAbout already applies to
 // a zoom, so the two gestures cannot disagree with each other.
 //
-// It also RAISES THE SLOP ACCUMULATOR, by |sdx| + |sdy| — the same delta
-// it hands the camera, before the zoom divides it — and zeroes it on the
-// anchor tick where a gesture begins. Keeping that here, rather than in a
-// second delta computed beside it, is the whole of why the accumulator
-// cannot disagree with the pan: there is one subtraction.
+// It also raises the slop accumulator: the window-pixel path is accumulated
+// from one subtraction and converted to frame pixels by the placement's own
+// rational scale, falling back to the frame-pixel sum when the placement is
+// invalid or the window cursor is unknown. The path is zeroed on the anchor
+// tick where a gesture begins, so the accumulator and the pan cannot
+// disagree about the press tick.
 //
 // The anchor branch is also where the gesture is LATCHED: the press point is
 // stored and boxing is decided from the command mode alone, as it stands on
@@ -3226,13 +3234,23 @@ func (v *Viewer) dragIntent(in Input) (dx, dy float64) {
 		// button's (`AI-INPUT-127`).
 		v.boxing = v.commandMode
 		v.dragMoved = 0
+		v.dragWinX, v.dragWinY = v.winCursorX, v.winCursorY
+		v.dragWinPath = 0
 		return 0, 0
 	}
 
 	sdx := in.CursorX - v.dragX
 	sdy := in.CursorY - v.dragY
 	v.dragX, v.dragY = in.CursorX, in.CursorY
-	v.dragMoved += intmath.Abs(sdx) + intmath.Abs(sdy)
+	wdx := v.winCursorX - v.dragWinX
+	wdy := v.winCursorY - v.dragWinY
+	v.dragWinX, v.dragWinY = v.winCursorX, v.winCursorY
+	v.dragWinPath += intmath.Abs(wdx) + intmath.Abs(wdy)
+	if v.place.Valid() && v.hasWinCursor {
+		v.dragMoved = v.place.WindowSpanToFrame(v.dragWinPath)
+	} else {
+		v.dragMoved += intmath.Abs(sdx) + intmath.Abs(sdy)
+	}
 
 	if v.boxing {
 		return 0, 0
