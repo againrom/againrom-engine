@@ -87,8 +87,9 @@ func spellLightPopulationViewer(t *testing.T) (*Viewer, image.Point, map[string]
 
 // TestSpellLightingAffectsOnlyTerrainAndActors is MAGIC-LIGHTDRAW-055 and
 // MAGIC-UNITLIGHT-057 at one mixed cell. The former names the terrain plane;
-// the latter names the unit-body input. Static objects, sacks and both structure
-// passes share the cell deliberately but are outside both decoded populations.
+// the latter names the unit-body input. Static objects and sacks share the cell
+// deliberately but are outside both decoded populations; the structure's own art
+// takes the unit-body factor (TERR-LIGHT-288) while the flat pass stays unlit.
 func TestSpellLightingAffectsOnlyTerrainAndActors(t *testing.T) {
 	v, cell, frames := spellLightPopulationViewer(t)
 	tests := []struct {
@@ -117,7 +118,7 @@ func TestSpellLightingAffectsOnlyTerrainAndActors(t *testing.T) {
 			if got := brightness[frames["actor"]]; got != tc.actorFactor {
 				t.Errorf("actor brightness factor = %v, want %v", got, tc.actorFactor)
 			}
-			for _, kind := range []string{"object", "sack", "structure"} {
+			for _, kind := range []string{"object", "sack"} {
 				got, ok := brightness[frames[kind]]
 				if !ok {
 					t.Errorf("%s was not submitted; the normal-brightness assertion has no subject", kind)
@@ -126,6 +127,11 @@ func TestSpellLightingAffectsOnlyTerrainAndActors(t *testing.T) {
 				if got != 0 {
 					t.Errorf("%s brightness factor = %v, want normal draw options (0)", kind, got)
 				}
+			}
+			if got, ok := brightness[frames["structure"]]; !ok {
+				t.Error("structure was not submitted; the brightness assertion has no subject")
+			} else if got != tc.actorFactor {
+				t.Errorf("structure brightness factor = %v, want %v", got, tc.actorFactor)
 			}
 
 			var flat staticRecorder
@@ -166,5 +172,47 @@ func TestSpriteOnlySpellLightingReachesItsActorAndNotTerrain(t *testing.T) {
 	}
 	if got := brightness[outsideFrame]; got != 0 {
 		t.Errorf("actor outside the lit cell has factor %v, want normal draw options (0)", got)
+	}
+}
+
+// TestSpellLightingReachesStructureArt is TERR-LIGHT-288: a structure's own
+// art takes the painted cell's sprite factor as units do, and stays unlit when
+// no stamp covers its cell.
+func TestSpellLightingReachesStructureArt(t *testing.T) {
+	v, cell, frames := spellLightPopulationViewer(t)
+	v.sun = terrain.Light{Ambient: 48}
+	var stamps []LightStamp
+	for _, c := range []image.Point{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+		stamps = append(stamps, LightStamp{Vertex: cell.Add(c), Level: 0})
+	}
+	v.SetLightSources(LightSources(nil, stamps))
+	want := v.spellSpriteFactor(cell)
+	if want == 1 {
+		t.Fatalf("four stamps at 0 give factor 1; the fixture does not light the structure")
+	}
+
+	brightness := make(map[*terrain.StaticFrame]float32)
+	for _, sprite := range v.planeSprites() {
+		if sprite.Effect == nil {
+			brightness[sprite.Frame] = sprite.Brightness
+		}
+	}
+	got, ok := brightness[frames["structure"]]
+	if !ok {
+		t.Fatal("structure was not submitted; the brightness assertion has no subject")
+	}
+	if got != want {
+		t.Errorf("structure brightness factor = %v, want %v", got, want)
+	}
+
+	v.SetLightSources(nil)
+	brightness = make(map[*terrain.StaticFrame]float32)
+	for _, sprite := range v.planeSprites() {
+		if sprite.Effect == nil {
+			brightness[sprite.Frame] = sprite.Brightness
+		}
+	}
+	if got := brightness[frames["structure"]]; got != 0 {
+		t.Errorf("unstamped structure brightness factor = %v, want normal draw options (0)", got)
 	}
 }

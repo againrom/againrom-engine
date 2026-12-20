@@ -178,6 +178,15 @@ func (v *Viewer) sackLayer() []terrain.StaticPlacement {
 	return out
 }
 
+// spriteBrightness is a sprite's static draw brightness for a cell's sprite
+// gain; 0 means normal draw options, as for an unlit cell (factor 1).
+func (v *Viewer) spriteBrightness(cell image.Point) float32 {
+	if factor := v.spellSpriteFactor(cell); factor != 1 {
+		return factor
+	}
+	return 0
+}
+
 // planeSprites builds the visible body/mark sequence for painting and picking.
 // DepthOrder supplies the native stable corpse/sack/unit fallback order; the
 // accepted category, cell and dispatch keys then arrange these admitted bodies.
@@ -218,12 +227,8 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 				}
 				stone, translucent = marked[ref.Index].Stone, marked[ref.Index].Translucent
 				boundary = marked[ref.Index].Boundary
-				factor := v.spellSpriteFactor(marked[ref.Index].Cell)
-				if _, shadeZero = v.hoverSpriteFactor(marked[ref.Index].ID); shadeZero {
-					factor = 1
-				}
-				if factor != 1 {
-					brightness = factor
+				if _, shadeZero = v.hoverSpriteFactor(marked[ref.Index].ID); !shadeZero {
+					brightness = v.spriteBrightness(marked[ref.Index].Cell)
 				}
 			}
 			// THE TWO MARK PASSES (1002; MAGIC-MARK-059). The original's
@@ -265,6 +270,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			if p.Class != nil && p.Class.Flat {
 				continue
 			}
+			brightness = v.spriteBrightness(p.Cell)
 			f, rect = p.Frame, p.Rect()
 		default:
 			if !v.showStaticArt || ref.Index >= len(objects) {
