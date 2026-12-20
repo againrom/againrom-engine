@@ -208,6 +208,9 @@ type Town struct {
 	lastMap string
 }
 
+// initialMapName is the head name of a world no mission named (SAV-1392).
+const initialMapName = "1.alm"
+
 // Document is one element of the campaign document collection: the registry
 // value the campaign granted, and which of the two kinds it is
 // (REG-SCN-097 — 1 text, 0 picture, discriminated by each append routine's
@@ -302,6 +305,7 @@ func NewTown(c Campaign) *Town {
 	t := &Town{
 		camp:      c,
 		gold:      initialPlayerPurse,
+		lastMap:   initialMapName,
 		won:       make(map[int]bool),
 		available: make(map[int]bool),
 	}

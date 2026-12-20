@@ -226,9 +226,9 @@ func TestReleaseCampaignTailKit(t *testing.T) {
 	}
 	files := []kitFile{
 		{"game" + first + ".sav", first + " new town tail", newTown,
-			campaignTailWant{main: 30, selected: 30, autoGet: 0xFFFFFFFF, first: true}},
+			campaignTailWant{main: 30, selected: 30, autoGet: 0xFFFFFFFF, first: true, mapName: initialMapName}},
 		{"game" + second + ".sav", second + " town after 30", after30,
-			campaignTailWant{main: 40, selected: 40, autoGet: 0xFFFFFFFF, first: true}},
+			campaignTailWant{main: 40, selected: 40, autoGet: 0xFFFFFFFF, first: true, mapName: initialMapName}},
 	}
 	out := ""
 	if dir := os.Getenv("AGAINROM_CAMPAIGN_TAIL_KIT"); dir != "" {

@@ -152,8 +152,7 @@ type Snapshot struct {
 	Documents       []SnapshotDocument
 	DocumentMission int
 
-	// LastMap is Town.lastMap. An older payload decodes it empty, the value
-	// every town SAV was written with before it existed.
+	// LastMap is Town.lastMap.
 	LastMap string
 
 	// CampaignState marks a captured campaign projection.

@@ -10,7 +10,7 @@ first sleeps 0 shelf 2 #1 of 5: code 0x1101 price 140 units 6 kind 2
 first sleeps 0 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
 first sleeps 0 shelf 2 #3 of 5: code 0x2601 price 125 units 4 kind 1
 first sleeps 0 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
-first sleeps 0: gold 1000 room 4 sav 2997 bytes 9c27fe5ce8ee8d544ff925b859f3ab57a333d1d16a9a014ea8b13b922f9abb81
+first sleeps 0: gold 1000 room 4 sav 3010 bytes 6f6bac045de793b5829d7b52a85526d543c37f0c0b88300c64e3b8997af9ce94
 first sleeps 0: next stock draw 26277
 second town 1 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -60,7 +60,7 @@ first sleeps 1 shelf 2 #1 of 5: code 0x0101 price 140 units 5 kind 2
 first sleeps 1 shelf 2 #2 of 5: code 0x4201 price 115 units 7 kind 1
 first sleeps 1 shelf 2 #3 of 5: code 0x3601 price 125 units 1 kind 1
 first sleeps 1 shelf 2 #4 of 5: code 0x2601 price 125 units 3 kind 1
-first sleeps 1: gold 1000 room 4 sav 2997 bytes 9c27fe5ce8ee8d544ff925b859f3ab57a333d1d16a9a014ea8b13b922f9abb81
+first sleeps 1: gold 1000 room 4 sav 3010 bytes 6f6bac045de793b5829d7b52a85526d543c37f0c0b88300c64e3b8997af9ce94
 first sleeps 1: next stock draw 26277
 second town 1 sleeps 1: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 1: row 0 "Sleep" choosable true of 5
@@ -110,7 +110,7 @@ first sleeps 2 shelf 2 #1 of 5: code 0x1101 price 140 units 4 kind 2
 first sleeps 2 shelf 2 #2 of 5: code 0x4201 price 115 units 3 kind 1
 first sleeps 2 shelf 2 #3 of 5: code 0x3601 price 125 units 5 kind 1
 first sleeps 2 shelf 2 #4 of 5: code 0x2601 price 125 units 2 kind 1
-first sleeps 2: gold 1000 room 4 sav 2997 bytes 9c27fe5ce8ee8d544ff925b859f3ab57a333d1d16a9a014ea8b13b922f9abb81
+first sleeps 2: gold 1000 room 4 sav 3010 bytes 6f6bac045de793b5829d7b52a85526d543c37f0c0b88300c64e3b8997af9ce94
 first sleeps 2: next stock draw 26277
 second town 1 sleeps 2: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 2: row 0 "Sleep" choosable true of 5
@@ -160,7 +160,7 @@ first sleeps 3 shelf 2 #1 of 5: code 0x1101 price 140 units 5 kind 2
 first sleeps 3 shelf 2 #2 of 5: code 0x4201 price 115 units 3 kind 1
 first sleeps 3 shelf 2 #3 of 5: code 0x3601 price 125 units 5 kind 1
 first sleeps 3 shelf 2 #4 of 5: code 0x2601 price 125 units 5 kind 1
-first sleeps 3: gold 1000 room 4 sav 2997 bytes 9c27fe5ce8ee8d544ff925b859f3ab57a333d1d16a9a014ea8b13b922f9abb81
+first sleeps 3: gold 1000 room 4 sav 3010 bytes 6f6bac045de793b5829d7b52a85526d543c37f0c0b88300c64e3b8997af9ce94
 first sleeps 3: next stock draw 26277
 second town 1 sleeps 3: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 3: row 0 "Sleep" choosable true of 5

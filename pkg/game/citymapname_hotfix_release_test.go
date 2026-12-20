@@ -58,15 +58,15 @@ func TestReleaseCitySAVNamesTheMissionJustPlayed(t *testing.T) {
 }
 
 // A native town reached before any mission has no mission to name and writes
-// an empty map name (DIV-1412); the written file loads.
+// 1.alm (SAV-1392); the written file loads.
 func TestReleaseCitySAVBeforeAnyMissionNamesNoMap(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	reachabilityWalkArrive(t, f, "Map Hero")
-	if got := writtenTownData(t, f).MapName; got != "" {
-		t.Fatalf("town SAV map name %q before any mission, want empty", got)
+	if got := writtenTownData(t, f).MapName; got != "1.alm" {
+		t.Fatalf("town SAV map name %q before any mission, want 1.alm", got)
 	}
-	if got := saveReloadTownMapName(t, f); got != "" {
-		t.Fatalf("reloaded town SAV map name %q, want empty", got)
+	if got := saveReloadTownMapName(t, f); got != "1.alm" {
+		t.Fatalf("reloaded town SAV map name %q, want 1.alm", got)
 	}
 }
