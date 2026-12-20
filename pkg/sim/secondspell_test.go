@@ -308,7 +308,7 @@ func TestSessionBlessBlowAndSpell(t *testing.T) {
 			a.Humanoid, a.DamageBase, a.DamageSpread, a.SecondBase = tc.human, 10, 6, 3
 			a.AlwaysHits, a.Reach, v.Owner = true, 1, 2
 			w := spSecondWorld(t, 1, []SpellRule{bolt, bless}, a, v)
-			w.SetBuildRules(BuildRules{SessionMap: true, GameType: tc.mode})
+			w.SetBuildRules(BuildRules{SessionMap: true, GameType: tc.mode, SessionBless: true})
 			if tc.blessed && !w.ordinaryEffect(0, 0, bless, 30) {
 				t.Fatal("Bless did not attach")
 			}

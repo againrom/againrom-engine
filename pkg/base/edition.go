@@ -314,6 +314,10 @@ var secondEdition = Edition{
 		"video8": {Path: "video.res", Name: "video"},
 	},
 	DefaultCutscenes: "video4",
+	// The second game's generator, start value, reseeds and range wrappers are
+	// read in R2-ENGINE-3691, R2-ENGINE-2568 and R2-ENGINE-4449; the blow's
+	// range helper is R2-ENGINE-1150 and its draws R2-ENGINE-1149.
+	OriginalGenerator: "msvc",
 	// The hero carries identity 21 (R2-ENGINE-105); literal 10001+k names
 	// identity 21+k (R2-ENGINE-107). Identity 22 is the Humans row with
 	// serverID 10220 and identity 23 the row with 10230 (R2-ENGINE-378,

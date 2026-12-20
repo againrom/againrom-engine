@@ -146,6 +146,10 @@ type Profile struct {
 
 	// QuietSessionBlows: see BuildRules (R2-ENGINE-4426).
 	QuietSessionBlows bool
+
+	// SessionBless: the Russian server's deathmatch and teamplay Bless
+	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
+	SessionBless bool
 }
 
 // GameOf is the profile's game.
@@ -244,6 +248,7 @@ var Profiles = []Profile{
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
 		DeathSackCap:      1024,
 		QuietSessionBlows: true,
+		SessionBless:      true,
 	},
 }
 

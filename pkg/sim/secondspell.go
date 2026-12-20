@@ -163,7 +163,7 @@ func SummonCreatureName(astral, k int32) string {
 // unit first, whose id the creature keeps (poolCreation).
 func (w *World) castSummon(ci int) bool {
 	caster := w.entities[ci]
-	k := 1 + w.rng.uniform(secondDrawSpan(int64(len(SummonCreatureNames))))
+	k := 1 + w.uniform(secondDrawSpan(int64(len(SummonCreatureNames))))
 	c, ok := w.spellCreature(SummonCreatureName(caster.Skill[summonSkill], k))
 	if !ok {
 		return false
@@ -242,7 +242,7 @@ func (w *World) summonCapPass() {
 		}
 	}
 	for j := range counts {
-		counts[j].marked = int(1+w.rng.uniform(secondDrawSpan(summonCapSpan))) < counts[j].n
+		counts[j].marked = int(1+w.uniform(secondDrawSpan(summonCapSpan))) < counts[j].n
 	}
 	for i := range w.entities {
 		if key := w.entities[i].summonKey; key != 0 {

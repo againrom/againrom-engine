@@ -251,7 +251,7 @@ func meteorStormFootprint() [][2]int32 {
 // Meteor Storm: one independently sampled cell per stage.
 func meteorStormStage(w *World, _ cellEffect, stage int) [][2]int32 {
 	if stage >= 0 && stage < 32 {
-		return [][2]int32{{w.rng.uniform(meteorStormSpan) - meteorStormRadius, w.rng.uniform(meteorStormSpan) - meteorStormRadius}}
+		return [][2]int32{{w.uniform(meteorStormSpan) - meteorStormRadius, w.uniform(meteorStormSpan) - meteorStormRadius}}
 	}
 	return nil
 }

@@ -1049,7 +1049,7 @@ func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 	// A zero spread suppresses the base; a positive spread rolls then loses five.
 	damage := int32(0)
 	if s.MaxHealth != 0 && spread != 0 {
-		damage = max(int32(base)+w.rng.uniform(int32(spread))-5, 0)
+		damage = max(int32(base)+w.uniform(int32(spread))-5, 0)
 	}
 	w.removeBuildingCastersOn(s, damage)
 	// Subtract as a word, then clamp a negative signed word. Do not refuse

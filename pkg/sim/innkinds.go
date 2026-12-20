@@ -357,7 +357,7 @@ func (c innOffering) offer(row *innKind) {
 		if pool[0] != row {
 			return
 		}
-		row = pool[w.rng.uniform(int32(len(pool)-1))]
+		row = pool[w.uniform(int32(len(pool)-1))]
 	}
 	found := c.candidates(row)
 	if len(found) == 0 {
@@ -365,7 +365,7 @@ func (c innOffering) offer(row *innKind) {
 	}
 	pick := found[0]
 	if row.subject.drawn() {
-		pick = found[w.rng.uniform(int32(len(found)-1))]
+		pick = found[w.uniform(int32(len(found)-1))]
 	}
 	q := InnQuest{Kind: row.kind, Subject: pick.subject, Party: pick.party, Count: innCount(w, row, pick)}
 	var dest InnSite
@@ -519,17 +519,17 @@ func innCount(w *World, row *innKind, pick innCandidate) uint8 {
 	switch n := pick.tally; {
 	case row.subject != InnSubjectKey:
 		if row.countMax > row.countMin {
-			return row.countMin + uint8(w.rng.uniform(int32(row.countMax-row.countMin)))
+			return row.countMin + uint8(w.uniform(int32(row.countMax-row.countMin)))
 		}
 		return row.countMin
 	case n < 2:
-		return uint8(w.rng.uniform(3) + 1)
+		return uint8(w.uniform(3) + 1)
 	case n < 4:
-		return uint8(w.rng.uniform(4) + 2)
+		return uint8(w.uniform(4) + 2)
 	case n < 8:
-		return uint8(w.rng.uniform(5) + 2)
+		return uint8(w.uniform(5) + 2)
 	}
-	return uint8(w.rng.uniform(8) + 2)
+	return uint8(w.uniform(8) + 2)
 }
 
 // price is the drawn subject's experience value. A key takes its Units row

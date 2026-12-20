@@ -57,17 +57,17 @@ func (w *World) deathRoll(i int) (gold uint32, item ItemInstance, rolled bool) {
 	if !w.rollsAtDeath(e) {
 		return 0, ItemInstance{}, false
 	}
-	if e.GoldChance > w.rng.uniform(100) {
-		gold = uint32(e.TreasureMin + w.rng.uniform(e.TreasureMax))
+	if e.GoldChance > w.uniform(100) {
+		gold = uint32(e.TreasureMin + w.uniform(e.TreasureMax))
 	}
-	if !w.game.deathItemRoll || e.DeathItem.Chance <= w.rng.uniform(100) || w.deathItems == nil {
+	if !w.game.deathItemRoll || e.DeathItem.Chance <= w.uniform(100) || w.deathItems == nil {
 		return gold, ItemInstance{}, false
 	}
 	list := w.deathItems(e.DeathItem, func() int { return int(w.rng.raw()) })
 	if len(list) == 0 {
 		return gold, ItemInstance{}, false
 	}
-	item = list[w.rng.uniform(int32(len(list)-1))]
+	item = list[w.uniform(int32(len(list)-1))]
 	return gold, item.Clone(), !item.Empty()
 }
 

@@ -84,7 +84,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 	if len(copies) == 0 {
 		return ItemInstance{}, 0, false
 	}
-	pick := w.rng.uniform(int32(len(copies) - 1))
+	pick := w.uniform(int32(len(copies) - 1))
 	return copies[pick], slots[pick], true
 }
 

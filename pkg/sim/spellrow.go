@@ -62,7 +62,7 @@ func init() {
 		rules.SpellGameSecond: {
 			drain: drainBody{
 				amount: func(w *World, ti int, base, spread int64) int64 {
-					return secondDrainAmount(base, w.entities[ti].Protection[4], w.rng.uniform(secondDrawSpan(spread)))
+					return secondDrainAmount(base, w.entities[ti].Protection[4], w.uniform(secondDrawSpan(spread)))
 				},
 				credit: func(w *World, ci, ti int, rule SpellRule) {
 					w.entities[ti].KillCreditSource, w.entities[ti].HasKillCredit = w.entities[ci].ID, true
@@ -73,7 +73,7 @@ func init() {
 				return w.secondSpellDamage(vi, base, spread, school)
 			},
 			heal: func(w *World, base, spread int64) int64 {
-				return base + 1 + int64(w.rng.uniform(secondDrawSpan(spread)))
+				return base + 1 + int64(w.uniform(secondDrawSpan(spread)))
 			},
 			columns:           SpellColumnDamage,
 			wholeColumns:      true,

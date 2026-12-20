@@ -77,6 +77,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.InnEnchantOvershoot = p.InnEnchantOvershoot
 	b.InnEnchantMark = p.InnEnchantMark
 	b.QuietSessionBlows = p.QuietSessionBlows
+	b.SessionBless = p.SessionBless
 	b.AppendAreaTarget, b.StructureWeaponSpell = p.AppendAreaTarget, p.StructureWeaponSpell
 }
 

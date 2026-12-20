@@ -373,7 +373,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	if w.spellRow().second(rule).drawnDuration {
 		// The second game's Stone Curse draws its duration 0..the ceiling
 		// pointEffect states; a draw of 0 attaches nothing (R2-ENGINE-025).
-		if duration = uint16(w.rng.uniform(int32(duration))); duration == 0 {
+		if duration = uint16(w.uniform(int32(duration))); duration == 0 {
 			return false
 		}
 	}
@@ -1242,22 +1242,22 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 // signed resistance of the school scales it by (100-r)/100 with the 0.75
 // bias; a negative result lands as zero.
 func (w *World) directDamage(ci, vi int, base, spread int64, school uint8) int64 {
-	w.rng.uniform(0)
+	w.uniform(0)
 	if ci >= 0 && ci < len(w.entities) {
 		source := w.entities[ci].ID
 		blessed := false
 		if chance, ok := w.attachedMagnitude(source, w.blessingSpell()); ok {
-			blessed = w.rng.uniform(100) < chance
+			blessed = w.uniform(100) < chance
 		}
 		if _, ok := w.attachedMagnitude(source, w.cursingSpell()); ok && !blessed {
-			w.rng.uniform(100)
+			w.uniform(100)
 		}
 	}
-	w.rng.uniform(hitRollSpan)
+	w.uniform(hitRollSpan)
 	if base == 0 && spread == 0 {
 		return 0
 	}
-	v := base + int64(w.rng.uniform(int32(spread)))
+	v := base + int64(w.uniform(int32(spread)))
 	if school >= 1 && school <= 5 {
 		v = ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1]))
 	}
@@ -1269,7 +1269,7 @@ func (w *World) directDamage(ci, vi int, base, spread int64, school uint8) int64
 // above 100 gives 0 and a negative one raises it; a result below 0 is 0
 // (R2-ENGINE-1830).
 func (w *World) secondSpellDamage(vi int, base, spread int64, school uint8) int64 {
-	amount := base + int64(w.rng.uniform(int32(spread)))
+	amount := base + int64(w.uniform(int32(spread)))
 	if school >= 1 && school <= 5 {
 		amount = max(ResistedSpellDamage(amount, int16(w.entities[vi].Protection[school-1])), 0)
 	}
@@ -1400,7 +1400,7 @@ func (w *World) applySpellHealing(vi int, rule SpellRule, power int32) {
 // firstFromOne is the first game's 1..spread draw of Heal and Drain Life,
 // 1 + R(spread-1): a spread of zero still draws and answers one (MAGIC-302).
 func (w *World) firstFromOne(spread int64) int64 {
-	return 1 + int64(w.rng.uniform(int32(max(spread, 0))-1))
+	return 1 + int64(w.uniform(int32(max(spread, 0))-1))
 }
 
 // spellFXLife is how many ticks a spell effect mark stands. It is AUTHORED:
@@ -1505,7 +1505,7 @@ func (w *World) castRecoveryTicks(ci int, src castOrigin, rule SpellRule) int64 
 	if src == originEstimate {
 		return min(relaxTicks(e), 255)
 	}
-	n := relaxTicks(e) + int64(w.rng.uniform(relaxJitter)) + w.humanoidPenalty(ci)
+	n := relaxTicks(e) + int64(w.uniform(relaxJitter)) + w.humanoidPenalty(ci)
 	if src == originBook {
 		n += int64(rule.Complication)
 	}

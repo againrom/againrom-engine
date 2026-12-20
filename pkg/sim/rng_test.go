@@ -94,6 +94,30 @@ func TestRNGZeroSeedIsNotAFixedPoint(t *testing.T) {
 	}
 }
 
+// TestSecondGameSeededRangeUsesTheOriginalArithmetic: the second game's seeded
+// bounded draw consumes a 15-bit output x through (x(n + 1)) >> 15, while the
+// first game keeps its own high-half draw (R2-ENGINE-1150).
+func TestSecondGameSeededRangeUsesTheOriginalArithmetic(t *testing.T) {
+	const seed = 0x1234567
+	for _, n := range []int32{1, 6, 200, 0x7fff} {
+		stream := rng{state: seed}
+		raw := int32(stream.next() >> 49)
+		want := int32(int64(raw) * int64(n+1) >> 15)
+		w := asWorld(t, true, asFighter(asHero, SelfSlot, 30, 40), asFoe(asFoeA, 31, 40))
+		w.rng.state = seed
+		if got := w.uniform(n); got != want || w.rng.state != stream.state {
+			t.Fatalf("uniform(%d) = %d at %#x, want %d at %#x", n, got, w.rng.state, want, stream.state)
+		}
+		firstWorld := asWorld(t, false, asFighter(asHero, SelfSlot, 30, 40), asFoe(asFoeA, 31, 40))
+		firstWorld.rng.state = seed
+		probe := rng{state: seed}
+		wantFirst := probe.uniform(n)
+		if got := firstWorld.uniform(n); got != wantFirst || firstWorld.rng.state != probe.state {
+			t.Fatalf("first game uniform(%d) = %d at %#x, want %d at %#x", n, got, firstWorld.rng.state, wantFirst, probe.state)
+		}
+	}
+}
+
 // An original stream is the MSVC recurrence drawn through the range wrapper,
 // and its mode and state survive the byte form.
 func TestOriginalStreamRoundTripsAndDrawsAsTheRangeWrapper(t *testing.T) {

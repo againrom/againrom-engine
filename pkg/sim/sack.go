@@ -319,24 +319,24 @@ func (w *World) sessionSackPass() {
 		}
 		w.sacks = w.sacks[1:]
 	}
-	if w.rng.uniform(20) != 0 || len(w.sacks) >= limit || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if w.uniform(20) != 0 || len(w.sacks) >= limit || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
 		return
 	}
-	count := int(w.rng.uniform(3))
+	count := int(w.uniform(3))
 	var items []ItemInstance
 	if count > 0 && w.deathItems != nil {
 		list := w.deathItems(DeathItemRoll{Min: 10, Max: 500, Mask: 0x2bffffff}, func() int { return int(w.rng.raw()) })
 		if len(list) > 0 {
 			for k := 0; k < count; k++ {
-				if it := list[w.rng.uniform(int32(len(list)-1))]; !it.Empty() {
+				if it := list[w.uniform(int32(len(list)-1))]; !it.Empty() {
 					items = append(items, it.Clone())
 				}
 			}
 		}
 	}
-	x := int32(w.rng.uniform(int32(byte(w.bounds.Width-20)))) + 10
-	y := int32(w.rng.uniform(int32(byte(w.bounds.Height-20)))) + 10
-	gold := uint32(w.rng.uniform(400) + 100)
+	x := int32(w.uniform(int32(byte(w.bounds.Width-20)))) + 10
+	y := int32(w.uniform(int32(byte(w.bounds.Height-20)))) + 10
+	gold := uint32(w.uniform(400) + 100)
 	if sackFault(w.bounds, Sack{X: x, Y: y}) == nil && w.terminalLootGround(x, y) {
 		w.pourSack(x, y, gold, items)
 	}

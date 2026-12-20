@@ -11,7 +11,7 @@ const (
 )
 
 func (w *World) sessionBlessRules() bool {
-	return w.game.sessionBless && (w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay)
+	return w.game.sessionBless && w.build.SessionBless && (w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay)
 }
 
 // BuildRules are install and session inputs, carried across decode but never encoded.
@@ -52,6 +52,9 @@ type BuildRules struct {
 	// QuietSessionBlows: with SessionMap, a computer unit's blow on a player's
 	// unit leaves no attacker cell and no relation change (R2-ENGINE-4426).
 	QuietSessionBlows bool
+	// SessionBless: the Russian server's deathmatch and teamplay Bless
+	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
+	SessionBless bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install

@@ -27,6 +27,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Unexplored ground no longer shows through the fog of war: pixels of a steep cliff slope that the fog skipped, such as rock edges beside the explored area, are now covered like the rest of the unexplored map.
 - [ROM2] Trolls, ogres and dragons speaking in the second game show their whole head in the dialogue panel's portrait window, as in the original.
 - [ROM2] In the second game, an Inn escort changes owner on every Inn step while it stays at the destination Inn, and Inn training can leave a skill below zero at its negative value, as in the original.
+- [ROM2] The second game's random rolls and draws now use the original's range arithmetic, and starting the second game with the original random generator option runs its mission on the original stream; before, the option fell back to the seeded mode.
 
 ### For map makers and modders
 - [BASE] Mod file refusals in bodies, characters, companions, dialogue, documents, dolls, globals and the other files up to l now read in the game language too.

@@ -162,7 +162,7 @@ func (w *World) otherInn(giver uint32) InnSite {
 		return InnSite{}
 	}
 	for {
-		s := sites[w.rng.uniform(int32(len(sites)-1))]
+		s := sites[w.uniform(int32(len(sites)-1))]
 		if s.Key != giver {
 			return s
 		}
@@ -405,7 +405,7 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 			}
 			// One element of each bag enters the list (R2-ENGINE-3970).
 			if len(bag) != 0 {
-				q.addPrize(bag[w.rng.uniform(int32(len(bag)-1))].Clone(), 1)
+				q.addPrize(bag[w.uniform(int32(len(bag)-1))].Clone(), 1)
 			}
 		}
 	}
@@ -523,7 +523,7 @@ func (w *World) innNamedPrize(reward int32) (ItemInstance, uint16, bool) {
 	if len(prizes) == 0 {
 		return ItemInstance{}, 0, false
 	}
-	pick := w.rng.uniform(int32(len(prizes) - 1))
+	pick := w.uniform(int32(len(prizes) - 1))
 	return prizes[pick].Clone(), counts[pick], true
 }
 
@@ -554,7 +554,7 @@ func (w *World) innSpellPrize(hero Entity, reward int32) (ItemInstance, bool) {
 	if len(books) == 0 {
 		return ItemInstance{}, false
 	}
-	return books[w.rng.uniform(int32(len(books)-1))].Clone(), true
+	return books[w.uniform(int32(len(books)-1))].Clone(), true
 }
 
 // innPotions are the stat potions in the builder's case order: Body, Mind,
@@ -598,7 +598,7 @@ func (w *World) innPotion(hero Entity, reward int32, privilege byte) (ItemInstan
 		return ItemInstance{}, false
 	}
 	for {
-		if k := w.rng.uniform(3); below[k] {
+		if k := w.uniform(3); below[k] {
 			return PlainItem(innPotions[k].code), true
 		}
 	}

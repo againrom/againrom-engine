@@ -99,7 +99,7 @@ func (w *World) resolveStructureBlow(ai int) {
 		if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
 			return
 		}
-		damage := int32(a.SecondaryDamage.Base) + w.rng.uniform(int32(a.SecondaryDamage.Spread)) - 5
+		damage := int32(a.SecondaryDamage.Base) + w.uniform(int32(a.SecondaryDamage.Spread)) - 5
 		if damage <= 0 {
 			return
 		}

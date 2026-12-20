@@ -168,8 +168,8 @@ func (w *World) placementCell(x, y, r int32, s placeSearch, fits func(cx, cy int
 	half := r / 2
 	for n := attemptsAt(r); n > 0; n-- {
 		var drawn [2]int32
-		drawn[s.firstAxis] = w.rng.uniform(r)
-		drawn[1-s.firstAxis] = w.rng.uniform(r)
+		drawn[s.firstAxis] = w.uniform(r)
+		drawn[1-s.firstAxis] = w.uniform(r)
 		cx, cy := s.clamp(w, x-half+drawn[0], y-half+drawn[1])
 		if !s.skips(w, cy) && fits(cx, cy) {
 			return cx, cy, true

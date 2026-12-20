@@ -314,6 +314,9 @@ type gameProfile struct {
 	scoreEffectSpell uint16
 	// blow: the blow's draws and gates (resolveBlow).
 	blow blowRule
+	// seededRange: the range wrapper a seeded stream's bounded draw uses
+	// (rangeDrawRules, R2-ENGINE-1150).
+	seededRange rangeDrawRule
 	// skillAward: the skill award's steps (R2-ENGINE-480, R2-ENGINE-486).
 	skillAward skillAwardProfile
 	orders     orderProfile
@@ -526,6 +529,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				bookListsScrolls:           false,
 				scoreEffectSpell:           20,
 				blow:                       firstGameBlow,
+				seededRange:                rangeDrawHighHalf,
 				skillAward:                 firstGameSkillAward,
 				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
 				diary:                      diaryWindowed,
@@ -651,6 +655,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				bookListsScrolls:           true,
 				scoreEffectSpell:           18,
 				blow:                       secondGameBlow,
+				seededRange:                rangeDrawOriginal,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
 					defendStep:       defendStepFine,

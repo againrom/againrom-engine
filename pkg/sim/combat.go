@@ -808,7 +808,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	}
 	if e.AttackPhase == AttackCasting && !casting {
 		// Preserve the unavailable-cast fallback and its discarded jitter.
-		w.rng.uniform(relaxJitter)
+		w.uniform(relaxJitter)
 		e.AttackPhase, e.AttackCountdown = AttackReady, 0
 		return
 	}
@@ -924,7 +924,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 
 	rule := w.game.blow
 	dmg := w.blowValue(*a, rule)
-	roll := int64(w.rng.uniform(hitRollSpan)) + hitRollFloor
+	roll := int64(w.uniform(hitRollSpan)) + hitRollFloor
 	rollHit := int64(a.ToHit)+roll > int64(t.Defence)
 	physicalHit := a.AlwaysHits || rollHit || roll >= autoHitRoll
 	physicalEmpty := a.DamageBase == 0 && a.DamageSpread == 0
@@ -969,7 +969,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if secondPresent {
 		component := int64(a.SecondBase)
 		if zeroSpreadRules[rule.zeroSpread].draws(int64(a.SecondSpread)) {
-			component += int64(w.rng.uniform(int32(a.SecondSpread)))
+			component += int64(w.uniform(int32(a.SecondSpread)))
 		}
 		// target+0xc6 is signed Water protection, not the third selector.
 		// Do not pre-clamp it: a negative word amplifies this component.
@@ -981,7 +981,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if secondaryPresent && primaryAdmitted && secondaryAdded {
 		component := int64(secondary.Base)
 		if zeroSpreadRules[rule.zeroSpread].draws(int64(secondary.Spread)) {
-			component += int64(w.rng.uniform(int32(secondary.Spread)))
+			component += int64(w.uniform(int32(secondary.Spread)))
 		}
 		p := int64(t.Protection[secondary.Selector])
 		// HERO-CLAMP-030 reads source-current protection signed and clamps
@@ -1185,11 +1185,11 @@ var blowDraws = [...]func(w *World, a Entity, rule blowRule) int64{
 // then Curse only when Bless failed.
 func (w *World) spreadFirstBlowValue(a Entity, _ blowRule) int64 {
 	base, top := int64(a.DamageBase), int64(a.DamageBase)+int64(a.DamageSpread)
-	v := base + int64(w.rng.uniform(a.DamageSpread))
-	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && w.rng.uniform(100) < chance {
+	v := base + int64(w.uniform(a.DamageSpread))
+	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && w.uniform(100) < chance {
 		return top
 	}
-	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok && w.rng.uniform(100) < chance {
+	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok && w.uniform(100) < chance {
 		return base
 	}
 	return v
@@ -1204,10 +1204,10 @@ func (w *World) effectsFirstBlowValue(a Entity, rule blowRule) int64 {
 		if a.Humanoid && w.sessionBlessRules() {
 			base, spread = base*4, spread*4
 		}
-		blessed = w.rng.uniform(100) < chance
+		blessed = w.uniform(100) < chance
 	}
 	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok {
-		cursed = w.rng.uniform(100) < chance
+		cursed = w.uniform(100) < chance
 	}
 	switch {
 	case blessed:
@@ -1215,7 +1215,7 @@ func (w *World) effectsFirstBlowValue(a Entity, rule blowRule) int64 {
 	case cursed, !zeroSpreadRules[rule.zeroSpread].draws(spread):
 		return base
 	}
-	return base + int64(w.rng.uniform(int32(spread)))
+	return base + int64(w.uniform(int32(spread)))
 }
 
 // resistPhysicalDamage is HERO-DAMAGE-022's
