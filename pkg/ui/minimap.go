@@ -610,9 +610,9 @@ func (v *Viewer) minimapCompose(g minimapGeom) (*image.RGBA, image.Point, bool) 
 	pic := image.NewRGBA(image.Rect(0, 0, box.X+seam, box.Y))
 	if v.dialogFrame != nil && v.dialogFrame.Minimap != nil {
 		if seam > 0 {
-			copyNativeKeyed(pic, v.dialogFrame.MinimapSeam, image.Point{}, pic.Bounds())
+			drawPicture(pic, v.dialogFrame.MinimapSeam, image.Point{}, pic.Bounds(), pictureKeyBlack)
 		}
-		copyNativeKeyed(pic, v.dialogFrame.Minimap, image.Pt(seam, 0), pic.Bounds())
+		drawPicture(pic, v.dialogFrame.Minimap, image.Pt(seam, 0), pic.Bounds(), pictureKeyBlack)
 	} else {
 		drawFrame(pic, panelFrame(image.Rectangle{Max: box}, minimapFill, minimapBorder))
 	}

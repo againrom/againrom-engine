@@ -84,5 +84,5 @@ func (c *Chargen) paintSparkle(dst *image.RGBA) {
 		return
 	}
 	pic := frames[frame]
-	copyNativeOver(dst, pic, c.spark.at.Sub(pic.Bounds().Size().Div(2)), dst.Bounds())
+	drawPicture(dst, pic, c.spark.at.Sub(pic.Bounds().Size().Div(2)), dst.Bounds(), pictureOver)
 }

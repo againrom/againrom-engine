@@ -455,18 +455,18 @@ func composeDocumentsPanel(p *documentPanel) *image.RGBA {
 		return dst
 	}
 	if p.art != nil {
-		copyNative(dst, p.art.Sheet, docSheetRect.Min, docSheetRect)
-		copyNative(dst, p.art.Left[docArrowFrame(docControlLeft, p.hover, p.pressed())],
-			docLeftRect.Min, docSheetRect)
-		copyNative(dst, p.art.Right[docArrowFrame(docControlRight, p.hover, p.pressed())],
-			docRightRect.Min, docSheetRect)
-		copyNative(dst, p.art.OK[docOKFrame(p.hover, p.pressed())], docOKRect.Min, docSheetRect)
+		drawPicture(dst, p.art.Sheet, docSheetRect.Min, docSheetRect, pictureSrc)
+		drawPicture(dst, p.art.Left[docArrowFrame(docControlLeft, p.hover, p.pressed())], docLeftRect.Min, docSheetRect, pictureSrc)
+
+		drawPicture(dst, p.art.Right[docArrowFrame(docControlRight, p.hover, p.pressed())], docRightRect.Min, docSheetRect, pictureSrc)
+
+		drawPicture(dst, p.art.OK[docOKFrame(p.hover, p.pressed())], docOKRect.Min, docSheetRect, pictureSrc)
 	}
 	if len(p.pages) == 0 {
 		return dst
 	}
 	if pic := p.picture(); pic != nil {
-		copyNative(dst, pic, docContentAt, docSheetRect)
+		drawPicture(dst, pic, docContentAt, docSheetRect, pictureSrc)
 		return dst
 	}
 	if p.font == nil {

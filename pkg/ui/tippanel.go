@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"image/draw"
 
 	"againrom/pkg/render/text"
 )
@@ -246,7 +245,7 @@ func ComposeTipPanel(dst *image.RGBA, v TipPanelView) {
 	v.Font.Draw(dst.SubImage(clip).(*image.RGBA), toggleLabel, r.Min.X+22, r.Min.Y+3, ink)
 }
 
-// tileBlitOver repeats a keyed source rectangle inside target.
+// tileBlitOver repeats the srcRect window of src inside target, source-over.
 func tileBlitOver(dst *image.RGBA, target image.Rectangle, src image.Image, srcRect image.Rectangle) {
 	sw, sh := srcRect.Dx(), srcRect.Dy()
 	if sw <= 0 || sh <= 0 {
@@ -258,7 +257,7 @@ func tileBlitOver(dst *image.RGBA, target image.Rectangle, src image.Image, srcR
 			if tile.Empty() {
 				continue
 			}
-			draw.Draw(dst, tile, src, srcRect.Min, draw.Over)
+			drawPicture(dst, src, tile.Min.Sub(srcRect.Min).Add(src.Bounds().Min), tile, pictureOver)
 		}
 	}
 }

@@ -64,7 +64,7 @@ func TestComposeScreenSelectsDocumentsComposer(t *testing.T) {
 // both edges of the moved piece.
 //
 // Mutation-proved at the USE site (AGENTS.md rule 6): shifting the left
-// arrow's own copyNative call in composeDocumentsPanel to
+// arrow's own drawPicture call in composeDocumentsPanel to
 // docLeftRect.Min.Add(image.Pt(1, 0)) fails this test, and so does the same
 // shift on the right arrow's and OK's calls; each reverted byte-identical.
 func TestDocumentsPanelDrawsItsThreeControlsAtTheirOwnRects(t *testing.T) {

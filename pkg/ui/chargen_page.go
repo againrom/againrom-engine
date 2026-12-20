@@ -136,7 +136,7 @@ func drawStateArt(dst *image.RGBA, arts []GeneratorStateArt, pics [3]image.Image
 			return
 		}
 		if a.When.holds(s) {
-			copyNativeKeyed(dst, pics[k], a.At.Pt(), dst.Bounds())
+			drawPicture(dst, pics[k], a.At.Pt(), dst.Bounds(), pictureKeyBlack)
 			return
 		}
 	}
@@ -291,9 +291,9 @@ func composePreCreateCycle(dst *image.RGBA, c *Chargen, p *ChargenPresentation) 
 		s.selected, s.hovered = s.selected && focus != id, true
 		drawStateArt(dst, l.PreCreate.Levels[i].Art, p.Levels[i], s)
 	case id == chargenBack:
-		copyNativeKeyed(dst, p.Amulet, l.PreCreate.Back.Art.At.Pt(), dst.Bounds())
+		drawPicture(dst, p.Amulet, l.PreCreate.Back.Art.At.Pt(), dst.Bounds(), pictureKeyBlack)
 	case id == chargenForward:
-		copyNativeKeyed(dst, p.Forward, l.PreCreate.Forward.Art.At.Pt(), dst.Bounds())
+		drawPicture(dst, p.Forward, l.PreCreate.Forward.Art.At.Pt(), dst.Bounds(), pictureKeyBlack)
 	}
 }
 
@@ -547,52 +547,6 @@ func chargenControlName(id chargenControl) (string, bool) {
 	return fmt.Sprintf("control %d", int(id)), true
 }
 
-func copyNative(dst *image.RGBA, src image.Image, at image.Point, clip image.Rectangle) {
-	if dst == nil || src == nil {
-		return
-	}
-	r := src.Bounds().Add(at).Intersect(clip).Intersect(dst.Bounds())
-	if r.Empty() {
-		return
-	}
-	draw.Draw(dst, r, src, r.Min.Sub(at).Add(src.Bounds().Min), draw.Src)
-}
-
-func copyNativeOver(dst *image.RGBA, src image.Image, at image.Point, clip image.Rectangle) {
-	if dst == nil || src == nil {
-		return
-	}
-	r := src.Bounds().Add(at).Intersect(clip).Intersect(dst.Bounds())
-	if r.Empty() {
-		return
-	}
-	draw.Draw(dst, r, src, r.Min.Sub(at).Add(src.Bounds().Min), draw.Over)
-}
-
-// copyNativeKeyed follows the source screen's one transparency convention:
-// only a pure RGB-black source pixel is a hole. All other source pixels,
-// including rectangular backgrounds, remain native artwork.
-func copyNativeKeyed(dst *image.RGBA, src image.Image, at image.Point, clip image.Rectangle) {
-	if dst == nil || src == nil {
-		return
-	}
-	r := src.Bounds().Add(at).Intersect(clip).Intersect(dst.Bounds())
-	if r.Empty() {
-		return
-	}
-	b := src.Bounds()
-	for y := r.Min.Y; y < r.Max.Y; y++ {
-		for x := r.Min.X; x < r.Max.X; x++ {
-			sx, sy := x-at.X+b.Min.X, y-at.Y+b.Min.Y
-			r, g, b, _ := src.At(sx, sy).RGBA()
-			if r == 0 && g == 0 && b == 0 {
-				continue
-			}
-			dst.Set(x, y, src.At(sx, sy))
-		}
-	}
-}
-
 // ComposeChargenFrame composes c's current stage with no hover or press
 // state, for the install-gated release witnesses in pkg/game.
 func ComposeChargenFrame(c *Chargen) *image.RGBA {
@@ -637,7 +591,7 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 		return dst
 	}
 	pre := &l.PreCreate
-	copyNative(dst, p.Background, pre.Background.At.Pt(), dst.Bounds())
+	drawPicture(dst, p.Background, pre.Background.At.Pt(), dst.Bounds(), pictureSrc)
 	c.paintLoops(dst)
 	c.drawLevels(dst, hover)
 	for _, i := range pre.HeroOrder {
@@ -646,10 +600,10 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 	focus := c.preFocusControl()
 	active := func(id chargenControl) bool { return hover == id || pressed == id || focus == id }
 	if active(chargenBack) {
-		copyNativeKeyed(dst, p.Amulet, pre.Back.Art.At.Pt(), dst.Bounds())
+		drawPicture(dst, p.Amulet, pre.Back.Art.At.Pt(), dst.Bounds(), pictureKeyBlack)
 	}
 	if active(chargenForward) {
-		copyNativeKeyed(dst, p.Forward, pre.Forward.Art.At.Pt(), dst.Bounds())
+		drawPicture(dst, p.Forward, pre.Forward.Art.At.Pt(), dst.Bounds(), pictureKeyBlack)
 	}
 	composePreCreateCycle(dst, c, p)
 	font := p.NameFont
@@ -768,7 +722,7 @@ func drawGeneratorDoll(dst *image.RGBA, l *GeneratorDescription, p *ChargenPrese
 		missing(doll)
 		return
 	}
-	copyNativeOver(dst, figure, doll.Min.Add(d.Preview.FigureOffset.Pt()), doll)
+	drawPicture(dst, figure, doll.Min.Add(d.Preview.FigureOffset.Pt()), doll, pictureOver)
 }
 
 // drawChargenMessage writes msg centred in the message strip with a
@@ -946,7 +900,7 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 	drawChargenPool(dst, p, &d.Stats, GroupDigits(int64(c.Remaining())))
 	class := c.columnClass()
 	column := d.ColumnRect.Rectangle()
-	copyNative(dst, p.Columns[class], column.Min, column)
+	drawPicture(dst, p.Columns[class], column.Min, column, pictureSrc)
 	if p.PlateSeam != nil {
 		drawTownPane(dst, TownPane{Seam: p.PlateSeam}, image.Rectangle{}, paneRect(d.PlateSeam))
 	}
@@ -962,7 +916,7 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 		id := chargenSkill0 + chargenControl(skill)
 		selected, hovered := detailedSkillSelectedHover(c, id, hover, pressed)
 		if pic := detailedSkillArt(p.Skills[class][skill]).pick(selected, hovered); pic != nil {
-			copyNativeKeyed(dst, pic, skills[skill].At.Pt().Add(column.Min), clip)
+			drawPicture(dst, pic, skills[skill].At.Pt().Add(column.Min), clip, pictureKeyBlack)
 		}
 	}
 	if k := c.cycleDraw; k >= 0 && k < c.selectableSkills() {
@@ -972,7 +926,7 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 		if len(c.choiceIndex) > 2 && c.choiceIndex[2] == k {
 			pic = p.Skills[class][k][2]
 		}
-		copyNativeKeyed(dst, pic, skills[k].At.Pt().Add(column.Min), clip)
+		drawPicture(dst, pic, skills[k].At.Pt().Add(column.Min), clip, pictureKeyBlack)
 	}
 	if c.setup.Detailed != nil {
 		font := p.NameFont
@@ -1029,7 +983,7 @@ func (c *Chargen) paintLoops(dst *image.RGBA) {
 			at = c.loopCount[i]
 		}
 		frame := p.Loops[i][(at+loop.Phase)%len(p.Loops[i])]
-		copyNativeKeyed(dst, frame, loop.At.Pt(), dst.Bounds())
+		drawPicture(dst, frame, loop.At.Pt(), dst.Bounds(), pictureKeyBlack)
 	}
 }
 

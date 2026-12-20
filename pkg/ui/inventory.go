@@ -277,38 +277,7 @@ func drawInventoryPictureShifted(dst *image.RGBA, area image.Rectangle, pic *ima
 	}
 	ox := area.Min.X + (area.Dx()-pb.Dx())/2 + shift.X
 	oy := area.Min.Y + (area.Dy()-pb.Dy())/2 + shift.Y
-	for y := 0; y < pb.Dy(); y++ {
-		dy := oy + y
-		if dy < area.Min.Y || dy >= area.Max.Y {
-			continue
-		}
-		for x := 0; x < pb.Dx(); x++ {
-			dx := ox + x
-			if dx < area.Min.X || dx >= area.Max.X {
-				continue
-			}
-			so := pic.PixOffset(pb.Min.X+x, pb.Min.Y+y)
-			a := pic.Pix[so+3]
-			if a == 0 {
-				continue
-			}
-			do := dst.PixOffset(dx, dy)
-			if a == 0xff {
-				copy(dst.Pix[do:do+4], pic.Pix[so:so+4])
-				continue
-			}
-			// SOURCE-OVER ON PREMULTIPLIED CHANNELS, which is what both
-			// producers deliver: pkg/game resolves a .16a's coverage into the
-			// colour at load and blits a .256 at full opacity, and Go's own
-			// RGBA is premultiplied besides. So the composite is the source
-			// plus the destination scaled by what the source did not cover,
-			// with no divide and no unpremultiply anywhere.
-			inv := uint32(0xff - a)
-			for i := 0; i < 4; i++ {
-				dst.Pix[do+i] = uint8(uint32(pic.Pix[so+i]) + uint32(dst.Pix[do+i])*inv/0xff)
-			}
-		}
-	}
+	drawPicture(dst, pic, image.Pt(ox, oy), area, pictureOverBytes)
 }
 
 // drawInventoryCell paints one cell's own ground — a fill and a one-pixel
@@ -470,7 +439,7 @@ func renderPackBarArt(s InventorySubject, scroll, cols int, bar image.Rectangle,
 				if art == nil {
 					drawInventoryCell(img, box, nil, invCellBorder)
 				} else if pic != nil {
-					blit(img, art.PackItem, box.Min.X, box.Min.Y)
+					drawPicture(img, art.PackItem, box.Min, img.Bounds(), pictureOver)
 				}
 			},
 			Picture: func() { drawInventoryPicture(img, box, pic) },
@@ -495,10 +464,10 @@ func renderPackBarArt(s InventorySubject, scroll, cols int, bar image.Rectangle,
 		drawHudArrow(img, packScrollCueRect(fwd.Sub(layerAt)), true, scroll < packMaxScroll(len(s.Pack), cols))
 	} else {
 		if scroll > 0 {
-			blit(img, art.PackArrow[0], back.Max.X-32, packArrowDY)
+			drawPicture(img, art.PackArrow[0], image.Pt(back.Max.X-32, packArrowDY), img.Bounds(), pictureOver)
 		}
 		if scroll < packMaxScroll(len(s.Pack), cols) {
-			blit(img, art.PackArrow[1], fwd.Min.X, packArrowDY)
+			drawPicture(img, art.PackArrow[1], image.Pt(fwd.Min.X, packArrowDY), img.Bounds(), pictureOver)
 		}
 	}
 	return img
@@ -1111,9 +1080,9 @@ func (v *Viewer) packBarPresent() (*image.RGBA, image.Point, bool) {
 		back, fwd := packScrollRects(bar, cols)
 		p := image.Pt(v.cursorX, v.cursorY)
 		if p.In(back) && scroll > 0 {
-			blit(pic, v.bottomHUDArt.PackArrow[2], back.Max.X-32, packArrowDY)
+			drawPicture(pic, v.bottomHUDArt.PackArrow[2], image.Pt(back.Max.X-32, packArrowDY), pic.Bounds(), pictureOver)
 		} else if p.In(fwd) && scroll < packMaxScroll(len(subject.Pack), cols) {
-			blit(pic, v.bottomHUDArt.PackArrow[3], fwd.Min.X, packArrowDY)
+			drawPicture(pic, v.bottomHUDArt.PackArrow[3], image.Pt(fwd.Min.X, packArrowDY), pic.Bounds(), pictureOver)
 		}
 	}
 	return pic, image.Pt(0, bar.Min.Y), true

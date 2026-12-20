@@ -95,7 +95,7 @@ func TestReleaseDocumentsPanelComposesTheShippedPictureElement(t *testing.T) {
 	// docLeftRect, docRightRect and docOKRect do not (they sit at (0,200),
 	// (576,200) and (560,416) in frame pixels; the loaded bitmaps are all
 	// zero-based), so this helper places src's own (0,0) at "at" instead,
-	// the same placement copyNative (documents.go) uses.
+	// the same placement drawPicture (documents.go) uses.
 	blitAt := func(dst *image.RGBA, src *image.RGBA, at image.Point) {
 		b := src.Bounds()
 		for y := b.Min.Y; y < b.Max.Y; y++ {

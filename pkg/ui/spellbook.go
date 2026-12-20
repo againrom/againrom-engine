@@ -443,11 +443,11 @@ func drawQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, 
 // paintArtBookCell draws cell i of the installed ground into box.
 func paintArtBookCell(img *image.RGBA, art *BottomHUDArt, box image.Rectangle, entries []SpellEntry, i int, selected uint32, phase int) {
 	if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() || entries[i].Moved && entries[i].Icon == nil {
-		blit(img, art.UnknownSpell, box.Min.X, box.Min.Y)
+		drawPicture(img, art.UnknownSpell, box.Min, img.Bounds(), pictureOver)
 		return
 	}
 	if entries[i].Moved {
-		blit(img, entries[i].Icon, box.Min.X, box.Min.Y)
+		drawPicture(img, entries[i].Icon, box.Min, img.Bounds(), pictureOver)
 	}
 	if entries[i].ID == selected {
 		liftPressedSlot(img, box)

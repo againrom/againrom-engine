@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"image"
-	"image/draw"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -218,7 +217,7 @@ func (a *App) cpuTownGameMenu(f *townCPUPass) error {
 		paintPopupDimRGBA(f.wide, p.dim)
 	}
 	p.shadow.paint(f.wide, nil)
-	p.blits.paint(f.wide, panel, draw.Over)
+	p.blits.paint(f.wide, panel, pictureOver)
 	return nil
 }
 

@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-	"image/draw"
 	"math"
 
 	"againrom/pkg/render/backdrop"
@@ -191,15 +190,7 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 		clip := dialoguePolicyClip(s.Policy, dst.Bounds())
 		for _, tile := range frameTiles(s.Art, body, row.cover) {
 			pic := s.Art.Pieces[tile.piece]
-			r := tile.bounds(pic).Intersect(clip)
-			for y := r.Min.Y; y < r.Max.Y; y++ {
-				for x := r.Min.X; x < r.Max.X; x++ {
-					c := pic.RGBAAt(pic.Rect.Min.X+x-tile.at.X, pic.Rect.Min.Y+y-tile.at.Y)
-					if c.A != 0 {
-						dst.SetRGBA(x, y, c)
-					}
-				}
-			}
+			drawPicture(dst, pic, tile.at, tile.bounds(pic).Intersect(clip), pictureKeyAlpha)
 		}
 	case row.scroll:
 		top, paper, bottom := s.Scroll[0], s.Scroll[1], s.Scroll[2]
@@ -209,23 +200,15 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 		mid := image.Rect(body.Min.X, body.Min.Y+frameScrollCap, body.Max.X, body.Max.Y-frameScrollCap)
 		for y := mid.Min.Y; y < mid.Max.Y; y += paper.Bounds().Dy() {
 			part := image.Rect(mid.Min.X, y, mid.Max.X, min(y+paper.Bounds().Dy(), mid.Max.Y))
-			draw.Draw(dst, part, paper, paper.Bounds().Min, draw.Over)
+			drawPicture(dst, paper, part.Min, part, pictureOver)
 		}
-		draw.Draw(dst, image.Rect(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y+frameScrollCap), top, top.Bounds().Min, draw.Over)
-		draw.Draw(dst, image.Rect(body.Min.X, body.Max.Y-frameScrollCap, body.Max.X, body.Max.Y), bottom, bottom.Bounds().Min, draw.Over)
+		drawPicture(dst, top, body.Min, image.Rect(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y+frameScrollCap), pictureOver)
+		drawPicture(dst, bottom, image.Pt(body.Min.X, body.Max.Y-frameScrollCap), image.Rect(body.Min.X, body.Max.Y-frameScrollCap, body.Max.X, body.Max.Y), pictureOver)
 	case row.art:
 		if s.Art == nil || s.Art.Portrait == nil {
 			return
 		}
-		pic := s.Art.Portrait
-		r := body.Intersect(dst.Bounds())
-		for y := r.Min.Y; y < r.Max.Y; y++ {
-			for x := r.Min.X; x < r.Max.X; x++ {
-				if c := pic.RGBAAt(pic.Rect.Min.X+x-body.Min.X, pic.Rect.Min.Y+y-body.Min.Y); c.A != 0 {
-					dst.SetRGBA(x, y, c)
-				}
-			}
-		}
+		drawPicture(dst, s.Art.Portrait, body.Min, body, pictureKeyAlpha)
 	case row.corner != image.Point{}:
 		if s.Art != nil && s.Art.Portrait != nil {
 			drawFrameCorners(dst, body, s.Art.Portrait, row.corner.X, row.corner.Y)
@@ -496,10 +479,10 @@ func drawFrameCorners(dst *image.RGBA, panel image.Rectangle, border image.Image
 	left := image.Rect(b.Min.X, b.Min.Y+ch, b.Min.X+cw, b.Max.Y-ch)
 	right := image.Rect(b.Max.X-cw, b.Min.Y+ch, b.Max.X, b.Max.Y-ch)
 
-	draw.Draw(dst, image.Rect(panel.Min.X, panel.Min.Y, panel.Min.X+cw, panel.Min.Y+ch), border, tl.Min, draw.Over)
-	draw.Draw(dst, image.Rect(panel.Max.X-cw, panel.Min.Y, panel.Max.X, panel.Min.Y+ch), border, tr.Min, draw.Over)
-	draw.Draw(dst, image.Rect(panel.Min.X, panel.Max.Y-ch, panel.Min.X+cw, panel.Max.Y), border, bl.Min, draw.Over)
-	draw.Draw(dst, image.Rect(panel.Max.X-cw, panel.Max.Y-ch, panel.Max.X, panel.Max.Y), border, br.Min, draw.Over)
+	tileBlitOver(dst, image.Rect(panel.Min.X, panel.Min.Y, panel.Min.X+cw, panel.Min.Y+ch), border, tl)
+	tileBlitOver(dst, image.Rect(panel.Max.X-cw, panel.Min.Y, panel.Max.X, panel.Min.Y+ch), border, tr)
+	tileBlitOver(dst, image.Rect(panel.Min.X, panel.Max.Y-ch, panel.Min.X+cw, panel.Max.Y), border, bl)
+	tileBlitOver(dst, image.Rect(panel.Max.X-cw, panel.Max.Y-ch, panel.Max.X, panel.Max.Y), border, br)
 
 	tileBlitOver(dst, image.Rect(panel.Min.X+cw, panel.Min.Y, panel.Max.X-cw, panel.Min.Y+ch), border, top)
 	tileBlitOver(dst, image.Rect(panel.Min.X+cw, panel.Max.Y-ch, panel.Max.X-cw, panel.Max.Y), border, bottom)

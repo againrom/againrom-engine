@@ -70,7 +70,7 @@ func (g pageGround) paint(a *App, dst *image.RGBA) {
 	case g.backdrop != nil:
 		b := g.backdrop
 		drawTownPane(dst, TownPane{Body: b.plate}, b.plateBox, image.Rectangle{})
-		copyNative(dst, b.column, b.columnBox.Min, b.columnBox)
+		drawPicture(dst, b.column, b.columnBox.Min, b.columnBox, pictureSrc)
 		drawTownPane(dst, TownPane{Seam: b.seam}, image.Rectangle{}, b.seamBox)
 	case g.colour.A != 0:
 		draw.Draw(dst, dst.Bounds(), image.NewUniform(g.colour), image.Point{}, draw.Src)

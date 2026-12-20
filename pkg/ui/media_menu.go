@@ -405,7 +405,7 @@ func (a *App) composeCredits() *image.RGBA {
 		y := creditsStart - a.creditsScroll() + i*a.creditsPitch()
 		name, picture := CreditsLogoName(line)
 		if logo := a.media.roll.Logos[name]; logo != nil {
-			copyNative(dst, logo, image.Pt((frame.W-logo.Bounds().Dx())/2, y), dst.Bounds())
+			drawPicture(dst, logo, image.Pt((frame.W-logo.Bounds().Dx())/2, y), dst.Bounds(), pictureSrc)
 		} else if y > -a.creditsPitch() && y < frame.H && line != "" && !picture {
 			drawTownShellText(dst, font, line, image.Rect(8, y, frame.W-8, y+a.creditsPitch()), color.RGBA{255, 255, 255, 255})
 		}

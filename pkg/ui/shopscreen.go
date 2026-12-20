@@ -659,7 +659,7 @@ func drawTownBook(dst *image.RGBA, v ShopScreenView) {
 	}
 	book := composeSpellBar(art, v.Font, v.Spells[v.townBookFirst():], 0, bar, shopSpellColumns(), 0)
 	at := shopTableRegion.Min.Add(v.layout().BookOffset)
-	blit(dst, book, at.X, at.Y)
+	drawPicture(dst, book, at, dst.Bounds(), pictureOver)
 }
 
 // shopSpellColumns is the columns of one town book page, the installed
@@ -832,15 +832,6 @@ var (
 	shopShadowColor = color.RGBA{R: 0x08, G: 0x06, B: 0x04, A: 0xff}
 )
 
-// blit draws src at (x, y) over dst, honouring src's alpha.
-func blit(dst, src *image.RGBA, x, y int) {
-	if dst == nil || src == nil {
-		return
-	}
-	b := src.Bounds()
-	draw.Draw(dst, image.Rect(x, y, x+b.Dx(), y+b.Dy()), src, b.Min, draw.Over)
-}
-
 // shopPlaqueIndex is which of the seven plaques a stored unit price takes: its
 // decimal digit count minus one, clamped to the seventh (SHOP-SCREEN-037).
 //
@@ -892,7 +883,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 		// picture under them. The strip's own region has none — the view fills
 		// it flat (SHOP-VIEW-044) — so its places are what makes it read as a
 		// row of cells rather than a black band.
-		blit(dst, art.Back[ShopBackEmpty], r.Min.X, r.Min.Y)
+		drawPicture(dst, art.Back[ShopBackEmpty], r.Min, dst.Bounds(), pictureOver)
 		return
 	}
 	// The grid painter draws quantity and price in one font, font2 (SHOP-106).
@@ -902,9 +893,9 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	}
 	if cell.Money {
 		if art != nil {
-			blit(dst, art.Back[ShopBackItem], r.Min.X, r.Min.Y)
+			drawPicture(dst, art.Back[ShopBackItem], r.Min, dst.Bounds(), pictureOver)
 			lightShopCell(dst, r, cell.Selected)
-			blit(dst, art.Coin, r.Min.X, r.Min.Y)
+			drawPicture(dst, art.Coin, r.Min, dst.Bounds(), pictureOver)
 		}
 		if priceFont != nil {
 			n := int64(cell.Count)
@@ -926,7 +917,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	layers := itemCellLayers{
 		Back: func() {
 			if art != nil && int(cell.Back) < len(art.Back) {
-				blit(dst, art.Back[cell.Back], r.Min.X, r.Min.Y)
+				drawPicture(dst, art.Back[cell.Back], r.Min, dst.Bounds(), pictureOver)
 			}
 			lightShopCell(dst, r, cell.Selected)
 		},
@@ -934,7 +925,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	if cell.Icon != nil {
 		layers.Picture = func() {
 			b := cell.Icon.Bounds()
-			blit(dst, cell.Icon, r.Min.X+(shopCellSize-b.Dx())/2, r.Min.Y+(shopCellSize-b.Dy())/2)
+			drawPicture(dst, cell.Icon, image.Pt(r.Min.X+(shopCellSize-b.Dx())/2, r.Min.Y+(shopCellSize-b.Dy())/2), dst.Bounds(), pictureOver)
 		}
 	}
 	if cell.Icon == nil && font != nil {
@@ -1011,7 +1002,7 @@ func drawShopCellText(dst *image.RGBA, font *text.Font, lines []string, r image.
 
 func drawShopPlaque(dst *image.RGBA, art *ShopScreenArt, font *text.Font, cell ShopCell, r image.Rectangle) {
 	if pic := shopPlaquePicture(art, cell); pic != nil {
-		blit(dst, pic, r.Max.X-pic.Bounds().Dx(), r.Min.Y+1)
+		drawPicture(dst, pic, image.Pt(r.Max.X-pic.Bounds().Dx(), r.Min.Y+1), dst.Bounds(), pictureOver)
 	}
 	if font == nil {
 		return
@@ -1115,11 +1106,11 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 	art, l := v.Art, v.layout()
 
 	if art != nil {
-		blit(dst, art.Shelf, l.Shelf.Min.X, l.Shelf.Min.Y)
-		blit(dst, art.Room, l.Room.X, l.Room.Y)
-		blit(dst, art.Frame, l.Frame.X, l.Frame.Y)
-		blit(dst, art.Table, l.Table.Min.X, l.Table.Min.Y)
-		blit(dst, art.Pack, l.Pack.Min.X, l.Pack.Min.Y)
+		drawPicture(dst, art.Shelf, l.Shelf.Min, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.Room, l.Room, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.Frame, l.Frame, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.Table, l.Table.Min, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.Pack, l.Pack.Min, dst.Bounds(), pictureOver)
 	}
 	panel := shopButtonPanel(v, hover, hasHover)
 	panel.drawBody(dst)
@@ -1135,10 +1126,10 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 				down = art.Arrow[3]
 			}
 		}
-		blit(dst, up, l.ArrowUp.Min.X, l.ArrowUp.Min.Y)
-		blit(dst, down, l.ArrowDown.Min.X, l.ArrowDown.Min.Y)
-		blit(dst, art.PackCap[0], l.PackLeft.Min.X, l.PackLeft.Min.Y)
-		blit(dst, art.PackCap[1], l.PackRight.Min.X, l.PackRight.Min.Y)
+		drawPicture(dst, up, l.ArrowUp.Min, dst.Bounds(), pictureOver)
+		drawPicture(dst, down, l.ArrowDown.Min, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.PackCap[0], l.PackLeft.Min, dst.Bounds(), pictureOver)
+		drawPicture(dst, art.PackCap[1], l.PackRight.Min, dst.Bounds(), pictureOver)
 		for i, on := range [2]bool{v.PackBack, v.PackForward} {
 			r := [2]image.Rectangle{l.PackLeft, l.PackRight}[i]
 			if on {
@@ -1146,7 +1137,7 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 				if hasHover && hover.In(r) {
 					n += 2
 				}
-				blit(dst, art.PackArrow[n], r.Min.X, r.Min.Y+packArrowDY)
+				drawPicture(dst, art.PackArrow[n], image.Pt(r.Min.X, r.Min.Y+packArrowDY), dst.Bounds(), pictureOver)
 			}
 		}
 		if v.Scene != nil {
@@ -1196,7 +1187,7 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 
 	if hasDrag && dragIcon != nil && hasHover {
 		b := dragIcon.Bounds()
-		blit(dst, dragIcon, hover.X-b.Dx()/2, hover.Y-b.Dy()/2)
+		drawPicture(dst, dragIcon, image.Pt(hover.X-b.Dx()/2, hover.Y-b.Dy()/2), dst.Bounds(), pictureOver)
 	}
 
 	// The tip panel draws LAST, over everything this function has drawn

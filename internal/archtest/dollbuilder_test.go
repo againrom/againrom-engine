@@ -113,7 +113,7 @@ func TestEditorDraftPortraitUsesSpeakerBuilder(t *testing.T) {
 	for _, tc := range []struct{ file, function, builder, forbidden string }{
 		{"pkg/game/mapinspectionunitsettings.go", "UnitSettings", "SpeakerFace", "composeUnitFigure"},
 		{"pkg/ui/mapeditorwindow.go", "drawObjectFigure", "unitFigureSize", "drawNoticePortrait"},
-		{"pkg/ui/mapeditorwindow.go", "drawObjectFigure", "unitFigureSize", "blitNoticeWindow"},
+		{"pkg/ui/mapeditorwindow.go", "drawObjectFigure", "unitFigureSize", "noticeWindowAt"},
 	} {
 		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, tc.file), nil, parser.SkipObjectResolution)
 		if err != nil {

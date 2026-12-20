@@ -45,7 +45,7 @@ func TestCheckWidgetKitNamesEachViolation(t *testing.T) {
 		{"a plaque face handed to the kit", "pkg/ui/a.go",
 			"package ui\nfunc commands() pushButton { return pushButton{Face: &plaqueFace{Ink: plaqueCommandInk, Sink: plaqueSink}} }\n", ""},
 		{"a plaque painter picking its pressed picture", "pkg/ui/a.go",
-			"package ui\nfunc drawCommands(p *P, i, down int) { copyNative(dst, p.NavButtons[i][down], r.Min, r) }\n",
+			"package ui\nfunc drawCommands(p *P, i, down int) { drawPicture(dst, p.NavButtons[i][down], r.Min, r, pictureSrc) }\n",
 			"drawCommands is a push button painter outside the kit (picks a button picture by state from NavButtons)"},
 		{"a painter reading a button colour", "pkg/ui/a.go",
 			"package ui\nfunc paintRows(l Layout) { fill := l.ButtonFill; _ = fill }\n",

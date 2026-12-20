@@ -48,7 +48,7 @@ func drawBookGround(dst *image.RGBA, art *BottomHUDArt, cols int) {
 		tileHUDRightStrip(dst, image.Rect(x+w-16, 0, dst.Bounds().Max.X, bookBarH), art.BookRight[family])
 	}
 	if cols <= bookColumns {
-		blit(dst, art.Book, x, 0)
+		drawPicture(dst, art.Book, image.Pt(x, 0), dst.Bounds(), pictureOver)
 		return
 	}
 	src := art.Book.Bounds().Min

@@ -103,7 +103,7 @@ func (l wideFrameLayout) compose(src image.Image) *image.RGBA {
 	if src == nil || src.Bounds().Dx() != frame.W || src.Bounds().Dy() != frame.H {
 		return dst
 	}
-	p.paint(dst, src, draw.Src)
+	p.paint(dst, src, pictureSrc)
 	return dst
 }
 
@@ -134,18 +134,17 @@ func (l wideFrameLayout) plan() wideFramePlan {
 }
 
 // paint runs the plan on a CPU destination: an unscaled blit draws src with
-// op, a scaled one is the nearest-neighbour stretch.
-func (p wideFramePlan) paint(dst *image.RGBA, src image.Image, op draw.Op) {
+// blend, a scaled one is the nearest-neighbour stretch.
+func (p wideFramePlan) paint(dst *image.RGBA, src image.Image, blend pictureBlend) {
 	if dst == nil || src == nil {
 		return
 	}
 	for _, b := range p.blits {
-		source := b.source.Add(src.Bounds().Min)
 		if !b.scaled() {
-			draw.Draw(dst, b.destination, src, source.Min, op)
+			drawPicture(dst, src, b.destination.Min.Sub(b.source.Min), b.destination, blend)
 			continue
 		}
-		drawNearest(dst, b.destination, src, source)
+		drawNearest(dst, b.destination, src, b.source.Add(src.Bounds().Min))
 	}
 }
 
@@ -275,7 +274,7 @@ func planDetachedDialogue(bounds image.Rectangle, dialogue *image.RGBA, policy D
 
 // paint runs the plan on a CPU destination.
 func (p detachedDialoguePlan) paint(dst *image.RGBA) {
-	composeDialogueImageClipped(dst, p.pic, p.at, p.clip)
+	drawPicture(dst, p.pic, p.at, p.clip, pictureOver)
 }
 
 func overlayDetachedTownDialogue(dst, dialogue *image.RGBA) {

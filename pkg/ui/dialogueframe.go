@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"image/draw"
 
 	"againrom/pkg/render/backdrop"
 	"againrom/pkg/render/text"
@@ -67,16 +66,7 @@ func composeDialogueImageWithPolicy(dst, pic *image.RGBA, at image.Point, policy
 	if dst == nil || pic == nil {
 		return
 	}
-	composeDialogueImageClipped(dst, pic, at, dialoguePolicyClip(policy, dst.Bounds()))
-}
-
-// composeDialogueImageClipped draws pic over dst at at, inside clip.
-func composeDialogueImageClipped(dst, pic *image.RGBA, at image.Point, clip image.Rectangle) {
-	if dst == nil || pic == nil {
-		return
-	}
-	r := image.Rectangle{Min: at, Max: at.Add(pic.Bounds().Size())}.Intersect(clip)
-	draw.Draw(dst, r, pic, pic.Bounds().Min.Add(r.Min.Sub(at)), draw.Over)
+	drawPicture(dst, pic, at, dialoguePolicyClip(policy, dst.Bounds()), pictureOver)
 }
 
 func townDialogueFrame(t TownScreen) (*DialogFrame, image.Rectangle) {

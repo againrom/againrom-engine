@@ -433,10 +433,10 @@ func (a *App) headlessBottomHUD() (*image.RGBA, error) {
 	}
 	pic := image.NewRGBA(image.Rect(0, 0, v.frameW-sidebarWidth, v.frameH-y))
 	if bookOK {
-		blit(pic, book, bookAt.X, bookAt.Y-y)
+		drawPicture(pic, book, image.Pt(bookAt.X, bookAt.Y-y), pic.Bounds(), pictureOver)
 	}
 	if packOK {
-		blit(pic, pack, packAt.X, packAt.Y-y)
+		drawPicture(pic, pack, image.Pt(packAt.X, packAt.Y-y), pic.Bounds(), pictureOver)
 	}
 	return pic, nil
 }

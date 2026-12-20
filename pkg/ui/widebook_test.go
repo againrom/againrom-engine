@@ -18,7 +18,7 @@ func wideBookArt() *BottomHUDArt {
 		art.BookLeft[i], art.BookRight[i] = solidPic(64, bookBarH, gold), solidPic(64, bookBarH, gold)
 	}
 	for i, r := range bookCellRects(image.Rect(0, 0, bookBarW, bookBarH), bookColumns) {
-		blit(art.Book, solidPic(36, 36, wideBookCellColour(i)), r.Min.X, r.Min.Y)
+		drawPicture(art.Book, solidPic(36, 36, wideBookCellColour(i)), r.Min, art.Book.Bounds(), pictureOver)
 	}
 	for x := range bookBarW {
 		art.Book.SetRGBA(x, 2, color.RGBA{byte(x), byte(x >> 8), 7, 255})
@@ -258,7 +258,7 @@ func TestTheTownBookOf24PositionsIsUnchanged(t *testing.T) {
 		v := townBookShop(24, 0, second)
 		want := image.NewRGBA(image.Rect(0, 0, shopScreenW, shopScreenH))
 		at := shopTableRegion.Min.Add(v.layout().BookOffset)
-		blit(want, composeSpellBar(v.Art.Book, nil, v.Spells, 0, image.Rect(0, 0, 480, 85), bookColumns, 0), at.X, at.Y)
+		drawPicture(want, composeSpellBar(v.Art.Book, nil, v.Spells, 0, image.Rect(0, 0, 480, 85), bookColumns, 0), at, want.Bounds(), pictureOver)
 		for _, page := range []int{0, 1} {
 			v.BookPage = page
 			got := image.NewRGBA(want.Rect)

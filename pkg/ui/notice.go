@@ -418,7 +418,8 @@ func SpeakerPortrait(face *image.RGBA, window image.Rectangle) *image.RGBA {
 	}
 	out := image.NewRGBA(image.Rect(0, 0, noticeFaceH, noticeFaceH))
 	l := AuthoredDialogueLayout().WithFaceWindow(window)
-	blitNoticeWindow(out, out.Bounds(), image.Pt((noticeFaceH-noticeFaceW)/2, 0), l.PortraitWindow, face)
+	at, cut := noticeWindowAt(image.Pt((noticeFaceH-noticeFaceW)/2, 0), l.PortraitWindow, out.Bounds())
+	drawPicture(out, face, at, cut, pictureOverBytes)
 	return out
 }
 
@@ -708,10 +709,7 @@ func drawPlainPortrait(dst *image.RGBA, l Dialog, face *image.RGBA) {
 // IT COMPOSITES OVER THE PANE'S GROUND AND DOES NOT COPY IT: a composed figure
 // is mostly transparent canvas. Under the window the ground is the frame's
 // PortraitBack cut at the same window, as the original draws it (DIV-1485);
-// the black PortraitFill shows only where no backdrop reaches. The blend is
-// drawInventoryPicture's own source-over on premultiplied channels (inventory.go),
-// stated a second time here rather than shared, because that one centres its
-// picture in an area and this one places a window at a point.
+// the black PortraitFill shows only where no backdrop reaches.
 func drawNoticePortrait(dst *image.RGBA, l Dialog, face *image.RGBA) {
 	p := l.Portrait
 	fill := p
@@ -727,59 +725,19 @@ func drawNoticePortrait(dst *image.RGBA, l Dialog, face *image.RGBA) {
 			dst.SetRGBA(x, y, c)
 		}
 	}
-	origin := p.Min.Add(l.PortraitAt)
+	at, cut := noticeWindowAt(p.Min.Add(l.PortraitAt), l.PortraitWindow, p)
 	if l.Frame != nil {
-		blitNoticeWindow(dst, p, origin, l.PortraitWindow, l.Frame.PortraitBack)
+		drawPicture(dst, l.Frame.PortraitBack, at, cut, pictureOverBytes)
 	}
-	blitNoticeWindow(dst, p, origin, l.PortraitWindow, face)
+	drawPicture(dst, face, at, cut, pictureOverBytes)
 }
 
-// blitNoticeWindow composites win of pic over dst with win's top-left corner at
-// origin, keeping only what lands inside clip and dst. win is stated in the picture's own
-// top-down pixels and is cut, not refused, where it leaves the picture: what
-// survives is drawn where it would have landed. A nil pic draws nothing.
-func blitNoticeWindow(dst *image.RGBA, clip image.Rectangle, origin image.Point, win image.Rectangle, pic *image.RGBA) {
-	if pic == nil {
-		return
-	}
-	clip = clip.Intersect(dst.Bounds())
-	// The window is stated in the PICTURE's own top-down pixels, so it is
-	// offset by the picture's own origin before it is intersected: a picture
-	// handed over as a sub-image carries a non-zero Min and its window is
-	// still measured from its own top-left corner.
-	fb := pic.Bounds()
-	win = win.Add(fb.Min)
-	src := win.Intersect(fb)
-	if src.Dx() <= 0 || src.Dy() <= 0 {
-		return
-	}
-	at := origin.Add(src.Min.Sub(win.Min))
-	for y := 0; y < src.Dy(); y++ {
-		dy := at.Y + y
-		if dy < clip.Min.Y || dy >= clip.Max.Y {
-			continue
-		}
-		for x := 0; x < src.Dx(); x++ {
-			dx := at.X + x
-			if dx < clip.Min.X || dx >= clip.Max.X {
-				continue
-			}
-			so := pic.PixOffset(src.Min.X+x, src.Min.Y+y)
-			a := pic.Pix[so+3]
-			if a == 0 {
-				continue
-			}
-			do := dst.PixOffset(dx, dy)
-			if a == 0xff {
-				copy(dst.Pix[do:do+4], pic.Pix[so:so+4])
-				continue
-			}
-			inv := uint32(0xff - a)
-			for i := 0; i < 4; i++ {
-				dst.Pix[do+i] = uint8(uint32(pic.Pix[so+i]) + uint32(dst.Pix[do+i])*inv/0xff)
-			}
-		}
-	}
+// noticeWindowAt places win of a picture with win's top-left corner at
+// origin: the picture's corner goes to at and only cut is kept. win is stated
+// in the picture's own top-down pixels and is cut, not refused, where it leaves
+// the picture: what survives is drawn where it would have landed.
+func noticeWindowAt(origin image.Point, win, clip image.Rectangle) (at image.Point, cut image.Rectangle) {
+	return origin.Sub(win.Min), image.Rectangle{Min: origin, Max: origin.Add(win.Size())}.Intersect(clip)
 }
 
 // noticeKey is everything the presented picture is a function of: the words, the

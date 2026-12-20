@@ -61,7 +61,7 @@ func drawWidgetSprite(dst, pic *image.RGBA, at image.Point, clip image.Rectangle
 	if l, err := backdrop.NewLevel(backdrop.RGB565, backdrop.Full, widgetShadowLevel); err == nil {
 		remapDialogueMask(dst, pic, at.Add(widgetShadowOffset), clip, l, nil)
 	}
-	copyNativeOver(dst, pic, at, clip)
+	drawPicture(dst, pic, at, clip, pictureOver)
 }
 
 // remapDisabled is the level-3 remap a disabled widget requests over r

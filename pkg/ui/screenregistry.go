@@ -204,7 +204,7 @@ var screenRegistry = map[Screen]screenEntry{
 		// expected frame itself, from four distinctly coloured synthetic
 		// bitmaps blitted at hand-written literals, and compares it against
 		// the production composite pixel by pixel over the whole 640x480
-		// frame. Shifting any one of the three control copyNative calls by
+		// frame. Shifting any one of the three control drawPicture calls by
 		// one pixel (docLeftRect.Min.Add(image.Pt(1, 0)) and the two beside
 		// it) fails it; reverted byte-identical.
 		//
