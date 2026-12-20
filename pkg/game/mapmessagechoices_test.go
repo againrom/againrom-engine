@@ -242,3 +242,21 @@ func TestMessageSpeakerRolesLabelIDs21To24(t *testing.T) {
 		})
 	}
 }
+
+// A speaker named alone leads the records that share one name, so a person is
+// not hidden behind a run of mercenaries in the speaker grid.
+func TestMessageSpeakerListLeadsWithPeopleNamedAlone(t *testing.T) {
+	_, e := workspaceFixture(t)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	s.inspector.table = &mapload.Table{NPCCatalog: &data.NPCCatalog{Entries: []data.NPCEntry{
+		{ID: 1, Name: "Mercenary"}, {ID: 2, Name: "Mercenary"}, {ID: 3, Name: "Mercenary"}, {ID: 25, Name: "Brian"}, {ID: 26, Name: "Rood Glaen"},
+	}}}
+	workspacePage(t, e, "event01.txt", "<part=1,npc=25>\nText")
+	var ids []int64
+	for _, c := range s.MessageFields(1)[1].Choices {
+		ids = append(ids, c.Value)
+	}
+	if want := []int64{-1, 25, 26, 1, 2, 3}; !slices.Equal(ids, want) {
+		t.Fatalf("speaker order %v, want %v", ids, want)
+	}
+}

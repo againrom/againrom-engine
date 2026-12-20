@@ -65,6 +65,7 @@ modder or developer can notice gets no entry.
 - [BASE] Any edit on a mod window page, a number on the Items page, a town field or a mission row, no longer waits on the mission pages and map checks it cannot change: in a mod with hundreds of mission pages it takes about a tenth of a second.
 - [BASE] A mod dialogue reply's `when` now accepts the same starting hero conditions as a tavern or inn offer row (`hero = "warrior"`, `"mage"`, `"male"` or `"female"`), so a reply can be offered by the starting hero's class or sex; the Dialog window shows and edits them with the reply's other conditions.
 - [BASE] In the map editor's mod window, turning a row off or on on the Items page and a change of a base property now answer in about 0.13 s instead of 0.3 s: the unit pictures are no longer decoded again and the folder listings are no longer checked file by file on each edit.
+- [BASE] In the map editor's dialogue speaker grid, people with a name of their own, such as Brian and Rood Glaen, now come right after the four leading speakers, ahead of the many mercenaries that share one name, so they show without scrolling past them.
 
 ## 0.175.0
 

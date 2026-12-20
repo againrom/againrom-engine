@@ -153,9 +153,24 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	for _, r := range layer {
 		merge(r.NPCEntry)
 	}
+	// A name many records share (the mercenaries) trails the people who are
+	// named alone, so a named speaker is not hidden behind a run of them.
+	names := map[string]int{}
+	for _, c := range choices {
+		names[speakerChoiceName(c.Label)]++
+	}
+	shared := func(c ui.InspectionChoice) int {
+		if c.Value >= 0 && names[speakerChoiceName(c.Label)] > 1 {
+			return 1
+		}
+		return 0
+	}
 	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int {
 		if ra, rb := speakerRank(roles, a.Value), speakerRank(roles, b.Value); ra != rb {
 			return ra - rb
+		}
+		if sa, sb := shared(a), shared(b); sa != sb {
+			return sa - sb
 		}
 		return int(a.Value - b.Value)
 	})
