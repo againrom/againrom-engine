@@ -209,8 +209,14 @@ func editorCommandRows() []editorCommand {
 			opt("discard", boolArg("Drop unsaved changes, as the unsaved-changes question's open button does; default false, the question stays open"))},
 		(*MapEditor).decodeNewMap, func(e *MapEditor, o mapOpening) (editorChange, error) { return e.commandNewMap(o.source, o.discard) })
 	newMap.opens = true
+	openCatalog := typedCommand("open_catalog_map", "Open the catalogue row named name, as Enter on it does; without name list the rows and change nothing",
+		[]commandArg{opt("name", textArg("Row text; omit to list rows")),
+			opt("discard", boolArg("Drop unsaved changes; default false"))},
+		(*MapEditor).decodeOpenCatalogMap, (*MapEditor).commandOpenCatalogMap)
+	openCatalog.opens = true
 	return append([]editorCommand{
 		newMap,
+		openCatalog,
 		typedCommand("paint", "Paint one brush stroke over cells as one edit: terrain class, height change or set height, object code, or passability. "+
 			"The brush covers radius cells around each centre; the line between two centres is not filled, so a line takes every centre on it. "+
 			"Height without set: value is a change of -31..31, not 0; mode step adds it once to every covered cell, however many centres cover it; "+
@@ -312,6 +318,9 @@ func editorCommandRows() []editorCommand {
 			[]commandArg{req("units", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 1, "description": "Unit indices, one player's"}),
 				req("group", intArg("Group number; 0 takes the units out of their groups; -1 is a new group, the lowest free number"))},
 			(*MapEditor).decodeSetUnitsGroup, (*MapEditor).commandSetUnitsGroup),
+		typedCommand("select_group", "Recall group 1 to 9 and frame it, as the number keys do",
+			[]commandArg{req("group", intArg("Group"))},
+			(*MapEditor).decodeSelectGroup, (*MapEditor).commandSelectGroup),
 		typedCommand("add_stock", "Create a unit's shop stock, as K on a selected unit does",
 			[]commandArg{req("unit", intArg("Unit index"))},
 			(*MapEditor).decodeAddStock, (*MapEditor).commandAddStock),
@@ -347,6 +356,9 @@ func editorCommandRows() []editorCommand {
 		typedCommand("set_texts_inside", "Turn the File menu's Texts inside the map switch on or off, as its row and the save window's do: on, the save writes the map's pages into the map. The switch takes no undo step, as in the window. An original map asks the extended map question first: extend true answers it as its Extend button does, extending the map as one edit, else the call is refused and nothing changes",
 			[]commandArg{req("on", boolArg("The switch's new state")), opt("extend", boolArg("Extend an original map first; default false"))},
 			(*MapEditor).decodeTextsInside, (*MapEditor).commandSetTextsInside),
+		typedCommand("set_layer", "Turn a toolbar switch on or off, as its button does",
+			[]commandArg{req("layer", textArg("Switch", layerSwitchKeys()...)), req("on", boolArg("New state"))},
+			(*MapEditor).decodeSetLayer, (*MapEditor).commandSetLayer),
 		typedCommand("fold_script", "Move the map's triggers between the original trigger records and the Againrom script record as one edit, as the script form question's buttons do: by default fold an extended map's script back into the original records (the question a save under an .alm name asks), with extend move an original map's triggers into the Againrom record (the question an edit the original records cannot hold asks). A script the original records cannot hold is refused in the question's words",
 			[]commandArg{opt("extend", boolArg("Extend instead of fold; default false"))},
 			(*MapEditor).decodeScriptForm, func(e *MapEditor, fold bool) (editorChange, error) { return e.commandScriptForm(fold) }),
