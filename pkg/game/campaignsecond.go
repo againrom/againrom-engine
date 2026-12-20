@@ -157,28 +157,6 @@ func (secondCampaignRules) statesCampaign(s *currentSessionData) bool {
 	return s != nil && s.Second != nil
 }
 
-func (r secondCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
-	if src.campaign.town.second == nil {
-		return r.firstCampaignRules.selectedMarkers(f, src)
-	}
-	return nil, nil
-}
-
-// arriveLoaded enters a loaded second-game town with its shop stock drawn
-// anew from the current records before the shop can be entered: a SAV
-// carries no stock (DIV-3045). A first-game town arrives as the first game's.
-func (r secondCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
-	second := c.town.second
-	if second == nil {
-		r.firstCampaignRules.arriveLoaded(f, c)
-		return
-	}
-	if tables, ok := secondShopTables(f.Table); ok {
-		second.adoptLegacyHero(tables)
-		second.refillShop(shopArrival{tables: tables, table: f.Table, multiplier: f.townInstall().stockMultiplier, draw: f.shopDraw(arrivedByLoad)})
-	}
-}
-
 func (secondCampaignRules) keepsTownSurface(c *restoreCandidate) bool {
 	return c.town != nil && c.town.second != nil
 }
@@ -188,22 +166,6 @@ func (secondCampaignRules) keepsTownActorState() bool { return false }
 // bankWin holds only for a win through the seam on a town the bank stands for.
 func (secondCampaignRules) bankWin(f *FrontEnd, seam bool) bool {
 	return seam && f.Town != nil && f.Town.second != nil
-}
-
-func (secondCampaignRules) beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui.NoticeAction) string {
-	town, live := f.Town, f.live
-	if town == nil || town.second == nil || live == nil || live.mission == nil {
-		return ""
-	}
-	m := live.mission
-	completion := m.kind == ui.NoticeSuccess &&
-		(action == ui.NoticeAdvance && m.open || action == ui.NoticeVictory && (m.open || m.delayedVictory && !m.victoryTaken))
-	if completion {
-		if err := town.second.finish(n, ms.World, frontTransitions{f}.won(n, ms)); err != nil {
-			return err.Error()
-		}
-	}
-	return ""
 }
 
 // openMission leaves the completion movie unset: the departure output

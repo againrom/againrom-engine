@@ -78,20 +78,9 @@ func (firstCampaignRules) undecodedSave(error) error { return nil }
 
 func (firstCampaignRules) statesCampaign(*currentSessionData) bool { return false }
 
-func (firstCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
-	return worldSelectedOnceFromSnapshot(worldMapMarkerMissions(src.campaign.town))
-}
-
-func (firstCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
-	f.arriveInTownAs(arrivedByLoad)
-	f.restoreWorldMapReturn(c)
-}
-
 func (firstCampaignRules) keepsTownSurface(*restoreCandidate) bool { return false }
 
 func (firstCampaignRules) keepsTownActorState() bool { return true }
-
-func (firstCampaignRules) beforeAdvance(*FrontEnd, int, *Mission, ui.NoticeAction) string { return "" }
 
 func (firstCampaignRules) bankWin(*FrontEnd, bool) bool { return false }
 

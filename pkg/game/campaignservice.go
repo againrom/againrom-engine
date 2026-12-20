@@ -256,3 +256,46 @@ func (sharedCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
 	}
 	return nil
 }
+
+// selectedMarkers: a first-game town restores the markers its snapshot
+// holds; a town with second-campaign state carries none.
+func (sharedCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
+	if src.campaign.town.second != nil {
+		return nil, nil
+	}
+	return worldSelectedOnceFromSnapshot(worldMapMarkerMissions(src.campaign.town))
+}
+
+// arriveLoaded enters a loaded second-game town with its shop stock drawn
+// anew from the current records before the shop can be entered: a SAV
+// carries no stock (DIV-3045). A first-game town arrives as the first game's.
+func (sharedCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
+	second := c.town.second
+	if second == nil {
+		f.arriveInTownAs(arrivedByLoad)
+		f.restoreWorldMapReturn(c)
+		return
+	}
+	if tables, ok := secondShopTables(f.Table); ok {
+		second.adoptLegacyHero(tables)
+		second.refillShop(shopArrival{tables: tables, table: f.Table, multiplier: f.townInstall().stockMultiplier, draw: f.shopDraw(arrivedByLoad)})
+	}
+}
+
+// beforeAdvance refuses the end of a second-campaign mission the bank cannot
+// finish; a session with no bank refuses nothing.
+func (sharedCampaignRules) beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui.NoticeAction) string {
+	town, live := f.Town, f.live
+	if town == nil || town.second == nil || live == nil || live.mission == nil {
+		return ""
+	}
+	m := live.mission
+	completion := m.kind == ui.NoticeSuccess &&
+		(action == ui.NoticeAdvance && m.open || action == ui.NoticeVictory && (m.open || m.delayedVictory && !m.victoryTaken))
+	if completion {
+		if err := town.second.finish(n, ms.World, frontTransitions{f}.won(n, ms)); err != nil {
+			return err.Error()
+		}
+	}
+	return ""
+}
