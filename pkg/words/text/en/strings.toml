@@ -1949,6 +1949,8 @@
 "editor.role.scenariovar" = "Variable"
 "editor.role.eventtext" = "Event"
 "editor.role.countdown" = "Countdown"
+"editor.role.mode" = "Formation mode"
+"editor.role.layer" = "Effect layer"
 "editor.role.reason" = "Failure reason (0: no defeat)"
 "editor.role.limit" = "Limit (at most)"
 "editor.role.objective" = "Sub-objective"

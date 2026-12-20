@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -137,6 +138,13 @@ func (x *MapInspector) identityGroups(choices []ui.InspectionChoice) []ui.Inspec
 		ta, la, _ := x.mercenaryOf(x.identities[a])
 		tb, lb, _ := x.mercenaryOf(x.identities[b])
 		return cmp.Or(cmp.Compare(ta, tb), cmp.Compare(la, lb))
+	})
+	// Other creatures stand in row name order, row names that differ only in
+	// case keeping their row order.
+	slices.SortStableFunc(groups[other].Values, func(a, b int64) int {
+		na, _, _ := strings.Cut(x.table.Units.EntryName(x.identities[a].Row), ".")
+		nb, _, _ := strings.Cut(x.table.Units.EntryName(x.identities[b].Row), ".")
+		return cmp.Compare(namefold.Archive(na), namefold.Archive(nb))
 	})
 	var populated []ui.InspectionChoiceGroup
 	if len(humans.Values) > 0 {

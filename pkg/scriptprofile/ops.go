@@ -812,7 +812,7 @@ var secondChecks = []Op{
 	{Ops: OpsSecond, Condition: true, ID: 22, Name: "Terrain cell exists", Word: "editor.second.check.22", Decoded: true, Offered: true, Signature: sig(cell("cell"), number(""), number(""))},
 	{Ops: OpsSecond, Condition: true, ID: 23, Name: "Campaign variable", Word: "editor.second.check.23", Decoded: true, Offered: true, Signature: sig(number("scenariovar"))},
 	{Ops: OpsSecond, Condition: true, ID: 24, Name: "Sub-objective state", Word: "editor.second.check.24", Decoded: true, Offered: true, Signature: sig(number("objective"))},
-	{Ops: OpsSecond, Condition: true, ID: 25, Name: "Cell effect layer present", Word: "editor.second.check.25", Decoded: true, Offered: true, Signature: sig(cell("cell"), number(""))},
+	{Ops: OpsSecond, Condition: true, ID: 25, Name: "Cell effect layer present", Word: "editor.second.check.25", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("layer"))}, // R2-ENGINE-1315
 	{Ops: OpsSecond, Condition: true, ID: 26, Name: "Unit effect active", Word: "editor.second.check.26", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""))},
 	{Ops: OpsSecond, Condition: true, ID: 27, Name: "Unit on cell centre", Word: "editor.second.check.27", Decoded: true, Offered: true},
 	// The engine's condition, on the extended machine alone (DIV-5204).
@@ -844,7 +844,7 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 6, Name: "Group command", Word: "editor.second.action.6", Decoded: true, Offered: true, Grouped: true, Fallback: 3,
 		Variants: worded(secondCommandVariants, "editor.second.command.%d")}, // R2-ENGINE-1726
 	// Actions 7, 14 and 15 are read (R2-ENGINE-2657).
-	{Ops: OpsSecond, ID: 7, Name: "Set player's formation mode", Word: "editor.second.action.7", Decoded: true, Offered: true, Signature: sig(player("player"), number(""))},
+	{Ops: OpsSecond, ID: 7, Name: "Set player's formation mode", Word: "editor.second.action.7", Decoded: true, Offered: true, Signature: sig(player("player"), number("mode"))}, // R2-ENGINE-4155
 	{Ops: OpsSecond, ID: 8, Name: "Add 1 to variable", Word: "editor.second.action.8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
 	{Ops: OpsSecond, ID: 9, Name: "No effect", Word: "editor.second.action.9", Decoded: true},
 	{Ops: OpsSecond, ID: 10, Name: "Change relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number(""), number(""), number("value"))},

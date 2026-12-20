@@ -1847,6 +1847,8 @@
 "editor.role.scenariovar" = "Переменная"
 "editor.role.eventtext" = "Событие"
 "editor.role.countdown" = "Отсчет"
+"editor.role.mode" = "Режим строя"
+"editor.role.layer" = "Слой эффекта"
 "editor.second.command.1" = "Охрана"
 "editor.second.command.2" = "Сброс и удержание клетки"
 "editor.second.command.3" = "Держаться и сражаться с вошедшими в зону"

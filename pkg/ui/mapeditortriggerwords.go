@@ -98,10 +98,13 @@ var signatureRoleWords = map[string]string{
 	"delta":    "editor.role.delta",
 	"reason":   "editor.role.reason",
 	"limit":    "editor.role.limit",
-	// The roles of the second game's variable, event and countdown slots.
+	// The roles of the second game's variable, event, countdown, formation
+	// mode and effect layer slots.
 	"scenariovar": "editor.role.scenariovar",
 	"eventtext":   "editor.role.eventtext",
 	"countdown":   "editor.role.countdown",
+	"mode":        "editor.role.mode",
+	"layer":       "editor.role.layer",
 	// The roles of action 36.
 	"objective": "editor.role.objective",
 	"state":     "editor.role.state",

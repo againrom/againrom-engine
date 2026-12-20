@@ -81,7 +81,7 @@
 1 true 0x16|Terrain cell exists|DO-|5:cell,6:,1:,1:
 1 true 0x17|Campaign variable|DO-|1:scenariovar
 1 true 0x18|Sub-objective state|DO-|1:objective
-1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:
+1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:layer
 1 true 0x1a|Unit effect active|DO-|4:unit,1:
 1 true 0x1b|Unit on cell centre|DO-|none
 1 true 0x10002|Number|DO-|none
@@ -121,6 +121,6 @@
 1 false 0x26|Take an item out of listed units' bags|DO-|8:item
 1 false 0x27|Clear group forced activity|DO-|2:group
 1 false 0x10002|Drop cell|DO-|5:,6:
-1 false 0x7|Set player's formation mode|DO-|3:player,1:
+1 false 0x7|Set player's formation mode|DO-|3:player,1:mode
 1 false 0xe|No effect on play|DO-|4:unit
 1 false 0xf|No effect on play, same as action 14|DO-|4:unit
