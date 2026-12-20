@@ -168,6 +168,12 @@ func (a *App) acceptPage(v pageView) {
 func (a *App) submitPage(v pageView) {
 	role := v.role()
 	if role.chooses {
+		if v.page.EmptyChoiceCloses && v.list != nil {
+			if _, ok := v.list.Choose(); !ok {
+				a.flow.cancelPage(v)
+				return
+			}
+		}
 		a.activatePicker(v.list, a.flow.chooseLoad)
 		a.syncViewerLayout()
 		return

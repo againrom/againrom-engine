@@ -90,6 +90,13 @@ type SavePage struct {
 	NameHint string
 	// OKNeedsSave disables Ok while no save is listed.
 	OKNeedsSave bool
+	// EmptyRowPicks makes a press on any visible list row, including a row
+	// with no item behind it, clamp the selection to the last item, or -1 on
+	// an empty list (MENU-144).
+	EmptyRowPicks bool
+	// EmptyChoiceCloses closes the page when Ok or a double click acts with
+	// no selection (MISSION-067).
+	EmptyChoiceCloses bool
 
 	// By default the save role starts with EmptySlot, followed by
 	// the listed saves except the Hidden names. NameBox holds the typed
@@ -404,13 +411,15 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 			{Text: w.Title, Box: image.Rect(129, 86, 513, 114), Ink: townShellText},
 			{Text: w.Subtitle, At: image.Pt(116, 128), Ink: loadSelectedText, Listing: true},
 		},
-		List:    loadListArg,
-		Rows:    loadVisibleRows,
-		Framed:  true,
-		BarGap:  3,
-		RowHint: true,
-		Message: loadMessageBox,
-		Confirm: PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
+		List:              loadListArg,
+		Rows:              loadVisibleRows,
+		Framed:            true,
+		BarGap:            3,
+		RowHint:           true,
+		EmptyRowPicks:     true,
+		EmptyChoiceCloses: true,
+		Message:           loadMessageBox,
+		Confirm:           PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
 	})
 	for i, caption := range []string{w.OK, w.Delete, w.Cancel} {
 		p.Buttons[i] = PageButton{Rect: image.Rect(149+i*122, 368, 246+i*122, 392), Caption: caption}

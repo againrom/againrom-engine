@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] In the first game's Load window, clicking a row with no save now selects the last save, and Load or a double click with no save closes the window as Cancel does; before, the press was ignored and Load did nothing.
 - [ROM2] In the second-game shop, the numbers on the four command buttons now stand centred on their buttons as the original draws them; before, a number of odd width sat a pixel left.
 - [ROM2] On a mission start the second game now writes the Restart last mission save, and choosing that row in the Load list restarts the mission from it; before, the save took a new numbered slot labelled as an autosave, so that row was missing.
 - [ROM1] A hero whose speed modifier a negative sum had cleared keeps it cleared after a save and a load, so the next item change gives the speed the original gives.

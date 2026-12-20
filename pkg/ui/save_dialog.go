@@ -167,11 +167,17 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 		return 0, false
 	}
 	i, ok := a.pageListBox(v).RowAt(p)
+	if !ok {
+		return 0, false
+	}
 	top, n := v.list.Visible()
-	if ok && i < n {
+	if i < n {
 		return top + i, true
 	}
-	return 0, false
+	if !v.page.EmptyRowPicks {
+		return 0, false
+	}
+	return min(top+i, v.list.Len()-1), true
 }
 
 func (v pageView) latchID(c saveControl, row int) int {
