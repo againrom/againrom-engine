@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A hero a mission places with a staff, such as the companion on mission 150, now casts the staff spell instead of striking with it, and a save keeps that.
 - [ROM1] A mage ordered to cast at a distant enemy now stops as soon as the spell reaches it, as in the original, so Fire Wall is cast one cell closer than Fire Arrow; before, he walked on until he saw the enemy himself.
 - [ROM1] Saving in a mission no longer fails when a hero carries an item with magic the game could not read from an original save, or an item it cannot fully build from the game's tables; the item is saved as a town save writes it.
 - [ROM1] A staff or spell that casts Prismatic Spray now hurts a fallen creature lying at 0 health or below, so it finishes the creature at -10 as other attacks do; before, the rainbow did nothing to it.

@@ -364,3 +364,43 @@ func TestReleaseTownCompanionWearsItsStaffSpell(t *testing.T) {
 	}
 	t.Fatal("the town LOAD lost the companion")
 }
+
+// TestPlacedPersonWornStaffSavesItsSpell: the person mission 150 places as unit
+// 13 wears a staff whose castSpell Effect names Prismatic Spray. The map's
+// template equip builds his Spell, and SAVE writes it beside the Effect.
+func TestPlacedPersonWornStaffSavesItsSpell(t *testing.T) {
+	f := releaseFront(t)
+	if f.Archives.Game() != base.GameROM1 {
+		t.Skip("the first game's placement builds the Spell; the second game keeps the row's")
+	}
+	f.Options = OptionsStore{}
+	f.SetDeterministicFrames(true)
+	party := f.ChargenParty(ui.ChargenResult{Name: "Placed", Choices: []int{0, 1, 0}, Stats: []int{30, 30, 40, 40}})
+	a := f.App("placed staff")
+	t.Cleanup(a.StopAudio)
+	a.Layout(1024, 768)
+	if err := a.OpenMission(f.MissionOpenerWith(150, party)); err != nil {
+		t.Fatal(err)
+	}
+	for k := 0; k < 16 && f.live.mission.open; k++ {
+		if err := a.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	i := slices.IndexFunc(f.live.world.Entities(), func(e sim.Entity) bool { return e.MapUnitID == 13 })
+	if i < 0 {
+		t.Fatal("mission 150 places no unit 13")
+	}
+	person := f.live.world.Entities()[i].ID
+	worn, _ := f.live.world.EquippedItems(person)
+	if spell, _, ok := worn[0].CastSpell(); !ok || spell != 14 || !worn[0].SourceEquipment.Spell.Present {
+		t.Fatalf("the placed person wears %+v, want a staff holding its Prismatic Spray Spell", worn[0].SourceEquipment)
+	}
+	raw, stage, err := writerCensusSave(f, true, t.TempDir())
+	if err != nil {
+		t.Fatal(stage, err)
+	}
+	if got := savedHeldWeaponSpell(t, raw, person); got.effect != 14 || got.spell != 14 || got.key == 0 {
+		t.Fatalf("SAVE wrote the placed person's Weapon as %+v, want Effect and Spell 14", got)
+	}
+}
