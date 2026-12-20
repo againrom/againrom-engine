@@ -55,19 +55,21 @@ const savPath = "againrom/pkg/formats/sav"
 // file#function. The two campaign service implementations, and the one
 // picker that chooses between them from the edition's campaign model.
 var ProfileAllowed = map[string]string{
-	"pkg/game/campaignfirst.go":                   "the first game's campaign service refuses a second-campaign record and another game's save",
-	"pkg/game/campaignsecond.go":                  "the second game's campaign service guards its own state and refuses another game's save",
-	"pkg/game/campaignservice.go#campaignOf":      "the one picker of the campaign service",
-	"pkg/game/campaignservice.go#carryHall":       "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#place":           "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#canEnter":        "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#enterMission":    "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#seatWorld":       "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#selectedMarkers": "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#beforeAdvance":   "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/campaignservice.go#captureMission":  "the shared campaign rules guard the second campaign state both games answer through",
-	"pkg/game/saverefusal.go#exportable":          "the one save point rule guards the second campaign state both games answer through",
-	"pkg/game/saverefusal.go#refuseCompleted":     "the one save point rule guards the second campaign state both games answer through",
+	"pkg/game/campaignfirst.go":                         "the first game's campaign service refuses a second-campaign record and another game's save",
+	"pkg/game/campaignsecond.go":                        "the second game's campaign service guards its own state and refuses another game's save",
+	"pkg/game/campaignservice.go#campaignOf":            "the one picker of the campaign service",
+	"pkg/game/campaignservice.go#carryHall":             "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#place":                 "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#canEnter":              "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#enterMission":          "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#seatWorld":             "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#selectedMarkers":       "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#beforeAdvance":         "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#captureMission":        "the shared campaign rules guard the second campaign state both games answer through",
+	"pkg/game/saverefusal.go#exportable":                "the one save point rule guards the second campaign state both games answer through",
+	"pkg/game/saverefusal.go#refuseCompleted":           "the one save point rule guards the second campaign state both games answer through",
+	"pkg/game/campaignservice.go#holds":                 "the one save-fact reader answers whether a save holds the bank its campaign row requires or refuses",
+	"pkg/game/campaignservice.go#validateSessionRecord": "the one session validator compares the bank a record holds with its campaign row",
 }
 
 // ProfileDebt is the findings not yet moved, per file. A count may only

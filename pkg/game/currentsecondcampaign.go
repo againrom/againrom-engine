@@ -322,7 +322,7 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 	if campaignOf(game).ownsGame(authored) != nil {
 		return fmt.Errorf("save game %s does not match installed game %s", authored.Normal(), game.Normal())
 	}
-	return campaignOf(authored).validateAuthored(doc, a)
+	return validateAuthoredRecord(campaignOf(authored).continuations(), doc, a)
 }
 
 // secondFileSession is the current-session record a native second-game file

@@ -55,40 +55,23 @@ func secondStatedRecord(s Snapshot) (sav.CampaignProjection, bool) {
 	return sav.CampaignProjection{Main: sav.CampaignRecord{Mission: uint32(s.Mission)}, SelectedMission: uint32(s.Mission), AutoGetMission: ^uint32(0)}, true
 }
 
-func (secondCampaignRules) validateSession(s *currentSessionData) error {
-	if s.Second == nil {
-		return fmt.Errorf("current save game and campaign disagree")
-	}
-	if err := s.Second.validate(); err != nil {
-		return err
-	}
-	if s.Difficulty != nil && (s.Second.Current.Kind != 2 || *s.Difficulty < 0 || *s.Difficulty > mapload.DifficultyHard) {
-		return fmt.Errorf("invalid current city difficulty")
-	}
-	return nil
+// secondContinuations: a session holds the bank. A town save holds the bank
+// in a quiet town, its party with each member's city records and no mission
+// state; a mission save holds the bank in the header's mission with its
+// world, script state, bank policy and fog.
+var secondContinuations = continuationRow{bank: true,
+	town: []continuationCheck{
+		{refusal: "ROM2 city difficulty disagrees with its header", requires: []saveFact{factCityDifficulty}},
+		{refusal: "ROM2 save lacks its current town continuation",
+			requires: []saveFact{factTownBank, factParty},
+			refuses:  []saveFact{factWorld, factProgram, factPolicy, factFog, factMissionRecords}},
+		{refusal: "ROM2 town lacks complete current city party", requires: []saveFact{factCityParty}},
+	},
+	mission: []continuationCheck{{refusal: "ROM2 save lacks its current mission continuation",
+		requires: []saveFact{factSaveMission, factWorld, factMissionBank, factScriptState, factBankPolicy, factFog}}},
 }
 
-func (secondCampaignRules) validateAuthored(doc *sav.DocumentData, a *currentActionData) error {
-	if doc.Head.Mission == 0 {
-		if a.Session.Difficulty != nil {
-			native, err := campaignDifficulty(int64(*a.Session.Difficulty))
-			if err != nil || uint32(native) != doc.Head.Difficulty {
-				return fmt.Errorf("ROM2 city difficulty disagrees with its header")
-			}
-		}
-		if doc.World != nil || a.Session.Second == nil || a.Session.Second.validateTown() != nil || a.Program != nil || a.Policy != nil || a.Fog != nil || a.Pending != nil || len(a.PendingMessages) != 0 || len(a.Actions.Actors) != 0 || len(a.Held) != 0 || len(a.Bolts) != 0 || len(a.Heals) != 0 || len(a.Runs) != 0 || len(a.Options) != 0 || len(a.Animation) != 0 || len(a.DeathAges) != 0 || a.Manifest != nil || len(a.TerminalMotions) != 0 || len(a.VisualIdentities) != 0 || a.VisualNext != 0 || a.WorldMapReturn != nil || a.Session.MissionGold != nil || len(a.Party) == 0 || len(a.Roster) != 0 {
-			return fmt.Errorf("ROM2 save lacks its current town continuation")
-		}
-		for _, p := range a.Party {
-			if p.City == nil || p.Policy == nil || p.Base == nil {
-				return fmt.Errorf("ROM2 town lacks complete current city party")
-			}
-		}
-	} else if !secondSaveMission(int(doc.Head.Mission)) || doc.World == nil || a.Session.Second == nil || a.Session.Second.Current != (currentSecondLocation{1, int(doc.Head.Mission)}) || a.Session.Second.validate() != nil || a.Program == nil || !a.Program.Dialect.HoldsScriptState() || a.Policy == nil || a.Policy.ROM2 == nil || a.Fog == nil {
-		return fmt.Errorf("ROM2 save lacks its current mission continuation")
-	}
-	return nil
-}
+func (secondCampaignRules) continuations() *continuationRow { return &secondContinuations }
 
 func (secondCampaignRules) undecodedSave(err error) error {
 	return fmt.Errorf("ROM2 LOAD requires an authored current SAV: %w", err)

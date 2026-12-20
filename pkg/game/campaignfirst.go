@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"againrom/pkg/base"
-	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
@@ -29,25 +28,14 @@ func (firstCampaignRules) recordProfile() campaignRecordProfile {
 	return campaignRecordProfile{offerLabels: offerLabelsOfChapter}
 }
 
-func (r firstCampaignRules) validateSession(s *currentSessionData) error {
-	if r.ownsGame(s.Game) != nil {
-		return fmt.Errorf("invalid current save game")
-	}
-	if s.Second != nil {
-		return fmt.Errorf("current save game and campaign disagree")
-	}
-	if s.Difficulty != nil {
-		return fmt.Errorf("invalid current city difficulty")
-	}
-	return nil
-}
+// firstContinuations: a session holds no bank, and a save at a town or on a
+// mission holds none of the second game's continuations.
+var firstContinuations = continuationRow{town: firstForeign, mission: firstForeign}
 
-func (firstCampaignRules) validateAuthored(_ *sav.DocumentData, a *currentActionData) error {
-	if a != nil && (a.Session != nil && a.Session.Second != nil || a.Program != nil && a.Program.Dialect.HoldsScriptState() || a.Policy != nil && a.Policy.ROM2 != nil) {
-		return fmt.Errorf("ROM1 save contains ROM2 continuation")
-	}
-	return nil
-}
+var firstForeign = []continuationCheck{{refusal: "ROM1 save contains ROM2 continuation",
+	refuses: []saveFact{factBank, factScriptState, factBankPolicy}}}
+
+func (firstCampaignRules) continuations() *continuationRow { return &firstContinuations }
 
 func (firstCampaignRules) undecodedSave(error) error { return nil }
 

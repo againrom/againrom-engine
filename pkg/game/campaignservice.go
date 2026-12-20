@@ -34,10 +34,9 @@ type campaignService interface {
 	// carries: a record it states itself, that record's home word and the
 	// offer label source.
 	recordProfile() campaignRecordProfile
-	// validateSession checks the campaign part of a decoded session record.
-	validateSession(s *currentSessionData) error
-	// validateAuthored checks a save the engine wrote for this campaign.
-	validateAuthored(doc *sav.DocumentData, a *currentActionData) error
+	// continuations is what this campaign's session records and authored
+	// saves may and must hold (validateSessionRecord, validateAuthoredRecord).
+	continuations() *continuationRow
 	// undecodedSave is the refusal of a save whose engine document does not
 	// decode; nil admits it as an original save.
 	undecodedSave(err error) error
@@ -356,4 +355,137 @@ func (sharedCampaignRules) beforeAdvance(f *FrontEnd, n int, ms *Mission, action
 		}
 	}
 	return ""
+}
+
+// continuationRow is one campaign's row of what its saves hold beyond the
+// header: whether a session record holds the destinations bank, and the
+// checks an authored save passes at a town and on a mission, in order.
+type continuationRow struct {
+	bank          bool
+	town, mission []continuationCheck
+}
+
+// continuationCheck refuses a save with its refusal when a fact it requires
+// fails or a fact it refuses holds.
+type continuationCheck struct {
+	refusal           string
+	requires, refuses []saveFact
+}
+
+// saveFact is one fact about an authored save's document and action record.
+type saveFact uint8
+
+const (
+	factWorld          saveFact = iota // the document holds a world
+	factBank                           // the session holds the destinations bank
+	factTownBank                       // the bank stands in a quiet town
+	factMissionBank                    // the bank stands in the header's mission
+	factProgram                        // a script program of any dialect
+	factScriptState                    // a script program whose dialect holds script state
+	factPolicy                         // a policy record
+	factBankPolicy                     // a policy record holding the bank's policy
+	factFog                            // the mission fog
+	factMissionRecords                 // any record only a mission holds
+	factParty                          // a party
+	factCityParty                      // every party member holds its city, policy and base
+	factSaveMission                    // the header's mission is one a save may stand in
+	factCityDifficulty                 // a stated city difficulty is the header's
+)
+
+// holds answers fact f of doc and a; no action record holds no fact.
+func (f saveFact) holds(doc *sav.DocumentData, a *currentActionData) bool {
+	var s *currentSessionData
+	if a != nil {
+		s = a.Session
+	}
+	bank := s != nil && s.Second != nil
+	switch f {
+	case factWorld:
+		return doc.World != nil
+	case factBank:
+		return bank
+	case factTownBank:
+		return bank && s.Second.validateTown() == nil
+	case factMissionBank:
+		return bank && s.Second.Current == (currentSecondLocation{1, int(doc.Head.Mission)}) && s.Second.validate() == nil
+	case factProgram:
+		return a != nil && a.Program != nil
+	case factScriptState:
+		return a != nil && a.Program != nil && a.Program.Dialect.HoldsScriptState()
+	case factPolicy:
+		return a != nil && a.Policy != nil
+	case factBankPolicy:
+		return a != nil && a.Policy != nil && a.Policy.ROM2 != nil
+	case factFog:
+		return a != nil && a.Fog != nil
+	case factMissionRecords:
+		return a != nil && (a.Pending != nil || len(a.PendingMessages) != 0 || len(a.Actions.Actors) != 0 || len(a.Held) != 0 || len(a.Bolts) != 0 || len(a.Heals) != 0 || len(a.Runs) != 0 || len(a.Options) != 0 || len(a.Animation) != 0 || len(a.DeathAges) != 0 || a.Manifest != nil || len(a.TerminalMotions) != 0 || len(a.VisualIdentities) != 0 || a.VisualNext != 0 || a.WorldMapReturn != nil || s != nil && s.MissionGold != nil || len(a.Roster) != 0)
+	case factParty:
+		return a != nil && len(a.Party) != 0
+	case factCityParty:
+		if a == nil {
+			return false
+		}
+		for _, p := range a.Party {
+			if p.City == nil || p.Policy == nil || p.Base == nil {
+				return false
+			}
+		}
+		return true
+	case factSaveMission:
+		return secondSaveMission(int(doc.Head.Mission))
+	case factCityDifficulty:
+		if s == nil || s.Difficulty == nil {
+			return true
+		}
+		native, err := campaignDifficulty(int64(*s.Difficulty))
+		return err == nil && uint32(native) == doc.Head.Difficulty
+	}
+	return false
+}
+
+// validateSessionRecord checks the campaign part of a decoded session record
+// against its game's row: the game is the campaign's own, the record holds
+// the bank exactly when the row does, a held bank is valid, and only a bank
+// standing in a town states a city difficulty, within the difficulties.
+func validateSessionRecord(s *currentSessionData) error {
+	c := campaignOf(s.Game)
+	if c.ownsGame(s.Game) != nil {
+		return fmt.Errorf("invalid current save game")
+	}
+	if (s.Second != nil) != c.continuations().bank {
+		return fmt.Errorf("current save game and campaign disagree")
+	}
+	if s.Second != nil {
+		if err := s.Second.validate(); err != nil {
+			return err
+		}
+	}
+	if s.Difficulty != nil && (s.Second == nil || s.Second.Current.Kind != 2 || *s.Difficulty < 0 || *s.Difficulty > mapload.DifficultyHard) {
+		return fmt.Errorf("invalid current city difficulty")
+	}
+	return nil
+}
+
+// validateAuthoredRecord checks a save the engine wrote against row: the
+// town checks when the header names no mission, the mission checks
+// otherwise, each in order.
+func validateAuthoredRecord(row *continuationRow, doc *sav.DocumentData, a *currentActionData) error {
+	checks := row.mission
+	if doc.Head.Mission == 0 {
+		checks = row.town
+	}
+	for _, c := range checks {
+		for _, f := range c.requires {
+			if !f.holds(doc, a) {
+				return errors.New(c.refusal)
+			}
+		}
+		for _, f := range c.refuses {
+			if f.holds(doc, a) {
+				return errors.New(c.refusal)
+			}
+		}
+	}
+	return nil
 }

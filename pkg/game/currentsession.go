@@ -149,7 +149,7 @@ func validateCurrentSession(s *currentSessionData) error {
 	if s == nil {
 		return nil
 	}
-	if err := campaignOf(s.Game).validateSession(s); err != nil {
+	if err := validateSessionRecord(s); err != nil {
 		return err
 	}
 	if s.ShortcutLayout > 1 {
