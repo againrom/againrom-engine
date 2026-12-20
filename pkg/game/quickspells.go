@@ -92,37 +92,50 @@ func loadedShortcutLayout(campaign campaignService, numbering uint8) ui.Shortcut
 // without cells admits an empty array as no binding (DIV-4154).
 func fileQuickSpells(file *sav.File, campaign campaignService, numbering uint8) (ui.ShortcutSlots, error) {
 	value, present, err := file.StateLeaves().ReadLeaf("/SpellBook/Shortcuts")
-	if err != nil {
-		return ui.ShortcutSlots{}, err
+	var leaf quickSpellLeaf
+	if err == nil && present {
+		leaf = quickSpellLeaf{present: true, ints: value.Ints, shapeOK: !value.Dir && value.Type == reg.TypeIntArray}
 	}
-	if !present {
-		return ui.ShortcutSlots{}, nil
-	}
-	if value.Dir || value.Type != reg.TypeIntArray {
-		return ui.ShortcutSlots{}, fmt.Errorf("original quick spells: invalid source shape")
-	}
-	if len(value.Ints) == 0 && !campaign.shortcutLayout().HasCells() {
-		return ui.ShortcutSlots{}, nil
-	}
-	return quickSpellsFromOriginalIndices(value.Ints, loadedShortcutLayout(campaign, numbering))
+	return readQuickSpells(leaf, err, nil, !campaign.shortcutLayout().HasCells(), loadedShortcutLayout(campaign, numbering))
 }
 
 func quickSpellsFromState(state sav.DocumentStateData, layout ui.ShortcutLayout) (ui.ShortcutSlots, error) {
 	value, present, err := state.ReadLeaf("/SpellBook/Shortcuts")
+	var leaf quickSpellLeaf
+	if err == nil && present {
+		leaf = quickSpellLeaf{present: true, shapeOK: value.Kind == 6 && len(value.Bytes) == 16}
+		for i := 0; leaf.shapeOK && i < 4; i++ {
+			leaf.ints = append(leaf.ints, int32(binary.LittleEndian.Uint32(value.Bytes[4*i:])))
+		}
+	}
+	return readQuickSpells(leaf, err, fmt.Errorf("original city quick spells: missing source record"), false, layout)
+}
+
+// quickSpellLeaf is the shortcut leaf as a store kept it, in the spell
+// indices of the original: whether the record is there and whether it has the
+// stored shape of a spell index array.
+type quickSpellLeaf struct {
+	present, shapeOK bool
+	ints             []int32
+}
+
+// readQuickSpells is the one reader of the shortcut leaf. A missing record
+// gives empty slots, or the error missing when that is set; an empty array
+// is no binding when emptyIsNone.
+func readQuickSpells(leaf quickSpellLeaf, err, missing error, emptyIsNone bool, layout ui.ShortcutLayout) (ui.ShortcutSlots, error) {
 	if err != nil {
 		return ui.ShortcutSlots{}, err
 	}
-	if !present {
-		return ui.ShortcutSlots{}, fmt.Errorf("original city quick spells: missing source record")
+	if !leaf.present {
+		return ui.ShortcutSlots{}, missing
 	}
-	if value.Kind != 6 || len(value.Bytes) != 16 {
+	if !leaf.shapeOK {
 		return ui.ShortcutSlots{}, fmt.Errorf("original quick spells: invalid source shape")
 	}
-	indices := make([]int32, 4)
-	for i := range indices {
-		indices[i] = int32(binary.LittleEndian.Uint32(value.Bytes[4*i:]))
+	if len(leaf.ints) == 0 && emptyIsNone {
+		return ui.ShortcutSlots{}, nil
 	}
-	return quickSpellsFromOriginalIndices(indices, layout)
+	return quickSpellsFromOriginalIndices(leaf.ints, layout)
 }
 
 func writeQuickSpellLeaf(doc *sav.DocumentData, shortcuts sav.CityShortcuts) {

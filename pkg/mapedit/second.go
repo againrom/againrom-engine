@@ -99,7 +99,7 @@ func init() {
 	// reads as kind 0x21, a building of a by b cells from its record's cell
 	// (R2-ENGINE-1288, R2-ENGINE-2137); the stamp is the first game's
 	// (DIV-5746).
-	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind][]stockRule{KindStructure: {shopStockRule, innOfferRule}}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
+	formatRows[alm.SecondFormat] = formatRow{own: own, anchor: (*Editor).secondAnchor, headerFromMeta: true, ops: scriptprofile.OpsSecond, stocks: map[Kind][]stockRule{KindStructure: {shopStockRule, innOfferRule}}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},

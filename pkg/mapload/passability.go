@@ -236,6 +236,28 @@ func (a arms) block() byte {
 	return c
 }
 
+// Static values of the original's terrain plane: a blocked cell, a cell with
+// scenery, a border cell.
+const (
+	staticBlocked byte = 1
+	staticScenery byte = 5
+	staticBorder  byte = 0x1f
+)
+
+// static is the original terrain plane's byte for these arms: the border
+// over scenery over any other blocking arm.
+func (a arms) static() byte {
+	switch {
+	case a.border:
+		return staticBorder
+	case a.scenery:
+		return staticScenery
+	case a.impassable || a.water || a.mountain:
+		return staticBlocked
+	}
+	return 0
+}
+
 // cellArms is THE classifier, and the only one: both exported entry points below
 // walk their cells through this function, so the census counts the rule the
 // plane is built from rather than a second reading of it written from the first.

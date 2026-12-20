@@ -42,46 +42,19 @@ func OriginalTerrainPlanesWith(m *alm.Map, costs [11]byte, groups *mod.TerrainDa
 			if !modGroup && index&0x300 != 0x200 && index&15 < 14 && (index>>6)&15 >= 13 {
 				return nil, fmt.Errorf("original terrain cell %04x uses an uninitialized terrain pair", cell)
 			}
-			class, cost := classifyCosts(word, costs, groups)
+			_, cost := classifyCosts(word, costs, groups)
 			p.Cost[cell], p.Height[cell] = cost, m.Altitudes[i]
-			if alm.Impassable(word) || class == classMountain {
-				p.Static[cell] = 1
-			}
-			if rawWater(word, groups) {
-				p.Static[cell] = 1
-			}
-			if m.Overlay[i] != 0 {
-				p.Static[cell] = 5
-			}
+			p.Static[cell] = cellArms(word, m.Overlay[i], x, y, m.Width, m.Height, groups).static()
 		}
 	}
-	stamp := func(row, col int) { p.Static[row*256+col] = 0x1f }
-	if m.Width == m.Height {
-		for i := 0; i < m.Width; i++ {
-			for j := 0; j < 8; j++ {
-				stamp(i, j)
-				stamp(i, m.Width-1-j)
-				stamp(j, i)
-				stamp(m.Width-1-j, i)
-			}
-		}
-	} else {
-		for i := 0; i < 256; i++ {
-			for j := 0; j < 8; j++ {
-				stamp(i, j)
-				stamp(i, 255-j)
-				stamp(j, i)
-				stamp(255-j, i)
-			}
-		}
-		for y := 0; y < m.Height; y++ {
-			for j := 0; j < 8; j++ {
-				stamp(y, m.Width-1-j)
-			}
-		}
-		for x := 0; x < m.Width; x++ {
-			for j := 0; j < 8; j++ {
-				stamp(m.Height-1-j, x)
+	if m.Width != m.Height {
+		// A non-square map's border also covers the frame of the whole
+		// 256-cell stride, past the map's own extent.
+		for row := 0; row < 256; row++ {
+			for col := 0; col < 256; col++ {
+				if row < borderDepth || row >= 256-borderDepth || col < borderDepth || col >= 256-borderDepth {
+					p.Static[row*256+col] = staticBorder
+				}
 			}
 		}
 	}

@@ -108,14 +108,21 @@ func (e *Editor) NewTrigger(t alm.ScriptTrigger) ([]byte, error) {
 // slot of trigger record like holds stands unchecked; like nil checks every
 // word.
 func (e *Editor) newTrigger(t alm.ScriptTrigger, like []byte) ([]byte, error) {
-	if e.Extended() {
-		return alm.EncodeScriptRecordTrigger(e.Count(KindTrigger), t, e.TextField(alm.ScriptLabelText))
-	}
 	var kept func(f Field, v uint32) bool
 	if like != nil {
 		kept = heldIn(like)
 	}
-	return newScriptTrigger(e.Profile(), e.TextField(alm.ScriptLabelText), t, kept)
+	return e.triggerBytes(e.Extended(), e.Count(KindTrigger), e.Profile(), t, kept)
+}
+
+// triggerBytes is the one writer of a trigger: t as trigger i of the record
+// form when extended, else as the 184-byte record under p with kept words
+// unchecked.
+func (e *Editor) triggerBytes(extended bool, i int, p scriptprofile.Profile, t alm.ScriptTrigger, kept func(f Field, v uint32) bool) ([]byte, error) {
+	if extended {
+		return alm.EncodeScriptRecordTrigger(i, t, e.TextField(alm.ScriptLabelText))
+	}
+	return newScriptTrigger(p, e.TextField(alm.ScriptLabelText), t, kept)
 }
 
 // setRecordTrigger writes t over record trigger i, whose bytes are rec,
@@ -126,7 +133,7 @@ func (e *Editor) setRecordTrigger(i int, rec []byte, t alm.ScriptTrigger) error 
 		return err
 	}
 	t.Name = old.Name
-	next, err := alm.EncodeScriptRecordTrigger(i, t, e.TextField(alm.ScriptLabelText))
+	next, err := e.triggerBytes(true, i, e.Profile(), t, nil)
 	if err != nil || bytes.Equal(next, rec) {
 		return err
 	}
@@ -389,7 +396,7 @@ func (e *Editor) FoldScript() error {
 	}
 	var recs []byte
 	for _, t := range r.Triggers {
-		b, err := newScriptTrigger(first, e.TextField(alm.ScriptLabelText), t, nil)
+		b, err := e.triggerBytes(false, 0, first, t, nil)
 		if err != nil {
 			return err
 		}

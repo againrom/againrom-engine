@@ -1635,3 +1635,4 @@ pkg/game.TestModPairOwnDollLayerReplacesTheBorrowedOne
 pkg/game.TestReleaseModMaterialPairStatesItsOwnNumbers
 pkg/game.TestReleaseShroudCoversFoldedTerrain
 pkg/game.TestItemsPageCardSetsAndClearsOneFiguresDollLayer
+pkg/mapload.TestOriginalTerrainPlaneMatchesCellArms

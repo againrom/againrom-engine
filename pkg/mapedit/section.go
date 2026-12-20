@@ -119,6 +119,13 @@ type formatRow struct {
 	// tiles is the tile classifier the random fill draws look-alikes by; nil:
 	// the first game's corner table.
 	tiles *tileClassifier
+	// anchor is the record a new record of a type is written after; nil: the
+	// one the section names (insertAfter), else the meta record.
+	anchor func(e *Editor, f frame, tid uint32) span
+	// headerFromMeta: a new record takes the tag and the word at +0x10 of the
+	// meta record, which the format's records share; else it has the first
+	// game's own header.
+	headerFromMeta bool
 }
 
 // againromTypes are the Againrom record type ids locate frames in every
@@ -402,9 +409,13 @@ func (e *Editor) tallyParts(w walk, delta int) []part {
 
 func (e *Editor) insertSectionParts(w walk, record []byte, count int) edit {
 	meta := w.frame.required(alm.TypeMeta)
+	row := formatRows[w.frame.format]
 	anchor := meta
 	if w.frame.carries(w.sec.insertAfter) {
 		anchor = w.frame.required(w.sec.insertAfter)
+	}
+	if row.anchor != nil {
+		anchor = row.anchor(e, w.frame, w.sec.typeID)
 	}
 	framed := make([]byte, alm.RecordHeaderSize+len(record))
 	binary.LittleEndian.PutUint32(framed, 7)
@@ -412,9 +423,7 @@ func (e *Editor) insertSectionParts(w walk, record []byte, count int) edit {
 	binary.LittleEndian.PutUint32(framed[alm.RecordPayloadSize:], uint32(len(record)))
 	binary.LittleEndian.PutUint32(framed[alm.RecordTypeID:], w.sec.typeID)
 	copy(framed[alm.RecordHeaderSize:], record)
-	if w.frame.format == alm.SecondFormat {
-		// The second game's records share one tag and one word at +0x10.
-		anchor = e.secondAnchor(w.frame, w.sec.typeID)
+	if row.headerFromMeta {
 		copy(framed[alm.RecordTag:alm.RecordTag+4], e.data[meta.headerOff+alm.RecordTag:])
 		copy(framed[alm.RecordWord10:alm.RecordWord10+4], e.data[meta.headerOff+alm.RecordWord10:])
 	}
