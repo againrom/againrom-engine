@@ -311,18 +311,37 @@ func (x *MapInspector) modGlobalData(d *editorModDocument) ([]mod.Global, error)
 	return held.Globals.Globals, err
 }
 
-// modGlobalList is the globals the open mod declares in the draft of w.
+// modGlobalList is the globals the open mod declares in the draft of w
+// (nil: the mod's own files).
 func (x *MapInspector) modGlobalList(w *editorWorkspaceState) []mod.Global {
 	if x.mod == nil {
 		return nil
 	}
-	var d *editorModDocument
-	if w != nil {
-		d = w.Project
+	declared, _ := x.declaredGlobals(x.mod.id, w, true)
+	return declared.Globals
+}
+
+// declaredGlobals is the one read of the script globals the mod id declares,
+// for the editor's pages, script choices and map check: of the open mod,
+// those of the draft of w, or of its own files when own is set and w is nil,
+// read by its held row (none when that read fails); of another mod, or the
+// open one otherwise, the loaded table's. ok is false when neither holds it.
+func (x *MapInspector) declaredGlobals(id string, w *editorWorkspaceState, own bool) (declared mod.GlobalData, ok bool) {
+	if x == nil || id == "" {
+		return mod.GlobalData{}, false
 	}
-	list, err := x.modGlobalData(d)
-	if err != nil {
-		return nil
+	if x.mod != nil && x.mod.id == id && (w != nil || own) {
+		var d *editorModDocument
+		if w != nil {
+			d = w.Project
+		}
+		if list, err := x.modGlobalData(d); err == nil {
+			declared.Globals = list
+		}
+		return declared, true
 	}
-	return list
+	if x.table == nil || !slices.ContainsFunc(x.table.Mods.Set.Mods, func(e mod.SetEntry) bool { return e.ID == id }) {
+		return mod.GlobalData{}, false
+	}
+	return x.table.Mods.Globals, true
 }

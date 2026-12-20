@@ -80,6 +80,14 @@ func (m *editorMod) document() (*editorModDocument, error) {
 	// The project holds the files of each held kind whole: the folder files
 	// among them, the item sprites and the install files with the terrain
 	// strips, stay with their bytes, so an undo past a save restores them.
+	// Each named file is held through its kind's open hook once every file
+	// is read: the speakers file is checked and holds its pictures.
+	type heldName struct {
+		kind mod.DataKind
+		rel  string
+		src  []byte
+	}
+	var names []heldName
 	for _, k := range mod.DraftKinds() {
 		if !k.Draft.Held {
 			continue
@@ -89,9 +97,7 @@ func (m *editorMod) document() (*editorModDocument, error) {
 			if err != nil {
 				return nil, err
 			}
-			if src != nil {
-				d.Files[rel] = src
-			}
+			names = append(names, heldName{kind: k, rel: rel, src: src})
 		}
 		for _, rel := range m.files {
 			if k.DraftFolderFile(rel) {
@@ -105,18 +111,10 @@ func (m *editorMod) document() (*editorModDocument, error) {
 			}
 		}
 	}
-	src, err = m.speakersFile()
-	if err != nil {
-		return nil, err
-	}
-	records, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, src, nil)
-	if err != nil {
-		return nil, err
-	}
-	d.Files[mod.SpeakersFile] = bytes.Clone(src)
-	for _, r := range records.Speakers {
-		if r.Picture != "" {
-			d.Files[r.Picture] = bytes.Clone(r.PictureBytes)
+	hold := func(rel string, b []byte) { d.Files[rel] = b }
+	for _, n := range names {
+		if err := n.kind.OpenHeld(m.id, m.dir, n.rel, n.src, hold); err != nil {
+			return nil, err
 		}
 	}
 	return d, nil

@@ -114,6 +114,20 @@ func (k DataKind) DraftFolderFile(rel string) bool {
 	return !slices.Contains(k.DraftNames(), rel) && k.DraftFile(rel) && k.takes(rel)
 }
 
+// OpenHeld puts through hold what the editor's project holds of the named
+// file rel of a held kind when it opens the mod id at dir, src being the
+// file's bytes (nil: the mod holds none): the kind's open hook, else src
+// when the mod holds it.
+func (k DataKind) OpenHeld(id, dir, rel string, src []byte, hold func(rel string, b []byte)) error {
+	if k.openHeld != nil {
+		return k.openHeld(id, dir, rel, src, hold)
+	}
+	if src != nil {
+		hold(rel, src)
+	}
+	return nil
+}
+
 // HeldDraft reports whether name is a file of a kind the project holds
 // whole (Drafting.Held).
 func HeldDraft(name string) bool {

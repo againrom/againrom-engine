@@ -145,6 +145,9 @@ type DataKind struct {
 	// readHeld reads one file of a kind the editor writes and the game
 	// reads no other way into d's records; nil when read does.
 	readHeld func(rel string, src []byte, d *Data) error
+	// openHeld is what the editor's project holds of one named file of a
+	// held kind at the mod's open, checked; nil holds the file's bytes.
+	openHeld func(id, dir, rel string, src []byte, hold func(rel string, b []byte)) error
 	// text marks a kind whose records cite text keys of the strings files.
 	text bool
 	// summary is the check's line on the kind's records; "" when none.
@@ -412,7 +415,7 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: the install's records stand below the band of numbers a mod's record takes",
 		Shared: mergedShared + "; `off` switches a record off",
-		read:   readSpeakers, write: writeSpeakers,
+		read:   readSpeakers, write: writeSpeakers, openHeld: openHeldSpeakers,
 		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftSpeakers,
 		summary: func(d Data) string {
 			if d.Speakers.Empty() {

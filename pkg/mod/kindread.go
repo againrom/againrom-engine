@@ -91,6 +91,23 @@ func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]b
 	return speakers, nil
 }
 
+// openHeldSpeakers holds the speakers file src of the mod id at dir, nil
+// when the mod holds none, and each record's picture, refusing a record or
+// picture the run would refuse.
+func openHeldSpeakers(id, dir, rel string, src []byte, hold func(rel string, b []byte)) error {
+	records, err := ReadSpeakers(id, dir, rel, src, nil)
+	if err != nil {
+		return err
+	}
+	hold(rel, bytes.Clone(src))
+	for _, r := range records.Speakers {
+		if r.Picture != "" {
+			hold(r.Picture, bytes.Clone(r.PictureBytes))
+		}
+	}
+	return nil
+}
+
 func readStructures(r DataReader, d *Data, rel string, src []byte) error {
 	list, err := ReadStructures(r.Mod, r.Dir, rel, src, r.Draft)
 	if err != nil {
