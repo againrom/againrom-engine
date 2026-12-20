@@ -50,6 +50,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In the second game, an Inn escort changes owner on every Inn step while it stays at the destination Inn, and Inn training can leave a skill below zero at its negative value, as in the original.
 - [ROM2] The second game's random rolls and draws now use the original's range arithmetic, and starting the second game with the original random generator option runs its mission on the original stream; before, the option fell back to the seeded mode.
 - [ROM1] A building lit by a spell now takes the light of the cell it stands on, as units do; before, its own picture stayed unlit.
+- [ROM1] Saving again after loading a save that holds fallen heroes or allies now keeps their recorded carried-weight value, as the first save did; before, the second save wrote zero for them.
 
 ### For map makers and modders
 - [BASE] The map editor's MCP server can now switch the view layers on and off, recall a unit group by its number and frame it, and open a map from the Map window's catalogue.

@@ -37,6 +37,10 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 		entities[e.ID] = e
 	}
 	modifierEffects := currentModifierEffectDeltas(world)
+	originalDead := make(map[sim.EntityID]bool)
+	for _, d := range world.OriginalDeadActors() {
+		originalDead[d.ID] = true
+	}
 	type update struct {
 		index  uint16
 		record sav.DocumentRecordData
@@ -72,6 +76,14 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 		next, err := savedActorValueRecord(record, e, len(fresh) != 0 && fresh[0])
 		if err != nil {
 			return fmt.Errorf("saved SAV actor %d: %w", e.ID, err)
+		}
+		if originalDead[e.ID] {
+			// Keep the loaded U90 (DIV-4144).
+			if value, err := savedStructureValue(&record, "U90"); err == nil {
+				if err := savedActorSetValue(&next, "U90", value); err != nil {
+					return fmt.Errorf("saved SAV actor %d: %w", e.ID, err)
+				}
+			}
 		}
 		if e.ActorLoad.Source.Class == 0 && next.Class == "Human" {
 			if e.NativeTraining.Present {

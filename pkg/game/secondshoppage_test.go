@@ -335,17 +335,13 @@ func TestSecondShopPlaqueAnchorsCheckTheCaptionPositions(t *testing.T) {
 }
 
 // TestSecondShopPlaqueAnchorsOnTheInstall draws towns 2 and 3's shop pages
-// from the Russian second-game install beside the checkout, or the root
-// AGAINROM_ASSETS names, and checks the command plaques at the anchors of
-// R2-ENGINE-2672 and R2-ENGINE-4640 for values of both widths, and a
-// pressed plaque one pixel lower.
+// from the root AGAINROM_ASSETS names and skips without it, and checks the
+// command plaques at the anchors of R2-ENGINE-2672 and R2-ENGINE-4640 for
+// values of both widths, and a pressed plaque one pixel lower.
 func TestSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
 	root := os.Getenv("AGAINROM_ASSETS")
 	if root == "" {
-		root = seatPath("gameversions/rom2-ru")
-	}
-	if root == "" {
-		t.Skip("no AGAINROM_ASSETS or gameversions/rom2-ru install beside the checkout")
+		t.Skip("no AGAINROM_ASSETS: the second game's shop pages need a lawful install")
 	}
 	t.Setenv("AGAINROM_ASSETS", root)
 	wantLabels := [4]image.Point{{554, 34}, {553, 84}, {553, 133}, {554, 179}}
