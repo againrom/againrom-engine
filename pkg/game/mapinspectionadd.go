@@ -195,7 +195,7 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		return nil, err
 	}
 	if !k.complete(r) {
-		return nil, fmt.Errorf("the new %s lacks a value", strings.ToLower(r.Kind.String()))
+		return nil, wordErr("editor.err.newvalue", strings.ToLower(r.Kind.String()))
 	}
 	for _, key := range k.checked {
 		if err := s.checkNewValue(r, key); err != nil {

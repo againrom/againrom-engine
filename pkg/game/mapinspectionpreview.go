@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"image"
 
 	"againrom/pkg/mapedit"
@@ -33,7 +32,7 @@ func (s *mapInspectionEdits) PreviewPlacement(r ui.InspectionNewRecord) (_ *ui.I
 			return nil, err
 		}
 		if !k.complete(r) {
-			return nil, fmt.Errorf("incomplete placement")
+			return nil, wordErr("editor.err.placementincomplete")
 		}
 		if m, _, err = s.trialAdd(k, r); m == nil {
 			return nil, err

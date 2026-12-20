@@ -333,7 +333,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 		if x.mod != nil {
 			x.mod.selected = previous
 		}
-		return nil, fmt.Errorf("mapedit: %s does not open for editing", source)
+		return nil, x.inLanguage(wordErr("editor.err.noedit", source))
 	}
 	w.Project.Selected, w.Project.Loose = index-1, loose
 	w.Package = modPackageSpec(entry, s.workspace.Package)

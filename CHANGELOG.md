@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 - [BASE] Mod file refusals in bodies, characters, companions, dialogue, documents, dolls, globals and the other files up to l now read in the game language too.
+- [BASE] Map editor refusals that still read in English now read in the game language.
 - [BASE] Mod file refusals in objects, structures, speakers, screens, terrain, spells, towns and missions now read in the game language: Russian in the Russian game.
 
 - [BASE] A campaign or replacing mission's `AutoGetMission` now takes a list of variants by the starting hero's `class` and `sex`, so the win of one mission can open mission 13 for a fighter and mission 14 for a mage with no town between; the mod window's mission form edits the list one row a variant.

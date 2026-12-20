@@ -52,12 +52,11 @@ func editorHostWordFiles(t *testing.T) []string {
 // offered and so cannot send wrongly, a state the host built itself, or an
 // install fault a log line reports. Each is named by its file and its text.
 var editorHostEnglishErrors = map[string][]string{
-	"mapinspectionadd.go":          {"the editor adds no %s record", "the new %s lacks a value"},
+	"mapinspectionadd.go":          {"the editor adds no %s record"},
 	"mapinspectionbrush.go":        {"no brush plane %d"},
 	"mapinspectionedit.go":         {"a %s record cannot be edited", "edit steps are out of order", "no new node for the field %q", "no %s field %q"},
 	"mapinspectioninventory.go":    {"unknown item recipe field"},
 	"mapinspectionitemrecipe.go":   {"unknown item recipe field"},
-	"mapinspectionpreview.go":      {"incomplete placement"},
 	"mapinspectionscript.go":       {"no script arm %d", "no structure %d"},
 	"mapinspectionscriptauthor.go": {"no script kind %q", "a trigger is not copied here"},
 	"mapinspectionscriptform.go":   {"no new node for the field %q"},
@@ -65,7 +64,6 @@ var editorHostEnglishErrors = map[string][]string{
 	"mapinspectionunitsettings.go": {"unit %d has no actor"},
 	"mapinspectionworkspace.go":    {"unknown workspace %q", "unknown map metadata %q"},
 	"mapeditorhandout.go":          {"no town or hand-out %q"},
-	"mapeditorpackage.go":          {"mapedit: %s does not open for editing"},
 	"mapunitnames.go":              {"unit %d has no unit id", "a unit's name is not set here"},
 	"modspeakers.go":               {"the install has no speaker records for the mods to add to"},
 }
