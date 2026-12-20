@@ -102,30 +102,35 @@ const (
 	objectivesInBank
 )
 
-// objectiveStores answer objective n's state slot, nil outside the store.
-var objectiveStores = [...]func(w *World, n int64) *int32{
-	objectivesOwn: func(w *World, n int64) *int32 {
-		if n < 0 || n >= ObjectiveSlots {
-			return nil
-		}
-		return &w.objectives[n]
-	},
-	// Bank slot 752 + n (R2-ENGINE-046).
-	objectivesInBank: func(w *World, n int64) *int32 {
-		index := int64(ObjectiveSlotBase) + n
-		if index < 0 || index >= int64(len(ScenarioBank{})) {
-			return nil
-		}
-		if _, ok := w.ROM2ScenarioValue(int32(index)); !ok {
-			return nil
-		}
-		return &w.rom2.Scenario[index]
-	},
+// objectiveStoreRow is a store's slot row: objective n's state is slot
+// base + n of the row's slots, nil when the World holds none.
+type objectiveStoreRow struct {
+	base  int64
+	slots func(w *World) []int32
 }
 
-// objectiveSlot is objective n's state slot in the game's store.
+// objectiveStores are the slot rows of every store.
+var objectiveStores = [...]objectiveStoreRow{
+	objectivesOwn: {slots: func(w *World) []int32 { return w.objectives[:] }},
+	// Bank slot 752 + n (R2-ENGINE-046); no slots while the World holds no
+	// bank.
+	objectivesInBank: {base: ObjectiveSlotBase, slots: func(w *World) []int32 {
+		if _, ok := w.ROM2ScenarioValue(0); !ok {
+			return nil
+		}
+		return w.rom2.Scenario[:]
+	}},
+}
+
+// objectiveSlot is objective n's state slot in the game's store, nil outside
+// it.
 func (w *World) objectiveSlot(n int64) *int32 {
-	return objectiveStores[w.game.objectives](w, n)
+	row := objectiveStores[w.game.objectives]
+	slots := row.slots(w)
+	if index := row.base + n; index >= 0 && index < int64(len(slots)) {
+		return &slots[index]
+	}
+	return nil
 }
 
 // writeObjective is instant 36 on w's objective n.

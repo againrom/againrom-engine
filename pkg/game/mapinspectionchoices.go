@@ -415,13 +415,45 @@ type choiceCatalog struct {
 }
 
 type editorChoiceCatalogs struct {
-	unitDefinitions   []unitDefinitionRow
-	structureKinds    choiceCatalog
-	hasStructureTable func(x *MapInspector) bool
-	structureEntry    func(x *MapInspector, kind uint32) structureEntry
-	// structureKindMin is the least kind the format accepts; the second
-	// game's only bound is the table lookup.
-	structureKindMin int64
+	unitDefinitions []unitDefinitionRow
+	structures      structureTableRow
+}
+
+// structureTableRow is where a game names its structure kinds: whether the
+// table is loaded and the entry of a kind's low byte. structureKindCatalog
+// builds every game's kind catalog from it.
+type structureTableRow struct {
+	present func(x *MapInspector) bool
+	entry   func(x *MapInspector, kind uint32) structureEntry
+	// kindMin is the least kind the format accepts; the second game's only
+	// bound is the table lookup.
+	kindMin int64
+	// extended offers a placed kind above one byte as it stands, named by the
+	// entry of its low byte.
+	extended bool
+}
+
+// structureKindCatalog is the kind catalog over a game's structure table:
+// every one-byte kind whose entry is present, and an extended kind placed on
+// the asked structure when the row admits them.
+func structureKindCatalog(t structureTableRow) choiceCatalog {
+	cat := choiceCatalog{
+		cache: "kind",
+		dedup: true,
+		rows: func(x *MapInspector, emit func(int64, string)) {
+			for kind := 1; kind <= math.MaxUint8; kind++ {
+				if e := t.entry(x, uint32(kind)); e.present {
+					emit(int64(kind), e.name)
+				}
+			}
+		},
+	}
+	if t.extended {
+		cat.currentRow = func(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool) {
+			return extendedKindChoice(t, s, a)
+		}
+	}
+	return cat
 }
 
 func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Collection, serverID func([]int32) (int32, bool), skipUnnamed, encode bool) choiceCatalog {
@@ -457,28 +489,16 @@ var (
 
 var firstChoiceCatalogs = editorChoiceCatalogs{
 	unitDefinitions: []unitDefinitionRow{{catalog: firstDefinitionCatalog}},
-	structureKinds: choiceCatalog{
-		cache: "kind",
-		dedup: true,
-		rows: func(x *MapInspector, emit func(int64, string)) {
-			if x.structures == nil {
-				return
+	structures: structureTableRow{
+		present: func(x *MapInspector) bool { return x.structures != nil },
+		entry: func(x *MapInspector, kind uint32) structureEntry {
+			id := int(byte(kind))
+			if x.structures != nil && id > 0 && x.structures.Classes[id] != nil {
+				return structureEntry{id, x.structures.Classes[id].Name, true}
 			}
-			for id, c := range x.structures.Classes {
-				if id > 0 && id <= math.MaxUint8 && c != nil {
-					emit(int64(id), c.Name)
-				}
-			}
+			return structureEntry{}
 		},
-	},
-	structureKindMin:  1,
-	hasStructureTable: func(x *MapInspector) bool { return x.structures != nil },
-	structureEntry: func(x *MapInspector, kind uint32) structureEntry {
-		id := int(byte(kind))
-		if x.structures != nil && id > 0 && x.structures.Classes[id] != nil {
-			return structureEntry{id, x.structures.Classes[id].Name, true}
-		}
-		return structureEntry{}
+		kindMin: 1,
 	},
 }
 
@@ -487,23 +507,14 @@ var secondChoiceCatalogs = editorChoiceCatalogs{
 		{flags: alm.SecondUnitFlagHuman, catalog: secondHumanDefCatalog},
 		{catalog: secondUnitDefCatalog},
 	},
-	structureKinds: choiceCatalog{
-		cache: "kind",
-		dedup: true,
-		rows: func(x *MapInspector, emit func(int64, string)) {
-			for row := 1; x.table != nil && x.table.Buildings != nil && row < x.table.Buildings.Len(); row++ {
-				if _, name, ok := mapload.BuildingName(x.table, uint32(row)); ok && row <= math.MaxUint8 {
-					emit(int64(row), name)
-				}
-			}
+	structures: structureTableRow{
+		present: func(x *MapInspector) bool { return x.table != nil },
+		entry: func(x *MapInspector, kind uint32) structureEntry {
+			row, name, ok := mapload.BuildingName(x.table, kind)
+			return structureEntry{row, name, ok}
 		},
-		currentRow: extendedBuildingChoice,
-	},
-	structureKindMin:  math.MinInt64,
-	hasStructureTable: func(x *MapInspector) bool { return x.table != nil },
-	structureEntry: func(x *MapInspector, kind uint32) structureEntry {
-		row, name, ok := mapload.BuildingName(x.table, kind)
-		return structureEntry{row, name, ok}
+		kindMin:  math.MinInt64,
+		extended: true,
 	},
 }
 
@@ -531,7 +542,9 @@ func unitDefinitionCatalog(rows []unitDefinitionRow, s *mapInspectionEdits, a fi
 	return choiceCatalog{}, false
 }
 
-func extendedBuildingChoice(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool) {
+// extendedKindChoice is the asked structure's placed kind when it stands
+// above one byte and t names the entry of its low byte.
+func extendedKindChoice(t structureTableRow, s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool) {
 	if a.index < 0 {
 		return ui.InspectionChoice{}, false
 	}
@@ -543,8 +556,8 @@ func extendedBuildingChoice(s *mapInspectionEdits, a fieldChoiceAsk) (ui.Inspect
 	if raw == uint32(uint8(raw)) {
 		return ui.InspectionChoice{}, false
 	}
-	if row, name, ok := mapload.BuildingName(s.inspector.table, raw); ok {
-		return s.inspector.textChoice(int64(raw), fmt.Sprintf("%d: %s", row, name)), true
+	if e := t.entry(s.inspector, raw); e.present {
+		return s.inspector.textChoice(int64(raw), fmt.Sprintf("%d: %s", e.row, e.name)), true
 	}
 	return ui.InspectionChoice{}, false
 }
@@ -617,13 +630,13 @@ func unitDefinitionChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspect
 }
 
 func structureKindChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
-	return s.choiceList(s.inspector.choiceCatalogs().structureKinds, a)
+	return s.choiceList(structureKindCatalog(s.inspector.choiceCatalogs().structures), a)
 }
 
 // recordCatalog is the choice list of the record catalog named category: a row
 // of recordCatalogRows or the game's structure kind row.
 func (x *MapInspector) recordCatalog(category string) []ui.InspectionChoice {
-	cats := append([]choiceCatalog{x.choiceCatalogs().structureKinds}, recordCatalogRows...)
+	cats := append([]choiceCatalog{structureKindCatalog(x.choiceCatalogs().structures)}, recordCatalogRows...)
 	i := slices.IndexFunc(cats, func(c choiceCatalog) bool { return c.cache == category })
 	if i < 0 {
 		return nil

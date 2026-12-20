@@ -40,6 +40,8 @@ type winState struct {
 	members []*mapload.PartyMember
 	fallen  []string
 	next    mod.Mission
+	// install is the town install the carry read, before it carried.
+	install townInstall
 }
 
 // winWrite is one write of a row; a non-empty answer is the refusal.
@@ -52,10 +54,13 @@ type winExit struct {
 	place func(f *FrontEnd, in winInput, s *winState) (next int, line string)
 }
 
-// winRow is one case of what follows a win; a nil guard always holds.
+// winRow is one case of what follows a win; a nil guard always holds. Every
+// row carries the party and purse home: record runs before the carry, settle
+// after it.
 type winRow struct {
 	guard  func(id missionIdentity) bool
-	writes []winWrite
+	record []winWrite
+	settle []winWrite
 	exits  []winExit
 }
 
@@ -77,14 +82,14 @@ type winRowSet struct {
 func winRowSets() []winRowSet {
 	return []winRowSet{
 		{guard: bankWin,
-			rows:  []winRow{{writes: []winWrite{bankFinish, carryWin, bankComplete}, exits: []winExit{{place: bankPlace}}}},
+			rows:  []winRow{{record: []winWrite{bankFinish}, settle: []winWrite{bankComplete}, exits: []winExit{{place: bankPlace}}}},
 			route: bankRoute, home: bankHome, travel: directTravel},
 		{
 			rows: []winRow{
 				{guard: func(id missionIdentity) bool { return id.guest && id.record.assigned() },
-					writes: []winWrite{carryWin, guestJoiner}, exits: []winExit{{place: guestHome}}},
+					settle: []winWrite{guestJoiner}, exits: []winExit{{place: guestHome}}},
 				{guard: func(id missionIdentity) bool { return id.guest },
-					writes: []winWrite{carryWin, guestJoiner},
+					settle: []winWrite{guestJoiner},
 					exits:  []winExit{{gate: guestFollows, place: guestNext}, {place: guestHome}}},
 				{exits: []winExit{{place: chapterPlace}}},
 			},
@@ -137,7 +142,8 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	return next, line
 }
 
-// finishWinRows runs the first row of the win's row set whose guard holds.
+// finishWinRows runs the first row of the win's row set whose guard holds:
+// its record writes, the carry, its settle writes, then its first open exit.
 func (f *FrontEnd) finishWinRows(in winInput) (int, string) {
 	set := f.winRows(in.seam)
 	id := f.missionIdentity(in.n)
@@ -146,7 +152,8 @@ func (f *FrontEnd) finishWinRows(in winInput) (int, string) {
 			continue
 		}
 		s := &winState{id: id}
-		for _, write := range row.writes {
+		writes := append(append(slices.Clip(row.record), carryWin), row.settle...)
+		for _, write := range writes {
 			if refused := write(f, in, s); refused != "" {
 				return -1, refused
 			}
@@ -162,9 +169,10 @@ func (f *FrontEnd) finishWinRows(in winInput) (int, string) {
 }
 
 // carryWin carries the party and purse home through the carry every won
-// mission uses.
-func carryWin(f *FrontEnd, in winInput, _ *winState) string {
-	return f.CampaignSession.carryMissionHome(f.townInstall(), in.n, in.party, in.w, in.ids, in.roster)
+// mission uses, once per win, between a row's record and settle writes.
+func carryWin(f *FrontEnd, in winInput, s *winState) string {
+	s.install = f.townInstall()
+	return f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster)
 }
 
 // bankWin is the campaign service's answer whether the win takes the bank set.
@@ -322,6 +330,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 			f.Town.guest = f.Town.guest.previous
 		}
 		in.party, in.w, in.ids, in.roster = f.Carried, nil, nil, nil
+		s.install = f.townInstall()
 		return chapterPlace(f, in, s)
 	}
 	if npc := g.mission.Companion(); npc != 0 {
@@ -348,13 +357,13 @@ func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	return nil
 }
 
-// chapterPlace is the campaign registry's answer to a won chapter mission:
-// the party carried home, the win and its payment recorded, the successor,
-// the AutoGetMission travel, or the town, where a guest chain may start.
+// chapterPlace is the campaign registry's answer to a won chapter mission the
+// row carried home, read with the install in s: the win and its payment recorded, the successor, the
+// AutoGetMission travel, or the town, where a guest chain may start.
 func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 	w := in.w
-	return f.CampaignSession.finishMission(f.townInstall(), in.n, in.party, w, in.ids, in.roster,
-		townArrival{carried: s.id.guest, arrive: f.arriveInTown, welcome: f.addChapterCompanions,
+	return f.CampaignSession.finishMission(s.install, in.n, in.party, w, in.ids, in.roster,
+		townArrival{carried: true, arrive: f.arriveInTown, welcome: f.addChapterCompanions,
 			guest: func(won int) (int, string) { return f.startGuestMission(won, w, nil, nil, nil) }})
 }
 

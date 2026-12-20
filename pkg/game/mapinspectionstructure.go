@@ -15,15 +15,15 @@ type structureEntry struct {
 }
 
 func (x *MapInspector) hasStructureTable() bool {
-	return x.choiceCatalogs().hasStructureTable(x)
+	return x.choiceCatalogs().structures.present(x)
 }
 
 func (x *MapInspector) structureEntry(kind uint32) structureEntry {
-	return x.choiceCatalogs().structureEntry(x, kind)
+	return x.choiceCatalogs().structures.entry(x, kind)
 }
 
 func (x *MapInspector) checkStructureKind(kind int64) error {
-	if kind < x.choiceCatalogs().structureKindMin || kind > math.MaxUint8 || !x.structureEntry(uint32(kind)).present {
+	if kind < x.choiceCatalogs().structures.kindMin || kind > math.MaxUint8 || !x.structureEntry(uint32(kind)).present {
 		return wordErr("editor.err.structurekind", kind)
 	}
 	return nil
