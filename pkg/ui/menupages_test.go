@@ -62,6 +62,7 @@ func TestMenuPageAddedAsRowOpensAppliesAndClosesThroughTheOnePath(t *testing.T) 
 				},
 			}, true
 		},
+		view: menuSettingsView,
 	})
 	t.Cleanup(func() { gameMenuPages = gameMenuPages[:page] })
 

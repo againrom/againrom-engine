@@ -3269,7 +3269,12 @@ func (a *App) chooseGameMenu() {
 	a.flow.chooseGameMenu()
 }
 
-// stepGameMenu is the in-game menu's own input.
+// stepGameMenu is the in-game menu's input: the open page's view takes it.
+func (a *App) stepGameMenu(in appInput) bool {
+	return a.flow.menuPageRow().view.step(a, in)
+}
+
+// stepMenuList is the input of a game-menu page drawn as the menu's list.
 //
 // IT IS NOT stepList. The panel has its own geometry, so a pointer release is
 // hit-tested against the row rectangles the paint draws rather than against the
@@ -3280,13 +3285,7 @@ func (a *App) chooseGameMenu() {
 // it (spec AU-6). MENU-INPUT-016: the panel is the root's capture object, so a
 // click outside it reaches no other child; nothing behind this panel is
 // reachable while it stands, because the map arm never runs.
-func (a *App) stepGameMenu(in appInput) bool {
-	if p, ok := a.flow.settingsPage(); ok {
-		return a.stepSettingsPage(p, in)
-	}
-	if step := a.flow.menuPageRow().step; step != nil {
-		return step(a, in)
-	}
+func (a *App) stepMenuList(in appInput) bool {
 	list := a.flow.menuList
 	if list == nil {
 		return false

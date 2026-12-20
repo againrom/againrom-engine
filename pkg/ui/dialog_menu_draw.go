@@ -23,12 +23,12 @@ func (a *App) GameMenuPanel() (pic *image.RGBA) {
 	if a.flow.screen != ScreenGameMenu {
 		return a.flow.menuPlacement().underlay.layer(a)
 	}
-	if p, ok := a.flow.settingsPage(); ok {
-		return a.settingsPicture(p)
-	}
-	if pic := a.flow.menuPageRow().picture; pic != nil {
-		return pic(a)
-	}
+	return a.flow.menuPageRow().view.picture(a)
+}
+
+// menuListPicture is a game-menu page drawn as the menu's list, with the
+// save acknowledgement under it.
+func (a *App) menuListPicture() *image.RGBA {
 	dst := composeGameMenuPanel(a.flow.menuFont, a.flow.menuPanelSurface(), a.flow.menuRows(), a.flow.menuList, a.flow.menuArt, a.menuPointer(), a.flow.menuGeometryProfile())
 	if message := a.gameMenuAcknowledgement(); message != "" {
 		font := a.flow.menuFont

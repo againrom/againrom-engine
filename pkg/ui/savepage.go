@@ -11,15 +11,20 @@ import (
 
 // SavePageProfile is the rule set of a save or load page: whether it browses
 // files and directories, asks before overwriting, takes keyboard focus,
-// activates rows, keeps a deleted row, and how it clears its list state. Each
-// kind of page has one named row; the page reads the fields and never asks
-// which game it is.
+// activates rows, keeps a deleted row, how it clears its list state, and what
+// a press on an empty row and Ok with no choice do. Each kind of page has one
+// named row; the page reads the fields and never asks which game it is.
 type SavePageProfile struct {
 	fileNames, directories, overwriteQuestion, keyboardFocus bool
 	activateRows, retainDeletedRow, clearDeleteAttempt       bool
 	clearListMessage, preserveListPointer, stopListError     bool
 	fitButtons, selectNameOnOpen, reportDeletePath           bool
 	deferredText                                             bool
+	// emptyRowPicks makes a press on any visible list row, including a row
+	// with no item behind it, clamp the selection to the last item, or -1 on
+	// an empty list (MENU-144). emptyChoiceCloses closes the page when Ok or a
+	// double click acts with no selection (MISSION-067).
+	emptyRowPicks, emptyChoiceCloses bool
 	// pageSounds are the sounds the page's controls request.
 	pageSounds
 	// wheel steps the list by key and wheel while it is the page's list in
@@ -56,8 +61,17 @@ func SlotListPageProfile() SavePageProfile {
 		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
 		clearListMessage: false, preserveListPointer: false, stopListError: false,
 		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false, deferredText: false,
+		emptyRowPicks: false, emptyChoiceCloses: false,
 		pageSounds: pageSounds{}, wheel: pickerList, // no hover wheel: the list keeps no name box focus
 	}
+}
+
+// loadWindowPageProfile is the first game's LOAD window row: the slot list
+// whose empty rows pick the last save and whose Ok with no choice closes it.
+func loadWindowPageProfile() SavePageProfile {
+	row := SlotListPageProfile()
+	row.emptyRowPicks, row.emptyChoiceCloses = true, true
+	return row
 }
 
 // SavePage describes a load or save screen. Its handlers read the layout,
@@ -90,13 +104,6 @@ type SavePage struct {
 	NameHint string
 	// OKNeedsSave disables Ok while no save is listed.
 	OKNeedsSave bool
-	// EmptyRowPicks makes a press on any visible list row, including a row
-	// with no item behind it, clamp the selection to the last item, or -1 on
-	// an empty list (MENU-144).
-	EmptyRowPicks bool
-	// EmptyChoiceCloses closes the page when Ok or a double click acts with
-	// no selection (MISSION-067).
-	EmptyChoiceCloses bool
 
 	// By default the save role starts with EmptySlot, followed by
 	// the listed saves except the Hidden names. NameBox holds the typed
@@ -405,21 +412,19 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 	// The rows are the bare save labels with no detail line under the list
 	// (RowHint with no detail), each row framed, as the EN original draws
 	// the page (DIV-4143).
-	p := NewSavePage(SlotListPageProfile(), SavePage{
+	p := NewSavePage(loadWindowPageProfile(), SavePage{
 		Panel: loadPanel,
 		Texts: []PageText{
 			{Text: w.Title, Box: image.Rect(129, 86, 513, 114), Ink: townShellText},
 			{Text: w.Subtitle, At: image.Pt(116, 128), Ink: loadSelectedText, Listing: true},
 		},
-		List:              loadListArg,
-		Rows:              loadVisibleRows,
-		Framed:            true,
-		BarGap:            3,
-		RowHint:           true,
-		EmptyRowPicks:     true,
-		EmptyChoiceCloses: true,
-		Message:           loadMessageBox,
-		Confirm:           PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
+		List:    loadListArg,
+		Rows:    loadVisibleRows,
+		Framed:  true,
+		BarGap:  3,
+		RowHint: true,
+		Message: loadMessageBox,
+		Confirm: PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
 	})
 	for i, caption := range []string{w.OK, w.Delete, w.Cancel} {
 		p.Buttons[i] = PageButton{Rect: image.Rect(149+i*122, 368, 246+i*122, 392), Caption: caption}
@@ -520,9 +525,14 @@ func (v pageView) selected() (SaveEntry, int, bool) {
 	return v.saves[i], i, true
 }
 
+// listPageView is the one builder of an open list page's view: the page and
+// the places that hold its window, list, saves and edit state.
+func listPageView(page SavePage, ui *loadWindow, list **Picker, saves *[]SaveEntry, edit *pageEdit) pageView {
+	return pageView{page: page, ui: ui, list: *list, saves: *saves, edit: edit, slots: pageSlots{list: list, saves: saves}}
+}
+
 func (f *flow) loadView() pageView {
-	return pageView{page: f.loadPage(), ui: &f.loadUI, list: f.loadList, saves: f.saves,
-		edit: &f.loadUI.edit, slots: pageSlots{list: &f.loadList, saves: &f.saves}}
+	return listPageView(f.loadPage(), &f.loadUI, &f.loadList, &f.saves, &f.loadUI.edit)
 }
 
 // openPage is the list page the open screen shows, and false while none is

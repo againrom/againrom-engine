@@ -12,15 +12,19 @@ func tipTextLines(f *text.Font, s string, width int) []dialogueLine {
 	return dialogueLinesOf(tipTextRule, f, s, width)
 }
 
-func drawTipText(dst *image.RGBA, f *text.Font, lines []dialogueLine, r image.Rectangle) {
+// tipTextDialogLines places a tip's broken lines in r as positioned lines:
+// pitch apart from r's top, an indented line one '@' advance in, none whose
+// glyphs pass r's bottom.
+func tipTextDialogLines(f *text.Font, lines []dialogueLine, r image.Rectangle) []dialogLine {
 	if f == nil {
-		return
+		return nil
 	}
 	pitch := f.Height() + 2
 	indent := 0
 	if glyph := f.GlyphFor('@'); glyph != nil {
 		indent = glyph.Advance
 	}
+	var out []dialogLine
 	for i, ln := range lines {
 		y := r.Min.Y + i*pitch
 		if pitch <= 0 || y+f.Height() > r.Max.Y {
@@ -30,6 +34,8 @@ func drawTipText(dst *image.RGBA, f *text.Font, lines []dialogueLine, r image.Re
 		if ln.indent {
 			x, width = x+indent, width-indent
 		}
-		drawDialogueLine(dst, f, ln, 0, x, y, width, DialogueArithmetic{}, dialogueButtonInk)
+		out = append(out, dialogLine{Runs: []inkRun{{Text: ln.visible()}}, At: image.Pt(x, y), Ink: dialogueButtonInk,
+			Shadow: dialogueTextShadow, Justify: ln.justify, Width: width})
 	}
+	return out
 }

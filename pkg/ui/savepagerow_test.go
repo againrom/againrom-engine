@@ -15,6 +15,7 @@ func TestSavePageRowsCarryWheelAndSound(t *testing.T) {
 	}{
 		{"file browser", FileBrowserPageProfile(), saveListFocused, saveListHover, true},
 		{"slot list", SlotListPageProfile(), pickerList, noHoverWheel, false},
+		{"load window", loadWindowPageProfile(), pickerList, noHoverWheel, false},
 	}
 	for _, r := range rows {
 		page := NewSavePage(r.row, SavePage{NameLimit: 7})
@@ -28,6 +29,9 @@ func TestSavePageRowsCarryWheelAndSound(t *testing.T) {
 	}
 	if p := firstSavePage(); p.wheel != saveListFocused || !p.controlSound {
 		t.Errorf("first save page lost its row values: %+v", p.wheel)
+	}
+	if p := firstLoadPage(LoadWindowWords{}); !p.emptyRowPicks || !p.emptyChoiceCloses {
+		t.Errorf("first load page lost its empty row rules")
 	}
 	if p := mapChoicePage(MapChoiceWords{}); p.wheel != pickerList || p.controlSound {
 		t.Errorf("map choice page lost its row values: %+v", p.wheel)

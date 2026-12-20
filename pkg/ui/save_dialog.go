@@ -174,7 +174,7 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 	if i < n {
 		return top + i, true
 	}
-	if !v.page.EmptyRowPicks {
+	if !v.page.emptyRowPicks {
 		return 0, false
 	}
 	return min(top+i, v.list.Len()-1), true

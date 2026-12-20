@@ -321,11 +321,10 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			f.sayEngine(f.word("save.nowhere"))
 			return
 		}
-		if _, err := f.saveGame(f.menuBack == ScreenMap); err != nil {
-			f.saveFailed(saveRowPage, err)
-			return
-		}
-		f.sayInstall(f.saveAcknowledgement())
+		f.requestSave(saveRowMenu, func() (string, error) {
+			_, err := f.saveGame(f.menuBack == ScreenMap)
+			return "", err
+		})
 	case gameMenuModScreen:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) && rows[selection].Mod > 0 {
 			f.openModScreen(rows[selection].Mod-1, ScreenGameMenu, selection)
@@ -748,17 +747,43 @@ func (f *flow) loadRequest(load func() (MapOpener, bool, error)) (notice *ModMis
 	return notice, f.openLoadRefusal(err), err
 }
 
-// saveRow is what one save trigger says when it fails: the engine word that
-// opens its failure line on the message line, or none to say the error alone
-// on the page.
-type saveRow struct{ failed func(*flow) string }
+// saveRow is one save trigger as data: where its acknowledgement goes, none
+// for a save that answers only when it fails, and the engine word that opens
+// its failure line on the message line, none to say the error alone on the
+// page.
+type saveRow struct {
+	done   func(f *flow, message string)
+	failed func(*flow) string
+}
 
-var (
-	// saveRowPage is the game menu's Save and the save dialog.
-	saveRowPage  = saveRow{}
-	saveRowQuick = saveRow{func(f *flow) string { return f.menuWord("quick.save_failed") }}
-	saveRowTimed = saveRow{func(f *flow) string { return f.menuWord("autosave.timed_failed") }}
-)
+// The rows are set in init because the save page's row closes the page,
+// whose path reaches the save page's commit, which reads the row.
+var saveRowMenu, saveRowPage, saveRowQuick, saveRowTimed saveRow
+
+func init() {
+	saveRowMenu = saveRow{done: (*flow).sayInstall}
+	saveRowPage = saveRow{done: func(f *flow, message string) { f.leaveLoad(message, true) }}
+	saveRowQuick = saveRow{done: (*flow).postLine, failed: func(f *flow) string { return f.menuWord("quick.save_failed") }}
+	saveRowTimed = saveRow{failed: func(f *flow) string { return f.menuWord("autosave.timed_failed") }}
+}
+
+// requestSave is every save trigger: it runs save and answers in the row's
+// words, the acknowledgement followed by the notice save returns.
+func (f *flow) requestSave(row saveRow, save func() (notice string, err error)) error {
+	notice, err := save()
+	if err != nil {
+		f.saveFailed(row, err)
+		return err
+	}
+	if row.done != nil {
+		message := f.saveAcknowledgement()
+		if notice != "" {
+			message += " " + notice
+		}
+		row.done(f, message)
+	}
+	return nil
+}
 
 // saveAcknowledgement is the word a finished save answers with: the
 // installed one, else the authored one.

@@ -49,6 +49,32 @@ func (v TipPanelView) textRect() image.Rectangle {
 	return image.Rect(v.Rect.Min.X+in[0], v.Rect.Min.Y+in[1], v.Rect.Max.X-in[2], v.Rect.Max.Y-in[3])
 }
 
+// controls reports whether the panel's Close and toggle controls stand: a
+// view built from text has them, a view built from positioned lines has none.
+func (v TipPanelView) controls() bool { return v.list == nil }
+
+// content is the panel's one content builder: the positioned lines it draws,
+// each clipped to body for a view built from lines, or its text wrapped to
+// the text rectangle.
+func (v TipPanelView) content(body image.Rectangle) []dialogLine {
+	if v.controls() {
+		r := v.textRect()
+		return tipTextDialogLines(v.Font, tipTextLines(v.Font, v.Text, r.Dx()), r)
+	}
+	lines := make([]dialogLine, 0, len(*v.list))
+	for _, ln := range *v.list {
+		clip := body
+		if !ln.Clip.Empty() {
+			if clip = ln.Clip.Intersect(body); clip.Empty() {
+				continue
+			}
+		}
+		ln.Clip, ln.Dim = clip, ln.Dim.Intersect(body)
+		lines = append(lines, ln)
+	}
+	return lines
+}
+
 func (v TipPanelView) Showing() bool {
 	return v.Font != nil && !v.Rect.Empty() && (v.list != nil || v.Art != nil && v.Text != "")
 }
@@ -83,7 +109,7 @@ func TipPanelToggleRect(r image.Rectangle) image.Rectangle {
 }
 
 func TipPanelControlAt(v TipPanelView, p image.Point) (TipControlKind, bool) {
-	if v.list != nil || !v.Covers(p) {
+	if !v.controls() || !v.Covers(p) {
 		return TipControlNone, false
 	}
 	l := tipPanelLayout(v.Rect)
@@ -103,7 +129,7 @@ func TipPanelListRect(r image.Rectangle) image.Rectangle {
 }
 
 func TipPanelEventAt(v TipPanelView, p image.Point, down bool) (TipControlKind, bool) {
-	if v.list != nil || !v.Covers(p) {
+	if !v.controls() || !v.Covers(p) {
 		return TipControlNone, false
 	}
 	l := tipPanelLayout(v.Rect)
@@ -184,16 +210,15 @@ func ComposeTipPanel(dst *image.RGBA, v TipPanelView) {
 	if v.Art != nil {
 		frame.Art = v.Art.Frame
 	}
-	if v.list != nil && !frame.Art.valid() {
+	if !v.controls() && !frame.Art.valid() {
 		look := AuthoredDialogueLayout()
 		frame = panelFrame(frame.body(), look.Fill, look.Border)
 	}
 	drawFrame(dst, frame)
-	if v.list != nil {
-		drawDialogLines(dst.SubImage(frame.body()).(*image.RGBA), v.Font, *v.list)
+	drawDialogLines(dst, v.Font, v.content(frame.body()))
+	if !v.controls() {
 		return
 	}
-	drawTipText(dst, v.Font, tipTextLines(v.Font, v.Text, v.textRect().Dx()), v.textRect())
 	closeLabel := v.CloseLabel
 	if closeLabel == "" {
 		closeLabel = AuthoredTipClose

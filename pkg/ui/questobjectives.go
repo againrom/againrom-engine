@@ -220,10 +220,10 @@ func (a *App) QuestObjectivePanel() *image.RGBA {
 	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu {
 		return nil
 	}
-	if pic := a.flow.menuPageRow().picture; pic != nil {
-		return pic(a)
+	if a.flow.menuPageRow().window != windowQuest {
+		return nil
 	}
-	return nil
+	return a.questPicture()
 }
 
 func (a *App) paintCurrentGameMenu(dst *ebiten.Image) {

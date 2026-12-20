@@ -31,15 +31,12 @@ func (v *Viewer) cancelPointerGesture() {
 func (a *App) stepQuickSave(save bool) {
 	f := a.flow
 	if save {
-		err := errors.New(f.word("quick.save_unavailable"))
-		if f.loadUI.quick.Save != nil {
-			err = f.loadUI.quick.Save(f.screen == ScreenMap)
-		}
-		if err != nil {
-			f.saveFailed(saveRowQuick, err)
-		} else {
-			f.postLine(f.saveAcknowledgement())
-		}
+		f.requestSave(saveRowQuick, func() (string, error) {
+			if f.loadUI.quick.Save == nil {
+				return "", errors.New(f.word("quick.save_unavailable"))
+			}
+			return "", f.loadUI.quick.Save(f.screen == ScreenMap)
+		})
 		a.syncViewerLayout()
 		return
 	}

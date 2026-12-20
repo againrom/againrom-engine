@@ -11,8 +11,7 @@ type savePageState struct {
 }
 
 func (s *savePageState) view() pageView {
-	return pageView{page: s.page, ui: &s.ui, list: s.list, saves: s.saves, edit: &s.pageEdit,
-		slots: pageSlots{list: &s.list, saves: &s.saves}}
+	return listPageView(s.page, &s.ui, &s.list, &s.saves, &s.pageEdit)
 }
 
 // saveView is the open save page, and false while none is open.
@@ -117,20 +116,17 @@ func (f *flow) commitSavePage(overwrite bool) {
 		return
 	}
 	e := v.edit
-	notice := e.prepared.Notice
-	_, err := e.prepared.Commit(overwrite)
-	e.prepared = nil
-	if err != nil {
-		f.saveFailed(saveRowPage, err)
-		if v.page.keyboardFocus {
-			v.setFocus(saveNameControl)
+	err := f.requestSave(saveRowPage, func() (string, error) {
+		prepared := e.prepared
+		_, err := prepared.Commit(overwrite)
+		e.prepared = nil
+		if err != nil {
+			return "", err
 		}
-		return
+		f.saveDialogSeams.Directory = e.request.Directory
+		return prepared.Notice, nil
+	})
+	if err != nil && v.page.keyboardFocus {
+		v.setFocus(saveNameControl)
 	}
-	f.saveDialogSeams.Directory = e.request.Directory
-	message := f.saveAcknowledgement()
-	if notice != "" {
-		message += " " + notice
-	}
-	f.leaveLoad(message, true)
 }
