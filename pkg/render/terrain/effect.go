@@ -167,20 +167,31 @@ func (s *EffectSet) HasPicture(picture int) bool {
 	return s.Sheet(picture) != nil
 }
 
-// wallFirePhases and wallFireBias are `ANIM-WALLFIREFRAME-033`'s two `.text`
-// immediates: arm 1 of the per-cell overlay draw replaces the record's phase
-// count with 5 (at L02928) and biases the remainder by 3 (at L02929). So a burning cell shows frames 3, 4, 5, 6 and 7 of
-// the 11-frame `firewall` sheet and never the three birth frames or the three
-// fade frames. At one frame per two ticks that is a 10-tick cycle, against 22
-// for the whole sheet.
+// WallFireSpell is `wall_of_fire`'s spell id, the one spell whose retained
+// overlay frame is drawn by a law of its own (`ANIM-WALLFIREFRAME-033`).
+const WallFireSpell = 3
+
+// overlaySpellRow is one spell's retained overlay frame law: the phase count
+// that replaces the sheet's own, and the offset added to the frame after the
+// modulus. A spell in no row takes the sheet's own phase count and no offset.
+type overlaySpellRow struct {
+	spell  int
+	phases int
+	bias   int
+}
+
+// overlaySpellRows names the spells whose retained overlay frame differs from
+// their sheet's own phases. `wall_of_fire` alone does: `ANIM-WALLFIREFRAME-033`'s
+// two `.text` immediates replace the record's phase count with 5 (at L02928) and
+// bias the remainder by 3 (at L02929), so a burning cell shows frames 3..7 of
+// the eleven-frame `firewall` sheet and never its birth or fade frames. At one
+// frame per two ticks that is a 10-tick cycle, against 22 for the whole sheet.
 //
-// THEY ARE AN ENGINE LIMIT (G2): the five frames a burning cell can show do not
+// IT IS AN ENGINE LIMIT (G2): the five frames a burning cell can show do not
 // move when `projectiles.reg` is edited.
-const (
-	wallFireSpell  = 3
-	wallFirePhases = 5
-	wallFireBias   = 3
-)
+var overlaySpellRows = []overlaySpellRow{
+	{spell: WallFireSpell, phases: 5, bias: 3},
+}
 
 // OverlayFrame is the frame one RETAINED per-cell area overlay draws at this
 // cell on this tick (`ANIM-WALLFIREFRAME-033`, `MAGIC-OVERLAYART-051`).
@@ -194,10 +205,11 @@ const (
 // started burning — which is why a burning cell cannot cycle a birth and a fade
 // however long it burns.
 //
-// The law is `abs(counter/2 + spatial) mod phases`, with `wall_of_fire` alone
-// overriding phases to 5 and adding 3; the other three arms take the record's
-// own `Phases`. The spatial term decorrelates neighbouring cells, so a wall
-// looks like fire rather than like one sprite blinking in unison.
+// The law is `abs(counter/2 + spatial) mod phases`, with the spell's row in
+// `overlaySpellRows` overriding phases to 5 and adding 3; a spell in no row
+// takes the record's own `Phases` and adds nothing. The spatial term
+// decorrelates neighbouring cells, so a wall looks like fire rather than like
+// one sprite blinking in unison.
 //
 // THE SPATIAL TERM IS THE CELL'S OWN COORDINATES HERE. The claim states it as
 // `screenX*screenY` and does not say in what units those are measured. Taking
@@ -207,8 +219,9 @@ const (
 // ok is false where the sheet states no positive phase count, EffectPhase's own
 // answer to the same.
 func OverlayFrame(spell, phases, counter, cellX, cellY int) (int, bool) {
-	if spell == wallFireSpell {
-		phases = wallFirePhases
+	row := overlaySpellRowOf(spell)
+	if row.phases > 0 {
+		phases = row.phases
 	}
 	if phases <= 0 {
 		return 0, false
@@ -217,11 +230,18 @@ func OverlayFrame(spell, phases, counter, cellX, cellY int) (int, bool) {
 	if v < 0 {
 		v = -v
 	}
-	frame := v % phases
-	if spell == wallFireSpell {
-		frame += wallFireBias
+	return v%phases + row.bias, true
+}
+
+// overlaySpellRowOf is the row of a spell: the zero row for a spell the table
+// does not name, which keeps the sheet's own phase count and adds nothing.
+func overlaySpellRowOf(spell int) overlaySpellRow {
+	for _, row := range overlaySpellRows {
+		if row.spell == spell {
+			return row
+		}
 	}
-	return frame, true
+	return overlaySpellRow{}
 }
 
 // EffectPhase is the sheet's phase at age ticks of the object's own life,

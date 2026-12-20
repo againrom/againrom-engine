@@ -463,7 +463,7 @@ func (mw *mapWorld) burningSceneryDraws() []ui.SpellBolt {
 		return nil
 	}
 	for _, cell := range mw.view.BurningScenery() {
-		frame, ok := terrain.OverlayFrame(3, sheet.Phases, int(mw.world.Tick()), cell.X, cell.Y)
+		frame, ok := terrain.OverlayFrame(terrain.WallFireSpell, sheet.Phases, int(mw.world.Tick()), cell.X, cell.Y)
 		if ok && sheet.Frame(frame) != nil {
 			out = append(out, ui.SpellBolt{Cell: cell, To: cell,
 				Pos:   image.Pt(cell.X*ui.ShotScale, cell.Y*ui.ShotScale),

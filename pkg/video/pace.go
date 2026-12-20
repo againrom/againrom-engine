@@ -77,6 +77,63 @@ func (c pacerClock) sleep(units uint32) bool {
 	}
 }
 
+// frameClock is a clock a frame pacer waits on: next reports at frame k
+// whether the frame may be delivered and, when it is not, how many units of
+// the decoder clock to sleep before asking again.
+type frameClock interface {
+	next(k int) (ready bool, units uint32)
+}
+
+// timerFrame is the decoder's timer as a frame clock (VIDEO-073): the
+// pacer's deadline in units of 10 microseconds, held in 32-bit arithmetic
+// exactly as the installed decoder holds it. A frame before its deadline waits
+// the units left, capped at soundPoll while the movie has a sound track so a
+// sound session that starts during the wait is seen.
+type timerFrame struct {
+	p     *timerPacer
+	clock pacerClock
+	sp    *soundPacing
+}
+
+func (t timerFrame) next(_ int) (bool, uint32) {
+	if t.p.poll(t.clock.now()) {
+		return true, 0
+	}
+	units := t.p.remaining(t.clock.now())
+	if t.sp != nil && units > soundPoll {
+		units = soundPoll
+	}
+	return false, units
+}
+
+// framePacer is the one frame wait: it asks its clock value whether frame k
+// may be delivered and sleeps on the decoder clock until it is ready or the
+// stop signal closes.
+type framePacer struct {
+	frame frameClock
+	clock pacerClock
+}
+
+func (w *framePacer) wait(k int) bool {
+	for {
+		ready, units := w.frame.next(k)
+		if ready {
+			return true
+		}
+		select {
+		case <-w.clock.stop:
+			return false
+		default:
+		}
+		if units == 0 {
+			continue
+		}
+		if !w.clock.sleep(units) {
+			return false
+		}
+	}
+}
+
 // waitFrame blocks until the pacer is ready for the next frame. False means
 // the stop signal fired first.
 func waitFrame(p *timerPacer, c pacerClock) bool {

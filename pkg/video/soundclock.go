@@ -89,49 +89,48 @@ func (s *soundPacing) target(k int) int64 {
 	return int64(k) * s.bytesPerSecond * s.interval / 100000
 }
 
+// soundFrame is the output device's played position as a frame clock
+// (VIDEO-081): frame k waits until the played bytes reach its target within
+// soundSlack. A position that does not move for soundStallLimit ends sound
+// pacing and the timer clock takes over; a movie with no sound track, no
+// attached clock or no device session is on the timer at once.
+type soundFrame struct {
+	snd      *soundSource
+	sp       *soundPacing
+	lastPos  int64
+	lastMove time.Time
+	timer    timerFrame
+}
+
+func (s *soundFrame) next(k int) (bool, uint32) {
+	if s.sp == nil || s.sp.lost {
+		return s.timer.next(k)
+	}
+	pos, ok := s.snd.played()
+	if !ok {
+		return s.timer.next(k)
+	}
+	if pos+soundSlack >= s.sp.target(k) {
+		return true, 0
+	}
+	now := time.Now()
+	if pos != s.lastPos {
+		s.lastPos, s.lastMove = pos, now
+	} else if now.Sub(s.lastMove) >= soundStallLimit {
+		s.sp.lost = true
+		return s.timer.next(k)
+	}
+	return false, soundPoll
+}
+
 // waitFrameSynced blocks until frame k may be delivered. While a sound clock
 // reports a session, the frame waits until the played bytes reach its target;
 // otherwise the timer wait paces it. False means the stop signal fired first.
 func waitFrameSynced(p *timerPacer, c pacerClock, snd *soundSource, sp *soundPacing, k int) bool {
-	var lastPos int64 = -1
-	var lastMove time.Time
-	for {
-		if sp != nil && !sp.lost {
-			if pos, ok := snd.played(); ok {
-				if pos+soundSlack >= sp.target(k) {
-					return true
-				}
-				now := time.Now()
-				if pos != lastPos {
-					lastPos, lastMove = pos, now
-				} else if now.Sub(lastMove) >= soundStallLimit {
-					sp.lost = true
-					continue
-				}
-				if !c.sleep(soundPoll) {
-					return false
-				}
-				continue
-			}
-		}
-		if p.poll(c.now()) {
-			return true
-		}
-		select {
-		case <-c.stop:
-			return false
-		default:
-		}
-		r := p.remaining(c.now())
-		if r == 0 {
-			continue
-		}
-		if sp != nil && r > soundPoll {
-			// Re-check for a sound session that starts during the wait.
-			r = soundPoll
-		}
-		if !c.sleep(r) {
-			return false
-		}
+	timer := timerFrame{p: p, clock: c, sp: sp}
+	w := framePacer{
+		frame: &soundFrame{snd: snd, sp: sp, lastPos: -1, timer: timer},
+		clock: c,
 	}
+	return w.wait(k)
 }
