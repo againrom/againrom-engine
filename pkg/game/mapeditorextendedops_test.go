@@ -46,6 +46,8 @@ var extendedCases = map[string]extendedCase{
 		left: ui.WizardNode{Opcode: scriptprofile.UnitLeftCellOp, Types: [10]uint32{mapload.ScriptUnit, mapload.ScriptX, mapload.ScriptY}, Values: [10]uint32{91, 15, 16}}},
 	"global": {node: scriptNode{label: "Global", opcode: scriptprofile.ReadGlobalOp, id: 1, values: []uint32{1}, tags: []uint32{1}},
 		left: ui.WizardNode{Opcode: scriptprofile.ReadGlobalOp, Types: [10]uint32{mapload.ScriptInt}, Values: [10]uint32{1}}},
+	"heroclass": {node: scriptNode{label: "Mage", opcode: scriptprofile.HeroClassOp, id: 1, values: []uint32{1}, tags: []uint32{1}},
+		left: ui.WizardNode{Opcode: scriptprofile.HeroClassOp, Types: [10]uint32{mapload.ScriptInt}, Values: [10]uint32{1}}},
 	"teleport": {action: true, node: scriptNode{label: "Pad", opcode: scriptprofile.TeleportCellOp, id: 1, values: []uint32{5, 4, 5, 10}, tags: []uint32{5, 6, 5, 6}},
 		kind: ui.KindAction, index: 1, opcode: scriptprofile.TeleportCellOp,
 		act: ui.WizardNode{Opcode: scriptprofile.TeleportCellOp, Types: [10]uint32{mapload.ScriptX, mapload.ScriptY, mapload.ScriptX, mapload.ScriptY}, Values: [10]uint32{10, 12, 24, 28}}},

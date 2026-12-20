@@ -43,6 +43,7 @@ const (
 	wpGlobal    // a choice of the mod's global variables and a new one
 	wpDoll      // a choice of the mod's dolls and the reset to the unit's own
 	wpHero      // a choice of the starting hero condition's four hero words
+	wpHeroClass // a choice of the hero class check's two class words
 )
 
 // wizParam is one parameter of an item: its kind, its label's word, its
@@ -137,6 +138,7 @@ var presetFields = map[string]wizParam{
 	"variable":       {kind: wpVariable, labelWord: "editor.wizard.p.variable"},
 	"global":         {kind: wpGlobal, labelWord: "editor.wizard.p.global"},
 	"doll":           {kind: wpDoll, labelWord: "editor.wizard.p.doll"},
+	"heroclass":      {kind: wpHeroClass, labelWord: "editor.wizard.p.heroclass"},
 	"register":       {kind: wpNumber, labelWord: "editor.wizard.p.register", def: 1},
 	"entry":          {kind: wpNumber, labelWord: "editor.wizard.p.entry", def: 1},
 	"property":       {kind: wpProperty, labelWord: "editor.wizard.p.property", def: 6},
@@ -682,7 +684,7 @@ func (e *MapEditor) readParams(it wizItem, n InspectionScriptNode, right bool, o
 			out[k] = fmt.Sprintf("%d,%d", v[0], v[1])
 		case wpBox:
 			out[k] = fmt.Sprintf("%d,%d,%d,%d", v[0], v[1], v[2], v[3])
-		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll:
+		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass:
 			out[k] = strconv.FormatInt(int64(int32(v[0])), 10)
 		case wpCommand:
 			if !slices.Contains(e.itemCommands(it), v[0]) {
@@ -1003,6 +1005,9 @@ func (e *MapEditor) paramField(condition bool, i, k int, value string) Inspectio
 	case wpHero:
 		f.Value = n
 		f.Choices = e.dialogueHeroChoices()
+	case wpHeroClass:
+		f.Value = n
+		f.Choices = e.heroClassChoices()
 	case wpCommand:
 		f.Value = n
 		for _, c := range e.orderCommands(it.opcode) {
@@ -1730,6 +1735,10 @@ func (e *MapEditor) wizardParam(it wizItem, k int, text string) ([]int64, error)
 		}
 	case wpHero:
 		if nums[0] < 0 || nums[0] >= int64(len(dialogueHeroWords)) {
+			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.object.number"))
+		}
+	case wpHeroClass:
+		if nums[0] < 0 || nums[0] >= scriptprofile.HeroClassCount {
 			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.object.number"))
 		}
 	}

@@ -419,7 +419,7 @@ func (e *MapEditor) findingRow(f InspectionFinding) map[string]any {
 	return row
 }
 
-var wizParamNames = map[wizParamKind]string{wpUnit: "unit", wpPlayer: "player", wpGroup: "group", wpNumber: "number", wpCell: "cell", wpBox: "area", wpMessage: "message", wpCommand: "command", wpRelation: "relation", wpVariable: "variable", wpItem: "item", wpStructure: "structure", wpSpell: "spell", wpProperty: "property", wpSource: "source", wpDialogue: "dialogue", wpGlobal: "global", wpDoll: "doll"}
+var wizParamNames = map[wizParamKind]string{wpUnit: "unit", wpPlayer: "player", wpGroup: "group", wpNumber: "number", wpCell: "cell", wpBox: "area", wpMessage: "message", wpCommand: "command", wpRelation: "relation", wpVariable: "variable", wpItem: "item", wpStructure: "structure", wpSpell: "spell", wpProperty: "property", wpSource: "source", wpDialogue: "dialogue", wpGlobal: "global", wpDoll: "doll", wpHeroClass: "heroclass"}
 
 func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 	a, err := decodeArgs[struct{ Verbose bool }](raw, editorCommandArgs("trigger_items"))
@@ -466,6 +466,8 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 					param["choices"] = orders
 				case wpGlobal:
 					param["choices"] = e.globalChoices()
+				case wpHeroClass:
+					param["choices"] = e.plainChoices(e.heroClassChoices())
 				case wpDialogue:
 					param["takes"] = "a dialogue file's name, as text; dialogues lists the mod's"
 				}

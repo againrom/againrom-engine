@@ -12,6 +12,7 @@ import (
 
 	"againrom/pkg/locale"
 	"againrom/pkg/pathdialog"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/words"
 )
 
@@ -151,6 +152,13 @@ func (e *MapEditor) dialogueHeroChoices() []InspectionChoice {
 		out[i] = InspectionChoice{int64(i), e.word("editor.towns.when.hero." + w)}
 	}
 	return out
+}
+
+// heroClassChoices are the choices of the hero class check's class: the
+// class words of a hero condition by their place, which is the class's number
+// (warrior HeroClassFighter, mage HeroClassMage).
+func (e *MapEditor) heroClassChoices() []InspectionChoice {
+	return e.dialogueHeroChoices()[:scriptprofile.HeroClassCount]
 }
 
 // snippetRunes is the most letters of a line's text its list entry shows.

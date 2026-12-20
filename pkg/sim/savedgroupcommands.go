@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/scriptprofile"
 )
 
@@ -58,6 +59,34 @@ func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
 // party's permanent members, mercenaries left out. The session sets it from
 // the party at mission entry, at LOAD and when a hero joins.
 func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
+
+// StartingHero is the campaign's starting hero the hero class check reads:
+// its kind, with Held false where the party has no starting hero.
+type StartingHero struct {
+	Kind herokind.Kind
+	Held bool
+}
+
+// SetStartingHero names the starting hero the session derives from the party
+// at mission entry and at LOAD.
+func (w *World) SetStartingHero(h StartingHero) { w.startingHero = h }
+
+// heroClassWords are the herokind class words of the hero class check's
+// class numbers.
+var heroClassWords = [scriptprofile.HeroClassCount]string{scriptprofile.HeroClassFighter: herokind.Fighter, scriptprofile.HeroClassMage: herokind.Mage}
+
+// heroOfClass is the hero class check's result: 1 where the starting hero is
+// of the class numbered class, else 0, and 0 with no starting hero or a
+// number that names no class.
+func (w *World) heroOfClass(class int32) int32 {
+	if !w.startingHero.Held || class < 0 || class >= scriptprofile.HeroClassCount {
+		return 0
+	}
+	if herokind.Named(heroClassWords[class], "").Holds(w.startingHero.Kind) {
+		return 1
+	}
+	return 0
+}
 
 // liveMainHeroes is the ascending ids of the living main heroes on the map
 // whose owner is a human player.

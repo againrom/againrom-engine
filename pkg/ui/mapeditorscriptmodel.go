@@ -120,6 +120,8 @@ const (
 	ScriptObjectiveStateParameter = scriptprofile.ParamObjectiveState
 	// The doll the change-doll action gives.
 	ScriptDollParameter = scriptprofile.ParamDoll
+	// The class the hero class check names.
+	ScriptHeroClassParameter = scriptprofile.ParamHeroClass
 )
 
 // operations are the catalog's operations of a family.

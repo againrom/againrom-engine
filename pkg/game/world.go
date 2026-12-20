@@ -1096,6 +1096,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// syncJoinedHeroes; guardedCharacterLost reads their current ownership.
 	mw.mission.guarded = guardedEntities(ms.Party, ms.Start.IDs)
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(ms.Party, ms.Start.IDs))
+	mw.world.SetStartingHero(heroClassSubject(ms.Party, ms.Start.IDs, mw.world))
 	// A restored world may already contain a map actor handed to the player.
 	// Discover it before the inventory and first post-open projection are built;
 	// the save's party prefix deliberately did not mint it a second time.
@@ -4048,6 +4049,21 @@ func startingHero(party []mapload.PartyMember, ids []sim.EntityID) (sim.EntityID
 		return ids[i], true
 	}
 	return 0, false
+}
+
+// heroClassSubject is the starting hero the hero class check reads: its kind
+// by mapload.StartingHeroKind, from the second game's bank where w holds one
+// and the catalog names its hero slots, else from the party; held only where
+// the party has a starting hero.
+func heroClassSubject(party []mapload.PartyMember, ids []sim.EntityID, w *sim.World) sim.StartingHero {
+	_, held := startingHero(party, ids)
+	hold := mapload.HeroHold{Party: party}
+	if bank, ok := w.ROM2ScenarioState(); ok {
+		if book := secondBook(); book != nil && book.catalog != nil && book.catalog.HeroSlots != nil {
+			hold.Slots, hold.Bank = book.catalog.HeroSlots, bank[:]
+		}
+	}
+	return sim.StartingHero{Kind: mapload.StartingHeroKind(hold), Held: held}
 }
 
 // startingHeroIndex is the index of the first party member marked as the

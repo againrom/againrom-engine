@@ -25,6 +25,8 @@ const (
 	ParamObjectiveState
 	// ParamDoll is the doll the change-doll action gives.
 	ParamDoll
+	// ParamHeroClass is the class the hero class check names.
+	ParamHeroClass
 )
 
 // objectiveKind is the kind action 36's slot has: its first number names
@@ -68,6 +70,9 @@ func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot i
 	}
 	if !condition && opcode == MissionDollOp && slot == 1 && (types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt) {
 		return ParamDoll
+	}
+	if condition && opcode == HeroClassOp && slot == 0 && (types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt) {
+		return ParamHeroClass
 	}
 	if VocabularyOf(p.Ops).Kinds == FirstKinds {
 		return firstKind(condition, opcode, types, slot)

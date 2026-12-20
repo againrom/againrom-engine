@@ -18,6 +18,15 @@ const (
 	UnitOrderOp      = 0x410b
 	// MissionDollOp gives a unit a mod doll for the rest of its mission.
 	MissionDollOp = 0x410c // DIV-6673
+	// HeroClassOp checks the class of the campaign's starting hero.
+	HeroClassOp = 0x410d
+)
+
+// The classes the hero class check's slot names by number.
+const (
+	HeroClassFighter = iota
+	HeroClassMage
+	HeroClassCount
 )
 
 // messageOp is the original's message action. One that asks for an
@@ -56,6 +65,7 @@ var ExtendedOps = []ExtendedOp{
 	{Name: "documents", Ops: []OpID{{false, GiveFolderOp}, {false, AddEntryOp}, {true, RegisterOpenedOp}, {true, EntryReadOp}}, Word: "editor.script.limit.documents", Counted: true, Original: true},
 	{Name: "unitorder", Ops: []OpID{{false, UnitOrderOp}}, Word: "editor.script.limit.unitorder", Original: true},
 	{Name: "doll", Ops: []OpID{{false, MissionDollOp}}, Word: "editor.script.limit.doll", Counted: true, Original: true},
+	{Name: "heroclass", Ops: []OpID{{true, HeroClassOp}}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
 }
 
 // ExtendedOpAt is the index in ExtendedOps of the row of a node of the

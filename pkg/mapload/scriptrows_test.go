@@ -99,9 +99,9 @@ func TestScriptOperationsAreOfferedInTheOldOrder(t *testing.T) {
 		condition bool
 		want      []uint32
 	}{
-		{scriptprofile.OpsFirst, true, []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 0x10002, 0x4101, 0x4109, 0x410a}},
+		{scriptprofile.OpsFirst, true, []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 0x10002, 0x4101, 0x4109, 0x410a, scriptprofile.HeroClassOp}},
 		{scriptprofile.OpsFirst, false, []uint32{2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 16, scriptprofile.UnitOrderOp, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 0x10002, 0x10003, 0x4100, 0x4107, 0x4108, scriptprofile.MissionDollOp, 0x4106}},
-		{scriptprofile.OpsSecond, true, []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 0x4109, 0x410a, 0x10002}},
+		{scriptprofile.OpsSecond, true, []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 0x4109, 0x410a, scriptprofile.HeroClassOp, 0x10002}},
 		{scriptprofile.OpsSecond, false, []uint32{1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, scriptprofile.UnitOrderOp, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 0x4107, 0x4108, scriptprofile.MissionDollOp, 0x10002}},
 	} {
 		if got := ids(c.ops, c.condition); !reflect.DeepEqual(got, c.want) {

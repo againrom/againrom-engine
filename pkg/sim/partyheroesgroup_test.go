@@ -7,9 +7,9 @@ import (
 )
 
 func init() {
-	worldMethods = append(worldMethods, "SetMainHeroes")
+	worldMethods = append(worldMethods, "SetMainHeroes", "SetStartingHero")
 	slices.Sort(worldMethods)
-	worldWriters = append(worldWriters, "SetMainHeroes")
+	worldWriters = append(worldWriters, "SetMainHeroes", "SetStartingHero")
 }
 
 // partyGroup is the party group value written out, as sim tests import only the

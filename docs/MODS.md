@@ -1913,6 +1913,23 @@ AutoGetMission = [
 ]
 ```
 
+A map's trigger tests the starting hero's class through one check:
+
+| node | kind | slots | effect |
+|---|---|---|---|
+| Starting hero class | check | class | writes 1 where the starting hero is of the class, else 0 |
+
+The class slot is 0 for a fighter and 1 for a mage. The hero is the main hero
+the campaign started with, marked in the party: a joined companion, a prisoner
+or a hireling is never read. A mission with no starting hero (a map played
+with no campaign hero) writes 0, so the condition is false. The trigger
+wizard offers the check under Hero as "The main hero is of a class", with the
+guest rows' words Warrior and Mage to choose from; MCP's `write_trigger`
+takes it as the item `c.heroclass`, and `trigger_items` lists the two classes
+under the parameter's `choices`. The check runs only on an extended map
+(`.almx`), and the same check and rules hold on a map of the second game, which
+reads the class from the campaign bank's hero slots.
+
 ### Guest parties
 
 A row names who plays it in one field, `party`, in three forms:

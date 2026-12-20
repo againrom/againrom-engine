@@ -606,6 +606,7 @@ var firstChecks = []Op{
 	readGlobalRow(OpsFirst),
 	registerOpenedRow(OpsFirst),
 	entryReadRow(OpsFirst),
+	heroClassRow(OpsFirst),
 }
 
 // The document register operations are rows of both games' tables, built
@@ -620,6 +621,15 @@ func registerOpenedRow(ops Ops) Op {
 func entryReadRow(ops Ops) Op {
 	return Op{Ops: ops, Condition: true, ID: EntryReadOp, Name: "Entry read (Againrom)", Word: "editor.check.op16650", Decoded: true, Offered: true, Again: true, Signature: sig(number("register"), number("entry")),
 		Presets: []WizardPreset{{Order: 27, Word: "editor.wizard.c.entryread", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}, Right: 1}}}
+}
+
+// heroClassRow is the check of the campaign's starting hero's class, 1 where
+// the hero is of the class its slot names (HeroClassFighter or
+// HeroClassMage), else 0, and 0 with
+// no starting hero: a row of both games' tables, under the wizard's heroes.
+func heroClassRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: HeroClassOp, Name: "Starting hero class (Againrom)", Word: "editor.check.op16653", Decoded: true, Offered: true, Again: true, Signature: sig(number("heroclass")),
+		Presets: []WizardPreset{{Order: 28, Word: "editor.wizard.c.heroclass", SubjectWord: "editor.towns.when.hero", Fields: map[string]string{"heroclass": "heroclass"}, Right: 1}}}
 }
 
 func giveFolderRow(ops Ops) Op {
@@ -811,6 +821,7 @@ var secondChecks = []Op{
 	readGlobalRow(OpsSecond),
 	registerOpenedRow(OpsSecond),
 	entryReadRow(OpsSecond),
+	heroClassRow(OpsSecond),
 	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Number", Word: "editor.second.check.65538", Decoded: true, Offered: true},
 }
 

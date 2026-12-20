@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The second game's random rolls and draws now use the original's range arithmetic, and starting the second game with the original random generator option runs its mission on the original stream; before, the option fell back to the seeded mode.
 
 ### For map makers and modders
+- [BASE] A trigger condition now tests the main hero's class: the trigger wizard's "The main hero is of a class", fighter or mage, also written over MCP, is true when the campaign's starting hero is of that class and false on a map with no campaign hero.
 - [BASE] Mod file refusals in bodies, characters, companions, dialogue, documents, dolls, globals and the other files up to l now read in the game language too.
 - [BASE] Map editor refusals that still read in English now read in the game language.
 - [BASE] Mod file refusals in objects, structures, speakers, screens, terrain, spells, towns and missions now read in the game language: Russian in the Russian game.

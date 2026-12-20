@@ -1348,6 +1348,10 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		write(w.documentRead(c.Args[0], c.Args[1]))
 		return
 
+	case scriptprofile.HeroClassOp:
+		write(w.heroOfClass(c.Args[0]))
+		return
+
 	case ScriptCheckSackAt:
 		// THE SACK QUERY. It belongs HERE, beside ScriptCheckVariable, and not in
 		// the second switch below: a check-14 node carries two plain X/Y

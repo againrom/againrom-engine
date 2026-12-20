@@ -2118,6 +2118,10 @@ type World struct {
 	// sackDocuments is where the pickup order's take sends quest documents,
 	// set by the session beside mainHeroes and never saved.
 	sackDocuments SackDocuments
+	// startingHero is the class and sex of the campaign's starting hero the
+	// hero class check reads, set by the session beside mainHeroes and never
+	// saved.
+	startingHero StartingHero
 
 	// areaCosts is the stored movement-cost byte of every cell holding an
 	// applied area layer, in cell-key order (areacost.go). areaCostLive is
