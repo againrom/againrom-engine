@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A unit walking a planned route through a cell that terrain has since closed, such as a Wall of Earth, now steps around it next to the closed cell as the original's near search does; before, it threw the route away and planned a new one.
+- [ROM2] Stone Curse on a unit whose Earth protection is above 100, or cast at a negative power, now draws its duration as the original does, so it can turn the unit to stone for good; before, such a cast did nothing.
 - [ROM1] In the first game's Load window, clicking a row with no save now selects the last save, and Load or a double click with no save closes the window as Cancel does; before, the press was ignored and Load did nothing.
 - [ROM2] In the second-game shop, the numbers on the four command buttons now stand centred on their buttons as the original draws them; before, a number of odd width sat a pixel left.
 - [ROM2] On a mission start the second game now writes the Restart last mission save, and choosing that row in the Load list restarts the mission from it; before, the save took a new numbered slot labelled as an autosave, so that row was missing.

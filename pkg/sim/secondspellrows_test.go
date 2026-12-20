@@ -44,14 +44,16 @@ func secondWorld(t *testing.T, seed uint64, b Bounds, spells []SpellRule, ents .
 
 func TestSecondStoneCurseCeilingFollowsTheClaim(t *testing.T) {
 	// D = ((P*240*m)/100) * (100 - Earth)/100, m 2 for a spell, 1 for an
-	// item (R2-ENGINE-025), worked by hand.
+	// item (R2-ENGINE-025), worked by hand. The first factor is a word, so a
+	// negative power wraps; Earth above 100 gives a negative D (R2-ENGINE-4702).
 	for _, tc := range []struct {
 		power, earth int32
 		item         bool
-		want         uint16
+		want         int32
 	}{
 		{50, 0, false, 240}, {50, 40, false, 144}, {120, 0, false, 576}, {120, 40, false, 345},
-		{50, 0, true, 120}, {50, 40, true, 72}, {50, 150, false, 0}, {50, -20, false, 288},
+		{50, 0, true, 120}, {50, 40, true, 72}, {50, 150, false, -120}, {50, -20, false, 288},
+		{-1, 0, false, 65532}, {-1, 0, true, 65534}, {50, 300, false, -480},
 	} {
 		if got := secondCurseCeiling(tc.power, tc.earth, tc.item); got != tc.want {
 			t.Errorf("ceiling P %d Earth %d item %v = %d, want %d", tc.power, tc.earth, tc.item, got, tc.want)
@@ -97,6 +99,31 @@ func TestSecondStoneCurseDrawsItsDurationFromTheWorldStream(t *testing.T) {
 	if !w.ordinaryEffectPayload(0, 1, item, 50, blowDirect) || w.ActiveEffects()[0].Remaining != want {
 		t.Fatalf("item cast attached %+v, want %d", w.ActiveEffects(), want)
 	}
+	// Earth above 100: the draw over the negative ceiling lies in n+2..0 and
+	// its low word is kept, a word above 9600 that never counts down.
+	for seed := uint64(1); seed < 40; seed++ {
+		w := curseWorld(t, seed, 300)
+		probe := w.rng
+		drawn := probe.uniformRule(rangeDrawOriginal, -480)
+		if drawn > 0 || drawn < -478 {
+			t.Fatalf("seed %d: draw over -480 is %d", seed, drawn)
+		}
+		attached := w.ordinaryEffectPayload(0, 1, w.spells[0], 50, blowDirect)
+		if attached != (drawn != 0) || attached && w.ActiveEffects()[0].Remaining != uint16(drawn) {
+			t.Fatalf("seed %d: drawn %d, attached %v %+v", seed, drawn, attached, w.ActiveEffects())
+		}
+		if !attached {
+			continue
+		}
+		for range 3 {
+			Step(w, nil)
+		}
+		if got := w.ActiveEffects(); len(got) != 1 || got[0].Remaining != uint16(drawn) {
+			t.Fatalf("seed %d: the curse of word %d counted down to %+v", seed, uint16(drawn), got)
+		}
+		return
+	}
+	t.Fatal("no seed drew a nonzero duration over a negative ceiling")
 }
 
 func TestSecondStoneCurseDrawOfZeroAttachesNothing(t *testing.T) {

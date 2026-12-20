@@ -443,7 +443,7 @@ func (st *Stream) Intn(n int) int {
 		if n <= 1 {
 			return 0
 		}
-		return int(rangeOf(st.svc.rand(), int32(n-1)))
+		return int(RangeOf(st.svc.rand(), int32(n-1)))
 	}
 	return st.g.Intn(n)
 }

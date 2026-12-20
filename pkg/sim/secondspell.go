@@ -50,22 +50,23 @@ func blankEffectRowOf(s *spellRow, spells []SpellRule, id uint16) bool {
 	return false
 }
 
-// secondCurseCeiling is the top of the second game's Stone Curse duration
-// draw: ((P*240*m)/100) * (100 - earth)/100, with m 2 for a spell cast and 1
-// for an item cast and earth the target's signed Earth protection unbounded
-// (R2-ENGINE-025, R2-ENGINE-2232). The cast draws 0..ceiling; a draw of 0
-// attaches nothing.
-func secondCurseCeiling(power, earth int32, item bool) uint16 {
+// secondCurseCeiling is the signed n of the second game's Stone Curse
+// duration draw: the word (P*240*m)/100, m 2 for a spell cast and 1 for an
+// item cast, times 100 less the target's signed Earth protection, over 100
+// (R2-ENGINE-025, R2-ENGINE-2232, R2-ENGINE-4702). A negative power wraps in
+// the word; Earth above 100 gives a negative n.
+func secondCurseCeiling(power, earth int32, item bool) int32 {
 	m := int64(2)
 	if item {
 		m = 1
 	}
-	d0 := int64(uint16(int64(max(power, 0)) * 240 * m / 100))
-	d := scaleByResistance(d0, int16(earth))
-	if d <= 0 {
-		return 0
-	}
-	return uint16(min(d, durationTickCeiling))
+	d0 := int64(uint16(int64(power) * 240 * m / 100))
+	return int32(scaleByResistance(d0, int16(earth)))
+}
+
+// curseCeilingWord is n where a duration word stands for the ceiling.
+func curseCeilingWord(n int32) uint16 {
+	return uint16(min(max(n, 0), durationTickCeiling))
 }
 
 // keepsLargerOnRepeat is a row whose repeat cast keeps the effect already on

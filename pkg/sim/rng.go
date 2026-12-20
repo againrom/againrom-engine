@@ -128,11 +128,11 @@ func (r *rng) uniformHighHalf(n int32) int32 {
 }
 
 // uniformOriginalRange consumes one 15-bit output of the stream through the
-// original's range helper, (x(n + 1)) >> 15, keeping the seeded draw count.
+// original's range helper, keeping the seeded draw count.
 func (r *rng) uniformOriginalRange(n int32) int32 {
 	raw := int32(r.next() >> 49)
-	if n <= 0 {
+	if n == 0 {
 		return 0
 	}
-	return int32(int64(raw) * int64(n+1) >> 15)
+	return random.RangeOf(raw, n)
 }

@@ -147,6 +147,10 @@ type gameProfile struct {
 	// nativeWalkRefusal keeps near-search give-up separate from a known
 	// empty-route result (R2-ENGINE-1108).
 	nativeWalkRefusal bool
+	// closedRouteFarSearch sends a stored route with a terrain-closed cell
+	// in its look-ahead to one far search (DIV-2048); without it the near
+	// search settles beside a closed waypoint (AI-1362).
+	closedRouteFarSearch bool
 	// castReach: unit-target reach rule for automatic and scroll casts
 	// (castReachRules, R2-ENGINE-348, R2-ENGINE-1143).
 	castReach castReachRule
@@ -464,6 +468,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
 				nativeWalkRefusal:          false,
+				closedRouteFarSearch:       false,
 				castReach:                  castReachFootprint,
 				castRecovery:               castRecoveryClamped,
 				castStamp:                  castStampsRunEnd,
@@ -590,6 +595,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
 				nativeWalkRefusal:          true,
+				closedRouteFarSearch:       true,
 				castReach:                  castReachCell,
 				castRecovery:               castRecoveryLowByte,
 				castStamp:                  castStampsRoutine,

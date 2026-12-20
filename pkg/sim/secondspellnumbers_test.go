@@ -92,7 +92,7 @@ func TestSecondGameRowsReadTheFormulaSetUnderTheirOwnNumbers(t *testing.T) {
 			t.Errorf("%s lasts %d at a factor of 2000, want %d", c.name, got, c.want)
 		}
 	}
-	if _, _, got, _ := w.pointEffect(0, stone, 70); got != secondCurseCeiling(70, 0, false) {
+	if _, _, got, _ := w.pointEffect(0, stone, 70); got != curseCeilingWord(secondCurseCeiling(70, 0, false)) {
 		t.Errorf("Stone Curse's ceiling %d moved under a duration table", got)
 	}
 	if got := spellDurationOf(testRowOf(true), r, stone, 70, durationRecord); got != spellDurationOf(testRowOf(true), Rules{}, stone, 70, durationRecord) {

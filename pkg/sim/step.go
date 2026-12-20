@@ -1124,7 +1124,7 @@ func (w *World) subGoal(s *routeScratch, i int) (cell, bool) {
 	}
 	// Validate the stored prefix through the chosen waypoint and at least the shipped look-ahead.
 	index := w.walkGoalIndex(e, route)
-	for k := 0; k <= max(index, subGoalIndex(len(route))); k++ {
+	for k := 0; w.game.closedRouteFarSearch && k <= max(index, subGoalIndex(len(route))); k++ {
 		if !w.terrainOpenFootprint(*e, route[k].x, route[k].y) {
 			return cell{}, false
 		}

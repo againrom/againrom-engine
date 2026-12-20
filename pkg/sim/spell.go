@@ -371,9 +371,11 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	}
 	kind, mag, duration, mode := w.pointEffect(ti, rule, power)
 	if w.spellRow().second(rule).drawnDuration {
-		// The second game's Stone Curse draws its duration 0..the ceiling
-		// pointEffect states; a draw of 0 attaches nothing (R2-ENGINE-025).
-		if duration = uint16(w.uniform(int32(duration))); duration == 0 {
+		// The second game's Stone Curse keeps the low word of its draw over
+		// the signed ceiling; 0 attaches nothing and a word above 9600 never
+		// counts down (R2-ENGINE-025, R2-ENGINE-4702).
+		n := secondCurseCeiling(power, w.entities[ti].Protection[3], rule.itemCast)
+		if duration = uint16(w.uniform(n)); duration == 0 {
 			return false
 		}
 	}
@@ -456,7 +458,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 			// The second game's duration is drawn at the apply up to this
 			// ceiling, and the effect is timed whatever its row parsed to
 			// (R2-ENGINE-025, R2-ENGINE-453).
-			duration = secondCurseCeiling(power, w.entities[ti].Protection[3], rule.itemCast)
+			duration = curseCeilingWord(secondCurseCeiling(power, w.entities[ti].Protection[3], rule.itemCast))
 			mode |= EffectDuration
 		}
 	}
@@ -805,7 +807,7 @@ func weaponSpellCharacteristics(game rules.SpellGame, r Rules, rule SpellRule, p
 	if arm.stoneCurse {
 		out.DurationTicks = spellDurationOf(spellRowOf(game), r, rule, power, durationEffect)
 		out.HasDuration = true
-		out.DurationCeilingTicks = secondCurseCeiling(power, 0, true)
+		out.DurationCeilingTicks = curseCeilingWord(secondCurseCeiling(power, 0, true))
 	}
 	if arm.prismatic {
 		out.RayCount = uint8(rule.RayLimit(power))
