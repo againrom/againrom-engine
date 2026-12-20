@@ -319,13 +319,5 @@ const secondTownText = mainPrefix + "text/town.txt"
 // readSecondTownTalk reads the npc%dtalk%d section a TALK dispatches; a
 // missing section shows no conversation (DIV-2635).
 func readSecondTownTalk(install *InstallResources, key string) ([]byte, error) {
-	town := installText(install.Archives.Containers, townTextSource.at(), install.textCode())
-	if err := town.err(); err != nil {
-		return nil, fmt.Errorf("initial campaign town: %w", err)
-	}
-	body := town.section(key)
-	if body == "" {
-		return nil, nil
-	}
-	return []byte(body), nil
+	return townTalkPayload(install, townTalkSection(key))
 }

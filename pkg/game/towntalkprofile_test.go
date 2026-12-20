@@ -199,3 +199,49 @@ func TestSecondTownScreenTalkFollowsData(t *testing.T) {
 		townTalkRules[s.hostRules().Talk] = secondTownTalkProfile
 	}
 }
+
+// The town talk text, recording name and default description come from
+// their rows: one reader over a path or section row, one speech rule row,
+// and the second game's town row.
+func TestTownTalkRowsDriveTextSpeechAndDefaultTown(t *testing.T) {
+	files := []synth.File{
+		{Path: "text/inn/npc/npc22m30.txt", Data: []byte("<part=1 npc=22>\r\nInn text\r\n")},
+		{Path: "text/town.txt", Data: []byte("#npc5talk7\r\n<npc=5 part=1>\r\nSection text\r\n")},
+	}
+	f := &InstallResources{Archives: &Archives{Containers: townTextFS(t, files)}}
+	path, ok := TownNPCTextPath(22, 30)
+	if !ok {
+		t.Fatal("no inn text path")
+	}
+	if got, err := townTalkPayload(f, townTalkFile(path)); err != nil || string(got) != string(files[0].Data) {
+		t.Errorf("path row = %q, %v; want the inn file", got, err)
+	}
+	wantSection := secondGameTextSection(files[1].Data, "npc5talk7")
+	if got, err := townTalkPayload(f, townTalkSection("npc5talk7")); err != nil || wantSection == "" || string(got) != wantSection {
+		t.Errorf("section row = %q, %v; want %q", got, err, wantSection)
+	}
+	for _, text := range []townTalkText{townTalkFile("main/text/inn/npc/missing.txt"), townTalkSection("missing")} {
+		if got, err := townTalkPayload(f, text); err != nil || got != nil {
+			t.Errorf("missing row %+v = %q, %v; want no text", text, got, err)
+		}
+	}
+	if got, ok := townSpeechTagPath(firstTownTalkProfile.speech, `MAIN\TEXT\INN\NPC\NPC22M30.TXT`, "part=1", 1, EventAudience{}); !ok || got != "speech/inn/npc/npc22m30p1.wav" {
+		t.Errorf("leaf row = %q, %v", got, ok)
+	}
+	audience := EventAudience{tags: secondEventTags{}}
+	if got, ok := townSpeechTagPath(secondTownTalkProfile.speech, "npc5talk7", "npc=5, part=1", 1, audience); !ok || got != "speech/talk/0005t007p01.wav" {
+		t.Errorf("section row = %q, %v", got, ok)
+	}
+	payload := []byte("<part=1 npc=5>\r\nOne\r\n")
+	if got, ok := TownSpeechPath(`MAIN\TEXT\INN\NPC\NPC22M30.TXT`, payload, 1, EventAudience{}); !ok || got != "speech/inn/npc/npc22m30p1.wav" {
+		t.Errorf("TownSpeechPath = %q, %v", got, ok)
+	}
+	setTalkRule(t, town.TalkBuilding, townTalkProfile{speech: townSpeechNames{leaf: true, leafDirs: []string{"shop"}}})
+	if got, ok := TownSpeechPath(`MAIN\TEXT\INN\NPC\NPC22M30.TXT`, payload, 1, EventAudience{}); ok {
+		t.Errorf("TownSpeechPath ignored the talk rule row: %q", got)
+	}
+	if secondDefaultTownDescription() != secondBook().description(chapterTown, townHooksDestinations) ||
+		secondDefaultTownDescription() != townDescriptions["rom2-town1"] {
+		t.Error("the default town description is not the second game's town row 1")
+	}
+}

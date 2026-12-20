@@ -287,12 +287,53 @@ func TownBuildingTextPath(building TownBuilding, mission int) (string, bool) {
 	return a.path, a.ok
 }
 
+// townTalkText is one row of the town conversation text source: a file
+// path of the install or a section key of the town text file. Both rows
+// name every field.
+type townTalkText struct {
+	section bool
+	address string
+}
+
+// townTalkFile is the text source row of a file path in the install.
+func townTalkFile(path string) townTalkText {
+	return townTalkText{section: false, address: path}
+}
+
+// townTalkSection is the text source row of a section key of the town text
+// file.
+func townTalkSection(key string) townTalkText {
+	return townTalkText{section: true, address: key}
+}
+
+// townTalkPayload is the one reader of a town conversation's text: a path
+// row's file, or a section row's section of the town text file. A missing
+// file or section is no text; a failed town text file read is an error.
+func townTalkPayload(in *InstallResources, text townTalkText) ([]byte, error) {
+	if text.section {
+		town := installText(in.Archives.Containers, townTextSource.at(), in.textCode())
+		if err := town.err(); err != nil {
+			return nil, fmt.Errorf("initial campaign town: %w", err)
+		}
+		body := town.section(text.address)
+		if body == "" {
+			return nil, nil
+		}
+		return []byte(body), nil
+	}
+	if text.address == "" || in.Archives == nil || in.Archives.Containers == nil {
+		return nil, nil
+	}
+	return installText(in.Archives.Containers, townDialogueSource.named(text.address), TextCode{}).bytes(), nil
+}
+
 func (t *townScreen) townPayload() []byte {
 	path, ok := t.townTextPath()
-	if !ok || t.in.Archives == nil || t.in.Archives.Containers == nil {
+	if !ok {
 		return nil
 	}
-	return installText(t.in.Archives.Containers, townDialogueSource.named(path), TextCode{}).bytes()
+	payload, _ := townTalkPayload(t.in, townTalkFile(path))
+	return payload
 }
 
 func (t *townScreen) townTextPath() (string, bool) {
@@ -322,10 +363,11 @@ func (t *townScreen) townTextPathFor(building TownBuilding, offer TownOffer, npc
 
 func (t *townScreen) townPayloadFor(building TownBuilding, offer TownOffer, npc int) []byte {
 	path, ok := t.townTextPathFor(building, offer, npc)
-	if !ok || t.in.Archives == nil || t.in.Archives.Containers == nil {
+	if !ok {
 		return nil
 	}
-	return installText(t.in.Archives.Containers, townDialogueSource.named(path), TextCode{}).bytes()
+	payload, _ := townTalkPayload(t.in, townTalkFile(path))
+	return payload
 }
 
 // openTownDialogue retains a constructed panel after a failed first lookup.

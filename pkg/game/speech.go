@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
+	"againrom/pkg/town"
 	"againrom/pkg/vfs"
 )
 
@@ -70,13 +71,17 @@ func TownSpeechPath(textPath string, payload []byte, part int, audience EventAud
 	if !ok {
 		return "", false
 	}
-	return townSpeechTagPath(firstTownTalkProfile.speech, textPath, tag, part, audience)
+	return townSpeechTagPath(townTalkRule(town.TalkBuilding).speech, textPath, tag, part, audience)
 }
 
 // townSpeechNames is one game's rule for the recording a town dialogue page
-// asks speech.res for. A rule with families names it from the section key the
-// page was cut from; one without, from the text file's leaf.
+// asks speech.res for: a leaf row names it from the text file's leaf under
+// leafDirs; a section row from the section key through families and the
+// hero letters. Both rows name every field.
 type townSpeechNames struct {
+	// leaf says the row names the recording from the text file's leaf;
+	// otherwise from the section key the page was cut from.
+	leaf bool
 	// leafDirs are the main/text/ directories whose pages name their leaf.
 	leafDirs []string
 	// families are the section-key words in the order they are tried.
@@ -99,7 +104,6 @@ type townSpeechFamily struct{ word, dir, fixed string }
 type townSpeechName struct {
 	dir, stem string
 	width     int
-	leaf      bool
 }
 
 // townSpeechTagPath is the one name of a town page's recording: source is the
@@ -108,43 +112,30 @@ func townSpeechTagPath(names townSpeechNames, source, tag string, part int, audi
 	if part < 1 {
 		return "", false
 	}
-	var n townSpeechName
-	if names.families == nil {
+	n, ok := names.name(source, tag, audience)
+	if !ok {
+		return "", false
+	}
+	return n.path(tag, part, names.leaf)
+}
+
+// name is the one builder of a page's recording name from the row's rule: a
+// leaf row names its file's leaf under leafDirs, and a section row its key's
+// family and hero letters. A leaf outside its directories is no name; a key
+// naming no family is the zero name, which a sound= override still names.
+func (names townSpeechNames) name(source, tag string, audience EventAudience) (townSpeechName, bool) {
+	if names.leaf {
 		textPath := namefold.Archive(strings.ReplaceAll(source, `\`, "/"))
 		relative, ok := strings.CutPrefix(textPath, "main/text/")
 		if !ok || path.Clean(textPath) != textPath || !slices.ContainsFunc(names.leafDirs, func(d string) bool { return strings.HasPrefix(relative, d+"/") }) {
-			return "", false
+			return townSpeechName{}, false
 		}
-		n = townSpeechName{dir: path.Dir(relative) + "/", stem: strings.TrimSuffix(path.Base(relative), ".txt"), width: 1, leaf: true}
-	} else {
-		n = names.sectionName(namefold.Archive(source), tag, audience)
+		return townSpeechName{dir: path.Dir(relative) + "/", stem: strings.TrimSuffix(path.Base(relative), ".txt"), width: 1}, true
 	}
-	return n.path(tag, part)
-}
-
-func (n townSpeechName) path(tag string, part int) (string, bool) {
-	dir, name := n.dir, ""
-	if n != (townSpeechName{}) {
-		name = fmt.Sprintf("%sp%0*d", n.stem, n.width, part)
-	}
-	if value := townSpeechOverride(tag); value != "" {
-		name = namefold.Archive(strings.ReplaceAll(value, `\`, "/"))
-		if !n.leaf {
-			dir = ""
-		}
-	}
-	full := "speech/" + dir + name + ".wav"
-	if name == "" || path.Clean(name) != name || path.Clean(full) != full || strings.Contains(name, ":") || n.leaf && strings.Contains(name, "/") {
-		return "", false
-	}
-	return full, true
-}
-
-// sectionName is the family default of key's page, zero when key has no family.
-func (names townSpeechNames) sectionName(key, tag string, audience EventAudience) townSpeechName {
+	key := namefold.Archive(source)
 	at := slices.IndexFunc(names.families, func(f townSpeechFamily) bool { return strings.Contains(key, f.word) })
 	if at < 0 {
-		return townSpeechName{}
+		return townSpeechName{}, true
 	}
 	f := names.families[at]
 	npc, _ := audience.tagRules().speaker(tag)
@@ -157,7 +148,25 @@ func (names townSpeechNames) sectionName(key, tag string, audience EventAudience
 		digits := key[len(strings.TrimRight(key, "0123456789")):]
 		middle = string(letter) + strings.Repeat("0", max(0, 3-len(digits))) + digits
 	}
-	return townSpeechName{dir: f.dir + "/", stem: fmt.Sprintf("%04d%s", npc, middle), width: 2}
+	return townSpeechName{dir: f.dir + "/", stem: fmt.Sprintf("%04d%s", npc, middle), width: 2}, true
+}
+
+func (n townSpeechName) path(tag string, part int, leaf bool) (string, bool) {
+	dir, name := n.dir, ""
+	if n != (townSpeechName{}) {
+		name = fmt.Sprintf("%sp%0*d", n.stem, n.width, part)
+	}
+	if value := townSpeechOverride(tag); value != "" {
+		name = namefold.Archive(strings.ReplaceAll(value, `\`, "/"))
+		if !leaf {
+			dir = ""
+		}
+	}
+	full := "speech/" + dir + name + ".wav"
+	if name == "" || path.Clean(name) != name || path.Clean(full) != full || strings.Contains(name, ":") || leaf && strings.Contains(name, "/") {
+		return "", false
+	}
+	return full, true
 }
 
 func townSpeechOverride(tag string) string {
@@ -176,16 +185,21 @@ func townSpeechOverride(tag string) string {
 	return value
 }
 
-// townSpeechSource is what the profile's speech rule names a page's recording
-// from: the open section's key under families, else the text path.
-func (t *townScreen) townSpeechSource() (string, bool) {
-	if t.talkProfile().speech.families == nil {
-		return t.townTextPath()
+// townSpeechSource is the text source row the profile's speech rule names a
+// page's recording from: the text path row under leaf, else the open
+// section's key row.
+func (t *townScreen) townSpeechSource() (townTalkText, bool) {
+	if t.talkProfile().speech.leaf {
+		path, ok := t.townTextPath()
+		if !ok {
+			return townTalkText{}, false
+		}
+		return townTalkFile(path), true
 	}
 	if c := t.campaignTalk(); c != nil && c.key != "" {
-		return c.key, true
+		return townTalkSection(c.key), true
 	}
-	return "", false
+	return townTalkText{}, false
 }
 
 // townSpeechPath is the one name of a page: its voice list entry, else the speech rule.
@@ -193,10 +207,11 @@ func (t *townScreen) townSpeechPath() (string, bool) {
 	if part, v := t.dialogue.displayPart, t.dialogue.voices; part >= 1 && part <= len(v) {
 		return v[part-1], v[part-1] != ""
 	}
-	textPath, ok := t.townSpeechSource()
+	source, ok := t.townSpeechSource()
 	if !ok {
 		return "", false
 	}
+	textPath := source.address
 	tag := t.dialogue.tag
 	names, audience := t.talkProfile().speech, t.talkAudience()
 	if names.heroNPC != 0 {
@@ -319,8 +334,8 @@ func (t *townScreen) TownDialogueActive(active bool) {
 		t.stopTownSpeech()
 		return
 	}
-	textPath, _ := t.townSpeechSource()
-	key := fmt.Sprintf("%s#%d", textPath, t.dialogue.displayPart)
+	source, _ := t.townSpeechSource()
+	key := fmt.Sprintf("%s#%d", source.address, t.dialogue.displayPart)
 	if t.speech.key == key {
 		if !t.resumeTownSpeech() {
 			return

@@ -64,14 +64,11 @@ func (t *townScreen) settleSecondTable() {
 	c.shop.undo(c.heroBag())
 }
 
-// secondDefaultTown is the description the second game's composed town rooms
-// start from when a screen carries no description of its own.
-const secondDefaultTown = "rom2-town1"
-
-// secondDefaultTownDescription is that description, the one place the key is
-// named.
+// secondDefaultTownDescription is the description the second game's
+// composed town rooms start from when a screen carries no description of
+// its own: the description the second game's town row names.
 func secondDefaultTownDescription() *town.Description {
-	return townDescriptions[secondDefaultTown]
+	return secondBook().description(chapterTown, townHooksDestinations)
 }
 
 // bankShopRow is the composed town's shop room as the one shop page's row: the

@@ -13,15 +13,23 @@ import (
 	"againrom/pkg/ui"
 )
 
+// innTalkText is an inn profile's town conversation text source: a path
+// row reads the first game's file the town names; a section row reads a
+// section key of the town text file. Every row names both fields.
+type innTalkText struct {
+	section bool
+	hireKey string
+}
+
 type innProfile struct {
 	liveOffers                               bool
 	tokenActors, identityActors, keyedActors bool
 	disablePoorHire, squadHire               bool
-	sectionText, joinOnOpen, applyTalk       bool
+	joinOnOpen, applyTalk                    bool
 	queueOffers                              bool
 	leaveScene, soundBeforeTalk              bool
 	hire                                     *hireProfile
-	hireTalkKey                              string
+	talkText                                 innTalkText
 	rows                                     innRowProfile
 	// The page: the list of seats and how many are hires, the room page's
 	// seat inputs and selected person, the main-text slot of the mark a
@@ -137,15 +145,16 @@ func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
 		town.InnChapter: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, liveOffers: true,
 			tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
+			talkText: innTalkText{section: false, hireKey: ""},
 			rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				quiet: "the tavern is quiet - nobody here has work in this chapter"},
 			mark: secondInnHiredMark},
 		town.InnBank: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, identityActors: true, keyedActors: true,
-			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
+			applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
 			mark: secondInnHiredMark},
 		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, identityActors: true, keyedActors: true,
-			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
+			applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
 			mark: mainSlotQuestGiven, board: sessionBoard,
 			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}}},
@@ -584,13 +593,13 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		}
 		req := innTalkRequest{building: TownTavern, offer: seat.offer(), npc: seat.word.npc}
 		if seat.hire() {
-			if p.sectionText {
-				req.key = fmt.Sprintf(p.hireTalkKey, seat.word.npc)
+			if p.talkText.section {
+				req.key = fmt.Sprintf(p.talkText.hireKey, seat.word.npc)
 			} else {
 				req.candidate = seat.word.npc
 			}
 		} else {
-			if p.sectionText {
+			if p.talkText.section {
 				word := seat.word
 				if c := t.state(); c != nil {
 					if first, ok := c.innWord(seat.word.npc); ok {
@@ -599,7 +608,7 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 				}
 				req.key, req.word = secondTalkKey(word.npc, word.topic), &word
 			}
-			if !p.sectionText {
+			if !p.talkText.section {
 				t.composeShopFaces()
 			}
 		}
@@ -730,9 +739,9 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	}
 	payload := req.payload
 	if !req.loaded {
-		if p.sectionText {
+		if p.talkText.section {
 			var err error
-			payload, err = readSecondTownTalk(t.in, req.key)
+			payload, err = townTalkPayload(t.in, townTalkSection(req.key))
 			if err != nil {
 				return ui.TownAction{Msg: err.Error()}, false
 			}
@@ -754,7 +763,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 		}
 		return ui.TownAction{}, false
 	}
-	if p.sectionText {
+	if p.talkText.section {
 		if t.adapter == nil {
 			t.adapter = destinationTownCampaign{t}
 			t.defaults = secondDefaultTownDescription()
@@ -771,7 +780,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	if req.candidate == 0 {
 		t.resetTownSpeech()
 	}
-	if p.sectionText {
+	if p.talkText.section {
 		t.resolver = t.townSpeakers()
 	}
 	read := t.openTalk(t, payload, wasOpen)

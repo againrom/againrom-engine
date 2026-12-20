@@ -58,24 +58,55 @@ type townTalkProfile struct {
 	speech townSpeechNames
 }
 
+// firstTownTalkProfile and secondTownTalkProfile are the two rows of the
+// talk profiles; both name every field.
 var firstTownTalkProfile = townTalkProfile{
 	window:         ui.TownTalkProfile{CountShows: true, NeedsFont: true, ExposesFrame: true, ButtonNeedsArea: true},
-	openBeforePart: true, standingFace: true, mercenaryFaces: true,
-	speech: townSpeechNames{leafDirs: []string{"inn", "shop", "training"}},
+	trim:           false,
+	openBeforePart: true,
+	standingFace:   true,
+	mercenaryFaces: true,
+	speech: townSpeechNames{
+		leaf:         true,
+		leafDirs:     []string{"inn", "shop", "training"},
+		families:     nil,
+		heroNPC:      0,
+		heroLetters:  "",
+		plainLetter:  0,
+		heroFallback: false,
+	},
 }
 
 // secondTownTalkProfile's speech is R2-ENGINE-802's: the families and their
 // formats, the hero's letters and the plain letter.
-var secondTownTalkProfile = townTalkProfile{trim: true, speech: townSpeechNames{
-	families: []townSpeechFamily{{"talk", "talk", ""}, {"about", "about", "t000"}, {"accept", "accept", ""},
-		{"reject", "reject", ""}, {"keeper", "town", ""}, {"man", "town", ""}, {"guard", "town", ""}},
-	heroNPC: 21, heroLetters: "fams", plainLetter: 't',
-	heroFallback: true,
-}}
+var secondTownTalkProfile = townTalkProfile{
+	window:         ui.TownTalkProfile{CountShows: false, NeedsFont: false, ExposesFrame: false, ButtonNeedsArea: false},
+	trim:           true,
+	openBeforePart: false,
+	standingFace:   false,
+	mercenaryFaces: false,
+	speech: townSpeechNames{
+		leaf:         false,
+		leafDirs:     nil,
+		families:     []townSpeechFamily{{"talk", "talk", ""}, {"about", "about", "t000"}, {"accept", "accept", ""}, {"reject", "reject", ""}, {"keeper", "town", ""}, {"man", "town", ""}, {"guard", "town", ""}},
+		heroNPC:      21,
+		heroLetters:  "fams",
+		plainLetter:  't',
+		heroFallback: true,
+	},
+}
 
 // townTalkRules is each host talk rule's profile; an unnamed rule takes the
 // first game's.
 var townTalkRules = map[town.TalkMode]townTalkProfile{town.TalkBuilding: firstTownTalkProfile, town.TalkSection: secondTownTalkProfile}
+
+// townTalkRule is the profile row the host talk rule mode names.
+func townTalkRule(mode town.TalkMode) townTalkProfile {
+	if p, ok := townTalkRules[mode]; ok {
+		return p
+	}
+	return firstTownTalkProfile
+}
 
 // townTalkHost is what the town talk reads of its screen.
 type townTalkHost interface {
@@ -203,10 +234,7 @@ func (t *townScreen) talkOpen() bool { return t.campaignTown().talking() }
 func (t *townScreen) endTalk()       { t.campaignTown().endTalk() }
 
 func (t *townScreen) talkProfile() townTalkProfile {
-	if p, ok := townTalkRules[t.hostRules().Talk]; ok {
-		return p
-	}
-	return firstTownTalkProfile
+	return townTalkRule(t.hostRules().Talk)
 }
 
 func (t *townScreen) talkAudience() EventAudience {
