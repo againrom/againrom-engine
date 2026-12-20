@@ -41,10 +41,10 @@ type gameFiles struct {
 	// editorTables are the tables the map editor's routes read.
 	editorTables   editorTables
 	choiceCatalogs editorChoiceCatalogs
-	// compileScript gives the game's Worlds the dialect the edition's Script
+	// scriptCompiler gives the game's Worlds the dialect the edition's Script
 	// names.
-	compileScript func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)
-	menuLayout    menu.Layout
+	scriptCompiler mapload.ScriptCompiler
+	menuLayout     menu.Layout
 	// task is where the game keeps a mission's briefing and sub-objectives.
 	task           missionTextPages
 	eventText      func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
@@ -274,7 +274,7 @@ var firstGameFiles = gameFiles{
 	missionBookClosed:    true,
 	table:                databin.ROM1Layout,
 	mapFormat:            alm.FirstFormat,
-	compileScript:        mapload.CompileScript,
+	scriptCompiler:       mapload.FirstGameScript,
 	menuLayout:           menu.FirstLayout,
 	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
 		return ReadEventText(src, mission, event)
@@ -423,7 +423,7 @@ var secondGameFiles = gameFiles{
 	dialogueDefault:     dialogueDefaultText,
 	table:               databin.ROM2Layout,
 	mapFormat:           alm.SecondFormat,
-	compileScript:       mapload.CompileROM2Script,
+	scriptCompiler:      mapload.SecondGameScript,
 	menuLayout:          menu.SecondLayout,
 	task:                missionTextPages{sections: true},
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {

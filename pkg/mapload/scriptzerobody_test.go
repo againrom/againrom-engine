@@ -23,7 +23,7 @@ func TestSecondGameAliveCheckMarksABodyPlacedAtZeroHealth(t *testing.T) {
 	}}
 	want := []int32{1, 0, 0}
 
-	second, _, err := mapload.CompileROM2ScriptFrom(src, refs)
+	second, _, err := mapload.SecondGameScript.CompileFrom(src, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestSecondGameAliveCheckMarksABodyPlacedAtZeroHealth(t *testing.T) {
 		}
 	}
 
-	first, _, err := mapload.CompileScriptFrom(src, refs)
+	first, _, err := mapload.FirstGameScript.CompileFrom(src, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSecondGameLateGroupActionKeepsItsCountdownArgument(t *testing.T) {
 		node("plain group", 31, 2, par(2, 7), par(1, 9)),
 		node("late group other", 24, 3, par(2, 8500)),
 	}}
-	s, _, err := mapload.CompileROM2ScriptFrom(src, mapload.ScriptRefs{})
+	s, _, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil {
 		t.Fatal(err)
 	}

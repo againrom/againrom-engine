@@ -112,9 +112,9 @@ var cwPaths = []struct {
 		return w
 	}},
 	{"StartMissionScripted, a party and a script", func(t *testing.T, m *alm.Map) *sim.World {
-		sc, _, cerr := CompileScript(m, ScriptRefs{})
+		sc, _, cerr := FirstGameScript.Compile(m, ScriptRefs{})
 		if cerr != nil {
-			t.Fatalf("CompileScript: %v", cerr)
+			t.Fatalf("FirstGameScript.Compile: %v", cerr)
 		}
 		w, _, err := StartMissionScripted(m, nil, DifficultyNormal,
 			[]PartyMember{{Class: 1}}, sc)

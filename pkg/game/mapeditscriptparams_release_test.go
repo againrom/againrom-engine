@@ -150,7 +150,7 @@ func TestReleaseMapEditorParameterChangedPicksSaveReopenCompile(t *testing.T) {
 						if raw[index].Value[p] != target.Value {
 							t.Fatal("cold value", raw[index].Value[p], target.Value)
 						}
-						if _, _, err := mapload.CompileScript(m, mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m)}); err != nil {
+						if _, _, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m)}); err != nil {
 							t.Fatal(err)
 						}
 						parameterCompiledValue(t, m, raw[index], kind == "Condition", tag, target.Value)
@@ -180,7 +180,7 @@ func parameterCompiledValue(t *testing.T, m *alm.Map, n alm.ScriptNode, conditio
 	// one-player map (rule 8 of its story); a mission binds with that party.
 	refs := mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m),
 		PartyHeroes: tag == 2 && value == scriptprofile.PartyHeroesGroup}
-	program, report, err := mapload.CompileScriptFrom(src, refs)
+	program, report, err := mapload.FirstGameScript.CompileFrom(src, refs)
 	if err != nil || program == nil || len(report.OmittedActions) != 0 || len(report.OmittedChecks) != 0 {
 		t.Fatalf("changed node not compiled: %+v %v", report, err)
 	}

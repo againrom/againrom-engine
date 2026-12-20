@@ -68,7 +68,7 @@ func currentCursorRunProgram(t *testing.T, f *FrontEnd, actor sim.Entity, operat
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, _, err := mapload.CompileScript(m, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{91: actor.ID}})
+	program, _, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{91: actor.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}

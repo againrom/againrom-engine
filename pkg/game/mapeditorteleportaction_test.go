@@ -109,9 +109,9 @@ func TestFirstGameTeleportActionWritesAlmxReadsBackAndPlays(t *testing.T) {
 	}
 
 	// Compile and run in sim, then round-trip the current script program JSON.
-	prog, _, err := mapload.CompileScript(m, mapload.ScriptRefs{})
+	prog, _, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{})
 	if err != nil || !prog.Extended() {
-		t.Fatalf("CompileScript: %v extended=%v", err, prog != nil && prog.Extended())
+		t.Fatalf("FirstGameScript.Compile: %v extended=%v", err, prog != nil && prog.Extended())
 	}
 	u1 := sim.Entity{ID: 1, Owner: sim.SelfSlot, HP: 50, MaxHP: 50, X: 10, Y: 12, Domain: sim.DomainGround}
 	u2 := sim.Entity{ID: 2, Owner: sim.SelfSlot, HP: 50, MaxHP: 50, X: 8, Y: 12, Speed: 16, Domain: sim.DomainGround}

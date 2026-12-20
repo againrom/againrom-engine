@@ -25,8 +25,8 @@ func TestPlayerGroupValueIsCarriedWithoutAParty(t *testing.T) {
 	}
 	src := alm.Script{Conditions: []alm.ScriptNode{node("count", 1, 1, par(2, scriptprofile.PlayerGroupValue(2)))}}
 	for name, build := range map[string]func(alm.Script, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error){
-		"first game":  mapload.CompileScriptFrom,
-		"second game": mapload.CompileROM2ScriptFrom,
+		"first game":  mapload.FirstGameScript.CompileFrom,
+		"second game": mapload.SecondGameScript.CompileFrom,
 	} {
 		s, _, err := build(src, mapload.ScriptRefs{})
 		if err != nil {
@@ -47,8 +47,8 @@ func TestPartyHeroesGroupCompilesOnlyWhereTheBindingResolvedAParty(t *testing.T)
 		node("count other", 1, 2, par(2, 7)),
 	}}
 	for name, build := range map[string]func(alm.Script, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error){
-		"first game":  mapload.CompileScriptFrom,
-		"second game": mapload.CompileROM2ScriptFrom,
+		"first game":  mapload.FirstGameScript.CompileFrom,
+		"second game": mapload.SecondGameScript.CompileFrom,
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, err := build(src, mapload.ScriptRefs{PartyHeroes: true})

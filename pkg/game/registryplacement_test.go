@@ -323,7 +323,7 @@ func TestASecondGameMapPlacesAMetCompanionFromHisRecord(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, _, err := tableFiles(table).compileScript(m, campaignScriptRefs(m, table, nil, 40))
+		s, _, err := tableFiles(table).scriptCompiler.Compile(m, campaignScriptRefs(m, table, nil, 40))
 		if err != nil {
 			t.Fatal(err)
 		}

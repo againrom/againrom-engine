@@ -128,7 +128,7 @@ func TestLoadReresolvesHeroOrdinalsFromTheLoadedParty(t *testing.T) {
 	// The saved program built every node; the roster leaves 10003 unresolved,
 	// so the roles are compiled in the saved program's shape.
 	roles, err := currentScriptRolesProgram(world, nil, refs, func(_ *alm.Map, r mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error) {
-		return mapload.CompileScriptFrom(currentScriptRoleSource(), r)
+		return mapload.FirstGameScript.CompileFrom(currentScriptRoleSource(), r)
 	})
 	if err != nil {
 		t.Fatal(err)

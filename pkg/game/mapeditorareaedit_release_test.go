@@ -113,7 +113,7 @@ func areaSaveAs(t *testing.T, e *ui.MapEditor, name string) (*alm.Map, alm.Scrip
 // compiler packs the int, X, Y and constant slots in order.
 func areaCompiled(t *testing.T, m *alm.Map, sc alm.Script, reg, slot int, want int32) {
 	t.Helper()
-	prog, _, err := mapload.CompileScript(m, mapload.ScriptRefs{})
+	prog, _, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{})
 	if err != nil {
 		t.Fatalf("the game's decoder refused the saved map: %v", err)
 	}

@@ -29,7 +29,7 @@ func TestExtendedRecordCompilesGroupsListsAndMisses(t *testing.T) {
 			Acts: []uint32{2, 99, 7, 1, 2}}},
 		Extended: true, Variables: 150,
 	}
-	s, rep, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{})
+	s, rep, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestExtendedRecordCompilesGroupsListsAndMisses(t *testing.T) {
 	if tr.Pairs != [3]sim.ScriptPair{} || tr.Instants != [4]int32{sim.ScriptNone, sim.ScriptNone, sim.ScriptNone, sim.ScriptNone} {
 		t.Fatalf("the record slots of an extended trigger are used: %+v", tr)
 	}
-	second, _, err := mapload.CompileROM2ScriptFrom(src, mapload.ScriptRefs{})
+	second, _, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil || second.Dialect() != sim.ScriptROM2 || !second.Extended() || second.Variables() != 150 ||
 		!slices.Equal(second.Triggers()[0].Conditions, want) || !slices.Equal(second.Triggers()[0].Actions, tr.Actions) {
 		t.Fatal("the second game did not compile the extended record on its own operations", err)
@@ -71,7 +71,7 @@ func TestInteractiveMessageRaisesItsDialogue(t *testing.T) {
 			Acts: []uint32{1, 2, 3}}},
 		Extended: true, Variables: 150,
 	}
-	_, rep, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{})
+	_, rep, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestInteractiveMessageRaisesItsDialogue(t *testing.T) {
 	}
 	src.Extended = false
 	src.Triggers = []alm.ScriptTrigger{{Name: "T", Left: []uint32{1}, Right: []uint32{1}, Cmp: []uint32{0}, Acts: []uint32{1, 2}}}
-	_, rep, err = mapload.CompileScriptFrom(src, mapload.ScriptRefs{})
+	_, rep, err = mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil || len(rep.Dialogues) != 0 || len(rep.Raises) != 2 || rep.Raises[0].Event != 4 {
 		t.Errorf("original script: %+v %v", rep, err)
 	}
@@ -116,11 +116,11 @@ func TestInteractiveMessageMatchesCompilerInBothGames(t *testing.T) {
 			Extended:   true,
 			Variables:  100,
 		}
-		_, rep1, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{})
+		_, rep1, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{})
 		if err != nil {
 			t.Fatalf("%s ROM1: %v", tc.name, err)
 		}
-		_, rep2, err := mapload.CompileROM2ScriptFrom(src, mapload.ScriptRefs{})
+		_, rep2, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{})
 		if err != nil {
 			t.Fatalf("%s ROM2: %v", tc.name, err)
 		}

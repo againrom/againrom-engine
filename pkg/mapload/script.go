@@ -342,7 +342,22 @@ func (r ScriptReport) Empty() bool {
 		len(r.Raises) == 0
 }
 
-// CompileScript compiles a map's script into the program pkg/sim runs.
+// ScriptCompiler is one game's script compiler row: the operation vocabulary
+// whose profile rules its nodes, and the constructor of that game's script.
+// Compile and CompileFrom are the one compiler every row runs.
+type ScriptCompiler struct {
+	ops   scriptprofile.Ops
+	build func([]sim.ScriptCheck, []sim.ScriptInstant, []sim.ScriptTrigger) (*sim.Script, error)
+}
+
+var (
+	// FirstGameScript compiles the first game's scripts.
+	FirstGameScript = ScriptCompiler{ops: scriptprofile.OpsFirst, build: sim.NewScript}
+	// SecondGameScript compiles the second game's scripts.
+	SecondGameScript = ScriptCompiler{ops: scriptprofile.OpsSecond, build: sim.NewROM2Script}
+)
+
+// Compile compiles a map's script into the program pkg/sim runs.
 //
 // A map carrying no script compiles to no script and an empty report, which is
 // not an error: ten of the shipped corpus's loose maps author nothing that can
@@ -366,7 +381,7 @@ func (r ScriptReport) Empty() bool {
 // when refs.Roster says the hero band was resolved against the binding
 // roster; a ROM1 below-band unit or structure miss is reported in
 // ScriptReport.Unresolved and the node is still built (DIV-2792).
-func CompileScript(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
+func (c ScriptCompiler) Compile(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
 	if m == nil {
 		return nil, ScriptReport{}, nil
 	}
@@ -374,32 +389,20 @@ func CompileScript(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, erro
 	if err != nil {
 		return nil, ScriptReport{}, err
 	}
-	return CompileScriptFrom(src, refs)
-}
-
-// CompileScriptFrom is CompileScript over a script already decoded, and it is
-// where the three passes are. The two are separate entry points for the reason
-// FromALM and FromALMWith are: one is what a caller holding a map reaches for,
-// and the other is what a caller holding the script itself — or building one —
-// needs, without a map to route it through.
-func CompileScriptFrom(src alm.Script, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
-	return compileScriptFrom(src, refs, scriptprofile.OpsFirst, sim.NewScript)
-}
-
-func CompileROM2Script(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
-	if m == nil {
-		return nil, ScriptReport{}, nil
+	if scriptprofile.For(c.ops, src.Extended).AliveHeldBody {
+		refs.ZeroHealthBodies = ScriptZeroHealthBodies(m, refs.Units)
 	}
-	src, err := m.Script()
-	if err != nil {
-		return nil, ScriptReport{}, err
-	}
-	refs.ZeroHealthBodies = ScriptZeroHealthBodies(m, refs.Units)
-	return CompileROM2ScriptFrom(src, refs)
+	return c.CompileFrom(src, refs)
 }
 
-func CompileROM2ScriptFrom(src alm.Script, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
-	return compileScriptFrom(src, refs, scriptprofile.OpsSecond, sim.NewROM2Script)
+// CompileFrom is Compile over a script already decoded, and it is where the
+// three passes are. The two are separate entry points for the reason FromALM
+// and FromALMWith are: one is what a caller holding a map reaches for, and the
+// other is what a caller holding the script itself — or building one — needs,
+// without a map to route it through. A profile whose alive check reads the
+// held body takes the map's zero-health placements from Compile only.
+func (c ScriptCompiler) CompileFrom(src alm.Script, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
+	return compileScriptFrom(src, refs, c.ops, c.build)
 }
 
 // compileScriptFrom compiles src under the profile of operations ops, the

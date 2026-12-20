@@ -87,7 +87,7 @@ func copyLatches(t *testing.T, b []byte, n int) []int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, rep, err := mapload.CompileScript(m, mapload.ScriptRefs{Structures: mapload.ScriptStructures(m)})
+	program, rep, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{Structures: mapload.ScriptStructures(m)})
 	if err != nil || len(rep.OmittedChecks)+len(rep.OmittedActions) != 0 {
 		t.Fatalf("the script compiles with %+v: %v", rep, err)
 	}

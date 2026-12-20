@@ -26,7 +26,7 @@ func currentScriptRoleSource() alm.Script {
 
 func currentScriptRoleProgram(t *testing.T, refs mapload.ScriptRefs) *sim.Script {
 	t.Helper()
-	s, _, err := mapload.CompileScriptFrom(currentScriptRoleSource(), refs)
+	s, _, err := mapload.FirstGameScript.CompileFrom(currentScriptRoleSource(), refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestStatueQuestRoleResolvesByTheMaleMageFaceFourPredicate(t *testing.T) {
 		party[position] = heroMember("rood", false, true, 4)
 		ids := []sim.EntityID{91, 42, 13, 17, 0, 78}
 		refs := campaignScriptPartyRefs(&alm.Map{}, table, party, func(i int) sim.EntityID { return ids[i] }, nil)
-		program, _, err := mapload.CompileScriptFrom(src, refs)
+		program, _, err := mapload.FirstGameScript.CompileFrom(src, refs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +145,7 @@ func TestStatueQuestRoleResolvesByTheMaleMageFaceFourPredicate(t *testing.T) {
 		}
 		party[position] = heroMember("rood", false, true, 3)
 		refs = campaignScriptPartyRefs(&alm.Map{}, table, party, func(i int) sim.EntityID { return ids[i] }, nil)
-		_, rep, err := mapload.CompileScriptFrom(src, refs)
+		_, rep, err := mapload.FirstGameScript.CompileFrom(src, refs)
 		if err != nil || !slices.Contains(rep.OmittedChecks, 1) {
 			t.Fatal("a male mage with another face satisfied ordinal 5", err, rep.OmittedChecks)
 		}

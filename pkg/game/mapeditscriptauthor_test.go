@@ -130,7 +130,7 @@ func scriptAuthorWorld(t *testing.T, b []byte) *sim.World {
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, report, err := mapload.CompileScript(m, mapload.ScriptRefs{})
+	program, report, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{})
 	if err != nil || len(report.OmittedActions)+len(report.OmittedChecks)+len(program.Unsupported()) != 0 {
 		t.Fatalf("compile %v %+v", err, report)
 	}

@@ -19,7 +19,7 @@ func restoreCurrentScriptBindings(ms *Mission, table *mapload.Table) error {
 		return fmt.Errorf("current script party has incomplete entity bindings")
 	}
 	refs := campaignScriptPartyRefs(ms.Map, table, ms.Party, func(i int) sim.EntityID { return ms.Start.IDs[i] }, loadedPlacedHeroes(ms, table))
-	roles, err := currentScriptRolesProgram(ms.World, ms.Map, refs, tableFiles(table).compileScript)
+	roles, err := currentScriptRolesProgram(ms.World, ms.Map, refs, tableFiles(table).scriptCompiler.Compile)
 	if err != nil {
 		return err
 	}

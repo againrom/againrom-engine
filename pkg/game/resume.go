@@ -647,7 +647,7 @@ func resumeWorld(ms *Mission, s *Snapshot, table *mapload.Table) error {
 		if refs.HasCompanion {
 			// The old program built every node; so does this compile.
 			refs.Companion, refs.HasCompanion, refs.Roster = 0, false, false
-			if legacy, _, err := mapload.CompileScript(ms.Map, refs); err == nil {
+			if legacy, _, err := mapload.FirstGameScript.Compile(ms.Map, refs); err == nil {
 				ms.World.RestoreScriptBindings(legacy, freshScript)
 			}
 		}

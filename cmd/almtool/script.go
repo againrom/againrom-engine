@@ -93,7 +93,7 @@ func cmdScript(path string) error {
 	// is what this verb is for: the tool says what it cannot resolve instead of
 	// resolving it wrongly.
 	refs := mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m)}
-	s, rep, err := mapload.CompileScript(m, refs)
+	s, rep, err := mapload.FirstGameScript.Compile(m, refs)
 	if err != nil {
 		return err
 	}
@@ -182,7 +182,7 @@ func cmdScript(path string) error {
 	// IT IS WRITTEN INLINE rather than as functions taking the compiled types.
 	// internal/archtest's DAG refuses cmd/almtool -> pkg/sim, so no signature in
 	// this file may name ScriptTrigger, ScriptCheck or ScriptInstant; the values
-	// are reachable through mapload.CompileScript's return without naming their
+	// are reachable through mapload.FirstGameScript.Compile's return without naming their
 	// types, and closures keep it that way. The three helpers below take plain
 	// int32 for the same reason.
 	triggers, allChecks, allInstants := s.Triggers(), s.Checks(), s.Instants()
@@ -496,7 +496,7 @@ func unitBand(v uint32) string {
 // standing limitation of this tree and not of the run.
 //
 // Above the high edge is a static name table this tree does not carry. No
-// shipped map's reference falls there, per CompileScript's own comment, so the
+// shipped map's reference falls there, per FirstGameScript.Compile's own comment, so the
 // arm exists to keep the note honest if one ever does.
 func unitFailureNote(v uint32) string {
 	switch {

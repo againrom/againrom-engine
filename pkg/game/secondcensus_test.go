@@ -64,7 +64,7 @@ func TestSecondOmissionsAttributeEachTriggerToItsGreatestCause(t *testing.T) {
 		},
 	}
 	refs := mapload.ScriptRefs{Hero: 5, HasHero: true}
-	_, rep, err := mapload.CompileROM2ScriptFrom(src, refs)
+	_, rep, err := mapload.SecondGameScript.CompileFrom(src, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestSecondOmissionsAttributeEachTriggerToItsGreatestCause(t *testing.T) {
 		t.Error("an absent reference reported as a party artifact")
 	}
 
-	_, full, err := mapload.CompileROM2ScriptFrom(src, secondSaturatedRefs(refs, 5))
+	_, full, err := mapload.SecondGameScript.CompileFrom(src, secondSaturatedRefs(refs, 5))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -46,7 +46,7 @@ func TestReleaseSecondOutpostCensusAndRootMapPass(t *testing.T) {
 			continue
 		}
 		rootWith++
-		s, _, err := mapload.CompileROM2Script(m, mapload.ScriptRefs{})
+		s, _, err := mapload.SecondGameScript.Compile(m, mapload.ScriptRefs{})
 		if err != nil {
 			t.Fatal(keys[i], err)
 		}

@@ -56,7 +56,7 @@ type StructureFieldRef struct {
 // An empty result and a compile failure are separated by the error: a map that
 // authors no such node is a fact, and a map whose script did not compile is not.
 func StructureFieldRefs(m *alm.Map, t *Table) ([]StructureFieldRef, error) {
-	s, _, err := CompileScript(m, ScriptRefs{Structures: ScriptStructures(m)})
+	s, _, err := FirstGameScript.Compile(m, ScriptRefs{Structures: ScriptStructures(m)})
 	if err != nil {
 		return nil, err
 	}

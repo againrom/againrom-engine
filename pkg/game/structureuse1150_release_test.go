@@ -57,7 +57,7 @@ func TestReleaseStructureUse1150(t *testing.T) {
 			m := live.mission.state.Map
 			refs := campaignScriptPartyRefs(m, f.Table, party, func(i int) sim.EntityID { return live.mission.ids[i] }, nil)
 			refs.Structures = mapload.ScriptStructures(m)
-			currentScript, _, err := mapload.CompileScript(m, refs)
+			currentScript, _, err := mapload.FirstGameScript.Compile(m, refs)
 			if err != nil {
 				t.Fatal(err)
 			}

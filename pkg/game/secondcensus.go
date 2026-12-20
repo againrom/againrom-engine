@@ -411,7 +411,7 @@ func secondScript(c *SecondMapCensus, m *alm.Map, authored []alm.Unit, t *maploa
 	}
 	c.Checks, c.Instants, c.Triggers = len(src.Conditions), len(src.Actions), len(src.Triggers)
 	refs := campaignScriptRefs(m, t, party, 0)
-	_, fixture, err := mapload.CompileROM2ScriptFrom(src, refs)
+	_, fixture, err := mapload.SecondGameScript.CompileFrom(src, refs)
 	if err != nil {
 		return err
 	}
@@ -420,7 +420,7 @@ func secondScript(c *SecondMapCensus, m *alm.Map, authored []alm.Unit, t *maploa
 			c.UnboundHeroes = insertSorted(c.UnboundHeroes, int32(u.Value))
 		}
 	}
-	full, saturated, err := mapload.CompileROM2ScriptFrom(src, secondSaturatedRefs(refs, mapload.PartyEntity(m, 0)))
+	full, saturated, err := mapload.SecondGameScript.CompileFrom(src, secondSaturatedRefs(refs, mapload.PartyEntity(m, 0)))
 	if err != nil {
 		return err
 	}

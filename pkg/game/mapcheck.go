@@ -522,7 +522,7 @@ func (c *mapCheck) scriptReference() []mapHit {
 		return nil
 	}
 	var out []mapHit
-	_, report, err := tableFiles(c.x.table).compileScript(c.m, campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source)))
+	_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source)))
 	if err == nil {
 		for _, u := range report.Unresolved {
 			if u.Kind == mapload.ScriptRefUnit && u.Value >= scriptHeroBand && u.Value <= scriptHeroTop {
@@ -1086,7 +1086,7 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 	if c.scriptErr != nil {
 		return nil
 	}
-	_, report, err := tableFiles(c.x.table).compileScript(c.m, campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source)))
+	_, report, err := tableFiles(c.x.table).scriptCompiler.Compile(c.m, campaignScriptRefs(c.m, c.x.table, nil, sourceMission(c.source)))
 	if err != nil {
 		return nil
 	}

@@ -14,7 +14,7 @@ import (
 // The command tests call w.runInstant directly rather than going through a
 // compiled script and a firing trigger: AC-1..AC-20 are claims about
 // pkg/sim's own state machine, and a fixture that routed through
-// mapload.CompileScript would be measuring the binder as well. AC-10, the
+// mapload.FirstGameScript.Compile would be measuring the binder as well. AC-10, the
 // one claim that IS about the compiled report, is proven the same way
 // script_test.go already proves the others — over NewScript directly.
 

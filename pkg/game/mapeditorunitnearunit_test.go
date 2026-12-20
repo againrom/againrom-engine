@@ -53,7 +53,7 @@ func TestTriggerWizardUnitNearUnitWritesTheDistanceCheck(t *testing.T) {
 		t.Fatalf("the reopened wizard does not read the condition:\n%s", got)
 	}
 
-	program, _, err := mapload.CompileScriptFrom(sc, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{10: 1, 11: 2}})
+	program, _, err := mapload.FirstGameScript.CompileFrom(sc, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{10: 1, 11: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}

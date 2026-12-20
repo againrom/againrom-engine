@@ -115,7 +115,7 @@ func TestMessageScriptRaisesItsEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rep, err := tableFiles(checkInspector().table).compileScript(got, campaignScriptRefs(got, checkInspector().table, nil, 0))
+	_, rep, err := tableFiles(checkInspector().table).scriptCompiler.Compile(got, campaignScriptRefs(got, checkInspector().table, nil, 0))
 	if err != nil || len(rep.Raises) != 2 || rep.Raises[0].Event != 3 || rep.Raises[1].Event != 7 {
 		t.Fatalf("raises %+v %v", rep.Raises, err)
 	}

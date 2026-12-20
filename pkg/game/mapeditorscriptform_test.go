@@ -97,7 +97,7 @@ func TestScriptRoundTripPreservesTriggerName(t *testing.T) {
 			if err != nil || extendedScript.Triggers[1].Name != name || extendedScript.Triggers[1].Pairs() != 4 {
 				t.Fatalf("extended model: %v, %+v", err, extendedScript.Triggers)
 			}
-			program, _, err := mapload.CompileScript(extended, mapload.ScriptRefs{})
+			program, _, err := mapload.FirstGameScript.Compile(extended, mapload.ScriptRefs{})
 			if err != nil || !program.Extended() {
 				t.Fatal("extended mapload", err)
 			}
@@ -145,7 +145,7 @@ func TestScriptRoundTripPreservesTriggerName(t *testing.T) {
 					t.Errorf("fold writer mismatch %d: %v", i, err)
 				}
 			}
-			program, _, err = mapload.CompileScript(foldedMap, mapload.ScriptRefs{})
+			program, _, err = mapload.FirstGameScript.Compile(foldedMap, mapload.ScriptRefs{})
 			if err != nil || program.Extended() {
 				t.Fatal("folded mapload", err)
 			}

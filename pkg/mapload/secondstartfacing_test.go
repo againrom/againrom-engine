@@ -13,7 +13,7 @@ import (
 // a second-game World.
 func secondFacingScript(t *testing.T) *sim.Script {
 	t.Helper()
-	s, _, err := mapload.CompileROM2ScriptFrom(alm.Script{}, mapload.ScriptRefs{})
+	s, _, err := mapload.SecondGameScript.CompileFrom(alm.Script{}, mapload.ScriptRefs{})
 	if err != nil || s.Dialect() != sim.ScriptROM2 {
 		t.Fatalf("second-game script: %v", err)
 	}

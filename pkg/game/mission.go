@@ -351,7 +351,7 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 	// because the world is built to run the compiled program. A party of none
 	// binds nobody.
 	edition := tableEdition(t)
-	s, rep, raiseErr := tableFiles(t).compileScript(m, campaignScriptRefs(m, t, party, n))
+	s, rep, raiseErr := tableFiles(t).scriptCompiler.Compile(m, campaignScriptRefs(m, t, party, n))
 	// Mission 40 is owner-authored to protect the persistent companion added by
 	// scenario NPC 22. The shipped map has no VIP node for her, so this cannot be
 	// recovered from the ALM script; the stable party identity is the campaign

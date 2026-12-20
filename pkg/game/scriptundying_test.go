@@ -219,11 +219,11 @@ func TestScriptUndyingRefusals(t *testing.T) {
 	src := alm.Script{
 		Conditions: []alm.ScriptNode{{ID: 1, Opcode: mapload.AgainromScriptOperation(true), Type: [10]uint32{mapload.ScriptInt}, Value: [10]uint32{5}}},
 	}
-	if _, _, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{}); err == nil || !strings.Contains(err.Error(), "names no unit") {
+	if _, _, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{}); err == nil || !strings.Contains(err.Error(), "names no unit") {
 		t.Fatalf("health-below with no unit: %v", err)
 	}
 	src = alm.Script{Actions: []alm.ScriptNode{{ID: 1, Opcode: mapload.AgainromScriptOperation(false), Type: [10]uint32{mapload.ScriptInt}, Value: [10]uint32{1}}}}
-	if _, _, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{}); err == nil || !strings.Contains(err.Error(), "names no unit") {
+	if _, _, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{}); err == nil || !strings.Contains(err.Error(), "names no unit") {
 		t.Fatalf("undying with no unit: %v", err)
 	}
 	for _, x := range []int32{-32769, 32768} {

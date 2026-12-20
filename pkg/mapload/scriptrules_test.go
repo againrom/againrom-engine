@@ -45,11 +45,11 @@ func moved(p scriptprofile.Profile, low, high uint32) scriptprofile.Profile {
 // records. Both routes go through compileScriptFrom.
 func TestCompileRoutesApplyProfileEmptyRule(t *testing.T) {
 	var empty alm.Script
-	first, _, err := CompileScriptFrom(empty, ScriptRefs{})
+	first, _, err := FirstGameScript.CompileFrom(empty, ScriptRefs{})
 	if err != nil || first != nil {
 		t.Fatalf("first game empty script: got %v, %v; want nil, nil", first, err)
 	}
-	second, _, err := CompileROM2ScriptFrom(empty, ScriptRefs{})
+	second, _, err := SecondGameScript.CompileFrom(empty, ScriptRefs{})
 	if err != nil || second == nil {
 		t.Fatalf("second game empty script: got %v, %v; want a script, nil", second, err)
 	}
@@ -65,11 +65,11 @@ func TestCompileRoutesApplyProfileEmptyRule(t *testing.T) {
 			{Once: 1, Left: []uint32{1, 0, 0}, Right: []uint32{1, 0, 0}},
 		},
 	}
-	s1, _, err := CompileScriptFrom(src, ScriptRefs{})
+	s1, _, err := FirstGameScript.CompileFrom(src, ScriptRefs{})
 	if err != nil || len(s1.Triggers()) != 2 || !s1.Triggers()[0].Once || !s1.Triggers()[1].Once {
 		t.Fatalf("first game trigger Once: %v, %+v", err, s1)
 	}
-	s2, _, err := CompileROM2ScriptFrom(src, ScriptRefs{})
+	s2, _, err := SecondGameScript.CompileFrom(src, ScriptRefs{})
 	if err != nil || len(s2.Triggers()) != 2 || s2.Triggers()[0].Once || !s2.Triggers()[1].Once {
 		t.Fatalf("second game trigger Once: %v, %+v", err, s2)
 	}

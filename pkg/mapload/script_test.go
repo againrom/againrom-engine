@@ -36,9 +36,9 @@ func trg(name string, left, right, cmp [3]uint32, acts [4]uint32, once uint32) a
 
 func compile(t *testing.T, src alm.Script, refs mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport) {
 	t.Helper()
-	s, rep, err := mapload.CompileScriptFrom(src, refs)
+	s, rep, err := mapload.FirstGameScript.CompileFrom(src, refs)
 	if err != nil {
-		t.Fatalf("CompileScriptFrom: %v", err)
+		t.Fatalf("FirstGameScript.CompileFrom: %v", err)
 	}
 	return s, rep
 }
@@ -250,13 +250,13 @@ func TestATriggerSlotNamingAnIdThatWasNeverBuiltResolvesToZero(t *testing.T) {
 // TestAMapWithNoScriptCompilesToNone: an absent record is the loader's own
 // skipped arm and not an error.
 func TestAMapWithNoScriptCompilesToNone(t *testing.T) {
-	s, rep, err := mapload.CompileScriptFrom(alm.Script{}, mapload.ScriptRefs{})
+	s, rep, err := mapload.FirstGameScript.CompileFrom(alm.Script{}, mapload.ScriptRefs{})
 	if err != nil || s != nil || !rep.Empty() {
-		t.Errorf("CompileScriptFrom(empty) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
+		t.Errorf("FirstGameScript.CompileFrom(empty) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
 	}
-	s, rep, err = mapload.CompileScript(nil, mapload.ScriptRefs{})
+	s, rep, err = mapload.FirstGameScript.Compile(nil, mapload.ScriptRefs{})
 	if err != nil || s != nil || !rep.Empty() {
-		t.Errorf("CompileScript(nil) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
+		t.Errorf("FirstGameScript.Compile(nil) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
 	}
 }
 
@@ -483,11 +483,11 @@ func TestTheCompiledScriptReportsTheArmsThisBuildCannotEvaluate(t *testing.T) {
 // than each against its own fixture.
 func TestTheWholeRoadFromMapBytes(t *testing.T) {
 	m := scriptFixtureMap(t)
-	s, rep, err := mapload.CompileScript(m, mapload.ScriptRefs{
+	s, rep, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{
 		Units: mapload.ScriptUnits(m, nil), Hero: 7, HasHero: true,
 	})
 	if err != nil {
-		t.Fatalf("CompileScript: %v", err)
+		t.Fatalf("FirstGameScript.Compile: %v", err)
 	}
 	if len(s.Checks()) != 2 || len(s.Instants()) != 1 || len(s.Triggers()) != 1 {
 		t.Fatalf("compiled %d checks, %d instants, %d triggers; want 2, 1, 1",
@@ -975,7 +975,7 @@ func TestAnUnresolvableActionUnitReferenceIsReportedAndAbsent(t *testing.T) {
 // 0129 AC-5 — an ACTION node's SECOND unit reference reaches the compiled
 // instant, on the same terms the condition pass has always carried it onto
 // ScriptCheck. bindParams already resolved the pair for every node it binds;
-// only CompileScriptFrom's action literal was throwing the second half away.
+// only FirstGameScript.CompileFrom's action literal was throwing the second half away.
 // ---------------------------------------------------------------------------
 
 // TestAnActionNodesTwoUnitReferencesReachTheCompiledInstant is AC-5's first two

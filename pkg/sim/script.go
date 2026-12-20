@@ -899,7 +899,7 @@ func (t *ScriptTrigger) actions() []int32 {
 // condition. It therefore runs on the script cadence, increments the ordinary
 // loss counter, survives the byte form, and participates in the world digest;
 // it is not a presentation-side verdict. The caller supplies an already-bound
-// entity id, on the same terms as CompileScript's Target_Unit references.
+// entity id, on the same terms as FirstGameScript.Compile's Target_Unit references.
 //
 // A check is also required to own a register even though the VIP arm writes no
 // value. The first unowned register is used so this addition cannot collide

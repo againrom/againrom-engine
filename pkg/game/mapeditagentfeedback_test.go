@@ -144,7 +144,7 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 	}
 	must("write_trigger", victory(int64(id)))
 	compiledMap := mustMap(t, e.Document().SourceBytes)
-	compiled, report, err := mapload.CompileScript(compiledMap, mapload.ScriptRefs{Units: mapload.ScriptUnits(compiledMap, nil)})
+	compiled, report, err := mapload.FirstGameScript.Compile(compiledMap, mapload.ScriptRefs{Units: mapload.ScriptUnits(compiledMap, nil)})
 	if err != nil || len(report.Unresolved) != 0 {
 		t.Fatalf("compile the victory: %+v, %v", report, err)
 	}

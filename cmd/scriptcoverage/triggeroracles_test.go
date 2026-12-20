@@ -79,9 +79,9 @@ func triggerClosureDropCells(t *testing.T) {
 		{Label: "other", Opcode: 2, ID: 2, Type: [10]uint32{1, 1}, Value: [10]uint32{9, 9}},
 		{Label: "high", Opcode: dropOpcode, ID: 3, Type: [10]uint32{1, 1}, Value: [10]uint32{0x1211, 0x13}},
 	}}
-	_, rep, err := mapload.CompileScriptFrom(src, mapload.ScriptRefs{})
+	_, rep, err := mapload.FirstGameScript.CompileFrom(src, mapload.ScriptRefs{})
 	if err != nil {
-		t.Fatalf("CompileScriptFrom: %v", err)
+		t.Fatalf("FirstGameScript.CompileFrom: %v", err)
 	}
 	wantReport := []mapload.ScriptCell{{X: 17, Y: 66}, {X: 0x1211, Y: 0x13}}
 	if !reflect.DeepEqual(rep.DropCells, wantReport) {

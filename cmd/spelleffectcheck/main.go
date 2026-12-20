@@ -84,7 +84,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "spelleffectcheck:", name, err)
 			os.Exit(1)
 		}
-		program, _, err := mapload.CompileScript(m, mapload.ScriptRefs{})
+		program, _, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "spelleffectcheck:", name, err)
 			os.Exit(1)

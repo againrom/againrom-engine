@@ -313,7 +313,7 @@ func distinctRaises(t *testing.T, x *MapInspector, raw []byte) []int32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rep, err := tableFiles(x.table).compileScript(m, campaignScriptRefs(m, x.table, nil, 0))
+	_, rep, err := tableFiles(x.table).scriptCompiler.Compile(m, campaignScriptRefs(m, x.table, nil, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

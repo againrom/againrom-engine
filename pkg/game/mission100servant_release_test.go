@@ -107,7 +107,7 @@ func TestReleaseMission100ServantLeavesAtTheWin(t *testing.T) {
 			}
 			every := refs
 			every.Roster = false
-			whole, _, err := mapload.CompileScript(m, every)
+			whole, _, err := mapload.FirstGameScript.Compile(m, every)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -130,7 +130,7 @@ func TestReleaseMission100ServantLeavesAtTheWin(t *testing.T) {
 					t.Fatal("the loaded program differs from the one the mission load built")
 				}
 				ms := f.live.mission.state
-				again, _, err := mapload.CompileScript(ms.Map, campaignScriptPartyRefs(ms.Map, f.Table, ms.Party,
+				again, _, err := mapload.FirstGameScript.Compile(ms.Map, campaignScriptPartyRefs(ms.Map, f.Table, ms.Party,
 					func(i int) sim.EntityID { return ms.Start.IDs[i] }, loadedPlacedHeroes(ms, f.Table)))
 				if err != nil || len(again.Instants()) != len(loaded.Instants()) || len(again.Checks()) != len(loaded.Checks()) ||
 					!reflect.DeepEqual(again.Triggers(), loaded.Triggers()) {

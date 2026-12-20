@@ -105,7 +105,7 @@ func TestReleaseSecondKaargIglezKeepsThroughTownSave(t *testing.T) {
 func secondThirtyFixture(t *testing.T, f *FrontEnd) []uint32 {
 	t.Helper()
 	m := f.live.mission.state
-	_, rep, err := mapload.CompileROM2Script(m.Map, campaignScriptRefs(m.Map, f.Table, m.Party, m.Number))
+	_, rep, err := mapload.SecondGameScript.Compile(m.Map, campaignScriptRefs(m.Map, f.Table, m.Party, m.Number))
 	if err != nil {
 		t.Fatal(err)
 	}
