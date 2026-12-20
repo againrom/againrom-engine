@@ -103,16 +103,19 @@ func spellSelfKind(rule sim.SpellRule) bool {
 	return spellSelfOnly(rule) || sim.SpellArmSelfAimed(rule.ArmID()) && !rule.TargetsUnit && rule.Area
 }
 
-// spellBookTarget is a book entry's target in every book: the catalog value
-// (AI-1306, DIV-6338), else the rule columns' cell order and no unit cursor.
+// spellBookTarget is a book entry's target in every book, read through the
+// catalog value's row (AI-1306, DIV-6338).
 func spellBookTarget(game rules.SpellGame, rule sim.SpellRule) (pointTarget, unitTarget bool) {
-	switch rules.SpellBookTarget(game, int(rule.ID)) {
-	case rules.BookTargetPoint:
-		return true, false
-	case rules.BookTargetUnit:
-		return false, true
-	}
-	return spellRuleCellOrder(rule), false
+	return bookTargets[rules.SpellBookTarget(game, int(rule.ID))](rule)
+}
+
+// bookTargets is the one target source: each catalog value's point and unit
+// answer. BookTargetRule, the value of a row the catalog leaves open and of an
+// id it does not hold, takes the rule columns' cell order and no unit cursor.
+var bookTargets = [...]func(sim.SpellRule) (pointTarget, unitTarget bool){
+	rules.BookTargetRule:  func(rule sim.SpellRule) (bool, bool) { return spellRuleCellOrder(rule), false },
+	rules.BookTargetPoint: func(sim.SpellRule) (bool, bool) { return true, false },
+	rules.BookTargetUnit:  func(sim.SpellRule) (bool, bool) { return false, true },
 }
 
 // spellRuleCellOrder: a row naming no unit, an area or a cell-aimed arm.

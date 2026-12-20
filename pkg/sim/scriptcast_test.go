@@ -14,6 +14,9 @@ package sim
 // (spec SC-1).
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"reflect"
 	"testing"
 )
@@ -633,6 +636,40 @@ func TestAUnitCastWhoseTargetIsGoneLandsNothing(t *testing.T) {
 		}
 		if got := w.ScriptCasts(); len(got) != 0 {
 			t.Errorf("spell %d left %+v pending", spell, got)
+		}
+	}
+}
+
+// A script cast and an actor's book cast land through one landing: neither
+// calls an area, prismatic, point or delivery primitive itself.
+func TestScriptCastLandsThroughTheCastLanding(t *testing.T) {
+	primitives := map[string]bool{"landArea": true, "landAreaFacing": true, "landAreaAimed": true,
+		"applyPrismatic": true, "ordinaryEffect": true, "queueSpellDelivery": true, "queuePointDelivery": true}
+	for file, funcs := range map[string][]string{"spell.go": {"castSpell"}, "scriptcast.go": nil} {
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		landings := 0
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || funcs != nil && !contains(funcs, fn.Name.Name) {
+				continue
+			}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok {
+					if primitives[sel.Sel.Name] {
+						t.Errorf("%s: %s calls %s instead of landCast", file, fn.Name.Name, sel.Sel.Name)
+					}
+					if sel.Sel.Name == "landCast" {
+						landings++
+					}
+				}
+				return true
+			})
+		}
+		if landings != 1 {
+			t.Errorf("%s: %d landCast calls, want 1", file, landings)
 		}
 	}
 }

@@ -189,99 +189,44 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 	if !ok {
 		return
 	}
-	if rule.Area {
-		if x, y, landed := w.landAreaCast(c, rule, obs); landed {
-			obs.recordScriptCast(c, rule.ID, x, y, nil)
-		}
+	vi, x, y, ok := w.scriptCastDestination(c, rule)
+	if !ok {
 		return
 	}
-	if x, y, victims, landed := w.landPointCast(c, rule); landed {
-		obs.recordScriptCast(c, rule.ID, x, y, victims)
-	}
-}
-
-// landAreaCast places the area effect an area row leaves behind.
-//
-// THE DESTINATION IS THE RECORD'S OWN FOR A CELL CAST AND THE TARGET'S CURRENT
-// CELL FOR A UNIT CAST. A unit cast whose target the world no longer holds, or
-// has reached the -10 ordinary-target boundary, lands nothing.
-//
-// THE LIFETIME IS `(AreaDuration << 4) + (power << 4)/10`, MAGIC-SHAPE-008's
-// corrected expression — the first term is the `Area Effect Duaration` column
-// and NOT the distribution value, which is the clause that row was retracted
-// for. The second term is added only when the power is non-zero, which is the
-// `L05105` branch. Both terms are computed in a width wider than the word the
-// result is stored in and then truncated, which is what the original's own
-// 16-bit field does.
-func (w *World) landAreaCast(c scriptCast, rule SpellRule, obs *castObs) (int32, int32, bool) {
-	if flightWithoutSpeedRefusal(rule) != "" {
-		return 0, 0, false
-	}
-	x, y := int32(c.ToX), int32(c.ToY)
-	if c.AtUnit {
-		i := indexOfEntity(w.entities, c.Target)
-		if i < 0 || !spellTargetable(w.entities[i], rule) {
-			return 0, 0, false
-		}
-		x, y = w.entities[i].X, w.entities[i].Y
-	}
-	return x, y, w.landArea(rule, c.Power, 0, false, int32(c.FromX), int32(c.FromY), x, y, obs)
-}
-
-// landPointCast applies a point row to the cast's target unit.
-//
-// A CELL CAST LANDS NOTHING HERE. A point effect requires a target unit and a
-// destination cell is not one; the original says so itself, by printing an error
-// and building nothing.
-//
-// WHAT THIS BUILD DOES WITH A POINT ROW IS THE TWO ARMS IT ALREADY HAS (spec
-// SC-1): a damaging row rolls its damage through applySpellDamage and a
-// restorative row heals through applySpellHealing, both at the CAST'S OWN POWER
-// rather than at a caster's — there is no caster to read a level or a Mind from,
-// and the power is what the script authored, or the 99 instant 21's constructor
-// substituted for a zero.
-//
-// A ROW THAT IS NEITHER USED TO LAND NOTHING, and 0165's own comment recorded
-// that as the story's chief limitation. It is no longer true: 1001 wired the
-// point arms `MAGIC-CEIL-013` enumerates into the ordinary application path, so
-// the six spells the shipped instant-24 nodes name — Stone Curse, Bless and the
-// four Protections — now attach their effects here, at the cast's own power,
-// through the same owner a commanded cast reaches: this function's own call is
-// `ordinaryEffect(-1, i, rule, power)`. Whether every one of the 20 shipped
-// instant-24 nodes lands state is a measurement nobody has taken; what changed
-// is that the arm exists, not that its coverage was counted.
-//
-// NONE OF THE EIGHT REFUSALS A COMMANDED CAST TAKES IS ASKED. A script cast has
-// no caster to be alive, to be a mage, to know the spell, to stand in range, to
-// be off its cadence floor or to pay a mana cost; the constructor builds the
-// spell object unconditionally. What is asked is only that the target is a unit
-// the world holds and that it is alive.
-func (w *World) landPointCast(c scriptCast, rule SpellRule) (int32, int32, []CellPoint, bool) {
-	if flightWithoutSpeedRefusal(rule) != "" {
-		return 0, 0, nil, false
-	}
-	if !c.AtUnit {
-		return 0, 0, nil, false
-	}
-	i := indexOfEntity(w.entities, c.Target)
-	if i < 0 || !spellTargetable(w.entities[i], rule) || prismaticBodyPrimary(w.entities[i], rule) {
-		return 0, 0, nil, false
-	}
-	x, y := w.entities[i].X, w.entities[i].Y
-	power := int32(c.Power)
-	var victims []CellPoint
-	if spellArmOf(rule.arm()).prismatic {
-		victims = w.applyPrismatic(-1, i, rule, power)
-	} else if rule.Delivery == 2 {
-		w.queueSpellDelivery(spellDelivery{Target: c.Target, X: x, Y: y, FromX: int32(c.FromX), FromY: int32(c.FromY), Rule: rule, Power: power})
-	} else if !w.ordinaryEffect(-1, i, rule, power) {
-		return 0, 0, nil, false
+	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY)}, rule, int32(c.Power), vi, x, y, obs)
+	if !landed {
+		return
 	}
 	// The mark says a unit was touched by a spell, and it is set only where
 	// something was applied — on the target alone, because the caster this
 	// mark's other half would name does not exist.
-	if rule.Delivery != 2 {
-		w.markSpellEffect(i, rule.ID)
+	if !rule.Area && rule.Delivery != 2 {
+		w.markSpellEffect(vi, rule.ID)
 	}
-	return x, y, victims, true
+	obs.recordScriptCast(c, rule.ID, x, y, victims)
+}
+
+// scriptCastDestination is the entity and cell a script cast lands on, and
+// false when it lands nothing. A cell cast lands an area row on the record's
+// own cell and a point row nowhere: a point effect requires a target unit, and
+// the original prints an error and builds nothing. A unit cast lands on the
+// target's current cell; a target the world no longer holds, or one past the
+// -10 ordinary-target boundary, takes nothing. None of the eight refusals of a
+// commanded cast is asked: the script has no caster to be alive, a mage, in
+// range, off its cadence floor or able to pay. The landing is landCast's at
+// the cast's own power (the authored one, or the 99 instant 21 substitutes for
+// a zero); an area lifetime is `(AreaDuration << 4) + (power << 4)/10`
+// (MAGIC-SHAPE-008), the second term only for a non-zero power.
+func (w *World) scriptCastDestination(c scriptCast, rule SpellRule) (int, int32, int32, bool) {
+	if flightWithoutSpeedRefusal(rule) != "" {
+		return -1, 0, 0, false
+	}
+	if !c.AtUnit {
+		return -1, int32(c.ToX), int32(c.ToY), rule.Area
+	}
+	i := indexOfEntity(w.entities, c.Target)
+	if i < 0 || !spellTargetable(w.entities[i], rule) || !rule.Area && prismaticBodyPrimary(w.entities[i], rule) {
+		return -1, 0, 0, false
+	}
+	return i, w.entities[i].X, w.entities[i].Y, true
 }

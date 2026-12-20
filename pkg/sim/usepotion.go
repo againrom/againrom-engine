@@ -35,12 +35,8 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 		e := &w.entities[i]
 		mode := EffectMode(effect.Mode)
 		if effectIsTimed(mode) {
-			if e.ActorLoad.Source.Class == 2 {
-				if !w.attachSourcePotionEffect(i, effect) {
-					return false
-				}
-			} else {
-				w.attachPotionEffect(e.ID, effect)
+			if !w.attachPotion(i, effect, potionRouteOf(*e)) {
+				return false
 			}
 			continue
 		}
@@ -165,70 +161,116 @@ func (w *World) CopyPotionEffects(source *World) {
 	}
 }
 
+// potionRoute is how a timed potion's delta reaches its actor.
+type potionRoute struct {
+	// derive: a source actor's derive unwinds a replaced record and lands the
+	// delta before the record is inserted, and a failed derive fails the whole
+	// item transaction instead of leaving a deleted old record or a partly
+	// applied effect list. Otherwise a replaced record leaves through the
+	// expiry inverse.
+	derive bool
+	// dispatch: the live effect dispatch lands the delta after insertion.
+	dispatch bool
+}
+
+var (
+	potionLive   = potionRoute{dispatch: true}
+	potionSource = potionRoute{derive: true}
+	// potionWritten inserts a record an earlier build already applied, as
+	// written, with no delta.
+	potionWritten = potionRoute{}
+)
+
+func potionRouteOf(e Entity) potionRoute {
+	if e.ActorLoad.Source.Class == 2 {
+		return potionSource
+	}
+	return potionLive
+}
+
+// attachPotion is the one attachment of a timed potion effect to actor i.
 // All non-spell potions share Token id zero. Replacement preserves the old
 // characteristic and mode, even when the new potion names a different one
 // (MAGIC-CONSUME-143). No spell cast or spell-book mark is produced here.
-func (w *World) attachPotionEffect(id EntityID, incoming ItemEffect) {
+func (w *World) attachPotion(i int, incoming ItemEffect, route potionRoute) bool {
+	id := w.entities[i].ID
 	kind := map[uint8]EffectKind{8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption}[incoming.Kind]
 	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
 	k, exists := effectIndex(w.attached, id, 0)
 	if exists {
 		if mode == EffectContinuous {
 			w.attached[k].Remaining = duration
-			return
+			return true
 		}
-		kind, mode = w.attached[k].Kind, w.attached[k].Mode
-		w.removeAttachedAt(k)
-		k, _ = effectIndex(w.attached, id, 0)
+		old := w.attached[k]
+		kind, mode = old.Kind, old.Mode
+		if !route.derive {
+			w.removeAttachedAt(k)
+		} else {
+			if old.Mode != EffectContinuous {
+				if _, ok := w.sourceEffect(i, old.Kind, -old.Magnitude); !ok {
+					return false
+				}
+			}
+			w.attached = append(w.attached[:k], w.attached[k+1:]...)
+		}
 	}
-	effect := ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	absorbs := kind == EffectAbsorption && mode != EffectContinuous
+	if route.derive {
+		landed, ok := w.sourceEffect(i, kind, magnitude)
+		if !ok {
+			return false
+		}
+		if absorbs {
+			magnitude = landed
+		}
+	}
+	k, _ = effectIndex(w.attached, id, 0)
 	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = effect
-	if ti := indexOfEntity(w.entities, id); ti >= 0 {
+	w.attached[k] = ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	if ti := indexOfEntity(w.entities, id); route.dispatch && ti >= 0 {
 		// Keep the nominal magnitude even for a class-inapplicable mana
 		// effect: a later id-zero replacement still retains its kind.
-		if landed, _ := w.applyEffectDelta(ti, kind, magnitude); kind == EffectAbsorption && mode != EffectContinuous {
+		if landed, _ := w.applyEffectDelta(ti, kind, magnitude); absorbs {
 			w.attached[k].Magnitude = landed
 		}
 	}
+	return true
 }
 
 // RestorePotionEffect applies a carried timer to a fresh actor exactly once.
 // Native world decoding never calls this constructor.
 func (w *World) RestorePotionEffect(id EntityID, effect ActiveEffect) bool {
 	itemEffect, ok := potionAttachment(effect)
-	if !ok || indexOfEntity(w.entities, id) < 0 {
+	i := indexOfEntity(w.entities, id)
+	if !ok || i < 0 || !w.sourceDeriveReady(i) {
 		return false
 	}
-	if !w.sourceDeriveReady(indexOfEntity(w.entities, id)) {
+	route := potionRouteOf(w.entities[i])
+	if !route.derive {
+		return w.attachPotion(i, itemEffect, route)
+	}
+	n := w.sourceMutationCopy(i)
+	if !n.attachPotion(i, itemEffect, route) {
 		return false
 	}
-	if i := indexOfEntity(w.entities, id); w.entities[i].ActorLoad.Source.Class == 2 {
-		n := w.sourceMutationCopy(i)
-		if !n.attachSourcePotionEffect(i, itemEffect) {
-			return false
-		}
-		*w = n
-		return true
-	}
-	w.attachPotionEffect(id, itemEffect)
+	*w = n
 	return true
 }
 
+// RestoreAppliedPotionEffect attaches a record an earlier build already
+// applied, as written, when id holds no potion record.
 func (w *World) RestoreAppliedPotionEffect(id EntityID, effect ActiveEffect) bool {
-	if _, ok := potionAttachment(effect); !ok || indexOfEntity(w.entities, id) < 0 {
+	itemEffect, ok := potionAttachment(effect)
+	i := indexOfEntity(w.entities, id)
+	if !ok || i < 0 {
 		return false
 	}
-	k, exists := effectIndex(w.attached, id, 0)
-	if exists {
+	if _, exists := effectIndex(w.attached, id, 0); exists {
 		return false
 	}
-	w.attached = append(w.attached, ActiveEffect{})
-	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = ActiveEffect{Target: id, Kind: effect.Kind, Mode: effect.Mode,
-		Magnitude: effect.Magnitude, Remaining: effect.Remaining}
-	return true
+	return w.attachPotion(i, itemEffect, potionWritten)
 }
 
 // RestoreCarriedPotionEffect restores the new actor's effective delta while
@@ -321,41 +363,5 @@ func (w *World) consumeCarriedUnit(i, index int) bool {
 	if w != live {
 		*live = *w
 	}
-	return true
-}
-
-// The source arm follows the same id-zero replacement law, but a failed
-// derive must propagate to the whole item transaction instead of leaving a
-// deleted old attachment or a partly applied ordered effect list.
-func (w *World) attachSourcePotionEffect(i int, incoming ItemEffect) bool {
-	id := w.entities[i].ID
-	kind := map[uint8]EffectKind{8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption}[incoming.Kind]
-	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
-	k, exists := effectIndex(w.attached, id, 0)
-	if exists {
-		if mode == EffectContinuous {
-			w.attached[k].Remaining = duration
-			return true
-		}
-		old := w.attached[k]
-		kind, mode = old.Kind, old.Mode
-		if old.Mode != EffectContinuous {
-			if _, ok := w.sourceEffect(i, old.Kind, -old.Magnitude); !ok {
-				return false
-			}
-		}
-		w.attached = append(w.attached[:k], w.attached[k+1:]...)
-	}
-	landed, ok := w.sourceEffect(i, kind, magnitude)
-	if !ok {
-		return false
-	}
-	if kind == EffectAbsorption && mode != EffectContinuous {
-		magnitude = landed
-	}
-	k, _ = effectIndex(w.attached, id, 0)
-	w.attached = append(w.attached, ActiveEffect{})
-	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
 	return true
 }

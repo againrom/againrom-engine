@@ -213,7 +213,10 @@ func TestDeliveryPrismaticCapsTheFanAndKeepsPrimaryFirst(t *testing.T) {
 
 func TestDeliveryScriptUsesAuthoredSourceForItsClock(t *testing.T) {
 	w := deliveryTestWorld(t, 1)
-	_, _, _, ok := w.landPointCast(scriptCast{AtUnit: true, Target: 2, FromX: 4, FromY: 1}, w.spells[0])
+	vi, x, y, ok := w.scriptCastDestination(scriptCast{AtUnit: true, Target: 2, FromX: 4, FromY: 1}, w.spells[0])
+	if ok {
+		_, ok = w.landCast(castSource{ci: -1, fromX: 4, fromY: 1}, w.spells[0], 0, vi, x, y, nil)
+	}
 	if !ok || len(w.deliveries) != 1 || w.deliveries[0].Remaining != 2 || w.entities[1].SpellFX != 0 {
 		t.Fatal("script source or early impact", w.deliveries)
 	}

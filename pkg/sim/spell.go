@@ -990,6 +990,40 @@ func SpellCharacteristicsAtPower(game rules.SpellGame, r Rules, rule SpellRule, 
 	return c
 }
 
+// castSource is the row a cast lands from: an actor's book cast, or a map
+// script's temporary caster, which has no actor (ci -1, no caster id) and
+// flies from the cells its record names.
+type castSource struct {
+	ci           int
+	caster       EntityID
+	hasCaster    bool
+	fromX, fromY int32
+	facing       uint8
+	fixedFacing  bool
+	aim          areaAim
+	// fanPrepared: a flying Prismatic Spray whose fan was queued at
+	// admission (MAGIC-CASTCLOCK-171) lands nothing more here.
+	fanPrepared bool
+}
+
+// landCast is the one landing of an admitted cast: an area row at (x, y), a
+// point row on entity vi. It returns the prismatic victims and whether
+// anything landed. Admission, cost, marks and awards stay with the source.
+func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x, y int32, obs *castObs) ([]CellPoint, bool) {
+	switch {
+	case rule.Area:
+		return nil, w.landAreaAimed(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, src.facing, src.fixedFacing, obs)
+	case src.fanPrepared:
+		return nil, true
+	case spellArmOf(rule.arm()).prismatic:
+		return w.applyPrismatic(src.ci, vi, rule, power), true
+	case rule.Delivery == 2 && !src.hasCaster:
+		w.queueSpellDelivery(spellDelivery{Target: w.entities[vi].ID, X: x, Y: y, FromX: src.fromX, FromY: src.fromY, Rule: rule, Power: power})
+		return nil, true
+	}
+	return nil, w.ordinaryEffect(src.ci, vi, rule, power)
+}
+
 func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs) bool {
 	caster := &w.entities[ci]
 	casterID := caster.ID
@@ -1048,14 +1082,14 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	arm := spellArmOf(rule.arm())
 	w.burst.raised = 0
 	summoned := w.summonIDs(rule, ci, vi)
-	var victims []CellPoint
-	if rule.Area {
-		w.landAreaAimed(areaAim{Target: victim, Has: true}, rule, uint16(power), caster.ID, true, caster.X, caster.Y, aimX, aimY, caster.Facing, true, obs)
-	} else if arm.prismatic && rule.Delivery == 2 && w.bookAlreadyPaid(caster.ID, spellID) {
-		// Its fan was prepared at admission (MAGIC-CASTCLOCK-171).
-	} else if arm.prismatic {
-		victims = w.applyPrismatic(ci, vi, rule, power)
-	} else if !w.ordinaryEffect(ci, vi, rule, power) {
+	// An area landing's refusal was answered before the cost; its result is
+	// not read here.
+	victims, landed := w.landCast(castSource{ci: ci, caster: caster.ID, hasCaster: true,
+		fromX: caster.X, fromY: caster.Y, facing: caster.Facing, fixedFacing: true,
+		aim:         areaAim{Target: victim, Has: true},
+		fanPrepared: arm.prismatic && rule.Delivery == 2 && w.bookAlreadyPaid(caster.ID, spellID)},
+		rule, power, vi, aimX, aimY, obs)
+	if !landed && !rule.Area {
 		return false
 	}
 	if arm.controlSpirit {
