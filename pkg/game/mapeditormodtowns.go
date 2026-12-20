@@ -184,28 +184,34 @@ func talkPart(source []byte, section string) []byte {
 
 func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town.OfferRow, value string) error {
 	path, section, ok := s.talkAddress(r)
-	if !ok || !slices.Contains(textLanguages(), lang) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 ||
-		section != "" && strings.ContainsAny(value, "#\x00") {
-		return wordErr("editor.towns.err.talk")
+	refused := wordErr("editor.towns.err.talk")
+	bad := func(_, value string) error {
+		if !ok || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 || section != "" && strings.ContainsAny(value, "#\x00") {
+			return refused
+		}
+		return nil
 	}
-	src, available, err := s.talkSource(d, lang, path, section)
-	if err != nil {
-		return err
-	}
-	if !available {
-		return wordErr("editor.towns.err.talk")
-	}
-	part := mod.EditTalkText(talkPart(src, section), r.NPC, value)
-	if section != "" {
-		full, err := withTextSection(string(src), section, string(part))
+	store := func(lang, value string) error {
+		src, available, err := s.talkSource(d, lang, path, section)
 		if err != nil {
 			return err
 		}
-		part = []byte(full)
+		if !available {
+			return refused
+		}
+		part := mod.EditTalkText(talkPart(src, section), r.NPC, value)
+		if section != "" {
+			full, err := withTextSection(string(src), section, string(part))
+			if err != nil {
+				return err
+			}
+			part = []byte(full)
+		}
+		rel, _ := talkFile(d, lang, path)
+		d.Files[rel] = part
+		return nil
 	}
-	rel, _ := talkFile(d, lang, path)
-	d.Files[rel] = part
-	return nil
+	return langText{gone: refused, bad: bad, store: store}.set(lang, value)
 }
 
 // talkFile is the project's file of the talk text at path in language lang,
@@ -1199,59 +1205,36 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		// A town's name and its description text are each one mod text key
 		// holding the text of every language.
 		what, lang, _ := strings.Cut(field, ".")
-		if !slices.Contains(textLanguages(), lang) {
-			return wordErr("editor.towns.err.gone")
-		}
 		keyOf := func(e *town.Entry) *string { return &e.NameKey }
 		plainOf, limit, keyName, baseKey := func(e *town.Entry) *string { return &e.Name }, 40, "name-key", base.NameKey
 		if what == "brief" {
 			keyOf = func(e *town.Entry) *string { return &e.BriefKey }
 			plainOf, limit, keyName, baseKey = func(e *town.Entry) *string { return &e.Brief }, maxTownBrief, "brief-key", base.BriefKey
 		}
-		v := strings.TrimSpace(value)
-		if utf8.RuneCountInString(v) > limit || !utf8.ValidString(v) {
-			return wordErr("editor.towns.err." + what)
+		store := func(lang, v string) error {
+			return kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
+				key := keyOf(&rec.Entry)
+				return keyText{sets: t.Strings, key: key, base: "town." + strconv.Itoa(id) + "." + what,
+					shared: func(k string) bool {
+						return slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool {
+							return r.Entry.ID != id && *keyOf(&r.Entry) == k
+						}) || s.keyCitedElsewhere(d, k, mod.TownsFile)
+					},
+					seed: func(string) string { return *plainOf(&rec.Entry) },
+					emptied: func(k string) {
+						for _, l := range textLanguages() {
+							delete(t.Strings[l], k)
+						}
+						*key = ""
+					}}.set(lang, v)
+			})
 		}
-		err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
-			sets := t.Strings
-			key := *keyOf(&rec.Entry)
-			if key == "" && v == "" {
-				return nil
-			}
-			values := map[string]string{}
-			if key != "" {
-				for _, l := range textLanguages() {
-					values[l] = sets[l][key]
-				}
-			}
-			shared := key != "" && (slices.ContainsFunc(d.TownRecords, func(r mod.TownRecord) bool {
-				return r.Entry.ID != id && *keyOf(&r.Entry) == key
-			}) || s.keyCitedElsewhere(d, key, mod.TownsFile))
-			if key == "" || shared {
-				for _, l := range textLanguages() {
-					if values[l] == "" && *plainOf(&rec.Entry) != "" {
-						values[l] = *plainOf(&rec.Entry)
-					}
-				}
-				key = newModText(sets, "town."+strconv.Itoa(id)+"."+what, values)
-				*keyOf(&rec.Entry) = key
-			}
-			if v == "" {
-				delete(sets[lang], key)
-			} else {
-				if sets[lang] == nil {
-					sets[lang] = mod.Strings{}
-				}
-				sets[lang][key] = v
-			}
-			if !slices.ContainsFunc(textLanguages(), func(l string) bool { return sets[l][key] != "" }) {
-				for _, l := range textLanguages() {
-					delete(sets[l], key)
-				}
-				*keyOf(&rec.Entry) = ""
+		err := langText{gone: wordErr("editor.towns.err.gone"), store: store, bad: func(_, v string) error {
+			if utf8.RuneCountInString(v) > limit || !utf8.ValidString(v) {
+				return wordErr("editor.towns.err." + what)
 			}
 			return nil
-		})
+		}}.set(lang, strings.TrimSpace(value))
 		if err != nil {
 			return err
 		}

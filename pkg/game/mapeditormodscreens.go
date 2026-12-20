@@ -369,59 +369,23 @@ func screenKeyCount(screens mod.ScreenData, key string) int {
 // setScreenText updates one inline language string of a screen slot, forking
 // a shared key when another slot or file cites it.
 func (s *mapInspectionEdits) setScreenText(project *editorModDocument, d *mod.Data, dst *string, base, lang, value string, optional bool, gone error) error {
-	if !slices.Contains(textLanguages(), lang) {
-		return gone
-	}
-	shared := func(k string) bool {
-		return k != "" && (screenKeyCount(d.Screens, k) > 1 || s.keyCitedElsewhere(project, k, mod.ScreensFile))
-	}
-	fork := func() {
-		values := map[string]string{}
-		for _, l := range textLanguages() {
-			values[l] = d.Strings[l][*dst]
-		}
-		*dst = newModText(d.Strings, base, values)
-		for _, l := range textLanguages() {
-			if values[l] == "" {
-				delete(d.Strings[l], *dst)
+	return langText{gone: gone,
+		bad: func(lang, value string) error {
+			if value == "" && *dst != "" && !optional && lang == locale.Fallback {
+				return wordErr("editor.screens.err.needtext")
 			}
-		}
-	}
-	if value == "" {
-		if *dst == "" {
 			return nil
-		}
-		if !optional && lang == locale.Fallback {
-			return wordErr("editor.screens.err.needtext")
-		}
-		if shared(*dst) {
-			fork()
-		}
-		delete(d.Strings[lang], *dst)
-		if optional {
-			anyText := false
-			for _, l := range textLanguages() {
-				if d.Strings[l][*dst] != "" {
-					anyText = true
-					break
+		},
+		store: keyText{sets: d.Strings, key: dst, base: base,
+			shared: func(k string) bool {
+				return screenKeyCount(d.Screens, k) > 1 || s.keyCitedElsewhere(project, k, mod.ScreensFile)
+			},
+			emptied: func(string) {
+				if optional {
+					*dst = ""
 				}
-			}
-			if !anyText {
-				*dst = ""
-			}
-		}
-		return nil
-	}
-	if *dst == "" {
-		*dst = makeTextKey(d.Strings, base)
-	} else if shared(*dst) {
-		fork()
-	}
-	if d.Strings[lang] == nil {
-		d.Strings[lang] = mod.Strings{}
-	}
-	d.Strings[lang][*dst] = value
-	return nil
+			}}.set,
+	}.set(lang, value)
 }
 
 // editScreen makes the edit of field of screen i.

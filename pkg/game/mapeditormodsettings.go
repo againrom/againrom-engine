@@ -166,16 +166,15 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 		return nil
 	}
 	if lang, ok := strings.CutPrefix(field, "label."); ok {
-		if !slices.Contains(textLanguages(), lang) {
-			return gone
-		}
-		labels := map[string]string{}
-		for k, v := range st.Labels {
-			labels[k] = v
-		}
-		labels[lang] = value
-		st.Labels = labels
-		return nil
+		return langText{gone: gone, store: func(lang, value string) error {
+			labels := map[string]string{}
+			for k, v := range st.Labels {
+				labels[k] = v
+			}
+			labels[lang] = value
+			st.Labels = labels
+			return nil
+		}}.set(lang, value)
 	}
 	switch field {
 	case "type":

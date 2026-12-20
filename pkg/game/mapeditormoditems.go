@@ -942,47 +942,33 @@ func setItemRowName(d *mod.ItemData, sets map[string]mod.Strings, record, id, la
 			nameKey = &d.Rows[i].NameKey
 		}
 	}
-	if nameKey == nil || sets[lang] == nil {
+	if nameKey == nil {
 		return gone
 	}
-	if *nameKey == "" {
-		*nameKey = makeTextKey(sets, "item."+id)
-	}
-	if value == "" {
-		delete(sets[lang], *nameKey)
-		return nil
-	}
-	sets[lang][*nameKey] = value
-	return nil
+	return itemNameText(sets, gone, func(lang, value string) error {
+		if *nameKey == "" {
+			*nameKey = makeTextKey(sets, "item."+id)
+		}
+		return keyText{sets: sets, key: nameKey}.set(lang, value)
+	}).set(lang, value)
 }
 
 // setItemMaterialName sets the optional override name of material record m in
 // lang; clearing every language clears NameKey.
 func setItemMaterialName(m *mod.ItemRow, sets map[string]mod.Strings, lang, value string, gone error) error {
-	if !slices.Contains(textLanguages(), lang) || sets[lang] == nil {
-		return gone
-	}
-	if value == "" {
-		if m.NameKey != "" {
-			delete(sets[lang], m.NameKey)
-			anyText := false
-			for _, l := range textLanguages() {
-				if sets[l][m.NameKey] != "" {
-					anyText = true
-					break
-				}
-			}
-			if !anyText {
-				m.NameKey = ""
-			}
+	return itemNameText(sets, gone, keyText{sets: sets, key: &m.NameKey, base: "item.material." + m.Item,
+		emptied: func(string) { m.NameKey = "" }}.set).set(lang, value)
+}
+
+// itemNameText is an item name's text in the strings files sets, stored by
+// store; a language sets holds no file of answers gone.
+func itemNameText(sets map[string]mod.Strings, gone error, store func(lang, value string) error) langText {
+	return langText{gone: gone, store: store, bad: func(lang, _ string) error {
+		if sets[lang] == nil {
+			return gone
 		}
 		return nil
-	}
-	if m.NameKey == "" {
-		m.NameKey = makeTextKey(sets, "item.material."+m.Item)
-	}
-	sets[lang][m.NameKey] = value
-	return nil
+	}}
 }
 
 // newItemMaterial is the one builder of a material record for the item it,

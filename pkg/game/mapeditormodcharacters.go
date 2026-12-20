@@ -547,34 +547,29 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			}
 		case strings.HasPrefix(field, "name.") && !r.Off:
 			l := strings.TrimPrefix(field, "name.")
-			if !slices.Contains(textLanguages(), l) {
-				return gone
-			}
-			if n := utf8.RuneCountInString(value); n == 0 || n > 40 || strings.TrimSpace(value) == "" {
-				return wordErr("editor.characters.err.name")
-			}
-			values := map[string]string{}
-			for _, lang := range textLanguages() {
-				values[lang] = sets[lang][r.NameKey]
-				if values[lang] == "" && lang != l && r.Target != "" && lang == s.inspector.pageLanguage() {
-					values[lang] = s.gameCharacterName(r.Target)
-				}
-			}
-			shared := slices.ContainsFunc(d.Rows[:i], func(c mod.CharacterRow) bool { return c.NameKey == r.NameKey }) ||
-				slices.ContainsFunc(d.Rows[i+1:], func(c mod.CharacterRow) bool { return c.NameKey == r.NameKey })
-			shared = shared || s.keyCitedElsewhere(k.w.Project, r.NameKey, mod.CharactersFile)
-			if r.NameKey == "" || shared {
-				r.NameKey = newModText(sets, "character.name", values)
-				for _, lang := range textLanguages() {
-					if values[lang] == "" {
-						delete(sets[lang], r.NameKey)
+			err := langText{gone: gone,
+				bad: func(_, value string) error {
+					if n := utf8.RuneCountInString(value); n == 0 || n > 40 || strings.TrimSpace(value) == "" {
+						return wordErr("editor.characters.err.name")
 					}
-				}
+					return nil
+				},
+				store: keyText{sets: sets, key: &r.NameKey, base: "character.name",
+					shared: func(key string) bool {
+						return slices.ContainsFunc(d.Rows[:i], func(c mod.CharacterRow) bool { return c.NameKey == key }) ||
+							slices.ContainsFunc(d.Rows[i+1:], func(c mod.CharacterRow) bool { return c.NameKey == key }) ||
+							s.keyCitedElsewhere(k.w.Project, key, mod.CharactersFile)
+					},
+					seed: func(lang string) string {
+						if lang != l && r.Target != "" && lang == s.inspector.pageLanguage() {
+							return s.gameCharacterName(r.Target)
+						}
+						return ""
+					}}.set,
+			}.set(l, value)
+			if err != nil {
+				return err
 			}
-			if sets[l] == nil {
-				sets[l] = mod.Strings{}
-			}
-			sets[l][r.NameKey] = value
 		default:
 			return gone
 		}

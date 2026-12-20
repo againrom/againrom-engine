@@ -218,6 +218,75 @@ func newModText(sets map[string]mod.Strings, kind string, values map[string]stri
 	return key
 }
 
+// langText is the one builder of a text the mod window keeps per language:
+// a language outside textLanguages answers gone, bad (nil admits every
+// value) refuses a value, and store keeps it. A text the strings files hold
+// under a key stores through keyText; a setting's labels and a talk file are
+// the stores the mod's format keeps elsewhere.
+type langText struct {
+	gone  error
+	bad   func(lang, value string) error
+	store func(lang, value string) error
+}
+
+func (t langText) set(lang, value string) error {
+	if !slices.Contains(textLanguages(), lang) {
+		return t.gone
+	}
+	if t.bad != nil {
+		if err := t.bad(lang, value); err != nil {
+			return err
+		}
+	}
+	return t.store(lang, value)
+}
+
+// keyText is the store of a text the strings files sets hold under the key
+// a record cites at key. A record citing no key, or a key shared reports
+// another citer of, takes a new key over base holding every language's text,
+// seed (nil: none) filling a language the text lacks. An empty value drops
+// the language; emptied (nil: nothing) runs when no language holds text.
+type keyText struct {
+	sets    map[string]mod.Strings
+	key     *string
+	base    string
+	shared  func(key string) bool
+	seed    func(lang string) string
+	emptied func(key string)
+}
+
+func (t keyText) set(lang, value string) error {
+	key := *t.key
+	if key == "" && value == "" {
+		return nil
+	}
+	if key == "" || t.shared != nil && t.shared(key) {
+		values := map[string]string{}
+		for _, l := range textLanguages() {
+			if key != "" {
+				values[l] = t.sets[l][key]
+			}
+			if values[l] == "" && t.seed != nil {
+				values[l] = t.seed(l)
+			}
+		}
+		key = newModText(t.sets, t.base, values)
+		*t.key = key
+	}
+	if value == "" {
+		delete(t.sets[lang], key)
+	} else {
+		if t.sets[lang] == nil {
+			t.sets[lang] = mod.Strings{}
+		}
+		t.sets[lang][key] = value
+	}
+	if t.emptied != nil && !slices.ContainsFunc(textLanguages(), func(l string) bool { return t.sets[l][key] != "" }) {
+		t.emptied(key)
+	}
+	return nil
+}
+
 // citedTexts makes each mission row's title and briefing the text of the
 // keys they cite in the project's strings files, for a game in lang.
 func (d *editorModDocument) citedTexts(lang string) error {
@@ -261,17 +330,11 @@ func (s *mapInspectionEdits) missionTextFields(key string) []ui.InspectionField 
 	}, 1)
 }
 
-// dropModText empties the key's text in lang. When no language holds text
-// any more, the citation is cleared (of the one mission field only names, or
-// of every citing field when only is nil) and the key is removed unless
-// something else still cites it.
-func (s *mapInspectionEdits) dropModText(d *editorModDocument, sets map[string]mod.Strings, key, lang string, only *mod.Mission, title bool) {
-	delete(sets[lang], key)
-	for _, l := range textLanguages() {
-		if sets[l][key] != "" {
-			return
-		}
-	}
+// textEmptied clears the citation of key, which no language holds text
+// under any more (of the one mission field only names, or of every citing
+// field when only is nil), and removes the key unless something else still
+// cites it.
+func (s *mapInspectionEdits) textEmptied(d *editorModDocument, sets map[string]mod.Strings, key string, only *mod.Mission, title bool) {
 	if only != nil {
 		citeMissionText(only, title, "")
 	} else {
@@ -299,9 +362,10 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
 		return wordErr("editor.mod.err.nomission")
 	}
+	gone := wordErr("editor.mod.err.packagefield", key)
 	base, lang, ok := strings.Cut(key, ".")
-	if !ok || (base != missionTitleKey && base != missionBriefKey) || !slices.Contains(textLanguages(), lang) {
-		return wordErr("editor.mod.err.packagefield", key)
+	if !ok || (base != missionTitleKey && base != missionBriefKey) {
+		return gone
 	}
 	r, title := &d.Missions[d.Selected], base == missionTitleKey
 	cited := r.TitleKey
@@ -322,35 +386,22 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 		}
 		return false
 	}
-	err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
-		sets := t.Strings
-		if cited != "" && (otherMissionCites(cited) || s.keyCitedElsewhere(d, cited, mod.MissionsFile)) {
-			values := map[string]string{}
-			for _, l := range textLanguages() {
-				values[l] = sets[l][cited]
+	store := func(lang, value string) error {
+		return kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
+			was := cited
+			err := keyText{sets: t.Strings, key: &cited, base: missionTextBase(*r, title),
+				shared: func(k string) bool { return otherMissionCites(k) || s.keyCitedElsewhere(d, k, mod.MissionsFile) },
+				emptied: func(k string) {
+					s.textEmptied(d, t.Strings, k, r, title)
+					cited = ""
+				}}.set(lang, value)
+			if cited != was {
+				citeMissionText(r, title, cited)
 			}
-			cited = newModText(sets, missionTextBase(*r, title), values)
-			citeMissionText(r, title, cited)
-		}
-		if value == "" {
-			if cited == "" {
-				return nil
-			}
-			s.dropModText(d, sets, cited, lang, r, title)
-			return nil
-		}
-		k := cited
-		if k == "" {
-			k = makeTextKey(sets, missionTextBase(*r, title))
-			citeMissionText(r, title, k)
-		}
-		if sets[lang] == nil {
-			sets[lang] = mod.Strings{}
-		}
-		sets[lang][k] = value
-		return nil
-	})
-	if err != nil {
+			return err
+		})
+	}
+	if err := (langText{gone: gone, store: store}).set(lang, value); err != nil {
 		return err
 	}
 	return d.citedTexts(x.pageLanguage())
@@ -409,11 +460,12 @@ func (s *mapInspectionEdits) WriteModTexts(texts []ui.ModText) (_ *ui.Inspection
 				if _, ok := d.Strings[t.Lang][t.Key]; !ok {
 					return wordErr("editor.texts.err.gone", t.Lang, t.Key)
 				}
-				if t.Text == "" {
-					s.dropModText(doc, d.Strings, t.Key, t.Lang, nil, false)
-					continue
+				key := t.Key
+				err := langText{gone: wordErr("editor.texts.err.gone", t.Lang, t.Key), store: keyText{sets: d.Strings, key: &key,
+					emptied: func(k string) { s.textEmptied(doc, d.Strings, k, nil, false) }}.set}.set(t.Lang, t.Text)
+				if err != nil {
+					return err
 				}
-				d.Strings[t.Lang][t.Key] = t.Text
 			}
 			return nil
 		})
