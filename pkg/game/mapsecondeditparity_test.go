@@ -31,7 +31,7 @@ func TestSecondMapDeletesATriggerAndKeepsItsNodes(t *testing.T) {
 	if got := binary.LittleEndian.Uint32(after[2*alm.RecordHeaderSize+0x28:]); got != 2 {
 		t.Fatalf("the type-0 word +0x28 is %d, want 2", got)
 	}
-	if _, err := alm.OpenROM2(after); err != nil {
+	if _, err := alm.OpenFormat(after, alm.SecondFormat); err != nil {
 		t.Fatalf("the map does not reload: %v", err)
 	}
 	if _, err := host.Undo(); err != nil {

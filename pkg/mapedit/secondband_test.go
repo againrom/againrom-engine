@@ -62,7 +62,7 @@ func TestSecondMapPlaneBrushesKeepTheEdgeRing(t *testing.T) {
 		if changed, err := e.Paint(b, []mapedit.Cell{{X: 9, Y: 9}}, testClass); err != nil || !changed {
 			t.Fatalf("plane %d: %v %v", b.Plane, changed, err)
 		}
-		was, err := alm.OpenROM2(raw)
+		was, err := alm.OpenFormat(raw, alm.SecondFormat)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestSecondMapPlaneBrushesKeepTheEdgeRing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := alm.OpenROM2(out)
+		got, err := alm.OpenFormat(out, alm.SecondFormat)
 		if err != nil {
 			t.Fatalf("plane %d: the saved map does not decode: %v", b.Plane, err)
 		}
@@ -108,7 +108,7 @@ func TestSecondMapRandomHeightsKeepTheEdgeRing(t *testing.T) {
 	if changed, err := e.RandomizeHeights(source(7)); err != nil || !changed {
 		t.Fatalf("random heights: %v %v", changed, err)
 	}
-	got, err := alm.OpenROM2(e.Bytes())
+	got, err := alm.OpenFormat(e.Bytes(), alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

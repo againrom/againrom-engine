@@ -198,7 +198,7 @@ func TestReleaseSecondMapAddsPlayer(t *testing.T) {
 		if len(now) != len(was)+alm.GroupSize || !bytes.Equal(now[:len(was)], was) {
 			t.Fatalf("%s: the roster's old records changed", source)
 		}
-		m, err := alm.OpenROM2(saved)
+		m, err := alm.OpenFormat(saved, alm.SecondFormat)
 		if err != nil || len(m.Groups) != n+1 {
 			t.Fatalf("%s: loader: %v", source, err)
 		}

@@ -24,7 +24,7 @@ func secondSpellMission(t *testing.T, mission int) (*sim.World, *mapload.Table, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(raw)
+	m, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

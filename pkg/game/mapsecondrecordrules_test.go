@@ -86,7 +86,7 @@ func secondStockCounts(t *testing.T, shop func(b []byte, p func(uint32) int), pa
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(out)
+	m, err := alm.OpenFormat(out, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

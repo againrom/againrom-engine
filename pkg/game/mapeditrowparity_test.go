@@ -295,7 +295,7 @@ func TestEditRowStockLinkAndListsParity(t *testing.T) {
 					t.Fatalf("first-game unit stock link not written: %v", err)
 				}
 			} else {
-				view, err := alm.OpenROM2(next.SourceBytes)
+				view, err := alm.OpenFormat(next.SourceBytes, alm.SecondFormat)
 				if err != nil {
 					t.Fatal(err)
 				}

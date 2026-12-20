@@ -95,8 +95,8 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 			t.Fatalf("%s SaveBytes: %v", tc.key, err)
 		}
 		assertOnlyByteRangeChanged(t, tc.key, raw, saved, unitBase+tc.off, unitBase+tc.off+tc.width)
-		if _, err := alm.OpenROM2(saved); err != nil {
-			t.Fatalf("%s OpenROM2: %v", tc.key, err)
+		if _, err := alm.OpenFormat(saved, alm.SecondFormat); err != nil {
+			t.Fatalf("%s OpenFormat: %v", tc.key, err)
 		}
 		reloaded, err := mapedit.New(saved)
 		if err != nil {
@@ -181,7 +181,7 @@ func TestSecondStructureFieldsEditSingleFieldReshapeSaveReloadAndUndo(t *testing
 			t.Fatal(err)
 		}
 		assertOnlyByteRangeChanged(t, tc.key, base, saved, tc.lo, tc.hi)
-		if _, err := alm.OpenROM2(saved); err != nil {
+		if _, err := alm.OpenFormat(saved, alm.SecondFormat); err != nil {
 			t.Fatalf("%s reload: %v", tc.key, err)
 		}
 		reloaded, err := mapedit.New(saved)
@@ -254,7 +254,7 @@ func TestSecondSackFieldsEditItemsSaveReloadAndUndo(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertOnlyByteRangeChanged(t, tc.key, raw, saved, sack1Base+tc.off, sack1Base+tc.off+tc.width)
-		m, err := alm.OpenROM2(saved)
+		m, err := alm.OpenFormat(saved, alm.SecondFormat)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -21,7 +21,7 @@ func TestSecondGameDocumentKeepsPhysicalRecordsAndBytes(t *testing.T) {
 		t.Fatal("record positions follow declared rather than actual metadata size")
 	}
 	got, err := doc.Map()
-	want, wantErr := alm.OpenROM2(raw)
+	want, wantErr := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil || wantErr != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("document map differs: %v / %v", err, wantErr)
 	}
@@ -97,7 +97,7 @@ func rom2File(version, tag uint32, mutate func(p map[uint32][]byte)) []byte {
 
 func TestSecondGameMapDecodes(t *testing.T) {
 	for _, tag := range []uint32{5, 7} {
-		m, err := alm.OpenROM2(rom2File(1300, tag, nil))
+		m, err := alm.OpenFormat(rom2File(1300, tag, nil), alm.SecondFormat)
 		if err != nil {
 			t.Fatalf("tag %d: %v", tag, err)
 		}
@@ -130,12 +130,12 @@ func TestSecondGameMapDecodes(t *testing.T) {
 
 func TestSecondGameVersionRange(t *testing.T) {
 	for _, v := range []uint32{1300, 1600} {
-		if _, err := alm.OpenROM2(rom2File(v, 5, nil)); err != nil {
+		if _, err := alm.OpenFormat(rom2File(v, 5, nil), alm.SecondFormat); err != nil {
 			t.Errorf("version %d: %v", v, err)
 		}
 	}
 	for _, v := range []uint32{1001, 1299, 1601} {
-		if _, err := alm.OpenROM2(rom2File(v, 5, nil)); err == nil {
+		if _, err := alm.OpenFormat(rom2File(v, 5, nil), alm.SecondFormat); err == nil {
 			t.Errorf("version %d accepted", v)
 		}
 	}
@@ -149,7 +149,7 @@ func TestSecondGameRefusesWhatItCannotWalk(t *testing.T) {
 		},
 		"a type-0 shorter than its span": func(p map[uint32][]byte) { p[0] = p[0][:632] },
 	} {
-		if _, err := alm.OpenROM2(rom2File(1300, 5, mutate)); err == nil {
+		if _, err := alm.OpenFormat(rom2File(1300, 5, mutate), alm.SecondFormat); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

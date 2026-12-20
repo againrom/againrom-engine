@@ -240,7 +240,7 @@ func SecondGameCensus(archives *Archives) ([]SecondMapCensus, error) {
 		if err != nil {
 			continue
 		}
-		m, err := alm.OpenROM2(raw)
+		m, err := alm.OpenFormat(raw, alm.SecondFormat)
 		if err != nil {
 			out = append(out, SecondMapCensus{Mission: n, Err: err.Error()})
 			continue

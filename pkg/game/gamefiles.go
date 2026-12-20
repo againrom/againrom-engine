@@ -34,7 +34,7 @@ type gameFiles struct {
 	characterSounds ui.CharacterSounds
 	cursorHotspots  [28]image.Point
 	table           databin.Layout
-	openMap         func([]byte) (*alm.Map, error)
+	mapFormat       alm.Format
 	// catalogPalettes: the editor's unit and structure palettes list every
 	// data.bin row by its name, and a placement names its row or says it has none.
 	catalogPalettes bool
@@ -77,8 +77,6 @@ type gameFiles struct {
 	// main.res text/itemname.txt in both games (R2-ENGINE-267).
 	itemNameKeys string
 	itemPacket   string
-	// itemNamer names an item with neither a saved nor a shipped name.
-	itemNamer mapload.ItemNamer
 	// itemRows reads a carried item's code as the rows the game's composer
 	// row names it by; nil for a game whose composer row names by code.
 	itemRows func(code uint16) *mapload.ItemRows
@@ -272,7 +270,7 @@ var firstGameFiles = gameFiles{
 	heroSavedType:        true,
 	missionBookClosed:    true,
 	table:                databin.ROM1Layout,
-	openMap:              alm.Open,
+	mapFormat:            alm.FirstFormat,
 	compileScript:        mapload.CompileScript,
 	menuLayout:           menu.FirstLayout,
 	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
@@ -282,7 +280,6 @@ var firstGameFiles = gameFiles{
 	freshPlayers:    mapload.SlotPlayers,
 	creatureBooks:   mapload.FirstGameCreatureBooks,
 	itemNameKeys:    ItemNameKeyAddress,
-	itemNamer:       mapload.CodeItemNamer,
 	planeCosts:      terrainCostsAddress,
 	dialogueDefault: dialogueDefaultText,
 
@@ -379,7 +376,7 @@ var secondGameFiles = gameFiles{
 	missionBookClosed:   true,
 	dialogueDefault:     dialogueDefaultText,
 	table:               databin.ROM2Layout,
-	openMap:             alm.OpenROM2,
+	mapFormat:           alm.SecondFormat,
 	compileScript:       mapload.CompileROM2Script,
 	menuLayout:          menu.SecondLayout,
 	task:                missionTextPages{sections: true},
@@ -406,7 +403,6 @@ var secondGameFiles = gameFiles{
 	releasedSpellReadout: true,
 	itemNameKeys:         worldPrefix + "data/itemname.bin",
 	itemPacket:           worldPrefix + "data/itemname.pkt",
-	itemNamer:            mapload.RowItemNamer,
 	itemRows:             bagItemRows,
 	// R2-ASSET-085.
 	autoCastCaptions: []int{170, 171, 172, 173},
@@ -559,6 +555,9 @@ func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(
 func tableCampaign(t *mapload.Table) campaignService { return campaignOf(tableEdition(t).Game) }
 
 func tableFiles(t *mapload.Table) *gameFiles { return editionFiles(tableEdition(t)) }
+
+// openMap reads a map in the grammar the game's row names.
+func (f *gameFiles) openMap(b []byte) (*alm.Map, error) { return alm.OpenFormat(b, f.mapFormat) }
 
 // tableDialect is the script dialect of that edition.
 func tableDialect(t *mapload.Table) sim.ScriptDialect { return editionDialect(tableEdition(t)) }

@@ -19,7 +19,7 @@ import (
 
 func secondScriptOf(t *testing.T, data []byte) alm.Script {
 	t.Helper()
-	m, err := alm.OpenROM2(data)
+	m, err := alm.OpenFormat(data, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

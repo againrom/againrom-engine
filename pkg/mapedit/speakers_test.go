@@ -22,7 +22,7 @@ func TestMapSpeakersRecordRoundTrip(t *testing.T) {
 		open func([]byte) (*alm.Map, error)
 	}{
 		{"first game", richFixture(orderType0First, 2), alm.Open},
-		{"second game", secondPlacedMap(), alm.OpenROM2},
+		{"second game", secondPlacedMap(), func(b []byte) (*alm.Map, error) { return alm.OpenFormat(b, alm.SecondFormat) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e, err := mapedit.New(tc.data)

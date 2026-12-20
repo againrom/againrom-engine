@@ -88,7 +88,7 @@ func TestSecondCreatureDifficultyAtCreation(t *testing.T) {
 func TestSecondCreatureDifficultyMapFlagKeepsRow(t *testing.T) {
 	c := secondThresholdMission(secondBatRow)
 	f, _ := secondThresholdEnter(t, c, mapload.DifficultyNormal)
-	m, err := alm.OpenROM2(secondMissionMapOf(128, 128, c))
+	m, err := alm.OpenFormat(secondMissionMapOf(128, 128, c), alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

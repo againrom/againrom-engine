@@ -116,9 +116,6 @@ func PayloadExtent(f Format, typeID, size uint32) uint32 {
 	return size
 }
 
-// OpenROM2 reads a ROM2 map.
-func OpenROM2(data []byte) (*Map, error) { return open(data, dialectROM2) }
-
 func checkVersion(v uint32, d dialect) error {
 	if d == dialectROM2 {
 		if v < rom2MinVersion || v > rom2MaxVersion {

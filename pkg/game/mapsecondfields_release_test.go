@@ -71,13 +71,13 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 	for i, raw := range raws {
 		f := readSecondFacts(t, raw)
 		if pick < 0 && len(f.units) > 0 && len(f.structs) > 0 && len(f.sackOwner) > 0 {
-			m, err := alm.OpenROM2(raw)
+			m, err := alm.OpenFormat(raw, alm.SecondFormat)
 			if err == nil && len(m.Groups) >= 2 {
 				pick = i
 			}
 		}
 		if bridgeMap < 0 {
-			m, err := alm.OpenROM2(raw)
+			m, err := alm.OpenFormat(raw, alm.SecondFormat)
 			if err == nil {
 				for j, o := range m.Objects {
 					if len(o.Ext) == alm.ObjectExtSize {

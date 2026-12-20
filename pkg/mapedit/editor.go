@@ -159,11 +159,7 @@ func (e *Editor) ViewCopy() (*alm.Map, error) {
 
 // Map reads a fresh byte copy in the map's format.
 func (e *Editor) Map() (*alm.Map, error) {
-	open := alm.Open
-	if e.format == alm.SecondFormat {
-		open = alm.OpenROM2
-	}
-	m, err := open(e.Bytes())
+	m, err := alm.OpenFormat(e.Bytes(), e.format)
 	if err != nil {
 		return nil, err
 	}

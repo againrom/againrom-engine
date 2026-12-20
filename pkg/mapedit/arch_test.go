@@ -40,7 +40,7 @@ var almReferences = nameTable{
 	"editor.go/(*Editor).Format":            {"alm.Format"},
 	"section.go/" + fileScope:               {"alm.Format", "alm.ScriptRecordTypeID", "alm.SpeakersRecordTypeID"},
 	"editor.go/(*Editor).SaveBytes":         {"alm.SaveForm"},
-	"editor.go/(*Editor).Map":               {"alm.Map", "alm.Open", "alm.OpenROM2", "alm.SecondFormat"},
+	"editor.go/(*Editor).Map":               {"alm.Map", "alm.OpenFormat"},
 	"unit.go/(*Editor).highestScriptTarget": {"alm.ScriptNode"},
 	"meta.go/(*Editor).SetEncodedName":      {"alm.MapNameText", "alm.MetaTexts"},
 	"meta.go/(*Editor).SetName":             {"alm.EncodeName", "alm.MetaTexts"},
@@ -386,7 +386,7 @@ func TestNonTestSourceNamesOnlyItsDeclaredAlmIdentifiers(t *testing.T) {
 		t.Error(m)
 	}
 
-	for _, decoder := range []string{"alm.Open", "alm.OpenROM2"} {
+	for _, decoder := range []string{"alm.OpenFormat"} {
 		var where []string
 		for key, names := range got {
 			if slices.Contains(names, decoder) {

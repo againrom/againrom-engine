@@ -55,10 +55,6 @@ type ItemSubject struct {
 	Form    ItemNameForm
 }
 
-// ItemNamer is a game's composer row: the name lines of an item with no
-// saved or shipped name.
-type ItemNamer func(t *Table, s ItemSubject) []string
-
 // ItemName is a resolved name. Known says it is the item's saved or shipped
 // name; Lines holds more than one line only for a composed second-game row
 // name (row, material, class).
@@ -123,7 +119,7 @@ func ResolveItemName(t *Table, s ItemSubject) ItemName {
 	case ItemNameEditorRecord:
 		return ItemName{Lines: []string{"unresolved item name"}}
 	}
-	return ItemName{Lines: t.itemNamer()(t, s)}
+	return ItemName{Lines: itemNamer(t, s)}
 }
 
 // ItemDisplayName is ResolveItemName's name on one line.
@@ -131,18 +127,9 @@ func ItemDisplayName(t *Table, s ItemSubject) string {
 	return ResolveItemName(t, s).Text()
 }
 
-// itemNamer is the table's composer row. A table no game read names an item
-// by the rows its subject carries, else by its code.
-func (t *Table) itemNamer() ItemNamer {
-	if t == nil || t.ItemNamer == nil {
-		return RowItemNamer
-	}
-	return t.ItemNamer
-}
-
-// CodeItemNamer is the first game's composer row: the weapon name the code
+// codeItemName names an item by its code: the weapon name the code
 // resolves to, else the code's own number.
-func CodeItemNamer(t *Table, s ItemSubject) []string {
+func codeItemName(t *Table, s ItemSubject) []string {
 	if t != nil {
 		if w, err := data.WeaponFromCode(s.Code, t.Shapes, t.Materials, t.Weapons); err == nil {
 			return []string{w.Name}
@@ -154,13 +141,13 @@ func CodeItemNamer(t *Table, s ItemSubject) []string {
 	return []string{s.Code.Name()}
 }
 
-// RowItemNamer is the second game's composer row (DIV-3046): a book is its
-// spell's data.bin name, a magic item its row's, equipment its row's,
-// material's and class's, one line each; a subject without rows is named as
-// CodeItemNamer names it.
-func RowItemNamer(t *Table, s ItemSubject) []string {
+// itemNamer is the one composer of an item with neither a saved nor a shipped
+// name (DIV-3046): a book is its spell's data.bin name, a magic item its
+// row's, equipment its row's, material's and class's, one line each; a
+// subject without rows is named by its code.
+func itemNamer(t *Table, s ItemSubject) []string {
 	if s.Rows == nil {
-		return CodeItemNamer(t, s)
+		return codeItemName(t, s)
 	}
 	if t == nil {
 		return []string{""}
@@ -177,7 +164,7 @@ func RowItemNamer(t *Table, s ItemSubject) []string {
 }
 
 // Resolves says the rows name a data.bin row of t: the item's table holds the
-// row, so RowItemNamer names it.
+// row, so itemNamer names it.
 func (r *ItemRows) Resolves(t *Table) bool {
 	if r == nil || t == nil {
 		return false

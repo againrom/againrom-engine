@@ -25,7 +25,7 @@ func secondBrushHost(t *testing.T) (*MapInspector, *mapInspectionEdits, *alm.Map
 	if err != nil {
 		t.Fatal(err)
 	}
-	was, err := alm.OpenROM2(raw)
+	was, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func paintedSecond(t *testing.T, host *mapInspectionEdits) *alm.Map {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(saved)
+	m, err := alm.OpenFormat(saved, alm.SecondFormat)
 	if err != nil {
 		t.Fatalf("the painted map does not decode: %v", err)
 	}

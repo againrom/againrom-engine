@@ -81,11 +81,11 @@ func TestSecondMapTerrainEditSavesAndReloads(t *testing.T) {
 	if err != nil || len(out) != len(raw) {
 		t.Fatalf("save: %v", err)
 	}
-	was, err := alm.OpenROM2(raw)
+	was, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := alm.OpenROM2(out)
+	got, err := alm.OpenFormat(out, alm.SecondFormat)
 	if err != nil {
 		t.Fatalf("reload: %v", err)
 	}

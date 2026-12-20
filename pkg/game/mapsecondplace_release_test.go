@@ -47,7 +47,7 @@ func readSecondFacts(t *testing.T, raw []byte) secondFacts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(raw)
+	m, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestReleaseSecondMapPlacesMovesAndDeletes(t *testing.T) {
 	}
 	source, raw := sources[pick], raws[pick]
 	was := readSecondFacts(t, raw)
-	m, err := alm.OpenROM2(raw)
+	m, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

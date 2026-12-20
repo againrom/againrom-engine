@@ -36,7 +36,7 @@ func TestSecondMapNewMapOfAChosenSizeSavesAndLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(saved)
+	m, err := alm.OpenFormat(saved, alm.SecondFormat)
 	if err != nil {
 		t.Fatalf("the saved new map does not load as a second-game map: %v", err)
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 // The item display name has one builder: mapload.ResolveItemName in
-// itemNameResolverFile, whose fallback is the game's composer row. Outside it,
+// itemNameResolverFile, whose fallback is the one composer. Outside it,
 // production pkg/game, pkg/ui and pkg/mapload build no item name.
 const itemNameResolverFile = "pkg/mapload/itemname.go"
 
@@ -26,7 +26,6 @@ const (
 	itemNameCodeLabel     = "code-label"     // an item code formatted in hex
 	itemNameEmptyFallback = "empty-fallback" // a resolved name replaced by a test on it
 	itemNameSavedBuilt    = "saved-built"    // a built value passed as the saved name
-	itemNameComposerRow   = "composer-row"   // a composer other than the two rows
 )
 
 // itemNameAllowed are the sites that read item rows or the shipped table for
@@ -50,7 +49,6 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/moditemlayer.go checkWeaponDamage " + itemNameRowName:                               "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/moditemlayer.go pairPicturesOf " + itemNameRowName:                                  "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/mapeditormoditems.go (*MapInspector).newItemMaterial " + itemNameRowName:            "a mod material record's key: the tier and material words",
-	"pkg/game/table.go readUnder " + itemNameComposerRow:                                          "installs the game's composer row",
 }
 
 var itemTableNames = map[string]bool{
@@ -252,18 +250,6 @@ func itemNameHits(decl ast.Decl, modImports map[string]bool) []itemNameHit {
 							hit(kv, itemNameSavedBuilt, "the saved name is a built value")
 						}
 					}
-				}
-			}
-		case *ast.KeyValueExpr:
-			if k := itemNameLast(e.Key); k == "itemNamer" || k == "ItemNamer" {
-				if v := itemNameLast(e.Value); v != "CodeItemNamer" && v != "RowItemNamer" {
-					hit(e, itemNameComposerRow, "a composer row other than CodeItemNamer or RowItemNamer")
-				}
-			}
-		case *ast.AssignStmt:
-			for _, l := range e.Lhs {
-				if itemNameLast(l) == "ItemNamer" {
-					hit(e, itemNameComposerRow, "sets a table's composer row")
 				}
 			}
 		case *ast.IfStmt:

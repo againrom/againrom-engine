@@ -11,8 +11,7 @@ import (
 )
 
 func TestItemDisplayNameOrder(t *testing.T) {
-	composed := func(*Table, ItemSubject) []string { return []string{"Composed"} }
-	table := &Table{Names: data.ItemNames{0x0101: "Shipped", 0x0103: ""}, ItemNamer: composed}
+	table := &Table{Names: data.ItemNames{0x0101: "Shipped", 0x0103: ""}}
 	rows := &ItemRows{Table: ItemRowMagic, Row: 1}
 	for _, c := range []struct {
 		table *Table
@@ -22,11 +21,11 @@ func TestItemDisplayNameOrder(t *testing.T) {
 	}{
 		{table, ItemSubject{Code: 0x0101, Saved: "Saved"}, "Saved", true},
 		{table, ItemSubject{Code: 0x0101}, "Shipped", true},
-		{table, ItemSubject{Code: 0x0101, Keyless: true}, "Composed", false},
-		{table, ItemSubject{Code: 0x0102}, "Composed", false},
-		{table, ItemSubject{Code: 0x0102, Form: ItemNameWeapon}, "Composed", false},
+		{table, ItemSubject{Code: 0x0101, Keyless: true}, data.ItemCode(0x0101).Name(), false},
+		{table, ItemSubject{Code: 0x0102}, data.ItemCode(0x0102).Name(), false},
+		{table, ItemSubject{Code: 0x0102, Form: ItemNameWeapon}, "", false},
 		{table, ItemSubject{Code: 0x0103}, "", true},
-		{table, ItemSubject{Code: 0x0103, Rows: rows}, "Composed", false},
+		{table, ItemSubject{Code: 0x0103, Rows: rows}, "", false},
 		{table, ItemSubject{Code: 0x0102, Form: ItemNameEditorList}, "item 0x0102", false},
 		{table, ItemSubject{Code: 0x0102, Form: ItemNameEditorRecord}, "unresolved item name", false},
 		{nil, ItemSubject{Code: 0x0101}, data.ItemCode(0x0101).Name(), false},
@@ -40,11 +39,11 @@ func TestItemDisplayNameOrder(t *testing.T) {
 	}
 }
 
-// TestRowItemNamerNamesTheRows names a second-game book by its spell, a
+// TestItemNamerNamesTheRows names a second-game book by its spell, a
 // magic item by its row and equipment by its row, material and class, one
 // line each, and a row past a table's end by nothing.
-func TestRowItemNamerNamesTheRows(t *testing.T) {
-	table := &Table{Names: data.ItemNames{}, ItemNamer: RowItemNamer,
+func TestItemNamerNamesTheRows(t *testing.T) {
+	table := &Table{Names: data.ItemNames{},
 		Spells: dbRows{"", "Fire Arrow"}, MagicItems: dbRows{"", "Potion"}, Armors: dbRows{"Cloak"},
 		Materials: scaleRows{"Iron"}, Shapes: scaleRows{"Common"}}
 	for _, c := range []struct {

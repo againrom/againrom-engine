@@ -76,7 +76,7 @@ func secondCellRecordFields(host *mapInspectionEdits, index int) map[string]int6
 // R2-ENGINE-2291); an item record lists no field.
 func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 	raw, _ := secondCellRecordsMap()
-	if m, err := alm.OpenROM2(raw); err != nil || m.Overlay[15*32+15] != 52 || len(m.Enchantments) != 4 {
+	if m, err := alm.OpenFormat(raw, alm.SecondFormat); err != nil || m.Overlay[15*32+15] != 52 || len(m.Enchantments) != 4 {
 		t.Fatalf("the fixture does not decode: %v", err)
 	}
 	x := secondTestInspector(t)

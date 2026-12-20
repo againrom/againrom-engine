@@ -59,7 +59,7 @@ func TestSecondMapTextsInsideWritesAndReadsBackTheTextsRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m, err := alm.OpenROM2(saved); err != nil || !m.HasTextsRecord() || !m.HasScriptRecord() {
+	if m, err := alm.OpenFormat(saved, alm.SecondFormat); err != nil || !m.HasTextsRecord() || !m.HasScriptRecord() {
 		t.Fatalf("the saved map does not load with both records: %v", err)
 	}
 	again := insideHost(t, x, inside)

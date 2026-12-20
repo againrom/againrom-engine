@@ -430,7 +430,7 @@ func Impassable(cell uint16) bool { return cell&TileImpassable != 0 }
 //
 // Malformed input yields a non-nil error and a nil *Map, never a panic or an
 // out-of-bounds read.
-func Open(data []byte) (*Map, error) { return open(data, dialectROM1) }
+func Open(data []byte) (*Map, error) { return open(data, FirstFormat) }
 
 // OpenFormat reads a map in the grammar of format f.
 func OpenFormat(data []byte, f Format) (*Map, error) { return open(data, f) }

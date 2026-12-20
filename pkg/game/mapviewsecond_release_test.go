@@ -41,7 +41,7 @@ func TestReleaseSecondMapEditorViewsEveryInstalledMap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := alm.OpenROM2(raw)
+			want, err := alm.OpenFormat(raw, alm.SecondFormat)
 			if err != nil {
 				t.Fatal(err)
 			}

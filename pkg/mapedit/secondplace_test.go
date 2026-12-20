@@ -159,7 +159,7 @@ func secondReload(t *testing.T, e *mapedit.Editor) *alm.Map {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := alm.OpenROM2(out)
+	m, err := alm.OpenFormat(out, alm.SecondFormat)
 	if err != nil {
 		t.Fatalf("reload: %v", err)
 	}
@@ -415,7 +415,7 @@ func TestSecondPlacementCreatesAbsentRecordsInTheEditorsOrder(t *testing.T) {
 		}
 	}
 	out, _ := e.SaveBytes()
-	if _, err := alm.OpenROM2(out); err != nil {
+	if _, err := alm.OpenFormat(out, alm.SecondFormat); err != nil {
 		t.Fatal(err)
 	}
 	// The new record carries the map's tag and its word at +0x10.

@@ -252,9 +252,6 @@ type Table struct {
 	// item itself — this is a display fact, not a placement one.
 	Names       data.ItemNames
 	ItemRecords map[uint16]itempkt.Record
-	// ItemNamer is the game's composer row for an item with neither a saved
-	// nor a shipped name; ResolveItemName asks it.
-	ItemNamer ItemNamer
 
 	// HeroNames are the four hero pictures' installed names, raw install
 	// bytes, in the character generator's picture order: male fighter, male
@@ -486,23 +483,40 @@ type UnitKeys interface {
 	place(u alm.Unit, id Identity, t *Table) alm.Unit
 }
 
-func (classKeys) humanPlacement(id int32) alm.Unit { return alm.Unit{DefID: uint32(id)} }
-
-func (serverKeys) humanPlacement(id int32) alm.Unit {
-	return alm.Unit{ServerID: uint32(id), Flags: rom2PersonFlag}
+// placementRow is the data of one game's placement keys that is not logic:
+// whether a record keeps class fields, whether it carries the reward mark,
+// the mask of the dword holding its Inn quest roles (zero where the record
+// holds a definition id there and no role), and whether a human is placed by
+// server id under the person flag.
+type placementRow struct {
+	classFields     bool
+	rewardMark      bool
+	innRoleMask     uint32
+	humanByServerID bool
 }
 
-type classKeys struct{ creatureFaceField }
+type classKeys struct {
+	placementRow
+	creatureFaceField
+}
 
-type serverKeys struct{ creatureFaceField }
+type serverKeys struct {
+	placementRow
+	creatureFaceField
+}
 
-func (classKeys) classPlacementFields() bool  { return true }
-func (serverKeys) classPlacementFields() bool { return false }
+func (r placementRow) classPlacementFields() bool { return r.classFields }
 
-func (classKeys) placedRewardMark(alm.Unit) bool    { return false }
-func (serverKeys) placedRewardMark(u alm.Unit) bool { return u.RewardMarkROM2() }
-func (classKeys) innRoles(alm.Unit) uint32          { return 0 }
-func (serverKeys) innRoles(u alm.Unit) uint32       { return u.DefID & 7 }
+func (r placementRow) placedRewardMark(u alm.Unit) bool { return r.rewardMark && u.RewardMarkROM2() }
+
+func (r placementRow) innRoles(u alm.Unit) uint32 { return u.DefID & r.innRoleMask }
+
+func (r placementRow) humanPlacement(id int32) alm.Unit {
+	if r.humanByServerID {
+		return alm.Unit{ServerID: uint32(id), Flags: rom2PersonFlag}
+	}
+	return alm.Unit{DefID: uint32(id)}
+}
 
 func (t *Table) ClassPlacementFields() bool {
 	return t != nil && t.unitKeys().classPlacementFields()
@@ -511,10 +525,10 @@ func (t *Table) ClassPlacementFields() bool {
 var (
 	// ClassUnitKeys select a definition by the placement's class and
 	// secondary keys, its npc flag and its definition id.
-	ClassUnitKeys UnitKeys = classKeys{creatureKeyField}
+	ClassUnitKeys UnitKeys = classKeys{placementRow{classFields: true}, creatureKeyField}
 	// ServerUnitKeys select a creature or, under the person flag, a human by
 	// the placement's server id.
-	ServerUnitKeys UnitKeys = serverKeys{creatureRowField}
+	ServerUnitKeys UnitKeys = serverKeys{placementRow{rewardMark: true, innRoleMask: 7, humanByServerID: true}, creatureRowField}
 )
 
 func (t *Table) unitKeys() UnitKeys {

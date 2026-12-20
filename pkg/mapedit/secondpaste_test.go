@@ -26,11 +26,11 @@ func TestSecondMapPasteKeepsTheEdgeRingAndCarriesObjects(t *testing.T) {
 	if changed, err := e.PastePatch(p, mapedit.Cell{}); err != nil || !changed {
 		t.Fatalf("paste: %v %v", changed, err)
 	}
-	was, err := alm.OpenROM2(raw)
+	was, err := alm.OpenFormat(raw, alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := alm.OpenROM2(e.Bytes())
+	got, err := alm.OpenFormat(e.Bytes(), alm.SecondFormat)
 	if err != nil {
 		t.Fatalf("the pasted map does not decode: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestSecondMapPasteInTheEdgeRingWritesNoHeightOrObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := alm.OpenROM2(e.Bytes())
+	before, err := alm.OpenFormat(e.Bytes(), alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestSecondMapPasteInTheEdgeRingWritesNoHeightOrObject(t *testing.T) {
 	if _, err := e.PastePatch(p, mapedit.Cell{X: 2, Y: 2}); err != nil {
 		t.Fatal(err)
 	}
-	after, err := alm.OpenROM2(e.Bytes())
+	after, err := alm.OpenFormat(e.Bytes(), alm.SecondFormat)
 	if err != nil {
 		t.Fatal(err)
 	}

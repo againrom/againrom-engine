@@ -94,7 +94,7 @@ func TestReleaseSecondMapTerrainEditSavesAndReloads(t *testing.T) {
 	sources, raws := installedSecondMaps(t, x)
 	tried := 0
 	for i, source := range sources {
-		was, err := alm.OpenROM2(raws[i])
+		was, err := alm.OpenFormat(raws[i], alm.SecondFormat)
 		if err != nil || was.Width < 16 || was.Height < 16 {
 			continue
 		}
@@ -143,7 +143,7 @@ func TestReleaseSecondMapTerrainEditSavesAndReloads(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: the saved map does not reload: %v", source, err)
 		}
-		got, err := alm.OpenROM2(saved)
+		got, err := alm.OpenFormat(saved, alm.SecondFormat)
 		if err != nil || !bytes.Equal(reloaded.SourceBytes, saved) {
 			t.Fatalf("%s: reload differs: %v", source, err)
 		}

@@ -81,7 +81,7 @@ func TestUnitBagSavedLines(t *testing.T) {
 					t.Fatalf("reopened recipe fields: %v", fields)
 				}
 				if !tc.recipe {
-					view, err := alm.OpenROM2(raw)
+					view, err := alm.OpenFormat(raw, alm.SecondFormat)
 					if err != nil {
 						t.Fatal(err)
 					}

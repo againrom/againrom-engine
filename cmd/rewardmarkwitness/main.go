@@ -54,7 +54,7 @@ func run(args []string, out io.Writer) error {
 		if err != nil {
 			continue
 		}
-		m, err := alm.OpenROM2(raw)
+		m, err := alm.OpenFormat(raw, alm.SecondFormat)
 		if err != nil {
 			fmt.Fprintf(out, "%d\tdecode error\n", n)
 			continue
