@@ -2,7 +2,6 @@ package game
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +56,7 @@ func admitModID(id string) (ok, reserved bool) {
 // route to a mod folder uses.
 func (x *MapInspector) checkModID(id string) error {
 	if ok, _ := admitModID(id); !ok {
-		return fmt.Errorf(x.word("editor.mod.err.badid"), id)
+		return wordErr("editor.mod.err.badid", id)
 	}
 	return nil
 }
@@ -197,11 +196,11 @@ func (x *MapInspector) setPublishFolder(value string) error {
 func (x *MapInspector) resolvedPublishFolder() (out string, grant *runtimeProfileAccess, err error) {
 	dir, typed := x.publishFolder()
 	if dir == "" {
-		return "", nil, errors.New(x.word("editor.mod.err.nooutput"))
+		return "", nil, wordErr("editor.mod.err.nooutput")
 	}
 	if !typed {
 		if dir, grant = x.profileFolder(editorPublishedFolder); dir == "" {
-			return "", nil, errors.New(x.word("editor.mod.err.nooutput"))
+			return "", nil, wordErr("editor.mod.err.nooutput")
 		}
 	}
 	out, err = editorPhysicalDirectory(dir)

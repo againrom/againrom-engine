@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -174,11 +173,11 @@ func (s *mapInspectionEdits) ImportVoice(source string) (_ string, _ *ui.Inspect
 	}
 	source = strings.TrimSpace(source)
 	if x.mod == nil || source == "" {
-		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+		return "", nil, wordErr("editor.dialogue.err.novoice")
 	}
 	address := mod.VoiceFolder + modAssetName(source)
 	if !mod.ValidVoice(address) {
-		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+		return "", nil, wordErr("editor.dialogue.err.novoice")
 	}
 	rel := mod.FilesDir + "/" + mod.CommonFiles + "/" + address
 	check := func(data []byte) error {
@@ -187,7 +186,7 @@ func (s *mapInspectionEdits) ImportVoice(source string) (_ string, _ *ui.Inspect
 		}
 		return modSoundError(data)
 	}
-	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, fmt.Errorf(x.word("editor.dialogue.err.novoicefile"), source))
+	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, wordErr("editor.dialogue.err.novoicefile", source))
 	if err != nil {
 		return "", nil, err
 	}
@@ -200,7 +199,7 @@ func (s *mapInspectionEdits) ImportVoice(source string) (_ string, _ *ui.Inspect
 		return "", nil, err
 	}
 	if address = voiceAddress(rels[0]); address == "" {
-		return "", nil, errors.New(x.word("editor.dialogue.err.novoice"))
+		return "", nil, wordErr("editor.dialogue.err.novoice")
 	}
 	return address, doc, nil
 }

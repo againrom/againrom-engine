@@ -69,12 +69,12 @@ func (x *MapInspector) checkMissionRoute(m mod.Mission) error {
 	case mod.MissionGuest:
 		return checkGuest(c, x.archives.Containers, mod.MissionData{Missions: []mod.Mission{m}}, m)
 	}
-	return fmt.Errorf(x.word("editor.mod.err.route"), m.Kind)
+	return wordErr("editor.mod.err.route", m.Kind)
 }
 
 func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDocument, error) {
 	if dir == "" {
-		return nil, errors.New(s.inspector.word("editor.mod.err.nonew"))
+		return nil, wordErr("editor.mod.err.nonew")
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -194,11 +194,11 @@ func (s *mapInspectionEdits) createNewMod() (*ui.InspectionDocument, error) {
 		return nil, err
 	}
 	if title == "" {
-		return nil, errors.New(x.word("editor.mod.err.notitle"))
+		return nil, wordErr("editor.mod.err.notitle")
 	}
 	dir := x.proposedModFolder(id)
 	if dir == "" {
-		return nil, errors.New(x.word("editor.mod.err.nooutput"))
+		return nil, wordErr("editor.mod.err.nooutput")
 	}
 	if err := x.ensureProposedParent(dir); err != nil {
 		return nil, err
@@ -286,7 +286,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	x := s.inspector
 	loose := strings.Join(unnamed, "")
 	if s.workspace.Project == nil || loose == "" && (index < 1 || index > len(s.workspace.Project.Missions)) {
-		return nil, errors.New(x.word("editor.mod.err.outside"))
+		return nil, wordErr("editor.mod.err.outside")
 	}
 	w := cloneWorkspace(s.workspace)
 	if flush && s.model != nil {
@@ -299,7 +299,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 		index = 0
 	}
 	if entry.Off {
-		return nil, errors.New(x.word("editor.mod.err.disabledopen"))
+		return nil, wordErr("editor.mod.err.disabledopen")
 	}
 	source := entry.Map
 	if entry.Map == "" {
@@ -387,7 +387,7 @@ type modFolderTarget struct {
 // It answers the folder to write and those files.
 func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, error) {
 	if x.archives == nil || x.archives.Containers == nil {
-		return "", nil, errors.New(x.word("editor.mod.err.noinstall"))
+		return "", nil, wordErr("editor.mod.err.noinstall")
 	}
 	if err := x.checkModID(t.ID); err != nil {
 		return "", nil, err
@@ -400,7 +400,7 @@ func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, erro
 		if err := checkMissionPackageOverlap(abs, editorPackageRecord, t.Protected); err != nil {
 			return "", nil, err
 		}
-		return "", nil, fmt.Errorf(x.word("editor.mod.err.foldername"), t.ID)
+		return "", nil, wordErr("editor.mod.err.foldername", t.ID)
 	}
 	parent, err := editorPhysicalDirectory(filepath.Dir(abs))
 	if err != nil {
@@ -419,7 +419,7 @@ func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, erro
 	if same {
 		protected = nil
 	} else if _, err := os.Lstat(folder); err == nil && !t.Replace {
-		return "", nil, fmt.Errorf(x.word("editor.mod.err.exists"), folder)
+		return "", nil, wordErr("editor.mod.err.exists", folder)
 	}
 	var old []string
 	if t.Owned && (x.mod == nil || x.mod.owned || !same) {

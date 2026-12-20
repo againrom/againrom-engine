@@ -2,8 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
-	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -37,17 +35,17 @@ type sourceModMap struct {
 func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, replace bool) error {
 	x, d := s.inspector, w.Project
 	if d == nil {
-		return errors.New(x.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	parts := strings.Split(value, "|")
 	folder, names := strings.TrimSpace(parts[0]), parts[1:]
 	entry := mod.Load(folder)
 	if entry.Err != nil {
-		return fmt.Errorf(x.word("editor.mod.err.folder"), folder, entry.Err)
+		return wordErr("editor.mod.err.folder", folder, entry.Err)
 	}
 	tree, err := mod.OpenTree(folder)
 	if err != nil {
-		return fmt.Errorf(x.word("editor.mod.err.folder"), folder, err)
+		return wordErr("editor.mod.err.folder", folder, err)
 	}
 	other, err := x.describedMod(entry.Dir, entry, tree, x.pageLanguage())
 	if err != nil {
@@ -62,15 +60,15 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 				slices.ContainsFunc(e.Rows, func(r mod.Mission) bool { return r.Key != "" && r.Key == name })
 		})
 		if at < 0 {
-			return fmt.Errorf(x.word("editor.mod.err.copynomap"), name, entry.Folder)
+			return wordErr("editor.mod.err.copynomap", name, entry.Folder)
 		}
 		e := list[at]
 		if strings.Contains(e.Path, "{") || len(e.Languages) > 0 {
-			return fmt.Errorf(x.word("editor.mod.err.copylang"), e.Path)
+			return wordErr("editor.mod.err.copylang", e.Path)
 		}
 		dir, base := path.Dir(e.Path), path.Base(e.Path)
 		if slices.ContainsFunc(picked, func(p sourceModMap) bool { return namefold.ModTree(p.add.Name) == namefold.ModTree(base) }) {
-			return fmt.Errorf(x.word("editor.mod.err.copynomap"), name, entry.Folder)
+			return wordErr("editor.mod.err.copynomap", name, entry.Folder)
 		}
 		add := mod.FolderMap{Name: base, Ext: path.Ext(base), Files: []string{base}}
 		add.Stem = strings.TrimSuffix(base, add.Ext)
@@ -92,7 +90,7 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, 
 				return tree.ReadFile(path.Join(p.dir, name))
 			}
 		}
-		return nil, fmt.Errorf(x.word("editor.mod.err.copynomap"), name, entry.Folder)
+		return nil, wordErr("editor.mod.err.copynomap", name, entry.Folder)
 	})
 	if err != nil {
 		return err
@@ -133,7 +131,6 @@ func replacedNumber(e mod.MapEntry) int {
 // bound to map p or that its dialogues show, bound to rel, the map's path
 // here, with their pictures.
 func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.Tree, id string, p sourceModMap, rel string, replace bool) error {
-	x := s.inspector
 	src, err := tree.ReadFile(mod.SpeakersFile)
 	if err != nil {
 		return nil
@@ -175,7 +172,7 @@ func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.T
 		for _, r := range come {
 			if at := slices.IndexFunc(d.Speakers, func(o mod.Speaker) bool { return o.ID == r.ID }); at >= 0 {
 				if o := d.Speakers[at]; o.Name != r.Name || o.Picture != r.Picture {
-					return fmt.Errorf(x.word("editor.mod.err.speakertaken"), r.ID)
+					return wordErr("editor.mod.err.speakertaken", r.ID)
 				}
 				continue
 			}

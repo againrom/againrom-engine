@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -192,7 +191,7 @@ func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocum
 		return nil, nil
 	}
 	if strings.HasSuffix(key, ".name") && (strings.TrimSpace(value) == "" || len(value) > 32) {
-		return nil, errors.New(s.inspector.word("editor.terrain.err.name"))
+		return nil, wordErr("editor.terrain.err.name")
 	}
 	if key != terrainAddKey {
 		return s.editKind(func(k kindFiles) error { return s.terrainDraft(k, groundKind+"."+key, value) })
@@ -236,14 +235,14 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 	page := strings.TrimPrefix(key, groundKind+".")
 	kind, g, field, ok := modRowKey(key)
 	if _, held := rows.Group(g); !ok || kind != groundKind || !held {
-		return x.modGone("editor.terrain.err.gone", page)
+		return wordErr("editor.terrain.err.gone", page)
 	}
 	key = page
 	var drop []string
 	if field == "remove" {
 		row, _ := rows.Group(g)
 		if painted := s.groupPainters(g); len(painted) > 0 {
-			return fmt.Errorf(x.word("editor.terrain.err.painted"), row.Name, strings.Join(painted, ", "))
+			return wordErr("editor.terrain.err.painted", row.Name, strings.Join(painted, ", "))
 		}
 		for b := range 4 {
 			drop = append(drop, modStripFile(g, b))
@@ -256,7 +255,7 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 		case "kind":
 			n, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || n < 1 || n > len(mod.TerrainKinds) {
-				return x.modGone("editor.terrain.err.gone", key)
+				return wordErr("editor.terrain.err.gone", key)
 			}
 			if r.Secondary != 0 {
 				if err := x.stripsFit(g, n == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
@@ -267,7 +266,7 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 		case "secondary":
 			n, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || n < 0 || n > len(mod.TerrainKinds) {
-				return x.modGone("editor.terrain.err.gone", key)
+				return wordErr("editor.terrain.err.gone", key)
 			}
 			if n != 0 {
 				if err := x.stripsFit(g, r.Class == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
@@ -278,7 +277,7 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 		case "water", "water_strips":
 			n, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || n < 0 {
-				return x.modGone("editor.terrain.err.gone", key)
+				return wordErr("editor.terrain.err.gone", key)
 			}
 			switch {
 			case n == 0:
@@ -301,7 +300,7 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 		case "remove":
 			t.Groups = slices.Delete(t.Groups, i, i+1)
 		default:
-			return x.modGone("editor.terrain.err.gone", key)
+			return wordErr("editor.terrain.err.gone", key)
 		}
 		return nil
 	}, drop, nil)(k)
@@ -314,7 +313,7 @@ func (x *MapInspector) stripsFit(g int, water bool, word, name string) error {
 	held, need := x.mod.strips[g], mapedit.BlendFrames(water)
 	for b := range need {
 		if held[b] < need[b] {
-			return fmt.Errorf(x.word(word), name, need[0], need[1], need[2], need[3])
+			return wordErr(word, name, need[0], need[1], need[2], need[3])
 		}
 	}
 	return nil
@@ -327,15 +326,15 @@ func (x *MapInspector) stripsFit(g int, water bool, word, name string) error {
 func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source string) error {
 	x := s.inspector
 	if source == "" {
-		return errors.New(x.word("editor.terrain.err.nofile"))
+		return wordErr("editor.terrain.err.nofile")
 	}
 	g, ok := freeTerrainGroup(rows)
 	if !ok {
-		return errors.New(x.word("editor.terrain.full"))
+		return wordErr("editor.terrain.full")
 	}
 	file := filepath.Base(source)
-	unread := func(err error) error { return fmt.Errorf(x.word("editor.terrain.err.picture"), file, err) }
-	data, err := x.hostFileBytes(source, mod.MaxFileBytes, func([]byte) error { return nil }, unread(errors.New(x.word("editor.err.afolder"))))
+	unread := func(err error) error { return wordErr("editor.terrain.err.picture", file, err) }
+	data, err := x.hostFileBytes(source, mod.MaxFileBytes, func([]byte) error { return nil }, unread(wordErr("editor.err.afolder")))
 	if err != nil {
 		return err
 	}
@@ -344,9 +343,9 @@ func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source
 		var wrong *wrongPictureSize
 		if errors.As(err, &wrong) {
 			if !wrong.aligned {
-				return fmt.Errorf(x.word("editor.terrain.err.size"), file, wrong.got.X, wrong.got.Y)
+				return wordErr("editor.terrain.err.size", file, wrong.got.X, wrong.got.Y)
 			}
-			return fmt.Errorf(x.word("editor.terrain.err.count"), file, wrong.count, groundSquares)
+			return wordErr("editor.terrain.err.count", file, wrong.count, groundSquares)
 		}
 		return unread(err)
 	}

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -298,11 +297,11 @@ func (s *mapInspectionEdits) dropModText(d *editorModDocument, sets map[string]m
 func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value string) error {
 	x, d := s.inspector, w.Project
 	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
-		return errors.New(x.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	base, lang, ok := strings.Cut(key, ".")
 	if !ok || (base != missionTitleKey && base != missionBriefKey) || !slices.Contains(textLanguages(), lang) {
-		return x.modGone("editor.mod.err.packagefield", key)
+		return wordErr("editor.mod.err.packagefield", key)
 	}
 	r, title := &d.Missions[d.Selected], base == missionTitleKey
 	cited := r.TitleKey
@@ -408,7 +407,7 @@ func (s *mapInspectionEdits) WriteModTexts(texts []ui.ModText) (_ *ui.Inspection
 		err := k.editRows(nil, textFiles(), func(d *mod.Data) error {
 			for _, t := range texts {
 				if _, ok := d.Strings[t.Lang][t.Key]; !ok {
-					return s.inspector.modGone("editor.texts.err.gone", t.Lang, t.Key)
+					return wordErr("editor.texts.err.gone", t.Lang, t.Key)
 				}
 				if t.Text == "" {
 					s.dropModText(doc, d.Strings, t.Key, t.Lang, nil, false)

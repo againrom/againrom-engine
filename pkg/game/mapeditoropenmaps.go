@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -179,7 +178,7 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 	x := s.inspector
 	d := s.project0()
 	if d == nil || loose == "" && (index < 1 || index > len(d.Missions)) {
-		return nil, errors.New(x.word("editor.mod.err.outside"))
+		return nil, wordErr("editor.mod.err.outside")
 	}
 	rel := loose
 	if rel == "" {

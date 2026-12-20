@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -161,7 +160,7 @@ func (s *mapInspectionEdits) editDocuments(w *editorWorkspaceState, edit func(*m
 // step k. An icon or a picture imports its file in the same step.
 func (s *mapInspectionEdits) documentsDraft(k kindFiles, key, value string) error {
 	x := s.inspector
-	gone := x.modGone("editor.documents.err.gone", key)
+	gone := wordErr("editor.documents.err.gone", key)
 	lang := x.pageLanguage()
 	if key == ui.DocumentNewKey {
 		return s.editDocuments(k.w, func(d *mod.Data) error {
@@ -170,7 +169,7 @@ func (s *mapInspectionEdits) documentsDraft(k kindFiles, key, value string) erro
 				id++
 			}
 			if id > mod.MaxDocumentRegisters {
-				return fmt.Errorf(x.word("editor.documents.err.full"), mod.MaxDocumentRegisters)
+				return wordErr("editor.documents.err.full", mod.MaxDocumentRegisters)
 			}
 			name := fmt.Sprintf(x.word("editor.documents.newname"), id)
 			key := newModText(d.Strings, "docs.register", map[string]string{locale.Fallback: name, lang: name})
@@ -204,7 +203,7 @@ func (s *mapInspectionEdits) documentsDraft(k kindFiles, key, value string) erro
 		}
 		setText := func(k string) error {
 			if strings.TrimSpace(value) == "" {
-				return errors.New(x.word("editor.documents.err.notext"))
+				return wordErr("editor.documents.err.notext")
 			}
 			if d.Strings[lang] == nil {
 				d.Strings[lang] = mod.Strings{}
@@ -226,7 +225,7 @@ func (s *mapInspectionEdits) documentsDraft(k kindFiles, key, value string) erro
 		case field == "addtext":
 			id := documentEntryID(*r)
 			if id > mod.MaxDocumentEntries {
-				return fmt.Errorf(x.word("editor.documents.err.fullentries"), mod.MaxDocumentEntries)
+				return wordErr("editor.documents.err.fullentries", mod.MaxDocumentEntries)
 			}
 			t := x.word("editor.documents.newtext")
 			key := newModText(d.Strings, "docs.entry", map[string]string{locale.Fallback: t, lang: t})
@@ -255,9 +254,8 @@ func documentEntryID(r mod.DocumentRegister) int32 {
 // entry's picture, or as the picture of a new entry (addpicture), in the
 // draft step k.
 func (s *mapInspectionEdits) documentPicture(k kindFiles, i, entry int, field, value string, gone error) error {
-	x := s.inspector
 	if value == "" {
-		return errors.New(x.word("editor.documents.err.nopath"))
+		return wordErr("editor.documents.err.nopath")
 	}
 	held, err := s.heldRows(k.w.Project, s.documentText, documentFiles()...)
 	if err != nil {
@@ -291,7 +289,7 @@ func (s *mapInspectionEdits) documentPicture(k kindFiles, i, entry int, field, v
 			case field == "addpicture":
 				id := documentEntryID(*r)
 				if id > mod.MaxDocumentEntries {
-					return fmt.Errorf(x.word("editor.documents.err.fullentries"), mod.MaxDocumentEntries)
+					return wordErr("editor.documents.err.fullentries", mod.MaxDocumentEntries)
 				}
 				r.Entries = append(r.Entries, mod.DocumentEntry{ID: id, Picture: rels[0]})
 			case entry < len(r.Entries):

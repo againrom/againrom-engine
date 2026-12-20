@@ -78,7 +78,7 @@ var companionsRows = pageRows{kinds: []pageKind{placedKind("join", func(d mod.Da
 		x := s.inspector
 		for _, j := range held.Companions.Joins {
 			if p := x.joinProblem(j); p != "" {
-				return fmt.Errorf(x.word("editor.companions.err.save"), s.joinName(j), p)
+				return wordErr("editor.companions.err.save", s.joinName(j), p)
 			}
 		}
 		return nil
@@ -206,8 +206,7 @@ func (s *mapInspectionEdits) companionsEdit(key, value string) (*ui.InspectionDo
 // companionsDraft is the Companions page's edit of key to value in the
 // draft step k.
 func (s *mapInspectionEdits) companionsDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	gone := x.modGone("editor.companions.err.gone", key)
+	gone := wordErr("editor.companions.err.gone", key)
 	if key == companionsAddKey {
 		return s.editJoins(k.w, func(d *mod.CompanionData) error { return s.addJoin(d) })
 	}
@@ -251,7 +250,7 @@ func (s *mapInspectionEdits) addJoin(d *mod.CompanionData) error {
 			}
 		}
 		if !found {
-			return fmt.Errorf("%s", x.word("editor.companions.err.none"))
+			return wordErr("editor.companions.err.none")
 		}
 		if talks := c.chapter(chapter).InnNPC; len(talks) > 0 {
 			talk = talks[0]
@@ -275,7 +274,7 @@ func (s *mapInspectionEdits) editJoin(d *mod.CompanionData, i int, field, value 
 	}
 	n, err := strconv.Atoi(value)
 	if err != nil || n < 1 || n > mod.MaxJoinNumber {
-		return fmt.Errorf(x.word("editor.companions.err.number"), 1, mod.MaxJoinNumber)
+		return wordErr("editor.companions.err.number", 1, mod.MaxJoinNumber)
 	}
 	j := &d.Joins[i]
 	if j.Off {
@@ -308,7 +307,7 @@ func (s *mapInspectionEdits) editJoin(d *mod.CompanionData, i int, field, value 
 		return gone
 	}
 	if !joinFree(d.Joins, i, j.Chapter, j.Companion) {
-		return fmt.Errorf(x.word("editor.companions.err.twice"), s.joinName(*j))
+		return wordErr("editor.companions.err.twice", s.joinName(*j))
 	}
 	return nil
 }

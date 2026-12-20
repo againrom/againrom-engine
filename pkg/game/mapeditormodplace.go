@@ -1,8 +1,6 @@
 package game
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 
@@ -93,7 +91,7 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 			list, _ := s.mapList(d)
 			i := mapEntryOf(list, mission)
 			if i < 0 || list[i].Role() != mod.MapUnused {
-				return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), mission)
+				return wordErr("editor.mod.err.mapunknown", mission)
 			}
 			if to.Kind == mod.MissionCampaign {
 				return s.placeInChain(w, 0, list[i].Path, to)
@@ -133,7 +131,7 @@ func (s *mapInspectionEdits) WriteModMission(mission string, fields []ui.ModFiel
 		return trial.keepChosenRow(w, func(d *editorModDocument) error {
 			at := missionRowNamed(d, mission)
 			if at < 0 {
-				return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), mission)
+				return wordErr("editor.mod.err.mapunknown", mission)
 			}
 			return trial.writeMissionRow(w, at, fields)
 		})
@@ -145,7 +143,7 @@ func (s *mapInspectionEdits) WriteModMission(mission string, fields []ui.ModFiel
 func (s *mapInspectionEdits) keepChosenRow(w *editorWorkspaceState, edit func(*editorModDocument) error) error {
 	d := w.Project
 	if d == nil {
-		return errors.New(s.inspector.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	// held is the map the edits hold: the chosen row's, or the map no row
 	// names.
@@ -199,7 +197,7 @@ func (s *mapInspectionEdits) makeDraftMission(w *editorWorkspaceState, rel strin
 	}
 	at := missionRowsOfMap(w.Project.Missions, rel)
 	if len(at) == 0 {
-		return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), rel)
+		return wordErr("editor.mod.err.mapunknown", rel)
 	}
 	return s.routeMission(w, at[len(at)-1], ui.ModMissionPlace{Kind: mod.MissionGuest, After: to.After, Number: to.Number})
 }
@@ -237,7 +235,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 	defer func() { w.Dialogues = held }()
 	for i, f := range fields {
 		if at < 0 || at >= len(d.Missions) {
-			return errors.New(s.inspector.word("editor.mod.err.nomission"))
+			return wordErr("editor.mod.err.nomission")
 		}
 		d.Selected, d.Loose = at, ""
 		w.Package = modPackageSpec(d.Missions[at], w.Package)
@@ -265,7 +263,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 		}
 		s.syncModDocument(w, w.Pages, w.Labels, false)
 		if f.Key == "remove" && i < len(fields)-1 {
-			return errors.New(s.inspector.word("editor.mod.err.nomission"))
+			return wordErr("editor.mod.err.nomission")
 		}
 		at = d.Selected
 	}
@@ -283,11 +281,11 @@ func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key st
 			if err := s.fileMissionFixed(w); err != nil {
 				return err
 			}
-			return fmt.Errorf(s.inspector.word("editor.mod.err.fieldline"), f.Label)
+			return wordErr("editor.mod.err.fieldline", f.Label)
 		}
 		return nil
 	}
-	return fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+	return wordErr("editor.mod.err.packagefield", key)
 }
 
 // chooseHeldRow chooses again the row of id that held map held before the edit.

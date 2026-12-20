@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -100,12 +99,11 @@ func (s *mapInspectionEdits) adjustmentsDraft(k kindFiles, key, value string) er
 // workspace w through the Missions page's table edit (editRowTable): the selected mission's adjustment lives in its package spec,
 // which the workspace sync writes back into the project.
 func (s *mapInspectionEdits) editAdjustmentField(w *editorWorkspaceState, key, value string) error {
-	x := s.inspector
 	kind, id, field, ok := modRowIDs(key, 2)
 	mission, place, cut := strings.Cut(id, ".")
 	index, err := strconv.Atoi(place)
 	if !ok || kind != "adjust" || field == "" || !cut || err != nil || index < 0 || w == nil || w.Project == nil {
-		return errors.New(x.word("editor.mod.err.noadjust"))
+		return wordErr("editor.mod.err.noadjust")
 	}
 	for i := range w.Project.Missions {
 		m := &w.Project.Missions[i]
@@ -117,7 +115,7 @@ func (s *mapInspectionEdits) editAdjustmentField(w *editorWorkspaceState, key, v
 			list = w.Package.Adjust
 		}
 		if index >= len(list) {
-			return errors.New(x.word("editor.mod.err.noadjust"))
+			return wordErr("editor.mod.err.noadjust")
 		}
 		p := &editorPackageSpec{Adjust: list}
 		if err := s.editRowTable(p, "adjust."+place+"."+field, value); err != nil {
@@ -130,5 +128,5 @@ func (s *mapInspectionEdits) editAdjustmentField(w *editorWorkspaceState, key, v
 		}
 		return nil
 	}
-	return errors.New(x.word("editor.mod.err.noadjust"))
+	return wordErr("editor.mod.err.noadjust")
 }

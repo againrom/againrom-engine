@@ -19,7 +19,7 @@ import (
 
 func (s *mapInspectionEdits) missionReferences(w *editorWorkspaceState, old, number int) error {
 	d := w.Project
-	refusal := func(field string) error { return fmt.Errorf(s.inspector.word("editor.graph.reference"), field, old) }
+	refusal := func(field string) error { return wordErr("editor.graph.reference", field, old) }
 	change := func(field string, refs ...*int) error {
 		for _, ref := range refs {
 			if ref != nil && *ref == old {
@@ -153,10 +153,10 @@ func (s *mapInspectionEdits) moveGraphText(w *editorWorkspaceState, old, lang, a
 		return fmt.Errorf("%s: %w", old, fs.ErrNotExist)
 	}
 	if !held && slices.ContainsFunc(s.projectFiles(d), func(name string) bool { return namefold.ModTree(name) == namefold.ModTree(dest) }) {
-		return fmt.Errorf(s.inspector.word("editor.graph.texttaken"), dest)
+		return wordErr("editor.graph.texttaken", dest)
 	}
 	if held && !bytes.Equal(d.Files[dest], d.Files[old]) {
-		return fmt.Errorf(s.inspector.word("editor.graph.texttaken"), dest)
+		return wordErr("editor.graph.texttaken", dest)
 	}
 	d.Files[dest] = d.Files[old]
 	if keepOld {
@@ -310,7 +310,7 @@ func (s *mapInspectionEdits) moveOfferTalk(w *editorWorkspaceState, before, afte
 				continue
 			}
 			if len(talkPart(d.Files[rel], section)) > 0 {
-				return fmt.Errorf(s.inspector.word("editor.graph.reference"), rel+" #"+section, before.Topic)
+				return wordErr("editor.graph.reference", rel+" #"+section, before.Topic)
 			}
 			continue
 		}

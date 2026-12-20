@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -115,7 +114,7 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 func (s *mapInspectionEdits) linkReached(w *editorWorkspaceState) (map[int]bool, error) {
 	stock := s.inspector.installFlow()
 	if stock == nil {
-		return nil, errors.New(s.inspector.word("editor.graph.unbuilt"))
+		return nil, wordErr("editor.graph.unbuilt")
 	}
 	flow, err := s.draftOf(w)
 	if err != nil {
@@ -313,11 +312,11 @@ func (s *mapInspectionEdits) setAddMapField(key, value string) (*ui.InspectionDo
 	}
 	i, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || i < 0 {
-		return nil, fmt.Errorf(s.inspector.word("editor.handout.err.number"), s.inspector.word("editor.graph.addmap."+key))
+		return nil, wordErr("editor.handout.err.number", wordRef("editor.graph.addmap."+key))
 	}
 	at := func(n int) error {
 		if i >= n {
-			return fmt.Errorf(s.inspector.word("editor.graph.addmap.err.pick"), s.inspector.word("editor.graph.addmap."+key))
+			return wordErr("editor.graph.addmap.err.pick", wordRef("editor.graph.addmap."+key))
 		}
 		return nil
 	}
@@ -353,7 +352,7 @@ func (s *mapInspectionEdits) setAddMapField(key, value string) (*ui.InspectionDo
 			}
 		}
 	default:
-		err = fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+		err = wordErr("editor.mod.err.packagefield", key)
 	}
 	return nil, err
 }
@@ -409,7 +408,7 @@ func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campai
 				return n, nil
 			}
 		}
-		return 0, fmt.Errorf(s.inspector.word("editor.graph.range"), requested, s.inspector.word("editor.graph.number."+why), lo, hi)
+		return 0, wordErr("editor.graph.range", requested, wordRef("editor.graph.number."+why), lo, hi)
 	}
 	if named, ok := (mod.MissionPlace{Map: file}).NamedNumber(); ok && reason(named) == "" {
 		return named, nil
@@ -422,5 +421,5 @@ func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campai
 			return n, nil
 		}
 	}
-	return 0, errors.New(s.inspector.word("editor.graph.chainfull"))
+	return 0, wordErr("editor.graph.chainfull")
 }

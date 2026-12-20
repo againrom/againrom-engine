@@ -186,14 +186,14 @@ func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town
 	path, section, ok := s.talkAddress(r)
 	if !ok || !slices.Contains(textLanguages(), lang) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 ||
 		section != "" && strings.ContainsAny(value, "#\x00") {
-		return errors.New(s.inspector.word("editor.towns.err.talk"))
+		return wordErr("editor.towns.err.talk")
 	}
 	src, available, err := s.talkSource(d, lang, path, section)
 	if err != nil {
 		return err
 	}
 	if !available {
-		return errors.New(s.inspector.word("editor.towns.err.talk"))
+		return wordErr("editor.towns.err.talk")
 	}
 	part := mod.EditTalkText(talkPart(src, section), r.NPC, value)
 	if section != "" {
@@ -716,13 +716,13 @@ func (s *mapInspectionEdits) newCondition(w *editorWorkspaceState, r town.OfferR
 		_, all := s.campaignMissions(w.Project)
 		i := slices.IndexFunc(all, func(m int) bool { return m != r.Topic })
 		if i < 0 {
-			return c, errors.New(x.word("editor.towns.when.err.nomission"))
+			return c, wordErr("editor.towns.when.err.nomission")
 		}
 		c.Won = all[i]
 	case 1:
 		declared := x.modGlobalList(w)
 		if len(declared) == 0 || x.mod == nil {
-			return c, errors.New(x.word("editor.towns.when.err.noglobal"))
+			return c, wordErr("editor.towns.when.err.noglobal")
 		}
 		c.Global = town.OfferGlobal{Mod: x.mod.id, ID: declared[0].ID}
 	case 2:
@@ -730,14 +730,14 @@ func (s *mapInspectionEdits) newCondition(w *editorWorkspaceState, r town.OfferR
 	case 3:
 		cs := s.modCharacters()
 		if len(cs) == 0 {
-			return c, errors.New(x.word("editor.towns.when.err.nocharacter"))
+			return c, wordErr("editor.towns.when.err.nocharacter")
 		}
 		i := max(slices.IndexFunc(cs, func(ch mod.Character) bool { return int(ch.NPC) == r.NPC }), 0)
 		c.Companion, c.In = cs[i].Key, town.CompanionInParty
 	case 4:
 		c.Hero = town.HeroWords[0]
 	default:
-		return c, fmt.Errorf(x.word("editor.towns.when.err.kind"), kind)
+		return c, wordErr("editor.towns.when.err.kind", kind)
 	}
 	return c, nil
 }
@@ -747,18 +747,17 @@ func (s *mapInspectionEdits) newCondition(w *editorWorkspaceState, r town.OfferR
 // condition of that kind, a field of its kind, or remove, which takes it
 // out. The list then reads as the towns file reads it.
 func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.OfferRow, cond, value string) (town.OfferRow, error) {
-	x := s.inspector
 	at, field, _ := strings.Cut(cond, ".")
 	n, err := strconv.Atoi(at)
 	list := r.Stated(town.FormWhen)
 	if err != nil || n < 1 || n > len(list) {
-		return r, x.modGone("editor.towns.err.gone")
+		return r, wordErr("editor.towns.err.gone")
 	}
 	c := &list[n-1]
 	choice := func(count int) (int, error) {
 		v, err := strconv.Atoi(value)
 		if err != nil || v < 0 || v >= count {
-			return 0, fmt.Errorf(x.word("editor.towns.when.err.value"), value)
+			return 0, wordErr("editor.towns.when.err.value", value)
 		}
 		return v, nil
 	}
@@ -778,7 +777,7 @@ func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.Offer
 			return r, err
 		}
 		if v < 1 {
-			return r, fmt.Errorf(x.word("editor.towns.when.err.value"), value)
+			return r, wordErr("editor.towns.when.err.value", value)
 		}
 		if field == "won" {
 			c.Won = v
@@ -790,7 +789,7 @@ func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.Offer
 			return r, err
 		}
 		if !c.Global.Set() {
-			return r, errors.New(x.word("editor.handout.global.err"))
+			return r, wordErr("editor.handout.global.err")
 		}
 	case "cmp":
 		v, err := choice(scriptprofile.MaxCompare + 1)
@@ -800,7 +799,7 @@ func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.Offer
 		c.Cmp = int32(v)
 	case "companion":
 		if value == "" {
-			return r, errors.New(x.word("editor.towns.when.err.companion"))
+			return r, wordErr("editor.towns.when.err.companion")
 		}
 		if c.Companion, err = s.catalogKey(value, false, func(string) bool { return false }); err != nil {
 			return r, err
@@ -818,7 +817,7 @@ func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.Offer
 		}
 		c.Hero = town.HeroWords[v]
 	default:
-		return r, x.modGone("editor.towns.err.gone")
+		return r, wordErr("editor.towns.err.gone")
 	}
 	r.State(town.FormWhen, list...)
 	return s.conditionsRead(w, r)
@@ -935,13 +934,12 @@ func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocumen
 // townsPageDraft is the Towns page's edit of key to value in the draft step
 // k; a town's or an offer's edit leaves a draft the game's check passes.
 func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) error {
-	x := s.inspector
 	w := k.w
 	book := s.townsBook()
 	if book == nil || w.Project == nil {
-		return x.modGone("editor.towns.err.gone")
+		return wordErr("editor.towns.err.gone")
 	}
-	gone := x.modGone("editor.towns.err.gone")
+	gone := wordErr("editor.towns.err.gone")
 	switch {
 	case key == "add":
 		if value == "0" || value == "" {
@@ -1149,11 +1147,10 @@ func (s *mapInspectionEdits) neededError(format string, m mod.Mission) error {
 
 // editTown applies the page's edit of field to town id in w's records.
 func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, id int, field, value string) error {
-	x := s.inspector
 	d := w.Project
 	base, now, found, inGame := townValues(book, d, id)
 	if !inGame && found == nil {
-		return x.modGone("editor.towns.err.gone")
+		return wordErr("editor.towns.err.gone")
 	}
 	i := slices.IndexFunc(d.TownRecords, func(r mod.TownRecord) bool { return r.Entry.ID == id })
 	rec := mod.TownRecord{Source: mod.Source{Mod: w.Package.ID, File: mod.TownsFile}, Entry: town.Entry{ID: id}}
@@ -1194,7 +1191,7 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 	case field == "name":
 		v := strings.TrimSpace(value)
 		if n := utf8.RuneCountInString(v); n > 40 || !utf8.ValidString(v) {
-			return errors.New(x.word("editor.towns.err.name"))
+			return wordErr("editor.towns.err.name")
 		}
 		rec.Entry.Name = v
 		set("name", v != "" && v != base.Name)
@@ -1203,7 +1200,7 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		// holding the text of every language.
 		what, lang, _ := strings.Cut(field, ".")
 		if !slices.Contains(textLanguages(), lang) {
-			return x.modGone("editor.towns.err.gone")
+			return wordErr("editor.towns.err.gone")
 		}
 		keyOf := func(e *town.Entry) *string { return &e.NameKey }
 		plainOf, limit, keyName, baseKey := func(e *town.Entry) *string { return &e.Name }, 40, "name-key", base.NameKey
@@ -1213,7 +1210,7 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		}
 		v := strings.TrimSpace(value)
 		if utf8.RuneCountInString(v) > limit || !utf8.ValidString(v) {
-			return errors.New(x.word("editor.towns.err." + what))
+			return wordErr("editor.towns.err." + what)
 		}
 		err := kindFiles{s: s, w: w}.editRows(nil, textFiles(), func(t *mod.Data) error {
 			sets := t.Strings
@@ -1265,7 +1262,7 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 	case field == "opens":
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < 0 {
-			return x.modGone("editor.towns.err.gone")
+			return wordErr("editor.towns.err.gone")
 		}
 		rec.Entry.OpensAfter = n
 		set("opens-after", n != base.OpensAfter)
@@ -1275,13 +1272,13 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 			// One emptied number never takes the point the record states
 			// away: it stays as written, and the page says why.
 			if _, _, stated := rec.Entry.MapPoint.Stated(); stated && i >= 0 {
-				return errors.New(x.word("editor.towns.err.halfpoint"))
+				return wordErr("editor.towns.err.halfpoint")
 			}
 			return nil
 		}
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			return errors.New(x.word("editor.towns.err.point"))
+			return wordErr("editor.towns.err.point")
 		}
 		p, _, _ := now.MapPoint.Stated()
 		if field == "x" {
@@ -1292,7 +1289,7 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		rec.Entry.MapPoint = now.MapPoint.MovedTo(p, typedPointSize)
 		set("map-point", true)
 	default:
-		return x.modGone("editor.towns.err.gone")
+		return wordErr("editor.towns.err.gone")
 	}
 	if !rec.Off {
 		rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == mod.OffField })
@@ -1320,7 +1317,7 @@ const maxTownBrief = 400
 func (s *mapInspectionEdits) addTown(w *editorWorkspaceState, book *townBook, name string) error {
 	first, ok := book.catalog.Town(chapterTown)
 	if !ok {
-		return s.inspector.modGone("editor.towns.err.gone")
+		return wordErr("editor.towns.err.gone")
 	}
 	d := w.Project
 	id := 0
@@ -1402,7 +1399,7 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc, townID int) 
 		_, err = s.missionDraft(w)
 		return err
 	}
-	return errors.New(s.inspector.word("editor.towns.err.nochapter"))
+	return wordErr("editor.towns.err.nochapter")
 }
 
 // offerNeeded refuses to take away the offer r while it is the one that
@@ -1484,7 +1481,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		}
 		if key := k.Table.Key(next); key != k {
 			if _, used := keyed(rows, key); used {
-				return fmt.Errorf(s.inspector.word("editor.handout.order.taken"), next.NPC, next.Order)
+				return wordErr("editor.handout.order.taken", next.NPC, next.Order)
 			}
 		}
 		_, err = s.putHandout(w, rows, k, true, game, next, field)

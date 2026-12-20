@@ -40,7 +40,7 @@ func seedItem(t *testing.T, s *mapInspectionEdits, key, value string) {
 				}
 				it, _, ok := pickedItem(value, install, keep, nil)
 				if !ok {
-					return x.modGone("editor.items.err.gone", key)
+					return wordErr("editor.items.err.gone", key)
 				}
 				prefix := "armour"
 				if it.table == "weapon" {
@@ -61,13 +61,13 @@ func seedItem(t *testing.T, s *mapInspectionEdits, key, value string) {
 			case "new.change":
 				_, name, ok := pickedItem(value, install, anyItem, nil)
 				if !ok {
-					return x.modGone("editor.items.err.gone", key)
+					return wordErr("editor.items.err.gone", key)
 				}
 				d.Changes = append(d.Changes, x.newItemChange(name))
 			default:
 				it, name, ok := pickedItem(value, install, anyItem, materialRows(*d))
 				if !ok {
-					return x.modGone("editor.items.err.gone", key)
+					return wordErr("editor.items.err.gone", key)
 				}
 				if i := d.Find(mod.ItemArmour, name); i >= 0 {
 					it = ownArmourItem(d.Rows[i], install)

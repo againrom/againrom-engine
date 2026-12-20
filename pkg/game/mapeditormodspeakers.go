@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"path"
@@ -46,7 +45,7 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 				}
 			}
 			if problem != "" {
-				return fmt.Errorf(x.word("editor.speakers.err.save"), speakerName(r), problem)
+				return wordErr("editor.speakers.err.save", speakerName(r), problem)
 			}
 		}
 		return nil
@@ -158,7 +157,7 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 		return s.addSpeakerFrom(value)
 	}
 	if kind, i, field, ok := modRowKey(key); ok && kind == "speaker" && field == "picture" {
-		return s.changeSpeakerPicture(i, value, s.inspector.modGone("editor.speakers.err.gone", key))
+		return s.changeSpeakerPicture(i, value, wordErr("editor.speakers.err.gone", key))
 	}
 	return s.editKind(func(k kindFiles) error { return s.speakersDraft(k, key, value) })
 }
@@ -166,7 +165,7 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 // speakersDraft is the Speakers page's edit of key to value in the draft
 // step k. An add or a picture imports its file in the same step.
 func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error {
-	gone := s.inspector.modGone("editor.speakers.err.gone", key)
+	gone := wordErr("editor.speakers.err.gone", key)
 	if key == speakersAddKey {
 		im, err := s.speakerAddImport(value)
 		if err != nil {
@@ -216,7 +215,7 @@ func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*u
 func (s *mapInspectionEdits) speakerAddImport(value string) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
-		return pageImport{}, errors.New(x.word("editor.speakers.err.nopath"))
+		return pageImport{}, wordErr("editor.speakers.err.nopath")
 	}
 	own, err := s.draftSpeakersFile()
 	if err != nil {
@@ -246,7 +245,7 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 	switch field {
 	case "remove":
 		if uses := s.speakerUses(k.w, r.ID); len(uses) > 0 {
-			return fmt.Errorf(x.word("editor.speakers.err.used"), speakerName(*r), strings.Join(uses, ", "))
+			return wordErr("editor.speakers.err.used", speakerName(*r), strings.Join(uses, ", "))
 		}
 		pic := r.Picture
 		d.Speakers = slices.Delete(d.Speakers, i, i+1)
@@ -258,7 +257,7 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 			return gone
 		}
 		if value == "" {
-			return errors.New(x.word("editor.speaker.add.noname"))
+			return wordErr("editor.speaker.add.noname")
 		}
 		if _, err := encodeSaveLabel(value, x.speakerSelector()); err != nil {
 			return x.inLanguage(wordErr("editor.speaker.err.undrawable", value))
@@ -271,7 +270,7 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 		}
 		fig, ok := speakerFigure(value)
 		if !ok {
-			return fmt.Errorf(x.word("editor.speakers.err.figure"), value)
+			return wordErr("editor.speakers.err.figure", value)
 		}
 		if r.Figure = fig; fig == "" {
 			r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == "figure" })
@@ -304,9 +303,8 @@ func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, 
 
 // speakerPictureImport is the host file value as record i's new picture.
 func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone error) (pageImport, error) {
-	x := s.inspector
 	if value == "" {
-		return pageImport{}, errors.New(x.word("editor.speakers.err.nopath"))
+		return pageImport{}, wordErr("editor.speakers.err.nopath")
 	}
 	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
 	if err != nil {

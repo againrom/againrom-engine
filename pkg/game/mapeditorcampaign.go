@@ -27,7 +27,7 @@ func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, e
 	for i, m := range w.Project.Missions {
 		if m.Number == n {
 			if m.Off {
-				return -1, fmt.Errorf(s.inspector.word("editor.graph.err.campaign"), n)
+				return -1, wordErr("editor.graph.err.campaign", n)
 			}
 			if m.ByFileName() {
 				w.Project.Missions[i] = mod.Mission{Mod: m.Mod, File: mod.MissionsFile, Key: s.campaignKey(w, n),
@@ -38,7 +38,7 @@ func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, e
 	}
 	flow := s.inspector.installFlow()
 	if flow == nil || !flow.campaign.holds(n) {
-		return -1, fmt.Errorf(s.inspector.word("editor.graph.err.campaign"), n)
+		return -1, wordErr("editor.graph.err.campaign", n)
 	}
 	m := mod.Mission{Mod: w.Package.ID, File: mod.MissionsFile, Kind: mod.MissionCampaign, Number: n, Key: s.campaignKey(w, n)}
 	w.Project.Missions = append(w.Project.Missions, m)
@@ -81,10 +81,10 @@ func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {
 func (s *mapInspectionEdits) campaignLocked() error {
 	x := s.inspector
 	if x.mod == nil || s.workspace == nil || s.workspace.Project == nil {
-		return fmt.Errorf("%s", x.word("editor.graph.readonly"))
+		return wordErr("editor.graph.readonly")
 	}
 	if stock := x.installFlow(); stock == nil || x.graphUnread(stock.campaign) {
-		return fmt.Errorf("%s", x.word("editor.graph.unread"))
+		return wordErr("editor.graph.unread")
 	}
 	return nil
 }
@@ -104,7 +104,7 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 	switch key {
 	case "place", "remove":
 		if s.addedRow(s.workspace, n) < 0 {
-			return nil, fmt.Errorf(x.word("editor.graph.err.campaign"), n)
+			return nil, wordErr("editor.graph.err.campaign", n)
 		}
 		if key == "remove" && value != "confirmed" {
 			return nil, &ui.WorkspaceConfirmation{Action: key, Confirm: x.word("editor.graph.remove"), Message: fmt.Sprintf(x.word("editor.graph.removeask"), n)}
@@ -120,7 +120,6 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 // page's mission fields set it; the chosen row stays chosen and the game's
 // mod reader admits the rows the edit leaves.
 func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, key, value string) error {
-	x := s.inspector
 	if key == "AutoGetMission" && value == "0" {
 		value = ""
 	}
@@ -142,7 +141,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	trial.workspace = w
 	switch {
 	case !missionFieldKey(key):
-		err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
+		err = wordErr("editor.mod.err.packagefield", key)
 	case key == "landing" || rowTableKey(key):
 		err = trial.editModControl(w, key, value)
 	default:
@@ -182,7 +181,7 @@ func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlo
 		return nil, err
 	}
 	if f == nil {
-		return nil, fmt.Errorf("%s", s.inspector.word("editor.graph.unbuilt"))
+		return nil, wordErr("editor.graph.unbuilt")
 	}
 	return forkFlow(f), nil
 }
@@ -193,7 +192,7 @@ func (s *mapInspectionEdits) missionFork(w *editorWorkspaceState) (*FrontEnd, Mo
 	x := s.inspector
 	view := projectView(x.mod.files, w.Project.Files)
 	if x.mod.loaded == nil {
-		return nil, ModDataReport{}, fmt.Errorf("%s", x.word("editor.graph.unbuilt"))
+		return nil, ModDataReport{}, wordErr("editor.graph.unbuilt")
 	}
 	result := *x.mod.loaded
 	if err := x.campaignDraftRows(&result, w, view); err != nil {

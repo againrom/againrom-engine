@@ -110,7 +110,7 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 		return nil, s.refuse()
 	}
 	if rule.Values != nil && (!slices.Contains(rule.Values, op.Value) || len(op.Forest.Kinds) > 0) {
-		return nil, errors.New(s.inspector.word(rule.Refusal))
+		return nil, wordErr(rule.Refusal)
 	}
 	defer s.worded(&said)
 	if op.Plane == ui.BrushPlaneObjects {

@@ -3,8 +3,6 @@ package game
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
-	"fmt"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -20,15 +18,15 @@ func (s *mapInspectionEdits) ModFolder(folder string) (_ ui.ModFolderData, said 
 	x := s.inspector
 	var out ui.ModFolderData
 	if !s.modPageHolds() {
-		return out, errors.New(x.word("editor.moddiff.err.nomod"))
+		return out, wordErr("editor.moddiff.err.nomod")
 	}
 	e := mod.Load(folder)
 	if e.Err != nil {
-		return out, fmt.Errorf(x.word("editor.mod.err.folder"), folder, e.Err)
+		return out, wordErr("editor.mod.err.folder", folder, e.Err)
 	}
 	tree, err := mod.OpenTree(folder)
 	if err != nil {
-		return out, fmt.Errorf(x.word("editor.mod.err.folder"), folder, err)
+		return out, wordErr("editor.mod.err.folder", folder, err)
 	}
 	m, err := x.describedMod(e.Dir, e, tree, x.pageLanguage())
 	if err != nil {

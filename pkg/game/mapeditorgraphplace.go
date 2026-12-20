@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -47,7 +46,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 	var row mod.Mission
 	if old != 0 {
 		if at < 0 {
-			return fmt.Errorf(x.word("editor.graph.err.campaign"), old)
+			return wordErr("editor.graph.err.campaign", old)
 		}
 		row = d.Missions[at]
 	} else {
@@ -57,7 +56,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 		}
 		i := slices.IndexFunc(list.maps, func(e mod.MapEntry) bool { return e.Path == f.path })
 		if i < 0 {
-			return errors.New(x.word("editor.graph.addmap.nomaps"))
+			return wordErr("editor.graph.addmap.nomaps")
 		}
 		row = mod.MakeCampaign(w.Package.ID, mod.MissionData{Missions: d.Missions}, list.maps[i], 0, x.pageLanguage())
 		if f.one {
@@ -79,7 +78,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 		var ok bool
 		target, ok = keyed(rows, f.offer)
 		if !ok || target.Kind != town.OfferMission || target.Topic == old {
-			return errors.New(x.word("editor.graph.badtarget"))
+			return wordErr("editor.graph.badtarget")
 		}
 		from, until = target.Chapter(), target.Topic
 	} else if op == "number" {
@@ -105,7 +104,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			return err
 		}
 		if !reached[from] || !s.campaignAnchor(w, from) || from == old {
-			return errors.New(x.word("editor.graph.badtarget"))
+			return wordErr("editor.graph.badtarget")
 		}
 		if old != 0 {
 			if until == old {
@@ -113,7 +112,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			}
 			for child, steps := next, 0; child > 0 && s.addedRow(w, child) >= 0 && steps < len(d.Missions); steps++ {
 				if child == from {
-					return errors.New(x.word("editor.graph.chainfull"))
+					return wordErr("editor.graph.chainfull")
 				}
 				child = c.Auto[child]
 			}
@@ -176,7 +175,7 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 		case op == "remove" && len(parents) == 1:
 			child.After = parents[0]
 		case n >= child.Number:
-			return errors.New(x.word("editor.graph.chainfull"))
+			return wordErr("editor.graph.chainfull")
 		}
 	}
 	if old != 0 && n != old {
@@ -286,7 +285,7 @@ func (s *mapInspectionEdits) changePlace(n int, key, value string) (*ui.Inspecti
 	if key == "place" && strings.HasPrefix(value, "row ") {
 		_, k, isRow, err := parsePick(value)
 		if err != nil || !isRow {
-			return nil, errors.New(s.inspector.word("editor.graph.badtarget"))
+			return nil, wordErr("editor.graph.badtarget")
 		}
 		edit.place.offer = k
 	} else if key == "place" {
@@ -300,7 +299,7 @@ func (s *mapInspectionEdits) changePlace(n int, key, value string) (*ui.Inspecti
 		}
 		i := slices.IndexFunc(l, func(p missionPlaceChoice) bool { return p.value == v })
 		if i < 0 {
-			return nil, errors.New(s.inspector.word("editor.graph.badtarget"))
+			return nil, wordErr("editor.graph.badtarget")
 		}
 		edit.place = l[i].form
 	} else if key == "number" {

@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -185,7 +184,7 @@ func (d *editorModDocument) townsDraft() ([]byte, bool, error) {
 
 func (d *editorModDocument) selected(p editorPackageSpec, word func(string) string) (mod.Mission, error) {
 	if d.Selected < 0 || d.Selected >= len(d.Missions) {
-		return mod.Mission{}, errors.New(word("editor.mod.err.nomission"))
+		return mod.Mission{}, wordErr("editor.mod.err.nomission")
 	}
 	m := mod.CloneMission(d.Missions[d.Selected])
 	// A mission its map file declares takes its route from the file's name.
@@ -212,7 +211,7 @@ func (d *editorModDocument) selected(p editorPackageSpec, word func(string) stri
 // in the list when its map file declares it: the file's name is the route.
 func (s *mapInspectionEdits) fileMissionFixed(w *editorWorkspaceState) error {
 	if d := w.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].ByFileName() {
-		return fmt.Errorf(s.inspector.word("editor.mod.err.filemission"), d.Missions[d.Selected].Map)
+		return wordErr("editor.mod.err.filemission", d.Missions[d.Selected].Map)
 	}
 	return nil
 }
@@ -280,7 +279,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 	}
 	if d.Selected < 0 {
 		if s.model != nil && (!bytes.Equal(s.saved, s.model.Bytes()) || !reflect.DeepEqual(s.workspace.Pages, saved.Pages) || !reflect.DeepEqual(s.workspace.Labels, saved.Labels) || !reflect.DeepEqual(s.workspace.Dialogues, saved.Dialogues)) {
-			return nil, nil, mod.Mission{}, none, errors.New(s.inspector.word("editor.mod.err.unnamed"))
+			return nil, nil, mod.Mission{}, none, wordErr("editor.mod.err.unnamed")
 		}
 		return finish(mod.Mission{}, none)
 	}
@@ -289,7 +288,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 		return nil, nil, m, none, err
 	}
 	if m.Off {
-		return nil, nil, m, none, errors.New(s.inspector.word("editor.mod.err.disabledmap"))
+		return nil, nil, m, none, wordErr("editor.mod.err.disabledmap")
 	}
 	if m.Map == "" {
 		if s.model == nil || bytes.Equal(b, s.saved) {
@@ -585,7 +584,7 @@ func (s *mapInspectionEdits) unchangedModSource() error {
 			return err
 		}
 		if stamp != m.digest {
-			return errors.New(s.inspector.word("editor.mod.err.changed"))
+			return wordErr("editor.mod.err.changed")
 		}
 	}
 	return nil

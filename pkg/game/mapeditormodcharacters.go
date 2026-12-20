@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"maps"
@@ -385,7 +384,7 @@ func templateField(field string) bool {
 // setTemplateField sets one unit template row of r from its page value.
 func (s *mapInspectionEdits) setTemplateField(r *mod.CharacterRow, field, value string) error {
 	if r.Target == "" {
-		return s.inspector.modGone("editor.characters.err.gone")
+		return wordErr("editor.characters.err.gone")
 	}
 	switch i := slices.Index(mod.AdjustStats[:], field); {
 	case field == "gold" || i >= 0:
@@ -395,7 +394,7 @@ func (s *mapInspectionEdits) setTemplateField(r *mod.CharacterRow, field, value 
 			hi = mod.MaxTemplateGold
 		}
 		if err != nil || n < 0 || n > hi {
-			return s.inspector.modGone("editor.characters.err.gone")
+			return wordErr("editor.characters.err.gone")
 		}
 		if field == "gold" {
 			r.Gold = int32(n)
@@ -458,7 +457,7 @@ func (s *mapInspectionEdits) charactersPageDraft(k kindFiles, key, value string)
 // charactersDraft is the Characters page's edit of key to value in the
 // draft step k.
 func (s *mapInspectionEdits) charactersDraft(k kindFiles, key, value string) error {
-	gone := s.inspector.modGone("editor.characters.err.gone")
+	gone := wordErr("editor.characters.err.gone")
 	return k.editRows(s.characterNames, characterFiles(), func(rows *mod.Data) error {
 		return s.editCharacters(k, &rows.Characters, rows.Strings, key, value, gone)
 	})
@@ -497,7 +496,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 		} else {
 			r.Target = base.EntryName(id.Row)
 			if slices.ContainsFunc(d.Rows, func(c mod.CharacterRow) bool { return c.Target == r.Target }) {
-				return errors.New(x.word("editor.characters.err.changed"))
+				return wordErr("editor.characters.err.changed")
 			}
 			if err := tg.seed(&r, r.Target, base.EntryParams(id.Row)); err != nil {
 				return err
@@ -525,7 +524,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 					if name == "" {
 						name = m.Key
 					}
-					return fmt.Errorf(x.word("editor.characters.err.used"), name, m.Number)
+					return wordErr("editor.characters.err.used", name, m.Number)
 				}
 			}
 			d.Rows = slices.Delete(d.Rows, i, i+1)
@@ -552,7 +551,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 				return gone
 			}
 			if n := utf8.RuneCountInString(value); n == 0 || n > 40 || strings.TrimSpace(value) == "" {
-				return errors.New(x.word("editor.characters.err.name"))
+				return wordErr("editor.characters.err.name")
 			}
 			values := map[string]string{}
 			for _, lang := range textLanguages() {

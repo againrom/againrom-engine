@@ -301,7 +301,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 		}
 	}
 	refuse := func() error {
-		return fmt.Errorf(s.inspector.word("editor.equipment.recipecannot"), item.Code)
+		return wordErr("editor.equipment.recipecannot", item.Code)
 	}
 	base := mapload.ItemInstanceFromCode(item.Code, s.inspector.table)
 	if len(item.Effects) < len(base.Effects) || !slices.Equal(item.Effects[:len(base.Effects)], base.Effects) {

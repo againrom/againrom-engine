@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -45,10 +44,9 @@ func (x *MapInspector) modDollList(w *editorWorkspaceState) []mod.Doll {
 var dollsRows = pageRows{kinds: []pageKind{placedKind("doll", func(d mod.Data) int { return len(d.Dolls.Dolls) })},
 	draft: (*mapInspectionEdits).dollsDraft, files: heldFiles(mod.DollsFile), save: "editor.dolls.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
-		x := s.inspector
 		for _, r := range held.Dolls.Dolls {
 			if _, err := encodeDollSheet(r.PictureBytes); err != nil {
-				return fmt.Errorf(x.word("editor.dolls.err.save"), dollName(r), err)
+				return wordErr("editor.dolls.err.save", dollName(r), err)
 			}
 		}
 		return nil
@@ -115,7 +113,7 @@ func (s *mapInspectionEdits) dollsEdit(key, value string) (*ui.InspectionDocumen
 		return s.dollPictureReplacing(-1, value, nil, false)
 	}
 	if kind, i, field, ok := modRowKey(key); ok && kind == "doll" && field == "picture" {
-		return s.dollPictureReplacing(i, value, s.inspector.modGone("editor.dolls.err.gone", key), false)
+		return s.dollPictureReplacing(i, value, wordErr("editor.dolls.err.gone", key), false)
 	}
 	return s.editKind(func(k kindFiles) error { return s.dollsDraft(k, key, value) })
 }
@@ -140,7 +138,7 @@ func (s *mapInspectionEdits) dollPictureReplacing(i int, value string, gone erro
 // dollsDraft is the Dolls page's edit of key to value in the draft step k.
 // An add or a picture imports its file in the same step.
 func (s *mapInspectionEdits) dollsDraft(k kindFiles, key, value string) error {
-	gone := s.inspector.modGone("editor.dolls.err.gone", key)
+	gone := wordErr("editor.dolls.err.gone", key)
 	if key == dollsAddKey {
 		im, err := s.dollImport(k.w.Project, -1, value, gone)
 		if err != nil {
@@ -183,7 +181,7 @@ func dollFreeFace(d mod.DollData, figure string) (int32, bool) {
 func (s *mapInspectionEdits) dollImport(project *editorModDocument, i int, value string, gone error) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
-		return pageImport{}, errors.New(x.word("editor.dolls.err.nopath"))
+		return pageImport{}, wordErr("editor.dolls.err.nopath")
 	}
 	held, err := s.heldRows(project, nil, mod.DollsFile)
 	if err != nil {
@@ -198,7 +196,7 @@ func (s *mapInspectionEdits) dollImport(project *editorModDocument, i int, value
 	} else {
 		var ok bool
 		if face, ok = dollFreeFace(held.Dolls, figure); !ok {
-			return pageImport{}, fmt.Errorf(x.word("editor.dolls.err.full"), figure)
+			return pageImport{}, wordErr("editor.dolls.err.full", figure)
 		}
 	}
 	rel, data, err := s.modAssetDraft(dollAssets, value, dollFile(figure, face), noSlot)
@@ -230,7 +228,6 @@ func dollPictureFree(d *mod.DollData, pic string) bool {
 
 // editDoll makes the figure or face change or the removal of doll i.
 func (s *mapInspectionEdits) editDoll(k kindFiles, d *mod.DollData, i int, field, value string, gone error) error {
-	x := s.inspector
 	r := &d.Dolls[i]
 	switch field {
 	case "remove":
@@ -245,13 +242,13 @@ func (s *mapInspectionEdits) editDoll(k kindFiles, d *mod.DollData, i int, field
 			figure = mod.DollFigures[n-1]
 		}
 		if !slices.Contains(mod.DollFigures, figure) {
-			return fmt.Errorf(x.word("editor.dolls.err.figure"), value)
+			return wordErr("editor.dolls.err.figure", value)
 		}
 		return s.moveDoll(d, i, figure, r.Face)
 	case "face":
 		face, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || face < mod.MinDollFace || face > mod.MaxDollFace {
-			return fmt.Errorf(x.word("editor.dolls.err.face"), mod.MinDollFace, mod.MaxDollFace)
+			return wordErr("editor.dolls.err.face", mod.MinDollFace, mod.MaxDollFace)
 		}
 		return s.moveDoll(d, i, r.Figure, int32(face))
 	default:
@@ -265,7 +262,7 @@ func (s *mapInspectionEdits) editDoll(k kindFiles, d *mod.DollData, i int, field
 func (s *mapInspectionEdits) moveDoll(d *mod.DollData, i int, figure string, face int32) error {
 	for j, o := range d.Dolls {
 		if j != i && o.Figure == figure && o.Face == face {
-			return fmt.Errorf(s.inspector.word("editor.dolls.err.twice"), figure, face)
+			return wordErr("editor.dolls.err.twice", figure, face)
 		}
 	}
 	d.Dolls[i].Figure, d.Dolls[i].Face = figure, face

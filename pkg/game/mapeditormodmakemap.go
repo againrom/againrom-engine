@@ -25,7 +25,7 @@ func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Miss
 	}
 	m, err := testPlayGuest(c, s.inspector.archives.Containers)
 	if err != nil {
-		return mod.Mission{}, errors.New(s.inspector.word("editor.mod.err.noguest"))
+		return mod.Mission{}, wordErr("editor.mod.err.noguest")
 	}
 	for ; m.Number <= 65535; m.Number++ {
 		used := slices.ContainsFunc(d.Missions, func(v mod.Mission) bool { return v.Number == m.Number })
@@ -34,7 +34,7 @@ func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Miss
 		}
 	}
 	if m.Number > 65535 {
-		return mod.Mission{}, errors.New(s.inspector.word("editor.mod.err.nonumber"))
+		return mod.Mission{}, wordErr("editor.mod.err.nonumber")
 	}
 	m.Mod = id
 	// A new row after a win plays the main party as it stands.
@@ -92,13 +92,13 @@ func (x *MapInspector) replaceNumbers(data mod.MissionData) []int {
 func (x *MapInspector) mapRefusal(err error, rel string, n int) error {
 	switch {
 	case errors.Is(err, mod.ErrMapNamed):
-		return fmt.Errorf(x.word("editor.mod.err.maptaken"), rel)
+		return wordErr("editor.mod.err.maptaken", rel)
 	case errors.Is(err, mod.ErrNotByName):
-		return fmt.Errorf(x.word("editor.mod.err.notbyname"), rel)
+		return wordErr("editor.mod.err.notbyname", rel)
 	case errors.Is(err, mod.ErrNotCampaign):
-		return fmt.Errorf(x.word("editor.mod.err.replacenumber"), n)
+		return wordErr("editor.mod.err.replacenumber", n)
 	case errors.Is(err, mod.ErrReplaced):
-		return fmt.Errorf(x.word("editor.mod.err.replacetaken"), n)
+		return wordErr("editor.mod.err.replacetaken", n)
 	}
 	return err
 }
@@ -164,7 +164,7 @@ func (s *mapInspectionEdits) mapOf(list []mod.MapEntry, rel string) (mod.MapEntr
 	if i := mapEntryOf(list, rel); i >= 0 {
 		return list[i], nil
 	}
-	return mod.MapEntry{}, fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), rel)
+	return mod.MapEntry{}, wordErr("editor.mod.err.mapunknown", rel)
 }
 
 // makeMission makes the unused map of value, a path or "N|path" for a
@@ -172,13 +172,13 @@ func (s *mapInspectionEdits) mapOf(list []mod.MapEntry, rel string) (mod.MapEntr
 func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) error {
 	x, d := s.inspector, w.Project
 	if d == nil {
-		return errors.New(x.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	replace := 0
 	if head, tail, ok := strings.Cut(value, "|"); ok {
 		n, err := strconv.Atoi(head)
 		if err != nil {
-			return fmt.Errorf(x.word("editor.mod.err.mapunknown"), value)
+			return wordErr("editor.mod.err.mapunknown", value)
 		}
 		replace, value = n, tail
 	}
@@ -240,7 +240,7 @@ func (s *mapInspectionEdits) OpenMapInMod() bool {
 func (s *mapInspectionEdits) addOpenMap(w *editorWorkspaceState) error {
 	d := w.Project
 	if d == nil || s.model == nil {
-		return errors.New(s.inspector.word("editor.mod.err.nomaptoadd"))
+		return wordErr("editor.mod.err.nomaptoadd")
 	}
 	place, err := s.draftOpenMap(d)
 	if err == nil && d.Selected < 0 && d.Loose == "" {
@@ -283,7 +283,7 @@ func folderNames(dir string) ([]string, error) {
 func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder string) error {
 	x, d := s.inspector, w.Project
 	if d == nil {
-		return errors.New(x.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	folder = strings.TrimSpace(folder)
 	// A map file adds that map alone, with its pages and labels.
@@ -293,21 +293,21 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	}
 	names, err := folderNames(folder)
 	if err != nil {
-		return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder)
+		return wordErr("editor.mod.err.mapsfolder", folder)
 	}
 	maps := mod.FolderMaps(names)
 	if only != "" {
 		maps = slices.DeleteFunc(maps, func(m mod.FolderMap) bool { return namefold.ModTree(m.Name) != namefold.ModTree(only) })
 	}
 	if len(maps) == 0 {
-		return fmt.Errorf(x.word("editor.mod.err.foldernomaps"), folder)
+		return wordErr("editor.mod.err.foldernomaps", folder)
 	}
 	_, err = s.addMaps(d, maps, func(name string) ([]byte, error) {
 		host := filepath.Join(folder, filepath.FromSlash(name))
 		if st, err := os.Stat(host); err != nil {
 			return nil, x.hostFileError(host, err)
 		} else if st.Size() > mod.MaxFileBytes {
-			return nil, fmt.Errorf(x.word("editor.mod.err.filebig"), name, mod.MaxFileBytes)
+			return nil, wordErr("editor.mod.err.filebig", name, mod.MaxFileBytes)
 		}
 		b, err := os.ReadFile(host)
 		if err != nil {
@@ -333,7 +333,7 @@ func (s *mapInspectionEdits) addMaps(d *editorModDocument, maps []mod.FolderMap,
 	}) {
 		rel, err := mod.MissionMap.Path(places[name])
 		if err != nil {
-			return nil, fmt.Errorf(s.inspector.word("editor.mod.err.foldermapname"), name)
+			return nil, wordErr("editor.mod.err.foldermapname", name)
 		}
 		b, err := read(name)
 		if err != nil {

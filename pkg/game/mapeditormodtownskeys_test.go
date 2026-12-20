@@ -86,7 +86,7 @@ func TestModTownsPageRefusesAHalfEmptiedMapPoint(t *testing.T) {
 			before := workspaceBytes(s.workspace)
 			want := map[string]string{"english": "both numbers", "russian": "оба числа"}[entry]
 			for _, field := range []string{"x", "y"} {
-				if err := townsKeysEdit(s, field, ""); err == nil || !strings.Contains(err.Error(), want) {
+				if err := townsKeysEdit(s, field, ""); err == nil || !strings.Contains(s.inspector.inLanguage(err).Error(), want) {
 					t.Fatalf("%s emptied: %v", field, err)
 				}
 				if !bytes.Equal(before, workspaceBytes(s.workspace)) {

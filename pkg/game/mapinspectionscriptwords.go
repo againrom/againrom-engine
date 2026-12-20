@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -87,9 +86,9 @@ func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values
 	// operation (R2-ENGINE-1681); its words need a decoded operation.
 	texts := !slices.ContainsFunc(values, func(v ui.InspectionFieldValue) bool { return !v.Text || !scriptprofile.NodeTextKey(v.Key) })
 	if !texts && !mapload.ScriptOperationDecoded(profile.Ops, condition, n.Opcode) {
-		return nil, fmt.Errorf(s.inspector.word(row.undecoded), n.Opcode)
+		return nil, wordErr(row.undecoded, n.Opcode)
 	}
-	refusal := errors.New(s.inspector.word(row.scriptRefusal))
+	refusal := wordErr(row.scriptRefusal)
 	opcode, types, vals := n.Opcode, n.Type, n.Value
 	var sets []mapedit.FieldSet
 	var named []ui.InspectionFieldValue
@@ -132,7 +131,7 @@ func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values
 	retyped := opcode != n.Opcode || types != n.Type
 	if retyped {
 		if op, ok := scriptprofile.OpRow(profile.Ops, condition, opcode); !ok || !op.Offered || !op.Decoded {
-			return nil, fmt.Errorf(s.inspector.word(row.undecoded), opcode)
+			return nil, wordErr(row.undecoded, opcode)
 		}
 		command := uint32(0)
 		if !condition && types[0] == mapload.ScriptConst {
@@ -141,7 +140,7 @@ func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values
 		sig, stated := mapload.ScriptSignatureIn(profile.Ops, condition, opcode, command)
 		if !stated && opcode != n.Opcode {
 			// No claim states the slots of the operation: a node is not changed to it.
-			return nil, fmt.Errorf(s.inspector.word(row.unstated), opcode)
+			return nil, wordErr(row.unstated, opcode)
 		}
 		for slot := range types {
 			// A slot of a new type takes a value the edit names.

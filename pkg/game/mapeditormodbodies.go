@@ -2,7 +2,6 @@ package game
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"hash/fnv"
 	"image"
@@ -438,7 +437,7 @@ func (s *mapInspectionEdits) addBody(source string, replace bool) (*ui.Inspectio
 func (s *mapInspectionEdits) bodyAddImport(source string) (pageImport, error) {
 	x := s.inspector
 	if source == "" {
-		return pageImport{}, errors.New(x.word("editor.bodies.err.nofile"))
+		return pageImport{}, wordErr("editor.bodies.err.nofile")
 	}
 	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
 	if err != nil {
@@ -474,7 +473,6 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 // bodyPictureImport is the host picture source on its way into the mod as
 // the plain or the light armour sheet of body i.
 func (s *mapInspectionEdits) bodyPictureImport(i int, light bool, source string) (pageImport, error) {
-	x := s.inspector
 	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
 	if err != nil {
 		return pageImport{}, err
@@ -484,7 +482,7 @@ func (s *mapInspectionEdits) bodyPictureImport(i int, light bool, source string)
 		var left []string
 		err := s.editBodies(w, func(b *mod.BodyData) error {
 			if i < 0 || i >= len(b.Bodies) || b.Bodies[i].Off {
-				return x.modGone("editor.bodies.err.gone", strconv.Itoa(i))
+				return wordErr("editor.bodies.err.gone", strconv.Itoa(i))
 			}
 			path := &b.Bodies[i].Heroes
 			if light {
@@ -537,7 +535,7 @@ func (s *mapInspectionEdits) bodiesEdit(key, value string) (*ui.InspectionDocume
 	if key == bodiesAddKey {
 		return s.addBody(value, false)
 	}
-	gone := s.inspector.modGone("editor.bodies.err.gone", key)
+	gone := wordErr("editor.bodies.err.gone", key)
 	kind, i, field, ok := modRowKey(key)
 	if key != bodiesWeaponKey && (!ok || kind != "body" && kind != "weapon") {
 		return nil, gone
@@ -556,7 +554,7 @@ var bodiesRows = pageRows{kinds: []pageKind{placedKind("body", func(d mod.Data) 
 // bodiesDraft is the bodies page's edit of key to value in the draft step
 // k; a new body or a body's picture imports its picture in the same step.
 func (s *mapInspectionEdits) bodiesDraft(k kindFiles, key, value string) error {
-	gone := s.inspector.modGone("editor.bodies.err.gone", key)
+	gone := wordErr("editor.bodies.err.gone", key)
 	kind, i, field, ok := modRowKey(key)
 	var im pageImport
 	var err error
@@ -646,7 +644,7 @@ func (s *mapInspectionEdits) editWeaponBody(b *mod.BodyData, i int, field, value
 func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value string) ([]string, error) {
 	x := s.inspector
 	body := &b.Bodies[i]
-	gone := x.modGone("editor.bodies.err.gone", field)
+	gone := wordErr("editor.bodies.err.gone", field)
 	if field == "remove" {
 		var users []string
 		for _, w := range b.Weapons {
@@ -655,7 +653,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 			}
 		}
 		if len(users) > 0 {
-			return nil, fmt.Errorf(x.word("editor.bodies.err.used"), body.Name, strings.Join(users, ", "))
+			return nil, wordErr("editor.bodies.err.used", body.Name, strings.Join(users, ", "))
 		}
 		old := []string{body.Heroes, body.HeroesLight}
 		b.Bodies = slices.Delete(b.Bodies, i, i+1)
@@ -663,10 +661,10 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 	}
 	if field == "name" {
 		if !mod.ValidBodyName(value) {
-			return nil, errors.New(x.word("editor.bodies.err.name"))
+			return nil, wordErr("editor.bodies.err.name")
 		}
 		if value != body.Name && (slices.ContainsFunc(b.Bodies, func(o mod.BodySheet) bool { return o.Name == value }) || s.shippedBodyName(value)) {
-			return nil, fmt.Errorf(x.word("editor.bodies.err.taken"), value)
+			return nil, wordErr("editor.bodies.err.taken", value)
 		}
 		for j := range b.Weapons {
 			if b.Weapons[j].Body == body.Name {
@@ -682,7 +680,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 	number := func(lo, hi int) (int, error) {
 		n, err := strconv.Atoi(value)
 		if err != nil || n < lo || n > hi {
-			return 0, fmt.Errorf(x.word("editor.bodies.err.number"), lo, hi)
+			return 0, wordErr("editor.bodies.err.number", lo, hi)
 		}
 		return n, nil
 	}
@@ -725,7 +723,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		for j, p := range parts {
 			n, err := strconv.Atoi(strings.TrimSpace(p))
 			if err != nil || n < 1 || n > 255 {
-				return fmt.Errorf(x.word("editor.bodies.err.number"), 1, 255)
+				return wordErr("editor.bodies.err.number", 1, 255)
 			}
 			out[j] = n
 		}
@@ -751,7 +749,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 			oy = n
 		}
 		if w < 1 || h < 1 || ox >= w || oy >= h {
-			return nil, errors.New(x.word("editor.bodies.err.frame"))
+			return nil, wordErr("editor.bodies.err.frame")
 		}
 		body.Width, body.Height, body.OriginX, body.OriginY = w, h, ox, oy
 		if s := body.Selection; body.HasSelection && (s[2] > w || s[3] > h) {

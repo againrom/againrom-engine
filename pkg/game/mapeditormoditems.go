@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"image/draw"
@@ -610,7 +609,7 @@ func (x *MapInspector) setWeaponParam(params *[]mod.WeaponParamValue, key, value
 	}
 	n, err := strconv.Atoi(value)
 	if err != nil {
-		return true, fmt.Errorf(x.word("editor.items.err.number"), x.word("editor.items.param."+key), value)
+		return true, wordErr("editor.items.err.number", wordRef("editor.items.param."+key), value)
 	}
 	*params = append(*params, mod.WeaponParamValue{WeaponParam: wp, Value: int32(n)})
 	return true, nil
@@ -712,7 +711,7 @@ func keyedItemKind(k mod.ItemKind) pageKind {
 // a sprite imports its picture in the same step.
 func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	x := s.inspector
-	gone := x.modGone("editor.items.err.gone", key)
+	gone := wordErr("editor.items.err.gone", key)
 	install := x.installItems()
 	if value == "0" && slices.Contains(itemsPrompts, key) {
 		return nil
@@ -733,9 +732,9 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		return gone
 	}
 	if value != "" && (field == "sprite" && (record == "item" || record == "weapon" || record == "treasure" || record == "material") || record == "material" && dollSlot(field) >= 0) {
-		edit := itemRowSprite(id, x.modGone("editor.items.err.gone", id))
+		edit := itemRowSprite(id, wordErr("editor.items.err.gone", id))
 		if record == "material" {
-			edit = materialSpriteEdit(id, field, x.modGone("editor.items.err.gone", "material."+id+"."+field))
+			edit = materialSpriteEdit(id, field, wordErr("editor.items.err.gone", "material."+id+"."+field))
 		}
 		im, err := s.itemSpriteImport(value, field, edit)
 		if err != nil {
@@ -746,7 +745,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	number := func(dst *int32, label string) error {
 		n, err := strconv.Atoi(value)
 		if err != nil {
-			return fmt.Errorf(x.word("editor.items.err.number"), label, value)
+			return wordErr("editor.items.err.number", label, value)
 		}
 		*dst = int32(n)
 		return nil
@@ -822,7 +821,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			case "for":
 				suits := s.inspector.editorTables().itemSuits
 				if len(suits) == 0 {
-					return errors.New(s.inspector.word(s.inspector.editorTables().suitsNone()))
+					return wordErr(s.inspector.editorTables().suitsNone())
 				}
 				n, err := pick(len(suits))
 				if err != nil {
@@ -1110,7 +1109,7 @@ func (s *mapInspectionEdits) ImportItemSprite(key, source string, replace bool) 
 	return s.importItemSprite(source, "sprite", replace, func() (*ui.InspectionDocument, error) {
 		_, d, err := s.ImportItemSprite(key, source, true)
 		return d, err
-	}, itemRowSprite(key, s.inspector.modGone("editor.items.err.gone", key)))
+	}, itemRowSprite(key, wordErr("editor.items.err.gone", key)))
 }
 
 // itemSpriteEdit is an items edit that takes the path a picture import gave.
@@ -1195,7 +1194,7 @@ func (s *mapInspectionEdits) itemSpriteImport(source, field string, edit itemSpr
 func (s *mapInspectionEdits) materialSprite(n, field, source string, replace bool) (*ui.InspectionDocument, error) {
 	_, d, err := s.importItemSprite(source, field, replace, func() (*ui.InspectionDocument, error) {
 		return s.materialSprite(n, field, source, true)
-	}, materialSpriteEdit(n, field, s.inspector.modGone("editor.items.err.gone", "material."+n+"."+field)))
+	}, materialSpriteEdit(n, field, wordErr("editor.items.err.gone", "material."+n+"."+field)))
 	return d, err
 }
 

@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -99,7 +98,7 @@ func (s *mapInspectionEdits) draftOf(w *editorWorkspaceState) (*campaignFlow, er
 func (s *mapInspectionEdits) handoutRows(w *editorWorkspaceState) (rows, base []town.OfferRow, err error) {
 	stock := s.inspector.installFlow()
 	if stock == nil {
-		return nil, nil, errors.New(s.inspector.word("editor.graph.unbuilt"))
+		return nil, nil, wordErr("editor.graph.unbuilt")
 	}
 	base = stock.campaign.Towns.baseOffers(stock.campaign)
 	flow, err := s.draftOf(w)
@@ -333,13 +332,13 @@ func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, g town.Off
 	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(w), func(d mod.Global) bool { return int64(d.ID) == n }):
 		g.Mod, g.ID = x.mod.id, int32(n)
 	case key == "global" || !g.Set():
-		return g, errors.New(x.word("editor.handout.global.err"))
+		return g, wordErr("editor.handout.global.err")
 	case key == "globalcmp" && err == nil && n >= 0 && n <= scriptprofile.MaxCompare:
 		g.Cmp = int32(n)
 	case key == "globalvalue" && err == nil:
 		g.Value = int32(n)
 	default:
-		return g, errors.New(x.word("editor.handout.global.err.number"))
+		return g, wordErr("editor.handout.global.err.number")
 	}
 	return g, nil
 }
@@ -398,7 +397,7 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 		return nil, err
 	}
 	if s.workspace.Project == nil || s.inspector.mod == nil {
-		return nil, errors.New(s.inspector.word("editor.graph.readonly"))
+		return nil, wordErr("editor.graph.readonly")
 	}
 	if err := s.modPageGate(); err != nil {
 		return nil, err
@@ -427,7 +426,7 @@ func (s *mapInspectionEdits) WriteModHandout(pick string, fields []ui.ModField) 
 		return "", nil, err
 	}
 	if s.workspace.Project == nil || s.inspector.mod == nil {
-		return "", nil, errors.New(s.inspector.word("editor.graph.readonly"))
+		return "", nil, wordErr("editor.graph.readonly")
 	}
 	if err := s.modPageGate(); err != nil {
 		return "", nil, err
@@ -473,7 +472,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 	} else {
 		r, ok := keyed(rows, k)
 		if !ok {
-			return pick, errors.New(s.inspector.word("editor.handout.gone"))
+			return pick, wordErr("editor.handout.gone")
 		}
 		before = r
 		if key == "more" && r.Place == "" && offerRowOf(k.Table).Ordered {
@@ -489,7 +488,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 	}
 	if op == "order" && k.Table.Key(next) != k {
 		if _, used := keyed(rows, k.Table.Key(next)); used {
-			return pick, fmt.Errorf(s.inspector.word("editor.handout.order.taken"), next.NPC, next.Order)
+			return pick, wordErr("editor.handout.order.taken", next.NPC, next.Order)
 		}
 	}
 	_, held := keyed(base, k)
@@ -525,7 +524,7 @@ func (s *mapInspectionEdits) number(key, value string) (int, error) {
 		if key == "town" {
 			key = "townid"
 		}
-		return 0, fmt.Errorf(s.inspector.word("editor.handout.err.number"), s.inspector.word("editor.handout."+key))
+		return 0, wordErr("editor.handout.err.number", wordRef("editor.handout."+key))
 	}
 	return n, nil
 }
@@ -536,7 +535,7 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 	place, ok := strings.CutPrefix(key, "add.")
 	table := town.OfferTable(place)
 	if !ok || !slices.Contains(s.inspector.editorTables().handoutBuildings, table) {
-		return town.OfferRow{}, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+		return town.OfferRow{}, wordErr("editor.mod.err.packagefield", key)
 	}
 	fields := strings.Fields(value)
 	want := 1
@@ -552,7 +551,7 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 		n = append(n, v)
 	}
 	if len(fields) != want || len(n) != want {
-		return town.OfferRow{}, errors.New(s.inspector.word("editor.handout." + key + ".hint"))
+		return town.OfferRow{}, wordErr("editor.handout." + key + ".hint")
 	}
 	id := chapterTown
 	if offerRowOf(table).Topics {
@@ -635,7 +634,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 	case town.FormClass, town.FormSex:
 		word, ok := s.inspector.editorTables().heroWord(key, value)
 		if !ok {
-			return r, fmt.Errorf(s.inspector.word("editor.towns.when.err.value"), value)
+			return r, wordErr("editor.towns.when.err.value", value)
 		}
 		r.State(key)
 		if word != "" {
@@ -668,7 +667,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		}
 	case "talk", "lasts", "once", "missionkey", "speaker", "payment":
 		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Quest {
-			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+			return r, wordErr("editor.mod.err.packagefield", key)
 		}
 		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))
 	case "town":
@@ -683,7 +682,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		r.Town = n
 	case "order":
 		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Ordered {
-			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+			return r, wordErr("editor.mod.err.packagefield", key)
 		}
 		n, err := s.number(key, value)
 		if err == nil && (n < -town.MaxOfferOrder || n > town.MaxOfferOrder) {
@@ -721,7 +720,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		if cond, ok := strings.CutPrefix(key, "when."); ok {
 			return s.editCondition(w, r, cond, strings.TrimSpace(value))
 		}
-		return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+		return r, wordErr("editor.mod.err.packagefield", key)
 	}
 	return r, nil
 }
@@ -734,16 +733,15 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 // or 1; payment is the campaign mission row's Payment, 0 to
 // mod.MaxMissionPayment, and needs a campaign mission row of the mod.
 func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
-	x := s.inspector
 	switch key {
 	case "payment":
 		n, err := strconv.Atoi(text)
 		if err != nil || n < 0 || n > mod.MaxMissionPayment {
-			return r, fmt.Errorf(x.word("editor.towns.err.payment"), mod.MaxMissionPayment)
+			return r, wordErr("editor.towns.err.payment", mod.MaxMissionPayment)
 		}
 		m := questMission(w.Project, r)
 		if m == nil {
-			return r, errors.New(x.word("editor.towns.err.paymentmission"))
+			return r, wordErr("editor.towns.err.paymentmission")
 		}
 		if n == 0 {
 			m.Payment = nil
@@ -763,7 +761,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 		}
 		i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n && m.Key != "" && !m.Off })
 		if i < 0 {
-			return r, fmt.Errorf(x.word("editor.towns.err.missionkey"), text)
+			return r, wordErr("editor.towns.err.missionkey", text)
 		}
 		return s.missionByKey(w, r, w.Project.Missions[i].Key)
 	case "once":
@@ -774,7 +772,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 		case "1", "true":
 			r.Once = true
 		default:
-			return r, fmt.Errorf(x.word("editor.towns.err.once"), text)
+			return r, wordErr("editor.towns.err.once", text)
 		}
 		return r, nil
 	case "speaker":
@@ -784,7 +782,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 			return r, nil
 		}
 		if err != nil || !slices.ContainsFunc(s.modSpeakerRecords(), func(sp mod.Speaker) bool { return int(sp.ID) == n }) {
-			return r, fmt.Errorf(x.word("editor.towns.err.speaker"), text)
+			return r, wordErr("editor.towns.err.speaker", text)
 		}
 		r.Speaker = n
 		return r, nil
@@ -799,7 +797,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 			case n > 0 && n <= len(names):
 				text = names[n-1]
 			default:
-				return r, fmt.Errorf(x.word("editor.towns.err.talkname"), text)
+				return r, wordErr("editor.towns.err.talkname", text)
 			}
 		}
 		if r.Talk = (town.TalkDialogue{}); text != "" {
@@ -828,7 +826,7 @@ func (s *mapInspectionEdits) missionByKey(w *editorWorkspaceState, r town.OfferR
 	}
 	i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Key == key && !m.Off })
 	if i < 0 {
-		return r, fmt.Errorf(s.inspector.word("editor.towns.err.missionkey"), key)
+		return r, wordErr("editor.towns.err.missionkey", key)
 	}
 	r.Topic, r.Kind = w.Project.Missions[i].Number, town.OfferMission
 	return r, nil
@@ -856,7 +854,7 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 	key := table.Key(next)
 	if offerRowOf(table).Topics && op != "remove" && op != "off" && (!isRow || key != old) {
 		if _, used := keyed(rows, key); used {
-			return "", fmt.Errorf(s.inspector.word("editor.handout.duplicate"), key.NPC, key.Topic)
+			return "", wordErr("editor.handout.duplicate", key.NPC, key.Topic)
 		}
 		if slots := s.townsBook().catalog.HeroSlots; slots != nil {
 			next.When = slices.DeleteFunc(slices.Clone(next.When), func(c town.OfferCondition) bool {

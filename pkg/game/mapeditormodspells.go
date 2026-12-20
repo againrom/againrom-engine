@@ -529,7 +529,7 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 	base := x.contextBase().table
 	g := mapload.SpellGameOf(base)
 	catalog := rules.SpellCatalog()
-	gone := x.modGone("editor.spells.err.gone", value)
+	gone := wordErr("editor.spells.err.gone", value)
 	project, err := s.projectOrOpen()
 	if err != nil {
 		return nil, err
@@ -609,7 +609,7 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 			}
 			name := catalog[v-1]
 			if _, ok := rules.SpellNumber(g, name); !ok {
-				return nil, fmt.Errorf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " "))
+				return nil, wordErr("editor.spells.lacking", strings.ReplaceAll(name, "_", " "))
 			}
 			touched = []string{name}
 			// A held cell gives its spell up: it leaves the book as a drop on
@@ -635,7 +635,7 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 					return nil, gone
 				}
 			} else if id, ok := rules.SpellNumber(g, name); !ok || !slices.Contains(rows, uint16(id)) {
-				return nil, errors.New(x.word("editor.spells.err.notinbook"))
+				return nil, wordErr("editor.spells.err.notinbook")
 			}
 			touched = []string{name}
 			edit = func(d *mod.SpellData) error { takeSpellOut(d, name); return nil }
@@ -645,7 +645,7 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 	case strings.HasPrefix(key, spellFieldPrefix):
 		name := s.spell
 		if _, ok := rules.SpellNumber(g, name); !ok {
-			return nil, errors.New(x.word("editor.spells.none"))
+			return nil, wordErr("editor.spells.none")
 		}
 		field := strings.TrimPrefix(key, spellFieldPrefix)
 		switch {
@@ -714,7 +714,7 @@ func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) err
 	switch {
 	case kind+"." == spellFieldPrefix:
 		if _, ok := rules.SpellNumber(mapload.SpellGameOf(base), id); !ok {
-			return errors.New(x.word("editor.spells.none"))
+			return wordErr("editor.spells.none")
 		}
 		var im pageImport
 		var err error
@@ -742,7 +742,7 @@ func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) err
 	case kind+"." == spellGlobalKey && id == spellsGlobalRow:
 		edit = func(d *mod.SpellData) error { return setSpellGlobal(&d.Global, field, value) }
 	default:
-		return x.modGone("editor.spells.err.gone", key)
+		return wordErr("editor.spells.err.gone", key)
 	}
 	return spellsDraft(base, edit)(k)
 }

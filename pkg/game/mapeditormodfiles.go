@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -190,12 +189,11 @@ func (s *mapInspectionEdits) filesEdit(key, value string) (*ui.InspectionDocumen
 // row's language field imports the host file value as the replacement of
 // that path in that folder, in the same step.
 func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
-	x := s.inspector
 	switch at := filesRow(key); {
 	case at.Kind == filesHeldRow && at.Field == filesDropKey:
 		held, ok := s.heldModFile(at.ID)
 		if !ok || !strings.HasPrefix(held, mod.FilesDir+"/") {
-			return x.modGone("editor.files.err.gone", key)
+			return wordErr("editor.files.err.gone", key)
 		}
 		return k.drop(held)
 	case at.Kind == filesInstallRow && at.Field != "":
@@ -205,7 +203,7 @@ func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
 		}
 		return k.importFiles(im)
 	}
-	return x.modGone("editor.files.err.gone", key)
+	return wordErr("editor.files.err.gone", key)
 }
 
 // ImportInstallFile copies the host file source into the open mod as its
@@ -239,17 +237,17 @@ func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, rep
 func (s *mapInspectionEdits) filesImport(lang, address, source string) (pageImport, error) {
 	x := s.inspector
 	if source == "" {
-		return pageImport{}, errors.New(x.word("editor.files.err.nofile"))
+		return pageImport{}, wordErr("editor.files.err.nofile")
 	}
 	if !slices.Contains(mod.InstallLanguages(), lang) {
-		return pageImport{}, x.modGone("editor.files.err.gone", filesInstallRow+"."+address+"."+lang)
+		return pageImport{}, wordErr("editor.files.err.gone", filesInstallRow+"."+address+"."+lang)
 	}
 	rel := mod.FilesDir + "/" + lang + "/" + address
 	check := func(data []byte) error {
 		_, err := mod.DraftInstallFile(x.mod.id, rel, data)
 		return err
 	}
-	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, fmt.Errorf(x.word("editor.files.err.file"), source))
+	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, wordErr("editor.files.err.file", source))
 	if err != nil {
 		return pageImport{}, err
 	}

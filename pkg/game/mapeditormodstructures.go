@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -51,11 +50,11 @@ var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d m
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		fail := func(r mod.Structure, err error) error {
-			return fmt.Errorf(x.word("editor.structures.err.save"), structureRowName(r), x.inLanguage(err).Error())
+			return wordErr("editor.structures.err.save", structureRowName(r), x.inLanguage(err).Error())
 		}
 		records, _, err := mod.MergeStructures(held.Structures)
 		if err != nil {
-			return fmt.Errorf(x.word("editor.structures.err.save"), mod.StructuresFile, err)
+			return wordErr("editor.structures.err.save", mod.StructuresFile, err)
 		}
 		for _, r := range records {
 			if _, err := modStructureClass(0, r, r.Name); err != nil {
@@ -224,7 +223,7 @@ func (s *mapInspectionEdits) structuresDraft(k kindFiles, key, value string) err
 		}
 		return k.importFiles(im)
 	}
-	gone := s.inspector.modGone("editor.structures.err.gone", key)
+	gone := wordErr("editor.structures.err.gone", key)
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "structure" {
 		return gone
@@ -302,7 +301,7 @@ func fitFootprint(r *mod.Structure, cells image.Point) {
 func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value string) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
-		return pageImport{}, errors.New(x.word("editor.structures.err.nopath"))
+		return pageImport{}, wordErr("editor.structures.err.nopath")
 	}
 	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
 	if err != nil {
@@ -428,11 +427,11 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 	x := s.inspector
 	set, ok := s.otherGameStructures()
 	if !ok {
-		return otherStructure{}, errors.New(x.word("editor.structures.import.none"))
+		return otherStructure{}, wordErr("editor.structures.import.none")
 	}
 	c, ok := otherStructureClass(set, id)
 	if !ok {
-		return otherStructure{}, x.modGone("editor.structures.err.gone", strconv.Itoa(id))
+		return otherStructure{}, wordErr("editor.structures.err.gone", strconv.Itoa(id))
 	}
 	name := strings.TrimSpace(c.Name)
 	source := name
@@ -498,13 +497,12 @@ func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
 // class has twice the frames, the ruined picture; its name, footprint and
 // health taken from the class and the mod's own key made free among its rows.
 func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	x := s.inspector
 	id, err := strconv.Atoi(strings.TrimSpace(value))
 	if _, ok := s.otherGameStructures(); !ok {
-		return pageImport{}, errors.New(x.word("editor.structures.import.none"))
+		return pageImport{}, wordErr("editor.structures.import.none")
 	}
 	if err != nil || id < 1 {
-		return pageImport{}, x.modGone("editor.structures.err.gone", value)
+		return pageImport{}, wordErr("editor.structures.err.gone", value)
 	}
 	row, err := s.otherStructureRow(id)
 	if err != nil {
@@ -539,7 +537,7 @@ func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i i
 	}
 	if value == "" {
 		if page == "picture" {
-			return pageImport{}, false, errors.New(x.word("editor.structures.err.nopath"))
+			return pageImport{}, false, wordErr("editor.structures.err.nopath")
 		}
 		return pageImport{edit: func(w *editorWorkspaceState, _ []string) error {
 			return kindFiles{s: s, w: w}.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
@@ -559,7 +557,7 @@ func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i i
 		var want image.Point
 		if want, err = x.structureSize(r.PictureBytes); err == nil {
 			if cells, err = x.structureSize(data); err == nil && cells != want {
-				err = fmt.Errorf(x.word("editor.structures.err.ruinsize"), cells.X*terrain.CellSize, cells.Y*terrain.CellSize, want.X*terrain.CellSize, want.Y*terrain.CellSize)
+				err = wordErr("editor.structures.err.ruinsize", cells.X*terrain.CellSize, cells.Y*terrain.CellSize, want.X*terrain.CellSize, want.Y*terrain.CellSize)
 			}
 		}
 	default:
@@ -618,7 +616,6 @@ func (s *mapInspectionEdits) setStructurePicture(k kindFiles, d *mod.StructureDa
 // removal of a class a map places, or of one that moves the number of a
 // class a map places, is asked first.
 func (s *mapInspectionEdits) editStructure(k kindFiles, d *mod.Data, i int, field, value string, gone error) error {
-	x := s.inspector
 	r := &d.Structures.Structures[i]
 	if field == "remove" {
 		if !k.replace {
@@ -646,14 +643,14 @@ func (s *mapInspectionEdits) editStructure(k kindFiles, d *mod.Data, i int, fiel
 	number := func(lo, hi int) (int, error) {
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < lo || n > hi {
-			return 0, fmt.Errorf(x.word("editor.structures.err.number"), value, lo, hi)
+			return 0, wordErr("editor.structures.err.number", value, lo, hi)
 		}
 		return n, nil
 	}
 	switch field {
 	case "name":
 		if value == "" {
-			return errors.New(x.word("editor.structures.err.noname"))
+			return wordErr("editor.structures.err.noname")
 		}
 		r.Name = value
 		r.SetField("name")
@@ -663,7 +660,7 @@ func (s *mapInspectionEdits) editStructure(k kindFiles, d *mod.Data, i int, fiel
 			return err
 		}
 		if n*r.Width > mod.MaxStructureCells {
-			return fmt.Errorf(x.word("editor.structures.err.cells"), r.Width*n, mod.MaxStructureCells)
+			return wordErr("editor.structures.err.cells", r.Width*n, mod.MaxStructureCells)
 		}
 		r.Height = n
 		r.SetField("height")
@@ -755,9 +752,8 @@ func otherObjectName(catalog *ObjectCatalog, b int) string {
 // objects file: its frame as the mod's PNG, its name and tree flag from the
 // catalog and its key made free among the mod's rows.
 func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	x := s.inspector
 	set, catalog, ok := s.otherGameObjects()
-	gone := x.modGone("editor.structures.err.gone", value)
+	gone := wordErr("editor.structures.err.gone", value)
 	b, err := strconv.Atoi(strings.TrimSpace(value))
 	if !ok || err != nil {
 		return pageImport{}, gone
@@ -922,7 +918,7 @@ func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoic
 func (x *MapInspector) otherStructureRowID(rows []mod.Structure, key string) (int64, error) {
 	base := x.contextBase()
 	if base.structures == nil || base.table == nil {
-		return 0, errors.New(x.word("editor.structures.import.none"))
+		return 0, wordErr("editor.structures.import.none")
 	}
 	ordinals := mod.StructureIDs(mod.StructureData{Structures: rows})
 	ord, held := ordinals[key]
@@ -941,17 +937,16 @@ func (x *MapInspector) otherStructureRowID(rows []mod.Structure, key string) (in
 // other game's class the install does not offer: the other game's folder is
 // not a valid install or its class is not importable.
 func (s *mapInspectionEdits) checkOtherStructure(v int64) error {
-	x := s.inspector
 	id, ok := otherStructureIDOf(v)
 	if !ok {
 		return nil
 	}
 	set, ok := s.otherGameStructures()
 	if !ok {
-		return errors.New(x.word("editor.structures.import.none"))
+		return wordErr("editor.structures.import.none")
 	}
 	if _, ok := otherStructureClass(set, id); !ok {
-		return x.modGone("editor.structures.err.gone", strconv.Itoa(id))
+		return wordErr("editor.structures.err.gone", strconv.Itoa(id))
 	}
 	return nil
 }
@@ -981,7 +976,7 @@ func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
 		w = staged
 	}
 	if w == nil || w.Project == nil {
-		return 0, errors.New(x.word("editor.structures.import.none"))
+		return 0, wordErr("editor.structures.import.none")
 	}
 	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
 	if err != nil {

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -279,7 +278,7 @@ func (s *mapInspectionEdits) setReport(w *editorWorkspaceState, value string) er
 	names := s.reportNames(w)
 	n, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || n < 0 || n > len(names) {
-		return fmt.Errorf(s.inspector.word("editor.mod.err.range"), s.inspector.modFieldLabel("report"), 0, len(names))
+		return wordErr("editor.mod.err.range", s.inspector.modFieldLabel("report"), 0, len(names))
 	}
 	if n == 0 {
 		w.Package.Report, w.Package.ReportPlace = "", ""
@@ -380,13 +379,13 @@ func (s *mapInspectionEdits) catalogKey(value string, hero bool, taken func(key 
 		case hero && n == -1:
 			value = mod.PartyHero
 		case n < 0 || n >= len(cs):
-			return "", errors.New(s.inspector.word("editor.mod.err.character"))
+			return "", wordErr("editor.mod.err.character")
 		default:
 			value = cs[n].Key
 		}
 	}
 	if taken(value) {
-		return "", fmt.Errorf(s.inspector.word("editor.mod.err.named"), value)
+		return "", wordErr("editor.mod.err.named", value)
 	}
 	return value, nil
 }
@@ -402,7 +401,7 @@ func (s *mapInspectionEdits) firstFreeKey(hero bool, named func(key string) bool
 			return c.Key, nil
 		}
 	}
-	return "", errors.New(s.inspector.word("editor.mod.err.nocharacter"))
+	return "", wordErr("editor.mod.err.nocharacter")
 }
 
 // adjustNumberKeys are the keys of an adjustment's numbers as the page names

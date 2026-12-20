@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -29,7 +28,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 		return move, nil, err
 	}
 	if x.mod == nil || s.workspace.Project == nil {
-		return move, nil, errors.New(x.word("editor.graph.readonly"))
+		return move, nil, wordErr("editor.graph.readonly")
 	}
 	if err := s.modPageGate(); err != nil {
 		return move, nil, err

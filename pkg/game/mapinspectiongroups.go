@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"math"
 
 	"againrom/pkg/mapedit"
@@ -62,7 +61,7 @@ func (s *mapInspectionEdits) SetUnitsGroup(refs []ui.RecordRef, group int) (_ *u
 		for i, u := range view.AuthoredUnits {
 			if !in[i] && int64(u.GroupID) == int64(group) && int64(u.Owner) != owner &&
 				row.groupKey(int64(u.Owner), int64(group)) == row.groupKey(owner, int64(group)) {
-				return nil, fmt.Errorf(s.inspector.word("editor.add.group.other"), group, u.Owner)
+				return nil, wordErr("editor.add.group.other", group, u.Owner)
 			}
 		}
 	}

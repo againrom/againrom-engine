@@ -1,8 +1,6 @@
 package game
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 
 	"againrom/pkg/mod"
@@ -22,11 +20,11 @@ func checkMissionProjection(word func(string) string, expected []mod.Mission, ac
 		return err
 	}
 	if len(want.Missions) != len(got.Missions) {
-		return errors.New(word("editor.mod.err.entryall"))
+		return wordErr("editor.mod.err.entryall")
 	}
 	for _, m := range want.Missions {
 		if !slices.ContainsFunc(got.Missions, func(v mod.Mission) bool { return v.Key == m.Key && v.Number == m.Number && v.Kind == m.Kind }) {
-			return fmt.Errorf(word("editor.mod.err.entryone"), m.Key, m.Number)
+			return wordErr("editor.mod.err.entryone", m.Key, m.Number)
 		}
 	}
 	return nil
@@ -43,7 +41,7 @@ func (x *MapInspector) admitMissionPackage(result modrt.Result) error {
 		for _, m := range result.Missions.Missions {
 			address, _ := MissionMap(m.Number)
 			if rows := x.CheckModMap(m, address); hasError(rows) {
-				return fmt.Errorf(x.word("editor.mod.err.mission"), m.Key, rows[0].Line())
+				return wordErr("editor.mod.err.mission", m.Key, rows[0].Line())
 			}
 		}
 		return nil

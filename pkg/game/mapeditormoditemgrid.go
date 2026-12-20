@@ -233,7 +233,7 @@ func (s *mapInspectionEdits) chooseItemBase(id string, cell int) { s.itemBase, s
 // itemsView makes a press of the base choice or of a grid cell the page's
 // choice; it writes nothing.
 func (s *mapInspectionEdits) itemsView(key, value string) error {
-	gone := s.inspector.modGone("editor.items.err.gone", key)
+	gone := wordErr("editor.items.err.gone", key)
 	v, err := strconv.Atoi(value)
 	if err != nil || v < 1 {
 		return gone
@@ -650,7 +650,7 @@ func (s *mapInspectionEdits) itemCellOwnNumbers(b itemBase) []ui.InspectionField
 func (x *MapInspector) pairNumberEdit(r *mod.ItemRow, key, value string) error {
 	i := slices.IndexFunc(mod.PairNumberKeys, func(k mod.PairNumberKey) bool { return k.Key == key })
 	if i < 0 {
-		return x.modGone("editor.items.err.gone", key)
+		return wordErr("editor.items.err.gone", key)
 	}
 	r.Numbers = slices.DeleteFunc(r.Numbers, func(n mod.PairNumber) bool { return n.Key == key })
 	if strings.TrimSpace(value) == "" {
@@ -658,7 +658,7 @@ func (x *MapInspector) pairNumberEdit(r *mod.ItemRow, key, value string) error {
 	}
 	n, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || n < 0 || int64(n) > mod.PairNumberKeys[i].Max {
-		return fmt.Errorf(x.word("editor.items.err.number"), x.word("editor.items.pair."+key), value)
+		return wordErr("editor.items.err.number", wordRef("editor.items.pair."+key), value)
 	}
 	r.Numbers = append(r.Numbers, mod.PairNumber{Key: key, Value: int32(n)})
 	return nil
@@ -728,7 +728,7 @@ func (x *MapInspector) cellMaterialRecord(d *mod.ItemData, b itemBase, cell int)
 // and the chosen base's properties; false for another key.
 func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, map[string]mod.Strings) error, bool) {
 	x := s.inspector
-	gone := x.modGone("editor.items.err.gone", key)
+	gone := wordErr("editor.items.err.gone", key)
 	lang, named := strings.CutPrefix(key, itemsCellName+".")
 	switch {
 	case key == itemsBaseChange:
@@ -788,7 +788,7 @@ func (s *mapInspectionEdits) cellSprite(field, source string, replace bool) (*ui
 	x := s.inspector
 	b, cell, ok := s.chosenCell()
 	if !ok {
-		return nil, x.modGone("editor.items.err.gone", itemsCellSprite)
+		return nil, wordErr("editor.items.err.gone", itemsCellSprite)
 	}
 	_, d, err := s.importItemSprite(source, field, replace, func() (*ui.InspectionDocument, error) {
 		return s.cellSprite(field, source, true)

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -108,8 +107,7 @@ func (s *mapInspectionEdits) settingsEdit(key, value string) (*ui.InspectionDocu
 // settingsDraft is the Settings page's edit of key to value in the draft
 // step k.
 func (s *mapInspectionEdits) settingsDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	gone := x.modGone("editor.settings.err.gone", key)
+	gone := wordErr("editor.settings.err.gone", key)
 	if key == settingsAddKey {
 		return s.editSettings(k.w, func(d *mod.SettingData) error { s.addSetting(d); return nil })
 	}
@@ -143,7 +141,7 @@ func (s *mapInspectionEdits) addSetting(d *mod.SettingData) {
 func (x *MapInspector) settingNumberOf(text string) (int64, error) {
 	n, err := strconv.ParseInt(text, 10, 64)
 	if err != nil {
-		return 0, errors.New(x.word("editor.settings.err.number"))
+		return 0, wordErr("editor.settings.err.number")
 	}
 	return n, nil
 }
@@ -159,10 +157,10 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 	}
 	if field == "key" {
 		if !mod.ValidSettingKey(value) {
-			return errors.New(x.word("editor.settings.err.key"))
+			return wordErr("editor.settings.err.key")
 		}
 		if slices.ContainsFunc(d.Settings, func(o mod.Setting) bool { return o.Key == value }) && value != st.Key {
-			return fmt.Errorf(x.word("editor.settings.err.keytaken"), value)
+			return wordErr("editor.settings.err.keytaken", value)
 		}
 		st.Key = value
 		return nil
@@ -206,7 +204,7 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 				return err
 			}
 			if n < st.Min || n > st.Max {
-				return fmt.Errorf(x.word("editor.settings.err.range"), st.Min, st.Max)
+				return wordErr("editor.settings.err.range", st.Min, st.Max)
 			}
 			st.Default.Int = n
 		case mod.KindBool:
@@ -236,7 +234,7 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 			hi = n
 		}
 		if lo > hi {
-			return fmt.Errorf(x.word("editor.settings.err.bounds"), lo, hi)
+			return wordErr("editor.settings.err.bounds", lo, hi)
 		}
 		st.Min, st.Max = lo, hi
 		st.Default.Int = max(lo, min(hi, st.Default.Int))
@@ -248,7 +246,7 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 		for _, c := range strings.Split(value, ",") {
 			c = strings.TrimSpace(c)
 			if c == "" || slices.Contains(list, c) {
-				return errors.New(x.word("editor.settings.err.choices"))
+				return wordErr("editor.settings.err.choices")
 			}
 			list = append(list, c)
 		}

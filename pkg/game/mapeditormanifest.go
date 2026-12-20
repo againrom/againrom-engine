@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -194,12 +193,12 @@ func (s *mapInspectionEdits) checkSecondGame(root string) error {
 	info := InspectInstall(root)
 	if !info.Valid() {
 		if len(info.Missing) > 0 {
-			return fmt.Errorf(x.word("editor.mod.second-game.err.install"), strings.Join(info.Missing, ", "))
+			return wordErr("editor.mod.second-game.err.install", strings.Join(info.Missing, ", "))
 		}
-		return errors.New(x.word("editor.mod.second-game.err.notinstall"))
+		return wordErr("editor.mod.second-game.err.notinstall")
 	}
 	if campaignOf(x.installGame()).ownsGame(info.Base.Profile.GameOf()) == nil {
-		return fmt.Errorf(x.word("editor.mod.second-game.err.same"), x.baseName(info.BaseID()))
+		return wordErr("editor.mod.second-game.err.same", x.baseName(info.BaseID()))
 	}
 	return nil
 }
@@ -211,16 +210,16 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
 		if key == "id" && s.inspector.mod != nil && text != w.Package.ID {
-			return errors.New(s.inspector.word("editor.mod.err.keepid"))
+			return wordErr("editor.mod.err.keepid")
 		}
 		if s.inspector.mod == nil && (key == "id" || key == "title") {
 			if key == "id" {
 				id := strings.TrimSpace(text)
 				if ok, reserved := admitModID(id); !ok {
 					if reserved {
-						return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
+						return wordErr("editor.mod.err.reservedid", TestPlayModID)
 					}
-					return fmt.Errorf(s.inspector.word("editor.mod.err.badid"), id)
+					return wordErr("editor.mod.err.badid", id)
 				}
 				w.Package.ID, w.Package.Manifest.ID = id, id
 				return nil
@@ -252,7 +251,7 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 				text = bases[n]
 			}
 			if !slices.Contains(bases, text) {
-				return errors.New(s.inspector.word("editor.mod.err.appliesto"))
+				return wordErr("editor.mod.err.appliesto")
 			}
 			value = []string{text}
 		case row.Value == mod.ManifestList:
@@ -274,9 +273,9 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		}
 		if ok, reserved := admitModID(m.ID); key == "id" && !ok {
 			if reserved {
-				return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
+				return wordErr("editor.mod.err.reservedid", TestPlayModID)
 			}
-			return fmt.Errorf(s.inspector.word("editor.mod.err.badid"), m.ID)
+			return wordErr("editor.mod.err.badid", m.ID)
 		}
 		w.Package.ID, w.Package.Title, w.Package.Manifest = m.ID, m.Title, m
 		return nil

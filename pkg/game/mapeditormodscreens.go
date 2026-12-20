@@ -88,7 +88,7 @@ var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod
 					}
 				}
 			}
-			return fmt.Errorf(x.word("editor.screens.err.save"), name, fmt.Sprintf(x.word("editor.screens.err.lang"), languageLabel(l), msg))
+			return wordErr("editor.screens.err.save", name, wordErr("editor.screens.err.lang", languageLabel(l), msg))
 		}
 		return nil
 	}}
@@ -256,7 +256,7 @@ func (s *mapInspectionEdits) screensEdit(key, value string) (*ui.InspectionDocum
 // screensDraft is the Screens page's edit of key to value in the draft
 // step k.
 func (s *mapInspectionEdits) screensDraft(k kindFiles, key, value string) error {
-	gone := s.inspector.modGone("editor.screens.err.gone", key)
+	gone := wordErr("editor.screens.err.gone", key)
 	return k.editRows(s.screenStructure, screenFiles(), func(d *mod.Data) error {
 		switch key {
 		case screensAddKey, screensActionKey:
@@ -298,7 +298,6 @@ func screenValues(what string) map[string]string {
 // addScreen appends an information screen of a key none holds, or a menu
 // action no screen holds, with new texts of its own in each language.
 func (s *mapInspectionEdits) addScreen(d *mod.Data, action bool) error {
-	x := s.inspector
 	list := d.Screens.Screens
 	taken := func(k string) bool { return slices.ContainsFunc(list, func(o mod.Screen) bool { return o.Key == k }) }
 	if action {
@@ -309,7 +308,7 @@ func (s *mapInspectionEdits) addScreen(d *mod.Data, action bool) error {
 			}
 		}
 		if kind == "" {
-			return errors.New(x.word("editor.screens.err.noaction"))
+			return wordErr("editor.screens.err.noaction")
 		}
 		key := mod.RecordKey(kind, taken)
 		d.Screens.Screens = append(list, mod.Screen{Key: key, Kind: kind, Game: true,
@@ -324,7 +323,7 @@ func (s *mapInspectionEdits) addScreen(d *mod.Data, action bool) error {
 	case game < mod.MaxGameMenuScreens:
 		sc.Game = true
 	default:
-		return fmt.Errorf(x.word("editor.screens.err.slots"), mod.MaxMainMenuScreens, mod.MaxGameMenuScreens)
+		return wordErr("editor.screens.err.slots", mod.MaxMainMenuScreens, mod.MaxGameMenuScreens)
 	}
 	sc.TitleKey = newModText(d.Strings, "screen."+sc.Key+".title", screenValues("title"))
 	sc.MenuKey = newModText(d.Strings, "screen."+sc.Key+".menu", screenValues("menu"))
@@ -393,7 +392,7 @@ func (s *mapInspectionEdits) setScreenText(project *editorModDocument, d *mod.Da
 			return nil
 		}
 		if !optional && lang == locale.Fallback {
-			return errors.New(s.inspector.word("editor.screens.err.needtext"))
+			return wordErr("editor.screens.err.needtext")
 		}
 		if shared(*dst) {
 			fork()
@@ -511,7 +510,7 @@ func (s *mapInspectionEdits) addScreenLine(d *mod.Data, sc *mod.Screen) error {
 	case mod.ScreenTable:
 		sc.RowKeys = append(slices.Clone(sc.RowKeys), [2]string{text("label"), text("value")})
 	default:
-		return errors.New(s.inspector.word("editor.screens.err.noline"))
+		return wordErr("editor.screens.err.noline")
 	}
 	return nil
 }
@@ -519,7 +518,6 @@ func (s *mapInspectionEdits) addScreenLine(d *mod.Data, sc *mod.Screen) error {
 // editScreenBody makes the edit of a body entry field names: text.N.<lang>,
 // items.N.<lang>, rows.N.0.<lang> and rows.N.1.<lang>, plus .remove.
 func (s *mapInspectionEdits) editScreenBody(project *editorModDocument, d *mod.Data, sc *mod.Screen, field, value string, gone error) error {
-	x := s.inspector
 	parts := strings.Split(field, ".")
 	if len(parts) < 3 {
 		return gone
@@ -543,7 +541,7 @@ func (s *mapInspectionEdits) editScreenBody(project *editorModDocument, d *mod.D
 		sc.RowKeys = slices.Clone(sc.RowKeys)
 		if removing {
 			if len(sc.RowKeys) == 1 {
-				return errors.New(x.word("editor.screens.err.last"))
+				return wordErr("editor.screens.err.last")
 			}
 			sc.RowKeys = slices.Delete(sc.RowKeys, j, j+1)
 			return nil
@@ -565,7 +563,7 @@ func (s *mapInspectionEdits) editScreenBody(project *editorModDocument, d *mod.D
 	list := slices.Clone(*keys)
 	if removing {
 		if len(list) == 1 {
-			return errors.New(x.word("editor.screens.err.last"))
+			return wordErr("editor.screens.err.last")
 		}
 		*keys = slices.Delete(list, j, j+1)
 		return nil

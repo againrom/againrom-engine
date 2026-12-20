@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -217,8 +216,7 @@ func (s *mapInspectionEdits) globalsEdit(key, value string) (*ui.InspectionDocum
 // globalsDraft is the Globals page's edit of key to value in the draft
 // step k.
 func (s *mapInspectionEdits) globalsDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	gone := x.modGone("editor.globals.err.gone", key)
+	gone := wordErr("editor.globals.err.gone", key)
 	if key == ui.GlobalNewKey {
 		named := s.globalUsers(k.w)
 		return s.editGlobals(k.w, func(d *mod.GlobalData) error { return s.addGlobal(d, named) })
@@ -245,7 +243,7 @@ func (s *mapInspectionEdits) globalsDraft(k kindFiles, key, value string) error 
 func (s *mapInspectionEdits) addGlobal(d *mod.GlobalData, named map[int32][]string) error {
 	x := s.inspector
 	if len(d.Globals) >= mod.MaxGlobals {
-		return fmt.Errorf(x.word("editor.globals.err.full"), mod.MaxGlobals)
+		return wordErr("editor.globals.err.full", mod.MaxGlobals)
 	}
 	for id := int32(mod.FirstGlobal); id <= mod.LastGlobal; id++ {
 		if _, taken := named[id]; taken || slices.ContainsFunc(d.Globals, func(g mod.Global) bool { return g.ID == id }) {
@@ -258,7 +256,7 @@ func (s *mapInspectionEdits) addGlobal(d *mod.GlobalData, named map[int32][]stri
 		d.Globals = append(d.Globals, mod.Global{Mod: x.mod.id, File: mod.GlobalsFile, ID: id, Name: name})
 		return nil
 	}
-	return fmt.Errorf(x.word("editor.globals.err.full"), mod.MaxGlobals)
+	return wordErr("editor.globals.err.full", mod.MaxGlobals)
 }
 
 // editGlobal makes the edit of field of global i. A global a map or a reply
@@ -269,21 +267,21 @@ func (s *mapInspectionEdits) editGlobal(d *mod.GlobalData, i int, field, value s
 	switch field {
 	case "remove":
 		if u := users[g.ID]; len(u) > 0 {
-			return fmt.Errorf(x.word("editor.globals.err.used"), g.Name, strings.Join(u, "; "))
+			return wordErr("editor.globals.err.used", g.Name, strings.Join(u, "; "))
 		}
 		d.Globals = slices.Delete(d.Globals, i, i+1)
 	case "name":
 		if !mod.ValidGlobalName(value) {
-			return errors.New(x.word("editor.globals.err.name"))
+			return wordErr("editor.globals.err.name")
 		}
 		if slices.ContainsFunc(d.Globals, func(o mod.Global) bool { return o.ID != g.ID && o.Name == value }) {
-			return fmt.Errorf(x.word("editor.globals.err.twice"), value)
+			return wordErr("editor.globals.err.twice", value)
 		}
 		g.Name = value
 	case "initial":
 		n, err := strconv.ParseInt(value, 10, 32)
 		if err != nil || n < math.MinInt32 || n > math.MaxInt32 {
-			return fmt.Errorf(x.word("editor.globals.err.initial"), math.MinInt32, math.MaxInt32)
+			return wordErr("editor.globals.err.initial", math.MinInt32, math.MaxInt32)
 		}
 		g.Initial = int32(n)
 	case "note":

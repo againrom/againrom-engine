@@ -77,10 +77,10 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 			// written over.
 			dir := s.inspector.proposedModFolder(s.workspace.Package.ID)
 			if dir == "" {
-				return nil, true, errors.New(s.inspector.word("editor.mod.err.nofolder"))
+				return nil, true, wordErr("editor.mod.err.nofolder")
 			}
 			if _, err := os.Lstat(dir); err == nil {
-				return nil, true, fmt.Errorf(s.inspector.word("editor.mod.err.exists"), dir)
+				return nil, true, wordErr("editor.mod.err.exists", dir)
 			}
 			d, err := s.openOrCreateWorkspace(dir)
 			if err == nil {
@@ -158,7 +158,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 			}
 			p.Party, p.Guest, p.Chapter = nil, n, 0
 		} else {
-			return errors.New(s.inspector.word("editor.mod.err.landing"))
+			return wordErr("editor.mod.err.landing")
 		}
 	case "up", "down":
 		if err := s.newModDocument(w); err != nil {
@@ -182,14 +182,14 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		d := w.Project
 		i := d.Selected
 		if i < 0 || i >= len(d.Missions) {
-			return errors.New(s.inspector.word("editor.mod.err.nomission"))
+			return wordErr("editor.mod.err.nomission")
 		}
 		m := d.Missions[i]
 		remaining := slices.ContainsFunc(d.Missions[:i], func(m mod.Mission) bool { return !m.Off }) ||
 			slices.ContainsFunc(d.Missions[i+1:], func(m mod.Mission) bool { return !m.Off })
 		added := s.addedRow(w, m.Number) == i
 		if !added && !remaining {
-			return errors.New(s.inspector.word("editor.mod.err.lastmission"))
+			return wordErr("editor.mod.err.lastmission")
 		}
 		if value != "confirmed" {
 			// A removal is asked before it runs: the mission by its name, or

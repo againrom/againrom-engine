@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -107,11 +106,11 @@ func (s *mapInspectionEdits) openMapEntry(index int) (*ui.InspectionDocument, er
 	x := s.inspector
 	list := s.modMaps()
 	if index < 1 || index > len(list) {
-		return nil, errors.New(x.word("editor.mod.err.outside"))
+		return nil, wordErr("editor.mod.err.outside")
 	}
 	e := list[index-1]
 	if len(e.Files) == 0 {
-		return nil, errors.New(x.word("editor.mod.err.mapmissing"))
+		return nil, wordErr("editor.mod.err.mapmissing")
 	}
 	rel := e.Files[0]
 	if at := slices.Index(e.Languages, x.pageLanguage()); at >= 0 {

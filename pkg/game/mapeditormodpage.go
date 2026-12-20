@@ -3,7 +3,6 @@ package game
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,14 +50,6 @@ func (s *mapInspectionEdits) modPageEditValue(key, value string, trim bool, edit
 		value = strings.TrimSpace(value)
 	}
 	return edit(key, value)
-}
-
-// modGone is a page's missing-row error in its word; args fill the word.
-func (x *MapInspector) modGone(word string, args ...any) error {
-	if len(args) == 0 {
-		return errors.New(x.word(word))
-	}
-	return fmt.Errorf(x.word(word), args...)
 }
 
 // modRowKey splits a row key "<kind>.<index>.<field>" as the page read of
@@ -315,7 +306,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 	r, ok := pageScope(scope)
 	page, listed := ui.ModRowPageOf(scope)
 	if !ok || !listed || r.rows == nil || r.rows.draft == nil || !s.row().offersScope(scope) {
-		return nil, nil, fmt.Errorf(s.inspector.word("editor.pagerows.err.nopage"), scope)
+		return nil, nil, wordErr("editor.pagerows.err.nopage", scope)
 	}
 	var adds []string
 	for _, a := range page.Adds {
@@ -327,7 +318,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 	if err := s.modPageGate(); err != nil {
 		return nil, nil, err
 	}
-	p, x := r.rows, s.inspector
+	p := r.rows
 	keys := make([]string, len(rows))
 	d, err := s.editKindReplacing(func(k kindFiles) error {
 		t := s.editsOver(k.w)
@@ -347,7 +338,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 				continue
 			}
 			if !slices.Contains(shown, row.Key) {
-				return fmt.Errorf(x.word("editor.pagerows.err.norow"), scope, row.Key)
+				return wordErr("editor.pagerows.err.norow", scope, row.Key)
 			}
 			keys[i] = row.Key
 		}
@@ -356,7 +347,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 				continue
 			}
 			if !p.adds(page, row.Add, shown) {
-				return fmt.Errorf(x.word("editor.pagerows.err.noadd"), row.Add, scope, strings.Join(adds, ", "))
+				return wordErr("editor.pagerows.err.noadd", row.Add, scope, strings.Join(adds, ", "))
 			}
 			v, err := t.pickedChoice(scope, row, "", row.Add, row.Value, keys)
 			if err != nil {
@@ -371,7 +362,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 				return slices.ContainsFunc(added, func(o string) bool { return strings.HasPrefix(key, o+".") })
 			})
 			if err != nil || len(top) != 1 || len(after) != len(shown)+len(added) {
-				return errors.Join(fmt.Errorf(x.word("editor.pagerows.err.noneadded"), row.Add, row.Value), err)
+				return errors.Join(wordErr("editor.pagerows.err.noneadded", row.Add, row.Value), err)
 			}
 			keys[i], shown = top[0], after
 		}
@@ -404,9 +395,9 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 				shown = after
 				switch {
 				case !ok:
-					return fmt.Errorf(x.word("editor.pagerows.err.moved"), f.Key, f.Value, key)
+					return wordErr("editor.pagerows.err.moved", f.Key, f.Value, key)
 				case removed && e < len(edits)-1:
-					return fmt.Errorf(x.word("editor.pagerows.err.dropped"), f.Key, f.Value, row.Key)
+					return wordErr("editor.pagerows.err.dropped", f.Key, f.Value, row.Key)
 				}
 			}
 		}
@@ -438,7 +429,7 @@ func (s *mapInspectionEdits) pickedChoice(scope string, row ui.ModPageRow, field
 			}
 		}
 	}
-	return "", fmt.Errorf(s.inspector.word("editor.pagerows.err.nochoice"), key, cmp.Or(p.Row, p.Label))
+	return "", wordErr("editor.pagerows.err.nochoice", key, cmp.Or(p.Row, p.Label))
 }
 
 // modRowsGate refuses a save while a held file of page p the project holds
@@ -464,7 +455,7 @@ func (s *mapInspectionEdits) modRowsGate(p pageRows) error {
 	}
 	held, err := s.heldRows(d, text, rels...)
 	if err != nil {
-		return fmt.Errorf(s.inspector.word(p.save), strings.Join(rels, ", "), err)
+		return wordErr(p.save, strings.Join(rels, ", "), err)
 	}
 	if p.check == nil {
 		return nil

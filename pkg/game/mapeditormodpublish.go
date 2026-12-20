@@ -21,7 +21,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		}
 	}()
 	if x.mod == nil || x.mod.packed {
-		return errors.New(x.word("editor.mod.err.nocopy"))
+		return wordErr("editor.mod.err.nocopy")
 	}
 	grants := x.modWriteGrants()
 	out, grant, err := x.resolvedPublishFolder()
@@ -37,10 +37,10 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if inside, err := sameOrDescendantPhysical(x.mod.dir, out); err != nil {
 		return err
 	} else if inside {
-		return errors.New(x.word("editor.mod.err.outputinside"))
+		return wordErr("editor.mod.err.outputinside")
 	}
 	if _, err := os.Lstat(filepath.Join(out, x.mod.id)); err == nil {
-		return fmt.Errorf(x.word("editor.mod.err.outputtaken"), out, x.mod.id)
+		return wordErr("editor.mod.err.outputtaken", out, x.mod.id)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -49,7 +49,7 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	}
 	// Only an open map that no row names is refused.
 	if s.workspace.Project == nil || s.model != nil && s.workspace.Project.Selected < 0 {
-		return errors.New(x.word("editor.mod.err.addmap"))
+		return wordErr("editor.mod.err.addmap")
 	}
 	if s.Dirty() {
 		if action != "publish-save" || value != "confirmed" {

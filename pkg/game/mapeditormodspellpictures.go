@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image/png"
 	"path"
@@ -248,10 +247,9 @@ func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string
 // otherGameImport is catalog spell name's pictures of the other game's
 // install on their way into the mod, with the spell row's edit.
 func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (pageImport, error) {
-	x := s.inspector
 	root, ok := s.otherGameInstall()
 	if !ok {
-		return pageImport{}, errors.New(x.word("editor.spells.othergame.absent"))
+		return pageImport{}, wordErr("editor.spells.othergame.absent")
 	}
 	host, err := installpath.New(root).Path(GraphicsArchive)
 	if err != nil {
@@ -265,7 +263,7 @@ func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (
 	spaced := strings.ReplaceAll(rules.SpellKey(name), "_", " ")
 	n, ok := rules.SpellNumber(other.Game, name)
 	if !ok {
-		return pageImport{}, fmt.Errorf(x.word("editor.spells.othergame.lacking"), spaced)
+		return pageImport{}, wordErr("editor.spells.othergame.lacking", spaced)
 	}
 	stem := namefold.ModTree(rules.SpellKey(name))
 	var files []modDraftFile
@@ -307,7 +305,7 @@ func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (
 		}
 	}
 	if len(files) == 0 {
-		return pageImport{}, fmt.Errorf(x.word("editor.spells.othergame.nothing"), spaced)
+		return pageImport{}, wordErr("editor.spells.othergame.nothing", spaced)
 	}
 	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		return spellsDraft(base, func(d *mod.SpellData) error {

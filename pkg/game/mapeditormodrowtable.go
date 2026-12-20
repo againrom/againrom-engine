@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -121,7 +120,7 @@ var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 		}
 		n, err := strconv.Atoi(value)
 		if err != nil || n < 0 || n > mod.MaxGuestLevel {
-			return true, errors.New(s.inspector.word("editor.mod.err.level"))
+			return true, wordErr("editor.mod.err.level")
 		}
 		p.Party[at].Level = n
 		return true, nil
@@ -190,13 +189,13 @@ var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 		case "mission":
 			n, err := strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || n < 1 || n > 65535 {
-				return true, errors.New(s.inspector.word("editor.graph.err.successor"))
+				return true, wordErr("editor.graph.err.successor")
 			}
 			l.Mission = n
 		case "class", "sex":
 			word, ok := s.inspector.editorTables().heroWord(field, value)
 			if !ok {
-				return true, fmt.Errorf(s.inspector.word("editor.mod.err.linkfield"), field)
+				return true, wordErr("editor.mod.err.linkfield", field)
 			}
 			if field == "class" {
 				l.Class = word
@@ -242,11 +241,10 @@ func missionRowTableOf(key string) (string, missionRowTable, bool) {
 // the row; the table's own fields, then the gear (editGear), take the rest.
 // The game's mod reader checks the row the edit leaves.
 func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value string) error {
-	word := s.inspector.word
 	_, t, known := missionRowTableOf(key)
 	_, id, field, ok := modRowIDs(key, 1)
 	if !known || !ok || field == "" || strings.Contains(field, ".") {
-		return errors.New(word("editor.mod.err.partyfield"))
+		return wordErr("editor.mod.err.partyfield")
 	}
 	at, err := strconv.Atoi(id)
 	if err != nil {
@@ -263,7 +261,7 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 	}
 	if field == "add" {
 		if t.most > 0 && l.Len() >= t.most {
-			return fmt.Errorf(word(t.full), t.most)
+			return wordErr(t.full, t.most)
 		}
 		if t.newRow != nil {
 			t.newRow(p)
@@ -277,7 +275,7 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 		return nil
 	}
 	if at < 0 || at >= l.Len() {
-		return errors.New(word(t.none))
+		return wordErr(t.none)
 	}
 	switch field {
 	case "character":
@@ -288,7 +286,7 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 		l.SetKey(at, key)
 	case "remove":
 		if l.Len() <= t.least {
-			return errors.New(word(t.last))
+			return wordErr(t.last)
 		}
 		l.Delete(at)
 	case "up", "down":
@@ -308,7 +306,7 @@ func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value strin
 				return err
 			}
 		}
-		return fmt.Errorf(word(t.field), field)
+		return wordErr(t.field, field)
 	}
 	return nil
 }
@@ -408,7 +406,6 @@ func (s *mapInspectionEdits) gearFields(prefix string, g mod.RowGear) []ui.Inspe
 // item names as the text field wrote it, and their numbered fields replace
 // or remove one item. False for a field that is no gear field.
 func (s *mapInspectionEdits) editGear(g *mod.RowGear, field, value string) (bool, error) {
-	word := s.inspector.word
 	switch {
 	case field == "wear" || field == "pack":
 		list := &g.Wear
@@ -438,7 +435,7 @@ func (s *mapInspectionEdits) editGear(g *mod.RowGear, field, value string) (bool
 				g.Armour = []string{}
 			}
 		default:
-			return true, errors.New(word("editor.mod.err.armour"))
+			return true, wordErr("editor.mod.err.armour")
 		}
 	case field == "weapon" || field == "shield" || strings.HasPrefix(field, "armour"):
 		kind, cell := field, data.HumanCellWeapon
@@ -448,7 +445,7 @@ func (s *mapInspectionEdits) editGear(g *mod.RowGear, field, value string) (bool
 		if strings.HasPrefix(kind, "armour") {
 			n, err := strconv.Atoi(strings.TrimPrefix(kind, "armour"))
 			if err != nil || n < 0 || n >= data.HumanCellCount-data.HumanCellArmour {
-				return true, errors.New(word("editor.mod.err.armourcell"))
+				return true, wordErr("editor.mod.err.armourcell")
 			}
 			cell, kind = data.HumanCellArmour+n, "armour"
 		}
@@ -466,7 +463,7 @@ func (s *mapInspectionEdits) editGear(g *mod.RowGear, field, value string) (bool
 			if n != 0 {
 				var ok bool
 				if name, ok = s.partyItemName(kind, n); !ok {
-					return true, fmt.Errorf(word("editor.mod.err.item"), kind)
+					return true, wordErr("editor.mod.err.item", kind)
 				}
 			}
 		}
@@ -606,7 +603,7 @@ func (s *mapInspectionEdits) parseDocumentGifts(value string) ([]string, error) 
 			continue
 		}
 		if _, _, ok := mod.DocumentGift(g); !ok {
-			return nil, errors.New(s.inspector.word("editor.mod.err.adjustdocuments"))
+			return nil, wordErr("editor.mod.err.adjustdocuments")
 		}
 		gifts = append(gifts, g)
 	}
@@ -617,9 +614,8 @@ func (s *mapInspectionEdits) parseDocumentGifts(value string) ([]string, error) 
 // picker adds a gift or removes one, and the old comma-separated list
 // replaces the gifts as the text field did.
 func (s *mapInspectionEdits) editAdjustDocuments(p *editorPackageSpec, at int, field, value string) error {
-	x := s.inspector
 	if at < 0 || at >= len(p.Adjust) {
-		return errors.New(x.word("editor.mod.err.noadjust"))
+		return wordErr("editor.mod.err.noadjust")
 	}
 	docs := &p.Adjust[at].Documents
 	if field == "documents" {
@@ -636,7 +632,7 @@ func (s *mapInspectionEdits) editAdjustDocuments(p *editorPackageSpec, at int, f
 				return nil
 			}
 			if n >= documentGiftStep {
-				return errors.New(x.word("editor.mod.err.adjustdocuments"))
+				return wordErr("editor.mod.err.adjustdocuments")
 			}
 		}
 		gifts, err := s.parseDocumentGifts(value)
@@ -648,11 +644,11 @@ func (s *mapInspectionEdits) editAdjustDocuments(p *editorPackageSpec, at int, f
 	}
 	suffix, ok := strings.CutPrefix(field, "documents")
 	if !ok {
-		return fmt.Errorf(x.word("editor.mod.err.adjustfield"), field)
+		return wordErr("editor.mod.err.adjustfield", field)
 	}
 	n, err := strconv.Atoi(suffix)
 	if err != nil || n < 1 || n > len(*docs) {
-		return fmt.Errorf(x.word("editor.mod.err.adjustfield"), field)
+		return wordErr("editor.mod.err.adjustfield", field)
 	}
 	j := n - 1
 	if value == "0" {
@@ -669,7 +665,7 @@ func (s *mapInspectionEdits) editAdjustDocuments(p *editorPackageSpec, at int, f
 		(*docs)[j] = strings.TrimSpace(value)
 		return nil
 	}
-	return errors.New(x.word("editor.mod.err.adjustdocuments"))
+	return wordErr("editor.mod.err.adjustdocuments")
 }
 
 // gearItemChoices are the item catalog as the sack picker offers it, labelled
@@ -760,7 +756,6 @@ func (s *mapInspectionEdits) gearItemListFields(prefix, key, label string, items
 // item, the old comma-separated list replaces the list, and an empty value
 // clears it.
 func (s *mapInspectionEdits) editGearList(list *[]string, key, value string) error {
-	x := s.inspector
 	v := strings.TrimSpace(value)
 	if v == "0" {
 		return nil
@@ -772,10 +767,10 @@ func (s *mapInspectionEdits) editGearList(list *[]string, key, value string) err
 	if code, err := strconv.ParseInt(v, 10, 64); err == nil {
 		item, ok := s.itemGearName(code)
 		if !ok {
-			return fmt.Errorf(x.word("editor.mod.err.adjustitem"), key, v)
+			return wordErr("editor.mod.err.adjustitem", key, v)
 		}
 		if len(*list) >= adjustGearMost {
-			return fmt.Errorf(x.word("editor.mod.err.adjustitems"), adjustGearMost)
+			return wordErr("editor.mod.err.adjustitems", adjustGearMost)
 		}
 		*list = append(*list, item)
 		return nil
@@ -787,7 +782,7 @@ func (s *mapInspectionEdits) editGearList(list *[]string, key, value string) err
 		}
 	}
 	if len(items) > adjustGearMost {
-		return fmt.Errorf(x.word("editor.mod.err.adjustitems"), adjustGearMost)
+		return wordErr("editor.mod.err.adjustitems", adjustGearMost)
 	}
 	*list = items
 	return nil
@@ -796,10 +791,9 @@ func (s *mapInspectionEdits) editGearList(list *[]string, key, value string) err
 // editGearListItem replaces one item of wear or pack by an item code or
 // removes it with 0.
 func (s *mapInspectionEdits) editGearListItem(list *[]string, key, suffix, value string) error {
-	x := s.inspector
 	index, err := strconv.Atoi(suffix)
 	if err != nil || index < 1 || index > len(*list) {
-		return fmt.Errorf(x.word("editor.mod.err.adjustfield"), key+suffix)
+		return wordErr("editor.mod.err.adjustfield", key+suffix)
 	}
 	j := index - 1
 	v := strings.TrimSpace(value)
@@ -810,13 +804,13 @@ func (s *mapInspectionEdits) editGearListItem(list *[]string, key, suffix, value
 	if code, err := strconv.ParseInt(v, 10, 64); err == nil {
 		item, ok := s.itemGearName(code)
 		if !ok {
-			return fmt.Errorf(x.word("editor.mod.err.adjustitem"), key, v)
+			return wordErr("editor.mod.err.adjustitem", key, v)
 		}
 		(*list)[j] = item
 		return nil
 	}
 	if v == "" {
-		return fmt.Errorf(x.word("editor.mod.err.adjustitem"), key, value)
+		return wordErr("editor.mod.err.adjustitem", key, value)
 	}
 	(*list)[j] = v
 	return nil

@@ -305,7 +305,7 @@ func (s *mapInspectionEdits) toggleWorldPath() error {
 	flow, _ := s.shownFlow()
 	numbers, _ := s.worldMapMissions()
 	if flow == nil || len(numbers) == 0 {
-		return errors.New(s.inspector.word("editor.mod.err.nomission"))
+		return wordErr("editor.mod.err.nomission")
 	}
 	chosen := s.chosenWorldMission(numbers)
 	b := worldMapEntryBuilder{assets: s.inspector.worldMapArt(), rows: &flow.missions}
@@ -364,7 +364,6 @@ func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int
 // setWorldMapField chooses the page's mission, or writes the chosen
 // mission's passage or a mission's point as one edit.
 func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.InspectionDocument, error) {
-	x := s.inspector
 	numbers, _ := s.worldMapMissions()
 	n, field, v := s.chosenWorldMission(numbers), "", strings.TrimSpace(value)
 	switch key {
@@ -396,23 +395,23 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 		case "clear":
 			var err error
 			if n, err = strconv.Atoi(number); err != nil {
-				return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+				return nil, wordErr("editor.worldmap.err.move", value)
 			}
 			field, v = "map-point", ""
 		case "move":
 			var err error
 			if n, err = strconv.Atoi(number); err != nil {
-				return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+				return nil, wordErr("editor.worldmap.err.move", value)
 			}
 			field, v = "map-point", strings.TrimSpace(at)
 			if v == "" {
-				return nil, fmt.Errorf(x.word("editor.worldmap.err.point"), value)
+				return nil, wordErr("editor.worldmap.err.point", value)
 			}
 		default:
-			return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+			return nil, wordErr("editor.worldmap.err.move", value)
 		}
 	default:
-		return nil, x.modGone("editor.towns.err.gone")
+		return nil, wordErr("editor.towns.err.gone")
 	}
 	if err := s.campaignLocked(); err != nil {
 		return nil, err
@@ -445,7 +444,7 @@ func (s *mapInspectionEdits) chooseWorldMission(number string) error {
 	n, err := strconv.Atoi(strings.TrimSpace(number))
 	numbers, _ := s.worldMapMissions()
 	if err != nil || !slices.Contains(numbers, n) {
-		return fmt.Errorf(s.inspector.word("editor.worldmap.err.mission"), number)
+		return wordErr("editor.worldmap.err.mission", number)
 	}
 	s.worldMission = n
 	return nil
@@ -456,13 +455,13 @@ func (s *mapInspectionEdits) chooseWorldMission(number string) error {
 func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, value string) error {
 	x := s.inspector
 	if !x.worldMapTakesRows() {
-		return errors.New(x.word("editor.worldmap.err.catalog"))
+		return wordErr("editor.worldmap.err.catalog")
 	}
 	m := &w.Project.Missions[at]
 	switch key {
 	case "passage":
 		if value != "" && !slices.Contains(mod.Passages, value) {
-			return fmt.Errorf(x.word("editor.worldmap.err.passage"), value)
+			return wordErr("editor.worldmap.err.passage", value)
 		}
 		m.Passage = value
 		return nil
@@ -472,13 +471,13 @@ func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, v
 			return nil
 		}
 		if x.registryPlaces(m.Number) {
-			return fmt.Errorf(x.word("editor.worldmap.mark.fixed"), m.Number)
+			return wordErr("editor.worldmap.mark.fixed", m.Number)
 		}
 		xs, ys, _ := strings.Cut(value, ",")
 		px, errX := strconv.Atoi(strings.TrimSpace(xs))
 		py, errY := strconv.Atoi(strings.TrimSpace(ys))
 		if errX != nil || errY != nil {
-			return fmt.Errorf(x.word("editor.worldmap.err.point"), value)
+			return wordErr("editor.worldmap.err.point", value)
 		}
 		var now town.MapPoint
 		if m.MapPoint != nil {
@@ -497,5 +496,5 @@ func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, v
 		m.MapPoint = &moved
 		return nil
 	}
-	return errors.New(x.word("editor.mod.err.nomission"))
+	return wordErr("editor.mod.err.nomission")
 }
