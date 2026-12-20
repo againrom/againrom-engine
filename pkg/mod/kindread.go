@@ -258,7 +258,7 @@ func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) er
 func readSettings(_ DataReader, d *Data, rel string, src []byte) error {
 	list, err := ParseSettings(src)
 	if err != nil {
-		return fmt.Errorf("%s: %w", rel, err)
+		return inFile(rel, err)
 	}
 	d.Settings.Settings = append(d.Settings.Settings, list...)
 	return nil
@@ -269,15 +269,15 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 	if err != nil {
 		return err
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: rel, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(rel, line, id, format, args...)
 	}
 	if d.spellGlobals == nil {
 		d.spellGlobals, d.spellFields = map[string]string{}, map[string]string{}
 	}
 	for _, k := range spells.Global.Globals() {
 		if first, dup := d.spellGlobals[k.Key]; dup {
-			return bad(k.Line, "%s is already set by mod %q", k.Key, first)
+			return bad(k.Line, "kind.isalreadysetby", "%s is already set by mod %q", k.Key, first)
 		}
 		d.spellGlobals[k.Key] = r.Mod
 	}
@@ -285,7 +285,7 @@ func readSpells(r DataReader, d *Data, rel string, src []byte) error {
 		for _, f := range spellFieldsOf(row) {
 			key := rules.SpellKey(row.Target) + " " + f.name
 			if first, dup := d.spellFields[key]; dup {
-				return bad(f.line, "%s of %q is already set by mod %q", f.name, row.Target, first)
+				return bad(f.line, "kind.ofisalreadyset", "%s of %q is already set by mod %q", f.name, row.Target, first)
 			}
 			d.spellFields[key] = r.Mod
 		}

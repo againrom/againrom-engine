@@ -300,7 +300,7 @@ func CheckTextKey(key string) error {
 // language, the one writeStrings writes.
 func readHeldStrings(rel string, src []byte, d *Data) error {
 	if !treeMatch(stringsPattern, rel) {
-		return fmt.Errorf("%s is not a strings file", rel)
+		return refuseWords("kind.notstrings", "%s is not a strings file", rel)
 	}
 	s, err := ParseStrings(rel, src)
 	if err != nil {
@@ -320,7 +320,7 @@ func readHeldStrings(rel string, src []byte, d *Data) error {
 func writeStrings(rel string, source []byte, d Data) ([]byte, error) {
 	parts := strings.Split(namefold.ModTree(rel), "/")
 	if !treeMatch(stringsPattern, rel) {
-		return nil, fmt.Errorf("%s is not a strings file", rel)
+		return nil, refuseWords("kind.notstrings", "%s is not a strings file", rel)
 	}
 	want := d.Strings[parts[1]]
 	return writeRowFile(source, want, rowFile[Strings]{

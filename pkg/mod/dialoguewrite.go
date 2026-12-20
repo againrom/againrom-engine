@@ -13,7 +13,7 @@ import (
 // dialogue the file cannot hold is refused with the check's first issue.
 func WriteDialogue(d Dialogue) ([]byte, error) {
 	if issues := CheckDialogue(d, 0, d.NamedNodes()); len(issues) != 0 {
-		return nil, fmt.Errorf("dialogue %s: %s", d.File, issues[0].Text())
+		return nil, refuseWords("dlg.writeissue", "dialogue %s: %s", d.File, issues[0].Text())
 	}
 	return writeRowFile(nil, d, rowFile[Dialogue]{
 		parse:    func(data []byte) (Dialogue, error) { return ParseDialogue(d.File, data) },

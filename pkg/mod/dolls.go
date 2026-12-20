@@ -75,28 +75,28 @@ func ParseDolls(id, file string, data []byte) (DollData, error) {
 	if err != nil {
 		return DollData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return DollData{}, bad(p.line, "%s is outside a [[doll]] table", p.key)
+		return DollData{}, bad(p.line, "doll.isoutsideadoll", "%s is outside a [[doll]] table", p.key)
 	}
 	var out DollData
 	for _, t := range tables[1:] {
 		if !t.array || t.name != "doll" {
-			return DollData{}, bad(t.line, "unknown table %q (this file holds [[doll]])", t.name)
+			return DollData{}, bad(t.line, "doll.unknowntablethisfile", "unknown table %q (this file holds [[doll]])", t.name)
 		}
 		r := Doll{Mod: id, File: file, Line: t.line, Face: -1}
 		for _, p := range t.pairs {
 			switch p.key {
 			case "figure", "picture":
 				if p.val.kind != tomlString || p.val.str == "" {
-					return DollData{}, bad(p.line, "%s must be a non-empty string", p.key)
+					return DollData{}, bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
 				}
 				if p.key == "figure" {
 					if !slices.Contains(DollFigures, p.val.str) {
-						return DollData{}, bad(p.line, "figure %q is not a figure folder (%v)", p.val.str, DollFigures)
+						return DollData{}, bad(p.line, "doll.figureisnota", "figure %q is not a figure folder (%v)", p.val.str, DollFigures)
 					}
 					r.Figure = p.val.str
 				} else {
@@ -107,21 +107,21 @@ func ParseDolls(id, file string, data []byte) (DollData, error) {
 				}
 			case "face":
 				if p.val.kind != tomlInt {
-					return DollData{}, bad(p.line, "face must be an integer, not %s", p.val.kind)
+					return DollData{}, bad(p.line, "chr.facemustbean", "face must be an integer, not %s", p.val.kind)
 				}
 				if p.val.num < MinDollFace || p.val.num > MaxDollFace {
-					return DollData{}, bad(p.line, "face is %d, outside %d..%d", p.val.num, MinDollFace, MaxDollFace)
+					return DollData{}, bad(p.line, "doll.faceisoutside", "face is %d, outside %d..%d", p.val.num, MinDollFace, MaxDollFace)
 				}
 				r.Face = int32(p.val.num)
 			default:
-				return DollData{}, bad(p.line, "unknown key %q (keys: figure, face, picture)", p.key)
+				return DollData{}, bad(p.line, "doll.unknownkeykeysfigure", "unknown key %q (keys: figure, face, picture)", p.key)
 			}
 		}
 		if r.Figure == "" || r.Face < 0 || r.Picture == "" {
-			return DollData{}, bad(t.line, "[[doll]] takes figure, face and picture")
+			return DollData{}, bad(t.line, "doll.dolltakesfigureface", "[[doll]] takes figure, face and picture")
 		}
 		if slices.ContainsFunc(out.Dolls, func(o Doll) bool { return o.Figure == r.Figure && o.Face == r.Face }) {
-			return DollData{}, bad(t.line, "the doll of %s face %d stands twice in this file", r.Figure, r.Face)
+			return DollData{}, bad(t.line, "doll.thedollofface", "the doll of %s face %d stands twice in this file", r.Figure, r.Face)
 		}
 		out.Dolls = append(out.Dolls, r)
 	}

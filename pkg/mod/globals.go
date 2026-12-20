@@ -83,21 +83,21 @@ func ParseGlobals(id, file string, data []byte) (GlobalData, error) {
 	if err != nil {
 		return GlobalData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return GlobalData{}, bad(p.line, "%s is outside a [[global]] table", p.key)
+		return GlobalData{}, bad(p.line, "glob.isoutsideaglobal", "%s is outside a [[global]] table", p.key)
 	}
 	var out GlobalData
 	ids, names := map[int32]bool{}, map[string]bool{}
 	for _, t := range tables[1:] {
 		if t.name != "global" || !t.array {
-			return GlobalData{}, bad(t.line, "unknown table %q (this file holds [[global]])", t.name)
+			return GlobalData{}, bad(t.line, "glob.unknowntablethisfile", "unknown table %q (this file holds [[global]])", t.name)
 		}
 		if len(out.Globals) == MaxGlobals {
-			return GlobalData{}, bad(t.line, "a mod declares at most %d globals", MaxGlobals)
+			return GlobalData{}, bad(t.line, "glob.amoddeclaresat", "a mod declares at most %d globals", MaxGlobals)
 		}
 		g := Global{Mod: id, File: file, Line: t.line}
 		hasID, hasName := false, false
@@ -106,26 +106,26 @@ func ParseGlobals(id, file string, data []byte) (GlobalData, error) {
 			switch p.key {
 			case "id":
 				if p.val.kind != tomlInt {
-					err = bad(p.line, "id must be an integer, not %s", p.val.kind)
+					err = bad(p.line, "glob.idmustbean", "id must be an integer, not %s", p.val.kind)
 				} else if p.val.num < FirstGlobal || p.val.num > LastGlobal {
-					err = bad(p.line, "id is %d; a global takes an id from %d to %d", p.val.num, FirstGlobal, LastGlobal)
+					err = bad(p.line, "glob.idisaglobal", "id is %d; a global takes an id from %d to %d", p.val.num, FirstGlobal, LastGlobal)
 				}
 				g.ID, hasID = int32(p.val.num), true
 			case "name":
 				if p.val.kind != tomlString || !validGlobalName(p.val.str) {
-					err = bad(p.line, "name must be a lower-case letter followed by at most %d lower-case letters, digits or '_'", globalNameMax-1)
+					err = bad(p.line, "glob.namemustbea", "name must be a lower-case letter followed by at most %d lower-case letters, digits or '_'", globalNameMax-1)
 				}
 				g.Name, hasName = p.val.str, true
 			case "initial":
 				if p.val.kind != tomlInt || p.val.num < math.MinInt32 || p.val.num > math.MaxInt32 {
-					err = bad(p.line, "initial must be an integer from %d to %d", math.MinInt32, math.MaxInt32)
+					err = bad(p.line, "glob.initialmustbean", "initial must be an integer from %d to %d", math.MinInt32, math.MaxInt32)
 				}
 				g.Initial = int32(p.val.num)
 			default:
 				if !locale.Known(p.key) {
-					err = bad(p.line, "unknown key %q (keys: id, name, initial and a note per language code)", p.key)
+					err = bad(p.line, "glob.unknownkeykeysid", "unknown key %q (keys: id, name, initial and a note per language code)", p.key)
 				} else if p.val.kind != tomlString {
-					err = bad(p.line, "the %s note must be a string", p.key)
+					err = bad(p.line, "glob.thenotemustbe", "the %s note must be a string", p.key)
 				} else {
 					if g.Notes == nil {
 						g.Notes = map[string]string{}
@@ -138,16 +138,16 @@ func ParseGlobals(id, file string, data []byte) (GlobalData, error) {
 			}
 		}
 		if !hasID {
-			return GlobalData{}, bad(t.line, "[[global]] has no id")
+			return GlobalData{}, bad(t.line, "glob.globalhasnoid", "[[global]] has no id")
 		}
 		if !hasName {
-			return GlobalData{}, bad(t.line, "[[global]] has no name")
+			return GlobalData{}, bad(t.line, "glob.globalhasnoname", "[[global]] has no name")
 		}
 		if ids[g.ID] {
-			return GlobalData{}, bad(t.line, "global %d stands twice in this file", g.ID)
+			return GlobalData{}, bad(t.line, "glob.globalstandstwicein", "global %d stands twice in this file", g.ID)
 		}
 		if names[g.Name] {
-			return GlobalData{}, bad(t.line, "the name %q stands twice in this file", g.Name)
+			return GlobalData{}, bad(t.line, "glob.thenamestandstwice", "the name %q stands twice in this file", g.Name)
 		}
 		ids[g.ID], names[g.Name] = true, true
 		out.Globals = append(out.Globals, g)

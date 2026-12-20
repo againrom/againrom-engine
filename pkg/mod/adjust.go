@@ -69,34 +69,34 @@ const (
 // parseAdjust reads adjust, an array of inline tables, each naming one
 // character with character or hero and any of the numbers, pack and wear.
 func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	if p.val.kind != tomlArray || len(p.val.list) == 0 {
-		return nil, bad("adjust must be an array of { character = ... } tables")
+		return nil, bad("adj.adjustmustbean", "adjust must be an array of { character = ... } tables")
 	}
 	var out []Adjustment
 	for i, v := range p.val.list {
 		if v.kind != tomlInline {
-			return nil, bad("adjust entry %d is %s; write { character = \"...\", ... }", i+1, v.kind)
+			return nil, bad("adj.adjustentryiswrite", "adjust entry %d is %s; write { character = \"...\", ... }", i+1, v.kind)
 		}
 		var a Adjustment
 		has := map[string]bool{}
 		for _, f := range v.tbl {
 			if has[f.key] {
-				return nil, bad("adjust entry %d sets %s twice", i+1, f.key)
+				return nil, bad("adj.adjustentrysetstwice", "adjust entry %d sets %s twice", i+1, f.key)
 			}
 			has[f.key] = true
 			var err error
 			switch f.key {
 			case "character":
 				if f.val.kind != tomlString || f.val.str == "" {
-					err = bad("adjust entry %d: character must be a catalog key", i+1)
+					err = bad("adj.adjustentrycharactermust", "adjust entry %d: character must be a catalog key", i+1)
 				}
 				a.Character = f.val.str
 			case "hero":
 				if f.val.kind != tomlBool || !f.val.flag {
-					err = bad("adjust entry %d: hero must be true", i+1)
+					err = bad("adj.adjustentryheromust", "adjust entry %d: hero must be true", i+1)
 				}
 				a.Character = PartyHero
 			case "documents":
@@ -107,13 +107,13 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					}
 				}
 				if gerr != nil {
-					err = bad("adjust entry %d: documents %v", i+1, gerr)
+					err = badIn(file, p.line, "adj.adjustentrydocuments", gerr, "adjust entry %d: documents %v", i+1)
 				}
 				a.Documents = gifts
 			default:
 				if gear, gerr := readGear(&a.RowGear, f.key, f.val); gear {
 					if gerr != nil {
-						err = bad("adjust entry %d: %v", i+1, gerr)
+						err = badIn(file, p.line, "adj.adjustentry", gerr, "adjust entry %d: %v", i+1)
 					}
 					break
 				}
@@ -124,12 +124,12 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					for _, w := range AdjustSkills {
 						words = append(words, w[:]...)
 					}
-					err = bad("adjust entry %d: unknown key %q (character, hero, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
+					err = bad("adj.adjustentryunknownkey", "adjust entry %d: unknown key %q (character, hero, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
 				case has[other]:
-					err = bad("adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
+					err = bad("adj.adjustentryandname", "adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
 				default:
 					if *at, err = adjustNumber(f.val); err != nil {
-						err = bad("adjust entry %d: %s %v", i+1, f.key, err)
+						err = badIn(file, p.line, "adj.adjustentry2", err, "adjust entry %d: %s %v", i+1, f.key)
 					}
 				}
 			}
@@ -138,10 +138,10 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 			}
 		}
 		if has["character"] == has["hero"] {
-			return nil, bad("adjust entry %d names one character: character = \"...\" or hero = true", i+1)
+			return nil, bad("adj.adjustentrynamesone", "adjust entry %d names one character: character = \"...\" or hero = true", i+1)
 		}
 		if slices.ContainsFunc(out, func(o Adjustment) bool { return o.Character == a.Character }) {
-			return nil, bad("adjust names %q twice", a.Character)
+			return nil, bad("adj.adjustnamestwice", "adjust names %q twice", a.Character)
 		}
 		out = append(out, a)
 	}

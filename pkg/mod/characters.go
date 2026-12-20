@@ -134,17 +134,17 @@ func ParseCharacters(id, file string, data []byte, text func(key string) (string
 	if err != nil {
 		return CharacterData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return CharacterData{}, bad(p.line, "%s is outside a [[character]] table", p.key)
+		return CharacterData{}, bad(p.line, "chr.isoutsideacharacter", "%s is outside a [[character]] table", p.key)
 	}
 	var out CharacterData
 	for _, t := range tables[1:] {
 		if t.name != "character" || !t.array {
-			return CharacterData{}, bad(t.line, "unknown table %q (this file holds [[character]])", t.name)
+			return CharacterData{}, bad(t.line, "chr.unknowntablethisfile", "unknown table %q (this file holds [[character]])", t.name)
 		}
 		row, err := characterRowFrom(id, file, t, text, lang)
 		if err != nil {
@@ -156,8 +156,8 @@ func ParseCharacters(id, file string, data []byte, text func(key string) (string
 }
 
 func characterRowFrom(id, file string, t tomlTable, text func(string) (string, bool), lang string) (CharacterRow, error) {
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	r := CharacterRow{Mod: id, File: file, Line: t.line}
 	have := map[string]int{}
@@ -166,10 +166,10 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 		have[p.key] = p.line
 		str := func() (string, error) {
 			if p.val.kind != tomlString {
-				return "", bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+				return "", bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 			}
 			if strings.TrimSpace(p.val.str) == "" {
-				return "", bad(p.line, "%s is empty", p.key)
+				return "", bad(p.line, "nonempty", "%s is empty", p.key)
 			}
 			return p.val.str, nil
 		}
@@ -182,11 +182,11 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			switch {
 			case err != nil:
 			case installCharacterKey.MatchString(r.Key):
-				err = bad(p.line, "key %q is an install character's (npc.reg); a mod's character takes a key of its own", r.Key)
+				err = bad(p.line, "chr.keyisaninstall", "key %q is an install character's (npc.reg); a mod's character takes a key of its own", r.Key)
 			case r.Key == PartyMain || r.Key == PartyHero:
-				err = bad(p.line, "key %q is a word of a mission's party; a mod's character takes a key of its own", r.Key)
+				err = bad(p.line, "chr.keyisaword", "key %q is a word of a mission's party; a mod's character takes a key of its own", r.Key)
 			case !itemKeyPattern.MatchString(r.Key):
-				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
+				err = bad(p.line, "chr.keymustbeto", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
 			}
 		case "row":
 			r.RowLine = p.line
@@ -201,9 +201,9 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			r.FaceLine = p.line
 			switch {
 			case p.val.kind != tomlInt:
-				err = bad(p.line, "face must be an integer, not %s", p.val.kind)
+				err = bad(p.line, "chr.facemustbean", "face must be an integer, not %s", p.val.kind)
 			case p.val.num < 1 || p.val.num > MaxFace:
-				err = bad(p.line, "face is %d, outside 1..%d", p.val.num, MaxFace)
+				err = bad(p.line, "chr.faceisoutside", "face is %d, outside 1..%d", p.val.num, MaxFace)
 			default:
 				r.Face = int32(p.val.num)
 			}
@@ -220,9 +220,9 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			}
 			switch {
 			case p.val.kind != tomlInt:
-				err = bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+				err = bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 			case p.val.num < 1 || int64(p.val.num) > hi:
-				err = bad(p.line, "%s is %d, outside 1..%d", p.key, p.val.num, hi)
+				err = bad(p.line, "chr.isoutside", "%s is %d, outside 1..%d", p.key, p.val.num, hi)
 			case p.key == "gold":
 				r.Gold = int32(p.val.num)
 			default:
@@ -233,20 +233,20 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 				r.TemplateLine = p.line
 			}
 			if _, gerr := readGear(&r.RowGear, p.key, p.val); gerr != nil {
-				err = bad(p.line, "%v", gerr)
+				err = atRow(file, p.line, gerr)
 			}
 		case OffField:
 			r.OffLine = p.line
 			switch {
 			case p.val.kind != tomlBool:
-				err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+				err = bad(p.line, "bod.offmustbetrue", "off must be true or false, not %s", p.val.kind)
 			case !p.val.flag:
-				err = bad(p.line, "off = false switches nothing; leave the key out")
+				err = bad(p.line, "offfalse", "off = false switches nothing; leave the key out")
 			default:
 				r.Off = true
 			}
 		default:
-			err = bad(p.line, "unknown key %q in [[character]]", p.key)
+			err = bad(p.line, "chr.unknownkeyincharacter", "unknown key %q in [[character]]", p.key)
 		}
 		if err != nil {
 			return CharacterRow{}, err
@@ -256,38 +256,38 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 	_, hasKey := have["key"]
 	switch {
 	case hasTarget && hasKey:
-		return CharacterRow{}, bad(t.line, "[[character]] has both target and key; an edit names a target, a character a key")
+		return CharacterRow{}, bad(t.line, "chr.characterhasbothtarget", "[[character]] has both target and key; an edit names a target, a character a key")
 	case !hasTarget && !hasKey:
-		return CharacterRow{}, bad(t.line, "[[character]] has no target (an edit) or key (a character)")
+		return CharacterRow{}, bad(t.line, "chr.characterhasnotarget", "[[character]] has no target (an edit) or key (a character)")
 	case hasTarget:
 		for _, k := range []string{"row", OffField} {
 			if line, ok := have[k]; ok {
-				return CharacterRow{}, bad(line, "%s belongs to a character (key); an edit of %q takes name, kind, face, strip and the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold)", k, r.Target)
+				return CharacterRow{}, bad(line, "chr.belongstoacharacter", "%s belongs to a character (key); an edit of %q takes name, kind, face, strip and the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold)", k, r.Target)
 			}
 		}
 		if !r.Changes() {
-			return CharacterRow{}, bad(t.line, "[[character]] of %q changes nothing", r.Target)
+			return CharacterRow{}, bad(t.line, "chr.characterofchangesnothing", "[[character]] of %q changes nothing", r.Target)
 		}
 	default:
 		for _, k := range []string{"kind", "strip", "body", "reaction", "mind", "spirit", "weapon", "shield", "armour", "pack", "gold"} {
 			if line, ok := have[k]; ok {
-				return CharacterRow{}, bad(line, "%s edits a definition row (target); character %q takes row, name, face and off", k, r.Key)
+				return CharacterRow{}, bad(line, "chr.editsadefinitionrow", "%s edits a definition row (target); character %q takes row, name, face and off", k, r.Key)
 			}
 		}
 		if r.Off && len(t.pairs) != 2 {
-			return CharacterRow{}, bad(t.line, "[[character]] %q switches the character off and sets other keys", r.Key)
+			return CharacterRow{}, bad(t.line, "chr.characterswitchesthecharacter", "[[character]] %q switches the character off and sets other keys", r.Key)
 		}
 		if !r.Off && r.Row == "" && r.NameKey == "" && r.Face == 0 {
-			return CharacterRow{}, bad(t.line, "[[character]] %q sets nothing", r.Key)
+			return CharacterRow{}, bad(t.line, "chr.charactersetsnothing", "[[character]] %q sets nothing", r.Key)
 		}
 	}
 	if r.NameKey != "" {
 		name, ok := text(r.NameKey)
 		if !ok {
-			return CharacterRow{}, bad(nameLine, "text key %q is not in %s (nor in %s)", r.NameKey, StringsFile(lang), StringsFile(locale.Fallback))
+			return CharacterRow{}, bad(nameLine, "textabsent", "text key %q is not in %s (nor in %s)", r.NameKey, StringsFile(lang), StringsFile(locale.Fallback))
 		}
 		if n := utf8.RuneCountInString(name); n == 0 || n > maxCharacterNameRunes {
-			return CharacterRow{}, bad(nameLine, "the text of %q has %d characters; a character name has 1 to %d", r.NameKey, n, maxCharacterNameRunes)
+			return CharacterRow{}, bad(nameLine, "chr.thetextofhas", "the text of %q has %d characters; a character name has 1 to %d", r.NameKey, n, maxCharacterNameRunes)
 		}
 		r.Name, r.NameLine = name, nameLine
 	}
@@ -295,33 +295,33 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 }
 
 func stripGroups(file string, p tomlPair) ([]string, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	if p.val.kind != tomlArray {
-		return nil, bad("strip must be an array of groups, not %s", p.val.kind)
+		return nil, bad("chr.stripmustbean", "strip must be an array of groups, not %s", p.val.kind)
 	}
 	var out []string
 	seen := map[string]bool{}
 	for _, v := range p.val.list {
 		if v.kind != tomlString {
-			return nil, bad("strip holds %s; use group names as strings", v.kind)
+			return nil, bad("chr.stripholdsusegroup", "strip holds %s; use group names as strings", v.kind)
 		}
 		ok := false
 		for _, g := range StripGroups() {
 			ok = ok || g == v.str
 		}
 		if !ok {
-			return nil, bad("unknown strip group %q (groups: %s)", v.str, strings.Join(StripGroups(), ", "))
+			return nil, bad("chr.unknownstripgroupgroups", "unknown strip group %q (groups: %s)", v.str, strings.Join(StripGroups(), ", "))
 		}
 		if seen[v.str] {
-			return nil, bad("strip names %q twice", v.str)
+			return nil, bad("chr.stripnamestwice", "strip names %q twice", v.str)
 		}
 		seen[v.str] = true
 		out = append(out, v.str)
 	}
 	if len(out) == 0 {
-		return nil, bad("strip is empty")
+		return nil, bad("chr.stripisempty", "strip is empty")
 	}
 	return out, nil
 }
@@ -408,7 +408,7 @@ func MergeCharacters(d CharacterData, base []Character) ([]CharacterRow, []Chara
 	}
 	for _, r := range c.Records {
 		if r.NPC == 0 && r.Row == "" {
-			return nil, nil, nil, c.Named[r.Key].Errorf("character %q names no row; a character a mod adds is built from a definition row", r.Key)
+			return nil, nil, nil, refuseSource(c.Named[r.Key], "chr.norow", "character %q names no row; a character a mod adds is built from a definition row", r.Key)
 		}
 	}
 	return edits, c.Records, c.Overrides, nil

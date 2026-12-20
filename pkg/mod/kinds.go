@@ -544,7 +544,7 @@ func (k DataKind) ReadHeld(r DataReader, d *Data, rel string, src []byte) error 
 	case k.readHeld != nil:
 		return k.readHeld(rel, src, d)
 	}
-	return fmt.Errorf("the editor reads no %s file", k.Name)
+	return refuseWords("kind.noread", "the editor reads no %s file", k.Name)
 }
 
 // Write is the kind's file source with its records made those of d: a kept
@@ -553,7 +553,7 @@ func (k DataKind) ReadHeld(r DataReader, d *Data, rel string, src []byte) error 
 // is refused.
 func (k DataKind) Write(rel string, source []byte, d Data) ([]byte, error) {
 	if k.write == nil {
-		return nil, fmt.Errorf("the editor writes no %s file", k.Name)
+		return nil, refuseWords("kind.nowrite", "the editor writes no %s file", k.Name)
 	}
 	return k.write(rel, source, d)
 }
@@ -610,7 +610,7 @@ func checkKindNames(t Tree) error {
 	}
 	for _, d := range entries {
 		if namefold.ModTree(d.Name()) == packedNamesFile {
-			return fmt.Errorf("%s is reserved for the packed mod name table", d.Name())
+			return refuseWords("kind.reserved", "%s is reserved for the packed mod name table", d.Name())
 		}
 	}
 	for _, k := range dataKinds {
@@ -621,7 +621,7 @@ func checkKindNames(t Tree) error {
 			}
 		}
 		if len(held) > 1 {
-			return fmt.Errorf("the mod holds both %s and %s; keep one of them", held[0], held[1])
+			return refuseWords("kind.both", "the mod holds both %s and %s; keep one of them", held[0], held[1])
 		}
 	}
 	return nil

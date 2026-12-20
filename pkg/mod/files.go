@@ -129,16 +129,16 @@ func FoldAddress(a string) string {
 func ReadInstallFiles(id, dir, lang string) ([]InstallFile, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
-		return nil, Source{Mod: id, File: FilesDir}.Errorf("%v", err)
+		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.os", "%v", err)
 	}
 	st, err := t.Lstat(FilesDir)
 	switch {
 	case os.IsNotExist(err):
 		return nil, nil
 	case err != nil:
-		return nil, Source{Mod: id, File: FilesDir}.Errorf("%v", err)
+		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.os", "%v", err)
 	case !st.IsDir():
-		return nil, Source{Mod: id, File: FilesDir}.Errorf("is not a folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
+		return nil, refuseSource(Source{Mod: id, File: FilesDir}, "file.notfolder", "is not a folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
 	}
 	return readInstallFiles(id, t.FS(), InstallLanguages(), lang)
 }
@@ -155,29 +155,29 @@ func InstallLanguages() []string {
 // installFileAt is the file at rel in files/, held to the rules of one
 // file; the folder walk and the editor's drafts both ask it.
 func installFileAt(id, rel string, size int64, read func() ([]byte, error)) (InstallFile, error) {
-	bad := func(format string, args ...any) (InstallFile, error) {
-		return InstallFile{}, Source{Mod: id, File: rel}.Errorf(format, args...)
+	bad := func(why, format string, args ...any) (InstallFile, error) {
+		return InstallFile{}, refuseSource(Source{Mod: id, File: rel}, why, format, args...)
 	}
 	parts := strings.Split(strings.TrimPrefix(rel, FilesDir+"/"), "/")
 	switch {
 	case len(parts) == 1:
-		return bad("stands outside a language folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
+		return bad("file.outside", "stands outside a language folder; install files stand in %s/%s/ or %s/<language>/", FilesDir, CommonFiles, FilesDir)
 	case len(parts) == 2:
-		return bad("names no archive: a file stands at its install path, the archive's name and the path inside it")
+		return bad("file.noarchive", "names no archive: a file stands at its install path, the archive's name and the path inside it")
 	}
 	kind, ok := InstallFileKind(rel)
 	if !ok {
-		return bad("the game takes no install file of this kind; a mod carries .bmp pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
+		return bad("file.kind", "the game takes no install file of this kind; a mod carries .bmp pictures, .wav sounds, .txt texts and the map.reg, scenario.reg, globalmap.reg and npc.reg registries")
 	}
 	if size > MaxInstallFileBytes {
-		return bad("is larger than %d bytes", MaxInstallFileBytes)
+		return bad("file.large", "is larger than %d bytes", MaxInstallFileBytes)
 	}
 	b, err := read()
 	if err != nil {
-		return bad("%v", err)
+		return bad("file.os", "%v", err)
 	}
 	if kind == FileText && !utf8.Valid(b) {
-		return bad("is not UTF-8 text")
+		return bad("file.notutf8", "is not UTF-8 text")
 	}
 	return InstallFile{Mod: id, File: rel, Lang: namefold.Host(parts[0]), Address: strings.Join(parts[1:], "/"), Kind: kind, Bytes: b}, nil
 }
@@ -190,7 +190,7 @@ func DraftInstallFile(id, rel string, b []byte) (InstallFile, error) {
 		return InstallFile{}, err
 	}
 	if langs := InstallLanguages(); !slices.Contains(langs, f.Lang) {
-		return InstallFile{}, f.Errorf("%q is not a language folder: the folders are %s", f.Lang, strings.Join(langs, ", "))
+		return InstallFile{}, refuseSource(Source{Mod: f.Mod, File: f.File}, "file.lang", "%q is not a language folder: the folders are %s", f.Lang, strings.Join(langs, ", "))
 	}
 	return f, nil
 }
@@ -229,7 +229,7 @@ func OverlayInstallFiles(id, lang string, files []InstallFile, view DraftView) (
 		case at < 0:
 			out = append(out, f)
 		case out[at].Lang == f.Lang:
-			return nil, f.Errorf("names the install path of %s; one language folder holds one file per install path", out[at].File)
+			return nil, refuseSource(Source{Mod: f.Mod, File: f.File}, "file.addresstwice", "names the install path of %s; one language folder holds one file per install path", out[at].File)
 		case f.Lang != CommonFiles:
 			out[at] = f
 		}
@@ -256,20 +256,20 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 			}
 			return nil
 		}
-		bad := func(format string, args ...any) error {
-			return Source{Mod: id, File: rel}.Errorf(format, args...)
+		bad := func(why, format string, args ...any) error {
+			return refuseSource(Source{Mod: id, File: rel}, why, format, args...)
 		}
 		parts := strings.Split(strings.TrimPrefix(rel, FilesDir+"/"), "/")
 		if d.Type()&fs.ModeSymlink != 0 || !d.IsDir() && !d.Type().IsRegular() {
-			return bad("is not a regular file or folder")
+			return bad("file.notregular", "is not a regular file or folder")
 		}
 		if len(parts) == 1 && d.IsDir() {
 			low := namefold.Host(parts[0])
 			if !slices.Contains(langs, low) {
-				return bad("%q is not a language folder: the folders are %s", parts[0], strings.Join(langs, ", "))
+				return bad("file.lang", "%q is not a language folder: the folders are %s", parts[0], strings.Join(langs, ", "))
 			}
 			if first, dup := spelled[low]; dup {
-				return bad("is the language folder %q, which %s/%s also spells; a mod has one folder per language", low, FilesDir, first)
+				return bad("file.langtwice", "is the language folder %q, which %s/%s also spells; a mod has one folder per language", low, FilesDir, first)
 			}
 			spelled[low] = parts[0]
 			return nil
@@ -279,7 +279,7 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 		}
 		info, err := d.Info()
 		if err != nil {
-			return bad("%v", err)
+			return bad("file.os", "%v", err)
 		}
 		f, err := installFileAt(id, rel, info.Size(), func() ([]byte, error) { return fs.ReadFile(fsys, rel) })
 		if err != nil {
@@ -287,7 +287,7 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 		}
 		for _, other := range byLang[f.Lang] {
 			if FoldAddress(other.Address) == FoldAddress(f.Address) {
-				return bad("names the install path of %s; one language folder holds one file per install path", other.File)
+				return bad("file.addresstwice", "names the install path of %s; one language folder holds one file per install path", other.File)
 			}
 		}
 		byLang[f.Lang] = append(byLang[f.Lang], f)

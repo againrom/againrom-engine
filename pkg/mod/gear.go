@@ -89,7 +89,7 @@ func (g RowGear) fields(table string, str func(field, s string) string) ([]strin
 		}
 		q, err := writeStringList(l.items)
 		if err != nil {
-			return nil, fmt.Errorf("%s.%s: %w", table, l.key, err)
+			return nil, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s.%s: %w", table, l.key, err), err, table+"."+l.key)
 		}
 		out = append(out, l.key+" = "+q)
 	}

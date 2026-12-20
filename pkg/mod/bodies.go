@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"regexp"
 )
 
@@ -147,17 +146,17 @@ func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
 	if err != nil {
 		return nil, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return nil, bad(p.line, "%s is outside a [[weapon]] table", p.key)
+		return nil, bad(p.line, "bod.isoutsideaweapon", "%s is outside a [[weapon]] table", p.key)
 	}
 	var out []WeaponBody
 	for _, t := range tables[1:] {
 		if t.name != "weapon" || !t.array {
-			return nil, bad(t.line, "unknown table %q (this file holds [[weapon]])", t.name)
+			return nil, bad(t.line, "bod.unknowntablethisfile", "unknown table %q (this file holds [[weapon]])", t.name)
 		}
 		w := WeaponBody{Mod: id, File: file, Line: t.line}
 		for _, p := range t.pairs {
@@ -166,36 +165,36 @@ func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
 			case "weapon":
 				w.WeaponLine = p.line
 				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "weapon must be the name of a weapon table row, as a string")
+					err = bad(p.line, "bod.weaponmustbethe", "weapon must be the name of a weapon table row, as a string")
 				}
 				w.Weapon = p.val.str
 			case "row":
 				w.RowLine = p.line
 				if p.val.kind != tomlInt {
-					err = bad(p.line, "row must be an integer, not %s", p.val.kind)
+					err = bad(p.line, "bod.rowmustbean", "row must be an integer, not %s", p.val.kind)
 				} else if p.val.num < 1 || p.val.num > maxWeaponRow {
-					err = bad(p.line, "row is %d; a weapon row is 1 to %d", p.val.num, maxWeaponRow)
+					err = bad(p.line, "bod.rowisaweapon", "row is %d; a weapon row is 1 to %d", p.val.num, maxWeaponRow)
 				}
 				w.Row = int(p.val.num)
 			case "body":
 				w.BodyLine = p.line
 				if p.val.kind != tomlString {
-					err = bad(p.line, "body must be a string, not %s", p.val.kind)
+					err = bad(p.line, "bod.bodymustbea", "body must be a string, not %s", p.val.kind)
 				} else if w.Body = p.val.str; !bodyNamePattern.MatchString(w.Body) {
-					err = bad(p.line, "body %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", w.Body)
+					err = bad(p.line, "bod.bodyisnota", "body %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", w.Body)
 				}
 			default:
-				err = bad(p.line, "unknown key %q in [[weapon]]", p.key)
+				err = bad(p.line, "bod.unknownkeyinweapon", "unknown key %q in [[weapon]]", p.key)
 			}
 			if err != nil {
 				return nil, err
 			}
 		}
 		if w.Weapon == "" && w.Row == 0 {
-			return nil, bad(t.line, "[[weapon]] names no weapon: give weapon, row or both")
+			return nil, bad(t.line, "bod.weaponnamesnoweapon", "[[weapon]] names no weapon: give weapon, row or both")
 		}
 		if w.BodyLine == 0 {
-			return nil, bad(t.line, "[[weapon]] has no body")
+			return nil, bad(t.line, "bod.weaponhasnobody", "[[weapon]] has no body")
 		}
 		out = append(out, w)
 	}
@@ -211,18 +210,18 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 	if err != nil {
 		return nil, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return nil, bad(p.line, "%s is outside a [[body]] table", p.key)
+		return nil, bad(p.line, "bod.isoutsideabody", "%s is outside a [[body]] table", p.key)
 	}
 	var out []BodySheet
 	names := map[string]int{}
 	for _, t := range tables[1:] {
 		if t.name != "body" || !t.array {
-			return nil, bad(t.line, "unknown table %q (this file holds [[body]])", t.name)
+			return nil, bad(t.line, "bod.unknowntablethisfile2", "unknown table %q (this file holds [[body]])", t.name)
 		}
 		b := BodySheet{Mod: id, File: file, Line: t.line}
 		have := map[string]bool{}
@@ -230,12 +229,12 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			have[p.key] = true
 			ints := func(n int, what string) ([]int, error) {
 				if p.val.kind != tomlArray || len(p.val.list) != n {
-					return nil, bad(p.line, "%s must be an array of %d integers", p.key, n)
+					return nil, bad(p.line, "bod.mustbeanarray", "%s must be an array of %d integers", p.key, n)
 				}
 				out := make([]int, n)
 				for i, v := range p.val.list {
 					if v.kind != tomlInt || v.num < 0 || v.num > maxBodyFrameSide {
-						return nil, bad(p.line, "%s must hold %s of 0 to %d", p.key, what, maxBodyFrameSide)
+						return nil, bad(p.line, "bod.mustholdofto", "%s must hold %s of 0 to %d", p.key, what, maxBodyFrameSide)
 					}
 					out[i] = int(v.num)
 				}
@@ -246,14 +245,14 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			case "name":
 				b.NameLine = p.line
 				if p.val.kind != tomlString {
-					err = bad(p.line, "name must be a string, not %s", p.val.kind)
+					err = bad(p.line, "bod.namemustbea", "name must be a string, not %s", p.val.kind)
 				} else if b.Name = p.val.str; !bodyNamePattern.MatchString(b.Name) {
-					err = bad(p.line, "name %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", b.Name)
+					err = bad(p.line, "bod.nameisnota", "name %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", b.Name)
 				}
 			case "heroes", "heroes_l":
 				path := p.val.str
 				if p.val.kind != tomlString {
-					err = bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+					err = bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 				} else {
 					_, err = BodySheetPicture.Check(file, p.line, p.key, path)
 				}
@@ -268,7 +267,7 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 				if v, err = ints(2, "a width and a height"); err == nil {
 					b.Width, b.Height = v[0], v[1]
 					if b.Width < 1 || b.Height < 1 {
-						err = bad(p.line, "frame is %dx%d; each side is 1 to %d pixels", b.Width, b.Height, maxBodyFrameSide)
+						err = bad(p.line, "bod.frameisxeach", "frame is %dx%d; each side is 1 to %d pixels", b.Width, b.Height, maxBodyFrameSide)
 					}
 				}
 			case "origin":
@@ -280,7 +279,7 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			case "directions":
 				b.DirectionsLine = p.line
 				if p.val.kind != tomlInt || p.val.num != 8 && p.val.num != 5 {
-					err = bad(p.line, "directions must be 8, or 5 with directions 5 to 7 drawn mirrored")
+					err = bad(p.line, "bod.directionsmustbeor", "directions must be 8, or 5 with directions 5 to 7 drawn mirrored")
 				}
 				b.Directions = int(p.val.num)
 			case "move":
@@ -291,7 +290,7 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 				b.Idle, err = bodyAction(file, p, 0)
 			case "weapon-last":
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "weapon-last must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "bod.weaponlastmustbe", "weapon-last must be true or false, not %s", p.val.kind)
 				}
 				b.WeaponLast = p.val.flag
 			case "selection":
@@ -304,11 +303,11 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			case OffField:
 				b.OffLine = p.line
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "bod.offmustbetrue", "off must be true or false, not %s", p.val.kind)
 				}
 				b.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q in [[body]]", p.key)
+				err = bad(p.line, "bod.unknownkeyinbody", "unknown key %q in [[body]]", p.key)
 			}
 			if err != nil {
 				return nil, err
@@ -316,13 +315,13 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 		}
 		if b.Off {
 			if !have["name"] {
-				return nil, bad(t.line, "[[body]] has no name")
+				return nil, bad(t.line, "bod.bodyhasnoname", "[[body]] has no name")
 			}
 			if len(t.pairs) > 2 {
-				return nil, bad(t.line, "[[body]] %q switches the body off and sets other keys; off = true stands alone with name", b.Name)
+				return nil, bad(t.line, "bod.bodyswitchesthebody", "[[body]] %q switches the body off and sets other keys; off = true stands alone with name", b.Name)
 			}
 			if first, dup := names[b.Name]; dup {
-				return nil, bad(t.line, "body %q is already supplied at line %d", b.Name, first)
+				return nil, bad(t.line, "bod.bodyisalreadysupplied", "body %q is already supplied at line %d", b.Name, first)
 			}
 			names[b.Name] = t.line
 			out = append(out, b)
@@ -330,20 +329,20 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 		}
 		for _, need := range []string{"name", "heroes", "heroes_l", "frame", "origin", "directions", "move", "attack"} {
 			if !have[need] {
-				return nil, bad(t.line, "[[body]] has no %s", need)
+				return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", need)
 			}
 		}
 		if b.OriginX >= b.Width || b.OriginY >= b.Height {
-			return nil, bad(b.OriginLine, "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
+			return nil, bad(b.OriginLine, "bod.originisoutsidethe", "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
 		}
 		if b.HasSelection {
 			s := b.Selection
 			if s[0] > s[2] || s[1] > s[3] || s[2] > b.Width || s[3] > b.Height {
-				return nil, bad(b.SelectionLine, "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
+				return nil, bad(b.SelectionLine, "bod.selectionisnota", "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
 			}
 		}
 		if first, dup := names[b.Name]; dup {
-			return nil, bad(t.line, "body %q is already supplied at line %d", b.Name, first)
+			return nil, bad(t.line, "bod.bodyisalreadysupplied", "body %q is already supplied at line %d", b.Name, first)
 		}
 		names[b.Name] = t.line
 		out = append(out, b)
@@ -354,36 +353,36 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 // bodyAction reads one action: { frames = n, ticks = t } where ticks is one
 // count for every frame or an array of one count per frame.
 func bodyAction(file string, p tomlPair, minFrames int) (BodyAction, error) {
-	bad := func(format string, args ...any) error {
-		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(id, format string, args ...any) error {
+		return badAt(file, p.line, id, format, args...)
 	}
 	a := BodyAction{Line: p.line}
 	if p.val.kind != tomlInline {
-		return a, bad("%s must be an inline table { frames = n, ticks = t }", p.key)
+		return a, bad("bod.mustbeaninline", "%s must be an inline table { frames = n, ticks = t }", p.key)
 	}
 	var ticks *tomlValue
 	for i, q := range p.val.tbl {
 		switch q.key {
 		case "frames":
 			if q.val.kind != tomlInt || q.val.num < int64(minFrames) || q.val.num > maxBodyFrames {
-				return a, bad("%s.frames must be an integer of %d to %d", p.key, minFrames, maxBodyFrames)
+				return a, bad("bod.framesmustbean", "%s.frames must be an integer of %d to %d", p.key, minFrames, maxBodyFrames)
 			}
 			a.Frames = int(q.val.num)
 		case "ticks":
 			ticks = &p.val.tbl[i].val
 		default:
-			return a, bad("unknown key %q in %s", q.key, p.key)
+			return a, bad("bod.unknownkeyin", "unknown key %q in %s", q.key, p.key)
 		}
 	}
 	if a.Frames < minFrames {
-		return a, bad("%s has no frames", p.key)
+		return a, bad("bod.hasnoframes", "%s has no frames", p.key)
 	}
 	if ticks == nil {
-		return a, bad("%s has no ticks", p.key)
+		return a, bad("bod.hasnoticks", "%s has no ticks", p.key)
 	}
 	tick := func(v tomlValue) (int, error) {
 		if v.kind != tomlInt || v.num < 1 || v.num > maxBodyTicks {
-			return 0, bad("%s.ticks must hold integers of 1 to %d", p.key, maxBodyTicks)
+			return 0, bad("bod.ticksmustholdintegers", "%s.ticks must hold integers of 1 to %d", p.key, maxBodyTicks)
 		}
 		return int(v.num), nil
 	}
@@ -398,7 +397,7 @@ func bodyAction(file string, p tomlPair, minFrames int) (BodyAction, error) {
 		}
 	case tomlArray:
 		if len(ticks.list) != a.Frames {
-			return a, bad("%s.ticks holds %d counts for %d frames", p.key, len(ticks.list), a.Frames)
+			return a, bad("bod.ticksholdscountsfor", "%s.ticks holds %d counts for %d frames", p.key, len(ticks.list), a.Frames)
 		}
 		for _, v := range ticks.list {
 			n, err := tick(v)
@@ -408,7 +407,7 @@ func bodyAction(file string, p tomlPair, minFrames int) (BodyAction, error) {
 			a.Ticks = append(a.Ticks, n)
 		}
 	default:
-		return a, bad("%s.ticks must be an integer or an array of integers", p.key)
+		return a, bad("bod.ticksmustbean", "%s.ticks must be an integer or an array of integers", p.key)
 	}
 	return a, nil
 }

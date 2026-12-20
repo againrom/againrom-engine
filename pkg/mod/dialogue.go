@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"maps"
 	"path"
 	"regexp"
@@ -198,8 +197,7 @@ func (d Dialogue) Pages() ([]DialogueNode, error) {
 	for i := 0; i >= 0 && i < len(d.Nodes); {
 		n := d.Nodes[i]
 		if len(n.Replies) != 0 {
-			return nil, &ItemFileError{File: d.File, Line: n.Replies[0].Line,
-				Msg: fmt.Sprintf("node %d offers replies; a talk without choices shows its pages one after another", n.ID)}
+			return nil, badAt(d.File, n.Replies[0].Line, "dlg.pagechoices", "node %d offers replies; a talk without choices shows its pages one after another", n.ID)
 		}
 		seen[n.ID] = true
 		out = append(out, n)
@@ -218,33 +216,33 @@ func ParseDialogue(file string, data []byte) (Dialogue, error) {
 	if err != nil {
 		return Dialogue{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return Dialogue{}, bad(p.line, "%s is outside a [[node]] table", p.key)
+		return Dialogue{}, bad(p.line, "dlg.isoutsideanode", "%s is outside a [[node]] table", p.key)
 	}
 	d := Dialogue{File: file}
 	for _, t := range tables[1:] {
 		switch {
 		case !t.array || t.name != "node" && t.name != "reply":
-			return Dialogue{}, bad(t.line, "unknown table %q (this file holds [[node]] and [[reply]])", t.name)
+			return Dialogue{}, bad(t.line, "dlg.unknowntablethisfile", "unknown table %q (this file holds [[node]] and [[reply]])", t.name)
 		case t.name == "node":
 			if len(d.Nodes) >= MaxDialogueNodes {
-				return Dialogue{}, bad(t.line, "more than %d nodes", MaxDialogueNodes)
+				return Dialogue{}, bad(t.line, "dlg.morethannodes", "more than %d nodes", MaxDialogueNodes)
 			}
 			n, err := readDialogueNode(t, bad)
 			if err != nil {
 				return Dialogue{}, err
 			}
 			if slices.ContainsFunc(d.Nodes, func(o DialogueNode) bool { return o.ID == n.ID }) {
-				return Dialogue{}, bad(t.line, "node id %d is given twice", n.ID)
+				return Dialogue{}, bad(t.line, "dlg.nodeidisgiven", "node id %d is given twice", n.ID)
 			}
 			d.Nodes = append(d.Nodes, n)
 		default:
 			if len(d.Nodes) == 0 {
-				return Dialogue{}, bad(t.line, "[[reply]] comes before any [[node]]")
+				return Dialogue{}, bad(t.line, "dlg.replycomesbeforeany", "[[reply]] comes before any [[node]]")
 			}
 			r, err := readDialogueReply(t, bad)
 			if err != nil {
@@ -252,36 +250,36 @@ func ParseDialogue(file string, data []byte) (Dialogue, error) {
 			}
 			last := &d.Nodes[len(d.Nodes)-1]
 			if len(last.Replies) == MaxDialogueReplies {
-				return Dialogue{}, bad(t.line, "node %d holds more than %d replies", last.ID, MaxDialogueReplies)
+				return Dialogue{}, bad(t.line, "dlg.nodeholdsmorethan", "node %d holds more than %d replies", last.ID, MaxDialogueReplies)
 			}
 			last.Replies = append(last.Replies, r)
 		}
 	}
 	if len(d.Nodes) == 0 {
-		return Dialogue{}, bad(0, "no [[node]]")
+		return Dialogue{}, bad(0, "dlg.nonode", "no [[node]]")
 	}
 	for _, n := range d.Nodes {
 		if _, ok := d.Node(n.Next); n.Next != 0 && !ok {
-			return Dialogue{}, bad(n.Line, "next = %d names no node", n.Next)
+			return Dialogue{}, bad(n.Line, "dlg.nextnamesnonode", "next = %d names no node", n.Next)
 		}
 		for _, r := range n.Replies {
 			if _, ok := d.Node(r.Next); r.Next != 0 && !ok {
-				return Dialogue{}, bad(r.Line, "next = %d names no node", r.Next)
+				return Dialogue{}, bad(r.Line, "dlg.nextnamesnonode", "next = %d names no node", r.Next)
 			}
 		}
 	}
 	return d, nil
 }
 
-type dialogueBad func(line int, format string, args ...any) error
+type dialogueBad func(line int, id, format string, args ...any) error
 
 // dialogueInt reads an integer key within 0..max.
 func dialogueInt(p tomlPair, max int64, bad dialogueBad) (int, error) {
 	if p.val.kind != tomlInt {
-		return 0, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+		return 0, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 	}
 	if p.val.num < 0 || p.val.num > max {
-		return 0, bad(p.line, "%s is %d; use 0 to %d", p.key, p.val.num, max)
+		return 0, bad(p.line, "dlg.isuseto", "%s is %d; use 0 to %d", p.key, p.val.num, max)
 	}
 	return int(p.val.num), nil
 }
@@ -292,10 +290,10 @@ func dialogueText(p tomlPair, text *DialogueText, bad dialogueBad) (ok bool, err
 		return false, nil
 	}
 	if p.val.kind != tomlString {
-		return true, bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
+		return true, bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
 	}
 	if p.val.str == "" {
-		return true, bad(p.line, "%s is empty", p.key)
+		return true, bad(p.line, "nonempty", "%s is empty", p.key)
 	}
 	if *text == nil {
 		*text = DialogueText{}
@@ -343,27 +341,27 @@ func readDialogueNode(t tomlTable, bad dialogueBad) (DialogueNode, error) {
 		}
 		if p.key == "name" {
 			if p.val.kind != tomlString || p.val.str == "" {
-				return n, bad(p.line, "name must be a non-empty string")
+				return n, bad(p.line, "dlg.namemustbea", "name must be a non-empty string")
 			}
 			n.Name = p.val.str
 			continue
 		}
 		if p.key == "voice" {
 			if p.val.kind != tomlString || !ValidVoice(p.val.str) {
-				return n, bad(p.line, "voice must name a .wav sound of the mod's files by its install path, such as \"%ssay1.wav\"", VoiceFolder)
+				return n, bad(p.line, "dlg.voicemustnamea", "voice must name a .wav sound of the mod's files by its install path, such as \"%ssay1.wav\"", VoiceFolder)
 			}
 			n.Voice = p.val.str
 			continue
 		}
 		if p.key != "id" {
-			return n, bad(p.line, "unknown key %q in [[node]]", p.key)
+			return n, bad(p.line, "dlg.unknownkeyinnode", "unknown key %q in [[node]]", p.key)
 		}
 		id, err := dialogueInt(p, maxDialogueID, bad)
 		if err != nil {
 			return n, err
 		}
 		if id < 1 {
-			return n, bad(p.line, "id is 0; use 1 or more")
+			return n, bad(p.line, "dlg.idisuseor", "id is 0; use 1 or more")
 		}
 		n.ID, have = id, true
 	}
@@ -372,9 +370,9 @@ func readDialogueNode(t tomlTable, bad dialogueBad) (DialogueNode, error) {
 	}
 	switch {
 	case !have:
-		return n, bad(t.line, "[[node]] has no id")
+		return n, bad(t.line, "dlg.nodehasnoid", "[[node]] has no id")
 	case len(n.Text) == 0:
-		return n, bad(t.line, "node %d has no text (write one key per language, such as en = \"...\")", n.ID)
+		return n, bad(t.line, "dlg.nodehasnotext", "node %d has no text (write one key per language, such as en = \"...\")", n.ID)
 	}
 	return n, nil
 }
@@ -383,7 +381,7 @@ func readDialogueNode(t tomlTable, bad dialogueBad) (DialogueNode, error) {
 // languages already read in have.
 func readVariantText(p tomlPair, lang string, have DialogueText, out *DialogueText, bad dialogueBad) error {
 	if p.val.kind != tomlString || p.val.str == "" {
-		return bad(p.line, "%s must be a non-empty string", p.key)
+		return bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
 	}
 	*out = DialogueText{}
 	maps.Copy(*out, have)
@@ -398,7 +396,7 @@ func checkVariantFamily(v map[string]DialogueText, line int, bad dialogueBad) er
 			if slices.Contains(family, key) {
 				for other := range v {
 					if !slices.Contains(family, other) {
-						return bad(line, "variants %q and %q are of different kinds (use woman and man, mage and fighter, or the four of both)", key, other)
+						return bad(line, "dlg.variantsandareof", "variants %q and %q are of different kinds (use woman and man, mage and fighter, or the four of both)", key, other)
 					}
 				}
 				return nil
@@ -427,22 +425,22 @@ func readDialogueReply(t tomlTable, bad dialogueBad) (DialogueReply, error) {
 			hasMark = true
 		case "once":
 			if p.val.kind != tomlBool {
-				err = bad(p.line, "once must be true or false, not %s", p.val.kind)
+				err = bad(p.line, "dlg.oncemustbetrue", "once must be true or false, not %s", p.val.kind)
 			}
 			r.Once = p.val.flag
 		case "unavailable":
 			switch {
 			case p.val.kind != tomlString:
-				err = bad(p.line, "unavailable must be a string, not %s", p.val.kind)
+				err = bad(p.line, "dlg.unavailablemustbea", "unavailable must be a string, not %s", p.val.kind)
 			case p.val.str == "disabled":
 				r.Disabled = true
 			case p.val.str != "hidden":
-				err = bad(p.line, "unavailable is %q; use \"hidden\" or \"disabled\"", p.val.str)
+				err = bad(p.line, "dlg.unavailableisusehidden", "unavailable is %q; use \"hidden\" or \"disabled\"", p.val.str)
 			}
 		case "do":
 			r.Do, err = dialogueList(p, scriptprofile.Extended.Actions, bad, func(v tomlValue, line int) (int, error) {
 				if v.kind != tomlInt || v.num < 1 || v.num > maxDialogueID {
-					return 0, bad(line, "do holds action node ids, whole numbers from 1")
+					return 0, bad(line, "dlg.doholdsactionnode", "do holds action node ids, whole numbers from 1")
 				}
 				return int(v.num), nil
 			})
@@ -453,7 +451,7 @@ func readDialogueReply(t tomlTable, bad dialogueBad) (DialogueReply, error) {
 			})
 			r.When = pairs
 		default:
-			err = bad(p.line, "unknown key %q in [[reply]]", p.key)
+			err = bad(p.line, "dlg.unknownkeyinreply", "unknown key %q in [[reply]]", p.key)
 		}
 		if err != nil {
 			return r, err
@@ -461,21 +459,21 @@ func readDialogueReply(t tomlTable, bad dialogueBad) (DialogueReply, error) {
 	}
 	switch {
 	case len(r.Text) == 0:
-		return r, bad(t.line, "[[reply]] has no text (write one key per language, such as en = \"...\")")
+		return r, bad(t.line, "dlg.replyhasnotext", "[[reply]] has no text (write one key per language, such as en = \"...\")")
 	case r.Once && !hasMark:
-		return r, bad(t.line, "once = true needs mark = the script variable that records the choice")
+		return r, bad(t.line, "dlg.oncetrueneedsmark", "once = true needs mark = the script variable that records the choice")
 	case hasMark && !r.Once:
-		return r, bad(t.line, "mark is set but once is not true")
+		return r, bad(t.line, "dlg.markissetbut", "mark is set but once is not true")
 	}
 	return r, nil
 }
 
 func dialogueList[T any](p tomlPair, max int, bad dialogueBad, item func(tomlValue, int) (T, error)) ([]T, error) {
 	if p.val.kind != tomlArray {
-		return nil, bad(p.line, "%s must be an array, not %s", p.key, p.val.kind)
+		return nil, bad(p.line, "dlg.mustbeanarray", "%s must be an array, not %s", p.key, p.val.kind)
 	}
 	if len(p.val.list) > max {
-		return nil, bad(p.line, "%s holds more than %d entries", p.key, max)
+		return nil, bad(p.line, "dlg.holdsmorethanentries", "%s holds more than %d entries", p.key, max)
 	}
 	var out []T
 	for _, v := range p.val.list {
@@ -491,12 +489,12 @@ func dialogueList[T any](p tomlPair, max int, bad dialogueBad, item func(tomlVal
 func readDialogueCondition(v tomlValue, line int, bad dialogueBad) (DialogueCondition, error) {
 	var c DialogueCondition
 	if v.kind != tomlInline || len(v.tbl) == 0 {
-		return c, bad(line, "when holds { left = N, right = N, cmp = N } and { hero = \"...\" } tables")
+		return c, bad(line, "dlg.whenholdsleftn", "when holds { left = N, right = N, cmp = N } and { hero = \"...\" } tables")
 	}
 	if v.tbl[0].key == "hero" {
 		held, err := readCondition(v)
 		if err != nil {
-			return c, bad(line, "%v", err)
+			return c, bad(line, "dlg.when", "%v", err)
 		}
 		c.Hero = held.Hero
 		return c, nil
@@ -513,7 +511,7 @@ func readDialogueCondition(v tomlValue, line int, bad dialogueBad) (DialogueCond
 		case "cmp":
 			c.Cmp, err = dialogueInt(p, 5, bad)
 		default:
-			err = bad(line, "unknown key %q in a when table", p.key)
+			err = bad(line, "dlg.unknownkeyina", "unknown key %q in a when table", p.key)
 		}
 		if err != nil {
 			return c, err
@@ -521,7 +519,7 @@ func readDialogueCondition(v tomlValue, line int, bad dialogueBad) (DialogueCond
 		seen[p.key] = true
 	}
 	if !seen["left"] || !seen["right"] {
-		return c, bad(line, "a when table needs left and right condition node ids")
+		return c, bad(line, "dlg.awhentableneeds", "a when table needs left and right condition node ids")
 	}
 	return c, nil
 }

@@ -174,21 +174,21 @@ func Merge[K comparable, R any](kind string, base []R, key func(R) K, patches []
 		s, ok := slots[p.Key]
 		switch {
 		case !ok && p.Off:
-			return nil, p.Errorf("%s %v is switched off, but no layer holds it", kind, p.Key)
+			return nil, refuseSource(p.Source, "layer.off", "%s %v is switched off, but no layer holds it", kind, p.Key)
 		case !ok:
 			var zero R
 			s = &slot{rec: zero, added: p.Mod, owner: map[string]string{}}
 			slots[p.Key] = s
 			keys = append(keys, p.Key)
 		case s.added != "" && s.added != p.Mod && !order.After(p.Mod, s.added):
-			return nil, p.Errorf("%s %v is added by mod %q and named by mod %q, and neither loads after the other: add load-after to one of them",
+			return nil, refuseSource(p.Source, "layer.added", "%s %v is added by mod %q and named by mod %q, and neither loads after the other: add load-after to one of them",
 				kind, p.Key, s.added, p.Mod)
 		}
 		for _, f := range p.Fields {
 			prior := s.owner[f.Name]
 			if prior != "" && prior != p.Mod {
 				if !order.After(p.Mod, prior) {
-					return nil, p.Errorf("%s %v %s is set by mod %q and by mod %q, and neither loads after the other: add load-after to one of them",
+					return nil, refuseSource(p.Source, "layer.set", "%s %v %s is set by mod %q and by mod %q, and neither loads after the other: add load-after to one of them",
 						kind, p.Key, f.Name, prior, p.Mod)
 				}
 				l.Overrides = append(l.Overrides, Override{Kind: kind, Key: fmt.Sprint(p.Key), Field: f.Name, Earlier: prior,

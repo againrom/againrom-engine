@@ -140,19 +140,19 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 	if err != nil {
 		return CompanionData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return CompanionData{}, bad(p.line, "%s is outside a [[join]] table", p.key)
+		return CompanionData{}, bad(p.line, "join.isoutsideajoin", "%s is outside a [[join]] table", p.key)
 	}
 	var out CompanionData
 	keys := map[string]int{}
 	granted := map[[2]int]int{}
 	for _, t := range tables[1:] {
 		if t.name != "join" || !t.array {
-			return CompanionData{}, bad(t.line, "unknown table %q (this file holds [[join]])", t.name)
+			return CompanionData{}, bad(t.line, "join.unknowntablethisfile", "unknown table %q (this file holds [[join]])", t.name)
 		}
 		j := CompanionJoin{Mod: id, File: file, Line: t.line, Fields: []PatchField{}}
 		have := map[string]bool{}
@@ -163,10 +163,10 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 			}
 			number := func(dst *int) error {
 				if p.val.kind != tomlInt {
-					return bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+					return bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 				}
 				if p.val.num < 1 || p.val.num > maxJoinNumber {
-					return bad(p.line, "%s is %d; use 1 to %d", p.key, p.val.num, maxJoinNumber)
+					return bad(p.line, "join.isuseto", "%s is %d; use 1 to %d", p.key, p.val.num, maxJoinNumber)
 				}
 				*dst = int(p.val.num)
 				return nil
@@ -175,9 +175,9 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 			switch p.key {
 			case "key":
 				if p.val.kind != tomlString {
-					err = bad(p.line, "key must be a string, not %s", p.val.kind)
+					err = bad(p.line, "join.keymustbea", "key must be a string, not %s", p.val.kind)
 				} else if j.Key = p.val.str; !itemKeyPattern.MatchString(j.Key) {
-					err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", j.Key)
+					err = bad(p.line, "chr.keymustbeto", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", j.Key)
 				}
 			case "companion":
 				err = number(&j.Companion)
@@ -187,17 +187,17 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 				err = number(&j.Talk)
 			case "building":
 				if p.val.kind != tomlString {
-					err = bad(p.line, "building must be a string, not %s", p.val.kind)
+					err = bad(p.line, "join.buildingmustbea", "building must be a string, not %s", p.val.kind)
 				} else if j.Building = p.val.str; j.Building != BuildingTavern {
-					err = bad(p.line, "building is %q; only %q conversations can start a join", j.Building, BuildingTavern)
+					err = bad(p.line, "join.buildingisonlyconversations", "building is %q; only %q conversations can start a join", j.Building, BuildingTavern)
 				}
 			case OffField:
 				if p.val.kind != tomlBool {
-					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
+					err = bad(p.line, "bod.offmustbetrue", "off must be true or false, not %s", p.val.kind)
 				}
 				j.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q in [[join]]", p.key)
+				err = bad(p.line, "join.unknownkeyinjoin", "unknown key %q in [[join]]", p.key)
 			}
 			if err != nil {
 				return CompanionData{}, err
@@ -205,24 +205,24 @@ func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
 		}
 		for _, need := range []string{"companion", "chapter"} {
 			if !have[need] {
-				return CompanionData{}, bad(t.line, "[[join]] has no %s", need)
+				return CompanionData{}, bad(t.line, "join.joinhasno", "[[join]] has no %s", need)
 			}
 		}
 		switch {
 		case len(j.Fields) == 0:
-			return CompanionData{}, bad(t.line, "[[join]] for companion %d of chapter %d changes nothing", j.Companion, j.Chapter)
+			return CompanionData{}, bad(t.line, "join.joinforcompanionof", "[[join]] for companion %d of chapter %d changes nothing", j.Companion, j.Chapter)
 		case j.Off && len(j.Fields) > 1:
-			return CompanionData{}, bad(t.line, "[[join]] for companion %d of chapter %d switches the condition off and sets other keys; off = true stands alone", j.Companion, j.Chapter)
+			return CompanionData{}, bad(t.line, "join.joinforcompanionof2", "[[join]] for companion %d of chapter %d switches the condition off and sets other keys; off = true stands alone", j.Companion, j.Chapter)
 		}
 		if have["key"] {
 			if first, dup := keys[j.Key]; dup {
-				return CompanionData{}, bad(t.line, "join key %q is already used at line %d", j.Key, first)
+				return CompanionData{}, bad(t.line, "join.joinkeyisalready", "join key %q is already used at line %d", j.Key, first)
 			}
 			keys[j.Key] = t.line
 		}
 		pair := [2]int{j.Chapter, j.Companion}
 		if first, dup := granted[pair]; dup {
-			return CompanionData{}, bad(t.line, "companion %d of chapter %d already has a join condition at line %d", j.Companion, j.Chapter, first)
+			return CompanionData{}, bad(t.line, "join.companionofchapteralready", "companion %d of chapter %d already has a join condition at line %d", j.Companion, j.Chapter, first)
 		}
 		granted[pair] = t.line
 		out.Joins = append(out.Joins, j)
@@ -243,7 +243,7 @@ func MergeCompanions(d CompanionData) (CompanionData, []Override, error) {
 	for _, j := range d.Joins {
 		k := j.RecordKey()
 		if need := j.Missing(); !held[k] && !j.Off && need != "" {
-			return CompanionData{}, nil, Source{Mod: j.Mod, File: j.File, Line: j.Line}.Errorf("[[join]] has no %s", need)
+			return CompanionData{}, nil, refuseSource(Source{Mod: j.Mod, File: j.File, Line: j.Line}, "join.joinhasno", "[[join]] has no %s", need)
 		}
 		held[k] = true
 		patches = append(patches, Patch[CompanionKey, CompanionJoin]{Source: Source{Mod: j.Mod, File: j.File, Line: j.Line},

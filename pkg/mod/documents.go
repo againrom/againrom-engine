@@ -188,12 +188,12 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 	if err != nil {
 		return DocumentData{}, fileError(file, err)
 	}
-	bad := func(line int, format string, args ...any) error {
-		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	bad := func(line int, id, format string, args ...any) error {
+		return badAt(file, line, id, format, args...)
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return DocumentData{}, bad(p.line, "%s is outside a [[register]] or [[entry]] table", p.key)
+		return DocumentData{}, bad(p.line, "doc.isoutsidearegister", "%s is outside a [[register]] or [[entry]] table", p.key)
 	}
 	shown := func(line int, key string) (string, error) {
 		if text == nil {
@@ -201,13 +201,13 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		}
 		s, ok := text(key)
 		if !ok {
-			return "", bad(line, "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
+			return "", bad(line, "textabsent", "text key %q is not in %s (nor in %s)", key, StringsFile(lang), StringsFile(locale.Fallback))
 		}
 		return s, nil
 	}
 	picture := func(line int, value string) ([]byte, error) {
 		if _, err := DocumentPicture.Path(value); err != nil {
-			return nil, bad(line, "%v", err)
+			return nil, atRow(file, line, err)
 		}
 		held := pending
 		if dir == "" {
@@ -226,7 +226,7 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 	at := map[int32]int{}
 	for _, t := range tables[1:] {
 		if !t.array || t.name != "register" && t.name != "entry" {
-			return DocumentData{}, bad(t.line, "unknown table %q (this file holds [[register]] and [[entry]])", t.name)
+			return DocumentData{}, bad(t.line, "doc.unknowntablethisfile", "unknown table %q (this file holds [[register]] and [[entry]])", t.name)
 		}
 		ints := map[string]int64{}
 		strs := map[string]string{}
@@ -236,34 +236,34 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 			switch p.key {
 			case "id", "register":
 				if p.val.kind != tomlInt {
-					return DocumentData{}, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+					return DocumentData{}, bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
 				}
 				ints[p.key] = p.val.num
 			case "name", "icon", "text", "picture":
 				if p.val.kind != tomlString || p.val.str == "" {
-					return DocumentData{}, bad(p.line, "%s must be a non-empty string", p.key)
+					return DocumentData{}, bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
 				}
 				strs[p.key] = p.val.str
 			default:
-				return DocumentData{}, bad(p.line, "unknown key %q (keys: id, name, icon in [[register]]; register, id, text, picture in [[entry]])", p.key)
+				return DocumentData{}, bad(p.line, "doc.unknownkeykeysid", "unknown key %q (keys: id, name, icon in [[register]]; register, id, text, picture in [[entry]])", p.key)
 			}
 		}
 		if t.name == "register" {
 			for _, k := range []string{"register", "text", "picture"} {
 				if _, ok := lines[k]; ok {
-					return DocumentData{}, bad(lines[k], "%s is a key of [[entry]], not of [[register]]", k)
+					return DocumentData{}, bad(lines[k], "doc.isakeyof", "%s is a key of [[entry]], not of [[register]]", k)
 				}
 			}
 			n, ok := ints["id"]
 			if !ok || n < 1 || n > MaxDocumentRegisters {
-				return DocumentData{}, bad(t.line, "[[register]] takes an id from 1 to %d", MaxDocumentRegisters)
+				return DocumentData{}, bad(t.line, "doc.registertakesanid", "[[register]] takes an id from 1 to %d", MaxDocumentRegisters)
 			}
 			if _, twice := at[int32(n)]; twice {
-				return DocumentData{}, bad(t.line, "register %d stands twice in this file", n)
+				return DocumentData{}, bad(t.line, "doc.registerstandstwicein", "register %d stands twice in this file", n)
 			}
 			key, ok := strs["name"]
 			if !ok {
-				return DocumentData{}, bad(t.line, "[[register]] has no name")
+				return DocumentData{}, bad(t.line, "doc.registerhasnoname", "[[register]] has no name")
 			}
 			reg := DocumentRegister{Mod: id, File: file, Dir: dir, Line: t.line, ID: int32(n), NameKey: key, Icon: strs["icon"]}
 			if reg.Name, err = shown(lines["name"], key); err != nil {
@@ -280,26 +280,26 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 		}
 		for _, k := range []string{"name", "icon"} {
 			if _, ok := lines[k]; ok {
-				return DocumentData{}, bad(lines[k], "%s is a key of [[register]], not of [[entry]]", k)
+				return DocumentData{}, bad(lines[k], "doc.isakeyof2", "%s is a key of [[register]], not of [[entry]]", k)
 			}
 		}
 		owner, ok := ints["register"]
 		i, declared := at[int32(owner)]
 		if !ok || !declared {
-			return DocumentData{}, bad(t.line, "[[entry]] names no register declared above it")
+			return DocumentData{}, bad(t.line, "doc.entrynamesnoregister", "[[entry]] names no register declared above it")
 		}
 		reg := &out.Registers[i]
 		n, ok := ints["id"]
 		if !ok || n < 1 || n > MaxDocumentEntries {
-			return DocumentData{}, bad(t.line, "[[entry]] takes an id from 1 to %d", MaxDocumentEntries)
+			return DocumentData{}, bad(t.line, "doc.entrytakesanid", "[[entry]] takes an id from 1 to %d", MaxDocumentEntries)
 		}
 		if _, twice := reg.Entry(int32(n)); twice {
-			return DocumentData{}, bad(t.line, "entry %d of register %d stands twice in this file", n, owner)
+			return DocumentData{}, bad(t.line, "doc.entryofregisterstands", "entry %d of register %d stands twice in this file", n, owner)
 		}
 		textKey, hasText := strs["text"]
 		pic, hasPicture := strs["picture"]
 		if hasText == hasPicture {
-			return DocumentData{}, bad(t.line, "[[entry]] holds one of text and picture")
+			return DocumentData{}, bad(t.line, "doc.entryholdsoneof", "[[entry]] holds one of text and picture")
 		}
 		e := DocumentEntry{Line: t.line, ID: int32(n), TextKey: textKey, Picture: pic}
 		if hasText {

@@ -3,6 +3,7 @@ package mod
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // The mission, town and item files refuse a modder's mistake through the one
@@ -78,4 +79,11 @@ func inFile(name string, err error) error {
 		return log
 	}
 	return Refuse("editor.mod.why.infile", log, name, r)
+}
+
+// badIn is the refusal of a row at file:line whose message ends in a cause
+// the row's reader met; the figures come first and the cause follows them.
+func badIn(file string, line int, id string, cause error, format string, args ...any) error {
+	log := fmt.Errorf(format, append(slices.Clone(args), cause)...)
+	return atRow(file, line, refuseIn("editor.mod.wrap."+id, log, cause, wordFigures(args)...))
 }
