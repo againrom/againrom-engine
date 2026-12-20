@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Map editor: Save As onto the map own file writes over it, as Save does.
 - [BASE] Map editor: on the Items page the material matrix stays under the Base row in the left column; the sack picker shows a mod material row own picture.
 - [ROM1] A mod mission with no place on the world map can be played: it stands beside the chapter town instead of being disabled.
 - [ROM1] A companion party's road to its next mission now starts at the last mission with a point it won anywhere in the campaign, also after a town, the highest mission number first; before, the road was lost after a town and only the destination cross showed.

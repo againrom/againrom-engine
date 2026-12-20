@@ -139,11 +139,14 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	}
 	must("key", map[string]string{"name": "escape"})
 	must("map", map[string]int{"x": 13, "y": 14})
-	if result := tool("save_as", map[string]string{"path": source}); !result.IsError {
-		t.Fatal("Save As overwrote the source")
+	if result := tool("save_as", map[string]string{"path": source}); result.IsError {
+		t.Fatalf("Save As over the map's own file: %+v", result)
 	}
-	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, original) {
-		t.Fatal("refused save changed original", err)
+	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, changed) {
+		t.Fatal("Save As over the map's own file did not write it", err)
+	}
+	if e.Dirty() {
+		t.Fatal("Save As over the map's own file did not checkpoint history")
 	}
 	must("key", map[string]string{"name": "escape"})
 	target := filepath.Join(t.TempDir(), "copy.alm")

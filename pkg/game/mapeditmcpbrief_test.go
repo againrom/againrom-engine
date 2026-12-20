@@ -2,6 +2,7 @@ package game
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -245,8 +246,14 @@ func TestMapEditorMCPSaveAsAnswers(t *testing.T) {
 	if _, err := os.Stat(target); err != nil || got["saved"] != target {
 		t.Fatalf("save_as beside the source: %v %v", err, got)
 	}
-	if r := tool("save_as", map[string]any{"path": target}); !r.IsError || !strings.Contains(r.Content[0].Text, "Save writes over") {
-		t.Fatalf("save_as onto the map's own file: %+v", r)
+	must("paint", map[string]any{"plane": "height", "value": 7, "radius": 1, "cells": [][]int{{10, 10}}})
+	before, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = commandReport(t, must("save_as", map[string]any{"path": target}))
+	if b, err := os.ReadFile(target); err != nil || got["saved"] != target || bytes.Equal(b, before) || !bytes.Equal(b, mustSaveBytes(t, e.Document().Edits.(*mapInspectionEdits))) {
+		t.Fatalf("save_as onto the map's own file: %v %v", err, got)
 	}
 	missing := filepath.Join(t.TempDir(), "missing", "c.alm")
 	r := tool("save_as", map[string]any{"path": missing})

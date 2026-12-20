@@ -1271,7 +1271,24 @@ func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
 			path = filepath.Join(maps, path)
 		}
 	}
+	if own, ok := s.OwnFile(); ok && sameSaveFile(path, own) {
+		return s.SaveInPlace()
+	}
 	return s.save(path, false)
+}
+
+// sameSaveFile reports whether path names own, by name or by the file both
+// paths name when both exist.
+func sameSaveFile(path, own string) bool {
+	if sameSaveName(path, own) {
+		return true
+	}
+	a, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(own)
+	return err == nil && os.SameFile(a, b)
 }
 
 // OwnFile is the host file Save writes over: the map's own file when it is an
@@ -1442,8 +1459,8 @@ func mapOutputDirectory(abs string) (string, error) {
 	return parent, nil
 }
 
-// editedMapTarget validates an edited map's path against its fences and its
-// source and returns the resolved folder and file it is written to.
+// editedMapTarget validates an edited map's path against its fences and
+// returns the resolved folder and file it is written to.
 func editedMapTarget(root, source, path string, overwrite bool, grants ...*runtimeProfileAccess) (parent, target string, err error) {
 	if strings.TrimSpace(path) == "" || !isMapExt(filepath.Ext(path), namefold.HostEqual) {
 		return "", "", wordErr("editor.err.saveas.path")
@@ -1465,27 +1482,6 @@ func editedMapTarget(root, source, path string, overwrite bool, grants ...*runti
 	target = filepath.Join(parent, base)
 	if err := fenceEditorWrite(root, parent, "Save As", grants...); err != nil {
 		return "", "", err
-	}
-	input := source
-	switch src := ui.ParseMapSource(source); src.Kind {
-	case ui.SourceScenario, ui.SourceNew:
-		input = "" // archive address or a map built from nothing, never a writable host path
-	case ui.SourceLoose:
-		input = looseHostPath(root, src.Path)
-	}
-	if input != "" && !overwrite {
-		resolvedInput, err := resolvePathForSaveSafety(input)
-		if err != nil {
-			return "", "", err
-		}
-		if sameSaveName(target, resolvedInput) {
-			return "", "", wordErr("editor.err.saveas.source", target)
-		}
-		if a, err := os.Stat(input); err == nil {
-			if b, err := os.Stat(target); err == nil && os.SameFile(a, b) {
-				return "", "", wordErr("editor.err.saveas.alias")
-			}
-		}
 	}
 	return parent, target, nil
 }

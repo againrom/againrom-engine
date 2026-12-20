@@ -1560,8 +1560,6 @@
 "editor.err.installdir" = "The read-only install folder %s cannot be resolved."
 "editor.err.saveas.path" = "Save As needs an explicit new .alm or .almx path."
 "editor.err.saveas.name" = "Save As needs an ordinary new filename, not a device or alternate stream."
-"editor.err.saveas.source" = "Save As cannot replace the source map %s; Save writes over the map's own file."
-"editor.err.saveas.alias" = "Save As cannot replace a source alias."
 "editor.err.nounitid" = "No unit on the map has unit id %d."
 "editor.err.manyunitid" = "Unit id %d resolves to %d map units."
 "editor.err.nostructid" = "No structure on the map has structure id %d."

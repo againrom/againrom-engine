@@ -167,9 +167,15 @@ func TestMapEditor1118LosslessMoveUndoSaveAsFreshOpen(t *testing.T) {
 		t.Fatal("native close discarded dirty work")
 	}
 	_ = e.Key("escape")
-	// Save As onto the map's own file stays refused and changes nothing.
-	if _, err := e.Document().Edits.SaveAs(source); err == nil || !e.Dirty() || !e.Document().Edits.CanUndo() {
-		t.Fatal("failed overwrite changed checkpoint/history")
+	// Save As onto the map's own file overwrites it as Save does.
+	if saved, err := e.Document().Edits.SaveAs(source); err != nil || saved != source || e.Dirty() {
+		t.Fatalf("Save As over the map's own file: %q %v", saved, err)
+	}
+	if !e.Document().Edits.CanUndo() {
+		t.Fatal("Save As over the map's own file discarded history")
+	}
+	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, changed) {
+		t.Fatalf("Save As over the map's own file wrote wrong bytes: %v", err)
 	}
 	// Save writes the map's own file in place.
 	target := source

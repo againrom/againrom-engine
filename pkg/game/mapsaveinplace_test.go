@@ -60,9 +60,16 @@ func TestSaveInPlaceIsRefusedWhereThereIsNoOwnFile(t *testing.T) {
 	if p, ok := s.OwnFile(); !ok || p != target {
 		t.Fatalf("after Save As: %q %v", p, ok)
 	}
-	// Save As onto the existing file is still refused.
-	if _, err := s.SaveAs(target); err == nil {
-		t.Fatal("Save As replaced an existing file")
+	// Save As onto the map's own file overwrites it as Save does.
+	if err := s.model.SetUnitField(0, "hp", 100); err != nil {
+		t.Fatal(err)
+	}
+	want := mustSaveBytes(t, s)
+	if got, err := s.SaveAs(target); err != nil || got != target || s.Dirty() {
+		t.Fatalf("Save As over the own file: %q %v, dirty %v", got, err, s.Dirty())
+	}
+	if b, err := os.ReadFile(target); err != nil || string(b) != string(want) {
+		t.Fatalf("Save As over the own file wrote %d bytes, %v", len(b), err)
 	}
 }
 
