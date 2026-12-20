@@ -2029,8 +2029,9 @@ func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, 
 
 // bookSpellAdmissionRange is the unit form of the book admission, asked
 // through castAdmission, with the sight and range tests optionally skipped,
-// for the caller that asks whether a walk would admit it.
-func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32, allowInsufficient bool, gate castGate, skipRange bool) string {
+// for the caller that asks whether a walk would admit it, and the sight test
+// alone skipped when askSight is false.
+func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
 	caster := w.entities[ci]
 	if !caster.Alive() {
 		return "caster not alive"
@@ -2073,7 +2074,7 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 	inReach := w.withinCastReach(&caster, &target, spellRangeOf(w.rules, rule, power, rangeCast), reachOrder)
 	// A target the computer mage's Group sees is refused for range alone, so
 	// out of range the mage walks into range with the cast armed (AI-760).
-	if !skipRange && castSightBodies[w.game.castSight].unseen(w, ci, vi) {
+	if !skipRange && askSight && castSightBodies[w.game.castSight].unseen(w, ci, vi) {
 		return refusalTargetNotVisible
 	}
 	if !skipRange && !inReach {
@@ -2246,7 +2247,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			i++
 			continue
 		case bookApproach:
-			refusal := w.retainedBookRefusal(ci, *c)
+			refusal := w.approachRefusal(ci, *c)
 			held := w.approachHeld(ci, *c)
 			switch {
 			case w.approachTargetGone(*c):
@@ -2412,6 +2413,17 @@ func (w *World) releaseBookRefusal(ci int, c bookCast) string {
 
 func (w *World) retainedBookRefusal(ci int, c bookCast) string {
 	return w.castRefusal(retainedRequest(ci, c), false)
+}
+
+// approachRefusal is the admission an armed approach asks on each step. A
+// walking caster, a player's book order, asks the spell's range and no sight,
+// so it stops where the range first covers the target: the original's gate
+// tests facing and edge distance against the order's spell range and its
+// admission tests no sight (MAGIC-340, MAGIC-348, MAGIC-REACH-178).
+func (w *World) approachRefusal(ci int, c bookCast) string {
+	r := retainedRequest(ci, c)
+	r.sightUnasked = !w.castApproachPursues(w.entities[ci])
+	return w.castRefusal(r, false)
 }
 
 // markSpellEffect puts the spell effect mark on one entity: the full life,

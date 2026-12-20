@@ -140,6 +140,9 @@ type castRequest struct {
 	spell  uint32
 	aim    castAim
 	paid   bool
+	// sightUnasked keeps the range test and drops the sight test: a
+	// player's book order walking into reach (approachRefusal).
+	sightUnasked bool
 }
 
 func (r castRequest) row() castBusyRow { return castBusyRows[r.issuer] }
@@ -210,21 +213,21 @@ func (w *World) castRecoveryRefuses(r castRequest) bool {
 // rule, with or without the range and sight tests.
 func (w *World) castRefusal(r castRequest, skipRange bool) string {
 	row := r.row()
-	return w.castAdmission(r.caster, r.spell, r.aim, row.manaWaits || r.paid, row.gate, skipRange)
+	return w.castAdmission(r.caster, r.spell, r.aim, row.manaWaits || r.paid, row.gate, skipRange, !r.sightUnasked)
 }
 
 // castBeginRefusal is what a wind-up's start asks of every issuer: the fresh
 // guard, whatever the request asked, because by then the issuer has ended
 // what its request replaces. A retained order's cost may wait.
 func (w *World) castBeginRefusal(ci int, spell uint32, aim castAim, retained bool) string {
-	return w.castAdmission(ci, spell, aim, retained, gateFresh, false)
+	return w.castAdmission(ci, spell, aim, retained, gateFresh, false, true)
 }
 
-func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficient bool, gate castGate, skipRange bool) string {
+func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
 	if aim.atCell {
 		return w.bookSpellCellAdmissionRange(ci, aim.x, aim.y, spell, allowInsufficient, gate, skipRange)
 	}
-	return w.bookSpellAdmissionRange(ci, aim.target, spell, allowInsufficient, gate, skipRange)
+	return w.bookSpellAdmissionRange(ci, aim.target, spell, allowInsufficient, gate, skipRange, askSight)
 }
 
 // castActionBusy is the action guard gate names, asked by admission.

@@ -275,7 +275,9 @@ func TestAHighMindMageHandsThreeInTenEngagesBack(t *testing.T) {
 	}
 }
 
-func TestACastAtAUnitOnlyAnotherMemberSeesWalksUntilTheCasterSees(t *testing.T) {
+// A caster seeing 3 cells walks to the arrow's range of 7 and casts there,
+// unseen: the approach stops at the range alone (MAGIC-340, MAGIC-REACH-178).
+func TestACastAtAUnitOnlyAnotherMemberSeesStopsAtTheSpellsRange(t *testing.T) {
 	for _, scout := range []bool{true, false} {
 		var more []Entity
 		if scout {
@@ -298,6 +300,9 @@ func TestACastAtAUnitOnlyAnotherMemberSeesWalksUntilTheCasterSees(t *testing.T) 
 		ev, ok := runCast(w, 300)
 		if !ok || ev.Target != 2 || spAt(t, w, 2).HP >= 500 {
 			t.Fatalf("the cast at a unit only the scout saw never landed: %+v", ev)
+		}
+		if c, e := spAt(t, w, 1), spAt(t, w, 2); edgeDistance(&c, &e) != 7 {
+			t.Fatalf("the caster cast from (%d,%d), %d cells off; want the arrow's range 7", c.X, c.Y, edgeDistance(&c, &e))
 		}
 	}
 }
