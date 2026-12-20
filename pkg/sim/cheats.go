@@ -76,11 +76,30 @@ func (w *World) CheatKillPlayer(owner uint32) int {
 	killed := 0
 	for i := range w.entities {
 		if w.entities[i].Owner == owner {
-			w.setUnitProperty(i, propertyHealth, -50)
+			w.cheatKillIndex(i)
 			killed++
 		}
 	}
 	return killed
+}
+
+// entityCheatKilledBit is Entity.CheatKilled in the entity record's
+// always-hits byte (+82), whose bit 0 is AlwaysHits and bit 1 is Undying. A
+// world with no cheat-killed unit encodes exactly as before.
+const entityCheatKilledBit byte = 0x04
+
+// HealthOnly reports whether e is the cheat kill's HP-only intermediate
+// state: its health word is stored and no fall has run yet.
+func (e Entity) HealthOnly() bool {
+	return e.CheatKilled && !e.Alive() && e.Decay == DecayNone
+}
+
+// cheatKillIndex is the cheat kill's one store-only builder: it stores the
+// health word -50 without the immediate fallen, action and defence
+// transition, and marks the unit for the actor pass (DIV-2077).
+func (w *World) cheatKillIndex(i int) {
+	w.storeUnitHealthWord(i, -50)
+	w.entities[i].CheatKilled = true
 }
 
 // cheatPickupEach refuses before any transfer when the hero is absent or the
@@ -186,7 +205,7 @@ func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemIns
 		return true
 	}
 	for i, e := range w.entities {
-		if !e.Alive() && !originalDyingEntity(e) {
+		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
 			continue
 		}
 		for _, stack := range w.carried[i] {

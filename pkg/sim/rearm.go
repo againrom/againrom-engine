@@ -183,7 +183,9 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	if !w.SetCombat(id, combat) {
 		return false
 	}
-	w.clearFelled(i)
+	if !w.entities[i].HealthOnly() {
+		w.clearFelled(i)
+	}
 	RefreshBook(w.rules, e, w.spells)
 	w.refreshSavedBookRoots(i)
 	return true

@@ -43,7 +43,7 @@ func (w *World) ImportOriginalActorStock(batch []OriginalActorStock) error {
 				return fmt.Errorf("sim: absent original container carries items")
 			}
 		}
-		if !e.Alive() && !originalDyingEntity(*e) {
+		if !e.Alive() && !originalDyingEntity(*e) && !e.HealthOnly() {
 			return fmt.Errorf("sim: original holdings actor %d is not living or dying", stock.ID)
 		}
 		for _, stack := range stock.Carried {

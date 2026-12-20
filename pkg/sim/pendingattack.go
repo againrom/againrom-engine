@@ -47,7 +47,7 @@ func (w *World) pendingAttackFault() error {
 			}
 			continue
 		}
-		if e.PendingAttackTargetKind > AttackTargetStructure || !e.Alive() && !e.Dying() || e.HasTarget || e.TargetX != 0 || e.TargetY != 0 || e.Stall != 0 || len(w.routes[i]) != 0 || w.usingStructure(e.ID) {
+		if e.PendingAttackTargetKind > AttackTargetStructure || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasTarget || e.TargetX != 0 || e.TargetY != 0 || e.Stall != 0 || len(w.routes[i]) != 0 || w.usingStructure(e.ID) {
 			return fmt.Errorf("sim: pending attack conflicts with actor or movement state")
 		}
 		if e.HasAttackTarget && e.AttackTarget == e.PendingAttackTarget && e.AttackTargetKind == e.PendingAttackTargetKind {

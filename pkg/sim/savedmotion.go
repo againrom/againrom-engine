@@ -233,7 +233,7 @@ func mintedContinuationFault(m SavedActorMotion, e Entity, route []cell) error {
 	if m.Position.Cell != m.Position.PackedCell {
 		return fmt.Errorf("minted continuation Position cell representations disagree")
 	}
-	if !e.Alive() || e.OffMap {
+	if (!e.Alive() && !e.HealthOnly()) || e.OffMap {
 		return fmt.Errorf("minted continuation names a dead or off-map actor")
 	}
 	if !e.HasTarget || len(route) == 0 {
@@ -246,7 +246,7 @@ func mintedContinuationFault(m SavedActorMotion, e Entity, route []cell) error {
 }
 
 func (w *World) motionAdmissionIssue(m SavedActorMotion, e Entity) string {
-	if !e.Alive() || e.OffMap {
+	if (!e.Alive() && !e.HealthOnly()) || e.OffMap {
 		return "original motion is not an on-map living crossing"
 	}
 	if m.Position.Cell != m.Position.PackedCell {
@@ -353,13 +353,13 @@ func (w *World) savedMotionFault() error {
 		if _, inside := w.cellIndex(w.entities[at].X, w.entities[at].Y); !inside && (m.Active || m.Issue == "") {
 			return fmt.Errorf("out-of-map saved motion lacks its inactive issue")
 		}
-		if m.Issue == "" && (!w.entities[at].Alive() || w.entities[at].OffMap || m.Position.Cell != m.Position.PackedCell || !m.Active && (m.Position.FineX != 128 || m.Position.FineY != 128 || binary.LittleEndian.Uint16(m.Mover[0xaa:]) != 0 || binary.LittleEndian.Uint16(m.Mover[0xac:]) != 0 || pendingSavedMotionTurn(m) && MoverHeadOf(m.Mover[:]).Rate == 0)) {
+		if m.Issue == "" && ((!w.entities[at].Alive() && !w.entities[at].HealthOnly()) || w.entities[at].OffMap || m.Position.Cell != m.Position.PackedCell || !m.Active && (m.Position.FineX != 128 || m.Position.FineY != 128 || binary.LittleEndian.Uint16(m.Mover[0xaa:]) != 0 || binary.LittleEndian.Uint16(m.Mover[0xac:]) != 0 || pendingSavedMotionTurn(m) && MoverHeadOf(m.Mover[:]).Rate == 0)) {
 			return fmt.Errorf("unsupported saved motion lacks its explicit issue")
 		}
 		if m.Active && w.entities[at].OffMap {
 			return fmt.Errorf("off-map actor has an active saved crossing")
 		}
-		if m.Active && (!w.entities[at].Alive() || m.Position.Cell != m.Position.PackedCell || m.Position.centred() || binary.LittleEndian.Uint16(m.Mover[0xaa:]) == 0 || binary.LittleEndian.Uint16(m.Mover[0xac:]) >= binary.LittleEndian.Uint16(m.Mover[0xaa:]) || binary.LittleEndian.Uint16(m.Mover[0xae:]) > 7 || m.Mover[0xb0] == 0 && m.Mover[0xb1] == 0 || w.entities[at].Transit != 0 || w.entities[at].Stride.Present) {
+		if m.Active && ((!w.entities[at].Alive() && !w.entities[at].HealthOnly()) || m.Position.Cell != m.Position.PackedCell || m.Position.centred() || binary.LittleEndian.Uint16(m.Mover[0xaa:]) == 0 || binary.LittleEndian.Uint16(m.Mover[0xac:]) >= binary.LittleEndian.Uint16(m.Mover[0xaa:]) || binary.LittleEndian.Uint16(m.Mover[0xae:]) > 7 || m.Mover[0xb0] == 0 && m.Mover[0xb1] == 0 || w.entities[at].Transit != 0 || w.entities[at].Stride.Present) {
 			return fmt.Errorf("invalid active saved crossing")
 		}
 	}

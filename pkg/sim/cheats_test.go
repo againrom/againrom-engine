@@ -106,6 +106,47 @@ func TestCheatKillGoldItemAndPickupUseOrdinaryState(t *testing.T) {
 	cheatCold(t, w)
 }
 
+// TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass is DIV-2077's
+// timing witness: the first game's cheat kill stores health -50 with no fall,
+// and the next actor pass falls the actor; a world saved between the two
+// keeps that state and falls on its next step after LOAD.
+func TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass(t *testing.T) {
+	for _, cold := range []bool{false, true} {
+		w := cheatWorld(t)
+		if w.game.scriptHealthFallsLater {
+			t.Fatal("the fixture is not the first game")
+		}
+		if w.CheatKillPlayer(2) != 1 {
+			t.Fatal("kill-player did not kill its owner's actor")
+		}
+		e := w.entities[1]
+		if e.HP != -50 || e.Alive() || e.Decay != DecayNone || !e.HealthOnly() {
+			t.Fatalf("cold %v: after the cheat HP %d alive %v decay %d", cold, e.HP, e.Alive(), e.Decay)
+		}
+		if cold {
+			form, err := w.MarshalBinary()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var loaded World
+			if err := loaded.UnmarshalBinary(form); err != nil {
+				t.Fatal(err)
+			}
+			if loaded.Hash() != w.Hash() {
+				t.Fatal("cold load changed the cheat-killed actor")
+			}
+			if e := loaded.entities[1]; e.HP != -50 || e.Alive() || e.Decay != DecayNone || !e.HealthOnly() {
+				t.Fatalf("after LOAD HP %d alive %v decay %d", e.HP, e.Alive(), e.Decay)
+			}
+			w = &loaded
+		}
+		Step(w, nil)
+		if e, present := w.Entity(2); present && (e.Alive() || e.Decay == DecayNone || e.HealthOnly()) {
+			t.Fatalf("cold %v: after the next step HP %d alive %v decay %d", cold, e.HP, e.Alive(), e.Decay)
+		}
+	}
+}
+
 func TestCheatItemRefusesExpandedValuesAndCumulativeMergeAtomically(t *testing.T) {
 	w := cheatWorld(t)
 	effects := make([]ItemEffect, 16)

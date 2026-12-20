@@ -29,7 +29,7 @@ func (w *World) ImportOriginalActorFacings(batch []OriginalActorFacing) error {
 			return fmt.Errorf("original facing: missing entity %d", saved.ID)
 		}
 		e := w.entities[index]
-		if (!e.Alive() && !originalDyingEntity(e)) || e.TurnRemaining != 0 {
+		if (!e.Alive() && !originalDyingEntity(e) && !e.HealthOnly()) || e.TurnRemaining != 0 {
 			return fmt.Errorf("original facing: entity %d is not an on-map living non-turning actor", saved.ID)
 		}
 		indices[i] = index

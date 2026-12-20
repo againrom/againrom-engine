@@ -190,7 +190,7 @@ func (w *World) pendingOrderFault() error {
 			}
 			continue
 		}
-		if p.Kind > PendingScroll || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() || e.HasPendingAttackTarget {
+		if p.Kind > PendingScroll || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasPendingAttackTarget {
 			return fmt.Errorf("sim: pending order conflicts with actor state")
 		}
 		progress := w.pendingLogicalProgress(indexOfEntity(w.entities, e.ID))

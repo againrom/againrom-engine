@@ -340,6 +340,15 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 				}
 			}
 		}
+		if e.HealthOnly() {
+			for _, a := range state.Actors {
+				if a.EntityID == e.ID {
+					r := &state.Document.Objects[a.ObjectIndex-1]
+					savedObjectSetValue(r, "Stage", uint32(sim.DecayNone))
+					savedObjectSetValue(r, "Health", uint32(uint16(e.HP)))
+				}
+			}
+		}
 		if !e.Alive() && e.Decay >= 1 {
 			for _, a := range state.Actors {
 				if a.EntityID == e.ID {

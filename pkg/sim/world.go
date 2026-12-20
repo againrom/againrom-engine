@@ -383,6 +383,11 @@ type Entity struct {
 	// the death transition, and its health is floored at the ROM1 field's
 	// signed 16-bit range instead of minHP. DIV-4009.
 	Undying bool
+	// CheatKilled marks a unit whose cheat kill stored the health word only
+	// (DIV-2077): its health is not alive and its decay stage is still
+	// DecayNone, and the actor pass falls it on the next tick. A world with
+	// no such unit writes the marker bit clear and encodes as before.
+	CheatKilled bool
 
 	// Load and Capacity are the actor's carried load and his carry capacity --
 	// `actor+0x90` and `actor+0x92`.
@@ -948,7 +953,7 @@ func patrolFault(e Entity) error {
 		e.PatrolTailX != 0 || e.PatrolTailY != 0 || e.PatrolLeg != patrolLegHead):
 		return fmt.Errorf("a patrol ring ((%d,%d)-(%d,%d), leg %d) on an entity in actor state %d, which is not patrol",
 			e.PatrolHeadX, e.PatrolHeadY, e.PatrolTailX, e.PatrolTailY, e.PatrolLeg, e.ActorState)
-	case e.ActorState == actorStatePatrol && !e.Alive():
+	case e.ActorState == actorStatePatrol && !e.Alive() && !e.HealthOnly():
 		return fmt.Errorf("actor state is patrol on an entity at %d/%d, which is not alive", e.HP, e.MaxHP)
 
 	// THE ESCORT TRIPLE'S OWN THREE RULES (0166 D-13), each the counterpart
@@ -958,7 +963,7 @@ func patrolFault(e Entity) error {
 			e.EscortTarget, e.HasEscortTarget, e.EscortRange, e.ActorState, actorStateDefend, actorStateFollow)
 	case escortState(e.ActorState) && !e.HasEscortTarget:
 		return fmt.Errorf("actor state is %d, an escort state, with no escort target", e.ActorState)
-	case livingOnlyState(e.ActorState) && !e.Alive():
+	case livingOnlyState(e.ActorState) && !e.Alive() && !e.HealthOnly():
 		return fmt.Errorf("actor state is %d on an entity at %d/%d, which is not alive",
 			e.ActorState, e.HP, e.MaxHP)
 	case e.ActorState == actorStatePickupComplete && (e.HasTarget || e.HasAttackTarget && e.PendingOrder.Kind != PendingPickupComplete || e.GroupSpeed != 0):
@@ -1113,7 +1118,10 @@ func decayFault(e Entity) error {
 // clearDecay puts e back to the state a living unit is in. It is the entity's
 // own half of the pairing rule, written once so that "a living unit carries no
 // stage and no dwell" cannot come apart into two assignments.
-func (e *Entity) clearDecay() { e.Decay, e.Dwell, e.CorpseDecayed, e.deadRank = DecayNone, 0, false, 0 }
+func (e *Entity) clearDecay() {
+	e.Decay, e.Dwell, e.CorpseDecayed, e.deadRank = DecayNone, 0, false, 0
+	e.CheatKilled = false
+}
 
 // moverSpeed is the speed a rate is computed from: the group term when e carries
 // one, and the entity's own otherwise.
@@ -2554,36 +2562,38 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 		// half that refuses, which keeps the two in the relation they are already
 		// in — the constructor cannot produce what the decoder will not read back.
 		if !cp[i].Alive() {
-			cp[i].clearTurn()
-			cp[i].clearTarget()
-			// A unit that is not alive is crossing nothing, so its transit pair
-			// is residue of a state it has left. NORMALISED here and refused by
-			// the decoder, which is the relation the order fields already stand
-			// in: the constructor cannot produce what the decoder will not read.
-			cp[i].clearTransit()
-			// And it belongs to no group: a felled member is unlinked from its
-			// group, so a term on one is residue in exactly the sense the two
-			// above are, normalised here and refused by the decoder.
-			cp[i].clearGroupSpeed()
-			// And it holds no attack order, by the rule that gives it no move
-			// order: a unit that is not alive takes no order at all, so a victim
-			// on one is residue of a state it has left.
-			cp[i].clearAttack()
-			// Cast recovery is action residue too. A one-shot or moving
-			// retained release may have moved recovery out of its book record,
-			// but a body may carry neither representation.
-			cp[i].CastWait = 0
-			// And it is somewhere on the decay ladder, because a positive stage
-			// and being not alive hold of the same entities. A body handed over
-			// at DecayNone has not taken its death tick, so it is put where that
-			// tick would have put it — the first stage, owing its own dwell.
-			//
-			// It is a PAIRING fix and not a death: no combat number is touched
-			// here, so a world holding a body whose defence was already halved
-			// when that world was cut cannot have it halved a second time by
-			// being built from its own entities again.
-			if cp[i].Decay == DecayNone {
-				cp[i].Decay, cp[i].Dwell, cp[i].CorpseDecayed = DecayFallen, dwellOf(cp[i]), false
+			if !cp[i].HealthOnly() {
+				cp[i].clearTurn()
+				cp[i].clearTarget()
+				// A unit that is not alive is crossing nothing, so its transit pair
+				// is residue of a state it has left. NORMALISED here and refused by
+				// the decoder, which is the relation the order fields already stand
+				// in: the constructor cannot produce what the decoder will not read.
+				cp[i].clearTransit()
+				// And it belongs to no group: a felled member is unlinked from its
+				// group, so a term on one is residue in exactly the sense the two
+				// above are, normalised here and refused by the decoder.
+				cp[i].clearGroupSpeed()
+				// And it holds no attack order, by the rule that gives it no move
+				// order: a unit that is not alive takes no order at all, so a victim
+				// on one is residue of a state it has left.
+				cp[i].clearAttack()
+				// Cast recovery is action residue too. A one-shot or moving
+				// retained release may have moved recovery out of its book record,
+				// but a body may carry neither representation.
+				cp[i].CastWait = 0
+				// And it is somewhere on the decay ladder, because a positive stage
+				// and being not alive hold of the same entities. A body handed over
+				// at DecayNone has not taken its death tick, so it is put where that
+				// tick would have put it — the first stage, owing its own dwell.
+				//
+				// It is a PAIRING fix and not a death: no combat number is touched
+				// here, so a world holding a body whose defence was already halved
+				// when that world was cut cannot have it halved a second time by
+				// being built from its own entities again.
+				if cp[i].Decay == DecayNone {
+					cp[i].Decay, cp[i].Dwell, cp[i].CorpseDecayed = DecayFallen, dwellOf(cp[i]), false
+				}
 			}
 			cp[i].settleCorpse()
 		} else {

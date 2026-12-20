@@ -236,6 +236,10 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		byID[e.ID] = e
 	}
 	manifest := &SnapshotActorManifest{Version: actorManifestVersion}
+	healthOnly, err := currentHealthOnlyActors(state)
+	if err != nil {
+		return err
+	}
 	hiredParty := map[sim.EntityID]bool{}
 	for i, member := range ms.Party {
 		if i < len(ms.Start.IDs) && member.Hired() {
@@ -372,8 +376,11 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		}
 		// Current continuation supplies the final lifecycle after the detached
 		// wire field/stock import. No death transition or gameplay runs here.
-		if a.CurrentEntity && !a.Dying() && e.InLife(sim.LifeDecaying) {
+		if a.CurrentEntity && !a.Dying() && e.InLife(sim.LifeDecaying) && !healthOnly[binding.ID] {
 			e.Decay, e.Dwell = sim.DecayFallen, 0
+		}
+		if healthOnly[binding.ID] {
+			e.CheatKilled, e.Decay, e.Dwell = true, sim.DecayNone, 0
 		}
 		e.Reach, e.AttackCharge, e.AttackRelax = basis.Reach, int32(basis.AttackCharge), int32(basis.AttackRelax)
 		// The Order block holds the thresholds the original tests, a loaded
@@ -482,6 +489,26 @@ func rebuildActorPeople(ms *Mission, table *mapload.Table, absent ...sim.EntityI
 		ms.Start.Roster[e.ID] = member
 	}
 	return nil
+}
+
+// currentHealthOnlyActors reports the actors whose saved current action values
+// carry the cheat kill's HP-only mark: their health word is stored and no fall
+// has run yet (DIV-2077).
+func currentHealthOnlyActors(state *SnapshotSAVDocument) (map[sim.EntityID]bool, error) {
+	if state == nil {
+		return nil, nil
+	}
+	a, err := readCurrentActions(state.Document)
+	if err != nil || a == nil || a.Values == nil {
+		return nil, err
+	}
+	out := map[sim.EntityID]bool{}
+	for id, v := range a.Values {
+		if v.CheatKilled {
+			out[id] = true
+		}
+	}
+	return out, nil
 }
 
 func registryTarget(ms *Mission, off int) (*sim.Entity, error) {

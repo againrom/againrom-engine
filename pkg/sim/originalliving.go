@@ -57,7 +57,7 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 			e.SpeedModifier = 0
 		}
 		e.liftEffectiveSkills(w.rules)
-		if seen[e.ID] || e.SourceBinding.Class == 0 || (!e.Alive() && !originalDyingEntity(e)) || !e.Domain.defined() || !current[e.ID] && (!e.OffMap && (e.X < 0 || e.Y < 0 || e.X >= w.bounds.Width || e.Y >= w.bounds.Height) || e.TokenSize == 0) {
+		if seen[e.ID] || e.SourceBinding.Class == 0 || (!e.Alive() && !originalDyingEntity(e) && !e.HealthOnly()) || !e.Domain.defined() || !current[e.ID] && (!e.OffMap && (e.X < 0 || e.Y < 0 || e.X >= w.bounds.Width || e.Y >= w.bounds.Height) || e.TokenSize == 0) {
 			return fmt.Errorf("sim: unsupported original actor %d", e.ID)
 		}
 		seen[e.ID] = true

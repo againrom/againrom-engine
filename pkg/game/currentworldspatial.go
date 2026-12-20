@@ -87,7 +87,7 @@ func (b *generatedDocumentBuilder) currentActorCells(w *sim.World, m *alm.Map, s
 		}
 	}
 	for _, e := range w.Entities() {
-		if !e.Alive() || e.OffMap {
+		if (!e.Alive() && !e.HealthOnly()) || e.OffMap {
 			continue
 		}
 		identity, err := savedStructureValue(&b.doc.Objects[indices[e.ID]-1], "Identity")
@@ -245,7 +245,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	}
 	for _, a := range b.state.Actors {
 		for _, e := range w.Entities() {
-			if e.ID != a.EntityID || !e.Alive() || e.OffMap {
+			if e.ID != a.EntityID || (!e.Alive() && !e.HealthOnly()) || e.OffMap {
 				continue
 			}
 			identity, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Identity")

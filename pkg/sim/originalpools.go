@@ -35,7 +35,7 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 			return fmt.Errorf("original actor pools: missing entity %d", pool.ID)
 		}
 		e := w.entities[index]
-		if !e.Alive() && !originalDyingEntity(e) {
+		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
 			return fmt.Errorf("original actor pools: entity %d is not living or dying", pool.ID)
 		}
 		// Profiles precede these final pool writes. Validate against the saved

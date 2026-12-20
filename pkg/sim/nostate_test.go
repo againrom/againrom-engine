@@ -298,6 +298,7 @@ var nstPinned = []struct {
 		{"DamageSpread", "int32"},
 		{"AlwaysHits", "bool"},
 		{"Undying", "bool"},
+		{"CheatKilled", "bool"},
 		{"Load", "int32"},
 		{"Capacity", "int32"},
 		{"HumanMovement", "sim.HumanMovement"},

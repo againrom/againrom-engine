@@ -59,14 +59,14 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			if err != nil {
 				return worldSaveUnsupportedf("actor %d credit: %v", e.ID, err)
 			}
-		} else if e.Alive() || e.Dying() {
+		} else if e.Alive() || e.Dying() || e.HealthOnly() {
 			credit = loadedBodyReference(state, loaded, r, "U40")
 		}
 		// SAV-908 repairs this raw actor word on world LOAD; Effect+44 has
 		// a different, omitted serializer and is deliberately not inferred.
 		savedObjectSetValue(r, "U40", credit)
 		savedObjectSetValue(r, "U48", uint32(uint8(e.KillCreditSpell)))
-		if !e.Alive() && !e.Dying() {
+		if !e.Alive() && !e.Dying() && !e.HealthOnly() {
 			if !recorded[e.ID] {
 				writeBodyReferences(state.Document, r, e.BodyReferences)
 			}
@@ -117,7 +117,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			// actor's own U54 is always its idle value here, not the attacking
 			// one the alive arm below writes; the motion producer already holds
 			// that field for a dying actor, and this write must not override it.
-			if e.Alive() && e.Transit == 0 && !e.Turning() && !world.ActorMotionActive(e.ID) {
+			if (e.Alive() || e.HealthOnly()) && e.Transit == 0 && !e.Turning() && !world.ActorMotionActive(e.ID) {
 				action := uint32(3)
 				progress := byte(1)
 				if e.AttackPhase == sim.AttackBoundaryTwo ||
@@ -136,7 +136,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		// the imported cast action is the actor's current motion, that wait is
 		// written back as the recovery it was read from: phase 7 and the
 		// remaining wait as countdown.
-		recovery := castMotion[e.ID] && e.Alive() && e.CastWait != 0 && !keepLoadedOrder &&
+		recovery := castMotion[e.ID] && (e.Alive() || e.HealthOnly()) && e.CastWait != 0 && !keepLoadedOrder &&
 			!e.HasAttackTarget && !e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone
 		if recovery {
 			phase = 7
@@ -147,7 +147,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		if !keepLoadedOrder {
 			mustSetRaw(r, "U58", binary.LittleEndian.AppendUint32(nil, phase))
 		}
-		if e.Retreat.Known && e.Alive() {
+		if e.Retreat.Known && (e.Alive() || e.HealthOnly()) {
 			order, err := savedMotionRaw(r, "U158", 148)
 			if err != nil {
 				return err
@@ -330,7 +330,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	// A dead actor's order words stay as loaded: no order machine runs on it.
 	// A late corpse has no action record; its frozen words are read here.
 	freeze := func(id sim.EntityID, phase, complete uint32) {
-		if e, ok := byIDForTargeting[id]; ok && !e.Alive() && !e.Dying() && (phase != 0 || complete != 0) {
+		if e, ok := byIDForTargeting[id]; ok && !e.Alive() && !e.Dying() && !e.HealthOnly() && (phase != 0 || complete != 0) {
 			held[id] = sim.HeldOrder{Kind: sim.HeldOrderFrozen, Phase: phase, Complete: complete}
 		}
 	}
@@ -526,7 +526,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	}
 	var bodies []sim.BodyReferenceRecord
 	for _, b := range state.Actors {
-		if e, ok := byIDForTargeting[b.EntityID]; ok && !e.Alive() && !e.Dying() && !recorded[b.EntityID] {
+		if e, ok := byIDForTargeting[b.EntityID]; ok && !e.Alive() && !e.Dying() && !e.HealthOnly() && !recorded[b.EntityID] {
 			bodies = append(bodies, sim.BodyReferenceRecord{ID: b.EntityID, References: bodyRecordReferences(state.Document, &state.Document.Objects[b.ObjectIndex-1])})
 		}
 	}
@@ -624,7 +624,7 @@ func worldOrderCountdown(w *sim.World, e sim.Entity) uint32 {
 // holdBodyOrder keeps a live actor's order on a body the World does not
 // target until the World advances.
 func holdBodyOrder(held map[sim.EntityID]sim.HeldOrder, byID map[sim.EntityID]sim.Entity, id, body sim.EntityID, phase, countdown, complete uint32) {
-	if e, ok := byID[id]; ok && (e.Alive() || e.Dying()) {
+	if e, ok := byID[id]; ok && (e.Alive() || e.Dying() || e.HealthOnly()) {
 		held[id] = sim.HeldOrder{Kind: sim.HeldOrderBody, Target: body, Phase: phase, Countdown: countdown, Complete: complete}
 	}
 }

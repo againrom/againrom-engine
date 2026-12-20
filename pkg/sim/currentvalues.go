@@ -80,6 +80,7 @@ type ActorValues struct {
 	SeeInvisible                                             uint8
 	AlwaysHits                                               bool
 	Undying                                                  bool `json:",omitempty"`
+	CheatKilled                                              bool `json:",omitempty"`
 	DyingTime, XPValue, GoldChance, TreasureMin, TreasureMax int32
 	XPValueKept                                              bool `json:",omitempty"`
 	GainsXP                                                  bool
@@ -133,7 +134,7 @@ func (e Entity) Values() ActorValues {
 		NativeClassPresent:      e.NativeClass.Present,
 		EquipmentRuntimePresent: e.ActorLoad.Source.EquipmentRuntimePresent, MovementPresent: e.HumanMovement.Present,
 		PotionStats: e.PotionStats, PotionHeadroom: e.PotionHeadroom, SuppressCorpseLoot: e.SuppressCorpseLoot, SuppressRewards: e.SuppressRewards, Purse: e.Purse, SeeInvisible: e.SeeInvisible,
-		AlwaysHits: e.AlwaysHits, Undying: e.Undying, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
+		AlwaysHits: e.AlwaysHits, Undying: e.Undying, CheatKilled: e.CheatKilled, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
 		GainsXP: e.GainsXP, LegacyBook: e.Book.State == BookLegacy, ExtraSpells: e.KnownSpells & ^bookIDMask,
 		AttackNoticeCell: e.attackNotice.Cell, AttackNoticeScans: e.attackNotice.Scans, Decay: e.Decay, CorpseDecayed: terminalRegistryActor(&e), Dwell: e.Dwell,
 		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord}
@@ -323,6 +324,10 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	e.SuppressCorpseLoot, e.SeeInvisible, e.AlwaysHits, e.DyingTime = v.SuppressCorpseLoot, v.SeeInvisible, v.AlwaysHits, v.DyingTime
 	e.SuppressRewards, e.Purse = v.SuppressRewards, v.Purse
 	e.Undying = v.Undying
+	e.CheatKilled = v.CheatKilled
+	if e.CheatKilled && (e.Alive() || e.Decay != DecayNone) {
+		return fmt.Errorf("sim: cheat kill mark disagrees with health or decay")
+	}
 	e.XPValue, e.GoldChance, e.TreasureMin, e.TreasureMax, e.GainsXP = v.XPValue, v.GoldChance, v.TreasureMin, v.TreasureMax, v.GainsXP
 	mode := BookPresent
 	if v.LegacyBook {

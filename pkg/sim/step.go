@@ -1280,11 +1280,13 @@ func (w *World) clearFelledActions(i int) {
 	w.clearEscort(i)
 }
 
-// fallScriptHealth falls a unit whose script-written health word is at or below
-// zero and which has not fallen yet, where the game defers that fall to the
-// actor pass. Both the actor pass and the headless kill reach it.
+// fallScriptHealth falls a unit whose stored health word is not alive and which
+// has not fallen yet: the second game's script health write, and the cheat
+// kill in either game, whose stored word the cheat marked. Both the actor pass
+// and the headless kill reach it.
 func (w *World) fallScriptHealth(i int) {
-	if w.game.scriptHealthFallsLater && !w.entities[i].Alive() && w.entities[i].Decay == DecayNone {
+	e := &w.entities[i]
+	if (w.game.scriptHealthFallsLater || e.CheatKilled) && !e.Alive() && e.Decay == DecayNone {
 		w.clearFelled(i)
 	}
 }
@@ -1297,6 +1299,8 @@ func (w *World) fallScriptHealth(i int) {
 // observe residue.
 func (w *World) clearFelled(i int) {
 	if !w.entities[i].Alive() {
+		// The cheat's HP-only marker is spent by the fall it deferred.
+		w.entities[i].CheatKilled = false
 		w.clearFelledActions(i)
 		// AND THE DEATH ITSELF, which is the one thing here that is not a
 		// clearing: the stage, the dwell it owes, and the halved defence.

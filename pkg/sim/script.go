@@ -2189,14 +2189,10 @@ func (w *World) setUnitEffectTime(i int, spell, duration int32) {
 // sign-extended; treating it as uint16 would turn an authored negative body
 // into a large living health value.
 func (w *World) setUnitProperty(i int, selector, value int32) {
-	e := &w.entities[i]
 	switch selector {
 	case propertyHealth:
-		before := e.HP
-		previous := *e
-		e.setCurrentHealth(int32(int16(uint16(value))))
-		w.reportHealthLoss(previous, i)
-		if e.InLife(LifeDecaying) {
+		before := w.storeUnitHealthWord(i, value)
+		if w.entities[i].InLife(LifeDecaying) {
 			// The second game stores the word; the actor pass falls the unit.
 			if !w.game.scriptHealthFallsLater {
 				w.clearFelled(i)
@@ -2205,10 +2201,25 @@ func (w *World) setUnitProperty(i int, selector, value int32) {
 			w.restoreAfterHealthGain(i, before)
 		}
 	case propertyDefence:
-		e.Defence = int32(int16(uint16(value)))
+		w.entities[i].Defence = int32(int16(uint16(value)))
 	case propertyAbsorption:
-		e.Absorption = int32(int16(uint16(value)))
+		w.entities[i].Absorption = int32(int16(uint16(value)))
 	}
+}
+
+// storeUnitHealthWord is the one health-word writer both setUnitProperty's
+// health arm and the cheat kill reach. It stores the signed word and reports
+// the loss; the fall or revival transition belongs to the caller.
+func (w *World) storeUnitHealthWord(i int, value int32) int32 {
+	e := &w.entities[i]
+	before := e.HP
+	previous := *e
+	e.setCurrentHealth(int32(int16(uint16(value))))
+	w.reportHealthLoss(previous, i)
+	if e.Alive() {
+		e.CheatKilled = false
+	}
+	return before
 }
 
 // containerHolds reports whether a container holds at least one unit of code.

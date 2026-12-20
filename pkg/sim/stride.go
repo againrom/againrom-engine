@@ -117,7 +117,7 @@ func strideFault(e Entity) error {
 		}
 		return nil
 	}
-	if !e.Alive() || e.TransitTotal == 0 || e.Transit >= e.TransitTotal {
+	if (!e.Alive() && !e.HealthOnly()) || e.TransitTotal == 0 || e.Transit >= e.TransitTotal {
 		return fmt.Errorf("native stride lacks a living valid transit")
 	}
 	// The logical cell is the origin before the crossing and the destination

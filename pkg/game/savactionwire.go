@@ -78,7 +78,7 @@ func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim
 	// A body's retained order still names the state it held alive. Death
 	// reset the entity to guard and cleared its patrol, and the current state
 	// is what SAV writes: that state and no ring (DIV-1432).
-	if !e.Alive() && sim.LivingOnlyActorState(o.State) {
+	if !e.Alive() && !e.HealthOnly() && sim.LivingOnlyActorState(o.State) {
 		o.State, o.Patrol = uint32(e.ActorState), nil
 	}
 	o = sim.ProjectActorOrderTargets(e, o, attack, escort)

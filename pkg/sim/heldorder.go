@@ -50,9 +50,9 @@ func heldOrderFault(e Entity) error {
 	switch {
 	case o.Kind == HeldOrderNone && o != (HeldOrder{}),
 		o.Kind == HeldOrderFrozen && (o.Target != 0 || o.Countdown != 0 || o.Phase == 0 && o.Complete == 0 || e.Alive() || e.Dying()),
-		o.Kind == HeldOrderBody && (o.Phase != 5 && o.Phase != 7 || !e.Alive() && !e.Dying()),
+		o.Kind == HeldOrderBody && (o.Phase != 5 && o.Phase != 7 || !e.Alive() && !e.Dying() && !e.HealthOnly()),
 		o.Kind == HeldOrderResidue && (o.Target != 0 || o.Phase != 0 || o.Countdown > 255 || o.Complete > 255 ||
-			o.Countdown == 0 && o.Complete == 0 || !e.Alive()),
+			o.Countdown == 0 && o.Complete == 0 || !e.Alive() && !e.HealthOnly()),
 		o.Kind > HeldOrderResidue:
 		return fmt.Errorf("sim: invalid held order for actor %d", e.ID)
 	}

@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [ROM2] Loading a second-game mission save that holds no game speed now keeps the speed you were playing at instead of refusing the save.
 - [ROM1] On the character generator's first page, moving the pointer over another hero picture with the left button held now lights that picture without changing the name, as in the original.
+- [BASE] The kill cheat commands now lower health only and the units fall on the next tick, as in the original, instead of falling at once.
 - [ROM1] With the original random generator on, the stars in item cells now follow the hall of fame of the profile in use: a missing or empty hall there places them as the original's missing hall does; before, only the installed hall decided.
 - [ROM1] On a first-game multiplayer map, a script message raised while a dialogue is open now waits and shows after it closes, in the order raised, as in the second game; before, it was lost.
 - [ROM1] On a first-game multiplayer map, typed chat follows the second game's session rules: an ordinary line is no longer echoed on the message line and the H, I and U debug letters do nothing.

@@ -43,7 +43,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			// A raw escort state becomes native state only with its repaired
 			// target. Unresolved source orders stay pending in SavedGroups.
 			o := staged.savedOrder(a.Entity)
-			if !e.Alive() || o == nil || o.State != uint32(state) || !o.EscortBound || !savedEscortBindingValid(*o, staged.entities, staged.originalDead) {
+			if (!e.Alive() && !e.HealthOnly()) || o == nil || o.State != uint32(state) || !o.EscortBound || !savedEscortBindingValid(*o, staged.entities, staged.originalDead) {
 				state = 0
 			} else {
 				e.EscortTarget, e.HasEscortTarget, e.EscortRange = o.EscortTarget, true, o.Raw[0x70]
@@ -61,7 +61,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			// stays unforwarded, as before it was named.
 			state = 0
 		}
-		if !e.Alive() && livingOnlyState(state) {
+		if !e.Alive() && !e.HealthOnly() && livingOnlyState(state) {
 			// A body holds no order a living actor holds: the state is
 			// residue, dropped as the World constructor drops it (DIV-1433).
 			state = 0
@@ -77,7 +77,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			// therefore admitted for a still-dying entity on the same terms as
 			// a living one; only a torn-down or otherwise absent entity is
 			// refused here.
-			if a.Target == a.Entity || indexOfEntity(staged.entities, a.Target) < 0 || (!e.Alive() && !e.Dying()) {
+			if a.Target == a.Entity || indexOfEntity(staged.entities, a.Target) < 0 || (!e.Alive() && !e.Dying() && !e.HealthOnly()) {
 				return fmt.Errorf("sim: actor %d has invalid restored attack target", a.Entity)
 			}
 			e.AttackTarget, e.HasAttackTarget, e.AttackTargetKind = a.Target, true, AttackTargetUnit
@@ -90,7 +90,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 				return fmt.Errorf("sim: actor %d restored attack: %w", a.Entity, err)
 			}
 		}
-		if e.Alive() {
+		if e.Alive() || e.HealthOnly() {
 			e.CastWait = max(e.CastWait, a.CastWait)
 		}
 		if a.HasCredit {

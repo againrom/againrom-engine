@@ -46,7 +46,7 @@ func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error 
 			return fmt.Errorf("original current profile: absent or duplicate entity %d", p.ID)
 		}
 		e := w.entities[i]
-		if !e.Alive() && !originalDyingEntity(e) {
+		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
 			return fmt.Errorf("original current profile: entity %d is not living or dying", p.ID)
 		}
 		if p.ProfileBasis != nil && *p.ProfileBasis > ProfileNativeRetired {

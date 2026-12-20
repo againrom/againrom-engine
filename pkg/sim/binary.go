@@ -1834,6 +1834,9 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		if e.Undying {
 			b[o+82] |= entityUndyingBit
 		}
+		if e.CheatKilled {
+			b[o+82] |= entityCheatKilledBit
+		}
 		binary.LittleEndian.PutUint32(b[o+83:o+87], e.Group)
 		binary.LittleEndian.PutUint32(b[o+87:o+91], e.Owner)
 		b[o+91] = e.Facing
@@ -2907,10 +2910,14 @@ func (w *World) unmarshalBinary(data []byte) error {
 		default:
 			return fmt.Errorf("sim: entity record %d: attack target tag is %d, want 0, 1, 2, 3 or 4", i, data[o+48])
 		}
-		if data[o+82]&^(1|entityUndyingBit) != 0 {
-			return fmt.Errorf("sim: entity record %d: always-hits byte is %d, want bits 0 and 1 only", i, data[o+82])
+		if data[o+82]&^(1|entityUndyingBit|entityCheatKilledBit) != 0 {
+			return fmt.Errorf("sim: entity record %d: always-hits byte is %d, want bits 0, 1 and 2 only", i, data[o+82])
 		}
-		e.AlwaysHits, e.Undying = data[o+82]&1 != 0, data[o+82]&entityUndyingBit != 0
+		e.AlwaysHits, e.Undying, e.CheatKilled = data[o+82]&1 != 0, data[o+82]&entityUndyingBit != 0, data[o+82]&entityCheatKilledBit != 0
+		if e.CheatKilled && (e.Alive() || e.Decay != DecayNone) {
+			return fmt.Errorf("sim: entity record %d: cheat kill mark on a unit at %d/%d at decay stage %d, want the HP-only state",
+				i, e.HP, e.MaxHP, e.Decay)
+		}
 		switch data[o+290] {
 		case 0:
 		case 1:
@@ -3037,7 +3044,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		// decodeRoutes on the same ground — so a stall count or a route on a unit
 		// that is not alive is refused either here, when the unit holds a target,
 		// or by one of those two when it does not.
-		if !e.Alive() && e.HasTarget {
+		if !e.Alive() && !e.HealthOnly() && e.HasTarget {
 			return fmt.Errorf("sim: entity record %d: a target at (%d,%d) on a unit at %d/%d, which is not alive",
 				i, e.TargetX, e.TargetY, e.HP, e.MaxHP)
 		}
@@ -3045,7 +3052,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		// and needs a clause of its own: a felled mover holds no order, so the
 		// target refusal above cannot reach it, and its crossing is dropped
 		// where the blow lands rather than left to run out.
-		if !e.Alive() && (e.Transit != 0 || e.TransitTotal != 0) {
+		if !e.Alive() && !e.HealthOnly() && (e.Transit != 0 || e.TransitTotal != 0) {
 			return fmt.Errorf("sim: entity record %d: a transit of %d/%d on a unit at %d/%d, which is not alive",
 				i, e.Transit, e.TransitTotal, e.HP, e.MaxHP)
 		}
@@ -3053,7 +3060,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		// ground and needs its own clause for the same reason: a felled member
 		// is unlinked from its group, and neither the target nor the transit
 		// refusal above can reach a unit whose only residue is this byte.
-		if !e.Alive() && e.GroupSpeed != 0 {
+		if !e.Alive() && !e.HealthOnly() && e.GroupSpeed != 0 {
 			return fmt.Errorf("sim: entity record %d: a group speed of %d on a unit at %d/%d, which is not alive",
 				i, e.GroupSpeed, e.HP, e.MaxHP)
 		}
@@ -3091,14 +3098,14 @@ func (w *World) unmarshalBinary(data []byte) error {
 		// survives the window in which a body lies where it fell, unlike every
 		// other residue this function refuses, so an attack order there is a
 		// fact about that window and not leftover from one the entity has left.
-		if !e.Alive() && !e.Dying() && e.HasAttackTarget {
+		if !e.Alive() && !e.Dying() && !e.HealthOnly() && e.HasAttackTarget {
 			return fmt.Errorf("sim: entity record %d: an attack order on entity %d, by a unit at %d/%d, which is not alive",
 				i, e.AttackTarget, e.HP, e.MaxHP)
 		}
 		// CAST RECOVERY on a unit that is not alive is refused on the same
 		// ground as its attack cycle. clearFelled and the constructor both
 		// clear it, so accepting it here would admit a form no tick produces.
-		if !e.Alive() && e.CastWait != 0 {
+		if !e.Alive() && !e.HealthOnly() && e.CastWait != 0 {
 			return fmt.Errorf("sim: entity record %d: cast recovery of %d tick(s) on a unit at %d/%d, which is not alive",
 				i, e.CastWait, e.HP, e.MaxHP)
 		}
@@ -3118,7 +3125,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 			return fmt.Errorf("sim: entity record %d: decay stage %d on a unit at %d/%d, which is alive",
 				i, e.Decay, e.HP, e.MaxHP)
 		}
-		if e.Decay == DecayNone && !e.Alive() {
+		if e.Decay == DecayNone && !e.Alive() && !e.HealthOnly() {
 			return fmt.Errorf("sim: entity record %d: no decay stage on a unit at %d/%d, which is not alive",
 				i, e.HP, e.MaxHP)
 		}

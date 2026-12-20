@@ -322,7 +322,7 @@ func turnFault(e Entity) error {
 		}
 		return nil
 	}
-	if !e.Alive() {
+	if !e.Alive() && !e.HealthOnly() {
 		return fmt.Errorf("non-living entity holds %d turn tick(s)", e.TurnRemaining)
 	}
 	if e.RotationSpeed <= 0 {
