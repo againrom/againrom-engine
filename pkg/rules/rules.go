@@ -83,6 +83,9 @@ type Rules struct {
 	schoolPools bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
+	// skillUnfloored keeps the signed base-plus-bonus skill word with no
+	// floor at zero (R2-ENGINE-3053, R2-ENGINE-3113).
+	skillUnfloored bool
 }
 
 // FirstGameStatCap is the base every statistic is capped at in the first game.
@@ -166,17 +169,37 @@ func (r Rules) EffectiveSkillLimit() int32 { return max(EffectiveSkillBound, r.S
 // wraps the word reads negative and floors at zero. A zero trainingCap reads
 // as the original game's.
 func EffectiveSkill(base, bonus, trainingCap int32) int32 {
+	return EffectiveSkillWord(base, bonus, trainingCap, false)
+}
+
+// EffectiveSkillWord is the skill word base plus the signed bonus. The sum is
+// a signed 16-bit word; unfloored keeps a negative word and its full signed
+// sum (R2-ENGINE-3053, R2-ENGINE-3113), otherwise it is EffectiveSkill.
+func EffectiveSkillWord(base, bonus, trainingCap int32, unfloored bool) int32 {
 	if trainingCap == 0 {
 		trainingCap = ROM1SkillCap
 	}
 	sum := int32(int16(min(base, trainingCap) + bonus))
+	if unfloored {
+		return sum
+	}
 	return max(0, min(sum, max(EffectiveSkillBound, trainingCap)))
 }
 
 // EffectiveSkill is the package function under these rules.
 func (r Rules) EffectiveSkill(base, bonus int32) int32 {
-	return EffectiveSkill(base, bonus, r.SkillCap())
+	return EffectiveSkillWord(base, bonus, r.SkillCap(), r.skillUnfloored)
 }
+
+// WithUnflooredSkill is r with the second game's skill word, which keeps a
+// negative value (R2-ENGINE-3053, R2-ENGINE-3113).
+func (r Rules) WithUnflooredSkill() Rules {
+	r.skillUnfloored = true
+	return r
+}
+
+// UnflooredSkill reports whether the skill word keeps a negative value.
+func (r Rules) UnflooredSkill() bool { return r.skillUnfloored }
 
 // SkillXP is the experience at which a slot reaches level. A level below zero
 // reads as zero and a level above the cap reads as the cap's experience.

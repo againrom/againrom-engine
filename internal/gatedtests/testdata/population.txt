@@ -15,6 +15,7 @@ pkg/game.TestInstalledUnitRemarksFrames
 pkg/game.TestMissionFrameInstalledHeights
 pkg/game.TestMockShots touched
 pkg/game.TestReleaseSecondGameMissionMagePaletteInputs
+pkg/game.TestReleaseSecondGameInnFollowsTheInstalledProfileData
 pkg/game.TestReleaseShopStockMultiplierDefaultMatchesMain
 pkg/game.TestReleaseShopStockMultiplierRollsEveryShelf touched
 pkg/game.TestReleaseShopStockHoldsOneEntryPerEffectKind

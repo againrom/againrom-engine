@@ -31,6 +31,7 @@ type HumanInput struct {
 	Fighter, ManaPool, Rider bool
 	Load                     int32
 	TrainingCap              int32
+	SkillsUnfloored          bool
 	Terms                    HumanTerms
 	// Speed and Sight are an authored base speed and whole-cell sight that
 	// replace the derived ones before the terms add; 0 derives each.
@@ -135,7 +136,7 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	out.DamageBase, out.DamageSpread = uint8(damage), uint8(damage)
 	out.Skill[SkillGeneral] = in.Skill[SkillGeneral]
 	for i := SkillGeneral + 1; i < SkillSlots; i++ {
-		out.Skill[i] = rules.EffectiveSkill(in.Skill[i], in.Terms.SkillBonus[i], in.TrainingCap)
+		out.Skill[i] = rules.EffectiveSkillWord(in.Skill[i], in.Terms.SkillBonus[i], in.TrainingCap, in.SkillsUnfloored)
 	}
 	if in.Active > SkillGeneral && in.Active < SkillSlots {
 		level := out.Skill[in.Active]

@@ -1418,6 +1418,9 @@ func (t *Table) rules() sim.Rules {
 	if t.ClassStatCaps {
 		r = r.WithClassStatCaps()
 	}
+	if t.Build.InnSkillUnfloored {
+		r = r.WithUnflooredSkill()
+	}
 	return r
 }
 

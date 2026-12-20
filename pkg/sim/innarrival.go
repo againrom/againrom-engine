@@ -116,10 +116,28 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 	var events []innArrival
 	for _, site := range w.innMap.Sites {
 		for _, q := range w.inn.InnQuests {
-			if q.State != innActive || q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
+			if q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
 				continue
 			}
 			row, _ := innKindOf(q.Kind)
+			if w.build.InnEscortStepHandover && q.State != innActive && row.escorted() {
+				if q.State == innOffered {
+					continue
+				}
+				unit, ok := w.Entity(EntityID(uint16(q.Subject)))
+				if !ok || !unit.Alive() || !site.within(unit) {
+					continue
+				}
+				if s, ok := w.scriptStructure(site.Structure, true); ok {
+					if i := indexOfEntity(w.entities, unit.ID); i >= 0 {
+						w.transferInnEscort(i, s.Owner)
+					}
+				}
+				continue
+			}
+			if q.State != innActive {
+				continue
+			}
 			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.carried()}
 			if event.parcel {
 				event.carrier = w.takeInnParcels(site, uint16(q.Subject)|0x0e00)

@@ -347,7 +347,7 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 	combat := FoldWeapon(bare, l.Weapon, h.Skill[SkillGeneral])
 	mod := l.Mod
 	in := HumanInput{Skill: h.Skill, Active: activeSkill(l.Weapon), Experience: experience,
-		Fighter: p.Fighter, ManaPool: p.ManaColumn, Rider: p.Rider, TrainingCap: l.Rules.SkillCap(),
+		Fighter: p.Fighter, ManaPool: p.ManaColumn, Rider: p.Rider, TrainingCap: l.Rules.SkillCap(), SkillsUnfloored: l.Rules.UnflooredSkill(),
 		Speed: h.AuthoredSpeed, Sight: h.AuthoredSight, HealthMax: h.AuthoredHealthMax, ManaMax: h.AuthoredManaMax,
 		Terms: HumanTerms{HealthMax: mod.HealthMax, ManaMax: mod.ManaMax, Sight: mod.Sight << 8, SkillBonus: mod.SkillBonus,
 			ToHit: mod.ToHit + combat.ToHit, DamageBase: mod.DamageBase + combat.DamageBase, DamageSpread: mod.DamageSpread + combat.DamageSpread,

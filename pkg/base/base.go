@@ -122,6 +122,15 @@ type Profile struct {
 	// groups (R2-ENGINE-537, R2-ENGINE-3902).
 	InnOwnerGroups bool
 
+	// InnEscortStepHandover: the arrival check hands the escort to the
+	// destination Inn's owner on every step while it stays within the
+	// radius (R2-ENGINE-4531).
+	InnEscortStepHandover bool
+
+	// InnSkillUnfloored: the skill word is the trained base plus the signed
+	// modifier with no floor at zero (R2-ENGINE-3053, R2-ENGINE-3113).
+	InnSkillUnfloored bool
+
 	// InnEnchantOvershoot: the Inn's enchant step gives the whole cap below
 	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
 	InnEnchantOvershoot bool
@@ -203,6 +212,10 @@ var Profiles = []Profile{
 		StraightCone: [5][]int32{2: {-1, -1, 0, 1, 2}},
 		// R2-ENGINE-4234: the English Inn enchant step passes the maximum.
 		InnEnchantOvershoot: true,
+		// R2-ENGINE-4531: the arrival check hands the escort over on each step.
+		InnEscortStepHandover: true,
+		// R2-ENGINE-3053: the Inn's skill word keeps a negative value.
+		InnSkillUnfloored: true,
 		// R2-ENGINE-3041: the English merge refuses at 1024 too.
 		DeathSackCap: 1024,
 	},
@@ -221,6 +234,10 @@ var Profiles = []Profile{
 		StructureWeaponSpell: true,
 		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
 		InnOwnerGroups: true,
+		// R2-ENGINE-4531: the arrival check hands the escort over on each step.
+		InnEscortStepHandover: true,
+		// R2-ENGINE-3053, R2-ENGINE-3113: the skill word keeps a negative value.
+		InnSkillUnfloored: true,
 		// R2-ENGINE-3891: the Russian enchant take keeps the copy only for a
 		// displaced marked piece.
 		InnEnchantMark: true,
