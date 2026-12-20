@@ -100,10 +100,11 @@ func TestLiveLightAndDarknessRecordsBuildTheirAbsoluteBrightnessPlanes(t *testin
 }
 
 func TestUnitLightSpellKindPopulationIsClosed(t *testing.T) {
+	mw := &mapWorld{world: spellLightingWorld(t, lightSpellID)}
 	for id := uint16(1); id <= 28; id++ {
 		got := spellLightingCells([]sim.CellEffect{{
 			Spell: id, Mode: sim.AreaModeCloud, Cells: [][2]int32{{10, 10}},
-		}}, sim.Bounds{Width: 32, Height: 32})
+		}}, sim.Bounds{Width: 32, Height: 32}, mw.areaLightOf)
 		switch id {
 		case lightSpellID:
 			if len(got) != 1 || got[0].Terrain != 3 || got[0].Sprite != 2 {

@@ -178,20 +178,45 @@ func (mw *mapWorld) savedProjectileLightStamps(out []ui.LightStamp, bounds sim.B
 	return out
 }
 
-// wallFireLightStamps stamps each cell of a retained effect whose overlay
-// identifier the set lights as a cell (the first game's Wall of Fire,
-// MAGIC-UNITLIGHT-057, footprint MAGIC-271) at its flicker level.
-func (mw *mapWorld) wallFireLightStamps(out []ui.LightStamp) []ui.LightStamp {
+// areaLight is the light one retained area effect writes: the cell-plane
+// brightness of Light and Darkness, and the radius of the point stamp a row
+// whose overlay picture the set lights as a cell (Wall of Fire) writes.
+type areaLight struct {
+	Terrain, Sprite float32
+	StampRadius     int
+	Stamped         bool
+}
+
+// areaLightOf is the one reading of an area effect's light: its arm gives the
+// cell-plane brightness, its overlay picture gives the stamp.
+func (mw *mapWorld) areaLightOf(effect sim.CellEffect) areaLight {
+	var light areaLight
+	switch sim.SpellArmLighting(mw.world.SpellArm(effect.Spell)) {
+	case sim.SpellLightBright:
+		light.Terrain, light.Sprite = lightTerrainBrightness, lightSpriteBrightness
+	case sim.SpellLightDark:
+		light.Terrain, light.Sprite = darknessBrightness, darknessBrightness
+	}
 	set := mw.spells()
+	picture, _ := set.OverlayPicture(int(effect.Spell))
+	if e := set.Effect(int32(picture)); e.LightKind == data.LightCell {
+		light.StampRadius, light.Stamped = e.Light.Radius, true
+	}
+	return light
+}
+
+// wallFireLightStamps stamps each cell of a retained effect whose light is a
+// stamp (the first game's Wall of Fire, MAGIC-UNITLIGHT-057, footprint
+// MAGIC-271) at its flicker level.
+func (mw *mapWorld) wallFireLightStamps(out []ui.LightStamp) []ui.LightStamp {
 	for _, effect := range mw.world.CellEffects() {
-		picture, _ := set.OverlayPicture(int(effect.Spell))
-		e := set.Effect(int32(picture))
-		if e.LightKind != data.LightCell {
+		light := mw.areaLightOf(effect)
+		if !light.Stamped {
 			continue
 		}
 		for _, c := range effect.Cells {
 			cell := image.Pt(int(c[0]), int(c[1]))
-			out = pointLightStamps(out, cell, e.Light.Radius, wallFireLightLevel(mw.scene, cell))
+			out = pointLightStamps(out, cell, light.StampRadius, wallFireLightLevel(mw.scene, cell))
 		}
 	}
 	return out

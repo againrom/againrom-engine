@@ -22,7 +22,7 @@ func darknessCells(f *FrontEnd, spell uint16) (painted, darkened int) {
 		}
 	}
 	mw := &mapWorld{world: f.live.world}
-	for _, c := range spellLightingCells(mw.cellEffectsByArm(), f.live.world.Bounds()) {
+	for _, c := range spellLightingCells(effects, f.live.world.Bounds(), mw.areaLightOf) {
 		if c.Terrain == darknessBrightness {
 			darkened++
 		}

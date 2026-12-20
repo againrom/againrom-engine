@@ -5031,7 +5031,7 @@ const (
 // simulation's layer-conflict and expiry rules remain its single canonical
 // state; a push rebuilding this list restores ordinary light without residue.
 func (mw *mapWorld) spellLighting() []ui.SpellLightCell {
-	return spellLightingCells(mw.cellEffectsByArm(), mw.world.Bounds())
+	return spellLightingCells(mw.world.CellEffects(), mw.world.Bounds(), mw.areaLightOf)
 }
 
 // cellEffectsByArm is the live area records with each spell id replaced by the
@@ -5047,9 +5047,9 @@ func (mw *mapWorld) cellEffectsByArm() []sim.CellEffect {
 // spellLightingCells is the Light and Darkness population of the cell-bit
 // stage (MAGIC-UNITLIGHT-057): each writes its cell-local actor level and the
 // separate terrain value carried to the shared vertex plane. Wall of Fire is a
-// light-stamp source instead (wallFireLightStamps). Every other spell is
+// light-stamp source instead (areaLightOf). Every other spell is
 // absent from the cell-bit dispatch.
-func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds) []ui.SpellLightCell {
+func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds, lightOf func(sim.CellEffect) areaLight) []ui.SpellLightCell {
 	var out []ui.SpellLightCell
 	indices := make(map[image.Point]int)
 	put := func(cell image.Point, terrainBrightness, spriteBrightness float32) {
@@ -5071,13 +5071,9 @@ func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds) []ui.SpellL
 		out = append(out, ui.SpellLightCell{Cell: cell, Terrain: terrainBrightness, Sprite: spriteBrightness})
 	}
 	for _, effect := range effects {
-		terrainBrightness, spriteBrightness := float32(0), float32(0)
-		switch sim.SpellArmLighting(effect.Spell) {
-		case sim.SpellLightBright:
-			terrainBrightness, spriteBrightness = lightTerrainBrightness, lightSpriteBrightness
-		case sim.SpellLightDark:
-			terrainBrightness, spriteBrightness = darknessBrightness, darknessBrightness
-		default:
+		light := lightOf(effect)
+		terrainBrightness, spriteBrightness := light.Terrain, light.Sprite
+		if terrainBrightness == 0 && spriteBrightness == 0 {
 			continue
 		}
 		for _, cell := range effect.Cells {
