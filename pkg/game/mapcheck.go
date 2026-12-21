@@ -294,7 +294,7 @@ func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.M
 	return x.reportNamed(model, source, "", pages, globals, dolls)
 }
 
-// reportNamed is report with the mission's map name; empty skips extended-name.
+// reportNamed uses the mission's map name or the name of the file being edited.
 func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll) []ui.InspectionFinding {
 	rows, err := x.checkNamedMap(model, source, name, pages, globals, dolls)
 	if err != nil {
@@ -368,7 +368,14 @@ func (x *MapInspector) ruleTable() []mapRule {
 
 // extendedName: DIV-4603.
 func (c *mapCheck) extendedName() []mapHit {
-	if c.name == "" || !c.m.HasScriptRecord() && !c.m.HasTextsRecord() || namefold.HostEqual(filepath.Ext(c.name), extendedMapExt) {
+	if !c.m.HasScriptRecord() && !c.m.HasTextsRecord() {
+		return nil
+	}
+	name := c.name
+	if name == "" {
+		name, _ = mapHostPath(ui.ParseMapSource(c.source), c.x.archives)
+	}
+	if name == "" || namefold.HostEqual(filepath.Ext(name), extendedMapExt) {
 		return nil
 	}
 	return []mapHit{{Text: c.x.word("editor.message.almxname")}}
@@ -1014,7 +1021,7 @@ func (s *mapInspectionEdits) hashTexts() string {
 	if source, ok := mapHostPath(ui.ParseMapSource(s.source), s.inspector.archives); ok {
 		err = readPageTree(filepath.Dir(source), filepath.Base(mapTextFolder(source)), tree, true, s.inspector.pageLanguage())
 	}
-	b, _ := json.Marshal([]any{s.workspaceImage, p.Files(), tree, fmt.Sprint(p.Err), fmt.Sprint(err)})
+	b, _ := json.Marshal([]any{s.source, s.workspaceImage, p.Files(), tree, fmt.Sprint(p.Err), fmt.Sprint(err)})
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 

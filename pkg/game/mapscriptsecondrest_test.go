@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,17 +11,63 @@ import (
 	"againrom/pkg/ui"
 )
 
-func TestSecondMapRemainingScriptOperationsAreNamedAndEdit(t *testing.T) {
+func TestSecondMapScriptChoicesWriteTheirParameters(t *testing.T) {
+	host := secondNewNodes(t)
+	catalog := scriptCatalog(host.model.Profile())
 	for _, c := range []struct {
-		condition bool
-		ids       []uint32
-	}{{true, []uint32{3, 12, 20, 22}}, {false, []uint32{1, 7, 11, 14, 15, 26, 27}}} {
-		for _, id := range c.ids {
-			if !mapload.ScriptOperationDecoded(scriptprofile.OpsSecond, c.condition, id) {
-				t.Errorf("condition %v operation %d is not decoded", c.condition, id)
+		kind ui.RecordKind
+		id   uint32
+		args []uint32
+	}{
+		{ui.KindCondition, 3, []uint32{3, 12, 14, 5}},
+		{ui.KindCondition, 12, []uint32{4, 0x0102}},
+		{ui.KindCondition, 20, []uint32{2}},
+		{ui.KindCondition, 22, []uint32{11, 13, 2, 3}},
+		{ui.KindAction, 1, nil},
+		{ui.KindAction, 7, []uint32{1, 2}},
+		{ui.KindAction, 11, []uint32{3, 4, 0x0102}},
+		{ui.KindAction, 14, []uint32{4}},
+		{ui.KindAction, 15, []uint32{3}},
+		{ui.KindAction, 26, []uint32{1, 8}},
+		{ui.KindAction, 27, []uint32{4, 12, 15}},
+	} {
+		condition := c.kind == ui.KindCondition
+		ops := catalog.Actions
+		if condition {
+			ops = catalog.Checks
+		}
+		sig, ok := catalog.Signature(condition, c.id, 0)
+		if !ok || !mapload.ScriptOperationDecoded(scriptprofile.OpsSecond, condition, c.id) ||
+			!slices.Contains(ops, ui.InspectionScriptOperation{Opcode: c.id, Named: true}) {
+			t.Fatalf("%s %d has no named choice with a signature", c.kind, c.id)
+		}
+		sc, _ := secondAuthorScript(t, host)
+		before := scriptNodes(sc, editKinds[c.kind])[0]
+		var types, values [10]uint32
+		copy(values[:], c.args)
+		var fields []ui.InspectionFieldValue
+		for i, slot := range sig {
+			types[i] = slot.Type
+			if before.Type[i] != slot.Type {
+				fields = append(fields, ui.InspectionFieldValue{Key: fmt.Sprintf("type%d", i), Value: int64(slot.Type)})
 			}
 		}
+		for i, v := range c.args {
+			fields = append(fields, ui.InspectionFieldValue{Key: fmt.Sprintf("value%d", i), Value: int64(v)})
+		}
+		fields = append(fields, ui.InspectionFieldValue{Key: "opcode", Value: int64(c.id)})
+		if _, err := host.SetFields(c.kind, 0, fields); err != nil {
+			t.Fatalf("%s %d: %v", c.kind, c.id, err)
+		}
+		sc, _ = secondAuthorScript(t, host)
+		got := scriptNodes(sc, editKinds[c.kind])[0]
+		if got.ID != before.ID || got.Opcode != c.id || got.Type != types || got.Value != values {
+			t.Fatalf("%s %d with %v reloaded as %+v", c.kind, c.id, c.args, got)
+		}
 	}
+}
+
+func TestSecondMapRemainingScriptOperationsAreNamedAndEdit(t *testing.T) {
 	host := secondNewNodes(t)
 	word := func(condition bool, id uint32) string {
 		row, ok := scriptprofile.OpRow(scriptprofile.OpsSecond, condition, id)

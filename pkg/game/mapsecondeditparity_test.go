@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -91,5 +92,41 @@ func TestSecondMapReportsAnExtendedRecordUnderAlmName(t *testing.T) {
 	}
 	if !found("m.alm") || found("m.almx") {
 		t.Fatal("extended-name: want a finding under .alm and none under .almx")
+	}
+}
+
+func TestEditorReportFollowsTheExtendedMapFileName(t *testing.T) {
+	second, err := alm.AppendScriptRecord(secondFixtureMap(), alm.ScriptRecord{Variables: 1}, alm.SecondFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		x    *MapInspector
+		data []byte
+	}{
+		{"first", insideInspector(t), insideMap(t, true)},
+		{"second", secondTestInspector(t), second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			source := filepath.Join(dir, "bridge.alm")
+			writeTestPlayInput(t, source, withInside(t, tc.data, insidePages()))
+			host := insideHost(t, tc.x, source)
+			for _, rows := range [][]ui.InspectionFinding{host.Report(), findings(t, tc.x, host.model, source)} {
+				if got := ofRule(rows, ruleExtendedName); len(got) != 1 || got[0].Error {
+					t.Errorf("want one file name warning on open, got %s", findingText(rows))
+				}
+			}
+			target, err := host.SaveAs(filepath.Join(dir, "bridge.almx"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, h := range []*mapInspectionEdits{host, insideHost(t, tc.x, target)} {
+				if got := ofRule(h.Report(), ruleExtendedName); len(got) != 0 {
+					t.Errorf("warning under the saved name %q: %+v", h.MapSource(), got)
+				}
+			}
+		})
 	}
 }
