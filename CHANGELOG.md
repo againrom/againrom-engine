@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] New Character now asks a Clan under the Name and keeps it with the name; Select Connection shows its head and the dark bar on the selected row, and Create or Join Game's heads, row ends and dark Join match the original.
 - [ROM1] A weak unit of a Move group that stood still at a cell it could not reach and then flees keeps that stop, as in the original; before, the flee freed it and it walked on.
 - [ROM2] A hero seated in the tavern (Iglez, Dina) shows a doll built from the gear he wears now, also after a change in the shop, and his seat picture is the tavern's animated hero sheet (the mage or the fighter one), not a mercenary's sheet and not a still doll.
 - [ROM2] Second game, Easy difficulty: a creature placed with an authored current health no longer shows more life than its halved maximum (the info panel read 15/7 on a Bat); the health is halved with the maximum.

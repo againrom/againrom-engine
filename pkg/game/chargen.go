@@ -154,8 +154,9 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 		// into the enter line's installed name (TEXT-073).
 		name := l.PreCreate.Name
 		setup.Name = name.Unnamed
-		setup.PreCreate = &ui.ChargenPreCreate{Prompt: a.Prompt, Back: a.Back, Art: a.Presentation,
+		setup.PreCreate = &ui.ChargenPreCreate{Prompt: a.Prompt, ClanPrompt: a.ClanPrompt, Back: a.Back, Art: a.Presentation,
 			HeroNames: a.HeroNames, Unnamed: name.Unnamed, EnterName: a.EnterName, LastPress: name.LastPress}
+		setup.ClanSeparator = "|" // unitlabels.go splits the stored name here (DIV-6200)
 		setup.EncodeName = func(r rune) (byte, bool) { return textinput.EncodeRune(r, a.Selector) }
 		setup.Detailed = &ui.ChargenDetailed{Back: a.Back, Reset: a.Reset, Play: a.Play,
 			EmptyName: a.EmptyName, ReservedName: a.ReservedName, SkillHover: a.SkillHover}

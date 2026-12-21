@@ -243,17 +243,20 @@ type GeneratorPreCreate struct {
 	Background GeneratorArt       `json:"background"`
 	Mask       GeneratorMask      `json:"mask"`
 	Name       GeneratorNameField `json:"name"`
-	Heroes     []GeneratorHero    `json:"heroes"`
-	HeroOrder  []int              `json:"hero-order"`
-	HeroSound  string             `json:"hero-sound"`
-	Levels     []GeneratorLevel   `json:"levels"`
-	Back       GeneratorButton    `json:"back"`
-	Forward    GeneratorButton    `json:"forward"`
-	Sparkle    *GeneratorSparkle  `json:"sparkle"`
-	Loops      []GeneratorLoop    `json:"loops"`
-	Focus      []string           `json:"focus"`
-	Keys       GeneratorKeys      `json:"keys"`
-	Cite       []string           `json:"cite"`
+	// Clan is the optional second field under the name (DIV-6200); nil keeps
+	// the first game's single-field page.
+	Clan      *GeneratorNameField `json:"clan"`
+	Heroes    []GeneratorHero     `json:"heroes"`
+	HeroOrder []int               `json:"hero-order"`
+	HeroSound string              `json:"hero-sound"`
+	Levels    []GeneratorLevel    `json:"levels"`
+	Back      GeneratorButton     `json:"back"`
+	Forward   GeneratorButton     `json:"forward"`
+	Sparkle   *GeneratorSparkle   `json:"sparkle"`
+	Loops     []GeneratorLoop     `json:"loops"`
+	Focus     []string            `json:"focus"`
+	Keys      GeneratorKeys       `json:"keys"`
+	Cite      []string            `json:"cite"`
 }
 
 // GeneratorPane is one detail-page picture drawn into a rectangle.
@@ -630,6 +633,14 @@ func (d *GeneratorDescription) validate() error {
 	if !oneOf(p.Name.Prompt.Align, "left", "right") {
 		return fmt.Errorf("prompt alignment %q", p.Name.Prompt.Align)
 	}
+	if c := p.Clan; c != nil {
+		if !oneOf(c.Prompt.Align, "left", "right") {
+			return fmt.Errorf("clan prompt alignment %q", c.Prompt.Align)
+		}
+		if c.Cap <= 0 || c.CaretMS <= 0 {
+			return fmt.Errorf("clan cap %d, caret %d ms", c.Cap, c.CaretMS)
+		}
+	}
 	if !oneOf(d.Words.TipFont, "text", "install") {
 		return fmt.Errorf("tip font %q", d.Words.TipFont)
 	}
@@ -702,6 +713,8 @@ func generatorControlNamed(name string) (chargenControl, bool) {
 	switch name {
 	case "name":
 		return chargenName, true
+	case "clan":
+		return chargenClan, true
 	case "back":
 		return chargenBack, true
 	case "forward":

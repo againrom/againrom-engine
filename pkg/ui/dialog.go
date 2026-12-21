@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"image"
 	"image/color"
+	"image/draw"
 
 	"againrom/pkg/render/text"
 )
@@ -66,6 +67,13 @@ type Dialog struct {
 	// AnswerSize, AnswerGap and AnswerBottom.
 	Window                        image.Point
 	ListTop, ListRows, ListMargin int
+	// HeadLift raises a list window's heads above their row (DIV-6200); zero
+	// keeps today's row. ListBarGap is the space between each list's rows and
+	// its bar, shortening the rows on the bar side; zero keeps today's edge.
+	// HasSelectedRow fills SelectedRow's row dark across its full width.
+	HeadLift, ListBarGap int
+	HasSelectedRow       bool
+	SelectedRow          int
 	// TitleInk and TextInk, when set, replace a notice window's title ink
 	// and its rows' or lines' ink; HeadInks the heads' inks by index.
 	// TextLeft starts a text window's lines at its text box's left edge;
@@ -178,6 +186,9 @@ type dialogLayout struct {
 	// Wells and Bars are the empty lists beside a list window's first.
 	Wells []editField
 	Bars  []vScrollBar
+	// HeadLift raises the heads; RowFill is the selected row's dark bar.
+	HeadLift int
+	RowFill  image.Rectangle
 	// Portrait is a notice's pane, painted right after the frames.
 	Portrait image.Rectangle
 }
@@ -273,6 +284,9 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	for _, w := range l.Wells {
 		drawEditField(dst, w, nil)
 	}
+	if !l.RowFill.Empty() {
+		draw.Draw(dst, l.RowFill, &image.Uniform{C: listSelectDark}, image.Point{}, draw.Src)
+	}
 	for _, b := range l.Bars {
 		drawVScrollBar(dst, frames, b)
 	}
@@ -297,7 +311,7 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	for i, r := range l.Answers {
 		answer := s.answer(i)
 		inside := pointerOK && pointer.In(r)
-		b := pushButton{Rect: r, Label: answer.Label, Hover: inside, Inside: inside, Disabled: answer.Disabled}
+		b := pushButton{Rect: r, Label: answer.Label, Hover: inside, Inside: inside, Disabled: answer.Disabled || answer.DisabledLook}
 		if s.Latch != nil {
 			b.Pressed = s.Latch.Pressed(i)
 		}
@@ -306,10 +320,12 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 }
 
 // dialogAnswer is one answer of a dialog: its label, and Disabled when the
-// page sets it unable to act: drawn disabled, its press refused.
+// page sets it unable to act: drawn disabled, its press refused; DisabledLook
+// only draws it dark while its press still acts.
 type dialogAnswer struct {
-	Label    string
-	Disabled bool
+	Label        string
+	Disabled     bool
+	DisabledLook bool
 }
 
 // String is the answer's label.
@@ -377,7 +393,7 @@ func paintDialog(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dialog, 
 func layoutDialog(s Dialog, f *text.Font) dialogLayout {
 	b := s.window()
 	l := dialogLayout{Rect: b, Body: b, Frames: s.Frames, Lines: s.Lines, Bar: s.Bar, Picker: s.Picker, Portrait: s.Portrait,
-		LinePitch: s.LinePitch, Answers: s.answerRects(b)}
+		LinePitch: s.LinePitch, Answers: s.answerRects(b), HeadLift: s.HeadLift}
 	if l.Frames == nil {
 		l.Frames = []dialogFrame{s.windowFrame(b)}
 	}
@@ -516,7 +532,8 @@ func placeDialogList(l *dialogLayout, s Dialog, f *text.Font) {
 		}
 		rows = max((answer.Min.Y-8-hintHeight-8-listBottomExtra-top)/pitch, 1)
 	}
-	l.List = newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize, top), rows, f)
+	l.List = newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize-s.ListBarGap, top), rows, f)
+	l.List.BarGap = s.ListBarGap
 	l.Hint = image.Rect(b.Min.X+m, l.List.Rect.Max.Y+8, b.Max.X-m, answer.Min.Y-4)
 }
 
@@ -666,6 +683,10 @@ func placeDialogListRows(l *dialogLayout, s Dialog, f *text.Font, others []listB
 				l.Wells = append(l.Wells, editField{Rect: image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)})
 			}
 		}
+		if s.HasSelectedRow && s.SelectedRow >= 0 && s.SelectedRow < l.List.Rows {
+			r := l.List.Row(s.SelectedRow)
+			l.RowFill = image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)
+		}
 	}
 	for i := 0; i < l.List.Rows && top+i < len(lines); i++ {
 		ln := lines[top+i]
@@ -732,8 +753,9 @@ func splitNoticeLists(l *dialogLayout, n int) (others []listBox, heads []image.P
 	width := (full.Bar().Max.X - left - (n-1)*noticeWindowMargin) / n
 	for i := range n {
 		x := left + i*(width+noticeWindowMargin)
-		heads = append(heads, image.Pt(x, full.Rect.Min.Y+listTextY))
-		box := listAtPitch(image.Rect(x, full.Rect.Min.Y+full.Pitch, x+width-widgetSpriteSize, full.Rect.Max.Y), max(full.Rows-1, 1), full.Pitch)
+		heads = append(heads, image.Pt(x, full.Rect.Min.Y+listTextY-l.HeadLift))
+		box := listAtPitch(image.Rect(x, full.Rect.Min.Y+full.Pitch, x+width-widgetSpriteSize-l.List.BarGap, full.Rect.Max.Y), max(full.Rows-1, 1), full.Pitch)
+		box.BarGap = full.BarGap
 		if i == 0 {
 			l.List = box
 		} else {

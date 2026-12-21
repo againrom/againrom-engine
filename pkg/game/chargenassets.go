@@ -16,6 +16,7 @@ import (
 type ChargenAssets struct {
 	Presentation *ui.ChargenPresentation
 	Prompt       string
+	ClanPrompt   string
 	Back         string
 	Play         string
 	Reset        string
@@ -283,6 +284,11 @@ func LoadChargenAssets(src terrain.EntrySource, l *ui.GeneratorDescription, game
 	}
 	if a.Prompt, err = get(pre.Name.Prompt.Slot); err != nil {
 		return nil, err
+	}
+	if pre.Clan != nil {
+		if a.ClanPrompt, err = get(pre.Clan.Prompt.Slot); err != nil {
+			return nil, err
+		}
 	}
 	if s := d.Refusals.EmptySlot; s != nil {
 		if a.EmptyName, err = get(*s); err != nil {

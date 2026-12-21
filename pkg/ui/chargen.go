@@ -59,6 +59,9 @@ type ChargenSetup struct {
 	// EncodeName turns a typed rune into the install's stored byte. Nil retains
 	// the legacy UTF-8 test seam; real setups always supply it.
 	EncodeName func(rune) (byte, bool)
+	// ClanSeparator is what joins the name and the clan in the stored name
+	// (the game's fact, set by the game); typing it is refused.
+	ClanSeparator string
 
 	// Detailed is the source-backed wording used after Forward. It is nil for
 	// the legacy diagnostic screen.
@@ -140,9 +143,10 @@ const (
 // drawing data itself lives in ChargenPresentation so the state model has no
 // image or archive dependency.
 type ChargenPreCreate struct {
-	Prompt string
-	Back   string
-	Art    *ChargenPresentation
+	Prompt     string
+	ClanPrompt string
+	Back       string
+	Art        *ChargenPresentation
 	// HeroNames are the name field's per-picture texts in preChoiceParts'
 	// picture order (TEXT-074), and Unnamed is the text the field is seeded
 	// with when no name was given (TEXT-073). Together they are the default
@@ -262,6 +266,8 @@ type Chargen struct {
 	sparkElapsed time.Duration
 	setup        ChargenSetup
 	name         string
+	clan         string
+	clanFocused  bool
 	lastPressed  int // the picture the last hero press chose (TEXT-074)
 	caret        caretBlink
 	choiceIndex  []int // current option index, one per Choices row
@@ -406,6 +412,7 @@ func (c *Chargen) SelectPreChoice(choice int) {
 // name. A typed name is kept. The difficulty is not touched.
 func (c *Chargen) enterPreCreate() {
 	c.preChoice, c.lastPressed = 0, 0
+	c.clanFocused = false
 	c.preTip, c.preStep, c.cycleDraw = c.setup.TipsOn, 0, -1
 	if pre := c.setup.PreCreate; pre != nil && c.defaultName() && pre.EnterName != "" {
 		c.name = pre.EnterName
@@ -726,18 +733,56 @@ func (c *Chargen) nameCap() int {
 	return int(^uint(0) >> 1)
 }
 
-// EditName applies typed characters and one backspace edge (TEXT-075). The
-// field only appends: under the cap a character's byte goes to the end unless
-// it is below 0x20, and backspace removes the last byte. Nothing selects or
-// replaces, so the first keystroke extends a default name. A character under
-// the cap also restarts the caret; one at the cap and backspace do not.
+// hasClan reports a layout whose pre-create page has the clan field.
+func (c *Chargen) hasClan() bool {
+	l := c.layout()
+	return l != nil && l.PreCreate.Clan != nil
+}
+
+// clanCap is the clan field's byte cap: the layout's own cap, and the bytes
+// left of the character file's name after name, a vertical bar and the clan.
+func (c *Chargen) clanCap() int {
+	l := c.layout()
+	if l == nil || l.PreCreate.Clan == nil {
+		return 0
+	}
+	cap := l.PreCreate.Clan.Cap
+	if left := connectNameLimit - len(c.name) - 1; cap > left {
+		cap = left
+	}
+	return max(cap, 0)
+}
+
+// EditName applies typed characters and one backspace edge (TEXT-075) to the
+// focused field: the clan when it has the focus on a page with a clan field,
+// else the name. The field only appends: under the cap a character's byte
+// goes to the end unless it is below 0x20, and backspace removes the last
+// byte. Nothing selects or replaces, so the first keystroke extends a default
+// name. A character under the cap also restarts the caret; one at the cap and
+// backspace do not. A typed vertical bar is refused so the stored name and
+// clan stay one split.
 func (c *Chargen) EditName(typed string, backspace bool) {
 	if c == nil {
 		return
 	}
-	state := widgetkit.EditText(TextInputState{Text: c.name}, TextInputKeys{Typed: typed, Backspace: backspace},
-		TextInputRules{ByteUnits: true, AppendOnly: true, SplitLineBreaks: true, Limit: c.nameCap(), Encode: c.encodeName})
-	c.name = state.Text
+	text, rules := c.name, TextInputRules{ByteUnits: true, AppendOnly: true, SplitLineBreaks: true, Limit: c.nameCap(), Encode: c.encodeName}
+	if c.clanFocused && c.hasClan() {
+		text = c.clan
+		rules.Limit = c.clanCap()
+		if rules.Limit <= 0 {
+			rules.Accept = func(rune) bool { return false }
+		}
+	}
+	if c.hasClan() {
+		refuse := rules.Accept
+		rules.Accept = func(r rune) bool { return string(r) != c.setup.ClanSeparator && (refuse == nil || refuse(r)) }
+	}
+	state := widgetkit.EditText(TextInputState{Text: text}, TextInputKeys{Typed: typed, Backspace: backspace}, rules)
+	if c.clanFocused && c.hasClan() {
+		c.clan = state.Text
+	} else {
+		c.name = state.Text
+	}
 	c.caret.restart = c.caret.restart || state.TypedBelowLimit
 }
 
@@ -758,6 +803,31 @@ func (c *Chargen) NameText() string {
 		return ""
 	}
 	return c.name
+}
+
+// ClanText is the clan field's text.
+func (c *Chargen) ClanText() string {
+	if c == nil {
+		return ""
+	}
+	return c.clan
+}
+
+// clanFieldFocused reports whether typing goes to the clan field.
+func (c *Chargen) clanFieldFocused() bool { return c != nil && c.clanFocused && c.hasClan() }
+
+// focusClan gives the clan field the typing focus when the page has one.
+func (c *Chargen) focusClan() {
+	if c != nil && c.hasClan() {
+		c.clanFocused = true
+	}
+}
+
+// focusName gives the name field the typing focus.
+func (c *Chargen) focusName() {
+	if c != nil {
+		c.clanFocused = false
+	}
 }
 
 // Focus reports the index of the focused row, into the same combined list
@@ -982,7 +1052,11 @@ func (c *Chargen) Result() (ChargenResult, bool) {
 	}
 	choices := append([]int(nil), c.choiceIndex...)
 	stats := append([]int(nil), c.statValue...)
-	return ChargenResult{Name: c.name, Choices: choices, Stats: stats, Difficulty: c.Difficulty()}, true
+	name := c.name
+	if c.clan != "" {
+		name += c.setup.ClanSeparator + c.clan
+	}
+	return ChargenResult{Name: name, Choices: choices, Stats: stats, Difficulty: c.Difficulty()}, true
 }
 
 // TipPanel is the showing page's tip popup: pre-create with its step's row

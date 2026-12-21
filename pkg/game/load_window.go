@@ -42,7 +42,7 @@ func (f *FrontEnd) connectionWords() ui.ConnectionWords {
 // protocol row.
 func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
 	w := ui.ConnectionWords{Protocol: protocol}
-	t.Overlay(map[int]*string{146: &w.Select, 149: &w.Settings, 116: &w.Prompt, 142: &w.CreateOrJoin, 83: &w.Games,
+	t.Overlay(map[int]*string{146: &w.Select, 80: &w.Head, 149: &w.Settings, 116: &w.Prompt, 142: &w.CreateOrJoin, 83: &w.Games,
 		85: &w.Players, 87: &w.Join, 86: &w.Create, 0: &w.OK, 1: &w.Cancel})
 	return w
 }

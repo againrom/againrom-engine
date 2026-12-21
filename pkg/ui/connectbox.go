@@ -17,13 +17,13 @@ import (
 // prompt ('#' breaks a line), Create or Join Game's title, its list heads
 // and buttons, and the boxes' Ok and Cancel.
 type ConnectionWords struct {
-	Select, Protocol, Settings, Prompt string
-	CreateOrJoin, Games, Players       string
-	Join, Create, OK, Cancel           string
+	Select, Head, Protocol, Settings, Prompt string
+	CreateOrJoin, Games, Players             string
+	Join, Create, OK, Cancel                 string
 }
 
 func defaultConnectionWords() ConnectionWords {
-	return ConnectionWords{Select: "Select Connection for Multiplayer Game", Protocol: "Internet TCP/IP Connection For DirectPlay",
+	return ConnectionWords{Select: "Select Connection for Multiplayer Game", Head: "Select Connection", Protocol: "Internet TCP/IP Connection For DirectPlay",
 		Settings: "TCP/IP Settings", Prompt: "Enter the computer name or IP address, or leave it blank.",
 		CreateOrJoin: "Create or Join Game", Games: "Games", Players: "Players", Join: "Join", Create: "Create", OK: "Ok", Cancel: "Cancel"}
 }
@@ -38,7 +38,7 @@ func (f *flow) connectionWords() ConnectionWords {
 	for _, p := range []struct {
 		got *string
 		def string
-	}{{&w.Select, d.Select}, {&w.Protocol, d.Protocol},
+	}{{&w.Select, d.Select}, {&w.Head, d.Head}, {&w.Protocol, d.Protocol},
 		{&w.Settings, d.Settings}, {&w.Prompt, d.Prompt}, {&w.CreateOrJoin, d.CreateOrJoin}, {&w.Games, d.Games},
 		{&w.Players, d.Players}, {&w.Join, d.Join}, {&w.Create, d.Create}, {&w.OK, d.OK}, {&w.Cancel, d.Cancel}} {
 		if *p.got == "" {
@@ -91,11 +91,13 @@ var (
 	// connectSelectBox is Select Connection's window: six framed rows, Ok
 	// and Cancel wide under them; the one row is the selected one.
 	connectSelectBox = Dialog{Window: image.Pt(576, 288), ListTop: 82, ListRows: 6, ListMargin: 42,
+		HasSelectedRow: true, SelectedRow: 0, HeadInks: []color.RGBA{connectGold},
 		AnswerSize: image.Pt(166, 21), AnswerGap: 84, AnswerBottom: 30, TitleInk: connectInk, TextInk: connectGold}
 	// connectGamesBox is Create or Join Game's window as the owner's
 	// picture of the original has it: two lists of nine framed rows under
 	// their heads, the four answers inside the corner ornaments.
 	connectGamesBox = Dialog{Window: image.Pt(584, 352), ListTop: 80, ListRows: 9, ListMargin: 53,
+		HeadLift: 9, ListBarGap: 3,
 		AnswerSize: image.Pt(90, 22), AnswerGap: 22, AnswerBottom: 30,
 		TitleInk: connectInk, HeadInks: []color.RGBA{connectGold, connectInk}}
 )
@@ -187,7 +189,7 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 	switch stage {
 	case connectSelect:
 		d := connectSelectBox
-		d.Title, d.Runs, d.Answers = w.Select, []noticeRow{{{Text: w.Protocol}}}, dialogAnswers(w.OK, w.Cancel)
+		d.Title, d.Heads, d.Runs, d.Answers = w.Select, []string{w.Head}, []noticeRow{{{Text: w.Protocol}}}, dialogAnswers(w.OK, w.Cancel)
 		return d
 	case connectSettings:
 		// The prompt stands on one line, as the original's box shows it.
@@ -199,9 +201,11 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		d := connectGamesBox
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
 		// Games lists no game; Join needs a join seam and the address the
-		// TCP/IP Settings field holds (DIV-5196).
+		// TCP/IP Settings field holds (DIV-5196). Join draws dark while no
+		// game is listed (DIV-6200).
 		noJoin := f.pages.characterFiles.Join == nil || f.loadUI.connect.address == ""
-		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: noJoin},
+		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true},
+			{Label: w.Join, Disabled: noJoin, DisabledLook: len(d.Runs) == 0},
 			{Label: w.Create}, {Label: w.Cancel}}, connectCreate
 		return d
 	case connectLobby:

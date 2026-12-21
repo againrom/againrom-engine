@@ -59,6 +59,7 @@ type chargenControl uint8
 const (
 	chargenNone chargenControl = iota
 	chargenName
+	chargenClan
 	chargenChoice0
 	chargenChoice1
 	chargenChoice2
@@ -230,6 +231,10 @@ func preControlRegion(l *GeneratorDescription, id chargenControl) image.Rectangl
 	switch id {
 	case chargenName:
 		return p.Name.Rect.Rectangle()
+	case chargenClan:
+		if p.Clan != nil {
+			return p.Clan.Rect.Rectangle()
+		}
 	case chargenBack:
 		if p.Back.Region != nil {
 			return p.Back.Region.Rectangle()
@@ -454,6 +459,9 @@ func preControlAt(c *Chargen, p image.Point) chargenControl {
 	if rows.holds(int(chargenName), p) {
 		return chargenName
 	}
+	if rows.holds(int(chargenClan), p) {
+		return chargenClan
+	}
 	if art := c.art(); art != nil && art.PreMask != nil {
 		if !p.In(art.PreMask.Bounds()) {
 			return chargenNone
@@ -523,6 +531,8 @@ func chargenControlName(id chargenControl) (string, bool) {
 		return "", false
 	case id == chargenName:
 		return "name", true
+	case id == chargenClan:
+		return "clan", true
 	case id == chargenBack:
 		return "back", true
 	case id == chargenForward:
@@ -568,11 +578,11 @@ func ChargenDetailedNavLabelRects(c *Chargen) []image.Rectangle {
 	return out
 }
 
-// promptOrigin is where the pre-create prompt's first cell draws: its own
+// promptOrigin is where a pre-create prompt's first cell draws: its own
 // origin left-aligned, or its width before the origin right-aligned.
-func promptOrigin(l *GeneratorDescription, font *text.Font, prompt string) image.Point {
-	at := l.PreCreate.Name.Prompt.At.Pt()
-	if l.PreCreate.Name.Prompt.Align == "right" && font != nil {
+func promptOrigin(p *GeneratorPrompt, font *text.Font, prompt string) image.Point {
+	at := p.At.Pt()
+	if p.Align == "right" && font != nil {
 		w, _ := font.Measure(prompt)
 		at.X -= w
 	}
@@ -615,12 +625,20 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 		if pre.Name.Over {
 			put = font.DrawOver
 		}
-		promptAt, nameAt := promptOrigin(l, font, c.setup.PreCreate.Prompt), pre.Name.TextAt.Pt()
-		put(dst, c.setup.PreCreate.Prompt, promptAt.X, promptAt.Y, pre.Name.Prompt.Ink.RGBA())
-		field := editField{Rect: dst.Bounds(), Focus: true, Phase: c.CaretVisible(), Look: &editLook{Plain: true, Tail: "|", At: &nameAt}}
-		drawEditField(dst, field, func(at image.Point) {
-			put(dst, field.Shown(c.NameText()), at.X, at.Y, pre.Name.Ink.RGBA())
-		})
+		focused := c.clanFieldFocused()
+		drawField := func(prompt *GeneratorPrompt, promptText string, field *GeneratorNameField, value string, isFocused bool) {
+			promptAt := promptOrigin(prompt, font, promptText)
+			put(dst, promptText, promptAt.X, promptAt.Y, prompt.Ink.RGBA())
+			at := field.TextAt.Pt()
+			edit := editField{Rect: dst.Bounds(), Focus: isFocused, Phase: c.CaretVisible(), Look: &editLook{Plain: true, Tail: "|", At: &at}}
+			drawEditField(dst, edit, func(at image.Point) {
+				put(dst, edit.Shown(value), at.X, at.Y, field.Ink.RGBA())
+			})
+		}
+		drawField(&pre.Name.Prompt, c.setup.PreCreate.Prompt, &pre.Name, c.NameText(), !focused)
+		if pre.Clan != nil {
+			drawField(&pre.Clan.Prompt, c.setup.PreCreate.ClanPrompt, pre.Clan, c.ClanText(), focused)
+		}
 	}
 	c.paintSparkle(dst)
 	composeChargenTip(dst, c, tipState)

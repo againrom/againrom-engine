@@ -3867,7 +3867,7 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 		a.chargenPairControl = hit
 		// Difficulty, hero, OK and the amulet act on the left press
 		// (VIDEO-SFX-058); the name field keeps its completed release.
-		if hit != chargenNone && hit != chargenName {
+		if hit != chargenNone && hit != chargenName && hit != chargenClan {
 			a.activatePreCreate(c, hit, true, double)
 			if a.flow.screen != ScreenChargen || c.Stage() != PreCreateStage {
 				a.chargenPress.Clear()
@@ -3884,7 +3884,7 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 	}
 	if in.PrimaryReleased {
 		_, released := a.chargenPress.Release(int(hit), hit != chargenNone)
-		activate := released && hit == chargenName
+		activate := released && (hit == chargenName || hit == chargenClan)
 		if activate {
 			a.activatePreCreate(c, hit, true, false)
 		}
@@ -3892,11 +3892,20 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 	}
 	keys := c.keys()
 	if in.Enter {
-		if keys.Enter == "forward" {
+		switch {
+		case keys.Enter == "forward" && c.clanFieldFocused():
 			a.preCreateForward(c, true)
-		} else {
+		case keys.Enter == "forward" && c.hasClan() && c.preFocusControl() == chargenName:
+			c.focusClan()
+		case keys.Enter == "forward":
+			a.preCreateForward(c, true)
+		default:
 			a.activatePreCreate(c, c.preFocusControl(), false, false)
 		}
+		return
+	}
+	if c.hasClan() && !c.clanFocused && c.preFocusControl() == chargenName && (in.Down || in.PaneMode) {
+		c.focusClan()
 		return
 	}
 	if keys.FocusKeys && in.Up {
@@ -3907,7 +3916,7 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 		c.Move(1)
 		return
 	}
-	if (keys.Typing == "always" || c.preFocusControl() == chargenName) && (in.Backspace || in.Typed != "") {
+	if (keys.Typing == "always" || c.preFocusControl() == chargenName || c.preFocusControl() == chargenClan) && (in.Backspace || in.Typed != "") {
 		c.EditName(in.Typed, in.Backspace)
 	}
 }
@@ -3975,7 +3984,15 @@ func (a *App) activatePreCreate(c *Chargen, id chargenControl, pointer, double b
 			a.preCreateSounds.RestartFor("character-precreate", a.soundPlayer, a.namedSounds(), c.levelSound(int(id-chargenLevel0)))
 		}
 	case chargenName:
-		c.focus = c.focusIndex(chargenName)
+		if i := c.focusIndex(chargenName); i >= 0 {
+			c.focus = i
+		}
+		c.focusName()
+	case chargenClan:
+		if i := c.focusIndex(chargenClan); i >= 0 {
+			c.focus = i
+		}
+		c.focusClan()
 	case chargenChoice0, chargenChoice1, chargenChoice2, chargenChoice3:
 		c.SelectPreChoice(int(id - chargenChoice0))
 		if double && c.keys().DoubleClickForward {
