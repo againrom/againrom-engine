@@ -311,7 +311,7 @@ func (e *MapEditor) PanelLines() []string {
 	if !e.PanelOpen() {
 		return nil
 	}
-	s, _ := e.panelSpec()
+	s, _ := e.listSpec()
 	var out []string
 	for _, r := range s.Rows {
 		out = append(out, collapseGaps(r.Label+" "+r.Value))
@@ -335,13 +335,12 @@ func (e *MapEditor) controlPanelRowRect(n int) (image.Rectangle, bool) {
 
 // panelPress is a press on the panel.
 func (e *MapEditor) panelPress(p image.Point) {
-	_, links := e.panelSpec()
 	s, _ := e.listSpec()
 	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
 	case popupClose:
 		e.cancelPopup(popList)
 	case popupRowLine, popupRowControl:
-		if n < len(links) {
+		if links := e.listKeep.links; n < len(links) {
 			e.panelFollowLine(links[n])
 		}
 	}
@@ -398,7 +397,7 @@ func (e *MapEditor) openMetadata(key string) {
 	for n, f := range fields {
 		if f.Key == key {
 			e.leave(leaveDrag | leavePick)
-			e.openPrompt(editorPrompt{kind: promptWorkspace, scope: "metadata", field: n, path: fieldInput(f)})
+			e.openWorkspacePrompt(host, "metadata", fields, n)
 			return
 		}
 	}

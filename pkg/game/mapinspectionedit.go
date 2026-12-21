@@ -106,19 +106,34 @@ func (s *mapInspectionEdits) workspaceSame() bool {
 	if len(s.savedWorkspace) == 0 || len(s.workspaceImage) == 0 {
 		return sameWorkspace(s.savedWorkspace, s.workspaceImage)
 	}
-	k := &s.sameKeep
-	if k.saved == &s.savedWorkspace[0] && k.image == &s.workspaceImage[0] && k.savedLen == len(s.savedWorkspace) && k.imageLen == len(s.workspaceImage) {
+	k, key := &s.sameKeep, s.workspaceKey()
+	if k.key == key {
 		return k.same
 	}
 	same := sameWorkspace(s.savedWorkspace, s.workspaceImage)
-	*k = workspaceSameKeep{saved: &s.savedWorkspace[0], image: &s.workspaceImage[0], savedLen: len(s.savedWorkspace), imageLen: len(s.workspaceImage), same: same}
+	*k = workspaceSameKeep{key: key, same: same}
 	return same
 }
 
 type workspaceSameKeep struct {
+	key  workspaceImageKey
+	same bool
+}
+
+type workspaceImageKey struct {
 	saved, image       *byte
 	savedLen, imageLen int
-	same               bool
+}
+
+func (s *mapInspectionEdits) workspaceKey() workspaceImageKey {
+	k := workspaceImageKey{savedLen: len(s.savedWorkspace), imageLen: len(s.workspaceImage)}
+	if k.savedLen > 0 {
+		k.saved = &s.savedWorkspace[0]
+	}
+	if k.imageLen > 0 {
+		k.image = &s.workspaceImage[0]
+	}
+	return k
 }
 
 func (s *mapInspectionEdits) CanUndo() bool {
@@ -170,6 +185,32 @@ type documentInputs struct {
 	panelWords *ui.Words
 }
 
+func (s *mapInspectionEdits) documentInputs() documentInputs {
+	x := s.inspector
+	in := documentInputs{source: s.source, mod: x.mod, archives: x.archives,
+		table: x.table, tiles: x.tiles, statics: x.statics, structures: x.structures, units: x.units, font: x.font, panelWords: x.panelWords}
+	if s.model != nil || s.workspace != nil {
+		in.mission = s.mission()
+	}
+	if x.archives != nil {
+		in.language = x.archives.Base.Profile.Language
+	}
+	return in
+}
+
+func (s *mapInspectionEdits) ListStamp(panel bool) any {
+	var texts string
+	if panel && s.model != nil {
+		texts = s.textsStamp()
+	}
+	return struct {
+		documentInputs
+		workspace                             *editorWorkspaceState
+		images                                workspaceImageKey
+		texts, page, eventNote, objectiveNote string
+	}{s.documentInputs(), s.workspace, s.workspaceKey(), texts, s.page, s.eventNote, s.objectiveNote}
+}
+
 // builtDocument is the document project built last, with what it was built
 // from. doc is a copy: what is set on the document handed out stays off it.
 type builtDocument struct {
@@ -190,11 +231,8 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	if err != nil {
 		return nil, err
 	}
-	in := documentInputs{model: m, view: view, source: s.source, mission: x.testPlayNumber(w), mod: x.mod, archives: x.archives,
-		table: x.table, tiles: x.tiles, statics: x.statics, structures: x.structures, units: x.units, font: x.font, panelWords: x.panelWords}
-	if x.archives != nil {
-		in.language = x.archives.Base.Profile.Language
-	}
+	in := s.documentInputs()
+	in.model, in.view = m, view
 	globals := x.modGlobalList(w)
 	var labels map[uint32]string
 	if w != nil {

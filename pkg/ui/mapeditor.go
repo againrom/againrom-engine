@@ -403,7 +403,8 @@ type MapEditor struct {
 	mcpSwitch                   func(on bool) error // starts or stops the MCP server; nil: the window has no switch
 	mcpFixed                    bool                // the server's transport cannot be switched from the window
 	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
-	specKeep                    specKeep            // the object spec built once within one chrome composition
+	listKeep                    listKeep
+	specKeep                    specKeep // the object spec built once within one chrome composition
 	framePictures               map[*terrain.StaticFrame]*image.RGBA
 	worldMapScaled              worldMapScaled // the world map picture scaled once per size
 	worldMapStepAt              time.Time      // when the path preview last stepped

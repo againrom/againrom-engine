@@ -178,16 +178,12 @@ func (e *MapEditor) ChromeWitness() ChromeWitness {
 // canvasSpan is the span of recorded calls the last canvas view drew.
 var canvasSpan = [2]int{-1, -1}
 
-// specKeep holds the object and list specs within one composition, which no
-// event can interrupt, so each is built once.
+// specKeep holds the object spec within one composition.
 type specKeep struct {
 	on, set bool
 	s       popupSpec
 	links   []int
 	ok      bool
-	list    popupSpec
-	listOK  bool
-	listSet bool
 }
 
 // chromeSpecKey is s without its canvas and the edit fields' encoders (a

@@ -180,6 +180,7 @@ func TestVariablesTableRowSelectsItsTriggerDockedAndFloating(t *testing.T) {
 				t.Fatalf("the Spare row selected %d", e.selected)
 			}
 			e.doc.Script.Triggers[1].Cmp[0] = 1
+			e.docWritten()
 			if got := e.ListLines(); got[0] != "30\t7\t"+e.word("editor.cmp.1")+"\t"+fmt.Sprintf(e.word("editor.trigger.title"), 2)+"  Count" {
 				t.Fatalf("the table did not follow the edit: %q", got)
 			}

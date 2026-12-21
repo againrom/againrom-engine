@@ -137,12 +137,15 @@ const (
 	blockDescription
 )
 
+func mapDescription(m *alm.Map, r *editRow) string {
+	return [...]string{shortDescription: m.Description, blockDescription: m.DescriptionBlock}[r.descriptionField]
+}
+
 func mapFacts(m *alm.Map, err error, r *editRow, name alm.TextField) ui.InspectionMapFacts {
 	if err != nil {
 		return ui.InspectionMapFacts{}
 	}
-	descriptions := [...]string{shortDescription: m.Description, blockDescription: m.DescriptionBlock}
-	f := ui.InspectionMapFacts{Name: name.Decode([]byte(m.Name)), Description: descriptions[r.descriptionField], Mode: m.Meta.Word70,
+	f := ui.InspectionMapFacts{Name: name.Decode([]byte(m.Name)), Description: mapDescription(m, r), Mode: m.Meta.Word70,
 		Players: len(m.Groups), Sides: mapSides(m.Groups, r.allyKeep, r.allyIs)}
 	for _, d := range mapload.DropCells(m) {
 		f.Drops = append(f.Drops, image.Pt(int(d.X), int(d.Y)))

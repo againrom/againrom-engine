@@ -550,7 +550,7 @@ func (e *MapEditor) groupsSpec() popupSpec {
 	e.wholeNoteBind(sc)
 	s, _ := groupsDesc().build(sc, e.word)
 	if !e.groupSel.set {
-		s.Rows, _ = e.groupsList(e.groupsWidth())
+		s.Rows, e.listKeep.groups = e.groupsList(e.groupsWidth())
 	}
 	s.At, s.Bounds = e.keptCorner(popList), e.popupBounds()
 	e.fitListPopupWidth(popList, &s)
@@ -565,7 +565,7 @@ func (e *MapEditor) groupsPress(p image.Point) {
 		e.cancelPopup(popList)
 	case popupRowLine, popupRowControl:
 		// A group's line does what its tree row does.
-		if _, acts := e.groupsList(e.groupsWidth()); n < len(acts) && acts[n].group.set {
+		if acts := e.listKeep.groups; n < len(acts) && acts[n].group.set {
 			e.chooseGroup(acts[n].group, true)
 		}
 	case popupButton:
@@ -592,8 +592,7 @@ func (e *MapEditor) controlGroupsRowRect(player, group int, cross bool) (image.R
 	}
 	if e.groupsShown() {
 		s, _ := e.listSpec()
-		_, acts := e.groupsList(e.groupsWidth())
-		for n, a := range acts {
+		for n, a := range e.listKeep.groups {
 			if a.group.set && a.group.player == player && a.group.group == group {
 				for _, row := range layoutPopup(s, e.font, e.bodyFont()).Rows {
 					if row.Index == n {
@@ -631,8 +630,11 @@ func (e *MapEditor) GroupsText() []string {
 	if !e.groupsShown() {
 		return nil
 	}
-	s := e.groupsSpec()
-	rows, _ := e.groupsList(e.groupsWidth())
+	s, _ := e.listSpec()
+	rows := s.Rows
+	if e.groupSel.set {
+		rows, _ = e.groupsList(e.groupsWidth())
+	}
 	var out []string
 	for _, r := range rows {
 		out = append(out, strings.TrimSpace(r.Label+" "+r.Value))

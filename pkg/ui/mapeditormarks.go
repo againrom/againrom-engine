@@ -47,7 +47,7 @@ func (e *MapEditor) marksKey() uint64 {
 
 // docGeneration is a number that changes whenever the editor shows another
 // document: an edit, an undo or redo, a load and a switch of the open map
-// each hand it a new one, and a document is not written once handed over.
+// each hand it a new one, and a write into the open one calls docWritten.
 // It holds the document it last saw, so no other document can take that
 // one's place unseen.
 func (e *MapEditor) docGeneration() uint64 {
@@ -57,3 +57,6 @@ func (e *MapEditor) docGeneration() uint64 {
 	}
 	return e.docGen
 }
+
+// docWritten renews docGeneration after a write into the open document.
+func (e *MapEditor) docWritten() { e.docGen = e.docGeneration() + 1 }

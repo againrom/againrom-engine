@@ -723,7 +723,7 @@ func (e *MapEditor) showRecords(filter int) {
 // stays as it is.
 func (e *MapEditor) openPalette(c editorCategory) {
 	e.openRecords(c.filter)
-	if _, ok := e.listSpecBase(); !ok {
+	if _, ok := e.listSpec(); !ok {
 		e.listShown, e.filter = false, 0
 	}
 }
@@ -1059,14 +1059,19 @@ func (e *MapEditor) popupRoom() image.Rectangle {
 	return b
 }
 
-// listSpec is the list popup as data.
+func (e *MapEditor) naturalList(kind string) bool {
+	return kind == "catalog" || kind == "report" && !e.reportDocked() ||
+		kind == "records" && (!e.paletteShown() || e.filter == editorScriptsFilter || e.filter == editorCellSpellsFilter)
+}
+
 func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	kind := e.listKind()
 	if kind == "" {
 		return popupSpec{}, false
 	}
 	if kind == "panel" {
-		s, _ := e.panelSpec()
+		s, links := e.panelSpec()
+		e.listKeep.links = links
 		return s, true
 	}
 	if e.groupsShown() {
@@ -1081,8 +1086,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	if (!palette || e.paletteListsRecords()) && (kind != "brush" || e.brushWindowOf().list) {
 		m = e.syncList(kind, e.listWindow())
 	}
-	natural := kind == "catalog" || kind == "report" && !e.reportDocked() ||
-		kind == "records" && (!palette || e.filter == editorScriptsFilter || e.filter == editorCellSpellsFilter)
+	natural := e.naturalList(kind)
 	s := popupSpec{Title: e.listTitle(kind), At: e.keptCorner(popList), Bounds: e.popupBounds(), Room: e.mapArea(), List: m, ListRows: e.listWindow(), NoteInk: editorPaper}
 	if !natural {
 		s.Width = e.popupWide(popList, 400)
@@ -1200,6 +1204,32 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	for _, note := range e.emptyPaletteNote() {
 		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
 	}
+	if palette && (m == nil || m.Len() == 0) && len(s.Rows) == 0 && len(s.Notes) == 0 && len(s.Buttons) == 0 && s.Grid == nil {
+		return popupSpec{}, false
+	}
+	return s, true
+}
+
+func (e *MapEditor) listViewport(s popupSpec) popupSpec {
+	kind, m := e.listKind(), s.List
+	if kind == "panel" || e.groupsShown() {
+		return s
+	}
+	s.At = e.keptCorner(popList)
+	if s.Grid != nil {
+		if top := e.listGridTop(); top != nil && *top != s.Grid.Top {
+			g := *s.Grid
+			g.Top = *top
+			s.Grid = &g
+		}
+	}
+	if m != nil && (e.places[popList].size != (image.Point{}) || e.reportDocked()) {
+		s.ListRows = e.listWindow()
+		if kind == "brush" {
+			s.ListRows = min(s.ListRows, max(popupMinRows, m.Len()))
+		}
+		m.SetRowLimit(max(s.ListRows, pickerVisible)).SetWindow(s.ListRows)
+	}
 	counter := m != nil && m.Len() > 0
 	if counter {
 		s.Notes = append(s.Notes, "")
@@ -1217,17 +1247,14 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 		top, n := m.Visible()
 		s.Notes[len(s.Notes)-1] = fmt.Sprintf(e.word("editor.list.counter"), top+1, top+n, m.Len())
 	}
-	if natural {
+	if e.naturalList(kind) {
 		e.fitListPopupWidth(popList, &s)
 		if kind == "report" && len(e.report.goals) == 0 {
 			e.addFindingNotes(&s)
 		}
 	}
 	s.wrapNotes(advanceOf(e.bodyFont()))
-	if palette && len(s.Rows) == 0 && len(s.Notes) == 0 && len(s.Buttons) == 0 && s.Grid == nil {
-		return popupSpec{}, false
-	}
-	return s, true
+	return s
 }
 
 func (e *MapEditor) fitListPopupWidth(id editorPopupID, s *popupSpec) {

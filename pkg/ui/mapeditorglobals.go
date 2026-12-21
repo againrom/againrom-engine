@@ -85,6 +85,7 @@ func (e *MapEditor) newGlobal(f int) error {
 		return errNoEditHost
 	}
 	e.doc.Script.Targets[ScriptGlobalParameter] = next.Script.Targets[ScriptGlobalParameter]
+	e.docWritten()
 	o := &e.obj
 	for i := range o.fields {
 		if e.globalChoiceField(i) {

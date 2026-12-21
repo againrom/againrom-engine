@@ -611,12 +611,12 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 
 // metadataFields are the open map's name, description and meta words.
 func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil {
 		return nil
 	}
 	name, desc := s.metaTexts()
-	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), s.MapFacts().Description)}
+	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), mapDescription(m, s.row()))}
 	if !alm.HasMetaWords(s.model.Format()) {
 		return out
 	}

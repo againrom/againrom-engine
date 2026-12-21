@@ -482,6 +482,7 @@ func fitGrid(s uiWindow, w, rest, sizedH int, sized bool) *popupGrid {
 // Top is the first row shown and MaxRows how many rows show at most; List,
 // when set, is a list box over that model below the rows.
 type popupSpec struct {
+	laid        *popupLayout
 	Bare        bool
 	StripHeight int
 	Bar         *popupBar
@@ -1429,6 +1430,9 @@ func popupFit(s uiWindow, body *editorFace, flow popupFlow, pitch, titleH, h int
 
 // layoutPopup lays out the window a popupSpec describes, through its tree.
 func layoutPopup(s popupSpec, title, body *editorFace) popupLayout {
+	if l := s.laid; l != nil && l.Window.Place == s.place() {
+		return *l
+	}
 	return layoutWindow(specTree(s), title, body)
 }
 

@@ -360,6 +360,16 @@ func (e *MapEditor) workspace() (InspectionWorkspace, bool) {
 	return host, ok
 }
 
+type workspaceRows struct {
+	source listSource
+	fields []InspectionField
+}
+
+func (e *MapEditor) openWorkspacePrompt(host InspectionWorkspace, scope string, fields []InspectionField, n int) {
+	rows := &workspaceRows{source: e.listSource(host, false), fields: fields}
+	e.openPrompt(editorPrompt{kind: promptWorkspace, scope: scope, field: n, path: fieldInput(fields[n]), workspace: rows})
+}
+
 func (e *MapEditor) keyWorkspace(key string) error {
 	host, ok := e.workspace()
 	noMap := e.doc == nil && key == "package"
@@ -388,7 +398,7 @@ func (e *MapEditor) keyWorkspace(key string) error {
 		e.openModPage()
 		return nil
 	}
-	e.openPrompt(editorPrompt{kind: promptWorkspace, scope: key, path: fieldInput(fields[0])})
+	e.openWorkspacePrompt(host, key, fields, 0)
 	return nil
 }
 
@@ -407,7 +417,7 @@ func (e *MapEditor) openPage(name string) {
 		return
 	}
 	e.leave(leaveDrag | leavePick | leaveReport)
-	e.openPrompt(editorPrompt{kind: promptWorkspace, scope: "pages", field: 1, path: fieldInput(fields[1])})
+	e.openWorkspacePrompt(host, "pages", fields, 1)
 }
 
 func (e *MapEditor) setWorkspaceField(value string) error {

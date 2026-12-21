@@ -29,7 +29,16 @@ func (e *MapEditor) promptFields() []InspectionField {
 	switch e.prompt.kind {
 	case promptWorkspace:
 		if host, ok := e.workspace(); ok {
-			return host.WorkspaceFields(e.prompt.scope)
+			source := e.listSource(host, false)
+			if source.stamp == nil {
+				return host.WorkspaceFields(e.prompt.scope)
+			}
+			if rows := e.prompt.workspace; rows != nil && rows.source == source {
+				return rows.fields
+			}
+			fields := host.WorkspaceFields(e.prompt.scope)
+			e.prompt.workspace = &workspaceRows{source: e.listSource(host, false), fields: fields}
+			return fields
 		}
 		return nil
 	case promptItemRecipe:

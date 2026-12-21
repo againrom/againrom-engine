@@ -757,7 +757,7 @@ func (e *MapEditor) dockReport(s popupSpec) popupSpec {
 	s = place(s)
 	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.panels.reportRows {
 		e.panels.reportRows = n
-		s, _ = e.listSpecBase()
+		s = e.listViewport(e.listKeep.base)
 		s = place(s)
 	}
 	return s

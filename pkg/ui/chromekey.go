@@ -37,11 +37,12 @@ var (
 	popupCanvasType = reflect.TypeOf((*popupCanvas)(nil))
 	imageImageType  = reflect.TypeOf((*image.Image)(nil)).Elem()
 	fontType        = reflect.TypeOf((*text.Font)(nil))
-	// digestIdentity are the pointers whose target is art or a font: a picture
+	// digestIdentity names immutable layouts, art and fonts by pointer. A picture
 	// is named by its own identity, never by its pixels.
 	digestIdentity = map[reflect.Type]bool{
-		fontType:                             true,
-		reflect.TypeOf((*BottomHUDArt)(nil)): true,
+		reflect.TypeFor[*popupLayout]():                true,
+		fontType:                                       true,
+		reflect.TypeOf((*BottomHUDArt)(nil)):           true,
 		reflect.TypeOf((*terrain.StaticFrame)(nil)):    true,
 		reflect.TypeOf((*terrain.EffectFrame)(nil)):    true,
 		reflect.TypeOf((*terrain.EffectSheet)(nil)):    true,

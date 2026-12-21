@@ -345,6 +345,7 @@ var editRows = map[alm.Format]*editRow{
 		trapWord:    "editor.cast.secondtrap",
 		testMission: mod.MissionReplace,
 		seams: []reflect.Type{
+			reflect.TypeFor[ui.InspectionListSource](),
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionErrorSave](), reflect.TypeFor[ui.InspectionTestPlay](),
 			reflect.TypeFor[ui.InspectionTestPlayParty](), reflect.TypeFor[ui.InspectionTestPlayDeclared](), reflect.TypeFor[ui.InspectionTestPlayGate](),
 			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),

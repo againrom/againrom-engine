@@ -107,12 +107,13 @@ type modPick struct {
 // editorPrompt is a prompt and the data it owns: the typed text, the field it
 // cycles to and, for a palette's placing, its run.
 type editorPrompt struct {
-	kind  promptKind
-	field int
-	path  string
-	scope string
-	add   *addRun
-	then  leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
+	workspace *workspaceRows
+	kind      promptKind
+	field     int
+	path      string
+	scope     string
+	add       *addRun
+	then      leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
 	// notice is what a promptNotice continues to: test play or the save
 	// into the mod.
 	notice noticeStep
