@@ -203,6 +203,10 @@ func TestEditorItemWordsAreExactlyTheKeysTheDecoderProduces(t *testing.T) {
 	}
 	have := map[string]bool{}
 	for _, id := range ids {
+		// The singular kind names are formed from install row keys by installKindName.
+		if strings.HasPrefix(id, "editor.item.kind.one.") {
+			continue
+		}
 		if strings.HasPrefix(id, "editor.item.kind.") || strings.HasPrefix(id, "editor.item.material.") || strings.HasPrefix(id, "editor.item.tier.") {
 			have[id] = true
 		}

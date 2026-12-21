@@ -101,8 +101,20 @@ func counterInstalledUnitCast(t *testing.T, f *FrontEnd, app *ui.App, target sim
 	caster := f.live.mission.ids[0]
 	flightLearn(t, f.live, caster, 1)
 	e, _ := f.live.entity(caster)
-	if err := f.live.world.HeadlessPlace(target, e.X+5, e.Y); err != nil {
-		t.Fatal(err)
+	// A book Fire Arrow walks over a unit that is not an enemy, so the cast
+	// targets a melee hostile of the mission, not the party fighter, so no
+	// other cast takes a projectile id.
+	found := false
+	for _, c := range f.live.world.Entities() {
+		if c.Alive() && !c.OffMap && c.Reach <= 1 && f.live.world.Relations().Hostile(e.Owner, c.Owner) {
+			if f.live.world.HeadlessPlace(c.ID, e.X+5, e.Y) == nil {
+				target, found = c.ID, true
+				break
+			}
+		}
+	}
+	if !found {
+		t.Fatal("installed mission has no hostile")
 	}
 	f.live.push()
 	state := f.live.view.SaveApplication()

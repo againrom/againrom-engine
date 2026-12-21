@@ -199,7 +199,7 @@
        {"name": "patron", "format": "sprites", "key": "graphics/interface/inn/unit%d/sprites.16a", "max-size": [48, 64], "bound": true,
         "cite": ["R2-ENGINE-247", "R2-SESSION-203"]},
        {"name": "hero-patron", "format": "sprites", "key": "graphics/interface/inn/hero%s/sprites.16a", "max-size": [48, 64], "bound": true,
-        "cite": ["TAVERN-TALKPIC-016", "R2-ENGINE-248"]},
+        "cite": ["R2-ENGINE-248"]},
        {"name": "quest", "format": "series", "key": "graphics/interface/inn/quests/%02d.bmp", "first": 1, "count": 13, "max-size": [48, 64], "keep-missing": true,
         "cite": ["R2-ENGINE-3785", "DIV-5310"]},
        {"name": "card", "format": "picture", "key": "graphics/interface/inn/leftstats.bmp", "size": [160, 238], "required": true,

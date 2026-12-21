@@ -54,6 +54,17 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 		e.X, e.Y = int32(29+4*n), 50
 		actors = append(actors, e)
 	}
+	foeOwner := uint32(0)
+	for _, e := range live.world.Entities() {
+		if live.world.Relations().Hostile(actors[0].Owner, e.Owner) {
+			foeOwner = e.Owner
+			break
+		}
+	}
+	foeEntity := actors[1]
+	foeEntity.ID, foeEntity.Owner, foeEntity.X = friend+1, foeOwner, 21
+	actors = append(actors, foeEntity)
+	foe := foeEntity.ID
 	m := live.mission.state.Map
 	w, err := sim.NewStructuredWorld(1, live.world.Bounds(), sim.ModeCanonical,
 		sim.Terrain{Block: mapload.PassabilityWith(m, f.Table), Cost: mapload.Cost(m), Height: mapload.Height(m)},
@@ -104,6 +115,8 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 		switch name {
 		case "caster":
 			x, y, err = a.HeadlessEntityPoint(uint32(id))
+		case "foe":
+			x, y, err = a.HeadlessEntityPoint(uint32(foe))
 		case "friend":
 			x, y, err = a.HeadlessEntityPoint(uint32(friend))
 		default:
@@ -126,22 +139,22 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 		}
 		return got
 	}
-	type kindWant struct{ caster, friend, ground bool }
+	type kindWant struct{ caster, friend, foe, ground bool }
 	kinds := []struct {
 		spell uint32
 		want  kindWant
 		cast  string // where a cast click is made
 	}{
-		{cursorFireArrow, kindWant{true, true, false}, "friend"},
-		{cursorFireBall, kindWant{true, true, true}, "ground"},
-		{cursorTeleport, kindWant{true, true, true}, "ground"},
-		{cursorShield, kindWant{true, false, false}, "caster"},
+		{cursorFireArrow, kindWant{false, false, true, false}, "foe"},
+		{cursorFireBall, kindWant{true, true, true, true}, "ground"},
+		{cursorTeleport, kindWant{true, true, true, true}, "ground"},
+		{cursorShield, kindWant{true, false, false, false}, "caster"},
 		// Last: it spends the caster's health and mana.
-		{cursorSacrifice, kindWant{true, false, false}, "caster"},
+		{cursorSacrifice, kindWant{true, false, false, false}, "caster"},
 	}
 	check := func(stage string, spell uint32, want kindWant) {
 		t.Helper()
-		for place, wantCast := range map[string]bool{"caster": want.caster, "friend": want.friend, "ground": want.ground} {
+		for place, wantCast := range map[string]bool{"caster": want.caster, "friend": want.friend, "foe": want.foe, "ground": want.ground} {
 			if got := cursor(place); (got == "cast") != wantCast {
 				t.Fatalf("spell %d, %s, over the %s: cursor %q, want cast=%v", spell, stage, place, got, wantCast)
 			}

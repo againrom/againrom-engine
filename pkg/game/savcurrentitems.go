@@ -510,7 +510,9 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 	}
 	var generated []uint16
 	sackIDs := world.SackRuntimeIDs()
-	for sackIndex, sack := range world.Sacks() {
+	sacks := world.Sacks()
+	for _, sackIndex := range sackArchiveOrder(sackIDs) {
+		sack := sacks[sackIndex]
 		if sack.ObjectID != 0 {
 			continue
 		}

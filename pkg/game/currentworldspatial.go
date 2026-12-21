@@ -273,7 +273,9 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		heldSacks[row.Cell] = row.Sack
 	}
 	sackIDs := w.SackRuntimeIDs()
-	for sackIndex, sack := range w.Sacks() {
+	sacks := w.Sacks()
+	for _, sackIndex := range sackArchiveOrder(sackIDs) {
+		sack := sacks[sackIndex]
 		// The World's cell record holds the key of the Sack on its cell.
 		key := heldSacks[uint16(sack.X)|uint16(sack.Y)<<8]
 		if key == 0 || b.claimHeldKey(key) {
@@ -516,4 +518,16 @@ func currentSpatialPlanes(w *sim.World, m *alm.Map, src entrySource, groups *mod
 		return nil, err
 	}
 	return w.CellPlanes(sim.CellPlaneStart{Base: base, Overlay: m.Overlay}), nil
+}
+
+// sackArchiveOrder lists Sack indexes by runtime id, the order the original
+// creates them in, so the LOAD replay of the constructor's lowest-clear bit
+// (SAV-1371) leaves no bit for a Sack the live World does not hold.
+func sackArchiveOrder(ids []uint32) []int {
+	order := make([]int, len(ids))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(ids[a], ids[b]) })
+	return order
 }
