@@ -21,12 +21,22 @@ type townArtLoads struct {
 	// patron is the room's seat frames for one class, bound from the room's
 	// manifest on first use; nil when the room names none or the bind fails.
 	patron func(room string, class int32) []image.Image
+	// heroPatron is the room's seat frames for a hero, HeroFighter or
+	// HeroMage by his mage flag (TAVERN-TALKPIC-016), bound from the room's
+	// manifest on first use; nil when the bind fails.
+	heroPatron func(room string, mage bool) []image.Image
 }
 
 // townPatronKey is one room's bound seat frames of one class.
 type townPatronKey struct {
 	room  string
 	class int32
+}
+
+// townHeroPatronKey is one room's bound hero seat frames.
+type townHeroPatronKey struct {
+	room string
+	mage bool
 }
 
 // townArtMu guards every Archives' townArt map and every book's loads.
@@ -79,6 +89,18 @@ func (b *townBook) modTownArtOf(d *town.Description, a *Archives) *townArtLoads 
 func newTownArtLoads(d *town.Description, src terrain.EntrySource) *townArtLoads {
 	rooms := map[string]*townRoomArt{}
 	patrons := map[townPatronKey][]image.Image{}
+	heroPatrons := map[townHeroPatronKey][]image.Image{}
+	// seatFrames is room r's bound page art entry name, its key formatted
+	// with args; nil when src or the room's seats are absent or the bind fails.
+	seatFrames := func(r *town.RoomSpec, name string, args ...any) []image.Image {
+		if src == nil || r == nil || r.Seats == nil {
+			return nil
+		}
+		if frames, err := screenArtOf(src).Bind(r.Name, r.Art, name, args...); err == nil && len(frames) > 0 {
+			return frames
+		}
+		return nil
+	}
 	return &townArtLoads{
 		patron: func(room string, class int32) []image.Image {
 			key := townPatronKey{room, class}
@@ -87,13 +109,24 @@ func newTownArtLoads(d *town.Description, src terrain.EntrySource) *townArtLoads
 			}
 			patrons[key] = nil
 			r := d.Room(room)
-			if src == nil || r == nil || r.Seats == nil || r.Seats.Patron == "" {
+			if r == nil || r.Seats == nil || r.Seats.Patron == "" {
 				return nil
 			}
-			if frames, err := screenArtOf(src).Bind(r.Name, r.Art, r.Seats.Patron, class); err == nil && len(frames) > 0 {
-				patrons[key] = frames
-			}
+			patrons[key] = seatFrames(r, r.Seats.Patron, class)
 			return patrons[key]
+		},
+		heroPatron: func(room string, mage bool) []image.Image {
+			key := townHeroPatronKey{room, mage}
+			if frames, done := heroPatrons[key]; done {
+				return frames
+			}
+			heroPatrons[key] = nil
+			word := "fighter"
+			if mage {
+				word = "mage"
+			}
+			heroPatrons[key] = seatFrames(d.Room(room), "hero-patron", word)
+			return heroPatrons[key]
 		},
 		room: func(room string) *townRoomArt {
 			if a := rooms[room]; a != nil {

@@ -20,8 +20,9 @@ import (
 )
 
 // A carried member's inn doll is composed from his current equipment each
-// time it is shown, and a controlled person's seat draws that one live
-// figure instead of the class sheet.
+// time it is shown, and a controlled person's seat draws his own animated
+// unit sprite; with no unit sheet in the fixture the seat falls back to the
+// class sheet, never the single static doll.
 func TestSecondInnDollFollowsCarriedEquipment(t *testing.T) {
 	const (
 		npc  = 22
@@ -64,6 +65,8 @@ func TestSecondInnDollFollowsCarriedEquipment(t *testing.T) {
 		image.NewRGBA(image.Rect(0, 0, 2, 2)),
 		image.NewRGBA(image.Rect(0, 0, 2, 2)),
 	}
+	classFrames[0].(*image.RGBA).SetRGBA(0, 0, color.RGBA{R: 0x10, A: 0xff})
+	classFrames[1].(*image.RGBA).SetRGBA(0, 0, color.RGBA{G: 0x10, A: 0xff})
 	page := &screenart.Set{Frames: map[string][]image.Image{"actor": classFrames}}
 	r := &town.RoomSpec{Name: "inn", Seats: &town.SeatSpec{Actor: "actor"}}
 	check := func(when string, p *secondInnPatron, want color.RGBA) *image.RGBA {
@@ -71,16 +74,19 @@ func TestSecondInnDollFollowsCarriedEquipment(t *testing.T) {
 		if !p.known || p.figure == nil {
 			t.Fatalf("%s: known %v, figure nil %v", when, p.known, p.figure == nil)
 		}
-		if len(p.frames) != 1 || p.frames[0] == nil || !sameImage(p.frames[0], p.figure) {
-			t.Fatalf("%s: seat frames %d do not draw the live figure", when, len(p.frames))
-		}
-		for _, class := range classFrames {
-			if sameImage(p.frames[0], class) {
-				t.Errorf("%s: seat frames draw the class sheet", when)
-			}
-		}
 		if got := p.figure.RGBAAt(0, 0); got != want {
 			t.Errorf("%s: figure pixel %+v, want %+v", when, got, want)
+		}
+		if len(p.frames) != len(classFrames) {
+			t.Fatalf("%s: seat frames %d, want the class sheet's %d", when, len(p.frames), len(classFrames))
+		}
+		for i, frame := range p.frames {
+			if frame == nil || !sameImage(frame, classFrames[i]) {
+				t.Errorf("%s: seat frame %d does not fall back to the class frame", when, i)
+			}
+			if sameImage(frame, p.figure) {
+				t.Errorf("%s: seat frame %d still draws the single static doll", when, i)
+			}
 		}
 		return p.figure
 	}
@@ -90,6 +96,114 @@ func TestSecondInnDollFollowsCarriedEquipment(t *testing.T) {
 	second := check("after re-dress", s.innPatron(r, page, npc), color.RGBA{B: 0xff, A: 0xff})
 	if sameImage(first, second) {
 		t.Error("the re-dressed doll kept the cached picture")
+	}
+}
+
+// innHeroSheet is a .16a sheet of frames 2x2 solid cells: palette entry 5
+// carries ink at full coverage, so every decoded frame reads ink exactly.
+func innHeroSheet(frames int, ink color.RGBA) []byte {
+	pal := make([]byte, 1024)
+	pal[5*4+0], pal[5*4+1], pal[5*4+2] = ink.B, ink.G, ink.R
+	le16 := func(b []byte, v uint16) []byte { return append(b, byte(v), byte(v>>8)) }
+	le32 := func(b []byte, v uint32) []byte { return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24)) }
+	block := le16(nil, 0<<14|4)
+	for range 4 {
+		block = le16(block, uint16(5<<1)|uint16(15<<9))
+	}
+	out := append([]byte{}, pal...)
+	for range frames {
+		out = le32(out, 2)
+		out = le32(out, 2)
+		out = le32(out, uint32(len(block)))
+		out = append(out, block...)
+	}
+	return le32(out, uint32(frames)|0x80000000)
+}
+
+// A controlled hero's inn seat draws the shared hero sheet HeroMage or
+// HeroFighter by his mage flag (TAVERN-TALKPIC-016), every frame of it,
+// not his class's patron sheet nor his live doll.
+func TestSecondInnPatronHeroSeatSheets(t *testing.T) {
+	const (
+		mageNPC, fighterNPC = 22, 23
+		slot                = 11
+		face                = 1
+		mageFrames          = 3
+		fighterFrames       = 2
+	)
+	dir := data.FigureDirManFighter
+	startCode, liveCode := invWornCode(1), invWornCode(2)
+	mageInk, fighterInk := color.RGBA{G: 0xc0, A: 0xff}, color.RGBA{R: 0xc0, A: 0xff}
+	files := []synth.File{
+		{Path: data.ItemFigureBasePath(dir, face), Data: invBaseSheet()},
+		{Path: data.ItemFigureLayerPath(dir, liveCode), Data: invLayerSheetColored(0, 0xff, 0)},
+		{Path: "interface/inn/herofighter/sprites.16a", Data: innHeroSheet(fighterFrames, fighterInk)},
+		{Path: "interface/inn/heromage/sprites.16a", Data: innHeroSheet(mageFrames, mageInk)},
+	}
+	archive := filepath.Join(t.TempDir(), GraphicsArchive)
+	if err := os.WriteFile(archive, synth.Archive(files), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := vfs.Open([]string{archive}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _, s := secondCampaignFixtureFiles(t, false)
+	f.Archives.Containers = fs
+	edition := f.Archives.Base.Profile.Edition()
+	f.Table = &mapload.Table{Edition: &edition}
+	var start, live [sim.EquipSlots]uint16
+	start[slot], live[slot] = uint16(startCode), uint16(liveCode)
+	member := func(npc int, mage bool, id, name string) mapload.PartyMember {
+		return mapload.PartyMember{
+			ID: id, Name: name, CompanionNPC: npc,
+			PlayerCharacter: true, Class: 1, FigureDir: string(dir), FigureFace: face,
+			Hero: data.NewCampaignHero(1), Mage: mage, Worn: start, Carry: &mapload.Carry{Equipped: live},
+		}
+	}
+	f.Carried = []mapload.PartyMember{
+		member(mageNPC, true, "npc:22", "Mage hero"),
+		member(fighterNPC, false, "npc:23", "Fighter hero"),
+	}
+	c := innAt(1, 10, nil)
+	c.party = f.Carried
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}}, secondTownInn
+	f.Town.second = c
+	s.composed = newTownSceneState(nil)
+
+	classFrames := []image.Image{
+		image.NewRGBA(image.Rect(0, 0, 2, 2)),
+		image.NewRGBA(image.Rect(0, 0, 2, 2)),
+	}
+	page := &screenart.Set{Frames: map[string][]image.Image{"actor": classFrames}}
+	r := &town.RoomSpec{Name: "inn", Seats: &town.SeatSpec{Actor: "actor"}}
+	for _, tc := range []struct {
+		npc    int
+		ink    color.RGBA
+		length int
+	}{
+		{mageNPC, mageInk, mageFrames},
+		{fighterNPC, fighterInk, fighterFrames},
+	} {
+		p := s.innPatron(r, page, tc.npc)
+		if !p.known || p.figure == nil {
+			t.Fatalf("npc %d: known %v, figure nil %v", tc.npc, p.known, p.figure == nil)
+		}
+		if len(p.frames) != tc.length {
+			t.Fatalf("npc %d: seat frames %d, want the hero sheet's %d", tc.npc, len(p.frames), tc.length)
+		}
+		for i, frame := range p.frames {
+			pic, ok := frame.(*image.RGBA)
+			if !ok || pic == nil {
+				t.Fatalf("npc %d: seat frame %d is not an RGBA", tc.npc, i)
+			}
+			if got := pic.RGBAAt(0, 0); got != tc.ink {
+				t.Errorf("npc %d: seat frame %d pixel %+v, want %+v", tc.npc, i, got, tc.ink)
+			}
+			if sameImage(pic, p.figure) {
+				t.Errorf("npc %d: seat frame %d draws the live doll", tc.npc, i)
+			}
+		}
 	}
 }
 

@@ -13,8 +13,11 @@ import (
 )
 
 // secondInnPatron is one inn seat's person as the page shows it: the
-// statistics card's subject, the full figure and the frames of the seat.
-// A person whose campaign template does not resolve has no card or figure.
+// statistics card's subject, the full figure and the seat's frames. A
+// controlled person's frames are the shared hero sheet HeroMage or
+// HeroFighter by his mage flag (TAVERN-TALKPIC-016); any other person's
+// are the class's patron frames. A person whose campaign template does
+// not resolve has no card or figure.
 type secondInnPatron struct {
 	known   bool
 	subject ui.PanelSubject
@@ -56,7 +59,8 @@ func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *
 	if m, ok := t.carriedPatron(npc); ok {
 		member, carried = m, true
 	}
-	if d := t.townDescription(); d != nil && seats.Patron != "" {
+	d := t.townDescription()
+	if d != nil && seats.Patron != "" {
 		if frames := t.screenArtBundle(d).patron(r.Name, member.Class); len(frames) > 0 {
 			p.frames = frames
 		}
@@ -70,10 +74,13 @@ func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *
 	}
 	person := t.buildRoomPatron(member, npc, profile, nil)
 	person.frames = p.frames
-	if _, controlled := tableEdition(t.in.Table).PartyIdentity(npc); controlled {
-		// A controlled person's seat draws his own live doll, not the
-		// class's animated sheet.
-		person.frames = []image.Image{person.figure}
+	if _, controlled := tableEdition(t.in.Table).PartyIdentity(npc); controlled && d != nil {
+		// A controlled person's seat draws the shared hero sheet,
+		// HeroMage or HeroFighter by his mage flag (TAVERN-TALKPIC-016),
+		// not the class's patron sheet; the figure stays his doll.
+		if frames := t.screenArtBundle(d).heroPatron(r.Name, member.Mage); len(frames) > 0 {
+			person.frames = frames
+		}
 	}
 	*p = *person
 	return p
