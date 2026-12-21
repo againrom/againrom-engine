@@ -3624,6 +3624,7 @@
 "editor.notes.report" = "Check report"
 "editor.worldmap.err.move" = "Use choose N, move N X,Y or clear N, not %q."
 "editor.worldmap.err.passage" = "The passage is map, brief or none, not %q."
+"editor.worldmap.err.briefing_screen" = "The briefing screen is none or scroll, not %q."
 "editor.worldmap.err.point" = "The point %q is not X,Y on the map (0-639, 0-479)."
 "editor.worldmap.err.mission" = "The campaign has no mission %s."
 "editor.worldmap.catalog" = "This game places its missions from its own catalog and reads no point or passage from a mod's mission rows. The page offers no drag and no passage switch."

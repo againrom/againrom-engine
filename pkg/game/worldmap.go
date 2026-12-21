@@ -548,7 +548,7 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		return false
 	}
 	p := t.missionPassage(n, mission)
-	if p.kind == passageNone {
+	if p.kind == passageNone && !p.scroll {
 		return false
 	}
 	b := worldMapEntryBuilder{assets: a, in: t.in}
@@ -581,6 +581,20 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		s.roads, s.anchors = nil, nil
 		return true
 	}
+	if p.scroll {
+		if i < 0 || i >= len(s.missions) || !s.missions[i].Enabled {
+			return false
+		}
+		s.scroll, s.scrollIndex, s.scrollMap = true, i, p.kind == passageMap
+		if p.kind == passageMap && !p.crossOnly {
+			for _, o := range p.origins[1:] {
+				if m := b.placePoint(o); m.Enabled {
+					s.anchors = append(s.anchors, m.Anchor)
+				}
+			}
+		}
+		return true
+	}
 	if !s.missions[i].Enabled {
 		return false
 	}
@@ -593,6 +607,18 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	}
 	page.chooseWorldRecord(i)
 	return s.travellingTo(i)
+}
+
+// beginOpening shows the passage of a New Game into mission n over the
+// prepared opener open; arrival enters open. False shows no passage and
+// leaves open to the caller.
+func (t *townScreen) beginOpening(n int, open ui.MapOpener) bool {
+	t.opening, t.openingMission = open, n
+	if t.beginWorldMapTravel(0, n) {
+		return true
+	}
+	t.opening = nil
+	return false
 }
 
 func worldMapOptionalImage(pic *image.RGBA) image.Image {
@@ -745,7 +771,13 @@ func worldMapMarkerMissions(town *Town) []int {
 // therefore return home too; leaving it idle would hide every retry scroll.
 // No completion, payment or party carry occurs on this recovery path.
 func (t *townScreen) worldMapMissionAction(mission int) ui.TownAction {
-	open := t.openMission(mission)
+	var open ui.MapOpener
+	if t.opening != nil && mission == t.openingMission {
+		// The New Game's prepared mission: the chargen party, one build.
+		open, t.opening = t.opening, nil
+	} else {
+		open = t.openMission(mission)
+	}
 	return ui.TownAction{
 		Msg:  fmt.Sprintf("travelling to mission %d", mission),
 		Info: true,
@@ -1309,7 +1341,7 @@ func (b worldMapEntryBuilder) missionRow(n int) *mod.Mission {
 }
 
 func (b worldMapEntryBuilder) open(from worldMapEntry, records []worldMapEntry) *worldMapState {
-	s := &worldMapState{assets: b.assets, selected: -1, hovered: -1, current: b.record(from).Anchor}
+	s := &worldMapState{assets: b.assets, selected: -1, hovered: -1, scrollIndex: -1, current: b.record(from).Anchor}
 	for _, e := range records {
 		s.missions = append(s.missions, b.record(e))
 	}

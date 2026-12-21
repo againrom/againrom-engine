@@ -470,6 +470,12 @@ func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, v
 		}
 		m.Passage = value
 		return nil
+	case "briefing-screen":
+		if value != "" && !slices.Contains(mod.BriefingScreens, value) {
+			return wordErr("editor.worldmap.err.briefing_screen", value)
+		}
+		m.BriefingScreen = value
+		return nil
 	case "map-point":
 		if value == "" {
 			m.MapPoint = nil

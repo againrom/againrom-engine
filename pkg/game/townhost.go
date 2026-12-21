@@ -295,6 +295,14 @@ func (t *townScreen) Back() bool {
 		t.AdvanceTownDialogue()
 		return true
 	}
+	if t.AtWorldMap() && t.opening != nil {
+		// The game has not begun: Esc never leaves for the town. It
+		// continues where that opens no mission by itself.
+		if s := t.worldMap; s != nil && (!s.scroll || s.scrollMap) {
+			worldMapChoose(t.mapPage())
+		}
+		return true
+	}
 	if t.AtWorldMap() && t.mapPage().policy().EscapeSkipsTravel {
 		worldMapChoose(t.mapPage())
 		return true

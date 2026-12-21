@@ -93,6 +93,10 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		// SAV cannot hold it.
 		return Snapshot{}, "", f.campaign().refusals().refuse(refusedPassage)
 	}
+	if t := f.townUI; t != nil && t.opening != nil {
+		// The opening passage holds the prepared first mission: no SAV yet.
+		return Snapshot{}, "", f.campaign().refusals().refuse(refusedPassage)
+	}
 	var s Snapshot
 	edition := f.Base().Profile.Edition()
 	s.game = edition.SaveTag

@@ -25,7 +25,7 @@ type worldMapCampaign interface {
 // region (`TOWN-118`).
 func worldMapHover(c worldMapCampaign, p image.Point) {
 	s := c.worldMapNow()
-	if s == nil || s.brief {
+	if s == nil || s.brief || s.scroll {
 		return
 	}
 	if s.pickNearest() {
@@ -55,7 +55,7 @@ func worldMapHover(c worldMapCampaign, p image.Point) {
 // (DIV-1479).
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
-	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
+	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief || s.scroll {
 		return
 	}
 	if s.pickNearest() {
@@ -90,12 +90,38 @@ func worldMapMove(c worldMapCampaign, delta int) {
 // opens a record itself and reports no problem (DIV-1546). On a passage's
 // text it is the continue button.
 func worldMapChoose(c worldMapCampaign) ui.TownAction {
-	if s := c.worldMapNow(); s != nil && s.brief {
+	if s := c.worldMapNow(); s != nil && s.scroll {
+		return endWorldMapScroll(c)
+	} else if s != nil && s.brief {
 		return c.arriveWorldMap()
 	} else if s != nil {
 		s.skipTravel()
 	}
 	return ui.TownAction{}
+}
+
+// endWorldMapScroll closes the briefing scroll phase: a map passage starts
+// its travel as beginWorldMapTravel does, else the mission opens at once.
+func endWorldMapScroll(c worldMapCampaign) ui.TownAction {
+	s := c.worldMapNow()
+	if s == nil || !s.scroll {
+		return ui.TownAction{}
+	}
+	i, mapPassage := s.scrollIndex, s.scrollMap
+	s.scroll, s.scrollIndex, s.scrollMap = false, -1, false
+	if i < 0 || i >= len(s.missions) {
+		return ui.TownAction{}
+	}
+	if mapPassage {
+		if !s.missions[i].Enabled {
+			return ui.TownAction{}
+		}
+		c.chooseWorldRecord(i)
+		return ui.TownAction{}
+	}
+	// A passage none opens the mission through arrival.
+	s.selected = i
+	return c.arriveWorldMap()
 }
 
 // worldMapClick is a press. Under the nearest pick a press skips a running
@@ -111,6 +137,12 @@ func worldMapChoose(c worldMapCampaign) ui.TownAction {
 func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 	s := c.worldMapNow()
 	if s == nil {
+		return ui.TownAction{}
+	}
+	if s.scroll {
+		if _, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok {
+			return endWorldMapScroll(c)
+		}
 		return ui.TownAction{}
 	}
 	if s.brief {

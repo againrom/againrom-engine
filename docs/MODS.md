@@ -1497,7 +1497,8 @@ add a mission; see Campaign flow below.
 | `sex` | optional, a guest mission or a replacing mission; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
-| `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) |
+| `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) The first mission New Game opens may use `"map"` too: the cross shows at its point, then it opens |
+| `briefing-screen` | optional, first game; `"none"` (default) or `"scroll"`: with `"scroll"` the world map shows first with the mission's flag and a scroll holding the row's briefing, and Continue plays the passage (see The road to a mission) |
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
@@ -1779,8 +1780,28 @@ and arrival is decided by the first road as before (DIV-6730).
 | value | the player sees |
 |---|---|
 | `map` | the world map with the road from the party's point to the mission's point; arrival opens the mission. When the party has no point to leave from (a companion party's first mission) and the mission has a point, only the destination cross plays at the mission's point: no road, no party move |
-| `brief` | a black screen with the mission's title and world-map text centred, standing in for the road (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`); no map; a click anywhere, or Enter, opens the mission |
+| `brief` | the older black-screen form of the briefing: a black screen with the mission's title and world-map text centred, standing in for the road (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`); no map; a click anywhere, or Enter, opens the mission |
 | `none` | the mission opens at once |
+
+`briefing-screen` is read with `passage`. `"none"` (default) plays the passage
+as above. `"scroll"` shows the world map first with the mission's point drawn
+as the mission flag and a scroll over it holding the row's `briefing` text
+(else the texts' briefmap) and a Continue button; Continue, or Enter, removes
+the scroll and the passage plays as with `"none"` (the road, else the cross
+alone), then the mission opens. With `passage = "none"` the mission opens at
+once after Continue, and the world map's home position becomes the mission's point, as a road's arrival sets it. `passage = "brief"` ignores it. On New Game the mission that opens is the one built for the generated hero, and no SAV is offered while the passage shows. The first mission New
+Game opens takes part too: a row for mission 10 with `passage = "map"` shows
+the cross at its point (the party has no point to leave from) before it opens.
+
+```toml
+[[mission]]
+key = "start"
+kind = "replace"
+number = 10
+passage = "map"
+briefing-screen = "scroll"
+briefing = "start.briefing"
+```
 
 Without `passage`, the road shows when the party has a point to walk from
 and the mission has a point (the registry's, else the row's `map-point`);

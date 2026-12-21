@@ -42,7 +42,7 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			}
 			p.Adjust = append(p.Adjust, r)
 		}
-		p.Passage = m.Passage
+		p.Passage, p.BriefingScreen = m.Passage, m.BriefingScreen
 		if mp := m.MapPoint; mp != nil {
 			p.MapPoint = &ui.ModMapPoint{Object: mp.Object, Record: mp.Record, Point: slices.Clone(mp.Point), Rect: slices.Clone(mp.Rect)}
 		}

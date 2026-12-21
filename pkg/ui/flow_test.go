@@ -640,6 +640,8 @@ func TestFlow(t *testing.T) {
 			"docRegister": false,
 			// The Diplomacy Settings window's local copy of the relations.
 			"diplomacy": false,
+			// A New Game whose first mission waits behind a world-map passage.
+			"openingStart": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

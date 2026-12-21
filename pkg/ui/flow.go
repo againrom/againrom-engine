@@ -374,6 +374,9 @@ type MapAdvance func(action ...NoticeAction) (NoticeDest, string, MapOpener)
 // transitions are decidable in a test and the engine layer above it holds no
 // branching of its own.
 type flow struct {
+	// openingStart marks a New Game whose first mission waits behind a
+	// world-map passage; the viewer that arrival enters starts the campaign.
+	openingStart                       bool
 	endingSeams                        endingSeams
 	hallFromMenu                       bool
 	menuArt                            *MenuPanelArt
@@ -1000,6 +1003,7 @@ func (f *flow) cursorPresent(tip image.Point) (*image.RGBA, image.Point, bool) {
 // `default`, the one member of TOWN-372's eleven-routine family that differs
 // (MENU-CURSOR-046).
 func (f *flow) toMenu() {
+	f.openingStart = false
 	f.setScreen(ScreenMenu)
 }
 
@@ -1138,8 +1142,17 @@ func (f *flow) armChargen(c *Chargen, begin func(ChargenResult) (MapOpener, erro
 func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence,
 	affect MapAffect, advance MapAdvance, attack MapAttack, grab MapGrab,
 	stance MapStance, march MapMarch) {
+	if v == nil {
+		// The town screen already holds the world map: show it. The mission
+		// it leads into is the first one of the game, so its entry keeps the
+		// campaign start.
+		f.openingStart = true
+		f.showTown("")
+		return
+	}
 	f.resetTimedAutosave()
-	v.entryCampaignStart = f.screen == ScreenChargen && v.missionCutscene > 0
+	v.entryCampaignStart = (f.screen == ScreenChargen || f.openingStart) && v.missionCutscene > 0
+	f.openingStart = false
 	f.viewer = v
 	v.engineText = f.menuText
 	v.beginSoundEntry()

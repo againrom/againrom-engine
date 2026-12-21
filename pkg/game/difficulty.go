@@ -84,5 +84,37 @@ func (f *FrontEnd) prepareFreshGame(r missionRequest, level int64) (ui.MapOpener
 	}
 	// The mission start's reseeds counted in the prepared session.
 	fresh = f.randomService().Prepared()
-	return openPrepared(c.prepared, func() { f.installCandidate(c) }), nil
+	preparedOpen := openPrepared(c.prepared, func() { f.installCandidate(c) })
+	if p := f.newGamePassage(c, r.n); p.kind == passageMap || p.scroll {
+		// A new game whose mission's row asks for a passage on the world
+		// map shows the map first; the opener has no viewer until arrival.
+		return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
+			v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := preparedOpen()
+			if err != nil {
+				return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
+			}
+			if t, ok := f.TownScreen().(*townScreen); ok {
+				prepared := func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
+					return v, tick, order, cadence, affect, advance, attack, grab, stance, march, nil
+				}
+				if t.beginOpening(r.n, prepared) {
+					return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+				}
+			}
+			return v, tick, order, cadence, affect, advance, attack, grab, stance, march, nil
+		}, nil
+	}
+	return preparedOpen, nil
+}
+
+// newGamePassage is the passage into mission n for the main party with no
+// won mission and no origins; the world map must be there to show it.
+func (f *FrontEnd) newGamePassage(c *restoreCandidate, n int) passage {
+	a := f.worldMapAssets()
+	if a == nil || a.data == nil || c == nil || c.town == nil {
+		return passage{}
+	}
+	b := worldMapEntryBuilder{assets: a, in: &f.InstallResources}
+	point := func(p partyPlace) bool { return b.placePoint(p).Enabled }
+	return passageOf(tableMissions(f.Table), f.Campaign.Value(), c.town.Done, 0, n, point, c.town.locations)
 }

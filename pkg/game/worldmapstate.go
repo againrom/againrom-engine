@@ -34,6 +34,14 @@ type worldMapState struct {
 	// brief is a passage that shows its one record's text with the town
 	// card as the continue button instead of a road (missionPassage).
 	brief bool
+	// scroll is a passage's briefing scroll phase: the map shows the
+	// mission's point with its flag and the scroll over it, and no travel runs.
+	scroll bool
+	// scrollIndex is the mission whose scroll is up; -1 for none.
+	scrollIndex int
+	// scrollMap is a map passage held behind the scroll: Continue starts
+	// its travel; false opens the mission at once.
+	scrollMap bool
 	// crossOnly is a travel with no road: the destination Cross plays at the
 	// record's point, the party stays where it stands (passage.crossOnly).
 	crossOnly bool
@@ -159,6 +167,8 @@ func (s *worldMapState) passageTo() int {
 	switch {
 	case s.brief && len(s.missions) > 0:
 		return s.missions[0].Number
+	case s.scroll && s.scrollIndex >= 0 && s.scrollIndex < len(s.missions):
+		return s.missions[s.scrollIndex].Number
 	case s.returnMission == 0 && s.travelling() && s.selected < len(s.missions) && s.missions[s.selected].Kind != placeTown:
 		return s.missions[s.selected].Number
 	}
@@ -237,6 +247,10 @@ func (s *worldMapState) aim(p image.Point) {
 func (s *worldMapState) tick() bool {
 	s.frame++
 	s.marks++
+	if s.scroll {
+		// The scroll freezes travel and route reveal while flags keep ticking.
+		return false
+	}
 	if !s.travelling() {
 		s.openTravel()
 		return false
@@ -342,6 +356,15 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Problem: a.problem,
+	}
+	if s.scroll {
+		// The mission cards hide; the town card, titled Continue, is the button.
+		v.HideScrolls, v.ScrollHovered, v.Hovered = true, false, -1
+		v.ScrollOpen, v.ScrollMission = true, s.scrollIndex
+		v.Words.WorldHomeTitle = in.words.OutcomeContinue
+		if v.Words.WorldHomeTitle == "" {
+			v.Words.WorldHomeTitle = ui.AuthoredWords().OutcomeContinue
+		}
 	}
 	if s.brief && len(v.Missions) > 0 {
 		// The record's scroll stands open with its text, the town card

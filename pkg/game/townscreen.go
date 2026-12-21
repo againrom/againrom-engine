@@ -78,6 +78,10 @@ type townScreen struct {
 	townProcess *town.Process
 	pc          *PersistenceContext
 	openMission missionDoor
+	// opening is the prepared first mission of a New Game whose passage is
+	// on the map: arrival enters it instead of building the mission again.
+	opening        ui.MapOpener
+	openingMission int
 	// switches are the launch's runtime switches; visit is the Shop page
 	// shown over a mission, nil while none shows.
 	switches *runtimeSwitches
@@ -238,6 +242,7 @@ func (t *townScreen) resetForNewGame() {
 	t.resetWorldPosition()
 	t.stopMapSounds()
 	t.worldMap, t.worldFlag1Frame = nil, 0
+	t.opening, t.openingMission = nil, 0
 	t.worldMapOf, t.worldMapAt = nil, nil
 	t.resetRoomTip()
 	if t.composed != nil {

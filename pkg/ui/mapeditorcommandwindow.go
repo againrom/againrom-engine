@@ -629,9 +629,11 @@ type ModMissionPlace struct {
 	Party                []ModPartyMember
 	Adjust               []ModAdjustment
 	// Passage and MapPoint are the row's passage and world-map point as it
-	// states them; empty and nil for none.
-	Passage  string
-	MapPoint *ModMapPoint
+	// states them; empty and nil for none. BriefingScreen is the screen the
+	// passage draws first.
+	Passage        string
+	BriefingScreen string
+	MapPoint       *ModMapPoint
 }
 
 // ModMapPoint is a row's map-point: a registry object counted from 1, the
@@ -755,6 +757,9 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 	}
 	if p.Passage != "" {
 		row["passage"] = p.Passage
+	}
+	if p.BriefingScreen != "" {
+		row["briefing-screen"] = p.BriefingScreen
 	}
 	if mp := p.MapPoint; mp != nil {
 		point := map[string]any{}

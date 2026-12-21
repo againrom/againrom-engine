@@ -45,6 +45,16 @@ const (
 // Passages are the values of a row's passage, in the order the docs list them.
 var Passages = []string{PassageMap, PassageBrief, PassageNone}
 
+// The briefing screens a mission row names before its passage: none, or the
+// briefing scroll over the world map.
+const (
+	BriefingNone   = "none"
+	BriefingScroll = "scroll"
+)
+
+// BriefingScreens are the values of a row's briefing-screen.
+var BriefingScreens = []string{BriefingNone, BriefingScroll}
+
 // Bounds of a mission declaration.
 const (
 	maxMissionNumber = 65535
@@ -120,6 +130,9 @@ type Mission struct {
 	// Passage is how the win before the mission leads into it: PassageMap,
 	// PassageBrief or PassageNone; empty is the default the game decides.
 	Passage string `json:",omitempty"`
+	// BriefingScreen is the screen the passage draws first: BriefingNone or
+	// BriefingScroll; empty is BriefingNone.
+	BriefingScreen string `json:",omitempty"`
 	// RoadFrom forces the road origin of the mission to that mission's
 	// point for the whole party, whatever the locations say; 0 is none.
 	RoadFrom int `json:",omitempty"`
@@ -646,6 +659,10 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case "passage":
 				if m.Passage, err = str(); err == nil && !slices.Contains(Passages, m.Passage) {
 					err = bad(p.line, "choice", "%s is %q; use %s", "passage", m.Passage, strings.Join(Passages, ", "))
+				}
+			case "briefing-screen":
+				if m.BriefingScreen, err = str(); err == nil && !slices.Contains(BriefingScreens, m.BriefingScreen) {
+					err = bad(p.line, "choice", "%s is %q; use %s", "briefing-screen", m.BriefingScreen, strings.Join(BriefingScreens, ", "))
 				}
 			case "road-from":
 				if err = number(&m.RoadFrom, 1, maxMissionNumber); err == nil {

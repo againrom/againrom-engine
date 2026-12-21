@@ -3621,6 +3621,7 @@
 "editor.notes.report" = "Отчет проверки"
 "editor.worldmap.err.move" = "Используйте choose N, move N X,Y или clear N, а не %q."
 "editor.worldmap.err.passage" = "Переход — map, brief или none, а не %q."
+"editor.worldmap.err.briefing_screen" = "Экран брифинга — none или scroll, а не %q."
 "editor.worldmap.err.point" = "Точка %q — не X,Y на карте (0-639, 0-479)."
 "editor.worldmap.err.mission" = "В кампании нет миссии %s."
 "editor.worldmap.catalog" = "Эта игра размещает миссии по своему каталогу и не читает точку и переход из строк миссий мода. Страница не предлагает ни перетаскивания, ни выбора перехода."

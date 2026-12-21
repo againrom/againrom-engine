@@ -29,6 +29,9 @@ type passage struct {
 	// point to leave from, so the map plays the destination Cross at the
 	// mission's point and moves no party.
 	crossOnly bool
+	// scroll shows the mission's briefing scroll over the world map before
+	// the passage plays; the row's briefing-screen chooses it.
+	scroll bool
 }
 
 // missionWalker is the party that plays mission n.
@@ -46,6 +49,10 @@ func missionWalker(missions mod.MissionData, n int) string {
 // mission; every other companion party walks from the distinct places of its
 // members that have a point, ordered by kind then id.
 func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool, locations characterLocations) []partyPlace {
+	if n == 0 {
+		// A new game has no won mission and no mission 0 point to leave from.
+		return nil
+	}
 	if row := newMissionIdentity(successor, nil, missions).row(); row != nil && row.RoadFrom > 0 {
 		return []partyPlace{{kind: placeMission, id: row.RoadFrom}}
 	}
@@ -134,16 +141,22 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 	declared := ""
 	if row != nil {
 		declared = row.Passage
+		p.scroll = row.BriefingScreen == mod.BriefingScroll && declared != mod.PassageBrief
 	}
 	next, linked := c.AutoAdvance(n)
 	installed := row == nil || linked && next == successor && row.Campaign()
+	target := point(partyPlace{placeMission, successor})
 	switch {
 	case declared == mod.PassageNone:
 	case declared == mod.PassageBrief:
 		p.kind = passageBrief
 	case road:
 		p.kind = passageMap
-	case row != nil && !walks && point(partyPlace{placeMission, successor}):
+	case row != nil && !walks && target:
+		p.kind, p.crossOnly = passageMap, true
+	case row != nil && n == 0 && declared == mod.PassageMap && target:
+		// A new game's main party has no point to leave from: the map plays
+		// the destination Cross at the mission's point.
 		p.kind, p.crossOnly = passageMap, true
 	case installed && declared == "":
 	case row != nil:
