@@ -1141,7 +1141,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		e.modFieldsTop = max(0, min(e.modFieldsTop, fieldsLines(s)-s.MaxRows))
 		s.ColumnTops = []int{e.modFieldsTop, e.modFieldsTop}
 	}
-	if f, ok := e.modWorldMapField(); ok && s.Canvas != nil && s.Canvas.Above {
+	if f, ok := e.modWorldMapField(); ok && s.Canvas != nil && s.Canvas.Beside {
 		// The map is as wide as the view the layout gives the canvas, its
 		// whole height on the sheet; the view's own bar and the wheel scroll
 		// what the page has no height for.

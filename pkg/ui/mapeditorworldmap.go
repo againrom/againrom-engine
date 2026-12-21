@@ -272,7 +272,7 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 	}
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
-	c := &popupCanvas{Picture: picture, At: e.graphAt, Above: true}
+	c := &popupCanvas{Picture: picture, At: e.graphAt, Beside: true, Aside: worldMapAside}
 	if m.Picture != nil && paint {
 		c.PictureKey = e.worldMapScaled.gen
 		c.PictureDirty = e.worldMapScaled.dirty
@@ -461,21 +461,29 @@ func (e *MapEditor) PopupWorldMapPoint(p image.Point) (image.Point, bool) {
 	return worldMapFrameOf(s, f).Sheet(p).Add(l.Canvas.Min.Sub(l.CanvasAt)), true
 }
 
-// modWorldMapRoom is the room the first pass gives a map of size orig that is
-// wide across: its own height, but no more than a window of the editor's size
-// leaves beside the page's settings.
+// worldMapAside is the width of the column the page's rows keep beside the
+// map, which takes the rest of the window.
+const worldMapAside = 420
+
+// modWorldMapRoom is the room the first pass gives a map of size orig in a
+// popup wide across: the first column's width and the height of that width's
+// picture, no more than the window leaves.
 func (e *MapEditor) modWorldMapRoom(wide int, orig image.Point) image.Point {
-	return image.Pt(wide, min(wide*orig.Y/orig.X, max(240, e.modWindowSize().Y-380)))
+	across := max(1, wide-worldMapAside-popupPad-widgetSpriteSize-2)
+	return image.Pt(across, min(across*orig.Y/orig.X, max(240, e.modWindowSize().Y-120)))
 }
 
-// modWorldMapFit is the room the map gets in the laid-out window s: as wide
-// as the view, and as high as the window leaves once everything else on the
-// page has its place, so the whole map shows with no scroll. The map keeps
-// its proportions inside the room, and a press on it reads through the same
-// scale.
+// modWorldMapFit is the room the map gets in the laid-out window s: the first
+// column's width and the window's whole height but for the chrome around the
+// column, so the map reaches the panel's bottom or its column's side. The map
+// keeps its proportions inside the room, and a press on it reads through the
+// same scale.
 func (e *MapEditor) modWorldMapFit(s popupSpec, f InspectionField, wide int, orig image.Point) image.Point {
+	tall := e.modWindowSize().Y
 	probe := unsizedSpec(s)
-	probe.Canvas, _ = e.modWorldMap(f.WorldMap, image.Pt(wide, 1), false)
+	// The probe's column is shorter than the window, so the window does not
+	// clamp the popup and the layout's height less the column is the chrome.
+	probe.Canvas, _ = e.modWorldMap(f.WorldMap, image.Pt(wide, tall*3/4), false)
 	rest := layoutPopup(probe, e.font, e.bodyFont()).Rect.Dy() - probe.Canvas.height()
-	return image.Pt(wide, max(1, min(wide*orig.Y/orig.X, e.modWindowSize().Y-rest)))
+	return image.Pt(wide, max(1, tall-rest-popupPad))
 }

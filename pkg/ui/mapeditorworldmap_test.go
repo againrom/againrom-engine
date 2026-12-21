@@ -7,6 +7,60 @@ import (
 	"testing"
 )
 
+type worldMapFillHost struct {
+	*modesWorkspace
+	world *InspectionWorldMap
+}
+
+func (h *worldMapFillHost) WorkspaceFields(scope string) []InspectionField {
+	if scope != ModWorldMapScope {
+		return h.modesWorkspace.WorkspaceFields(scope)
+	}
+	line := func(kind NoteKind, key, text string) InspectionField {
+		return InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Note: kind,
+			Lines: []InspectionLine{{Text: text}}}
+	}
+	return []InspectionField{
+		{Key: "mission", Label: "Mission", Value: 20, Choices: []InspectionChoice{{Value: 20, Label: "20 Crossing"}}},
+		{Key: "clear", Label: "Clear point", Action: true},
+		line(NoteInfo, "party", "Party: 20 Crossing"),
+		{Key: "passage", Label: "Passage", Value: 0, Choices: []InspectionChoice{{Value: 0, Label: "Default"}}},
+		line(NoteInfo, "road", "The mission opens from the win of 19 Crossing, and the party walks from the town to the mission point."),
+		{Key: "play", Label: "Test path", Action: true},
+		{Key: "map", Label: "Map", Text: true, TextValue: "20 10,10", WorldMap: h.world},
+	}
+}
+
+// The world map page's picture is the largest of its aspect the canvas view
+// holds, and a mark stands at its map point scaled with it.
+func TestWorldMapPageFillsItsView(t *testing.T) {
+	e := modesWordsEditor(t, "workspace", "en", image.Pt(1920, 1080))
+	picture := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	world := &InspectionWorldMap{Picture: picture, Marks: []WorldMapMark{
+		{Number: 20, Label: "20", At: image.Pt(320, 240), Placed: true},
+	}}
+	e.doc.Edits = &worldMapFillHost{modesWorkspace: e.doc.Edits.(*modesWorkspace), world: world}
+	e.modFull = true
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	turnTo(t, e, modPageWorldMap)
+	s, _, ok := e.modSpec()
+	if !ok {
+		t.Fatal("no spec")
+	}
+	l := layoutPopup(s, e.font, e.bodyFont())
+	f, _ := e.modWorldMapField()
+	frame := worldMapFrameOf(s, f)
+	if frame.Rect.Dy() != l.Canvas.Dy() && frame.Rect.Dx() != l.Canvas.Dx() {
+		t.Fatalf("map %v fills neither the height nor the width of its view %v", frame.Rect, l.Canvas)
+	}
+	at := frame.Sheet(image.Pt(320, 240)).Add(l.Canvas.Min).Sub(l.CanvasAt)
+	if !e.modPress(at) {
+		t.Fatalf("a press on the mark at %v was not taken", at)
+	}
+}
+
 // The map picture is scaled once for a size and reused by every later
 // composition; a new size scales it again.
 func TestWorldMapPictureScaledOncePerSize(t *testing.T) {
