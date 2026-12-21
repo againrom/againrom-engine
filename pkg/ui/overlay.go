@@ -981,50 +981,10 @@ func (v *Viewer) entityLayer() (sprites []terrain.StaticPlacement, squares []Map
 			if e.Life == LifeDead {
 				p.DepthTie = terrain.TieCorpse
 			}
-			// THE DEPTH ROW is the LATER of the two rows a crossing spans: the
-			// row of the cell the crossing began at, and the row of c, the
-			// entity's current SIM cell (its destination while the crossing
-			// runs; entityShift, just above, carries the interpolation). c
-			// alone drew a unit stepping ONTO a sack or corpse's cell BEHIND
-			// it for the southward half of a crossing. The origin cell alone
-			// (T3's fix, 0151 defect 7) drew a unit stepping OFF a sack or
-			// corpse's cell BEHIND it for the northward half. Comparing the
-			// two rows and keeping the later one covers both directions, and
-			// sideways and diagonal crossings fall out of the same
-			// comparison.
-			//
-			// p.Cell is read by nothing else this placement reaches:
-			// UnitShadowPlace (shadow.go) takes TopLeft and Anchor alone, and
-			// the fog gate above already ran on c. DepthOrder's row merge
-			// (rowAt, rowOrder — structures.go) is its only reader, so moving
-			// it here moves the merge's answer and nothing this placement
-			// draws.
-			//
-			// e.Step STAYS NONZERO FOR THE WHOLE CROSSING, not one tick of
-			// it: Step is the delta from the cell the crossing began at
-			// (MapEntity's own doc, above), and pkg/game's mw.prev — the
-			// memory that delta is read from — is left unwritten for every
-			// tick an entity still owes a transit, so Step stays the one
-			// nonzero vector across a multi-tick crossing and not just its
-			// first tick (pkg/game/world.go, recordCells). The row
-			// comparison below therefore holds for the whole crossing and
-			// reverts to c alone the tick the crossing ends, which is the
-			// same tick Step next reads zero.
-			//
-			// origin.Y > c.Y exactly when Step.Y is negative: the crossing
-			// runs toward a smaller row, north. A southward or sideways step
-			// leaves p.Cell at its default, c, which already names the later
-			// row — south's later row is the destination, sideways' two rows
-			// are equal — so only the northward half of the comparison ever
-			// changes p.Cell.
-			//
-			// A corpse never carries a nonzero Step (a dead unit takes no
-			// order), so this is inert for one and the corpse-under-a-moving-
-			// unit case is already correct through rowOrder's ordinary sort:
-			// both entities share one list, and only the mover's row moves.
-			if origin := c.Sub(e.Step); origin.Y > c.Y {
-				p.Cell.Y = origin.Y
-			}
+			// The original anchor: ((TileSize<<7)+pos-0x80)>>8 per tick,
+			// ANIM-249/250, R2-ENGINE-4930 same routine. pos is the fine
+			// position, else the crossing offset, else the cell centre.
+			p.Cell = entityDrawCell(e)
 			sprites = append(sprites, p)
 			marked = append(marked, e)
 		} else {

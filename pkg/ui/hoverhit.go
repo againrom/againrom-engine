@@ -90,7 +90,7 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 		if int(e.DrawCategory) < len(p.UnitPhases) {
 			phase = p.UnitPhases[e.DrawCategory]
 		}
-		out = append(out, hoverRegistration{hit: hoverHit{subject: InspectionSubject{InspectionUnit, e.ID}, entity: e, rect: r}, order: artOrder{phase: phase, cell: e.Cell, index: i}})
+		out = append(out, hoverRegistration{hit: hoverHit{subject: InspectionSubject{InspectionUnit, e.ID}, entity: e, rect: r}, order: artOrder{phase: phase, cell: entityDrawCell(*e), index: i}})
 	}
 	if v.showStructureArt {
 		for i, record := range v.grid.Structures {

@@ -65,6 +65,53 @@ func entityArtOrder(p terrain.StaticPlacement, e MapEntity, index int) artOrder 
 	return k
 }
 
+// entityDrawCell is the ORIGINAL game's draw cell for a unit: per axis, on the
+// unit's fine position pos in 1/256-cell units, ((TileSize<<7) + pos - 0x80) >> 8,
+// recomputed each tick. TileSize is TokenSize (zero is one); pos is
+// Cell*256+FineX/FineY with FinePosition, else the crossing offset
+// (Cell-Step)*256 + 128 + Step*off, else Cell*256+128. ANIM-249/250,
+// R2-ENGINE-4930.
+func entityDrawCell(e MapEntity) image.Point {
+	tile := e.TokenSize
+	if tile < 1 {
+		tile = 1
+	}
+	return image.Pt(
+		entityDrawAxis(tile, e.Cell.X, e.Step.X, e.FineX, e.FinePosition, e.Transit, e.TransitSpan),
+		entityDrawAxis(tile, e.Cell.Y, e.Step.Y, e.FineY, e.FinePosition, e.Transit, e.TransitSpan),
+	)
+}
+
+// entityDrawAxis is entityDrawCell on one axis. A crossing's travelled offset
+// follows the original's share arithmetic: rem = 256; off = 0; for i = 1..k
+// with k = N - owed ticks done, share = rem / (N-i+1); rem -= share; off += share.
+func entityDrawAxis(tile, cell, step int, fine uint8, finePosition bool, transit, transitSpan int) int {
+	pos := cell*256 + 128
+	if finePosition {
+		pos = cell*256 + int(fine)
+	} else if step != 0 {
+		span := transitSpan
+		if span < 1 {
+			span = 1
+		}
+		owed := transit
+		if owed < 0 {
+			owed = 0
+		}
+		if owed > span-1 {
+			owed = span - 1
+		}
+		rem, off := 256, 0
+		for i := 1; i <= span-owed; i++ {
+			share := rem / (span - i + 1)
+			rem -= share
+			off += share
+		}
+		pos = (cell-step)*256 + 128 + step*off
+	}
+	return ((tile << 7) + pos - 0x80) >> 8
+}
+
 type artDraw struct {
 	order  artOrder
 	sprite *staticScreenRect

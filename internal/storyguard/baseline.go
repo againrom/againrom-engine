@@ -30,7 +30,7 @@ var Committed = Baseline{
 		"expmention":      0,
 		"acclause":        1839,
 		"scclause":        499,
-		"barestorynumber": 1659,
+		"barestorynumber": 1655,
 	},
 	Counts: map[string]int{
 		"dirnames":               0,
@@ -41,5 +41,5 @@ var Committed = Baseline{
 		"stringliterals.test":    28,
 		"longcommentgroups":      1578,
 	},
-	CommentBytes: 12335185,
+	CommentBytes: 12334197,
 }
