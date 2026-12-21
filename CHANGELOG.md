@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A monster group on a multiplayer map now returns after about 121 seconds instead of 60, as the original's default delay counts.
+- [BASE] The Alt+U console readout now lists the units in the original's lines: the humans, one line per kind of monster, and the monster and mission totals.
 - [BASE] The map editor's mod window stretch button now works also after the window was dragged or resized, and the starter window can be maximized and resized, its picture scaling to fit.
 - [BASE] A walking unit now covers its neighbour, or goes behind it, halfway through its step, as in the original.
 - [ROM1] When a mission starts or you load an original save, triggers now use the first action or check in place of one that refers to a missing unit, group, player or building.

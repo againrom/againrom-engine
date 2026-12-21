@@ -11,7 +11,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-const monsterReturnTicks = 60 * 16
+const monsterReturnTicks = 120 * 16
 
 func monsterCases() []sessionCase {
 	cases := sessionEndCases()

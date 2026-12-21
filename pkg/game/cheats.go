@@ -2,7 +2,7 @@ package game
 
 import (
 	"fmt"
-	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -230,40 +230,82 @@ func (mw *mapWorld) cheatTurnStatistics() {
 	mw.cheatMessage("Average Turn Statistics:")
 }
 
-func (mw *mapWorld) cheatUnitStatistics() {
-	type groupStat struct {
-		owner, group uint32
-		count        int
-		experience   uint64
+// unitStatRow is one entity's part in the Mission units stats readout: its
+// kind (Class), the name shown for its kind, whether it is a Human, and its
+// experience.
+type unitStatRow struct {
+	kind     int32
+	name     string
+	humanoid bool
+	xp       uint64
+}
+
+// unitStatisticsLines builds the Mission units stats console readout in the
+// original's line format: an empty line, the Humans total when there are
+// Humans, one line per other kind in ascending kind order, and the monster
+// and mission totals each after two empty lines.
+func unitStatisticsLines(rows []unitStatRow) []string {
+	type kindStat struct {
+		kind  int32
+		name  string
+		count int
+		xp    uint64
 	}
-	var rows []groupStat
-	for _, e := range mw.world.Entities() {
-		index := slices.IndexFunc(rows, func(r groupStat) bool { return r.owner == e.Owner && r.group == e.Group })
-		if index < 0 {
-			index = len(rows)
-			rows = append(rows, groupStat{owner: e.Owner, group: e.Group})
-		}
-		rows[index].count++
-		if e.ActorLoad.Source.Class != 0 {
-			rows[index].experience += uint64(e.SourceNow().Experience)
-		}
-	}
-	slices.SortFunc(rows, func(a, b groupStat) int {
-		if a.owner < b.owner {
-			return -1
-		}
-		if a.owner > b.owner {
-			return 1
-		}
-		if a.group < b.group {
-			return -1
-		}
-		if a.group > b.group {
-			return 1
-		}
-		return 0
-	})
+	lines := []string{""}
+	humans, humansXP := 0, uint64(0)
+	monsters, monsterXP := 0, uint64(0)
+	var kinds []kindStat
 	for _, r := range rows {
-		mw.cheatMessage(fmt.Sprintf("%s / group %d: %d; experience: %d", mw.cheatDisplayPlayerName(r.owner), r.group, r.count, r.experience))
+		if r.humanoid {
+			humans++
+			humansXP += r.xp
+			continue
+		}
+		monsters++
+		monsterXP += r.xp
+		i := -1
+		for j := range kinds {
+			if kinds[j].kind == r.kind {
+				i = j
+				break
+			}
+		}
+		if i < 0 {
+			kinds = append(kinds, kindStat{kind: r.kind})
+			i = len(kinds) - 1
+		}
+		kinds[i].count++
+		kinds[i].xp += r.xp
+		kinds[i].name = r.name
+	}
+	if humans > 0 {
+		lines = append(lines, fmt.Sprintf("%-3d Humans          ( %-6d xp )", humans, humansXP))
+	}
+	sort.Slice(kinds, func(i, j int) bool { return kinds[i].kind < kinds[j].kind })
+	for _, k := range kinds {
+		if k.count != 0 {
+			lines = append(lines, fmt.Sprintf("%-3d %-15s ( %-6d xp )", k.count, k.name, k.xp))
+		}
+	}
+	lines = append(lines, "", "", fmt.Sprintf("Total monsters: %d, total monster xp: %d.", monsters, monsterXP))
+	lines = append(lines, "", "", fmt.Sprintf("Total mission: %d, total mission xp: %d.", humans+monsters, humansXP+monsterXP))
+	return lines
+}
+
+func (mw *mapWorld) cheatUnitStatistics() {
+	var rows []unitStatRow
+	for _, e := range mw.world.Entities() {
+		var xp uint64
+		if e.ActorLoad.Source.Class != 0 {
+			xp = uint64(e.SourceNow().Experience)
+		}
+		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: xp}
+		if !e.Humanoid {
+			row.name = mw.shownName(e.ID)
+		}
+		rows = append(rows, row)
+	}
+	for _, line := range unitStatisticsLines(rows) {
+		mw.cheatMessage(line)
 	}
 }

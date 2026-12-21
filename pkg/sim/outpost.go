@@ -79,9 +79,9 @@ const (
 	outpostRunsAction = 1
 	// outpostLoadedReload is the reload a loaded Outpost holds (R2-SESSION-503).
 	outpostLoadedReload = 120
-	// sessionReturnPasses is a session Outpost's countdown in both games
-	// (DIV-5300, DIV-5303).
-	sessionReturnPasses = 60
+	// sessionReturnPasses is a session Outpost's countdown in both games,
+	// 120 passes (DIV-5300, DIV-5303).
+	sessionReturnPasses = 120
 )
 
 // DeclareOutposts runs the type-10 pass over the World's Group registry: one
