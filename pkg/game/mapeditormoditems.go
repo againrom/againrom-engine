@@ -541,6 +541,41 @@ func (x *MapInspector) scaleText(axis string, sc data.ScaleTable, i int) string 
 	return x.itemGroupText(axis, name, data.RowKey(name))
 }
 
+// materialOrder is the indices 0..n-1 of the first n entries of sc in the
+// order the map editor lists materials: bronze, iron, steel, mithrill,
+// adamantium, meteoric, crystal, silver, gold, leather, hard leather,
+// dragon leather, wood, magic wood, bone, none. Entries named otherwise
+// follow in index order; nil sc gives none, and n stops at sc.Len().
+func materialOrder(sc data.ScaleTable, n int) []int {
+	order := []string{
+		"Bronze", "Iron", "Steel", "Mithrill", "Adamantium", "Meteoric",
+		"Crystal", "Silver", "Gold", "Leather", "Hard Leather",
+		"Dragon Leather", "Wood", "Magic Wood", "Bone", "None",
+	}
+	if sc == nil {
+		return nil
+	}
+	n = min(max(n, 0), sc.Len())
+	rank := make(map[string]int, len(order))
+	for i, name := range order {
+		rank[name] = i
+	}
+	buckets := make([][]int, len(order))
+	var rest []int
+	for i := range n {
+		if k, ok := rank[sc.EntryName(i)]; ok {
+			buckets[k] = append(buckets[k], i)
+		} else {
+			rest = append(rest, i)
+		}
+	}
+	out := make([]int, 0, n)
+	for _, bucket := range buckets {
+		out = append(out, bucket...)
+	}
+	return append(out, rest...)
+}
+
 // scaleChoice is a choice of the first n entries of the tier or material
 // scale sc, each by its word on axis, valued by its place counted from 1;
 // the entry named current is the value, whose index it returns too.
@@ -548,7 +583,17 @@ func (s *mapInspectionEdits) scaleChoice(key, label, help, axis string, sc data.
 	x := s.inspector
 	f := ui.InspectionField{Key: key, Label: label, Meaning: help}
 	at := -1
-	for i := 0; sc != nil && i < sc.Len() && i < n; i++ {
+	var indices []int
+	if sc != nil {
+		if axis == "material" {
+			indices = materialOrder(sc, n)
+		} else {
+			for i := 0; i < sc.Len() && i < n; i++ {
+				indices = append(indices, i)
+			}
+		}
+	}
+	for _, i := range indices {
 		name := sc.EntryName(i)
 		f.Choices = append(f.Choices, x.textChoice(int64(i+1), x.itemGroupText(axis, name, data.RowKey(name))))
 		if name == current {

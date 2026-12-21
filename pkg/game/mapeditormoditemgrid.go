@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 )
 
 // The items page's grid keys: the chosen base and cell, which write
@@ -155,6 +156,20 @@ func itemFilled(masks [data.ShopShapes]uint16, tiers, materials int) int {
 	return n
 }
 
+// installKindName is the kind's singular name of install item it: the
+// editor's caption for the kind of the install row's material-free name,
+// else that name.
+func (x *MapInspector) installKindName(it installItem) string {
+	name := vfs.DecodeText([]byte(it.name))
+	key := data.RowKey(name)
+	if id := "editor.item.kind.one." + key; key != "" {
+		if caption := x.word(id); caption != id {
+			return caption
+		}
+	}
+	return x.itemGroupText("kind", name, key)
+}
+
 // itemBases are the things of the items page's base choice: each install
 // row by slot with the rows the mod adds to that slot, the weapon rows the
 // game makes no item of, the mod's treasures, and the records of no base.
@@ -178,7 +193,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 				continue
 			}
 			_, icon := s.ItemLook(it.code)
-			b := itemBase{id: "install:" + it.name, label: it.shown, block: block, it: it, grid: true, icon: icon}
+			b := itemBase{id: "install:" + it.name, label: x.installKindName(it), block: block, it: it, grid: true, icon: icon}
 			count(&b)
 			out = append(out, b)
 		}
@@ -202,7 +217,7 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 	}
 	for _, it := range install {
 		if it.empty {
-			b := itemBase{id: "install:" + it.name, label: it.shown, block: x.word("editor.items.grid.empty"), it: it, grid: true}
+			b := itemBase{id: "install:" + it.name, label: x.installKindName(it), block: x.word("editor.items.grid.empty"), it: it, grid: true}
 			count(&b)
 			out = append(out, b)
 		}
@@ -420,7 +435,11 @@ func (s *mapInspectionEdits) itemGridField(b itemBase, shipped, now [data.ShopSh
 		f.ColHeads = append(f.ColHeads, x.scaleText("tier", t.Shapes, i))
 	}
 	records := s.cellSprites(b)
-	for m := range materials {
+	var mats data.ScaleTable
+	if t != nil {
+		mats = t.Materials
+	}
+	for _, m := range materialOrder(mats, materials) {
 		used := slices.ContainsFunc(install, func(it installItem) bool {
 			return slices.ContainsFunc(it.masks[:], func(w uint16) bool { return w&(1<<uint(m)) != 0 })
 		})

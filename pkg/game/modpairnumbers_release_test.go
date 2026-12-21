@@ -106,7 +106,7 @@ func TestItemsPagePairNumbersAreEditableFields(t *testing.T) {
 	for _, sl := range shownItemsField(t, s, itemsSlotKey).Choices {
 		setItems(t, s, itemsSlotKey, strconv.FormatInt(sl.Value, 10))
 		base = shownItemsField(t, s, itemsBaseKey)
-		if at = slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft Mail") }); at >= 0 {
+		if at = slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft armour") }); at >= 0 {
 			break
 		}
 	}

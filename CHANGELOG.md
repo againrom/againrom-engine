@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Map editor: the item grid and material choices list materials in the order bronze, iron, steel, mithril, adamantium, meteorite, crystal, silver, gold, leather, hard leather, dragon leather, wood, magic wood, bone, none. The grid's Base choice names the item kind without material or tier.
 - [BASE] A mod hero body in `data/bodies.toml` may be a `.256` sheet per armour directory with its `spritesb.256` outline and units.reg `class` keys: it is drawn in the player colour with the outline, and with its own dying frames when the keys give them. `againrom -check` now warns for a PNG body sheet with partly transparent pixels or more than 256 colours; a PNG body keeps its own colours, so a PNG exported from a shipped sheet shows that sheet's stored player colour (for example blue hands) for every player.
 - [ROM2] A weapon swing from a unit with no type definition no longer alerts the target or turns the two sides against each other.
 - [BASE] New command `png2spr256` saves PNG frames as a `.256` sprite sheet (one frame per PNG, a shared or built palette, up to 256 colours), for spell and other mod sheets.

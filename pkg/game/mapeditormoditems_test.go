@@ -579,7 +579,7 @@ func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
 	for _, sl := range shownItemsField(t, s, itemsSlotKey).Choices {
 		setItems(t, s, itemsSlotKey, strconv.FormatInt(sl.Value, 10))
 		base = shownItemsField(t, s, itemsBaseKey)
-		if at = slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft Mail") }); at >= 0 {
+		if at = slices.IndexFunc(base.Choices, func(c ui.InspectionChoice) bool { return strings.HasPrefix(c.Label, "Soft armour") }); at >= 0 {
 			break
 		}
 	}
@@ -668,6 +668,26 @@ func TestItemsPageGridMakesAPairWhereTheDollDrawsIt(t *testing.T) {
 	}
 	if grid = shownItemsField(t, s, itemsGridKey); !slices.Contains(grid.Ticked, 2) {
 		t.Fatalf("the added pair is not ticked: %v", grid.Ticked)
+	}
+}
+
+// The grid lists the materials in the owner's order, whichever order the
+// install's Materials scale names them in.
+func TestItemsGridListsMaterialsInTheOwnersOrder(t *testing.T) {
+	x, s, _ := itemsPage(t)
+	code := []string{"Iron", "Bronze", "Steel", "Silver", "Gold", "Mithrill", "Adamantium", "Meteoric",
+		"Wood", "Magic Wood", "Leather", "Hard Leather", "Dragon Leather", "Bone", "Crystal", "None"}
+	doubles := make([][]float64, len(code))
+	for i := range doubles {
+		doubles[i] = []float64{0, 0, 1, 1, 1, 1, 1, 1, 0}
+	}
+	x.contextBase().table.Materials = fixtureScale{names: code, doubles: doubles}
+	s.chooseItemBase("install:Soft Mail", 0)
+	grid := shownItemsField(t, s, itemsGridKey)
+	want := []string{"Bronze", "Iron", "Steel", "Mithril", "Adamantium", "Meteorite", "Crystal", "Silver", "Gold",
+		"Leather", "Hard leather", "Dragon leather", "Wood", "Magic wood", "Bone", "No material"}
+	if !slices.Equal(grid.RowHeads, want) {
+		t.Fatalf("the grid's material rows %q, want %q", grid.RowHeads, want)
 	}
 }
 
