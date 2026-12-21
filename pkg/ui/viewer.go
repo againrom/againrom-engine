@@ -137,16 +137,13 @@ type Viewer struct {
 	playerPaused        bool
 	playerPauseLabel    string
 	editorView          bool // read-only authored map canvas; no mission HUD
-	// mapHeld says the map editor's chrome hides the map surface this frame,
-	// mapKept is the map layer's picture kept from the last frame the layers
-	// drew, and keptMapKey the digest of what that picture draws: a frame
-	// whose digest agrees draws the kept picture again.
-	mapHeld    bool
-	mapKept    *ebiten.Image
-	keptMapKey uint64
-	// mapDraws counts the frames drawMapLayers drew the map and mapReuses
-	// the frames the kept picture was drawn instead.
+	// mapKeep is the map editor's kept map pictures (drawKeptMap).
+	mapKeep mapKeep
+	// mapDraws counts the frames drawMapLayers drew the map, mapReuses the
+	// frames the kept picture was drawn instead and terrainDraws the frames
+	// the kept map drew its terrain again.
 	mapDraws, mapReuses int
+	terrainDraws        int
 	wheelZoomPercent    int
 	missionCutscene     int // movie family, requested only by an accepted completion
 	musicAreas          musicAreaSource
@@ -4067,9 +4064,11 @@ func (v *Viewer) drawTiles(target triangleTarget, displaced bool, each func(func
 
 	each(func(tx, ty int) {
 		img := v.cellImage(v.tileWord(tx, ty), tx, ty)
-		corners := flatTileVertices(v.cam, tx, ty)
+		var corners [4]ebiten.Vertex
 		if displaced {
 			corners = tileVertices(v.cam, v.proj, tx, ty)
+		} else {
+			corners = flatTileVertices(v.cam, tx, ty)
 		}
 		verts := terrainTextureVertices(withScales(corners, v.cornerScales(tx, ty)))
 		if alpha != 1 {

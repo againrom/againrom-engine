@@ -311,22 +311,6 @@ func (e *MapEditor) rowDropdowns() []dropdown {
 	return open
 }
 
-// chromeHidesMap reports a window the last chrome drew that lies over the
-// map area: the map under it is hidden while the map itself did not change.
-// The faded windows of a drag are translucent, so they hide nothing.
-func (e *MapEditor) chromeHidesMap() bool {
-	if e.dragFades() {
-		return false
-	}
-	area := e.mapArea()
-	for _, w := range e.chromeWindows {
-		if !w.Rect.Intersect(area).Empty() {
-			return true
-		}
-	}
-	return false
-}
-
 // chromeOverCanvas reports a part the layers hold after the object window
 // that lies over area.
 func (e *MapEditor) chromeOverCanvas(area image.Rectangle) bool {

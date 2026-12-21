@@ -439,7 +439,10 @@ type MapEditor struct {
 	focusedReference            int             // 1-based on the selected record; 0 means none
 	recordDrag                  *editorRecordDrag
 	mapResizeDrag               *mapResizeDrag
-	cancelledDrag               bool // consume the remainder of a cancelled press
+	keptMarks                   func(*ebiten.Image) // the kept map picture's mark pass (keepMarks)
+	docSeen                     *InspectionDocument // the document docGeneration last saw
+	docGen                      uint64              // docGeneration's number
+	cancelledDrag               bool                // consume the remainder of a cancelled press
 	textSmoothingEnabled        bool
 	textOverlay                 textOverlay
 	textLayers                  []textLayer
@@ -1013,12 +1016,16 @@ func (e *MapEditor) drawPoints(screen *ebiten.Image) {
 		ensureLayerImage(&v.canvas, image.Pt(v.frameW, v.frameH))
 		v.canvas.Clear()
 		e.applyPlayerTint()
-		v.mapHeld = e.chromeHidesMap()
+		e.keepMarks(v)
 		v.drawFrame(v.canvas)
 		if f, ok := e.placement(); ok {
 			e.drawPlacement(v.canvas, f)
 		}
-		e.drawMarkers(v.canvas)
+		if v.mapKeep.overDrawn {
+			e.drawMarks(v.canvas, editorMarksPointer)
+		} else {
+			e.drawMarkers(v.canvas)
+		}
 		ox, oy := e.mapOrigin()
 		op := &ebiten.DrawImageOptions{}
 		op.GeoM.Scale(v.place.Scale(), v.place.Scale())
@@ -1073,12 +1080,18 @@ func editorClip(f *editorFace, s string, width int) string {
 	return editorFit(f).Fit(s, width)
 }
 
-func (e *MapEditor) drawMarkers(dst *ebiten.Image) {
+func (e *MapEditor) drawMarkers(dst *ebiten.Image) { e.drawMarks(dst, editorMarksAll) }
+
+// drawMarks draws part of the editor's marks: the passability fills under
+// the lines unless part is the pointer's alone.
+func (e *MapEditor) drawMarks(dst *ebiten.Image, part editorMarkPart) {
 	v := e.doc.Viewer
 	// Clip annotations to the canvas, including strokes at its very edge.
 	clip := dst.SubImage(image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH)).(*ebiten.Image)
-	e.drawPassability(clip)
-	for _, s := range e.markerLines() {
+	if part != editorMarksPointer {
+		e.drawPassability(clip)
+	}
+	for _, s := range e.markLines(part) {
 		vector.StrokeLine(clip, s.x0, s.y0, s.x1, s.y1, 1, s.color, false)
 	}
 }
@@ -1088,7 +1101,12 @@ type editorLine struct {
 	color          color.RGBA
 }
 
-func (e *MapEditor) markerLines() []editorLine {
+func (e *MapEditor) markerLines() []editorLine { return e.markLines(editorMarksAll) }
+
+// markLines is the marks' lines of part, in drawing order: editorMarksKept leaves
+// out the cells under the pointer while placing and the brush outline, which
+// editorMarksPointer is alone.
+func (e *MapEditor) markLines(part editorMarkPart) []editorLine {
 	v := e.doc.Viewer
 	var out []editorLine
 	tint := func(refused bool) color.RGBA {
@@ -1097,7 +1115,11 @@ func (e *MapEditor) markerLines() []editorLine {
 		}
 		return editorGold
 	}
-	f, placing := e.placement()
+	var f placementFrame
+	var placing bool
+	if part != editorMarksKept {
+		f, placing = e.placement()
+	}
 	if placing && !f.Dragged {
 		// The footprints switch off leaves the anchor cell alone.
 		cells := f.Cells
@@ -1107,6 +1129,9 @@ func (e *MapEditor) markerLines() []editorLine {
 		for _, c := range cells {
 			out = append(out, e.cellBoxLines(c.Rect, tint(c.Refused))...)
 		}
+	}
+	if part == editorMarksPointer {
+		return append(out, e.brushMarkerLines()...)
 	}
 	for i, r := range e.doc.Records {
 		member := e.inSelection(i)
@@ -1163,7 +1188,9 @@ func (e *MapEditor) markerLines() []editorLine {
 	out = append(out, e.areaLines()...)
 	out = append(out, e.wizardAreaLines()...)
 	out = append(out, e.referenceMarkerLines()...)
-	out = append(out, e.brushMarkerLines()...)
+	if part == editorMarksAll {
+		out = append(out, e.brushMarkerLines()...)
+	}
 	out = append(out, e.groupMarkerLines()...)
 	out = append(out, e.marqueeLines()...)
 	return append(e.gridLines(), out...)

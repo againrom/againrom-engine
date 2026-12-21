@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 	"reflect"
+	"sync"
 	"unsafe"
 
 	"againrom/pkg/render/terrain"
@@ -200,44 +201,64 @@ func (d *chromeDigest) canvasOf(c *popupCanvas, depth int) {
 	}
 }
 
+// flatTypes caches flatDigest's answer per type.
+var flatTypes sync.Map
+
+// flatDigest reports a type whose memory is its digest: numbers, flags and
+// pointers the digest names by identity, in arrays and structs, nothing it
+// would walk. A slice of it is digested as its bytes in one pass; the padding
+// between fields can only make two equal values differ, never the reverse.
+func flatDigest(t reflect.Type) bool {
+	if known, ok := flatTypes.Load(t); ok {
+		return known.(bool)
+	}
+	flat := false
+	switch t.Kind() {
+	case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64:
+		flat = true
+	case reflect.Pointer:
+		flat = digestIdentity[t] || t.Implements(imageImageType)
+	case reflect.Array:
+		flat = flatDigest(t.Elem())
+	case reflect.Struct:
+		flat = true
+		for i := 0; i < t.NumField() && flat; i++ {
+			flat = flatDigest(t.Field(i).Type)
+		}
+	}
+	flatTypes.Store(t, flat)
+	return flat
+}
+
+// memory mixes b eight bytes at a time.
+func (d *chromeDigest) memory(b []byte) {
+	for len(b) >= 8 {
+		d.mix(uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
+			uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56)
+		b = b[8:]
+	}
+	var tail uint64
+	for i := range b {
+		tail |= uint64(b[i]) << (8 * i)
+	}
+	d.mix(tail)
+}
+
 func (d *chromeDigest) list(v reflect.Value, depth int) {
 	n := v.Len()
 	d.mix(uint64(n))
 	if n == 0 {
 		return
 	}
-	if v.Kind() == reflect.Slice {
-		switch v.Type().Elem().Kind() {
-		case reflect.Uint8, reflect.Int8:
-			if p := v.UnsafePointer(); p != nil {
-				b := unsafe.Slice((*byte)(p), n)
-				for len(b) >= 8 {
-					d.mix(uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
-						uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56)
-					b = b[8:]
-				}
-				var tail uint64
-				for i := range b {
-					tail |= uint64(b[i]) << (8 * i)
-				}
-				d.mix(tail)
-				return
-			}
-		case reflect.Uint16:
-			if p := v.UnsafePointer(); p != nil {
-				b := unsafe.Slice((*uint16)(p), n)
-				for len(b) >= 4 {
-					d.mix(uint64(b[0]) | uint64(b[1])<<16 | uint64(b[2])<<32 | uint64(b[3])<<48)
-					b = b[4:]
-				}
-				var tail uint64
-				for i := range b {
-					tail |= uint64(b[i]) << (16 * i)
-				}
-				d.mix(tail)
-				return
-			}
-		}
+	// The object window's part sends a picture to its own digest, so there a
+	// slice is read as memory only when it holds plain numbers.
+	elem := v.Type().Elem()
+	plain := !d.canvas || elem.Kind() != reflect.Struct && elem.Kind() != reflect.Array && elem.Kind() != reflect.Pointer
+	if v.Kind() == reflect.Slice && v.UnsafePointer() != nil && plain && flatDigest(elem) {
+		d.memory(unsafe.Slice((*byte)(v.UnsafePointer()), n*int(elem.Size())))
+		return
 	}
 	for i := 0; i < n; i++ {
 		d.value(v.Index(i), depth+1)

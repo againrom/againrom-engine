@@ -101,7 +101,7 @@ func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
 	e.drawPoints(screen)
 	e.drawPoints(screen)
 	v := e.doc.Viewer
-	if !v.mapHeld || v.mapKept == nil {
+	if v.mapKeep.marked.img == nil {
 		t.Fatal("the mod window over the map kept no map frame")
 	}
 	draws, reuses := v.mapDraws, v.mapReuses

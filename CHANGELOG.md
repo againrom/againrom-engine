@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] The map editor does less work on every frame: with a Russian install its texts no longer reread the language file, and the state of the open mod and the pictures of units in windows are worked out only when something changes.
+- [BASE] The map editor draws the map, its marks and the passability colours again only when they, the camera or a view change: an idle editor, a moving pointer and an open menu stay smooth on large maps.
 
 ## 0.177.0
 

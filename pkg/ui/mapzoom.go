@@ -52,50 +52,135 @@ func (v *Viewer) smoothMapPlacement() (unit camera.Camera, op ebiten.DrawImageOp
 
 // drawMap draws the map's world layers onto dst: at the camera's zoom, or,
 // where smoothMapPlacement answers, once at zoom 1 into the retained
-// composition, which drawFinalFrame then scales onto dst. While the map
-// editor's chrome hides the map and the digest of what the layers draw is
-// the one the kept picture was composed from, the kept picture is drawn in
-// their place.
+// composition, which drawFinalFrame then scales onto dst. The map editor's
+// frame draws them through the kept pictures (drawKeptMap).
 func (v *Viewer) drawMap(dst *ebiten.Image) {
 	v.marksComposed = false
+	v.mapKeep.overDrawn = false
 	if unit, op, ok := v.smoothMapPlacement(); ok {
 		v.drawSmoothMap(dst, unit, op)
 		return
 	}
-	if v.editorView && v.mapHeld {
-		key := v.mapFrameKey()
-		if v.mapKept != nil && v.mapKept.Bounds().Size() == dst.Bounds().Size() && v.keptMapKey == key {
-			dst.DrawImage(v.mapKept, nil)
-			v.mapReuses++
-			return
-		}
-		v.mapDraws++
-		v.drawMapLayers(dst)
-		v.keepMapFrame(dst, key)
+	if v.editorView {
+		v.drawKeptMap(dst)
 		return
 	}
-	if v.mapKept != nil {
-		dropLayerImage(&v.mapKept)
-		v.keptMapKey = 0
-	}
+	v.mapKeep.drop()
 	v.mapDraws++
 	v.drawMapLayers(dst)
 }
 
-// keepMapFrame keeps the map layer's picture while the editor's chrome
-// hides the map, so a later frame whose map did not change draws it again.
-func (v *Viewer) keepMapFrame(dst *ebiten.Image, key uint64) {
-	size := dst.Bounds().Size()
-	if size.X <= 0 || size.Y <= 0 {
-		return
+// mapKeep is the map editor's kept pictures of its map surface, each the
+// last one drawn with the digest of what it shows: the terrain, the map
+// layer (the terrain and the art over it) and the map with the editor's
+// own marks over it (over). A frame draws again only from the first
+// picture whose digest changed. over is the editor's mark pass and overKey
+// the digest of what it draws; the editor sets both before each frame, and
+// overDrawn says the frame drew it.
+type mapKeep struct {
+	terrain, layer, marked keptPicture
+	terrainKey             uint64
+	drawing                bool
+	tiles                  tileBatch
+	over                   func(dst *ebiten.Image)
+	overKey                uint64
+	overDrawn              bool
+}
+
+// keptPicture is one kept picture and the digest it was drawn under.
+type keptPicture struct {
+	img *ebiten.Image
+	key uint64
+}
+
+// reuse draws the kept picture onto the cleared dst when it was drawn under
+// key at dst's size.
+func (k *keptPicture) reuse(dst *ebiten.Image, key uint64) bool {
+	if k.img == nil || k.key != key || k.img.Bounds().Size() != dst.Bounds().Size() {
+		return false
 	}
-	kept := ensureLayerImage(&v.mapKept, size)
+	dst.DrawImage(k.img, nil)
+	return true
+}
+
+// keep copies dst as the picture drawn under key.
+func (k *keptPicture) keep(dst *ebiten.Image, key uint64) {
+	kept := ensureLayerImage(&k.img, dst.Bounds().Size())
 	if kept == nil {
 		return
 	}
 	kept.Clear()
 	kept.DrawImage(dst, nil)
-	v.keptMapKey = key
+	k.key = key
+}
+
+func (k *mapKeep) drop() {
+	for _, p := range []*keptPicture{&k.terrain, &k.layer, &k.marked} {
+		if p.img != nil {
+			dropLayerImage(&p.img)
+		}
+		p.key = 0
+	}
+	k.tiles.drop()
+}
+
+// drawKeptMap is drawMap in the map editor: the pointer and an idle frame
+// draw the kept picture, a camera move or an edit draws again from the
+// first layer whose digest changed. Without an over pass the map layer is
+// the last picture.
+func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
+	k := &v.mapKeep
+	k.terrainKey = v.terrainFrameKey()
+	layerKey := v.mapFrameKey(k.terrainKey)
+	markedKey := (layerKey^k.overKey)*digestPrime ^ 1
+	if k.over != nil && k.marked.reuse(dst, markedKey) {
+		v.mapReuses++
+		k.overDrawn = true
+		return
+	}
+	if k.layer.reuse(dst, layerKey) {
+		if k.over == nil {
+			v.mapReuses++
+		}
+	} else {
+		v.mapDraws++
+		k.drawing = true
+		v.drawMapLayers(dst)
+		k.drawing = false
+		k.layer.keep(dst, layerKey)
+	}
+	if k.over != nil {
+		k.over(dst)
+		k.overDrawn = true
+		k.marked.keep(dst, markedKey)
+	}
+}
+
+// drawTerrain is the map's ground: the displaced or the flat cells. In the
+// map editor's kept map it draws the kept terrain picture when its digest
+// holds and otherwise gathers the cells into one draw and keeps the result.
+func (v *Viewer) drawTerrain(dst *ebiten.Image) {
+	k := &v.mapKeep
+	if !k.drawing {
+		v.drawTerrainCells(dst)
+		return
+	}
+	if k.terrain.reuse(dst, k.terrainKey) {
+		return
+	}
+	v.terrainDraws++
+	k.tiles.gather(dst)
+	v.drawTerrainCells(&k.tiles)
+	k.tiles.flush()
+	k.terrain.keep(dst, k.terrainKey)
+}
+
+func (v *Viewer) drawTerrainCells(target triangleTarget) {
+	if v.Mode() == ModeDisplaced {
+		v.drawDisplaced(target)
+	} else {
+		v.drawFlat(target)
+	}
 }
 
 // drawSmoothMap is drawMap's smooth branch. op is its own copy, so only this
@@ -213,11 +298,7 @@ func (v *Viewer) underCamera(c camera.Camera, draw func()) {
 // screen, the Heal/Drain shower and the fog. The map editor draws the first
 // two only.
 func (v *Viewer) drawMapLayers(dst *ebiten.Image) {
-	if v.Mode() == ModeDisplaced {
-		v.drawDisplaced(dst)
-	} else {
-		v.drawFlat(dst)
-	}
+	v.drawTerrain(dst)
 	// drawArt owns the complete retained-overlay/shadow/projectile/body order
 	// (ANIM-047). Its existing static-object depth merge stays inside the body
 	// pass; all of this content remains below diagnostic glyphs and shroud.
