@@ -35,6 +35,32 @@ func (k *installPagesKeep) pages(src *vfs.FS, n int) (map[string][]byte, error) 
 	return maps.Clone(k.files), nil
 }
 
+type selectorKeep struct {
+	archives *Archives
+	src      *vfs.FS
+	mod      *editorMod
+	value    int
+	held     bool
+	reads    int
+}
+
+func (k *selectorKeep) language(archives *Archives, mod *editorMod) int {
+	var src *vfs.FS
+	if archives != nil {
+		src = archives.Containers
+	}
+	if !k.held || k.archives != archives || k.src != src || k.mod != mod {
+		value := 0
+		reads := k.reads
+		if src != nil {
+			value = LanguageSelector(src)
+			reads++
+		}
+		*k = selectorKeep{archives: archives, src: src, mod: mod, value: value, held: true, reads: reads}
+	}
+	return k.value
+}
+
 // textsStampLife is how long a page change made outside the editor may stay
 // unseen by the map report.
 const textsStampLife = time.Second

@@ -2,11 +2,57 @@ package game
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 
+	"againrom/pkg/mapedit"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 )
+
+type modStatusKey struct {
+	mod        *editorMod
+	workspace  *editorWorkspaceState
+	project    *editorModDocument
+	model      *mapedit.Editor
+	image      *byte
+	imageLen   int
+	archives   *Archives
+	containers *vfs.FS
+	table      *mapload.Table
+	language   string
+}
+
+type modStatusKeep struct {
+	held   bool
+	key    modStatusKey
+	value  ui.ModStatus
+	builds int
+}
+
+func (s *mapInspectionEdits) modStatusKey() modStatusKey {
+	x := s.inspector
+	k := modStatusKey{mod: x.mod, workspace: s.workspace, model: s.model, imageLen: len(s.workspaceImage),
+		archives: x.archives, table: x.table, language: x.pageLanguage()}
+	if s.workspace != nil {
+		k.project = s.workspace.Project
+	}
+	if len(s.workspaceImage) > 0 {
+		k.image = &s.workspaceImage[0]
+	}
+	if x.archives != nil {
+		k.containers = x.archives.Containers
+	}
+	return k
+}
+
+func cloneModStatus(st ui.ModStatus) ui.ModStatus {
+	st.Issues = slices.Clone(st.Issues)
+	st.Warnings = slices.Clone(st.Warnings)
+	return st
+}
 
 // ModStatus is W's status for the mod the editor works in: open state,
 // refusal and packed lines ("the game will not load the mod"), and check
@@ -15,7 +61,12 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 	x := s.inspector
 	m := x.mod
 	if m == nil {
+		s.statusKeep.held = false
 		return ui.ModStatus{}
+	}
+	key := s.modStatusKey()
+	if s.statusKeep.held && s.statusKeep.key == key {
+		return cloneModStatus(s.statusKeep.value)
 	}
 	st := ui.ModStatus{Open: true, ID: m.id, Packed: m.packed}
 	if refusal := x.modContextRefusal(); refusal != "" {
@@ -36,7 +87,8 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		}
 		st.Warnings = append(st.Warnings, s.modWarningLine(w))
 	}
-	return st
+	s.statusKeep = modStatusKeep{held: true, key: key, value: st, builds: s.statusKeep.builds + 1}
+	return cloneModStatus(st)
 }
 
 // checkWarnings are the check's warnings for the mission rows the project

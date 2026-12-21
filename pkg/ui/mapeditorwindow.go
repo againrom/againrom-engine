@@ -1555,7 +1555,7 @@ func (e *MapEditor) objectSpecRows() (popupSpec, []int, bool) {
 	// The record's picture is the window's first row, three rows high in
 	// the label column, in either view; the person window shows its figure.
 	if r.Preview != nil && !e.nativeUnitWindow() {
-		add(popupRow{Kind: popupText, Portrait: r.Preview.RGBA(), Lines: 3}, 0)
+		add(popupRow{Kind: popupText, Portrait: e.framePicture(r.Preview), Lines: 3}, 0)
 	}
 	// The person window moves its unit by a drag on the map; it shows no
 	// cell row.

@@ -88,9 +88,10 @@ type mapInspectionEdits struct {
 
 	// carried counts the times the mod's project came to these edits from
 	// another open map (Shown).
-	carried   int
-	dirtyKeep mapDirtyKeep
-	sameKeep  workspaceSameKeep
+	carried    int
+	dirtyKeep  mapDirtyKeep
+	sameKeep   workspaceSameKeep
+	statusKeep modStatusKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
 	modDir string

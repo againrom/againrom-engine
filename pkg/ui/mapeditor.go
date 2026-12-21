@@ -404,9 +404,10 @@ type MapEditor struct {
 	mcpFixed                    bool                // the server's transport cannot be switched from the window
 	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
 	specKeep                    specKeep            // the object spec built once within one chrome composition
-	worldMapScaled              worldMapScaled      // the world map picture scaled once per size
-	worldMapStepAt              time.Time           // when the path preview last stepped
-	hostTextSets                int                 // how many host text encoders were set
+	framePictures               map[*terrain.StaticFrame]*image.RGBA
+	worldMapScaled              worldMapScaled // the world map picture scaled once per size
+	worldMapStepAt              time.Time      // when the path preview last stepped
+	hostTextSets                int            // how many host text encoders were set
 	doc                         *InspectionDocument
 	font                        *editorFace
 	maps                        []EditorMap

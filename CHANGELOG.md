@@ -21,6 +21,10 @@ modder or developer can notice gets no entry.
 
 - [BASE] Text drawn at its own size (the editor on an ordinary monitor, the game in a window of frame size) is no longer blurred: the letters are sharp, without a light edge.
 
+### For map makers and modders
+
+- [BASE] The map editor does less work on every frame: with a Russian install its texts no longer reread the language file, and the state of the open mod and the pictures of units in windows are worked out only when something changes.
+
 ## 0.177.0
 
 ### For players

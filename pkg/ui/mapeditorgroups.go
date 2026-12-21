@@ -8,13 +8,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/render/terrain"
 )
 
-// The units' groups as the window edits them. A group is the group number
-// its member units carry (ALM-UNIT-048), one player's units; there is no
-// group record, and a script names a group by its number alone
-// (ALM-TRIG-046). Putting units in a group writes the number on each unit
-// and taking them out writes 0, each as one edit through the host.
+// The units' groups as the window edits them. A group is the number its
+// member units carry (ALM-UNIT-048), one player's units; a script names it by
+// the number alone (ALM-TRIG-046). Putting units in a group writes the number
+// on each unit, taking them out writes 0, each as one edit.
 
 // InspectionGroups is implemented by a host that sets units' group numbers.
 // SetUnitsGroup writes group on every unit refs names as one edit, 0 taking
@@ -481,11 +482,26 @@ func (e *MapEditor) memberIcons(g editorGroup) []*image.RGBA {
 	var out []*image.RGBA
 	for _, id := range g.members {
 		if id < len(e.doc.Records) && e.doc.Records[id].Preview != nil {
-			out = append(out, e.doc.Records[id].Preview.RGBA())
+			out = append(out, e.framePicture(e.doc.Records[id].Preview))
 		}
 	}
 	return out
 }
+
+// framePicture is f's picture, the same one on every call.
+func (e *MapEditor) framePicture(f *terrain.StaticFrame) *image.RGBA {
+	if p := e.framePictures[f]; p != nil {
+		return p
+	}
+	if e.framePictures == nil || len(e.framePictures) >= framePicturesMax {
+		e.framePictures = map[*terrain.StaticFrame]*image.RGBA{}
+	}
+	p := f.RGBA()
+	e.framePictures[f] = p
+	return p
+}
+
+const framePicturesMax = 256
 
 // groupsList is the map's group list as lines of text width wide: per
 // player a heading, then each group's number, its member count and the

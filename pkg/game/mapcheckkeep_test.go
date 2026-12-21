@@ -70,3 +70,71 @@ func TestMapReportStampKeptUntilEditOrSecond(t *testing.T) {
 		t.Fatalf("workspace edit not seen at once: %v", got)
 	}
 }
+
+func TestSelectorKeepReadsOnceUntilArchivesOrModChange(t *testing.T) {
+	var ruReads, enReads int
+	ruFS, enFS := &vfs.FS{}, &vfs.FS{}
+	ruFS.Overlay(LanguagePath, func() ([]byte, error) { ruReads++; return []byte("russian 1"), nil })
+	enFS.Overlay(LanguagePath, func() ([]byte, error) { enReads++; return []byte("english 0"), nil })
+	x := &MapInspector{archives: &Archives{Containers: ruFS}}
+	wantRU := encodeHostText("Привет", 1, hostLatinWithoutCodePage)
+	for range 50 {
+		if got := x.faceEncode("Привет"); got != wantRU {
+			t.Fatalf("ru faceEncode = %q, want %q", got, wantRU)
+		}
+		_ = x.faceEncode("Мир")
+	}
+	if ruReads != 1 || x.selectorKeep.reads != 1 {
+		t.Fatalf("ruReads=%d keep.reads=%d over many strings, want 1", ruReads, x.selectorKeep.reads)
+	}
+	x.archives = &Archives{Containers: enFS}
+	wantEN := encodeHostText("Привет", 0, hostLatinWithoutCodePage)
+	if got := x.faceEncode("Привет"); got != wantEN {
+		t.Fatalf("en faceEncode = %q, want %q", got, wantEN)
+	}
+	if enReads != 1 || x.selectorKeep.reads != 2 {
+		t.Fatalf("enReads=%d keep.reads=%d after archives change, want 1 and 2", enReads, x.selectorKeep.reads)
+	}
+	x.setEditorMod(&editorMod{id: "m"})
+	_ = x.faceEncode("Привет")
+	if enReads != 2 || x.selectorKeep.reads != 3 {
+		t.Fatalf("enReads=%d keep.reads=%d after mod change, want 2 and 3", enReads, x.selectorKeep.reads)
+	}
+}
+
+func TestModStatusKeptWhileIdleAndRebuiltAfterEdit(t *testing.T) {
+	_, s := contextEditor(t)
+	n := openInW(t, s, copyFixture(t, "reniesta"))
+	first := n.ModStatus()
+	if len(first.Warnings) == 0 {
+		t.Fatal("expected initial warning on fixture mod")
+	}
+	first.Warnings[0].Text = "mutated"
+	for range 20 {
+		got := n.ModStatus()
+		if len(got.Warnings) != len(first.Warnings) || got.Warnings[0].Text == "mutated" {
+			t.Fatalf("idle ModStatus changed or leaked caller write: %+v", got)
+		}
+	}
+	if n.statusKeep.builds != 1 {
+		t.Fatalf("builds=%d over idle calls, want 1", n.statusKeep.builds)
+	}
+	if _, err := n.SetWorkspaceField("package", "remove", "confirmed"); err != nil {
+		t.Fatal(err)
+	}
+	if after := n.ModStatus(); len(after.Warnings) != 0 {
+		t.Fatalf("warnings after edit = %+v, want none", after.Warnings)
+	}
+	if n.statusKeep.builds != 2 {
+		t.Fatalf("builds=%d after edit, want 2", n.statusKeep.builds)
+	}
+	if _, err := n.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if undone := n.ModStatus(); len(undone.Warnings) != len(first.Warnings) {
+		t.Fatalf("warnings after undo = %+v, want %d", undone.Warnings, len(first.Warnings))
+	}
+	if n.statusKeep.builds != 3 {
+		t.Fatalf("builds=%d after undo, want 3", n.statusKeep.builds)
+	}
+}

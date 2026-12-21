@@ -347,11 +347,7 @@ func (s *mapInspectionEdits) setPageField(key, value string) (*ui.InspectionDocu
 // the editor font's, which the install's language sets. Every editor text
 // check and code reads it.
 func (x *MapInspector) textSelector() int {
-	language := 0
-	if x.archives != nil && x.archives.Containers != nil {
-		language = LanguageSelector(x.archives.Containers)
-	}
-	return FontSelector(x.font, language)
+	return FontSelector(x.font, x.selectorKeep.language(x.archives, x.mod))
 }
 
 // checkPageText refuses text the game would not show as written: not UTF-8

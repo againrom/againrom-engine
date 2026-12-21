@@ -44,8 +44,9 @@ type MapInspector struct {
 	mod            *editorMod       // the mod folder Save writes into; nil for Save As
 	laid           *laidContext     // the mod context table and tiles hold, over the context beneath; nil: none laid
 	installKeep    installPagesKeep // the install pages of the last mission asked for
-	testPlay       *TestPlayHost    // the game the test play key starts; nil: no test play
-	rules          []mapRule        // the map report's rule table; nil is mapRules
+	selectorKeep   selectorKeep
+	testPlay       *TestPlayHost // the game the test play key starts; nil: no test play
+	rules          []mapRule     // the map report's rule table; nil is mapRules
 	recordOptions  map[string][]ui.InspectionChoice
 	recordPictures map[string]map[int64]*image.RGBA
 	itemGroups     []ui.InspectionChoiceGroup
@@ -136,7 +137,7 @@ func NewMapInspector(root string) (*MapInspector, error) {
 	if x.font, err = LoadFont(a.Containers, DefaultFont, FontShades); err != nil {
 		return nil, err
 	}
-	x.font.Selector = LanguageSelector(a.Containers)
+	x.font.Selector = x.selectorKeep.language(a, nil)
 	narrowUnderscore(x.font)
 	x.cardFont = x.font
 	if d := GeneratorDescription(a.Base.Profile); !a.Base.Profile.Limits.NoCharacterGeneration && d != nil && d.Words.TipFont == "text" {
