@@ -459,7 +459,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
 				structureOwners:            false,
-				scriptCount:                scriptCountLiving,
+				scriptCount:                scriptCountListedBones,
 				outcomeReport:              outcomeAtOne,
 				groupActivity:              groupActivityByCover,
 				activityMask:               false,

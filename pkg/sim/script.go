@@ -1302,7 +1302,7 @@ var sharedCheckOps = map[int32]checkArm{
 	},
 
 	ScriptCheckGroupCount: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
-		// Count the resolved registry's current members, excluding downed actors.
+		// Count the resolved registry's current members until teardown.
 		if !c.HasGroup {
 			out.silence = ScriptSilenceNoGroup
 			tr.silence(i, c, ScriptSilenceNoGroup)
@@ -2576,7 +2576,8 @@ func (w *World) departedEntity(id EntityID) (Entity, bool) {
 // placed at health 0 and reads as not dead while that health holds (DIV-4696).
 const ScriptAliveHeldBody = 1
 
-// scriptDead is what "dead" means to a script, in ONE place.
+// scriptDead is what "dead" means to the distance checks 6 and 15 (DIV-6829).
+// Checks 1, 5, 8 and 18 take scriptCountRules.
 //
 // THE CARVE-OUT IS THE DYING WINDOW AND NOT THE DOWNED STATE. Alive, Downed and
 // Dead partition the health, and the earlier reading put Downed on the dead
@@ -2586,14 +2587,11 @@ const ScriptAliveHeldBody = 1
 // window at all and is unaffected — which is every entity in this package's own
 // script tests, and why the shipped VIP test did not have to change.
 //
-// Heal and a positive script health write can now bring a body above zero back
-// through the shared revival transition. Mission-loss deferral remains a
-// separate owner rule because ROM1's immediate-loss re-placement arm is not
-// implemented here (DIV-219).
+// Mission-loss deferral is a separate rule (DIV-219).
 func scriptDead(e Entity) bool { return !e.Alive() && !e.Dying() }
 
-// scriptListed reports whether a second-game unit is still on its group's
-// list. Teardown removes it (R2-ENGINE-1696).
+// scriptListed reports whether a unit is still on its group's list. Teardown
+// alone removes it, whatever its health (TRIG-REAP-017, R2-ENGINE-1696).
 func scriptListed(e Entity) bool { return !terminalRegistryActor(&e) }
 
 // scriptCountRule selects the unit and member presence predicates of checks 1,
@@ -2601,7 +2599,7 @@ func scriptListed(e Entity) bool { return !terminalRegistryActor(&e) }
 type scriptCountRule uint8
 
 const (
-	scriptCountLiving scriptCountRule = iota
+	scriptCountListedBones scriptCountRule = iota // check 18 waits for bones
 	scriptCountListed
 )
 
@@ -2612,9 +2610,9 @@ type scriptCountRow struct {
 }
 
 var scriptCountRules = [...]scriptCountRow{
-	scriptCountLiving: {
-		scriptAlive:  func(e Entity) bool { return !scriptDead(e) },
-		countsMember: func(e Entity) bool { return !e.Downed() },
+	scriptCountListedBones: {
+		scriptAlive:  scriptListed,
+		countsMember: scriptListed,
 		vipDead:      scriptVIPDead,
 	},
 	scriptCountListed: {

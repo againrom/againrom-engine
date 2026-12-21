@@ -416,10 +416,11 @@ func TestTheOutcomeLatches(t *testing.T) {
 // register it writes.
 func TestTheCheckArmsThisBuildEvaluates(t *testing.T) {
 	ents := []Entity{
-		{ID: 1, X: 10, Y: 10, HP: 5, MaxHP: 5},  // alive
-		{ID: 2, X: 14, Y: 12, HP: -1, MaxHP: 5}, // dead
-		{ID: 3, X: 25, Y: 10, HP: 0, MaxHP: 5},  // downed
-		{ID: 4, X: 20, Y: 10, HP: 5, MaxHP: 5},  // alive, ten cells from id 1
+		{ID: 1, X: 10, Y: 10, HP: 5, MaxHP: 5},                                   // alive
+		{ID: 2, X: 14, Y: 12, HP: -1, MaxHP: 5},                                  // dead
+		{ID: 3, X: 25, Y: 10, HP: 0, MaxHP: 5},                                   // downed
+		{ID: 4, X: 20, Y: 10, HP: 5, MaxHP: 5},                                   // alive, ten cells from id 1
+		{ID: 5, X: 30, Y: 10, HP: decayBonesHP - 1, MaxHP: 5, Decay: DecayBones}, // torn down
 	}
 	tests := []struct {
 		name  string
@@ -440,8 +441,9 @@ func TestTheCheckArmsThisBuildEvaluates(t *testing.T) {
 		{"in a box, outside", ScriptCheck{Op: ScriptCheckInBox, Register: 0, Unit: 1, HasUnit: true,
 			Args: [scriptParams]int32{0, 0, 9, 9}}, 0, false},
 		{"alive", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 1, HasUnit: true}, 1, false},
-		{"dead", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 2, HasUnit: true}, 0, false},
-		{"downed counts as dead", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 3, HasUnit: true}, 0, false},
+		{"torn down", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 5, HasUnit: true}, 0, false},
+		{"dead before teardown", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 2, HasUnit: true}, 1, false},
+		{"downed before teardown", ScriptCheck{Op: ScriptCheckAlive, Register: 0, Unit: 3, HasUnit: true}, 1, false},
 		{"distance between two units", ScriptCheck{Op: ScriptCheckUnitDistance, Register: 0,
 			Unit: 1, HasUnit: true, Unit2: 4, HasUnit2: true}, 10, false},
 		{"distance to a downed unit saturates too", ScriptCheck{Op: ScriptCheckUnitDistance,

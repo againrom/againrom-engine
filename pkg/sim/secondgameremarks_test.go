@@ -68,7 +68,7 @@ func TestSecondGameWellSpendsAUseWithoutABenefit(t *testing.T) {
 }
 
 // Checks 1, 5 and 8 count a living or unconscious unit and not a dead one in
-// the second game (R2-ENGINE-1696); the first game leaves the downed unit out.
+// both games (R2-ENGINE-1696, TRIG-REAP-017).
 func TestSecondGameCountsUnconsciousUnitsAndNotTheDead(t *testing.T) {
 	ents := []Entity{
 		{ID: 1, X: 1, Y: 1, HP: 10, MaxHP: 10, Group: 3, Owner: 2},
@@ -87,7 +87,7 @@ func TestSecondGameCountsUnconsciousUnitsAndNotTheDead(t *testing.T) {
 		want   [4]int32
 	}{
 		{"second", secondGameScript(t, checks, nil, nil), [4]int32{2, 1, 2, 0}},
-		{"first", mustScript(t, checks, nil, nil), [4]int32{1, 0, 1, 0}},
+		{"first", mustScript(t, checks, nil, nil), [4]int32{2, 1, 2, 0}},
 	} {
 		w := scriptWorld(t, game.script, ents)
 		downGroupMember(t, w, 2)

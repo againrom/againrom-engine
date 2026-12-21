@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] Text drawn at its own size (the editor on an ordinary monitor, the game in a window of frame size) is no longer blurred: the letters are sharp, without a light edge.
+- [ROM1] A unit struck down to exactly zero health no longer leaves its group's count at once: as in the original, a map script counts a fallen unit until its body is gone, so "group destroyed" events wait for that.
 
 ### For map makers and modders
 

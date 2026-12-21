@@ -27,8 +27,7 @@ func killGroupMember(t *testing.T, w *World, id EntityID) {
 }
 
 // downGroupMember puts one entity at exactly zero against a positive maximum:
-// this tree's third state, which the original does not have and which falls on
-// the dead side of every script arm.
+// a fallen body no teardown has reached.
 func downGroupMember(t *testing.T, w *World, id EntityID) {
 	t.Helper()
 	i := indexOfEntity(w.entities, id)
@@ -88,11 +87,40 @@ func TestTheArmCountsTheGroupsLivingMembers(t *testing.T) {
 	killGroupMember(t, w, 3)
 	read("the group wiped", 0, 2, 1, 0)
 
-	// A DOWNED member — health at exactly zero against a positive maximum — is
-	// out of the fight and out of the count, which is the same sense of dead
-	// every other arm of this runtime uses.
+	// A downed member stays in the count until its teardown (TRIG-REAP-017).
 	downGroupMember(t, w, 4)
-	read("one of two downed", 0, 1, 1, 0)
+	read("one of two downed", 0, 2, 1, 0)
+}
+
+// The size of the last blow does not move the phase a dying member leaves the
+// count at: it is the teardown, for health 0 and for health below it, with a
+// SAVE and LOAD in the middle of the death (TRIG-REAP-017, HERO-ZERO-070).
+func TestADyingMemberLeavesTheCountAtTeardownWhateverTheBlow(t *testing.T) {
+	t.Parallel()
+	for _, blow := range []int32{100, 105} {
+		w := scriptWorld(t, mustScript(t, []ScriptCheck{groupCheck(0, 3)}, nil, nil), []Entity{
+			{ID: 1, X: 5, Y: 5, HP: 100, MaxHP: 100, Group: 3, DyingTime: 20},
+			{ID: 2, X: 9, Y: 9, HP: 100, MaxHP: 100, Group: 3},
+		})
+		read := func(what string, ticks int, cmds []Command, want int32) {
+			t.Helper()
+			scriptTicks(w, ticks, cmds)
+			if got := w.ScriptRegister(0); got != want {
+				t.Errorf("blow %d, %s: the group counts %d, want %d", blow, what, got, want)
+			}
+		}
+		read("dying", 16, []Command{Damage(1, blow)}, 2)
+		form, err := w.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w = &World{}
+		if err := w.UnmarshalBinary(form); err != nil {
+			t.Fatal(err)
+		}
+		read("the dying time spent", 32, nil, 2)
+		read("torn down", 16, []Command{Damage(1, 10)}, 1)
+	}
 }
 
 // TestACheckNamingNoGroupWritesNoRegister is AC-4 and SC-4's second half.

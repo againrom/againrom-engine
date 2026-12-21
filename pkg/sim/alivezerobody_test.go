@@ -21,10 +21,10 @@ func TestAliveCheckHoldsABodyPlacedAtZeroHealth(t *testing.T) {
 	if n := lost(1, 0); n != 0 {
 		t.Errorf("a marked body at health 0 lost the mission after its dwell: lost %d", n)
 	}
-	if n := lost(0, 0); n == 0 {
-		t.Error("an unmarked body at health 0 stopped reading dead after its dwell")
+	if n := lost(0, 0); n != 0 {
+		t.Errorf("an unmarked body at health 0 lost the mission before its teardown: lost %d", n)
 	}
-	if n := lost(1, -1); n == 0 {
-		t.Error("a marked body below health 0 stopped reading dead after its dwell")
+	if n := lost(1, decayBonesHP); n == 0 {
+		t.Error("a marked body torn down at the end of its dwell does not read dead")
 	}
 }

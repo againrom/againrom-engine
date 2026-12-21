@@ -26,11 +26,11 @@ func killOwned(t *testing.T, w *World, id EntityID) {
 	if i < 0 {
 		t.Fatalf("no entity %d", id)
 	}
-	w.entities[i].HP = -1
+	w.entities[i].HP, w.entities[i].Decay = decayBonesHP-1, DecayBones
 }
 
-// downOwned puts one entity at exactly zero against a positive maximum: this
-// tree's third state, which falls on the dead side of every script arm.
+// downOwned puts one entity at exactly zero against a positive maximum: a
+// fallen body no teardown has reached.
 func downOwned(t *testing.T, w *World, id EntityID) {
 	t.Helper()
 	i := indexOfEntity(w.entities, id)
@@ -81,11 +81,9 @@ func TestThePopulationCountCountsAPlayersLivingEntities(t *testing.T) {
 	killOwned(t, w, 3)
 	read("player 1 wiped, player 2 untouched", 0, 2, 1, 0)
 
-	// A DOWNED entity — health at exactly zero against a positive maximum — is
-	// out of the fight and out of the count, the same sense of dead every
-	// other arm of this runtime uses.
+	// A downed entity stays in the count until its teardown (TRIG-REAP-017).
 	downOwned(t, w, 4)
-	read("one of player 2's two downed", 0, 1, 1, 0)
+	read("one of player 2's two downed", 0, 2, 1, 0)
 }
 
 // TestAPopulationCheckNamingNoPlayerWritesNoRegister is AC-1's other half: a
