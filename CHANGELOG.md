@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A hero seated in the tavern (Iglez, Dina) shows a doll built from the gear he wears now, also after a change in the shop, and his seat picture is the tavern's animated hero sheet (the mage or the fighter one), not a mercenary's sheet and not a still doll.
 - [ROM2] Second game, Easy difficulty: a creature placed with an authored current health no longer shows more life than its halved maximum (the info panel read 15/7 on a Bat); the health is halved with the maximum.
 - [ROM1] A unit without a pack load record now puts a sack it picks up from the map at the pack place the order named, also after a save during the walk; before, it went to the end of the pack.
+- [ROM1] A guard or patroller with two enemies inside its post block now engages the one the original reaches first, walking outward from its post ring by ring, not the one with the lower unit number.
 
 ### For map makers and modders
 

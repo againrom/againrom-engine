@@ -5,13 +5,13 @@ import (
 	"testing"
 )
 
-func TestSecondGameGuardBlockFollowsTheRingScan(t *testing.T) {
+func TestGuardBlockFollowsTheRingScan(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		second bool
 		want   []int
 	}{
-		{"first game", false, []int{1, 2, 3, 4}},
+		{"first game", false, []int{4, 3, 2, 1}},
 		{"second game", true, []int{4, 3, 2, 1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

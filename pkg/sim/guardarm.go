@@ -26,7 +26,7 @@ import "sort"
 
 // postEngage is the block scan itself, shared by this arm and by the
 // original-runtime savedGuard: everything within the actor's block radius of post that the
-// actor at i is hostile to, walked in ascending entity id by chooseTarget's
+// actor at i is hostile to, walked in the ring order by chooseTarget's
 // targetFirstEngaged row. It reports whether the actor comes out of it
 // holding a victim.
 //
@@ -34,7 +34,10 @@ import "sort"
 // every candidate with candidateCost and takes the minimum, over the actor's
 // SIGHT rather than over a block, and caps the pick at reach.
 //
-// ASCENDING ENTITY ID IS OURS in the first game; the second ring-scans.
+// BOTH GAMES WALK THE RING ORDER: AI-1400 in the first game, and
+// R2-ENGINE-2694 and R2-ENGINE-2695 in the second. Within one cell the
+// order stays ascending entity id (the claim leaves two entries of one key
+// Unknown).
 //
 // THE FILTER IS DIPLOMACY, PRESENCE AND, IN THE FIRST GAME, LIFE.
 // actorCandidates' live-first parking is the ACQUISITION's rule and is not

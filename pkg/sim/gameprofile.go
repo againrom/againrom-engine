@@ -508,7 +508,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fleeBlockRadius:            0,
 				fleeTeleports:              false,
 				withdrawCount:              withdrawCountsListed,
-				postRingOrder:              false,
+				postRingOrder:              true,
 				groupDetect:                detectCells,
 				cellMoveRetries:            false,
 				fleesUnderStone:            false,
