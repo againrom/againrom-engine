@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.177.0
+
 ### For players
 
 - [BASE] A monster group on a multiplayer map now returns after about 121 seconds instead of 60, as the original's default delay counts.
