@@ -49,6 +49,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A companion party's road to its next mission now starts at the last mission with a point it won anywhere in the campaign, also after a town, the highest mission number first; before, the road was lost after a town and only the destination cross showed.
 - [ROM1] In a mod, the hero and every companion remember where they stand on the world map: a companion party walks from its own last win or the town where a companion joined, draws one road from each place its members stand at, and a mission row can force where the road starts; such a save is written as a .savx save.
 - [ROM1] A companion a mod makes join on a tavern talk shows dressed in that talk before she joins: in what her record wears, or in the start of her catalog row; before, the figure stood bare.
+- [ROM1] A mod campaign can now name side missions numbered 1 to 9 before mission 10: they are offered in the first town the player reaches, until won or until their age ends them, and they do not move where the town begins.
 
 ### For developers
 

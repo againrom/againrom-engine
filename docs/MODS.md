@@ -585,12 +585,16 @@ works as Missions states.
 
 The mod's campaign plays in the original frame: the first main mission is
 10, main missions step by 10 to at most 150, and the campaign has one town.
-Every `[Mission<n>]` section of its `scenario.reg` is a main mission, and
-every `[MissionObjects]` key of its `globalmap.reg` names one of them;
-`LastMission` on a mission ends the campaign there. New Game with the mod
-active opens the mod's first main mission. A mission number that is not a
-multiple of 10, one above 150, or a second town is refused when the mod
-loads, naming the mod and the file.
+A `[Mission<n>]` section of its `scenario.reg` is a main mission when its
+number is a multiple of 10, or a side mission numbered 1 to 9 before mission
+10 (chapter 0); every `[MissionObjects]` key of its `globalmap.reg` names
+one of them, and `LastMission` on a mission ends the campaign there. Side
+missions 1 to 9 are offered in the first town the player reaches, until won
+or until their age ends them (a building list of any chapter that names one
+makes the first town's chapter offer it). New Game with the mod active opens the mod's first main
+mission. A mission number that is not a multiple of 10 and not 1 to 9, one
+above 150, or a second town is refused when the mod loads, naming the mod
+and the file.
 
 A save made in a mod's campaign writes the campaign position in the same
 fields and loads under that mod; a registry changes game state, so the save's
@@ -1476,7 +1480,7 @@ add a mission; see Campaign flow below.
 |---|---|
 | `kind` | optional; `"guest"` (default), `"replace"` or `"campaign"` |
 | `key` | required; 1 to 32 of a-z, 0-9 and `_`, starting with a letter |
-| `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission) |
+| `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission); a campaign row numbered 1 to 9 adds a side mission of chapter 0, offered in the first town the player reaches |
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it |
@@ -1582,8 +1586,10 @@ A campaign row takes `key` and `number`. Without `map` it uses the install's
 map. With `map` it replaces that map, or adds a side-numbered mission when
 the install declares no such number. An added number must not be a multiple
 of ten, must not occupy an installed map and must be reached by an automatic
-link or handed out by a town row (below). It has no payment unless `Payment`
-sets one.
+link or handed out by a town row (below). Numbers 1 to 9 are side missions
+of chapter 0: a campaign row of one plays like a side mission and is
+offered in the first town the player reaches, through the town row that hands
+it out, until it is won or its age ends it. It has no payment unless `Payment` sets one.
 
 `AutoGetMission` uses the scenario registry's spelling. Winning the source
 opens that mission without a town between. The target must be an installed

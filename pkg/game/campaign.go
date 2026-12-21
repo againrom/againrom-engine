@@ -404,13 +404,87 @@ func (c Campaign) opensTown(n int) (town Offer, next int, ok bool) {
 // stock scenario, and they are the answer because no building names them —
 // not because this function knows their numbers.
 func (c Campaign) TownBegins() (int, bool) {
-	if c.TownBoundary > 0 && (len(c.Offered) == 0 || c.TownBoundary < c.Offered[0]) {
+	// Chapter 0's sides never mark where the town begins.
+	i := slices.IndexFunc(c.Offered, func(n int) bool { return !isChapterZeroSide(n) })
+	if c.TownBoundary > 0 && (i < 0 || c.TownBoundary < c.Offered[i]) {
 		return c.TownBoundary, true
 	}
-	if len(c.Offered) == 0 {
+	if i < 0 {
 		return 0, false
 	}
-	return c.Offered[0], true
+	return c.Offered[i], true
+}
+
+// settleChapterZeroSides moves each side mission 1 to 9 named in a chapter's
+// building lists into the first town's chapter (the first main mission from
+// TownBegins on), so the ordinary offer path hands it out in the first town
+// reached. An inn entry moves with its NPC; no town, no move.
+func (c Campaign) settleChapterZeroSides() Campaign {
+	begins, ok := c.TownBegins()
+	if !ok {
+		return c
+	}
+	at := slices.IndexFunc(c.Main, func(n int) bool { return n >= begins })
+	if at < 0 {
+		return c
+	}
+	target := c.Main[at]
+	chapters := maps.Clone(c.Chapters)
+	dest := chapters[target]
+	dest.Mission = target
+	dest.Inn, dest.InnNPC = slices.Clone(dest.Inn), slices.Clone(dest.InnNPC)
+	dest.Shop, dest.School = slices.Clone(dest.Shop), slices.Clone(dest.School)
+	moved := false
+	give := func(list *[]int, side int) {
+		if !slices.Contains(*list, side) {
+			*list = append(*list, side)
+		}
+	}
+	strip := func(list []int, into *[]int) []int {
+		var out []int
+		for _, m := range list {
+			if isChapterZeroSide(m) {
+				give(into, m)
+				moved = true
+				continue
+			}
+			out = append(out, m)
+		}
+		return out
+	}
+	for _, n := range slices.Sorted(maps.Keys(c.Chapters)) {
+		if n == target {
+			continue
+		}
+		ch := chapters[n]
+		var inn, npc []int
+		for i, m := range ch.Inn {
+			switch {
+			case i < len(ch.InnNPC) && isChapterZeroSide(m):
+				if !slices.Contains(dest.Inn, m) {
+					dest.Inn, dest.InnNPC = append(dest.Inn, m), append(dest.InnNPC, ch.InnNPC[i])
+				}
+				moved = true
+			default:
+				inn = append(inn, m)
+				if i < len(ch.InnNPC) {
+					npc = append(npc, ch.InnNPC[i])
+				}
+			}
+		}
+		if len(ch.InnNPC) > len(ch.Inn) {
+			npc = append(npc, ch.InnNPC[len(ch.Inn):]...)
+		}
+		ch.Inn, ch.InnNPC = inn, npc
+		ch.Shop, ch.School = strip(ch.Shop, &dest.Shop), strip(ch.School, &dest.School)
+		chapters[n] = ch
+	}
+	if !moved {
+		return c
+	}
+	chapters[target] = dest
+	c.Chapters = chapters
+	return c
 }
 
 // FirstMission is the lowest main mission the registry declares, the one a
@@ -518,7 +592,7 @@ func ReadCampaign(r *reg.Reg) Campaign {
 	// and merged, zero being the sentinel of an NPC with nothing to give.
 	nums := campaignset.Read(r)
 	c.Main, c.Side, c.Offered = nums.Main, nums.Side, nums.Offered
-	return c
+	return c.settleChapterZeroSides()
 }
 
 func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
@@ -861,10 +935,12 @@ func (f *FrontEnd) modCampaign() bool {
 	return ok
 }
 
+// isChapterZeroSide reports whether n is a side mission of chapter 0: 1 to 9.
+func isChapterZeroSide(n int) bool { return n > 0 && n < mainMissionStride }
+
 // checkModCampaignFrame refuses a mod's own campaign outside the frame the
 // original campaign plays in: main missions numbered by tens from 10 to 150,
-// starting at mission 10, and no other mission section; a mod's world map
-// names only those missions.
+// starting at mission 10, and side missions 1 to 9 (chapter 0).
 func checkModCampaignFrame(a *Archives, c Campaign) error {
 	if modID, file, ok := modSource(a, ScenarioRegistry); ok {
 		at := mod.Source{Mod: modID, File: file}
@@ -874,9 +950,11 @@ func checkModCampaignFrame(a *Archives, c Campaign) error {
 					n, maxCampaignMission, maxCampaignMission)
 			}
 		}
-		if len(c.Side) > 0 {
-			return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d",
-				c.Side[0], maxCampaignMission)
+		for _, n := range c.Side {
+			if !isChapterZeroSide(n) {
+				return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d and its side missions 1 to 9",
+					n, maxCampaignMission)
+			}
 		}
 		if len(c.Main) == 0 {
 			return at.Errorf("no main mission is declared; a mod campaign starts at mission 10")
@@ -892,8 +970,8 @@ func checkModCampaignFrame(a *Archives, c Campaign) error {
 				return at.Errorf("mission %d is above %d; a mod campaign's main missions are 10, 20, ... %d",
 					n, maxCampaignMission, maxCampaignMission)
 			}
-			if n%mainMissionStride != 0 {
-				return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d",
+			if n%mainMissionStride != 0 && !isChapterZeroSide(n) {
+				return at.Errorf("mission %d is not a multiple of 10; a mod campaign's main missions are 10, 20, ... %d and its side missions 1 to 9",
 					n, maxCampaignMission)
 			}
 		}
