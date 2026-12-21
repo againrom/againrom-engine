@@ -418,33 +418,40 @@ func TestWorldMapCaptionOfARowReadsBackAsItsRussianText(t *testing.T) {
 	}
 }
 
-// A companion party whose line of wins holds no point of its own walks from
-// its last won mission with a point anywhere in the campaign, the highest
-// mission number first; without one it gets the destination cross alone.
+// A companion party walks from the places its members hold: a won mission
+// with a point sets its member's place, and without one it gets the
+// destination cross alone.
 func TestPassageCompanionWalksFromItsLastWonPointAcrossATown(t *testing.T) {
 	missions := mod.MissionData{Missions: []mod.Mission{
 		{Number: 12, Party: []mod.GuestMember{{Character: "npc23"}}},
 		{Number: 30},
 		{Number: 33, Party: []mod.GuestMember{{Character: "npc23"}}},
 	}}
-	point := func(n int) bool { return n == 12 || n == 30 || n == 33 }
+	point := func(p partyPlace) bool {
+		return p.kind == placeMission && (p.id == 12 || p.id == 30 || p.id == 33)
+	}
 	for _, c := range []struct {
 		name             string
 		won12            bool
-		from             int
+		origins          []partyPlace
 		walks, crossOnly bool
 	}{
-		{"12 won with a point", true, 12, true, false},
-		{"no won point anywhere", false, 30, false, true},
+		{"12 won with a point", true, []partyPlace{{placeMission, 12}}, true, false},
+		{"no won point anywhere", false, nil, false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			won := func(n int) bool { return n == 30 || c.won12 && n == 12 }
-			p := passageOf(missions, Campaign{}, won, 30, 33, point)
-			if p.from != c.from || p.kind != passageMap || p.crossOnly != c.crossOnly {
-				t.Fatalf("passage 30 to 33: from %d kind %d crossOnly %t, want from %d map crossOnly %t", p.from, p.kind, p.crossOnly, c.from, c.crossOnly)
+			var locations characterLocations
+			if c.won12 {
+				locations.set("npc:23", partyPlace{placeMission, 12})
 			}
-			if c.walks != (p.from != 30 && point(p.from) && point(33)) {
-				t.Fatalf("road of 30 to 33: %t", c.walks)
+			won := func(n int) bool { return n == 30 || c.won12 && n == 12 }
+			p := passageOf(missions, Campaign{}, won, 30, 33, point, locations)
+			if !reflect.DeepEqual(p.origins, c.origins) || p.kind != passageMap || p.crossOnly != c.crossOnly {
+				t.Fatalf("passage 30 to 33: origins %v kind %d crossOnly %t, want origins %v map crossOnly %t", p.origins, p.kind, p.crossOnly, c.origins, c.crossOnly)
+			}
+			walks := len(p.origins) > 0 && point(p.origins[0]) && point(partyPlace{placeMission, 33})
+			if c.walks != walks {
+				t.Fatalf("road of 30 to 33: %t", walks)
 			}
 		})
 	}

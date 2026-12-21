@@ -196,6 +196,18 @@ func (f *FrontEnd) worldMapAssets() *worldMapAssets {
 	return f.Presentation.worldMapAssets(&f.InstallResources)
 }
 
+// missionPointed is the test of a mission's world-map point that a win and
+// an older save's derived places ask; the map's data loads at the first ask.
+func (f *FrontEnd) missionPointed() func(int) bool {
+	var b *worldMapEntryBuilder
+	return func(n int) bool {
+		if b == nil {
+			b = &worldMapEntryBuilder{assets: f.worldMapAssets(), in: &f.InstallResources}
+		}
+		return b.missionPoint(n).Enabled
+	}
+}
+
 func (p *Presentation) worldMapAssets(in *InstallResources) *worldMapAssets {
 	if p.worldMapCache.Tried() {
 		return p.worldMapCache.Value()
@@ -489,6 +501,7 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	t.worldPosition = m.Anchor
 	t.openGatesMap() // Town.Available now excludes the completed mission.
 	t.worldMap.returnMission = mission
+	t.worldMap.roads, t.worldMap.anchors = nil, nil
 	t.worldMap.route = worldMapRoute(a.mode(t.worldMap.mode).graph, t.worldPosition, t.worldMap.home(), worldMapFallbackStep)
 }
 
@@ -539,9 +552,11 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		return false
 	}
 	b := worldMapEntryBuilder{assets: a, in: t.in}
-	if p.kind == passageMap && !p.crossOnly && (p.from != n || p.walker != mod.PartyMain || !t.worldPositionSet) {
-		if m := b.missionPoint(p.from); m.Enabled {
-			t.worldPosition, t.worldPositionSet = m.Anchor, true
+	if p.kind == passageMap && !p.crossOnly && len(p.origins) > 0 {
+		if primary := p.origins[0]; primary != (partyPlace{placeMission, n}) || p.walker != mod.PartyMain || !t.worldPositionSet {
+			if m := b.placePoint(primary); m.Enabled {
+				t.worldPosition, t.worldPositionSet = m.Anchor, true
+			}
 		}
 	}
 	t.closeWorldMap()
@@ -563,10 +578,18 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		// The text moves no party: the position stays as the last road left it.
 		t.worldPosition, t.worldPositionSet = at, set
 		s.route, s.shown = nil, 0
+		s.roads, s.anchors = nil, nil
 		return true
 	}
 	if !s.missions[i].Enabled {
 		return false
+	}
+	if p.kind == passageMap && !p.crossOnly {
+		for _, o := range p.origins[1:] {
+			if m := b.placePoint(o); m.Enabled {
+				s.anchors = append(s.anchors, m.Anchor)
+			}
+		}
 	}
 	page.chooseWorldRecord(i)
 	return s.travellingTo(i)
@@ -1164,6 +1187,21 @@ type worldMapEntryBuilder struct {
 // point: the registry's object, else its row's map-point.
 func (b worldMapEntryBuilder) missionPoint(n int) ui.WorldMapMission {
 	return b.record(worldMapEntry{place: partyPlace{id: n}, point: "registry"})
+}
+
+// placePoint is any party place's record: a mission answers missionPoint, a
+// town answers the campaign catalog entry of its ID.
+func (b worldMapEntryBuilder) placePoint(p partyPlace) ui.WorldMapMission {
+	if p.kind != placeTown {
+		return b.missionPoint(p.id)
+	}
+	e := chapterTownEntry
+	if b.in != nil {
+		if t, ok := TownCatalog(b.in.profile()).Town(p.id); ok {
+			e = t
+		}
+	}
+	return b.record(worldMapEntry{place: p, town: e})
 }
 
 func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {

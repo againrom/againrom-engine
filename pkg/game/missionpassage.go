@@ -3,6 +3,7 @@ package game
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"againrom/pkg/mod"
 )
@@ -17,11 +18,13 @@ const (
 	passageBrief
 )
 
-// passage is the win of won leading into to: the walker and its origin.
+// passage is the win of won leading into to: the walker and its origins.
 type passage struct {
-	won, from, to int
-	walker        string
-	kind          passageKind
+	won, to int
+	// origins are the road origins, the primary first; empty for none.
+	origins []partyPlace
+	walker  string
+	kind    passageKind
 	// crossOnly is a map passage with no road: the walking party has no
 	// point to leave from, so the map plays the destination Cross at the
 	// mission's point and moves no party.
@@ -36,47 +39,45 @@ func missionWalker(missions mod.MissionData, n int) string {
 	return mod.PartyMain
 }
 
-// passageOrigin is the mission successor's party walks from after the win
-// of n: the last mission with a point that party won on the line of wins
-// that opened successor, n first; a point another party won is not its own.
-// A mission without a point does not move the party. Without one on the
-// line, a companion party walks from the last mission with a point it won
-// anywhere in the campaign, the highest mission number first, since the
-// session keeps wins in an unordered set (Town.Done). Without one the main
-// party stands where it stands, which answers n; a companion with no won
-// point anywhere answers n, false.
-func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) (int, bool) {
+// passageOrigin is the origins the mission successor's party walks from after
+// the win of n: the primary first, then every other. A row's road-from
+// forces one origin. The main party walks the existing line of wins, else it
+// stands where it stands. A companion party's guest link walks from the won
+// mission; every other companion party walks from the distinct places of its
+// members that have a point, ordered by kind then id.
+func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool, locations characterLocations) []partyPlace {
+	if row := newMissionIdentity(successor, nil, missions).row(); row != nil && row.RoadFrom > 0 {
+		return []partyPlace{{kind: placeMission, id: row.RoadFrom}}
+	}
 	walker := missionWalker(missions, successor)
-	same := func(x int) bool {
-		w := missionWalker(missions, x)
-		return w == walker
-	}
-	if (same(n) || guestLink(missions, n, successor)) && point(n) {
-		return n, true
-	}
-	for x, steps := n, 0; steps <= len(missions.Missions)+len(c.Auto); steps++ {
-		prev, ok := openedBy(missions, c, won, x)
-		if !ok {
-			break
+	if walker == mod.PartyMain {
+		same := func(x int) bool { return missionWalker(missions, x) == walker }
+		if (same(n) || guestLink(missions, n, successor)) && point(partyPlace{placeMission, n}) {
+			return []partyPlace{{kind: placeMission, id: n}}
 		}
-		if same(prev) && point(prev) {
-			return prev, true
-		}
-		x = prev
-	}
-	if walker != mod.PartyMain {
-		last, found := 0, false
-		for _, m := range missions.Missions {
-			if m.Number != successor && won(m.Number) && point(m.Number) &&
-				missionWalker(missions, m.Number) == walker && (!found || m.Number > last) {
-				last, found = m.Number, true
+		for x, steps := n, 0; steps <= len(missions.Missions)+len(c.Auto); steps++ {
+			prev, ok := openedBy(missions, c, won, x)
+			if !ok {
+				break
 			}
+			if same(prev) && point(partyPlace{placeMission, prev}) {
+				return []partyPlace{{kind: placeMission, id: prev}}
+			}
+			x = prev
 		}
-		if found {
-			return last, true
+		return []partyPlace{{kind: placeMission, id: n}}
+	}
+	if guestLink(missions, n, successor) {
+		return []partyPlace{{kind: placeMission, id: n}}
+	}
+	var origins []partyPlace
+	for _, key := range strings.Split(walker, ",") {
+		at, ok := locations.of(walkerMember(key))
+		if ok && point(at) {
+			origins = append(origins, at)
 		}
 	}
-	return n, walker == mod.PartyMain
+	return sortPlaces(origins)
 }
 
 // guestLink reports that successor is guest link n's next link.
@@ -103,23 +104,32 @@ func openedBy(missions mod.MissionData, c Campaign, won func(int) bool, x int) (
 // into successor.
 func (t *townScreen) missionPassage(n, successor int) passage {
 	b := worldMapEntryBuilder{assets: t.art.worldMap(), in: t.in}
-	point := func(x int) bool { return b.missionPoint(x).Enabled }
-	return passageOf(tableMissions(t.in.Table), t.sess.heroCampaign(t.in.Campaign.Value()), t.sess.Town.Done, n, successor, point)
+	point := func(p partyPlace) bool { return b.placePoint(p).Enabled }
+	var locations characterLocations
+	if t.sess != nil && t.sess.Town != nil {
+		locations = t.sess.Town.locations
+	}
+	return passageOf(tableMissions(t.in.Table), t.sess.heroCampaign(t.in.Campaign.Value()), t.sess.Town.Done, n, successor, point, locations)
 }
 
 // passageOf is the one decision of the passage from won mission n into
 // successor, the missions won answering won. A row's passage chooses;
-// without one the road shows when both ends have a point; a party with no
-// point to leave from gets the destination Cross alone at a mission that has
-// one; else a mod's row shows its text and an installed mission opens as
-// before. A campaign row n's own automatic link reaches starts as the
-// installed mission does: the road, else at once (DIV-6037). The main party
-// with no won point on the line stands where it stands (DIV-5738).
-func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) passage {
+// without one the road shows from its origins when the mission has a point;
+// a party with no origin to leave from gets the destination Cross alone at a
+// mission that has one; else a mod's row shows its text and an installed
+// mission opens as before. A campaign row n's own automatic link reaches
+// starts as the installed mission does: the road, else at once (DIV-6037).
+// The main party with no won point on the line stands where it stands
+// (DIV-5738).
+func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool, locations characterLocations) passage {
 	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
-	from, walks := passageOrigin(missions, c, won, n, successor, point)
-	p.from = from
-	road := walks && (from == n && p.walker == mod.PartyMain || point(from)) && point(successor)
+	p.origins = passageOrigin(missions, c, won, n, successor, point, locations)
+	primary := partyPlace{}
+	if len(p.origins) > 0 {
+		primary = p.origins[0]
+	}
+	walks := p.walker == mod.PartyMain || len(p.origins) > 0 && point(primary)
+	road := walks && (p.walker == mod.PartyMain && primary == (partyPlace{placeMission, n}) || len(p.origins) > 0 && point(primary)) && point(partyPlace{placeMission, successor})
 	row := newMissionIdentity(successor, nil, missions).row()
 	declared := ""
 	if row != nil {
@@ -133,7 +143,7 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 		p.kind = passageBrief
 	case road:
 		p.kind = passageMap
-	case row != nil && !walks && point(successor):
+	case row != nil && !walks && point(partyPlace{placeMission, successor}):
 		p.kind, p.crossOnly = passageMap, true
 	case installed && declared == "":
 	case row != nil:

@@ -120,6 +120,9 @@ type Mission struct {
 	// Passage is how the win before the mission leads into it: PassageMap,
 	// PassageBrief or PassageNone; empty is the default the game decides.
 	Passage string `json:",omitempty"`
+	// RoadFrom forces the road origin of the mission to that mission's
+	// point for the whole party, whatever the locations say; 0 is none.
+	RoadFrom int `json:",omitempty"`
 	// MapPoint is the mission's world-map point, as a town's map-point
 	// states it; a number the registry places keeps the registry's point.
 	MapPoint *town.MapPoint `json:",omitempty"`
@@ -547,6 +550,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		}
 		m := Mission{Mod: id, File: file, Line: t.line, Kind: MissionGuest, Carry: CarryJoin, language: lang}
 		have := map[string]bool{}
+		roadFromLine := 0
 		for _, p := range t.pairs {
 			have[p.key] = true
 			number := func(dst *int, lo, hi int64) error {
@@ -643,6 +647,10 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				if m.Passage, err = str(); err == nil && !slices.Contains(Passages, m.Passage) {
 					err = bad(p.line, "choice", "%s is %q; use %s", "passage", m.Passage, strings.Join(Passages, ", "))
 				}
+			case "road-from":
+				if err = number(&m.RoadFrom, 1, maxMissionNumber); err == nil {
+					roadFromLine = p.line
+				}
 			case "route_color":
 				if m.RouteColor, err = str(); err == nil {
 					if _, ok := RouteColorNamed(m.RouteColor); !ok {
@@ -724,6 +732,9 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		}
 		if have["report-place"] && m.Report == "" {
 			return MissionData{}, bad(t.line, "needs", "%s needs %s", "report-place", "report")
+		}
+		if roadFromLine != 0 && m.RoadFrom == m.Number {
+			return MissionData{}, bad(roadFromLine, "roadfromself", "road-from is %d, the row's own number", m.RoadFrom)
 		}
 		if m.Report != "" && !have["map"] {
 			return MissionData{}, bad(m.ReportLine, "reportnomap", "report names a dialogue of the mission's map folder; the row names no map")

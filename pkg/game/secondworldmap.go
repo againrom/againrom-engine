@@ -195,6 +195,7 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 		s.current, s.homeTown = t.worldPosition, t.partyTown()
 		if s.current != home && t.sess.Town.restoredCampaign() {
 			s.returnMission = t.sess.Town.selectedMission()
+			s.roads, s.anchors = nil, nil
 			s.route = worldMapRoute(a.mode(s.mode).graph, s.current, home, worldMapFallbackStep)
 		}
 	}
@@ -306,6 +307,7 @@ func (p *worldMapPage) leaveWorldMap() {
 	if p.policy().Leave == "square" {
 		s := p.worldMapNow()
 		s.route, s.shown, s.cross, s.selected, s.crossOnly = nil, 0, 0, -1, false
+		s.roads, s.anchors = nil, nil
 		p.host.atSquare()
 	}
 }
@@ -329,6 +331,7 @@ func (p *worldMapPage) arriveWorldMap() ui.TownAction {
 	}
 	i := s.selected
 	s.route, s.shown, s.selected, s.crossOnly = nil, 0, -1, false
+	s.roads, s.anchors = nil, nil
 	if row.ClearCross {
 		s.cross = 0
 	}

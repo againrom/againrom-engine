@@ -221,7 +221,7 @@ func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carrie
 // took on the map is not written back (CarryRosterIDs carries only one
 // handed to the party).
 func carryRegistryDead(c carrierTown) error {
-	if c.t == nil || c.w == nil {
+	if c.t == nil || c.w == nil || c.won == nil {
 		return nil
 	}
 	for id, p := range c.roster {

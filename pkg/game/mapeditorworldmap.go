@@ -198,7 +198,7 @@ type worldMapTrip struct {
 // opens n at once or shows its text alone draws neither road nor mark.
 func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) worldMapTrip {
 	x := s.inspector
-	if !b.missionPoint(n).Enabled {
+	if !b.placePoint(partyPlace{placeMission, n}).Enabled {
 		return worldMapTrip{line: x.word("editor.worldmap.road.nopoint")}
 	}
 	won, ok := openedBy(flow.missions, flow.campaign, worldWon, n)
@@ -212,8 +212,13 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		}
 		return worldMapTrip{play: true, cross: true, line: x.word("editor.worldmap.road.town")}
 	}
-	point := func(m int) bool { return b.missionPoint(m).Enabled }
-	p := passageOf(flow.missions, flow.campaign, worldWon, won, n, point)
+	point := func(p partyPlace) bool { return b.placePoint(p).Enabled }
+	locations := deriveLocations(flow.missions, func(m int) bool { return worldWon(m) && m != n }, func(m int) bool { return b.missionPoint(m).Enabled })
+	p := passageOf(flow.missions, flow.campaign, worldWon, won, n, point, locations)
+	primary := partyPlace{}
+	if len(p.origins) > 0 {
+		primary = p.origins[0]
+	}
 	switch {
 	case p.kind == passageNone:
 		return worldMapTrip{won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.none"), won)}
@@ -221,11 +226,11 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		return worldMapTrip{won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.brief"), won)}
 	case p.crossOnly:
 		return worldMapTrip{play: true, cross: true, won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.cross"), won)}
-	case !point(p.from):
+	case len(p.origins) == 0 || !point(primary):
 		return worldMapTrip{play: true, cross: true, won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.stands"), won)}
 	}
-	return worldMapTrip{play: true, won: true, from: worldMapEntry{place: partyPlace{id: p.from}, point: "registry"},
-		line: fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from)}
+	return worldMapTrip{play: true, won: true, from: worldMapEntry{place: primary, point: "registry"},
+		line: fmt.Sprintf(x.word("editor.worldmap.road.map"), won, primary.id)}
 }
 
 // partyTownRecord is the record of the party's town as the open mod makes

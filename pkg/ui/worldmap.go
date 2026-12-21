@@ -132,6 +132,9 @@ type WorldMapView struct {
 
 	Route      []image.Point
 	RouteShown int
+	// Roads are the extra routes of a travel with several origins: each one
+	// draws to the selected mission's Anchor with the same shown prefix.
+	Roads [][]image.Point
 	// Position is the party's own current-position field (`TOWN-120`/
 	// `TOWN-121`, High): it changes only at travel completion, never as the
 	// route reveals. AtHome reports whether Position equals the first
@@ -348,19 +351,25 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 		drawWorldMapMarkers(dst, v)
 	}
 
-	shown := v.RouteShown
-	if shown < 0 {
-		shown = 0
-	}
-	if shown > len(v.Route) {
-		shown = len(v.Route)
-	}
 	ball, cross, dot, mark := v.Ball, v.Cross, worldMapRoute, worldMapMark
 	if road := worldMapRoad(v); road.A != 0 {
 		ball, cross, dot, mark = tintWorldMapPicture(v.Ball, road), tintWorldMapPicture(v.Cross, road), road, road
 	}
-	for i := 0; i < shown; i += worldMapBallStride {
-		stampAt(dst, ball, v.Route[i], dot, 2)
+	stampRoute := func(route []image.Point) {
+		shown := v.RouteShown
+		if shown < 0 {
+			shown = 0
+		}
+		if shown > len(route) {
+			shown = len(route)
+		}
+		for i := 0; i < shown; i += worldMapBallStride {
+			stampAt(dst, ball, route[i], dot, 2)
+		}
+	}
+	stampRoute(v.Route)
+	for _, route := range v.Roads {
+		stampRoute(route)
 	}
 	if v.MarkersOverRoute {
 		drawWorldMapMarkers(dst, v)

@@ -807,7 +807,7 @@ func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 	if f.Table != nil {
 		skills = f.Table.Rules
 	}
-	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value())
+	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value(), f.missionPointed())
 }
 
 // waitingRegistry is the party (each under his newest record) and records of

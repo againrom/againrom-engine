@@ -1,0 +1,164 @@
+package game
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"againrom/pkg/mod"
+)
+
+// characterLocation is one party member's world-map place: the member's key
+// (mapload.PartyMember.ID) and where the member stands.
+type characterLocation struct {
+	key string
+	at  partyPlace
+}
+
+// characterLocations are the party members' world-map places, kept sorted by
+// member key. The zero place is none: the member has not reached one.
+type characterLocations []characterLocation
+
+// of answers key's place and whether the member has one.
+func (l characterLocations) of(key string) (partyPlace, bool) {
+	i, found := slices.BinarySearchFunc(l, key, func(e characterLocation, k string) int {
+		return cmp.Compare(e.key, k)
+	})
+	if !found {
+		return partyPlace{}, false
+	}
+	return l[i].at, true
+}
+
+// set writes key's place, replacing any place the member held.
+func (l *characterLocations) set(key string, at partyPlace) {
+	i, found := slices.BinarySearchFunc(*l, key, func(e characterLocation, k string) int {
+		return cmp.Compare(e.key, k)
+	})
+	if found {
+		(*l)[i].at = at
+		return
+	}
+	*l = slices.Insert(*l, i, characterLocation{key: key, at: at})
+}
+
+// walkerMember is the party member ID one walker key names: the hero's own,
+// an install companion's npc record, or a mod character's key.
+func walkerMember(key string) string {
+	if key == mod.PartyHero {
+		return key
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(key, "npc")); err == nil && mod.InstallCharacterKey(int32(n)) == key {
+		return guestMemberID(mod.Character{NPC: int32(n)})
+	}
+	return guestMemberID(mod.Character{Key: key})
+}
+
+// sortPlaces orders places by kind, then by id, and drops duplicates.
+func sortPlaces(places []partyPlace) []partyPlace {
+	slices.SortFunc(places, func(a, b partyPlace) int {
+		if a.kind != b.kind {
+			return cmp.Compare(a.kind, b.kind)
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+	return slices.Compact(places)
+}
+
+// deriveLocations are the places the won missions give the party members
+// that played them: each won mission of a companion party with a world-map
+// point (pointed), in ascending mission number, sets its walker's members at
+// the mission's place; a won mission without a point moves no one.
+func deriveLocations(missions mod.MissionData, won, pointed func(int) bool) characterLocations {
+	var numbers []int
+	for _, m := range missions.Missions {
+		if m.Number > 0 && !m.Off && !slices.Contains(numbers, m.Number) {
+			numbers = append(numbers, m.Number)
+		}
+	}
+	slices.Sort(numbers)
+	var out characterLocations
+	for _, n := range numbers {
+		if !won(n) || !pointed(n) {
+			continue
+		}
+		walker := missionWalker(missions, n)
+		if walker == mod.PartyMain {
+			continue
+		}
+		for _, key := range strings.Split(walker, ",") {
+			out.set(walkerMember(key), partyPlace{kind: placeMission, id: n})
+		}
+	}
+	return out
+}
+
+// carryCharacterLocations sets each member of the party that played mission
+// n to that mission's place when the mission has a world-map point; a win
+// without one leaves every place as it was.
+func carryCharacterLocations(c carrierTown) error {
+	if c.t == nil || c.pointed == nil || !c.pointed(c.n) {
+		return nil
+	}
+	for _, p := range c.party {
+		if p.ID == "" {
+			continue
+		}
+		c.t.locations.set(p.ID, partyPlace{kind: placeMission, id: c.n})
+	}
+	return nil
+}
+
+// restoreCharacterLocations puts a Snapshot's character locations on the town.
+func restoreCharacterLocations(c carrierTown) error {
+	c.t.locations = slices.Clone(c.s.locations)
+	return nil
+}
+
+// maxMarkedLocations bounds the character locations a mod mark may hold.
+const maxMarkedLocations = 1024
+
+// modMarkLocation is one party member's place in the mod mark.
+type modMarkLocation struct {
+	Key  string `json:"key"`
+	Kind int    `json:"kind"`
+	ID   int    `json:"id"`
+}
+
+// markLocations is the character locations in the mod mark's form; nil for
+// none.
+func markLocations(l characterLocations) []modMarkLocation {
+	if len(l) == 0 {
+		return nil
+	}
+	out := make([]modMarkLocation, len(l))
+	for i, e := range l {
+		out[i] = modMarkLocation{Key: e.key, Kind: e.at.kind, ID: e.at.id}
+	}
+	return out
+}
+
+// markedLocations reads a mod mark's character locations: at most
+// maxMarkedLocations, each key non-empty and strictly ascending, each kind a
+// mission or a town, each id positive.
+func markedLocations(list []modMarkLocation) (characterLocations, error) {
+	if len(list) > maxMarkedLocations {
+		return nil, fmt.Errorf("the mod mark holds %d character locations, more than %d", len(list), maxMarkedLocations)
+	}
+	var out characterLocations
+	for i, l := range list {
+		if l.Key == "" || i > 0 && list[i-1].Key >= l.Key {
+			return nil, fmt.Errorf("the mod mark's character location %q is empty or out of order", l.Key)
+		}
+		if l.Kind != placeMission && l.Kind != placeTown {
+			return nil, fmt.Errorf("the mod mark's character location %q has kind %d, not a mission or a town", l.Key, l.Kind)
+		}
+		if l.ID <= 0 {
+			return nil, fmt.Errorf("the mod mark's character location %q has id %d, not a positive id", l.Key, l.ID)
+		}
+		out = append(out, characterLocation{key: l.Key, at: partyPlace{kind: l.Kind, id: l.ID}})
+	}
+	return out, nil
+}

@@ -16,7 +16,7 @@ import (
 
 func TestDecodeOriginalSourceReadsABetweenMissionSaveFromPlainValues(t *testing.T) {
 	c, projection := restoredCampaignFixture()
-	src, err := decodeOriginalSource(originalSaveWithCampaign(t, 0, projection), mapload.ModContext{}, sim.Rules{}, c)
+	src, err := decodeOriginalSource(originalSaveWithCampaign(t, 0, projection), mapload.ModContext{}, sim.Rules{}, c, nil)
 	if err != nil {
 		t.Fatalf("decodeOriginalSource: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestDecodeOriginalSourceReadsABetweenMissionSaveFromPlainValues(t *testing.
 }
 
 func TestDecodeOriginalSourceRefusesBytesThatAreNotASave(t *testing.T) {
-	if _, err := decodeOriginalSource([]byte("not a save"), mapload.ModContext{}, sim.Rules{}, Campaign{}); err == nil {
+	if _, err := decodeOriginalSource([]byte("not a save"), mapload.ModContext{}, sim.Rules{}, Campaign{}, nil); err == nil {
 		t.Fatal("decodeOriginalSource accepted bytes that are not a SAV")
 	}
 }
@@ -41,7 +41,7 @@ func TestDecodeOriginalSourceRefusesBytesThatAreNotASave(t *testing.T) {
 // the party it restored; the install it reads is plain values.
 func TestRestoreOriginalTownOnASessionAloneBuildsTheTown(t *testing.T) {
 	c, projection := restoredCampaignFixture()
-	src, err := decodeOriginalSource(originalSaveWithCampaign(t, 0, projection), mapload.ModContext{}, sim.Rules{}, c)
+	src, err := decodeOriginalSource(originalSaveWithCampaign(t, 0, projection), mapload.ModContext{}, sim.Rules{}, c, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

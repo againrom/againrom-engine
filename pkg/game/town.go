@@ -93,6 +93,9 @@ type Town struct {
 	// dead are the registry keys of the characters dead in the registry
 	// (carryRegistryDead), sorted; nil at a new campaign.
 	dead []string
+	// locations are each party member's world-map place
+	// (characterLocations), sorted by member key; nil at a new campaign.
+	locations characterLocations
 	// talk is the one town talk cursor of both games: the page cursor of the
 	// open conversation, whose part is the last attempted, including a failed
 	// lookup. It lives here, not on a town screen, because the second game

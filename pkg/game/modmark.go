@@ -45,6 +45,9 @@ type modMark struct {
 	// Dead are the registry keys dead in the registry, sorted; absent from
 	// an older save, which reads as none.
 	Dead []string `json:"dead,omitempty"`
+	// Locations are the party members' world-map places, sorted by key;
+	// absent from an older save, whose places are derived from its wins.
+	Locations []modMarkLocation `json:"locations,omitempty"`
 }
 
 // modMarkLayer is one worn clothing layer: the party member's identity, the
@@ -279,7 +282,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 // values go into the AgainromMods leaf, beside the campaign store of mod
 // globals and document registers, the reports and the registry dead.
 // Without an active mod set the document is left exactly as it is.
-func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, documents modRegisterStore, reports modReportStore, dead ...string) error {
+func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, documents modRegisterStore, reports modReportStore, locations characterLocations, dead ...string) error {
 	if set.Empty() {
 		return nil
 	}
@@ -292,7 +295,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
-		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead)}
+		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations)}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -338,6 +341,9 @@ func markHoldsOwnItems(saved []byte) bool {
 		return false
 	}
 	if len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
+		return true
+	}
+	if len(mark.Locations) != 0 {
 		return true
 	}
 	for _, it := range mark.Items {
@@ -491,6 +497,9 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if load.dead, err = markedDead(mark.Dead); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
+	if load.locations, err = markedLocations(mark.Locations); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if len(mark.Domain) == 0 && len(mark.Items) == 0 {
 		return load, nil
 	}
@@ -525,8 +534,10 @@ type modMarkLoad struct {
 	// reports are the campaign's mission reports the mark holds.
 	reports modReportStore
 	// dead are the registry keys dead in the registry the mark holds.
-	dead    []string
-	lowered []modLoweredSkill
+	dead []string
+	// locations are the party members' world-map places the mark holds.
+	locations characterLocations
+	lowered   []modLoweredSkill
 	// gone are the stamped item objects whose mod and key no active mod
 	// declares now; each still holds its stand-in, and the town takes it away.
 	gone []modMarkItem

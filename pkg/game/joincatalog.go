@@ -236,6 +236,9 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 		return false
 	}
 	s.Carried = mapload.OwnParty(append(s.Carried, member))
+	if s.Town != nil {
+		s.Town.locations.set(companionKey(row.Identity), partyPlace{kind: placeTown, id: s.Town.townID()})
+	}
 	return true
 }
 

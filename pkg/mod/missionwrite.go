@@ -71,10 +71,16 @@ func missionPairs(m Mission) ([]missionPair, error) {
 		p = append(p, missionPair{"Payment", strconv.Itoa(*m.Payment)})
 	}
 	for _, v := range []missionPair{{"texts", m.declared(m.Texts, m.textsTemplate)}, {"title", m.TitleKey}, {"briefing", m.BriefKey},
-		{"report", m.Report}, {"report-place", m.ReportPlace}, {"passage", m.Passage}, {"route_color", m.RouteColor}} {
+		{"report", m.Report}, {"report-place", m.ReportPlace}, {"passage", m.Passage}} {
 		if v.value != "" {
 			p = append(p, missionPair{v.key, str(v.key, v.value)})
 		}
+	}
+	if m.RoadFrom != 0 {
+		p = append(p, missionPair{"road-from", strconv.Itoa(m.RoadFrom)})
+	}
+	if m.RouteColor != "" {
+		p = append(p, missionPair{"route_color", str("route_color", m.RouteColor)})
 	}
 	if m.MapPoint != nil {
 		if v, ok := writeTownMapPoint(*m.MapPoint); ok {

@@ -23,6 +23,10 @@ type worldMapState struct {
 	scrollHovered bool
 	route         []image.Point
 	shown         int
+	// anchors are the extra origin anchors of a multi-origin travel, and
+	// roads the extra routes from each anchor to the destination.
+	anchors []image.Point
+	roads   [][]image.Point
 	// returnMission identifies a completed mission's pending homeward trip.
 	// It is separate from selected: home is the party's town, not a mission
 	// scroll.
@@ -177,6 +181,7 @@ func (s *worldMapState) startTravel(i int) bool {
 	m := s.missions[i]
 	s.selected = i
 	s.route, s.shown = nil, 0
+	s.roads = nil
 	if d := s.desc(); d == nil || !d.CrossAtEnter {
 		s.cross = 0
 	}
@@ -185,6 +190,9 @@ func (s *worldMapState) startTravel(i int) bool {
 	}
 	if !s.crossOnly {
 		s.route = worldMapRoute(s.graph(), s.current, m.Anchor, worldMapFallbackStep)
+		for _, at := range s.anchors {
+			s.roads = append(s.roads, worldMapRoute(s.graph(), at, m.Anchor, worldMapFallbackStep))
+		}
 	}
 	return true
 }
@@ -209,7 +217,7 @@ func (s *worldMapState) aim(p image.Point) {
 		}
 	}
 	if best < 0 {
-		s.hovered, s.route = -1, nil
+		s.hovered, s.route, s.roads = -1, nil, nil
 		return
 	}
 	if s.hovered >= 0 && s.hovered < len(s.missions) && s.missions[s.hovered].Anchor == s.missions[best].Anchor && s.route != nil {
@@ -218,6 +226,7 @@ func (s *worldMapState) aim(p image.Point) {
 	}
 	s.hovered = best
 	s.route = worldMapRoute(s.graph(), s.current, s.missions[best].Anchor, worldMapFallbackStep)
+	s.roads = nil
 }
 
 // tick advances one paint: the party and marker counters, and while a travel
@@ -289,6 +298,18 @@ func (s *worldMapState) openTravel() {
 	}
 }
 
+// cloneWorldMapRoads copies each extra route so the view keeps its own slice.
+func cloneWorldMapRoads(roads [][]image.Point) [][]image.Point {
+	if len(roads) == 0 {
+		return nil
+	}
+	out := make([][]image.Point, len(roads))
+	for i, r := range roads {
+		out[i] = append([]image.Point(nil), r...)
+	}
+	return out
+}
+
 // worldMapViewInput is what a campaign lends the view: the fonts and words
 // its scroll cards draw with, the text block's name font and the task flag's
 // counter.
@@ -317,7 +338,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		Missions: append([]ui.WorldMapMission(nil), s.missions...), CardBase: ui.WorldMapCardPageBase(s.selected),
 		CrossOnly: s.crossOnly,
 		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
-		RouteShown: min(s.shown, len(s.route)), Position: s.current, AtHome: s.current == s.home(),
+		RouteShown: min(s.shown, len(s.route)), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Problem: a.problem,

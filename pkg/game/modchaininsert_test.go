@@ -60,8 +60,9 @@ func TestModCampaignRowsInsertMissionsIntoTheChain(t *testing.T) {
 			t.Fatalf("mod %t: the win of 10 walks %v standing on %d (ok %t), want %v on 20", c.src != "", path, stands, ok, c.want)
 		}
 		none := func(int) bool { return false }
+		noPoint := func(partyPlace) bool { return false }
 		for i, want := range c.starts {
-			if p := passageOf(d, camp, none, path[i], path[i+1], none); p.kind != want {
+			if p := passageOf(d, camp, none, path[i], path[i+1], noPoint, nil); p.kind != want {
 				t.Fatalf("mod %t: the win of %d starts %d as %d, want %d", c.src != "", path[i], path[i+1], p.kind, want)
 			}
 		}

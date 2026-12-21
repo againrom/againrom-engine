@@ -76,7 +76,7 @@ type originalSource struct {
 // decodeOriginalSource decodes the complete original SAV in saved over the
 // install's mod context, its active rules and its campaign. A mission number
 // of zero is a between-mission save.
-func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rules, campaign Campaign) (*originalSource, error) {
+func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rules, campaign Campaign, pointed func(int) bool) (*originalSource, error) {
 	raw := saved
 	marked, err := applyModMark(saved, mods, skills)
 	if err != nil {
@@ -120,7 +120,11 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		return nil, err
 	}
 	if decoded.town != nil {
-		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead}})
+		locations := marked.locations
+		if len(locations) == 0 && pointed != nil {
+			locations = deriveLocations(mods.Missions, decoded.town.Done, pointed)
+		}
+		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
 	}
 	if marked.changed && decoded.mission == 0 {
 		marked.dropped = append(droppedMissionRows(decoded.dropped), adoptChangedGuests(decoded.session, mods)...)

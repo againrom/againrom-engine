@@ -1459,6 +1459,7 @@ add a mission; see Campaign flow below.
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) |
+| `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
 | `off` | `true` switches off the mission of `number` another mod declares; the table holds only `number`, `off` and `kind` |
@@ -1708,19 +1709,29 @@ party  = [{ character = "npc22" }, { character = "sellsword", level = 2, weapon 
 ### The road to a mission
 
 In the first game a win that opens the next mission with no town between
-leads into it by a passage (DIV-6037). The road is walked by the party
-that plays the next mission, its row's `party` (the main party without
-one). It walks from the point of the last mission with a point that same party
-won on the line of wins that opened one another, to the next mission's
-point; when that line holds none, a companion party walks from its last
-won mission with a point anywhere in the campaign, the highest mission
-number first; a mission without a point does not move the party. A point another
-party won is not its own: a party with no point of its own to leave from
-gets the destination cross alone. A guest link walks from the link before
-it. The main party waits where it won while another party
-plays, and walks on from there. When no won mission on the line has a
-point, the main party starts where it stands, as the installed campaign
-does.
+leads into it by a passage (DIV-6037, DIV-6730). Every party member, the
+hero and each companion, has a world-map place: a mission by its number or
+a town by its ID (DIV-6730). A new campaign has none. A party's own win of
+mission n sets the place of each member of the party that played it to
+mission n when mission n has a world-map point; a won mission without one
+moves no one. This holds for the main party too, so a companion in the main
+party follows it. A join sets the joining companion's place to the town
+(DIV-6730). A leave changes nothing. A row's `road-from` forces the origin
+of its mission to the named mission's point for the whole party, whatever
+the places say (DIV-6731).
+
+The road is walked by the party that plays the next mission, its row's
+`party` (the main party without one). The main party's road is unchanged:
+it walks from the point of the last mission with a point it won on the line
+of wins that opened one another, else from where it stands, as the
+installed campaign does (DIV-5738). For a companion party, a guest link's
+next link walks from the won mission; otherwise its origins are the distinct
+places of its members that have a point, ordered by kind and then ID. A
+member without a place adds no origin, and a place another party reached
+is not its own. A party with no origin to leave from gets the destination
+cross alone, as before. Several distinct origins draw several roads to the
+mission's point at the same time; the party flag starts at the first origin,
+and arrival is decided by the first road as before (DIV-6730).
 
 `passage` chooses what the player sees:
 

@@ -78,6 +78,9 @@ type Snapshot struct {
 	reports modReportStore
 	// dead is the town's registry dead at capture; the mod mark writes it.
 	dead []string
+	// locations are the party members' world-map places at capture; the mod
+	// mark writes them.
+	locations characterLocations
 	// townOptions are the loaded town's option and view leaves, captured with
 	// the Snapshot as a mission captures its application state.
 	townOptions []sav.CityStateRecordData
