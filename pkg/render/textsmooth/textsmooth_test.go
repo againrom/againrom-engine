@@ -124,6 +124,34 @@ func TestCompositeReproducesCallerColourAtFullCoverage(t *testing.T) {
 	}
 }
 
+func TestGlyphAtItsOwnSizeIsUnchanged(t *testing.T) {
+	src := []float64{0, 1, 0, 0.25, 1, 0.5, 1, 0, 0.75, 0, 1, 0, 1, 1, 0}
+	for i, v := range Resize(src, 5, 3, 5, 3) {
+		if v != src[i] {
+			t.Fatalf("Resize to its own size: sample %d = %v, want %v", i, v, src[i])
+		}
+	}
+	font := shadedFont()
+	native := image.NewRGBA(image.Rect(0, 0, 64, 8))
+	calls := text.Record(func() { font.Draw(native, "Hello, world", 1, 2, color.RGBA{200, 180, 120, 255}) })
+	smooth := image.NewRGBA(native.Rect)
+	Composite(smooth, calls, 1, 0, 0)
+	differ, first := 0, image.Point{-1, -1}
+	for y := native.Rect.Min.Y; y < native.Rect.Max.Y; y++ {
+		for x := native.Rect.Min.X; x < native.Rect.Max.X; x++ {
+			if smooth.RGBAAt(x, y) != native.RGBAAt(x, y) {
+				if differ++; first.X < 0 {
+					first = image.Pt(x, y)
+				}
+			}
+		}
+	}
+	if differ != 0 {
+		t.Fatalf("scale 1 composite differs from Draw at %d of %d pixels; first %v: %+v, want %+v",
+			differ, len(native.Pix)/4, first, smooth.RGBAAt(first.X, first.Y), native.RGBAAt(first.X, first.Y))
+	}
+}
+
 // TestCompositeLeavesUnpaintedGlyphTransparent: an unpainted glyph draws
 // nothing.
 func TestCompositeLeavesUnpaintedGlyphTransparent(t *testing.T) {

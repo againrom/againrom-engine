@@ -18,8 +18,7 @@ import (
 	"againrom/pkg/render/text"
 )
 
-// mitchellB, mitchellC parameterize the resize kernel: Mitchell-Netravali,
-// the same values round-1's own method C resized glyph coverage with.
+// mitchellB, mitchellC parameterize the resize kernel: Mitchell-Netravali.
 const (
 	mitchellB = 1.0 / 3.0
 	mitchellC = 1.0 / 3.0
@@ -114,10 +113,17 @@ type tap struct {
 // more data past its edge, so a kernel radius that reaches past it repeats
 // the edge sample rather than reading black or reading another glyph.
 // Weights are normalised so a resize of a constant field reproduces that
-// same constant exactly, including at a clamped edge.
+// same constant exactly, including at a clamped edge. An axis that keeps its
+// size takes each sample unchanged.
 func taps(srcN, dstN int) []tap {
 	out := make([]tap, dstN)
 	if srcN <= 0 || dstN <= 0 {
+		return out
+	}
+	if srcN == dstN {
+		for d := range out {
+			out[d] = tap{idx: [4]int{d, d, d, d}, w: [4]float64{1}}
+		}
 		return out
 	}
 	scale := float64(srcN) / float64(dstN)
