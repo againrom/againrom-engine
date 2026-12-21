@@ -84,7 +84,7 @@ func TestTheBookOfferedForAUnitIsItsMaskIntersectedWithTheTableInTableOrder(t *t
 		e := sim.Entity{KnownSpells: 266306}
 		got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, w, nil, originalBookIDs)
 		want := []ui.SpellEntry{
-			{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, Info: []string{"Fire Arrow", "Mana cost: 0"}},
+			{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, Info: []string{"Fire Arrow", "Mana cost: 0"}},
 			{ID: 12, Name: "Ice Bolt", PointTarget: true, Info: []string{"Ice Bolt", "Mana cost: 0"}},
 			{ID: 6, Name: "Heal", BookUnitTarget: true, Info: []string{"Heal", "Mana cost: 0"}},
 			{ID: 18, Name: "Cure", BookUnitTarget: true, Info: []string{"Cure", "Mana cost: 0"}},
@@ -98,7 +98,7 @@ func TestTheBookOfferedForAUnitIsItsMaskIntersectedWithTheTableInTableOrder(t *t
 		// Bit 1 (spell 1, in the table) and bit 2 (spell 2, not in the table).
 		e := sim.Entity{KnownSpells: (1 << 1) | (1 << 2)}
 		got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, w, nil, originalBookIDs)
-		want := []ui.SpellEntry{{ID: 1, Name: "Fire Arrow", BookUnitTarget: true,
+		want := []ui.SpellEntry{{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true,
 			Info: []string{"Fire Arrow", "Mana cost: 0"}}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("book = %+v, want %+v — spell 2 names no row of the table", got, want)
@@ -159,7 +159,7 @@ func TestTheBookCarriesTheAutocastFlagAndTheSpellsOwnLines(t *testing.T) {
 
 	got := spellbookOf(testFirstGame, sim.Rules{}, e, table, names, testSpellPopupWords(), nil, originalBookIDs)
 	want := []ui.SpellEntry{
-		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true,
+		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true,
 			Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
 		// Heal carries damage columns, and the record fills its damage bytes
 		// from them whatever the effect arm (TEXT-096).
@@ -363,7 +363,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 			Info: []string{"Teleport", "Mana cost: 90", "Range: 13-90"}},
 		{ID: 6, Name: "Heal", BookUnitTarget: true, SelfCastable: true, Icon: pic, Info: []string{"Heal", "Mana cost: 91", "Range: 8-91"}},
 		{ID: 89, Name: "Custom", Unavailable: true, Icon: pic, Info: []string{"Custom", "Mana cost: 2", "Range: 3"}},
-		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, Icon: pic, Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
+		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, Icon: pic, Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
 	}
 	got, fixed := selectedSpellbook(testFirstGame, sim.Rules{}, selected, table, names, testSpellPopupWords(), icon, originalBookIDs)
 	if fixed || !reflect.DeepEqual(got, want) {

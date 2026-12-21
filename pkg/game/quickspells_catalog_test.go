@@ -156,7 +156,7 @@ func TestCustomBookTableTakesStockTargets(t *testing.T) {
 		}
 		for _, entry := range book {
 			want := rules.SpellBookTarget(game, int(entry.ID))
-			unit, point := want == rules.BookTargetUnit, want == rules.BookTargetPoint
+			unit, point := want == rules.BookTargetUnit || want == rules.BookTargetHostileUnit, want == rules.BookTargetPoint
 			if entry.ID == 89 {
 				unit, point = false, false
 			} else if want == rules.BookTargetRule {

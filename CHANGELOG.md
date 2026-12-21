@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Second game, Easy difficulty: a creature placed with an authored current health no longer shows more life than its halved maximum (the info panel read 15/7 on a Bat); the health is halved with the maximum.
 - [ROM1] A unit without a pack load record now puts a sack it picks up from the map at the pack place the order named, also after a save during the walk; before, it went to the end of the pack.
 - [ROM1] A guard or patroller with two enemies inside its post block now engages the one the original reaches first, walking outward from its post ring by ring, not the one with the lower unit number.
+- [BASE] A hostile-only spell from the book (Fire Arrow, Lightning, Prismatic Spray, Stone Curse) now shows the move cursor over a unit that is not an enemy, and a click there walks instead of casting.
 
 ### For map makers and modders
 

@@ -156,3 +156,48 @@ func TestPointSpellClickCastsWhateverTheFogOverTheCell(t *testing.T) {
 		}
 	}
 }
+
+// AI-1411: a hostile-only book cell (L00200 and L01567 both 1) turns the cast
+// cursor to move over a unit that is not hostile, so the click walks instead of
+// casting; over a hostile unit it casts, and over bare ground it walks.
+func TestHostileOnlyBookSpellMovesOverANonHostileUnit(t *testing.T) {
+	a := spellbookTestApp(t)
+	mapAtScaleOne(a)
+	v := a.flow.viewer
+	v.SetLocalOwner(1)
+	v.SetEntities([]MapEntity{
+		{ID: 5, Owner: 1, Cell: image.Pt(3, 3), Life: LifeAlive, CastCapable: true, PlayerCharacter: true},
+		{ID: 6, Owner: 1, Cell: image.Pt(5, 3), Life: LifeAlive},
+		{ID: 9, Owner: 2, Hostile: true, Cell: image.Pt(7, 3), Life: LifeAlive},
+	})
+	v.sel = selection{5}
+	book := []SpellEntry{{ID: 13, Name: "Lightning", BookUnitTarget: true, BookHostileOnly: true}}
+	if !v.hudShown(hudPanelBook) {
+		v.toggleHudPanel(hudPanelBook)
+	}
+	v.SetSpellbook(5, book)
+	bx, by := sbEntryPoint(t, v, book, 0)
+	sbClick(v, bx, by)
+	ox, oy := cellPoint(v, 5, 3)
+	hx, hy := cellPoint(v, 7, 3)
+	gx, gy := cellPoint(v, 10, 8)
+
+	if got := v.gestureCursorAt(ox, oy); got != "move" {
+		t.Fatalf("hostile-only spell over own unit: cursor %q, want move", got)
+	}
+	if ords, ok := tapAt(v, ox, oy); !ok || len(ords) != 1 || ords[0].kind != orderKindMove || ords[0].entity != 5 || ords[0].x != 5 || ords[0].y != 3 {
+		t.Fatalf("hostile-only spell click on own unit: ok=%v orders=%+v, want move", ok, ords)
+	}
+	if got := v.gestureCursorAt(hx, hy); got != "cast" {
+		t.Fatalf("hostile-only spell over hostile unit: cursor %q, want cast", got)
+	}
+	if ords, ok := tapAt(v, hx, hy); !ok || len(ords) != 1 || ords[0].kind != orderKindCast || ords[0].cell || ords[0].victim != 9 || ords[0].spell != 13 {
+		t.Fatalf("hostile-only spell click on hostile unit: ok=%v orders=%+v, want cast on 9", ok, ords)
+	}
+	if got := v.gestureCursorAt(gx, gy); got != "move" {
+		t.Fatalf("hostile-only spell over bare ground: cursor %q, want move", got)
+	}
+	if ords, ok := tapAt(v, gx, gy); !ok || len(ords) != 1 || ords[0].kind != orderKindMove {
+		t.Fatalf("hostile-only spell click on bare ground: ok=%v orders=%+v, want move", ok, ords)
+	}
+}

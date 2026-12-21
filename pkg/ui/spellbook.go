@@ -37,6 +37,9 @@ type SpellEntry struct {
 	// BookUnitTarget marks a first-game book cell whose entry is 1 (AI-1306):
 	// cast turns to move off units and a cast click emits no order without a hit.
 	BookUnitTarget bool
+	// BookHostileOnly marks a book cell whose L00200 and L01567 entries are
+	// both 1, AI-1411: cast turns to move over a unit that is not hostile.
+	BookHostileOnly bool
 	// SelfOnly marks a spell cast on its own caster: the cast cursor shows
 	// only over the caster. False keeps the unit-target reading.
 	SelfOnly bool
@@ -588,6 +591,15 @@ func (v *Viewer) bookTargetsUnit(id uint32) bool {
 	for _, entry := range v.spellbook {
 		if entry.ID == id {
 			return entry.BookUnitTarget
+		}
+	}
+	return false
+}
+
+func (v *Viewer) bookTargetsHostileOnly(id uint32) bool {
+	for _, entry := range v.spellbook {
+		if entry.ID == id {
+			return entry.BookHostileOnly
 		}
 	}
 	return false

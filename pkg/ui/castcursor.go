@@ -37,6 +37,7 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 // Otherwise an item cast and an area spell answer everywhere; a target spell
 // over a unit the party sees; a self spell over a selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
+// A hostile-only book spell answers move over a unit that is not hostile (AI-1411).
 func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	if v.itemCast == nil && v.selectedSpell == 0 {
 		return "", false
@@ -62,7 +63,11 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 		}
 	default:
 		if bookUnit {
-			if mask, _, _ := v.hoverMask(x, y); mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
+			mask, _, _ := v.hoverMask(x, y)
+			if mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
+				return "move", true
+			}
+			if v.bookTargetsHostileOnly(v.selectedSpell) && mask&hoverMaskHostile == 0 {
 				return "move", true
 			}
 			return "cast", true

@@ -105,17 +105,19 @@ func spellSelfKind(rule sim.SpellRule) bool {
 
 // spellBookTarget is a book entry's target in every book, read through the
 // catalog value's row (AI-1306, DIV-6338).
-func spellBookTarget(game rules.SpellGame, rule sim.SpellRule) (pointTarget, unitTarget bool) {
+func spellBookTarget(game rules.SpellGame, rule sim.SpellRule) (pointTarget, unitTarget, hostileOnly bool) {
 	return bookTargets[rules.SpellBookTarget(game, int(rule.ID))](rule)
 }
 
-// bookTargets is the one target source: each catalog value's point and unit
-// answer. BookTargetRule, the value of a row the catalog leaves open and of an
-// id it does not hold, takes the rule columns' cell order and no unit cursor.
-var bookTargets = [...]func(sim.SpellRule) (pointTarget, unitTarget bool){
-	rules.BookTargetRule:  func(rule sim.SpellRule) (bool, bool) { return spellRuleCellOrder(rule), false },
-	rules.BookTargetPoint: func(sim.SpellRule) (bool, bool) { return true, false },
-	rules.BookTargetUnit:  func(sim.SpellRule) (bool, bool) { return false, true },
+// bookTargets is the one target source: each catalog value's point, unit and
+// hostile-only answer. BookTargetRule, the value of a row the catalog leaves
+// open and of an id it does not hold, takes the rule columns' cell order and
+// no unit cursor.
+var bookTargets = [...]func(sim.SpellRule) (pointTarget, unitTarget, hostileOnly bool){
+	rules.BookTargetRule:        func(rule sim.SpellRule) (bool, bool, bool) { return spellRuleCellOrder(rule), false, false },
+	rules.BookTargetPoint:       func(rule sim.SpellRule) (bool, bool, bool) { return true, false, false },
+	rules.BookTargetUnit:        func(rule sim.SpellRule) (bool, bool, bool) { return false, true, false },
+	rules.BookTargetHostileUnit: func(rule sim.SpellRule) (bool, bool, bool) { return false, true, true },
 }
 
 // spellRuleCellOrder: a row naming no unit, an area or a cell-aimed arm.
@@ -166,8 +168,8 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		// strings and derives neither.
 		auto := e.AutoSpell != 0 && uint32(e.AutoSpell) == uint32(rule.ID)
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
-		pointTarget, bookUnit := spellBookTarget(game, rule)
-		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
+		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
+		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
 			Autocast: auto, Info: spellInfoLines(rule, characteristics, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
 		// `MAGIC-ICON-024`). Four shipped spells are in no slot of the icon
@@ -220,9 +222,9 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		if !known {
 			knowers = []spellKnower{{rule, sim.SpellCharacteristicsFor(game, r, selected[0], rule)}}
 		}
-		pointTarget, bookUnit := spellBookTarget(game, rule)
+		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
-			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
+			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}
 		// Autocast remains the existing primary-unit gesture, not a new
 		// group policy inferred from the book-command population claim.
