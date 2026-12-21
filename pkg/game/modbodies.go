@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"io/fs"
 	"path"
 	"sort"
 	"strings"
@@ -107,17 +108,13 @@ func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collec
 	warned := map[string]bool{}
 	for _, b := range sheets {
 		name := data.HeroBody(b.Name)
-		if shippedBody(src, name) {
-			return list, nil, nil, nil, itemFileError(b.Mod, b.File, b.NameLine, "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
+		classes, w, err := buildModBody(src, units, b, warned, nil)
+		if err != nil {
+			return list, nil, nil, nil, err
 		}
-		for _, dir := range []string{data.HeroDirHeroes, data.HeroDirHeroesLight} {
-			class, w, err := modBodyClass(src, units, b, dir, warned)
-			if err != nil {
-				return list, nil, nil, nil, err
-			}
-			warnings = append(warnings, w...)
-			built[data.HeroBodyKey(dir, name)] = class
-		}
+		warnings = append(warnings, w...)
+		built[data.HeroBodyKey(data.HeroDirHeroes, name)] = classes[0]
+		built[data.HeroBodyKey(data.HeroDirHeroesLight, name)] = classes[1]
 		list = list.WithModBody(name, data.ModBody{WeaponLast: b.WeaponLast})
 	}
 	type weaponBody struct {
@@ -254,6 +251,26 @@ func modBodyBase(b mod.BodySheet, dir string) string {
 	return path.Join("mod", b.Mod, "bodies", b.Name, dir, "sprites")
 }
 
+// buildModBody checks and builds a body under both hero directories.
+func buildModBody(src entrySource, units *terrain.UnitSet, b mod.BodySheet, warned map[string]bool,
+	pending func(rel string) ([]byte, bool)) ([2]*terrain.UnitClass, mod.Warnings, error) {
+	var out [2]*terrain.UnitClass
+	name := data.HeroBody(b.Name)
+	if shippedBody(src, name) {
+		return out, nil, itemFileError(b.Mod, b.File, b.NameLine, "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
+	}
+	var warnings mod.Warnings
+	for i, dir := range []string{data.HeroDirHeroes, data.HeroDirHeroesLight} {
+		class, w, err := modBodyClass(src, units, b, dir, warned, pending)
+		if err != nil {
+			return out, nil, err
+		}
+		warnings = append(warnings, w...)
+		out[i] = class
+	}
+	return out, warnings, nil
+}
+
 // modBodyClass builds one supplied body under one directory on the class a
 // body name the chain does not know is drawn as (data.HeroUnmatchedClass),
 // through the composition a shipped body takes (composeHeroBody). A PNG sheet
@@ -266,7 +283,8 @@ func modBodyBase(b mod.BodySheet, dir string) string {
 //
 // warned holds the PNG files already warned about, so a file shared by both
 // directories or by two bodies is named once.
-func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir string, warned map[string]bool) (*terrain.UnitClass, mod.Warnings, error) {
+func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir string, warned map[string]bool,
+	pending func(rel string) ([]byte, bool)) (*terrain.UnitClass, mod.Warnings, error) {
 	sheetPath, line := b.Heroes, b.HeroesLine
 	if dir == data.HeroDirHeroesLight {
 		sheetPath, line = b.HeroesLight, b.HeroesLightLine
@@ -278,7 +296,22 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 	if base == nil {
 		return nil, nil, bad("the install's unit registry has no class %d to take the body's other fields from", data.HeroUnmatchedClass)
 	}
-	raw, _, err := mod.BodySheetPicture.ReadIn(b.Dir, sheetPath)
+	var raw []byte
+	var err error
+	if pending != nil {
+		if rel, pathErr := mod.BodySheetPicture.Path(sheetPath); pathErr != nil {
+			err = pathErr
+		} else if got, drafted := pending(rel); drafted {
+			if got == nil {
+				err = fs.ErrNotExist
+			} else {
+				raw = got
+			}
+		}
+	}
+	if raw == nil && err == nil {
+		raw, _, err = mod.BodySheetPicture.ReadIn(b.Dir, sheetPath)
+	}
 	if err != nil {
 		return nil, nil, mod.WithWords(bad("%v", err), err)
 	}
@@ -287,9 +320,14 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 	var warnings mod.Warnings
 	ownDying := false
 	if b.Is256() {
-		outline, err := mod.ReadBeside(b.Dir, sheetPath, mod.CreatureOverlay, nil)
-		if err != nil {
-			return nil, nil, mod.WithWords(bad("%v", err), err)
+		var outline []byte
+		if b.Dir != "" {
+			outline, err = mod.ReadBeside(b.Dir, sheetPath, mod.CreatureOverlay, pending)
+			if err != nil {
+				return nil, nil, mod.WithWords(bad("%v", err), err)
+			}
+		} else if pending != nil {
+			outline, _ = pending(path.Join(path.Dir(sheetPath), mod.CreatureOverlay))
 		}
 		sheet, overlay := data.UnitSheetPaths(modBodyBase(b, dir))
 		mem := memorySource{graphicsPrefix + sheet: raw}

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"image"
+	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -100,6 +102,92 @@ func (l *bodiesLook) starter() mod.BodySheet {
 		b.Idle = action(n, t)
 	}
 	return b
+}
+
+var bodyClassKeys = []string{
+	"Width", "Height", "CenterX", "CenterY", "Flip",
+	"MoveBeginPhases", "MovePhases", "MoveAnimTime", "MoveAnimFrame",
+	"AttackPhases", "AttackAnimTime", "AttackAnimFrame", "AttackDelay",
+	"IdlePhases", "IdleAnimTime", "IdleAnimFrame",
+	"DyingPhases", "BonePhases",
+	"SelectionX1", "SelectionY1", "SelectionX2", "SelectionY2",
+	"TileSize", "Z",
+	"Projectile", "ShootDelay", "ShootOffset",
+}
+
+func bodyClassFieldKeys(class []mod.CreatureClassKey) []string {
+	out := slices.Clone(bodyClassKeys)
+	for _, k := range data.UnitClassKeys() {
+		if !modCreatureClassOwn[k] && data.UnitClassKeyKind(k) != "str" && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	for _, kv := range class {
+		if !slices.Contains(out, kv.Name) {
+			out = append(out, kv.Name)
+		}
+	}
+	return out
+}
+
+func bodyClassKeyText(class []mod.CreatureClassKey, name string) string {
+	for _, kv := range class {
+		if kv.Name != name {
+			continue
+		}
+		if !kv.Array {
+			return strconv.FormatInt(int64(kv.Int), 10)
+		}
+		parts := make([]string, len(kv.Ints))
+		for i, v := range kv.Ints {
+			parts[i] = strconv.FormatInt(int64(v), 10)
+		}
+		return strings.Join(parts, ", ")
+	}
+	return ""
+}
+
+func (l *bodiesLook) starter256() mod.BodySheet {
+	b := l.starter()
+	seq := func(n int) []int32 {
+		out := make([]int32, n)
+		for i := range out {
+			out[i] = int32(i)
+		}
+		return out
+	}
+	ticks := func(a mod.BodyAction) []int32 {
+		out := make([]int32, len(a.Ticks))
+		for i, t := range a.Ticks {
+			out[i] = int32(t)
+		}
+		return out
+	}
+	class := []mod.CreatureClassKey{
+		{Name: "Width", Int: int32(b.Width)},
+		{Name: "Height", Int: int32(b.Height)},
+		{Name: "CenterX", Int: int32(b.OriginX)},
+		{Name: "CenterY", Int: int32(b.OriginY)},
+	}
+	if b.Directions == 5 {
+		class = append(class, mod.CreatureClassKey{Name: "Flip", Int: 1})
+	}
+	class = append(class,
+		mod.CreatureClassKey{Name: "MovePhases", Int: int32(b.Move.Frames)},
+		mod.CreatureClassKey{Name: "MoveAnimTime", Ints: ticks(b.Move), Array: true},
+		mod.CreatureClassKey{Name: "MoveAnimFrame", Ints: seq(b.Move.Frames), Array: true},
+		mod.CreatureClassKey{Name: "AttackPhases", Int: int32(b.Attack.Frames)},
+		mod.CreatureClassKey{Name: "AttackAnimTime", Ints: ticks(b.Attack), Array: true},
+		mod.CreatureClassKey{Name: "AttackAnimFrame", Ints: seq(b.Attack.Frames), Array: true},
+	)
+	if b.Idle.Frames > 0 {
+		class = append(class,
+			mod.CreatureClassKey{Name: "IdlePhases", Int: int32(b.Idle.Frames)},
+			mod.CreatureClassKey{Name: "IdleAnimTime", Ints: ticks(b.Idle), Array: true},
+			mod.CreatureClassKey{Name: "IdleAnimFrame", Ints: seq(b.Idle.Frames), Array: true},
+		)
+	}
+	return mod.BodySheet{Class: class}
 }
 
 // bodyFiles are the body sheets file and the weapon bodies file the project
@@ -210,7 +298,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.bodies.help")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.bodies.help")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png", "256"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
 	shown := x.weaponShownNames()
 	if rows := x.bodiesFreeRows(weapons); len(rows) > 0 {
@@ -235,40 +323,56 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		if b.Off {
 			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.bodies.isoff")))
 		} else {
-			for _, p := range []struct{ field, label, path string }{{"picture", "picture", b.Heroes}, {"picturelight", "picturelight", b.HeroesLight}} {
+			pick, label, lightLabel := []string{"png"}, "picture", "picturelight"
+			if b.Is256() {
+				pick, label, lightLabel = []string{"256"}, "sheet", "sheetlight"
+			}
+			for _, p := range []struct{ field, label, path string }{{"picture", label, b.Heroes}, {"picturelight", lightLabel, b.HeroesLight}} {
 				f := workspaceText(key+p.field, x.word("editor.bodies."+p.label), p.path)
-				f.Meaning, f.Pick = x.word("editor.bodies."+p.label+".help"), []string{"png"}
+				f.Meaning, f.Pick = x.word("editor.bodies."+p.label+".help"), pick
 				out = append(out, f)
 			}
 			if problem := s.bodyProblem(project, b); problem != "" {
 				out = append(out, x.pageLine(ui.NoteWarning, key+"state", "", fmt.Sprintf(x.word("editor.bodies.state"), problem)))
 			}
-			dirs := ui.InspectionField{Key: key + "directions", Label: x.word("editor.bodies.directions"), Meaning: x.word("editor.bodies.directions.help"), Value: int64(b.Directions),
-				Choices: []ui.InspectionChoice{x.wordChoice(8, "editor.bodies.directions.8"), x.wordChoice(5, "editor.bodies.directions.5")}}
 			layer := int64(1)
 			if b.WeaponLast {
 				layer = 2
 			}
 			last := ui.InspectionField{Key: key + "weaponlast", Label: x.word("editor.bodies.weaponlast"), Meaning: x.word("editor.bodies.weaponlast.help"), Value: layer,
 				Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.bodies.weaponlast.no"), x.wordChoice(2, "editor.bodies.weaponlast.yes")}}
-			out = append(out, num(key+"width", "width", b.Width), num(key+"height", "height", b.Height),
-				num(key+"originx", "originx", b.OriginX), num(key+"originy", "originy", b.OriginY), dirs,
-				num(key+"moveframes", "moveframes", b.Move.Frames), num(key+"movetime", "movetime", firstTick(b.Move)),
-				num(key+"attackframes", "attackframes", b.Attack.Frames), num(key+"attacktime", "attacktime", firstTick(b.Attack)),
-				num(key+"idleframes", "idleframes", b.Idle.Frames))
-			if b.Idle.Frames > 0 {
-				out = append(out, num(key+"idletime", "idletime", firstTick(b.Idle)))
-			}
-			for _, a := range []struct {
-				field string
-				a     mod.BodyAction
-			}{{"move", b.Move}, {"attack", b.Attack}, {"idle", b.Idle}} {
-				if v := frameTimes(a.a); v != "" {
-					out = append(out, x.dataLine(key+a.field+"ticks", v, fmt.Sprintf(x.word("editor.bodies.frametimes"), x.word("editor.bodies."+a.field+"time"), v)))
+			if b.Is256() {
+				for _, k := range bodyClassFieldKeys(b.Class) {
+					f := workspaceText(key+"class."+k, k, bodyClassKeyText(b.Class, k))
+					if data.UnitClassKeyKind(k) == "array" {
+						f.Meaning = x.word("editor.bodies.classarray.help")
+					} else {
+						f.Meaning = x.word("editor.bodies.classint.help")
+					}
+					out = append(out, f)
 				}
-			}
-			if b.HasSelection {
-				out = append(out, x.keptLines(key, "selection")...)
+			} else {
+				dirs := ui.InspectionField{Key: key + "directions", Label: x.word("editor.bodies.directions"), Meaning: x.word("editor.bodies.directions.help"), Value: int64(b.Directions),
+					Choices: []ui.InspectionChoice{x.wordChoice(8, "editor.bodies.directions.8"), x.wordChoice(5, "editor.bodies.directions.5")}}
+				out = append(out, num(key+"width", "width", b.Width), num(key+"height", "height", b.Height),
+					num(key+"originx", "originx", b.OriginX), num(key+"originy", "originy", b.OriginY), dirs,
+					num(key+"moveframes", "moveframes", b.Move.Frames), num(key+"movetime", "movetime", firstTick(b.Move)),
+					num(key+"attackframes", "attackframes", b.Attack.Frames), num(key+"attacktime", "attacktime", firstTick(b.Attack)),
+					num(key+"idleframes", "idleframes", b.Idle.Frames))
+				if b.Idle.Frames > 0 {
+					out = append(out, num(key+"idletime", "idletime", firstTick(b.Idle)))
+				}
+				for _, a := range []struct {
+					field string
+					a     mod.BodyAction
+				}{{"move", b.Move}, {"attack", b.Attack}, {"idle", b.Idle}} {
+					if v := frameTimes(a.a); v != "" {
+						out = append(out, x.dataLine(key+a.field+"ticks", v, fmt.Sprintf(x.word("editor.bodies.frametimes"), x.word("editor.bodies."+a.field+"time"), v)))
+					}
+				}
+				if b.HasSelection {
+					out = append(out, x.keptLines(key, "selection")...)
+				}
 			}
 			out = append(out, last)
 		}
@@ -333,45 +437,51 @@ func (s *mapInspectionEdits) heldBytes(d *editorModDocument, rel string) []byte 
 	return nil
 }
 
-// bodyProblem is why a game cannot cut the pictures of b into its frames, in
-// the game's words, or "" when it can. The answer is kept for the same sheet
-// and geometry.
+// bodyProblem is buildModBody's refusal for b over d, or "".
 func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) string {
-	if b.Is256() {
-		return ""
+	x := s.inspector
+	look := x.bodiesLook()
+	if b.Dir == "" && x.mod != nil {
+		b.Dir = x.mod.dir
 	}
-	look := s.inspector.bodiesLook()
-	for _, rel := range []string{b.Heroes, b.HeroesLight} {
+	sum := fnv.New64a()
+	writeBytes := func(rel string) {
 		raw := s.heldBytes(d, rel)
-		if raw == nil {
-			return fmt.Sprintf(s.inspector.word("editor.bodies.err.nopicture"), rel)
-		}
-		sum := fnv.New64a()
+		fmt.Fprintf(sum, "%s\x00%v\x00%d\x00", rel, raw != nil, len(raw))
 		sum.Write(raw)
-		key := fmt.Sprintf("%d %d %d %d %d %v %v %v %d %x", b.Width, b.Height, b.OriginX, b.OriginY, b.Directions, b.Move.Ticks, b.Attack.Ticks, b.Idle.Ticks, len(raw), sum.Sum64())
-		if got, ok := look.problems[key]; ok {
-			if got != "" {
-				return got
-			}
-			continue
-		}
-		problem := ""
-		img, err := decodeModPicture(raw, plainPictureRule)
-		if err == nil {
-			_, _, err = cutBodySheet(img, b)
-		}
-		if err != nil {
-			problem = err.Error()
-		}
-		if len(look.problems) > 64 {
-			clear(look.problems)
-		}
-		look.problems[key] = problem
-		if problem != "" {
-			return problem
-		}
 	}
-	return ""
+	writeBytes(b.Heroes)
+	writeBytes(b.HeroesLight)
+	if b.Is256() {
+		writeBytes(path.Join(path.Dir(b.Heroes), mod.CreatureOverlay))
+		writeBytes(path.Join(path.Dir(b.HeroesLight), mod.CreatureOverlay))
+	}
+	var key string
+	if b.Is256() {
+		key = fmt.Sprintf("256 %s %s %s %d %d %d %d %v %v %v %x", b.Mod, b.File, b.Name, b.NameLine, b.HeroesLine, b.HeroesLightLine, b.ClassLine, b.Class, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
+	} else {
+		key = fmt.Sprintf("png %s %s %s %d %d %d %d %d %d %d %d %v %v %v %v %v %v %v %x", b.Mod, b.File, b.Name, b.NameLine, b.HeroesLine, b.HeroesLightLine, b.Width, b.Height, b.OriginX, b.OriginY, b.Directions, b.Move.Ticks, b.Attack.Ticks, b.Idle.Ticks, b.HasSelection, b.Selection, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
+	}
+	if got, ok := look.problems[key]; ok {
+		return got
+	}
+	var src entrySource = memorySource(nil)
+	if x.archives != nil {
+		src = x.archives.artSource()
+	}
+	units := x.units
+	if units == nil {
+		units = &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{data.HeroUnmatchedClass: {}}}
+	}
+	problem := ""
+	if _, _, err := buildModBody(src, units, b, map[string]bool{}, projectView(nil, d.Files).Draft); err != nil {
+		problem = err.Error()
+	}
+	if len(look.problems) > 64 {
+		clear(look.problems)
+	}
+	look.problems[key] = problem
+	return problem
 }
 
 // editBodies is one draft step of the body sheets and weapon bodies files in
@@ -425,7 +535,11 @@ func (s *mapInspectionEdits) addBody(source string, replace bool) (*ui.Inspectio
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	im, err := s.bodyAddImport(source)
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return nil, err
+	}
+	im, err := s.bodyAddImport(project, source)
 	if err != nil {
 		return nil, err
 	}
@@ -435,12 +549,49 @@ func (s *mapInspectionEdits) addBody(source string, replace bool) (*ui.Inspectio
 	return d, err
 }
 
-// bodyAddImport is the host picture source on its way into the mod as a
-// new body's two sheets, with the body's add.
-func (s *mapInspectionEdits) bodyAddImport(source string) (pageImport, error) {
+func (s *mapInspectionEdits) body256Files(name, dir, source string) ([]modDraftFile, error) {
+	rel, raw, err := s.modAssetDraft(bodiesAssets, source, name+"/"+dir+"/"+mod.CreatureSheetName, noSlot)
+	if err != nil {
+		return nil, err
+	}
+	files := []modDraftFile{{rel, raw}}
+	overlay := filepath.Join(filepath.Dir(source), mod.CreatureOverlay)
+	if !namefold.HostEqual(filepath.Base(source), mod.CreatureOverlay) {
+		if st, err := os.Stat(overlay); err == nil && !st.IsDir() {
+			ovRel, ovRaw, err := s.modAssetDraft(bodiesAssets, overlay, name+"/"+dir+"/"+mod.CreatureOverlay, noSlot)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, modDraftFile{ovRel, ovRaw})
+		}
+	}
+	return files, nil
+}
+
+// bodyAddImport stages a host picture or .256 sheet for a new body.
+func (s *mapInspectionEdits) bodyAddImport(project *editorModDocument, source string) (pageImport, error) {
 	x := s.inspector
 	if source == "" {
 		return pageImport{}, wordErr("editor.bodies.err.nofile")
+	}
+	if mod.NamesSheet256(source) {
+		held, err := s.heldRows(project, nil, bodyFiles(project)...)
+		if err != nil {
+			return pageImport{}, err
+		}
+		name := s.bodyName(held.Bodies.Bodies, filepath.Base(source))
+		files, err := s.body256Files(name, data.HeroDirHeroes, source)
+		if err != nil {
+			return pageImport{}, err
+		}
+		return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
+			return s.editBodies(w, func(b *mod.BodyData) error {
+				sheet := x.bodiesLook().starter256()
+				sheet.Name, sheet.Heroes, sheet.HeroesLight = name, rels[0], rels[0]
+				b.Bodies = append(b.Bodies, sheet)
+				return nil
+			})
+		}}, nil
 	}
 	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
 	if err != nil {
@@ -463,7 +614,11 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	im, err := s.bodyPictureImport(i, light, source)
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return nil, err
+	}
+	im, err := s.bodyPictureImport(project, i, light, source)
 	if err != nil {
 		return nil, err
 	}
@@ -473,33 +628,70 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 	return d, err
 }
 
-// bodyPictureImport is the host picture source on its way into the mod as
-// the plain or the light armour sheet of body i.
-func (s *mapInspectionEdits) bodyPictureImport(i int, light bool, source string) (pageImport, error) {
-	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
+// bodyPictureImport stages a host picture or .256 sheet for body i.
+func (s *mapInspectionEdits) bodyPictureImport(project *editorModDocument, i int, light bool, source string) (pageImport, error) {
+	held, err := s.heldRows(project, nil, bodyFiles(project)...)
 	if err != nil {
 		return pageImport{}, err
 	}
-	return pageImport{files: []modDraftFile{{rel, picture}}, edit: func(w *editorWorkspaceState, rels []string) error {
+	if i < 0 || i >= len(held.Bodies.Bodies) || held.Bodies.Bodies[i].Off {
+		return pageImport{}, wordErr("editor.bodies.err.gone", strconv.Itoa(i))
+	}
+	cur := held.Bodies.Bodies[i]
+	if mod.BodySheetPicture.Names(source) && cur.Is256() != mod.NamesSheet256(source) {
+		return pageImport{}, wordErr("editor.bodies.err.format", cur.Name)
+	}
+	var files []modDraftFile
+	if cur.Is256() {
+		dir := data.HeroDirHeroes
+		if light {
+			dir = data.HeroDirHeroesLight
+		}
+		files, err = s.body256Files(cur.Name, dir, source)
+	} else {
+		var rel string
+		var picture []byte
+		rel, picture, err = s.modAssetDraft(bodiesAssets, source, modAssetName(source), noSlot)
+		if err == nil {
+			files = []modDraftFile{{rel, picture}}
+		}
+	}
+	if err != nil {
+		return pageImport{}, err
+	}
+	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		rel := rels[0]
 		var left []string
+		var remaining []mod.BodySheet
+		var dropOverlay string
 		err := s.editBodies(w, func(b *mod.BodyData) error {
 			if i < 0 || i >= len(b.Bodies) || b.Bodies[i].Off {
 				return wordErr("editor.bodies.err.gone", strconv.Itoa(i))
 			}
-			path := &b.Bodies[i].Heroes
+			pathRef := &b.Bodies[i].Heroes
 			if light {
-				path = &b.Bodies[i].HeroesLight
+				pathRef = &b.Bodies[i].HeroesLight
 			}
-			old := *path
-			*path = rel
+			old := *pathRef
+			*pathRef = rel
 			left = unusedSheets(b.Bodies, old)
+			remaining = slices.Clone(b.Bodies)
+			if cur.Is256() && len(rels) == 1 && path.Dir(old) == path.Dir(rel) {
+				dropOverlay = path.Join(path.Dir(rel), mod.CreatureOverlay)
+			}
 			return nil
 		})
 		if err != nil {
 			return err
 		}
-		return dropSheets(kindFiles{s: s, w: w}, left, rel)
+		k := kindFiles{s: s, w: w}
+		if err := dropSheets(k, left, remaining, rel); err != nil {
+			return err
+		}
+		if dropOverlay != "" && strings.HasPrefix(namefold.ModTree(dropOverlay), mod.AssetsFolder+"/"+bodiesAssets+"/") {
+			return k.drop(dropOverlay)
+		}
+		return nil
 	}}, nil
 }
 
@@ -514,15 +706,29 @@ func unusedSheets(bodies []mod.BodySheet, old ...string) []string {
 	return out
 }
 
-// dropSheets takes the pictures of left that sit under the bodies folder out
-// of the project, but for keep.
-func dropSheets(k kindFiles, left []string, keep string) error {
+// dropSheets drops unused body sheets and .256 outlines, except keep.
+func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string) error {
 	for _, p := range left {
 		if p == keep || !strings.HasPrefix(namefold.ModTree(p), mod.AssetsFolder+"/"+bodiesAssets+"/") {
 			continue
 		}
 		if err := k.drop(p); err != nil {
 			return err
+		}
+		if !mod.NamesSheet256(p) {
+			continue
+		}
+		dir := path.Dir(p)
+		if keep != "" && path.Dir(keep) == dir {
+			continue
+		}
+		usedDir := slices.ContainsFunc(bodies, func(b mod.BodySheet) bool {
+			return b.Is256() && (path.Dir(b.Heroes) == dir || path.Dir(b.HeroesLight) == dir)
+		})
+		if !usedDir {
+			if err := k.drop(path.Join(dir, mod.CreatureOverlay)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -563,9 +769,9 @@ func (s *mapInspectionEdits) bodiesDraft(k kindFiles, key, value string) error {
 	var err error
 	switch {
 	case key == bodiesAddKey:
-		im, err = s.bodyAddImport(value)
+		im, err = s.bodyAddImport(k.w.Project, value)
 	case ok && kind == "body" && (field == "picture" || field == "picturelight"):
-		im, err = s.bodyPictureImport(i, field == "picturelight", value)
+		im, err = s.bodyPictureImport(k.w.Project, i, field == "picturelight", value)
 	case key != bodiesWeaponKey && (!ok || kind != "body" && kind != "weapon"):
 		return gone
 	default:
@@ -582,6 +788,7 @@ func (s *mapInspectionEdits) bodiesDraft(k kindFiles, key, value string) error {
 func (s *mapInspectionEdits) bodyRowDraft(k kindFiles, key, value string, gone error) error {
 	kind, i, field, _ := modRowKey(key)
 	var left []string
+	var remaining []mod.BodySheet
 	err := s.editBodies(k.w, func(b *mod.BodyData) error {
 		var err error
 		switch {
@@ -589,6 +796,7 @@ func (s *mapInspectionEdits) bodyRowDraft(k kindFiles, key, value string, gone e
 			err = s.giveWeaponBody(b, value, gone)
 		case kind == "body" && i < len(b.Bodies):
 			left, err = s.editBody(b, i, field, value)
+			remaining = slices.Clone(b.Bodies)
 		case kind == "weapon" && i < len(b.Weapons):
 			err = s.editWeaponBody(b, i, field, value, gone)
 		default:
@@ -597,7 +805,7 @@ func (s *mapInspectionEdits) bodyRowDraft(k kindFiles, key, value string, gone e
 		return err
 	})
 	if err == nil {
-		err = dropSheets(k, left, "")
+		err = dropSheets(k, left, remaining, "")
 	}
 	return err
 }
@@ -679,6 +887,21 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 	}
 	if body.Off {
 		return nil, gone
+	}
+	if field == "weaponlast" {
+		n, convErr := strconv.Atoi(value)
+		if convErr != nil || n != 1 && n != 2 {
+			return nil, gone
+		}
+		body.WeaponLast = n == 2
+		return nil, nil
+	}
+	if body.Is256() {
+		keyName, ok := strings.CutPrefix(field, "class.")
+		if !ok || keyName == "" {
+			return nil, gone
+		}
+		return nil, editBodyClassKey(&body.Class, keyName, value, gone)
 	}
 	number := func(lo, hi int) (int, error) {
 		n, err := strconv.Atoi(value)
@@ -764,12 +987,6 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 			return nil, gone
 		}
 		body.Directions = n
-	case "weaponlast":
-		n, convErr := strconv.Atoi(value)
-		if convErr != nil || n != 1 && n != 2 {
-			return nil, gone
-		}
-		body.WeaponLast = n == 2
 	case "moveframes":
 		err = frames(&body.Move, 1)
 	case "movetime":
@@ -792,4 +1009,54 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		err = gone
 	}
 	return nil, err
+}
+
+func editBodyClassKey(class *[]mod.CreatureClassKey, name, value string, gone error) error {
+	at := slices.IndexFunc(*class, func(k mod.CreatureClassKey) bool { return k.Name == name })
+	if value == "" {
+		if at >= 0 {
+			*class = slices.Delete(*class, at, at+1)
+			return nil
+		}
+		if modCreatureClassOwn[name] || data.UnitClassKeyKind(name) == "" || data.UnitClassKeyKind(name) == "str" {
+			return gone
+		}
+		return nil
+	}
+	kind := data.UnitClassKeyKind(name)
+	if modCreatureClassOwn[name] || kind == "" || kind == "str" {
+		return gone
+	}
+	var entry mod.CreatureClassKey
+	switch kind {
+	case "int":
+		n, err := strconv.ParseInt(value, 10, 32)
+		if err != nil {
+			return wordErr("editor.bodies.err.classint", name)
+		}
+		entry = mod.CreatureClassKey{Name: name, Int: int32(n)}
+	case "array":
+		trimmed := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(value, "["), "]"))
+		if trimmed == "" {
+			return wordErr("editor.bodies.err.classarray", name)
+		}
+		parts := strings.Split(trimmed, ",")
+		ints := make([]int32, len(parts))
+		for j, p := range parts {
+			n, err := strconv.ParseInt(strings.TrimSpace(p), 10, 32)
+			if err != nil {
+				return wordErr("editor.bodies.err.classarray", name)
+			}
+			ints[j] = int32(n)
+		}
+		entry = mod.CreatureClassKey{Name: name, Ints: ints, Array: true}
+	default:
+		return gone
+	}
+	if at >= 0 {
+		(*class)[at] = entry
+	} else {
+		*class = append(*class, entry)
+	}
+	return nil
 }

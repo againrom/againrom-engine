@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"hash/fnv"
 	"image"
 	"image/draw"
 
@@ -34,7 +35,22 @@ func (s *mapInspectionEdits) bodyPicture(project *editorModDocument, bodies []mo
 			continue
 		}
 		raw := s.heldBytes(project, b.Heroes)
-		if raw == nil || b.Width <= 0 || b.Height <= 0 {
+		if raw == nil {
+			return nil
+		}
+		if b.Is256() {
+			sum := fnv.New64a()
+			sum.Write(raw)
+			return x.pickPicture(fmt.Sprintf("body256:%s:%d:%x", name, len(raw), sum.Sum64()), func() *image.RGBA {
+				sheet, _ := data.UnitSheetPaths("body")
+				sheets := sheetCache{src: memorySource{graphicsPrefix + sheet: raw}, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
+				if frames := sheets.frames(sheet); len(frames) > 0 {
+					return frames[0].RGBA()
+				}
+				return nil
+			})
+		}
+		if b.Width <= 0 || b.Height <= 0 {
 			return nil
 		}
 		return x.pickPicture(fmt.Sprintf("body:%s:%d:%d:%d", name, len(raw), b.Width, b.Height), func() *image.RGBA {

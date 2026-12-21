@@ -43,6 +43,7 @@ const dollLayerSlot = "doll"
 var modAssets = []modAsset{
 	{folder: "items", ref: mod.ItemSprite, check: func(b []byte) error { _, err := modIconSprite(b); return err }},
 	{folder: "bodies", ref: mod.BodySheetPicture, check: func(b []byte) error { _, err := decodeModPicture(b, plainPictureRule); return err }},
+	{folder: "bodies", ref: mod.BodySheetPicture, check: sheetCheck},
 	{folder: speakerAssets, ref: mod.SpeakerPicture, check: func(b []byte) error { _, err := decodeSpeakerPicture(b); return err }},
 	{folder: "towns", ref: mod.TownDescription, check: func(b []byte) error { _, err := town.Parse(b); return err }},
 	{folder: "towns", ref: mod.TownArt, check: func(b []byte) error { _, err := decodeModPicture(b, bmpPictureRule); return err }},

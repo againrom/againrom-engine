@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -206,5 +207,103 @@ func TestModBodiesPageAddsBodiesAndGivesWeaponsTheirBody(t *testing.T) {
 				t.Fatalf("the undo left files: %v", slices.Sorted(maps.Keys(got)))
 			}
 		})
+	}
+}
+
+func TestModBodiesPageAddsAndChecks256Bodies(t *testing.T) {
+	_, s, folder := bodiesPage(t, "en")
+	before := tree(t, folder)
+	addField, ok := bodyField(t, s, bodiesAddKey)
+	if !ok || !slices.Equal(addField.Pick, []string{"png", "256"}) {
+		t.Fatalf("add body pick = %v", addField.Pick)
+	}
+	make256 := func(count int, tint color.RGBA) []byte {
+		frames := make([]synth.Frame256, count)
+		for i := range frames {
+			frames[i] = synth.Frame256{Width: 4, Height: 4}
+		}
+		return synth.Sheet256(synth.Sheet256Options{Palette: []color.RGBA{{}, tint}, Frames: frames})
+	}
+	writeDir := func(name string, count int, tint color.RGBA) string {
+		dir := filepath.Join(t.TempDir(), name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		raw := make256(count, tint)
+		sheet := filepath.Join(dir, name+".256")
+		if err := os.WriteFile(sheet, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, mod.CreatureOverlay), raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return sheet
+	}
+	setBody(t, s, bodiesAddKey, writeDir("mace2h", 40, color.RGBA{R: 0x40, G: 0xc0, B: 0x40, A: 0xff}))
+	got := heldBodies(t, s)
+	if len(got.Bodies) != 1 || got.Bodies[0].Name != "mace2h" || !got.Bodies[0].Is256() ||
+		got.Bodies[0].Heroes != "assets/bodies/mace2h/heroes/sprites.256" || got.Bodies[0].HeroesLight != got.Bodies[0].Heroes {
+		t.Fatalf("added .256 body: %+v", got.Bodies)
+	}
+	if s.workspace.Project.Files["assets/bodies/mace2h/heroes/spritesb.256"] == nil {
+		t.Fatal("outline beside heroes sheet was not imported")
+	}
+	if state, ok := bodyField(t, s, "body.0.state"); !ok || !strings.Contains(state.Lines[0].Text, "data/bodies.toml:") ||
+		!strings.Contains(state.Lines[0].Text, "the sheet holds 40 frames and the class keys address 104") {
+		t.Fatalf("short .256 sheet state = %v %+v", ok, state.Lines)
+	}
+	setBody(t, s, "body.0.picturelight", writeDir("mace2h_l", 40, color.RGBA{R: 0x30, G: 0x80, B: 0xe0, A: 0xff}))
+	if b := heldBodies(t, s).Bodies[0]; b.HeroesLight != "assets/bodies/mace2h/heroes_l/sprites.256" ||
+		s.workspace.Project.Files["assets/bodies/mace2h/heroes_l/spritesb.256"] == nil {
+		t.Fatalf("light .256 sheet: %+v", b)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModBodiesScope, "body.0.picturelight", sheetFile(t, "wrong.png", color.NRGBA{R: 0xff, A: 0xff})); err == nil {
+		t.Fatal("accepted PNG picture on a .256 body")
+	}
+	setBody(t, s, "body.0.class.MovePhases", "2")
+	setBody(t, s, "body.0.class.MoveAnimTime", "2, 2")
+	setBody(t, s, "body.0.class.MoveAnimFrame", "0, 1")
+	setBody(t, s, "body.0.class.AttackPhases", "1")
+	setBody(t, s, "body.0.class.AttackAnimTime", "3")
+	setBody(t, s, "body.0.class.AttackAnimFrame", "0")
+	if state, ok := bodyField(t, s, "body.0.state"); ok {
+		t.Fatalf("matching .256 body still shows a state warning: %+v", state.Lines)
+	}
+	setBody(t, s, "body.0.class.Height", "")
+	if state, ok := bodyField(t, s, "body.0.state"); !ok || !strings.Contains(state.Lines[0].Text, "data/bodies.toml:") ||
+		!strings.Contains(state.Lines[0].Text, "class sets no Height above 0") {
+		t.Fatalf("missing Height state = %v %+v", ok, state.Lines)
+	}
+	setBody(t, s, "body.0.class.Height", "40")
+	if state, ok := bodyField(t, s, "body.0.state"); ok {
+		t.Fatalf("restored Height still shows a state warning: %+v", state.Lines)
+	}
+	s.workspace.Project.Files[mod.BodiesFile] = []byte(strings.Replace(string(s.workspace.Project.Files[mod.BodiesFile]), "Width = 40", "Dying = 1, Width = 40", 1))
+	s.workspaceImage = workspaceBytes(s.workspace)
+	if state, ok := bodyField(t, s, "body.0.state"); !ok || !strings.Contains(state.Lines[0].Text, "data/bodies.toml:") ||
+		!strings.Contains(state.Lines[0].Text, "the engine sets class key Dying") {
+		t.Fatalf("engine key state = %v %+v", ok, state.Lines)
+	}
+	setBody(t, s, "body.0.class.Dying", "")
+	if state, ok := bodyField(t, s, "body.0.state"); ok {
+		t.Fatalf("cleared engine key still shows a state warning: %+v", state.Lines)
+	}
+	setBody(t, s, bodiesWeaponKey, "3")
+	setBody(t, s, "weapon.0.body", "3")
+	if pick, ok := bodyField(t, s, "weapon.0.body"); !ok || pick.Icons[3] == nil {
+		t.Fatalf("weapon body strip has no icon for .256 body: %v", ok)
+	}
+	setBody(t, s, "weapon.0.remove", "")
+	setBody(t, s, "body.0.remove", "")
+	for _, rel := range []string{
+		"assets/bodies/mace2h/heroes/sprites.256", "assets/bodies/mace2h/heroes/spritesb.256",
+		"assets/bodies/mace2h/heroes_l/sprites.256", "assets/bodies/mace2h/heroes_l/spritesb.256",
+	} {
+		if s.workspace.Project.Files[rel] != nil {
+			t.Fatalf("removal left %s in project", rel)
+		}
+	}
+	if len(heldBodies(t, s).Bodies) != 0 || !maps.Equal(tree(t, folder), before) {
+		t.Fatal("removing the .256 body left unexpected state")
 	}
 }
