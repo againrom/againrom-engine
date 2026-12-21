@@ -26,6 +26,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] New command `png2spr256` saves PNG frames as a `.256` sprite sheet (one frame per PNG, a shared or built palette, up to 256 colours), for spell and other mod sheets.
 - [BASE] Map editor: Save As onto the map own file writes over it, as Save does.
 - [BASE] Map editor: on the Items page the material matrix stays under the Base row in the left column; the sack picker shows a mod material row own picture.
 - [ROM1] A mod mission with no place on the world map can be played: it stands beside the chapter town instead of being disabled.

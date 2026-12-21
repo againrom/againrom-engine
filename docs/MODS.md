@@ -1227,6 +1227,16 @@ rotation_phases 1..64, palette and flip 0..1. A `.256` sheet with palette 0 is
 drawn through the install's shared projectile colour table. The spell's sound
 and homing stay the install's.
 
+To make a `.256` sheet from drawings, `png2spr256 -o out.256 frame0.png
+[frame1.png ...]` writes one frame per PNG (sizes may differ). PNGs that are
+paletted with one shared palette of at most 256 colours keep it; otherwise one
+palette is built from all the frames' colours. Fully transparent pixels stay
+transparent. `-palette pal.png` or `-palette pal.pal` (JASC-PAL) forces a
+palette. It refuses more than 256 colours, a half-transparent pixel, and a
+pixel missing from a forced palette, naming the frame and the x,y; it never
+reduces colours itself. It prints the frame count, the size and the palette
+source.
+
 The mod's rows govern the game the mod runs, the flight time of each cast
 included, so a game with such a mod may hash differently from one without it.
 A row copied with Use the other game equals that install's row and changes no

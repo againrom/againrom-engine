@@ -223,6 +223,9 @@ var allow = map[string][]string{
 	// it, so the tool reaches the tier that owns that classifier.
 	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload"},
 	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16"},
+	// png2spr256 packs PNG drawings into a .256 sheet through the one writer
+	// in pkg/formats/spr256; it reads no archive and names no other tier.
+	"cmd/png2spr256": {"pkg/formats/spr256", "pkg/namefold"},
 	// savtool reads and edits an original save and names the format leaf alone:
 	// every verb it has is a question about one file.
 	"cmd/savtool": {"pkg/formats/sav"},
