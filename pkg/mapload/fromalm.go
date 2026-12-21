@@ -277,6 +277,10 @@ func FromALMWith(m *alm.Map, t *Table, diff Difficulty) (*sim.World, error) {
 // the band test refuses them. So a missing key is the ordinary case, not a
 // failure.
 func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.EntityID]PartyMember, error) {
+	return fromALMRoster(m, t, diff, nil)
+}
+
+func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.World, map[sim.EntityID]PartyMember, error) {
 	// Asked before the walk, so a map that resolves nothing still refuses an
 	// undefined value rather than accepting it by never reaching the arithmetic.
 	if !diff.defined() {
@@ -384,6 +388,11 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 	authoredSacks, err := sacksFrom(m, t)
 	if err != nil {
 		return nil, nil, err
+	}
+	if start != nil {
+		for _, sack := range authoredSacks {
+			start.SackCells = append(start.SackCells, sim.CellPoint{X: sack.X, Y: sack.Y})
+		}
 	}
 	carryOnly := t != nil && t.CarryStockOnly
 	initialStock := loadout

@@ -269,16 +269,23 @@ func (w *World) InsertActorRuntimeIDs(ids []EntityID) {
 	}
 }
 
-// InsertSackRuntimeIDs gives each Sack without an object row or an id the
-// lowest clear bit, in Sacks order: no saved Sack holds id 0 (SAV-1374), and
-// the corpus gives ground Sacks the ids after the actors' (SAV-ID-015).
-func (w *World) InsertSackRuntimeIDs() {
+// InsertSackRuntimeIDs allocates in creation order after the actors. A repeat
+// adds to the first Sack at that cell (ITEM-295). Extra Sacks follow in cell order.
+func (w *World) InsertSackRuntimeIDs(order ...CellPoint) {
 	marks := w.runtimeIDMarks()
-	for i := range w.sacks {
+	insert := func(i int) {
 		if s := &w.sacks[i]; s.ObjectID == 0 && s.runtimeID == 0 {
 			s.runtimeID = marks.LowestClear()
 			marks.Mark(s.runtimeID)
 		}
+	}
+	for _, cell := range order {
+		if i := w.savedGroundIndex(cell.X, cell.Y); i >= 0 {
+			insert(i)
+		}
+	}
+	for i := range w.sacks {
+		insert(i)
 	}
 }
 

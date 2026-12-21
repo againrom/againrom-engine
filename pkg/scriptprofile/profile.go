@@ -110,6 +110,7 @@ type Profile struct {
 	TriggerOmit    TriggerRule
 	Units          UnitRule
 	Late           LateRule
+	Records        RecordRule
 	// LateLow and LateHigh bound the values a LateReferences rule leaves for
 	// the session table.
 	LateLow, LateHigh uint32
@@ -129,6 +130,14 @@ type Profile struct {
 	// OffRoster: how pairs outside the map roster start (R2-ENGINE-4442).
 	OffRoster OffRosterRule
 }
+
+// RecordRule selects the population used to resolve mission references.
+type RecordRule uint8
+
+const (
+	RecordEndpoints RecordRule = iota
+	RecordLookups
+)
 
 // EmptyRule is what an empty map script compiles to.
 type EmptyRule uint8
@@ -154,8 +163,7 @@ const (
 type OmittedRule uint8
 
 const (
-	// OmittedUnbuilt records an omitted action as unbuilt, which a trigger's
-	// roster check skips.
+	// OmittedUnbuilt leaves an ordinary missing action mapped to instant zero.
 	OmittedUnbuilt OmittedRule = iota
 	// OmittedBuildTime records an omitted action as a build-time node.
 	OmittedBuildTime
@@ -177,7 +185,7 @@ const (
 type OmitRule uint8
 
 const (
-	// OmitByRole omits a node only when a role reference fails.
+	// OmitByRole checks roles and map records against their supplied populations.
 	OmitByRole OmitRule = iota
 	// OmitByAnyFailure omits a node when any of its references fails.
 	OmitByAnyFailure
@@ -246,7 +254,7 @@ const (
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, UnmarkingCheck: 1}
+		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, UnmarkingCheck: 1, Records: RecordLookups}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,
@@ -264,6 +272,7 @@ func (p Profile) onExtendedMachine() Profile {
 	p.Pairs, p.Actions, p.Registers = ExtendedConditions, ExtendedActions, 0
 	p.Latches, p.Triggers, p.Variables = ExtendedTriggers, ExtendedTriggers, ExtendedVariables
 	p.Groups, p.Extended = true, true
+	p.Records = RecordEndpoints
 	return p
 }
 

@@ -62,6 +62,7 @@ func censusUnbuiltNodes(m *alm.Map, refs mapload.ScriptRefs) (unbuiltCensusMap, 
 	if err != nil {
 		return out, err
 	}
+	refs.Records = true
 	_, rep, err := mapload.FirstGameScript.Compile(m, refs)
 	if err != nil {
 		return out, err

@@ -10,6 +10,28 @@ import (
 // through its index here, so a rule's two bodies never sit as branches on a
 // profile flag.
 
+// A supplied roster, including an empty one, takes precedence over the map.
+var recordBodies = [...]func(*alm.Map, *ScriptRefs){
+	scriptprofile.RecordEndpoints: nil,
+	scriptprofile.RecordLookups: func(m *alm.Map, refs *ScriptRefs) {
+		if refs.Groups == nil {
+			refs.Groups = make(map[uint32]bool)
+			for _, u := range m.Units {
+				refs.Groups[u.GroupID] = true
+			}
+		}
+		if refs.Players == nil {
+			refs.Players = make(map[uint32]bool)
+			for i := range RosterSlots(m) {
+				refs.Players[uint32(i+1)] = true
+			}
+		}
+	},
+}
+
+// BindsScriptRecords reports whether the mission binds against map or saved records.
+func BindsScriptRecords(p scriptprofile.Profile) bool { return recordBodies[p.Records] != nil }
+
 // emptyBodies reports whether a script compiles to no script at all.
 var emptyBodies = [...]func(src alm.Script) bool{
 	scriptprofile.EmptyCompiles: func(alm.Script) bool { return false },
@@ -32,11 +54,9 @@ var dropBodies = [...]dropBody{
 	}},
 }
 
-// omittedBodies records an omitted action: a build-time node, or an unbuilt
-// one that a trigger's roster check skips.
-var omittedBodies = [...]func(buildTime, unbuilt map[uint32]bool, id uint32){
-	scriptprofile.OmittedUnbuilt:   func(_, unbuilt map[uint32]bool, id uint32) { unbuilt[id] = true },
-	scriptprofile.OmittedBuildTime: func(buildTime, _ map[uint32]bool, id uint32) { buildTime[id] = true },
+var omittedAsBuildTime = [...]bool{
+	scriptprofile.OmittedUnbuilt:   false,
+	scriptprofile.OmittedBuildTime: true,
 }
 
 // constBody is how a node binds: its arguments and references, and whether an
@@ -63,7 +83,9 @@ var constBodies = [...]constBody{
 
 // omitBodies reports whether a node's references omit it.
 var omitBodies = [...]func(b bound, refs ScriptRefs) bool{
-	scriptprofile.OmitByRole:       func(b bound, refs ScriptRefs) bool { return refs.Roster && b.roleFailed },
+	scriptprofile.OmitByRole: func(b bound, refs ScriptRefs) bool {
+		return b.recordFailed || refs.Roster && b.roleFailed
+	},
 	scriptprofile.OmitByAnyFailure: func(b bound, _ ScriptRefs) bool { return b.failed },
 }
 

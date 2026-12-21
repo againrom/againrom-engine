@@ -72,21 +72,23 @@ const scriptMessageOpcode int32 = 2
 //
 // Roster says the hero band was resolved against the roster the binder sees at
 // mission load. Under it a ROM1 node naming a hero-band value the roster
-// leaves unresolved is not built (TRIG-HEROFAIL-078); without it every ROM1
-// node is built, which is what a compile that only patches endpoints needs.
+// leaves unresolved is not built (TRIG-HEROFAIL-078). Records separately
+// enables the map and SAV lookups. Endpoint-only compiles leave it clear.
 //
 // Structures maps a type-4 record's own +0x12 word (`alm.Object.Field12`,
 // `ALM-TRIG-046`) to the structure it became, on Units' own terms (1033 B3):
 // a Target_Structure parameter names one of these words and nothing else,
 // there being no hero band and no static table for this reference kind.
 type ScriptRefs struct {
-	Units        map[uint16]sim.EntityID
-	Hero         sim.EntityID
-	HasHero      bool
-	Companion    sim.EntityID
-	HasCompanion bool
-	Roles        map[uint32]sim.EntityID
-	Roster       bool
+	Records         bool
+	Groups, Players map[uint32]bool
+	Units           map[uint16]sim.EntityID
+	Hero            sim.EntityID
+	HasHero         bool
+	Companion       sim.EntityID
+	HasCompanion    bool
+	Roles           map[uint32]sim.EntityID
+	Roster          bool
 	// PartyHeroes says the party group value (scriptprofile.PartyHeroesGroup)
 	// resolves: the binding saw a party on a map whose player capacity is one.
 	// Without it a node naming that value carries no group, as an unresolved
@@ -132,12 +134,6 @@ func ScriptZeroHealthBodies(m *alm.Map, units map[uint16]sim.EntityID) map[sim.E
 // member whose Saved names a unit contributes that id bound to the entity he
 // becomes, so the reference follows the person rather than the record. A
 // fresh entry withdraws a party member's own placement alike (PlacedUnit).
-//
-// WITHOUT IT THE REFERENCE DOES NOT GO QUIET, IT GOES ZERO. An unresolved check
-// is still built and still takes its register, and it returns before writing
-// anything; the register keeps its initial zero and a proximity comparison
-// against a small constant is then satisfied. Mission 20 resumed from an
-// original save declared victory at tick 16 on exactly that arm.
 //
 // A NIL PARTY IS THE MAP ALONE, which is what a caller holding no party — the
 // almtool script dump — has always been given. A member's entry OVERWRITES a
@@ -216,8 +212,6 @@ type ScriptRefKind uint8
 const (
 	ScriptRefUnit ScriptRefKind = iota
 	ScriptRefStructure
-	// ScriptRefGroup and ScriptRefPlayer name a late reference's parameter
-	// type in ScriptReport.Late; neither id space is ever looked up.
 	ScriptRefGroup
 	ScriptRefPlayer
 )
@@ -273,23 +267,11 @@ type ScriptUnresolved struct {
 // object-construction form, and anything else at or above the build-time floor,
 // which the engine drops with no message.
 //
-// Unresolved names every reference the binder could not resolve. A node the
-// compile omits is also in OmittedActions or OmittedChecks; a node it builds
-// measures nothing through that reference, and this is where a consumer finds
-// out.
+// Unresolved lists failed lookups. OmittedActions and OmittedChecks name
+// the nodes left out of the program. A partial compile may report a miss
+// while keeping the node for later endpoint binding.
 //
-// IT IS NOT COVERED BY THE INERT-TRIGGER REPORT, and reading one for the other is
-// how this goes unnoticed. Inertness is derived from UNIMPLEMENTED ARMS: a
-// trigger is inert when it reads a register no arm of this build writes, and its
-// whole evaluation is then skipped. An unresolved reference is the opposite
-// shape — the arm IS implemented, so the trigger is live and is evaluated every
-// pass, and the check simply returns before writing anything. The register keeps
-// its initial ZERO, and a comparison against zero may well HOLD. So an
-// unresolved reference does not disarm a trigger; it can arm one that should not
-// have fired, and the inert count will say nothing about it.
-// Raises is every announcement the built triggers can raise, in trigger order
-// and then in action-slot order — see ScriptRaise for why it is published here
-// rather than read back off the compiled program.
+// Raises lists announcements in trigger order and then in action-slot order.
 type ScriptReport struct {
 	PackedCoordinates []uint16
 	OmittedActions    []uint32
@@ -377,10 +359,8 @@ var (
 // A NODE THE BINDER DOES NOT BUILD takes no subscript and no register, so
 // every later node takes the one before it, and a slot or pair naming it
 // resolves to subscript or register 0 (TRIG-BIND-010, TRIG-M100-096). Which
-// nodes those are is bound.unbuilt's one rule. A ROM1 node is unbuilt only
-// when refs.Roster says the hero band was resolved against the binding
-// roster; a ROM1 below-band unit or structure miss is reported in
-// ScriptReport.Unresolved and the node is still built (DIV-2792).
+// nodes those are is bound.unbuilt's one rule. A complete binding uses the
+// supplied record sets, defaulting groups and players to the map's own.
 func (c ScriptCompiler) Compile(m *alm.Map, refs ScriptRefs) (*sim.Script, ScriptReport, error) {
 	if m == nil {
 		return nil, ScriptReport{}, nil
@@ -389,8 +369,12 @@ func (c ScriptCompiler) Compile(m *alm.Map, refs ScriptRefs) (*sim.Script, Scrip
 	if err != nil {
 		return nil, ScriptReport{}, err
 	}
-	if scriptprofile.For(c.ops, src.Extended).AliveHeldBody {
+	p := scriptprofile.For(c.ops, src.Extended)
+	if p.AliveHeldBody {
 		refs.ZeroHealthBodies = ScriptZeroHealthBodies(m, refs.Units)
+	}
+	if bind := recordBodies[p.Records]; refs.Records && bind != nil {
+		bind(m, &refs)
 	}
 	return c.CompileFrom(src, refs)
 }
@@ -412,6 +396,7 @@ func (c ScriptCompiler) CompileFrom(src alm.Script, refs ScriptRefs) (*sim.Scrip
 func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	build func([]sim.ScriptCheck, []sim.ScriptInstant, []sim.ScriptTrigger) (*sim.Script, error)) (*sim.Script, ScriptReport, error) {
 	p := scriptprofile.For(ops, src.Extended)
+	refs.Records = refs.Records && BindsScriptRecords(p)
 	var rep ScriptReport
 	if emptyBodies[p.Empty](src) {
 		return nil, rep, nil
@@ -421,7 +406,6 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instants := make([]sim.ScriptInstant, 0, len(src.Actions))
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
-	unbuilt := make(map[uint32]bool)
 	absentActions := make(map[uint32]bool)
 	slot := int32(-1)
 	for _, n := range src.Actions {
@@ -451,7 +435,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			absentActions[n.ID] = true
 		}
 		if refd.unbuilt(p, refs) {
-			omittedBodies[p.OmittedActions](buildTime, unbuilt, n.ID)
+			if omittedAsBuildTime[p.OmittedActions] {
+				buildTime[n.ID] = true
+			}
 			rep.OmittedActions = append(rep.OmittedActions, n.ID)
 			continue
 		}
@@ -486,9 +472,17 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	omittedChecks := make(map[uint32]bool)
 	absentChecks := make(map[uint32]bool)
 	for _, n := range src.Conditions {
+		if refs.Records && n.Opcode > scriptConstOpcode {
+			// TRIG-BINDORDER-101: keep the next register without consuming it.
+			registerOf[n.ID] = int32(len(checks))
+			continue
+		}
 		row := constBodies[scriptprofile.ConstBound]
 		if n.Opcode == scriptConstOpcode {
 			row = constBodies[p.Consts]
+			if refs.Records {
+				row = constBodies[scriptprofile.ConstValue]
+			}
 		}
 		args, refd := row.bind(n, refs, &rep, p)
 		if p.AliveHeldBody && int32(n.Opcode) == sim.ScriptCheckAlive {
@@ -501,6 +495,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			return nil, rep, err
 		}
 		if row.omittable && refd.unbuilt(p, refs) {
+			if refs.Records {
+				registerOf[n.ID] = 0
+			}
 			if refd.absentHero {
 				absentChecks[n.ID] = true
 			}
@@ -538,7 +535,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			continue
 		}
 		if src.Extended {
-			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime, instants, &rep))
+			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime))
 			continue
 		}
 		// A trigger whose FIRST pair's left id is zero is dropped whole, before
@@ -603,29 +600,12 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			if len(instants) == 0 {
 				continue
 			}
-			// THE HIT IS TAKEN SEPARATELY, and only a hit contributes a raise.
-			// lookupOr0 below reproduces the engine's miss-to-zero behaviour for
-			// what the simulation runs; a MISS must not become an announcement,
-			// because subscript 0 is then another action entirely. This is the
-			// only place in the program where the two can still be told apart.
-			// A slot naming an action the ROM1 binder left unbuilt is the one
-			// miss that does run subscript 0 as the original does (DIV-2793), so
-			// it takes instant 0's announcement in its own slot position.
-			idx, hit := instantOf[act]
-			if !hit && unbuilt[act] {
-				idx, hit = 0, true
-			}
-			if hit && instants[idx].Op == scriptMessageOpcode {
-				rep.Raises = append(rep.Raises, ScriptRaise{
-					Latch: out.Latch,
-					Event: instants[idx].Args[0],
-				})
-			}
 			out.Instants[k] = lookupOr0(instantOf, act)
 		}
 		triggers = append(triggers, out)
 	}
 
+	rep.Raises = ScriptRaises(src, instants, triggers)
 	if src.Extended {
 		rep.ActionOf, rep.CheckOf = instantOf, registerOf
 	}
@@ -642,12 +622,42 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	return s, rep, nil
 }
 
+// ScriptRaises reads the slots of the running program, including a program
+// restored from SAV. An unbuilt action can announce instant zero (DIV-2793).
+// A slot naming no authored action cannot. Extended slots already omit misses.
+func ScriptRaises(src alm.Script, instants []sim.ScriptInstant, triggers []sim.ScriptTrigger) []ScriptRaise {
+	named := make(map[uint32]bool)
+	for _, action := range src.Actions {
+		if runtimeAction(action) {
+			named[action.ID] = true
+		}
+	}
+	var out []ScriptRaise
+	for _, tr := range triggers {
+		slots := tr.Instants[:]
+		if src.Extended {
+			slots = tr.Actions
+		} else if tr.Latch < 0 || int(tr.Latch) >= len(src.Triggers) {
+			continue
+		}
+		for k, idx := range slots {
+			if idx < 0 || int(idx) >= len(instants) || instants[idx].Op != scriptMessageOpcode {
+				continue
+			}
+			if !src.Extended && !named[src.Triggers[tr.Latch].Act(k)] {
+				continue
+			}
+			out = append(out, ScriptRaise{Latch: tr.Latch, Event: instants[idx].Args[0]})
+		}
+	}
+	return out
+}
+
 // extendedTrigger compiles trigger i of the Againrom script record: every
 // condition with its group, every action in order, the latch at the map
 // position. A condition id naming no built check reads ScriptNone, which
 // holds 0; an action id naming no built instant runs nothing.
-func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint32]int32, buildTime map[uint32]bool,
-	instants []sim.ScriptInstant, rep *ScriptReport) sim.ScriptTrigger {
+func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint32]int32, buildTime map[uint32]bool) sim.ScriptTrigger {
 	out := sim.ScriptTrigger{Once: t.Once != 0, Latch: int32(i)}
 	for k := range out.Instants {
 		out.Instants[k] = sim.ScriptNone
@@ -668,9 +678,6 @@ func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint3
 		idx, hit := instantOf[act]
 		if buildTime[act] || !hit {
 			continue
-		}
-		if instants[idx].Op == scriptMessageOpcode {
-			rep.Raises = append(rep.Raises, ScriptRaise{Latch: out.Latch, Event: instants[idx].Args[0]})
 		}
 		out.Actions = append(out.Actions, idx)
 	}
@@ -709,9 +716,8 @@ func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 
 // unbuilt is the one omission rule: a node the binder does not build takes no
 // subscript and no register, and a ROM1 slot or pair naming it resolves to 0
-// (TRIG-BIND-010). ROM2 omits a node any of whose references fails. ROM1
-// omits one whose hero-band value the binding roster leaves unresolved;
-// a below-band unit or structure miss stays built (DIV-2792).
+// (TRIG-BIND-010). A partial compile can patch endpoints without deciding
+// which records were present at the original binding.
 func (b bound) unbuilt(p scriptprofile.Profile, refs ScriptRefs) bool {
 	return b.absentHero || omitBodies[p.Omit](b, refs)
 }
@@ -719,6 +725,7 @@ func (b bound) unbuilt(p scriptprofile.Profile, refs ScriptRefs) bool {
 // bound is the reference half of one node's parameter block.
 type bound struct {
 	failed            bool
+	recordFailed      bool
 	roleFailed        bool
 	absentHero        bool
 	unit, unit2       sim.EntityID
@@ -777,6 +784,14 @@ const scriptItemCodeBase uint32 = 0x0e18
 func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
 	var args [10]int32
 	var b bound
+	miss := func(kind ScriptRefKind, v uint32) {
+		b.failed = true
+		if refs.Records && (kind != ScriptRefUnit || v < scriptHeroBandLow) {
+			b.recordFailed = true
+		}
+		rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
+			Condition: cond, Kind: kind, NodeID: n.ID, Opcode: n.Opcode, Value: v})
+	}
 	next := 0
 	for i := 0; i < 10; i++ {
 		t := n.Type[i]
@@ -805,11 +820,9 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 		case t == typeUnit:
 			id, ok := unitBodies[p.Units](v, refs)
 			if !ok {
-				b.failed = true
+				miss(ScriptRefUnit, v)
 				b.roleFailed = b.roleFailed || v >= scriptHeroBandLow && v <= scriptHeroBandHigh
 				b.absentHero = b.absentHero || refs.AbsentHero && v == scriptHeroBandLow
-				rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
-					Condition: cond, Kind: ScriptRefUnit, NodeID: n.ID, Opcode: n.Opcode, Value: v})
 			}
 			switch b.seenUnit {
 			case 0:
@@ -819,29 +832,16 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 			b.seenUnit++
 		case t == typeGroup:
-			// CARRIED, not resolved, and only the first slot. A Target_Group
-			// value names exactly one thing — the placed record's own group
-			// word — so there is nothing to look it up in and nothing that can
-			// fail; the presence flag is what says a group was named at all,
-			// because group zero is a real group. No arm of the vocabulary
-			// names two, and taking the first is what a node carrying a second
-			// would get from a forward-reading builder.
+			if refs.Records && !p.ReservedGroup(v) && !refs.Groups[v] {
+				miss(ScriptRefGroup, v)
+			}
 			if !b.groupSeen {
 				b.group, b.hasGroup, b.groupSeen = v, v != scriptprofile.PartyHeroesGroup || refs.PartyHeroes, true
 			}
 		case t == typePlayer:
-			// CARRIED like the group above and on the same terms — the roster
-			// slot as the file wrote it, no table, nothing that can fail. Check
-			// opcode 10 — "what one player thinks of another" — DOES name two,
-			// so a third player parameter is what gets dropped rather than a
-			// second: the same shape seenUnit already gives the two unit
-			// references above, taken here for the two player references.
-			//
-			// The presence flags are what say a player was named at all. A slot
-			// is 1-based so zero already names nobody, but the arms that read
-			// these treat "no player parameter" as WRITE NOTHING rather than as
-			// write zero, and only a flag keeps those apart — for the first
-			// player and, since check 10, for the second as well.
+			if refs.Records && !refs.Players[v] {
+				miss(ScriptRefPlayer, v)
+			}
 			switch b.seenPlayer {
 			case 0:
 				b.player, b.hasPlayer = v, true
@@ -850,34 +850,19 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 			b.seenPlayer++
 		case t == typeItem:
-			// CARRIED like the group and the players above, and on the same terms —
-			// there is no table to look a Target_Item value up in and nothing that
-			// can fail — except that it is TRANSFORMED on the way: the builder's
-			// own store is `0xe18 + V` as a word, so what the compiled record holds
-			// is a packed item code and not the file's own value. Only the first slot
-			// is taken, which is what a node carrying a second would get from a
-			// forward-reading builder; no arm of the vocabulary names two.
-			//
-			// The presence flag is what says an item was named at all. A code of zero
-			// already names nothing — class is bits 8..11 and class zero resolves
-			// to nothing — so the flag could have been folded away, and it is a
-			// byte like its neighbours for the reason the player flag is.
+			// The first item stores a packed code without a lookup (TRIG-ITEMBIND-121).
 			if !b.hasItem {
 				b.item, b.hasItem = uint16(scriptItemCodeBase+v), true
 			}
 		case t == typeStructure:
-			// RESOLVED since 1033 B3, on the unit reference's own terms: only
-			// the first slot is taken, and a miss is reported. The presence
-			// flag is what says a structure was named at all — StructureID
-			// zero is a real structure, the entity id's own reason.
-			if !b.hasStructure {
+			if !b.hasStructure || refs.Records {
 				id, ok := refs.Structures[uint16(v)]
 				if !ok {
-					b.failed = true
-					rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
-						Condition: cond, Kind: ScriptRefStructure, NodeID: n.ID, Opcode: n.Opcode, Value: v})
+					miss(ScriptRefStructure, v)
 				}
-				b.structure, b.hasStructure = id, ok
+				if !b.hasStructure {
+					b.structure, b.hasStructure = id, ok
+				}
 			}
 		}
 	}

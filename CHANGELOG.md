@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] When a mission starts or you load an original save, triggers now use the first action or check in place of one that refers to a missing unit, group, player or building.
 - [ROM1] A Ghost raised by Control Spirit with zero health now falls and disappears. Saving and loading during the fall keeps the time left.
 - [ROM1] A creature that knows a spell now shows SPELLCASTER on its fully revealed card even when it is worth no experience.
 - [ROM2] Mages on Guard or Stand Ground now judge targets by the range of their selected autocast spell when they have enough mana. Otherwise they use their weapon range.
@@ -42,6 +43,10 @@ modder or developer can notice gets no entry.
 - [ROM1] A companion party's road to its next mission now starts at the last mission with a point it won anywhere in the campaign, also after a town, the highest mission number first; before, the road was lost after a town and only the destination cross showed.
 - [ROM1] In a mod, the hero and every companion remember where they stand on the world map: a companion party walks from its own last win or the town where a companion joined, draws one road from each place its members stand at, and a mission row can force where the road starts; such a save is written as a .savx save.
 - [ROM1] A companion a mod makes join on a tavern talk shows dressed in that talk before she joins: in what her record wears, or in the start of her catalog row; before, the figure stood bare.
+
+### For developers
+
+- [BASE] Ground sacks now get their numbers in map order. Multiple piles of loot on the same tile share one number.
 
 ## 0.176.0
 

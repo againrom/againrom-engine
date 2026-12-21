@@ -249,6 +249,11 @@ func restoreCurrentScriptProgram(ms *Mission, table *mapload.Table, p *currentSc
 	if err := ms.World.RestoreScriptProgram(program); err != nil {
 		return err
 	}
+	if ms.Map != nil && p.Extended == nil && mapload.BindsScriptRecords(p.Dialect.Profile()) {
+		if src, err := ms.Map.Script(); err == nil && !src.Extended {
+			ms.Raises = mapload.ScriptRaises(src, p.Instants, p.Triggers)
+		}
+	}
 	if err := ms.World.RestoreObjectives(p.Objectives); err != nil {
 		return err
 	}

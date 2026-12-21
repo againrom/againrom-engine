@@ -11,11 +11,12 @@ import (
 // Players wide (70 in the second game).
 func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	want := Profile{Pairs: 3, Actions: 4, MaxCompare: 5, Registers: 100, TickRegister: 93, Latches: 1000, Triggers: 1000, MaxID: 5000,
-		Empty: EmptyNil, Players: 50, UnmarkingCheck: 1}
+		Empty: EmptyNil, Players: 50, UnmarkingCheck: 1, Records: RecordLookups}
 	if First != want {
 		t.Errorf("First = %+v, want %+v", First, want)
 	}
 	want.UnmarkingCheck = 0
+	want.Records = RecordEndpoints
 	want.Registers, want.TickRegister, want.Ops, want.Empty, want.Players = 1000, 999, OpsSecond, EmptyCompiles, 70
 	want.OmittedActions, want.Drops, want.Consts, want.Omit = OmittedBuildTime, DropPacked, ConstValue, OmitByAnyFailure
 	want.TriggerOmit, want.Units, want.Late = TriggersOmitOnCheck, UnitByRole, LateReferences

@@ -550,6 +550,57 @@ type originalLoad struct {
 	r        *OriginalSaveResume
 }
 
+// bindScriptRecords uses the admitted identities before the session presets
+// constants (SAV-1705). A current SAV carries its own compiled program.
+func (l originalLoad) bindScriptRecords() error {
+	ms, src := l.ms, l.src
+	s := ms.World.Script()
+	if !src.hasSession || s == nil || s.Extended() || !mapload.BindsScriptRecords(s.Dialect().Profile()) {
+		return nil
+	}
+	if a := src.campaign.actions; a != nil && a.Program != nil {
+		return nil
+	}
+	refs := campaignScriptRefs(ms.Map, l.in.table, ms.Party, ms.Number)
+	units := make(map[uint16]sim.EntityID)
+	for _, actor := range l.registry.actors {
+		id := actor.Source.MapUnitID
+		if id == 0 {
+			continue
+		}
+		// Keep the registry's chosen placement or party binding on a repeated id.
+		if _, seen := units[id]; !seen || !actor.New {
+			units[id] = actor.ID
+		}
+	}
+	for _, body := range src.dead {
+		if id, ok := refs.Units[body.MapUnitID]; ok && body.MapUnitID != 0 {
+			units[body.MapUnitID] = id
+		}
+	}
+	refs.Units = units
+	if rows, _, ok := ms.World.SavedStructures(); ok {
+		refs.Structures = make(map[uint16]sim.StructureID)
+		for _, row := range rows {
+			if row.AuthoredID != 0 && row.AuthoredID <= 65535 {
+				refs.Structures[uint16(row.AuthoredID)] = row.ID
+			}
+		}
+	}
+	refs.Groups, refs.Players = make(map[uint32]bool), make(map[uint32]bool)
+	for _, g := range l.registry.groups {
+		refs.Groups[g.Selector] = true
+	}
+	for _, player := range src.sf.Players {
+		refs.Players[uint32(player.Slot)] = true
+	}
+	program, err := ms.bindScript(l.in.table, refs)
+	if err != nil || program == nil {
+		return err
+	}
+	return ms.World.RestoreScriptProgram(program)
+}
+
 // originalLoadStep is one step of an original LOAD once the fog plane is
 // applied. apply binds the step's arguments from the load; a step without
 // apply runs every carrier row that decodes carrier.
@@ -591,6 +642,7 @@ func originalLoadSteps() []originalLoadStep {
 			return admitOriginalActorRegistry(l.ms, l.registry, l.in.table, l.src.missionDocument)
 		}},
 		{carrier: archiveLiving},
+		{apply: originalLoad.bindScriptRecords},
 		{apply: func(l originalLoad) error { return applyOriginalSession(l.ms, l.src.session, l.src.hasSession, l.r) }},
 		{apply: func(l originalLoad) error {
 			return restoreOriginalActors(l.ms, l.src.holdings, l.src.pools, l.src.books, l.in.table, l.r, l.src.profiles)

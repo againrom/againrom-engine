@@ -387,6 +387,9 @@ type Start struct {
 	// Drop as its coordinate but has OffMap set in the returned World.
 	Cells []Cell
 
+	// SackCells keeps type-8 ground order before the World folds and sorts cells.
+	SackCells []sim.CellPoint
+
 	// IDs is the entity id each party member was minted with, in party order
 	// and parallel to Cells.
 	//
@@ -721,7 +724,8 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// The map's own world is built FIRST, so an undefined difficulty is refused
 	// by the one function that owns that refusal rather than by a second copy of
 	// its test here.
-	base, roster, err := FromALMRoster(m, t, diff)
+	var st Start
+	base, roster, err := fromALMRoster(m, t, diff, &st)
 	if err != nil {
 		return nil, Start{}, err
 	}
@@ -737,7 +741,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// The map's person roster travels with the start (0159 D-9). It keys on
 	// placement ids, which the party append below never reuses: the party takes
 	// ids from len(ents) upward, above every placement's.
-	st := Start{Authorised: len(cells), Roster: roster, ConstructionTable: t}
+	st.Authorised, st.Roster, st.ConstructionTable = len(cells), roster, t
 
 	// The pick is taken FIRST and unconditionally when there is a list, so the
 	// sequence a fallback then reads does not depend on which branch was taken.

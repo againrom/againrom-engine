@@ -102,9 +102,8 @@ type Mission struct {
 	// Raises is every announcement this mission's script can raise: a latch and
 	// an event number, in trigger order and then in action-slot order.
 	//
-	// IT IS THE COMPILE'S ANSWER. The builder is the one place holding both an
-	// authored action id and the compiled instant it became, while build-time
-	// actions become no instant and leave no runtime trigger slot.
+	// ScriptRaises pairs the map's action ids with the running program's
+	// slots, including a program kept from a save.
 	Raises []mapload.ScriptRaise
 
 	// Dialogues, ActionOf and CheckOf are the compile's answers for an
@@ -121,9 +120,7 @@ type Mission struct {
 	// cannot read is a fact about that install that should not vanish.
 	RaiseErr error
 
-	// OmittedActions and OmittedChecks are the authored node ids the compile
-	// left unbuilt for this party (DIV-1658); no compiled instant or register
-	// stands for them.
+	// OmittedActions and OmittedChecks name the nodes the binder left unbuilt.
 	OmittedActions, OmittedChecks []uint32
 }
 
@@ -324,34 +321,27 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 		}
 	}
 	party = mapload.NormalizePartyShieldLoadouts(party, t)
-	// THE COMPILE COMES FIRST, because the world is built to RUN its program:
-	// the mission's world is the scripted one, so its triggers are evaluated as
-	// it is stepped, its latches are set, and its outcome follows from them.
-	// Until T7 the program was compiled here and thrown away, and a mission
-	// therefore ran no script at all — no trigger fired, no latch was ever
-	// set, and no outcome was ever reached on a real install.
-	//
-	// The unit table is the map's own; a reference the binder cannot resolve is
-	// reported by the compile and is not this call's business, exactly as it is
-	// not almtool's. The report is carried for its RAISE LIST, which is the
-	// compile's own answer and not the compiled program's — see
-	// Mission.Raises.
-	//
-	// A SCRIPT THAT WILL NOT DECODE IS NOT FATAL, and its error is CARRIED
-	// rather than returned. That is the mission-start path's own behaviour, not
-	// a softening of it: DropCells already answers a body it cannot tile with no
-	// cells and no complaint, so a start over such a map already succeeds and
-	// refusing here would make one story's tolerance another's error. It is kept
-	// rather than discarded, because a mission whose script will not read is a
-	// fact about that install and dropping it is how such a thing goes unnoticed
-	// — the same reason the front end keeps FontErr. Such a mission starts with
-	// a nil program, which is the world it has always been given.
-	//
-	// The hero band is resolved here from the party, before the world is built,
-	// because the world is built to run the compiled program. A party of none
-	// binds nobody.
-	edition := tableEdition(t)
-	s, rep, raiseErr := tableFiles(t).scriptCompiler.Compile(m, campaignScriptRefs(m, t, party, n))
+	ms := &Mission{Number: n, Address: addr, Map: m, Party: mapload.OwnParty(party)}
+	s, err := ms.bindScript(t, campaignScriptRefs(m, t, party, n))
+	if err != nil {
+		return nil, err
+	}
+	ms.World, ms.Start, err = mapload.StartCampaignMissionScriptedWith(m, t, diff, party, n, s, draws)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", addr, err)
+	}
+	ms.bindSackDocuments()
+	return ms, nil
+}
+
+// bindScript keeps the trigger announcements and the compiled slots from
+// the same binding. An undecodable map still starts with its error recorded.
+func (ms *Mission) bindScript(t *mapload.Table, refs mapload.ScriptRefs) (*sim.Script, error) {
+	refs.Records = true
+	s, rep, raiseErr := tableFiles(t).scriptCompiler.Compile(ms.Map, refs)
+	ms.Raises, ms.RaiseErr, ms.Dialogues = rep.Raises, raiseErr, rep.Dialogues
+	ms.ActionOf, ms.CheckOf = rep.ActionOf, rep.CheckOf
+	ms.OmittedActions, ms.OmittedChecks = rep.OmittedActions, rep.OmittedChecks
 	// Mission 40 is owner-authored to protect the persistent companion added by
 	// scenario NPC 22. The shipped map has no VIP node for her, so this cannot be
 	// recovered from the ALM script; the stable party identity is the campaign
@@ -359,32 +349,21 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 	// Compile the rule into the simulation script rather than deciding loss in
 	// the client. That gives save-loaded and fresh worlds the same hashed rule,
 	// and leaves every other party member outside the objective.
-	if companion := edition.CompanionObjectiveMission; companion != 0 && n == companion {
-		for i := range party {
-			if !party[i].Membership().Matches(mapload.CompanionMember, 22) && party[i].ID != "npc:22" {
+	if companion := tableEdition(t).CompanionObjectiveMission; companion != 0 && ms.Number == companion {
+		for i, member := range ms.Party {
+			if !member.Membership().Matches(mapload.CompanionMember, 22) && member.ID != "npc:22" {
 				continue
 			}
-			critical := mapload.PartyEntity(m, i)
+			critical := mapload.PartyEntity(ms.Map, i)
 			var err error
 			s, err = s.WithVIP(critical)
 			if err != nil {
-				return nil, fmt.Errorf("%s: add mission-40 companion objective: %w", addr, err)
+				return nil, fmt.Errorf("%s: add mission-40 companion objective: %w", ms.Address, err)
 			}
 			break
 		}
 	}
-	w, st, err := mapload.StartCampaignMissionScriptedWith(m, t, diff, party, n, s, draws)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	own := mapload.OwnParty(party)
-	// The quest documents of a sack pick-up go to the starting hero, bound
-	// here where every start path builds its World.
-	ms := &Mission{Number: n, Address: addr, Map: m, World: w, Start: st, Party: own,
-		Raises: rep.Raises, Dialogues: rep.Dialogues, ActionOf: rep.ActionOf, CheckOf: rep.CheckOf,
-		RaiseErr: raiseErr, OmittedActions: rep.OmittedActions, OmittedChecks: rep.OmittedChecks}
-	ms.bindSackDocuments()
-	return ms, nil
+	return s, nil
 }
 
 // bindSackDocuments names the starting hero of the mission's party as the

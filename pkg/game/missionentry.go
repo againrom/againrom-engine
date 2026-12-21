@@ -678,7 +678,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			rest = append(rest, e.ID)
 		}
 		ms.World.InsertActorRuntimeIDs(rest)
-		ms.World.InsertSackRuntimeIDs()
+		ms.World.InsertSackRuntimeIDs(ms.Start.SackCells...)
 	}
 	if r.fresh() {
 		for i, id := range ms.Start.IDs {
