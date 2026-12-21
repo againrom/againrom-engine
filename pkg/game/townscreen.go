@@ -792,6 +792,12 @@ func (t *townScreen) nextParty() []mapload.PartyMember {
 // shopFaces is the town's part of a recomposition: a cached talk panel may
 // show a party member, and the conversation's portraits read the new figures.
 func (t *townScreen) shopFaces(src entrySource, party []mapload.PartyMember, playerFigure *image.RGBA, playerFigures map[int]*image.RGBA) {
+	// A shop change just re-dressed a carried member: drop the seated
+	// people composed before it so the next show rebuilds their live dolls
+	// and seat frames.
+	if t.composed != nil {
+		t.composed.patrons = nil
+	}
 	// A cached talk panel may show a party member; the party just changed.
 	if t.tavernDetailType < 0 {
 		t.clearTavernDetail()

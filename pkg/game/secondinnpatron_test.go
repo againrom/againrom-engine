@@ -2,14 +2,96 @@ package game
 
 import (
 	"image"
+	"image/color"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/screenart"
+	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
+
+// A carried member's inn doll is composed from his current equipment each
+// time it is shown, and a controlled person's seat draws that one live
+// figure instead of the class sheet.
+func TestSecondInnDollFollowsCarriedEquipment(t *testing.T) {
+	const (
+		npc  = 22
+		slot = 11 // equipment slot 12 (the boots)
+		face = 1
+	)
+	dir := data.FigureDirManFighter
+	startCode, liveCode, laterCode := invWornCode(1), invWornCode(2), invWornCode(3)
+	files := []synth.File{
+		{Path: data.ItemFigureBasePath(dir, face), Data: invBaseSheet()},
+		{Path: data.ItemFigureLayerPath(dir, liveCode), Data: invLayerSheetColored(0, 0xff, 0)},
+		{Path: data.ItemFigureLayerPath(dir, laterCode), Data: invLayerSheetColored(0, 0, 0xff)},
+	}
+	archive := filepath.Join(t.TempDir(), GraphicsArchive)
+	if err := os.WriteFile(archive, synth.Archive(files), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := vfs.Open([]string{archive}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _, s := secondCampaignFixtureFiles(t, false)
+	f.Archives.Containers = fs
+	edition := f.Archives.Base.Profile.Edition()
+	f.Table = &mapload.Table{Edition: &edition}
+	var start, live [sim.EquipSlots]uint16
+	start[slot], live[slot] = uint16(startCode), uint16(liveCode)
+	f.Carried = []mapload.PartyMember{{
+		ID: "npc:22", Name: "Iglez", CompanionNPC: npc, PlayerCharacter: true,
+		Class: 1, FigureDir: string(dir), FigureFace: face, Hero: data.NewCampaignHero(1),
+		Worn: start, Carry: &mapload.Carry{Equipped: live},
+	}}
+	c := innAt(1, 10, nil)
+	c.party = f.Carried
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}}, secondTownInn
+	f.Town.second = c
+	s.composed = newTownSceneState(nil)
+
+	classFrames := []image.Image{
+		image.NewRGBA(image.Rect(0, 0, 2, 2)),
+		image.NewRGBA(image.Rect(0, 0, 2, 2)),
+	}
+	page := &screenart.Set{Frames: map[string][]image.Image{"actor": classFrames}}
+	r := &town.RoomSpec{Name: "inn", Seats: &town.SeatSpec{Actor: "actor"}}
+	check := func(when string, p *secondInnPatron, want color.RGBA) *image.RGBA {
+		t.Helper()
+		if !p.known || p.figure == nil {
+			t.Fatalf("%s: known %v, figure nil %v", when, p.known, p.figure == nil)
+		}
+		if len(p.frames) != 1 || p.frames[0] == nil || !sameImage(p.frames[0], p.figure) {
+			t.Fatalf("%s: seat frames %d do not draw the live figure", when, len(p.frames))
+		}
+		for _, class := range classFrames {
+			if sameImage(p.frames[0], class) {
+				t.Errorf("%s: seat frames draw the class sheet", when)
+			}
+		}
+		if got := p.figure.RGBAAt(0, 0); got != want {
+			t.Errorf("%s: figure pixel %+v, want %+v", when, got, want)
+		}
+		return p.figure
+	}
+	first := check("first show", s.innPatron(r, page, npc), color.RGBA{G: 0xff, A: 0xff})
+	f.Carried[0].Carry.Equipped[slot] = uint16(laterCode)
+	s.shopFaces(nil, f.Carried, nil, nil)
+	second := check("after re-dress", s.innPatron(r, page, npc), color.RGBA{B: 0xff, A: 0xff})
+	if sameImage(first, second) {
+		t.Error("the re-dressed doll kept the cached picture")
+	}
+}
 
 func TestRoomPersonCardUsesTheGeneratorRow(t *testing.T) {
 	for _, tc := range []struct {

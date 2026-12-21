@@ -52,15 +52,49 @@ func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *
 	if !ok {
 		return p
 	}
+	carried := false
+	if m, ok := t.carriedPatron(npc); ok {
+		member, carried = m, true
+	}
 	if d := t.townDescription(); d != nil && seats.Patron != "" {
 		if frames := t.screenArtBundle(d).patron(r.Name, member.Class); len(frames) > 0 {
 			p.frames = frames
 		}
 	}
-	person := t.buildRoomPatron(member, npc, roomPersonProfiles["campaign"], nil)
+	profile := roomPersonProfiles["campaign"]
+	if carried {
+		// A carried member's doll is composed from the equipment he has
+		// now, not the row's starting set; an unjoined preview keeps the
+		// row's starting set.
+		profile.currentFigure = true
+	}
+	person := t.buildRoomPatron(member, npc, profile, nil)
 	person.frames = p.frames
+	if _, controlled := tableEdition(t.in.Table).PartyIdentity(npc); controlled {
+		// A controlled person's seat draws his own live doll, not the
+		// class's animated sheet.
+		person.frames = []image.Image{person.figure}
+	}
 	*p = *person
 	return p
+}
+
+// carriedPatron is the carried member of controlled party identity npc,
+// none when the party does not carry that identity (an unjoined preview
+// keeps its row's starting set).
+func (t *townScreen) carriedPatron(npc int) (mapload.PartyMember, bool) {
+	if t == nil || t.sess == nil || t.in == nil || t.in.Table == nil {
+		return mapload.PartyMember{}, false
+	}
+	if _, ok := tableEdition(t.in.Table).PartyIdentity(npc); !ok {
+		return mapload.PartyMember{}, false
+	}
+	for _, m := range t.sess.Carried {
+		if id, ok := mapload.PartyIdentity(m, t.in.Table); ok && id == npc {
+			return m, true
+		}
+	}
+	return mapload.PartyMember{}, false
 }
 
 // secondInnPersonName names a controlled actor from its resolved member, or
@@ -100,9 +134,10 @@ func (v roomPageView) patron(r *town.RoomSpec, page *screenart.Set) ui.RoomPerso
 }
 
 type roomPersonProfile struct {
-	name                                                                                        string
-	selected                                                                                    int
-	fullSight, withheld, noPlayer, requireArchives, hoverMask, currentItems, keyFigure, compose bool
+	name     string
+	selected int
+
+	fullSight, withheld, noPlayer, requireArchives, hoverMask, currentItems, currentFigure, keyFigure, compose bool
 }
 
 var roomPersonProfiles = map[string]roomPersonProfile{
@@ -173,7 +208,7 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 			src = t.in.Archives.Containers
 		}
 		eq, id := equipmentFromSlots(m.Worn), uint32(0)
-		if profile.currentItems {
+		if profile.currentItems || profile.currentFigure {
 			eq = mapload.EquipmentFromParty(m)
 		}
 		if profile.keyFigure {

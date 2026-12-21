@@ -478,7 +478,12 @@ func (v roomPageView) campaignSeats(r *town.RoomSpec, page *screenart.Set, list 
 		if i < hires && v.t.composed.seat < 0 {
 			s.hidden = true
 		} else {
-			s.frames, s.frame = v.t.innPatron(r, page, o.word.npc).frames, v.t.seatFrame(i)
+			frames := v.t.innPatron(r, page, o.word.npc).frames
+			frame := v.t.seatFrame(i)
+			if len(frames) > 0 {
+				frame %= len(frames)
+			}
+			s.frames, s.frame = frames, frame
 			s.hired = i < hires && c.hired(o.word.npc)
 		}
 		seats = append(seats, s)
