@@ -63,6 +63,10 @@ type PickerRow struct {
 	// colour keeps the list's own inks.
 	Ink color.RGBA
 
+	// NewRow marks the character list's New Character row, which draws in
+	// the list look's New ink while it is not selected (DIV-6200).
+	NewRow bool
+
 	// Heading marks a group heading, which a list box draws in its heading
 	// face when it has one, the rows under it in the list's own.
 	Heading bool

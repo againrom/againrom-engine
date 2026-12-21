@@ -327,9 +327,11 @@ type listBox struct {
 }
 
 // listLook is a list's own row look: the rows' ink, the selected row's ink
-// and the opaque fill under it.
+// and the opaque fill under it. New, when set, is the unselected New row's
+// ink; zero keeps Row (DIV-6200).
 type listLook struct {
 	Row, Selected, Fill color.RGBA
+	New                 color.RGBA
 }
 
 // listColumnGap is the room between a column's text and the next column.
@@ -509,6 +511,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 		top, count := m.Visible()
 		for i := 0; i < count && i < l.Rows; i++ {
 			r := l.Row(i)
+			item := m.Rows()[top+i]
 			ink := listRowInk
 			if l.Look != nil {
 				ink = l.Look.Row
@@ -529,11 +532,12 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 					draw.Draw(dst, r, &image.Uniform{C: listSelectFill}, image.Point{}, draw.Over)
 					outline(dst, r, listSelectEdge)
 				}
+			} else if l.Look != nil && item.NewRow && l.Look.New.A != 0 {
+				ink = l.Look.New
 			}
-			if rows := m.Rows(); top+i < len(rows) && rows[top+i].Ink != (color.RGBA{}) {
-				ink = rows[top+i].Ink
+			if item.Ink != (color.RGBA{}) {
+				ink = item.Ink
 			}
-			item := m.Rows()[top+i]
 			box := l.rowTextBox(r, item)
 			x, width := box.Min.X, box.Dx()
 			if item.Icon != nil || item.IconCell {

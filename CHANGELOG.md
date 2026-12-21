@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] Multiplayer screens: the character list's brighter unselected New Character row, the column's top and bottom ornaments moving with a scrolled list, and TCP/IP Settings drawn over Select Connection, as in the original.
 - [ROM2] New Character now asks a Clan under the Name and keeps it with the name; Select Connection shows its head and the dark bar on the selected row, and Create or Join Game's heads, row ends and dark Join match the original.
 - [ROM1] A weak unit of a Move group that stood still at a cell it could not reach and then flees keeps that stop, as in the original; before, the flee freed it and it walked on.
 - [ROM2] A hero seated in the tavern (Iglez, Dina) shows a doll built from the gear he wears now, also after a change in the shop, and his seat picture is the tavern's animated hero sheet (the mage or the fighter one), not a mercenary's sheet and not a still doll.

@@ -109,6 +109,9 @@ type connection struct {
 	stage     connectStage
 	character string
 	run       dialogRun
+	// selectRun is Select Connection's window beneath TCP/IP Settings
+	// (DIV-6200): drawn without focus or hover, it takes no input.
+	selectRun dialogRun
 	address   string
 	caret     int
 	// name is the Rename box's field, listed the name it opened with and
@@ -278,6 +281,12 @@ func (f *flow) openConnection(character string) {
 func (f *flow) showConnection(stage connectStage) {
 	c := &f.loadUI.connect
 	c.stage, c.run = stage, dialogRun{Dialog: f.connectionDialog(stage)}
+	c.selectRun = dialogRun{}
+	if stage == connectSettings {
+		// TCP/IP Settings stands over Select Connection, which stays
+		// visible behind it (DIV-6200).
+		c.selectRun = dialogRun{Dialog: f.connectionDialog(connectSelect)}
+	}
 	c.caret = utf8.RuneCountInString(*c.text())
 	if stage == connectClosed {
 		c.under = nil
@@ -432,9 +441,14 @@ func (a *App) stepConnection(v pageView, in appInput) {
 // bytes, the engine's are encoded when they are installed.
 func connectDisplay(s string) string { return s }
 
-// composeConnection draws the open box over the page.
+// composeConnection draws the open box over the page. TCP/IP Settings is
+// composed over Select Connection, which stands beneath it without focus
+// or hover and with its first row selected (DIV-6200).
 func (a *App) composeConnection(dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool) {
 	c := &v.ui.connect
+	if c.stage == connectSettings {
+		c.selectRun.compose(dst, font, v.page.Panel, a.flow.menuArt, a.media.scroll, connectDisplay, image.Point{}, false)
+	}
 	if c.fielded() {
 		c.run.Edit = c.field(font, a.blink.on(), a.flow.menuDisplayText)
 	}

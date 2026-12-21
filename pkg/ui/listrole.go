@@ -260,7 +260,7 @@ func (f *flow) characterRows(pageView) listing {
 	if list := f.pages.characterFiles.List; list != nil {
 		saves, message = list()
 	}
-	rows := append(labelRows(saves), PickerRow{Text: f.characterPage().New, Choosable: true})
+	rows := append(labelRows(saves), PickerRow{Text: f.characterPage().New, Choosable: true, NewRow: true})
 	return listing{saves: saves, rows: rows, message: message}
 }
 

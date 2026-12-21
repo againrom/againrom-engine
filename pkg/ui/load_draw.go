@@ -70,13 +70,40 @@ func (g pageGround) paint(a *App, dst *image.RGBA) {
 	case g.backdrop != nil:
 		b := g.backdrop
 		drawTownPane(dst, TownPane{Body: b.plate}, b.plateBox, image.Rectangle{})
-		drawPicture(dst, b.column, b.columnBox.Min, b.columnBox, pictureSrc)
+		b.paintColumn(dst)
 		drawTownPane(dst, TownPane{Seam: b.seam}, image.Rectangle{}, b.seamBox)
 	case g.colour.A != 0:
 		draw.Draw(dst, dst.Bounds(), image.NewUniform(g.colour), image.Point{}, draw.Src)
 	default:
 		a.flow.menuPlacement().backdrop.paint(a, dst)
 	}
+}
+
+// paintColumn draws the column into its box. An unscrolled column stands
+// whole, as it always has. A scrolled list moves the column's top and
+// bottom ornament parts with its rows: each part is drawn displaced by the
+// scroll offset and clipped to the column box, while the column's middle
+// stays put. The column is one picture with no ornament band to read, so
+// the parts are its vertical thirds.
+func (b *pageBackdrop) paintColumn(dst *image.RGBA) {
+	drawPicture(dst, b.column, b.columnBox.Min, b.columnBox, pictureSrc)
+	box := b.columnBox
+	h := box.Dy() / 3
+	if b.scroll == 0 || h <= 0 {
+		return
+	}
+	sub, ok := b.column.(interface {
+		SubImage(image.Rectangle) image.Image
+	})
+	if !ok {
+		return
+	}
+	sb, height := b.column.Bounds(), box.Dy()
+	part := func(y0, y1 int) image.Image {
+		return sub.SubImage(image.Rect(sb.Min.X, sb.Min.Y+y0*sb.Dy()/height, sb.Max.X, sb.Min.Y+y1*sb.Dy()/height))
+	}
+	drawPicture(dst, part(0, h), image.Pt(box.Min.X, box.Min.Y-b.scroll), box, pictureSrc)
+	drawPicture(dst, part(height-h, height), image.Pt(box.Min.X, box.Max.Y-h-b.scroll), box, pictureSrc)
 }
 
 // overMenu reports whether the page is a window over the game menu.
@@ -137,7 +164,23 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		}
 		s.label(value, r.Min.X+(r.Dx()-a.saveTextWidth(value))/2, r.Min.Y+5, cink)
 	}
-	page.pageGround.paint(a, s.pix)
+	ground := page.pageGround
+	if b := ground.backdrop; b != nil && v.list != nil {
+		if top, _ := v.list.Visible(); top > 0 {
+			pitch := page.rowPitch
+			if pitch <= 0 {
+				face := page.rowFont
+				if face == nil {
+					face = font
+				}
+				pitch = listRowPitch(face)
+			}
+			backdrop := *b
+			backdrop.scroll = top * pitch
+			ground.backdrop = &backdrop
+		}
+	}
+	ground.paint(a, s.pix)
 	commands := make([]pushButton, 0, len(page.Buttons)+1)
 	var plaques []panelButton
 	if art := page.plaques; art != nil {

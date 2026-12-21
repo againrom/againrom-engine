@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"strconv"
 
 	"againrom/pkg/render/text"
@@ -61,9 +62,13 @@ func (c *CharacterFrame) pitch() int {
 }
 
 // pageBackdrop is a picture ground: the plate, the column and the seam.
+// scroll is the list's scroll offset in pixels: the column's top and bottom
+// ornaments stand displaced by it, clipped to the column box, while the
+// middle of the column stays put; zero keeps the whole column still.
 type pageBackdrop struct {
 	plate, column, seam          image.Image
 	plateBox, columnBox, seamBox image.Rectangle
+	scroll                       int
 }
 
 // pagePreview supplies the selected row's count labels, card and figure.
@@ -111,11 +116,17 @@ func (c *CharacterFrame) rowFont() *text.Font {
 	return c.Art.Font
 }
 
-// rowLook is the column's row look: the loader's inks and the selected
-// row's dark bar.
+// characterNewInk is the unselected New Character row's bright yellow: the
+// loader layout names no ink for it, so it is read from the owner's picture
+// of the second game's character page, where the New Character row is
+// brighter than the character rows (DIV-6200).
+var characterNewInk = color.RGBA{255, 230, 90, 255}
+
+// rowLook is the column's row look: the loader's inks, the selected row's
+// dark bar and the brighter New Character row.
 func (c *CharacterFrame) rowLook() *listLook {
 	lo := c.loader()
-	return &listLook{Row: lo.RowInk.RGBA(), Selected: lo.Selected.RGBA(), Fill: lo.Fill.RGBA()}
+	return &listLook{Row: lo.RowInk.RGBA(), Selected: lo.Selected.RGBA(), Fill: lo.Fill.RGBA(), New: characterNewInk}
 }
 
 // characterSheet is the selected row's sheet; the New row and a store
