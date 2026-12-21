@@ -523,7 +523,8 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 		if err != nil {
 			return sav.DocumentRecordData{}, err
 		}
-		if binary.LittleEndian.Uint32(state) == 0 {
+		// A zero-maximum Ghost falls with idle state (UNIT-224).
+		if binary.LittleEndian.Uint32(state) == 0 && (e.MaxHP != 0 || e.Alive()) {
 			binary.LittleEndian.PutUint32(state, 0x0b)
 		}
 	}

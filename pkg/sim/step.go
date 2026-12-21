@@ -1292,10 +1292,7 @@ func (w *World) clearFelledActions(i int) {
 	w.clearEscort(i)
 }
 
-// fallScriptHealth falls a unit whose stored health word is not alive and which
-// has not fallen yet: the second game's script health write, and the cheat
-// kill in either game, whose stored word the cheat marked. Both the actor pass
-// and the headless kill reach it.
+// fallScriptHealth spends a deferred fall on the actor pass.
 func (w *World) fallScriptHealth(i int) {
 	e := &w.entities[i]
 	if (w.game.scriptHealthFallsLater || e.CheatKilled) && !e.Alive() && e.Decay == DecayNone {
@@ -1303,16 +1300,11 @@ func (w *World) fallScriptHealth(i int) {
 	}
 }
 
-// clearFelled performs the one death transition after combat, command,
-// equipment or derived-health application makes entity i not alive. Alive is
-// the shared predicate: health 0 of 0 names an actor without a health system and
-// is not a death, while health 0 of a positive maximum is downed and is. The
-// transition clears every action representation before any save or hash can
-// observe residue.
+// clearFelled clears actions and starts the dying count once. The transition
+// clears every action representation before any save or hash can observe
+// residue.
 func (w *World) clearFelled(i int) {
 	if !w.entities[i].Alive() {
-		// The cheat's HP-only marker is spent by the fall it deferred.
-		w.entities[i].CheatKilled = false
 		w.clearFelledActions(i)
 		// AND THE DEATH ITSELF, which is the one thing here that is not a
 		// clearing: the stage, the dwell it owes, and the halved defence.
@@ -1335,8 +1327,10 @@ func (w *World) clearFelled(i int) {
 			w.entities[i].Dwell = dwellOf(w.entities[i])
 			// The signed word halves toward zero (halvedDefence).
 			w.entities[i].setCurrentDefence(halvedDefence(w.entities[i].Defence))
-
 		}
+		// The marker is reset after the stage write: hasHealth reads it while the
+		// stage is not yet Fallen (DIV-2077, DIV-037).
+		w.entities[i].CheatKilled = false
 		// A zero-dwell body that crosses the boundary in a command or blow
 		// transfers immediately, preserving resolution order when several die
 		// in one tick. A body still playing its fall waits for decayPass.

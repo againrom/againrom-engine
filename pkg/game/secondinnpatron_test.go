@@ -324,7 +324,7 @@ func TestSecondInnPatronNamesInstalled(t *testing.T) {
 }
 
 // The SPELLCASTER caption's actor value: the first game's person's spell mask
-// behind a positive mana maximum (TAVERN-035) and a creature's projected value
+// behind a positive mana maximum (TAVERN-035) and a creature's book mask
 // (DIV-1809); the second game's projected value held at zero without a mana
 // pool, whatever the mask (R2-ENGINE-580, DIV-4086).
 func TestSpellcasterValue(t *testing.T) {
@@ -336,8 +336,9 @@ func TestSpellcasterValue(t *testing.T) {
 		want        int32
 		what        string
 	}{
-		{&firstGameFiles, 1079, 0, 0, false, 1079, "first game creature, no mana"},
-		{&firstGameFiles, 1079, 30, 0, false, 1079, "first game creature, mana"},
+		{&firstGameFiles, 1079, 0, 0, false, 0, "first game creature, no mana"},
+		{&firstGameFiles, 1079, 30, 0, false, 0, "first game creature, mana"},
+		{&firstGameFiles, 0, 0, 1<<28 | 1<<29 | 1, false, 1 << 28, "first game creature, spell slots"},
 		{&firstGameFiles, 1079, 30, 0, true, 0, "first game person, no spell"},
 		{&firstGameFiles, 1079, 0, 1 << 3, true, 0, "first game person, spell, no mana"},
 		{&firstGameFiles, 1079, 120, 1<<3 | 1, true, 1 << 3, "first game person, spells"},
@@ -345,6 +346,7 @@ func TestSpellcasterValue(t *testing.T) {
 		{&secondGameFiles, 1079, 0, 1 << 3, true, 0, "second game, no mana"},
 		{&secondGameFiles, 250536, 604, 0, true, 250536, "second game, mana, no spell"},
 		{&secondGameFiles, 250536, 604, 1 << 3, false, 250536, "second game creature, mana"},
+		{&secondGameFiles, 250536, 0, 1 << 3, false, 0, "second game creature, no mana"},
 	} {
 		if got := c.files.spellcasterValue(c.value, c.mana, c.spells, c.person); got != c.want {
 			t.Errorf("%s: %d, want %d", c.what, got, c.want)

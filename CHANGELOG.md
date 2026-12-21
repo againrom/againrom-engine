@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A Ghost raised by Control Spirit with zero health now falls and disappears. Saving and loading during the fall keeps the time left.
+- [ROM1] A creature that knows a spell now shows SPELLCASTER on its fully revealed card even when it is worth no experience.
 - [ROM2] Multiplayer screens: the character list's brighter unselected New Character row, the column's top and bottom ornaments moving with a scrolled list, and TCP/IP Settings drawn over Select Connection, as in the original.
 - [ROM2] New Character now asks a Clan under the Name and keeps it with the name; Select Connection shows its head and the dark bar on the selected row, and Create or Join Game's heads, row ends and dark Join match the original.
 - [ROM1] A weak unit of a Move group that stood still at a cell it could not reach and then flees keeps that stop, as in the original; before, the flee freed it and it walked on.

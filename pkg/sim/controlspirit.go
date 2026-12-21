@@ -17,6 +17,7 @@ type corpseRaiseProfile struct {
 	prefer, excludeUndead bool
 	// healthFloor is the least health the raise gives; the first game has none.
 	healthFloor int32
+	fallAtZero  bool
 	creation    actorCreationProfile
 	// search is the row of the radius-zero placement on the corpse's cell.
 	search placeSearch
@@ -25,7 +26,7 @@ type corpseRaiseProfile struct {
 // firstCorpseRaise places through the first game's positioning row, the one
 // instant 17 runs, at radius zero (MAGIC-539).
 var firstCorpseRaise = corpseRaiseProfile{
-	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: math.MinInt32, search: placeSearch{},
+	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: math.MinInt32, fallAtZero: true, search: placeSearch{},
 	creation: actorCreationProfile{inherited: true, transient: true},
 }
 

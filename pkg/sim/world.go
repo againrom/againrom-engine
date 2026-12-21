@@ -383,10 +383,9 @@ type Entity struct {
 	// the death transition, and its health is floored at the ROM1 field's
 	// signed 16-bit range instead of minHP. DIV-4009.
 	Undying bool
-	// CheatKilled marks a unit whose cheat kill stored the health word only
-	// (DIV-2077): its health is not alive and its decay stage is still
-	// DecayNone, and the actor pass falls it on the next tick. A world with
-	// no such unit writes the marker bit clear and encodes as before.
+	// CheatKilled is the saved name of the pending fall marker (DIV-2077,
+	// DIV-037). Both a cheat kill and a zero-health raise wait at stage zero
+	// for the actor pass.
 	CheatKilled bool
 
 	// Load and Capacity are the actor's carried load and his carry capacity --
@@ -1342,8 +1341,7 @@ func (e *Entity) clearTransit() {
 	e.clearStride()
 }
 
-// LifeState names a health test; Holds is the one query, which holds the
-// Undying rule. The other states ignore Undying and MaxHP.
+// LifeState names a health test. Raw pairs and entities use the same query.
 type LifeState uint8
 
 const (
@@ -1364,13 +1362,17 @@ const (
 // Holds reports whether health hp, maximum maxHP and the undying flag are in
 // state s; a caller with no maximum or flag passes zero and false.
 func (s LifeState) Holds(hp, maxHP int64, undying bool) bool {
+	return s.holds(hp, maxHP > 0, undying)
+}
+
+func (s LifeState) holds(hp int64, hasHealth, undying bool) bool {
 	switch s {
 	case LifeAlive:
-		return undying || hp >= 0 && (hp != 0 || maxHP <= 0)
+		return undying || hp >= 0 && (hp != 0 || !hasHealth)
 	case LifeLiving:
 		return hp > 0 || undying
 	case LifeDowned:
-		return hp == 0 && maxHP > 0 && !undying
+		return hp == 0 && hasHealth && !undying
 	case LifeDead:
 		return hp < 0 && !undying
 	case LifeDecaying:
@@ -1403,9 +1405,15 @@ func (e *Entity) loseHealth(amount int64) {
 	}
 }
 
-// InLife asks Holds about e.
+// A pending or active fall distinguishes a raised 0/0 body from an actor
+// without a health system (UNIT-224, UNIT-281).
+func (e *Entity) hasHealth() bool {
+	return e.MaxHP > 0 || e.MaxHP == 0 && (e.CheatKilled || e.Decay == DecayFallen)
+}
+
+// InLife asks the life query with the actor's fall state.
 func (e *Entity) InLife(s LifeState) bool {
-	return s.Holds(int64(e.HP), int64(e.MaxHP), e.Undying)
+	return s.holds(int64(e.HP), e.hasHealth(), e.Undying)
 }
 
 // Dead reports whether e's health has fallen below zero.
@@ -1417,9 +1425,8 @@ func (e *Entity) Dead() bool { return e.InLife(LifeDead) }
 
 // Downed reports whether e stands at zero health with a health system.
 //
-// A downed entity is not advanced, is given no order and keeps its cell. A blow
-// can finish it; Heal or a script health write can restore it. A unit with no
-// positive MaxHP has no health system and is never downed.
+// A downed entity takes no orders. A blow can finish it. Heal requires a
+// positive maximum.
 func (e *Entity) Downed() bool { return e.InLife(LifeDowned) }
 
 // Alive reports whether e is neither dead nor downed: the complement of their

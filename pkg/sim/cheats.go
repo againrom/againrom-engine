@@ -83,23 +83,22 @@ func (w *World) CheatKillPlayer(owner uint32) int {
 	return killed
 }
 
-// entityCheatKilledBit is Entity.CheatKilled in the entity record's
-// always-hits byte (+82), whose bit 0 is AlwaysHits and bit 1 is Undying. A
-// world with no cheat-killed unit encodes exactly as before.
+// The pending fall marker (DIV-2077) shares the always-hits byte with Undying.
 const entityCheatKilledBit byte = 0x04
 
-// HealthOnly reports whether e is the cheat kill's HP-only intermediate
-// state: its health word is stored and no fall has run yet.
+// HealthOnly reports a stored health word awaiting the actor's first fall.
 func (e Entity) HealthOnly() bool {
 	return e.CheatKilled && !e.Alive() && e.Decay == DecayNone
 }
+
+func (e *Entity) deferFall() { e.CheatKilled = true }
 
 // cheatKillIndex is the cheat kill's one store-only builder: it stores the
 // health word -50 without the immediate fallen, action and defence
 // transition, and marks the unit for the actor pass (DIV-2077).
 func (w *World) cheatKillIndex(i int) {
 	w.storeUnitHealthWord(i, -50)
-	w.entities[i].CheatKilled = true
+	w.entities[i].deferFall()
 }
 
 // cheatPickupEach refuses before any transfer when the hero is absent or the

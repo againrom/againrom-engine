@@ -53,7 +53,7 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 		} else {
 			validHP := LifeStanding.Holds(int64(pool.HP), 0, false)
 			if originalDyingEntity(e) {
-				validHP = LifeDecaying.Holds(int64(pool.HP), 0, false) && pool.MaxHP > 0
+				validHP = LifeDecaying.Holds(int64(pool.HP), 0, false) && pool.MaxHP >= 0
 			}
 			overHealed := pool.MaxHP < pool.HP && !w.game.keepsHealthAboveMaximum
 			if !validHP || overHealed || pool.Mana < 0 || pool.MaxMana < pool.Mana {

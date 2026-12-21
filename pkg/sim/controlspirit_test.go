@@ -216,3 +216,50 @@ func TestControlSpiritRaiseHasNoHealthFloor(t *testing.T) {
 		}
 	}
 }
+
+func TestZeroHealthGhostFallsForItsRowsDyingTime(t *testing.T) {
+	for _, tc := range []struct {
+		maximum, duration int32
+		fullTick          uint32
+		terminal          int32
+	}{{0, 13, 0, -1001}, {1, 12, 1, -1000}, {-1, 10, 1, -1000}} {
+		w := csItemWorld(t, DomainAir)
+		w.fullTick, w.ghost.DyingTime = tc.fullTick, tc.duration
+		w.entities[2].MaxHP = tc.maximum
+		_, id := w.raiseControlSpirit(0, 2)
+		if id == 0 {
+			t.Fatal("no Ghost raised")
+		}
+		if g, ok := w.Entity(id); !ok || !g.HealthOnly() || g.Decay != DecayNone || g.Defence != 73 || !counted(&g) {
+			t.Fatal("the Ghost must hold the cell at stage zero before its first tick")
+		}
+		w = cloneWorld(t, w)
+		for tick := int32(1); tick < tc.duration; tick++ {
+			Step(w, []Command{MoveTo(id, CellPoint{X: 6, Y: 2})})
+			g, ok := w.Entity(id)
+			if !ok || !g.Downed() || !g.Dying() || g.Alive() || g.MaxHP != 0 || g.HP != 0 ||
+				g.Dwell != uint16(tc.duration-tick) || g.Defence != 36 || g.HasTarget || g.X != 2 || g.Y != 2 {
+				t.Fatalf("corpse max %d tick %d: present %t, HP %d/%d, stage %d, dwell %d, defence %d, moving %t",
+					tc.maximum, tick, ok, g.HP, g.MaxHP, g.Decay, g.Dwell, g.Defence, g.HasTarget)
+			}
+			if tick == 6 {
+				w = cloneWorld(t, w)
+				hit := cloneWorld(t, w)
+				a := &hit.entities[0]
+				a.AlwaysHits, a.DamageBase, a.Reach, a.AttackCharge = true, 4, 3, 1
+				Step(hit, []Command{Attack(a.ID, id)})
+				Step(hit, nil)
+				victim, _ := hit.Entity(id)
+				if victim.HP >= 0 || victim.Defence != 36 || victim.Dwell != g.Dwell-2 {
+					t.Fatalf("blow during fall: HP %d, defence %d, dwell %d", victim.HP, victim.Defence, victim.Dwell)
+				}
+			}
+		}
+		Step(w, nil)
+		rows := w.CurrentTerminalActors()
+		// On an even full tick the ordinary teardown ages the -1000 store once.
+		if _, ok := w.Entity(id); ok || len(rows) != 2 || rows[1].ID != id || rows[1].HP != tc.terminal || !rows[1].LeavesNoBody() {
+			t.Fatalf("corpse max %d: Ghost still present %t, terminal rows %+v", tc.maximum, ok, rows)
+		}
+	}
+}

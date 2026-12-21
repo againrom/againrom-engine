@@ -3500,7 +3500,7 @@ func TestEntityDrawCarriesTheOriginalConditionalPanelOperands(t *testing.T) {
 		t.Fatalf("entityDraws length = %d, want 2", len(draws))
 	}
 	if got, want := draws[0].OriginalPanel,
-		(ui.OriginalPanelActor{Known: true, XPValue: 81, Byte14A: 2}); got != want {
+		(ui.OriginalPanelActor{Known: true, XPValue: 0, Byte14A: 2}); got != want {
 		t.Errorf("type 0x49 actor projection = %+v, want %+v", got, want)
 	}
 	if got, want := draws[1].OriginalPanel,

@@ -563,6 +563,9 @@ func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, 
 	if k.fullHealth {
 		e.HP, e.MaxHP = src.MaxHP, src.MaxHP
 	}
+	if p.fallAtZero && e.MaxHP == 0 {
+		e.deferFall()
+	}
 	e.ToHit, e.Defence = src.ToHit, src.Defence
 	e.Reaction, e.Mind, e.Spirit = src.Reaction/2+1, src.Mind, src.Spirit
 	if k.body != 0 {

@@ -928,7 +928,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	attackerID, victimID := a.ID, t.ID
-	if !w.blowInReach(*a, *t) || t.MaxHP == 0 || t.MaxHP < 0 && !w.game.blow.negativeMaxBlows {
+	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(t.MaxHP < 0 && w.game.blow.negativeMaxBlows) {
 		return
 	}
 	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {
@@ -1287,7 +1287,7 @@ func (w *World) paidBeforeBlow(t Entity) bool {
 func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 	t := &w.entities[ti]
 	switch {
-	case removed <= 0:
+	case removed <= 0 || t.MaxHP == 0:
 		return
 	case !aliveBefore:
 		return

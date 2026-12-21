@@ -243,7 +243,7 @@ func counted(e *Entity) bool {
 		return false
 	}
 	if !e.Alive() {
-		return e.Dying() || e.restorativeTargetable()
+		return e.Dying() || e.Downed() || e.restorativeTargetable()
 	}
 	return true
 }

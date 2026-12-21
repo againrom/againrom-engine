@@ -81,11 +81,7 @@ func TestSecondGameCardSpellcasterKeepsItsRule(t *testing.T) {
 	}
 }
 
-// On the first game's mission card a person's actor value is his spell mask
-// behind a positive mana maximum, and a creature's stays its Units-row value,
-// which the card's creature rule reads with its book (DIV-1809). The person
-// fighter's trained skill experience gives a nonzero earlier value, and the
-// plain creature's value is nonzero without a spell.
+// The creature's book supplies the caption even without experience or mana.
 func TestFirstGameMissionCardSpellcasterValueByActorKind(t *testing.T) {
 	fighterXP, mageXP := [data.SkillSlots]int32{}, [data.SkillSlots]int32{}
 	fighterXP[1], mageXP[3] = 52000, 42000
@@ -94,6 +90,8 @@ func TestFirstGameMissionCardSpellcasterValueByActorKind(t *testing.T) {
 		{ID: 2, X: 3, Y: 1, TypeID: 4, HP: 40, MaxHP: 40, Mana: 90, MaxMana: 90, KnownSpells: 1<<3 | 1<<10, SkillXP: mageXP},
 		{ID: 3, X: 5, Y: 1, TypeID: 35, HP: 40, MaxHP: 40, XPValue: 1079},
 		{ID: 4, X: 1, Y: 3, TypeID: 36, HP: 40, MaxHP: 40, Mana: 60, MaxMana: 60, XPValue: 2300, KnownSpells: 1 << 9},
+		{ID: 5, X: 3, Y: 3, TypeID: 0x47, HP: 40, MaxHP: 40, Book: sim.Spellbook{State: sim.BookPresent}, KnownSpells: 1<<2 | 1<<13},
+		{ID: 6, X: 5, Y: 3, TypeID: 0x48, HP: 40, MaxHP: 40, Book: sim.Spellbook{State: sim.BookPresent}, XPValue: 100},
 	}
 	w, err := sim.NewWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil, ents)
 	if err != nil {
@@ -105,13 +103,23 @@ func TestFirstGameMissionCardSpellcasterValueByActorKind(t *testing.T) {
 		classes[e.TypeID] = worldFixtureArt(16, 16, 8, 16, 3, 3, 1)
 	}
 	mw := newMapWorld(w, nil, &terrain.UnitSet{Classes: classes}, worldFixtureViewer(t, m))
-	want := map[uint32]int32{1: 0, 2: 1<<3 | 1<<10, 3: 1079, 4: 2300}
+	want := map[uint32]int32{1: 0, 2: 1<<3 | 1<<10, 3: 0, 4: 1 << 9, 5: 1<<2 | 1<<13, 6: 0}
 	seen := 0
 	for _, d := range mw.entityDraws() {
 		if v, ok := want[d.ID]; ok {
 			seen++
 			if d.OriginalPanel.XPValue != v {
 				t.Errorf("entity %d: actor value %d, want %d", d.ID, d.OriginalPanel.XPValue, v)
+			}
+			if d.ID >= 3 {
+				card := ui.PanelSubject{Kind: ui.InspectionUnit, OriginalPanel: d.OriginalPanel, KnownSpells: d.KnownSpells,
+					Char: ui.UnitCharacter{Known: true, Band: ui.CharacterBandCreature}, DetailSet: true}
+				for _, grade := range []int{6, 7, 15} {
+					card.DetailLevel = grade
+					if got := spellcasterCaptionShown(card); got != (grade == 7 && v != 0) {
+						t.Errorf("creature %d grade %d: SPELLCASTER %v", d.ID, grade, got)
+					}
+				}
 			}
 		}
 	}

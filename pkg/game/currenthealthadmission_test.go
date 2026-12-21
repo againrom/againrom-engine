@@ -351,15 +351,18 @@ func TestCurrentHealthAdmissionStageAndPosition(t *testing.T) {
 }
 
 func TestCurrentHealthAdmissionDyingAndRetained(t *testing.T) {
-	for _, hp := range []int32{0, -1} {
-		f := currentHealthWideFront(t, hp, 65536, sim.DecayFallen)
+	for _, tc := range []struct {
+		hp, maxHP int32
+		stage     sim.DecayStage
+	}{{0, 65536, sim.DecayFallen}, {-1, 65536, sim.DecayFallen}, {0, 0, sim.DecayNone}} {
+		f := currentHealthWideFront(t, tc.hp, tc.maxHP, tc.stage)
 		for cycle := 0; cycle < 2; cycle++ {
 			raw, _ := saveCurrentProfile(t, f)
 			cold := generatedCurrentCold(t, raw)
-			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "dying wide maximum LOAD")
+			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "zero wire maximum LOAD")
 			sim.Step(f.live.world, nil)
 			sim.Step(cold.live.world, nil)
-			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "dying wide maximum next tick")
+			assertCurrentWorldEqual(t, f.live.world, cold.live.world, "zero wire maximum next tick")
 			f = cold
 		}
 	}

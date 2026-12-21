@@ -12,7 +12,7 @@ type OriginalDyingActor struct {
 // Late corpses, unbound ALM bodies and ordinary living imports do not acquire
 // this admission by health alone.
 func originalDyingEntity(e Entity) bool {
-	return e.SourceBinding.Class != 0 && e.SourceBinding.RuntimeID != 0 && e.InLife(LifeDecaying) && e.MaxHP > 0 && e.Decay == DecayFallen
+	return e.SourceBinding.Class != 0 && e.SourceBinding.RuntimeID != 0 && e.InLife(LifeDecaying) && e.hasHealth() && e.Decay == DecayFallen
 }
 
 // ImportOriginalDyingActors publishes the source tuple after a detached actor

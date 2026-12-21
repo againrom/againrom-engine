@@ -369,14 +369,14 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 			e.Decay, e.Dwell = sim.DecayNone, 0
 		}
 		if a.Dying() && e.InLife(sim.LifeDecaying) {
-			if a.DyingTimer < 0 || e.MaxHP <= 0 {
+			if a.DyingTimer < 0 || e.MaxHP < 0 {
 				return fmt.Errorf("original dying actor %d: unsupported timer %d or maximum HP %d", a.ArchiveIndex, a.DyingTimer, e.MaxHP)
 			}
 			e.Decay, e.Dwell = sim.DecayFallen, uint16(a.DyingTimer)
 		}
 		// Current continuation supplies the final lifecycle after the detached
 		// wire field/stock import. No death transition or gameplay runs here.
-		if a.CurrentEntity && !a.Dying() && e.InLife(sim.LifeDecaying) && !healthOnly[binding.ID] {
+		if a.CurrentEntity && !a.Dying() && !e.Alive() && !healthOnly[binding.ID] {
 			e.Decay, e.Dwell = sim.DecayFallen, 0
 		}
 		if healthOnly[binding.ID] {
@@ -491,9 +491,7 @@ func rebuildActorPeople(ms *Mission, table *mapload.Table, absent ...sim.EntityI
 	return nil
 }
 
-// currentHealthOnlyActors reports the actors whose saved current action values
-// carry the cheat kill's HP-only mark: their health word is stored and no fall
-// has run yet (DIV-2077).
+// currentHealthOnlyActors reads the pending fall marker (DIV-2077, DIV-037).
 func currentHealthOnlyActors(state *SnapshotSAVDocument) (map[sim.EntityID]bool, error) {
 	if state == nil {
 		return nil, nil
