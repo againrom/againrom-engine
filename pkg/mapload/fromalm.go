@@ -340,8 +340,12 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 		// The group, the owner and the authored map id come off the record and
 		// hold whether or not the placement resolved. UNIT-PLACE-034: the
 		// tail's words and bytes after the derivation, an authored current
-		// health signed and verbatim; difficulty scales only the maximum.
+		// health signed and verbatim, while the second game's creature
+		// placement health follows the Easy factor with the maximum (DIV-4698).
 		def := withTailWords(b.actorDefinition(t), u, Resolve(u, t).Arm, t.creatureDifficulty())
+		if u.HasCurrentHP && Resolve(u, t).Arm == ArmUnits {
+			def.HP = t.creatureDifficulty().AuthoredHealth(def.HP, def.MaxHP, diff)
+		}
 		if member, ok := roster[sim.EntityID(i)]; ok {
 			def.NativeTraining = sim.NativeTraining{Present: true, Levels: member.Hero.Skill}
 		}
