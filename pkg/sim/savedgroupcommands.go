@@ -380,6 +380,9 @@ func (w *World) savedMoveGroup(id EntityID) bool {
 	return g != nil && g.AI[0x20] == orderMove
 }
 
+// syncSavedDestination writes the entity's destination to its saved order and
+// clears the static-refusal latch word. The withdrawal tail restores that word
+// around this call, so a flee walk keeps the member's latch (AI-661, AI-1112).
 func (w *World) syncSavedDestination(i int) {
 	e := w.entities[i]
 	o := w.ensureSavedOrder(i)

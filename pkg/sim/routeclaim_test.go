@@ -182,6 +182,40 @@ func TestAWimpyFleeStoresTheWalkNotTheStateWord(t *testing.T) {
 	}
 }
 
+// A Move member latched by the static refusal whose health is at its Wimpy
+// bound with a living hostile near is sent a flee walk by the Group pass; the
+// flee stores pending kind 1 and the flee cell and keeps the latch (AI-1112,
+// AI-661).
+func TestAWimpyFleeKeepsTheLatchedMovesLatch(t *testing.T) {
+	t.Parallel()
+	h := engFighter(3, 3, 5, 4)
+	h.HP, h.MaxHP, h.ScanRange = 2000, 2000, 0
+	w := claimWalker(t, cell{20, 8}, nil, h)
+	for k := 0; k < scriptCycle && w.walkClaimOf(1) == (walkClaim{}); k++ {
+		Step(w, nil)
+	}
+	if w.walkClaimOf(1) == (walkClaim{}) {
+		t.Fatal("fixture: the member never held a route")
+	}
+	i := indexOfEntity(w.entities, 1)
+	w.entities[i].Wimpy = w.entities[i].HP
+	binary.LittleEndian.PutUint32(w.savedOrder(1).Raw[0x50:], 1)
+	pass := -1
+	for k := 0; k < 2*scriptCycle; k++ {
+		Step(w, nil)
+		if w.ScriptPassJustRan() {
+			pass = k
+			break
+		}
+	}
+	e, o := laEnt(t, w, 1), w.savedOrder(1)
+	if pass < 0 || binary.LittleEndian.Uint32(o.Raw[0x50:]) != 1 || o.Raw[8] != 1 ||
+		int32(o.Raw[10]) != e.TargetX || int32(o.Raw[11]) != e.TargetY || (e.TargetX == 20 && e.TargetY == 8) {
+		t.Fatalf("after the flee pass (step %d): latch %d, kind %d, order cell (%d,%d), walk (%d,%d); want the latch kept, kind 1 and the flee cell",
+			pass, binary.LittleEndian.Uint32(o.Raw[0x50:]), o.Raw[8], o.Raw[10], o.Raw[11], e.TargetX, e.TargetY)
+	}
+}
+
 // Each claim state, a found route's tail, a refusal's cell and a released
 // claim, survives the World's byte form and the Mover bytes a SAVE writes
 // and a LOAD adopts (ApplyMover, adoptMover): each twin hashes as the World
