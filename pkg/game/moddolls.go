@@ -28,7 +28,7 @@ func encodeDollSheet(b []byte) ([]byte, error) {
 	for i := range cells {
 		cells[i] = color.NRGBAModel.Convert(img.At(i%want.X, i/want.X)).(color.NRGBA)
 	}
-	palette, index := bodyPalette([][]color.NRGBA{cells})
+	palette, index, _, _ := bodyPalette([][]color.NRGBA{cells})
 	pixels := make([]int, len(cells))
 	for i, p := range cells {
 		pixels[i] = -1

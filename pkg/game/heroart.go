@@ -54,6 +54,9 @@ func LoadHeroBody(src terrain.EntrySource, set *terrain.UnitSet, dir string, bod
 		return base
 	}
 	drawn := composeHeroBody(rec, frames, boundary, corpse)
+	if rec.OwnCorpse {
+		drawn.Corpse = drawn
+	}
 
 	if set.Bodies == nil {
 		set.Bodies = make(map[string]*terrain.UnitClass)

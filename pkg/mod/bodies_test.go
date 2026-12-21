@@ -94,7 +94,7 @@ func TestParseBodiesRefusalsNameFileAndLine(t *testing.T) {
 		{"outside a table", "name = \"x\"\n", "data/bodies.toml:1: name is outside a [[body]] table"},
 		{"unknown key", goodBody + "colour = 1\n", `data/bodies.toml:13: unknown key "colour" in [[body]]`},
 		{"bad name", strings.Replace(goodBody, `"clubman2h"`, `"2h"`, 1), `data/bodies.toml:2: name "2h" is not a body name`},
-		{"not png", strings.Replace(goodBody, "clubman2h-heroes.png", "clubman2h-heroes.bmp", 1), `data/bodies.toml:3: heroes "bodies/clubman2h-heroes.bmp" is not a .png file`},
+		{"not png", strings.Replace(goodBody, "clubman2h-heroes.png", "clubman2h-heroes.bmp", 1), `data/bodies.toml:3: heroes "bodies/clubman2h-heroes.bmp" is not a .png or .256 file`},
 		{"outside the folder", strings.Replace(goodBody, "bodies/clubman2h-heroes_l.png", "../x.png", 1), `data/bodies.toml:4: heroes_l "../x.png" is not a clean path inside the mod folder`},
 		{"frame shape", strings.Replace(goodBody, "[96, 80]", "[96]", 1), "data/bodies.toml:5: frame must be an array of 2 integers"},
 		{"frame zero", strings.Replace(goodBody, "[96, 80]", "[0, 80]", 1), "data/bodies.toml:5: frame is 0x80"},
@@ -111,6 +111,10 @@ func TestParseBodiesRefusalsNameFileAndLine(t *testing.T) {
 		{"weapon-last", strings.Replace(goodBody, "weapon-last = true", "weapon-last = 1", 1), "data/bodies.toml:11: weapon-last must be true or false"},
 		{"selection outside", strings.Replace(goodBody, "[30, 10, 66, 75]", "[30, 10, 66, 90]", 1), "data/bodies.toml:12: selection [30 10 66 90] is not a box inside the 96x80 frame"},
 		{"missing attack", strings.Replace(goodBody, "attack     = { frames = 3, ticks = [2, 3, 4] }\n", "", 1), "data/bodies.toml:1: [[body]] has no attack"},
+		{"mixed sheets", strings.Replace(goodBody, "clubman2h-heroes.png", "clubman2h-heroes.256", 1), "data/bodies.toml:4: heroes and heroes_l must both be PNG pictures or both be .256 sheets"},
+		{"grid key on .256", strings.ReplaceAll(goodBody, "png", "256"), "data/bodies.toml:5: frame is only for a PNG body"},
+		{"class on png", goodBody + "class = { Width = 8 }\n", "data/bodies.toml:13: class is only for a .256 body"},
+		{"no class", "[[body]]\nname = \"m2\"\nheroes = \"a/h.256\"\nheroes_l = \"a/l.256\"\n", "data/bodies.toml:1: [[body]] has no class"},
 		{"twice", goodBody + goodBody, `data/bodies.toml:13: body "clubman2h" is already supplied at line 1`},
 	}
 	for _, c := range cases {

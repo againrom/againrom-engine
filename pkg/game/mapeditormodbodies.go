@@ -337,6 +337,9 @@ func (s *mapInspectionEdits) heldBytes(d *editorModDocument, rel string) []byte 
 // the game's words, or "" when it can. The answer is kept for the same sheet
 // and geometry.
 func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) string {
+	if b.Is256() {
+		return ""
+	}
 	look := s.inspector.bodiesLook()
 	for _, rel := range []string{b.Heroes, b.HeroesLight} {
 		raw := s.heldBytes(d, rel)
@@ -355,7 +358,7 @@ func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) 
 		problem := ""
 		img, err := decodeModPicture(raw, plainPictureRule)
 		if err == nil {
-			_, err = cutBodySheet(img, b)
+			_, _, err = cutBodySheet(img, b)
 		}
 		if err != nil {
 			problem = err.Error()

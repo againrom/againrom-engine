@@ -152,6 +152,11 @@ type UnitClass struct {
 	// silhouette. A class whose sibling sheet is absent or of another length
 	// holds none.
 	Boundary []*StaticFrame
+
+	// OwnCorpse marks a mod body that falls with its own dying frames: its
+	// corpse is itself, also on a copy composed from it. A registry class
+	// whose Dying names itself does not set it.
+	OwnCorpse bool
 }
 
 // BoundaryOf is the spritesb frame paired with f, a frame of Frames or of any

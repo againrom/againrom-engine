@@ -38,21 +38,24 @@ func bodySourceRows(bodies []BodySheet) ([]sourceRow, error) {
 			return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: name: %w", b.Name, err), err, b.Name, "name")
 		}
 		pairs := []missionPair{{"name", name}}
-		switch {
-		case b.Off:
+		if b.Off {
 			pairs = append(pairs, missionPair{OffField, "true"})
-		default:
-			heroes, err := writeString(b.Heroes)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes: %w", b.Name, err), err, b.Name, "heroes")
-			}
-			heroesLight, err := writeString(b.HeroesLight)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes_l: %w", b.Name, err), err, b.Name, "heroes_l")
-			}
+			rows[i], lines[i] = sourceRow{table: "body", pairs: pairs}, b.Line
+			continue
+		}
+		heroes, err := writeString(b.Heroes)
+		if err != nil {
+			return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes: %w", b.Name, err), err, b.Name, "heroes")
+		}
+		heroesLight, err := writeString(b.HeroesLight)
+		if err != nil {
+			return nil, refuseIn("editor.mod.wrap.body", fmt.Errorf("body %q: heroes_l: %w", b.Name, err), err, b.Name, "heroes_l")
+		}
+		pairs = append(pairs, missionPair{"heroes", heroes}, missionPair{"heroes_l", heroesLight})
+		if b.Is256() {
+			pairs = append(pairs, missionPair{"class", classValue(b.Class)})
+		} else {
 			pairs = append(pairs,
-				missionPair{"heroes", heroes},
-				missionPair{"heroes_l", heroesLight},
 				missionPair{"frame", fmt.Sprintf("[%d, %d]", b.Width, b.Height)},
 				missionPair{"origin", fmt.Sprintf("[%d, %d]", b.OriginX, b.OriginY)},
 				missionPair{"directions", strconv.Itoa(b.Directions)},
@@ -61,12 +64,12 @@ func bodySourceRows(bodies []BodySheet) ([]sourceRow, error) {
 			if b.Idle.Frames > 0 || b.Idle.Line != 0 {
 				pairs = append(pairs, missionPair{"idle", bodyActionValue(b.Idle)})
 			}
-			if b.WeaponLast {
-				pairs = append(pairs, missionPair{"weapon-last", "true"})
-			}
-			if s := b.Selection; b.HasSelection {
-				pairs = append(pairs, missionPair{"selection", fmt.Sprintf("[%d, %d, %d, %d]", s[0], s[1], s[2], s[3])})
-			}
+		}
+		if b.WeaponLast {
+			pairs = append(pairs, missionPair{"weapon-last", "true"})
+		}
+		if s := b.Selection; b.HasSelection {
+			pairs = append(pairs, missionPair{"selection", fmt.Sprintf("[%d, %d, %d, %d]", s[0], s[1], s[2], s[3])})
 		}
 		rows[i], lines[i] = sourceRow{table: "body", pairs: pairs}, b.Line
 	}

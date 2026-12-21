@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"path"
 	"sort"
 	"strings"
 
@@ -25,7 +26,7 @@ import (
 // drawn with it never reads the archive for it. The class key stays the
 // shipped body's (data.HeroAppearance): the mods change pictures only.
 func (f *FrontEnd) SetModBodies(bodies mod.BodyData) error {
-	_, err := f.setModBodies(bodies)
+	_, _, err := f.setModBodies(bodies)
 	return err
 }
 
@@ -36,21 +37,21 @@ var errModFrontEnd = mod.Refuse("editor.mod.err.bodyinstall", errors.New("the fr
 
 // setModBodies is SetModBodies answering the fields a later mod set over an
 // earlier one.
-func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, error) {
+func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, mod.Warnings, error) {
 	if bodies.Empty() {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if f.Table == nil || f.Table.Weapons == nil || f.Archives == nil || f.Archives.Containers == nil || f.Units == nil {
-		return nil, errModFrontEnd
+		return nil, nil, errModFrontEnd
 	}
 	src := f.Archives.Containers
-	list, built, overrides, err := layerModBodies(src, f.Units, f.Table.Weapons, f.Bodies, bodies)
+	list, built, overrides, warnings, err := layerModBodies(src, f.Units, f.Table.Weapons, f.Bodies, bodies)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := f.setBodyList(list); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	units := cloneCandidateUnits(f.Units)
@@ -61,7 +62,7 @@ func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, error) {
 		units.Bodies[key] = class
 	}
 	f.Units = units
-	return overrides, nil
+	return overrides, warnings, nil
 }
 
 // setBodyList makes list, carrying the mods' choices, the body list of this
@@ -81,7 +82,7 @@ func (f *FrontEnd) setBodyList(list data.BodyList) error {
 // body directories, keyed as the unit bundle keys bodies.
 func resolveModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collection, list data.BodyList,
 	bodies mod.BodyData) (data.BodyList, map[string]*terrain.UnitClass, error) {
-	list, built, _, err := layerModBodies(src, units, weapons, list, bodies)
+	list, built, _, _, err := layerModBodies(src, units, weapons, list, bodies)
 	return list, built, err
 }
 
@@ -89,29 +90,32 @@ func resolveModBodies(src entrySource, units *terrain.UnitSet, weapons data.Coll
 const weaponBodyKind = "weapon row"
 
 // layerModBodies is resolveModBodies answering, too, the fields a later mod
-// set over an earlier one. The body sheets merge through
-// mod.MergeBodySheets; the weapon bodies merge through mod.Merge over layer
-// 0, the shipped body list, keyed by weapon row.
+// set over an earlier one and the warnings of the sheets it built. The body
+// sheets merge through mod.MergeBodySheets; the weapon bodies merge through
+// mod.Merge over layer 0, the shipped body list, keyed by weapon row.
 func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collection, list data.BodyList,
-	bodies mod.BodyData) (data.BodyList, map[string]*terrain.UnitClass, []mod.Override, error) {
+	bodies mod.BodyData) (data.BodyList, map[string]*terrain.UnitClass, []mod.Override, mod.Warnings, error) {
 	if list.Len() == 0 {
-		return list, nil, nil, errors.New("the install has no body list for the mods' bodies")
+		return list, nil, nil, nil, errors.New("the install has no body list for the mods' bodies")
 	}
 	sheets, overrides, err := mod.MergeBodySheets(bodies)
 	if err != nil {
-		return list, nil, nil, err
+		return list, nil, nil, nil, err
 	}
 	built := map[string]*terrain.UnitClass{}
+	var warnings mod.Warnings
+	warned := map[string]bool{}
 	for _, b := range sheets {
 		name := data.HeroBody(b.Name)
 		if shippedBody(src, name) {
-			return list, nil, nil, itemFileError(b.Mod, b.File, b.NameLine, "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
+			return list, nil, nil, nil, itemFileError(b.Mod, b.File, b.NameLine, "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
 		}
 		for _, dir := range []string{data.HeroDirHeroes, data.HeroDirHeroesLight} {
-			class, err := modBodyClass(src, units, b, dir)
+			class, w, err := modBodyClass(src, units, b, dir, warned)
 			if err != nil {
-				return list, nil, nil, err
+				return list, nil, nil, nil, err
 			}
+			warnings = append(warnings, w...)
 			built[data.HeroBodyKey(dir, name)] = class
 		}
 		list = list.WithModBody(name, data.ModBody{WeaponLast: b.WeaponLast})
@@ -136,20 +140,20 @@ func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collec
 	for _, w := range bodies.Weapons {
 		row, err := modWeaponRow(weapons, w)
 		if err != nil {
-			return list, nil, nil, err
+			return list, nil, nil, nil, err
 		}
 		if first, dup := chosen[row]; dup && first.Mod == w.Mod {
-			return list, nil, nil, itemFileError(w.Mod, w.File, w.Line, "weapon row %d already has a body from mod %q (%s:%d)", row, first.Mod, first.File, first.Line)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.Line, "weapon row %d already has a body from mod %q (%s:%d)", row, first.Mod, first.File, first.Line)
 		}
 		if list.RowEntry(row) == "" {
-			return list, nil, nil, itemFileError(w.Mod, w.File, w.Line, "weapon row %d has no body in the install's body list; a mapping changes the body of a weapon the game draws", row)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.Line, "weapon row %d has no body in the install's body list; a mapping changes the body of a weapon the game draws", row)
 		}
 		body := data.HeroBody(w.Body)
 		if strings.HasSuffix(w.Body, string(data.HeroShieldSuffix)) {
-			return list, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q ends in the shield suffix; the shield slot chooses the shield form", w.Body)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q ends in the shield suffix; the shield slot chooses the shield form", w.Body)
 		}
 		if _, modded := list.ModBodyOf(body); !modded && !shippedBodyInBoth(src, body) {
-			return list, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q is not a body the install ships under both %s and %s, nor one a loaded mod supplies", w.Body, data.HeroDirHeroes, data.HeroDirHeroesLight)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q is not a body the install ships under both %s and %s, nor one a loaded mod supplies", w.Body, data.HeroDirHeroes, data.HeroDirHeroesLight)
 		}
 		chosen[row] = w
 		patches = append(patches, mod.Patch[int, weaponBody]{Source: mod.Source{Mod: w.Mod, File: w.File, Line: w.Line}, Key: row,
@@ -158,7 +162,7 @@ func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collec
 	if len(patches) > 0 {
 		l, err := mod.Merge(weaponBodyKind, layer0, func(r weaponBody) int { return r.row }, patches, bodies.Order, nil)
 		if err != nil {
-			return list, nil, nil, err
+			return list, nil, nil, nil, err
 		}
 		overrides = append(overrides, l.Overrides...)
 		for _, r := range l.Records {
@@ -172,7 +176,7 @@ func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collec
 			list = list.WithWeaponBody(r.row, body)
 		}
 	}
-	return list, built, overrides, nil
+	return list, built, overrides, warnings, nil
 }
 
 // shippedBody reports whether name is a body the original's name chain knows
@@ -244,48 +248,136 @@ func modWeaponRow(weapons data.Collection, w mod.WeaponBody) (int, error) {
 	return row, nil
 }
 
-// modBodyClass builds one supplied body under one directory: its sheet cut
-// into frames in the order the shipped block arithmetic reads them
-// (data.UnitClass.Anim), on the geometry the mod states, through the same
-// composition a shipped body takes (composeHeroBody). Everything the mod does
-// not state comes from the class a body name the chain does not know is drawn
-// as (data.HeroUnmatchedClass); a fallen hero takes the shipped dying body of
-// the same directory.
-func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir string) (*terrain.UnitClass, error) {
-	path, line := b.Heroes, b.HeroesLine
+// modBodyBase is the sheet path, without its extension, a body under dir is
+// served at inside the graphics container.
+func modBodyBase(b mod.BodySheet, dir string) string {
+	return path.Join("mod", b.Mod, "bodies", b.Name, dir, "sprites")
+}
+
+// modBodyClass builds one supplied body under one directory on the class a
+// body name the chain does not know is drawn as (data.HeroUnmatchedClass),
+// through the composition a shipped body takes (composeHeroBody). A PNG sheet
+// is cut into frames in the order the block arithmetic reads them, on the
+// geometry the mod states, drawn in its own colours, and answers the warnings
+// its colours lose. A .256 sheet and its outline decode as a shipped sheet,
+// on the units.reg keys the mod states over that class, with owner shading.
+// A body whose keys give dying phases is its own corpse; any other takes the
+// shipped dying body of the same directory.
+//
+// warned holds the PNG files already warned about, so a file shared by both
+// directories or by two bodies is named once.
+func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir string, warned map[string]bool) (*terrain.UnitClass, mod.Warnings, error) {
+	sheetPath, line := b.Heroes, b.HeroesLine
 	if dir == data.HeroDirHeroesLight {
-		path, line = b.HeroesLight, b.HeroesLightLine
+		sheetPath, line = b.HeroesLight, b.HeroesLightLine
 	}
 	bad := func(format string, args ...any) error {
-		return itemFileError(b.Mod, b.File, line, "%s %q: %s", dir, path, fmt.Sprintf(format, args...))
+		return itemFileError(b.Mod, b.File, line, "%s %q: %s", dir, sheetPath, fmt.Sprintf(format, args...))
 	}
 	base := units.Classes[data.HeroUnmatchedClass]
 	if base == nil {
-		return nil, bad("the install's unit registry has no class %d to take the body's other fields from", data.HeroUnmatchedClass)
+		return nil, nil, bad("the install's unit registry has no class %d to take the body's other fields from", data.HeroUnmatchedClass)
 	}
-	raw, _, err := mod.BodySheetPicture.ReadIn(b.Dir, path)
+	raw, _, err := mod.BodySheetPicture.ReadIn(b.Dir, sheetPath)
 	if err != nil {
-		return nil, mod.WithWords(bad("%v", err), err)
-	}
-	img, err := decodeModPicture(raw, plainPictureRule)
-	if err != nil {
-		return nil, bad("%v", err)
-	}
-	frames, err := cutBodySheet(img, b)
-	if err != nil {
-		return nil, bad("%v", err)
+		return nil, nil, mod.WithWords(bad("%v", err), err)
 	}
 	rec := *base
-	rec.Width, rec.Height = b.Width, b.Height
-	rec.CenterX, rec.CenterY = b.OriginX, b.OriginY
-	rec.Anim = unitAnim(modBodyAnim(b))
-	rec.OwnerShaded = false
-	if b.HasSelection {
-		s := b.Selection
-		rec.Selection = image.Rect(s[0], s[1], s[2], s[3])
+	var frames, boundary []*terrain.StaticFrame
+	var warnings mod.Warnings
+	ownDying := false
+	if b.Is256() {
+		outline, err := mod.ReadBeside(b.Dir, sheetPath, mod.CreatureOverlay, nil)
+		if err != nil {
+			return nil, nil, mod.WithWords(bad("%v", err), err)
+		}
+		sheet, overlay := data.UnitSheetPaths(modBodyBase(b, dir))
+		mem := memorySource{graphicsPrefix + sheet: raw}
+		if outline != nil {
+			mem[graphicsPrefix+overlay] = outline
+		}
+		own := sheetCache{src: mem, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
+		if frames = own.frames(sheet); len(frames) == 0 {
+			if err := sheetCheck(raw); err != nil {
+				return nil, nil, bad("%v", err)
+			}
+			return nil, nil, bad("the sheet holds no frame")
+		}
+		boundary = own.boundaryFrames(frames, sheet, overlay)
+		s := base.Selection
+		reg := data.UnitClass{Z: int32(base.Z), TileSize: int32(base.TileSize), Projectile: int32(base.Projectile),
+			ShootDelay: int32(base.ShootDelay), SelectionX1: int32(s.Min.X), SelectionY1: int32(s.Min.Y),
+			SelectionX2: int32(s.Max.X), SelectionY2: int32(s.Max.Y)}
+		for _, v := range base.ShootOffset {
+			reg.ShootOffset = append(reg.ShootOffset, int32(v))
+		}
+		fail := func(_, format string, args ...any) error {
+			return mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}.Errorf(format, args...)
+		}
+		if err := applyClassKeys(&reg, b.Class, "body", b.Name, fail); err != nil {
+			return nil, nil, err
+		}
+		for _, k := range []struct {
+			name string
+			v    int32
+		}{{"Width", reg.Width}, {"Height", reg.Height}, {"MovePhases", reg.MovePhases}, {"AttackPhases", reg.AttackPhases}} {
+			if k.v <= 0 {
+				return nil, nil, mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}.Errorf(
+					"body %q: class sets no %s above 0", b.Name, k.name)
+			}
+		}
+		anim := reg.Anim()
+		if len(frames) < anim.Total {
+			return nil, nil, bad("the sheet holds %d frames and the class keys address %d", len(frames), anim.Total)
+		}
+		rec.Width, rec.Height = int(reg.Width), int(reg.Height)
+		rec.CenterX, rec.CenterY = int(reg.CenterX), int(reg.CenterY)
+		rec.Selection = image.Rect(int(reg.SelectionX1), int(reg.SelectionY1), int(reg.SelectionX2), int(reg.SelectionY2))
+		rec.Anim = unitAnim(anim)
+		rec.OwnerShaded = true
+		rec.Z, rec.TileSize = int(reg.Z), int(reg.TileSize)
+		rec.Projectile, rec.ShootDelay = int(reg.Projectile), int(reg.ShootDelay)
+		rec.ShootOffset = shootOffsets(reg.ShootOffset)
+		ownDying = reg.DyingPhases > 0
+	} else {
+		img, err := decodeModPicture(raw, plainPictureRule)
+		if err != nil {
+			return nil, nil, bad("%v", err)
+		}
+		var facts bodySheetFacts
+		if frames, facts, err = cutBodySheet(img, b); err != nil {
+			return nil, nil, bad("%v", err)
+		}
+		rec.Width, rec.Height = b.Width, b.Height
+		rec.CenterX, rec.CenterY = b.OriginX, b.OriginY
+		rec.Anim = unitAnim(modBodyAnim(b))
+		rec.OwnerShaded = false
+		if b.HasSelection {
+			s := b.Selection
+			rec.Selection = image.Rect(s[0], s[1], s[2], s[3])
+		}
+		at := mod.Source{Mod: b.Mod, File: b.File, Line: line}
+		file := b.Mod + "\x00" + b.Dir + "\x00" + sheetPath
+		if warned[file] {
+			facts = bodySheetFacts{}
+		}
+		warned[file] = true
+		if facts.SemiAlpha > 0 {
+			warnings = append(warnings, at.Errorf("%s %q: the sheet holds %d pixels with alpha 1 to 254, drawn opaque",
+				dir, sheetPath, facts.SemiAlpha))
+		}
+		if facts.Colours > 256 {
+			warnings = append(warnings, at.Errorf("%s %q: the sheet holds %d colours, more than 256; the low %d bits of each channel are dropped",
+				dir, sheetPath, facts.Colours, facts.Dropped))
+		}
+	}
+	if ownDying {
+		drawn := composeHeroBody(&rec, frames, boundary, nil)
+		drawn.Corpse, drawn.OwnCorpse = drawn, true
+		return drawn, warnings, nil
 	}
 	sheets := sheetCache{src: src, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
-	return composeHeroBody(&rec, frames, nil, heroDyingBody(&sheets, units, dir, false)), nil
+	return composeHeroBody(&rec, frames, boundary, heroDyingBody(&sheets, units, dir, false)), warnings, nil
 }
 
 // modBodyAnim is a supplied body's descriptor, derived by the same arithmetic
@@ -313,11 +405,21 @@ func modBodyAnim(b mod.BodySheet) data.UnitAnim {
 	return c.Anim()
 }
 
+// bodySheetFacts are what a PNG body's sheet loses in its drawn colours:
+// pixels partly transparent that are drawn opaque, and colours dropped to
+// fit 256.
+type bodySheetFacts struct {
+	SemiAlpha int
+	Colours   int
+	Dropped   uint8
+}
+
 // cutBodySheet cuts img into the body's frames in sheet order: the standing
 // row, then for move, attack and idle one row per direction. Every frame the
 // descriptor addresses must lie inside the picture and hold a visible pixel;
-// the refusal names the first that does not.
-func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, error) {
+// the refusal names the first that does not. It answers the facts of the
+// sheet's colours beside the frames.
+func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, bodySheetFacts, error) {
 	type cell struct {
 		what     string
 		col, row int
@@ -343,10 +445,11 @@ func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, err
 	}
 	bounds := img.Bounds()
 	rgba := make([][]color.NRGBA, len(cells))
+	var facts bodySheetFacts
 	for i, c := range cells {
 		r := image.Rect(c.col*b.Width, c.row*b.Height, (c.col+1)*b.Width, (c.row+1)*b.Height).Add(bounds.Min)
 		if !r.In(bounds) {
-			return nil, fmt.Errorf("the %dx%d picture does not cover %s (the cell at column %d, row %d of %dx%d frames)",
+			return nil, facts, fmt.Errorf("the %dx%d picture does not cover %s (the cell at column %d, row %d of %dx%d frames)",
 				bounds.Dx(), bounds.Dy(), c.what, c.col, c.row, b.Width, b.Height)
 		}
 		px := make([]color.NRGBA, 0, b.Width*b.Height)
@@ -355,15 +458,19 @@ func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, err
 			for x := r.Min.X; x < r.Max.X; x++ {
 				p := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
 				visible = visible || p.A != 0
+				if p.A != 0 && p.A != 0xff {
+					facts.SemiAlpha++
+				}
 				px = append(px, p)
 			}
 		}
 		if !visible {
-			return nil, fmt.Errorf("%s (the cell at column %d, row %d) holds no visible pixel", c.what, c.col, c.row)
+			return nil, facts, fmt.Errorf("%s (the cell at column %d, row %d) holds no visible pixel", c.what, c.col, c.row)
 		}
 		rgba[i] = px
 	}
-	palette, index := bodyPalette(rgba)
+	palette, index, colours, dropped := bodyPalette(rgba)
+	facts.Colours, facts.Dropped = colours, dropped
 	out := make([]*terrain.StaticFrame, len(cells))
 	for i, px := range rgba {
 		f := &terrain.StaticFrame{Width: b.Width, Height: b.Height, Palette: palette,
@@ -375,16 +482,19 @@ func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, err
 		}
 		out[i] = f
 	}
-	return out, nil
+	return out, facts, nil
 }
 
 // bodyPalette is one palette for every frame of a sheet: each colour a visible
 // pixel holds, with the low bits of each channel dropped until 256 entries
 // hold them all, in ascending colour order. A pixel with no alpha is not
-// drawn; every other pixel is drawn opaque.
-func bodyPalette(frames [][]color.NRGBA) ([256]color.RGBA, func(color.NRGBA) uint8) {
+// drawn; every other pixel is drawn opaque. It answers also the exact colour
+// count and the low bits dropped.
+func bodyPalette(frames [][]color.NRGBA) ([256]color.RGBA, func(color.NRGBA) uint8, int, uint8) {
 	var keys [][3]uint8
 	var mask uint8
+	colours := 0
+	dropped := uint8(0)
 	for drop := 0; drop <= 8; drop++ {
 		mask = uint8(0xff) << drop
 		seen := map[[3]uint8]bool{}
@@ -398,7 +508,11 @@ func bodyPalette(frames [][]color.NRGBA) ([256]color.RGBA, func(color.NRGBA) uin
 				}
 			}
 		}
+		if drop == 0 {
+			colours = len(keys)
+		}
 		if len(keys) <= 256 {
+			dropped = uint8(drop)
 			break
 		}
 	}
@@ -418,5 +532,5 @@ func bodyPalette(frames [][]color.NRGBA) ([256]color.RGBA, func(color.NRGBA) uin
 		palette[i] = color.RGBA{R: k[0], G: k[1], B: k[2], A: 0xff}
 		at[k] = uint8(i)
 	}
-	return palette, func(p color.NRGBA) uint8 { return at[[3]uint8{p.R & mask, p.G & mask, p.B & mask}] }
+	return palette, func(p color.NRGBA) uint8 { return at[[3]uint8{p.R & mask, p.G & mask, p.B & mask}] }, colours, dropped
 }

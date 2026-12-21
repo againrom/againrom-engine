@@ -167,26 +167,7 @@ func ParseCreatures(id, file string, data []byte) (CreatureData, error) {
 				}
 				c.Stats = list
 			case "class":
-				if p.val.kind != tomlInline {
-					err = bad(p.line, "str.int", "class must be an inline table of units.reg keys")
-					break
-				}
-				for _, kv := range p.val.tbl {
-					k := CreatureClassKey{Name: kv.key}
-					switch {
-					case kv.val.kind == tomlInt && kv.val.num >= -1<<31 && kv.val.num <= 1<<31-1:
-						k.Int = int32(kv.val.num)
-					case kv.val.kind == tomlArray:
-						list, ok := ints(kv.val)
-						if !ok {
-							err = bad(p.line, "str.int", "class key %s must be an integer or an array of integers", kv.key)
-						}
-						k.Ints, k.Array = list, true
-					default:
-						err = bad(p.line, "str.int", "class key %s must be an integer or an array of integers", kv.key)
-					}
-					c.Class = append(c.Class, k)
-				}
+				c.Class, err = parseClassKeys(file, p)
 			case OffField:
 				if p.val.kind != tomlBool {
 					err = bad(p.line, "str.off", "off must be true or false, not %s", p.val.kind)
@@ -210,6 +191,48 @@ func ParseCreatures(id, file string, data []byte) (CreatureData, error) {
 		}
 		seen[c.Key] = true
 		out.Creatures = append(out.Creatures, c)
+	}
+	return out, nil
+}
+
+// parseClassKeys reads a class inline table: the units.reg keys a creature
+// or body row states, each an integer or an array of integers.
+func parseClassKeys(file string, p tomlPair) ([]CreatureClassKey, error) {
+	bad := func(format string, args ...any) error {
+		return badAt(file, p.line, "str.int", format, args...)
+	}
+	if p.val.kind != tomlInline {
+		return nil, bad("class must be an inline table of units.reg keys")
+	}
+	ints := func(v tomlValue) ([]int32, bool) {
+		if v.kind != tomlArray {
+			return nil, false
+		}
+		out := make([]int32, 0, len(v.list))
+		for _, e := range v.list {
+			if e.kind != tomlInt || e.num < -1<<31 || e.num > 1<<31-1 {
+				return nil, false
+			}
+			out = append(out, int32(e.num))
+		}
+		return out, true
+	}
+	var out []CreatureClassKey
+	for _, kv := range p.val.tbl {
+		k := CreatureClassKey{Name: kv.key}
+		switch {
+		case kv.val.kind == tomlInt && kv.val.num >= -1<<31 && kv.val.num <= 1<<31-1:
+			k.Int = int32(kv.val.num)
+		case kv.val.kind == tomlArray:
+			list, ok := ints(kv.val)
+			if !ok {
+				return nil, bad("class key %s must be an integer or an array of integers", kv.key)
+			}
+			k.Ints, k.Array = list, true
+		default:
+			return nil, bad("class key %s must be an integer or an array of integers", kv.key)
+		}
+		out = append(out, k)
 	}
 	return out, nil
 }
@@ -326,6 +349,19 @@ func intsValue(list []int32) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
+// classValue is a units.reg class inline table as the file writes it.
+func classValue(class []CreatureClassKey) string {
+	parts := make([]string, len(class))
+	for k, kv := range class {
+		v := strconv.FormatInt(int64(kv.Int), 10)
+		if kv.Array {
+			v = intsValue(kv.Ints)
+		}
+		parts[k] = kv.Name + " = " + v
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
 func creatureSourceRows(list []Creature) ([]sourceRow, error) {
 	rows := make([]sourceRow, len(list))
 	for i, c := range list {
@@ -363,15 +399,7 @@ func creatureSourceRows(list []Creature) ([]sourceRow, error) {
 			pairs = append(pairs, missionPair{"face", strconv.Itoa(c.Face)})
 		}
 		if sets("class") {
-			parts := make([]string, len(c.Class))
-			for k, kv := range c.Class {
-				v := strconv.FormatInt(int64(kv.Int), 10)
-				if kv.Array {
-					v = intsValue(kv.Ints)
-				}
-				parts[k] = kv.Name + " = " + v
-			}
-			pairs = append(pairs, missionPair{"class", "{ " + strings.Join(parts, ", ") + " }"})
+			pairs = append(pairs, missionPair{"class", classValue(c.Class)})
 		}
 		if sets("stats") {
 			pairs = append(pairs, missionPair{"stats", intsValue(c.Stats)})
@@ -382,6 +410,26 @@ func creatureSourceRows(list []Creature) ([]sourceRow, error) {
 		rows[i] = sourceRow{table: "creature", identity: c.Key, pairs: pairs}
 	}
 	return rows, nil
+}
+
+// ReadBeside reads the file name beside sheet in the mod at dir, or nil
+// when neither the draft nor the mod holds it.
+func ReadBeside(dir, sheet, name string, pending func(rel string) ([]byte, bool)) ([]byte, error) {
+	p := path.Join(path.Dir(sheet), name)
+	if pending != nil {
+		if b, ok := pending(p); ok {
+			return b, nil
+		}
+	}
+	t, err := OpenTree(dir)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := t.Stat(p); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	b, _, err := t.ReadInside(p)
+	return b, err
 }
 
 // ReadCreatures parses a creatures file of the mod at dir and reads each file
@@ -402,21 +450,7 @@ func ReadCreatures(id, dir, rel string, src []byte, pending func(rel string) ([]
 		// beside is a file next to the sheet, nil when neither the draft
 		// nor the mod holds it.
 		beside := func(name string) ([]byte, error) {
-			p := path.Join(path.Dir(c.Sheet), name)
-			if pending != nil {
-				if b, ok := pending(p); ok {
-					return b, nil
-				}
-			}
-			t, err := OpenTree(dir)
-			if err != nil {
-				return nil, err
-			}
-			if _, err := t.Stat(p); errors.Is(err, fs.ErrNotExist) {
-				return nil, nil
-			}
-			b, _, err := t.ReadInside(p)
-			return b, err
+			return ReadBeside(dir, c.Sheet, name, pending)
 		}
 		if c.Sheet != "" {
 			if c.SheetBytes, err = read(CreatureSheet, "sheet", c.Sheet); err != nil {

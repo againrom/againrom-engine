@@ -82,7 +82,7 @@ func TestWeaponBodyLayersFollowLoadAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := mod.BodyData{Weapons: append(first, second...), Order: mod.Precedence{"b": {"a"}}}
-	got, _, overrides, err := layerModBodies(src, units, weapons, list, d)
+	got, _, overrides, _, err := layerModBodies(src, units, weapons, list, d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestWeaponBodyLayersFollowLoadAfter(t *testing.T) {
 		t.Fatalf("overrides %v", overrides)
 	}
 	d.Order = nil
-	_, _, _, err = layerModBodies(src, units, weapons, list, d)
+	_, _, _, _, err = layerModBodies(src, units, weapons, list, d)
 	if err == nil || err.Error() != `mod "b": data/wpnbodies.toml:1: weapon row 2 body is set by mod "a" and by mod "b", and neither loads after the other: add load-after to one of them` {
 		t.Fatalf("unordered: %v", err)
 	}

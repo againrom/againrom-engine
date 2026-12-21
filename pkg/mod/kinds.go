@@ -276,8 +276,8 @@ var dataKinds = []DataKind{
 		},
 	},
 	{
-		Format: "TOML subset; PNG sheets", Language: "shared", Found: "held file; row heroes and heroes_l", State: true,
-		Paths: []string{"assets/bodies/**/*.png"}, references: []Reference{BodySheetPicture},
+		Format: "TOML subset; PNG or 256-colour unit sheets", Language: "shared", Found: "held file; row heroes and heroes_l", State: true,
+		Paths: []string{"assets/bodies/**/*.png", "assets/bodies/**/*.256"}, references: []Reference{BodySheetPicture},
 		Name: "body sheets", Files: []string{BodiesFile}, Key: "`name`",
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a shipped body is a registry class and its sheets, not a body sheet; a sheet may not take a shipped name",

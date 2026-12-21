@@ -26,7 +26,7 @@ mission number. Only the manifest is required.
 | screens | `data/screens.toml` | TOML subset | held file | shared |
 | companions | `data/companions.toml` | TOML subset | held file | shared |
 | spells | `data/spells.toml`, `assets/spells/*.png`, `assets/spells/*.16a`, `assets/spells/*.256` | TOML subset; PNG icons, projectile sheets | held file; row icon, cast and burst | shared |
-| body sheets | `data/bodies.toml`, `assets/bodies/**/*.png` | TOML subset; PNG sheets | held file; row heroes and heroes_l | shared |
+| body sheets | `data/bodies.toml`, `assets/bodies/**/*.png`, `assets/bodies/**/*.256` | TOML subset; PNG or 256-colour unit sheets | held file; row heroes and heroes_l | shared |
 | weapon bodies | `data/wpnbodies.toml`, `data/weapon-bodies.toml` | TOML subset | held file | shared |
 | terrain | `data/terrain.toml` | TOML subset; 8-bit BMP strips | held file; strip group via install path | shared |
 | globals | `data/globals.toml` | TOML subset | held file | shared; a note per language |
@@ -1369,19 +1369,20 @@ body   = "clubman"
 ## Body sheets
 
 `data/bodies.toml` holds `[[body]]` tables. Each supplies a body under both
-directories, one PNG per directory.
+directories, one PNG or one `.256` sheet per directory.
 
 | key | value |
 |---|---|
 | `name` | the body's name, 1 to 32 of `a-z`, `0-9` and `_`, starting with a letter; a name the install ships is refused |
-| `heroes`, `heroes_l` | the PNG paths inside the mod folder, for the plain and the light armour directory |
-| `frame` | `[width, height]` of one frame, each 1 to 512 pixels |
-| `origin` | `[x, y]` of the pixel that stands on the ground point, inside the frame (`x` below its width, `y` below its height) |
-| `directions` | `8`, or `5` with directions 5 to 7 drawn mirrored |
-| `move`, `attack` | `{ frames = n, ticks = t }`: 1 to 64 frames; `ticks` is one count for every frame or an array of one count per frame, each 1 to 255 |
-| `idle` | optional, as `move`, with 0 to 64 frames |
+| `heroes`, `heroes_l` | the PNG or `.256` sheet paths inside the mod folder, for the plain and the light armour directory; both must end in `.png` or both in `.256` |
+| `frame` | PNG only: `[width, height]` of one frame, each 1 to 512 pixels |
+| `origin` | PNG only: `[x, y]` of the pixel that stands on the ground point, inside the frame (`x` below its width, `y` below its height) |
+| `directions` | PNG only: `8`, or `5` with directions 5 to 7 drawn mirrored |
+| `move`, `attack` | PNG only: `{ frames = n, ticks = t }`: 1 to 64 frames; `ticks` is one count for every frame or an array of one count per frame, each 1 to 255 |
+| `idle` | PNG only, optional, as `move`, with 0 to 64 frames |
+| `class` | `.256` only, required: an inline table of units.reg keys, as `data/creatures.toml` `class`, with `Width`, `Height`, `MovePhases` and `AttackPhases` above 0; the engine's keys (ID, File, DescText, Sound, InfoPicture, Parent, Palette, Dying, InMapEditor, Index) are refused, as are `frame`, `origin`, `directions`, `move`, `attack`, `idle` and `selection` |
 | `weapon-last` | optional, `true` to paint the weapon layer after the shield layer on the doll |
-| `selection` | optional `[x1, y1, x2, y2]`, the selection box inside the frame |
+| `selection` | PNG only, optional `[x1, y1, x2, y2]`, the selection box inside the frame |
 | `off` | `true` switches off a sheet an earlier mod supplies and stands alone with `name` |
 
 The PNG is a grid of `frame`-sized cells. Row 0 holds the standing frames, one
@@ -1389,15 +1390,23 @@ per facing: 16, or 9 at 5 directions. Then, for `move`, `attack` and `idle` in
 that order, one row per direction holds that action's frames from column 0.
 A pixel with alpha 0 is background; every other pixel is opaque, and a sheet
 is reduced to at most 256 colours. A cell outside the picture, or a cell with
-no visible pixel, is refused, naming the action, direction and cell.
+no visible pixel, is refused, naming the action, direction and cell. A `.256`
+body is one sheet per directory with its own palette, and an outline sheet
+`spritesb.256` is read beside each sheet when present; it draws as a shipped
+body with owner shading and the outline, its geometry, selection and animation
+coming from `class`, and is its own dying body when `DyingPhases` is above 0,
+else a fallen hero takes the shipped dying body of the directory. A sheet with
+fewer frames than the class keys address, one the decoder refuses, or one that
+holds no frame, is refused. `againrom -check` warns once per PNG file holding
+pixels with alpha 1 to 254 and once for one holding more than 256 colours.
 
 Two mods that supply one `name` need `load-after`: the later mod's sheet
 replaces the whole sheet and `againrom -check` names the override; without an
 order the launch is refused naming both mods.
 
-A fallen hero is drawn with the shipped dying body of the directory. A
-supplied body has no owner shading and no silhouette sheet. A shield form is a
-second body named with the `_` suffix.
+A fallen hero is drawn with the shipped dying body of the directory, unless a
+`.256` body states its own dying. A PNG body has no owner shading and no
+silhouette sheet. A shield form is a second body named with the `_` suffix.
 
 ```toml
 # A two-handed body: 8 directions, 16 standing frames on row 0, then one row
@@ -1415,6 +1424,22 @@ idle        = { frames = 2, ticks = 8 }
 weapon-last = true
 selection   = [16, 10, 48, 74]
 ```
+
+```toml
+# A .256 body: its sheet and outline sheet are read, and its class keys state
+# its geometry, selection and animation.
+[[body]]
+name        = "mace2h"
+heroes      = "assets/bodies/mace2h/heroes/sprites.256"
+heroes_l    = "assets/bodies/mace2h/heroes_l/sprites.256"
+class       = { Width = 64, Height = 80, CenterX = 32, CenterY = 70, MovePhases = 6, AttackPhases = 5, DyingPhases = 4, IdlePhases = 2, MoveAnimTime = [2, 2, 2, 2, 2, 2], MoveAnimFrame = [0, 1, 2, 3, 4, 5], AttackAnimTime = [2, 2, 3, 3, 2], AttackAnimFrame = [0, 1, 2, 3, 4], IdleAnimTime = [8, 8], IdleAnimFrame = [0, 1], SelectionX1 = 16, SelectionY1 = 10, SelectionX2 = 48, SelectionY2 = 74 }
+weapon-last = true
+```
+
+A PNG exported from a shipped sheet through the sheet's own palette carries
+that sheet's stored player-colour entries as fixed colours (a PNG body is
+never recoloured per player); to keep the player colour, supply the `.256`
+sheet instead.
 
 A mod draws a weapon with its own body by loading both files and naming the
 body in the choice:

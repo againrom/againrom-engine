@@ -23,6 +23,25 @@ const modCreatureSoundBase = 0x10000
 var modCreatureClassOwn = map[string]bool{"ID": true, "File": true, "DescText": true, "Sound": true, "InfoPicture": true,
 	"Parent": true, "Palette": true, "Dying": true, "InMapEditor": true, "Index": true}
 
+// applyClassKeys sets the units.reg keys keys on reg. A key the engine sets
+// itself or one the registry refuses is refused through fail; noun and key name
+// the creature or body row in that refusal.
+func applyClassKeys(reg *data.UnitClass, keys []mod.CreatureClassKey, noun, key string, fail func(field, format string, args ...any) error) error {
+	for _, k := range keys {
+		if modCreatureClassOwn[k.Name] {
+			return fail("class", "%s %q: the engine sets class key %s", noun, key, k.Name)
+		}
+		var v any = k.Int
+		if k.Array {
+			v = k.Ints
+		}
+		if err := reg.SetKeyValue(k.Name, v); err != nil {
+			return fail("class", "%s %q: %v", noun, key, err)
+		}
+	}
+	return nil
+}
+
 // modCreature is one creature row built: its registry class, its drawn
 // class and its Units row.
 type modCreature struct {
@@ -93,17 +112,8 @@ func (m memorySource) ReadFile(name string) ([]byte, error) {
 // loader (unitSet) the install's classes take.
 func buildModCreature(id int32, c mod.Creature, name string) (*modCreature, error) {
 	reg := data.UnitClass{ID: id, Parent: -1, Dying: id, DescText: name, Palette: int32(len(c.PaletteBytes))}
-	for _, k := range c.Class {
-		if modCreatureClassOwn[k.Name] {
-			return nil, c.Errorf("class", "creature %q: the engine sets class key %s", c.Key, k.Name)
-		}
-		var v any = k.Int
-		if k.Array {
-			v = k.Ints
-		}
-		if err := reg.SetKeyValue(k.Name, v); err != nil {
-			return nil, c.Errorf("class", "creature %q: %v", c.Key, err)
-		}
+	if err := applyClassKeys(&reg, c.Class, "creature", c.Key, c.Errorf); err != nil {
+		return nil, err
 	}
 	base := modCreatureBase(c)
 	sheet, overlay := data.UnitSheetPaths(base)

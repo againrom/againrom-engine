@@ -76,6 +76,11 @@ type BodySheet struct {
 
 	Move, Attack, Idle BodyAction
 
+	// Class are the units.reg keys a .256 body states its geometry,
+	// selection and animation with; ClassLine is the line that sets class.
+	Class     []CreatureClassKey
+	ClassLine int
+
 	WeaponLast bool
 	// Selection is the selection box in canvas pixels; HasSelection is false
 	// when the sheet keeps the box of the class an unknown body falls back on.
@@ -95,6 +100,12 @@ func (b BodySheet) StandingFrames() int {
 		return 9
 	}
 	return 16
+}
+
+// Is256 reports whether the body's sheets are .256 sheets, by the extension
+// of its heroes sheet.
+func (b BodySheet) Is256() bool {
+	return NamesSheet256(b.Heroes)
 }
 
 // BodyData is the weapon mappings and body sheets the mods of a set declare,
@@ -224,9 +235,9 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			return nil, bad(t.line, "bod.unknowntablethisfile2", "unknown table %q (this file holds [[body]])", t.name)
 		}
 		b := BodySheet{Mod: id, File: file, Line: t.line}
-		have := map[string]bool{}
+		have := map[string]int{}
 		for _, p := range t.pairs {
-			have[p.key] = true
+			have[p.key] = p.line
 			ints := func(n int, what string) ([]int, error) {
 				if p.val.kind != tomlArray || len(p.val.list) != n {
 					return nil, bad(p.line, "bod.mustbeanarray", "%s must be an array of %d integers", p.key, n)
@@ -261,6 +272,9 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 				} else {
 					b.HeroesLight, b.HeroesLightLine = path, p.line
 				}
+			case "class":
+				b.ClassLine = p.line
+				b.Class, err = parseClassKeys(file, p)
 			case "frame":
 				b.FrameLine = p.line
 				var v []int
@@ -314,7 +328,7 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			}
 		}
 		if b.Off {
-			if !have["name"] {
+			if _, ok := have["name"]; !ok {
 				return nil, bad(t.line, "bod.bodyhasnoname", "[[body]] has no name")
 			}
 			if len(t.pairs) > 2 {
@@ -327,18 +341,40 @@ func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
 			out = append(out, b)
 			continue
 		}
-		for _, need := range []string{"name", "heroes", "heroes_l", "frame", "origin", "directions", "move", "attack"} {
-			if !have[need] {
+		for _, need := range []string{"name", "heroes", "heroes_l"} {
+			if _, ok := have[need]; !ok {
 				return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", need)
 			}
 		}
-		if b.OriginX >= b.Width || b.OriginY >= b.Height {
-			return nil, bad(b.OriginLine, "bod.originisoutsidethe", "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
+		if b.Is256() != NamesSheet256(b.HeroesLight) {
+			return nil, bad(b.HeroesLightLine, "bod.heroesmustbeboth", "heroes and heroes_l must both be PNG pictures or both be %s sheets", Sheet256Ext)
 		}
-		if b.HasSelection {
-			s := b.Selection
-			if s[0] > s[2] || s[1] > s[3] || s[2] > b.Width || s[3] > b.Height {
-				return nil, bad(b.SelectionLine, "bod.selectionisnota", "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
+		if b.Is256() {
+			for _, key := range []string{"frame", "origin", "directions", "move", "attack", "idle", "selection"} {
+				if line, ok := have[key]; ok {
+					return nil, bad(line, "bod.pngkeyonlyforpng", "%s is only for a PNG body; a %s body states its layout with class", key, Sheet256Ext)
+				}
+			}
+			if _, ok := have["class"]; !ok {
+				return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", "class")
+			}
+		} else {
+			if line, ok := have["class"]; ok {
+				return nil, bad(line, "bod.classonlyfor256", "class is only for a %s body; a PNG body states its layout with frame, origin, directions and its actions", Sheet256Ext)
+			}
+			for _, need := range []string{"frame", "origin", "directions", "move", "attack"} {
+				if _, ok := have[need]; !ok {
+					return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", need)
+				}
+			}
+			if b.OriginX >= b.Width || b.OriginY >= b.Height {
+				return nil, bad(b.OriginLine, "bod.originisoutsidethe", "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
+			}
+			if b.HasSelection {
+				s := b.Selection
+				if s[0] > s[2] || s[1] > s[3] || s[2] > b.Width || s[3] > b.Height {
+					return nil, bad(b.SelectionLine, "bod.selectionisnota", "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
+				}
 			}
 		}
 		if first, dup := names[b.Name]; dup {

@@ -40,7 +40,7 @@ type Reference struct {
 // The values of a mod's files that name another file of the mod.
 var (
 	ItemSprite       = Reference{Kind: "items", tables: []string{"item", "change", "weapon", "material", "treasure"}, fields: []string{"sprite", "doll_mfighter", "doll_mmage", "doll_ffighter", "doll_fmage"}, exts: []string{".png"}}
-	BodySheetPicture = Reference{Kind: "body sheets", tables: []string{"body"}, fields: []string{"heroes", "heroes_l"}, exts: []string{".png"}}
+	BodySheetPicture = Reference{Kind: "body sheets", tables: []string{"body"}, fields: []string{"heroes", "heroes_l"}, exts: []string{".png", ".256"}}
 	MissionMap       = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"map"}, loose: true, role: referenceMap}
 	MissionTexts     = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"texts"}, loose: true, role: referencePages}
 	TownDescription  = Reference{Kind: "towns", tables: []string{"town"}, fields: []string{"description"}, exts: []string{".json"}, loose: true, role: referenceTown}
@@ -65,6 +65,13 @@ const (
 	CreatureOverlay      = "spritesb.256"
 	CreaturePortraitName = "info.bmp"
 )
+
+// Sheet256Ext is the extension of a 256-colour unit sheet a body row may
+// name instead of a PNG picture.
+const Sheet256Ext = ".256"
+
+// NamesSheet256 reports whether value names a 256-colour unit sheet.
+func NamesSheet256(value string) bool { return namefold.HostEqual(path.Ext(value), Sheet256Ext) }
 
 const errReferenceInside = "%q is not a path inside the mod folder"
 

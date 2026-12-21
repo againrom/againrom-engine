@@ -19,6 +19,7 @@ type ModDataReport struct {
 	// answers, kept until the structures are applied: the map rules read the
 	// mod's own structure rows, which apply after the missions.
 	missionWarnings, metWarnings mod.Warnings
+	bodyWarnings                 mod.Warnings
 	modMissions                  mod.MissionData
 }
 
@@ -57,8 +58,9 @@ var modDataAppliers = map[string]modDataApply{
 	// may name a sheet a mod supplies.
 	"body sheets": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
 	"weapon bodies": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := f.setModBodies(d.Bodies)
+		overrides, warnings, err := f.setModBodies(d.Bodies)
 		r.override(overrides)
+		r.bodyWarnings = append(r.bodyWarnings, warnings...)
 		return err
 	},
 	"globals": func(f *FrontEnd, d mod.Data, _ *ModDataReport) error {
@@ -144,7 +146,7 @@ func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
 	if err != nil {
 		return r, err
 	}
-	r.warnings = append(append(r.missionWarnings, mapWarnings...), r.metWarnings...)
+	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
 	r.Warnings = r.warnings.Lines()
 	return r, nil
 }
