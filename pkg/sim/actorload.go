@@ -239,21 +239,36 @@ func (w *World) addCarried(i int, item ItemStack, otherActive ...int) bool {
 		w.mergeLiveCount(i, k, item.Count)
 		return true
 	}
-	index := len(w.carried[i])
-	if a.Present {
-		index = int(min(a.InsertIndex, uint32(index)))
-	}
+	index := w.carryInsertIndex(i, len(w.carried[i]))
 	w.carried[i] = append(w.carried[i], ItemStack{})
 	copy(w.carried[i][index+1:], w.carried[i][index:])
 	w.carried[i][index] = item.Clone()
 	return true
 }
 
+// carryInsertIndex is where an unmerged add goes in actor i's pack of n.
+func (w *World) carryInsertIndex(i, n int) int {
+	if a := w.entities[i].ActorLoad; a.Present {
+		return int(min(a.InsertIndex, uint32(n)))
+	}
+	if p := w.entities[i].PendingOrder; p.Kind == PendingPickup && p.Slotted {
+		return int(min(uint32(p.Slot), uint32(n)))
+	}
+	return n
+}
+
 // storeInsertIndex writes the next-insert index of actor i's present
-// container, and of its bound saved container, which mirrors it.
+// container, and of its bound saved container, which mirrors it; an absent
+// load keeps it on the pending pickup.
 func (w *World) storeInsertIndex(i int, index uint32) {
 	a := &w.entities[i].ActorLoad
-	if !a.Present || !a.ContainerPresent {
+	if !a.Present {
+		if p := &w.entities[i].PendingOrder; p.Kind == PendingPickup {
+			p.Slot, p.Slotted = uint16(index), true
+		}
+		return
+	}
+	if !a.ContainerPresent {
 		return
 	}
 	a.InsertIndex = index
@@ -398,10 +413,7 @@ func (w *World) addCarriedUnmerged(i int, item ItemStack) (int, bool) {
 	if !w.hasActorContainer(i) {
 		return 0, false
 	}
-	index := len(w.carried[i])
-	if a := w.entities[i].ActorLoad; a.Present {
-		index = int(min(a.InsertIndex, uint32(index)))
-	}
+	index := w.carryInsertIndex(i, len(w.carried[i]))
 	if item.ObjectID != 0 {
 		return index, w.putCarriedObjectAt(i, item, index, 0)
 	}

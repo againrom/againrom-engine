@@ -59,3 +59,53 @@ func TestAMapPickupStoresThePackIndexBeforeTheWalk(t *testing.T) {
 		}
 	}
 }
+
+// An actor with no load record keeps its map pickup slot through the SAV; an
+// older row appends.
+func TestAMapPickupCarriesItsSlotWithoutALoad(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		w, err := NewStockedWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, Terrain{},
+			[]Entity{{ID: 1, X: 4, Y: 4, HP: 100, MaxHP: 100, Speed: 20}}, nil, Relations{},
+			[]Sack{{X: 9, Y: 4, Items: []uint16{0x0e04}}},
+			[]Stock{{ID: 1, Items: []uint16{0x0e01, 0x0e02, 0x0e03}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.DeclareItemWeights([]ItemWeight{{Code: 0x0e01, Weight: 1}, {Code: 0x0e02, Weight: 1}, {Code: 0x0e03, Weight: 1}, {Code: 0x0e04, Weight: 1}}); err != nil {
+			t.Fatal(err)
+		}
+		if w.entities[0].ActorLoad.Present || len(w.carried[0]) != 3 {
+			t.Fatal("the actor with no load record does not carry three items")
+		}
+		order, ok := w.OrderMapPickup(1, CellPoint{X: 9, Y: 4}, 1)
+		if !ok {
+			t.Fatalf("legacy %v: the map pickup was not admitted", legacy)
+		}
+		Step(w, []Command{order})
+		if p := w.entities[0].PendingOrder; p.Kind != PendingPickup || !p.Slotted || p.Slot != 1 {
+			t.Fatalf("legacy %v: pending pickup %+v, want slot 1", legacy, p)
+		}
+		back := worldRoundTripForTest(t, w)
+		if legacy {
+			back.entities[0].PendingOrder.Slotted, back.entities[0].PendingOrder.Slot = false, 0
+		}
+		for k := 0; k < 400 && len(w.Sacks()) != 0; k++ {
+			Step(w, nil)
+			Step(back, nil)
+			if !legacy && w.Hash() != back.Hash() {
+				t.Fatal("the SAV cut during the walk continues differently")
+			}
+		}
+		if len(w.Sacks()) != 0 {
+			t.Fatalf("legacy %v: the sack was not taken", legacy)
+		}
+		codes, _ := back.Carried(1)
+		pack := []uint16{0x0e01, 0x0e04, 0x0e02, 0x0e03}
+		if legacy {
+			pack = []uint16{0x0e01, 0x0e02, 0x0e03, 0x0e04}
+		}
+		if !slices.Equal(codes, pack) {
+			t.Fatalf("legacy %v: pack %x, want %x", legacy, codes, pack)
+		}
+	}
+}

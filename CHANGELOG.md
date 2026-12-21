@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [ROM1] A unit without a pack load record now puts a sack it picks up from the map at the pack place the order named, also after a save during the walk; before, it went to the end of the pack.
+
 ### For map makers and modders
 
 - [BASE] Map editor: Save As onto the map own file writes over it, as Save does.

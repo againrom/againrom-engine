@@ -121,10 +121,10 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// write does not know which of those the walk below is about to
 			// hit; it fires only when the order actually changes the target,
 			// so a re-issued identical destination keeps its route.
+			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
 				pickupIndexWrites[w.game.pickupIndex](w, i, uint32(uint16(c.Player)))
 			}
-			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupCollects {
 				e.PendingOrder.Collect = true
 			}

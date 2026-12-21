@@ -24,6 +24,9 @@ type PendingOrder struct {
 	// Collect marks a pickup the collect key gave: after the take the taker
 	// searches again from its cell (stepSackPickups). DIV-4884.
 	Collect bool `json:",omitempty"`
+	// Slot is a map pickup's pack place for an actor with no load record.
+	Slot    uint16 `json:",omitempty"`
+	Slotted bool   `json:",omitempty"`
 }
 
 // IsCastRow reports a queued manual cast, at an actor or at a cell.
@@ -197,6 +200,9 @@ func (w *World) pendingOrderFault() error {
 		pickupMoving := p.Kind == PendingPickup && progress == 3 && (e.Transit != 0 || w.motionActive(e.ID))
 		if p.RowAdmitted && (p.Kind == PendingRelease || progress != 0 && !pickupMoving) {
 			return fmt.Errorf("sim: admitted pending row conflicts with retained progress")
+		}
+		if p.Kind != PendingPickup && (p.Slotted || p.Slot != 0) || p.Slot != 0 && !p.Slotted {
+			return fmt.Errorf("sim: pending order carries a slot")
 		}
 		// A manual cast queued behind a paid wind-up stands beside it, and beside
 		// the recovery of its release tick, until takePendingOrders runs it.

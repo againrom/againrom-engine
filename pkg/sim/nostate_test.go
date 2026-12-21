@@ -405,7 +405,7 @@ var nstPinned = []struct {
 	}},
 	{"PendingOrder", reflect.TypeOf(PendingOrder{}), []nstField{
 		{"Kind", "uint8"}, {"RowAdmitted", "bool"}, {"Target", "sim.EntityID"}, {"Spell", "uint16"},
-		{"X", "int32"}, {"Y", "int32"}, {"Collect", "bool"},
+		{"X", "int32"}, {"Y", "int32"}, {"Collect", "bool"}, {"Slot", "uint16"}, {"Slotted", "bool"},
 	}},
 	{"Bounds", reflect.TypeOf(Bounds{}), []nstField{
 		{"Width", "int32"},

@@ -76,8 +76,8 @@ func TestSackPickupRowsStateThePickedUpLine(t *testing.T) {
 	rows := pickupLineRows(t, nil, 500, []uint16{eqSwordCode, eqNoSlotCode, eqSwordCode})
 	want := announced(
 		"Picked up 500 gold",
-		"Picked up Sword (now 2 pieces)",
 		"Picked up "+data.ItemCode(eqNoSlotCode).Name(),
+		"Picked up Sword (now 2 pieces)",
 	)
 	if !reflect.DeepEqual(rows, want) {
 		t.Fatalf("the pickup order posted %+v, want %+v", rows, want)
