@@ -222,38 +222,57 @@ func sharedPalette(ps []*image.Paletted) (*spr256.Sprite, error) {
 
 // builtPalette collects the frames' distinct opaque colours in first-seen order.
 func builtPalette(imgs []image.Image) (*spr256.Sprite, error) {
-	var palette []spr256.Color
-	index := map[uint32]uint8{}
-	frames := make([]spr256.Frame, len(imgs))
+	frames := make([][]color.NRGBA, len(imgs))
 	for fi, img := range imgs {
 		w, h := frameSize(img)
-		pixels := make([]spr256.Pixel, w*h)
+		px := make([]color.NRGBA, w*h)
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
 				c, opaque, err := opaquePixel(img, fi, x, y)
 				if err != nil {
 					return nil, err
 				}
-				if !opaque {
-					continue
+				if opaque {
+					px[y*w+x] = c
 				}
-				key := rgbKey(c)
-				idx, ok := index[key]
-				if !ok {
-					if len(palette) >= maxColors {
-						return nil, fmt.Errorf("frames carry more than %d distinct colours (no quantising); frame %d pixel (%d,%d) is #%02x%02x%02x",
-							maxColors, fi, x, y, c.R, c.G, c.B)
-					}
-					idx = uint8(len(palette))
-					index[key] = idx
-					palette = append(palette, spr256.Color{R: c.R, G: c.G, B: c.B})
-				}
-				pixels[y*w+x] = spr256.OpaquePixel(idx)
 			}
 		}
-		frames[fi] = spr256.Frame{Width: w, Height: h, Pixels: pixels}
+		frames[fi] = px
 	}
-	return &spr256.Sprite{HasPalette: true, Palette: palette, Frames: frames}, nil
+	pal, overflow := spr256.BuildPalette(frames, 0, spr256.FirstSeen)
+	if overflow != nil {
+		fi, x, y := 0, 0, 0
+		found := false
+		for i, img := range imgs {
+			w, h := frameSize(img)
+			for yy := 0; yy < h && !found; yy++ {
+				for xx := 0; xx < w; xx++ {
+					p := frames[i][yy*w+xx]
+					if p.A != 0 && p.R == overflow.R && p.G == overflow.G && p.B == overflow.B {
+						fi, x, y, found = i, xx, yy, true
+						break
+					}
+				}
+			}
+			if found {
+				break
+			}
+		}
+		return nil, fmt.Errorf("frames carry more than %d distinct colours (no quantising); frame %d pixel (%d,%d) is #%02x%02x%02x",
+			maxColors, fi, x, y, overflow.R, overflow.G, overflow.B)
+	}
+	out := make([]spr256.Frame, len(imgs))
+	for fi, img := range imgs {
+		w, h := frameSize(img)
+		pixels := make([]spr256.Pixel, w*h)
+		for k, p := range frames[fi] {
+			if p.A != 0 {
+				pixels[k] = spr256.OpaquePixel(pal.Index(p))
+			}
+		}
+		out[fi] = spr256.Frame{Width: w, Height: h, Pixels: pixels}
+	}
+	return &spr256.Sprite{HasPalette: true, Palette: pal.Entries, Frames: out}, nil
 }
 
 // forcePalette resolves every opaque frame pixel by colour against colors.

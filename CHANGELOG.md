@@ -58,6 +58,7 @@ modder or developer can notice gets no entry.
 ### For developers
 
 - [BASE] Ground sacks now get their numbers in map order. Multiple piles of loot on the same tile share one number.
+- [BASE] The party road origin and character location, the drawn class of a .256 sheet, the script reference table and the palette of RGBA frames are each built by one builder; nothing a player or modder sees changes.
 
 ## 0.176.0
 

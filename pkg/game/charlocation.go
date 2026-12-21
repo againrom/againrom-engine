@@ -32,7 +32,8 @@ func (l characterLocations) of(key string) (partyPlace, bool) {
 	return l[i].at, true
 }
 
-// set writes key's place, replacing any place the member held.
+// set writes key's place, replacing any place the member held. It is the
+// one entry write; place is the one writer of locations.
 func (l *characterLocations) set(key string, at partyPlace) {
 	i, found := slices.BinarySearchFunc(*l, key, func(e characterLocation, k string) int {
 		return cmp.Compare(e.key, k)
@@ -42,6 +43,14 @@ func (l *characterLocations) set(key string, at partyPlace) {
 		return
 	}
 	*l = slices.Insert(*l, i, characterLocation{key: key, at: at})
+}
+
+// place writes at as the place of each of members, replacing any place a
+// member held; no members writes nothing.
+func (l *characterLocations) place(members []string, at partyPlace) {
+	for _, key := range members {
+		l.set(key, at)
+	}
 }
 
 // walkerMember is the party member ID one walker key names: the hero's own,
@@ -88,9 +97,11 @@ func deriveLocations(missions mod.MissionData, won, pointed func(int) bool) char
 		if walker == mod.PartyMain {
 			continue
 		}
+		var members []string
 		for _, key := range strings.Split(walker, ",") {
-			out.set(walkerMember(key), partyPlace{kind: placeMission, id: n})
+			members = append(members, walkerMember(key))
 		}
+		out.place(members, partyPlace{kind: placeMission, id: n})
 	}
 	return out
 }
@@ -102,12 +113,13 @@ func carryCharacterLocations(c carrierTown) error {
 	if c.t == nil || c.pointed == nil || !c.pointed(c.n) {
 		return nil
 	}
+	var members []string
 	for _, p := range c.party {
-		if p.ID == "" {
-			continue
+		if p.ID != "" {
+			members = append(members, p.ID)
 		}
-		c.t.locations.set(p.ID, partyPlace{kind: placeMission, id: c.n})
 	}
+	c.t.locations.place(members, partyPlace{kind: placeMission, id: c.n})
 	return nil
 }
 

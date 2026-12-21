@@ -349,6 +349,86 @@ func TestModBodyFrom256SheetsDrawsShadedWithOutline(t *testing.T) {
 	}
 }
 
+// The hero .256 body and a mod creature built from the same sheet and class
+// keys cut the same frames, boundary frames and geometry through the one
+// class builder.
+func TestModCreatureAndHeroBodyCutTheSameSheetFrames(t *testing.T) {
+	src, units, weapons, list := bodyInstall(t)
+	dir := t.TempDir()
+	bodies, err := mod.ParseBodies("m", mod.BodiesFile, []byte(test256Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies[0].Dir = dir
+	keys := data.UnitClass{Width: 64, Height: 80, CenterX: 32, CenterY: 70, MovePhases: 6, AttackPhases: 5,
+		DyingPhases: 4, IdlePhases: 2,
+		MoveAnimTime: []int32{2, 2, 2, 2, 2, 2}, MoveAnimFrame: []int32{0, 1, 2, 3, 4, 5},
+		AttackAnimTime: []int32{2, 2, 3, 3, 2}, AttackAnimFrame: []int32{0, 1, 2, 3, 4},
+		IdleAnimTime: []int32{8, 8}, IdleAnimFrame: []int32{0, 1},
+		SelectionX1: 16, SelectionY1: 10, SelectionX2: 48, SelectionY2: 74}
+	anim := keys.Anim()
+	frames := make([]synth.Frame256, anim.Total)
+	for i := range frames {
+		frames[i] = synth.Frame256{Width: 4, Height: 4}
+	}
+	sheet := synth.Sheet256(synth.Sheet256Options{Palette: []color.RGBA{{}, {G: 0xff}}, Frames: frames})
+	for _, d := range []string{data.HeroDirHeroes, data.HeroDirHeroesLight} {
+		for _, name := range []string{"sprites.256", "spritesb.256"} {
+			p := filepath.Join(dir, "assets", "bodies", "mace2h", d, name)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, sheet, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	mappings, err := mod.ParseWeaponBodies("m", mod.WeaponBodiesFile, []byte("[[weapon]]\nrow = 2\nbody = \"mace2h\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, built, err := resolveModBodies(src, units, weapons, list, mod.BodyData{Weapons: mappings, Bodies: bodies})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hero := built[data.HeroBodyKey(data.HeroDirHeroes, "mace2h")]
+	if hero == nil {
+		t.Fatal("no hero body was built")
+	}
+	c := mod.Creature{Mod: "m", File: mod.CreaturesFile, Line: 1, Key: "orc", Name: "Orc", Sheet: mod.CreatureSheetName,
+		SheetBytes: sheet, OverlayBytes: sheet, Class: bodies[0].Class, Stats: []int32{1}, Face: 1}
+	creature, err := buildModCreature(99, c, "Orc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn := creature.drawn
+	if drawn.Width != hero.Width || drawn.Height != hero.Height || drawn.CenterX != hero.CenterX || drawn.CenterY != hero.CenterY ||
+		drawn.Selection != hero.Selection || drawn.OwnerShaded != hero.OwnerShaded || drawn.Anim.Total != hero.Anim.Total ||
+		len(drawn.Anim.MoveTrack) != len(hero.Anim.MoveTrack) || len(drawn.Anim.AttackTrack) != len(hero.Anim.AttackTrack) {
+		t.Fatalf("creature geometry %+v anim %+v, hero %+v anim %+v", drawn, drawn.Anim, hero, hero.Anim)
+	}
+	sameFrames := func(what string, got, want []*terrain.StaticFrame) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s: creature has %d frames, hero %d", what, len(got), len(want))
+		}
+		for i := range want {
+			a, b := got[i], want[i]
+			if a == nil || b == nil || a.Width != b.Width || a.Height != b.Height ||
+				a.Palette != b.Palette || len(a.Pixels) != len(b.Pixels) {
+				t.Fatalf("%s frame %d: creature %+v, hero %+v", what, i, a, b)
+			}
+			for k := range b.Pixels {
+				if a.Pixels[k] != b.Pixels[k] {
+					t.Fatalf("%s frame %d pixel %d: creature %+v, hero %+v", what, i, k, a.Pixels[k], b.Pixels[k])
+				}
+			}
+		}
+	}
+	sameFrames("frames", drawn.Frames, hero.Frames)
+	sameFrames("boundary frames", drawn.Boundary, hero.Boundary)
+}
+
 // A PNG body draws its own colours exactly, never owner shaded, and a sheet
 // with partly transparent pixels or over 256 colours is named in two warnings.
 func TestModPNGBodyDrawsItsOwnColoursAndWarnsLossyPixels(t *testing.T) {

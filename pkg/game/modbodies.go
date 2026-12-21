@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"io/fs"
 	"path"
-	"sort"
 	"strings"
 
 	"againrom/pkg/data"
@@ -329,19 +328,6 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 		} else if pending != nil {
 			outline, _ = pending(path.Join(path.Dir(sheetPath), mod.CreatureOverlay))
 		}
-		sheet, overlay := data.UnitSheetPaths(modBodyBase(b, dir))
-		mem := memorySource{graphicsPrefix + sheet: raw}
-		if outline != nil {
-			mem[graphicsPrefix+overlay] = outline
-		}
-		own := sheetCache{src: mem, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
-		if frames = own.frames(sheet); len(frames) == 0 {
-			if err := sheetCheck(raw); err != nil {
-				return nil, nil, bad("%v", err)
-			}
-			return nil, nil, bad("the sheet holds no frame")
-		}
-		boundary = own.boundaryFrames(frames, sheet, overlay)
 		s := base.Selection
 		reg := data.UnitClass{Z: int32(base.Z), TileSize: int32(base.TileSize), Projectile: int32(base.Projectile),
 			ShootDelay: int32(base.ShootDelay), SelectionX1: int32(s.Min.X), SelectionY1: int32(s.Min.Y),
@@ -349,24 +335,28 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 		for _, v := range base.ShootOffset {
 			reg.ShootOffset = append(reg.ShootOffset, int32(v))
 		}
-		fail := func(_, format string, args ...any) error {
-			return mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}.Errorf(format, args...)
-		}
-		if err := applyClassKeys(&reg, b.Class, "body", b.Name, fail); err != nil {
+		at := mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}
+		var anim data.UnitAnim
+		reg, frames, boundary, anim, err = modSheetClass(modBodyBase(b, dir), raw, outline, reg, b.Class, modSheetRefusal{
+			noun: "body", key: b.Name,
+			fail: func(_, format string, args ...any) error {
+				return at.Errorf(format, args...)
+			},
+			positive: func(name string) error {
+				return at.Errorf("body %q: class sets no %s above 0", b.Name, name)
+			},
+			noFrame: func(decodeErr error) error {
+				if decodeErr != nil {
+					return bad("%v", decodeErr)
+				}
+				return bad("the sheet holds no frame")
+			},
+			short: func(have, want int) error {
+				return bad("the sheet holds %d frames and the class keys address %d", have, want)
+			},
+		})
+		if err != nil {
 			return nil, nil, err
-		}
-		for _, k := range []struct {
-			name string
-			v    int32
-		}{{"Width", reg.Width}, {"Height", reg.Height}, {"MovePhases", reg.MovePhases}, {"AttackPhases", reg.AttackPhases}} {
-			if k.v <= 0 {
-				return nil, nil, mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}.Errorf(
-					"body %q: class sets no %s above 0", b.Name, k.name)
-			}
-		}
-		anim := reg.Anim()
-		if len(frames) < anim.Total {
-			return nil, nil, bad("the sheet holds %d frames and the class keys address %d", len(frames), anim.Total)
 		}
 		rec.Width, rec.Height = int(reg.Width), int(reg.Height)
 		rec.CenterX, rec.CenterY = int(reg.CenterX), int(reg.CenterY)
@@ -529,46 +519,6 @@ func cutBodySheet(img image.Image, b mod.BodySheet) ([]*terrain.StaticFrame, bod
 // drawn; every other pixel is drawn opaque. It answers also the exact colour
 // count and the low bits dropped.
 func bodyPalette(frames [][]color.NRGBA) ([256]color.RGBA, func(color.NRGBA) uint8, int, uint8) {
-	var keys [][3]uint8
-	var mask uint8
-	colours := 0
-	dropped := uint8(0)
-	for drop := 0; drop <= 8; drop++ {
-		mask = uint8(0xff) << drop
-		seen := map[[3]uint8]bool{}
-		keys = keys[:0]
-		for _, px := range frames {
-			for _, p := range px {
-				k := [3]uint8{p.R & mask, p.G & mask, p.B & mask}
-				if p.A != 0 && !seen[k] {
-					seen[k] = true
-					keys = append(keys, k)
-				}
-			}
-		}
-		if drop == 0 {
-			colours = len(keys)
-		}
-		if len(keys) <= 256 {
-			dropped = uint8(drop)
-			break
-		}
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := keys[i], keys[j]
-		if a[0] != b[0] {
-			return a[0] < b[0]
-		}
-		if a[1] != b[1] {
-			return a[1] < b[1]
-		}
-		return a[2] < b[2]
-	})
-	var palette [256]color.RGBA
-	at := make(map[[3]uint8]uint8, len(keys))
-	for i, k := range keys {
-		palette[i] = color.RGBA{R: k[0], G: k[1], B: k[2], A: 0xff}
-		at[k] = uint8(i)
-	}
-	return palette, func(p color.NRGBA) uint8 { return at[[3]uint8{p.R & mask, p.G & mask, p.B & mask}] }, colours, dropped
+	built, _ := spr256.BuildPalette(frames, 8, spr256.Ascending)
+	return built.RGBA256(), built.Index, built.Colours, built.Dropped
 }

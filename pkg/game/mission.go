@@ -373,15 +373,37 @@ func (ms *Mission) bindSackDocuments() {
 	ms.World.SetSackDocuments(questDocuments(ms.Party, ms.Start.IDs))
 }
 
+// scriptRecordSource supplies the four record tables of a script reference
+// table: a nil source is the map's own tables, and a non-nil source is the
+// registry's tables after an original LOAD.
+type scriptRecordSource struct {
+	Units      map[uint16]sim.EntityID
+	Structures map[uint16]sim.StructureID
+	Groups     map[uint32]bool
+	Players    map[uint32]bool
+}
+
 // campaignScriptRefs resolves a map script's hero-band references against the
-// party, then the map's named placements, at mission n's start.
+// party, then the map's named placements, at mission n's start, with the
+// map's own record tables.
 func campaignScriptRefs(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, n int) mapload.ScriptRefs {
+	return campaignScriptRefsWith(m, table, party, n, nil)
+}
+
+// campaignScriptRefsWith builds the script reference table from the hero band
+// and the source's record tables.
+func campaignScriptRefsWith(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, n int, source *scriptRecordSource) mapload.ScriptRefs {
 	var placed []heroScanActor
 	for _, p := range mapload.PlacedHeroes(m, table, party, n) {
 		placed = append(placed, heroScanActor{ID: sim.EntityID(p.Record), Traits: p.Traits})
 	}
 	refs := campaignScriptPartyRefs(m, table, party, func(i int) sim.EntityID { return mapload.PartyEntity(m, i) }, placed)
-	refs.Units, refs.Structures = mapload.ScriptUnits(m, party), mapload.ScriptStructures(m)
+	if source == nil {
+		refs.Units, refs.Structures = mapload.ScriptUnits(m, party), mapload.ScriptStructures(m)
+		return refs
+	}
+	refs.Units, refs.Structures = source.Units, source.Structures
+	refs.Groups, refs.Players = source.Groups, source.Players
 	return refs
 }
 
