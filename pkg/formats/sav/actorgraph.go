@@ -444,8 +444,9 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 // number of the actor's own book spell each reference slot names. A record
 // without one holds no bytes.
 type UnitCommand struct {
-	Command       []byte
-	CommandSpells [len(commandSlots)]uint16
+	Command          []byte
+	CommandSpells    [len(commandSlots)]uint16
+	CommandAutoSpell uint8
 }
 
 // readUnitCommand is the one reader of a record's command, an actor's and a
@@ -457,6 +458,7 @@ func readUnitCommand(record *Record) UnitCommand {
 		return out
 	}
 	out.Command = slices.Clone(block)
+	out.CommandAutoSpell = block[commandAutoSpell]
 	for slot := range commandSlots {
 		key := out.CommandRef(slot)
 		for n, spell := range record.SpellSlots {

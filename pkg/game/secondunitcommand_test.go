@@ -48,12 +48,17 @@ func secondCommandResave(t *testing.T, c secondMissionContent, edit func(*sav.Do
 
 func secondCreatureRecord(t *testing.T, doc *sav.DocumentData) *sav.DocumentRecordData {
 	t.Helper()
+	return secondCreatureRecordByID(t, doc, secondSpellUnitID)
+}
+
+func secondCreatureRecordByID(t *testing.T, doc *sav.DocumentData, id uint16) *sav.DocumentRecordData {
+	t.Helper()
 	for i := range doc.Objects {
-		if v, _ := savedStructureValue(&doc.Objects[i], "T08"); doc.Objects[i].Class == "Unit" && v == secondSpellUnitID {
+		if v, _ := savedStructureValue(&doc.Objects[i], "T08"); doc.Objects[i].Class == "Unit" && v == uint32(id) {
 			return &doc.Objects[i]
 		}
 	}
-	t.Fatal("no creature record")
+	t.Fatalf("no creature record for placement %d", id)
 	return nil
 }
 
@@ -145,6 +150,34 @@ func TestSecondCommandRangeKeepsTheFileUntilAnOrderResets(t *testing.T) {
 	}
 }
 
+func TestSecondCommandSavesTheSelectedBookSpell(t *testing.T) {
+	c := secondMageMission()
+	block := func(doc *sav.DocumentData) []byte {
+		return secondCommandBlock(secondCreatureRecordByID(t, doc, secondMageNecro))
+	}
+	_, _, raw := startSecondMissionFixture(t, c)
+	f, app := loadSecondMissionFixture(t, c, editSecondRecordsOnly(t, raw, func(doc *sav.DocumentData) {
+		block(doc)[0x78] = secondMageDrainLife
+	}))
+	w := f.live.world
+	mage := secondMageEntity(t, w, secondMageNecro)
+	if mage.AutoSpell != secondMageDrainLife {
+		t.Fatalf("records alone loaded spell %d, want Drain Life", mage.AutoSpell)
+	}
+	for _, spell := range []byte{0, secondMageDrainLife} {
+		sim.Step(w, []sim.Command{sim.Autocast(mage.ID, sim.SpellID(spell))})
+		raw = secondPageSave(t, f, app)
+		doc := checkSecondMissionFile(t, raw, 10)
+		if got := block(&doc)[0x78]; got != spell {
+			t.Fatalf("saved command holds spell %d, want %d", got, spell)
+		}
+		again, _ := loadSecondMissionFixture(t, c, raw)
+		if got := secondMageEntity(t, again.live.world, secondMageNecro).AutoSpell; got != uint16(spell) {
+			t.Fatalf("cold load holds spell %d, want %d", got, spell)
+		}
+	}
+}
+
 func TestSecondCommandPostKeepsItsPresence(t *testing.T) {
 	c := secondCommandMission()
 	doc := secondCommandResave(t, c, func(doc *sav.DocumentData) {
@@ -163,7 +196,7 @@ func TestSecondCommandPostKeepsItsPresence(t *testing.T) {
 // secondCommandLive are the command bytes a live state or another row holds.
 func secondCommandLive(at int) bool {
 	for _, span := range [][2]int{{0, 2}, {8, 9}, {0x0a, 0x10}, {0x10, 0x18}, {0x18, 0x1c}, {0x20, 0x24}, {0x28, 0x2c}, {0x30, 0x34}, {0x3c, 0x3e}, {0x40, 0x48},
-		{0x50, 0x5b}, {0x60, 0x61}, {0x68, 0x6c}, {0x71, 0x72}, {0x7c, 0x9e}, {0xac, 0xb0}} {
+		{0x50, 0x5b}, {0x60, 0x61}, {0x68, 0x6c}, {0x71, 0x72}, {0x78, 0x79}, {0x7c, 0x9e}, {0xac, 0xb0}} {
 		if at >= span[0] && at < span[1] {
 			return true
 		}
@@ -396,7 +429,7 @@ func TestSecondUnitAndPlayerRecordsOnlyRoundTrip(t *testing.T) {
 	read := func(doc *sav.DocumentData) (out fields) {
 		creature, knight, hero := secondCommandBlock(secondCreatureRecord(t, doc)), secondCommandBlock(secondKnightRecord(t, doc, 7)), secondCommandBlock(secondHeroCommandRecord(t, doc))
 		out.Creature = slices.Concat(creature[0x14:0x15], creature[0x40:0x48], creature[0x71:0x72], secondCommandPayload(creature))
-		out.Knight = slices.Concat(knight[0x14:0x15], knight[0x71:0x72])
+		out.Knight = slices.Concat(knight[0x14:0x15], knight[0x71:0x72], knight[0x78:0x79])
 		out.Hero = slices.Concat(hero[0x14:0x15], hero[0x71:0x72])
 		out.Payload = secondCommandPayload(knight)
 		out.Post = [3]uint16{le.Uint16(creature), le.Uint16(knight), le.Uint16(hero)}
@@ -413,7 +446,7 @@ func TestSecondUnitAndPlayerRecordsOnlyRoundTrip(t *testing.T) {
 		secondCommandMark(knight, 9)
 		creature[0x14], creature[0x71] = 4, 4
 		sav.PutOrderWithdrawalThresholds(creature, 15, 4)
-		knight[0x14], knight[0x71] = 9, 7
+		knight[0x14], knight[0x71], knight[0x78] = 9, 7, 0x81
 		hero[0x14], hero[0x71] = 6, 2
 		le.PutUint16(knight, 0)
 		le.PutUint16(hero, 0x290b)

@@ -685,14 +685,14 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 		col = 0
 	}
 
-	// THE ROW CHOICE: a member whose reach carries past one cell reads row 0
-	// ALONE — the literal 0, not lawDomain of anything. The law indexes the
-	// table's base with no member term at all once reach permits it, and
-	// writing a domain expression here would invite a later reader to make one
-	// live where the law never asked for one. A member of reach 1 is unchanged:
-	// it still reads the cell at its own domain, exactly as before this story.
+	// The member's range selects both the preference row and the distance
+	// term. Only the second game scores its selected spell (R2-ENGINE-2996).
+	reach := int32(m.Reach)
+	if m.AutoSpell != 0 && w.game.orders.attackReach == attackReachLive {
+		reach = int32(w.attackRange(mi))
+	}
 	row := lawDomain(m.Domain)
-	if m.Reach > 1 {
+	if reach > 1 {
 		row = 0
 	}
 	pref := preference[row][col]
@@ -705,24 +705,9 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 		return scoreSeed
 	}
 
-	// THE DISTANCE REWRITE, immediately after the row choice and under the same
-	// guard: a candidate at or inside the member's reach scores a distance term
-	// of exactly 1, and one beyond it scores its distance less one short of
-	// that reach. Two arms in the law's own order, and NOT a max(1, d+1-reach):
-	// the two agree for every value this build can produce, but the closed form
-	// would hide which of the two arms a future divergence came from — the
-	// same reasoning that keeps the distance narrowing above a conversion
-	// rather than a check.
-	//
-	// NEITHER ARM NEEDS A CLAMP, and that is safe rather than lucky: the
-	// constructor folds a reach of 0 to 1 and the decoder refuses one, so reach
-	// is at least 1 for every entity any path here can present.
-	if m.Reach > 1 {
-		if d <= int32(m.Reach) {
-			d = 1
-		} else {
-			d = d + 1 - int32(m.Reach)
-		}
+	// Only a range above one moves it (R2-ENGINE-2692).
+	if reach > 1 {
+		d = max(1, d+1-reach)
 	}
 
 	// THE FIRST DIFFERENCE, MOVED BELOW THE REWRITE ABOVE: the second scorer

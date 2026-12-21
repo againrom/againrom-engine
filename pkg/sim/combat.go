@@ -1090,6 +1090,7 @@ type blowRule struct {
 	// poisonTickNoReaction: a continuing Poison tick pays its caster but
 	// runs no blow reaction on the victim (R2-ENGINE-2870).
 	poisonTickNoReaction bool
+	hookNeedsDefinition  bool
 	// flyerRefusal: a Human or Humanoid attacker that is not a mage and
 	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
 	// R2-ENGINE-3747; refusesFlyerBlow).
@@ -1145,7 +1146,7 @@ var firstGameBlow = blowRule{riderPastCutoff: true}
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
 	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true,
 	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true,
-	swingHiding: swingHidingOwnedVictim, flyerRefusal: true}
+	swingHiding: swingHidingOwnedVictim, flyerRefusal: true, hookNeedsDefinition: true}
 
 // swingHidingRule selects where an attack ends the attacker's invisibility.
 type swingHidingRule uint8

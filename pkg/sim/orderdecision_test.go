@@ -48,6 +48,75 @@ func TestStandGroundScoreUsesTurnAndUnconditionalPreference(t *testing.T) {
 	}
 }
 
+func TestGroupScoresUseTheSelectedBookRange(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		w, caster, _ := armedMageAttackWorld(t, second, staffFireArrow(), 1)
+		m, c := &w.entities[0], &w.entities[1]
+		m.Book.State = BookPresent
+		*m.Book.Slot(1) = BookSpell{Range: 4, ManaCost: 9}
+		m.Mana = 9
+		check := func(name string, inRange bool) {
+			t.Helper()
+			if second {
+				want := uint8(1)
+				if inRange {
+					want = 4
+				}
+				if got, ok := w.CommandRange(caster); !ok || got != want {
+					t.Errorf("%s command range %d/%t, want %d", name, got, ok, want)
+				}
+			}
+			c.X = m.X - 4
+			at := w.candidateCost(0, 1, orderGuard)
+			if got := w.chooseTarget(0, []int{1}, orderStandGround, targetGroupScore); (got == 1) != inRange {
+				t.Errorf("%s second=%t at four cells chose %d, want in range %t", name, second, got, inRange)
+			}
+			c.X--
+			if got := w.candidateCost(0, 1, orderStandGround); got != scoreSeed {
+				t.Errorf("%s second=%t accepted a target five cells away", name, second)
+			}
+			if got := w.candidateCost(0, 1, orderGuard); got <= at || got == scoreSeed {
+				t.Errorf("%s second=%t guard costs at four and five cells = %d, %d", name, second, at, got)
+			}
+		}
+		check("payable", second)
+		c.X = m.X - 4
+		armed := w.candidateCost(0, 1, orderGuard)
+		m.Mana--
+		if got := w.candidateCost(0, 1, orderGuard); (got > armed) != second {
+			t.Errorf("second=%t guard cost with mana %d, without %d", second, armed, got)
+		}
+		check("short of mana", false)
+		m.Mana++
+		w.applyCommands([]Command{Autocast(caster, 0)}, nil)
+		check("cleared", false)
+		w.applyCommands([]Command{Autocast(caster, 2)}, nil)
+		check("unknown spell", false)
+		w.applyCommands([]Command{Autocast(caster, 1)}, nil)
+		check("reselected", second)
+		c.X = m.X - 4
+		w.applyCommands([]Command{Autocast(caster, 0)}, nil)
+		plain := w.candidateCost(0, 1, orderGuard)
+		w.applyCommands([]Command{Autocast(caster, 1)}, nil)
+		m.Book.Slot(1).Range = 0
+		if got := w.candidateCost(0, 1, orderGuard); got != plain {
+			t.Errorf("second=%t guard cost with a range 0 spell %d, without %d", second, got, plain)
+		}
+		m.NativeClass = NativeClass{Present: true, Fighter: true}
+		check("fighter", false)
+		if second {
+			m.NativeClass = NativeClass{Present: true}
+			m.KnownSpells |= 1 << 24
+			*m.Book.Slot(24) = BookSpell{Range: 4, ManaCost: 9, Defensive: 1}
+			heal := hlHeal()
+			heal.ID = 24
+			w.spells = append(w.spells, secondRow(heal))
+			w.applyCommands([]Command{Autocast(caster, 24)}, nil)
+			check("payable support spell", true)
+		}
+	}
+}
+
 func TestSavedIdlePreparationKeepsMemberOrder(t *testing.T) {
 	t.Parallel()
 	// R2-ENGINE-1043, R2-ENGINE-1105: activity is not member order.

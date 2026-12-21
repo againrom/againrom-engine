@@ -2962,6 +2962,9 @@ func (w *World) flipOnBlow(ai, ti int, kind blowHookKind) {
 
 // flipOnResolvedBlow is the weapon blow resolver's hit hook (R2-ENGINE-4426).
 func (w *World) flipOnResolvedBlow(ai, ti int) {
+	if w.game.blow.hookNeedsDefinition && !sourceHasDefinition(w.entities[ai]) {
+		return
+	}
 	if w.build.QuietSessionBlows && w.build.SessionMap && w.computerControlledUnit(w.entities[ai]) && w.playerControlledUnit(w.entities[ti]) {
 		return
 	}

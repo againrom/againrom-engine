@@ -262,6 +262,7 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 			continue
 		}
 		c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
+		c.AutoSpell = uint8(e.AutoSpell)
 		c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
 		c.Range, _ = w.CommandRange(e.ID)
 		if records[e.ID].Class == "Unit" {

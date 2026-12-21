@@ -19,8 +19,7 @@ func (w *World) resolveDamageAttribution(ci, ti int, damageKind int8) {
 		return
 	}
 	if source.Owner == 0 {
-		target.KillCreditSource = 0
-		target.HasKillCredit = false
+		target.clearKillCredit()
 		return
 	}
 	target.KillCreditSource = source.ID

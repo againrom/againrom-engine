@@ -21,7 +21,9 @@ func TestQuietSessionBlowSkipsTheHookForAComputerAttackerOnAPlayer(t *testing.T)
 		if !tc.computer {
 			attacker, victim = SelfSlot, asSide
 		}
-		w := asWorld(t, true, asFighter(asHero, attacker, 30, 40), asFighter(asFoeA, victim, 31, 40))
+		a := asFighter(asHero, attacker, 30, 40)
+		a.TypeID = HumanTypeID
+		w := asWorld(t, true, a, asFighter(asFoeA, victim, 31, 40))
 		w.SetBuildRules(tc.rules)
 		w.resolveBlow(0, 1, nil)
 		if got := w.attackNoticeAt(1).Cell != 0; got != tc.wantNoted {

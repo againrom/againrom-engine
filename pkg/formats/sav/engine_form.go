@@ -323,8 +323,9 @@ const (
 	commandAlarm     = 0x54
 	commandNoticeEnd = 0x5b
 	// commandRange is the range byte, commandDetector the detection radius.
-	commandRange    = 0x14
-	commandDetector = 0x71
+	commandRange     = 0x14
+	commandDetector  = 0x71
+	commandAutoSpell = 0x78
 	// commandCell is the cell a cast at a cell aims at.
 	commandCell     = 0x3c
 	commandCellMove = 0xb0
@@ -368,6 +369,7 @@ type CommandKeep struct {
 	CommandStrike
 	Struck, Order bool
 	Range, Reach  uint8
+	AutoSpell     uint8
 	Post          uint16
 	Detector      *uint8
 	// Loaded is the block a LOAD held, with each reference slot resolved;
@@ -436,6 +438,7 @@ func (k CommandKeep) write(fresh []byte) []byte {
 	if k.Detector != nil {
 		out[commandDetector] = *k.Detector
 	}
+	out[commandAutoSpell] = k.AutoSpell
 	if k.Struck {
 		put16(out, 0x16, k.Stamp)
 		put32(out, 0x94, k.Striker)

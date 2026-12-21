@@ -21,6 +21,8 @@ modder or developer can notice gets no entry.
 
 - [ROM1] A Ghost raised by Control Spirit with zero health now falls and disappears. Saving and loading during the fall keeps the time left.
 - [ROM1] A creature that knows a spell now shows SPELLCASTER on its fully revealed card even when it is worth no experience.
+- [ROM2] Mages on Guard or Stand Ground now judge targets by the range of their selected autocast spell when they have enough mana. Otherwise they use their weapon range.
+- [ROM2] Mission saves now carry each unit’s autocast choice in the records the original game reads. Loading those records restores the choice.
 - [ROM2] Multiplayer screens: the character list's brighter unselected New Character row, the column's top and bottom ornaments moving with a scrolled list, and TCP/IP Settings drawn over Select Connection, as in the original.
 - [ROM2] New Character now asks a Clan under the Name and keeps it with the name; Select Connection shows its head and the dark bar on the selected row, and Create or Join Game's heads, row ends and dark Join match the original.
 - [ROM1] A weak unit of a Move group that stood still at a cell it could not reach and then flees keeps that stop, as in the original; before, the flee freed it and it walked on.
@@ -32,6 +34,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] A weapon swing from a unit with no type definition no longer alerts the target or turns the two sides against each other.
 - [BASE] New command `png2spr256` saves PNG frames as a `.256` sprite sheet (one frame per PNG, a shared or built palette, up to 256 colours), for spell and other mod sheets.
 - [BASE] Map editor: Save As onto the map own file writes over it, as Save does.
 - [BASE] Map editor: on the Items page the material matrix stays under the Base row in the left column; the sack picker shows a mod material row own picture.
