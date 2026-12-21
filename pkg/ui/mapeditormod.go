@@ -1444,7 +1444,7 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		return true
 	}
 	if part == popupStretch {
-		e.modFull = !e.modFull
+		e.stretchPopup(popObject, &e.modFull)
 		return true
 	}
 	if part == popupTab {

@@ -20,7 +20,7 @@ func skipWindowSystemOffMainThread(t *testing.T) {
 
 func TestStarterWindowRowHoldsItsForm(t *testing.T) {
 	skipWindowSystemOffMainThread(t)
-	if want := (widgetkit.WindowRow{W: 760, H: 760}); starterWindow != want {
+	if want := (widgetkit.WindowRow{W: 760, H: 760, MinW: 760, MinH: 760, Resizable: true}); starterWindow != want {
 		t.Fatalf("starterWindow = %+v, want %+v", starterWindow, want)
 	}
 	w, h := ebiten.WindowSize()
@@ -33,7 +33,7 @@ func TestStarterWindowRowHoldsItsForm(t *testing.T) {
 	if gw, gh := ebiten.WindowSize(); gw != 760 || gh != 760 {
 		t.Errorf("window %dx%d, want 760x760", gw, gh)
 	}
-	if got := ebiten.WindowResizingMode(); got != ebiten.WindowResizingModeDisabled {
-		t.Errorf("resizing mode %v, want disabled", got)
+	if got := ebiten.WindowResizingMode(); got != ebiten.WindowResizingModeEnabled {
+		t.Errorf("resizing mode %v, want enabled", got)
 	}
 }

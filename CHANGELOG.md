@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] The map editor's mod window stretch button now works also after the window was dragged or resized, and the starter window can be maximized and resized, its picture scaling to fit.
 - [BASE] A walking unit now covers its neighbour, or goes behind it, halfway through its step, as in the original.
 - [ROM1] When a mission starts or you load an original save, triggers now use the first action or check in place of one that refers to a missing unit, group, player or building.
 - [ROM1] A Ghost raised by Control Spirit with zero health now falls and disappears. Saving and loading during the fall keeps the time left.

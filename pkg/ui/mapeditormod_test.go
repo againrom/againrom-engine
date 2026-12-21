@@ -542,3 +542,33 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 func (p *modesWorkspace) ModMapActions() ([]ModMapAction, bool) { return p.actions, p.actionsOpen }
 
 func (p *modesWorkspace) OpenMapInMod() bool { return p.openInMod }
+
+func TestModWindowStretchButtonResizesTheWindow(t *testing.T) {
+	for _, sized := range []bool{false, true} {
+		e, _ := newModesEditor(t, "workspace")
+		e.window = image.Pt(1920, 1080)
+		_ = e.Key("package")
+		rect := func() image.Rectangle {
+			s, _, _ := e.objectSpec()
+			return layoutPopup(s, e.font, e.bodyFont()).Rect
+		}
+		if sized {
+			e.drag, e.dragEdge = popObject, edgeRight|edgeBottom
+			e.resizePopup(image.Pt(-200, -100))
+			e.drag, e.dragEdge = popNone, 0
+		}
+		press := func() {
+			s, _, _ := e.objectSpec()
+			r := layoutPopup(s, e.font, e.bodyFont()).Stretch
+			e.chromePress(popObject, r.Min.Add(r.Size().Div(2)), false)
+		}
+		before := rect()
+		press()
+		full := rect()
+		press()
+		t.Logf("sized %v: before %v stretched %v again %v modFull %v", sized, before, full, rect(), e.modFull)
+		if full == before || full.Dx() < 1900 || rect() == full || rect().Dx() >= full.Dx() {
+			t.Errorf("sized %v: stretch %v -> %v -> %v", sized, before, full, rect())
+		}
+	}
+}

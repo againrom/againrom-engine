@@ -20,6 +20,9 @@ type window struct {
 	dialogInputRelease bool
 	// scale is the device scale the last LayoutF set; 0 before the first.
 	scale float64
+	// off is where the picture's corner lies in device pixels; the picture is
+	// centred when the window is larger than it.
+	off image.Point
 }
 
 // desktop is the window system the starter ends in: the call that gives the
@@ -29,8 +32,9 @@ var desktop = struct {
 	run     func(ebiten.Game) error
 }{widgetkit.SetWindowIcon, ebiten.RunGame}
 
-// starterWindow is the size the starter's layout is drawn for, fixed.
-var starterWindow = widgetkit.WindowRow{W: winW, H: winH}
+// starterWindow is the size the starter's layout is drawn for. The window resizes
+// and maximizes; the picture scales to fit and never below this size.
+var starterWindow = widgetkit.WindowRow{W: winW, H: winH, MinW: winW, MinH: winH, Resizable: true}
 
 func runWindow(a *app) error {
 	if a.deps.pathDialog == nil {
@@ -119,6 +123,7 @@ func (w *window) Draw(screen *ebiten.Image) {
 		op.GeoM.Scale(w.scale, w.scale)
 		op.Filter = ebiten.FilterLinear
 	}
+	op.GeoM.Translate(float64(w.off.X), float64(w.off.Y))
 	screen.DrawImage(w.img, &op)
 }
 
@@ -127,11 +132,11 @@ func (w *window) Layout(int, int) (int, int) { return winW, winH }
 // LayoutF answers the window's device pixels and keeps their scale.
 func (w *window) LayoutF(outsideW, outsideH float64) (float64, float64) {
 	s := widgetkit.WindowPixels(outsideW, outsideH, widgetkit.MonitorDeviceScale())
-	w.scale = s.Scale
+	w.scale, w.off = widgetkit.FitContent(s.Device.X, s.Device.Y, winW, winH, s.Scale)
 	return s.LayoutF()
 }
 
 func (w *window) cursor() image.Point {
 	x, y := ebiten.CursorPosition()
-	return image.Pt(widgetkit.PointOfDevice(x, y, w.scale))
+	return image.Pt(widgetkit.PointOfFit(x, y, w.scale, w.off))
 }
