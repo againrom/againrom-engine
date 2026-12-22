@@ -151,3 +151,13 @@ var projectileAimPoints = [...]func(*World, Entity) (int32, int32){
 	},
 	aimAtSavedPoint: (*World).savedProjectileTargetPoint,
 }
+
+// structureAimPoints is the point a projectile's driver aims at a structure:
+// the first game's is the centre of the whole footprint (UNIT-345), the
+// second's the centre of the anchor cell.
+var structureAimPoints = [...]func(Structure) (int32, int32){
+	aimAtCentre: func(s Structure) (int32, int32) {
+		return s.Col*256 + int32(s.Width)*128, s.Row*256 + int32(s.Height)*128
+	},
+	aimAtSavedPoint: structureTargetPoint,
+}

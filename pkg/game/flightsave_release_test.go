@@ -422,8 +422,8 @@ func TestReleaseStructureShotSurvivesSaveAndLoad(t *testing.T) {
 	born := flightAwait(t, f, app, func(p sim.SavedProjectile, d sim.SavedProjectileDriver) bool {
 		return d.TargetStructure && p.ActionSegments > 1
 	})
-	if born.ActionTarget != int32(sid) || born.ActionX != target.Col*256+128 || born.ActionY != target.Row*256+128 {
-		t.Fatalf("the structure shot %+v, want key %d aimed at the anchor's centre", born, sid)
+	if born.ActionTarget != int32(sid) || born.ActionX != target.Col*256+int32(target.Width)*128 || born.ActionY != target.Row*256+int32(target.Height)*128 {
+		t.Fatalf("the structure shot %+v, want key %d aimed at the footprint's centre", born, sid)
 	}
 	_, label := flightKit(f, true)
 	raw, run := flightWitness(t, app, dir, mw, born, structureEffect(sid), label)

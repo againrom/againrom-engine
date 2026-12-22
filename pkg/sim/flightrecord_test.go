@@ -6,36 +6,49 @@ import (
 )
 
 // A shot at a structure is an ordinary unit-shot record whose target key is
-// the structure's id and whose aim is its anchor cell's centre (SAV-1197).
-func TestReleaseUnitShotAtAStructureHomesOnItsAnchor(t *testing.T) {
-	w := shotWorld(t, shotPair(4)...)
-	w.DeclareStructures([]Structure{{ID: 40, Col: 6, Row: 4, Width: 1, Height: 1, MaxHealth: 50}})
-	w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = 40, AttackTargetStructure
-	if !w.ReleaseUnitShot(UnitShot{Shooter: 1, Picture: 13, Phases: 1}) {
-		t.Fatal("no record built for a structure target")
-	}
-	p, ok := savedProjectileOf(w, 0)
-	if !ok || p.ActionTarget != 40 || p.ActionX != 6*256+128 || p.ActionY != 4*256+128 || p.Picture != 13 {
-		t.Fatalf("record %+v, want picture 13 keyed 40 aimed at the centre of (6,4)", p)
-	}
-	d := w.SavedWorldEffectDrivers().Projectiles[0]
-	if !d.TargetStructure || !d.HasTarget || d.Target != 40 {
-		t.Fatalf("driver %+v, want a structure target 40", d)
-	}
-	for p.ActionSegments > 0 {
-		Step(w, nil)
-		p, _ = savedProjectileOf(w, 0)
-	}
-	if p.X != p.ActionX || p.Y != p.ActionY {
-		t.Fatalf("the last segment ends at %d,%d, not on the anchor", p.X, p.Y)
-	}
-	// The driver row's structure flag survives the World's binary form.
-	var cold World
-	if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil {
-		t.Fatal(err)
-	}
-	if got := cold.SavedWorldEffectDrivers().Projectiles[0]; got != d {
-		t.Fatalf("restored driver %+v, want %+v", got, d)
+// the structure's id. Its segments are measured to the anchor cell's centre;
+// the first game's driver aims at the whole footprint's centre (SAV-1197,
+// UNIT-345), the second's at the anchor cell's.
+func TestReleaseUnitShotAtAStructureHomesOnItsFootprint(t *testing.T) {
+	for _, tc := range []struct {
+		second     bool
+		aimX, aimY int32
+	}{{false, 6*256 + 384, 4*256 + 256}, {true, 6*256 + 128, 4*256 + 128}} {
+		w := shotWorld(t, shotPair(4)...)
+		if tc.second {
+			secondProfileOf(w)
+		}
+		w.DeclareStructures([]Structure{{ID: 40, Col: 6, Row: 4, Width: 3, Height: 2, MaxHealth: 50}})
+		w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = 40, AttackTargetStructure
+		if !w.ReleaseUnitShot(UnitShot{Shooter: 1, Picture: 13, Phases: 1}) {
+			t.Fatal("no record built for a structure target")
+		}
+		p, ok := savedProjectileOf(w, 0)
+		if !ok || p.ActionTarget != 40 || p.ActionX != tc.aimX || p.ActionY != tc.aimY || p.Picture != 13 {
+			t.Fatalf("second=%v record %+v, want picture 13 keyed 40 aimed at %d,%d", tc.second, p, tc.aimX, tc.aimY)
+		}
+		d := w.SavedWorldEffectDrivers().Projectiles[0]
+		if !d.TargetStructure || !d.HasTarget || d.Target != 40 {
+			t.Fatalf("driver %+v, want a structure target 40", d)
+		}
+		for p.ActionSegments > 0 {
+			Step(w, nil)
+			p, _ = savedProjectileOf(w, 0)
+		}
+		if p.X != tc.aimX || p.Y != tc.aimY {
+			t.Fatalf("second=%v the last segment ends at %d,%d, not on the aim", tc.second, p.X, p.Y)
+		}
+		if tc.second {
+			continue
+		}
+		// The driver row's structure flag survives the World's binary form.
+		var cold World
+		if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil {
+			t.Fatal(err)
+		}
+		if got := cold.SavedWorldEffectDrivers().Projectiles[0]; got != d {
+			t.Fatalf("restored driver %+v, want %+v", got, d)
+		}
 	}
 }
 

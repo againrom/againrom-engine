@@ -43,14 +43,14 @@ func TestSecondSearchStopsOncePerPairInEveryArm(t *testing.T) {
 
 // A group's candidate list follows the world list, the order the actor
 // traversal keeps and a save restores, so the first of two equal scores is the
-// earlier one in that list. The first game keeps entity order.
+// earlier one in that list, in both games (AI-1490, R2-ENGINE-2176).
 func TestSecondGroupCandidatesFollowTheWorldListOrder(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		second bool
 		want   string
 	}{
-		{"first game", false, "[1 2]"},
+		{"first game", false, "[2 1]"},
 		{"second game", true, "[2 1]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

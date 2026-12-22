@@ -84,10 +84,9 @@ func dinaParty(iglez, dina bool) []mapload.PartyMember {
 }
 
 // dinaFigures is what each speaker of the second game draws: Dina is a hero
-// woman mage, the table's row at key 23 a man mage who is not a hero.
+// woman mage, and the man mage in the table's row at key 23 is never drawn.
 var (
 	dinaFigure      = figureID{Dir: data.FigureDirWomanMage, Face: 20, Hero: true}
-	manMageFigure   = figureID{Dir: data.FigureDirManMage, Face: 1}
 	iglezFigure     = figureID{Dir: data.FigureDirManFighter, Face: 49, Hero: true}
 	heroFigure      = figureID{Dir: data.FigureDirManFighter, Face: 1, Hero: true}
 	innPatronFigure = figureID{Dir: data.FigureDirManFighter, Face: 46}
@@ -186,17 +185,17 @@ type dinaCase struct {
 var dinaCases = []dinaCase{
 	{"Dina in the party", true, true, 23, dinaFigure},
 	{"Dina and no Iglez", false, true, 23, dinaFigure},
-	{"no member of identity 23", true, false, 23, manMageFigure},
-	{"the hero alone", false, false, 23, manMageFigure},
+	{"no member of identity 23", true, false, 23, dinaFigure},
+	{"the hero alone", false, false, 23, dinaFigure},
 	{"Iglez with Dina", true, true, 22, iglezFigure},
 	{"the hero with Dina", true, true, 21, heroFigure},
 	{"the inn patron with Dina", true, true, 2108, innPatronFigure},
 }
 
 // In a second-game town talk a line of NPC 23 draws the carried member of
-// identity 23, Dina, once she is in the party; with no such member it draws
-// the Humans row whose own server id is 23, as before. The other speakers keep
-// their faces.
+// identity 23, Dina, once she is in the party, and before that the figure of
+// the row she is built from, not the row whose own server id is 23
+// (R2-ENGINE-5010). The other speakers keep their faces.
 func TestSecondGameTownTalkDrawsDina(t *testing.T) {
 	faces := speakerFaces(dinaSpeakerTable())
 	for _, tc := range dinaCases {
@@ -251,8 +250,8 @@ func TestSecondGameMissionLineDrawsDina(t *testing.T) {
 // In a second-game mission whose map places the Humans row a companion is built
 // from (Mage_Hero, server id 10230), a line of that companion's identity draws
 // the placed person: Dina stands in the map before she joins. A map that
-// places no such row draws the row at the key, as before; the other speakers
-// keep their faces.
+// places no such row draws that row's figure; the other speakers keep their
+// faces.
 func TestSecondGameMissionLineDrawsThePlacedCompanion(t *testing.T) {
 	table := dinaSpeakerTable()
 	faces := speakerFaces(table)
@@ -267,7 +266,7 @@ func TestSecondGameMissionLineDrawsThePlacedCompanion(t *testing.T) {
 	}{
 		{"Dina placed in the map", []alm.Unit{patron, dina}, false, 23, dinaFigure},
 		{"Dina placed as a roster person", []alm.Unit{patron, dina}, true, 23, dinaFigure},
-		{"no Dina placed", []alm.Unit{patron}, false, 23, manMageFigure},
+		{"no Dina placed", []alm.Unit{patron}, false, 23, dinaFigure},
 		{"Dina placed, the hero's line", []alm.Unit{patron, dina}, true, 21, heroFigure},
 		{"Dina placed, Iglez's line", []alm.Unit{patron, dina}, true, 22, iglezFigure},
 		{"Dina placed, the patron's line", []alm.Unit{patron, dina}, true, 2108, innPatronFigure},

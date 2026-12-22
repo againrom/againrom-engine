@@ -21,6 +21,9 @@ modder or developer can notice gets no entry.
 
 - [BASE] Text drawn at its own size (the editor on an ordinary monitor, the game in a window of frame size) is no longer blurred: the letters are sharp, without a light edge.
 - [ROM1] A unit struck down to exactly zero health no longer leaves its group's count at once: as in the original, a map script counts a fallen unit until its body is gone, so "group destroyed" events wait for that.
+- [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.
+- [ROM1] Arrows and other shots at a building larger than one cell now fly to its middle instead of its corner cell.
+- [ROM2] Dina's lines before she joins the party now show her portrait, not that of an unarmed male mage.
 
 ### For map makers and modders
 

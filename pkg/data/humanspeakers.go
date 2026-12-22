@@ -5,13 +5,12 @@ package data
 // at key me when positive. Server ids above 10000 give colliding keys
 // (R2-ENGINE-072) and no record, except a row companions names: companions
 // maps a row's server id to the identity key the party member built from it
-// carries. That record is a hero, never the player's own. It fills its key
-// where no row's own server id is that key (DIV-4199); where one is, the
-// row's record keeps the key and holds the hero's as Joined, which a speaker
-// of that identity in the party draws instead.
+// carries. That record is a hero, never the player's own, and owns its key:
+// a row whose own server id is the key is looked up only without it
+// (R2-ENGINE-5010).
 func HumanSpeakerFaces(c Collection, me int32, companions map[int32]int32, outfit func(row int) Equipment) map[int32]NPCFace {
 	out := map[int32]NPCFace{}
-	joined := map[int32]NPCFace{}
+	heroes := map[int32]NPCFace{}
 	for i := 1; i < c.Len(); i++ {
 		p := c.EntryParams(i)
 		key, ok := HumanServerID(p)
@@ -42,18 +41,13 @@ func HumanSpeakerFaces(c Collection, me int32, companions map[int32]int32, outfi
 			rec.Worn = outfit(i)
 		}
 		if companion {
-			joined[key] = rec
+			heroes[key] = rec
 		} else {
 			out[key] = rec
 		}
 	}
-	for key, rec := range joined {
-		if own, held := out[key]; held {
-			own.Joined = &rec
-			out[key] = own
-		} else {
-			out[key] = rec
-		}
+	for key, rec := range heroes {
+		out[key] = rec
 	}
 	if me > 0 {
 		out[me] = NPCFace{Kind: NPCNoPicture, Tokens: NPCTokens(NPCTokenHero) | NPCTokens(NPCTokenMe)}

@@ -526,7 +526,7 @@ func (w *World) stepSavedProjectile(d *SavedProjectileDriver) *ProjectileMark {
 	var mark *ProjectileMark
 	if d.TargetStructure {
 		if at := indexOfStructure(w.structures, StructureID(d.Target)); at >= 0 {
-			p.ActionX, p.ActionY = structureTargetPoint(w.structures[at])
+			p.ActionX, p.ActionY = structureAimPoints[w.game.projectileAim](w.structures[at])
 			resolved = true
 		}
 	} else if d.HasTarget && !d.TargetDetached {

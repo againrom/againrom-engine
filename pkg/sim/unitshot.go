@@ -124,10 +124,8 @@ func (w *World) driveNewRecord(i, calls int, preMove func(x, y int32), marks ...
 	}
 }
 
-// structureTargetPoint is the point a record aims at for a structure: the
-// centre of its anchor cell. The original derives the point as for any
-// drawable; whether a structure's anchor equals a unit's is open (SAV-1197,
-// DIV-2846).
+// structureTargetPoint is the point a shot's segments are measured to for a
+// structure: the centre of its anchor cell (SAV-1197, UNIT-345).
 func structureTargetPoint(s Structure) (int32, int32) {
 	return s.Col*256 + 128, s.Row*256 + 128
 }

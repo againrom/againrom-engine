@@ -246,11 +246,6 @@ type NPCFace struct {
 	// Worn is what a synthesised NPCFigure speaker wears; a registry record
 	// leaves it empty, so its speaker is bare (DLG-SPEAKER-022).
 	Worn Equipment
-
-	// Joined is the record of the party member who carries this key's identity
-	// when a row's own server id holds the key: a live member of that identity
-	// is matched by it, and with no such member the key's own record answers.
-	Joined *NPCFace
 }
 
 // NPCUnit is a unit of a mod's map: the mod's id, the map's path in the mod

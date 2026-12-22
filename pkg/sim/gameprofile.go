@@ -188,7 +188,7 @@ type gameProfile struct {
 	searchStop searchStopRule
 	// worldListSweep: a group's candidate sweep walks the world list order,
 	// the actor traversal a save keeps, and not the entity order
-	// (R2-ENGINE-2176).
+	// (AI-1490, R2-ENGINE-2176).
 	worldListSweep      bool
 	nearSearchFootprint bool
 	// nearLargeRule: the budget rule of the near search of a unit larger than
@@ -491,7 +491,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				stackCount:                 stackCountFull,
 				castApproach:               firstGameCastApproach,
 				searchStop:                 searchStopEvery,
-				worldListSweep:             false,
+				worldListSweep:             true,
 				nearSearchFootprint:        false,
 				nearLargeRule:              scaledBudget,
 				standing:                   standingByArrival,
