@@ -3265,6 +3265,7 @@
 "editor.dialogue.check.notext" = "Reply %[2]d of node %[1]s has no text."
 "editor.dialogue.check.notextnode" = "Node %[1]s has no text."
 "editor.dialogue.check.mark" = "Reply %[2]d of node %[1]s is marked with variable %[3]d, which the map does not have."
+"editor.dialogue.check.markclock" = "Reply %[2]d of node %[1]s is marked with variable %[3]d, which counts the script passes, so the reply is never offered. Delete the reply and add it again."
 "editor.dialogue.check.talkreplies" = "Node %[1]s offers replies; a tavern talk shows its pages one after another."
 "editor.dialogue.err.name" = "The name needs 1 to 32 lower-case letters, digits or underscores."
 "editor.dialogue.err.exists" = "A dialogue named %s exists already."

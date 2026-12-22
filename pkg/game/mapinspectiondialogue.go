@@ -352,31 +352,32 @@ var dialogueIssueWords = map[mod.DialogueRule]string{
 	mod.RuleNameTwice:   "editor.dialogue.check.nametwice",
 	mod.RuleNoText:      "editor.dialogue.check.notext",
 	mod.RuleMarkPast:    "editor.dialogue.check.mark",
+	mod.RuleMarkClock:   "editor.dialogue.check.markclock",
 }
 
 // DialogueIssues are the file checks of d against this map.
 func (s *mapInspectionEdits) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	variables := 0
+	variables, clock := 0, 0
 	if s.model != nil {
-		variables = dialogueVariables(s.model)
+		variables, clock = dialogueVariables(s.model), s.model.Profile().TickRegister
 	}
-	return dialogueIssues(d, variables)
+	return dialogueIssues(d, variables, clock)
 }
 
 // dialogueIssues are the file checks of d with variables script variables
-// for its once marks.
-func dialogueIssues(d ui.DialogueData, variables int) []ui.DialogueIssue {
+// for its once marks, clock the one the script pass counts in.
+func dialogueIssues(d ui.DialogueData, variables, clock int) []ui.DialogueIssue {
 	var out []ui.DialogueIssue
 	f := toDialogue("", d, nil, nil)
-	for _, i := range mod.CheckDialogue(f, variables, f.NamedNodes()) {
+	for _, i := range mod.CheckDialogue(f, variables, clock, f.NamedNodes()) {
 		out = append(out, ui.DialogueIssue{Rule: dialogueIssueWords[i.Rule], Node: i.Node, Reply: i.Reply, Other: i.Other})
 	}
 	return out
 }
 
-// FreeMark is the highest script variable below the variable count that no
-// node addresses, no check result takes and no dialogue reply marks, -1 when
-// none is left.
+// FreeMark is the highest script variable below the variable count that may be
+// given out and that no node, label or dialogue reply holds, -1 when none is
+// left.
 func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
 	if s.model == nil {
 		return -1
@@ -386,7 +387,13 @@ func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
 		return -1
 	}
 	used := variableRegisters(sc)
-	for _, b := range s.dialogueHeld() {
+	held := s.dialogueHeld()
+	if s.workspace != nil {
+		for r := range liveLabels(sc, s.model.Profile(), s.workspace.Labels) {
+			used[r] = true
+		}
+	}
+	for _, b := range held {
 		if f, err := mod.ParseDialogue("", b); err == nil {
 			for _, n := range f.Nodes {
 				for _, r := range n.Replies {
@@ -404,8 +411,8 @@ func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
 			}
 		}
 	}
-	for v := dialogueVariables(s.model) - 1; v >= len(sc.Conditions); v-- {
-		if !used[uint32(v)] {
+	for v := dialogueVariables(s.model) - 1; v >= 0; v-- {
+		if variableFree(sc, s.model.Profile(), used, uint32(v)) {
 			return v
 		}
 	}
@@ -826,7 +833,7 @@ func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
 // DialogueIssues are the file checks of d, with no script variable to mark
 // a reply, and each page that offers replies.
 func (f modTalkFolder) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	out := dialogueIssues(d, 0)
+	out := dialogueIssues(d, 0, 0)
 	word := "editor.dialogue.check.talkreplies"
 	for _, n := range d.Nodes {
 		if len(n.Replies) > 0 {

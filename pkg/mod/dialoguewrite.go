@@ -12,7 +12,7 @@ import (
 // WriteDialogue is d as a dialogue file ParseDialogue reads back equal. A
 // dialogue the file cannot hold is refused with the check's first issue.
 func WriteDialogue(d Dialogue) ([]byte, error) {
-	if issues := CheckDialogue(d, 0, d.NamedNodes()); len(issues) != 0 {
+	if issues := CheckDialogue(d, 0, 0, d.NamedNodes()); len(issues) != 0 {
 		return nil, refuseWords("dlg.writeissue", "dialogue %s: %s", d.File, issues[0].Text())
 	}
 	return writeRowFile(nil, d, rowFile[Dialogue]{
@@ -175,6 +175,9 @@ const (
 	RuleNoText
 	// RuleMarkPast: a once reply's mark is not one of the map's variables.
 	RuleMarkPast
+	// RuleMarkClock: a once reply's mark is the variable the script pass
+	// counts in, which is never 0 in play.
+	RuleMarkClock
 )
 
 // DialogueIssue is one refusal of CheckDialogue. Node is the node's name,
@@ -205,6 +208,8 @@ func (i DialogueIssue) Text() string {
 		return fmt.Sprintf("node name %s is used twice", i.Node)
 	case RuleNoText:
 		return fmt.Sprintf("node %s reply %d has no text", i.Node, i.Reply)
+	case RuleMarkClock:
+		return fmt.Sprintf("node %s reply %d: variable %d counts the script passes", i.Node, i.Reply, i.Other)
 	}
 	return fmt.Sprintf("node %s reply %d: variable %d is not a variable of the map", i.Node, i.Reply, i.Other)
 }
@@ -212,9 +217,9 @@ func (i DialogueIssue) Text() string {
 // CheckDialogue lists what keeps d from being written: no node, a fifth
 // reply, a next node that does not exist, an empty (when names) or repeated
 // node name, a node or reply with no text, and, when variables is not 0, a
-// once reply whose mark is not below it. A node with no name is shown by its
-// id.
-func CheckDialogue(d Dialogue, variables int, names bool) []DialogueIssue {
+// once reply whose mark is not below it or is clock, the variable the script
+// pass counts in. A node with no name is shown by its id.
+func CheckDialogue(d Dialogue, variables, clock int, names bool) []DialogueIssue {
 	var out []DialogueIssue
 	if len(d.Nodes) == 0 {
 		return []DialogueIssue{{Rule: RuleNoNode}}
@@ -250,6 +255,9 @@ func CheckDialogue(d Dialogue, variables int, names bool) []DialogueIssue {
 			}
 			if r.Once && variables != 0 && r.Mark >= variables {
 				out = append(out, DialogueIssue{Rule: RuleMarkPast, Node: label, Reply: k + 1, Other: r.Mark})
+			}
+			if r.Once && variables != 0 && r.Mark == clock {
+				out = append(out, DialogueIssue{Rule: RuleMarkClock, Node: label, Reply: k + 1, Other: r.Mark})
 			}
 		}
 	}

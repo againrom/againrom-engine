@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"againrom/pkg/ui"
@@ -116,5 +117,38 @@ func TestDialogueRefusesWhatTheChecksRefuseAndAUsedDialogueStays(t *testing.T) {
 	}
 	if mark := s.FreeMark(ui.DialogueData{}); mark != 99 {
 		t.Fatalf("free mark %d", mark)
+	}
+}
+
+// A once reply never takes the variable the script pass counts in, and a
+// dialogue that already holds it is named with its reply.
+func TestDialogueOnceMarkSkipsTheVariableThatCountsTheScriptPasses(t *testing.T) {
+	_, first := dialogueHost(t)
+	_, second := secondHost(t)
+	for _, c := range []struct {
+		host  *mapInspectionEdits
+		clock int
+		want  []int
+	}{
+		{first, 93, []int{99, 98, 97, 96, 95, 94, 92}},
+		{second, 999, []int{998}},
+	} {
+		d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Name: "start", Text: map[string]string{"en": "Hi"}}}}
+		var got []int
+		for range c.want {
+			got = append(got, c.host.FreeMark(d))
+			d.Nodes[0].Replies = []ui.DialogueReplyData{{Text: map[string]string{"en": "Once"}, Once: true, Mark: got[len(got)-1]}}
+			for _, mark := range got[:len(got)-1] {
+				d.Nodes[0].Replies = append(d.Nodes[0].Replies, ui.DialogueReplyData{Text: map[string]string{"en": "Once"}, Once: true, Mark: mark})
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("once marks %v, want %v", got, c.want)
+		}
+		d.Nodes[0].Replies = []ui.DialogueReplyData{{Text: map[string]string{"en": "Once"}, Once: true, Mark: c.clock}}
+		issues := c.host.DialogueIssues(d)
+		if len(issues) != 1 || issues[0].Rule != "editor.dialogue.check.markclock" || issues[0].Node != "start" || issues[0].Reply != 1 || issues[0].Other != c.clock {
+			t.Errorf("issues %+v", issues)
+		}
 	}
 }

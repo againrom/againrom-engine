@@ -245,6 +245,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The word "spellcaster" stands only on the card of someone who holds a spell, as in the original.
 - [ROM2] Equal items now join into one stack in the bag wherever they came from, as in the original.
 - [ROM2] The Flame Thrower no longer takes the shield off, as in the original.
+- [BASE] Map editor: a dialogue reply shown once no longer gets the variable that counts the script passes, so it is not gone from the start; a map that already has such a reply is reported with the dialogue and the reply when saved.
 
 ## 0.177.0
 

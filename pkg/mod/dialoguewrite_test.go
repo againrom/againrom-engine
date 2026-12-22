@@ -98,7 +98,7 @@ func TestCheckDialogueRefusesEachRuleWithItsIssue(t *testing.T) {
 		"no text":       {Dialogue{Nodes: []DialogueNode{{ID: 1, Name: "a", Text: text, Replies: []DialogueReply{{}}}}}, 0, RuleNoText},
 		"mark past":     {Dialogue{Nodes: []DialogueNode{{ID: 1, Name: "a", Text: text, Replies: []DialogueReply{{Text: text, Once: true, Mark: 120}}}}}, 100, RuleMarkPast},
 	} {
-		issues := CheckDialogue(c.d, c.vars, true)
+		issues := CheckDialogue(c.d, c.vars, 93, true)
 		if len(issues) == 0 || issues[0].Rule != c.rule {
 			t.Errorf("%s: issues %+v, want rule %d", name, issues, c.rule)
 		}
@@ -107,7 +107,7 @@ func TestCheckDialogueRefusesEachRuleWithItsIssue(t *testing.T) {
 		}
 	}
 	ok := Dialogue{Nodes: []DialogueNode{{ID: 1, Name: "a", Text: DialogueText{"ru": "я"}, Replies: []DialogueReply{{Text: DialogueText{"en": "b"}, Once: true, Mark: 99}}}}}
-	if issues := CheckDialogue(ok, 100, true); len(issues) != 0 {
+	if issues := CheckDialogue(ok, 100, 93, true); len(issues) != 0 {
 		t.Errorf("a text in one language and a mark below the variables is refused: %+v", issues)
 	}
 }

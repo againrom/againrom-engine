@@ -102,6 +102,13 @@ func variableRegisters(sc alm.Script) map[uint32]bool {
 	return out
 }
 
+// variableFree is whether variable r may be given out: used does not hold it,
+// the script pass does not count in it, and on an original map no check result
+// takes its register.
+func variableFree(sc alm.Script, limits scriptprofile.Profile, used map[uint32]bool, r uint32) bool {
+	return !used[r] && r != uint32(limits.TickRegister) && (sc.Extended || uint64(r) >= uint64(len(sc.Conditions)))
+}
+
 // nodeIndex is the index of the one node of nodes with id, -1 when none or
 // several carry it.
 func nodeIndex(nodes []alm.ScriptNode, id uint32) int {
