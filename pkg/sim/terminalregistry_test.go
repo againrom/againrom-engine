@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/binary"
+	"slices"
 	"testing"
 )
 
@@ -97,6 +98,29 @@ func TestTerminalRegistryRestorePreservesHealableAndRecoveredActors(t *testing.T
 	w.ReconcileTerminalActorRegistry(map[EntityID]uint32{1: 0x1000, 2: 0x2000})
 	if w.Hash() != before {
 		t.Fatal("terminal registry repair is not idempotent")
+	}
+}
+
+func TestTerminalRegistryRestoreTakesBodiesOutOfGroups(t *testing.T) {
+	for _, tc := range []struct {
+		stage DecayStage
+		want  []EntityID
+	}{
+		{DecayFallen, []EntityID{1, 2}},
+		{DecayBones, []EntityID{2}},
+	} {
+		w := terminalRegistryWorld(t)
+		w.entities[0].HP, w.entities[0].Decay = -76, tc.stage
+		w.savedGroups = &savedGroupState{Groups: []SavedGroup{{ID: 1, Members: []SavedGroupMember{
+			{Archive: 1, Entity: 1, Bound: true}, {Archive: 2, Entity: 2, Bound: true}}}}}
+		w.ReconcileTerminalActorRegistry(map[EntityID]uint32{1: 0x1000, 2: 0x2000})
+		var got []EntityID
+		for _, m := range w.savedGroups.Groups[0].Members {
+			got = append(got, m.Entity)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Fatalf("stage %d: Group members %v, want %v", tc.stage, got, tc.want)
+		}
 	}
 }
 

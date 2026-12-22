@@ -19,7 +19,7 @@ func (w *World) detachTerminalRegistry(id EntityID, removed bool) {
 	w.clearTerminalRegistry(map[EntityID]bool{id: true}, map[uint32]bool{w.entities[i].SourceBinding.Identity: true}, nil)
 }
 
-// HERO-DEATH-026: terminal bodies release actor slots and stop actor dispatch.
+// HERO-DEATH-026, SAV-1787: terminal bodies leave slots, dispatch, and Groups.
 func (w *World) ReconcileTerminalActorRegistry(bindings map[EntityID]uint32) {
 	ids, keys := map[EntityID]bool{}, map[uint32]bool{}
 	var bodyCells []uint16
@@ -55,6 +55,7 @@ func (w *World) ReconcileTerminalActorRegistry(bindings map[EntityID]uint32) {
 		}
 	}
 	w.clearTerminalRegistry(ids, keys, bodyCells)
+	w.dropSavedMembers(ids)
 }
 
 func (w *World) unoccupiedBodyBits(ids map[EntityID]bool, bodyCells []uint16) map[uint16]byte {

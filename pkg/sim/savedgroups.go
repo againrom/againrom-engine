@@ -367,9 +367,13 @@ func (w *World) SavedGroupIssues() []string {
 
 func (w *World) detachSavedMember(id EntityID) {
 	w.detachTerminalRegistry(id, false)
+	w.dropSavedMembers(map[EntityID]bool{id: true})
+}
+
+func (w *World) dropSavedMembers(ids map[EntityID]bool) {
 	for i := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[i]
-		g.Members = slices.DeleteFunc(g.Members, func(m SavedGroupMember) bool { return m.Bound && m.Entity == id })
+		g.Members = slices.DeleteFunc(g.Members, func(m SavedGroupMember) bool { return m.Bound && ids[m.Entity] })
 	}
 }
 
