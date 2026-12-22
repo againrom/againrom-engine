@@ -1358,8 +1358,9 @@ func (w *World) dropTerminalLoot(i int) bool {
 		return true
 	}
 	before := w.beginLoadMutation(i)
+	purse := w.deathPurse(i)
+	w.entities[i].Purse -= purse
 	if w.entities[i].discardsCorpseLoot() {
-		w.entities[i].Purse = 0
 		w.carried[i] = nil
 		w.equipment[i] = [EquipSlots]ItemInstance{}
 		syncWeaponItem(&w.entities[i], ItemInstance{})
@@ -1377,9 +1378,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 		}
 	} else if validCell {
 		gold, rolledItem, rolled := w.deathRoll(i)
-		// The unit's own purse joins the rolled gold (DIV-4946).
-		gold += w.entities[i].Purse
-		w.entities[i].Purse = 0
+		gold += purse
 		if gold != 0 || rolled || w.holdsSomething(i) {
 			items := expandItems(w.carried[i])
 			// Original drop order: carried items, slot 2, slot 1, then slots
@@ -1403,11 +1402,12 @@ func (w *World) dropTerminalLoot(i int) bool {
 				// The rolled item joins the bag after its holdings.
 				items = append(items, rolledItem)
 			}
-			items = w.deathBagAt(x, y, items)
 			if gold != 0 || len(items) != 0 {
-				w.pourSack(x, y, gold, items)
+				if items = w.deathBagAt(x, y, items); gold != 0 || len(items) != 0 {
+					w.pourSack(x, y, gold, items)
+				}
+				w.markHeroSack(i, x, y)
 			}
-			w.markHeroSack(i, x, y)
 			if w.equipment[i][slotWeapon].Empty() {
 				syncWeaponItem(&w.entities[i], ItemInstance{})
 			}

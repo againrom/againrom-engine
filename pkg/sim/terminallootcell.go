@@ -97,6 +97,15 @@ func (w *World) finishLegacyTeardown(i int) {
 	}
 }
 
+// deathPurse is what entity i's own purse adds to the rolled gold (DIV-4946);
+// a player's own hero keeps his in a session (R2-ENGINE-5075).
+func (w *World) deathPurse(i int) uint32 {
+	if w.playersOwnHero(w.entities[i]) {
+		return 0
+	}
+	return w.entities[i].Purse
+}
+
 func (w *World) hasTerminalLoot(i int) bool {
 	e := w.entities[i]
 	if w.rollsAtDeath(e) && (e.GoldChance > 0 && (e.TreasureMin != 0 || e.TreasureMax != 0) || w.rollsDeathItem(e)) {
@@ -105,7 +114,7 @@ func (w *World) hasTerminalLoot(i int) bool {
 	if e.discardsCorpseLoot() {
 		return false
 	}
-	if e.Purse != 0 || len(w.carried[i]) != 0 {
+	if w.deathPurse(i) != 0 || len(w.carried[i]) != 0 {
 		return true
 	}
 	for slot, item := range w.equipment[i] {

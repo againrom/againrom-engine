@@ -160,6 +160,8 @@ modder or developer can notice gets no entry.
 - [ROM2] On a second-game map the object and forest brushes of the map editor offer the game's own 185 trees, stones and other objects by name and picture, and an object on the map reads its name. Before, there was one nameless "Blocking" to paint.
 - [ROM2] The spell book of the unit window works on a second-game map: a press gives the unit a spell or takes it away. The words under it say that the map gives the spell alone, no mana.
 - [ROM2] For a second-game map played outside the campaign the Map panel now says that the game shows no briefing and no sub-objectives, and the map report names an action that sets a sub-objective there.
+- [BASE] In a game for two over the network the joined player's hero leaves his things in a sack at every death. Before, after a light last blow his next death destroyed all he wore and carried.
+- [ROM1] In a game for two over the network a fallen hero comes back even if the other player took his sack with the quest papers in it. Before, he could vanish from the map for good.
 
 ## 0.177.0
 

@@ -18,6 +18,7 @@ func TestSessionPassKeepsAFallenHeroesSack(t *testing.T) {
 			w.SetBuildRules(BuildRules{SessionMap: true})
 			if hero {
 				w.SetMainHeroes([]EntityID{w.entities[0].ID})
+				w.SetBuildingVisits(true, []EntityID{w.entities[0].ID})
 			}
 			if !w.dropTerminalLoot(0) || len(w.sacks) != 1 || w.sacks[0].heroes != hero {
 				t.Fatalf("%s hero %v: sacks %+v", route, hero, w.sacks)

@@ -290,13 +290,21 @@ func (w *World) deathBagAt(x, y int32, items []ItemInstance) []ItemInstance {
 	return items
 }
 
-// markHeroSack marks the sack at (x, y), which entity i's death just added to,
-// when i is its owner's hero on a map whose pass reads the mark.
-func (w *World) markHeroSack(i int, x, y int32) {
-	if !w.game.sessionSackPass || !w.build.SessionMap {
-		return
+// playersOwnHero reports that e is his player's own hero in a multiplayer
+// session of either game, whose death follows the second game's rule
+// (R2-ENGINE-5075). sessionHeroHeld asks for any hero body.
+func (w *World) playersOwnHero(e Entity) bool {
+	if !w.visits {
+		return false
 	}
-	if hero, ok := w.innHero(w.entities[i].Owner); !ok || hero.ID != w.entities[i].ID {
+	hero, ok := w.innHero(e.Owner)
+	return ok && hero.ID == e.ID
+}
+
+// markHeroSack marks the sack at (x, y), which entity i's death just added to,
+// when i is a session hero on a map whose pass reads the mark.
+func (w *World) markHeroSack(i int, x, y int32) {
+	if !w.game.sessionSackPass || !w.build.SessionMap || !w.playersOwnHero(w.entities[i]) {
 		return
 	}
 	if j := w.savedGroundIndex(x, y); j >= 0 {

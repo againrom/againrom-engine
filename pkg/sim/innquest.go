@@ -132,9 +132,13 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	return slices.Clone(w.inn.InnGuests)
 }
 
+// innHero is the owner's own hero, alive or dead. A creature raised or
+// summoned from the dead pool may hold a consumed hero's id (poolCreation);
+// it carries the raised actor's mark (R2-ENGINE-782) and is nobody's hero:
+// the original's player goes on naming his own unit (R2-ENGINE-1864).
 func (w *World) innHero(owner uint32) (Entity, bool) {
 	for _, id := range w.mainHeroes {
-		if e, ok := w.Entity(id); ok && e.Owner == owner {
+		if e, ok := w.Entity(id); ok && e.Owner == owner && !e.SuppressRewards {
 			return e, true
 		}
 	}

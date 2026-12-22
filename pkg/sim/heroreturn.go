@@ -50,6 +50,14 @@ func (w *World) returnHero(i int, at CellPoint) {
 	RefreshBook(w.rules, &hero, w.spells)
 	hero.fillPools()
 	pack, worn := cloneStacks(w.carried[i]), cloneEquipment(w.equipment[i])
+	// The removal disposes of the body's item objects; what a friend's pickup
+	// sent to the body returns with him as new items.
+	for k := range pack {
+		pack[k].ObjectID = 0
+	}
+	for k := range worn {
+		worn[k].ObjectID = 0
+	}
 	if !w.remove([]EntityID{body.ID}) {
 		return
 	}

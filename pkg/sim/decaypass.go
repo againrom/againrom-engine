@@ -170,9 +170,14 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 const mainCorpseHP = -50
 
 // corpseHealth is the health e's body holds once its teardown has stored. The
-// main character leads the party, so it is the first main hero.
+// main character leads the party, so it is the first main hero; in a session
+// every player has his own, and no other unit of his is one.
 func (w *World) corpseHealth(e Entity) int32 {
-	if len(w.mainHeroes) > 0 && w.mainHeroes[0] == e.ID {
+	own := len(w.mainHeroes) > 0 && w.mainHeroes[0] == e.ID
+	if hero, ok := w.innHero(e.Owner); w.visits && ok {
+		own = hero.ID == e.ID
+	}
+	if own {
 		return mainCorpseHP
 	}
 	return e.HP
