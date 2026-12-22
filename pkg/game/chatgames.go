@@ -34,6 +34,9 @@ type chatAdapter struct {
 	unlockGate string
 	keys       map[byte]chatKey
 	help       []string
+	// hostileStats counts hostile units alone in the unit statistics and
+	// prints no empty lines before the totals (R2-ENGINE-5260).
+	hostileStats bool
 	// echo shows an ordinary line as chat and prints the debug letters'
 	// state lines.
 	echo      bool
@@ -89,7 +92,8 @@ const secondUnlock = "##Cowar"
 // The second game's commands: R2-ENGINE-295 (texts and order), R2-ENGINE-296
 // (campaign only; host and latency commands outside it), R2-ENGINE-297 (the
 // unlock gate), R2-ENGINE-298 (replies), R2-ENGINE-299 to R2-ENGINE-303 (the
-// commands) and R2-ENGINE-304 (debug letters). DIV-2774 to DIV-2777.
+// commands), R2-ENGINE-304 and R2-ENGINE-5260 (debug letters). DIV-2774 to
+// DIV-2777.
 var secondChat = chatAdapter{
 	commands: []chatCommandRow{
 		{text: "#kick ", gate: chatHost},
@@ -115,8 +119,9 @@ var secondChat = chatAdapter{
 		{text: "#event ", effect: chatEventMessage},
 	},
 	hostOutsideCampaign: true, unlockGate: secondUnlock,
-	keys:       map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode},
-	replyTime:  5 * time.Second,
+	keys:      map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
+	help:      []string{"<Alt-h> This help", "<Alt-q> Safe mode on/off", "<Alt-t> Script tracing on/off", "<Alt-i> Last turn full info", "<Alt-d> Turn timings debug", "<Alt-u> XP statistics"},
+	replyTime: 5 * time.Second, hostileStats: true,
 	launchLine: secondUnlock, unlockOnLoad: true,
 }
 

@@ -793,6 +793,8 @@ type App struct {
 	// world map, so the next entry always fires its first tick at once
 	// instead of waiting out a stale interval from an earlier visit.
 	worldMapTickAt time.Time
+	// worldMapCursor is whether the world map set its own cursor.
+	worldMapCursor bool
 
 	// headlessClock is this App's own advancing timestamp for headless
 	// dispatch (headlessAt, headless.go), zero until the first headless call.
@@ -2722,8 +2724,16 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// The next entry's first tick must fire at once rather than waiting
 		// out an interval left over from an earlier visit.
 		a.worldMapTickAt = time.Time{}
+		if a.worldMapCursor {
+			a.worldMapCursor = false
+			a.flow.cursor.SetCursor("default")
+		}
 	}
 	if onMap {
+		if name := world.WorldMapView().Cursor; name != "" {
+			a.worldMapCursor = true
+			a.flow.cursor.SetCursor(name)
+		}
 		if a.hasTownCursor {
 			world.WorldMapHover(a.townCursor)
 		} else {

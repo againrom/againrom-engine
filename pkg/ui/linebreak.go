@@ -178,9 +178,13 @@ func runeCount(s string) int { return len([]rune(s)) }
 
 // The rows.
 var (
-	// shopTipRule: shop tips, objectives and the like, a word never cut.
+	// shopTipRule: shop tips and the like, a word never cut.
 	shopTipRule = lineRule{Breaks: " ", Paras: parasCRLF, Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}
+	// questRowRule: an objective row. A line that ends at a space measures
+	// under the width with that space (R2-ENGINE-5316).
+	questRowRule = lineRule{Breaks: " ", Paras: parasCRLF, Collapse: collapseFields, Overflow: overflowKeep,
+		Strict: true, Lossless: true, SkipHead: true, SkipLead: true}
 	// documentRule: the documents panel's own rule. Pieces end at CRLF only (a
 	// lone LF or CR is data, so a bare CR cannot stall the walk) and are trimmed
 	// on the left, which drops blank lines but one at the start (TEXT-207).

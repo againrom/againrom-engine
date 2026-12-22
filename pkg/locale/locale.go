@@ -31,7 +31,8 @@ type Locale struct {
 	Counterpart string
 	// SecondSaveNameLimit is the second game's save-name box length (R2-ENGINE-443).
 	SecondSaveNameLimit int
-	// SecondSpeechHeroFallback is the known no-actor letter; zero is Unknown.
+	// SecondSpeechHeroFallback is the letter of a hero no unit carries (R2-ENGINE-5320);
+	// zero keeps the audience's own.
 	SecondSpeechHeroFallback byte
 }
 
@@ -47,7 +48,7 @@ const (
 
 var table = [...]Locale{
 	{Entry: "english", Selector: 0, Code: Fallback, BaseID: "rom1-en", Counterpart: "ru", SecondSaveNameLimit: 123, SecondSpeechHeroFallback: 's'},
-	{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: DOSCyrillic, WindowsCodePage: WindowsCyrillic, FontRemap: true, Counterpart: Fallback, SecondSaveNameLimit: 127},
+	{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: DOSCyrillic, WindowsCodePage: WindowsCyrillic, FontRemap: true, Counterpart: Fallback, SecondSaveNameLimit: 127, SecondSpeechHeroFallback: 's'},
 }
 
 // All is every known language, in table order.

@@ -304,10 +304,19 @@ func unitStatisticsLines(rows []unitStatRow) []string {
 
 func (mw *mapWorld) cheatUnitStatistics() {
 	var rows []unitStatRow
+	hostile, relations := mw.chatGame().hostileStats, mw.world.Relations()
 	for _, e := range mw.world.Entities() {
+		if hostile && !relations.Hostile(e.Owner, mw.localSlot) {
+			continue
+		}
 		var xp uint64
 		if e.ActorLoad.Source.Class != 0 {
 			xp = uint64(e.SourceNow().Experience)
+		} else if hostile {
+			xp = uint64(max(0, e.XPValue))
+			if e.TypeID >= 0 && e.TypeID < 0x1a {
+				xp = uint64(max(0, originalHumanPanelXPValue(e.SkillXP)))
+			}
 		}
 		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: xp}
 		if !e.Humanoid {
@@ -315,7 +324,10 @@ func (mw *mapWorld) cheatUnitStatistics() {
 		}
 		rows = append(rows, row)
 	}
-	for _, line := range unitStatisticsLines(rows) {
+	for i, line := range unitStatisticsLines(rows) {
+		if hostile && i > 0 && line == "" {
+			continue
+		}
 		mw.cheatMessage(line)
 	}
 }

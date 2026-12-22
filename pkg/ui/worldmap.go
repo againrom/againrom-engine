@@ -108,6 +108,9 @@ type WorldMapView struct {
 	ScrollMission int
 	// Text is drawn last, over every sprite, when present.
 	Text *WorldMapTextBlock
+	// Cursor names the pointer's cursor while the map is up; empty keeps the
+	// current one.
+	Cursor string
 	// PointerPicks reports that the pointer targets the nearest record and a
 	// press travels to it, rather than the scroll cards choosing.
 	PointerPicks  bool

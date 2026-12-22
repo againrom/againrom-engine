@@ -253,7 +253,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			}
 			p := structures[ref.Index]
 			order = artOrder{phase: artMainCell, cell: p.Cell, index: ref.Index, part: 1}
-			if v.structurePickGate(InspectionSubject{Kind: InspectionStructure, ID: p.StructureID}, p.Cell.X, p.Cell.Y) {
+			if v.structurePickGate(p.Cell, func() uint8 { return v.placementSight(p) }) {
 				inspection = InspectionSubject{Kind: InspectionStructure, ID: p.StructureID}
 			}
 			// The early pass already drew a flat one.

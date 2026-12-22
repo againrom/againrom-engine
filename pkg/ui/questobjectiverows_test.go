@@ -25,7 +25,7 @@ var questMarkColours = [3]color.RGBA{{R: 250, A: 255}, {G: 250, A: 255}, {B: 250
 // The objectives window's layout record against R2-ENGINE-888: below the
 // briefing, one row per shown objective with its mark at x 48..72 from
 // y - 3 and its text from x 80, the first row 16 below the briefing and 10 px
-// between rows; the window grows by the rows about the same centre and its
+// between rows, a row line the font height plus 4 (R2-ENGINE-5316); the window grows by the rows about the same centre and its
 // button moves below them. Without rows the window is the base panel.
 func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 	f := openMissionMenu(t)
@@ -40,7 +40,7 @@ func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 		{Text: long, Mark: 2}, {Text: "Plain", Mark: NoObjectiveMark}}
 	l := f.questLayout()
 	pitch := f.questPitch()
-	wantLines := []int{1, 1, len(shopTipLines(f.menuFont, long, questPanelRect.Dx()-128)), 1}
+	wantLines := []int{1, 1, len(f.questRowLines(long, questPanelRect.Dx()-128)), 1}
 	if wantLines[2] < 2 {
 		t.Fatalf("the long text wraps to %d lines", wantLines[2])
 	}
@@ -48,7 +48,7 @@ func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 	var ys []int
 	for _, n := range wantLines {
 		ys = append(ys, y)
-		y += n*pitch + 10
+		y += n*(f.menuFont.Height()+4) + 10
 	}
 	grow := y - questBarRect.Max.Y
 	d := image.Pt(0, -(grow / 2))

@@ -201,7 +201,7 @@
   "tip-cycles": {
     "pre-create-cycle": [[80, 100, 120, 140], [20, 40, 60], [160, 180]],
     "hover-wait-ms": 500, "step-gap-ms": 300,
-    "cite": ["R2-ENGINE-289", "R2-ENGINE-274", "R2-ENGINE-389", "DIV-3015"]
+    "cite": ["R2-ENGINE-289", "R2-ENGINE-274", "R2-ENGINE-389", "R2-ENGINE-5370"]
   },
   "hover": {"font": "text", "ink": [160, 120, 50], "shadow": [8, 8, 8], "lines": "authored", "cite": ["R2-ENGINE-385", "DIV-3016"]},
   "campaign": {

@@ -79,7 +79,7 @@ var questRowInks = [...]color.RGBA{
 }
 
 // questRowLayout is one objective row: its mark frame and rectangle, and its
-// text lines from Text down at the window's line pitch.
+// text lines from Text down at questRowPitch.
 type questRowLayout struct {
 	Mark     int
 	MarkRect image.Rectangle
@@ -94,6 +94,10 @@ func (f *flow) questPitch() int {
 	return max(1, f.menuFont.Height()+2)
 }
 
+// questRowPitch is the line height of an objective row's text: the font's
+// height plus 4 (R2-ENGINE-5316).
+func (f *flow) questRowPitch() int { return f.questPitch() + 2 }
+
 func (f *flow) questLayout() questLayout {
 	pitch := f.questPitch()
 	left := questPanelRect.Min.X
@@ -106,7 +110,7 @@ func (f *flow) questLayout() questLayout {
 		lines := f.questRowLines(o.Text, questPanelRect.Dx()-128)
 		rows = append(rows, questRowLayout{Mark: o.Mark, MarkRect: image.Rect(left+48, y-3, left+72, y+21),
 			Text: image.Pt(left+80, y), Lines: lines})
-		y += len(lines)*pitch + 10
+		y += len(lines)*f.questRowPitch() + 10
 	}
 	grow := 0
 	if len(rows) != 0 {
@@ -136,7 +140,9 @@ func (f *flow) questRowLines(s string, width int) []string {
 			lines = append(lines, para)
 			continue
 		}
-		lines = append(lines, shopTipLines(f.menuFont, f.menuDisplayText(para), width)...)
+		for _, line := range questRowRule.plain(lineBox{Measure: boxOf(f.menuFont), Width: width}, f.menuDisplayText(para)) {
+			lines = append(lines, strings.TrimRight(line, " "))
+		}
 	}
 	if len(lines) == 0 {
 		lines = []string{""}
@@ -193,7 +199,7 @@ func (a *App) questPicture() *image.RGBA {
 			ink = questRowInks[r.Mark]
 		}
 		for i, line := range r.Lines {
-			label(line, r.Text.X, r.Text.Y+i*pitch, ink)
+			label(line, r.Text.X, r.Text.Y+i*f.questRowPitch(), ink)
 		}
 	}
 	pointer, pointerOK := a.pointerFrame()

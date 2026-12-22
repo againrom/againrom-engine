@@ -7,9 +7,9 @@ import (
 )
 
 // A second-game signpost the hero has seen and left behind stays drawn on the
-// explored map. Over it the cursor is the use cursor and a click walks the
-// hero back and opens its message, as when the signpost is in current sight.
-func TestSignpostInExploredGroundAnswersHoverAndClick(t *testing.T) {
+// explored map, but gives no hover and a click opens no message until it is in
+// sight again (R2-ENGINE-5376).
+func TestSignpostOutOfSightGivesNoHoverOrMessage(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("second")
 	app.Layout(1024, 768)
@@ -52,23 +52,18 @@ func TestSignpostInExploredGroundAnswersHoverAndClick(t *testing.T) {
 		t.Fatal(err)
 	}
 	step(70)
-	if name := hover(); name != "town" {
-		t.Errorf("explored, out of sight: cursor %q, want the use cursor", name)
+	if name := hover(); name == "town" {
+		t.Error("explored, out of sight: the use cursor shows")
 	}
 	for _, edge := range []string{"press", "release"} {
 		if err := app.HeadlessPointer(edge, x, y); err != nil {
 			t.Fatal(err)
 		}
 	}
-	opened := false
-	for range 4000 {
+	for range 400 {
 		step(1)
 		if live.mission.open && live.mission.kind == ui.NoticeDialogue {
-			opened = true
-			break
+			t.Fatal("a click on the signpost out of sight opened its message")
 		}
-	}
-	if !opened {
-		t.Error("a click on the explored signpost opened no message")
 	}
 }

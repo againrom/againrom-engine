@@ -27,11 +27,14 @@ func (v *Viewer) usableStructure(ref InspectionSubject) bool {
 	return ok && s.UseAdmission != nil && s.UseAdmission.Usable()
 }
 
-// structurePickGate reports whether the structure at (col,row) may be picked
-// now: in current sight, or, when the game's mission screen data admits it, a
-// usable structure on an explored cell, where it stays drawn.
-func (v *Viewer) structurePickGate(ref InspectionSubject, col, row int) bool {
-	return v.fogGateSack(col, row) || v.missionScreen.PickUsableInExploredGround && v.usableStructure(ref) && v.fogGateGround(col, row)
+// structurePickGate reports whether the structure art at cell may be picked
+// now: the cell is in current sight, or, when the game's mission screen data
+// says so, the whole structure's sight state is (R2-ENGINE-5376).
+func (v *Viewer) structurePickGate(cell image.Point, sight func() uint8) bool {
+	if v.missionScreen.StructureSightByColumn {
+		return sight() == FogVisible
+	}
+	return v.fogGateSack(cell.X, cell.Y)
 }
 
 // placementSight is structureSight of the structure a placed strip belongs to.

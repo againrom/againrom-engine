@@ -243,6 +243,10 @@ type NPCFace struct {
 	// on every mod record bound to no unit.
 	Unit NPCUnit
 
+	// ByNumber is a record whose live actor is the one whose NPC word is the
+	// record's number, whatever its tokens state (R2-ENGINE-5254).
+	ByNumber bool
+
 	// Worn is what a synthesised NPCFigure speaker wears; a registry record
 	// leaves it empty, so its speaker is bare (DLG-SPEAKER-022).
 	Worn Equipment

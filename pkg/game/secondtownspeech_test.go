@@ -161,7 +161,7 @@ func TestSecondTownHeroPagesTakeTheHerosLetter(t *testing.T) {
 	}
 }
 
-func TestSecondTownSpeechMissingHeroUsesEnglishFallback(t *testing.T) {
+func TestSecondTownSpeechMissingHeroUsesTheFallbackActor(t *testing.T) {
 	for _, tc := range []struct {
 		language string
 		present  bool
@@ -169,7 +169,7 @@ func TestSecondTownSpeechMissingHeroUsesEnglishFallback(t *testing.T) {
 	}{
 		{"english", false, "talk/0021s007p02.wav"},
 		{"english", true, "talk/0021f007p02.wav"},
-		{"russian", false, "talk/0021f007p02.wav"},
+		{"russian", false, "talk/0021s007p02.wav"},
 		{"russian", true, "talk/0021f007p02.wav"},
 	} {
 		s, speech := secondSpeechTown(t, secondSpeechHero(false, false))

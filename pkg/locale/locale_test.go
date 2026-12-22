@@ -42,7 +42,7 @@ func TestShippedRecords(t *testing.T) {
 	if en != (Locale{Entry: "english", Selector: 0, Code: "en", BaseID: "rom1-en", Counterpart: "ru", SecondSaveNameLimit: 123, SecondSpeechHeroFallback: 's'}) {
 		t.Fatalf("english = %+v", en)
 	}
-	if ru != (Locale{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: 866, WindowsCodePage: 1251, FontRemap: true, Counterpart: "en", SecondSaveNameLimit: 127}) {
+	if ru != (Locale{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: 866, WindowsCodePage: 1251, FontRemap: true, Counterpart: "en", SecondSaveNameLimit: 127, SecondSpeechHeroFallback: 's'}) {
 		t.Fatalf("russian = %+v", ru)
 	}
 	if WindowsCyrillic != 1251 || DOSCyrillic != 866 {

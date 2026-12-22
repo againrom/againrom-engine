@@ -357,6 +357,9 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Problem: a.problem,
 	}
+	if d != nil {
+		v.Cursor = d.Cursor
+	}
 	if s.scroll {
 		// The mission cards hide; the town card, titled Continue, is the button.
 		v.HideScrolls, v.ScrollHovered, v.Hovered = true, false, -1

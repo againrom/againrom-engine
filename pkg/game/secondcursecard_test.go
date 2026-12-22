@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 
 // The second game's staff with Stone Curse states the spell's variable
 // duration as 0.0 - floor(2.4 L)/16 after the casts line and the weapon's own
-// range (R2-ENGINE-999). The first game's card is the loss control.
+// range (R2-ENGINE-999), each caption with a colon (R2-ENGINE-5314). The first game's card is the loss control.
 func TestSecondGameStoneCurseStaffCardStatesTheVariableDuration(t *testing.T) {
 	second := base.GameROM2.Edition()
 	for _, lang := range []struct {
@@ -36,14 +37,14 @@ func TestSecondGameStoneCurseStaffCardStatesTheVariableDuration(t *testing.T) {
 			got := itemInstanceInfoLines(item, table, words)
 			want := []string{
 				lang.casts + " " + lang.curse,
-				lang.rng + " 5",
-				lang.duration + " 0.0 - " + tc.want,
+				lang.rng + ": 5",
+				lang.duration + ": 0.0 -" + fmt.Sprintf("%5s", tc.want),
 			}
 			if len(got) < 3 || !slices.Equal(got[len(got)-3:], want) {
 				t.Fatalf("%s power %d card = %q, want the tail %q", lang.name, tc.power, got, want)
 			}
 			for _, line := range got {
-				if line == lang.curse+" 10 "+words.DurationUnit || line == lang.rng+" 6" {
+				if line == lang.curse+" 10 "+words.DurationUnit || line == lang.rng+": 6" {
 					t.Fatalf("%s power %d card keeps the fixed-duration line %q", lang.name, tc.power, line)
 				}
 			}

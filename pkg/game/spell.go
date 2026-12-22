@@ -397,6 +397,7 @@ const (
 	spellLabelDamage   = 118
 	spellLabelRange    = 123
 	spellLabelDuration = 124
+	spellLabelRays     = 186
 )
 
 // spellKnower is one selected actor that knows the spell.

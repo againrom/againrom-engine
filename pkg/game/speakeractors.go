@@ -59,6 +59,9 @@ type speakerActor struct {
 
 	// npc is the campaign npc record this person joined as, 0 for none.
 	npc int32
+
+	// word is the NPC word of a person placed by server id, 0 for any other.
+	word uint16
 }
 
 // entitySpeakers is every placed person of m, in ascending entity id: the
@@ -99,6 +102,9 @@ func entitySpeakers(m *alm.Map, t *mapload.Table) []speakerActor {
 			id: sim.EntityID(i), hero: r.Arm == mapload.ArmNPC && t.NPC.Hero(int32(u.ClassSubID)),
 			fig:  figureID{Dir: dir, Face: face},
 			face: int32(face), typeID: d.TypeID,
+		}
+		if r.Arm == mapload.ArmServerID {
+			a.word = mapload.PersonNPCWord(int32(u.ServerID))
 		}
 		if identity, companion := mapload.RegistryNPC(u, t); companion {
 			a.hero = true
@@ -211,8 +217,9 @@ func missionSpeakers(m *alm.Map, t *mapload.Table, roster map[sim.EntityID]maplo
 			// (ALM-CLS-054), and a person no placement pairs keep the
 			// template's class.
 			class := p.Class
-			npc := int32(p.CompanionID())
+			npc, word := int32(p.CompanionID()), uint16(0)
 			if placement, paired := byIndex[pe.index]; paired {
+				word = placement.word
 				if !hero {
 					class = placement.typeID
 				}
@@ -223,7 +230,7 @@ func missionSpeakers(m *alm.Map, t *mapload.Table, roster map[sim.EntityID]maplo
 				}
 			}
 			out = append(out, speakerActor{
-				id: pe.id, hero: hero, npc: npc,
+				id: pe.id, hero: hero, npc: npc, word: word,
 				fig: figureID{Dir: dir, Face: face}, face: int32(face), typeID: class,
 			})
 			continue
@@ -387,7 +394,19 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 // first, so a line of npc23 shows Danath or Naira and not another live hero
 // the same predicate admits. The original's candidate order is not decoded
 // (entitySpeakers); this order is ours (DIV-3150).
+//
+// A record found by its number is the first live actor with that NPC word and
+// nobody else (R2-ENGINE-5254). Which of two actors with one number the
+// original takes hangs on its entity keys; ours is the lower id (DIV-4066).
 func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool) {
+	if rec.ByNumber {
+		for _, a := range c.actors {
+			if c.alive != nil && npc != 0 && int32(a.word) == npc && c.alive(a.id) {
+				return a, true
+			}
+		}
+		return speakerActor{}, false
+	}
 	if c.alive != nil && npc != 0 {
 		for _, a := range c.actors {
 			if a.npc == npc && c.alive(a.id) && c.matches(rec, a) {

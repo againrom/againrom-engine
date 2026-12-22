@@ -36,7 +36,7 @@ func HumanSpeakerFaces(c Collection, me int32, companions map[int32]int32, outfi
 		if dir.Female() {
 			tokens ^= NPCTokens(NPCTokenNotFemale) | NPCTokens(NPCTokenFemale)
 		}
-		rec := NPCFace{Kind: NPCFigure, Dir: dir, Face: face, Tokens: tokens}
+		rec := NPCFace{Kind: NPCFigure, Dir: dir, Face: face, Tokens: tokens, ByNumber: !companion}
 		if outfit != nil {
 			rec.Worn = outfit(i)
 		}
@@ -57,15 +57,16 @@ func HumanSpeakerFaces(c Collection, me int32, companions map[int32]int32, outfi
 
 // FallbackSpeakerFace is the record of the actor the second game builds for a
 // speaker no live unit carries (R2-ENGINE-583): its flags 0x56 draw the
-// paperdoll of a female mage with face byte npc-0x50, wearing nothing. A key
-// whose face byte falls outside 1..255 has none (DIV-4088).
+// paperdoll of a female mage with face npc-0x50, wearing nothing. The
+// original tests no range (R2-ENGINE-5257); a face outside 1..255 has no
+// sheet to draw.
 func FallbackSpeakerFace(npc int32) (NPCFace, bool) {
 	face := npc - fallbackSpeakerBase
 	if face < 1 || face > 0xff {
 		return NPCFace{}, false
 	}
 	tokens := NPCTokens(NPCTokenHuman) | NPCTokens(NPCTokenFace) | NPCTokens(NPCTokenMage) | NPCTokens(NPCTokenFemale)
-	return NPCFace{Kind: NPCFigure, Dir: FigureDirWomanMage, Face: int(face), Tokens: tokens}, true
+	return NPCFace{Kind: NPCFigure, Dir: FigureDirWomanMage, Face: int(face), Tokens: tokens, ByNumber: true}, true
 }
 
 const (

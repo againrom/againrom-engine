@@ -34,7 +34,7 @@ func secondGeneratorNearCount(frame *image.RGBA, r image.Rectangle, c color.RGBA
 // The second game's generator on the installed art draws as the original
 // does: a hovered difficulty shows main.txt 247 (R2-ENGINE-384); the prompt
 // draws gold and the name yellow (R2-ENGINE-386); the detail tip stands
-// between the card and the portrait (DIV-3015); the values and the pool
+// between the card and the portrait (R2-ENGINE-5370); the values and the pool
 // draw gold in font4 over black (R2-ENGINE-387); four commands stand on the
 // command panel (DIV-3014); a hovered weapon class shows its authored lines
 // in (160,120,50) over (8,8,8) (R2-ENGINE-385); and the card's labels stand

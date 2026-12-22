@@ -99,7 +99,8 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 			col, row := terrain.AnchorCell(record.X, record.Y)
 			cell := image.Pt(col, row)
 			_, admitted := v.inspectionPanel(ref)
-			if c == nil || !admitted || !v.structurePickGate(ref, cell.X, cell.Y) {
+			s, _ := v.structureState(ref)
+			if c == nil || !admitted || !v.structurePickGate(cell, func() uint8 { return v.structureSight(s.Owner, c, cell) }) {
 				continue
 			}
 			bounds := p.StructureRectangle(c).Canon()

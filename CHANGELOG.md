@@ -63,6 +63,12 @@ modder or developer can notice gets no entry.
 - [BASE] The Drop Gold box now reads an amount as the original first game does: 1e3 is 1000, 50% is 50 and 5abc is 5, where such text dropped nothing before.
 - [ROM1] A bird or a crow in view when a mission opens or a save loads now calls at once, as in the original, instead of after ten seconds or more.
 - [ROM1] A Ghost keeps its half-transparent outline also with Smoothing switched off, as in the original.
+- [ROM2] In a mission talk each line now shows the portrait of the person who speaks it, not that of another person with a similar face.
+- [ROM2] A signpost or building you have left out of sight stays drawn but no longer answers the pointer or a click until you see it again, as in the original.
+- [ROM2] The card of a staff or weapon with an attack spell writes its lines as the original does, with a colon after Damage, Range and Duration.
+- [ROM2] The objectives window breaks long objectives into lines where the original does and spaces the lines as it does.
+- [ROM2] The world map now shows the original's own pointer.
+- [ROM2] With cheats unlocked, Alt+H lists the debug keys, Alt+U the enemies left with their experience, and Alt+I the turn and unit count.
 
 ### For map makers and modders
 

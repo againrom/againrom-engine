@@ -317,3 +317,20 @@ func TestSecondGameMissionLineDrawsThePlacedCompanion(t *testing.T) {
 		})
 	}
 }
+
+// A second-game speaker is the live unit that carries his number. Another
+// person with the same face is not drawn for him (R2-ENGINE-5254).
+func TestSecondGameSpeakerIsTheUnitOfHisNumber(t *testing.T) {
+	rec := data.NPCFace{ByNumber: true}
+	twin := speakerActor{id: 1, npc: 2023, word: 2121}
+	own := speakerActor{id: 2, npc: 2023, word: 2023}
+	alive := map[sim.EntityID]bool{1: true, 2: true}
+	cast := speakerCast{actors: []speakerActor{twin, own}, alive: func(id sim.EntityID) bool { return alive[id] }}
+	if got, ok := cast.resolveNPC(2023, rec); !ok || got.id != own.id {
+		t.Errorf("speaker 2023 is unit %d %v, want %d", got.id, ok, own.id)
+	}
+	alive[2] = false
+	if got, ok := cast.resolveNPC(2023, rec); ok {
+		t.Errorf("with his unit gone speaker 2023 is unit %d", got.id)
+	}
+}

@@ -68,7 +68,9 @@ type WorldMapDescription struct {
 	Cycle WorldMapCycle `json:"cycle"`
 	// Sounds are the sounds a growing route plays; nil for none.
 	Sounds *WorldMapSounds `json:"sounds"`
-	Cite   []string        `json:"cite"`
+	// Cursor is the pointer's cursor over the map; empty keeps the town's.
+	Cursor string   `json:"cursor"`
+	Cite   []string `json:"cite"`
 }
 
 // WorldMapCycle names the art entries whose frame counts the counters wrap by.

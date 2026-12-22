@@ -12,7 +12,7 @@ import (
 
 // The second game's generator description states the original's look: the
 // pre-create hover help lines (R2-ENGINE-384), the name field's inks
-// (R2-ENGINE-386), the detail tip where the owner directs it (DIV-3015), the
+// (R2-ENGINE-386), the detail tip inside its skills panel (R2-ENGINE-5370), the
 // attribute values' face, ink, shadow and anchors (R2-ENGINE-387), the
 // three commands on the original's Inn panel with Restore below them
 // (R2-ENGINE-286, DIV-3014), the

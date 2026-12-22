@@ -347,13 +347,14 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 		t.Fatal("#hide map kept the reveal")
 	}
 
-	// Debug letters (R2-ENGINE-304): D, T and Q toggle; none prints.
+	// Debug letters (R2-ENGINE-304, R2-ENGINE-5260): D, T and Q toggle and
+	// print nothing; H, I and U print.
 	safeHash := mw.world.Hash()
 	lines := map[string]bool{}
 	for _, l := range mw.view.MessageLines() {
 		lines[l.Text] = true
 	}
-	for _, letter := range []byte{'D', 'T', 'Q', 'H', 'I', 'U', 'B'} {
+	for _, letter := range []byte{'D', 'T', 'Q', 'B'} {
 		if err := a.HeadlessKey("alt-" + strings.ToLower(string(letter))); err != nil {
 			t.Fatal(err)
 		}
@@ -364,6 +365,14 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 	}
 	if err := a.HeadlessKey("alt-q"); err != nil || mw.cheats.safe {
 		t.Fatal("Alt+Q did not toggle safe mode back", err)
+	}
+	for key, want := range map[string]string{"alt-h": "<Alt-q> Safe mode on/off", "alt-i": "Average Turn Statistics:", "alt-u": "Mission units stats:"} {
+		if err := a.HeadlessKey(key); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(mw.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == want }) {
+			t.Errorf("%s did not print %q", key, want)
+		}
 	}
 
 	// SAVE and cold LOAD (R2-SESSION-135, R2-SESSION-136).

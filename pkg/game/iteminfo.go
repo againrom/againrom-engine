@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -220,9 +221,10 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 }
 
 // releasedSpellLines is the second game's spell weapon text: the spell the
-// attack releases at the stored power, its damage and rays, and the weapon's
-// range column, not the spell's (R2-ENGINE-998), with no base lines
-// (DIV-4702); the other Effects follow.
+// attack releases at the stored power, then damage, the weapon's range column
+// and not the spell's, duration and rays in that order, each "caption: value"
+// (R2-ENGINE-5314, R2-ENGINE-5318), with no base lines; the other Effects
+// follow.
 func releasedSpellLines(code data.ItemCode, table *mapload.Table, spellID uint16, power int32, weaponRange uint8, words ui.Words) ([]string, bool) {
 	spell, ok := sim.WeaponSpellCharacteristicsFor(mapload.SpellGameOf(table), mapload.TableRules(table), sim.Entity{
 		MaxMana: 1, WeaponSpell: spellID, WeaponSpellLevel: power,
@@ -234,35 +236,21 @@ func releasedSpellLines(code data.ItemCode, table *mapload.Table, spellID uint16
 	if int(spell.SpellID) < len(words.ItemSpellNames) && words.ItemSpellNames[spell.SpellID] != "" {
 		name = words.ItemSpellNames[spell.SpellID]
 	}
-	lines := []string{itemName(code, table), words.ItemMagic}
-	switch {
-	case sim.SpellArmStoneCurse(spell.Arm):
+	label := func(i int, fallback string) string { return cmp.Or(words.Hover[i], fallback) }
+	lines := []string{itemName(code, table), words.ItemMagic, fmt.Sprintf("%s %s", words.ItemCasts, name)}
+	curse := sim.SpellArmStoneCurse(spell.Arm)
+	if spell.HasDamage && !curse {
+		lines = append(lines, fmt.Sprintf("%s: %d-%d", label(spellLabelDamage, words.ItemDamage), spell.DamageMin, spell.DamageMax))
+	}
+	lines = append(lines, fmt.Sprintf("%s: %d", label(spellLabelRange, words.ItemRange), weaponRange))
+	if curse {
 		// The staff's card states the draw 0..ceiling (R2-ENGINE-999).
-		caption, rangeCaption := words.Hover[spellLabelDuration], words.Hover[spellLabelRange]
-		if caption == "" {
-			caption = "Duration"
-		}
-		if rangeCaption == "" {
-			rangeCaption = words.ItemRange
-		}
-		return append(lines,
-			fmt.Sprintf("%s %s", words.ItemCasts, name),
-			fmt.Sprintf("%s %d", rangeCaption, weaponRange),
-			fmt.Sprintf("%s 0.0 - %.1f", caption, float64(spell.DurationCeilingTicks)/16)), true
-	case sim.SpellArmFiresRays(spell.Arm):
-		lines = append(lines, fmt.Sprintf("%s %s", words.ItemCasts, name))
-		if spell.HasDamage {
-			lines = append(lines, fmt.Sprintf("%s %d-%d", words.ItemDamage, spell.DamageMin, spell.DamageMax))
-		}
-		return append(lines,
-			fmt.Sprintf("%s %d", words.ItemRays, spell.RayCount),
-			fmt.Sprintf("%s %d", words.ItemRange, weaponRange)), true
+		lines = append(lines, fmt.Sprintf("%s: 0.0 -%5.1f", label(spellLabelDuration, "Duration"), float64(spell.DurationCeilingTicks)/16))
 	}
-	lines = append(lines, fmt.Sprintf("%s %s", words.ItemCasts, name))
-	if spell.HasDamage {
-		lines = append(lines, fmt.Sprintf("%s %d-%d", words.ItemDamage, spell.DamageMin, spell.DamageMax))
+	if sim.SpellArmFiresRays(spell.Arm) {
+		lines = append(lines, fmt.Sprintf("%s: %d", label(spellLabelRays, words.ItemRays), spell.RayCount))
 	}
-	return append(lines, fmt.Sprintf("%s %d", words.ItemRange, weaponRange)), true
+	return lines, true
 }
 
 // castWeaponWords fills the install's main.txt captions a castSpell Weapon's

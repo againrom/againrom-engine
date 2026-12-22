@@ -94,6 +94,7 @@
   ],
   "cycle": {"markers": "flag1", "party": "flag"},
   "sounds": {"route": ["point1.wav", "point2.wav"], "cite": ["R2-ENGINE-463"]},
+  "cursor": "select",
   "text": {
     "source": "main/text/globalmap.txt",
     "name": {"1": "title%d", "2": "town%d"},
@@ -104,5 +105,5 @@
     "name-ink": [65, 47, 20], "line-ramp": [[192, 180, 120], [32, 32, 32]],
     "cite": ["R2-ENGINE-434", "R2-ENGINE-1653", "R2-ENGINE-5166", "DIV-3070"]
   },
-  "cite": ["R2-ENGINE-418", "R2-ENGINE-428", "R2-ENGINE-431", "R2-ENGINE-432", "R2-ENGINE-433", "R2-ENGINE-464", "DIV-3069", "DIV-3070"]
+  "cite": ["R2-ENGINE-418", "R2-ENGINE-428", "R2-ENGINE-431", "R2-ENGINE-432", "R2-ENGINE-433", "R2-ENGINE-464", "R2-ENGINE-5371", "DIV-3069", "DIV-3070"]
 }
