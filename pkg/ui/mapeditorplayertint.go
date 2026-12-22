@@ -70,28 +70,31 @@ func (e *MapEditor) keyPlayerTint(string) error {
 }
 
 func (e *MapEditor) legendSpec() (popupSpec, bool) {
-	if !e.view.playerColours || e.doc == nil {
-		return popupSpec{}, false
-	}
-	var labels [len(editorPlayerTints)]string
-	var have [len(editorPlayerTints)]bool
-	for _, r := range e.doc.Records {
-		if r.Kind == KindPlayer && r.Index >= 0 && r.Index < len(labels) {
-			labels[r.Index], have[r.Index] = r.Label, true
+	s, _, ok := e.keptSpec(popLegend, func() (popupSpec, []int, bool) {
+		if !e.view.playerColours || e.doc == nil {
+			return popupSpec{}, nil, false
 		}
-	}
-	focus := e.focusedPlayer()
-	var rows []popupRow
-	for i, label := range labels {
-		if have[i] {
-			rows = append(rows, playerSwatchRow(i, focus, label))
+		var labels [len(editorPlayerTints)]string
+		var have [len(editorPlayerTints)]bool
+		for _, r := range e.doc.Records {
+			if r.Kind == KindPlayer && r.Index >= 0 && r.Index < len(labels) {
+				labels[r.Index], have[r.Index] = r.Label, true
+			}
 		}
-	}
-	if len(rows) == 0 {
-		return popupSpec{}, false
-	}
-	s := playerLegendSpec(e.mapArea(), rows, editorMeasure(e.bodyFont()), *e.bodyPage(popLegend))
-	return s, !s.Bounds.Empty()
+		focus := e.focusedPlayer()
+		var rows []popupRow
+		for i, label := range labels {
+			if have[i] {
+				rows = append(rows, playerSwatchRow(i, focus, label))
+			}
+		}
+		if len(rows) == 0 {
+			return popupSpec{}, nil, false
+		}
+		s := playerLegendSpec(e.mapArea(), rows, editorMeasure(e.bodyFont()), *e.bodyPage(popLegend))
+		return s, nil, !s.Bounds.Empty()
+	})
+	return s, ok
 }
 
 func (e *MapEditor) drawPlayerLegend(pic *image.RGBA) {

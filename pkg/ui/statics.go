@@ -43,6 +43,7 @@ type staticScreenRect struct {
 	BoundaryAlways     bool
 	Inspection         InspectionSubject
 	Tint               spriteTint
+	Actor              uint64 // the ID plus one of the unit whose body this is, zero for other art
 }
 
 // staticScreenRects is the layer's visibility test and camera transform in
@@ -209,6 +210,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 		var stone, translucent, boundaryAlways bool
 		var brightness float32
 		var shadeZero bool
+		var actor uint64
 		var front []staticScreenRect
 		var back []staticScreenRect
 		var order artOrder
@@ -226,7 +228,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 					inspection = InspectionSubject{Kind: InspectionUnit, ID: marked[ref.Index].ID}
 				}
 				stone, translucent = marked[ref.Index].Stone, marked[ref.Index].Translucent
-				boundary, boundaryAlways = marked[ref.Index].Boundary, marked[ref.Index].BoundaryAlways
+				boundary, boundaryAlways, actor = marked[ref.Index].Boundary, marked[ref.Index].BoundaryAlways, uint64(marked[ref.Index].ID)+1
 				if _, shadeZero = v.hoverSpriteFactor(marked[ref.Index].ID); !shadeZero {
 					brightness = v.spriteBrightness(marked[ref.Index].Cell)
 				}
@@ -284,7 +286,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			}
 			out = append(out, v.spritePair(staticScreenRect{screenRect: r, Frame: f, Mirror: mirror,
 				Stone: stone, Translucent: translucent, Brightness: brightness, ShadeZero: shadeZero, Inspection: inspection,
-				Tint: v.tintOf(inspection), BoundaryAlways: boundaryAlways}, boundary)...)
+				Tint: v.tintOf(inspection), BoundaryAlways: boundaryAlways, Actor: actor}, boundary)...)
 		}
 		if ref.Kind == terrain.PlaneSack && v.sackHighlight && f != nil {
 			if r, ok := spriteScreenRect(rect, v.cam); ok {

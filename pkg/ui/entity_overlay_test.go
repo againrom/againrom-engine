@@ -214,8 +214,8 @@ func TestTheContentBandCarriesSpritesAndThePassSliceTheSquares(t *testing.T) {
 	// cell-(2,0) sprite precedes the cell-(0,1) one although its id is higher.
 	sprites := v.planeSprites()
 	wantSprites := []staticScreenRect{
-		{screenRect: screenRect{X: 78, Y: 32, W: 4, H: 4}, order: artOrder{phase: 4, cell: image.Pt(2, 0), rank: 3, index: 1, part: 1}, Frame: artB.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}},
-		{screenRect: screenRect{X: 11, Y: 49, W: 10, H: 6}, order: artOrder{phase: 4, cell: image.Pt(0, 1), rank: 3, part: 1}, Frame: artA.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}},
+		{screenRect: screenRect{X: 78, Y: 32, W: 4, H: 4}, order: artOrder{phase: 4, cell: image.Pt(2, 0), rank: 3, index: 1, part: 1}, Frame: artB.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}, Actor: 1},
+		{screenRect: screenRect{X: 11, Y: 49, W: 10, H: 6}, order: artOrder{phase: 4, cell: image.Pt(0, 1), rank: 3, part: 1}, Frame: artA.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}, Actor: 1},
 	}
 	if len(sprites) != len(wantSprites) {
 		t.Fatalf("the content band holds %d rects, want %d (the (43,-15) placement is culled on its exact rect)\ngot: %+v",
@@ -290,7 +290,7 @@ func TestEntitySpriteCullKeepsACrownOnlySprite(t *testing.T) {
 		t.Fatalf("got %d passes, want the square pass alone", len(passes))
 	}
 	band := v.planeSprites()
-	want := staticScreenRect{screenRect: screenRect{X: 166, Y: 272, W: 20, H: 200}, Frame: tall.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}}
+	want := staticScreenRect{screenRect: screenRect{X: 166, Y: 272, W: 20, H: 200}, Frame: tall.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}, Actor: 1}
 	want.order = artOrder{phase: 4, cell: image.Pt(5, 12), rank: 3, part: 1}
 	if len(band) != 1 || band[0] != want {
 		t.Fatalf("the content band is %+v, want exactly the crown-only sprite %+v — its rect meets the view "+
@@ -338,7 +338,7 @@ func TestEntityPassesPrecedeTheThreeDiagnostics(t *testing.T) {
 	// The sprite is the routing fixture's (0,1)/artA placement — staticsGrid
 	// carries the cliff altitudes, so the same hand-derived (11,49) holds. It is
 	// in the content band now, which this viewer's bundles contribute nothing to.
-	want := staticScreenRect{screenRect: screenRect{X: 11, Y: 49, W: 10, H: 6}, Frame: artA.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}}
+	want := staticScreenRect{screenRect: screenRect{X: 11, Y: 49, W: 10, H: 6}, Frame: artA.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}, Actor: 1}
 	want.order = artOrder{phase: 4, cell: image.Pt(0, 1), rank: 3, part: 1}
 	band := v.planeSprites()
 	found := 0
@@ -898,7 +898,7 @@ func TestDrawPaintsEntitySpritesLazilyAndSkipsZeroArea(t *testing.T) {
 		t.Fatalf("got %+v, want a content band holding both placements — a zero-area frame places and culls "+
 			"like any other (DD-6)", band)
 	}
-	if want := (staticScreenRect{screenRect: screenRect{X: 16, Y: 204, W: 0, H: 0}, order: artOrder{phase: 4, cell: image.Pt(0, 3), rank: 3, index: 1, part: 1}, Frame: zero.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}}); band[1] != want {
+	if want := (staticScreenRect{screenRect: screenRect{X: 16, Y: 204, W: 0, H: 0}, order: artOrder{phase: 4, cell: image.Pt(0, 3), rank: 3, index: 1, part: 1}, Frame: zero.Frames[0], Inspection: InspectionSubject{Kind: InspectionUnit, ID: 0}, Actor: 1}); band[1] != want {
 		t.Fatalf("the zero-area sprite is %+v, want %+v", band[1], want)
 	}
 	if v.staticImages != nil {

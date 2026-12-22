@@ -81,6 +81,7 @@ type mapKeep struct {
 	terrain, layer, marked keptPicture
 	terrainKey             uint64
 	cellsKey, artKey       uint64 // the digests without the camera, of cells and art
+	lit                    uint64 // the unit the pointer lights (litUnit)
 	drawing                bool
 	tiles                  tileBatch
 	cells                  cellPlan
@@ -88,6 +89,9 @@ type mapKeep struct {
 	over                   func(dst *ebiten.Image)
 	overKey                uint64
 	overDrawn              bool
+	shown                  keptView
+	spare                  *ebiten.Image   // the picture the next move is drawn on
+	band                   image.Rectangle // the part of the view a move draws, empty for all of it
 }
 
 // keptPicture is one kept picture and the digest it was drawn under.
@@ -124,6 +128,10 @@ func (k *mapKeep) drop() {
 		}
 		p.key = 0
 	}
+	if k.spare != nil {
+		dropLayerImage(&k.spare)
+	}
+	k.shown = keptView{}
 	k.tiles.drop()
 	k.cells, k.art = cellPlan{}, artPlan{}
 }
@@ -135,12 +143,15 @@ func (k *mapKeep) drop() {
 func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 	k := &v.mapKeep
 	k.cellsKey, k.terrainKey = v.terrainFrameKey()
-	k.artKey = v.mapFrameKey(k.cellsKey)
-	layerKey := (k.artKey^k.terrainKey)*digestPrime ^ 2
+	k.artKey, k.lit = v.mapFrameKey(k.cellsKey), v.litUnit()
+	layerKey := ((k.artKey^k.terrainKey)*digestPrime^k.lit)*digestPrime ^ 2
 	markedKey := (layerKey^k.overKey)*digestPrime ^ 1
 	if k.over != nil && k.marked.reuse(dst, markedKey) {
 		v.mapReuses++
 		k.overDrawn = true
+		return
+	}
+	if v.moveKept(dst, layerKey, markedKey) {
 		return
 	}
 	if k.layer.reuse(dst, layerKey) {
@@ -159,6 +170,7 @@ func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 		k.overDrawn = true
 		k.marked.keep(dst, markedKey)
 	}
+	k.shown = v.keptView()
 }
 
 // drawTerrain is the map's ground: the displaced or the flat cells. In the

@@ -324,9 +324,27 @@ func Append(calls []DrawCall, dx, dy int) {
 	}
 }
 
+// cellBlock is what is left of the block cells cuts its slices from.
+var cellBlock []color.RGBA
+
+// cells is a zeroed slice of n colours of its own, cut from a larger block: a
+// frame records thousands of glyphs.
+func cells(n int) []color.RGBA {
+	const block = 1 << 14
+	if n > block/8 {
+		return make([]color.RGBA, n)
+	}
+	if n > len(cellBlock) {
+		cellBlock = make([]color.RGBA, block)
+	}
+	c := cellBlock[:n:n]
+	cellBlock = cellBlock[n:]
+	return c
+}
+
 // recordUnder snapshots the destination cells g will replace at (x, y).
 func recordUnder(dst *image.RGBA, g *Glyph, x, y int) []color.RGBA {
-	under := make([]color.RGBA, len(g.Pixels))
+	under := cells(len(g.Pixels))
 	if g.Width <= 0 {
 		return under
 	}

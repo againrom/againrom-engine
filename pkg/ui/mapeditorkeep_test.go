@@ -78,6 +78,57 @@ func TestKeptWindowIsBuiltOnceUntilAnEdit(t *testing.T) {
 	}
 }
 
+// An open menu over other windows, the rows the pointer lights in it, a tip
+// and the menu shut again each draw their own rectangle, and the chrome is
+// the one a whole composition draws.
+func TestChromeDrawsTheRectangleThatChanged(t *testing.T) {
+	e := newStampedEditor(t)
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(0, 0)
+	step := func(what string, in Input) {
+		t.Helper()
+		now = now.Add(time.Second)
+		e.Pointer(in, now)
+		e.chromePicture()
+		if !bytes.Equal(e.chromeSettled.pic.Pix, e.ChromeImage().Pix) {
+			t.Fatalf("%s: the chrome differs from a whole composition", what)
+		}
+	}
+	step("open", Input{})
+	r, ok := e.FindControl(ControlQuery{Role: ControlBar, Key: "file"})
+	if !ok {
+		t.Fatal("no file menu")
+	}
+	at := r.Min.Add(r.Size().Div(2))
+	step("press", Input{CursorX: at.X, CursorY: at.Y, PrimaryDown: true})
+	step("release", Input{CursorX: at.X, CursorY: at.Y})
+	if _, open := e.openMenuEntry(); !open {
+		t.Fatal("the menu did not open")
+	}
+	composed, parts := e.chromeComposes, e.chromePartFrames
+	for i := range 12 {
+		p := at.Add(image.Pt(0, 15*i))
+		e.Pointer(Input{CursorX: p.X, CursorY: p.Y}, now)
+		e.chromePicture()
+	}
+	if e.chromeComposes != composed || e.chromePartFrames == parts {
+		t.Fatalf("the pointer in the menu composed the chrome %d times and drew a part in %d frames", e.chromeComposes-composed, e.chromePartFrames-parts)
+	}
+	step("menu row", Input{CursorX: at.X, CursorY: at.Y + 60})
+	if err := e.Key("escape"); err != nil {
+		t.Fatal(err)
+	}
+	step("shut", Input{CursorX: at.X, CursorY: at.Y + 60})
+	w, _ := e.PopupRect()
+	for i := range 40 {
+		p := w.Min.Add(image.Pt(w.Dx()*(i%8)/8, w.Dy()*(i/8)/5))
+		step("tip", Input{CursorX: p.X, CursorY: p.Y})
+		step("tip", Input{CursorX: p.X, CursorY: p.Y})
+	}
+}
+
 // After every kind of change a kept window is the one built afresh.
 func TestKeptWindowEqualsAFreshOne(t *testing.T) {
 	for name := range stateOutside {

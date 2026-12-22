@@ -689,7 +689,7 @@ func (s *mapInspectionEdits) identityField(u alm.Unit) ui.InspectionField {
 		f.Choices = append([]ui.InspectionChoice{x.wordChoice(identityNone, "editor.unit.identity.none")}, f.Choices...)
 		f.Shut = append(f.Shut, identityNone)
 	}
-	f.Icons = s.identityPictures(f.Choices)
+	f.Pictures = s.identityPictures
 	return f
 }
 

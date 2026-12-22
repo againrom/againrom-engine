@@ -14,6 +14,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"sync"
 
 	"againrom/pkg/render/text"
 )
@@ -666,6 +667,7 @@ func Explain(calls []text.DrawCall, bounds image.Rectangle, o Oracle) (out []Out
 	}
 	certain = true
 	var above owners
+	defer above.end()
 	var states []uint8
 	for i := len(calls) - 1; i >= 0; i-- {
 		if settled[i] {
@@ -899,6 +901,34 @@ type owners struct {
 	taken  []bool
 }
 
+// ownerCells keeps the planes of ended owners: a window of cells is made and
+// cleared for every settling otherwise.
+var ownerCells sync.Pool
+
+type ownerPlane struct {
+	colour []color.RGBA
+	taken  []bool
+}
+
+// take gives o planes of n cells, none taken; a colour counts only where
+// taken is set.
+func (o *owners) take(n int) {
+	p, _ := ownerCells.Get().(*ownerPlane)
+	if p == nil || cap(p.taken) < n {
+		p = &ownerPlane{make([]color.RGBA, n), make([]bool, n)}
+	}
+	o.colour, o.taken = p.colour[:n], p.taken[:n]
+	clear(o.taken)
+}
+
+// end gives the planes back.
+func (o *owners) end() {
+	if o.taken != nil {
+		ownerCells.Put(&ownerPlane{o.colour, o.taken})
+		*o = owners{}
+	}
+}
+
 // add records a kept glyph. Glyphs are added latest first, so the first
 // colour recorded for a cell is the one on top.
 func (o *owners) add(call text.DrawCall) { o.list = append(o.list, call) }
@@ -907,7 +937,7 @@ func (o *owners) add(call text.DrawCall) { o.list = append(o.list, call) }
 func (o *owners) at(p image.Point, bounds image.Rectangle) (color.RGBA, bool) {
 	if o.built < len(o.list) && (o.taken == nil || o.area != bounds) {
 		o.area, o.built = bounds, 0
-		o.colour, o.taken = make([]color.RGBA, bounds.Dx()*bounds.Dy()), make([]bool, bounds.Dx()*bounds.Dy())
+		o.take(bounds.Dx() * bounds.Dy())
 	}
 	for ; o.built < len(o.list); o.built++ {
 		call := o.list[o.built]

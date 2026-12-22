@@ -30,12 +30,12 @@ type windowStamp struct {
 // stateOutside are the editor's fields outside a window's state digest.
 var stateOutside = map[string]bool{
 	// Named by the stamp's source and faces.
-	"doc": true, "docSeen": true, "docGen": true, "font": true, "body": true, "cardFont": true,
+	"doc": true, "docSeen": true, "mapShown": true, "docGen": true, "font": true, "body": true, "cardFont": true,
 	// The keeps and the pictures drawn from the windows.
 	"hitKeep": true, "listKeep": true, "windows": true, "strips": true, "framePictures": true, "fills": true,
 	"worldMapScaled": true, "worldMapStepAt": true, "pointsFrame": true, "windowText": true, "keptMarks": true,
 	"textOverlay": true, "textLayers": true, "textCaptured": true, "textKept": true, "graphKept": true,
-	"graphBuilds": true, "wrapKept": true, "barRects": true, "chromeWindows": true, "chromeSettled": true, "chromeParted": true, "labelArts": true,
+	"graphBuilds": true, "wrapKept": true, "barRects": true, "edges": true, "chromeWindows": true, "chromeSettled": true, "chromeParted": true, "labels": true, "labelArts": true,
 	"chromePool": true, "chromeGen": true, "chromeStep": true, "chromeScratch": true, "chromeUploadedGen": true,
 	"chromeUploadedTo": true, "chromeObj": true, "chromeCanvasFrames": true, "chromePartFrames": true,
 	"chromeComposes": true, "chromeImage": true, "canvasMoved": true, "graphAt": true, "graphFrom": true, "passInk": true, "deferSaves": true,
@@ -241,12 +241,13 @@ func (k *keptWindow) follow(at image.Point) {
 	l.spec = k.spec
 }
 
-// The strips kept: the top bar, the docked toolbar, the status strip and
-// the minimised side panels.
+// The strips kept: the top bar, the docked toolbar, the status strip, the
+// search bar and the minimised side panels.
 const (
 	stripTop = iota
 	stripToolbar
 	stripStatus
+	stripSearch
 	stripPanels
 )
 

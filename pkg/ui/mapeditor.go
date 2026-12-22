@@ -442,6 +442,7 @@ type MapEditor struct {
 	mapResizeDrag               *mapResizeDrag
 	keptMarks                   func(*ebiten.Image) // the kept map picture's mark pass (keepMarks)
 	docSeen                     *InspectionDocument // the document docGeneration last saw
+	mapShown                    *Viewer             // the viewer that holds the kept map pictures
 	docGen                      uint64              // docGeneration's number
 	fills                       [2]cellFills        // the cells' fills by fillKind
 	cancelledDrag               bool                // consume the remainder of a cancelled press
@@ -451,7 +452,9 @@ type MapEditor struct {
 	chromeWindows               []ChromeWindow // what ChromeWindows reads: the windows the last captured chrome drew
 	chromeSettled               chromeSettled
 	chromeParted                chromeParted
+	labels                      labelsKeep // the map's labels as placed last
 	labelArts                   labelArts
+	edges                       edgesKeep     // what the bars and the side panels leave of the window
 	chromePool                  []*image.RGBA // pictures kept to compose on and settle into
 	chromeGen                   uint64
 	chromeStep                  chromeStep

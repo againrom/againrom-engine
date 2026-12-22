@@ -76,6 +76,9 @@ func (e *MapEditor) gridCellAt(p image.Point) (popupGridCell, image.Rectangle, b
 	for i, r := range l.GridCells {
 		if n := l.gridIndex(i); p.In(r) && n < len(s.Grid.Cells) && s.Grid.Cells[n].Tip != "" {
 			cell := s.Grid.Cells[n]
+			if cell.TipOf != nil {
+				cell.TipPicture = cell.TipOf()
+			}
 			if len(cell.TipPictures) > 0 {
 				cell.TipPicture = e.fitTipSheet(cell.Tip, cell.TipPictures, s.Grid.pictureSide(), e.popupBounds())
 			}
@@ -135,7 +138,11 @@ func (e *MapEditor) choiceTipAt(p image.Point) (string, image.Image, image.Recta
 	if !onRow || row >= len(f.Choices) {
 		return "", nil, image.Rectangle{}, false
 	}
-	pic := f.Icons[f.Choices[row].Value]
+	c := f.Choices[row]
+	pic := f.Icons[c.Value]
+	if pic == nil && f.Pictures != nil && len(f.Groups) == 0 {
+		pic = f.Pictures([]InspectionChoice{c})[c.Value]
+	}
 	if pic == nil {
 		return "", nil, image.Rectangle{}, false
 	}

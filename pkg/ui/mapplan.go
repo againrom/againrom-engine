@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -62,12 +63,13 @@ func (v *Viewer) gatherCells() bool {
 		return false // the drawn margin follows the camera
 	}
 	b.ready()
+	p.batch = b
 	if n := v.grid.Width * v.grid.Height; p.key != k.cellsKey || p.gen != b.gen || len(p.have) != n {
 		if len(p.have) != n {
 			p.have, p.quads = make([]bool, n), make([]ebiten.Vertex, 4*n)
 		}
 		clear(p.have)
-		p.key, p.gen, p.batch, p.planned, p.failed = k.cellsKey, b.gen, b, 0, false
+		p.key, p.gen, p.planned, p.failed = k.cellsKey, b.gen, 0, false
 	}
 	if p.failed {
 		return false
@@ -123,6 +125,17 @@ type artPlan struct {
 	cast   image.Rectangle // the world rectangle of the shadow being drawn
 	quads  []artQuad
 	failed bool // a draw no quad can stand for: the art is drawn unplanned
+	// The quads show no unit lit; the bodies of the unit lit are drawn from
+	// litQuads instead, each at the place in quads its key names.
+	bodies   []artBody
+	lit      uint64
+	litQuads map[int]artQuad
+}
+
+// artBody is a unit's sprite in the plan and the place of its quad.
+type artBody struct {
+	sprite staticScreenRect
+	at     int
 }
 
 // artQuad is one picture of the art: its place in the sheet, its matrix at
@@ -209,13 +222,59 @@ func (v *Viewer) planArt(scope image.Rectangle) {
 	// A sheet that fills up under the plan is cleared; the second try has it
 	// to itself.
 	for try := 0; try < 2; try++ {
-		*p = artPlan{key: k.artKey, gen: b.gen, batch: b, scope: scope, ground: v.groundRect().Inset(groundInset), quads: p.quads[:0]}
-		v.underCamera(v.unitCamera(scope), func() { v.drawArt(p) })
+		*p = artPlan{key: k.artKey, gen: b.gen, batch: b, scope: scope, ground: v.groundRect().Inset(groundInset), quads: p.quads[:0], bodies: p.bodies[:0]}
+		v.underCamera(v.unitCamera(scope), func() {
+			v.pinnedHover.ok = false
+			v.drawArt(p)
+		})
+		v.lightArt()
 		if p.gen == b.gen {
 			return
 		}
 	}
 	p.gen, p.failed = b.gen, true
+}
+
+// lightArt plans the bodies of the unit the pointer lights as they are lit.
+func (v *Viewer) lightArt() {
+	p, lit := &v.mapKeep.art, v.mapKeep.lit
+	if p.lit == lit {
+		return
+	}
+	p.lit, p.litQuads = lit, map[int]artQuad{}
+	if lit == 0 {
+		return
+	}
+	q := artPlan{batch: p.batch, scope: p.scope, ground: p.ground}
+	v.underCamera(v.unitCamera(p.scope), func() {
+		for _, b := range p.bodies {
+			if b.sprite.Actor != lit {
+				continue
+			}
+			s, n := b.sprite, len(q.quads)
+			s.ShadeZero, s.Brightness = true, 0
+			if v.drawPlaneSprite(&q, s); len(q.quads) == n+1 {
+				p.litQuads[b.at] = q.quads[n]
+			}
+		}
+	})
+	p.failed = p.failed || q.failed
+}
+
+// bodyRect is where cam shows the bodies of the unit id stands for (litUnit),
+// in screen pixels; empty for no unit.
+func (p *artPlan) bodyRect(id uint64, cam *camera.Camera) image.Rectangle {
+	var r image.Rectangle
+	for _, b := range p.bodies {
+		if id == 0 || b.sprite.Actor != id || b.at >= len(p.quads) {
+			continue
+		}
+		c := p.quads[b.at].cull
+		x, y := cam.WorldToScreen(c.X, c.Y)
+		r = r.Union(image.Rect(int(math.Floor(x)), int(math.Floor(y)),
+			int(math.Ceil(x+c.W*cam.Zoom)), int(math.Ceil(y+c.H*cam.Zoom))).Inset(-1))
+	}
+	return r
 }
 
 // gatherArt draws drawArt's art onto dst from the plan; false when the art
@@ -237,24 +296,51 @@ func (v *Viewer) gatherArt(dst *ebiten.Image) bool {
 	} else if !p.failed && p.scope.Union(view) != p.scope {
 		v.planArt(view.Union(v.groundRect()).Inset(-artScopeMargin))
 	}
+	if v.lightArt(); p.gen != b.gen {
+		v.planArt(p.scope)
+	}
 	if p.failed {
 		return false
 	}
 	for i := range p.quads {
-		p.quads[i].gather(b, v.cam)
+		q := &p.quads[i]
+		if lit, ok := p.litQuads[i]; ok {
+			q = &lit
+		}
+		q.gather(b, v.cam, k.band)
 	}
 	b.flush()
 	return true
 }
 
-// gather gathers q as cam shows it, when it meets the view.
-func (q *artQuad) gather(b *tileBatch, cam *camera.Camera) {
+// near reports that s reaches into r or stands within bandMargin of it.
+func (s screenRect) near(r image.Rectangle) bool {
+	r = r.Inset(-bandMargin)
+	return s.X+s.W > float64(r.Min.X) && s.Y+s.H > float64(r.Min.Y) && s.X < float64(r.Max.X) && s.Y < float64(r.Max.Y)
+}
+
+// gather gathers q as cam shows it, when it meets the view and, for one that
+// is not empty, its part band.
+func (q *artQuad) gather(b *tileBatch, cam *camera.Camera, band image.Rectangle) {
 	x, y := cam.WorldToScreen(q.cull.X, q.cull.Y)
-	if !spriteVisible(screenRect{X: x, Y: y, W: q.cull.W * cam.Zoom, H: q.cull.H * cam.Zoom}, cam) {
+	s := screenRect{X: x, Y: y, W: q.cull.W * cam.Zoom, H: q.cull.H * cam.Zoom}
+	if !spriteVisible(s, cam) || !band.Empty() && !s.near(band) {
 		return
 	}
 	g := q.geo
 	g.Scale(cam.Zoom, cam.Zoom)
-	g.Translate(cam.WorldToScreen(q.x, q.y))
+	// The corners are rounded within their pixel, then moved by whole pixels,
+	// so a camera moved by whole pixels moves them by just that.
+	x, y = cam.WorldToScreen(q.x, q.y)
+	left, top := math.Floor(x), math.Floor(y)
+	g.Translate(x-left, y-top)
+	n := len(b.verts)
 	b.picture(q.src, &g, q.ink, q.blend)
+	if len(b.verts) < n {
+		n = 0
+	}
+	for i := n; i < len(b.verts); i++ {
+		b.verts[i].DstX += float32(left)
+		b.verts[i].DstY += float32(top)
+	}
 }

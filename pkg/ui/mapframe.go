@@ -10,7 +10,7 @@ import (
 // plane that tints a cell (fog, cheat, scorch). Two frames whose digests and
 // cameras agree draw the same terrain pixels.
 type terrainFrameState struct {
-	proj        *terrain.Projection
+	proj        terrain.Projection
 	flat        bool
 	unshaded    bool
 	grid        terrain.Grid
@@ -60,7 +60,6 @@ type mapFrameState struct {
 	entities     []MapEntity
 	spells       []SpellBolt
 	pinned       pinnedHover
-	lit          uint64
 	tints        []spriteTint
 }
 
@@ -75,8 +74,12 @@ func (v *Viewer) terrainFrameKey() (cells, frame uint64) {
 	if v.animate && v.anim != nil {
 		count = v.anim.Count()
 	}
+	var proj terrain.Projection
+	if v.proj != nil {
+		proj = *v.proj
+	}
 	state := terrainFrameState{
-		proj: v.proj, flat: v.flat, unshaded: v.unshaded,
+		proj: proj, flat: v.flat, unshaded: v.unshaded,
 		grid: v.grid, set: v.set, levels: v.levels, sun: v.sun, graphics: v.graphics,
 		animate: v.animate, animCount: count, phaseUS: v.phaseUS, phasePeriod: v.phasePeriodUS,
 		lightKey: v.frameLightKey,
@@ -94,7 +97,7 @@ func (v *Viewer) terrainFrameKey() (cells, frame uint64) {
 // and the tint the editor laid over its units and structures, a function
 // digested by the tint it answers for each subject the map draws. The
 // pointer reaches the art only through the unit it lights (hoverSpriteFactor),
-// so that unit stands in the key and the pointer does not.
+// which the map's pictures name beside this key (litUnit).
 func (v *Viewer) mapFrameKey(terrainKey uint64) uint64 {
 	statics, staticAnim, structures, structAnim := v.staticsFlat, v.animFlat, v.structuresFlat, v.structureAnimFlat
 	if v.Mode() == ModeDisplaced {
@@ -109,7 +112,7 @@ func (v *Viewer) mapFrameKey(terrainKey uint64) uint64 {
 		structureInf: v.structureInfo, structureSet: v.structureSet, states: v.structureStates,
 		ruined: v.ruinedStructures, ruinedIDs: v.ruinedStructureIDs, phases: v.structurePhase,
 		planeOrder: v.planeOrder, entities: v.entities, spells: v.spellBolts,
-		pinned: v.pinnedHover, lit: v.litUnit(),
+		pinned: v.pinnedHover,
 	}
 	for _, e := range v.entities {
 		state.tints = append(state.tints, v.tintOf(InspectionSubject{Kind: InspectionUnit, ID: e.ID}))

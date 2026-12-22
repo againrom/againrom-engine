@@ -85,11 +85,11 @@ func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
 		t.Fatal("a canvas step with a translucent pixel draws other pixels than a fresh composition")
 	}
 
-	composed = e.chromeComposes
+	composed = e.chromeComposes + e.chromePartFrames
 	e.turnModPage(0)
 	changed, _, _, _, _ := e.chromePicture()
-	if e.chromeComposes != composed+1 {
-		t.Fatalf("the changed chrome was composed %d times, want 1", e.chromeComposes-composed)
+	if e.chromeComposes+e.chromePartFrames != composed+1 {
+		t.Fatalf("the changed chrome was drawn %d times, want 1", e.chromeComposes+e.chromePartFrames-composed)
 	}
 	if fresh := e.ChromeImage(); !bytes.Equal(changed.Pix, fresh.Pix) {
 		t.Fatal("the changed chrome draws other pixels than a fresh composition")

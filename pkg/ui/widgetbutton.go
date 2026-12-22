@@ -266,6 +266,9 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 		first := len(calls)
 		calls = append(calls, drawn...)
 		before.restore()
+		// The shades hold for the calls of one colour that follow each other.
+		var shades [256]color.RGBA
+		var known [256]bool
 		for i := first; i < len(calls); i++ {
 			c := &calls[i]
 			if c.Glyph == nil || c.Glyph.Width <= 0 {
@@ -273,8 +276,9 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 			}
 			c.Under = make([]color.RGBA, len(c.Glyph.Pixels))
 			c.RasterColors = make([]color.RGBA, len(c.Glyph.Pixels))
-			var shades [256]color.RGBA
-			var known [256]bool
+			if i > first && (c.Color != calls[i-1].Color || c.Flat != calls[i-1].Flat) {
+				known = [256]bool{}
+			}
 			for n, p := range c.Glyph.Pixels {
 				at := image.Pt(c.X+n%c.Glyph.Width, c.Y+n/c.Glyph.Width)
 				if !known[p.Level] {

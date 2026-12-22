@@ -200,6 +200,7 @@ func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, objec
 			e.chromeObj.tipDrawn = true
 			drawPopupTip(pic, e.bodyFont(), tip, editorPopupInk)
 		}, func() image.Rectangle { return image.Rectangle{Max: e.window} })
+		p.fills(tip.Rect)
 	} else {
 		p.nothing()
 		p.layers[len(p.layers)-1].over = whole

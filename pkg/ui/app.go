@@ -4138,7 +4138,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 			a.menuCaptured, a.menuKept = 0, 0
 			v.host = a
 			v.Draw(screen)
-			a.textLayers[0] = textLayer{v.textCalls, v.canvas.Bounds(), &v.canvasLog}
+			a.textLayers[0] = textLayer{calls: v.textCalls, bounds: v.canvas.Bounds(), log: &v.canvasLog}
 			return
 		}
 		a.textLayers, a.menuCaptured, a.menuKept = a.textLayers[:0], 0, 0
@@ -4385,7 +4385,7 @@ func (a *App) drawGameMenuOverMap(screen *ebiten.Image) {
 // drawMenuLayerOverMap composes the menu layer and blits it over the map.
 func (a *App) drawMenuLayerOverMap(screen *ebiten.Image, p gameMenuPlan) {
 	captured := a.composeMenuCanvas(menuCompose{capture: true, message: (*App).overlayMenuMessageShown})
-	a.textLayers = append(a.textLayers, textLayer{captured, a.menuCanvas.Bounds(), &a.menuLog})
+	a.textLayers = append(a.textLayers, textLayer{calls: captured, bounds: a.menuCanvas.Bounds(), log: &a.menuLog})
 	menuCanvas, kept := settleText(a.menuCanvas, &a.menuLog, captured, &a.menuEraser,
 		&a.menuBuf, &a.menuTex, &a.textSettleFallbacks)
 	a.menuCaptured, a.menuKept = len(captured), len(kept)

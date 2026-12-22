@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
@@ -49,6 +50,7 @@ type MapInspector struct {
 	rules          []mapRule     // the map report's rule table; nil is mapRules
 	recordOptions  map[string][]ui.InspectionChoice
 	recordPictures map[string]map[int64]*image.RGBA
+	decoded        map[installString]string // the texts fontUTF8 decoded
 	itemGroups     []ui.InspectionChoiceGroup
 	// identities are the identity choice's identities by value, built with
 	// recordOptions["identity"].
@@ -341,6 +343,31 @@ func (x *MapInspector) bareViewer(m *alm.Map) (*ui.Viewer, error) {
 	return v, nil
 }
 
+// placedSheets starts the builds of m's placements as the actors they spawn
+// as, in the world built at Normal difficulty, and as their templates spawn
+// them, the latter only for a map that has a placement with an override. The
+// result waits for both. Each build takes a copy, being free to change the
+// map it is given, and runs beside the rest of the document: a world is the
+// longest part of an edit.
+func (x *MapInspector) placedSheets(model *mapedit.Editor, m *alm.Map) func() (sheets, templates []unitSheet, err error) {
+	if x.table == nil {
+		return func() ([]unitSheet, []unitSheet, error) { return nil, nil, wordErr("editor.err.notables") }
+	}
+	built, err := model.ViewCopy()
+	var sheets, templates []unitSheet
+	var both sync.WaitGroup
+	if err == nil {
+		both.Go(func() { sheets, err = unitSheets(built, x.table) })
+	}
+	if slices.ContainsFunc(m.Units, hasTail) {
+		both.Go(func() { templates, _ = templateSheets(m, x.table) })
+	}
+	return func() ([]unitSheet, []unitSheet, error) {
+		both.Wait()
+		return sheets, templates, err
+	}
+}
+
 func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *editorWorkspaceState) (*ui.InspectionDocument, error) {
 	var labels map[uint32]string
 	if w != nil {
@@ -350,6 +377,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	if err != nil {
 		return nil, err
 	}
+	placed := x.placedSheets(model, m)
 	// No block plane: the editor must show border cells too. No fog plane,
 	// scripts, mission party substitution or runtime spawns.
 	v, err := newMapViewer(m, x.viewerRow(source))
@@ -388,24 +416,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		d.Records = append(d.Records, r)
 	}
 	var entities []ui.MapEntity
-	// The tier each placement draws at, and the actor it spawns as, are the
-	// game's: entityTiers and the world built at Normal difficulty. The build
-	// takes a copy, being free to change the map it is given.
 	tiers := entityTiers(m, x.table)
-	var sheets, templates []unitSheet
-	sheetErr := wordErr("editor.err.notables")
-	if x.table != nil {
-		if built, err := model.ViewCopy(); err != nil {
-			sheetErr = err
-		} else {
-			sheets, sheetErr = unitSheets(built, x.table)
-		}
-		// The template sheets beside the override section: built only for a
-		// map that has a placement with an override.
-		if slices.ContainsFunc(m.Units, hasTail) {
-			templates, _ = templateSheets(m, x.table)
-		}
-	}
+	sheets, templates, sheetErr := placed()
 	// A person is drawn with the sheet the mission starting this map draws
 	// him with (startedArt), not the sheet of his class key.
 	var missionArt map[sim.EntityID]*terrain.UnitClass
@@ -687,7 +699,22 @@ func (x *MapInspector) fontUTF8(s string) string {
 	if !strings.ContainsFunc(s, func(r rune) bool { return r >= 0x80 }) {
 		return s
 	}
-	return installText(nil, editorFontSource.holding([]byte(s)), x.pageCode()).text()
+	key := installString{s, x.pageCode()}
+	out, ok := x.decoded[key]
+	if !ok {
+		out = installText(nil, editorFontSource.holding([]byte(s)), key.code).text()
+		if x.decoded == nil {
+			x.decoded = map[installString]string{}
+		}
+		x.decoded[key] = out
+	}
+	return out
+}
+
+// installString names a text of the install by its bytes and their code.
+type installString struct {
+	raw  string
+	code TextCode
 }
 
 // editorWords is w with every install string decoded to UTF-8: the unit card

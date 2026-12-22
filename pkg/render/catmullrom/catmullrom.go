@@ -94,29 +94,70 @@ func (k Kernel) Resample(dst, src *image.RGBA, s, ox, oy float64) {
 	y0, y1 := Covered(sh, s, oy)
 	x0, x1 = max(x0, dst.Rect.Min.X), min(x1, dst.Rect.Max.X)
 	y0, y1 = max(y0, dst.Rect.Min.Y), min(y1, dst.Rect.Max.Y)
+	if x0 >= x1 {
+		return
+	}
+	// A column has its taps in every row, and a source row its sums in every
+	// destination row that reads it: the four latest are held.
+	type column struct {
+		at [4]int
+		w  [4]float64
+	}
+	cols := make([]column, x1-x0)
+	for i := range cols {
+		rx, wx := k.Taps((float64(x0+i)+0.5-ox)/s, sw)
+		cols[i].w = wx
+		for n := range 4 {
+			cols[i].at[n] = 4 * rx[n]
+		}
+	}
+	var held [4][][4]float64
+	from := [4]int{-1, -1, -1, -1}
+	sums := func(sy int) [][4]float64 {
+		n := sy & 3
+		if from[n] == sy {
+			return held[n]
+		}
+		if held[n] == nil {
+			held[n] = make([][4]float64, len(cols))
+		}
+		from[n] = sy
+		pix := src.Pix[src.PixOffset(sb.Min.X, sb.Min.Y+sy):]
+		for i := range cols {
+			var row [4]float64
+			for tx, at := range cols[i].at {
+				p, w := pix[at:at+4:at+4], cols[i].w[tx]
+				row[0] += w * float64(p[0]) / 255
+				row[1] += w * float64(p[1]) / 255
+				row[2] += w * float64(p[2]) / 255
+				row[3] += w * float64(p[3]) / 255
+			}
+			held[n][i] = row
+		}
+		return held[n]
+	}
 	for y := y0; y < y1; y++ {
 		ry, wy := k.Taps((float64(y)+0.5-oy)/s, sh)
-		for x := x0; x < x1; x++ {
-			rx, wx := k.Taps((float64(x)+0.5-ox)/s, sw)
+		var rows [4][][4]float64
+		for ty := range 4 {
+			rows[ty] = sums(ry[ty])
+		}
+		out := dst.Pix[dst.PixOffset(x0, y):]
+		for i := range cols {
 			var acc [4]float64
 			for ty := range 4 {
-				var row [4]float64
-				for tx := range 4 {
-					o := src.PixOffset(sb.Min.X+rx[tx], sb.Min.Y+ry[ty])
-					for c := range 4 {
-						row[c] += wx[tx] * float64(src.Pix[o+c]) / 255
-					}
-				}
-				for c := range 4 {
-					acc[c] += wy[ty] * row[c]
-				}
+				row, w := &rows[ty][i], wy[ty]
+				acc[0] += w * row[0]
+				acc[1] += w * row[1]
+				acc[2] += w * row[2]
+				acc[3] += w * row[3]
 			}
 			a := clamp01(acc[3])
-			o := dst.PixOffset(x, y)
+			o := out[4*i : 4*i+4 : 4*i+4]
 			for c := range 3 {
-				dst.Pix[o+c] = byte(math.Round(min(clamp01(acc[c]), a) * 255))
+				o[c] = byte(math.Round(min(clamp01(acc[c]), a) * 255))
 			}
-			dst.Pix[o+3] = byte(math.Round(a * 255))
+			o[3] = byte(math.Round(a * 255))
 		}
 	}
 }

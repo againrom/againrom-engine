@@ -251,13 +251,26 @@ func (w walk) at(i int) (int, int) {
 // walkSection locates k's record and walks its count word's worth of records
 // through the grammar. A section that does not consume its payload exactly
 // is refused: no edit is built over bytes the grammar cannot account for.
+// A walk that succeeds is kept until the next splice: showing a map asks for
+// every field of every record.
 func (e *Editor) walkSection(k Kind, what string) (walk, error) {
+	if w, ok := e.walks[k]; ok {
+		return w, nil
+	}
 	f := e.locate()
 	sec, err := sectionFor(k, f)
 	if err != nil {
 		return walk{}, err
 	}
-	return e.walkRow(f, sec, what)
+	w, err := e.walkRow(f, sec, what)
+	if err == nil {
+		w.starts, w.frame.physical = slices.Clip(w.starts), slices.Clip(w.frame.physical)
+		if e.walks == nil {
+			e.walks = map[Kind]walk{}
+		}
+		e.walks[k] = w
+	}
+	return w, err
 }
 
 // walkRow is walkSection over row sec of frame f.

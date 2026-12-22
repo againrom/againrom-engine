@@ -4088,7 +4088,8 @@ func (v *Viewer) forEachDrawnTile(fn func(tx, ty int)) {
 		v.forEachDisplacedTile(fn)
 		return
 	}
-	r := v.cam.VisibleTiles()
+	cam := v.bandCamera()
+	r := cam.VisibleTiles()
 	for ty := r.Row0; ty < r.Row1; ty++ {
 		for tx := r.Col0; tx < r.Col1; tx++ {
 			fn(tx, ty)
@@ -4111,10 +4112,11 @@ func (v *Viewer) forEachDrawnTile(fn func(tx, ty int)) {
 // Both are already clipped to the map, so every index fn forms is inside the
 // tile slice.
 func (v *Viewer) forEachDisplacedTile(fn func(tx, ty int)) {
-	cols := v.cam.VisibleTiles()
+	cam := v.bandCamera()
+	cols := cam.VisibleTiles()
 
-	_, top := v.cam.ScreenToWorld(0, 0)
-	_, bottom := v.cam.ScreenToWorld(float64(v.cam.ViewW), float64(v.cam.ViewH))
+	_, top := cam.ScreenToWorld(0, 0)
+	_, bottom := cam.ScreenToWorld(float64(cam.ViewW), float64(cam.ViewH))
 	r0, r1 := v.proj.RowRange(top, bottom)
 
 	for ty := r0; ty < r1; ty++ {

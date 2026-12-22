@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -88,7 +89,8 @@ func TestEditorMapDrawnAgainOnlyWhenItChanges(t *testing.T) {
 
 // A camera move plans the map's art at most once more, for the whole map, and
 // the planned quads are drawArt's own draws: their pictures, corners and
-// blends, a shadow over the ground being black ink among the pictures.
+// blends, a shadow over the ground being black ink among the pictures. The
+// unit the pointer lights is planned alone.
 func TestKeptMapArtFollowsTheCamera(t *testing.T) {
 	x := newTintFixture(t)
 	v := x.e.doc.Viewer
@@ -98,10 +100,14 @@ func TestKeptMapArtFollowsTheCamera(t *testing.T) {
 	x.e.drawPoints(screen)
 	first := v.artPlans
 	k := &v.mapKeep
-	over, own := 0, 0
+	over, own, lights := 0, 0, 0
 	for step, at := range [][3]float64{{0, 0, 1}, {-40, -70, 1}, {-33.4, -61.7, 1.25}, {-200, -200, 0.75}, {-90.5, -80.25, 0.6}} {
 		v.cam.X, v.cam.Y, v.cam.Zoom = at[0], at[1], at[2]
 		draws := v.mapDraws
+		v.hasCursor = false
+		for i := 0; step > 1 && i < 1024*768/16 && v.litUnit() == 0; i++ {
+			v.hasCursor, v.cursorX, v.cursorY = true, i%256*4, i/256*4
+		}
 		x.e.drawPoints(screen)
 		if step > 0 && v.mapDraws != draws+1 || v.artPlans > first+1 {
 			t.Fatalf("camera %v: map drawn %d times, art planned %d times", at, v.mapDraws-draws, v.artPlans-first)
@@ -111,7 +117,11 @@ func TestKeptMapArtFollowsTheCamera(t *testing.T) {
 		for n := range k.art.quads {
 			b.gather(screen)
 			q := &k.art.quads[n]
-			if q.gather(&b, v.cam); len(b.verts) == 0 {
+			if lit, ok := k.art.litQuads[n]; ok && lit != *q {
+				q = &lit
+				lights++
+			}
+			if q.gather(&b, v.cam, image.Rectangle{}); len(b.verts) == 0 {
 				continue
 			}
 			if i >= len(direct.imgs) {
@@ -142,7 +152,79 @@ func TestKeptMapArtFollowsTheCamera(t *testing.T) {
 			t.Fatalf("camera %v: %d quads for %d draws", at, i, len(direct.imgs))
 		}
 	}
-	if over == 0 || own == 0 {
-		t.Fatalf("%d shadows over the ground and %d past it", over, own)
+	if over == 0 || own == 0 || lights == 0 {
+		t.Fatalf("%d shadows over the ground, %d past it and %d lit bodies", over, own, lights)
+	}
+}
+
+// A camera drag moves the kept pictures and draws the uncovered strips alone:
+// a strip gathers, in order, every quad of the whole map's draw that meets
+// it, and a move by a part of a pixel draws the map whole.
+func TestKeptMapMovesWithTheCamera(t *testing.T) {
+	x := newTintFixture(t)
+	v, k := x.e.doc.Viewer, &x.e.doc.Viewer.mapKeep
+	screen := ebiten.NewImage(1024, 768)
+	defer screen.Dispose()
+	x.e.drawPoints(screen)
+	x.e.drawPoints(screen)
+	quads := func(band image.Rectangle) (out [][4]ebiten.Vertex) {
+		k.band = band
+		k.tiles.gather(screen)
+		if !v.gatherCells() {
+			t.Fatal("the cells are not planned")
+		}
+		for i := range k.art.quads {
+			k.art.quads[i].gather(&k.tiles, v.cam, band)
+		}
+		k.band = image.Rectangle{}
+		for q := range slices.Chunk(k.tiles.verts, 4) {
+			out = append(out, [4]ebiten.Vertex(q))
+		}
+		k.tiles.gather(screen)
+		return out
+	}
+	for _, by := range []image.Point{{7, 0}, {0, 12}, {-9, -4}, {30, -17}} {
+		old := k.terrain.img
+		v.cam.X, v.cam.Y = v.cam.X+float64(by.X), v.cam.Y+float64(by.Y)
+		x.e.drawPoints(screen)
+		if k.terrain.img == old || k.spare == nil || k.shown != v.keptView() {
+			t.Fatalf("move %v drew the map whole", by)
+		}
+	}
+	w, h := v.cam.ViewW, v.cam.ViewH
+	for _, r := range []image.Rectangle{image.Rect(0, 0, w, 12), image.Rect(0, h-9, w, h), image.Rect(0, 12, 7, h), image.Rect(w-30, 0, w, h)} {
+		var want [][4]ebiten.Vertex
+		for _, q := range quads(image.Rectangle{}) {
+			s := screenRect{X: float64(q[0].DstX), Y: float64(q[0].DstY)}
+			x1, y1 := s.X, s.Y
+			for _, c := range q {
+				s.X, s.Y = min(s.X, float64(c.DstX)), min(s.Y, float64(c.DstY))
+				x1, y1 = max(x1, float64(c.DstX)), max(y1, float64(c.DstY))
+			}
+			if x1 > float64(r.Min.X) && y1 > float64(r.Min.Y) && s.X < float64(r.Max.X) && s.Y < float64(r.Max.Y) {
+				want = append(want, q)
+			}
+		}
+		got := quads(r)
+		for _, q := range want {
+			i := slices.Index(got, q)
+			if i < 0 {
+				t.Fatalf("strip %v leaves out a quad at %v,%v or draws it out of order", r, q[0].DstX, q[0].DstY)
+			}
+			got = got[i+1:]
+		}
+	}
+	old, draws := k.terrain.img, v.terrainDraws
+	for i := 0; i < w*h/16 && v.litUnit() == 0; i++ {
+		v.hasCursor, v.cursorX, v.cursorY = true, i%(w/4)*4, i/(w/4)*4
+	}
+	x.e.drawPoints(screen)
+	if k.lit == 0 || k.shown != v.keptView() || k.terrain.img != old || v.terrainDraws != draws {
+		t.Fatal("a unit lit by the pointer drew the map whole")
+	}
+	v.cam.X += 0.5
+	x.e.drawPoints(screen)
+	if k.terrain.key != k.terrainKey || k.shown.x != v.cam.X {
+		t.Fatal("a move by half a pixel kept the picture before it")
 	}
 }

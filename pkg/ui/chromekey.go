@@ -27,6 +27,9 @@ type chromeDigest struct {
 	// state digests the editor's own state: a value behind an interface, a
 	// document and a face are named by identity.
 	state bool
+	// named names every pointer by identity: the source of a list, which the
+	// host makes to be compared with ==.
+	named bool
 }
 
 const (
@@ -41,6 +44,7 @@ var (
 	popupCanvasType = reflect.TypeOf((*popupCanvas)(nil))
 	imageImageType  = reflect.TypeOf((*image.Image)(nil)).Elem()
 	fontType        = reflect.TypeOf((*text.Font)(nil))
+	listSourceType  = reflect.TypeFor[listSource]()
 	// digestIdentity names immutable layouts, art and fonts by pointer. A picture
 	// is named by its own identity, never by its pixels.
 	digestIdentity = map[reflect.Type]bool{
@@ -179,9 +183,12 @@ func (d *chromeDigest) value(v reflect.Value, depth int) {
 	case reflect.Map:
 		d.mapOf(v, depth)
 	case reflect.Struct:
+		was := d.named
+		d.named = was || d.state && v.Type() == listSourceType
 		for i := 0; i < v.NumField(); i++ {
 			d.value(v.Field(i), depth+1)
 		}
+		d.named = was
 	}
 }
 
@@ -190,7 +197,7 @@ func (d *chromeDigest) pointer(v reflect.Value, depth int) {
 		d.mix(0)
 		return
 	}
-	if t := v.Type(); digestIdentity[t] || d.state && stateIdentity[t] || t.Implements(imageImageType) {
+	if t := v.Type(); d.named || digestIdentity[t] || d.state && stateIdentity[t] || t.Implements(imageImageType) {
 		d.mixPicture(uint64(v.Pointer()))
 		return
 	}

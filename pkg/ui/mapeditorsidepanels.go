@@ -163,10 +163,58 @@ func (e *MapEditor) panelSize(i, least int) int {
 	}
 }
 
-// panelsLaid is each panel's shown width and whether it shows restored. A
-// minimized panel shows its strip. A restored panel narrows before it
-// minimizes to leave room for the map. Its remembered size stays as it was.
-func (e *MapEditor) panelsLaid() (w [len(sidePanels)]int, open [len(sidePanels)]bool) {
+// edgesKey names all that places the bars and the side panels: every
+// question about the map's area is answered from one layout of them.
+type edgesKey struct {
+	bars         barRectsKey
+	encoder      int
+	search       bool
+	searchText   string
+	state        [len(sidePanels)]panelState
+	floats       [len(sidePanels)]bool
+	docks, check bool
+	rows         int
+	note         string
+}
+
+// edgesKeep is what the window's edges leave: the top of the content under
+// the bars, each side panel's shown size and whether it shows restored, and
+// the map's area.
+type edgesKeep struct {
+	key  edgesKey
+	held bool
+	top  int
+	wide [len(sidePanels)]int
+	open [len(sidePanels)]bool
+	area image.Rectangle
+}
+
+func (e *MapEditor) edgesOf() *edgesKeep {
+	key := edgesKey{bars: e.barRectsNow(), encoder: e.hostTextSets, search: e.searchRowShown(), state: e.panels.state}
+	if key.search {
+		key.searchText = e.search.text
+	}
+	for i := range sidePanels {
+		key.floats[i] = e.panelFloats(i)
+	}
+	if key.docks, key.check = e.reportCanDock(), e.checkShown(); key.docks {
+		key.rows, key.note = len(e.report.rows), e.report.note
+	}
+	k := &e.edges
+	if !k.held || k.key != key {
+		top := e.contentTopLaid()
+		wide, open := e.panelsLaid(top)
+		*k = edgesKeep{key: key, held: true, top: top, wide: wide, open: open,
+			area: image.Rect(wide[panelLeft], top, e.window.X, max(top+1, e.mapBottom(top)-wide[panelBottom]))}
+	}
+	return k
+}
+
+// panelsLaid is each panel's shown width and whether it shows restored,
+// under content whose top is top. A minimized panel shows its strip. A
+// restored panel narrows before it minimizes to leave room for the map. Its
+// remembered size stays as it was.
+func (e *MapEditor) panelsLaid(top int) (w [len(sidePanels)]int, open [len(sidePanels)]bool) {
 	if e.window.X <= 0 {
 		return w, open
 	}
@@ -191,7 +239,6 @@ func (e *MapEditor) panelsLaid() (w [len(sidePanels)]int, open [len(sidePanels)]
 		}
 	}
 	if open[panelBottom] {
-		top := e.chromeContentTop()
 		high := e.mapBottom(top) - top - mapLeastHeight
 		least := e.reportDockMinHeight(e.window.X - w[panelLeft])
 		w[panelBottom] = min(e.panelSize(panelBottom, least), high)
@@ -204,16 +251,10 @@ func (e *MapEditor) panelsLaid() (w [len(sidePanels)]int, open [len(sidePanels)]
 
 // panelsShown is each panel's shown width, or height for the bottom panel:
 // its width while restored, its strip while minimized.
-func (e *MapEditor) panelsShown() [len(sidePanels)]int {
-	w, _ := e.panelsLaid()
-	return w
-}
+func (e *MapEditor) panelsShown() [len(sidePanels)]int { return e.edgesOf().wide }
 
 // panelOpen reports that panel i shows restored.
-func (e *MapEditor) panelOpen(i int) bool {
-	_, open := e.panelsLaid()
-	return open[i]
-}
+func (e *MapEditor) panelOpen(i int) bool { return e.edgesOf().open[i] }
 
 // sidePanelRect is panel i's window rectangle: a side panel between the
 // toolbar and the status strip, the bottom panel across the map above the
@@ -711,8 +752,10 @@ func (e *MapEditor) reportHintSpec() (popupSpec, bool) {
 	if !e.panelOpen(panelBottom) || e.reportDocked() {
 		return popupSpec{}, false
 	}
-	s, _ := reportHintDesc().build(&popupScope{}, e.word)
-	return e.inPanel(s, panelBottom), true
+	return e.stripSpecOf(&e.strips[stripPanels+panelBottom], e.sidePanelRect(panelBottom), "hint", "", func() popupSpec {
+		s, _ := reportHintDesc().build(&popupScope{}, e.word)
+		return e.inPanel(s, panelBottom)
+	}), true
 }
 
 func (e *MapEditor) reportDockMinHeight(width int) int {

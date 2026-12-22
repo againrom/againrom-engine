@@ -257,7 +257,7 @@ func (e *MapEditor) placeGridSpec() (*popupGrid, string, bool) {
 		cell := popupGridCell{Icon: e.placeIcon(kind, key, c.Value), Pressed: pressed, Tip: c.Label}
 		switch g := recordKinds[kind].grid; {
 		case g.tipPicture && key == g.step:
-			cell.TipPicture = e.placeTipPicture(kind, key, c.Value)
+			cell.TipOf = func() *image.RGBA { return e.placeTipPicture(kind, key, c.Value) }
 		case g.ticks:
 			cell.Pressed, cell.Ticked = false, slices.Contains(e.place.sack, c.Value)
 		case g.cast && cell.Icon == nil:

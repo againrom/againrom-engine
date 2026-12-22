@@ -50,6 +50,8 @@ type textLayer struct {
 	calls  []text.DrawCall
 	bounds image.Rectangle
 	log    *pixelLog
+	// late gives the layer when it is read, for one no frame draws from.
+	late func() textLayer
 }
 
 // TextFate is one captured glyph and what the overlay settled for it.
@@ -68,6 +70,9 @@ func (a *App) TextFates() []TextFate {
 	}
 	var out []TextFate
 	for _, l := range a.textLayers {
+		if l.late != nil {
+			l = l.late()
+		}
 		outcomes, _ := textsmooth.Explain(l.calls, l.bounds, l.log.oracle())
 		for i, o := range outcomes {
 			call := l.calls[i]

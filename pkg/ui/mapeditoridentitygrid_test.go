@@ -281,8 +281,8 @@ func TestMapEditorIdentityGridTipShowsTheChoicePicture(t *testing.T) {
 		if c.Icon == nil || c.Icon.Bounds().Dx() != 8 {
 			t.Fatalf("cell %d icon is not the grid sprite: %v", n, c.Icon)
 		}
-		if c.TipPicture == nil || c.TipPicture.Bounds().Dx() != 20 {
-			t.Fatalf("cell %d tip picture is not the choice picture: %v", n, c.TipPicture)
+		if c.TipOf == nil || c.TipOf() == nil || c.TipOf().Bounds().Dx() != 20 {
+			t.Fatalf("cell %d tip picture is not the choice picture", n)
 		}
 	}
 }

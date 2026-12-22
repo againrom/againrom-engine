@@ -32,40 +32,51 @@ type labelArt struct {
 	seen      uint64
 }
 
-// labelArts holds the pictures of the map's labels, and the text of the ones
-// the last frame drew.
+// labelArts holds the pictures of the map's labels, and which of them stand
+// where in the last frame: gen is the placing of the labels they are of.
 type labelArts struct {
 	made    map[labelLook]*labelArt
-	frame   uint64
-	log     pixelLog
+	gen     uint64
+	tiles   tileBatch
 	placed  []placedLabel
+	glyphs  int // the count of the placed labels' glyphs
 	cover   *image.Alpha
-	calls   []text.DrawCall // every glyph, where the frame shows it
 	window  []text.DrawCall // the glyphs the window draws after the scaler
+	shown   [2]uint64       // the placing and the chrome window is of
 	overlay textOverlay
 }
 
-// placedLabel is one drawn label: what it covers, and its span of calls.
+// placedLabel is one drawn label: its picture, its corner and what it covers.
 type placedLabel struct {
-	clip  image.Rectangle
-	calls [2]int
+	*labelArt
+	at   image.Point
+	clip image.Rectangle
+}
+
+// glyphs are the label's glyphs where the frame shows them.
+func (p *placedLabel) glyphs(yield func(text.DrawCall) bool) {
+	for _, c := range p.calls {
+		c.X, c.Y, c.Clip = c.X+p.at.X, c.Y+p.at.Y, c.Clip.Add(p.at)
+		if !yield(c) {
+			return
+		}
+	}
 }
 
 // labelOnMap reports a label the map area holds: it follows the camera as a
 // picture of its own, under every window. Another one may lie over the bars
 // and is drawn with the chrome.
-func (e *MapEditor) labelOnMap(l mapLabel) bool {
-	return l.edge == labelClip || l.rect.Intersect(e.mapArea()) == l.rect
+func labelOnMap(l mapLabel, area image.Rectangle) bool {
+	return l.edge == labelClip || l.rect.Intersect(area) == l.rect
 }
 
 // chromeLabelRows are the labels the chrome draws: all, or those not on the
 // map.
 func (e *MapEditor) chromeLabelRows(all bool) []mapLabel {
-	rows := e.mapLabelRows()
-	if all {
-		return rows
+	if k := e.labelsOf(); !all {
+		return k.chrome
 	}
-	return slices.DeleteFunc(rows, e.labelOnMap)
+	return e.labels.painted
 }
 
 func (e *MapEditor) labelArtOf(l mapLabel) *labelArt {
@@ -97,50 +108,73 @@ func (e *MapEditor) labelArtOf(l mapLabel) *labelArt {
 }
 
 // drawLabelArt draws the labels on the map onto screen, below the chrome,
-// which is drawn next and covers them. chrome is that chrome's picture.
-func (e *MapEditor) drawLabelArt(screen *ebiten.Image, chrome *image.RGBA) {
+// which is drawn next and covers them. chrome is that chrome's picture and
+// chromeGen its settled number, 0 for none.
+func (e *MapEditor) drawLabelArt(screen *ebiten.Image, chrome *image.RGBA, chromeGen uint64) {
 	a := &e.labelArts
-	a.frame++
-	a.calls, a.window, a.placed = a.calls[:0], a.window[:0], a.placed[:0]
+	if k := e.labelsOf(); a.gen != k.gen {
+		a.gen, a.placed, a.glyphs = k.gen, a.placed[:0], 0
+		for _, l := range k.onMap {
+			t := e.labelArtOf(l)
+			t.seen = a.gen
+			a.placed = append(a.placed, placedLabel{t, l.rect.Min, e.labelClipOf(l)})
+			a.glyphs += len(t.calls)
+		}
+		a.trim()
+	}
 	atWindow := e.textAtWindow()
-	a.log.reset(screen.Bounds())
-	for _, l := range e.mapLabelRows() {
-		if !e.labelOnMap(l) {
-			continue
-		}
-		t := e.labelArtOf(l)
-		t.seen = a.frame
-		a.log.over(t.pic, l.rect.Min)
-		var op ebiten.DrawImageOptions
-		op.GeoM.Translate(float64(l.rect.Min.X), float64(l.rect.Min.Y))
-		screen.DrawImage(t.art, &op)
-		if t.text != nil && !atWindow {
-			screen.DrawImage(t.text, &op)
-		}
-		from := len(a.calls)
-		for _, c := range t.calls {
-			c.X, c.Y, c.Clip = c.X+l.rect.Min.X, c.Y+l.rect.Min.Y, c.Clip.Add(l.rect.Min)
-			a.calls = append(a.calls, c)
-		}
-		a.placed = append(a.placed, placedLabel{e.labelClipOf(l), [2]int{from, len(a.calls)}})
-	}
-	if atWindow {
+	if atWindow && (chromeGen == 0 || a.shown != [2]uint64{a.gen, chromeGen}) {
 		a.showing(chrome)
+		a.shown = [2]uint64{a.gen, chromeGen}
+	} else if !atWindow {
+		a.window, a.shown = a.window[:0], [2]uint64{}
 	}
-	a.log.over(chrome, image.Point{})
-	a.log.end()
-	if len(a.calls) > 0 {
-		e.textLayers = append(e.textLayers, textLayer{a.calls, screen.Bounds(), &a.log})
+	if len(a.placed) == 0 {
+		return
 	}
-	if len(a.made) > labelArtMost {
-		for k, t := range a.made {
-			if t.seen != a.frame {
-				disposeLayerImage(t.art)
-				if t.text != nil {
-					disposeLayerImage(t.text)
-				}
-				delete(a.made, k)
+	b := &a.tiles
+	b.gather(screen)
+	for i := range a.placed {
+		p := &a.placed[i]
+		b.put(p.art, p.at)
+		if p.text != nil && !atWindow {
+			b.put(p.text, p.at)
+		}
+	}
+	b.flush()
+	if a.glyphs > 0 {
+		bounds := screen.Bounds()
+		e.textLayers = append(e.textLayers, textLayer{late: func() textLayer { return a.layer(bounds, chrome) }})
+	}
+}
+
+// layer is the labels' text as a layer of the frame, chrome over it.
+func (a *labelArts) layer(bounds image.Rectangle, chrome *image.RGBA) textLayer {
+	log := &pixelLog{}
+	log.reset(bounds)
+	calls := make([]text.DrawCall, 0, a.glyphs)
+	for i := range a.placed {
+		p := &a.placed[i]
+		log.over(p.pic, p.at)
+		calls = slices.AppendSeq(calls, p.glyphs)
+	}
+	log.over(chrome, image.Point{})
+	log.end()
+	return textLayer{calls: calls, bounds: bounds, log: log}
+}
+
+// trim drops the pictures no label shows now once too many are kept.
+func (a *labelArts) trim() {
+	if len(a.made) <= labelArtMost {
+		return
+	}
+	for k, t := range a.made {
+		if t.seen != a.gen {
+			disposeLayerImage(t.art)
+			if t.text != nil {
+				disposeLayerImage(t.text)
 			}
+			delete(a.made, k)
 		}
 	}
 }
@@ -152,9 +186,10 @@ func (a *labelArts) showing(chrome *image.RGBA) {
 		a.cover = image.NewAlpha(chrome.Rect)
 	}
 	clear(a.cover.Pix)
+	a.window = a.window[:0]
 	for i := len(a.placed) - 1; i >= 0; i-- {
-		p := a.placed[i]
-		for _, c := range a.calls[p.calls[0]:p.calls[1]] {
+		p := &a.placed[i]
+		for c := range p.glyphs {
 			if a.uncover(&c, chrome) {
 				a.window = append(a.window, c)
 			}

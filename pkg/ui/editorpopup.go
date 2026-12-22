@@ -352,6 +352,9 @@ type popupGridCell struct {
 	Tip   string
 	// TipPicture is the picture the hover tip shows at full size beside Tip.
 	TipPicture *image.RGBA
+	// TipOf makes TipPicture when the tip first shows: a grid of people would
+	// draw every one of them to open.
+	TipOf func() *image.RGBA
 	// TipPictures are pictures the hover tip shows side by side, each at the
 	// size of the cell's own picture: a ground's variations.
 	TipPictures []*image.RGBA

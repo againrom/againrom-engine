@@ -25,20 +25,24 @@ func (e *MapEditor) searchEntry() barEntry {
 
 func (e *MapEditor) searchLayout() popupLayout {
 	top := e.toolbarRect().Max.Y
-	bar := popupBar{Strip: true, Pad: popupPad, Height: fontHeight(e.bodyFont(), 15) + popupRowExtra}
-	for _, cell := range e.topBarLayout().Bar.Cells {
-		if barKeys[cell.Index].key == "file" {
-			bar.Inset = cell.Rect.Min.X
-			break
-		}
-	}
-	row := e.searchFieldRow()
-	bar.Groups = []popupBarGroup{{Entries: []popupBarEntry{{Edit: &row, PreferredWidth: searchFieldW}}}}
 	bounds := image.Rect(0, top, e.window.X, max(top, e.mapBottom(top)-mapLeastHeight))
-	return layoutPopup(popupSpec{Bar: &bar, Bounds: bounds}, e.font, e.bodyFont())
+	return barLayoutOf(e.stripSpecOf(&e.strips[stripSearch], bounds, e.search.text, "", func() popupSpec {
+		bar := popupBar{Strip: true, Pad: popupPad, Height: fontHeight(e.bodyFont(), 15) + popupRowExtra}
+		for _, cell := range e.topBarLayout().Bar.Cells {
+			if barKeys[cell.Index].key == "file" {
+				bar.Inset = cell.Rect.Min.X
+				break
+			}
+		}
+		row := e.searchFieldRow()
+		bar.Groups = []popupBarGroup{{Entries: []popupBarEntry{{Edit: &row, PreferredWidth: searchFieldW}}}}
+		return popupSpec{Bar: &bar, Bounds: bounds}
+	}))
 }
 
-func (e *MapEditor) chromeContentTop() int {
+func (e *MapEditor) chromeContentTop() int { return e.edgesOf().top }
+
+func (e *MapEditor) contentTopLaid() int {
 	if e.searchRowShown() {
 		return e.searchLayout().Rect.Max.Y
 	}

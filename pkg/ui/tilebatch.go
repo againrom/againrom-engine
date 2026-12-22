@@ -132,6 +132,19 @@ func (b *tileBatch) picture(src image.Rectangle, g *ebiten.GeoM, ink [4]float32,
 	b.corners(1, pictureSplit)
 }
 
+// put gathers DrawImage of img with its corner at the whole pixel at.
+func (b *tileBatch) put(img *ebiten.Image, at image.Point) {
+	var g ebiten.GeoM
+	g.Translate(float64(at.X), float64(at.Y))
+	shift, ok := b.slot(img)
+	if !ok {
+		b.flush()
+		b.dst.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g})
+		return
+	}
+	b.picture(img.Bounds().Add(shift), &g, [4]float32{1, 1, 1, 1}, ebiten.Blend{})
+}
+
 // pixelThird is where DrawImage puts a corner: off the pixel centre, on
 // about a third of a pixel. A gathered picture must land on the same pixels.
 func pixelThird(x float32) float32 {

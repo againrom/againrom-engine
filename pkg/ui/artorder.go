@@ -169,6 +169,9 @@ func (v *Viewer) drawArt(target imageTarget) {
 	for _, d := range draws {
 		switch {
 		case d.sprite != nil:
+			if p, ok := target.(*artPlan); ok && d.sprite.Actor != 0 {
+				p.bodies = append(p.bodies, artBody{*d.sprite, len(p.quads)})
+			}
 			v.drawPlaneSprite(target, *d.sprite)
 		case d.shadow != nil:
 			v.drawShadow(target, *d.shadow)

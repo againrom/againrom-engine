@@ -21,10 +21,12 @@ import (
 // An Editor is a single-goroutine session and is not safe for concurrent use.
 type Editor struct {
 	format  alm.Format
-	data    []byte   // the accepted stream
-	view    *alm.Map // what data decodes to; nil: not read since the last splice
-	log     []edit   // the accepted mutations, oldest first
-	cursor  int      // len(log) with nothing undone; the redo boundary otherwise
+	data    []byte        // the accepted stream
+	view    *alm.Map      // what data decodes to; nil: not read since the last splice
+	walks   map[Kind]walk // each kind's located section, since the last splice
+	located *frame        // where the records are, since the last splice
+	log     []edit        // the accepted mutations, oldest first
+	cursor  int           // len(log) with nothing undone; the redo boundary otherwise
 	setsAt  []spellSets
 	keysAt  []map[int]recordIdentity
 	nextKey *uint64
@@ -289,7 +291,7 @@ const (
 // hold only because the parts of one edit never overlap, which is the rule the
 // setters owe this function.
 func (e *Editor) splice(ed edit, dir direction) {
-	e.view = nil
+	e.view, e.walks, e.located = nil, nil, nil
 	ordered := slices.Clone(ed)
 	slices.SortFunc(ordered, func(a, b part) int { return cmp.Compare(a.off, b.off) })
 	if dir == forward {
@@ -403,7 +405,13 @@ func (f frame) carries(tid uint32) bool {
 //
 // The walk reads no byte it has not bounds-checked, so a frame this package
 // somehow broke would yield a short walk rather than a panic.
+//
+// The frame is kept until the next splice: a map of thousands of objects asks
+// for it at every one.
 func (e *Editor) locate() frame {
+	if e.located != nil {
+		return *e.located
+	}
 	f := frame{format: e.format}
 	// An absent record is located ONE BYTE PAST EOF rather than left at the
 	// array's zero value. Offset zero is the file header's first byte, and
@@ -441,6 +449,8 @@ func (e *Editor) locate() frame {
 		}
 		cursor = start + int(size)
 	}
+	f.physical = slices.Clip(f.physical)
+	e.located = &f
 	return f
 }
 

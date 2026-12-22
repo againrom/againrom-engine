@@ -78,6 +78,7 @@ func (a *pointerAsk) same(p image.Point, ok bool) bool {
 type chromePart struct {
 	key, picture uint64
 	rect         image.Rectangle
+	paints       image.Rectangle // everything the layer painted
 	empty        bool
 	asks         []pointerAsk
 	canvas       [2]int // the canvas view's span of asks
@@ -112,7 +113,8 @@ func (e *MapEditor) drawParts(pic *image.RGBA, layers []chromeLayer) []chromePar
 	for i := range layers {
 		l := &layers[i]
 		p := &parts[i]
-		p.key, p.picture, p.rect, p.empty = l.key, l.picture, l.rect, l.region(e.window).Empty()
+		p.key, p.picture, p.rect, p.paints = l.key, l.picture, l.rect, l.region(e.window)
+		p.empty = p.paints.Empty()
 		p.calls[0], p.windows[0], p.tips[0] = text.CapturedLen(), len(e.chromeWindows), len(e.tip.windows)
 		if l.draw != nil {
 			canvasAsks = [2]int{}
@@ -220,6 +222,93 @@ func (e *MapEditor) chromeRedraw(layers []chromeLayer, changed []int) (chromeSte
 	if len(changed) > 1 {
 		step.dirty = textsmooth.Whole(c.calls, step.dirty)
 	}
+	e.chromePartFrames++
+	e.chromeAdvance(&step)
+	return step, true
+}
+
+// chromeRegion composes the settled chrome again in the rectangle the changed
+// layers paint or painted: the layers that reach into it are drawn again, in
+// order, and the others keep what they drew. object is the object window's
+// layer. It answers false when the chrome must be composed whole: a held
+// button is drawn over every layer.
+func (e *MapEditor) chromeRegion(layers []chromeLayer, changed []int, object int) (chromeStep, bool) {
+	c, k := &e.chromeSettled, &e.chromeParted
+	window := image.Rectangle{Max: e.window}
+	if e.chromeWhole || c.pic.Rect != window || len(c.settled.Hashes) != len(c.calls) || !layers[len(layers)-1].region(e.window).Empty() {
+		return chromeStep{}, false
+	}
+	var area image.Rectangle
+	for _, i := range changed {
+		area = area.Union(k.parts[i].paints).Union(layers[i].region(e.window))
+	}
+	area = area.Intersect(window)
+	pic := e.chromeTake(window)
+	defer e.chromeRelease(pic)
+	clearRect(pic, area)
+	parts := make([]chromePart, len(layers))
+	windows, tips, was := e.chromeWindows, e.tip.windows, e.chromeObj
+	e.chromeWindows, e.tip.windows, e.chromeObj = nil, nil, chromeObject{}
+	calls, hashes := make([]text.DrawCall, 0, len(c.calls)), make([]uint64, 0, len(c.calls))
+	for i := range layers {
+		from := [3]int{len(calls), len(e.chromeWindows), len(e.tip.windows)}
+		if p := &k.parts[i]; !slices.Contains(changed, i) && p.paints.Intersect(area).Empty() {
+			parts[i] = *p
+			calls, hashes = append(calls, c.calls[p.calls[0]:p.calls[1]]...), append(hashes, c.settled.Hashes[p.calls[0]:p.calls[1]]...)
+			for _, w := range windows[p.windows[0]:p.windows[1]] {
+				w.Text += from[0] - p.calls[0]
+				e.chromeWindows = append(e.chromeWindows, w)
+			}
+			n := from[2] + p.tips[1] - p.tips[0]
+			if n > len(tips) {
+				break
+			}
+			e.tip.windows = append(e.tip.windows, tips[from[2]:n]...)
+			if i == object && was.valid {
+				e.chromeObj = was
+				e.chromeObj.tip += from[2] - p.tips[0]
+				e.chromeObj.calls = [2]int{was.calls[0] + from[0] - p.calls[0], was.calls[1] + from[0] - p.calls[0]}
+			}
+		} else {
+			var part []chromePart
+			drawn := text.Record(func() { part = e.drawParts(pic, layers[i:i+1]) })
+			parts[i] = part[0]
+			calls, hashes = append(calls, drawn...), append(hashes, textsmooth.Hashes(drawn)...)
+			for n := from[1]; n < len(e.chromeWindows); n++ {
+				e.chromeWindows[n].Text += from[0]
+			}
+			if i == object {
+				e.chromeObj.calls = [2]int{e.chromeObj.calls[0] + from[0], e.chromeObj.calls[1] + from[0]}
+			}
+		}
+		p := &parts[i]
+		p.calls, p.windows, p.tips = [2]int{from[0], len(calls)}, [2]int{from[1], len(e.chromeWindows)}, [2]int{from[2], len(e.tip.windows)}
+	}
+	if tip := &layers[len(layers)-2]; tip.draw != nil {
+		e.chromeObj.tipDrawn = true
+	}
+	if len(e.tip.windows) != len(tips) {
+		e.tip.windows = tips
+		e.dropSettled()
+		return chromeStep{}, false
+	}
+	region := diffRect(c.pic.SubImage(area).(*image.RGBA), pic.SubImage(area).(*image.RGBA))
+	grown, ok := textsmooth.GrowHashed(c.settled, calls, hashes, region)
+	if !ok {
+		e.dropSettled()
+		return chromeStep{}, false
+	}
+	k.parts = parts
+	if grown.Empty() && len(calls) == len(c.calls) {
+		e.chromeObj.gen = c.gen
+		return chromeStep{gen: c.gen}, true
+	}
+	copyRect(c.pic, pic, region)
+	settled, within := textsmooth.Resettle(c.settled, calls, hashes, c.pic, grown)
+	copyRect(c.blit, c.pic, grown)
+	textsmooth.Erase(c.blit, within)
+	c.settled, c.calls, c.kept = settled, calls, text.MarkErased(settled.Kept())
+	step := chromeStep{from: c.gen, dirty: grown}
 	e.chromePartFrames++
 	e.chromeAdvance(&step)
 	return step, true

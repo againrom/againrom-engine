@@ -212,9 +212,13 @@ type barRectsKeep struct {
 	top, docked image.Rectangle
 }
 
-func (e *MapEditor) barRectsOf() *barRectsKeep {
-	key := barRectsKey{window: e.window, font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook,
+func (e *MapEditor) barRectsNow() barRectsKey {
+	return barRectsKey{window: e.window, font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook,
 		tabs: len(e.openMaps) >= 2, floats: e.toolbarFloats(), hidden: !e.toolbarOn(), tools: len(toolButtons)}
+}
+
+func (e *MapEditor) barRectsOf() *barRectsKeep {
+	key := e.barRectsNow()
 	k := &e.barRects
 	if !k.held || k.key != key {
 		*k = barRectsKeep{key: key, held: true}
@@ -227,9 +231,7 @@ func (e *MapEditor) barRectsOf() *barRectsKeep {
 // mapArea is the window rectangle the map fills: the window between the
 // toolbar and the status strip, less the side panels and the bottom panel.
 func (e *MapEditor) mapArea() image.Rectangle {
-	top := e.chromeContentTop()
-	shown := e.panelsShown()
-	return image.Rect(shown[panelLeft], top, e.window.X, max(top+1, e.mapBottom(top)-shown[panelBottom]))
+	return e.edgesOf().area
 }
 
 // MapRect is the window rectangle the map fills, between the toolbar, the
@@ -1938,7 +1940,7 @@ func (e *MapEditor) ChromeWindows() []ChromeWindow {
 	out := slices.Clone(e.chromeWindows)
 	for i := range out {
 		// The labels on the map are captured first and lie under every window.
-		out[i].Text += len(e.labelArts.calls)
+		out[i].Text += e.labelArts.glyphs
 	}
 	return out
 }
@@ -2170,13 +2172,13 @@ func (e *MapEditor) statusParts(note string) []string {
 // smoothed overlay draws.
 func (e *MapEditor) drawChrome(screen *ebiten.Image) []text.DrawCall {
 	pic, blit, calls, kept, step := e.chromePicture()
-	e.drawLabelArt(screen, pic)
+	e.drawLabelArt(screen, pic, step.gen)
 	log := &pixelLog{}
 	log.reset(screen.Bounds())
 	log.over(pic, image.Point{})
 	log.end()
-	e.textLayers = append(e.textLayers, textLayer{calls, screen.Bounds(), log})
-	labels := len(e.labelArts.calls)
+	e.textLayers = append(e.textLayers, textLayer{calls: calls, bounds: screen.Bounds(), log: log})
+	labels := e.labelArts.glyphs
 	e.textCaptured, e.textKept = len(calls)+labels, len(kept)+labels
 	ensureLayerImage(&e.chromeImage, pic.Bounds().Size())
 	switch {
@@ -2236,6 +2238,11 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 		}
 		if step, ok := e.chromeRedraw(layers, changed); ok {
 			return c.pic, c.blit, c.calls, c.kept, step
+		}
+		if c.pic != nil {
+			if step, ok := e.chromeRegion(layers, changed, object); ok {
+				return c.pic, c.blit, c.calls, c.kept, step
+			}
 		}
 	}
 	var parts []chromePart

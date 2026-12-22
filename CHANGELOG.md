@@ -78,6 +78,7 @@ modder or developer can notice gets no entry.
 - [BASE] Zooming and scrolling the whole of a large map in the map editor redraws the map three to four times faster, also with the passability or player colours on.
 - [BASE] The map editor: windows, every page of the mod window among them, answer the mouse and the wheel at once, and the map moves smoothly under them; each move used to build every open window again.
 - [BASE] Test play in the map editor (F5) opens the map with the party you chose also when another mission of the mod leads to it, and in Allods 2; problems of the mod's other missions are a warning and no longer stop the game from opening your map.
+- [BASE] The map editor stays smooth with height numbers and the other overlays on, at rest and while you drag the map, and in the map name and page windows: before, the numbers were placed again on every frame and a drag drew the whole map again.
 
 ## 0.177.0
 

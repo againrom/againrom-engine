@@ -238,7 +238,7 @@ func (a *App) layerTownToWindow(screen *ebiten.Image, f *townWindowPass) {
 		text.StopCapture()
 		capturedText = append(capturedText, text.Captured()...)
 	}
-	a.textLayers = append(a.textLayers[:0], textLayer{capturedText, present.Bounds(), &a.presentLog})
+	a.textLayers = append(a.textLayers[:0], textLayer{calls: capturedText, bounds: present.Bounds(), log: &a.presentLog})
 	if a.place.Valid() {
 		ox, oy := a.place.Origin()
 		var op ebiten.DrawImageOptions

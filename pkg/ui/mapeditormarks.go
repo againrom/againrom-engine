@@ -19,6 +19,15 @@ const (
 // the marks are drawn whole every frame and the kept picture holds none.
 func (e *MapEditor) keepMarks(v *Viewer) {
 	k := &v.mapKeep
+	// Every edit shows the map in a new viewer: the kept pictures go with it,
+	// and their digests say what of them still holds.
+	if was := e.mapShown; was != v {
+		if was != nil {
+			k.drop()
+			*k, was.mapKeep = was.mapKeep, mapKeep{}
+		}
+		e.mapShown = v
+	}
 	if e.recordDrag != nil || e.areaDrag() != nil || e.mapResizeDrag != nil || e.selection.marquee != nil {
 		k.over, k.overKey = nil, 0
 		return

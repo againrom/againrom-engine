@@ -376,6 +376,16 @@ func (f *Font) paintWith(dst *image.RGBA, s string, x, y int, c color.RGBA, mode
 		return
 	}
 	record := capturing && !dst.Bounds().Empty()
+	var ink [MaxLevel + 1]color.RGBA
+	for level := range ink {
+		switch ink[level] = c; {
+		case ramp != nil:
+			ink[level] = ramp[level]
+		case mode != paintFlat:
+			ink[level] = Shade(c, uint8(level))
+		}
+	}
+	b := dst.Rect
 	f.walk(s, func(g *Glyph, penX int) {
 		gx := x + penX
 		auditGlyph(g, record)
@@ -390,28 +400,23 @@ func (f *Font) paintWith(dst *image.RGBA, s string, x, y int, c color.RGBA, mode
 				return
 			}
 		}
-		for row := 0; row < g.Height; row++ {
-			for col := 0; col < g.Width; col++ {
-				i := row*g.Width + col
-				if i >= len(g.Pixels) {
-					return
-				}
-				p := g.Pixels[i]
-				if !p.Painted {
+		if g.Width <= 0 {
+			return
+		}
+		over := mode == paintOver && g.CoverageLevels
+		for row := max(0, b.Min.Y-y); row < min(g.Height, b.Max.Y-y) && row*g.Width < len(g.Pixels); row++ {
+			first := row * g.Width
+			for col, p := range g.Pixels[first:min(first+g.Width, len(g.Pixels))] {
+				px := gx + col
+				if !p.Painted || px < b.Min.X || px >= b.Max.X {
 					continue
 				}
-				switch {
-				case ramp != nil:
-					dst.SetRGBA(gx+col, y+row, ramp[min(p.Level, MaxLevel)])
-				case mode == paintFlat:
-					dst.SetRGBA(gx+col, y+row, c)
-				case mode == paintOver && g.CoverageLevels:
-					if at := image.Pt(gx+col, y+row); at.In(dst.Bounds()) {
-						dst.SetRGBA(at.X, at.Y, Mix(dst.RGBAAt(at.X, at.Y), c, p.Level))
-					}
-				default:
-					dst.SetRGBA(gx+col, y+row, Shade(c, p.Level))
+				o := dst.PixOffset(px, y+row)
+				s, v := dst.Pix[o:o+4:o+4], ink[min(p.Level, MaxLevel)]
+				if over {
+					v = Mix(color.RGBA{R: s[0], G: s[1], B: s[2], A: s[3]}, c, p.Level)
 				}
+				s[0], s[1], s[2], s[3] = v.R, v.G, v.B, v.A
 			}
 		}
 	})
