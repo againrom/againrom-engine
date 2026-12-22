@@ -20,10 +20,9 @@ func castSightPlane(visible ...[2]int) []byte {
 // castSightFixture arms one cast arm over the panel caster: "area" and
 // "target" from the open book, "item" through ArmItemCast. The item sink
 // records each release it is handed.
-func castSightFixture(t *testing.T, arm string, gate bool) (*App, *Viewer, *int) {
+func castSightFixture(t *testing.T, arm string) (*App, *Viewer, *int) {
 	t.Helper()
 	a, v := castCursorApp(t)
-	v.SetCastNeedsSight(gate)
 	sent := new(int)
 	v.SetItemCastSink(func(uint32, int, string, uint32, int, int, bool) { *sent++ })
 	switch arm {
@@ -55,7 +54,7 @@ func castSightFixture(t *testing.T, arm string, gate bool) (*App, *Viewer, *int)
 // The cursor of each cast arm over a cell whose corners are all in sight, all
 // explored and dark, and all never seen. The ground cell is (10,8); the target
 // arm is tested over the unit at (7,3), which the fixture owns and so is drawn
-// in the dark. Gate off is the control: the build before the gate.
+// in the dark.
 func TestCastCursorNeedsACornerInCurrentSight(t *testing.T) {
 	cells := map[string][2]int{"area": castCells.ground, "item": castCells.ground, "target": castCells.other}
 	for _, arm := range []string{"area", "target", "item"} {
@@ -65,17 +64,14 @@ func TestCastCursorNeedsACornerInCurrentSight(t *testing.T) {
 		for _, c := range []struct {
 			name  string
 			plane []byte
-			gate  bool
 			want  string
 		}{
-			{"seen", castSightPlane(corners...), true, "cast"},
-			{"explored, dark", castSightPlane(), true, "move"},
-			{"never seen", unseen, true, "move"},
-			{"control: explored, dark, gate off", castSightPlane(), false, "cast"},
-			{"control: never seen, gate off", unseen, false, "cast"},
+			{"seen", castSightPlane(corners...), "cast"},
+			{"explored, dark", castSightPlane(), "move"},
+			{"never seen", unseen, "move"},
 		} {
 			t.Run(arm+"/"+c.name, func(t *testing.T) {
-				a, v, _ := castSightFixture(t, arm, c.gate)
+				a, v, _ := castSightFixture(t, arm)
 				v.SetFog(c.plane, 60, 60)
 				if got := cursorAtCell(t, a, v, cell[0], cell[1]); got != c.want {
 					t.Fatalf("cursor %q, want %q", got, c.want)
@@ -93,7 +89,7 @@ func TestCastCursorNeedsACornerInCurrentSight(t *testing.T) {
 // is no corner of the cell does not. The four cells sharing vertex (8,6)
 // pass; the cells one step beyond them fail.
 func TestCastCursorOneCornerInSightIsEnough(t *testing.T) {
-	a, v, _ := castSightFixture(t, "area", true)
+	a, v, _ := castSightFixture(t, "area")
 	v.SetFog(castSightPlane([2]int{8, 6}), 60, 60)
 	for _, c := range []struct {
 		cell [2]int
@@ -110,14 +106,14 @@ func TestCastCursorOneCornerInSightIsEnough(t *testing.T) {
 
 // A click under the move cursor issues the ordinary move to that cell and no
 // cast. A book spell stays chosen; an item cast is dropped and its sink is
-// not called. The control is the same click with the gate off, which casts.
+// not called.
 func TestCastClickOnDarkGroundMoves(t *testing.T) {
 	cells := map[string][2]int{"area": castCells.ground, "item": castCells.ground, "target": castCells.other,
 		"key": castCells.ground}
 	for _, arm := range []string{"area", "target", "item", "key"} {
 		t.Run(arm, func(t *testing.T) {
 			cell := cells[arm]
-			_, v, sent := castSightFixture(t, arm, true)
+			_, v, sent := castSightFixture(t, arm)
 			v.SetFog(castSightPlane(), 60, 60)
 			x, y := cellPoint(v, cell[0], cell[1])
 			ords, ok := tapAt(v, x, y)
@@ -140,22 +136,6 @@ func TestCastClickOnDarkGroundMoves(t *testing.T) {
 			} else if v.selectedSpell == 0 || !v.spellModeLive() {
 				t.Fatalf("the book spell was dropped by the move: spell %d live %v", v.selectedSpell, v.spellModeLive())
 			}
-
-			_, v, sent = castSightFixture(t, arm, false)
-			v.SetFog(castSightPlane(), 60, 60)
-			x, y = cellPoint(v, cell[0], cell[1])
-			ords, _ = tapAt(v, x, y)
-			if arm == "item" {
-				// Gate off keeps the single-cell sack gate, which refuses a
-				// dark cell without a move.
-				if len(ords) != 0 || *sent != 0 || v.itemCast != nil {
-					t.Fatalf("control, item: orders %+v sent %d armed %v", ords, *sent, v.itemCast != nil)
-				}
-				return
-			}
-			if len(ords) != 1 || ords[0].kind != orderKindCast {
-				t.Fatalf("control, gate off: %+v, want the cast", ords)
-			}
 		})
 	}
 }
@@ -166,7 +146,7 @@ func TestCastClickOnSeenGroundCasts(t *testing.T) {
 	for _, arm := range []string{"area", "target", "item"} {
 		t.Run(arm, func(t *testing.T) {
 			cell := cells[arm]
-			_, v, sent := castSightFixture(t, arm, true)
+			_, v, sent := castSightFixture(t, arm)
 			v.SetFog(castSightPlane([2]int{cell[0] + 1, cell[1] + 1}), 60, 60)
 			x, y := cellPoint(v, cell[0], cell[1])
 			ords, _ := tapAt(v, x, y)
@@ -192,7 +172,6 @@ func TestTeleportAimsOnlyAtGroundInSight(t *testing.T) {
 		want string
 	}{{"never seen", false, "move"}, {"in sight", true, "cast"}} {
 		a, v := castCursorApp(t)
-		v.SetCastNeedsSight(true)
 		v.SetSpellbook(panelCasterID, append(castKindBook(), SpellEntry{ID: teleport, Name: "Teleport", PointTarget: true}))
 		pressPanelKey(t, a, "space")
 		chooseSpell(t, v, teleport)
@@ -229,7 +208,7 @@ func TestCastCursorTestsTheFourCornerAggregate(t *testing.T) {
 		{"explored corners only, 0x8000", 0, "move"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			a, v, _ := castSightFixture(t, "area", true)
+			a, v, _ := castSightFixture(t, "area")
 			plane := castSightPlane()
 			for _, k := range corners[:c.lit] {
 				plane[k[1]*60+k[0]] = FogLit

@@ -32,8 +32,8 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 }
 
 // castCursorAt is the cursor an armed spell answers over the game area, and
-// false where the ordinary cursor stands. Where a cast needs sight and the
-// cell fails castSightAt, every cast arm answers move (MENU-CAST-153).
+// false where the ordinary cursor stands. Where the cell fails castSightAt,
+// every cast arm answers move (MENU-CAST-153, R2-ENGINE-1190).
 // Otherwise an item cast and an area spell answer everywhere; a target spell
 // over a unit the party sees; a self spell over a selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
@@ -79,9 +79,6 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	return "", false
 }
 
-// SetCastNeedsSight turns the current-sight gate of castSightAt on or off.
-func (v *Viewer) SetCastNeedsSight(on bool) { v.castNeedsSight = on }
-
 // castSightAt reports whether the ground cell under a frame point takes a
 // cast. A point that names no cell is not gated.
 func (v *Viewer) castSightAt(x, y int) bool {
@@ -96,9 +93,6 @@ func (v *Viewer) castSightAt(x, y int) bool {
 // 0xc000, so an explored corner beside a lit corner passes without any
 // corner holding both bits. DIV-3324.
 func (v *Viewer) castSightCell(col, row int) bool {
-	if !v.castNeedsSight {
-		return true
-	}
 	return v.fogQuadBits(col, row) == fogPairBits(FogVisible)
 }
 

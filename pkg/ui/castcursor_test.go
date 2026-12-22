@@ -163,7 +163,7 @@ func TestSelfSpellOrderedAtACellCastsOnlyOnTheCaster(t *testing.T) {
 	}
 }
 
-func TestAreaCursorStandsOverUnseenGroundAndTargetCursorNeedsASeenUnit(t *testing.T) {
+func TestAreaAndTargetCursorsNeedSeenGround(t *testing.T) {
 	a, v := castCursorApp(t)
 	v.SetLocalOwner(1)
 	v.SetEntities([]MapEntity{
@@ -174,8 +174,8 @@ func TestAreaCursorStandsOverUnseenGroundAndTargetCursorNeedsASeenUnit(t *testin
 	pressPanelKey(t, a, "space")
 
 	chooseSpell(t, v, castArea)
-	if got := cursorAtCell(t, a, v, castCells.ground[0], castCells.ground[1]); got != "cast" {
-		t.Fatalf("area spell over an unseen cell: %q, want cast", got)
+	if got := cursorAtCell(t, a, v, castCells.ground[0], castCells.ground[1]); got != "move" {
+		t.Fatalf("area spell over an unseen cell: %q, want move", got)
 	}
 	chooseSpell(t, v, castTarget)
 	if got := cursorAtCell(t, a, v, castCells.other[0], castCells.other[1]); got == "cast" {

@@ -3,7 +3,6 @@ package game
 import (
 	"testing"
 
-	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -11,12 +10,10 @@ import (
 
 // On shipped mission 10 a Fire Ball armed from the book shows the move cursor
 // over explored ground out of current sight and a click there queues a move;
-// over ground in sight it shows the cast cursor and casts. The second game is
-// the control: it casts on both.
+// over ground in sight it shows the cast cursor and casts. Both games.
 func TestReleaseCastNeedsCurrentSight(t *testing.T) {
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
-	firstGame := f.Archives.Game() == base.GameROM1
 	hero := data.Hero{Body: 60, Reaction: 60, Mind: 100, Spirit: 100}
 	hero.Skill[5] = 100
 	party := []mapload.PartyMember{{ID: "mage", PlayerCharacter: true, StartingHero: true, Mage: true, Class: 0x18,
@@ -76,7 +73,7 @@ func TestReleaseCastNeedsCurrentSight(t *testing.T) {
 		lit      bool
 		wantCast bool
 	}{
-		{"explored, dark", false, !firstGame},
+		{"explored, dark", false, false},
 		{"in sight", true, true},
 	} {
 		inspectionCentre(live, 31, 50)

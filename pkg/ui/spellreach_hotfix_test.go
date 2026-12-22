@@ -118,7 +118,7 @@ func TestBookPointSpellKeepsClickedGroundUnderCreature(t *testing.T) {
 	}
 }
 
-func TestPointSpellClickCastsWhateverTheFogOverTheCell(t *testing.T) {
+func TestPointSpellClickCastsWithOneCornerInSight(t *testing.T) {
 	a := spellbookTestApp(t)
 	mapAtScaleOne(a)
 	v := a.flow.viewer
@@ -147,11 +147,11 @@ func TestPointSpellClickCastsWhateverTheFogOverTheCell(t *testing.T) {
 			if !ok || len(orders) != 1 {
 				t.Fatalf("spell=%d corner=%d: orders=%+v ok=%t", spell, corner, orders, ok)
 			}
-			if orders[0].kind != orderKindCast || !orders[0].cell {
-				t.Fatalf("spell=%d corner=%d: got %+v want a cast at the cell", spell, corner, orders[0])
+			if cast := orders[0].kind == orderKindCast && orders[0].cell; cast != (corner >= 0) {
+				t.Fatalf("spell=%d corner=%d: got %+v, want a cast at the cell only with a corner in sight", spell, corner, orders[0])
 			}
 			if v.selectedSpell != spell || !v.spellArmed {
-				t.Fatal("A cast cleared the armed spell")
+				t.Fatal("the click cleared the armed spell")
 			}
 		}
 	}

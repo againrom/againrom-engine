@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] A spell is aimed only at ground your party sees now, as in the first game and the original: over black or dark ground the move cursor shows, and a click there walks.
 - [ROM1] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
 - [ROM1] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.
 - [BASE] Saving no longer fails at the moment a retreating unit is told to stand its ground.

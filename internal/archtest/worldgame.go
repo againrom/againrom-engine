@@ -82,7 +82,6 @@ var WorldGameAllowed = map[string]map[string]string{
 		"pkg/sim/rom2statebinary.go#unmarshalROM2ScriptState": "the decoder's second-game wrapper",
 		"pkg/sim/script.go#newScriptOn":                       "the compiler admits each operation by the rows of the program's own profile",
 		"pkg/sim/gameprofile.go#HoldsScriptState":             "a caller with a program and no World reads the dialect's own profile field",
-		"pkg/sim/gameprofile.go#CastNeedsSight":               "the mission map's cast cursor, with no World yet, reads the dialect's own castSight row",
 		"pkg/sim/spellrow.go#formSpellRow":                    "a wrapper decodes its spell rows before the World it builds has its game",
 		"pkg/sim/skill.go#HeldSkillLevel":                     "a party load outside a World reads the skill award of the chooser's profile",
 	},
