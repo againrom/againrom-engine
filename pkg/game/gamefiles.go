@@ -187,11 +187,13 @@ type gameFiles struct {
 	// bookSpellcaster projects the book mask for people and creatures.
 	bookSpellcaster bool
 	// fogStampOnMove folds a moved party body's sight into the fog between
-	// the periodic refreshes; the second game stamps a body at rest instead.
+	// the periodic refreshes; the second game stamps a body at a cell's centre
+	// instead.
 	fogStampOnMove bool
-	// fogStampAtRest folds a party body's sight into the fog on a tick it stands
-	// still on a cell other than the one it last lit (R2-ENGINE-4396).
-	fogStampAtRest bool
+	// fogStampAtCentre folds a body's sight into the fog on a tick it stands at
+	// the centre of a cell other than the one it last lit, also in a walk
+	// (R2-ENGINE-4396, R2-ENGINE-5619).
+	fogStampAtCentre bool
 	// flight is the record producer's profile.
 	flight flightProfile
 	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
@@ -360,7 +362,7 @@ var firstGameFiles = gameFiles{
 	creatureRowPictures:    false,
 	creaturePortraits:      creaturePortraitProfile{},
 	manaSpellcaster:        false,
-	fogStampAtRest:         false,
+	fogStampAtCentre:       false,
 	heldMarks:              nil,
 }
 
@@ -437,7 +439,7 @@ var secondGameFiles = gameFiles{
 			102: {X: 15, Y: 21},
 		},
 	},
-	fogStampAtRest:        true,
+	fogStampAtCentre:      true,
 	planeCosts:            terrainCostsAddress,
 	guardRange:            guardRangeAddress,
 	missionPackClosed:     true,

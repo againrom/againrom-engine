@@ -440,7 +440,9 @@ func (c innOffering) candidates(row *innKind) []innCandidate {
 		for _, owner := range owners {
 			for _, group := range list {
 				members := w.innMembers(owner, group)
-				if len(members) == 0 || !c.passes(row, w.entities[members[0]]) || !c.fresh(row, group, owner) || !room() {
+				// A group is offered when any living member passes the
+				// level window and the distance (R2-ENGINE-5644).
+				if !slices.ContainsFunc(members, func(i int) bool { return c.passes(row, w.entities[i]) }) || !c.fresh(row, group, owner) || !room() {
 					continue
 				}
 				pick := innCandidate{subject: group, party: owner}

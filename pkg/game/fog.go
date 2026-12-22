@@ -157,13 +157,14 @@ func (p *fogPlane) project() []byte {
 // A body met for the first time only records its cell: the opening refresh,
 // the period and the teleport arrival already light it. The constructor
 // records every body once, so the first step already compares. The second game
-// stamps a body only at rest (R2-ENGINE-4396).
+// stamps a body only at a cell's centre, standing or landed there in a walk
+// (R2-ENGINE-4396, R2-ENGINE-5619).
 func (mw *mapWorld) stampMoved() {
 	if mw.fog == nil {
 		return
 	}
 	files := mw.files()
-	if !files.fogStampOnMove && !files.fogStampAtRest {
+	if !files.fogStampOnMove && !files.fogStampAtCentre {
 		return
 	}
 	if mw.stamped == nil {
@@ -185,7 +186,7 @@ func (mw *mapWorld) stampMoved() {
 			mw.stamped[e.ID] = at
 		case !seen || refreshed:
 			mw.stamped[e.ID] = at
-		case last != at && e.Transit == 0 && !e.HasTarget:
+		case last != at && e.Transit == 0:
 			moved = append(moved, e.ID)
 			mw.stamped[e.ID] = at
 		}

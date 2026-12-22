@@ -2,7 +2,7 @@
 
 ## Result
 
-The second game now lights a party body's sight the moment it comes to rest on a new cell, not at the next
+The second game now lights a party body's sight the moment it lands on a new cell, not at the next
 refresh. In the Russian edition a monster's blow on a player's unit in a one-map session leaves no attacker memory
 and no change of hostility. Any player's unit, not only the first player's, wakes a sleeping monster group nearby.
 A walk to a cell off the map ends. The other answers of the two landings were already in the engine, and each open
@@ -17,9 +17,9 @@ part is a divergence row.
 
 ## Rules
 
-1. When a second-game party body stands still on a cell other than the one it last lit, its sight lights that tick.
-2. When a second-game party body walks, it lights nothing between refreshes.
-3. When a Russian-edition computer unit strikes a player's unit on a one-map session, the blow runs no hit hook.
+1. When a second-game party body stands at the centre of a cell it did not light last, its sight lights that tick.
+2. When a second-game party body is between two cells, it lights nothing before the refresh.
+3. When a Russian-edition computer unit's blow or area record hits a player's unit in a session, no hit hook runs.
 4. When another build or another pair strikes, or the map is not a one-map session, the hit hook runs as before.
 5. When a unit of any player slot stands within two coarse cells of a computer group, the group is active.
 6. When a second-game walk goal lies past the map edge, the walk ends instead of going on.
@@ -28,7 +28,7 @@ part is a divergence row.
 
 | kind | its one builder | change |
 |---|---|---|
-| fog stamp | `stampMoved` in `pkg/game/fog.go` | second-game rule `fogStampAtRest` as profile data |
+| fog stamp | `stampMoved` in `pkg/game/fog.go` | second-game rule `fogStampAtCentre` as profile data |
 | blow hook | `flipOnBlow` in `pkg/sim/world.go` | `QuietSessionBlows` on `base.Profile` and `BuildRules` |
 | group activity | `rom2ActivityMask` in `pkg/sim/rom2activity.go` | the owner test reads the participant words |
 | unit walk | `walkToCell` and `Step` in `pkg/sim` | none; the give-up is pinned |
@@ -37,7 +37,7 @@ part is a divergence row.
 
 | test | rules |
 |---|---|
-| `TestSecondGameFogLightsABodyThatHasComeToRest` | 1, 2 |
+| `TestSecondGameFogLightsEachCellABodyLandsOn` | 1, 2 |
 | `TestQuietSessionBlowSkipsTheHookForAComputerAttackerOnAPlayer`, `TestCorpseRulesBelongToTheSecondGameBuilds` | 3, 4 |
 | `TestSecondGameActivityKeepsForceProximityAndDamageBranches` | 5 |
 | `TestSecondGuardBlowAndTargetSurviveAColdLoad/off-map goal` | 6 |

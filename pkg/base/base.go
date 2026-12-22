@@ -114,8 +114,12 @@ type Profile struct {
 
 	// HeroBodyRaise: the corpse walk raises a body of class word 0x21..0x24
 	// below -61 health to -61 (R2-ENGINE-1825).
-	HeroBodyRaise        bool
-	AppendAreaTarget     bool
+	HeroBodyRaise    bool
+	AppendAreaTarget bool
+
+	// StructureWeaponSpell: a blow of a damaging single-target weapon
+	// Spell on a building is the Spell's damage (R2-ENGINE-2591,
+	// R2-ENGINE-5642).
 	StructureWeaponSpell bool
 
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's
@@ -235,6 +239,8 @@ var Profiles = []Profile{
 		InnSkillUnfloored: true,
 		// R2-ENGINE-3041: the English merge refuses at 1024 too.
 		DeathSackCap: 1024,
+		// R2-ENGINE-5642: the English apply has the Russian damage arm for a building.
+		StructureWeaponSpell: true,
 	},
 	{
 		ID:       ROM2RU,

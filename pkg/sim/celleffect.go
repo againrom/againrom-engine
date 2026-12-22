@@ -1068,7 +1068,12 @@ func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 // The second game's hook tests no owner or relation and writes no target, so
 // it answers the same for every victim, whatever its owner (R2-ENGINE-985,
 // R2-ENGINE-987); a side with no owner runs no hook (flipOnBlow).
+// In the Russian build's one-map session a computer caster's area damage on a
+// player's unit returns at once (R2-ENGINE-5611).
 func (w *World) answerAreaBlow(ci, ti int) {
+	if w.quietSessionBlow(ci, ti) {
+		return
+	}
 	w.flipOnBlow(ci, ti, blowArea)
 }
 

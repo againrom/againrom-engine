@@ -240,16 +240,16 @@ func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
 	}
 }
 
-// R2-ENGINE-4396: a body at rest lights its sight before the next refresh; a
-// walking one does not. A body of a player who shares his sight, here seen by
-// player 2, does the same.
-func TestSecondGameFogLightsABodyThatHasComeToRest(t *testing.T) {
+// A body lights its sight on each cell it lands on before the next refresh,
+// also while it walks on (R2-ENGINE-4396, R2-ENGINE-5619). A body of a player
+// who shares his sight, here seen by player 2, does the same.
+func TestSecondGameFogLightsEachCellABodyLandsOn(t *testing.T) {
 	for _, viewer := range []uint32{sim.SelfSlot, 2} {
-		fogAtRest(t, viewer)
+		fogAtCentre(t, viewer)
 	}
 }
 
-func fogAtRest(t *testing.T, viewer uint32) {
+func fogAtCentre(t *testing.T, viewer uint32) {
 	mw, _ := darknessFogWorld(t, true, false)
 	if viewer != sim.SelfSlot {
 		sim.Step(mw.world, []sim.Command{sim.SetRelation(sim.SelfSlot, viewer, 0x10, 0x10)})
@@ -257,29 +257,27 @@ func fogAtRest(t *testing.T, viewer uint32) {
 		mw.fog = newFogPlane(mw.fog.cols, mw.fog.rows)
 		mw.stampMoved()
 	}
-	const probe = 22*45 + 30
+	const probe = 22*45 + 31
 	if mw.fog.explored[probe] != 0 {
 		t.Fatal("fixture: the probe cell is lit before the hero moves")
 	}
-	mw.enqueue(2, 24, 22)
-	walking := true
+	mw.enqueue(2, 26, 22)
 	for tick := 1; tick < fogPeriod; tick++ {
 		mw.tick()
 		hero, _ := mw.world.Entity(2)
-		if hero.HasTarget || hero.Transit != 0 {
+		if hero.X < 24 || (hero.X == 24 && hero.Transit != 0) {
 			if mw.fog.explored[probe] != 0 {
-				t.Fatalf("tick %d: a body still walking lit the probe cell", tick)
+				t.Fatalf("tick %d: a body at x %d with transit %d lit the probe cell", tick, hero.X, hero.Transit)
 			}
 			continue
 		}
-		if walking && (hero.X != 24 || hero.Y != 22) {
-			continue
+		if !hero.HasTarget {
+			t.Fatal("fixture: the hero stopped before it landed on column 24")
 		}
-		walking = false
 		if mw.fog.explored[probe] == 0 {
-			t.Fatalf("tick %d: the body at rest on (%d,%d) lit nothing before the next refresh", tick, hero.X, hero.Y)
+			t.Fatalf("tick %d: the body landing on (%d,%d) lit nothing before the next refresh", tick, hero.X, hero.Y)
 		}
 		return
 	}
-	t.Fatal("the hero did not come to rest before the next refresh")
+	t.Fatal("the hero did not land on column 24 before the next refresh")
 }

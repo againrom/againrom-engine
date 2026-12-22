@@ -683,6 +683,9 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	hero.NativeBasis.ScalarsPresent, hero.NativeBasis.ScalarKnown = true, 1<<ScalarU130
 	hero.NativeBasis.Scalars[ScalarU130] = 124900
 	entities := []Entity{hero, unit(5, 4, 10, 10, 2, 0x41, 40), unit(6, 4, 11, 10, 2, 0x41, 70), unit(7, 4, 12, 12, 3, 0x42, 30), unit(8, 4, 15, 5, 0, 0x43, 25)}
+	// Unit 5, the first of group 2, has a defence above the Inn's level
+	// window, so the group's tests are passed by unit 6.
+	entities[1].Defence = 200
 	values := map[uint32]int32{0x141: 40, 0x242: 30, 0x143: 25}
 	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}, {ID: 1, Kind: 68, Col: 14, Row: 14, Width: 1, Height: 1, Owner: 2},
 		{ID: 2, Kind: 68, Col: 17, Row: 17, Width: 1, Height: 1, Owner: 4}}

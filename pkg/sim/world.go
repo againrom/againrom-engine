@@ -2962,12 +2962,23 @@ func (w *World) flipOnBlow(ai, ti int, kind blowHookKind) {
 	w.flipOnBlowWith(ai, ti, kind, blowRelationRules[w.game.blowRelation].answersAreaHit)
 }
 
+// quietSessionBlow reports whether ai's hit on ti runs no hit hook: in the
+// Russian build's one-map session a computer unit's weapon blow and area damage
+// on a player's unit are quiet; a point effect, Drain Life and the Prismatic
+// first target are not (R2-ENGINE-5611).
+func (w *World) quietSessionBlow(ai, ti int) bool {
+	if ai < 0 || ti < 0 || ai >= len(w.entities) || ti >= len(w.entities) {
+		return false
+	}
+	return w.build.QuietSessionBlows && w.build.SessionMap && w.computerControlledUnit(w.entities[ai]) && w.playerControlledUnit(w.entities[ti])
+}
+
 // flipOnResolvedBlow is the weapon blow resolver's hit hook (R2-ENGINE-4426).
 func (w *World) flipOnResolvedBlow(ai, ti int) {
 	if w.game.blow.hookNeedsDefinition && !sourceHasDefinition(w.entities[ai]) {
 		return
 	}
-	if w.build.QuietSessionBlows && w.build.SessionMap && w.computerControlledUnit(w.entities[ai]) && w.playerControlledUnit(w.entities[ti]) {
+	if w.quietSessionBlow(ai, ti) {
 		return
 	}
 	w.flipOnBlow(ai, ti, blowDirect)

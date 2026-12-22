@@ -105,6 +105,10 @@ modder or developer can notice gets no entry.
 - [ROM1] A mission save from an older Againrom, loaded and saved again, now lists each decayed body once; before, some bodies stood in the file twice, as fallen and as members of their group.
 - [BASE] In the shop, one click on a thing in your pack no longer puts it on the counter. A double click puts it on the hero, or uses it, straight from the pack; if he cannot, it stays in the pack. To sell, drag it to the counter, with Shift for the whole stack.
 - [BASE] In the shop, a double click on a thing on the counter returns one to where it came from, the merchant's shelf or your pack; one click there no longer does anything.
+- [ROM2] A walking unit now uncovers the map at every step; before, the dark ahead of it opened only at intervals or when it stopped.
+- [ROM2] With the Russian game, on a multiplayer map, an area spell of a computer creature that catches your unit no longer makes the two sides enemies by itself; a Fire Ball still does.
+- [ROM2] On a multiplayer map an inn now also offers the quest on a group whose first creature is too strong, too weak or too far, when another of the group fits, as in the original.
+- [ROM2] In the English game a mage with a staff now strikes a building with the spell of the staff, as in the Russian game; before, he did a plain blow that hardly hurt it.
 
 ### For map makers and modders
 
@@ -139,7 +143,7 @@ modder or developer can notice gets no entry.
 - [ROM2] With cheats unlocked, the lines of the Alt+letter debug keys now stay for 10 seconds, as in the original, instead of 3, and Alt+U has its empty line under the heading.
 - [BASE] A program that drives the map editor can try one trigger of the open map without playing it (`try_trigger`): the answer gives the values its conditions compare, whether it fires, and what each action changed or why it changed nothing. Nothing is written.
 - [ROM2] In a game for two over the network the monsters now attack both players and friendly sides are friendly to both, as the map says for the player's side; before, monsters left both players alone.
-- [ROM2] A unit of a player who shares his sight with you now uncovers the map as soon as it stops on a new spot, as your own units do.
+- [ROM2] A unit of a player who shares his sight with you now uncovers the map on every new spot it reaches, as your own units do.
 - [ROM2] On a multiplayer map the sack of a fallen hero no longer vanishes when too many sacks lie on the ground.
 - [ROM2] In the Russian game, multiplayer games other than cooperative keep far fewer sacks on the ground, as the Russian server does.
 - [ROM2] In the Russian game, deathmatch and teamplay no longer take changes from the Diplomacy window: opened again, it shows the marks that were there before.

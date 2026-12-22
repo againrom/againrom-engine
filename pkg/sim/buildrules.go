@@ -57,8 +57,9 @@ type BuildRules struct {
 	// keeps the copy only when the displaced piece carries the mark
 	// (R2-ENGINE-3890, R2-ENGINE-3891).
 	InnEnchantMark bool
-	// QuietSessionBlows: with SessionMap, a computer unit's blow on a player's
-	// unit leaves no attacker cell and no relation change (R2-ENGINE-4426).
+	// QuietSessionBlows: with SessionMap, a computer unit's weapon blow or
+	// area damage on a player's unit leaves no attacker cell and no relation
+	// change (R2-ENGINE-5611).
 	QuietSessionBlows bool
 	// SessionBless: the Russian server's deathmatch and teamplay Bless
 	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
