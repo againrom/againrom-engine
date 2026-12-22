@@ -26,7 +26,6 @@ modder or developer can notice gets no entry.
 - [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.
 - [ROM1] Arrows and other shots at a building larger than one cell now fly to its middle instead of its corner cell.
 - [ROM2] Dina's lines before she joins the party now show her portrait, not that of an unarmed male mage.
-- [ROM1] The school teacher speaks for the skill level before the lesson, as in the original, and no longer repeats the same words at every visit: each is heard once until you load a game or start a new one.
 - [ROM1] In the shop, Shift counts at the moment you lift an item: a drag begun with Shift moves the whole stack even if you let the key go before dropping it.
 - [ROM1] In the school, the column turns a moment after you switch between a fighter and a mage, as in the original.
 - [ROM1] Escape no longer closes the Hall of Fame, as in the original: its button does.
@@ -84,6 +83,12 @@ modder or developer can notice gets no entry.
 - [BASE] The card of a hero who is not yours no longer shows the weight he carries.
 - [ROM1] The faster recovery of an idle unit now returns a little sooner after a spell: as in the original, the wait is counted from the moment the spell starts, not from its end.
 - [ROM1] A magic well now refills one charge about once a minute at normal speed, as in the original; it refilled every few seconds.
+- [ROM1] The school teacher speaks for the skill level before the lesson, as in the original, and no longer repeats the same words at every visit: each is heard once until you load a game, and a new campaign started without leaving the program does not repeat them either.
+- [ROM1] The town square and the school stand still behind an open conversation, as in the original.
+- [ROM1] The shop shows no number on the gold when a map event has taken your purse below zero, and gold cannot be dropped then; it used to show a huge number.
+- [ROM1] Weapons on the shop shelf stand in the original's order: swords, axes, pikes, clubs, then bows; clubs used to come before pikes, and a few weapons stood in the wrong group.
+- [BASE] In the shop, an item of your pack released over an empty place or over the gold moves to the end of the pack, as in the original; it used to stay where it was.
+- [ROM2] The card of a creature or unit whose owner shares his sight with you shows everything at once, as in the original.
 
 ### For map makers and modders
 
@@ -100,6 +105,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor: windows, every page of the mod window among them, answer the mouse and the wheel at once, and the map moves smoothly under them; each move used to build every open window again.
 - [BASE] Test play in the map editor (F5) opens the map with the party you chose also when another mission of the mod leads to it, and in Allods 2; problems of the mod's other missions are a warning and no longer stop the game from opening your map.
 - [BASE] The map editor stays smooth with height numbers and the other overlays on, at rest and while you drag the map, and in the map name and page windows: before, the numbers were placed again on every frame and a drag drew the whole map again.
+- [ROM2] On a second-game map the Bridge brush of the map editor makes bridges from 2 by 2 cells, as the original editor does; the smallest used to be 3 by 2.
 
 ## 0.177.0
 

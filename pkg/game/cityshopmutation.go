@@ -699,8 +699,8 @@ func (t *shopController) cityShopSell() (ui.TownAction, error) {
 	}
 	r := t.sess.Shop.rules()
 	decision := cloneShopMutation(t.sess.Shop)
-	paid, ok := decision.sell(r, int64(t.sess.Town.Gold()))
-	if !ok || paid > 1<<31-1 || int64(t.sess.Town.Gold())+paid > 1<<31-1 {
+	paid, ok := decision.sell(r)
+	if !ok {
 		return ui.TownAction{}, fmt.Errorf("sale has no valid payout")
 	}
 	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
@@ -728,7 +728,7 @@ func (t *shopController) cityShopSell() (ui.TownAction, error) {
 	if err != nil {
 		return ui.TownAction{}, err
 	}
-	t.sess.Town.gold += int(paid)
+	t.sess.Town.gold = saleCredit(t.sess.Town.gold, int32(paid))
 	return ui.TownInfo(fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())), nil
 }
 

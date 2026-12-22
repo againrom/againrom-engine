@@ -514,10 +514,11 @@ type RoomMusicSpec struct {
 // SquareSpec names the square as a room and orders the steps that return to
 // it. Pane is the square's character pane, as a room's; nil shows none.
 type SquareSpec struct {
-	Name  string    `json:"name"`
-	Enter []Step    `json:"enter"`
-	Pane  *PaneSpec `json:"pane"`
-	Cite  []string  `json:"cite"`
+	Name      string    `json:"name"`
+	Enter     []Step    `json:"enter"`
+	Pane      *PaneSpec `json:"pane"`
+	TalkHolds bool      `json:"talk-holds"`
+	Cite      []string  `json:"cite"`
 }
 
 // RoomSpec is one room reached from the square: the page that draws it and
@@ -554,7 +555,7 @@ type RegionSpec struct {
 }
 
 // ShopSpec is a shop page's rules as data. MoneyLast shows gold after the
-// bag's items; MoneySigned draws the money cell signed; TableShelfBack draws
+// bag's items; MoneySigned draws a purse below zero; TableShelfBack draws
 // merchant items on the table on shelf backs; LabelOffset and ValueOffset
 // move each command plaque's label and value lines; CentreCaptions centres
 // each line on its plaque's midpoint; ShelfGems dims a shelf scroll gem when
@@ -637,6 +638,7 @@ func (d *Description) SquareScene() *SceneSpec {
 			Process: true, Cite: d.Clock.Cite}}, d.Clocks...),
 		Lifecycle:   LifecycleShown,
 		AdvanceWhen: "active",
+		TalkHolds:   d.Square.TalkHolds,
 		Steps: append([]StepGroup{
 			{Run: d.Step.Before, Cite: d.Step.Cite},
 			{Clock: clock, Run: d.Step.Admitted, Cite: d.Step.Cite},

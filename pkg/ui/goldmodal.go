@@ -114,6 +114,9 @@ func (v *Viewer) armGoldDrag(idx int, shift bool) {
 		return
 	}
 	n := v.invSubject.PackCount[idx]
+	if int32(n) <= 0 {
+		return
+	}
 	if shift {
 		v.gold.held = n
 		return
@@ -174,8 +177,9 @@ func (v *Viewer) GoldHeld() uint32 {
 // starts at caret 0 with the edit focused. The first game's later opens keep
 // the caret and the selection and move the focus to the control after the last
 // focused one (MENU-321); a caret past the text inserts at its end.
+// A purse of 0 or less, read signed, opens nothing (SHOP-250).
 func (v *Viewer) openGoldModal() {
-	if _, n, ok := v.goldPurse(); !ok || n == 0 {
+	if _, n, ok := v.goldPurse(); !ok || int32(n) <= 0 {
 		return
 	}
 	g := &v.gold

@@ -229,7 +229,8 @@
       {"hook": "talk-clear", "cite": ["REG-SCN-064"]},
       {"hook": "tip", "cite": ["TOWN-165"]}
     ],
-    "cite": ["TOWN-477"]
+    "talk-holds": true,
+    "cite": ["TOWN-477", "TOWN-727"]
   },
   "rooms": [
     {"name": "tavern", "page": "tavern",
@@ -650,7 +651,7 @@
          {"group": "column", "actor": "column", "mode": "copy", "at": [168, 176], "cite": ["TOWN-146", "TOWN-428"]},
          {"group": "diamond", "actor": "diamond", "mode": "copy", "at": [200, 60], "cite": ["TOWN-154"]}
        ],
-       "cite": ["TOWN-428", "TOWN-430"]},
+       "talk-holds": true, "cite": ["TOWN-428", "TOWN-430", "TOWN-678", "TOWN-729", "DIV-872"]},
      "cite": ["TOWN-475", "TOWN-477"]},
     {"name": "gates", "page": "world-map",
      "music-rule": {"scene": "campaign", "cite": ["owner"]},

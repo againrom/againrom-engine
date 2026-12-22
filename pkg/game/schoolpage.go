@@ -141,19 +141,24 @@ func (t *townScreen) schoolPanelClass() int {
 
 // AdvanceTownSurfaceAnimation is called only by the town room compositor.
 // Selection, hit-testing, app update ticks, and snapshot reads cannot advance
-// a room page. A school dialogue keeps its room background painting too; an
-// inn conversation holds the scene that says so.
+// a room page.
 func (t *townScreen) AdvanceTownSurfaceAnimation() {
 	if t.questPage() {
 		t.rewardStars++
 	}
 	if t.inTavernInterior() {
-		if sc := t.roomView("tavern").scene(); t.room != roomTalk || !sc.TalkHolds() {
-			sc.Advance()
-		}
+		t.advanceUnlessTalk(t.roomView("tavern").scene())
 		return
 	}
 	if t.inSchoolTraining() {
-		t.schoolPage().Advance()
+		t.advanceUnlessTalk(t.schoolPage())
+	}
+}
+
+// advanceUnlessTalk is one paint step of a scene that an open conversation may
+// hold (TOWN-678, TOWN-727, TAVERN-102).
+func (t *townScreen) advanceUnlessTalk(sc *town.Scene) {
+	if t.room != roomTalk || !sc.TalkHolds() {
+		sc.Advance()
 	}
 }

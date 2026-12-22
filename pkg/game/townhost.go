@@ -112,7 +112,7 @@ func (t *townScreen) AdvanceTownSquareAnimation() {
 		return
 	}
 	if t.AtTownSquare() {
-		t.squareView().Advance()
+		t.advanceUnlessTalk(t.squareView())
 	}
 }
 

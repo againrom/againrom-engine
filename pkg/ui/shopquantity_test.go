@@ -23,7 +23,7 @@ func TestShopQuantityAndPurseDrawInTheGridFontLeftAligned(t *testing.T) {
 		{ShopCell{Back: ShopBackItem, Count: 4321}, "4,3210"},
 		{ShopCell{Money: true, Count: 4321}, "4,321"},
 		{ShopCell{Money: true, MoneySigned: true, Count: uint32(negLarge)}, "-1,100"},
-		{ShopCell{Money: true, Count: uint32(negSmall)}, "4,294,967,196"},
+		{ShopCell{Money: true, MoneySigned: true, Count: uint32(negSmall)}, "-100"},
 	} {
 		cell := tc.cell
 		dst := image.NewRGBA(image.Rect(0, 0, 300, 300))
@@ -54,6 +54,12 @@ func TestShopQuantityAndPurseDrawInTheGridFontLeftAligned(t *testing.T) {
 		if shadows[0].X != r.Min.X+11 || shadows[0].Y != r.Max.Y-14 {
 			t.Fatalf("cell %+v quantity shadow at (%d,%d), want one pixel right and down", cell, shadows[0].X, shadows[0].Y)
 		}
+	}
+	// The first game's cell shows no number at 1 or less, read signed (SHOP-250).
+	bare := ShopCell{Money: true, Count: uint32(negSmall)}
+	dst := image.NewRGBA(image.Rect(0, 0, 300, 300))
+	if calls := text.Record(func() { drawShopCell(dst, nil, missionFont, gridFont, bare, r, false, nil) }); len(calls) != 0 {
+		t.Fatalf("the first game's purse of -100 drew %d glyphs, want none", len(calls))
 	}
 }
 

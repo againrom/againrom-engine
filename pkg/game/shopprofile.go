@@ -16,7 +16,7 @@ type shopProfile struct {
 	arrivalRefill                                      func(*Shop, shopArrival) bool
 	resetCategoryOnFill                                bool
 	binding                                            func(*townScreen) shopBinding
-	wholeBasket, keepEmptied, wrapSellCredit           bool
+	wholeBasket, keepEmptied                           bool
 	fallback                                           ShopShelf
 	split                                              func(ShopItem, int64) (ShopItem, ShopItem)
 	home                                               func(*Shop, ShopPlace) ShopShelf
@@ -40,7 +40,7 @@ var chapterShopProfile = shopProfile{
 	fillOnArrival: true,
 	arrivalRefill: func(*Shop, shopArrival) bool { return false },
 	binding:       (*townScreen).chapterShopRow,
-	wholeBasket:   true, keepEmptied: false, wrapSellCredit: false, fallback: ShelfMagic,
+	wholeBasket:   true, keepEmptied: false, fallback: ShelfMagic,
 	rawStream: false, ordinalSeed: true, clickEpoch: true, derivedRecords: true,
 	blockRestock: true, refillOnEntry: false, undoOnEntry: false, resetCategoryOnFill: false,
 	departures: nil, stages: nil, unlocks: nil,
@@ -79,7 +79,7 @@ var bankShopProfile = shopProfile{
 	fillOnArrival: false,
 	arrivalRefill: (*Shop).refill, visits: bankVisits,
 	binding:     (*townScreen).bankShopRow,
-	wholeBasket: true, keepEmptied: true, wrapSellCredit: true, fallback: ShelfBooks,
+	wholeBasket: true, keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, ordinalSeed: false, clickEpoch: false, derivedRecords: false,
 	blockRestock: true, refillOnEntry: true, undoOnEntry: true, resetCategoryOnFill: true,
 	unsold: nil,

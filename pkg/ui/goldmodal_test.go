@@ -129,6 +129,17 @@ func TestPurseDragWithShiftTakesTheBalanceAndShareIsBounded(t *testing.T) {
 	if v.GoldHeld() != 70 {
 		t.Fatalf("a purse of 70 held %d", v.GoldHeld())
 	}
+
+	// A purse below zero gives no coin (DIV-6129) or editor (SHOP-250).
+	a, v = purseApp(t)
+	g = purseGesture{t, a}
+	v.SetInventorySubject(InventorySubject{ID: 5, Pack: v.invSubject.Pack, PackCount: []uint32{1, 1<<32 - 100}, PackPurse: []bool{false, true}})
+	g.press(cx, cy, true)
+	g.move(cx+3*TapSlop, cy, true)
+	v.openGoldModal()
+	if v.GoldHeld() != 0 || v.goldModalOpen() {
+		t.Fatalf("a purse of -100 held %d, editor open %t", v.GoldHeld(), v.goldModalOpen())
+	}
 }
 
 // A release anywhere but the ground returns the share: no request, no held

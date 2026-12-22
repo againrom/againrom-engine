@@ -148,6 +148,24 @@ func TestSchoolTeacherSpeaksAfterAPaidStepOncePerLatch(t *testing.T) {
 	f.Carried[0].Hero.Skill[4] = 3
 	train()
 	spoke("mage level 4", 1001, 1002, 1003, 2003, 2001)
+
+	// A new game keeps the latches used and a load sets them again (TOWN-730).
+	for _, arrival := range []struct {
+		step string
+		c    *restoreCandidate
+		want []int16
+	}{
+		{"a new game", &restoreCandidate{town: f.Town, newGame: true}, []int16{1001, 1002, 1003, 2003, 2001}},
+		{"a load", &restoreCandidate{town: f.Town}, []int16{1001, 1002, 1003, 2003, 2001, 2001}},
+	} {
+		f.resetTownSurface(arrival.c)
+		s.atSquare()
+		s.Choose(2)
+		cell(8)
+		f.Carried[0].Hero.Skill[4] = 3
+		train()
+		spoke(arrival.step, arrival.want...)
+	}
 }
 
 func TestShopSelectionSpeaksOneRecordingAndNewSelectionReplacesIt(t *testing.T) {

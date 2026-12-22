@@ -310,8 +310,13 @@ func TestSchoolTrainingReadOnlyLifecycleAndNativeBoundary(t *testing.T) {
 	}
 	s.room, s.dialogueBuilding = roomTalk, TownSchool
 	paintSchoolTraining(t, s, now, 84*time.Millisecond)
+	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 2 {
+		t.Fatal("the room moved under a school dialogue (TOWN-678)")
+	}
+	s.room = roomSchool
+	paintSchoolTraining(t, s, now, time.Millisecond)
 	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 3 {
-		t.Fatal("school dialogue stopped the room animation")
+		t.Fatal("the closed dialogue left the room animation still")
 	}
 
 	mw, _ := readoutWorld(t, sim.Entity{ID: 1, X: 4, Y: 5})
@@ -332,7 +337,6 @@ func TestSchoolTrainingReadOnlyLifecycleAndNativeBoundary(t *testing.T) {
 		t.Fatal("school presentation changed current Snapshot, simulation hash or binary state")
 	}
 
-	s.room = roomSchool
 	staticBefore := schoolTrainingCopy(s).Static
 	s.Back()
 	if s.room != roomSquare || !schoolTrainingFresh(s) || !reflect.DeepEqual(s.schoolTraining().Static, staticBefore) {

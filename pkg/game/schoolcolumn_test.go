@@ -180,15 +180,20 @@ func TestSchoolColumnReadsRoomBoundariesAndIndependentDiamond(t *testing.T) {
 	}
 	s.schoolPage().Event("train")
 	s.room, s.dialogueBuilding = roomTalk, TownSchool
+	held := s.schoolDiamond().Frame
+	paintDiamondSchool(t, s)
+	if schoolColumnState(s) != before || s.schoolDiamond().Frame != held {
+		t.Fatal("the room moved under a school dialogue (TOWN-678)")
+	}
+	s.room = roomSchool
 	paintDiamondSchool(t, s)
 	if s.schoolColumn().Frame != 2 || s.schoolDiamond().Frame != 1 {
-		t.Fatal("school dialogue did not paint both independent animations")
+		t.Fatal("the closed dialogue did not paint both independent animations")
 	}
 	paintDiamondSchool(t, s)
 	if s.schoolColumn().Frame != 2 || s.schoolDiamond().Frame != 2 {
 		t.Fatal("the diamond inherited the column's millisecond gate")
 	}
-	s.room = roomSchool
 	s.Back()
 	before = schoolColumnState(s)
 	*now = now.Add(time.Hour)

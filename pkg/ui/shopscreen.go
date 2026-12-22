@@ -219,7 +219,8 @@ type ShopCell struct {
 	// original, whose quantity is re-read from the campaign's gold, and which
 	// draws backinv.bmp with the coin sprite over it (SHOP-SCREEN-036 arm a,
 	// SHOP-MONEY-048). It carries no icon and no price; Count is the purse.
-	// MoneySigned draws Count as signed int32 (R2-ENGINE-3574).
+	// It is read signed: MoneySigned draws a purse below zero with its minus
+	// (R2-ENGINE-3574), else that cell shows the coin alone (SHOP-250).
 	Money       bool
 	MoneySigned bool
 
@@ -900,11 +901,8 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 			drawPicture(dst, art.Coin, r.Min, dst.Bounds(), pictureOver)
 		}
 		if priceFont != nil {
-			n := int64(cell.Count)
-			if cell.MoneySigned {
-				n = int64(int32(cell.Count))
-			}
-			if n < 0 || n > 1 {
+			n := int64(int32(cell.Count))
+			if n > 1 || n < 0 && cell.MoneySigned {
 				drawShopQuantity(dst, priceFont, n, r)
 			}
 		}

@@ -196,6 +196,17 @@ func TestTownAmbientBirdDelayPrefixProgressTerminalAndSound(t *testing.T) {
 	if want := []int{3, 3, 2000, 3, 3, 2000}; !bytes.Equal(intSliceBytes(rolls.bounds), intSliceBytes(want)) {
 		t.Fatalf("ambient random bounds %v want %v", rolls.bounds, want)
 	}
+	// An open gate line holds the square's pictures (TOWN-727).
+	screen.room, screen.dialogueBuilding = roomTalk, TownGate
+	exteriorPaint(t, app, now, 68*time.Millisecond)
+	if screen.sqProgress() != "[1 1 1]" {
+		t.Fatalf("the birds flew on under the gate line: %v", screen.sqProgress())
+	}
+	screen.room = roomSquare
+	exteriorPaint(t, app, now, 68*time.Millisecond)
+	if screen.sqProgress() != "[2 2 2]" {
+		t.Fatalf("the birds stood after the gate line: %v", screen.sqProgress())
+	}
 }
 
 func TestTownAmbientRandomDoesNotShiftSignAndFlugerStream(t *testing.T) {

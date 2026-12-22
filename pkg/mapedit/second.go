@@ -3,6 +3,7 @@ package mapedit
 import (
 	"encoding/binary"
 	"fmt"
+	"image"
 	"math"
 	"slices"
 
@@ -97,14 +98,14 @@ func init() {
 	// stroke clears it to leave the cell closed to move kind 1 alone or open
 	// (R2-ENGINE-1805). The bridge brush paints and erases what the game
 	// reads as kind 0x21, a building of a by b cells from its record's cell
-	// (R2-ENGINE-1288, R2-ENGINE-2137); the stamp is the first game's
-	// (DIV-5746).
+	// (R2-ENGINE-1288, R2-ENGINE-2137), at least 2 by 2 as the original's
+	// tool drags (R2-ENGINE-5502).
 	formatRows[alm.SecondFormat] = formatRow{own: own, anchor: (*Editor).secondAnchor, headerFromMeta: true, ops: scriptprofile.OpsSecond, stocks: map[Kind][]stockRule{KindStructure: {shopStockRule, innOfferRule}}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
 		PlaneObject:     {Values: []int{0, secondBlocking}, Refusal: "editor.map.secondobjects", Band: secondBand},
-		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge"},
+		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge", Minimum: image.Pt(2, 2)},
 	}, tiles: secondTiles.build()}
 }
 

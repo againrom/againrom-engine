@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // The town's item graph store ends a merge and a reorder in the stacks the
@@ -31,5 +32,14 @@ func TestCityShopPackStoreFollowsThePlan(t *testing.T) {
 	got = cityMemberStacks(f.Carried[0], f.Table)
 	if len(got) != 2 || got[0].Code != b.Code || got[1].Code != a.Code || got[1].Count != 3 {
 		t.Fatalf("reorder left %+v", got)
+	}
+	// A release over an empty cell or over the gold puts the item last
+	// (INV-016, SHOP-264).
+	for i, cell := range []int{4, 2} {
+		first := cityMemberStacks(f.Carried[0], f.Table)[0].Code
+		screen.shopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Shift: true}, ui.ShopControl{Kind: ui.ShopControlPackCell, Index: cell})
+		if got = cityMemberStacks(f.Carried[0], f.Table); len(got) != 2 || got[1].Code != first {
+			t.Fatalf("release %d over cell %d left %+v, want %#x last", i, cell, got, first)
+		}
 	}
 }

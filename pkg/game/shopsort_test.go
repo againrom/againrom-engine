@@ -8,22 +8,15 @@ import (
 	"againrom/pkg/sim"
 )
 
-// sortRow is one row of a synthetic collection carrying the three cells the
-// shelf order reads: the wear-rule column, an armour's Slot and a weapon's
-// AttackType.
-//
-// THE ATTACK-TYPE COLUMN IS SPELLED HERE AS A NUMBER because pkg/data does not
-// export it, and sortTable below asserts that data.AttackTypeFromCode reads
-// back what each row meant. A column that moved would fail that assertion
-// rather than quietly filing every weapon under one kind.
+// sortRow is one row of a synthetic collection carrying the two cells the
+// shelf order reads: the wear-rule column, an armour's Slot and the AttackType
+// of an added weapon.
 type sortRow struct {
 	name string
 	slot int32
-	atk  int32
 	suit int32
+	atk  int32
 }
-
-const sortAttackTypeColumn = 5
 
 type sortCollection []sortRow
 
@@ -40,8 +33,10 @@ func (c sortCollection) EntryParams(i int) []int32 {
 		p[j] = -1
 	}
 	p[4] = c[i].slot
-	p[sortAttackTypeColumn] = c[i].atk
 	p[data.SutableForColumn] = c[i].suit
+	if c[i].atk != 0 {
+		p[5] = c[i].atk
+	}
 	return p
 }
 
@@ -57,15 +52,16 @@ const (
 func sortTable(t *testing.T) *mapload.Table {
 	t.Helper()
 	tbl := &mapload.Table{
+		// The rows SHOP-260 groups by, each at its shipped place.
 		Weapons: sortCollection{
-			{},
-			{name: "sword", atk: data.SkillBlade, suit: sortFighter},
-			{name: "axe", atk: data.SkillAxe, suit: sortFighter},
-			{name: "mace", atk: data.SkillBludgen, suit: sortFighter},
-			{name: "spear", atk: data.SkillPike, suit: sortFighter},
-			{name: "bow", atk: data.SkillShoot, suit: sortFighter},
-			{name: "thrower", atk: 11, suit: sortFighter},
-			{name: "staff", atk: data.SkillBludgen, suit: sortMage},
+			2:  {name: "sword", suit: sortFighter},
+			9:  {name: "mace", suit: sortFighter},
+			13: {name: "staff", suit: sortMage},
+			15: {name: "spear", suit: sortFighter},
+			18: {name: "axe", suit: sortFighter},
+			20: {name: "bow", suit: sortFighter},
+			27: {name: "plasma sword", suit: sortFighter, atk: data.SkillBlade},
+			28: {name: "added axe", suit: sortFighter, atk: data.SkillAxe},
 		},
 		Shields: sortCollection{
 			{},
@@ -84,15 +80,6 @@ func sortTable(t *testing.T) *mapload.Table {
 			{name: "amulet", slot: 5, suit: sortBoth},
 		},
 	}
-	weapons := tbl.Weapons.(sortCollection)
-	for row := 1; row < len(weapons); row++ {
-		code := data.ComposeItemCode(0, 1, 0, row)
-		got, ok := data.AttackTypeFromCode(code, tbl.Weapons)
-		if !ok || got != weapons[row].atk {
-			t.Fatalf("fixture row %d (%s): AttackTypeFromCode = %d, %v, want %d",
-				row, weapons[row].name, got, ok, weapons[row].atk)
-		}
-	}
 	return tbl
 }
 
@@ -110,7 +97,7 @@ func armourCode(t *testing.T, tbl *mapload.Table, row int) data.ItemCode {
 }
 
 // A shelf runs SHOP-154's keys: the fighter flag set first, then the code's
-// kind nibble, for weapons the row group, then price. A ring for both classes
+// kind nibble, for weapons SHOP-260's row group, then price. A ring for both classes
 // stands before a fighter helm, weapons before shields, a dearer helm before a
 // cheaper mail, and a mage staff and hat after every flagged element, so the
 // owner's former class, kind and price order, or a sort on price first, fails.
@@ -123,12 +110,13 @@ func TestShelfRunsCheapestFirstInsideEachGroup(t *testing.T) {
 		item  ShopItem
 	}
 	want := []named{
-		{"sword 39", ShopItem{Code: weaponCode(1), Price: 39, Count: 1}},
-		{"axe 38", ShopItem{Code: weaponCode(2), Price: 38, Count: 1}},
-		{"mace 37", ShopItem{Code: weaponCode(3), Price: 37, Count: 1}},
-		{"spear 36", ShopItem{Code: weaponCode(4), Price: 36, Count: 1}},
-		{"bow 35", ShopItem{Code: weaponCode(5), Price: 35, Count: 1}},
-		{"thrower 34", ShopItem{Code: weaponCode(6), Price: 34, Count: 1}},
+		{"sword 39", ShopItem{Code: weaponCode(2), Price: 39, Count: 1}},
+		{"axe 38", ShopItem{Code: weaponCode(18), Price: 38, Count: 1}},
+		{"added axe 41", ShopItem{Code: weaponCode(28), Price: 41, Count: 1}},
+		{"spear 37", ShopItem{Code: weaponCode(15), Price: 37, Count: 1}},
+		{"mace 36", ShopItem{Code: weaponCode(9), Price: 36, Count: 1}},
+		{"bow 35", ShopItem{Code: weaponCode(20), Price: 35, Count: 1}},
+		{"plasma sword 34", ShopItem{Code: weaponCode(27), Price: 34, Count: 1}},
 		{"shield 40", ShopItem{Code: shieldCode(1), Price: 40, Count: 1}},
 		{"ring 20", ShopItem{Code: armourCode(t, tbl, 8), Price: 20, Count: 1}},
 		{"ring 700", ShopItem{Code: armourCode(t, tbl, 8), Price: 700, Count: 1}},
@@ -140,14 +128,12 @@ func TestShelfRunsCheapestFirstInsideEachGroup(t *testing.T) {
 		{"bracers 70", ShopItem{Code: armourCode(t, tbl, 4), Price: 70, Count: 1}},
 		{"gauntlets 60", ShopItem{Code: armourCode(t, tbl, 5), Price: 60, Count: 1}},
 		{"boots 50", ShopItem{Code: armourCode(t, tbl, 6), Price: 50, Count: 1}},
-		{"mage staff 800", ShopItem{Code: weaponCode(7), Price: 800, Count: 1}},
+		{"mage staff 800", ShopItem{Code: weaponCode(13), Price: 800, Count: 1}},
 		{"mage hat 30", ShopItem{Code: armourCode(t, tbl, 7), Price: 30, Count: 1}},
 		{"mage hat 900", ShopItem{Code: armourCode(t, tbl, 7), Price: 900, Count: 1}},
 	}
 
-	// The input is the reverse of the answer, so a sort that did nothing fails
-	// on the first element and a sort that left a group's prices as they came
-	// fails inside it.
+	// The input is the reverse of the answer.
 	items := make([]ShopItem, 0, len(want))
 	for i := len(want) - 1; i >= 0; i-- {
 		items = append(items, want[i].item)

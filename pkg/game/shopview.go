@@ -382,7 +382,7 @@ func (t *shopController) ShopPress(c ui.ShopControl) {
 func (t *shopController) shopDrag(from, to ui.ShopControl) ui.TownAction {
 	switch {
 	case from.Kind == ui.ShopControlPackCell && to.Kind == ui.ShopControlPackCell:
-		return t.shopMoveWithinPack(t.packStack(from.Index), t.packStack(to.Index), from.Shift)
+		return t.shopMoveWithinPack(t.packStack(from.Index), t.packDropStack(to.Index), from.Shift)
 	case from.Kind == ui.ShopControlPackCell && to.Kind == ui.ShopControlDoll:
 		return t.shopEquipFromPack(from.Index)
 	case from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlDoll:

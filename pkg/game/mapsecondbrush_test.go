@@ -185,7 +185,7 @@ func TestSecondMapBridgeBrushLaysKind33Buildings(t *testing.T) {
 	}
 	want := map[image.Point]bool{}
 	for y := 24; y < 26; y++ {
-		for x := 11; x < 16; x++ {
+		for x := 11; x < 15; x++ {
 			want[image.Pt(x, y)] = true
 		}
 	}
@@ -226,8 +226,8 @@ func TestSecondMapBridgeBrushTakesABit24Bridge(t *testing.T) {
 	if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 1, Cells: join}); err != nil {
 		t.Fatalf("the joining stroke: %v", err)
 	}
-	if x, y, w, h := bridge(t, host, len(was.Objects)); x != 16 || y != 16 || w != 7 || h != 5 {
-		t.Fatalf("after the joining stroke the bridge is at %d,%d, %d by %d, want 16,16, 7 by 5", x, y, w, h)
+	if x, y, w, h := bridge(t, host, len(was.Objects)); x != 16 || y != 16 || w != 6 || h != 5 {
+		t.Fatalf("after the joining stroke the bridge is at %d,%d, %d by %d, want 16,16, 6 by 5", x, y, w, h)
 	}
 	_, host, _ = secondBrushHost(t)
 	erase := []image.Point{{X: 17, Y: 18}, {X: 18, Y: 18}}

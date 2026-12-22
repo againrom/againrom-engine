@@ -124,8 +124,8 @@ type townScreen struct {
 	schoolHover     int
 	// rewardStars steps once per room paint: the reward cells' sparkle clock.
 	rewardStars uint32
-	// schoolSpent marks the teacher speech latches already used since the new
-	// game or the load; a zero value is a set latch (TOWN-502, TOWN-702).
+	// schoolSpent marks the teacher speech latches used since the program
+	// started or a load; a new game keeps them (TOWN-502, TOWN-702, TOWN-730).
 	schoolSpent [schoolLatchCount]bool
 	// square is the square's composer view, built on first use, squareLoop
 	// its entry loop's voice and squareAction the action a click's hooks left.
@@ -226,7 +226,6 @@ func (t *townScreen) resetForNewGame() {
 	t.speechTableRelease, t.detachedHolder = false, false
 	t.shelfBase, t.packBase, t.tableBase = 0, 0, 0
 	t.shopMember, t.tavernSelection, t.schoolCell = 0, tavernCandidateKey{}, schoolNoSelection
-	t.schoolSpent = [schoolLatchCount]bool{}
 	t.schoolHover = -1
 	t.rewardStars = 0
 	t.schoolSounds.Stop()

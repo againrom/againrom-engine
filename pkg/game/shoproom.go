@@ -88,7 +88,7 @@ func (t *shopController) shopSell() ui.TownAction {
 	}
 	before, gold := t.deal().Table(), t.sess.Town.Gold()
 	shop := cloneShopMutation(t.deal())
-	paid, ok := shop.SellFor(int32(gold))
+	paid, ok := shop.Sell()
 	if !ok {
 		if t.sess.originalCity != nil {
 			t.sess.originalCity.trade = candidate
@@ -96,8 +96,8 @@ func (t *shopController) shopSell() ui.TownAction {
 		return ui.TownAction{}
 	}
 	*t.deal() = *shop
-	t.sess.Town.gold = t.deal().credit(t.sess.Town.gold, paid)
-	t.finishOriginalCitySale(candidate, before, gold, int(paid))
+	t.sess.Town.gold = saleCredit(gold, paid)
+	t.finishOriginalCitySale(candidate, before, gold)
 	msg := fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())
 	if left := len(t.deal().Table()); left > 0 {
 		msg += fmt.Sprintf("   (%d place(s) still on the table)", left)

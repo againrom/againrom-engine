@@ -293,6 +293,8 @@ type restoreCandidate struct {
 	// randomSession is the random session the candidate's game begins; nil
 	// keeps the running one.
 	randomSession *random.Session
+	// newGame: the candidate starts a campaign and loads no save.
+	newGame bool
 }
 
 func (f *FrontEnd) installCandidate(c *restoreCandidate) {
@@ -334,6 +336,9 @@ func (f *FrontEnd) resetTownSurface(c *restoreCandidate) {
 	// story's own adversarial review, P finding): resetForNewGame's own doc
 	// enumerates the whole population.
 	f.townUI.resetForNewGame()
+	if t := f.townUI; t != nil && !c.newGame {
+		t.schoolSpent = [schoolLatchCount]bool{}
+	}
 	selected := frontWorldMapFilteredMarkers(f)
 	if len(c.worldSelectedOnce) > 0 || len(selected) > 0 {
 		screen := f.TownScreen().(*townScreen)

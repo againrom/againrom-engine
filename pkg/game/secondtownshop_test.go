@@ -338,13 +338,13 @@ func (s *Shop) buyBag(bag *[]sim.ItemInstance, gold *int) bool {
 	return len(bought) > 0
 }
 
-// sellBag settles the sale through SellFor into the purse as the town room
+// sellBag settles the sale through Sell into the purse as the town room
 // credits it.
 func (s *Shop) sellBag(gold *int) bool {
-	paid, ok := s.SellFor(int32(*gold))
+	paid, ok := s.Sell()
 	if !ok {
 		return false
 	}
-	*gold = s.credit(*gold, paid)
+	*gold = saleCredit(*gold, paid)
 	return true
 }

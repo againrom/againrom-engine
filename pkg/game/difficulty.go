@@ -68,7 +68,7 @@ func (f *FrontEnd) prepareFreshGame(r missionRequest, level int64) (ui.MapOpener
 		// A network session starts from the host's session on both peers.
 		fresh = *r.fill.random
 	}
-	c.randomSession = &fresh
+	c.randomSession, c.newGame = &fresh, true
 	f.randomService().Prepare(fresh)
 	defer f.randomService().Cancel()
 	if err := r.fill.seatCandidate(c, &r); err != nil {

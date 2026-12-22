@@ -122,6 +122,7 @@ func TestResetForNewGameDropsExactlyTheGamePopulation(t *testing.T) {
 		"pages":        "the room pages the composer builds; resetForNewGame resets each in place",
 		"squareLoop":   "the square entry loop's voice, owned by the view's loop state",
 		"squareAction": "set and cleared inside one square click",
+		"schoolSpent":  "the teacher's latches; a new game keeps them and a load sets them again beside this reset",
 	}
 
 	ts := nonZeroTownScreen()

@@ -251,6 +251,9 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 		}
 	}
 	if op.Plane == ui.BrushPlaneBridge {
+		if rule, _ := m.PlaneRule(b.Plane); rule.Minimum != (image.Point{}) {
+			b.Rectangles.Minimum = rule.Minimum
+		}
 		doc, err := m.Map()
 		if err != nil {
 			return false, err

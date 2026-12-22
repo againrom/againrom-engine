@@ -95,7 +95,7 @@ func (w *World) playerFirstActor(slot uint32) int {
 
 // applyPlayerDropGold debits the addressed player's purse and puts the gold on
 // the ground. The request is admitted only for a positive amount the purse
-// covers and a first actor standing on a cell that can hold a Sack; any other
+// covers, both read signed (SHOP-250, R2-ENGINE-3573), and a first actor standing on a cell that can hold a Sack; any other
 // request changes nothing, so a refusal never costs gold.
 //
 // The requested cell is used when it is within two cells of the first actor on
@@ -103,11 +103,11 @@ func (w *World) playerFirstActor(slot uint32) int {
 // A cell that is merely ground-blocked is kept, and no neighbouring cell is
 // searched. The gold merges into a Sack already on the cell.
 func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
-	if amount == 0 {
+	if int32(amount) <= 0 {
 		return
 	}
 	i := w.playerFirstActor(player)
-	if i < 0 || w.purses[player] < amount || w.game.signedGoldDrop && (int32(amount) <= 0 || int32(amount) > int32(w.purses[player])) {
+	if i < 0 || int32(amount) > int32(w.purses[player]) {
 		return
 	}
 	x, y := w.entities[i].X, w.entities[i].Y

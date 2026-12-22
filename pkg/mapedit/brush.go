@@ -109,6 +109,9 @@ type PlaneRule struct {
 	Refusal       string
 	Band          int
 	ClearsObjects bool
+	// Minimum, when set, replaces the smallest rectangle a structure brush
+	// stamps and stores.
+	Minimum image.Point
 }
 
 // PlaneRule returns the row of plane p on this map's format. A format with no

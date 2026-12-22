@@ -37,9 +37,6 @@ type gameProfile struct {
 	deathRollAt64 bool
 	// deathItemRoll: the death roll draws the item roll after the gold.
 	deathItemRoll bool
-	// signedGoldDrop: a hand gold drop compares the amount and the purse
-	// signed, so a purse below zero drops nothing (R2-ENGINE-3573).
-	signedGoldDrop bool
 	// dropGold: how a hand gold drop finds its anchor unit (dropGoldRules,
 	// R2-ENGINE-4290).
 	dropGold dropGoldRule
@@ -441,7 +438,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
 				deathItemRoll:              false,
-				signedGoldDrop:             false,
 				dropGold:                   dropGoldCheckedHead,
 				retimeAllCellEffects:       false,
 				itemCast:                   itemCastScroll,
@@ -568,7 +564,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
-				signedGoldDrop:             true,
 				dropGold:                   dropGoldUncheckedHead,
 				retimeAllCellEffects:       true,
 				itemCast:                   itemCastAny,

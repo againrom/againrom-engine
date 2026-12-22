@@ -374,8 +374,8 @@ func (t *shopController) stageOriginalCitySale(candidate *originalCityTrade) {
 	t.sess.originalCity.trade = candidate
 }
 
-func (t *shopController) finishOriginalCitySale(candidate *originalCityTrade, before []ShopPlace, gold, paid int) {
-	if candidate == nil || t.sess.originalCity == nil || gold != candidate.gold || t.sess.Town.Gold() != gold+paid ||
+func (t *shopController) finishOriginalCitySale(candidate *originalCityTrade, before []ShopPlace, gold int) {
+	if candidate == nil || t.sess.originalCity == nil || gold != candidate.gold ||
 		len(t.sess.Shop.Table()) != 0 || !reflect.DeepEqual(before, candidate.table) {
 		return
 	}

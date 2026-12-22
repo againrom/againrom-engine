@@ -7,8 +7,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The first game's SHOP-154 profile uses the row's suitability and AttackType
-// for flag and weapon group. Equal items keep their order (DIV-4164).
+// The first game's SHOP-154 profile uses the row's suitability for the flag and
+// SHOP-260's weapon group. Equal items keep their order (DIV-4164).
 
 // shopItemOrder holds a code's first three keys.
 type shopItemOrder struct {
@@ -33,19 +33,11 @@ func shopSortShelf(items []ShopItem, t *mapload.Table) {
 // shopStackShelf folds every repeated item into one element carrying the
 // count, and returns the shortened shelf (owner, `DIV-322`).
 //
-// IDENTITY IS CODE AND UNIT PRICE, WHICH IS shopFindMinePlace's OWN RULE
-// (shoproom.go) restated one container over. Both fields must agree for the
-// same reason they must agree on the table: every sum in this package reads
-// Count x the element's own Price, once, so two lots at different prices
-// folded into one element would charge the wrong price for one of them.
+// Two lots fold only when code and unit price agree, as on the table
+// (shopFindMinePlace). The original folds display rows instead and shows the same quantity
+// (SHOP-DUP-028, Medium). Complete-equal instances fold, effect list included.
 //
-// THE ORIGINAL SHOWS A QUANTITY TOO, AND THIS FOLDS IT ONE CONTAINER EARLIER.
-// SHOP-DUP-028: the original's shelf container holds one element per drawn
-// unit and its screen merges display rows (Medium), so the player-visible
-// result agrees at that confidence and the mechanism differs (DIV-322).
-// Complete-equal instances fold, effect list included.
-//
-// The first occurrence keeps its position. It needs no table.
+// The first occurrence keeps its position.
 func shopStackShelf(items []ShopItem) []ShopItem {
 	if len(items) < 2 {
 		return items
@@ -67,17 +59,6 @@ const (
 	shopFlagNone
 )
 
-// The weapon row-group ranks, by the row's AttackType: blade, axe, bludgeon,
-// pike, shoot, then any other attack type or a code with no row.
-const (
-	shopGroupSword = iota
-	shopGroupAxe
-	shopGroupMace
-	shopGroupSpear
-	shopGroupRanged
-	shopGroupOtherWeapon
-)
-
 // shopOrderOf is one item code's flag, kind and weapon group.
 func shopOrderOf(c data.ItemCode, t *mapload.Table) shopItemOrder {
 	suit, known := data.SuitabilityFromCode(c, t.Weapons, t.Shields, t.Armors)
@@ -97,25 +78,29 @@ func shopFlagRank(s data.Suitability, known bool) int {
 	return shopFlagNone
 }
 
-// shopWeaponGroup is a weapon code's row group, off its row's AttackType cell.
-// An attack type outside 1..5 -- the shipped flame thrower, at 11 -- is
-// shopGroupOtherWeapon and is not forced into one of the five.
+// shopLastWeaponRow is the last row of the shipped EN and RU weapon tables.
+const shopLastWeaponRow = 27
+
+// shopWeaponGroup is a weapon code's group: swords, axes, pikes, clubs, bows,
+// then every other shipped row, the staves among them (SHOP-260). A row a mod
+// adds stands with its AttackType's kind (DIV-4164).
 func shopWeaponGroup(c data.ItemCode, t *mapload.Table) int {
-	kind, ok := data.AttackTypeFromCode(c, t.Weapons)
-	if !ok {
-		return shopGroupOtherWeapon
+	row := c.D()
+	kind, _ := data.AttackTypeFromCode(c, t.Weapons)
+	if row <= shopLastWeaponRow {
+		kind = 0
 	}
-	switch kind {
-	case data.SkillBlade:
-		return shopGroupSword
-	case data.SkillAxe:
-		return shopGroupAxe
-	case data.SkillBludgen:
-		return shopGroupMace
-	case data.SkillPike:
-		return shopGroupSpear
-	case data.SkillShoot:
-		return shopGroupRanged
+	switch {
+	case row >= 1 && row <= 6 || kind == data.SkillBlade:
+		return 1
+	case row >= 18 && row <= 19 || kind == data.SkillAxe:
+		return 2
+	case row >= 15 && row <= 17 || kind == data.SkillPike:
+		return 3
+	case row >= 7 && row <= 12 || kind == data.SkillBludgen:
+		return 5
+	case row >= 20 && row <= 22 || kind == data.SkillShoot:
+		return 6
 	}
-	return shopGroupOtherWeapon
+	return 7
 }

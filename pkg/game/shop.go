@@ -8,7 +8,6 @@ import (
 	"againrom/pkg/shopitem"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
-	"math"
 	"slices"
 )
 
@@ -596,26 +595,17 @@ func (s *Shop) Buy(purse int32) (bought []ShopItem, spend int32, ok bool) {
 // (SHOP-SELL-010's return path switches on item+0x44 and ends in a default arm
 // that logs and files the item under Magic Items). A sold item may never have
 // been on a shelf at all, so there is no origin to put it back to.
-func (s *Shop) Sell() (paid int32, ok bool) { return s.SellFor(math.MaxInt32) }
-
-// SellFor is Sell against the customer's purse, which a negative payout may
-// not take below 0.
-func (s *Shop) SellFor(purse int32) (paid int32, ok bool) {
+func (s *Shop) Sell() (paid int32, ok bool) {
 	if s == nil {
 		return 0, false
 	}
-	got, ok := s.sell(s.rules(), int64(purse))
+	got, ok := s.sell(s.rules())
 	return int32(got), ok
 }
 
-// credit is the purse after a sale paid paid: the second game's 32-bit add
-// wraps, the first game's does not.
-func (s *Shop) credit(gold int, paid int32) int {
-	if s.profile().wrapSellCredit {
-		return int(int32(uint32(gold) + uint32(paid)))
-	}
-	return gold + int(paid)
-}
+// saleCredit is the purse after a sale paid paid: a signed 32-bit add with no
+// compare, below 0 and past its range too (SHOP-263, R2-ENGINE-4298).
+func saleCredit(gold int, paid int32) int { return int(int32(gold) + paid) }
 
 // shopShelfFor is which shelf an item sold to the merchant lands on
 // (SHOP-SELL-010): a weapon on the weapon shelf, an armour or a shield on the
@@ -692,7 +682,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
 		places: ShopTablePlaces, wholeBasket: p.wholeBasket,
-		keepEmptied: p.keepEmptied, wrapSellCredit: p.wrapSellCredit, fallback: p.fallback,
+		keepEmptied: p.keepEmptied, fallback: p.fallback,
 		count:     func(i ShopItem) int64 { return int64(i.Count) },
 		price:     func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },

@@ -107,14 +107,16 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 			}
 		})
 	}
-	// The second game compares the amount and the purse signed, so a purse a
-	// script took below zero drops nothing (R2-ENGINE-3573).
+	// Both games compare the amount and the purse signed, so a purse a script
+	// took below zero drops nothing (SHOP-250, R2-ENGINE-3573).
 	const below = uint32(1<<32 - 100)
-	w := dropGoldWorld(t, below, nil, Entity{ID: 1, X: 5, Y: 5, Owner: SelfSlot})
-	setTestGame(w, true)
-	Step(w, []Command{DropGold(SelfSlot, 10, CellPoint{X: 5, Y: 5})})
-	if w.Purse(SelfSlot) != below || len(w.Sacks()) != 0 {
-		t.Fatalf("second game, purse -100: purse %#x, ground %+v", w.Purse(SelfSlot), w.Sacks())
+	for _, second := range []bool{false, true} {
+		w := dropGoldWorld(t, below, nil, Entity{ID: 1, X: 5, Y: 5, Owner: SelfSlot})
+		setTestGame(w, second)
+		Step(w, []Command{DropGold(SelfSlot, 10, CellPoint{X: 5, Y: 5})})
+		if w.Purse(SelfSlot) != below || len(w.Sacks()) != 0 {
+			t.Fatalf("second game %t, purse -100: purse %#x, ground %+v", second, w.Purse(SelfSlot), w.Sacks())
+		}
 	}
 	// R2-ENGINE-4290: the second game anchors on the player's head unit without
 	// testing off-map or downed state, and drops nothing when the list is empty.

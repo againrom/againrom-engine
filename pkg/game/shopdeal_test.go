@@ -56,7 +56,7 @@ func TestShopDealOneCoreBothGames(t *testing.T) {
 	if !second.putOnTable(r, magicUnit(74, 2, 0)) {
 		t.Fatal("second game: offer refused")
 	}
-	paid, ok := second.shopDeal.sell(r, 0)
+	paid, ok := second.shopDeal.sell(r)
 	if ok || paid != 0 || len(second.table) != 1 {
 		t.Fatalf("second game: unpriced sale paid %d table %v, want it left on the table", paid, second.table)
 	}
