@@ -19,6 +19,11 @@ type ScriptCastEvent struct {
 	// Victims is a Prismatic Spray's victim cells in selection order, as
 	// CastEvent.Victims. Observation only; nothing reads it back.
 	Victims []CellPoint
+	// Building: a map building cast at Target, so a flying spell builds its
+	// record. Silent: such a cast of another delivery plays no cast sound
+	// (ANIM-491).
+	Building, Silent bool
+	Target           EntityID
 }
 
 // CastEvent captures one applied cast and its endpoints at resolution time,
@@ -246,13 +251,10 @@ func (o *castObs) recordScriptMessage(event int32) {
 	}
 }
 
-func (o *castObs) recordScriptCast(c scriptCast, spell uint16, toX, toY int32, victims []CellPoint) {
-	if o == nil {
-		return
+func (o *castObs) recordScriptCast(ev ScriptCastEvent) {
+	if o != nil {
+		o.scriptCasts = append(o.scriptCasts, ev)
 	}
-	o.scriptCasts = append(o.scriptCasts, ScriptCastEvent{
-		Spell: spell, FromX: int32(c.FromX), FromY: int32(c.FromY), ToX: toX, ToY: toY, Victims: victims,
-	})
 }
 
 // DamageEvent is one causal damage-message health transition in application

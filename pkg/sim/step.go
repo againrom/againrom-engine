@@ -524,7 +524,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if w.game.activityMask && w.tick%activityRecountCycle == activityRecountPhase {
 		w.recountROM2Activity()
 	}
-	tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)
+	buildingCasts := tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)
 	// A world with no layer at the start of a tick has nothing to recompute for
 	// one first present during it.
 	if len(w.effects) == 0 && len(w.areaCosts) == 0 {
@@ -544,13 +544,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// Root and append order determine whether a released child runs this pass.
 	w.stepSavedWorldEffects(obs)
 	w.stepAttachedEffects()
-	// The existing world-body walker resolves pending script casts here.
-	// Legacy native scheduling produces script casts later in this body, so
-	// they wait for the next call. The source wrapper ran phase6 before this
-	// body and its casts may already be present. This placement is the bounded
-	// wrapper policy, not recovery of the original temporary-caster population
-	// or its complete first-tick chronology.
+	// Pending casts land here. The native clock's passes queue theirs later in
+	// this body, and the session clock's building casts join after the walk.
 	w.stepScriptCasts(obs)
+	w.queueBuildingCasts(buildingCasts)
 	// An already-active turn owns the actor's first advance of this tick. It is
 	// consumed before book wind-up and before any producer below may begin a new
 	// turn, so a turn started on this tick never loses its first interval.

@@ -683,10 +683,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n.casts = nil
 	for _, c := range a.Scripts {
-		if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 {
+		if c.FromX < 0 || c.FromX > 255 || c.FromY < 0 || c.FromY > 255 || c.ToX < 0 || c.ToX > 255 || c.ToY < 0 || c.ToY > 255 || c.Spell == 0 || c.Spell > 255 || c.Announced && !c.AtUnit {
 			return fmt.Errorf("sim: invalid pending script cast")
 		}
-		n.casts = append(n.casts, scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit})
+		n.casts = append(n.casts, scriptCast{FromX: uint8(c.FromX), FromY: uint8(c.FromY), ToX: uint8(c.ToX), ToY: uint8(c.ToY), Spell: uint8(c.Spell), Power: c.Power, Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced})
 	}
 	if err := n.restoreActionReservations(&a, objects); err != nil {
 		return err

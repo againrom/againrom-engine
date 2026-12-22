@@ -201,10 +201,14 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The first game's LOAD leaves no caster, whatever the map and the actions
+	// leaf hold, and its SAVE says it carried none (UNIT-615).
+	first.DeclareBuildingCasters([]sim.BuildingCaster{casterFixtureFromMap()})
+	checkCasterList(t, "first game's map start", first.BuildingCasters(), casterFixtureFromMap())
 	applyOriginalBuildingCasters(&Mission{Map: m, World: first}, []sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
-	checkCasterList(t, "first game", first.BuildingCasters())
-	if first.BuildsCasters() {
-		t.Fatal("a world with no second-game script builds casters")
+	restoreCurrentBuildingCasters(first, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{casterFixtureFromMap()}})
+	checkCasterList(t, "first game's LOAD", first.BuildingCasters())
+	if first.SavesBuildingCasters() {
+		t.Fatal("a first-game world saves its casters")
 	}
-
 }

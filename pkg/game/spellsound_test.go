@@ -278,6 +278,31 @@ func TestResolvedTemporaryCasterUsesItsCarriedCellsAndNoAnimationHook(t *testing
 	}
 }
 
+// A first-game map building's Fire Ball flies from the centre of its record's
+// cell and asks for its cast sound once there; its Poison Cloud builds no record
+// and asks for no cast sound (ANIM-491).
+func TestBuildingCastShotStartsAtTheRecordCell(t *testing.T) {
+	mw := spWorld(t)
+	plays := recordSpellSounds(mw)
+	ball := sim.ScriptCastEvent{Building: true, Target: 2, Spell: spFireBall, FromX: 2, FromY: 2, ToX: 9, ToY: 6}
+	mw.bindFlightInputs()
+	starts := mw.world.ReleaseScriptCasts([]sim.ScriptCastEvent{ball}).FlightStarts
+	if len(starts) != 1 || starts[0].Picture != 12 || starts[0].X != 2*256+128 || starts[0].Y != 2*256+128 {
+		t.Fatalf("the shot started as %+v, want picture 12 at (640,640)", starts)
+	}
+	before := len(flightRecords(mw))
+	cloud := ball
+	cloud.Spell, cloud.Silent = 8, true
+	mw.observeScriptCasts([]sim.ScriptCastEvent{cloud})
+	if len(flightRecords(mw)) != before || len(*plays) != 0 {
+		t.Fatalf("a cloud built %d records and played %+v", len(flightRecords(mw))-before, *plays)
+	}
+	mw.observeScriptCasts([]sim.ScriptCastEvent{ball})
+	if len(flightRecords(mw)) != before+1 || len(*plays) != 1 || (*plays)[0] != (spellSoundPlay{slot: 512, cell: image.Pt(2, 2)}) {
+		t.Fatalf("a Fire Ball built %d records and played %+v", len(flightRecords(mw))-before, *plays)
+	}
+}
+
 func TestStagedAndStormEffectsVoiceEachAcceptedCellOnce(t *testing.T) {
 	mw := aoWorld(t)
 	plays := recordSpellSounds(mw)

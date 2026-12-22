@@ -168,7 +168,6 @@ var nstPinned = []struct {
 		{"autoCastSetting", "[70]sim.AutoCastSetting"},
 		{"cellTails", "[]sim.cellTail"},
 		{"buildingCasters", "[]sim.BuildingCaster"},
-		{"authoredBuildingCasters", "[]sim.BuildingCaster"},
 		{"outposts", "[]sim.Outpost"},
 		{"scorchedCells", "[]uint16"},
 		{"structureUses", "[]sim.StructureUse"},

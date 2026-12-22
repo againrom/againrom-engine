@@ -7,10 +7,11 @@ import (
 )
 
 // BuildingCaster is one caster a map binds to a building through a type-9
-// record of mode mask 4 (R2-ENGINE-1006, R2-ENGINE-1009). Owner is the roster
-// slot of the building; Cell is the building's location cell word, which is
-// what removal matches (R2-ENGINE-1010). X and Y are the record's own cell. Tail
-// is the last word of a loaded record's block, which no rule reads.
+// record of mode mask 4 (R2-ENGINE-1006, R2-ENGINE-1009, ALM-T9CAST-333).
+// Owner is the roster slot of the building at the map's start (UNIT-616); Cell
+// is the building's location cell word, which is what removal matches
+// (R2-ENGINE-1010). X and Y are the record's own cell. Tail is the last word of
+// a loaded record's block, which no rule reads.
 type BuildingCaster struct {
 	X, Y         uint8
 	Spell, Power uint8
@@ -23,112 +24,133 @@ type BuildingCaster struct {
 // StructureCellWord is a structure's location cell word.
 func StructureCellWord(s Structure) uint16 { return cellKey(s.Col, s.Row) }
 
-// DeclareBuildingCasters installs the map's caster list. A world receives its
-// game with its script, so a list declared before that waits outside the byte
-// form; a first-game World drops it and its digest does not move.
+// DeclareBuildingCasters installs a copy of the caster list.
 func (w *World) DeclareBuildingCasters(list []BuildingCaster) {
-	buildingCasterBodies[w.game.buildingCasters].declare(w, list)
+	w.buildingCasters = append([]BuildingCaster(nil), list...)
 }
 
-// settleBuildingCasters applies the profile the script just gave the world.
-func (w *World) settleBuildingCasters() {
-	buildingCasterBodies[w.game.buildingCasters].settle(w)
+// buildingCasterRule is what a game's casting buildings differ in. Both games
+// run the pass on scriptPassPhase after the group, actor and withdrawal passes,
+// at the place of the step their tickClocks row gives.
+type buildingCasterRule struct {
+	powerMax uint8
+	// candidate reports whether the pass offers an on-map unit at all.
+	candidate func(*Entity) bool
+	// worldListOrder: candidates stand in world list order, not entity order.
+	worldListOrder bool
+	// drawsEmpty: a caster with no candidate still takes its target draw.
+	drawsEmpty bool
+	// drawsFacing: a cast takes one more draw, its temporary actor's facing.
+	drawsFacing bool
+	// releaseNeedsDamage: a hit that takes no health releases no caster.
+	releaseNeedsDamage bool
+	// announced: a cast of Delivery 2 builds its flying record and plays its
+	// cast sound at the record's cell, and any other plays none.
+	announced bool
+	// saved: a SAVE holds the list, and a LOAD with none builds the map's.
+	saved bool
 }
 
-// buildingCasterRule selects whether a map's caster records build casters.
-type buildingCasterRule uint8
-
-const (
-	buildingCastersDropped buildingCasterRule = iota
-	buildingCastersBuilt
+var (
+	// firstGameBuildingCasters: AI-1579 (draws), AI-1580 (candidates),
+	// MAGIC-862 (power), UNIT-616 (release), ANIM-491 (shot), UNIT-615 (LOAD).
+	firstGameBuildingCasters = &buildingCasterRule{
+		powerMax: 100, candidate: untornActor, worldListOrder: true,
+		drawsEmpty: true, drawsFacing: true, releaseNeedsDamage: true, announced: true,
+	}
+	// secondGameBuildingCasters: R2-ENGINE-1008, R2-ENGINE-1010, R2-ENGINE-1011,
+	// DIV-4718.
+	secondGameBuildingCasters = &buildingCasterRule{powerMax: 255, candidate: aliveTarget, saved: true}
 )
-
-// buildingCasterBody holds how a rule declares and settles the caster list.
-type buildingCasterBody struct {
-	declare func(w *World, list []BuildingCaster)
-	settle  func(w *World)
-}
-
-// buildingCasterBodies holds the body each buildingCasterRule runs.
-var buildingCasterBodies = [...]buildingCasterBody{
-	buildingCastersDropped: {
-		declare: func(w *World, list []BuildingCaster) {
-			w.authoredBuildingCasters = append([]BuildingCaster(nil), list...)
-		},
-		settle: func(w *World) { w.buildingCasters, w.authoredBuildingCasters = nil, nil },
-	},
-	buildingCastersBuilt: {
-		declare: func(w *World, list []BuildingCaster) {
-			w.buildingCasters = append([]BuildingCaster(nil), list...)
-		},
-		settle: func(w *World) {
-			if w.authoredBuildingCasters != nil {
-				w.buildingCasters, w.authoredBuildingCasters = w.authoredBuildingCasters, nil
-			}
-		},
-	},
-}
 
 // BuildingCasters returns the world's caster list as a fresh slice.
 func (w *World) BuildingCasters() []BuildingCaster {
 	return append([]BuildingCaster(nil), w.buildingCasters...)
 }
 
-// BuildsCasters reports whether this world's game has building casters.
-func (w *World) BuildsCasters() bool { return w.game.buildingCasters == buildingCastersBuilt }
+// SavesBuildingCasters reports whether this world's game keeps the caster list
+// over a SAVE and a LOAD.
+func (w *World) SavesBuildingCasters() bool { return w.game.buildingCasters.saved }
 
-// buildingCasterExcludedEffect is the effect whose bit 0x1000 of a unit's
-// active-effect word keeps it from a caster's survivors (R2-ENGINE-1008,
-// R2-ENGINE-054). Attached effects here are keyed by spell id (DIV-4718).
-const buildingCasterExcludedEffect uint16 = 12
+// buildingCasterPass runs the pass and queues its casts.
+func (w *World) buildingCasterPass() { w.queueBuildingCasts(w.buildingCasterPicks()) }
 
-// buildingCasterPass runs once per turn after the group tick, every caster
-// once, in list order (R2-ENGINE-1007, R2-ENGINE-778). The consumer holds no
-// timer, cooldown or cost (R2-ENGINE-1008).
-func (w *World) buildingCasterPass() {
+// buildingCasterPicks takes every caster once, in list order, and returns the
+// casts they make (R2-ENGINE-1007, AI-1579). No timer, cooldown or cost is read.
+func (w *World) buildingCasterPicks() []scriptCast {
+	var casts []scriptCast
 	for _, c := range w.buildingCasters {
-		w.buildingCasterAct(c)
+		if cast, ok := w.buildingCasterAct(c); ok {
+			casts = append(casts, cast)
+		}
+	}
+	return casts
+}
+
+// queueBuildingCasts puts the pass's casts on the pending list. A cast at a
+// body its spell does not reach is dropped: it would land nothing, and no byte
+// form holds one.
+func (w *World) queueBuildingCasts(casts []scriptCast) {
+	for _, c := range casts {
+		if i := indexOfEntity(w.entities, c.Target); i >= 0 && w.spellIDTargetable(w.entities[i], uint32(c.Spell)) {
+			w.casts = append(w.casts, c)
+		}
 	}
 }
 
-// buildingCasterAct picks one unit for one caster and queues its cast. The
-// candidates are the units around the record's cell within the fill byte, read
-// as a reach in cells; an attack spell keeps units hostile to the owner and a
-// defensive spell the others (DIV-4718). One draw chooses among the
-// survivors; none means no cast. A spell index with no table row casts
-// nothing.
-func (w *World) buildingCasterAct(c BuildingCaster) {
+// untornActor keeps a fallen unit until its teardown (AI-1580).
+func untornActor(e *Entity) bool { return e.Decay <= DecayFallen && !e.ReachedTeardown() }
+
+func aliveTarget(e *Entity) bool { return e.Alive() && e.OrdinaryTargetable() }
+
+// buildingCasterAct picks one unit for one caster and returns its cast. The
+// candidates are the units within Reach cells of the record's cell; an attack
+// spell keeps units hostile to the owner and a defensive spell the others
+// (AI-1578, DIV-4718). One draw chooses among them. A spell index with no
+// table row casts and draws nothing.
+func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 	rule, ok := w.findSpell(uint32(c.Spell))
 	if !ok {
-		return
+		return scriptCast{}, false
 	}
+	game := w.game.buildingCasters
 	var picks []int
 	centre := cell{int32(c.X), int32(c.Y)}
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !e.Alive() || e.OffMap || !e.OrdinaryTargetable() || centre.chebyshevTo(cellOf(e)) > int64(c.Reach) {
-			continue
-		}
-		if w.relations.Hostile(c.Owner, e.Owner) == rule.Defensive || w.hasAttachedSpell(e.ID, buildingCasterExcludedEffect) {
+		if e.OffMap || !game.candidate(e) || centre.chebyshevTo(cellOf(e)) > int64(c.Reach) ||
+			w.relations.Hostile(c.Owner, e.Owner) == rule.Defensive || w.invisible(i) {
 			continue
 		}
 		picks = append(picks, i)
 	}
 	if len(picks) == 0 {
-		return
+		if game.drawsEmpty {
+			w.rng.aiRange(0)
+		}
+		return scriptCast{}, false
+	}
+	if game.worldListOrder {
+		sortByWorldList(w, picks)
 	}
 	target := w.entities[picks[w.rng.aiRange(int32(len(picks)))]].ID
+	if game.drawsFacing {
+		w.rng.aiRange(129) // the facing is 64 plus this; nothing here reads it
+	}
 	// The same temporary caster instant 24 builds: no actor casts, so no mana
 	// is paid and the cast request's script row is the one it meets.
-	w.casts = append(w.casts, scriptCast{FromX: c.X, FromY: c.Y, Spell: c.Spell, Power: uint16(c.Power), Target: target, AtUnit: true})
+	return scriptCast{FromX: c.X, FromY: c.Y, Spell: c.Spell, Power: uint16(min(c.Power, game.powerMax)),
+		Target: target, AtUnit: true, Announced: game.announced}, true
 }
 
 // removeBuildingCastersOn removes every caster whose location cell word is the
 // structure's, on a hit whose computed value is not below the structure's
-// health (R2-ENGINE-1010). It runs before the subtraction. The list is rebuilt
-// rather than filtered in place, so a World copy sharing it is untouched.
+// health (R2-ENGINE-1010, UNIT-616). It runs before the subtraction. The list
+// is rebuilt rather than filtered in place, so a World copy sharing it is
+// untouched.
 func (w *World) removeBuildingCastersOn(s *Structure, value int32) {
-	if len(w.buildingCasters) == 0 || s.MaxHealth == 0 || uint16(value) < s.Field42 {
+	if len(w.buildingCasters) == 0 || s.MaxHealth == 0 || uint16(value) < s.Field42 ||
+		value <= 0 && w.game.buildingCasters.releaseNeedsDamage {
 		return
 	}
 	word := StructureCellWord(*s)

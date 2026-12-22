@@ -29,7 +29,7 @@ var Committed = Baseline{
 		"funaddr":         0,
 		"expmention":      0,
 		"acclause":        1836,
-		"scclause":        498,
+		"scclause":        496,
 		"barestorynumber": 1650,
 	},
 	Counts: map[string]int{
@@ -39,7 +39,7 @@ var Committed = Baseline{
 		"structtags.test":        0,
 		"stringliterals.nontest": 1,
 		"stringliterals.test":    28,
-		"longcommentgroups":      1563,
+		"longcommentgroups":      1560,
 	},
-	CommentBytes: 12375402,
+	CommentBytes: 12375318,
 }

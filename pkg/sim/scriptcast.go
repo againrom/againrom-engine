@@ -1,20 +1,9 @@
 package sim
 
-// THE SCRIPT'S OWN CASTS.
-//
-// Instants 21 and 24 do not order a unit to cast. They build a TEMPORARY
-// CASTER — an object with no runtime id, appended to a list that is not the
-// actor list, which casts once and is then removed (`TRIG-CAST-033`,
-// `TRIG-CASTACTOR-044`). Instant 21 aims it at a cell and instant 24 at a unit;
-// the same constructor also serves the cell-entry unit-target helper
-// (UNIT-M10CAST-056). cellentry.go and instant 24 carry the authored power
-// without instant 21's zero-power substitution.
-//
-// IT IS NOT AN ENTITY IN THIS BUILD, AND THAT IS THE DECODE'S OWN SHAPE. The
-// object has no health, no order, no group, no owner and no runtime id, and
-// it never occupies a cell. Making it an Entity would put it in the entity
-// record, the occupancy plane and the route scratch, and hand every existing
-// arm of the step a record it would have to learn to skip.
+// Instants 21 and 24, a cell trap and a map's casting building build a
+// temporary caster with no runtime id, which casts once and is removed
+// (TRIG-CAST-033, TRIG-CASTACTOR-044, UNIT-M10CAST-056, AI-1579). It is no
+// Entity here: it has no health, order, group or owner and holds no cell.
 //
 // IT IS HASHED WHILE IT IS LIVE. `TRIG-CAST-033` states that the transient
 // actor is not one of the original save format's serialized top-level lists,
@@ -40,17 +29,14 @@ type scriptCast struct {
 	Power        uint16
 	Target       EntityID
 	AtUnit       bool
+	// Announced: a building's cast in a game that announces them, settled when
+	// it is picked, so the building may be gone when it lands (ANIM-491).
+	Announced bool
 }
 
 // scriptCastDefaultPower is the power instant 21's arm substitutes for an
-// authored zero: the immediate 0x63 at L12471, ninety-nine. The arm reads `p5` and calls
-// the helper with the authored value when it is non-zero and with this immediate
-// when it is zero.
-//
-// EVERY SHIPPED INSTANT-21 NODE AUTHORS ZERO — all 70 across both preserved
-// roots (`TRIG-CASTACTOR-044`) — so the shipped campaign's cell casts run
-// entirely on this branch. Instant 24 has no default: its shipped nodes author
-// 0, 1, 99 and 100, and it stores that word as is.
+// authored zero. Every shipped instant-21 node, 70 in all, authors zero
+// (TRIG-CASTACTOR-044). Instant 24 has no default and stores its word as is.
 const scriptCastDefaultPower = 99
 
 // scriptCastPower applies instant 21's substitution; instant 24 stores its
@@ -70,6 +56,7 @@ type ScriptCast struct {
 	Power        uint16
 	Target       EntityID
 	AtUnit       bool
+	Announced    bool `json:",omitempty"`
 }
 
 // ScriptCasts returns the world's pending script casts, in the order they were
@@ -81,7 +68,7 @@ func (w *World) ScriptCasts() []ScriptCast {
 			FromX: int32(c.FromX), FromY: int32(c.FromY),
 			ToX: int32(c.ToX), ToY: int32(c.ToY),
 			Spell: uint16(c.Spell), Power: c.Power,
-			Target: c.Target, AtUnit: c.AtUnit,
+			Target: c.Target, AtUnit: c.AtUnit, Announced: c.Announced,
 		}
 	}
 	return out
@@ -130,17 +117,9 @@ func (w *World) castAtUnit(in ScriptInstant) {
 // stepScriptCasts resolves every pending cast, in the order they were
 // authored, and empties the list.
 //
-// IT RUNS AT THE HEAD OF THE TICK. The script pass runs on phase 6, after
-// the tick's commands, so a cast authored on tick T is walked here at the
-// head of T+1 at the earliest — which is the decoded machine's own
-// minimum: the actor is appended to a list and a later tick's walker reaches
-// it. How many ticks a real cast waits is the spell's own cast time, and no
-// claim in this story's pin names the column that comes from (spec SC-3).
-//
-// EACH RECORD IS RESOLVED ONCE AND REMOVED, whether or not anything landed
-// (spec SC-4). The decoded machine retries a cast that returns zero on a later
-// actor tick; what makes it return zero is not decoded here, so this build does
-// not hold a record it cannot decide.
+// It runs at the head of the tick. Each record is resolved once and removed,
+// whether or not anything landed: the original retries a cast that returns
+// zero, and what returns zero is not decoded (DIV-541).
 //
 // A successfully resolved record is observed separately from CastEvent. The
 // temporary caster has no entity id, so ScriptCastEvent carries its two cells
@@ -163,17 +142,9 @@ func (w *World) stepScriptCasts(obs *castObs) {
 
 // resolveScriptCast lands one cast.
 //
-// THE FORK IS ON THE SPELL ROW AND NOT ON THE INSTANT. `MAGIC-SHAPE-008`
-// puts the shape on the row's own `Distribution system` column: value 1
-// builds a PointEffect and REQUIRES A TARGET UNIT, printing "Spell, oops -
-// can't cast point effect of x,y" when there is none; anything else builds
-// an AreaEffect standing on a cell. So one routine serves both instants and
-// they differ only in where the destination comes from — and "instant 21
-// cannot cast a point spell" falls out rather than being written.
-//
-// A SPELL ID THAT NAMES NO ROW LANDS NOTHING. The constructor builds its spell
-// object from the id, and a row the world's table does not hold has no columns
-// to build one from.
+// The spell row decides the shape and the instant only the destination: a
+// point row needs a target unit, any other stands on a cell (MAGIC-SHAPE-008).
+// A spell id that names no row lands nothing.
 func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 	if w.relocatesOnCellEvent(c) {
 		w.relocateOnCellEvent(c, obs)
@@ -203,7 +174,11 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 	if !rule.Area && rule.Delivery != 2 {
 		w.markSpellEffect(vi, rule.ID)
 	}
-	obs.recordScriptCast(c, rule.ID, x, y, victims)
+	ev := ScriptCastEvent{Spell: rule.ID, FromX: int32(c.FromX), FromY: int32(c.FromY), ToX: x, ToY: y, Victims: victims}
+	if c.Announced {
+		ev.Building, ev.Target, ev.Silent = true, c.Target, rule.Delivery != 2
+	}
+	obs.recordScriptCast(ev)
 }
 
 // scriptCastDestination is the entity and cell a script cast lands on, and

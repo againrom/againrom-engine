@@ -2,6 +2,8 @@ package sim
 
 import (
 	"bytes"
+	"errors"
+	"slices"
 	"testing"
 )
 
@@ -107,18 +109,118 @@ func TestBuildingCasterRemovedOnDestroyingHitByCellWord(t *testing.T) {
 	}
 }
 
-func TestBuildingCasterFirstGameKeepsNoList(t *testing.T) {
+// The first game's pass over two records: candidates in world list order, a
+// fallen unit among them, an invisible one not; one target draw per record,
+// with no candidate too, and one facing draw per cast; power at most 100
+// (AI-1578, AI-1579, AI-1580, MAGIC-862).
+func TestBuildingCasterFirstGameDrawsAndCandidates(t *testing.T) {
 	w := casterWorldOf(t, false, nil)
-	base, _ := w.MarshalBinary()
-	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	declared, _ := w.MarshalBinary()
-	w.settleBuildingCasters()
-	raw, _ := w.MarshalBinary()
-	if !bytes.Equal(base, declared) {
-		t.Fatal("a declared list moved a first-game byte form before the script settled it")
+	w.entities[1].Owner, w.entities[2].Owner = 1, 1
+	w.entities[1].HP, w.entities[1].Decay, w.entities[1].Dwell = -3, DecayFallen, 5
+	w.entities[2].X, w.entities[2].Y = 13, 13
+	w.actorTraversal = []EntityID{3, 1, 2}
+	near, empty := oneCaster(), oneCaster()
+	near.Power, empty.X = 200, 40
+	list := []BuildingCaster{empty, near, near, near, near, near, near}
+	w.DeclareBuildingCasters(list)
+	check := func(name string, order ...EntityID) {
+		t.Helper()
+		w.casts = nil
+		r := w.rng
+		r.raw()
+		var want []EntityID
+		for range list[1:] {
+			want = append(want, order[int(r.raw())*len(order)/0x8000])
+			r.raw()
+		}
+		w.buildingCasterPass()
+		var got []EntityID
+		for _, c := range w.ScriptCasts() {
+			if c.Power != 100 {
+				t.Fatalf("%s: power %d, want 100", name, c.Power)
+			}
+			got = append(got, c.Target)
+		}
+		if !slices.Equal(got, want) || w.rng != r {
+			t.Fatalf("%s: targets %v, want %v; the same draws %v", name, got, want, w.rng == r)
+		}
 	}
-	if len(w.buildingCasters) != 0 || !bytes.Equal(base, raw) {
-		t.Fatalf("a first-game World kept %d casters or moved its bytes", len(w.buildingCasters))
+	check("three", 3, 1, 2)
+	w.attached = []ActiveEffect{{Target: 1, Spell: 15}}
+	check("one invisible", 3, 2)
+	w.relations.Set(2, 1, 2)
+	w.casts = nil
+	w.buildingCasterPass()
+	if got := w.ScriptCasts(); len(got) != 0 {
+		t.Fatalf("an attack spell was cast at a side its owner is at peace with: %+v", got)
+	}
+}
+
+// The first game's step queues the casts on the pass tick and lands them on the
+// next; a hit that takes the last health ends the records, a hit of no damage
+// on a building a script brought to zero does not (AI-1579, UNIT-616). A cast
+// made before that hit still lands announced, over the World's form and a SAVE
+// too, and a trap's equal cast never does.
+func TestBuildingCasterFirstGameStepAndRelease(t *testing.T) {
+	w := casterWorldOf(t, false, nil)
+	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
+	for i := 0; i < 2*scriptCycle; i++ {
+		phase, hp := w.tick%scriptCycle, w.entities[0].HP
+		Step(w, nil)
+		want := 0
+		if phase == scriptPassPhase {
+			want = 1
+		}
+		if got := len(w.ScriptCasts()); got != want || want == 1 && w.entities[0].HP != hp {
+			t.Fatalf("after the step of phase %d: %d casts queued, want %d; health %d, was %d", phase, got, want, w.entities[0].HP, hp)
+		}
+	}
+	for w.tick%scriptCycle != scriptPassPhase {
+		Step(w, nil)
+	}
+	Step(w, nil)
+	s := Structure{Col: 5, Row: 5, MaxHealth: 100}
+	w.removeBuildingCastersOn(&s, 0)
+	if len(w.buildingCasters) != 1 {
+		t.Fatal("a hit of no damage released the casters of a building at zero health")
+	}
+	w.removeBuildingCastersOn(&s, 1)
+	if len(w.buildingCasters) != 0 {
+		t.Fatal("a hit that takes the last health left the casters")
+	}
+	trap := w.casts[0]
+	trap.Announced = false
+	raw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var formed, saved World
+	if err := errors.Join(formed.UnmarshalBinary(raw), saved.UnmarshalBinary(raw)); err != nil {
+		t.Fatal(err)
+	}
+	saved.casts = nil
+	if err := saved.RestoreActions(actionCopy(t, w.Actions()), nil); err != nil {
+		t.Fatal(err)
+	}
+	hash := w.Hash()
+	w.casts = append(w.casts, trap)
+	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
+	if got := StepReported(w, nil).ScriptCasts; len(got) != 2 || !got[0].Building || got[1].Building {
+		t.Fatalf("the building's cast and the trap's landed as %+v", got)
+	}
+	for name, x := range map[string]*World{"form": &formed, "saved": &saved} {
+		if x.Hash() != hash {
+			t.Fatalf("%s: the hash moved", name)
+		}
+		if got := StepReported(x, nil).ScriptCasts; len(got) != 1 || !got[0].Building {
+			t.Fatalf("%s: the cast of a destroyed building landed as %+v", name, got)
+		}
+	}
+	formed.casts = []scriptCast{trap}
+	saved.casts = []scriptCast{trap}
+	saved.casts[0].Announced = true
+	if formed.Hash() == saved.Hash() {
+		t.Fatal("the hash does not see an announced cast")
 	}
 }
 
@@ -174,13 +276,14 @@ func TestBuildingCasterStepQueuesOnTheTurnPhaseOnly(t *testing.T) {
 func TestBuildingCasterSkipsTheExcludedEffect(t *testing.T) {
 	w := casterWorld(t, false)
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	w.attached = []ActiveEffect{{Target: 1, Spell: buildingCasterExcludedEffect + 1}}
+	w.spells = append(w.spells, secondRow(SpellRule{ID: 12}), secondRow(SpellRule{ID: 13}))
+	w.attached = []ActiveEffect{{Target: 1, Spell: 13}}
 	w.buildingCasterPass()
 	if casts := w.ScriptCasts(); len(casts) != 1 || casts[0].Target != 1 {
 		t.Fatalf("another effect changed the pick: %+v", casts)
 	}
 	w.casts = nil
-	w.attached = []ActiveEffect{{Target: 1, Spell: buildingCasterExcludedEffect}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: 12}}
 	w.buildingCasterPass()
 	if casts := w.ScriptCasts(); len(casts) != 0 {
 		t.Fatalf("the excluded effect was picked: %+v", casts)

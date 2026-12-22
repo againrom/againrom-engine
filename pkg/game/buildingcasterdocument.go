@@ -62,13 +62,18 @@ func virtualCasterRecords(w *sim.World, doc *sav.DocumentData) ([]sav.DocumentRe
 const virtualCasterKeyBase = 0x5f000000
 
 // applyOriginalBuildingCasters replaces the world's caster list with the
-// file's. A list with no records rebuilds from the map for the buildings still
+// file's. A game that saves no list has none after a LOAD (UNIT-615). In the
+// second game a list with no records rebuilds from the map for the buildings still
 // standing: an original file where the list is empty, and every save this
 // engine wrote before it carried the list (DIV-4718). A file's caster whose
 // reference names no Player takes the owner of the map's caster on its cell
 // word.
 func applyOriginalBuildingCasters(ms *Mission, casters []sav.VirtualCaster) {
-	if ms == nil || ms.Map == nil || ms.World == nil || !ms.World.BuildsCasters() {
+	if ms == nil || ms.Map == nil || ms.World == nil {
+		return
+	}
+	if !ms.World.SavesBuildingCasters() {
+		ms.World.DeclareBuildingCasters(nil)
 		return
 	}
 	fromMap := mapload.BuildingCasters(ms.Map, ms.World)
@@ -95,7 +100,7 @@ func applyOriginalBuildingCasters(ms *Mission, casters []sav.VirtualCaster) {
 // carried. A document that does not say it carried one keeps the list the map
 // rebuild gave: every save written before the list was carried.
 func restoreCurrentBuildingCasters(w *sim.World, a *currentActionData) {
-	if a != nil && a.BuildingCastersWritten && w.BuildsCasters() {
+	if a != nil && a.BuildingCastersWritten && w.SavesBuildingCasters() {
 		w.DeclareBuildingCasters(a.BuildingCasters)
 	}
 }

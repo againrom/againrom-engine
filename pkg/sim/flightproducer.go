@@ -256,9 +256,15 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 	case formFan:
 		segments = p.segments(0, 0)
 	default:
-		return
+		if !ev.Building || ev.Silent {
+			return
+		}
+		segments = p.segments(ev.ToX-ev.FromX, ev.ToY-ev.FromY)
 	}
 	rec := CastRecord{Picture: picture, Phases: p.Phases, X: ev.FromX*256 + 128, Y: ev.FromY*256 + 128, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128, Client: true, Segments: segments}
+	if target, ok := w.Entity(ev.Target); ok && ev.Building && p.Homes && ProjectileTargetKey(target) != 0 {
+		rec.Target, rec.HasTarget = ev.Target, true
+	}
 	rec.PreMove = w.flightPreMove(obs, w.savedProjectiles.FreeIndex, picture)
 	if id, ok := w.ReleaseCast(rec); ok {
 		ev.Records = append(ev.Records, id)

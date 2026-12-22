@@ -201,7 +201,9 @@ func (mw *mapWorld) observeScriptCasts(events []sim.ScriptCastEvent) {
 		if ev.Produced {
 			mw.keepScriptCastLook(ev, identity)
 		}
-		mw.playSpellSound(castSpellSoundSlot(mw.spells(), ev.Spell), 0, from, "scripted-cast")
+		if !ev.Silent {
+			mw.playSpellSound(castSpellSoundSlot(mw.spells(), ev.Spell), 0, from, "scripted-cast")
+		}
 		mw.scheduleBlastSound(ev.Spell, 0, from, to, false)
 	}
 }

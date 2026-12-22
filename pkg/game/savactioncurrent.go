@@ -394,7 +394,10 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	if err := captureCurrentTerminalValues(w, &a); err != nil {
 		return err
 	}
-	a.BuildingCastersWritten, a.BuildingCasters = w.BuildsCasters(), w.BuildingCasters()
+	a.BuildingCastersWritten = w.SavesBuildingCasters()
+	if a.BuildingCastersWritten {
+		a.BuildingCasters = w.BuildingCasters()
+	}
 	var objectErr error
 	a.Inventory, a.Ownership, objectErr = captureCurrentObjects(state, w)
 	if objectErr != nil {

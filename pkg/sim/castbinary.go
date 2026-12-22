@@ -40,6 +40,9 @@ func (w *World) encodeCasting(b []byte, off int) int {
 		if c.AtUnit {
 			b[off+castTargetOffset] = 1
 		}
+		if c.Announced {
+			b[off+castTargetOffset] |= 2
+		}
 		off += castRecordLen
 	}
 	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(w.bookCasts)+len(w.effects)+len(w.attached)))
@@ -129,10 +132,10 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 		// Instant 21's default is applied by that producer, not by this format.
 		switch data[o+11] {
 		case 0:
-		case 1:
-			c.AtUnit = true
+		case 1, 3:
+			c.AtUnit, c.Announced = true, data[o+11] == 3
 		default:
-			return nil, nil, nil, nil, 0, fmt.Errorf("sim: pending cast %d target flag is %d, want 0 or 1", i, data[o+11])
+			return nil, nil, nil, nil, 0, fmt.Errorf("sim: pending cast %d target flag is %d, want 0 or 1, or 3 announced", i, data[o+11])
 		}
 		casts[i] = c
 	}

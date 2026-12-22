@@ -2115,8 +2115,6 @@ type World struct {
 	autoCastSetting [scriptprofile.MaxPlayers]AutoCastSetting
 	cellTails       []cellTail
 	buildingCasters []BuildingCaster
-	// authoredBuildingCasters is the map's list until the script names the game.
-	authoredBuildingCasters []BuildingCaster
 	// outposts are the map's type-10 Outposts (DeclareOutposts).
 	outposts      []Outpost
 	scorchedCells []uint16

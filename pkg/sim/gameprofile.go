@@ -66,8 +66,8 @@ type gameProfile struct {
 
 	// tickClock: session clock or native uint64 tick (tickClocks).
 	tickClock tickClockRule
-	// buildingCasters: the map's type-9 mode-4 records build casters.
-	buildingCasters buildingCasterRule
+	// buildingCasters: the pass of the map's casting buildings.
+	buildingCasters *buildingCasterRule
 	// outposts: the map's type-10 pass builds Outposts (DeclareOutposts).
 	outposts bool
 	// scriptOps: the game's one script op table, the shared bodies with the
@@ -445,7 +445,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scrollPointer:              true,
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
-				buildingCasters:            buildingCastersDropped,
+				buildingCasters:            firstGameBuildingCasters,
 				outposts:                   false,
 				scriptOps:                  firstGameOps,
 				dialect:                    ScriptROM1,
@@ -570,7 +570,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scrollPointer:              true,
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,
-				buildingCasters:            buildingCastersBuilt,
+				buildingCasters:            secondGameBuildingCasters,
 				outposts:                   true,
 				scriptOps:                  secondGameOps,
 				dialect:                    ScriptROM2,

@@ -28,8 +28,8 @@ func newTowerWatch(on bool, out io.Writer, ms *game.Mission) *towerWatch {
 	m, w := ms.Map, ms.World
 	t := &towerWatch{out: out, casters: map[[2]int32]bool{}, bySpell: map[uint16]int{}, byUnit: map[sim.EntityID]int{}}
 	list := w.BuildingCasters()
-	fmt.Fprintf(out, "map caster records %d  map type-9 records %d  map objects %d  world structures %d  game builds casters %v\n",
-		len(m.BuildingCasters()), len(m.Enchantments), len(m.Objects), len(w.Structures()), w.BuildsCasters())
+	fmt.Fprintf(out, "map caster records %d  map type-9 records %d  map objects %d  world structures %d  a save keeps casters %v\n",
+		len(m.BuildingCasters()), len(m.Enchantments), len(m.Objects), len(w.Structures()), w.SavesBuildingCasters())
 	fmt.Fprintf(out, "building casters %d\n", len(list))
 	for i, c := range list {
 		t.casters[[2]int32{int32(c.X), int32(c.Y)}] = true

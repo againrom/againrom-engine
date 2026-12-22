@@ -249,7 +249,6 @@ func (w *World) initializeROM2Script() {
 	if w.script != nil {
 		w.dropUnkeptStructureOwners(w.structures)
 	}
-	w.settleBuildingCasters()
 	if !w.game.holdsScriptState {
 		return
 	}
