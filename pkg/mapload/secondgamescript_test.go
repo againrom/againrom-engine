@@ -7,17 +7,24 @@ import (
 	"testing"
 )
 
-func TestSecondGameCompilerSpecialActionDoesNotAssignSpawnMeaning(t *testing.T) {
+func TestSpecialActionAssignsPackedCoordinates(t *testing.T) {
 	src := alm.Script{Actions: []alm.ScriptNode{node("pair", 65538, 1, par(5, 267), par(6, 297))}}
-	_, rep, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rep.DropCells) != 0 {
-		t.Fatalf("ROM2 special action acquired unproved spawn meaning: %+v", rep.DropCells)
-	}
-	if len(rep.PackedCoordinates) != 1 || rep.PackedCoordinates[0] != 0x290b {
-		t.Fatalf("packed collection = %x", rep.PackedCoordinates)
+	for _, tc := range []struct {
+		name     string
+		compiler mapload.ScriptCompiler
+	}{
+		{"first game", mapload.FirstGameScript},
+		{"second game", mapload.SecondGameScript},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rep, err := tc.compiler.CompileFrom(src, mapload.ScriptRefs{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rep.PackedCoordinates) != 1 || rep.PackedCoordinates[0] != 0x290b {
+				t.Fatalf("packed collection = %x", rep.PackedCoordinates)
+			}
+		})
 	}
 }
 
@@ -56,14 +63,30 @@ func TestSecondGameCompilerPreservesBankAndObjectiveOperands(t *testing.T) {
 	}
 }
 
-func TestSecondGameCompilerOmitsUnresolvedReferencesAndDependentTriggers(t *testing.T) {
+func TestSecondGameCompilerOmitsUnresolvedReferencesAndKeepsTheirTriggers(t *testing.T) {
 	src := alm.Script{Conditions: []alm.ScriptNode{node("constant", 65538, 2, par(1, 0)), node("missing", 26, 7, par(4, 6), par(1, 12)), node("dynamic", 27, 8, par(4, 8001), par(5, 3), par(6, 4))}, Actions: []alm.ScriptNode{node("missing", 12, 6, par(4, 7), par(8, 6))}, Triggers: []alm.ScriptTrigger{trg("missing condition", [3]uint32{7}, [3]uint32{2}, [3]uint32{0}, [4]uint32{6}, 1)}}
-	s, rep, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{8001: 1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(s.Checks()) != 2 || len(s.Instants()) != 0 || len(s.Triggers()) != 0 || len(rep.Unresolved) != 2 || len(rep.Late) != 1 || len(rep.OmittedActions) != 1 || len(rep.OmittedChecks) != 1 || len(rep.OmittedTriggers) != 1 {
-		t.Fatalf("program arrays%d/%d/%d report%+v", len(s.Checks()), len(s.Instants()), len(s.Triggers()), rep)
+	for _, tc := range []struct {
+		name     string
+		compiler mapload.ScriptCompiler
+		late     int
+	}{
+		{"first game", mapload.FirstGameScript, 0},
+		{"second game", mapload.SecondGameScript, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			refs := mapload.ScriptRefs{Units: map[uint16]sim.EntityID{8001: 1}, Records: true}
+			s, rep, err := tc.compiler.CompileFrom(src, refs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(s.Checks()) != 2 || len(s.Instants()) != 0 || len(s.Triggers()) != 1 || len(rep.Unresolved) != 2 || len(rep.Late) != tc.late || len(rep.OmittedActions) != 1 || len(rep.OmittedChecks) != 1 || len(rep.OmittedTriggers) != 0 {
+				t.Fatalf("program arrays%d/%d/%d report%+v", len(s.Checks()), len(s.Instants()), len(s.Triggers()), rep)
+			}
+			tr := s.Triggers()[0]
+			if tr.Pairs[0].Left != 0 || tr.Pairs[0].Right != 0 {
+				t.Fatalf("the trigger pair reads %+v, want register 0", tr.Pairs[0])
+			}
+		})
 	}
 }
 
@@ -116,14 +139,14 @@ func TestSecondGameCompilerKeepsLateReferencesAndTheirTriggers(t *testing.T) {
 
 func TestSecondGameCompilerPartyBridgeUsesOnlyExplicitBindings(t *testing.T) {
 	src := alm.Script{Conditions: []alm.ScriptNode{node("hero", 26, 1, par(4, 10001), par(1, 12)), node("missing", 26, 2, par(4, 10003), par(1, 12))}}
-	s, rep, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{Hero: 1, HasHero: true})
+	s, rep, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{Hero: 1, HasHero: true, Records: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if checks := s.Checks(); len(checks) != 1 || checks[0].Unit != 1 || len(rep.OmittedChecks) != 1 {
 		t.Fatalf("party bridge=%+v report%+v", checks, rep)
 	}
-	s, _, err = mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{Hero: 1, HasHero: true, Units: map[uint16]sim.EntityID{10001: 9}, Roles: map[uint32]sim.EntityID{10003: 2}})
+	s, _, err = mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{Hero: 1, HasHero: true, Records: true, Units: map[uint16]sim.EntityID{10001: 9}, Roles: map[uint32]sim.EntityID{10003: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,12 +155,9 @@ func TestSecondGameCompilerPartyBridgeUsesOnlyExplicitBindings(t *testing.T) {
 	}
 }
 
-func TestSecondGameInitializerCopiesRawFirstOperandBeforeReferenceBinding(t *testing.T) {
+func TestInitializerCopiesRawFirstOperandBeforeReferenceBinding(t *testing.T) {
 	src := alm.Script{Conditions: []alm.ScriptNode{node("raw", 65538, 1, par(4, 8001), par(1, 9))}, Actions: []alm.ScriptNode{node("raw pair", 65538, 2, par(4, 267), par(4, 297))}}
-	s, rep, err := mapload.SecondGameScript.CompileFrom(src, mapload.ScriptRefs{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{Records: true})
 	if got := s.Checks()[0]; got.Args[0] != 8001 || got.HasUnit {
 		t.Fatalf("initializer=%+v", got)
 	}

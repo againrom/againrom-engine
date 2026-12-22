@@ -40,6 +40,10 @@ const (
 	// pass increments (SAV-650, R2-ENGINE-1451).
 	FirstTickRegister  = 93
 	SecondTickRegister = 999
+	// FirstCounterRegister and SecondCounterRegister are the register action 1
+	// adds 1 to.
+	FirstCounterRegister  = 90
+	SecondCounterRegister = 902
 	// FirstPlayers and SecondPlayers are each game's relation matrix width:
 	// the first game's session constructor zeroes 50 by 50 (AI-DIPLO-004),
 	// the second's 70 by 70 (R2-ENGINE-1794, R2-ENGINE-2073). MaxPlayers is
@@ -77,11 +81,12 @@ const (
 
 // Profile is one game's script limits.
 type Profile struct {
-	Ops            Ops    // the operation vocabulary of the game's nodes
-	Pairs, Actions int    // condition pairs and action ids per trigger
-	MaxCompare     uint32 // the highest comparison code
-	Registers      int    // check-result registers, 0 for one result per check
-	TickRegister   int    // register incremented on each script pass
+	Ops             Ops    // the operation vocabulary of the game's nodes
+	Pairs, Actions  int    // condition pairs and action ids per trigger
+	MaxCompare      uint32 // the highest comparison code
+	Registers       int    // check-result registers, 0 for one result per check
+	TickRegister    int    // register incremented on each script pass
+	CounterRegister int    // register action 1 adds 1 to
 	// Players is the relation matrix width: Player numbers 0 through
 	// Players-1 index it, and every per-Player value is bounded by it.
 	Players uint32
@@ -103,11 +108,7 @@ type Profile struct {
 	// body in the compiler's tables in pkg/mapload, so a rule is read only
 	// through its index there.
 	Empty          EmptyRule
-	Drops          DropRule
 	OmittedActions OmittedRule
-	Consts         ConstRule
-	Omit           OmitRule
-	TriggerOmit    TriggerRule
 	Units          UnitRule
 	Late           LateRule
 	Records        RecordRule
@@ -121,14 +122,9 @@ type Profile struct {
 	AliveHeldBody bool
 	// UntypedAsInt: a parameter whose type is unset reads as an integer.
 	UntypedAsInt bool
-	// UnmarkingCheck is the check operation whose Group and unit references
-	// the trigger binder's second record pass leaves unmarked; 0 for none.
-	UnmarkingCheck int32
 	// Once: where the trigger compiler stores a trigger's fire-once flag
 	// (R2-ENGINE-4292).
 	Once OnceRule
-	// OffRoster: how pairs outside the map roster start (R2-ENGINE-4442).
-	OffRoster OffRosterRule
 }
 
 // RecordRule selects the population used to resolve mission references.
@@ -149,16 +145,6 @@ const (
 	EmptyNil
 )
 
-// DropRule is how a drop node is kept.
-type DropRule uint8
-
-const (
-	// DropCells binds a drop node's parameters and names a cell.
-	DropCells DropRule = iota
-	// DropPacked names one packed coordinate and binds no references.
-	DropPacked
-)
-
 // OmittedRule is where an omitted action is recorded.
 type OmittedRule uint8
 
@@ -167,38 +153,6 @@ const (
 	OmittedUnbuilt OmittedRule = iota
 	// OmittedBuildTime records an omitted action as a build-time node.
 	OmittedBuildTime
-)
-
-// ConstRule is how a constant node binds.
-type ConstRule uint8
-
-const (
-	// ConstBound binds a constant node like any other, and omits it when its
-	// references fail.
-	ConstBound ConstRule = iota
-	// ConstValue carries the node's value in its first operand and is never
-	// omitted for its references.
-	ConstValue
-)
-
-// OmitRule is which failed reference omits a node.
-type OmitRule uint8
-
-const (
-	// OmitByRole checks roles and map records against their supplied populations.
-	OmitByRole OmitRule = iota
-	// OmitByAnyFailure omits a node when any of its references fails.
-	OmitByAnyFailure
-)
-
-// TriggerRule is whether a trigger is omitted when one of its checks is.
-type TriggerRule uint8
-
-const (
-	// TriggersKept keeps every trigger.
-	TriggersKept TriggerRule = iota
-	// TriggersOmitOnCheck omits a trigger a pair of which names an omitted check.
-	TriggersOmitOnCheck
 )
 
 // UnitRule is how a unit value resolves.
@@ -233,19 +187,7 @@ const (
 	OnceOnCompletePair
 )
 
-// OffRosterRule is how pairs outside the map roster start.
-type OffRosterRule uint8
-
-const (
-	// OffRosterZero leaves pairs outside the roster at zero.
-	OffRosterZero OffRosterRule = iota
-	// OffRosterHostileByKind starts them hostile both ways when exactly one
-	// participant kind byte is zero (R2-ENGINE-4442).
-	OffRosterHostileByKind
-)
-
-// First is the first game's profile: its binder marks no Group through a
-// group-count check, opcode 1 (AI-452). Second is the second game's: its
+// First is the first game's profile. Second is the second game's: its
 // session holds 1000 registers and 70 Players, and its other limits are the
 // first game's.
 // Extended is the extended machine's: a pair is one condition of a group,
@@ -253,15 +195,14 @@ const (
 // of their own.
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
-		Registers: FirstRegisters, TickRegister: FirstTickRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, UnmarkingCheck: 1, Records: RecordLookups}
+		Registers: FirstRegisters, TickRegister: FirstTickRegister, CounterRegister: FirstCounterRegister, Players: FirstPlayers, Latches: Latches,
+		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, Records: RecordLookups}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
-		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
+		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,
-		OmittedActions: OmittedBuildTime, Drops: DropPacked, Consts: ConstValue, Omit: OmitByAnyFailure,
-		TriggerOmit: TriggersOmitOnCheck, Units: UnitByRole, Late: LateReferences,
+		OmittedActions: OmittedBuildTime, Units: UnitByRole, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
-		Once: OnceOnCompletePair, OffRoster: OffRosterHostileByKind}
+		Once: OnceOnCompletePair}
 	Extended = First.onExtendedMachine()
 )
 

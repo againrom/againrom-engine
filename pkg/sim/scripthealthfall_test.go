@@ -2,20 +2,29 @@ package sim
 
 import "testing"
 
-// A script health write of 0 stores the word; the second game's unit falls
-// and halves its defence at its next actor pass, the first game's at once.
-func TestScriptHealthWriteFallsAtTheNextActorPassInTheSecondGame(t *testing.T) {
+// A script health write of 0 stores the word; in either game the unit falls
+// and halves its defence at its next actor pass (HERO-DEATH-026,
+// R2-ENGINE-2916).
+func TestScriptHealthWriteFallsAtTheNextActorPass(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		unit := asFighter(asHero, SelfSlot, 30, 40)
 		unit.Defence = 40
 		w := asWorld(t, second, unit)
 		w.setUnitProperty(0, propertyHealth, 0)
-		fell := w.entities[0].Decay != DecayNone
-		if fell == second {
-			t.Errorf("second=%v: fell in the action call = %v", second, fell)
+		if w.entities[0].Decay != DecayNone {
+			t.Errorf("second=%v: fell in the action call", second)
 		}
-		if got, want := w.entities[0].Defence, map[bool]int32{false: 20, true: 40}[second]; got != want {
-			t.Errorf("second=%v: defence after the action call %d, want %d", second, got, want)
+		if got := w.entities[0].Defence; got != 40 {
+			t.Errorf("second=%v: defence after the action call %d, want 40", second, got)
+		}
+		// A save made before that pass holds the unit and loads it alike.
+		form, err := w.MarshalBinary()
+		var back World
+		if err == nil {
+			err = back.UnmarshalBinary(form)
+		}
+		if err != nil || back.Hash() != w.Hash() {
+			t.Fatalf("second=%v: a save before the fall: %v", second, err)
 		}
 		Step(w, nil)
 		if w.entities[0].Decay == DecayNone || w.entities[0].Defence != 20 {

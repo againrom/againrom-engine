@@ -102,8 +102,8 @@ func cmdScript(path string) error {
 
 	fmt.Println()
 	fmt.Println("-- the binder --")
-	for _, c := range rep.DropCells {
-		fmt.Printf("  drop location   (%d,%d)\n", c.X, c.Y)
+	for _, c := range rep.PackedCoordinates {
+		fmt.Printf("  drop location   (%d,%d)\n", byte(c), byte(c>>8))
 	}
 	for _, i := range rep.DroppedTriggers {
 		fmt.Printf("  trigger dropped at map position %d (its first pair names no left condition)\n", i)

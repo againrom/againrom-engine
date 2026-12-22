@@ -60,8 +60,8 @@ func isPlainParam(t uint32) bool {
 // takes a source action slot, compiled or omitted.
 func RuntimeAction(n alm.ScriptNode) bool { return n.Opcode < scriptBuildFloor }
 
-// Compile-time forms do not reach runtime dispatch. ROM1 consumes drop cells;
-// ROM2 preserves packed coordinates without assigning an unknown consumer.
+// Compile-time forms do not reach runtime dispatch: a drop action is consumed
+// and a constant condition reads its value straight from the node.
 const (
 	scriptConstOpcode  uint32 = 0x10002 // a CONDITION node: the mission variable's preset
 	scriptDropOpcode   uint32 = 0x10002 // an ACTION node: the drop location
@@ -87,10 +87,13 @@ const scriptMessageOpcode int32 = 2
 // identified hero-band subjects; none is a raw party subscript. Presence
 // flags and map membership distinguish entity zero from absence.
 //
-// Roster says the hero band was resolved against the roster the binder sees at
-// mission load. Under it a ROM1 node naming a hero-band value the roster
-// leaves unresolved is not built (TRIG-HEROFAIL-078). Records separately
-// enables the map and SAV lookups. Endpoint-only compiles leave it clear.
+// Records says the compile is a complete binding: any failed reference omits
+// its node (TRIG-251, R2-ENGINE-044). A nil Groups or Players looks no such
+// value up. Endpoint-only compiles leave Records clear. Roster says the hero
+// band was resolved against the roster the binder sees at mission load: the
+// endpoint-only compile of a LOAD has Records clear and keeps the saved
+// program's shape, so a node naming a hero-band value the roster leaves
+// unresolved is not built (TRIG-HEROFAIL-078).
 //
 // Structures maps a type-4 record's own +0x12 word (`alm.Object.Field12`,
 // `ALM-TRIG-046`) to the structure it became, on Units' own terms (1033 B3):
@@ -203,9 +206,6 @@ func ScriptStructures(m *alm.Map) map[uint16]sim.StructureID {
 	return out
 }
 
-// ScriptCell is a cell a build-time action named.
-type ScriptCell struct{ X, Y int32 }
-
 // ScriptRaise is one announcement a trigger raises when it fires: the trigger's
 // LATCH — its position in the map's own trigger array, the same number the
 // compiled trigger carries and the same subscript the world's latch array is
@@ -271,10 +271,11 @@ type ScriptUnresolved struct {
 // ScriptReport is everything the compile did that the compiled program cannot
 // say for itself.
 //
-// DropCells is the drop table the builder consumed: where the player's party is
-// placed. It is carried rather than acted on, because putting a party on a map
-// is not this package's business — it is reported so the tier that does that
-// work has it without re-walking the script.
+// PackedCoordinates is the drop table the builder consumed: where the player's
+// party is placed, each the word low8(Value[0]) | low8(Value[1])<<8 the drop
+// action stores. It is carried rather than acted on, because putting a party on
+// a map is not this package's business — it is reported so the tier that does
+// that work has it without re-walking the script (TRIG-DROP-013, R2-ENGINE-2650).
 //
 // DroppedTriggers names, by MAP POSITION, the triggers the builder did not build
 // at all: a trigger whose first condition pair's left id is zero is dropped
@@ -294,7 +295,6 @@ type ScriptReport struct {
 	OmittedActions    []uint32
 	OmittedChecks     []uint32
 	OmittedTriggers   []int
-	DropCells         []ScriptCell
 	DroppedTriggers   []int
 	DiscardedActions  []uint32
 	Unresolved        []ScriptUnresolved
@@ -336,7 +336,7 @@ func InteractiveIndex(event int32) (int, bool) {
 
 // Empty reports whether the compile had nothing to say.
 func (r ScriptReport) Empty() bool {
-	return len(r.OmittedTriggers) == 0 && len(r.OmittedActions) == 0 && len(r.OmittedChecks) == 0 && len(r.PackedCoordinates) == 0 && len(r.DropCells) == 0 && len(r.DroppedTriggers) == 0 &&
+	return len(r.OmittedTriggers) == 0 && len(r.OmittedActions) == 0 && len(r.OmittedChecks) == 0 && len(r.PackedCoordinates) == 0 && len(r.DroppedTriggers) == 0 &&
 		len(r.DiscardedActions) == 0 && len(r.Unresolved) == 0 &&
 		len(r.Raises) == 0
 }
@@ -413,7 +413,6 @@ func (c ScriptCompiler) CompileFrom(src alm.Script, refs ScriptRefs) (*sim.Scrip
 func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	build func([]sim.ScriptCheck, []sim.ScriptInstant, []sim.ScriptTrigger) (*sim.Script, error)) (*sim.Script, ScriptReport, error) {
 	p := scriptprofile.For(ops, src.Extended)
-	refs.Records = refs.Records && BindsScriptRecords(p)
 	var rep ScriptReport
 	if emptyBodies[p.Empty](src) {
 		return nil, rep, nil
@@ -428,7 +427,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	for _, n := range src.Actions {
 		var args [10]int32
 		var refd bound
-		if n.Opcode != scriptDropOpcode || dropBodies[p.Drops].bind {
+		if n.Opcode != scriptDropOpcode {
 			args, refd = bindScriptParams(n, refs, &rep, false, p)
 		}
 		if RuntimeAction(n) {
@@ -437,7 +436,8 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			buildTime[n.ID] = true
 			switch n.Opcode {
 			case scriptDropOpcode:
-				dropBodies[p.Drops].record(&rep, n, args)
+				// The drop location, low byte of each stored value.
+				rep.PackedCoordinates = append(rep.PackedCoordinates, uint16(uint8(n.Value[0]))|uint16(uint8(n.Value[1]))<<8)
 			default:
 				// The object-construction form and anything else above the
 				// floor: consumed or discarded by the builder, never dispatched.
@@ -451,7 +451,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 		if refd.absentHero {
 			absentActions[n.ID] = true
 		}
-		if refd.unbuilt(p, refs) {
+		if refd.unbuilt(refs) {
 			if omittedAsBuildTime[p.OmittedActions] {
 				buildTime[n.ID] = true
 			}
@@ -486,22 +486,22 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 2: the conditions.
 	checks := make([]sim.ScriptCheck, 0, len(src.Conditions))
 	registerOf := make(map[uint32]int32, len(src.Conditions))
-	omittedChecks := make(map[uint32]bool)
 	absentChecks := make(map[uint32]bool)
+	original := refs.Records && !src.Extended
 	for _, n := range src.Conditions {
-		if refs.Records && n.Opcode > scriptConstOpcode {
+		if original && n.Opcode > scriptConstOpcode {
 			// TRIG-BINDORDER-101: keep the next register without consuming it.
 			registerOf[n.ID] = int32(len(checks))
 			continue
 		}
-		row := constBodies[scriptprofile.ConstBound]
+		var args [10]int32
+		var refd bound
 		if n.Opcode == scriptConstOpcode {
-			row = constBodies[p.Consts]
-			if refs.Records {
-				row = constBodies[scriptprofile.ConstValue]
-			}
+			// A constant condition reads its value and binds no reference.
+			args[0] = int32(n.Value[0])
+		} else {
+			args, refd = bindScriptParams(n, refs, &rep, true, p)
 		}
-		args, refd := row.bind(n, refs, &rep, p)
 		if p.AliveHeldBody && int32(n.Opcode) == sim.ScriptCheckAlive {
 			args[sim.ScriptAliveHeldBody] = 0
 			if refd.hasUnit && refs.ZeroHealthBodies[refd.unit] {
@@ -511,15 +511,14 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 		if err := againromNodeNamesUnit(n, true, refd); err != nil {
 			return nil, rep, err
 		}
-		if row.omittable && refd.unbuilt(p, refs) {
-			if refs.Records {
+		if refd.unbuilt(refs) {
+			if !src.Extended {
 				registerOf[n.ID] = 0
 			}
 			if refd.absentHero {
 				absentChecks[n.ID] = true
 			}
 			rep.OmittedChecks = append(rep.OmittedChecks, n.ID)
-			omittedChecks[n.ID] = true
 			continue
 		}
 		reg := int32(len(checks))
@@ -547,7 +546,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 3: the triggers.
 	triggers := make([]sim.ScriptTrigger, 0, len(src.Triggers))
 	for i, t := range src.Triggers {
-		if triggerOmitBodies[p.TriggerOmit](t, omittedChecks) || triggerOmitBodies[scriptprofile.TriggersOmitOnCheck](t, absentChecks) {
+		if triggerOnAbsentHero(t, absentChecks) {
 			rep.OmittedTriggers = append(rep.OmittedTriggers, i)
 			continue
 		}
@@ -731,18 +730,29 @@ func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 	return 0
 }
 
+// triggerOnAbsentHero reports a trigger with a pair naming a check on the
+// absent main hero: it is dropped whole and reported.
+func triggerOnAbsentHero(t alm.ScriptTrigger, absentChecks map[uint32]bool) bool {
+	for k := range t.Pairs() {
+		if left, right, _ := t.Pair(k); absentChecks[left] || absentChecks[right] {
+			return true
+		}
+	}
+	return false
+}
+
 // unbuilt is the one omission rule: a node the binder does not build takes no
-// subscript and no register, and a ROM1 slot or pair naming it resolves to 0
-// (TRIG-BIND-010). A partial compile can patch endpoints without deciding
-// which records were present at the original binding.
-func (b bound) unbuilt(p scriptprofile.Profile, refs ScriptRefs) bool {
-	return b.absentHero || omitBodies[p.Omit](b, refs)
+// subscript and no register, and a slot or pair naming it resolves to 0
+// (TRIG-BIND-010). Records is a complete binding, so any failed reference
+// omits the node; Roster stays for the endpoint-only compile of a LOAD, which
+// has Records clear and keeps the saved program's shape.
+func (b bound) unbuilt(refs ScriptRefs) bool {
+	return b.absentHero || refs.Records && b.failed || refs.Roster && b.roleFailed
 }
 
 // bound is the reference half of one node's parameter block.
 type bound struct {
 	failed            bool
-	recordFailed      bool
 	roleFailed        bool
 	absentHero        bool
 	unit, unit2       sim.EntityID
@@ -803,9 +813,6 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 	var b bound
 	miss := func(kind ScriptRefKind, v uint32) {
 		b.failed = true
-		if refs.Records && (kind != ScriptRefUnit || v < scriptHeroBandLow) {
-			b.recordFailed = true
-		}
 		rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
 			Condition: cond, Kind: kind, NodeID: n.ID, Opcode: n.Opcode, Value: v})
 	}
@@ -849,14 +856,14 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 			b.seenUnit++
 		case t == typeGroup:
-			if refs.Records && !p.ReservedGroup(v) && !refs.Groups[v] {
+			if refs.Groups != nil && !p.ReservedGroup(v) && !refs.Groups[v] {
 				miss(ScriptRefGroup, v)
 			}
 			if !b.groupSeen {
 				b.group, b.hasGroup, b.groupSeen = v, v != scriptprofile.PartyHeroesGroup || refs.PartyHeroes, true
 			}
 		case t == typePlayer:
-			if refs.Records && !refs.Players[v] {
+			if refs.Players != nil && !refs.Players[v] {
 				miss(ScriptRefPlayer, v)
 			}
 			switch b.seenPlayer {
@@ -872,14 +879,12 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 				b.item, b.hasItem = uint16(scriptItemCodeBase+v), true
 			}
 		case t == typeStructure:
-			if !b.hasStructure || refs.Records {
-				id, ok := refs.Structures[uint16(v)]
-				if !ok {
-					miss(ScriptRefStructure, v)
-				}
-				if !b.hasStructure {
-					b.structure, b.hasStructure = id, ok
-				}
+			id, ok := refs.Structures[uint16(v)]
+			if !ok {
+				miss(ScriptRefStructure, v)
+			}
+			if !b.hasStructure {
+				b.structure, b.hasStructure = id, ok
 			}
 		}
 	}

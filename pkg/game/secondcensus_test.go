@@ -63,7 +63,7 @@ func TestSecondOmissionsAttributeEachTriggerToItsGreatestCause(t *testing.T) {
 			{Left: []uint32{1, 0, 0}, Right: []uint32{1, 0, 0}, Acts: []uint32{10, 11, 0, 0}},
 		},
 	}
-	refs := mapload.ScriptRefs{Hero: 5, HasHero: true}
+	refs := mapload.ScriptRefs{Hero: 5, HasHero: true, Records: true}
 	_, rep, err := mapload.SecondGameScript.CompileFrom(src, refs)
 	if err != nil {
 		t.Fatal(err)

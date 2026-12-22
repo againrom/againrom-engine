@@ -307,8 +307,8 @@ func TestAScriptHoldingBothArmsCrossesTheFormAndStepsOnAlike(t *testing.T) {
 func TestImplementingTheseArmsArmedNoTrigger(t *testing.T) {
 	t.Parallel()
 
-	const notAnArm = scriptCheckSentinelOp // a check this build does not evaluate
-	const notAnInstant int32 = 11          // an instant it does not run: the item transfer
+	const notAnArm = scriptCheckSentinelOp              // a check this build does not evaluate
+	const notAnInstant int32 = ScriptInstantSetScenario // an instant it does not run: the scenario write
 	if scriptCheckSupported(notAnArm) || scriptInstantSupported(ScriptInstant{Op: notAnInstant}) {
 		t.Fatal("an arm this differential needs unimplemented is implemented")
 	}

@@ -27,8 +27,9 @@ func (w *World) headlessKillIndex(i int) bool {
 		return false
 	}
 	w.setUnitProperty(i, propertyHealth, decayBonesHP)
-	// A kill is the whole fall, not a stored word waiting for a tick.
-	w.fallScriptHealth(i)
+	// A kill is the whole fall, not a stored word waiting for an actor pass
+	// that an inactive group never runs.
+	w.clearFelled(i)
 	return true
 }
 
@@ -94,7 +95,8 @@ func (w *World) HeadlessHeal(id EntityID) error {
 
 // HeadlessDamage lowers one ordinary target's health by amount through the
 // mission script's own health write, setUnitProperty, to the current health
-// minus amount. A result that needs a killer comes from an ordinary attack.
+// minus amount; a wound that fells the target makes the whole fall, as
+// HeadlessKill does. A result that needs a killer comes from an ordinary attack.
 func (w *World) HeadlessDamage(id EntityID, amount int32) error {
 	i := indexOfEntity(w.entities, id)
 	if i < 0 {
@@ -105,5 +107,6 @@ func (w *World) HeadlessDamage(id EntityID, amount int32) error {
 		return fmt.Errorf("sim: HeadlessDamage of %d on entity %d at %d/%d is not an ordinary wound", amount, id, e.HP, e.MaxHP)
 	}
 	w.setUnitProperty(i, propertyHealth, e.HP-amount)
+	w.clearFelled(i)
 	return nil
 }

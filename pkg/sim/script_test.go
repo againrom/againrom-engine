@@ -535,20 +535,11 @@ func TestTheVIPArmCountsALossAndWritesNothing(t *testing.T) {
 // ---------------------------------------------------------------- loudness
 
 // scriptCheckSentinelOp is the ONE opcode this suite uses wherever a test needs
-// "a real arm of the vocabulary that this build does not evaluate". It was
-// written out at each site as a literal, and each site carried its own note
-// saying the literal moves the day that arm is implemented; 1029 implemented
-// checks 9 and 17 and had to move four of them at once. One constant is what
-// makes the next such story a one-line change.
-//
-// It is opcode 20 rather than 4, 16 or 21. All four are real arms of the
-// 22-entry condition table (TRIG-COND-003) that this build does not evaluate,
-// but 4, 16 and 21 are the whole of the shipped census's remaining count and a
-// research experiment on those three is queued. No shipped campaign map authors
-// opcode 20, so nothing measured against the corpus depends on it.
+// "a real arm of the vocabulary that this build does not evaluate". It is
+// opcode 23, a second-game arm the first game does not evaluate.
 //
 // TestTheSentinelIsStillUnimplemented is the guard that this stays true.
-const scriptCheckSentinelOp int32 = 20
+const scriptCheckSentinelOp int32 = 23
 
 // TestTheSentinelIsStillUnimplemented fails the day the sentinel opcode is
 // implemented, which is the day every test using it stops testing what it
@@ -637,21 +628,20 @@ func TestARegisterOwnedByNoCheckIsNotPoisoned(t *testing.T) {
 // TestAnUnimplementedInstantIsSkippedAndReported is AC-8's other half: an arm
 // this build does not run does NOT hold the rest of its trigger hostage.
 func TestAnUnimplementedInstantIsSkippedAndReported(t *testing.T) {
-	// Opcode 11 is the item TRANSFER arm: a real operation in the 34-arm table,
-	// unimplemented here and authored by no shipped map. It replaces opcode 2,
-	// which carried this role until 0169 implemented it.
-	const transferArm int32 = 11
+	// Opcode 35 is the scenario-variable write: a second-game arm this first
+	// game does not run.
+	const otherGameArm int32 = ScriptInstantSetScenario
 
 	s := mustScript(t,
 		[]ScriptCheck{constCheck(0, 1), constCheck(1, 1)},
 		[]ScriptInstant{
-			{Op: transferArm, Args: [scriptParams]int32{15}},
+			{Op: otherGameArm, Args: [scriptParams]int32{15}},
 			{Op: ScriptInstantWin},
 		},
 		[]ScriptTrigger{{Pairs: [3]ScriptPair{pair(0, 1, ScriptCmpEQ)},
 			Instants: acts(0, 1), Once: true}})
 
-	want := []ScriptGap{{Kind: ScriptGapInstant, Op: transferArm, Index: 0}}
+	want := []ScriptGap{{Kind: ScriptGapInstant, Op: otherGameArm, Index: 0}}
 	if got := sortedGaps(s.Unsupported()); !reflect.DeepEqual(got, want) {
 		t.Errorf("Unsupported() is %+v, want %+v", got, want)
 	}
@@ -1147,9 +1137,9 @@ func TestTheInstantRecordCarriesItsThreeReferences(t *testing.T) {
 func TestTheReportStopsNamingTheTwoHandOverArms(t *testing.T) {
 	t.Parallel()
 
-	const stillUnimplemented int32 = 11 // the item transfer arm
+	const stillUnimplemented int32 = ScriptInstantSetScenario // a second-game arm the first game does not run
 	if scriptInstantSupported(ScriptInstant{Op: stillUnimplemented}) {
-		t.Fatal("the transfer arm is implemented; this test needs one that is not")
+		t.Fatal("instant 35 runs in the first game; this test needs one that does not")
 	}
 	s := mustScript(t,
 		[]ScriptCheck{constCheck(0, 1)},
@@ -1162,6 +1152,6 @@ func TestTheReportStopsNamingTheTwoHandOverArms(t *testing.T) {
 	gaps := s.Unsupported()
 	if len(gaps) != 1 || gaps[0].Kind != ScriptGapInstant ||
 		gaps[0].Op != stillUnimplemented || gaps[0].Index != 1 {
-		t.Errorf("the report names %+v, want only the transfer arm at subscript 1", gaps)
+		t.Errorf("the report names %+v, want only instant 35 at subscript 1", gaps)
 	}
 }

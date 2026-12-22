@@ -107,15 +107,12 @@ func TestCheatKillGoldItemAndPickupUseOrdinaryState(t *testing.T) {
 }
 
 // TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass is DIV-2077's
-// timing witness: the first game's cheat kill stores health -50 with no fall,
-// and the next actor pass falls the actor; a world saved between the two
-// keeps that state and falls on its next step after LOAD.
+// timing witness: in either game the cheat kill stores health -50 with no
+// fall, and the next actor pass falls the actor; a world saved between the
+// two keeps that state and falls on its next step after LOAD.
 func TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass(t *testing.T) {
 	for _, cold := range []bool{false, true} {
 		w := cheatWorld(t)
-		if w.game.scriptHealthFallsLater {
-			t.Fatal("the fixture is not the first game")
-		}
 		if w.CheatKillPlayer(2) != 1 {
 			t.Fatal("kill-player did not kill its owner's actor")
 		}

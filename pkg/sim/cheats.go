@@ -83,7 +83,8 @@ func (w *World) CheatKillPlayer(owner uint32) int {
 	return killed
 }
 
-// The pending fall marker (DIV-2077) shares the always-hits byte with Undying.
+// The pending fall marker (DIV-2077) of a cheat kill, a script health write or
+// a zero-health raise shares the always-hits byte with Undying.
 const entityCheatKilledBit byte = 0x04
 
 // HealthOnly reports a stored health word awaiting the actor's first fall.

@@ -592,10 +592,10 @@ var firstChecks = []Op{
 			{Order: 22, Word: "editor.wizard.c.variable", Fields: map[string]string{"variable": "variable"}, ChooseCmp: true, Compared: "value"},
 			{Order: 23, Word: "editor.wizard.c.variables", Fields: map[string]string{"variable": "variable"}, ChooseCmp: true, PeerWord: "editor.wizard.p.variable2"},
 		}},
-	{Condition: true, ID: 20, Signature: sig(player("player"))}, // TRIG-CHECKCOUNT-132
+	playerStructuresRow(OpsFirst), // TRIG-CHECKCOUNT-132
 	{Condition: true, ID: 21, Name: "Structure field", Word: "editor.check.op21", Decoded: true, Offered: true, Signature: sig(structure), // TRIG-CHECK-053
 		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.c.structure", Cmp: 3, ChooseCmp: true, Compared: "value", Right: 1}}},
-	{Condition: true, ID: 22, Name: "Move object check", Word: "editor.check.op22", Decoded: true, Signature: sig(cell("cell"), cell("cell2"))}, // TRIG-CELLRESULT-133
+	cellMoveCheckRow(OpsFirst), // TRIG-CELLRESULT-133
 	{Condition: true, ID: constantOp, Name: "Constant / variable preset", Word: "editor.check.op65538", Decoded: true, Offered: true, Signature: sig(number("value")), // TRIG-COND-003
 		Presets: []WizardPreset{{Order: 9, Word: "editor.wizard.c.always", Right: 1, Fixed: []uint32{1}, Holds: true}}},
 	{Condition: true, ID: healthBelow, Name: "Health below (Againrom)", Word: "editor.check.op16641", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("health"))}, // DIV-4009
@@ -668,6 +668,54 @@ func setGlobalRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 17, Word: "editor.wizard.a.setglobal", Fields: map[string]string{"global": "global", "value": "value"}}}}
 }
 
+// playerStructuresRow is check 20: the count of a player's structures whose
+// field +0x42 is positive, a row of both games' tables (TRIG-CHECKCOUNT-132,
+// R2-ENGINE-1452).
+func playerStructuresRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: 20, Name: "Player's standing buildings", Word: "editor.check.op20",
+		Decoded: true, Offered: true, Signature: sig(player("player")),
+		Presets: []WizardPreset{{Order: 29, ChooseCmp: true, Compared: "value", Right: 1}}}
+}
+
+// cellMoveCheckRow is check 22: it moves the ground unit of a cell to another
+// cell, a row of both games' tables (TRIG-CELLRESULT-133, R2-ENGINE-1450).
+func cellMoveCheckRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: 22, Name: "Move unit from cell", Word: "editor.check.op22",
+		Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2")),
+		Presets: []WizardPreset{{Order: 30, ChooseCmp: true, Compared: "value", Right: 1}}}
+}
+
+// counterActionRow is action 1: it adds 1 to the game's counter register, a
+// row of both games' tables (TRIG-ACTIONWRITE-135, R2-ENGINE-1450).
+func counterActionRow(ops Ops) Op {
+	return Op{Ops: ops, ID: 1, Name: "Add 1 to the script counter", Word: "editor.action.op1",
+		Decoded: true, Offered: true, Signature: sig(), Presets: []WizardPreset{{Order: 40}}}
+}
+
+// moveItemActionRow is action 11: it moves an item between two units' bags,
+// a row of both games' tables (TRIG-XFERITEM-039, R2-ENGINE-1699).
+func moveItemActionRow(ops Ops) Op {
+	return Op{Ops: ops, ID: 11, Name: "Move item between units", Word: "editor.action.op11",
+		Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"), item),
+		Presets: []WizardPreset{{Order: 41}}}
+}
+
+// relocateUnitActionRow is action 27: it moves a unit to a cell, a row of both
+// games' tables (AI-SCRIPTGUARD-625, R2-ENGINE-1700).
+func relocateUnitActionRow(ops Ops) Op {
+	return Op{Ops: ops, ID: 27, Name: "Move unit to cell", Word: "editor.action.op27",
+		Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell")),
+		Presets: []WizardPreset{{Order: 7, Word: "editor.wizard.a.move"}}}
+}
+
+// outpostCountdownActionRow is action 31: it sets a group's Outpost respawn
+// timer, a row of both games' tables (TRIG-ACTIONWRITE-135, MISSION-112,
+// R2-ENGINE-1701).
+func outpostCountdownActionRow(ops Ops) Op {
+	return Op{Ops: ops, ID: 31, Name: "Set group's Outpost respawn timer", Word: "editor.action.op31",
+		Decoded: true, Offered: true, Signature: sig(group, number("countdown")), Presets: []WizardPreset{{Order: 42}}}
+}
+
 // ObjectiveOp is the action that sets a sub-objective's state.
 const ObjectiveOp = 36
 
@@ -685,7 +733,7 @@ func addGlobalRow(ops Ops) Op {
 }
 
 var firstActions = []Op{
-	{ID: 1, Signature: sig()}, // TRIG-ACTIONWRITE-135
+	counterActionRow(OpsFirst), // TRIG-ACTIONWRITE-135
 	{ID: 2, Name: "Send message", Word: "editor.action.op2", Decoded: true, Offered: true, Signature: sig(number("message")), // TRIG-MSG-023
 		Presets: []WizardPreset{
 			{Order: 4, Word: "editor.wizard.a.dialog", DialogSource: "message", Fields: map[string]string{"message": "message"}},
@@ -712,7 +760,7 @@ var firstActions = []Op{
 	{ID: 9, Name: "No-op arm", Word: "editor.action.op9", Decoded: true, Signature: sig()}, // TRIG-ACT-004, a dead arm
 	{ID: 10, Name: "Set relation", Word: "editor.action.op10", Decoded: true, Offered: true, Signature: sig(number("player"), number("player2"), number("value")), // TRIG-DIPLO-019
 		Presets: []WizardPreset{{Order: 14, Hint: "editor.wizard.a.relation.hint", Fields: map[string]string{"player": "player", "player2": "player2", "value": "relation"}}}},
-	{ID: 11, Word: "editor.action.op11", Decoded: true, Signature: sig(unit("unit"), unit("unit2"), item)}, // TRIG-XFERITEM-039
+	moveItemActionRow(OpsFirst), // TRIG-XFERITEM-039
 	{ID: 12, Name: "Create item", Word: "editor.action.op12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item), // TRIG-ADDITEM-027
 		Presets: []WizardPreset{{Order: 20, Word: "editor.wizard.a.giveitem"}}},
 	{ID: 13, Name: "Take item", Word: "editor.action.op13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item), // TRIG-TAKEITEM-038
@@ -740,14 +788,14 @@ var firstActions = []Op{
 		Presets: []WizardPreset{{Order: 26, Word: "editor.wizard.a.trap", Fields: map[string]string{"spell": "spell", "power": "power"}}}},
 	{ID: 26, Name: "Set structure field", Word: "editor.action.op26", Decoded: true, Offered: true, Signature: sig(structure, number("value")), // TRIG-CHECK-053
 		Presets: []WizardPreset{}},
-	{ID: 27, Name: "Move unit", Word: "editor.action.op27", Decoded: true, Signature: sig(unit("unit"), cell("cell")), // AI-SCRIPTGUARD-625
-		Presets: []WizardPreset{{Order: 7, Word: "editor.wizard.a.move"}}},
+	relocateUnitActionRow(OpsFirst), // AI-SCRIPTGUARD-625
 	{ID: 28, Name: "Give entire inventory", Word: "editor.action.op28", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2")), // TRIG-GIVEALL-025
 		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.a.giveall", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"unit2": "receiver"}}}},
 	{ID: 29, Name: "Set cell effect duration", Word: "editor.action.op29", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("spell"), number("time")), // TRIG-EFFECTTIME-034
 		Presets: []WizardPreset{{Order: 27, Word: "editor.wizard.a.celltime", Fields: map[string]string{"spell": "spell", "time": "time"}}}},
 	{ID: 30, Name: "Set unit effect duration", Word: "editor.action.op30", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("spell"), number("time")), // TRIG-EFFECTTIME-034
 		Presets: []WizardPreset{{Order: 28, Word: "editor.wizard.a.unittime", Fields: map[string]string{"spell": "spell", "time": "time"}}}},
+	outpostCountdownActionRow(OpsFirst), // MISSION-112
 	{ID: 32, Name: "Take group off map", Word: "editor.action.op32", Decoded: true, Offered: true, Signature: sig(group), // TRIG-MAPGROUP-043
 		Presets: []WizardPreset{{Order: 10, Word: "editor.wizard.a.groupoff"}}},
 	{ID: 33, Name: "Return group to map", Word: "editor.action.op33", Decoded: true, Offered: true, Signature: sig(group), // TRIG-MAPGROUP-043
@@ -816,9 +864,9 @@ var secondChecks = []Op{
 		Presets: firstReadings(18)}, // R2-ENGINE-627
 	{Ops: OpsSecond, Condition: true, ID: 19, Name: "Variable", Word: "editor.second.check.19", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable")),
 		Presets: firstReadings(19)}, // R2-ENGINE-1315
-	{Ops: OpsSecond, Condition: true, ID: 20, Name: "Count of a player's buildings with parameter 3 above 0", Word: "editor.second.check.20", Decoded: true, Offered: true, Signature: sig(player("player"))},
+	playerStructuresRow(OpsSecond), // R2-ENGINE-1452
 	{Ops: OpsSecond, Condition: true, ID: 21, Name: "Parameter 3 of the building with a type-4 id", Word: "editor.second.check.21", Decoded: true, Offered: true, Signature: []Slot{{slotStructure, ""}}}, // R2-ENGINE-1725
-	{Ops: OpsSecond, Condition: true, ID: 22, Name: "Terrain cell exists", Word: "editor.second.check.22", Decoded: true, Offered: true, Signature: sig(cell("cell"), number(""), number(""))},
+	cellMoveCheckRow(OpsSecond), // R2-ENGINE-1450
 	{Ops: OpsSecond, Condition: true, ID: 23, Name: "Campaign variable", Word: "editor.second.check.23", Decoded: true, Offered: true, Signature: sig(number("scenariovar"))},
 	{Ops: OpsSecond, Condition: true, ID: 24, Name: "Sub-objective state", Word: "editor.second.check.24", Decoded: true, Offered: true, Signature: sig(number("objective"))},
 	{Ops: OpsSecond, Condition: true, ID: 25, Name: "Cell effect layer present", Word: "editor.second.check.25", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("layer"))}, // R2-ENGINE-1315
@@ -852,7 +900,7 @@ func secondWord(condition bool, id uint32) string {
 }
 
 var secondActions = []Op{
-	{Ops: OpsSecond, ID: 1, Name: "Add 1 to a session counter and to register 902", Word: "editor.second.action.1", Decoded: true, Offered: true, Signature: sig()},
+	counterActionRow(OpsSecond), // R2-ENGINE-1450
 	{Ops: OpsSecond, ID: 2, Name: "Show event text", Word: "editor.second.action.2", Decoded: true, Offered: true, Signature: sig(number("eventtext"))},
 	{Ops: OpsSecond, ID: 3, Name: "Set variable", Word: "editor.second.action.3", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"), number("value")),
 		Presets: []WizardPreset{{Order: 16, Word: "editor.wizard.a.setvar", Fields: map[string]string{"variable": "variable", "value": "value"}}}},
@@ -870,7 +918,7 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 9, Name: "No effect", Word: "editor.second.action.9", Decoded: true},
 	{Ops: OpsSecond, ID: 10, Name: "Change relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number("player"), number("player2"), number("value")), // R2-ENGINE-979
 		Presets: []WizardPreset{{Order: 14, Hint: "editor.wizard.a.relation.hint", Fields: map[string]string{"player": "player", "player2": "player2", "value": "relation"}}}},
-	{Ops: OpsSecond, ID: 11, Name: "Item from first unit's bag to second unit's bag (effect not read)", Word: "editor.second.action.11", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(unit("unit"), unit("unit2"), item)},
+	moveItemActionRow(OpsSecond), // R2-ENGINE-1699
 	{Ops: OpsSecond, ID: 12, Name: "Give new item", Word: "editor.second.action.12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item), // R2-ENGINE-1747
 		Presets: []WizardPreset{{Order: 20, Word: "editor.wizard.a.giveitem"}}},
 	{Ops: OpsSecond, ID: 13, Name: "Destroy unit's item", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item), // R2-ENGINE-1747
@@ -908,15 +956,14 @@ var secondActions = []Op{
 			Signature: sig(number("event"), number("unreadpower"), cell("entry"), cell("source"), cell("exit")),
 			Defaults:  map[int]uint32{1: 255}, Follows: map[int]int{4: 2}}}},
 	{Ops: OpsSecond, ID: 26, Name: "Set parameter 3 of a building", Word: "editor.second.action.26", Decoded: true, Offered: true, Signature: sig(structure, number("value"))},
-	{Ops: OpsSecond, ID: 27, Name: "Move unit to cell", Word: "editor.second.action.27", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell")),
-		Presets: []WizardPreset{{Order: 7, Word: "editor.wizard.a.move"}}},
+	relocateUnitActionRow(OpsSecond), // R2-ENGINE-1700
 	{Ops: OpsSecond, ID: 28, Name: "Give all items", Word: "editor.second.action.28", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2")), // R2-ENGINE-1748
 		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.a.giveall", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"unit2": "receiver"}}}},
 	{Ops: OpsSecond, ID: 29, Name: "Set effect time on cell", Word: "editor.second.action.29", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("spell"), number("time")), // R2-ENGINE-1749
 		Presets: []WizardPreset{{Order: 27, Word: "editor.wizard.a.celltime", Fields: map[string]string{"spell": "spell", "time": "time"}}}},
 	{Ops: OpsSecond, ID: 30, Name: "Set effect time on unit", Word: "editor.second.action.30", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("spell"), number("time")), // R2-ENGINE-1749
 		Presets: []WizardPreset{{Order: 28, Word: "editor.wizard.a.unittime", Fields: map[string]string{"spell": "spell", "time": "time"}}}},
-	{Ops: OpsSecond, ID: 31, Name: "Set group's Outpost respawn timer", Word: "editor.second.action.31", Decoded: true, Offered: true, Signature: sig(group, number("countdown"))}, // R2-ENGINE-1701
+	outpostCountdownActionRow(OpsSecond), // R2-ENGINE-1701
 	{Ops: OpsSecond, ID: 32, Name: "Take group off map", Word: "editor.second.action.32", Decoded: true, Offered: true, Signature: sig(group), // R2-ENGINE-1743
 		Presets: []WizardPreset{{Order: 10, Word: "editor.wizard.a.groupoff"}}},
 	{Ops: OpsSecond, ID: 33, Name: "Return group to map", Word: "editor.second.action.33", Decoded: true, Offered: true, Signature: sig(group), // R2-ENGINE-1744

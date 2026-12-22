@@ -385,8 +385,8 @@ type Entity struct {
 	// signed 16-bit range instead of minHP. DIV-4009.
 	Undying bool
 	// CheatKilled is the saved name of the pending fall marker (DIV-2077,
-	// DIV-037). Both a cheat kill and a zero-health raise wait at stage zero
-	// for the actor pass.
+	// DIV-037). A cheat kill, a script health write and a zero-health raise
+	// wait at stage zero for the actor pass.
 	CheatKilled bool
 
 	// Load and Capacity are the actor's carried load and his carry capacity --

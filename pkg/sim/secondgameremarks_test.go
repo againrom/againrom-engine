@@ -148,77 +148,85 @@ func TestSecondGameSkipsACheckNamingALateReference(t *testing.T) {
 	}
 }
 
-// Action 11 moves one unit of the item from U's bag to V's bag
-// (R2-ENGINE-1699).
-func TestSecondGameAction11MovesOneItemBetweenBags(t *testing.T) {
-	s := secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantMoveItem}}, nil)
-	if gaps := s.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("action 11 reported as gap: %+v", gaps)
-	}
-	w, err := NewStockedWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{},
-		[]Entity{{ID: 1, X: 1, Y: 1, HP: 10, MaxHP: 10}, {ID: 2, X: 3, Y: 1, HP: 10, MaxHP: 10}}, s, Relations{}, nil,
-		[]Stock{{ID: 1, Items: []uint16{9, 9, 5}}, {ID: 2, Items: []uint16{9}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	move := ScriptInstant{Op: ScriptInstantMoveItem, Unit: 1, HasUnit: true, Unit2: 2, HasUnit2: true, Item: 9, HasItem: true}
-	w.runInstant(move)
-	from, _ := w.CarriedStacks(1)
-	to, _ := w.CarriedStacks(2)
-	if len(from) != 2 || from[0].Code != 9 || from[0].Count != 1 || len(to) != 1 || to[0].Count != 2 {
-		t.Fatalf("after one move: U %v V %v, want U 9x1 and 5, V 9x2", from, to)
-	}
-	w.runInstant(move)
-	w.runInstant(move)
-	from, _ = w.CarriedStacks(1)
-	to, _ = w.CarriedStacks(2)
-	if len(from) != 1 || from[0].Code != 5 || len(to) != 1 || to[0].Count != 3 {
-		t.Fatalf("after three moves: U %v V %v, want U 5 and V 9x3", from, to)
+// Action 11 moves one unit of the item from U's bag to V's bag in both
+// games (TRIG-XFERITEM-039, R2-ENGINE-1699).
+func TestAction11MovesOneItemBetweenBags(t *testing.T) {
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantMoveItem}}, nil)},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantMoveItem}}, nil)},
+	} {
+		w, err := NewStockedWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{},
+			[]Entity{{ID: 1, X: 1, Y: 1, HP: 10, MaxHP: 10}, {ID: 2, X: 3, Y: 1, HP: 10, MaxHP: 10}}, game.script, Relations{}, nil,
+			[]Stock{{ID: 1, Items: []uint16{9, 9, 5}}, {ID: 2, Items: []uint16{9}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		move := ScriptInstant{Op: ScriptInstantMoveItem, Unit: 1, HasUnit: true, Unit2: 2, HasUnit2: true, Item: 9, HasItem: true}
+		w.runInstant(move)
+		from, _ := w.CarriedStacks(1)
+		to, _ := w.CarriedStacks(2)
+		if len(from) != 2 || from[0].Code != 9 || from[0].Count != 1 || len(to) != 1 || to[0].Count != 2 {
+			t.Fatalf("%s after one move: U %v V %v, want U 9x1 and 5, V 9x2", game.name, from, to)
+		}
+		w.runInstant(move)
+		w.runInstant(move)
+		from, _ = w.CarriedStacks(1)
+		to, _ = w.CarriedStacks(2)
+		if len(from) != 1 || from[0].Code != 5 || len(to) != 1 || to[0].Count != 3 {
+			t.Fatalf("%s after three moves: U %v V %v, want U 5 and V 9x3", game.name, from, to)
+		}
 	}
 }
 
 // Action 27 moves the unit to (low8 p0, low8 p1); a computer unit then takes
-// the Guard order at its own cell, also when the cell refused it
-// (R2-ENGINE-1700).
-func TestSecondGameAction27RelocatesAndGuardsAComputerUnit(t *testing.T) {
-	s := secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantRelocateUnit}}, nil)
-	if gaps := s.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("action 27 reported as gap: %+v", gaps)
-	}
-	w := scriptWorld(t, s, []Entity{
-		{ID: 1, X: 5, Y: 5, HP: 10, MaxHP: 10, Owner: 2},
-		{ID: 2, X: 7, Y: 5, HP: 10, MaxHP: 10, Owner: SelfSlot},
-		{ID: 3, X: 20, Y: 20, HP: 10, MaxHP: 10, Owner: 2},
-		{ID: 4, X: 30, Y: 30, HP: 10, MaxHP: 10, Owner: SelfSlot, OffMap: true},
-		{ID: 5, X: 40, Y: 40, HP: 0, MaxHP: 10, Owner: SelfSlot},
-	})
-	for i := range w.entities {
-		w.entities[i].ActorState = actorStatePatrol
-	}
-	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 1, HasUnit: true, Args: [10]int32{0x10a, 12}})
-	e, _ := w.Entity(1)
-	if e.X != 10 || e.Y != 12 || e.ActorState != actorStateGuard || e.PostX != 10 || e.PostY != 12 {
-		t.Fatalf("computer unit at (%d,%d) state %#x post (%d,%d), want (10,12) guard post (10,12)", e.X, e.Y, e.ActorState, e.PostX, e.PostY)
-	}
-	if o := w.savedOrder(1); o == nil || o.State != uint32(actorStateGuard) || o.Raw[0] != 10 || o.Raw[1] != 12 || o.Raw[8] != 0 {
-		t.Fatalf("computer unit's saved order %+v", o)
-	}
-	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 2, HasUnit: true, Args: [10]int32{14, 12}})
-	if p, _ := w.Entity(2); p.X != 14 || p.Y != 12 || p.ActorState != actorStateAcquire || p.PostX != 14 || p.PostY != 12 {
-		t.Fatalf("player unit at (%d,%d) state %#x post (%d,%d), want (14,12) stand post (14,12)", p.X, p.Y, p.ActorState, p.PostX, p.PostY)
-	}
-	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 3, HasUnit: true, Args: [10]int32{10, 12}})
-	if c, _ := w.Entity(3); c.X != 20 || c.Y != 20 || c.ActorState != actorStateGuard || c.PostX != 20 || c.PostY != 20 {
-		t.Fatalf("refused computer unit at (%d,%d) state %#x post (%d,%d), want (20,20) guard post (20,20)", c.X, c.Y, c.ActorState, c.PostX, c.PostY)
-	}
-	// R2-ENGINE-4297, R2-ENGINE-4490: no test of state or the off-map bit.
-	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 4, HasUnit: true, Args: [10]int32{50, 12}})
-	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 5, HasUnit: true, Args: [10]int32{52, 12}})
-	if o, _ := w.Entity(4); o.X != 50 || o.Y != 12 {
-		t.Fatalf("off-map unit at (%d,%d), want (50,12)", o.X, o.Y)
-	}
-	if d, _ := w.Entity(5); d.X != 52 || d.Y != 12 {
-		t.Fatalf("dead unit at (%d,%d), want (52,12)", d.X, d.Y)
+// the Guard order at its own cell, also when the cell refused it, in both
+// games (AI-SCRIPTGUARD-625, R2-ENGINE-1700).
+func TestAction27RelocatesAndGuardsAComputerUnit(t *testing.T) {
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantRelocateUnit}}, nil)},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantRelocateUnit}}, nil)},
+	} {
+		w := scriptWorld(t, game.script, []Entity{
+			{ID: 1, X: 5, Y: 5, HP: 10, MaxHP: 10, Owner: 2},
+			{ID: 2, X: 7, Y: 5, HP: 10, MaxHP: 10, Owner: SelfSlot},
+			{ID: 3, X: 20, Y: 20, HP: 10, MaxHP: 10, Owner: 2},
+			{ID: 4, X: 30, Y: 30, HP: 10, MaxHP: 10, Owner: SelfSlot, OffMap: true},
+			{ID: 5, X: 40, Y: 40, HP: 0, MaxHP: 10, Owner: SelfSlot},
+		})
+		for i := range w.entities {
+			w.entities[i].ActorState = actorStatePatrol
+		}
+		w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 1, HasUnit: true, Args: [10]int32{0x10a, 12}})
+		e, _ := w.Entity(1)
+		if e.X != 10 || e.Y != 12 || e.ActorState != actorStateGuard || e.PostX != 10 || e.PostY != 12 {
+			t.Fatalf("%s computer unit at (%d,%d) state %#x post (%d,%d), want (10,12) guard post (10,12)", game.name, e.X, e.Y, e.ActorState, e.PostX, e.PostY)
+		}
+		if o := w.savedOrder(1); o == nil || o.State != uint32(actorStateGuard) || o.Raw[0] != 10 || o.Raw[1] != 12 || o.Raw[8] != 0 {
+			t.Fatalf("%s computer unit's saved order %+v", game.name, o)
+		}
+		w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 2, HasUnit: true, Args: [10]int32{14, 12}})
+		if p, _ := w.Entity(2); p.X != 14 || p.Y != 12 || p.ActorState != actorStateAcquire || p.PostX != 14 || p.PostY != 12 {
+			t.Fatalf("%s player unit at (%d,%d) state %#x post (%d,%d), want (14,12) stand post (14,12)", game.name, p.X, p.Y, p.ActorState, p.PostX, p.PostY)
+		}
+		w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 3, HasUnit: true, Args: [10]int32{10, 12}})
+		if c, _ := w.Entity(3); c.X != 20 || c.Y != 20 || c.ActorState != actorStateGuard || c.PostX != 20 || c.PostY != 20 {
+			t.Fatalf("%s refused computer unit at (%d,%d) state %#x post (%d,%d), want (20,20) guard post (20,20)", game.name, c.X, c.Y, c.ActorState, c.PostX, c.PostY)
+		}
+		// R2-ENGINE-4297, R2-ENGINE-4490: no test of state or the off-map bit.
+		w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 4, HasUnit: true, Args: [10]int32{50, 12}})
+		w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 5, HasUnit: true, Args: [10]int32{52, 12}})
+		if o, _ := w.Entity(4); o.X != 50 || o.Y != 12 {
+			t.Fatalf("%s off-map unit at (%d,%d), want (50,12)", game.name, o.X, o.Y)
+		}
+		if d, _ := w.Entity(5); d.X != 52 || d.Y != 12 {
+			t.Fatalf("%s dead unit at (%d,%d), want (52,12)", game.name, d.X, d.Y)
+		}
 	}
 }
 

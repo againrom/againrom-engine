@@ -126,8 +126,8 @@ func TestZeroHealthIsStableUnderDecayAndNotAVIPDeath(t *testing.T) {
 	if got.HP != 0 || got.Decay != DecayFallen || got.Dwell != 0 {
 		t.Fatalf("HP-0 fixed point moved to HP %d decay %d dwell %d", got.HP, got.Decay, got.Dwell)
 	}
-	if scriptVIPDead(got) {
-		t.Fatal("an authored HP-0 body counted as a completed VIP death")
+	if got.ReachedTeardown() {
+		t.Fatal("an authored HP-0 body counted as a completed teardown")
 	}
 }
 

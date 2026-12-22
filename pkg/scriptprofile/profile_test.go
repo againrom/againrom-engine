@@ -10,18 +10,17 @@ import (
 // second game), 1000 latches and triggers, ids up to 5000, a relation 50
 // Players wide (70 in the second game).
 func TestProfilesHoldTheEnginesLimits(t *testing.T) {
-	want := Profile{Pairs: 3, Actions: 4, MaxCompare: 5, Registers: 100, TickRegister: 93, Latches: 1000, Triggers: 1000, MaxID: 5000,
-		Empty: EmptyNil, Players: 50, UnmarkingCheck: 1, Records: RecordLookups}
+	want := Profile{Pairs: 3, Actions: 4, MaxCompare: 5, Registers: 100, TickRegister: 93, CounterRegister: FirstCounterRegister, Latches: 1000, Triggers: 1000, MaxID: 5000,
+		Empty: EmptyNil, Players: 50, Records: RecordLookups}
 	if First != want {
 		t.Errorf("First = %+v, want %+v", First, want)
 	}
-	want.UnmarkingCheck = 0
 	want.Records = RecordEndpoints
-	want.Registers, want.TickRegister, want.Ops, want.Empty, want.Players = 1000, 999, OpsSecond, EmptyCompiles, 70
-	want.OmittedActions, want.Drops, want.Consts, want.Omit = OmittedBuildTime, DropPacked, ConstValue, OmitByAnyFailure
-	want.TriggerOmit, want.Units, want.Late = TriggersOmitOnCheck, UnitByRole, LateReferences
+	want.Registers, want.TickRegister, want.CounterRegister, want.Ops, want.Empty, want.Players = 1000, 999, SecondCounterRegister, OpsSecond, EmptyCompiles, 70
+	want.OmittedActions = OmittedBuildTime
+	want.Units, want.Late = UnitByRole, LateReferences
 	want.InstantSlots, want.AliveHeldBody, want.UntypedAsInt = true, true, true
-	want.Once, want.OffRoster = OnceOnCompletePair, OffRosterHostileByKind
+	want.Once = OnceOnCompletePair
 	want.LateLow, want.LateHigh, want.GiveAllEntries = 8000, 9999, 1024
 	if Second != want {
 		t.Errorf("Second = %+v, want %+v", Second, want)
@@ -32,8 +31,8 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 // per trigger in OR-ed groups, 4096 variables apart from the check results,
 // 10000 triggers with a latch each, the original's codes and id cap.
 func TestExtendedProfileHoldsTheOwnersLimits(t *testing.T) {
-	want := Profile{Pairs: 64, Actions: 64, MaxCompare: 5, TickRegister: 93, Latches: 10000, Triggers: 10000, MaxID: 5000,
-		Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50, UnmarkingCheck: 1}
+	want := Profile{Pairs: 64, Actions: 64, MaxCompare: 5, TickRegister: 93, CounterRegister: FirstCounterRegister, Latches: 10000, Triggers: 10000, MaxID: 5000,
+		Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50}
 	if Extended != want {
 		t.Errorf("Extended = %+v, want %+v", Extended, want)
 	}

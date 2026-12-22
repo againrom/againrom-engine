@@ -36,7 +36,7 @@ func TestSlotsOfEveryOperationAreUnchanged(t *testing.T) {
 	}
 	got := fmt.Sprintf("%x", sha256.Sum256([]byte(dump)))
 	t.Logf("%d slot lists, sha256 %s", n, got)
-	const want, wantCount = "0e72d1c2c4c510b6fa49d5dbc318d4c0ea2789dd49332350b69f290f2221599a", 6109
+	const want, wantCount = "7d28bb4413ee7b97be377c6737b786f3bac8af7e281727b7968918a7746a5192", 6150
 	if got != want || n != wantCount {
 		t.Fatalf("slot lists %d sha256 %s, want %d %s", n, got, wantCount, want)
 	}

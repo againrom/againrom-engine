@@ -260,6 +260,12 @@ modder or developer can notice gets no entry.
 - [ROM1] The effects of worn items keep running on a fallen unit, as in the original; before, their time stood still until the unit rose or its body went.
 - [ROM1] The rest after a blow or a cast is counted in one byte, as in the original and the second game: a count of 256 or more starts again from its remainder, and a count of zero lasts 256 steps. A unit type of a mod or a map with an Attack relax of 0 now stands that long after about one blow in four.
 - [ROM1] The script action that sets the time of a spell's effect on a cell now sets it on every matching effect of that cell, as in the original; before, it stopped at the first one.
+- [ROM2] A map event that asks about a unit the map no longer has now goes on as in the original, reading 0 for it; before, the whole event was left out.
+- [ROM2] Saving no longer fails right after a map event takes a unit's last health.
+- [ROM1] When a map event takes a unit's last health, the unit falls at its own next step, as in the original, and an "if this unit dies, you lose" event waits until its body is gone.
+- [ROM1] On a map with more than 16 players, those past the sixteenth now start as enemies of the other kind, as in the original.
+- [ROM1] Two conditions and four actions the original has now work in a map script and are offered by the map editor: the number of a player's buildings still standing, moving the unit that stands on a cell, the script counter, moving an item from one unit to another, moving a unit to a cell, and the respawn timer of an Outpost's group.
+- [ROM2] The same six conditions and actions have new names in the map editor that say what they do: one was called "Terrain cell exists", though it moves the unit that stands on the cell.
 
 ## 0.177.0
 

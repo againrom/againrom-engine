@@ -29,7 +29,8 @@ var recordBodies = [...]func(*alm.Map, *ScriptRefs){
 	},
 }
 
-// BindsScriptRecords reports whether the mission binds against map or saved records.
+// BindsScriptRecords reports whether the mission looks groups and players up
+// in the map or the saved records (DIV-6884).
 func BindsScriptRecords(p scriptprofile.Profile) bool { return recordBodies[p.Records] != nil }
 
 // emptyBodies reports whether a script compiles to no script at all.
@@ -38,69 +39,11 @@ var emptyBodies = [...]func(src alm.Script) bool{
 	scriptprofile.EmptyNil:      func(src alm.Script) bool { return src.Empty() },
 }
 
-// dropBody is how a drop action is kept: whether its parameters bind, and the
-// record a kept drop writes.
-type dropBody struct {
-	bind   bool
-	record func(rep *ScriptReport, n alm.ScriptNode, args [10]int32)
-}
-
-var dropBodies = [...]dropBody{
-	scriptprofile.DropCells: {bind: true, record: func(rep *ScriptReport, _ alm.ScriptNode, args [10]int32) {
-		rep.DropCells = append(rep.DropCells, ScriptCell{X: args[0], Y: args[1]})
-	}},
-	scriptprofile.DropPacked: {record: func(rep *ScriptReport, n alm.ScriptNode, _ [10]int32) {
-		rep.PackedCoordinates = append(rep.PackedCoordinates, uint16(uint8(n.Value[0]))|uint16(uint8(n.Value[1]))<<8)
-	}},
-}
-
+// omittedAsBuildTime reports whether an omitted action counts as a build-time
+// record.
 var omittedAsBuildTime = [...]bool{
 	scriptprofile.OmittedUnbuilt:   false,
 	scriptprofile.OmittedBuildTime: true,
-}
-
-// constBody is how a node binds: its arguments and references, and whether an
-// unbuilt reference omits it.
-type constBody struct {
-	bind      func(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, p scriptprofile.Profile) ([10]int32, bound)
-	omittable bool
-}
-
-// constBodies binds a constant node only; every other node binds through
-// constBodies[scriptprofile.ConstBound].
-var constBodies = [...]constBody{
-	scriptprofile.ConstBound: {omittable: true,
-		bind: func(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, p scriptprofile.Profile) ([10]int32, bound) {
-			return bindScriptParams(n, refs, rep, true, p)
-		}},
-	scriptprofile.ConstValue: {
-		bind: func(n alm.ScriptNode, _ ScriptRefs, _ *ScriptReport, _ scriptprofile.Profile) ([10]int32, bound) {
-			var args [10]int32
-			args[0] = int32(n.Value[0])
-			return args, bound{}
-		}},
-}
-
-// omitBodies reports whether a node's references omit it.
-var omitBodies = [...]func(b bound, refs ScriptRefs) bool{
-	scriptprofile.OmitByRole: func(b bound, refs ScriptRefs) bool {
-		return b.recordFailed || refs.Roster && b.roleFailed
-	},
-	scriptprofile.OmitByAnyFailure: func(b bound, _ ScriptRefs) bool { return b.failed },
-}
-
-// triggerOmitBodies reports whether a trigger is omitted for its checks.
-var triggerOmitBodies = [...]func(t alm.ScriptTrigger, omittedChecks map[uint32]bool) bool{
-	scriptprofile.TriggersKept: func(alm.ScriptTrigger, map[uint32]bool) bool { return false },
-	scriptprofile.TriggersOmitOnCheck: func(t alm.ScriptTrigger, omittedChecks map[uint32]bool) bool {
-		omitted := false
-		for k := range t.Pairs() {
-			if left, right, _ := t.Pair(k); omittedChecks[left] || omittedChecks[right] {
-				omitted = true
-			}
-		}
-		return omitted
-	},
 }
 
 // unitBodies resolves a unit value.

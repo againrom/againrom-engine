@@ -14,26 +14,27 @@ func structureOwnerWorld(t *testing.T, script *Script, structures []Structure) *
 }
 
 // A mission loader builds a first World with no program and builds the played
-// World again from that World's structure list under the program's game. The
-// first build must not clear an owner the second game keeps.
+// World again from that World's structure list under the program's game. Both
+// games keep the owner.
 func TestStructureOwnerSurvivesTheMissionRebuildInBothGames(t *testing.T) {
 	list := []Structure{{ID: 1, Kind: 1, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 3}}
 	first := structureOwnerWorld(t, nil, list)
 	if got := first.Structures()[0].Owner; got != 3 {
 		t.Fatalf("the World with no program holds owner %d, want 3", got)
 	}
-	second, err := NewROM2Script(nil, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := structureOwnerWorld(t, second, first.Structures()).Structures()[0].Owner; got != 3 {
-		t.Fatalf("the second game's rebuilt World holds owner %d, want 3", got)
-	}
-	quiet, err := NewScript(nil, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := structureOwnerWorld(t, quiet, first.Structures()).Structures()[0].Owner; got != 3 {
-		t.Fatalf("the first game's rebuilt World holds owner %d, want 3", got)
+	for _, game := range []struct {
+		name string
+		new  func([]ScriptCheck, []ScriptInstant, []ScriptTrigger) (*Script, error)
+	}{
+		{"second", NewROM2Script},
+		{"first", NewScript},
+	} {
+		script, err := game.new(nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := structureOwnerWorld(t, script, first.Structures()).Structures()[0].Owner; got != 3 {
+			t.Fatalf("%s game's rebuilt World holds owner %d, want 3", game.name, got)
+		}
 	}
 }

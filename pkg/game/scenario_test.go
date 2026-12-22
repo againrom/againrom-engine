@@ -169,11 +169,10 @@ func TestAWaitThatNeverHoldsFailsAndNamesTheCondition(t *testing.T) {
 // shipped mission. A scenario can now carry it, so a decode that regresses fails
 // a written scenario rather than only a script somebody remembers to run.
 func TestAWorldAssertionReadsTheScriptGapCensus(t *testing.T) {
-	// Instant opcode 11, the item transfer, is one this build does not run,
-	// which is what makes the compiled script report a gap. Opcode 2 held this
-	// role until 0169 implemented it. The number is this fixture's own and is
-	// asserted below through the census rather than assumed.
-	script, err := sim.NewScript(nil, []sim.ScriptInstant{{Op: 11}}, []sim.ScriptTrigger{{Instants: [4]int32{0}}})
+	// Instant opcode 98 is in no vocabulary, which is what makes the compiled
+	// script report a gap. The number is this fixture's own and is asserted
+	// below through the census rather than assumed.
+	script, err := sim.NewScript(nil, []sim.ScriptInstant{{Op: 98}}, []sim.ScriptTrigger{{Instants: [4]int32{0}}})
 	if err != nil {
 		t.Fatalf("NewScript: %v", err)
 	}
@@ -183,7 +182,7 @@ func TestAWorldAssertionReadsTheScriptGapCensus(t *testing.T) {
 		t.Fatalf("NewScriptedWorld: %v", err)
 	}
 	if n := len(w.Script().Unsupported()); n != 1 {
-		t.Fatalf("the fixture reports %d unsupported arm(s), want 1 — instant op 11 is now implemented "+
+		t.Fatalf("the fixture reports %d unsupported arm(s), want 1 — instant op 98 is now implemented "+
 			"or is no longer reported, and this test's premise has gone", n)
 	}
 	p := &PlayWorld{World: w, Party: []sim.EntityID{0}}
@@ -198,9 +197,8 @@ func TestAWorldAssertionReadsTheScriptGapCensus(t *testing.T) {
 }
 
 func TestTheReachedCensusCountsWhatTheDriveWalkedInto(t *testing.T) {
-	// Opcode 11, the item transfer, is the arm this build does not run; opcode
-	// 2 held that role until 0169 implemented it.
-	script, err := sim.NewScript(nil, []sim.ScriptInstant{{Op: 11}}, []sim.ScriptTrigger{{Instants: [4]int32{0}}})
+	// Opcode 98 is in no vocabulary, so this build does not run it.
+	script, err := sim.NewScript(nil, []sim.ScriptInstant{{Op: 98}}, []sim.ScriptTrigger{{Instants: [4]int32{0}}})
 	if err != nil {
 		t.Fatalf("NewScript: %v", err)
 	}
@@ -235,7 +233,7 @@ func TestTheReachedCensusCountsWhatTheDriveWalkedInto(t *testing.T) {
 	}
 	found := false
 	for _, row := range after.Census {
-		if row.Kind == "instant" && row.Op == 11 {
+		if row.Kind == "instant" && row.Op == 98 {
 			found = row.Times == after.Reached
 		}
 	}

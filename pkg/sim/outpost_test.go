@@ -219,19 +219,33 @@ func TestOutpostWaitsWhileTheGroupListsAMember(t *testing.T) {
 }
 
 func TestOutpostActionThirtyOneSetsMatchingCountdowns(t *testing.T) {
-	w := outpostWorld(t)
-	w.DeclareOutposts(OutpostMap{Runs: true})
-	w.runInstant(ScriptInstant{Op: ScriptInstantOutpostCountdown, Group: 7, HasGroup: true, Args: [10]int32{9}})
-	if a, b, c := outpostOf(t, w, 2, 7), outpostOf(t, w, 3, 7), outpostOf(t, w, 2, 8); a.Countdown != 9 || b.Countdown != 9 || c.Countdown != 120 {
-		t.Fatalf("countdowns %d %d %d, want 9 9 120", a.Countdown, b.Countdown, c.Countdown)
-	}
-	// p1 is not scaled and the reload stays; a plain p0 names the group too.
-	w.runInstant(ScriptInstant{Op: ScriptInstantOutpostCountdown, Args: [10]int32{8, -3}})
-	if c := outpostOf(t, w, 2, 8); c.Countdown != -3 || c.Reload != 120 || c.Counting {
-		t.Fatalf("group 8 = %+v", c)
-	}
-	if s := secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantOutpostCountdown}}, nil); len(s.Unsupported()) != 0 {
-		t.Fatalf("action 31 gaps %+v", s.Unsupported())
+	for _, game := range []struct {
+		name     string
+		script   *Script
+		outposts OutpostMap
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantOutpostCountdown}}, nil), OutpostMap{Runs: true}},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantOutpostCountdown}}, nil), OutpostMap{Runs: true, Rule: SessionOutpostRule}},
+	} {
+		if gaps := game.script.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s action 31 gaps %+v", game.name, gaps)
+		}
+		w, err := NewSpelledWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, nil, []Entity{
+			outpostActor(1, SelfSlot, 3, 9, 20), outpostActor(2, 2, 7, 10, 10), outpostActor(3, 2, 7, 13, 11),
+			outpostActor(4, 2, 8, 20, 20), outpostActor(5, 3, 7, 20, 12)}, game.script, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.DeclareOutposts(game.outposts)
+		w.runInstant(ScriptInstant{Op: ScriptInstantOutpostCountdown, Group: 7, HasGroup: true, Args: [10]int32{9}})
+		if a, b, c := outpostOf(t, w, 2, 7), outpostOf(t, w, 3, 7), outpostOf(t, w, 2, 8); a.Countdown != 9 || b.Countdown != 9 || c.Countdown != 120 {
+			t.Fatalf("%s countdowns %d %d %d, want 9 9 120", game.name, a.Countdown, b.Countdown, c.Countdown)
+		}
+		// p1 is not scaled and the reload stays; a plain p0 names the group too.
+		w.runInstant(ScriptInstant{Op: ScriptInstantOutpostCountdown, Args: [10]int32{8, -3}})
+		if c := outpostOf(t, w, 2, 8); c.Countdown != -3 || c.Reload != 120 || c.Counting {
+			t.Fatalf("%s group 8 = %+v", game.name, c)
+		}
 	}
 }
 

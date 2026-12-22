@@ -436,8 +436,12 @@ func TestInstantThirtyFourFellsAUnitItWritesToZero(t *testing.T) {
 	if e.Alive() {
 		t.Fatalf("the unit is still alive at %d/%d", e.HP, e.MaxHP)
 	}
-	if e.Decay == DecayNone {
-		t.Error("a unit written to zero health carries no decay stage — the byte form refuses that pair")
+	if e.Decay != DecayNone {
+		t.Error("the action call fell the unit rather than its next actor pass")
+	}
+	Step(w, nil)
+	if e := laEnt(t, w, 1); e.Decay == DecayNone {
+		t.Error("a unit written to zero health carries no decay stage after its actor pass — the byte form refuses that pair")
 	}
 	form := laForm(t, w)
 	var back World
@@ -465,8 +469,12 @@ func TestInstantThirtyFourRevivesAnAuthoredBodyAndSignExtendsItsWord(t *testing.
 
 	laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 1, HasUnit: true,
 		Args: [scriptParams]int32{propertyHealth, 0xffff}})
+	if got := laEnt(t, w, 1); got.HP != -1 || got.Decay != DecayNone {
+		t.Fatalf("script word 0xffff produced HP %d decay %d, want signed -1 and no fall yet", got.HP, got.Decay)
+	}
+	Step(w, nil)
 	if got := laEnt(t, w, 1); got.HP != -1 || got.Decay != DecayFallen {
-		t.Fatalf("script word 0xffff produced HP %d decay %d, want signed -1/fallen", got.HP, got.Decay)
+		t.Fatalf("after its actor pass script word 0xffff produced HP %d decay %d, want signed -1/fallen", got.HP, got.Decay)
 	}
 }
 
@@ -722,15 +730,13 @@ func TestTheLastEightOperationsAreNoLongerUnsupported(t *testing.T) {
 		t.Errorf("the report names %+v, want none of the eight", gaps)
 	}
 	// AND THE TWO TABLES AGREE WITH THE DISPATCH: every one of the eight is
-	// reported supported, and an arm this build does not run is still reported.
-	// That control was instant 2 until 0169 implemented it; it is opcode 11,
-	// the item transfer, now — an arm no shipped map authors.
+	// reported supported, and an arm this game does not run is still reported.
 	for _, in := range instants {
 		if !scriptInstantSupported(in) {
 			t.Errorf("op %d sub %d is dispatched but reported unsupported", in.Op, in.Args[0])
 		}
 	}
-	if scriptInstantSupported(ScriptInstant{Op: 11}) {
-		t.Error("instant 11 is reported supported, and no arm of this build runs it")
+	if scriptInstantSupported(ScriptInstant{Op: ScriptInstantSetScenario}) {
+		t.Error("instant 35 is reported supported in the first game, and no arm of it runs it")
 	}
 }

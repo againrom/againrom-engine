@@ -158,7 +158,9 @@ func TestReleaseSecondGameAuthoredNewTriggersHaveNoGaps(t *testing.T) {
 			t.Fatal(err)
 		}
 		opened++
-		_, report, err := mapload.SecondGameScript.Compile(mission.Map, campaignScriptRefs(mission.Map, defs.Table, party, number))
+		refs := campaignScriptRefs(mission.Map, defs.Table, party, number)
+		refs.Records = true
+		_, report, err := mapload.SecondGameScript.Compile(mission.Map, refs)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -83,9 +83,6 @@ type gameProfile struct {
 	// scriptSeed is the non-zero register written at session start
 	// (R2-SESSION-265); zero value writes none.
 	scriptSeed scriptRegisterSeed
-	// scriptCount: unit and member presence checks 1, 5, 8 and 18
-	// (scriptCountRules, R2-ENGINE-1696).
-	scriptCount scriptCountRule
 	// outcomeReport: how the outcome reads the lose and win counters
 	// (outcomeReports).
 	outcomeReport outcomeRule
@@ -122,11 +119,7 @@ type gameProfile struct {
 	// nativeTargetOrders: target orders are kept as held: no LOAD
 	// normalisation (DIV-3310) and no stop when the victim leaves.
 	nativeTargetOrders bool
-	// scriptHealthFallsLater: a script health write stores the word only; the
-	// fall and the defence halving come at the unit's next actor pass
-	// (R2-ENGINE-2916).
-	scriptHealthFallsLater bool
-	buildings              buildingKinds
+	buildings          buildingKinds
 	// sessionLeave: the positioning row a Shop or Inn leave runs on a
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
@@ -356,7 +349,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
-				scriptCount:                scriptCountListedBones,
 				outcomeReport:              outcomeAtOne,
 				groupActivity:              groupActivityByCover,
 				activityMask:               false,
@@ -368,7 +360,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeObjects:              false,
 				nativePointCasts:           false,
 				nativeTargetOrders:         false,
-				scriptHealthFallsLater:     false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
 				closedRouteFarSearch:       false,
@@ -446,7 +437,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
-				scriptCount:                scriptCountListed,
 				outcomeReport:              outcomeAtNonzero,
 				groupActivity:              groupActivityByMask,
 				activityMask:               true,
@@ -458,7 +448,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeObjects:              true,
 				nativePointCasts:           true,
 				nativeTargetOrders:         true,
-				scriptHealthFallsLater:     true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
 				closedRouteFarSearch:       true,

@@ -233,8 +233,8 @@ func (w *World) nativeGroupRecord(owner, group uint32) *groupAI {
 // scriptNamedGroups reports whether the compiled script names a Group by its
 // selector or names one of its members as a unit: the references the trigger
 // binder resolves to a Group (AI-452). The instants are the binder's first
-// record pass and the checks its second, where the dialect's unmarking check
-// marks nothing.
+// record pass and the checks its second; a group-count check (opcode 1)
+// leaves the wake mark of its group alone.
 func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 	groups, units := map[uint32]bool{}, map[EntityID]bool{}
 	note := func(group uint32, hasGroup bool, u, u2 EntityID, has, has2 bool) {
@@ -249,9 +249,8 @@ func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 		}
 	}
 	if w.script != nil {
-		unmarking := w.script.Dialect().Profile().UnmarkingCheck
 		for _, c := range w.script.checks {
-			if unmarking == 0 || c.Op != unmarking {
+			if c.Op != ScriptCheckGroupCount {
 				note(c.Group, c.HasGroup, c.Unit, c.Unit2, c.HasUnit, c.HasUnit2)
 			}
 		}

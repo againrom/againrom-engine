@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// structureOwnerFormVersion carries non-zero structure owners.
+// structureOwnerFormVersion carries non-zero structure owners, in both games.
 const structureOwnerFormVersion byte = 143
 
 const structureOwnerRecordLen = 8

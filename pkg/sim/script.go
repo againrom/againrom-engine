@@ -40,30 +40,33 @@ const (
 	sessionRawMidLen  = 400
 )
 
-// ROM1 check opcodes. ROM2 additions are declared in rom2script.go.
+// Check opcodes both games run. The second game's own are declared in
+// rom2script.go.
 // ScriptCheckConstant initializes a register during compilation.
 const (
-	ScriptCheckGroupCount    int32 = 1       // how many living units the named group still has
-	ScriptCheckInBox         int32 = 2       // 1 iff the unit's cell is inside (p0,p1)..(p2,p3)
-	ScriptCheckWithin        int32 = 3       // 1 iff distance(unit, (p0,p1)) <= p2
-	ScriptCheckHealth        int32 = 4       // the unit's current health, gated on p0 == 6 (1033 B1, TRIG-CHECK-051)
-	ScriptCheckAlive         int32 = 5       // 0 iff the unit is dead, else 1
-	ScriptCheckUnitDistance  int32 = 6       // distance(unitA, unitB) & 0xff; 0xff if either is dead
-	ScriptCheckDistance      int32 = 7       // distance(unit, (p0,p1)) & 0xff
-	ScriptCheckPopulation    int32 = 8       // how many living units the named player has
-	ScriptCheckTargetID      int32 = 9       // the authored map id of the unit this one is pursuing, else 0
-	ScriptCheckRelation      int32 = 10      // relation[first player][second player] & 3; names no unit
-	ScriptCheckDead11        int32 = 11      // a DEAD ARM: dispatched, writes no register
-	ScriptCheckItemTestAlias int32 = 12      // byte-identical alias of check 17 (TRIG-ITEMTEST-040)
-	ScriptCheckDead13        int32 = 13      // a DEAD ARM: dispatched, writes no register
-	ScriptCheckSackAt        int32 = 14      // 1 iff a ground sack occupies (p0&0xff, p1&0xff); names no unit
-	ScriptCheckNearest       int32 = 15      // least distance(unit, (p0,p1)) over the player's living units & 0xff; 0xff if none
-	ScriptCheckItemDistance  int32 = 16      // distance(unit, (p0,p1)) & 0xff if the unit's container holds the named item, else 0xff (1033 B2, TRIG-CHECK-052)
-	ScriptCheckItemTest      int32 = 17      // 1 iff the unit's container holds the named item code, else 0
-	ScriptCheckVIP           int32 = 18      // writes NO register; a dead unit increments the lose counter
-	ScriptCheckVariable      int32 = 19      // register = register[p0]
-	ScriptCheckStructField   int32 = 21      // the referenced structure's Field42, sign-extended; names no unit (1033 B3, TRIG-CHECK-053)
-	ScriptCheckConstant      int32 = 0x10002 // build-time preset; never dispatched
+	ScriptCheckGroupCount       int32 = 1       // how many living units the named group still has
+	ScriptCheckInBox            int32 = 2       // 1 iff the unit's cell is inside (p0,p1)..(p2,p3)
+	ScriptCheckWithin           int32 = 3       // 1 iff distance(unit, (p0,p1)) <= p2
+	ScriptCheckHealth           int32 = 4       // the unit's current health, gated on p0 == 6 (1033 B1, TRIG-CHECK-051)
+	ScriptCheckAlive            int32 = 5       // 0 iff the unit is dead, else 1
+	ScriptCheckUnitDistance     int32 = 6       // distance(unitA, unitB) & 0xff; 0xff if either is dead
+	ScriptCheckDistance         int32 = 7       // distance(unit, (p0,p1)) & 0xff
+	ScriptCheckPopulation       int32 = 8       // how many living units the named player has
+	ScriptCheckTargetID         int32 = 9       // the authored map id of the unit this one is pursuing, else 0
+	ScriptCheckRelation         int32 = 10      // relation[first player][second player] & 3; names no unit
+	ScriptCheckDead11           int32 = 11      // a DEAD ARM: dispatched, writes no register
+	ScriptCheckItemTestAlias    int32 = 12      // byte-identical alias of check 17 (TRIG-ITEMTEST-040)
+	ScriptCheckDead13           int32 = 13      // a DEAD ARM: dispatched, writes no register
+	ScriptCheckSackAt           int32 = 14      // 1 iff a ground sack occupies (p0&0xff, p1&0xff); names no unit
+	ScriptCheckNearest          int32 = 15      // least distance(unit, (p0,p1)) over the player's living units & 0xff; 0xff if none
+	ScriptCheckItemDistance     int32 = 16      // distance(unit, (p0,p1)) & 0xff if the unit's container holds the named item, else 0xff (1033 B2, TRIG-CHECK-052)
+	ScriptCheckItemTest         int32 = 17      // 1 iff the unit's container holds the named item code, else 0
+	ScriptCheckVIP              int32 = 18      // writes NO register; a unit that reached teardown increments the lose counter
+	ScriptCheckVariable         int32 = 19      // register = register[p0]
+	ScriptCheckPlayerStructures int32 = 20      // how many structures the player owns with a positive Field42
+	ScriptCheckStructField      int32 = 21      // the referenced structure's Field42, sign-extended; names no unit (1033 B3, TRIG-CHECK-053)
+	ScriptCheckCellObject       int32 = 22      // moves the ground unit of cell p1*256+p0 to (low8 p2, low8 p3); 1 on a hit, else 0
+	ScriptCheckConstant         int32 = 0x10002 // build-time preset; never dispatched
 
 	// ScriptCheckHealthBelow is Againrom's own condition (DIV-4009): 1 iff
 	// the unit's current health is below p0, else 0. ROM1 has no such arm.
@@ -78,6 +81,10 @@ const (
 // and implementing them ARMS NO TRIGGER, because inertness is derived from
 // unimplemented CHECKS and this adds none.
 const (
+	// ScriptInstantCounter is action 1: it adds 1 to the game's counter
+	// register, 90 in the first game and 902 in the second.
+	ScriptInstantCounter int32 = 1
+
 	// ScriptInstantMessage names event text in Args[0]. ROM1 presentation reads
 	// latch metadata; ROM2 reports each execution without changing world state.
 	ScriptInstantMessage int32 = 2
@@ -90,6 +97,18 @@ const (
 	ScriptInstantGiveUnit    int32 = 19 // the named unit's owner = the named player
 	ScriptInstantGiveGroup   int32 = 22 // every member of the named group, likewise
 	ScriptInstantGiveMoney   int32 = 23 // purses[player] += p0, wrapping at 32 bits
+
+	// ScriptInstantMoveItem is action 11: one unit of an item leaves Unit's
+	// bag and joins Unit2's.
+	ScriptInstantMoveItem int32 = 11
+
+	// ScriptInstantRelocateUnit is action 27: Unit moves to (low8 p0, low8 p1)
+	// and an accepted move stands it down; a computer unit then takes Guard.
+	ScriptInstantRelocateUnit int32 = 27
+
+	// ScriptInstantOutpostCountdown is action 31: every Outpost of the group
+	// takes the countdown.
+	ScriptInstantOutpostCountdown int32 = 31
 
 	// ScriptInstantGiveAll is opcode 28, Give All: it moves the WHOLE of Unit's
 	// container onto Unit2's and leaves Unit's empty. UNLIKE THE TWO HAND-OVER
@@ -240,6 +259,7 @@ func scriptCheckSupported(op int32) bool {
 		ScriptCheckSackAt, ScriptCheckNearest, ScriptCheckItemDistance, ScriptCheckItemTest,
 		ScriptCheckVIP,
 		ScriptCheckVariable, ScriptCheckStructField, ScriptCheckConstant,
+		ScriptCheckPlayerStructures, ScriptCheckCellObject,
 		ScriptCheckHealthBelow:
 		return true
 	}
@@ -252,17 +272,19 @@ func scriptCheckSupported(op int32) bool {
 // answer is unchanged and reads only Op, exactly as before.
 func scriptInstantSupported(in ScriptInstant) bool {
 	switch in.Op {
-	case ScriptInstantMessage,
+	case ScriptInstantCounter,
+		ScriptInstantMessage,
 		ScriptInstantSetVariable, ScriptInstantWin, ScriptInstantLose,
 		ScriptInstantIncVariable, ScriptInstantRelation, ScriptInstantGiveUnit,
 		ScriptInstantGiveGroup, ScriptInstantGiveMoney, ScriptInstantGiveAll,
-		ScriptInstantAddItem, ScriptInstantTakeItem,
+		ScriptInstantAddItem, ScriptInstantTakeItem, ScriptInstantMoveItem,
 		ScriptInstantTakeOffMap, ScriptInstantReturnToMap, ScriptInstantSwapOnMap,
 		ScriptInstantGroupOffMap, ScriptInstantGroupOnMap,
 		ScriptInstantCastAtCell, ScriptInstantCastAtUnit, ScriptInstantCellEffectAge,
 		ScriptInstantFormation, ScriptInstantDropAll, ScriptInstantCellTail,
 		ScriptInstantUnitEffectAge, ScriptInstantProperty, ScriptInstantStructField,
-		ScriptInstantUndying, ScriptInstantObjective:
+		ScriptInstantUndying, ScriptInstantObjective,
+		ScriptInstantRelocateUnit, ScriptInstantOutpostCountdown:
 		return true
 	case ScriptInstantGroupOrder:
 		return groupOrderSupported(in.Args[0])
@@ -1243,7 +1265,7 @@ var sharedCheckOps = map[int32]checkArm{
 			tr.silence(i, c, ScriptSilenceNoUnit)
 			return
 		}
-		if scriptCountRules[w.game.scriptCount].vipDead(e) {
+		if e.ReachedTeardown() {
 			w.lost++
 			tr.vipLoss(i, c.Unit)
 		}
@@ -1280,6 +1302,38 @@ var sharedCheckOps = map[int32]checkArm{
 		// compiled one, so a map may name a register a check overwrites every
 		// pass. That collision is the map's to make and is reproduced.
 		out.write(w.registerAt(c.Args[0]))
+	},
+
+	ScriptCheckPlayerStructures: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		// Check 20 counts the structures the named player owns whose signed
+		// field +0x42 is positive (TRIG-CHECKCOUNT-132, R2-ENGINE-1452). A
+		// node naming no player measures nothing and writes no register.
+		if !c.HasPlayer {
+			out.silence = ScriptSilenceNoUnit
+			return
+		}
+		var n int32
+		for _, st := range w.structures {
+			if st.Owner == c.Player && int16(st.Field42) > 0 {
+				n++
+			}
+		}
+		out.write(n)
+	},
+
+	ScriptCheckCellObject: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) {
+		// Check 22 finds the ground unit of cell p1*256+p0 and moves it to
+		// (low8 p2, low8 p3), answering 1 on a hit and 0 for an empty cell
+		// (TRIG-CELLRESULT-133, R2-ENGINE-1450).
+		key := cellKey(c.Args[0], c.Args[1])
+		x, y := int32(key&0xff), int32(key>>8)
+		ground, _ := w.cellLayerOccupants(x, y)
+		if len(ground) == 0 {
+			out.write(0)
+			return
+		}
+		w.moveScriptedUnit(ground[0], c.Args[2]&0xff, c.Args[3]&0xff, nil)
+		out.write(1)
 	},
 
 	scriptprofile.ReadGlobalOp: func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome) { // DIV-5108: 0 for a global the World does not hold
@@ -1623,12 +1677,20 @@ const (
 	clearOrderDestination
 )
 
+// moveScriptedUnit moves actor i to (x, y) and stands it down when the move
+// is accepted: the stand-down check 22 and action 27 share.
+func (w *World) moveScriptedUnit(i int, x, y int32, obs *castObs) {
+	if w.relocateActor(i, x, y, obs) {
+		w.standScriptedUnit(i, actorStateAcquire, keepOrderDestination)
+	}
+}
+
 // standScriptedUnit is the one-unit order setter a script or cell move reaches:
 // the command reset, the given state, the post at the unit's own cell and the
 // destination rule. A hand-over stands the unit with state 0xc keeping its
 // destination; a cell move stands it with 0xc clearing its destination
-// (MOVE-129, AI-535, R2-ENGINE-2953); the second game's action 27 guards it with
-// 0xb keeping its destination (R2-ENGINE-1700).
+// (MOVE-129, AI-535, R2-ENGINE-2953); action 27 guards with 0xb keeping its
+// destination in either game (R2-ENGINE-1700).
 func (w *World) standScriptedUnit(i int, state uint8, destination orderDestinationRule) {
 	if !w.entities[i].Alive() {
 		return
@@ -1706,6 +1768,13 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 // per opcode. A game's own rows replace them in its op table
 // (newScriptOpTable).
 var sharedInstantOps = map[int32]instantArm{
+	ScriptInstantCounter: func(w *World, _ ScriptInstant, _ *castObs) {
+		// Action 1 adds 1 to the game's counter register: 90 in the first
+		// game, 902 in the second (TRIG-ACTIONWRITE-135, R2-ENGINE-1450).
+		r := int32(w.game.scriptLimits().CounterRegister)
+		w.setRegisterAt(r, w.registerAt(r)+1)
+	},
+
 	ScriptInstantMessage: func(w *World, in ScriptInstant, obs *castObs) {},
 
 	ScriptInstantSetVariable: func(w *World, in ScriptInstant, obs *castObs) {
@@ -1993,6 +2062,40 @@ var sharedInstantOps = map[int32]instantArm{
 		}
 	},
 
+	ScriptInstantMoveItem: func(w *World, in ScriptInstant, _ *castObs) {
+		// Action 11 moves one unit of an item from Unit's bag to Unit2's
+		// (TRIG-XFERITEM-039, R2-ENGINE-1699).
+		w.moveScriptItem(in)
+	},
+
+	ScriptInstantRelocateUnit: func(w *World, in ScriptInstant, obs *castObs) {
+		// Action 27 moves Unit to (low8 p0, low8 p1); an accepted move
+		// stands it down, and a computer unit then takes Guard
+		// (AI-SCRIPTGUARD-625, R2-ENGINE-1700, R2-ENGINE-4297).
+		if !in.HasUnit {
+			return
+		}
+		i := indexOfEntity(w.entities, in.Unit)
+		if i < 0 {
+			return
+		}
+		w.moveScriptedUnit(i, in.Args[0]&0xff, in.Args[1]&0xff, obs)
+		if w.computerControlledUnit(w.entities[i]) {
+			w.standScriptedUnit(i, actorStateGuard, keepOrderDestination)
+		}
+	},
+
+	ScriptInstantOutpostCountdown: func(w *World, in ScriptInstant, _ *castObs) {
+		// Action 31 sets the countdown of every Outpost of the group; a
+		// group slot carries the group, else p0 does (TRIG-ACTIONWRITE-135,
+		// MISSION-112, R2-ENGINE-1701).
+		group, at := uint32(in.Args[0]), 1
+		if in.HasGroup || in.LateGroup {
+			group, at = in.Group, 0
+		}
+		w.setOutpostCountdown(group, in.Args[at])
+	},
+
 	ScriptInstantSwapOnMap: func(w *World, in ScriptInstant, obs *castObs) {
 		if !in.HasUnit || !in.HasUnit2 {
 			return
@@ -2163,23 +2266,23 @@ func (w *World) setUnitEffectTime(i int, spell, duration int32) {
 // derived-stat recomputation. A health above the unit's own maximum is
 // written and kept.
 //
-// A HEALTH THAT LEAVES THE UNIT NOT ALIVE GOES THROUGH THE death transition.
-// Conversely, a signed store crossing from non-positive to positive runs the
-// dedicated revival transition: corpse presentation clears and the
-// death-time defence shift is restored once (HERO-REVIVE-068). The word is
-// sign-extended; treating it as uint16 would turn an authored negative body
-// into a large living health value.
+// A HEALTH WRITE STORES THE WORD ONLY, in both games: the fall and the halved
+// defence come at the unit's own next actor pass (HERO-DEATH-026,
+// R2-ENGINE-2916), and the pending-fall marker lets a save hold the unit until
+// then. A signed
+// store crossing from non-positive to positive runs the dedicated revival
+// transition at once: corpse presentation clears and the death-time defence
+// shift is restored once (HERO-REVIVE-068). The word is sign-extended;
+// treating it as uint16 would turn an authored negative body into a large
+// living health value.
 func (w *World) setUnitProperty(i int, selector, value int32) {
 	switch selector {
 	case propertyHealth:
 		before := w.storeUnitHealthWord(i, value)
-		if w.entities[i].InLife(LifeDecaying) {
-			// The second game stores the word; the actor pass falls the unit.
-			if !w.game.scriptHealthFallsLater {
-				w.clearFelled(i)
-			}
-		} else {
+		if e := &w.entities[i]; !e.InLife(LifeDecaying) {
 			w.restoreAfterHealthGain(i, before)
+		} else if e.Decay == DecayNone {
+			e.deferFall()
 		}
 	case propertyDefence:
 		w.entities[i].Defence = int32(int16(uint16(value)))
@@ -2515,7 +2618,6 @@ func (w *World) departedEntity(id EntityID) (Entity, bool) {
 const ScriptAliveHeldBody = 1
 
 // scriptDead is what "dead" means to the distance checks 6 and 15 (DIV-6829).
-// Checks 1, 5, 8 and 18 take scriptCountRules.
 //
 // THE CARVE-OUT IS THE DYING WINDOW AND NOT THE DOWNED STATE. Alive, Downed and
 // Dead partition the health, and the earlier reading put Downed on the dead
@@ -2532,49 +2634,14 @@ func scriptDead(e Entity) bool { return !e.Alive() && !e.Dying() }
 // alone removes it, whatever its health (TRIG-REAP-017, R2-ENGINE-1696).
 func scriptListed(e Entity) bool { return !terminalRegistryActor(&e) }
 
-// scriptCountRule selects the unit and member presence predicates of checks 1,
-// 5, 8 and 18 (R2-ENGINE-1696, R2-ENGINE-3833).
-type scriptCountRule uint8
-
-const (
-	scriptCountListedBones scriptCountRule = iota // check 18 waits for bones
-	scriptCountListed
-)
-
-type scriptCountRow struct {
-	scriptAlive  func(e Entity) bool
-	countsMember func(e Entity) bool
-	vipDead      func(e Entity) bool
-}
-
-var scriptCountRules = [...]scriptCountRow{
-	scriptCountListedBones: {
-		scriptAlive:  scriptListed,
-		countsMember: scriptListed,
-		vipDead:      scriptVIPDead,
-	},
-	scriptCountListed: {
-		scriptAlive:  scriptListed,
-		countsMember: scriptListed,
-		vipDead:      func(e Entity) bool { return e.ReachedTeardown() },
-	},
-}
-
+// scriptAlive and scriptCountsMember are checks 1, 5, 8 and 18's presence
+// predicate, in both games (R2-ENGINE-1696, R2-ENGINE-3833).
 func (w *World) scriptAlive(e Entity) bool {
-	return scriptCountRules[w.game.scriptCount].scriptAlive(e)
+	return scriptListed(e)
 }
 
 func (w *World) scriptCountsMember(e Entity) bool {
-	return scriptCountRules[w.game.scriptCount].countsMember(e)
-}
-
-// scriptVIPDead is the first game's teardown predicate for check 18. The
-// original admits the mission-loss side effect only after the dying countdown
-// has expired and health has reached -10; an authored zero-health body is a
-// stable, healable objective rather than a completed death (HERO-ZERO-070,
-// TRIG-REAP-017).
-func scriptVIPDead(e Entity) bool {
-	return scriptDead(e) && e.InLife(LifeBones)
+	return scriptListed(e)
 }
 
 // scriptDistance is the distance a check measures: Chebyshev, max(|dx|, |dy|),

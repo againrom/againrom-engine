@@ -5,6 +5,7 @@ package mapload_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -36,11 +37,36 @@ func trg(name string, left, right, cmp [3]uint32, acts [4]uint32, once uint32) a
 
 func compile(t *testing.T, src alm.Script, refs mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport) {
 	t.Helper()
-	s, rep, err := mapload.FirstGameScript.CompileFrom(src, refs)
+	return compileWith(t, mapload.FirstGameScript, src, refs)
+}
+
+func compileWith(t *testing.T, compiler mapload.ScriptCompiler, src alm.Script, refs mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport) {
+	t.Helper()
+	s, rep, err := compiler.CompileFrom(src, refs)
 	if err != nil {
-		t.Fatalf("FirstGameScript.CompileFrom: %v", err)
+		t.Fatalf("CompileFrom: %v", err)
 	}
 	return s, rep
+}
+
+// compileBoth compiles under both games' compilers and reports first's answer:
+// the rules the two share must give the same checks, instants, triggers and
+// report, but for the runtime slot the second game numbers on each instant.
+func compileBoth(t *testing.T, src alm.Script, refs mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport) {
+	t.Helper()
+	first, rep := compileWith(t, mapload.FirstGameScript, src, refs)
+	second, secondRep := compileWith(t, mapload.SecondGameScript, src, refs)
+	instants := slices.Clone(second.Instants())
+	for i := range instants {
+		instants[i].Slot = 0
+	}
+	if !reflect.DeepEqual(first.Checks(), second.Checks()) || !reflect.DeepEqual(first.Instants(), instants) ||
+		!reflect.DeepEqual(first.Triggers(), second.Triggers()) || !reflect.DeepEqual(rep, secondRep) {
+		t.Errorf("the compilers disagree:\nfirst checks %+v instants %+v triggers %+v report %+v\nsecond checks %+v instants %+v triggers %+v report %+v",
+			first.Checks(), first.Instants(), first.Triggers(), rep,
+			second.Checks(), second.Instants(), second.Triggers(), secondRep)
+	}
+	return first, rep
 }
 
 // ---------------------------------------------------------------------------
@@ -58,7 +84,7 @@ func TestPlainParametersArePackedInEncounterOrder(t *testing.T) {
 				gap, gap, gap, gap, gap, gap, par(2, 18)),
 		},
 	}
-	s, rep := compile(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 5}})
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 5}})
 
 	got := s.Checks()[0]
 	if got.Args[0] != 36 || got.Args[1] != 51 {
@@ -102,7 +128,7 @@ func TestTheThreeTargetUnitBands(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			src := alm.Script{Conditions: []alm.ScriptNode{
 				node("c", 7, 4, par(4, tc.value), par(5, 1), par(6, 2))}}
-			s, rep := compile(t, src, tc.refs)
+			s, rep := compileBoth(t, src, tc.refs)
 			got := s.Checks()[0]
 			if got.HasUnit != tc.resolve || got.Unit != tc.want {
 				t.Errorf("resolved to (%d, %v), want (%d, %v)",
@@ -153,14 +179,14 @@ func TestTheThreePasses(t *testing.T) {
 				[4]uint32{41, 7, 0, 0}, 1),
 		},
 	}
-	s, rep := compile(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
 
 	// Pass 1: two instants, the drop consumed, two discarded.
 	if got := s.Instants(); len(got) != 2 || got[0].Op != 2 || got[1].Op != 4 {
 		t.Errorf("the instants are %+v, want the message and the win", got)
 	}
-	if want := []mapload.ScriptCell{{X: 17, Y: 66}}; !reflect.DeepEqual(rep.DropCells, want) {
-		t.Errorf("the drop cells are %+v, want %+v", rep.DropCells, want)
+	if want := []uint16{0x4211}; !reflect.DeepEqual(rep.PackedCoordinates, want) {
+		t.Errorf("the packed drop coordinates are %+v, want %+v", rep.PackedCoordinates, want)
 	}
 	if want := []uint32{0x10003, 0x10004}; !reflect.DeepEqual(rep.DiscardedActions, want) {
 		t.Errorf("the discarded actions are %v, want %v", rep.DiscardedActions, want)
@@ -223,7 +249,7 @@ func TestATriggerSlotNamingAnIdThatWasNeverBuiltResolvesToZero(t *testing.T) {
 				[4]uint32{997, 0, 0, 0}, 0),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 	tr := s.Triggers()[0]
 	if tr.Pairs[0].Left != 0 || tr.Pairs[0].Right != 0 {
 		t.Errorf("the pair resolved to (%d,%d), want (0,0)", tr.Pairs[0].Left, tr.Pairs[0].Right)
@@ -241,22 +267,34 @@ func TestATriggerSlotNamingAnIdThatWasNeverBuiltResolvesToZero(t *testing.T) {
 				[4]uint32{997, 0, 0, 0}, 0),
 		},
 	}
-	s2, _ := compile(t, bare, mapload.ScriptRefs{})
+	s2, _ := compileBoth(t, bare, mapload.ScriptRefs{})
 	if got := s2.Triggers()[0].Instants[0]; got != sim.ScriptNone {
 		t.Errorf("with no instant built the slot is %d, want none", got)
 	}
 }
 
 // TestAMapWithNoScriptCompilesToNone: an absent record is the loader's own
-// skipped arm and not an error.
+// skipped arm and not an error. The first game's empty script is no script;
+// the second game's is a script with no records.
 func TestAMapWithNoScriptCompilesToNone(t *testing.T) {
-	s, rep, err := mapload.FirstGameScript.CompileFrom(alm.Script{}, mapload.ScriptRefs{})
-	if err != nil || s != nil || !rep.Empty() {
-		t.Errorf("FirstGameScript.CompileFrom(empty) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
-	}
-	s, rep, err = mapload.FirstGameScript.Compile(nil, mapload.ScriptRefs{})
-	if err != nil || s != nil || !rep.Empty() {
-		t.Errorf("FirstGameScript.Compile(nil) = %v, %+v, %v; want nil, empty, nil", s, rep, err)
+	for _, tc := range []struct {
+		name     string
+		compiler mapload.ScriptCompiler
+		none     bool
+	}{
+		{"first game", mapload.FirstGameScript, true},
+		{"second game", mapload.SecondGameScript, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, rep, err := tc.compiler.CompileFrom(alm.Script{}, mapload.ScriptRefs{})
+			if err != nil || (s == nil) != tc.none || !rep.Empty() {
+				t.Errorf("%s CompileFrom(empty) = %v, %+v, %v; want none=%v, empty, nil", tc.name, s, rep, err, tc.none)
+			}
+			s, rep, err = tc.compiler.Compile(nil, mapload.ScriptRefs{})
+			if err != nil || s != nil || !rep.Empty() {
+				t.Errorf("%s Compile(nil) = %v, %+v, %v; want nil, empty, nil", tc.name, s, rep, err)
+			}
+		})
 	}
 }
 
@@ -380,7 +418,7 @@ func TestAWithdrawnUnitsProximityCheckMeasuresTheRestoredCharacter(t *testing.T)
 		{"unbound, which is what 0147 built", nil, sim.OutcomeWon},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, _ := compile(t, src, mapload.ScriptRefs{
+			s, _ := compileBoth(t, src, mapload.ScriptRefs{
 				Units: mapload.ScriptUnits(m, tc.refs),
 				Hero:  mapload.PartyEntity(m, 0), HasHero: true,
 			})
@@ -419,25 +457,15 @@ func TestAMembersBindingWinsOverASurvivingRecord(t *testing.T) {
 // AC-8 — a compiled map's unimplemented arms, end to end through the binder.
 // ---------------------------------------------------------------------------
 
-// The check node was "population" (opcode 8) until 0122 implemented it as the
-// population count; the sentinel moved to opcode 9 and then, when 1029
-// implemented 9 as the pursued unit's authored map id, to opcode 20. Opcode 20
-// is the sentinel rather than 4, 16 or 21 because those three are the whole of
-// the milestone census's remaining count and a research experiment on them is
-// queued, so any of them can become supported; no shipped campaign map authors
-// a check of opcode 20 at all. The parameter shape is a player reference either
-// way, so the binder path under test is unchanged.
+// Opcodes 98 and 99 are in no vocabulary, so no later body can support them.
 func TestTheCompiledScriptReportsTheArmsThisBuildCannotEvaluate(t *testing.T) {
 	src := alm.Script{
 		Actions: []alm.ScriptNode{
-			// The unrunnable action was "Send message" (opcode 2) until 0169
-			// implemented it; the sentinel moved to opcode 11, the item
-			// transfer, which no shipped map authors.
-			node("Transfer item", 11, 41, par(1, 15)), // not implemented
-			node("Win", 4, 7),                         // implemented
+			node("no such action", 98, 41, par(1, 15)), // not implemented
+			node("Win", 4, 7),                          // implemented
 		},
 		Conditions: []alm.ScriptNode{
-			node("not implemented", 20, 1, par(3, 1)), // not implemented
+			node("not implemented", 99, 1, par(3, 1)), // not implemented
 			node("FALSE", 0x10002, 2, par(7, 0)),      // implemented
 		},
 		Triggers: []alm.ScriptTrigger{
@@ -445,11 +473,11 @@ func TestTheCompiledScriptReportsTheArmsThisBuildCannotEvaluate(t *testing.T) {
 				[4]uint32{41, 7, 0, 0}, 1),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 
 	gaps := s.Unsupported()
 	if len(gaps) != 2 {
-		t.Fatalf("Unsupported() is %+v, want the transfer arm and the sentinel check arm", gaps)
+		t.Fatalf("Unsupported() is %+v, want the action and the check no build runs", gaps)
 	}
 	if got := s.InertTriggers(); !reflect.DeepEqual(got, []int32{0}) {
 		t.Errorf("InertTriggers() is %v, want [0] — the trigger reads the unimplemented check's register", got)
@@ -483,25 +511,35 @@ func TestTheCompiledScriptReportsTheArmsThisBuildCannotEvaluate(t *testing.T) {
 // than each against its own fixture.
 func TestTheWholeRoadFromMapBytes(t *testing.T) {
 	m := scriptFixtureMap(t)
-	s, rep, err := mapload.FirstGameScript.Compile(m, mapload.ScriptRefs{
-		Units: mapload.ScriptUnits(m, nil), Hero: 7, HasHero: true,
-	})
-	if err != nil {
-		t.Fatalf("FirstGameScript.Compile: %v", err)
-	}
-	if len(s.Checks()) != 2 || len(s.Instants()) != 1 || len(s.Triggers()) != 1 {
-		t.Fatalf("compiled %d checks, %d instants, %d triggers; want 2, 1, 1",
-			len(s.Checks()), len(s.Instants()), len(s.Triggers()))
-	}
-	// The hero-band reference resolved through the caller's own answer.
-	if c := s.Checks()[0]; !c.HasUnit || c.Unit != 7 {
-		t.Errorf("the hero reference is (%d, %v), want entity 7", c.Unit, c.HasUnit)
-	}
-	if c := s.Checks()[0]; c.Args[0] != 66 || c.Args[1] != 16 {
-		t.Errorf("the coordinate pair compiled to %v, want 66 and 16", c.Args[:2])
-	}
-	if want := []mapload.ScriptCell{{X: 17, Y: 66}}; !reflect.DeepEqual(rep.DropCells, want) {
-		t.Errorf("the drop cells are %+v, want %+v", rep.DropCells, want)
+	for _, tc := range []struct {
+		name     string
+		compiler mapload.ScriptCompiler
+	}{
+		{"first game", mapload.FirstGameScript},
+		{"second game", mapload.SecondGameScript},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, rep, err := tc.compiler.Compile(m, mapload.ScriptRefs{
+				Units: mapload.ScriptUnits(m, nil), Hero: 7, HasHero: true,
+			})
+			if err != nil {
+				t.Fatalf("Compile: %v", err)
+			}
+			if len(s.Checks()) != 2 || len(s.Instants()) != 1 || len(s.Triggers()) != 1 {
+				t.Fatalf("compiled %d checks, %d instants, %d triggers; want 2, 1, 1",
+					len(s.Checks()), len(s.Instants()), len(s.Triggers()))
+			}
+			// The hero-band reference resolved through the caller's own answer.
+			if c := s.Checks()[0]; !c.HasUnit || c.Unit != 7 {
+				t.Errorf("the hero reference is (%d, %v), want entity 7", c.Unit, c.HasUnit)
+			}
+			if c := s.Checks()[0]; c.Args[0] != 66 || c.Args[1] != 16 {
+				t.Errorf("the coordinate pair compiled to %v, want 66 and 16", c.Args[:2])
+			}
+			if want := []uint16{0x4211}; !reflect.DeepEqual(rep.PackedCoordinates, want) {
+				t.Errorf("the packed drop coordinates are %+v, want %+v", rep.PackedCoordinates, want)
+			}
+		})
 	}
 }
 
@@ -636,7 +674,7 @@ func TestCompileReportsEveryRaiseWithItsLatch(t *testing.T) {
 			trg("t1", [3]uint32{1, 0, 0}, [3]uint32{1, 0, 0}, [3]uint32{0, 0, 0}, [4]uint32{12, 11, 0, 0}, 0),
 		},
 	}
-	_, rep := compile(t, src, mapload.ScriptRefs{})
+	_, rep := compileBoth(t, src, mapload.ScriptRefs{})
 
 	want := []mapload.ScriptRaise{{Latch: 0, Event: 1}, {Latch: 1, Event: 5}}
 	if !reflect.DeepEqual(rep.Raises, want) {
@@ -660,7 +698,7 @@ func TestCompileDoesNotReportARaiseForABuildTimeAction(t *testing.T) {
 			trg("t0", [3]uint32{1, 0, 0}, [3]uint32{1, 0, 0}, [3]uint32{0, 0, 0}, [4]uint32{20, 0, 0, 0}, 1),
 		},
 	}
-	s, rep := compile(t, src, mapload.ScriptRefs{})
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{})
 
 	if len(rep.Raises) != 0 {
 		t.Fatalf("Raises = %+v, want none — the trigger names no message action", rep.Raises)
@@ -673,8 +711,8 @@ func TestCompileDoesNotReportARaiseForABuildTimeAction(t *testing.T) {
 		t.Fatalf("instant 0 is opcode %d; this test needs it to be the message action", got)
 	}
 	// The drop cell still reached the report by its own route.
-	if len(rep.DropCells) != 1 || rep.DropCells[0] != (mapload.ScriptCell{X: 17, Y: 66}) {
-		t.Fatalf("DropCells = %+v, want one cell (17,66)", rep.DropCells)
+	if len(rep.PackedCoordinates) != 1 || rep.PackedCoordinates[0] != 0x4211 {
+		t.Fatalf("PackedCoordinates = %+v, want one word (17,66)", rep.PackedCoordinates)
 	}
 }
 
@@ -691,7 +729,7 @@ func TestCompileReportsNoRaiseForADroppedOrSilentTrigger(t *testing.T) {
 			trg("silent", [3]uint32{1, 0, 0}, [3]uint32{1, 0, 0}, [3]uint32{0, 0, 0}, [4]uint32{11, 0, 0, 0}, 1),
 		},
 	}
-	_, rep := compile(t, src, mapload.ScriptRefs{})
+	_, rep := compileBoth(t, src, mapload.ScriptRefs{})
 	if len(rep.Raises) != 0 {
 		t.Fatalf("Raises = %+v, want none", rep.Raises)
 	}
@@ -718,7 +756,7 @@ func TestTheGroupACheckNamesReachesTheCompiledCheck(t *testing.T) {
 			node("alive", 5, 4, par(4, 21)),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
 
 	want := []struct {
 		group uint32
@@ -754,7 +792,7 @@ func TestAGroupParameterMovesNoPlainParameter(t *testing.T) {
 			node("in box", 2, 2, par(2, 4), par(5, 10), par(6, 20), par(5, 30), par(6, 40)),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 
 	if got := s.Instants()[0].Args[:3]; got[0] != 15 || got[1] != 3 || got[2] != 0 {
 		t.Errorf("the action's plain parameters are %v, want 15 and 3 packed at 0 and 1", got)
@@ -777,7 +815,7 @@ func TestOnlyTheFirstGroupSlotIsTaken(t *testing.T) {
 	src := alm.Script{
 		Conditions: []alm.ScriptNode{node("two groups", 1, 1, par(2, 6), par(2, 9))},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 	if c := s.Checks()[0]; c.Group != 6 || !c.HasGroup {
 		t.Errorf("the check carries group %d/%v, want 6/true", c.Group, c.HasGroup)
 	}
@@ -806,7 +844,7 @@ func TestTheThreeReferencesAnInstantNamesReachTheCompiledInstant(t *testing.T) {
 			node("none of them", 4, 4),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}})
 
 	want := []sim.ScriptInstant{
 		{Op: 19, Unit: 3, HasUnit: true, Player: 2, HasPlayer: true},
@@ -829,7 +867,7 @@ func TestGiveMoneyCompilesItsAmountAndRecipient(t *testing.T) {
 	src := alm.Script{Actions: []alm.ScriptNode{
 		node("give money", uint32(sim.ScriptInstantGiveMoney), 1, par(3, sim.SelfSlot), par(1, 500)),
 	}}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 	got := s.Instants()
 	if len(got) != 1 {
 		t.Fatalf("compiled %d instants, want 1", len(got))
@@ -857,7 +895,7 @@ func TestPlayerZeroNamedIsNotNoPlayer(t *testing.T) {
 			node("no player", 19, 2),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{})
 	got := s.Instants()
 	if got[0].Player != 0 || !got[0].HasPlayer {
 		t.Errorf("the node naming player 0 compiles to %d/%v, want 0/true", got[0].Player, got[0].HasPlayer)
@@ -888,8 +926,8 @@ func TestAnInstantsReferencesMoveNoPlainParameter(t *testing.T) {
 		node("plain only", 3, 1, par(7, 15), par(1, 3), par(1, 4)),
 	}}
 
-	a, _ := compile(t, withRefs, mapload.ScriptRefs{})
-	b, _ := compile(t, plainOnly, mapload.ScriptRefs{})
+	a, _ := compileBoth(t, withRefs, mapload.ScriptRefs{})
+	b, _ := compileBoth(t, plainOnly, mapload.ScriptRefs{})
 	if got, want := a.Instants()[0].Args, b.Instants()[0].Args; got != want {
 		t.Errorf("the interleaved node packs %v, want the reference-free node's %v", got, want)
 	}
@@ -919,8 +957,8 @@ func TestAChecksTwoPlayerReferencesMoveNoPlainParameter(t *testing.T) {
 		node("plain only", 10, 1, par(1, 15), par(1, 3), par(1, 4)),
 	}}
 
-	a, _ := compile(t, withRefs, mapload.ScriptRefs{})
-	b, _ := compile(t, plainOnly, mapload.ScriptRefs{})
+	a, _ := compileBoth(t, withRefs, mapload.ScriptRefs{})
+	b, _ := compileBoth(t, plainOnly, mapload.ScriptRefs{})
 	if got, want := a.Checks()[0].Args, b.Checks()[0].Args; got != want {
 		t.Errorf("the interleaved node packs %v, want the reference-free node's %v", got, want)
 	}
@@ -946,7 +984,7 @@ func TestAnUnresolvableActionUnitReferenceIsReportedAndAbsent(t *testing.T) {
 	src := alm.Script{Actions: []alm.ScriptNode{
 		node("hand the hero over", 19, 1, par(4, 10001), par(3, 1)),
 	}}
-	s, rep := compile(t, src, mapload.ScriptRefs{})
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{})
 
 	in := s.Instants()[0]
 	if in.HasUnit || in.Unit != 0 {
@@ -962,7 +1000,7 @@ func TestAnUnresolvableActionUnitReferenceIsReportedAndAbsent(t *testing.T) {
 		t.Errorf("the report names %+v, want %+v", rep.Unresolved, want)
 	}
 	// And with a hero to resolve against, the same node resolves and is silent.
-	s2, rep2 := compile(t, src, mapload.ScriptRefs{Hero: 12, HasHero: true})
+	s2, rep2 := compileBoth(t, src, mapload.ScriptRefs{Hero: 12, HasHero: true})
 	if in := s2.Instants()[0]; !in.HasUnit || in.Unit != 12 {
 		t.Errorf("with a hero the reference compiles to %d/%v, want 12/true", in.Unit, in.HasUnit)
 	}
@@ -991,7 +1029,7 @@ func TestAnActionNodesTwoUnitReferencesReachTheCompiledInstant(t *testing.T) {
 		// One unit and a player beside it: no second unit parameter at all.
 		node("one unit", 19, 2, par(4, 21), par(3, 5)),
 	}}
-	s, rep := compile(t, src, refs)
+	s, rep := compileBoth(t, src, refs)
 
 	got := s.Instants()
 	if !got[0].HasUnit || got[0].Unit != 3 || !got[0].HasUnit2 || got[0].Unit2 != 6 {
@@ -1024,7 +1062,7 @@ func TestAnActionNodesUnresolvableSecondUnitReferenceIsReportedAndAbsent(t *test
 		// nobody (TestTheThreeTargetUnitBands's own case for that value).
 		node("give all", uint32(sim.ScriptInstantGiveAll), 1, par(4, 21), par(4, 10002)),
 	}}
-	s, rep := compile(t, src, mapload.ScriptRefs{
+	s, rep := compileBoth(t, src, mapload.ScriptRefs{
 		Units: map[uint16]sim.EntityID{21: 3}, Hero: 9, HasHero: true,
 	})
 
@@ -1056,7 +1094,7 @@ func TestATargetItemParameterCompilesToAPackedItemCode(t *testing.T) {
 				[4]uint32{20, 21, 22, 0}, 1),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
 
 	got := s.Instants()
 	if len(got) != 3 {
@@ -1095,7 +1133,7 @@ func TestOnlyTheFirstTargetItemSlotIsTaken(t *testing.T) {
 				[4]uint32{20, 0, 0, 0}, 1),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
 
 	if got := s.Instants()[0]; got.Item != 0x0e1e {
 		t.Errorf("the node carries Item=%#04x, want 0x0e1e — the FIRST slot's 6, not the second's 11",
@@ -1129,7 +1167,7 @@ func TestAConditionsTargetItemParameterCompilesToAPackedItemCode(t *testing.T) {
 				[4]uint32{22, 0, 0, 0}, 1),
 		},
 	}
-	s, _ := compile(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
+	s, _ := compileBoth(t, src, mapload.ScriptRefs{Hero: 9, HasHero: true})
 
 	got := s.Checks()
 	if len(got) != 2 {
@@ -1192,7 +1230,7 @@ func TestConditionSubscriptIsListOrderAndUnresolvedCarriesTheAuthoredNodeID(t *t
 		node("third", 15, 19, par(4, 21)),
 	}}
 	refs := mapload.ScriptRefs{Units: map[uint16]sim.EntityID{21: 3}}
-	s, rep := compile(t, src, refs)
+	s, rep := compileBoth(t, src, refs)
 
 	checks := s.Checks()
 	if len(checks) != 3 {

@@ -205,9 +205,10 @@ func (w *World) AdoptLoadedOutposts() {
 	w.outposts = loaded
 }
 
-// setOutpostCountdown is action 31 (R2-ENGINE-1701, R2-ENGINE-1820): every
-// Outpost of every owner whose group number is group takes countdown,
-// unscaled. A countdown that has not started still waits for the members.
+// setOutpostCountdown is action 31 in both games (R2-ENGINE-1701,
+// R2-ENGINE-1820): every Outpost whose group number is group takes
+// countdown, unscaled. A countdown that has not started still waits for the
+// members.
 func (w *World) setOutpostCountdown(group uint32, countdown int32) {
 	w.outposts = slices.Clone(w.outposts)
 	for i := range w.outposts {
@@ -316,7 +317,7 @@ func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, bool, cell
 }
 
 // recreateOutpostMember builds the member again from its template under its
-// own id by the second game's positioning row, in both games (DIV-5303).
+// own id by the positioning row, in both games (DIV-5303).
 func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
 	reuse, keepsID, at, r, ok := rebuildUnderOwnID(w, o, m)
 	if !ok {

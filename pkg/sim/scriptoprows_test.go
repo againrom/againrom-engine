@@ -18,14 +18,12 @@ func ownOps(t scriptOpTable) (check, instant map[int32]bool) {
 	return check, instant
 }
 
-// TestScriptOpRowsAreTheSecondGameOps pins the op set the second game's rows
-// cover, which is the one dispatch's whole second-game route, that the first
-// game holds instant 36 alone, and that every check op a machine supports has
-// a row.
-func TestScriptOpRowsAreTheSecondGameOps(t *testing.T) {
+// TestScriptOpRowsPinEachGamesOwnOps pins the op set each game's own rows
+// cover, the first game's instant 36 alone, and that every check op a
+// machine supports has a shared arm.
+func TestScriptOpRowsPinEachGamesOwnOps(t *testing.T) {
 	ownCheck, ownInstant := ownOps(newGameProfile(ScriptROM2).scriptOps)
 	checkOps := []int32{
-		ScriptCheckPlayerStructures, ScriptCheckCellObject,
 		ScriptCheckScenario, ScriptCheckObjective, ScriptCheckCellEffect,
 		ScriptCheckUnitEffect, ScriptCheckCentered,
 	}
@@ -38,10 +36,9 @@ func TestScriptOpRowsAreTheSecondGameOps(t *testing.T) {
 		t.Errorf("check rows = %d, want %d", len(ownCheck), len(checkOps))
 	}
 	instantOps := []int32{
-		ScriptInstantCounter, ScriptInstantMessage, ScriptInstantSetScenario,
+		ScriptInstantMessage, ScriptInstantSetScenario,
 		ScriptInstantObjective, ScriptInstantDiagnostic, ScriptInstantTakeItemFromMap,
-		ScriptInstantClearGroupActivity, ScriptInstantLose, ScriptInstantMoveItem,
-		ScriptInstantRelocateUnit, ScriptInstantOutpostCountdown,
+		ScriptInstantClearGroupActivity, ScriptInstantLose,
 	}
 	for _, op := range instantOps {
 		if !ownInstant[op] {

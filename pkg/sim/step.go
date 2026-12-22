@@ -1265,10 +1265,11 @@ func (w *World) clearFelledActions(i int) {
 	w.clearEscort(i)
 }
 
-// fallScriptHealth spends a deferred fall on the actor pass.
+// fallScriptHealth falls a unit whose script health write left it not alive,
+// on its own actor pass, in either game.
 func (w *World) fallScriptHealth(i int) {
 	e := &w.entities[i]
-	if (w.game.scriptHealthFallsLater || e.CheatKilled) && !e.Alive() && e.Decay == DecayNone {
+	if !e.Alive() && e.Decay == DecayNone {
 		w.clearFelled(i)
 	}
 }

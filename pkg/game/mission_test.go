@@ -496,7 +496,7 @@ func TestAnOrdinalAboveOneStaysUnresolved(t *testing.T) {
 func TestAMissionWithNoPartyKeepsItsDigest(t *testing.T) {
 	m := heroWinMission(t, heroObjX, heroObjY, 10001, nil)
 
-	s, _, err := mapload.FirstGameScript.Compile(m.Map, mapload.ScriptRefs{Units: mapload.ScriptUnits(m.Map, m.Party)})
+	s, _, err := mapload.FirstGameScript.Compile(m.Map, mapload.ScriptRefs{Units: mapload.ScriptUnits(m.Map, m.Party), Records: true})
 	if err != nil {
 		t.Fatalf("FirstGameScript.Compile: %v", err)
 	}

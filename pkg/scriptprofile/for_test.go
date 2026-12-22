@@ -16,7 +16,7 @@ func TestForSelectsOneTable(t *testing.T) {
 		{"extended, first game", OpsFirst, true, Extended},
 		{"extended, second game", OpsSecond, true, Second.onExtendedMachine()},
 	}
-	if x := For(OpsSecond, true); x.Ops != OpsSecond || x.Omit != Second.Omit || x.Units != Second.Units || x.Pairs != Extended.Pairs ||
+	if x := For(OpsSecond, true); x.Ops != OpsSecond || x.OmittedActions != Second.OmittedActions || x.Units != Second.Units || x.Pairs != Extended.Pairs ||
 		x.Variables != Extended.Variables || x.Registers != 0 || !x.Extended || !x.Groups {
 		t.Errorf("the second game on the extended machine: %+v", x)
 	}

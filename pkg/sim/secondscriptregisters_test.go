@@ -1,9 +1,6 @@
 package sim
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
 const secondGameRegisters = 1000
 
@@ -165,161 +162,173 @@ func TestFirstGameKeepsHundredRegistersAndSlot93Tick(t *testing.T) {
 	}
 }
 
-func TestSecondGameCheck20CountsPlayerStructuresWithPositiveHealth(t *testing.T) {
-	s := secondGameScript(t, []ScriptCheck{
+func TestCheck20CountsPlayerStructuresWithPositiveHealth(t *testing.T) {
+	checks := []ScriptCheck{
 		{Op: ScriptCheckPlayerStructures, Register: 0, Player: 2, HasPlayer: true},
 		{Op: ScriptCheckPlayerStructures, Register: 1, Player: 3, HasPlayer: true},
 		{Op: ScriptCheckPlayerStructures, Register: 2, Player: 4, HasPlayer: true},
 		{Op: ScriptCheckPlayerStructures, Register: 3},
-	}, []ScriptInstant{
+	}
+	instants := []ScriptInstant{
 		{Op: ScriptInstantStructField, Structure: 1, HasStructure: true, Args: [10]int32{0}},
-	}, nil)
-	if gaps := s.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("ROM2 check 20 reported as gap: %+v", gaps)
 	}
-	w := scriptWorld(t, s, nil)
-	w.DeclareStructures([]Structure{
-		{ID: 1, Owner: 2, Field42: 100, MaxHealth: 100, Col: 1, Row: 1},
-		{ID: 2, Owner: 2, Field42: 1, MaxHealth: 100, Col: 2, Row: 1},
-		{ID: 3, Owner: 2, Field42: 0, MaxHealth: 100, Col: 3, Row: 1},
-		{ID: 4, Owner: 2, Field42: 0xffff, MaxHealth: 100, Col: 4, Row: 1},
-		{ID: 5, Owner: 3, Field42: 500, MaxHealth: 500, Col: 5, Row: 1},
-	})
-	w.setRegisterAt(3, 77)
-	w.scriptPass(nil)
-	if w.ScriptRegister(0) != 2 || w.ScriptRegister(1) != 1 || w.ScriptRegister(2) != 0 || w.ScriptRegister(3) != 77 {
-		t.Fatalf("check 20 counts: p2=%d p3=%d p4=%d noPlayer=%d, want 2 1 0 77",
-			w.ScriptRegister(0), w.ScriptRegister(1), w.ScriptRegister(2), w.ScriptRegister(3))
-	}
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, checks, instants, nil)},
+		{"first", mustScript(t, checks, instants, nil)},
+	} {
+		s := game.script
+		if gaps := s.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s: check 20 reported as gap: %+v", game.name, gaps)
+		}
+		w := scriptWorld(t, s, nil)
+		w.DeclareStructures([]Structure{
+			{ID: 1, Owner: 2, Field42: 100, MaxHealth: 100, Col: 1, Row: 1},
+			{ID: 2, Owner: 2, Field42: 1, MaxHealth: 100, Col: 2, Row: 1},
+			{ID: 3, Owner: 2, Field42: 0, MaxHealth: 100, Col: 3, Row: 1},
+			{ID: 4, Owner: 2, Field42: 0xffff, MaxHealth: 100, Col: 4, Row: 1},
+			{ID: 5, Owner: 3, Field42: 500, MaxHealth: 500, Col: 5, Row: 1},
+		})
+		w.setRegisterAt(3, 77)
+		w.scriptPass(nil)
+		if w.ScriptRegister(0) != 2 || w.ScriptRegister(1) != 1 || w.ScriptRegister(2) != 0 || w.ScriptRegister(3) != 77 {
+			t.Fatalf("%s check 20 counts: p2=%d p3=%d p4=%d noPlayer=%d, want 2 1 0 77",
+				game.name, w.ScriptRegister(0), w.ScriptRegister(1), w.ScriptRegister(2), w.ScriptRegister(3))
+		}
 
-	form, err := w.MarshalBinary()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back World
-	if err := back.UnmarshalBinary(form); err != nil {
-		t.Fatal(err)
-	}
-	if back.Hash() != w.Hash() {
-		t.Fatalf("structure owner round-trip hash %#x != %#x", back.Hash(), w.Hash())
-	}
-	back.runInstant(s.Instants()[0])
-	back.scriptPass(nil)
-	if got := back.ScriptRegister(0); got != 1 {
-		t.Fatalf("after zeroing structure 1, check 20 = %d, want 1", got)
-	}
-
-	rom1, err := NewScript([]ScriptCheck{{Op: ScriptCheckPlayerStructures, Register: 0, Player: 2, HasPlayer: true}}, nil, []ScriptTrigger{{
-		Pairs:    [3]ScriptPair{{Left: 0, Right: 0, Cmp: ScriptCmpEQ, Used: true}},
-		Instants: acts(),
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(rom1.Unsupported(), []ScriptGap{{Kind: ScriptGapCheck, Op: ScriptCheckPlayerStructures, Index: 0}}) || !slices.Equal(rom1.InertTriggers(), []int32{0}) {
-		t.Fatalf("ROM1 check 20 gaps=%+v inert=%v", rom1.Unsupported(), rom1.InertTriggers())
+		form, err := w.MarshalBinary()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var back World
+		if err := back.UnmarshalBinary(form); err != nil {
+			t.Fatal(err)
+		}
+		if back.Hash() != w.Hash() {
+			t.Fatalf("%s: structure owner round-trip hash %#x != %#x", game.name, back.Hash(), w.Hash())
+		}
+		back.runInstant(s.Instants()[0])
+		back.scriptPass(nil)
+		if got := back.ScriptRegister(0); got != 1 {
+			t.Fatalf("%s: after zeroing structure 1, check 20 = %d, want 1", game.name, got)
+		}
 	}
 }
 
-func TestSecondGameCheck22CellObjectRelocatesAndReturnsOneOrZero(t *testing.T) {
-	s := secondGameScript(t, []ScriptCheck{
+func TestCheck22CellObjectRelocatesAndReturnsOneOrZero(t *testing.T) {
+	checks := []ScriptCheck{
 		{Op: ScriptCheckCellObject, Register: 0, Args: [10]int32{7, 7, 1, 2}},
 		{Op: ScriptCheckCellObject, Register: 1, Args: [10]int32{4, 4, 1, 2}},
 		{Op: ScriptCheckCellObject, Register: 2, Args: [10]int32{5, 5, 1, 2}},
 		{Op: ScriptCheckCellObject, Register: 3, Args: [10]int32{1, 1, 1, 2}},
 		// p1*256 + p0 = 2*256 + 258 = 3*256 + 2 = cell (2, 3); low8(0x105, 0x204) = (5, 4).
 		{Op: ScriptCheckCellObject, Register: 4, Args: [10]int32{258, 2, 0x105, 0x204}},
-	}, nil, nil)
-	if gaps := s.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("ROM2 check 22 reported as gap: %+v", gaps)
 	}
-	grid := make([]byte, 8*8)
-	grid[6*8+6] = blockGround
-	w, err := NewTerrainWorld(1, Bounds{Width: 8, Height: 8}, ModeCanonical, Terrain{Block: grid}, []Entity{
-		{ID: 1, X: 2, Y: 3, HP: 10, MaxHP: 10, Domain: DomainGround},
-		{ID: 2, X: 4, Y: 4, HP: 10, MaxHP: 10, Domain: DomainAir},
-		{ID: 3, X: 5, Y: 5, HP: 0, MaxHP: 10, Domain: DomainGround},
-		{ID: 4, X: 1, Y: 1, HP: 10, MaxHP: 10, Domain: DomainGround, OffMap: true},
-	}, s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.scriptPass(nil)
-	if w.ScriptRegister(0) != 0 || w.ScriptRegister(1) != 0 || w.ScriptRegister(2) != 1 || w.ScriptRegister(3) != 0 || w.ScriptRegister(4) != 1 {
-		t.Fatalf("check 22 results: empty=%d air=%d body=%d offmap=%d ground=%d, want 0 0 1 0 1",
-			w.ScriptRegister(0), w.ScriptRegister(1), w.ScriptRegister(2), w.ScriptRegister(3), w.ScriptRegister(4))
-	}
-	u1, _ := w.Entity(1)
-	u2, _ := w.Entity(2)
-	if u1.X != 5 || u1.Y != 4 || u2.X != 4 || u2.Y != 4 {
-		t.Fatalf("positions after check 22: u1=(%d,%d) u2=(%d,%d), want (5,4) (4,4)", u1.X, u1.Y, u2.X, u2.Y)
-	}
-	// Second pass: (2, 3) is now empty so register 4 becomes 0.
-	w.scriptPass(nil)
-	if got := w.ScriptRegister(4); got != 0 {
-		t.Fatalf("after relocation, check 22 on vacated cell = %d, want 0", got)
-	}
-	// Occupied cell targeting a blocked cell (6, 6): still returns 1 and unit stays at (5, 4).
-	blocked := secondGameScript(t, []ScriptCheck{
-		{Op: ScriptCheckCellObject, Register: 0, Args: [10]int32{5, 4, 6, 6}},
-	}, nil, nil)
-	if err := w.RestoreScriptProgram(blocked); err != nil {
-		t.Fatal(err)
-	}
-	w.scriptPass(nil)
-	u1, _ = w.Entity(1)
-	if w.ScriptRegister(0) != 1 || u1.X != 5 || u1.Y != 4 {
-		t.Fatalf("blocked target: reg0=%d pos=(%d,%d), want 1 (5,4)", w.ScriptRegister(0), u1.X, u1.Y)
-	}
-
-	rom1, err := NewScript([]ScriptCheck{{Op: ScriptCheckCellObject, Register: 0, Args: [10]int32{2, 3, 5, 4}}}, nil, []ScriptTrigger{{
-		Pairs:    [3]ScriptPair{{Left: 0, Right: 0, Cmp: ScriptCmpEQ, Used: true}},
-		Instants: acts(),
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(rom1.Unsupported(), []ScriptGap{{Kind: ScriptGapCheck, Op: ScriptCheckCellObject, Index: 0}}) || !slices.Equal(rom1.InertTriggers(), []int32{0}) {
-		t.Fatalf("ROM1 check 22 gaps=%+v inert=%v", rom1.Unsupported(), rom1.InertTriggers())
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, checks, nil, nil)},
+		{"first", mustScript(t, checks, nil, nil)},
+	} {
+		s := game.script
+		if gaps := s.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s: check 22 reported as gap: %+v", game.name, gaps)
+		}
+		grid := make([]byte, 8*8)
+		grid[6*8+6] = blockGround
+		w, err := NewTerrainWorld(1, Bounds{Width: 8, Height: 8}, ModeCanonical, Terrain{Block: grid}, []Entity{
+			{ID: 1, X: 2, Y: 3, HP: 10, MaxHP: 10, Domain: DomainGround},
+			{ID: 2, X: 4, Y: 4, HP: 10, MaxHP: 10, Domain: DomainAir},
+			{ID: 3, X: 5, Y: 5, HP: 0, MaxHP: 10, Domain: DomainGround},
+			{ID: 4, X: 1, Y: 1, HP: 10, MaxHP: 10, Domain: DomainGround, OffMap: true},
+		}, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.entities[0].ActorState = actorStatePatrol
+		w.scriptPass(nil)
+		if w.ScriptRegister(0) != 0 || w.ScriptRegister(1) != 0 || w.ScriptRegister(2) != 1 || w.ScriptRegister(3) != 0 || w.ScriptRegister(4) != 1 {
+			t.Fatalf("%s check 22 results: empty=%d air=%d body=%d offmap=%d ground=%d, want 0 0 1 0 1",
+				game.name, w.ScriptRegister(0), w.ScriptRegister(1), w.ScriptRegister(2), w.ScriptRegister(3), w.ScriptRegister(4))
+		}
+		u1, _ := w.Entity(1)
+		u2, _ := w.Entity(2)
+		if u1.X != 5 || u1.Y != 4 || u2.X != 4 || u2.Y != 4 {
+			t.Fatalf("%s positions after check 22: u1=(%d,%d) u2=(%d,%d), want (5,4) (4,4)", game.name, u1.X, u1.Y, u2.X, u2.Y)
+		}
+		// The accepted move stands the unit down (MOVE-129, R2-ENGINE-4297).
+		if u1.ActorState != actorStateAcquire || u1.PostX != 5 || u1.PostY != 4 {
+			t.Fatalf("%s: the moved unit holds state %#x post (%d,%d), want a stand at (5,4)", game.name, u1.ActorState, u1.PostX, u1.PostY)
+		}
+		// Second pass: (2, 3) is now empty so register 4 becomes 0.
+		w.scriptPass(nil)
+		if got := w.ScriptRegister(4); got != 0 {
+			t.Fatalf("%s: after relocation, check 22 on vacated cell = %d, want 0", game.name, got)
+		}
+		// Occupied cell targeting a blocked cell (6, 6): still returns 1 and unit stays at (5, 4).
+		blockedChecks := []ScriptCheck{{Op: ScriptCheckCellObject, Register: 0, Args: [10]int32{5, 4, 6, 6}}}
+		blocked := secondGameScript(t, blockedChecks, nil, nil)
+		if game.name == "first" {
+			blocked = mustScript(t, blockedChecks, nil, nil)
+		}
+		if err := w.RestoreScriptProgram(blocked); err != nil {
+			t.Fatal(err)
+		}
+		w.scriptPass(nil)
+		u1, _ = w.Entity(1)
+		if w.ScriptRegister(0) != 1 || u1.X != 5 || u1.Y != 4 {
+			t.Fatalf("%s blocked target: reg0=%d pos=(%d,%d), want 1 (5,4)", game.name, w.ScriptRegister(0), u1.X, u1.Y)
+		}
 	}
 }
 
-func TestSecondGameAction1IncrementsRegister902AndGapsRemain(t *testing.T) {
-	s := secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantCounter}}, []ScriptTrigger{{Instants: acts(0)}})
-	if gaps := s.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("ROM2 action 1 reported as gap: %+v", gaps)
-	}
-	w := scriptWorld(t, s, nil)
-	if got := w.ScriptRegister(902); got != 0 {
-		t.Fatalf("initial reg902=%d, want 0", got)
-	}
-	var firings []ScriptFiring
-	for n := 0; n < scriptPassPhase+1; n++ {
-		firings = append(firings, StepTraced(w, nil).Firings...)
-	}
-	if got := w.ScriptRegister(902); got != 1 {
-		t.Fatalf("after 1 pass reg902=%d, want 1", got)
-	}
-	if len(firings) != 1 || len(firings[0].Instants) != 1 || !firings[0].Instants[0].Supported || firings[0].Instants[0].Outcome != ScriptInstantStateChanged {
-		t.Fatalf("unexpected trace for action 1: %+v", firings)
-	}
-	w.scriptPass(nil)
-	if got := w.ScriptRegister(902); got != 2 {
-		t.Fatalf("after 2 passes reg902=%d, want 2", got)
+func TestAction1IncrementsTheCounterRegisterInBothGames(t *testing.T) {
+	for _, game := range []struct {
+		name     string
+		script   *Script
+		register int32
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantCounter}}, []ScriptTrigger{{Instants: acts(0)}}), 902},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantCounter}}, []ScriptTrigger{{Instants: acts(0)}}), 90},
+	} {
+		s, register := game.script, game.register
+		if gaps := s.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s action 1 reported as gap: %+v", game.name, gaps)
+		}
+		w := scriptWorld(t, s, nil)
+		if got := w.ScriptRegister(register); got != 0 {
+			t.Fatalf("%s initial reg%d=%d, want 0", game.name, register, got)
+		}
+		var firings []ScriptFiring
+		for n := 0; n < scriptPassPhase+1; n++ {
+			firings = append(firings, StepTraced(w, nil).Firings...)
+		}
+		if got := w.ScriptRegister(register); got != 1 {
+			t.Fatalf("%s after 1 pass reg%d=%d, want 1", game.name, register, got)
+		}
+		if len(firings) != 1 || len(firings[0].Instants) != 1 || !firings[0].Instants[0].Supported || firings[0].Instants[0].Outcome != ScriptInstantStateChanged {
+			t.Fatalf("%s unexpected trace for action 1: %+v", game.name, firings)
+		}
+		w.scriptPass(nil)
+		if got := w.ScriptRegister(register); got != 2 {
+			t.Fatalf("%s after 2 passes reg%d=%d, want 2", game.name, register, got)
+		}
 	}
 
-	rom1, err := NewScript(nil, []ScriptInstant{{Op: ScriptInstantCounter}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(rom1.Unsupported(), []ScriptGap{{Kind: ScriptGapInstant, Op: ScriptInstantCounter, Index: 0}}) {
-		t.Fatalf("ROM1 action 1 gaps=%+v", rom1.Unsupported())
-	}
-
-	// Actions 11, 27 and 31 have second-game rows.
-	debt := secondGameScript(t, nil, []ScriptInstant{{Op: 11}, {Op: 27}, {Op: 31}}, nil)
-	if gaps := debt.Unsupported(); len(gaps) != 0 {
-		t.Fatalf("ROM2 action gaps=%+v, want none", gaps)
+	// Actions 11, 27 and 31 run in both games.
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: 11}, {Op: 27}, {Op: 31}}, nil)},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: 11}, {Op: 27}, {Op: 31}}, nil)},
+	} {
+		if gaps := game.script.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s action gaps=%+v, want none", game.name, gaps)
+		}
 	}
 }
 

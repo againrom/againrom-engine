@@ -17,12 +17,12 @@
 0 true 0x11|Item presence|DO-|4:unit,8:item
 0 true 0x12|Lose if unit dies|DO-|4:unit
 0 true 0x13|Read variable|DO-|1:variable
-0 true 0x14|Unknown operation|---|3:player
+0 true 0x14|Player's standing buildings|DO-|3:player
 0 true 0x15|Structure field|DO-|9:structure
-0 true 0x16|Move object check|D--|5:cell,6:,5:cell2,6:
+0 true 0x16|Move unit from cell|DO-|5:cell,6:,5:cell2,6:
 0 true 0x10002|Constant / variable preset|DO-|1:value
 0 true 0x4101|Health below (Againrom)|DOA|4:unit,1:health
-0 false 0x1|Unknown operation|---|empty
+0 false 0x1|Add 1 to the script counter|DO-|empty
 0 false 0x2|Send message|DO-|1:message
 0 false 0x3|Set variable|DO-|1:variable,1:value
 0 false 0x4|Win|DO-|empty
@@ -32,7 +32,7 @@
 0 false 0x8|Increment variable|DO-|1:variable
 0 false 0x9|No-op arm|D--|empty
 0 false 0xa|Set relation|DO-|1:player,1:player2,1:value
-0 false 0xb|Unknown operation|D--|4:unit,4:unit2,8:item
+0 false 0xb|Move item between units|DO-|4:unit,4:unit2,8:item
 0 false 0xc|Create item|DO-|4:unit,8:item
 0 false 0xd|Take item|DO-|4:unit,8:item
 0 false 0x10|Take unit off map|DO-|4:unit
@@ -46,10 +46,11 @@
 0 false 0x18|Cast at unit|DO-|5:cell,6:,4:unit,1:spell,1:power
 0 false 0x19|Set cell tail|DO-|1:spell,1:power,5:cell,6:
 0 false 0x1a|Set structure field|DO-|9:structure,1:value
-0 false 0x1b|Move unit|D--|4:unit,5:cell,6:
+0 false 0x1b|Move unit to cell|DO-|4:unit,5:cell,6:
 0 false 0x1c|Give entire inventory|DO-|4:unit,4:unit2
 0 false 0x1d|Set cell effect duration|DO-|5:cell,6:,1:spell,1:time
 0 false 0x1e|Set unit effect duration|DO-|4:unit,1:spell,1:time
+0 false 0x1f|Set group's Outpost respawn timer|DO-|2:group,1:countdown
 0 false 0x20|Take group off map|DO-|2:group
 0 false 0x21|Return group to map|DO-|2:group
 0 false 0x22|Set unit field|DO-|4:unit,1:selector,1:value
@@ -76,16 +77,16 @@
 1 true 0x11|Unit holds item|DO-|4:unit,8:item
 1 true 0x12|Lose if unit dies|DO-|4:unit
 1 true 0x13|Variable|DO-|1:variable
-1 true 0x14|Count of a player's buildings with parameter 3 above 0|DO-|3:player
+1 true 0x14|Player's standing buildings|DO-|3:player
 1 true 0x15|Parameter 3 of the building with a type-4 id|DO-|9:
-1 true 0x16|Terrain cell exists|DO-|5:cell,6:,1:,1:
+1 true 0x16|Move unit from cell|DO-|5:cell,6:,5:cell2,6:
 1 true 0x17|Campaign variable|DO-|1:scenariovar
 1 true 0x18|Sub-objective state|DO-|1:objective
 1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:layer
 1 true 0x1a|Unit effect active|DO-|4:unit,1:effect
 1 true 0x1b|Unit on cell centre|DO-|none
 1 true 0x10002|Number|DO-|none
-1 false 0x1|Add 1 to a session counter and to register 902|DO-|empty
+1 false 0x1|Add 1 to the script counter|DO-|empty
 1 false 0x2|Show event text|DO-|1:eventtext
 1 false 0x3|Set variable|DO-|1:variable,1:value
 1 false 0x4|Win|DO-|empty
@@ -94,7 +95,7 @@
 1 false 0x8|Add 1 to variable|DO-|1:variable
 1 false 0x9|No effect|D--|none
 1 false 0xa|Change relation|DO-|1:player,1:player2,1:value
-1 false 0xb|Item from first unit's bag to second unit's bag (effect not read)|DO-|4:unit,4:unit2,8:item
+1 false 0xb|Move item between units|DO-|4:unit,4:unit2,8:item
 1 false 0xc|Give new item|DO-|4:unit,8:item
 1 false 0xd|Destroy unit's item|DO-|4:unit,8:item
 1 false 0x10|Take unit off the map|DO-|4:unit

@@ -49,7 +49,7 @@ func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.O
 		}
 		_, b := bindScriptParams(n, refs, &ScriptReport{}, false, p)
 		switch {
-		case !b.hasPlayer || b.player != sim.SelfSlot || b.unbuilt(p, refs):
+		case !b.hasPlayer || b.player != sim.SelfSlot || b.unbuilt(refs):
 		case op == sim.ScriptInstantGiveUnit && b.hasUnit:
 			units[int(b.unit)] = true
 		case op == sim.ScriptInstantGiveGroup && b.hasGroup:

@@ -56,7 +56,7 @@ func TestPointerSlotNamesTheInstantCompiledFromItsNode(t *testing.T) {
 	actions := []alm.ScriptNode{msg(1, 5), {Opcode: 0x10002, ID: 2}, missing, {Opcode: 0x80000000, ID: 4}, msg(5, 19)}
 	objects := []alm.Object{{Kind: 0x4a, Field12: 42}}
 	slots := pointerSlots(objects, []alm.StructureAction{{ID: 42, Gate: 1, Position: 4}}, actions)
-	s, rep, err := SecondGameScript.CompileFrom(alm.Script{Actions: actions}, ScriptRefs{})
+	s, rep, err := SecondGameScript.CompileFrom(alm.Script{Actions: actions}, ScriptRefs{Records: true})
 	if err != nil {
 		t.Fatal(err)
 	}

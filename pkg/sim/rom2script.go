@@ -13,22 +13,16 @@ const (
 )
 
 const (
-	ScriptCheckPlayerStructures     int32 = 20
-	ScriptCheckCellObject           int32 = 22
 	ScriptCheckScenario             int32 = 23
 	ScriptCheckObjective            int32 = 24
 	ScriptCheckCellEffect           int32 = 25
 	ScriptCheckUnitEffect           int32 = 26
 	ScriptCheckCentered             int32 = 27
-	ScriptInstantCounter            int32 = 1
 	ScriptInstantSetScenario        int32 = 35
 	ScriptInstantObjective          int32 = 36
 	ScriptInstantDiagnostic         int32 = 37
 	ScriptInstantTakeItemFromMap    int32 = 38
 	ScriptInstantClearGroupActivity int32 = 39
-	ScriptInstantMoveItem           int32 = 11
-	ScriptInstantRelocateUnit       int32 = 27
-	ScriptInstantOutpostCountdown   int32 = 31
 )
 
 type rom2ScriptState struct {
@@ -53,9 +47,9 @@ func (s *Script) Dialect() ScriptDialect {
 	return s.dialect
 }
 
-// scriptOpRows are the op bodies the second game adds to the shared ones. A
-// check row returns the register value and whether its unit exists; an instant
-// row applies the op. An op without a row runs the shared body.
+// scriptOpRows are the op bodies a game adds to the shared ones. A check row
+// returns the register value and whether its unit exists; an instant row
+// applies the op. An op without a row runs the shared body.
 type scriptOpRows struct {
 	check   map[int32]func(*World, ScriptCheck) (int32, bool)
 	instant map[int32]func(*World, ScriptInstant, *castObs)
@@ -79,30 +73,6 @@ func runObjectiveInstant(w *World, in ScriptInstant, obs *castObs) {
 func secondGameScriptRows() scriptOpRows {
 	return scriptOpRows{
 		check: map[int32]func(*World, ScriptCheck) (int32, bool){
-			// R2-ENGINE-1452: count the player's structures with positive signed +0x42.
-			ScriptCheckPlayerStructures: func(w *World, c ScriptCheck) (int32, bool) {
-				if !c.HasPlayer {
-					return 0, false
-				}
-				var n int32
-				for _, st := range w.structures {
-					if st.Owner == c.Player && int16(st.Field42) > 0 {
-						n++
-					}
-				}
-				return n, true
-			},
-			// R2-ENGINE-1450: cell p1*256+p0; if occupied relocate to (low8 p2, low8 p3) and return 1.
-			ScriptCheckCellObject: func(w *World, c ScriptCheck) (int32, bool) {
-				key := cellKey(c.Args[0], c.Args[1])
-				x, y := int32(key&0xff), int32(key>>8)
-				ground, _ := w.cellLayerOccupants(x, y)
-				if len(ground) == 0 {
-					return 0, true
-				}
-				w.relocateActor(ground[0], c.Args[2]&0xff, c.Args[3]&0xff, nil)
-				return 1, true
-			},
 			ScriptCheckScenario: func(w *World, c ScriptCheck) (int32, bool) {
 				v, _ := w.ROM2ScenarioValue(c.Args[0])
 				return v, true
@@ -145,10 +115,6 @@ func secondGameScriptRows() scriptOpRows {
 			},
 		},
 		instant: map[int32]func(*World, ScriptInstant, *castObs){
-			// R2-ENGINE-1450: add 1 to register 902.
-			ScriptInstantCounter: func(w *World, _ ScriptInstant, _ *castObs) {
-				w.setRegisterAt(902, w.registerAt(902)+1)
-			},
 			ScriptInstantMessage: func(_ *World, in ScriptInstant, obs *castObs) {
 				obs.recordScriptMessage(in.Args[0])
 			},
@@ -168,15 +134,6 @@ func secondGameScriptRows() scriptOpRows {
 					w.runInstant(ScriptInstant{Op: ScriptInstantTakeItem, Unit: w.entities[i].ID, HasUnit: true, Item: in.Item, HasItem: true})
 				}
 			},
-			// R2-ENGINE-1701: p0 the group number, from a group slot when
-			// the node names one, p1 the countdown.
-			ScriptInstantOutpostCountdown: func(w *World, in ScriptInstant, _ *castObs) {
-				group, at := uint32(in.Args[0]), 1
-				if in.HasGroup || in.LateGroup {
-					group, at = in.Group, 0
-				}
-				w.setOutpostCountdown(group, in.Args[at])
-			},
 			ScriptInstantClearGroupActivity: func(w *World, in ScriptInstant, _ *castObs) {
 				if in.HasGroup {
 					if owner, ok := w.scriptGroupOwner(in.Group); ok {
@@ -186,29 +143,6 @@ func secondGameScriptRows() scriptOpRows {
 			},
 			ScriptInstantLose: func(w *World, in ScriptInstant, _ *castObs) {
 				w.lost = uint32(in.Args[0])
-			},
-			// R2-ENGINE-1699: one unit of the item leaves U's bag (the whole
-			// element at count 1, else one split off) and joins V's bag.
-			ScriptInstantMoveItem: func(w *World, in ScriptInstant, _ *castObs) {
-				w.moveScriptItem(in)
-			},
-			// R2-ENGINE-1700, R2-ENGINE-4297: an accepted cell move runs
-			// stand-down (order 0xc); a computer unit then takes Guard 0xb
-			// whether or not the cell took it. No state or off-map test (R2-ENGINE-4490).
-			ScriptInstantRelocateUnit: func(w *World, in ScriptInstant, obs *castObs) {
-				if !in.HasUnit {
-					return
-				}
-				i := indexOfEntity(w.entities, in.Unit)
-				if i < 0 {
-					return
-				}
-				if w.relocateActor(i, in.Args[0]&0xff, in.Args[1]&0xff, obs) {
-					w.standScriptedUnit(i, actorStateAcquire, keepOrderDestination)
-				}
-				if w.computerControlledUnit(w.entities[i]) {
-					w.standScriptedUnit(i, actorStateGuard, keepOrderDestination)
-				}
 			},
 		},
 	}
@@ -324,10 +258,10 @@ func (w *World) rom2CellEffect(key uint16, layer int32) bool {
 	return false
 }
 
-// moveScriptItem is action 11: the first element of U's bag holding the
-// node's item gives up one unit, the whole element at count 1, and that unit
-// joins V's bag, merged as a pickup merges (R2-ENGINE-1699). It uses the
-// give-all body's load mutation, so a refusal leaves both bags as they were.
+// moveScriptItem is action 11 in both games: the first element of U's bag
+// holding the node's item gives up one unit, the whole element at count 1,
+// and that unit joins V's bag, merged as a pickup merges (R2-ENGINE-1699).
+// A refusal leaves both bags as they were.
 func (w *World) moveScriptItem(in ScriptInstant) {
 	gi, ok := w.scriptItemHolder(in)
 	if !ok || !in.HasUnit2 {

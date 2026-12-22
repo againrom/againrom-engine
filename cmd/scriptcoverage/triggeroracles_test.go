@@ -83,9 +83,9 @@ func triggerClosureDropCells(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FirstGameScript.CompileFrom: %v", err)
 	}
-	wantReport := []mapload.ScriptCell{{X: 17, Y: 66}, {X: 0x1211, Y: 0x13}}
-	if !reflect.DeepEqual(rep.DropCells, wantReport) {
-		t.Fatalf("report DropCells = %+v, want %+v", rep.DropCells, wantReport)
+	wantReport := []uint16{0x4211, 0x1311}
+	if !reflect.DeepEqual(rep.PackedCoordinates, wantReport) {
+		t.Fatalf("report PackedCoordinates = %+v, want %+v", rep.PackedCoordinates, wantReport)
 	}
 	m := triggerClosureDropMap(alm.ScriptNode{Opcode: dropOpcode, Value: [10]uint32{17, 66}},
 		alm.ScriptNode{Opcode: 2, Value: [10]uint32{9, 9}},

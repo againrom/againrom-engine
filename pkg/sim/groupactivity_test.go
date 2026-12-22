@@ -21,14 +21,14 @@ func TestAnUnnamedGroupDecidesOnlyWithAPartyUnitNear(t *testing.T) {
 	if g := regGroup(t, w, 9, 19); g.AI[0x48] != 0 {
 		t.Fatal("the fixture's Group is named by a script")
 	}
-	// A script that names the Group only in a group-count check: the first
-	// game's binder marks nothing through it (AI-452); the second game's
-	// check marks the Group as before, and so does any other check.
+	// A script that names the Group only in a group-count check: neither
+	// game's binder marks anything through it (AI-452, R2-ENGINE-044); any
+	// other check marks the Group.
 	for _, tc := range []struct {
 		second bool
 		op     int32
 		named  byte
-	}{{false, ScriptCheckGroupCount, 0}, {true, ScriptCheckGroupCount, 1}, {false, ScriptCheckInBox, 1}} {
+	}{{false, ScriptCheckGroupCount, 0}, {true, ScriptCheckGroupCount, 0}, {false, ScriptCheckInBox, 1}, {true, ScriptCheckInBox, 1}} {
 		checks := []ScriptCheck{{Op: tc.op, Group: 19, HasGroup: true}}
 		s, err := NewScript(checks, nil, nil)
 		if tc.second {

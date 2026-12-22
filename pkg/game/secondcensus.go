@@ -36,7 +36,7 @@ func (c SecondCause) String() string {
 }
 
 // SecondOmission counts what one cause took out of a map's compiled script:
-// the nodes it omitted, the triggers omitted because a condition was, and the
+// the nodes it omitted, the triggers that name an omitted check, and the
 // built triggers that lost an action.
 type SecondOmission struct {
 	Nodes, Triggers, ActionTriggers int
@@ -411,6 +411,7 @@ func secondScript(c *SecondMapCensus, m *alm.Map, authored []alm.Unit, t *maploa
 	}
 	c.Checks, c.Instants, c.Triggers = len(src.Conditions), len(src.Actions), len(src.Triggers)
 	refs := campaignScriptRefs(m, t, party, 0)
+	refs.Records = true
 	_, fixture, err := mapload.SecondGameScript.CompileFrom(src, refs)
 	if err != nil {
 		return err
@@ -522,9 +523,10 @@ func scriptCastSpell(s sim.ScriptInstant) (uint16, bool) {
 	return 0, false
 }
 
-// secondOmissions attributes each omitted node, omitted trigger and built
-// trigger that lost an action to one cause. A node or trigger with several
-// causes takes the greatest, so a party artifact never hides a real gap.
+// secondOmissions attributes each omitted node, each authored trigger that
+// names an omitted check, and each built trigger that lost an action to one
+// cause. A node or trigger with several causes takes the greatest, so a party
+// artifact never hides a real gap.
 func secondOmissions(c *SecondMapCensus, src alm.Script, rep mapload.ScriptReport, authored []alm.Unit) {
 	type key struct {
 		cond bool
@@ -546,11 +548,11 @@ func secondOmissions(c *SecondMapCensus, src alm.Script, rep mapload.ScriptRepor
 		omittedAction[id] = true
 		c.Omitted[cause[key{false, id}]].Nodes++
 	}
-	omittedTrigger := make(map[int]bool, len(rep.OmittedTriggers))
-	for _, i := range rep.OmittedTriggers {
-		omittedTrigger[i] = true
+	for _, t := range src.Triggers {
+		if t.Left[0] == 0 {
+			continue
+		}
 		worst, any := SecondCause(0), false
-		t := src.Triggers[i]
 		for k := range t.Left {
 			for _, id := range [2]uint32{t.Left[k], t.Right[k]} {
 				if got, ok := cause[key{true, id}]; ok && (!any || got > worst) {
@@ -558,13 +560,11 @@ func secondOmissions(c *SecondMapCensus, src alm.Script, rep mapload.ScriptRepor
 				}
 			}
 		}
-		c.Omitted[worst].Triggers++
-	}
-	for i, t := range src.Triggers {
-		if omittedTrigger[i] || t.Left[0] == 0 {
+		if any {
+			c.Omitted[worst].Triggers++
 			continue
 		}
-		worst, any := SecondCause(0), false
+		worst = SecondCause(0)
 		for _, id := range t.Acts {
 			if !omittedAction[id] {
 				continue

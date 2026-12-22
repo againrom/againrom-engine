@@ -705,7 +705,17 @@ func relationFrom(groups []alm.Group, p scriptprofile.Profile) sim.Relations {
 	if err != nil {
 		return sim.Relations{}
 	}
-	offRosterBodies[p.OffRoster](&rel, groups)
+	for i, gi := range groups {
+		si := uint32(i) + 1
+		ki := kindZero(gi)
+		for j := i + 1; j < len(groups); j++ {
+			if ki != kindZero(groups[j]) {
+				sj := uint32(j) + 1
+				rel.Set(si, sj, 1)
+				rel.Set(sj, si, 1)
+			}
+		}
+	}
 	for i, g := range groups {
 		slot := uint32(i) + 1
 		for k, w := range g.Relation {
@@ -716,29 +726,11 @@ func relationFrom(groups []alm.Group, p scriptprofile.Profile) sim.Relations {
 	return rel
 }
 
-// offRosterBodies starts pairs outside the map roster by the profile's
-// offRosterRule.
-var offRosterBodies = [...]func(rel *sim.Relations, groups []alm.Group){
-	scriptprofile.OffRosterZero: func(*sim.Relations, []alm.Group) {},
-	scriptprofile.OffRosterHostileByKind: func(rel *sim.Relations, groups []alm.Group) {
-		// R2-ENGINE-4442: pairs outside the map roster start at 1 both ways
-		// when exactly one kind byte (+0x2c, with 2 stored as 0) is zero.
-		kindZero := func(g alm.Group) bool {
-			kind := byte(g.Participant)
-			return kind == 0 || kind == 2
-		}
-		for i, gi := range groups {
-			si := uint32(i) + 1
-			ki := kindZero(gi)
-			for j := i + 1; j < len(groups); j++ {
-				if ki != kindZero(groups[j]) {
-					sj := uint32(j) + 1
-					rel.Set(si, sj, 1)
-					rel.Set(sj, si, 1)
-				}
-			}
-		}
-	},
+// kindZero reports a participant kind of zero: the whole word 2, or a zero low
+// byte. A pair with exactly one such side starts hostile both ways
+// (AI-DIPLO-083, R2-ENGINE-4442).
+func kindZero(g alm.Group) bool {
+	return g.Participant == 2 || byte(g.Participant) == 0
 }
 
 // relationFor is relationFrom at the width of script's dialect; a nil script
