@@ -14,6 +14,14 @@ func (w *World) sessionBlessRules() bool {
 	return w.game.sessionBless && w.build.SessionBless && (w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay)
 }
 
+// TakesDiplomacy reports whether the session takes a player's change of its
+// relations: every map but a deathmatch or teamplay session under the Russian
+// server's rule (R2-ENGINE-4488).
+func (w *World) TakesDiplomacy() bool {
+	versus := w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay
+	return !w.build.SessionFixedDiplomacy || !w.build.SessionMap || !versus
+}
+
 // BuildRules are install and session inputs, carried across decode but never encoded.
 type BuildRules struct {
 	GameType             GameType
@@ -55,6 +63,11 @@ type BuildRules struct {
 	// SessionBless: the Russian server's deathmatch and teamplay Bless
 	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
 	SessionBless bool
+	// SessionFixedDiplomacy: the Russian server takes no diplomacy change in
+	// deathmatch and teamplay (R2-ENGINE-4488).
+	SessionFixedDiplomacy bool
+	// SessionSackEighth: see sackCullLimit (R2-ENGINE-4447).
+	SessionSackEighth bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install

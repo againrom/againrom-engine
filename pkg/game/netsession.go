@@ -247,7 +247,7 @@ type netDial struct {
 
 // newNetGame reads the character file a network game tells the other peer.
 func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
-	c, err := f.readStoredCharacter(file.store, file.row, file.name)
+	c, err := f.enteringCharacter(file)
 	if err != nil {
 		return nil, err
 	}
@@ -580,6 +580,7 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 		c, err := file.row.read(f, st.Character)
 		if err == nil {
 			parties[i], purses[i] = f.storedParty(c), c.purse
+			err = f.refuseCharacter(c)
 		}
 		if err == nil && len(parties[i]) == 0 {
 			err = fmt.Errorf("no party for the stored character")

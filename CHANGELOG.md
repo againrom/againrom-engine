@@ -134,6 +134,12 @@ modder or developer can notice gets no entry.
 - [ROM2] On a multiplayer map the buildings of a player who shares his sight with you stay named and can be pointed at, even out of your own sight.
 - [ROM2] With cheats unlocked, the lines of the Alt+letter debug keys now stay for 10 seconds, as in the original, instead of 3, and Alt+U has its empty line under the heading.
 - [BASE] A program that drives the map editor can try one trigger of the open map without playing it (`try_trigger`): the answer gives the values its conditions compare, whether it fires, and what each action changed or why it changed nothing. Nothing is written.
+- [ROM2] In a game for two over the network the monsters now attack both players and friendly sides are friendly to both, as the map says for the player's side; before, monsters left both players alone.
+- [ROM2] A unit of a player who shares his sight with you now uncovers the map as soon as it stops on a new spot, as your own units do.
+- [ROM2] On a multiplayer map the sack of a fallen hero no longer vanishes when too many sacks lie on the ground.
+- [ROM2] In the Russian game, multiplayer games other than cooperative keep far fewer sacks on the ground, as the Russian server does.
+- [ROM2] In the Russian game, deathmatch and teamplay no longer take changes from the Diplomacy window: opened again, it shows the marks that were there before.
+- [ROM2] A multiplayer character file that lacks the part with the worn items, or in the Russian game one larger than 65,535 bytes, no longer enters a map, as on the original's server. Characters made in earlier versions of this game still enter.
 
 ## 0.177.0
 

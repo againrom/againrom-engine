@@ -316,6 +316,28 @@ func (f *FrontEnd) readStoredCharacter(store CharacterStore, row characterStoreR
 	return c, err
 }
 
+// enteringCharacter is readStoredCharacter for a map entry, which refuses what
+// the list still shows (refuseCharacter).
+func (f *FrontEnd) enteringCharacter(file sessionFile) (storedCharacter, error) {
+	c, err := f.readStoredCharacter(file.store, file.row, file.name)
+	if err == nil {
+		err = f.refuseCharacter(c)
+	}
+	return c, err
+}
+
+// refuseCharacter is the refusal of a file no map entry takes: one past the
+// profile's limit (R2-SESSION-775) or with no worn section (R2-SESSION-891).
+func (f *FrontEnd) refuseCharacter(c storedCharacter) error {
+	if limit := f.Base().Profile.CharacterFileLimit; limit > 0 && len(c.doc) > limit {
+		return fmt.Errorf("character file is larger than %d bytes", limit)
+	}
+	if c.noWorn {
+		return errors.New("character file has no worn items section")
+	}
+	return nil
+}
+
 // characterFilePath is the listed file name inside dir, or a refusal.
 func characterFilePath(dir, name string, row characterStoreRow, fences []string, profile *runtimeProfileAccess) (string, error) {
 	if dir == "" || !namefold.HostEqual(filepath.Ext(name), row.ext) {

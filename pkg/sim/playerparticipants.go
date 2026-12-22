@@ -33,6 +33,26 @@ func (w *World) SeatHuman(slot uint32) {
 	}
 }
 
+// AdmitHumans gives each human seated above the map's roster the relations of
+// the roster's Self entry at slot self, both ways with slots 2 to 15; Self
+// gives it sight, and two seats are at 0 both ways (R2-ENGINE-5555,
+// R2-ENGINE-2073). A roster with no Self, self 0, admits with none.
+func (w *World) AdmitHumans(self uint32, seats []uint32) {
+	for _, seat := range seats {
+		if self != 0 {
+			for slot := uint32(2); slot <= 15; slot++ {
+				w.relations.Set(slot, seat, w.relations.Byte(slot, self))
+				w.relations.Set(seat, slot, w.relations.Byte(self, slot))
+			}
+			w.relations.Set(self, seat, relationLocked|relationVision)
+		}
+		for _, other := range seats {
+			w.relations.Set(seat, other, 0)
+		}
+		w.relations.Set(seat, seat, relationLocked|relationVision)
+	}
+}
+
 // seatedAwayFromSelf reports whether a start seated a human off SelfSlot.
 func (w *World) seatedAwayFromSelf() bool {
 	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {

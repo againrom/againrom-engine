@@ -1407,6 +1407,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 			if gold != 0 || len(items) != 0 {
 				w.pourSack(x, y, gold, items)
 			}
+			w.markHeroSack(i, x, y)
 			if w.equipment[i][slotWeapon].Empty() {
 				syncWeaponItem(&w.entities[i], ItemInstance{})
 			}

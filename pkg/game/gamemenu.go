@@ -81,8 +81,12 @@ func (mw *mapWorld) diplomacyLayout() ([ui.DiplomacyColumnKinds]byte, byte, bool
 }
 
 // keepDiplomacy queues the local Player's changed relations as the window's
-// OK left them and keeps each silent mark.
-func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) {
+// OK left them and keeps each silent mark. It reports false for a session
+// that takes no change (R2-ENGINE-4488).
+func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) bool {
+	if !mw.world.TakesDiplomacy() {
+		return false
+	}
 	now := mw.world.Relations()
 	colBits, mask, silentInMatrix := mw.diplomacyLayout()
 	for _, r := range relations {
@@ -107,6 +111,7 @@ func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) {
 			delete(mw.silent, r.Slot)
 		}
 	}
+	return true
 }
 
 type gameMenuAudioSetter interface {

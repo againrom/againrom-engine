@@ -79,6 +79,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.InnEnchantMark = p.InnEnchantMark
 	b.QuietSessionBlows = p.QuietSessionBlows
 	b.SessionBless = p.SessionBless
+	b.SessionFixedDiplomacy, b.SessionSackEighth = p.SessionFixedDiplomacy, p.SessionSackEighth
 	b.AppendAreaTarget, b.StructureWeaponSpell = p.AppendAreaTarget, p.StructureWeaponSpell
 }
 

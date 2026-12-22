@@ -154,6 +154,14 @@ type Profile struct {
 	// SessionBless: the Russian server's deathmatch and teamplay Bless
 	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
 	SessionBless bool
+
+	// SessionFixedDiplomacy, SessionSackEighth: see BuildRules (R2-ENGINE-4488,
+	// R2-ENGINE-4447).
+	SessionFixedDiplomacy, SessionSackEighth bool
+
+	// CharacterFileLimit is the longest character file a map entry takes, 0
+	// for the engine's own bound (R2-SESSION-775).
+	CharacterFileLimit int
 }
 
 // GameOf is the profile's game.
@@ -254,6 +262,10 @@ var Profiles = []Profile{
 		DeathSackCap:      1024,
 		QuietSessionBlows: true,
 		SessionBless:      true,
+		// The Russian dedicated server's rules, as the bless above.
+		SessionFixedDiplomacy: true,
+		SessionSackEighth:     true,
+		CharacterFileLimit:    0xffff,
 	},
 }
 

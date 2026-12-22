@@ -28,6 +28,9 @@ type Sack struct {
 	// runtimeID is the Sack's runtime id while it has no object row; the row's
 	// Token carries it after.
 	runtimeID uint32
+	// heroes: a session hero's death added to the sack, the original's +0x44,
+	// so the session pass keeps it (R2-ENGINE-5559, R2-ENGINE-2508).
+	heroes bool
 }
 
 // SackTokenValue is Sack's own `+0x1c` rule (ITEM-SACK-010): gold plus the
@@ -287,20 +290,48 @@ func (w *World) deathBagAt(x, y int32, items []ItemInstance) []ItemInstance {
 	return items
 }
 
+// markHeroSack marks the sack at (x, y), which entity i's death just added to,
+// when i is its owner's hero on a map whose pass reads the mark.
+func (w *World) markHeroSack(i int, x, y int32) {
+	if !w.game.sessionSackPass || !w.build.SessionMap {
+		return
+	}
+	if hero, ok := w.innHero(w.entities[i].Owner); !ok || hero.ID != w.entities[i].ID {
+		return
+	}
+	if j := w.savedGroundIndex(x, y); j >= 0 {
+		w.sacks[j].heroes = true
+	}
+}
+
+// sackCullLimit is the count the session pass removes sacks above: half the
+// map's width, an eighth of that by the Russian server's rule outside
+// cooperative play (R2-ENGINE-4446, R2-ENGINE-4447).
+func (w *World) sackCullLimit() int {
+	limit := int(w.bounds.Width) / 2
+	if w.build.SessionSackEighth && w.build.GameType != GameCooperative {
+		limit /= 8
+	}
+	return limit
+}
+
 // sessionSackPass is the second game's multiplayer ground-sack pass
-// (R2-ENGINE-4446): while the list holds more than trunc(W/2) sacks it removes
-// sacks from the head in list order; then at 1/21 below that bound it adds one
-// random sack with 0..3 items in [10, 500] and 100..500 gold.
+// (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks in list
+// order; then at 1/21 below trunc(W/2) it adds one random sack with 0..3 items
+// in [10, 500] and 100..500 gold.
 func (w *World) sessionSackPass() {
 	if !w.game.sessionSackPass || !w.build.SessionMap {
 		return
 	}
-	limit := int(w.bounds.Width) / 2
-	for len(w.sacks) > limit {
-		s := w.sacks[0]
+	for at, limit := 0, w.sackCullLimit(); at < len(w.sacks) && len(w.sacks) > limit; {
+		s := w.sacks[at]
+		if s.heroes {
+			at++
+			continue
+		}
 		if w.savedCellPlanes != nil || s.ObjectID != 0 && w.savedObjects != nil {
 			n := w.sourceMutationCopy(0)
-			n.sacks = n.sacks[1:]
+			n.sacks = slices.Delete(n.sacks, at, at+1)
 			if n.savedCellPlanes != nil {
 				if _, issue := n.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8); issue != "" {
 					return
@@ -317,9 +348,9 @@ func (w *World) sessionSackPass() {
 			*w = n
 			continue
 		}
-		w.sacks = w.sacks[1:]
+		w.sacks = slices.Concat(w.sacks[:at], w.sacks[at+1:])
 	}
-	if w.uniform(20) != 0 || len(w.sacks) >= limit || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if w.uniform(20) != 0 || len(w.sacks) >= int(w.bounds.Width)/2 || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
 		return
 	}
 	count := int(w.uniform(3))

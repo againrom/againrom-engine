@@ -218,7 +218,14 @@ func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
 	if w.deathSackRefuses(x, y) && !w.disposeSavedPack(i) {
 		return false
 	}
-	return w.dropSavedPackAt(i, gold, x, y)
+	held := gold != 0 || len(w.carried[i]) != 0
+	if !w.dropSavedPackAt(i, gold, x, y) {
+		return false
+	}
+	if held {
+		w.markHeroSack(i, x, y)
+	}
+	return true
 }
 
 func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {

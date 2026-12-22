@@ -160,17 +160,23 @@ func (e mapEntry) localRosterSlot() uint32 {
 // slots, and sets their control words to the human value when the table holds
 // their Players. A multiplayer map authors those slots as computers', which
 // leaves no unit of the party's side to keep the computer Groups' activity
-// gate open.
-func (e mapEntry) seatLocalHuman(w *sim.World) error {
+// gate open. Players a network session seats above the map's own take the
+// relations of its Self entry; the first game's sit on the roster.
+func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
 		return nil
 	}
+	w := ms.World
 	slots := []uint32{e.localRosterSlot()}
 	for _, o := range e.others {
 		slots = append(slots, o.slot)
 	}
 	for _, slot := range slots {
 		w.SeatHuman(slot)
+	}
+	if e.localRosterSlot() >= netSecondGameSeat {
+		_, self := mapload.SelfMark(ms.Map)
+		w.AdmitHumans(self, slots)
 	}
 	players, ok := w.CurrentPlayers()
 	if !ok {
@@ -408,7 +414,7 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	if r.fresh() {
 		r.fill.declareOutposts(ms.World)
-		if err := r.fill.seatLocalHuman(ms.World); err != nil {
+		if err := r.fill.seatLocalHuman(ms); err != nil {
 			return nil, nil, err
 		}
 		// The Self loop reads the local seat, so it runs after it; a LOAD

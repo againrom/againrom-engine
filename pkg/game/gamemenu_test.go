@@ -80,6 +80,22 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	if again2 := gameMenuContext(mw2, false, ""); !again2.Relations[1].Marks[ui.DiplomacySilent] || !again2.Relations[1].Marks[ui.DiplomacyVisible] {
 		t.Fatalf("second game relations read back %+v", again2.Relations)
 	}
+	// R2-ENGINE-4488: the Russian server takes the change in cooperative and
+	// arena sessions alone; the window's OK and a peer's command both ask.
+	for mode, taken := range map[sim.GameType]bool{sim.GameCooperative: true, sim.GameDeathmatch: false, sim.GameTeamplay: false, sim.GameArena: true} {
+		w2.SetBuildRules(sim.BuildRules{SessionMap: true, GameType: mode, SessionFixedDiplomacy: true})
+		before := w2.Relations().Byte(sim.SelfSlot, 5)
+		mw2.pending = nil
+		change := gameMenuContext(mw2, false, "")
+		change.Relations[1].Marks[ui.DiplomacyEnemy] = !change.Relations[1].Marks[ui.DiplomacyEnemy]
+		if change.Diplomacy(change.Relations) != taken || (len(mw2.pending) != 0) != taken {
+			t.Fatalf("game type %d: the window's change taken %v, want %v", mode, !taken, taken)
+		}
+		sim.Step(w2, []sim.Command{sim.SetRelation(sim.SelfSlot, 5, 1, ^before&1)})
+		if got := w2.Relations().Byte(sim.SelfSlot, 5) != before; got != taken {
+			t.Fatalf("game type %d: relation changed %v, want %v", mode, got, taken)
+		}
+	}
 }
 
 type menuSettingsPlayer struct {

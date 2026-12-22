@@ -32,6 +32,9 @@ type storedCharacter struct {
 	// items are the hero's items a file holds for the join, or nil where the
 	// join takes the generator's stock; a write with items stores them.
 	items *storedItems
+	// noWorn is a second-game file without section D that no version of this
+	// engine wrote.
+	noWorn bool
 	// doc is the loaded document a rewrite keeps; nil is a new file.
 	doc []byte
 	// tally is monsters killed, players killed and died as the file holds
@@ -110,6 +113,9 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		return storedCharacter{}, err
 	}
 	s.purse, s.items = c.E.Money, items
+	// The engine's first files had no D and zeros at A +0x2d..+0x2f, where the
+	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
+	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
 	s.tally = [3]uint32{c.E.Player[0], c.E.Player[2], c.E.Player[3]}
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
@@ -234,7 +240,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 		}
 		lockKey = path
 	}
-	c, err := f.readStoredCharacter(file.store, file.row, file.name)
+	c, err := f.enteringCharacter(file)
 	if err != nil {
 		return nil, err
 	}

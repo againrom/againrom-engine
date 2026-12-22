@@ -87,14 +87,16 @@ func (f *flow) toggleDiplomacyMark(mark int) {
 }
 
 // keepDiplomacy is OK: the changed relations go to the context's seam and
-// stand in the menu's context.
+// stand in the menu's context when it takes them, so a window opened after a
+// refusal shows the relations that hold.
 func (f *flow) keepDiplomacy() {
 	if f.menuContext.Diplomacy == nil || slices.Equal(f.diplomacy.relations, f.menuContext.Relations) {
 		return
 	}
 	kept := slices.Clone(f.diplomacy.relations)
-	f.menuContext.Diplomacy(slices.Clone(kept))
-	f.menuContext.Relations = kept
+	if f.menuContext.Diplomacy(slices.Clone(kept)) {
+		f.menuContext.Relations = kept
+	}
 }
 
 func (f *flow) diplomacyHeader() string {

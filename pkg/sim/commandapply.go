@@ -41,7 +41,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			continue
 		}
 		if c.Kind == KindSetRelation {
-			w.relations.setBits(c.Player, uint32(c.X), byte(c.Group), byte(c.Y))
+			if w.TakesDiplomacy() {
+				w.relations.setBits(c.Player, uint32(c.X), byte(c.Group), byte(c.Y))
+			}
 			continue
 		}
 		if c.Kind == KindDocumentRead {

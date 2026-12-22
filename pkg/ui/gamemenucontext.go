@@ -23,7 +23,7 @@ const (
 
 // GameMenuDiplomacy takes the relations the Diplomacy Settings window's OK
 // keeps.
-type GameMenuDiplomacy func([]GameMenuRelation)
+type GameMenuDiplomacy func([]GameMenuRelation) bool
 
 // QuestObjective is one shown row of the objectives window: its text and the
 // subobj.256 frame its state selects, NoObjectiveMark for none

@@ -192,6 +192,34 @@ func TestOlderCharacterFilesLoadUnchanged(t *testing.T) {
 	if s, err := secondStoredCharacter(second, joined); err != nil || s.items != nil {
 		t.Fatalf("a file joining from its choices read %+v, %v", s, err)
 	}
+	// A map entry takes the engine's own older shape, and refuses a file of the
+	// original's shape without D (R2-SESSION-891) and one past the profile's
+	// limit (R2-SESSION-775).
+	file.Worn = nil
+	bare, _ := a2c.Write(file)
+	limited := *second
+	archives := *second.Archives
+	limited.Archives = &archives
+	limited.Archives.Base.Profile.CharacterFileLimit = 0xffff
+	big := bytes.Repeat([]byte{0}, 0x10000)
+	for _, e := range []struct {
+		f     *FrontEnd
+		doc   []byte
+		pad   []byte
+		enter bool
+	}{{second, old, nil, true}, {second, joined, nil, true}, {second, bare, nil, false}, {second, old, big, true},
+		{&limited, old, big[:0xffff], true}, {&limited, old, big, false}} {
+		c, err := secondStoredCharacter(e.f, e.doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.doc = e.doc; e.pad != nil {
+			c.doc = e.pad
+		}
+		if err := e.f.refuseCharacter(c); (err == nil) != e.enter {
+			t.Fatalf("a file of %d bytes, worn section missing %v: entry %v, want %v", len(c.doc), c.noWorn, err, e.enter)
+		}
+	}
 	short := cases[0].record(t)
 	kept := slices.Clone(short)
 	s, err = firstStoredCharacter(first, short)

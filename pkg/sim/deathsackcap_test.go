@@ -81,6 +81,18 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	if got := w.Sacks(); len(got) != 16 || got[0].X != 4 {
 		t.Fatalf("after cull: len=%d first=%+v, want len=16 first X=4", len(got), got[0])
 	}
+	// The Russian server's limit is an eighth of that outside cooperative play
+	// (R2-ENGINE-4447).
+	for mode, want := range map[GameType]int{GameCooperative: 16, GameDeathmatch: 2, GameTeamplay: 2, GameArena: 2} {
+		eighth := makeWorld(true, true)
+		eighth.SetBuildRules(BuildRules{SessionMap: true, GameType: mode, SessionSackEighth: true})
+		if err := eighth.ReplaceGroundSacks(excess); err != nil {
+			t.Fatal(err)
+		}
+		if eighth.sessionSackPass(); len(eighth.Sacks()) != want {
+			t.Fatalf("game type %d culled to %d, want %d", mode, len(eighth.Sacks()), want)
+		}
+	}
 	// Spawn on an empty session map within 400 passes (chance 1/21 per pass).
 	wSpawn := makeWorld(true, true)
 	for i := 0; i < 400 && len(wSpawn.Sacks()) == 0; i++ {

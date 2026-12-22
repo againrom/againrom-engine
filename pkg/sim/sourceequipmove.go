@@ -557,6 +557,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 				w.sacks = cloneGroundSacks(w.sacks)
 				w.pourSack(x, y, gold, items)
 			}
+			w.markHeroSack(i, x, y)
 		}
 	}
 	w.carried[i] = nil

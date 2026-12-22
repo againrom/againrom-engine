@@ -56,10 +56,15 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 	f.words.DiplomacyHeader = "    Player           enemy  alliance  visible  silent"
 	f.pages.menu = gameMenuProfiles[1].profile
 	state := []GameMenuRelation{{Slot: 2, Name: "Hi", Marks: [DiplomacyColumnKinds]bool{DiplomacyAlliance: true}}, {Slot: 5, Name: "Monsters"}}
-	kept := 0
+	kept, refuses := 0, false
 	f.viewer.SetGameMenuContext(func() GameMenuContext {
 		return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap, Relations: state,
-			Diplomacy: func(r []GameMenuRelation) { kept, state = kept+1, r }}
+			Diplomacy: func(r []GameMenuRelation) bool {
+				if !refuses {
+					kept, state = kept+1, r
+				}
+				return !refuses
+			}}
 	})
 	now := time.Unix(0, 0)
 	click := func(r image.Rectangle) {
@@ -121,6 +126,12 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 	if again := open(); !again[len(words)].on {
 		t.Fatal("the window opened again does not show the kept mark")
 	}
+	refuses = true
+	click(enemy)
+	click(controls[len(controls)-2].rect)
+	if again := open(); !again[len(words)].on || !f.menuContext.Relations[1].Marks[DiplomacyEnemy] {
+		t.Fatal("the window opened after a refused change does not show the mark that holds")
+	}
 	f.pages.menu = GameMenuProfile{}
 	if f.rebuildGameMenu(gameMenuDiplomacyPage, 0); len(f.menuRows()) != len(state)*4+2 {
 		t.Fatalf("first game: %d rows, want four columns per player", len(f.menuRows()))
@@ -149,7 +160,7 @@ func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 			kept := 0
 			f.viewer.SetGameMenuContext(func() GameMenuContext {
 				return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap, Relations: state,
-					Diplomacy: func(r []GameMenuRelation) { kept, state = kept+1, r }}
+					Diplomacy: func(r []GameMenuRelation) bool { kept, state = kept+1, r; return true }}
 			})
 			now := time.Unix(0, 0)
 			click := func(r image.Rectangle) {

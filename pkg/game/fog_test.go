@@ -240,9 +240,23 @@ func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
 	}
 }
 
-// R2-ENGINE-4396: a body at rest lights its sight before the next refresh; a walking one does not.
+// R2-ENGINE-4396: a body at rest lights its sight before the next refresh; a
+// walking one does not. A body of a player who shares his sight, here seen by
+// player 2, does the same.
 func TestSecondGameFogLightsABodyThatHasComeToRest(t *testing.T) {
+	for _, viewer := range []uint32{sim.SelfSlot, 2} {
+		fogAtRest(t, viewer)
+	}
+}
+
+func fogAtRest(t *testing.T, viewer uint32) {
 	mw, _ := darknessFogWorld(t, true, false)
+	if viewer != sim.SelfSlot {
+		sim.Step(mw.world, []sim.Command{sim.SetRelation(sim.SelfSlot, viewer, 0x10, 0x10)})
+		mw.localSlot, mw.stamped = viewer, nil
+		mw.fog = newFogPlane(mw.fog.cols, mw.fog.rows)
+		mw.stampMoved()
+	}
 	const probe = 22*45 + 30
 	if mw.fog.explored[probe] != 0 {
 		t.Fatal("fixture: the probe cell is lit before the hero moves")

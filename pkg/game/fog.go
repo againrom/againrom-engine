@@ -148,10 +148,11 @@ func (p *fogPlane) project() []byte {
 }
 
 // stampMoved is the original's per-tick stamp (TERR-TILE-079): a drawable of
-// the local player whose cell differs from the cell it last stamped at ORs its
-// sight into the visible and explored layers. Nothing is cleared; the clear
-// stays with the period. The engine moves a body onto its next cell at the
-// first tick of the crossing, so that tick is the point of the move.
+// an owner the stamp's gate admits whose cell differs from the cell it last
+// stamped at ORs its sight into the visible and explored layers. Nothing is
+// cleared; the clear stays with the period. The engine moves a body onto its
+// next cell at the first tick of the crossing, so that tick is the point of
+// the move.
 //
 // A body met for the first time only records its cell: the opening refresh,
 // the period and the teleport arrival already light it. The constructor
@@ -171,7 +172,7 @@ func (mw *mapWorld) stampMoved() {
 	var moved []sim.EntityID
 	refreshed := mw.world.Tick()%fogPeriod == 0
 	for _, e := range mw.world.EntityView() {
-		if e.Owner != mw.localSlot {
+		if !mw.world.RevealsOwner(mw.localSlot, e.Owner) {
 			continue
 		}
 		at := image.Point{X: int(e.X), Y: int(e.Y)}
