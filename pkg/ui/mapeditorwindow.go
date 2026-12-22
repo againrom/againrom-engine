@@ -2472,9 +2472,6 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 		return popList
 	}
 	stack := e.popupStack()
-	if s, ok := e.serverSpec(); ok && p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) {
-		return popServer
-	}
 	for _, id := range slices.Backward(stack[:]) {
 		switch id {
 		case popList:
@@ -2486,6 +2483,11 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 				return popObject
 			}
 		}
+	}
+	// The MCP server connection window is drawn under the stack, so it takes
+	// only the press no window of the stack covers.
+	if s, ok := e.serverSpec(); ok && p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) {
+		return popServer
 	}
 	if s, ok := e.toolbarSpec(); ok && p.In(layoutPopup(s, e.font, e.bodyFont()).Rect) {
 		return popToolbar

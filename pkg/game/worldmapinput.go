@@ -100,26 +100,30 @@ func worldMapChoose(c worldMapCampaign) ui.TownAction {
 	return ui.TownAction{}
 }
 
-// endWorldMapScroll closes the briefing scroll phase: a map passage starts
-// its travel as beginWorldMapTravel does, else the mission opens at once.
+// endScroll closes the briefing scroll phase and answers the record it held
+// and whether a map passage travels there; ok is false when nothing opens.
+func (s *worldMapState) endScroll() (i int, travel, ok bool) {
+	if s == nil || !s.scroll {
+		return -1, false, false
+	}
+	i, travel = s.scrollIndex, s.scrollMap
+	s.scroll, s.scrollIndex, s.scrollMap = false, -1, false
+	ok = i >= 0 && i < len(s.missions) && (!travel || s.missions[i].Enabled)
+	return i, travel, ok
+}
+
+// endWorldMapScroll closes the scroll: a map passage starts its travel as
+// beginWorldMapTravel does, else the mission opens at once through arrival.
 func endWorldMapScroll(c worldMapCampaign) ui.TownAction {
 	s := c.worldMapNow()
-	if s == nil || !s.scroll {
+	i, travel, ok := s.endScroll()
+	switch {
+	case !ok:
 		return ui.TownAction{}
-	}
-	i, mapPassage := s.scrollIndex, s.scrollMap
-	s.scroll, s.scrollIndex, s.scrollMap = false, -1, false
-	if i < 0 || i >= len(s.missions) {
-		return ui.TownAction{}
-	}
-	if mapPassage {
-		if !s.missions[i].Enabled {
-			return ui.TownAction{}
-		}
+	case travel:
 		c.chooseWorldRecord(i)
 		return ui.TownAction{}
 	}
-	// A passage none opens the mission through arrival.
 	s.selected = i
 	return c.arriveWorldMap()
 }

@@ -468,9 +468,9 @@ func (e *MapEditor) keyEscape(string) error {
 		e.cancelPopup()
 	case e.treeTyping():
 		e.tree.search, e.tree.typing = "", false
-	case e.serverShown() && !e.catalog && e.message == "":
+	case e.serverShown() && !e.catalog && e.message == "" && !e.serverCovered():
 		e.closeServer()
-	case e.report.open && e.message == "":
+	case e.report.open && !e.serverShown() && e.message == "":
 		e.cancelPopup(popList)
 	case e.message != "":
 		e.message = ""

@@ -373,6 +373,20 @@ func (e *MapEditor) SetMCPConnection(line string, details ...MCPDetail) {
 // serverShown reports that the MCP server connection window stands.
 func (e *MapEditor) serverShown() bool { return e.report.open && e.report.corner }
 
+// serverCovered reports that a window of the popup stack is open, which is
+// drawn over the MCP server connection window: Esc closes that window first.
+func (e *MapEditor) serverCovered() bool {
+	for _, id := range e.popupStack() {
+		if id == popList && e.reportDocked() {
+			continue
+		}
+		if _, ok := e.popupLayoutOf(id); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // serverSpec is the MCP server connection window as data: the window
 // description of the connection panel, its rows with the chosen one marked,
 // the hint of the copy key and the corner the placement store keeps. It

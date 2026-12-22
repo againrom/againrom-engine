@@ -20,6 +20,9 @@ type campaignFlow struct {
 	campaign Campaign
 	missions mod.MissionData
 	graph    *ui.CampaignGraphPage
+	// in is what the fork reads its world map's texts from; nil for the
+	// install's own flow.
+	in *InstallResources
 }
 
 // newCampaignFlow is the one constructor of a campaign flow.

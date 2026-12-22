@@ -773,7 +773,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 			return true, nil
 		}
 		if e.worldMapPlaying() {
-			return true, e.modAction(WorldMapPlayKey, "")
+			return true, e.modAction(WorldMapPlayKey, WorldMapPlayStop)
 		}
 		if o.focus >= 0 && o.focus < len(o.fields) && o.buf[o.focus] != fieldInput(o.fields[o.focus]) {
 			o.buf[o.focus] = fieldInput(o.fields[o.focus])

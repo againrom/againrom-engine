@@ -191,13 +191,79 @@ func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
 	if s.worldPlay != nil {
 		t.Fatal("Esc left the preview running")
 	}
-	// The campaign's first mission has a point, but the game opens it without
-	// the world map: the button is off.
+	// The campaign's first mission has a point, but without a chosen passage
+	// the game opens it at once: the button is off.
 	s.inspector.worldArt.data.Missions[10] = 0
 	if err := graphField(t, e, worldMapMissionKey, "10"); err != nil {
 		t.Fatal(err)
 	}
 	if off() == "" {
 		t.Fatal("the first mission opens without the world map, and its button is on")
+	}
+}
+
+// The campaign's first mission, whose row the mod lacks, takes the map passage
+// and the briefing scroll from the page: each choice writes its key and is one
+// undo step, and Test path shows the scroll, then on Continue the cross.
+func TestWorldMapPageOpensTheFirstMissionByScrollAndCross(t *testing.T) {
+	_, e, s, _ := graphEditFixture(t, "")
+	s.inspector.worldArt = &worldMapAssets{
+		desc:    &WorldMapDescription{Records: "registry", Page: WorldMapPagePolicy{WinTravel: true}},
+		data:    &globalMapData{Objects: []globalMapObject{{Point: image.Pt(200, 50), Valid: true}}, Missions: map[int]int{10: 0}},
+		markers: map[string]*image.RGBA{}, markerTried: map[string]bool{}, texts: map[int]worldMapText{}, reads: map[string]int{},
+	}
+	for i := 0; i < 20 && !e.FocusModField(ui.WorldMapPlayKey); i++ {
+		if err := e.Key("package"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	steps := len(s.undoWorkspace)
+	for _, set := range [][2]string{{worldMapMissionKey, "10"}, {worldMapPassageKey, "1"}, {worldMapBriefingKey, "1"}} {
+		if err := graphField(t, e, set[0], set[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	row := func() mod.Mission {
+		d, err := mod.ParseMissions("ambush", mod.MissionsFile, []byte(writtenRows(t, s)), nil, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := newMissionIdentity(10, nil, d).row()
+		if m == nil {
+			return mod.Mission{}
+		}
+		return *m
+	}
+	if m := row(); m.Passage != mod.PassageMap || m.BriefingScreen != mod.BriefingScroll || len(s.undoWorkspace) != steps+2 {
+		t.Fatalf("written passage %q briefing-screen %q in %d steps", m.Passage, m.BriefingScreen, len(s.undoWorkspace)-steps)
+	}
+	if !slices.ContainsFunc(s.WorkspaceFields(ui.ModWorldMapScope), func(f ui.InspectionField) bool { return f.Key == "nobriefing" }) {
+		t.Fatal("the scroll of a mission without a briefing text is not warned of")
+	}
+	if !e.FocusModField(ui.WorldMapPlayKey) {
+		t.Fatal("no Test path button")
+	}
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.worldPlay; p == nil || !p.scroll || p.travelling() {
+		t.Fatalf("Test path does not hold at the scroll: %+v", p)
+	}
+	at, ok := e.PopupWorldMapPoint(image.Pt(580, 20))
+	if !ok {
+		t.Fatal("the page shows no map")
+	}
+	mockClicker(t).click(e, image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}, true, "Continue")
+	if p := s.worldPlay; p == nil || p.scroll || !p.crossOnly || !p.travelling() || p.missions[p.selected].Number != 10 {
+		t.Fatalf("Continue does not play the cross: %+v", p)
+	}
+	if err := e.Key("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Undo(); err != nil || row().BriefingScreen != "" || row().Passage != mod.PassageMap {
+		t.Fatalf("the first undo leaves %+v: %v", row(), err)
+	}
+	if _, err := s.Undo(); err != nil || row().Passage != "" {
+		t.Fatalf("the second undo leaves %+v: %v", row(), err)
 	}
 }

@@ -159,13 +159,16 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 	case declared == mod.PassageNone:
 	case declared == mod.PassageBrief:
 		p.kind = passageBrief
+	case n == 0:
+		// A new game shows nothing by default. Its party has no point to leave
+		// from: a map passage plays the destination Cross at the mission's
+		// point.
+		if declared == mod.PassageMap && target {
+			p.kind, p.crossOnly = passageMap, true
+		}
 	case road:
 		p.kind = passageMap
 	case row != nil && !walks && target:
-		p.kind, p.crossOnly = passageMap, true
-	case row != nil && n == 0 && declared == mod.PassageMap && target:
-		// A new game's main party has no point to leave from: the map plays
-		// the destination Cross at the mission's point.
 		p.kind, p.crossOnly = passageMap, true
 	case installed && declared == "":
 	case row != nil:

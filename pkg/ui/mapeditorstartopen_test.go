@@ -205,6 +205,7 @@ func TestMapEditorMapsWindowListsModsAndFileOpensAMapOrMod(t *testing.T) {
 // Opening a map while the MCP server window stands leaves that corner window
 // the only window with the connection rows: the list popup is no second
 // connection window, and the corner window keeps its corner.
+// The mod window drawn over it still closes.
 func TestMapEditorMCPConnectionWindowIsNotListedTwiceAfterOpeningAMap(t *testing.T) {
 	e := startsWithModsEditor(t, &modListHost{})
 	e.SetMCPConnection("MCP http://127.0.0.1:8765/mcp", MCPDetail{Value: "http://127.0.0.1:8765/mcp"})
@@ -224,5 +225,35 @@ func TestMapEditorMCPConnectionWindowIsNotListedTwiceAfterOpeningAMap(t *testing
 	e.openReport([]InspectionFinding{{Text: "x"}}, "Check", nil)
 	if e.serverShown() || e.listKind() != "report" {
 		t.Fatal("the map check report does not replace the server window")
+	}
+	// The mod window is drawn over the connection window: its cross and Esc
+	// close it while the connection window stands, and that one closes by its
+	// own cross.
+	w, _ := newModesEditor(t, "workspace")
+	w.Layout(1920, 1080)
+	w.SetMCPConnection("MCP http://127.0.0.1:8765/mcp", MCPDetail{Value: "http://127.0.0.1:8765/mcp"}, MCPDetail{Label: "Bearer token: ", Value: "0123456789abcdef"},
+		MCPDetail{Label: "Token file: ", Value: "mapedit-mcp.json"}, MCPDetail{Label: "Port: ", Value: "8765"}, MCPDetail{Label: "Tools: ", Value: "80"})
+	for _, how := range []string{"cross", "escape"} {
+		if err := w.Key("package"); err != nil || !w.ModWindowOpen() {
+			t.Fatalf("the mod window did not open: %v", err)
+		}
+		l, _ := w.popupLayoutOf(popObject)
+		corner, _ := w.popupLayoutOf(popServer)
+		if !center(l.Close).In(corner.Rect) {
+			t.Fatalf("the cross at %v stands off the connection window %v", l.Close, corner.Rect)
+		}
+		if how == "cross" {
+			chromeClick(w, center(l.Close))
+		} else if err := w.Key("escape"); err != nil {
+			t.Fatal(err)
+		}
+		if w.ModWindowOpen() || !w.serverShown() {
+			t.Fatalf("%s: mod window open %t, connection window shown %t", how, w.ModWindowOpen(), w.serverShown())
+		}
+	}
+	corner, _ := w.popupLayoutOf(popServer)
+	chromeClick(w, center(corner.Close))
+	if w.serverShown() {
+		t.Fatal("the cross left the connection window open")
 	}
 }

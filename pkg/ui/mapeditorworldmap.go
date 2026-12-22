@@ -18,15 +18,19 @@ type InspectionWorldMap struct {
 	Picture *image.RGBA
 	Marks   []WorldMapMark
 	// Playing is a path preview running in Picture: the window advances it
-	// one step each frame (WorldMapStepKey) until the host ends it.
+	// one step each frame (WorldMapStepKey) until the host ends it, and a
+	// press on the picture sends the field "press X,Y", the game's own press.
 	Playing bool
 }
 
 // WorldMapStepKey is the W field whose set advances a running path preview by
-// one frame; WorldMapPlayKey starts the preview or, while it runs, stops it.
+// one frame; WorldMapPlayKey starts the preview or, while it runs, continues
+// from its briefing scroll or stops it. WorldMapPlayStop, its value, stops the
+// preview in any phase.
 const (
-	WorldMapStepKey = "step"
-	WorldMapPlayKey = "play"
+	WorldMapStepKey  = "step"
+	WorldMapPlayKey  = "play"
+	WorldMapPlayStop = "stop"
 )
 
 // worldMapPlaying reports that the shown World map page runs a path preview.
@@ -412,13 +416,18 @@ func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image
 // worldMapClick is a press on the map's ground at p in layout l of spec s: on
 // another mission's dot it chooses that mission; elsewhere on the picture it
 // sends field f the move of the chosen mission's point there. A chosen
-// mission the install's map places, or none, takes no point.
+// mission the install's map places, or none, takes no point. While a path
+// preview runs the press is the preview's.
 func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField, p image.Point) {
 	frame := worldMapFrameOf(s, f)
 	at := p.Sub(l.Canvas.Min.Sub(l.CanvasAt))
 	world := frame.World(at)
 	cell := image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}
 	if l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() || frame.Rect.Intersect(cell).Empty() {
+		return
+	}
+	if f.WorldMap.Playing {
+		_ = e.modAction(f.Key, fmt.Sprintf("press %d,%d", world.X, world.Y))
 		return
 	}
 	chosen := WorldMapMark{}

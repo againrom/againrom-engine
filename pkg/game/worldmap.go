@@ -573,7 +573,7 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	}
 	at, set := t.worldPosition, t.worldPositionSet
 	s := page.openWorldMap(page.opening(), records)
-	s.returnMission, s.brief, s.crossOnly = 0, p.kind == passageBrief, p.crossOnly
+	s.returnMission, s.brief = 0, p.kind == passageBrief
 	if s.brief {
 		// The text moves no party: the position stays as the last road left it.
 		t.worldPosition, t.worldPositionSet = at, set
@@ -581,29 +581,11 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		s.roads, s.anchors = nil, nil
 		return true
 	}
-	if p.scroll {
-		if i < 0 || i >= len(s.missions) || !s.missions[i].Enabled {
-			return false
-		}
-		s.scroll, s.scrollIndex, s.scrollMap = true, i, p.kind == passageMap
-		if p.kind == passageMap && !p.crossOnly {
-			for _, o := range p.origins[1:] {
-				if m := b.placePoint(o); m.Enabled {
-					s.anchors = append(s.anchors, m.Anchor)
-				}
-			}
-		}
-		return true
-	}
 	if !s.missions[i].Enabled {
 		return false
 	}
-	if p.kind == passageMap && !p.crossOnly {
-		for _, o := range p.origins[1:] {
-			if m := b.placePoint(o); m.Enabled {
-				s.anchors = append(s.anchors, m.Anchor)
-			}
-		}
+	if s.holdPassage(b, p, i) {
+		return true
 	}
 	page.chooseWorldRecord(i)
 	return s.travellingTo(i)

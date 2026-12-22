@@ -1792,6 +1792,10 @@ alone), then the mission opens. With `passage = "none"` the mission opens at
 once after Continue, and the world map's home position becomes the mission's point, as a road's arrival sets it. `passage = "brief"` ignores it. On New Game the mission that opens is the one built for the generated hero, and no SAV is offered while the passage shows. The first mission New
 Game opens takes part too: a row for mission 10 with `passage = "map"` shows
 the cross at its point (the party has no point to leave from) before it opens.
+Without `passage`, or with `brief`, New Game shows no passage; without
+`passage`, `briefing-screen = "scroll"` still shows the scroll, and Continue
+opens the mission. The editor sets both keys on the mod window's World map
+page, and its Test path button plays them.
 
 ```toml
 [[mission]]

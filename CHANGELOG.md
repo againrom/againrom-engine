@@ -85,6 +85,12 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The World map page of the mod window now lets you choose how the first mission (10) opens: as the game decides (nothing is shown) or by the world map with the cross at the mission's point; Test path plays it.
+- [BASE] The World map page has a new choice, Briefing: a scroll with the mission's briefing shows over the map with the mission's flag, and Continue starts the road or the cross. Test path plays the scroll too, and a mission without a briefing text says so.
+- [BASE] The briefing scroll before a mission is as wide as its text; the text ran over the scroll's edge onto the map.
+- [BASE] A first mission with a briefing scroll and no chosen passage shows its scroll and then opens, not a black screen with its text.
+- [BASE] The MCP command write_mission accepts briefing-screen; it refused it as an unknown field.
+- [BASE] The Mod window and every other window of the map editor close by their cross and by Esc while the MCP window is open: a press goes to the window drawn on top.
 - [BASE] The map editor does less work on every frame: with a Russian install its texts no longer reread the language file, and the state of the open mod and the pictures of units in windows are worked out only when something changes.
 - [BASE] The map editor draws the map, its marks and the passability colours again only when they, the camera or a view change: an idle editor, a moving pointer and an open menu stay smooth on large maps.
 - [BASE] The windows of the map editor with long lists (sacks, groups, spells on cells, the report) build their rows once and keep them until something in them changes, so they open and scroll without a stutter on large maps.

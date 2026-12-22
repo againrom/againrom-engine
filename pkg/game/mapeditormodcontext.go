@@ -299,7 +299,9 @@ func (m *editorMod) description() mod.MissionData {
 
 // forkFlow is an admitted fork's campaign flow, at open and for the draft.
 func forkFlow(f *FrontEnd) *campaignFlow {
-	return newCampaignFlow(f.Campaign.Value(), tableMissions(f.Table))
+	flow := newCampaignFlow(f.Campaign.Value(), tableMissions(f.Table))
+	flow.in = &InstallResources{Archives: f.Archives, Table: f.Table, Font: f.Font, Words: f.Words}
+	return flow
 }
 
 func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {

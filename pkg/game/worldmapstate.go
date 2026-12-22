@@ -182,6 +182,24 @@ func (s *worldMapState) travellingTo(i int) bool {
 	return s.selected == i && (len(s.route) > 0 || s.crossOnly)
 }
 
+// holdPassage readies the open map for passage p into record i: the Cross
+// alone, or the points of its further origins. True reports that p's briefing
+// scroll is up and holds the passage until Continue (endWorldMapScroll).
+func (s *worldMapState) holdPassage(b worldMapEntryBuilder, p passage, i int) bool {
+	s.crossOnly = p.crossOnly
+	if p.kind == passageMap && !p.crossOnly && len(p.origins) > 0 {
+		for _, o := range p.origins[1:] {
+			if m := b.placePoint(o); m.Enabled {
+				s.anchors = append(s.anchors, m.Anchor)
+			}
+		}
+	}
+	if p.scroll {
+		s.scroll, s.scrollIndex, s.scrollMap = true, i, p.kind == passageMap
+	}
+	return p.scroll
+}
+
 // startTravel (re)starts travel to record i from the party's own current
 // position and reports whether the record can be travelled to.
 func (s *worldMapState) startTravel(i int) bool {

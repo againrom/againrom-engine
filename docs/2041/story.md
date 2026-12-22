@@ -20,9 +20,12 @@ Existing mods and the installed campaign play as before.
 3. Continue, or Enter, removes the scroll; the road, else the cross, plays; the mission opens.
 4. passage none with scroll: the mission opens at once after Continue.
 5. briefing-screen defaults to none; another value is refused when the mod loads.
-6. passage brief is unchanged and ignores briefing-screen.
+6. passage brief is unchanged and ignores briefing-screen; on New Game it shows nothing.
 7. On New Game the passage ends in the one mission built for the generated hero, with its opening movie.
-8. No SAV is offered while that passage shows; Esc never leaves for the town.
+8. The first mission without passage opens at once, after Continue when its row asks for the scroll.
+9. The editor's World map page offers both keys on a mission a win or New Game opens, each choice one undo step.
+10. Test path plays the game's own scroll, Continue, then the road or the cross.
+11. No SAV is offered while that passage shows; Esc never leaves for the town.
 
 ## Code
 
@@ -34,6 +37,7 @@ Existing mods and the installed campaign play as before.
 | world-map mission flag | the Available flag drawing | drawn at the mission's point |
 | scroll frame and text | `drawWorldMapScrollFrame`, `drawWorldMapBriefIn` | card and brief use them too |
 | Continue button | the town card, titled with the existing Continue word | hit by `WorldMapCardAt` |
+| editor's choices and preview | `passageFields`, `worldMapPreview` | first mission too; scroll by `holdPassage` |
 | New Game start | `prepareFreshGame` | prepared mission entered on arrival |
 
 ## Proof
@@ -41,7 +45,8 @@ Existing mods and the installed campaign play as before.
 | test | rules |
 |---|---|
 | `TestMissionPassageScroll` | 1, 2, 4, 5, 6 |
-| `TestWorldMapScrollEndsOnContinue` | 3, 4, 7, 8 |
+| `TestWorldMapScrollEndsOnContinue` | 3, 4, 7, 11 |
+| `TestWorldMapPageOpensTheFirstMissionByScrollAndCross` | 1, 2, 3, 8, 9, 10 |
 
 Release tests at the release: none.
 

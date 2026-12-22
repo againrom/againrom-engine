@@ -408,7 +408,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if v.ScrollOpen && v.ScrollMission >= 0 && v.ScrollMission < len(v.Missions) {
 		m := v.Missions[v.ScrollMission]
 		r := worldMapScrollRect()
-		drawWorldMapScrollFrame(dst, r, v.Scroll[0], v.Scroll[1], v.Scroll[2])
+		drawWorldMapScrollFrame(dst, r, v.Scroll[0], v.Scroll[1], v.Scroll[2], true)
 		drawWorldMapBriefIn(dst.SubImage(r.Inset(10)).(*image.RGBA), v, m, worldMapInk, r.Dx()-24)
 	}
 	if !v.HideScrolls || v.ScrollOpen {
@@ -451,9 +451,9 @@ func worldMapScrollRect() image.Rectangle {
 // drawWorldMapScrollFrame draws a scroll in its three pieces, or the flat
 // paper panel where a piece is absent: the card's frame and the briefing
 // scroll's.
-func drawWorldMapScrollFrame(dst *image.RGBA, r image.Rectangle, top, paper, bottom image.Image) {
+func drawWorldMapScrollFrame(dst *image.RGBA, r image.Rectangle, top, paper, bottom image.Image, widen bool) {
 	if worldMapImagePresent(top) && worldMapImagePresent(paper) && worldMapImagePresent(bottom) {
-		drawFrame(dst, frameSpec{Kind: frameScroll, Rect: r, Scroll: [3]image.Image{top, paper, bottom}})
+		drawFrame(dst, frameSpec{Kind: frameScroll, Rect: r, Scroll: [3]image.Image{top, paper, bottom}, Widen: widen})
 		return
 	}
 	s := panelFrame(r, worldMapPaper, worldMapBorder)
@@ -467,7 +467,7 @@ func drawWorldMapCard(dst *image.RGBA, v WorldMapView, index, slot int, title, _
 	if index < 0 {
 		top, paper, bottom = v.Pressed[0], v.Pressed[2], v.Pressed[1]
 	}
-	drawWorldMapScrollFrame(dst, r, top, paper, bottom)
+	drawWorldMapScrollFrame(dst, r, top, paper, bottom, false)
 	clipped := dst.SubImage(r.Inset(7)).(*image.RGBA)
 	if v.Font != nil {
 		// The mission title files end in a line break; measuring it would put
