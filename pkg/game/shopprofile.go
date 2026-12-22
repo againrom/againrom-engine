@@ -62,6 +62,9 @@ var chapterShopProfile = shopProfile{
 	join:    func(ShopItem, ShopItem) bool { return false },
 	lotJoin: func(ShopItem, ShopItem) bool { return true },
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
+		if s.records[s.location] == nil {
+			return // a town whose file has no Shop record stocks nothing
+		}
 		copy(out[:], shopstock.Generate(s.stockProfile(t, r), r))
 		return
 	},
