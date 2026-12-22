@@ -111,15 +111,11 @@ and adds the new file to the table below.
 | File |
 |---|
 | `docs/divergences/accepted/base/audio.md` |
-| `docs/divergences/accepted/base/campaign-and-town.md` |
 | `docs/divergences/accepted/base/client.md` |
 | `docs/divergences/accepted/base/combat.md` |
 | `docs/divergences/accepted/base/inventory.md` |
-| `docs/divergences/accepted/base/magic.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
-| `docs/divergences/accepted/base/map-editor.md` |
 | `docs/divergences/accepted/base/menus.md` |
-| `docs/divergences/accepted/base/mods.md` |
 | `docs/divergences/accepted/base/saves.md` |
 | `docs/divergences/accepted/base/simulation.md` |
 | `docs/divergences/accepted/rom1/audio.md` |
@@ -142,6 +138,7 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/town.md` |
 | `docs/divergences/accepted/rom2/audio.md` |
 | `docs/divergences/accepted/rom2/campaign.md` |
+| `docs/divergences/accepted/rom2/characters.md` |
 | `docs/divergences/accepted/rom2/client.md` |
 | `docs/divergences/accepted/rom2/combat.md` |
 | `docs/divergences/accepted/rom2/general.md` |
@@ -158,6 +155,8 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/base/dialogue.md` |
 | `docs/divergences/owner-accepted/base/inventory.md` |
 | `docs/divergences/owner-accepted/base/magic.md` |
+| `docs/divergences/owner-accepted/base/map-editor-maps-and-units.md` |
+| `docs/divergences/owner-accepted/base/map-editor-report-and-scripts.md` |
 | `docs/divergences/owner-accepted/base/map-editor.md` |
 | `docs/divergences/owner-accepted/base/menus.md` |
 | `docs/divergences/owner-accepted/base/mods-items-and-maps.md` |
@@ -180,9 +179,12 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom1/simulation.md` |
 | `docs/divergences/owner-accepted/rom1/town.md` |
 | `docs/divergences/owner-accepted/rom2/audio.md` |
+| `docs/divergences/owner-accepted/rom2/campaign.md` |
 | `docs/divergences/owner-accepted/rom2/characters.md` |
 | `docs/divergences/owner-accepted/rom2/client.md` |
+| `docs/divergences/owner-accepted/rom2/combat.md` |
 | `docs/divergences/owner-accepted/rom2/magic.md` |
+| `docs/divergences/owner-accepted/rom2/map-editor.md` |
 | `docs/divergences/owner-accepted/rom2/menus.md` |
 | `docs/divergences/owner-accepted/rom2/mods.md` |
 | `docs/divergences/owner-accepted/rom2/multiplayer.md` |
@@ -193,9 +195,7 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/base/campaign-and-town.md` |
 | `docs/divergences/unknown/base/client.md` |
 | `docs/divergences/unknown/base/combat.md` |
-| `docs/divergences/unknown/base/inventory.md` |
 | `docs/divergences/unknown/base/magic.md` |
-| `docs/divergences/unknown/base/map-editor.md` |
 | `docs/divergences/unknown/base/menus.md` |
 | `docs/divergences/unknown/base/mods.md` |
 | `docs/divergences/unknown/base/saves.md` |
@@ -218,8 +218,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/saves-city.md` |
 | `docs/divergences/unknown/rom1/saves-entities.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |
-| `docs/divergences/unknown/rom1/saves.md` |
-| `docs/divergences/unknown/rom1/simulation-orders.md` |
 | `docs/divergences/unknown/rom1/simulation-pursuit.md` |
 | `docs/divergences/unknown/rom1/simulation.md` |
 | `docs/divergences/unknown/rom1/town-shop-and-tavern.md` |
@@ -231,7 +229,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom2/client.md` |
 | `docs/divergences/unknown/rom2/combat.md` |
 | `docs/divergences/unknown/rom2/general.md` |
-| `docs/divergences/unknown/rom2/magic-spells.md` |
 | `docs/divergences/unknown/rom2/magic.md` |
 | `docs/divergences/unknown/rom2/map-editor.md` |
 | `docs/divergences/unknown/rom2/menus.md` |
