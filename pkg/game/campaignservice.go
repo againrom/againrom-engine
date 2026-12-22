@@ -77,6 +77,9 @@ type campaignService interface {
 	// in the campaign that adapter admits commands in.
 	chat() *chatAdapter
 	chatCampaign(town *Town) bool
+	// loadForcesLight is that a LOAD relights for the saved minute instead of
+	// restoring the last scheduled light (SAV-1809).
+	loadForcesLight() bool
 
 	// hires is the hire state town's mission entry reads: its pools, and
 	// the campaign's bank where the game keeps one.

@@ -59,6 +59,7 @@ func writeScreenshot(store SaveStore, fences []string, frame image.Image) (strin
 }
 
 func (f *FrontEnd) configureScreenshot(app *ui.App, store SaveStore, fences []string) {
+	app.SetScreenshotAnywhere(f.campaign().chat().shotAnywhere)
 	app.SetScreenshotSink(func(frame image.Image) error {
 		name, err := writeScreenshot(store, fences, frame)
 		if err == nil && f.live != nil && f.live.view != nil {

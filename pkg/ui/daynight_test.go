@@ -88,7 +88,7 @@ func TestRelightHappensOnlyOnTheCadence(t *testing.T) {
 	}
 }
 
-func TestRestoreScheduledLightClockMatchesWarmCache(t *testing.T) {
+func TestRestoreLightClockMatchesWarmCache(t *testing.T) {
 	warm, err := NewViewer("warm", cliffGrid(), litTileset())
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestRestoreScheduledLightClockMatchesWarmCache(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cold.RestoreScheduledLightClock(tick)
+		cold.RestoreLightClock(tick, false)
 		if cold.Sun() != warm.Sun() || !sameLevels(cold.levels, warm.levels) {
 			t.Fatalf("tick%d: cold sun/grid %+v/%v, warm %+v/%v", tick,
 				cold.Sun(), cold.levels, warm.Sun(), warm.levels)
@@ -118,7 +118,7 @@ func TestRestoredLightUsesCurrentClockOnlyForAnExplicitForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v.RestoreScheduledLightClock(9343)
+	v.RestoreLightClock(9343, false)
 	if theta := v.Sun().Theta; !(theta > 0.4799 && theta < 0.4801) {
 		t.Fatalf("restored theta%g, want last scheduled minute580", theta)
 	}

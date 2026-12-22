@@ -76,8 +76,8 @@ func TestOriginalClockBothDoorsAndLateFailure(t *testing.T) {
 		app.SetSaveSeams(s, list, load)
 		groundAppLoad(t, app, list, "game1112.sav")
 		checkWorldClock1112(t, f.live.world, 9343, 584)
-		if sun := f.live.view.Sun(); sun.Theta < 0.4799 || sun.Theta > 0.4801 {
-			t.Fatalf("first source frame kept zero/seed/current-minute sun: %+v", sun)
+		if sun := f.live.view.Sun(); sun.Theta < 0.4864 || sun.Theta > 0.4866 {
+			t.Fatalf("first source frame is not lit for the saved minute 583: %+v", sun)
 		}
 		old := f.live
 		before, _, err := f.Snapshot(true)

@@ -1505,7 +1505,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		in.SecondaryPressed, in.SecondaryReleased, in.Viewer.SecondaryDown = false, false, false
 	}
 
-	if a.flow.missionCheatInput() && in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused {
+	if in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused &&
+		(a.flow.missionCheatInput() || in.AltLetter == 'S' && a.screenshot.anywhere) {
 		a.dispatchCheatAlt(in.AltLetter)
 		in.AltLetter = 0
 		in.Typed = ""

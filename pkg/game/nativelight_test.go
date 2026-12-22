@@ -11,15 +11,15 @@ import (
 	"againrom/pkg/ui"
 )
 
-func TestNativeSaveFreshLoadRestoresScheduledLight(t *testing.T) {
+func TestNativeSaveFreshLoadRelightsForTheSavedMinute(t *testing.T) {
 	front := func(t *testing.T) *FrontEnd { return currentPoolFixtureFront(t, 91, 92) }
 	nativeLightSaveFresh(t, front(t), front)
 }
 
 // This uses the installed mission and renderer with a controlled native clock,
 // not a naturally played mission or an original SAV. The observation is the
-// renderer's Light cache; no screen pixels or ROM1 load policy are asserted.
-func TestReleaseNativeSaveFreshLoadRestoresScheduledLight(t *testing.T) {
+// renderer's Light cache; no screen pixels are asserted.
+func TestReleaseNativeSaveFreshLoadRelightsForTheSavedMinute(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	nativeLightSaveFresh(t, releaseFront(t), releaseFront)
 }
@@ -46,9 +46,8 @@ func nativeLightSaveFresh(t *testing.T, f *FrontEnd, front func(*testing.T) *Fro
 	}
 	mapload.BindSourceDerive(f.live.world)
 	// Warm standard play last relit at 9280, then held that cache through 9343.
-	// Neither the forced clock diagnostic nor the new restore seam builds the
-	// expectation. The independent bracket excludes seed 0.7854 and a forced
-	// current-minute 583 result 0.4865; the positive sign fixes its direction.
+	// The bracket excludes seed 0.7854 and minute 583's 0.4865; the positive
+	// sign fixes its direction.
 	view := f.live.view
 	if !view.TimeFlow() {
 		t.Fatal("fixture must use the standard enabled day/night cycle")
@@ -107,8 +106,11 @@ func nativeLightSaveFresh(t *testing.T, f *FrontEnd, front func(*testing.T) *Fro
 	if fresh.live.view == view || !fresh.live.view.TimeFlow() {
 		t.Fatal("LOAD did not construct a fresh standard viewer")
 	}
-	if cold := fresh.live.view.Sun(); cold != warm {
-		t.Fatalf("before first step: cold Sun=%+v, warm=%+v", cold, warm)
+	// The LOAD relights for the saved minute 583, not for the last scheduled
+	// minute 580 the warm view still shows (SAV-1809).
+	cold := fresh.live.view.Sun()
+	if !(cold.Theta > 0.4864 && cold.Theta < 0.4866) || cold.Ambient != warm.Ambient || cold.Range != warm.Range {
+		t.Fatalf("before first step: cold Sun=%+v, want minute583 daylight; warm=%+v", cold, warm)
 	}
-	t.Logf("explicit SAV App SAVE/fresh LOAD: tick9343, unchanged native World, theta%.17g at last cadence9280/minute580", warm.Theta)
+	t.Logf("explicit SAV App SAVE/fresh LOAD: tick9343, unchanged native World, theta%.17g at saved minute583", cold.Theta)
 }

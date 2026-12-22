@@ -349,6 +349,17 @@ func (mw *mapWorld) launchUnlock(fresh bool) {
 	}
 }
 
+// carryUnlock takes over the cheat state the session's last mission left: the
+// original keeps its Player across a mission end, and a LOAD or a new game
+// starts without it (SESS-235).
+func (mw *mapWorld) carryUnlock(last *mapWorld) {
+	if last == nil || !last.chatGame().keepsUnlock || !mw.chatGame().keepsUnlock {
+		return
+	}
+	mw.cheats.privilege[mw.localSlot] = last.cheats.privilege[last.localSlot]
+	mw.cheats.turnTrace, mw.cheats.scriptTrace = last.cheats.turnTrace, last.cheats.scriptTrace
+}
+
 // debugLetter is Alt plus a letter: the adapter's key table, for an unlocked
 // Player only.
 func (mw *mapWorld) debugLetter(letter byte) {

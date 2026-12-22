@@ -102,6 +102,8 @@ func (secondCampaignRules) chat() *chatAdapter { return &secondChat }
 // campaign runs in campaign mode (R2-ENGINE-296).
 func (secondCampaignRules) chatCampaign(town *Town) bool { return town != nil && town.second != nil }
 
+func (secondCampaignRules) loadForcesLight() bool { return false }
+
 func (secondCampaignRules) routeStages() []routeStage { return secondRouteStages }
 
 func (secondCampaignRules) eventTags() eventTags { return secondEventTags }

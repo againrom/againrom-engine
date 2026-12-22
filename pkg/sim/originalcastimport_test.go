@@ -34,3 +34,31 @@ func TestOriginalBookRecoveryImportsItsCountdown(t *testing.T) {
 		t.Fatalf("CastWait %d, want 9", got)
 	}
 }
+
+// A book wind-up an original document holds counts on to its release at its
+// unit or cell and is not charged again (SAV-1807).
+func TestOriginalBookWindUpReleasesOnItsCountdown(t *testing.T) {
+	for _, c := range []OriginalBookCast{
+		{Entity: 1, Target: 2, Spell: 1, Countdown: 3},
+		{Entity: 1, Spell: 2, X: 9, Y: 5, AtCell: true, Countdown: 3},
+	} {
+		book, known := creatureBookOf(map[uint32]uint8{1: 7, 2: 7})
+		w := creatureWorld(t, creatureAimRules(), [CreatureSpellSlots]CreatureSpell{}, known, book)
+		w.entities[0].Mana, w.entities[0].MaxMana = 50, 50
+		if n := w.ImportOriginalBookCasts([]OriginalBookCast{c}); n != 1 {
+			t.Fatalf("%+v: admitted %d casts, want 1", c, n)
+		}
+		for tick := 1; tick <= 3; tick++ {
+			if _, casting := w.bookCastIndex(1); !casting {
+				t.Fatalf("%+v: the cast ended before tick %d", c, tick)
+			}
+			Step(w, nil)
+		}
+		if _, casting := w.bookCastIndex(1); casting || w.entities[0].CastWait == 0 {
+			t.Fatalf("%+v: no release on tick 3, wait %d", c, w.entities[0].CastWait)
+		}
+		if w.entities[0].Mana != 50 {
+			t.Fatalf("%+v: the release left mana %d, want 50", c, w.entities[0].Mana)
+		}
+	}
+}

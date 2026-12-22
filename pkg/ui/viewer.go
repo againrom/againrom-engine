@@ -2061,23 +2061,10 @@ func (v *Viewer) Sun() terrain.Light { return v.sun }
 // TimeFlow reports whether the day/night cycle is running.
 func (v *Viewer) TimeFlow() bool { return v.timeFlow }
 
-// SetLightClock gives the viewer the world's clock, in the engine's own
-// sub-ticks, and relights if this sub-tick is one the cadence fires on.
-//
-// THE DECISION IS HERE AND NOT AT THE CALLER, which is the whole of why "what is
-// drawn is the last relight's sun" holds. A front-end that decided for itself
-// would be a second opinion about when the sun moves, and two front-ends could
-// then disagree; handing over a clock and nothing else leaves them no way to.
-//
-// It is called once per world tick and MAY be called with a clock it has
-// already seen — a relight is idempotent, so a repeat costs a rebuild and
-// changes nothing. A viewer never given a clock never reaches this and keeps
-// its seed.
-//
-// The offset enters the cadence test as well as the sun, which is free rather
-// than load-bearing: it moves in whole in-game hours and an hour is three whole
-// relight periods, so the shifted clock fires on the same sub-ticks as the raw
-// one.
+// SetLightClock hands the viewer the world's clock and relights when a relight
+// is due, so drawn is the last relight's sun. It is called once per world tick;
+// a repeat of the same clock only rebuilds the same light. A viewer never given
+// a clock keeps its seed.
 func (v *Viewer) SetLightClock(subTicks uint64) {
 	v.lightClock = subTicks
 	if terrain.RelightDue(subTicks + v.lightOffset) {
@@ -2085,24 +2072,22 @@ func (v *Viewer) SetLightClock(subTicks uint64) {
 	}
 }
 
-// RestoreScheduledLightClock reconstructs the last standard scheduled light
-// for a native save without advancing the world or forcing its current minute.
-// The actual clock is retained for later ticks and explicit forced relights.
-// Native saves do not carry switch/diagnostic history; this does not infer an
-// original SAV load policy or change SetLightClock's ordinary cadence.
-func (v *Viewer) RestoreScheduledLightClock(subTicks uint64) {
+// RestoreLightClock lights the first frame after a LOAD without advancing the
+// world. Forced, it relights for the saved minute itself, as the first game's
+// LOAD does (SAV-1809); else it rebuilds the last scheduled light. The actual
+// clock is retained, and SetLightClock's ordinary cadence is unchanged.
+func (v *Viewer) RestoreLightClock(subTicks uint64, forced bool) {
 	v.lightClock = subTicks
+	if forced {
+		v.relight()
+		return
+	}
 	const period = terrain.SubTicksPerMinute * terrain.RelightPeriodMinutes
 	v.relightAt(subTicks - subTicks%period)
 }
 
-// SetTimeFlow moves the day/night cycle's switch and FORCES a relight,
-// whatever the clock reads.
-//
-// It relights on every call, including one that writes the value already there.
-// The original's own key does the same — it flips the flag and posts a forced
-// relight unconditionally — and a relight is idempotent, so the only thing a
-// change test would buy is a branch that can disagree with the flip.
+// SetTimeFlow moves the day/night cycle's switch and forces a relight on every
+// call, as the original's own key does.
 func (v *Viewer) SetTimeFlow(on bool) {
 	v.timeFlow = on
 	v.relight()

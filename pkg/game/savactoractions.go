@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/sim"
 )
@@ -348,8 +349,8 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		complete, _ := savedStructureValue(r, "U136")
 		freeze(body, binary.LittleEndian.Uint32(phase), complete)
 	}
-	// A point cast in flight names its Spell object by key (U64); the Spell's
-	// S08 is the spell id.
+	// A book cast in its wind-up names its Spell object by key (U64); the
+	// Spell's S08 is the spell id.
 	spellIDs := map[uint32]uint32{}
 	for i := range state.Document.Objects {
 		r := &state.Document.Objects[i]
@@ -362,7 +363,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			spellIDs[key] = id
 		}
 	}
-	var pointCasts []sim.OriginalPointCast
+	var bookCasts []sim.OriginalBookCast
 	for _, b := range state.Actors {
 		r := &state.Document.Objects[b.ObjectIndex-1]
 		value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
@@ -419,11 +420,22 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		if (action == 0xd || action == 0xe) && phase == 7 && value("U6C") <= 255 {
 			a.CastWait = ms.World.RecoverySteps(uint8(value("U6C")))
 		}
-		// State 14 in sub-phase 5 is a point cast counting down to its
-		// application (MAGIC-TELEPORT-370, SAV-1254).
-		if id, known := spellIDs[value("U64")]; action == 14 && phase == 5 && known && id <= 0xffff && value("U6C") <= 255 {
-			pointCasts = append(pointCasts, sim.OriginalPointCast{Entity: b.EntityID, Spell: uint16(id),
-				X: int32(value("U60")), Y: int32(value("U61")), Countdown: uint8(value("U6C"))})
+		// State 13 or 14 in sub-phase 5 with no item in U68 is a book cast
+		// counting down to its release at a unit or a cell (SAV-1807).
+		borrow, _ := savedObjectRefs(r, "U68")
+		if id, known := spellIDs[value("U64")]; (action == 0xd || action == 0xe) && phase == 5 && known && id <= 0xffff &&
+			value("U6C") <= 255 && !slices.ContainsFunc(borrow, func(ref uint16) bool { return ref != 0 }) {
+			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: action == 0xe,
+				Retained: (order[8] == 8 || order[8] == 9) && binary.LittleEndian.Uint32(order[0x60:]) != 0, Countdown: uint8(value("U6C"))}
+			aimed := c.AtCell
+			if c.AtCell {
+				c.X, c.Y = int32(value("U60")), int32(value("U61"))
+			} else {
+				c.Target, aimed = keys.Resolve(value("U5C"))
+			}
+			if aimed {
+				bookCasts = append(bookCasts, c)
+			}
 		}
 		// A move order (state 1, order+8 1) carries the key of the last victim in
 		// its order+0c, and the saved step goes on as saved: no attack is
@@ -504,7 +516,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	for i := range state.Actors {
 		state.Actors[i].tookTarget = took[state.Actors[i].EntityID]
 	}
-	ms.World.ImportOriginalPointCasts(pointCasts)
+	ms.World.ImportOriginalBookCasts(bookCasts)
 	if err := holdOrderResidues(state, ms.World, held); err != nil {
 		return err
 	}

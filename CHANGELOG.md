@@ -89,6 +89,10 @@ modder or developer can notice gets no entry.
 - [ROM1] Weapons on the shop shelf stand in the original's order: swords, axes, pikes, clubs, then bows; clubs used to come before pikes, and a few weapons stood in the wrong group.
 - [BASE] In the shop, an item of your pack released over an empty place or over the gold moves to the end of the pack, as in the original; it used to stay where it was.
 - [ROM2] The card of a creature or unit whose owner shares his sight with you shows everything at once, as in the original.
+- [ROM1] The cheats unlocked by #Chicken now stay unlocked in the next mission of the same game, as in the original; before, every mission asked for the word again.
+- [ROM1] A save of the original game made while a mage casts a spell from the book now finishes that cast after loading; before, only Teleport did and any other spell was lost.
+- [ROM1] After loading a save, the light is that of the saved minute at once, as in the original; before, it was up to 20 game minutes behind until the next change.
+- [ROM1] Alt+S now saves a picture of the screen everywhere, also in the town and in the menus, not only during a mission.
 
 ### For map makers and modders
 

@@ -45,7 +45,7 @@ func TestReleaseOriginalClock1112NaturalBothDoorsSaveFreshAndNextPhase(t *testin
 			groundAppLoad(t, app, list, filepath.Base(path))
 			checkWorldClock1112(t, f.live.world, tc.sub, tc.full)
 			warm := f.live.view.Sun()
-			if tc.sub == 9343 && (warm.Theta < 0.4799 || warm.Theta > 0.4801) {
+			if tc.sub == 9343 && (warm.Theta < 0.4864 || warm.Theta > 0.4866) {
 				t.Fatalf("first source frame sun=%+v", warm)
 			}
 			cold, _ := holdingsNativeFresh(t, f, app, store, nil)

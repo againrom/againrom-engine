@@ -387,7 +387,7 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 		mw.applyGameOption(ui.GameOptionDayNight, boolOption(s.View.TimeFlow))
 		mw.applyGameOption(ui.GameOptionHealth, boolOption(s.View.ShowHealth))
 		mw.applyGameOption(ui.GameOptionDamage, boolOption(s.View.FlyingHP))
-		mw.view.RestoreScheduledLightClock(mw.world.Tick())
+		mw.view.RestoreLightClock(mw.world.Tick(), mw.mission.campaign().loadForcesLight())
 		mw.applicationState = s
 		return nil
 	}
@@ -400,9 +400,8 @@ func (mw *mapWorld) restoreApplicationState(s *SnapshotApplicationState, origina
 	if err := mw.view.RestoreSaveApplication(s.View); err != nil {
 		return err
 	}
-	// SetTimeFlow forces a relight at the current tick. LOAD restores the last
-	// scheduled lighting cache after installing the saved time-flow setting.
-	mw.view.RestoreScheduledLightClock(mw.world.Tick())
+	// The LOAD's own light follows the saved time-flow setting (DIV-779).
+	mw.view.RestoreLightClock(mw.world.Tick(), mw.mission.campaign().loadForcesLight())
 	mw.setCadenceMode(s.View.PeriodUS, s.View.PlayerPaused, s.View.Unpaced, false)
 	if src != nil && src.document != nil {
 		actions, err := readCurrentActions(src.document.Document)

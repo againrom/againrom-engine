@@ -481,6 +481,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
 	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
+	if r.fresh() && ports.session.liveMission != r.n {
+		mw.carryUnlock(ports.session.live)
+	}
 	mw.mission.fall = r.fill.fall
 	mw.mission.buildings = r.fill.buildings
 	mw.mission.heroLabels = r.fill.heroLabels
@@ -745,16 +748,13 @@ func seatWorld(r missionRequest, rules campaignService, table *mapload.Table, ms
 		if err := resumeWorld(ms, r.snap, table); err != nil {
 			return err
 		}
-		// A fresh viewer has no prior scheduled cache. Restore the native
-		// save's last cadence before openMission projects its current tick.
-		v.RestoreScheduledLightClock(ms.World.Tick())
+		// A fresh viewer has no light yet: light it before openMission
+		// projects the current tick.
+		v.RestoreLightClock(ms.World.Tick(), rules.loadForcesLight())
 		return nil
 	}
 	if _, hasClock := ms.World.SessionClock(); hasClock && !r.fresh() {
-		// DIV-779: original SAV does not establish the incoming light
-		// cache. Choose the standard scheduled cache at its retained S,
-		// matching native continuation without an invented world tick.
-		v.RestoreScheduledLightClock(ms.World.Tick())
+		v.RestoreLightClock(ms.World.Tick(), rules.loadForcesLight())
 	}
 	mapload.BindFlightInputs(ms.World, table)
 	return nil

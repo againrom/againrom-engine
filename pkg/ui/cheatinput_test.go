@@ -475,6 +475,14 @@ func TestCheatAltConsoleAndScreenshotUseMissionContext(t *testing.T) {
 			if !slices.Equal(console, wantConsole) || a.screenshot.requested != want {
 				t.Fatalf("Alt route on %s: console=%v screenshot=%t, want admission=%t", surface, console, a.screenshot.requested, want)
 			}
+			// The first game's key works on every screen (SESS-247).
+			a.SetScreenshotAnywhere(true)
+			if err := a.HeadlessKey("alt-s"); err != nil {
+				t.Fatal(err)
+			}
+			if !a.screenshot.requested || !slices.Equal(console, wantConsole) {
+				t.Fatalf("Alt+S admitted anywhere on %s: screenshot=%t console=%v", surface, a.screenshot.requested, console)
+			}
 			if surface == "saveMission" {
 				before := a.flow.saveScreen.request.Name
 				a.step(appInput{AltLetter: 'H', Typed: "h", Viewer: Input{Alt: true}}, commandFrozen)

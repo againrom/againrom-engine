@@ -45,6 +45,12 @@ type chatAdapter struct {
 	// at a LOAD into a mission.
 	launchLine   string
 	unlockOnLoad bool
+	// keepsUnlock carries a Player's cheat state and trace flags from one
+	// mission of the session into the next (SESS-235).
+	keepsUnlock bool
+	// shotAnywhere admits the screenshot key on every screen, not on the
+	// mission's alone (SESS-247).
+	shotAnywhere bool
 }
 
 // chatGame is the adapter of the mission's campaign service. A session map
@@ -83,7 +89,7 @@ var firstChat = chatAdapter{
 	keys: map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help: []string{"<Alt-h> Help", "<Alt-q> Safe mode", "<Alt-t> Script tracing", "<Alt-i> Turn statistics", "<Alt-d> Turn tracing", "<Alt-u> Mission units stats"},
 	echo: true, replyTime: 3 * time.Second, participantRule: true,
-	launchLine: "#Chicken",
+	launchLine: "#Chicken", keepsUnlock: true, shotAnywhere: true,
 }
 
 // secondUnlock is the prefix R2-ENGINE-297's check accepts.

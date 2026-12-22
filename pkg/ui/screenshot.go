@@ -12,6 +12,7 @@ import (
 type screenshotState struct {
 	sink      func(image.Image) error
 	requested bool
+	anywhere  bool // the key works on every screen, not on the mission's alone
 }
 
 func (a *App) SetScreenshotSink(sink func(image.Image) error) {
@@ -20,6 +21,9 @@ func (a *App) SetScreenshotSink(sink func(image.Image) error) {
 		a.screenshot.requested = false
 	}
 }
+
+// SetScreenshotAnywhere lets the screenshot key work outside a mission.
+func (a *App) SetScreenshotAnywhere(on bool) { a.screenshot.anywhere = on }
 
 func (a *App) requestScreenshot() {
 	if a.screenshot.sink != nil {
