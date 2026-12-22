@@ -87,7 +87,7 @@ func TestMidStrikeReleaseSameEndpointRewriteAndExplicitReplacement(t *testing.T)
 	w := lcPlayerWorld(t, lcVictim(3, 2, 23, 20))
 	w.releaseAttack(0)
 	old := w.entities[0]
-	if w.attachAttack(0, 2, AttackTargetUnit, false) || w.entities[0].PendingOrder.Kind != PendingRelease || w.entities[0].AttackCountdown != old.AttackCountdown {
+	if w.orderAttack(0, 2) || w.entities[0].PendingOrder.Kind != PendingRelease || w.entities[0].AttackCountdown != old.AttackCountdown {
 		t.Fatal("same-endpoint AI rewrite erased pending release")
 	}
 	Step(w, []Command{Attack(1, 3)})

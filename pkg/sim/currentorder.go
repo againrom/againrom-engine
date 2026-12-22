@@ -8,7 +8,7 @@ import (
 // ProjectActorOrderTargets changes typed endpoints, preserving other bytes.
 func ProjectActorOrderTargets(e Entity, o SavedActorOrder, attack, escort uint32) SavedActorOrder {
 	// An idled pick keeps its victim at +0c under order 0 (AI-542, AI-328).
-	attackOrder := o.State == 3 || o.Raw[8] == 2 || o.Raw[8] == 5 || o.Raw[8] == 6 || e.PursuitIdle && o.Raw[8] == 0
+	attackOrder := o.State == 3 || o.Raw[8] == 2 || o.Raw[8] == 5 || o.Raw[8] == 6 || (e.PursuitIdle || e.PendingAttackRow == QueuedIdles) && o.Raw[8] == 0
 	_, _, hasRequested := e.RequestedAttackTarget()
 	if attackOrder && (hasRequested || o.Authored) {
 		if !hasRequested {
@@ -32,8 +32,8 @@ func ProjectActorOrderTargets(e Entity, o SavedActorOrder, attack, escort uint32
 
 // ProjectActorAcquireOrder owns the activity-6 byte for current acquisition
 // and SAV projection. First-game worlds retain activity 5 until projection.
-func ProjectActorAcquireOrder(e Entity, o SavedActorOrder) SavedActorOrder {
-	if e.AcquirePursuit && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && o.Raw[8] == 5 {
+func (w *World) ProjectActorAcquireOrder(e Entity, o SavedActorOrder) SavedActorOrder {
+	if w.orderRow(e) == QueuedTurns && o.Raw[8] == 5 {
 		o.Raw[8] = 6
 	}
 	return o

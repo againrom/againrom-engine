@@ -251,10 +251,11 @@ func (w *World) approachHeld(i int, c bookCast) bool {
 	if !w.castApproachPursues(e) {
 		return !e.HasAttackTarget && e.HasTarget
 	}
-	if !e.HasAttackTarget {
+	_, kind, ok := w.orderVictim(e)
+	if !ok {
 		return c.AtCell && e.HasTarget && e.TargetX == c.X && e.TargetY == c.Y
 	}
-	return e.AttackTargetKind == AttackTargetUnit
+	return kind == AttackTargetUnit
 }
 
 // approachWalksOn reports a refusal an armed approach walks on through: reach,

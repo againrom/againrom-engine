@@ -1800,6 +1800,9 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		if e.HasPendingAttackTarget {
 			binary.LittleEndian.PutUint32(b[o+12:o+16], uint32(e.PendingAttackTarget))
 			b[o+24] = 2 + byte(e.PendingAttackTargetKind)
+			if e.PendingAttackRow != QueuedWalks {
+				b[o+24] = 3 + byte(e.PendingAttackRow)
+			}
 		}
 		b[o+25] = e.Stall
 		binary.LittleEndian.PutUint32(b[o+26:o+30], uint32(e.HP))
@@ -2441,6 +2444,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.rules = src.rules
 	w.diary = src.diary
 	w.loadedRecord = src.loadedRecord
+	w.struck = src.struck
 	w.humanSlots = src.humanSlots
 }
 
@@ -3004,19 +3008,23 @@ func (w *World) unmarshalBinary(data []byte) error {
 		case 0:
 		case 1:
 			e.HasTarget = true
-		case 2, 3:
+		case 2, 3, 4, 5:
 			if e.TargetY != 0 {
 				return fmt.Errorf("sim: pending attack carries a second destination operand")
 			}
-			e.PendingAttackTarget = EntityID(uint32(e.TargetX))
-			e.PendingAttackTargetKind, e.HasPendingAttackTarget = AttackTargetKind(data[o+24]-2), true
+			e.PendingAttackTarget, e.HasPendingAttackTarget = EntityID(uint32(e.TargetX)), true
+			if tag := data[o+24]; tag > 3 {
+				e.PendingAttackRow = QueuedRow(tag - 3)
+			} else {
+				e.PendingAttackTargetKind = AttackTargetKind(tag - 2)
+			}
 			e.TargetX = 0
 		default:
 			// Not a shape refusal, but the one that keeps the encoding
 			// injective: were any nonzero byte read as true, two different byte
 			// forms would decode to one world and a pinned form would stop
 			// meaning exactly one.
-			return fmt.Errorf("sim: entity record %d: destination tag is %d, want 0, 1, 2 or 3", i, data[o+24])
+			return fmt.Errorf("sim: entity record %d: destination tag is %d, want 0 to 5", i, data[o+24])
 		}
 		// A count at the limit is a state the tick that raised it already spent,
 		// and a count on an entity with no target is residue of a target that was

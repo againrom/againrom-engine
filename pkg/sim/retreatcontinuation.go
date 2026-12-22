@@ -94,16 +94,17 @@ func (w *World) stepRetreatExecutor(i int) bool {
 	if entered != 0 {
 		if w.consumeRetreatProgress(i) {
 			cleared = true
-			if (e.Retreat.Pending || !e.AcquirePursuit) && e.AttackPhase == AttackReady {
+			if (e.Retreat.Pending || w.orderRow(*e) != QueuedTurns) && e.AttackPhase == AttackReady {
 				e.clearActiveAttack()
 			}
 		}
 	} else {
 		w.dispatchRetreatPending(i)
-		if !e.Retreat.Pending && !e.AcquirePursuit {
+		turns := w.orderRow(*e) == QueuedTurns
+		if !e.Retreat.Pending && !turns {
 			e.clearActiveAttack()
 		}
-		if !e.Retreat.Pending && e.HasAttackTarget && e.AcquirePursuit {
+		if !e.Retreat.Pending && e.HasAttackTarget && turns {
 			e.Retreat.restartStrike()
 		}
 	}
@@ -174,7 +175,7 @@ func (w *World) stepRetreatExecutors() []bool {
 	for i := range w.entities {
 		holds[i] = w.stepRetreatExecutor(i)
 		e := &w.entities[i]
-		if e.PendingOrder.Kind == PendingNone && e.ActorState == actorStateRetreat && e.Retreat.Known && e.Retreat.Progress == 0 && e.HasAttackTarget && (e.Retreat.Pending || !e.AcquirePursuit) {
+		if e.PendingOrder.Kind == PendingNone && e.ActorState == actorStateRetreat && e.Retreat.Known && e.Retreat.Progress == 0 && e.HasAttackTarget && (e.Retreat.Pending || w.orderRow(*e) != QueuedTurns) {
 			holds[i] = true
 		}
 	}

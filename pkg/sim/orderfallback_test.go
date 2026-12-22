@@ -15,7 +15,7 @@ func TestAcquisitionActivityUsesTheSaveProjection(t *testing.T) {
 		if o.Raw[8] != want {
 			t.Fatalf("second=%v current activity=%d, want %d", second, o.Raw[8], want)
 		}
-		projected := ProjectActorAcquireOrder(w.entities[0], o)
+		projected := w.ProjectActorAcquireOrder(w.entities[0], o)
 		if projected.Raw[8] != 6 {
 			t.Fatal("save projection lost activity 6")
 		}

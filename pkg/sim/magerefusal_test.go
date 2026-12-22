@@ -44,9 +44,11 @@ func TestASuppressedMageRefusedRouteWritesThePickAndIdlesTheOrder(t *testing.T) 
 		o.Raw[8] = 5
 		tc.call(w, i)
 		got := w.entities[i]
-		if !got.HasAttackTarget || got.AttackTarget != 3 || !got.PursuitIdle || got.AcquirePursuit {
-			t.Fatalf("%s: victim %v/%d idle %v acquisition %v; want the pick 3 held with the order idle",
-				tc.name, got.HasAttackTarget, got.AttackTarget, got.PursuitIdle, got.AcquirePursuit)
+		// Behind the retreat's running strike the pick waits: the strike
+		// setter is not reached (UNIT-625).
+		if pick, _, ok := got.RequestedAttackTarget(); !ok || pick != 3 || w.orderRow(got) != QueuedIdles {
+			t.Fatalf("%s: victim %v/%d row %d; want the pick 3 held with the order idle",
+				tc.name, got.HasAttackTarget, got.AttackTarget, w.orderRow(got))
 		}
 		if o := w.savedOrder(got.ID); o == nil || o.Raw[8] != 0 {
 			t.Fatalf("%s: the order byte is not 0", tc.name)

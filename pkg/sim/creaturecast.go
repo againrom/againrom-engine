@@ -303,9 +303,13 @@ func (w *World) startEngageCast(i int, victim, target EntityID, x, y int32, atCe
 	return w.beginBookSpellMode(i, target, id, true)
 }
 
-// standForCreatureCast ends the creature's walk and its attack order: the cast
-// order replaces them, and the creature casts in place.
+// standForCreatureCast ends the creature's walk and its attack order with the
+// order's queued victim: the cast order replaces them, and the creature casts
+// in place.
 func (w *World) standForCreatureCast(i int) {
+	if w.KeepsQueuedVictim() {
+		w.entities[i].clearPendingAttack()
+	}
 	w.entities[i].clearActiveAttack()
 	w.clearOrder(i)
 }
@@ -345,13 +349,14 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 		return false
 	}
 	if pursue {
-		if !(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == victim) &&
-			!w.attachAttack(i, victim, AttackTargetUnit, false) {
+		// A cast drawn during a strike leaves the strike its victim (AI-762).
+		if held, kind, ok := w.orderVictim(e); !(ok && kind == AttackTargetUnit && held == victim) &&
+			!w.attachAttack(i, victim, AttackTargetUnit, w.KeepsQueuedVictim() && !e.atLoadTurn()) {
 			return false
 		}
 		// The cast's pending kind replaces the attack's, so neither an
 		// acquisition turn nor an idled pick holds the approach (MAGIC-569).
-		w.entities[i].AcquirePursuit, w.entities[i].PursuitIdle = false, false
+		w.setOrderRow(i, QueuedWalks)
 		// The step then walks to the cell with a full search (MAGIC-538).
 		if a := w.entities[i]; w.game.castApproach.armEndsOtherWalk && c.AtCell && a.HasTarget && (a.TargetX != c.X || a.TargetY != c.Y) {
 			w.clearOrder(i)
@@ -377,8 +382,8 @@ func (w *World) approachVictim(i int, c bookCast) (EntityID, bool) {
 	if !c.AtCell {
 		return c.Target, true
 	}
-	e := w.entities[i]
-	return e.AttackTarget, e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit
+	victim, kind, ok := w.orderVictim(w.entities[i])
+	return victim, ok && kind == AttackTargetUnit
 }
 
 // startApproachedCast begins the wind-up of an armed cast that is now in
@@ -387,7 +392,8 @@ func (w *World) approachVictim(i int, c bookCast) (EntityID, bool) {
 func (w *World) startApproachedCast(i int, c *bookCast) {
 	e := w.entities[i]
 	pursues := w.castApproachPursues(e)
-	retained := c.Retained && pursues && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit
+	_, kind, held := w.orderVictim(e)
+	retained := c.Retained && pursues && held && kind == AttackTargetUnit
 	w.standForCreatureCast(i)
 	if !pursues {
 		w.standCaster(i)

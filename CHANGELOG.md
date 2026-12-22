@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
+- [ROM1] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.
+- [BASE] Saving no longer fails at the moment a retreating unit is told to stand its ground.
 - [BASE] When a mod's trigger changes a character's doll, the talks of that mission now show the new doll too, also after loading a save made in it; before, the speaker kept the old picture while the inventory showed the new one.
 - [BASE] A shop or inn page opened during a mission now shows the customer in the doll the mission's trigger gave; before, it showed the usual one.
 - [BASE] Text under a window, list, menu or hint no longer shows through it: where an editor window lay over another, the letters of the upper one held bits of the lines below, and at a larger window scale the edges of covered letters ran onto the cover.

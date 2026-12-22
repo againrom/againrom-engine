@@ -131,6 +131,11 @@ func TestSaveAfterADroppedLoadedTargetWritesNoLink(t *testing.T) {
 		}},
 		Actors: slices.Clone(actors),
 	}
+	order, err := savedMotionRaw(&loaded.Document.Objects[0], "U158", 148)
+	if err != nil {
+		t.Fatal(err)
+	}
+	order[8], order[9] = 5, 1
 	w := world()
 	if err := importSavedActorActions(&Mission{World: w}, loaded); err != nil {
 		t.Fatal(err)
@@ -154,15 +159,16 @@ func TestSaveAfterADroppedLoadedTargetWritesNoLink(t *testing.T) {
 }
 
 // An actor whose order words are no longer the loaded ones has run an order
-// since the LOAD; its loaded links do not stand for that order.
+// since the LOAD; its loaded links do not stand for that order. The victim
+// word is the World's own: only a new strike replaces it (UNIT-625).
 func TestSaveAfterAnOrderKeepsNoLoadedActionLinks(t *testing.T) {
 	loaded, state, w := loadedLinksFixture(t)
 	mustSetRaw(&state.Document.Objects[0], "U54", binary.LittleEndian.AppendUint32(nil, 1))
 	if err := projectSavedActorActions(state, w, loaded); err != nil {
 		t.Fatal(err)
 	}
-	if got := loadedLinksOf(t, state, 0); got != [4]uint32{} {
-		t.Errorf("actor with changed order words wrote loaded links %#x", got)
+	if got := loadedLinksOf(t, state, 0); got != [4]uint32{0x5200} {
+		t.Errorf("actor with changed order words wrote %#x, want its last struck victim alone", got)
 	}
 	if got := loadedLinksOf(t, state, 2); got[0] != 0x5300 {
 		t.Errorf("another actor's carry changed: %#x", got)

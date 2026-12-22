@@ -803,7 +803,11 @@ func (w *World) orderAttack(i int, victim EntityID, targetKind ...AttackTargetKi
 	if w.castHolds(i, waitCastAction) {
 		return false
 	}
-	return w.attachAttack(i, victim, kind, false)
+	e := &w.entities[i]
+	if e.PendingOrder.Kind == PendingRelease && e.HasAttackTarget && e.AttackTarget == victim && e.AttackTargetKind == kind {
+		return false
+	}
+	return w.attachAttack(i, victim, kind, w.KeepsQueuedVictim() && !e.atLoadTurn())
 }
 
 func (w *World) orderAcquire(i int, victim EntityID) bool {
@@ -812,25 +816,22 @@ func (w *World) orderAcquire(i int, victim EntityID) bool {
 	}
 	// A creature's drawn cast replaces the attack order and leaves no victim to
 	// acquire; an armed approach holds the cast's pending kind (MAGIC-569).
-	if w.entities[i].HasAttackTarget && !w.orderStateAt(i).approaching() {
-		w.entities[i].AcquirePursuit = true
+	if !w.orderStateAt(i).approaching() && w.setOrderRow(i, QueuedTurns) {
 		if o := w.savedOrder(w.entities[i].ID); o != nil && w.game.orders.idleRanking == targetIdleDistance {
 			o.Raw[8] = 5
 			o.Raw[0x14] = uint8(w.attackRange(i))
-			*o = ProjectActorAcquireOrder(w.entities[i], *o)
+			*o = w.ProjectActorAcquireOrder(w.entities[i], *o)
 			w.syncCurrentActorOrder(i)
 		}
 	}
 	return true
 }
 
-// Explicit setters queue a different victim behind a loaded cycle. AI writers
-// retain their active-target replacement path (AI-354, AI-355).
+// Explicit setters queue a different victim behind a loaded cycle (AI-354,
+// AI-355). Where the order holds a queued victim, so does every other writer:
+// the running strike ends on its own victim (UNIT-625).
 func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queued bool) bool {
 	e := &w.entities[i]
-	if !queued && e.PendingOrder.Kind == PendingRelease && e.HasAttackTarget && e.AttackTarget == victim && e.AttackTargetKind == kind {
-		return false
-	}
 	if w.stoneCursed(i) {
 		return false
 	}

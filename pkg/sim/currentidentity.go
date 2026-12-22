@@ -40,6 +40,18 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	}
 	n.actorTraversal = append([]EntityID{}, n.actorTraversalIDs()...)
 	n.actorIdentityFields(func(id *EntityID) { *id = ids[*id] })
+	struck := n.struck
+	n.struck = nil
+	for id, v := range struck {
+		to, known := ids[id]
+		if v.Kind == AttackTargetUnit {
+			target, ok := ids[v.Target]
+			v.Target, known = target, known && ok
+		}
+		if known {
+			n.noteStruck(to, v)
+		}
+	}
 	n.sortRemovedNativeBases()
 	n.sortPassiveBodies()
 	order := make([]int, len(n.entities))

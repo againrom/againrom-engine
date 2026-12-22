@@ -354,6 +354,7 @@ type Entity struct {
 	PendingAttackTarget     EntityID
 	PendingAttackTargetKind AttackTargetKind
 	HasPendingAttackTarget  bool
+	PendingAttackRow        QueuedRow
 	PendingOrder            PendingOrder
 	AdmittedBookSpell       uint16
 	AcquirePursuit          bool
@@ -2207,6 +2208,9 @@ type World struct {
 	// loadedRecord is the kind of SAV record a LOAD restored this World from
 	// (loadedrecord.go): provenance carried across a decode and never encoded.
 	loadedRecord LoadedRecord
+
+	// struck is each actor's last struck victim (pendingattack.go).
+	struck map[EntityID]StruckVictim
 }
 
 // NewWorld returns a world seeded with seed, bounded by b, routing by mode, over

@@ -225,6 +225,7 @@ var nstPinned = []struct {
 		// LOAD writes and a SAVE's absence rules read, carried across a decode
 		// like ghost; no tick reads it.
 		{"loadedRecord", "sim.LoadedRecord"},
+		{"struck", "map[sim.EntityID]sim.StruckVictim"},
 	}},
 	{"Entity", reflect.TypeOf(Entity{}), []nstField{
 		{"SourceBinding", "sim.SourceBinding"},
@@ -277,6 +278,7 @@ var nstPinned = []struct {
 		{"PendingAttackTarget", "sim.EntityID"},
 		{"PendingAttackTargetKind", "sim.AttackTargetKind"},
 		{"HasPendingAttackTarget", "bool"},
+		{"PendingAttackRow", "sim.QueuedRow"},
 		{"PendingOrder", "sim.PendingOrder"},
 		{"AdmittedBookSpell", "uint16"},
 		{"AcquirePursuit", "bool"},

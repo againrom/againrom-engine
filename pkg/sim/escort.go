@@ -54,7 +54,7 @@ func (w *World) armDefend(i int) {
 	w.coverEngage(i, ti)
 	// A pursuit means the defender is busy this tick; an idled pick leaves
 	// the order at 0, which falls to the crowding check (AI-FOLLOWTAB-113).
-	if e := w.entities[i]; e.HasAttackTarget && !(e.PursuitIdle && w.engageRefused(i, true)) {
+	if e := w.entities[i]; e.HasAttackTarget && !(w.orderRow(e) == QueuedIdles && w.engageRefused(i, true)) {
 		return
 	}
 	if dist < escortCrowd {
@@ -246,10 +246,9 @@ func (w *World) acquireStanding(i int) {
 func (w *World) idlePick(i int, victim EntityID) {
 	w.orderAttack(i, victim)
 	e := &w.entities[i]
-	if !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.AcquirePursuit || w.orderStateAt(i).approaching() {
+	if w.orderRow(*e) == QueuedTurns || w.orderStateAt(i).approaching() || !w.setOrderRow(i, QueuedIdles) {
 		return
 	}
-	e.PursuitIdle = true
 	if o := w.savedOrder(e.ID); o != nil {
 		o.Raw[8] = 0
 		emptyRouteRules[w.game.orders.emptyRoute].pickOrder(w, i, o)

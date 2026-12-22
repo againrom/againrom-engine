@@ -178,12 +178,12 @@ func (w *World) savedAcquire(i int, o *SavedActorOrder) {
 	}
 	e := w.entities[i]
 	switch {
-	case w.engageRefused(i, true) && e.PursuitIdle:
+	case w.engageRefused(i, true) && w.orderRow(e) == QueuedIdles:
 		o.Raw[8] = 0
 	case e.HasAttackTarget:
 		o.Raw[8] = 5
-		if e.AcquirePursuit && w.game.orders.idleRanking == targetIdleDistance {
-			*o = ProjectActorAcquireOrder(e, *o)
+		if w.game.orders.idleRanking == targetIdleDistance {
+			*o = w.ProjectActorAcquireOrder(e, *o)
 		}
 	case humanArmRules[w.game.groupRoute.humanArm].zeroes(w, e):
 		o.Raw[8] = 0

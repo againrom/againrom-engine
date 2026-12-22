@@ -81,8 +81,8 @@ func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim
 	if !e.Alive() && !e.HealthOnly() && sim.LivingOnlyActorState(o.State) {
 		o.State, o.Patrol = uint32(e.ActorState), nil
 	}
-	o = sim.ProjectActorOrderTargets(e, o, attack, escort)
-	o = sim.ProjectActorAcquireOrder(e, o)
+	o = sim.ProjectActorOrderTargets(e, o, w.QueuedVictimWord(e, o, attack), escort)
+	o = w.ProjectActorAcquireOrder(e, o)
 	o = sim.ProjectActorRetreatOrder(e, o)
 	o.Authored = false
 	return projectSavedOrderFields(&state.Document.Objects[index-1], o)

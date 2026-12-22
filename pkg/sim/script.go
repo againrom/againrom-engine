@@ -1564,15 +1564,11 @@ var sharedCheckOps = map[int32]checkArm{
 		// takes the map id of the unit the named subject is currently pursuing,
 		// and 0 when it is pursuing nothing.
 		//
-		// THE PURSUIT THIS BUILD HAS IS AttackTarget. The arm being reconstructed
-		// requires the subject's order object to be order 5, pursue-and-attack,
-		// before it reads the order's target; a subject under any other order does
-		// not have its target inspected and the register takes 0. HasAttackTarget
-		// is this build's own statement of the same condition: combat.go clears
-		// the pair together, so an actor holding one is an actor pursuing. Two
-		// attack orders are not order 5 and answer 0: the acquisition turn, which
-		// is order 6 (AI-PURSUE-040), and the idle order a refused route leaves
-		// with the victim field untouched (AI-328).
+		// The arm reads the order, not the running strike: it requires order 5,
+		// pursue-and-attack, and reads the order's own victim, the queued one
+		// while a strike runs (UNIT-625). Any other order answers 0, among them
+		// the acquisition turn, which is order 6 (AI-PURSUE-040), and the idle
+		// order a refused route leaves with the victim field untouched (AI-328).
 		//
 		// THE VALUE IS THE TARGET'S OWN, NOT THE SUBJECT'S. The original reads
 		// `target+0x08`; this reads the target entity's MapUnitID, which is the
@@ -1596,8 +1592,8 @@ var sharedCheckOps = map[int32]checkArm{
 		// A TARGET WITH NO AUTHORED MAP ID ALSO ANSWERS 0 (DIV-241), which is
 		// MapUnitID's own zero and not a second rule here.
 		v := int32(0)
-		if e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && !e.AcquirePursuit && !e.PursuitIdle {
-			if ti := indexOfEntity(w.entities, e.AttackTarget); ti >= 0 {
+		if victim, kind, ok := w.orderVictim(e); ok && kind == AttackTargetUnit && w.orderRow(e) == QueuedWalks {
+			if ti := indexOfEntity(w.entities, victim); ti >= 0 {
 				v = int32(w.entities[ti].MapUnitID)
 			}
 		}

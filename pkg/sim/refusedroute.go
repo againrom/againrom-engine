@@ -78,15 +78,26 @@ func (w *World) answerRefusedRoute(i int, r refusedRoute) {
 		w.answerRefusedNone(i, a.none)
 		return
 	}
-	if !w.orderAcquire(i, w.entities[victim].ID) && a.failedIsNone {
-		w.answerRefusedNone(i, a.none)
-		return
+	if w.KeepsQueuedVictim() && !(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == w.entities[victim].ID) {
+		// The tail installs its pick as the active victim at once: it does
+		// not wait behind a running strike (UNIT-625).
+		e.AttackPhase, e.AttackCountdown = AttackReady, 0
+	}
+	if !w.orderAcquire(i, w.entities[victim].ID) {
+		if a.failedIsNone {
+			w.answerRefusedNone(i, a.none)
+			return
+		}
+		if w.KeepsQueuedVictim() {
+			e.AttackPhase, e.AttackCountdown = phase, countdown
+		}
 	}
 	if !e.HasAttackTarget {
 		return
 	}
 	if a.keepPhase {
 		e.AttackPhase, e.AttackCountdown = phase, countdown
+		w.noteStruck(e.ID, StruckVictim{Target: e.AttackTarget, Kind: e.AttackTargetKind})
 	}
 	if a.progress && e.ActorState == actorStateRetreat {
 		e.Retreat.restartStrike()

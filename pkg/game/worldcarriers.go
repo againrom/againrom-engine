@@ -270,6 +270,10 @@ func worldCarrierSet() []worldCarrier {
 			capture: func(live *sim.World, s *Snapshot) { s.loadedRecord = live.LoadedRecord() },
 			decode: map[carrierRecord]func(carrierDecode) error{
 				snapshotRecord: func(c carrierDecode) error { c.w.SetLoadedRecord(c.s.loadedRecord); return nil }}},
+		{home: "World last struck victims, the active victim word between two strikes",
+			capture: func(live *sim.World, s *Snapshot) { s.struck = live.StruckVictims() },
+			decode: map[carrierRecord]func(carrierDecode) error{
+				snapshotRecord: func(c carrierDecode) error { c.w.SetStruckVictims(c.s.struck); return nil }}},
 		{home: "the loaded document the mission writers and the generated document builder read",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				materialRecord: func(c carrierDecode) error { c.s.loadedDocument = c.s.SavedDocument; return nil }},

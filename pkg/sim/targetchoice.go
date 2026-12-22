@@ -24,6 +24,7 @@ type orderProfile struct {
 	defendStep       defendStepRule
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
+	queuedVictim queuedVictimRule
 	// attackRegroup is the unit attack order's regroup, read at the prologue
 	// and at each unit's step (AI-1111, AI-CMD-054).
 	attackRegroup attackRegroupRule

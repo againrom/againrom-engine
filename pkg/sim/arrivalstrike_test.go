@@ -69,7 +69,8 @@ func TestAPlayersFighterWalksPastEnemiesAndStrikesOnArrival(t *testing.T) {
 			other = asFoeA
 		}
 		Step(w, []Command{Kill(first)})
-		asRun(w, 120)
+		// The first game's running strike ends on the fallen victim first.
+		asRun(w, 400)
 		if e := laEnt(t, w, asHero); !e.HasAttackTarget || e.AttackTarget != other {
 			t.Fatalf("second=%v: after the kill the victim is %v/%d, want %d", second, e.HasAttackTarget, e.AttackTarget, other)
 		}

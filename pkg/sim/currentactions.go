@@ -99,6 +99,9 @@ func (w *World) syncCurrentActorCarriers(i int) {
 	// was invalidated; otherwise SAVE would retain and later resume stale motion.
 	m := w.motionFor(e.ID)
 	held := e.HasAttackTarget && e.Transit == 0 && !e.Turning() && e.AttackPhase != AttackBoundaryTwo
+	// Between two strikes the order stands at progress 0, action 0 (UNIT-625).
+	between := held && w.BetweenStrikes(*e)
+	held = held && !between
 	if m != nil && !m.Current && !e.OffMap && e.Alive() && m.Issue != "native movement continues the imported route" {
 		next, err := w.ProjectMotion(*e, *m, false)
 		if err == nil {
@@ -115,7 +118,7 @@ func (w *World) syncCurrentActorCarriers(i int) {
 		if held {
 			m.ActorAction = 3
 		}
-	} else if m != nil && !m.Current && e.Alive() && !e.OffMap && !w.motionActive(e.ID) && (m.ActorAction == 0 || m.ActorAction == 3 || (m.ActorAction == 1 && held)) {
+	} else if m != nil && !m.Current && e.Alive() && !e.OffMap && !w.motionActive(e.ID) && (m.ActorAction == 0 || m.ActorAction == 3 || (m.ActorAction == 1 && (held || between))) {
 		// An imported route that native movement continues keeps its other
 		// words; the held attack is the one action word the entity owns.
 		m.ActorAction = 0
@@ -159,7 +162,7 @@ func (w *World) syncCurrentActorOrder(i int) {
 	e := &w.entities[i]
 	if order := w.savedOrder(e.ID); order != nil && (!order.Authored || e.HasAttackTarget || order.State == 3 || order.Raw[0xc]|order.Raw[0xd]|order.Raw[0xe]|order.Raw[0xf] != 0) {
 		id, kind, _ := e.RequestedAttackTarget()
-		*order = ProjectActorOrderTargets(*e, *order, w.currentActionKey(id, kind), w.currentActionKey(e.EscortTarget, AttackTargetUnit))
+		*order = ProjectActorOrderTargets(*e, *order, w.QueuedVictimWord(*e, *order, w.currentActionKey(id, kind)), w.currentActionKey(e.EscortTarget, AttackTargetUnit))
 	}
 }
 

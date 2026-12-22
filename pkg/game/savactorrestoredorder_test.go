@@ -17,6 +17,7 @@ func restoredOrderFixture(t *testing.T) (*SnapshotSAVDocument, *Mission) {
 		t.Fatal(err)
 	}
 	order := make([]byte, 148)
+	order[9] = 1 // the strike runs (AI-354)
 	record := func(identity, target, phase, countdown, credit uint32) sav.DocumentRecordData {
 		return sav.DocumentRecordData{Class: "Human",
 			Values: []sav.DocumentValueData{{Name: "Identity", Value: identity}, {Name: "Stage", Value: 0},
@@ -59,7 +60,8 @@ func restoredOrderFields(t *testing.T, state *SnapshotSAVDocument) (target, phas
 
 // A restored attack on a body below the targetable floor is dropped by the
 // World. A save before the World advances keeps the loaded order fields, so the
-// order is not left half cleared; once the World advances they follow the World.
+// order is not left half cleared; once the World advances they follow the
+// World, and the active word still names the last victim (UNIT-625).
 func TestProjectSavedActorActionsKeepsLoadedOrderOfADroppedTargetUntilTheFirstTick(t *testing.T) {
 	state, ms := restoredOrderFixture(t)
 	for _, e := range ms.World.Entities() {
@@ -77,21 +79,21 @@ func TestProjectSavedActorActionsKeepsLoadedOrderOfADroppedTargetUntilTheFirstTi
 	if err := projectSavedActorActions(state, ms.World, nil); err != nil {
 		t.Fatal(err)
 	}
-	if target, phase, countdown, credit := restoredOrderFields(t, state); target != 0 || phase != 0 || countdown != 0 {
+	if target, phase, countdown, credit := restoredOrderFields(t, state); target != 22 || phase != 0 || countdown != 0 {
 		t.Fatalf("order fields outlived the first tick: target %d phase %d countdown %d credit %d", target, phase, countdown, credit)
 	}
 }
 
 // A hero saved on a move order carries the key of his last victim in order+0c
 // and in the action's target word; LOAD keeps the move and restores no attack
-// from that key, while the same record under another order restores it
-// (AI-1252, SAV-1638).
+// from that key, while the same record under a pending attack restores it
+// (AI-1252, SAV-1638, UNIT-625).
 func TestImportSavedActorActionsRestoresNoAttackForAMoveOrder(t *testing.T) {
 	for _, c := range []struct {
 		name       string
 		state, ord uint8
 		attack     bool
-	}{{"move order", 1, 1, false}, {"engage order", 1, 0, true}} {
+	}{{"move order", 1, 1, false}, {"engage order", 1, 5, true}} {
 		t.Run(c.name, func(t *testing.T) {
 			hero := sim.Entity{ID: 1, X: 4, Y: 4, HP: 40, MaxHP: 40}
 			goblin := sim.Entity{ID: 2, X: 6, Y: 4, HP: 40, MaxHP: 40}

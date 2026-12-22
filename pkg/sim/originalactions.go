@@ -14,11 +14,17 @@ type OriginalActorAction struct {
 	Countdown              int32
 	PendingAttackTarget    EntityID
 	HasPendingAttackTarget bool
-	HasCredit              bool
-	Credit                 EntityID
-	CreditSpell            int8
-	ActorState             uint8
-	PostX, PostY           int32
+	// Struck is the living victim word actor+0x5c names between strikes, and
+	// Stands an order of pending 6, which turns to its victim and does not
+	// walk (UNIT-625).
+	Struck       EntityID
+	HasStruck    bool
+	Stands       bool
+	HasCredit    bool
+	Credit       EntityID
+	CreditSpell  int8
+	ActorState   uint8
+	PostX, PostY int32
 	// CastWait is a book cast's remaining recovery (MAGIC-CADENCE-126), in
 	// steps (RecoverySteps).
 	CastWait uint16
@@ -81,7 +87,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 				return fmt.Errorf("sim: actor %d has invalid restored attack target", a.Entity)
 			}
 			e.AttackTarget, e.HasAttackTarget, e.AttackTargetKind = a.Target, true, AttackTargetUnit
-			e.AcquirePursuit = false
+			e.AcquirePursuit = a.Stands && !a.HasPendingAttackTarget
 			e.AttackPhase, e.AttackCountdown = a.Phase, a.Countdown
 			if _, release := staged.weaponSpell(*e); a.Phase == AttackCasting && !release {
 				e.AttackPhase = AttackCharging
@@ -101,13 +107,19 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 		}
 		if a.HasPendingAttackTarget {
 			e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = a.PendingAttackTarget, AttackTargetUnit, true
+			if a.Stands {
+				e.PendingAttackRow = QueuedTurns
+			}
+		}
+		if a.HasStruck {
+			staged.noteStruck(a.Entity, StruckVictim{Target: a.Struck})
 		}
 		e.KillCreditSpell = a.CreditSpell
 	}
 	if err := staged.pendingAttackFault(); err != nil {
 		return err
 	}
-	w.entities = staged.entities
+	w.entities, w.struck = staged.entities, staged.struck
 	w.normaliseSavedTargetOrders()
 	return nil
 }

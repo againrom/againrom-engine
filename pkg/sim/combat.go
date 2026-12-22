@@ -710,6 +710,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		if rule, casting := w.weaponSpell(*e); casting && w.unsafeUnorderedArea(i, ti, rule) {
 			e.AttackPhase, e.AttackCountdown = AttackReady, 0
 			if target, safe := w.autoCastTargetWithin(i, rule, int64(e.Reach), e.WeaponSpellLevel); safe {
+				if e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetUnit && e.PendingAttackTarget == target {
+					e.clearPendingAttack()
+				}
 				e.AttackTarget = target
 			}
 			return
@@ -775,6 +778,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			// update, before the blow and its reach test.
 			w.endHidingNextUpdate(e.ID)
 		}
+		w.noteStruck(e.ID, StruckVictim{Target: e.AttackTarget, Kind: e.AttackTargetKind})
 		if weaponSpellEligible {
 			e.AttackPhase = AttackCasting
 			e.AttackCountdown = int32(w.chargeTicks(*e))

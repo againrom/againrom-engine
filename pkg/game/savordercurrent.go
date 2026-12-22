@@ -55,7 +55,8 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 		if !order.Authored && !actor.HasAttackTarget {
 			return "", projectSavedOrderFields(&state.Document.Objects[index-1], order)
 		}
-		if !actor.HasAttackTarget || actor.AttackTargetKind != sim.AttackTargetUnit || actor.AttackTarget == actor.ID {
+		id, kind, requested := actor.RequestedAttackTarget()
+		if !requested || kind != sim.AttackTargetUnit || id == actor.ID {
 			return gap("engagement lacks a distinct typed actor target")
 		}
 		stage, err := savedStructureValue(&state.Document.Objects[index-1], "Stage")
@@ -64,10 +65,6 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 		}
 		if stage != 0 || order.RepairStage != 0 {
 			return gap("actor stage skips original order-key repair")
-		}
-		id, kind, requested := actor.RequestedAttackTarget()
-		if !requested || kind != sim.AttackTargetUnit {
-			return gap("engagement lacks a requested actor target")
 		}
 		key, err := savedCurrentOrderActorKey(state, entities, id)
 		if err != nil {

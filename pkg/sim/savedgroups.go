@@ -449,6 +449,7 @@ func (w *World) savedMove(i int, o *SavedActorOrder) {
 	if !e.HasTarget || e.TargetX != x || e.TargetY != y {
 		w.clearOrder(i)
 	}
+	e.clearPendingAttack()
 	e.TargetX, e.TargetY, e.HasTarget = x, y, true
 	o.Raw[8] = 1
 }

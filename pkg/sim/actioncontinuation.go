@@ -61,6 +61,7 @@ type ActorContinuation struct {
 	PendingAttackTarget                                         EntityID         `json:",omitempty"`
 	PendingAttackTargetKind                                     AttackTargetKind `json:",omitempty"`
 	HasPendingAttackTarget                                      bool             `json:",omitempty"`
+	PendingAttackRow                                            QueuedRow        `json:",omitempty"`
 	PendingOrder                                                PendingOrder     `json:",omitempty"`
 	AcquirePursuit                                              bool             `json:",omitempty"`
 	PursuitIdle                                                 bool             `json:",omitempty"`
@@ -229,7 +230,7 @@ func (w *World) Actions() ActionContinuations {
 			Route: w.Route(e.ID), ActorState: e.ActorState, AttackTarget: e.AttackTarget,
 			AttackTargetKind: e.AttackTargetKind, HasAttackTarget: e.HasAttackTarget,
 			PendingAttackTarget: e.PendingAttackTarget, PendingAttackTargetKind: e.PendingAttackTargetKind, HasPendingAttackTarget: e.HasPendingAttackTarget,
-			PendingOrder:   e.PendingOrder,
+			PendingAttackRow: e.PendingAttackRow, PendingOrder: e.PendingOrder,
 			AcquirePursuit: e.AcquirePursuit, PursuitIdle: e.PursuitIdle,
 			AttackPhase: e.AttackPhase, AttackCountdown: e.AttackCountdown, ClientClassFixed: e.ClientClassFixed,
 			CastWait: e.CastWait, AutoSpell: e.AutoSpell, ActionClock: e.ActionClock,
@@ -540,7 +541,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 			e.Retreat = *v.Retreat
 		}
 		e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = v.PendingAttackTarget, v.PendingAttackTargetKind, v.HasPendingAttackTarget
-		e.PendingOrder = v.PendingOrder
+		e.PendingAttackRow, e.PendingOrder = v.PendingAttackRow, v.PendingOrder
 		e.AcquirePursuit, e.PursuitIdle = v.AcquirePursuit, v.PursuitIdle
 		// A supplement without the search keeps the one the mover gave.
 		if v.Pursuit != nil {

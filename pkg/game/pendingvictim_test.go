@@ -226,15 +226,13 @@ func TestPendingAttackOriginalImportKeepsDistinctVictimWords(t *testing.T) {
 }
 
 func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
-	for _, control := range []string{"nonzero stage", "other state", "zero progress", "unknown key", "same victim", "self victim", "no active cycle"} {
+	for _, control := range []string{"nonzero stage", "zero progress", "unknown key", "same victim", "self victim", "no active cycle"} {
 		t.Run(control, func(t *testing.T) {
 			state := pendingVictimOriginalDocument()
 			record := &state.Document.Objects[0]
 			switch control {
 			case "nonzero stage":
 				savedObjectSetValue(record, "Stage", 1)
-			case "other state":
-				binary.LittleEndian.PutUint32(record.Raw[2].Bytes, 0xb)
 			case "zero progress":
 				record.Raw[3].Bytes[9] = 0
 			case "unknown key":
@@ -254,6 +252,125 @@ func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
 				t.Fatalf("%s admitted an unproved pending victim: %+v", control, actor)
 			}
 		})
+	}
+}
+
+// LOAD reads the two victim words by the order's progress and pending byte
+// whatever the state, SAVE writes both back, and the blows follow them: the
+// active victim's strike runs only at progress 1.
+func TestLoadAndSaveKeepBothVictimWords(t *testing.T) {
+	const a, q, unnamed = 0x700002, 0x700003, 0xdecafbad
+	for _, tc := range []struct {
+		name               string
+		row, progress      byte
+		active, queued     uint32
+		wantA              uint32
+		target, pending    sim.EntityID
+		stands, blowsOnOld bool
+	}{
+		{"strike runs", 5, 1, a, q, a, 2, 3, false, true},
+		{"strike runs, pending 6", 6, 1, a, q, a, 2, 3, true, true},
+		{"pursuit", 5, 0, a, q, a, 3, 0, false, false},
+		{"stand", 6, 0, a, q, a, 3, 0, true, false},
+		{"no active victim", 5, 0, 0, q, 0, 3, 0, false, false},
+		{"active names no record", 5, 0, unnamed, q, 0, 3, 0, false, false},
+		{"queued names no record", 5, 1, a, unnamed, a, 2, 0, false, true},
+		{"no attack row", 0xb, 0, a, q, a, 0, 0, false, false},
+	} {
+		w, state := pendingVictimWorld(t), pendingVictimOriginalDocument()
+		r := &state.Document.Objects[0]
+		order := r.Raw[3].Bytes
+		order[8], order[9] = tc.row, tc.progress
+		binary.LittleEndian.PutUint32(order[0xc:], tc.queued)
+		savedObjectSetValue(r, "U5C", tc.active)
+		binary.LittleEndian.PutUint32(r.Raw[2].Bytes, 0xc)
+		if tc.progress == 0 {
+			savedObjectSetValue(r, "U6C", 0)
+			clear(r.Raw[0].Bytes)
+			clear(r.Raw[1].Bytes)
+		}
+		if err := importSavedActorActions(&Mission{World: w}, state); err != nil {
+			t.Fatal(tc.name, err)
+		}
+		e := pendingVictimEntity(t, w, 1)
+		if e.AttackTarget != tc.target || e.PendingAttackTarget != tc.pending ||
+			(e.PendingAttackRow == sim.QueuedTurns) != (tc.stands && tc.pending != 0) || e.AcquirePursuit != (tc.stands && tc.pending == 0) {
+			t.Fatalf("%s: LOAD gave target %d queued %d row %d stands %v", tc.name, e.AttackTarget, e.PendingAttackTarget, e.PendingAttackRow, e.AcquirePursuit)
+		}
+		if err := projectSavedActorActions(state, w, nil); err != nil {
+			t.Fatal(tc.name, err)
+		}
+		if got := savedRecordValueForTest(t, *r, "U5C"); got != tc.wantA {
+			t.Errorf("%s: SAVE wrote the active victim %#x, want %#x", tc.name, got, tc.wantA)
+		}
+		if got := binary.LittleEndian.Uint32(order[0xc:]); got != tc.queued || order[9] != tc.progress {
+			t.Errorf("%s: SAVE wrote the queued victim %#x at progress %d, want %#x at %d", tc.name, got, order[9], tc.queued, tc.progress)
+		}
+		o := sim.SavedActorOrder{Raw: [144]byte(order)}
+		if got := w.QueuedVictimWord(e, o, a); tc.queued == unnamed && got != unnamed {
+			t.Errorf("%s: the queued number became %#x", tc.name, got)
+		}
+		for range 60 {
+			sim.Step(w, nil)
+		}
+		if old := pendingVictimEntity(t, w, 2).HP; tc.target != 0 && (old != 200) != tc.blowsOnOld {
+			t.Errorf("%s: the old victim holds %d health", tc.name, old)
+		}
+	}
+	unitQueuedBehindAStrikeAtABuildingSaves(t)
+}
+
+// SAVE and LOAD keep a strike at a building and the enemy the ordered Defend
+// queued behind it, whichever number the building has.
+func unitQueuedBehindAStrikeAtABuildingSaves(t *testing.T) {
+	t.Helper()
+	for _, id := range []sim.StructureID{1, 3, 40} {
+		f := currentPoolFixtureFront(t, 91, 92)
+		if err := f.App("queued victim beside a building").OpenMission(f.MissionOpener(10)); err != nil {
+			t.Fatal(err)
+		}
+		actors := pendingVictimWorld(t).Entities()
+		actors[1].Owner, actors[1].X = sim.SelfSlot, 19
+		actors[2].Y = 22
+		var relations sim.Relations
+		relations.Set(sim.SelfSlot, 2, 1)
+		relations.Set(2, sim.SelfSlot, 1)
+		s := sim.Structure{ID: id, Col: 23, Row: 20, Width: 1, Height: 1, Attach: 1, Blocking: 1, Field42: 300, MaxHealth: 300}
+		w, err := sim.NewStructuredWorld(17, f.live.world.Bounds(), sim.ModeCanonical, sim.Terrain{}, actors, nil, relations, nil, nil, nil, sim.GhostTemplate{}, []sim.Structure{s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.live.world, f.live.mission.state.World = w, w
+		sim.Step(w, []sim.Command{sim.AttackStructure(1, id)})
+		for n := 0; n < 30 && !pendingVictimEntity(t, w, 1).HasPendingAttackTarget; n++ {
+			var c []sim.Command
+			if n == 0 {
+				c = []sim.Command{sim.GroupDefend(1, 2, 7)}
+			}
+			sim.Step(w, c)
+		}
+		want := pendingVictimEntity(t, w, 1)
+		if want.AttackTargetKind != sim.AttackTargetStructure || !want.HasPendingAttackTarget || want.PendingAttackTarget != 3 {
+			t.Fatalf("building %d: fixture: no enemy queued behind the strike: %+v", id, want)
+		}
+		snapshot, _, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatalf("building %d: %v", id, err)
+		}
+		raw, err := f.ExportCurrentSave(snapshot, "queued victim beside a building")
+		if err != nil {
+			t.Fatalf("building %d: SAVE: %v", id, err)
+		}
+		cold := openCurrentEffectSave(t, f, raw).live.world
+		got := pendingVictimEntity(t, cold, 1)
+		// LOAD numbers the buildings by their records.
+		building := slices.ContainsFunc(cold.Structures(), func(b sim.Structure) bool {
+			return b.ID == sim.StructureID(got.AttackTarget) && b.Col == s.Col && b.Row == s.Row
+		})
+		if !building || got.AttackTargetKind != want.AttackTargetKind || got.AttackPhase != want.AttackPhase ||
+			got.AttackCountdown != want.AttackCountdown || got.PendingAttackTarget != 3 || got.PendingAttackRow != want.PendingAttackRow {
+			t.Fatalf("building %d: LOAD gave\n%+v, want\n%+v", id, got, want)
+		}
 	}
 }
 

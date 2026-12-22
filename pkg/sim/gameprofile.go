@@ -538,7 +538,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blow:                       firstGameBlow,
 				seededRange:                rangeDrawHighHalf,
 				skillAward:                 firstGameSkillAward,
-				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
+				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true, queuedVictim: queuedVictimCopied},
 				diary:                      diaryWindowed,
 				diaryCountCap:              0,
 				showMapFullCard:            false,

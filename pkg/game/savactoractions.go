@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
 
@@ -81,7 +82,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		keepLoadedOrder := bodyOrder.Kind == sim.HeldOrderBody
 		if keepLoadedOrder {
 			body, present := byID[bodyOrder.Target]
-			keepLoadedOrder = present && !body.OrdinaryTargetable() && !e.HasAttackTarget && !e.HasPendingAttackTarget && !e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone
+			keepLoadedOrder = present && !body.OrdinaryTargetable() && (!e.HasAttackTarget || e.AttackPhase == sim.AttackReady) && !e.HasPendingAttackTarget && !e.Retreat.Known && e.PendingOrder.Kind == sim.PendingNone
 		}
 		if keepLoadedOrder {
 			bodyKey, err := currentActionTargetKey(state, world, bodyOrder.Target, sim.AttackTargetUnit)
@@ -94,13 +95,20 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			savedObjectSetValue(r, "U136", bodyOrder.Complete)
 		}
 		key, phase, complete := uint32(0), uint32(0), uint32(0)
-		if e.HasAttackTarget || e.Retreat.Known {
-			if e.HasAttackTarget {
-				key, err = currentActionTargetKey(state, world, e.AttackTarget, e.AttackTargetKind)
-				if err != nil {
-					return worldSaveUnsupportedf("actor %d attack: %v", e.ID, err)
-				}
+		// Between two strikes the order stands at progress 0 and its victim is
+		// the queued one alone (UNIT-625).
+		between := world.BetweenStrikes(e)
+		if id, kind, ok := world.ActiveVictim(e); ok {
+			key, err = currentActionTargetKey(state, world, id, kind)
+			if err != nil && (between || !e.HasAttackTarget) {
+				// The last one struck may have no record any more: no victim.
+				key, err = 0, nil
 			}
+			if err != nil {
+				return worldSaveUnsupportedf("actor %d attack: %v", e.ID, err)
+			}
+		}
+		if !keepLoadedOrder && (e.HasAttackTarget || e.Retreat.Known) {
 			switch e.AttackPhase {
 			case sim.AttackReady:
 			case sim.AttackCharging, sim.AttackCasting:
@@ -121,13 +129,21 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			if (e.Alive() || e.HealthOnly()) && e.Transit == 0 && !e.Turning() && !world.ActorMotionActive(e.ID) {
 				action := uint32(3)
 				progress := byte(1)
-				if e.AttackPhase == sim.AttackBoundaryTwo ||
+				if between || e.AttackPhase == sim.AttackBoundaryTwo ||
 					e.AttackPhase == sim.AttackBoundaryOne && boundaryIdleMotion[e.ID] && boundaryIdleOrder[e.ID] {
 					action, progress = 0, 0
 				}
-				mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, action))
+				// Between strikes only the last strike's own words are over:
+				// a step or a parked actor keeps its action and progress.
+				held, err := savedMotionRaw(r, "U54", 4)
+				if err != nil {
+					return err
+				}
+				if !between || binary.LittleEndian.Uint32(held) == 3 {
+					mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, action))
+				}
 				for i := range r.Raw {
-					if r.Raw[i].Name == "U158" {
+					if r.Raw[i].Name == "U158" && (!between || r.Raw[i].Bytes[9] == 1) {
 						r.Raw[i].Bytes[9] = progress
 					}
 				}
@@ -180,7 +196,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			// An idle actor's residue holds its loaded order words until the
 			// World runs an order; its target word may name a body the World
 			// does not hold as an entity.
-			if !e.HasAttackTarget && !e.Retreat.Known && e.HeldOrder.Kind == sim.HeldOrderResidue {
+			if key == 0 && !e.HasAttackTarget && !e.Retreat.Known && e.HeldOrder.Kind == sim.HeldOrderResidue {
 				key = loadedBodyReference(state, loaded, r, "U5C")
 			}
 			savedObjectSetValue(r, "U5C", key)
@@ -290,7 +306,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		}
 		if e.Alive() {
 			keepLoadedActionLinks(state, loaded, world, entities, e, r,
-				keepLoadedOrder || e.HasAttackTarget || e.Retreat.Known || e.PendingOrder.Kind != sim.PendingNone)
+				keepLoadedOrder || e.HasAttackTarget && !between || e.Retreat.Known || e.PendingOrder.Kind != sim.PendingNone)
 		}
 	}
 	return nil
@@ -364,6 +380,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		}
 	}
 	var bookCasts []sim.OriginalBookCast
+	took := map[sim.EntityID]bool{}
 	for _, b := range state.Actors {
 		r := &state.Document.Objects[b.ObjectIndex-1]
 		value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
@@ -441,7 +458,12 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// its order+0c, and the saved step goes on as saved: no attack is
 		// restored from it (AI-1252, SAV-1638).
 		movesOnly := binary.LittleEndian.Uint32(stateRaw) == 1 && order[8] == 1
-		if !movesOnly && (action == 0 || action == 1 || action == 2 || action == 3) {
+		victims := savedVictimsOf(ms.World, keys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
+		a.Struck, a.HasStruck, a.Stands = victims.struck, victims.hasStruck, victims.stands
+		if victims.strikes && (action == 0xd || action == 0xe) {
+			action = 3 // the executor's next pass stores it from progress 1 (AI-354)
+		}
+		if !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget && (phase == 5 || phase == 7) {
 				// A late corpse has no action record; its order stays on the body.
@@ -497,21 +519,23 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				}
 			}
 		}
-		if a.HasTarget && a.Phase != sim.AttackReady && a.ActorState == 3 && value("Stage") == 0 && order[9] == 1 && (order[8] == 0 || order[8] == 2 || order[8] == 5 || order[8] == 6) {
-			pending, present := keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))
-			actor, actorPresent := byIDForTargeting[a.Entity]
-			if target, ok := byIDForTargeting[pending]; present && ok && target.OrdinaryTargetable() && pending != a.Entity && pending != a.Target && actorPresent && !actor.HasTarget && actor.Transit == 0 {
-				a.PendingAttackTarget, a.HasPendingAttackTarget = pending, true
+		took[b.EntityID] = a.HasTarget
+		actor := byIDForTargeting[b.EntityID]
+		switch {
+		case !victims.hasQueued || a.HasTarget && victims.queued == a.Target:
+		case a.HasTarget && a.Phase != sim.AttackReady && order[9] == 1:
+			if !actor.HasTarget && actor.Transit == 0 {
+				a.PendingAttackTarget, a.HasPendingAttackTarget = victims.queued, true
 			}
+		case !movesOnly && ms.World.KeepsQueuedVictim():
+			// At order progress 0 the order's victim is the queued one; a
+			// strike on it starts from its first phase.
+			a.Target, a.HasTarget, a.Phase, a.Countdown = victims.queued, true, sim.AttackReady, 0
 		}
 		batch = append(batch, a)
 	}
 	if err := ms.World.ImportOriginalActorActions(batch); err != nil {
 		return err
-	}
-	took := map[sim.EntityID]bool{}
-	for _, a := range batch {
-		took[a.Entity] = a.HasTarget
 	}
 	for i := range state.Actors {
 		state.Actors[i].tookTarget = took[state.Actors[i].EntityID]
@@ -543,6 +567,53 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		}
 	}
 	return ms.World.RestoreBodyReferences(bodies)
+}
+
+// savedVictims is what LOAD reads of a living actor's two victim words, the
+// active actor+0x5c and the queued ord+0x0c (UNIT-625, SAV-1867). A word that
+// names no targetable actor gives no victim; the record's order bytes keep a
+// queued number.
+type savedVictims struct {
+	// queued is the victim of a pending order 5, 6 or 2, or of the state 3
+	// that writes order 5 for it.
+	queued    sim.EntityID
+	hasQueued bool
+	// struck is the active word's actor.
+	struck    sim.EntityID
+	hasStruck bool
+	// strikes reports a running strike, order progress 1.
+	strikes bool
+	// between reports that no strike runs, so the active word starts none.
+	between bool
+	// stands reports pending order 6.
+	stands bool
+}
+
+func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
+	var v savedVictims
+	stage, err := savedStructureValue(r, "Stage")
+	source := byID[id]
+	if err != nil || stage != 0 || !source.Alive() {
+		return v
+	}
+	rule := w.KeepsQueuedVictim()
+	if rule {
+		active, _ := savedStructureValue(r, "U5C")
+		v.struck, v.hasStruck = keys.Resolve(active)
+		_, held := byID[v.struck]
+		v.hasStruck = v.hasStruck && held && v.struck != id
+		v.strikes, v.stands = order[9] == 1, order[8] == 6
+		// A retreat's strike runs on past its order's progress (AI-365).
+		v.between = !v.strikes && state != 0x16
+	}
+	attacks := order[8] == 5 || order[8] == 6 || order[8] == 2 || order[8] == 0 && state == 3
+	if order[9] == 2 || !attacks || !rule && state != 3 {
+		return v
+	}
+	v.queued, v.hasQueued = keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))
+	target, held := byID[v.queued]
+	v.hasQueued = v.hasQueued && held && target.OrdinaryTargetable() && v.queued != id
+	return v
 }
 
 // originalAttackCycle maps a targeted order's sub-phase U58, completion byte

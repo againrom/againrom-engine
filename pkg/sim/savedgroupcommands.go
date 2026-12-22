@@ -305,7 +305,7 @@ func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	if order == orderStandGround || e.ActorState == actorStateSupport {
 		// The Stand Ground setter stores state 0xc for every member (AI-351);
 		// a new command Group ends L's order the same way (DIV-4895).
-		e.ActorState = actorStateAcquire
+		e.ActorState, e.Retreat = actorStateAcquire, RetreatContinuation{}
 	}
 	o := w.ensureSavedOrder(i)
 	o.State, o.Patrol = uint32(e.ActorState), nil
