@@ -2367,6 +2367,8 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 		case menu.ActionExit:
 			return true
 		}
+	case in.Viewer.PrimaryDown && a.assets.Bindings().DragLatches:
+		a.sel.Drag(hit)
 	default:
 		a.sel.Move(hit)
 	}

@@ -439,87 +439,52 @@ func TestTheSlopSeparatesATapFromADrag(t *testing.T) {
 	})
 }
 
-// TestTheOutlineAndTheReleaseAgreeOnOneThreshold is the regression witness
-// for F1 (round 2): the outline shown mid-drag (overlay.go) and the order
-// the release dispatches (command.go) used to read two different numbers,
-// TapSlop (4) and v.marqueeSlop() (15 at this fixture's own frame width). A
-// drag whose travel fell between them drew a marquee rectangle on screen,
-// and its release still ordered every selected unit to the press point — a
-// click under a rectangle promising a selection.
-//
-// EACH CASE DRIVES ONE GESTURE THROUGH BOTH HALVES OF THE SHIPPED PATH: the
-// outline is read from marqueeScreenRects mid-drag, through the SAME v.step ->
-// v.command sequence dragTo uses, and the order is read from the release that
-// ends the same gesture. Neither half is asked what it would have done; both
-// are read off what the code under test actually built.
-//
-// THE TRAVELS ARE COMPUTED FROM v.marqueeSlop() AND TapSlop, never written out
-// as literals, so the cases still bracket the threshold if either constant or
-// this fixture's own frame width ever changes.
-func TestTheOutlineAndTheReleaseAgreeOnOneThreshold(t *testing.T) {
-	v := boxViewer(t)
-	slop := v.marqueeSlop()
-	if slop < TapSlop+3 {
-		t.Fatalf("fixture bug: marqueeSlop() is %d and TapSlop is %d — this case needs room "+
-			"between them to bracket the threshold", slop, TapSlop)
-	}
-
+// TestASmallMarqueeShowsItsOutlineAndIsStillAClick drives one gesture through
+// both consumers of a drag: the outline appears once the rectangle has a width
+// and a height (ANIM-388), and the release is a click up to marqueeSlop
+// (AI-INPUT-121). The travels are read off marqueeSlop.
+func TestASmallMarqueeShowsItsOutlineAndIsStillAClick(t *testing.T) {
+	slop := boxViewer(t).marqueeSlop()
 	for _, tc := range []struct {
-		name    string
-		travel  int
-		outline bool
+		name             string
+		dx, dy           int
+		outline, marquee bool
 	}{
-		{"well under TapSlop, never in question", TapSlop - 1, false},
-		{"at TapSlop, the old dead band's own low end", TapSlop, false},
-		{"the middle of the old dead band", (TapSlop + slop) / 2, false},
-		{"the threshold itself, still a click (AI-INPUT-121's 'at or under')", slop, false},
-		{"one pixel beyond, a marquee ('strictly beyond')", slop + 1, true},
+		{"a level drag under the threshold", slop - 1, 0, false, false},
+		{"one pixel on both axes", 1, 1, true, false},
+		{"both axes at the threshold", slop - 1, 1, true, false},
+		{"both axes beyond the threshold", slop, 1, true, true},
+		{"a level drag beyond the threshold", slop + 1, 0, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := boxViewer(t)
 			selectThree(t, v)
 			ox, oy := cellPoint(v, 6, 6)
+			x, y := ox+tc.dx, oy+tc.dy
 
 			v.step(Input{PrimaryDown: true, CursorX: ox, CursorY: oy}, commandFrozen)
 			v.command(appInput{PrimaryPressed: true, CursorX: ox, CursorY: oy})
-			v.step(Input{PrimaryDown: true, CursorX: ox + tc.travel, CursorY: oy}, commandFrozen)
-			v.command(appInput{CursorX: ox + tc.travel, CursorY: oy})
-
-			if got := v.dragMoved; got != tc.travel {
-				t.Fatalf("travelled %d pixels, want exactly %d — the fixture is not driving dragIntent",
-					got, tc.travel)
-			}
-			hasOutline := marqueeRects(v) != nil
-			if hasOutline != tc.outline {
-				t.Errorf("mid-drag at %d pixels of travel, outline present = %v, want %v",
-					tc.travel, hasOutline, tc.outline)
+			v.step(Input{PrimaryDown: true, CursorX: x, CursorY: y}, commandFrozen)
+			v.command(appInput{CursorX: x, CursorY: y})
+			if got := marqueeRects(v) != nil; got != tc.outline {
+				t.Errorf("outline present = %v, want %v", got, tc.outline)
 			}
 
-			v.step(Input{CursorX: ox + tc.travel, CursorY: oy}, commandFrozen)
-			ords, ok := v.command(appInput{PrimaryReleased: true, CursorX: ox + tc.travel, CursorY: oy})
-
-			if hasOutline {
-				// A marquee: the release must box, and a box over empty
-				// ground orders nothing (`AI-SELECT-122`).
+			v.step(Input{CursorX: x, CursorY: y}, commandFrozen)
+			ords, ok := v.command(appInput{PrimaryReleased: true, CursorX: x, CursorY: y})
+			if tc.marquee {
+				// A box over empty ground orders nothing (`AI-SELECT-122`).
 				if ok || len(ords) != 0 {
-					t.Fatalf("outline was shown, release still issued %+v (ok=%v), want none — this is F1",
-						ords, ok)
+					t.Fatalf("the marquee's release issued %+v, want none", ords)
 				}
 				return
 			}
-			// No outline: the release must be the click this story's own
-			// contract dispatches for a selection over empty ground, one move
-			// order per selected unit (`AI-INPUT-121`, `AI-SELECT-122`).
 			if !ok || len(ords) != 3 {
-				t.Fatalf("no outline was shown, release issued %+v (ok=%v), want 3 move orders — "+
-					"the outline promised a click and the release disagreed", ords, ok)
+				t.Fatalf("the click issued %+v (ok=%v), want 3 move orders", ords, ok)
 			}
 			for _, o := range ords {
-				if o.kind != orderKindMove {
-					t.Errorf("order %+v is not a move", o)
-				}
-				if o.x != 6 || o.y != 6 {
-					t.Errorf("order %+v does not land on the press cell (6,6)", o)
+				if o.kind != orderKindMove || o.x != 6 || o.y != 6 {
+					t.Errorf("order %+v, want a move to (6,6)", o)
 				}
 			}
 		})

@@ -132,7 +132,9 @@ func (v pageView) typeText(in appInput) {
 	}
 	e := v.edit
 	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in),
-		TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true})
+		TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
+			// The save name is the generic edit (MENU-369).
+			PlainBackspace: v.page.directories && field == v.nameField()})
 	*field, e.caret, e.selectedText = state.Text, state.Caret, state.SelectedAll
 }
 

@@ -31,8 +31,7 @@ var generatorParityWaivers = []generatorParityWaiver{
 	{"detail.refusals.reserved-slot", "rom2", "the second game's Accept refuses no name (R2-ENGINE-283)"},
 	{"detail.refusals.reserved", "rom2", "the second game's Accept refuses no name (R2-ENGINE-283)"},
 	{"detail.repeat", "rom2", "no second-game claim names a held attribute button repeat"},
-	{"pre-create.sparkle.gap-steps", "rom2", "the second game's sparkle waits a drawn time, not a step count (R2-ENGINE-284)"},
-	{"pre-create.sparkle.tour", "rom2", "the second game's sparkle runs inside a drawn control, not along a tour (R2-ENGINE-284)"},
+	{"pre-create.sparkle.corner", "rom2", "no second-game claim names the point of the sparkle's picture that lands on the drawn place (R2-ENGINE-284)"},
 	{"detail.classes[].tooltip", "rom1", "the first game shows no tooltip over its weapon pictures (HERO-ROUTE-182)"},
 	{"detail.card-shadow", "rom1", "the first game's statistics cards draw their text with no shadow"},
 	{"detail.default-skill", "rom1", "the first game's skill row opens on the party skill slot, not a described default"},
@@ -43,9 +42,6 @@ var generatorParityWaivers = []generatorParityWaiver{
 	{"pre-create.heroes[].art[].when.neighbour-selected", "rom1", "the first game's pictures share no art with a neighbour (TOWN-521)"},
 	{"pre-create.loops", "rom1", "the first game's pre-create has no torch loops (TOWN-216)"},
 	{"pre-create.clan", "rom1", "the first game's New Character asks Name alone (DIV-6200)"},
-	{"pre-create.sparkle.gap-ms", "rom1", "the first game's sparkle waits a step count (DIV-1276)"},
-	{"pre-create.sparkle.gap-draw-divisor", "rom1", "the first game's sparkle waits a step count (DIV-1276)"},
-	{"pre-create.sparkle.within", "rom1", "the first game's sparkle runs along a tour (DIV-1276)"},
 }
 
 // generatorFieldPaths are the field paths a description sets: dotted object

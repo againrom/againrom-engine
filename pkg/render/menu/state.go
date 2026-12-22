@@ -21,22 +21,29 @@ type State struct {
 // the whole interaction contract is decidable without a window.
 //
 // Only a NON-ZERO latch suppresses hover tracking. A press that lands on no
-// button latches nothing and therefore changes nothing, and the cursor goes on
-// selecting buttons normally while the mouse button is held. Keeping a separate
-// "is the mouse down" flag would make that case suppress hover, which is exactly
-// what the specification forbids.
+// button latches nothing by itself; Drag latches the first button it meets.
 type Selection struct {
 	hit   int         // button under the cursor, 0 for none
 	press latch.Latch // the button the press latched onto
+	open  bool        // the held press has met no button yet
 }
 
 // Move records the button under the cursor.
 func (s *Selection) Move(hit int) { s.hit = hit }
 
+// Drag is a Move with the primary button held that also latches the first
+// button a press begun on none meets (MENU-364).
+func (s *Selection) Drag(hit int) {
+	if s.open && hit != 0 {
+		s.Press(hit)
+	}
+	s.Move(hit)
+}
+
 // Press records the primary mouse button going down over hit. A press on no
 // button latches nothing.
 func (s *Selection) Press(hit int) {
-	s.hit = hit
+	s.hit, s.open = hit, hit == 0
 	s.press.Press(hit, hit != 0)
 }
 
@@ -44,11 +51,9 @@ func (s *Selection) Press(hit int) {
 // button was activated — the latched one, and only when the release lands on it.
 // A release anywhere else activates nothing. Either way the latch is cleared.
 //
-// The caller decides what an activation means; this package binds no button to
-// any command. Only one activation has a meaning in the front-end at all, and a
-// release on any of the others is consumed here and does nothing further.
+// The caller decides what an activation means.
 func (s *Selection) Release(hit int) (activated int) {
-	s.hit = hit
+	s.hit, s.open = hit, false
 	if at, ok := s.press.Release(hit, true); ok {
 		activated = at
 	}
@@ -56,7 +61,10 @@ func (s *Selection) Release(hit int) (activated int) {
 }
 
 // Clear drops the latch without activating anything, as on a lost focus.
-func (s *Selection) Clear() { s.press.Clear() }
+func (s *Selection) Clear() {
+	s.open = false
+	s.press.Clear()
+}
 
 // Latched reports the button the primary mouse button is currently held on, or 0.
 func (s *Selection) Latched() int {

@@ -63,7 +63,7 @@ func wantFrame(ax, ay, bx, by int) []screenRect {
 		y0, y1 = y1, y0
 	}
 	w, h := x1-x0, y1-y0
-	t := float64(MarqueeThickness)
+	t := min(float64(MarqueeThickness), w, h)
 	return []screenRect{
 		{X: x0, Y: y0, W: w, H: t},
 		{X: x0, Y: y1 - t, W: w, H: t},
@@ -72,19 +72,10 @@ func wantFrame(ax, ay, bx, by int) []screenRect {
 	}
 }
 
-// TestTheOutlineRunsFromTheFrameThePressPassesTheSlop — 0030 SC-7 (AC-7):
-// no pass while the press is at or under the slop, one on the frame it
-// passes it and on every frame after, and none once the button is released.
-//
-// THE SLOP IS v.marqueeSlop(), NOT TapSlop (F1, round 2). The outline and the
-// release must read one number; command.go:1506 reads v.marqueeSlop() and this
-// file reads it too, rather than writing out a second number that could drift
-// from it again.
-//
-// The crossing is walked ONE PIXEL AT A TIME, so the frame the outline appears
-// on is pinned rather than bracketed: an implementation that started drawing a
-// pixel early or a pixel late fails a specific row here.
-func TestTheOutlineRunsFromTheFrameThePressPassesTheSlop(t *testing.T) {
+// TestTheOutlineRunsFromTheFirstPixelOnBothAxes: no pass while the pointer
+// has moved on one axis alone, one on the frame it has moved on both and on
+// every frame after (ANIM-388), and none once the button is released.
+func TestTheOutlineRunsFromTheFirstPixelOnBothAxes(t *testing.T) {
 	v := commandViewerForMarquee(t)
 	slop := v.marqueeSlop()
 
@@ -93,35 +84,27 @@ func TestTheOutlineRunsFromTheFrameThePressPassesTheSlop(t *testing.T) {
 	if got := marqueeRects(v); got != nil {
 		t.Fatalf("the anchor frame built %+v, want no outline — it has travelled nothing", got)
 	}
-
-	for d := 1; d <= slop; d++ {
-		marqueeMove(v, false, ax+d, ay)
-		if got := v.dragMoved; got != d {
-			t.Fatalf("after %d pixels the accumulator reads %d — the fixture is not driving dragIntent", d, got)
-		}
-		if got := marqueeRects(v); got != nil {
-			t.Errorf("at %d pixels of travel, at or under marqueeSlop() of %d, the frame built %+v, want no outline",
-				d, slop, got)
-		}
+	marqueeMove(v, false, ax+slop+2, ay)
+	if got := marqueeRects(v); got != nil {
+		t.Errorf("a level drag built %+v, want no outline", got)
 	}
-
-	for _, d := range []int{slop + 1, slop + 2, slop + 40} {
-		marqueeMove(v, false, ax+d, ay)
+	for _, d := range []int{1, 2, slop, slop + 40} {
+		marqueeMove(v, false, ax+d, ay+d)
 		got := marqueeRects(v)
 		if got == nil {
-			t.Fatalf("at %d pixels of travel the frame built no outline, want one", d)
+			t.Fatalf("%d pixels out on both axes the frame built no outline, want one", d)
 		}
-		assertScreenRects(t, got, wantFrame(ax, ay, ax+d, ay))
+		assertScreenRects(t, got, wantFrame(ax, ay, ax+d, ay+d))
 	}
 
-	marqueeRelease(v, false, ax+slop+40, ay)
+	marqueeRelease(v, false, ax+slop+40, ay+slop+40)
 	if got := marqueeRects(v); got != nil {
 		t.Errorf("after the release the frame still builds %+v, want no outline", got)
 	}
 }
 
 // TestTheOutlineIsAbsentForEveryOtherPress — 0030 SC-7 (AC-7): the presses
-// that draw none — one under the slop, and one on a viewer the front-end
+// that draw none — an upright one, and one on a viewer the front-end
 // never put a world under.
 //
 // THE SHIFT CASE MOVED TO THE OTHER SIDE OF THIS TEST. Until then a drag
@@ -141,8 +124,8 @@ func TestTheOutlineIsAbsentForEveryOtherPress(t *testing.T) {
 		shift       bool
 		steps       [][2]int
 	}{
-		{"a press that never passes the slop", true, false,
-			[][2]int{{400, 300}, {401, 300}, {401, 301}, {400, 301}}},
+		{"a press that never leaves its column", true, false,
+			[][2]int{{400, 300}, {400, 301}, {400, 360}, {400, 290}}},
 		{"the standalone viewer, with no world under it", false, false,
 			[][2]int{{400, 300}, {450, 320}, {520, 400}, {480, 360}}},
 	} {

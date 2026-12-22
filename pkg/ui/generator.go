@@ -191,20 +191,19 @@ type GeneratorNameField struct {
 }
 
 // GeneratorSparkle is the pre-create sparkle sprite. It steps one frame per
-// StepMS of shown time, frame 0 hidden, then waits GapSteps steps or GapMS
-// plus a draw divided by GapDrawDivisor milliseconds. Each run is placed at
-// the next Tour point, or at a random point of a random control named in
-// Within.
+// StepMS of shown time, frame 0 hidden, then waits GapMS plus a draw divided
+// by GapDrawDivisor milliseconds. Each run is placed at a random point of a
+// random control named in Within: the picture's corner with Corner, else its
+// middle.
 type GeneratorSparkle struct {
-	Key            string           `json:"key"`
-	StepMS         int              `json:"step-ms"`
-	ClampMS        int              `json:"clamp-ms"`
-	GapSteps       int              `json:"gap-steps"`
-	GapMS          int              `json:"gap-ms"`
-	GapDrawDivisor int              `json:"gap-draw-divisor"`
-	Tour           []GeneratorPoint `json:"tour"`
-	Within         []string         `json:"within"`
-	Cite           []string         `json:"cite"`
+	Key            string   `json:"key"`
+	StepMS         int      `json:"step-ms"`
+	ClampMS        int      `json:"clamp-ms"`
+	GapMS          int      `json:"gap-ms"`
+	GapDrawDivisor int      `json:"gap-draw-divisor"`
+	Within         []string `json:"within"`
+	Corner         bool     `json:"corner"`
+	Cite           []string `json:"cite"`
 }
 
 // GeneratorLoop is a looping numbered picture series: Count members printed
@@ -666,8 +665,8 @@ func (d *GeneratorDescription) validate() error {
 		}
 	}
 	if s := p.Sparkle; s != nil {
-		if s.StepMS <= 0 || len(s.Tour) == 0 && len(s.Within) == 0 {
-			return fmt.Errorf("sparkle step %d ms, %d tour points, %d controls", s.StepMS, len(s.Tour), len(s.Within))
+		if s.StepMS <= 0 || len(s.Within) == 0 {
+			return fmt.Errorf("sparkle step %d ms, %d controls", s.StepMS, len(s.Within))
 		}
 		for _, name := range s.Within {
 			if _, ok := generatorControlNamed(name); !ok {

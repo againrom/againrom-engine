@@ -20,7 +20,10 @@ type TextInputRules struct {
 	Selection                                             TextSelection
 	Accept                                                func(rune) bool
 	AcceptBatch                                           func(string) bool
-	Encode                                                func(rune) (byte, bool)
+	// PlainBackspace removes one unit before the caret and leaves the
+	// selection as it is.
+	PlainBackspace bool
+	Encode         func(rune) (byte, bool)
 }
 
 type TextInputKeys struct {
@@ -106,7 +109,17 @@ func (m *TextInputState) edit(k TextInputKeys) {
 	if !k.Backspace && (!k.Delete || m.Rules.AppendOnly) && k.Typed == "" {
 		return
 	}
-	if m.SelectedAll {
+	if k.Backspace && m.SelectedAll && m.Rules.PlainBackspace {
+		m.SelectedAll = false
+		if m.Caret > 0 {
+			m.Erase(true)
+		}
+		m.SelectedAll = true
+		if k.Typed != "" {
+			m.Replace("")
+			m.SelectedAll = false
+		}
+	} else if m.SelectedAll {
 		m.Replace("")
 		m.SelectedAll = false
 	} else if k.Backspace && (m.Caret > 0 || m.Rules.Selection == TextDetachedSelection) {

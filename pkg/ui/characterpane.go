@@ -218,10 +218,9 @@ func CharacterPaneCornersAt(pane image.Rectangle, s CharacterPaneSession, screen
 // a DIFFERENT expression from its hit gate for three of the six
 // (`TOWN-354`, `TOWN-355`).
 //
-// pickerSuppressed is the original's `sess+0x6bc == 2` term, which this build
-// has no field for: `TOWN-354` reads the exclusion at
-// `L11968`..`L11969` and nothing decoded says what `sess+0x6bc` counts, so
-// this build passes false and records the gap (`DIV-313`).
+// pickerSuppressed is the original's `sess+0x6bc == 2` term, a campaign. It
+// counts only with bit 0x200, which stands while the generator's statistics
+// page is open (MENU-341), so the town pane passes false.
 //
 // modeFlag IS THE CALLER'S OWN PRECOMPUTED VALUE, `CharacterPaneCornerLive`'s
 // own doc applies here too: this function never resolves a pane rectangle of

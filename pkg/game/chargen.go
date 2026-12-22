@@ -146,7 +146,7 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 		RestoreStart: restore.Values == "start",
 		RestoreSkill: restore.Skill,
 	}
-	if s := l.PreCreate.Sparkle; s != nil && len(s.Within) > 0 {
+	if s := l.PreCreate.Sparkle; s != nil {
 		setup.Draws = f.randomService().Stream(random.Generator)
 	}
 	if a := f.ChargenAssets; a != nil {

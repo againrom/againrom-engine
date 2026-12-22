@@ -227,15 +227,19 @@ func TestDocumentsArrowPagesFirstAndChangesDocumentOnlyWhenThePageStepReturnsZer
 		t.Fatalf("a right step at the end moved to (doc %d, line %d), want it refused at (2, 0)",
 			p.doc, p.line)
 	}
-	// Back, and a new element starts at its first line in this direction too.
+	// Back: an element opens at the page last shown (MENU-346).
 	p.step(-1)
 	if p.doc != 1 || p.line != 0 {
 		t.Fatalf("after a left step: (doc %d, line %d), want (1, 0)", p.doc, p.line)
 	}
 	p.step(-1)
+	if p.doc != 0 || p.line != docPageLines {
+		t.Fatalf("after the second left step: (doc %d, line %d), want (0, %d), the page last shown",
+			p.doc, p.line, docPageLines)
+	}
+	p.step(-1)
 	if p.doc != 0 || p.line != 0 {
-		t.Fatalf("after the second left step: (doc %d, line %d), want (0, 0) — DIV-300: a new "+
-			"element starts at its first line in both directions", p.doc, p.line)
+		t.Fatalf("after the third left step: (doc %d, line %d), want (0, 0)", p.doc, p.line)
 	}
 	p.step(-1)
 	if p.doc != 0 || p.line != 0 {

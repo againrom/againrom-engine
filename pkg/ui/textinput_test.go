@@ -33,6 +33,16 @@ func TestGameFieldsUseSharedTextModel(t *testing.T) {
 			if *d.editField() != "аQВ" || d.caret != 2 || d.selectedText {
 				t.Fatal("dialog edit", *d.editField(), d.caret, d.selectedText)
 			}
+			f.editSaveText(appInput{SelectText: true})
+			f.editSaveText(appInput{Backspace: true})
+			if want := map[saveControl]string{saveNameControl: "аВ", saveDirectoryControl: ""}[focus]; *d.editField() != want ||
+				d.selectedText != (focus == saveNameControl) {
+				t.Fatalf("Backspace over a selection left %q, selected %v; want %q", *d.editField(), d.selectedText, want)
+			}
+			f.editSaveText(appInput{Typed: "Z"})
+			if *d.editField() != "Z" || d.selectedText {
+				t.Fatal("typing did not replace the selection", *d.editField(), d.selectedText)
+			}
 		}
 	})
 	t.Run("page sticky selection", func(t *testing.T) {

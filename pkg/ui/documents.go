@@ -167,6 +167,8 @@ type documentPanel struct {
 
 	doc  int
 	line int
+	// kept is each element's offset while another one is shown (MENU-346).
+	kept []int
 
 	// hover and press are which control the pointer is over and which one a
 	// held press began on, or docNoControl. They select the bitmap state and
@@ -198,7 +200,7 @@ const (
 // empty page, which is what a front end with no font atlas would draw anyway.
 func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPage) *documentPanel {
 	p := &documentPanel{art: art, font: font, pages: pages, hover: docNoControl}
-	p.seen = make([]bool, len(pages))
+	p.seen, p.kept = make([]bool, len(pages)), make([]int, len(pages))
 	if len(pages) > 0 {
 		p.seen[0] = true
 	}
@@ -328,10 +330,8 @@ func (p *documentPanel) pageStep(dir int) bool {
 // screen. A picture element has no lines at all, so its page step always
 // refuses and an arrow over it always moves to the next document.
 //
-// A NEW ELEMENT STARTS AT ITS FIRST LINE IN BOTH DIRECTIONS. Nothing decoded
-// says which line the original lands on when it steps BACK into an element,
-// and landing on the first line is the one answer that needs no line count
-// the panel has not read yet (DIV-300).
+// AN ELEMENT OPENS AT THE PAGE LAST SHOWN since the panel was built: the step
+// into it writes no offset of its own (MENU-346).
 //
 // The collection's two ends refuse rather than wrap: an arrow at the first
 // element's first page and one at the last element's last page both do
@@ -347,8 +347,8 @@ func (p *documentPanel) step(dir int) {
 	if next < 0 || next >= len(p.pages) {
 		return
 	}
-	p.doc = next
-	p.line = 0
+	p.kept[p.doc] = p.line
+	p.doc, p.line = next, p.kept[next]
 	p.seen[next] = true
 }
 

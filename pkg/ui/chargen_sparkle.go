@@ -6,14 +6,12 @@ import (
 )
 
 // sparkleRun is the sparkle's current run: when it began in shown time, how
-// long its frames and its gap last, where it is centred, and how many runs
-// began before it.
+// long its frames and its gap last, and where it is placed.
 type sparkleRun struct {
 	placed bool
 	start  time.Duration
 	length time.Duration
 	at     image.Point
-	index  int
 }
 
 func (c *Chargen) advancePresentation(now time.Time, active bool) {
@@ -41,23 +39,18 @@ func (c *Chargen) sparkleDraw() int {
 	return c.setup.Draws.Raw()
 }
 
-// placeSparkle begins run c.spark.index: its length and its centre.
+// placeSparkle begins a run: its length and its place.
 func (c *Chargen) placeSparkle(s *GeneratorSparkle, frames int) {
 	run := &c.spark
-	run.length = time.Duration(frames+s.GapSteps)*ms(s.StepMS) + ms(s.GapMS)
+	run.length = time.Duration(frames)*ms(s.StepMS) + ms(s.GapMS)
 	if s.GapDrawDivisor > 0 {
 		run.length += ms(c.sparkleDraw() / s.GapDrawDivisor)
 	}
-	switch {
-	case len(s.Tour) > 0:
-		run.at = s.Tour[run.index%len(s.Tour)].Pt()
-	case len(s.Within) > 0:
-		id, _ := generatorControlNamed(s.Within[c.sparkleDraw()%len(s.Within)])
-		r := preControlRect(c, id)
-		run.at = r.Min
-		if !r.Empty() {
-			run.at = run.at.Add(image.Pt(c.sparkleDraw()%r.Dx(), c.sparkleDraw()%r.Dy()))
-		}
+	id, _ := generatorControlNamed(s.Within[c.sparkleDraw()%len(s.Within)])
+	r := preControlRect(c, id)
+	run.at = r.Min
+	if !r.Empty() {
+		run.at = run.at.Add(image.Pt(c.sparkleDraw()%r.Dx(), c.sparkleDraw()%r.Dy()))
 	}
 	run.placed = true
 }
@@ -76,7 +69,6 @@ func (c *Chargen) paintSparkle(dst *image.RGBA) {
 	}
 	for c.spark.length > 0 && c.sparkElapsed >= c.spark.start+c.spark.length {
 		c.spark.start += c.spark.length
-		c.spark.index++
 		c.placeSparkle(s, len(frames))
 	}
 	frame := int((c.sparkElapsed - c.spark.start) / ms(s.StepMS))
@@ -84,5 +76,9 @@ func (c *Chargen) paintSparkle(dst *image.RGBA) {
 		return
 	}
 	pic := frames[frame]
-	drawPicture(dst, pic, c.spark.at.Sub(pic.Bounds().Size().Div(2)), dst.Bounds(), pictureOver)
+	at := c.spark.at
+	if !s.Corner {
+		at = at.Sub(pic.Bounds().Size().Div(2))
+	}
+	drawPicture(dst, pic, at, dst.Bounds(), pictureOver)
 }

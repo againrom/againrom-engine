@@ -48,6 +48,7 @@ type Actions struct {
 	EndingKeepsEscape bool
 	CaptionAfterMove  bool
 	CreditsCatchUp    bool
+	DragLatches       bool // Selection.Drag follows a held press (MENU-364)
 }
 
 // FirstActions binds the first game's seven decoded buttons; button 6, the
@@ -62,6 +63,7 @@ var FirstActions = func() Actions {
 	t.Buttons[CutscenesButton-1] = Button{ActionCutscenes, "cutscenes"}
 	t.Buttons[CreditsButton-1] = Button{ActionCredits, "credits"}
 	t.Buttons[ExitButton-1] = Button{ActionExit, "exit"}
+	t.DragLatches = true
 	return t
 }()
 

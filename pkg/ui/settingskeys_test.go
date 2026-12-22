@@ -317,8 +317,8 @@ func TestMarqueeCursorFollowsTheClaimsOwnRectTest(t *testing.T) {
 			v.dragging, v.boxing = true, true
 			v.pressX, v.pressY = 100, 100
 			v.dragX, v.dragY = 100+tc.dx, 100+tc.dy
-			if got := v.marqueeCursorLive(); got != tc.want {
-				t.Errorf("marqueeCursorLive = %v, want %v — %s", got, tc.want, tc.why)
+			if got := v.marqueeLive(); got != tc.want {
+				t.Errorf("marqueeLive = %v, want %v — %s", got, tc.want, tc.why)
 			}
 			wantName := "select"
 			if tc.want {
@@ -346,15 +346,15 @@ func TestMarqueeCursorFollowsTheClaimsOwnRectTest(t *testing.T) {
 			v.dragging, v.boxing = true, true
 			v.pressX, v.pressY = 100, 100
 			v.dragX, v.dragY = 140, 140
-			if !v.marqueeCursorLive() {
+			if !v.marqueeLive() {
 				t.Fatal("setup: the unmodified gesture is not live")
 			}
 			if name, _ := v.missionHoverCursor(); name != "default" {
 				t.Fatalf("setup: the unmodified gesture gives %q, want default", name)
 			}
 			tc.setup(v)
-			if v.marqueeCursorLive() {
-				t.Error("marqueeCursorLive is true with no live marquee")
+			if v.marqueeLive() {
+				t.Error("marqueeLive is true with no live marquee")
 			}
 			if name, ok := v.missionHoverCursor(); !ok || name != "select" {
 				t.Errorf("missionHoverCursor with no live marquee = %q,%v, want select,true", name, ok)

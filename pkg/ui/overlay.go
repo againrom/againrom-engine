@@ -1419,55 +1419,17 @@ func (v *Viewer) overlayPasses() []overlayPass {
 // progress (dragging, which step clears the moment the button reads up, so the
 // outline disappears on release); the press was latched as a rectangle rather
 // than a pan (boxing, which is false for every viewer cmd/mapview can build and
-// for every press begun with the modifier); and the gesture has passed the slop,
-// so a tap flashes nothing.
+// for every press begun with the modifier); and the pointer has left the press
+// point on both axes, so a level or upright drag draws nothing (ANIM-388).
 //
 // IT IS HOLLOW, for the mark's own reason: filled, it would hide the very
 // units the drag is choosing. The two side strips span the FULL height
 // rather than the band between the other two, so the frame is total at any
 // size — a rectangle thinner than twice MarqueeThickness on an axis simply
 // has no interior left to leave visible, and the strips meet there instead
-// of taking a negative extent. A drag with no horizontal travel at all still
-// draws its vertical line, because the sides are placed at the edges rather
-// than inset from a width it does not have.
-//
-// IT IS NOT THE OUTLINE'S TEST AND THE ORIGINAL'S TWO ARE NOT ONE. Through
-// this story's round 2 the cursor read marqueeScreenRects, so it answered
-// `default` only past the RELEASE threshold — `screenW*10/640`, 16 pixels
-// at this build's fixed mission frame (`AI-INPUT-121`). `IsRectEmpty` is a
-// near-zero-area test: the original replaces the cursor as soon as the
-// rectangle has both a width and a height, which is one pixel of travel on
-// each axis, and a drag of 1 through 16 pixels therefore showed the ordinary
-// hover cursor here where the original shows `default`.
-//
-// `IsRectEmpty` on a NORMALISED rectangle is true when either side is zero, so
-// its negation is "both axes moved". A drag straight down the screen therefore
-// does NOT replace the cursor, which is the Win32 predicate and not a
-// simplification of it.
-//
-// The three conditions marqueeScreenRects carries besides its threshold are
-// carried here too: no gesture, no boxing gesture, or one the open inventory
-// window took is no live marquee at all.
-func (v *Viewer) marqueeCursorLive() bool {
-	if !v.dragging || !v.boxing || v.invGrab {
-		return false
-	}
-	return v.dragX != v.pressX && v.dragY != v.pressY
-}
-
+// of taking a negative extent.
 func (v *Viewer) marqueeScreenRects() []screenRect {
-	// A FOURTH CONDITION, off state that already exists: a gesture the open
-	// inventory window took draws no rectangle either (hotfix: the window
-	// swallows its own clicks). It selects nothing, so an outline promising
-	// that it will is the same defect one layer up.
-	// THE THRESHOLD IS marqueeSlop(), NOT TapSlop (F1, round 2). Both the outline
-	// and the release (command.go) must agree on the one number that decides
-	// whether a gesture is a marquee, or the outline shows for a travel the
-	// release will still dispatch as a click. AI-INPUT-121's own comparison is
-	// STRICT -- "beyond" the threshold is a rectangle, "at or under" it is a
-	// click -- so this reads `<=` to nil out exactly the travel the release
-	// taps on, the same boundary command.go:1506 uses.
-	if !v.dragging || !v.boxing || v.dragMoved <= v.marqueeSlop() || v.invGrab {
+	if !v.marqueeLive() {
 		return nil
 	}
 
@@ -1480,7 +1442,7 @@ func (v *Viewer) marqueeScreenRects() []screenRect {
 		y0, y1 = y1, y0
 	}
 	w, h := x1-x0, y1-y0
-	t := float64(MarqueeThickness)
+	t := min(float64(MarqueeThickness), w, h)
 
 	return []screenRect{
 		{X: x0, Y: y0, W: w, H: t},     // top
@@ -1488,4 +1450,13 @@ func (v *Viewer) marqueeScreenRects() []screenRect {
 		{X: x0, Y: y0, W: t, H: h},     // left
 		{X: x1 - t, Y: y0, W: t, H: h}, // right
 	}
+}
+
+// marqueeLive reports a selection rectangle with a width and a height, which
+// both its outline (ANIM-388) and the cursor (`AI-CURSOR-230`, `IsRectEmpty`
+// on the normalised rectangle) ask. It does not depend on marqueeSlop: a small
+// drag shows an outline and its release is still a click. A gesture the open
+// inventory window took is no marquee.
+func (v *Viewer) marqueeLive() bool {
+	return v.dragging && v.boxing && !v.invGrab && v.dragX != v.pressX && v.dragY != v.pressY
 }

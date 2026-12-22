@@ -54,12 +54,9 @@ const TapSlop = 4
 // cursor picture and story `1031` for the edge band.
 //
 // IT REPLACES TapSlop FOR THE BOX/MARQUEE GESTURE ON THIS SCREEN, at every site
-// that decides it: the outline (`overlay.go`'s marqueeScreenRects, F1 round 2),
-// the cursor (missioncursor.go, which reads the outline) and the release
-// (below). On a 1024-wide mission frame the decoded threshold is 16, so a
-// tremor this build used to read as a marquee outline -- while the release
-// still dispatched it as a click, `sim.Command` and all -- now draws no
-// outline either. TapSlop still governs two things on this same screen that
+// that decides it: the release (below). The outline and the cursor do not read
+// it: they answer the first pixel of travel on both axes (marqueeLive,
+// ANIM-388). TapSlop still governs two things on this same screen that
 // are not the box gesture: the mission map's own inventory-drag pickup
 // (command.go:1163, the doll and pack) and the shop's whole drag, where no
 // claim gives a distance. TapSlop's own doc carries the two screens'

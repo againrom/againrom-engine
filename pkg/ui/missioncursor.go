@@ -94,7 +94,7 @@ func (v *Viewer) missionHoverCursor() (string, bool) {
 	// below it would be overwritten by it anyway, and a replacement that
 	// overwrites unconditionally and a gate that returns early are the same
 	// function.
-	if v.marqueeCursorLive() {
+	if v.marqueeLive() {
 		return "default", true
 	}
 	// REPLACEMENTS (2) AND (3), the map view's children 2 and 3.

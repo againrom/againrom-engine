@@ -118,6 +118,34 @@ func centreOf(button int) (int, int) {
 	return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
 }
 
+// A press begun on no button belongs to the first button it meets (MENU-364).
+func TestMenuDragLatchesTheFirstButtonItMeets(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	for _, tc := range []struct {
+		name string
+		path []int
+		want Screen
+	}{
+		{"straight onto the button", []int{menu.NewGameButton}, ScreenPicker},
+		{"across another button first", []int{menu.ExitButton, menu.NewGameButton}, ScreenMenu},
+		{"back to the first button", []int{menu.NewGameButton, menu.ExitButton, menu.NewGameButton}, ScreenPicker},
+	} {
+		a := newTestApp(t, appRows(3), okLoader(t))
+		if a.buttonAt(0, 0) != 0 {
+			t.Fatal("fixture: the corner holds a button")
+		}
+		a.step(appInput{PrimaryPressed: true, Viewer: Input{PrimaryDown: true}}, now)
+		x, y := 0, 0
+		for _, b := range tc.path {
+			x, y = centreOf(b)
+			a.step(appInput{CursorX: x, CursorY: y, Viewer: Input{PrimaryDown: true, CursorX: x, CursorY: y}}, now)
+		}
+		if exit := a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now); exit || a.Screen() != tc.want {
+			t.Errorf("%s: screen %v, exit %v, want %v", tc.name, a.Screen(), exit, tc.want)
+		}
+	}
+}
+
 func TestAppDispatch(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 
