@@ -523,6 +523,8 @@ type playerPage struct {
 	// viewer back the SAME Figure and Slots and change only Pack.
 	invSubject    ui.InventorySubject
 	invSubjectSet bool
+	// invTracked is the last subject with a pack while the subject is empty.
+	invTracked sim.EntityID
 
 	invCodes []sim.ItemStack
 
@@ -1128,7 +1130,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// empty-party case).
 	mw.invSubjectSet = len(ms.Party) > 0 && len(ms.Start.IDs) > 0
 	if !mw.invSubjectSet {
-		subject = ui.InventorySubject{}
+		subject = ui.InventorySubject{NoPack: true}
 	}
 	if mw.invSubjectSet {
 		mw.invIconCache = map[uint16]*image.RGBA{}
@@ -2478,32 +2480,47 @@ func (mw *mapWorld) frameAdvance(advance func()) {
 	mw.pushPortrait()
 }
 
-// refreshInventorySelection switches the inventory subject when exactly one
-// persistent party character is selected. Each subject is rebuilt from that
-// member and that entity's own stock; no inventory state is copied.
+// refreshInventorySelection makes the leading selected unit the inventory
+// subject: a party member with a pack of his own, or the empty subject for a
+// hire and for a unit the player does not manage (PARTY-072, MENU-270). With
+// nobody selected the last subject with a pack stays. The strip of nobody and
+// of several units is empty by the selection (inventoryEligible).
 func (mw *mapWorld) refreshInventorySelection() {
 	if mw == nil || mw.mission == nil || mw.view == nil || mw.world == nil {
 		return
 	}
-	subject := sim.EntityID(mw.invSubject.ID)
-	if _, held := mw.entity(subject); mw.invSubjectSet && held && !mw.playerMayManage(subject, false) {
-		// A subject given to another player gives way to the first member
-		// the player manages, so its inventory cannot stay open or change.
+	tracked, ok := mw.trackedMember()
+	if _, held := mw.entity(tracked); ok && held && !mw.playerMayManage(tracked, false) {
+		// A member given to another player gives way to the first member the
+		// player manages, so its inventory cannot stay open or change.
 		for _, id := range mw.mission.ids {
-			if mw.managedMember(id) < 0 {
-				continue
-			}
-			mw.switchInventorySubject(uint32(id))
-			if mw.invSubject.ID == uint32(id) {
+			if _, pack := mw.swapMember(id); pack {
+				mw.switchInventorySubject(uint32(id))
 				break
 			}
 		}
 	}
 	selected, ok := mw.view.SelectedUnit()
-	if !ok || mw.invSubjectSet && mw.invSubject.ID == selected {
+	if !ok {
+		if mw.invTracked != 0 && !mw.invSubjectSet {
+			mw.switchInventorySubject(uint32(mw.invTracked))
+		}
+		return
+	}
+	if _, pack := mw.swapMember(sim.EntityID(selected)); mw.invSubject.ID == selected && mw.invSubjectSet == pack {
 		return
 	}
 	mw.switchInventorySubject(selected)
+}
+
+// trackedMember is the member the equipment and skill trackers and rearm
+// follow: the inventory subject, or the last one with a pack while the subject
+// is empty, so selecting a hire changes nothing in the World.
+func (mw *mapWorld) trackedMember() (sim.EntityID, bool) {
+	if !mw.invSubjectSet && mw.invTracked != 0 {
+		return mw.invTracked, true
+	}
+	return sim.EntityID(mw.invSubject.ID), mw.invSubjectSet
 }
 
 // switchInventorySubject changes presentation only. Every value is read from
@@ -2516,12 +2533,13 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 		return
 	}
 	index := mw.managedMember(sim.EntityID(selected))
-	if index < 0 {
-		return
-	}
-	member := mw.mission.party[index]
-	// MERC-TYPE-001
-	if member.Hired() || !data.ComposesFigure(member.Class) {
+	member, pack := mw.swapMember(sim.EntityID(selected))
+	if !pack {
+		if mw.invSubjectSet {
+			mw.invTracked = sim.EntityID(mw.invSubject.ID)
+		}
+		mw.invSubject, mw.invSubjectSet, mw.invCodes = ui.InventorySubject{ID: selected, NoPack: true}, false, nil
+		mw.view.SetInventorySubject(mw.invSubject)
 		return
 	}
 	// World IS SET HERE (round-2 adversarial review, twelfth pass, C1's own
@@ -2548,7 +2566,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	mw.invParty.doll = mw.missionDoll(sim.EntityID(selected))
 	mw.invParty.mage = member.Mage
 	mw.invParty.primary = primaryPlayerHero(member)
-	mw.invSubject, mw.invSubjectSet, mw.invCodes = subject, true, stacks
+	mw.invSubject, mw.invSubjectSet, mw.invTracked, mw.invCodes = subject, true, 0, stacks
 	// eq IS THE RAW ARRAY, read for invEquipment — rearm's own tracker, which
 	// must stay narrow (its own doc on currentFigureEquipment). SlotInfo,
 	// invFigureEquipment AND bodyEquipment go through currentFigureEquipment
@@ -2961,7 +2979,8 @@ func (mw *mapWorld) dropAim(id sim.EntityID, x, y int32) sim.CellPoint {
 // rearm, refreshEquipment and refreshAppearance believing about it rather
 // than a panic.
 func (mw *mapWorld) currentEquipment() data.Equipment {
-	slots, ok := mw.world.Equipped(sim.EntityID(mw.invSubject.ID))
+	id, _ := mw.trackedMember()
+	slots, ok := mw.world.Equipped(id)
 	if !ok {
 		return data.Equipment{}
 	}
@@ -2969,7 +2988,8 @@ func (mw *mapWorld) currentEquipment() data.Equipment {
 }
 
 func (mw *mapWorld) currentEquipmentItems() [sim.EquipSlots]sim.ItemInstance {
-	items, ok := mw.world.EquippedItems(sim.EntityID(mw.invSubject.ID))
+	id, _ := mw.trackedMember()
+	items, ok := mw.world.EquippedItems(id)
 	if !ok {
 		return [sim.EquipSlots]sim.ItemInstance{}
 	}
@@ -3300,7 +3320,8 @@ func (mw *mapWorld) suppressedDollSubject(want int) ui.InventorySubject {
 }
 
 func (mw *mapWorld) refreshAppearance() {
-	if !mw.invSubjectSet {
+	id, ok := mw.trackedMember()
+	if !ok {
 		return
 	}
 	eq := mw.currentFigureEquipment()
@@ -3309,7 +3330,6 @@ func (mw *mapWorld) refreshAppearance() {
 	}
 	mw.bodyEquipment = eq
 
-	id := sim.EntityID(mw.invSubject.ID)
 	subject := mapload.PartyMember{Mage: mw.invParty.mage}
 	if !mw.invWeaponEverEquipped {
 		subject.Weapon = mw.invParty.startWeapon
@@ -3334,10 +3354,10 @@ func (mw *mapWorld) refreshAppearance() {
 }
 
 func (mw *mapWorld) rearm() {
-	if !mw.invSubjectSet {
+	id, ok := mw.trackedMember()
+	if !ok {
 		return
 	}
-	id := sim.EntityID(mw.invSubject.ID)
 	e, held := mw.entity(id)
 
 	// Seed the live-level comparison every call, including unchanged equipment.
@@ -3405,33 +3425,10 @@ func (mw *mapWorld) rearm() {
 	}
 	mw.refreshWornCharacter(id)
 
-	// THE PANEL'S NAME, off the SAME resolved w Rearm derived the block
-	// from. It is the third thing that did not arrive at an equip, after
-	// the credited slot: mw.chars is written once, by partyCharacters at
-	// the open, and nothing else in this tree wrote it again — so the four
-	// numbers a new weapon changed moved and the row naming the weapon that
-	// changed them went on naming the one he started the mission with.
-	//
-	// IT IS WRITTEN HERE RATHER THAN OVERLAID IN entityDraws, the way Skills
-	// and Experience are: the overlay would have to re-resolve a code to a
-	// definition on every tick for every entity, and only the inventory
-	// SUBJECT has equipment this tree can change or an invPartyGear to resolve
-	// it against — so the uniform-looking shape is a per-tick resolve that
-	// answers nothing for every entity but this one. The cost of writing it
-	// here instead is stated plainly: this covers the subject and no other
-	// party member, which is exactly the set whose weapon can move.
-	//
-	// A NIL w IS A BARE HERO and clears the name rather than leaving the last
-	// one standing — partyCharacters' own rule at the other end of this map,
-	// applied again. w falls back to invParty.startWeapon, which is nil for a
-	// character generated holding nothing, and "no weapon" is a real state
-	// (inventory.go) that must not read as the previous weapon's name.
-	//
-	// The lookup is a comma-ok: openMission pairs Party[0] with Start.IDs[0]
-	// for both this map and the subject, so the entry is there — reading it
-	// back keeps that pairing a fact of openMission's rather than an
-	// assumption of this function's, and a miss writes nothing instead of
-	// minting a character the load knows none of.
+	// The panel names the weapon Rearm resolved. mw.chars is filled at the
+	// mission's open; only a change of worn items changes the name, so it is
+	// written here and not overlaid in entityDraws on every tick. A nil w is
+	// a member without a weapon and clears the name.
 	if char, ok := mw.chars[id]; ok {
 		char.Weapon = ""
 		if w != nil {

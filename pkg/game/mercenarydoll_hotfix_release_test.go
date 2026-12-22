@@ -75,9 +75,8 @@ func releaseHiredMissionDoll(t *testing.T, typ int) {
 	if !found {
 		t.Fatalf("hired entity %d has no world draw", id)
 	}
-	primary := f.live.invSubject.ID
 	f.live.switchInventorySubject(uint32(id))
-	if f.live.invSubject.ID != primary {
+	if f.live.invSubjectSet || !f.live.invSubject.NoPack {
 		t.Fatalf("hired entity %d became interactive inventory subject %d; doll must stay read-only", id, f.live.invSubject.ID)
 	}
 }

@@ -130,7 +130,7 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	// frozen and cannot record a later equip, unequip or sale.
 	everEquipped := mw.resolveWeaponMaterialized(mw.missionPartyMember(c.id), eq)
 	previous := items
-	if mw.invSubjectSet && c.id == sim.EntityID(mw.invSubject.ID) {
+	if id, ok := mw.trackedMember(); ok && c.id == id {
 		previous = mw.invEquipmentItems
 	}
 	sheet, ok := mw.deriveSheet(c, e, member, items, previous, everEquipped)

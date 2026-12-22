@@ -255,6 +255,11 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			mw.refreshEquipment()
 		}
 		r.playerFigure = mw.invSubject.Figure
+	} else if mw.mission != nil {
+		// No pack is shown: the player's own character still speaks.
+		if i, ok := startingHeroIndex(party); ok && i < len(mw.mission.ids) {
+			r.playerFigure = mw.unitFigure(mw.mission.ids[i])
+		}
 	}
 	return r.SpeakerFace(speaker)
 }

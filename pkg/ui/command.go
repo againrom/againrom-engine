@@ -1190,7 +1190,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 						v.invPackMove.owner = v.invSubject.ID
 						v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, target
 						v.invPackMove.whole, v.invPackMove.pending = v.dragWhole, true
-					case onPane && p.In(box):
+					case onPane && p.In(box) && v.oneSelected():
 						v.invEquipRequest = v.dragCandIdx + 1
 					case v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
 						!v.groundSurfaceCaptures(in.CursorX, in.CursorY) && v.oneSelected():

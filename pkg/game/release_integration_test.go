@@ -1732,9 +1732,8 @@ func TestReleaseTemporaryPartyAndNonPartyKeepTheirOwnPresentation(t *testing.T) 
 		t.Fatal("real mission 30 has no non-party actor with a portrait/figure or current-frame fallback")
 	}
 	f.live.switchInventorySubject(uint32(nonPartyID))
-	if f.live.invSubject.ID != uint32(temporaryID) {
-		t.Fatalf("non-party selection replaced inventory subject with id %d, want temporary party id %d retained",
-			f.live.invSubject.ID, temporaryID)
+	if f.live.invSubjectSet || !f.live.invSubject.NoPack {
+		t.Fatalf("non-party selection shows the pack of id %d, want the empty subject", f.live.invSubject.ID)
 	}
 	afterNonParty, err := f.live.world.MarshalBinary()
 	if err != nil {
@@ -2028,8 +2027,7 @@ func TestReleaseOriginalSave666KeepsItsRestoredAppearance(t *testing.T) {
 		t.Fatal("save 666 first presentation frame changed simulation byte state")
 	}
 	// The four excluded mission-20 allies remain ordinary map actors. Selecting
-	// one must have a picture source, but it must not gain a party inventory or
-	// replace the restored primary's subject.
+	// one must have a picture source, but it must not gain a party inventory.
 	nonPartyID := sim.EntityID(0)
 	nonPartyFound := false
 	for _, draw := range f.live.entityDraws() {
@@ -2047,8 +2045,8 @@ func TestReleaseOriginalSave666KeepsItsRestoredAppearance(t *testing.T) {
 		t.Fatal("save 666 has no non-party actor with its own picture/current-frame presentation")
 	}
 	f.live.switchInventorySubject(uint32(nonPartyID))
-	if f.live.invSubject.ID != uint32(id) {
-		t.Fatalf("save-666 non-party actor %d replaced primary inventory subject with %d",
+	if f.live.invSubjectSet || !f.live.invSubject.NoPack {
+		t.Fatalf("save-666 non-party actor %d shows the pack of %d, want the empty subject",
 			nonPartyID, f.live.invSubject.ID)
 	}
 	stateAfterNonParty, err := f.live.world.MarshalBinary()

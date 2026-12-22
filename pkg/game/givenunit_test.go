@@ -85,12 +85,9 @@ func TestAGivenCompanionLeavesEveryManageRoute(t *testing.T) {
 		t.Fatal("the given companion still opens the Shop")
 	}
 	mw.refreshInventorySelection()
-	if mw.invSubject.ID != 1 {
-		t.Fatalf("inventory subject = %d, want the hero after the handover", mw.invSubject.ID)
-	}
-	mw.switchInventorySubject(2)
-	if mw.invSubject.ID != 1 {
-		t.Fatal("the inventory switched to the given companion")
+	if id, ok := mw.trackedMember(); mw.invSubjectSet || !mw.invSubject.NoPack || !ok || id != 1 {
+		t.Fatalf("after the handover: subject %d set %v, tracked %d/%v, want the empty subject and the hero tracked",
+			mw.invSubject.ID, mw.invSubjectSet, id, ok)
 	}
 	mw.pushSpellbook()
 	if _, held := v.SpellbookOwner(); held {

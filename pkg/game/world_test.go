@@ -3569,17 +3569,16 @@ func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 			t.Fatalf("temporary party id %d displays campaign gold %d", id, got)
 		}
 	}
-	// The hired man is the same fixture entry the loop above used to walk, and
-	// selecting him must leave the subject on the ally the loop last selected.
+	// The hired man has worn things and an item in the World and no pack of his
+	// own: selecting him shows neither his items nor the ally's.
 	mw.switchInventorySubject(9)
-	if got := mw.invSubject.ID; got != 8 {
-		t.Fatalf("selecting hired party id 9 moved the inventory subject to %d, want it left at 8", got)
+	if mw.invSubjectSet || !mw.invSubject.NoPack || mw.invSubject.ID != 9 || len(mw.invCodes) != 0 {
+		t.Fatalf("selecting hired party id 9 shows subject %d, set %v, pack %v, want the empty subject",
+			mw.invSubject.ID, mw.invSubjectSet, mw.invCodes)
 	}
-	if got := mw.invCodes; len(got) != 1 || !sim.StackStateEqual(got[0], sim.ItemStack{ItemInstance: sim.ItemInstance{Code: allyItem}, Count: 1}) {
-		t.Fatalf("selecting hired party id 9 left pack %v, want the ally's %#04x", got, allyItem)
-	}
-	if got := mw.currentEquipment(); got != equipmentFromSlots(allyEquipment) {
-		t.Fatalf("selecting hired party id 9 left worn %v, want the ally's %v", got, allyEquipment)
+	mw.switchInventorySubject(8)
+	if got := mw.invCodes; !mw.invSubjectSet || len(got) != 1 || got[0].Code != allyItem {
+		t.Fatalf("selecting the ally again shows pack %v, want %#04x", got, allyItem)
 	}
 	after, err := w.MarshalBinary()
 	if err != nil {

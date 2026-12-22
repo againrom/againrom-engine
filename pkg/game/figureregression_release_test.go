@@ -558,7 +558,7 @@ func comparePlaced(fresh, cold *figureRig) []string {
 
 // auditInventorySubjects selects every party member through the mission's own
 // inventory-subject switch. A hero and a companion become the subject of the
-// equipment pane; a hired unit never does, so its pack and worn set are never
+// equipment pane; a hired unit shows the empty one, so its pack and worn set are never
 // shown as an inventory (MERC-TYPE-001, PARTY-FLAG-003).
 func auditInventorySubjects(r *figureRig) []string {
 	mw := r.f.live
@@ -574,13 +574,12 @@ func auditInventorySubjects(r *figureRig) []string {
 		if e, ok := mw.entity(id); !ok || !e.Alive() {
 			continue
 		}
-		before := mw.invSubject.ID
 		mw.switchInventorySubject(uint32(id))
 		got := mw.invSubject.ID
 		switch {
-		case p.Hired() && got != before:
+		case p.Hired() && mw.invSubjectSet:
 			report("hired %s (entity %d) became the inventory subject", p.Name, id)
-		case !p.Hired() && data.ComposesFigure(p.Class) && got != uint32(id):
+		case !p.Hired() && data.ComposesFigure(p.Class) && (!mw.invSubjectSet || got != uint32(id)):
 			report("%s (entity %d) did not become the inventory subject", p.Name, id)
 		}
 		if p.Hired() {

@@ -53,25 +53,11 @@ func TestComposeShopFacesLeavesAHiredMemberAlone(t *testing.T) {
 	}
 }
 
-// TestSwitchInventorySubjectRefusesAHiredMember covers the inventory half.
-//
-// switchInventorySubject's own caller is documented as switching the window
-// "when exactly one persistent party character is selected", and the function
-// tested nothing of the kind: every entry in mission.party became the
-// interactive subject. pkg/ui's inventoryEligible then requires only that the
-// selection BE the subject, so selecting any hired man armed the worn box and
-// the pack bar over him.
-//
-// IT IS NOT ONLY PRESENTATION. `PARTY-MERC-007` is High that a mercenary does
-// not cross a mission boundary and that what crosses instead is the count per
-// type, so nothing put into a hired man's pack survives him: an interactive
-// pack is a place to lose an item in.
-//
-// THE REFUSAL IS OBSERVED AS THE SUBJECT NOT MOVING, which is the production
-// result rather than a second reading of the gate: the previously switched-to
-// member keeps the window, the selection is no longer the subject, and the two
-// interactive boxes draw nothing.
-func TestSwitchInventorySubjectRefusesAHiredMember(t *testing.T) {
+// A hired man has no pack of his own, so selecting him shows the empty subject
+// (PARTY-072): the hero's pack is out of reach, and nothing can be put into a
+// pack that does not cross a mission boundary (PARTY-MERC-007). The hired
+// human keeps his picture; a siege machine has none.
+func TestAHiredMemberShowsTheEmptySubject(t *testing.T) {
 	const humanID, siegeID, mercID sim.EntityID = 1, 2, 3
 	world, err := sim.NewScriptedWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil,
 		[]sim.Entity{
@@ -107,10 +93,9 @@ func TestSwitchInventorySubjectRefusesAHiredMember(t *testing.T) {
 	}
 	for _, id := range []sim.EntityID{siegeID, mercID} {
 		mw.switchInventorySubject(uint32(id))
-		if mw.invSubject.ID != uint32(humanID) {
-			t.Errorf("the inventory subject moved to hired entity %d; a hired man owns no inventory window",
-				mw.invSubject.ID)
-			mw.switchInventorySubject(uint32(humanID))
+		if mw.invSubjectSet || !mw.invSubject.NoPack || mw.invSubject.ID != uint32(id) || len(mw.invCodes) != 0 {
+			t.Errorf("hired entity %d shows the subject %d, set %v, with %d carried elements, want the empty subject",
+				id, mw.invSubject.ID, mw.invSubjectSet, len(mw.invCodes))
 		}
 	}
 }

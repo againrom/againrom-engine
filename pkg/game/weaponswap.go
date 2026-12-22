@@ -49,8 +49,9 @@ const (
 	swapStageDone
 )
 
-// swapMember is the party member a swap may act on: the population whose
-// inventory the player can open (switchInventorySubject's own gate).
+// swapMember is the party member a swap may act on: the population with a
+// pack of its own, which alone becomes the inventory subject. A hire has none
+// (PARTY-072, MERC-TYPE-001).
 func (mw *mapWorld) swapMember(id sim.EntityID) (mapload.PartyMember, bool) {
 	if mw == nil || mw.mission == nil || mw.world == nil {
 		return mapload.PartyMember{}, false
@@ -441,20 +442,21 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 }
 
 // rearmEquipped re-derives, after the step, each recorded unit whose worn
-// items changed and that is not the inventory subject. rearm and
-// refreshAppearance follow only the subject, so each such unit becomes the
+// items changed and that is not the tracked member. rearm and
+// refreshAppearance follow only that member, so each such unit becomes the
 // subject for one forced pass of both, and the subject the player had is
 // restored. The pass is the same derivation an equip from that unit's own
 // inventory runs.
 func (mw *mapWorld) rearmEquipped(before []wornBefore) {
-	if len(before) == 0 || !mw.invSubjectSet {
+	tracked, ok := mw.trackedMember()
+	if len(before) == 0 || !ok {
 		return
 	}
 	s := &mw.weaponSwap
 	subject := mw.invSubject.ID
 	for _, b := range before {
 		worn, ok := mw.world.EquippedItems(b.id)
-		if uint32(b.id) == subject || !ok || itemEquipmentStateEqual(worn, b.worn) {
+		if b.id == tracked || !ok || itemEquipmentStateEqual(worn, b.worn) {
 			continue
 		}
 		mw.switchInventorySubject(uint32(b.id))
@@ -465,6 +467,9 @@ func (mw *mapWorld) rearmEquipped(before []wornBefore) {
 		mw.rearm()
 		mw.refreshAppearance()
 		s.forced = false
+	}
+	if now, _ := mw.trackedMember(); now != tracked {
+		mw.switchInventorySubject(uint32(tracked))
 	}
 	if mw.invSubject.ID != subject {
 		mw.switchInventorySubject(subject)

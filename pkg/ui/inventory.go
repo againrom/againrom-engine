@@ -141,7 +141,11 @@ func (m *SlotMask) At(x, y int) (int, bool) {
 }
 
 type InventorySubject struct {
-	ID       uint32
+	ID uint32
+	// NoPack marks a unit without a pack of its own, or no unit at all: the
+	// strip is empty, and nothing is worn, dragged or read here (PARTY-072,
+	// MENU-270). Every other field but ID is then zero.
+	NoPack   bool
 	Figure   *image.RGBA
 	SlotMask *SlotMask
 	// HoverSlotMask has SlotMask's geometry and final visible ownership, plus
@@ -505,7 +509,7 @@ func packMaxScroll(n, cols int) int {
 // recompose: a second call with a different picture at the same entity id is
 // not mistaken for an unchanged subject.
 func (v *Viewer) SetInventorySubject(s InventorySubject) {
-	if v.invHasSubject && v.invSubject.ID != s.ID {
+	if v.invHasSubject && (s.NoPack || v.invSubject.ID != s.ID) {
 		// A drag belongs to the pack or doll it started in, so it ends here;
 		// the first game puts the held item in that pack's front cell
 		// (UNIT-603). invGrab stays and swallows the button's release.
@@ -524,10 +528,12 @@ func (v *Viewer) SetInventorySubject(s InventorySubject) {
 			v.packScrolls = make(map[uint32]int)
 		}
 		v.packScrolls[v.invSubject.ID] = v.packScroll
+	}
+	if !s.NoPack && (!v.invHasSubject || v.invSubject.ID != s.ID) {
 		v.packScroll = v.packScrolls[s.ID]
 		delete(v.packScrolls, s.ID)
 	}
-	v.invSubject, v.invHasSubject = s, true
+	v.invSubject, v.invHasSubject = s, !s.NoPack
 	v.invRev++
 	v.invKey, v.invPic, v.invFresh = 0, nil, false
 	v.syncMapViewport()
