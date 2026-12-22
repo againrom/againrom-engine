@@ -442,9 +442,7 @@ type Report struct {
 	ProjectileMarks  []ProjectileMark
 	PurseCredits     []PurseCredit
 	ItemGrants       []ItemGrant
-	// ShopUses names each first-game Shop structure use completed this step.
-	ShopUses []StructureUse
-	Visits   []BuildingVisit
+	Visits           []BuildingVisit
 	// SackPickups names each pending pickup the order's arm ended this step.
 	SackPickups []SackPickupSettled
 	// Settled names each page command a world refused or took this step.
@@ -465,7 +463,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
-		ItemGrants: obs.itemGrants, ShopUses: obs.shopUses, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled}
+		ItemGrants: obs.itemGrants, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal

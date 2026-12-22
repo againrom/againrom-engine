@@ -136,10 +136,7 @@ type gameProfile struct {
 	// fall and the defence halving come at the unit's next actor pass
 	// (R2-ENGINE-2916).
 	scriptHealthFallsLater bool
-	// shopUse: a shop structure takes the ordinary use, not the
-	// recorded shop use.
-	shopUse   shopUseRule
-	buildings buildingKinds
+	buildings              buildingKinds
 	// sessionLeave: the positioning row a Shop or Inn leave runs on a
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
@@ -472,7 +469,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativePointCasts:           false,
 				nativeTargetOrders:         false,
 				scriptHealthFallsLater:     false,
-				shopUse:                    shopUseObserved,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
 				nativeWalkRefusal:          false,
@@ -599,7 +595,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativePointCasts:           true,
 				nativeTargetOrders:         true,
 				scriptHealthFallsLater:     true,
-				shopUse:                    shopUseOrdinary,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
 				nativeWalkRefusal:          true,

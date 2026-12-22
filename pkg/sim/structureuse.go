@@ -223,9 +223,6 @@ func (w *World) applyStructureUse(i, si int) {
 		}
 		return
 	}
-	if w.game.buildings.class(s.Kind) == VisitShop && shopUseBodies[w.game.shopUse](w, i, s) {
-		return
-	}
 	if switchKind(s.Kind) {
 		w.structures[si].Field42 = 0
 		if s.Field42 == 0 {
@@ -309,22 +306,4 @@ func (w *World) RestoreStructureUseMetadata(fresh []Structure) {
 			w.structures[i].UseAmount = s.UseAmount
 		}
 	}
-}
-
-// shopUseRule selects what a shop structure's use does.
-type shopUseRule uint8
-
-const (
-	shopUseObserved shopUseRule = iota
-	shopUseOrdinary
-)
-
-// shopUseBodies holds each shopUseRule's answer to a shop use: true when the
-// use is spent, false when it takes the ordinary use.
-var shopUseBodies = [...]func(w *World, i int, s Structure) bool{
-	shopUseObserved: func(w *World, i int, s Structure) bool {
-		w.castObservation.recordShopUse(w.entities[i].ID, s.ID)
-		return true
-	},
-	shopUseOrdinary: func(*World, int, Structure) bool { return false },
 }

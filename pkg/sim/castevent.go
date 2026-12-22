@@ -106,7 +106,6 @@ type castObs struct {
 	projectileMarks  []ProjectileMark
 	purseCredits     []PurseCredit
 	itemGrants       []ItemGrant
-	shopUses         []StructureUse
 	visits           []BuildingVisit
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
@@ -118,15 +117,6 @@ type castObs struct {
 func (o *castObs) recordSackPickup(s SackPickupSettled) {
 	if o != nil {
 		o.sackPickups = append(o.sackPickups, s)
-	}
-}
-
-// recordShopUse notes one completed use of a first-game Shop structure. The
-// use changes no world state; the client opens the Shop page for the user
-// (UNIT-STRUCTUSE-137).
-func (o *castObs) recordShopUse(actor EntityID, structure StructureID) {
-	if o != nil {
-		o.shopUses = append(o.shopUses, StructureUse{Entity: actor, Structure: structure})
 	}
 }
 

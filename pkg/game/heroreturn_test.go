@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -22,6 +23,9 @@ func returnSession(t *testing.T, c sessionCase) (*FrontEnd, *ui.App, string, sim
 	if app.Screen() != ui.ScreenMap || f.live == nil || f.live.mission.fall != fallReturns {
 		t.Fatalf("no session map entered: %s", app.HeadlessMessage())
 	}
+	words := f.live.view.Words()
+	words.CharacterDead = [2]string{"dead row", "space row"}
+	f.live.view.SetWords(words)
 	xp := sessionGain(t, f)
 	return f, app, stored, secondMissionActor(t, f.live.world).ID, xp
 }
@@ -74,6 +78,24 @@ func returnNotLost(t *testing.T, f *FrontEnd, app *ui.App) {
 	}
 }
 
+// returnOffered reports whether the message line holds case c's whole offer:
+// the install's two character-dead lines in the second game, the engine's one
+// line in the first, and neither game the other's.
+func returnOffered(mw *mapWorld, c sessionCase) bool {
+	words := mw.view.Words()
+	own, other := []string{words.Engine.Text("session.return")}, words.CharacterDead[:]
+	if c.name == base.ROM2EN {
+		own, other = other, own
+	}
+	var held []string
+	for _, l := range mw.view.MessageLines() {
+		if slices.Contains(own, l.Text) || slices.Contains(other, l.Text) {
+			held = append(held, l.Text)
+		}
+	}
+	return slices.Equal(held, own)
+}
+
 func TestSessionHeroReturnsOnSpaceAtTheDropCell(t *testing.T) {
 	for _, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -84,9 +106,8 @@ func TestSessionHeroReturnsOnSpaceAtTheDropCell(t *testing.T) {
 			returnWalk(t, f, id, death.X, death.Y)
 			returnFall(t, f, id)
 			returnNotLost(t, f, app)
-			line := f.Words.Engine.Text("session.return")
-			if !slices.ContainsFunc(mw.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line }) {
-				t.Fatalf("the message line holds no %q", line)
+			if !returnOffered(mw, c) {
+				t.Fatalf("the message line holds %+v, want the game's own return offer", mw.view.MessageLines())
 			}
 			for tick := 0; tick < returnWait; tick++ {
 				mw.tick()
@@ -131,7 +152,7 @@ func TestSessionHeroReturnsNearTheShopCell(t *testing.T) {
 			drop := mw.mission.state.Start.Drop
 			shop := mapload.Cell{X: drop.X, Y: drop.Y + 6}
 			returnWalk(t, f, id, shop.X, shop.Y)
-			mw.observeShopUses([]sim.StructureUse{{Entity: id}})
+			mw.observeVisits([]sim.BuildingVisit{{Entity: id, Class: sim.VisitShop}})
 			mw.shop.waiting = false
 			returnWalk(t, f, id, drop.X+6, drop.Y)
 			returnFall(t, f, id)
@@ -289,18 +310,15 @@ func TestSessionHeroThatFallsAgainIsOfferedTheReturnAgain(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f, app, _, id, _ := returnSession(t, c)
 			mw := f.live
-			line := f.Words.Engine.Text("session.return")
-			offered := func() bool {
-				return slices.ContainsFunc(mw.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line })
-			}
 			for round := 1; round <= 3; round++ {
+				mw.view.ClearMessages()
 				returnFall(t, f, id)
-				if !offered() {
-					t.Fatalf("fall %d: the message line holds no %q", round, line)
+				if !returnOffered(mw, c) {
+					t.Fatalf("fall %d: the message line holds %+v, want the return offer", round, mw.view.MessageLines())
 				}
 				mw.view.ClearMessages()
 				mw.tick()
-				if !offered() {
+				if !returnOffered(mw, c) {
 					t.Fatalf("fall %d: a waiting hero was left without the offer once the line was gone", round)
 				}
 				sessionKey(t, app, "space")

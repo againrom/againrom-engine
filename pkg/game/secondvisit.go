@@ -40,8 +40,7 @@ func mapShopRecord(m *alm.Map, structure sim.StructureID) (secondshop.Record, bo
 }
 
 var bankVisits = visitRule{
-	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
-	campaign: false,
+	rooms: map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
 	stock: func(t *townScreen) *Shop {
 		c := secondOf(t.sess)
 		if c == nil {

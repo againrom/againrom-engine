@@ -1775,8 +1775,8 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// makes an unusable item do nothing rather than open an empty
 		// sheet.
 		//
-		// A Shop structure use opens the town's Shop page over the mission
-		// on the same gate; the map's clock stands while it shows (DIV-4219).
+		// A Shop used on a session map opens the town's Shop page over the
+		// map on the same gate; the map's clock stands while it shows (DIV-4219).
 		// The standing requests are taken in row order, so a refused panel
 		// lets the Shop page open in the same frame.
 		for {

@@ -70,18 +70,25 @@ func (mw *mapWorld) settleHeroReturn() {
 	mw.offerReturn()
 }
 
-// offerReturn posts the return line again whenever it is not standing.
+// offerReturn posts the return offer again whenever none of it is standing:
+// the install's character-dead lines in the game that has them, else the
+// engine's line (DIV-6347).
 func (mw *mapWorld) offerReturn() {
-	line := mw.view.Words().Engine.Text("session.return")
-	if line == "" {
-		return
+	words := mw.view.Words()
+	lines, post := []string{words.Engine.Text("session.return")}, mw.view.PostEngineMessage
+	if mw.mission.messagePolicy().deathLines {
+		lines, post = words.CharacterDead[:], mw.view.PostMessage
 	}
 	for _, l := range mw.view.MessageLines() {
-		if l.Text != "" && strings.HasPrefix(line, l.Text) {
+		if l.Text != "" && slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, l.Text) }) {
 			return
 		}
 	}
-	mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
+	for _, line := range lines {
+		if line != "" {
+			post(line, ui.MessageWhite, returnLineLife)
+		}
+	}
 }
 
 // settleHeroFall is the fall of the session's hero: health of zero or below

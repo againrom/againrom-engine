@@ -138,10 +138,10 @@ func TestFirstGameSessionShopReadsItsOwnCapAndEvent250IsNewMission(t *testing.T)
 	}
 	v := visitEnter(t, c)
 	mw := v.f.live
-	if !v.f.townUI.MissionShopOpen() || mw.shop.stock != nil {
-		t.Fatalf("Shop page open %v, shared stock %v; want the page over the building's own stock", v.f.townUI.MissionShopOpen(), mw.shop.stock)
+	if !v.f.townUI.MissionShopOpen() || len(mw.shop.stocks) != 1 {
+		t.Fatalf("Shop page open %v, stocks %v; want the page over the building's own stock", v.f.townUI.MissionShopOpen(), mw.shop.stocks)
 	}
-	if s := mw.shop.shopStock(true); s == nil || s.ceiling != 7000 {
+	if s := mw.shop.stocks[mw.shop.structure]; s == nil || s.ceiling != 7000 {
 		t.Fatalf("the session Shop's stock %+v, want its own value cap 7 x 1000", s)
 	}
 	mw.mission.buildings.visits = false
@@ -260,7 +260,7 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	shop.inputEpoch = new(byte)
-	mw.shop.setShopStock(true, mw.world.Structures()[0].ID, shop)
+	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	stamp := func() {
@@ -320,7 +320,7 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	shop.inputEpoch = new(byte)
-	mw.shop.setShopStock(true, mw.world.Structures()[0].ID, shop)
+	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	mw.useStructure(uint32(id), uint32(mw.world.Structures()[0].ID))
@@ -379,15 +379,27 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	}
 }
 
-func TestCampaignShopDealKeepsTheHeroOnTheMapAndWritesNothing(t *testing.T) {
-	f := missionShopFront(t, 35)
-	m := missionShopOpened(t, f)
-	if f.live.mission.buildings.visits || f.live.world.VisitsBuildings() {
-		t.Fatal("a campaign map carries the session's building rule")
-	}
-	missionShopBuy(f.townUI)
-	if e, _ := f.live.world.Entity(m.hero); e.OffMap {
-		t.Fatal("a campaign hero went off the map in the Shop")
+// A click on a Shop of a campaign mission walks the hero there and ends the
+// use; no page opens and he stays on the map (SHOP-203). The Shop stays a
+// usable structure, so its cursor and readout stand.
+func TestCampaignShopClickWalksTheHeroThereAndOpensNoPage(t *testing.T) {
+	for _, kind := range []uint32{34, 35} {
+		f := missionShopFront(t, kind)
+		m := missionShopUsed(t, f, false)
+		if f.live.mission.session() || f.live.world.VisitsBuildings() {
+			t.Fatal("a campaign map carries the session's building rule")
+		}
+		if m.app.Screen() != ui.ScreenMap || f.townUI != nil && f.townUI.MissionShopOpen() || f.live.shop.waiting {
+			t.Fatalf("kind %d: screen %v waiting %v, want the map and no page", kind, m.app.Screen(), f.live.shop.waiting)
+		}
+		e, _ := f.live.world.Entity(m.hero)
+		s := f.live.world.Structures()[0]
+		if e.OffMap || max(e.X-int32(s.Col), int32(s.Col)-e.X, e.Y-int32(s.Row), int32(s.Row)-e.Y) > 3 {
+			t.Fatalf("kind %d: hero off the map %v at %d,%d, want him beside the Shop at %d,%d", kind, e.OffMap, e.X, e.Y, s.Col, s.Row)
+		}
+		if codes, purse := missionShopPack(f, m.hero); !slices.Equal(codes, m.pack) || purse != m.purse || !f.live.world.StructureUsable(s) {
+			t.Fatalf("kind %d: pack %x purse %d usable %v", kind, codes, purse, f.live.world.StructureUsable(s))
+		}
 	}
 }
 

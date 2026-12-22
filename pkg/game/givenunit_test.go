@@ -80,7 +80,7 @@ func TestAGivenCompanionLeavesEveryManageRoute(t *testing.T) {
 	if _, ok := mw.swapMember(2); ok {
 		t.Fatal("the weapon swap still acts on the given companion")
 	}
-	mw.observeShopUses([]sim.StructureUse{{Entity: 2}})
+	mw.observeVisits([]sim.BuildingVisit{{Entity: 2, Class: sim.VisitShop}})
 	if mw.shop.waiting {
 		t.Fatal("the given companion still opens the Shop")
 	}

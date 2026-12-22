@@ -4405,7 +4405,6 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.observeScriptMessages(report.ScriptMessages)
 	mw.observeTriggerTraces(report.TriggerTraces)
 	mw.observeGrants(report.PurseCredits, report.ItemGrants)
-	mw.observeShopUses(report.ShopUses)
 	mw.observeVisits(report.Visits)
 	mw.tickShops()
 	for _, observe := range reportSink {

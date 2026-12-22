@@ -12,50 +12,19 @@ func init() {
 	worldWriters = append(worldWriters, "TradeCarried", "WearCarried")
 }
 
-// shopUseReport runs one structure use to its end and returns every Shop use
-// the step reports named.
-func shopUseReport(t *testing.T, w *World) []StructureUse {
-	t.Helper()
-	var uses []StructureUse
-	uses = append(uses, StepReported(w, []Command{UseStructure(0, 0)}).ShopUses...)
-	for range 400 {
-		if len(w.StructureUses()) == 0 {
-			return uses
-		}
-		uses = append(uses, StepReported(w, nil).ShopUses...)
-	}
-	t.Fatal("interaction did not finish")
-	return nil
-}
-
-func TestShopStructureUseReportsTheUserAndChangesNoStructure(t *testing.T) {
+func TestShopStructureUseWithoutVisitsEndsAndChangesNothing(t *testing.T) {
 	for _, kind := range []uint16{34, 35} {
 		w := structureUseWorld(t, kind)
-		uses := shopUseReport(t, w)
-		if !reflect.DeepEqual(uses, []StructureUse{{Entity: 0, Structure: 0}}) {
-			t.Fatalf("kind %d reported %+v", kind, uses)
+		visits := StepReported(w, []Command{UseStructure(0, 0)}).Visits
+		for step := 0; step < 400 && len(w.StructureUses()) != 0; step++ {
+			visits = append(visits, StepReported(w, nil).Visits...)
+		}
+		if len(w.StructureUses()) != 0 || len(visits) != 0 {
+			t.Fatalf("kind %d: uses %+v visits %+v, want an ended use and no visit", kind, w.StructureUses(), visits)
 		}
 		if s, e := w.structures[0], w.entities[0]; s.Field42 != 3 || e.HP != 10 || e.Mana != 20 {
 			t.Fatalf("kind %d use changed the structure or the user: charge %d pools %d/%d", kind, s.Field42, e.HP, e.Mana)
 		}
-	}
-	for _, kind := range []uint16{15, 16, 28, 29} {
-		if uses := shopUseReport(t, structureUseWorld(t, kind)); len(uses) != 0 {
-			t.Fatalf("kind %d reported a Shop use %+v", kind, uses)
-		}
-	}
-}
-
-func TestShopStructureUseIsReportOnly(t *testing.T) {
-	quiet, told := structureUseWorld(t, 35), structureUseWorld(t, 35)
-	cmds, uses := []Command{UseStructure(0, 0)}, 0
-	for range 400 {
-		Step(quiet, cmds)
-		uses += len(StepReported(told, cmds).ShopUses)
-		cmds = nil
-	}
-	if uses != 1 || len(told.StructureUses()) != 0 || told.Hash() != quiet.Hash() {
-		t.Fatal("the Shop use report changed canonical state", uses)
 	}
 }
 

@@ -21,7 +21,8 @@ type missionMessagePolicy struct {
 	specials   int
 	deathOrder bool
 	heroFall   bool
-	// deathLines posts the character-dead lines when a guarded character falls.
+	// deathLines makes the install's character-dead lines the return offer of a
+	// session map; a campaign map posts none (R2-ENGINE-5484, AI-1559).
 	deathLines bool
 	// objectives makes the objective events (253, 254) of the script report
 	// act as the second game's rows do, though the policy reads latches.
@@ -35,10 +36,6 @@ var (
 	latchMessagePolicy  = missionMessagePolicy{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true}
 	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, heroFall: true, deathLines: true}
 )
-
-// characterDeadLife is how long the character-dead lines stay on the message
-// line.
-const characterDeadLife = 30 * time.Second
 
 type missionMessageEffect uint8
 
@@ -62,18 +59,19 @@ var missionMessageSpecials = [...]struct {
 
 // sessionMessagePolicy is the delivery row of a session map in either game:
 // the ordered report with hold, its specials and death rows (DIV-6572,
-// DIV-6710). The source stays the campaign's, the channel its script raises on.
+// DIV-6710). The source stays the campaign's, the channel its script raises on,
+// and so do the death lines, which only one game's install holds.
 var sessionMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1,
-	deathOrder: true, heroFall: true, deathLines: true, objectives: true}
+	deathOrder: true, heroFall: true, objectives: true}
 
 // messagePolicy is the game's delivery row, or on a session map the
-// session row over the game's source.
+// session row over the game's source and death lines.
 func (m *missionNotices) messagePolicy() missionMessagePolicy {
 	p := m.files().messagePolicy
 	if m.session() {
-		source := p.source
+		game := p
 		p = sessionMessagePolicy
-		p.source = source
+		p.source, p.deathLines = game.source, game.deathLines
 	}
 	return p
 }
@@ -177,15 +175,7 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 					mw.closeNotice()
 					m.outcomeShown, m.delayedVictory = false, false
 				}
-				fresh := !m.announced || m.outcome != sim.OutcomeLost
 				mw.recordMissionOutcome(o, cause)
-				if fresh && cause.fell && p.deathLines && mw.view != nil {
-					for _, line := range mw.view.Words().CharacterDead {
-						if line != "" {
-							mw.view.PostMessage(line, ui.MessageWhite, characterDeadLife)
-						}
-					}
-				}
 			}
 		}
 

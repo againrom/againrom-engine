@@ -83,7 +83,7 @@ type Words struct {
 	// Inn posts (owner observation, DIV-5310).
 	QuestAccepted string
 	// CharacterDead is patch.txt rows 68 and 69, the two lines the second
-	// game shows when the player's character dies.
+	// game shows on a multiplayer map when the player's character dies.
 	CharacterDead [2]string
 	// QuestDone, QuestFailed and QuestReward are the lines a finished quest,
 	// a failed quest and its payment post; the reward line takes gold,

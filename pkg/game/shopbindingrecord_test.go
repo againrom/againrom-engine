@@ -244,7 +244,7 @@ packUnits 0
 events ["merchant-yes" "merchant-no" "merchant-yes" "rack"]
 hooks shown,sound,scene,speak,fresh,dress,stepped,stats,leave,page,covered,faces,face,pane
 shownRoom true
-wornFixed true
+wornFixed false
 rules {SpeechDir: MoneyLast:true MoneySigned:false ShelfGems:true TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false ShiftAtLift:true Cite:[SHOP-SCREEN-036 SHOP-SCREEN-033 SHOP-225 SHOP-236 owner]}
 book true
 pack [e1c e03]

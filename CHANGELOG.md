@@ -58,6 +58,8 @@ modder or developer can notice gets no entry.
 - [ROM1] The credits now play their own music instead of the main menu's.
 - [ROM1] The Drop Gold window now has the original's words and hints, and when opened again it remembers where the cursor stood and what was selected.
 - [ROM1] Gold dragged from the bag onto the map now falls at the selected unit's feet, or at a hero's under the pointer close by, not where you point; with several units selected it stays in the bag.
+- [ROM2] When your character dies in a campaign mission, the lines "Your character is dead." and "Press SPACE to continue game" no longer appear, as in the original. On a multiplayer map they now stand while the hero waits for Space, in place of a line of our own.
+- [ROM1] In a campaign mission a click on a shop building walks the hero to it and opens nothing, as in the original; before, it opened the shop. On a multiplayer map the shop opens as before.
 
 ### For map makers and modders
 

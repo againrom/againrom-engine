@@ -46,16 +46,31 @@ type missionShop struct {
 	purse uint32
 }
 
-// missionShopOpened opens mission 10, puts one 0xe03 priced 9 in the hero's
-// pack and 50 gold in his purse, has him use the structure, and steps until
-// the use has ended or the town screen shows.
+// missionShopOpened is missionShopUsed on a session map, where the use of a
+// Shop opens its page.
 func missionShopOpened(t *testing.T, f *FrontEnd, extra ...sim.ItemStack) missionShop {
+	t.Helper()
+	return missionShopUsed(t, f, true, extra...)
+}
+
+// missionShopUsed opens mission 10, puts one 0xe03 priced 9 in the hero's
+// pack and 50 gold in his purse, has him use the structure, and steps until
+// the use has ended or the town screen shows. On a session the map takes a
+// session map's building rule and the structure holds the fixture's shelf.
+func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemStack) missionShop {
 	t.Helper()
 	app := f.App("mission shop")
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}
 	hero := f.live.mission.ids[0]
+	if session {
+		f.live.mission.buildings.visits = true
+		f.live.world.SetBuildingVisits(true, f.live.mission.ids)
+		stock := cloneShopMutation(f.Shop)
+		stock.inputEpoch = new(byte)
+		f.live.shop.setShopStock(f.live.world.Structures()[0].ID, stock)
+	}
 	e, _ := f.live.world.Entity(hero)
 	sold := sim.PlainItem(0xe03)
 	sold.Price = 9
@@ -98,9 +113,9 @@ func missionShopBuy(s *townScreen) {
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 1})
 }
 
-// A Shop use opens the town's Shop page over the mission; buy and sell act
-// on the hero's pack and purse; the mission's clock stands while the page
-// shows; Escape returns to the mission, whose clock runs again, and the
+// On a session map a Shop use opens the town's Shop page over the map; buy and
+// sell act on the hero's pack and purse; the map's clock stands while the page
+// shows; Escape returns to the map, whose clock runs again, and the
 // town's own shop and gold are as they were.
 func TestMissionShopUseOpensTheShopPageAndTradesWithTheHero(t *testing.T) {
 	f := missionShopFront(t, 35)
@@ -190,19 +205,13 @@ func TestMissionShopBookReadStaysLearnedAfterLeaving(t *testing.T) {
 	}
 }
 
-// The page's Exit button closes it as Escape does, and a gesture on the doll
-// is refused while the page shows over a mission.
-func TestMissionShopExitButtonReturnsAndTheDollIsFixed(t *testing.T) {
+// The page's Exit button closes it as Escape does.
+func TestMissionShopExitButtonReturnsToTheMap(t *testing.T) {
 	f := missionShopFront(t, 34)
 	m := missionShopOpened(t, f)
 	s := f.townUI
 	if !s.MissionShopOpen() {
 		t.Fatal("Shop 1 did not open the page")
-	}
-	s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlDoll, Index: 0})
-	if got, _ := missionShopPack(f, m.hero); !slices.Equal(got, m.pack) {
-		t.Fatalf("a doll gesture changed the pack %x -> %x", m.pack, got)
 	}
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 3})
 	if err := m.app.HeadlessStep(); err != nil {
@@ -219,44 +228,5 @@ func TestMissionNonShopStructureUseOpensNoPage(t *testing.T) {
 	m := missionShopOpened(t, f)
 	if m.app.Screen() != ui.ScreenMap || f.townUI.MissionShopOpen() || f.live.shop.waiting {
 		t.Fatalf("class 28 use: screen %v open %v", m.app.Screen(), f.townUI.MissionShopOpen())
-	}
-}
-
-// A SAVE taken in the mission after a purchase writes the bought item and
-// the purse, and a fresh LOAD restores them.
-func TestMissionShopPurchaseSavesAndLoads(t *testing.T) {
-	f := missionShopFront(t, 35)
-	m := missionShopOpened(t, f)
-	missionShopBuy(f.townUI)
-	if err := m.app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
-	want, purse := missionShopPack(f, m.hero)
-	if !slices.Equal(want, append(slices.Clone(m.pack), 0xe05)) || purse != m.purse-5 || m.app.Screen() != ui.ScreenMap {
-		t.Fatalf("purchase fixture: pack %x purse %d screen %v", want, purse, m.app.Screen())
-	}
-	store := SaveStore{Dir: t.TempDir()}
-	save, list, load := f.SaveSeams(store, OriginalStore{}, nil)
-	m.app.SetSaveSeams(save, list, load)
-	if err := m.app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.app.HeadlessGameMenuAction("save"); err != nil {
-		t.Fatal(err)
-	}
-	entries, err := store.List()
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("SAVE wrote %+v %v: %s", entries, err, m.app.HeadlessMessage())
-	}
-	fresh := missionShopFront(t, 35)
-	freshApp := fresh.App("mission shop load")
-	fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
-	freshApp.SetSaveSeams(fs, fl, ff)
-	groundAppLoad(t, freshApp, fl, entries[0].Name)
-	if fresh.live == nil || fresh.live.world.Hash() != f.live.world.Hash() {
-		t.Fatal("LOAD did not restore the world the SAVE wrote")
-	}
-	if got, gold := missionShopPack(fresh, m.hero); !slices.Equal(got, want) || gold != purse {
-		t.Fatalf("LOAD restored pack %x purse %d, want %x %d", got, gold, want, purse)
 	}
 }

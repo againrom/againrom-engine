@@ -11,17 +11,15 @@ import (
 	"againrom/pkg/ui"
 )
 
-// missionShopState is a mission's Shop: the party member whose Shop structure
-// use waits for the page, and the stock the mission's visits trade with. The
-// stock is a copy of the town's current stock taken at the first visit, or the
-// stock the town would draw when the session holds none (DIV-4218).
+// missionShopState is a map's visited buildings: the party member whose Shop or
+// Inn visit waits for the page, and the stock each structure's visits trade
+// with, drawn at the first visit and held while the map runs (DIV-4218).
 type missionShopState struct {
 	structure sim.StructureID
 	customer  sim.EntityID
 	waiting   bool
 	class     sim.VisitClass
 	town      int
-	stock     *Shop
 	stocks    map[sim.StructureID]*Shop
 	// pending is each session Shop's refill counter (Shop +8): the tick
 	// raises it, the pending refill clears it.
@@ -85,35 +83,16 @@ func (mw *mapWorld) refillPageShops(s *missionShopState, full uint32) {
 	}
 }
 
-func (s *missionShopState) shopStock(perStructure bool) *Shop {
-	if perStructure {
-		return s.stocks[s.structure]
+func (s *missionShopState) setShopStock(structure sim.StructureID, shop *Shop) {
+	if s.stocks == nil {
+		s.stocks = map[sim.StructureID]*Shop{}
 	}
-	return s.stock
+	s.stocks[structure] = shop
 }
 
-func (s *missionShopState) setShopStock(perStructure bool, structure sim.StructureID, shop *Shop) {
-	if perStructure {
-		if s.stocks == nil {
-			s.stocks = map[sim.StructureID]*Shop{}
-		}
-		s.stocks[structure] = shop
-		return
-	}
-	s.stock = shop
-}
-
-// keepStock stores the visit's shelves: per Shop structure on a session map,
-// one stock otherwise.
+// keepStock stores the visit's shelves with the structure visited.
 func (v *missionShopVisit) keepStock(shop *Shop) {
-	v.live.pageFor(v.owner).shop.setShopStock(v.rule != nil && v.live.perStructure(v.rule), v.building.Structure, shop)
-}
-
-// perStructure reports whether each Shop structure keeps its own stock: on
-// every session map, in either game, and in a game whose visits are not the
-// campaign's.
-func (mw *mapWorld) perStructure(rule *visitRule) bool {
-	return !rule.campaign || mw.mission != nil && mw.mission.buildings.visits
+	v.live.pageFor(v.owner).shop.setShopStock(v.building.Structure, shop)
 }
 
 type worldAdmission struct {
@@ -158,26 +137,6 @@ func (mw *mapWorld) settleVisits() {
 			mw.pending = append(mw.pending, sim.LeaveBuilding(id))
 		}
 		s.inside = nil
-	}
-}
-
-// observeShopUses raises the Shop page for a Shop structure use by a member
-// of the party the mission opened with.
-func (mw *mapWorld) observeShopUses(uses []sim.StructureUse) {
-	if mw == nil || mw.mission == nil || mw.view == nil {
-		return
-	}
-	for _, u := range uses {
-		if mw.managedMember(u.Entity) >= 0 {
-			owner := mw.localSlot
-			if e, ok := mw.world.Entity(u.Entity); ok && e.Owner != 0 {
-				owner = e.Owner
-			}
-			p := mw.pageFor(owner)
-			mw.noteReturnCell(u.Entity)
-			p.shop.customer, p.shop.waiting, p.shop.class = u.Entity, true, sim.VisitShop
-			mw.view.RaiseCover(ui.CoverShop)
-		}
 	}
 }
 
@@ -257,13 +216,12 @@ func (v *missionShopVisit) heroAlive() bool {
 }
 
 type visitRule struct {
-	rooms    map[sim.VisitClass]string
-	campaign bool
-	stock    func(t *townScreen) *Shop
-	seat     func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func())
-	view     func(table *mapload.Table, unit sim.ItemInstance) (sim.ItemInstance, bool)
-	world    func(table *mapload.Table, unit sim.ItemInstance) sim.ItemInstance
-	table    func(s *Shop, p ShopPlace) []sim.ItemInstance
+	rooms map[sim.VisitClass]string
+	stock func(t *townScreen) *Shop
+	seat  func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func())
+	view  func(table *mapload.Table, unit sim.ItemInstance) (sim.ItemInstance, bool)
+	world func(table *mapload.Table, unit sim.ItemInstance) sim.ItemInstance
+	table func(s *Shop, p ShopPlace) []sim.ItemInstance
 }
 
 func (r *visitRule) viewOf(table *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) {
@@ -300,22 +258,20 @@ func mapShopCeiling(m *alm.Map, structure sim.StructureID) (int32, bool) {
 }
 
 var chapterVisits = visitRule{
-	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop"},
-	campaign: true,
-	view:     sameItemView,
-	world:    sameItemWorld,
-	table:    stackUnits,
+	rooms: map[sim.VisitClass]string{sim.VisitShop: "shop"},
+	view:  sameItemView,
+	world: sameItemWorld,
+	table: stackUnits,
 	stock: func(t *townScreen) *Shop {
-		if mw := t.sess.live; mw != nil && mw.mission != nil && mw.mission.state != nil &&
-			mw.mission.buildings.visits && mw.shop.class == sim.VisitShop {
-			if ceiling, ok := mapShopCeiling(mw.mission.state.Map, mw.shop.structure); ok {
-				return t.sess.Town.newShopAt(t.switches.townInstall(t.in), ceiling)
-			}
+		mw := t.sess.live
+		if mw == nil || mw.mission == nil || mw.mission.state == nil {
+			return nil
 		}
-		if t.sess.Shop != nil {
-			return cloneShopMutation(t.sess.Shop)
+		ceiling, ok := mapShopCeiling(mw.mission.state.Map, mw.shop.structure)
+		if !ok {
+			return nil
 		}
-		return t.sess.Town.newShop(t.switches.townInstall(t.in))
+		return t.sess.Town.newShopAt(t.switches.townInstall(t.in), ceiling)
 	},
 	seat: func(n *CampaignSession, stock *Shop, _ int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func()) {
 		n.Shop = stock
@@ -327,7 +283,8 @@ var chapterVisits = visitRule{
 // room runs over a session of its own: the town's state with the customer's
 // purse as its gold and the customer as its party, and the mission's stock as
 // its deal. The town is not open in it, so no offer speaks and no save is
-// admitted while the page shows.
+// admitted while the page shows. A Shop opens on a session map alone: both
+// games refuse its page over a campaign mission (SHOP-203, R2-ENGINE-1910).
 func (t *townScreen) OpenMissionShop() bool {
 	if t == nil || t.visit != nil || t.sess == nil || t.sess.live == nil {
 		return false
@@ -340,7 +297,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	rule := &t.townShopProfile().visits
 	room := rule.rooms[mw.shop.class]
 	if room == "" || mw.world == nil || mw.mission == nil || !mw.shop.waiting ||
-		!rule.campaign && !mw.mission.buildings.visits && mw.shop.class != sim.VisitInn {
+		!mw.mission.session() && mw.shop.class != sim.VisitInn {
 		return false
 	}
 	mw.shop.waiting = false
@@ -354,14 +311,13 @@ func (t *townScreen) OpenMissionShop() bool {
 	if k < 0 || !alive || !e.Alive() || !held {
 		return false
 	}
-	perStructure := mw.perStructure(rule)
-	stock := mw.shop.shopStock(perStructure)
+	stock := mw.shop.stocks[mw.shop.structure]
 	if stock == nil {
 		if stock = rule.stock(t); stock == nil {
 			return false
 		}
 		stock.inputEpoch = new(byte)
-		mw.shop.setShopStock(perStructure, mw.shop.structure, stock)
+		mw.shop.setShopStock(mw.shop.structure, stock)
 	}
 	owner := uint32(e.Owner)
 	v := &missionShopVisit{saved: *t, live: mw, screen: t, hero: hero, owner: owner, room: room, rule: rule, given: -1}
@@ -395,7 +351,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	row.drunk = new([]sim.ItemInstance)
 	row.bag = func(*CampaignSession, int) *[]sim.ItemInstance { return v.pack }
 	row.settle = t.settleMissionDeal
-	row.wornFixed = !mw.mission.buildings.visits || mw.shop.class != sim.VisitShop
+	row.wornFixed = mw.shop.class != sim.VisitShop
 	row.host.leave = t.Back
 	t.bindShop(row)
 	t.shopMember = 0

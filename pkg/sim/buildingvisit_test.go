@@ -159,16 +159,14 @@ func TestFirstGameSessionInnOffersPaysAndKeepsItsQuestsInTheWorld(t *testing.T) 
 
 func TestVisitsOffLeaveShopsAndInnsAsTheyWere(t *testing.T) {
 	w := visitWorld(t, ScriptROM1, 34, false)
-	var uses []StructureUse
 	var visits []BuildingVisit
 	cmds := []Command{UseStructure(0, 0)}
 	for range 400 {
-		r := StepReported(w, cmds)
+		visits = append(visits, StepReported(w, cmds).Visits...)
 		cmds = nil
-		uses, visits = append(uses, r.ShopUses...), append(visits, r.Visits...)
 	}
-	if len(uses) != 1 || len(visits) != 0 || w.entities[0].OffMap {
-		t.Fatalf("shop uses %d visits %d off map %v, want one use and no visit", len(uses), len(visits), w.entities[0].OffMap)
+	if len(w.StructureUses()) != 0 || len(visits) != 0 || w.entities[0].OffMap {
+		t.Fatalf("uses %d visits %d off map %v, want the use ended and no visit", len(w.StructureUses()), len(visits), w.entities[0].OffMap)
 	}
 	inn := visitWorld(t, ScriptROM2, 67, false)
 	Step(inn, []Command{UseStructure(0, 0)})

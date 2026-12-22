@@ -24,7 +24,7 @@ it. Each buy or sell saves the character file, at most once every 15 seconds. Ca
 5. The second game's Inn shows the single-player offers of its town; taking one follows the single-player rule.
 6. The Church builds no behaviour, and the first game's Shop kinds follow the second game's rule.
 7. A summon, hire, guest or monster that uses a Shop or an Inn stays on the map and opens nothing.
-8. A campaign map keeps its hero on the map and a campaign Shop deal writes no character file.
+8. A campaign map keeps its hero on the map, and a Shop used there opens no page (DIV-284).
 
 ## Code
 
@@ -52,7 +52,7 @@ it. Each buy or sell saves the character file, at most once every 15 seconds. Ca
 | `TestOnlyAVisitorEntersAShopOrAnInn` | 7 |
 | `TestSessionSummonUsingAShopOrAnInnStaysOnTheMap` | 7 |
 | `TestVisitsOffLeaveShopsAndInnsAsTheyWere` | 8 |
-| `TestCampaignShopDealKeepsTheHeroOnTheMapAndWritesNothing` | 8 |
+| `TestCampaignShopClickWalksTheHeroThereAndOpensNoPage` | 8 |
 
 Release tests at the release: none.
 
