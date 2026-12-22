@@ -219,7 +219,7 @@ func drawPopupBar(dst *image.RGBA, title, body *editorFace, b popupBar, l popupL
 	}
 	for _, cell := range l.Bar.Cells {
 		r := cell.Rect
-		hover := pointerOK && pointer.In(r)
+		hover := pointerIn(pointer, pointerOK, r)
 		switch {
 		case cell.Icon != nil:
 			drawIconButton(dst, iconButton{Rect: r, Icon: cell.Icon, On: cell.On, Disabled: cell.Disabled, Hover: hover, Scale: l.Bar.Scale, Press: held})

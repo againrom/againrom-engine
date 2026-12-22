@@ -161,10 +161,10 @@ func (e *MapEditor) listSpec() (popupSpec, bool) {
 		k.groups, k.links = nil, nil
 		k.base, k.ok = e.listSpecBase()
 	}
+	e.windows.known = false
 	s := e.listSpecBuilt(k.base, k.ok)
 	if k.ok {
-		l := layoutPopup(s, e.font, e.bodyFont())
-		s.laid = &l
+		s.lay(e.font, e.bodyFont())
 	}
 	k.spec, k.key, k.scroll = s, e.listKey(kind), e.listScroll()
 	return s, k.ok
@@ -200,14 +200,7 @@ func (e *MapEditor) listSpecBuilt(s popupSpec, ok bool) popupSpec {
 // objectSpec is the selected record's popup as data, at the size it was
 // dragged to, and the reference each link row opens.
 func (e *MapEditor) objectSpec() (popupSpec, []int, bool) {
-	if k := &e.specKeep; k.on {
-		if !k.set {
-			k.s, k.links, k.ok = e.objectSpecBuilt()
-			k.set = true
-		}
-		return k.s, k.links, k.ok
-	}
-	return e.objectSpecBuilt()
+	return e.keptSpec(popObject, e.objectSpecBuilt)
 }
 
 func (e *MapEditor) objectSpecBuilt() (popupSpec, []int, bool) {
@@ -238,6 +231,14 @@ func (e *MapEditor) objectSpecBuilt() (popupSpec, []int, bool) {
 // promptSpec is the prompt and the message as one popup, at the size and the
 // place it was dragged to.
 func (e *MapEditor) promptSpec() (popupSpec, bool) {
+	s, _, ok := e.keptSpec(popPrompt, func() (popupSpec, []int, bool) {
+		s, ok := e.promptSpecBuilt()
+		return s, nil, ok
+	})
+	return s, ok
+}
+
+func (e *MapEditor) promptSpecBuilt() (popupSpec, bool) {
 	e.dropForeignSize(popPrompt, e.windowKey(popPrompt, ""))
 	s, ok := e.promptSpecBase()
 	if !ok {
@@ -339,6 +340,7 @@ func (e *MapEditor) windowCursor() {
 	case e.drag != popNone && e.dragEdge != 0:
 		shape = edgeCursorShape(e.dragEdge)
 	case e.drag == popNone && e.pointerOK && e.menu == "" && !e.down:
+		defer e.holdWindows(true)()
 		target := e.chromeHit(e.pointer)
 		modal := e.prompt.modal() || e.message != ""
 		if !modal || target == popPrompt {

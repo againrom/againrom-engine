@@ -131,8 +131,28 @@ func hashCall(c *text.DrawCall) uint64 {
 // false when the calls outside differ, so the frame is settled whole.
 func Grow(was Settled, calls []text.DrawCall, region image.Rectangle) (image.Rectangle, []uint64, bool) {
 	hashes := Hashes(calls)
+	region, ok := GrowHashed(was, calls, hashes, region)
+	return region, hashes, ok
+}
+
+// Whole is region grown until no call's glyph crosses its edge, so the calls
+// that reach into it can be drawn again there without touching a cell outside.
+func Whole(calls []text.DrawCall, region image.Rectangle) image.Rectangle {
+	for grown := true; grown; {
+		grown = false
+		for i := range calls {
+			if e := Extent(calls[i]); !e.Empty() && e.Overlaps(region) && !e.In(region) {
+				region, grown = region.Union(e), true
+			}
+		}
+	}
+	return region
+}
+
+// GrowHashed is Grow for calls whose Hashes are known.
+func GrowHashed(was Settled, calls []text.DrawCall, hashes []uint64, region image.Rectangle) (image.Rectangle, bool) {
 	if len(was.Hashes) != len(was.Calls) {
-		return region, hashes, false
+		return region, false
 	}
 	count := make(map[uint64]int, len(calls))
 	for _, h := range was.Hashes {
@@ -187,10 +207,10 @@ func Grow(was Settled, calls []text.DrawCall, region image.Rectangle) (image.Rec
 			j++
 		}
 		if i == len(was.Calls) || j == len(calls) {
-			return region, hashes, i == len(was.Calls) && j == len(calls)
+			return region, i == len(was.Calls) && j == len(calls)
 		}
 		if was.Hashes[i] != hashes[j] {
-			return region, hashes, false
+			return region, false
 		}
 		i, j = i+1, j+1
 	}

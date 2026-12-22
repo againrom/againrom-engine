@@ -160,6 +160,7 @@ func (e *MapEditor) triggerLabelRows() []mapLabel {
 // popupRects are the window rectangles of the open list, object and prompt
 // popups: a label on the map is left out where one covers it.
 func (e *MapEditor) popupRects() []image.Rectangle {
+	defer e.holdWindows(true)()
 	var popups []image.Rectangle
 	if s, ok := e.listSpec(); ok {
 		popups = append(popups, layoutPopup(s, e.font, e.bodyFont()).Rect)

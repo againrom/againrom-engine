@@ -255,12 +255,15 @@ func (e *MapEditor) stripSpec(i int) (popupSpec, bool) {
 	if e.window.X <= 0 || e.panelOpen(i) || e.panelFloats(i) {
 		return popupSpec{}, false
 	}
-	s := popupSpec{CloseLabel: e.word(sidePanels[i].restoreWord), NoteInk: editorPaper}
-	dockSpec(&s, e.sidePanelRect(i), 0)
-	if sidePanels[i].stripTitled {
-		s.Title = e.word(sidePanels[i].titleWord)
-	}
-	return s, true
+	r := e.sidePanelRect(i)
+	return e.stripSpecOf(&e.strips[stripPanels+i], r, "", "", func() popupSpec {
+		s := popupSpec{CloseLabel: e.word(sidePanels[i].restoreWord), NoteInk: editorPaper}
+		dockSpec(&s, r, 0)
+		if sidePanels[i].stripTitled {
+			s.Title = e.word(sidePanels[i].titleWord)
+		}
+		return s
+	}), true
 }
 
 // controlPanelButtonRect is the window rectangle of panel i's title row button:
@@ -1222,6 +1225,14 @@ func (e *MapEditor) treeSearchSpec() popupSpec {
 
 // treeSpec is the restored left panel: the search field over the tree list.
 func (e *MapEditor) treeSpec() (popupSpec, bool) {
+	s, _, ok := e.keptSpec(popTree, func() (popupSpec, []int, bool) {
+		s, ok := e.treeSpecBuilt()
+		return s, nil, ok
+	})
+	return s, ok
+}
+
+func (e *MapEditor) treeSpecBuilt() (popupSpec, bool) {
 	if !e.panelOn(panelLeft) {
 		return popupSpec{}, false
 	}

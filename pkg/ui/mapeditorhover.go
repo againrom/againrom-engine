@@ -149,6 +149,7 @@ func (e *MapEditor) choiceTipAt(p image.Point) (string, image.Image, image.Recta
 // false for none, over an open menu or drop-down, or while a map drag
 // fades the chrome.
 func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
+	defer e.holdWindows(true)()
 	body := e.bodyFont()
 	if body == nil || e.dragFades() {
 		return popupTip{}, false

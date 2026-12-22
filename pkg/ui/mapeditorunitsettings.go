@@ -58,6 +58,12 @@ func (e *MapEditor) unitTextTyping() bool {
 	return e.objectTyping() && o.fields[o.focus].Text && e.input.target == &o.buf[o.focus]
 }
 
+// unitDraftDue reports that a typed draft held back by the pause may be built.
+func (e *MapEditor) unitDraftDue(now time.Time) bool {
+	u := &e.obj.unit
+	return u.heldKey != "" && u.heldKey != u.key && (cadence{period: unitTypingPause, gate: gateAtLeast}).due(u.heldAt, now)
+}
+
 // unitSettingsFor builds the unit window's preview for the draft. While a text
 // field is typed in, the draft is built once it has stayed unchanged for
 // unitTypingPause; commit builds it at once.

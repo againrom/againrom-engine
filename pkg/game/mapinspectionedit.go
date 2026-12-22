@@ -203,12 +203,39 @@ func (s *mapInspectionEdits) ListStamp(panel bool) any {
 	if panel && s.model != nil {
 		texts = s.textsStamp()
 	}
-	return struct {
-		documentInputs
-		workspace                             *editorWorkspaceState
-		images                                workspaceImageKey
-		texts, page, eventNote, objectiveNote string
-	}{s.documentInputs(), s.workspace, s.workspaceKey(), texts, s.page, s.eventNote, s.objectiveNote}
+	in, x := s.documentInputs(), s.inspector
+	st := inspectionStamp{documentInputs: in, status: s.modStatusKey(), images: s.workspaceKey(), texts: texts, page: s.page,
+		eventNote: s.eventNote, objectiveNote: s.objectiveNote, saveNote: s.saveNote, openNote: s.openNote,
+		handout: s.handout, filter: x.filesFilter, savedLen: len(s.saved), textsInside: s.textsInside, savedInside: s.savedInside,
+		undo: len(s.undoWorkspace), redo: len(s.redoWorkspace), history: s.workspaceHistory, play: s.worldPlay, asset: s.assetAsk}
+	if len(s.saved) > 0 {
+		st.saved = &s.saved[0]
+	}
+	if m := x.mod; m != nil {
+		st.selected, st.files = m.selected, len(m.files)
+		if st.files > 0 {
+			st.firstFile = &m.files[0]
+		}
+	}
+	return st
+}
+
+// inspectionStamp is all the editor's windows read of the host beside the
+// document: two equal stamps answer every question of theirs alike. An edit
+// of the workspace or the mod hands over another of what it names.
+type inspectionStamp struct {
+	documentInputs
+	status                                modStatusKey
+	images                                workspaceImageKey
+	texts, page, eventNote, objectiveNote string
+	saveNote, openNote, handout, filter   string
+	saved                                 *byte
+	savedLen, undo, redo, files           int
+	textsInside, savedInside, history     bool
+	play                                  *worldMapState
+	asset                                 *modAssetRequest
+	selected                              string
+	firstFile                             *string
 }
 
 // builtDocument is the document project built last, with what it was built

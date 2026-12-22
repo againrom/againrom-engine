@@ -60,8 +60,8 @@ func (s hSlider) step() int { return max(s.Max/16, 1) }
 
 // withPointer sets the endcap states from pointer membership.
 func (s hSlider) withPointer(p image.Point, ok bool) hSlider {
-	s.LeftHot = ok && p.In(s.left())
-	s.RightHot = ok && p.In(s.right())
+	s.LeftHot = pointerIn(p, ok, s.left())
+	s.RightHot = pointerIn(p, ok, s.right())
 	return s
 }
 

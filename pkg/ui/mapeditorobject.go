@@ -248,6 +248,7 @@ func (e *MapEditor) loadObject() {
 	if o.doc == e.doc && o.record == e.objectRecord() {
 		return
 	}
+	e.objectLoads++
 	*o = objectEdit{doc: e.doc, record: e.objectRecord(), focus: -1, open: -1, cell: -1, pickField: -1}
 	if scope := e.windowRules().scope; scope != nil {
 		if host, ok := e.workspace(); ok {

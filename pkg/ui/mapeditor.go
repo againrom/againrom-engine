@@ -403,7 +403,8 @@ type MapEditor struct {
 	mcpFixed                    bool                // the server's transport cannot be switched from the window
 	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
 	listKeep                    listKeep
-	specKeep                    specKeep // the object spec built once within one chrome composition
+	windows                     windowKeep // the windows' descriptions between questions
+	strips                      [stripPanels + len(sidePanels)]keptStrip
 	framePictures               map[*terrain.StaticFrame]*image.RGBA
 	worldMapScaled              worldMapScaled // the world map picture scaled once per size
 	worldMapStepAt              time.Time      // when the path preview last stepped
@@ -449,6 +450,8 @@ type MapEditor struct {
 	textLayers                  []textLayer
 	chromeWindows               []ChromeWindow // what ChromeWindows reads: the windows the last captured chrome drew
 	chromeSettled               chromeSettled
+	chromeParted                chromeParted
+	labelArts                   labelArts
 	chromePool                  []*image.RGBA // pictures kept to compose on and settle into
 	chromeGen                   uint64
 	chromeStep                  chromeStep

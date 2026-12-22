@@ -141,32 +141,40 @@ func (e *MapEditor) drawMapLabels(pic *image.RGBA) {
 
 // drawMapLabelsOf paints the map's labels rows, as mapLabelRows ordered them.
 func (e *MapEditor) drawMapLabelsOf(pic *image.RGBA, labels []mapLabel) {
-	f := e.bodyFont()
 	for _, l := range labels {
-		clip := l.rect
-		if l.edge == labelClip {
-			clip = clip.Intersect(e.mapArea())
-		}
-		draw.Draw(pic, clip, image.NewUniform(editorInk), image.Point{}, draw.Src)
-		if l.border.A != 0 {
-			drawFrame(pic, panelFrame(l.rect, editorInk, l.border))
-		}
-		if f == nil {
-			continue
-		}
-		x, y := l.rect.Min.X+l.padding.X, l.rect.Min.Y+l.padding.Y
-		label := l.text
-		if l.edge == labelClip {
-			if y < clip.Min.Y || y+f.Height() > clip.Max.Y {
-				continue
-			}
-			for len(label) > 0 && x < clip.Min.X {
-				_, n := utf8.DecodeRuneInString(label)
-				x += f.Advance(label[:n])
-				label = label[n:]
-			}
-			label = editorClip(f, label, clip.Max.X-x)
-		}
-		f.Draw(pic.SubImage(clip).(*image.RGBA), label, x, y, l.ink)
+		drawMapLabel(pic, e.bodyFont(), l, e.labelClipOf(l))
 	}
+}
+
+// labelClipOf is the part of placed label l that shows.
+func (e *MapEditor) labelClipOf(l mapLabel) image.Rectangle {
+	if l.edge == labelClip {
+		return l.rect.Intersect(e.mapArea())
+	}
+	return l.rect
+}
+
+// drawMapLabel paints label l at its rectangle, cut to clip.
+func drawMapLabel(pic *image.RGBA, f *editorFace, l mapLabel, clip image.Rectangle) {
+	draw.Draw(pic, clip, image.NewUniform(editorInk), image.Point{}, draw.Src)
+	if l.border.A != 0 {
+		drawFrame(pic, panelFrame(l.rect, editorInk, l.border))
+	}
+	if f == nil {
+		return
+	}
+	x, y := l.rect.Min.X+l.padding.X, l.rect.Min.Y+l.padding.Y
+	label := l.text
+	if l.edge == labelClip {
+		if y < clip.Min.Y || y+f.Height() > clip.Max.Y {
+			return
+		}
+		for len(label) > 0 && x < clip.Min.X {
+			_, n := utf8.DecodeRuneInString(label)
+			x += f.Advance(label[:n])
+			label = label[n:]
+		}
+		label = editorClip(f, label, clip.Max.X-x)
+	}
+	f.Draw(pic.SubImage(clip).(*image.RGBA), label, x, y, l.ink)
 }

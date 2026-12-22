@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unsafe"
 
 	"againrom/pkg/render/text"
 )
@@ -482,7 +483,7 @@ func fitGrid(s uiWindow, w, rest, sizedH int, sized bool) *popupGrid {
 // Top is the first row shown and MaxRows how many rows show at most; List,
 // when set, is a list box over that model below the rows.
 type popupSpec struct {
-	laid        *popupLayout
+	laid        *laidWindow
 	Bare        bool
 	StripHeight int
 	Bar         *popupBar
@@ -1430,10 +1431,33 @@ func popupFit(s uiWindow, body *editorFace, flow popupFlow, pitch, titleH, h int
 
 // layoutPopup lays out the window a popupSpec describes, through its tree.
 func layoutPopup(s popupSpec, title, body *editorFace) popupLayout {
-	if l := s.laid; l != nil && l.Window.Place == s.place() {
-		return *l
+	if l := s.laid; l != nil && l.title == title && l.body == body && l.holds(&s) {
+		return l.layout
 	}
 	return layoutWindow(specTree(s), title, body)
+}
+
+// laidWindow is a description's layout, and the description and the faces
+// it was made from.
+type laidWindow struct {
+	spec        popupSpec
+	title, body *editorFace
+	layout      popupLayout
+}
+
+// lay lays s out and has it carry its layout.
+func (s *popupSpec) lay(title, body *editorFace) {
+	s.laid = nil
+	l := &laidWindow{title: title, body: body, layout: layoutPopup(*s, title, body)}
+	s.laid = l
+	l.spec = *s
+}
+
+// holds reports that s is the description laid out, compared as memory: a
+// copy given another value, slice or part is laid out anew.
+func (l *laidWindow) holds(s *popupSpec) bool {
+	const size = unsafe.Sizeof(l.spec)
+	return *(*[size]byte)(unsafe.Pointer(&l.spec)) == *(*[size]byte)(unsafe.Pointer(s))
 }
 
 // layoutWindow is the one layout pass of an editor window: it reads the
@@ -2621,11 +2645,11 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 				if s.Title.StretchOn {
 					mark = "--"
 				}
-				drawPushButton(dst, body, pushButton{Press: held, Rect: l.Stretch, Label: mark, Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(l.Stretch)})
+				drawPushButton(dst, body, pushButton{Press: held, Rect: l.Stretch, Label: mark, Literal: true, LabelRaise: labelRaise(body), Hover: pointerIn(pointer, pointerOK, l.Stretch)})
 			}
 			if !l.TitleHelp.Empty() {
 				end = l.TitleHelp.Min.X
-				drawHelpMark(dst, body, l.TitleHelp, ink, pointerOK && pointer.In(l.TitleHelp))
+				drawHelpMark(dst, body, l.TitleHelp, ink, pointerIn(pointer, pointerOK, l.TitleHelp))
 			}
 			clip := dst.SubImage(image.Rect(l.Title.Min.X+popupPad, l.Title.Min.Y, end-2, l.Title.Max.Y)).(*image.RGBA)
 			face := sectionFont(title, body)
@@ -2635,13 +2659,13 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		if s.Title.Close != "" {
 			closeLabel = s.Title.Close
 		}
-		drawPushButton(dst, body, pushButton{Press: held, Rect: l.Close, Label: closeLabel, Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(l.Close)})
+		drawPushButton(dst, body, pushButton{Press: held, Rect: l.Close, Label: closeLabel, Literal: true, LabelRaise: labelRaise(body), Hover: pointerIn(pointer, pointerOK, l.Close)})
 	}
 	drawPopupResizeHandle(dst, l, ink, pointer, pointerOK)
 	if len(l.Tabs) > 0 {
-		over, at := popupMiss, 0
-		if pointerOK {
-			over, at = l.hit(pointer)
+		over, at := popupMiss, pointerFinds(pointer, pointerOK, -1, l.tabAt)
+		if at >= 0 {
+			over = popupTab
 		}
 		tabStrip{Switch: s.Tabs.Switch}.draw(dst, body, tabLayout{rects: l.Tabs, captions: s.Tabs.Captions, active: s.Tabs.Active}, held, over, at)
 	}
@@ -2665,7 +2689,7 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		if row.placed() && row.Kind != popupDirection && row.HeadOf == 0 {
 			if row.Kind == popupLink {
 				// A link placed on the card is a push button over its caption.
-				drawPushButton(dst, body, pushButton{Press: held, Rect: rr.Rect, Label: row.Label, Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(rr.Rect)})
+				drawPushButton(dst, body, pushButton{Press: held, Rect: rr.Rect, Label: row.Label, Literal: true, LabelRaise: labelRaise(body), Hover: pointerIn(pointer, pointerOK, rr.Rect)})
 			}
 			if !rr.Control.Empty() {
 				// An input on the card replaces the card's value under it.
@@ -2710,7 +2734,7 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 			if row.Struck {
 				bodyText(label, editorClip(body, row.Label, label.Dx()-2), ink.Hint)
 				for k, b := range rr.Buttons {
-					drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(b)})
+					drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Hover: pointerIn(pointer, pointerOK, b)})
 				}
 				continue
 			}
@@ -2764,17 +2788,17 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 			drawPair()
 			drawRowPictures(dst, body, l, rr, row, ink.Label)
 			for k, b := range rr.Buttons {
-				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerOK && pointer.In(b)})
+				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerIn(pointer, pointerOK, b)})
 			}
 			continue
 		}
 		switch row.Kind {
 		case popupStrip:
-			drawStrip(dst, body, held, func(r image.Rectangle) bool { return pointerOK && pointer.In(r) }, l, rr, row, ink)
+			drawStrip(dst, body, held, func(r image.Rectangle) bool { return pointerIn(pointer, pointerOK, r) }, l, rr, row, ink)
 		case popupDirection:
 			for k, b := range rr.Buttons {
 				selected := k == row.Selected
-				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Pressed: selected, Inside: selected, Focus: row.Focus && selected, Hover: pointerOK && pointer.In(b)})
+				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Pressed: selected, Inside: selected, Focus: row.Focus && selected, Hover: pointerIn(pointer, pointerOK, b)})
 				drawDirectionMark(dst, b, row.ChoicePad[k], value)
 			}
 		case popupMultiline:
@@ -2802,7 +2826,7 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 			drawPair()
 		case popupSwitch:
 			// A long value ends in an ellipsis inside its button.
-			drawPushButton(dst, body, pushButton{Press: held, Rect: rr.Control, Label: editorClip(body, row.Value, rr.Control.Dx()-12), Literal: true, LabelRaise: labelRaise(body), Focus: row.Focus, Hover: pointerOK && pointer.In(rr.Control)})
+			drawPushButton(dst, body, pushButton{Press: held, Rect: rr.Control, Label: editorClip(body, row.Value, rr.Control.Dx()-12), Literal: true, LabelRaise: labelRaise(body), Focus: row.Focus, Hover: pointerIn(pointer, pointerOK, rr.Control)})
 		case popupChoice, popupCard:
 			if !rr.Control.Empty() {
 				drawDropdown(dst, body, frames, dropdown{Press: held, Rect: rr.Control, Text: row.Value, Focus: row.Focus, Fill: ink.Ground, Ink: value}, nil, pointer, pointerOK)
@@ -2815,12 +2839,12 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 			if row.Kind == popupDirection || row.Kind == popupStrip {
 				break
 			}
-			drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerOK && pointer.In(b)})
+			drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerIn(pointer, pointerOK, b)})
 		}
 	}
 	for _, rr := range l.Rows {
 		if !rr.Help.Empty() {
-			drawHelpMark(canvas.SubImage(l.RowsViewport).(*image.RGBA), body, rr.Help, ink, pointerOK && pointer.In(rr.Help))
+			drawHelpMark(canvas.SubImage(l.RowsViewport).(*image.RGBA), body, rr.Help, ink, pointerIn(pointer, pointerOK, rr.Help))
 		}
 	}
 	dst = canvas
@@ -2831,11 +2855,12 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		drawPopupGrid(dst, title, body, frames, g, l, ink, pointer, pointerOK, held)
 	}
 	if c := s.Canvas; c != nil && !l.Canvas.Empty() {
-		canvasSpan[0] = text.CapturedLen()
+		canvasSpan[0], canvasAsks[0] = text.CapturedLen(), len(pointerAsks.made)
 		drawCanvasView(dst, body, c, l, ink, pointer, pointerOK, held)
 		canvasSpan[1] = text.CapturedLen()
 		drawCanvasLegend(dst, body, c, l, ink)
 		drawCanvasBar(dst, frames, c, l, pointer, pointerOK)
+		canvasAsks[1] = len(pointerAsks.made)
 	}
 	if l.HasList {
 		box := l.List
@@ -2858,10 +2883,10 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 	s.Notes.draw(dst, l, title, body, ink, bodyText)
 	for i, r := range l.Buttons {
 		disabled := i < len(s.Buttons.Disabled) && s.Buttons.Disabled[i]
-		drawPushButton(dst, body, pushButton{Press: held, Rect: r, Label: s.Buttons.Captions[i], Literal: true, LabelRaise: labelRaise(body), Disabled: disabled, Focus: s.Buttons.Focus != nil && *s.Buttons.Focus == i, Hover: pointerOK && pointer.In(r)})
+		drawPushButton(dst, body, pushButton{Press: held, Rect: r, Label: s.Buttons.Captions[i], Literal: true, LabelRaise: labelRaise(body), Disabled: disabled, Focus: s.Buttons.Focus != nil && *s.Buttons.Focus == i, Hover: pointerIn(pointer, pointerOK, r)})
 	}
 	if r := l.SwitchButton; !r.Empty() {
-		drawPushButton(dst, body, pushButton{Press: held, Rect: r, Label: s.Buttons.Switch, Literal: true, LabelRaise: labelRaise(body), Hover: pointerOK && pointer.In(r)})
+		drawPushButton(dst, body, pushButton{Press: held, Rect: r, Label: s.Buttons.Switch, Literal: true, LabelRaise: labelRaise(body), Hover: pointerIn(pointer, pointerOK, r)})
 	}
 }
 
@@ -3211,7 +3236,7 @@ func drawPopupGrid(dst *image.RGBA, title, body *editorFace, frames []*image.RGB
 	}
 	for i, c := range l.GridCells {
 		cell := g.Cells[l.gridIndex(i)]
-		drawGridCell(dst, body, held, pointerOK && pointer.In(c), c, cell, g.CaptionH, ink)
+		drawGridCell(dst, body, held, pointerIn(pointer, pointerOK, c), c, cell, g.CaptionH, ink)
 	}
 	if !l.GridBar.Empty() {
 		bar := vScrollBar{Rect: l.GridBar, Pos: l.GridTop, Count: g.totalRows(l.GridCols) - l.GridRows + 1}
@@ -3306,6 +3331,14 @@ func drawGridTick(dst *image.RGBA, c image.Rectangle, ink color.RGBA) {
 	}
 }
 
+// tabAt is the tab of the layout under p, -1 for none.
+func (l popupLayout) tabAt(p image.Point) int {
+	if part, i := l.hit(p); part == popupTab {
+		return i
+	}
+	return -1
+}
+
 func (l popupLayout) resizeHandleHovered(p image.Point) bool {
 	if !popupResizeEnabled || l.splitter == 0 && !l.gripHover {
 		return false
@@ -3316,7 +3349,12 @@ func (l popupLayout) resizeHandleHovered(p image.Point) bool {
 
 func drawPopupResizeHandle(dst *image.RGBA, l popupLayout, ink popupInk, p image.Point, pointerOK bool) {
 	c := ink.Edge
-	if pointerOK && l.resizeHandleHovered(p) {
+	if pointerFinds(p, pointerOK, 0, func(p image.Point) int {
+		if l.resizeHandleHovered(p) {
+			return 1
+		}
+		return 0
+	}) != 0 {
 		c = ink.Value
 	}
 	if splitter := l.splitterRect(); !splitter.Empty() {

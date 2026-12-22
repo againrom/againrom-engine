@@ -21,8 +21,11 @@ import (
 // painter made, such as the game's spell book.
 type popupCanvas struct {
 	Sheet, At image.Point
-	Height    int
-	Picture   *image.RGBA
+	// Scrolls marks a canvas whose view stands at the editor's sheet point:
+	// a kept window follows that point without being described again.
+	Scrolls bool
+	Height  int
+	Picture *image.RGBA
 	// PictureKey names the picture's pixels for the chrome's key: a builder
 	// whose picture is composed anew each call sets a value that changes only
 	// when its pixels do. Zero names the picture itself. PictureDirty is the
@@ -214,7 +217,7 @@ func (c *popupCanvas) labels() []string {
 // scrolledTo is canvas c with its view at sheet point at; c itself is kept.
 func (c *popupCanvas) scrolledTo(at image.Point) *popupCanvas {
 	shown := *c
-	shown.At = at
+	shown.At, shown.Scrolls = at, true
 	return &shown
 }
 
@@ -261,6 +264,14 @@ func (l *popupLayout) placeCanvas(c *popupCanvas, r image.Rectangle, y int, lege
 		view.Max.X -= widgetSpriteSize + 2
 	}
 	l.Canvas = view
+	l.showCanvas(c)
+	return y + c.height()
+}
+
+// showCanvas stands canvas c's sheet at its point in the view the layout
+// gives it: the point shown and each box's place in the window.
+func (l *popupLayout) showCanvas(c *popupCanvas) {
+	view := l.Canvas
 	l.CanvasAt = image.Pt(max(0, min(c.At.X, c.Sheet.X-view.Dx())), max(0, min(c.At.Y, c.Sheet.Y-view.Dy())))
 	shift := view.Min.Sub(l.CanvasAt)
 	l.CanvasBoxes = make(controlLayout, len(c.Boxes))
@@ -268,7 +279,6 @@ func (l *popupLayout) placeCanvas(c *popupCanvas, r image.Rectangle, y int, lege
 	for i, b := range c.Boxes {
 		l.CanvasBoxes[i], l.CanvasInert[i] = controlRow{id: i, rect: b.Area.Add(shift)}, b.Inert
 	}
-	return y + c.height()
 }
 
 // drawCanvasLegend paints the canvas's legend: each word's swatch in its
@@ -309,13 +319,12 @@ func (l popupLayout) canvasHit(p image.Point) (popupPart, int) {
 // canvasOver is the canvas box a press at the pointer would take, -1 for
 // none: the box drawn lit.
 func (l popupLayout) canvasOver(pointer image.Point, pointerOK bool) int {
-	if !pointerOK {
+	return pointerFinds(pointer, pointerOK, -1, func(p image.Point) int {
+		if part, i := l.hit(p); part == popupCanvasBox {
+			return i
+		}
 		return -1
-	}
-	if part, i := l.hit(pointer); part == popupCanvasBox {
-		return i
-	}
-	return -1
+	})
 }
 
 // canvasShown is the part of canvas box i that shows in the view, empty for

@@ -15,6 +15,9 @@ type chromeLayer struct {
 	draw    func(pic *image.RGBA)
 	over    func() image.Rectangle
 	window  *chromeWindow
+	// rect is a window's own rectangle, which it fills: it may be drawn again
+	// alone.
+	rect image.Rectangle
 }
 
 // chromeWindow is the object window as its part draws it: its spec and its
@@ -44,18 +47,30 @@ func (p *chromeParts) nothing() {
 	p.add(p.d.sum(nil), nil, nil)
 }
 
+// fills notes that the part just added is a window filling r.
+func (p *chromeParts) fills(r image.Rectangle) { p.layers[len(p.layers)-1].rect = r }
+
+// bareSpec is s without its layout, which follows from the rest: a window
+// built again to the same description draws the same.
+func bareSpec(s popupSpec) popupSpec {
+	s.laid = nil
+	return s
+}
+
 // window adds popup s at its layout, as the chrome draws every window, and
 // notes it for the tip's hit test.
 func (p *chromeParts) window(s popupSpec) {
 	l := layoutPopup(s, p.e.font, p.e.bodyFont())
 	p.windows = append(p.windows, tipWindow{s, l})
-	p.add(p.d.sum(s), func(pic *image.RGBA) { p.e.drawPlacedWindow(pic, s, l) }, nil)
+	p.add(p.d.sum(bareSpec(s)), func(pic *image.RGBA) { p.e.drawPlacedWindow(pic, s, l) }, nil)
+	p.fills(l.Rect)
 }
 
 // chromeLayers is the chrome's parts in draw order, and the index of the
 // object window's layer among them. With fade set the floating windows are
-// left out.
-func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
+// left out; with labels set the labels on the map are drawn too, which a
+// frame draws as pictures of their own.
+func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, object int) {
 	p := chromeParts{e: e, object: -1}
 	d := &p.d
 	// The top bar.
@@ -65,6 +80,7 @@ func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
 		bar.Bar.Cells[i].On, bar.Bar.Cells[i].Disabled = b.on, b.disabled
 	}
 	p.add(d.sum(bar, entries), func(pic *image.RGBA) { e.drawBar(pic, bar) }, nil)
+	p.fills(bar.Rect)
 	// The strip of the open maps.
 	t, tabs := e.mapTabStrip()
 	if len(tabs.rects) == 0 {
@@ -79,18 +95,26 @@ func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
 			drawFrame(pic, stripFrame(rect, edgeBottomBit))
 			t.draw(pic, e.font, tabs, &e.buttonPress, part, i)
 		}, nil)
+		p.fills(rect)
 	}
 	// The docked toolbar.
 	if l, ok := e.toolbarShown(false); ok {
 		p.add(d.sum(l), func(pic *image.RGBA) { e.drawBar(pic, l) }, nil)
+		p.fills(l.Rect)
 	} else {
 		p.nothing()
 	}
 	// The status strip.
 	p.window(e.statusSpec())
 	// The map labels.
-	if labels := e.mapLabelRows(); len(labels) > 0 {
-		p.add(d.sum(labels), func(pic *image.RGBA) { e.drawMapLabelsOf(pic, labels) }, nil)
+	if labels := e.chromeLabelRows(labels); len(labels) > 0 {
+		p.add(d.sum(labels), func(pic *image.RGBA) { e.drawMapLabelsOf(pic, labels) }, func() image.Rectangle {
+			var r image.Rectangle
+			for _, l := range labels {
+				r = r.Union(l.rect)
+			}
+			return r
+		})
 	} else {
 		p.nothing()
 	}
@@ -124,10 +148,11 @@ func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
 		if s, ok := e.listSpec(); ok {
 			l := layoutPopup(s, e.font, e.bodyFont())
 			p.windows = append(p.windows, tipWindow{s, l})
-			p.add(d.sum(s, e.report.goals, e.listKind()), func(pic *image.RGBA) {
+			p.add(d.sum(bareSpec(s), e.report.goals, e.listKind()), func(pic *image.RGBA) {
 				e.drawPlacedWindow(pic, s, l)
 				e.drawGoalLinks(pic, s)
 			}, nil)
+			p.fills(l.Rect)
 		} else {
 			p.nothing()
 		}
@@ -145,6 +170,7 @@ func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
 				e.noteWindow(rect)
 				e.drawBar(pic, l)
 			}, nil)
+			p.fills(rect)
 		} else {
 			p.nothing()
 		}
@@ -173,7 +199,7 @@ func (e *MapEditor) chromeLayers(fade bool) (layers []chromeLayer, object int) {
 		p.add(d.sum(tip, e.tip.top, e.tip.topKey), func(pic *image.RGBA) {
 			e.chromeObj.tipDrawn = true
 			drawPopupTip(pic, e.bodyFont(), tip, editorPopupInk)
-		}, whole)
+		}, func() image.Rectangle { return image.Rectangle{Max: e.window} })
 	} else {
 		p.nothing()
 		p.layers[len(p.layers)-1].over = whole
@@ -205,6 +231,7 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 	if l, ok := e.toolbarShown(true); ok {
 		p.windows = append(p.windows, tipWindow{bare, l})
 		p.add(d.sum(l), func(pic *image.RGBA) { e.drawPlacedWindow(pic, bare, l) }, nil)
+		p.fills(l.Rect)
 	} else {
 		p.nothing()
 	}
@@ -225,7 +252,7 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 			}
 			l := layoutPopup(s, e.font, e.bodyFont())
 			p.windows = append(p.windows, tipWindow{s, l})
-			p.add(d.sum(s, e.report.goals, e.listKind()), func(pic *image.RGBA) {
+			p.add(d.sum(bareSpec(s), e.report.goals, e.listKind()), func(pic *image.RGBA) {
 				e.drawPlacedWindow(pic, s, l)
 				e.drawGoalLinks(pic, s)
 			}, func() image.Rectangle {
@@ -234,6 +261,7 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 				}
 				return image.Rectangle{}
 			})
+			p.fills(l.Rect)
 		case popObject:
 			p.object = len(p.layers)
 			s, _, ok := e.objectSpec()
@@ -244,14 +272,14 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 			}
 			l := layoutPopup(s, e.font, e.bodyFont())
 			p.windows = append(p.windows, tipWindow{s, l})
-			key, picture := d.sumCanvas(s, e.obj.unit, e.unitFigureSize(), e.windowRules().scope != nil, e.selected, ptrKey(e.doc))
-			p.layers = append(p.layers, chromeLayer{key: key, picture: picture, window: &chromeWindow{spec: s, layout: l}})
+			key, picture := d.sumCanvas(bareSpec(s), e.obj.unit, e.unitFigureSize(), e.windowRules().scope != nil, e.selected, ptrKey(e.doc))
+			p.layers = append(p.layers, chromeLayer{key: key, picture: picture, window: &chromeWindow{spec: s, layout: l}, rect: l.Rect})
 			p.layers[len(p.layers)-1].draw = func(pic *image.RGBA) {
 				e.drawPlacedWindow(pic, s, l)
 				e.noteObject(s)
 				e.drawObjectFigure(pic, s)
 			}
-			carryKey, _ := d.sumCanvas(s, e.carry)
+			carryKey, _ := d.sumCanvas(bareSpec(s), e.carry)
 			p.add(carryKey, func(pic *image.RGBA) { e.drawCarry(pic, s) },
 				func() image.Rectangle {
 					if e.carry != nil && e.carry.moved {
@@ -268,8 +296,9 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 			}
 			l := layoutPopup(s, e.font, e.bodyFont())
 			p.windows = append(p.windows, tipWindow{s, l})
-			p.add(d.sum(s), func(pic *image.RGBA) { e.drawPlacedWindow(pic, s, l) },
+			p.add(d.sum(bareSpec(s)), func(pic *image.RGBA) { e.drawPlacedWindow(pic, s, l) },
 				func() image.Rectangle { return l.Rect })
+			p.fills(l.Rect)
 		}
 	}
 	// The open drop-down lists of the choice rows.
@@ -314,7 +343,7 @@ func (e *MapEditor) rowDropdowns() []dropdown {
 // chromeOverCanvas reports a part the layers hold after the object window
 // that lies over area.
 func (e *MapEditor) chromeOverCanvas(area image.Rectangle) bool {
-	layers, object := e.chromeLayers(false)
+	layers, object := e.chromeLayers(false, false)
 	return chromeOverLayers(layers, object, area)
 }
 

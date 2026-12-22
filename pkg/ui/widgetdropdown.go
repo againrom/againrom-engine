@@ -100,9 +100,9 @@ func drawDropdown(dst *image.RGBA, f *text.Font, frames []*image.RGBA, d dropdow
 		if f != nil {
 			label = editorClip(f, d.Text, d.Rect.Dx()-8-f.Advance(" v")) + " v"
 		}
-		drawPushButton(dst, f, pushButton{Rect: d.Rect, Label: label, Literal: true, LabelRaise: labelRaise(f), Hover: pointerOK && pointer.In(d.Rect), Disabled: d.Disabled, Press: d.Press})
+		drawPushButton(dst, f, pushButton{Rect: d.Rect, Label: label, Literal: true, LabelRaise: labelRaise(f), Hover: pointerIn(pointer, pointerOK, d.Rect), Disabled: d.Disabled, Press: d.Press})
 	case d.Icon != nil:
-		drawIconButton(dst, iconButton{Rect: d.Rect, Icon: d.Icon, On: d.Open, Hover: pointerOK && pointer.In(d.Rect), Disabled: d.Disabled, Press: d.Press})
+		drawIconButton(dst, iconButton{Rect: d.Rect, Icon: d.Icon, On: d.Open, Hover: pointerIn(pointer, pointerOK, d.Rect), Disabled: d.Disabled, Press: d.Press})
 	case d.Edit != nil:
 		drawEditRow(dst, d.EditFont, *d.Edit, d.Rect, popupInk{Ground: d.Fill, Edge: d.Ink, Hint: popupHintInk}, d.Ink)
 	default:
@@ -150,7 +150,7 @@ func drawDropdownBox(dst *image.RGBA, f *text.Font, d dropdown, pointer image.Po
 		label = "^"
 	}
 	drawPushButton(dst, f, pushButton{Rect: arrow, Label: label, Literal: true, LabelRaise: labelRaise(f), Focus: d.Focus,
-		Hover: pointerOK && pointer.In(arrow), Disabled: d.Disabled, Press: d.Press})
+		Hover: pointerIn(pointer, pointerOK, arrow), Disabled: d.Disabled, Press: d.Press})
 }
 
 // dropdownStep moves the highlighted choice by delta, wrapping at both ends:

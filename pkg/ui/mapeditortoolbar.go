@@ -166,8 +166,10 @@ func (e *MapEditor) dockedToolbarLayout() popupLayout {
 	bounds := image.Rect(0, top, e.window.X, top)
 	if !e.toolbarFloats() && e.toolbarOn() {
 		bounds.Max.Y = max(top, e.mapBottom(top)-mapLeastHeight)
-		bar := e.toolbarBar()
-		return layoutPopup(popupSpec{Bar: &bar, Bounds: bounds}, e.font, e.bodyFont())
+		return barLayoutOf(e.stripSpecOf(&e.strips[stripToolbar], bounds, "", "", func() popupSpec {
+			bar := e.toolbarBar()
+			return popupSpec{Bar: &bar, Bounds: bounds}
+		}))
 	}
 	return popupLayout{Rect: bounds}
 }

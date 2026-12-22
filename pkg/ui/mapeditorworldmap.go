@@ -272,7 +272,7 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap, room image.Point, paint b
 	}
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
-	c := &popupCanvas{Picture: picture, At: e.graphAt, Beside: true, Aside: worldMapAside}
+	c := &popupCanvas{Picture: picture, At: e.graphAt, Scrolls: true, Beside: true, Aside: worldMapAside}
 	if m.Picture != nil && paint {
 		c.PictureKey = e.worldMapScaled.gen
 		c.PictureDirty = e.worldMapScaled.dirty

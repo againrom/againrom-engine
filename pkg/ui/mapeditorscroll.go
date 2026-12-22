@@ -124,6 +124,7 @@ func (e *MapEditor) listGridTop() *int {
 // scrollAreas is every scrolled region of popup target in the order the
 // wheel and a press try them.
 func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
+	defer e.holdWindows(true)()
 	var out []scrollArea
 	add := func(a scrollArea, ok bool) {
 		if ok {

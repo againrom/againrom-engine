@@ -128,8 +128,8 @@ func (b vScrollBar) bottom() image.Rectangle {
 // withPointer sets the endcap states from pointer membership, as the bar's
 // move handler does.
 func (b vScrollBar) withPointer(p image.Point, ok bool) vScrollBar {
-	b.TopHot = ok && p.In(b.top())
-	b.BottomHot = ok && p.In(b.bottom())
+	b.TopHot = pointerIn(p, ok, b.top())
+	b.BottomHot = pointerIn(p, ok, b.bottom())
 	return b
 }
 

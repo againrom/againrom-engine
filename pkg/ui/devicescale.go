@@ -195,6 +195,9 @@ var editorPointsSharpBuf *ebiten.Image
 // editor draws on the window itself.
 func (e *MapEditor) Draw(screen *ebiten.Image) {
 	editorPresentation.present(screen, e.deviceScale, e.window, &e.pointsFrame, &editorPointsSharpBuf, e.drawPoints)
+	if t := &e.labelArts; len(t.window) > 0 && editorPresentation.scaled(e.deviceScale) {
+		t.overlay.draw(screen, t.window, e.deviceScale, 0, 0)
+	}
 	if len(e.windowText) > 0 && editorPresentation.scaled(e.deviceScale) {
 		e.textOverlay.draw(screen, e.windowText, e.deviceScale, 0, 0)
 	}

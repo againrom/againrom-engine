@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor draws the map, its marks and the passability colours again only when they, the camera or a view change: an idle editor, a moving pointer and an open menu stay smooth on large maps.
 - [BASE] The windows of the map editor with long lists (sacks, groups, spells on cells, the report) build their rows once and keep them until something in them changes, so they open and scroll without a stutter on large maps.
 - [BASE] Zooming and scrolling the whole of a large map in the map editor redraws the map three to four times faster, also with the passability or player colours on.
+- [BASE] The map editor: windows, every page of the mod window among them, answer the mouse and the wheel at once, and the map moves smoothly under them; each move used to build every open window again.
 
 ## 0.177.0
 

@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"sync"
+	"time"
 	"unsafe"
 
 	"againrom/pkg/render/terrain"
@@ -23,6 +24,9 @@ import (
 type chromeDigest struct {
 	key, picture uint64
 	canvas       bool
+	// state digests the editor's own state: a value behind an interface, a
+	// document and a face are named by identity.
+	state bool
 }
 
 const (
@@ -40,7 +44,7 @@ var (
 	// digestIdentity names immutable layouts, art and fonts by pointer. A picture
 	// is named by its own identity, never by its pixels.
 	digestIdentity = map[reflect.Type]bool{
-		reflect.TypeFor[*popupLayout]():                true,
+		reflect.TypeFor[*laidWindow]():                 true,
 		fontType:                                       true,
 		reflect.TypeOf((*BottomHUDArt)(nil)):           true,
 		reflect.TypeOf((*terrain.StaticFrame)(nil)):    true,
@@ -55,6 +59,15 @@ var (
 		reflect.TypeOf((*terrain.StructureSet)(nil)):   true,
 	}
 )
+
+// stateIdentity are the further types a digest of the editor's state names
+// by pointer.
+var stateIdentity = map[reflect.Type]bool{
+	reflect.TypeFor[*InspectionDocument](): true,
+	reflect.TypeFor[*Viewer]():             true,
+	reflect.TypeFor[*editorFace]():         true,
+	reflect.TypeFor[*time.Location]():      true,
+}
 
 // sum is the digest of values as one chrome part draws them.
 func (d *chromeDigest) sum(values ...any) uint64 {
@@ -88,6 +101,14 @@ func (d *chromeDigest) sumOf(canvas bool, values []any) (key, picture uint64) {
 
 func (d *chromeDigest) mix(v uint64) { d.key = (d.key ^ v) * digestPrime }
 
+func (d *chromeDigest) flag(on bool) {
+	if on {
+		d.mix(1)
+		return
+	}
+	d.mix(0)
+}
+
 // mixPicture mixes the object window's canvas picture, or the part's key for
 // a part that draws no canvas of its own.
 func (d *chromeDigest) mixPicture(v uint64) {
@@ -119,11 +140,7 @@ func (d *chromeDigest) value(v reflect.Value, depth int) {
 	}
 	switch v.Kind() {
 	case reflect.Bool:
-		if v.Bool() {
-			d.mix(1)
-			return
-		}
-		d.mix(0)
+		d.flag(v.Bool())
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		d.mix(uint64(v.Int()))
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
@@ -150,6 +167,10 @@ func (d *chromeDigest) value(v reflect.Value, depth int) {
 			d.mix(0)
 			return
 		}
+		if p := v.Elem(); d.state && p.Kind() == reflect.Pointer {
+			d.mix(uint64(p.Pointer()))
+			return
+		}
 		d.value(v.Elem(), depth+1)
 	case reflect.Pointer:
 		d.pointer(v, depth)
@@ -169,7 +190,7 @@ func (d *chromeDigest) pointer(v reflect.Value, depth int) {
 		d.mix(0)
 		return
 	}
-	if t := v.Type(); digestIdentity[t] || t.Implements(imageImageType) {
+	if t := v.Type(); digestIdentity[t] || d.state && stateIdentity[t] || t.Implements(imageImageType) {
 		d.mixPicture(uint64(v.Pointer()))
 		return
 	}
@@ -177,6 +198,8 @@ func (d *chromeDigest) pointer(v reflect.Value, depth int) {
 		d.canvasOf((*popupCanvas)(v.UnsafePointer()), depth)
 		return
 	}
+	// A pointer to a zero is not a nil one: a window's first button in focus.
+	d.mix(1)
 	d.value(v.Elem(), depth+1)
 }
 
@@ -278,7 +301,7 @@ func (d *chromeDigest) mapOf(v reflect.Value, depth int) {
 	iter := v.MapRange()
 	for iter.Next() {
 		var sub chromeDigest
-		sub.key, sub.picture, sub.canvas = digestSeed, digestSeed, d.canvas
+		sub.key, sub.picture, sub.canvas, sub.state = digestSeed, digestSeed, d.canvas, d.state
 		sub.value(iter.Key(), depth+1)
 		sub.value(iter.Value(), depth+1)
 		sum += sub.key
