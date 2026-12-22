@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -260,11 +261,10 @@ func TestScriptAreaRadiusBiasOfEachComparison(t *testing.T) {
 	}
 }
 
-// The second game's check 2 is a box of four inclusive corner scalars; its
-// other checks name no shape, so a game with none draws the cells a node's
-// slots name and no square or distance: a second-game check's metric is
-// stated by no claim.
-func TestScriptAreasOfAGameWithNoShapesDrawNamedCells(t *testing.T) {
+// The second game's check 2 is a box of four inclusive corner scalars, and its
+// distance checks measure the first game's distance (R2-ENGINE-4150): both
+// games draw the same box and the same square.
+func TestScriptAreasOfBothGamesAreTheSame(t *testing.T) {
 	sc := alm.Script{Conditions: []alm.ScriptNode{
 		areaNode(2, 1, [2]uint32{ScriptUnit, 7}, [2]uint32{ScriptX, 3}, [2]uint32{ScriptY, 4}, [2]uint32{ScriptX, 8}, [2]uint32{ScriptY, 6}),
 		areaNode(ScriptConstant, 2, [2]uint32{ScriptInt, 1}),
@@ -280,11 +280,8 @@ func TestScriptAreasOfAGameWithNoShapesDrawNamedCells(t *testing.T) {
 		areaNode(ScriptConstant, 2, [2]uint32{ScriptInt, 1}),
 	}, Triggers: []alm.ScriptTrigger{pair(1, 2, 0)}}
 	first, _ := ScriptAreas(areaMap(), metric, scriptprofile.OpsFirst)
-	if len(first) != 1 || first[0].Shape != AreaSquare {
-		t.Fatalf("first game check 7: %+v", first)
-	}
 	second, _ := ScriptAreas(areaMap(), metric, scriptprofile.OpsSecond)
-	if len(second) != 1 || second[0].Shape != AreaCell || second[0].Rect != image.Rect(3, 4, 4, 5) {
-		t.Fatalf("no shapes: %+v", second)
+	if len(first) != 1 || first[0].Shape != AreaSquare || !slices.Equal(first, second) {
+		t.Fatalf("check 7: first game %+v, second %+v", first, second)
 	}
 }

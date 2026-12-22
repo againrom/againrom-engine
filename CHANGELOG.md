@@ -112,6 +112,11 @@ modder or developer can notice gets no entry.
 - [ROM2] On a second-game map the Bridge brush of the map editor makes bridges from 2 by 2 cells, as the original editor does; the smallest used to be 3 by 2.
 - [ROM1] A shop you place in the map editor now sells goods up to 100,000 gold each, as one placed in the original editor does; before, the limit was 1,000 and its shelves held only cheap things.
 - [ROM1] Deleting a unit or a sack in the map editor now also deletes the enchantments of its items, unless another item uses them. Before, they stayed in the map, where the game could take one for a spell of another unit.
+- [ROM2] The map editor places any person of the unit list on a second-game map, not only a person the map already holds one of.
+- [ROM2] The map editor makes a new second-game map for one player or for a network game, with a start point in its middle, and the mode of an open second-game map can be changed.
+- [ROM2] The items page of a second-game mod now says for whom an added piece of armour is: anyone, fighters or mages.
+- [ROM2] The New trigger button of the map editor's Scenario window works on a second-game map; it was off there.
+- [ROM2] The trigger wizard offers the first game's ready checks on a second-game map: a unit near a point or another unit, a sack on a cell, an item held or not, a variable, the loss of a unit, "always" and others. Their areas are drawn on the map.
 
 ## 0.177.0
 

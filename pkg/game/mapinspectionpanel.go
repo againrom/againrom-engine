@@ -116,7 +116,6 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	f := mapFacts(m, err, r, s.model.TextField(alm.MapNameText))
 	f.NoMode, f.NoStart, f.NoMetadata, f.NoSides = r.panelOff[panelMode], r.panelOff[panelStart], r.panelOff[panelMetadata], r.panelOff[panelSides]
 	f.VictoryNone, f.DefeatNone, f.DefeatSome = r.panelWords["victory.none"], r.panelWords["defeat.none"], r.panelWords["defeat.some"]
-	f.ModeShown = !alm.HasMetaWords(s.model.Format())
 	if f.NoSides {
 		f.Sides = 0
 	}

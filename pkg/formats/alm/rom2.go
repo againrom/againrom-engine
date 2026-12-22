@@ -35,19 +35,20 @@ type MetaText struct {
 	Field TextField
 }
 
-// metaTexts is, per format, the type-0 name and description fields. The second
-// game reads 64 and 512 raw bytes with no length test, so the width is the
-// limit (R2-ENGINE-2111, R2-ENGINE-2288).
+// metaTexts is, per format, the type-0 name and description fields and the
+// offset of the mode word. The second game reads 64 and 512 raw bytes with no
+// length test, so the width is the limit (R2-ENGINE-2111, R2-ENGINE-2288).
 var metaTexts = [...]struct {
 	name, desc MetaText
-	words      bool
+	mode       int
 }{
-	FirstFormat:  {MetaText{MetaName, MapNameText}, MetaText{MetaDesc, DescriptionText}, true},
-	SecondFormat: {MetaText{rom2NameAt, MapNameText}, MetaText{rom2DescAt, TextField{Name: "description", Width: MetaDescBlockLen, Terminated: true}}, false},
+	FirstFormat:  {MetaText{MetaName, MapNameText}, MetaText{MetaDesc, DescriptionText}, MetaWord70},
+	SecondFormat: {MetaText{rom2NameAt, MapNameText}, MetaText{rom2DescAt, TextField{Name: "description", Width: MetaDescBlockLen, Terminated: true}}, rom2WordsAt},
 }
 
-// HasMetaWords: f keeps the raw type-0 words at the first game's offsets.
-func HasMetaWords(f Format) bool { return metaTexts[f].words }
+// MetaModeAt is the type-0 offset of format f's mode word, Word70; Word74
+// follows it (R2-ENGINE-2651).
+func MetaModeAt(f Format) int { return metaTexts[f].mode }
 
 // MetaTexts is the name and description fields of format f.
 func MetaTexts(f Format) (name, desc MetaText) {

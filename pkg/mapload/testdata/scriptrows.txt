@@ -59,7 +59,7 @@
 0 false 0x4100|Set undying (Againrom)|DOA|4:unit,1:undying
 1 true 0x1|Units in group|DO-|2:group
 1 true 0x2|Unit inside box|DO-|4:unit,5:corner,6:,5:corner2,6:
-1 true 0x3|Unit within N cells of a cell|DO-|4:unit,1:,1:,1:limit
+1 true 0x3|Unit within N cells of a cell|DO-|4:unit,5:cell,6:,1:radius
 1 true 0x4|Unit health|DO-|4:unit,1:selector
 1 true 0x5|Unit alive|DO-|4:unit
 1 true 0x6|Cells between two units|DO-|4:unit,4:unit2

@@ -395,7 +395,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 			slot.Choices = append(slot.Choices, x.textChoice(int64(i+1), x.equipmentSlotLabel(n)))
 		}
 		suit := int64(slices.IndexFunc(suits, func(v itemSuit) bool { return v.suit == r.Suit }) + 1)
-		forField := x.pageLine(ui.NoteNone, k+"for", "", x.word(x.editorTables().suitsNone()))
+		forField := x.pageLine(ui.NoteNone, k+"for", "", x.word("editor.tables.none"))
 		if len(suits) > 0 {
 			forField = choice(k+"for", "editor.items.for", "editor.items.for.help", suit, suitWords...)
 		}
@@ -866,7 +866,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			case "for":
 				suits := s.inspector.editorTables().itemSuits
 				if len(suits) == 0 {
-					return wordErr(s.inspector.editorTables().suitsNone())
+					return wordErr("editor.tables.none")
 				}
 				n, err := pick(len(suits))
 				if err != nil {

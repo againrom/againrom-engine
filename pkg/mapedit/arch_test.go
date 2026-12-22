@@ -44,6 +44,8 @@ var almReferences = nameTable{
 	"unit.go/(*Editor).highestScriptTarget": {"alm.ScriptNode"},
 	"meta.go/(*Editor).SetEncodedName":      {"alm.MapNameText", "alm.MetaTexts"},
 	"meta.go/(*Editor).SetName":             {"alm.EncodeName", "alm.MetaTexts"},
+	"meta.go/(*Editor).SetWord70":           {"alm.MetaModeAt"},
+	"meta.go/(*Editor).SetWord74":           {"alm.MetaModeAt"},
 	"field.go/" + fileScope:                 {"alm.FacingDirections", "alm.SightCells", "alm.TextField"},
 	"player.go/" + fileScope:                {"alm.PlayerNameText", "alm.SecondUnitOwner"},
 	"script.go/nodeFields":                  {"alm.ScriptLabelText"},

@@ -130,22 +130,6 @@ func TestSecondObjectKindsAreThePlainBuildings(t *testing.T) {
 	}
 }
 
-// The "for" choice stays off on a second-game map and its word says the limit
-// belongs to the item's data row.
-func TestSecondItemSuitsBelongToTheDataRow(t *testing.T) {
-	second := filesOf(base.GameROM2).editorTables
-	if len(second.itemSuits) != 0 || second.suitsNone() != "editor.items.for.datarow" {
-		t.Fatalf("second-game suits %v, word %q", second.itemSuits, second.suitsNone())
-	}
-	x := secondTestInspector(t)
-	if x.editorTables().suitsNone() != "editor.items.for.datarow" || strings.HasPrefix(x.word("editor.items.for.datarow"), "editor.") {
-		t.Fatal("the open second-game install does not give the data row word")
-	}
-	if first := filesOf(base.GameROM1).editorTables; first.suitsNone() != "editor.tables.none" || len(first.itemSuits) != 3 {
-		t.Fatalf("first-game suits %v, word %q", first.itemSuits, first.suitsNone())
-	}
-}
-
 // A test play on a second-game map answers a line that says the game holds
 // no companion list and offers the party window; a first-game map's line is
 // the plain one.

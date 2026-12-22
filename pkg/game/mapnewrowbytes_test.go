@@ -11,8 +11,8 @@ import (
 )
 
 // The editor's new map of each format is the one builder's bytes: the map's
-// words and drop cell follow the format's row, and a format whose row keeps
-// the mode off refuses a multiplayer map.
+// words follow the format's row, and either mode holds one drop cell at the
+// centre.
 func TestNewAuthorMapBytesFollowTheRow(t *testing.T) {
 	cases := []struct {
 		format alm.Format
@@ -21,7 +21,7 @@ func TestNewAuthorMapBytesFollowTheRow(t *testing.T) {
 	}{
 		{alm.FirstFormat, ui.MapModeSingle, "bf14c609e37c597e93a468719679b0c2da5afb491704f262f1bf5922ca88fd29"},
 		{alm.FirstFormat, ui.MapModeMultiplayer, "ff7ae160511976582921b6f51d9527f7a7930393fbad66112e4b487f07e6b05b"},
-		{alm.SecondFormat, ui.MapModeSingle, "f73e536bb49169ad8860c1b1d9387feef9738374a5fc538172d641072251c2b8"},
+		{alm.SecondFormat, ui.MapModeSingle, "89fd7bb5414eb25b16fb7613ebaf689a80a8222e8c6286e1da9622d4ec72ebda"},
 	}
 	for _, c := range cases {
 		spec := alm.DefaultNewMap()
@@ -35,11 +35,6 @@ func TestNewAuthorMapBytesFollowTheRow(t *testing.T) {
 		if got := hex.EncodeToString(sum[:]); got != c.hash {
 			t.Errorf("format %d mode %d: new map hash %s, want %s", c.format, c.mode, got, c.hash)
 		}
-	}
-	spec := alm.DefaultNewMap()
-	spec.Format = alm.SecondFormat
-	if _, err := newAuthorMap(spec, ui.MapModeMultiplayer); err == nil {
-		t.Error("a multiplayer map of the second format was built")
 	}
 }
 

@@ -35,18 +35,6 @@ type editorTables struct {
 	// itemSuits are the "for" choices of an added row, by choice value less
 	// one.
 	itemSuits []itemSuit
-	// suitsWord is the word the empty "for" choice states; "": the table is
-	// not named for the game.
-	suitsWord string
-}
-
-// suitsNone is the word the "for" line and its refusal give when no choice
-// is offered.
-func (t editorTables) suitsNone() string {
-	if t.suitsWord != "" {
-		return t.suitsWord
-	}
-	return "editor.tables.none"
 }
 
 var modHeroChoices = map[string][3][2]string{
@@ -78,15 +66,15 @@ func secondPlainKinds() []int32 {
 	return out
 }
 
-// No claim names the second game's mod hero words. An item's class limit is
-// parameter 15 of its data row (R2-ENGINE-2155), so no "for" choice is
-// offered.
+// No claim names the second game's mod hero words. An added row's "for" is
+// parameter 15 with the first game's two bits (R2-ENGINE-2155,
+// R2-ENGINE-4468).
 var secondEditorTables = editorTables{
 	objectKinds:      secondPlainKinds(),
 	rosterKinds:      secondPlainKinds(),
 	handoutBuildings: []town.OfferTable{town.InnTable},
 	heroChoices:      modHeroChoices,
-	suitsWord:        "editor.items.for.datarow",
+	itemSuits:        firstEditorTables.itemSuits,
 }
 
 // editorTables is the open install's tables.

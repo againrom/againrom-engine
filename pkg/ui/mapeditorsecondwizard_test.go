@@ -109,9 +109,11 @@ func TestSecondGameTriggerWizardOffersTheOperationRows(t *testing.T) {
 }
 
 // The second game's wizard offers the common checks as the first game's rows:
-// a group's member count, a unit in a rectangle, a unit's health and a unit
-// alive or dead (R2-ENGINE-1696, R2-ENGINE-1730, R2-ENGINE-2916). The health
-// row written is check 4 on the unit with selector 6.
+// a group's member count, a unit in a rectangle, a unit's health, a unit
+// alive or dead, the distances, the ground sack, the bag, the loss check, the
+// variables and the constant (R2-ENGINE-1696, R2-ENGINE-1730, R2-ENGINE-2916,
+// R2-ENGINE-4150, R2-ENGINE-4152). The health row written is check 4 on the
+// unit with selector 6.
 func TestSecondGameTriggerWizardOffersTheCommonCheckRows(t *testing.T) {
 	e, host := wizardChoiceEditor(t)
 	e.Layout(1920, 1080)
@@ -130,7 +132,10 @@ func TestSecondGameTriggerWizardOffersTheCommonCheckRows(t *testing.T) {
 		op   uint32
 		word string
 	}{{1, "editor.wizard.c2.groupcount"}, {2, "editor.wizard.c2.unitarea"}, {4, "editor.wizard.c.health"},
-		{5, "editor.wizard.c.unitdead"}, {5, "editor.wizard.c.unitalive"}, {8, "editor.wizard.c2.playercount"}} {
+		{5, "editor.wizard.c.unitdead"}, {5, "editor.wizard.c.unitalive"}, {8, "editor.wizard.c2.playercount"},
+		{3, "editor.wizard.c.unitnear"}, {6, "editor.wizard.c.unitnearunit"}, {7, "editor.wizard.c.unitcell"}, {14, "editor.wizard.c.sacklies"},
+		{15, "editor.wizard.c.playernear"}, {17, "editor.wizard.c.lacksitem"}, {18, "editor.wizard.c.losetwo"}, {19, "editor.wizard.c.variables"},
+		{scriptConstantOp, "editor.wizard.c.always"}} {
 		if row(r.op, r.word) < 0 {
 			t.Errorf("no ready row %s of check %d", r.word, r.op)
 		}

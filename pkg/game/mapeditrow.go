@@ -93,7 +93,6 @@ type editRow struct {
 	seams            []reflect.Type
 	placementSources map[ui.RecordKind][]placementSource
 	unitDefaults     []string
-	unitRefusals     map[mapload.UnitKind]string
 	// centre is the fraction of its cell a placed record sits at; 0: the
 	// fraction the caller gives.
 	centre uint32
@@ -121,14 +120,13 @@ type editRow struct {
 	// heroRoles are the speakers whose person depends on the hero the player
 	// chose first; the speaker list labels each by role.
 	heroRoles []heroRole
-	// panelOff are the Map panel's lines the format has no field for;
-	// newMapOff the lines a new map does not write (no mode word and a
-	// multiplayer map refused, no start cell). panelReads is the word of the
-	// line that says what the game reads the name and description for; "":
-	// none. panelNotes word what a claim leaves Unknown beside a line.
-	panelOff, newMapOff map[panelLine]bool
-	panelReads          string
-	panelNotes          map[panelLine]string
+	// panelOff are the Map panel's lines the format has no field for.
+	// panelReads is the word of the line that says what the game reads the
+	// name and description for; "": none. panelNotes word what a claim leaves
+	// Unknown beside a line.
+	panelOff   map[panelLine]bool
+	panelReads string
+	panelNotes map[panelLine]string
 	// A relation word names an ally when word&allyKeep == allyIs.
 	allyKeep, allyIs uint16
 	// panelWords are the words of the panel's lines for a map with no win and
@@ -213,14 +211,17 @@ var firstHeroRoles = []heroRole{
 	{ID: 24, Word: "editor.message.role.24"},
 }
 
+// paletteKinds are the kinds of the Add palette, in its order.
+var paletteKinds = []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
+	ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition}
+
 // editRows is the one table of rows, keyed by the map's format.
 var editRows = map[alm.Format]*editRow{
 	alm.FirstFormat: {
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {definitionUnit}, ui.KindStructure: {rosterStructure}},
 		unitDefaults:     []string{"identity"},
-		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
-			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
-		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
+		adds:             paletteKinds,
+		stockOwner:       ui.KindUnit, stockKind: ui.KindStock, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
 		stockChecks: []stockCheck{{firstID: 1, leastOwners: 1, mostOwners: 1, mostPrior: math.MaxInt,
 			note: "editor.check.stock.owner"}},
 		unitNoRowWord:    "editor.unit.nodef",
@@ -250,11 +251,8 @@ var editRows = map[alm.Format]*editRow{
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
-		// The palette lists the units, structures and sacks of the catalog and
-		// the type-9 cell records the format's field table admits; a trigger
-		// and its nodes are added through the script routes.
-		adds:       []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
-		addsBeyond: kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
+		adds:       paletteKinds,
+		addsBeyond: kindSet{},
 		reportRules: map[string]bool{
 			"terrain-planes": true, ruleTextsFolder: true, ruleMapDecode: true, "mission-build": true,
 			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
@@ -264,7 +262,6 @@ var editRows = map[alm.Format]*editRow{
 			"registry-enemy": true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
-		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},
 		// The game skips a unit of an unresolved owner with a log line, keeps
 		// a structure of one, moves a unit in the band to the nearest inner
 		// cell and tests it there, and reads a structure in the band; its
@@ -317,9 +314,10 @@ var editRows = map[alm.Format]*editRow{
 		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
 		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
-		// A new player takes the roster's defaults; a type-9 record takes the
-		// steps its field table names.
-		newSteps: map[string]bool{"identity": true, "owner": true, "group": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
+		// The record of a unit holds no facing, that of a player no control
+		// word a claim reads; a type-9 record takes the steps its field table
+		// names.
+		newSteps: map[string]bool{"name": true, "colour": true, "once": true, "identity": true, "owner": true, "group": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
 		// The builder joins a unit to the group of its own owner that holds
 		// its number (R2-ENGINE-2280).
 		groups: groupsOfOwner,
@@ -407,8 +405,7 @@ var editRows = map[alm.Format]*editRow{
 		// (R2-ENGINE-2111). Mode: R2-ENGINE-2651; start: R2-ENGINE-2650;
 		// sides join on bit 2, bit 0x10 is vision (R2-ENGINE-2652). Action 5
 		// loses with a reason above 0 (R2-ENGINE-1729, R2-ENGINE-983).
-		newMapOff: map[panelLine]bool{panelMode: true, panelStart: true},
-		allyKeep:  secondAllyBit, allyIs: secondAllyBit,
+		allyKeep: secondAllyBit, allyIs: secondAllyBit,
 		panelReads: secondPanelWords.reads,
 		panelNotes: secondNoteWords,
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,

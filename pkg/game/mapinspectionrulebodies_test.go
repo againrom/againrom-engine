@@ -76,19 +76,19 @@ func TestInspectScriptShapesAndNotesFollowOpRows(t *testing.T) {
 	}
 
 	second := inspect(scriptprofile.OpsSecond)
-	// Check 2 is the one rectangle of the second game; its other checks
-	// draw the cells their slots name.
+	// The second game's check 2 is a box and check 3 a square of the first
+	// game's distance (R2-ENGINE-4150).
 	var secondShapes [3]int
 	for _, a := range second.Script.Areas {
 		secondShapes[a.Shape]++
 	}
-	if secondShapes[ui.AreaBox] != 1 || secondShapes[ui.AreaSquare] != 0 || secondShapes[ui.AreaCell] != 1 {
-		t.Errorf("second game shapes %v, want 1 box, no square and 1 cell", secondShapes)
+	if secondShapes != firstShapes {
+		t.Errorf("second game shapes %v, want the first game's %v", secondShapes, firstShapes)
 	}
 	if hasLine(second.Records[second.Script.Conditions[0].Record], "Box endpoints authored") {
 		t.Errorf("second game check 2 emitted box edge note")
 	}
-	if hasRef(second.Records[second.Script.Conditions[1].Record], "Distance square:") {
-		t.Errorf("second game check 3 emitted distance square ref")
+	if !hasRef(second.Records[second.Script.Conditions[1].Record], "Distance square: 5,5 radius 2") {
+		t.Errorf("second game check 3 missing distance square ref")
 	}
 }

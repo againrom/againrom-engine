@@ -301,13 +301,13 @@ func (s *inspectionScript) node(r *ui.InspectionRecord, kind ui.RecordKind, n al
 		x, y := int(n.Value[i]), int(n.Value[i+1])
 		s.link(r, label, role, []ui.InspectionTarget{{Cell: image.Pt(x, y), Size: image.Pt(1, 1)}})
 	}
-	// TRIG-DIST-014: this exact authored signature bounds a Chebyshev square.
+	// TRIG-DIST-014, R2-ENGINE-4150: this signature bounds a Chebyshev square.
 	// The helper masks coordinates to bytes. Wide maps can therefore alias
 	// distinct authored cells even when this node's center is byte-sized. Keep
 	// their raw point, but withhold a semantic map region instead of inventing
 	// an unmasked square or emulating the runtime's coordinate aliases.
 	row, _ := scriptprofile.OpRow(s.profile.Ops, kind == ui.KindCondition, n.Opcode)
-	if vocabulary.Region == scriptprofile.Noted && row.Shape == scriptprofile.ShapeSquare && n.Type[0] == 4 && n.Type[1] == 5 && n.Type[2] == 6 && n.Type[3] == 1 {
+	if row.Shape == scriptprofile.ShapeSquare && n.Type[0] == 4 && n.Type[1] == 5 && n.Type[2] == 6 && n.Type[3] == 1 {
 		switch {
 		case n.Value[1] > 255 || n.Value[2] > 255 || s.m.Width > 256 || s.m.Height > 256:
 			s.issue(r, "Distance region withheld: byte-masked coordinates; authored point only")

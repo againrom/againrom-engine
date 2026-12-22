@@ -75,7 +75,7 @@ func TestOpRowsCarryTheOldWordKeysAndRegisterSlots(t *testing.T) {
 }
 
 func TestOpRowsHoldConditionShapes(t *testing.T) {
-	wantFirst := map[uint32]Shape{
+	wantShape := map[uint32]Shape{
 		2:  ShapeBox,
 		3:  ShapeSquare,
 		6:  ShapeUnitSquare,
@@ -87,11 +87,8 @@ func TestOpRowsHoldConditionShapes(t *testing.T) {
 		for _, condition := range []bool{true, false} {
 			for _, row := range OpRows(ops, condition) {
 				var want Shape
-				if ops == OpsFirst && condition {
-					want = wantFirst[row.ID]
-				}
-				if ops == OpsSecond && condition && row.ID == 2 {
-					want = ShapeBox
+				if condition {
+					want = wantShape[row.ID]
 				}
 				if row.Shape != want {
 					t.Errorf("ops %d condition %v id %d: shape %d, want %d", ops, condition, row.ID, row.Shape, want)

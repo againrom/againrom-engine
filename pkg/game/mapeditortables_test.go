@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"againrom/pkg/base"
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
@@ -36,28 +35,25 @@ func TestFirstEditorTablesKeepTheirValues(t *testing.T) {
 	}
 }
 
-// The second game's tables hold the plain building kinds and nothing the
-// research does not name.
+// The second game's tables hold the plain building kinds, and the hero words
+// and item limits of the first game's (R2-ENGINE-2155, R2-ENGINE-4468).
 func TestSecondEditorTablesHoldOnlyWhatIsNamed(t *testing.T) {
 	got := filesOf(base.GameROM2).editorTables
 	if !reflect.DeepEqual(got.handoutBuildings, []town.OfferTable{town.InnTable}) {
 		t.Errorf("inn buildings %v", got.handoutBuildings)
 	}
-	if len(got.itemSuits) != 0 || !reflect.DeepEqual(got.heroChoices, modHeroChoices) {
-		t.Errorf("second-game tables hold rows no claim names, or lack the inn hero choices: %+v", got)
+	if !reflect.DeepEqual(got.itemSuits, filesOf(base.GameROM1).editorTables.itemSuits) || !reflect.DeepEqual(got.heroChoices, modHeroChoices) {
+		t.Errorf("second-game tables lack the item limits or the inn hero choices: %+v", got)
 	}
 }
 
 // The Add palette is the row's one list, and the row offers every kind on it.
 func TestPaletteKindsAreAddableInTheirFormat(t *testing.T) {
-	want := map[alm.Format][]ui.RecordKind{
-		alm.FirstFormat: {ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
-			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
-		alm.SecondFormat: {ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
-	}
+	want := []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
+		ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition}
 	for format, row := range editRows {
-		if !reflect.DeepEqual(row.adds, want[format]) {
-			t.Errorf("format %v palette %v, want %v", format, row.adds, want[format])
+		if !reflect.DeepEqual(row.adds, want) {
+			t.Errorf("format %v palette %v, want %v", format, row.adds, want)
 		}
 		for _, k := range row.adds {
 			if !row.offersAdd(k) {

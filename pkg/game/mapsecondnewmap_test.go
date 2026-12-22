@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
@@ -16,8 +17,9 @@ import (
 // author chose: the record set the original editor saves for a map with no
 // placed element, version 0x640, a type-0 record of 660 bytes declaring
 // 644, and the tile and height planes. It saves and loads back as a
-// second-game map with no open note, and a multiplayer one is refused
-// (R2-ASSET-231, R2-ENGINE-2292, DIV-5750).
+// second-game map with no open note and one start point at its centre; the
+// multiplayer choice sets the mode word (R2-ASSET-231, R2-ENGINE-2292,
+// R2-ENGINE-2650, R2-ENGINE-2651, DIV-5750).
 func TestSecondMapNewMapOfAChosenSizeSavesAndLoads(t *testing.T) {
 	x := secondTestInspector(t)
 	d, err := x.Open(NewMapSource("48x40"))
@@ -60,8 +62,14 @@ func TestSecondMapNewMapOfAChosenSizeSavesAndLoads(t *testing.T) {
 	if err != nil || again.Edits.(*mapInspectionEdits).model.Format() != alm.SecondFormat {
 		t.Fatalf("the saved new map does not reopen as a second-game map: %v", err)
 	}
-	_, err = x.Open(NewMapSource("48x40") + ui.NewMapMultiplayer)
-	if err == nil || x.inLanguage(err).Error() != x.word("editor.err.newmapmode") {
-		t.Fatalf("a multiplayer second-game map is not refused with its line: %v", err)
+	if drops := mapload.DropCells(m); !slices.Equal(drops, []mapload.Cell{{X: 24, Y: 20}}) {
+		t.Fatalf("start points %v, want the centre", drops)
+	}
+	d, err = x.Open(NewMapSource("48x40") + ui.NewMapMultiplayer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := d.Edits.(*mapInspectionEdits).MapFacts(); f.Mode != ui.MapModeMultiplayer || len(f.Drops) != 1 {
+		t.Fatalf("a multiplayer map holds mode %d and starts %v", f.Mode, f.Drops)
 	}
 }

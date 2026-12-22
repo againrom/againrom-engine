@@ -94,37 +94,32 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 // map's second (its first when it has one).
 func newUnitOwner(view *alm.Map) uint32 { return uint32(min(2, max(1, len(view.Groups)))) }
 
-// placeNewUnit builds a new unit record with the format's two key words at
-// cell, owned by newUnitOwner, and places it. The template unit is the map's
-// first.
-func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32) (int, error) {
+// placeNewUnit builds a new unit record with the format's two key words and
+// the flag word at cell, owned by newUnitOwner, and places it.
+func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32, flags uint32) (int, error) {
 	view, err := m.Map()
 	if err != nil {
 		return -1, err
 	}
 	x, y := cellWords(cell, newUnitFraction, newUnitFraction)
-	rec, err := m.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: newUnitOwner(view), Keys: keys})
+	rec, err := m.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: newUnitOwner(view), Keys: keys, Flags: flags})
 	if err != nil {
 		return -1, err
 	}
 	return m.PlaceUnit(rec)
 }
 
-// addNewUnit places a new unit of the identity id at cell. A row that places
-// by copy keys it by server id and lookup word and refuses a person
-// (R2-ENGINE-2654), and a type id of 0, below 0 or oversize for the lookup
-// word (R2-ENGINE-2283); a map with no unit takes one. The other row keys it
-// by class and secondary key.
+// addNewUnit places a new unit of the identity id at cell, keyed by class and
+// secondary key or by server id and lookup word. The second pair carries the
+// person flag, which picks the Humans rows (R2-ENGINE-2654), and refuses a
+// type id the lookup word cannot hold (R2-ENGINE-2283).
 func (s *mapInspectionEdits) addNewUnit(m *mapedit.Editor, cell image.Point, id mapload.Identity) (int, error) {
-	r := rowFor(m)
-	if word := r.unitRefusals[id.Kind]; word != "" {
-		return -1, wordErr(word, s.inspector.identityName(id))
-	}
 	placement, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
 	if !ok {
 		return -1, wordErr("editor.err.identitykey")
 	}
 	var keys [2]uint32
+	var flags uint32
 	for i, field := range m.NewUnitKeys() {
 		switch field {
 		case "class":
@@ -135,14 +130,19 @@ func (s *mapInspectionEdits) addNewUnit(m *mapedit.Editor, cell image.Point, id 
 			if placement.ServerID == 0 {
 				return -1, wordErr("editor.err.identitykey")
 			}
-			keys[i] = placement.ServerID
+			keys[i], flags = placement.ServerID, placement.Flags
 		case "field08":
-			typeID, _, _ := data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
+			var typeID int32
+			if id.Kind == mapload.UnitPerson {
+				typeID, _ = data.HumanTypeID(s.inspector.table.Humans.EntryParams(id.Row))
+			} else {
+				typeID, _, _ = data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
+			}
 			if typeID <= 0 || typeID > math.MaxInt16 {
 				return -1, wordErr("editor.map.secondtypeid", s.inspector.identityName(id))
 			}
 			keys[i] = uint32(typeID)
 		}
 	}
-	return placeNewUnit(m, cell, keys)
+	return placeNewUnit(m, cell, keys, flags)
 }

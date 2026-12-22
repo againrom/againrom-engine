@@ -63,9 +63,6 @@ type InspectionMapFacts struct {
 	// ModeNote, StartNote and SidesNote state what a claim leaves Unknown
 	// about the line, as the format's row words it; "": no note.
 	ModeNote, StartNote, SidesNote string
-	// ModeShown is that the mode line states the word and opens no field: the
-	// format keeps no writable mode word.
-	ModeShown bool
 }
 
 // InspectionObjective is one sub-objective of the map: the page that holds
@@ -179,11 +176,7 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 	players.value = noted(players.value, f.SidesNote)
 	lines = append(lines, players)
 	if !f.NoMode {
-		mode := mapLine{label: e.word("editor.panel.mode"), value: noted(e.modeWord(f.Mode), f.ModeNote), link: link(linkMode)}
-		if f.ModeShown {
-			mode.link = linkNone
-		}
-		lines = append(lines, mode)
+		lines = append(lines, mapLine{label: e.word("editor.panel.mode"), value: noted(e.modeWord(f.Mode), f.ModeNote), link: link(linkMode)})
 	}
 	if !f.NoStart {
 		start := e.startLine(f.Drops, ruled[RuleDropCell])

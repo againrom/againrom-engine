@@ -67,28 +67,19 @@ func newMapSpec(source string, f alm.Format) (alm.NewMapSpec, uint32, error) {
 
 // newAuthorMap is the map an author starts from (DIV-3597): the original
 // editor's new map in the mode asked for, single-player by default, with its
-// drop cell at the centre so the party has a start point. A format whose
-// edit row keeps the mode or the start off for a new map has no such word to write:
-// its map takes neither, and a multiplayer map is refused. The defaults are
-// the map's first bytes, not edits in its history.
+// drop cell at the centre so the party has a start point. The second game
+// reads the same word and node (R2-ENGINE-2651, R2-ENGINE-2650). The defaults
+// are the map's first bytes, not edits in its history.
 func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 	model, err := mapedit.NewMap(spec)
 	if err != nil {
 		return nil, err
 	}
-	row := rowFor(model)
-	if row.newMapOff[panelMode] && mode != ui.MapModeSingle {
-		return nil, wordErr("editor.err.newmapmode")
+	if err := model.SetWord70(mode); err != nil {
+		return nil, err
 	}
-	if !row.newMapOff[panelMode] {
-		if err := model.SetWord70(mode); err != nil {
-			return nil, err
-		}
-	}
-	if !row.newMapOff[panelStart] {
-		if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
-			return nil, err
-		}
+	if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
+		return nil, err
 	}
 	return mapedit.New(model.Bytes())
 }

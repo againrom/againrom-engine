@@ -221,14 +221,6 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							args = append(args, n.Value)
 						case slices.Contains([]string{"off", "on", "note", "head", "scaling", "named", "missing", "stockUnavailable", "stockOther"}, key.Name):
 							args = append(args, n.Value)
-						case key.Name == "unitRefusals":
-							if list, ok := n.Value.(*ast.CompositeLit); ok {
-								for _, e := range list.Elts {
-									if kv, ok := e.(*ast.KeyValueExpr); ok {
-										args = append(args, kv.Value)
-									}
-								}
-							}
 						case key.Name == "itemSuits":
 							if list, ok := n.Value.(*ast.CompositeLit); ok {
 								for _, suit := range list.Elts {

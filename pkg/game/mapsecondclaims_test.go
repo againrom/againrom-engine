@@ -1,8 +1,10 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,9 +31,22 @@ func TestSecondMapPanelShowsModeStartAndSides(t *testing.T) {
 		}
 		return d.Edits.(*mapInspectionEdits)
 	}
-	f := relations(18, 2).MapFacts()
-	if f.NoMode || f.NoStart || f.NoSides || f.Mode != 4 || !f.ModeShown {
-		t.Errorf("mode and start lines %+v, want both shown with mode 4 and no field to open", f)
+	host := relations(18, 2)
+	f := host.MapFacts()
+	if f.NoMode || f.NoStart || f.NoSides || f.Mode != 4 {
+		t.Errorf("mode and start lines %+v, want both shown with mode 4", f)
+	}
+	// The mode is a choice, and writing it changes dword 0x84 alone.
+	before := host.model.Bytes()
+	if !slices.ContainsFunc(host.metadataFields(), func(f ui.InspectionField) bool { return f.Key == ui.ModeFieldKey && len(f.Choices) == 2 }) {
+		t.Error("the mode is not a field of the map")
+	}
+	if _, err := host.setMapMetadata(ui.ModeFieldKey, "1"); err != nil {
+		t.Fatal(err)
+	}
+	binary.LittleEndian.PutUint32(before[secondPayloads(before)(0)+0x84:], 1)
+	if after := host.model.Bytes(); !bytes.Equal(before, after) || host.MapFacts().Mode != 1 {
+		t.Error("the mode choice wrote other bytes than dword 0x84")
 	}
 	if !strings.Contains(f.ModeNote, "Above 1") || !strings.Contains(f.StartNote, "action 65538") || !strings.Contains(f.SidesNote, "0x10") {
 		t.Errorf("notes %q, %q, %q", f.ModeNote, f.StartNote, f.SidesNote)
@@ -51,7 +66,7 @@ func TestSecondMapPanelShowsModeStartAndSides(t *testing.T) {
 func TestFirstMapPanelHasNoSecondGameNotes(t *testing.T) {
 	e, _ := openGoalMap(t, armlessMap(t))
 	f := e.Document().Edits.(*mapInspectionEdits).MapFacts()
-	if f.ModeNote != "" || f.StartNote != "" || f.SidesNote != "" || f.ModeShown {
+	if f.ModeNote != "" || f.StartNote != "" || f.SidesNote != "" {
 		t.Errorf("first-game panel facts %+v", f)
 	}
 	g := func(rel ...uint16) alm.Group {
@@ -180,20 +195,6 @@ func TestSecondMapWinArmOnAStructure(t *testing.T) {
 	host = d.Edits.(*mapInspectionEdits)
 	if _, err := host.SetGoalTarget(goalIndex(t, host.Goals(), "Win", "structure"), ui.KindStructure, 0); err != nil {
 		t.Fatalf("a Building-arm kind with a nonzero word 0x0c is refused: %v", err)
-	}
-}
-
-// The new-person refusal states what the builders read (R2-ENGINE-2654).
-func TestSecondNewPersonRefusalStatesWhatTheBuildersRead(t *testing.T) {
-	host := secondArcHost(t)
-	_, err := host.addNewUnit(host.model, image.Pt(12, 12), mapload.Identity{Kind: mapload.UnitPerson, Row: 1})
-	if err == nil {
-		t.Fatal("a new person is placed")
-	}
-	for _, part := range []string{"copying one the map holds", "is not read by the builders", "95 of 1066"} {
-		if !strings.Contains(err.Error(), part) {
-			t.Errorf("refusal %q lacks %q", err, part)
-		}
 	}
 }
 

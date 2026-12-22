@@ -30,15 +30,15 @@ func metaField(t *testing.T, host *mapInspectionEdits, key string) string {
 	return ""
 }
 
-// A second-game map's prompt holds the name and description alone; a full
-// width text is refused, not cut.
+// A second-game map's prompt holds the rows of a first-game map, its mode at
+// its own offset (R2-ENGINE-2651); a full width text is refused, not cut.
 func TestSecondMapMetadataEditsNameAndDescription(t *testing.T) {
 	host := secondArcHost(t)
 	var keys []string
 	for _, f := range host.WorkspaceFields("metadata") {
 		keys = append(keys, f.Key)
 	}
-	if strings.Join(keys, " ") != "name description" {
+	if strings.Join(keys, " ") != "name description angle 0c 10 14 18 70 74" {
 		t.Fatalf("second-game metadata rows %v", keys)
 	}
 	if n, _ := host.InputRule("metadata", ui.KindUnit, "name"); n != 63 {
@@ -54,9 +54,6 @@ func TestSecondMapMetadataEditsNameAndDescription(t *testing.T) {
 	}
 	if _, err := host.SetWorkspaceField("metadata", "description", desc); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := host.SetWorkspaceField("metadata", "0c", "5"); err == nil {
-		t.Error("a raw word row was written on a second-game map")
 	}
 	saved := savedBytes(t, host)
 	re, err := mapedit.New(saved)

@@ -119,9 +119,18 @@ func TestSecondNewUnitOfADefinitionTheMapLacks(t *testing.T) {
 	if got := view.Units[count]; got.ClassID != 9 || got.ClassSubID != 0 {
 		t.Errorf("new creature class %d, sub %d; want the definition's type id 9 and sub 0", got.ClassID, got.ClassSubID)
 	}
-	// A person of a definition the map lacks is refused, and so is a type id
-	// of 0 or below; nothing is written.
-	for _, name := range []string{"2B_Knight3", "Typeless", "Minus"} {
+	// A person carries the person bit and its Humans row's keys
+	// (R2-ENGINE-2654); a type id of 0 or below is refused and writes nothing.
+	if _, err := host.AddUnitIdentity(image.Pt(22, 20), secondIdentityOf(t, x, host, "2B_Knight3")); err != nil {
+		t.Fatal(err)
+	}
+	count++
+	for key, w := range map[string]int64{"definition": 2115, "field08": 1, "person": 1, "flags": 0x10, "hp": -1} {
+		if got, err := host.model.FieldValue(mapedit.KindUnit, count, key); err != nil || got != w {
+			t.Errorf("new person %s = %d, %v; want %d", key, got, err, w)
+		}
+	}
+	for _, name := range []string{"Typeless", "Minus"} {
 		_, err := host.AddUnitIdentity(image.Pt(20, 22), secondIdentityOf(t, x, host, name))
 		if err == nil || host.model.Count(mapedit.KindUnit) != count+1 {
 			t.Fatalf("%s was placed: %v", name, err)
@@ -140,13 +149,13 @@ func TestSecondNewUnitOfADefinitionTheMapLacks(t *testing.T) {
 	var held, added []ui.InspectionRecord
 	for _, r := range d.Records {
 		switch {
-		case r.Kind == ui.KindUnit && r.Index < count:
+		case r.Kind == ui.KindUnit && r.Index < count-1:
 			held = append(held, r)
 		case r.Kind == ui.KindUnit:
 			added = append(added, r)
 		}
 	}
-	if len(added) != 1 || added[0].Warning != held[0].Warning {
+	if len(added) != 2 || added[0].Warning != held[0].Warning || added[1].Warning != held[0].Warning {
 		t.Fatalf("the saved map's new units read back as %+v, the held ones as %+v", added, held)
 	}
 }

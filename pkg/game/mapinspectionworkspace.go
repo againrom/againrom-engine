@@ -617,9 +617,6 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 	}
 	name, desc := s.metaTexts()
 	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), mapDescription(m, s.row()))}
-	if !alm.HasMetaWords(s.model.Format()) {
-		return out
-	}
 	for _, row := range []struct {
 		key   string
 		value uint32
@@ -896,9 +893,6 @@ func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDo
 		case "description":
 			err = m.SetDescription(value)
 		default:
-			if !alm.HasMetaWords(m.Format()) {
-				return false, fmt.Errorf("unknown map metadata %q", key)
-			}
 			v, parseErr := strconv.ParseUint(strings.TrimSpace(value), 0, 32)
 			if parseErr != nil {
 				return false, wordCause(parseErr, "editor.err.rawmeta")

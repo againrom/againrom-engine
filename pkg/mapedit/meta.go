@@ -34,11 +34,11 @@ func (e *Editor) SetWord10(v uint32) error { return e.setWord(alm.MetaWord10, v)
 // SetWord14 sets the type-0 stored scalar at +0x14 to v.
 func (e *Editor) SetWord14(v uint32) error { return e.setWord(alm.MetaWord14, v) }
 
-// SetWord70 sets the type-0 stored scalar at +0x70 to v.
-func (e *Editor) SetWord70(v uint32) error { return e.setWord(alm.MetaWord70, v) }
+// SetWord70 sets the type-0 mode word to v, at the format's offset.
+func (e *Editor) SetWord70(v uint32) error { return e.setWord(alm.MetaModeAt(e.format), v) }
 
-// SetWord74 sets the type-0 stored scalar at +0x74 to v.
-func (e *Editor) SetWord74(v uint32) error { return e.setWord(alm.MetaWord74, v) }
+// SetWord74 sets the type-0 stored scalar after the mode word to v.
+func (e *Editor) SetWord74(v uint32) error { return e.setWord(alm.MetaModeAt(e.format)+4, v) }
 
 // SetBitmask sets the type-0 low-bit word at +0x18 to v, on the same terms: the
 // whole word, no bit of it interpreted. A caller that derives the word from

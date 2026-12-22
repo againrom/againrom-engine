@@ -43,17 +43,17 @@ func TestSecondGameUndecodedActionNoticeStatesTheOutcome(t *testing.T) {
 	}
 }
 
-// A panel line carries its note; a mode with no writable word opens no field.
+// A panel line carries its note and keeps its link.
 func TestMapPanelLinesCarryTheirNotes(t *testing.T) {
 	e := newMapEditorFixture(t)
-	lines := e.panelLines(InspectionMapFacts{Mode: 4, Players: 2, Sides: 1, ModeShown: true,
+	lines := e.panelLines(InspectionMapFacts{Mode: 4, Players: 2, Sides: 1,
 		ModeNote: "mode note", StartNote: "start note", SidesNote: "sides note"}, nil)
 	seen := map[string]mapLine{}
 	for _, l := range lines {
 		seen[l.label] = l
 	}
 	mode := seen[e.word("editor.panel.mode")]
-	if !strings.HasSuffix(mode.value, "\nmode note") || mode.link != linkNone {
+	if !strings.HasSuffix(mode.value, "\nmode note") || mode.link != linkMode {
 		t.Errorf("mode line %+v", mode)
 	}
 	if l := seen[e.word("editor.panel.start")]; !strings.HasSuffix(l.value, "\nstart note") || l.link != linkStart {

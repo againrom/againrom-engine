@@ -50,13 +50,14 @@ var secondNewUnit = &newUnitRow{
 func (e *Editor) NewUnitKeys() [2]string { return e.rowOf(KindUnit).identityKeys }
 
 // UnitGiven is what a caller gives a new unit record: the cell words, the
-// owner's roster slot, the values of the format's two keys and the template
-// unit a format that takes words from one reads.
+// owner's roster slot, the values of the format's two keys, the flag word and
+// the template unit a format that takes words from one reads.
 type UnitGiven struct {
 	Template int
 	X, Y     uint32
 	Owner    uint32
 	Keys     [2]uint32
+	Flags    uint32
 }
 
 func putWord(rec []byte, w recWord, v uint32) {
@@ -92,8 +93,12 @@ func (e *Editor) NewUnit(g UnitGiven) ([]byte, error) {
 	rec := make([]byte, row.size)
 	fields := w.sec.fields(e, rec)
 	keys := w.sec.identityKeys
-	given := map[string]uint32{"owner": g.Owner, keys[0]: g.Keys[0], keys[1]: g.Keys[1]}
-	for _, key := range []string{"owner", keys[0], keys[1]} {
+	given := map[string]uint32{"owner": g.Owner, "flags": g.Flags, keys[0]: g.Keys[0], keys[1]: g.Keys[1]}
+	written := []string{"owner", keys[0], keys[1]}
+	if g.Flags != 0 {
+		written = append(written, "flags")
+	}
+	for _, key := range written {
 		f, ok := fieldByKey(fields, key)
 		if !ok {
 			return nil, fmt.Errorf("mapedit: the unit row has no field %q", key)
