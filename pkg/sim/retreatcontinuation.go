@@ -22,18 +22,24 @@ func (w *World) retreatExecutorActive(i int) bool {
 	return w.executorActive(i, w.entities[i].Owner != 0)
 }
 
-// executorActive is the executor's entry gate for an actor at zero progress
-// (AI-350, AI-364): the local player's actor runs; an actor of a registry
-// Group runs while that Group's rebuilt activity count is nonzero or the
-// override is set, as the Group pass is admitted; any other actor runs as
-// ungrouped says.
+// groupSleeps excludes the first game's owner-zero actors (DIV-351).
+func (w *World) groupSleeps(i int) bool {
+	return (w.game.activityMask || w.computerControlledUnit(w.entities[i])) && !w.executorActive(i, true)
+}
+
+// executorActive is the executor's entry gate at zero progress: a human
+// player's actor and the override pass; then the second game's mask, the
+// registry Group's count, or ungrouped answers.
 func (w *World) executorActive(i int, ungrouped bool) bool {
 	e := w.entities[i]
-	if w.HumanOwner(e.Owner) {
+	if w.HumanOwner(e.Owner) || w.safeMode {
 		return true
 	}
+	if a := w.rom2ActivityMask(); a != nil {
+		return a.actorActive(&e)
+	}
 	if g := w.savedGroupFor(e.ID); g != nil {
-		return g.AI[0x45] != 0 || w.safeMode
+		return g.AI[0x45] != 0
 	}
 	return ungrouped
 }

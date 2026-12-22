@@ -509,6 +509,15 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.initializeActionClocks()
 	w.prepareFlightRuns()
+	// The mask is recounted at the head of the group pass's tick, before any
+	// pass reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543). A World's first
+	// Step keeps a count and stores no group byte: the byte is hashed.
+	if w.tick%scriptCycle == scriptPassPhase {
+		w.recountROM2Activity()
+	}
+	if w.activityCache == nil {
+		w.activityCache = w.rom2ActivityMask()
+	}
 	pickedUp := w.stepSackPickups(obs)
 	w.takePendingOrders(pickedUp)
 	// The death award consumes attribution only after the tick's spell envelopes
@@ -522,11 +531,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		if w.entities[i].Undying {
 			standing[w.entities[i].ID] = true
 		}
-	}
-	// The activity mask is recounted at the head of the group pass's tick,
-	// before any pass reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543).
-	if w.game.activityMask && w.tick%scriptCycle == scriptPassPhase {
-		w.recountROM2Activity()
 	}
 	buildingCasts := tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)
 	// A world with no layer at the start of a tick has nothing to recompute for
@@ -608,7 +612,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// walk: at index i the entities before i hold their post-move cells and those
 	// after it their pre-move cells. Walked backwards, a convoy stops advancing
 	// as a body.
-	activity := w.rom2ActivityMask()
 	var cellHeld []bool
 	for i := range w.entities {
 		if i > 0 {
@@ -621,9 +624,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				cellHeld = make([]bool, len(w.entities))
 			}
 			cellHeld[i] = true
-			continue
-		}
-		if !activity.actorActive(e) {
 			continue
 		}
 		heldFirstCall := false
@@ -651,7 +651,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		// Stone Curse freezes the body in the exact movement state it held:
 		// transit, destination, route and attack approach all resume only after
-		// the canonical attached effect expires.
+		// the canonical attached effect expires. A unit of a sleeping Group
+		// waits here too; its begun turn ends in the head pass.
 		if adm.waits(executeMove) {
 			continue
 		}
@@ -708,15 +709,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				}
 			}
 			w.syncFootprint(i)
-			continue
-		}
-		// A computer player's actor at zero progress whose Group lies outside
-		// every activity cover runs no order: a pursuit or walk stands where
-		// its last step ended until the Group is covered again (AI-350,
-		// AI-364). The owner-zero and participant populations keep their own
-		// behaviour (DIV-351); the second game's actors take its activity
-		// mask above.
-		if !w.game.activityMask && w.computerControlledUnit(*e) && w.executorProgress(i) == 0 && !w.executorActive(i, true) {
 			continue
 		}
 		// AN ATTACKER IS AIMED BEFORE IT IS ADVANCED. An attack order carries a
@@ -983,9 +975,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		e := &w.entities[i]
 		w.settleIdleOrderProgress(i)
-		if !activity.actorActive(e) {
-			continue
-		}
 		if !e.Alive() {
 			// A health word a script left at or below zero falls here.
 			w.fallScriptHealth(i)

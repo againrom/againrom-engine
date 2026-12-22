@@ -2,6 +2,8 @@ package sim
 
 import (
 	"bytes"
+	"encoding/binary"
+	"fmt"
 	"testing"
 )
 
@@ -79,21 +81,73 @@ func TestSecondGameInactiveUnitStillExecutesExplicitMove(t *testing.T) {
 	}
 }
 
-func TestSecondGameActivityClearStopsAnExistingOrdinaryAttack(t *testing.T) {
-	w := secondGameActivityWorld(t, 1, 1)
-	w.entities[indexOfEntity(w.entities, 2)].Facing = 64
-	scriptTicks(w, 8, nil)
-	victim, _ := w.Entity(3)
-	if victim.HP == 20 {
-		t.Fatal("forced actor did not begin attack")
-	}
-	w.runInstant(ScriptInstant{Op: 39, Group: 9, HasGroup: true})
-	w.recountROM2Activity()
-	before := victim.HP
-	scriptTicks(w, 8, nil)
-	victim, _ = w.Entity(3)
-	if victim.HP != before {
-		t.Fatalf("inactive existing ordinary attack continued: %d -> %d", before, victim.HP)
+// AI-350, AI-364, R2-ENGINE-2998. No claim states the turn (DIV-4908).
+func TestSleepingGroupEndsWhatItBeganInBothGames(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		for _, tc := range []struct {
+			name    string
+			victimX int32
+			begun   func(e *Entity) bool
+		}{
+			{"step", 104, func(e *Entity) bool { return e.Transit > 0 }},
+			{"blow", 97, func(e *Entity) bool { return e.AttackPhase == AttackCharging && e.AttackCountdown > 1 }},
+			{"turn", 95, func(e *Entity) bool { return e.Turning() }},
+		} {
+			t.Run(fmt.Sprintf("%s/second=%v", tc.name, second), func(t *testing.T) {
+				w := secondGameActivityWorld(t, 1, 1)
+				e, victim := &w.entities[1], &w.entities[2]
+				e.Speed, e.ScanRange, e.AttackCharge, e.AttackRelax, e.RotationSpeed, e.Facing = 20, 12, 8, 4, 8, 64
+				victim.X, victim.HP, victim.MaxHP, victim.DamageBase = tc.victimX, 900, 900, 0
+				if !second {
+					w.script, w.rom2, w.game, w.savedGroups = nil, nil, gameProfile{}, nil
+					w.constructSessionClock()
+					w.constructGroups(false)
+				}
+				force := func(on bool) {
+					if !second {
+						var word uint32
+						if on {
+							word = 1
+						}
+						binary.LittleEndian.PutUint32(regGroup(t, w, 2, 9).AI[0x48:], word)
+						w.refreshSavedGroupActivity()
+						return
+					}
+					for i := range w.rom2.Groups {
+						w.rom2.Groups[i].Forced = on
+					}
+					w.recountROM2Activity()
+				}
+				run := func(n int) {
+					for range n {
+						Step(w, nil)
+					}
+				}
+				force(true)
+				for n := 0; n < 400 && !tc.begun(e); n++ {
+					Step(w, nil)
+				}
+				if !tc.begun(e) {
+					t.Fatalf("fixture: no %s began: %+v", tc.name, *e)
+				}
+				x, hp := e.X, victim.HP
+				force(false)
+				run(200)
+				if e.Transit != 0 || e.Turning() || !e.atLoadTurn() || max(e.X-x, x-e.X) > 1 || tc.name == "blow" == (victim.HP == hp) {
+					t.Fatalf("asleep, the unit did not end its %s: %+v, victim %d of %d", tc.name, *e, victim.HP, hp)
+				}
+				at, stood := *e, victim.HP
+				run(200)
+				if at != *e || victim.HP != stood {
+					t.Fatalf("asleep, the unit went on: %+v to %+v, victim %d to %d", at, *e, stood, victim.HP)
+				}
+				force(true)
+				run(400)
+				if victim.HP == stood {
+					t.Fatalf("awake, the unit did not go on: %+v", *e)
+				}
+			})
+		}
 	}
 }
 
@@ -138,8 +192,9 @@ func TestSecondGameActivityRecountsOnceEverySixteenTicks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first use builds the mask away from every human unit; the next
+	// The first Step counts the mask away from every human unit; the next
 	// recount stands on the group pass's own tick (R2-ENGINE-4543).
+	Step(w, nil)
 	if w.rom2ActivityMask().groupActive(2, 9) {
 		t.Fatal("the far group is active")
 	}
@@ -155,6 +210,34 @@ func TestSecondGameActivityRecountsOnceEverySixteenTicks(t *testing.T) {
 	Step(w, nil)
 	if !w.rom2ActivityMask().groupActive(2, 9) {
 		t.Fatal("group stayed inactive after the recount tick")
+	}
+}
+
+// R2-ENGINE-4543: a spell's recount stores the byte, a wound alone does not.
+func TestSecondGameSpellRecountStoresTheGroupByte(t *testing.T) {
+	heal := secondRow(SpellRule{ID: 24, School: 5, ManaCost: 15, MaxRange: 8, DamageMin: 10, DamageMax: 20, TargetsUnit: true, Restorative: true})
+	caster := effectMage(1, 2, 2, 1<<24)
+	caster.Owner, caster.Mana, caster.MaxMana = SelfSlot, 200, 200
+	friend := spEnt(2, 4, 2)
+	friend.Owner, friend.HP, friend.MaxHP = SelfSlot, 50, 100
+	enemy := engFighter(3, 2, 96, 96)
+	enemy.Group = 9
+	w := secondWorld(t, 7, Bounds{Width: 128, Height: 128}, []SpellRule{heal}, caster, friend, enemy)
+	scriptTicks(w, scriptCycle+1, nil)
+	gate := func() uint8 { return regGroup(t, w, 2, 9).AI[0x45] }
+	if got := gate(); got != 0 {
+		t.Fatalf("the far group's byte = %d, want 0", got)
+	}
+	w.entities[indexOfEntity(w.entities, 3)].HP--
+	Step(w, nil)
+	if got := gate(); got != 0 {
+		t.Fatalf("a wound between recounts stored byte %d", got)
+	}
+	if !w.castSpell(indexOfEntity(w.entities, 1), 2, 24, nil) {
+		t.Fatal("the Heal was refused")
+	}
+	if !w.rom2ActivityMask().groupActive(2, 9) || gate() != 1 {
+		t.Fatalf("after the spell's recount the group's byte = %d, want 1", gate())
 	}
 }
 

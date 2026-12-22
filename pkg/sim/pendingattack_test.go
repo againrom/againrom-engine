@@ -299,6 +299,10 @@ func castDrawnAtAnotherVictimWaits(t *testing.T) {
 			}
 			return
 		}
+		// Awake for the executor alone.
+		for i := range w.savedGroups.Groups {
+			w.savedGroups.Groups[i].AI[0x45] = 1
+		}
 		Step(w, nil)
 	}
 	t.Fatal("the cast drawn during the strike never began")

@@ -47,6 +47,7 @@ type admission struct {
 	hold     bool
 	motion   bool
 	transit  bool
+	asleep   bool
 }
 
 func (w *World) admission(i int) admission {
@@ -73,7 +74,15 @@ func (w *World) admission(i int) admission {
 		}
 	}
 	a.progress = w.admittedProgress(i, a)
+	struck := e.AttackPhase != AttackReady && !e.atLoadTurn()
+	a.asleep = !a.hold && !a.transit && !a.motion && !struck && w.groupSleeps(i) && !w.castBegun(&e)
 	return a
+}
+
+// castBegun reports a cast between its wind-up and the next load turn.
+func (w *World) castBegun(e *Entity) bool {
+	s := w.orderState(e)
+	return s.ownsBody() && !(s.booked() && w.bookCasts[s.bookAt].Phase == bookBoundaryTwo)
 }
 
 // admittedProgress is the order's progress byte a pending order waits on:
@@ -122,10 +131,11 @@ func (w *World) runPrimaryCell(i int) bool {
 // waits reports whether an arm other than k's own holds executor k on this
 // call. The clear cell holds every executor; the keep cell holds only a
 // pending order. The imported step is the move executor's own arm; a pending
-// order already admitted to its row waits for any step.
+// order already admitted to its row waits for any step. A sleeping Group's
+// unit ends its step, strike or cast, then waits (AI-364, R2-ENGINE-2998).
 func (a admission) waits(k executor) bool {
 	switch {
-	case a.cell == armClear:
+	case a.cell == armClear || a.asleep:
 		return true
 	case a.cell == armKeep && k == executePending:
 		return true

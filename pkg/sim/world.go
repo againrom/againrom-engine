@@ -2040,10 +2040,9 @@ type World struct {
 	script *Script
 	rom2   *rom2ScriptState
 	game   gameProfile
-	// activityCache is the second game's activity mask between recounts. It is
-	// derived state: not saved, not part of the byte form or digest, nil on a
-	// decoded World until its first read. A recount replaces the pointer, so a
-	// World copy sharing it cannot mutate the cache the other holds.
+	// activityCache is the second game's activity mask between recounts:
+	// derived state, outside the byte form and digest, nil on a decoded World
+	// until its first read. World copies may share it.
 	activityCache *rom2Activity
 	registers     [scriptRegisters]int32
 	latches       [scriptLatches]byte

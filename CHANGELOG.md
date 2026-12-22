@@ -147,6 +147,8 @@ modder or developer can notice gets no entry.
 - [BASE] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.
 - [BASE] An item held on the pointer while you select a hired unit goes back to its owner's pack, as in the original first game; the second game follows the same rule until its own is read. Before, letting it go on the hired unit's figure put it on the hero shown before.
 - [BASE] The key that picks up what lies underfoot does nothing while the leading selected unit has no pack of its own: a hired, summoned, charmed or foreign one; before, the hero shown before him picked it up.
+- [ROM2] A unit of an enemy group your party has left behind finishes the step or blow it has begun and only then stands, as in the original; before, it froze between two cells or in mid-swing until you came back.
+- [ROM1] A computer unit far from your party no longer begins a new blow, a waiting spell or a look around, as in the original: a fight between computer players out there starts when you come near.
 
 ### For map makers and modders
 

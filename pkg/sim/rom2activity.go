@@ -3,28 +3,32 @@ package sim
 type rom2GroupKey struct{ owner, group uint32 }
 type rom2Activity struct{ active map[rom2GroupKey]bool }
 
-// rom2ActivityMask reads the cached second-game activity mask, recounting on
-// first use (new World, decoded SAV, clone). It returns nil in the first game.
+// rom2ActivityMask is the kept mask, nil in the first game. Before a World's
+// first Step it is counted and not kept, so that a reader changes nothing.
 func (w *World) rom2ActivityMask() *rom2Activity {
 	if !w.game.activityMask {
 		return nil
 	}
 	if w.activityCache == nil {
-		w.recountROM2Activity()
+		return w.countROM2Activity()
 	}
 	return w.activityCache
 }
 
-// recountROM2Activity computes the mask and replaces the World's cache pointer;
-// it never mutates a mask an earlier copy may still hold.
-func (w *World) recountROM2Activity() *rom2Activity {
+// recountROM2Activity renews the mask and the group bytes SAVE writes.
+func (w *World) recountROM2Activity() {
 	if !w.game.activityMask {
-		return nil
+		return
 	}
+	w.activityCache = w.countROM2Activity()
+	w.refreshROM2SavedGroupActivity(w.activityCache)
+}
+
+// countROM2Activity builds a new mask; a World copy may hold the old one.
+func (w *World) countROM2Activity() *rom2Activity {
 	var covered [32][32]bool
-	// Every actor of a human player covers, living or dead, on the map or
-	// not: the recount and the producer test no life, state or place, and the
-	// main character is passed wherever it is (R2-ENGINE-2997, R2-ENGINE-4425).
+	// Every actor of a human player covers, living or dead, on the map or not
+	// (R2-ENGINE-2997, R2-ENGINE-4425).
 	for _, e := range w.entities {
 		if !w.humanOwned(e) {
 			continue
@@ -54,7 +58,6 @@ func (w *World) recountROM2Activity() *rom2Activity {
 			a.active[rom2GroupKey{e.Owner, effectiveGroup(&e)}] = true
 		}
 	}
-	w.activityCache = a
 	return a
 }
 
