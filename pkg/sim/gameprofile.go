@@ -89,9 +89,6 @@ type gameProfile struct {
 	// scriptSeed is the non-zero register written at session start
 	// (R2-SESSION-265); zero value writes none.
 	scriptSeed scriptRegisterSeed
-	// structureOwners: the byte form keeps structure owners; only the second
-	// game's check 20 reads them.
-	structureOwners bool
 	// scriptCount: unit and member presence checks 1, 5, 8 and 18
 	// (scriptCountRules, R2-ENGINE-1696).
 	scriptCount scriptCountRule
@@ -301,11 +298,8 @@ type gameProfile struct {
 	// bookListsScrolls: the book shows a carried scroll at its spell's cell
 	// (R2-ENGINE-766, R2-SESSION-229, DIV-4732).
 	bookListsScrolls bool
-	// blow: the blow's draws and gates (resolveBlow).
+	// blow: the blow's gates (resolveBlow).
 	blow blowRule
-	// seededRange: the range wrapper a seeded stream's bounded draw uses
-	// (rangeDrawRules, R2-ENGINE-1150).
-	seededRange rangeDrawRule
 	// skillAward: the skill award's steps (R2-ENGINE-480, R2-ENGINE-486).
 	skillAward skillAwardProfile
 	orders     orderProfile
@@ -439,7 +433,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
-				structureOwners:            false,
 				scriptCount:                scriptCountListedBones,
 				outcomeReport:              outcomeAtOne,
 				groupActivity:              groupActivityByCover,
@@ -516,7 +509,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellMoveSkipsOrigin:        true,
 				bookListsScrolls:           false,
 				blow:                       firstGameBlow,
-				seededRange:                rangeDrawHighHalf,
 				skillAward:                 firstGameSkillAward,
 				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true, queuedVictim: queuedVictimCopied},
 				diary:                      diaryWindowed,
@@ -560,7 +552,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
-				structureOwners:            true,
 				scriptCount:                scriptCountListed,
 				outcomeReport:              outcomeAtNonzero,
 				groupActivity:              groupActivityByMask,
@@ -637,7 +628,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellMoveSkipsOrigin:        false,
 				bookListsScrolls:           true,
 				blow:                       secondGameBlow,
-				seededRange:                rangeDrawOriginal,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
 					queuedVictim:     queuedVictimCopied,

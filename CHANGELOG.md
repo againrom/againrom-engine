@@ -106,7 +106,6 @@ modder or developer can notice gets no entry.
 - [BASE] In the shop, one click on a thing in your pack no longer puts it on the counter. A double click puts it on the hero, or uses it, straight from the pack; if he cannot, it stays in the pack. To sell, drag it to the counter, with Shift for the whole stack.
 - [BASE] In the shop, a double click on a thing on the counter returns one to where it came from, the merchant's shelf or your pack; one click there no longer does anything.
 - [ROM2] A walking unit now uncovers the map at every step; before, the dark ahead of it opened only at intervals or when it stopped.
-- [ROM2] With the Russian game, on a multiplayer map, an area spell of a computer creature that catches your unit no longer makes the two sides enemies by itself; a Fire Ball still does.
 - [ROM2] On a multiplayer map an inn now also offers the quest on a group whose first creature is too strong, too weak or too far, when another of the group fits, as in the original.
 - [ROM2] In the English game a mage with a staff now strikes a building with the spell of the staff, as in the Russian game; before, he did a plain blow that hardly hurt it.
 - [ROM2] A two-player game now follows the map list of the server file: when a map's time is up, both players go on to the next map by themselves.
@@ -202,6 +201,16 @@ modder or developer can notice gets no entry.
 - [ROM2] A hurt unit now also keeps away from a fallen enemy until the body is gone, as in the original; before, only standing enemies counted.
 - [ROM1] A map script's Guard order now takes every member off its patrol or walk and makes the cell it stands on its post, as in the original.
 - [ROM2] The search distance for guards and flight stored in a loaded save is now used; before, it was always five cells.
+- [ROM2] With the Russian game, on a multiplayer map, an area spell of a computer creature that catches your unit no longer makes the two sides enemies by itself, a Fire Ball included.
+- [ROM1] A swing already under way when its victim falls now still lands on the body, as in the original; before, it was cut short.
+- [ROM1] An invisible unit stays invisible while it walks up to a building and while it strikes a unit or building that belongs to nobody; its first swing at an owned one shows it, as in the original.
+- [ROM1] A shot at a unit or building that belongs to nobody hits after the plain swing time, without the added wait for distance, as in the original.
+- [ROM1] Resistance below zero now makes the magic part of a weapon blow stronger, as it already did for spells and as in the original.
+- [ROM1] The victims of a poison cloud and of other area spells now remember who cast them and turn on the caster; the later damage of poison already in the blood no longer calls them to a fight, as in the original.
+- [ROM1] Experience follows the original more closely: nothing is paid for blows on a fallen unit, for units of another human player or to a killer who is already down himself, and on a multiplayer map one blow or spell raises a skill by at most a fifth of the way to the next level.
+- [ROM2] A harmful spell that takes no health, such as Curse, now makes the target's side your enemy at once and the target remembers where the caster stood, as in the original.
+- [ROM2] An area spell that does damage, such as Blizzard, now makes the struck unit's side your enemy at the first hit, as Fire Ball already did and as in the original.
+- [ROM1] A creature row whose attack kind is 1 now works, as in the second game: its damage passes armour and only protection from water cuts it; before, a map with such a creature did not open.
 
 ## 0.177.0
 

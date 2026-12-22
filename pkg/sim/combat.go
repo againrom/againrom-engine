@@ -170,18 +170,13 @@ func (w *World) chargeTicks(e Entity) int64 {
 	return chargeCeiling(e)
 }
 
-// windUpTicks is the count a physical swing loads: the charge and the flight
-// term, and where the build stores the sum as one byte (blowRule.windUpByte)
-// its low byte, which waits 256 steps at 0.
+// windUpTicks is the count a physical swing loads: the low byte of the charge
+// plus the flight term, which waits 256 steps at 0 (AI-1540, R2-ENGINE-2918).
 func (w *World) windUpTicks(e Entity, flight int64) int64 {
-	n := w.chargeTicks(e) + flight
-	if !w.game.blow.windUpByte {
+	if n := (w.chargeTicks(e) + flight) & 0xff; n != 0 {
 		return n
 	}
-	if n &= 0xff; n == 0 {
-		return chargeZeroTicks
-	}
-	return n
+	return chargeZeroTicks
 }
 
 // chargeCeiling is the longest charge e can load: its own number, 256 for
@@ -676,21 +671,20 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			position, closed, valid = structurePosition(s), InStructureReach(*e, s), true
 			victimOwner = s.Owner
 			flight = rangedExtraDistance(structureStrikeDistance(*e, s))
-			if w.game.blow.ownerlessNoFlight && s.Owner == 0 {
-				flight = 0
-			}
 		}
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here.
-		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || w.windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
+		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
-			if w.game.blow.ownerlessNoFlight && position.Owner == 0 {
-				flight = 0
-			}
 		}
+	}
+	if victimOwner == 0 {
+		// The swing start leaves at an ownerless victim before it adds the
+		// distance term (MAGIC-842, R2-ENGINE-2919).
+		flight = 0
 	}
 	if !valid {
 		e.clearActiveAttack()
@@ -769,9 +763,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		weaponRule, weaponSpellEligible := w.weaponSpell(*e)
 		weaponSpellEligible = weaponSpellEligible && !structure
 		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
-		if swingHidingRules[w.game.blow.swingHiding].swing(*e, structure, victimOwner) {
-			// The swing start ends the attacker's invisibility on the next
-			// update, before the blow and its reach test.
+		if e.Owner != 0 && victimOwner != 0 {
+			// The swing start at an owned unit or structure ends the
+			// attacker's invisibility on the next update, before the blow and
+			// its reach test (AI-998, MAGIC-842, R2-ENGINE-2211,
+			// R2-ENGINE-3769).
 			w.endHidingNextUpdate(e.ID)
 		}
 		w.noteStruck(e.ID, StruckVictim{Target: e.AttackTarget, Kind: e.AttackTargetKind})
@@ -891,19 +887,19 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 //  7. a present second physical pair draws and is reduced by signed Water
 //     protection, then clamped at zero. One secondary triple admitted by step 4 draws its
 //     spread, selects one Fire-through-Astral protection and adds the reduced
-//     component; the second game draws and adds it only on a hit by to-hit
-//     plus the roll or an empty pair (R2-ENGINE-1148);
+//     component only on a hit by to-hit plus the roll or an empty pair
+//     (R2-ENGINE-1148);
 //  8. and what is left, if it is positive, comes off the victim's health,
 //     pays the attacker experience — payExperience's own
 //     five refusals, not this routine's, gate whether that payment is
 //     anything but a no-op — and fires the fighter's own weapon-spell rider
 //     (R3-B3, MAGIC-ITEM-007).
 //
-// THE DRAWS ARE THE GAME'S (blowRule). The first game draws the spread even
-// at zero, and step 7 draws a present second pair and an admitted triple even
-// at zero spread. The second game draws no part whose spread is zero, and a
-// triple only when it is added. The roll is drawn on every blow in both, a
-// miss included; a miss never skips a present second pair's draw.
+// THE DRAWS ARE ONE ORDER IN BOTH GAMES: Bless, Curse, the spread, the roll,
+// the second pair, the triple (HERO-205, R2-ENGINE-1149). No part whose spread
+// is zero draws (MAGIC-284, R2-ENGINE-1152), and a triple draws only when it is
+// added. The roll is drawn on every blow, a miss included; a miss never skips a
+// present second pair's draw.
 //
 // EVERY SUM AND COMPARISON IS IN int64. The seven numbers are carried whole, so
 // to-hit plus a roll, base plus a spread and damage less absorption are each a
@@ -936,8 +932,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		return
 	}
 
-	rule := w.game.blow
-	dmg := w.blowValue(*a, rule)
+	dmg := w.blowValue(*a)
 	roll := int64(w.uniform(hitRollSpan)) + hitRollFloor
 	rollHit := int64(a.ToHit)+roll > int64(t.Defence)
 	physicalHit := a.AlwaysHits || rollHit || roll >= autoHitRoll
@@ -981,10 +976,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		}
 	}
 	if secondPresent {
-		component := int64(a.SecondBase)
-		if zeroSpreadRules[rule.zeroSpread].draws(int64(a.SecondSpread)) {
-			component += int64(w.uniform(int32(a.SecondSpread)))
-		}
+		component := int64(a.SecondBase) + w.spreadDraw(int64(a.SecondSpread))
 		// target+0xc6 is signed Water protection, not the third selector.
 		// Do not pre-clamp it: a negative word amplifies this component.
 		component = (component*(100-int64(t.Protection[1])) + 75) / 100
@@ -993,24 +985,11 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		}
 	}
 	if secondaryPresent && primaryAdmitted && secondaryAdded {
-		component := int64(secondary.Base)
-		if zeroSpreadRules[rule.zeroSpread].draws(int64(secondary.Spread)) {
-			component += int64(w.uniform(int32(secondary.Spread)))
-		}
-		p := int64(t.Protection[secondary.Selector])
-		// HERO-CLAMP-030 reads source-current protection signed and clamps
-		// only the resulting component. Negative protection amplifies it.
-		// Authority belongs to the target's sheet, not the attacker's. Keep
-		// the existing 0..100 consumer policy for native/native-retired sheets
-		// where the game's resolver bounds the word.
-		if t.CurrentProfileBasis != ProfileOriginalCurrent && !rule.signedProtection {
-			if p < 0 {
-				p = 0
-			} else if p > 100 {
-				p = 100
-			}
-		}
-		component = (component*(100-p) + 75) / 100
+		component := int64(secondary.Base) + w.spreadDraw(int64(secondary.Spread))
+		// The protection word is signed and unbounded: a negative one raises
+		// the component, and only the result is clamped (HERO-CLAMP-030,
+		// R2-ENGINE-1830).
+		component = (component*(100-int64(t.Protection[secondary.Selector])) + 75) / 100
 		if component > 0 {
 			dmg += component
 		}
@@ -1021,7 +1000,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		w.weaponRiderApply(ai, ti, false, obs)
 		return
 	}
-	aliveBeforeBlow := w.paidBeforeBlow(*t)
+	aliveBeforeBlow := paidBeforeBlow(*t)
 	before := *t
 	t.loseHealth(dmg)
 	w.reportPhysicalBlow(before, ti)
@@ -1057,17 +1036,9 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	}
 }
 
-// blowRule is a game's draws and gates in resolveBlow (firstGameBlow,
+// blowRule is a game's gates in resolveBlow (firstGameBlow,
 // secondGameBlow).
 type blowRule struct {
-	// draw: the order of the physical pair's draws (blowDraws).
-	draw blowDrawRule
-	// zeroSpread: whether a part whose spread is 0 makes a draw
-	// (zeroSpreadRules, R2-ENGINE-1152).
-	zeroSpread zeroSpreadRule
-	// signedProtection: the magic part reads every sheet's protection word
-	// signed and unbounded (R2-ENGINE-1830).
-	signedProtection bool
 	// riderPastCutoff: a weapon rider row that applies without a living hit
 	// still fires when the blow left the target at -10 or below (MAGIC-475).
 	riderPastCutoff bool
@@ -1075,23 +1046,6 @@ type blowRule struct {
 	// below zero and pays the award of the unguarded division
 	// (R2-ENGINE-2913).
 	negativeMaxBlows bool
-	// landsOnBody: a swing already counting down lands on a body another
-	// fighter took to -10, subtracting its damage with no award
-	// (R2-ENGINE-2911).
-	landsOnBody bool
-	// windUpByte: the swing's count is the low byte of the charge byte plus
-	// the flight term, and a stored 0 waits 256 steps (R2-ENGINE-2918).
-	windUpByte bool
-	// ownerlessNoFlight: a target whose owner is 0 adds no flight term
-	// (R2-ENGINE-2919).
-	ownerlessNoFlight bool
-	// swingHiding: where an attack ends the attacker's invisibility
-	// (swingHidingRules).
-	swingHiding swingHidingRule
-	// poisonTickNoReaction: a continuing Poison tick pays its caster but
-	// runs no blow reaction on the victim (R2-ENGINE-2870).
-	poisonTickNoReaction bool
-	hookNeedsDefinition  bool
 	// flyerRefusal: a Human or Humanoid attacker that is not a mage and
 	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
 	// R2-ENGINE-3747; refusesFlyerBlow).
@@ -1124,118 +1078,53 @@ func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
 	return d.Present && d.AttackType != flyerBlowAttackType
 }
 
-// zeroSpreadRule selects the draw a physical part makes at spread 0.
-type zeroSpreadRule uint8
-
-const (
-	zeroSpreadDraws zeroSpreadRule = iota
-	zeroSpreadSkips
-)
-
-// zeroSpreadRow holds the draw body of a zeroSpreadRule.
-type zeroSpreadRow struct {
-	draws func(spread int64) bool
-}
-
-var zeroSpreadRules = [...]zeroSpreadRow{
-	zeroSpreadDraws: {draws: func(int64) bool { return true }},
-	zeroSpreadSkips: {draws: func(spread int64) bool { return spread != 0 }},
-}
-
 var firstGameBlow = blowRule{riderPastCutoff: true}
 
-var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
-	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true,
-	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true,
-	swingHiding: swingHidingOwnedVictim, flyerRefusal: true, hookNeedsDefinition: true}
+var secondGameBlow = blowRule{riderPastCutoff: true, negativeMaxBlows: true, flyerRefusal: true}
 
-// swingHidingRule selects where an attack ends the attacker's invisibility.
-type swingHidingRule uint8
-
-const (
-	swingHidingUnitVictim swingHidingRule = iota
-	swingHidingOwnedVictim
-)
-
-// swingHidingRow holds a swingHidingRule's bodies: swing reports whether a
-// swing start ends the invisibility, approach runs on each step toward a
-// structure.
-type swingHidingRow struct {
-	swing    func(a Entity, structure bool, victimOwner uint32) bool
-	approach func(w *World, id EntityID)
-}
-
-// swingHidingRules: the first game's swing ends it at every unit victim and
-// the approach to a structure ends it; the second game's strike check ends it
-// only when the attacker and the victim, unit or structure, have an owner,
-// and the approach keeps it (R2-ENGINE-2211, R2-ENGINE-3769; Medium that an
-// order on a Building reaches the swing).
-var swingHidingRules = [...]swingHidingRow{
-	swingHidingUnitVictim: {
-		swing:    func(_ Entity, structure bool, _ uint32) bool { return !structure },
-		approach: func(w *World, id EntityID) { w.removeAttachedSpell(id, w.hidingSpell()) },
-	},
-	swingHidingOwnedVictim: {
-		swing:    func(a Entity, _ bool, victimOwner uint32) bool { return a.Owner != 0 && victimOwner != 0 },
-		approach: func(*World, EntityID) {},
-	},
-}
-
-// blowValue is the physical pair's value and makes its draws, in the order
-// the rule holds. Bless that takes effect gives base plus spread, Curse the
-// base.
-func (w *World) blowValue(a Entity, rule blowRule) int64 {
-	return blowDraws[rule.draw](w, a, rule)
-}
-
-// blowDrawRule is the order of the physical pair's draws.
-type blowDrawRule uint8
-
-const (
-	blowDrawsSpreadFirst blowDrawRule = iota
-	blowDrawsEffectsFirst
-)
-
-var blowDraws = [...]func(w *World, a Entity, rule blowRule) int64{
-	blowDrawsSpreadFirst:  (*World).spreadFirstBlowValue,
-	blowDrawsEffectsFirst: (*World).effectsFirstBlowValue,
-}
-
-// spreadFirstBlowValue is the first game's order: the spread, then Bless,
-// then Curse only when Bless failed.
-func (w *World) spreadFirstBlowValue(a Entity, _ blowRule) int64 {
-	base, top := int64(a.DamageBase), int64(a.DamageBase)+int64(a.DamageSpread)
-	v := base + int64(w.uniform(a.DamageSpread))
-	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && w.uniform(100) < chance {
-		return top
+// blowValue is the physical pair's value and makes its draws. Bless that takes
+// effect gives base plus spread, Curse the base; the spread draws only when
+// neither did (HERO-205, HERO-DAMAGE-022, R2-ENGINE-1149). Bless in a session
+// scales the pair before either chance draw (R2-ENGINE-4263).
+func (w *World) blowValue(a Entity) int64 {
+	base, spread := int64(a.DamageBase), int64(a.DamageSpread)
+	if _, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok && a.Humanoid && w.sessionBlessRules() {
+		base, spread = base*4, spread*4
 	}
-	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok && w.uniform(100) < chance {
+	blessed, cursed := w.blessCurseDraws(a)
+	switch {
+	case blessed:
+		return base + spread
+	case cursed:
 		return base
 	}
-	return v
+	return base + w.spreadDraw(spread)
 }
 
-// Bless scales the first pair before either chance draw (R2-ENGINE-4263).
-// Curse draws even when Bless wins (R2-ENGINE-1149).
-func (w *World) effectsFirstBlowValue(a Entity, rule blowRule) int64 {
-	base, spread := int64(a.DamageBase), int64(a.DamageSpread)
-	blessed, cursed := false, false
+// blessCurseDraws makes the chance draws of attacker a's own Bless and Curse
+// and reports which took effect. Curse draws even when Bless wins
+// (R2-ENGINE-1149); the first game holds no actor under both
+// (MAGIC-ATTACH-016). An attacker with no owner draws neither (HERO-205).
+func (w *World) blessCurseDraws(a Entity) (blessed, cursed bool) {
+	if a.Owner == 0 {
+		return false, false
+	}
 	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok {
-		if a.Humanoid && w.sessionBlessRules() {
-			base, spread = base*4, spread*4
-		}
 		blessed = w.uniform(100) < chance
 	}
 	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok {
 		cursed = w.uniform(100) < chance
 	}
-	switch {
-	case blessed:
-		return base + spread
-	case cursed, !zeroSpreadRules[rule.zeroSpread].draws(spread):
-		return base
+	return blessed, cursed
+}
+
+// spreadDraw is a damage part's draw in 0..spread; a spread of 0 makes none
+// (MAGIC-284, R2-ENGINE-1152).
+func (w *World) spreadDraw(spread int64) int64 {
+	if spread == 0 {
+		return 0
 	}
-	return base + int64(w.uniform(int32(spread)))
+	return int64(w.uniform(int32(spread)))
 }
 
 // resistPhysicalDamage is HERO-DAMAGE-022's
@@ -1278,11 +1167,9 @@ func xpGain(raw int64, mind int32) int64 {
 }
 
 // paidBeforeBlow reports whether a blow's victim, as it stood before the blow,
-// can pay its award: not dead, and above zero health under the second game's
-// rule (R2-ENGINE-480).
-func (w *World) paidBeforeBlow(t Entity) bool {
-	return !t.Dead() && (!w.game.skillAward.standingVictim || t.InLife(LifeStanding))
-}
+// can pay its award: above zero health (HERO-KILL-027, HERO-XPKILL-203,
+// R2-ENGINE-480).
+func paidBeforeBlow(t Entity) bool { return t.InLife(LifeStanding) }
 
 // payExperience pays a blow that removed health from a victim that could pay
 // before it (paidBeforeBlow).
@@ -1293,11 +1180,14 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 		return
 	case !aliveBefore:
 		return
-	case victimPayRules[w.game.skillAward.victimPay].refuses(w, *t):
+	case !w.computerControlledUnit(*t):
+		// Only a computer player's victim pays (MAGIC-ITEMTRAIN-116,
+		// HERO-XPKILL-203, R2-ENGINE-480).
 		return
 	}
-	// A negative award is paid where the profile says (R2-ENGINE-3035).
-	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw > 0 || raw < 0 && w.game.skillAward.paysNegative {
+	// A negative award is paid too: it lowers the skill (MAGIC-ITEMTRAIN-116,
+	// R2-ENGINE-3035).
+	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw != 0 {
 		w.awardSkill(ai, 0, raw, ti)
 	}
 }

@@ -265,8 +265,7 @@ func areaHostilityWorld(t *testing.T, second bool, victimHP, victimMaxHP int32, 
 			ID: 14, Area: true, Distribution: distributionDiamond, Radius: 1, AreaDuration: 2,
 			TargetsUnit: true, EffectKind: EffectScanRange, EffectMode: EffectDuration, EffectDuration: 200,
 		})
-		// Blizzard: a damaging area whose hit is not the Fire Ball's direct
-		// copy, so it reaches the area gate alone.
+		// Blizzard, a damaging area with no footprint division.
 		fire.ID = 7
 		fire = secondRow(fire)
 		script = secondGameScript(t, nil, nil, nil)
@@ -301,23 +300,17 @@ func TestSecondGameAreaHitDefersReverseHostilityWhenNoConditionHolds(t *testing.
 	if got := w.entities[1].AreaHitCount; got != 1 {
 		t.Fatalf("AreaHitCount = %d, want 1", got)
 	}
-	// A damaging area hit leaving HP >= MaxHP/2 also defers reverse hostility and increments the counter.
-	pulseAreaAtVictim(w, fire, areaModeBlast)
-	if w.relations.Hostile(2, SelfSlot) {
-		t.Fatal("damaging area hit flipped reverse hostility while victim stayed above half health")
-	}
-	if got := w.entities[1].AreaHitCount; got != 2 {
-		t.Fatalf("AreaHitCount after Blizzard = %d, want 2", got)
-	}
-	// A Fire Ball's copy reaches the blow resolver: both directions turn at
-	// once, and the area gate after it finds the reverse set and counts
-	// nothing (R2-ENGINE-3572).
-	ball, _, _ := areaHostilityWorld(t, true, 100, 100, Relations{})
-	pulseAreaAtVictim(ball, secondRow(SpellRule{ID: 2, School: 1, Area: true, Distribution: distributionDiamond, Radius: 1,
-		TargetsUnit: true, Damaging: true, DamageMin: 1, DamageMax: 1}), areaModeBlast)
-	if !ball.relations.Hostile(SelfSlot, 2) || !ball.relations.Hostile(2, SelfSlot) || ball.entities[1].AreaHitCount != 0 {
-		t.Fatalf("Fire Ball: fwd=%v rev=%v count=%d, want true, true, 0", ball.relations.Hostile(SelfSlot, 2),
-			ball.relations.Hostile(2, SelfSlot), ball.entities[1].AreaHitCount)
+	// A damaging area, Blizzard as Fire Ball, reaches the blow resolver: both
+	// directions turn at once, and the area gate after it finds the reverse set
+	// and counts nothing (R2-ENGINE-2967, R2-ENGINE-3572).
+	for _, rule := range []SpellRule{fire, secondRow(SpellRule{ID: 2, School: 1, Area: true,
+		Distribution: distributionDiamond, Radius: 1, TargetsUnit: true, Damaging: true, DamageMin: 1, DamageMax: 1})} {
+		hit, _, _ := areaHostilityWorld(t, true, 100, 100, Relations{})
+		pulseAreaAtVictim(hit, rule, areaModeBlast)
+		if !hit.relations.Hostile(SelfSlot, 2) || !hit.relations.Hostile(2, SelfSlot) || hit.entities[1].AreaHitCount != 0 {
+			t.Fatalf("spell %d: fwd=%v rev=%v count=%d, want true, true, 0", rule.ID, hit.relations.Hostile(SelfSlot, 2),
+				hit.relations.Hostile(2, SelfSlot), hit.entities[1].AreaHitCount)
+		}
 	}
 
 	// Locked reverse relation returns without flipping or incrementing the counter.
@@ -373,24 +366,13 @@ func TestSecondGameAreaHitFlipsReverseBelowHalfHealth(t *testing.T) {
 		t.Fatalf("below half health (49/101): hostile=%v count=%d, want true and 1",
 			belowHalf.relations.Hostile(2, SelfSlot), belowHalf.entities[1].AreaHitCount)
 	}
-
-	// Damaging area spell dropping victim below half health flips on that hit.
-	damaged, _, fire := areaHostilityWorld(t, true, 50, 100, Relations{})
-	pulseAreaAtVictim(damaged, fire, areaModeBlast)
-	if damaged.entities[1].HP >= 50 || !damaged.relations.Hostile(2, SelfSlot) || damaged.entities[1].AreaHitCount != 1 {
-		t.Fatalf("post-damage below half: hp=%d hostile=%v count=%d",
-			damaged.entities[1].HP, damaged.relations.Hostile(2, SelfSlot), damaged.entities[1].AreaHitCount)
-	}
 }
 
 func TestSecondGameAreaHitFlipsReverseInDeadState(t *testing.T) {
 	t.Parallel()
 	// R2-ENGINE-1943: downed HP=0 holds state 0; state 0x10 needs HP <= -10.
-	w, _, fire := areaHostilityWorld(t, true, 1, 1, Relations{})
-	pulseAreaAtVictim(w, fire, areaModeBlast)
-	if w.entities[1].Alive() || w.entities[1].HP != 0 {
-		t.Fatalf("fixture: victim hp=%d alive=%v, want 0 and false", w.entities[1].HP, w.entities[1].Alive())
-	}
+	w, _, _ := areaHostilityWorld(t, true, 0, 1, Relations{})
+	w.flipOnBlow(0, 1, blowArea)
 	if w.relations.Hostile(2, SelfSlot) || w.entities[1].AreaHitCount != 1 {
 		t.Fatalf("downed state condition: hostile=%v count=%d, want false and 1",
 			w.relations.Hostile(2, SelfSlot), w.entities[1].AreaHitCount)

@@ -28,24 +28,23 @@ func TestSecondaryDamageSelectsExactlyOneProtectionSchool(t *testing.T) {
 }
 
 // TestSecondaryDamageUsesThePhysicalPairGateOnAMiss is HERO-DMG2-029's
-// branch at the shared production consumer. Seed 17's second draw is an
-// ordinary miss (roll -22), never the auto-hit band. The first case therefore
-// reaches the secondary draw only because its physical base/spread pair is
-// empty. Restoring resolveBlow's former unconditional miss return changes its
-// HP from 80 to 100 and its draw count from three to two.
+// branch at the shared production consumer. The roll is an ordinary miss, never
+// the auto-hit band. The first case therefore keeps its secondary part only
+// because its physical base/spread pair is empty. No part has a spread, so the
+// roll is each case's one draw.
 func TestSecondaryDamageUsesThePhysicalPairGateOnAMiss(t *testing.T) {
 	cases := []struct {
-		name              string
-		physicalBase      int32
-		secondary         SecondaryDamage
-		toHit             int32
-		wantHP, wantDraws int
+		name         string
+		physicalBase int32
+		secondary    SecondaryDamage
+		toHit        int32
+		wantHP       int
 	}{
-		{"secondary only survives miss", 0, SecondaryDamage{Base: 20, Selector: 0}, 0, 80, 3},
-		{"physical and secondary miss together", 7, SecondaryDamage{Base: 20, Selector: 0}, 0, 100, 2},
-		{"physical only misses", 7, SecondaryDamage{}, 0, 100, 2},
-		{"physical and secondary hit unchanged", 7, SecondaryDamage{Base: 20, Selector: 0}, 2000, 73, 3},
-		{"empty pair without secondary stays zero", 0, SecondaryDamage{}, 0, 100, 2},
+		{"secondary only survives miss", 0, SecondaryDamage{Base: 20, Selector: 0}, 0, 80},
+		{"physical and secondary miss together", 7, SecondaryDamage{Base: 20, Selector: 0}, 0, 100},
+		{"physical only misses", 7, SecondaryDamage{}, 0, 100},
+		{"physical and secondary hit unchanged", 7, SecondaryDamage{Base: 20, Selector: 0}, 2000, 73},
+		{"empty pair without secondary stays zero", 0, SecondaryDamage{}, 0, 100},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -55,7 +54,7 @@ func TestSecondaryDamageUsesThePhysicalPairGateOnAMiss(t *testing.T) {
 			a.SecondaryDamage = tc.secondary
 			v := cbEnt(2, 1, 0)
 			v.Defence = 1000
-			w := cbWorld(t, 17, a, v)
+			w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r < 0 }), a, v)
 			before := w.rng.state
 
 			w.resolveBlow(0, 1, nil)
@@ -63,8 +62,8 @@ func TestSecondaryDamageUsesThePhysicalPairGateOnAMiss(t *testing.T) {
 			if got := int(cbAt(t, w, 2).HP); got != tc.wantHP {
 				t.Fatalf("target HP = %d, want %d", got, tc.wantHP)
 			}
-			if got := cbDraws(t, before, w.rng.state); got != tc.wantDraws {
-				t.Fatalf("resolver draws = %d, want %d", got, tc.wantDraws)
+			if got := cbDraws(t, before, w.rng.state); got != 1 {
+				t.Fatalf("resolver draws = %d, want the roll alone", got)
 			}
 		})
 	}

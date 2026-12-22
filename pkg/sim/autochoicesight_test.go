@@ -110,9 +110,9 @@ func TestTheAutomaticChoiceSeesAsEachGameDid(t *testing.T) {
 		want   string
 	}{
 		{name: "first game", want: "sees 110000000101 near 2 far 2 heal 1 support [0 9 11] " +
-			"side 101100111101 own 100000000101 hash 499beb2b51ccb70e"},
+			"side 101100111101 own 100000000101 hash 9f340f34117cec98"},
 		{name: "second game", second: true, want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
-			"side 101100111101 own 100000000101 hash 0d204e50c50c1bf6"},
+			"side 101100111101 own 100000000101 hash 02ac173234dd1aa3"},
 	} {
 		games[tc.second] = true
 		t.Run(tc.name, func(t *testing.T) {

@@ -16,7 +16,7 @@ func structureOwnerWorld(t *testing.T, script *Script, structures []Structure) *
 // A mission loader builds a first World with no program and builds the played
 // World again from that World's structure list under the program's game. The
 // first build must not clear an owner the second game keeps.
-func TestStructureOwnerSurvivesTheMissionRebuildInTheSecondGame(t *testing.T) {
+func TestStructureOwnerSurvivesTheMissionRebuildInBothGames(t *testing.T) {
 	list := []Structure{{ID: 1, Kind: 1, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 3}}
 	first := structureOwnerWorld(t, nil, list)
 	if got := first.Structures()[0].Owner; got != 3 {
@@ -33,7 +33,7 @@ func TestStructureOwnerSurvivesTheMissionRebuildInTheSecondGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := structureOwnerWorld(t, quiet, first.Structures()).Structures()[0].Owner; got != 0 {
-		t.Fatalf("the first game's rebuilt World holds owner %d, want none", got)
+	if got := structureOwnerWorld(t, quiet, first.Structures()).Structures()[0].Owner; got != 3 {
+		t.Fatalf("the first game's rebuilt World holds owner %d, want 3", got)
 	}
 }

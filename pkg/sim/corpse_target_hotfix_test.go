@@ -171,7 +171,9 @@ func stringHP(hp int32) string {
 	return strconv.FormatInt(int64(hp), 10)
 }
 
-func TestFirstAttackerCrossingMinusTenClearsEveryAttackerWithoutExtraRNG(t *testing.T) {
+// A swing already counting down lands on the body another fighter took to -10
+// and draws its hit roll alone; both attackers then hold no order (AI-640).
+func TestFirstAttackerCrossingMinusTenLeavesTheOtherSwingItsBlow(t *testing.T) {
 	build := func(armSecond bool) *World {
 		a1 := cbFighter(1, 0, 0, 1, 20)
 		a2 := cbFighter(2, 2, 0, 1, 20)
@@ -194,16 +196,16 @@ func TestFirstAttackerCrossingMinusTenClearsEveryAttackerWithoutExtraRNG(t *test
 	Step(withSecond, nil)
 	Step(withoutSecond, nil)
 
-	if hp := cbAt(t, withSecond, 3).HP; hp != -10 {
-		t.Fatalf("two armed attackers left the target at %d, want -10", hp)
+	if hp := cbAt(t, withSecond, 3).HP; hp != -20 {
+		t.Fatalf("two armed attackers left the target at %d, want -20", hp)
 	}
 	for _, id := range []EntityID{1, 2} {
 		if e := cbAt(t, withSecond, id); e.HasAttackTarget || e.HasTarget {
 			t.Errorf("attacker %d retained attack=%v route-target=%v", id, e.HasAttackTarget, e.HasTarget)
 		}
 	}
-	if got, want := withSecond.rng.state, withoutSecond.rng.state; got != want {
-		t.Fatalf("the cleared higher-id attack consumed RNG: %016x != %016x", got, want)
+	if n := cbDraws(t, withoutSecond.rng.state, withSecond.rng.state); n != 1 {
+		t.Fatalf("the swing on the body drew %d times, want its hit roll alone", n)
 	}
 }
 

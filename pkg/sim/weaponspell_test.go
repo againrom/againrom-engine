@@ -305,10 +305,8 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 					caster.DamageBase, caster.AlwaysHits, caster.Reach = 40, true, uint8(tc.distance)
 					caster.Mana, caster.KnownSpells = 0, 0
 					victim := spEnt(2, tc.distance, 0)
-					// A victim with no owner adds no flight term in the second game.
-					if game.dialect == ScriptROM2 {
-						tc.extra = 0
-					}
+					// A victim with no owner adds no flight term.
+					tc.extra = 0
 					w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 					w.game = newGameProfile(game.dialect)
 					if game.dialect == ScriptROM2 {
@@ -335,13 +333,9 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 					probe := w.rng
 					wantHP, wantDraws := int32(100), 1
 					if tc.damaging {
+						// The payload's accuracy roll precedes the jitter.
 						wantHP, wantDraws = 90, 2
-						if game.dialect == ScriptROM1 {
-							wantDraws = 4
-							probe.uniform(0)
-							probe.uniform(200)
-						}
-						probe.uniform(0)
+						probe.uniform(hitRollSpan)
 					}
 					recovery := 6 + probe.uniform(3)
 

@@ -252,14 +252,14 @@ func TestCadence1045AreaReleaseRebindsTheBookSweepAfterEveryRemovalShape(t *test
 				t.Errorf("released[%d] = %v, want %v", releasing, got, !tc.felled[releasing])
 			}
 			wantRNG := seed
-			// Eight area applications of three draws each (the physical
-			// step's spread and accuracy draws, then the spread, MAGIC-301)
-			// and one unconditional recovery draw.
-			for range 25 {
+			// Eight area applications of one accuracy draw each (MAGIC-301),
+			// the spell pair's spread being 0, and one unconditional
+			// recovery draw.
+			for range 9 {
 				wantRNG += gamma
 			}
 			if w.rng.state != wantRNG {
-				t.Errorf("rng state = %#x, want %#x after 25 draws", w.rng.state, wantRNG)
+				t.Errorf("rng state = %#x, want %#x after 9 draws", w.rng.state, wantRNG)
 			}
 			form := mustMarshal(t, w)
 			var back World

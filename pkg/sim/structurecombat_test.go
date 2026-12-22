@@ -228,7 +228,7 @@ func TestStructureTargetSurvivesSameIDUnitDeathAndRemoval(t *testing.T) {
 func TestStructureAttackUsesSharedRangedCadence(t *testing.T) {
 	a, s := structureCombatActor(), structureCombatTarget()
 	a.Reach, a.AttackCharge, a.AttackRelax = 5, 2, 1
-	s.Col, s.Field42, s.MaxHealth = 5, 1000, 1000
+	s.Col, s.Field42, s.MaxHealth, s.Owner = 5, 1000, 1000, 2
 	w := structureCombatWorld(t, 0, a, s)
 	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	// Distance 3: (3*256+128)/200 = 4 flight ticks, plus charge 2; the load

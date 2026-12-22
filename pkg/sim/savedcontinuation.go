@@ -431,7 +431,7 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 				applied := w.applyPointEffect(ci, at, rule, payload.kind, payload.mag, payload.dur, payload.mode)
 				if applied {
 					w.markSpellEffect(at, rule.ID)
-					if w.areaHitCountsAsBlow(rule) && len(caster) != 0 {
+					if areaHitCountsAsBlow(rule) && len(caster) != 0 {
 						w.answerAreaBlow(indexOfEntity(w.entities, caster[0]), at)
 					}
 				}

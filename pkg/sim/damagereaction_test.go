@@ -9,7 +9,7 @@ import (
 func distantSpellWorld(t *testing.T) (*World, SpellRule) {
 	t.Helper()
 	caster := spMage(1, 16, 24, 20, 200, 200, 1<<1)
-	caster.Owner = SelfSlot
+	caster.Owner, caster.TypeID = SelfSlot, HumanTypeID
 	victim := engFighter(2, 2, 24, 24)
 	victim.ScanRange, victim.HP, victim.MaxHP = 1, 200, 200
 	rule := SpellRule{ID: 1, MaxRange: 12, TargetsUnit: true, Damaging: true, DamageMin: 4, DamageMax: 4}
@@ -147,30 +147,6 @@ func TestAttackNoticeKeepsAcquisitionLimits(t *testing.T) {
 	}
 }
 
-func TestPoisonDamageAlertsOnlyWithLivingKnownSource(t *testing.T) {
-	for _, name := range []string{"known", "casterless", "dead-source", "zero-damage"} {
-		t.Run(name, func(t *testing.T) {
-			w, rule := distantSpellWorld(t)
-			rule.ID = 8
-			w.spells = []SpellRule{rule}
-			w.attached = []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 8}}
-			damage := int64(4)
-			switch name {
-			case "casterless":
-				w.attached[0].HasCaster, w.attached[0].Caster = false, 0
-			case "dead-source":
-				w.entities[0].HP = -1
-			case "zero-damage":
-				damage = 0
-			}
-			w.awardPoisonTick(0, 1, damage)
-			if (w.attackNoticeAt(1).Cell != 0) != (name == "known") {
-				t.Fatal("poison invented or lost an attacker")
-			}
-		})
-	}
-}
-
 func TestAttackNoticeDoesNotOverrideStandGroundOrHealing(t *testing.T) {
 	w, rule := distantSpellWorld(t)
 	for i := range w.groups {
@@ -186,7 +162,7 @@ func TestAttackNoticeDoesNotOverrideStandGroundOrHealing(t *testing.T) {
 	}
 	w, _ = distantSpellWorld(t)
 	w.entities[1].HP, w.entities[1].HealthRegenPeriod = 100, 100
-	if !w.ordinaryEffect(0, 1, SpellRule{ID: 12, TargetsUnit: true, Restorative: true, DamageMin: 4, DamageMax: 4}, 0) {
+	if !w.ordinaryEffect(0, 1, SpellRule{ID: 12, TargetsUnit: true, Defensive: true, Restorative: true, DamageMin: 4, DamageMax: 4}, 0) {
 		t.Fatal("heal did not apply")
 	}
 	if w.entities[1].HP <= 100 || w.attackNoticeAt(1) != (attackNotice{}) || w.relations.Hostile(2, 1) {

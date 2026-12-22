@@ -75,39 +75,12 @@ func (r *rng) next() uint64 {
 	return v
 }
 
-// rangeDrawRule selects the range arithmetic a seeded bounded draw uses.
-type rangeDrawRule uint8
-
-const (
-	rangeDrawHighHalf rangeDrawRule = iota
-	rangeDrawOriginal
-)
-
-// rangeDrawRow holds the body of one rangeDrawRule.
-type rangeDrawRow struct {
-	draw func(r *rng, n int32) int32
-}
-
-var rangeDrawRules = [...]rangeDrawRow{
-	rangeDrawHighHalf: {draw: (*rng).uniformHighHalf},
-	rangeDrawOriginal: {draw: (*rng).uniformOriginalRange},
-}
-
 // uniform returns a value in [0, n], both ends included, and is the ONE place a
-// bounded draw is taken. A seeded stream always draws, whatever n is, so the
-// draw count never follows a value (random.SplitMix64.Uniform). An original
-// stream is the original's range wrapper, which draws nothing at n = 0
-// (MAGIC-284).
+// bounded draw is taken: the original's range helper over one 15-bit output,
+// output*(n+1) >> 15 (MAGIC-284, R2-ENGINE-1150). An original stream draws
+// nothing at n = 0. A seeded stream always draws, whatever n is, so the draw
+// count never follows a value.
 func (r *rng) uniform(n int32) int32 {
-	return r.uniformRule(rangeDrawHighHalf, n)
-}
-
-// uniformRule is the World's bounded draw, with the game's seeded range rule.
-func (w *World) uniform(n int32) int32 {
-	return w.rng.uniformRule(w.game.seededRange, n)
-}
-
-func (r *rng) uniformRule(rule rangeDrawRule, n int32) int32 {
 	if r.scripted != nil {
 		return r.scripted.draw(n)
 	}
@@ -117,22 +90,12 @@ func (r *rng) uniformRule(rule rangeDrawRule, n int32) int32 {
 		r.state = uint64(m.State)
 		return v
 	}
-	return rangeDrawRules[rule].draw(r, n)
-}
-
-func (r *rng) uniformHighHalf(n int32) int32 {
-	g := random.SplitMix64{State: r.state}
-	v := g.Uniform(n)
-	r.state = g.State
-	return v
-}
-
-// uniformOriginalRange consumes one 15-bit output of the stream through the
-// original's range helper, keeping the seeded draw count.
-func (r *rng) uniformOriginalRange(n int32) int32 {
-	raw := int32(r.next() >> 49)
+	raw := r.raw()
 	if n == 0 {
 		return 0
 	}
 	return random.RangeOf(raw, n)
 }
+
+// uniform is the World's bounded draw.
+func (w *World) uniform(n int32) int32 { return w.rng.uniform(n) }

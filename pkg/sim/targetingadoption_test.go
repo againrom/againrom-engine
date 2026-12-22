@@ -252,11 +252,8 @@ func TestDarknessPulseRunsBlowHookOnCasterInBothGames(t *testing.T) {
 
 func TestSecondGameAreaHitStateSixteenRequiresTerminalHealth(t *testing.T) {
 	t.Parallel()
-	downed, _, fire := areaHostilityWorld(t, true, 1, 1, Relations{})
-	pulseAreaAtVictim(downed, fire, areaModeBlast)
-	if downed.entities[1].HP != 0 || downed.entities[1].Alive() {
-		t.Fatalf("fixture: victim hp=%d alive=%v, want 0 and false", downed.entities[1].HP, downed.entities[1].Alive())
-	}
+	downed, _, _ := areaHostilityWorld(t, true, 0, 1, Relations{})
+	downed.flipOnBlow(0, 1, blowArea)
 	if downed.relations.Hostile(2, SelfSlot) || downed.entities[1].AreaHitCount != 1 {
 		t.Fatalf("downed victim (HP=0, MaxHP=1): hostile=%v count=%d, want false and 1",
 			downed.relations.Hostile(2, SelfSlot), downed.entities[1].AreaHitCount)

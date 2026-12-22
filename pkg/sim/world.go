@@ -2894,27 +2894,12 @@ const (
 )
 
 type blowRelationPolicy struct {
-	answersAreaHit   func(w *World, ai, ti int)
-	areaCountsAsBlow func(row areaArm) bool
-	damagePayload    func(w *World, ci, ti int, kind blowHookKind)
-	// pointTail: the non-Defensive point tail runs the blow hook with the
-	// caster, even for a child that inflicts no damage (MAGIC-643, AI-650).
-	pointTail func(w *World, ci, ti int, kind blowHookKind)
+	answersAreaHit func(w *World, ai, ti int)
 }
 
 var blowRelationRules = [...]blowRelationPolicy{
-	blowRelationBoth: {
-		answersAreaHit:   (*World).reverseHostileOnBlow,
-		areaCountsAsBlow: func(row areaArm) bool { return row.blow },
-		damagePayload:    (*World).flipAnyDamageBlow,
-		pointTail:        (*World).flipAnyDamageBlow,
-	},
-	blowRelationAreaGated: {
-		answersAreaHit:   (*World).reverseHostileOnAreaGate,
-		areaCountsAsBlow: func(row areaArm) bool { return row.blow || !row.unattributed },
-		damagePayload:    (*World).flipDirectDamageBlow,
-		pointTail:        func(*World, int, int, blowHookKind) {},
-	},
+	blowRelationBoth:      {answersAreaHit: (*World).reverseHostileOnBlow},
+	blowRelationAreaGated: {answersAreaHit: (*World).reverseHostileOnAreaGate},
 }
 
 const (
@@ -2941,26 +2926,10 @@ func (w *World) reverseHostileOnAreaGate(ai, ti int) {
 	w.entities[ti].AreaHitCount = counter + 1
 }
 
-func (w *World) flipAnyDamageBlow(ci, ti int, kind blowHookKind) {
-	w.flipOnBlowWith(ci, ti, kind, (*World).reverseHostileOnBlow)
-}
-
-func (w *World) flipDirectDamageBlow(ci, ti int, kind blowHookKind) {
-	if kind == blowDirect {
-		w.flipOnBlowWith(ci, ti, kind, (*World).reverseHostileOnAreaGate)
-	}
-}
-
-// areaHitCountsAsBlow reports whether an applied area hit runs the blow hook.
-func (w *World) areaHitCountsAsBlow(rule SpellRule) bool {
-	return blowRelationRules[w.game.blowRelation].areaCountsAsBlow(areaRow(rule.arm()))
-}
-
-// flipOnBlow remembers the attacker's cell and updates diplomacy for a blow
-// from ai onto ti (AI-RETAL-056, HERO-AGGRO-028, R2-ENGINE-981, R2-ENGINE-985).
-func (w *World) flipOnBlow(ai, ti int, kind blowHookKind) {
-	w.flipOnBlowWith(ai, ti, kind, blowRelationRules[w.game.blowRelation].answersAreaHit)
-}
+// areaHitCountsAsBlow reports whether an applied area hit runs the blow hook:
+// every row's does but Light's and the wall's (AI-650, MAGIC-445,
+// R2-ENGINE-985).
+func areaHitCountsAsBlow(rule SpellRule) bool { return !areaRow(rule.arm()).unattributed }
 
 // quietSessionBlow reports whether ai's hit on ti runs no hit hook: in the
 // Russian build's one-map session a computer unit's weapon blow and area damage
@@ -2973,18 +2942,19 @@ func (w *World) quietSessionBlow(ai, ti int) bool {
 	return w.build.QuietSessionBlows && w.build.SessionMap && w.computerControlledUnit(w.entities[ai]) && w.playerControlledUnit(w.entities[ti])
 }
 
-// flipOnResolvedBlow is the weapon blow resolver's hit hook (R2-ENGINE-4426).
+// flipOnResolvedBlow is the blow resolver's hit hook, for a weapon blow and for
+// spell damage, a Fire Ball's copy too: hit or miss, when the attacker has a
+// definition (AI-650, MAGIC-473, R2-ENGINE-2967, R2-ENGINE-3572).
 func (w *World) flipOnResolvedBlow(ai, ti int) {
-	if w.game.blow.hookNeedsDefinition && !sourceHasDefinition(w.entities[ai]) {
-		return
-	}
-	if w.quietSessionBlow(ai, ti) {
+	if ai < 0 || ai >= len(w.entities) || !sourceHasDefinition(w.entities[ai]) || w.quietSessionBlow(ai, ti) {
 		return
 	}
 	w.flipOnBlow(ai, ti, blowDirect)
 }
 
-func (w *World) flipOnBlowWith(ai, ti int, kind blowHookKind, answersAreaHit func(*World, int, int)) {
+// flipOnBlow remembers the attacker's cell and updates diplomacy for a blow
+// from ai onto ti (AI-RETAL-056, HERO-AGGRO-028, R2-ENGINE-981, R2-ENGINE-985).
+func (w *World) flipOnBlow(ai, ti int, kind blowHookKind) {
 	if ai < 0 || ti < 0 || ai >= len(w.entities) || ti >= len(w.entities) {
 		return
 	}
@@ -2995,7 +2965,7 @@ func (w *World) flipOnBlowWith(ai, ti int, kind blowHookKind, answersAreaHit fun
 	w.rememberAttacker(ai, ti)
 	w.relations.turnHostile(a.Owner, t.Owner)
 	if kind == blowArea {
-		answersAreaHit(w, ai, ti)
+		blowRelationRules[w.game.blowRelation].answersAreaHit(w, ai, ti)
 		return
 	}
 	w.relations.turnHostile(t.Owner, a.Owner)

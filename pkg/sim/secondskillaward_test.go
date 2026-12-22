@@ -80,7 +80,7 @@ func TestSecondGameBlowPaysTheMainSkillWholeAndAnotherAnEighth(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			levels := chosenLevels(1)
 			w := awardWorld(t, c.dialect, awardHero(true, c.mind, c.slot, levels), awardVictim(3))
-			w.payExperience(0, 1, 50, w.paidBeforeBlow(w.entities[1]))
+			w.payExperience(0, 1, 50, paidBeforeBlow(w.entities[1]))
 			a := w.entities[0]
 			if got := a.SkillXP[c.slot] - awardXP(levels[c.slot]); got != c.want {
 				t.Errorf("slot %d gained %d, want %d", c.slot, got, c.want)
@@ -106,7 +106,7 @@ func TestSecondGameAwardSparesTheActorsMainSkillAmongEqualSchools(t *testing.T) 
 		h := awardHero(true, 24, c.slot, levels)
 		h.MainSkill = 3
 		w := awardWorld(t, ScriptROM2, h, awardVictim(3))
-		w.payExperience(0, 1, 50, w.paidBeforeBlow(w.entities[1]))
+		w.payExperience(0, 1, 50, paidBeforeBlow(w.entities[1]))
 		if got := w.entities[0].SkillXP[c.slot] - awardXP(10); got != c.want {
 			t.Errorf("slot %d gained %d, want %d", c.slot, got, c.want)
 		}
@@ -119,7 +119,7 @@ func TestSecondGameBlowGates(t *testing.T) {
 		v := awardVictim(3)
 		v.HP = 0
 		w := awardWorld(t, ScriptROM2, awardHero(true, 24, 1, levels), v)
-		w.payExperience(0, 1, 50, w.paidBeforeBlow(w.entities[1]))
+		w.payExperience(0, 1, 50, paidBeforeBlow(w.entities[1]))
 		if got := w.entities[0].SkillXP[1]; got != awardXP(20) {
 			t.Errorf("a victim at zero health paid; experience %d", got)
 		}
@@ -237,10 +237,7 @@ func TestSecondGameAwardCapAndRaise(t *testing.T) {
 		h := awardHero(true, 24, 1, chosenLevels(1))
 		w := awardWorld(t, d, h, awardVictim(3))
 		w.SetBuildRules(BuildRules{SessionMap: true})
-		gap := awardXP(21) - awardXP(20)
-		if d == ScriptROM2 {
-			gap /= 5
-		}
+		gap := (awardXP(21) - awardXP(20)) / 5
 		w.awardSkill(0, 0, 5001, 1)
 		if got := w.entities[0].SkillXP[1] - h.SkillXP[1]; got != gap {
 			t.Fatalf("session %v got %d want %d", d, got, gap)
@@ -318,7 +315,7 @@ func TestSecondGameMindScaleRunsInDoubles(t *testing.T) {
 	for _, d := range []ScriptDialect{ScriptROM2, ScriptROM1} {
 		levels := chosenLevels(1)
 		w := awardWorld(t, d, awardHero(true, 10, 1, levels), awardVictim(3))
-		w.payExperience(0, 1, 22, w.paidBeforeBlow(w.entities[1]))
+		w.payExperience(0, 1, 22, paidBeforeBlow(w.entities[1]))
 		if got := w.entities[0].SkillXP[1] - awardXP(levels[1]); got != 6 {
 			t.Errorf("dialect %v: Mind 10 and X 12 paid %d, want 6", d, got)
 		}

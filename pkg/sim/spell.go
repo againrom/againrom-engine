@@ -286,7 +286,7 @@ func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 		}
 	}
 	ids := w.summonIDs(rule, ci, ti)
-	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blowDirect)
+	applied := w.ordinaryEffectPayload(ci, ti, rule, power)
 	if applied {
 		ci, ti = w.summonIndices(ids, ci, ti)
 		w.pointAttribution(ci, ti, rule)
@@ -297,20 +297,14 @@ func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 // ordinaryAreaEffect shares the payload with an ordinary point application but
 // runs AreaEffect's distinct post-payload attribution programme.
 func (w *World) ordinaryAreaEffect(ci, ti int, rule SpellRule, power int32) bool {
-	blow := blowArea
-	if areaRow(rule.arm()).footprint {
-		// Fire Ball applies a copy of its damage object, which carries the
-		// caster to the blow resolver as a direct hit (R2-ENGINE-3572).
-		blow = blowDirect
-	}
-	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blow)
+	applied := w.ordinaryEffectPayload(ci, ti, rule, power)
 	if applied {
 		w.areaAttribution(ci, ti, rule)
 	}
 	return applied
 }
 
-func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, blow blowHookKind) bool {
+func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) bool {
 	if ti < 0 || ti >= len(w.entities) {
 		return false
 	}
@@ -338,7 +332,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 		return true
 	}
 	if rule.Damaging {
-		blowRelationRules[w.game.blowRelation].damagePayload(w, ci, ti, blow)
+		w.flipOnResolvedBlow(ci, ti)
 		before := w.entities[ti].HP
 		w.applySpellDamage(ci, ti, rule, power)
 		// The direct-damage resolver precedes the envelope tail. The temporary
@@ -1243,7 +1237,7 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	if spread < 0 {
 		spread = 0
 	}
-	amount := w.spellRow().damageAmount(w, ci, vi, base, spread, rule.School)
+	amount := w.spellDamageAmount(ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)
 	w.reportHealthLoss(before, vi)
 	// A blow that fells its victim leaves the same residue any other one
@@ -1252,40 +1246,26 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	w.clearFelled(vi)
 }
 
-// damageAmount rolls a direct-damage payload's amount under the row
-// (MAGIC-301, R2-ENGINE-1830). Under physicalStep the physical step runs on
-// the payload's empty pair first and takes its draws: the spread draw, the
-// source's Bless and Curse rolls and the accuracy roll. None of them vetoes
-// or changes the elemental part, and a zero pair answers 0. The pair draws
-// base plus 0..spread inclusive; a school in 1..5 scales it by its signed
-// protection word, unbounded, by (100-r)/100 with the 0.75 bias. A resisted
-// result below 0 is 0, and so is an unresisted one under clampUnresisted.
-func (s *spellRow) damageAmount(w *World, ci, vi int, base, spread int64, school uint8) int64 {
-	if s.physicalStep {
-		w.uniform(0)
-		if ci >= 0 && ci < len(w.entities) {
-			source := w.entities[ci].ID
-			blessed := false
-			if chance, ok := w.attachedMagnitude(source, w.blessingSpell()); ok {
-				blessed = w.uniform(100) < chance
-			}
-			if _, ok := w.attachedMagnitude(source, w.cursingSpell()); ok && !blessed {
-				w.uniform(100)
-			}
-		}
-		w.uniform(hitRollSpan)
-		if base == 0 && spread == 0 {
-			return 0
-		}
+// spellDamageAmount rolls a direct-damage payload's amount through the blow
+// resolver (MAGIC-301, R2-ENGINE-1148, R2-ENGINE-1149): the source's Bless and
+// Curse draws and the accuracy roll of the payload's empty physical pair come
+// first, change nothing, and a zero spell pair then draws and answers 0. The
+// pair draws base plus 0..spread inclusive; a school in 1..5 scales it by its
+// signed protection word, unbounded, by (100-r)/100 with the 0.75 bias. A sum
+// below 0 is 0 (R2-ENGINE-1830).
+func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) int64 {
+	if ci >= 0 && ci < len(w.entities) {
+		w.blessCurseDraws(w.entities[ci])
 	}
-	v := base + int64(w.uniform(int32(spread)))
+	w.uniform(hitRollSpan)
+	if base == 0 && spread == 0 {
+		return 0
+	}
+	v := base + w.spreadDraw(spread)
 	if school >= 1 && school <= 5 {
-		return max(ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1])), 0)
+		v = ResistedSpellDamage(v, int16(w.entities[vi].Protection[school-1]))
 	}
-	if s.clampUnresisted {
-		return max(v, 0)
-	}
-	return v
+	return max(v, 0)
 }
 
 func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *castObs) bool {

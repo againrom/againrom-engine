@@ -58,7 +58,7 @@ func TestAGroupWalkingHomeAnswersTheFightItIsDrawnInto(t *testing.T) {
 	decoy := engFighter(3, 3, 10, 5)
 	decoy.HP, decoy.MaxHP = 5, 5
 	striker := engFighterOne(4, SelfSlot, 5, 9)
-	striker.HP, striker.MaxHP, striker.DamageBase = 1<<20, 1<<20, 1
+	striker.HP, striker.MaxHP, striker.DamageBase, striker.TypeID = 1<<20, 1<<20, 1, HumanTypeID
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}), first, second, decoy, striker)
 
 	walkingHome := func(id EntityID) bool {

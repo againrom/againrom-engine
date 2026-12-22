@@ -63,7 +63,7 @@ func TestBlessAndCurseConsumeTheirAttachedProbabilityInThePhysicalDamageRoll(t *
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := spEnt(1, 2, 2)
-			a.DamageBase, a.DamageSpread, a.AlwaysHits = 10, 20, true
+			a.Owner, a.DamageBase, a.DamageSpread, a.AlwaysHits = SelfSlot, 10, 20, true
 			v := spEnt(2, 3, 2)
 			w := hlWorld(t, 100, Relations{}, nil, a, v)
 			if !w.ordinaryEffect(0, 0, SpellRule{ID: tc.id, SpellDuration: 1}, 100) {
@@ -73,16 +73,13 @@ func TestBlessAndCurseConsumeTheirAttachedProbabilityInThePhysicalDamageRoll(t *
 			const state = uint64(0x1001)
 			w.rng.state = state
 			oracle := rng{state: state}
-			normal := oracle.uniform(a.DamageSpread)
 			chance := oracle.uniform(100)
-			_ = oracle.uniform(hitRollSpan)
-			want := int32(a.DamageBase) + normal
-			if chance < 100 {
-				if tc.maximum {
-					want = a.DamageBase + a.DamageSpread
-				} else {
-					want = a.DamageBase
-				}
+			want := a.DamageBase
+			switch {
+			case chance >= 100:
+				want += oracle.uniform(a.DamageSpread)
+			case tc.maximum:
+				want += a.DamageSpread
 			}
 			w.resolveBlow(0, 1, nil)
 			if got := int32(100) - w.entities[1].HP; got != want {

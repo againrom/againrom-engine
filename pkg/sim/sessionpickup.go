@@ -82,7 +82,7 @@ func (w *World) applySackActs(taker EntityID, acts []ItemStack) {
 			continue
 		}
 		rule.itemCast = true
-		if w.ordinaryEffectPayload(i, i, rule, power.Signed, blowDirect) {
+		if w.ordinaryEffectPayload(i, i, rule, power.Signed) {
 			w.markSpellEffect(i, rule.ID)
 		}
 	}

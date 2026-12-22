@@ -229,6 +229,7 @@ func TestSecondBlizzardDamagesEveryActorItStrikes(t *testing.T) {
 						}
 					}
 					p := int64(water[struck])
+					blizzardDraw(w, &r, hitRollSpan)
 					v := base + blizzardDraw(w, &r, spread)
 					want = max(int64(math.Trunc(float64(v*(100-p))/100+0.75)), 0)
 				}

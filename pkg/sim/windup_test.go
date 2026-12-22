@@ -21,7 +21,7 @@ func windUpOf(t *testing.T, second bool, charge int32, distance int32, foeOwner 
 		if load == 0 && w.entities[0].AttackPhase == AttackCharging {
 			load = k
 			term = w.rangedExtra(w.entities[0], w.entities[1])
-			if w.game.blow.ownerlessNoFlight && foeOwner == 0 {
+			if foeOwner == 0 {
 				term = 0
 			}
 		}
@@ -33,19 +33,15 @@ func windUpOf(t *testing.T, second bool, charge int32, distance int32, foeOwner 
 	return 0, 0
 }
 
-// The second game stores the charge byte plus the flight term as one byte, so
-// a sum of 256 or more wraps; the first game counts the whole sum.
-func TestWindUpSumWrapsAsAByteInTheSecondGame(t *testing.T) {
+// The charge byte plus the flight term is stored as one byte, so a sum of 256
+// or more wraps (AI-1540, R2-ENGINE-2918).
+func TestWindUpSumWrapsAsAByte(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		ticks, term := windUpOf(t, second, 250, 10, asSide)
 		if term < 6 {
 			t.Fatalf("flight term %d does not wrap a charge of 250", term)
 		}
-		want := 250 + int(term)
-		if second {
-			want &= 0xff
-		}
-		if ticks != want {
+		if want := (250 + int(term)) & 0xff; ticks != want {
 			t.Errorf("second=%v: blow %d updates after the load, want %d", second, ticks, want)
 		}
 	}
@@ -60,22 +56,24 @@ func TestWindUpSumOfExactly256WaitsTwoHundredFiftySixSteps(t *testing.T) {
 	}
 }
 
-// A target with no owner adds no flight term in the second game.
-func TestOwnerlessTargetAddsNoFlightTermInTheSecondGame(t *testing.T) {
-	ticks, _ := windUpOf(t, true, 5, 10, 0)
-	if ticks != 5 {
-		t.Errorf("ownerless target: blow %d updates after the load, want the charge byte 5", ticks)
-	}
-	owned, term := windUpOf(t, true, 5, 10, asSide)
-	if owned != 5+int(term) {
-		t.Errorf("owned target: blow %d updates after the load, want %d", owned, 5+int(term))
-	}
+// A target with no owner adds no flight term (MAGIC-842, R2-ENGINE-2919).
+func TestOwnerlessTargetAddsNoFlightTerm(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		ticks, _ := windUpOf(t, second, 5, 10, 0)
+		if ticks != 5 {
+			t.Errorf("ownerless target: blow %d updates after the load, want the charge byte 5", ticks)
+		}
+		owned, term := windUpOf(t, second, 5, 10, asSide)
+		if owned != 5+int(term) {
+			t.Errorf("owned target: blow %d updates after the load, want %d", owned, 5+int(term))
+		}
+	})
 }
 
 // A swing already counting down lands on a body another fighter took to -10
-// and pays no award; the second game only.
-func TestWindUpLandsOnABodyAnotherFighterFelledInTheSecondGame(t *testing.T) {
-	for _, second := range []bool{true} {
+// and pays no award (AI-640, R2-ENGINE-2911).
+func TestWindUpLandsOnABodyAnotherFighterFelled(t *testing.T) {
+	for _, second := range []bool{false, true} {
 		slow := asFighter(asHero, SelfSlot, 30, 40)
 		slow.AttackCharge = 20
 		quick := asFighter(asFoeB, SelfSlot, 32, 40)

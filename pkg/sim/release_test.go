@@ -340,14 +340,15 @@ func TestTheAlwaysScoringPopulationMatchesTheGoldenDigest(t *testing.T) {
 	// Repinned: the session clock is constructed with the World, so the run
 	// takes the session cadence (script time register, report, regeneration),
 	// and the Guard Group's AI block carries live Guard's geometry, latch,
-	// counter and rolled radius (AI-739, AI-741).
-	requireStructureLegacyDigest(t, w, 8217140240452179544)
-	requireOriginalDeadLegacyDigest(t, w, 14819904710733640587)
-	requireSpellbookLegacyDigest(t, w, 1265788941292547898)
-	if got, want := fnv1a(strippedWorldOfSecondPhysical(mustMarshal(t, w))), uint64(10817232876105423359); got != want {
+	// counter and rolled radius (AI-739, AI-741). A blow whose spread is 0
+	// draws its hit roll alone (MAGIC-284).
+	requireStructureLegacyDigest(t, w, 7739073923238603048)
+	requireOriginalDeadLegacyDigest(t, w, 7417742982206115331)
+	requireSpellbookLegacyDigest(t, w, 8792755141634115594)
+	if got, want := fnv1a(strippedWorldOfSecondPhysical(mustMarshal(t, w))), uint64(6540164002987767683); got != want {
 		t.Errorf("the digest is %d, want the golden %d captured for this story's own byte form", got, want)
 	}
-	requireHumanMovementLegacyDigest(t, w, 2180545073123467958)
+	requireHumanMovementLegacyDigest(t, w, 14982694971601576650)
 }
 
 func TestTheByteFormsVersionMatchesTheConstantAndAFixedWorldsDigestIsPinned(t *testing.T) {

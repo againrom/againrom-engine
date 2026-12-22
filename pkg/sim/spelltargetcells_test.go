@@ -170,9 +170,13 @@ func TestBlizzardStruckCellWalksGroundAirThenStructure(t *testing.T) {
 	building := Structure{ID: 1, Col: 20, Row: 20, Width: 1, Height: 1, MaxHealth: 100, Field42: 100, Attach: 1}
 	w := blizzardWorld(t, true, 7, false, blizzardRow(10, 30), []Structure{building}, caster, ground, air)
 	r := w.rng
-	groundLoss := int32(10 + r.uniform(20))
-	airLoss := int32(10 + r.uniform(20))
-	buildingLoss := int32(10 + r.uniform(20) - 5)
+	// Each occupant's accuracy roll precedes its spread (MAGIC-301); a
+	// building's damage has no such roll.
+	r.uniform(hitRollSpan)
+	groundLoss := 10 + r.uniform(20)
+	r.uniform(hitRollSpan)
+	airLoss := 10 + r.uniform(20)
+	buildingLoss := 10 + r.uniform(20) - 5
 	w.applyAreaCells(cellEffect{Spell: 7, Mode: areaModeRing}, w.spells[0], []uint16{cellKey(20, 20)})
 	if w.entities[1].HP != 100-groundLoss || w.entities[2].HP != 100-airLoss || int32(w.structures[0].Field42) != 100-buildingLoss || w.rng != r {
 		t.Fatalf("occupants: hp %d/%d building %d; expected losses %d/%d/%d", w.entities[1].HP, w.entities[2].HP, w.structures[0].Field42, groundLoss, airLoss, buildingLoss)

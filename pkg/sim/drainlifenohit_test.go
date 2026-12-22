@@ -32,7 +32,7 @@ func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 		}
 		w := build(tc.noneRes, tc.none)
 		forward, backward := w.relations.Byte(1, 2), w.relations.Byte(2, 1)
-		if !w.ordinaryEffectPayload(0, 1, tc.none, 0, blowDirect) {
+		if !w.ordinaryEffectPayload(0, 1, tc.none, 0) {
 			t.Fatalf("%s: Drain Life did not land", tc.name)
 		}
 		if got := w.entities[1].HP; got != 100 {
@@ -50,7 +50,7 @@ func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 		}
 
 		open := build(0, tc.control)
-		if !open.ordinaryEffectPayload(0, 1, tc.control, 0, blowDirect) || open.entities[1].HP >= 100 {
+		if !open.ordinaryEffectPayload(0, 1, tc.control, 0) || open.entities[1].HP >= 100 {
 			t.Fatalf("%s: control Drain Life took no health", tc.name)
 		}
 		if n := open.attackNoticeAt(1); n.Cell != 0x0303 {

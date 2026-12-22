@@ -26,7 +26,7 @@ func TestAreaArmCapabilitiesKeepEachSiteAnswer(t *testing.T) {
 			"sacrifice":    {r.sacrifice, a == 4},
 			"footprint":    {r.footprint, a == 2},
 			"onMiss":       {r.onMiss, a == 2},
-			"blow":         {r.blow, a == 17},
+			"blow":         {areaHitCountsAsBlow(SpellRule{ID: a}), a != 12 && a != 19},
 			"poison":       {r.poison, a == 8},
 			"scorches":     {r.scorches, a == 2 || a == 3},
 			"ambient":      {AreaArmAmbient(a), a == 3},

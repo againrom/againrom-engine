@@ -15,35 +15,27 @@ func TestSecondSpellDamageReadsTheProtectionWordUnbounded(t *testing.T) {
 		victim := spEnt(2, 1, 0)
 		victim.Protection[0] = c.protection
 		w := spSecondWorld(t, 3, nil, spEnt(1, 0, 0), victim)
-		if got := w.spellRow().damageAmount(w, 0, 1, 40, 0, 1); got != c.want {
+		if got := w.spellDamageAmount(0, 1, 40, 0, 1); got != c.want {
 			t.Errorf("protection %d: damage %d, want %d", c.protection, got, c.want)
 		}
 	}
 }
 
-// The blow's magic part reads the target's protection signed in the second
-// game, so a negative word raises it; the first game holds a native sheet's
-// word to 0..100 (R2-ENGINE-1830).
-func TestSecondBlowMagicPartReadsTheProtectionSigned(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		second bool
-		hp     int32
-	}{
-		{"second game", true, 100 - (20*150+75)/100},
-		{"first game", false, 80},
-	} {
+// The blow's magic part reads the target's protection signed, so a negative
+// word raises it (HERO-CLAMP-030, R2-ENGINE-1830).
+func TestBlowMagicPartReadsTheProtectionSigned(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
 		a := cbEnt(1, 0, 0)
 		a.AlwaysHits, a.SecondaryDamage = true, SecondaryDamage{Base: 20}
 		v := cbEnt(2, 1, 0)
 		v.Protection[0] = -50
 		w := cbWorld(t, 1, a, v)
-		if c.second {
+		if second {
 			w.game = newGameProfile(ScriptROM2)
 		}
 		w.resolveBlow(0, 1, nil)
-		if got := cbAt(t, w, 2).HP; got != c.hp {
-			t.Errorf("%s: target health %d, want %d", c.name, got, c.hp)
+		if got := cbAt(t, w, 2).HP; got != 70 {
+			t.Errorf("target health %d, want 70", got)
 		}
-	}
+	})
 }

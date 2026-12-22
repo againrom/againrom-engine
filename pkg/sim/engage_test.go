@@ -160,6 +160,7 @@ func TestAStruckFlippablePairEndsHostileAndTheVictimsGroupAcquiresTheStriker(t *
 
 	const attackerOwner, victimOwner = uint32(2), uint32(3)
 	a := engFighterOne(1, attackerOwner, 5, 5)
+	a.TypeID = HumanTypeID
 	v := engFighterOne(2, victimOwner, 6, 5)
 	w := engWorld(t, Relations{}, a, v)
 

@@ -21,7 +21,7 @@ func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
 	a := cbFighter(1, 0, 0, 1, 0)
 	a.Reach = 4
 	v := cbEnt(2, 4, 0)
-	v.HP, v.MaxHP = 1<<20, 1<<20
+	v.Owner, v.HP, v.MaxHP = 2, 1<<20, 1<<20
 	w := cbWorld(t, 1045, a, v)
 	Step(w, []Command{cbOrder(1, 2)})
 	if got := cbAt(t, w, 2).HP; got != 1<<20 {
@@ -54,7 +54,7 @@ func TestCadence1045PhysicalIntervalCarriesEveryTerm(t *testing.T) {
 	a := cbFighter(1, 0, 0, 1, 2)
 	a.Humanoid, a.Reaction, a.Reach = true, 20, 4
 	v := cbEnt(2, 4, 0)
-	v.HP, v.MaxHP = 1<<20, 1<<20
+	v.Owner, v.HP, v.MaxHP = 2, 1<<20, 1<<20
 	w := cbWorld(t, 1045, a, v)
 	cadenceEquipWeightedWeapon(t, w, 1, 70) // penalty 10
 
@@ -184,7 +184,7 @@ func TestCadence1045FighterWeaponSpellIsARiderOnThePhysicalCycle(t *testing.T) {
 	fighter.Humanoid, fighter.Reaction, fighter.Reach = true, 20, 4
 	fighter.DamageBase, fighter.AlwaysHits = 10, true
 	victim := wpnEnt(2, 4, 0)
-	victim.HP, victim.MaxHP = 1<<20, 1<<20
+	victim.Owner, victim.HP, victim.MaxHP = 2, 1<<20, 1<<20
 	w := spWorld(t, 1045, []SpellRule{rule}, fighter, victim)
 	cadenceEquipWeightedWeapon(t, w, 1, 70) // penalty 10
 

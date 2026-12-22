@@ -99,6 +99,7 @@ func TestAHitDuringTheWindUpRewritesTheOrderAndTheCastInFlightRunsOn(t *testing.
 func TestAHitDuringAOneShotRecoveryIsCastAfterTheRecovery(t *testing.T) {
 	book, known := creatureBookOf(map[uint32]uint8{1: 7})
 	w := creatureWorld(t, []SpellRule{hlArrow()}, creatureCertain, known, book)
+	w.entities[w.indexOf(1)].AttackRelax = 4 // the recovery outlasts one step whatever is drawn
 	engRun(w, 1)
 	for range 400 {
 		Step(w, nil)

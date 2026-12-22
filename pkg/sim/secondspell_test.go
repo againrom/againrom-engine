@@ -67,7 +67,7 @@ func TestSecondDrainLifeIsCutByAstralResistance(t *testing.T) {
 	base, spread := SpellColumnDamage(drain.DamageMin, drain.DamageMax, 0)
 	probe := w.rng
 	amount := spellRowOf(testSecondGame).drainAfter(base+1+int64(probe.uniform(secondDrawSpan(spread))), 50)
-	if !w.ordinaryEffectPayload(0, 1, drain, 0, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 1, drain, 0) {
 		t.Fatal("second-game Drain Life did not land")
 	}
 	if got := w.entities[1].HP; int64(got) != 100-amount {
@@ -95,7 +95,7 @@ func TestSecondDrainLifeWritesTheKiller(t *testing.T) {
 		if tc.second {
 			w = spSecondWorld(t, 9, []SpellRule{tc.rule}, caster, victim)
 		}
-		if !w.ordinaryEffectPayload(0, 1, tc.rule, 0, blowDirect) {
+		if !w.ordinaryEffectPayload(0, 1, tc.rule, 0) {
 			t.Fatalf("%s: Drain Life did not land", tc.name)
 		}
 		got := w.entities[1]
@@ -176,7 +176,7 @@ func TestSecondStoneCurseWithNoEffectKindAttachesABlankHold(t *testing.T) {
 		t.Fatalf("second-game Stone Curse refused: %s", r)
 	}
 	before := w.entities[1]
-	if !w.ordinaryEffectPayload(0, 1, curse, 50, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 1, curse, 50) {
 		t.Fatal("second-game Stone Curse did not land")
 	}
 	if len(w.attached) != 1 || w.attached[0].Kind != EffectNone || !w.stoneCursed(1) || w.entities[1].HP != before.HP {
@@ -220,7 +220,7 @@ func TestSecondBlessLeavesItsTargetFreeToMove(t *testing.T) {
 	actor := effectMage(1, 2, 2, 1<<20)
 	actor.Speed = 4
 	w := spSecondWorld(t, 1, []SpellRule{bless}, actor)
-	if !w.ordinaryEffectPayload(0, 0, bless, 30, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, bless, 30) {
 		t.Fatal("Bless did not attach")
 	}
 	Step(w, []Command{MoveTo(1, CellPoint{X: 8, Y: 2})})
@@ -230,7 +230,7 @@ func TestSecondBlessLeavesItsTargetFreeToMove(t *testing.T) {
 	}
 	curse := secondRow(SpellRule{ID: 18, TargetsUnit: true, SpellDuration: 10, EffectKind: EffectAbsorption, EffectMode: EffectDuration, EffectMagnitude: 5})
 	w = spSecondWorld(t, 1, []SpellRule{curse}, effectMage(1, 2, 2, 1<<18))
-	if !w.ordinaryEffectPayload(0, 0, curse, 30, blowDirect) || !w.stoneCursed(0) {
+	if !w.ordinaryEffectPayload(0, 0, curse, 30) || !w.stoneCursed(0) {
 		t.Fatal("a second-game Stone Curse with an effect kind does not hold its target")
 	}
 }
@@ -240,7 +240,7 @@ func TestSecondInvisibilityHidesItsTargetUntilItAttacks(t *testing.T) {
 	caster, enemy := effectMage(1, 2, 2, 1<<12), spEnt(2, 6, 2)
 	enemy.Owner, enemy.ScanRange = 2, 12
 	w := spSecondWorld(t, 1, []SpellRule{invisible}, caster, enemy)
-	if !w.ordinaryEffectPayload(0, 0, invisible, 30, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, invisible, 30) {
 		t.Fatal("Invisibility did not attach")
 	}
 	if !w.InvisibleTo(1, 2) || !w.invisibleToActor(1, 0) || !w.HasEffectArm(1, 15) {
@@ -263,7 +263,7 @@ func TestSecondBlessAndCurseAnnihilate(t *testing.T) {
 	bless := secondRow(SpellRule{ID: 20, TargetsUnit: true, SpellDuration: 10})
 	curse := secondRow(SpellRule{ID: 28, TargetsUnit: true, SpellDuration: 10})
 	w := spSecondWorld(t, 1, []SpellRule{bless, curse}, spEnt(1, 2, 2))
-	if !w.ordinaryEffectPayload(0, 0, bless, 30, blowDirect) || !w.ordinaryEffectPayload(0, 0, curse, 30, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, bless, 30) || !w.ordinaryEffectPayload(0, 0, curse, 30) {
 		t.Fatal("an effect did not attach")
 	}
 	if len(w.attached) != 0 {
@@ -280,9 +280,9 @@ func TestSecondBlessAndCurseControlPhysicalDamage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := secondRow(SpellRule{ID: tc.id, SpellDuration: 10})
 			a, v := spEnt(1, 2, 2), spEnt(2, 3, 2)
-			a.DamageBase, a.DamageSpread, a.AlwaysHits, a.Reach = 10, 20, true, 1
+			a.Owner, a.DamageBase, a.DamageSpread, a.AlwaysHits, a.Reach = SelfSlot, 10, 20, true, 1
 			w := spSecondWorld(t, 1, []SpellRule{rule}, a, v)
-			if !w.ordinaryEffectPayload(0, 0, rule, 100, blowDirect) {
+			if !w.ordinaryEffectPayload(0, 0, rule, 100) {
 				t.Fatal("effect did not attach")
 			}
 			w.rng.state = 0x1001
@@ -304,17 +304,17 @@ func TestSessionBlessBlowAndSpell(t *testing.T) {
 		blow, spell    int32
 		draws          []int32
 	}{
-		{"cooperative", GameCooperative, true, true, 16, 71, []int32{100, 6, 200, 68}},
-		{"deathmatch", GameDeathmatch, true, true, 46, 13, []int32{100, 24, 200, 16}},
-		{"teamplay", GameTeamplay, true, true, 46, 13, []int32{100, 24, 200, 16}},
-		{"arena", GameArena, true, true, 16, 71, []int32{100, 6, 200, 68}},
-		{"creature", GameTeamplay, false, true, 16, 13, []int32{100, 6, 200, 16}},
-		{"unblessed", GameDeathmatch, true, false, 16, 71, []int32{6, 200, 68}},
+		{"cooperative", GameCooperative, true, true, 16, 71, []int32{100, 6, 200, 100, 200, 68}},
+		{"deathmatch", GameDeathmatch, true, true, 46, 13, []int32{100, 24, 200, 100, 200, 16}},
+		{"teamplay", GameTeamplay, true, true, 46, 13, []int32{100, 24, 200, 100, 200, 16}},
+		{"arena", GameArena, true, true, 16, 71, []int32{100, 6, 200, 100, 200, 68}},
+		{"creature", GameTeamplay, false, true, 16, 13, []int32{100, 6, 200, 100, 200, 16}},
+		{"unblessed", GameDeathmatch, true, false, 16, 71, []int32{6, 200, 200, 68}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, v := spEnt(1, 2, 2), spEnt(2, 3, 2)
 			a.Humanoid, a.DamageBase, a.DamageSpread, a.SecondBase = tc.human, 10, 6, 3
-			a.AlwaysHits, a.Reach, v.Owner = true, 1, 2
+			a.AlwaysHits, a.Reach, a.Owner, v.Owner = true, 1, SelfSlot, 2
 			w := spSecondWorld(t, 1, []SpellRule{bolt, bless}, a, v)
 			w.SetBuildRules(BuildRules{SessionMap: true, GameType: tc.mode, SessionBless: true})
 			if tc.blessed && !w.ordinaryEffect(0, 0, bless, 30) {
@@ -350,7 +350,7 @@ func TestSessionBlessBlowAndSpell(t *testing.T) {
 			for _, arm := range []SpellRule{heal, drain} {
 				w.entities[1].HP, w.entities[1].MaxHP, w.entities[1].HealthRegenPeriod = 1000, 2000, 100
 				w.rng.scripted = &scriptedDraws{}
-				if !w.ordinaryEffectPayload(0, 1, arm, 0, blowDirect) {
+				if !w.ordinaryEffectPayload(0, 1, arm, 0) {
 					t.Fatalf("spell %d did not land", arm.ID)
 				}
 				if got := w.entities[1].HP - 1000; got != want && got != -want {
@@ -366,7 +366,7 @@ func TestSecondShieldDoesNotActAsCurse(t *testing.T) {
 	a, v := spEnt(1, 2, 2), spEnt(2, 3, 2)
 	a.DamageBase, a.DamageSpread, a.AlwaysHits, a.Reach = 10, 20, true, 1
 	w := spSecondWorld(t, 1, []SpellRule{shield}, a, v)
-	if !w.ordinaryEffectPayload(0, 0, shield, 100, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, shield, 100) {
 		t.Fatal("Shield did not attach")
 	}
 	// A seed whose damage draw is above 0 and whose next draw would admit a

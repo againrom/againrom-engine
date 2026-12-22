@@ -70,7 +70,7 @@ const (
 // column's own numbering and are spelled here for the same reason the slots are.
 const (
 	armFirstPair  = 0 // the pair this tree models, no mark
-	armSecondPair = 1 // refused
+	armSecondPair = 1 // the second blow pair
 	armThirdPair  = 2 // refused
 	armAlwaysHits = 3 // the pair this tree models, and the mark
 	armUnknown    = 7 // no arm names it: the row stores no pair (UNIT-176)
@@ -376,21 +376,16 @@ func TestAnUnresolvedPlacementCarriesTheConstructorsEight(t *testing.T) {
 func TestAnUnmodelledDamageArmIsRefusedByName(t *testing.T) {
 	t.Parallel()
 
-	for _, arm := range []int32{armSecondPair, armThirdPair} {
-		w, err := mapload.FromALMWith(combatMap(),
-			combatTable("k40-refused", combatRow(arm, true)), mapload.DifficultyNormal)
-
-		if err == nil {
-			t.Errorf("arm %d: a world was built; the entry names a field pair this tree does not model", arm)
-			continue
-		}
-		if w != nil {
-			t.Errorf("arm %d: a world was returned beside the error, holding %d entities",
-				arm, len(w.Entities()))
-		}
-		if !strings.Contains(err.Error(), "k40-refused") {
-			t.Errorf("arm %d: the refusal is %q and does not name the entry", arm, err)
-		}
+	w, err := mapload.FromALMWith(combatMap(),
+		combatTable("k40-refused", combatRow(armThirdPair, true)), mapload.DifficultyNormal)
+	if err == nil {
+		t.Fatal("a world was built; the entry names a field pair this tree does not model")
+	}
+	if w != nil {
+		t.Errorf("a world was returned beside the error, holding %d entities", len(w.Entities()))
+	}
+	if !strings.Contains(err.Error(), "k40-refused") {
+		t.Errorf("the refusal is %q and does not name the entry", err)
 	}
 }
 

@@ -2477,7 +2477,7 @@ func TestAMapOpenRefusesATableTheLoaderRefuses(t *testing.T) {
 	m := tableFixtureMap()
 	// A row whose damage selector takes an arm the definition loader does not
 	// model. It resolves, and is then refused by name.
-	bad := &mapload.Table{Units: dbCollection{{}, unitsRow("Offender", map[int]int32{0x0d: 1})}}
+	bad := &mapload.Table{Units: dbCollection{{}, unitsRow("Offender", map[int]int32{0x0d: 2})}}
 
 	mw, err := openMapWorld(m, bad, nil, worldFixtureViewer(t, m))
 	if err == nil {

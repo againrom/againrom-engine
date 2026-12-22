@@ -36,7 +36,6 @@ func (w *World) approachStructure(scratch *routeScratch, i int) {
 		w.restAt(scratch, i)
 		return
 	}
-	swingHidingRules[w.game.blow.swingHiding].approach(w, w.entities[i].ID)
 	if InStructureReach(w.entities[i], s) {
 		w.turnToStructure(i, s)
 		w.restAt(scratch, i)

@@ -20,13 +20,6 @@ type spellRow struct {
 	// and the spell as the victim's killer (R2-ENGINE-1767); the kill route
 	// applies its own class, health and owner test.
 	drainCredits bool
-	// physicalStep: a direct-damage roll first runs the physical step on the
-	// payload's empty pair and takes its draws, and a zero pair then draws
-	// nothing more (MAGIC-301).
-	physicalStep bool
-	// clampUnresisted: a damage roll with no school is held at 0 too; else
-	// only a resisted roll is (R2-ENGINE-1830).
-	clampUnresisted bool
 	// wholeColumns: columns above 255 stay whole, so a payload byte cannot
 	// hold the pair.
 	wholeColumns bool
@@ -48,8 +41,6 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		drainAstral:       false,
 		drainWord:         true,
 		drainCredits:      false,
-		physicalStep:      true,
-		clampUnresisted:   true,
 		wholeColumns:      true,
 		poisonDivisor:     30,
 		armRows:           false,
@@ -62,8 +53,6 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		drainAstral:       true,
 		drainWord:         false,
 		drainCredits:      true,
-		physicalStep:      false,
-		clampUnresisted:   false,
 		wholeColumns:      true,
 		poisonDivisor:     45,
 		armRows:           true,

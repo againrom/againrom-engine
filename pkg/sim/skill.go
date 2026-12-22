@@ -100,24 +100,12 @@ type skillAwardProfile struct {
 	// offMainDivisor, when positive, pays ceil(X / offMainDivisor) into a
 	// skill that is neither the actor's main skill nor freeSkill.
 	offMainDivisor int64
-	sessionDivisor int64
 	freeSkill      int32
 	// raise: the test that raises a skill (skillRaises).
 	raise skillRaiseRule
-	// standingVictim: a blow pays only for a victim whose health was above
-	// zero before it.
-	standingVictim bool
-	// victimPay: whose victim a blow pays for (victimPayRules).
-	victimPay victimPayRule
-	// ownedAttacker: an attacker with no owner is paid nothing for a victim
-	// whose health is not below zero.
-	ownedAttacker bool
 	// spellNeedsMage: spell damage pays a mage alone, and a kill credited
 	// to a spell calls no award for a non-mage.
 	spellNeedsMage bool
-	// standingKiller: the kill route calls no award for a killer whose
-	// health is below zero.
-	standingKiller bool
 	// victimRow: the protected-relation refusal reads the victim's owner's
 	// relation toward the attacker's, not the attacker's toward the victim's.
 	victimRow bool
@@ -128,9 +116,11 @@ type skillAwardProfile struct {
 	// on attachment (MAGIC-ITEMTRAIN-116). The second game's point apply calls
 	// no award slot for those arms (R2-ENGINE-2257).
 	attachAward bool
-	// paysNegative: a negative blow award lowers the skill (R2-ENGINE-3035).
-	paysNegative bool
 }
+
+// sessionAwardDivisor divides the cap of one award on a session map
+// (HERO-SKILLGATE-074, HERO-209, R2-ENGINE-486).
+const sessionAwardDivisor = 5
 
 // binaryMindGain is the Mind scaling in binary64 on the signed Mind word,
 // trunc(X × (Mind/30 + 0.25)), so a product just below a whole number
@@ -146,27 +136,8 @@ var firstGameSkillAward = skillAwardProfile{victimRow: true, attachAward: true}
 // secondGameSkillAward is the second game's award (R2-ENGINE-480,
 // R2-ENGINE-486, R2-ENGINE-488, R2-ENGINE-1156, R2-ENGINE-1157,
 // R2-ENGINE-1158).
-var secondGameSkillAward = skillAwardProfile{sessionDivisor: 5, offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
-	standingVictim: true, victimPay: victimPaysComputer, ownedAttacker: true, spellNeedsMage: true, standingKiller: true,
-	victimRow: true, victimKinds: maxVictimKinds, paysNegative: true}
-
-// victimPayRule selects which victims a kill pays for.
-type victimPayRule uint8
-
-const (
-	victimPaysAny victimPayRule = iota
-	victimPaysComputer
-)
-
-// victimPayRow holds the refusal of a victimPayRule.
-type victimPayRow struct {
-	refuses func(w *World, t Entity) bool
-}
-
-var victimPayRules = [...]victimPayRow{
-	victimPaysAny:      {refuses: func(*World, Entity) bool { return false }},
-	victimPaysComputer: {refuses: func(w *World, t Entity) bool { return !w.computerControlledUnit(t) }},
-}
+var secondGameSkillAward = skillAwardProfile{offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
+	spellNeedsMage: true, victimRow: true, victimKinds: maxVictimKinds}
 
 // raisesSkill reports whether experience xp raises a skill whose trained
 // level is level.
@@ -244,7 +215,7 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 		// after the source has fallen below zero. A downed source at exactly zero
 		// still takes both refusals.
 		if !s.Dead() {
-			if a.Owner == s.Owner || award.ownedAttacker && a.Owner == 0 {
+			if a.Owner == s.Owner || a.Owner == 0 {
 				return false
 			}
 			from, to := a.Owner, s.Owner
@@ -294,8 +265,8 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 		gain = (gain + d - 1) / d
 	}
 	cap := int64(w.rules.SkillXP(level+1) - w.rules.SkillXP(level))
-	if w.build.SessionMap && award.sessionDivisor > 0 {
-		cap /= award.sessionDivisor
+	if w.build.SessionMap {
+		cap /= sessionAwardDivisor
 	}
 	if gain > cap {
 		gain = cap

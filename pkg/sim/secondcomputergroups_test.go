@@ -100,7 +100,7 @@ func TestSecondMissionStartGuardBelowTheFloorTakesTwenty(t *testing.T) {
 // builder, keeps its order-none Group and the creature's cell.
 func TestSecondSummonGroupTakesTheGuardSetter(t *testing.T) {
 	w := summonWorld(t, 0x25, 0)
-	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) {
 		t.Fatal("Summon did not land")
 	}
 	i := indexOfEntity(w.entities, 2)

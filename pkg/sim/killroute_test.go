@@ -32,7 +32,7 @@ func TestKillRouteCallsTheAwardForTheClaimedKillers(t *testing.T) {
 		{"second, fighter below zero health", ScriptROM2, -1, 0, 0, false},
 		{"second, fighter at zero health", ScriptROM2, 0, 0, 52, true},
 		{"first, fighter credited to a spell", ScriptROM1, 10, 3, 52, false},
-		{"first, fighter below zero health", ScriptROM1, -1, 0, 52, false},
+		{"first, fighter below zero health", ScriptROM1, -1, 0, 0, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := killRouteWorld(t, c.dialect)

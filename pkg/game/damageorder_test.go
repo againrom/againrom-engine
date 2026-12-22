@@ -17,7 +17,7 @@ func TestOrderedHurtAppRouteKeepsEveryZeroAcrossCatchUp(t *testing.T) {
 	rec.plays = nil
 	before := mw.strikes[0]
 	mw.pending = append(mw.pending, sim.Damage(0, 40), sim.Damage(0, 40))
-	for range 12 {
+	for range 16 {
 		mw.tick()
 	}
 	if err := app.HeadlessStep(); err != nil {

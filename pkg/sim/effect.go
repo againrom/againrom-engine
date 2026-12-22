@@ -642,9 +642,7 @@ func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 	if !ok {
 		return
 	}
-	if !w.game.blow.poisonTickNoReaction {
-		w.flipOnBlow(ci, targetIndex, blowDirect)
-	}
+	// The tick runs no blow reaction (AI-650, R2-ENGINE-2870).
 	w.awardSpellDamage(ci, targetIndex, rule, damage)
 }
 

@@ -107,7 +107,7 @@ func TestSecondAnimateTakesTheFirstCorpseOfTheDeadList(t *testing.T) {
 			t.Fatalf("body %d: kind %d alive %v before the cast", e.ID, e.Decay, e.Alive())
 		}
 	}
-	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) {
 		t.Fatal("Animate Dead did not raise a corpse")
 	}
 	if len(w.entities) != 5 || w.entities[1].ID != 2 || w.entities[1].Decay != 2 || w.entities[3].Decay != 3 || w.entities[4].Decay != 2 {
@@ -136,7 +136,7 @@ func TestSecondAnimateReusesTheOlderPooledUnit(t *testing.T) {
 	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2}) {
 		t.Fatalf("pooled rows %v, want [2]", ids)
 	}
-	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) {
 		t.Fatal("Animate Dead did not raise the corpse")
 	}
 	if len(w.entities) != 2 {
@@ -159,7 +159,7 @@ func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	blocker := spEnt(9, 16, 16)
 	blocker.TokenSize = 1
 	w := animateWorld(t, animateCorpse(2, 2), blocker)
-	w.ordinaryEffectPayload(0, 1, w.spells[0], 17, blowDirect)
+	w.ordinaryEffectPayload(0, 1, w.spells[0], 17)
 	if len(w.entities) != 2 || w.entities[1].ID != 9 {
 		t.Fatalf("failed placement left actors %+v", actorKinds(w))
 	}
@@ -170,7 +170,7 @@ func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 
 	w = animateWorld(t, goneBody(2, 10, 10), animateCorpse(3, 2), blocker)
 	w.remove([]EntityID{2})
-	w.ordinaryEffectPayload(0, 1, w.spells[0], 17, blowDirect)
+	w.ordinaryEffectPayload(0, 1, w.spells[0], 17)
 	if len(w.entities) != 2 || w.entities[1].ID != 9 {
 		t.Fatalf("failed placement left actors %+v", actorKinds(w))
 	}
@@ -185,7 +185,7 @@ func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 // Summon takes it from the pool and keeps its id (R2-ENGINE-455).
 func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	w := summonWorld(t, 0x25, 0)
-	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) || len(w.entities) != 2 || w.entities[1].ID != 2 {
+	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || len(w.entities) != 2 || w.entities[1].ID != 2 {
 		t.Fatalf("first Summon built %+v", actorKinds(w))
 	}
 	w.entities[1].setCurrentHealth(decayGoneHP - 100)
@@ -195,7 +195,7 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2}) {
 		t.Fatalf("pooled rows %v, want [2]", ids)
 	}
-	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) {
+	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) {
 		t.Fatal("second Summon did not land")
 	}
 	if len(w.entities) != 2 || w.entities[1].ID != 2 || !w.entities[1].Alive() || w.entities[1].Owner != w.entities[0].Owner {
@@ -204,7 +204,7 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 	if ids := terminalIDs(w); len(ids) != 0 {
 		t.Fatalf("the reused unit kept a terminal row: %v", ids)
 	}
-	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) || len(w.entities) != 3 || w.entities[2].ID != 3 {
+	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || len(w.entities) != 3 || w.entities[2].ID != 3 {
 		t.Fatalf("third Summon with an empty pool built %+v, want id 3", actorKinds(w))
 	}
 	cold := cloneWorld(t, w)
@@ -220,7 +220,7 @@ func TestSecondSummonTakesThePoolInListOrder(t *testing.T) {
 	w := summonWorld(t, 0x25, 0, goneBody(2, 3, 3), goneBody(3, 4, 3))
 	w.remove([]EntityID{3, 2})
 	for _, want := range []EntityID{2, 3, 4} {
-		if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) || indexOfEntity(w.entities, want) < 0 {
+		if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || indexOfEntity(w.entities, want) < 0 {
 			t.Fatalf("Summon did not build id %d: %+v", want, actorKinds(w))
 		}
 	}
@@ -245,7 +245,7 @@ func TestSecondSummonFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	}
 	w := summonWorld(t, 0x25, 0, append(ring, goneBody(id, 3, 3))...)
 	w.remove([]EntityID{id})
-	if w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) {
+	if w.ordinaryEffectPayload(0, 0, w.spells[0], 50) {
 		t.Fatal("Summon landed with no free cell")
 	}
 	if len(w.entities) != len(ring)+1 {
@@ -287,7 +287,7 @@ func TestFirstGameRaiseTakesTheEarlierTeardownOnTheCell(t *testing.T) {
 	if cold := cloneWorld(t, w); !reflect.DeepEqual(cold.DeadList(), w.DeadList()) || cold.Hash() != w.Hash() {
 		t.Fatal("the first-game order was lost across a cold load")
 	}
-	if !w.ordinaryEffectPayload(0, indexOfEntity(w.entities, 4), w.spells[0], 17, blowDirect) {
+	if !w.ordinaryEffectPayload(0, indexOfEntity(w.entities, 4), w.spells[0], 17) {
 		t.Fatal("first-game raise refused")
 	}
 	if indexOfEntity(w.entities, 5) >= 0 || indexOfEntity(w.entities, 4) < 0 || indexOfEntity(w.entities, 3) < 0 {

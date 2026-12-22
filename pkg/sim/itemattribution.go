@@ -43,9 +43,9 @@ func blowKind(a Entity) int8 {
 
 // pointAttribution is the non-Defensive PointEffect tail. Drain Life builds no
 // point envelope and bypasses it. Definition loss clears prior credit; an
-// ownerless but still defined caster retains it. Where the profile says so the
-// tail then runs the blow hook with the caster, whether or not the child did
-// damage (MAGIC-643).
+// ownerless but still defined caster retains it. The tail then runs the blow
+// hook with the caster, whether or not the child did damage (MAGIC-643, AI-650,
+// R2-ENGINE-1578).
 func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 	defensive := rule.Defensive
 	if rule.bookInstance {
@@ -70,7 +70,7 @@ func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 	target.KillCreditSource = source.ID
 	target.HasKillCredit = true
 	w.tailSpell(target, rule)
-	blowRelationRules[w.game.blowRelation].pointTail(w, ci, ti, blowDirect)
+	w.flipOnBlow(ci, ti, blowDirect)
 }
 
 // areaAttribution is the distinct AreaEffect tail. Wall of Earth and Light do
@@ -131,14 +131,14 @@ func (w *World) processKillCredit(ti int) {
 	if ci < 0 {
 		return
 	}
-	// The second game calls the award for a killer whose health is not below
-	// zero, and for a non-mage only with spell 0; a mage's kill with spell 0
-	// names no skill, so the award refuses it, and the call still counts the
-	// victim's kind (R2-ENGINE-1158, R2-ENGINE-1157). A mage's spell with no
-	// row makes no call (DIV-4997).
+	// The award is called for a killer whose health is not below zero
+	// (HERO-XPKILL-203, R2-ENGINE-1158). In the second game a non-mage is paid
+	// only with spell 0; a mage's kill with spell 0 names no skill, so the
+	// award refuses it, and the call still counts the victim's kind
+	// (R2-ENGINE-1157). A mage's spell with no row makes no call (DIV-4997).
 	award := w.game.skillAward
 	mage := skillMage(w.entities[ci])
-	if award.standingKiller && !w.entities[ci].InLife(LifeNonNegative) || award.spellNeedsMage && !mage && target.KillCreditSpell != 0 {
+	if !w.entities[ci].InLife(LifeNonNegative) || award.spellNeedsMage && !mage && target.KillCreditSpell != 0 {
 		return
 	}
 	named := int32(0)

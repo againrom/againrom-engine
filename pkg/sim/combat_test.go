@@ -565,23 +565,22 @@ func TestABlowAtTheTopOfTheRangeNeitherWrapsNorResurrects(t *testing.T) {
 
 func TestTheAutoHitBandStartsAtNinety(t *testing.T) {
 	for _, tc := range []struct {
-		roll int32
-		seed uint64
+		roll int64
 		land bool
 	}{
-		{88, 12, false},
-		{89, 371, false},
-		{90, 137, true},
-		{91, 132, true},
+		{88, false},
+		{89, false},
+		{90, true},
+		{91, true},
 	} {
 		a := cbEnt(1, 0, 0)
 		a.AttackCharge, a.AttackRelax = 1, 0
 		a.DamageBase, a.ToHit = 10, -2147483648
 		v := cbEnt(2, 1, 0)
 		v.Defence = 2147483647
-		w := cbWorld(t, tc.seed, a, v)
-		// The advance after the order's own is the strike, so the roll is the
-		// second draw off the seed — which is the draw the seed was chosen for.
+		// The advance after the order's own is the strike, and its roll is the
+		// seed's first draw.
+		w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r == tc.roll }), a, v)
 		Step(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		landed := cbAt(t, w, 2).HP != 100
@@ -604,9 +603,9 @@ func TestAnOutOfReachOrderWaitsBeforeItsCycle(t *testing.T) {
 		Step(w, nil)
 		return cbDraws(t, before, w.rng.state), cbAt(t, w, 2).HP, cbAt(t, w, 1).AttackPhase
 	}
-	if n, hp, ph := probe(t, 1); n != 3 || hp == 100 || ph != AttackRelaxing {
-		t.Errorf("in reach: %d draw(s) — two for the blow and one jitter — the victim at %d, phase %d; "+
-			"want 3, a wound and relaxing", n, hp, ph)
+	if n, hp, ph := probe(t, 1); n != 2 || hp == 100 || ph != AttackRelaxing {
+		t.Errorf("in reach: %d draw(s) — one for the blow and one jitter — the victim at %d, phase %d; "+
+			"want 2, a wound and relaxing", n, hp, ph)
 	}
 	if n, hp, ph := probe(t, 4); n != 0 || hp != 100 || ph != AttackReady {
 		t.Errorf("out of reach: %d draw(s), the victim at %d, phase %d; want 0, no wound and the cycle waiting",
@@ -626,10 +625,11 @@ func TestTheHigherIdMayFinishMinusSixButTheMinusTenBoundaryClearsIt(t *testing.T
 	if v := cbAt(t, w, 3); !v.Dead() {
 		t.Fatalf("the victim is at %d after the first blow", v.HP)
 	}
-	// Both blows draw hit and damage. The blow crossing -10 draws no recovery
-	// jitter because it clears the cycle at the damage site.
-	if n := cbDraws(t, before, w.rng.state); n != 5 {
-		t.Errorf("the killing advance cost %d draw(s), want 5", n)
+	// Each blow draws its hit roll alone, its spread being 0. The blow crossing
+	// -10 draws no recovery jitter because it clears the cycle at the damage
+	// site.
+	if n := cbDraws(t, before, w.rng.state); n != 3 {
+		t.Errorf("the killing advance cost %d draw(s), want 3", n)
 	}
 	if e := cbAt(t, w, 2); e.HasAttackTarget {
 		t.Errorf("the higher id retained victim %d after taking it through -10", e.AttackTarget)
@@ -689,17 +689,17 @@ func TestADoubledAttackOrderIsIdempotentAndADoubledDamageCommandIsNot(t *testing
 
 func TestNothingFlipsOnAMissAnOutOfReachSwingOrANamelessParty(t *testing.T) {
 	t.Run("a miss", func(t *testing.T) {
-		// Seed 12 rolls 88 here — TestTheAutoHitBandStartsAtNinety's own
-		// proven miss: below the auto-hit band, and a to-hit at the bottom of
-		// the range against a defence at the top so the sum never beats it.
+		// A roll of 88 is TestTheAutoHitBandStartsAtNinety's own proven miss:
+		// below the auto-hit band, and a to-hit at the bottom of the range
+		// against a defence at the top so the sum never beats it.
 		a := cbEnt(1, 0, 0)
-		a.Owner = 2
+		a.Owner, a.TypeID = 2, HumanTypeID
 		a.AttackCharge, a.AttackRelax = 1, 0
 		a.DamageBase, a.ToHit = 10, -2147483648
 		v := cbEnt(2, 1, 0)
 		v.Owner = 3
 		v.Defence = 2147483647
-		w := cbWorld(t, 12, a, v)
+		w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r == 88 }), a, v)
 		Step(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got != 100 {
@@ -760,7 +760,7 @@ func TestAnAbsorbedBlowAndABlowOnADownedVictimBothFlip(t *testing.T) {
 		// damage" fixture: a base+spread of 3 to 7 against an absorption of 7
 		// removes nothing, ever.
 		a := cbFighter(1, 0, 0, 1, 0)
-		a.Owner = 2
+		a.Owner, a.TypeID = 2, HumanTypeID
 		a.DamageBase, a.DamageSpread = 3, 4
 		a.AlwaysHits, a.ToHit = false, 2147483647
 		v := cbEnt(2, 1, 0)
@@ -780,7 +780,7 @@ func TestAnAbsorbedBlowAndABlowOnADownedVictimBothFlip(t *testing.T) {
 
 	t.Run("victim already below 1 health", func(t *testing.T) {
 		a := cbFighter(1, 0, 0, 1, 0)
-		a.Owner = 2
+		a.Owner, a.TypeID = 2, HumanTypeID
 		v := cbEnt(2, 1, 0)
 		v.Owner = 3
 		v.HP, v.MaxHP = 0, 100
@@ -797,7 +797,7 @@ func TestAnAbsorbedBlowAndABlowOnADownedVictimBothFlip(t *testing.T) {
 func TestFR6BothArmsOfTheDiagonal(t *testing.T) {
 	t.Run("no relation at all: the self-blow sets the diagonal", func(t *testing.T) {
 		a := cbFighter(1, 0, 0, 1, 0)
-		a.Owner = 5
+		a.Owner, a.TypeID = 5, HumanTypeID
 		v := cbEnt(2, 1, 0)
 		v.Owner = 5
 		w := cbWorld(t, 77, a, v) // NewWorld: the world names no relation

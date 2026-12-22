@@ -15,8 +15,8 @@ func TestOriginalProfile1107ThirdProtectionPolicyAndNativeContinuation(t *testin
 		{"source signed minimum", ProfileNative, ProfileOriginalCurrent, -32768, 3426},
 		{"source above hundred", ProfileNative, ProfileOriginalCurrent, 150, 10000},
 		{"source signed maximum", ProfileNative, ProfileOriginalCurrent, 32767, 10000},
-		{"native negative unchanged", ProfileOriginalCurrent, ProfileNative, -50, 9980},
-		{"retired negative unchanged", ProfileOriginalCurrent, ProfileNativeRetired, -50, 9980},
+		{"native negative", ProfileOriginalCurrent, ProfileNative, -50, 9970},
+		{"retired negative", ProfileOriginalCurrent, ProfileNativeRetired, -50, 9970},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := cbFighter(1, 0, 0, 1, 10)

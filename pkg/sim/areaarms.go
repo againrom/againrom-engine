@@ -30,7 +30,6 @@ type areaArm struct {
 	sacrifice    bool // damage from the caster's pools at impact
 	footprint    bool // MAGIC-FIREDIV-047
 	onMiss       bool // a weapon rider applies without a living hit
-	blow         bool // MAGIC-LIGHTDARK-044
 	poison       bool
 	// heldToNextPulse: the effect a cloud pulse lands lasts at least until
 	// the next pulse renews it, so a body standing in the cloud keeps it
@@ -59,7 +58,7 @@ var areaArms = [...]areaArm{
 		overlay: areaOverlay{drawn: true, slot: 3, secondPass: true}},
 	{arm: 9, layer: noAreaLayer, stages: 6, stage: acidStreamStage, firstStageDelay: 1},
 	{arm: 12, layer: 4, clears: []uint16{12, 17}, cancels: 17, unattributed: true, heldToNextPulse: true},
-	{arm: 17, layer: 5, clears: []uint16{12, 17}, cancels: 12, blow: true, heldToNextPulse: true},
+	{arm: 17, layer: 5, clears: []uint16{12, 17}, cancels: 12, heldToNextPulse: true},
 	{arm: 19, layer: 3, blocks: true, clears: []uint16{19}, inert: true, unattributed: true,
 		overlay: areaOverlay{drawn: true, slot: 1}},
 	{arm: 21, layer: noAreaLayer, stages: 32, stage: meteorStormStage, firstStageDelay: 1, draws: true},

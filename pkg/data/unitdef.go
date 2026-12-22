@@ -17,7 +17,7 @@ const (
 
 // The three destinations of the damage-routing slot this contract models, and
 // the two others. Arm 1 writes the second blow pair, which the definition
-// carries and a game that reads it applies (UnitDef.SecondPairRow); arm 2
+// carries (UnitDef.SecondPairRow, HERO-DMG2-029, R2-ENGINE-2920); arm 2
 // writes a third damage record nothing here reads, so an entry carrying it is
 // refused by name rather than silently given no damage: unexercised on both
 // shipped roots, so the cost is measured, and loudly wrong beats quietly wrong.

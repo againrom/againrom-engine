@@ -626,10 +626,11 @@ func TestAStartCarriesTheMapsRelationThroughEveryRebuild(t *testing.T) {
 func TestAStartedMissionFightsWithoutBeingTold(t *testing.T) {
 	m := hostileStartMap(t, 40, 40, mapload.Cell{X: 17, Y: 20})
 	m.Units = []alm.Unit{
-		{X: 20 << 8, Y: 20 << 8, ClassID: 7, UnitID: 1, GroupID: 1, Owner: 1},
-		{X: 22 << 8, Y: 20 << 8, ClassID: 7, UnitID: 2, GroupID: 2, Owner: 2},
+		{X: 20 << 8, Y: 20 << 8, ClassID: 0x40, ClassSubID: 1, UnitID: 1, GroupID: 1, Owner: 1},
+		{X: 22 << 8, Y: 20 << 8, ClassID: 0x40, ClassSubID: 1, UnitID: 2, GroupID: 2, Owner: 2},
 	}
-	w, _, err := mapload.StartMissionScripted(m, nil, mapload.DifficultyNormal, party(1), nil)
+	// Only an attacker with a definition runs the blow hook (AI-650).
+	w, _, err := mapload.StartMissionScripted(m, combatTable("fighter", combatRow(0, false)), mapload.DifficultyNormal, party(1), nil)
 	if err != nil {
 		t.Fatalf("StartMissionScripted: %v", err)
 	}

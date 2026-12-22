@@ -311,7 +311,7 @@ func TestTheAdjustmentLeavesReachAlone(t *testing.T) {
 // than being given no damage in silence.
 func TestARefusedEntryFailsTheWorldAndNamesItself(t *testing.T) {
 	bad := unitDefRow(200, 0, 30)
-	bad[11], bad[12], bad[13] = 4, 9, 1 // the second-pair arm
+	bad[11], bad[12], bad[13] = 4, 9, 2 // the third-pair arm
 
 	tbl := &mapload.Table{Units: defCollection{{}, {name: "Offender", params: bad}}}
 	m := &alm.Map{Width: 32, Height: 32, Units: []alm.Unit{{Owner: 1, X: 0x1000, Y: 0x1000, ClassID: 200}}}

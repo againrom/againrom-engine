@@ -119,9 +119,9 @@ func TestCastDamageDrawsThePhysicalStepFirst(t *testing.T) {
 		bless      bool
 		draws      int
 	}{
-		{"pair", 10, 12, false, 3},
-		{"empty pair keeps the physical draws", 0, 0, false, 2},
-		{"blessed source rolls Bless", 10, 12, true, 4},
+		{"pair", 10, 12, false, 2},
+		{"empty pair keeps the accuracy draw", 0, 0, false, 1},
+		{"blessed source rolls Bless", 10, 12, true, 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			caster := effectMage(1, 0, 0, 0)
@@ -136,8 +136,7 @@ func TestCastDamageDrawsThePhysicalStepFirst(t *testing.T) {
 			}
 		})
 	}
-	// On the original stream the empty physical spread draws nothing: one
-	// accuracy draw, one spread draw.
+	// The original stream takes the same two draws.
 	w := castDamageWorld(t, spEnt(1, 0, 0), spEnt(2, 3, 0))
 	originalStream(w, 99)
 	w.applySpellDamage(0, 1, SpellRule{ID: 1, Damaging: true, DamageMin: 10, DamageMax: 12}, 0)

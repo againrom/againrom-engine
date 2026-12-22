@@ -3594,14 +3594,18 @@ func TestALoadedMapFightsWithoutBeingTold(t *testing.T) {
 	var self, monsters [16]uint16
 	monsters[0] = 1 // slot 2 -> slot 1: hostile, and nothing the other way
 
-	w := mapload.FromALM(&alm.Map{
+	// Only an attacker with a definition runs the blow hook (AI-650).
+	w, err := mapload.FromALMWith(&alm.Map{
 		Width: 40, Height: 40,
 		Groups: []alm.Group{rosterRow("Self", self), rosterRow("Monsters", monsters)},
 		Units: []alm.Unit{
-			{X: 20 << 8, Y: 20 << 8, ClassID: 7, UnitID: 1, GroupID: 1, Owner: 1},
-			{X: 22 << 8, Y: 20 << 8, ClassID: 7, UnitID: 2, GroupID: 2, Owner: 2},
+			{X: 20 << 8, Y: 20 << 8, ClassID: 0x40, ClassSubID: 1, UnitID: 1, GroupID: 1, Owner: 1},
+			{X: 22 << 8, Y: 20 << 8, ClassID: 0x40, ClassSubID: 1, UnitID: 2, GroupID: 2, Owner: 2},
 		},
-	})
+	}, combatTable("fighter", combatRow(0, false)), mapload.DifficultyNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The store itself, before anything has been stepped: one way and one way
 	// only. A symmetric store fails right here.
 	if rel := w.Relations(); rel.Byte(2, 1) != 1 || rel.Byte(1, 2) != 0 {

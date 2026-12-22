@@ -106,7 +106,7 @@ func TestControlSpiritTakesNoBodyPastBonesAtTheCell(t *testing.T) {
 	w := csItemWorld(t, DomainAir)
 	w.entities[2].Decay = decayDarkStage
 	before := w.Hash()
-	if w.weaponSpellApply(0, 1, csRule(), 0, nil) || w.ordinaryEffectPayload(0, 2, w.spells[0], 17, blowDirect) || w.Hash() != before {
+	if w.weaponSpellApply(0, 1, csRule(), 0, nil) || w.ordinaryEffectPayload(0, 2, w.spells[0], 17) || w.Hash() != before {
 		t.Fatal("a body past bones was taken or the World changed")
 	}
 }

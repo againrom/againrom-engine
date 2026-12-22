@@ -50,7 +50,13 @@ func TestTargetOrderDeathBoundaryPreservesFinishing(t *testing.T) {
 			w := targetOrderWorld(t)
 			e, o := &w.entities[0], w.savedOrder(1)
 			e.AttackTarget, e.HasAttackTarget = 2, true
-			e.AttackPhase, e.AttackCountdown = AttackCharging, 3
+			// A swing counting down keeps a target at -10 for its blow
+			// (AI-640); a recovering attacker does not.
+			phase := AttackCharging
+			if hp <= -10 {
+				phase = AttackRelaxing
+			}
+			e.AttackPhase, e.AttackCountdown = phase, 3
 			o.Raw[9] = 1
 			binary.LittleEndian.PutUint32(o.Raw[0xc:], 2)
 			before := *o
@@ -246,7 +252,7 @@ func TestTargetOrderKeepsTypedNativeVictimBeforeIdentityMinting(t *testing.T) {
 func TestTargetDeathPreservesAnIndependentPendingVictim(t *testing.T) {
 	w := targetOrderWorld(t)
 	e, o := &w.entities[0], w.savedOrder(1)
-	e.AttackTarget, e.HasAttackTarget, e.AttackPhase, e.AttackCountdown = 2, true, AttackCharging, 3
+	e.AttackTarget, e.HasAttackTarget, e.AttackPhase, e.AttackCountdown = 2, true, AttackRelaxing, 3
 	e.PendingAttackTarget, e.HasPendingAttackTarget = 3, true
 	binary.LittleEndian.PutUint32(o.Raw[0xc:], 3)
 	w.entities[1].setCurrentHealth(-10)

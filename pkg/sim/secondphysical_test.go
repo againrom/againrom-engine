@@ -2,12 +2,13 @@ package sim
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 )
 
 // Literal scalar answers from HERO-DMG2-029/HERO-CLAMP-030, not the resolver.
-// Seed17's primary hit roll is -22. All spreads here are zero on purpose:
-// each present component must still consume its own draw.
+// The primary hit roll is a miss. All spreads here are zero on purpose: the
+// roll is the one draw.
 func TestSecondPhysicalIndependentComponent(t *testing.T) {
 	for _, tc := range []struct {
 		name               string
@@ -15,17 +16,16 @@ func TestSecondPhysicalIndependentComponent(t *testing.T) {
 		res                uint8
 		base               uint8
 		wantHP             int32
-		draws              int
 	}{
-		{"primary miss", 0, 0, 25, 0, 20, 85, 3},
-		{"primary absorbed", 2000, 1000, 25, 255, 20, 81, 4},
-		{"negative protection amplifies", 0, 1000, -25, 255, 20, 75, 3},
-		{"over protection clamps", 0, 0, 150, 0, 20, 100, 3},
-		{"signed word minimum", 0, 0, -32768, 0, 1, -229, 3},
-		{"negative primary cancels", 2000, 0, 25, 255, 20, 91, 4},
-		{"total clamps", 2000, 0, 100, 255, 20, 100, 4},
-		{"zero pair miss legacy", 0, 0, 25, 0, 0, 100, 2},
-		{"zero pair hit legacy", 2000, 0, 25, 0, 0, 89, 3},
+		{"primary miss", 0, 0, 25, 0, 20, 85},
+		{"primary absorbed", 2000, 1000, 25, 255, 20, 81},
+		{"negative protection amplifies", 0, 1000, -25, 255, 20, 75},
+		{"over protection clamps", 0, 0, 150, 0, 20, 100},
+		{"signed word minimum", 0, 0, -32768, 0, 1, -229},
+		{"negative primary cancels", 2000, 0, 25, 255, 20, 91},
+		{"total clamps", 2000, 0, 100, 255, 20, 100},
+		{"zero pair miss legacy", 0, 0, 25, 0, 0, 100},
+		{"zero pair hit legacy", 2000, 0, 25, 0, 0, 89},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, v := cbEnt(1, 1, 1), cbEnt(2, 2, 1)
@@ -35,14 +35,14 @@ func TestSecondPhysicalIndependentComponent(t *testing.T) {
 			v.Defence, v.Absorption = 1000, tc.absorb
 			v.Protection = [5]int32{50, tc.water, 80, 100, 100}
 			v.Resistance[0] = tc.res
-			w := cbWorld(t, 17, a, v)
+			w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r < 0 }), a, v)
 			before := w.rng.state
 			w.resolveBlow(0, 1, nil)
 			if got := cbAt(t, w, 2).HP; got != tc.wantHP {
 				t.Fatalf("HP=%d want%d", got, tc.wantHP)
 			}
-			if got := cbDraws(t, before, w.rng.state); got != tc.draws {
-				t.Fatalf("draws=%d want%d", got, tc.draws)
+			if got := cbDraws(t, before, w.rng.state); got != 1 {
+				t.Fatalf("draws=%d want the roll alone", got)
 			}
 		})
 	}
@@ -53,10 +53,11 @@ func TestSecondPhysicalSpreadAndDrawOrder(t *testing.T) {
 	a.SecondSpread, a.SecondaryDamage = 255, SecondaryDamage{Spread: 255}
 	v.Defence = 1000
 	w := cbWorld(t, 17, a, v)
+	script := &scriptedDraws{answers: map[int32][]int32{hitRollSpan: {80}, 255: {84, 57}}}
+	w.rng.scripted = script
 	w.resolveBlow(0, 1, nil)
-	// Independent SplitMix64 vector: draw3 maps to 84, draw4 to 57 in 0..255.
-	if got := cbAt(t, w, 2).HP; got != -41 {
-		t.Fatalf("spread-only ordered components HP=%d want -41", got)
+	if got := cbAt(t, w, 2).HP; got != -41 || !slices.Equal(script.widths, []int32{hitRollSpan, 255, 255}) {
+		t.Fatalf("spread-only ordered components HP=%d widths %v, want -41 and the roll, second and third parts", got, script.widths)
 	}
 }
 

@@ -67,15 +67,16 @@ func (w *World) endAttackOrder(i int) {
 // endAttackOnBody ends attacker i's order after a swing landed on body ti:
 // when the original stands the swing down is Unknown, so the engine does.
 func (w *World) endAttackOnBody(i, ti int) {
-	if w.game.blow.landsOnBody && !w.entities[ti].OrdinaryTargetable() {
+	if !w.entities[ti].OrdinaryTargetable() {
 		w.endAttackOrder(i)
 	}
 }
 
-// windUpLandsOnBody reports a swing already counting down that the build lets
-// land on a body another fighter took to -10 (blowRule.landsOnBody).
-func (w *World) windUpLandsOnBody(a Entity) bool {
-	return w.game.blow.landsOnBody && a.AttackPhase == AttackCharging && a.AttackCountdown > 0
+// windUpLandsOnBody reports a swing already counting down: it lands on a body
+// another fighter took to -10, as the strike tests no health of its victim
+// (AI-640, R2-ENGINE-2911).
+func windUpLandsOnBody(a Entity) bool {
+	return a.AttackPhase == AttackCharging && a.AttackCountdown > 0
 }
 
 // clearInvalidTargetReferences removes every action that can no longer name
@@ -95,7 +96,7 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 		if !w.entities[i].HasAttackTarget || w.entities[i].AttackTargetKind != AttackTargetUnit || w.entities[i].AttackTarget != target {
 			continue
 		}
-		if targetState.OrdinaryTargetable() || w.windUpLandsOnBody(w.entities[i]) {
+		if targetState.OrdinaryTargetable() || windUpLandsOnBody(w.entities[i]) {
 			continue
 		}
 		w.endAttackOrder(i)
