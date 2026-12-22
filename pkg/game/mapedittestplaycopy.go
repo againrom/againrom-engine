@@ -74,10 +74,7 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 func (c *testPlayCopy) write(profile RuntimeProfile) (mod.Mission, string, error) {
 	x := c.s.inspector
 	for {
-		if err := c.problem(); err != nil && c.leaveOut(err) {
-			continue
-		}
-		m, expected, err := c.compose()
+		m, expected, err := c.settled()
 		if err != nil {
 			return m, "", err
 		}
@@ -103,6 +100,17 @@ func (c *testPlayCopy) write(profile RuntimeProfile) (mod.Mission, string, error
 			}
 			return m, "", err
 		}
+	}
+}
+
+// settled composes the copy once the route checks refuse nothing more of the
+// author's missions that can be left out. It writes nothing.
+func (c *testPlayCopy) settled() (mod.Mission, []mod.Mission, error) {
+	for {
+		if err := c.problem(); err != nil && c.leaveOut(err) {
+			continue
+		}
+		return c.compose()
 	}
 }
 

@@ -612,7 +612,11 @@ func executeProbeInstant(base *sim.World, in sim.ScriptInstant) (*sim.World, ins
 	// runs the script pass before its body resolves casts and ages effects
 	// (SESS-TICK-006).
 	var after instantObservation
-	trace := sim.StepTracedAt(w, nil, func(w *sim.World) { after = observeInstant(w, in) })
+	trace := sim.StepTracedAt(w, nil, func(w *sim.World, p sim.ScriptPoint) {
+		if p.Slot != sim.ScriptNone {
+			after = observeInstant(w, in)
+		}
+	})
 	if !trace.Pass || len(trace.Firings) != 1 || len(trace.Firings[0].Instants) != 1 {
 		return nil, instantObservation{}, instantObservation{}, sim.ScriptInstantRun{}, fmt.Errorf("StepTraced did not return the one probe dispatch")
 	}

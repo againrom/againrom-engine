@@ -35,13 +35,30 @@ const (
 	typeStructure uint32 = 9
 )
 
+// NodeReferences counts the units, groups, players and structures node n names.
+func NodeReferences(n alm.ScriptNode) (units, groups, players, structures int) {
+	for _, t := range n.Type {
+		switch t {
+		case typeUnit:
+			units++
+		case typeGroup:
+			groups++
+		case typePlayer:
+			players++
+		case typeStructure:
+			structures++
+		}
+	}
+	return units, groups, players, structures
+}
+
 func isPlainParam(t uint32) bool {
 	return t == typeInt || t == typeX || t == typeY || t == typeConst
 }
 
-// runtimeAction reports an action node below the build floor: one that
+// RuntimeAction reports an action node below the build floor: one that
 // takes a source action slot, compiled or omitted.
-func runtimeAction(n alm.ScriptNode) bool { return n.Opcode < scriptBuildFloor }
+func RuntimeAction(n alm.ScriptNode) bool { return n.Opcode < scriptBuildFloor }
 
 // Compile-time forms do not reach runtime dispatch. ROM1 consumes drop cells;
 // ROM2 preserves packed coordinates without assigning an unknown consumer.
@@ -414,7 +431,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 		if n.Opcode != scriptDropOpcode || dropBodies[p.Drops].bind {
 			args, refd = bindScriptParams(n, refs, &rep, false, p)
 		}
-		if runtimeAction(n) {
+		if RuntimeAction(n) {
 			slot++
 		} else {
 			buildTime[n.ID] = true
@@ -628,7 +645,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 func ScriptRaises(src alm.Script, instants []sim.ScriptInstant, triggers []sim.ScriptTrigger) []ScriptRaise {
 	named := make(map[uint32]bool)
 	for _, action := range src.Actions {
-		if runtimeAction(action) {
+		if RuntimeAction(action) {
 			named[action.ID] = true
 		}
 	}

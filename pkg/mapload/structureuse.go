@@ -10,7 +10,7 @@ import (
 // PointerSlots is the action slot of each map object, by object index, that
 // a type-11c record with a nonzero gate names; the last record wins
 // (R2-ENGINE-512). The slot counts the first Position action nodes that
-// runtimeAction admits, the compiler's own source slot (R2-ENGINE-520), and
+// RuntimeAction admits, the compiler's own source slot (R2-ENGINE-520), and
 // may be 0. An object no record names holds PointerUnnamed; a map without
 // such a record gives nil.
 func PointerSlots(m *alm.Map) []int32 {
@@ -49,7 +49,7 @@ func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []al
 }
 
 // actionSlot is the compiler's source slot of the action node at position: the
-// count of earlier nodes runtimeAction admits (R2-ENGINE-520, R2-ENGINE-1670).
+// count of earlier nodes RuntimeAction admits (R2-ENGINE-520, R2-ENGINE-1670).
 // ok is false for a position past the action array.
 func actionSlot(actions []alm.ScriptNode, position uint32) (int32, bool) {
 	if uint64(position) >= uint64(len(actions)) {
@@ -57,7 +57,7 @@ func actionSlot(actions []alm.ScriptNode, position uint32) (int32, bool) {
 	}
 	slot := int32(0)
 	for _, n := range actions[:position] {
-		if runtimeAction(n) {
+		if RuntimeAction(n) {
 			slot++
 		}
 	}

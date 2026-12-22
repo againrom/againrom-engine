@@ -741,13 +741,19 @@ func levelRow(c data.Collection, name string, level, town int) (int, error) {
 // the row's grants (at a new game's start, every member). The first member
 // leads: the mission's player character is she.
 func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload.PartyMember, newGame bool) ([]mapload.PartyMember, error) {
+	return f.townInstall().guestParty(f.Town, m, town, ref, continuing, newGame, f.textSelector())
+}
+
+// guestParty is the party over the install's definitions and the registry of
+// from; selector is the font a mod character's own name is encoded for.
+func (in townInstall) guestParty(from *Town, m mod.Mission, town int, ref, continuing []mapload.PartyMember, newGame bool, selector int) ([]mapload.PartyMember, error) {
 	again := func(key string) (mapload.PartyMember, bool) {
 		for _, p := range continuing {
 			if registryKey(p) == key {
 				return mapload.CloneParty([]mapload.PartyMember{p})[0], true
 			}
 		}
-		return f.Town.metMember(key, ref)
+		return from.metMember(key, ref)
 	}
 	if m.MainParty {
 		// The main party plays the link as it stands: ref is the waiting
@@ -767,7 +773,7 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 			chapter = town
 		}
 		if !ok {
-			member, ok = townCompanion(f.townInstall(), chapter, m.Guest, ref)
+			member, ok = townCompanion(in, chapter, m.Guest, ref)
 			member.ID = companionKey(m.Guest)
 		}
 		if !ok {
@@ -788,18 +794,18 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 				member = hero
 			}
 		} else {
-			c, _ := catalogCharacter(f.Table, g.Character)
+			c, _ := catalogCharacter(in.table, g.Character)
 			ok := false
 			if member, ok = again(guestMemberID(c)); !ok {
 				var err error
-				if member, err = f.guestMember(g, town, ref); err != nil {
+				if member, err = in.guestMember(g, town, ref, selector); err != nil {
 					return nil, err
 				}
 				built = true
 			}
 		}
 		if built {
-			if err := grantGuestMember(&member, g, f.Table); err != nil {
+			if err := grantGuestMember(&member, g, in.table); err != nil {
 				return nil, fmt.Errorf("party member %s: %v", g.ID(), err)
 			}
 		}

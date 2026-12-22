@@ -234,8 +234,19 @@ type ScriptTrace struct {
 	Won      uint32
 	Lost     uint32
 	Outcome  Outcome
-	// at sees the World after each instant the pass runs (StepTracedAt).
-	at func(*World)
+	// at sees the World at each ScriptPoint of the pass (StepTracedAt).
+	at func(*World, ScriptPoint)
+}
+
+// ScriptPoint is a place in a script pass: before compiled trigger Trigger's
+// conditions are compared where Slot is ScriptNone, else right after its
+// action slot Slot ran.
+type ScriptPoint struct{ Trigger, Slot int32 }
+
+// ObserveScriptPair is a pair of w's own program as the pass evaluates it: the
+// two values and whether its comparison holds.
+func ObserveScriptPair(w *World, p ScriptPair) (left, right int32, holds bool) {
+	return w.pairHolds(p)
 }
 
 // Empty reports whether this trace observed nothing at all: no phase ran on the
@@ -290,6 +301,9 @@ func (tr *ScriptTrace) triggerStart(w *World, i int32, t ScriptTrigger) int {
 		Trigger: i, Latch: t.Latch, Once: t.Once,
 		LatchBefore: w.latch(t.Latch), FirstFailed: ScriptNone,
 	})
+	if tr.at != nil {
+		tr.at(w, ScriptPoint{Trigger: i, Slot: ScriptNone})
+	}
 	return len(tr.Triggers) - 1
 }
 
@@ -371,7 +385,7 @@ func (tr *ScriptTrace) instantDone(w *World, firing int, slot int32, instant int
 	}
 	tr.Firings[firing].Instants = append(tr.Firings[firing].Instants, r)
 	if tr.at != nil {
-		tr.at(w)
+		tr.at(w, ScriptPoint{Trigger: tr.Firings[firing].Trigger, Slot: slot})
 	}
 }
 

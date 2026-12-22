@@ -126,6 +126,7 @@ modder or developer can notice gets no entry.
 - [BASE] A coin on a purse below zero, once lifted, shows 0 in the pack until you let it go, as in the original.
 - [ROM2] On a multiplayer map the buildings of a player who shares his sight with you stay named and can be pointed at, even out of your own sight.
 - [ROM2] With cheats unlocked, the lines of the Alt+letter debug keys now stay for 10 seconds, as in the original, instead of 3, and Alt+U has its empty line under the heading.
+- [BASE] A program that drives the map editor can try one trigger of the open map without playing it (`try_trigger`): the answer gives the values its conditions compare, whether it fires, and what each action changed or why it changed nothing. Nothing is written.
 
 ## 0.177.0
 

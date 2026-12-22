@@ -263,9 +263,9 @@ var dataKinds = []DataKind{
 		Paths:      []string{"assets/spells/*.png", "assets/spells/*.16a", "assets/spells/*.256"},
 		references: []Reference{SpellIcon, SpellEffect},
 		Name:       "spells", Files: []string{SpellsFile}, Key: "`target`, a spell name (Spell names), and the field; `[global]` keys",
-		Class: CatalogData, Layer: LayerKept, Owner: "the spell switch, position, book size and shop story",
+		Class: CatalogData, Layer: LayerMerged,
 		Base:   "the spell rows of the definition table, each keyed by its catalog name; the rows of the mods merge one per spell",
-		Shared: "no: one field of one spell, and one global key, is set by one mod",
+		Shared: "yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not",
 		read:   readSpells, write: writeSpells,
 		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftSpells,
 		summary: func(d Data) string {

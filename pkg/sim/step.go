@@ -392,10 +392,11 @@ func StepTraced(w *World, cmds []Command) ScriptTrace {
 	return tr
 }
 
-// StepTracedAt is StepTraced with at called on the World right after each
-// instant the script pass runs, before the rest of the tick moves the state
-// the instant wrote. at observes; it must not change the World.
-func StepTracedAt(w *World, cmds []Command, at func(*World)) ScriptTrace {
+// StepTracedAt is StepTraced with at called on the World before each trigger's
+// conditions are compared and right after each instant the script pass runs,
+// before the rest of the tick moves the state the instant wrote. at observes;
+// it must not change the World.
+func StepTracedAt(w *World, cmds []Command, at func(*World, ScriptPoint)) ScriptTrace {
 	tr := ScriptTrace{at: at}
 	stepWorld(w, cmds, &tr, nil, nil)
 	tr.at = nil

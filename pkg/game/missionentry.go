@@ -391,6 +391,37 @@ type missionDisplay struct {
 	smoothRegen        bool
 }
 
+// startSeated starts the decoded map as r's mission and seats its World as the
+// mission begins, before any screen or driver; r takes the mission's hero.
+func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Difficulty, ports missionPorts) (*Mission, *originalFog, error) {
+	// The guest record is the request's town's: a new game's candidate town
+	// holds it before the session adopts that town.
+	town := r.town
+	if town == nil {
+		town = ports.session.Town
+	}
+	table := ports.install.missionTable()
+	r.hero = newMissionHero(table, town.missionIdentity(r.n, tableMissions(table)))
+	ms, fog, err := startMission(*r, mv, addr, diff, ports)
+	if err != nil {
+		return nil, nil, err
+	}
+	if r.fresh() {
+		r.fill.declareOutposts(ms.World)
+		if err := r.fill.seatLocalHuman(ms.World); err != nil {
+			return nil, nil, err
+		}
+		// The Self loop reads the local seat, so it runs after it; a LOAD
+		// reads the mark from the file instead (R2-ENGINE-535).
+		ms.World.MarkSelfDiplomacy(mapload.SelfMark(ms.Map))
+	}
+	if err := seatWorld(*r, ports.rules(), table, ms, mv.Viewer); err != nil {
+		return nil, nil, err
+	}
+	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
+	return ms, fog, nil
+}
+
 // enterMission builds the complete map screen for one mission and returns the
 // seams the map screen runs it through. It performs every fallible step and
 // commits nothing itself: the live-driver assignment goes to r.activate when
@@ -425,32 +456,10 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 			ports.audio.release(mv.Viewer)
 		}
 	}()
-	// The guest record is the request's town's: a new game's candidate town
-	// holds it before the session adopts that town.
-	town := r.town
-	if town == nil {
-		town = ports.session.Town
-	}
-	r.hero = newMissionHero(ports.install.missionTable(),
-		town.missionIdentity(r.n, tableMissions(ports.install.missionTable())))
-	ms, fog, err := startMission(r, mv, addr, diff, ports)
+	ms, fog, err := startSeated(&r, mv, addr, diff, ports)
 	if err != nil {
 		return preparedMap{}, err
 	}
-	if r.fresh() {
-		r.fill.declareOutposts(ms.World)
-		if err := r.fill.seatLocalHuman(ms.World); err != nil {
-			return preparedMap{}, err
-		}
-		// The Self loop reads the local seat, so it runs after it; a LOAD
-		// reads the mark from the file instead (R2-ENGINE-535).
-		ms.World.MarkSelfDiplomacy(mapload.SelfMark(ms.Map))
-	}
-	err = seatWorld(r, ports.rules(), ports.install.missionTable(), ms, mv.Viewer)
-	if err != nil {
-		return preparedMap{}, err
-	}
-	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
 	mv.Viewer.SetMissionCutscene(r.n)
 	// The install words, fonts and pictures reach the viewer before openMission
 	// builds the initial inventory descriptions. ui.flow.enter writes the words
