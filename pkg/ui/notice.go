@@ -224,6 +224,9 @@ func (l Dialog) WithBody(f *text.Font, s string) Dialog {
 	if pitch <= 0 {
 		return l
 	}
+	if l.Fit != (pageFit{}) {
+		return l.fitPage(f, s)
+	}
 	more := len(noticeBodyLines(l, f, s, 0)) - max(0, l.Text.Dy()/pitch)
 	more = min(more, (frame.H-l.Box.Dy())/pitch)
 	if more <= 0 {
@@ -1038,6 +1041,9 @@ func (v *Viewer) noticeLayout() Dialog {
 		state := v.noticeButtonState
 		state.Disabled = l.ButtonState.Disabled
 		l.ButtonState, l.SecondaryState = state, v.noticeSecondState
+		if l.TitleTop != 0 {
+			l.Title, l.TitleInk = v.Words().OutcomeText(v.noticeKind.row().terminal), l.TextColor
+		}
 		l = l.WithBody(v.font, v.notice)
 	}
 	return l

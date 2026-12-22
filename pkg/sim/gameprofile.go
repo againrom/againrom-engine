@@ -255,9 +255,8 @@ type gameProfile struct {
 	// DefaultAutoCast (DIV-3007); the first game reads Off (DIV-3006).
 	autoCastDefault autoCastDefaultRule
 	computerSupport supportCastPolicy
-	// absentFloorPercent: the floor's share of maximum mana for a Player that
-	// carries no percentage (DIV-2600).
-	absentFloorPercent uint32
+	// bareFloorIsMaximum: a unit that wears nothing, of a Player that carries
+	// no percentage, takes its whole maximum mana as the floor (DIV-2600).
 	bareFloorIsMaximum bool
 	// computerHealOwnSide: a computer mage's automatic heal reaches its own
 	// owner and allied owners alone (DIV-4756).
@@ -519,7 +518,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
 				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
-				absentFloorPercent:         95,
 				bareFloorIsMaximum:         true,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
@@ -647,7 +645,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
 				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal, groupPassOnly: true},
-				absentFloorPercent:         25,
 				bareFloorIsMaximum:         false,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,

@@ -50,6 +50,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Backspace in the name field of the Save Game window removes one character even when the name is selected; before, it cleared the whole name.
 - [ROM1] In the Load window, OK is dark and does nothing while there are no saves, as in the original; before, it closed the window.
 - [BASE] The moving parts of a large building seen only in part now run or stand still as in the original, and when the building comes back into sight they go on from where they stopped instead of jumping.
+- [ROM2] The page after a lost mission now has the size and layout of the original: the title "Mission Failed" stands above the reason, and the page grows with the text. A loss without a reason of its own shows the title alone.
 
 ### For map makers and modders
 

@@ -2,7 +2,10 @@ package ui
 
 import (
 	"image"
+	"strings"
 	"testing"
+
+	"againrom/pkg/render/text"
 )
 
 // screenBox is the open kind's popup rectangle on the live frame, in frame pixels.
@@ -35,17 +38,32 @@ func TestSecondGameSuccessPopupAndButtons(t *testing.T) {
 	}
 }
 
+// The failure page's height, place and buttons by its lines, for a font 15
+// high; no installed text passes 3 lines (R2-ENGINE-5438).
 func TestSecondGameFailurePageGeometry(t *testing.T) {
 	_, v := inspectionFixture(t, image.Pt(640, 480))
 	v.frameW, v.frameH = 640, 480
-	v.SetMissionScreen(MissionScreen{NoticeOnScreen: true, Outcome: SecondGameOutcomeReport()})
-	got := screenBox(v, NoticeFailure)
-	if got.Min.X != 76 || got.Dx() != 488 {
-		t.Fatalf("failure page %v, want x 76 width 488", got)
+	f := panelFont()
+	for i := range f.Glyphs {
+		f.Glyphs[i].Height, f.Glyphs[i].Pixels = 15, make([]text.Pixel, f.Glyphs[i].Width*15)
 	}
-	l := v.noticeLayout()
-	if l.Button.Min.X != 61 || l.Button.Max.X != 427 || l.Button.Dy() != 24 || l.SecondaryButton.Min.Y != l.Button.Max.Y {
-		t.Fatalf("failure buttons %v %v", l.Button, l.SecondaryButton)
+	v.SetFont(f)
+	v.SetMissionScreen(MissionScreen{NoticeOnScreen: true, Outcome: SecondGameOutcomeReport()})
+	word := strings.Repeat("a", 250/f.Advance("a")) + " "
+	for _, c := range []struct{ lines, top, height int }{{0, 156, 232}, {1, 156, 232}, {2, 124, 296}, {4, 124, 296}, {5, 92, 360}, {40, 56, 424}} {
+		v.SetNotice(strings.TrimSpace(strings.Repeat(word, c.lines)), NoticeFailure)
+		if got, want := screenBox(v, NoticeFailure), image.Rect(76, c.top, 564, c.top+c.height); got != want {
+			t.Fatalf("%d lines: failure page %v, want %v", c.lines, got, want)
+		}
+		l := v.noticeLayout()
+		if h := c.height; l.Button != image.Rect(61, h-96, 427, h-72) || l.SecondaryButton != image.Rect(61, h-72, 427, h-48) ||
+			l.Text.Min != image.Pt(40, 68) || l.Text.Dx() != 408 || l.Text.Max.Y > l.Button.Min.Y {
+			t.Fatalf("%d lines: text %v, buttons %v %v", c.lines, l.Text, l.Button, l.SecondaryButton)
+		}
+		lines := layoutDialog(l, f).Lines
+		if title := lines[0]; title.At.Y != 48 || title.Runs[0].Text != v.Words().OutcomeText(true) {
+			t.Fatalf("%d lines: title %+v", c.lines, title)
+		}
 	}
 }
 

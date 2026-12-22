@@ -136,7 +136,7 @@ func TestEscortHealComparesSignedWords(t *testing.T) {
 	}
 }
 
-// No percentage: first game full mana, or 95 percent if equipped; second a quarter.
+// No percentage: first game full mana, or 95 percent if equipped; second 95 percent.
 func TestEscortHealFloorWithoutAPercentage(t *testing.T) {
 	for _, tc := range []struct {
 		second      bool
@@ -146,7 +146,7 @@ func TestEscortHealFloorWithoutAPercentage(t *testing.T) {
 	}{
 		{false, false, 99, 1, false}, {false, false, 99, 3, false}, {false, false, 49, 2, true}, {false, false, 49, 4, true},
 		{false, true, 99, 1, true}, {false, true, 99, 2, false}, {false, true, 99, 3, false}, {false, true, 49, 2, true},
-		{true, false, 99, 3, true}, {true, false, 99, 4, false},
+		{true, false, 99, 1, true}, {true, false, 99, 2, false}, {true, false, 99, 3, false}, {true, false, 49, 3, true},
 	} {
 		w, _ := secondHealWorld(t, tc.second)
 		w.autoHealing[2] = autoHealingPolicy{}

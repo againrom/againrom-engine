@@ -95,6 +95,10 @@ func manaFloorWord(maxMana int32, percent uint32) uint16 {
 	return uint16(int32(int16(maxMana)) * int32(percent) / 100)
 }
 
+// builtFloorPercent is the percentage a Player is built with in both games
+// (AI-968, R2-ENGINE-5227).
+const builtFloorPercent = 95
+
 // manaFloor is the unit's floor word, derived where it stores none.
 func (w *World) manaFloor(e Entity) int32 {
 	if s := e.ActorLoad.Source; s.Class != 0 {
@@ -102,7 +106,7 @@ func (w *World) manaFloor(e Entity) int32 {
 	}
 	percent, present := w.AutoHealing(e.Owner)
 	if !present {
-		percent = w.game.absentFloorPercent
+		percent = builtFloorPercent
 		if w.game.bareFloorIsMaximum && w.wearsNothing(e.ID) {
 			percent = 100
 		}

@@ -1,6 +1,11 @@
 package ui
 
-import "image"
+import (
+	"image"
+
+	"againrom/pkg/render/frame"
+	"againrom/pkg/render/text"
+)
 
 // OutcomeGeometry is one outcome page's rectangles in the 640x480 design
 // space (Box) and page-relative (the rest). An empty rectangle keeps the
@@ -9,6 +14,31 @@ type OutcomeGeometry struct {
 	Box, Text, Button, Secondary image.Rectangle
 	FrameInset                   int
 	CenterText                   bool
+	// TitleTop heads the page with the failure title at that Dialog.TitleTop;
+	// Fit is the page's height by its body.
+	TitleTop int
+	Fit      pageFit
+}
+
+// pageFit is a page whose height follows its body: the text ends under its
+// last line, the box Tail below that snaps to whole frame tiles and is centred,
+// and Below more pixels are added under it. The zero value fits nothing.
+type pageFit struct{ Tail, Below int }
+
+// fitPage is l with the height its fit gives body s: Text holds the wrapped
+// lines and both buttons keep their distance from the page's bottom. The page
+// stops at the last frame tile the design space holds (R2-ENGINE-5438).
+func (l Dialog) fitPage(f *text.Font, s string) Dialog {
+	lines := len(noticeBodyLines(l, f, s, 0))
+	l.Text.Max.Y = l.Text.Min.Y + lines*(f.Height()+l.Pitch)
+	_, h := snapDialogSize(0, min(l.Text.Max.Y+l.Fit.Tail, frame.H-l.Fit.Below))
+	top := min((frame.H-h)/2, frame.H-h-l.Fit.Below)
+	h += l.Fit.Below
+	l.Text.Max.Y = min(l.Text.Max.Y, h-l.Fit.Below-l.Fit.Tail+dialogSnapTileH-1)
+	down := image.Pt(0, h-l.Box.Dy())
+	l.Button, l.SecondaryButton = l.Button.Add(down), l.SecondaryButton.Add(down)
+	l.Box = image.Rect(l.Box.Min.X, top, l.Box.Max.X, top+h)
+	return l
 }
 
 // OutcomeReport is a game's victory and failure page geometry; the zero value
@@ -30,18 +60,18 @@ func (g OutcomeGeometry) onto(l, base Dialog) Dialog {
 	l.Button = pick(g.Button, base.Button)
 	l.SecondaryButton = pick(g.Secondary, base.SecondaryButton)
 	l.FrameInset, l.CenterText = g.FrameInset, g.CenterText
+	l.TitleTop, l.Fit = g.TitleTop, g.Fit
 	return l
 }
 
 // SecondGameOutcomeReport is the second game's pages: the victory popup built
 // 384x180 and snapped to whole frame tiles, centred on the frame, with its
-// text and two buttons; the failure page snapped from 576x280 (width and
-// buttons only, its height and text stay authored).
+// text and two buttons; the failure page snapped from 576x280 with its title
+// row at 48, its text from 68 and the height its body gives it.
 func SecondGameOutcomeReport() OutcomeReport {
 	pop := newDialogGeometry(384, 180).Rectangle
-	fail := newDialogGeometry(576, 280).Rectangle
-	authored := AuthoredFailureLayout().Box
-	w := fail.Dx()
+	fail := newDialogGeometry(576, 280)
+	w, h := fail.W(), fail.Dy()
 	return OutcomeReport{
 		Success: OutcomeGeometry{
 			Box:        pop,
@@ -52,10 +82,13 @@ func SecondGameOutcomeReport() OutcomeReport {
 			CenterText: true,
 		},
 		Failure: OutcomeGeometry{
-			Box:        image.Rect(fail.Min.X, authored.Min.Y, fail.Max.X, authored.Max.Y),
-			Button:     image.Rect(w/8, 84, 7*w/8, 108),
-			Secondary:  image.Rect(w/8, 108, 7*w/8, 132),
+			Box:        fail.Rectangle,
+			TitleTop:   44,
+			Text:       image.Rect(40, 68, w-40, h-76),
+			Button:     image.Rect(w/8, h-96, 7*w/8, h-72),
+			Secondary:  image.Rect(w/8, h-72, 7*w/8, h-48),
 			FrameInset: dialogShadowBand,
+			Fit:        pageFit{Tail: 144, Below: dialogSnapTileH},
 		},
 	}
 }

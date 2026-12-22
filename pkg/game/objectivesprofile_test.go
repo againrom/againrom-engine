@@ -60,11 +60,11 @@ func TestObjectivesAndOutcomeAnswersPerGame(t *testing.T) {
 		{"first lost reason 2", base.GameROM1, sim.OutcomeLost, 2, "generic"},
 		{"second won", base.GameROM2, sim.OutcomeWon, 2, "generic"},
 		{"second lost reason 2", base.GameROM2, sim.OutcomeLost, 2, "dead hero"},
-		{"second lost empty entry", base.GameROM2, sim.OutcomeLost, 3, "generic"},
+		{"second lost empty entry", base.GameROM2, sim.OutcomeLost, 3, ""},
 		{"second lost reason 4", base.GameROM2, sim.OutcomeLost, 4, "lost caravan"},
-		{"second lost past entries", base.GameROM2, sim.OutcomeLost, 5, "generic"},
-		{"second lost reason 1", base.GameROM2, sim.OutcomeLost, 1, "generic"},
-		{"second lost reason 0", base.GameROM2, sim.OutcomeLost, 0, "generic"},
+		{"second lost past entries", base.GameROM2, sim.OutcomeLost, 5, ""},
+		{"second lost reason 1", base.GameROM2, sim.OutcomeLost, 1, ""},
+		{"second lost reason 0", base.GameROM2, sim.OutcomeLost, 0, ""},
 	}
 	for _, tc := range outcomes {
 		t.Run("outcome "+tc.name, func(t *testing.T) {

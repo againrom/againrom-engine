@@ -139,6 +139,8 @@ type Dialog struct {
 	Fill, Border, TextColor, ButtonFill, ButtonBorder, ButtonText color.RGBA
 	// GrowText makes Text hold every line of its body (WithBody, DIV-4229).
 	GrowText bool
+	// Fit, when set, gives the box the height of its body (fitPage).
+	Fit pageFit
 	// FrameInset is a shadow band kept inside Box beyond the style's own, and
 	// CenterText centres each body line on the text rectangle's middle.
 	FrameInset int

@@ -51,7 +51,7 @@ func lossReasonMission(t *testing.T, fallen []sim.EntityID, checks []sim.ScriptC
 
 // Each event that loses a second-game mission stores the reason
 // missionLossReason gives it, and the notice shows that reason's failure
-// entry; a reason outside the entries shows the generic body.
+// entry; a reason outside the entries leaves the page its title alone.
 func TestMissionLossReasonPerEvent(t *testing.T) {
 	for _, id := range []sim.EntityID{1, 2} {
 		mw, _ := lossReasonMission(t, nil, nil, nil, nil)
@@ -103,9 +103,6 @@ func TestMissionLossReasonPerEvent(t *testing.T) {
 			mw, v := lossReasonMission(t, tc.fallen, tc.checks, tc.instants, tc.triggers)
 			missionSteps(mw, 1)
 			want := tc.want
-			if want == "" {
-				want = missionOutcomeText(mw.view, sim.OutcomeLost)
-			}
 			if mw.mission.outcome != sim.OutcomeLost || mw.mission.lossReason != tc.reason {
 				t.Fatalf("outcome %v with reason %d, want lost with reason %d", mw.mission.outcome, mw.mission.lossReason, tc.reason)
 			}
