@@ -22,6 +22,5 @@ func (r worldProfileRow) String() string {
 // playsSecondGame reports whether every profile answer pkg/game reads is the
 // second game's.
 func playsSecondGame(w *sim.World) bool {
-	return w.SpellGame() == rules.SpellGameSecond && w.NativeMovers() && w.KeepsCastRetain() && w.ResidueOverBookCasts() &&
-		w.SavesMissionFog()
+	return w.SpellGame() == rules.SpellGameSecond && w.NativeMovers() && w.KeepsCastRetain() && w.ResidueOverBookCasts()
 }

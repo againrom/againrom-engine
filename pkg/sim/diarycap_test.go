@@ -64,13 +64,3 @@ func TestSecondGameFoldCapsAtFourteen(t *testing.T) {
 		t.Fatalf("folded entries %+v, want one entry at row 68 with count 14", e)
 	}
 }
-
-// Only the second game draws a card at the full level under the show-map
-// cheat (R2-ENGINE-1269).
-func TestShowMapFullCardIsTheSecondGameProfile(t *testing.T) {
-	first, _ := diaryKillRun(t, false, 0)
-	second, _ := diaryKillRun(t, true, 0)
-	if first.ShowMapFullCard() || !second.ShowMapFullCard() {
-		t.Fatalf("show-map full card: first %v second %v", first.ShowMapFullCard(), second.ShowMapFullCard())
-	}
-}

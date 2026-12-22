@@ -1,25 +1,5 @@
 package sim
 
-// stackCountRule selects how a merged stack computes its count. The zero
-// value adds in 32 bits; the word rule keeps the low 16 bits of the sum.
-type stackCountRule uint8
-
-const (
-	stackCountFull stackCountRule = iota
-	stackCountWord
-)
-
-// mergeStackCount returns the count of a stack merged from held and add
-// under rule. The full rule adds in 32 bits and wraps there. The word rule
-// returns the sum modulo 65536.
-func mergeStackCount(rule stackCountRule, held, add uint32) uint32 {
-	sum := held + add
-	if rule == stackCountWord {
-		return sum & 0xffff
-	}
-	return sum
-}
-
 // stackUnitWeight is the weight of one unit of st, as containerWeight
 // counts it.
 func (w *World) stackUnitWeight(st ItemStack) int32 {
@@ -29,18 +9,17 @@ func (w *World) stackUnitWeight(st ItemStack) int32 {
 	return w.itemWeightOf(st.Code)
 }
 
-// mergeLiveCount adds add units to element k of actor i's container under
-// the game's count rule. When the word rule wraps the stored count, the
-// pack weight still grows by the unit weight times the whole incoming count,
-// so the difference between the full sum and the stored count is added to
-// the accumulator here; the enclosing load mutation adds the stored delta.
+// mergeLiveCount adds add units to element k of actor i's container and keeps
+// the low 16 bits of the sum, as both games store a live stack's count. When
+// that count wraps, the pack weight still grows by the unit weight times the
+// whole incoming count (ITEM-286, R2-ENGINE-4568), so the difference between
+// the full sum and the stored count is added to the accumulator here; the
+// enclosing load mutation adds the stored delta.
 func (w *World) mergeLiveCount(i, k int, add uint32) {
 	st := &w.carried[i][k]
-	rule := w.game.stackCount
-	held := st.Count
-	st.Count = mergeStackCount(rule, held, add)
-	full := uint64(held) + uint64(add)
-	if rule != stackCountWord || full == uint64(st.Count) || !w.entities[i].ActorLoad.Present {
+	full := uint64(st.Count) + uint64(add)
+	st.Count = uint32(uint16(full))
+	if full == uint64(st.Count) || !w.entities[i].ActorLoad.Present {
 		return
 	}
 	w.entities[i].ActorLoad.Accumulator += int32(uint64(uint32(w.stackUnitWeight(*st))) * (full - uint64(st.Count)))

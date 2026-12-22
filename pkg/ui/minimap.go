@@ -159,12 +159,7 @@ func (v *Viewer) minimapSymbolicRules() minimapRules {
 			return minimapSymbolicPixel(t, state, crystal)
 		},
 		marks: minimapMarkRules{
-			colour: func(owner uint32) (color.RGBA, bool) {
-				if owner == v.localOwner {
-					return v.missionScreen.MinimapLocal, true
-				}
-				return color.RGBA{}, true
-			},
+			colour: func(uint32) (color.RGBA, bool) { return color.RGBA{}, true },
 			unit: func(e MapEntity) bool {
 				inGrid := e.Cell.X >= 0 && e.Cell.Y >= 0 && e.Cell.X < v.grid.Width && e.Cell.Y < v.grid.Height
 				return inGrid && (e.Life == LifeAlive || e.Restorable)

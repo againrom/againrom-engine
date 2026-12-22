@@ -118,7 +118,7 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 	case PanelFieldMoveSpeed:
 		return 167
 	case PanelFieldSkillsHeading:
-		if s.Char.Band == CharacterBandCreature && !s.PreserveCreatureSkillsHeading {
+		if s.Char.Band == CharacterBandCreature && !s.CreatureSkillsHeadingHelpKept {
 			return 188
 		}
 		return 168

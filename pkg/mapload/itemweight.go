@@ -137,11 +137,8 @@ func DeclareCodeWeights(w *sim.World, t *Table, codes []uint16) {
 
 // bindMergeOperands binds the constructor rows of every code the world
 // weighs, which a pack merge reads a plain item's operands from
-// (sim.EffectiveJoin). A table with StoredFormMerge binds none.
+// (sim.EffectiveJoin).
 func bindMergeOperands(w *sim.World, t *Table) {
-	if t.StoredFormMerge {
-		return
-	}
 	var rows []sim.ItemWeight
 	for _, iw := range w.ItemWeights() {
 		built := SourceConstructedItem(sim.PlainItem(iw.Code), t)

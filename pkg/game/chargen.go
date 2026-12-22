@@ -426,7 +426,7 @@ func (f *FrontEnd) ChargenPreview(res ui.ChargenResult) ui.ChargenPreview {
 	// production panel owns the corresponding CELL -, - rendering; prediction
 	// of the mission's spawn cell would be a second placement path.
 	preview.Subject.Unplaced = true
-	if member.Mage && !tableFiles(f.Table).releasedSpellReadout {
+	if member.Mage {
 		worn := mapload.MemberItemEquipment(member, f.Table)
 		base, spread, ok := generatorCardDamage(mapload.SpellGameOf(f.Table), worn[0], mapload.TableRules(f.Table), mapload.SpellRules(f.Table))
 		preview.Subject.Combat.WeaponSpellDamageKnown = ok

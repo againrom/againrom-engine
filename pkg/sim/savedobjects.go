@@ -829,7 +829,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				continue
 			}
 			sum := uint64(held.Value.Count) + uint64(row.Value.Count)
-			count := mergeStackCount(stackCountFull, held.Value.Count, row.Value.Count)
+			count := held.Value.Count + row.Value.Count
 			if count == 0 {
 				return fmt.Errorf("sim: saved merge would create an invalid zero native count")
 			}
@@ -881,7 +881,7 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 		return fmt.Errorf("sim: invalid saved value merge")
 	}
 	sum := uint64(held.Value.Count) + uint64(value.Count)
-	count := mergeStackCount(stackCountFull, held.Value.Count, value.Count)
+	count := held.Value.Count + value.Count
 	if count == 0 {
 		return fmt.Errorf("sim: saved merge would create an invalid zero native count")
 	}

@@ -17,9 +17,9 @@ import (
 // hostile creature while the hero is near and none after he leaves, and a
 // 4x2 mark on a two-cell mound. Each owner colour is computed here from data:
 // entry 164 of owner table (player-table colour & 15) of human.pal, the
-// table the first game's marks use (MISSION-085). The loss control is the
-// second game's manifest without the minimap lookup: the symbolic minimap
-// draws no structure mark.
+// table the first game's marks use (MISSION-085); the hero's is table 0's.
+// The loss control is the second game's manifest without the minimap lookup:
+// the symbolic minimap draws no structure mark.
 func TestReleaseSecondGameMinimapMarks(t *testing.T) {
 	f := releaseFront(t)
 	if f.Archives.Game() != base.GameROM2 {
@@ -81,7 +81,8 @@ func TestReleaseSecondGameMinimapMarks(t *testing.T) {
 		t.Fatal("the hero has no entity")
 	}
 	local := hero.Owner
-	heroBlue := color.RGBA{R: 82, G: 121, B: 231, A: 0xff}
+	first := f.Units.OwnerPalettes[0][164]
+	heroBlue := color.RGBA{R: first.R, G: first.G, B: first.B, A: 0xff}
 	if on, size := mark(cell(hero), heroBlue); !on || size != image.Pt(2, 2) {
 		t.Errorf("hero mark at %v: drawn=%v size=%v, want light blue 2x2", cell(hero), on, size)
 	}

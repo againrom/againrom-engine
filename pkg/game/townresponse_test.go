@@ -185,6 +185,7 @@ func TestShopSelectionSpeaksOneRecordingAndNewSelectionReplacesIt(t *testing.T) 
 		{Code: 0x0e15, Kind: 5, Count: 1, Price: 100, Effects: []sim.ItemEffect{{Kind: 42, Operand: 3}}},
 		{Code: 0x0101, Count: 1, Price: 100},
 	}
+	drawsAgain(f.Shop)
 	s := f.townUI
 	s.atSquare()
 	s.Choose(1)

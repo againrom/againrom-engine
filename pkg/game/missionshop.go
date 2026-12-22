@@ -77,7 +77,7 @@ func (mw *mapWorld) refillPageShops(s *missionShopState, full uint32) {
 			continue
 		}
 		seed := shopExtraRollSeed(shop.drawSeed ^ int64(id)<<32 ^ int64(full))
-		if shop.policy.arrivalRefill(shop, shopArrival{draw: seededShopDraw(seed), tables: shop.tables, table: shop.tbl, multiplier: shop.stockMultiplier, location: shop.location}) {
+		if shop.refill(shopArrival{draw: seededShopDraw(seed), tables: shop.tables, table: shop.tbl, multiplier: shop.stockMultiplier, location: shop.location}) {
 			s.pending[id] = 0
 		}
 	}

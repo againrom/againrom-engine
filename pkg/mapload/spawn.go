@@ -79,11 +79,6 @@ type Table struct {
 	// SlotPlayers.
 	FreshPlayers PlayerPolicy
 
-	// StoredFormMerge binds no constructor rows for pack merges, so a plain
-	// item and a constructed one of the same code stay apart; false is the
-	// first game's (DIV-762).
-	StoredFormMerge bool
-
 	// CreatureBooks is the creature book source; nil is
 	// FirstGameCreatureBooks.
 	CreatureBooks *CreatureBooks
@@ -109,9 +104,6 @@ type Table struct {
 	// ClassStatCaps caps each statistic at its class-and-sex base
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool
-
-	// RangedFillsHands: a ranged class fills both hands; false is the first game's.
-	RangedFillsHands bool
 
 	// ActorKindWords gives every actor the kind word and main skill its row
 	// and producer state (R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525);
@@ -579,16 +571,12 @@ func (serverKeys) resolve(u alm.Unit, t *Table) Resolution {
 
 // CreatureDifficulty is one game's arithmetic for a creature a map places:
 // the fraction of its maximum health the weakening setting leaves, whether
-// that setting also shifts Wimpy right by one, whether a map may keep every
-// creature at its row, and whether the row's damage pair passes through two
-// bytes. The second game's value is R2-ENGINE-1002's;
+// that setting also shifts Wimpy right by one, and whether the row's damage
+// pair passes through two bytes. The second game's value is R2-ENGINE-1002's;
 // the product is truncated as the first game's is (DIV-4698).
 type CreatureDifficulty struct {
 	EasyHealthNum, EasyHealthDen int32
 	EasyHalvesWimpy              bool
-	// MapKeepsRows: a map whose Word70 is above 1 sets the session flag
-	// that leaves every creature at its row (R2-ENGINE-509).
-	MapKeepsRows bool
 	// ByteDamage: the row's damage pair is the one its two attack bytes
 	// give back (data.UnitDef.ByteStoredDamage, R2-ENGINE-483).
 	ByteDamage bool
@@ -611,7 +599,7 @@ var (
 	// FirstGameCreatureDifficulty is two thirds of the health.
 	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100, UnstoredDamage: [2]int32{1, 1}}
 	// SecondGameCreatureDifficulty is half the health and half the Wimpy.
-	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, MapKeepsRows: true, ByteDamage: true, OwnedGoldUnread: true, RowWordStats: true, ScalesAuthoredHealth: true}
+	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, ByteDamage: true, OwnedGoldUnread: true, RowWordStats: true, ScalesAuthoredHealth: true}
 )
 
 // creatureDifficulty is t's rule; nil is the first game's.
@@ -936,9 +924,8 @@ func weaponHands(w *data.Weapon, t *Table) (int32, bool) {
 	return p[weaponHandsColumn], true
 }
 
-// WeaponBlocksShield is the inverse view of WeaponAllowsShield: a ranged
-// weapon, or one in the decoded Hands=2 population, cannot share the held
-// slots with a shield.
+// WeaponBlocksShield is the inverse view of WeaponAllowsShield: a weapon of
+// the decoded Hands=2 population cannot share the held slots with a shield.
 func WeaponBlocksShield(code data.ItemCode, t *Table) bool {
 	return !WeaponAllowsShield(code, t)
 }

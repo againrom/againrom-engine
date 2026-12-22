@@ -260,10 +260,10 @@ func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 			close(gate.gate)
 			<-done
 			rows, err := store.List()
-			if err != nil || len(rows) == 0 || rows[len(rows)-1].Name != "game0000.sav" && rows[0].Name != "game0000.sav" {
+			if err != nil || len(rows) == 0 || rows[len(rows)-1].Name != "game9999.sav" && rows[0].Name != "game9999.sav" {
 				t.Fatalf("automatic save missing after %s: %v %v", step.name, rows, err)
 			}
-			raw, err := store.Read("game0000.sav")
+			raw, err := store.Read("game9999.sav")
 			if err != nil || len(raw) == 0 {
 				t.Fatal("automatic save unreadable", err)
 			}
@@ -272,7 +272,7 @@ func TestAutosaveInFlightOrdersLaterSavesLoadAndExit(t *testing.T) {
 }
 
 // An automatic save that finishes late never replaces a file the player wrote
-// after it began: it only ever claims a new name.
+// after it began: it only ever writes the restart save.
 func TestAutosaveFinishingLateKeepsEarlierPlayerFiles(t *testing.T) {
 	f, app, store, gate := missionStartOrderFixture(t)
 	manual := filepath.Join(store.Dir, "game0000.sav")
@@ -288,13 +288,13 @@ func TestAutosaveFinishingLateKeepsEarlierPlayerFiles(t *testing.T) {
 	if got, err := os.ReadFile(manual); err != nil || string(got) != "player file" {
 		t.Fatal("automatic save replaced a player file", err)
 	}
-	if _, err := os.Stat(filepath.Join(store.Dir, "game0001.sav")); err != nil {
-		t.Fatal("automatic save did not claim the next free name", err)
+	if _, err := os.Stat(filepath.Join(store.Dir, "game9999.sav")); err != nil {
+		t.Fatal("automatic save did not write the restart save", err)
 	}
 }
 
-// Mission end while the write is in flight changes nothing the worker reads:
-// the file holds the captured mission start.
+// Mission end while the write is in flight changes nothing the worker reads,
+// and the next mission's start replaces the one restart save.
 func TestAutosaveInFlightSurvivesLeavingTheMission(t *testing.T) {
 	f, app, store, gate := missionStartOrderFixture(t)
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
@@ -309,11 +309,12 @@ func TestAutosaveInFlightSurvivesLeavingTheMission(t *testing.T) {
 	}
 	close(gate.gate)
 	app.FlushBackground()
-	if _, err := store.Read("game0000.sav"); err != nil {
-		t.Fatal("first mission's automatic save lost", err)
+	rows, err := store.List()
+	if err != nil || len(rows) != 1 || rows[0].Name != "game9999.sav" {
+		t.Fatal("two mission starts did not leave the one restart save", rows, err)
 	}
-	if _, err := store.Read("game0001.sav"); err != nil {
-		t.Fatal("second mission's automatic save lost", err)
+	if _, err := store.Read("game9999.sav"); err != nil {
+		t.Fatal("the restart save is unreadable", err)
 	}
 }
 

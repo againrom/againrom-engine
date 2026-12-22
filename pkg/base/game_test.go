@@ -86,9 +86,9 @@ func TestCorpseRulesBelongToTheSecondGameBuilds(t *testing.T) {
 	}
 }
 
-func TestCreatureResistanceHeadingFollowsEdition(t *testing.T) {
-	if got := (Profile{}).CreatureResistanceHeading(); !got {
-		t.Fatal("the default profile does not keep the first game's creature heading")
+func TestCreatureHeadingHelpFollowsEdition(t *testing.T) {
+	if got := (Profile{}).CreatureHeadingResistHelp(); !got {
+		t.Fatal("the default profile does not keep the first game's creature heading help")
 	}
 	for _, tc := range []struct {
 		id   string
@@ -101,11 +101,11 @@ func TestCreatureResistanceHeadingFollowsEdition(t *testing.T) {
 		if !ok {
 			t.Fatalf("profile %s is absent", tc.id)
 		}
-		if got := profile.Edition().CreatureResistanceHeading; got != tc.want {
-			t.Errorf("profile %s creature resistance heading = %v, want %v", tc.id, got, tc.want)
+		if got := profile.Edition().CreatureHeadingResistHelp; got != tc.want {
+			t.Errorf("profile %s creature heading help = %v, want %v", tc.id, got, tc.want)
 		}
-		if got := profile.CreatureResistanceHeading(); got != tc.want {
-			t.Errorf("profile %s creature resistance heading accessor = %v, want %v", tc.id, got, tc.want)
+		if got := profile.CreatureHeadingResistHelp(); got != tc.want {
+			t.Errorf("profile %s creature heading help accessor = %v, want %v", tc.id, got, tc.want)
 		}
 	}
 }

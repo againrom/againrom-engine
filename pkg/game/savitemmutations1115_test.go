@@ -109,9 +109,8 @@ func itemMutationOpen(t *testing.T, defensive int32, shared bool) (*FrontEnd, *u
 }
 
 // expectLoadedFog is what a first-game LOAD makes of a saved snapshot's fog.
-// Exploration crosses SAV (SAV-FOG-061); the visible layer is the party's
-// stamp at the loaded state (TERR-FOG-268), ORed into exploration, rather than
-// the sample taken before the SAVE. The second game restores both planes.
+// Both planes cross the save (DIV-805), and the party's stamp at the loaded
+// state (TERR-FOG-268) is ORed into both. The second game takes no stamp.
 func expectLoadedFog(t *testing.T, s *Snapshot) {
 	t.Helper()
 	if s.Residue.FogVisible == nil {
@@ -125,7 +124,7 @@ func expectLoadedFog(t *testing.T, s *Snapshot) {
 		return
 	}
 	stamp := centredSight(&world, sim.SelfSlot)
-	visible, explored := make([]byte, len(s.Residue.FogVisible)), slices.Clone(s.Residue.FogExplored)
+	visible, explored := slices.Clone(s.Residue.FogVisible), slices.Clone(s.Residue.FogExplored)
 	for i := range visible {
 		if i < len(stamp) && stamp[i] != 0 {
 			visible[i], explored[i] = 1, 1

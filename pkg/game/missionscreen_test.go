@@ -1,7 +1,6 @@
 package game
 
 import (
-	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 		want  ui.MissionScreen
 	}{
 		{"first", &firstGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, InstalledGold: true, HeldItemToFront: true, EnterClosesDocuments: true, OwnerRampNumerals: true, TipOutlivesMission: true}},
-		{"second", &secondGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true}},
+		{"second", &secondGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true}},
 	} {
 		if tc.files.missionScreen != tc.want {
 			t.Errorf("%s game: mission screen %+v, want %+v", tc.name, tc.files.missionScreen, tc.want)

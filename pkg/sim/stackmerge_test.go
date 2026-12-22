@@ -2,37 +2,15 @@ package sim
 
 import "testing"
 
-func TestStackMergeCountRules(t *testing.T) {
-	cases := []struct {
-		name            string
-		rule            stackCountRule
-		held, add, want uint32
-	}{
-		{"full 65535+1", stackCountFull, 65535, 1, 65536},
-		{"full wraps at 32 bits", stackCountFull, ^uint32(0), 1, 0},
-		{"word 65535+1", stackCountWord, 65535, 1, 0},
-		{"word 40000+40000", stackCountWord, 40000, 40000, 14464},
-		{"word 1+2", stackCountWord, 1, 2, 3},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := mergeStackCount(tc.rule, tc.held, tc.add); got != tc.want {
-				t.Fatalf("mergeStackCount(%d, %d, %d) = %d, want %d", tc.rule, tc.held, tc.add, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestStackMergePickupCountAndWeight(t *testing.T) {
 	const code = uint16(0x0e01)
 	const weight = int32(7)
 	for _, tc := range []struct {
-		name      string
-		second    bool
-		wantCount uint32
+		name   string
+		second bool
 	}{
-		{"first game", false, 65536},
-		{"second game", true, 0},
+		{"first game", false},
+		{"second game", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var s *Script
@@ -72,8 +50,8 @@ func TestStackMergePickupCountAndWeight(t *testing.T) {
 				t.Fatalf("TakeSack: %v", err)
 			}
 			stacks := w.carried[0]
-			if len(stacks) != 1 || stacks[0].Code != code || stacks[0].Count != tc.wantCount {
-				t.Fatalf("carried stacks = %+v, want code %#x count %d", stacks, code, tc.wantCount)
+			if len(stacks) != 1 || stacks[0].Code != code || stacks[0].Count != 0 {
+				t.Fatalf("carried stacks = %+v, want code %#x count 0", stacks, code)
 			}
 			if got := w.entities[0].ActorLoad.Accumulator - before; got != weight {
 				t.Fatalf("accumulator grew by %d, want %d", got, weight)

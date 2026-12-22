@@ -206,7 +206,7 @@ func (w *World) sourceTopologyPutCarried(i int, item ItemInstance, trace *source
 		}
 		for alias, node := range g.pack {
 			if node == g.pack[at] {
-				w.carried[i][alias].Count = mergeStackCount(stackCountFull, w.carried[i][alias].Count, quantity)
+				w.carried[i][alias].Count += quantity
 				if alias != at {
 					w.entities[i].ActorLoad.Accumulator += int32(held.Weight) * int32(quantity)
 				}

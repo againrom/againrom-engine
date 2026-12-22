@@ -1441,17 +1441,10 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	if p.Carry != nil && p.Carry.LiveLoad != nil {
 		s.Weight, s.Speed = int(p.Carry.LiveLoad.Load), int(p.Carry.LiveLoad.DisplaySpeed())
 	}
-	skillXP := d.SkillXP
-	if p.Carry != nil {
-		skillXP = p.Carry.SkillXP
-	}
-	// A generated person's original +0x1c value is one percent of the five
-	// trained skill-XP dwords (slots 1..5). Only its nonzero state is consumed here.
 	// Player characters are already excluded by flags bit 0. Every party and
 	// inn subject is a person for the card value: an inn stock Unit is built
 	// with no book (TAVERN-035).
-	s.OriginalPanel.XPValue = tableFiles(t).spellcasterValue(partyOriginalPanelXPValue(p, t, originalHumanPanelXPValue(skillXP)),
-		maxMana, p.KnownSpells, true)
+	s.OriginalPanel.XPValue = tableFiles(t).spellcasterValue(maxMana, p.KnownSpells, true)
 	for i := range s.Char.Protection {
 		s.Char.Protection[i] = int(d.Protection[i])
 		s.Char.Resistance[i] = int(d.Resistance[i])
@@ -1459,25 +1452,12 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 	if weapon := mapload.MemberWeapon(p, t); weapon != nil {
 		s.Char.Weapon = weapon.Name
 	}
-	if !tableFiles(t).releasedSpellReadout {
-		if p.Mage {
-			s.Combat.WeaponSpellKnown = true
-			worn := mapload.MemberItemEquipment(p, t)
-			base, spread, ok := mageCardDamage(mapload.SpellGameOf(t), worn[0], mapload.TableRules(t), mapload.SpellRules(t))
-			s.Combat.WeaponSpellDamageKnown = ok
-			s.Combat.SpellDamageBase, s.Combat.SpellDamageSpread = base, spread
-		}
-		return s
-	}
-	spellID, _ := mapload.SpellIDByToken(t, d.Combat.SpellName)
-	spell, ok := sim.WeaponSpellCharacteristicsFor(mapload.SpellGameOf(t), mapload.TableRules(t), sim.Entity{MaxMana: mana, WeaponSpell: spellID,
-		WeaponSpellLevel: d.Combat.SpellPower}, mapload.SpellRules(t))
-	if ok {
+	if p.Mage {
 		s.Combat.WeaponSpellKnown = true
-		if spell.HasDamage {
-			s.Combat.WeaponSpellDamageKnown = true
-			s.Combat.SpellDamageBase, s.Combat.SpellDamageSpread = spell.DamageMin, spell.DamageMax-spell.DamageMin
-		}
+		worn := mapload.MemberItemEquipment(p, t)
+		base, spread, ok := mageCardDamage(mapload.SpellGameOf(t), worn[0], mapload.TableRules(t), mapload.SpellRules(t))
+		s.Combat.WeaponSpellDamageKnown = ok
+		s.Combat.SpellDamageBase, s.Combat.SpellDamageSpread = base, spread
 	}
 	return s
 }
@@ -1498,25 +1478,6 @@ func originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.Or
 
 func originalHumanPanelXPValue(skillXP [data.SkillSlots]int32) int32 {
 	return sim.HumanExperienceValue(skillXP)
-}
-
-// partyOriginalPanelXPValue returns actor+0x1c for the two party shapes. A
-// generated person stores one percent of his six skill-XP values there
-// (ITEM-ARMFOLD-033). A hired flat unit retains its Units-row XPValue, the
-// same value mapload puts on its mission entity (AI-WITHDRAW-027). The lookup
-// is needed only before a mission exists; once placed, entityDraws reads the
-// live Entity.XPValue directly.
-func partyOriginalPanelXPValue(p mapload.PartyMember, t *mapload.Table, humanXP int32) int32 {
-	if p.PlayerCharacter || p.Class < 0x1a || t == nil || t.Units == nil {
-		return humanXP
-	}
-	for i := 1; i < t.Units.Len(); i++ {
-		def, err := data.NewUnitDef(t.Units.EntryName(i), t.Units.EntryParams(i))
-		if err == nil && def.TypeID == p.Class {
-			return def.XPValue
-		}
-	}
-	return humanXP
 }
 
 // canonicalizePartyAppearance re-derives every party member's DRAWN BODY from
@@ -5360,30 +5321,20 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			char.ExperienceWithheld = !sim.InPersistBand(e.TypeID)
 		}
 
-		spell, weaponSpellKnown := sim.WeaponSpellCharacteristicsFor(mw.world.SpellGame(), mw.world.Rules(), e, spells)
+		// Only a mage's card states a spell for its weapon (HERO-172,
+		// R2-ENGINE-5313).
+		weaponSpellKnown, spellDamageKnown := char.Known && char.Mage, false
 		spellBase, spellSpread := int64(0), int64(0)
-		spellDamageKnown := weaponSpellKnown && spell.HasDamage
-		if spellDamageKnown {
-			spellBase, spellSpread = spell.DamageMin, spell.DamageMax-spell.DamageMin
-		}
-		if mw.files().mageCardWeaponSpell {
-			weaponSpellKnown, spellDamageKnown, spellBase, spellSpread = char.Known && char.Mage, false, 0, 0
-			if weaponSpellKnown {
-				worn, _ := mw.world.EquippedItems(e.ID)
-				spellBase, spellSpread, spellDamageKnown = mageCardDamage(mw.world.SpellGame(), worn[0], mw.world.Rules(), spells)
-			}
+		if weaponSpellKnown {
+			worn, _ := mw.world.EquippedItems(e.ID)
+			spellBase, spellSpread, spellDamageKnown = mageCardDamage(mw.world.SpellGame(), worn[0], mw.world.Rules(), spells)
 		}
 		playerCharacter := mw.isGuarded(e.ID)
-		panelXPValue := e.XPValue
-		person := e.TypeID >= 0 && e.TypeID < 0x1a
-		if person {
-			panelXPValue = originalHumanPanelXPValue(e.SkillXP)
-		}
 		var missionTable *mapload.Table
 		if mw.mission != nil {
 			missionTable = mw.mission.table
 		}
-		panelXPValue = tableFiles(missionTable).spellcasterValue(panelXPValue, e.MaxMana, e.KnownSpells, person)
+		panelXPValue := tableFiles(missionTable).spellcasterValue(e.MaxMana, e.KnownSpells, e.TypeID >= 0 && e.TypeID < 0x1a)
 		clientClass := mw.spellClientClass(e.ID, e.Class)
 		draws[i] = ui.MapEntity{ID: uint32(e.ID), UnitNameIndex: nameIndex,
 			DrawCategory:    category,

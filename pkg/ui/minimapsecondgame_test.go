@@ -9,15 +9,14 @@ import (
 )
 
 // The second game's first-mission marks through the one mark list: the
-// hero's mark takes the mission screen's local colour, a one-cell structure
+// hero's mark takes row 0 of the owner palettes, a one-cell structure
 // (the signpost) and a two-cell one (a mound) their class extents in their
 // owner's shade, a hostile creature one cell in its owner's shade while its
 // cell is visible and none under fog (R2-ENGINE-593, MISSION-085). After a
 // LOAD the hero's mark takes the owner's shade (R2-ENGINE-5673).
 func TestSecondGameMinimapMarksThroughTheOneList(t *testing.T) {
-	blue := color.RGBA{R: 82, G: 121, B: 231, A: 255}
 	v := originalViewer(t, 32, 32)
-	v.SetMissionScreen(MissionScreen{MinimapLocal: blue})
+	v.SetMissionScreen(MissionScreen{MinimapLocalRow0: true})
 	v.structureSet = &terrain.StructureSet{}
 	v.structureSet.Classes[74] = &terrain.StructureClass{ID: 74, TileWidth: 1, TileHeight: 1}
 	v.structureSet.Classes[26] = &terrain.StructureClass{ID: 26, TileWidth: 2, TileHeight: 1}
@@ -48,7 +47,7 @@ func TestSecondGameMinimapMarksThroughTheOneList(t *testing.T) {
 		p    image.Point
 		want color.RGBA
 	}{
-		{"hero", px(image.Pt(9, 10), 7, 7), blue},
+		{"hero", px(image.Pt(9, 10), 7, 7), shades[0]},
 		{"signpost", px(image.Pt(10, 9), 0, 7), shades[8]},
 		{"past the signpost", px(image.Pt(11, 9), 0, 0), lookup.RGBAAt(11, 9)},
 		{"creature", px(image.Pt(13, 12), 7, 0), shades[3]},
@@ -74,6 +73,6 @@ func TestSecondGameMinimapMarksThroughTheOneList(t *testing.T) {
 
 	v.UseOwnerMinimapMark()
 	if got := originalContent(t, v, px(image.Pt(9, 10), 3, 3)); got != shades[1] {
-		t.Errorf("without a local colour the hero's mark is %v, want owner shade %v", got, shades[1])
+		t.Errorf("after a LOAD the hero's mark is %v, want owner shade %v", got, shades[1])
 	}
 }

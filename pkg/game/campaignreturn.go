@@ -100,17 +100,14 @@ func (t *Town) newShop(in townInstall) *Shop {
 // newShopAt is newShop at the value cap ceiling, a session map Shop's own.
 func (t *Town) newShopAt(in townInstall, ceiling int32) *Shop {
 	shop := NewShop(ceiling)
-	shop.stockMultiplier = in.stockMultiplier
 	ids := []int{t.townID()}
 	for _, entry := range t.camp.Towns.chapterTowns() {
 		ids = append(ids, entry.ID)
 	}
 	shop.location = t.townID()
 	shop.deriveRecords(ids)
-	if shop.profile().fillOnArrival {
-		seed, stock := in.draw.seeded(shopSeed(t.Chapter(), t.finishedCount(), ceiling))
-		shop.GenerateWith(in.table, seed, stock)
-	}
+	shop.refill(shopArrival{table: in.table, multiplier: in.stockMultiplier, location: t.townID(), draw: in.draw,
+		campaign: shopSeed(t.Chapter(), t.finishedCount(), ceiling)})
 	return shop
 }
 

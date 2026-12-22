@@ -1,12 +1,10 @@
 package game
 
 import (
-	"bytes"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -166,29 +164,15 @@ func TestReleaseCreatureCardUsesInstalledResistanceHeading(t *testing.T) {
 			if subject.Char.Band != control.band {
 				t.Fatalf("card band %d, want %d", subject.Char.Band, control.band)
 			}
-			if subject.PreserveCreatureSkillsHeading == firstGame {
-				t.Fatal("the creature heading's edition scope differs from the installed game")
+			if subject.CreatureSkillsHeadingHelpKept == firstGame {
+				t.Fatal("the creature heading help's edition scope differs from the installed game")
 			}
-			legacySubject := subject
-			legacySubject.PreserveCreatureSkillsHeading = true
-			legacy := creatureResistanceHeading(t, ui.CharacterPanelReport(layout, font, legacySubject), layout.Pad.Y+26+68)
-			if legacy.Label != subject.Words.PanelCaptions[27] {
-				t.Fatal("the main baseline does not draw the complete installed slot-27 heading")
-			}
-			row := creatureResistanceHeading(t, ui.CharacterPanelReport(layout, font, subject), legacy.At.Y)
-			t.Logf("subject=%s actual-left=%s actual-right=%s right-x=%d legacy-left=%s legacy-right=%s legacy-right-x=%d", control.name,
-				decodeInstallText(row.Label), decodeInstallText(row.RightLabel), row.At.X+row.RightX,
-				decodeInstallText(legacy.Label), decodeInstallText(legacy.RightLabel), legacy.At.X+legacy.RightX)
-			geometry := row
-			geometry.Label = legacy.Label
-			if !reflect.DeepEqual(geometry, legacy) {
-				t.Fatalf("the heading changed its legacy right cell or geometry: actual=%+v legacy=%+v", row, legacy)
-			}
-			expected := legacy.Label
-			changedCreature := firstGame && control.band == ui.CharacterBandCreature
-			if changedCreature {
+			creature := control.band == ui.CharacterBandCreature
+			expected := subject.Words.PanelCaptions[27]
+			if creature {
 				expected = subject.Words.PanelCaptions[28]
 			}
+			row := creatureResistanceHeading(t, ui.CharacterPanelReport(layout, font, subject), layout.Pad.Y+26+68)
 			if row.Label != expected {
 				t.Fatalf("installed heading %q, want %q", decodeInstallText(row.Label), decodeInstallText(expected))
 			}
@@ -202,24 +186,7 @@ func TestReleaseCreatureCardUsesInstalledResistanceHeading(t *testing.T) {
 			}
 			body := image.NewRGBA(image.Rectangle{Max: layout.Size})
 			draw.Draw(body, body.Bounds(), pic, image.Pt(16, 0), draw.Src)
-			old := ui.RenderCharacterPanel(layout, font, legacySubject)
-			changed := image.Rect(row.At.X, row.At.Y, row.At.X+64, row.At.Y+font.Height())
-			changes := 0
-			for y := 0; y < layout.Size.Y; y++ {
-				for x := 0; x < layout.Size.X; x++ {
-					if body.RGBAAt(x, y) == old.RGBAAt(x, y) {
-						continue
-					}
-					if !changedCreature || !image.Pt(x, y).In(changed) {
-						t.Fatalf("the actual card changed outside its creature heading at %d,%d", x, y)
-					}
-					changes++
-				}
-			}
-			if changedCreature {
-				if changes == 0 || bytes.Equal(body.Pix, old.Pix) {
-					t.Fatal("the creature card still draws the old skills heading")
-				}
+			if creature {
 				glyphs := image.NewRGBA(image.Rect(0, 0, layout.Size.X, font.Height()))
 				creatureResistancePaint(oracle, glyphs, expected, row.At.X, selector)
 				ink := 0
@@ -237,6 +204,9 @@ func TestReleaseCreatureCardUsesInstalledResistanceHeading(t *testing.T) {
 				}
 				if ink == 0 {
 					t.Fatal("the independent heading glyphs paint no pixel")
+				}
+				if !firstGame {
+					return
 				}
 				if !subject.Combat.Known || subject.Words.Hover[188] == "" {
 					t.Fatal("the live creature hover lacks its combat-row overlap control or installed slot 188")
@@ -269,7 +239,7 @@ func TestReleaseCreatureCardUsesInstalledResistanceHeading(t *testing.T) {
 					}
 				}
 			}
-			t.Logf("mission=10 subject=%s id=%d heading=%s width=%d/%d right-heading-x=%d card-font=raw-%s font-height=%d changed-pixels=%d remaining-card=main-slot27", control.name, control.id, decodeInstallText(expected), width, row.Width, row.At.X+row.RightX, fontBase, font.Height(), changes)
+			t.Logf("mission=10 subject=%s id=%d heading=%s width=%d/%d right-heading-x=%d card-font=raw-%s font-height=%d", control.name, control.id, decodeInstallText(expected), width, row.Width, row.At.X+row.RightX, fontBase, font.Height())
 		})
 	}
 	if f.live.world.Hash() != before {

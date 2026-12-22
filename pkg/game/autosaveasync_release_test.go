@@ -28,7 +28,7 @@ func TestReleaseAutosaveWorkerWritesTheFrameThreadBytesInMission(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.FlushBackground()
-	start, err := store.Read("game0000.sav")
+	start, err := store.Read("game9999.sav")
 	if err != nil {
 		t.Fatal("mission start autosave missing", err)
 	}

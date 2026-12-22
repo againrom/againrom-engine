@@ -20,6 +20,7 @@ func TestShopEntryOpensFirstStockedShelf(t *testing.T) {
 			for _, shelf := range tc.stock {
 				f.Shop.shelves[shelf] = []ShopItem{{Count: 1}}
 			}
+			drawsAgain(f.Shop)
 			s := f.townUI
 			s.atSquare()
 			s.shelfBase, s.packBase, s.shopBook = 8, 5, true

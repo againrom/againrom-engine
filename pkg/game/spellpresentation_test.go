@@ -235,7 +235,7 @@ func TestEachGameNamesItsSpellsFromItsOwnTables(t *testing.T) {
 // Weapon's stream instead.
 func TestItemSpellLinesFollowTheArm(t *testing.T) {
 	second := base.GameROM2.Edition()
-	words := ui.AuthoredWords()
+	words := spellWeaponWords()
 	lines := func(id int, name string, power int32, duration int32, edition *base.Edition) []string {
 		table, weapon := staffTooltipTable(t, id, name, power, 6, 5, 15, duration)
 		if edition != nil {
@@ -244,16 +244,16 @@ func TestItemSpellLinesFollowTheArm(t *testing.T) {
 		item := sim.ItemInstance{Code: uint16(weapon.Code), Effects: []sim.ItemEffect{castSpellEffect(uint16(id), power)}}
 		return itemInstanceInfoLines(item, table, words)
 	}
-	if got := lines(18, "Stone Curse", 0, 10, &second); !slices.Contains(got, fmt.Sprintf("%s: %d", words.ItemRange, 5)) ||
-		!slices.Contains(got, "Duration: 0.0 -  0.0") {
+	if got := lines(18, "Stone Curse", 40, 10, &second); !slices.Contains(got, fmt.Sprintf("%s: %d", words.Hover[123], 5)) ||
+		!slices.Contains(got, "Duration: 0.0 -  6.0") {
 		t.Fatalf("second-game Stone Curse card = %q", got)
 	}
-	if got := lines(11, "Prismatic Spray", 40, 0, &second); !slices.Contains(got, fmt.Sprintf("%s: %d", words.ItemRays, 4)) ||
-		!slices.Contains(got, fmt.Sprintf("%s: %d", words.ItemRange, 5)) {
+	if got := lines(11, "Prismatic Spray", 40, 0, &second); !slices.Contains(got, fmt.Sprintf("%s: %d", words.Hover[186], 4)) ||
+		!slices.Contains(got, fmt.Sprintf("%s: %d", words.Hover[123], 5)) {
 		t.Fatalf("second-game Prismatic Spray card = %q", got)
 	}
-	if got := lines(11, "Prismatic Spray", 40, 0, nil); slices.Contains(got, fmt.Sprintf("%s: %d", words.ItemRays, 4)) ||
-		!slices.Contains(got, words.ItemRange+": 5") {
+	if got := lines(11, "Prismatic Spray", 40, 0, nil); slices.Contains(got, fmt.Sprintf("%s: %d", words.Hover[186], 4)) ||
+		!slices.Contains(got, words.Hover[123]+": 5") {
 		t.Fatalf("first-game row 11 card = %q", got)
 	}
 }

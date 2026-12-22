@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"image/color"
 )
 
 // MissionScreen is one game's mission screen layout data, read by the one
@@ -15,10 +14,10 @@ type MissionScreen struct {
 	// NoticeOnScreen centres a mission notice on the whole frame, the 640x480
 	// place plus (192,144) at 1024x768 (R2-ENGINE-588), not on the map view.
 	NoticeOnScreen bool
-	// MinimapLocal is the local player's mark colour on both minimaps; zero
-	// keeps minimapLocalColor on the symbolic one and the owner's shade on the
-	// installed one.
-	MinimapLocal color.RGBA
+	// MinimapLocalRow0 gives the local player's minimap marks row 0 of the
+	// owner palettes, the colour number he holds in a session begun by a new
+	// game (R2-ENGINE-5673); off, the row of his map colour.
+	MinimapLocalRow0 bool
 	// Outcome is the game's victory and failure page geometry.
 	Outcome OutcomeReport
 	// MovieOnScreen centres a movie on the live frame at its 640x480 place
@@ -73,9 +72,9 @@ const (
 	ShroudEdgeGradient
 )
 
-// UseOwnerMinimapMark gives the local player's minimap marks the shade of its
-// map colour in place of the game's own local colour (R2-ENGINE-5673).
-func (v *Viewer) UseOwnerMinimapMark() { v.missionScreen.MinimapLocal = color.RGBA{} }
+// UseOwnerMinimapMark gives the local player's minimap marks the row of his map
+// colour, the number he holds after a LOAD (R2-ENGINE-5673).
+func (v *Viewer) UseOwnerMinimapMark() { v.missionScreen.MinimapLocalRow0 = false }
 
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {

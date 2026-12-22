@@ -1076,23 +1076,19 @@ func TestSameCodeShieldSwapRefreshesCombatPopupAndSave(t *testing.T) {
 }
 
 func TestLiveRangedWeaponEquipDisplacesShieldButOneHandedWeaponCoexists(t *testing.T) {
-	table := eqDefsTable(t)
+	table := shieldWearTable(t)
 	shield := sim.ItemInstance{Code: eqShieldCode, Kind: 1, Price: 701,
 		Effects: []sim.ItemEffect{{Kind: 15, Operand: 4}}}
 	for _, tc := range []struct {
 		name       string
 		weaponCode uint16
 		wantMove   uint16
-		secondGame bool
 	}{
-		{"ranged weapon, second game", eqBowCode, 2, true},
-		{"ranged weapon outside two hands, first game", eqBowCode, 0, false},
-		{"one-handed weapon", eqSwordCode, 0, false},
+		{"ranged weapon of two hands", swLongbowCode, 2},
+		{"ranged weapon outside two hands", swFlamerCode, 0},
+		{"one-handed weapon", eqSwordCode, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			own := *table
-			own.RangedFillsHands = tc.secondGame
-			table := &own
 			weapon := sim.ItemInstance{Code: tc.weaponCode, Kind: 2, Price: 902,
 				Effects: []sim.ItemEffect{{Kind: 12, Operand: 3}}}
 			oldSword := sim.ItemInstance{Code: eqSwordCode, Kind: 2, Price: 411}

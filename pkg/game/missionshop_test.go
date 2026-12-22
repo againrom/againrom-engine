@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -35,6 +36,16 @@ func missionShopFront(t *testing.T, kind uint32) *FrontEnd {
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 2}
 	f.Shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	return f
+}
+
+// drawsAgain makes every later draw of shop's stock the goods it holds now, so
+// a fixture's shelves outlive the entry's and the timer's refill.
+func drawsAgain(shop *Shop) {
+	row, held := *shop.profile(), cloneShopMutation(shop)
+	row.fill = func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem {
+		return cloneShopMutation(held).shelves
+	}
+	shop.policy = &row
 }
 
 // missionShop is one opened fixture mission: the hero, and his pack and purse
@@ -68,6 +79,7 @@ func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemS
 		f.live.mission.buildings.visits = true
 		f.live.world.SetBuildingVisits(true, f.live.mission.ids)
 		stock := cloneShopMutation(f.Shop)
+		drawsAgain(stock)
 		f.live.shop.setShopStock(f.live.world.Structures()[0].ID, stock)
 	}
 	e, _ := f.live.world.Entity(hero)

@@ -36,11 +36,10 @@ func TestSecondGameStoneCurseStaffCardStatesTheVariableDuration(t *testing.T) {
 			item := sim.ItemInstance{Code: uint16(weapon.Code), Effects: []sim.ItemEffect{castSpellEffect(18, tc.power)}}
 			got := itemInstanceInfoLines(item, table, words)
 			want := []string{
-				lang.casts + " " + lang.curse,
 				lang.rng + ": 5",
 				lang.duration + ": 0.0 -" + fmt.Sprintf("%5s", tc.want),
 			}
-			if len(got) < 3 || !slices.Equal(got[len(got)-3:], want) {
+			if len(got) < 3 || !slices.Equal(got[len(got)-2:], want) || !slices.Contains(got, "#"+lang.casts+" "+lang.curse) {
 				t.Fatalf("%s power %d card = %q, want the tail %q", lang.name, tc.power, got, want)
 			}
 			for _, line := range got {

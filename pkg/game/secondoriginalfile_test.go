@@ -141,6 +141,7 @@ func (s *secondStream) human(h secondOriginalHero) {
 	s.obj("Human")
 	at := len(s.b)
 	s.token(1, h.defRow, h.mapUnitID, 0, h.key)
+	binary.LittleEndian.PutUint16(s.b[at+18:], uint16(sim.HeroTypeID(false, false)))
 	// The cell, then the previous cell.
 	copy(s.b[at:], []byte{h.cell[0], h.cell[1], h.cell[0], h.cell[1]})
 	s.u32(0) // no effects

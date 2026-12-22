@@ -290,8 +290,8 @@ var residueCarriers = []residueCarrier{
 		}},
 	},
 	{
-		// The second game's SAV carries the visibility plane here; the first
-		// game's carries exploration in its application Fog leaves.
+		// The SAV of either game carries the visibility plane here (DIV-805),
+		// beside the exploration of its application Fog leaves.
 		name:    "fog",
 		fields:  []string{"FogCols", "FogRows", "FogExplored", "FogVisible"},
 		capture: captureFogResidue,
@@ -312,9 +312,7 @@ var residueCarriers = []residueCarrier{
 			},
 		},
 		sav: residueSAVKey{keys: []string{"Fog"}, write: func(p residueProjection) error {
-			if p.w.SavesMissionFog() {
-				p.a.Fog = captureCurrentMissionFog(p.r)
-			}
+			p.a.Fog = captureCurrentMissionFog(p.r)
 			return nil
 		}},
 	},

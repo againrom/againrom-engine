@@ -99,6 +99,7 @@ func shopSoundFixture(t *testing.T) (*FrontEnd, *ui.App, *townScreen, *roomSound
 	rec := addRoomSounds(f)
 	f.Shop = NewShop(1000)
 	f.Shop.shelves[ShelfArmour] = []ShopItem{{Code: 0x0102, Count: 3, Price: 100}}
+	drawsAgain(f.Shop)
 	f.Carried[0].CarriedItems = []sim.ItemInstance{sim.PlainItem(0x0606), sim.PlainItem(0x0606)}
 	f.Carried[0].Carried = []uint16{0x0606, 0x0606}
 	f.shopArtCache = resolved(shopInteriorTestArt(), nil)

@@ -3512,28 +3512,7 @@ func TestEntityDrawCarriesTheOriginalConditionalPanelOperands(t *testing.T) {
 	if player.Flags != 0x1 || player.Byte14A != 2 || player.XPValue != 81 {
 		t.Errorf("player projection = %+v, want bit 0 plus the independently carried values", player)
 	}
-	params := make([]int32, 38)
-	for i := range params {
-		params[i] = -1
-	}
-	params[0x1d], params[37] = 0x49, 81
-	table := &mapload.Table{Units: originalPanelCollection{{}, {name: "type49", params: params}}}
-	if got := partyOriginalPanelXPValue(mapload.PartyMember{Class: 0x49}, table, 0); got != 81 {
-		t.Errorf("town flat-unit XP projection = %d, want Units-row 81", got)
-	}
 }
-
-type originalPanelEntry struct {
-	name   string
-	params []int32
-}
-
-type originalPanelCollection []originalPanelEntry
-
-func (c originalPanelCollection) Len() int                  { return len(c) }
-func (c originalPanelCollection) EntryName(i int) string    { return c[i].name }
-func (c originalPanelCollection) EntryParams(i int) []int32 { return c[i].params }
-func (c originalPanelCollection) EntryStrings(int) []string { return nil }
 
 func TestTemporaryPartyMembersKeepTheirOwnInventorySubjects(t *testing.T) {
 	const (

@@ -83,9 +83,9 @@ func TestSecondCreatureDifficultyAtCreation(t *testing.T) {
 }
 
 // A map whose type-0 dword 0x84 is above 1 sets the session flag that keeps
-// every creature at its row (R2-ENGINE-509, R2-ENGINE-1002), at every
-// difficulty. Fails while the map's word is not asked.
-func TestSecondCreatureDifficultyMapFlagKeepsRow(t *testing.T) {
+// every creature at its row in both games (UNIT-GATE-013, R2-ENGINE-509), at
+// every difficulty. Fails while the map's word is not asked.
+func TestCreatureDifficultyMapFlagKeepsRow(t *testing.T) {
 	c := secondThresholdMission(secondBatRow)
 	f, _ := secondThresholdEnter(t, c, mapload.DifficultyNormal)
 	m, err := alm.OpenFormat(secondMissionMapOf(128, 128, c), alm.SecondFormat)
@@ -95,13 +95,17 @@ func TestSecondCreatureDifficultyMapFlagKeepsRow(t *testing.T) {
 	for _, diff := range []mapload.Difficulty{mapload.DifficultyEasy, mapload.DifficultyHard} {
 		copied := *m
 		copied.Meta.Word70 = 4
-		w, err := mapload.FromALMWith(&copied, f.Table, diff)
-		if err != nil {
-			t.Fatal(err)
-		}
-		e := secondSpellCreature(t, w)
-		if e.MaxHP != secondBatRow.health || e.Wimpy != secondBatRow.wimpy {
-			t.Fatalf("difficulty %d: maximum %d, Wimpy %d, want the row's %d and %d", diff, e.MaxHP, e.Wimpy, secondBatRow.health, secondBatRow.wimpy)
+		for _, rule := range []*mapload.CreatureDifficulty{mapload.FirstGameCreatureDifficulty, mapload.SecondGameCreatureDifficulty} {
+			table := *f.Table
+			table.CreatureDifficulty = rule
+			w, err := mapload.FromALMWith(&copied, &table, diff)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e := secondSpellCreature(t, w)
+			if e.MaxHP != secondBatRow.health || e.Wimpy != secondBatRow.wimpy {
+				t.Fatalf("difficulty %d: maximum %d, Wimpy %d, want the row's %d and %d", diff, e.MaxHP, e.Wimpy, secondBatRow.health, secondBatRow.wimpy)
+			}
 		}
 	}
 }

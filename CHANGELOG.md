@@ -231,6 +231,18 @@ modder or developer can notice gets no entry.
 - [BASE] One rule for the final death of a companion in every mission of both games: it loses the mission, mission 40 of the first game included, which had a rule of its own. A companion Heal can still raise, a hired soldier, and one the story gave to another side do not lose it.
 - [ROM1] A mage with automatic support now supports your own units too when only the Allies box is set, as in the second game; before, he helped only allied players' units. Bless is still not cast unbidden on mages.
 - [ROM2] Dialogues with reply choices work on maps of the second game too: the same `maps/<map>.dialogs/<name>.toml` file, the same window and the same page of the map editor. The guide said the first game only.
+- [ROM1] Buy out the first shelf of the town shop, the armour, leave and come back: the whole stock is new, as in the original; before, it changed only with your return to the town.
+- [ROM1] On a network map a shop gets new goods about every three minutes while nobody is in it, as in the original.
+- [ROM1] The automatic save at a mission's start now replaces the one restart save instead of taking a new numbered place each time, as in the original; your own saves stay.
+- [ROM1] After you load a game, places a unit has just left stay lit until the next look round, as they were when you saved; before, they went dark at once.
+- [ROM1] On a map for several players the difficulty no longer weakens or strengthens the creatures, as in the original.
+- [ROM1] The cheat that shows the map now opens every unit's card in full too, as in the original.
+- [ROM2] The card of a mage without a spell staff shows no damage and no attack line, and a fighter whose weapon holds a spell shows the weapon's own damage and attack, as in the original.
+- [ROM2] The text of a weapon with a spell now also states the spell's duration and its effect for every spell, as in the original.
+- [ROM2] On a creature's card the left column, its resistance to weapons, is headed "Resistance" instead of "Skills", as in the original.
+- [ROM2] The word "spellcaster" stands only on the card of someone who holds a spell, as in the original.
+- [ROM2] Equal items now join into one stack in the bag wherever they came from, as in the original.
+- [ROM2] The Flame Thrower no longer takes the shield off, as in the original.
 
 ## 0.177.0
 

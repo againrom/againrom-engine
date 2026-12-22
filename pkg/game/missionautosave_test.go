@@ -23,7 +23,7 @@ func TestMissionStartAutosaveWritesAcceptedTickZero(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("accepted mission needs one automatic SAV: %v %v", rows, err)
 	}
-	if rows[0].Name != "game0000.sav" || rows[0].Label != "autosave start mission 10" {
+	if rows[0].Name != "game9999.sav" || rows[0].Label != "autosave start mission 10" {
 		t.Fatalf("automatic SAV row = %+v", rows[0])
 	}
 	raw, err := store.Read(rows[0].Name)
@@ -119,8 +119,8 @@ func TestMissionStartAutosavePreservesSlotsAndDoesNotRetry(t *testing.T) {
 					t.Fatalf("save failure is not visible on map: %+v", lines)
 				}
 				f.live.view.ClearMessages()
-			} else if _, err := os.Stat(filepath.Join(store.Dir, "game0001.sav")); err != nil {
-				t.Fatal("next free slot was not used", err)
+			} else if _, err := os.Stat(filepath.Join(store.Dir, "game9999.sav")); err != nil {
+				t.Fatal("the restart save was not written", err)
 			}
 			app.Layout(1280, 960)
 			if fail && len(f.live.view.MessageLines()) != 0 {
@@ -170,7 +170,7 @@ func TestMissionStartAutosaveUsesLastSuccessfulSaveDirectory(t *testing.T) {
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}
-	if rows, err := first.List(); err != nil || len(rows) != 1 || rows[0].Name != "game0000.sav" {
+	if rows, err := first.List(); err != nil || len(rows) != 1 || rows[0].Name != "game9999.sav" {
 		t.Fatal("next mission wrote back into the old SAVE directory", rows, err)
 	}
 	rows, err := next.List()
@@ -178,7 +178,7 @@ func TestMissionStartAutosaveUsesLastSuccessfulSaveDirectory(t *testing.T) {
 		t.Fatal("chosen directory lacks manual and automatic saves", rows, err)
 	}
 	for _, row := range rows {
-		if row.Name == "game0000.sav" && row.Label == "autosave start mission 10" {
+		if row.Name == "game9999.sav" && row.Label == "autosave start mission 10" {
 			return
 		}
 	}

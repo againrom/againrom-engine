@@ -265,8 +265,9 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	// One template per placement that resolved through a person row — see this
 	// function's own doc. It is nil until the first one, so a map with no
 	// people hands the boundary nothing to look in rather than an empty map.
-	// A map the rule lets keep its creatures places them all at their rows.
-	if m != nil && t.creatureDifficulty().MapKeepsRows && m.Meta.Word70 > 1 {
+	// A map for several players sets the session flag that keeps every creature
+	// at its row, whatever the chosen difficulty (UNIT-GATE-013, R2-ENGINE-509).
+	if m != nil && m.Meta.Word70 > 1 {
 		diff = DifficultyNormal
 	}
 	var roster map[sim.EntityID]PartyMember

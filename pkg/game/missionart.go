@@ -25,7 +25,7 @@ type viewerArt struct {
 	font                          *text.Font
 	cardFont                      *text.Font
 	labelFont                     *text.Font
-	preserveCreatureSkillsHeading bool
+	creatureSkillsHeadingHelpKept bool
 	attackPointer                 *image.RGBA
 	commandPanel                  *ui.CommandPanelArt
 	bottomHUD                     *ui.BottomHUDArt
@@ -70,7 +70,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	art.font = s.in.Font.Value()
 	art.cardFont = s.in.pickFont(fontPick{s.scope.cardRole, fontInstall}, nil)
 	art.labelFont = s.in.unitLabelFont()
-	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
+	art.creatureSkillsHeadingHelpKept = !s.in.profile().CreatureHeadingResistHelp()
 	art.attackPointer = s.in.AttackPointer.Value()
 	art.commandPanel = s.in.CommandPanelArt.Value()
 	art.bottomHUD = s.in.BottomHUDArt.Value()
@@ -121,7 +121,7 @@ func (a viewerArt) apply(v *ui.Viewer) {
 		v.SetMissionTipDress(a.missionTip)
 	}
 	v.SetMinimapPaint(a.minimapPaint)
-	v.SetPreserveCreatureSkillsHeading(a.preserveCreatureSkillsHeading)
+	v.SetCreatureSkillsHeadingHelpKept(a.creatureSkillsHeadingHelpKept)
 }
 
 // minimapShadeEntry is the palette entry of the owner shade word the first

@@ -6,10 +6,10 @@ import (
 	"againrom/pkg/sim"
 )
 
-// Under the show-map cheat, and for an owner who shares his sight, a
-// second-game creature card is drawn at the full level; a first-game one still
-// follows its Diary (R2-ENGINE-1269, R2-ENGINE-5500, UNIT-591).
-func TestShowMapDrawsTheSecondGameCardFull(t *testing.T) {
+// Under the show-map cheat a creature card is drawn at the full level in both
+// games (UNIT-591, R2-ENGINE-1269); for an owner who shares his sight only the
+// second game's is (R2-ENGINE-5500).
+func TestShowMapDrawsTheCardFullInBothGames(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		second bool
@@ -35,8 +35,8 @@ func TestShowMapDrawsTheSecondGameCardFull(t *testing.T) {
 				t.Fatalf("without the cheat: level %d, want 0", got)
 			}
 			mw.cheats.showMap = true
-			if got := mw.cardKnowledge(monster); got != tc.want {
-				t.Fatalf("with show map: level %d, want %d", got, tc.want)
+			if got := mw.cardKnowledge(monster); got != sim.KnowledgeFull {
+				t.Fatalf("with show map: level %d, want %d", got, sim.KnowledgeFull)
 			}
 			mw.cheats.showMap = false
 			sim.Step(w, []sim.Command{sim.SetRelation(3, sim.SelfSlot, 0x10, 0x10)})

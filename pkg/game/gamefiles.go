@@ -61,9 +61,6 @@ type gameFiles struct {
 	stockUse     mapload.StockUse
 	spellArms    func([]sim.SpellRule)
 	freshPlayers mapload.PlayerPolicy
-	// storedFormMerge keeps a plain item and a constructed one of the same
-	// code apart in a pack merge: no second-game claim states its equality.
-	storedFormMerge bool
 	// creatureBooks is the creature book source; nil is the first game's.
 	creatureBooks *mapload.CreatureBooks
 	// creatureDifficulty is the game's arithmetic for a placed creature;
@@ -75,10 +72,6 @@ type gameFiles struct {
 	// storedWeaponSpell writes a worn Weapon's Spell as the World holds it,
 	// without building a missing one: no second-game claim states the rule.
 	storedWeaponSpell bool
-	// releasedSpellReadout describes a spell weapon and states a caster's card
-	// damage from the spell its attack releases, the readout this build kept
-	// before ITEM-211 and HERO-172: no second-game claim states either.
-	releasedSpellReadout bool
 	// shippedOwnerColours is the column a shipped mission's owners take their
 	// colour from: the map player row's, or the owner ordinal (R2-ENGINE-963).
 	shippedOwnerColours ownerColourSource
@@ -103,9 +96,6 @@ type gameFiles struct {
 	// list only this game's game*.sav files by their label.
 	savePages func(*FrontEnd) *ui.SavePages
 	ownSaves  bool
-	// missionAutosaveSlot is the file base a mission-start autosave
-	// overwrites, or nextFreeSlot for the smallest unused gameNNNN slot.
-	missionAutosaveSlot string
 	// missionAutosaveLabel is the label a mission-start autosave of the
 	// given mission carries.
 	missionAutosaveLabel func(w ui.Words, mission int) string
@@ -131,10 +121,6 @@ type gameFiles struct {
 	// or command block, written on SAVE and read on LOAD (AI-WITHDRAW-027,
 	// R2-ENGINE-1005).
 	orderThresholds bool
-	// heroSavedType writes a party hero's SAV T0E from the hero, the
-	// player-character constructor's type (HERO-CLASS-013, HERO-191); no
-	// second-game claim states the rule.
-	heroSavedType bool
 	// missionBookClosed opens a new mission with the spellbook switched off,
 	// as the first game's own mission-start saves store it (DIV-4020); the
 	// second game follows by owner direction while no second-game claim
@@ -173,8 +159,6 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
-	// rangedFillsHands counts a ranged class as filling both hands.
-	rangedFillsHands bool
 	// actorKindWords gives every actor a kind word and a main skill.
 	actorKindWords bool
 	// structureKeepsZeroWord names the structure kinds that keep the row's
@@ -187,11 +171,9 @@ type gameFiles struct {
 	creatureRowPictures bool
 	creaturePortraits   creaturePortraitProfile
 	portraitWindows     portraitWindowProfile
-	// manaSpellcaster holds the actor value the SPELLCASTER caption tests
-	// nonzero only for an actor with a mana pool (DIV-4086).
+	// manaSpellcaster gives a creature without a mana pool no SPELLCASTER
+	// caption, as a person without one has none (DIV-4086).
 	manaSpellcaster bool
-	// bookSpellcaster projects the book mask for people and creatures.
-	bookSpellcaster bool
 	// fogStampAfterLoad folds the party's sight into the restored fog before
 	// the first frame after a LOAD (TERR-FOG-268).
 	fogStampAfterLoad bool
@@ -210,9 +192,6 @@ type gameFiles struct {
 	// projectileCounter tracks and seeds the World's saved projectile free
 	// index across missions.
 	projectileCounter bool
-	// mageCardWeaponSpell states a unit card's weapon spell from the mage's
-	// worn weapon instead of the spell its attack releases.
-	mageCardWeaponSpell bool
 	// loadedTavernStock orders the tavern's mercenary cells after a town LOAD
 	// by the stock ids the loaded allocator gives (TAVERN-ORDER-015).
 	loadedTavernStock bool
@@ -246,21 +225,15 @@ func (f *gameFiles) spellTakesBody(id uint32) bool {
 	return sim.SpellArmTakesBody(rows[0].ArmID())
 }
 
-// The first game's drawable receives the occupied book slots (UNIT-231,
-// DIV-1809).
-// Only the Human constructor gates its book on maximum mana (TAVERN-035).
-func (g *gameFiles) spellcasterValue(value, maxMana int32, spells uint32, person bool) int32 {
-	if g.manaSpellcaster && maxMana <= 0 {
+// spellcasterValue is the actor value the SPELLCASTER caption tests: the
+// occupied book slots (UNIT-231, DIV-1809). A person holds a book only above
+// zero maximum mana (TAVERN-035, R2-ENGINE-580).
+func (g *gameFiles) spellcasterValue(maxMana int32, spells uint32, person bool) int32 {
+	if (person || g.manaSpellcaster) && maxMana <= 0 {
 		return 0
 	}
-	if g.bookSpellcaster {
-		if person && maxMana <= 0 {
-			return 0
-		}
-		const slots = 1<<(sim.BookWireSlots+1) - 2
-		return int32(spells & slots)
-	}
-	return value
+	const slots = 1<<(sim.BookWireSlots+1) - 2
+	return int32(spells & slots)
 }
 
 // ghostClass is the Ghost's unit class.
@@ -283,7 +256,6 @@ var firstGameFiles = gameFiles{
 	opensDocuments:       data.RaisesDocuments,
 	packFixed:            nil,
 	messagePolicy:        latchMessagePolicy,
-	missionAutosaveSlot:  nextFreeSlot,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
 	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
 	editorTables:         firstEditorTables,
@@ -302,7 +274,6 @@ var firstGameFiles = gameFiles{
 	netSeats:             [2]uint32{sim.SelfSlot, netSecondSlot},
 	characters:           firstCharacterFiles,
 	orderThresholds:      true,
-	heroSavedType:        true,
 	missionBookClosed:    true,
 	table:                databin.ROM1Layout,
 	mapFormat:            alm.FirstFormat,
@@ -326,11 +297,8 @@ var firstGameFiles = gameFiles{
 	riderCastSilent:      true,
 	commonBurstSound:     true,
 	projectileCounter:    true,
-	mageCardWeaponSpell:  true,
 	loadedTavernStock:    true,
-	// TAVERN-035, TEXT-135.
-	bookSpellcaster: true,
-	unitVoices:      firstGameVoices,
+	unitVoices:           firstGameVoices,
 	generator: generatorProfile{templates: false, missingProfile: [2]data.Profile{constructorDefaultProfile(), constructorDefaultProfile()},
 		campaignOutfit: false, documents: true, roomCard: false, start: generatorStartMission},
 	// DIV-6220: the second game's sub-objectives, read from page files.
@@ -343,11 +311,9 @@ var firstGameFiles = gameFiles{
 	task:                   missionTextPages{},
 	stockUse:               mapload.StockUse{},
 	spellArms:              nil,
-	storedFormMerge:        false,
 	creatureDifficulty:     nil,
 	deathItems:             nil,
 	storedWeaponSpell:      false,
-	releasedSpellReadout:   false,
 	shippedOwnerColours:    ownerOrdinalColours,
 	itemPacket:             "",
 	itemRows:               nil,
@@ -362,7 +328,6 @@ var firstGameFiles = gameFiles{
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
 	classStatCaps:          false,
-	rangedFillsHands:       false,
 	actorKindWords:         false,
 	structureKeepsZeroWord: nil,
 	fallbackSpeakers:       false,
@@ -450,7 +415,7 @@ var secondGameFiles = gameFiles{
 	opensDocuments:        secondOpensDocuments,
 	packFixed:             secondPackFixed,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
+	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
 	gameMenu:              secondGameMenu,
 	missionBookClosed:     true,
 	dialogueDefault:       dialogueDefaultText,
@@ -468,29 +433,26 @@ var secondGameFiles = gameFiles{
 		body := text.numberedSection("event", event)
 		return []byte(body), body != ""
 	},
-	unitKeys:             mapload.ServerUnitKeys,
-	creatureRowPictures:  true,
-	creaturePortraits:    creaturePortraitProfile{bindingRow: true},
-	stockUse:             mapload.StockUse{Suited: true, CreatureShield: true},
-	spellArms:            mapload.SecondGameSpellArms,
-	freshPlayers:         mapload.NoFreshPlayers,
-	storedFormMerge:      true,
-	creatureBooks:        mapload.ClassCellBooks,
-	creatureDifficulty:   mapload.SecondGameCreatureDifficulty,
-	orderThresholds:      true,
-	deathItems:           secondDeathItems,
-	storedWeaponSpell:    true,
-	releasedSpellReadout: true,
-	itemNameKeys:         worldPrefix + "data/itemname.bin",
-	itemPacket:           worldPrefix + "data/itemname.pkt",
-	itemRows:             bagItemRows,
+	unitKeys:            mapload.ServerUnitKeys,
+	creatureRowPictures: true,
+	creaturePortraits:   creaturePortraitProfile{bindingRow: true},
+	stockUse:            mapload.StockUse{Suited: true, CreatureShield: true},
+	spellArms:           mapload.SecondGameSpellArms,
+	freshPlayers:        mapload.NoFreshPlayers,
+	creatureBooks:       mapload.ClassCellBooks,
+	creatureDifficulty:  mapload.SecondGameCreatureDifficulty,
+	orderThresholds:     true,
+	deathItems:          secondDeathItems,
+	storedWeaponSpell:   true,
+	itemNameKeys:        worldPrefix + "data/itemname.bin",
+	itemPacket:          worldPrefix + "data/itemname.pkt",
+	itemRows:            bagItemRows,
 	// R2-ASSET-085.
 	autoCastCaptions: []int{170, 171, 172, 173},
 	savePages:        secondSavePages,
 	ownSaves:         true,
-	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save overwrites
-	// game9999.sav and carries the patch.txt row 55 label.
-	missionAutosaveSlot:  "game9999",
+	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save carries the
+	// patch.txt row 55 label.
 	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },
 	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
 	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
@@ -503,15 +465,12 @@ var secondGameFiles = gameFiles{
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
 	classStatCaps: true,
-	// R2-ENGINE-2973.
-	rangedFillsHands: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.
 	actorKindWords: true,
 	// R2-ENGINE-2656.
 	structureKeepsZeroWord: mapedit.SecondKeepsOnZeroWord,
 	// R2-ASSET-150.
-	purseMoneyWord: true,
-	// R2-ENGINE-580.
+	purseMoneyWord:  true,
 	manaSpellcaster: true,
 	// R2-ENGINE-583.
 	fallbackSpeakers: true,
@@ -529,16 +488,13 @@ var secondGameFiles = gameFiles{
 	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
 		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
 	// The first game's columns, which the second game leaves at their zero.
-	heroLabelSpeakers:   nil,
-	boundedSaveView:     false,
-	heroSavedType:       false,
-	bookSpellcaster:     false,
-	fogStampAfterLoad:   false,
-	commonBurstSound:    false,
-	projectileCounter:   false,
-	mageCardWeaponSpell: false,
-	loadedTavernStock:   false,
-	optionHints:         false,
+	heroLabelSpeakers: nil,
+	boundedSaveView:   false,
+	fogStampAfterLoad: false,
+	commonBurstSound:  false,
+	projectileCounter: false,
+	loadedTavernStock: false,
+	optionHints:       false,
 }
 
 // speakerFaces is the speaker table of t's campaign: the catalog's portraits,

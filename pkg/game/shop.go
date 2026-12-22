@@ -293,9 +293,13 @@ func (s *Shop) RestockWith(t *mapload.Table, seed int64, stock *random.Stream) b
 	return true
 }
 
-// dealHolds reports an open deal that keeps the stock: a place remains on
-// the table and the profile refuses a restock under it (owner ruling).
-func (s *Shop) dealHolds() bool { return s.profile().blockRestock && len(s.table) != 0 }
+// dealHolds reports an open deal, which keeps the stock in both games (owner
+// ruling): a place remains on the table.
+func (s *Shop) dealHolds() bool { return len(s.table) != 0 }
+
+// entryFills reports whether an entry draws the whole stock anew: the first
+// shelf is empty and no deal is open (SHOP-173, R2-ENGINE-471).
+func (s *Shop) entryFills() bool { return s != nil && !s.dealHolds() && len(s.shelves[0]) == 0 }
 
 func (s *Shop) generate(t *mapload.Table, r shopDrawSource) {
 	if s == nil {

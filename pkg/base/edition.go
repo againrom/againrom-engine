@@ -45,7 +45,7 @@ type Edition struct {
 	// Screens names the screen art description: the art manifest of every
 	// screen no town or generator description names.
 	Screens                   string
-	CreatureResistanceHeading bool
+	CreatureHeadingResistHelp bool
 
 	// FirstData is set for the edition whose data the first game ships; a
 	// release test of that data skips an install of another edition.
@@ -256,7 +256,7 @@ var firstEdition = Edition{
 	Music:                     "rom1",
 	Screens:                   "rom1",
 	WorldMap:                  "rom1",
-	CreatureResistanceHeading: true,
+	CreatureHeadingResistHelp: true,
 	FirstData:                 true,
 	ItemPrices:                "rom1",
 	Tips:                      "rom1",
@@ -370,7 +370,10 @@ func SlotWords() []string {
 // Edition is the profile's edition.
 func (p Profile) Edition() Edition { return p.GameOf().Edition() }
 
-func (p Profile) CreatureResistanceHeading() bool { return p.Edition().CreatureResistanceHeading }
+// CreatureHeadingResistHelp reports whether a creature card's left heading
+// answers the hover with the resistance help; no second-game claim states that
+// hover. The heading's own caption is the resistance one in both games.
+func (p Profile) CreatureHeadingResistHelp() bool { return p.Edition().CreatureHeadingResistHelp }
 
 // HasFirstData reports whether the profile reads the data the first game ships.
 func (p Profile) HasFirstData() bool { return p.Edition().FirstData }

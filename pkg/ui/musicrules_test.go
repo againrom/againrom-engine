@@ -186,7 +186,7 @@ type trackTownMusic struct {
 
 func (t *trackTownMusic) TownMusicTrack() (string, bool) { return t.track, true }
 
-func TestTownRequestKeepsTheSelectedEntryByProfile(t *testing.T) {
+func TestTownRequestKeepsTheSelectedEntryInBothGames(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		desc   *MusicDescription
@@ -199,8 +199,8 @@ func TestTownRequestKeepsTheSelectedEntryByProfile(t *testing.T) {
 		{"second-paused", secondMusic, "b14.wav", "b14.wav", true, true},
 		{"second-case-differs", secondMusic, "B14.wav", "b14.wav", false, false},
 		{"second-other-entry-matches", secondMusic, "b16.wav", "b14.wav", false, false},
-		{"first-playing", firstMusic, "town.wav", "town.wav", false, false},
-		{"first-paused", firstMusic, "town.wav", "town.wav", true, false},
+		{"first-playing", firstMusic, "town.wav", "town.wav", false, true},
+		{"first-other-entry-matches", firstMusic, "shop.wav", "town.wav", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			desc := *tc.desc

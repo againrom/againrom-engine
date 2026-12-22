@@ -446,7 +446,7 @@ func panelSkillSlot(f PanelField) (int, bool) {
 }
 
 func panelLabel(s PanelSubject, f PanelField, fallback string) string {
-	if f == PanelFieldSkillsHeading && s.Char.Band == CharacterBandCreature && !s.PreserveCreatureSkillsHeading {
+	if f == PanelFieldSkillsHeading && s.Char.Band == CharacterBandCreature {
 		return panelLabel(s, PanelFieldResistHeading, "RESISTANCE")
 	}
 	if slot, ok := panelSkillSlot(f); ok {
@@ -536,7 +536,7 @@ type PanelSubject struct {
 	DetailLevel                   int
 	DetailSet                     bool
 	Words                         Words
-	PreserveCreatureSkillsHeading bool
+	CreatureSkillsHeadingHelpKept bool
 
 	// OriginalPanel carries the three actor values which gate the two final
 	// fixed captions in the original information panel. They stay in their
@@ -724,7 +724,7 @@ type PanelLayout struct {
 	// CompactCard selects the narrow character-card typography and safe inset.
 	CompactCard                   bool
 	RightInset                    int
-	PreserveCreatureSkillsHeading bool
+	CreatureSkillsHeadingHelpKept bool
 	// BareLabels are the fields whose caption keeps its room on the card and is
 	// not drawn, because something else draws over it.
 	BareLabels []PanelField
@@ -2210,14 +2210,14 @@ func RenderPanel(l PanelLayout, f *text.Font, s PanelSubject) *image.RGBA {
 // SetPanelLayout replaces what the panel looks like, and nothing else about
 // the viewer is a function of the value.
 func (v *Viewer) SetPanelLayout(l PanelLayout) {
-	l.PreserveCreatureSkillsHeading = v.panelLayout.PreserveCreatureSkillsHeading
+	l.CreatureSkillsHeadingHelpKept = v.panelLayout.CreatureSkillsHeadingHelpKept
 	v.panelLayout = l
 	v.panelSerial++
 	v.panelPic = nil
 }
 
-func (v *Viewer) SetPreserveCreatureSkillsHeading(preserve bool) {
-	v.panelLayout.PreserveCreatureSkillsHeading = preserve
+func (v *Viewer) SetCreatureSkillsHeadingHelpKept(preserve bool) {
+	v.panelLayout.CreatureSkillsHeadingHelpKept = preserve
 	v.panelSerial++
 	v.panelPic = nil
 }
@@ -2272,7 +2272,7 @@ func (v *Viewer) panelSubjectFromPresent(present []MapEntity) PanelSubject {
 		Selected: len(present), Combat: e.Combat, Char: e.Char, Speed: e.Speed,
 		Weight: e.Load, WeightKnown: true, UnitNameIndex: e.UnitNameIndex,
 		DetailLevel: v.cardLevel(e), DetailSet: true, Words: v.words, OriginalPanel: e.OriginalPanel,
-		KnownSpells: e.KnownSpells, PreserveCreatureSkillsHeading: v.panelLayout.PreserveCreatureSkillsHeading}
+		KnownSpells: e.KnownSpells, CreatureSkillsHeadingHelpKept: v.panelLayout.CreatureSkillsHeadingHelpKept}
 }
 
 // panelPresent is the picture to draw this frame and where its top-left corner

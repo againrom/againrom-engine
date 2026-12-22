@@ -79,30 +79,24 @@ func TestTooltipBoxStandsAtThePointerHotspot(t *testing.T) {
 	}
 }
 
-// The view frame is white; the local dot's colour is profile data.
-func TestMinimapFrameIsWhiteAndLocalDotIsProfileData(t *testing.T) {
+// The view frame is white; without the installed picture the local mark takes
+// the build's own colour in both games.
+func TestMinimapFrameIsWhiteAndLocalDotIsTheBuildsOwn(t *testing.T) {
 	if minimapViewColor != (color.RGBA{R: 255, G: 255, B: 255, A: 255}) {
 		t.Errorf("view colour %v, want white", minimapViewColor)
 	}
-	blue := color.RGBA{R: 82, G: 121, B: 231, A: 0xff}
-	for _, tc := range []struct {
-		screen MissionScreen
-		want   color.RGBA
-	}{
-		{MissionScreen{}, color.RGBA{}},
-		{MissionScreen{MinimapLocal: blue}, blue},
-	} {
+	for _, screen := range []MissionScreen{{}, {MinimapLocalRow0: true}} {
 		v, err := NewViewer("dot", grid(8, 8), &terrain.Tileset{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		v.SetMissionScreen(tc.screen)
+		v.SetMissionScreen(screen)
 		v.SetLocalOwner(1)
 		v.SetEntities([]MapEntity{{ID: 1, Owner: 1, Cell: image.Pt(2, 2), Life: LifeAlive}})
 		v.SetFog(nil, 0, 0)
 		marks := symbolicPlanMarks(v)
-		if len(marks) != 1 || !marks[0].Local || marks[0].Colour != tc.want {
-			t.Errorf("profile %+v: marks %+v, want one local mark of colour %v", tc.screen, marks, tc.want)
+		if len(marks) != 1 || !marks[0].Local || marks[0].Colour != (color.RGBA{}) {
+			t.Errorf("profile %+v: marks %+v, want one local mark of no owner colour", screen, marks)
 		}
 	}
 }

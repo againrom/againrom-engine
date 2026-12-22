@@ -36,7 +36,17 @@ type restockInput struct {
 // sleep is the town's one Sleep: the campaign's town shop restocks once and
 // nothing else changes. The town is timeless, so no time passes and nobody
 // heals or drinks (DIV-483, DIV-4440).
-func (t *townScreen) sleep() bool {
+func (t *townScreen) sleep() bool { return t.restockTownShop() }
+
+// fillShopOnEntry draws the town shop's stock anew when the party enters it
+// with the first shelf empty. A Shop visited on a map keeps its timed refill.
+func (t *townScreen) fillShopOnEntry() {
+	if t.visit == nil && t.sess != nil && t.campaignTown().townShop().entryFills() {
+		t.restockTownShop()
+	}
+}
+
+func (t *townScreen) restockTownShop() bool {
 	if t == nil || t.sess == nil {
 		return false
 	}

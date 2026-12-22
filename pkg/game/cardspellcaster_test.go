@@ -34,12 +34,13 @@ func spellcasterMember(maxMana int32, spells uint32) mapload.PartyMember {
 	return p
 }
 
-// The first game's inn card states SPELLCASTER for a mercenary whose spell
+// Both games' inn card states SPELLCASTER for a mercenary whose spell
 // mask is nonzero and whose mana maximum is positive, and for no other
 // mercenary; a party hero never states it (TEXT-135, TAVERN-035, TAVERN-036).
 // The club fighter's card is the loss control: one percent of his trained
 // skill experience is nonzero, which the earlier value captioned.
-func TestFirstGameInnCardStatesSpellcasterForAMageOnly(t *testing.T) {
+func TestInnCardStatesSpellcasterForAMageOnly(t *testing.T) {
+	second := base.GameROM2.Edition()
 	for _, c := range []struct {
 		what  string
 		p     mapload.PartyMember
@@ -53,30 +54,11 @@ func TestFirstGameInnCardStatesSpellcasterForAMageOnly(t *testing.T) {
 		{"party hero mage", spellcasterMember(120, 1<<3), true, false},
 	} {
 		c.p.PlayerCharacter = c.hero
-		s := partyPanelSubject(c.p, nil)
-		if got := spellcasterCaptionShown(s); got != c.shown {
-			t.Errorf("%s: SPELLCASTER %t, want %t (actor value %d)", c.what, got, c.shown, s.OriginalPanel.XPValue)
-		}
-	}
-}
-
-// The second game's card keeps its rule: the first game's experience value,
-// held at zero without a mana pool, whatever the spell mask (R2-ENGINE-580,
-// DIV-4086).
-func TestSecondGameCardSpellcasterKeepsItsRule(t *testing.T) {
-	second := base.GameROM2.Edition()
-	table := &mapload.Table{Edition: &second}
-	for _, c := range []struct {
-		what  string
-		p     mapload.PartyMember
-		shown bool
-	}{
-		{"fighter without mana", spellcasterMember(0, 0), false},
-		{"mage without a spell", spellcasterMember(120, 0), true},
-	} {
-		s := partyPanelSubject(c.p, table)
-		if got := spellcasterCaptionShown(s); got != c.shown {
-			t.Errorf("%s: SPELLCASTER %t, want %t (actor value %d)", c.what, got, c.shown, s.OriginalPanel.XPValue)
+		for i, table := range []*mapload.Table{nil, {Edition: &second}} {
+			s := partyPanelSubject(c.p, table)
+			if got := spellcasterCaptionShown(s); got != c.shown {
+				t.Errorf("game %d, %s: SPELLCASTER %t, want %t (actor value %d)", i+1, c.what, got, c.shown, s.OriginalPanel.XPValue)
+			}
 		}
 	}
 }

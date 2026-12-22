@@ -8,7 +8,6 @@
     "chrgen.wav", "credit.wav", "map.wav", "menu.wav"
   ],
   "list": "ordered",
-  "same-key": "entry",
   "silence": "pause",
   "unlisted": "keep",
   "scenes": {

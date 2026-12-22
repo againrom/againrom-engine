@@ -161,18 +161,17 @@ func secondDeathItems(t *mapload.Table) sim.DeathItemDraw {
 func (f *FrontEnd) ShopTables() (secondshop.Tables, bool) { return secondShopTables(f.Table) }
 
 // enter opens the page at location: the stock is drawn from the location's
-// record when its first category is empty (R2-ENGINE-266) or when it was
-// drawn for another location (DIV-3045); the first category shows.
+// record when its first category is empty (entryFills) or when it was drawn
+// for another location (DIV-3045); the first category shows.
 func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance) {
-	p := s.profile()
-	if p.undoOnEntry {
+	if s.profile().undoOnEntry {
 		s.undo(bag)
 	}
 	s.category, s.tables, s.location = 0, tables, location
 	if location < 0 || s.records[location] == nil {
 		return
 	}
-	if p.refillOnEntry && (len(s.shelves[0]) == 0 || s.filled != location) {
+	if s.entryFills() || s.filled != location {
 		s.generate(s.tbl, shopRawDraw(rnd))
 	}
 }
@@ -259,8 +258,8 @@ func (s *Shop) drawStock(tables secondshop.Tables, location int, rnd secondshop.
 }
 
 // shopArrival is what a town arrival's refill reads: the install's shop
-// tables, the launch's stock multiplier, the town arrived at and what the
-// arrival draws from.
+// tables, the launch's stock multiplier, the town arrived at, what the arrival
+// draws from and the campaign's own seed, which a record-filled stock ignores.
 type shopArrival struct {
 	tables secondshop.Tables
 	// table is the item table the tables were read from; it names the
@@ -269,31 +268,37 @@ type shopArrival struct {
 	multiplier int32
 	location   int
 	draw       shopDraw
+	campaign   int64
 }
 
-// refill is the second game's arrival refill (R2-ENGINE-470,
-// R2-ENGINE-471): every category is emptied and drawn anew from the record
-// of the town arrived at; an open deal keeps the stock.
+// refill is both games' arrival refill (SHOP-LIFE-013, TOWN-679,
+// R2-ENGINE-470, R2-ENGINE-471) and the timed one of a session Shop
+// (SHOP-LIFE-014, R2-ENGINE-4238): every shelf is emptied and drawn anew from
+// the record of the town arrived at; an open deal keeps the stock.
 func (s *Shop) refill(a shopArrival) bool {
 	if s.dealHolds() {
 		return false
 	}
 	s.stockMultiplier, s.tbl = a.multiplier, a.table
-	s.drawStock(a.tables, a.location, a.draw.raw())
+	if s.profile().rawStream {
+		s.drawStock(a.tables, a.location, a.draw.raw())
+		return true
+	}
+	s.location = a.location
+	seed, stock := a.draw.seeded(a.campaign)
+	s.GenerateWith(a.table, seed, stock)
 	return true
 }
 
 // refillShop sends a town arrival's refill to the campaign's shop: the
 // travel's end at a town and a LOAD in a town, before the shop can be
-// entered. An arrival at a mission sends none. The refill is read from the
-// shop's own policy, whose bindings reach the world map that calls this.
+// entered. An arrival at a mission sends none.
 func (c *secondCampaign) refillShop(a shopArrival) bool {
-	p := c.shop.policy
-	if c.current.kind != placeTown || p == nil {
+	if c.current.kind != placeTown || c.shop.policy == nil {
 		return false
 	}
 	a.location = c.current.id
-	return p.arrivalRefill(&c.shop, a)
+	return c.shop.refill(a)
 }
 
 // currentSecondShop is the shop as the SAV writes it: the records. The

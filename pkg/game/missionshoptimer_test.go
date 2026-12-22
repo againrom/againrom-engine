@@ -3,6 +3,7 @@ package game
 import (
 	"testing"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -16,7 +17,10 @@ func TestSessionShopRefillsOnTheTimerUnlessThePageIsOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	refills := map[int]int{}
-	policy := &shopProfile{arrivalRefill: func(s *Shop, _ shopArrival) bool { refills[s.location]++; return true }}
+	policy := &shopProfile{fill: func(s *Shop, _ *mapload.Table, _ shopDrawSource) (out [shopShelfCount][]ShopItem) {
+		refills[s.location]++
+		return
+	}}
 	mw := &mapWorld{world: w, mission: &missionNotices{}}
 	mw.mission.buildings.visits = true
 	mw.shop.stocks = map[sim.StructureID]*Shop{3: {policy: policy, location: 1}, 4: {policy: policy, location: 2}}

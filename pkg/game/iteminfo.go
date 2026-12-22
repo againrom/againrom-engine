@@ -1,9 +1,7 @@
 package game
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -153,8 +151,9 @@ func weaponBaseLines(code data.ItemCode, w data.Weapon, table *mapload.Table, wo
 	return lines
 }
 
-// castWeaponInfoLines is the information text of a Weapon with a castSpell
-// Effect, in the stream order of ITEM-211: the name; the damage, to-hit,
+// castWeaponInfoLines is both games' information text of a Weapon with a
+// castSpell Effect, in the stream order of ITEM-211 and R2-ENGINE-5318: the
+// name; the damage, to-hit,
 // defence and range pairs only when sutableFor has bit 0 (a Staff and a
 // Shaman Staff have 2 and get none); the magic heading; then each Effect in
 // list order. A castSpell Effect gives its casts line and the lines of a Spell
@@ -162,31 +161,13 @@ func weaponBaseLines(code data.ItemCode, w data.Weapon, table *mapload.Table, wo
 // spread is nonzero, the Weapon's range, duration when nonzero and one caption.
 // Nothing here reads the wearer or the Weapon's built Spell.
 func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.Words) ([]string, bool) {
-	spellID, power, ok := item.CastSpell()
-	if !ok || table == nil {
+	if _, _, ok := item.CastSpell(); !ok || table == nil {
 		return nil, false
 	}
 	code := data.ItemCode(item.Code)
 	w, err := data.WeaponFromCode(code, table.Shapes, table.Materials, table.Weapons)
 	if err != nil {
 		return nil, false
-	}
-	if tableFiles(table).releasedSpellReadout {
-		lines, ok := releasedSpellLines(code, table, spellID, power, uint8(w.Range), words)
-		if !ok {
-			return nil, false
-		}
-		lines = slices.Insert(lines, 1, weaponBaseLines(code, w, table, words)...)
-		for _, effect := range item.Effects {
-			switch effect.Kind {
-			case 41:
-			case 42:
-				lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
-			default:
-				lines = append(lines, itemEffectInfoLine(effect, table, words))
-			}
-		}
-		return lines, true
 	}
 	labels := castWeaponWords(words)
 	lines := []string{itemName(code, table)}
@@ -216,39 +197,6 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 		default:
 			lines = append(lines, itemEffectInfoLine(effect, table, words))
 		}
-	}
-	return lines, true
-}
-
-// releasedSpellLines is the second game's spell weapon text: the spell the
-// attack releases at the stored power, then damage, the weapon's range column
-// and not the spell's, duration and rays in that order, each "caption: value"
-// (R2-ENGINE-5314, R2-ENGINE-5318), with no base lines; the other Effects
-// follow.
-func releasedSpellLines(code data.ItemCode, table *mapload.Table, spellID uint16, power int32, weaponRange uint8, words ui.Words) ([]string, bool) {
-	spell, ok := sim.WeaponSpellCharacteristicsFor(mapload.SpellGameOf(table), mapload.TableRules(table), sim.Entity{
-		MaxMana: 1, WeaponSpell: spellID, WeaponSpellLevel: power,
-	}, mapload.SpellRules(table))
-	if !ok {
-		return nil, false
-	}
-	name := weaponSpellName(spell.SpellID, table)
-	if int(spell.SpellID) < len(words.ItemSpellNames) && words.ItemSpellNames[spell.SpellID] != "" {
-		name = words.ItemSpellNames[spell.SpellID]
-	}
-	label := func(i int, fallback string) string { return cmp.Or(words.Hover[i], fallback) }
-	lines := []string{itemName(code, table), words.ItemMagic, fmt.Sprintf("%s %s", words.ItemCasts, name)}
-	curse := sim.SpellArmStoneCurse(spell.Arm)
-	if spell.HasDamage && !curse {
-		lines = append(lines, fmt.Sprintf("%s: %d-%d", label(spellLabelDamage, words.ItemDamage), spell.DamageMin, spell.DamageMax))
-	}
-	lines = append(lines, fmt.Sprintf("%s: %d", label(spellLabelRange, words.ItemRange), weaponRange))
-	if curse {
-		// The staff's card states the draw 0..ceiling (R2-ENGINE-999).
-		lines = append(lines, fmt.Sprintf("%s: 0.0 -%5.1f", label(spellLabelDuration, "Duration"), float64(spell.DurationCeilingTicks)/16))
-	}
-	if sim.SpellArmFiresRays(spell.Arm) {
-		lines = append(lines, fmt.Sprintf("%s: %d", label(spellLabelRays, words.ItemRays), spell.RayCount))
 	}
 	return lines, true
 }

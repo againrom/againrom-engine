@@ -208,7 +208,7 @@ func centredSight(w *sim.World, viewer uint32) []byte {
 // stampAfterLoad is the party's first stamp after a LOAD (TERR-FOG-268): a
 // freshly created drawable at a cell's centre stamps on its first presentation
 // call, so before the first visible frame the sight of those bodies is ORed
-// into the visible and the explored layers on top of the restored Fog plane.
+// into the visible and the explored layers on top of the restored planes.
 // A body between two cells has lit neither: it stamps where it lands. Every
 // first-game LOAD takes it; whether a fresh body of the second game stamps is
 // not read (R2-ENGINE-2832), and its map screen waits for the period.

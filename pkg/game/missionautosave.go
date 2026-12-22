@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"againrom/pkg/savename"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -20,31 +19,23 @@ func (f *FrontEnd) missionStartAutosaveLabel(mission int) string {
 	return fmt.Sprintf("autosave start mission %d", mission)
 }
 
-// writeMissionStartAutosave writes raw as the game's mission-start save:
-// the slot its profile names takes it: a fixed slot replaces the previous
-// file, nextFreeSlot claims the smallest unused gameNNNN slot.
-func (f *FrontEnd) writeMissionStartAutosave(store SaveStore, original OriginalStore, raw []byte) error {
-	return writeMissionStartSlot(store, original, filesOf(f.savedGame()).missionAutosaveSlot, raw)
-}
+// missionStartSlot is the file base of the one restart save: every mission
+// start of either game replaces it and no other save (SAV-1225,
+// R2-ENGINE-271).
+const missionStartSlot = "game9999"
 
-// writeMissionStartSlot writes raw at the row's mission-start slot.
-func writeMissionStartSlot(store SaveStore, original OriginalStore, slot string, raw []byte) error {
-	if slot == nextFreeSlot {
-		_, err := store.WriteOriginal(original.Dir, raw)
-		return err
-	}
-	prepared, err := prepareNamedSave(store.Dir, validatedSaveName(slot),
-		[]namedSavePayload{{savename.Original, raw}}, []string{original.Dir}, nil, store.profile)
+// writeMissionStartSlot writes raw as the mission-start save, over the
+// previous one, under the extension its state needs.
+func writeMissionStartSlot(store SaveStore, original OriginalStore, raw []byte) error {
+	files, _ := store.files.(namedSaveFileOps)
+	prepared, err := prepareNamedSave(store.Dir, validatedSaveName(missionStartSlot),
+		[]namedSavePayload{{saveExtOf(raw), raw}}, []string{original.Dir}, files, store.profile)
 	if err != nil {
 		return err
 	}
 	_, err = prepared.Commit(true)
 	return err
 }
-
-// nextFreeSlot is the missionAutosaveSlot value that claims the smallest
-// unused gameNNNN slot instead of naming one.
-const nextFreeSlot = "game####"
 
 // missionStartTick is the tick a mission is entered at: the first game's
 // mission start runs one session step itself, so it is entered at 1.
@@ -79,7 +70,7 @@ func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, orig
 	q.submit(inline, false, prefix, func() autosaveResult {
 		raw, _, err := view.playerMissionSave(captured, label)
 		if err == nil {
-			err = view.writeMissionStartAutosave(store, original, raw)
+			err = writeMissionStartSlot(store, original, raw)
 		}
 		if err != nil {
 			return autosaveResult{err: err, message: prefix + view.playerSaveError(err).Error()}

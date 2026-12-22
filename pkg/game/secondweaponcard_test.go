@@ -23,20 +23,20 @@ func TestSecondGameFighterWeaponWithSpellStatesItsOwnDamage(t *testing.T) {
 	baseLines := []string{"#" + words.ItemStats[43] + ": 12-17", "#" + words.ItemStats[12] + " +3",
 		"#" + words.ItemStats[15] + " +2", "#" + words.ItemStats[38] + " 4"}
 	got, _ := build("Sword", 1, 1, "Fire Arrow", 30)
-	want := append(append([]string{"Sword"}, baseLines...), words.ItemMagic)
+	want := append(append([]string{"Sword"}, baseLines...), words.Hover[189])
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("fighter weapon card = %q, want the head %q", got, want)
 	}
-	if !slices.Contains(got, words.ItemCasts+" Fire Arrow") && len(got) == len(want) {
+	if !slices.Contains(got, "#"+words.Hover[92]+" Fire Arrow") {
 		t.Fatalf("fighter weapon card lost its spell lines: %q", got)
 	}
-	if staff, _ := build("Staff", 2, 1, "Fire Arrow", 30); staff[1] != words.ItemMagic {
+	if staff, _ := build("Staff", 2, 1, "Fire Arrow", 30); staff[1] != words.Hover[189] {
 		t.Fatalf("staff card gained base lines: %q", staff)
 	}
 	if curse, _ := build("Sword", 1, 18, "Stone Curse", 10); !slices.Equal(curse[:6], want) {
 		t.Fatalf("fighter weapon with Stone Curse = %q", curse)
 	}
-	if staff, _ := build("Staff", 2, 18, "Stone Curse", 10); staff[1] != words.ItemMagic {
+	if staff, _ := build("Staff", 2, 18, "Stone Curse", 10); staff[1] != words.Hover[189] {
 		t.Fatalf("Stone Curse staff card gained base lines: %q", staff)
 	}
 	_, plain := build("Sword", 1, 1, "Fire Arrow", 30)

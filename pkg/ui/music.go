@@ -268,8 +268,9 @@ func (m *MusicController) SetScene(scene MusicScene, mageFirst bool) {
 }
 
 // requestFrom applies the shown screen's request. An unchanged request does
-// nothing unless fresh. Silence clears or pauses; a kept key resumes its
-// entry under the description's comparison rule; other requests set a list.
+// nothing unless fresh. Silence clears or pauses; a scene that keeps its key
+// resumes the held entry when it is the one track asked for, in both games
+// (VIDEO-MUSIC-066, R2-ENGINE-335); other requests set a list.
 func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
 	if !fresh && m.lastSet && m.last == next {
 		return
@@ -282,8 +283,8 @@ func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
 	}
 	sameList := slices.Equal(tracks, m.requestTracks(m.request))
 	sameKey := sameList
-	if m.desc != nil && m.desc.SameKey == MusicSameKeyEntry && len(tracks) != 0 {
-		sameKey = len(tracks) == 1 && m.position >= 0 && m.position < len(m.order) && tracks[0] == m.order[m.position]
+	if len(tracks) == 1 {
+		sameKey = m.position >= 0 && m.position < len(m.order) && tracks[0] == m.order[m.position]
 	}
 	if m.set && (len(tracks) == 0 || m.desc.sceneSpec(next.scene).Keep) && sameKey {
 		if fresh {

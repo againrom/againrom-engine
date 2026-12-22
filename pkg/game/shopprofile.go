@@ -10,39 +10,34 @@ import (
 )
 
 type shopProfile struct {
-	shown                                    func(*townScreen) bool
-	visits                                   visitRule
-	fillOnArrival                            bool
-	arrivalRefill                            func(*Shop, shopArrival) bool
-	resetCategoryOnFill                      bool
-	binding                                  func(*townScreen) shopBinding
-	wholeBasket, keepEmptied                 bool
-	fallback                                 ShopShelf
-	split                                    func(ShopItem, int64) (ShopItem, ShopItem)
-	home                                     func(*Shop, ShopPlace) ShopShelf
-	shelve                                   func(*Shop, ShopItem) ShopShelf
-	put                                      func(*Shop, []ShopItem, ShopItem) []ShopItem
-	order                                    func(*Shop) func([]ShopItem) []int
-	join                                     func(ShopItem, ShopItem) bool
-	lotJoin                                  func(ShopItem, ShopItem) bool
-	fill                                     func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
-	rawStream, ordinalSeed, derivedRecords   bool
-	blockRestock, refillOnEntry, undoOnEntry bool
-	departures, stages, unlocks              []shopRecordPatch
-	unsold                                   []data.ItemCode
+	shown                                  func(*townScreen) bool
+	visits                                 visitRule
+	resetCategoryOnFill                    bool
+	binding                                func(*townScreen) shopBinding
+	wholeBasket, keepEmptied               bool
+	fallback                               ShopShelf
+	split                                  func(ShopItem, int64) (ShopItem, ShopItem)
+	home                                   func(*Shop, ShopPlace) ShopShelf
+	shelve                                 func(*Shop, ShopItem) ShopShelf
+	put                                    func(*Shop, []ShopItem, ShopItem) []ShopItem
+	order                                  func(*Shop) func([]ShopItem) []int
+	join                                   func(ShopItem, ShopItem) bool
+	lotJoin                                func(ShopItem, ShopItem) bool
+	fill                                   func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
+	rawStream, ordinalSeed, derivedRecords bool
+	undoOnEntry                            bool
+	departures, stages, unlocks            []shopRecordPatch
+	unsold                                 []data.ItemCode
 }
 
 // chapterShopProfile and bankShopProfile are the two rows of the one shop:
-// each names every field, and the deal, arrival and entry code read them as
-// values with no branch on which shop it is.
+// each names every field, and the deal and entry code read them as values with
+// no branch on which shop it is.
 var chapterShopProfile = shopProfile{
-	shown:         func(t *townScreen) bool { return t.displayRoom() == "shop" },
-	fillOnArrival: true,
-	arrivalRefill: func(*Shop, shopArrival) bool { return false },
-	binding:       (*townScreen).chapterShopRow,
-	wholeBasket:   true, keepEmptied: false, fallback: ShelfMagic,
+	shown:       func(t *townScreen) bool { return t.displayRoom() == "shop" },
+	wholeBasket: true, keepEmptied: false, fallback: ShelfMagic,
 	rawStream: false, ordinalSeed: true, derivedRecords: true,
-	blockRestock: true, refillOnEntry: false, undoOnEntry: false, resetCategoryOnFill: false,
+	undoOnEntry: false, resetCategoryOnFill: false,
 	departures: nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
@@ -72,16 +67,18 @@ var chapterShopProfile = shopProfile{
 	},
 }
 
-func init() { chapterShopProfile.visits = chapterVisits }
+// The page's row and the visits reach the refill, which reads this profile.
+func init() {
+	chapterShopProfile.binding, chapterShopProfile.visits = (*townScreen).chapterShopRow, chapterVisits
+}
 
 var bankShopProfile = shopProfile{
-	shown:         (*townScreen).bankShopShown,
-	fillOnArrival: false,
-	arrivalRefill: (*Shop).refill, visits: bankVisits,
+	shown:       (*townScreen).bankShopShown,
+	visits:      bankVisits,
 	binding:     (*townScreen).bankShopRow,
 	wholeBasket: true, keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, ordinalSeed: false, derivedRecords: false,
-	blockRestock: true, refillOnEntry: true, undoOnEntry: true, resetCategoryOnFill: true,
+	undoOnEntry: true, resetCategoryOnFill: true,
 	unsold: nil,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i

@@ -8,29 +8,31 @@ import (
 	"againrom/pkg/base"
 )
 
-// Each game's row names its mission-start slot, and the one writer puts the
-// save there: the second game's at its fixed slot, the first game's at the
-// smallest unused numbered slot.
-func TestMissionStartAutosaveWritesTheRowSlotInBothGames(t *testing.T) {
-	for _, tc := range []struct {
-		game base.Game
-		slot string
-		file string
-	}{
-		{base.GameROM1, nextFreeSlot, "game0000.sav"},
-		{base.GameROM2, "game9999", "game9999.sav"},
-	} {
-		row := filesOf(tc.game)
-		if row.missionAutosaveSlot != tc.slot || row.missionAutosaveLabel == nil {
-			t.Fatalf("%s: row slot %q, want %q with a label", tc.game, row.missionAutosaveSlot, tc.slot)
+// Every mission start of either game replaces the one restart save and leaves
+// the player's numbered saves as they were.
+func TestMissionStartAutosaveReplacesOneSlotInBothGames(t *testing.T) {
+	for _, game := range []base.Game{base.GameROM1, base.GameROM2} {
+		if filesOf(game).missionAutosaveLabel == nil {
+			t.Fatalf("%s: no mission-start label", game)
 		}
 		dir := t.TempDir()
-		err := writeMissionStartSlot(SaveStore{Dir: dir}, OriginalStore{Dir: t.TempDir()}, row.missionAutosaveSlot, []byte("raw"))
-		if err != nil {
-			t.Fatalf("%s: %v", tc.game, err)
+		own := filepath.Join(dir, "game0000.sav")
+		if err := os.WriteFile(own, []byte("own"), 0o600); err != nil {
+			t.Fatal(err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, tc.file)); err != nil {
-			t.Fatalf("%s: %v", tc.game, err)
+		for _, raw := range []string{"first", "second"} {
+			if err := writeMissionStartSlot(SaveStore{Dir: dir}, OriginalStore{Dir: t.TempDir()}, []byte(raw)); err != nil {
+				t.Fatalf("%s: %v", game, err)
+			}
+			if got, err := os.ReadFile(filepath.Join(dir, "game9999.sav")); err != nil || string(got) != raw {
+				t.Fatalf("%s: restart save %q, %v; want %q", game, got, err, raw)
+			}
+		}
+		if got, err := os.ReadFile(own); err != nil || string(got) != "own" {
+			t.Fatalf("%s: the player's save is %q, %v", game, got, err)
+		}
+		if files, _ := filepath.Glob(filepath.Join(dir, "*.sav")); len(files) != 2 {
+			t.Fatalf("%s: saves %v, want the player's and the restart save", game, files)
 		}
 	}
 }

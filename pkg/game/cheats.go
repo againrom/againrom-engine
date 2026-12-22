@@ -228,9 +228,10 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 	if mw.cheats.knowledge {
 		return 15
 	}
-	// The second game's card is full for an owner who shares his sight too
-	// (R2-ENGINE-1269, R2-ENGINE-5500).
-	if mw.cheats.showMap && mw.world.ShowMapFullCard() || mw.world.RevealsOwner(mw.localSlot, e.Owner) {
+	// The show-map word opens every card in both games (UNIT-591,
+	// R2-ENGINE-1269); the second game's card is full for an owner who shares
+	// his sight too (R2-ENGINE-5500).
+	if mw.cheats.showMap || mw.world.RevealsOwner(mw.localSlot, e.Owner) {
 		return sim.KnowledgeFull
 	}
 	return mw.world.KnowledgeLevel(e)

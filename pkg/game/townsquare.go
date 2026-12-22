@@ -226,6 +226,7 @@ var townHooks = map[string]townHook{
 	}, offers: "chapter-keys"},
 	"shop-shelf": {run: func(t *townScreen, _ string) {
 		t.packBase, t.shopBook = 0, false
+		t.fillShopOnEntry()
 		t.openStockedShopShelf()
 	}, offers: "chapter-keys"},
 	"shop-interior": {run: func(t *townScreen, _ string) { t.shopPage().Enter() }, offers: "chapter-keys"},

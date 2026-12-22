@@ -167,9 +167,6 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
-	// stackCount: the arithmetic a live merged stack uses for its count;
-	// the zero value is the full 32-bit sum.
-	stackCount stackCountRule
 	// castApproach: the cast approach's row; zero is the second game's.
 	castApproach castApproachRow
 	// worldListSweep: a group's candidate sweep walks the world list order,
@@ -248,9 +245,7 @@ type gameProfile struct {
 	keepsCastRetain bool
 	// residueOverBookCasts: a SAVE holds the order residue of an actor with
 	// a current book cast too.
-	residueOverBookCasts bool
-	// savesMissionFog: a SAVE writes the current mission's fog residue.
-	savesMissionFog         bool
+	residueOverBookCasts    bool
 	keepsHealthAboveMaximum bool
 	// cellTail: how instant 25 encodes its six tail bytes (cellTailEncoders).
 	cellTail cellTailRule
@@ -278,11 +273,8 @@ type gameProfile struct {
 	// diaryCountCap: the largest kill count the Diary stores; zero is the
 	// first game's DiaryCountCap.
 	diaryCountCap uint32
-	// showMapFullCard: a card is drawn at the full level while the
-	// show-map cheat is on (R2-ENGINE-1269).
-	showMapFullCard bool
-	sessionFields   bool
-	cellEntries     bool
+	sessionFields bool
+	cellEntries   bool
 	// itemSpeedState: the item part of a native Human's speed modifier is
 	// World state the form and the SAV carry (DIV-2760); otherwise it is a
 	// cache a LOAD derives from the worn items.
@@ -424,7 +416,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
-				stackCount:                 stackCountFull,
 				castApproach:               firstGameCastApproach,
 				worldListSweep:             true,
 				nearSearchFootprint:        false,
@@ -454,7 +445,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP},
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
-				savesMissionFog:            false,
 				keepsHealthAboveMaximum:    false,
 				cellTail:                   cellTailLegacy,
 				cellEvent:                  cellEventRelocating,
@@ -466,7 +456,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
 				diary:                      diaryWindowed,
 				diaryCountCap:              0,
-				showMapFullCard:            false,
 				sessionFields:              false,
 				cellEntries:                false,
 				itemSpeedState:             true,
@@ -529,7 +518,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				stackCount:                 stackCountWord,
 				castApproach:               castApproachRow{},
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
@@ -559,7 +547,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decay:                      decayLadder{heroFloor: true},
 				keepsCastRetain:            true,
 				residueOverBookCasts:       true,
-				savesMissionFog:            true,
 				keepsHealthAboveMaximum:    true,
 				cellTail:                   cellTailTargeted,
 				cellEvent:                  cellEventRelocating,
@@ -584,12 +571,11 @@ func newGameProfile(d ScriptDialect) gameProfile {
 						leftOut:           attackLeftOutShortMage,
 					},
 				},
-				diary:           diaryServerKeyed,
-				diaryCountCap:   secondGameDiaryCountCap,
-				showMapFullCard: true,
-				sessionFields:   true,
-				cellEntries:     true,
-				itemSpeedState:  false,
+				diary:          diaryServerKeyed,
+				diaryCountCap:  secondGameDiaryCountCap,
+				sessionFields:  true,
+				cellEntries:    true,
+				itemSpeedState: false,
 			}
 		}},
 	)
@@ -621,14 +607,6 @@ func (w *World) KeepsCastRetain() bool { return w.game.keepsCastRetain }
 // ResidueOverBookCasts reports whether a SAVE holds the order residue of an
 // actor with a current book cast too.
 func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts }
-
-// SavesMissionFog reports whether a SAVE writes the current mission's fog
-// residue.
-func (w *World) SavesMissionFog() bool { return w.game.savesMissionFog }
-
-// ShowMapFullCard reports whether the show-map cheat draws every card at the
-// full level.
-func (w *World) ShowMapFullCard() bool { return w.game.showMapFullCard }
 
 func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
 

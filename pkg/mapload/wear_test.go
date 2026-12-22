@@ -278,7 +278,7 @@ func TestAOneHandedWeaponIsNotDisplacedByTheShield(t *testing.T) {
 	}
 }
 
-func TestAFirstGameRangedWeaponOutsideTwoHandsLeavesTheShieldWorn(t *testing.T) {
+func TestARangedWeaponOutsideTwoHandsLeavesTheShieldWorn(t *testing.T) {
 	weapons, shields := wearWeapons(), wearShields()
 	tbl := wearTable([]string{"Bow", "Buckler"}, weapons, shields, wearArmors())
 	w := wearWorld(t, tbl)
@@ -289,29 +289,6 @@ func TestAFirstGameRangedWeaponOutsideTwoHandsLeavesTheShieldWorn(t *testing.T) 
 	}
 	if mapload.WeaponBlocksShield(data.ItemCode(eq[0]), tbl) {
 		t.Fatalf("weapon %#x blocks a shield, want a free hand", eq[0])
-	}
-}
-
-func TestASecondGameRangedWeaponKeepsTheShieldInThePackEvenWhenHandsIsZero(t *testing.T) {
-	weapons, shields := wearWeapons(), wearShields()
-	tbl := wearTable([]string{"Bow", "Buckler"}, weapons, shields, wearArmors())
-	tbl.RangedFillsHands = true
-	w := wearWorld(t, tbl)
-	eq, _ := w.Equipped(0)
-	if eq[0] == 0 || eq[1] != 0 {
-		t.Fatalf("equipment = %v, want ranged weapon worn and shield carried", eq)
-	}
-	bow, err := data.ResolveWeapon("Bow", tbl.Shapes, tbl.Materials, weapons)
-	if err != nil {
-		t.Fatalf("ResolveWeapon: %v", err)
-	}
-	carried, _ := w.Carried(0)
-	shield, err := data.ResolveShield("Buckler", tbl.Shapes, tbl.Materials, shields)
-	if err != nil {
-		t.Fatalf("ResolveShield: %v", err)
-	}
-	if eq[0] != uint16(bow.Code) || len(carried) != 1 || carried[0] != uint16(shield.Code) {
-		t.Fatalf("held/carried = %#x/%v, want bow %#x and shield %#x", eq[0], carried, uint16(bow.Code), uint16(shield.Code))
 	}
 }
 

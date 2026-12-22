@@ -469,7 +469,7 @@ func TestTimedAutosaveFollowsManualSaveDestination(t *testing.T) {
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}
-	start, err := store.Read("game0000.sav")
+	start, err := store.Read("game9999.sav")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestTimedAutosaveFollowsManualSaveDestination(t *testing.T) {
 	if after, err := os.ReadFile(filepath.Join(other, "manual.sav")); err != nil || !bytes.Equal(after, manual) {
 		t.Fatal("timed save changed manual", err)
 	}
-	if after, err := store.Read("game0000.sav"); err != nil || !bytes.Equal(after, start) {
+	if after, err := store.Read("game9999.sav"); err != nil || !bytes.Equal(after, start) {
 		t.Fatal("timed save changed start SAV", err)
 	}
 }
