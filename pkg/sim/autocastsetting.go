@@ -161,7 +161,7 @@ type supportCastPolicy struct {
 	groundSlotOnly     bool // AI-866, R2-ENGINE-2003
 	shield             supportShield
 	// groupPassOnly: the computer heal runs from the Group programme arms, so
-	// only on the Group pass tick (R2-ENGINE-3818).
+	// only on the Group pass tick (AI-1558, R2-ENGINE-3818, R2-ENGINE-5481).
 	groupPassOnly bool
 }
 

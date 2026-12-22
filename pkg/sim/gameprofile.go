@@ -513,7 +513,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastCasterLight,
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
+				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone, groupPassOnly: true},
 				bareFloorIsMaximum:         true,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,

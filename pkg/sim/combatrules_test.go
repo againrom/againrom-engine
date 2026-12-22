@@ -55,6 +55,10 @@ func TestBlowReachReadsTheFinePointOfAWalkingTarget(t *testing.T) {
 				w.entities[1].retainStride(cell{6, 3}, cell{5, 3}, c.rate)
 				w.entities[1].Transit, w.entities[1].TransitTotal = c.left, c.total
 			}
+			// The swing start's flight term reads the same points: 0 at distance 1.
+			if flight := w.rangedExtra(w.entities[0], w.entities[1]); c.lands != (flight == 0) {
+				t.Errorf("%s: flight term %d", c.name, flight)
+			}
 			lost := blowHealthLost(w)
 			if c.lands != (lost > 0) {
 				t.Errorf("%s: blow lost %d health, want landed=%v", c.name, lost, c.lands)

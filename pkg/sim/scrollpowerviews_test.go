@@ -143,7 +143,7 @@ func TestScrollAreaPowerKeepsItsSign(t *testing.T) {
 	}
 }
 
-func TestInterruptedPrismaticSprayScrollAfterItsFanIsQueuedIsConsumed(t *testing.T) {
+func TestPrismaticSprayScrollReturnsToACasterKilledAfterItsFan(t *testing.T) {
 	runBothSpellGames(t, func(t *testing.T, second bool) {
 		sprayID := uint16(14)
 		if second {
@@ -164,8 +164,10 @@ func TestInterruptedPrismaticSprayScrollAfterItsFanIsQueuedIsConsumed(t *testing
 		if len(w.scrollCasts) != 1 || !w.scrollCasts[0].FanPrepared {
 			t.Fatalf("scroll state = %+v, want FanPrepared", w.scrollCasts)
 		}
-		if !w.refundScroll(0, 0) || len(w.scrollCasts) != 0 || len(w.carried[0]) != 0 {
-			t.Fatalf("after interruption scrolls %d, carried %d, want the scroll consumed", len(w.scrollCasts), len(w.carried[0]))
+		w.entities[0].HP = -5
+		Step(w, nil)
+		if len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 {
+			t.Fatalf("after the death scrolls %d, carried %d, want the scroll back in the pack", len(w.scrollCasts), len(w.carried[0]))
 		}
 	})
 }

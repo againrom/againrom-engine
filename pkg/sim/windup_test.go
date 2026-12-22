@@ -20,7 +20,7 @@ func windUpOf(t *testing.T, second bool, charge int32, distance int32, foeOwner 
 		cmds = nil
 		if load == 0 && w.entities[0].AttackPhase == AttackCharging {
 			load = k
-			term = rangedExtra(w.entities[0], w.entities[1])
+			term = w.rangedExtra(w.entities[0], w.entities[1])
 			if w.game.blow.ownerlessNoFlight && foeOwner == 0 {
 				term = 0
 			}

@@ -15,7 +15,7 @@ func cadenceEquipWeightedWeapon(t *testing.T, w *World, actor EntityID, weight i
 }
 
 func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
-	if got := rangedExtra(cbEnt(1, 0, 0), cbEnt(2, 4, 0)); got != 5 {
+	if got := (&World{}).rangedExtra(cbEnt(1, 0, 0), cbEnt(2, 4, 0)); got != 5 {
 		t.Fatalf("four-cell ranged extra = %d, want 5", got)
 	}
 	a := cbFighter(1, 0, 0, 1, 0)

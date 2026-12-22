@@ -69,6 +69,9 @@ modder or developer can notice gets no entry.
 - [ROM2] The objectives window breaks long objectives into lines where the original does and spaces the lines as it does.
 - [ROM2] The world map now shows the original's own pointer.
 - [ROM2] With cheats unlocked, Alt+H lists the debug keys, Alt+U the enemies left with their experience, and Alt+I the turn and unit count.
+- [BASE] A mage killed while he reads a Prismatic Spray scroll keeps the scroll in his pack, as in the original. Before, the scroll was lost once its rays had flown.
+- [BASE] A shot at a walking unit is now timed by where the unit really stands between two cells, as in the original, not by its whole cell.
+- [ROM1] Computer mages now heal and strengthen their side at the original's pace, one attempt in every sixteen game ticks. Before, an idle one could try on every tick.
 
 ### For map makers and modders
 

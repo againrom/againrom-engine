@@ -14,13 +14,14 @@ const (
 	reachCellCorner
 )
 
-// The position source each caller of the strike distance reads (DIV-5583).
-// A later research answer changes one row here.
+// The position source each caller of the strike distance reads. The swing start
+// and the blow read the fine point (AI-1539, AI-997, R2-ENGINE-5462,
+// R2-ENGINE-2210); the others are DIV-5583's.
 const (
 	blowReachSource      = reachFinePoint
 	approachReachSource  = reachCellCentre
 	shotReachSource      = reachCellCentre
-	flightReachSource    = reachCellCentre
+	flightReachSource    = reachFinePoint
 	engageReachSource    = reachCellCentre
 	escortReachSource    = reachCellCentre
 	castStandReachSource = reachCellCentre

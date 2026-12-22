@@ -352,7 +352,9 @@ func (w *World) refundScroll(ci, k int) bool {
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 		return true
 	}
-	if c.FanPrepared || c.Spent {
+	// A caster killed in the wind-up gets the scroll back, also after its rays
+	// left (MAGIC-853, R2-ENGINE-5482); a living one would cast them free.
+	if c.Spent || c.FanPrepared && w.entities[ci].Living() {
 		if !w.retireSessionObject(c.Item, c.Reservation) {
 			return false
 		}

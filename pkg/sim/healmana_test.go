@@ -14,8 +14,10 @@ func hurtComputerMage(t *testing.T, second bool, mana int32, cost uint16) *World
 	e := &w.entities[0]
 	e.Mana, e.MaxMana, e.HP = mana, 65535, e.MaxHP-10
 	e.Book.Slots[heal-1].ManaCost = cost
-	if second {
-		w.tick = scriptPassPhase
+	w.tick = scriptPassPhase
+	if !second {
+		// The session clock has advanced when a step reaches the sweep.
+		w.tick++
 	}
 	return w
 }
@@ -33,12 +35,12 @@ func TestComputerHealReadsTheSignedManaWord(t *testing.T) {
 				t.Errorf("second %v mana %d: cast %v, want %v; drew %v", second, tc.mana, got, tc.want, w.rng != before)
 			}
 		}
-		// R2-ENGINE-3818: the second game heals only in the step that runs the
-		// Group pass.
+		// AI-1558, R2-ENGINE-3818: both games heal only in the step that runs
+		// the Group pass.
 		for _, tc := range []struct {
 			entry uint64
 			want  bool
-		}{{scriptPassPhase - 1, !second}, {scriptPassPhase, true}, {scriptPassPhase + 1, !second}} {
+		}{{scriptPassPhase - 1, false}, {scriptPassPhase, true}, {scriptPassPhase + 1, false}} {
 			w := hurtComputerMage(t, second, 11, 3)
 			w.tick = tc.entry
 			Step(w, nil)

@@ -210,8 +210,8 @@ func relaxTicks(e Entity) int64 {
 
 // rangedExtra is the weapon-flight term. It is part of a physical wind-up
 // whenever the current strike distance exceeds one cell.
-func rangedExtra(a, t Entity) int64 {
-	return rangedExtraDistance(strikeDistanceFrom(flightReachSource, nil, a, t))
+func (w *World) rangedExtra(a, t Entity) int64 {
+	return rangedExtraDistance(strikeDistanceFrom(flightReachSource, w, a, t))
 }
 
 func rangedExtraDistance(distance int32) int64 {
@@ -690,7 +690,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || w.windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
-			flight = rangedExtra(*e, position)
+			flight = w.rangedExtra(*e, position)
 			if w.game.blow.ownerlessNoFlight && position.Owner == 0 {
 				flight = 0
 			}

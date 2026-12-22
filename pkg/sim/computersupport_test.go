@@ -132,7 +132,13 @@ func TestComputerSupportVictimHold(t *testing.T) {
 				w.entities[0].HasAttackTarget, w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = true, 2, AttackTargetUnit
 			}
 			beforeMana := w.entities[0].Mana
-			Step(w, nil)
+			if tc.second {
+				Step(w, nil)
+			} else {
+				// The first game's pass itself drops a victim out of reach.
+				w.tick++
+				w.supportCast(0)
+			}
 			at, ok := w.bookCastIndex(1)
 			healed := ok && w.bookCasts[at].Spell == heal && w.bookCasts[at].Target == 1
 			if healed != tc.wantHealed || !healed && w.entities[0].Mana != beforeMana {
@@ -218,10 +224,8 @@ func computerSupportFixture(t *testing.T, second bool, owner, control uint32, ma
 		t.Fatal("fixture caster is inactive or busy")
 	}
 	holdGroups(w)
-	if second {
-		// The second game's computer support runs on the Group pass tick.
-		w.tick = scriptPassPhase
-	}
+	// The computer support runs on the Group pass tick.
+	w.tick = scriptPassPhase
 	return w, shield.ID, heal.ID
 }
 
