@@ -282,7 +282,7 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	}
 }
 
-func TestSavePageChosenRowBeatsAnEqualLabelAboveIt(t *testing.T) {
+func TestSavePageFirstEqualLabelBeatsTheChosenRow(t *testing.T) {
 	fake := &pageSeamsFake{
 		entries: []SaveEntry{
 			{Name: "game0003.sav", Label: "autosave start mission 1"},
@@ -296,29 +296,16 @@ func TestSavePageChosenRowBeatsAnEqualLabelAboveIt(t *testing.T) {
 	a.SetSaveDialogSeams(fake.seams())
 	a.SetSavePages(SavePages{Load: firstLoadPage(LoadWindowWords{}), Save: &page})
 
-	// The lower of the two equal rows is chosen: Ok writes its file.
+	// The lower of the two equal rows is chosen: Ok writes the upper one's file.
 	openTestSavePage(t, a)
 	if err := a.HeadlessSaveSelect(2); err != nil {
 		t.Fatal(err)
 	}
-	// The earlier lookup order took the first row with the label before the
-	// chosen row; it names the other file, so this case tells the orders apart.
-	s := a.flow.saveScreen
-	first := ""
-	for _, e := range s.saves {
-		if e.Label == s.request.Label {
-			first = e.Name
-			break
-		}
-	}
-	if first != "game0003.sav" {
-		t.Fatalf("the old lookup order names %q, want the upper row's file", first)
-	}
 	if err := a.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	if got := fake.requests[0]; got.Name != "game0001.sav" || !fake.overwrite[0] {
-		t.Fatalf("chosen lower row request %+v overwrite %v, want game0001.sav", got, fake.overwrite)
+	if got := fake.requests[0]; got.Name != "game0003.sav" || !fake.overwrite[0] {
+		t.Fatalf("chosen lower row request %+v overwrite %v, want game0003.sav", got, fake.overwrite)
 	}
 
 	// With no row chosen, the first row with the typed label is the file.

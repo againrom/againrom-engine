@@ -85,7 +85,7 @@ func TestNewSecondCharacterKeepsItsChoicesAtEntry(t *testing.T) {
 			t.Fatalf("D record %d word %04x, want the generator's %04x", i, r.Word, want[i].Code)
 		}
 	}
-	if file.A.Unit != 0x80 || file.A.Rest[0] != 1 || file.A.Rest[1] != 3 || file.A.Rest[2] != 5 || file.E.Money != 1000 || file.E.SkillXP != [5]uint32{0, 0, 5727, 0, 1593} || file.Bag != nil || held != len(slices.DeleteFunc(slices.Clone(want[:]), func(i sim.ItemInstance) bool { return i.Code == 0 })) {
+	if file.A.Unit != 0x80 || file.A.Rest[0] != uint8(gen[0].FigureFace) || file.A.Rest[1] != 3 || file.A.Rest[2] != 5 || file.E.Money != 1000 || file.E.SkillXP != [5]uint32{0, 0, 5727, 0, 1593} || file.Bag != nil || held != len(slices.DeleteFunc(slices.Clone(want[:]), func(i sim.ItemInstance) bool { return i.Code == 0 })) {
 		t.Fatalf("A %+v, money %d, skill experience %v, F %v, %d worn records %x", file.A, file.E.Money, file.E.SkillXP, file.Bag != nil, held, file.Worn)
 	}
 	stored, err := secondStoredCharacter(f, b)

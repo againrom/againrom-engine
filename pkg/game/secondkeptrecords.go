@@ -287,6 +287,21 @@ func secondBagIndex(h *formHolding, i int) (uint32, bool) {
 	return 0x7fff, true
 }
 
+func secondUnitBagIndex(h *formHolding, i int) (uint32, bool) {
+	index, err := savedStructureValue(&h.doc.Objects[i], "Inventory1C")
+	return 0x7fff, err == nil && index == 0
+}
+
+func secondUnitManaReserve(h *formHolding, i int) (uint32, bool) {
+	r := &h.doc.Objects[i]
+	held, err := savedStructureValue(r, "UA0")
+	if err != nil || held != 0 {
+		return 0, false
+	}
+	maximum, err := savedStructureValue(r, "ManaMax")
+	return maximum, err == nil
+}
+
 // secondItemWords writes each current item's +0xe and +0x47 to its record.
 func secondItemWords(h *formHolding) error {
 	for _, row := range h.items {

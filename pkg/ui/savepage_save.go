@@ -44,18 +44,17 @@ func (f *flow) openSaveDialog() {
 }
 
 // target is the file the name field writes: the file the field names, or the
-// listed row whose label it is, or a new slot.
+// first listed row whose label equals it, whichever row is chosen
+// (R2-ENGINE-5351), or the chosen row, or a new slot.
 func (v pageView) target() (string, bool) {
 	if v.page.fileNames {
 		return v.edit.request.Name, true
 	}
 	label := *v.nameField()
-	if e, _, ok := v.selected(); !ok || e.Label != label {
-		for i, e := range v.saves {
-			if e.Label == label {
-				v.list.Select(i + v.first())
-				break
-			}
+	for i, e := range v.saves {
+		if e.Label == label {
+			v.list.Select(i + v.first())
+			break
 		}
 	}
 	if e, _, ok := v.selected(); ok {

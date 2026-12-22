@@ -61,13 +61,21 @@ func importOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySour
 	return err
 }
 
-func bindHeldWorldEffects(ms *Mission, table *mapload.Table, src entrySource, state *SnapshotSAVDocument, held *heldDocument) (*SnapshotSAVDocument, error) {
+// heldActors is held's document bound to the World's actors.
+func heldActors(ms *Mission, state *SnapshotSAVDocument, held *heldDocument) (*SnapshotSAVDocument, error) {
 	actors, _, err := savedActorBindings(ms.World, held.origins)
 	if err != nil {
 		return nil, err
 	}
 	sortSavedActors(actors)
-	view := &SnapshotSAVDocument{Version: state.Version, Document: held.doc, Actors: actors}
+	return &SnapshotSAVDocument{Version: state.Version, Document: held.doc, Actors: actors}, nil
+}
+
+func bindHeldWorldEffects(ms *Mission, table *mapload.Table, src entrySource, state *SnapshotSAVDocument, held *heldDocument) (*SnapshotSAVDocument, error) {
+	view, err := heldActors(ms, state, held)
+	if err != nil {
+		return nil, err
+	}
 	// A cloud binds to the cell rows the one motion importer reads. The held
 	// document gives it those rows and no actor, so the actors keep the motion
 	// the engine built them.

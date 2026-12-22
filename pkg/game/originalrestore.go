@@ -682,7 +682,7 @@ func originalLoadSteps() []originalLoadStep {
 		{apply: func(l originalLoad) error { return importSecondPlayers(l.ms, l.src.heldDocument) }},
 		{apply: func(l originalLoad) error { return importSavedSackObjects(l.ms, l.ms.savedDocument) }},
 		{apply: func(l originalLoad) error { return applyOriginalDying(l.ms, l.r) }},
-		{apply: func(l originalLoad) error { return importOriginalActorEffects(l.ms) }},
+		{apply: func(l originalLoad) error { return importOriginalActorEffects(l.ms, l.src.heldDocument) }},
 		{apply: func(l originalLoad) error {
 			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
 		}},

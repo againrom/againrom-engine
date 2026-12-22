@@ -366,6 +366,9 @@ var secondFormHolders = []savedFormHolder{
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
 	// R2-ENGINE-410: the bag constructor's insert index, which appends.
 	{class: "Human", field: "Inventory1C", site: holderPresentValue, value: secondBagIndex},
+	// R2-ENGINE-5224: an engine-built creature holds zeros.
+	{class: "Unit", field: "Inventory1C", site: holderPresentValue, value: secondUnitBagIndex},
+	{class: "Unit", field: "UA0", site: holderValue, value: secondUnitManaReserve},
 	// DIV-4153: the campaign's bag in the hero's Inventory.
 	{class: "Human", field: "Inventory", site: holderRecords, records: secondCampaignBag},
 	// R2-ENGINE-772: a kill adds 1 to the owner's +0xa48 and to the victim's

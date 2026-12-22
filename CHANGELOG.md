@@ -40,6 +40,9 @@ modder or developer can notice gets no entry.
 - [ROM2] In a town's inn a double click on a person acts at once: it hires or dismisses a companion, and talks to anyone else.
 - [ROM2] On a session map, when one player brings a parcel to an inn, every other player's errand for the same parcel fails, as in the original.
 - [ROM2] In the English game an escort who dies after reaching the inn, before you collect the reward, now costs you the reward.
+- [ROM2] The file of a new multiplayer character now keeps the face you see when you create the character; before, every new file held the same first face.
+- [ROM2] When several saves carry the name in the save page's box, OK now overwrites the first of them in the list, as the original does, even if you picked a lower one.
+- [ROM2] A mission save made by the original game now keeps the spells on your party and on others, such as Shield and Haste: they run out in time, and casting one again no longer adds it up twice.
 
 ### For map makers and modders
 

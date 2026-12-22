@@ -46,11 +46,26 @@ func originalActorEffect(value sim.SavedEffectObject, target sim.EntityID) (sim.
 	return e, nil
 }
 
-func importOriginalActorEffects(ms *Mission) error {
+// importOriginalActorEffects attaches the saved Effects (R2-ENGINE-5404). A
+// partial state reads them through held and loads without any that do not bind.
+func importOriginalActorEffects(ms *Mission, held *heldDocument) error {
 	state := ms.savedDocument
-	if state == nil || state.Document == nil {
+	if state == nil {
 		return nil
 	}
+	if state.Document != nil {
+		return attachOriginalActorEffects(ms, state)
+	}
+	if held == nil || held.doc.World == nil {
+		return nil
+	}
+	if view, err := heldActors(ms, state, held); err == nil {
+		_ = attachOriginalActorEffects(ms, view)
+	}
+	return nil
+}
+
+func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 	metadata := &SnapshotSAVActorEffects{Version: 1}
 	incoming := savedDocumentIncoming(state.Document)
 	live := &liveEffectReader{doc: state.Document}

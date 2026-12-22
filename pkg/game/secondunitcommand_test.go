@@ -104,6 +104,39 @@ func TestSecondCreatureDetectorLoadsAndSaves(t *testing.T) {
 	}
 }
 
+func TestSecondCreatureRecordHoldsItsBagIndexAndManaReserve(t *testing.T) {
+	c := secondCommandMission()
+	c.creatures[2].params[6] = 300
+	check := func(doc sav.DocumentData, want uint32) {
+		t.Helper()
+		r := secondCreatureRecord(t, &doc)
+		index, _ := savedStructureValue(r, "Inventory1C")
+		if reserve, _ := savedStructureValue(r, "UA0"); index != 0x7fff || reserve != want {
+			t.Fatalf("the creature's bag index is %#x and its mana reserve %d, want 0x7fff and %d", index, reserve, want)
+		}
+	}
+	check(checkSecondMissionFile(t, secondCommandFresh(t, c), 10), 300)
+	check(secondCommandResave(t, c, func(doc *sav.DocumentData) {
+		if err := savedStructureSetValue(secondCreatureRecord(t, doc), "UA0", 285); err != nil {
+			t.Fatal(err)
+		}
+	}), 285)
+}
+
+func TestSecondLoadKeepsAUnitsTimedEffect(t *testing.T) {
+	c := secondCommandMission()
+	keep := func(*sav.DocumentData) {}
+	f, app := secondCommandLoad(t, c, keep)
+	want := []sim.ActiveEffect{{Target: secondSpellCreature(t, f.live.world).ID, Spell: 27, Kind: sim.EffectAbsorption, Mode: 1, Magnitude: 5, Remaining: 506}}
+	if err := f.live.world.ImportOriginalAttachedEffects(want); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _ := casterLoad(t, c, editSecondRecordsOnly(t, secondPageSave(t, f, app), keep))
+	if got := loaded.live.world.ActiveEffects(); !slices.Equal(got, want) {
+		t.Fatalf("the loaded world holds effects %+v, want %+v", got, want)
+	}
+}
+
 func TestSecondCreatureDetectorSavesTheTemplates(t *testing.T) {
 	c := secondCommandMission()
 	c.creatures[2].params[36] = 4

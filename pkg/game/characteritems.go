@@ -30,10 +30,6 @@ const (
 	joinsFromChoices       = 1
 )
 
-// newSecondCharacterA2D is a new file's A +0x2d: the client object's +0x28,
-// which its slot +0x54 sets to 1 (R2-ENGINE-3730).
-const newSecondCharacterA2D = 1
-
 // newFirstCharacterFlags is a new first-game file's flags: bit 0 the short
 // form, bit 2 Play (HERO-241).
 const newFirstCharacterFlags = 5
@@ -55,6 +51,14 @@ func (f *FrontEnd) generatedItems(res ui.ChargenResult) *storedItems {
 		return &storedItems{}
 	}
 	return partyItems(party[0], f.Table)
+}
+
+// generatedFace is the generated hero's face, 1 with no party.
+func (f *FrontEnd) generatedFace(res ui.ChargenResult) int {
+	if party := f.generatorParty(res); len(party) > 0 {
+		return party[0].FigureFace
+	}
+	return 1
 }
 
 // generatedSkillXP is the generator's hero's skill experience, skill 1
