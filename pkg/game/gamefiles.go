@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"maps"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -558,13 +559,29 @@ type portraitWindowProfile struct {
 	byType   map[int32]image.Point
 }
 
+// withCrewClasses copies faces and gives each siege engine's `Platoon` record
+// that engine's class (TAVERN-066).
+func withCrewClasses(t *mapload.Table, faces map[int32]data.NPCFace) map[int32]data.NPCFace {
+	out, edition := maps.Clone(faces), mapload.TableEdition(t)
+	for id, rec := range faces {
+		if t.Units == nil || !edition.TavernUnit(int(id)) || rec.Kind != data.NPCNoPicture || !rec.Tokens.Has(data.NPCTokenPlatoon) {
+			continue
+		}
+		if member, ok := siegeHireMember(t.Units, int(id)); ok {
+			rec.Class, rec.HasClass = member.Class, true
+			out[id] = rec
+		}
+	}
+	return out
+}
+
 // npcFaceList builds speaker records. R2-ENGINE-819's BMP coordinates and final
 // pixels are Medium; native conversion and clip are Unknown (DIV-4467).
 func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 	if t == nil {
 		return nil
 	}
-	faces := t.NPCCatalog.Portraits()
+	faces := withCrewClasses(t, t.NPCCatalog.Portraits())
 	files := tableFiles(t)
 	if !whole || !files.humanSpeakers || t.Humans == nil && t.Units == nil {
 		return faces

@@ -446,11 +446,11 @@ func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool
 // player's own character merely because another transition moved it in the
 // slice.
 //
-// `Platoon` IS NOT EVALUATED and states no constraint (0160 spec SC-3).
-// Nothing in this tree holds a platoon to compare.
+// `Platoon` compares the record's id with a mercenary type (TAVERN-066): no
+// person answers a siege engine's record. On other records it narrows nothing.
 func (c speakerCast) matches(rec data.NPCFace, a speakerActor) bool {
-	if rec.Kind == data.NPCModPicture {
-		return false // a mod's record is its picture, no live actor's
+	if rec.Kind == data.NPCModPicture || crewRecord(rec) {
+		return false // the record is its picture
 	}
 	t := rec.Tokens
 	if t.Has(data.NPCTokenHero) && !a.hero {

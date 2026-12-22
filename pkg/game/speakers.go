@@ -132,6 +132,11 @@ func (r *speakerResolver) boundFace(rec data.NPCFace) (*image.RGBA, image.Rectan
 	return rec.Picture, ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
 }
 
+// crewRecord is a siege engine's record (withCrewClasses).
+func crewRecord(rec data.NPCFace) bool {
+	return rec.Kind == data.NPCNoPicture && rec.HasClass && rec.Tokens.Has(data.NPCTokenPlatoon)
+}
+
 // NOT FINDING ONE IS NOT AN ERROR, which is what the seam's own doc has always
 // said: a speaker number naming no record, a record whose class this bundle does
 // not hold, a picture the install does not carry and a mission with no party
@@ -147,6 +152,18 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	}
 	if ok && rec.Unit.Bound() {
 		pic, win := r.boundFace(rec)
+		return pic, win, pic != nil
+	}
+	// The record's window frames the engine's own picture and no other.
+	if ok && crewRecord(rec) && r.figure == nil {
+		var pic *image.RGBA
+		if r.units != nil {
+			pic = classPortrait(r.src, r.units.Classes[rec.Class], 1, r.portraits)
+		}
+		var win image.Rectangle
+		if rec.HasWindow {
+			win = ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
+		}
 		return pic, win, pic != nil
 	}
 	// THE LIVE SEARCH PRECEDES THE PICTURE KIND. The registry's Portrait,

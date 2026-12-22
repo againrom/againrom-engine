@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] Speakers 1 and 2, the siege engine crews, now show their own catapult or ballista picture in dialogues and in the editor. Before, another character could answer for them and be shown cut in half.
 - [ROM2] An inn on a map renews its offers by its own clock, as in the original: about every two minutes from the start of the map or from a load, once no visitor is inside; before, the time ran from your first visit, so untouched offers stayed longer.
 - [ROM2] In a network game the surplus of bags on the ground is always cleared, as in the original; before, on some maps the clearing stopped at the first bag that held items, and no new bags appeared.
 - [ROM2] A spell is aimed only at ground your party sees now, as in the first game and the original: over black or dark ground the move cursor shows, and a click there walks.
