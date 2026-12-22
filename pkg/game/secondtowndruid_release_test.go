@@ -560,14 +560,15 @@ func TestReleaseSecondTownDruidInnPage(t *testing.T) {
 		t.Errorf("water showed files %v, want the first nine", seen)
 	}
 	tav := inn.Actor("taverner").(*town.Alternating)
+	base := time.Duration(3200)
 	for _, want := range []struct {
 		delay, state int
 	}{{3200, 1}, {3201, 2}, {3202, 3}, {3203, 3}} {
 		for tav.State != 0 {
 			druidStep(s, now, 101*time.Millisecond)
 		}
-		if tav.Delay < 3200*time.Millisecond || tav.Delay > 5247*time.Millisecond {
-			t.Errorf("taverner wait %v, want 3200..5247 ms", tav.Delay)
+		if tav.Delay < base*time.Millisecond || tav.Delay > (base+2047)*time.Millisecond {
+			t.Errorf("taverner wait %v, want %d..%d ms", tav.Delay, base, base+2047)
 		}
 		tav.Delay = time.Duration(want.delay) * time.Millisecond
 		inn.SetClock("taverner", *now)
@@ -576,6 +577,7 @@ func TestReleaseSecondTownDruidInnPage(t *testing.T) {
 			t.Fatalf("wait %d ms started state %d, want %d", want.delay, tav.State, want.state)
 		}
 		if want.state == 3 {
+			base = 1000 // the wait after the still picture (R2-ENGINE-5194)
 			still := art.scene.Pictures("a3")[0]
 			if !druidProbe(druidPaint(s), still, image.Pt(264, 152), image.Pt(270, 160)) {
 				t.Error("a30001 not drawn at centre (104,152)")

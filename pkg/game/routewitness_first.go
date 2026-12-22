@@ -25,11 +25,12 @@ var firstRouteStages = []routeStage{
 }
 
 // routeSideScreen is a menu side screen a trip found on the mask opens:
-// whether the walk waits for its roll before Esc, and its own buttons at
-// their middles.
+// whether the walk waits for its roll before Esc, whether Esc leaves it
+// showing, and its own buttons at their middles.
 type routeSideScreen struct {
-	roll    bool
-	buttons []routeSidePoint
+	roll     bool
+	escStays bool
+	buttons  []routeSidePoint
 }
 
 // routeSidePoint is a side screen's button and its middle.
@@ -40,10 +41,11 @@ type routeSidePoint struct {
 
 // routeSideScreens is the first game's side screens by name: the Load
 // window's Cancel, the Hall of Fame's art button and its Back, and the
-// movie library's Cancel. Credits end on any press.
+// movie library's Cancel. Credits end on any press; the hall keeps Esc
+// (MISSION-181).
 var routeSideScreens = map[string]routeSideScreen{
 	"load":      {buttons: []routeSidePoint{{"cancel", image.Pt(441, 380)}}},
-	"ending":    {buttons: []routeSidePoint{{"hall art button", image.Pt(575, 435)}, {"back", image.Pt(98, 446)}}},
+	"ending":    {escStays: true, buttons: []routeSidePoint{{"hall art button", image.Pt(575, 435)}, {"back", image.Pt(98, 446)}}},
 	"cutscenes": {buttons: []routeSidePoint{{"cancel", image.Pt(404, 372)}}},
 	"credits":   {roll: true, buttons: []routeSidePoint{{"press", image.Pt(320, 240)}}},
 }

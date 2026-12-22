@@ -1886,10 +1886,13 @@ func (e *MapEditor) chromeCompose(fade bool) *image.RGBA {
 }
 
 // chromeDraw draws the chrome's prepared layers over a transparent
-// window-size picture, and answers what each drew.
+// window-size picture, and answers what each drew. A picture drawn without
+// capture notes no window, so the notes of the settled chrome stay.
 func (e *MapEditor) chromeDraw(layers []chromeLayer) (*image.RGBA, []chromePart) {
 	e.chromeObj = chromeObject{}
-	e.chromeWindows = e.chromeWindows[:0]
+	if text.Capturing() {
+		e.chromeWindows = e.chromeWindows[:0]
+	}
 	e.tip.windows = e.tip.windows[:0]
 	pic := e.chromeBlank()
 	e.chromeComposes++

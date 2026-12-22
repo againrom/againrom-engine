@@ -89,19 +89,19 @@ func TestReleaseSecondHeldDocumentDarknessCastAfterLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The mage's own areas: a loaded area can end in the tick that lays his.
 	count := func() (areas, cells int) {
 		for _, e := range w.CellEffects() {
-			if e.Spell == darkness {
+			if e.Spell == darkness && e.HasCaster && e.Caster == id {
 				areas, cells = areas+1, cells+len(e.Cells)
 			}
 		}
 		return
 	}
-	known, loaded := count()
 	caster, _ := w.Entity(id)
 	f.live.attackOrCast(uint32(id), 0, darkness, int(caster.X)+3, int(caster.Y), true)
 	for i := 0; ; i++ {
-		if areas, _ := count(); areas > known {
+		if areas, _ := count(); areas > 0 {
 			break
 		}
 		if i > 256 {
@@ -109,11 +109,11 @@ func TestReleaseSecondHeldDocumentDarknessCastAfterLoad(t *testing.T) {
 		}
 		f.live.tick()
 	}
-	if _, cells := count(); cells <= loaded {
-		t.Fatalf("the cast holds no cells beyond the loaded %d", loaded)
+	if areas, cells := count(); areas != 1 || cells == 0 {
+		t.Fatalf("the cast laid %d areas with %d cells, want one with cells", areas, cells)
 	}
 	for i := 0; ; i++ {
-		if areas, cells := count(); areas == known && cells == loaded {
+		if areas, _ := count(); areas == 0 {
 			break
 		}
 		if i > 4096 {

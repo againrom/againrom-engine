@@ -140,8 +140,9 @@ type routeNote struct{ control, result string }
 // to action at at, a wait named roll on the screen it opens, Esc, the press
 // again where Esc left that screen, the screen's own buttons while it shows,
 // and Esc named leave where they leave it showing. A trip found on the mask
-// is explore: a press that opens nothing ends it, Esc must reach the menu,
-// and routeSideScreens gives the rest by the screen it opened.
+// is explore: a press that opens nothing ends it, Esc must reach the menu or,
+// with escStays, leave the screen showing, and routeSideScreens gives the
+// rest by the screen it opened.
 type routeTrip struct {
 	action      menu.Action
 	at          image.Point
@@ -154,6 +155,7 @@ type routeTrip struct {
 	buttons     []routeSideButton
 	leave       string
 	explore     bool
+	escStays    bool
 }
 
 // routeSideButton is a side screen's own button: its hover and click
@@ -846,7 +848,11 @@ func (w *routeWitness) menuTrip(t routeTrip, rect image.Rectangle) {
 		w.waitFor(t.roll, routeCreditsWait)
 	}
 	w.escape(t.esc)
-	if t.explore && w.screen() != "menu" {
+	want := "menu"
+	if t.escStays {
+		want = side
+	}
+	if t.explore && w.screen() != want {
 		w.t.Errorf("menu: Esc leaves %s on %s", side, w.screen())
 		return
 	}
@@ -875,7 +881,7 @@ func (w *routeWitness) menuTrip(t routeTrip, rect image.Rectangle) {
 // side: the rest of the trip by routeSideScreens.
 func routeExploredTrip(t routeTrip, side string) routeTrip {
 	s := routeSideScreens[side]
-	t.esc = side + ", leave by Esc"
+	t.esc, t.escStays = side+", leave by Esc", s.escStays
 	t.again, t.againSettle = t.press+" again", 2
 	if s.roll {
 		t.roll = side + " roll"

@@ -215,10 +215,10 @@ func TestReleaseSchoolColumnClassTransitionInstalledPixelsAndSound(t *testing.T)
 			t.Fatalf("fighter endpoint slot %d at %v: %+v / %v", slot, p, c, ok)
 		}
 	}
-	// One checkFrame(0) at entry, plus one call per settled tick in each
-	// threshold-gated walk (mageTicks including the media's own tail wait,
+	// One check at entry, one before each of the two turns (TOWN-703), plus one
+	// per settled tick in each walk (mageTicks with the media's own tail wait,
 	// fighterColumnTicks stopping at the column's own later final step).
-	wantCalls := 1 + mageTicks + fighterColumnTicks
+	wantCalls := 3 + mageTicks + fighterColumnTicks
 	// The school's entry requests its Enter sound first (TOWN-551); every
 	// later request is a rotation.
 	if len(recorder.samples) == 0 || reflect.DeepEqual(recorder.samples[0], wantSound) {

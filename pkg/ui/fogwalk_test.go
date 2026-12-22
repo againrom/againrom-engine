@@ -1,34 +1,17 @@
 package ui
 
-// THE FOG GATE'S OWN STRUCTURAL FENCE (hotfix).
+// The structural fence of the fog gate. fogGateEntity is called where the
+// snapshot is read and not in the snapshot, so a walk over v.entities can
+// forget it and draw an enemy in the fog. The scan finds every non-test
+// function of the package that names v.entities and requires a verdict for it
+// in the table below; a function with the gated verdict must call
+// fogGateEntity.
 //
-// The defect this file exists to prevent is not that four health bars leaked;
-// it is WHY they could. fogGateEntity lives at a call site rather than at the
-// snapshot, so every walk over v.entities was free to ignore it, and five of
-// the seven did — silently, because a leak draws pixels rather than errors.
-// entityLayer's own doc already argues that gating in one place keeps the
-// sprite half and the square half from disagreeing; the same reasoning one
-// tier up says every consumer of the snapshot in a DRAW path owes the gate.
-//
-// So this scan reads the package's own non-test source, finds every function
-// that touches v.entities, and requires each one to appear in the table below
-// with a verdict. A new walk fails here, by name, on the next `go test` — and
-// its author has to say which kind it is rather than discovering a year later
-// that it leaked.
-//
-// A "gated" verdict is CHECKED, NOT TAKEN: the scan requires such a function
-// to call fogGateEntity too, so the table cannot claim a gate the code does
-// not have.
-//
-// WHAT IT CANNOT DO, stated plainly rather than hoped over. It is LEXICAL, on
-// internal/archtest's own determinism-scan precedent: it proves which
-// functions name the field, not that a leak cannot arrive another way. Two
-// gaps are known and left open on purpose. A function reaching the snapshot
-// through a HELPER — numeralPlacements does, through entityByID — is invisible
-// here, and is gated at the caller instead; a new caller of such a helper is
-// not caught. And a "gated" function that asks fogGateEntity about the wrong
-// entity, or on only one of two branches, passes: the scan sees the call, not
-// its argument. Both are why this is a fence and not a proof.
+// The scan is lexical and leaves two gaps. A function that reaches the
+// snapshot through a helper, as numeralPlacements does through entityByID, is
+// not seen and is gated at the caller. A gated function that asks about the
+// wrong entity, or on one of two branches only, passes: the scan sees the
+// call, not its argument.
 
 import (
 	"go/ast"
@@ -90,6 +73,7 @@ var fogWalkTable = map[string]struct {
 	"SetEntityAutocast":      {fogWalkNotADraw, "writes one autocast spell id into the held snapshot; emits no map pixels"},
 	"SelectUnit":             {fogWalkNotADraw, "selects one owned selectable unit by id at a mission's opening; emits no map pixels"},
 	"EntityOf":               {fogWalkNotADraw, "hands a headless witness a copy of one held entry; emits no map pixels"},
+	"goldDropAt":             {fogWalkNotADraw, "names the selected unit a gold drop goes to and the unit the fog-gated hoverMask finds; emits no map pixels"},
 	"quickSpell":             {fogWalkNotADraw, "checks selected ownership before arming Cast; emits no map pixels"},
 	"issuePlayerRetreat":     {fogWalkNotADraw, "checks the owned selection and queues immediate Retreat; draws no map pixels"},
 	"ArmItemCast":            {fogWalkNotADraw, "validates the owned selected actor; emits no map pixels"},

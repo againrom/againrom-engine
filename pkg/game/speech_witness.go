@@ -112,10 +112,10 @@ func (f *FrontEnd) WitnessTownMedia(output string, report io.Writer) error {
 // real installed recordings. These are playback witnesses, not ROM1 triggers.
 func (f *FrontEnd) witnessTownResponses(report io.Writer) error {
 	t := f.TownScreen().(*townScreen)
-	party, shop, town := f.Carried, f.Shop, f.Town
+	party, shop, town, spent := f.Carried, f.Shop, f.Town, t.schoolSpent
 	defer func() {
 		t.atSquare()
-		f.Carried, f.Shop, f.Town = party, shop, town
+		f.Carried, f.Shop, f.Town, t.schoolSpent = party, shop, town, spent
 	}()
 	f.Town = NewTown(Campaign{})
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Speech witness", Choices: []int{0, 0, 0}, Stats: []int{30, 30, 30, 30}})
@@ -150,10 +150,12 @@ func (f *FrontEnd) witnessTownResponses(report io.Writer) error {
 		}
 		return nil
 	}
-	// A paid training step requests the teacher speech of the trained level's
-	// tier (TOWN-502): the level before the step is 5, 30 or 60.
+	// A paid training step requests the teacher speech of the tier of the level
+	// before it, here 5, 30 or 60. Each class starts with every latch set, as
+	// after a LOAD (TOWN-702): the two classes share latches (TOWN-502).
 	f.Town.gold = 1 << 30
 	for class := 0; class < 2; class++ {
+		t.schoolSpent = [schoolLatchCount]bool{}
 		f.Carried[0].Mage = class == 1
 		t.atSquare()
 		t.Choose(2)

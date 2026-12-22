@@ -229,13 +229,17 @@ func campaignCold(t *testing.T, store SaveStore) (*FrontEnd, *ui.App) {
 func campaignMenu(t *testing.T, app *ui.App) {
 	t.Helper()
 	if app.Screen() == ui.ScreenEnding || app.Screen() == ui.ScreenCredits {
-		for i := 0; i < 3 && (app.Screen() == ui.ScreenEnding || app.Screen() == ui.ScreenCredits); i++ {
+		if app.Screen() == ui.ScreenCredits {
 			if err := app.HeadlessKey("escape"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if app.Screen() != ui.ScreenMenu {
-			t.Fatal("ending main menu", app.Screen())
+		// Escape does nothing on the hall (MISSION-181); its button leaves it.
+		if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenEnding {
+			t.Fatal("escape on the ending hall", app.Screen(), err)
+		}
+		if err := app.HeadlessActivate(app.HeadlessRows()[0].Text); err != nil || app.Screen() != ui.ScreenMenu {
+			t.Fatal("ending main menu", app.Screen(), err)
 		}
 		return
 	}

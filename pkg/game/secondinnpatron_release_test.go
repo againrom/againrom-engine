@@ -65,11 +65,13 @@ func TestReleaseSecondInnPatrons(t *testing.T) {
 		}
 		sub := p.subject
 		name, _ := ui.PanelSubjectName(sub)
-		// A key of 1000 or more heads the card with its npcnames entry alone;
-		// any other with Mercenary above its type's unitname entry (DIV-4087).
+		// The key's npcnames line heads the card alone; an empty line leaves
+		// Mercenary above the type's unitname entry (R2-ENGINE-5168).
 		role, wantName := f.Words.PanelCaptions[mainSlotMercenary], f.Words.UnitNames[want.typeID]
-		if want.ownName {
-			role, wantName = "", tbl.NPCNames[want.npc-1]
+		if own := tbl.NPCNames[want.npc-1]; own != "" {
+			role, wantName = "", own
+		} else if want.ownName {
+			t.Errorf("NPC %d has no npcnames line", want.npc)
 		}
 		if name == "" || name != wantName || sub.Role != role {
 			t.Errorf("NPC %d heading %q / %q, want %q / %q", want.npc, sub.Role, name, role, wantName)
