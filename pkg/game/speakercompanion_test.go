@@ -334,3 +334,30 @@ func TestSecondGameSpeakerIsTheUnitOfHisNumber(t *testing.T) {
 		t.Errorf("with his unit gone speaker 2023 is unit %d", got.id)
 	}
 }
+
+func TestSecondGameSpeakerOfASharedFaceWearsHisOwnUnitsHelm(t *testing.T) {
+	table := companionSpeakerTable()
+	table.Humans = append(table.Humans.(dbCollection),
+		companionHumansRow("Masked", 2201, 43), companionHumansRow("Unmasked", 2202, 43))
+	m := &alm.Map{Units: []alm.Unit{{ServerID: 2201, Flags: 0x10}, {ServerID: 2202, Flags: 0x10}}}
+	const helm = data.ItemCode(0x0660)
+	var masked data.Equipment
+	masked.SetCode(6, helm)
+	r := speakerResolver{src: companionSheets(), npcFaces: speakerFaces(table), cast: newSpeakerCast(nil, &speakerWorld{
+		actors: missionSpeakers(m, table, nil, nil, nil, []placedEntity{{index: 0, id: 0}, {index: 1, id: 1}}),
+		alive:  func(sim.EntityID) bool { return true },
+		worn: func(id sim.EntityID) data.Equipment {
+			if id == 0 {
+				return masked
+			}
+			return data.Equipment{}
+		},
+	})}
+	for speaker, want := range map[int]data.Equipment{2201: masked, 2202: {}} {
+		r.figurePics = map[figureCacheKey]*image.RGBA{}
+		r.SpeakerFace(speaker)
+		if _, drawn := r.figurePics[figureCacheKey{fig: figureID{Dir: data.FigureDirManFighter, Face: 43}, eq: want}]; !drawn || len(r.figurePics) != 1 {
+			t.Errorf("speaker %d drew %v, want the worn set %v", speaker, r.figurePics, want)
+		}
+	}
+}
