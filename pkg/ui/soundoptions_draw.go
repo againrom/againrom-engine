@@ -25,8 +25,8 @@ func soundOptionRect(action gameMenuAction) image.Rectangle {
 	g := soundOptionsDialog
 	w := g.W()
 	if channel, ok := soundActionChannel(action); ok {
-		top := [...]int{175, 224, 275}[channel]
-		return g.Rect(258, top, w-40, top+39)
+		span := [...][2]int{{175, 214}, {224, 264}, {275, 314}}[channel]
+		return g.Rect(258, span[0], w-40, span[1])
 	}
 	switch action {
 	case gameMenuMusicTracks:
@@ -62,7 +62,7 @@ func soundOptionRect(action gameMenuAction) image.Rectangle {
 
 func soundSliderRect(channel audio.Channel) image.Rectangle {
 	r := soundOptionRect(soundChannelAction(channel))
-	return image.Rect(r.Min.X, r.Min.Y+15, r.Max.X, r.Max.Y)
+	return image.Rect(r.Min.X, r.Max.Y-widgetSpriteSize, r.Max.X, r.Max.Y)
 }
 
 func soundTrackBar(f *text.Font) vScrollBar { return vScrollBar{Rect: soundTrackBox(f).Bar()} }

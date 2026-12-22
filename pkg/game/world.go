@@ -5615,6 +5615,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			}
 		}
 		draw.Boundary = draw.Art.BoundaryOf(draw.Frame)
+		draw.BoundaryAlways = mw.files().boundaryAlways(mw.spellClientClass(e.ID, e.Class))
 		draw.Frame = mw.ownerFrame(draw.Art, draw.Frame, e.Owner, draw.Stone)
 		kept = append(kept, draw)
 	}

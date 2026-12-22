@@ -298,6 +298,7 @@ func TestAmbientWallFireStartsAndStopsWithItsCoverage(t *testing.T) {
 	c := newAmbientController(bank, &ambientOneShot{}, device, random.NewStream(71))
 	now := time.Unix(20, 0)
 	s := ambientSnapshot{geometry: audio.ViewGeometry{Span: image.Pt(10, 10)}, listener: image.Pt(5, 5), hasView: true}
+	c.next = now.Add(10 * time.Second)
 	c.update(now, s)
 	deadline := c.next
 	s.wallFire, s.river = []image.Point{image.Pt(7, 5)}, []image.Point{image.Pt(3, 5)}
@@ -316,6 +317,26 @@ func TestAmbientWallFireStartsAndStopsWithItsCoverage(t *testing.T) {
 	}
 	if c.loop[AmbientRiver].active {
 		t.Fatal("loss control: the river started without a move or the deadline")
+	}
+}
+
+// ANIM-448: the first scan of an opened map is due at once and calls the bird
+// or crow in view. The second game's entry wait holds it for one full delay.
+func TestAmbientFirstScanOfAMapIsDueAtOnce(t *testing.T) {
+	bank := &ambientBank{samples: map[int]audio.Sample{ambientCrowSlot: ambientSample(70)}}
+	now := time.Unix(20, 0)
+	s := ambientSnapshot{geometry: audio.ViewGeometry{Span: image.Pt(20, 20)}, hasView: true, crows: []image.Point{image.Pt(12, 10)}}
+	for _, wait := range []bool{false, true} {
+		ones := &ambientOneShot{}
+		v := &Viewer{missionScreen: MissionScreen{AmbientEntryWait: wait}}
+		v.SetAmbientAudio(ones, bank, nil, random.NewStream(71))
+		v.ambient.update(now, s)
+		if want := map[bool]int{false: 1}[wait]; len(ones.samples) != want {
+			t.Errorf("entry wait %v: %d calls on the first scan, want %d", wait, len(ones.samples), want)
+		}
+		if !v.ambient.next.After(now.Add(9 * time.Second)) {
+			t.Errorf("entry wait %v: next deadline %v", wait, v.ambient.next)
+		}
 	}
 }
 

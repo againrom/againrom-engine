@@ -69,6 +69,7 @@ type ambientController struct {
 	device      AmbientDevice
 	draws       *random.Stream
 	next        time.Time
+	entryWait   bool // see MissionScreen.AmbientEntryWait
 	loop        [ambientLoopCount]ambientLoopState
 	origin      image.Point
 	originReady bool
@@ -83,10 +84,10 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 		return
 	}
 
-	// The first visit establishes the original deadline instead of making a
-	// startup bird call. A deadline with no eligible objects remains due, so an
-	// object entering the camera can satisfy it on the next presentation frame.
-	if c.next.IsZero() {
+	// The view starts with deadline zero, so the first scan is due
+	// (ANIM-448). A deadline with no eligible objects remains due, so an object
+	// entering the camera can satisfy it on the next presentation frame.
+	if c.entryWait && c.next.IsZero() {
 		c.next = now.Add(c.nextDelay())
 	}
 	moved := !c.originReady || c.origin != s.geometry.Origin
@@ -282,6 +283,7 @@ func (v *Viewer) SetAmbientAudio(ones audio.Player, bank SoundBank, device Ambie
 	}
 	v.StopAmbient()
 	v.ambient = newAmbientController(bank, ones, device, draws)
+	v.ambient.entryWait = v.missionScreen.AmbientEntryWait
 }
 
 // SetAmbientWallFire replaces the live Wall of Fire source cells. The copy and

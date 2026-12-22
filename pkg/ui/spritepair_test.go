@@ -100,6 +100,20 @@ func TestSpritePairsReachEveryBodyPass(t *testing.T) {
 	}
 }
 
+// SPR256-167: a Ghost's half-colour sheet is drawn with Smoothing off as well.
+func TestGhostKeepsItsSiblingWithSmoothingOff(t *testing.T) {
+	v := sackIdentityViewer(t)
+	e := withFrame(image.Pt(2, 2), entityArtA())
+	e.Frame, e.Boundary, e.BoundaryAlways = sackFrame(8, 8), sackFrame(10, 9), true
+	v.SetEntities([]MapEntity{e})
+	v.SetGraphicsOptions(GraphicsOptions{})
+	var rec graphicsAlphaRecorder
+	v.drawPlane(&rec)
+	if !reflect.DeepEqual(rec, graphicsAlphaRecorder{1, 0.5}) {
+		t.Fatalf("draw alpha %v, want 1 then 0.5", rec)
+	}
+}
+
 func TestShotSiblingUsesTheSharedHalfAlphaDraw(t *testing.T) {
 	v := sackIdentityViewer(t)
 	f := &terrain.EffectFrame{Width: 8, Height: 8}

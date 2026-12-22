@@ -236,8 +236,8 @@ func TestPurseEditorSubmitsTheTypedAmountAtTheSubject(t *testing.T) {
 	}
 }
 
-// A request above the purse takes the available balance; zero, malformed and
-// refused text request nothing.
+// A request above the purse takes the available balance; the leading number of
+// the text counts, and zero, negative and digitless text request nothing.
 func TestPurseEditorClampsToTheBalanceAndRefusesUnparsableText(t *testing.T) {
 	cases := []struct {
 		name string
@@ -249,8 +249,8 @@ func TestPurseEditorClampsToTheBalanceAndRefusesUnparsableText(t *testing.T) {
 		{"fraction truncates", "12.9", 12},
 		{"zero", "", 0},
 		{"letters", "abc", 0},
-		{"exponent", "1e3", 0},
-		{"percent", "50%", 0},
+		{"exponent", "1e3", 1000},
+		{"percent", "50%", 50},
 		{"negative", "-5", 0},
 	}
 	for _, c := range cases {
@@ -420,12 +420,20 @@ func TestGoldEditSelectionSemantics(t *testing.T) {
 }
 
 func TestParseGoldAmount(t *testing.T) {
-	for text, want := range map[string]uint32{
-		"700": 700, "+5": 5, " 7 ": 7, "12.9": 12, "0": 0, "": 0, ".": 0, ".5": 0, "-1": 0, "1e3": 0,
-		"abc": 0, "5%": 0, "1,000": 0, "4294967295": math.MaxUint32, "99999999999999999999": math.MaxUint32,
+	for text, want := range map[string]int32{
+		"700": 700, "+5": 5, " 7 ": 7, "12.9": 12, "0": 0, "": 0, ".": 0, ".5": 0, "-5": -5,
+		"1e3": 1000, "1E3": 1000, "1e+3": 1000, "1e-3": 0, "1e": 1, "abc": 0, "%d": 0, "inf": 0,
+		"500%": 500, "5abc": 5, "0x10": 0, "1,000": 1, "16777217": 16777216,
+		"2147483647": math.MinInt32, "2147483648": math.MinInt32, "3000000000": -1294967296,
+		"4294967296": 0, "5000000000": 705032704, "1e19": 0, "1e39": 0, "1e400": 0,
 	} {
 		if got := parseGoldAmount(text); got != want {
 			t.Errorf("parseGoldAmount(%q) = %d, want %d", text, got, want)
+		}
+	}
+	for amount, want := range map[int32]uint32{7: 7, 100: 100, 101: 100, 0: 0, -5: 0, math.MinInt32: 100} {
+		if got := takenGold(amount, 100); got != want {
+			t.Errorf("takenGold(%d, 100) = %d, want %d", amount, got, want)
 		}
 	}
 }

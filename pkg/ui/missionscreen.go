@@ -32,6 +32,9 @@ type MissionScreen struct {
 	// MultiUnitItemCast lets an inventory-selected scroll cast for its own
 	// unit even while several units are selected (R2-ENGINE-4315).
 	MultiUnitItemCast bool
+	// AmbientEntryWait holds a map's first bird or crow for one full delay; the
+	// first game's first scan is due at once (ANIM-448).
+	AmbientEntryWait bool
 	// InstalledGold is the first game's Drop Gold (MENU-321): its installed
 	// labels and hints, a dialog that keeps the caret, the selection and the
 	// focus of its last use, and dragged gold that goes to a unit's cell.

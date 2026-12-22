@@ -383,7 +383,9 @@ type MapEntity struct {
 	Frame        *terrain.StaticFrame
 	// Boundary is the spritesb frame paired with Frame, nil when the art has none.
 	Boundary *terrain.StaticFrame
-	Mirror   bool
+	// BoundaryAlways draws Boundary with Smoothing off too (SPR256-167).
+	BoundaryAlways bool
+	Mirror         bool
 	// Stone and Translucent are presentation facts already decided by the
 	// world-owning tier. Stone selects a grayscale copy of the unit texture;
 	// Translucent draws a detected or owner-visible invisible unit at half alpha.

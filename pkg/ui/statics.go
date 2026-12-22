@@ -40,6 +40,7 @@ type staticScreenRect struct {
 	Brightness         float32
 	ShadeZero          bool
 	Unlit              bool
+	BoundaryAlways     bool
 	Inspection         InspectionSubject
 	Tint               spriteTint
 }
@@ -49,8 +50,7 @@ type staticScreenRect struct {
 // builder produced them, each placed at screen = (world - camera) * Zoom
 // with its native size scaled by Zoom (AC-6).
 //
-// THE CULL IS ON THE EXACT WORLD RECTANGLE, p.Rect(), and this is the point
-// of the function. An object's art routinely reaches far above the cell it
+// The cull is on the exact world rectangle, p.Rect(). An object's art routinely reaches far above the cell it
 // stands on, so a sprite whose GROUND CELL sits below the view while its
 // crown enters it is visible and must be kept. Culling by the ground cell
 // drops exactly that one; so does culling by the camera's own tile band,
@@ -206,7 +206,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 		var boundary *terrain.StaticFrame
 		var rect image.Rectangle
 		var mirror bool
-		var stone, translucent bool
+		var stone, translucent, boundaryAlways bool
 		var brightness float32
 		var shadeZero bool
 		var front []staticScreenRect
@@ -226,29 +226,21 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 					inspection = InspectionSubject{Kind: InspectionUnit, ID: marked[ref.Index].ID}
 				}
 				stone, translucent = marked[ref.Index].Stone, marked[ref.Index].Translucent
-				boundary = marked[ref.Index].Boundary
+				boundary, boundaryAlways = marked[ref.Index].Boundary, marked[ref.Index].BoundaryAlways
 				if _, shadeZero = v.hoverSpriteFactor(marked[ref.Index].ID); !shadeZero {
 					brightness = v.spriteBrightness(marked[ref.Index].Cell)
 				}
 			}
-			// THE TWO MARK PASSES (1002; MAGIC-MARK-059). The original's
-			// unit draw walks the actor's mark array once BEFORE
-			// dispatching its own sprite, drawing only records with
-			// `depth > 0`, and once after, drawing only the rest. Doing it
-			// here, inside the band's own order, is what keeps a mark
-			// behind its actor and still in front of whatever the actor
-			// itself is in front of: a separate pass over the finished
-			// band could only put every mark above every unit.
+			// The two mark passes (MAGIC-MARK-059): records with `depth > 0`
+			// are drawn before the actor's own sprite and the rest after it,
+			// inside the band's order, so a mark behind its actor stays in
+			// front of whatever the actor is in front of.
 			if ref.Index < len(marked) {
 				back, front = v.entityMarkRects(marked[ref.Index])
 			}
 		case terrain.PlaneSack:
-			// No art switch and no bundle guard: a sack is world content, drawn
-			// whenever it resolves, exactly as an entity is. The index guard mirrors
-			// the other three arms even though sackLayer already excludes an
-			// out-of-range frame and an ungridded cell — DepthOrder's own index is
-			// built from this very slice, so the guard here is defensive rather than
-			// reachable, on drawStructuresFlat's and the object arm's own precedent.
+			// No art switch: a sack is world content, drawn whenever it resolves,
+			// as an entity is. sackLayer already excludes an out-of-range frame.
 			if ref.Index >= len(sacks) {
 				continue
 			}
@@ -264,9 +256,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			if v.structurePickGate(InspectionSubject{Kind: InspectionStructure, ID: p.StructureID}, p.Cell.X, p.Cell.Y) {
 				inspection = InspectionSubject{Kind: InspectionStructure, ID: p.StructureID}
 			}
-			// The EARLY pass already drew it. Skipping here, rather than
-			// filtering the order, is what keeps "no structure is drawn twice" a
-			// property of the two passes reading one predicate.
+			// The early pass already drew a flat one.
 			if p.Class != nil && p.Class.Flat {
 				continue
 			}
@@ -280,12 +270,9 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			order = artOrder{phase: artMainCell, cell: p.Cell, rank: 4, index: ref.Index, part: 1}
 			f, rect = p.Frame, p.Rect()
 		}
-		// THE SECOND MARK PASS RUNS WHATEVER THE SPRITE DOES. An entry whose
-		// own art is missing or culled still contributes its `depth <= 0`
-		// records, each already culled on its own rectangle: the original's
-		// second walk is not conditional on the sprite dispatch either, and a
-		// mark that reaches the view while its actor's rectangle does not is
-		// exactly the case a shared cull would drop.
+		// The second mark pass does not depend on the sprite: an entry whose
+		// art is missing or culled still contributes its `depth <= 0` records,
+		// each culled on its own rectangle.
 		start := len(out)
 		out = append(out, back...)
 		if r, _ := spriteScreenRect(rect, v.cam); f != nil {
@@ -297,7 +284,7 @@ func (v *Viewer) planeSprites() []staticScreenRect {
 			}
 			out = append(out, v.spritePair(staticScreenRect{screenRect: r, Frame: f, Mirror: mirror,
 				Stone: stone, Translucent: translucent, Brightness: brightness, ShadeZero: shadeZero, Inspection: inspection,
-				Tint: v.tintOf(inspection)}, boundary)...)
+				Tint: v.tintOf(inspection), BoundaryAlways: boundaryAlways}, boundary)...)
 		}
 		if ref.Kind == terrain.PlaneSack && v.sackHighlight && f != nil {
 			if r, ok := spriteScreenRect(rect, v.cam); ok {
@@ -338,7 +325,7 @@ func (v *Viewer) spritePair(base staticScreenRect, boundary *terrain.StaticFrame
 	if spriteVisible(base.screenRect, v.cam) {
 		out = append(out, base)
 	}
-	if !v.graphics.Smoothing || boundary == nil {
+	if boundary == nil || !v.graphics.Smoothing && !base.BoundaryAlways {
 		return out
 	}
 	sibling := base

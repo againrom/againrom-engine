@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -234,40 +236,36 @@ func (g *goldState) edit(keys TextInputKeys) TextInputState {
 	return state
 }
 
-// parseGoldAmount reads the edit text as a decimal number and truncates it
-// toward zero. The native parser's results for malformed, percent, exponent,
-// locale and out-of-range text are Unknown (MENU-092); this build accepts an
-// optional plus sign, digits and an optional fraction, saturates at the
-// 32-bit maximum and refuses everything else. A refusal is amount zero.
-func parseGoldAmount(text string) uint32 {
-	t := strings.TrimSpace(text)
-	t = strings.TrimPrefix(t, "+")
-	whole, frac, _ := strings.Cut(t, ".")
-	if whole == "" && frac == "" {
+// goldNumber is the part of the edit text the original's scan reads: a sign,
+// digits with one point, and an exponent (MENU-391).
+var goldNumber = regexp.MustCompile(`^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?`)
+
+// parseGoldAmount reads the edit text as MENU-391 does: the leading number
+// through a 32-bit float, its whole part, the low 32 bits. Text without digits
+// is amount zero here; the original converts an older stack value (DIV-2241).
+func parseGoldAmount(text string) int32 {
+	f, _ := strconv.ParseFloat(goldNumber.FindString(strings.TrimSpace(text)), 32)
+	if math.Abs(f) >= 1<<63 {
 		return 0
 	}
-	for _, part := range []string{whole, frac} {
-		for i := 0; i < len(part); i++ {
-			if part[i] < '0' || part[i] > '9' {
-				return 0
-			}
-		}
+	return int32(int64(f))
+}
+
+// takenGold is what an amount takes from a purse: the whole purse when the
+// signed 32-bit remainder is not above zero, else the amount, and nothing for
+// an amount of zero or below (MENU-391).
+func takenGold(amount int32, purse uint32) uint32 {
+	if int32(purse-uint32(amount)) <= 0 {
+		return purse
 	}
-	var n uint64
-	for i := 0; i < len(whole); i++ {
-		n = n*10 + uint64(whole[i]-'0')
-		if n > math.MaxUint32 {
-			return math.MaxUint32
-		}
-	}
-	return uint32(n)
+	return uint32(max(amount, 0))
 }
 
 // submitGold is the action: it requests the admitted amount at the selected
-// owner's cell and closes the editor. An amount of zero, or one the previewed
-// purse cannot cover at all, requests nothing.
+// owner's cell and closes the editor. An empty amount or purse requests
+// nothing.
 func (v *Viewer) submitGold() {
-	amount := min(parseGoldAmount(v.gold.text), v.goldAvailable())
+	amount := takenGold(parseGoldAmount(v.gold.text), v.goldAvailable())
 	v.gold = v.gold.closed()
 	if amount > 0 {
 		v.gold.request, v.gold.requested = GoldDrop{Amount: amount, AtSubject: true}, true

@@ -60,6 +60,9 @@ modder or developer can notice gets no entry.
 - [ROM1] Gold dragged from the bag onto the map now falls at the selected unit's feet, or at a hero's under the pointer close by, not where you point; with several units selected it stays in the bag.
 - [ROM2] When your character dies in a campaign mission, the lines "Your character is dead." and "Press SPACE to continue game" no longer appear, as in the original. On a multiplayer map they now stand while the hero waits for Space, in place of a line of our own.
 - [ROM1] In a campaign mission a click on a shop building walks the hero to it and opens nothing, as in the original; before, it opened the shop. On a multiplayer map the shop opens as before.
+- [BASE] The Drop Gold box now reads an amount as the original first game does: 1e3 is 1000, 50% is 50 and 5abc is 5, where such text dropped nothing before.
+- [ROM1] A bird or a crow in view when a mission opens or a save loads now calls at once, as in the original, instead of after ten seconds or more.
+- [ROM1] A Ghost keeps its half-transparent outline also with Smoothing switched off, as in the original.
 
 ### For map makers and modders
 

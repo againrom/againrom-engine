@@ -381,8 +381,8 @@ const (
 	noticePitch = 2
 )
 
-// The engine canvas crop maps to DIALOGUE-064's source request. Canvas
-// construction and native exposed rows remain Unknown (DIV-1622).
+// The engine canvas crop maps to DIALOGUE-064's source request; the pane shows
+// picture rows 8..99, or 96 rows from the record's own first one (ANIM-438).
 const (
 	noticeFaceAtX, noticeFaceAtY = 8, 7
 	noticeFaceW, noticeFaceH     = 72, 96
