@@ -87,10 +87,6 @@ type Edition struct {
 	Options     string
 	MissionKeys string
 
-	// CompanionObjectiveMission is the mission whose persistent companion the
-	// compiled script must keep alive; zero for none.
-	CompanionObjectiveMission int
-
 	// HeroBand is the identity source a script's literal Unit reference
 	// 10001+k is bound by.
 	HeroBand HeroBand
@@ -270,7 +266,6 @@ var firstEdition = Edition{
 	Save:                      "rom1",
 	MapFormat:                 "rom1",
 	Files:                     "rom1",
-	CompanionObjectiveMission: 40,
 	HeroBand:                  HeroBandRole,
 	Cutscenes: map[string]CutsceneArchive{
 		"video4": {Path: "Allods/video4.res", Name: "video4"},

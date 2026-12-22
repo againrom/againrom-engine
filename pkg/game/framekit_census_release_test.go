@@ -191,6 +191,7 @@ func TestReleaseFrameAndButtonCensus(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("options-cancel"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("sound-options"); err != nil {
 		t.Fatal(err)
 	}

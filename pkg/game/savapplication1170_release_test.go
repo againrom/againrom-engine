@@ -140,9 +140,6 @@ func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 		if f.live.applicationState == nil || !f.live.applicationState.LocalOnly {
 			t.Fatal("legacy option toggle did not create the local-only checkpoint")
 		}
-		if err := app.HeadlessKey("escape"); err != nil {
-			t.Fatal(err)
-		}
 	}
 	// Speeds slower than the dialog's slider reach go through the map key.
 	for i := 0; i < 9 && f.live.clock.Period() < 250000; i++ {

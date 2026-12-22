@@ -2172,7 +2172,11 @@ After the win each member's state goes back where he came from: the party
 member, or his waiting record. A party companion who fell in a mission he
 played away from the party and that was still won does not come back: he
 leaves the party, as a companion who falls in a campaign mission does. The
-hero always comes back. A waiting record joins the party where the
+hero always comes back. In every mission the final death of the
+hero or of any companion in the party, a mod's own companion included, loses
+the mission: at health -10 or below, when Heal can no longer raise him. A
+hired soldier's death does not, nor that of a companion the story has given
+to another side. A waiting record joins the party where the
 campaign next meets him: a town's grant, a mod's tavern talk
 (`data/companions.toml`), a map's handover, or the party he left when it
 comes back. At most 64 records wait. A SAVE keeps them in the save's mod
@@ -2583,7 +2587,9 @@ trigger window builds them, with Add condition, Add action and each row's
 Remove; Alt+Up and Alt+Down move the row in focus among the rows of its kind. A
 65th row is refused with a note. The window's right column scrolls apart from
 the list of lines when its rows pass the window's height. A dialogue map is
-saved as `.almx` and cannot fold back to `.alm`. The first game only.
+saved as `.almx` and cannot fold back to `.alm`. All of this holds in both
+games: the same file, the same window with its reply rows, and the same Dialog
+window of the map editor on a map of either game.
 
 A node may also carry `voice = "sfx/voice/hello.wav"`: the install path of a
 WAV sound under `sfx/` that the page speaks. The sound comes from the mod's

@@ -51,10 +51,10 @@ func dollSoundMission(t *testing.T, game base.Game) (*mapWorld, *namedSoundRecor
 	return mw, rec
 }
 
-// In the second game's mission inventory every gesture that puts an item on
+// In the mission inventory of both games every gesture that puts an item on
 // the figure plays Put_On once and every gesture that takes one off plays
 // Put_Off once, when the change lands; a swap plays Put_On, and a refused
-// gesture plays nothing. The first game's mission inventory plays nothing.
+// gesture plays nothing.
 func TestMissionInventoryDollPlaysPutOnAndPutOff(t *testing.T) {
 	steps := []struct {
 		name string
@@ -71,10 +71,9 @@ func TestMissionInventoryDollPlaysPutOnAndPutOff(t *testing.T) {
 		{"a pack drop plays nothing", func(mw *mapWorld) { mw.enqueueDrop(false, 0, 3, 3) }, nil},
 	}
 	for _, game := range []struct {
-		name  string
-		game  base.Game
-		sound bool
-	}{{"second game", base.GameROM2, true}, {"first game", base.GameROM1, false}} {
+		name string
+		game base.Game
+	}{{"second game", base.GameROM2}, {"first game", base.GameROM1}} {
 		t.Run(game.name, func(t *testing.T) {
 			mw, rec := dollSoundMission(t, game.game)
 			for _, st := range steps {
@@ -82,12 +81,8 @@ func TestMissionInventoryDollPlaysPutOnAndPutOff(t *testing.T) {
 				st.do(mw)
 				mw.tick()
 				mw.refreshEquipment()
-				want := st.want
-				if !game.sound {
-					want = nil
-				}
-				if !reflect.DeepEqual(rec.played, want) {
-					t.Errorf("%s: played %v, want %v", st.name, rec.played, want)
+				if !reflect.DeepEqual(rec.played, st.want) {
+					t.Errorf("%s: played %v, want %v", st.name, rec.played, st.want)
 				}
 			}
 		})

@@ -53,9 +53,6 @@ func TestSavedAnimationEpochIsAdoptionAndHeldCommandTime(t *testing.T) {
 	if err := h.a.HeadlessSaveAction("cancel"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.a.HeadlessGameMenuAction("return"); err != nil {
-		t.Fatal(err)
-	}
 	h.a.SetQuickSaveControls(QuickSaveControls{Load: func() (MapOpener, bool, error) {
 		return func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
 			return cold, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil

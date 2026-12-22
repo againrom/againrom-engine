@@ -48,7 +48,7 @@ func TestMissionMenuBackdropDarkensEveryMissionLayer(t *testing.T) {
 		wash    color.RGBA
 		darkens bool
 	}{
-		{"second", GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true}, color.RGBA{A: 64}, true},
+		{"second", GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}}, color.RGBA{A: 64}, true},
 		{"first", GameMenuProfile{}, AuthoredNoticeBackdrop(), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

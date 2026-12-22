@@ -53,6 +53,8 @@ func lossReasonMission(t *testing.T, fallen []sim.EntityID, checks []sim.ScriptC
 // missionLossReason gives it, and the notice shows that reason's failure
 // entry; a reason outside the entries leaves the page its title alone.
 func TestMissionLossReasonPerEvent(t *testing.T) {
+	// The hero and a companion Heal can still raise keep the mission; past
+	// healing the hero loses it at the next check, with his own reason.
 	for _, id := range []sim.EntityID{1, 2} {
 		mw, _ := lossReasonMission(t, nil, nil, nil, nil)
 		if err := mw.world.HeadlessDamage(id, 40); err != nil {
@@ -60,8 +62,18 @@ func TestMissionLossReasonPerEvent(t *testing.T) {
 		}
 		missionSteps(mw, 1)
 		e, _ := mw.entity(id)
-		if !e.Restorable() || mw.mission.announced != (id == 1) || id == 1 && mw.mission.lossReason != 2 {
+		if !e.Restorable() || mw.mission.announced {
 			t.Fatalf("fallen actor %d: HP %d decay %d announced %v reason %d", id, e.HP, e.Decay, mw.mission.announced, mw.mission.lossReason)
+		}
+		if id != 1 {
+			continue
+		}
+		if err := mw.world.HeadlessDamage(id, 12); err != nil {
+			t.Fatal(err)
+		}
+		missionSteps(mw, 1)
+		if e, _ := mw.entity(id); e.Restorable() || !mw.mission.announced || mw.mission.lossReason != 2 {
+			t.Fatalf("hero past healing: HP %d announced %v reason %d", e.HP, mw.mission.announced, mw.mission.lossReason)
 		}
 	}
 	mw, _ := lossReasonMission(t, nil, nil, nil, nil)

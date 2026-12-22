@@ -73,9 +73,10 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if app.Screen() != ui.ScreenGameMenu {
-		t.Fatal("LOAD did not return to menu")
+	if app.Screen() != ui.ScreenTown {
+		t.Fatal("LOAD did not return to the town")
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err == nil {
 		t.Fatal("pending return enabled menu SAVE")
 	}

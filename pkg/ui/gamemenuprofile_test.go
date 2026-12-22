@@ -4,7 +4,7 @@ import "testing"
 
 var (
 	firstMenuProfile  = GameMenuProfile{}
-	secondMenuProfile = GameMenuProfile{WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}
+	secondMenuProfile = GameMenuProfile{EndQuestFocus: 1, AbortGameFocus: 2}
 )
 
 // holdSavePage shows an empty save page over the game menu.
@@ -31,14 +31,12 @@ var windowLeaves = []struct {
 	{"end quest return", func(f *flow) { f.applyGameMenuAction(gameMenuEndQuest) }, func(f *flow) { f.applyGameMenuAction(gameMenuPageReturn) }},
 }
 
-func TestWindowLastButtonLeavesByTheGamesProfile(t *testing.T) {
+func TestWindowLastButtonShowsTheMapInBothGames(t *testing.T) {
 	for _, tc := range windowLeaves {
 		for _, p := range []struct {
 			game    string
 			profile GameMenuProfile
-			closes  bool
-		}{{"first", firstMenuProfile, false}, {"second", secondMenuProfile, true},
-			{"first session", GameMenuProfile{Session: &GameMenuConduct{WindowsCloseMenu: true}}, true}} {
+		}{{"first", firstMenuProfile}, {"second", secondMenuProfile}, {"first session", GameMenuProfile{Session: &GameMenuConduct{}}}} {
 			t.Run(tc.name+"/"+p.game, func(t *testing.T) {
 				f := openMissionMenu(t)
 				f.pages.menu = p.profile
@@ -47,30 +45,15 @@ func TestWindowLastButtonLeavesByTheGamesProfile(t *testing.T) {
 				}
 				tc.open(f)
 				tc.end(f)
-				if p.closes {
-					if f.screen != ScreenMap || f.menuPage != gameMenuRoot || f.menuList != nil || f.msg != "" {
-						t.Fatalf("screen %v page %v list %v msg %q, want the mission with the menu closed",
-							f.screen, f.menuPage, f.menuList != nil, f.msg)
-					}
-					if f.viewer != nil && f.viewer.menuUp {
-						t.Fatal("viewer still holds the menu up")
-					}
-					return
+				if f.screen != ScreenMap || f.menuPage != gameMenuRoot || f.menuList != nil || f.msg != "" {
+					t.Fatalf("screen %v page %v list %v msg %q, want the mission with the menu closed",
+						f.screen, f.menuPage, f.menuList != nil, f.msg)
 				}
-				if f.screen != ScreenGameMenu || f.menuPage != gameMenuRoot || f.menuList == nil {
-					t.Fatalf("screen %v page %v, want the menu root", f.screen, f.menuPage)
+				if f.viewer != nil && f.viewer.menuUp {
+					t.Fatal("viewer still holds the menu up")
 				}
 			})
 		}
-	}
-}
-
-func TestSaveOkKeepsItsLineOnlyWhereTheMenuStays(t *testing.T) {
-	f := openMissionMenu(t)
-	holdSavePage(f, SavePage{})
-	f.leaveLoad("Your character is saved", true)
-	if f.msg != "Your character is saved" {
-		t.Fatalf("first game msg = %q", f.msg)
 	}
 }
 
@@ -84,7 +67,7 @@ func TestConfirmationFirstFocusByProfile(t *testing.T) {
 	}{
 		{"first", firstMenuProfile, 0, 0, gameMenuConfirmEndQuest, gameMenuExitMain, false},
 		{"second", secondMenuProfile, 1, 2, gameMenuExitMain, gameMenuPageReturn, false},
-		{"first session", GameMenuProfile{Session: &GameMenuConduct{WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}},
+		{"first session", GameMenuProfile{Session: &GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}},
 			1, 2, gameMenuExitMain, gameMenuPageReturn, true},
 	} {
 		t.Run(p.game, func(t *testing.T) {

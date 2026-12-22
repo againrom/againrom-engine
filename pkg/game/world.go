@@ -707,8 +707,8 @@ func primaryPlayerHero(p mapload.PartyMember) bool {
 // PlayerCharacter — and a future constructor that sets both would otherwise
 // make a hire lose the mission.
 //
-// StartingHero IS NOT TESTED. It names the one primary character, which is
-// exactly the narrowing this hotfix removes.
+// StartingHero IS NOT TESTED: a companion's final death loses the mission as
+// the hero's does, in every mission of both games (MISSION-184, R2-ENGINE-631).
 func guardedEntities(party []mapload.PartyMember, ids []sim.EntityID) []sim.EntityID {
 	var out []sim.EntityID
 	for i, p := range party {
@@ -1893,9 +1893,9 @@ func rosterBodyArt(units *terrain.UnitSet, src terrain.EntrySource, typeID int32
 	return units.Classes[class]
 }
 
-// startingHeroDowned reports the starting hero at health -10 or below.
-// The dying-window deferral does not hold him: a fallen primary loses
-// before a scripted win is admitted (MISSION-DEFEAT-045, DIV-1488).
+// startingHeroDowned reports the starting hero at health -10 or below, where
+// Heal no longer raises him. Neither the dying window nor the teardown holds
+// his loss back: it comes before a scripted win (MISSION-DEFEAT-045, DIV-219).
 func (mw *mapWorld) startingHeroDowned(id sim.EntityID, e sim.Entity) bool {
 	if !e.InLife(sim.LifeBones) {
 		return false
@@ -1905,7 +1905,8 @@ func (mw *mapWorld) startingHeroDowned(id sim.EntityID, e sim.Entity) bool {
 }
 
 // guardedCharacterLost reports the first guarded character the mission has
-// lost, by entity.
+// lost, by entity. In both games a character Heal can still raise is not lost
+// (DIV-219).
 func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 	var fallen []sim.EntityID
 	if mw.mission != nil {
@@ -1927,17 +1928,11 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 			if mw.mission.departed[id] {
 				continue
 			}
-			if ok && mw.mission.fall == fallDefeats && mw.mission.messagePolicy().heroFall && e.Decay == sim.DecayFallen && !e.Alive() {
-				if member := mw.missionPartyMember(id); member != nil && member.StartingHero {
-					fallen = append(fallen, id)
-					continue
-				}
-			}
 			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && (!e.Dying() || mw.startingHeroDowned(id, e)) && !e.Restorable() {
 				if !mw.mission.messagePolicy().deathOrder {
 					return id, true
 				}
-				if !ok || e.ReachedTeardown() {
+				if !ok || e.ReachedTeardown() || mw.startingHeroDowned(id, e) {
 					fallen = append(fallen, id)
 				}
 			}
@@ -3041,10 +3036,10 @@ func itemStateEqual(a, b sim.ItemInstance) bool {
 	return true
 }
 
-// playDollChange plays the profile's sound for what the gesture did to the
+// playDollChange plays the inventory's sound for what the gesture did to the
 // figure's slots. The sound is presentation only and enters no state.
 func (mw *mapWorld) playDollChange(before, after [sim.EquipSlots]sim.ItemInstance) {
-	p := mw.files().dollSounds
+	p := missionDollSounds
 	p.play(decideDollChange(before, after, p.mixed), func(string) {}, mw.view.PlayNamedUISound)
 }
 

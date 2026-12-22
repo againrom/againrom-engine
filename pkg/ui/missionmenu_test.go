@@ -19,7 +19,7 @@ func nativeMenuApp(t *testing.T, size image.Point) *App {
 	a.flow = openMissionMenu(t)
 	a.flow.menuFont = chargenTestFont()
 	a.flow.viewer = backdropViewer(t)
-	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, WindowsCloseMenu: true})
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true})
 	a.Layout(size.X, size.Y)
 	a.flow.setMenuUp(true)
 	return a
@@ -97,7 +97,7 @@ func TestMissionSaveLoadUseTheSharedNativeHost(t *testing.T) {
 		a.flow.saveScreen.page.Buttons[i] = PageButton{Rect: image.Rect(154+i*122, 318, 250+i*122, 342), Caption: "Button"}
 		a.flow.pages.loadSet.Buttons[i] = PageButton{Rect: image.Rect(154+i*122, 338, 250+i*122, 362), Caption: "Button"}
 	}
-	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true})
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}})
 	a.Layout(1024, 768)
 	a.flow.setMenuUp(true)
 	for _, screen := range []Screen{ScreenSave, ScreenLoad} {
@@ -415,7 +415,7 @@ func TestMissionMenuRectIsTheShownWindowsPanel(t *testing.T) {
 	fake := &pageSeamsFake{entries: []SaveEntry{{Name: "game0000.sav", Label: "Alpha"}}}
 	a := lookApp(t, fake)
 	a.flow.viewer = backdropViewer(t)
-	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true})
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}})
 	a.Layout(1024, 768)
 	a.flow.setMenuUp(true)
 	f := a.flow

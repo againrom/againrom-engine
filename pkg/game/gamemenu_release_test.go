@@ -124,6 +124,7 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 	}, "|")))
 	before := f.live.world.Hash()
 	for _, action := range []string{"game-options", "sound-options", "objectives"} {
+		openMissionGameMenu(t, app)
 		if err := app.HeadlessGameMenuAction(action); err != nil {
 			t.Fatalf("open %s: %v", action, err)
 		}
@@ -137,10 +138,12 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 			if on, _ := f.Options.TipsMode(); !on {
 				t.Fatal("Game Options changed Tips Mode before OK")
 			}
-			for _, step := range []string{"page-return", "game-options"} {
-				if err := app.HeadlessGameMenuAction(step); err != nil {
-					t.Fatal(err)
-				}
+			if err := app.HeadlessGameMenuAction("page-return"); err != nil {
+				t.Fatal(err)
+			}
+			openMissionGameMenu(t, app)
+			if err := app.HeadlessGameMenuAction("game-options"); err != nil {
+				t.Fatal(err)
 			}
 			if on, _ := f.Options.TipsMode(); on {
 				t.Fatal("Game Options did not persist Tips Mode off")
@@ -183,6 +186,7 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 	if after := f.live.world.Hash(); after != before {
 		t.Fatalf("nested campaign pages moved world hash: %#x -> %#x", before, after)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("end"); err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +206,7 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("end"); err != nil {
 		t.Fatal(err)
 	}
@@ -234,6 +239,7 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("abort"); err != nil {
 		t.Fatal(err)
 	}
@@ -246,6 +252,7 @@ func TestReleasePauseMenuVisitsEveryDestination(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("abort"); err != nil {
 		t.Fatal(err)
 	}
@@ -380,10 +387,11 @@ func TestReleasePauseMenuCoversFullActionPopulation(t *testing.T) {
 		if err := a.HeadlessGameMenuAction("load"); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenGameMenu {
+		if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenMap {
 			t.Fatalf("load return: err=%v screen=%s", err, a.Screen())
 		}
 		for _, page := range []string{"game-options", "sound-options", "objectives"} {
+			openMissionGameMenu(t, a)
 			if err := a.HeadlessGameMenuAction(page); err != nil {
 				t.Fatal(err)
 			}
@@ -403,6 +411,7 @@ func TestReleasePauseMenuCoversFullActionPopulation(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		openMissionGameMenu(t, a)
 		if err := a.HeadlessGameMenuAction("end"); err != nil {
 			t.Fatal(err)
 		}
@@ -475,6 +484,7 @@ func TestReleasePauseMenuCoversFullActionPopulation(t *testing.T) {
 			}
 		}
 		for _, page := range []string{"diplomacy", "game-options", "sound-options"} {
+			openMissionGameMenu(t, a)
 			if err := a.HeadlessGameMenuAction(page); err != nil {
 				t.Fatal(err)
 			}
@@ -482,6 +492,7 @@ func TestReleasePauseMenuCoversFullActionPopulation(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		openMissionGameMenu(t, a)
 		if err := a.HeadlessGameMenuAction("end"); err != nil {
 			t.Fatal(err)
 		}
@@ -501,15 +512,17 @@ func TestReleasePauseMenuCoversFullActionPopulation(t *testing.T) {
 		if err := a.HeadlessGameMenuAction("load"); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenGameMenu {
+		if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenTown {
 			t.Fatalf("town load return: err=%v screen=%s", err, a.Screen())
 		}
+		openMissionGameMenu(t, a)
 		if err := a.HeadlessGameMenuAction("sound-options"); err != nil {
 			t.Fatal(err)
 		}
 		if err := a.HeadlessGameMenuAction("page-return"); err != nil {
 			t.Fatal(err)
 		}
+		openMissionGameMenu(t, a)
 		if err := a.HeadlessGameMenuAction("abort"); err != nil {
 			t.Fatal(err)
 		}

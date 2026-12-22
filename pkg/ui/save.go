@@ -288,7 +288,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	case gameMenuReturn:
 		f.closeGameMenu()
 	case gameMenuOptionsCancel:
-		f.leaveMenuWindow(0)
+		f.closeGameMenu()
 	case gameMenuTimedAutosave:
 		if d := f.gameOptions.draft; d != nil {
 			d.autosave.Enabled = !d.autosave.Enabled
@@ -303,7 +303,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		if keep := f.menuPageRow().keep; keep != nil && !keep(f, selection) {
 			return
 		}
-		f.leaveMenuWindow(0)
+		f.closeGameMenu()
 	case gameMenuAcknowledgments:
 		f.soundOptions.acknowledgments = !f.soundOptions.acknowledgments
 		f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
@@ -513,6 +513,8 @@ func (f *flow) leaveSession() bool {
 	return true
 }
 
+// It also ends a window or page opened from the menu: the menu closed before
+// the window opened (MENU-368, R2-SESSION-227).
 func (f *flow) closeGameMenu() {
 	f.dropMenuPage()
 	f.setMenuUp(false)
@@ -537,10 +539,6 @@ type GameMenuProfile struct {
 	// picture, toned where the picture is empty; otherwise the shadow remaps
 	// the scene under the panel (MENU-ART-014, DIV-2725).
 	ShadowInPanel bool
-	// WindowsCloseMenu makes the last button of a window opened from the menu
-	// (and Escape on it) close the window and the menu, back to the screen
-	// behind; otherwise it returns to the menu's root.
-	WindowsCloseMenu bool
 	// EndQuestFocus and AbortGameFocus are the row each confirmation page
 	// opens with focus on.
 	EndQuestFocus  int
@@ -556,12 +554,10 @@ type GameMenuProfile struct {
 	Session *GameMenuConduct
 }
 
-// GameMenuConduct is how the menu's windows close and where its
-// confirmation pages open their focus.
+// GameMenuConduct is where the menu's confirmation pages open their focus.
 type GameMenuConduct struct {
-	WindowsCloseMenu bool
-	EndQuestFocus    int
-	AbortGameFocus   int
+	EndQuestFocus  int
+	AbortGameFocus int
 }
 
 // menuConduct is the open menu's conduct: the session row on a session map,
@@ -571,21 +567,11 @@ func (f *flow) menuConduct() GameMenuConduct {
 	if p.Session != nil && f.menuContext.Session() {
 		return *p.Session
 	}
-	return GameMenuConduct{WindowsCloseMenu: p.WindowsCloseMenu, EndQuestFocus: p.EndQuestFocus, AbortGameFocus: p.AbortGameFocus}
+	return GameMenuConduct{EndQuestFocus: p.EndQuestFocus, AbortGameFocus: p.AbortGameFocus}
 }
 
 // SetGameMenuProfile adopts the game's game-menu data.
 func (a *App) SetGameMenuProfile(p GameMenuProfile) { a.flow.pages.menu = p }
-
-// leaveMenuWindow ends a window or page opened from the menu by the game's
-// profile: the whole menu closes, or the root shows again.
-func (f *flow) leaveMenuWindow(selection int) {
-	if f.menuConduct().WindowsCloseMenu {
-		f.closeGameMenu()
-		return
-	}
-	f.rebuildGameMenu(gameMenuRoot, selection)
-}
 
 func (f *flow) menuPanelSurface() gameMenuSurface {
 	if f.menuPageRow().panel == menuPanelTown {
@@ -648,49 +634,37 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 func (f *flow) closeLoad() { f.leaveLoad("", false) }
 
 // leaveLoad closes the page and gives the open role's answer the chosen
-// entry and ok once the screen behind is back. A role that reports shows the
-// chosen text on the menu's message line.
+// entry and ok once the screen behind is back.
 func (f *flow) leaveLoad(chosen string, ok bool) {
 	v, open := f.openPage()
 	if !open {
 		v = f.loadView()
 	}
 	role := v.role()
-	message := ""
-	if role.reports {
-		message = chosen
-	}
-	f.leaveLoadScreen(v, message)
+	f.leaveLoadScreen(v)
 	if role.answer != nil {
 		role.answer(f, chosen, ok)
 	}
 }
 
-// leaveLoadScreen returns to the screen that opened the load window. A
-// GameMenu return is more than a screen assignment: the load window
-// deliberately lowered the viewer's popup flag, and the root's availability
-// may have changed while the list was visible. Restore both before
-// ScreenGameMenu can be driven again so its first visible frame holds, rather
-// than repays, the elapsed map and ambient-animation span.
-func (f *flow) leaveLoadScreen(v pageView, message string) {
-	keepsRow := v.role().keepsMenuRow
+// leaveLoadScreen returns to the screen that opened the load window. The game
+// menu closes with a window it opened (MENU-368, R2-SESSION-227).
+func (f *flow) leaveLoadScreen(v pageView) {
 	v.ui.resetPointer()
 	v.ui.role = nil
 	back := f.loadBack
-	if back == ScreenGameMenu && f.menuConduct().WindowsCloseMenu {
+	if back == ScreenGameMenu {
+		held := f.screen == ScreenSave || f.menuPlacement().underlay.shows(f.screen) == ScreenMap
 		f.closeGameMenu()
+		if f.menuBack == ScreenMap && !held {
+			// The page did not drive the map: the pacing clock restarts, so
+			// the time it was open is not repaid (MENU-368).
+			f.syncCadence(true)
+		}
 		return
 	}
-	if back == ScreenGameMenu {
-		selection := 0
-		if keepsRow && f.menuList != nil {
-			selection = f.menuList.Selection()
-		}
-		f.rebuildGameMenu(gameMenuRoot, selection)
-		f.setMenuUp(true)
-	}
 	f.setScreen(back)
-	f.sayInstall(message)
+	f.clearMessage()
 }
 
 // chooseLoad is Ok on the open list page: the open role's accept.

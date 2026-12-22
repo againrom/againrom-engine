@@ -169,8 +169,7 @@ func bodyWinVictory(t *testing.T, f *FrontEnd, app *ui.App) {
 // crosses with the hero. Where the blow left her at -10 or below the cull
 // leaves her lying (PARTY-CULL-004), so the town, the city SAVE, its cold
 // LOAD, mission 40's entry, its SAVE and that SAVE's cold LOAD hold the hero
-// and no companion, and mission 40 runs without the objective that protects
-// her.
+// and no companion.
 func TestReleaseCompanionBodyAtTheWinStaysBehind(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	_, raw := groundCorpusFile(t, bodyWinSAV, bodyWinHash)
@@ -261,11 +260,6 @@ func TestReleaseCompanionBodyAtTheWinStaysBehind(t *testing.T) {
 	}
 	if len(bodyWinCompanions(cold.live.mission.party)) != 0 {
 		t.Fatalf("mission 40 party %v, want no companion", fallenBodyWinIDs(cold.live.mission.party))
-	}
-	for _, c := range cold.live.world.Script().Checks() {
-		if c.Op == sim.ScriptCheckVIP {
-			t.Fatalf("mission 40 protects unit %d with no companion in the party", c.Unit)
-		}
 	}
 
 	missionStore := SaveStore{Dir: t.TempDir()}

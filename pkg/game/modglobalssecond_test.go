@@ -144,7 +144,8 @@ var (
 )
 
 // The setup trigger sets and adds (the add wraps), the reply adds, and the
-// later trigger compares and acts only after the reply.
+// later trigger compares and acts only after the reply. The window of the
+// second game shows both replies as rows, as the first game's does.
 func TestGlobalsSecondGameTriggersAndReplyReadSetAndAdd(t *testing.T) {
 	f, app, screen := secondGlobalsFront(t, secondGlobalsDir(t, secondGlobalsFiles(t, nil, nil)))
 	w := secondGlobalsEnter(t, f, app, screen)
@@ -154,6 +155,10 @@ func TestGlobalsSecondGameTriggersAndReplyReadSetAndAdd(t *testing.T) {
 	mw := f.live
 	if mw.mission.dialogue == nil || len(mw.mission.replies) != 2 {
 		t.Fatalf("the mill dialogue did not open with two replies: %+v", mw.mission.replies)
+	}
+	mw.view.SetFont(missionFont())
+	if n := mw.view.NoticeReplyCount(); n != 2 {
+		t.Fatalf("the window shows %d reply rows, want 2", n)
 	}
 	if w.ScriptRegister(50) != 0 {
 		t.Fatal("the comparison held before the reply")

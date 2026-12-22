@@ -20,7 +20,6 @@ type missionMessagePolicy struct {
 	immediate  bool
 	specials   int
 	deathOrder bool
-	heroFall   bool
 	// deathLines makes the install's character-dead lines the return offer of a
 	// session map; a campaign map posts none (R2-ENGINE-5484, AI-1559).
 	deathLines bool
@@ -34,7 +33,7 @@ type missionMessagePolicy struct {
 // notice owns the screen.
 var (
 	latchMessagePolicy  = missionMessagePolicy{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true}
-	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, heroFall: true, deathLines: true}
+	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, deathLines: true}
 )
 
 type missionMessageEffect uint8
@@ -62,7 +61,7 @@ var missionMessageSpecials = [...]struct {
 // DIV-6710). The source stays the campaign's, the channel its script raises on,
 // and so do the death lines, which only one game's install holds.
 var sessionMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1,
-	deathOrder: true, heroFall: true, objectives: true}
+	deathOrder: true, objectives: true}
 
 // messagePolicy is the game's delivery row, or on a session map the
 // session row over the game's source and death lines.

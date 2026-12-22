@@ -158,9 +158,6 @@ func (f *FrontEnd) witnessCommandAcknowledgmentsWithClockControl(report io.Write
 		if err := a.HeadlessGameMenuAction("page-return"); err != nil {
 			return err
 		}
-		if err := a.HeadlessGameMenuAction("return"); err != nil {
-			return err
-		}
 		selected := false
 		for _, e := range probe.live.world.Entities() {
 			if e.Owner == probe.live.localSlot && e.InLife(sim.LifeStanding) && probe.live.voiceBank(e) != "" {

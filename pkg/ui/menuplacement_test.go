@@ -13,7 +13,7 @@ var gameMenuProfiles = []struct {
 	profile GameMenuProfile
 }{
 	{"first", GameMenuProfile{}},
-	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, WindowsCloseMenu: true, EndQuestFocus: 1,
+	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, EndQuestFocus: 1,
 		AbortGameFocus: 2, DiplomacyColumns: []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, DiplomacyVisible, DiplomacySilent}}},
 }
 

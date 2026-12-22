@@ -31,7 +31,7 @@ func sameStrip(a, b []color.RGBA) bool {
 func TestModActionRowIsAFramedButtonLikeItsNeighbours(t *testing.T) {
 	profiles := map[string]GameMenuProfile{
 		"plain":  {},
-		"native": {NativeMissionWindows: true, WindowsCloseMenu: true},
+		"native": {NativeMissionWindows: true},
 	}
 	for name, profile := range profiles {
 		t.Run(name, func(t *testing.T) {

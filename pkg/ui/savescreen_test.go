@@ -33,7 +33,7 @@ func TestSaveScreenDescriptionCanAskBeforeASlotOverwrite(t *testing.T) {
 		t.Fatalf("description did not ask before overwriting: %+v %v", h, fake.overwrite)
 	}
 	mustSaveAction(t, a, "confirm")
-	if len(fake.requests) != 1 || fake.requests[0].Name != "game0001.sav" || fake.requests[0].Label != "Alpha" || len(fake.overwrite) != 1 || !fake.overwrite[0] || a.Screen() != ScreenGameMenu {
+	if len(fake.requests) != 1 || fake.requests[0].Name != "game0001.sav" || fake.requests[0].Label != "Alpha" || len(fake.overwrite) != 1 || !fake.overwrite[0] || a.Screen() != ScreenMap {
 		t.Fatalf("slot overwrite: %v %v %v", fake.requests, fake.overwrite, a.Screen())
 	}
 }

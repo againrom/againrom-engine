@@ -52,6 +52,7 @@ func TestMenuLatchCancelsOnFocusLoss(t *testing.T) {
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
+	reopenMenu(a)
 	x, y := gameOptionsMenuRowPoint(t, a)
 	if err := a.HeadlessPointer("press", x, y); err != nil {
 		t.Fatal(err)

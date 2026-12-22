@@ -34,11 +34,6 @@ type listRole struct {
 	// chooses: Ok chooses the selected row, which sounds the common control
 	// and lays the viewer out again before the row's accept runs.
 	chooses bool
-	// keepsMenuRow: closing restores the game menu's chosen row, not its
-	// first.
-	keepsMenuRow bool
-	// reports: closing shows the chosen text on the menu's message line.
-	reports bool
 	// side is what the role adds beside the list; nil adds nothing. The page
 	// reads it through the side's methods and never asks which role is open.
 	side *listSide
@@ -71,8 +66,7 @@ func loadListRole() *listRole {
 		deletes: func(f *flow) (func(string) bool, func(string) (func() error, error)) {
 			return f.loadUI.canDelete, f.loadUI.prepareDelete
 		},
-		chooses:      true,
-		keepsMenuRow: true,
+		chooses: true,
 	}
 }
 
@@ -82,14 +76,13 @@ func loadListRole() *listRole {
 // (DIV-2369, DIV-5196).
 func characterListRole() *listRole {
 	return &listRole{
-		roleName:     characterRoleName,
-		shownOn:      ScreenLoad,
-		page:         func(f *flow) SavePage { return f.installedLoadPage().asCharacterList(f.characterPage()) },
-		list:         (*flow).characterRows,
-		accept:       (*flow).acceptCharacter,
-		deletes:      (*flow).characterDeletes,
-		chooses:      true,
-		keepsMenuRow: true,
+		roleName: characterRoleName,
+		shownOn:  ScreenLoad,
+		page:     func(f *flow) SavePage { return f.installedLoadPage().asCharacterList(f.characterPage()) },
+		list:     (*flow).characterRows,
+		accept:   (*flow).acceptCharacter,
+		deletes:  (*flow).characterDeletes,
+		chooses:  true,
 	}
 }
 
@@ -118,8 +111,7 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 				onDone(MapChoiceResult{Chosen: chosen, OK: ok})
 			}
 		},
-		chooses:      true,
-		keepsMenuRow: true,
+		chooses: true,
 		side: &listSide{
 			poll:        (*flow).pollMapChoice,
 			step:        (*App).stepMapChoiceExtras,
@@ -153,7 +145,6 @@ func saveListRole() *listRole {
 		answer:   func(f *flow, _ string, _ bool) { f.saveScreen = nil },
 		deletes:  (*flow).saveDeletes,
 		named:    true,
-		reports:  true,
 	}
 }
 

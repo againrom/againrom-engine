@@ -80,6 +80,7 @@ func TestAcknowledgments1188CheckboxAcceptanceCancelAndFailedWrite(t *testing.T)
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
+	reopenMenu(a)
 	open()
 	if !a.flow.soundOptions.acknowledgments {
 		t.Fatal("Escape retained staged change")

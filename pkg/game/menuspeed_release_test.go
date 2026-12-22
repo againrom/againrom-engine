@@ -45,9 +45,12 @@ func releaseMenuSpeedWitness(t *testing.T, f *FrontEnd, app *ui.App) {
 	if fresh.MapCadencePreference() != want {
 		t.Fatal("new App lost menu speed")
 	}
-	for _, action := range []string{"game-options", "speed-down", "page-return", "game-options"} {
-		if err := app.HeadlessGameMenuAction(action); err != nil {
-			t.Fatal(err)
+	for _, page := range [][]string{{"game-options", "speed-down", "page-return"}, {"game-options"}} {
+		openMissionGameMenu(t, app)
+		for _, action := range page {
+			if err := app.HeadlessGameMenuAction(action); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	if got, _ := f.Options.GameSpeed(); got != terrain.DefaultCadenceRung || f.live.world.Hash() != before {

@@ -70,6 +70,7 @@ func TestReleaseAutoHealing1191MenuNativeAndOriginalSave(t *testing.T) {
 	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}

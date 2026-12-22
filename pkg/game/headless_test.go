@@ -50,8 +50,8 @@ func TestHeadlessConvenienceSaveWritesCurrentSAV(t *testing.T) {
 	if gold, err := savedStructureValue(&doc.Objects[doc.Players[0]-1], "Money"); err != nil || gold != 6789 {
 		t.Fatal("convenience SAVE lost current gold", gold, err)
 	}
-	if app.Screen() != ui.ScreenGameMenu {
-		t.Fatal("convenience SAVE did not return to the menu", app.Screen())
+	if app.Screen() != ui.ScreenTown {
+		t.Fatal("convenience SAVE did not return to the town", app.Screen())
 	}
 }
 

@@ -23,10 +23,7 @@ func restoreCurrentScriptBindings(ms *Mission, table *mapload.Table) error {
 	if err != nil {
 		return err
 	}
-	if err := restoreCurrentScriptRoles(ms.World, roles); err != nil {
-		return err
-	}
-	return restoreMission40CompanionObjective(ms)
+	return restoreCurrentScriptRoles(ms.World, roles)
 }
 
 // loadedPlacedHeroes is the named placements the restore arm's scan reaches
@@ -74,37 +71,6 @@ func currentScriptRolesProgram(w *sim.World, m *alm.Map, refs mapload.ScriptRefs
 	refs.Roster = false
 	roles, _, err = compile(m, refs)
 	return roles, err
-}
-
-func restoreMission40CompanionObjective(ms *Mission) error {
-	if ms == nil || ms.Number != 40 || ms.World == nil || ms.World.Script() == nil || !ms.World.RestoresCompanionObjective() {
-		return nil
-	}
-	for i, member := range ms.Party {
-		if !member.Membership().Matches(mapload.CompanionMember, 22) && member.ID != "npc:22" {
-			continue
-		}
-		if i >= len(ms.Start.IDs) {
-			return fmt.Errorf("mission 40 companion lacks a runtime identity")
-		}
-		unit := ms.Start.IDs[i]
-		current := ms.World.Script()
-		for _, check := range current.Checks() {
-			if check.Op != sim.ScriptCheckVIP {
-				continue
-			}
-			if check.HasUnit && check.Unit == unit {
-				return nil
-			}
-			return fmt.Errorf("mission 40 companion objective names a different unit")
-		}
-		next, err := current.WithVIP(unit)
-		if err != nil {
-			return err
-		}
-		return ms.World.RestoreScriptProgram(next)
-	}
-	return nil
 }
 
 func restoreCurrentScriptRoles(w *sim.World, roles *sim.Script) error {

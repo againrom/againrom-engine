@@ -35,9 +35,6 @@ func TestMenuSpeedChangesPausedDriverAndPersists(t *testing.T) {
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
 	if a.Screen() != ScreenMap {
 		t.Fatal("Escape did not return to the map")
 	}

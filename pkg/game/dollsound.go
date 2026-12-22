@@ -34,8 +34,8 @@ type dollSoundProfile struct {
 	on, off dollSoundSource
 }
 
-// shopDollSounds is the shop's profile for both games: the room events the
-// town sound tables bind (the first game binds none and stays silent).
+// shopDollSounds is the shop's profile: the room events the town sound tables
+// bind.
 var shopDollSounds = dollSoundProfile{
 	mixed: dollNetCount,
 	on:    dollSoundSource{event: "doll-on"},

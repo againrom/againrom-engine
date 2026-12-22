@@ -96,7 +96,7 @@ func TestReleaseCorpseEntrySAVLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if app.Screen() != ui.ScreenGameMenu {
+	if app.Screen() != ui.ScreenMap {
 		t.Fatal("named SAVE did not finish", app.Screen(), app.HeadlessMessage())
 	}
 	path := filepath.Join(store.Dir, "corpse-entry.sav")

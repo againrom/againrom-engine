@@ -278,9 +278,10 @@ func TestSaveDialogEditsUnicodeAndBrowsesDiskNames(t *testing.T) {
 	if len(s.requests) != 1 || s.requests[0] != want || !reflect.DeepEqual(s.commits, []bool{false}) {
 		t.Fatalf("typed save = %+v, commits %v; want %+v", s.requests, s.commits, want)
 	}
-	if a.Screen() != ScreenGameMenu {
+	if a.Screen() != ScreenTown {
 		t.Fatalf("saved to %s", a.Screen())
 	}
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
@@ -292,6 +293,7 @@ func TestSaveDialogEditsUnicodeAndBrowsesDiskNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustSaveAction(t, a, "cancel")
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +326,7 @@ func TestSaveDialogConfirmsExactTargetAndDefaultsToBack(t *testing.T) {
 	}
 	mustSaveAction(t, a, "save")
 	mustSaveAction(t, a, "overwrite")
-	if !reflect.DeepEqual(s.commits, []bool{true}) || a.Screen() != ScreenGameMenu {
+	if !reflect.DeepEqual(s.commits, []bool{true}) || a.Screen() != ScreenTown {
 		t.Fatalf("overwrite = %v on %s", s.commits, a.Screen())
 	}
 }
@@ -435,7 +437,6 @@ func TestSaveDialogHoldsMissionClockThroughCancel(t *testing.T) {
 		t.Fatalf("dialog advanced world %d ticks", got)
 	}
 	before := h.w.world
-	h.frame(appInput{Escape: true})
 	h.frame(appInput{Escape: true})
 	if h.a.Screen() != ScreenMap || h.w.world != before {
 		t.Fatal("cancel changed frozen mission")

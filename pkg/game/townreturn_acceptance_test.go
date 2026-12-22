@@ -390,12 +390,6 @@ func townReturnSave(t *testing.T, f *FrontEnd, app *ui.App, stage string) string
 	if wire.Mission != 0 || wire.HasWorld || wire.Money != uint32(before.Gold) || !reflect.DeepEqual(wire.Campaign, before.Campaign) {
 		t.Fatalf("town raw fields/current campaign disagree: %+v", wire)
 	}
-	if app.Screen() != ui.ScreenGameMenu {
-		t.Fatalf("town SAVE destination=%s, want game menu", app.Screen())
-	}
-	if err := app.HeadlessGameMenuAction("return"); err != nil {
-		t.Fatal("Return to Game after town SAVE", err)
-	}
 	if app.Screen() != ui.ScreenTown || !f.townUI.AtTownSquare() {
 		t.Fatal("Return to Game did not restore settled town")
 	}

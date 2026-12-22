@@ -24,6 +24,7 @@ func popupRows(w Words, s gameMenuRowState) []gameMenuRow {
 	return []gameMenuRow{
 		{Label: w.MenuSave, Fallback: 'S', FixedKey: true, Action: gameMenuSave, Enabled: !s.townSaveClosed},
 		{Label: w.MenuLoad, Fallback: 'L', FixedKey: true, Action: gameMenuLoad, Enabled: true},
+		{Label: w.MenuGameOptions, Fallback: 'O', Action: gameMenuGameOptions, Enabled: true}, // DIV-2126
 		{Label: w.MenuSoundOptions, Fallback: 'N', FixedKey: true, Action: gameMenuSoundOptions, Enabled: true},
 		{Label: w.MenuAbort, Fallback: 'E', FixedKey: true, Action: gameMenuAbortGame, Enabled: true},
 		{Label: w.MenuReturn, Fallback: 'R', FixedKey: true, Action: gameMenuReturn, Enabled: true},
@@ -55,7 +56,7 @@ func TestSecondGameRussianPopupKeysAreTheClaimsLetters(t *testing.T) {
 		key, _ := r.accelerator(f.menuSelector())
 		got = append(got, fmt.Sprintf("%q/%c", r.Label, key))
 	}
-	want := fmt.Sprint([]string{fmt.Sprintf("%q/s", w.MenuSave), fmt.Sprintf("%q/l", w.MenuLoad),
+	want := fmt.Sprint([]string{fmt.Sprintf("%q/s", w.MenuSave), fmt.Sprintf("%q/l", w.MenuLoad), fmt.Sprintf("%q/o", w.MenuGameOptions),
 		fmt.Sprintf("%q/n", w.MenuSoundOptions), fmt.Sprintf("%q/e", w.MenuAbort), fmt.Sprintf("%q/r", w.MenuReturn)})
 	if fmt.Sprint(got) != want {
 		t.Fatalf("RU rows %v\nwant %v", got, want)
@@ -88,7 +89,7 @@ func markedWords() Words {
 	return w
 }
 
-func TestSecondGameTownMenuIsThePopupsFiveButtons(t *testing.T) {
+func TestSecondGameTownMenuIsThePopupsButtonsAndGameOptions(t *testing.T) {
 	for _, w := range []Words{installedWords(), markedWords(), AuthoredWords(), russianWords()} {
 		f := secondGameTownMenu(t, w)
 		var got []string
@@ -102,6 +103,7 @@ func TestSecondGameTownMenuIsThePopupsFiveButtons(t *testing.T) {
 		want := fmt.Sprint([]string{
 			gameMenuLabelText(w.MenuSave) + "/s/" + fmt.Sprint(int(gameMenuSave)),
 			gameMenuLabelText(w.MenuLoad) + "/l/" + fmt.Sprint(int(gameMenuLoad)),
+			gameMenuLabelText(w.MenuGameOptions) + "/o/" + fmt.Sprint(int(gameMenuGameOptions)),
 			gameMenuLabelText(w.MenuSoundOptions) + "/n/" + fmt.Sprint(int(gameMenuSoundOptions)),
 			gameMenuLabelText(w.MenuAbort) + "/e/" + fmt.Sprint(int(gameMenuAbortGame)),
 			gameMenuLabelText(w.MenuReturn) + "/r/" + fmt.Sprint(int(gameMenuReturn)),
@@ -116,7 +118,7 @@ func TestSecondGameTownMenuIsThePopupsFiveButtons(t *testing.T) {
 	for _, r := range f.menuRows() {
 		labels = append(labels, r.text())
 	}
-	if fmt.Sprint(labels) != "[Save Game Load Game Sound Options Abort Game Return to Game]" {
+	if fmt.Sprint(labels) != "[Save Game Load Game Game Options Sound Options Abort Game Return to Game]" {
 		t.Fatalf("English labels %v", labels)
 	}
 }
@@ -132,6 +134,15 @@ func TestSecondGameTownMenuRowsPostTheirActions(t *testing.T) {
 		func(f *flow, _ int) error {
 			if f.screen != ScreenLoad || f.loadBack != ScreenGameMenu {
 				return fmt.Errorf("screen %v, want the load page", f.screen)
+			}
+			return nil
+		},
+		func(f *flow, _ int) error {
+			if f.screen != ScreenGameMenu || f.menuPage != gameMenuGameOptionsPage {
+				return fmt.Errorf("page %v, want game options", f.menuPage)
+			}
+			if f.escape(); f.screen != ScreenTown || f.menuList != nil {
+				return fmt.Errorf("closing game options landed on %v, want the square", f.screen)
 			}
 			return nil
 		},

@@ -47,11 +47,11 @@ func TestSavePageEntryOverwriteAndCancelUseTheSharedPage(t *testing.T) {
 	}
 	mustSaveAction(t, a, "save")
 	mustSaveAction(t, a, "overwrite")
-	if !reflect.DeepEqual(s.commits, []bool{true}) || a.Screen() != ScreenGameMenu {
+	if !reflect.DeepEqual(s.commits, []bool{true}) || a.Screen() != ScreenTown {
 		t.Fatalf("overwrite = %v on %s", s.commits, a.Screen())
 	}
 	b := newSaveDialogApp(t, &saveDialogSpy{}, ScreenTown)
-	if err := b.HeadlessKey("escape"); err != nil || b.Screen() != ScreenGameMenu {
+	if err := b.HeadlessKey("escape"); err != nil || b.Screen() != ScreenTown {
 		t.Fatalf("cancel left %s: %v", b.Screen(), err)
 	}
 }

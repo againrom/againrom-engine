@@ -86,9 +86,6 @@ func TestGameOptionsPositiveSpeedPositionsUseTheMillisecondTable(t *testing.T) {
 			} else if index != 4 {
 				t.Fatal("changed speed did not reach the driver")
 			}
-			if err := a.HeadlessKey("escape"); err != nil {
-				t.Fatal(err)
-			}
 			if err := a.HeadlessStep(); err != nil {
 				t.Fatal(err)
 			}
@@ -124,6 +121,7 @@ func TestGameOptionsZeroSpeedPausesOnlyTheMissionAndPreservesTheDefault(t *testi
 	if !a.flow.stopped || a.flow.rung != 7 || a.MapCadencePreference() != 7 || len(persisted) != 0 {
 		t.Fatal("mission zero changed the resume speed", a.flow.stopped, a.flow.rung, a.MapCadencePreference(), persisted)
 	}
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -134,6 +132,7 @@ func TestGameOptionsZeroSpeedPausesOnlyTheMissionAndPreservesTheDefault(t *testi
 		t.Fatal(err)
 	}
 	a.flow.menuBack = ScreenTown
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -229,9 +228,10 @@ func TestSoundOptionsEscapeDiscardsLocalChoicesAndRetainsImmediateChanges(t *tes
 			if err := a.HeadlessKey("escape"); err != nil {
 				t.Fatal(err)
 			}
-			if a.flow.menuPage != gameMenuRoot || !a.flow.viewer.menuUp {
-				t.Fatal("Escape lost the menu's modal ownership")
+			if a.Screen() != ScreenMap || a.flow.viewer.menuUp {
+				t.Fatal("Escape did not return to the map")
 			}
+			reopenMenu(a)
 			if err := a.HeadlessGameMenuAction("sound-options"); err != nil {
 				t.Fatal(err)
 			}

@@ -342,27 +342,6 @@ func (ms *Mission) bindScript(t *mapload.Table, refs mapload.ScriptRefs) (*sim.S
 	ms.Raises, ms.RaiseErr, ms.Dialogues = rep.Raises, raiseErr, rep.Dialogues
 	ms.ActionOf, ms.CheckOf = rep.ActionOf, rep.CheckOf
 	ms.OmittedActions, ms.OmittedChecks = rep.OmittedActions, rep.OmittedChecks
-	// Mission 40 is owner-authored to protect the persistent companion added by
-	// scenario NPC 22. The shipped map has no VIP node for her, so this cannot be
-	// recovered from the ALM script; the stable party identity is the campaign
-	// reference that survives both an ordinary carry and an original-save load.
-	// Compile the rule into the simulation script rather than deciding loss in
-	// the client. That gives save-loaded and fresh worlds the same hashed rule,
-	// and leaves every other party member outside the objective.
-	if companion := tableEdition(t).CompanionObjectiveMission; companion != 0 && ms.Number == companion {
-		for i, member := range ms.Party {
-			if !member.Membership().Matches(mapload.CompanionMember, 22) && member.ID != "npc:22" {
-				continue
-			}
-			critical := mapload.PartyEntity(ms.Map, i)
-			var err error
-			s, err = s.WithVIP(critical)
-			if err != nil {
-				return nil, fmt.Errorf("%s: add mission-40 companion objective: %w", ms.Address, err)
-			}
-			break
-		}
-	}
 	return s, nil
 }
 

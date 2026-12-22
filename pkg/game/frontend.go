@@ -1736,7 +1736,7 @@ func withoutDeparted(party []mapload.PartyMember, ids []sim.EntityID, departed m
 // cull left lying at health -10 or below: the client cull keeps a player
 // character only above -10 (PARTY-CULL-004), and the edge carries only what
 // both culls keep (PARTY-PERSIST-028). Hired men keep their own drop; the
-// starting hero at -10 or below has lost the mission before this (DIV-1488).
+// starting hero at -10 or below has lost the mission before this (DIV-219).
 func withoutFallenBodies(party []mapload.PartyMember, ids []sim.EntityID, w *sim.World) ([]mapload.PartyMember, []sim.EntityID) {
 	if w == nil {
 		return party, ids

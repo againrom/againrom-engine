@@ -298,6 +298,7 @@ func TestReleaseGameOptions1186PreferencesAndCheckpoints(t *testing.T) {
 	if f.live.world.Hash() != before || f.live.world.Tick() != beforeTick || f.gameOptionValues(true) != (ui.GameOptionValues{1, 1, 1, 2, 2}) {
 		t.Fatal("installed pointer controls changed wrong setting or stepped world", f.gameOptionValues(true))
 	}
+	openMissionGameMenu(t, a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}

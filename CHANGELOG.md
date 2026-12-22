@@ -224,6 +224,13 @@ modder or developer can notice gets no entry.
 - [ROM2] A harmful spell that takes no health, such as Curse, now makes the target's side your enemy at once and the target remembers where the caster stood, as in the original.
 - [ROM2] An area spell that does damage, such as Blizzard, now makes the struck unit's side your enemy at the first hit, as Fire Ball already did and as in the original.
 - [ROM1] A creature row whose attack kind is 1 now works, as in the second game: its damage passes armour and only protection from water cuts it; before, a map with such a creature did not open.
+- [ROM1] Closing Save, Load, Game Options, Sound Options, the objectives or a question opened from the mission menu now shows the map at once, as in the original, or the town page in a town; before, the menu came back. The line that the game was saved, which stood on that menu, is no longer shown.
+- [ROM2] The menu of a town now has Game Options, the same window as in a mission; closing it returns to the town page.
+- [ROM1] Putting a thing on the figure and taking it off now sounds, in the shop and in the mission inventory, with the two sounds the trade table of the shop already uses; the original is silent there.
+- [ROM2] A fallen hero whom Heal can still raise (health 0 to -9) no longer loses the mission at once; the mission is lost, with the text that the hero is dead, when he sinks to -10, as in the first game.
+- [BASE] One rule for the final death of a companion in every mission of both games: it loses the mission, mission 40 of the first game included, which had a rule of its own. A companion Heal can still raise, a hired soldier, and one the story gave to another side do not lose it.
+- [ROM1] A mage with automatic support now supports your own units too when only the Allies box is set, as in the second game; before, he helped only allied players' units. Bless is still not cast unbidden on mages.
+- [ROM2] Dialogues with reply choices work on maps of the second game too: the same `maps/<map>.dialogs/<name>.toml` file, the same window and the same page of the map editor. The guide said the first game only.
 
 ## 0.177.0
 

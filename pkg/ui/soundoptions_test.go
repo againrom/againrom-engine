@@ -85,9 +85,10 @@ func TestSoundOptions1187PointerKeyboardPersistenceFailureAndModalExit(t *testin
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if a.flow.menuPage != gameMenuRoot || !a.flow.viewer.menuUp || volumes[audio.MusicChannel] != 0 {
-		t.Fatal("Escape lost modal ownership or undid the applied slider", volumes)
+	if a.Screen() != ScreenMap || a.flow.viewer.menuUp || volumes[audio.MusicChannel] != 0 {
+		t.Fatal("Escape did not return to the map or undid the applied slider", volumes)
 	}
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("sound-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestSoundOptions1187PointerKeyboardPersistenceFailureAndModalExit(t *testin
 	p := button.Min.Add(button.Size().Div(2))
 	pointer("press", p)
 	pointer("release", p)
-	if a.flow.menuPage != gameMenuRoot {
-		t.Fatal("OK did not return to menu root")
+	if a.Screen() != ScreenMap || a.flow.viewer.menuUp {
+		t.Fatal("OK did not return to the map")
 	}
 }

@@ -265,7 +265,7 @@ func (a *App) stepQuestObjectives(in appInput) {
 		return
 	}
 	if in.Enter {
-		f.leaveMenuWindow(0)
+		f.closeGameMenu()
 		f.questPress.Clear()
 		return
 	}
@@ -299,7 +299,7 @@ func (a *App) stepQuestObjectives(in appInput) {
 		_, activate := f.questPress.Release(0, hit)
 		if activate {
 			a.playUISound(UISoundCommonControl)
-			f.leaveMenuWindow(0)
+			f.closeGameMenu()
 		}
 	}
 }

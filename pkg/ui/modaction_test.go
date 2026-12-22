@@ -129,16 +129,17 @@ func TestModActionRestartAsksBeforeItActs(t *testing.T) {
 	if a.flow.menuList.Selection() != 1 {
 		t.Fatalf("the confirming page starts on row %d, not on Return", a.flow.menuList.Selection())
 	}
-	// Return, and Escape, go back to the root with nothing asked.
+	// Return, and Escape, show the map with nothing asked.
 	a.flow.menuList.Select(1)
 	a.chooseGameMenu()
-	if a.flow.menuPage != gameMenuRoot || len(asked) != 0 {
-		t.Fatalf("return: page %v asked %v", a.flow.menuPage, asked)
+	if a.Screen() != ScreenMap || len(asked) != 0 {
+		t.Fatalf("return: screen %v asked %v", a.Screen(), asked)
 	}
+	reopenMenu(a)
 	a.flow.menuList.Select(base)
 	a.chooseGameMenu()
 	a.step(appInput{Escape: true}, atAt)
-	if a.flow.menuPage != gameMenuRoot || len(asked) != 0 || a.Screen() != ScreenGameMenu {
+	if a.flow.menuPage != gameMenuRoot || len(asked) != 0 || a.Screen() != ScreenMap {
 		t.Fatalf("escape: page %v asked %v screen %v", a.flow.menuPage, asked, a.Screen())
 	}
 }

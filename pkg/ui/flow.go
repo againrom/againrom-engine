@@ -1586,11 +1586,7 @@ func (f *flow) escape() (exit bool) {
 		f.openGameMenu(ScreenMap)
 		return false
 	case ScreenGameMenu:
-		if f.menuPageRow().root {
-			f.closeGameMenu()
-		} else {
-			f.leaveMenuWindow(0)
-		}
+		f.closeGameMenu()
 		return false
 	case ScreenLoad, ScreenSave:
 		if v, ok := f.openPage(); ok && v.ui.mismatch != nil {

@@ -185,8 +185,6 @@ type gameProfile struct {
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
-	// supportAffinity: the support target setting's rule (supportAffinities).
-	supportAffinity supportAffinityRule
 	// slope: the rounding of the ground rate's slope term (slopeRules).
 	slope slopeRule
 	// fleeSightExtra: the Wimpy test's hostile square is this many rings wider
@@ -252,10 +250,7 @@ type gameProfile struct {
 	// a current book cast too.
 	residueOverBookCasts bool
 	// savesMissionFog: a SAVE writes the current mission's fog residue.
-	savesMissionFog bool
-	// noCompanionObjective: a current-SAV LOAD restores no mission companion
-	// objective into the script; the first game restores its VIP check.
-	noCompanionObjective    bool
+	savesMissionFog         bool
 	keepsHealthAboveMaximum bool
 	// cellTail: how instant 25 encodes its six tail bytes (cellTailEncoders).
 	cellTail cellTailRule
@@ -436,7 +431,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				projectileAim:              aimAtCentre,
 				areaHeading:                areaHeadingFacing,
 				retreatMode:                retreatModeUniform,
-				supportAffinity:            supportAffinityOwner,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
 				fleeTeleports:              false,
@@ -461,7 +455,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
 				savesMissionFog:            false,
-				noCompanionObjective:       false,
 				keepsHealthAboveMaximum:    false,
 				cellTail:                   cellTailLegacy,
 				cellEvent:                  cellEventRelocating,
@@ -543,7 +536,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				projectileAim:              aimAtSavedPoint,
 				areaHeading:                areaHeadingCells,
 				retreatMode:                retreatModeByClass,
-				supportAffinity:            supportAffinityRelation,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
 				fleeTeleports:              true,
@@ -568,7 +560,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            true,
 				residueOverBookCasts:       true,
 				savesMissionFog:            true,
-				noCompanionObjective:       true,
 				keepsHealthAboveMaximum:    true,
 				cellTail:                   cellTailTargeted,
 				cellEvent:                  cellEventRelocating,
@@ -638,10 +629,6 @@ func (w *World) SavesMissionFog() bool { return w.game.savesMissionFog }
 // ShowMapFullCard reports whether the show-map cheat draws every card at the
 // full level.
 func (w *World) ShowMapFullCard() bool { return w.game.showMapFullCard }
-
-// RestoresCompanionObjective reports whether a current-SAV LOAD restores a
-// mission companion objective into the script.
-func (w *World) RestoresCompanionObjective() bool { return !w.game.noCompanionObjective }
 
 func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
 

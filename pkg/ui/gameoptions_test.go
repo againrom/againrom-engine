@@ -46,6 +46,9 @@ func optionsApp(t *testing.T, values *GameOptionValues, log *[]optionWrite, fail
 	return a
 }
 
+// reopenMenu opens the menu again after a window of it closed it.
+func reopenMenu(a *App) { a.flow.openGameMenu(a.flow.menuBack) }
+
 func clickRect(t *testing.T, a *App, r image.Rectangle) {
 	t.Helper()
 	p := r.Min.Add(r.Size().Div(2))
@@ -61,7 +64,6 @@ func TestGameOptionsKeepTheMapShortcutsImmediate(t *testing.T) {
 	values := GameOptionValues{1, 1, 1, 1, 0}
 	var log []optionWrite
 	a := optionsApp(t, &values, &log, nil)
-	a.HeadlessKey("escape")
 	a.HeadlessKey("escape")
 	for _, key := range []string{"ctrl-n", "ctrl-h", "ctrl-l", "ctrl-f", "ctrl-w"} {
 		if err := a.HeadlessKey(key); err != nil {
@@ -97,6 +99,7 @@ func TestGameOptionsClicksWriteNothingUntilOK(t *testing.T) {
 	if a.flow.menuPage != gameMenuRoot || len(log) != 0 || values[GameOptionDayNight] != 1 {
 		t.Fatal("Cancel wrote or stayed", a.flow.menuPage, log)
 	}
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +122,8 @@ func TestGameOptionsOKWritesInOrderAndForcesLighting(t *testing.T) {
 	a := optionsApp(t, &values, &log, nil)
 	clickRect(t, a, gameOptionRect(gameMenuAnimation))
 	clickRect(t, a, gameOptionRect(gameMenuPageReturn))
-	if a.flow.menuPage != gameMenuRoot {
-		t.Fatal("OK did not return to the root menu")
+	if a.Screen() != ScreenMap || a.flow.viewer.menuUp {
+		t.Fatal("OK did not return to the map")
 	}
 	want := []optionWrite{{GameOptionDayNight, 1}, {GameOptionSmoothing, 1}, {GameOptionShadows, 1},
 		{GameOptionLighting, 0}, {GameOptionAnimation, 0}, {GameOptionHealth, 1}, {GameOptionDamage, 1},
@@ -130,6 +133,7 @@ func TestGameOptionsOKWritesInOrderAndForcesLighting(t *testing.T) {
 	}
 	// The commands go out again on an OK that changed nothing.
 	log = nil
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +174,7 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 	a := optionsApp(t, &values, &log, nil)
 	a.HeadlessKey("escape")
 	a.flow.rung = 7
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -204,6 +209,7 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 	if a.flow.rung != 7 {
 		t.Fatal("Escape applied the slider", a.flow.rung)
 	}
+	reopenMenu(a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}

@@ -137,11 +137,14 @@ var firstGameMenuRows = GameMenuRows{
 // SecondGameMenuRows: the town statue's popup is the five buttons of
 // R2-ENGINE-441 and R2-ENGINE-569, dialogs.txt rows 34, 35, 37, 77 and 40
 // with the keys S, L, N, E and R read from a data block, not from the row
-// text; the mission keeps the first game's rows.
+// text, and Game Options, which the engine adds in the town of both games
+// (DIV-2126) with the mission row's key; the mission keeps the first game's
+// rows.
 var SecondGameMenuRows = GameMenuRows{
 	Town: []GameMenuRowSpec{
 		{menuWordSave, menuKeyFixed | 'S', gameMenuSave, menuRowSaves, menuRowTownSave},
 		{menuWordLoad, menuKeyFixed | 'L', gameMenuLoad, menuRowSaves, menuRowAlways},
+		{menuWordGameOptions, 'O', gameMenuGameOptions, menuRowAlways, menuRowAlways},
 		{menuWordSoundOptions, menuKeyFixed | 'N', gameMenuSoundOptions, menuRowAlways, menuRowAlways},
 		{menuWordAbort, menuKeyFixed | 'E', gameMenuAbortGame, menuRowAlways, menuRowAlways},
 		{menuWordReturn, menuKeyFixed | 'R', gameMenuReturn, menuRowAlways, menuRowAlways},

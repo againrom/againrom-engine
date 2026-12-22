@@ -318,7 +318,7 @@ func TestFunctionKeyNavigationOwnsEarlierHeldMouseRelease(t *testing.T) {
 }
 
 func TestFunctionKeyLoadIdleThenImmediateEscapeOrReturnOwesNoTime(t *testing.T) {
-	for _, escape := range []bool{true, false} {
+	for _, again := range []bool{false, true} {
 		h := newHaltFix(t, haltOpts{})
 		spy := &spySaveSeams{}
 		spy.install(h.a)
@@ -330,25 +330,24 @@ func TestFunctionKeyLoadIdleThenImmediateEscapeOrReturnOwesNoTime(t *testing.T) 
 		for i := 0; i < 310; i++ { // 31 seconds, not one missed ordinary tick
 			h.frame(haltNeutral())
 		}
-		h.frame(appInput{Escape: true}) // Load -> existing menu, no neutral frame
-		if escape {
+		h.frame(appInput{Escape: true}) // Load -> map, no neutral frame
+		if again {
+			// The menu opened and closed at once keeps the held span too.
 			h.frame(appInput{Escape: true})
-		} else {
-			// Independently use the root's final Return accelerator, not a row
-			// selected from menuRows under test.
 			h.frame(appInput{Typed: "r"})
 		}
 		if h.a.Screen() != ScreenMap || h.w.world != world || h.v.AnimationCounter() != anim {
-			t.Fatalf("escape=%v repaid time during dismissal: world=%d anim=%d", escape, h.w.world-world, h.v.AnimationCounter()-anim)
+			t.Fatalf("again=%v repaid time during dismissal: world=%d anim=%d", again, h.w.world-world, h.v.AnimationCounter()-anim)
 		}
 		h.frame(haltNeutral())
-		// One ordinary 100-ms frame may earn at most two 62-ms sim ticks
-		// and one 100-ms ambient frame, never the 31-second hidden interval.
-		if got := h.w.world - world; got < 1 || got > 2 {
-			t.Fatalf("escape=%v resumed with %d sim ticks, want 1..2", escape, got)
+		h.frame(haltNeutral())
+		// Two ordinary 100-ms frames may earn at most four 62-ms sim ticks
+		// and two 100-ms ambient frames, never the 31-second hidden interval.
+		if got := h.w.world - world; got < 1 || got > 4 {
+			t.Fatalf("again=%v resumed with %d sim ticks, want 1..4", again, got)
 		}
-		if got := h.v.AnimationCounter() - anim; got > 1 {
-			t.Fatalf("escape=%v resumed with %d ambient ticks, want <=1", escape, got)
+		if got := h.v.AnimationCounter() - anim; got > 3 {
+			t.Fatalf("again=%v resumed with %d ambient ticks, want <=3", again, got)
 		}
 	}
 }

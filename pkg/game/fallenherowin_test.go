@@ -168,11 +168,11 @@ func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 		fallen.HP, carry.SkillXP, f.Town.Chapter(), opened.HP, opened.MaxHP)
 }
 
-// TestAHeroAtMinusTenBeforeTheWinLoses replaces DIV-1488's win boundary. The
+// TestAHeroAtMinusTenBeforeTheWinLoses holds the win's boundary. The
 // K key fells the hero and three presses of the L key's damage take him to -10
 // inside his dying window as the script wins. Heal can no longer raise him, so
 // the mission loses that tick, ahead of the ready script win
-// (MISSION-DEFEAT-045, DIV-1488).
+// (MISSION-DEFEAT-045, DIV-219).
 func TestAHeroAtMinusTenBeforeTheWinLoses(t *testing.T) {
 	// The win's tick, measured on the same fixture without a fall.
 	control, controlWorld, _ := fallenHeroWinMission(t)

@@ -296,7 +296,7 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 // drop sound after them (SHOP-SOUND-135). A gesture that ends or starts on
 // the figure (onFigure) requests the figure's sound instead of the table's:
 // doll-on when the shown member wears more or other items after it, doll-off
-// when he wears fewer. The room's sound table decides whether either sounds.
+// when he wears fewer.
 func (t *shopController) shopTableSounds(pick, onFigure bool, act func() ui.TownAction) ui.TownAction {
 	if pick {
 		t.play("table-pick")

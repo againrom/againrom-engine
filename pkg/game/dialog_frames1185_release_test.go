@@ -236,6 +236,7 @@ func witnessSaveChooserStyle(t *testing.T, f *FrontEnd) {
 			t.Fatal(err)
 		}
 		visibleRows = rows[:1]
+		openMissionGameMenu(t, app)
 		if err := app.HeadlessGameMenuAction("save"); err != nil {
 			t.Fatal(err)
 		}

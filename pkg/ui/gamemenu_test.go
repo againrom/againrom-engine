@@ -169,8 +169,8 @@ func TestTheLoadRowOpensTheLoadWindowAndEscapeComesBack(t *testing.T) {
 	if f.escape() {
 		t.Fatal("Escape on the load window exited the program")
 	}
-	if f.screen != ScreenGameMenu {
-		t.Errorf("Escape from the load window landed on %v, want the in-game menu", f.screen)
+	if f.screen != ScreenMap {
+		t.Errorf("Escape from the load window landed on %v, want the map", f.screen)
 	}
 }
 
@@ -387,18 +387,19 @@ func TestSaveTellsTheFarSideWhichScreenItWasTakenOn(t *testing.T) {
 				t.Errorf("SAVE left the menu for %v", f.screen)
 			}
 
-			// LOAD, and Escape back to this same menu.
+			// LOAD, and Escape back to the screen behind the menu.
 			selectGameMenuAction(f, gameMenuLoad)
 			f.chooseGameMenu()
 			if f.screen != ScreenLoad {
 				t.Fatalf("LOAD landed on %v", f.screen)
 			}
 			f.escape()
-			if f.screen != ScreenGameMenu {
-				t.Fatalf("Escape from the load window landed on %v, want the mini-menu", f.screen)
+			if f.screen != tc.back {
+				t.Fatalf("Escape from the load window landed on %v, want %v", f.screen, tc.back)
 			}
 
 			// RETURN
+			f.openGameMenu(tc.back)
 			selectGameMenuAction(f, gameMenuReturn)
 			f.chooseGameMenu()
 			if f.screen != tc.back {

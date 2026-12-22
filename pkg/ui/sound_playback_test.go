@@ -98,10 +98,8 @@ func TestSound1189SelectionFocusPlayStopAndFailedWrite(t *testing.T) {
 	if p.Enabled || a.music.Playing() != "" {
 		t.Fatal("Stop failed")
 	}
-	for _, action := range []string{"page-return", "return"} {
-		if err := a.HeadlessGameMenuAction(action); err != nil {
-			t.Fatal(err)
-		}
+	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
+		t.Fatal(err)
 	}
 	if err := a.HeadlessStep(); err != nil {
 		t.Fatal(err)

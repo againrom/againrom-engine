@@ -1278,6 +1278,10 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 				return err
 			}
 		}
+		// The save page closes the menu with it; a refusal keeps the page.
+		if app.Screen() != ui.ScreenGameMenu && app.Screen() != ui.ScreenSave {
+			return nil
+		}
 		if message := app.HeadlessMessage(); message != front.Words.SaveAcknowledgement {
 			if message == "" {
 				message = "no success status"

@@ -893,57 +893,6 @@ func (t *ScriptTrigger) actions() []int32 {
 	return t.Instants[:]
 }
 
-// WithVIP returns this program with one additional protect-unit check.
-//
-// The extra objective is compiled into the same Script that owns every shipped
-// condition. It therefore runs on the script cadence, increments the ordinary
-// loss counter, survives the byte form, and participates in the world digest;
-// it is not a presentation-side verdict. The caller supplies an already-bound
-// entity id, on the same terms as FirstGameScript.Compile's Target_Unit references.
-//
-// A check is also required to own a register even though the VIP arm writes no
-// value. The first unowned register is used so this addition cannot collide
-// with an authored mission variable. A program that already owns all one
-// hundred registers is refused rather than silently replacing one.
-func (s *Script) WithVIP(unit EntityID) (*Script, error) {
-	var checks []ScriptCheck
-	var instants []ScriptInstant
-	var triggers []ScriptTrigger
-	var machine scriptMachine
-	if s != nil {
-		checks = append(checks, s.checks...)
-		instants = append(instants, s.instants...)
-		triggers = append(triggers, s.triggers...)
-		machine = s.machine
-	}
-	// An extended program's checks own a result slot each, so the new one
-	// takes the slot after the last.
-	slots := s.registerCount()
-	if machine.extended {
-		slots = len(checks) + 1
-	}
-	used := make([]bool, slots)
-	for _, c := range checks {
-		if c.Register >= 0 && int(c.Register) < slots {
-			used[c.Register] = true
-		}
-	}
-	register := int32(ScriptNone)
-	for i := range used {
-		if !used[i] {
-			register = int32(i)
-			break
-		}
-	}
-	if register == ScriptNone {
-		return nil, fmt.Errorf("sim: cannot add a VIP check: all %d registers are owned", slots)
-	}
-	checks = append(checks, ScriptCheck{
-		Op: ScriptCheckVIP, Register: register, Unit: unit, HasUnit: true,
-	})
-	return newScriptOn(s.Dialect(), machine, checks, instants, triggers)
-}
-
 // Empty reports whether the script holds nothing at all. A world given an empty
 // script and a world given none are the same world, which is why this predicate
 // exists in one place rather than as three length tests.

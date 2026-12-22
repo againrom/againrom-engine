@@ -54,9 +54,8 @@ func TestShopDollRequestsPutOnAndPutOff(t *testing.T) {
 	}
 }
 
-// The second game's town descriptions bind doll-on to Put_On and doll-off to
-// Put_Off in the shop; the first game's binds neither, so its shop stays
-// silent on the figure.
+// The town descriptions of both games bind doll-on to Put_On and doll-off to
+// Put_Off in the shop.
 func TestShopDollSoundsAreRoomData(t *testing.T) {
 	slotOf := func(town string, on string) string {
 		for _, d := range townDescriptions {
@@ -77,17 +76,12 @@ func TestShopDollSoundsAreRoomData(t *testing.T) {
 		t.Fatalf("no description %s", town)
 		return ""
 	}
-	for _, town := range []string{"rom2-town1", "rom2-town2", "rom2-town3"} {
+	for _, town := range []string{"rom1-square", "rom2-town1", "rom2-town2", "rom2-town3"} {
 		if got := slotOf(town, "doll-on"); got != "put-on" {
 			t.Errorf("%s binds doll-on to %q", town, got)
 		}
 		if got := slotOf(town, "doll-off"); got != "put-off" {
 			t.Errorf("%s binds doll-off to %q", town, got)
-		}
-	}
-	for _, on := range []string{"doll-on", "doll-off"} {
-		if got := slotOf("rom1-square", on); got != "" {
-			t.Errorf("rom1-square binds %s to %q", on, got)
 		}
 	}
 }

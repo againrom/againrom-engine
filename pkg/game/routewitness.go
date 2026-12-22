@@ -1255,9 +1255,6 @@ func (w *routeWitness) statue(routeData) {
 	w.menuChoose("abort", "abort game (m1.32)", nil)
 	w.expect("gamemenu", "abort game")
 	w.menuChoose("page-return", "return to game, abort page", nil)
-	if w.screen() == "gamemenu" {
-		w.menuChoose("return", "return", nil)
-	}
 	w.expect("town/square", "return")
 }
 
@@ -2176,9 +2173,6 @@ func (w *routeWitness) missionMenu(routeData) {
 	open("m1.21")
 	w.menuChoose("end", "end quest (m1.21)", nil)
 	w.menuChoose("page-return", "end quest return (m1.23)", nil)
-	if w.screen() == "gamemenu" {
-		w.menuChoose("return", "return to game", nil)
-	}
 	w.expect("map", "the menu's return")
 	w.key("escape", 2)
 	if w.screen() != "gamemenu" {

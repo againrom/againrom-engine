@@ -106,10 +106,8 @@ func (f *FrontEnd) witnessMusicPlayback(output string, report io.Writer) error {
 	if f.live.world.Hash() != before {
 		return fmt.Errorf("music witness: menu changed simulation")
 	}
-	for _, action := range []string{"page-return", "return"} {
-		if err := a.HeadlessGameMenuAction(action); err != nil {
-			return err
-		}
+	if err := a.HeadlessGameMenuAction("page-return"); err != nil {
+		return err
 	}
 	if err := a.HeadlessStep(); err != nil {
 		return err

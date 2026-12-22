@@ -243,6 +243,7 @@ func TestTimedAutosaveDraftPersistenceAndDeferral(t *testing.T) {
 	action("timed-autosave")
 	action("autosave-minutes")
 	action("options-cancel")
+	key("escape")
 	v, err := f.Options.timedAutosave()
 	if err != nil || !v.Enabled || v.Minutes != 5 {
 		t.Fatal("Cancel persisted draft", v, err)
@@ -264,6 +265,7 @@ func TestTimedAutosaveDraftPersistenceAndDeferral(t *testing.T) {
 	action("game-options")
 	action("timed-autosave")
 	action("page-return")
+	key("escape")
 	now = now.Add(6 * time.Minute)
 	if err := app.HeadlessStep(); err != nil {
 		t.Fatal(err)
@@ -488,7 +490,7 @@ func TestTimedAutosaveFollowsManualSaveDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = now.Add(24 * time.Hour)
-	if err := app.HeadlessGameMenuAction("return"); err != nil {
+	if err := app.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(other, "rom1-timed-autosave-1.sav")); err != nil {

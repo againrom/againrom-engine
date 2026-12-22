@@ -51,7 +51,7 @@ func consumedCorpseSave(t *testing.T, f *FrontEnd, app *ui.App, store SaveStore,
 			t.Fatal(err)
 		}
 	}
-	if app.Screen() != ui.ScreenGameMenu {
+	if app.Screen() != ui.ScreenMap {
 		t.Fatal("ordinary SAVE did not finish", app.Screen(), app.HeadlessMessage())
 	}
 	raw, err := store.Read(name + ".sav")

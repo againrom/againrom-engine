@@ -35,6 +35,9 @@ func TestSettingsPagesFramesInEachLanguage(t *testing.T) {
 	openMissionGameMenu(t, a)
 	action := func(names ...string) func() error {
 		return func() error {
+			if a.Screen() == ui.ScreenMap {
+				openMissionGameMenu(t, a)
+			}
 			for _, n := range names {
 				if err := a.HeadlessGameMenuAction(n); err != nil {
 					return fmt.Errorf("%s: %w", n, err)

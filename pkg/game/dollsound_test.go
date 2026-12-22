@@ -41,7 +41,7 @@ func TestDecideDollChange(t *testing.T) {
 }
 
 // Each surface reaches the source its profile states: the shop a room event,
-// the second game's mission a named member, the first game's mission none.
+// the mission a named member.
 func TestDollSoundProfileSources(t *testing.T) {
 	var events, members []string
 	ev := func(s string) { events = append(events, s) }
@@ -52,17 +52,11 @@ func TestDollSoundProfileSources(t *testing.T) {
 		t.Errorf("shop: events %v members %v", events, members)
 	}
 	events, members = nil, nil
-	p := secondGameFiles.dollSounds
+	p := missionDollSounds
 	p.play(dollPutOn, ev, mem)
 	p.play(dollTakeOff, ev, mem)
 	p.play(dollUnchanged, ev, mem)
 	if len(events) != 0 || !reflect.DeepEqual(members, []string{"put_on.wav", "put_off.wav"}) {
-		t.Errorf("second mission: events %v members %v", events, members)
-	}
-	events, members = nil, nil
-	firstGameFiles.dollSounds.play(dollPutOn, ev, mem)
-	firstGameFiles.dollSounds.play(dollTakeOff, ev, mem)
-	if len(events) != 0 || len(members) != 0 {
-		t.Errorf("first mission: events %v members %v", events, members)
+		t.Errorf("mission: events %v members %v", events, members)
 	}
 }

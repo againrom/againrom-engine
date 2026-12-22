@@ -23,5 +23,5 @@ func (r worldProfileRow) String() string {
 // second game's.
 func playsSecondGame(w *sim.World) bool {
 	return w.SpellGame() == rules.SpellGameSecond && w.NativeMovers() && w.KeepsCastRetain() && w.ResidueOverBookCasts() &&
-		w.SavesMissionFog() && !w.RestoresCompanionObjective()
+		w.SavesMissionFog()
 }

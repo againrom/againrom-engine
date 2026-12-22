@@ -92,12 +92,16 @@ func (w *haltWorld) tick() {
 	}
 }
 
-// setCadence is MapCadence. It ADOPTS the period verbatim and holds the stop
-// and owner-loop selector.
+// setCadence is MapCadence. It ADOPTS the period verbatim, holds the stop
+// and owner-loop selector, and a reset clears the phase and the baseline.
 func (w *haltWorld) setCadence(periodUS int, stopped, unpaced, reset bool) {
 	w.calls = append(w.calls, cadenceCall{periodUS: periodUS, stopped: stopped, unpaced: unpaced, reset: reset})
 	w.clock.SetPeriod(periodUS)
 	w.stopped = stopped
+	if reset {
+		w.clock.ResetPhase()
+		w.started = false
+	}
 }
 
 // lastCadence is the cadence the far side is holding now, and whether it was

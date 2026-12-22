@@ -432,6 +432,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	// selector.
 	unrepresentable := "\u0645\u0631\u062d\u0628\u0627"
 	unrepresentableDir := filepath.Join(store.Dir, "Unrepresentable SAV")
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
@@ -455,6 +456,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 		t.Fatal("corrected label retry", err)
 	}
 	cyrillicDir := filepath.Join(store.Dir, "Cyrillic SAV")
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}

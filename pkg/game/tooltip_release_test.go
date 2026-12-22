@@ -30,10 +30,12 @@ func releaseTooltipMenuWitness(t *testing.T, f *FrontEnd, app *ui.App) {
 			t.Fatalf("menu click applied delay%d before OK", app.TooltipDelay())
 		}
 		label := app.HeadlessRows()[8].Text
-		for _, action := range []string{"page-return", "game-options"} {
-			if err := app.HeadlessGameMenuAction(action); err != nil {
-				t.Fatal(err)
-			}
+		if err := app.HeadlessGameMenuAction("page-return"); err != nil {
+			t.Fatal(err)
+		}
+		openMissionGameMenu(t, app)
+		if err := app.HeadlessGameMenuAction("game-options"); err != nil {
+			t.Fatal(err)
 		}
 		if app.TooltipDelay() != ms {
 			t.Fatalf("menu click: delay%d want%d", app.TooltipDelay(), ms)

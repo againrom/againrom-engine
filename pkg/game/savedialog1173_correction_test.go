@@ -44,8 +44,8 @@ func saveDialogPreTownBattlefield(t *testing.T) {
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal("pre-town mission SAV", err)
 	}
-	if got, want := app.HeadlessMessage(), f.Words.SaveAcknowledgement; got != want {
-		t.Fatalf("pre-town battlefield SAV carried an unexpected disclosure: %q, want %q", got, want)
+	if got := app.HeadlessMessage(); got != "" {
+		t.Fatalf("pre-town battlefield SAV carried an unexpected disclosure: %q", got)
 	}
 	after, _, err := f.Snapshot(true)
 	slices.Sort(before.Residue.Commanded)

@@ -57,7 +57,7 @@ func TestSecondGameMessageExecutionOrderAndObserverParity(t *testing.T) {
 
 func TestSecondGameProgramReplacementKeepsDialectAndExecutionState(t *testing.T) {
 	s := secondGameScript(t, nil, []ScriptInstant{{Op: 35, Args: [10]int32{800, 29}}}, nil)
-	withVIP, err := s.WithVIP(7)
+	withVIP, err := s.Recompile([]ScriptCheck{{Op: ScriptCheckVIP, Unit: 7, HasUnit: true}}, s.Instants(), s.Triggers())
 	if err != nil || withVIP.Dialect() != ScriptROM2 || len(withVIP.Unsupported()) != 0 {
 		t.Fatalf("VIP changed dialect/support: %v %v", withVIP, err)
 	}

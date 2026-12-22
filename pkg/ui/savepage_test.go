@@ -232,7 +232,7 @@ func TestSavePageSlotRowsAndOverwriteWithoutConfirmation(t *testing.T) {
 	if !reflect.DeepEqual(fake.listed[0], []string{"game0001.sav", "game0000.sav"}) {
 		t.Fatalf("slot rule saw %q", fake.listed[0])
 	}
-	if a.Screen() != ScreenGameMenu || fake.overwrite[0] {
+	if a.Screen() != ScreenMap || fake.overwrite[0] {
 		t.Fatalf("after the slot save: screen %v overwrite %v", a.Screen(), fake.overwrite)
 	}
 

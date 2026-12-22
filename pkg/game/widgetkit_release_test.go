@@ -150,6 +150,7 @@ func TestReleaseWidgetKitScreens(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("options-cancel"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("sound-options"); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +160,7 @@ func TestReleaseWidgetKitScreens(t *testing.T) {
 	if err := app.HeadlessGameMenuAction("page-return"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, app)
 	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("Save dialog", app.Screen(), err)

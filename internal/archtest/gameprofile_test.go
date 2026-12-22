@@ -116,10 +116,10 @@ type Edition struct {
 	Campaign Campaign
 	Towns string
 	CutsceneArchive string
-	CompanionObjectiveMission int
+	FirstMission int
 	SecondMaps bool
 }
-var first = Edition{Game: GameROM1, Towns: "rom1", CompanionObjectiveMission: 40}
+var first = Edition{Game: GameROM1, Towns: "rom1", FirstMission: 40}
 var second = Edition{Game: GameROM2, SaveTag: GameROM2, Campaign: CampaignDestinations, Towns: "rom2", CutsceneArchive: "video", SecondMaps: true}
 func (g Game) Edition() Edition {
 	if g == GameROM2 {
@@ -256,7 +256,7 @@ func f(g base.Game) int { return m[string(g.Edition().SaveTag)] }`},
 		{"games ordered", "compares a game",
 			`func f(g base.Game) bool { return g > base.Game("") }`},
 		{"int edition field used as a flag", "tests edition data as a flag",
-			`func f(g base.Game) bool { return g.Edition().CompanionObjectiveMission > 0 }`},
+			`func f(g base.Game) bool { return g.Edition().FirstMission > 0 }`},
 		{"concatenations holding a game compared", "compares a game",
 			`func f(g, h base.Game) bool { return g.Edition().Towns+"x" == h.Edition().Towns+"x" }`},
 		{"file asked which game it is", "asks the file which game it is",
@@ -280,7 +280,7 @@ func f(g base.Game) int { return m[string(g.Edition().SaveTag)] }`},
 	}
 	clean := `func f(g base.Game, rooms map[string]int) (string, int, base.Game) {
 	e := g.Edition()
-	return e.CutsceneArchive + ".res", rooms[e.Towns] + e.CompanionObjectiveMission, e.SaveTag
+	return e.CutsceneArchive + ".res", rooms[e.Towns] + e.FirstMission, e.SaveTag
 }`
 	if got := profileMutationScan(t, clean); len(got) != 0 {
 		t.Errorf("reading edition data was found as a choice: %v", got)

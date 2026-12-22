@@ -124,6 +124,7 @@ func TestReleaseSettingsDialogsFrameCaptionsAndMissionTracks(t *testing.T) {
 	if err := a.HeadlessGameMenuAction("options-cancel"); err != nil {
 		t.Fatal(err)
 	}
+	openMissionGameMenu(t, a)
 	if err := a.HeadlessGameMenuAction("sound-options"); err != nil {
 		t.Fatal(err)
 	}

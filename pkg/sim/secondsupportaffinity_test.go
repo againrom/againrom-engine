@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// R2-ENGINE-1793: the relation byte decides; the first game sorts by owner.
-func TestSecondSupportCandidatesFollowTheRelationByte(t *testing.T) {
+// The relation byte decides in both games (R2-ENGINE-1793).
+func TestSupportCandidatesFollowTheRelationByte(t *testing.T) {
 	t.Parallel()
 	build := func(second bool, diagonal, toAlly byte) *World {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 6)
@@ -28,27 +28,25 @@ func TestSecondSupportCandidatesFollowTheRelationByte(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name             string
-		second           bool
 		diagonal, toAlly byte
 		setting          AutoCastSetting
 		own, ally        bool
 	}{
-		{name: "second, Allies alone, diagonal 0x12", second: true, diagonal: 0x12, toAlly: relationLocked,
+		{name: "Allies alone, diagonal 0x12", diagonal: 0x12, toAlly: relationLocked,
 			setting: AutoCastAllies, own: true, ally: true},
-		{name: "second, Neutral alone, diagonal 0x12", second: true, diagonal: 0x12, setting: AutoCastNeutral, ally: true},
-		{name: "second, Neutral alone, diagonal 0", second: true, setting: AutoCastNeutral, own: true, ally: true},
-		{name: "second, Allies alone, hostile and allied", second: true, diagonal: 0x12, toAlly: relationHostile | relationLocked,
+		{name: "Neutral alone, diagonal 0x12", diagonal: 0x12, setting: AutoCastNeutral, ally: true},
+		{name: "Neutral alone, diagonal 0", setting: AutoCastNeutral, own: true, ally: true},
+		{name: "Allies alone, hostile and allied", diagonal: 0x12, toAlly: relationHostile | relationLocked,
 			setting: AutoCastAllies, own: true},
-		{name: "first, Allies alone, diagonal 0x12", diagonal: 0x12, toAlly: relationLocked, setting: AutoCastAllies, ally: true},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := build(tc.second, tc.diagonal, tc.toAlly).autoCastCandidates(0, tc.setting, false)
+		for _, second := range []bool{false, true} {
+			got := build(second, tc.diagonal, tc.toAlly).autoCastCandidates(0, tc.setting, false)
 			if !slices.Contains(got, 0) {
-				t.Fatalf("caster left out: %v", got)
+				t.Fatalf("%s, second %v: caster left out: %v", tc.name, second, got)
 			}
 			if slices.Contains(got, 1) != tc.own || slices.Contains(got, 2) != tc.ally {
-				t.Fatalf("candidates %v, want own %v, ally %v", got, tc.own, tc.ally)
+				t.Fatalf("%s, second %v: candidates %v, want own %v, ally %v", tc.name, second, got, tc.own, tc.ally)
 			}
-		})
+		}
 	}
 }

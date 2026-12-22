@@ -432,6 +432,8 @@
          "triggers": [
            {"on": "table-drop", "slot": "put-on", "cite": ["SHOP-SOUND-135"]},
            {"on": "table-pick", "slot": "put-off", "cite": ["SHOP-SOUND-135"]},
+           {"on": "doll-on", "slot": "put-on", "cite": ["DIV-4585"]},
+           {"on": "doll-off", "slot": "put-off", "cite": ["DIV-4585"]},
            {"on": "shelf-arrow", "slot": "shelf-scroll", "cite": ["SHOP-SOUND-138"]},
            {"on": "pack-arrow", "slot": "pack-scroll", "cite": ["SHOP-SOUND-138"]},
            {"on": "rack-changed", "slot": "depart", "cite": ["SHOP-SOUND-137"]},

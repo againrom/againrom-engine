@@ -16,7 +16,7 @@ var worldWriters = []string{"BindMergeOperands", "BindSourceDerive", "CompleteSa
 func init() {
 	worldMethods = append(worldMethods, "ReceiveStockItem", "AddArmourBlock")
 	worldWriters = append(worldWriters, "ReceiveStockItem", "AddArmourBlock")
-	worldMethods = append(worldMethods, "SpellGame", "SilentDiplomacyColumn", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "SavesMissionFog", "RestoresCompanionObjective", "ShowMapFullCard", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters")
+	worldMethods = append(worldMethods, "SpellGame", "SilentDiplomacyColumn", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "SavesMissionFog", "ShowMapFullCard", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners", "SeatHuman", "AdmitHumans", "TakesDiplomacy")

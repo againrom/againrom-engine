@@ -50,6 +50,7 @@ func TestTimedAutosaveOptionsOKCancelAndFailure(t *testing.T) {
 	if v != (TimedAutosaveSettings{true, 5}) || commits != 0 {
 		t.Fatal("Cancel persisted", v, commits)
 	}
+	reopenMenu(a)
 	action("game-options")
 	action("autosave-minutes")
 	if err := a.HeadlessKey("left"); err != nil {
@@ -70,6 +71,7 @@ func TestTimedAutosaveOptionsOKCancelAndFailure(t *testing.T) {
 	if v != (TimedAutosaveSettings{false, 6}) || commits != 1 {
 		t.Fatal("OK did not persist pair once", v, commits)
 	}
+	reopenMenu(a)
 	action("game-options")
 	action("timed-autosave")
 	if err := a.HeadlessKey("escape"); err != nil {

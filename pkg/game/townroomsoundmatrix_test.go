@@ -33,6 +33,8 @@ var roomSoundMatrix = []string{
 	"rom1-square/shop/button-press-3: shop-interior:out.wav",
 	"rom1-square/shop/buy: shop-interior:town/buy.wav",
 	"rom1-square/shop/buy-short: shop-interior:town/shop/nofit.wav",
+	"rom1-square/shop/doll-off: shop-interior:put_off.wav",
+	"rom1-square/shop/doll-on: shop-interior:put_on.wav",
 	"rom1-square/shop/pack-arrow: shop-interior:scroll.wav",
 	"rom1-square/shop/rack-changed: shop-interior:town/shop/depart.wav",
 	"rom1-square/shop/sell: shop-interior:town/sell.wav",

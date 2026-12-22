@@ -178,9 +178,6 @@ func (f *FrontEnd) witnessOwnerFidelity(root, output string, report io.Writer) e
 	if coldPreference.showPathfinding != want {
 		return fmt.Errorf("fidelity witness: cold profile lost ShowPathfinding")
 	}
-	if err := a.HeadlessGameMenuAction("return"); err != nil {
-		return err
-	}
 	var s Snapshot
 	err = f.captureSave(captureTimer, true, func(c Snapshot, _ string) error {
 		s = c

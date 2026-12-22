@@ -20,6 +20,14 @@ import (
 	"againrom/pkg/ui"
 )
 
+// missionDollSounds is the mission inventory's profile (DIV-4586): the
+// sfx.res members both games install.
+var missionDollSounds = dollSoundProfile{
+	mixed: dollAnyGain,
+	on:    dollSoundSource{member: "put_on.wav"},
+	off:   dollSoundSource{member: "put_off.wav"},
+}
+
 // gameFiles are the readers of the installed files the two games lay out
 // differently, each a value the one body calls. The last three are handed to
 // the definition table for the placement decoder.
@@ -27,9 +35,6 @@ type gameFiles struct {
 	heroLabelSpeakers   []int64
 	testMissionRefusals map[string]error
 	hover               ui.HoverProfile
-	// dollSounds state how the mission inventory decides a figure change and
-	// the sfx.res members it plays; empty sources stay silent.
-	dollSounds dollSoundProfile
 	// characterSounds are the sfx.res members the character page's plaques
 	// request; empty members stay silent.
 	characterSounds ui.CharacterSounds
@@ -333,7 +338,6 @@ var firstGameFiles = gameFiles{
 	// The second game's columns, which the first game leaves at their zero.
 	testMissionRefusals:    nil,
 	objectMargins:          objectMargins{},
-	dollSounds:             dollSoundProfile{},
 	characterSounds:        ui.CharacterSounds{},
 	editorCatalog:          firstEditorCatalog,
 	task:                   missionTextPages{},
@@ -374,10 +378,10 @@ var firstGameFiles = gameFiles{
 // states the remap of the scene under a menu window.
 // sessionMenuConduct is a session map's menu conduct in either game, the
 // second game's (DIV-6712).
-var sessionMenuConduct = ui.GameMenuConduct{WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}
+var sessionMenuConduct = ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
 
 var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
-	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, WindowsCloseMenu: true,
+	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true,
 	EndQuestFocus: 1, AbortGameFocus: 2,
 	DiplomacyColumns: []ui.DiplomacyColumn{ui.DiplomacyEnemy, ui.DiplomacyAlliance, ui.DiplomacyVisible, ui.DiplomacySilent},
 	// DiplomacyBars: seven other Players and the local row (R2-ENGINE-4487: no row dropped).
@@ -393,11 +397,9 @@ var secondGameFiles = gameFiles{
 	choiceCatalogs:      secondChoiceCatalogs,
 	shippedOwnerColours: playerRowColours,
 	hire:                &bankHires,
-	dollSounds: dollSoundProfile{mixed: dollAnyGain,
-		on: dollSoundSource{member: "put_on.wav"}, off: dollSoundSource{member: "put_off.wav"}},
-	characterSounds: ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
-	hover:           ui.KindRectangleHover,
-	cursorHotspots:  secondCursorHotspots,
+	characterSounds:     ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
+	hover:               ui.KindRectangleHover,
+	cursorHotspots:      secondCursorHotspots,
 	portraitWindows: portraitWindowProfile{
 		fallback: ui.AuthoredDialogueLayout().PortraitWindow,
 		byType: map[int32]image.Point{

@@ -666,6 +666,10 @@ func (a *App) HeadlessGameMenuAction(name string) error {
 	if a == nil || a.flow == nil {
 		return fmt.Errorf("headless game-menu action: nil application")
 	}
+	if strings.EqualFold(strings.TrimSpace(name), "return") && a.flow.menuList == nil &&
+		(a.flow.screen == ScreenMap || a.flow.screen == ScreenTown) {
+		return nil // a window of the menu closed the menu with it
+	}
 	if a.flow.screen != ScreenGameMenu || a.flow.menuList == nil {
 		return fmt.Errorf("headless game-menu action %q: screen %s has no game menu", name, a.flow.screen)
 	}
