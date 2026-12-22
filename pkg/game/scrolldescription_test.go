@@ -85,6 +85,12 @@ func TestScrollDescriptionFieldGrammarAndCaptionPrecedence(t *testing.T) {
 			}
 		})
 	}
+	// The second game's Stone Curse row runs its arm; its card halves the
+	// duration word and states the draw from nothing (R2-ENGINE-5167).
+	stone := sim.SpellRule{ID: 18, Arm: sim.SecondGameSpellArm(18)}
+	if got := spellDetailsLines([]spellKnower{{stone, sim.SpellCharacteristics{Duration: 480}}}, nil, &words, scrollDetails, nil); !slices.Equal(got, []string{"Duration: 0.0 - 15.0"}) {
+		t.Fatalf("Stone Curse scroll = %q", got)
+	}
 	ids := []uint16{24, 23, 27, 5, 14, 17}
 	want := []string{"C182: 6", "C185: +84%", "C187: +84%", "C183: +40", "C186: 6", "C184: -3"}
 	for end := 1; end <= len(ids); end++ {

@@ -486,7 +486,13 @@ func spellDetailsLines(knowers []spellKnower, lines []string, w *ui.Words, conte
 	if rangeMax != 0 || context == weaponDetails {
 		lines = add(lines, spellLabelRange, spellPair(rangeMin, rangeMax, "%d", "-"))
 	}
-	if durMax != 0 {
+	switch {
+	case durMax == 0:
+	case item && sim.SpellArmStoneCurse(knowers[0].rule.Arm):
+		// The second game's card states an item cast's draw, 0 to half the
+		// fill's duration (R2-ENGINE-998, R2-ENGINE-5167).
+		lines = add(lines, spellLabelDuration, "0.0 -"+spellDurationPair(durMax/2, durMax/2))
+	default:
 		lines = add(lines, spellLabelDuration, spellDurationPair(durMin, durMax))
 	}
 	// The blocks run in this order and share one destination, so the last

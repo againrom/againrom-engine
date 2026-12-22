@@ -69,8 +69,9 @@ type SceneClock struct {
 	Name     string `json:"name"`
 	PeriodMS *int   `json:"period-ms"`
 	// Wait in place of a period draws the period at entry and after each
-	// admission; a process clock keeps it in the Process.
+	// admission, or with Redraw before each test; a process clock keeps it.
 	Wait       *PickSpec `json:"wait"`
+	Redraw     bool      `json:"redraw"`
 	Compare    string    `json:"compare"`
 	EntryMS    int       `json:"entry-ms"`
 	BackStamps bool      `json:"back-stamps"`
@@ -85,13 +86,17 @@ type SceneClock struct {
 // StepGroup is a run of step entries, each "<phase> <actor>" or "sound
 // <slot>". A group bound to a clock runs only when the clock admits it; a
 // group "when" "active" runs only while the scene is entered and active.
-// With Pick the group runs the one entry the pick's value indexes.
+// With Pick the group runs the one entry the pick's value indexes. Resting
+// names a priority actor whose running state holds the group back.
 type StepGroup struct {
-	Clock string    `json:"clock"`
-	When  string    `json:"when"`
-	Pick  *PickSpec `json:"pick"`
-	Run   []string  `json:"run"`
-	Cite  []string  `json:"cite"`
+	Clock string `json:"clock"`
+	When  string `json:"when"`
+
+	Resting string `json:"resting"`
+
+	Pick *PickSpec `json:"pick"`
+	Run  []string  `json:"run"`
+	Cite []string  `json:"cite"`
 }
 
 // EventSpec binds an event the game raises to an actor's action.
@@ -127,7 +132,9 @@ type StateSpec struct {
 	StartSounds []string   `json:"start-sounds"`
 	FrameSounds []FrameCue `json:"frame-sounds"`
 	EndSounds   []string   `json:"end-sounds"`
-	Cite        []string   `json:"cite"`
+	// Delay draws the wait after this state in place of the actor's.
+	Delay *PickSpec `json:"delay"`
+	Cite  []string  `json:"cite"`
 }
 
 // VariantSpec is one variant of a training actor: its transition and idle
@@ -463,9 +470,15 @@ func (s *Scene) Advance() {
 		if g.When == "active" && (!s.ready || !s.active) {
 			continue
 		}
+		if q, ok := s.byName[g.Resting].(*Priority); ok && q.Running() >= 0 {
+			continue
+		}
 		c := s.clocks[g.Clock]
 		if c != nil {
 			last := s.stamp(c)
+			if c.spec.Redraw {
+				s.redraw(c)
+			}
 			if c.spec.BackStamps && now.Before(last) {
 				s.setStamp(c, now)
 				return

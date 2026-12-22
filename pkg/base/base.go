@@ -127,6 +127,10 @@ type Profile struct {
 	// radius (R2-ENGINE-4531).
 	InnEscortStepHandover bool
 
+	// InnEscortLateDeath: an escort's death fails a finished escort quest
+	// that is not paid yet (R2-ENGINE-5137).
+	InnEscortLateDeath bool
+
 	// InnSkillUnfloored: the skill word is the trained base plus the signed
 	// modifier with no floor at zero (R2-ENGINE-3053, R2-ENGINE-3113).
 	InnSkillUnfloored bool
@@ -218,6 +222,7 @@ var Profiles = []Profile{
 		InnEnchantOvershoot: true,
 		// R2-ENGINE-4531: the arrival check hands the escort over on each step.
 		InnEscortStepHandover: true,
+		InnEscortLateDeath:    true,
 		// R2-ENGINE-3053: the Inn's skill word keeps a negative value.
 		InnSkillUnfloored: true,
 		// R2-ENGINE-3041: the English merge refuses at 1024 too.

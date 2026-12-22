@@ -398,7 +398,8 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 			t := d.Text
 			v.Text = &ui.WorldMapTextBlock{Name: name, Body: body,
 				NameAt: image.Pt(t.NameAt[0], t.NameAt[1]), LinesAt: image.Pt(t.LinesAt[0], t.LinesAt[1]),
-				LineStep: t.LineStep, Width: t.Width, MaxLines: t.MaxLines, NameFont: in.name, LineFont: in.detail}
+				LineStep: t.LineStep, Width: t.Width, NameFont: in.name, LineFont: in.detail,
+				NameInk: t.NameInk.rgba(), LineRamp: rendertext.RampOf(t.LineRamp[0].rgba(), t.LineRamp[1].rgba())}
 		}
 	}
 	return v

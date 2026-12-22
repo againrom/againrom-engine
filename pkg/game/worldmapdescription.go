@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"image"
+	"image/color"
 
 	"againrom/pkg/base"
 	"againrom/pkg/screenart"
@@ -185,9 +186,17 @@ type WorldMapTextSpec struct {
 	LinesAt  screenart.Point `json:"lines-at"`
 	LineStep int             `json:"line-step"`
 	Width    int             `json:"width"`
-	MaxLines int             `json:"max-lines"`
-	Cite     []string        `json:"cite"`
+	// NameInk colours the name; LineRamp is the description's colour at the
+	// glyphs' lowest and highest level.
+	NameInk  mapTextInk    `json:"name-ink"`
+	LineRamp [2]mapTextInk `json:"line-ramp"`
+	Cite     []string      `json:"cite"`
 }
+
+// mapTextInk is a colour's red, green and blue.
+type mapTextInk [3]uint8
+
+func (c mapTextInk) rgba() color.RGBA { return color.RGBA{R: c[0], G: c[1], B: c[2], A: 255} }
 
 // worldMapDescriptions are the decoded descriptions by the name an edition's
 // WorldMap gives. One that does not decode is a build defect.

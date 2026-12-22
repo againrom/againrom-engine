@@ -107,16 +107,25 @@ func actorSoundSlots(t *testing.T, actors []town.ActorSpec) []string {
 }
 
 // secondRoomSoundExceptions are the first game's room requests a second-game
-// room makes no request for, by DIV-4372: the Kaarg inn's entry and water are
-// Kin1 and Kvox5 and its taverner sounds its own (R2-ENGINE-687); the druid
-// inn has no drink, steam or chair event.
+// room makes no request for, the claims naming its own (DIV-4372,
+// R2-ENGINE-687, R2-ENGINE-5194).
 var secondRoomSoundExceptions = map[string][]roomSoundRequest{
+	"rom2-town1/shop": {{"enter", "town/shop/start.wav"}},
+	"rom2-town2/shop": {
+		{"enter", "town/shop/enter.wav"}, {"enter", "town/shop/inshop.wav"}, {"step", "town/shop/inshop.wav"},
+		{"enter", "town/shop/start.wav"},
+	},
+	"rom2-town3/shop": {
+		{"enter", "town/shop/enter.wav"}, {"enter", "town/shop/inshop.wav"}, {"step", "town/shop/inshop.wav"},
+		{"enter", "town/shop/start.wav"},
+	},
 	"rom2-town2/inn": {
 		{"enter", "town/inn/enter.wav"}, {"step", "town/inn/water.wav"}, {"step", "town/inn/steam.wav"},
 		{"actor", "town/inn/drink.wav"}, {"actor", "town/inn/glotok.wav"}, {"actor", "town/inn/chair.wav"},
 		{"actor", "town/shop/breath.wav"},
 	},
 	"rom2-town3/inn": {
+		{"enter", "town/inn/enter.wav"}, {"step", "town/inn/water.wav"},
 		{"step", "town/inn/steam.wav"}, {"actor", "town/inn/drink.wav"}, {"actor", "town/inn/glotok.wav"},
 		{"actor", "town/inn/chair.wav"}, {"actor", "town/shop/breath.wav"},
 	},

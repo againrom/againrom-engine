@@ -283,7 +283,7 @@ func validateControls(r RoomSpec, fail func(string, ...any) error) error {
 var phases = map[string][]string{
 	"episode": {"trigger", "advance"}, "pendulum": {"advance"}, "stepper": {"advance"},
 	"driven": {"advance"}, "flock": {"settle", "arm", "advance"}, "families": {"advance", "schedule"}, "route": {"schedule", "advance"},
-	"loop": {"publish", "advance"}, "alternating": {"arm", "publish", "cue", "advance"},
+	"loop": {"publish", "cue", "advance"}, "alternating": {"arm", "publish", "cue", "advance"},
 	"selector": {"advance"}, "priority": {"arm", "cue", "advance"}, "bounce": {"advance"},
 	"cycle": {"advance"}, "target": {}, "training": {"advance"}, "transit": {"advance"}, "sound-cycle": {"advance"},
 }
@@ -475,6 +475,8 @@ func (d *Description) validateScene(s *SceneSpec, rooms map[string]bool, fail fu
 			return fail("clock %q unstamped %q%s", c.Name, c.Unstamped, accepted("stamp", "admit"))
 		case c.Unstamped != "" && !c.Process:
 			return fail("clock %q is unstamped %q but no process clock", c.Name, c.Unstamped)
+		case c.Redraw && c.Wait == nil:
+			return fail("clock %q redraws no wait", c.Name)
 		}
 		if c.Wait != nil {
 			if c.PeriodMS != nil {
@@ -531,6 +533,9 @@ func (d *Description) validateScene(s *SceneSpec, rooms map[string]bool, fail fu
 		}
 		if g.When != "" && g.When != "active" {
 			return fail("%s has unknown when %q", where, g.When)
+		}
+		if g.Resting != "" && n.programs[g.Resting] != "priority" {
+			return fail("%s waits for %q, which is no priority actor", where, g.Resting)
 		}
 		if p := g.Pick; p != nil {
 			if err := n.checkPick(where, p); err != nil {
@@ -783,6 +788,14 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 	case "loop":
 		if a.Frames <= 0 || a.Loop <= 0 || a.Loop > a.Frames {
 			return fail("needs frames and a loop no longer than them")
+		}
+		for _, c := range a.FrameCues {
+			if err := n.checkCueSlots(where, a.Name, c); err != nil {
+				return err
+			}
+			if c.Frame < 0 || c.Frame >= a.Loop {
+				return fail("cues frame %d beyond its loop of %d", c.Frame, a.Loop)
+			}
 		}
 		return n.needArt(where, a.Art)
 	case "alternating":
@@ -1047,26 +1060,8 @@ func (n *sceneNames) validateFamilies(a ActorSpec, where string, fail func(strin
 		}
 		longest := n.longest[m.Art]
 		for _, c := range m.FrameCues {
-			if c.Pick == nil {
-				if len(c.Slots) != 0 {
-					return fail("member %q cue slots need a pick", m.Name)
-				}
-				if err := n.needSlot(where, c.Slot); err != nil {
-					return err
-				}
-			} else {
-				if err := n.checkPick(where, c.Pick); err != nil {
-					return err
-				}
-				lo, hi := pickRange(*c.Pick)
-				if c.Slot != "" || c.Key != "" || c.Pick.N <= 0 || c.Pick.Times > 0 || c.Pick.Divide > 0 || lo < 0 || hi >= len(c.Slots) {
-					return fail("member %q cue picks slots %d to %d of %d", m.Name, lo, hi, len(c.Slots))
-				}
-				for _, slot := range c.Slots {
-					if err := n.needKeyedSlot(where, slot); err != nil {
-						return err
-					}
-				}
+			if err := n.checkCueSlots(where, m.Name, c); err != nil {
+				return err
 			}
 			if c.Frame < 0 || longest > 0 && c.Frame >= longest || c.Sheet >= 0 && m.Sheets > 0 && c.Sheet >= m.Sheets {
 				return fail("member %q cues frame %d of sheet %d beyond its art", m.Name, c.Frame, c.Sheet)
@@ -1114,7 +1109,34 @@ func (n *sceneNames) validateFamilies(a ActorSpec, where string, fail func(strin
 	return nil
 }
 
+func (n *sceneNames) checkCueSlots(where, name string, c FrameCue) error {
+	if c.Pick == nil {
+		if len(c.Slots) != 0 {
+			return n.fail("%s: member %q cue slots need a pick", where, name)
+		}
+		return n.needSlot(where, c.Slot)
+	}
+	if err := n.checkPick(where, c.Pick); err != nil {
+		return err
+	}
+	lo, hi := pickRange(*c.Pick)
+	if c.Slot != "" || c.Key != "" || c.Pick.N <= 0 || c.Pick.Times > 0 || c.Pick.Divide > 0 || lo < 0 || hi >= len(c.Slots) {
+		return n.fail("%s: member %q cue picks slots %d to %d of %d", where, name, lo, hi, len(c.Slots))
+	}
+	for _, slot := range c.Slots {
+		if err := n.needKeyedSlot(where, slot); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (n *sceneNames) checkState(where string, s StateSpec) error {
+	if s.Delay != nil {
+		if err := n.checkPick(where, s.Delay); err != nil {
+			return err
+		}
+	}
 	if err := n.needArt(where, s.Art); err != nil {
 		return err
 	}

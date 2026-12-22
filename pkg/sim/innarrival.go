@@ -1,6 +1,9 @@
 package sim
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
 
@@ -13,16 +16,14 @@ func (w *World) periodicBuildings() {
 }
 
 // checkInnPosts is each Inn's periodic check of the quests that name it
-// (R2-ENGINE-3852). An intercept fails when its unit stands within the Inn's
-// radius, a raid when a member of its group does. A summons quest counts its
-// player's living units of its class within the radius; at its threshold it
-// finishes with h x h / 5, or h x h >> 3 for ghosts, h the 16-bit sum of
-// their maximum health, and sets each counted unit's health to -50.
+// (R2-ENGINE-3852). An intercept or a raid fails when its unit or a member
+// of its group is within the radius. A summons quest at its threshold of
+// units there pays by their summed maximum health h and kills them.
 func (w *World) checkInnPosts() {
 	if !w.visits || len(w.inn.InnQuests) == 0 {
 		return
 	}
-	for _, site := range w.innMap.Sites {
+	for _, site := range w.innVisitOrder() {
 		for n := range w.inn.InnQuests {
 			q := &w.inn.InnQuests[n]
 			if q.State != innActive || q.Target != site.Key || q.Target != q.Giver {
@@ -63,6 +64,15 @@ func (w *World) checkInnPosts() {
 			}
 		}
 	}
+}
+
+// innVisitOrder is the Inns in the order the checks visit them: by bucket
+// (key >> 4) mod 17, the latest first within one (R2-ENGINE-5078).
+func (w *World) innVisitOrder() []InnSite {
+	sites := slices.Clone(w.innMap.Sites)
+	slices.Reverse(sites)
+	slices.SortStableFunc(sites, func(a, b InnSite) int { return cmp.Compare(a.Key>>4%17, b.Key>>4%17) })
+	return sites
 }
 
 func (w *World) clearInnOffers(giver, owner uint32) {
@@ -107,14 +117,13 @@ type innArrival struct {
 	hasOwner                 bool
 }
 
-// R2-ENGINE-2365: each registered entry checks the packs before the queue
-// changes quest state. A later check can therefore consume another unit.
+// R2-ENGINE-2365: every entry checks the packs before a quest changes state.
 func (w *World) checkInnArrivalsAt(now uint32) {
 	if len(w.inn.InnQuests) == 0 {
 		return
 	}
 	var events []innArrival
-	for _, site := range w.innMap.Sites {
+	for _, site := range w.innVisitOrder() {
 		for _, q := range w.inn.InnQuests {
 			if q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
 				continue
@@ -166,9 +175,19 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 	}
 }
 
+// fail stores the failed state and drops the prizes of a finished quest.
+func (q *InnQuest) fail() {
+	q.State = innFailed
+	q.Prizes, q.PrizeCounts, q.Ready, q.Enchant, q.Ally = nil, nil, false, 0, 0
+}
+
 func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 	row, _ := innKindOf(q.Kind)
-	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.carried() != event.parcel {
+	if q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.carried() != event.parcel {
+		return
+	}
+	// Another player's parcel fails a finished delivery too (R2-ENGINE-5078).
+	if q.State != innActive && !(q.State == innFinished && row.carried() && event.carrier != q.Owner) {
 		return
 	}
 	switch {
@@ -176,7 +195,7 @@ func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 		return
 	case row.carried() && event.carrier != q.Owner,
 		row.has(traitTimed) && now >= q.Start+(q.Duration*1000>>4):
-		q.State = innFailed
+		q.fail()
 		return
 	}
 	if row.escorted() && event.hasOwner {
@@ -291,8 +310,9 @@ func (w *World) innEscortDeath(e Entity) {
 		return
 	}
 	for i, q := range w.inn.InnQuests {
-		if row, _ := innKindOf(q.Kind); q.State == innActive && row.escorted() && q.Subject == uint32(e.ID) {
-			w.inn.InnQuests[i].State = innFailed
+		held := q.State == innActive || q.State == innFinished && w.build.InnEscortLateDeath
+		if row, _ := innKindOf(q.Kind); held && row.escorted() && q.Subject == uint32(e.ID) {
+			w.inn.InnQuests[i].fail()
 		}
 	}
 }

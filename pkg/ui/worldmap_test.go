@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"againrom/pkg/render/frame"
+	rendertext "againrom/pkg/render/text"
 )
 
 // TestWorldMapCardTextUsesItsOwnOrigins is the card text geometry witness.
@@ -419,7 +420,8 @@ func TestWorldMapTaskFlagFollowsHoverThenStaysOnTheChosenTask(t *testing.T) {
 func TestWorldMapTextBlockCentresEachLine(t *testing.T) {
 	font := chargenTestFont()
 	block := &WorldMapTextBlock{Name: "abcd", Body: "ab\nabcdefgh", NameAt: image.Pt(230, 27), LinesAt: image.Pt(230, 48),
-		LineStep: 10, Width: 320, MaxLines: 15, NameFont: font, LineFont: font}
+		LineStep: 10, Width: 320, NameFont: font, LineFont: font, NameInk: color.RGBA{A: 255},
+		LineRamp: rendertext.RampOf(color.RGBA{A: 255}, color.RGBA{A: 255})}
 	dst := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	drawWorldMapText(dst, block)
 	for _, row := range []struct {

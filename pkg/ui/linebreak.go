@@ -191,6 +191,9 @@ var (
 	// the width breaks and a word wider than the width stays whole.
 	documentRule = lineRule{Breaks: " ", Paras: parasCRLFOnly, Overflow: overflowKeep,
 		Strict: true, Edge: true, SkipHead: true, SkipLead: true}
+	// mapTextRule: the second game's map description. A line's words with the
+	// space after the last stay narrower than the width (R2-ENGINE-5166).
+	mapTextRule = lineRule{Breaks: " ", Paras: parasCRLF, Strict: true, Overflow: overflowKeep, Trim: true, NeedWidth: true}
 	// gameMenuRule: counted in characters.
 	gameMenuRule = lineRule{Unit: unitRune, Breaks: " ", Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}

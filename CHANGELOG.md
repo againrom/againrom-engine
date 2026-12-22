@@ -30,6 +30,16 @@ modder or developer can notice gets no entry.
 - [ROM1] Escape no longer closes the Hall of Fame, as in the original: its button does.
 - [ROM1] Your knowledge of a kind of monster now grows when the beaten monster's fall is over, not at the blow, as in the original: a monster healed before it dies is not counted.
 - [ROM1] In the inn, the picture behind an open conversation stands still, and the innkeeper's rest between a sip and a breath runs on from visit to visit, as in the original.
+- [ROM2] On the world map the name of a place is brown and its description fades from dark letters to parchment at their edges, as in the original, and a long description is no longer cut after fifteen lines.
+- [ROM2] In the inn a person whom the game's name list knows is headed by that name alone: in the Russian game the crossbow woman and the sorceress of the first visit no longer read as "Mercenary".
+- [ROM2] The eye, the Tab key and the two hero arrows beside the hero's portrait in the inn click when pressed.
+- [ROM2] A Stone Curse scroll states its time from 0.0 to half of what it said before: the curse draws its length, and an item casts it for half as long.
+- [ROM2] The shops of Kaarg and of the Druids and the Druids' inn have their own sounds: the room's own background, voices or bird calls, the shopkeeper's tools, the dripping water and the innkeeper's lines, in place of the first town's.
+- [ROM2] In the first town's shop the shopkeeper is heard walking and turning, and he calls out to the customer from time to time while he rests instead of once at the door.
+- [ROM2] The cloud of an Acid Stream stays on each cell as long as in the original, a little longer than before.
+- [ROM2] In a town's inn a double click on a person acts at once: it hires or dismisses a companion, and talks to anyone else.
+- [ROM2] On a session map, when one player brings a parcel to an inn, every other player's errand for the same parcel fails, as in the original.
+- [ROM2] In the English game an escort who dies after reaching the inn, before you collect the reward, now costs you the reward.
 
 ### For map makers and modders
 

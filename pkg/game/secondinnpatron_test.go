@@ -280,9 +280,8 @@ func TestTalkPatronCardReadsAsACreature(t *testing.T) {
 	}
 }
 
-// An inn patron's own name is the npcnames entry of a key of 1000 or more;
-// a smaller key has none and the sheet heads the card with Mercenary over
-// the type (R2-ENGINE-581, DIV-4087).
+// An inn patron's own name is the npcnames line of its key; an empty line
+// leaves the card Mercenary over the type (R2-ENGINE-581, R2-ENGINE-5168).
 func TestSecondInnPersonName(t *testing.T) {
 	lines := make([]string, 2200)
 	lines[6], lines[16] = "Mercenary", "Mercenary"
@@ -294,7 +293,7 @@ func TestSecondInnPersonName(t *testing.T) {
 	fsys.Overlay(npcNamesPath, func() ([]byte, error) { return []byte(strings.Join(lines, "\r\n")), nil })
 	in := &InstallResources{Archives: &Archives{Containers: fsys}}
 	for npc, want := range map[int]string{
-		207: "", 517: "", 7: "", 17: "", 2108: "Peasant", 2109: "Neighbour", 2110: "Guard", 3000: "", 5000: "",
+		207: "", 517: "", 7: "Mercenary", 17: "Mercenary", 2108: "Peasant", 2109: "Neighbour", 2110: "Guard", 3000: "", 5000: "",
 	} {
 		if got := secondInnPersonName(in, npc); got != want {
 			t.Errorf("key %d: %q, want %q", npc, got, want)

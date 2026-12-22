@@ -210,16 +210,23 @@
           "cite": ["R2-ENGINE-258", "R2-ASSET-065"]},
          {"name": "left-stats-seam", "format": "picture", "key": "graphics/interface/inn/luover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-258", "R2-ENGINE-246", "DIV-2964"]},
          {"name": "left-picture-seam", "format": "picture", "key": "graphics/interface/inn/ldover.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["R2-ENGINE-258", "R2-ENGINE-246", "DIV-2964"]},
-         {"name": "lower-seam", "format": "picture", "key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "transparent": "black", "required": true,
-          "cite": ["R2-ENGINE-368", "R2-ASSET-089", "R2-ENGINE-1359", "R2-ENGINE-1360", "DIV-2986"]},
          {"name": "upper", "format": "picture", "key": "graphics/interface/shop_druid/shopmenu.bmp", "size": [176, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-2964", "DIV-4440"]},
          {"name": "buttons-area", "format": "picture", "key": "graphics/interface/inn/buttonsarea.bmp", "size": [160, 238], "required": true, "cite": ["R2-ENGINE-246", "R2-ENGINE-258", "DIV-5310"]},
          {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "R2-ENGINE-258", "DIV-5310"]}
        ],
        "sounds": {"slots": [
          {"name": "helper", "source": "inn-interior", "key": "town/inn/helper.wav", "cite": ["R2-ENGINE-247", "R2-ENGINE-260"]},
-         {"name": "water", "source": "inn-interior", "key": "town/inn/water.wav", "loop": true, "cite": ["R2-ENGINE-258", "DIV-4372"]},
-         {"name": "enter", "source": "inn-interior", "key": "town/inn/enter.wav", "cite": ["R2-ENGINE-258", "DIV-4372"]},
+         {"name": "din1", "source": "inn-interior", "key": "town_druid/inn/din1.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dwater1", "source": "inn-interior", "key": "town_druid/inn/dwater1.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dwater2", "source": "inn-interior", "key": "town_druid/inn/dwater2.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dwater3", "source": "inn-interior", "key": "town_druid/inn/dwater3.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dwater4", "source": "inn-interior", "key": "town_druid/inn/dwater4.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "ddruid3", "source": "inn-interior", "key": "town_druid/inn/ddruid3.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "ddruid4", "source": "inn-interior", "key": "town_druid/inn/ddruid4.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "ddruid41", "source": "inn-interior", "key": "town_druid/inn/ddruid41.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dbird4", "source": "inn-interior", "key": "town_druid/inn/dbird4.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dbird41", "source": "inn-interior", "key": "town_druid/inn/dbird41.wav", "cite": ["R2-ENGINE-5194"]},
+         {"name": "dbird42", "source": "inn-interior", "key": "town_druid/inn/dbird42.wav", "cite": ["R2-ENGINE-5194"]},
          {"name": "out", "source": "inn-interior", "key": "out.wav", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]},
          {"name": "add", "source": "inn-interior", "key": "add.wav", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"name": "noadd", "source": "inn-interior", "key": "noadd.wav", "cite": ["R2-ENGINE-496", "DIV-4372"]},
@@ -232,30 +239,35 @@
          {"on": "hire-short", "slot": "nofit", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"on": "dismiss", "slot": "noadd", "cite": ["R2-ENGINE-496", "DIV-4372"]},
          {"on": "talk", "slot": "talk", "cite": ["R2-ENGINE-246", "R2-ENGINE-687"]}
-       ], "cite": ["R2-ENGINE-247", "DIV-2985", "DIV-4372"]},
+       ], "loop": "town_druid/inn/dforest2.wav", "cite": ["R2-ENGINE-247", "R2-ENGINE-5194", "DIV-4372"]},
        "clocks": [
          {"name": "cycle", "period-ms": 100, "compare": "greater", "rebase": "every", "cite": ["R2-ENGINE-258", "DIV-2985"]},
-         {"name": "taverner", "period-ms": 100, "compare": "greater", "rebase": "every", "cite": ["R2-ENGINE-258", "DIV-2985"]}
+         {"name": "taverner", "period-ms": 100, "compare": "greater", "rebase": "every", "cite": ["R2-ENGINE-258", "DIV-2985"]},
+         {"name": "druid-bird", "compare": "greater", "process": true, "unstamped": "admit", "wait": {"draw": "tender", "raw": 32768, "form": "scaled", "n": 2000, "base": 2000, "cite": ["R2-ENGINE-5194"]}, "cite": ["R2-ENGINE-5194", "DIV-2985"]}
        ],
        "lifecycle": "shown",
        "advance-when": "active",
        "actors": [
-         {"name": "water", "program": "loop", "art": "water", "frames": 10, "loop": 9, "cite": ["R2-ENGINE-258"]},
+         {"name": "water", "program": "loop", "art": "water", "frames": 10, "loop": 9,
+          "frame-cues": [{"frame": 0, "pick": {"draw": "tender", "raw": 32768, "form": "scaled", "n": 4, "cite": ["R2-ENGINE-5194"]}, "slots": ["dwater1", "dwater2", "dwater3", "dwater4"], "cite": ["R2-ENGINE-5194"]}], "cite": ["R2-ENGINE-258"]},
          {"name": "taverner", "program": "alternating", "clock": "taverner", "modulus": 4,
           "delay": {"draw": "tender", "raw": 32768, "divide": 16, "base": 3200, "cite": ["R2-ENGINE-258"]},
           "states": [
-            {"name": "a1", "art": "a1", "complete": 40, "residues": [0], "motion": "forward", "cite": ["R2-ENGINE-258"]},
-            {"name": "a2", "art": "a2", "complete": 30, "residues": [1], "motion": "forward", "cite": ["R2-ENGINE-258"]},
+            {"name": "a1", "art": "a1", "complete": 40, "residues": [0], "motion": "forward", "start-sounds": ["ddruid4"], "frame-sounds": [{"frame": 30, "slot": "ddruid41", "cite": ["R2-ENGINE-5194"]}], "cite": ["R2-ENGINE-258"]},
+            {"name": "a2", "art": "a2", "complete": 30, "residues": [1], "motion": "forward", "start-sounds": ["ddruid3"], "cite": ["R2-ENGINE-258"]},
             {"name": "still", "art": "a3", "complete": 1, "residues": [2, 3], "motion": "hold", "steps": 2, "at": [264, 152],
-             "cite": ["R2-ENGINE-258", "DIV-2985"]}
+             "delay": {"draw": "tender", "raw": 32768, "divide": 16, "base": 1000, "cite": ["R2-ENGINE-5194"]},
+             "cite": ["R2-ENGINE-258", "R2-ENGINE-5194"]}
           ],
           "cite": ["R2-ENGINE-258", "DIV-2985"]}
        ],
-       "enter": ["sound enter"],
+       "enter": ["sound din1"],
        "steps": [
          {"when": "active", "run": ["arm taverner", "publish water", "publish taverner"], "cite": ["R2-ENGINE-258", "DIV-2985"]},
-         {"when": "active", "run": ["sound water"], "cite": ["R2-ENGINE-258", "DIV-4372"]},
-         {"when": "active", "clock": "cycle", "run": ["advance water"], "cite": ["R2-ENGINE-258"]},
+         {"when": "active", "clock": "druid-bird", "pick": {"draw": "tender", "raw": 32768, "form": "scaled", "n": 3, "cite": ["R2-ENGINE-5194"]},
+          "run": ["sound dbird4", "sound dbird41", "sound dbird42"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "run": ["cue taverner"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "clock": "cycle", "run": ["cue water", "advance water"], "cite": ["R2-ENGINE-258", "R2-ENGINE-5194"]},
          {"when": "active", "run": ["advance taverner"], "cite": ["R2-ENGINE-258"]}
        ],
        "layers": [
@@ -266,7 +278,6 @@
          {"group": "back", "actor": "taverner", "mode": "copy", "at": [200, 128], "clip": [160, 0, 480, 480], "cite": ["R2-ENGINE-258", "DIV-2985"]},
          {"group": "front", "art": "left-stats-seam", "mode": "over", "at": [160, 0], "cite": ["R2-ENGINE-258", "R2-ENGINE-246"]},
          {"group": "front", "art": "left-picture-seam", "mode": "over", "at": [160, 238], "cite": ["R2-ENGINE-258", "R2-ENGINE-246"]},
-         {"group": "front", "art": "lower-seam", "mode": "over", "at": [464, 238], "cite": ["R2-ENGINE-368", "DIV-2986"]},
          {"group": "front", "art": "upper", "mode": "over", "at": [464, 0], "when": {"if": "town-inn", "cite": ["R2-ENGINE-258", "DIV-4440"]}, "cite": ["R2-ENGINE-246", "DIV-2964", "DIV-4440"]},
          {"group": "front", "art": "upper-seam", "mode": "over", "at": [464, 0], "when": {"if": "map-quests", "cite": ["R2-ENGINE-258", "DIV-5310"]}, "cite": ["R2-ENGINE-246", "R2-ENGINE-258", "DIV-5310"]},
          {"group": "front", "art": "buttons-area", "mode": "copy", "at": [480, 0], "when": {"if": "map-quests", "cite": ["R2-ENGINE-258", "DIV-5310"]}, "cite": ["R2-ENGINE-246", "R2-ENGINE-258", "DIV-5310"]}
@@ -335,9 +346,17 @@
            {"name": "shelf-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "pack-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "depart", "source": "shop-interior", "key": "town/shop/depart.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "enter", "source": "shop-interior", "key": "town/shop/enter.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "inshop", "source": "shop-interior", "key": "town/shop/inshop.wav", "loop": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "start", "source": "shop-interior", "key": "town/shop/start.wav", "channel": "speech", "cite": ["R2-ENGINE-249", "DIV-4372"]},
+           {"name": "din2", "source": "shop-interior", "key": "town_druid/shop/din2.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dforest2", "source": "shop-interior", "key": "town_druid/inn/dforest2.wav", "loop": true, "cite": ["R2-ENGINE-5194"]},
+           {"name": "dbird4", "source": "shop-interior", "key": "town_druid/inn/dbird4.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dbird41", "source": "shop-interior", "key": "town_druid/inn/dbird41.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dbird42", "source": "shop-interior", "key": "town_druid/inn/dbird42.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dtools1", "source": "shop-interior", "key": "town_druid/shop/dtools1.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dtools2", "source": "shop-interior", "key": "town_druid/shop/dtools2.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dtools3", "source": "shop-interior", "key": "town_druid/shop/dtools3.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "dtools4", "source": "shop-interior", "key": "town_druid/shop/dtools4.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ddruid5", "source": "shop-interior", "key": "town_druid/shop/ddruid5.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ddruid6", "source": "shop-interior", "key": "town_druid/shop/ddruid6.wav", "cite": ["R2-ENGINE-5194"]},
            {"name": "nofit", "source": "shop-interior", "key": "town/shop/nofit.wav", "cite": ["R2-ENGINE-269", "DIV-4372"]},
            {"name": "buy", "source": "shop-interior", "key": "town/buy.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "sell", "source": "shop-interior", "key": "town/sell.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
@@ -359,14 +378,18 @@
            {"on": "button-press-3", "slot": "out", "cite": ["R2-ENGINE-249", "DIV-4372"]}
          ],
          "cite": ["R2-ENGINE-259", "DIV-4372"]},
-       "enter": ["sound depart", "sound enter", "sound inshop", "sound start"],
+       "enter": ["sound depart", "sound din2", "sound dforest2"],
        "clocks": [
+         {"name": "voice", "compare": "greater", "wait": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 2000, "base": 2000, "cite": ["R2-ENGINE-5194"]}, "cite": ["R2-ENGINE-5194"]},
+         {"name": "tools", "compare": "greater", "wait": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 2000, "base": 2000, "cite": ["R2-ENGINE-5194"]}, "cite": ["R2-ENGINE-5194"]},
          {"name": "step", "period-ms": 100, "compare": "at-least", "entry-ms": -100, "cite": ["R2-ENGINE-259", "DIV-3061"]},
          {"name": "druid-keeper", "compare": "at-least", "process": true, "cite": ["R2-ENGINE-259", "DIV-3063"]}
        ],
        "steps": [
-         {"when": "active", "run": ["sound inshop"], "cite": ["R2-ENGINE-249", "DIV-4372"]},
-         {"clock": "step", "when": "active", "run": ["arm keeper", "advance keeper"], "cite": ["R2-ENGINE-259"]}
+         {"when": "active", "run": ["sound dforest2"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "clock": "voice", "pick": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 3, "cite": ["R2-ENGINE-5194"]}, "run": ["sound dbird4", "sound dbird41", "sound dbird42"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "clock": "tools", "pick": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 4, "cite": ["R2-ENGINE-5194"]}, "run": ["sound dtools1", "sound dtools2", "sound dtools3", "sound dtools4"], "cite": ["R2-ENGINE-5194"]},
+         {"clock": "step", "when": "active", "run": ["cue keeper", "arm keeper", "advance keeper"], "cite": ["R2-ENGINE-259", "R2-ENGINE-5194"]}
        ],
        "lifecycle": "shown",
        "advance-when": "active",
@@ -375,8 +398,8 @@
           "delay": {"draw": "idle", "raw": 32768, "form": "modulo", "n": 5, "times": 1000, "base": 5000, "cite": ["R2-ENGINE-259", "DIV-3063"]},
           "idle-pick": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 2, "cite": ["R2-ENGINE-259", "DIV-3063"]},
           "states": [
-            {"name": "a1", "art": "a1", "complete": 29, "steps": 30, "cite": ["R2-ENGINE-259", "DIV-3063"]},
-            {"name": "a2", "art": "a2", "complete": 29, "steps": 30, "cite": ["R2-ENGINE-259", "DIV-3063"]}
+            {"name": "a1", "art": "a1", "complete": 29, "steps": 30, "frame-sounds": [{"frame": 1, "slot": "ddruid5", "cite": ["R2-ENGINE-5194"]}], "cite": ["R2-ENGINE-259", "DIV-3063"]},
+            {"name": "a2", "art": "a2", "complete": 29, "steps": 30, "frame-sounds": [{"frame": 1, "slot": "ddruid6", "cite": ["R2-ENGINE-5194"]}], "cite": ["R2-ENGINE-259", "DIV-3063"]}
           ],
           "on": [
             {"event": "bought", "do": "a2", "cite": ["R2-ENGINE-269", "DIV-3063"]},

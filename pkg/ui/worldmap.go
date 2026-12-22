@@ -47,7 +47,8 @@ type WorldMapPlace struct {
 
 // WorldMapTextBlock is a text block a map draws over its records: one name
 // line centred on NameAt, and Body wrapped to Width in lines centred on
-// LinesAt.X from LinesAt.Y, LineStep apart, at most MaxLines of them.
+// LinesAt.X from LinesAt.Y, LineStep apart, past the bottom when they run on.
+// The name draws in NameInk, the lines in LineRamp.
 type WorldMapTextBlock struct {
 	Name     string
 	Body     string
@@ -55,9 +56,10 @@ type WorldMapTextBlock struct {
 	LinesAt  image.Point
 	LineStep int
 	Width    int
-	MaxLines int
 	NameFont *rendertext.Font
 	LineFont *rendertext.Font
+	NameInk  color.RGBA
+	LineRamp rendertext.Ramp
 }
 
 // WorldMapTextLines are the lines a text block draws its body in.
@@ -65,17 +67,7 @@ func WorldMapTextLines(t *WorldMapTextBlock) []string {
 	if t == nil || t.LineFont == nil {
 		return nil
 	}
-	var lines []string
-	for _, line := range strings.Split(strings.ReplaceAll(t.Body, "\r", ""), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		lines = append(lines, tooltipFlowLines(line, t.LineFont, t.Width)...)
-	}
-	if t.MaxLines > 0 && len(lines) > t.MaxLines {
-		lines = lines[:t.MaxLines]
-	}
-	return lines
+	return mapTextRule.plain(lineBox{Measure: advanceOf(t.LineFont), Width: t.Width}, t.Body)
 }
 
 // WorldMapMarker is one cached mission marker picture. It is drawn whether or
@@ -606,11 +598,11 @@ func drawWorldMapText(dst *image.RGBA, t *WorldMapTextBlock) {
 	}
 	if t.NameFont != nil && t.Name != "" {
 		w, _ := t.NameFont.Measure(t.Name)
-		t.NameFont.Draw(dst, t.Name, t.NameAt.X-w/2, t.NameAt.Y, worldMapInk)
+		t.NameFont.Draw(dst, t.Name, t.NameAt.X-w/2, t.NameAt.Y, t.NameInk)
 	}
 	for i, line := range WorldMapTextLines(t) {
 		w, _ := t.LineFont.Measure(line)
-		t.LineFont.Draw(dst, line, t.LinesAt.X-w/2, t.LinesAt.Y+i*t.LineStep, worldMapInk)
+		t.LineFont.DrawRamp(dst, line, t.LinesAt.X-w/2, t.LinesAt.Y+i*t.LineStep, t.LineRamp)
 	}
 }
 

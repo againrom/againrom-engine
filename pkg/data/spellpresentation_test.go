@@ -125,6 +125,7 @@ func secondSetMismatches(s *SpellPresentation) []string {
 	check(s.DrawsPath(28) && !s.DrawsPath(34) && !s.DrawsPath(36), "paths")
 	check(s.Effect(56).Hidden && !s.Effect(20).Hidden, "hidden")
 	check(s.CellLife(23) == 16, "Blizzard cell life")
+	check(s.CellLife(13) == 22 && s.CellLife(27) == 18, "Fire Ball and Acid Stream cell life (R2-ENGINE-5195)")
 	// The falling piece: frame 8 raised 28-4f while f < 8, then frame f-8.
 	for frame := 0; frame < 16; frame++ {
 		wantDrawn, wantRaise := frame-8, 0

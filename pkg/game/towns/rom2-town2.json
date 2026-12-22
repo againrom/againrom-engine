@@ -409,9 +409,15 @@
            {"name": "shelf-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "pack-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "depart", "source": "shop-interior", "key": "town/shop/depart.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "enter", "source": "shop-interior", "key": "town/shop/enter.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "inshop", "source": "shop-interior", "key": "town/shop/inshop.wav", "loop": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "start", "source": "shop-interior", "key": "town/shop/start.wav", "channel": "speech", "cite": ["R2-ENGINE-249", "DIV-4372"]},
+           {"name": "kin2", "source": "shop-interior", "key": "town_kaarg/shop/kin2.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "kvox5", "source": "shop-interior", "key": "town_kaarg/inn/kvox5.wav", "loop": true, "cite": ["R2-ENGINE-5194"]},
+           {"name": "kvox6", "source": "shop-interior", "key": "town_kaarg/inn/kvox6.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "kvox7", "source": "shop-interior", "key": "town_kaarg/inn/kvox7.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "kvox8", "source": "shop-interior", "key": "town_kaarg/inn/kvox8.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ktools1", "source": "shop-interior", "key": "town_kaarg/shop/ktools1.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ktools2", "source": "shop-interior", "key": "town_kaarg/shop/ktools2.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ktools3", "source": "shop-interior", "key": "town_kaarg/shop/ktools3.wav", "cite": ["R2-ENGINE-5194"]},
+           {"name": "ktools4", "source": "shop-interior", "key": "town_kaarg/shop/ktools4.wav", "cite": ["R2-ENGINE-5194"]},
            {"name": "nofit", "source": "shop-interior", "key": "town/shop/nofit.wav", "cite": ["R2-ENGINE-269", "DIV-4372"]},
            {"name": "buy", "source": "shop-interior", "key": "town/buy.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "sell", "source": "shop-interior", "key": "town/sell.wav", "cite": ["R2-ENGINE-249", "DIV-4372"]},
@@ -433,13 +439,17 @@
            {"on": "button-press-3", "slot": "out", "cite": ["R2-ENGINE-249", "DIV-4372"]}
          ],
          "cite": ["R2-ENGINE-279", "DIV-4372"]},
-       "enter": ["sound depart", "sound enter", "sound inshop", "sound start"],
+       "enter": ["sound depart", "sound kin2", "sound kvox5"],
        "clocks": [
+         {"name": "voice", "compare": "greater", "wait": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 2000, "base": 2000, "cite": ["R2-ENGINE-5194"]}, "cite": ["R2-ENGINE-5194"]},
+         {"name": "tools", "compare": "greater", "wait": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 2000, "base": 2000, "cite": ["R2-ENGINE-5194"]}, "cite": ["R2-ENGINE-5194"]},
          {"name": "step", "period-ms": 100, "compare": "at-least", "entry-ms": -100, "cite": ["R2-ENGINE-278", "DIV-3061"]},
          {"name": "kaarg-keeper", "compare": "at-least", "process": true, "cite": ["R2-ENGINE-279"]}
        ],
        "steps": [
-         {"when": "active", "run": ["sound inshop"], "cite": ["R2-ENGINE-249", "DIV-4372"]},
+         {"when": "active", "run": ["sound kvox5"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "clock": "voice", "pick": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 3, "cite": ["R2-ENGINE-5194"]}, "run": ["sound kvox6", "sound kvox7", "sound kvox8"], "cite": ["R2-ENGINE-5194"]},
+         {"when": "active", "clock": "tools", "pick": {"draw": "idle", "raw": 32768, "form": "scaled", "n": 4, "cite": ["R2-ENGINE-5194"]}, "run": ["sound ktools1", "sound ktools2", "sound ktools3", "sound ktools4"], "cite": ["R2-ENGINE-5194"]},
          {"clock": "step", "when": "active", "run": ["cue keeper", "arm keeper", "advance keeper", "advance fire"], "cite": ["R2-ENGINE-278", "R2-ENGINE-279"]}
        ],
        "lifecycle": "shown",

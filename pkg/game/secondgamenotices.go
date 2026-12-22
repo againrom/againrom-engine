@@ -210,8 +210,7 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 	if m.open {
 		return
 	}
-	// DIV-2379: retained messages keep emission order; native replay order
-	// while busy remains Unknown.
+	// Retained messages keep emission order (R2-ENGINE-5138).
 	for len(m.pendingMessages) > 0 {
 		event := m.pendingMessages[0]
 		m.pendingMessages[0] = 0

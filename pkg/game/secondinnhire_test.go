@@ -131,6 +131,15 @@ func TestSecondInnHireRouting(t *testing.T) {
 	if _, ok := screen.dialogueBody(); ok || c.bank[512] != 0 {
 		t.Fatal("Fire through the row", c.bank[512])
 	}
+	// A double click on the seat runs its button (R2-ENGINE-5071).
+	screen.ActivateTownSquare(1)
+	if body, ok := screen.dialogueBody(); !ok || body == "" || c.bank[512] != 1 {
+		t.Fatal("Hire through a double click", body, c.bank[512])
+	}
+	screen.AdvanceTownDialogue()
+	if screen.ActivateTownSquare(1); c.bank[512] != 0 {
+		t.Fatal("Fire through a double click", c.bank[512])
+	}
 	screen.selectSeat(screen.scene(d, "inn"), d.Room("inn").Seats, 1)
 	if _, ok := view.ControlAt(image.Pt(554, 67)); ok {
 		t.Fatal("hire button acts on a talk seat")

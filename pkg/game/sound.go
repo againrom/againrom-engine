@@ -33,15 +33,7 @@ import (
 const SfxArchive = "sfx.res"
 
 // sfxPrefix is the address prefix of everything this file reads out of
-// SfxArchive: that container's identity segment — SfxArchive's own stem,
-// by the derivation graphicsPrefix already states its reason in
-// (archives.go) — and the separator.
-//
-// It is spelt ONCE, here, beside the archive name it belongs to, and both
-// addresses this file builds are composed from it: SfxRegistry below, and
-// every leaf SoundBank.decode resolves. A second spelling elsewhere is how a
-// renamed container would leave one of the two naming an identity nothing in
-// the set answers (applied to the archive this story adds).
+// SfxArchive: that container's identity segment and the separator.
 const sfxPrefix = "sfx/"
 
 // SfxRegistry is the slot table's own address — sfx.res's identity segment
@@ -51,20 +43,8 @@ const SfxRegistry = sfxPrefix + "sfx.reg"
 
 // OpenSounds opens the sound archive alone and resolves its slot table:
 // which archive-relative, extension-bearing address answers which slot
-// (REG-SFX-057, High, plan T3).
-//
-// IT RETURNS NIL ON EVERY FAILURE AND REPORTS NONE. A root with no sfx.res,
-// an sfx.res whose registry will not read, and one whose registry will not
-// parse are three different causes with one answer: a nil *SoundBank IS the
-// silent state this whole subsystem degrades to, and there is deliberately
-// no error return here for some future caller to forward correctly for one
-// failure and forget for another — the caller cannot tell them apart, on
-// purpose, because the game must not either.
-//
-// NOTHING IS READ OR DECODED BEYOND THE REGISTRY ITSELF: this call resolves
-// addresses and reads no leaf, so opening a sound bank costs one archive
-// open and one small registry parse regardless of how many of the corpus's
-// slots a session ever plays.
+// (REG-SFX-057). Every failure answers nil, the silent bank; no leaf is
+// read or decoded here.
 func OpenSounds(root string) *SoundBank {
 	containers, err := openSoundArchive(root)
 	if err != nil {
@@ -100,23 +80,9 @@ func openSoundArchive(root string) (*vfs.FS, error) {
 	return OpenContainers(path)
 }
 
-// SoundBank is this tree's one implementation of ui.SoundBank (spec Terms;
-// plan T2's own interface, this file's implementation): OpenSounds' resolved
-// slot table, plus a per-slot decode cache.
-//
-// EVERY METHOD IS SAFE ON A NIL RECEIVER, and that is load-bearing rather
-// than defensive habit. OpenSounds returns nil on every failure, and
-// (*ui.Viewer).SetAudio takes its bank as the ui.SoundBank INTERFACE — so
-// a FrontEnd handing over a nil *SoundBank is boxing a NIL POINTER INSIDE A
-// NON-NIL INTERFACE VALUE, the classic Go trap: an interface equals nil only
-// when BOTH its type and its value are nil, and the moment a *SoundBank(nil)
-// crosses into a SoundBank-typed variable the type half is no longer nil,
-// whatever the pointer inside is. pkg/ui's own playSlotAt guards
-// `v.soundBank == nil` before ever calling Sample (sound.go, T2), and that
-// guard cannot see through the boxing from this side — so the one thing
-// standing between a failed archive open and a nil-pointer panic on the very
-// first grunt is Sample testing its OWN receiver, first, below, rather than
-// trusting a caller across the interface to have tested it already.
+// SoundBank is ui.SoundBank over OpenSounds' slot table, with a per-slot
+// decode cache. Every method is safe on a nil receiver: a nil *SoundBank
+// inside the interface is not a nil interface, so callers cannot test for it.
 type SoundBank struct {
 	src     *vfs.FS
 	entries map[int]string // slot -> archive-relative address, .wav appended

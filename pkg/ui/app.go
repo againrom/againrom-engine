@@ -2671,6 +2671,16 @@ func (a *App) clickTownSurface(c TownSurfaceControl, double bool) bool {
 	return a.flow.clickTownSurface(c, double)
 }
 
+// clickRoomPane is a press on a room pane's corner or its key. The eye and the
+// two hero arrows sound first; the upper left corner is silent (R2-ENGINE-5169).
+func (a *App) clickRoomPane(s TownSquarePaneScreen, c CharacterPaneCorner) {
+	switch c {
+	case CharacterPaneMode, CharacterPanePrev, CharacterPaneNext:
+		a.playUISound(UISoundCampaignPanel)
+	}
+	s.TownSquarePane(c)
+}
+
 func (a *App) clickShop(c ShopControl) bool {
 	if c.Kind == ShopControlBook {
 		// Child 3's cue follows the mutation, unlike panel/control clicks.
@@ -2813,7 +2823,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				if in.PaneMode {
 					c = CharacterPaneMode
 				}
-				s.TownSquarePane(c)
+				a.clickRoomPane(s, c)
 				a.syncViewerLayout()
 			}
 			return
@@ -3086,7 +3096,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				control, hit := v.ControlAt(p)
 				if hit && control.Pane {
 					if s, ok := a.flow.town.(TownSquarePaneScreen); ok {
-						s.TownSquarePane(control.Corner)
+						a.clickRoomPane(s, control.Corner)
 						a.syncViewerLayout()
 					}
 					return

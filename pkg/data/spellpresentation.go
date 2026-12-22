@@ -288,7 +288,7 @@ var secondSpellPresentation = SpellPresentation{
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},
-		{ID: 13, LightKind: LightBurst},
+		{ID: 13, BurstLife: burstLifeFire, LightKind: LightBurst},
 		{ID: 15, Overlay: true},
 		{ID: 16, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 18, LifeDivisor: 200, LightKind: LightPoint, Light: LightStep{0, 16}},
@@ -298,6 +298,7 @@ var secondSpellPresentation = SpellPresentation{
 		// (R2-ENGINE-446), so the cue waits 9.
 		{ID: 23, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4},
 		{ID: 24, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
+		{ID: 27, BurstLife: burstLifeAcid},
 		{ID: 28, LifeTicks: 13, LightKind: LightPath},
 		{ID: 30, LifeTicks: 13, Chain: true, LightKind: LightPath},
 		{ID: 34, LifePhases: true, UnitLife: sim.UnitLifeImmediate},

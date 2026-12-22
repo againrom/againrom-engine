@@ -329,6 +329,35 @@ func (f *Font) DrawOver(dst *image.RGBA, s string, x, y int, c color.RGBA) {
 	f.paint(dst, s, x, y, c, paintOver)
 }
 
+// Ramp is a colour for each glyph level.
+type Ramp [MaxLevel + 1]color.RGBA
+
+// RampOf runs from a at level 0 to b at MaxLevel in equal steps.
+func RampOf(a, b color.RGBA) Ramp {
+	var r Ramp
+	at := func(u, v uint8, i int) uint8 { return uint8(int(u) + (int(v)-int(u))*i/MaxLevel) }
+	for i := range r {
+		r[i] = color.RGBA{R: at(a.R, b.R, i), G: at(a.G, b.G, i), B: at(a.B, b.B, i), A: 255}
+	}
+	return r
+}
+
+// DrawRamp paints s as Draw places it, each painted pixel in its level's
+// entry of ramp.
+func (f *Font) DrawRamp(dst *image.RGBA, s string, x, y int, ramp Ramp) {
+	first := len(captured)
+	f.paintWith(dst, s, x, y, ramp[MaxLevel], paintShade, &ramp)
+	for i := first; i < len(captured); i++ {
+		c := &captured[i]
+		c.RasterColors = make([]color.RGBA, len(c.Glyph.Pixels))
+		for n, p := range c.Glyph.Pixels {
+			if p.Painted {
+				c.RasterColors[n] = ramp[min(p.Level, MaxLevel)]
+			}
+		}
+	}
+}
+
 // paintMode is how the one glyph painter writes a painted pixel.
 type paintMode uint8
 
@@ -339,6 +368,10 @@ const (
 )
 
 func (f *Font) paint(dst *image.RGBA, s string, x, y int, c color.RGBA, mode paintMode) {
+	f.paintWith(dst, s, x, y, c, mode, nil)
+}
+
+func (f *Font) paintWith(dst *image.RGBA, s string, x, y int, c color.RGBA, mode paintMode, ramp *Ramp) {
 	if dst == nil {
 		return
 	}
@@ -368,6 +401,8 @@ func (f *Font) paint(dst *image.RGBA, s string, x, y int, c color.RGBA, mode pai
 					continue
 				}
 				switch {
+				case ramp != nil:
+					dst.SetRGBA(gx+col, y+row, ramp[min(p.Level, MaxLevel)])
 				case mode == paintFlat:
 					dst.SetRGBA(gx+col, y+row, c)
 				case mode == paintOver && g.CoverageLevels:

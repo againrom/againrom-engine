@@ -105,16 +105,13 @@ func (t *townScreen) carriedPatron(npc int) (mapload.PartyMember, bool) {
 }
 
 // secondInnPersonName names a controlled actor from its resolved member, or
-// an ordinary key of 1000 or more from npcnames (DIV-4087, DIV-4199).
+// an ordinary key from its npcnames line (R2-ENGINE-5168, DIV-4199).
 func secondInnPersonName(in *InstallResources, npc int, resolved ...string) string {
 	if _, controlled := tableEdition(in.Table).PartyIdentity(npc); controlled {
 		if len(resolved) > 0 && resolved[0] != "" {
 			return resolved[0]
 		}
 		return in.localizedNPCName(npc-1, "")
-	}
-	if npc < 1000 {
-		return ""
 	}
 	return in.localizedNPCName(npc-1, "")
 }

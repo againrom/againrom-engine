@@ -369,11 +369,9 @@ func (w *World) innNamed(group bool, owner, subject uint32) bool {
 }
 
 // innMessageTime is block 9's time limit in ticks: the distance between the
-// two Inns times 256 times (r + 1.5) over the hero's speed, truncated
-// (R2-ENGINE-3851). r is a draw of 0..0x7fff over 0x8000 and the speed
-// stands for the hero's word +0x8c; DIV-5310 keeps both open. The distance
-// is held in 16 fraction bits, so the product is exact integer arithmetic. A
-// hero of no speed has no message offer.
+// two Inns times 256 times (r + 1.5) over the hero's speed, truncated, r a
+// draw of 0..0x7fff over 0x7fff (R2-ENGINE-5074). The distance is held in 16
+// fraction bits. A hero of no speed has no message offer.
 func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
 	if hero.Speed <= 0 {
 		return 0, false
@@ -381,8 +379,8 @@ func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
 	dx := int64(byte(from.Col)) - int64(byte(to.Col))
 	dy := int64(byte(from.Row)) - int64(byte(to.Row))
 	distance := isqrt64((dx*dx + dy*dy) << 32)
-	r := int64(w.rng.raw()) + 0xc000
-	return uint32(int32(distance * r / (int64(hero.Speed) << 23))), true
+	r := 2*int64(w.rng.raw()) + 3*0x7fff
+	return uint32(int32(distance * r / (int64(hero.Speed) * (0x7fff << 9)))), true
 }
 
 func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 250 * 250 }

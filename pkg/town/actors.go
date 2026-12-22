@@ -746,15 +746,13 @@ func (g *Families) phase(s *Scene, phase, name string, now time.Time) {
 			for _, c := range spec.FrameCues {
 				if (c.Sheet < 0 || c.Sheet == m.Sheet) && c.Frame == m.Current {
 					matched = true
-					slot := c.Slot
 					if c.Pick != nil {
 						if !m.Active || m.cueFrame == m.Current {
 							break
 						}
 						m.cueFrame = m.Current
-						slot = c.Slots[s.amount(*c.Pick)]
 					}
-					s.sound(slot, c.Key)
+					s.sound(s.cueSlot(c), c.Key)
 					break
 				}
 			}
@@ -763,6 +761,13 @@ func (g *Families) phase(s *Scene, phase, name string, now time.Time) {
 			}
 		}
 	}
+}
+
+func (s *Scene) cueSlot(c FrameCue) string {
+	if c.Pick != nil {
+		return c.Slots[s.amount(*c.Pick)]
+	}
+	return c.Slot
 }
 
 // step advances episode member i one frame; past its sheet's last frame the

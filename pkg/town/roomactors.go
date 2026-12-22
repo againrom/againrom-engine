@@ -7,7 +7,8 @@ import (
 )
 
 // Loop cycles the first Loop frames of a complete art entry, one frame each
-// time its step runs. Shown is the frame published for paint.
+// time its step runs. Shown is the frame published for paint. A "cue" step
+// requests the slot the frame's cue names or picks.
 type Loop struct {
 	still
 	spec         *ActorSpec
@@ -24,6 +25,12 @@ func (l *Loop) phase(s *Scene, phase, name string, now time.Time) {
 	case "advance":
 		if s.Complete(l.spec.Art, l.spec.Frames) {
 			l.Index = (l.Index + 1) % l.spec.Loop
+		}
+	case "cue":
+		for _, c := range l.spec.FrameCues {
+			if c.Frame == l.Index {
+				s.sound(s.cueSlot(c), c.Key)
+			}
 		}
 	}
 }
@@ -237,6 +244,9 @@ func (a *Alternating) end(s *Scene, now time.Time, st StateSpec, clearDirection 
 		s.sound(slot, "")
 	}
 	a.finish(s, now, clearDirection)
+	if st.Delay != nil {
+		a.Delay = s.pickWait(*st.Delay)
+	}
 }
 
 // stepFrame moves index one frame in dir when the frame there exists and

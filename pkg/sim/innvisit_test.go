@@ -195,6 +195,20 @@ func TestInnQuestParcelConsumesOneFromEachHumanAndLastDecides(t *testing.T) {
 	if !slices.Equal(a, again) {
 		t.Fatal("failed entry consumed a second time")
 	}
+	late := w.inn.InnQuests[0]
+	late.State, late.Owner = innFinished, 2
+	w.arriveInnQuest(&late, innArrival{target: late.Target, subject: late.Subject, carrier: 1, parcel: true}, 0)
+	if late.State != innFailed {
+		t.Fatal("another player's parcel kept a finished delivery")
+	}
+	w.innMap.Sites = []InnSite{{Key: 0x21}, {Key: 0x110}, {Key: 5}, {Key: 9}}
+	var order []uint32
+	for _, s := range w.innVisitOrder() {
+		order = append(order, s.Key)
+	}
+	if !slices.Equal(order, []uint32{9, 5, 0x110, 0x21}) {
+		t.Fatalf("inns visited in order %x", order)
+	}
 }
 
 func TestInnQuestMessageComparesWrappedDeadlineOnlyOnArrival(t *testing.T) {
@@ -247,6 +261,15 @@ func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
 	w.checkInnArrivalsAt(w.innTime())
 	if w.inn.InnQuests[0].State != innFinished {
 		t.Fatal("escort at diagonal radius four did not arrive")
+	}
+	w.innEscortDeath(w.entities[1])
+	if w.inn.InnQuests[0].State != innFinished {
+		t.Fatal("a delivered escort's death failed the quest without the build rule")
+	}
+	w.build.InnEscortLateDeath = true
+	w.innEscortDeath(w.entities[1])
+	if w.inn.InnQuests[0].State != innFailed {
+		t.Fatal("a delivered escort's death kept the unpaid quest")
 	}
 }
 

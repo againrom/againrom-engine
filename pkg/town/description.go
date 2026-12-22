@@ -334,6 +334,7 @@ type ActorSpec struct {
 	// Keep a priority actor's index, or an alternating actor's progress
 	// without its frame indices, outlives every entry.
 	Loop      int           `json:"loop"`
+	FrameCues []FrameCue    `json:"frame-cues"`
 	Clock     string        `json:"clock"`
 	Modulus   int           `json:"modulus"`
 	Delay     *PickSpec     `json:"delay"`

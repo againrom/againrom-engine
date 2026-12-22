@@ -608,9 +608,16 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)
 }
 
-// ActivateTownSquare is a double click on a quest card: the Get button's action.
+// ActivateTownSquare is a double click on a seat: the Get button's action on a
+// quest card; in a second-game town inn Hire or Fire on a hire seat and Talk on
+// another (R2-ENGINE-5071).
 func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
 	if !t.questPage() {
+		p := t.innProfile()
+		seats, _ := t.innPageSeats()
+		if k := t.composed.seat; !p.squadHire && k >= 0 && k < len(seats) {
+			return t.innAction(p, &seats[k], innActivate)
+		}
 		return ui.TownAction{}
 	}
 	d := t.townDescription()

@@ -312,4 +312,8 @@ func TestSecondMapTextNamesItsFonts(t *testing.T) {
 	if v.Text == nil || v.Text.NameFont != document || v.Text.LineFont != tip {
 		t.Fatalf("text block = %+v, want the name in the named font and the lines in the tip font", v.Text)
 	}
+	if r := v.Text.LineRamp; v.Text.NameInk != (color.RGBA{R: 65, G: 47, B: 20, A: 255}) ||
+		r[0] != (color.RGBA{R: 192, G: 180, B: 120, A: 255}) || r[15] != (color.RGBA{R: 32, G: 32, B: 32, A: 255}) {
+		t.Fatalf("name ink %v, line ramp %v to %v (R2-ENGINE-5166)", v.Text.NameInk, r[0], r[15])
+	}
 }

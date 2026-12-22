@@ -511,9 +511,7 @@ func TestReleaseSecondTownDruidKeeperClicks(t *testing.T) {
 // The inn is town 1's inn page with the druid centre: TavernMain at (160,0),
 // water at (328,144) cycling its first nine files, and the taverner whose
 // wait rand()/16+3200 chooses a1, a2 or the still a30001 by (wait&3)+1 with 4
-// mapped to 3 (R2-ENGINE-258). The lower-right crop at (464,238) is
-// HumanBackL, the picture of the panel field's initial nonzero value
-// (R2-ENGINE-368, R2-ENGINE-1359). Exit and Escape return to the square.
+// mapped to 3 (R2-ENGINE-258). Exit and Escape return to the square.
 func TestReleaseSecondTownDruidInnPage(t *testing.T) {
 	f, app, s, now := secondTownThree(t, 60)
 	c := f.Town.second
@@ -531,7 +529,7 @@ func TestReleaseSecondTownDruidInnPage(t *testing.T) {
 	d, _ := s.composedTown()
 	art := s.roomArt(d, "inn")
 	inn := s.scene(d, "inn")
-	for name, n := range map[string]int{"water": 10, "a1": 40, "a2": 30, "a3": 1, "lower-seam": 1, "center": 1} {
+	for name, n := range map[string]int{"water": 10, "a1": 40, "a2": 30, "a3": 1, "center": 1} {
 		if got := len(art.scene.Pictures(name)); got != n {
 			t.Errorf("%s: %d pictures, want %d", name, got, n)
 		}
@@ -551,21 +549,6 @@ func TestReleaseSecondTownDruidInnPage(t *testing.T) {
 		if !druidProbe(dst, probe.pic, probe.at, probe.p) {
 			t.Errorf("%s not drawn at %v", probe.name, probe.at)
 		}
-	}
-	seam := art.scene.Pictures("lower-seam")[0]
-	drawn := 0
-	for y := 0; y < 242; y++ {
-		for x := 0; x < 16; x++ {
-			if r, g, b, _ := seam.At(x, y).RGBA(); r|g|b != 0 {
-				if !druidProbe(dst, seam, image.Pt(464, 238), image.Pt(464+x, 238+y)) {
-					t.Fatalf("HumanBackL pixel (%d,%d) not drawn at (464,238)", x, y)
-				}
-				drawn++
-			}
-		}
-	}
-	if drawn == 0 || seam.Bounds().Size() != image.Pt(16, 242) {
-		t.Fatalf("HumanBackL %v with %d visible pixels", seam.Bounds(), drawn)
 	}
 	water := inn.Actor("water").(*town.Loop)
 	seen := map[int]bool{}

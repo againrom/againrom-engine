@@ -35,10 +35,10 @@ type BuildRules struct {
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's groups
 	// (R2-ENGINE-537).
 	InnOwnerGroups bool
-	// InnEscortStepHandover: the arrival check hands the escort to the
-	// destination Inn's owner on every step while it stays within the
-	// radius (R2-ENGINE-4531).
+	// InnEscortStepHandover: base.Profile's rule of that name.
 	InnEscortStepHandover bool
+	// InnEscortLateDeath: base.Profile's rule of that name.
+	InnEscortLateDeath bool
 	// InnSkillUnfloored: the skill word is the trained base plus the signed
 	// modifier with no floor at zero (R2-ENGINE-3053, R2-ENGINE-3113).
 	InnSkillUnfloored bool
