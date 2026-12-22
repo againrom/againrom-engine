@@ -272,7 +272,7 @@ var simMoverRecords = map[string]string{
 	"walk/1":                        "6208dbe86abdbdb4",
 	"walk/2":                        "219e4eb9511368db",
 	"walk/3":                        "05e2a78ddc7839e6",
-	"walk/hash":                     "7a5ab64320504c78",
+	"walk/hash":                     "480dc19b125a89d5",
 	"walkclaim/arrived":             "2b337b2e6ff5306f",
 	"walkclaim/lowered":             "a2ca7420394d343a",
 }

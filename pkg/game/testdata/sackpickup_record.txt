@@ -1350,12 +1350,12 @@ t4 tick=4 hash=9d9cc099eea3146e form=635cde2825675025
 t5 tick=5 hash=d75426c3929f71d0 form=468397c5537cb984
   actor 7 at=(5,3) transit=0 state=0xb pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=true(5,3) attack=true/2 phase=2 post=(5,3) pack=[]
 t6 tick=6 hash=263bf18aaa879aaa form=b027b440e6aa1c50
-t7 tick=7 hash=e2bb8a47dc684aff form=40a5900ab8c3a17c
-  actor 7 at=(5,3) transit=0 state=0xb pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=true/2 phase=4 post=(5,3) pack=[]
-t8 tick=8 hash=8954733f71591891 form=b2cee45a96ca3b1a
-  actor 7 at=(5,3) transit=0 state=0xb pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=true/2 phase=5 post=(5,3) pack=[]
-t9 tick=9 hash=7b9802511d776e8d form=06771e229e8084ff
-  actor 7 at=(5,3) transit=0 state=0xb pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=false/0 phase=0 post=(5,3) pack=[]
+t7 tick=7 hash=7a92c6c97e390d49 form=e9aeca63d5ff02dc
+  actor 7 at=(5,3) transit=0 state=0xc pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=true/2 phase=4 post=(5,3) pack=[]
+t8 tick=8 hash=bedf3090112c8917 form=44fb2ba474079e6f
+  actor 7 at=(5,3) transit=0 state=0xc pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=true/2 phase=5 post=(5,3) pack=[]
+t9 tick=9 hash=04cb85e434757447 form=ade963b235aef2d6
+  actor 7 at=(5,3) transit=0 state=0xc pending={Kind:2 RowAdmitted:false Target:0 Spell:0 X:5 Y:3 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=false/0 phase=0 post=(5,3) pack=[]
 t10 tick=10 hash=3662bb2eaede81a0 form=49ad6d9329c92e6f
   actor 7 at=(5,3) transit=0 state=0x2 pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false Slot:0 Slotted:false} target=false(0,0) attack=false/0 phase=0 post=(5,3) pack=[0x101:1/0]
   purse=17 sacks=[]

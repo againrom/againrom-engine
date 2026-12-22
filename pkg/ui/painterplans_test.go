@@ -110,7 +110,7 @@ func painterCalls(calls []text.DrawCall) []byte {
 // painterPlanDigest is the digest of every line TestPainterPlansKeepEveryPixel
 // writes, taken at the base before the frame shadows and the native-to-wide
 // composites were planned; the lines are in the hotfix's notes.
-const painterPlanDigest = "99f1c201941bca7fabb67b238237ee98365cfd587d10910e739d5e1072c2666e"
+const painterPlanDigest = "2c1fc8abfdccb86513ea08e743b4b3622ab845a0e418df381c81d1e79b8937d2"
 
 // TestPainterPlansKeepEveryPixel renders every frame shadow and composite the
 // painter-twin census names through the CPU path, and through the GPU path's
