@@ -311,6 +311,7 @@ func (m *MusicController) RequestScene(scene MusicScene, mageFirst bool) {
 }
 
 func (m *MusicController) replaceRequest(next musicRequest) {
+	m.dropFade()
 	if m.set && m.device != nil {
 		m.stopSelection()
 		m.stopOrderBuild()
@@ -397,6 +398,10 @@ func (m *MusicController) UpdateAt(now time.Time) {
 		m.stepFade(now)
 	}
 	if m == nil || !m.active || m.device == nil || !m.device.Ended() {
+		return
+	}
+	if m.fade != nil && !m.desc.Fade.Hold {
+		m.endFade()
 		return
 	}
 	m.active = false

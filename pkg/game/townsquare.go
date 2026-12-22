@@ -250,7 +250,7 @@ var townHooks = map[string]townHook{
 		}
 	}, offers: ""},
 	"inn-queue-commit": {run: func(t *townScreen, _ string) { t.commitInnQueue() }, offers: "chapter-keys"},
-	"trade-cancel":     {run: func(t *townScreen, _ string) { t.shopClear() }, offers: "chapter-keys"},
+	"trade-cancel":     {run: func(t *townScreen, _ string) { t.pickTableClear() }, offers: "chapter-keys"},
 	"dialogue-reset": {run: func(t *townScreen, _ string) {
 		t.talkWindow.Touch()
 		t.resetTownSpeech()

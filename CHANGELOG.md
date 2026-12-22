@@ -118,6 +118,10 @@ modder or developer can notice gets no entry.
 - [ROM2] In the Russian version's deathmatch and teamplay a scroll of Protection, Bless, Shield, Haste or Invisibility works at once on the hero who picks it up, and a Quest Meta item raises his skills at once; before, they went into the bag.
 - [ROM2] In the Russian version's deathmatch, teamplay and arena the map now puts out strong scrolls to find instead of ordinary loot.
 - [ROM2] In the Russian version's deathmatch and teamplay a blessed caster now heals and drains life four times as strongly, as his attack spells already did.
+- [BASE] Leaving the shop with the spell book open now plays the sound of the closing book; before, it closed in silence.
+- [ROM1] Stop in Sound Options now fades the music out in about 0.7 seconds, as in the original; before, it was cut off at once.
+- [BASE] Changing Random Order while the music fades out after Stop no longer cuts it off.
+- [ROM1] When one mission leads straight to the next, the inventory strip, the spell book, the tip box and the selected heroes now stay as they were, as in the original; before, the next mission opened with all of them closed and nobody selected.
 
 ### For map makers and modders
 
@@ -175,6 +179,8 @@ modder or developer can notice gets no entry.
 - [ROM2] For a second-game map played outside the campaign the Map panel now says that the game shows no briefing and no sub-objectives, and the map report names an action that sets a sub-objective there.
 - [BASE] In a game for two over the network the joined player's hero leaves his things in a sack at every death. Before, after a light last blow his next death destroyed all he wore and carried.
 - [ROM1] In a game for two over the network a fallen hero comes back even if the other player took his sack with the quest papers in it. Before, he could vanish from the map for good.
+- [ROM2] The map editor: in the detailed view, a unit's bag now shows for each item whether the unit wears it or keeps it in the bag, and lets you set it. An item the unit cannot wear stays in its bag in the game.
+- [ROM1] The map editor: moving a building or a unit now takes its own spells along, and one Undo brings both back; before, the spells stayed on the old cell. A spell you put on another cell stays there.
 
 ## 0.177.0
 

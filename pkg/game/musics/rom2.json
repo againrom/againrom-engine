@@ -28,5 +28,5 @@
     "3": {"track": "b15.wav", "cite": ["R2-ENGINE-231"]}
   },
   "areas": {"period": 16, "cite": ["R2-ASSET-084", "R2-ENGINE-336", "R2-ENGINE-834", "DIV-2861"]},
-  "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "cite": ["R2-ENGINE-839", "R2-ENGINE-840", "R2-ENGINE-341", "DIV-4486"]}
+  "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "hold": true, "cite": ["R2-ENGINE-839", "R2-ENGINE-840", "R2-ENGINE-341", "DIV-4486"]}
 }

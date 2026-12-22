@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"againrom/pkg/audio"
@@ -140,6 +141,39 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 			t.Fatalf("mission tip after toMenu shows %q, want none", got.Text)
 		}
 	})
+	// Into the next mission the pack strip, the spell book and the selection go
+	// over too, but not a member who stayed behind; a LOAD keeps none of them.
+	for _, next := range []bool{true, false} {
+		f := newFlow(NewPicker(flowFixture()), nil)
+		old, fresh := missionTipViewer(t, true), missionTipViewer(t, true)
+		old.SetEntities([]MapEntity{{ID: 7, PartyID: "hero"}, {ID: 8, PartyID: "gone"}, {ID: 9}})
+		fresh.SetEntities([]MapEntity{{ID: 21}, {ID: 22, PartyID: "friend"}, {ID: 23, PartyID: "hero"}})
+		enter(f, old)
+		old.sel = selection{7, 8, 9}
+		old.SetPackShown(true)
+		old.SetSpellBookShown(true)
+		fresh.SetPackShown(false)
+		fresh.SetSpellBookShown(false)
+		if next {
+			f.advance = func(...NoticeAction) (NoticeDest, string, MapOpener) {
+				return NoticeToMission, "", func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
+					return fresh, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+				}
+			}
+			f.takeNoticeAction(NoticeVictory)
+		} else {
+			f.leaveMap()
+			enter(f, fresh)
+		}
+		want := []uint32{}
+		if next {
+			want = []uint32{23}
+		}
+		if got := fresh.SelectedUnits(); f.viewer != fresh || !slices.Equal(got, want) ||
+			fresh.hudShown(hudPanelPack) != next || fresh.hudShown(hudPanelBook) != next {
+			t.Fatalf("next mission %v: selection %v, pack %v, book %v", next, got, fresh.hudShown(hudPanelPack), fresh.hudShown(hudPanelBook))
+		}
+	}
 	t.Run("without TipOutlivesMission", func(t *testing.T) {
 		f := loaded(t, false, false)
 		if got := f.viewer.MissionTip(); got.Showing() {

@@ -740,6 +740,18 @@ func (mw *mapWorld) isGuarded(id sim.EntityID) bool {
 	return false
 }
 
+// partyID is the identity across maps of the party member entity id is, empty
+// for any other entity.
+func (mw *mapWorld) partyID(id sim.EntityID) string {
+	if mw.mission == nil {
+		return ""
+	}
+	if i := slices.Index(mw.mission.ids, id); i >= 0 && i < len(mw.mission.party) {
+		return mw.mission.party[i].ID
+	}
+	return ""
+}
+
 // FaceSource is where the picture of a speaker named in a mission's event
 // text comes from.
 //
@@ -5342,15 +5354,8 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		// party and is not any more — it is now only a placement that reached no
 		// definition entry at all.
 		//
-		// THE WEAPON NAME IS NEITHER OVERLAID HERE NOR STABLE. It used to be
-		// listed above as one of the members that "stay exactly what mw.chars
-		// gave them", and that sentence is why an equipped weapon's numbers
-		// moved in the panel while its name did not: it asserted a stability
-		// nothing was maintaining. rearm now writes the resolved name into
-		// mw.chars at the moment the inventory subject's equipment changes
-		// (world.go), so the map itself moves for that one field and this loop
-		// reads the current name by reading the map — no second resolve on a
-		// tick, and no per-entity work for the entities that cannot re-arm.
+		// The weapon name is not overlaid here: rearm writes the resolved name
+		// into mw.chars when the inventory subject's equipment changes.
 		char := mw.chars[e.ID]
 		if definitionCharName {
 			char.Name = ""
@@ -5440,15 +5445,10 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// change. The local slot is the same local-participant slot
 			// the viewer's local owner already names.
 			Hostile: relations.Hostile(mw.localSlot, e.Owner),
-			// THE MISSION CURSOR'S PLAYER-CHARACTER GATE (`PARTY-FLAG-003`, Medium,
-			// read as `CUnit+0x18c` bit `0x1`). The mission-loss set is already
-			// exactly "every party member who is a player character and not a
-			// mercenary" — guardedEntities' own two conditions — so the flag is
-			// read off it rather than recomputed from the party a second time. A
-			// mission opened from the picker has an empty guarded set and every
-			// entity answers false, which is the state this build had before the
-			// field existed.
+			// The mission-loss set is exactly the player characters who are not
+			// mercenaries (PARTY-FLAG-003); a map with no mission has none.
 			PlayerCharacter: playerCharacter,
+			PartyID:         mw.partyID(e.ID),
 			// The exact four-field actor projection read by the two conditional
 			// installed captions. It deliberately does not reuse Mage or
 			// AlwaysHits: neither is part of either original predicate.

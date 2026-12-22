@@ -391,9 +391,8 @@ type flow struct {
 	picker                             *Picker
 	load                               MapLoader
 	viewer                             *Viewer
-	// keptTip is the mission tip text carried from a dropped viewer into the
-	// next mission's viewer (SESS-309); it is never saved.
-	keptTip string
+	// kept goes from a dropped viewer into the next map's viewer.
+	kept missionCarry
 
 	cursor *CursorManager
 
@@ -903,16 +902,7 @@ func screenExitCursor(s Screen) (string, bool) {
 
 // setScreen is THE ONE SITE THAT ASSIGNS f.screen, and that is what makes the
 // surface transition a property of arriving at a screen rather than of the
-// path taken to it.
-//
-// WHY IT IS ONE SITE. Each transition used to run its own cursor pair beside
-// its own assignment, and three paths assigned f.screen without one: Escape
-// from chargen restores f.chargenBack, Escape from the load window restores
-// f.loadBack, and the in-game menu's exit restores f.menuBack (save.go). The
-// main menu reached by backing out of generation then drew `default` instead
-// of `select`, because toMenu was not on that path. A per-path pair is a rule
-// every future path has to remember; a table read at the assignment is a rule
-// no path can miss. cursorlifecycle_test.go asserts by source scan that this
+// path taken to it. cursorlifecycle_test.go asserts by source scan that this
 // stays the only production assignment.
 //
 // A SCREEN ARRIVED AT FROM ITSELF still runs its pair, which is the original's
@@ -926,9 +916,7 @@ func (f *flow) setScreen(s Screen) {
 			f.viewer.ClearMissionTip()
 		}
 	}
-	if s != ScreenMap {
-		f.keptTip = ""
-	}
+	f.dropCarry(s)
 	if s == ScreenMap {
 		f.ending = EndingView{}
 		f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 0, 0, 0, buttonLatch{}
@@ -944,10 +932,8 @@ func (f *flow) setScreen(s Screen) {
 //
 // IT IS ONE ANSWER FOR THE WHOLE WINDOW. The map screen and every other screen
 // draw their pointers from two different places -- Viewer.Draw's attack
-// pointer and App.drawCursor's manager picture -- and each used to keep its
-// own "last told" cache of one piece of global window state. Neither saw the
-// other's writes, so entering the map left the engine on Hidden with nothing
-// drawn: no pointer at all on the primary gameplay surface. Taking the wanted
+// pointer and App.drawCursor's manager picture -- and a cache in each would
+// miss the other's writes and leave the map with no pointer. Taking the wanted
 // state from one function, once per frame, whatever branch Draw takes, makes
 // that state unreachable rather than unlikely, which is pointerModeChange's
 // own argument (cursor.go) applied one level up.
@@ -1233,11 +1219,8 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 			f.syncCadence(false)
 		}
 	}
-	// Carry a kept mission tip into the new mission unless it shows its own.
-	if f.keptTip != "" && v.missionScreen.TipOutlivesMission && v.mtip.text == "" {
-		v.ShowMissionTip(f.keptTip)
-	}
-	f.keptTip = ""
+	v.carryIn(f.kept)
+	f.kept = missionCarry{}
 	// wait/default (B4): TOWN-372's R1317, pushing music\map.wav, is this
 	// exact surface among its ten wait/default routines.
 	f.setScreen(ScreenMap)
@@ -1293,6 +1276,7 @@ func (f *flow) takeNoticeAction(action NoticeAction) {
 			f.completedCutscene = f.viewer.completionCutscene
 		}
 	}
+	f.kept.next = dest == NoticeToMission || dest == NoticeToTown
 	f.goNoticeDest(dest, msg, open)
 }
 
@@ -1403,12 +1387,12 @@ func (f *flow) leaveMap() {
 	// screen — one a caller still holds a pointer to — is a plain terrain
 	// viewer again and pans by a plain drag.
 	if f.viewer != nil {
-		// Keep the tip text only on a screen that stands over the map; a caller
-		// that switched to the picker first must not carry it (SESS-309).
+		// Carry only from a screen that stands over the map; a caller that
+		// switched to the picker first must not (SESS-309).
 		if f.viewer.missionScreen.TipOutlivesMission && screenOverMap(f.screen) {
-			f.keptTip = f.viewer.mtip.text
+			f.kept = f.viewer.carryOut(f.kept.next)
 		} else {
-			f.keptTip = ""
+			f.kept = missionCarry{}
 		}
 		f.viewer.DestroyAudio()
 		// A viewer retained by its caller after map teardown becomes an ordinary
@@ -1647,15 +1631,8 @@ func (f *flow) escape() (exit bool) {
 		if f.advanceTownDialogue() || f.closeTownBox() {
 			return false
 		}
-		// ESCAPE UNWINDS A ROOM AT A TIME AND THEN THE TOWN, which is the same
-		// one-screen-at-a-time rule this method has always had, applied one level
-		// down: the town is five rooms behind one Screen value, so the far side
-		// gets first refusal on the press and only answers false when it is
-		// already at the square.
-		//
-		// THE TOWN IS LEFT FOR THE MENU AND NOT FOR THE MAP LIST. The map list is
-		// where a mission was picked from, and the town is not a mission; the menu
-		// is the screen the town sits under exactly as the map list does.
+		// Escape unwinds a room at a time: the town is several rooms behind one
+		// Screen value, and answers false only at the square.
 		//
 		// THE SEAM IS NOT DROPPED. town outlives the screen deliberately
 		// (see its own field comment): the player may leave the town and a

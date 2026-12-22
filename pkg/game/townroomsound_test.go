@@ -3,6 +3,7 @@ package game
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -260,6 +261,41 @@ func TestShopRoomRequestsTheCensusSounds(t *testing.T) {
 	roomShopPointer(t, a, "button", 3, "press")
 	if got := rec.keys(base); !reflect.DeepEqual(got, []string{"shop-interior:out.wav"}) {
 		t.Fatalf("button 3 press requested %q, want Out", got)
+	}
+	roomShopPointer(t, a, "button", 3, "release")
+
+	// Leaving by button 3 and by Esc picks each element, and hides a shown
+	// spell book with its toggle sound (SHOP-SOUND-135, SHOP-SOUND-139).
+	f.SoundBank.cache[int(ui.UISoundBookToggle)] = f.SoundBank.named["out.wav"]
+	book := "fixed-interface:registry:" + strconv.Itoa(int(ui.UISoundBookToggle))
+	for i, leave := range []func(){
+		func() { roomShopPointer(t, a, "button", 3, "release") },
+		func() {
+			if err := a.HeadlessKey("escape"); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		if err := a.HeadlessActivate("SHOP"); err != nil {
+			t.Fatal(err)
+		}
+		closeShopTip(t, a, s)
+		roomShopPointer(t, a, "shelf", 0, "press", "release")
+		s.shopBook = i == 0
+		want := []string{}
+		for range f.Shop.Table() {
+			want = append(want, "shop-interior:put_off.wav")
+		}
+		if i == 0 {
+			want = append(want, book)
+			roomShopPointer(t, a, "button", 3, "press")
+		}
+		rec.endAll()
+		base = len(rec.requests)
+		leave()
+		if got := rec.keys(base); len(want) != 2-i || s.room == roomShop || !reflect.DeepEqual(got, want) {
+			t.Fatalf("leave %d to room %d requested %q, want %q", i, s.room, got, want)
+		}
 	}
 }
 

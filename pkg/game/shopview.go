@@ -899,16 +899,20 @@ func (t *shopController) ShopScroll(region ui.ShopWheelRegion, rows int) {
 	}
 }
 
+// pickTableClear clears the table by button 0, button 3 or Esc: it picks
+// every element, one pick sound each (SHOP-SOUND-135).
+func (t *shopController) pickTableClear() ui.TownAction {
+	for range t.deal().Table() {
+		t.play("table-pick")
+	}
+	return t.shopClear()
+}
+
 // shopButton runs one of the four commands (SHOP-SCREEN-035).
 func (t *shopController) shopButton(i int) ui.TownAction {
 	switch i {
 	case 0:
-		// The clear picks every table element, one pick sound each
-		// (SHOP-SOUND-135).
-		for range t.deal().Table() {
-			t.play("table-pick")
-		}
-		return t.shopClear()
+		return t.pickTableClear()
 	case 1:
 		// Buy requests buy, or nofit when the purse is short or the pack
 		// would pass its bound, and nothing for an empty purchase

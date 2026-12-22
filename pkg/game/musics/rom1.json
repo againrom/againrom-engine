@@ -27,5 +27,6 @@
                "cite": ["VIDEO-076", "VIDEO-MUSIC-008"]}
   },
   "towns": {},
-  "areas": null
+  "areas": null,
+  "fade": {"duration-ms": 650, "threshold": 8000, "interval-ms": 50, "cite": ["MENU-425", "MENU-345", "DIV-1296"]}
 }

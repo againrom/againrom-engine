@@ -289,19 +289,55 @@ func (d *fadingMusicDevice) MusicTimes() (time.Duration, time.Duration) {
 	return d.remaining, d.buffered
 }
 
-func TestMusicOffDefersStopOnlyForTheFadeProfile(t *testing.T) {
+// passStopFade runs the controller past the end of a Stop fade.
+func passStopFade(m *MusicController) {
+	for range 40 {
+		m.UpdateAt(time.Now().Add(time.Minute))
+	}
+}
+
+// TestMusicOffFadesInBothGames: Stop starts a fade and ends the music after
+// it, in about 0.7 s in the first game (MENU-425). Its Play during the fade
+// goes on at the full volume; a change of Random Order does not cut the fade.
+func TestMusicOffFadesInBothGames(t *testing.T) {
 	for _, desc := range []*MusicDescription{firstMusic, secondMusic} {
 		t.Run(desc.Music, func(t *testing.T) {
 			d := &fadingMusicDevice{remaining: 10 * time.Second, buffered: 10 * time.Second}
 			m := NewMusicController(desc, &recordingMusicSource{}, d, nil)
-			m.SetScene(MusicMenu, false)
-			m.SetPreferences(MusicPreferences{})
-			stopped := slices.Contains(d.events, "stop")
-			if desc == secondMusic && (stopped || m.Playing() == "") {
-				t.Fatalf("music off stopped immediately instead of fading: %v", d.events)
+			now := time.Unix(0, 0)
+			m.now = func() time.Time { return now }
+			run := func(span time.Duration) {
+				for end := now.Add(span); now.Before(end); {
+					now = now.Add(10 * time.Millisecond)
+					m.Update()
+				}
 			}
-			if desc == firstMusic && (!stopped || m.Playing() != "") {
-				t.Fatalf("first game's immediate stop changed: %v", d.events)
+			m.SetScene(MusicMission, false)
+			m.SetPreferences(MusicPreferences{})
+			run(400 * time.Millisecond)
+			m.SetPreferences(MusicPreferences{RandomOrder: true})
+			if slices.Contains(d.events, "stop") || m.Playing() != "B00.wav" || d.volume >= 0 {
+				t.Fatalf("music off did not fade: volume %d, %v", d.volume, d.events)
+			}
+			if desc == secondMusic {
+				return
+			}
+			m.SetPreferences(MusicPreferences{Enabled: true, RandomOrder: true})
+			if !m.Play(0) || d.volume != 0 {
+				t.Fatalf("Play during the fade starts at volume %d", d.volume)
+			}
+			run(time.Second)
+			if m.Playing() != "B00.wav" || d.volume != 0 {
+				t.Fatalf("the fade went on after Play: %q at %d", m.Playing(), d.volume)
+			}
+			m.SetPreferences(MusicPreferences{RandomOrder: true})
+			run(640 * time.Millisecond)
+			if m.Playing() == "" {
+				t.Fatal("the fade ended before 0.65 s")
+			}
+			run(110 * time.Millisecond)
+			if m.Playing() != "" || d.volume != 0 || !slices.Contains(d.events, "stop") {
+				t.Fatalf("0.75 s after Stop: %q at %d, %v", m.Playing(), d.volume, d.events)
 			}
 		})
 	}

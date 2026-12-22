@@ -542,22 +542,14 @@ type MapEntity struct {
 	Hostile bool
 
 	// PlayerCharacter is whether this entity is one of the local participant's
-	// own CHARACTERS rather than a hired unit or a map-placed actor (story
-	// 1034; `PARTY-FLAG-003`, Medium).
-	//
-	// IT IS THE MISSION CURSOR'S OWN GATE and is carried for that alone here.
-	// `AI-CURSOR-242` and `AI-CURSOR-209` both read the selected object's
-	// `CUnit+0x18c` bit `0x1`: the first as one of the three ANDed terms of the
-	// `pickup` gate, the second as half of the `town` composite.
-	// `PARTY-FLAG-003` reads that bit as the player-character flag and
-	// explicitly refutes the earlier "hero" gloss for it, so the counterpart
-	// here is the world's own guarded set — every party member who is a player
-	// character and not a mercenary (`pkg/game/world.go`'s guardedEntities) —
-	// and not the single starting hero.
-	//
-	// ITS ZERO VALUE IS "NOT A PLAYER CHARACTER", which is every entity built
-	// before this story and every actor a map places.
+	// own characters, neither a hired unit nor an actor the map placed: the
+	// player-character flag of PARTY-FLAG-003 (Medium), which the pickup and
+	// town cursors test (AI-CURSOR-242, AI-CURSOR-209).
 	PlayerCharacter bool
+
+	// PartyID is a party member's identity across maps, empty for any other
+	// entity. ID is minted anew on each map.
+	PartyID string
 
 	// OriginalPanel is the original information panel's own bounded actor
 	// projection. It is carried independently of Combat and Char because the

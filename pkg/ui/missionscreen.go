@@ -48,7 +48,8 @@ type MissionScreen struct {
 	// (ANIM-329). Off keeps the authored colours and a scale of one.
 	OwnerRampNumerals bool
 	// TipOutlivesMission keeps an open mission tip box through a change of
-	// map, until the main menu or the town (SESS-309).
+	// map, until the main menu or the town (SESS-309), and the rest of
+	// missionCarry into the next mission.
 	TipOutlivesMission bool
 	// EffectBoundaryAlways draws spell and shot pictures with their
 	// boundary sheet kept with Smoothing off (R2-ENGINE-5554); off, they

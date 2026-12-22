@@ -94,6 +94,7 @@ func TestSound1189SelectionFocusPlayStopAndFailedWrite(t *testing.T) {
 		t.Fatal("Random Order restarted track")
 	}
 	button(gameMenuMusicStop)
+	passStopFade(a.music)
 	if p.Enabled || a.music.Playing() != "" {
 		t.Fatal("Stop failed")
 	}

@@ -45,6 +45,9 @@ func secondShopOpen(t *townScreen, _ string) {
 // go back to the pack of the member the page shows, the emptied entries drop.
 func (t *townScreen) leaveSecondShop() {
 	c := t.state()
+	if t.row.dealOf != nil {
+		t.pickTableClear()
+	}
 	t.settleSecondTable()
 	c.shop.leave(c.heroBag())
 }

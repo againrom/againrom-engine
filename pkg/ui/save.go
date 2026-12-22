@@ -850,6 +850,7 @@ func (f *flow) openLoadRefusal(err error) bool {
 }
 
 func (f *flow) loadPrepared(open MapOpener, town bool) error {
+	f.kept.next = false
 	// Prepare the replacement before releasing the old map. An opener can
 	// refuse after the file was read; cancellation must still have a complete
 	// old session, including a terminal failure panel, to return to.

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
+	"maps"
 	"slices"
 
 	"againrom/pkg/formats/alm"
@@ -299,12 +300,10 @@ func structureBindingID(o alm.Object) uint32 {
 	return uint32(int32(int16(o.Field12)))
 }
 
-// objectSpells is the index of every cell spell that record index of kind k
-// carries with it when it is deleted, in file order: a structure's casting
-// records (kind 4) and a unit's spell entries (the type-9 unit arm, which
-// needs no cell) whose id is the object's, as the original editor's delete
-// selects them (ALM-EDITDEL-299). Item recipes (cell 0,0) and other kinds are
-// not among them.
+// objectSpells are the spell records of k's record index, in file order: a
+// structure's casting records (kind 4) and a unit's spell entries (which
+// need no cell) whose id is the object's, as the original editor's delete
+// selects them (ALM-EDITDEL-299); no item recipe (cell 0,0).
 func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 	if !slices.Contains(rowFor(m).castOwners, k) {
 		return nil, nil
@@ -329,6 +328,38 @@ func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 		slices.Sort(out)
 	}
 	return out, nil
+}
+
+type spellCells map[int]image.Point
+
+// spellsOnObject are the spell records of k's record index that stand on its
+// cells foot, each moved by step with it. One whose cell was put elsewhere
+// stays: the game casts from that cell (ALM-362).
+func spellsOnObject(m *mapedit.Editor, k mapedit.Kind, index int, foot image.Rectangle, step image.Point) (spellCells, error) {
+	spells, err := objectSpells(m, k, index)
+	if err != nil || len(spells) == 0 {
+		return nil, err
+	}
+	view, err := m.Map()
+	if err != nil {
+		return nil, err
+	}
+	out := spellCells{}
+	for _, j := range spells {
+		if at := image.Pt(int(view.Enchantments[j].X), int(view.Enchantments[j].Y)); at != (image.Point{}) && at.In(foot) {
+			out[j] = at.Add(step)
+		}
+	}
+	return out, nil
+}
+
+func (c spellCells) place(m *mapedit.Editor) error {
+	for _, j := range slices.Sorted(maps.Keys(c)) {
+		if err := m.Move(mapedit.KindEnchantment, j, uint32(c[j].X)<<8, uint32(c[j].Y)<<8); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // deleteObject removes record index of kind k as one history entry. A

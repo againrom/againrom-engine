@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,14 @@ func (b *bagCodec) key(element int, part string) string {
 	return key
 }
 
+// wornKeys are the worn marks the bag's lines show and set.
+func (b *bagCodec) wornKeys() []string {
+	if b.maxWorn == 0 {
+		return nil
+	}
+	return b.wornFields
+}
+
 func (b *bagCodec) parseKey(key string) (int, string, bool) {
 	if b == nil {
 		return 0, "", false
@@ -29,7 +38,7 @@ func (b *bagCodec) parseKey(key string) (int, string, bool) {
 	if key == b.key(0, "add") {
 		return 0, "add", true
 	}
-	for _, part := range b.recipeFields {
+	for _, part := range slices.Concat(b.recipeFields, b.wornKeys()) {
 		if text, ok := strings.CutPrefix(key, b.key(0, part)); ok {
 			i, err := strconv.Atoi(text)
 			if err == nil && i > 0 {
@@ -218,6 +227,11 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 			key := bag.key(element, "")
 			out = append(out, ui.InspectionField{Key: key, Section: "inventory", Label: label, Group: x.word("editor.inventory.added"),
 				Value: int64(line.record.ItemCode()), Choices: choices, Groups: x.itemGroups, Pictures: s.itemPictures})
+			for _, worn := range bag.wornKeys() {
+				out = append(out, ui.InspectionField{Key: bag.key(element, worn), Section: "inventory", Label: label + " / " + x.word("editor.inventory.worn"), Group: x.word("editor.inventory.added"),
+					Value: int64(min(line.record.Field04, 1)), Meaning: x.word("editor.inventory.worn.note"),
+					Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.inventory.worn.no"), x.wordChoice(1, "editor.inventory.worn.yes")}})
+			}
 			for _, recipeField := range bag.recipeFields {
 				recipe := bag.key(element, recipeField)
 				out = append(out, ui.InspectionField{Key: recipe, Section: "inventory", Label: label + " / " + x.word("editor.equipment.magic"), Group: x.word("editor.inventory.added"),
@@ -374,6 +388,15 @@ func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, el
 			return s.setItemRecipeField(m, stock, element, *field, value)
 		case part == bagRecipe:
 			return s.setStockRecipe(m, stock, element, value)
+		case slices.Contains(b.wornKeys(), part):
+			if value != 0 && value != 1 {
+				return false, wordErr("editor.err.carriedselect")
+			}
+			if value == int64(min(line.record.Field04, 1)) {
+				return false, nil
+			}
+			err := m.SetField(mapedit.KindLoot, stock, fmt.Sprintf("%s%d", part, element), value)
+			return err == nil, err
 		case value == stockDuplicate && s.row().hasStockChoice(value):
 			return s.duplicateStockItem(m, stock, element)
 		case value > 0 && value == int64(line.record.ItemCode()):

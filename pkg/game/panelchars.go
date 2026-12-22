@@ -65,18 +65,9 @@ func characterBand(b mapload.Band) ui.CharacterBand {
 }
 
 // sheetCharacter is one placement's mapload.Sheet, copied field by field
-// into the window's own UnitCharacter. IT IS THE ONE PLACE THE TWO
-// VOCABULARIES MEET: pkg/mapload sits below pkg/ui in the import DAG and
-// must not name UnitCharacter, so the tier below states a plain Sheet and
-// this function performs the mechanical widening — the same kind of copy
-// partyCharacters already performs out of a Recompute's own derived set,
-// applied here to the other source of a character.
-//
-// A creature's Skill[0] and Experience are UNSTATED at the source (Sheet's
-// own doc says so, and Band is what a reader must check before trusting
-// them); this function copies them across regardless, deriving nothing and
-// suppressing nothing — Band alone still says which fields of the result may
-// be trusted, exactly as it does on the Sheet this was copied from.
+// into the window's own UnitCharacter: pkg/mapload sits below pkg/ui and
+// must not name it. A creature's Skill[0] and Experience are unstated at the
+// source and copied regardless; Band says which fields may be trusted.
 func sheetCharacter(s mapload.Sheet) ui.UnitCharacter {
 	c := ui.UnitCharacter{
 		Name:  s.Name,

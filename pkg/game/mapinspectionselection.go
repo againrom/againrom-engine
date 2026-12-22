@@ -393,9 +393,16 @@ func (s *mapInspectionEdits) movePlacement(ref ui.RecordRef, cell image.Point, f
 	if err != nil {
 		return groupPlacement{}, err
 	}
+	spells, err := spellsOnObject(s.model, k, index, groupFoot(feet, k, index, from, from), cell.Sub(from))
+	if err != nil {
+		return groupPlacement{}, err
+	}
 	return groupPlacement{ref: ref, kind: k, cell: cell, foot: groupFoot(feet, k, index, from, cell), apply: func(m *mapedit.Editor) (int, error) {
 		nx, ny := placeWords(m, cell, x, y)
-		return index, m.Move(k, index, nx, ny)
+		if err := m.Move(k, index, nx, ny); err != nil {
+			return index, err
+		}
+		return index, spells.place(m)
 	}}, nil
 }
 

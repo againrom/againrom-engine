@@ -1571,7 +1571,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		if a.escapeStays() {
 			return false
 		}
-		exit := a.flow.escape()
+		exit := a.leavingShop(a.flow.escape)
 		if preCreate {
 			a.preCreateSounds.Stop()
 		}
@@ -2682,6 +2682,18 @@ func (a *App) clickRoomPane(s TownSquarePaneScreen, c CharacterPaneCorner) {
 	s.TownSquarePane(c)
 }
 
+// leavingShop runs a step that may leave the shop. Leaving hides a shown
+// spell book, which plays its toggle sound (SHOP-SOUND-139).
+func (a *App) leavingShop(step func() bool) bool {
+	v, ok := townShopScreen(a.flow.town)
+	shown := ok && a.flow.screen == ScreenTown && shopCharacterView(v).BookOpen
+	done := step()
+	if shown && !atTownShop(a.flow.town) {
+		a.playUISound(UISoundBookToggle)
+	}
+	return done
+}
+
 func (a *App) clickShop(c ShopControl) bool {
 	if c.Shift {
 		// The stack leaves the cell: the next press is not its second.
@@ -2701,10 +2713,11 @@ func (a *App) clickShop(c ShopControl) bool {
 	case ShopControlPickerPrev, ShopControlPickerNext, ShopControlCharacterMode:
 		a.playUISound(UISoundCampaignPanel)
 	}
-	return a.flow.clickShop(c)
+	return a.leavingShop(func() bool { return a.flow.clickShop(c) })
 }
 
 func (a *App) stepTownAt(in appInput, now time.Time) {
+	a.flow.dropCarry(ScreenTown)
 	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 		a.townCursor, a.hasTownCursor = p, true
 	} else {

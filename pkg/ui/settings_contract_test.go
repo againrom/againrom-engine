@@ -222,6 +222,7 @@ func TestSoundOptionsEscapeDiscardsLocalChoicesAndRetainsImmediateChanges(t *tes
 				if err := a.HeadlessGameMenuAction(action); err != nil {
 					t.Fatal(err)
 				}
+				passStopFade(a.music)
 				wantPlaying = ""
 			}
 			loads, events, requests := len(source.loads), len(device.events), len(a.MusicRequestLog())

@@ -179,8 +179,9 @@ type wordChoice struct {
 	word  string
 }
 
-// bagCodec names the unit's item keys, the highest Field04 value shown in the
-// bag, and the optional stock fields for recipe links and worn marks.
+// bagCodec names the unit's item keys, the highest worn word shown in the
+// bag, and the stock fields for recipe links and worn marks. A bag that
+// shows worn items lets the mark be set.
 type bagCodec struct {
 	prefix        string
 	maxWorn       uint16
@@ -312,9 +313,9 @@ var editRows = map[alm.Format]*editRow{
 		unitNoRowWord:   "editor.unit.norow",
 		unitNoRowKeys:   []unitKeyField{unitKeyServer},
 		structureLabels: []structureLabel{{named: "editor.structure.row", missing: "editor.structure.norow"}},
-		// Every item of the unit's sack is in the bag; the sack's recipe link
-		// has no claim for this game, so the bag shows none.
-		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
+		// Every item of the unit's sack is in the bag, a worn one marked
+		// (R2-ENGINE-1803); its recipe link has no claim, so none is shown.
+		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16, wornFields: []string{"field04_"}}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
 		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// The record of a unit holds no facing, that of a player no control

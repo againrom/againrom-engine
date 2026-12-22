@@ -32,10 +32,14 @@ type MusicDescription struct {
 }
 
 type MusicFadeSpec struct {
-	DurationMS int      `json:"duration-ms"`
-	Threshold  int      `json:"threshold"`
-	IntervalMS int      `json:"interval-ms"`
-	Cite       []string `json:"cite"`
+	DurationMS int `json:"duration-ms"`
+	Threshold  int `json:"threshold"`
+	IntervalMS int `json:"interval-ms"`
+	// Hold lets a dialogue tune fade to its entry and hold it (R2-ENGINE-341),
+	// and a start keeps an armed fade (R2-ENGINE-840). Without it the fade
+	// serves the Stop button alone, and a start ends it.
+	Hold bool     `json:"hold"`
+	Cite []string `json:"cite"`
 }
 
 // MusicArchiveSpec is the archive's path under the install root, '/'

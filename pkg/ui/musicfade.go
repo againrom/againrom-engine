@@ -18,7 +18,7 @@ type musicFade struct {
 }
 
 func (m *MusicController) Tune(index int) bool {
-	if m == nil || m.desc == nil || m.desc.Fade == nil || index < 0 || index >= len(m.Candidates()) {
+	if m == nil || m.desc == nil || m.desc.Fade == nil || !m.desc.Fade.Hold || index < 0 || index >= len(m.Candidates()) {
 		return false
 	}
 	m.hold, m.heldIndex = true, index
@@ -29,6 +29,25 @@ func (m *MusicController) Tune(index int) bool {
 func (m *MusicController) resetVolume() {
 	if d, ok := m.device.(musicFadeDevice); ok {
 		d.ResetMusicVolume()
+	}
+}
+
+// endFade stops the faded entry: a held one is paused or reselected.
+func (m *MusicController) endFade() {
+	if m.desc.Fade.Hold {
+		m.pause()
+		return
+	}
+	m.device.Stop()
+	m.active = false
+	m.dropFade()
+}
+
+// dropFade ends a fade that serves the Stop button alone.
+func (m *MusicController) dropFade() {
+	if m.fade != nil && !m.desc.Fade.Hold {
+		m.fade = nil
+		m.resetVolume()
 	}
 }
 
@@ -62,7 +81,7 @@ func (m *MusicController) stepFade(now time.Time) {
 	}
 	f.due = f.due.Add(f.interval)
 	if f.terminal || f.volume < -f.threshold {
-		m.pause()
+		m.endFade()
 		return
 	}
 	// R2-ENGINE-839. The stop test precedes the step; no threshold is forced.

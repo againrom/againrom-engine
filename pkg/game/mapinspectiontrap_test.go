@@ -77,7 +77,9 @@ func TestEditorTrapMapSelectionMovementAndFields(t *testing.T) {
 	}
 }
 
-func TestEditorObjectSpellsFollowOwnerWithoutWriting(t *testing.T) {
+// A spell record on its object's cells moves with the object, by its cell
+// alone, and one Undo takes both back (DIV-4048).
+func TestEditorObjectSpellsMoveWithTheirOwner(t *testing.T) {
 	e := cellSpellFixture(t)
 	s := e.Document().Edits.(*mapInspectionEdits)
 	for _, tc := range []struct {
@@ -89,6 +91,7 @@ func TestEditorObjectSpellsFollowOwnerWithoutWriting(t *testing.T) {
 			t.Fatal("owner spell moved independently")
 		}
 		spell, _ := s.model.Record(mapedit.KindEnchantment, tc.spell)
+		spell = bytes.Clone(spell)
 		next, err := s.Move(tc.kind, 0, image.Pt(14, 14))
 		if err != nil {
 			t.Fatal(err)
@@ -100,8 +103,10 @@ func TestEditorObjectSpellsFollowOwnerWithoutWriting(t *testing.T) {
 			}
 		}
 		got, _ := s.model.Record(mapedit.KindEnchantment, tc.spell)
+		binary.LittleEndian.PutUint32(spell[4:], 14)
+		binary.LittleEndian.PutUint32(spell[8:], 14)
 		if !found || !bytes.Equal(spell, got) {
-			t.Fatal("owner move lost mark or rewrote spell")
+			t.Fatal("owner move lost the mark or did not move the spell's cell alone")
 		}
 		if _, err := s.Undo(); err != nil || !bytes.Equal(before, s.model.Bytes()) {
 			t.Fatal("owner undo", err)

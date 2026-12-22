@@ -389,7 +389,11 @@ func (c *mapCheck) width() int  { return c.m.Width }
 func (c *mapCheck) height() int { return c.m.Height }
 
 func (c *mapCheck) inside(cell image.Point) bool {
-	return cell.In(image.Rect(0, 0, c.width(), c.height()))
+	return c.holds(image.Rectangle{Min: cell, Max: cell.Add(image.Pt(1, 1))})
+}
+
+func (c *mapCheck) holds(r image.Rectangle) bool {
+	return r.In(image.Rect(0, 0, c.width(), c.height()))
 }
 
 func unitCell(u alm.Unit) image.Point { return image.Pt(int(u.X>>8), int(u.Y>>8)) }
@@ -467,7 +471,7 @@ func (c *mapCheck) recordOutside() []mapHit {
 		case !c.inside(anchor):
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
 				Text: c.say("editor.check.outside.structure", anchor.X, anchor.Y, c.width(), c.height())})
-		case !r.In(image.Rect(0, 0, c.width(), c.height())):
+		case !c.holds(r):
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
 				Text: c.say("editor.check.outside.footprint", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), c.width(), c.height())})
 		}
@@ -491,7 +495,7 @@ func (c *mapCheck) structureBorder() []mapHit {
 	var out []mapHit
 	for i, st := range mapload.Structures(c.m, c.x.table) {
 		r := structureFootprint(st)
-		if !r.In(image.Rect(0, 0, c.width(), c.height())) {
+		if !c.holds(r) {
 			continue
 		}
 		if a := admissionFor(c.model, ui.KindStructure, admitCheck); a.edge > 0 {

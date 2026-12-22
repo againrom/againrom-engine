@@ -31,12 +31,12 @@ func (m *MusicController) SetPreferences(p MusicPreferences) {
 		return
 	}
 	current, changed := m.Playing(), m.preferences.RandomOrder != p.RandomOrder
-	if !p.Enabled && m.active {
+	if !p.Enabled && m.active && (m.fade == nil || !changed) {
 		if m.desc != nil && m.desc.Fade != nil {
 			if m.fade == nil {
 				m.beginFade()
 			} else {
-				m.pause()
+				m.endFade()
 			}
 		} else if m.device != nil {
 			m.device.Stop()
@@ -60,6 +60,7 @@ func (m *MusicController) Play(index int) bool {
 		return false
 	}
 	name := names[index]
+	m.dropFade()
 	m.resetVolume()
 	if m.Playing() == name {
 		return true
