@@ -1,6 +1,6 @@
 package main
 
-// New assertions for docs/0015-height-projected-placements/T3: the wiring in
+// New assertions for docs/story/1_100/0015-height-projected-placements/T3: the wiring in
 // run() that builds a Projection and lifts each marker's own anchor cell
 // onto the relief it reaches.
 //

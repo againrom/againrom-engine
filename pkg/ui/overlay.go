@@ -792,7 +792,7 @@ func (v *Viewer) EntityOf(id uint32) (MapEntity, bool) {
 
 // SackMarkers reports how many ground sacks the viewer holds and how many
 // frames its sack sheet carries, for EntityMarkers' reason and one sharper one
-// (docs/0111-sacks: plan R-4).
+// (docs/story/101_200/0111-sacks: plan R-4).
 //
 // Neither list is handed back, for EntityMarkers' reason: both are the caller's
 // own derivation and returning either would invite a write through it.

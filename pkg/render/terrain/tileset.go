@@ -61,7 +61,7 @@ func (s *Strip) SubCell(k int) *image.Paletted {
 // package's dependency on the container layer, and it DID NOT MOVE when the
 // tile constants became addresses: *vfs.FS satisfies this one method
 // unchanged, so the seam is the same shape and no container or formats type
-// crosses into the render tier (see docs/ARCHITECTURE.md).
+// crosses into the render tier (see docs/engine/ARCHITECTURE.md).
 type EntrySource interface {
 	ReadFile(name string) ([]byte, error)
 }

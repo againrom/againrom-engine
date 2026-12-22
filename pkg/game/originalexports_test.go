@@ -11,7 +11,7 @@ import (
 // exportOriginalMissionSession writes a world's hundred live trigger-result
 // registers and its two carried raw session spans into a decoded original
 // save's own world half, at the offsets SAV-SESS-031 gives them
-// (docs/1130/story.md). It is the native-writer half of this story: the
+// (docs/story/1101_1200/1130/story.md). It is the native-writer half of this story: the
 // counterpart read is SessionState, and the counterpart mutation seam is
 // applyOriginalSession (originalsave.go).
 //
@@ -42,7 +42,7 @@ func exportOriginalMissionSession(f *sav.File, w *sim.World) error {
 // back into a decoded original save's own world half — the counterpart write
 // to applyOriginalCellRecords, applyOriginalCellTails and applyOriginalStructures
 // together, the same building-block role exportOriginalMissionSession plays
-// for the session block (docs/1130/story.md). It targets the SAME open
+// for the session block (docs/story/1101_1200/1130/story.md). It targets the SAME open
 // *sav.File the mission was resumed from, row for row: SAV-CELLLOAD-109
 // neither adds nor removes records on LOAD, so this build's own record count
 // and archive order already equal the file's, and each row keeps its own
@@ -286,7 +286,7 @@ func exportOriginalGroundContainers(f *sav.File, w *sim.World) error {
 // This is a round-trip building block, not a production SAVE entry point:
 // this project ships no original-format SAVE command, the same standing gap
 // exportOriginalSpellEffects and exportOriginalCellRecords already carry
-// (docs/1130/story.md, docs/1132/story.md).
+// (docs/story/1101_1200/1130/story.md, docs/story/1101_1200/1132/story.md).
 //
 // Every motion is attempted (F-5): one actor's binding or route-length
 // failure must not leave every actor after it in file iteration order

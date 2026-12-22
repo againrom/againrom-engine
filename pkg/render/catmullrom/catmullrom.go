@@ -1,5 +1,5 @@
 // Package catmullrom is the final-frame scaler the owner chose for the window
-// (engine/docs/HOTFIXES.md): the separable 4x4 cubic convolution of the
+// (engine/docs/archive/HOTFIXES.md): the separable 4x4 cubic convolution of the
 // Mitchell-Netravali family, by default Catmull-Rom (B = 0, C = 1/2). It holds
 // the Kage source the UI compiles, which takes B and C as data, and a pure-Go
 // reference resampler with the same arithmetic.

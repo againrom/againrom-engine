@@ -8,7 +8,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // structures/structures.reg and the structure sheets its classes name
-// (see docs/0054-structure-art/spec.md, "The sheet and its grid")
+// (see docs/story/1_100/0054-structure-art/spec.md, "The sheet and its grid")
 // ---------------------------------------------------------------------------
 
 // The structure registry is the ONE class registry with no [Files] table and no

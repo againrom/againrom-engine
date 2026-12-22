@@ -30,5 +30,5 @@
 //
 // Tier: pkg/formats/pal is held to the STANDARD LIBRARY. It carries no strings
 // at all, so it takes no text-encoding dependency and the import check denies
-// it the formats tier's grant. See docs/ARCHITECTURE.md.
+// it the formats tier's grant. See docs/engine/ARCHITECTURE.md.
 package pal

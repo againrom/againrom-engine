@@ -136,7 +136,7 @@ func SunAngle(minute uint64, cycle bool) float64 {
 // an AGREEMENT BETWEEN TWO READINGS -- SkyLight's cycle-off arm is asserted
 // equal to DefaultDaytime (AC-3), it is no longer copied from it here --
 // which is the stronger form. That closes 0092's D-1 (0100 spec D-1):
-// docs/0092-day-night/ itself is unamended and stands as the record of what
+// docs/story/1_100/0092-day-night/ itself is unamended and stands as the record of what
 // that story shipped.
 //
 // THE SCHEDULE NOW MOVES EVERYTHING A SUN CAN MOVE. The angle changes the

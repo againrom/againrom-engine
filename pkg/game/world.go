@@ -518,7 +518,7 @@ type playerPage struct {
 	pagePending int
 
 	// invSubject is the inventory window's own subject, exactly as openMission
-	// built it (docs/0110-inventory T4; plan D-7, D-8) — held HERE, not
+	// built it (docs/story/101_200/0110-inventory T4; plan D-7, D-8) — held HERE, not
 	// re-read off the viewer, so paced's own per-frame refresh can hand the
 	// viewer back the SAME Figure and Slots and change only Pack.
 	invSubject    ui.InventorySubject
@@ -630,7 +630,7 @@ func (mw *mapWorld) bindLocalPage(slot uint32) {
 
 // invPartyGear is invParty's own type (mapWorld, above): what rearm's
 // recompute and equipFromPack's resolvability test both need beyond the
-// world's own bytes (docs/0124-equip-from-the-pack T4; plan D-5, R-1).
+// world's own bytes (docs/story/101_200/0124-equip-from-the-pack T4; plan D-5, R-1).
 //
 // hero IS THE SUBJECT'S OWN Hero, read back off ms.Party[0] rather than
 // recomputed from the derived UnitCharacter chars already holds (world.go's
@@ -1126,7 +1126,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		mw.invCodes, _ = mw.world.CarriedStacks(sim.EntityID(subject.ID))
 		fillInventoryPack(&subject, src, t, mw.invCodes, mw.invIconCache)
 
-		// invParty IS RESOLVED HERE, ALONGSIDE THE FIGURE (docs/0124-equip-
+		// invParty IS RESOLVED HERE, ALONGSIDE THE FIGURE (docs/story/101_200/0124-equip-
 		// from-the-pack T4; plan D-5, R-1): the same party member
 		// buildInventorySubject just drew the figure from, and the same t
 		// this constructor already received and had nowhere to keep before
@@ -1134,7 +1134,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		// recomputed rather than threaded out of buildInventorySubject's
 		// fenced signature — see invPartyGear's own doc.
 		//
-		// list AND mage JOIN THE SAME LITERAL (docs/0134-what-he-wears T4;
+		// list AND mage JOIN THE SAME LITERAL (docs/story/101_200/0134-what-he-wears T4;
 		// plan D-6): list off src, the SAME archive source buildInventorySubject
 		// was just handed, and mage straight off the member — see
 		// invPartyGear's own doc for why each is read the way it is.
@@ -2979,7 +2979,7 @@ func (mw *mapWorld) dropAim(id sim.EntityID, x, y int32) sim.CellPoint {
 // hero.go's own equipmentFromSlots — the ONE conversion rearm's own tracking
 // compare, refreshEquipment's own figure recompose and (since 0134)
 // refreshAppearance's own body recompose all build from, so the world's
-// array is read one way and not three (docs/0134-what-he-wears T4; plan D-6
+// array is read one way and not three (docs/story/101_200/0134-what-he-wears T4; plan D-6
 // "one conversion serves both").
 //
 // A SUBJECT THE WORLD NO LONGER HOLDS ANSWERS THE ZERO VALUE, Equipped's own

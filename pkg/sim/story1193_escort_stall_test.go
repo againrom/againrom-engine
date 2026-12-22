@@ -9,7 +9,7 @@ import "testing"
 // at row 5 needs row 6 open too, and row 6 is closed. That is the shape a
 // two-row-wide bridge deck between railings takes for a bigger-than-one-cell
 // mover — one anchor row, not two — and it is what the owner's own saves show
-// for mission121's Horisontal Bridge (docs/1193/story.md).
+// for mission121's Horisontal Bridge (docs/story/1101_1200/1193/story.md).
 func escortWallGrid(width, height int32) (Bounds, []byte) {
 	b := Bounds{Width: width, Height: height}
 	grid := make([]byte, width*height)

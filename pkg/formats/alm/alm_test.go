@@ -1,7 +1,7 @@
 package alm_test
 
 // These tests are derived exclusively from the ALM container SPECIFICATION
-// (docs/0003-alm-container/spec.md) and the public API of package alm. No test
+// (docs/story/1_100/0003-alm-container/spec.md) and the public API of package alm. No test
 // reads any file from disk; every fixture is a synthetic byte stream assembled
 // in test code from the documented byte layout.
 

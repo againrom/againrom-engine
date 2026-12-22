@@ -16,11 +16,11 @@
 // A font is TWO nodes, not one: beside the glyph atlas sits <base>.dat, one u32
 // per atlas record giving that glyph's pen advance, which the cell width never
 // is. Advances decodes it; joining the pair is the caller's, since neither file
-// names the other (docs/0050-text/spec.md).
+// names the other (docs/story/1_100/0050-text/spec.md).
 //
 // Tier: pkg/formats/* is the lowest layer. This package imports the Go
 // standard library and pkg/formats/pal, the one reader of the palette layout —
 // neither grammar carries text, so the formats tier's golang.org/x/text grant
 // is denied to it in internal/archtest's noExternalFormats map. The boundary
-// is enforced by internal/archtest and documented in docs/ARCHITECTURE.md.
+// is enforced by internal/archtest and documented in docs/engine/ARCHITECTURE.md.
 package spr16

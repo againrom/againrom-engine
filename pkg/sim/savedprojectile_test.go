@@ -86,7 +86,7 @@ func TestImportOriginalLivingActorsStagingCarriesSavedProjectiles(t *testing.T) 
 
 // TestUnmarshalBinaryOntoTheSameReceiverNeedsNoProjectilePriming answers, by
 // direct evidence rather than inspection alone, the question DIV-932 leaves
-// open for savedCellRecords and this story's own docs/1133/story.md answers
+// open for savedCellRecords and this story's own docs/story/1101_1200/1133/story.md answers
 // for savedProjectiles: resumeWorld (pkg/game/resume.go) calls
 // ms.World.UnmarshalBinary(form) directly on ms.World itself, never a
 // separate staging receiver. UnmarshalBinary's own composite literal reads

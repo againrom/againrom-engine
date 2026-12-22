@@ -116,17 +116,17 @@ func TestHeadlessFramePathBoundary(t *testing.T) {
 	}
 }
 
-// headlessDoc is the Headless runs section of docs/MODS.md.
+// headlessDoc is the Headless runs section of docs/mods/MODS.md.
 func headlessDoc(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile("../../docs/MODS.md")
+	raw, err := os.ReadFile("../../docs/mods/MODS.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
 	_, rest, ok := strings.Cut(doc, "\n## Headless runs\n")
 	if !ok {
-		t.Fatal("docs/MODS.md has no Headless runs section")
+		t.Fatal("docs/mods/MODS.md has no Headless runs section")
 	}
 	section, _, _ := strings.Cut(rest, "\n## ")
 	return section
@@ -153,7 +153,7 @@ func TestHeadlessDocExampleIsTheFixtureAndNamesTheFormat(t *testing.T) {
 	}
 	norm := func(b []byte) string { return strings.TrimSpace(strings.ReplaceAll(string(b), "\r\n", "\n")) }
 	if !strings.Contains(section, "```json\n"+norm(want)+"\n```") {
-		t.Fatal("docs/MODS.md does not carry testdata/headless-town.json as its example")
+		t.Fatal("docs/mods/MODS.md does not carry testdata/headless-town.json as its example")
 	}
 	// Loss control: an example that drifts from the fixture is not found.
 	drift := strings.Replace(norm(want), `"east test"`, `"east trial"`, 1)
@@ -172,7 +172,7 @@ func TestHeadlessDocExampleIsTheFixtureAndNamesTheFormat(t *testing.T) {
 	slices.Sort(names)
 	names = slices.Compact(names)
 	if missing := missingFromDoc(section, names); len(missing) > 0 {
-		t.Fatalf("docs/MODS.md does not name %q", missing)
+		t.Fatalf("docs/mods/MODS.md does not name %q", missing)
 	}
 	// Loss control: a section without a command is found short.
 	if missing := missingFromDoc(strings.ReplaceAll(section, "`frame`", ""), []string{"frame"}); len(missing) != 1 {

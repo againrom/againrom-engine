@@ -8,7 +8,7 @@ import (
 )
 
 // Layout constants for the ROM1 .256 sprite (little-endian). See the package doc
-// and docs/0002-sprites-256/spec.md for the byte-level format.
+// and docs/story/1_100/0002-sprites-256/spec.md for the byte-level format.
 const (
 	trailerSize     = 4    // [31-bit frameCount][bit31 = has-palette]
 	paletteSize     = 1024 // 256 entries x 4 bytes [B, G, R, reserved]

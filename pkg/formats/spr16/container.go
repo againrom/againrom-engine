@@ -8,7 +8,7 @@ import (
 )
 
 // Layout constants for the shared .16a/.16 container (little-endian). See the
-// package doc and docs/0021-16bit-sprites/spec.md for the byte-level format.
+// package doc and docs/story/1_100/0021-16bit-sprites/spec.md for the byte-level format.
 const (
 	trailerSize     = 4  // raw u32; .16 and .16a apply distinct count contracts
 	frameHeaderSize = 12 // [u32 width][u32 height][u32 dataSize]

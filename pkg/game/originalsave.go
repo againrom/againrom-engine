@@ -319,7 +319,7 @@ type OriginalSaveResume struct {
 	// Projectiles counts distinct restored Prj<id> sections: the manager's
 	// allocator word and each one's sixteen leaves, carried opaquely — this
 	// build has no live projectile registry, so a restored section is never
-	// bound to a live object and never simulated (docs/DIVERGENCES.md).
+	// bound to a live object and never simulated (docs/divergences).
 	Projectiles        int
 	ProjectilesApplied bool
 

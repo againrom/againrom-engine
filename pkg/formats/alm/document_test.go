@@ -1,6 +1,6 @@
 package alm_test
 
-// Tests for the raw-backed document model (docs/0023-alm-roundtrip-writer).
+// Tests for the raw-backed document model (docs/story/1_100/0023-alm-roundtrip-writer).
 // Every fixture is a synthetic byte stream assembled from the 0003 builders in
 // alm_test.go; every accept/reject verdict below is written from the spec's
 // own acceptance and rejection lists, never captured from Open. Each fixture

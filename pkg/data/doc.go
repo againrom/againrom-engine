@@ -20,5 +20,5 @@
 // Tier: pkg/data may import pkg/vfs and pkg/formats/reg; this loader imports
 // only pkg/formats/reg, and the definition half imports nothing at all. It takes
 // the table's rows as plain values, so the format tier that parses them is not
-// on this package's import list. See docs/ARCHITECTURE.md.
+// on this package's import list. See docs/engine/ARCHITECTURE.md.
 package data

@@ -13,7 +13,7 @@ import (
 // fallback (chargenProfile's "no base row resolves" arm, pkg/game/hero.go)
 // carried HealthColumn false, so mapload.PartySpawnWithTable minted the hero at the
 // provisional mapload.SpawnHP (100) regardless of his authored Body and
-// trained skill -- the owner's own witnessed defect (docs/1224, docs/1225).
+// trained skill -- the owner's own witnessed defect (docs/story/1201_1300/1224, docs/story/1201_1300/1225).
 // HealthColumn now reads true on this exact arm, so the same party's health
 // maximum is HERO-HP-072's own graph, over the same inputs Hero.Recompute
 // already used for every party member carrying a resolved base row: Body 43

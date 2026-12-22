@@ -1,0 +1,24 @@
+# docs
+
+| Folder | Content |
+|---|---|
+| `story/<range>/<NNNN>/` | one folder per story, a hundred to a range: `1_100` (0000 included), `101_200`, ..., `1001_1100` |
+| `divergences/` | the divergence ledger: `README.md` is its index and row format, `<state>/<game>/` holds the live rows, `closed.md` the closed ones |
+| `mods/` | what a modder reads: `MODS.md`, `MAPEDIT-MCP.md` |
+| `engine/` | what a contributor reads: architecture, domains, provenance, quality-of-life additions, the SAV supplement, the story format, the harness casebook, the Windows release |
+| `archive/` | closed records: `HOTFIXES.md`, `hotfix/`, `proposals/`, the test audit |
+
+## Old paths
+
+Stories, `archive/` and `divergences/closed.md` are frozen and still name the
+paths of their time. Read an old path as follows.
+
+| Old path | New path |
+|---|---|
+| `docs/<NNNN>...` | `docs/story/<range>/<NNNN>...` |
+| `docs/DIVERGENCES.md` | `docs/divergences/README.md`; for one row, search `docs/divergences/` for its ID |
+| `docs/divergences/<area>.md` | the row's file under `docs/divergences/<state>/<game>/`; search for its ID |
+| `docs/DIVERGENCES-CLOSED.md` | `docs/divergences/closed.md` |
+| `docs/MODS.md`, `docs/MAPEDIT-MCP.md` | `docs/mods/` |
+| `docs/HOTFIXES.md`, `docs/hotfix/`, `docs/proposals/`, `docs/TEST-AUDIT-*.md` | `docs/archive/` |
+| any other `docs/<NAME>.md` | `docs/engine/` |

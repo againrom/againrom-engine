@@ -9,7 +9,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// .reg registries (see docs/0011-reg-registry/spec.md, "Format definition")
+// .reg registries (see docs/story/1_100/0011-reg-registry/spec.md, "Format definition")
 // ---------------------------------------------------------------------------
 
 // The .reg stream is
@@ -178,7 +178,7 @@ func Reg(rootFlags uint32, children []RegNode) []byte {
 
 // ---------------------------------------------------------------------------
 // objects/objects.reg and units/units.reg
-// (see docs/0016-data-classes/spec.md, "Source contract")
+// (see docs/story/1_100/0016-data-classes/spec.md, "Source contract")
 // ---------------------------------------------------------------------------
 
 // The two [Files]-table registries share one shape: a flat directory of

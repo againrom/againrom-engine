@@ -49,6 +49,6 @@
 // Tier: pkg/mapedit sits directly above pkg/formats/alm and imports it plus
 // the standard library, and no external module — the golang.org/x/text grant
 // belongs to the formats tier, which is why both halves of the type-0 string
-// field codecs live down there. See docs/ARCHITECTURE.md and
-// docs/0025-mapedit-model/spec.md.
+// field codecs live down there. See docs/engine/ARCHITECTURE.md and
+// docs/story/1_100/0025-mapedit-model/spec.md.
 package mapedit

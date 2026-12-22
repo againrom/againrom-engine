@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/vfs"
 )
 
-// TestReleaseCommandPanelComposesFromRealArtInFourStates is docs/1028-
+// TestReleaseCommandPanelComposesFromRealArtInFourStates is docs/story/1001_1100/1028-
 // command-panel's own W-1 witness, committed at the return from adversarial
 // pass 1. No committed test called composeCommandPanel end to end before
 // this one: pkg/game's TestReleaseCommandPanelArtAndLabelsComposeFromTheRealInstall

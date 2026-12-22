@@ -16,11 +16,8 @@
 // amendment below: that cell also holds directives to FIX, so the reading is a
 // lower bound, not a partition.
 //
-// THE COLUMN INDICES ARE READ FROM EACH SECTION'S OWN HEADER. The file has two
-// tables and they need not stay identical. Assuming a column position is how a
-// census silently reports on the wrong cell, so every lookup here goes through
-// the header row that preceded it, and a section whose header lacks a column
-// contributes empty strings rather than a panic or a shifted read.
+// Rows are grouped by the <state>/<game> folder that holds them; -file reads
+// one ledger file, grouped by its "## " sections.
 //
 // WHAT THIS TOOL MEASURES, AND WHAT IT ONLY APPROXIMATES. Two cells were
 // read as if they carried a value; both carry free prose, and prose does not
@@ -107,20 +104,12 @@ func filled(cell string) bool {
 }
 
 // toRows converts internal/divledger's own Row shape to this command's
-// narrower one (the six fields the counts below read) and collects, per
-// section, the column order the first row declaring that section used, for
-// the startup report.
-func toRows(dr []divledger.Row) ([]row, map[string][]string) {
-	var rows []row
-	headers := map[string][]string{}
+// narrower one (the fields the counts below read).
+func toRows(dr []divledger.Row, section func(divledger.Row) string) []row {
+	rows := make([]row, 0, len(dr))
 	for _, r := range dr {
-		if _, ok := headers[r.Section]; !ok {
-			cols := make([]string, len(divledger.Columns))
-			copy(cols, divledger.Columns)
-			headers[r.Section] = cols
-		}
 		rows = append(rows, row{
-			section:   r.Section,
+			section:   section(r),
 			id:        r.Cell("ID"),
 			subsystem: r.Cell("Subsystem"),
 			directive: r.Cell("Owner directive"),
@@ -129,29 +118,27 @@ func toRows(dr []divledger.Row) ([]row, map[string][]string) {
 			status:    r.Cell("Status"),
 		})
 	}
-	return rows, headers
+	return rows
 }
 
-// parse reads every ledger row matched by glob (e.g. "docs/divergences/*.md")
-// through the shared internal/divledger package, so this tool's own idea of a
-// cell boundary can never drift from pipeline/check-div-claims.sh's -- both
-// split on a `|` NOT preceded by `\`.
-func parse(glob string) ([]row, map[string][]string, error) {
-	dr, err := divledger.ParseGlob(glob)
+// parse reads every live row under dir, grouped by folder.
+func parse(dir string) ([]row, error) {
+	dr, err := divledger.ParseTree(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	rows, headers := toRows(dr)
-	return rows, headers, nil
+	return toRows(dr, func(r divledger.Row) string {
+		rel, _ := filepath.Rel(dir, filepath.Dir(r.File))
+		return filepath.ToSlash(rel)
+	}), nil
 }
 
-func parseOne(path string) ([]row, map[string][]string, error) {
+func parseOne(path string) ([]row, error) {
 	dr, err := divledger.ParseFile(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	rows, headers := toRows(dr)
-	return rows, headers, nil
+	return toRows(dr, func(r divledger.Row) string { return r.Section }), nil
 }
 
 func visible(r row) bool {
@@ -199,29 +186,27 @@ func counted(rows []row, key func(row) string) []string {
 	})
 	out := make([]string, 0, len(keys))
 	for _, k := range keys {
-		out = append(out, fmt.Sprintf("%-18s %d", k, n[k]))
+		out = append(out, fmt.Sprintf("%-22s %d", k, n[k]))
 	}
 	return out
 }
 
 func main() {
-	dir := flag.String("dir", "docs/divergences", "directory of split ledger area files (docs/divergences/*.md)")
-	file := flag.String("file", "", "parse this single ledger file instead of -dir (e.g. docs/DIVERGENCES-CLOSED.md, or an old pre-split single-file ledger)")
+	dir := flag.String("dir", divledger.Dir, "directory of the divergence ledger")
+	file := flag.String("file", "", "parse this one ledger file instead of -dir (e.g. docs/divergences/closed.md)")
 	list := flag.Bool("list", false, "list the actionable rows rather than only counting them")
 	flag.Parse()
 
-	glob := filepath.Join(*dir, "*.md")
-	src := glob
+	src := *dir
 	var (
-		rows    []row
-		headers map[string][]string
-		err     error
+		rows []row
+		err  error
 	)
 	if *file != "" {
 		src = *file
-		rows, headers, err = parseOne(*file)
+		rows, err = parseOne(src)
 	} else {
-		rows, headers, err = parse(glob)
+		rows, err = parse(src)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "divcensus: %v\n", err)
@@ -235,13 +220,8 @@ func main() {
 
 	fmt.Printf("divcensus: %s\n", src)
 	fmt.Printf("  rows parsed: %d\n", len(rows))
-	sections := []string{}
-	for s := range headers {
-		sections = append(sections, s)
-	}
-	sort.Strings(sections)
-	for _, s := range sections {
-		fmt.Printf("  section %-42q columns: %s\n", s, strings.Join(headers[s], ", "))
+	for _, l := range counted(rows, func(r row) string { return r.section }) {
+		fmt.Printf("  %s\n", l)
 	}
 	fmt.Println()
 
@@ -265,7 +245,7 @@ func main() {
 	}
 
 	fmt.Println("MEASURED (a cell is filled or it is not):")
-	fmt.Printf("  OPEN rows, both sections: %d\n", len(open))
+	fmt.Printf("  OPEN rows: %d\n", len(open))
 	fmt.Printf("    ROM1 cell filled, owner-directive cell empty: %d\n", len(actionable))
 	fmt.Printf("    owner-directive cell filled:                  %d\n", len(directed))
 	fmt.Printf("    ROM1 cell empty:                              %d\n", len(noROM1))

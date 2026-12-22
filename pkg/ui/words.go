@@ -130,7 +130,7 @@ type Words struct {
 
 	// The command panel's own eight cell labels, main.txt global slots 0-7 in
 	// the panel's own cell order — Attack, Move, Guard, Defend, Cast, Swarm,
-	// Stand Ground, Retreat (`MENU-COMBAT-019`; docs/1028-command-panel
+	// Stand Ground, Retreat (`MENU-COMBAT-019`; docs/story/1001_1100/1028-command-panel
 	// contract B1). AN ARRAY AND NOT EIGHT NAMED FIELDS, unlike every other
 	// member of this struct: the eight are one homogeneous vocabulary
 	// indexed identically to the panel's own cell constants
@@ -360,7 +360,7 @@ func AuthoredWords() Words {
 		TavernExit:  "EXIT",
 		TavernSleep: english.Text("tavern.sleep"),
 
-		// The EN root's own resolved main.txt lines 0-7 (docs/1028-command-
+		// The EN root's own resolved main.txt lines 0-7 (docs/story/1001_1100/1028-command-
 		// panel, measured-at-seat premises), legitimate as the authored
 		// fallback exactly like the four shop words above.
 		Command: [8]string{

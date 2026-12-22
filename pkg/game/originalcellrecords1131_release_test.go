@@ -133,7 +133,7 @@ func TestReleaseOriginalCellRecordsRestoreOnLoad1131(t *testing.T) {
 }
 
 // TestReleaseOriginalCellRecordsDiagnosticFieldsSurviveLoad1131 covers the
-// three fields no reachable owner save carries nonzero (docs/1131/story.md,
+// three fields no reachable owner save carries nonzero (docs/story/1101_1200/1131/story.md,
 // Open debt): LayerCount and the two constructor-zero residue bytes, on
 // TestReleaseOriginalSessionRawSpansSurviveActorStockStaging1130's own
 // diagnostic-mutation precedent for RawSessionMid. This writes one explicitly
@@ -141,7 +141,7 @@ func TestReleaseOriginalCellRecordsRestoreOnLoad1131(t *testing.T) {
 // before LOAD — not a claim about original runtime content, only a probe of
 // the carry-through mechanism (applyOriginalCellRecords, ImportOriginalCellRecords,
 // and ImportOriginalLivingActors' own staging round trip, the exact route this
-// story found silently dropping the whole saved-cell-record span, docs/1131/story.md).
+// story found silently dropping the whole saved-cell-record span, docs/story/1101_1200/1131/story.md).
 func TestReleaseOriginalCellRecordsDiagnosticFieldsSurviveLoad1131(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	_, payload := groundCorpusFile(t, "2026-08-02/game9999.sav", "5822c37e8fa531e0b6d9b2348977c31f78d33f5035dd5c780e8b73459840b78e")
@@ -229,7 +229,7 @@ func TestReleaseOriginalCellRecordsDiagnosticFieldsSurviveLoad1131(t *testing.T)
 		t.Fatalf("cell %#04x missing from the live world's saved cell records", key)
 	}
 	if live.LayerCount != 5 || live.Residue0 != 0x11 || live.Residue1 != ([2]byte{0x22, 0x33}) {
-		t.Fatalf("LOAD diagnostic fields = layer=%d residue0=%#x residue1=%v, want layer=5 residue0=0x11 residue1=[0x22 0x33] (must survive ImportOriginalLivingActors' own staging, docs/1131/story.md)",
+		t.Fatalf("LOAD diagnostic fields = layer=%d residue0=%#x residue1=%v, want layer=5 residue0=0x11 residue1=[0x22 0x33] (must survive ImportOriginalLivingActors' own staging, docs/story/1101_1200/1131/story.md)",
 			live.LayerCount, live.Residue0, live.Residue1)
 	}
 	if live.Ground.Key != original.Ground || live.Air.Key != original.Air {

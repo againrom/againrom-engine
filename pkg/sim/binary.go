@@ -763,7 +763,7 @@ import (
 // WHAT 54 DOES NOT CARRY is the `Ghost` template Control Spirit raises from. It
 // is install-derived input on the world, not state, so a decode keeps the
 // receiving world's own — which is why a resume raises and a decode into a fresh
-// world refuses the raise at admission (docs/DIVERGENCES.md, DIV-041).
+// world refuses the raise at admission (docs/divergences, DIV-041).
 //
 // VERSION 54 adds SuppressCorpseLoot at entity offset +260. It is the stable
 // template property that decides whether death creates item loot, so omitting it

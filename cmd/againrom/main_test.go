@@ -1617,7 +1617,7 @@ func TestChargenGeneration(t *testing.T) {
 }
 
 // TestNewGameOpensGenerationDirectly is the owner-reversal hotfix's own proof
-// (docs/hotfix/LEDGER.md): a default run's window opens the main menu and
+// (docs/archive/hotfix/LEDGER.md): a default run's window opens the main menu and
 // nothing else; NEW GAME there arms generation for mission 10 directly and a
 // legal confirm starts it; the map picker is unreachable without -picker and
 // IS reachable with it.

@@ -692,7 +692,7 @@ func TestAC1TheNoFlagPartyMatchesTodaysHeroLiterally(t *testing.T) {
 // false — even though FigureDir here already names the fighter direction.
 // The fallback now keeps the requested archetype's own Fighter bit AND now
 // reports HealthColumn true, which is this story's own fix: the owner's
-// witnessed constant 100 (docs/1224, docs/1225) traced to this exact Profile
+// witnessed constant 100 (docs/story/1201_1300/1224, docs/story/1201_1300/1225) traced to this exact Profile
 // still gating PartySpawnWithTable's health arm shut even though the graph had
 // everything it needed.
 func TestMissionPartyWithNoHumansCollectionCarriesTheRequestedArchetype(t *testing.T) {

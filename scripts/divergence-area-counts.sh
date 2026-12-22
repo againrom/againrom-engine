@@ -9,11 +9,7 @@ files=0
 total_rows=0
 total_active=0
 total_bytes=0
-for file in docs/divergences/*.md; do
-	if [ ! -f "$file" ]; then
-		printf 'no divergence area files found\n' >&2
-		exit 1
-	fi
+for file in $(find docs/divergences -mindepth 2 -name '*.md' | sort); do
 	rows=$(awk -F '|' '$2 ~ /^[[:space:]]*DIV-[0-9]+[[:space:]]*$/ { n++ } END { print n+0 }' "$file")
 	active=$(awk -F '|' '$2 ~ /^[[:space:]]*DIV-[0-9]+[[:space:]]*$/ && $(NF-1) ~ /^[[:space:]]*(OPEN|ACCEPTED)[[:space:]]*$/ { n++ } END { print n+0 }' "$file")
 	bytes=$(wc -c < "$file")
@@ -23,4 +19,5 @@ for file in docs/divergences/*.md; do
 	total_active=$((total_active + active))
 	total_bytes=$((total_bytes + bytes))
 done
+[ "$files" -gt 0 ] || { printf 'no divergence area files found\n' >&2; exit 1; }
 printf 'TOTAL (%s files)\t%s\t%s\t%s\n' "$files" "$total_rows" "$total_active" "$total_bytes"

@@ -7,7 +7,7 @@ import (
 )
 
 // TestCitySaveNoticeNamesEachApproximation is a direct, fixture-free check
-// on cityExportNotice: each DIVERGENCES.md row this story added must appear
+// on cityExportNotice: each docs/divergences row this story added must appear
 // in the disclosed notice exactly when its own writer condition holds, and
 // the notice must stay empty whenever none of them do or the export is a
 // mission-path one (out of scope, no notice).

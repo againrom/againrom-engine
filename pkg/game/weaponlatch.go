@@ -33,7 +33,7 @@ import "againrom/pkg/mapload"
 // this package's own source and fails when PartyMember.WeaponMaterialized is
 // assigned anywhere but here, or mentioned in a file the closure table does not
 // name. The table it keeps honest is the write/read enumeration in
-// docs/1005-interactive-doll/closure.md. A comment asking the next reader to
+// docs/story/1001_1100/1005-interactive-doll/closure.md. A comment asking the next reader to
 // remember would not have failed anything.
 
 // materializeStartingWeapon raises the latch on member. It is the ONLY

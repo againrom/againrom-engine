@@ -217,7 +217,7 @@ const (
 	// THE FRACTIONAL DIGIT IS AUTHORED AND THE VALUE IS NOT. The load is a
 	// decoded quantity with a decoded derivation; how the original's own
 	// sheet turns that integer into the number on screen is not decoded,
-	// and this build divides by ten. DIVERGENCES.md DIV-222 carries the row.
+	// and this build divides by ten. docs/divergences DIV-222 carries the row.
 	//
 	// It is stated for a subject whose producer filled it in
 	// (PanelSubject.WeightKnown) and that is a player character (DIV-1857):

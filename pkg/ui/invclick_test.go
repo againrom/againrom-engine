@@ -8,7 +8,7 @@ import (
 )
 
 // The inventory's own boxes swallow their own clicks (hotfix,
-// docs/hotfix/LEDGER.md).
+// docs/archive/hotfix/LEDGER.md).
 //
 // Every case below is stated over the ORDERS AND THE SELECTION rather than over
 // the guard's own flag: what the defect looked like to the owner is a press on

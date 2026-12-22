@@ -14,7 +14,7 @@ import (
 // Layout constants for the ROM1 .alm map container (little-endian): a 20-byte
 // file header, then recordCount records, each a 20-byte header
 // [tag=7][hdrLen=20][payloadSize][typeId][f32] followed by pure payload
-// (ALM-FRAME-031). See the package doc and docs/0003-alm-container/spec.md.
+// (ALM-FRAME-031). See the package doc and docs/story/1_100/0003-alm-container/spec.md.
 const (
 	fileMagic  = 0x0052374D // file header[0x00] "M7R\x00" as a little-endian u32
 	fileHdrLen = 20         // file header[0x04]; the header's own length, constant
@@ -422,7 +422,7 @@ func Impassable(cell uint16) bool { return cell&TileImpassable != 0 }
 // 20-byte header, so an empty (payloadSize 0) record is typed directly.
 //
 // Acceptance is the loader's, with three deliberate exceptions named in
-// docs/0003-alm-container/spec.md: type-0 is required, every size constraint
+// docs/story/1_100/0003-alm-container/spec.md: type-0 is required, every size constraint
 // stays a rejection, and formatVersion 1000 is refused as unimplemented. A
 // record the file omits is not an error — Objects, Groups, Units and the
 // trigger sections come back empty and Overlay is manufactured, exactly as the

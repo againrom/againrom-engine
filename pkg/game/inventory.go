@@ -26,7 +26,7 @@ func memberFigure(m mapload.PartyMember) (data.FigureDir, int) {
 }
 
 // buildInventorySubject is T4's builder (plan D-6, D-11), widened by
-// docs/0136-armour-counts T5 (spec FR-10d) to compose from the member's
+// docs/story/101_200/0136-armour-counts T5 (spec FR-10d) to compose from the member's
 // WHOLE WORN SET rather than his weapon alone: it takes an entry source,
 // reads the archive, PAINTS THE FIGURE, and returns the finished subject
 // alongside every address it could not read, IN ADDRESS ORDER — figure

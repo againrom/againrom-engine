@@ -1,4 +1,4 @@
-// Package game milestone-2 acceptance instrument (docs/1140/story.md), owner
+// Package game milestone-2 acceptance instrument (docs/story/1101_1200/1140/story.md), owner
 // milestone 2 (pipeline/SAV-COMPLETION.md): an original ROM1 mission SAV
 // reads back completely.
 //

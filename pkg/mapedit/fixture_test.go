@@ -1,6 +1,6 @@
 package mapedit_test
 
-// The measuring apparatus for the edit model (docs/0025-mapedit-model): a rich
+// The measuring apparatus for the edit model (docs/story/1_100/0025-mapedit-model): a rich
 // synthetic map emitted in both record orders, a frame walk written from the
 // container contract, and the carried-bytes comparator. Nothing in this file
 // calls pkg/mapedit — a witness that asked the model where a region is would
@@ -21,7 +21,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// The container layout (docs/0003-alm-container): a 20-byte file header, then
+// The container layout (docs/story/1_100/0003-alm-container): a 20-byte file header, then
 // ten records, each a 20-byte header followed by its pure payload, tiling the
 // file exactly.
 // ---------------------------------------------------------------------------

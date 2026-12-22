@@ -1,6 +1,6 @@
 package game
 
-// The shot-marker hotfix (implementation/docs/hotfix/LEDGER.md): a book cast
+// The shot-marker hotfix (implementation/docs/archive/hotfix/LEDGER.md): a book cast
 // alone, with no attack order, must draw no shot marker, even where the
 // world's entity id 0 sits far enough away to pass every other gate the
 // marker checks. Entity id 0 is an ordinary placed unit (mapload places the

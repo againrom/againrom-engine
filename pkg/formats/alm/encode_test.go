@@ -1,7 +1,7 @@
 package alm_test
 
 // Tests for the write half of the type-0 string-field codecs
-// (docs/0025-mapedit-model). Every fixture is a synthetic byte stream built by
+// (docs/story/1_100/0025-mapedit-model). Every fixture is a synthetic byte stream built by
 // the 0003 builders in alm_test.go; no test reads a file from disk. Every
 // non-ASCII value appears as a code point escape or as raw bytes, never as
 // literal text in this source.

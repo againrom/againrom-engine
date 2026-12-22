@@ -2,5 +2,5 @@
 // archives and the loose files beside them.
 //
 // Tier: pkg/vfs may import pkg/formats/res and the Go standard library.
-// See docs/ARCHITECTURE.md.
+// See docs/engine/ARCHITECTURE.md.
 package vfs

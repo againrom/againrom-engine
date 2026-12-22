@@ -1,6 +1,7 @@
 package storydoc
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,13 +21,13 @@ func repoRoot(t *testing.T) string {
 
 func firstBound(t *testing.T, root string) int {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, "docs", "STORY-FORMAT.md"))
+	b, err := os.ReadFile(filepath.Join(root, "docs", "engine", "STORY-FORMAT.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := regexp.MustCompile(`from story (\d+) on`).FindSubmatch(b)
 	if m == nil {
-		t.Fatal("docs/STORY-FORMAT.md names no first bound story")
+		t.Fatal("docs/engine/STORY-FORMAT.md names no first bound story")
 	}
 	n, _ := strconv.Atoi(string(m[1]))
 	return n
@@ -35,22 +36,33 @@ func firstBound(t *testing.T, root string) int {
 func TestStoryDocumentsFollowTheFormat(t *testing.T) {
 	root := repoRoot(t)
 	first := firstBound(t, root)
-	dirs, err := filepath.Glob(filepath.Join(root, "docs", "[0-9][0-9][0-9][0-9]"))
+	dirs, err := filepath.Glob(filepath.Join(root, "docs", "story", "*", "[0-9][0-9][0-9][0-9]"))
+	if err != nil || len(dirs) == 0 {
+		t.Fatalf("docs/story: %d stories (%v)", len(dirs), err)
+	}
+	flat, err := filepath.Glob(filepath.Join(root, "docs", "[0-9][0-9][0-9][0-9]"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	dirs = append(dirs, flat...)
 	for _, d := range dirs {
 		id, _ := strconv.Atoi(filepath.Base(d))
 		if id < first {
 			continue
 		}
+		at, _ := filepath.Rel(root, d)
+		at = filepath.ToSlash(at)
+		lo := (id-1)/100*100 + 1
+		if want := fmt.Sprintf("docs/story/%d_%d/%04d", lo, lo+99, id); at != want {
+			t.Errorf("%s belongs at %s", at, want)
+		}
 		b, err := os.ReadFile(filepath.Join(d, "story.md"))
 		if err != nil {
-			t.Errorf("docs/%s: no story.md (%v)", filepath.Base(d), err)
+			t.Errorf("%s: no story.md (%v)", at, err)
 			continue
 		}
 		for _, p := range Check(string(b)) {
-			t.Errorf("docs/%s/story.md: %s", filepath.Base(d), p)
+			t.Errorf("%s/story.md: %s", at, p)
 		}
 	}
 }

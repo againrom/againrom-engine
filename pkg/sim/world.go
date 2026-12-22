@@ -1289,7 +1289,7 @@ func experienceFault(e Entity) error { return experienceSlotFault(e.XPSlot) }
 // EquipmentRuntimePresent actors carry their own saved Reach/AttackCharge/
 // AttackRelax bytes, never folded by this package's own constructor, and a
 // saved reach of 0 is a value the basis decode legitimately produces
-// (docs/1110/handoff.md's "EquipmentRuntimePresent discriminates saved
+// (docs/story/1101_1200/1110/handoff.md's "EquipmentRuntimePresent discriminates saved
 // Reach/Charge/Relax bytes, including reach zero"). Refusing it here would
 // reject an original SAV this package must still load.
 func reachFault(e Entity) error {
@@ -2075,7 +2075,7 @@ type World struct {
 
 	// rawSessionHead and rawSessionMid are the two opaque session-block spans
 	// ImportOriginalSession carries in from an original save and nothing in
-	// this package reads (SAV-SESS-031, docs/1130/story.md).
+	// this package reads (SAV-SESS-031, docs/story/1101_1200/1130/story.md).
 	rawSessionHead [sessionRawHeadLen]byte
 	rawSessionMid  [sessionRawMidLen]byte
 	sessionExtras  SessionExtras

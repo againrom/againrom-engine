@@ -312,7 +312,7 @@ func campaignFlowValueDiff(t *testing.T, name string, a, b any) {
 }
 
 func TestModMissionFlowDocumentationLoadsFromFolder(t *testing.T) {
-	doc, err := os.ReadFile("../../docs/MODS.md")
+	doc, err := os.ReadFile("../../docs/mods/MODS.md")
 	if err != nil {
 		t.Fatal(err)
 	}

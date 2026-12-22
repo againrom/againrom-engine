@@ -1,4 +1,4 @@
-// Package game original-SAV byte-identity census (docs/1197/story.md).
+// Package game original-SAV byte-identity census (docs/story/1101_1200/1197/story.md).
 //
 // THE QUESTION THIS ANSWERS. pipeline/SAV-COMPLETION.md's milestone 2 compares
 // thirteen structure rows raw-file-to-live over the discovered corpus, each row

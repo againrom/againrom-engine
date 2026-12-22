@@ -8,11 +8,11 @@
 // has-palette flag; decoded pixels keep their palette indices, and Frame.RGBA
 // resolves them through the sheet's own table or another one. Malformed input is
 // rejected with an error and no result, never a panic. See
-// docs/0002-sprites-256/spec.md for the byte-level format.
+// docs/story/1_100/0002-sprites-256/spec.md for the byte-level format.
 //
 // Tier: pkg/formats/* is the lowest layer. This package imports the Go
 // standard library and pkg/formats/pal, the one reader of the palette layout —
 // .256 carries no strings, so unlike the archive/registry readers it needs no
 // CP866 decoder. The boundary is enforced by internal/archtest and documented
-// in docs/ARCHITECTURE.md.
+// in docs/engine/ARCHITECTURE.md.
 package spr256

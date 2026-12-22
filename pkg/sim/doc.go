@@ -20,5 +20,5 @@
 // What that proves is lexical: no such import, type name or literal occurs in
 // these files. It does not prove that nondeterminism cannot arrive some other
 // way — a float reached through another package's untyped constant (math.Pi) is
-// invisible to it. See docs/ARCHITECTURE.md.
+// invisible to it. See docs/engine/ARCHITECTURE.md.
 package sim

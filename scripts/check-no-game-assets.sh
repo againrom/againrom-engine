@@ -12,7 +12,7 @@
 # not trip the guard — only tracked content can. Detection is by path
 # (case-insensitive, end-anchored game-asset extension), so a document that merely
 # mentions these extensions is never flagged. Third-party source has no matchable
-# signature; its exclusion is a provenance-review policy (docs/PROVENANCE.md), not
+# signature; its exclusion is a provenance-review policy (docs/engine/PROVENANCE.md), not
 # something this guard claims to detect.
 set -eu
 

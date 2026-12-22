@@ -1,7 +1,7 @@
 package game
 
 // The 28-slot cursor registry's own load, from archive bytes to a resolved
-// pkg/ui.CursorRegistry (docs/1030-cursor-lifecycle B1).
+// pkg/ui.CursorRegistry (docs/story/1001_1100/1030-cursor-lifecycle B1).
 //
 // This is an internal test because cursorRegistrations is unexported: the
 // order/name/hotspot/period table this file compares LoadCursorRegistry's

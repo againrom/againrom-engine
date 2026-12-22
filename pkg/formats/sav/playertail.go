@@ -28,7 +28,7 @@ const PlayerTailFormationByte = 0x1f
 // (+0x1e) has three known readers and no known writer (a stride-50 matrix
 // subscript on a second, unidentified object) — neither is a decoded field,
 // since neither claim gives either byte a value this project could apply.
-// docs/DIVERGENCES.md records the open span.
+// docs/divergences records the open span.
 type PlayerTail struct {
 	Raw [PlayerTailLen]byte
 }

@@ -10,7 +10,7 @@ import (
 // oy), the one shape every caller here builds and the geometry tests
 // observe; no rotation or shear, because the step below reads the scale off
 // GeoM's own diagonal term — as owner decision method B ("sharp bilinear",
-// engine/docs/HOTFIXES.md): a nearest-neighbour upscale of src to the
+// engine/docs/archive/HOTFIXES.md): a nearest-neighbour upscale of src to the
 // largest integer factor not exceeding s, then one bilinear resize to op's
 // exact placement. That fixes the uneven column/row pixel widths a single
 // FilterNearest draw leaves at a non-integer scale (the owner's 1920- and

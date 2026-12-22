@@ -1,15 +1,10 @@
-// Package divledger reads a divergence-ledger table -- the `| DIV-NNNN | ... |`
-// row format `docs/DIVERGENCES.md` (now an index) defines and every file under
-// `docs/divergences/` carries -- the same way `pipeline/check-div-claims.sh`
-// does, so a Go reader and that seat-owned shell script never disagree about
-// where a cell boundary falls.
+// Package divledger is the one reader of the divergence ledger: the
+// `| DIV-NNNN | ... |` rows under docs/divergences/<state>/<game>/ and in
+// closed.md, in the row format docs/divergences/README.md states.
 //
-// WHY A SHARED PACKAGE AND NOT A SECOND COPY OF THE PARSER.
-// `pipeline/check-div-claims.sh` is a seat-owned file this repository cannot
-// edit, so its own `esplit` awk function is the reference implementation;
-// Esplit below is the same algorithm, not a reimplementation from the row
-// format's written description, so the two cannot drift apart by one of them
-// reading the rule differently.
+// Esplit is the algorithm of the `esplit` awk function in the seat-owned
+// pipeline/check-div-claims.sh, which this repository cannot edit, so the two
+// never disagree about where a cell ends.
 //
 // DIV-237
 package divledger
@@ -17,15 +12,28 @@ package divledger
 import (
 	"bufio"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
-// Columns lists the nine cells every ledger row carries, in the order
-// `docs/DIVERGENCES.md`'s own "The row format" table declares them.
+// Dir is the ledger's directory under the module root, Closed the file in it
+// that holds the closed rows.
+const (
+	Dir    = "docs/divergences"
+	Closed = "closed.md"
+)
+
+// States and Games name the two folder levels of the ledger's area files.
+var (
+	States = []string{"owner-accepted", "accepted", "unknown"}
+	Games  = []string{"base", "rom1", "rom2"}
+)
+
+// Columns lists the nine cells every ledger row carries, in order.
 var Columns = []string{
 	"ID",
 	"Subsystem",
@@ -61,6 +69,28 @@ func (r Row) ID() string { return r.Cells["ID"] }
 // rather than reading the wrong cell for it).
 func (r Row) Cell(name string) string { return r.Cells[name] }
 
+// noDirective holds the Owner directive cells that state no directive.
+var noDirective = []string{"", "-", "--", "—", "–", "none"}
+
+// State returns the state folder the row's Type, Status and Owner directive
+// cells name, or "closed" for a row that belongs in closed.md.
+func (r Row) State() (string, error) {
+	typ, status := r.Cell("Type"), r.Cell("Status")
+	if !slices.Contains([]string{"UNKNOWN", "CONFLICT", "DEVIATION", "HOTFIX", "FIDELITY-DEBT"}, typ) ||
+		!slices.Contains([]string{"OPEN", "ACCEPTED", "CLOSED"}, status) {
+		return "", fmt.Errorf("Type %q or Status %q is not in the row format", typ, status)
+	}
+	switch {
+	case status == "CLOSED":
+		return "closed", nil
+	case status == "ACCEPTED" && !slices.Contains(noDirective, strings.ToLower(r.Cell("Owner directive"))):
+		return "owner-accepted", nil
+	case status == "OPEN" && typ == "UNKNOWN":
+		return "unknown", nil
+	}
+	return "accepted", nil
+}
+
 // Esplit splits a markdown table row on a `|` NOT preceded by `\`, matching
 // `pipeline/check-div-claims.sh`'s own `esplit` awk function: an escaped pipe
 // is parked on a byte no ledger row contains (U+0001) before the split and
@@ -82,39 +112,11 @@ func cell(s string) string {
 }
 
 // ParseFile reads one ledger-format markdown file: zero or more `## ` section
-// headings, and zero or more `| DIV-NNNN | ... |` data rows, each mapped onto
-// Columns BY FIXED POSITION rather than by a header row read from the file.
-//
-// THIS WAS ONCE HEADER-DRIVEN, AND THE OLD SINGLE-FILE LEDGER IS WHY IT IS
-// NOT ANY MORE. A first version of this function required a literal
-// `| ID | ... |` header line before it would recognize any `| DIV-` row in
-// the section that followed, the same way a rendered markdown table needs
-// its header first. Running it against `07cddcf`'s pre-split
-// `docs/DIVERGENCES.md` for `cmd/divreconstruct`'s own proof silently
-// dropped 15 of 510 rows: that file's own "Divergences" section opens with a
-// short, blank-line-separated run of individually spotlighted rows --
-// `DIV-1329`, `DIV-1295`, `DIV-805`, `DIV-804`, ... down to `DIV-778` and
-// `DIV-779` -- BEFORE its own `| ID | Subsystem | ... |` header line, which
-// does not appear until several lines later. Those 15 rows are real,
-// un-duplicated content (each id occurs exactly once in the file); they are
-// simply placed ahead of the header that would otherwise license reading
-// them. `pipeline/check-div-claims.sh` never has this problem, because it
-// was never header-driven either: its own awk reads `Type` and `Status` from
-// hardcoded field positions 7 and 10 regardless of whether its `want`
-// variable (set only once, the FIRST time an `| ID |` line is seen in the
-// WHOLE file, not per section) has been set yet. Matching that reference
-// behaviour -- a fixed column order, not a discovered one -- is what fixes
-// this: `docs/DIVERGENCES.md`'s own "row format" table already commits every
-// reader to the same nine columns in the same order, so a row does not need
-// its own file to repeat that order before it can be read.
-//
-// A `| ID | ... |` line is therefore never treated as structural; it is just
-// prose that happens to start with `|` and is skipped like any other
-// non-`| DIV-` line. A row whose own cell count does not equal len(Columns)
-// is still reported as an error naming the file, line and count -- the same
-// defect `check-div-claims.sh` refuses to scan past silently -- a shifted
-// cell is worse than a missing row, since Status (which many callers gate
-// on) would otherwise silently read a neighbouring cell instead.
+// headings, and zero or more `| DIV-NNNN | ... |` data rows. Cells map onto
+// Columns by fixed position, as check-div-claims.sh reads them, so a row
+// before its table's header line is still read. A row whose cell count is not
+// len(Columns) is an error naming file, line and count: a shifted cell would
+// otherwise pass a neighbour's text off as Status.
 func ParseFile(path string) ([]Row, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -159,23 +161,35 @@ func ParseFile(path string) ([]Row, error) {
 	return rows, nil
 }
 
-// ParseGlob parses every file matching pattern (filepath.Glob), in sorted
-// path order, and concatenates their rows. Every area file under
-// `docs/divergences/` shares this row format, so scanning the whole
-// directory this way is how `cmd/divcensus` and this package's own guard
-// tests read the split ledger as one logical table.
-func ParseGlob(pattern string) ([]Row, error) {
-	matches, err := filepath.Glob(pattern)
+// Files returns the slash-separated path, relative to dir, of every area file
+// under dir, in path order: each .md file but the index and the closed rows.
+func Files(dir string) ([]string, error) {
+	var out []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".md" {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if rel = filepath.ToSlash(rel); err == nil && rel != "README.md" && rel != Closed {
+			out = append(out, rel)
+		}
+		return err
+	})
+	if err == nil && len(out) == 0 {
+		err = fmt.Errorf("divledger: no area file under %s", dir)
+	}
+	return out, err
+}
+
+// ParseTree reads the live rows of every area file under dir as one table.
+func ParseTree(dir string) ([]Row, error) {
+	files, err := Files(dir)
 	if err != nil {
 		return nil, err
 	}
-	sort.Strings(matches)
-	if len(matches) == 0 {
-		return nil, fmt.Errorf("divledger: glob %q matched no file", pattern)
-	}
 	var all []Row
-	for _, m := range matches {
-		rs, err := ParseFile(m)
+	for _, f := range files {
+		rs, err := ParseFile(filepath.Join(dir, f))
 		if err != nil {
 			return nil, err
 		}

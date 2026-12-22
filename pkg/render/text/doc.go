@@ -25,6 +25,6 @@
 // wrong.
 //
 // Tier: this package imports nothing inside the module and nothing outside the
-// standard library; internal/archtest holds it to that. See docs/ARCHITECTURE.md
-// and docs/0050-text/spec.md.
+// standard library; internal/archtest holds it to that. See docs/engine/ARCHITECTURE.md
+// and docs/story/1_100/0050-text/spec.md.
 package text

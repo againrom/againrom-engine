@@ -33,7 +33,7 @@ type SavedCellActorSlot struct {
 // bytes in cellTail; this holds the layer count, both residue spans, the two
 // movement-domain actor keys and their rebind, and the Sack/SpellEffect
 // layer keys — carried opaquely because this build has no live identity
-// registry for either class yet (docs/DIVERGENCES.md).
+// registry for either class yet (docs/divergences).
 type SavedCellRecord struct {
 	Cell                uint16
 	LayerCount          uint8

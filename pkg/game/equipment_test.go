@@ -90,7 +90,7 @@ func TestRefreshEquipmentRecomposesNothingWhenTheEquipmentHasNotChanged(t *testi
 
 // TestRefreshEquipmentDrawsEveryOccupiedSlotsIconIncludingTheTwelfth is
 // TestRefreshEquipmentDrawsOnlySlotOnesIconEvenWhenSlotTwelveIsWorn's own
-// successor — RENAMED AND RE-PINNED (docs/0136-armour-counts T5: spec
+// successor — RENAMED AND RE-PINNED (docs/story/101_200/0136-armour-counts T5: spec
 // FR-10b, FR-10c), because the fact it asserted STOPPED BEING TRUE. That
 // test pinned a disclosed limit: composeInventorySubject (inventory.go)
 // painted and composed slot 1 alone, so a piece worn in slot 12 moved the

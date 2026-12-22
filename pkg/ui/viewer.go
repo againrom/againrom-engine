@@ -929,7 +929,7 @@ type Viewer struct {
 	invHasSubject bool
 	hudHidden     [hudPanelCount]bool
 
-	// The command panel (docs/1028-command-panel; commandpanel.go). It lives
+	// The command panel (docs/story/1001_1100/1028-command-panel; commandpanel.go). It lives
 	// here for invSubject's own reason at the top of this block: a mission's
 	// own open door hands the front end nothing but *ui.Viewer and its seams.
 	//
@@ -2829,7 +2829,7 @@ type Input struct {
 func readInput() Input {
 	cx, cy := ebiten.CursorPosition()
 	_, wy := ebiten.Wheel()
-	// THE FOUR LETTER KEYS ARE GONE (docs/1028-command-panel contract B4;
+	// THE FOUR LETTER KEYS ARE GONE (docs/story/1001_1100/1028-command-panel contract B4;
 	// `DIV-233`): the camera keeps only the arrows, freeing A, D, W and S for
 	// the command panel's own accelerators (Attack and Move: `A`, `S` and `D`
 	// go to the display switches, B5) and the panel's own key vocabulary

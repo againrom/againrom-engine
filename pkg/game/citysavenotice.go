@@ -7,7 +7,7 @@ import (
 )
 
 // cityExportNotice returns a player-facing disclosure naming which
-// DIVERGENCES.md approximation a city SAV export actually used (DIV-1319,
+// docs/divergences approximation a city SAV export actually used (DIV-1319,
 // DIV-1320, DIV-1321, DIV-1322), or "" when none applied. It only reads state
 // a writer already decided a few lines earlier (fameForOriginal,
 // ExportNativeCitySave's DIV-1320 fallback, citySaveAdvisory); it refuses

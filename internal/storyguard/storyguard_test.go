@@ -223,7 +223,7 @@ func TestScanAppliesTheExceptionList(t *testing.T) {
 
 // TestScanReadsNamesTagsLiteralsAndGroups proves each new reader on a
 // synthetic tree: the filesystem walker reports a story-numbered directory and
-// non-.go file but exempts docs/<NNNN>; the go/ast walker reports a struct tag
+// non-.go file but exempts docs/story/<range>/<NNNN>; the go/ast walker reports a struct tag
 // and a story-shaped string literal but not a bare digit run in a literal; the
 // comment walker counts AC, SC and zero-padded story numbers and one group
 // over the line ceiling.
@@ -238,7 +238,7 @@ func TestScanReadsNamesTagsLiteralsAndGroups(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	mk("docs/"+"1170/story.md", "x")
+	mk("docs/story/1101_1200/"+"1170/story.md", "x")
 	mk("pkg/probe1170/data1170.txt", "x")
 	mk("scenarios/1170-a.json", "{}")
 	mk("scenarios/plain.json", "{}")

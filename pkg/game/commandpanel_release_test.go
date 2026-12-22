@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestReleaseCommandPanelArtAndLabelsComposeFromTheRealInstall is docs/1028-
+// TestReleaseCommandPanelArtAndLabelsComposeFromTheRealInstall is docs/story/1001_1100/1028-
 // command-panel contract B1's own install-gated witness, composed WITH the
 // story rather than as a follow-up. It reads ONE root, releaseFront's own
 // contract; pipeline/check-release-tests.sh runs this whole package's suite

@@ -29,7 +29,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// .res archives (RES-HDR-002..RES-NODE-008; see docs/0001-res-archive/spec.md)
+// .res archives (RES-HDR-002..RES-NODE-008; see docs/story/1_100/0001-res-archive/spec.md)
 // ---------------------------------------------------------------------------
 
 // File is one file to place in a synthetic archive. Path is slash-separated and
@@ -425,7 +425,7 @@ func flat(w, h int, r, g, b uint8) *image.RGBA {
 func sortStrings(s []string) { sort.Strings(s) }
 
 // ---------------------------------------------------------------------------
-// .alm maps (ALM-FRAME-031 corrected framing; see docs/0003-alm-container/spec.md)
+// .alm maps (ALM-FRAME-031 corrected framing; see docs/story/1_100/0003-alm-container/spec.md)
 // ---------------------------------------------------------------------------
 
 // ALMObject is one placed type-4 record. Every field is written verbatim at its

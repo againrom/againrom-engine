@@ -132,7 +132,7 @@ func (w *World) ItemWeights() []ItemWeight {
 // refusing would make a script's own give-item instant able to fail a
 // mission.
 //
-// DIVERGENCES.md DIV-223 carries the row: the original's weight travels on
+// docs/divergences DIV-223 carries the row: the original's weight travels on
 // the item object, so it has no undeclared case, and the cost of resolving
 // above the determinism wall is a producer population that has to be kept
 // complete by hand.

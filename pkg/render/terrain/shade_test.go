@@ -3,7 +3,7 @@ package terrain_test
 // Tests for the shading-transform / interpolation API of pkg/render/terrain.
 //
 // Every expected value below is DERIVED FROM THE SPEC FORMULA
-// (docs/0007-terrain-lighting/spec.md, TERR-LIGHT-019). Per channel, in integers:
+// (docs/story/1_100/0007-terrain-lighting/spec.md, TERR-LIGHT-019). Per channel, in integers:
 //
 //	out = clamp( ((chan + tint) * (96 − level)) / 32, 0, 255 )   (truncate toward zero)
 //

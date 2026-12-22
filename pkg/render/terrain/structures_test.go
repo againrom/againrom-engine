@@ -11,7 +11,7 @@ import (
 )
 
 // The structure layer's geometry, over hand-computed strips
-// (docs/0054-structure-art: AC-3).
+// (docs/story/1_100/0054-structure-art: AC-3).
 //
 // EVERY LITERAL BELOW IS STATED OVER 32-PIXEL CELLS, and TestStructureCellSize
 // pins that. Nothing here opens an archive or reads an install: a class is a

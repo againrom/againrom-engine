@@ -1217,7 +1217,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 		// THE SHARED MANAGER TRAVELS WITH THE VIEWER, on the same statement as
 		// commandMode above, so the animated attack pointer (B3) reads the
 		// SAME current-cursor state every other screen this session shows
-		// does, rather than a second manager nobody set (docs/1030-cursor-
+		// does, rather than a second manager nobody set (docs/story/1001_1100/1030-cursor-
 		// lifecycle B2 "one manager, one current cursor").
 		v.SetCursorManager(f.cursor)
 		if f.adoptRestoredApplication(v) {

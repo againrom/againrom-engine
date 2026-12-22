@@ -12,7 +12,7 @@ import (
 )
 
 // Acceptance tests for the town square's own picture (1016). Every
-// expectation is transcribed from docs/1016-town-square/spec.md, not read
+// expectation is transcribed from docs/story/1001_1100/1016-town-square/spec.md, not read
 // back out of the code.
 
 // synthTownSquareScene is a scene filled with 0x40 that answers the four

@@ -217,7 +217,7 @@ func report(w io.Writer, name string, v ui.TipPanelView, chosen image.Rectangle,
 // live-pixel total is stated in the format's own vocabulary. "Two of the
 // school's three skill cells are completely covered while the tip shows" is
 // the sentence a reader planning around this can evaluate, and it is what
-// docs/DIVERGENCES.md DIV-162 now quotes.
+// docs/divergences DIV-162 now quotes.
 //
 // THE FIGURES ARE THIS GAME STATE'S, NOT THE SCREEN'S. Each room is opened
 // from a fresh front end with no campaign loaded, so a control a room

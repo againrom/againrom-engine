@@ -33,5 +33,5 @@
 //
 // Tier: pkg/formats/databin is held to the STANDARD LIBRARY. It converts no
 // text, so it takes no text-encoding dependency and the import check denies it
-// the formats tier's grant. See docs/ARCHITECTURE.md.
+// the formats tier's grant. See docs/engine/ARCHITECTURE.md.
 package databin

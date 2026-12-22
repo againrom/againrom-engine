@@ -38,9 +38,9 @@
 // height displacement TERR-GEOM-031, TERR-GEOM-035, TERR-EDGE-024..026); the
 // compositors, the canvas and its origin, scaling, placeholder fill and
 // image output are the project's own engineering. See
-// docs/0004-terrain-viewer/spec.md and
-// docs/0012-height-displaced-terrain/spec.md.
+// docs/story/1_100/0004-terrain-viewer/spec.md and
+// docs/story/1_100/0012-height-displaced-terrain/spec.md.
 //
 // Tier: pkg/render/terrain imports the standard library only.
-// See docs/ARCHITECTURE.md.
+// See docs/engine/ARCHITECTURE.md.
 package terrain

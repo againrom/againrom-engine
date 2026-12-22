@@ -21,5 +21,5 @@
 // package that PARSES the definition table is not on that list and is not
 // reached from here: a collection arrives through the interface pkg/data
 // declares, so the table crosses the tier boundary as behaviour rather than as a
-// type. See docs/ARCHITECTURE.md.
+// type. See docs/engine/ARCHITECTURE.md.
 package mapload

@@ -295,7 +295,7 @@ func TestStructureShadowShiftSuppressionAC6(t *testing.T) {
 }
 
 // TestStructureShadowNeverFloatsFreeOfItsCaster is the hotfix witness
-// (docs/hotfix/LEDGER.md, DIV-068) for the owner's report of a ground
+// (docs/archive/hotfix/LEDGER.md, DIV-068) for the owner's report of a ground
 // symbol's shadow appearing "somewhere unrelated to it" at certain times of
 // day. It sweeps the whole day-night cycle for both a normal-ShadowY class
 // (28, 40, 55 — the shipped roster's own range, TERR-SHDW-136(c)) and the
@@ -310,7 +310,7 @@ func TestStructureShadowShiftSuppressionAC6(t *testing.T) {
 // Before this hotfix StructureShadowPlace had no ShadowY guard at all: a
 // sentinel class's shadow displaced by StructureShadowShift's own
 // arithmetic and drew wherever that landed, which — measured with the real
-// Viewer/Camera pair and no game data (docs/hotfix/LEDGER.md, DIV-068) —
+// Viewer/Camera pair and no game data (docs/archive/hotfix/LEDGER.md, DIV-068) —
 // a resizable window the size of the original's own largest shipped
 // resolution (1024x768, SESS-VIEW-028) or larger can bring back on screen
 // near the sun's daily and nightly zero-crossings, floating apart from any
@@ -476,7 +476,7 @@ func TestGeometryTotalityAC9(t *testing.T) {
 	}
 }
 
-// TestBlitShadowAC4 covers the recolour law's own AC-4 (docs/0101-shadows),
+// TestBlitShadowAC4 covers the recolour law's own AC-4 (docs/story/101_200/0101-shadows),
 // unchanged by this story.
 func TestBlitShadowAC4(t *testing.T) {
 	frameA := &terrain.StaticFrame{Width: 2, Height: 2, Pixels: []terrain.StaticPixel{

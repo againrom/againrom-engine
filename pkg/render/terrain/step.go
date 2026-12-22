@@ -14,7 +14,7 @@ import "sort"
 // rejecting or clamping the input, is this project's choice (spec
 // Constraints, R-3).
 //
-// See docs/0012-height-displaced-terrain/spec.md.
+// See docs/story/1_100/0012-height-displaced-terrain/spec.md.
 
 const (
 	// stepFracBits is the fixed-point shift the recipe accumulates in: 16.16.

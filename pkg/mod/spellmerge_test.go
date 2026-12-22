@@ -12,13 +12,13 @@ import (
 )
 
 func TestModsDocSpellNamesAreTheCatalog(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "MODS.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, section, ok := strings.Cut(string(doc), "\n## Spell names\n")
 	if !ok {
-		t.Fatal("docs/MODS.md has no Spell names section")
+		t.Fatal("docs/mods/MODS.md has no Spell names section")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
 	var got []string
@@ -38,18 +38,18 @@ func TestModsDocSpellNamesAreTheCatalog(t *testing.T) {
 		want = append(want, fmt.Sprintf("| `%s` | %s | %s |", name, number(rules.SpellGameFirst, name), number(rules.SpellGameSecond, name)))
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("docs/MODS.md Spell names:\n%s\nwant the catalog:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Errorf("docs/mods/MODS.md Spell names:\n%s\nwant the catalog:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
 func TestModsDocStatesEachFormulaKeyWithItsLimitsAndRefusal(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "MODS.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, section, ok := strings.Cut(string(doc), "\n## Spell formula tables\n")
 	if !ok {
-		t.Fatal("docs/MODS.md has no Spell formula tables section")
+		t.Fatal("docs/mods/MODS.md has no Spell formula tables section")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
 	section = strings.Join(strings.Fields(section), " ")

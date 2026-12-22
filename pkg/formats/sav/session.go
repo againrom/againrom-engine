@@ -9,7 +9,7 @@ import "fmt"
 // a check-owned slot is not overwritten there, and is instead recomputed on
 // that check's own next pass — so Registers rides beside the rest here, and
 // a consumer that restores it before that rebuild reproduces the original
-// for every slot class (docs/1130/story.md). RawHead and RawMid have no
+// for every slot class (docs/story/1101_1200/1130/story.md). RawHead and RawMid have no
 // promoted meaning (SAV-SESS-031) and are carried opaquely, never
 // interpreted.
 //

@@ -8,7 +8,7 @@ import (
 )
 
 // Layout constants for the ROM1 .reg registry (little-endian throughout). See
-// the package doc and docs/0011-reg-registry/spec.md for the byte-level format:
+// the package doc and docs/story/1_100/0011-reg-registry/spec.md for the byte-level format:
 //
 //	header (0x18) | node table (nodeCount x 0x20) | heapSize (u32) | heap
 const (

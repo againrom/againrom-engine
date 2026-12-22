@@ -941,7 +941,7 @@ func valuedArmorRow(slot, defence, absorption int32) []int32 {
 
 // witnessHumanRow is a person with real statistics, a trained skill in every
 // slot, and a mana column — the same shape of row Scrakan's own carries on
-// mission 151 (docs/hotfix/LEDGER.md), synthetic so this suite reads no
+// mission 151 (docs/archive/hotfix/LEDGER.md), synthetic so this suite reads no
 // install.
 func witnessHumanRow() []int32 {
 	return humanRow(map[int]int32{
@@ -954,7 +954,7 @@ func witnessHumanRow() []int32 {
 }
 
 // TestAPlacedPersonsSheetAtLoadEqualsAFullRecompute is the hotfix's own
-// witness (docs/hotfix/LEDGER.md): a map-placed person's combat block and
+// witness (docs/archive/hotfix/LEDGER.md): a map-placed person's combat block and
 // mana maximum, AT LOAD, must equal what mapload.ResolveEquipmentLoadout
 // plus data.HumanDef.DerivedWithLoadout give the SAME row over the SAME
 // resolved worn set — the graph a live skill-raise (pkg/game rearm.go

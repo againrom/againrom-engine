@@ -61,7 +61,7 @@ const emptyCell int32 = -1
 const defaultRange int32 = 1
 
 // weaponItemClass is field B of every item code ResolveWeapon composes: the
-// equipment slot a weapon occupies and also its class (docs/0110-inventory
+// equipment slot a weapon occupies and also its class (docs/story/101_200/0110-inventory
 // spec Terms "Item code"). Only a weapon can occupy a slot in this build
 // (spec Scope, "armours, shields and magic items"), so this is the only
 // class value this file ever writes.

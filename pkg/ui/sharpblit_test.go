@@ -1,7 +1,7 @@
 package ui
 
 // drawSharpBilinear's own tests (method B, "sharp bilinear", owner hotfix
-// decision — see engine/docs/HOTFIXES.md and the disposable prototype at
+// decision — see engine/docs/archive/HOTFIXES.md and the disposable prototype at
 // review/font-smoothing).
 //
 // EBITENGINE REFUSES A PIXEL READBACK WITH NO GRAPHICS CONTEXT — the same

@@ -5,7 +5,7 @@ import (
 	"image/draw"
 )
 
-// The mission command panel (docs/1028-command-panel spec; contract B1-B5).
+// The mission command panel (docs/story/1001_1100/1028-command-panel spec; contract B1-B5).
 //
 // IT REPLACES hudtoggles.go's FOUR AUTHORED SWITCHES IN THE SAME SLOT. What
 // moves out of the slot is only the drawn box: `TOWN-092` gives the

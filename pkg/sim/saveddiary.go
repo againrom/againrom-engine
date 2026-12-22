@@ -68,7 +68,7 @@ func savedDiaryOwnerFault(diaries []SavedDiary) error {
 // SavedDiaryEntry is the sim-layer mirror of sav.DiaryEntry: one element pair
 // departing from the array's own construction default. What either number
 // counts is Unknown (SAV-668); this project carries them, it does not
-// interpret them (docs/DIVERGENCES.md).
+// interpret them (docs/divergences).
 type SavedDiaryEntry struct {
 	Index     int
 	Count     uint32

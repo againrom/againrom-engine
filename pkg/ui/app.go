@@ -109,7 +109,7 @@ type appInput struct {
 	SecondaryPressed bool
 
 	// SecondaryReleased is the secondary button's RELEASE EDGE, added by
-	// docs/1028-command-panel for the command panel's own "right up cancels"
+	// docs/story/1001_1100/1028-command-panel for the command panel's own "right up cancels"
 	// (contract B2). Its zero value is "not released".
 	SecondaryReleased bool
 
@@ -212,7 +212,7 @@ type appInput struct {
 	Numerals bool
 
 	// Attack is the map screen's ARMING key and the command panel's own cell 0
-	// (docs/1028-command-panel contract B3). It is a press edge like every
+	// (docs/story/1001_1100/1028-command-panel contract B3). It is a press edge like every
 	// other key in this snapshot and unlike Viewer.Input's levels: a held key
 	// toggles once, where a level would flip the mode at the frame rate and
 	// leave which way up it ended a function of frame timing.
@@ -434,7 +434,7 @@ type appInput struct {
 	Right bool
 
 	// Guard, StandGround, Patrol and March are the order vocabulary's four
-	// keys, joined by Move (docs/1028-command-panel, `AI-PANEL- 053` table
+	// keys, joined by Move (docs/story/1001_1100/1028-command-panel, `AI-PANEL- 053` table
 	// entry 2) at this same story. Guard and StandGround ACT on the press;
 	// Patrol, March and Move ARM, and the next secondary press aims them —
 	// which is the attack key's own shape, reused rather than a second one
@@ -472,7 +472,7 @@ type appInput struct {
 	// Support is the second game's L order key (R2-ENGINE-1179).
 	Support bool
 	// Move is the command panel's own Move cell and its keyboard mirror
-	// (docs/1028-command-panel contract B3/B4). It arms `commandMove`
+	// (docs/story/1001_1100/1028-command-panel contract B3/B4). It arms `commandMove`
 	// exactly the way Patrol arms `commandPatrol` and March arms
 	// `commandSwarm`; the next secondary press aims it. Its zero value is
 	// "not pressed".
@@ -2054,7 +2054,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		}
 
 		// THE THREE AIMING KEYS, beside the attack key and under both of its
-		// rules (docs/1028-command-panel contract B3/B4 for Move): read BEFORE
+		// rules (docs/story/1001_1100/1028-command-panel contract B3/B4 for Move): read BEFORE
 		// the gesture, so a key and a press arriving in one frame arm and then
 		// spend in that order, and on this arm alone. Each toggles its own order,
 		// and raising any one lowers the other two — armCommand's own
@@ -2267,7 +2267,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// under the map, exactly as a nil tick is, and the keys then reach
 		// nothing.
 		//
-		// PENDING GUARD AND STAND GROUND (docs/1028-command-panel contract
+		// PENDING GUARD AND STAND GROUND (docs/story/1001_1100/1028-command-panel contract
 		// B2) join the two keys here rather than opening a second call to
 		// a.flow.stance: a press on the panel's own Guard or Stand Ground
 		// cell sets one of v's two one-shot flags (commandpanel.go), and

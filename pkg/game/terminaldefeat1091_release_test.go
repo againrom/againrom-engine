@@ -121,7 +121,7 @@ func TestReleaseTerminalDefeat1091AppNativeContinuation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	scenario, err := ReadHeadlessScenario(filepath.Join("..", "..", "docs", "1091", "terminal-defeat.json"))
+	scenario, err := ReadHeadlessScenario(filepath.Join("..", "..", "docs", "story", "1001_1100", "1091", "terminal-defeat.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

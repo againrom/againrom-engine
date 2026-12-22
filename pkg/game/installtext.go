@@ -803,7 +803,7 @@ func (w *InstallWords) Words() ui.Words {
 	}
 
 	// The command panel's eight cell labels, main.txt global slots 0-7 in the
-	// panel's own cell order (docs/1028-command-panel contract; `MENU-COMBAT-
+	// panel's own cell order (docs/story/1001_1100/1028-command-panel contract; `MENU-COMBAT-
 	// 019`). NO NAMED SLOT CONST HERE, unlike every field above: the global
 	// index IS the cell index for these eight, so a loop over ui.Words.
 	// Command's own length reads exactly the slots the panel's own cell

@@ -859,7 +859,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 			}
 		}
 		if n != 1 {
-			t.Errorf("mapWorld field %q is ruled %d times in docs/0143-save-and-load/spec.md FR-5, want exactly 1", name, n)
+			t.Errorf("mapWorld field %q is ruled %d times in docs/story/101_200/0143-save-and-load/spec.md FR-5, want exactly 1", name, n)
 		}
 	}
 	for _, set := range []map[string]bool{rides, derivable, cosmetic} {

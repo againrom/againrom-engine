@@ -606,7 +606,7 @@ func TestRenderStaticsFlaglessOutputUnchanged(t *testing.T) {
 
 // --- 0044: the resolved sun reaches the sprites --------------------------
 //
-// New assertions for docs/0044-sprite-lighting/T3 (AC-8, SC-6).
+// New assertions for docs/story/1_100/0044-sprite-lighting/T3 (AC-8, SC-6).
 
 type spriteLitWant struct {
 	row  int

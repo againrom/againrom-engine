@@ -4,8 +4,8 @@
 // control may carry the numbering this project uses for its own story and
 // experiment tracking. Two walkers read the tree: Scan's go/ast walker
 // (identifiers, comments, struct tags, string literals) and walkNames' filesystem
-// walker (directory and non-.go file names, which skips paths git ignores). Directories directly under docs/
-// are exempt because docs/<NNNN> is where a story document lives. Identifiers
+// walker (directory and non-.go file names, which skips paths git ignores).
+// docs/story/<range>/<NNNN> is exempt: a story document lives there. Identifiers
 // have one exception list, notAStoryNumber below, pinned by its own test;
 // .go file names have none. Directory names, non-.go file names, struct tags
 // and string literals carry inherited debt that is ratcheted in the same
@@ -38,8 +38,7 @@ import (
 // MinStoryNumber and MaxStoryNumber bound the digit run a 4-digit identifier
 // or file-name substring must fall inside to count as story-number-shaped.
 // The bound says the rule is about this project's own numbering rather than
-// about digits: docs/<NNNN> runs 1058-1205 at this writing, and 2000 leaves
-// headroom past a doubling of the story count.
+// about digits.
 //
 // Measured over every .go file in the module, the only 4-digit identifier run
 // outside [1000, 2000] is 0002, in TestReleaseGame0002PotionRetainsItsSavedEffect
@@ -125,7 +124,7 @@ const MaxCommentGroupLines = 12
 const LongGroupsKey = "longcommentgroups"
 
 // literalForms is the narrow set a string literal or struct tag is read for.
-var literalForms = regexp.MustCompile(`(?i)\bstory[ _-]?[0-9]{3,4}\b|\bEXP-[0-9]{3,4}\b|\bFUN_[0-9A-Fa-f]{8}\b|\bdocs/[0-9]{4}\b|\bwt-story-[0-9]{4}`)
+var literalForms = regexp.MustCompile(`(?i)\bstory[ _-]?[0-9]{3,4}\b|\bEXP-[0-9]{3,4}\b|\bFUN_[0-9A-Fa-f]{8}\b|\bdocs/(?:story/[0-9]+_[0-9]+/)?[0-9]{4}\b|\bwt-story-[0-9]{4}`)
 
 // CommentFormNames lists every comment-form counter in its fixed order.
 func CommentFormNames() []string {
@@ -285,10 +284,12 @@ func Scan(moduleRoot string) (Report, error) {
 	return report, err
 }
 
+// storyDir matches the directory of one story and of the range that holds it.
+var storyDir = regexp.MustCompile(`^docs/story/[0-9]+_[0-9]+(/[0-9]{4}[^/]*)?$`)
+
 // walkNames is the filesystem walker: it lists directories and non-.go files
 // whose base name carries a story-shaped digit run. It skips the same
-// directories Scan does. A directory directly under docs/ is exempt because
-// docs/<NNNN> holds a story document.
+// directories Scan does. storyDir is exempt.
 func walkNames(moduleRoot string) (dirs, files []string, err error) {
 	ignored := gitIgnored(moduleRoot)
 	err = filepath.Walk(moduleRoot, func(path string, info os.FileInfo, werr error) error {
@@ -309,7 +310,7 @@ func walkNames(moduleRoot string) (dirs, files []string, err error) {
 			if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
 				return filepath.SkipDir
 			}
-			if digitRun(name) != "" && filepath.Base(filepath.Dir(path)) != "docs" {
+			if digitRun(name) != "" && !storyDir.MatchString(relSlash(moduleRoot, path)) {
 				dirs = append(dirs, path)
 			}
 			return nil

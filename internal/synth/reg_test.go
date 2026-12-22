@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/formats/reg"
 )
 
-// The .reg layout, restated here from docs/0011-reg-registry/spec.md's Format
+// The .reg layout, restated here from docs/story/1_100/0011-reg-registry/spec.md's Format
 // definition tables. Every expectation in this file is computed from these
 // constants rather than from the builder under test, so a builder that agreed
 // with itself about a wrong offset still fails.

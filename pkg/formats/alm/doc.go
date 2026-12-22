@@ -17,7 +17,7 @@
 // bounds being type-0 fields that read 0 once the records are gone; a typeId at
 // or above 10 selects no case and is stepped over with no error
 // (ALM-REQ-056). This reader follows all of that. It stays deliberately
-// stricter in three places, each stated in docs/0003-alm-container/spec.md:
+// stricter in three places, each stated in docs/story/1_100/0003-alm-container/spec.md:
 // type-0 is required, every payload-size constraint remains a rejection, and
 // formatVersion 1000 is refused as an unimplemented dialect.
 //
@@ -43,10 +43,10 @@
 // formatVersion, the record order, the per-map-constant bits, post-NUL string
 // bytes, undecoded record bytes, float bit patterns); Map re-opens the
 // retained bytes for the interpreted view. See
-// docs/0023-alm-roundtrip-writer/spec.md.
+// docs/story/1_100/0023-alm-roundtrip-writer/spec.md.
 //
 // Tier: pkg/formats/* is the lowest layer. This package imports the Go
 // standard library and the text codec leaf pkg/formats/textinput, which owns
 // the Windows-1251 table the description reads and writes. See
-// docs/ARCHITECTURE.md.
+// docs/engine/ARCHITECTURE.md.
 package alm

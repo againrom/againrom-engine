@@ -217,7 +217,7 @@ type Piece struct {
 	// UnsupportedEffectStates reports records diverted before the general
 	// class-Effect/state-0 dispatcher — a nonzero Token state, or a class
 	// other than "Effect". They are not silently rewritten into state 0, and
-	// they no longer refuse the container that holds them (docs/DIVERGENCES.md).
+	// they no longer refuse the container that holds them (docs/divergences).
 	UnsupportedEffectStates []uint8
 }
 

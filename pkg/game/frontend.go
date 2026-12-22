@@ -202,7 +202,7 @@ type InstallResources struct {
 
 	// CommandPanelArt is the mission command panel's own four bitmaps,
 	// resolved once here and handed to every map this front-end opens
-	// (docs/1028-command-panel contract B1; `MENU-COMBAT-018`). AttackPointer's
+	// (docs/story/1001_1100/1028-command-panel contract B1; `MENU-COMBAT-018`). AttackPointer's
 	// own rule exactly, including the failure: a load that fails carries no
 	// bitmaps here and its reason beside them, and every map still opens and
 	// plays — the panel then draws nothing, which is the same "absent leaves
@@ -765,14 +765,14 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 		}
 	}
 	// The attack pointer and the cursor registry, off the same container
-	// filesystem and under the same carried-error rule (docs/1030-cursor-lifecycle
+	// filesystem and under the same carried-error rule (docs/story/1001_1100/1030-cursor-lifecycle
 	// B1). The pointer is frame 0 of the registry's own decoded attack sheet.
 	cursors := loadCursorArt(archives.Containers, archives.Game())
 	pointer, pointerErr := cursors.pointer, cursors.pointerErr
 	cursorRegistry, cursorRegistryErr := cursors.registry, cursors.registryErr
 
 	// The command panel's four bitmaps, off the same container filesystem and
-	// under the same carried-error rule (docs/1028-command-panel contract B1).
+	// under the same carried-error rule (docs/story/1001_1100/1028-command-panel contract B1).
 	commandPanelArt, commandPanelArtErr := LoadCommandPanelArt(archives.artSource(), screens)
 	bottomHUDArt, bottomHUDArtErr := LoadBottomHUDArt(archives.artSource(), screens)
 
@@ -1065,7 +1065,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	a.SetAmbientDevice(f.AmbientPlayer)
 	a.SetCutsceneAudio(f.CutsceneAudioPlayer)
 	// The cursor registry rides beside the chargen gate, on its own reasoning:
-	// resolved once at startup, installed once here (docs/1030-cursor-
+	// resolved once at startup, installed once here (docs/story/1001_1100/1030-cursor-
 	// lifecycle B1, B2). Nil is the ordinary case for an install whose cursor
 	// art would not read, and every screen then draws no cursor of its own.
 	a.SetCursorRegistry(f.CursorRegistry.Value())
@@ -1860,7 +1860,7 @@ func (f *FrontEnd) startLineMission(n int, diff mapload.Difficulty) (*Mission, e
 // nothing about it would bury the one case worth seeing.
 //
 // IT IS ALSO WHERE THE INVENTORY FIGURE'S UNREAD ADDRESSES ARE REPORTED
-// (docs/0110-inventory T4: plan D-11). buildInventorySubject (inventory.go)
+// (docs/story/101_200/0110-inventory T4: plan D-11). buildInventorySubject (inventory.go)
 // writes to no stream and pkg/game prints nowhere on its own — this is the
 // one surface a mission's own front end already carries to cmd/againrom's
 // stdout, at the same "-check -mission N" run that already states the

@@ -14,7 +14,7 @@ import (
 )
 
 // Layout constants for the ROM1 .res container (little-endian). See the package
-// doc and docs/0001-res-archive/spec.md for the byte-level format.
+// doc and docs/story/1_100/0001-res-archive/spec.md for the byte-level format.
 const (
 	signature  = 0x31415926 // header[0x00] magic ("&YA1", little-endian)
 	headerSize = 0x18       // 24-byte header; data payloads occupy [0x18, regOffset)

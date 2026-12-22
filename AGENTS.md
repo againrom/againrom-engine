@@ -13,14 +13,15 @@ follow it.
   remembered paraphrase. Againrom code and tests are never evidence about ROM1.
   `knowledge/` is read-only here; only its pin moves.
 - The maintainers decide what Againrom does. A difference from ROM1 is one row in
-  the matching subsystem file under `docs/divergences/`, chosen by the row's own
-  Subsystem text; `docs/DIVERGENCES.md` is the index and row-format spec and
-  takes no rows. `internal/divledger` and `cmd/divcensus` read
-  `docs/divergences/*.md`.
+  `docs/divergences/<state>/<game>/<file>.md`: the state comes from the row's
+  Type, Status and Owner directive cells, the game is `rom1`, `rom2` or `base`
+  (both games or a surface of our own), the file is its subject, and a row whose
+  state changes moves. `docs/divergences/README.md` is the index and row format
+  and takes no rows. `internal/divledger` is the one reader of the ledger.
 - Never commit an install byte, extracted game asset, player save, screenshot,
   generated render, original program code, or source whose licence does not
   admit it into a GPL-3.0-or-later work. A licensed open-source component
-  enters only as `docs/PROVENANCE.md` admits it, with its notice and licence
+  enters only as `docs/engine/PROVENANCE.md` admits it, with its notice and licence
   text. Lawful installs are read-only inputs. A tool that can write takes an
   explicit output path and never defaults into an install. The game's
   automatic player profile is the one exception: when the executable is
@@ -87,10 +88,11 @@ settings turn off automatic commit and pull-request attribution.
 
 - No identifier, file name or comment carries a story or experiment number.
   `internal/storyguard` enforces this for Go identifiers, `.go` file base names
-  and comment text, and ratchets directory names (`docs/<NNNN>` exempt),
-  non-`.go` file names, struct tags, story-shaped string literals and comment
-  groups over 12 lines. Non-test identifier and `.go` file counts are zero;
-  every other count is a falling-only baseline.
+  and comment text, and ratchets directory names
+  (`docs/story/<range>/<NNNN>` exempt), non-`.go` file names, struct tags,
+  story-shaped string literals and comment groups over 12 lines. Non-test
+  identifier and `.go` file counts are zero; every other count is a
+  falling-only baseline.
 - A genuinely numeric identifier that only coincides with the range (a code
   page, a physical constant, a frozen gob field name) goes in `notAStoryNumber`
   in `internal/storyguard/scan.go` with its reason; `TestNotAStoryNumber` pins
@@ -149,12 +151,12 @@ settings turn off automatic commit and pull-request attribution.
    files, each kind the change touches with the builder it used, evidence and
    remaining Unknowns. Maintainers review and land it.
 
-A story writes one `docs/<NNNN>/story.md` in the form `docs/STORY-FORMAT.md`
-states: a plain Result, numbered Rules each named by a Proof row, at
-most 6144 bytes. Long evidence goes to the review report. `internal/storydoc`
-checks it.
+A story writes one `docs/story/<range>/<NNNN>/story.md` (story 1643 lies in
+`1601_1700`) in the form `docs/engine/STORY-FORMAT.md` states: a plain Result,
+numbered Rules each named by a Proof row, at most 6144 bytes. Long evidence goes
+to the review report. `internal/storydoc` checks it.
 
-Read `docs/HARNESS-CASEBOOK.md` only when a rule appears inapplicable, a review
+Read `docs/engine/HARNESS-CASEBOOK.md` only when a rule appears inapplicable, a review
 repeats the same failure shape, or a new rule is proposed.
 
 ## Prose

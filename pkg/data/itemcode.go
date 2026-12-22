@@ -214,7 +214,7 @@ const (
 	// below). 0110-inventory's own plan already measured it, 784 primary
 	// sheets against 144 secondary across the four figure directories, and
 	// deliberately left it unaddressed because no slot but the first could be
-	// occupied yet ("Removed", docs/0110-inventory/provenance.md). A later
+	// occupied yet ("Removed", docs/story/101_200/0110-inventory/provenance.md). A later
 	// story widened equipping to all twelve slots without widening the
 	// compositor, which is the owner's reported defect 2: a glove or a
 	// shoulder piece drawn on one side alone.

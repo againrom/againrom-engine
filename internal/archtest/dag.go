@@ -426,7 +426,7 @@ var allow = map[string][]string{
 	// result. It imports no Client or VFS tier and writes no converted asset.
 	"cmd/areaoverlaycheck": {"pkg/data", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/sim"},
 	"cmd/spelleffectcheck": {"pkg/data", "pkg/formats/alm", "pkg/game", "pkg/mapload", "pkg/sim"},
-	// weaponspellcheck is round-3's own weapon-spell instrument (docs/1001-
+	// weaponspellcheck is round-3's own weapon-spell instrument (docs/story/1001_1100/1001-
 	// spell-effects/round3-weapon.md): it opens an install and a real mission
 	// through pkg/game, resolves the world's own spell table through
 	// pkg/mapload, and builds a SECOND, synthetic two-actor pkg/sim.World

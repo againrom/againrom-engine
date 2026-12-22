@@ -92,7 +92,7 @@ func TestWeaponMaterializedHasOneWriter(t *testing.T) {
 							seen[name] = true
 							if _, allowed := weaponLatchSites[name]; !allowed {
 								t.Errorf("%s mentions PartyMember.WeaponMaterialized at %s and is not in weaponLatchSites.\n"+
-									"Add the site to docs/1005-interactive-doll/closure.md's write/read table with its file:line, then name it here.",
+									"Add the site to docs/story/1001_1100/1005-interactive-doll/closure.md's write/read table with its file:line, then name it here.",
 									name, fset.Position(node.Pos()))
 							}
 						}

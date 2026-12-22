@@ -9,7 +9,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// .256 sprite sheets (see docs/0002-sprites-256/spec.md, "Format definition")
+// .256 sprite sheets (see docs/story/1_100/0002-sprites-256/spec.md, "Format definition")
 // ---------------------------------------------------------------------------
 
 // The .256 stream is

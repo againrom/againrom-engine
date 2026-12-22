@@ -26,7 +26,7 @@ import (
 // and member path within it. Together these cover every shape the shipped
 // corpus contains: mono and stereo, VIDEO4 and VIDEO8, 15fps and the one
 // 25fps movie (logos/buka), and the smallest and largest payloads (the EN
-// root's logos/buka and intro/04 respectively; see docs/1179/story.md for
+// root's logos/buka and intro/04 respectively; see docs/story/1101_1200/1179/story.md for
 // the full corpus census this set was drawn from).
 type smkPayload struct {
 	archive, member string

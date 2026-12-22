@@ -23,7 +23,7 @@ type SessionExtras struct {
 // TRIG-STORE-002); ImportOriginalSession restores it at the point the
 // original does, before the constant half of the trigger rebuild presets
 // over it (TRIG-SAVE-008, MISSION-SLOT-008 — see presetRegisters and
-// docs/1130/story.md for the per-slot-class outcome). RawHead and RawMid are
+// docs/story/1101_1200/1130/story.md for the per-slot-class outcome). RawHead and RawMid are
 // the two session spans SAV-SESS-031 locates but promotes no meaning for;
 // they are carried opaquely and never interpreted.
 type OriginalSession struct {
@@ -95,7 +95,7 @@ func ValidateOriginalSession(s OriginalSession) error {
 // slot; running it again after the copy lands each constant slot on the
 // value a real rebuild would have given it, which is exactly the value it
 // already holds from THIS world's own compile. See presetRegisters and
-// docs/1130/story.md for the outcome by slot class.
+// docs/story/1101_1200/1130/story.md for the outcome by slot class.
 func (w *World) ImportOriginalSession(s OriginalSession) error {
 	if w == nil {
 		return fmt.Errorf("sim: import original session into a nil world")

@@ -194,7 +194,7 @@ the system; install their distribution packages:
 
 The map editor is part of the game program: `againrom.exe --editor`
 (`./againrom --editor` on macOS and Linux). Select a base in the starter and press **Map editor** (**Редактор карт** on a Russian install). See
-`docs/MODS.md` in the source repository for its keys. It opens the maps of a
+`docs/mods/MODS.md` in the source repository for its keys. It opens the maps of a
 Rage of Mages II base too, and F5 test play runs on its maps as it does on the
 first game's.
 
@@ -266,11 +266,11 @@ go run ./cmd/againrom -assets "C:\path\to\Rage of Mages"
 go test ./...
 ```
 
-The tests need no game install. `docs/ARCHITECTURE.md` describes the code,
-and `docs/PROVENANCE.md` describes how the original game's behaviour was
+The tests need no game install. `docs/engine/ARCHITECTURE.md` describes the code,
+and `docs/engine/PROVENANCE.md` describes how the original game's behaviour was
 established without copying its code or data.
 The release packaging is described in
-[`docs/windows-release.md`](docs/windows-release.md).
+[`docs/engine/windows-release.md`](docs/engine/windows-release.md).
 
 ## Legal
 

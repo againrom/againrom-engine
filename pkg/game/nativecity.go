@@ -391,7 +391,7 @@ const generatedCityTrailerLen = 400
 // chapter's records (progressRecordFromCampaign, candidateSides — both
 // pkg/game/campaignprogress.go) rather than re-deriving that mapping.
 // Field-by-field justification and the consumption trace behind it are
-// recorded in docs/1125/story.md; the short version is: Main's
+// recorded in docs/story/1101_1200/1125/story.md; the short version is: Main's
 // Payment/ShopMin/ShopMax/AddHero/EnableMercenary and the mercenary/offer
 // arrays are read by real gameplay (Town.ChapterData/Offers) and are
 // populated from the registry and t.available/t.taken. Announced mirrors

@@ -242,7 +242,7 @@ func (d HumanDef) Derived(w *Weapon) Derived {
 // DerivedWithLoadout is Derived generalized to the caller's own Profile and
 // full Loadout — the weapon fold AND the worn-set fold together — for a
 // caller that has already resolved a real loadout rather than a bare weapon
-// (hotfix map-hero-stats, docs/hotfix/LEDGER.md). Derived above is DEFINED
+// (hotfix map-hero-stats, docs/archive/hotfix/LEDGER.md). Derived above is DEFINED
 // IN TERMS OF THIS METHOD and not the reverse, so the cadence-override tail
 // is stated once and neither name can drift from the other.
 //

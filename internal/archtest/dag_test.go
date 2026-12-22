@@ -340,7 +340,7 @@ func TestLoadSkipsNestedModule(t *testing.T) {
 // takes an audio.Player and sounddev.go builds the one this tree ships, so
 // pkg/ui gains the audio leaf beside the render tier it already had.
 func TestUITierAllowanceIsPinned(t *testing.T) {
-	// Transcribed from docs/ARCHITECTURE.md's tier table, not read back out of
+	// Transcribed from docs/engine/ARCHITECTURE.md's tier table, not read back out of
 	// dag.go: the UI tier may use pkg/render and everything under it, plus the
 	// audio leaf (0126), the video leaf (1074), the random service and the engine
 	// words leaf, and nothing else in the module. Video transports presentation

@@ -32,7 +32,7 @@ var speakerSexHeroes = []speakerSexHero{
 }
 
 // speakerSexJoins is the mission from which each persistent companion stands
-// with the party (docs/1046-joined-heroes/spec.md FR1): npc22 from the
+// with the party (docs/story/1001_1100/1046-joined-heroes/spec.md FR1): npc22 from the
 // mission-30 town, npc25 Brian, npc23, npc24 and npc26 Rood from the mission
 // whose map hands them over.
 var speakerSexJoins = []struct {

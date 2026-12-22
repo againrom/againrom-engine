@@ -2813,7 +2813,7 @@ func fitSlice[T any](s []T, n int) []T {
 // own node; an ordinary check's slot is not preset, it is recomputed the next
 // time that check runs. So calling this again after the copy reproduces the
 // preset half of the original's unconditional pass without an actual
-// rebuild, for all three slot classes docs/1130/story.md names: a constant
+// rebuild, for all three slot classes docs/story/1101_1200/1130/story.md names: a constant
 // slot takes the compiled value, discarding whatever the file held; an
 // ordinary check-owned slot keeps the file's value only until that check's
 // own next full tick recomputes it, exactly as the original would; an
@@ -2849,7 +2849,7 @@ func (w *World) ScriptRegister(r int32) int32 { return w.registerAt(r) }
 
 // ScriptRegisters returns the complete hundred-slot register file, in
 // subscript order. It is a copy: the caller cannot reach live state through
-// it. A native mission SAVE (docs/1130/story.md) is its intended reader.
+// it. A native mission SAVE (docs/story/1101_1200/1130/story.md) is its intended reader.
 func (w *World) ScriptRegisters() [scriptRegisters]int32 { return w.registers }
 
 // ScriptRegistersBeyond returns a copy of the registers past the first

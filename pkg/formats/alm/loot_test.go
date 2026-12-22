@@ -1,6 +1,6 @@
 package alm_test
 
-// These tests are derived exclusively from docs/0103-ground-sacks/spec.md and
+// These tests are derived exclusively from docs/story/101_200/0103-ground-sacks/spec.md and
 // the public API of package alm. No test reads any file from disk; every
 // fixture is a synthetic byte stream assembled in test code from the
 // documented byte layout (SC-2).

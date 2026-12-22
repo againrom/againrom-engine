@@ -1,7 +1,7 @@
 package terrain_test
 
 // Tests for the terrain-tier per-marker height lift added by
-// docs/0015-height-projected-placements (tasks.md T2):
+// docs/story/1_100/0015-height-projected-placements (tasks.md T2):
 // DrawObjectMarkersAtHeights / DrawUnitMarkersAtHeights, and the
 // liftY/liftAt seam they thread through the package-private markerRects /
 // drawMarkers.

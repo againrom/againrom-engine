@@ -2,7 +2,7 @@ package sim
 
 import "testing"
 
-// R3-A1 fix witnesses (docs/1001-spell-effects/round3-review.md, docs/1001-
+// R3-A1 fix witnesses (docs/story/1001_1100/1001-spell-effects/round3-review.md, docs/story/1001_1100/1001-
 // spell-effects/round3-effect.md). round3-review.md's own measurement, on
 // Haste (+7), Slow (-7) and Freezing Cloud's inner effect (-7) — the shipped
 // magnitudes at power 100 — standing together on a base-10 actor: expiry in

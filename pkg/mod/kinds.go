@@ -107,7 +107,7 @@ func (l Layering) String() string {
 
 // DataKind declares one kind of mod data.
 type DataKind struct {
-	// Name names the kind in docs/MODS.md and in the base dump.
+	// Name names the kind in docs/mods/MODS.md and in the base dump.
 	Name string
 	// Files are the names the kind's file is read under, relative to the
 	// mod; the first is the name to use. A mod holds at most one of them.

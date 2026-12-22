@@ -935,7 +935,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// one number this row cannot state never gets a second source.
 		reg := data.UnitDefaults()
 		// THE OWNER RECOMPUTE, NOT THE BARE ONE (hotfix map-hero-stats,
-		// docs/hotfix/LEDGER.md): der.Combat.Defence and der.Combat.Absorption
+		// docs/archive/hotfix/LEDGER.md): der.Combat.Defence and der.Combat.Absorption
 		// used to come off h.Derived(w) — the weapon alone, an EMPTY Profile,
 		// no fold of the row's own worn armour — which left every worn piece
 		// contributing nothing to a map-placed person's combat block and left

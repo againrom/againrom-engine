@@ -93,7 +93,7 @@ func TestEveryDataKindIsDeclaredWhole(t *testing.T) {
 	}
 }
 
-// docsKindRow is the row docs/MODS.md gives a kind, up to its last column.
+// docsKindRow is the row docs/mods/MODS.md gives a kind, up to its last column.
 func docsKindRow(k DataKind) string {
 	file := "`" + k.Files[0] + "`"
 	if len(k.Files) > 1 {
@@ -113,17 +113,17 @@ func docsKindRow(k DataKind) string {
 	return strings.Join([]string{k.Name, file, k.Key, layer, k.Shared}, " | ") + " |"
 }
 
-// docs/MODS.md lists exactly the declared kinds, in their order, each with
+// docs/mods/MODS.md lists exactly the declared kinds, in their order, each with
 // its file, key, layer and rule for two mods.
 func TestModsDocListsTheDeclaredKinds(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "MODS.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := strings.ReplaceAll(string(doc), "\r\n", "\n")
 	_, section, ok := strings.Cut(text, "\n## Data kinds\n")
 	if !ok {
-		t.Fatal("docs/MODS.md has no Data kinds section")
+		t.Fatal("docs/mods/MODS.md has no Data kinds section")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
 	var rows []string
@@ -136,7 +136,7 @@ func TestModsDocListsTheDeclaredKinds(t *testing.T) {
 	}
 	kinds := DataKinds()
 	if len(rows) != len(kinds) {
-		t.Errorf("docs/MODS.md lists %d kinds; %d are declared", len(rows), len(kinds))
+		t.Errorf("docs/mods/MODS.md lists %d kinds; %d are declared", len(rows), len(kinds))
 	}
 	for i, k := range kinds {
 		want := "| " + docsKindRow(k)

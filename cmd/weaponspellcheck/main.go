@@ -1,6 +1,6 @@
 // Command weaponspellcheck reproduces the round-3 review's own weapon-spell
 // measurement method against a lawful install (developer tool,
-// docs/1001-spell-effects/round3-weapon.md): it lifts one placed actor out
+// docs/story/1001_1100/1001-spell-effects/round3-weapon.md): it lifts one placed actor out
 // of its own mission world, sets it beside a synthetic dummy target on open
 // ground, and orders an attack for a fixed number of advances — once as
 // shipped and once with the weapon's own spell cleared (the control) —

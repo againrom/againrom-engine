@@ -219,8 +219,8 @@ func mustMarshal(t *testing.T, w *World) []byte {
 
 // TestTheSackArmIsStillLoudBesideTheGroupArm is AC-6 and SC-6. Opcode 14 — the
 // sack at a cell — landed in this story (0103); the function keeps this name
-// only because docs/0070-group-population/verification.md and
-// docs/0071-unit-owner/verification.md cite it by name, not because the arm
+// only because docs/story/1_100/0070-group-population/verification.md and
+// docs/story/1_100/0071-unit-owner/verification.md cite it by name, not because the arm
 // under test is still the sack arm — the sentinel moved to opcode 8 there, then
 // to opcode 9, and is now scriptCheckSentinelOp (script_test.go), which 1029
 // made the suite's one declaration of "a check this build does not evaluate".

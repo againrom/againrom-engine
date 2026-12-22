@@ -16,7 +16,7 @@ import (
 
 // milestone2InstrumentCarriers is the WriterCarriers bit that holds an
 // admitted Againrom file to each of these corpus instruments
-// (docs/SAV-SUPPLEMENT.md, "Milestone-2 admission"). An original file keeps
+// (docs/engine/SAV-SUPPLEMENT.md, "Milestone-2 admission"). An original file keeps
 // every instrument. An instrument the carrier table there does not list has
 // no bit, so an admitted Againrom file meets the writer round trip alone.
 var milestone2InstrumentCarriers = map[string]uint32{

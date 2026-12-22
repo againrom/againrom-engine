@@ -10,7 +10,7 @@ import (
 
 // The inventory window: the composition (AC-7, AC-8, AC-12) and the toggle's
 // whole open/closed behaviour (AC-6), each read straight off the acceptance
-// table in docs/0110-inventory/spec.md.
+// table in docs/story/101_200/0110-inventory/spec.md.
 
 // solidPic builds a synthetic w x h picture filled with one colour — a
 // picture whose IDENTITY the composition can be asked about without decoding

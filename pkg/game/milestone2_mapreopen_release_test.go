@@ -9,7 +9,7 @@ import (
 )
 
 // TestReleaseMilestone2MapReopen1140 is the "map reopen" row's release
-// witness (pipeline/SAV-COMPLETION.md, docs/1140/story.md). No earlier story
+// witness (pipeline/SAV-COMPLETION.md, docs/story/1101_1200/1140/story.md). No earlier story
 // registered one asserting that resuming an original mid-mission save opens
 // the map the file itself names: existing release tests exercise session,
 // clock, cell-record and actor state on real preserved saves, but none pin

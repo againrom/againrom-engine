@@ -30,7 +30,7 @@ func (v *Viewer) spellNamesBody(id uint32) bool {
 //
 // THE TWO SCREENS STILL READ THE CONSTANT AGAINST DIFFERENT FRAMES (round-2
 // adversarial review, eleventh pass, judged and left open —
-// docs/1005-*/closure.md, TapSlop asymmetry). The mission composes at
+// docs/story/1001_1100/1005-*/closure.md, TapSlop asymmetry). The mission composes at
 // 1024x768 and the shop at 640x480, both 4:3, so a mission frame pixel is
 // always 640/1024 = 0.625 of a shop frame pixel on screen: the shop reads a
 // tremor as a drag 1.6 times later than the map does, at every window size.
@@ -147,7 +147,7 @@ const (
 	commandPatrol
 	commandSwarm
 
-	// commandMove is the command panel's own Move cell (docs/1028-command-
+	// commandMove is the command panel's own Move cell (docs/story/1001_1100/1028-command-
 	// panel; `AI-PANEL-053`'s armed-mode table entry 2, one of the original's
 	// two "always arm" buttons alongside Attack). Unlike commandPatrol and
 	// commandSwarm it names no distinct order of its own: `decide` resolves
@@ -859,7 +859,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// it raised would make the NEXT release anywhere on the map read as the tap
 	// of a press that was never delivered.
 	// THE COMMAND PANEL TAKES ITS PRESS FIRST OF ALL (0140, owner: "under the
-	// map add a UI control panel"; docs/1028-command-panel, which put the
+	// map add a UI control panel"; docs/story/1001_1100/1028-command-panel, which put the
 	// original's own decoded panel in this same slot). It is asked before the
 	// inventory's own boxes for the same reason it is PAINTED after them
 	// (viewer.go's Draw): it is the one surface down here that can bring any
@@ -1622,7 +1622,7 @@ func (v *Viewer) spellCancelable() bool {
 // viewer gaining no attack mode is Go's export rule.
 func (v *Viewer) armAttack() {
 	v.clearArmedCast()
-	// THE PANEL'S OWN OVERLAY IS CLEARED BEFORE EITHER BRANCH BELOW (docs/
+	// THE PANEL'S OWN OVERLAY IS CLEARED BEFORE EITHER BRANCH BELOW (docs/story/1001_1100/
 	// 1028-command-panel): a fresh raise or a lower both leave no stale
 	// "hidden by a margin press" state behind them, so a key press and a
 	// panel press reach the same visible result whichever raised the mode.

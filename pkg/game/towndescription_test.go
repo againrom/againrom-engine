@@ -56,11 +56,11 @@ func checkDescriptionCites(t *testing.T, data []byte) {
 			t.Fatal(name, err)
 		}
 	}
-	rows, err := divledger.ParseGlob(filepath.Join("..", "..", "docs", "divergences", "*.md"))
+	rows, err := divledger.ParseTree(filepath.Join("..", "..", "docs", "divergences"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	closed, err := divledger.ParseFile(filepath.Join("..", "..", "docs", "DIVERGENCES-CLOSED.md"))
+	closed, err := divledger.ParseFile(filepath.Join("..", "..", "docs", "divergences", "closed.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

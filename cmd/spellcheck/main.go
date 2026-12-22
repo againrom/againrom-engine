@@ -1,5 +1,5 @@
 // Command spellcheck reports what a cast can draw against a lawful install
-// (developer tool, docs/0161-spell-art).
+// (developer tool, docs/story/101_200/0161-spell-art).
 //
 // It loads graphics/projectiles/projectiles.reg and every sheet behind it
 // through the same loader the game uses, then prints three tables: the built

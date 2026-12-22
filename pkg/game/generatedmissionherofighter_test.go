@@ -73,7 +73,7 @@ func heroExportedU4C(t *testing.T, f *FrontEnd, party []mapload.PartyMember, mis
 // a generated mission SAV's own hero (MissionParty's Table-less repro of the
 // "generated mission SAV" kit path) carries the fighter archetype's class
 // flags, not the all-zero "cannot resolve a base row" fallback's silent
-// non-fighter default. Owner-witnessed game9248/9249 (docs/1224/story.md)
+// non-fighter default. Owner-witnessed game9248/9249 (docs/story/1201_1300/1224/story.md)
 // both carried U4C=6 (the non-fighter/mage bit HERO-HP-072 identifies) for a
 // party opened with no chargen screen; a real corpus mission-10 hero sharing
 // the same row (gameversions/saves) and the byte-corrected mission-10

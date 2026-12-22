@@ -71,7 +71,7 @@ func TestReleaseDocumentsPanelComposesTheShippedPictureElement(t *testing.T) {
 	}
 
 	// The one shipped picture element, [Mission60]'s AddPictureDocum 1
-	// (MISSION-DOC-021, docs/1035-documents/spec.md).
+	// (MISSION-DOC-021, docs/story/1001_1100/1035-documents/spec.md).
 	picture := read("graphics/interface/docs/1.bmp")
 	if picture.Bounds().Dx() != 464 || picture.Bounds().Dy() != 344 {
 		t.Fatalf("graphics/interface/docs/1.bmp is %dx%d, want 464x344 -- the shipped picture this witness pins has changed shape",

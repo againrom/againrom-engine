@@ -384,7 +384,7 @@ func equalStrings(a, b []string) bool {
 // T6 — the .256 sheet and objects-registry fixture builders
 // ---------------------------------------------------------------------------
 
-// The .256 layout, restated from docs/0002-sprites-256/spec.md's "Format
+// The .256 layout, restated from docs/story/1_100/0002-sprites-256/spec.md's "Format
 // definition" and NOT read off pkg/formats/spr256. That distinction is the whole
 // value of the byte-level assertions below: a round-trip through the decoder
 // shows the builder and the decoder to be mutual inverses, which they would be

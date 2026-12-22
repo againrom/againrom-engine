@@ -210,7 +210,7 @@ func TestModTownDescriptionNamesOnlyWhatTheInstallHolds(t *testing.T) {
 }
 
 func TestModsDocExampleIsTheMinimalDescription(t *testing.T) {
-	doc, err := os.ReadFile("../../docs/MODS.md")
+	doc, err := os.ReadFile("../../docs/mods/MODS.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +220,6 @@ func TestModsDocExampleIsTheMinimalDescription(t *testing.T) {
 	}
 	norm := func(b []byte) string { return strings.TrimSpace(strings.ReplaceAll(string(b), "\r\n", "\n")) }
 	if !strings.Contains(norm(doc), "```json\n"+norm(want)+"\n```") {
-		t.Fatal("docs/MODS.md does not carry testdata/minimal-town.json as its example")
+		t.Fatal("docs/mods/MODS.md does not carry testdata/minimal-town.json as its example")
 	}
 }

@@ -32,7 +32,7 @@ import (
 //     over-scan margin; it defines no map-sized image and has no scale. The
 //     [minV, maxV) canvas, its origin and the integer scale are ours.
 //
-// See docs/0012-height-displaced-terrain/spec.md.
+// See docs/story/1_100/0012-height-displaced-terrain/spec.md.
 
 // Projection is one map's height-displaced vertex mesh: the destination row
 // every mesh vertex projects to, and the extremes those rows reach.

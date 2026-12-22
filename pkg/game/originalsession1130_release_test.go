@@ -76,7 +76,7 @@ func TestReleaseOriginalSessionRegistersRestoreOnLoad1130(t *testing.T) {
 
 // TestReleaseOriginalSessionRawSpansSurviveActorStockStaging1130 is the raw-
 // region witness. RawHead carries real ROM1 content in this fixture; RawMid
-// is all-zero in every preserved owner save (docs/1130/story.md, Open debt),
+// is all-zero in every preserved owner save (docs/story/1101_1200/1130/story.md, Open debt),
 // so this test writes one explicitly named diagnostic byte pattern into
 // RawMid before LOAD, the same limited role the 1106 witness's own
 // "changed-source" variant plays for cell triggers — not a claim about
@@ -136,7 +136,7 @@ func TestReleaseOriginalSessionRawSpansSurviveActorStockStaging1130(t *testing.T
 		t.Fatalf("LOAD RawSessionHead = %x, want %x", got, fileState.RawHead)
 	}
 	if got := f.live.world.RawSessionMid(); got != mid {
-		t.Fatalf("LOAD RawSessionMid = %x, want %x (restoreOriginalActorStock's staging must carry it across, docs/1130/story.md)", got, mid)
+		t.Fatalf("LOAD RawSessionMid = %x, want %x (restoreOriginalActorStock's staging must carry it across, docs/story/1101_1200/1130/story.md)", got, mid)
 	}
 
 	target, err := sav.Open(changed)

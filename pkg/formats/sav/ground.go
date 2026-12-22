@@ -14,7 +14,7 @@ import (
 // insert index and load are stored, not recomputed"). No claim states a
 // rebuild rule for either value against this build's own ground-sack
 // mechanics (sim.Sack's own pourSack always appends at the live tail), so
-// they are carried, never enacted (docs/DIVERGENCES.md).
+// they are carried, never enacted (docs/divergences).
 // Token1C is the Sack's own `+0x1c` value slot (ITEM-SACK-010): gold plus
 // the sum of every carried item's own price, recomputed by the original's
 // own constructor rather than read back out of the container.

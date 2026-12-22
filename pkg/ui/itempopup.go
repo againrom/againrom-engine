@@ -9,7 +9,7 @@ import (
 // the worn box or the pack grid the cursor stands on, stating that cell's
 // InventorySubject.SlotInfo or PackInfo lines — the name and, where this
 // tree decodes them, the characteristics pkg/game's itemInfoLines already
-// composed (spec, docs/0151-layers-and-names).
+// composed (spec, docs/story/101_200/0151-layers-and-names).
 //
 // IT IS A HOVER, NOT A PRESS: it reads v.cursorX/v.cursorY/v.hasCursor, the
 // SAME per-frame cursor readout.go's own cell readout already uses, and

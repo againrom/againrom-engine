@@ -1,4 +1,4 @@
-// Package storydoc checks a story document against docs/STORY-FORMAT.md.
+// Package storydoc checks a story document against docs/engine/STORY-FORMAT.md.
 package storydoc
 
 import (

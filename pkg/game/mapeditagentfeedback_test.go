@@ -54,7 +54,7 @@ func checkRows(t *testing.T, r editormcp.Result) []struct {
 	return rows
 }
 
-// An agent builds the village of docs/MAPEDIT-MCP.md: a hut and units, the
+// An agent builds the village of docs/mods/MAPEDIT-MCP.md: a hut and units, the
 // second of them the chief. It reads the chief's script ID from add_record
 // and from record, finds it among the unit choices trigger_items lists, and
 // writes a victory on that unit's death; the script names that placement. A

@@ -41,7 +41,7 @@ func TestCellRecordCorpusAudit1131(t *testing.T) {
 				t.Logf("unreadable, skipped: %v", err)
 				return
 			}
-			// The writer admission selects the files (docs/SAV-SUPPLEMENT.md,
+			// The writer admission selects the files (docs/engine/SAV-SUPPLEMENT.md,
 			// "Milestone-2 admission").
 			if mf := (milestone2File{rel: rel, raw: raw, body: source.Body, f: source, present: source.World != nil}); !milestone2CarrierApplies(t, mf, carrier) {
 				milestone2WriterRoundTrip(t, assets, mf, false)

@@ -312,7 +312,7 @@ func TestFixedTreeExcludesStraysAndKeepsReferencedOldPaths(t *testing.T) {
 }
 
 func TestModsDocListsFixedTree(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "MODS.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "mods", "MODS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

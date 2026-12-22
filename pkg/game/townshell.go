@@ -263,7 +263,7 @@ func (t *townScreen) TownSurface() ui.TownSurfaceView {
 		_, price, ok := t.selectedSchoolSlot()
 		// Two buttons, not three: the school's shipped area picture bakes two
 		// wells and this build no longer draws a Talk box over them (1017;
-		// owner ruling quoted in docs/1017-button-frames/spec.md - a mission
+		// owner ruling quoted in docs/story/1001_1100/1017-button-frames/spec.md - a mission
 		// offer fires once on entering the room instead).
 		// Train stays pressable with a short purse or no skill: the button
 		// paint reads no sign, purse or price, and the release refuses

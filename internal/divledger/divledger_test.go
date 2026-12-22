@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -28,61 +29,74 @@ func repoRoot(t *testing.T) string {
 
 const splitAreaCeiling = 60000
 
-// TestLedgerRowsUnique checks that every DIV-NNNN id across
-// docs/divergences/*.md is unique.
-func TestLedgerRowsUnique(t *testing.T) {
-	root := repoRoot(t)
-	rows, err := ParseGlob(filepath.Join(root, "docs", "divergences", "*.md"))
+// ledger returns the ledger's directory, its live rows and its closed rows.
+func ledger(t *testing.T) (dir string, live, closed []Row) {
+	t.Helper()
+	dir = filepath.Join(repoRoot(t), filepath.FromSlash(Dir))
+	live, err := ParseTree(dir)
 	if err != nil {
-		t.Fatalf("ParseGlob: %v", err)
+		t.Fatalf("ParseTree: %v", err)
 	}
-	if len(rows) == 0 {
-		t.Fatal("divledger: parsed 0 rows from docs/divergences/*.md")
+	closed, err = ParseFile(filepath.Join(dir, Closed))
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
 	}
-	seen := map[string]Row{}
-	var dups []string
-	for _, r := range rows {
-		id := r.ID()
-		if id == "" {
-			t.Errorf("%s:%d: row has no ID cell", r.File, r.Line)
+	if len(live) == 0 || len(closed) == 0 {
+		t.Fatalf("divledger: parsed %d live and %d closed rows", len(live), len(closed))
+	}
+	return dir, live, closed
+}
+
+// TestLedgerRowsUnique checks that every live row lies in the state folder its
+// cells name, under one of the games, and that its id is unique over all
+// folders and closed.md.
+func TestLedgerRowsUnique(t *testing.T) {
+	dir, live, closed := ledger(t)
+	seen := map[string]string{}
+	for i, r := range append(live[:len(live):len(live)], closed...) {
+		rel, err := filepath.Rel(dir, r.File)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rel = filepath.ToSlash(rel)
+		if prior, ok := seen[r.ID()]; ok {
+			t.Errorf("%s stands in both %s and %s", r.ID(), prior, rel)
+		}
+		seen[r.ID()] = rel
+		if i >= len(live) {
 			continue
 		}
-		if prior, ok := seen[id]; ok {
-			dups = append(dups, id+": "+prior.File+" and "+r.File)
+		at := strings.Split(rel, "/")
+		if len(at) != 3 || !slices.Contains(States, at[0]) || !slices.Contains(Games, at[1]) {
+			t.Errorf("%s lies in %s, not in a <state>/<game>/ folder", r.ID(), rel)
 			continue
 		}
-		seen[id] = r
-	}
-	if len(dups) > 0 {
-		sort.Strings(dups)
-		t.Fatalf("divledger: %d duplicate id(s) across docs/divergences/*.md:\n  %s",
-			len(dups), strings.Join(dups, "\n  "))
+		state, err := r.State()
+		switch {
+		case err != nil:
+			t.Errorf("%s in %s: %v", r.ID(), rel, err)
+		case state == "closed":
+			t.Errorf("%s in %s is CLOSED; it belongs in %s", r.ID(), rel, Closed)
+		case state != at[0]:
+			t.Errorf("%s lies in %s; its cells name the folder %s/%s", r.ID(), rel, state, at[1])
+		}
 	}
 }
 
 func TestLedgerAreaFileSizeCeiling(t *testing.T) {
-	root := repoRoot(t)
-	matches, err := filepath.Glob(filepath.Join(root, "docs", "divergences", "*.md"))
+	dir := filepath.Join(repoRoot(t), filepath.FromSlash(Dir))
+	files, err := Files(dir)
 	if err != nil {
-		t.Fatalf("Glob: %v", err)
+		t.Fatal(err)
 	}
-	if len(matches) == 0 {
-		t.Fatal("divledger: glob matched no file under docs/divergences/")
-	}
-	var over []string
-	for _, m := range matches {
-		info, err := os.Stat(m)
+	for _, f := range files {
+		info, err := os.Stat(filepath.Join(dir, f))
 		if err != nil {
-			t.Fatalf("Stat %s: %v", m, err)
+			t.Fatal(err)
 		}
 		if info.Size() > splitAreaCeiling {
-			over = append(over, filepath.Base(m))
+			t.Errorf("%s holds %d bytes, over the %d-byte ceiling", f, info.Size(), splitAreaCeiling)
 		}
-	}
-	if len(over) > 0 {
-		sort.Strings(over)
-		t.Fatalf("divledger: %d file(s) exceed the %d-byte split ceiling: %s",
-			len(over), splitAreaCeiling, strings.Join(over, ", "))
 	}
 }
 
@@ -105,47 +119,18 @@ var skipCitationDirs = map[string]bool{
 }
 
 // TestLedgerCitationsResolve checks that every DIV-NNNN id referenced in a
-// .go file under the module resolves to exactly one row in the union of
-// docs/divergences/*.md and docs/DIVERGENCES-CLOSED.md, except the
-// documented preExistingCitationGaps above. This is the guard
-// docs/DIVERGENCES.md's own "Escaping" section points to: a citation
-// resolving to zero rows, or to more than one across the split files, is
-// exactly the failure a naive, non-escape-aware split could introduce
-// silently.
+// .go file under the module resolves to a row of the ledger, live or closed,
+// except the documented preExistingCitationGaps above.
 func TestLedgerCitationsResolve(t *testing.T) {
 	root := repoRoot(t)
-
-	live, err := ParseGlob(filepath.Join(root, "docs", "divergences", "*.md"))
-	if err != nil {
-		t.Fatalf("ParseGlob(docs/divergences): %v", err)
-	}
-	closedPath := filepath.Join(root, "docs", "DIVERGENCES-CLOSED.md")
-	closed, err := ParseFile(closedPath)
-	if err != nil {
-		t.Fatalf("ParseFile(%s): %v", closedPath, err)
-	}
-
-	known := map[string]int{} // id -> count, to catch a split id landing in two files
-	for _, r := range live {
-		known[r.ID()]++
-	}
-	for _, r := range closed {
-		known[r.ID()]++
-	}
-	var multi []string
-	for id, n := range known {
-		if n > 1 {
-			multi = append(multi, id)
-		}
-	}
-	if len(multi) > 0 {
-		sort.Strings(multi)
-		t.Fatalf("divledger: %d id(s) appear in more than one ledger row across the split files and DIVERGENCES-CLOSED.md: %s",
-			len(multi), strings.Join(multi, ", "))
+	_, live, closed := ledger(t)
+	known := map[string]bool{}
+	for _, r := range append(live, closed...) {
+		known[r.ID()] = true
 	}
 
 	cited := map[string][]string{} // id -> citing file(s)
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -174,7 +159,7 @@ func TestLedgerCitationsResolve(t *testing.T) {
 
 	var unresolved []string
 	for id, files := range cited {
-		if known[id] > 0 {
+		if known[id] {
 			continue
 		}
 		if preExistingCitationGaps[id] {
@@ -203,11 +188,7 @@ func TestLedgerCitationsResolve(t *testing.T) {
 var experimentID = regexp.MustCompile(`EXP-[0-9]{4}`)
 
 func TestLedgerRowsCiteNoExperiment(t *testing.T) {
-	root := repoRoot(t)
-	rows, err := ParseGlob(filepath.Join(root, "docs", "divergences", "*.md"))
-	if err != nil {
-		t.Fatalf("ParseGlob: %v", err)
-	}
+	_, rows, _ := ledger(t)
 	data, err := os.ReadFile(filepath.Join("testdata", "experiment-citation-allowlist.txt"))
 	if err != nil {
 		t.Fatalf("allow-list: %v", err)
@@ -236,34 +217,30 @@ func TestLedgerRowsCiteNoExperiment(t *testing.T) {
 	}
 }
 
-// TestIndexListsEveryAreaFile checks that the Area files table in
-// docs/DIVERGENCES.md names exactly the files under docs/divergences/, so a
-// file split at the size ceiling cannot ship without its index entry.
+// TestIndexListsEveryAreaFile checks that the index names exactly the files of
+// the ledger, so a file split at the size ceiling cannot ship without its entry.
 func TestIndexListsEveryAreaFile(t *testing.T) {
-	root := repoRoot(t)
-	matches, err := filepath.Glob(filepath.Join(root, "docs", "divergences", "*.md"))
-	if err != nil || len(matches) == 0 {
-		t.Fatalf("divledger: glob docs/divergences/*.md: %v (%d files)", err, len(matches))
-	}
-	data, err := os.ReadFile(filepath.Join(root, "docs", "DIVERGENCES.md"))
+	dir := filepath.Join(repoRoot(t), filepath.FromSlash(Dir))
+	files, err := Files(dir)
 	if err != nil {
-		t.Fatalf("divledger: %v", err)
+		t.Fatal(err)
 	}
-	listed := map[string]bool{}
-	for _, m := range regexp.MustCompile(`docs/divergences/([a-z0-9-]+[.]md)`).FindAllStringSubmatch(string(data), -1) {
-		listed[m[1]] = true
+	data, err := os.ReadFile(filepath.Join(dir, "README.md"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	present := map[string]bool{}
-	for _, m := range matches {
-		name := filepath.Base(m)
-		present[name] = true
-		if !listed[name] {
-			t.Errorf("%s is not listed in docs/DIVERGENCES.md Area files", name)
+	var listed []string
+	for _, m := range regexp.MustCompile("(?m)^\\| `"+Dir+"/([^`]+)` \\|$").FindAllStringSubmatch(string(data), -1) {
+		listed = append(listed, m[1])
+	}
+	for _, name := range append(files, Closed) {
+		if !slices.Contains(listed, name) {
+			t.Errorf("%s is not listed in %s/README.md", name, Dir)
 		}
 	}
-	for name := range listed {
-		if !present[name] {
-			t.Errorf("docs/DIVERGENCES.md lists %s, which does not exist", name)
+	for _, name := range listed {
+		if name != Closed && !slices.Contains(files, name) {
+			t.Errorf("%s/README.md lists %s, which does not exist", Dir, name)
 		}
 	}
 }

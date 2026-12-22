@@ -189,7 +189,7 @@ func appendLEWords(dst []byte, values []uint16) []byte {
 // identical byte offsets without a separate offset ever being retained on
 // Record. d.Length must equal the record's own declared count: SAV-667 gives
 // no rebuild that ever changes a Diary's own array length after load, and
-// this package's own carried state (docs/DIVERGENCES.md) never mutates entry
+// this package's own carried state (docs/divergences) never mutates entry
 // count either, so a length mismatch is a caller error, not a shape to grow
 // or shrink into.
 func (f *File) SetDiary(rec *Record, d Diary) error {

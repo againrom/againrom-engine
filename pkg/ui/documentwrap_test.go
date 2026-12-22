@@ -12,7 +12,7 @@ import (
 // docTextColor at the ink colour measured off the owner's own screenshots of
 // the licensed EN original (review/docs-original/orig-en-edict-{a,b}.png,
 // outside this repository, checked by seat hotfix
-// docs/HOTFIXES.md). A regression back toward white would read as pale
+// docs/archive/HOTFIXES.md). A regression back toward white would read as pale
 // letters with a dark antialiasing fringe again.
 func TestDocumentTextColourMatchesTheOriginalReferenceScreenshots(t *testing.T) {
 	want := color.RGBA{0x42, 0x2c, 0x10, 0xff}

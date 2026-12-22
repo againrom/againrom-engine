@@ -3,7 +3,7 @@ package terrain_test
 // Tests for the per-vertex level-grid / light API of pkg/render/terrain.
 //
 // Every expected value below is DERIVED FROM THE SPEC FORMULA
-// (docs/0007-terrain-lighting/spec.md, TERR-LIGHT-013 with the TERR-LIGHT-028
+// (docs/story/1_100/0007-terrain-lighting/spec.md, TERR-LIGHT-013 with the TERR-LIGHT-028
 // gradient), never read from the implementation. Per vertex (x,y):
 //
 //	tanT   = tan|theta| ; stepH = 32.0 / cos|theta|      heights read SIGNED

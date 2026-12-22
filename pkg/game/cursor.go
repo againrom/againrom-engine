@@ -19,7 +19,7 @@ const AttackCursorPath = graphicsPrefix + "cursors/attack/sprites.16a"
 
 // attackFrame0 is the single frame LoadAttackPointer resolves: the sheet's
 // own frame 0, used as the still picture handed to a caller that wants one
-// picture rather than the animated set (docs/1030-cursor-lifecycle B1, B3).
+// picture rather than the animated set (docs/story/1001_1100/1030-cursor-lifecycle B1, B3).
 // Animation itself is the cursor registry's (cursorregistry.go) and the
 // shared manager's (pkg/ui), not this function's.
 const attackFrame0 = 0

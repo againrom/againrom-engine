@@ -94,6 +94,6 @@ examples/samples/
 # was: a file that lies.
 #
 # A lane's handoff belongs in its RETURN TEXT, or -- when it must survive the
-# lane -- in that story's own `docs/<NNNN>/`, where it is dated by the story it
+# lane -- in that story's own `docs/story/<range>/<NNNN>/`, where it is dated by the story it
 # sits in and nobody mistakes it for a live instruction.
 /HANDOFF.md

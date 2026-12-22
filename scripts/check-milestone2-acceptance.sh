@@ -16,7 +16,7 @@
 # pre-existing importer refusal -- and no gate the seat runs could have said
 # so before an adversarial pass measured it by hand. "An acceptance
 # instrument nothing runs is not an instrument" (story1140-pass1.md). That
-# specific refusal is gone: seat hotfix f1053f5 (ledger row, docs/HOTFIXES.md)
+# specific refusal is gone: seat hotfix f1053f5 (ledger row, docs/archive/HOTFIXES.md)
 # narrowed importSavedItemObjects's ambiguity guard.
 #
 # This does not mean the "excluded (ResumeOriginalSave refused)" mechanism
@@ -231,7 +231,7 @@ for root in "${roots[@]}"; do
 done
 
 # The SAV round-trip gate (pkg/game/savroundtripgate_corpus_test.go,
-# docs/1228/story.md) reads the owner kits named by
+# docs/story/1201_1300/1228/story.md) reads the owner kits named by
 # AGAINROM_SAV_ROUNDTRIP_KITS: a ';'-separated list of files or glob patterns.
 # Its default names the seat's own review kits; a listed kit that matches
 # nothing is reported ABSENT and fails the gate, never a pass.

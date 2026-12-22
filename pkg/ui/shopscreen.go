@@ -753,7 +753,7 @@ func shopReleaseIsOrigin(v ShopScreenView, origin ShopControl, p image.Point) bo
 
 // ShopWheelRegion names which scrolling region the pointer stands in, so the
 // wheel turns what is under it rather than always the same grid (owner,
-// docs/DIVERGENCES.md DIV-005).
+// docs/divergences DIV-005).
 type ShopWheelRegion uint8
 
 const (

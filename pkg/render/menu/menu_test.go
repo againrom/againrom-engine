@@ -16,7 +16,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// The contract, transcribed from docs/0010-main-menu/spec.md
+// The contract, transcribed from docs/story/1_100/0010-main-menu/spec.md
 // ---------------------------------------------------------------------------
 
 const specFrameW, specFrameH = 640, 480

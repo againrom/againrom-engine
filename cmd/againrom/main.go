@@ -625,7 +625,7 @@ func startupSoundOptions(store game.OptionsStore, o options) game.SoundOptions {
 // a bare launch from an explicit "-mission 10". SET means -mission is a direct
 // entry for development and bypasses the menu, arming generation before the
 // first window frame exactly as normal startup always did before the owner's
-// reversal (docs/DIVERGENCES.md DIV-523). UNSET means the menu is what a bare
+// reversal (docs/divergences DIV-523). UNSET means the menu is what a bare
 // launch shows, and NEW GAME there arms the same setup instead, through
 // SetNewGameChargen.
 //
@@ -990,7 +990,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	front.ConfigureSaveSeams(app, profile.Saves, orig, nil)
 	front.ConfigureCharacters(app, profile.Characters)
 	// NEW GAME IS THE GENERATION DOOR FOR MISSION N, NOT NORMAL STARTUP (owner
-	// reversal; docs/DIVERGENCES.md DIV-523 carries the ruling this replaces).
+	// reversal; docs/divergences DIV-523 carries the ruling this replaces).
 	// The window always opens at the main menu now — app.Run below draws
 	// ScreenMenu's own first frame — and what pressing NEW GAME there does is
 	// decided once, here, before that ever happens. -picker alone skips this

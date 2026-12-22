@@ -51,7 +51,7 @@ const (
 // word (`item+0x4a`, ITEM-STACK-003), the shipped Weapons collection carries
 // a `rem` row whose price and weight columns are both -1, and a negative
 // product is therefore a state the shipped tables can produce. Clamping it
-// here would state something the table does not. DIVERGENCES.md DIV-225
+// here would state something the table does not. docs/divergences DIV-225
 // carries the row and the shipped count.
 func itemWeight(p []int32, shape, material int, shapes, materials ScaleTable) int32 {
 	f := scale(shapes, shape, scaleWeightSlot) * scale(materials, material, scaleWeightSlot)
