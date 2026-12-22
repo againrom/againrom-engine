@@ -331,8 +331,8 @@ type ActorSpec struct {
 	// room programs: loop, alternating, selector, priority, bounce, cycle,
 	// target and training. An alternating actor with Choice in place of
 	// Delay rests no wait: each paint at rest draws its next state. With
-	// Keep a priority actor's index, or an alternating actor's state and
-	// table step, outlives every entry.
+	// Keep a priority actor's index, or an alternating actor's progress
+	// without its frame indices, outlives every entry.
 	Loop      int           `json:"loop"`
 	Clock     string        `json:"clock"`
 	Modulus   int           `json:"modulus"`
@@ -340,6 +340,7 @@ type ActorSpec struct {
 	Choice    *PickSpec     `json:"choice"`
 	Keep      bool          `json:"keep"`
 	DelayMS   int           `json:"delay-ms"`
+	SettleMS  int           `json:"settle-ms"`
 	States    []StateSpec   `json:"states"`
 	On        []EventSpec   `json:"on"`
 	LoopAt    int           `json:"loop-at"`
@@ -545,7 +546,8 @@ type RegionSpec struct {
 // merchant items on the table on shelf backs; LabelOffset and ValueOffset
 // move each command plaque's label and value lines; CentreCaptions centres
 // each line on its plaque's midpoint; ShelfGems dims a shelf scroll gem when
-// it cannot turn.
+// it cannot turn. ShiftAtLift reads a drag's Shift when the item is lifted,
+// not when it is released.
 type ShopSpec struct {
 	SpeechDir      string   `json:"speech-dir"`
 	MoneyLast      bool     `json:"money-last"`
@@ -555,6 +557,7 @@ type ShopSpec struct {
 	LabelOffset    [4]Point `json:"label-offset"`
 	ValueOffset    [4]Point `json:"value-offset"`
 	CentreCaptions bool     `json:"centre-captions"`
+	ShiftAtLift    bool     `json:"shift-at-lift"`
 	Cite           []string `json:"cite"`
 }
 

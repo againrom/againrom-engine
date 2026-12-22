@@ -182,6 +182,7 @@ func tavernInteriorFixture(t *testing.T) (*FrontEnd, *ui.App, *townScreen, *time
 		f.SoundBank.named[tavernSoundKey(name)] = soundCacheEntry{sample: audio.Sample{Rate: audio.DeviceRate, PCM: []int16{int16(slot + 1)}}, ok: true}
 	}
 	a := tavernInteriorApp(t, f)
+	drawTavernApp(t, a, f.townUI, &now, 0) // the first paint of the process stamps the clocks
 	return f, a, f.townUI, &now, &roll, r
 }
 
@@ -226,13 +227,13 @@ func TestTavernInteriorActualAppStrictCyclesAndKeeperCaches(t *testing.T) {
 	si.State, si.Direction = 2, -1
 	si.Index[tavernBreath], si.Cached[tavernBreath] = tavernBreathLoaded-1, tavernBreathLoaded-1
 	si.Delay = time.Hour
-	s.roomView("tavern").scene().SetClock("tender", now.Add(-84*time.Millisecond))
+	s.roomView("tavern").scene().SetClock("inn-tender", now.Add(-84*time.Millisecond))
 	frame = drawTavernApp(t, a, s, now, 0)
 	if frame.RGBAAt(260, 153).G != tavernBreathLoaded || si.State != 0 || si.Index[tavernBreath] != 0 || si.Cached[tavernBreath] != tavernBreathLoaded-1 || si.Direction != -1 {
 		t.Fatalf("breath completion = mode%d index/cache%d/%d direction%d", si.State, si.Index[tavernBreath], si.Cached[tavernBreath], si.Direction)
 	}
 	si.State = 2
-	s.roomView("tavern").scene().SetClock("tender", *now)
+	s.roomView("tavern").scene().SetClock("inn-tender", *now)
 	frame = drawTavernApp(t, a, s, now, 0)
 	if frame.RGBAAt(260, 153).G != tavernBreathLoaded {
 		t.Fatal("next breath did not first draw stale cached br0024")
@@ -247,7 +248,7 @@ func TestTavernInteriorActualAppStrictCyclesAndKeeperCaches(t *testing.T) {
 	si.State, si.Direction = 1, 1
 	si.Index[tavernDrink], si.Cached[tavernDrink] = tavernDrinkLoaded-1, tavernDrinkLoaded-1
 	si.Delay = time.Hour
-	s.roomView("tavern").scene().SetClock("tender", now.Add(-84*time.Millisecond))
+	s.roomView("tavern").scene().SetClock("inn-tender", now.Add(-84*time.Millisecond))
 	frame = drawTavernApp(t, a, s, now, 0)
 	if frame.RGBAAt(260, 153).G != tavernDrinkLoaded || si.Direction != -1 || si.Index[tavernDrink] != tavernDrinkLoaded-2 {
 		t.Fatalf("drink turnaround = picture%d direction%d index%d", frame.RGBAAt(260, 153).G, si.Direction, si.Index[tavernDrink])
@@ -262,7 +263,7 @@ func TestTavernInteriorActualAppStrictCyclesAndKeeperCaches(t *testing.T) {
 	si.State, si.Direction = 1, -1
 	si.Index[tavernDrink], si.Cached[tavernDrink] = 20, 20
 	si.Delay = 3001 * time.Millisecond
-	s.roomView("tavern").scene().SetClock("tender", now.Add(-3002*time.Millisecond))
+	s.roomView("tavern").scene().SetClock("inn-tender", now.Add(-3002*time.Millisecond))
 	frame = drawTavernApp(t, a, s, now, 0)
 	if frame.RGBAAt(260, 153).G != 21 || si.State != 1 || si.Direction != 1 || si.Index[tavernDrink] != 21 {
 		t.Fatalf("active rearm = pixel%d mode%d direction%d index%d", frame.RGBAAt(260, 153).G, si.State, si.Direction, si.Index[tavernDrink])
@@ -285,15 +286,10 @@ func TestTavernInteriorDelayEndpointsParityAndArmOrder(t *testing.T) {
 		t.Fatalf("even arm = mode%d index%d pixel%d", tavernTender(s).State, tavernTender(s).Index[tavernBreath], frame.RGBAAt(260, 153).G)
 	}
 
-	if err := a.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
+	// The breath's end draws the next delay.
 	*roll = tavernRandomRange - 1
-	if err := a.HeadlessActivate("TAVERN"); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.HeadlessStep(); err != nil {
-		t.Fatal(err)
+	for i := 0; tavernTender(s).State != 0 && i < tavernBreathLoaded; i++ {
+		drawTavernApp(t, a, s, now, 84*time.Millisecond)
 	}
 	if got := tavernTender(s).Delay; got != 5047*time.Millisecond {
 		t.Fatalf("maximum delay = %v", got)
@@ -335,7 +331,7 @@ func TestTavernInteriorConditionalSoundStatusAndInterruption(t *testing.T) {
 	si.State, si.Direction = 1, -1
 	si.Index[tavernDrink], si.Cached[tavernDrink] = 0, 0
 	si.Delay = time.Hour
-	s.roomView("tavern").scene().SetClock("tender", now.Add(-84*time.Millisecond))
+	s.roomView("tavern").scene().SetClock("inn-tender", now.Add(-84*time.Millisecond))
 	drawTavernApp(t, a, s, now, 0)
 	if r.count("glotok") != 1 || si.State != 0 || si.Direction != 0 {
 		t.Fatal("reverse completion did not request glotok and clear mode/direction")
@@ -343,7 +339,7 @@ func TestTavernInteriorConditionalSoundStatusAndInterruption(t *testing.T) {
 	si.State, si.Direction = 1, 1
 	si.Index[tavernDrink], si.Cached[tavernDrink] = 30, 30
 	si.Delay = time.Hour
-	s.roomView("tavern").scene().SetClock("tender", *now)
+	s.roomView("tavern").scene().SetClock("inn-tender", *now)
 	drawTavernApp(t, a, s, now, 0)
 	drawTavernApp(t, a, s, now, 0)
 	if r.count("drink") != 1 {
@@ -355,9 +351,10 @@ func TestTavernInteriorConditionalSoundStatusAndInterruption(t *testing.T) {
 		t.Fatal("index30 request did not retry after status zero")
 	}
 
-	// Focus pause stops every retained voice and rebases every clock. Time
-	// spent outside focus cannot complete or catch up an episode.
+	// Focus pause stops every retained voice. The clocks keep the time, so the
+	// first paint after it steps once, whatever the pause (TAVERN-103).
 	before := si.Index[tavernDrink]
+	si.Delay = 2 * time.Hour
 	if err := a.HeadlessFocus(false); err != nil {
 		t.Fatal(err)
 	}
@@ -376,13 +373,10 @@ func TestTavernInteriorConditionalSoundStatusAndInterruption(t *testing.T) {
 	if err := a.HeadlessFocus(true); err != nil {
 		t.Fatal(err)
 	}
+	drawTavernApp(t, a, s, now, 0)
 	drawTavernApp(t, a, s, now, 83*time.Millisecond)
-	if si.Index[tavernDrink] != before {
-		t.Fatal("resume admitted 83ms equality")
-	}
-	drawTavernApp(t, a, s, now, time.Millisecond)
-	if si.Index[tavernDrink] == before {
-		t.Fatal("resume did not advance after rebased strict gate")
+	if si.Index[tavernDrink] != before+1 {
+		t.Fatalf("resume moved the drink %d frames, want 1", si.Index[tavernDrink]-before)
 	}
 
 	if err := a.HeadlessKey("escape"); err != nil {
@@ -433,8 +427,8 @@ func TestTavernInteriorInteractionsReentryLoadAndMissingFamilies(t *testing.T) {
 		t.Fatal("Talk did not retain tavern background")
 	}
 	drawTavernApp(t, a, s, now, 101*time.Millisecond)
-	if tavernLoop(s, "candle").Index == phase {
-		t.Fatal("Talk background stopped painting")
+	if tavernLoop(s, "candle").Index != phase {
+		t.Fatal("an open Talk did not hold the background (TAVERN-102)")
 	}
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
@@ -442,10 +436,16 @@ func TestTavernInteriorInteractionsReentryLoadAndMissingFamilies(t *testing.T) {
 	if s.room != roomTavern || !s.roomView("tavern").scene().Ready() {
 		t.Fatal("conversation Back reset controller")
 	}
+	drawTavernApp(t, a, s, now, 0)
+	if tavernLoop(s, "candle").Index != phase+1 {
+		t.Fatal("the clocks did not keep the time of the conversation")
+	}
 	if err := a.HeadlessActivate("Sleep"); err != nil {
 		t.Fatal(err)
 	}
 	retained := tavernLoop(s, "candle").Index
+	tavernTender(s).Delay = 4001 * time.Millisecond
+	drawTavernApp(t, a, s, now, 0)
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
@@ -455,11 +455,17 @@ func TestTavernInteriorInteractionsReentryLoadAndMissingFamilies(t *testing.T) {
 	if err := a.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
-	if retained == 0 || tavernLoop(s, "candle").Index != 0 || tavernTender(s).State != 0 || tavernTender(s).Direction != 0 {
-		t.Fatalf("cross-visit reset = retained%d tender%+v", retained, *tavernTender(s))
+	if retained == 0 || tavernLoop(s, "candle").Index != 0 || tavernTender(s).State != 0 || tavernTender(s).Delay != 4001*time.Millisecond {
+		t.Fatalf("the next visit = retained%d tender%+v", retained, *tavernTender(s))
 	}
 	if r.count("enter") != 2 {
 		t.Fatal("reentry did not request enter independently")
+	}
+	// The rest ran on outside: the first paint after it starts the drink from
+	// its first frame (TAVERN-103).
+	drawTavernApp(t, a, s, now, 20*time.Second)
+	if si := tavernTender(s); si.State != tavernTenderState("drink") || si.Index[tavernDrink] != 1 {
+		t.Fatalf("after a long absence the innkeeper = %+v, want the drink begun", *si)
 	}
 
 	// Actual App LOAD installs a different game through resetForNewGame.
@@ -520,14 +526,14 @@ func TestTavernInteriorMissingSelectedFamilyAndSoundStayLocal(t *testing.T) {
 		t.Fatalf("drink-local degradation = %#v / %v", degraded, err)
 	}
 	f.TownTavernArt = resolved(degraded, nil)
-	*roll = 16 // 3001ms, odd Drink arm.
 	if err := a.HeadlessActivate("TAVERN"); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
-	*roll = 0 // fallback delay is 3000ms, even Breath arm.
+	tavernTender(s).Delay = 3001 * time.Millisecond // odd Drink arm
+	*roll = 0                                       // fallback delay is 3000ms, even Breath arm.
 	drawTavernApp(t, a, s, now, 3002*time.Millisecond)
 	if tavernTender(s).State != 0 || tavernTender(s).Delay != 3000*time.Millisecond {
 		t.Fatalf("missing drink trapped mode/delay: %+v", *tavernTender(s))

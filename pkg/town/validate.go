@@ -980,6 +980,9 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 		if err := n.needPick(where, a.HoldPick); err != nil {
 			return err
 		}
+		if a.SettleMS < 0 {
+			return fail("settles for a negative time")
+		}
 		if len(a.Variants) == 0 {
 			return fail("has no variants")
 		}

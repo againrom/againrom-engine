@@ -122,8 +122,8 @@ func shopShiftDragCounts(f *FrontEnd, s *townScreen) (pack, table, shelf int32) 
 	return pack, table, shelf
 }
 
-// A drag moves the whole stack when Shift is held on its release frame and
-// one unit otherwise, through the act the click uses (DIV-1463).
+// A drag moves the whole stack when Shift is held as it lifts the item and
+// one unit otherwise, through the act the click uses (SHOP-225).
 func TestShiftDragMovesTheWholeStack(t *testing.T) {
 	shelfStack := []ShopItem{{Code: data.ItemCode(shopShiftDragHelm), Price: 25, Count: 11}}
 	_, first, _ := shopShiftDragApp(t, nil, nil)
@@ -150,15 +150,15 @@ func TestShiftDragMovesTheWholeStack(t *testing.T) {
 		}
 	})
 
-	t.Run("the release level decides", func(t *testing.T) {
+	t.Run("the lift level decides", func(t *testing.T) {
 		f, a, s := shopShiftDragApp(t, shopShiftDragPack(11), nil)
 		for _, step := range []struct {
 			press, move, release string
 			pack, table          int32
 		}{
 			{"press", "move", "release", 10, 1},
-			{"shift-press", "shift-move", "release", 9, 2},
-			{"press", "move", "shift-release", 0, 11},
+			{"shift-press", "move", "shift-release", 9, 2},
+			{"press", "shift-move", "release", 0, 11},
 		} {
 			shopDrag(t, a, at["pack"], at["table"], step.press, step.move, step.release)
 			if pack, table, _ := shopShiftDragCounts(f, s); pack != step.pack || table != step.table {

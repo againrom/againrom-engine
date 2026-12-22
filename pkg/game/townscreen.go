@@ -124,8 +124,8 @@ type townScreen struct {
 	schoolHover     int
 	// rewardStars steps once per room paint: the reward cells' sparkle clock.
 	rewardStars uint32
-	// schoolSpent marks the teacher speech latches already used since the room
-	// was entered; a zero value is a set latch (TOWN-502).
+	// schoolSpent marks the teacher speech latches already used since the new
+	// game or the load; a zero value is a set latch (TOWN-502, TOWN-702).
 	schoolSpent [schoolLatchCount]bool
 	// square is the square's composer view, built on first use, squareLoop
 	// its entry loop's voice and squareAction the action a click's hooks left.

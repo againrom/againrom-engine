@@ -52,9 +52,9 @@ func TestSchoolSpeechByteTierEdges(t *testing.T) {
 	}
 }
 
-// Engine training reads the returned skill before choosing TOWN-544's tier
-// and keeps teach.wav on a used latch. Paid-step admission and entry reset
-// remain the engine's policy.
+// The teacher speaks in the tier of the skill before the paid step, once per
+// latch, and a second visit sets no latch again (TOWN-702); teach.wav sounds
+// on a used latch too (TOWN-544).
 func TestSchoolTeacherSpeaksAfterAPaidStepOncePerLatch(t *testing.T) {
 	f := shellFrontEnd()
 	f.Town.gold = 1 << 20
@@ -113,26 +113,30 @@ func TestSchoolTeacherSpeaksAfterAPaidStepOncePerLatch(t *testing.T) {
 	taught("second step", 2)
 	f.Carried[0].Hero.Skill[3] = 20
 	train()
-	spoke("level 21 is the second tier", 1001, 1002)
+	spoke("the step from 20 is still the first tier", 1001)
+	train()
+	spoke("the step from 21 is the second tier", 1001, 1002)
 	f.Carried[0].Hero.Skill[3] = 50
 	train()
-	spoke("level 51 is the third tier", 1001, 1002, 1003)
-	taught("four paid steps", 4)
+	spoke("the step from 50 is still the second tier", 1001, 1002)
+	train()
+	spoke("the step from 51 is the third tier", 1001, 1002, 1003)
+	taught("six paid steps", 6)
 
 	// A refused step requests neither.
 	f.Town.gold = 0
 	train()
 	spoke("an unpaid step", 1001, 1002, 1003)
-	taught("an unpaid step", 4)
+	taught("an unpaid step", 6)
 	f.Town.gold = 1 << 20
 
-	// Entering the room sets the latches again.
+	// Entering the room again leaves the latches used.
 	s.Back()
 	s.Choose(2)
 	cell(2)
 	f.Carried[0].Hero.Skill[3] = 5
 	train()
-	spoke("a second visit", 1001, 1002, 1003, 1001)
+	spoke("a second visit", 1001, 1002, 1003)
 
 	// The mage's key is npc34, with its own latch.
 	f.Carried[0].Mage = true
@@ -140,10 +144,10 @@ func TestSchoolTeacherSpeaksAfterAPaidStepOncePerLatch(t *testing.T) {
 	cell(8)
 	f.Carried[0].Hero.Skill[4] = 70
 	train()
-	spoke("mage level 71", 1001, 1002, 1003, 1001, 2003)
+	spoke("mage level 71", 1001, 1002, 1003, 2003)
 	f.Carried[0].Hero.Skill[4] = 3
 	train()
-	spoke("mage level 4", 1001, 1002, 1003, 1001, 2003, 2001)
+	spoke("mage level 4", 1001, 1002, 1003, 2003, 2001)
 }
 
 func TestShopSelectionSpeaksOneRecordingAndNewSelectionReplacesIt(t *testing.T) {

@@ -63,11 +63,11 @@ func TestReleaseQuestObjectivesAndMainMenuHall(t *testing.T) {
 			t.Fatal(err, note.Note)
 		}
 		capture("hall", pix)
-		if visit == 0 {
-			err = a.HeadlessKey("escape")
-		} else {
-			err = a.HeadlessActivate(a.HeadlessRows()[0].Text)
+		// Escape does nothing on the hall (MISSION-181); its button leaves it.
+		if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenEnding {
+			t.Fatal("escape on the hall", err, a.Screen())
 		}
+		err = a.HeadlessActivate(a.HeadlessRows()[0].Text)
 		if err != nil || a.Screen() != ui.ScreenMenu {
 			t.Fatal("hall return", err, a.Screen())
 		}

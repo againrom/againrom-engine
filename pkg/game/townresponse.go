@@ -72,8 +72,10 @@ func schoolLatchIndex(mage bool, slot0, tier int) int {
 
 // speakSchoolTraining is the mouse-up handler's request after a paid training
 // step (TOWN-502): the teacher speech of the trained skill's tier, once per
-// latch, then the teaching sound. Selecting a skill requests no speech.
-func (t *townScreen) speakSchoolTraining(slot int) {
+// latch, then the teaching sound. level is the skill before the step, which
+// the original's handler still reads (TOWN-702). Selecting a skill requests
+// no speech.
+func (t *townScreen) speakSchoolTraining(slot int, level int32) {
 	if t == nil || t.sess == nil {
 		return
 	}
@@ -82,7 +84,7 @@ func (t *townScreen) speakSchoolTraining(slot int) {
 		return
 	}
 	m := party[member]
-	tier := schoolSpeechTier(m.Hero.Skill[slot])
+	tier := schoolSpeechTier(level)
 	if latch := schoolLatchIndex(m.Mage, slot-1, tier); !t.schoolSpent[latch] {
 		t.schoolSpent[latch] = true
 		npc := 33

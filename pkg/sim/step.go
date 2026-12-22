@@ -1306,18 +1306,10 @@ func (w *World) fallScriptHealth(i int) {
 func (w *World) clearFelled(i int) {
 	if !w.entities[i].Alive() {
 		w.clearFelledActions(i)
-		// AND THE DEATH ITSELF, which is the one thing here that is not a
-		// clearing: the stage, the dwell it owes, and the halved defence.
-		//
-		// It is HERE rather than in the pass at the end of a tick, and the
-		// placement is load-bearing. This function has callers in phase 1 as
-		// well as phase 3, and the occupancy plane is seeded between the two —
-		// so a unit felled by a command and given its stage only at the end of
-		// the tick would spend that tick neither living nor dwelling, and the
-		// seed would read it as ground nobody holds.
-		//
-		// The stage guard is what makes it fire ONCE. Finishing blows may reach a
-		// body through health -9, and none may halve its defence twice.
+		// The death itself: the stage, its dwell and the halved defence. It is
+		// here and not at the end of the tick because the occupancy plane is
+		// seeded between this function's callers, and a body with no stage would
+		// read as free ground. The stage guard fires it once.
 		if w.entities[i].Decay == DecayNone {
 			if m := w.motionFor(w.entities[i].ID); m != nil {
 				cell := uint16(uint8(w.entities[i].X)) | uint16(uint8(w.entities[i].Y))<<8
@@ -1738,8 +1730,10 @@ func (e *Entity) ReachedTeardown() bool {
 	return e.readyForTeardown() || terminalRegistryActor(e)
 }
 
-// Keep the existing spent-loot columns for a body that remains fallen.
+// markCorpseDecayed ends the death teardown of body i. It keeps the existing
+// spent-loot columns for a body that remains fallen.
 func (w *World) markCorpseDecayed(i int) {
+	w.recordDiaryKill(i, true)
 	e := &w.entities[i]
 	e.CorpseDecayed = true
 	if w.game.decay.stage(e.HP) == DecayFallen {
@@ -1751,11 +1745,8 @@ func (w *World) markCorpseDecayed(i int) {
 // decayPass advances every body on the ladder by one tick, and removes the ones
 // that have reached the bottom of it.
 //
-// It runs at the END of an advance, after the cycle, so it sees post-move,
-// post-blow positions and health and so a unit felled anywhere in this tick is
-// already at its first stage when this runs. It is its own loop for the reason
-// the cycle is: nothing in it routes and nothing reads the occupancy plane,
-// which by here is no longer read at all.
+// It runs at the end of an advance, after the cycle, so a unit felled anywhere
+// in this tick is already at its first stage.
 //
 // Per body, in ascending id:
 //

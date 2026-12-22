@@ -11,7 +11,9 @@ import (
 
 // The second game's menu keeps Escape: the menu stays and asks nothing
 // (s1.31), and the Hall of Fame it opens stays until its Ok (s1.33,
-// R2-ENGINE-565). The first game's table still exits and leaves the hall.
+// R2-ENGINE-565). The first game's menu exits; its hall stays too, opened from
+// the menu or at the end of a campaign (MISSION-181), where the second game's
+// ending hall still leaves on Escape.
 func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	hall := func() EndingView {
@@ -24,7 +26,7 @@ func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 		hallStays bool
 	}{
 		{"second", secondAppAssets(t), false, true},
-		{"first", appAssets(t), true, false},
+		{"first", appAssets(t), true, true},
 	} {
 		a := NewApp("t", c.assets, appRows(1), okLoader(t))
 		a.Layout(640, 480)
@@ -43,6 +45,12 @@ func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 		}
 		if a.Screen() != want {
 			t.Errorf("%s: Escape on the hall leaves %v, want %v", c.name, a.Screen(), want)
+		}
+		a.flow.hallFromMenu, a.flow.endingPage = false, 2
+		a.flow.setScreen(ScreenEnding)
+		a.step(appInput{Escape: true, AnyKey: true}, now)
+		if stays := a.Screen() == ScreenEnding; stays != c.menuExits {
+			t.Errorf("%s: Escape on the campaign's hall stays %v, want %v", c.name, stays, c.menuExits)
 		}
 	}
 }

@@ -16,12 +16,14 @@ func diaryBody(id EntityID, typeID int32, killer EntityID) Entity {
 	return e
 }
 
-// diaryKill takes the victim from alive to dead and runs the death processor.
+// diaryKill takes the victim from alive to dead, runs the death processor and
+// makes the death teardown.
 func diaryKill(w *World, id EntityID) {
 	i := indexOfEntity(w.entities, id)
 	before := w.entities[i].HP
 	w.entities[i].HP = -1
 	w.processNewKillCredits(map[EntityID]bool{id: before >= 0})
+	w.markCorpseDecayed(i)
 }
 
 func diaryWorld(t *testing.T, units map[uint16]DiaryUnit, ents ...Entity) *World {

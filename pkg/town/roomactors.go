@@ -66,21 +66,22 @@ func (a *Alternating) reset(s *Scene) {
 	if a.spec.Keep {
 		a.key = s.keepKey(a.spec)
 		kept := s.proc.kept[a.key]
-		a.State, a.Step = kept.State, kept.Step
+		a.State, a.Step, a.Direction, a.Delay = kept.State, kept.Step, kept.Direction, kept.Delay
 	}
 }
 
-// keep stores a kept state and step in the process.
+// keep stores a kept actor's progress in the process.
 func (a *Alternating) keep(s *Scene) {
 	if a.spec.Keep {
-		s.proc.kept[a.key] = keptProgress{State: a.State, Step: a.Step}
+		s.proc.kept[a.key] = keptProgress{State: a.State, Step: a.Step, Direction: a.Direction, Delay: a.Delay}
 	}
 }
 
 func (a *Alternating) enter(s *Scene, now time.Time) {
 	a.reset(s)
-	if a.spec.Delay != nil {
+	if a.spec.Delay != nil && (!a.spec.Keep || a.Delay == 0) {
 		a.Delay = s.pickWait(*a.spec.Delay)
+		a.keep(s)
 	}
 }
 
@@ -739,13 +740,16 @@ func (t *Target) draw(s *Scene, dst *image.RGBA, layer LayerSpec) {
 // the variant a host value names. A variant change arms that variant's
 // transition, waits for it, and walks the column actor to the new endpoint
 // from the transition's ColumnAt index; without a complete transition the
-// column walks on its own. Sides step together on the clock's period. An idle
+// column walks on its own. A change holds that transition and the column until
+// more than SettleMS have passed since it. Sides step together on the clock's
+// period. An idle
 // sequence starts after its wait, plays forward, holds for a drawn count,
 // then plays back. Its timers, waits and holds outlive every entry.
 type Training struct {
 	still
 	spec          *ActorSpec
 	WaitVariant   int
+	Changed       time.Time // the last variant change
 	ColumnStarted bool
 	Sides         []TrainingSide
 	Static        []TrainingStatic
@@ -783,7 +787,7 @@ func (t *Training) members() []string {
 }
 
 func (t *Training) reset(s *Scene) {
-	t.WaitVariant, t.ColumnStarted = 0, false
+	t.WaitVariant, t.Changed, t.ColumnStarted = 0, time.Time{}, false
 	t.Sides = make([]TrainingSide, len(t.spec.Variants))
 	if len(t.Static) != len(t.spec.Variants) {
 		t.Static = make([]TrainingStatic, len(t.spec.Variants))
@@ -804,6 +808,7 @@ func (t *Training) enter(s *Scene, now time.Time) {
 }
 
 func (t *Training) resume(s *Scene, now time.Time) {
+	t.Changed = now
 	for i := range t.Static {
 		if t.Static[i].Initialized {
 			t.Static[i].IdleLast = now
@@ -831,7 +836,7 @@ func (t *Training) armVariant(s *Scene, v int, now time.Time, changed bool) bool
 	side := &t.Sides[v]
 	side.TransitionActive, side.TransitionIndex = true, 0
 	if changed {
-		t.WaitVariant = v
+		t.WaitVariant, t.Changed = v, now
 	}
 	col := t.column(s)
 	if !col.Ready {
@@ -892,6 +897,7 @@ func (t *Training) advance(s *Scene, now time.Time) bool {
 	owned := t.WaitVariant != NoVariant
 	if now.Before(s.Clock(t.spec.Clock)) {
 		s.SetClock(t.spec.Clock, now)
+		t.Changed = now
 		for i := range t.Static {
 			if t.Static[i].Initialized && now.Before(t.Static[i].IdleLast) {
 				t.Static[i].IdleLast = now
@@ -906,18 +912,19 @@ func (t *Training) advance(s *Scene, now time.Time) bool {
 		return owned
 	}
 	s.SetClock(t.spec.Clock, now)
+	settling := owned && now.Sub(t.Changed) <= time.Duration(t.spec.SettleMS)*time.Millisecond && t.spec.SettleMS > 0
 	for v := range t.Sides {
 		side := &t.Sides[v]
 		if side.IdleActive {
 			t.advanceIdle(s, v, now)
-		} else if side.TransitionActive {
+		} else if side.TransitionActive && !(settling && v == t.WaitVariant) {
 			side.TransitionIndex = (side.TransitionIndex + 1) % t.spec.Variants[v].TransitionCount
 			if side.TransitionIndex == 0 {
 				side.TransitionActive = false
 			}
 		}
 	}
-	if v := t.WaitVariant; v != NoVariant {
+	if v := t.WaitVariant; v != NoVariant && !settling {
 		side, col := &t.Sides[v], t.column(s)
 		if !t.ColumnStarted && side.TransitionIndex >= t.spec.Variants[v].ColumnAt {
 			t.ColumnStarted = true

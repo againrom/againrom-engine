@@ -34,24 +34,27 @@ type Button struct {
 // LoadNeedsSave locks every ActionLoad button while the front end reports no
 // save file. A locked button shows its hover but a release on it posts
 // nothing. EscapeStays makes Escape on the menu do nothing instead of ending
-// the program, and HallKeepsEscape makes the Hall of Fame the menu opens
-// ignore Escape. CaptionAfterMove shows no button under a resting pointer
-// after a return to the menu until the pointer moves. CreditsCatchUp makes the
-// credits roll take every one-pixel step the elapsed time holds, so it rises
-// one pixel per 23 ms whatever the tick rate (R2-ENGINE-565).
+// the program, HallKeepsEscape makes the Hall of Fame the menu opens ignore
+// Escape, and EndingKeepsEscape the hall that ends a campaign.
+// CaptionAfterMove shows no button under a resting pointer after a return to
+// the menu until the pointer moves. CreditsCatchUp makes the credits roll
+// take every one-pixel step the elapsed time holds, so it rises one pixel per
+// 23 ms whatever the tick rate (R2-ENGINE-565).
 type Actions struct {
-	Buttons          [ButtonCount]Button
-	LoadNeedsSave    bool
-	EscapeStays      bool
-	HallKeepsEscape  bool
-	CaptionAfterMove bool
-	CreditsCatchUp   bool
+	Buttons           [ButtonCount]Button
+	LoadNeedsSave     bool
+	EscapeStays       bool
+	HallKeepsEscape   bool
+	EndingKeepsEscape bool
+	CaptionAfterMove  bool
+	CreditsCatchUp    bool
 }
 
 // FirstActions binds the first game's seven decoded buttons; button 6, the
-// Server, carries no action (DIV-2369).
+// Server, carries no action (DIV-2369). An Escape key-down with a hall open
+// posts nothing (MISSION-181).
 var FirstActions = func() Actions {
-	var t Actions
+	t := Actions{HallKeepsEscape: true, EndingKeepsEscape: true}
 	t.Buttons[NewGameButton-1] = Button{ActionNewGame, "new game"}
 	t.Buttons[MultiplayerButton-1] = Button{ActionMultiplayer, "multi player"}
 	t.Buttons[LoadGameButton-1] = Button{ActionLoad, "load game"}

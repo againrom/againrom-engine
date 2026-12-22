@@ -23,13 +23,10 @@ import (
 // nothing for a nil one. So the screen is composable in a test with no install
 // present and an install that lost one file loses one picture.
 //
-// PURE BLACK IS THE TRANSPARENT COLOUR of every bitmap here: each is a 24-bit
-// DIB with no alpha channel, and the shape the engine blits is carried by
-// leaving the rest of the canvas at (0,0,0). costs3.bmp is 60x10 and 56.7%
-// pure black, drawing a tablet only right of column 33. The blit routine
-// SHOP-SCREEN-036 reaches was not decoded; what IS established is that the
-// seven plaques of a family are one canvas size with the tablet growing
-// leftward by digit count (SHOP-SCREEN-037), which no opaque blit can produce.
+// PURE BLACK IS THE TRANSPARENT COLOUR of the plaques, the pack strip, its
+// arrows, the table, the button panel and its pressed buttons: the original
+// draws those by a blit that skips a zero source word (SHOP-227). The room, the
+// shelf and the shelf's arrows it copies whole, so their art is not keyed.
 
 // loadShopArt resolves every picture the screen paints with; the page art and
 // the scene art are the shop room's of room description d.

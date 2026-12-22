@@ -204,7 +204,7 @@ func undyingKillRun(t *testing.T, undying bool) (SavedDiary, bool, int32) {
 		t.Fatalf("after the first script pass the creature is undying %v, want %v", got, undying)
 	}
 	before := w.entities[indexOfEntity(w.entities, 1)].SkillXP[3]
-	scriptTicks(w, 48, []Command{Damage(2, 135)})
+	scriptTicks(w, 260, []Command{Damage(2, 135)}) // through the death teardown, which writes the Diary
 	if i := indexOfEntity(w.entities, 2); i >= 0 && (w.entities[i].Alive() || w.entities[i].Undying) {
 		t.Fatalf("the creature still stands: hp %d undying %v", w.entities[i].HP, w.entities[i].Undying)
 	}

@@ -142,6 +142,9 @@ func TestReleaseSchoolColumnClassTransitionInstalledPixelsAndSound(t *testing.T)
 		}
 	}
 	selectCorner(image.Pt(614, 459), ui.TownSurfaceControlNext, 1)
+	// The turn waits until more than 200 ms after the step (TOWN-703).
+	now = now.Add(200 * time.Millisecond)
+	checkFrame(0)
 	// TOWN-429/430: the column does not track the transition tick 1:1. It
 	// stays at the old endpoint until the mage transition reaches its own
 	// measured threshold (schoolColumnThreshold), then advances one frame per
@@ -185,6 +188,8 @@ func TestReleaseSchoolColumnClassTransitionInstalledPixelsAndSound(t *testing.T)
 		t.Fatal("different-class selection retained the fighter's composed figure")
 	}
 	selectCorner(image.Pt(497, 459), ui.TownSurfaceControlPrevious, 0)
+	now = now.Add(200 * time.Millisecond)
+	checkFrame(15)
 	// The reverse walk is not the mirror tick count: fighter's own threshold
 	// and 19-state transition media place the column's final step one tick
 	// after the media's own cycle wraps (measured below), unlike the mage

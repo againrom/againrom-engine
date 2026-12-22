@@ -221,7 +221,6 @@ var townHooks = map[string]townHook{
 	"talk-clear":    {run: func(t *townScreen, _ string) { t.npc, t.offer = 0, TownOffer{}; t.talkPage().rewind() }, offers: "chapter-keys"},
 	"tip":           {run: func(t *townScreen, room string) { t.loadRoomTip(room) }, offers: ""},
 	"school-reset": {run: func(t *townScreen, _ string) {
-		t.schoolSpent = [schoolLatchCount]bool{}
 		t.enterSchoolPage()
 		t.clearSchoolSelection()
 	}, offers: "chapter-keys"},

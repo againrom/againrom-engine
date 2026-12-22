@@ -182,7 +182,7 @@ events ["merchant-yes" "merchant-no" "merchant-yes" "rack"]
 hooks shown,sound,scene,speak,fresh,dress,stepped,stats,leave,page,covered,faces,face,pane
 shownRoom false
 wornFixed false
-rules {SpeechDir: MoneyLast:true MoneySigned:false ShelfGems:true TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false Cite:[SHOP-SCREEN-036 SHOP-SCREEN-033 owner]}
+rules {SpeechDir: MoneyLast:true MoneySigned:false ShelfGems:true TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false ShiftAtLift:true Cite:[SHOP-SCREEN-036 SHOP-SCREEN-033 SHOP-225 SHOP-236 owner]}
 book true
 pack [e1c]
 hasActorContainer true
@@ -213,7 +213,7 @@ events ["bought" "refused" "sold" "category-changed"]
 hooks shown,sound,scene,speak,dress,stats,leave,chose,page,faces,face,pane
 shownRoom false
 wornFixed false
-rules {SpeechDir: MoneyLast:false MoneySigned:false ShelfGems:false TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false Cite:[]}
+rules {SpeechDir: MoneyLast:false MoneySigned:false ShelfGems:false TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false ShiftAtLift:false Cite:[]}
 book false
 pack [e46 e46 e46 e46]
 hasActorContainer true
@@ -245,7 +245,7 @@ events ["merchant-yes" "merchant-no" "merchant-yes" "rack"]
 hooks shown,sound,scene,speak,fresh,dress,stepped,stats,leave,page,covered,faces,face,pane
 shownRoom true
 wornFixed true
-rules {SpeechDir: MoneyLast:true MoneySigned:false ShelfGems:true TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false Cite:[SHOP-SCREEN-036 SHOP-SCREEN-033 owner]}
+rules {SpeechDir: MoneyLast:true MoneySigned:false ShelfGems:true TableShelfBack:false LabelOffset:[[0 0] [0 0] [0 0] [0 0]] ValueOffset:[[0 0] [0 0] [0 0] [0 0]] CentreCaptions:false ShiftAtLift:true Cite:[SHOP-SCREEN-036 SHOP-SCREEN-033 SHOP-225 SHOP-236 owner]}
 book true
 pack [e1c e03]
 hasActorContainer true

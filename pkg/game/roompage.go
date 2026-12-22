@@ -138,9 +138,8 @@ func (t *townScreen) leaveTavernInterior() {
 	}
 }
 
-// TavernInteriorActive is an explicit Againrom pause policy for lifecycle
-// arms the accepted research leaves open. A resume rebases all page clocks,
-// so time spent unfocused, in a menu or outside the room cannot catch up.
+// TavernInteriorActive pauses the inn's pictures while the room is not the
+// focused live screen; its clocks keep the time (TAVERN-103).
 func (t *townScreen) TavernInteriorActive(active bool) {
 	if t == nil || t.sess == nil || t.townDescription() == nil || t.townDescription().Room("tavern") == nil {
 		return

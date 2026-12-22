@@ -192,12 +192,13 @@ func (w *World) knowledgeLevelOf(id EntityID) int {
 	return w.KnowledgeLevel(w.entities[i])
 }
 
-// recordDiaryKill is the Diary writer, run when body ti has just died. A victim
+// recordDiaryKill is the Diary writer, run when body ti falls below zero and,
+// with torn, when it makes its death teardown; the rule counts one of the two.
+// A victim
 // whose credited killer is a living hero-typed unit of the local player adds one
 // to the local player's count for the victim's row. A Humanoid victim is
-// admitted only for rows up to 63 (UNIT-147). It runs at the moment the
-// experience award runs and takes no victim-owner gate.
-func (w *World) recordDiaryKill(ti int) {
+// admitted only for rows up to 63 (UNIT-147). It takes no victim-owner gate.
+func (w *World) recordDiaryKill(ti int, torn bool) {
 	victim := w.entities[ti]
 	if w.diary.rows <= 0 || !victim.HasKillCredit {
 		return
@@ -215,7 +216,7 @@ func (w *World) recordDiaryKill(ti int) {
 	if !ok || row >= w.diary.rows {
 		return
 	}
-	if !diaryBodies[w.game.diary].counts(victim, u, row) {
+	if !diaryBodies[w.game.diary].counts(victim, u, row, torn) {
 		return
 	}
 	w.addDiaryKill(row)
@@ -230,9 +231,10 @@ const (
 )
 
 // diaryRuleBody holds how a diaryRule grades a card and admits a kill.
+// The first game counts at the death teardown (UNIT-147, MISSION-185).
 type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
-	counts func(victim Entity, u DiaryUnit, row int) bool
+	counts func(victim Entity, u DiaryUnit, row int, torn bool) bool
 }
 
 // diaryBodies holds the body each diaryRule runs.
@@ -248,8 +250,8 @@ var diaryBodies = [...]diaryRuleBody{
 			}
 			return u, true
 		},
-		counts: func(victim Entity, _ DiaryUnit, row int) bool {
-			return !(victim.Humanoid && row > diaryHumanRowLimit)
+		counts: func(victim Entity, _ DiaryUnit, row int, torn bool) bool {
+			return torn && !(victim.Humanoid && row > diaryHumanRowLimit)
 		},
 	},
 	diaryServerKeyed: {
@@ -257,7 +259,7 @@ var diaryBodies = [...]diaryRuleBody{
 			u, ok := w.diaryUnitOf(e)
 			return u, ok && !u.NoServerKey
 		},
-		counts: func(_ Entity, u DiaryUnit, _ int) bool { return !u.NoServerKey },
+		counts: func(_ Entity, u DiaryUnit, _ int, torn bool) bool { return !torn && !u.NoServerKey },
 	},
 }
 

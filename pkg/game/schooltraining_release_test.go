@@ -233,6 +233,7 @@ func TestReleaseSchoolTraining1124InstalledAppFramesSoundAndNative(t *testing.T)
 	}
 	frame = drawApp(0)
 	check("mage-tr0000", frame, mageTR[0], nil)
+	drawApp(200 * time.Millisecond) // the turn waits past the picker step (TOWN-703)
 	for want := 1; want <= 5; want++ {
 		frame = drawApp(84 * time.Millisecond)
 		if s.schoolTraining().Sides[schoolMageClass].TransitionIndex != want {

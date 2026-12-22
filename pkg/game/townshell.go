@@ -209,16 +209,8 @@ const schoolNoSelection = -1
 // Train button quotes: selectedSchoolSlot answers false for a cleared cell, so
 // the button reports 0 until a skill is clicked again.
 //
-// IT IS GATED ON THE SCHOOL ROOM because shopStepMember is one routine serving
-// three rooms here and three separate routines in the original. TOWN-138 reads
-// the school's own step routine; the shop's and the tavern's pending state is
-// not its subject and is not touched. The gate is the same t.room == roomSchool
-// test TownSurfaceClick uses to assign schoolCell, so the two halves of the
-// selection agree about which room owns it.
-//
-// TOWN-138 also names five-dword arrays in the same routine. This build has no
-// counterpart for them; the selected-slot and price fields are the two that
-// map. docs/DIVERGENCES.md DIV-143 carries the residual.
+// It is gated on the school room: shopStepMember serves three rooms here, and
+// TOWN-138 reads the school's own step routine alone.
 func (t *townScreen) clearSchoolSelection() {
 	if t.room == roomSchool {
 		t.schoolCell = schoolNoSelection
@@ -443,9 +435,10 @@ func (t *townScreen) townSurfaceButton(i int) ui.TownAction {
 				// TOWN-563: no request, no sound and no line.
 				return ui.TownAction{}
 			}
+			level := t.shopParty()[t.shopMemberIndex()].Hero.Skill[slot]
 			msg := t.trainHeroSkill(slot)
 			if t.sess.Town.Gold() < gold {
-				t.speakSchoolTraining(slot)
+				t.speakSchoolTraining(slot, level)
 			}
 			return ui.TownAction{Msg: trainingPostedLine(msg), Info: true}
 		case 1:

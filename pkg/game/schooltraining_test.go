@@ -116,6 +116,8 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	if s.schoolPanelClass() != -1 {
 		t.Fatal("old endpoint remained interactive during mage transition")
 	}
+	// The turn waits until more than 200 ms after the picker step (TOWN-703).
+	paintSchoolTraining(t, s, now, 200*time.Millisecond)
 	paintSchoolTraining(t, s, now, 83*time.Millisecond)
 	if s.schoolTraining().Sides[schoolMageClass].TransitionIndex != 0 || s.schoolColumn().Frame != 0 {
 		t.Fatal("class transition admitted equality boundary")
@@ -155,6 +157,7 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	if s.shopMemberIndex() != 0 || s.schoolTraining().WaitVariant != schoolFighterClass || s.schoolColumn().Goal != 0 {
 		t.Fatalf("fighter selection = member%d training%+v column%+v", s.shopMemberIndex(), *s.schoolTraining(), *s.schoolColumn())
 	}
+	paintSchoolTraining(t, s, now, 200*time.Millisecond)
 	paintSchoolTraining(t, s, now, 83*time.Millisecond)
 	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 0 || s.schoolColumn().Frame != 15 {
 		t.Fatal("fighter class transition admitted equality boundary")

@@ -820,7 +820,9 @@ type App struct {
 	// base keeps the origin bound to that one absolute source record.
 	shopDragOriginBase int
 	shopDragMoved      int
-	shopDragPath       windowDragPath
+	// shopDragLiftShift is the Shift level when the drag lifted its item.
+	shopDragLiftShift bool
+	shopDragPath      windowDragPath
 	// shopPressX/shopPressY are the frame-pixel fallback press point.
 	shopPressX int
 	shopPressY int
@@ -2372,14 +2374,17 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 }
 
 // escapeStays reports whether the menu's binding table keeps Escape on the
-// screen showing: the menu itself, or the Hall of Fame the menu opened.
+// screen showing: the menu itself or a Hall of Fame.
 func (a *App) escapeStays() bool {
 	t := a.assets.Bindings()
 	switch a.flow.screen {
 	case ScreenMenu:
 		return t.EscapeStays
 	case ScreenEnding:
-		return t.HallKeepsEscape && a.flow.hallFromMenu
+		if a.flow.hallFromMenu {
+			return t.HallKeepsEscape
+		}
+		return t.EndingKeepsEscape && a.flow.endingPage == 2
 	}
 	return false
 }
@@ -2867,6 +2872,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// which is why this runs BEFORE the release case below rather than
 		// only in the press arm.
 		if a.shopDragArmed {
+			held := a.shopDragMoved < TapSlop
 			// The window-pixel path converts through the placement's scale.
 			a.shopDragPath.advance(in.CursorX, in.CursorY)
 			if a.place.Valid() {
@@ -2877,6 +2883,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				if d := intmath.Abs(p.X-a.shopPressX) + intmath.Abs(p.Y-a.shopPressY); d > a.shopDragMoved {
 					a.shopDragMoved = d
 				}
+			}
+			if held && a.shopDragMoved >= TapSlop {
+				a.shopDragLiftShift = in.ShiftHeld
 			}
 		}
 		a.flow.cursor.SetCursor(a.shopDragCursorName(shopView, in))
@@ -2899,15 +2908,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			// resolved and held rather than acted on — a press that never
 			// crosses TapSlop is judged as a tap below, on release, exactly
 			// as command.go's own dragCandKind is.
-			//
-			// a.shopDragIcon = nil HERE IS DEFENSIVE, NOT INDEPENDENTLY WITNESSED
-			// (round-2 adversarial review, item 2's own mutation run):
-			// shopDragItemPresent gates on a.shopDragArmed, which the release arm
-			// below always clears first, so no reachable
-			// PrimaryPressed-without-a-prior-PrimaryReleased sequence exists in this
-			// build for it to guard against. It mirrors the release arm's own reset
-			// on the same terms dollSuppressOwner's guard (viewer.go) already stands
-			// on.
 			a.shopPressDouble = in.PrimaryDouble
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				if c, hit := shopGridControlAt(shopView, p); a.shopUseTap != nil && (!hit || c != a.shopUseTap.control) {
@@ -2940,12 +2940,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			// town screen made the next press read yesterday's undressed mask and
 			// miss the item the player had just returned to the doll.
 			a.flow.suppressShopDoll(0)
-			// a.shopDragIcon = nil HERE outlives its own observable effect:
-			// shopDragItemPresent already answers false the instant
-			// a.shopDragArmed above does, on the same line. It is kept so
-			// a.shopDragIcon itself — read nowhere but here and the press
-			// arm — never holds a stale pointer between two gestures for a
-			// caller that comes to read it directly.
+			// No stale icon is held between two gestures.
 			a.shopDragIcon = nil
 			p, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 			switch {
@@ -2965,11 +2960,14 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				// screen": nothing is sent across the seam, so nothing moves
 				// and the item stays exactly where the drag began.
 				//
-				// held is the origin with this release frame's Shift level: a
-				// drag reads the modifier when it lands, as a click does
-				// (DIV-046, DIV-047, DIV-1463).
+				// held is the origin with the drag's Shift level: of the lift
+				// where the shop's rules say so (SHOP-225), else of this
+				// release frame, as a click reads it (DIV-046, DIV-047).
 				held := origin
 				held.Shift = in.ShiftHeld
+				if shopView.ShiftAtLift {
+					held.Shift = a.shopDragLiftShift
+				}
 				if onFrame {
 					// THE ORIGIN'S OWN IDENTITY IS ASKED FIRST, AND SEPARATELY FROM
 					// shopGridControlAt (round-2 adversarial review, tenth pass,
@@ -4595,18 +4593,8 @@ func composeTownRoom(t TownScreen, msg string, cursor image.Point, hasCursor boo
 		return ComposeWorldMap(view), nil
 	}
 
-	// THE SHOP ROOM IS ITS OWN SCREEN AND REPLACES THE LIST ENTIRELY. It is
-	// composed into an RGBA, which the caller uploads or blits, same as every
-	// other composed room here.
-	//
-	// IT COMPOSES WHETHER OR NOT ITS OWN CONVERSATION IS OPEN (hotfix, owner:
-	// entering the shop after a mission — e.g. mission 20 — can open a
-	// dialogue immediately, and the shop must show behind it). AtTownShop
-	// already answers true through that dialogue (pkg/game's
-	// townScreen.AtTownShop: room == roomShop OR room == roomTalk with the shop
-	// as the dialogue's building) — inShop alone decides whether the shop
-	// composes; the dialogue overlay this function's own caller applies is a
-	// separate decision.
+	// The shop room is its own screen and replaces the list. It composes under
+	// its own conversation too; the caller lays the dialogue over it.
 	shop, inShop := townShopScreen(t)
 	if inShop && liveShopAnimation {
 		if animator, ok := t.(ShopInteriorAnimator); ok {

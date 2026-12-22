@@ -157,15 +157,16 @@ func enemyCardKill(t *testing.T, live *mapWorld, victim sim.EntityID) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The first game's Diary counts at the body's teardown (MISSION-185).
 	for i := 0; i < 30000; i++ {
-		if i%300 == 0 {
+		if e, ok := live.entity(victim); ok && e.HP >= 0 && i%300 == 0 {
 			live.pending = append(live.pending, sim.Attack(hero, victim))
 		}
 		if h, _ := live.entity(hero); h.HP < h.MaxHP {
 			_ = w.HeadlessHeal(hero)
 		}
 		live.tick()
-		if e, ok := live.entity(victim); !ok || e.HP < 0 {
+		if e, ok := live.entity(victim); !ok || e.CorpseRemoved() {
 			return
 		}
 	}

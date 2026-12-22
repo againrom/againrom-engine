@@ -31,6 +31,9 @@ type SceneSpec struct {
 	// EnterActive makes an entered scene run at once: the first activation
 	// after an entry restamps nothing.
 	EnterActive bool `json:"enter-active"`
+	// TalkHolds gives the scene no paint step while a conversation is open
+	// over its room; its clocks and voices run on.
+	TalkHolds bool `json:"talk-holds"`
 	// Enter runs once each time the scene is entered, after every actor's own
 	// entry: "sound <slot>" requests a slot's sound.
 	Enter    []string        `json:"enter"`
@@ -194,8 +197,12 @@ type Process struct {
 }
 
 // keptProgress is a kept room actor's progress that outlives every entry: a
-// priority actor's Index, an alternating actor's State and table Step.
-type keptProgress struct{ Index, State, Step int }
+// priority actor's Index, an alternating actor's State, table Step, Direction
+// and drawn Delay.
+type keptProgress struct {
+	Index, State, Step, Direction int
+	Delay                         time.Duration
+}
 
 // keepKey is the process key of a kept actor of the scene.
 func (s *Scene) keepKey(a *ActorSpec) string { return s.desc.Town + "/" + s.name + "/" + a.Name }
@@ -328,6 +335,9 @@ func (s *Scene) Ready() bool { return s.ready }
 // Present reports whether the scene is entered and, for a shown scene,
 // visible.
 func (s *Scene) Present() bool { return s.present }
+
+// TalkHolds reports whether an open conversation holds the scene's paints.
+func (s *Scene) TalkHolds() bool { return s.spec.TalkHolds }
 
 // Active reports whether the scene runs.
 func (s *Scene) Active() bool { return s.active }

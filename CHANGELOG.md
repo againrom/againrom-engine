@@ -24,6 +24,12 @@ modder or developer can notice gets no entry.
 - [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.
 - [ROM1] Arrows and other shots at a building larger than one cell now fly to its middle instead of its corner cell.
 - [ROM2] Dina's lines before she joins the party now show her portrait, not that of an unarmed male mage.
+- [ROM1] The school teacher speaks for the skill level before the lesson, as in the original, and no longer repeats the same words at every visit: each is heard once until you load a game or start a new one.
+- [ROM1] In the shop, Shift counts at the moment you lift an item: a drag begun with Shift moves the whole stack even if you let the key go before dropping it.
+- [ROM1] In the school, the column turns a moment after you switch between a fighter and a mage, as in the original.
+- [ROM1] Escape no longer closes the Hall of Fame, as in the original: its button does.
+- [ROM1] Your knowledge of a kind of monster now grows when the beaten monster's fall is over, not at the blow, as in the original: a monster healed before it dies is not counted.
+- [ROM1] In the inn, the picture behind an open conversation stands still, and the innkeeper's rest between a sip and a breath runs on from visit to visit, as in the original.
 
 ### For map makers and modders
 

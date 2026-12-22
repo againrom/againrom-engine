@@ -67,7 +67,7 @@ func (w *World) decayTeardown(c decayCall, t decayTeardown) {
 		return
 	}
 	if t.Kill && LifeNonNegative.Holds(int64(c.BeforeHP), 0, false) {
-		w.recordDiaryKill(i)
+		w.recordDiaryKill(i, false)
 	}
 	if t.Release && c.Fresh {
 		w.releaseAtTeardown(i)

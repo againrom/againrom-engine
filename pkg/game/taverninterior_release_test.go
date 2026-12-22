@@ -131,13 +131,13 @@ func TestReleaseTavernInterior1121InstalledAppFramesSoundsAndNative(t *testing.T
 		t.Fatal(err)
 	}
 
-	now, roll := time.Unix(100, 0), 0
+	now := time.Unix(100, 0)
 	f.TownAnimationNow = func() time.Time { return now }
 	f.TavernRandom = func(n int) int {
 		if n != 32768 {
 			t.Fatalf("random range = %d", n)
 		}
-		return roll
+		return 0
 	}
 	recorder := &tavernInteriorRecorder{}
 	f.SoundPlayer = recorder
@@ -249,13 +249,17 @@ func TestReleaseTavernInterior1121InstalledAppFramesSoundsAndNative(t *testing.T
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	roll = 16 // 3001ms, odd: drink
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
+	// The next visit keeps the innkeeper's drawn delay and mode (TAVERN-103).
+	if got := tavernTender(s); got.Delay != 3000*time.Millisecond || got.State != tavernTenderState("breath") {
+		t.Fatalf("the next visit = %+v", *got)
+	}
+	tavernTender(s).Delay = 3001 * time.Millisecond // odd: drink
 	tip := s.TownSurface().Tip
 	if !tip.Showing() {
 		t.Fatal("tavern re-entry did not construct its popup")
