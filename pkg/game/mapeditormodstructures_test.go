@@ -284,6 +284,59 @@ func TestStructuresPageImportsTheOtherGamesClass(t *testing.T) {
 	}
 }
 
+var otherStructureInfoInk = color.RGBA{R: 200, G: 150, B: 40, A: 255}
+
+// An imported class brings its info picture, a row without one gets it at the
+// next placement or import, and a row the page cleared stays without.
+func TestOtherGameClassBringsItsInfoPicture(t *testing.T) {
+	x, s, _ := structuresPage(t)
+	x.statics = &terrain.StaticSet{}
+	root := otherGameRoot(t, 1, color.RGBA{R: 0x80, B: 0x80, A: 0xff}, otherStructureInfoInk)
+	x.testPlay.Installs = func() []string { return []string{root} }
+	pageStep(t, s, "package", secondGamePickKey, "")
+	place := func(cell image.Point) {
+		t.Helper()
+		if _, err := s.AddRecord(ui.InspectionNewRecord{Kind: ui.KindStructure, HasCell: true, Cell: cell,
+			Values: []ui.InspectionFieldValue{{Key: "kind", Value: otherStructureValue(otherStructureID)}, {Key: "owner", Value: 1}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const rel = "assets/structures/windmill-info.png"
+	last := func() mod.Structure {
+		rows := structuresDraft(t, s).Structures
+		return rows[len(rows)-1]
+	}
+	place(image.Pt(21, 17))
+	img, err := witness.Decode(bytes.NewReader(s.workspace.Project.Files[rel]))
+	if err != nil || last().InfoPicture != rel || img.Bounds().Size() != image.Pt(40, 60) ||
+		color.RGBAModel.Convert(img.At(5, 5)) != color.Color(otherStructureInfoInk) {
+		t.Fatalf("the placed row %+v, picture %v", last(), err)
+	}
+	held, ok := s.heldModFile(mod.StructuresFile)
+	if !ok {
+		t.Fatal("no structures draft")
+	}
+	s.workspace.Project.Files[held] = bytes.Replace(s.workspace.Project.Files[held], []byte(`info_picture = "`+rel+`"`), nil, 1)
+	if r := last(); r.InfoPicture != "" {
+		t.Fatalf("the earlier row %+v", r)
+	}
+	place(image.Pt(25, 17))
+	if r := last(); r.InfoPicture != rel {
+		t.Fatalf("after the next placement %+v", r)
+	}
+	n := len(structuresDraft(t, s).Structures) - 1
+	pageStep(t, s, ui.ModStructuresScope, fmt.Sprintf("structure.%d.info", n), "")
+	place(image.Pt(29, 17))
+	pageStep(t, s, ui.ModStructuresScope, structureImportKey, strconv.Itoa(otherStructureID))
+	rows := structuresDraft(t, s).Structures
+	if len(rows) != n+2 || rows[n].InfoPicture != "" || rows[n+1].InfoPicture == "" {
+		t.Fatalf("after a cleared picture %+v", rows[n:])
+	}
+	if ownStructurePortrait(&terrain.StructureClass{Picture: sharedStructurePicture, Portrait: image.NewRGBA(image.Rect(0, 0, 1, 1))}) != nil {
+		t.Fatal("the shared placeholder counts as the class's own picture")
+	}
+}
+
 // otherStructureTable is the stand-in world archive: a definition table whose
 // Buildings row of the fixture class has the health otherStructureHealth.
 func otherStructureTable() []byte {

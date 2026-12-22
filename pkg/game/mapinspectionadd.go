@@ -601,6 +601,15 @@ func (s *mapInspectionEdits) freeGroup(owner int64) int64 {
 
 const sharedStructurePicture = "beeh"
 
+// ownStructurePortrait is the info picture that is class c's own: nil for the
+// placeholder many classes share, for none and for one made from the map art.
+func ownStructurePortrait(c *terrain.StructureClass) *image.RGBA {
+	if c.Picture == sharedStructurePicture || c.SpritePortrait {
+		return nil
+	}
+	return c.Portrait
+}
+
 // NewRecordPreview is a unit class's standing sprite, a structure kind's
 // information picture (map art for the grid's shared picture), or an object.
 func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, value int64) *image.RGBA {
@@ -638,7 +647,7 @@ func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, va
 		if c := x.structures.Classes[value]; c != nil {
 			_, inTable := mapload.StructureMaxHealth(x.table, byte(value))
 			palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
-			if key == "kind-grid" && (structureGridMapPalettes[palette] || c.Picture == sharedStructurePicture || c.Portrait == nil || c.SpritePortrait) {
+			if key == "kind-grid" && (structureGridMapPalettes[palette] || ownStructurePortrait(c) == nil) {
 				if pic := structureGridPicture(x.structures, value, c); pic != nil {
 					return pic
 				}
@@ -683,8 +692,8 @@ func (s *mapInspectionEdits) otherStructurePreview(set *terrain.StructureSet, id
 	art, _ := s.otherGameArt()
 	_, inTable := mapload.StructureMaxHealth(art.table, byte(id))
 	palette, _ := editorPalette(structurePaletteInput(c, inTable, x.editorTables()))
-	if !structureGridMapPalettes[palette] && c.Picture != sharedStructurePicture && c.Portrait != nil && !c.SpritePortrait {
-		return c.Portrait
+	if own := ownStructurePortrait(c); !structureGridMapPalettes[palette] && own != nil {
+		return own
 	}
 	return structureGridPicture(set, int64(id), c)
 }

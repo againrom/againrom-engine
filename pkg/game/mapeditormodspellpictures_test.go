@@ -140,25 +140,31 @@ func TestSpellsPagePicksTheChosenSpellsPictures(t *testing.T) {
 // colour atlas, a projectile registry giving spell n its cast picture and
 // burst, their sheets, and a structures registry giving one class with one
 // sheet. No byte of it is a game's.
-func otherGameRoot(t *testing.T, n int, atlas color.RGBA) string {
+func otherGameRoot(t *testing.T, n int, atlas color.RGBA, portrait ...color.RGBA) string {
 	t.Helper()
 	node := func(name string, v int32) synth.RegNode { return synth.RegNode{Name: name, Kind: 0x02, Int: v} }
 	file := func(path string) synth.RegNode { return synth.RegNode{Name: "File", Kind: 0x00, Str: path} }
+	var named []synth.RegNode
+	var pictures []synth.File
+	for _, ink := range portrait {
+		named = []synth.RegNode{{Name: "Picture", Kind: 0x00, Str: "windmill"}}
+		pictures = []synth.File{{Path: data.PortraitPath("windmill"), Data: synthBMP(40, 60, ink)}}
+	}
 	plain := synth.Archive([]synth.File{{Path: "a.bin", Data: []byte("x")}})
 	files := map[string][]byte{
 		MainArchive: plain, ScenarioArchive: plain, WorldArchive: otherStructureTable(), MoviesArchive: plain,
 		"allods2.exe": []byte("x"), "scenario.dll": []byte("x"),
-		GraphicsArchive: synth.Archive([]synth.File{
+		GraphicsArchive: synth.Archive(append(pictures, []synth.File{
 			{Path: data.SpellIconAtlasPath, Data: synthBMP(data.SpellIconAtlasW, data.SpellIconAtlasH, atlas)},
 			{Path: strings.TrimPrefix(ProjectileRegistry, graphicsPrefix), Data: synth.ProjectilesReg(2,
 				[]synth.RegNode{node("ID", int32(data.CastPicture(n))), file("other\\cast"), node("Phases", 1), node("RotationPhases", 1), node("Width", 20), node("Height", 22), node("Palette", 1), node("A16", 1)},
 				[]synth.RegNode{node("ID", int32(data.BurstPicture(n))), file("other\\burst"), node("Phases", 1), node("A16", 1)})},
 			{Path: data.ProjectilePrefix + "other/cast.16a", Data: regCurSheet16A()},
 			{Path: data.ProjectilePrefix + "other/burst.16a", Data: regCurSheet16A()},
-			{Path: strings.TrimPrefix(StructureRegistry, graphicsPrefix), Data: synth.StructuresReg([]synth.RegNode{
+			{Path: strings.TrimPrefix(StructureRegistry, graphicsPrefix), Data: synth.StructuresReg(append(named, []synth.RegNode{
 				node("ID", otherStructureID), {Name: "DescText", Kind: 0x00, Str: otherStructureName},
 				file(`other\windmill`), node("TileWidth", 2), node("TileHeight", 1), node("FullHeight", 2),
-			})},
+			}...))},
 			{Path: strings.TrimPrefix(ObjectRegistry, graphicsPrefix), Data: synth.ObjectsReg([]string{`other\oak`}, []synth.RegNode{
 				node("ID", 0), node("File", 0), node("Index", 0), node("Width", 4), node("Height", 4), {Name: "DescText", Kind: 0x00, Str: "Oak"}})},
 			{Path: "objects/other/oak.256", Data: synth.Sheet256(synth.Sheet256Options{
@@ -169,7 +175,7 @@ func otherGameRoot(t *testing.T, n int, atlas color.RGBA) string {
 				Palette: otherStructurePalette(),
 				Ink:     func(frame, _, _ int) (uint8, bool) { return uint8(frame + 1), true },
 			})},
-		}),
+		}...)),
 	}
 	dir := t.TempDir()
 	for name, b := range files {

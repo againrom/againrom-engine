@@ -3466,6 +3466,8 @@ A class with no `info_picture` shows its own `picture`, scaled to fit and centre
 
 A row the editor wrote for a class of the other game carries `origin = "second-game:<id>"`. The row is that class made the mod's own: placing it copies its picture, its ruin picture (when the other game has one), size and health into the row once, and the game then builds the class from the row alone, so no later value of the other game replaces a field of the row. What the modder sets in the row (picture, `destroyed`, `name`, `health`) is what plays; a class that had no ruin gets one by the Structures page's "No destroyed picture - add one" line, which imports a PNG of the picture's size, and "Replace the destroyed picture" changes an existing one. A destroyed structure draws the ruin picture; with none it keeps its picture.
 
+The row also takes the class's own info window picture as `info_picture`; a class with the shared placeholder or with none takes none. A row an earlier import left without it gets it when the class is imported or placed again, unless the map picture was changed. Taking the info picture away on the Structures page ends `origin` with `;no-info`, and the row then stays without one; a picture removed by an earlier version leaves no such mark and returns.
+
 The other game's classes list in the bar's Structures and Objects palettes, and its creatures in the Units palette
 (see Creatures), in a group of their own and with the picture the class draws; choosing one arms the cell pick, and a click on the map places it, writing the mod's row
 and its pictures the first time and reusing the row after. The editor marks the row it writes with `origin`, the

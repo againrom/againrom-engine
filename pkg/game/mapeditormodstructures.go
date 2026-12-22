@@ -316,14 +316,15 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 	if err != nil {
 		return pageImport{}, err
 	}
-	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault, "")
+	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault, "", nil)
 }
 
 // structureRowImport is a class of name and key added to the structures
 // file: its picture bytes and, when ruin is not nil, its ruined picture
 // written into the mod's assets/structures as key.png and key-ruin.png; the
 // row blocks height rows of the picture's cells cells, with the given health.
-func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin []byte, cells image.Point, height, health int, origin string) (pageImport, error) {
+// An info picture, when info is not nil, is written as key-info.png.
+func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin []byte, cells image.Point, height, health int, origin string, info []byte) (pageImport, error) {
 	rel, err := s.modAssetBytes(mod.StructurePicture.Kind, key+".png", picture)
 	if err != nil {
 		return pageImport{}, err
@@ -335,6 +336,14 @@ func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin 
 			return pageImport{}, err
 		}
 		files = append(files, modDraftFile{ruinRel, ruin})
+	}
+	infoAt := len(files)
+	if info != nil {
+		infoRel, err := s.modAssetBytes(mod.StructurePicture.Kind, key+structurePictureSuffix("info")+".png", info)
+		if err != nil {
+			return pageImport{}, err
+		}
+		files = append(files, modDraftFile{infoRel, info})
 	}
 	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
@@ -351,10 +360,67 @@ func (s *mapInspectionEdits) structureRowImport(name, key string, picture, ruin 
 				r.Destroyed = rels[1]
 				r.SetField("destroyed")
 			}
+			if info != nil {
+				r.InfoPicture = rels[infoAt]
+				r.SetField("info_picture")
+			}
 			d.Structures.Structures = append(d.Structures.Structures, r)
 			return nil
 		})
 	}}, nil
+}
+
+// structureInfoRemoved ends the origin of a row whose info picture was taken
+// away, so that a later import or placement of the class leaves it without one.
+const structureInfoRemoved = ";no-info"
+
+// structureRowOrigin is the origin of r without that mark.
+func structureRowOrigin(r mod.Structure) string {
+	return strings.TrimSuffix(r.Origin, structureInfoRemoved)
+}
+
+// fillStructureInfo adds to im the info picture of row's class for each of
+// rows that an earlier import made of the class and left without one: the row
+// is on, was not marked as cleared and still has the class's map picture.
+func (s *mapInspectionEdits) fillStructureInfo(im pageImport, rows []mod.Structure, row otherStructure) (pageImport, error) {
+	if row.info == nil {
+		return im, nil
+	}
+	first := len(im.files)
+	var keys []string
+	for _, r := range rows {
+		if r.Off || r.Origin != row.origin || r.InfoPicture != "" || !bytes.Equal(r.PictureBytes, row.picture) {
+			continue
+		}
+		rel, err := s.modAssetBytes(mod.StructurePicture.Kind, r.Key+structurePictureSuffix("info")+".png", row.info)
+		if err != nil {
+			return pageImport{}, err
+		}
+		im.files = append(im.files, modDraftFile{rel, row.info})
+		keys = append(keys, r.Key)
+	}
+	if len(keys) == 0 {
+		return im, nil
+	}
+	before := im.edit
+	im.edit = func(w *editorWorkspaceState, rels []string) error {
+		if before != nil {
+			if err := before(w, rels); err != nil {
+				return err
+			}
+		}
+		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
+			for i := range d.Structures.Structures {
+				r := &d.Structures.Structures[i]
+				if n := slices.Index(keys, r.Key); n >= 0 && r.Origin == row.origin && r.InfoPicture == "" {
+					r.InfoPicture = rels[first+n]
+					r.SetField("info_picture")
+				}
+			}
+			return nil
+		})
+	}
+	return im, nil
 }
 
 // structurePictureSuffix is the file suffix an import gives page's picture,
@@ -396,7 +462,9 @@ func otherObjectClass(set *terrain.StaticSet, b int) (*terrain.StaticClass, bool
 // otherStructureOrigin is the origin key the editor writes in the mod row it
 // makes for the other game's structure class id; a row written by hand does
 // not carry it.
-func otherStructureOrigin(id int) string { return "second-game:" + strconv.Itoa(id) }
+func otherStructureOrigin(id int) string { return otherStructureOriginPrefix + strconv.Itoa(id) }
+
+const otherStructureOriginPrefix = "second-game:"
 
 func otherStructureValue(id int) int64 { return -1 - int64(id) }
 
@@ -411,12 +479,13 @@ func otherStructureIDOf(v int64) (int, bool) {
 
 // otherStructure is the mod row an import writes for one of the other game's
 // structure classes: its name, the file its key comes from, the class picture
-// and, when the class has one, its ruin as PNG, its footprint in cells, its
-// picture rows and its health.
+// and, when the class has them, its ruin and its info picture as PNG, its
+// footprint in cells, its picture rows and its health.
 type otherStructure struct {
 	name, source   string
 	origin         string
 	picture, ruin  []byte
+	info           []byte
 	cells          image.Point
 	height, health int
 }
@@ -457,11 +526,22 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 			return otherStructure{}, err
 		}
 	}
+	var info []byte
+	if own := ownStructurePortrait(c); own != nil {
+		b, err := encode(own)
+		if err != nil {
+			return otherStructure{}, err
+		}
+		// A picture the page would refuse from a file is left out.
+		if _, err := decodeModPicture(b, structureInfoRule); err == nil {
+			info = b
+		}
+	}
 	health := s.otherStructureHealth(id)
 	if c.Indestructible {
 		health = 0
 	}
-	return otherStructure{name: name, source: source, origin: otherStructureOrigin(id), picture: picture, ruin: ruin,
+	return otherStructure{name: name, source: source, origin: otherStructureOrigin(id), picture: picture, ruin: ruin, info: info,
 		cells: image.Pt(c.TileWidth, c.FullHeight), height: c.TileHeight, health: health}, nil
 }
 
@@ -513,7 +593,11 @@ func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value stri
 		return pageImport{}, err
 	}
 	key := structureKeyOf(row.source, held.Structures.Structures)
-	return s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin)
+	im, err := s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin, row.info)
+	if err != nil {
+		return pageImport{}, err
+	}
+	return s.fillStructureInfo(im, held.Structures.Structures, row)
 }
 
 // structurePictureImport is the host file value as class i's picture of the
@@ -595,6 +679,10 @@ func (s *mapInspectionEdits) setStructurePicture(k kindFiles, d *mod.StructureDa
 		field, old, r.Destroyed = "destroyed", r.Destroyed, rel
 	default:
 		field, old, r.InfoPicture = "info_picture", r.InfoPicture, rel
+	}
+	if page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherStructureOriginPrefix) {
+		r.Origin = structureRowOrigin(*r) + structureInfoRemoved
+		r.SetField("origin")
 	}
 	if rel == "" {
 		r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == field })
@@ -876,7 +964,7 @@ func (s *mapInspectionEdits) otherGameCounts() (structures, objects int) {
 // new key made free among them. A row written by hand is never that row.
 func otherStructureKey(source, origin, name string, rows []mod.Structure) (string, bool) {
 	for _, r := range rows {
-		if r.Origin == origin && r.Name == name {
+		if structureRowOrigin(r) == origin && r.Name == name {
 			return r.Key, true
 		}
 	}
@@ -902,7 +990,7 @@ func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoic
 	rows := held.Structures.Structures
 	for _, o := range other {
 		for _, r := range rows {
-			if r.Origin == otherStructureOrigin(o.id) {
+			if structureRowOrigin(r) == otherStructureOrigin(o.id) {
 				if id, err := s.inspector.otherStructureRowID(rows, r.Key); err == nil {
 					out[id] = true
 				}
@@ -953,8 +1041,8 @@ func (s *mapInspectionEdits) checkOtherStructure(v int64) error {
 
 // resolveOtherStructure is the class id a structure kind step value v places:
 // an installed kind answers v, and the other game's class value writes its
-// mod row and pictures when the mod holds none for it and answers the row's
-// runtime class id. In a draft step the row is staged into the step's
+// mod row and pictures when the mod holds none for it, gives an earlier row
+// the info picture it lacks, and answers the row's runtime class id. In a draft step the row is staged into the step's
 // workspace and the mod context is built again; a preview writes nothing and
 // answers the id a row appended to the mod's rows takes.
 func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
@@ -987,26 +1075,31 @@ func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
 		return 0, err
 	}
 	key, found := otherStructureKey(row.source, row.origin, row.name, held.Structures.Structures)
-	if !found && staged != nil {
-		im, err := s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin)
-		if err != nil {
-			return 0, err
-		}
-		rels := make([]string, len(im.files))
-		for i, f := range im.files {
-			rels[i] = f.rel
-		}
-		putDraftFiles(staged, im.files, rels)
-		if im.edit != nil {
-			if err := im.edit(staged, rels); err != nil {
+	if staged != nil {
+		var im pageImport
+		if !found {
+			if im, err = s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin, row.info); err != nil {
 				return 0, err
 			}
 		}
-		if err := s.draftModContext(staged); err != nil {
+		if im, err = s.fillStructureInfo(im, held.Structures.Structures, row); err != nil {
 			return 0, err
 		}
-		if held, err = s.heldRows(staged.Project, nil, mod.StructuresFile); err != nil {
-			return 0, err
+		if len(im.files) > 0 {
+			rels := make([]string, len(im.files))
+			for i, f := range im.files {
+				rels[i] = f.rel
+			}
+			putDraftFiles(staged, im.files, rels)
+			if err := im.edit(staged, rels); err != nil {
+				return 0, err
+			}
+			if err := s.draftModContext(staged); err != nil {
+				return 0, err
+			}
+			if held, err = s.heldRows(staged.Project, nil, mod.StructuresFile); err != nil {
+				return 0, err
+			}
 		}
 	}
 	return x.otherStructureRowID(held.Structures.Structures, key)

@@ -138,6 +138,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A building taken from the other game now brings its own picture for the info window; before, the window showed the map picture instead. A building taken earlier gets it when you import or place it again.
 - [BASE] The World map page of the mod window now lets you choose how the first mission (10) opens: as the game decides (nothing is shown) or by the world map with the cross at the mission's point; Test path plays it.
 - [BASE] The World map page has a new choice, Briefing: a scroll with the mission's briefing shows over the map with the mission's flag, and Continue starts the road or the cross. Test path plays the scroll too, and a mission without a briefing text says so.
 - [BASE] The briefing scroll before a mission is as wide as its text; the text ran over the scroll's edge onto the map.
