@@ -37,10 +37,9 @@ func refusedRouteWalker(t *testing.T, hostileX int32, victim EntityID, retreat *
 	return w, i
 }
 
-// With no hostile in reach each walk state leaves its own outcome: a pursuit
-// goes idle and keeps its victim (AI-328), a walk stays (AI-649), a flee and
-// the retreat failure tail clear the order and the victim.
-func TestARefusedRouteWithNoneInReachLeavesTheOutcomeOfItsWalkState(t *testing.T) {
+// With no hostile in reach every walk state ends its walk, and the order goes
+// idle over the victim the unit held (AI-328, AI-542, R2-ENGINE-1019).
+func TestARefusedRouteWithNoneInReachEndsTheWalkAndKeepsTheVictim(t *testing.T) {
 	t.Parallel()
 	for _, tc := range refusedRouteEntries {
 		victim := EntityID(4)
@@ -55,19 +54,8 @@ func TestARefusedRouteWithNoneInReachLeavesTheOutcomeOfItsWalkState(t *testing.T
 		w.entities[i].TargetX, w.entities[i].TargetY, w.entities[i].HasTarget = 6, 4, true
 		tc.call(w, i)
 		got := w.entities[i]
-		switch tc.name {
-		case "pursuit":
-			if !got.PursuitIdle || !got.HasAttackTarget || got.AttackTarget != 4 || got.AcquirePursuit {
-				t.Errorf("%s: idle %v victim %v/%d acquisition %v; want idle with victim 4 kept", tc.name, got.PursuitIdle, got.HasAttackTarget, got.AttackTarget, got.AcquirePursuit)
-			}
-		case "walk":
-			if got.PursuitIdle || got.HasAttackTarget || !got.HasTarget {
-				t.Errorf("%s: idle %v victim %v destination %v; want the walker as it stood", tc.name, got.PursuitIdle, got.HasAttackTarget, got.HasTarget)
-			}
-		default:
-			if got.PursuitIdle || got.HasAttackTarget || got.HasTarget {
-				t.Errorf("%s: idle %v victim %v destination %v; want order and victim cleared", tc.name, got.PursuitIdle, got.HasAttackTarget, got.HasTarget)
-			}
+		if held := victim != 0; got.PursuitIdle != held || got.HasAttackTarget != held || got.AttackTarget != victim || got.AcquirePursuit || got.HasTarget {
+			t.Errorf("%s: idle %v victim %v/%d acquisition %v destination %v; want no walk and victim %d kept idle", tc.name, got.PursuitIdle, got.HasAttackTarget, got.AttackTarget, got.AcquirePursuit, got.HasTarget, victim)
 		}
 		if retreat != nil && (got.Retreat.Progress != 1 || got.Retreat.Counter != 2 || got.Retreat.Failure) {
 			t.Errorf("%s: retreat %+v, want progress 1 counter 2 kept and the flag consumed", tc.name, got.Retreat)

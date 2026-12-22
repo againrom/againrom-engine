@@ -215,7 +215,7 @@ func TestEmptyWalkStopAndArrivalKeepDifferentLatches(t *testing.T) {
 
 func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 	t.Parallel()
-	for primary, want := range map[uint8]uint64{4: 11795567296031377133, 7: 14355602802628021844, 255: 11306833393721459020} {
+	for primary, want := range map[uint8]uint64{4: 6575306794589662708, 7: 2505841730206203277, 255: 8542757744686904901} {
 		w := primaryCellScene(t, false, primary)
 		for range 20 {
 			Step(w, nil)
@@ -228,12 +228,12 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			w := orderFallbackScene(t, false, kind)
 			want := map[string]uint64{
-				"body veto": 17157284657881764089, "body flier": 3072154270610456809,
-				"body reserve": 18085316621644716136, "saved acquisition": 16676042835147640960,
-				"joined score": 8019895757929327814, "cover preference": 2199002247402380554,
-				"idle escort": 16410490491839632455, "computer support": 4450317173693816472,
-				"empty guard": 522980333038066288, "empty pursuit": 9994414873249793888,
-				"empty none": 1262141673627626766, "repick range": 16341346082256859235,
+				"body veto": 17157284657881764089, "body flier": 2656693272788140708,
+				"body reserve": 18085316621644716136, "saved acquisition": 11465139470068790403,
+				"joined score": 5348864682282054721, "cover preference": 2199002247402380554,
+				"idle escort": 16410490491839632455, "computer support": 1085492860677328990,
+				"empty guard": 15679626204088644423, "empty pursuit": 15888789541174563191,
+				"empty none": 17122016091738015506, "repick range": 16341346082256859235,
 			}[kind]
 			if got := w.Hash(); got != want {
 				t.Fatalf("first-game %s hash=%d, want recorded %d", kind, got, want)
@@ -249,8 +249,8 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 			case "idle":
 				w.acquireStanding(0)
 			case "score":
-				if got := w.candidateCost(0, 1, orderStandGround); got != 512 {
-					t.Fatalf("first-game score=%d, want 512", got)
+				if got := w.candidateCost(0, 1, orderStandGround); got != 640 {
+					t.Fatalf("first-game score=%d, want 640", got)
 				}
 			case "admission":
 				w.orderAcquire(0, asFoeB)
@@ -262,9 +262,9 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 				w.answerRefusedWalk(0, searchStatic)
 			}
 			want := map[string]uint64{
-				"idle":       17586582087991034016,
+				"idle":       2619609495786289145,
 				"score":      14172829896077500475,
-				"admission":  595294892229169491,
+				"admission":  8132807006168412081,
 				"empty walk": 3291890885520310301,
 			}[kind]
 			if got := w.Hash(); got != want {

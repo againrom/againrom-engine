@@ -523,9 +523,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			standing[w.entities[i].ID] = true
 		}
 	}
-	// The second game's activity mask is recounted once every sixteen ticks,
-	// on the entry tick counter's chosen phase, before any pass reads it.
-	if w.game.activityMask && w.tick%activityRecountCycle == activityRecountPhase {
+	// The activity mask is recounted at the head of the group pass's tick,
+	// before any pass reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543).
+	if w.game.activityMask && w.tick%scriptCycle == scriptPassPhase {
 		w.recountROM2Activity()
 	}
 	buildingCasts := tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)

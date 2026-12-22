@@ -196,8 +196,8 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 
 // offensiveChoice is the draw of the offensive choice: false when its gates
 // refuse with no draw, else the drawn id, or 0 when the Mind draw yields or
-// nothing is affordable. Where the profile nests, the yield first runs a
-// planner level on the same victim (R2-ENGINE-3585).
+// nothing is affordable. The yield first runs a planner level on the same
+// victim (AI-1094, R2-ENGINE-3585).
 func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
 	e := w.entities[i]
 	r := castRequest{issuer: castEngage, caster: i, aim: castAim{target: victim, victim: victim}}
@@ -205,9 +205,7 @@ func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
 		return 0, false
 	}
 	if e.Mind > 59 && w.rng.aiRange(100) < 30 {
-		if w.game.creatureAim.yieldNests {
-			w.plannerLevelDraws(i, victim)
-		}
+		w.plannerLevelDraws(i, victim)
 		return 0, true
 	}
 	var choices []SpellRule
@@ -395,7 +393,7 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 		traversal: w.game.worldListSweep,
 		keep: func(ci int, c *Entity) bool {
 			return w.sightShows(stamp, cellOf(c)) &&
-				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci, detect: w.game.groupDetect})
+				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci, detect: detectEdge})
 		},
 		dead: func(_ int, c *Entity) bool { return c.InLife(LifeDecaying) },
 	})
@@ -625,9 +623,6 @@ func lawDomain(d Domain) int {
 	return 1
 }
 
-// turnCost keeps the first game's existing zero turn term.
-func turnCost(member, candidate Entity) int32 { return 0 }
-
 // groupScorerReach is the second target scorer's own distance ceiling: 1, the
 // value the package-level `reach` constant carried before 0104 split reach
 // into a per-entity field and deleted it.
@@ -647,9 +642,8 @@ const groupScorerReach = 1
 //
 // The two modifiers apply unless preferenceWithheld answers true.
 //
-// The flat 127 a candidate carrying one active spell id costs is applied where
-// the profile names that spell (scoreEffectSpell): spell 20 in the first game
-// (AI-COST-071) and 18 in the second (R2-ENGINE-1495, R2-ENGINE-1496).
+// A candidate under Stone Curse costs a flat 127 more (AI-COST-071,
+// R2-ENGINE-1495, R2-ENGINE-1496).
 //
 // THE NOTICE CIRCLE IS NOT TOUCHED AT ALL BY EITHER TASK — not the jitter,
 // not the margin, not noticeBase's own freeze. Measured on the tenth mission
@@ -693,11 +687,8 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	}
 
 	// The member's range selects both the preference row and the distance
-	// term. Only the second game scores its selected spell (R2-ENGINE-2996).
-	reach := int32(m.Reach)
-	if m.AutoSpell != 0 && w.game.orders.attackReach == attackReachLive {
-		reach = int32(w.attackRange(mi))
-	}
+	// term.
+	reach := int32(w.acquireReach(mi))
 	row := lawDomain(m.Domain)
 	if reach > 1 {
 		row = 0
@@ -738,10 +729,9 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 		return scoreSeed
 	}
 
-	cost := d<<8 + turnCost(m, c)
-	if w.game.orders.standGroundScore {
-		cost += facingArc(m.Facing, w.headingBetween(m, c))
-	}
+	// The turn to the candidate is the low byte (AI-COST-071, R2-ENGINE-503,
+	// R2-ENGINE-1111).
+	cost := d<<8 + facingArc(m.Facing, w.headingBetween(m, c))
 	if !w.preferenceWithheld(&m, order) {
 		// THE SECOND DIFFERENCE: the second scorer's modifiers are coarser — a
 		// doubling and a halving where the first has a half and a quarter.
@@ -756,17 +746,15 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 			cost -= cost / 4
 		}
 	}
-	// The ordinary scorer, not the stand-ground one, adds a flat cost to a
-	// candidate under the profile's effect (AI-COST-071, R2-ENGINE-1495,
-	// R2-ENGINE-1496).
-	if spell := w.game.scoreEffectSpell; spell != 0 && order != orderStandGround && w.hasAttachedSpell(c.ID, spell) {
+	// The ordinary scorer adds it, not the stand-ground one.
+	if order != orderStandGround && w.holdsStoneCurse(c.ID) {
 		cost = max(cost+scoreEffectCost, 1)
 	}
 	return cost
 }
 
-// scoreEffectCost is what the ordinary scorer adds for a candidate under the
-// profile's scoreEffectSpell.
+// scoreEffectCost is what the ordinary scorer adds for a candidate under Stone
+// Curse.
 const scoreEffectCost = 0x7f
 
 // scoreMindFloor is the Mind the preference modifiers need (AI-COST-071,
@@ -824,9 +812,9 @@ func (w *World) orderAcquire(i int, victim EntityID) bool {
 	// A creature's drawn cast replaces the attack order and leaves no victim to
 	// acquire; an armed approach holds the cast's pending kind (MAGIC-569).
 	if !w.orderStateAt(i).approaching() && w.setOrderRow(i, QueuedTurns) {
-		if o := w.savedOrder(w.entities[i].ID); o != nil && w.game.orders.idleRanking == targetIdleDistance {
+		if o := w.savedOrder(w.entities[i].ID); o != nil {
 			o.Raw[8] = 5
-			o.Raw[0x14] = uint8(w.attackRange(i))
+			o.Raw[0x14] = uint8(w.acquireReach(i))
 			*o = w.ProjectActorAcquireOrder(w.entities[i], *o)
 			w.syncCurrentActorOrder(i)
 		}

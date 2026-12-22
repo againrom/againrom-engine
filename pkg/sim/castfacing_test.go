@@ -62,9 +62,9 @@ func TestAComputerCasterFacesItsTargetWhenItsCastStarts(t *testing.T) {
 }
 
 // castFacingManualHash is the first-game World hash after a player's unit
-// cast at a victim behind its caster, taken before the cast facing gate: a
-// cast whose turn the admission already starts runs tick for tick as before.
-const castFacingManualHash = 0xc8eb1e73484b1639
+// cast at a victim behind its caster: a cast whose turn the admission already
+// starts passes the cast facing gate with no wait.
+const castFacingManualHash = 0x85894c4586b496fe
 
 // Control: a first-game player's cast at a unit behind it turns at admission
 // and releases facing it, and the run hashes as before.

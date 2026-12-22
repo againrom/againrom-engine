@@ -11,6 +11,11 @@ func engReachFighter(id EntityID, owner uint32, x, y int32, domain Domain, reach
 	return e
 }
 
+// turnTerm is the turn part of member mi's cost for candidate ci.
+func turnTerm(w *World, mi, ci int) int32 {
+	return facingArc(w.entities[mi].Facing, w.headingBetween(w.entities[mi], w.entities[ci]))
+}
+
 // TestAGroundMemberOfReachAboveOneScoresAFlier is AC-2. Row 1 — the ground
 // row — holds a zero in the air column, so a reach-1 ground member vetoes a
 // flier at any distance; row 0 holds no zero there, so a reach-4 member of
@@ -41,7 +46,7 @@ func TestAGroundMemberOfReachAboveOneScoresAFlier(t *testing.T) {
 	if pref != 4 {
 		t.Fatalf("fixture assumption broken: row 0's air cell is %d, want 4", pref)
 	}
-	want := int32(1)<<8 + turnCost(w.entities[mi], w.entities[ci])
+	want := int32(1)<<8 + turnTerm(w, mi, ci)
 	want -= want / 4
 	if got != want {
 		t.Errorf("a reach-4 ground member scored a flier at %d, want the row-0 value %d", got, want)
@@ -135,7 +140,7 @@ func TestAReachAboveOneGroundCandidateFoldsOntoTheImmobileColumn(t *testing.T) {
 	mi, ci := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)
 
 	got := w.candidateCost(mi, ci, orderGuard)
-	want := int32(3)<<8 + turnCost(w.entities[mi], w.entities[ci])
+	want := int32(3)<<8 + turnTerm(w, mi, ci)
 	want -= want / 4 // preference[1][0] is 4, the pref==4 ordinary-order arm
 	if got != want {
 		t.Errorf("a reach-4 ground candidate scored %d, want the immobile-column value %d", got, want)
@@ -176,7 +181,7 @@ func TestTheSameFlierFoldsOntoTheImmobileColumnUnderStandGround(t *testing.T) {
 	if got == scoreSeed {
 		t.Fatal("a reach-4 flier still scored the seed under stand ground")
 	}
-	want := int32(1)<<8 + turnCost(w.entities[mi], w.entities[ci])
+	want := int32(1)<<8 + turnTerm(w, mi, ci)
 	want >>= 1 // preference[1][0] is 4, the pref==4 stand-ground arm
 	if got != want {
 		t.Errorf("a reach-4 flier under stand ground scored %d, want the immobile-column value %d", got, want)
@@ -201,7 +206,7 @@ func TestAReachOneMemberReadsThePlainDistanceAtZeroSeparation(t *testing.T) {
 	}
 
 	got := w.candidateCost(mi, ci, orderGuard)
-	want := int32(0)<<8 + turnCost(w.entities[mi], w.entities[ci])
+	want := int32(0)<<8 + turnTerm(w, mi, ci)
 	want += want / 2 // preference[3][1] is 1, the pref==1 ordinary-order arm
 	if got != want {
 		t.Errorf("a reach-1 member scored a candidate on its own cell at %d, want the plain "+

@@ -601,16 +601,12 @@ func (w *World) savedActorDispatch(i int) {
 		// The branch compares the stored byte, including zero. Its stop
 		// operand alone falls back to ScanRange (AI-DEFEND-111/FOLLOW-112).
 		closing := cellOf(&w.entities[i]).chebyshevTo(cellOf(&w.entities[ti])) > int64(o.Raw[0x70])
-		armed := false
-		if o.State == 8 {
-			closing, armed = savedDefendBodies[w.game.orders.defendStep](w, i, closing)
-		}
 		switch {
-		case armed:
-		case closing:
-			w.escortClose(i, ti)
 		case o.State == 8:
 			w.armDefend(i)
+			closing = w.entities[i].HasTarget && w.entities[i].EscortOrder == escortOrderClose
+		case closing:
+			w.escortClose(i, ti)
 		default:
 			w.armFollow(i)
 		}

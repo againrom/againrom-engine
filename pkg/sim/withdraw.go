@@ -89,41 +89,18 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 	// build compares canonical Entity.HP as int32. The shipped bounds and
 	// the unrepresentable high-health edge are recorded by DIV-352.
 	if e.HP <= e.Wimpy {
-		if hostile := w.withdrawalHostiles(i, w.fleeTestRadius(i)); w.withdrawTestCounts(hostile) {
+		if hostile := w.withdrawalHostiles(i, w.fleeTestRadius(i)); len(hostile) != 0 {
 			return withdrawFlee, hostile
 		}
 	}
 	// The back-off test is unread under the curse (R2-ENGINE-2872), so a
 	// petrified unit takes the flee test alone.
 	if e.HP <= e.Withdraw && !stone {
-		if hostile := w.withdrawalHostiles(i, 2); w.withdrawTestCounts(hostile) {
+		if hostile := w.withdrawalHostiles(i, 2); len(hostile) != 0 {
 			return withdrawBackOff, hostile
 		}
 	}
 	return withdrawNone, nil
-}
-
-// withdrawTestCounts is the count a withdrawal test needs, by the profile's
-// rule (withdrawCounts).
-func (w *World) withdrawTestCounts(hostile []int) bool {
-	return withdrawCounts[w.game.withdrawCount](w, hostile)
-}
-
-// withdrawCountRule is what a withdrawal test counts in its list.
-type withdrawCountRule uint8
-
-const (
-	withdrawCountsListed withdrawCountRule = iota
-	withdrawCountsLiving
-)
-
-// withdrawCounts: the first game's tests count any listed unit. The second
-// game's flee test returned 0 with only dead hostiles in reach
-// (R2-ENGINE-3586), and its back-off test counts the same list builder
-// (R2-ENGINE-2969).
-var withdrawCounts = [...]func(*World, []int) bool{
-	withdrawCountsListed: func(_ *World, list []int) bool { return len(list) != 0 },
-	withdrawCountsLiving: anyLiving,
 }
 
 func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
@@ -167,7 +144,7 @@ func (w *World) withdrawalHolds(i int) bool {
 		return false
 	}
 	if step == withdrawFlee && w.teleportReady(i) {
-		hostile = w.withdrawalHostiles(i, w.fleeRadius(i))
+		hostile = w.withdrawalHostiles(i, w.fleeSearchRadius(i))
 	}
 	return step == withdrawBackOff || anyLiving(w, hostile)
 }
@@ -214,7 +191,7 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 		// The flee lists hostiles within the block radius alone; with none
 		// living the unit neither casts nor walks: it takes the idle planner,
 		// which attacks the nearest hostile in range or stays. R2-ENGINE-3001.
-		hostile = w.withdrawalHostiles(i, w.fleeRadius(i))
+		hostile = w.withdrawalHostiles(i, w.fleeSearchRadius(i))
 		if !anyLiving(w, hostile) {
 			w.idlePlanner(i)
 			return true
@@ -248,7 +225,7 @@ func (w *World) idlePlanner(i int) {
 		return
 	}
 	var living []int
-	for _, ci := range w.nearestHostilesWithin(i, w.attackRange(i)+1, nil) {
+	for _, ci := range w.nearestHostilesWithin(i, w.attackRange(i)+1) {
 		if w.entities[ci].Living() {
 			living = append(living, ci)
 		}
@@ -258,67 +235,33 @@ func (w *World) idlePlanner(i int) {
 	}
 }
 
-// answerRefusedFlee ends a withdrawal move whose far search found no route,
-// by the answer the profile holds.
-func (w *World) answerRefusedFlee(i int) { refusedFleeAnswers[w.game.refusedFlee](w, i) }
-
-// refusedFleeRule is the answer to a refused withdrawal move.
-type refusedFleeRule uint8
-
-const (
-	refusedFleeReacquires refusedFleeRule = iota
-	refusedFleeStops
-)
-
-var refusedFleeAnswers = [...]func(*World, int){
-	refusedFleeReacquires: (*World).reacquireAfterRefusedFlee,
-	refusedFleeStops:      (*World).stopAfterRefusedFlee,
-}
-
-// reacquireAfterRefusedFlee is the first game's answer: an unlatched Move stands
-// down, any other unit reacquires within reach (AI-ROUTE-045, AI-327, AI-929).
-func (w *World) reacquireAfterRefusedFlee(i int) {
-	e := &w.entities[i]
-	if e.ActorState == actorStatePatrol || !w.fleeRefused(i) {
+// answerRefusedFlee ends a withdrawal move whose far search found no route by
+// the command state's arm: an unlatched Move stands down, a patrol turns to its
+// next point, any other unit picks again within reach (AI-ROUTE-045, AI-327,
+// AI-929, R2-ENGINE-872, R2-ENGINE-2530).
+func (w *World) answerRefusedFlee(i int) {
+	if !w.fleeRefused(i) {
 		return
 	}
+	answer := w.refusedRouteArm(i)
 	w.clearOrder(i)
-	if e.AttackPhase != AttackReady {
+	if w.entities[i].AttackPhase != AttackReady {
 		return
 	}
-	if e.ActorState != actorStateRetreat && w.walksAtStateOne(i) && !w.walkLatched(i) {
+	switch {
+	case answer == walkArmPatrol:
+		w.patrolRefusedTail(i)
+	case answer == walkArmStandDown && !w.walkLatched(i):
 		w.stopWalkOrder(i, false)
-		return
+	case answer != walkArmNone:
+		w.reacquireWithinReach(i)
 	}
-	w.reacquireWithinReach(i)
 }
 
 // walkLatched reports the saved order's command latch (AI-658).
 func (w *World) walkLatched(i int) bool {
 	o := w.savedOrder(w.entities[i].ID)
 	return o != nil && (o.Raw[0x50]|o.Raw[0x51]|o.Raw[0x52]|o.Raw[0x53]) != 0
-}
-
-// stopAfterRefusedFlee is the second game's answer: Retreat takes the re-pick
-// and keeps its order, patrol list and target (R2-ENGINE-2530); any other
-// order stops the unit at its cell (R2-ENGINE-1498).
-func (w *World) stopAfterRefusedFlee(i int) {
-	e := &w.entities[i]
-	if !w.fleeRefused(i) {
-		return
-	}
-	if e.ActorState == actorStateRetreat {
-		w.clearOrder(i)
-		if e.AttackPhase == AttackReady {
-			w.reacquireWithinReach(i)
-		}
-		return
-	}
-	w.clearEscort(i)
-	e.clearPatrol()
-	e.Retreat = RetreatContinuation{}
-	w.stopWalkOrder(i, true)
-	w.syncSavedActorCommand(i)
 }
 
 // fleeRefused reports whether the far search that serves actor i's destination
@@ -334,10 +277,10 @@ func (w *World) fleeRefused(i int) bool {
 func (w *World) fleeRefusedAt(i int, tx, ty int32) bool {
 	e := w.entities[i]
 	if e.X == tx && e.Y == ty {
-		// A request for the own cell starts no search in the first game: a
-		// centred mover returns first, one between cells finishes its step
-		// (AI-1510, MOVE-424). The second game refuses the latter.
-		return e.Transit > 0 && w.game.refusedFlee == refusedFleeStops
+		// A request for the own cell starts no search: a centred mover returns
+		// first, one between cells finishes its step (AI-1510, MOVE-424,
+		// R2-ENGINE-3685).
+		return false
 	}
 	s := tickRouteScratch(w)
 	defer releaseRouteScratch(s)
@@ -345,28 +288,17 @@ func (w *World) fleeRefusedAt(i int, tx, ty int32) bool {
 	return !ok || len(route) == 0
 }
 
-// fleeRadius is the radius the flee test and the Teleport arm's list start
-// from: the second game's block constant, else the search radius.
-func (w *World) fleeRadius(i int) int64 {
-	if w.game.fleeBlockRadius != 0 {
-		return w.game.fleeBlockRadius
-	}
-	return w.fleeSearchRadius(i)
-}
-
 // fleeTestRadius is the ring count of the flee test, the Wimpy test and the
 // explicit Retreat search alike: the radius plus the profile's extra rings (10
 // in the second game, R2-ENGINE-1440).
-func (w *World) fleeTestRadius(i int) int64 { return w.fleeRadius(i) + w.game.fleeSightExtra }
+func (w *World) fleeTestRadius(i int) int64 { return w.fleeSearchRadius(i) + w.game.fleeSightExtra }
 
-// fleeSearchRadius is the first game's ring count of the Wimpy and explicit
-// Retreat searches: mover byte +0x08 (AI-690), held by an imported Mover or by
-// the World's record, the constructor's 5 otherwise (AI-692). DIV-347.
+// fleeSearchRadius is the search radius of the withdrawal tests, the post's
+// block and the Teleport arm's list: mover byte +0x08 (AI-690, R2-ENGINE-1438,
+// R2-ENGINE-1440), held by an imported Mover or by the World's record, the
+// constructor's 5 otherwise (AI-692). DIV-347.
 func (w *World) fleeSearchRadius(i int) int64 {
 	e := &w.entities[i]
-	if r, ok := moverBodies[w.game.movers].fleeRadius(w, e); ok {
-		return r
-	}
 	if m := w.motionFor(e.ID); m != nil {
 		return int64(m.Mover[8])
 	}

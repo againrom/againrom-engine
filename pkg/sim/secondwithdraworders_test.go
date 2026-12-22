@@ -30,49 +30,39 @@ func TestGroundStepUphillRoundingByGame(t *testing.T) {
 	}
 }
 
-func TestBlockedFleeAnswerByGame(t *testing.T) {
-	intruder := withdrawalFighter(2, SelfSlot, 22, 20, 100)
-	first := pocketedArcher(t, ScriptROM1, intruder)
-	first.entities[0].Wimpy = first.entities[0].HP
-	wakeGroups(first)
-	regWithdrawalPass(first, nil)
-	if e := first.entities[0]; e.HasTarget || !e.HasAttackTarget || e.AttackTarget != intruder.ID {
-		t.Errorf("first game: move %t, attack %t on %d, want reacquisition of %d", e.HasTarget, e.HasAttackTarget, e.AttackTarget, intruder.ID)
-	}
+// A guard whose flee cell no route serves picks the hostile in its reach and
+// keeps its order (AI-ROUTE-045, AI-929, R2-ENGINE-872); one at the Move
+// state 1 stands at its own cell (AI-929, R2-ENGINE-880).
+func TestABlockedFleeAnswersByItsOrder(t *testing.T) {
+	for name, dialect := range map[string]ScriptDialect{"first": ScriptROM1, "second": ScriptROM2} {
+		t.Run(name, func(t *testing.T) {
+			intruder := withdrawalFighter(2, SelfSlot, 22, 20, 100)
+			w := pocketedArcher(t, dialect, intruder)
+			w.entities[0].Wimpy = w.entities[0].HP
+			wakeGroups(w)
+			state := w.entities[0].ActorState
+			regWithdrawalPass(w, nil)
+			if e := w.entities[0]; e.HasTarget || !e.HasAttackTarget || e.AttackTarget != intruder.ID || e.ActorState != state {
+				t.Errorf("guard: state %#x, move %t, attack %t on %d, want a pick of %d at state %#x", e.ActorState, e.HasTarget, e.HasAttackTarget, e.AttackTarget, intruder.ID, state)
+			}
 
-	second := pocketedArcher(t, ScriptROM2, intruder)
-	second.entities[0].Wimpy = second.entities[0].HP
-	wakeGroups(second)
-	pass := 0
-	for tick := 0; tick < 2*scriptCycle; tick++ {
-		decisions := StepWithdrawalTraced(second, nil)
-		if len(decisions) == 0 {
-			continue
-		}
-		pass++
-		if len(decisions) != 1 || decisions[0].After.ID != 1 {
-			t.Fatalf("second game, pass %d: want one withdrawal decision for actor 1", pass)
-		}
-		e, order := decisions[0].After, second.savedOrder(1)
-		if e.HasTarget || e.HasAttackTarget || e.Transit != 0 || e.ActorState != 0xc || e.PostX != 20 || e.PostY != 20 {
-			t.Errorf("second game, pass %d: state %#x, post (%d,%d), move %t, attack %t, transit %d; want order 0xc at (20,20) standing", pass, e.ActorState, e.PostX, e.PostY, e.HasTarget, e.HasAttackTarget, e.Transit)
-		}
-		if order == nil {
-			t.Fatalf("second game, pass %d: missing saved order", pass)
-		}
-		if order.State != 0xc || order.Raw[0] != 20 || order.Raw[1] != 20 || order.Raw[8] != 0 || order.Raw[0x50] != 1 {
-			t.Errorf("second game, pass %d: saved order %#x at (%d,%d), prepared byte %d and command latch %d, want 0xc at (20,20), 0 and 1", pass, order.State, order.Raw[0], order.Raw[1], order.Raw[8], order.Raw[0x50])
-		}
-	}
-	if pass != 2 {
-		t.Fatalf("second game: saw %d withdrawal passes, want two", pass)
-	}
-	var restored World
-	if err := restored.UnmarshalBinary(laForm(t, second)); err != nil {
-		t.Fatal(err)
-	}
-	if restored.Hash() != second.Hash() {
-		t.Error("the stopped order changed on reload")
+			w = pocketedArcher(t, dialect, intruder)
+			w.entities[0].Wimpy = w.entities[0].HP
+			wakeGroups(w)
+			w.entities[0].ActorState = 1
+			w.ensureSavedOrder(0).State = 1
+			regWithdrawalPass(w, nil)
+			e, order := w.entities[0], w.savedOrder(1)
+			if e.HasTarget || e.HasAttackTarget || e.ActorState != 0xc || e.PostX != 20 || e.PostY != 20 {
+				t.Errorf("Move: state %#x, post (%d,%d), move %t, attack %t; want order 0xc at (20,20) standing", e.ActorState, e.PostX, e.PostY, e.HasTarget, e.HasAttackTarget)
+			}
+			if order.State != 0xc || order.Raw[0] != 20 || order.Raw[1] != 20 || order.Raw[8] != 0 {
+				t.Errorf("Move: saved order %#x at (%d,%d), prepared byte %d, want 0xc at (20,20) and 0", order.State, order.Raw[0], order.Raw[1], order.Raw[8])
+			}
+			if worldRoundTripForTest(t, w).Hash() != w.Hash() {
+				t.Error("the stopped order changed on reload")
+			}
+		})
 	}
 }
 

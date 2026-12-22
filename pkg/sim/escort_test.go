@@ -405,29 +405,32 @@ func TestAFollowerThatScoresNothingEndsItsWalk(t *testing.T) {
 func TestACrowdedEscortStepsAwayAlongTheLine(t *testing.T) {
 	t.Parallel()
 
+	// A follower steps to the range from its subject's cell. A defender steps
+	// the range from its own exact point, half a cell past its cell's corner,
+	// away from the corner of its charge's cell (AI-FOLLOWGAP-114).
 	const span = 3
 	for _, tc := range []struct {
-		dx, dy int32
-		wx, wy int32
+		dx, dy         int32
+		follow, defend cell
 	}{
-		{0, 0, 23, 23}, // both deltas forced to 1, so the positive diagonal
-		{1, 0, 23, 20},
-		{-1, 0, 17, 20},
-		{0, 1, 20, 23},
-		{0, -1, 20, 17},
-		{1, 1, 23, 23},
-		{-1, -1, 17, 17},
-		{1, -1, 23, 17},
-		{-1, 1, 17, 23},
+		{0, 0, cell{23, 23}, cell{23, 23}}, // equal deltas, so the positive diagonal
+		{1, 0, cell{23, 20}, cell{24, 21}},
+		{-1, 0, cell{17, 20}, cell{16, 23}},
+		{0, 1, cell{20, 23}, cell{21, 24}},
+		{0, -1, cell{20, 17}, cell{23, 16}},
+		{1, 1, cell{23, 23}, cell{24, 24}},
+		{-1, -1, cell{17, 17}, cell{16, 16}},
+		{1, -1, cell{23, 17}, cell{24, 18}},
+		{-1, 1, cell{17, 23}, cell{18, 24}},
 	} {
-		for _, sub := range []int32{subCommandDefend, subCommandFollow} {
+		for sub, want := range map[int32]cell{subCommandDefend: tc.defend, subCommandFollow: tc.follow} {
 			w := esWorld(t, sub, span, engRel(t),
 				laFighter(1, 2, 7, 20, 20), laFighter(2, 2, 7, 20+tc.dx, 20+tc.dy))
 			esPass(w)
 			e := laEnt(t, w, 2)
-			if !e.HasTarget || e.TargetX != tc.wx || e.TargetY != tc.wy {
-				t.Errorf("sub %d, escort at (%+d,%+d) of its subject: destination (%d,%d)/%v, want (%d,%d)",
-					sub, tc.dx, tc.dy, e.TargetX, e.TargetY, e.HasTarget, tc.wx, tc.wy)
+			if !e.HasTarget || (cell{e.TargetX, e.TargetY}) != want {
+				t.Errorf("sub %d, escort at (%+d,%+d) of its subject: destination (%d,%d)/%v, want %+v",
+					sub, tc.dx, tc.dy, e.TargetX, e.TargetY, e.HasTarget, want)
 			}
 		}
 	}

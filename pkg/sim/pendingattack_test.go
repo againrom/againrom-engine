@@ -78,9 +78,9 @@ func TestPendingAttackLaterOrderCancelsRequestedVictim(t *testing.T) {
 			for range 140 {
 				Step(w, nil)
 				e := laEnt(t, w, 1)
-				// The patrol's own pick queues the nearest enemy, never the
-				// cancelled one.
-				if e.HasPendingAttackTarget && (tc.name != "Patrol" || e.PendingAttackTarget == 3) {
+				// The patrol's and the defender's own pick queues the nearest
+				// enemy, never the cancelled one.
+				if e.HasPendingAttackTarget && (tc.name != "Patrol" && tc.name != "Defend" || e.PendingAttackTarget == 3) {
 					t.Fatalf("cancelled request revived: %+v", e)
 				}
 			}

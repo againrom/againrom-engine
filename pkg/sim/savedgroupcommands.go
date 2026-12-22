@@ -495,7 +495,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			}
 			if order == 3 {
 				w.standScriptedMembers(members, scriptStand)
-			} else if w.game.groupRoute.resetsGuardMembers {
+			} else {
 				w.standScriptedMembers(members, scriptDwell)
 			}
 		case 2, 4, 5:

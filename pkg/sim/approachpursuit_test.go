@@ -76,9 +76,11 @@ func TestAcquisitionAndEngagementWritersKeepDistinctPursuits(t *testing.T) {
 func TestAcquisitionPursuitWorldAndActionContinuation(t *testing.T) {
 	w := pursuitEscapeWorld(t)
 	w.orderAttack(0, 2)
-	old := mustMarshal(t, w)
 	w.acquireStanding(0)
 	marked := mustMarshal(t, w)
+	w.entities[0].AcquirePursuit = false
+	old := mustMarshal(t, w)
+	w.entities[0].AcquirePursuit = true
 	const tag = 34 + 3*48*48 + 48
 	if old[tag] != 1 || marked[tag] != 3 {
 		t.Fatalf("attack tags %d/%d, want 1/3", old[tag], marked[tag])

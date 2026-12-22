@@ -65,7 +65,7 @@ func TestStandingScanKeepsTheReachLimit(t *testing.T) {
 		if len(live) != 1 {
 			t.Fatalf("second %v: candidates %v, want the attacker as a candidate", second, live)
 		}
-		if at := w.chooseTarget(1, live, orderStandGround, w.game.orders.idleRanking); at >= 0 {
+		if at := w.chooseTarget(1, live, orderStandGround, targetIdleDistance); at >= 0 {
 			t.Errorf("second %v: the choice took %d beyond the reach", second, at)
 		}
 	}

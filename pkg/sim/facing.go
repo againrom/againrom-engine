@@ -217,7 +217,7 @@ func (w *World) turnTo(i int, h heading) bool {
 
 func (w *World) stepIdleTurn(i int) {
 	e := &w.entities[i]
-	if lookAroundHolds[w.game.orders.lookAround](e) {
+	if e.Turning() {
 		return
 	}
 	pending := e.EscortTurnPending

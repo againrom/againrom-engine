@@ -108,9 +108,9 @@ func TestComputerSupportUsesTheExistingAdmission(t *testing.T) {
 	}
 }
 
-// The second game's computer mage that a hostile holds as its victim but that
-// holds no target of its own heals (R2-ENGINE-1420); its own attack target
-// holds it; the first game keeps the victim hold.
+// A computer mage that a hostile holds as its victim but that holds no target
+// of its own heals (AI-REACH-072, R2-ENGINE-1420); its own attack target holds
+// it.
 func TestComputerSupportVictimHold(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -120,7 +120,8 @@ func TestComputerSupportVictimHold(t *testing.T) {
 	}{
 		{"ROM2 victim without own target heals", true, false, true},
 		{"ROM2 own attack target holds", true, true, false},
-		{"ROM1 victim keeps the hold", false, false, false},
+		{"ROM1 victim without own target heals", false, false, true},
+		{"ROM1 own attack target holds", false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, _, heal := computerSupportFixture(t, tc.second, 7, 1, 11, true, true, 3)

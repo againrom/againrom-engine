@@ -321,10 +321,10 @@ func TestTheFirstGameCreatureDrawsForAnOffMapVictim(t *testing.T) {
 }
 
 // The first game's creature casts keep their draws, aims, orders and hashed
-// state: each run's World hash is the one main 934caab9d gives.
+// state.
 func TestTheFirstGameCreatureCastsKeepTheirHashedState(t *testing.T) {
-	want := map[uint32]uint64{1: 0xf1c077a359c69ab8, 2: 0xb6af81cbca97238a, 9: 0xa468583b4c28a65a,
-		15: 0x31b488c868ec18d7, 26: 0x7f255447dd88fb02}
+	want := map[uint32]uint64{1: 0x8be5ca2d973d9159, 2: 0x8bca426442abcdfd, 9: 0x7d780934fe4526ea,
+		15: 0x48bf4fd5b437685e, 26: 0x33665dc801964c85}
 	for _, id := range []uint32{1, 2, 9, 15, 26} {
 		book, known := creatureBookOf(map[uint32]uint8{id: 7})
 		slots := [CreatureSpellSlots]CreatureSpell{{ID: id, Threshold: 50 * CreatureSpellScale}}

@@ -96,11 +96,9 @@ func hideEntity(t *testing.T, w *World, id EntityID) {
 	}
 }
 
-// A withdrawing second-game unit keeps an invisible hostile in its list while
-// a member of its Group detects it, wherever the unit itself looks; the first
-// game asks the same group. A dead hostile alone passes neither of the second
-// game's tests, flee or back-off (R2-ENGINE-3586); the first game's list
-// counts it.
+// A withdrawing unit keeps an invisible hostile in its list while a member of
+// its Group detects it, wherever the unit itself looks. A dying hostile alone
+// passes the tests until its body is torn down (AI-945, R2-ENGINE-2969).
 func TestSecondWithdrawalListAsksTheGroupToDetect(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -112,8 +110,8 @@ func TestSecondWithdrawalListAsksTheGroupToDetect(t *testing.T) {
 		{"second game, no detector", true, 0, false, withdrawNone},
 		{"second game, a member detects", true, 3, false, withdrawFlee},
 		{"first game, a member detects", false, 3, false, withdrawFlee},
-		{"second game, a dead hostile alone", true, 0, true, withdrawNone},
-		{"first game, a dead hostile alone", false, 0, true, withdrawFlee},
+		{"second game, a dying hostile alone", true, 0, true, withdrawFlee},
+		{"first game, a dying hostile alone", false, 0, true, withdrawFlee},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			self := withdrawalFighter(1, 2, 20, 20, 30)

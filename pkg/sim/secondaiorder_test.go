@@ -45,7 +45,7 @@ func TestSecondGameGuardEngagesTheHeadOfTheRingScan(t *testing.T) {
 	}
 }
 
-func TestSecondGameGroupAcquisitionDetectsWideInvisibleByEdgeDistance(t *testing.T) {
+func TestGroupAcquisitionDetectsWideInvisibleByEdgeDistance(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		second bool
@@ -54,7 +54,8 @@ func TestSecondGameGroupAcquisitionDetectsWideInvisibleByEdgeDistance(t *testing
 	}{
 		{"second game, edge distance 3", true, 3, 1},
 		{"second game, one short", true, 2, 0},
-		{"first game, anchor distance 5", false, 3, 0},
+		{"first game, edge distance 3", false, 3, 1},
+		{"first game, one short", false, 2, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			member := engFighter(1, 2, 20, 20)

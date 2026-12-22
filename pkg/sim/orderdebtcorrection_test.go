@@ -2,6 +2,9 @@ package sim
 
 import "testing"
 
+// A click move whose route comes back empty stands the unit down on the first
+// refusal, and from order 0xc the unit strikes what stands in its reach
+// (AI-658, AI-659, R2-ENGINE-872, R2-ENGINE-880).
 func TestAPlayersClickMoveWithAnEmptyRouteStandsDown(t *testing.T) {
 	for _, state := range []uint8{0, actorStateGuard, actorStateAcquire} {
 		self := asFighter(asHero, SelfSlot, 30, 40)
@@ -22,11 +25,17 @@ func TestAPlayersClickMoveWithAnEmptyRouteStandsDown(t *testing.T) {
 		}
 		w.entities[0].ActorState = state
 		Step(w, []Command{MoveTo(asHero, CellPoint{X: 45, Y: 40})})
-		for k := range 160 {
+		stood := false
+		for range 160 {
 			Step(w, nil)
-			if e := w.entities[0]; e.HasAttackTarget {
-				t.Fatalf("state=%d step %d: click move with an empty route acquired %d", state, k, e.AttackTarget)
+			e := w.entities[0]
+			if e.HasAttackTarget && !stood {
+				t.Fatalf("state=%d: the first refusal acquired %d", state, e.AttackTarget)
 			}
+			stood = stood || e.ActorState == actorStateAcquire && w.savedOrder(asHero).State == uint32(actorStateAcquire)
+		}
+		if e := w.entities[0]; !stood || e.X != 30 || e.Y != 40 || !e.HasAttackTarget || e.AttackTarget != asFoeA {
+			t.Fatalf("state=%d: stood down %t, at (%d,%d), victim %t/%d; want the foe in reach", state, stood, e.X, e.Y, e.HasAttackTarget, e.AttackTarget)
 		}
 	}
 }

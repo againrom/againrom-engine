@@ -138,20 +138,19 @@ func TestSecondGameActivityRecountsOnceEverySixteenTicks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Recount on entry tick 0, away from every human unit.
-	Step(w, nil)
-	if w.tick%activityRecountCycle != 1 {
-		t.Fatalf("entry tick after first step landed at %d", w.tick)
+	// The first use builds the mask away from every human unit; the next
+	// recount stands on the group pass's own tick (R2-ENGINE-4543).
+	if w.rom2ActivityMask().groupActive(2, 9) {
+		t.Fatal("the far group is active")
 	}
 	// Move the human into the group's 5x5 coarse block: between recounts
 	// the cached mask stays inactive.
 	w.entities[indexOfEntity(w.entities, 1)].X, w.entities[indexOfEntity(w.entities, 1)].Y = 96, 96
-	Step(w, nil)
+	for w.tick%scriptCycle != scriptPassPhase {
+		Step(w, nil)
+	}
 	if w.rom2ActivityMask().groupActive(2, 9) {
 		t.Fatal("group woke before the next recount")
-	}
-	for w.tick%activityRecountCycle != 0 {
-		Step(w, nil)
 	}
 	Step(w, nil)
 	if !w.rom2ActivityMask().groupActive(2, 9) {

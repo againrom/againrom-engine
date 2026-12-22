@@ -452,52 +452,37 @@ const (
 	walkArmPatrol
 )
 
-// refusedWalkArm selects the profile's empty-route answer from member order.
-// First-game Group fallbacks retain their existing precedence.
+// refusedWalkArm is the arm of actor i's refused walk; an order waiting behind
+// it answers for itself.
 func (w *World) refusedWalkArm(i int) walkArm {
 	if w.entities[i].PendingOrder.Kind != PendingNone {
 		return walkArmNone
 	}
-	return emptyRouteRules[w.game.orders.emptyRoute].walkArm(w, i)
+	return w.refusedRouteArm(i)
 }
 
-func (w *World) legacyRefusedWalkArm(i int) walkArm {
-	e := w.entities[i]
-	if w.game.nativeWalkRefusal && !(w.game.orders.stopEmptyWalk && w.walksAtStateOne(i)) {
-		return walkArmNone
-	}
-	if e.ActorState == actorStateRetreat {
-		return walkArmPick
-	}
-	if e.ActorState == actorStatePatrol {
-		return walkArmNone
-	}
-	if o := w.savedOrder(e.ID); o != nil && (o.State == uint32(actorStatePatrol) || o.State == uint32(actorStateRetreat)) {
-		return walkArmNone
-	}
-	if w.walksAtStateOne(i) {
-		return walkArmStandDown
-	}
-	return walkArmPick
-}
-
-func (w *World) repickRefusedWalkArm(i int) walkArm {
+// refusedRouteArm reads the command state the executor tail reads for a route
+// that came back empty: 1 stands down, 0xa turns the patrol, 0x18 writes
+// nothing and any other state picks again, the Retreat state 0x16 too
+// (AI-ROUTE-045, AI-649, AI-929, R2-ENGINE-872, R2-ENGINE-2530).
+func (w *World) refusedRouteArm(i int) walkArm {
 	e := w.entities[i]
 	state := uint32(e.ActorState)
-	if o := w.savedOrder(e.ID); o != nil {
+	if o := w.savedOrder(e.ID); o != nil && state != uint32(actorStateRetreat) && state != uint32(actorStatePatrol) {
 		state = o.State
 	}
 	switch state {
-	case 0xa:
+	case uint32(actorStateRetreat):
+		return walkArmPick
+	case uint32(actorStatePatrol):
 		return walkArmPatrol
 	case 0x18:
 		return walkArmNone
-	default:
-		if o := w.savedOrder(e.ID); state == 1 || w.walksAtStateOne(i) || o != nil && w.savedGroups.atStandDown(o) {
-			return walkArmStandDown
-		}
-		return walkArmPick
 	}
+	if state == 1 || w.walksAtStateOne(i) {
+		return walkArmStandDown
+	}
+	return walkArmPick
 }
 
 // walksAtStateOne reports whether actor i walks at command state 1: an order
@@ -568,6 +553,10 @@ const (
 )
 
 type attackReachRow struct {
+	// acquire is the range a unit picks its own victims within: the reach byte
+	// (AI-ACQUIRE-002, AI-327), or the attack range with the selected spell
+	// (R2-ENGINE-1019, R2-ENGINE-2996).
+	acquire    func(w *World, i int) int64
 	strike     func(w *World, i, ti int) bool
 	weaponCast func(w *World, ai, ti int) bool
 	// closeTurn turns the actor to its victim once it has closed on it.
@@ -580,6 +569,7 @@ type attackReachRow struct {
 
 var attackReachRules = [...]attackReachRow{
 	attackReachStatic: {
+		acquire:    func(w *World, i int) int64 { return int64(w.entities[i].Reach) },
 		strike:     (*World).strikeInReach,
 		weaponCast: (*World).weaponEdgeInReach,
 		closeTurn:  func(w *World, i, ti int) { w.turnToActor(i, ti) },
@@ -587,6 +577,7 @@ var attackReachRules = [...]attackReachRow{
 		parked:     func(*World, Entity) bool { return true },
 	},
 	attackReachLive: {
+		acquire:    (*World).attackRange,
 		strike:     (*World).withinAttackRange,
 		weaponCast: (*World).withinAttackRange,
 		closeTurn:  func(*World, int, int) {},
@@ -595,6 +586,11 @@ var attackReachRules = [...]attackReachRow{
 		},
 		parked: func(w *World, e Entity) bool { return e.Transit == 0 && !w.motionActive(e.ID) },
 	},
+}
+
+// acquireReach is the range actor i picks its own victims within.
+func (w *World) acquireReach(i int) int64 {
+	return attackReachRules[w.game.orders.attackReach].acquire(w, i)
 }
 
 func (w *World) strikeInReach(i, ti int) bool {

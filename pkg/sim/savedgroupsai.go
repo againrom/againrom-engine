@@ -182,9 +182,7 @@ func (w *World) savedAcquire(i int, o *SavedActorOrder) {
 		o.Raw[8] = 0
 	case e.HasAttackTarget:
 		o.Raw[8] = 5
-		if w.game.orders.idleRanking == targetIdleDistance {
-			*o = w.ProjectActorAcquireOrder(e, *o)
-		}
+		*o = w.ProjectActorAcquireOrder(e, *o)
 	case humanArmRules[w.game.groupRoute.humanArm].zeroes(w, e):
 		o.Raw[8] = 0
 	default:

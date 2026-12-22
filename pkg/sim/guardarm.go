@@ -22,7 +22,7 @@ import "sort"
 // WHAT THE ARM DOES NOT DECIDE is who reaches it: the dispatch carries that
 // gate; see actorLayerDecides.
 
-// The block radius is the actor's own mover byte (fleeRadius, AI-810).
+// The block radius is the actor's own mover byte (fleeSearchRadius, AI-810).
 
 // postEngage is the block scan itself, shared by this arm and by the
 // original-runtime savedGuard: everything within the actor's block radius of post that the
@@ -39,26 +39,23 @@ import "sort"
 // order stays ascending entity id (the claim leaves two entries of one key
 // Unknown).
 //
-// THE FILTER IS DIPLOMACY, PRESENCE AND, IN THE FIRST GAME, LIFE.
-// actorCandidates' live-first parking is the ACQUISITION's rule and is not
-// carried here: the block holds no body to fall back on.
+// THE FILTER IS DIPLOMACY AND PRESENCE, NOT LIFE: a dying body stands on the
+// post until its teardown (AI-337, R2-ENGINE-2175), so actorCandidates'
+// live-first parking, the acquisition's rule, is not carried here.
 //
 // AI-FILTER-001
 func (w *World) postEngage(i int, post cell) bool {
 	return w.chooseTarget(i, w.postCandidates(i, post), orderNone, targetFirstEngaged) >= 0
 }
 
-// postCandidates is the block's population. In the first game a dying body
-// (health 0 through -9) is not on the post: the block walks a member home when
-// no survivor stands within the radius (AI-704).
+// postCandidates is the block's population.
 func (w *World) postCandidates(i int, post cell) []int {
-	living := !w.game.postKeepsDying
-	radius := w.fleeRadius(i)
+	radius := w.fleeSearchRadius(i)
 	out, _ := w.foeCandidates(foeSweep{
 		owner: w.entities[i].Owner,
 		skip:  func(ci int, _ *Entity) bool { return ci == i },
 		keep: func(_ int, c *Entity) bool {
-			return !(living && c.InLife(LifeDecaying)) && post.chebyshevTo(cellOf(c)) <= radius
+			return post.chebyshevTo(cellOf(c)) <= radius
 		},
 	})
 	if w.game.postRingOrder {

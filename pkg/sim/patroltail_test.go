@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// R2-ENGINE-1624: in the second game an empty route under order 0xa moves the
+// AI-ROUTE-045, R2-ENGINE-1624: an empty route under order 0xa moves the
 // patrol on to its next point when the actor stands below Chebyshev 3 of the
-// point and keeps the point farther away. The first game keeps the point.
+// point and keeps the point farther away.
 func TestPatrolEmptyRouteMovesOnOnlyNearItsPoint(t *testing.T) {
 	t.Parallel()
 	for _, second := range []bool{false, true} {
@@ -21,7 +21,7 @@ func TestPatrolEmptyRouteMovesOnOnlyNearItsPoint(t *testing.T) {
 			w.answerRefusedWalk(0, searchStatic)
 			e := w.entities[0]
 			want, wantX := patrolLegTail, tc.x
-			if second && tc.near {
+			if tc.near {
 				want, wantX = patrolLegHead, 30
 			}
 			if e.PatrolLeg != want || e.legX() != wantX || e.legY() != 40 {

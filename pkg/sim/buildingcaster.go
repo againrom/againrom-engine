@@ -34,10 +34,6 @@ func (w *World) DeclareBuildingCasters(list []BuildingCaster) {
 // at the place of the step their tickClocks row gives.
 type buildingCasterRule struct {
 	powerMax uint8
-	// candidate reports whether the pass offers an on-map unit at all.
-	candidate func(*Entity) bool
-	// worldListOrder: candidates stand in world list order, not entity order.
-	worldListOrder bool
 	// drawsEmpty: a caster with no candidate still takes its target draw.
 	drawsEmpty bool
 	// drawsFacing: a cast takes one more draw, its temporary actor's facing.
@@ -52,15 +48,15 @@ type buildingCasterRule struct {
 }
 
 var (
-	// firstGameBuildingCasters: AI-1579 (draws), AI-1580 (candidates),
-	// MAGIC-862 (power), UNIT-616 (release), ANIM-491 (shot), UNIT-615 (LOAD).
+	// firstGameBuildingCasters: AI-1579 (draws), MAGIC-862 (power), UNIT-616
+	// (release), ANIM-491 (shot), UNIT-615 (LOAD).
 	firstGameBuildingCasters = &buildingCasterRule{
-		powerMax: 100, candidate: untornActor, worldListOrder: true,
+		powerMax:   100,
 		drawsEmpty: true, drawsFacing: true, releaseNeedsDamage: true, announced: true,
 	}
 	// secondGameBuildingCasters: R2-ENGINE-1008, R2-ENGINE-1010, R2-ENGINE-1011,
 	// DIV-4718.
-	secondGameBuildingCasters = &buildingCasterRule{powerMax: 255, candidate: aliveTarget, saved: true}
+	secondGameBuildingCasters = &buildingCasterRule{powerMax: 255, saved: true}
 )
 
 // BuildingCasters returns the world's caster list as a fresh slice.
@@ -98,16 +94,15 @@ func (w *World) queueBuildingCasts(casts []scriptCast) {
 	}
 }
 
-// untornActor keeps a fallen unit until its teardown (AI-1580).
+// untornActor keeps a fallen unit until its teardown (AI-1580, R2-ENGINE-1008).
 func untornActor(e *Entity) bool { return e.Decay <= DecayFallen && !e.ReachedTeardown() }
-
-func aliveTarget(e *Entity) bool { return e.Alive() && e.OrdinaryTargetable() }
 
 // buildingCasterAct picks one unit for one caster and returns its cast. The
 // candidates are the units within Reach cells of the record's cell; an attack
 // spell keeps units hostile to the owner and a defensive spell the others
-// (AI-1578, DIV-4718). One draw chooses among them. A spell index with no
-// table row casts and draws nothing.
+// (AI-1578, DIV-4718). One draw chooses among them in world list order
+// (AI-1580, R2-ENGINE-1560). A spell index with no table row casts and draws
+// nothing.
 func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 	rule, ok := w.findSpell(uint32(c.Spell))
 	if !ok {
@@ -118,7 +113,7 @@ func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 	centre := cell{int32(c.X), int32(c.Y)}
 	for i := range w.entities {
 		e := &w.entities[i]
-		if e.OffMap || !game.candidate(e) || centre.chebyshevTo(cellOf(e)) > int64(c.Reach) ||
+		if e.OffMap || !untornActor(e) || centre.chebyshevTo(cellOf(e)) > int64(c.Reach) ||
 			w.relations.Hostile(c.Owner, e.Owner) == rule.Defensive || w.invisible(i) {
 			continue
 		}
@@ -130,9 +125,7 @@ func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 		}
 		return scriptCast{}, false
 	}
-	if game.worldListOrder {
-		sortByWorldList(w, picks)
-	}
+	sortByWorldList(w, picks)
 	target := w.entities[picks[w.rng.aiRange(int32(len(picks)))]].ID
 	if game.drawsFacing {
 		w.rng.aiRange(129) // the facing is 64 plus this; nothing here reads it

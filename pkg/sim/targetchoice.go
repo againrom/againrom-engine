@@ -12,16 +12,15 @@ const (
 )
 
 type orderProfile struct {
-	idleRanking      targetRanking
-	attackReach      attackReachRule
-	acquisition      acquisitionRule
-	stopEmptyWalk    bool
+	attackReach   attackReachRule
+	stopEmptyWalk bool
+	// standGroundScore: the stand-ground scorer folds only a ground candidate
+	// of reach above one onto the immobile column, as the ordinary one does
+	// (R2-ENGINE-1111; AI-REACH-072 folds any domain), and measures a wide body
+	// of a player's member as any other (DIV-1651).
 	standGroundScore bool
-	lookAround       lookAroundRule
-	emptyRoute       emptyRouteRule
 	primaryCells     bool
 	collectSacks     bool
-	defendStep       defendStepRule
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
 	queuedVictim queuedVictimRule
@@ -52,10 +51,6 @@ type attackRegroupRule struct {
 	// dropsMissingTarget ends a unit attack order whose victim is in neither
 	// lookup before any member is regrouped or reset (R2-ENGINE-2881).
 	dropsMissingTarget bool
-	// returnsScrolls gives every member of a unit attack order that has a
-	// victim its parked scroll back before any order is dealt, the member
-	// reset's clearing of command +0x38 (R2-ENGINE-2881).
-	returnsScrolls bool
 	// leftOut selects the unit a group's attack order leaves out: the second
 	// game's player mage whose attack range is below 2, whatever its book
 	// holds (R2-ENGINE-2873).
@@ -149,7 +144,7 @@ func (w *World) idleKey(i, ci int, fliersFarther bool) (int32, bool) {
 	if fliersFarther && lawDomain(c.Domain) == 3 && lawDomain(m.Domain) != 3 {
 		d++
 	}
-	if int64(d) > w.attackRange(i) {
+	if int64(d) > w.acquireReach(i) {
 		return 0, false
 	}
 	return d<<8 + facingArc(m.Facing, w.headingBetween(m, c)), true

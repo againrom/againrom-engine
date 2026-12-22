@@ -2,36 +2,34 @@ package sim
 
 import "testing"
 
-// R2-ENGINE-1495 and R2-ENGINE-1496: the ordinary scorer adds 0x7f for a
-// candidate under effect 18; the stand-ground scorer reads no effect; the
-// first game's scorer adds nothing for effect 18.
-func TestTheSecondGameOrdinaryScoreAddsTheEffectCost(t *testing.T) {
+// AI-COST-071, R2-ENGINE-1495 and R2-ENGINE-1496: the ordinary scorer adds
+// 0x7f for a candidate under Stone Curse, spell 20 of the first game's table
+// and 18 of the second's; the stand-ground scorer reads no effect.
+func TestTheOrdinaryScoreAddsTheStoneCurseCost(t *testing.T) {
 	t.Parallel()
-	for _, second := range []bool{true, false} {
+	eachGame(t, func(t *testing.T, second bool) {
 		self := asFighter(asHero, asSide, 30, 40)
 		self.Facing, self.Mind = 64, 0
 		w := asWorld(t, second, self, asFighter(asFoeA, SelfSlot, 30, 39))
-		base, standing := w.candidateCost(0, 1, orderGuard), w.candidateCost(0, 1, orderStandGround)
-		other := uint16(19)
+		w.spells = []SpellRule{{ID: 18}, {ID: 20}}
+		curse, other := uint16(20), uint16(18)
 		if second {
-			other = 20
+			AssignSecondGameArms(w.spells)
+			curse, other = other, curse
 		}
+		base, standing := w.candidateCost(0, 1, orderGuard), w.candidateCost(0, 1, orderStandGround)
 		w.attached = append(w.attached, ActiveEffect{Target: asFoeA, Spell: other, Remaining: 100})
 		if w.candidateCost(0, 1, orderGuard) != base {
-			t.Fatalf("second %v: another effect changed the score", second)
+			t.Fatal("another effect changed the score")
 		}
-		w.attached = append(w.attached[:0], ActiveEffect{Target: asFoeA, Spell: 18, Remaining: 100})
-		want := base
-		if second {
-			want += 0x7f
-		}
-		if got := w.candidateCost(0, 1, orderGuard); got != want {
-			t.Fatalf("second %v: ordinary score %d, want %d", second, got, want)
+		w.attached = append(w.attached[:0], ActiveEffect{Target: asFoeA, Spell: curse, Remaining: 100})
+		if got := w.candidateCost(0, 1, orderGuard); got != base+0x7f {
+			t.Fatalf("ordinary score %d, want %d", got, base+0x7f)
 		}
 		if got := w.candidateCost(0, 1, orderStandGround); got != standing {
-			t.Fatalf("second %v: stand-ground score %d with the effect, %d without", second, got, standing)
+			t.Fatalf("stand-ground score %d with the effect, %d without", got, standing)
 		}
-	}
+	})
 }
 
 // R2-ENGINE-4340.

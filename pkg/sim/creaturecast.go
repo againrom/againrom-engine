@@ -24,10 +24,7 @@ type creatureAimProfile struct {
 	aims []creatureAim
 	// scanBeyond: a scan aim casts only when caster and victim stand more
 	// than this many cells apart (R2-ENGINE-651, R2-ENGINE-654).
-	scanBeyond int64
-	// yieldNests: the offensive choice's Mind yield runs a nested planner
-	// level on the same victim before it hands the pass back (R2-ENGINE-3585).
-	yieldNests  bool
+	scanBeyond  int64
 	absent      absentVictimRule
 	scanMasks   [3]byte
 	stepOffsets *[8][2]int32
@@ -55,7 +52,7 @@ var absentVictimRules = [...]absentVictimRow{
 
 var firstGameCreatureAim = creatureAimProfile{}
 
-var secondGameCreatureAim = creatureAimProfile{aims: secondCreatureAims[:], scanBeyond: 2, yieldNests: true,
+var secondGameCreatureAim = creatureAimProfile{aims: secondCreatureAims[:], scanBeyond: 2,
 	absent: absentVictimSkips, scanMasks: secondMoveKindMasks, stepOffsets: &stepOf, stepEdge: stepPacksKey}
 
 // SecondGameMoveKindMasks are the block masks of the second game's move kinds

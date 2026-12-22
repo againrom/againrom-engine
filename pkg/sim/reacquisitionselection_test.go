@@ -58,28 +58,29 @@ func TestReacquisitionAdmissionPrecedesDiplomacyAndHealth(t *testing.T) {
 	}
 }
 
-// The second game's re-pick after a failed route reads no preference table:
-// a candidate the first game's veto drops is picked there (R2-ENGINE-4423).
-func TestReacquisitionSecondGameSkipsPreferenceVeto(t *testing.T) {
-	world := func(t *testing.T) *World {
+// The re-pick after a failed route reads no preference table (AI-327,
+// AI-1292, R2-ENGINE-4423), and the order on a vetoed pick is still refused
+// (DIV-2372).
+func TestReacquisitionReadsNoPreferenceVeto(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
 		foe := retreatIntruder(2, 21, 20)
 		foe.Domain = DomainAir
 		w := selectionWorld(t, foe)
 		w.entities[0].Reach = 1
-		return w
-	}
-	first := world(t)
-	if !first.targetVetoed(0, 1) {
-		t.Fatal("fixture does not reach the preference veto")
-	}
-	if got := first.reacquisitionVictim(0); got != -1 {
-		t.Fatalf("first game's re-pick kept the vetoed candidate: %d", got)
-	}
-	second := world(t)
-	second.rom2, second.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	if got := second.reacquisitionVictim(0); got != 1 {
-		t.Fatalf("second game's re-pick dropped the vetoed candidate: %d", got)
-	}
+		if second {
+			secondProfileOf(w)
+		}
+		if !w.targetVetoed(0, 1) {
+			t.Fatal("fixture does not reach the preference veto")
+		}
+		if got := w.reacquisitionVictim(0); got != 1 {
+			t.Fatalf("the re-pick dropped the vetoed candidate: %d", got)
+		}
+		w.reacquireWithinReach(0)
+		if w.entities[0].HasAttackTarget {
+			t.Fatal("a melee unit took a flier")
+		}
+	})
 }
 
 func TestReacquisitionUsesTurnScoreAndLastEqualSurvivor(t *testing.T) {

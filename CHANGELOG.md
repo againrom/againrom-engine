@@ -193,6 +193,15 @@ modder or developer can notice gets no entry.
 - [ROM1] In a game for two over the network a fallen hero comes back even if the other player took his sack with the quest papers in it. Before, he could vanish from the map for good.
 - [ROM2] The map editor: in the detailed view, a unit's bag now shows for each item whether the unit wears it or keeps it in the bag, and lets you set it. An item the unit cannot wear stays in its bag in the game.
 - [ROM1] The map editor: moving a building or a unit now takes its own spells along, and one Undo brings both back; before, the spells stayed on the old cell. A spell you put on another cell stays there.
+- [ROM1] Idle enemy units now look around from time to time instead of facing one way, as in the original.
+- [ROM1] A unit standing on its own now takes the enemy whose body is nearest and, of equals, the one it has to turn least for; a group notices a large invisible enemy by the nearest part of its body, not by its corner.
+- [ROM1] A computer mage under attack that has no target of its own now heals itself, and one hurt enough to flee now flees instead of healing first, as in the original.
+- [ROM1] A guard now also strikes a fallen enemy that lies on its post until the body is gone, and a unit told to defend another steps aside from the exact place it stands at, as in the original.
+- [ROM1] An order to attack given while a scroll waits to be read now returns the scroll to the pack, as in the original.
+- [ROM2] A unit whose way is blocked while it walks, patrols or flees now strikes an enemy within its reach, and a patroller turns to its next point; before, it only stopped.
+- [ROM2] A hurt unit now also keeps away from a fallen enemy until the body is gone, as in the original; before, only standing enemies counted.
+- [ROM1] A map script's Guard order now takes every member off its patrol or walk and makes the cell it stands on its post, as in the original.
+- [ROM2] The search distance for guards and flight stored in a loaded save is now used; before, it was always five cells.
 
 ## 0.177.0
 

@@ -61,11 +61,12 @@ var (
 		stop:  func(w *World, i int) uint8 { return uint8(w.entities[i].Reach) },
 		words: []int{0x38, 0x50, 0x60},
 	}
-	// scriptDwell is the second game's Guard and area defence: order 0xb, the
-	// range byte, the words at +0x50 and +0x60 (R2-ENGINE-2191).
+	// scriptDwell is a script's Guard, and the second game's area defence:
+	// order 0xb, the range byte, the words at +0x50 and +0x60 (AI-831,
+	// R2-ENGINE-2191).
 	scriptDwell = memberHold{
 		state: actorStateGuard,
-		stop:  func(w *World, i int) uint8 { return uint8(w.attackRange(i)) },
+		stop:  func(w *World, i int) uint8 { return uint8(w.acquireReach(i)) },
 		words: []int{0x50, 0x60},
 	}
 )

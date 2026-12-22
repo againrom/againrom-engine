@@ -204,7 +204,6 @@ type moverBody struct {
 	construct   func(w *World)
 	mission     func(w *World, joined []EntityID)
 	adopt       func(w *World, loaded *savedActorMotionState)
-	fleeRadius  func(w *World, e *Entity) (int64, bool)
 	acceptsForm func() bool
 	keepMotion  func(kept *savedActorMotionState, noRows bool) *savedActorMotionState
 	storeWalk   func(e Entity, walk pursuitWalk, m *[MoverLen]byte)
@@ -258,7 +257,6 @@ var moverBodies = [...]moverBody{
 			}
 			constructBuiltMovers(w)
 		},
-		fleeRadius:        func(*World, *Entity) (int64, bool) { return 0, false },
 		acceptsForm:       func() bool { return true },
 		keepMotion:        func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
 		storeWalk:         storeWalkCounts,
@@ -270,13 +268,9 @@ var moverBodies = [...]moverBody{
 		supplementPursuit: func(PursuitSearch) *PursuitSearch { return nil },
 	},
 	moversNative: {
-		construct: func(*World) {},
-		mission:   func(*World, []EntityID) {},
-		adopt:     func(*World, *savedActorMotionState) {},
-		fleeRadius: func(_ *World, e *Entity) (int64, bool) {
-			// A profile with no block radius keeps the unit's scan range.
-			return int64(e.ScanRange), true
-		},
+		construct:   func(*World) {},
+		mission:     func(*World, []EntityID) {},
+		adopt:       func(*World, *savedActorMotionState) {},
 		acceptsForm: func() bool { return false },
 		storeWalk:   storeWalkCounts,
 		loadWalk:    loadWalkCounts,

@@ -152,43 +152,20 @@ type supportCastPolicy struct {
 	idleOnly bool
 	// pick: candidates are Heal's area list, and support past Heal goes to one
 	// drawn candidate (AI-785, AI-786, R2-ENGINE-1244).
-	pick supportPickRule
-	// hold: the idle-only policy's hold (supportHolds).
-	hold supportHoldRule
-	// yieldsToWithdrawal: a unit whose withdrawal step walks or casts it now
-	// prepares no heal, since the step overwrites it on the pass (R2-ENGINE-1442).
-	yieldsToWithdrawal bool
-	groundSlotOnly     bool // AI-866, R2-ENGINE-2003
-	shield             supportShield
+	pick           supportPickRule
+	groundSlotOnly bool // AI-866, R2-ENGINE-2003
+	shield         supportShield
 	// groupPassOnly: the computer heal runs from the Group programme arms, so
 	// only on the Group pass tick (AI-1558, R2-ENGINE-3818, R2-ENGINE-5481).
 	groupPassOnly bool
 }
 
-// supportHeld is the idle-only policy's hold, by the rule the policy holds.
-func (w *World) supportHeld(ci int, policy supportCastPolicy) bool {
-	return supportHolds[policy.hold](w, ci)
-}
-
-// supportHoldRule is what keeps the idle-only support policy from running.
-type supportHoldRule uint8
-
-const (
-	supportHeldByOwnOrders supportHoldRule = iota
-	supportHeldInCombat
-)
-
-// supportHolds: the caster's own cast and attack target, or a hostile of its
-// group in reach, which a unit that fights by casts holds as its target
-// between two casts (R2-ENGINE-1420 tests only the member's own target,
-// DIV-6624); or the
-// inCombat predicate, where a living hostile holding the caster as its unit
-// victim holds it too.
-var supportHolds = [...]func(w *World, ci int) bool{
-	supportHeldByOwnOrders: func(w *World, ci int) bool {
-		return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget || w.hostileInReach(ci)
-	},
-	supportHeldInCombat: (*World).inCombat,
+// supportHeld is the idle-only policy's hold: the caster's own cast and attack
+// target, or a hostile of its group in reach, which a unit that fights by casts
+// holds as its target between two casts (AI-353 and R2-ENGINE-1420 test only
+// the member's own target, DIV-6624).
+func (w *World) supportHeld(ci int) bool {
+	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget || w.hostileInReach(ci)
 }
 
 // supportShield is where the sequence tries Shield at the caster.
@@ -225,13 +202,15 @@ func (w *World) supportCast(ci int) {
 	} else if !w.HumanOwner(caster.Owner) {
 		return
 	}
-	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci, policy) {
+	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci) {
 		return
 	}
 	if policy.groupPassOnly && !tickClocks[w.game.tickClock].scriptPassStep(w) {
 		return
 	}
-	if policy.yieldsToWithdrawal && w.withdrawalHolds(ci) {
+	// A computer unit whose withdrawal step walks or casts it now prepares no
+	// heal: the step overwrites it on the pass (AI-WITHDRAW-026, R2-ENGINE-1442).
+	if policy.idleOnly && w.withdrawalHolds(ci) {
 		return
 	}
 	heal := autoCastRoleArm(autoCastHealer)

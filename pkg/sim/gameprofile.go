@@ -196,8 +196,6 @@ type gameProfile struct {
 	nearLargeRule       budgetRule
 	standing            standingRule
 	traceIncludesCentre bool
-	// postKeepsDying: a dying body stands on the guard post (AI-704).
-	postKeepsDying bool
 	// projectileAim: the point a projectile aims at a unit
 	// (projectileAimPoints, AI-674).
 	projectileAim projectileAimRule
@@ -209,9 +207,6 @@ type gameProfile struct {
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
-	// refusedFlee: the answer to a withdrawal move whose far search found no
-	// route (refusedFleeAnswers).
-	refusedFlee refusedFleeRule
 	// supportAffinity: the support target setting's rule (supportAffinities).
 	supportAffinity supportAffinityRule
 	// slope: the rounding of the ground rate's slope term (slopeRules).
@@ -219,17 +214,10 @@ type gameProfile struct {
 	// fleeSightExtra: the Wimpy test's hostile square is this many rings wider
 	// than the mover's search radius (R2-ENGINE-506); the first game adds none.
 	fleeSightExtra int64
-	// fleeBlockRadius: the unit block's constant radius byte that stands for
-	// the mover radius in the flee test and in the Teleport arm's hostile list
-	// (R2-ENGINE-1438, R2-ENGINE-1440); zero keeps the mover radius.
-	fleeBlockRadius int64
 	// fleeTeleports: a unit that books Teleport and can pay it casts it
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
-	fleeTeleports bool
-	// withdrawCount: what the flee and back-off tests count (withdrawCounts).
-	withdrawCount   withdrawCountRule
+	fleeTeleports   bool
 	postRingOrder   bool
-	groupDetect     detectMeasure
 	cellMoveRetries bool
 	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
 	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
@@ -313,10 +301,6 @@ type gameProfile struct {
 	// bookListsScrolls: the book shows a carried scroll at its spell's cell
 	// (R2-ENGINE-766, R2-SESSION-229, DIV-4732).
 	bookListsScrolls bool
-	// scoreEffectSpell: the lasting effect whose bearer the ordinary score
-	// adds scoreEffectCost for, 0 for none (AI-COST-071, R2-ENGINE-1495,
-	// R2-ENGINE-1496).
-	scoreEffectSpell uint16
 	// blow: the blow's draws and gates (resolveBlow).
 	blow blowRule
 	// seededRange: the range wrapper a seeded stream's bounded draw uses
@@ -492,20 +476,15 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nearLargeRule:              scaledBudget,
 				standing:                   standingByArrival,
 				traceIncludesCentre:        false,
-				postKeepsDying:             false,
 				projectileAim:              aimAtCentre,
 				areaHeading:                areaHeadingFacing,
 				castDropsLoadedStep:        false,
 				retreatMode:                retreatModeUniform,
-				refusedFlee:                refusedFleeReacquires,
 				supportAffinity:            supportAffinityOwner,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
-				fleeBlockRadius:            0,
 				fleeTeleports:              false,
-				withdrawCount:              withdrawCountsListed,
 				postRingOrder:              true,
-				groupDetect:                detectCells,
 				cellMoveRetries:            false,
 				fleesUnderStone:            false,
 				keepsSuppressedAcquirer:    false,
@@ -514,7 +493,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastCasterLight,
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone, groupPassOnly: true},
+				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, shield: shieldNone, groupPassOnly: true},
 				bareFloorIsMaximum:         true,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
@@ -536,7 +515,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				seatEdge:                   8,
 				cellMoveSkipsOrigin:        true,
 				bookListsScrolls:           false,
-				scoreEffectSpell:           20,
 				blow:                       firstGameBlow,
 				seededRange:                rangeDrawHighHalf,
 				skillAward:                 firstGameSkillAward,
@@ -619,20 +597,15 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nearLargeRule:              nearLargeBudget,
 				standing:                   standingAtCentreBytes,
 				traceIncludesCentre:        true,
-				postKeepsDying:             true,
 				projectileAim:              aimAtSavedPoint,
 				areaHeading:                areaHeadingCells,
 				castDropsLoadedStep:        true,
 				retreatMode:                retreatModeByClass,
-				refusedFlee:                refusedFleeStops,
 				supportAffinity:            supportAffinityRelation,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
-				fleeBlockRadius:            5,
 				fleeTeleports:              true,
-				withdrawCount:              withdrawCountsLiving,
 				postRingOrder:              true,
-				groupDetect:                detectEdge,
 				cellMoveRetries:            true,
 				fleesUnderStone:            true,
 				keepsSuppressedAcquirer:    true,
@@ -641,7 +614,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastAlliedSight,
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal, groupPassOnly: true},
+				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, shield: shieldAfterCandidateHeal, groupPassOnly: true},
 				bareFloorIsMaximum:         false,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
@@ -663,21 +636,15 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				seatEdge:                   0,
 				cellMoveSkipsOrigin:        false,
 				bookListsScrolls:           true,
-				scoreEffectSpell:           18,
 				blow:                       secondGameBlow,
 				seededRange:                rangeDrawOriginal,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
 					queuedVictim:     queuedVictimCopied,
-					defendStep:       defendStepFine,
 					collectSacks:     true,
-					idleRanking:      targetIdleDistance,
 					attackReach:      attackReachLive,
-					acquisition:      acquisitionMageException,
 					stopEmptyWalk:    true,
 					standGroundScore: true,
-					lookAround:       lookAroundOn,
-					emptyRoute:       emptyRouteRepicks,
 					primaryCells:     true,
 					supportOrder:     true,
 					attackRegroup: attackRegroupRule{
@@ -686,7 +653,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 						attachLeaveStates:  []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
 						moveGroupLeaves:    true,
 						dropsMissingTarget: true,
-						returnsScrolls:     true,
 						resetMembers:       true,
 						leftOut:            attackLeftOutShortMage,
 					},

@@ -19,6 +19,14 @@ func blizzardCaster(x, y int32) Entity {
 		AttackCharge: 4, AttackRelax: 2}
 }
 
+// playerBlizzardCaster is the caster as a player's unit, which takes no idle
+// draw of its own.
+func playerBlizzardCaster(x, y int32) Entity {
+	e := blizzardCaster(x, y)
+	e.Owner = SelfSlot
+	return e
+}
+
 func blizzardWorld(t *testing.T, second bool, seed uint64, original bool, rule SpellRule, structures []Structure, ents ...Entity) *World {
 	t.Helper()
 	w, err := NewStructuredWorld(seed, Bounds{Width: 40, Height: 40}, ModeCanonical, Terrain{}, ents, nil,
@@ -28,7 +36,7 @@ func blizzardWorld(t *testing.T, second bool, seed uint64, original bool, rule S
 	}
 	if second {
 		// Only the spell rows are the second game's: the claims these tests
-		// check name the area rules, not the second game's idle draws.
+		// check name the area rules.
 		w.game.spellGame = testSecondGame
 	}
 	if original {
@@ -101,7 +109,7 @@ func (m *blizzardModel) update() bool {
 func TestSecondBlizzardPulseScheduleAndCellDraws(t *testing.T) {
 	for _, mode := range []bool{false, true} {
 		for _, centre := range [][2]int32{{20, 20}, {9, 30}} {
-			w := blizzardWorld(t, true, 7, mode, blizzardRow(10, 30), nil, blizzardCaster(centre[0], centre[1]-8))
+			w := blizzardWorld(t, true, 7, mode, blizzardRow(10, 30), nil, playerBlizzardCaster(centre[0], centre[1]-8))
 			report, _ := blizzardLanding(t, w, centre[0], centre[1])
 			if len(report.AreaPaints) > 1 {
 				t.Fatalf("landing painted %d stages", len(report.AreaPaints))
@@ -256,7 +264,7 @@ func TestSecondBlizzardDamagesEveryActorItStrikes(t *testing.T) {
 func TestSecondBlizzardStructureLosesTheRollLessFive(t *testing.T) {
 	for _, pair := range [][2]int32{{10, 30}, {10, 10}} {
 		hall := Structure{ID: 1, Field42: 4000, MaxHealth: 4000, Col: 19, Row: 19, Width: 2, Height: 2, Attach: 15}
-		w := blizzardWorld(t, true, 3, false, blizzardRow(pair[0], pair[1]), []Structure{hall}, blizzardCaster(20, 12))
+		w := blizzardWorld(t, true, 3, false, blizzardRow(pair[0], pair[1]), []Structure{hall}, playerBlizzardCaster(20, 12))
 		_, power := blizzardLanding(t, w, 20, 20)
 		base, spread := blizzardPair(int64(pair[0]), int64(pair[1]), power)
 		model := blizzardModel{}

@@ -40,11 +40,13 @@ func (w *World) armDefend(i int) {
 	if w.standDownTerminalEscort(i, ti) {
 		return
 	}
-	if defendStepBodies[w.game.orders.defendStep].holds(w.entities[i]) {
+	// A started step away is walked out.
+	if e := w.entities[i]; e.HasTarget && !e.HasAttackTarget && e.EscortOrder == escortOrderNone {
 		return
 	}
-	rangeLimit := defendStepBodies[w.game.orders.defendStep].rangeLimit(w.entities[i], stop)
-	if dist > rangeLimit {
+	// The compare takes the stored byte, zero included; its fallback serves the
+	// step away (AI-FOLLOWGAP-114, R2-ENGINE-1184).
+	if dist > int64(w.entities[i].EscortRange) {
 		w.escortClose(i, ti)
 		return
 	}
@@ -116,7 +118,7 @@ func (w *World) escortHeal(i, ti int) bool {
 func (w *World) stepEscortOrder(s *routeScratch, i int) bool {
 	e := &w.entities[i]
 	if !escortState(e.ActorState) || !e.HasEscortTarget {
-		return lookAroundBodies[w.game.orders.lookAround](w, i, e)
+		return w.lookAround(i)
 	}
 	switch e.EscortOrder {
 	case escortOrderClose:
@@ -138,6 +140,20 @@ func (w *World) stepEscortOrder(s *routeScratch, i int) bool {
 			w.walkTo(s, i, target.X, target.Y)
 		}
 	case escortOrderIdle:
+		w.stepIdleTurn(i)
+		return true
+	}
+	return false
+}
+
+// lookAround steps the idle turn of a computer's unit whose order stands at
+// 0xb with no victim; true means the step was taken (AI-TURN-104, AI-395,
+// AI-715, R2-ENGINE-1630, R2-ENGINE-4991).
+func (w *World) lookAround(i int) bool {
+	e := &w.entities[i]
+	if o := w.savedOrder(e.ID); o != nil && o.Raw[8] == 0xb &&
+		w.computerControlledUnit(*e) && !e.HasAttackTarget &&
+		e.PendingOrder.Kind == PendingNone && w.pendingLogicalProgress(i) == 0 {
 		w.stepIdleTurn(i)
 		return true
 	}
@@ -170,7 +186,7 @@ func (w *World) escortClose(i, ti int) {
 
 func (w *World) coverEngage(i, ti int) {
 	subject := w.entities[ti]
-	radius := w.fleeRadius(ti)
+	radius := w.fleeSearchRadius(ti)
 	group := w.groupLivingMembers(subject.Owner, effectiveGroup(&subject))
 	cands, _ := w.foeCandidates(foeSweep{
 		owner: subject.Owner,
@@ -205,23 +221,13 @@ func (w *World) acquireStanding(i int) {
 		return
 	}
 	live, dead := w.actorCandidates(i)
-	if len(live) == 0 && w.game.orders.idleRanking == targetIdleDistance {
+	if len(live) == 0 {
 		live, dead = dead, nil
 	}
-	populations := [][]int{live}
-	if len(live) == 0 || w.game.orders.idleRanking == targetIdleDistance {
-		populations = append(populations, dead)
-	}
-	at := -1
-	for p, candidates := range populations {
-		ranking := w.game.orders.idleRanking
-		if p != 0 && ranking == targetIdleDistance {
-			ranking = targetIdleReserve
-		}
-		at = w.chooseTarget(i, candidates, orderStandGround, ranking)
-		if at >= 0 {
-			break
-		}
+	at, pool, key := -1, live, targetIdleDistance
+	for at < 0 && len(pool) > 0 {
+		at = w.chooseTarget(i, pool, orderStandGround, key)
+		pool, dead, key = dead, nil, targetIdleReserve
 	}
 	if at < 0 {
 		w.clearOrder(i)
@@ -251,7 +257,8 @@ func (w *World) idlePick(i int, victim EntityID) {
 	}
 	if o := w.savedOrder(e.ID); o != nil {
 		o.Raw[8] = 0
-		emptyRouteRules[w.game.orders.emptyRoute].pickOrder(w, i, o)
+		o.Raw[0x14] = uint8(w.acquireReach(i))
+		w.syncCurrentActorOrder(i)
 	}
 }
 
@@ -265,7 +272,7 @@ func (w *World) actorCandidates(i int) ([]int, []int) {
 		owner: decider.Owner,
 		keep:  func(_ int, c *Entity) bool { return w.sightShows(stamp, cellOf(c)) },
 		dead: func(_ int, c *Entity) bool {
-			return c.InLife(LifeDecaying) || w.game.orders.idleRanking == targetIdleDistance && !c.Living()
+			return c.InLife(LifeDecaying) || !c.Living()
 		},
 	})
 }
@@ -290,7 +297,10 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 		py = int64(t.Y)*subCell + sign64(dy)*major
 		px = int64(t.X)*subCell + sign64(dx)*roundDiv(major*adx, ady)
 	}
-	px, py = defendStepBodies[w.game.orders.defendStep].aim(w, e, t, px, py)
+	defends := e.ActorState == actorStateDefend
+	if defends {
+		px, py = w.defendStepPoint(e, t)
+	}
 	targetX := clampPlayable(px>>8, int64(w.bounds.Width))
 	targetY := clampPlayable(py>>8, int64(w.bounds.Height))
 	w.cancelTurnForTargetChange(i, targetX, targetY)
@@ -301,104 +311,28 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 	self.TargetX = targetX
 	self.TargetY = targetY
 	self.HasTarget = true
-	defendStepBodies[w.game.orders.defendStep].settle(self)
+	if defends {
+		self.EscortOrder = escortOrderNone
+	}
 }
 
-// defendStepRule selects the defender's step: the coarse stop range or the
-// fine escort range.
-type defendStepRule uint8
-
-const (
-	defendStepCoarse defendStepRule = iota
-	defendStepFine
-)
-
-// defendStepBody holds what a defendStepRule does in the defend arm and the
-// step-away aim.
-type defendStepBody struct {
-	holds      func(e Entity) bool
-	rangeLimit func(e Entity, stop int64) int64
-	aim        func(w *World, e, t Entity, px, py int64) (int64, int64)
-	settle     func(self *Entity)
-}
-
-// defendStepBodies holds the body each defendStepRule runs.
-var defendStepBodies = [...]defendStepBody{
-	defendStepCoarse: {
-		holds:      func(Entity) bool { return false },
-		rangeLimit: func(_ Entity, stop int64) int64 { return stop },
-		aim:        func(_ *World, _, _ Entity, px, py int64) (int64, int64) { return px, py },
-		settle:     func(*Entity) {},
-	},
-	defendStepFine: {
-		holds: func(e Entity) bool {
-			return e.HasTarget && !e.HasAttackTarget && e.EscortOrder == escortOrderNone
-		},
-		rangeLimit: func(e Entity, _ int64) int64 { return int64(e.EscortRange) },
-		aim: func(w *World, e, t Entity, px, py int64) (int64, int64) {
-			if e.ActorState != actorStateDefend {
-				return px, py
-			}
-			x, y := w.moverFinePoint(e)
-			dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell
-			if dx == 0 {
-				dx = 1
-			}
-			if dy == 0 {
-				dy = 1
-			}
-			major := int64(e.EscortRange) * subCell
-			if intmath.Abs(dx) >= intmath.Abs(dy) {
-				return x + sign64(dx)*major, y + sign64(dx)*major*dy/dx
-			}
-			return x + sign64(dy)*major*dx/dy, y + sign64(dy)*major
-		},
-		settle: func(self *Entity) {
-			if self.ActorState == actorStateDefend {
-				self.EscortOrder = escortOrderNone
-			}
-		},
-	},
-}
-
-// savedDefendBodies holds how a saved defend order arms by defendStepRule: it
-// reports the closing flag and whether the fine arm ran.
-var savedDefendBodies = [...]func(w *World, i int, closing bool) (bool, bool){
-	defendStepCoarse: func(_ *World, _ int, closing bool) (bool, bool) { return closing, false },
-	defendStepFine: func(w *World, i int, _ bool) (bool, bool) {
-		w.armDefend(i)
-		return w.entities[i].HasTarget && w.entities[i].EscortOrder == escortOrderClose, true
-	},
-}
-
-// lookAroundRule selects whether a unit without an escort target looks around.
-type lookAroundRule uint8
-
-const (
-	lookAroundOff lookAroundRule = iota
-	lookAroundOn
-)
-
-// lookAroundBodies holds how each lookAroundRule steps an actor with no escort
-// target; true means the step was taken.
-var lookAroundBodies = [...]func(w *World, i int, e *Entity) bool{
-	lookAroundOff: func(*World, int, *Entity) bool { return false },
-	lookAroundOn: func(w *World, i int, e *Entity) bool {
-		if o := w.savedOrder(e.ID); o != nil && o.Raw[8] == 0xb &&
-			w.computerControlledUnit(*e) && !e.HasAttackTarget &&
-			e.PendingOrder.Kind == PendingNone && w.pendingLogicalProgress(i) == 0 {
-			w.stepIdleTurn(i)
-			return true
-		}
-		return false
-	},
-}
-
-// lookAroundHolds holds whether each lookAroundRule keeps a turning actor
-// from starting another idle turn.
-var lookAroundHolds = [...]func(e *Entity) bool{
-	lookAroundOff: func(*Entity) bool { return false },
-	lookAroundOn:  func(e *Entity) bool { return e.Turning() },
+// defendStepPoint is the point a defender steps away to: its own exact point
+// moved by the stored range away from its charge (AI-FOLLOWGAP-115, AI-911,
+// R2-ENGINE-1188, R2-ENGINE-1929).
+func (w *World) defendStepPoint(e, t Entity) (int64, int64) {
+	x, y := w.moverFinePoint(e)
+	dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell
+	if dx == 0 {
+		dx = 1
+	}
+	if dy == 0 {
+		dy = 1
+	}
+	major := int64(e.EscortRange) * subCell
+	if intmath.Abs(dx) >= intmath.Abs(dy) {
+		return x + sign64(dx)*major, y + sign64(dx)*major*dy/dx
+	}
+	return x + sign64(dy)*major*dx/dy, y + sign64(dy)*major
 }
 
 func clampPlayable(v, dim int64) int32 {

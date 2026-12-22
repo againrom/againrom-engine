@@ -173,17 +173,18 @@ func TestWithdrawalSquareListsNoFlyer(t *testing.T) {
 	}
 }
 
-// The second game keeps ScanRange and lists a wide hostile once per footprint
-// cell inside the square, a flyer never (R2-ENGINE-2871).
-func TestSecondGameWithdrawalKeepsScanRange(t *testing.T) {
+// The second game's square has the constructor's radius, not the scan range
+// (R2-ENGINE-1438), and lists a wide hostile once per footprint cell inside
+// it, a flyer never (R2-ENGINE-2871).
+func TestSecondGameWithdrawalListsEachFootprintCell(t *testing.T) {
 	self := withdrawalFighter(1, 2, 20, 20, 8)
 	self.ScanRange = 7
 	wide := withdrawalFighter(2, 3, 26, 20, 100)
 	wide.TokenSize = 2
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}), self, wide)
 	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	if got := w.fleeSearchRadius(0); got != 7 {
-		t.Fatalf("second-game radius = %d, want ScanRange 7", got)
+	if got := w.fleeSearchRadius(0); got != 5 {
+		t.Fatalf("second-game radius = %d, want the constructor's 5", got)
 	}
 	if got := w.withdrawalHostiles(0, 7); !slices.Equal(got, []int{1, 1, 1, 1}) {
 		t.Fatalf("second-game list %v, want one entry per footprint cell", got)

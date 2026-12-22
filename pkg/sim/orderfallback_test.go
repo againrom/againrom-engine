@@ -4,16 +4,13 @@ import "testing"
 
 func TestAcquisitionActivityUsesTheSaveProjection(t *testing.T) {
 	t.Parallel()
-	// R2-ENGINE-1043: direct actor and Group acquisition prepare the same byte.
+	// AI-518, R2-ENGINE-1043: direct actor and Group acquisition prepare the
+	// same byte.
 	for _, second := range []bool{false, true} {
 		w := orderFallbackScene(t, second, "saved acquisition")
 		o := *w.savedOrder(asHero)
-		want := byte(5)
-		if second {
-			want = 6
-		}
-		if o.Raw[8] != want {
-			t.Fatalf("second=%v current activity=%d, want %d", second, o.Raw[8], want)
+		if o.Raw[8] != 6 {
+			t.Fatalf("second=%v current activity=%d, want 6", second, o.Raw[8])
 		}
 		projected := w.ProjectActorAcquireOrder(w.entities[0], o)
 		if projected.Raw[8] != 6 {

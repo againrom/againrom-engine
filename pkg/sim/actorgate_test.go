@@ -104,11 +104,11 @@ func TestFirstGameArmsRunUnderGroupOrderZeroAlone(t *testing.T) {
 	}
 }
 
-// TestScriptGuardOverAPatrolStopsThePatrolArm: a script Guard against a Group
-// an earlier node put on patrol raises the order to 1 and leaves the members
-// in the patrol state. The patrol arm no longer runs, so the member holds the
-// post Guard anchored; the control, left on patrol, walks its ring.
-func TestScriptGuardOverAPatrolStopsThePatrolArm(t *testing.T) {
+// TestScriptGuardOverAPatrolStandsTheMember: a script Guard against a Group an
+// earlier node put on patrol raises the order to 1 and gives each member order
+// 0xb with a post on its own cell (AI-831, R2-ENGINE-2191). The control, left
+// on patrol, walks its ring.
+func TestScriptGuardOverAPatrolStandsTheMember(t *testing.T) {
 	build := func() *World {
 		archer := lcArcher(lcArcherID, 3, 20, 20)
 		archer.Group = lcGroup
@@ -122,14 +122,11 @@ func TestScriptGuardOverAPatrolStopsThePatrolArm(t *testing.T) {
 	if order, ok := registryOrder(w, i); !ok || order != orderGuard {
 		t.Fatalf("after Guard the Group stands at order %d (known %v), want Guard", order, ok)
 	}
-	if e := w.entities[i]; e.ActorState != actorStatePatrol || !w.nativePatrol(i) {
-		t.Fatalf("fixture: Guard rewrote the member's state to %#x", e.ActorState)
+	if e := w.entities[i]; e.ActorState != actorStateGuard || w.nativePatrol(i) || e.PostX != 20 || e.PostY != 20 {
+		t.Fatalf("Guard left the member in state %#x with its post at (%d,%d)", e.ActorState, e.PostX, e.PostY)
 	}
-	got := gateReads(lcArcherID, func() { engRun(w, 4) })
+	engRun(w, 4)
 	engRun(control, 4)
-	if len(got) != 0 {
-		t.Fatalf("under Guard the dispatch read the patroller's state %#x", got)
-	}
 	if e := laEnt(t, w, lcArcherID); e.X != 20 || e.Y != 20 || e.HasTarget {
 		t.Fatalf("under Guard the patroller moved to (%d,%d), destination %v", e.X, e.Y, e.HasTarget)
 	}
