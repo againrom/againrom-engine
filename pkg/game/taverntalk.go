@@ -204,7 +204,7 @@ func (t *townScreen) renderTavernTalkDetail(v *ui.TownSurfaceView, npc int) {
 		t.tavernDetailType = key
 		if ok {
 			t.tavernDetail = detail
-			t.tavernDetailText = text.Record(func() {
+			t.tavernDetailText = text.RecordStream(func() {
 				t.tavernDetailPixels = t.renderTavernPerson(detail)
 			})
 		}

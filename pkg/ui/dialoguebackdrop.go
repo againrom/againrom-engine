@@ -346,7 +346,7 @@ var submitDialogueBackdrop = func(dst *ebiten.Image, vertices []ebiten.Vertex, s
 }
 
 func (s *dialogueBackdropState) draw(dst *ebiten.Image, log *pixelLog, shows uint64) {
-	s.drawWithCalls(dst, log, shows, text.Captured())
+	s.drawWithCalls(dst, log, shows, text.Stream())
 }
 
 func (s *dialogueBackdropState) drawWithCalls(dst *ebiten.Image, log *pixelLog, shows uint64, calls []text.DrawCall) {

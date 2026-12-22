@@ -2319,7 +2319,7 @@ func (v *Viewer) panelPresent() (*image.RGBA, image.Point, bool) {
 		// texture holding the last one: what the upload reads and the flag
 		// that says it must are written together or not at all.
 		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))
-		v.panelText = text.Record(func() { DrawTownCharacterRegion(pic, view) })
+		v.panelText = text.RecordStream(func() { DrawTownCharacterRegion(pic, view) })
 		v.panelPic, v.panelFresh = pic, true
 		v.panelKey = key
 		v.panelBuilds++

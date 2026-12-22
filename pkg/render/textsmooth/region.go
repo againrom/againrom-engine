@@ -127,7 +127,7 @@ func hashCall(c *text.DrawCall) uint64 {
 
 // Grow answers the region in which calls settle differently from was.Calls,
 // given region, the pixels known to differ: it adds the extent of each call
-// in one list only, then of each call straddling the region. It answers
+// and cover in one list only, then of each call straddling the region. It answers
 // false when the calls outside differ, so the frame is settled whole.
 func Grow(was Settled, calls []text.DrawCall, region image.Rectangle) (image.Rectangle, []uint64, bool) {
 	hashes := Hashes(calls)
@@ -147,6 +147,15 @@ func Whole(calls []text.DrawCall, region image.Rectangle) image.Rectangle {
 		}
 	}
 	return region
+}
+
+// changed is what a call in one list only can settle differently: its extent,
+// or all a cover covers and the glyphs beside it.
+func changed(c text.DrawCall) image.Rectangle {
+	if c.Covers() {
+		return c.Clip.Inset(-1)
+	}
+	return Extent(c)
 }
 
 // GrowHashed is Grow for calls whose Hashes are known.
@@ -169,13 +178,13 @@ func GrowHashed(was Settled, calls []text.DrawCall, hashes []uint64, region imag
 	for i, h := range was.Hashes {
 		if count[h] > 0 {
 			count[h]--
-			add(Extent(was.Calls[i]))
+			add(changed(was.Calls[i]))
 		}
 	}
 	for i, h := range hashes {
 		if count[h] < 0 {
 			count[h]++
-			add(Extent(calls[i]))
+			add(changed(calls[i]))
 		}
 	}
 	for grown := true; grown; {

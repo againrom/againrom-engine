@@ -157,7 +157,7 @@ func (v *Viewer) structureReadoutPresent() (*image.RGBA, image.Point, bool) {
 	key := structureReadoutKey{lines: lines, font: f}
 	if v.structPic == nil || key != v.structKey {
 		var pic *image.RGBA
-		v.structText = text.Record(func() { pic = composeStructureReadout(lines, f) })
+		v.structText = text.RecordStream(func() { pic = composeStructureReadout(lines, f) })
 		v.structPic, v.structFresh, v.structKey = pic, true, key
 	}
 	if v.structPic == nil {

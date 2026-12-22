@@ -124,7 +124,7 @@ func (e *MapEditor) chromeSettleCanvas(layer chromeLayer, at int, region image.R
 		}
 	}
 	var asks []pointerAsk
-	drawn := text.Record(func() {
+	drawn := text.RecordStream(func() {
 		asks = askedBy(func() {
 			drawCanvasView(c.pic.SubImage(l.Canvas).(*image.RGBA), e.bodyFont(), s.Canvas, l, editorPopupInk, e.pointer, e.pointerOK, &e.buttonPress)
 			if !l.CanvasBar.Empty() {

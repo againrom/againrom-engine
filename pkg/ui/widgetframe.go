@@ -192,7 +192,9 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 		clip := dialoguePolicyClip(s.Policy, dst.Bounds())
 		for _, tile := range frameTiles(s.Art, body, row.cover) {
 			pic := s.Art.Pieces[tile.piece]
-			drawPicture(dst, pic, tile.at, tile.bounds(pic).Intersect(clip), pictureKeyAlpha)
+			r := tile.bounds(pic).Intersect(clip)
+			drawPicture(dst, pic, tile.at, r, pictureKeyAlpha)
+			text.Cover(dst, r, pic, tile.at)
 		}
 	case row.scroll:
 		top, paper, bottom := s.Scroll[0], s.Scroll[1], s.Scroll[2]
@@ -218,6 +220,9 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 	default:
 		widgetkit.DrawFlatFrame(dst, body, widgetkit.FlatFrame{Fill: s.Fill, Border: s.Border, Width: s.Width,
 			Sides: s.Sides, PaintFill: row.fill, PaintBorder: row.border, Blend: row.blend})
+		if row.fill && !row.blend && s.Fill.A == 255 {
+			text.Cover(dst, body, nil, body.Min)
+		}
 	}
 }
 

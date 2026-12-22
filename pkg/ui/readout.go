@@ -660,7 +660,7 @@ func (v *Viewer) readoutPresent(frames int) (*image.RGBA, image.Point, bool) {
 		// texture holding the last one: what the upload reads and the flag that
 		// says it must are written together or not at all.
 		var pic *image.RGBA
-		v.readoutText = text.Record(func() {
+		v.readoutText = text.RecordStream(func() {
 			pic = composeRows(v.readoutLayout, v.font, readoutReader(s))
 		})
 		v.readoutPic, v.readoutFresh = pic, true

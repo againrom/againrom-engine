@@ -238,7 +238,7 @@ func (a *App) paintCurrentGameMenu(dst *ebiten.Image) {
 		blit := pic
 		if a.textSmoothingEnabled && a.gameMenuAcknowledgement() != "" {
 			var status []text.DrawCall
-			calls := text.Captured()
+			calls := text.Stream()
 			for i := since; i < len(calls); i++ {
 				if calls[i].Y == pickerMessageY {
 					status = append(status, calls[i])

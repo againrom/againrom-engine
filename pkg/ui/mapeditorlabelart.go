@@ -94,6 +94,7 @@ func (e *MapEditor) labelArtOf(l mapLabel) *labelArt {
 		drawMapLabel(pic, k.font, k.row, k.clip)
 		return pic
 	})
+	t.calls = slices.DeleteFunc(t.calls, text.DrawCall.Covers)
 	ensureLayerImage(&t.art, size).WritePixels(blit.Pix)
 	if len(t.calls) > 0 {
 		over := image.NewRGBA(k.row.rect)

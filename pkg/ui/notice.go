@@ -1104,7 +1104,7 @@ func (v *Viewer) noticePresent() (*image.RGBA, image.Point, float64, bool) {
 		portrait: v.noticePortrait, face: v.noticeFaceSerial, button: l.ButtonState, second: l.SecondaryState, policy: l.DialogueBackdrop,
 		lit: v.noticeReplyLit, held: v.noticeReplyHeld}
 	if v.noticePic == nil || key != v.noticeKey {
-		v.noticeText = text.Record(func() {
+		v.noticeText = text.RecordStream(func() {
 			v.noticePic, v.noticeFresh = RenderNotice(l, v.font, v.notice, v.noticeFace), true
 		})
 		v.noticeKey = key

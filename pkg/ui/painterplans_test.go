@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 
@@ -282,7 +283,7 @@ func TestPainterPlansKeepEveryPixel(t *testing.T) {
 			a.Draw(ebiten.NewImage(width, 480))
 			var layers []byte
 			for _, tl := range a.textLayers {
-				layers = append(layers, painterCalls(tl.calls)...)
+				layers = append(layers, painterCalls(slices.DeleteFunc(slices.Clone(tl.calls), text.DrawCall.Covers))...)
 			}
 			d.add(fmt.Sprintf("town dialogue width=%d smooth=%v", width, smooth), painterPix(pix), painterLog(&a.presentLog, a.presentLog.bounds), layers)
 		}

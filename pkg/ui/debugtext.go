@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -61,7 +62,7 @@ func drawDebugText(dst *ebiten.Image, log *pixelLog, s string, x, y int) {
 		c.Erased = true
 		if log != nil {
 			for n, px := range c.Glyph.Pixels {
-				if px.Painted {
+				if px.Painted && c.Under[n] == (color.RGBA{}) {
 					if below, ok := log.value(len(log.ops), c.X+n%c.Glyph.Width, c.Y+n/c.Glyph.Width); ok {
 						c.Under[n] = below
 					}

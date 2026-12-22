@@ -80,7 +80,7 @@ func TestExplainKeepsAShownGlyphAndNamesARepeat(t *testing.T) {
 		font.Draw(frame, "A", 0, 0, explainInk)
 	})
 	out, certain := Explain(calls, frame.Bounds(), frameOracle(frame))
-	wantFates(t, out, Kept, Repeat)
+	wantFates(t, out, Repeat, Kept)
 	if !certain || out[0].Call.Mask != nil {
 		t.Fatalf("certain %v, mask %v; want a certain frame and no mask on a whole glyph", certain, out[0].Call.Mask)
 	}

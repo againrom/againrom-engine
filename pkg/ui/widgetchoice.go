@@ -140,7 +140,7 @@ func drawChoiceGroup(dst *image.RGBA, f *text.Font, g choiceGroup) {
 		}
 		x, y, ink := g.Rect.Min.X+labelX, g.Rect.Min.Y+i*g.pitch()+labelY, g.ink(i)
 		clip := image.Rect(x, g.RowRect(i).Min.Y, g.Rect.Max.X, g.Rect.Max.Y).Intersect(dst.Bounds())
-		calls = append(calls, text.Record(func() {
+		calls = append(calls, text.RecordStream(func() {
 			f.Draw(dst.SubImage(clip).(*image.RGBA), gameMenuLabelText(label), x, y, ink)
 		})...)
 	}

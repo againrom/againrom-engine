@@ -219,7 +219,7 @@ func TestEditorUnitCardTextIsDrawnByTheOverlayScaled(t *testing.T) {
 			_, blit, calls, _, _ := e.chromePicture()
 			baked := 0
 			for _, c := range calls {
-				if !image.Pt(c.X, c.Y).In(card) {
+				if c.Covers() || !image.Pt(c.X, c.Y).In(card) {
 					continue
 				}
 				for n, p := range c.Glyph.Pixels {

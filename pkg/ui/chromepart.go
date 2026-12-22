@@ -184,7 +184,7 @@ func (e *MapEditor) chromeRedraw(layers []chromeLayer, changed []int) (chromeSte
 		windows, tips := e.chromeWindows, e.tip.windows
 		e.chromeWindows, e.tip.windows = slices.Clone(windows[:p.windows[0]]), slices.Clone(tips[:p.tips[0]])
 		var part []chromePart
-		drawn := text.Record(func() { part = e.drawParts(c.pic, layers[i:i+1]) })
+		drawn := text.RecordStream(func() { part = e.drawParts(c.pic, layers[i:i+1]) })
 		noted := e.chromeWindows[p.windows[0]:]
 		fits := len(noted) == p.windows[1]-p.windows[0] && len(e.tip.windows) == p.tips[1]
 		for n := range noted {
@@ -271,7 +271,7 @@ func (e *MapEditor) chromeRegion(layers []chromeLayer, changed []int, object int
 			}
 		} else {
 			var part []chromePart
-			drawn := text.Record(func() { part = e.drawParts(pic, layers[i:i+1]) })
+			drawn := text.RecordStream(func() { part = e.drawParts(pic, layers[i:i+1]) })
 			parts[i] = part[0]
 			calls, hashes = append(calls, drawn...), append(hashes, textsmooth.Hashes(drawn)...)
 			for n := from[1]; n < len(e.chromeWindows); n++ {

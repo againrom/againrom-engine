@@ -168,7 +168,11 @@ func composeHoverBox(lines []string, f *text.Font, ball image.Image, s *hoverSty
 func paintHoverBevel(img *image.RGBA, rect image.Rectangle, box hoverBoxInk, ball image.Image, shape *hoverShape) {
 	o, size := rect.Min, rect.Size()
 	r, b := size.X-1, size.Y
-	draw.Draw(img, image.Rect(1, 1, r-1, b-2).Add(o), &image.Uniform{C: box.fill}, image.Point{}, draw.Src)
+	ground := image.Rect(1, 1, r-1, b-2).Add(o)
+	draw.Draw(img, ground, &image.Uniform{C: box.fill}, image.Point{}, draw.Src)
+	if box.fill.A == 255 {
+		text.Cover(img, ground, nil, ground.Min)
+	}
 	hline := func(y int, c color.RGBA) {
 		for x := 3; x <= r-3; x++ {
 			img.SetRGBA(x+o.X, y+o.Y, c)

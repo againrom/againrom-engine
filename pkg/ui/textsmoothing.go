@@ -75,6 +75,9 @@ func (a *App) TextFates() []TextFate {
 		}
 		outcomes, _ := textsmooth.Explain(l.calls, l.bounds, l.log.oracle())
 		for i, o := range outcomes {
+			if o.Fate == textsmooth.Cover {
+				continue
+			}
 			call := l.calls[i]
 			if o.Fate == textsmooth.Kept {
 				call = o.Call
@@ -269,7 +272,7 @@ func glyphPicture(enabled bool, compose func() *image.RGBA) (pic, blit *image.RG
 	if !enabled {
 		return compose(), nil, nil
 	}
-	calls = text.Record(func() { pic = compose() })
+	calls = text.RecordStream(func() { pic = compose() })
 	if pic == nil {
 		return nil, nil, nil
 	}

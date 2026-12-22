@@ -327,7 +327,7 @@ func (v *Viewer) missionCardPresentWith(blank bool) (*image.RGBA, image.Point, b
 		// ONE STATEMENT, panelPresent's own reason: what the upload reads and
 		// the flag that says it must are written together or not at all.
 		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))
-		v.missionCardText = text.Record(func() { DrawCharacterPaneBody(pic, view) })
+		v.missionCardText = text.RecordStream(func() { DrawCharacterPaneBody(pic, view) })
 		v.missionCardPic, v.missionCardFresh = pic, true
 		v.missionCardKey = key
 	}

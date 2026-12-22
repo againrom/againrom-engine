@@ -3372,7 +3372,7 @@ func (v *Viewer) Draw(screen *ebiten.Image) {
 	v.canvasLog.end()
 	var capturedText []text.DrawCall
 	if v.textSmoothingEnabled {
-		capturedText = append(capturedText, text.Captured()...)
+		capturedText = append(capturedText, text.Stream()...)
 	}
 	v.textCalls = capturedText
 
@@ -3381,7 +3381,7 @@ func (v *Viewer) Draw(screen *ebiten.Image) {
 	op.GeoM.Scale(v.place.Scale(), v.place.Scale())
 	op.GeoM.Translate(ox, oy)
 	op.Filter = ebiten.FilterNearest
-	v.textCaptured = len(capturedText)
+	v.textCaptured = text.Glyphs(capturedText)
 	frameCanvas, capturedText := settleText(v.canvas, &v.canvasLog, capturedText, &v.textEraser,
 		&v.settledBuf, &v.settledTex, &v.textSettleFallbacks)
 	v.textKept = len(capturedText)
@@ -4386,7 +4386,7 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 	if l.shadowsOnScene() {
 		band := l.shadowBand()
 		body := image.Rectangle{Max: l.Box.Size().Sub(image.Pt(band, band))}
-		v.dialogueBackdrop.drawFrameShadows(screen, &v.canvasLog, l.Frame, body, at, scale, text.Captured()[:max(0, noticeCapture)])
+		v.dialogueBackdrop.drawFrameShadows(screen, &v.canvasLog, l.Frame, body, at, scale, text.Stream()[:max(0, noticeCapture)])
 	}
 	if v.noticeFresh {
 		uploadLayerImage(&v.noticeImg, pic)

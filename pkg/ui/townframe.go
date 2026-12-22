@@ -101,7 +101,7 @@ func (a *App) layerTownDialogue(_ *ebiten.Image, f *townWindowPass) {
 	if a.wideDialogue == nil {
 		return
 	}
-	calls, span := text.Captured(), a.wideDialogueCalls
+	calls, span := text.Stream(), a.wideDialogueCalls
 	placed := planDetachedDialogue(f.present.Bounds(), a.wideDialogue, a.dialogueBackdrop.policy)
 	target := windowDialogueTarget{dst: f.present, log: &a.presentLog, under: calls[:span[0]], room: calls[span[1]:]}
 	planTownDialogueOverlay(a.flow.town, placed).run(target, &a.dialogueBackdrop)
@@ -195,7 +195,7 @@ func (a *App) layerTownGameMenu(_ *ebiten.Image, f *townWindowPass) {
 	if p.dimmed {
 		paintPopupDim(f.present, &a.presentLog, p.dim)
 	}
-	a.dialogueBackdrop.drawShadowPlan(f.present, &a.presentLog, p.shadow, text.Captured())
+	a.dialogueBackdrop.drawShadowPlan(f.present, &a.presentLog, p.shadow, text.Stream())
 	a.composeMenuCanvas(menuCompose{message: (*App).wideMenuMessageShown})
 	blitNativeIntoWide(f.present, a.menuCanvas, p.blits)
 	logNativeIntoWide(&a.presentLog, &a.menuLog, p.blits)
@@ -236,7 +236,7 @@ func (a *App) layerTownToWindow(screen *ebiten.Image, f *townWindowPass) {
 	var capturedText []text.DrawCall
 	if a.textSmoothingEnabled {
 		text.StopCapture()
-		capturedText = append(capturedText, text.Captured()...)
+		capturedText = append(capturedText, text.Stream()...)
 	}
 	a.textLayers = append(a.textLayers[:0], textLayer{calls: capturedText, bounds: present.Bounds(), log: &a.presentLog})
 	if a.place.Valid() {
@@ -247,7 +247,7 @@ func (a *App) layerTownToWindow(screen *ebiten.Image, f *townWindowPass) {
 		op.Filter = ebiten.FilterNearest
 		// The final blit of the native composite to the window, through the
 		// owner's FrameSmoothing scaler. See drawFinalFrame.
-		a.textCaptured = len(capturedText)
+		a.textCaptured = text.Glyphs(capturedText)
 		present, capturedText = settleText(present, &a.presentLog, capturedText, &a.textEraser,
 			&a.settledBuf, &a.settledTex, &a.textSettleFallbacks)
 		a.textKept = len(capturedText)

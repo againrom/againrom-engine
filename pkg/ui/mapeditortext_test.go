@@ -105,10 +105,10 @@ func assertEditorPanelUpload(t *testing.T, e *MapEditor, h int) (captured, kept,
 			}
 		}
 	}
-	if len(calls) > 0 && (len(showing) == 0 || len(erased) == 0) {
+	if text.Glyphs(calls) > 0 && (len(showing) == 0 || len(erased) == 0) {
 		t.Fatal("showing panel text was suppressed")
 	}
-	return len(calls), len(showing), partial
+	return text.Glyphs(calls), len(showing), partial
 }
 
 func TestMapEditorModalCoversSurviveTextPreparationAndDraw(t *testing.T) {

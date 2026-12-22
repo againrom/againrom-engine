@@ -1149,6 +1149,10 @@ func (e *MapEditor) drawRowDropdowns(pic *image.RGBA) {
 // drawEditorDropdown paints drop-down d and notes its open list as a chrome window.
 func (e *MapEditor) drawEditorDropdown(pic *image.RGBA, f *editorFace, d dropdown) {
 	e.noteDropdown(d, f)
+	if d.Open && !d.Button && !d.ListOnly && d.Icon == nil && d.Edit == nil {
+		// The closed box stands here already: its arrow is another glyph.
+		drawFrame(pic, frameSpec{Kind: frameFill, Rect: d.Rect, Fill: d.Fill})
+	}
 	drawDropdown(pic, f, nil, d, nil, e.pointer, e.pointerOK)
 }
 

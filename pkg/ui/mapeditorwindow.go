@@ -1940,6 +1940,9 @@ func (e *MapEditor) ChromeWindows() []ChromeWindow {
 	out := slices.Clone(e.chromeWindows)
 	for i := range out {
 		// The labels on the map are captured first and lie under every window.
+		if calls := e.chromeSettled.calls; out[i].Text <= len(calls) {
+			out[i].Text = text.Glyphs(calls[:out[i].Text])
+		}
 		out[i].Text += e.labelArts.glyphs
 	}
 	return out
@@ -2179,7 +2182,7 @@ func (e *MapEditor) drawChrome(screen *ebiten.Image) []text.DrawCall {
 	log.end()
 	e.textLayers = append(e.textLayers, textLayer{calls: calls, bounds: screen.Bounds(), log: log})
 	labels := e.labelArts.glyphs
-	e.textCaptured, e.textKept = len(calls)+labels, len(kept)+labels
+	e.textCaptured, e.textKept = text.Glyphs(calls)+labels, len(kept)+labels
 	ensureLayerImage(&e.chromeImage, pic.Bounds().Size())
 	switch {
 	case e.chromeUploadedTo == e.chromeImage && step.gen != 0 && step.gen == e.chromeUploadedGen:
@@ -2246,7 +2249,7 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 		}
 	}
 	var parts []chromePart
-	calls = text.Record(func() { pic, parts = e.chromeDraw(layers) })
+	calls = text.RecordStream(func() { pic, parts = e.chromeDraw(layers) })
 	if fade {
 		e.dropSettled()
 	} else if c.pic != nil && c.pic.Rect == pic.Rect {

@@ -144,7 +144,7 @@ func (v *Viewer) paintMissionTip(screen *ebiten.Image) {
 		local.Rect = r.Sub(r.Min)
 		local.Pointer = view.Pointer.Sub(r.Min)
 		pic := image.NewRGBA(local.Rect)
-		v.mtip.glyphs = text.Record(func() { ComposeTipPanel(pic, local) })
+		v.mtip.glyphs = text.RecordStream(func() { ComposeTipPanel(pic, local) })
 		ensureLayerImage(&v.mtip.pic, r.Size()).WritePixels(pic.Pix)
 		v.mtip.rgba = pic
 		v.mtip.composedFor = view

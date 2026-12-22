@@ -1,7 +1,6 @@
-// Package textsmooth is owner decision method C (DIV-1385): a presentation-
-// layer text overlay drawn at OUTPUT resolution from captured text.DrawCall
-// values, instead of the baked native-resolution glyph a nearest upscale
-// then stair-steps. Art is untouched; only text gets this treatment.
+// Package textsmooth draws captured text.DrawCall values as an overlay at
+// output resolution, in place of the baked native glyphs a nearest upscale
+// stair-steps (DIV-1385). Art is untouched.
 //
 // Coverage and premultiplied colour use a Mitchell-Netravali bicubic kernel
 // (B=C=1/3), with no contrast remap. The .16a class uses its encoded alpha
@@ -189,11 +188,8 @@ func Resize(src []float64, srcW, srcH, dstW, dstH int) []float64 {
 	return out
 }
 
-// TargetRect is one glyph's OWN output rectangle, its four edges rounded
-// independently rather than derived from a rounded width and height. That is
-// what keeps two adjacent glyphs' target rectangles touching with no gap or
-// overlap at a non-integer scale (round-1's own recommendation 4); rounding
-// width = round(w*scale) instead reintroduces uneven inter-glyph spacing.
+// TargetRect is one glyph's output rectangle. Its four edges are rounded, not
+// its width and height, so adjacent glyphs touch at a non-integer scale.
 func TargetRect(nativeX, nativeY, nativeW, nativeH int, scale, originX, originY float64) image.Rectangle {
 	left := int(math.Round(originX + float64(nativeX)*scale))
 	top := int(math.Round(originY + float64(nativeY)*scale))
@@ -202,8 +198,8 @@ func TargetRect(nativeX, nativeY, nativeW, nativeH int, scale, originX, originY 
 	return image.Rect(left, top, right, bottom)
 }
 
-// Composite draws every call in calls onto dst — already at output
-// resolution, as method C: each glyph's coverage is resized to its own
+// Composite draws every call in calls onto dst, already at output
+// resolution: each glyph's coverage is resized to its own
 // TargetRect, then alpha-composited over dst in the caller's own colour and
 // alpha. scale/originX/originY are the affine transform the art was upscaled
 // and placed with, so a glyph lands where its native pixels would have.
@@ -215,10 +211,8 @@ func Composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY f
 	composite(dst, calls, scale, originX, originY, nil, nil)
 }
 
-// Cache keeps each glyph's resampled output across frames. The resample is
-// a pure function of the glyph, its colour and its target size, and it was
-// the dominant per-frame cost of the overlay: every frame redrew every
-// visible glyph from scratch. The zero value is ready to use.
+// Cache keeps each glyph's resampled output across frames: a pure function of
+// the glyph, its colour and its target size. The zero value is ready to use.
 type Cache struct {
 	plans   map[planKey][]planDot
 	rasters map[planKey]rasterEntry
@@ -321,8 +315,10 @@ func composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY f
 			if limit != rect && !image.Pt(x, y).In(limit) {
 				continue
 			}
-			if call.Mask != nil && !call.Mask[sourceCell(g, d.col, d.row, dw, dh)] {
-				continue
+			if call.Mask != nil {
+				if n := sourceCell(call, x, y, scale, originX, originY); n < 0 || !call.Mask[n] {
+					continue
+				}
 			}
 			blendPixel(dst, x, y, d.c, d.alpha)
 		}
@@ -333,12 +329,18 @@ func composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY f
 	return dirty
 }
 
-// sourceCell is the index in g.Pixels of the cell output pixel (col, row) of
-// a dw x dh resample of g sits over.
-func sourceCell(g *text.Glyph, col, row, dw, dh int) int {
-	x := min(g.Width-1, int((float64(col)+0.5)*float64(g.Width)/float64(dw)))
-	y := min(g.Height-1, int((float64(row)+0.5)*float64(g.Height)/float64(dh)))
-	return y*g.Width + x
+// sourceCell is the index in the glyph's Pixels of the cell output pixel
+// (x, y) sits over: the frame cell its centre shows, not the resample's, whose
+// rounded rectangle moves an edge by part of a pixel. It is -1 where that puts
+// the pixel past the glyph.
+func sourceCell(call text.DrawCall, x, y int, scale, originX, originY float64) int {
+	g, k := call.Glyph, float64(call.Times())
+	col := int(math.Floor(((float64(x)+0.5-originX)/scale - float64(call.X)) / k))
+	row := int(math.Floor(((float64(y)+0.5-originY)/scale - float64(call.Y)) / k))
+	if col < 0 || row < 0 || col >= g.Width || row >= g.Height {
+		return -1
+	}
+	return row*g.Width + col
 }
 
 // resamplePlan is one glyph's resample at dw x dh: every output pixel it
@@ -416,11 +418,11 @@ func blendPixel(dst *image.RGBA, x, y int, c color.RGBA, alpha float64) {
 // Settle keeps only the captured glyphs that survived into frame, the final
 // native composite, and erases their baked raster so the overlay can repaint
 // them. A glyph survives when every painted cell inside frame still holds the
-// colour Draw wrote, or the colour of a later kept glyph painted over it, and
+// colour Draw wrote, or a later kept glyph that replaced that colour, and
 // every cell it replaced was opaque. A glyph a later picture covered, one
 // drawn onto a picture that was never pasted, or one shifted to the wrong
-// place fails the test and stays baked, pixel-exact. Repeated identical draws
-// are kept once. frame is modified in place.
+// place fails the test and stays baked, pixel-exact. Of identical
+// draws the last is kept. frame is modified in place.
 func Settle(frame *image.RGBA, calls []text.DrawCall) []text.DrawCall {
 	_, kept := Judge(frame, calls)
 	Erase(frame, kept)
@@ -445,14 +447,14 @@ type Fate uint8
 
 const (
 	// Kept: every painted cell inside the frame and the call's clip shows the
-	// glyph, on its own or under a later kept glyph, or the cells that do not
-	// are covered by a later picture and left out of Mask. The overlay
-	// redraws it.
+	// glyph, on its own or directly beneath a later kept glyph, or the cells
+	// that do not are covered by a later picture and left out of Mask. The
+	// overlay redraws it.
 	Kept Fate = iota
 	// Blank: the glyph paints no cell.
 	Blank
-	// Repeat: an earlier call drew the same glyph at the same place in the
-	// same colour.
+	// Repeat: a later call, a kept one, draws the same glyph at the same place
+	// in the same colour.
 	Repeat
 	// Hidden: no painted cell inside the frame and the clip shows the glyph.
 	Hidden
@@ -464,6 +466,8 @@ const (
 	Undecided
 	// Unrecorded: the call holds no record of the cells it replaced.
 	Unrecorded
+	// Cover: the call is an opaque picture over the calls before it.
+	Cover
 )
 
 // String names the fate.
@@ -483,6 +487,8 @@ func (f Fate) String() string {
 		return "undecided"
 	case Unrecorded:
 		return "unrecorded"
+	case Cover:
+		return "cover"
 	}
 	return "unknown"
 }
@@ -542,6 +548,7 @@ const (
 	cellShown
 	cellCovered
 	cellUnsure
+	cellVeiled
 )
 
 // holds answers whether cell (x, y) holds want under dim, the translucent
@@ -559,18 +566,18 @@ func (o Oracle) holds(dim color.RGBA, x, y int, want color.RGBA) Verdict {
 
 // dimOf finds the translucent colour a later draw laid over the call's
 // glyph, from the first cell the oracle can explain by one. It answers zero
-// for a glyph whose first decisive cell holds its own colour.
-func (o Oracle) dimOf(call text.DrawCall, clip image.Rectangle) color.RGBA {
+// for a glyph whose first decisive cell holds its own colour. A cell a later
+// kept glyph painted tells nothing of the draws over this one.
+func (o Oracle) dimOf(call text.DrawCall, clip image.Rectangle, above *owners) color.RGBA {
 	if o.Tint == nil {
 		return color.RGBA{}
 	}
-	g := call.Glyph
-	for n, p := range g.Pixels {
+	for n, p := range call.Glyph.Pixels {
 		if !p.Painted {
 			continue
 		}
 		at := call.Cell(n)
-		if !at.In(clip) {
+		if !at.In(clip) || above.has(at) {
 			continue
 		}
 		want := call.NativeColor(p.Level, n)
@@ -584,54 +591,42 @@ func (o Oracle) dimOf(call text.DrawCall, clip image.Rectangle) color.RGBA {
 	return color.RGBA{}
 }
 
-// scaled is o reading a glyph drawn k times its size: a glyph cell is the k
-// by k block from (x, y), and it holds want only when every pixel does.
-func (o Oracle) scaled(k int) Oracle {
-	if k <= 1 {
-		return o
-	}
-	block := func(x, y int, each func(x, y int) Verdict) Verdict {
-		v := Matches
-		for dy := range k {
-			for dx := range k {
-				switch each(x+dx, y+dy) {
-				case Differs:
-					return Differs
-				case Unknown:
-					v = Unknown
-				}
+// cell reads the block a glyph cell paints into its state: covered when one
+// of its pixels is, else unsure or veiled when one is, else shown.
+func (o Oracle) cell(r image.Rectangle, dim, want color.RGBA, above *owners) uint8 {
+	state := cellShown
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			v, owned := above.shows(o, x, y, dim, want)
+			if !owned {
+				v = o.holds(dim, x, y, want)
+			}
+			switch {
+			case v == Differs:
+				return cellCovered
+			case v == Unknown && owned && state == cellShown:
+				state = cellVeiled
+			case v == Unknown && !owned:
+				state = cellUnsure
 			}
 		}
-		return v
 	}
-	out := o
-	out.Cell = func(x, y int, want color.RGBA) Verdict {
-		return block(x, y, func(x, y int) Verdict { return o.Cell(x, y, want) })
-	}
-	if o.Tint != nil {
-		out.Tint = func(x, y int, want color.RGBA) (color.RGBA, Verdict) {
-			t, v := o.Tint(x, y, want)
-			if v != Matches {
-				return t, v
-			}
-			return t, block(x, y, func(x, y int) Verdict {
-				if u, v := o.Tint(x, y, want); v != Matches || u == t {
-					return v
-				}
-				return Differs
-			})
-		}
-	}
-	return out
+	return state
 }
 
 // Explain settles every call and answers its outcome, in call order.
 //
 // Calls are read latest first. A glyph drawn earlier than a kept glyph may
 // have a cell that the later glyph painted over: a flat shadow under its
-// face, or a neighbour's cell that overlaps its own. Such a cell still counts
-// as showing the earlier glyph, because the later glyph is redrawn above it
-// by the overlay and both rasters are erased.
+// face, or a neighbour's cell that overlaps its own. The frame holds the later
+// ink there whether or not a picture came between the two, so that cell is
+// judged by what the later glyph replaced: it shows the earlier glyph only
+// when that is the earlier glyph's own colour. When the record cannot tell,
+// the cell is veiled and goes with the rest of the glyph.
+//
+// A colour cannot tell a covered cell when the cover has the glyph's own, so a
+// cell under a recorded cover, or under a later glyph that was itself covered
+// there, is covered whatever it holds.
 //
 // A glyph some of whose cells a later picture covers is kept with a Mask of
 // the cells that show. A cell the oracle cannot tell, on such a glyph, is
@@ -650,56 +645,67 @@ func Explain(calls []text.DrawCall, bounds image.Rectangle, o Oracle) (out []Out
 		k    int
 	}
 	out = make([]Outcome, len(calls))
-	settled := make([]bool, len(calls))
 	seen := make(map[key]int, len(calls))
-	for i, call := range calls {
-		g := call.Glyph
-		if g == nil || g.Width <= 0 || (!call.Erased && len(call.Under) != len(g.Pixels)) {
-			out[i].Fate, settled[i] = Unrecorded, true
-			continue
-		}
-		k := key{g, call.X, call.Y, call.Color, call.Flat, call.Tint, call.SourceOver, call.Times()}
-		if previous, ok := seen[k]; ok && slices.Equal(call.RasterColors, calls[previous].RasterColors) && (!call.SourceOver || slices.Equal(call.Under, calls[previous].Under)) {
-			out[i].Fate, settled[i] = Repeat, true
-			continue
-		}
-		seen[k] = i
-	}
 	certain = true
-	var above owners
+	above := owners{area: bounds}
+	covers := reach(calls)
 	defer above.end()
 	var states []uint8
+	var shades []color.RGBA
 	for i := len(calls) - 1; i >= 0; i-- {
-		if settled[i] {
-			continue
-		}
 		call := calls[i]
 		g := call.Glyph
+		if call.Covers() {
+			out[i].Fate = Cover
+			last := len(covers) - 1
+			above.cover(call, covers[last])
+			covers = covers[:last]
+			continue
+		}
+		if g == nil || g.Width <= 0 || (!call.Erased && len(call.Under) != len(g.Pixels)) {
+			out[i].Fate = Unrecorded
+			continue
+		}
+		id := key{g, call.X, call.Y, call.Color, call.Flat, call.Tint, call.SourceOver, call.Times()}
+		twin, twice := seen[id]
+		twice = twice && out[twin].Fate == Kept
+		seen[id] = i
 		clip := clipOf(call, bounds)
-		o := o.scaled(call.Times())
-		dim := o.dimOf(call, clip)
+		dim := o.dimOf(call, clip, &above)
+		shade, times := inksOf(&call), call.Times()
+		shades = slices.Grow(shades[:0], len(g.Pixels))[:len(g.Pixels)]
 		states = slices.Grow(states[:0], len(g.Pixels))[:len(g.Pixels)]
 		clear(states)
 		inked, translucent := false, false
-		inside, shown, covered, unsure := 0, 0, 0, 0
+		var count [cellVeiled + 1]int
+		// A cover on the glyph or beside it.
+		edge := above.touches(image.Rectangle{Min: call.Cell(0), Max: call.Cell(0).Add(call.Size())}.Inset(-1))
 		var resolved []color.RGBA
 		for n, p := range g.Pixels {
 			if !p.Painted {
+				if edge && above.buried(call.Cell(n), times) {
+					states[n] = cellCovered
+				}
 				continue
 			}
 			inked = true
-			at := call.Cell(n)
+			at := image.Pt(call.X+n%g.Width*times, call.Y+n/g.Width*times)
 			if !at.In(clip) {
 				continue
 			}
-			inside++
-			want := call.NativeColor(p.Level, n)
+			want := shade.at(p.Level, n)
+			shades[n] = want
 			if !call.Erased && call.Under[n].A != 255 {
+				if v, owned := above.shows(o, at.X, at.Y, dim, want); owned && v == Differs {
+					states[n] = cellCovered
+					count[cellCovered]++
+					continue
+				}
 				if call.Tint != (color.RGBA{}) || dim != (color.RGBA{}) {
 					translucent = true
 					break
 				}
-				r, ok := resolveUnder(call.Under[n], at, want, &above, bounds, o.Below)
+				beneath, ok := resolveUnder(call.Under[n], at, want, &above, o.Below)
 				if !ok {
 					translucent = true
 					break
@@ -707,54 +713,34 @@ func Explain(calls []text.DrawCall, bounds image.Rectangle, o Oracle) (out []Out
 				if resolved == nil {
 					resolved = slices.Clone(call.Under)
 				}
-				resolved[n] = r
+				resolved[n] = beneath
 				states[n] = cellShown
-				shown++
+				count[cellShown]++
 				continue
 			}
-			switch o.holds(dim, at.X, at.Y, want) {
-			case Matches:
-				states[n] = cellShown
-				shown++
-			case Unknown:
+			r := image.Rectangle{Min: at, Max: at.Add(image.Pt(times, times))}
+			if times > 1 {
+				r = r.Intersect(clip)
+			}
+			state := o.cell(r, dim, want, &above)
+			if state == cellUnsure && call.Erased {
 				// An erased glyph has no raster for a readback to find, so a
 				// cell nothing is known to cover counts as showing.
-				if call.Erased {
-					states[n] = cellShown
-					shown++
-					break
-				}
-				states[n] = cellUnsure
-				unsure++
-			default:
-				over, ok := above.at(at, bounds)
-				if !ok {
-					states[n] = cellCovered
-					covered++
-					break
-				}
-				switch o.holds(dim, at.X, at.Y, over) {
-				case Matches:
-					states[n] = cellShown
-					shown++
-				case Unknown:
-					if call.Erased {
-						states[n] = cellShown
-						shown++
-						break
-					}
-					states[n] = cellUnsure
-					unsure++
-				default:
-					states[n] = cellCovered
-					covered++
-				}
+				state = cellShown
 			}
+			states[n] = state
+			count[state]++
 		}
+		if count[cellCovered] == 0 {
+			count[cellShown] += count[cellVeiled]
+		} else {
+			count[cellUnsure] += count[cellVeiled]
+		}
+		shown, covered, unsure := count[cellShown], count[cellCovered], count[cellUnsure]
 		switch {
 		case !inked:
 			out[i].Fate = Blank
-		case inside == 0:
+		case shown+covered+unsure == 0 && !translucent:
 			out[i].Fate = Hidden
 		case translucent:
 			out[i].Fate = Translucent
@@ -766,18 +752,63 @@ func Explain(calls []text.DrawCall, bounds image.Rectangle, o Oracle) (out []Out
 		default:
 			kept := call
 			kept.Under = orElse(resolved, call.Under)
-			if covered > 0 || unsure > 0 {
+			if covered > 0 || unsure > 0 || edge {
 				kept.Mask = maskOf(g, states)
 			}
 			if total := text.Tinted(dim, call.Tint); total != (color.RGBA{}) {
 				kept.Tint = total
-				kept.Under = dimmed(g, call.Under, total)
+				if len(call.Under) == len(g.Pixels) {
+					kept.Under = dimmed(g, call.Under, total)
+				}
 			}
 			out[i].Fate, out[i].Call = Kept, kept
-			above.add(call)
+			if kept.Tint != call.Tint {
+				shades = shades[:0]
+			}
+			above.add(&kept, shades)
+			if !twice {
+				break
+			}
+			if later := &out[twin]; hides(later.Call, kept, clip, clipOf(later.Call, bounds)) {
+				later.Call.Under = kept.Under
+				out[i], seen[id] = Outcome{Fate: Repeat}, twin
+			}
+		}
+		if count[cellCovered] > 0 {
+			for n, p := range g.Pixels {
+				if p.Painted && states[n] == cellCovered {
+					above.bury(block(&call, n, clip))
+				}
+			}
 		}
 	}
 	return out, certain
+}
+
+// reach is, for each cover among calls in turn, the part of it that can hide
+// a glyph drawn before it.
+func reach(calls []text.DrawCall) (out []image.Rectangle) {
+	var drawn image.Rectangle
+	for i := range calls {
+		if calls[i].Covers() {
+			out = append(out, calls[i].Clip.Intersect(drawn))
+		} else {
+			drawn = drawn.Union(Extent(calls[i]).Inset(-1))
+		}
+	}
+	return out
+}
+
+// hides reports whether later, the same glyph at the same place as first,
+// paints every cell first shows in the same colours, whatever was drawn between
+// the two: drawing later alone, over what first replaced, is drawing both. A
+// glyph that mixes into what lies under it does so only over the same cells.
+func hides(later, first text.DrawCall, clip, laterClip image.Rectangle) bool {
+	if later.Erased != first.Erased || later.Tint != first.Tint || !clip.In(laterClip) ||
+		!slices.Equal(later.Mask, first.Mask) || !slices.Equal(later.RasterColors, first.RasterColors) {
+		return false
+	}
+	return !first.SourceOver || first.Erased && slices.Equal(later.Under, first.Under)
 }
 
 // dimmed is under with the translucent colour t drawn over every cell the
@@ -812,7 +843,7 @@ func maskOf(g *text.Glyph, states []uint8) []bool {
 			mask[n] = states[n] == cellShown
 			continue
 		}
-		mask[n] = true
+		mask[n] = states[n] != cellCovered
 		x, y := n%g.Width, n/g.Width
 		for dy := -1; dy <= 1 && mask[n]; dy++ {
 			for dx := -1; dx <= 1; dx++ {
@@ -820,7 +851,7 @@ func maskOf(g *text.Glyph, states []uint8) []bool {
 				if nx < 0 || ny < 0 || nx >= g.Width || ny >= g.Height {
 					continue
 				}
-				if s := states[ny*g.Width+nx]; s == cellCovered || s == cellUnsure {
+				if m := ny*g.Width + nx; g.Pixels[m].Painted && states[m] != cellNone && states[m] != cellShown {
 					mask[n] = false
 					break
 				}
@@ -835,13 +866,13 @@ func maskOf(g *text.Glyph, states []uint8) []bool {
 // beneath the draw that put the glyph, or the kept glyph on top of it, there.
 // It fails when the beneath colour is not known exactly or the result is not
 // opaque, since the eraser can only put back an opaque cell.
-func resolveUnder(under color.RGBA, at image.Point, want color.RGBA, above *owners, bounds image.Rectangle, below func(x, y int, want color.RGBA) (color.RGBA, bool)) (color.RGBA, bool) {
+func resolveUnder(under color.RGBA, at image.Point, want color.RGBA, above *owners, below func(x, y int, want color.RGBA) (color.RGBA, bool)) (color.RGBA, bool) {
 	if below == nil {
 		return color.RGBA{}, false
 	}
 	beneath, ok := below(at.X, at.Y, want)
 	if !ok {
-		over, has := above.at(at, bounds)
+		over, has := above.ink(at)
 		if !has {
 			return color.RGBA{}, false
 		}
@@ -889,84 +920,256 @@ func clipOf(call text.DrawCall, bounds image.Rectangle) image.Rectangle {
 	return bounds.Intersect(call.Clip)
 }
 
-// owners indexes the cells that kept glyphs paint, so an earlier glyph can
-// tell that a cell it painted now holds a later kept glyph's colour. The
-// index is built on first use: a frame in which no glyph overlaps another
-// never pays for it.
+// owners indexes the cells that kept glyphs paint: the ink on top of each and
+// what the earliest glyph recorded there replaced, which is what the cell
+// would hold without them.
 type owners struct {
-	list   []text.DrawCall
-	built  int
 	area   image.Rectangle
 	colour []color.RGBA
-	taken  []bool
+	under  []color.RGBA
+	state  []uint8
+	// near marks each square of nearCell pixels that holds a buried cell.
+	near []bool
 }
+
+const nearCell = 16
+
+func (o *owners) nearWide() int { return o.area.Dx()/nearCell + 1 }
+
+// What owners knows of a cell.
+const (
+	ownNone uint8 = iota
+	// ownKnown: under is what the glyphs there replaced.
+	ownKnown
+	// ownBlind: a glyph there holds no record of what it replaced.
+	ownBlind
+	// ownBuried: a picture covers every earlier glyph there.
+	ownBuried
+)
 
 // ownerCells keeps the planes of ended owners: a window of cells is made and
 // cleared for every settling otherwise.
 var ownerCells sync.Pool
 
 type ownerPlane struct {
-	colour []color.RGBA
-	taken  []bool
+	colour, under []color.RGBA
+	state         []uint8
+	near          []bool
 }
 
-// take gives o planes of n cells, none taken; a colour counts only where
-// taken is set.
+// take gives o planes of n cells, none owned; a colour counts only where
+// state is set.
 func (o *owners) take(n int) {
 	p, _ := ownerCells.Get().(*ownerPlane)
-	if p == nil || cap(p.taken) < n {
-		p = &ownerPlane{make([]color.RGBA, n), make([]bool, n)}
+	if p == nil || cap(p.state) < n {
+		p = &ownerPlane{make([]color.RGBA, n), make([]color.RGBA, n), make([]uint8, n), nil}
 	}
-	o.colour, o.taken = p.colour[:n], p.taken[:n]
-	clear(o.taken)
+	o.near = slices.Grow(p.near[:0], o.nearWide()*(o.area.Dy()/nearCell+1))[:o.nearWide()*(o.area.Dy()/nearCell+1)]
+	clear(o.near)
+	o.colour, o.under, o.state = p.colour[:n], p.under[:n], p.state[:n]
+	clear(o.state)
 }
 
 // end gives the planes back.
 func (o *owners) end() {
-	if o.taken != nil {
-		ownerCells.Put(&ownerPlane{o.colour, o.taken})
+	if o.state != nil {
+		ownerCells.Put(&ownerPlane{o.colour, o.under, o.state, o.near})
 		*o = owners{}
 	}
 }
 
-// add records a kept glyph. Glyphs are added latest first, so the first
-// colour recorded for a cell is the one on top.
-func (o *owners) add(call text.DrawCall) { o.list = append(o.list, call) }
-
-// at answers the colour the topmost kept glyph painted on p.
-func (o *owners) at(p image.Point, bounds image.Rectangle) (color.RGBA, bool) {
-	if o.built < len(o.list) && (o.taken == nil || o.area != bounds) {
-		o.area, o.built = bounds, 0
-		o.take(bounds.Dx() * bounds.Dy())
+// index is p's place in the planes, -1 for a cell no kept glyph painted.
+func (o *owners) index(x, y int) int {
+	if o.state == nil || !image.Pt(x, y).In(o.area) {
+		return -1
 	}
-	for ; o.built < len(o.list); o.built++ {
-		call := o.list[o.built]
-		clip := clipOf(call, bounds)
-		for n, px := range call.Glyph.Pixels {
-			if !px.Painted {
+	i := (y-o.area.Min.Y)*o.area.Dx() + x - o.area.Min.X
+	if o.state[i] == ownNone {
+		return -1
+	}
+	return i
+}
+
+// bury marks r covered for the glyphs drawn before it.
+func (o *owners) bury(r image.Rectangle) {
+	if r = r.Intersect(o.area); r.Empty() {
+		return
+	}
+	if o.state == nil {
+		o.take(o.area.Dx() * o.area.Dy())
+	}
+	near := r.Sub(o.area.Min)
+	for y := near.Min.Y / nearCell; y <= (near.Max.Y-1)/nearCell; y++ {
+		for x := near.Min.X / nearCell; x <= (near.Max.X-1)/nearCell; x++ {
+			o.near[y*o.nearWide()+x] = true
+		}
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		from := (y-o.area.Min.Y)*o.area.Dx() + r.Min.X - o.area.Min.X
+		row := o.state[from : from+r.Dx()]
+		for i := range row {
+			row[i] = ownBuried
+		}
+	}
+}
+
+// cover buries what a recorded cover hides inside r: all of it, or the opaque
+// pixels of its art.
+func (o *owners) cover(call text.DrawCall, r image.Rectangle) {
+	r = r.Intersect(o.area)
+	if call.Art == nil || r.Empty() {
+		o.bury(r)
+		return
+	}
+	from, k := call.Art.Bounds().Min, call.Times()
+	solid := func(x, y int) bool {
+		_, _, _, a := call.Art.At(from.X+(x-call.X)/k, from.Y+(y-call.Y)/k).RGBA()
+		return a == 0xffff
+	}
+	if pic, ok := call.Art.(*image.RGBA); ok {
+		solid = func(x, y int) bool {
+			return pic.Pix[pic.PixOffset(from.X+(x-call.X)/k, from.Y+(y-call.Y)/k)+3] == 255
+		}
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		run := r.Min.X
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if !solid(x, y) {
+				o.bury(image.Rect(run, y, x, y+1))
+				run = x + 1
+			}
+		}
+		o.bury(image.Rect(run, y, r.Max.X, y+1))
+	}
+}
+
+// buried reports a cover over a pixel of the k by k block at p.
+func (o *owners) buried(p image.Point, k int) bool {
+	for y := p.Y; y < p.Y+k; y++ {
+		for x := p.X; x < p.X+k; x++ {
+			if i := o.index(x, y); i >= 0 && o.state[i] == ownBuried {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// touches reports a cover on a pixel of r.
+func (o *owners) touches(r image.Rectangle) bool {
+	if r = r.Intersect(o.area); o.state == nil || r.Empty() {
+		return false
+	}
+	near, found := r.Sub(o.area.Min), false
+	for y := near.Min.Y / nearCell; y <= (near.Max.Y-1)/nearCell; y++ {
+		for x := near.Min.X / nearCell; x <= (near.Max.X-1)/nearCell; x++ {
+			found = found || o.near[y*o.nearWide()+x]
+		}
+	}
+	if !found {
+		return false
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if o.buried(image.Pt(x, y), 1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (o *owners) has(p image.Point) bool { return o.index(p.X, p.Y) >= 0 }
+
+// ink is the colour the topmost kept glyph painted on p.
+func (o *owners) ink(p image.Point) (color.RGBA, bool) {
+	i := o.index(p.X, p.Y)
+	if i < 0 {
+		return color.RGBA{}, false
+	}
+	return o.colour[i], true
+}
+
+// add records the cells a kept glyph shows on. Glyphs are added latest first,
+// so the first ink recorded for a cell is the one on top, and the last record
+// of what was replaced is the one beneath them all.
+// shades is NativeColor of each cell that shows, or empty.
+func (o *owners) add(call *text.DrawCall, shades []color.RGBA) {
+	if o.state == nil {
+		o.take(o.area.Dx() * o.area.Dy())
+	}
+	g, k, clip, wide := call.Glyph, call.Times(), clipOf(*call, o.area), o.area.Dx()
+	recorded, shade := len(call.Under) == len(g.Pixels), inksOf(call)
+	put := func(i, n int, ink color.RGBA) {
+		if o.state[i] == ownNone {
+			o.colour[i] = ink
+		}
+		o.state[i] = ownBlind
+		if recorded {
+			o.state[i], o.under[i] = ownKnown, call.Under[n]
+		}
+	}
+	for from := 0; from < len(g.Pixels); from += g.Width {
+		y := call.Y + from/g.Width*k
+		row := (y-o.area.Min.Y)*wide + call.X - o.area.Min.X
+		for col, px := range g.Pixels[from:min(from+g.Width, len(g.Pixels))] {
+			n := from + col
+			if !px.Painted || (call.Mask != nil && !call.Mask[n]) {
 				continue
 			}
-			r := block(call, n, clip)
+			at := image.Pt(call.X+col*k, y)
+			if !at.In(clip) {
+				continue
+			}
 			var ink color.RGBA
-			inked := false
-			for y := r.Min.Y; y < r.Max.Y; y++ {
-				row := (y-bounds.Min.Y)*bounds.Dx() - bounds.Min.X
-				for x := r.Min.X; x < r.Max.X; x++ {
-					if !o.taken[row+x] {
-						if !inked {
-							ink, inked = call.NativeColor(px.Level, n), true
-						}
-						o.taken[row+x], o.colour[row+x] = true, ink
-					}
+			if len(shades) > 0 {
+				ink = shades[n]
+			} else {
+				ink = shade.at(px.Level, n)
+			}
+			if k == 1 {
+				put(row+col, n, ink)
+				continue
+			}
+			for dy := range min(k, clip.Max.Y-y) {
+				for dx := range min(k, clip.Max.X-at.X) {
+					put(row+col*k+dy*wide+dx, n, ink)
 				}
 			}
 		}
 	}
-	if !p.In(o.area) || o.taken == nil {
-		return color.RGBA{}, false
+}
+
+// shows answers, for a cell a kept glyph painted, whether want under dim lay
+// there before it. A glyph drawn on a transparent picture replaced what the
+// picture was laid over, which only the oracle can tell.
+func (o *owners) shows(cells Oracle, x, y int, dim, want color.RGBA) (v Verdict, owned bool) {
+	i := o.index(x, y)
+	if i < 0 {
+		return Differs, false
 	}
-	i := (p.Y-o.area.Min.Y)*o.area.Dx() + p.X - o.area.Min.X
-	return o.colour[i], o.taken[i]
+	switch o.state[i] {
+	case ownBlind:
+		return Unknown, true
+	case ownBuried:
+		return Differs, true
+	}
+	under := o.under[i]
+	if held := text.Tinted(dim, want); under == held {
+		return Matches, true
+	} else if under.A != 255 {
+		if cells.Below == nil {
+			return Unknown, true
+		}
+		beneath, ok := cells.Below(x, y, o.colour[i])
+		if !ok {
+			return Unknown, true
+		}
+		if text.Tinted(under, beneath) == held {
+			return Matches, true
+		}
+	}
+	return Differs, true
 }
 
 // Erase puts back, in frame, the cells every kept glyph painted, from what
@@ -977,13 +1180,13 @@ func Erase(frame *image.RGBA, kept []text.DrawCall) {
 	for n := len(kept) - 1; n >= 0; n-- {
 		call := kept[n]
 		g := call.Glyph
-		if call.Erased {
+		if call.Erased || g == nil {
 			continue
 		}
 		clip := clipOf(call, b)
 		for i, p := range g.Pixels {
 			if p.Painted && (call.Mask == nil || call.Mask[i]) {
-				r := block(call, i, clip)
+				r := block(&call, i, clip)
 				for y := r.Min.Y; y < r.Max.Y; y++ {
 					for x := r.Min.X; x < r.Max.X; x++ {
 						frame.SetRGBA(x, y, call.Under[i])
@@ -994,9 +1197,33 @@ func Erase(frame *image.RGBA, kept []text.DrawCall) {
 	}
 }
 
+// inks answers NativeColor of one call's cells, working each level out once
+// where the level alone decides it.
+type inks struct {
+	call  *text.DrawCall
+	level [256]color.RGBA
+	known [256]bool
+	cells bool
+}
+
+func inksOf(call *text.DrawCall) inks {
+	return inks{call: call, cells: call.SourceOver || len(call.RasterColors) > 0}
+}
+
+func (k *inks) at(level uint8, n int) color.RGBA {
+	if k.cells {
+		return k.call.NativeColor(level, n)
+	}
+	if !k.known[level] {
+		k.level[level], k.known[level] = k.call.NativeColor(level, n), true
+	}
+	return k.level[level]
+}
+
 // block is the frame pixels inside clip that glyph cell n of call paints:
 // one pixel, or a k by k block for a glyph drawn k times its size.
-func block(call text.DrawCall, n int, clip image.Rectangle) image.Rectangle {
-	at, k := call.Cell(n), call.Times()
+func block(call *text.DrawCall, n int, clip image.Rectangle) image.Rectangle {
+	k := max(1, call.Scale)
+	at := image.Pt(call.X+n%call.Glyph.Width*k, call.Y+n/call.Glyph.Width*k)
 	return image.Rect(at.X, at.Y, at.X+k, at.Y+k).Intersect(clip)
 }

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -51,6 +52,9 @@ type DrawCall struct {
 	// a Scale by Scale block of the destination: a glyph of a picture blitted
 	// scaled. 0 and 1 are the glyph's own size, and a record leaves them out.
 	Scale int `json:",omitempty"`
+	// Art, on a cover, is the picture drawn with its corner at (X, Y): only
+	// its opaque pixels cover. A cover without one covers all of Clip.
+	Art image.Image `json:"-"`
 }
 
 // Times is the call's scale, 1 for a glyph at its own size.
@@ -64,6 +68,9 @@ func (c DrawCall) Cell(n int) image.Point {
 
 // Size is the destination size the glyph covers.
 func (c DrawCall) Size() image.Point {
+	if c.Glyph == nil {
+		return image.Point{}
+	}
 	return image.Pt(c.Glyph.Width, c.Glyph.Height).Mul(c.Times())
 }
 
@@ -114,6 +121,30 @@ func DrawGlyphOver(dst *image.RGBA, g *Glyph, x, y int, c color.RGBA) {
 			dst.SetRGBA(at.X, at.Y, Tinted(c, dst.RGBAAt(at.X, at.Y)))
 		}
 	}
+}
+
+// Cover records that an opaque picture was drawn over r of dst: a call with no
+// glyph whose Clip is the covered rectangle. It moves with the glyphs recorded
+// around it, so what it covers is every glyph recorded before it. It does
+// nothing outside a capture window.
+func Cover(dst *image.RGBA, r image.Rectangle, art image.Image, at image.Point) {
+	if r = r.Intersect(dst.Bounds()); capturing && !r.Empty() {
+		captured = append(captured, DrawCall{X: at.X, Y: at.Y, Clip: r, Art: art})
+	}
+}
+
+// Covers reports a call Cover recorded.
+func (c DrawCall) Covers() bool { return c.Glyph == nil && !c.Clip.Empty() }
+
+// Glyphs counts the calls that are glyphs, not covers.
+func Glyphs(calls []DrawCall) int {
+	n := 0
+	for i := range calls {
+		if !calls[i].Covers() {
+			n++
+		}
+	}
+	return n
 }
 
 // MarkErased flags every call in calls as Erased and answers calls.
@@ -170,12 +201,13 @@ func TintSince(start int, within image.Rectangle, c color.RGBA) {
 	}
 }
 
-// Underlay replaces what every glyph captured since start recorded as lying
-// under it with what backdrop holds at the same cells. A composer that paints
-// its text on a transparent layer and lays the layer over its background
+// Underlay lays what every glyph captured since start recorded as lying under
+// it over what backdrop holds at the same cells. A composer that paints its
+// text on a transparent layer and lays the layer over its background
 // afterwards calls it before the layer goes down: the glyph then sits on the
 // background, and the recorded cell is the one to put back, not the empty cell
-// of the layer. It does nothing outside a capture window.
+// of the layer. A face over its own shadow keeps the shadow beneath it. It
+// does nothing outside a capture window.
 func Underlay(start int, backdrop *image.RGBA) {
 	if !capturing || backdrop == nil {
 		return
@@ -192,7 +224,7 @@ func Underlay(start int, backdrop *image.RGBA) {
 				continue
 			}
 			if at := call.Cell(n); at.In(b) {
-				call.Under[n] = backdrop.RGBAAt(at.X, at.Y)
+				call.Under[n] = Tinted(call.Under[n], backdrop.RGBAAt(at.X, at.Y))
 			}
 		}
 	}
@@ -243,7 +275,19 @@ func StopCapture() {
 
 // Captured is every glyph Draw has recorded since the last ResetCapture, in
 // call order.
-func Captured() []DrawCall { return captured }
+func Captured() []DrawCall { return glyphs(captured) }
+
+// Stream is Captured with the covers among the glyphs, for a settling; the
+// indexes CapturedLen answers are its own.
+func Stream() []DrawCall { return captured }
+
+// glyphs is calls without its covers.
+func glyphs(calls []DrawCall) []DrawCall {
+	if !slices.ContainsFunc(calls, DrawCall.Covers) {
+		return calls
+	}
+	return slices.DeleteFunc(slices.Clone(calls), DrawCall.Covers)
+}
 
 // CapturedLen is len(Captured()), read before composing a detached
 // sub-picture so its own glyphs can be found again after it returns.
@@ -300,7 +344,10 @@ func Capturing() bool { return capturing }
 // picture outlives the frame keeps these beside the picture and hands them to
 // Append each frame the picture is presented, so its text is smoothed on
 // every frame, not only the one that drew it.
-func Record(draw func()) []DrawCall {
+func Record(draw func()) []DrawCall { return glyphs(RecordStream(draw)) }
+
+// RecordStream is Record with the covers among the glyphs.
+func RecordStream(draw func()) []DrawCall {
 	wasCapturing, wasSkip, outer := capturing, skipRaster, captured
 	captured = nil
 	capturing, skipRaster = true, false

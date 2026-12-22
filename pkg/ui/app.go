@@ -4265,7 +4265,7 @@ func (a *App) composeMenuCanvas(c menuCompose) []text.DrawCall {
 	var captured []text.DrawCall
 	if captureAt >= 0 {
 		text.StopCapture()
-		captured = append(captured, text.Captured()[captureAt:]...)
+		captured = append(captured, text.Stream()[captureAt:]...)
 	}
 	return captured
 }
@@ -4393,7 +4393,7 @@ func (a *App) drawMenuLayerOverMap(screen *ebiten.Image, p gameMenuPlan) {
 	a.textLayers = append(a.textLayers, textLayer{calls: captured, bounds: a.menuCanvas.Bounds(), log: &a.menuLog})
 	menuCanvas, kept := settleText(a.menuCanvas, &a.menuLog, captured, &a.menuEraser,
 		&a.menuBuf, &a.menuTex, &a.textSettleFallbacks)
-	a.menuCaptured, a.menuKept = len(captured), len(kept)
+	a.menuCaptured, a.menuKept = text.Glyphs(captured), len(kept)
 	var op ebiten.DrawImageOptions
 	op.GeoM.Scale(p.scale, p.scale)
 	op.GeoM.Translate(p.x, p.y)
@@ -4424,7 +4424,7 @@ func (a *App) drawMenu() {
 		// is unreachable here — composeScreen never refuses ScreenMenu — so
 		// it is discarded rather than threaded through Draw's own signature.
 		var pix *image.RGBA
-		a.menuText = text.Record(func() { pix, _ = a.composeScreen() })
+		a.menuText = text.RecordStream(func() { pix, _ = a.composeScreen() })
 		a.writeCanvas(pix)
 		a.composed, a.hasMenu = state, true
 	}
@@ -4782,7 +4782,7 @@ func overlayTownDialogueWithPolicy(pix *image.RGBA, t TownScreen, state *dialogu
 	ox, oy := dialogueOrigin(dialogue)
 	at := image.Pt(ox, oy)
 	placed := detachedDialoguePlan{pic: dialogue, at: at, clip: dialoguePolicyClip(state.policy, pix.Bounds())}
-	planTownDialogueOverlay(t, placed).run(rgbaDialogueTarget{dst: pix, room: text.Captured()[:start]}, state)
+	planTownDialogueOverlay(t, placed).run(rgbaDialogueTarget{dst: pix, room: text.Stream()[:start]}, state)
 	shiftCapture(start, at)
 }
 
