@@ -712,7 +712,7 @@ func TestTavernCandidateDollRoutesOnlyMarkedPixelsToFullItemLines(t *testing.T) 
 		CandidateSlotMask: mask,
 		CandidateSlotInfo: [12][]string{2: {"Steel Helm", "#Armour 4", "#Value 180"}},
 	}
-	at := image.Pt(86, 359) // centred origin plus the corrected +8,+1 offset
+	at := image.Pt(11, 240) // the figure pane's corner (0,238) plus (11,2), TAVERN-065
 	if got, ok := TownCandidateHoverLines(firstTavernPage(v), at.Add(image.Pt(1, 0))); !ok || !reflect.DeepEqual(got, v.CandidateSlotInfo[2]) {
 		t.Fatalf("occupied candidate pixel = %q, %v; want full slot lines", got, ok)
 	}
@@ -741,10 +741,10 @@ func TestTavernCandidateInspectionDrawsStatsDollAndNormalHover(t *testing.T) {
 		CandidateSlotInfo: [12][]string{0: {"Sword", "#Damage 3", "#Value 25"}},
 	}
 	bare := ComposeTownSurface(firstTavernPage(v))
-	if got := bare.RGBAAt(86, 359); got != mark {
-		t.Fatalf("centred composed doll pixel = %#v, want %#v", got, mark)
+	if got := bare.RGBAAt(11, 240); got != mark {
+		t.Fatalf("composed doll pixel = %#v, want %#v", got, mark)
 	}
-	v.HasHover, v.Hover = true, image.Pt(86, 359)
+	v.HasHover, v.Hover = true, image.Pt(11, 240)
 	hover := ComposeTownSurface(firstTavernPage(v))
 	if imagesEqual(bare, hover) {
 		t.Fatal("occupied candidate hover drew no normal item popup")

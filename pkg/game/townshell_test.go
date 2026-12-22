@@ -378,7 +378,7 @@ func TestSelectedTalkOnlyCandidateShowsTheResolvedRealFigure(t *testing.T) {
 	if v.Candidate.Figure != want || v.CandidatePixels == nil {
 		t.Fatalf("talk-only candidate figure/cache = %p/%p, want %p/non-nil", v.Candidate.Figure, v.CandidatePixels, want)
 	}
-	if got := v.CandidatePixels.RGBAAt(8, 240); got != want.RGBAAt(0, 0) {
+	if got := v.CandidatePixels.RGBAAt(11, 240); got != want.RGBAAt(0, 0) {
 		t.Fatalf("talk-only rendered doll origin = %#v, want %#v", got, want.RGBAAt(0, 0))
 	}
 }

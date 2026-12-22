@@ -127,12 +127,11 @@ func TestWithdrawalCorneredAtThePlayableEdgeTakesNoPickForTheCentredShortcut(t *
 	}
 }
 
-// TestFleeRequestForTheOwnCellIsRefusedOnlyBetweenCells separates the two
-// seed requests: a centred mover's request returns before search and is not
-// refused (MOVE-083); the same request from a mover between cells is searched
-// with the seed as goal, ends with no node and is refused (MOVE-080,
-// MOVE-082). A request to a different open cell is served. DIV-1639.
-func TestFleeRequestForTheOwnCellIsRefusedOnlyBetweenCells(t *testing.T) {
+// TestFleeRequestForTheOwnCellStartsNoSearch: in the first game a request for
+// the own cell is not refused, whether the mover is centred or between cells
+// (AI-1510, MOVE-424); the second game refuses it between cells. A request to
+// a different open cell is served.
+func TestFleeRequestForTheOwnCellStartsNoSearch(t *testing.T) {
 	archer := withdrawalArcher(1, 2, 20, 20)
 	w := engWorld(t, engRel(t, [3]uint32{2, SelfSlot, 1}, [3]uint32{SelfSlot, 2, 2}), archer,
 		withdrawalFighter(2, SelfSlot, 30, 30, 100))
@@ -143,7 +142,11 @@ func TestFleeRequestForTheOwnCellIsRefusedOnlyBetweenCells(t *testing.T) {
 		t.Error("a request for an open cell was refused")
 	}
 	w.entities[0].Transit, w.entities[0].TransitTotal = 2, 4
+	if w.fleeRefusedAt(0, 20, 20) {
+		t.Error("a first-game mover between cells was refused for its own cell")
+	}
+	asSecondGame(t, w)
 	if !w.fleeRefusedAt(0, 20, 20) {
-		t.Error("a mover between cells was not refused for its own cell")
+		t.Error("a second-game mover between cells was not refused for its own cell")
 	}
 }

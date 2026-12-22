@@ -357,8 +357,10 @@ type ActorSpec struct {
 	Column    string        `json:"column"`
 	Value     string        `json:"value"`
 
-	// priority: the state an elapsed wait raises
-	IdlePick *PickSpec `json:"idle-pick"`
+	// priority: the state an elapsed wait raises, and the sound it repeats
+	// while no state runs
+	IdlePick  *PickSpec      `json:"idle-pick"`
+	IdleSound *IdleSoundSpec `json:"idle-sound"`
 
 	// transit: the cells, the cells shown while Toward is chosen, and the
 	// two loops the cursor rests in
@@ -368,6 +370,15 @@ type ActorSpec struct {
 	Toward           *int     `json:"toward"`
 
 	Cite []string `json:"cite"`
+}
+
+// IdleSoundSpec is a slot a priority actor's cue requests while no state runs
+// once Clock is older than a wait drawn at every cue; the request restamps it.
+type IdleSoundSpec struct {
+	Slot  string    `json:"slot"`
+	Clock string    `json:"clock"`
+	Delay *PickSpec `json:"delay"`
+	Cite  []string  `json:"cite"`
 }
 
 // CountCue is the sound a flock requests when it starts with Count members;

@@ -382,13 +382,11 @@ func TestReleaseAreaLayerCostRecomputesOnTheCrossingTick(t *testing.T) {
 	t.Fatalf("none of %d layered-cell candidates has a baseline byte whose quarter changes the transit", len(triples))
 }
 
-// The area-effect tick runs after every actor tick. A cast whose cloud lands
-// on a tick is laid after that tick's movers: the first mover leaves the cell
-// on the landing tick and reads no layer, so the second mover's read after the
-// next tick is the first read of the layer and gets the baseline. With the
-// cloud already standing the same two movers give the second one the quarter
-// byte.
-func TestReleaseAreaLayerLandsAfterTheActorsOfItsTick(t *testing.T) {
+// The area pass runs before the actors (MOVE-426). A cast whose cloud lands on
+// a tick is laid before that tick's movers: the first mover leaves the cell on
+// the landing tick and takes the first read of the layer, so the second mover
+// gets the quarter byte, as with the cloud already standing.
+func TestReleaseAreaLayerLandsBeforeTheActorsOfItsTick(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	r := openAreaCostRig(t)
 	scratch := r.world(t, [2]int{}, [2]int{}, nil)
@@ -417,10 +415,10 @@ func TestReleaseAreaLayerLandsAfterTheActorsOfItsTick(t *testing.T) {
 			sim.Step(w, cmds)
 		}
 		sim.Step(w, nil)
-		if second := areaCostSecondRead(t, w, a); second != plain2 {
-			t.Errorf("cloud landing on tick %d over %v: the second mover's transit is %d, want the baseline's %d", land, a, second, plain2)
+		if second := areaCostSecondRead(t, w, a); second != want2 {
+			t.Errorf("cloud landing on tick %d over %v: the second mover's transit is %d, want the quarter byte's %d", land, a, second, want2)
 		}
-		// Loss control: the cloud standing before the first mover leaves.
+		// The cloud standing before the first mover leaves.
 		standing := r.world(t, a, b, nil)
 		r.cast(t, standing)
 		sim.Step(standing, []sim.Command{sim.MoveTo(areaCostFirst, sim.CellPoint{X: int32(c[0]), Y: int32(c[1])})})

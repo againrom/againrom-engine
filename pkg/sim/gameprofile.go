@@ -283,8 +283,7 @@ type gameProfile struct {
 	// a current book cast too.
 	residueOverBookCasts bool
 	// savesMissionFog: a SAVE writes the current mission's fog residue.
-	savesMissionFog      bool
-	skipsUnheldSelection bool
+	savesMissionFog bool
 	// noCompanionObjective: a current-SAV LOAD restores no mission companion
 	// objective into the script; the first game restores its VIP check.
 	noCompanionObjective    bool
@@ -302,6 +301,9 @@ type gameProfile struct {
 	// cellMoveStand: the order reset a cell move applies at the new cell;
 	// zero leaves the unit's order (MOVE-129, AI-535).
 	cellMoveStand scriptedOrderReset
+	// seatEdge: the party is seated at least this many cells inside the map
+	// (MISSION-172); 0 sets no edge.
+	seatEdge int32
 	// cellMoveSkipsOrigin: a cell move whose target is (0,0) queues nothing
 	// (DIV-5176).
 	cellMoveSkipsOrigin bool
@@ -525,7 +527,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
 				savesMissionFog:            false,
-				skipsUnheldSelection:       false,
 				noCompanionObjective:       false,
 				keepsHealthAboveMaximum:    false,
 				cellTail:                   cellTailLegacy,
@@ -533,6 +534,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEntryStopsAtHeld:       false,
 				cellMoveAir:                false,
 				cellMoveStand:              scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
+				seatEdge:                   8,
 				cellMoveSkipsOrigin:        true,
 				bookListsScrolls:           false,
 				scoreEffectSpell:           20,
@@ -651,7 +653,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            true,
 				residueOverBookCasts:       true,
 				savesMissionFog:            true,
-				skipsUnheldSelection:       true,
 				noCompanionObjective:       true,
 				keepsHealthAboveMaximum:    true,
 				cellTail:                   cellTailTargeted,
@@ -659,6 +660,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEntryStopsAtHeld:       true,
 				cellMoveAir:                true,
 				cellMoveStand:              scriptedOrderReset{},
+				seatEdge:                   0,
 				cellMoveSkipsOrigin:        false,
 				bookListsScrolls:           true,
 				scoreEffectSpell:           18,
@@ -731,8 +733,6 @@ func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts
 // SavesMissionFog reports whether a SAVE writes the current mission's fog
 // residue.
 func (w *World) SavesMissionFog() bool { return w.game.savesMissionFog }
-
-func (w *World) SkipsUnheldSelection() bool { return w.game.skipsUnheldSelection }
 
 // ShowMapFullCard reports whether the show-map cheat draws every card at the
 // full level.

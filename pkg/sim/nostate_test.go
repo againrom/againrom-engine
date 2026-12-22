@@ -181,7 +181,6 @@ var nstPinned = []struct {
 		{"startingHero", "sim.StartingHero"},
 		{"areaCosts", "[]sim.areaCostEntry"},
 		{"areaCostLive", "bool"},
-		{"costWindow", "*sim.savedCostWindow"},
 		// 1033 B3: one Structure per placed type-4 record, carried by the
 		// byte form and hashed.
 		{"structures", "[]sim.Structure"},

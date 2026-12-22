@@ -32,21 +32,12 @@ func TestReleaseSchoolYardSounds(t *testing.T) {
 			*tr.now = start.Add(time.Duration(ms) * time.Millisecond)
 			s.AdvanceTownSurfaceAnimation()
 		}
-		paint(1500)
-		if len(yardSelectors(rec)) != 0 {
-			t.Fatal("early command")
-		}
-		paint(1501)
-		paint(4499)
-		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0]}) {
-			t.Fatal(got)
-		}
-		paint(4500)
 		fight := yardKeys[2]
 		if mage {
 			fight = yardKeys[3]
 		}
-		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0], yardKeys[1], fight}) {
+		paint(1)
+		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[1], fight}) {
 			t.Fatal(got)
 		}
 		var v *exteriorVoice
@@ -58,18 +49,23 @@ func TestReleaseSchoolYardSounds(t *testing.T) {
 				v = rec.voices[i]
 			}
 		}
-		paint(84499)
+		paint(80000)
 		if v == nil || !v.Playing() {
 			t.Fatal("fight ended at equality")
 		}
-		paint(84500)
+		paint(80001)
 		if v.Playing() || v.stops != 1 {
 			t.Fatal("fight did not stop")
 		}
-		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0], yardKeys[1], fight, yardKeys[4]}) {
+		paint(81501)
+		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[1], fight, yardKeys[4]}) {
 			t.Fatal(got)
 		}
-		t.Logf("mage=%t: Command1 1501ms; Command2 + %s loop 4500ms; stop + Command3 84500ms", mage, fight)
+		paint(81502)
+		if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[1], fight, yardKeys[4], yardKeys[0]}) {
+			t.Fatal(got)
+		}
+		t.Logf("mage=%t: Command2 + %s loop on entry; stop + Command3 80001ms; Command1 81502ms", mage, fight)
 	}
 }
 

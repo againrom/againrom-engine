@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -423,5 +424,47 @@ func TestShopRoomRequestsInShopAgainAfterEachPause(t *testing.T) {
 	step(50)
 	if n, _ := inshop(); n != 3 {
 		t.Fatalf("steady play made %d InShop requests, want 3", n)
+	}
+}
+
+// The merchant's idle turn requests Povorot1 at frame 1, step1 at 10, 14, 18
+// and 22 and Povorot2 at 24 (SHOP-201). While he stands, start.wav repeats
+// once 30 to 60 s have passed since its last request (TOWN-670).
+func TestShopMerchantRequestsHisFrameAndIdleSounds(t *testing.T) {
+	f, _, s, rec := shopSoundFixture(t)
+	own := []string{"town/shop/povorot1.wav", "town/shop/step1.wav", "town/shop/povorot2.wav", "town/shop/start.wav"}
+	for _, key := range own {
+		f.SoundBank.named[key] = soundCacheEntry{sample: audio.Sample{Rate: audio.DeviceRate, PCM: []int16{1}}, ok: true}
+	}
+	start := f.TownAnimationNow()
+	now := start
+	f.TownAnimationNow = func() time.Time { return now }
+	f.ShopRandom = func(int) int { return 0 }
+	f.TownAmbientRandom = func(int) int { return 0 }
+	rec.endAll()
+	rec.requests, rec.voices = nil, nil
+	frames, patter := map[string][]int{}, []time.Duration{}
+	for turn := false; now.Sub(start) < 40*time.Second; now = now.Add(100 * time.Millisecond) {
+		index, seen := shopMerchant(s).Index, len(rec.requests)
+		s.shopPage().Advance()
+		for _, r := range rec.requests[seen:] {
+			switch {
+			case r.Selector == own[3]:
+				if index != 0 {
+					t.Fatalf("start.wav at merchant frame %d", index)
+				}
+				patter = append(patter, now.Sub(start))
+			case slices.Contains(own, r.Selector) && !turn:
+				frames[r.Selector] = append(frames[r.Selector], index)
+			}
+		}
+		turn = turn || index == 27
+		rec.endAll()
+	}
+	if want := map[string][]int{own[0]: {1}, own[1]: {10, 14, 18, 22}, own[2]: {24}}; !reflect.DeepEqual(frames, want) {
+		t.Errorf("one idle turn requests %v, want %v", frames, want)
+	}
+	if len(patter) != 1 || patter[0] <= 30*time.Second || patter[0] > 33*time.Second {
+		t.Errorf("start.wav repeats at %v, want once just after 30 s", patter)
 	}
 }

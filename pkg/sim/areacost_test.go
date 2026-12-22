@@ -123,8 +123,8 @@ func TestAreaCostUnchangedLayersKeepTheirDecayAtTheAreaPass(t *testing.T) {
 	}
 }
 
-// Actor updates run before the area pass: a layer first present during a tick
-// is read as no layer by every actor of that tick.
+// A World without cell planes recomputes after the actors: a layer first
+// present during a tick is read as no layer by every actor of that tick.
 func TestAreaLayerIsAppliedAfterTheActorsOfItsTick(t *testing.T) {
 	t.Parallel()
 	ents := []Entity{{ID: 1, X: 1, Y: 1, Speed: 16}}

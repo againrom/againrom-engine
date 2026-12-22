@@ -367,7 +367,7 @@ func (sel *Selector) draw(s *Scene, dst *image.RGBA, layer LayerSpec) {
 // restamping the actor's clock; End "all" then lowers every raised state.
 // Index i above zero shows frame i-1 of a complete state; otherwise the
 // actor shows its base art. A "cue" step requests the running state's frame
-// sound for the current index. With Keep the index outlives every
+// sound for the current index, or the idle sound. With Keep the index outlives every
 // entry and an ending entry: a state raised later starts from it.
 type Priority struct {
 	still
@@ -437,6 +437,11 @@ func (q *Priority) phase(s *Scene, phase, name string, now time.Time) {
 					s.sound(c.Slot, c.Key)
 					break
 				}
+			}
+		} else if p := q.spec.IdleSound; p != nil {
+			if elapsed(now.Sub(s.Clock(p.Clock)), s.pickWait(*p.Delay), s.compare(p.Clock)) {
+				s.sound(p.Slot, "")
+				s.SetClock(p.Clock, now)
 			}
 		}
 	case "advance":

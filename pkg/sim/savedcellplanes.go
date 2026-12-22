@@ -392,7 +392,7 @@ func (w *World) recomputeSavedCell(key uint16) string {
 	}
 	layer, arm := areaBlockingLayer()
 	parts.area = binary.LittleEndian.Uint32(c.Payload[20+4*layer:]) != 0 || w.nativeAreaLayerPresent(key, arm)
-	w.writeSavedCost(key, cost)
+	p.Cost[key] = cost
 	p.Static[key], p.Dynamic[key] = parts.static(terrain), parts.dynamic(terrain)
 	w.syncSavedStructureCell(*c)
 	w.syncNativeSavedPlaneCell(key)
@@ -458,7 +458,7 @@ type savedCellDrop struct {
 func restoreCellPlanes(w *World, c *SavedActorCell, key uint16) {
 	p := w.savedCellPlanes
 	parts := cellPlaneParts{keep: p.Static[key] & 0x10}
-	w.writeSavedCost(key, c.Payload[0])
+	w.savedCellPlanes.Cost[key] = c.Payload[0]
 	dynamic := parts.dynamic(c.Payload[1])
 	if w.game.cellEntries {
 		// Plane two keeps the last refresh (R2-ENGINE-1214).

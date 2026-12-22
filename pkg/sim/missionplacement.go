@@ -1,15 +1,15 @@
 package sim
 
 // PlaceMissionParty seats newly constructed party actors in list order. The
-// caller owns entities and supplies the same terrain used to construct World.
+// caller owns entities and supplies the terrain base was built from.
 // Entries marked preserved retain their saved positions. Refused actors remain
 // in the list with OffMap set; they do not occupy the drop cell.
 //
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
-// Admission uses our existing full-footprint rules. Draws retains the engine's
-// deterministic seed; the original RNG lifecycle is not reconstructed here.
-func PlaceMissionParty(b Bounds, grid []byte, entities []Entity, first int, preserved []bool, x, y int32, draws *Draws) int {
-	view := World{bounds: b, grid: grid, entities: entities}
+// Admission uses our existing full-footprint rules.
+func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, preserved []bool, x, y int32, draws *Draws) int {
+	view := World{bounds: base.bounds, grid: grid, entities: entities}
+	keep := base.seatClamp(x, y)
 	population := 0
 	for i := range entities {
 		if view.HumanOwner(entities[i].Owner) {
@@ -28,10 +28,10 @@ func PlaceMissionParty(b Bounds, grid []byte, entities []Entity, first int, pres
 		admit := func(cx, cy int32) bool { return view.placementOpen(i, cx, cy) }
 		cx, cy, ok := x, y, false
 		if i == first {
-			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, admit)
+			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, keep, admit)
 		}
 		if !ok {
-			cx, cy, ok = missionPlacementCell(x, y, radius, draws.Upto, admit)
+			cx, cy, ok = missionPlacementCell(x, y, radius, draws.Upto, keep, admit)
 		}
 		entities[i].X, entities[i].Y, entities[i].OffMap = cx, cy, !ok
 		if !ok {
@@ -39,6 +39,31 @@ func PlaceMissionParty(b Bounds, grid []byte, entities []Entity, first int, pres
 		}
 	}
 	return refused
+}
+
+// seatClamp brings a candidate cell inside the profile's seating edge, the
+// first game's 8..size-9; a coordinate below 0 goes to the far edge
+// (MISSION-172). A drop off the map seats nobody (DIV-1295).
+func (w *World) seatClamp(dropX, dropY int32) func(x, y int32) (int32, int32) {
+	edge := w.game.seatEdge
+	if dropX < 0 || dropY < 0 || dropX >= int32(w.bounds.Width) || dropY >= int32(w.bounds.Height) {
+		edge = 0
+	}
+	clamp := func(v, size int32) int32 {
+		if edge == 0 {
+			return v
+		}
+		if v >= 0 && v < edge {
+			return edge
+		}
+		if v < 0 || v > size-edge-1 {
+			return size - edge - 1
+		}
+		return v
+	}
+	return func(x, y int32) (int32, int32) {
+		return clamp(x, int32(w.bounds.Width)), clamp(y, int32(w.bounds.Height))
+	}
 }
 
 func missionPlacementRadius(population int) int32 {
@@ -54,7 +79,7 @@ func missionPlacementRadius(population int) int32 {
 	return int32(uint8(max(5, root+4)))
 }
 
-func missionPlacementCell(x, y, radius int32, draw func(int32) int32, admit func(int32, int32) bool) (int32, int32, bool) {
+func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), admit func(int32, int32) bool) (int32, int32, bool) {
 	half := radius / 2
 	axis := func() int32 {
 		if radius == 0 {
@@ -64,8 +89,8 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, admit func
 		return (draw(32767)*(radius+1))>>15 - half
 	}
 	for attempt := int32(0); attempt < radius*radius/2+2; attempt++ {
-		cy := y + axis()
-		cx := x + axis()
+		dy := axis()
+		cx, cy := keep(x+axis(), y+dy)
 		if admit(cx, cy) {
 			return cx, cy, true
 		}
@@ -73,8 +98,8 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, admit func
 	if radius != 0 {
 		for cx := x - half; cx <= x+half; cx++ {
 			for cy := y - half; cy <= y+half; cy++ {
-				if admit(cx, cy) {
-					return cx, cy, true
+				if kx, ky := keep(cx, cy); admit(kx, ky) {
+					return kx, ky, true
 				}
 			}
 		}

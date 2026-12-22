@@ -171,7 +171,6 @@ func (w *World) retireSavedSpellNode(id uint32) {
 }
 
 func (w *World) paintSavedArea(i int) {
-	defer w.holdLayerCosts()()
 	d := &w.savedWorldEffects.Areas[i]
 	v, bound := w.savedAreaValue(*d)
 	if !bound || d.Mode != AreaModeCloud || v.AE48[0] != 0 {

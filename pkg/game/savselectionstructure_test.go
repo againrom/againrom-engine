@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -109,11 +108,10 @@ func TestSAVSelectionOfAStructureLoadsAndSaves(t *testing.T) {
 	}
 }
 
-// A selection id that neither an actor nor a structure carries stays a refused
-// LOAD that names the id.
-func TestSAVSelectionOfAnUnboundIDIsRefused(t *testing.T) {
-	_, _, err := openStructureSelection(t, structureSelectionSave(t, 4242))
-	if err == nil || !strings.Contains(err.Error(), "runtime ID 4242") {
+// A selection id that neither an actor nor a structure carries is skipped and
+// the file loads (MISSION-169).
+func TestSAVSelectionOfAnUnboundIDIsSkipped(t *testing.T) {
+	if _, _, err := openStructureSelection(t, structureSelectionSave(t, 4242)); err != nil {
 		t.Fatalf("an unbound selection id: %v", err)
 	}
 }

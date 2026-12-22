@@ -2143,9 +2143,6 @@ type World struct {
 	// false until the first area-effect pass after construction or load.
 	areaCosts    []areaCostEntry
 	areaCostLive bool
-	// costWindow holds a step's layer cost writes on a saved cell plane
-	// (layercostwindow.go). It exists only inside one step.
-	costWindow *savedCostWindow
 
 	structures []Structure
 	// Derived immutable cell aliases; HP changes do not detach a ruin.

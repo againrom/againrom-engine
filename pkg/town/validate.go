@@ -896,6 +896,17 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 				return fail("idle pick from %d to %d is outside its %d states", lo, hi, len(a.States))
 			}
 		}
+		if p := a.IdleSound; p != nil {
+			if n.clocks[p.Clock] == nil {
+				return fail("idle sound names no clock %q", p.Clock)
+			}
+			if err := n.needPick(where, p.Delay); err != nil {
+				return err
+			}
+			if err := n.needKeyedSlot(where, p.Slot); err != nil {
+				return err
+			}
+		}
 		for _, s := range a.States {
 			if s.Steps <= 0 {
 				return fail("state %q has no steps", s.Name)
@@ -1168,6 +1179,9 @@ func (n *sceneNames) checkDraws(a ActorSpec, fail func(string, ...any) error) er
 	var picks []*PickSpec
 	waits = append(waits, a.Wait, a.First)
 	picks = append(picks, a.Delay, a.Choice, a.HoldPick, a.Group, a.Count, a.Route, a.IdlePick)
+	if a.IdleSound != nil {
+		picks = append(picks, a.IdleSound.Delay)
+	}
 	for _, m := range a.Members {
 		waits = append(waits, m.Later)
 		picks = append(picks, m.SheetPick)

@@ -59,85 +59,65 @@ func TestSchoolYardSoundIntervalsOrderAndStop(t *testing.T) {
 						t.Fatalf("at %v: got %v want %v", now.Sub(start), got, want)
 					}
 				}
-				paint(1500)
-				check()
-				paint(1501)
-				want = append(want, yardKeys[0])
-				check()
 				delay, duration := 3500, 40000
 				if high {
 					delay, duration = 4499, 79999
 				}
-				paint(delay)
-				check()
-				paint(delay + 1)
 				fight := yardKeys[2]
 				if mage {
 					fight = yardKeys[3]
 				}
-				want = append(want, yardKeys[1], fight)
-				check()
-				var voice *exteriorVoice
-				for i, r := range rec.requests {
-					if r.Selector == fight {
-						if !r.Repeat || r.Priority != 128 || r.Group != audio.EffectsChannel {
-							t.Fatalf("fight request %+v", r)
+				// Entry starts Command2 and a fight on its first paint; Command1
+				// sounds 1.5 s after each close.
+				closed := 0
+				for round := 0; round < 2; round++ {
+					opens := 1
+					if round > 0 {
+						paint(closed + 1500)
+						check()
+						paint(closed + 1501)
+						want = append(want, yardKeys[0])
+						check()
+						paint(closed + delay)
+						check()
+						opens = closed + delay + 1
+					}
+					paint(opens)
+					want = append(want, yardKeys[1], fight)
+					check()
+					var voice, command *exteriorVoice
+					for i, r := range rec.requests {
+						switch r.Selector {
+						case fight:
+							if !r.Repeat || r.Priority != 128 || r.Group != audio.EffectsChannel {
+								t.Fatalf("fight request %+v", r)
+							}
+							voice = rec.voices[i]
+						case yardKeys[1]:
+							command = rec.voices[i]
 						}
-						voice = rec.voices[i]
 					}
-				}
-				if voice == nil || !voice.Playing() {
-					t.Fatal("no playing fight")
-				}
-				paint(delay + 1 + duration)
-				check()
-				if !voice.Playing() {
-					t.Fatal("fight stopped at equality")
-				}
-				paint(delay + 2 + duration)
-				want = append(want, yardKeys[4])
-				check()
-				for i, r := range rec.requests {
-					if r.Selector == yardKeys[1] && !rec.voices[i].Playing() {
-						t.Fatal("fight end stopped Command2")
+					if voice == nil || !voice.Playing() {
+						t.Fatal("no playing fight")
 					}
+					paint(opens + duration)
+					check()
+					if !voice.Playing() {
+						t.Fatal("fight stopped at equality")
+					}
+					closed = opens + duration + 1
+					paint(closed)
+					want = append(want, yardKeys[4])
+					check()
+					if voice.Playing() || voice.stops != 1 || !command.Playing() {
+						t.Fatalf("fight end: fight %+v, Command2 %+v", voice, command)
+					}
+					rec.endAll()
 				}
-				if voice.Playing() || voice.stops != 1 {
-					t.Fatalf("fight stop/reset: %+v", voice)
-				}
-				rec.endAll()
-				paint(delay + 2 + duration + 1500)
-				check()
-				paint(delay + 2 + duration + 1501)
-				check()
-				closed := delay + 2 + duration
-				paint(closed + delay)
-				check()
-				paint(closed + delay + 1)
-				want = append(want, yardKeys[1], fight)
-				check()
-				voice = rec.voices[len(rec.voices)-1]
-				paint(closed + delay + 1 + duration)
-				check()
-				if !voice.Playing() {
-					t.Fatal("second fight stopped at equality")
-				}
-				paint(closed + delay + 2 + duration)
-				want = append(want, yardKeys[4])
-				check()
-				if voice.Playing() || voice.stops != 1 {
-					t.Fatalf("second fight stop/reset: %+v", voice)
-				}
-				rec.endAll()
-				paint(closed + delay + 2 + duration + 1501)
-				check()
 				s.enterSchoolPage()
 				rec.requests, rec.voices = nil, nil
-				start, want = *now, []string{}
-				paint(1500)
-				check()
-				paint(1501)
-				want = append(want, yardKeys[0])
+				start, want = *now, []string{yardKeys[1], fight}
+				paint(1)
 				check()
 			})
 		}
@@ -158,14 +138,20 @@ func TestSchoolYardSoundPaintColumnAndLifecycle(t *testing.T) {
 	}
 	s.schoolColumn().Rest(0)
 	s.AdvanceTownSurfaceAnimation()
-	if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0]}) {
+	if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[1], yardKeys[2]}) {
 		t.Fatal(got)
 	}
-	*now = now.Add(2 * time.Second)
+	// A turning column stops the fight; its rest starts another at once.
+	s.schoolColumn().Frame = 7
+	s.AdvanceTownSurfaceAnimation()
+	if rec.voices[len(rec.voices)-1].Playing() {
+		t.Fatal("a turning column kept the fight")
+	}
+	s.schoolColumn().Rest(0)
 	s.AdvanceTownSurfaceAnimation()
 	fight := rec.voices[len(rec.voices)-1]
-	if !fight.Playing() {
-		t.Fatal("fight did not start")
+	if !fight.Playing() || len(yardSelectors(rec)) != 4 {
+		t.Fatal("fight did not start again")
 	}
 	s.SchoolTrainingActive(false)
 	if fight.Playing() {
@@ -184,13 +170,13 @@ func TestSchoolYardSoundPaintColumnAndLifecycle(t *testing.T) {
 	}
 	*now = now.Add(1501 * time.Millisecond)
 	s.AdvanceTownSurfaceAnimation()
-	if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0], yardKeys[1], yardKeys[2]}) {
+	if got := yardSelectors(rec)[4:]; !reflect.DeepEqual(got, []string{yardKeys[0]}) {
 		t.Fatal(got)
 	}
 	rec.endAll()
 	*now = now.Add(2 * time.Second)
 	s.AdvanceTownSurfaceAnimation()
-	if got := yardSelectors(rec); !reflect.DeepEqual(got, []string{yardKeys[0], yardKeys[1], yardKeys[2], yardKeys[1], yardKeys[2]}) {
+	if got := yardSelectors(rec)[5:]; !reflect.DeepEqual(got, []string{yardKeys[1], yardKeys[2]}) {
 		t.Fatal(got)
 	}
 	s.leaveSchoolTraining()
@@ -200,10 +186,9 @@ func TestSchoolYardSoundPaintColumnAndLifecycle(t *testing.T) {
 		}
 	}
 	s.enterSchoolPage()
-	base := len(rec.requests)
-	*now = now.Add(1500 * time.Millisecond)
+	base := len(yardSelectors(rec))
 	s.AdvanceTownSurfaceAnimation()
-	if len(rec.requests) != base {
+	if len(yardSelectors(rec)) != base+2 {
 		t.Fatal("re-entry retained old timers")
 	}
 }
@@ -263,22 +248,16 @@ func TestSchoolYardSoundLossControls(t *testing.T) {
 			check := func(want ...string) {
 				accepted = accepted && reflect.DeepEqual(yardSelectors(rec), append([]string{}, want...))
 			}
-			paint(1500)
-			check()
-			paint(1501)
-			check(yardKeys[0])
 			delay, hold := 3500, 40000
 			if tc.high {
 				delay, hold = 4499, 79999
 			}
-			paint(delay)
-			check(yardKeys[0])
-			paint(delay + 1)
 			fight := yardKeys[2]
 			if tc.mage {
 				fight = yardKeys[3]
 			}
-			check(yardKeys[0], yardKeys[1], fight)
+			paint(1)
+			check(yardKeys[1], fight)
 			var voice *exteriorVoice
 			for i, r := range rec.requests {
 				if r.Selector == fight {
@@ -287,12 +266,22 @@ func TestSchoolYardSoundLossControls(t *testing.T) {
 				}
 			}
 			accepted = accepted && voice != nil
-			paint(delay + 1 + hold)
-			check(yardKeys[0], yardKeys[1], fight)
+			paint(1 + hold)
+			check(yardKeys[1], fight)
 			accepted = accepted && voice != nil && voice.Playing()
-			paint(delay + 2 + hold)
-			check(yardKeys[0], yardKeys[1], fight, yardKeys[4])
+			closed := 2 + hold
+			paint(closed)
+			check(yardKeys[1], fight, yardKeys[4])
 			accepted = accepted && voice != nil && !voice.Playing()
+			rec.endAll()
+			paint(closed + 1500)
+			check(yardKeys[1], fight, yardKeys[4])
+			paint(closed + 1501)
+			check(yardKeys[1], fight, yardKeys[4], yardKeys[0])
+			paint(closed + delay)
+			check(yardKeys[1], fight, yardKeys[4], yardKeys[0])
+			paint(closed + delay + 1)
+			check(yardKeys[1], fight, yardKeys[4], yardKeys[0], yardKeys[1], fight)
 			if accepted {
 				t.Fatal("the interval, order and loop oracle accepted the lost behaviour")
 			}

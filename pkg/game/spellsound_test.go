@@ -130,10 +130,10 @@ func TestOneFireBallCommandProducesOneSoundLifecycle(t *testing.T) {
 	}
 }
 
-// TestTeleportAnimationSoundReadsTheLiveCaster: the cast message is sent at
-// admission and the AttackDelay hook is called AttackDelay ticks later at the
+// TestTeleportAnimationSoundReadsTheLiveCaster: the cast message
+// sounds nothing (ANIM-314) and the AttackDelay hook is called AttackDelay ticks later at the
 // caster's live point (MAGIC-TELEPORT-371). Here AttackDelay 2 falls before
-// the charge-12 relocation, so both sound at the start cell; with AttackDelay
+// the charge-12 relocation, so it sounds at the start cell; with AttackDelay
 // equal to the charge the hook reads the destination
 // (TestTeleportIsPresentedAtAdmissionAndMovesOnTheCountdown).
 func TestTeleportAnimationSoundReadsTheLiveCaster(t *testing.T) {
@@ -143,7 +143,7 @@ func TestTeleportAnimationSoundReadsTheLiveCaster(t *testing.T) {
 		{Kind: sim.KindCastAt, Entity: 1, X: 12, Y: 9, Spell: 26},
 	}}
 	casts := 0
-	for tick := 0; tick < 96 && len(*plays) < 2; tick++ {
+	for tick := 0; tick < 96 && len(*plays) < 1; tick++ {
 		mw.tickWithCastSink(func(events []sim.CastEvent) { casts += len(events) })
 	}
 	if casts != 1 {
@@ -153,12 +153,10 @@ func TestTeleportAnimationSoundReadsTheLiveCaster(t *testing.T) {
 		t.Fatalf("Teleport caster = %+v, present=%v; want still at (8,8) at AttackDelay", e, ok)
 	}
 	want := []spellSoundPlay{
-		// The direct message at CastEvent.FromX/Y.
-		{slot: 560, owner: 7, cell: image.Pt(8, 8)},
 		// The AttackDelay hook at the caster's live point, before the move.
 		{slot: 560, owner: 7, cell: image.Pt(8, 8)},
 	}
-	if len(*plays) != len(want) || (*plays)[0] != want[0] || (*plays)[1] != want[1] {
+	if len(*plays) != len(want) || (*plays)[0] != want[0] {
 		t.Fatalf("Teleport sound lifecycle = %+v, want %+v", *plays, want)
 	}
 }

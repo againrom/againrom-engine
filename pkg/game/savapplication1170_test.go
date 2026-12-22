@@ -429,7 +429,6 @@ func TestApplication1170OriginalReferenceAndFogRefusalsKeepActiveSession(t *test
 		name, section, key string
 		values             []int32
 	}{
-		{"unbound selection", "Objects", "Selection", []int32{1987654321}},
 		{"repeated selection", "Objects", "Selection", []int32{1234007, 1234007}},
 		{"short Fog", "Fog", "Data", []int32{1599}},
 		{"over-bound Fog", "Fog", "Data", []int32{1 << 30}},

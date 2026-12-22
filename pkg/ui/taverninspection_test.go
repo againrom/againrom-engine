@@ -136,7 +136,7 @@ func TestTalkOnlyTavernCandidateRendersItsFigureWithoutInventedStats(t *testing.
 	if pixels == nil {
 		t.Fatal("talk-only candidate figure produced no inspection pixels")
 	}
-	if got := pixels.RGBAAt(86, 358); got != mark {
+	if got := pixels.RGBAAt(11, 240); got != mark {
 		t.Fatalf("talk-only figure pixel = %#v, want %#v", got, mark)
 	}
 	if got := pixels.RGBAAt(0, 0); got.A != 0 {
@@ -201,7 +201,7 @@ func TestAppCandidateDollHoverClickAndDragAreReadOnly(t *testing.T) {
 	}
 	before := town.view
 	now := time.Unix(1_700_000_000, 0)
-	occupied := image.Pt(87, 359)
+	occupied := image.Pt(12, 241)
 	a.step(appInput{CursorX: occupied.X, CursorY: occupied.Y}, now)
 	hover, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartFrame})
 	if err != nil {

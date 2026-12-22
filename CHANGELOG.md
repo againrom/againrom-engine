@@ -74,6 +74,14 @@ modder or developer can notice gets no entry.
 - [BASE] A mage killed while he reads a Prismatic Spray scroll keeps the scroll in his pack, as in the original. Before, the scroll was lost once its rays had flown.
 - [BASE] A shot at a walking unit is now timed by where the unit really stands between two cells, as in the original, not by its whole cell.
 - [ROM1] Computer mages now heal and strengthen their side at the original's pace, one attempt in every sixteen game ticks. Before, an idle one could try on every tick.
+- [ROM1] The training yard at the school sounds as in the original: the shouts and the fight start as soon as you enter and each time the board has turned, fall silent while it turns, and a command is heard after every fight.
+- [ROM1] The shopkeeper is heard: he turns, steps along the shelves and turns back with their sounds, and speaks up after standing idle for half a minute to a minute.
+- [ROM1] The figure at the left of the tavern stands three pixels further right, where the original draws it.
+- [ROM1] Teleport is heard once per cast, not twice, and a fighter whose magic weapon strikes with its spell no longer sounds like a casting mage.
+- [ROM1] Map scripts that name a hero of the party no longer take a hired mercenary for one of your companions.
+- [ROM1] When a mission starts close to the edge of its map, the party stands no nearer to the edge than in the original.
+- [ROM1] A saved game whose selection names something that is no longer on the map now loads instead of being refused.
+- [BASE] The card of a hero who is not yours no longer shows the weight he carries.
 
 ### For map makers and modders
 

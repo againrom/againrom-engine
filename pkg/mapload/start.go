@@ -911,12 +911,8 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// being the place a fourth state is dropped — see the paragraph above
 	// on the sack list and the containers, which is that lesson told twice.
 	//
-	// THE SPELL TABLE IS READ BACK OFF base TOO, on the relation's own ground
-	// above: base was built through FromALMWith, which already resolved t's
-	// Spells collection once, and reading base.Spells() here rather than
-	// calling spellsFor(t) a second time is what keeps this rebuild from being
-	// a second place that could answer a different table for the same t.
-	st.Crowded = sim.PlaceMissionParty(base.Bounds(), planes.Block, ents, len(ents)-len(party), preserved,
+	// The spell table is read back off base too.
+	st.Crowded = sim.PlaceMissionParty(base, planes.Block, ents, len(ents)-len(party), preserved,
 		st.Drop.X, st.Drop.Y, draws)
 	for i, id := range st.IDs {
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}

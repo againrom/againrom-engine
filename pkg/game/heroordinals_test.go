@@ -72,8 +72,8 @@ func TestHeroOrdinalRefsFollowTheRolePredicateNotTheRosterSlot(t *testing.T) {
 			t.Fatalf("ordinal %d = %d/%v, want %d", ordinal, got, ok, want)
 		}
 	}
-	if got, ok := refs.Roles[10004]; !ok || got != 41 {
-		t.Fatalf("ordinal 3 = %d/%v, want the male fighter", got, ok)
+	if got, ok := refs.Roles[10004]; ok {
+		t.Fatalf("ordinal 3 = %d, want nobody: a hired unit has no name (PARTY-060)", got)
 	}
 	if _, ok := refs.Roles[10006]; ok {
 		t.Fatal("no male mage with face 4 exists, yet ordinal 5 resolved")
@@ -81,11 +81,10 @@ func TestHeroOrdinalRefsFollowTheRolePredicateNotTheRosterSlot(t *testing.T) {
 	if _, ok := refs.Roles[10007]; ok {
 		t.Fatal("an ordinal without a template record resolved")
 	}
-	party[1] = heroMember("hire", true, false, 1, func(p *mapload.PartyMember) { p.MercenaryType = 1; p.PlayerCharacter = false })
-	party[4] = heroMember("other", true, true, 4)
+	party[1] = heroMember("fighter", false, false, 5)
 	refs = campaignScriptPartyRefs(m, table, party, func(i int) sim.EntityID { return ids[i] }, nil)
-	if got, ok := refs.Roles[10005]; !ok || got != 41 {
-		t.Fatal("hired unit was read as a woman", got, ok)
+	if got, ok := refs.Roles[10004]; !ok || got != 41 {
+		t.Fatalf("ordinal 3 = %d/%v, want the named male fighter", got, ok)
 	}
 }
 

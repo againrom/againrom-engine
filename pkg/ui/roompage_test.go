@@ -112,7 +112,7 @@ func firstTavernPage(v TownSurfaceView) (result TownSurfaceView) {
 		c.StatsPane = TownPane{Body: art.LeftStats, Seam: art.LeftStatsSeam}
 		v.Page.Person.Card = &c
 	}
-	v.Page.Person.Figure = RoomFigure{Picture: v.Candidate.Figure, Rect: image.Rect(0, 238, 160, 480), Offset: image.Pt(8, 1), Centre: true}
+	v.Page.Person.Figure = RoomFigure{Picture: v.Candidate.Figure, Rect: image.Rect(0, 238, 160, 480), Offset: image.Pt(11, 2)}
 	v.Page.Person.Picture, v.Page.Person.Text = v.CandidatePixels, v.CandidateText
 	v.Page.Scene = v.Scene
 	for _, layer := range testSurfaceDescription().Rooms[0].Scene.Backdrop {

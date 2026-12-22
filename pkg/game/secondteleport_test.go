@@ -213,12 +213,12 @@ func TestASecondGameTeleportToARefusedCellKeepsManaImagesAndSound(t *testing.T) 
 	checkSecondTeleport(t, secondMageClass, runSecondTeleport(t, mw, 24), false, 97)
 }
 
-// The first game's Teleport keeps its profile: the Attack run and the cast
-// message's sound beside the run's hook (ANIM-TELEPORT-172); its records,
+// The first game's Teleport plays the Attack run and sounds from the run's
+// hook at the live caster (ANIM-TELEPORT-172, ANIM-314); its records,
 // run, sounds and relocation tick are
 // TestTeleportIsPresentedAtAdmissionAndMovesOnTheCountdown's.
 func TestTheTeleportCasterProfilesAreGameData(t *testing.T) {
-	if got, want := firstGameFiles.teleportCast, (teleportCastProfile{run: true, messageSound: true}); got != want {
+	if got, want := firstGameFiles.teleportCast, (teleportCastProfile{run: true}); got != want {
 		t.Errorf("first game's Teleport caster %+v, want %+v", got, want)
 	}
 	if got, want := secondGameFiles.teleportCast, (teleportCastProfile{run: true, soundAtStart: true}); got != want {

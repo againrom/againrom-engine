@@ -82,7 +82,7 @@ func TestHeroBandBindingRecord(t *testing.T) {
 	}
 	unbound := " hero=0/false/row0 npc:22=0/false/row0 fighter=0/false/row0 npc:23=0/false/row0 hire=0/false/row0 merc=0/false/row0" +
 		" sav22/30=0/false sav23/31=0/false sav22/31=0/false sav21/30=0/false sav22/30=0/false sav22/30=0/false"
-	role := " roster=true hero=true/100 companion=true/101 10003=102 10004=104 10005=103 10006=901" + unbound
+	role := " roster=true hero=true/100 companion=true/101 10003=102 10005=103 10006=901" + unbound
 	want := []string{
 		"first:" + role,
 		"none:" + role,

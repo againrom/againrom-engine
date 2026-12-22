@@ -1318,7 +1318,7 @@ func panelText(s PanelSubject, f PanelField) (string, bool) {
 	case PanelFieldMoveSpeed:
 		return fmt.Sprintf("%d", s.Speed), s.Combat.Known && panelDetailAbove(s, 1)
 	case PanelFieldWeight:
-		return panelWeightText(s.Weight), s.WeightKnown && panelPlayerCharacter(s)
+		return panelWeightText(s.Weight), s.WeightKnown && panelPlayerCharacter(s) && panelDetailFull(s)
 	}
 	return "", false
 }

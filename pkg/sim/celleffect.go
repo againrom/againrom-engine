@@ -450,14 +450,12 @@ func (w *World) addAreaEffect(e cellEffect) bool {
 		w.noteEffectAppend(WorldEffectRef{Kind: EffectNativeArea, Index: uint32(len(w.effects) - 1)})
 	}
 	if e.Mode == areaModeCloud {
-		release := w.holdLayerCosts()
 		for _, key := range e.Cells {
 			if w.savedCellPlanes != nil {
 				w.createSavedCell(key)
 				w.recomputeSavedCell(key)
 			}
 		}
-		release()
 		w.refreshSavedPlaneBlocks()
 	}
 	if areaArmBlocks(w.spellArm(e.Spell)) {
@@ -467,7 +465,6 @@ func (w *World) addAreaEffect(e cellEffect) bool {
 }
 
 func (w *World) clearAreaCells(e cellEffect) {
-	defer w.holdLayerCosts()()
 	if e.Mode != areaModeCloud {
 		return
 	}
@@ -912,12 +909,10 @@ func (w *World) settleBlastLayers(e *cellEffect, rule SpellRule) {
 }
 
 func (w *World) recomputeLayerCells(keys []uint16) {
-	release := w.holdLayerCosts()
 	for _, key := range keys {
 		w.recomputeSavedCell(key)
 		w.deleteEmptyAreaCell(key)
 	}
-	release()
 	w.refreshSavedPlaneBlocks()
 }
 

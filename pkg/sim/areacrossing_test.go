@@ -160,49 +160,26 @@ func TestACrossingRecomputesTheWholeFootprint(t *testing.T) {
 	}
 }
 
-// On a world with a saved cell plane a layer event's cost write waits for the
-// end of the tick: the movers read the cell as the last tick left it.
-func TestSavedPlaneLayerCostIsWrittenAfterTheActors(t *testing.T) {
+// On a world with a saved cell plane a layer event writes its cell's cost byte
+// at once, so the movers of the same tick read it (MOVE-426, R2-ENGINE-5136).
+func TestSavedPlaneLayerCostIsWrittenBeforeTheActors(t *testing.T) {
 	t.Parallel()
 	w := acPlaneWorld(t)
 	w.savedCellPlanes.Cost[0x1111] = 8
-	w.openCostWindow()
-	if w.costWindow == nil {
-		t.Fatal("no window on a saved plane world with cell records")
-	}
 	key := uint16(0x1111)
 	w.addAreaEffect(cellEffect{Key: key, Spell: 3, Remaining: 200, Mode: areaModeCloud, Cells: []uint16{key}})
-	if got := w.savedCellPlanes.Cost[key]; got != 8 {
-		t.Errorf("the plane holds %d while the actors move, want the baseline 8", got)
+	if got := w.savedCellPlanes.Cost[key]; got != 32 || !w.layeredPlaneCell(key) {
+		t.Errorf("the new layer's cell holds %d, layered %t, want 32 and layered", got, w.layeredPlaneCell(key))
 	}
-	if w.layeredPlaneCell(key) {
-		t.Error("a cell first layered this tick reads as layered to this tick's movers")
-	}
-	// The cell that loses its layer keeps reading as layered until the end.
 	w.clearSavedAreaLayer(0x1010, 0)
-	if got := w.savedCellPlanes.Cost[0x1010]; got != 32 {
-		t.Errorf("the expiring cell holds %d while the actors move, want 32", got)
-	}
-	if !w.layeredPlaneCell(0x1010) {
-		t.Error("a cell whose layer ends this tick reads as bare to this tick's movers")
-	}
-	w.settleCostWindow()
-	if got := w.savedCellPlanes.Cost[key]; got != 32 {
-		t.Errorf("after the tick the new layer's cell holds %d, want 32", got)
-	}
-	if got := w.savedCellPlanes.Cost[0x1010]; got != 8 {
-		t.Errorf("after the tick the expired cell holds %d, want its baseline 8", got)
-	}
-	if w.costWindow != nil || !w.layeredPlaneCell(key) || w.layeredPlaneCell(0x1010) {
-		t.Error("the window is not closed or the flags did not follow the writes")
+	if got := w.savedCellPlanes.Cost[0x1010]; got != 8 || w.layeredPlaneCell(0x1010) {
+		t.Errorf("the expired cell holds %d, layered %t, want its baseline 8 and bare", got, w.layeredPlaneCell(0x1010))
 	}
 }
 
-// A layer whose effect ends in a tick is still a layer to that tick's movers:
-// the area-effect tick that removes it runs after every actor. The mover's
-// read finds the byte a previous read decayed, so a world that removed the
-// layer first would price the step at the baseline.
-func TestSavedPlaneLayerEndsAfterTheActorsOfItsTick(t *testing.T) {
+// A layer whose effect ends in a tick is gone for that tick's movers: the area
+// pass that removes it runs before the actors (MOVE-426).
+func TestSavedPlaneLayerEndsBeforeTheActorsOfItsTick(t *testing.T) {
 	t.Parallel()
 	const target = uint16(0x1111)
 	build := func(layer bool, remaining uint16) *World {
@@ -230,11 +207,11 @@ func TestSavedPlaneLayerEndsAfterTheActorsOfItsTick(t *testing.T) {
 	}
 	ends, stands, bare := build(true, 0), build(true, 200), build(false, 0)
 	tEnds, tStands, tBare := transit(ends), transit(stands), transit(bare)
-	if tEnds != tStands {
-		t.Errorf("a layer ending this tick gives transit %d, one that stands gives %d", tEnds, tStands)
+	if tEnds != tBare {
+		t.Errorf("a layer ending this tick gives transit %d, bare ground gives %d", tEnds, tBare)
 	}
-	if tEnds == tBare {
-		t.Errorf("transit %d equals bare ground's, so the witness does not see the layer", tEnds)
+	if tStands == tBare {
+		t.Errorf("transit %d equals bare ground's, so the witness does not see a standing layer", tStands)
 	}
 	if got := ends.savedCellPlanes.Cost[target]; got != 8 {
 		t.Errorf("after the tick the expired cell holds %d, want its baseline 8", got)

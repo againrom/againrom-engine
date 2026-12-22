@@ -130,7 +130,6 @@ type fileApplication struct {
 	rows       []uint16
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
-	skipUnheld bool
 }
 
 // applicationStructureIDs is the runtime ID of each structure the World keeps
@@ -150,14 +149,12 @@ func applicationStructureIDs(w *sim.World) map[uint32]uint32 {
 // view is the file's first frame over the viewer's current state: camera,
 // selection, panels, options, the pressed spell and the speed's period.
 func (a *fileApplication) view(view ui.SaveApplicationState) (*SnapshotApplicationState, error) {
-	selection, structures, err := applicationSelection(a.raw.Selection, a.ids, a.structures, a.skipUnheld)
+	selection, structures, err := applicationSelection(a.raw.Selection, a.ids, a.structures)
 	if err != nil {
 		return nil, err
 	}
 	raw := a.raw
-	if a.skipUnheld {
-		raw.Selection = heldSelection(raw.Selection, a.ids, a.structures)
-	}
+	raw.Selection = heldSelection(raw.Selection, a.ids, a.structures)
 	view.Selection, view.Structures = selection, structures
 	view.ViewX, view.ViewY, view.Zoom = float64(raw.ViewX), float64(raw.ViewY), 1
 	view.InventoryOpen, view.SpellBookOpen = raw.InventoryOpen != 0, raw.BookOpen != 0
@@ -244,8 +241,9 @@ func validateOriginalApplicationSource(doc *sav.DocumentData) error {
 // The fallback to the low 16 bits applies only when no actor carries the
 // whole id, and only to as many actors as the selection names. An id no
 // actor carries names the structure whose saved record carries the whole id
-// (SAV-1360, MISSION-065); byStructure maps structure IDs to runtime IDs.
-func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uint32, skipUnheld bool) ([]uint32, []uint32, error) {
+// (SAV-1360, MISSION-065); byStructure maps structure IDs to runtime IDs. An
+// id nothing carries is left out (MISSION-169).
+func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uint32) ([]uint32, []uint32, error) {
 	occurrences := map[uint32]int{}
 	for _, id := range runtime {
 		occurrences[id]++
@@ -280,7 +278,7 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 					held = append(held, structure)
 				}
 			}
-			if skipUnheld && len(held) == 0 {
+			if len(held) == 0 {
 				continue
 			}
 			if len(held) != 1 || n != 1 {
@@ -310,7 +308,7 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 
 // heldSelection is raw with every id no actor or structure carries left out:
 // the original's LOAD keeps only the selection ids its object table finds
-// (R2-ENGINE-3087). It keeps the saved form of the ids that do match.
+// (MISSION-169, R2-ENGINE-3087). It keeps the saved form of the ids that do match.
 func heldSelection(raw []uint32, byEntity, byStructure map[uint32]uint32) []uint32 {
 	out := make([]uint32, 0, len(raw))
 	for _, id := range raw {
@@ -615,10 +613,8 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err != nil {
 			return err
 		}
-		if world.SkipsUnheldSelection() {
-			original.Selection = heldSelection(original.Selection, ids, applicationStructureIDs(world))
-		}
-		selection, structures, err := applicationSelection(original.Selection, ids, applicationStructureIDs(world), world.SkipsUnheldSelection())
+		original.Selection = heldSelection(original.Selection, ids, applicationStructureIDs(world))
+		selection, structures, err := applicationSelection(original.Selection, ids, applicationStructureIDs(world))
 		if err != nil {
 			return err
 		}
@@ -667,7 +663,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		}
 	}
 	if !currentSelection && slices.Equal(app.View.Selection, app.Baseline.Selection) && slices.Equal(app.View.Structures, app.Baseline.Structures) {
-		mapped, structures, err := applicationSelection(raw.Selection, ids, structureIDs, world.SkipsUnheldSelection())
+		mapped, structures, err := applicationSelection(raw.Selection, ids, structureIDs)
 		if err != nil {
 			return err
 		}

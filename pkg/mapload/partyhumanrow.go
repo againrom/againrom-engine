@@ -136,12 +136,18 @@ func (roleBand) bind(t *Table, _ *base.Edition, party []PartyMember, placed []da
 	if t != nil {
 		npc = t.NPC
 	}
-	roster := make([]data.HeroTraits, len(party), len(party)+len(placed))
+	// A hired unit has no name, and the binder passes it by (PARTY-060).
+	var roster []data.HeroTraits
+	var at []int
 	for i, p := range party {
-		roster[i] = heroTraits(p)
+		if !p.Hired() {
+			roster, at = append(roster, heroTraits(p)), append(at, i)
+		}
 	}
-	roster = append(roster, placed...)
-	first, main := 0, roster[primary]
+	for i, h := range placed {
+		roster, at = append(roster, h), append(at, len(party)+i)
+	}
+	first, main := 0, heroTraits(party[primary])
 	if t != nil && t.GuestHero != nil {
 		// The party leaves the main hero out: the roles resolve against the
 		// chosen kind, and the main hero role (ordinal 0) is bound to nobody.
@@ -149,7 +155,7 @@ func (roleBand) bind(t *Table, _ *base.Edition, party []PartyMember, placed []da
 	}
 	for k := first; k <= maxHeroOrdinal; k++ {
 		if i, ok := npc.ResolveHero(k, main, roster); ok {
-			bind(k, i)
+			bind(k, at[i])
 		}
 	}
 }
@@ -157,10 +163,10 @@ func (roleBand) bind(t *Table, _ *base.Edition, party []PartyMember, placed []da
 // maxHeroOrdinal: ordinal k reads section 21+k of a 256-section table (TRIG-HEROFAIL-078).
 const maxHeroOrdinal = 234
 
-// heroTraits is what a hero ordinal reads of a member; a hired unit is never a woman.
+// heroTraits is what a hero ordinal reads of a member.
 func heroTraits(p PartyMember) data.HeroTraits {
 	return data.HeroTraits{
-		Female: !p.Hired() && data.FigureDir(p.FigureDir).Female(),
+		Female: data.FigureDir(p.FigureDir).Female(),
 		Mage:   p.Mage,
 		Face:   uint8(p.FigureFace) & 0x3f,
 	}

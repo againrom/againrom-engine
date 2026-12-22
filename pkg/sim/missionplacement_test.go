@@ -27,14 +27,15 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 		}
 		return 32767
 	}
-	x, y, ok := missionPlacementCell(20, 30, 5, draw, func(x, y int32) bool { return true })
+	free := (&World{}).seatClamp(20, 30)
+	x, y, ok := missionPlacementCell(20, 30, 5, draw, free, func(x, y int32) bool { return true })
 	if !ok || x != 23 || y != 28 || draws != 2 {
 		t.Fatalf("y-first endpoint control: (%d,%d), success %v, draws %d", x, y, ok, draws)
 	}
 
 	draws = 0
 	var attempts [][2]int32
-	_, _, ok = missionPlacementCell(20, 30, 5, draw, func(x, y int32) bool {
+	_, _, ok = missionPlacementCell(20, 30, 5, draw, free, func(x, y int32) bool {
 		attempts = append(attempts, [2]int32{x, y})
 		return false
 	})
@@ -47,12 +48,19 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 	}
 	draws = 0
 	attempts = nil
-	missionPlacementCell(20, 30, 0, draw, func(x, y int32) bool {
+	missionPlacementCell(20, 30, 0, draw, free, func(x, y int32) bool {
 		attempts = append(attempts, [2]int32{x, y})
 		return false
 	})
 	if draws != 0 || !reflect.DeepEqual(attempts, [][2]int32{{20, 30}, {20, 30}}) {
 		t.Fatalf("radius zero consumed randomness or searched: %v / %d draws", attempts, draws)
+	}
+	first := World{bounds: Bounds{Width: 80, Height: 72}}
+	first.game.seatEdge = 8
+	for _, c := range [][4]int32{{7, 30, 8, 30}, {8, 71, 8, 63}, {72, 0, 71, 8}, {-1, 64, 71, 63}} {
+		if x, y := first.seatClamp(10, 10)(c[0], c[1]); x != c[2] || y != c[3] {
+			t.Fatalf("candidate (%d,%d) is seated at (%d,%d), want (%d,%d)", c[0], c[1], x, y, c[2], c[3])
+		}
 	}
 }
 
@@ -67,7 +75,7 @@ func TestMissionPlacementPreservesSavedCellsAndRespectsWholeFootprints(t *testin
 		{ID: 3, Owner: SelfSlot, HP: 100, MaxHP: 100},
 	}
 	original := append([]Entity(nil), ents...)
-	if refused := PlaceMissionParty(b, grid, ents, 1, []bool{false, true, false}, 20, 20, NewDraws(1)); refused != 0 {
+	if refused := PlaceMissionParty(&World{bounds: b}, grid, ents, 1, []bool{false, true, false}, 20, 20, NewDraws(1)); refused != 0 {
 		t.Fatalf("unexpected refused members: %d", refused)
 	}
 	if ents[0] != original[0] || ents[2] != original[2] {
@@ -84,7 +92,7 @@ func TestMissionPlacementPreservesSavedCellsAndRespectsWholeFootprints(t *testin
 			}
 		}
 	}
-	PlaceMissionParty(b, grid, original, 1, []bool{false, true, false}, 20, 20, NewDraws(1))
+	PlaceMissionParty(&World{bounds: b}, grid, original, 1, []bool{false, true, false}, 20, 20, NewDraws(1))
 	if !reflect.DeepEqual(original, ents) {
 		t.Fatal("same inputs produced different placement")
 	}

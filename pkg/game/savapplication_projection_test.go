@@ -24,9 +24,9 @@ func TestApplicationSelectionOriginalResaveShortIDs(t *testing.T) {
 		{"duplicate exact", []uint32{137}, map[uint32]uint32{9: 137, 10: 137}, []uint32{9}, false},
 		{"repeated exact", []uint32{137, 137}, map[uint32]uint32{9: 137, 10: 137}, []uint32{9, 10}, false},
 		{"repeated beyond carriers", []uint32{137, 137}, map[uint32]uint32{9: 137}, nil, true},
-		{"missing short", []uint32{138}, map[uint32]uint32{9: 0x21000089}, nil, true},
-		{"missing wide stays invalid", []uint32{0x22000089}, map[uint32]uint32{9: 0x21000089}, nil, true},
-		{"zero is not an alias", []uint32{0}, map[uint32]uint32{9: 0x21000000}, nil, true},
+		{"missing short", []uint32{138}, map[uint32]uint32{9: 0x21000089}, []uint32{}, false},
+		{"missing wide is skipped", []uint32{0x22000089}, map[uint32]uint32{9: 0x21000089}, []uint32{}, false},
+		{"zero is not an alias", []uint32{0}, map[uint32]uint32{9: 0x21000000}, []uint32{}, false},
 		{"duplicate mixed selection", []uint32{137, 0x21000089}, map[uint32]uint32{9: 0x21000089}, nil, true},
 		{"two members", []uint32{183, 137}, map[uint32]uint32{9: 0x21000089, 10: 0x051000b7}, []uint32{9, 10}, false},
 	} {
@@ -35,7 +35,7 @@ func TestApplicationSelectionOriginalResaveShortIDs(t *testing.T) {
 			for key, value := range tc.bindings {
 				before[key] = value
 			}
-			got, structures, err := applicationSelection(tc.raw, tc.bindings, nil, false)
+			got, structures, err := applicationSelection(tc.raw, tc.bindings, nil)
 			if (err != nil) != tc.fail || !reflect.DeepEqual(got, tc.want) || structures != nil {
 				t.Fatalf("selection=%v structures=%v error=%v want=%v fail=%v", got, structures, err, tc.want, tc.fail)
 			}
@@ -61,12 +61,12 @@ func TestApplicationSelectionNamesAStructureNoActorCarries(t *testing.T) {
 		{"actor wins the whole id", []uint32{12}, map[uint32]uint32{3: 12}, []uint32{10}, nil, false},
 		{"actor wins the short id", []uint32{137}, map[uint32]uint32{3: 137}, []uint32{9}, nil, false},
 		{"actor and building", []uint32{12, 5}, map[uint32]uint32{4: 5}, []uint32{10}, []uint32{4}, false},
-		{"no carrier", []uint32{7}, map[uint32]uint32{0: 5}, nil, nil, true},
+		{"no carrier", []uint32{7}, map[uint32]uint32{0: 5}, []uint32{}, nil, false},
 		{"two buildings carry it", []uint32{5}, map[uint32]uint32{0: 5, 4: 5}, nil, nil, true},
 		{"one building twice", []uint32{5, 5}, map[uint32]uint32{0: 5}, nil, nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, buildings, err := applicationSelection(tc.raw, actors, tc.structures, false)
+			got, buildings, err := applicationSelection(tc.raw, actors, tc.structures)
 			if (err != nil) != tc.fail || !tc.fail && (!reflect.DeepEqual(got, tc.want) || !reflect.DeepEqual(buildings, tc.wantBuilding)) {
 				t.Fatalf("actors=%v structures=%v error=%v", got, buildings, err)
 			}
@@ -76,12 +76,9 @@ func TestApplicationSelectionNamesAStructureNoActorCarries(t *testing.T) {
 
 func TestApplicationSelectionDropsAnIdNothingCarries(t *testing.T) {
 	actors := map[uint32]uint32{9: 0x21000089, 10: 12}
-	got, buildings, err := applicationSelection([]uint32{12, 7}, actors, map[uint32]uint32{0: 5}, true)
+	got, buildings, err := applicationSelection([]uint32{12, 7}, actors, map[uint32]uint32{0: 5})
 	if err != nil || !reflect.DeepEqual(got, []uint32{10}) || buildings != nil {
 		t.Fatalf("dropped selection=%v structures=%v error=%v", got, buildings, err)
-	}
-	if _, _, err := applicationSelection([]uint32{12, 7}, actors, map[uint32]uint32{0: 5}, false); err == nil {
-		t.Fatal("an id nothing carries was accepted without the rule")
 	}
 	if kept := heldSelection([]uint32{12, 7, 5}, actors, map[uint32]uint32{0: 5}); !slices.Equal(kept, []uint32{12, 5}) {
 		t.Fatalf("kept selection %v, want the carried ids alone", kept)

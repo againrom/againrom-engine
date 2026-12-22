@@ -329,18 +329,15 @@ func (w *World) fleeRefused(i int) bool {
 }
 
 // fleeRefusedAt is fleeRefused for a destination the actor has not been given
-// yet. A search that settles on the mover's own cell, or whose goal is the
-// cell of a mover between cells, comes back empty and is refused; a request
-// for the cell of a centred mover is not refused.
+// yet. A search that settles on the mover's own cell comes back empty and is
+// refused; a request for the cell of a centred mover is not refused.
 func (w *World) fleeRefusedAt(i int, tx, ty int32) bool {
 	e := w.entities[i]
 	if e.X == tx && e.Y == ty {
-		// A request equal to the cell of a centred mover returns before any
-		// search and writes no failure flag (MOVE-081, MOVE-083); the move then
-		// ends by the arrival rule. A mover between cells has no centred
-		// shortcut: its search is seeded on the requested cell and ends with
-		// no node (MOVE-080, MOVE-082), which is a refusal. DIV-1639.
-		return e.Transit > 0
+		// A request for the own cell starts no search in the first game: a
+		// centred mover returns first, one between cells finishes its step
+		// (AI-1510, MOVE-424). The second game refuses the latter.
+		return e.Transit > 0 && w.game.refusedFlee == refusedFleeStops
 	}
 	s := tickRouteScratch(w)
 	defer releaseRouteScratch(s)

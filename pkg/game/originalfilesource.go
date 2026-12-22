@@ -220,7 +220,7 @@ func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, err
 	if err != nil {
 		return nil, err
 	}
-	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), skipUnheld: w.SkipsUnheldSelection()}, nil
+	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w)}, nil
 }
 
 // state reads the application leaves of the origin's store.

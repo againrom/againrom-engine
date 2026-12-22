@@ -529,7 +529,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if len(w.effects) == 0 && len(w.areaCosts) == 0 {
 		w.areaCostLive = true
 	}
-	w.openCostWindow()
 	for i := range w.entities {
 		if !w.entities[i].Dead() {
 			standing[w.entities[i].ID] = true
@@ -1083,8 +1082,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	w.ageCastRecovery(released)
 	w.observeAdmissionFans(obs)
 
-	// The area-effect pass follows every actor's update.
-	w.settleCostWindow()
+	// A World without cell planes recomputes its layered cells here (DIV-3095);
+	// one with planes did it in the effect step, before the actors.
 	w.syncAreaCosts()
 
 	w.releaseHeldOrders()

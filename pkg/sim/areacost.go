@@ -108,15 +108,6 @@ func (w *World) setAreaCost(key uint16, mask, b uint8) {
 // A cloud painted natively on such a world is a layer the count byte does not
 // hold, so it counts too.
 func (w *World) layeredPlaneCell(key uint16) bool {
-	if win := w.costWindow; win != nil {
-		return win.layered[key]
-	}
-	return w.layeredPlaneCellNow(key)
-}
-
-// layeredPlaneCellNow is layeredPlaneCell over the cell's present records,
-// whatever a step's window holds back.
-func (w *World) layeredPlaneCellNow(key uint16) bool {
 	p := w.savedCellPlanes
 	if p == nil || p.Static[key]&0x20 == 0 {
 		return false
@@ -216,8 +207,8 @@ func (w *World) recomputeAreaCosts(cells ...cell) {
 	}
 }
 
-// syncAreaCosts is the area-effect pass's recompute: after every actor has
-// moved, each cell whose layer set differs from the one last applied is
+// syncAreaCosts is the recompute of a World without cell planes: after every
+// actor has moved, each cell whose layer set differs from the one last applied is
 // recomputed, and a cell with no layer left returns to its baseline. A cell
 // whose layer set is unchanged keeps its stored byte.
 func (w *World) syncAreaCosts() {
@@ -281,7 +272,7 @@ func (w *World) RewriteImportedLayerCosts() {
 		return
 	}
 	for _, c := range w.cellRecords {
-		if w.layeredPlaneCellNow(c.Cell) {
+		if w.layeredPlaneCell(c.Cell) {
 			p.Cost[c.Cell] = w.savedCellCost(c)
 		}
 	}
@@ -292,7 +283,7 @@ func (w *World) RewriteImportedLayerCosts() {
 // other cell. The SAV writer compares the live cost with it (DIV-6475).
 func (w *World) SavedCellLoadCost(key uint16, baseCost uint8) uint8 {
 	c := w.motionCell(key)
-	if c == nil || !w.layeredPlaneCellNow(key) {
+	if c == nil || !w.layeredPlaneCell(key) {
 		return baseCost
 	}
 	return w.savedCellCost(*c)

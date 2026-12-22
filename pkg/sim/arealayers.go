@@ -119,7 +119,6 @@ func (w *World) areaPaintIssue(rule SpellRule, x, y int32) string {
 // Clear only the addressed current pointer. Independent driver identity and
 // countdown survive an overwrite. Caller preflights all owners before writes.
 func (w *World) clearSavedAreaLayer(key uint16, layer int) {
-	defer w.holdLayerCosts()()
 	at := sort.Search(len(w.savedCellRecords), func(i int) bool { return w.savedCellRecords[i].Cell >= key })
 	if at == len(w.savedCellRecords) || w.savedCellRecords[at].Cell != key || w.savedCellRecords[at].SpellEffects[layer] == 0 {
 		return
@@ -150,7 +149,6 @@ func (w *World) clearSavedAreaLayer(key uint16, layer int) {
 // static baseline, preserving bit4. Dynamic retains the recomputation result.
 // The actor-detach helper has a different Dynamic tail; reuse only its unlink.
 func (w *World) deleteEmptyAreaCell(key uint16) bool {
-	defer w.holdLayerCosts()()
 	if w.nativeAreaCellPresent(key) || w.savedCellPlanes == nil {
 		return false
 	}

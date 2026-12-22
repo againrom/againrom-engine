@@ -94,16 +94,16 @@ func TestTeleportSoundOfEveryCastPath(t *testing.T) {
 		queued               bool
 		want                 map[int][]int
 	}{
-		{"first game book", false, false, false, false, map[int][]int{0: {560}, 2: {560}}},
-		{"first game scroll", false, true, false, false, map[int][]int{1: {560}, 3: {560}}},
+		{"first game book", false, false, false, false, map[int][]int{2: {560}}},
+		{"first game scroll", false, true, false, false, map[int][]int{3: {560}}},
 		{"second game book", true, false, false, false, map[int][]int{8: {554}}},
 		{"second game scroll", true, true, false, false, map[int][]int{9: {554}}},
-		{"first game book turning", false, false, true, false, map[int][]int{3: {560}, 5: {560}}},
+		{"first game book turning", false, false, true, false, map[int][]int{5: {560}}},
 		{"second game book turning", true, false, true, false, map[int][]int{11: {554}}},
 		{"second game queued scroll", true, true, false, true, map[int][]int{8: {554}, 24: {554}}},
 		{"second game scroll turning", true, true, true, false, map[int][]int{9: {554}}},
 		{"second game queued scroll turning", true, true, true, true, map[int][]int{9: {554}, 25: {554}}},
-		{"first game queued scroll", false, true, false, true, map[int][]int{0: {560}, 2: {560}, 16: {560}, 18: {560}}},
+		{"first game queued scroll", false, true, false, true, map[int][]int{2: {560}, 18: {560}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mw, _ := teleportSoundWorld(t, tc.second, tc.scroll, tc.turn, tc.queued, secondMageClass)

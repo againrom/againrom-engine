@@ -207,7 +207,7 @@ func TestFirstTavernRoomCarriesItsPageGeometry(t *testing.T) {
 		t.Fatalf("tavern card = %+v", c)
 	}
 	f := person.Figure
-	if f.Rect != image.Rect(0, 238, 160, 480) || !f.Centre || f.Origin(image.Pt(100, 200)) != image.Pt(30+8, 259+1) {
+	if f.Rect != image.Rect(0, 238, 160, 480) || f.Centre || f.Origin(image.Pt(100, 200)) != image.Pt(11, 240) {
 		t.Fatalf("tavern figure = %+v, origin of 100x200 %v", f, f.Origin(image.Pt(100, 200)))
 	}
 	if r.Seats.Back != "man-back-talk" || r.Seats.HireBack != "man-back" || r.Seats.Card.Art != "left-stats" || r.Seats.Card.Seam != "left-stats-seam" {

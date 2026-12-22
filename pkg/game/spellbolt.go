@@ -103,10 +103,8 @@ func (mw *mapWorld) observeCasts(events []sim.CastEvent) (marks []sim.Projectile
 	for i, ev := range events {
 		from := image.Point{X: int(ev.FromX), Y: int(ev.FromY)}
 		to := image.Point{X: int(ev.ToX), Y: int(ev.ToY)}
-		// The direct client-message selector belongs to the applied cast, not
-		// command admission: a refused cast therefore has no event from which a
-		// sound could be produced. It is separate from the cast animation's
-		// AttackDelay hook and both may lawfully select the same sample.
+		// The applied cast's sound, apart from the run's AttackDelay hook;
+		// a refused cast has no event (DIV-501).
 		source := "book-cast-direct"
 		if ev.Weapon {
 			source = "weapon-cast-direct"
@@ -251,23 +249,10 @@ const castRunFallbackTicks = 8
 // startCastRun puts a caster into its own attack run and answers the span
 // that run stands for.
 //
-// THE SPAN IS THE CASTER'S OWN ATTACK CHARGE, the wind-up a weapon-borne cast by
-// this same actor resolves on. So a fast caster swings fast and a slow one
-// swings slowly, and a book cast and a staff cast by one actor take the same
-// time on screen. A caster naming no charge takes castRunFallbackTicks.
-//
-// IT NO LONGER SIZES THE PROJECTILE. 0154 gave the bolt this same span so
-// that one swing covered one projectile; the picture's own flight length is
-// decoded and this is not, so the object takes its own and the swing keeps
-// this one.
-//
-// THE SWING CLOCK IS SEEDED ONE BELOW ZERO because advanceSwings' own increment
-// runs later in the same tick: the run then lands on its first frame through the
-// same increment every other frame of it comes from.
-//
-// A CAST ARRIVING INSIDE A RUN RESTARTS IT: the previous swing is cut off
-// and a fresh one begins, so no cast is ever drawn without a swing of its
-// own starting with it.
+// The span is the caster's own attack charge, the wind-up a weapon cast by the
+// same actor resolves on, or castRunFallbackTicks for a caster naming none.
+// The swing clock is seeded one below zero because advanceSwings' increment
+// runs later in the same tick. A cast arriving inside a run restarts it.
 func (mw *mapWorld) startCastRun(id sim.EntityID) int {
 	e, ok := mw.entity(id)
 	if !ok {
@@ -283,11 +268,10 @@ func (mw *mapWorld) startCastRun(id sim.EntityID) int {
 }
 
 // teleportCastProfile is a game's Teleport caster: run plays the caster
-// class's Attack timeline, and messageSound voices the cast message as well
-// as the run's AttackDelay hook; soundAtStart places that hook at the cell the
-// cast began in (DIV-4289).
+// class's Attack timeline; soundAtStart places the run's AttackDelay hook at
+// the cell the cast began in (DIV-4289).
 type teleportCastProfile struct {
-	run, messageSound, soundAtStart bool
+	run, soundAtStart bool
 }
 
 // teleportBookCast reports a book cast event of Teleport.
@@ -296,9 +280,10 @@ func (mw *mapWorld) teleportBookCast(ev sim.CastEvent) bool {
 }
 
 // castMessageSounds reports whether the cast message of ev plays its slot: a
-// second-game Teleport sounds from its caster's run alone (R2-ENGINE-704).
+// Teleport sounds from its caster's run alone (ANIM-314, R2-ENGINE-704), and
+// a first-game fighter's weapon spell sends no cast message (ANIM-313).
 func (mw *mapWorld) castMessageSounds(ev sim.CastEvent) bool {
-	return !mw.teleportBookCast(ev) || mw.files().teleportCast.messageSound
+	return !mw.teleportBookCast(ev) && !(ev.Rider && mw.files().riderCastSilent)
 }
 
 // startBookCastRun starts the run a book cast event plays. A Teleport is

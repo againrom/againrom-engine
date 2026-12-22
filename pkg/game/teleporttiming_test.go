@@ -161,8 +161,8 @@ func TestTeleportIsPresentedAtAdmissionAndMovesOnTheCountdown(t *testing.T) {
 			t.Errorf("tick S+%d holds %d records, want 2", k, len(tk.records))
 		}
 	}
-	if len(*plays) != 2 || (*plays)[0].cell != start || (*plays)[1].cell != dest {
-		t.Fatalf("sounds %+v, want the cast message at the start and the AttackDelay cue at the destination", *plays)
+	if len(*plays) != 1 || (*plays)[0].cell != dest {
+		t.Fatalf("sounds %+v, want the AttackDelay cue alone, at the destination", *plays)
 	}
 	if e, _ := mw.entity(1); e.Mana != 97 {
 		t.Fatalf("mana %d, want one payment of 3", e.Mana)

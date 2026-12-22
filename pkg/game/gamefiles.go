@@ -196,6 +196,8 @@ type gameFiles struct {
 	targetMarkOnRelease bool
 	// teleportCast is how a Teleport cast's caster plays and sounds.
 	teleportCast teleportCastProfile
+	// riderCastSilent leaves a fighter's weapon spell without the cast sound.
+	riderCastSilent bool
 	// commonBurstSound silences the cell sound of the picture 51 burst, which
 	// sounds from its common driver phase.
 	commonBurstSound bool
@@ -300,7 +302,8 @@ var firstGameFiles = gameFiles{
 	fogStampOnMove:      true,
 	flight:              flightProfile{registryRows: true, classRule: storedFlightClass},
 	targetMarkOnRelease: true,
-	teleportCast:        teleportCastProfile{run: true, messageSound: true},
+	teleportCast:        teleportCastProfile{run: true},
+	riderCastSilent:     true,
 	commonBurstSound:    true,
 	projectileCounter:   true,
 	mageCardWeaponSpell: true,
@@ -499,10 +502,11 @@ var secondGameFiles = gameFiles{
 	targetMarkOnRelease: true,
 	// R2-ENGINE-704: state 8 for the type's attack frame list, Sfx 554 at
 	// AttackDelay from that run and none from the cast message.
-	teleportCast: teleportCastProfile{run: true, soundAtStart: true},
-	heldMarks:    secondHeldMarks,
-	objectives:   objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
-	unitVoices:   secondGameVoices,
+	teleportCast:    teleportCastProfile{run: true, soundAtStart: true},
+	riderCastSilent: false,
+	heldMarks:       secondHeldMarks,
+	objectives:      objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
+	unitVoices:      secondGameVoices,
 	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
 		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
 	// The first game's columns, which the second game leaves at their zero.
