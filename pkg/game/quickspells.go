@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
@@ -31,15 +32,14 @@ func quickSpellsToOriginalIndices(slots ui.ShortcutSlots, campaign campaignServi
 	return indices, nil
 }
 
-func originalCell(spell uint32) int32 {
-	if spell != 0 {
-		for cell, originalID := range originalBookIDs {
-			if spell == uint32(originalID) {
-				return int32(cell)
-			}
-		}
+func originalCell(spell uint32) int32 { return int32(bookSlotOf(spell, originalBookIDs)) }
+
+// bookSlotOf is the book slot of spell in rows, -1 when it has none.
+func bookSlotOf(spell uint32, rows []uint16) int {
+	if spell == 0 {
+		return -1
 	}
-	return -1
+	return slices.IndexFunc(rows, func(id uint16) bool { return uint32(id) == spell })
 }
 
 func shortcutOriginalCell(bound ui.Shortcut) (int32, error) {

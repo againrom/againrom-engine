@@ -241,7 +241,8 @@ type Table struct {
 	// item table whose row name supplies the item kind and whose first signed
 	// parameter supplies stored value.
 	Magic, MagicItems data.Collection
-	CarryStockOnly    bool
+	// StockUse is how a unit uses an owned item whose word marks it.
+	StockUse StockUse
 
 	// Names is the shipped item-name table (0151, ITEM-DISPNAME-036): a
 	// code's raw sixteen bits looked up directly, not resolved through
@@ -837,7 +838,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 		// it is equipped on, whatever the unit's class (ITEM-ARMFOLD-033,
 		// R2-ENGINE-4569): the one fold a person's worn items take.
 		if t.Shapes != nil && t.Materials != nil {
-			fold := data.FoldWear(equipmentFromSlots(itemEquipmentCodes(gearWorn)), t.Shapes, t.Materials, t.Shields, t.Armors)
+			fold := wornArmour(gearWorn, t)
 			d.Defence += fold.Defence
 			d.Absorption += fold.Absorption
 		}

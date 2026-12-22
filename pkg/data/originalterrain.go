@@ -19,6 +19,19 @@ type MapRegistry struct {
 // cut to it, and the original's lookup compares that many characters.
 const maxRegKeyName = 15
 
+// OriginalGuardRange reads [Scanning] MinimalGuardRange of the installed
+// ai.reg, 10 when the key is missing (AI-793, R2-ENGINE-3007).
+func OriginalGuardRange(raw []byte) (int32, error) {
+	r, err := reg.Parse(raw)
+	if err != nil {
+		return 0, err
+	}
+	if value, found := r.GetInt("Scanning", "MinimalGuardRange"[:maxRegKeyName]); found {
+		return value, nil
+	}
+	return 10, nil
+}
+
 // OriginalMapRegistry reads the installed map.reg. ALM-TERR-043 fixes both
 // missing-key defaults and byte narrowing for the Terrain costs; a missing or
 // non-integer [Path Finding] key holds its shipped value. A missing FILE is

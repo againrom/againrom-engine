@@ -46,12 +46,12 @@ type gameFiles struct {
 	scriptCompiler mapload.ScriptCompiler
 	menuLayout     menu.Layout
 	// task is where the game keeps a mission's briefing and sub-objectives.
-	task           missionTextPages
-	eventText      func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
-	unitKeys       mapload.UnitKeys
-	carryStockOnly bool
-	spellArms      func([]sim.SpellRule)
-	freshPlayers   mapload.PlayerPolicy
+	task         missionTextPages
+	eventText    func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
+	unitKeys     mapload.UnitKeys
+	stockUse     mapload.StockUse
+	spellArms    func([]sim.SpellRule)
+	freshPlayers mapload.PlayerPolicy
 	// storedFormMerge keeps a plain item and a constructed one of the same
 	// code apart in a pack merge: no second-game claim states its equality.
 	storedFormMerge bool
@@ -77,6 +77,8 @@ type gameFiles struct {
 	// main.res text/itemname.txt in both games (R2-ENGINE-267).
 	itemNameKeys string
 	itemPacket   string
+	// guardRange is the address of the registry the guard radius floor is in.
+	guardRange string
 	// itemRows reads a carried item's code as the rows the game's composer
 	// row names it by; nil for a game whose composer row names by code.
 	itemRows func(code uint16) *mapload.ItemRows
@@ -262,6 +264,9 @@ func boundaryAlways(class int32) bool {
 // terrainCostsAddress is the installed Terrain cost table's address.
 const terrainCostsAddress = worldPrefix + "data/map.reg"
 
+// guardRangeAddress is the installed AI registry's address.
+const guardRangeAddress = worldPrefix + "data/ai.reg"
+
 var firstGameFiles = gameFiles{
 	messagePolicy:        latchMessagePolicy,
 	missionAutosaveSlot:  nextFreeSlot,
@@ -297,6 +302,7 @@ var firstGameFiles = gameFiles{
 	creatureBooks:   mapload.FirstGameCreatureBooks,
 	itemNameKeys:    ItemNameKeyAddress,
 	planeCosts:      terrainCostsAddress,
+	guardRange:      guardRangeAddress,
 	dialogueDefault: dialogueDefaultText,
 
 	fogStampOnMove:      true,
@@ -321,7 +327,7 @@ var firstGameFiles = gameFiles{
 	characterSounds:        ui.CharacterSounds{},
 	editorCatalog:          firstEditorCatalog,
 	task:                   missionTextPages{},
-	carryStockOnly:         false,
+	stockUse:               mapload.StockUse{},
 	spellArms:              nil,
 	storedFormMerge:        false,
 	creatureDifficulty:     nil,
@@ -429,6 +435,7 @@ var secondGameFiles = gameFiles{
 	},
 	fogStampAtRest:        true,
 	planeCosts:            terrainCostsAddress,
+	guardRange:            guardRangeAddress,
 	missionPackClosed:     true,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
@@ -451,7 +458,7 @@ var secondGameFiles = gameFiles{
 	unitKeys:             mapload.ServerUnitKeys,
 	creatureRowPictures:  true,
 	creaturePortraits:    creaturePortraitProfile{bindingRow: true},
-	carryStockOnly:       true,
+	stockUse:             mapload.StockUse{Suited: true, CreatureShield: true},
 	spellArms:            mapload.SecondGameSpellArms,
 	freshPlayers:         mapload.NoFreshPlayers,
 	storedFormMerge:      true,

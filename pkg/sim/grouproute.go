@@ -42,16 +42,14 @@ type groupRouteProfile struct {
 // spreadRadius is radiusSpread at programme b and range n: a nonzero n raises
 // the sum to n (AI-793, R2-ENGINE-1253); else the sum, or below the floor
 // MinimalGuardRange or belowFloorAt18 at programme 18.
-func (p *groupRouteProfile) spreadRadius(sum, b, n uint8) uint8 {
+func (p *groupRouteProfile) spreadRadius(sum, b, n uint8, floor int32) uint8 {
 	switch {
 	case n != 0:
 		return max(sum, n)
-	case sum >= minimalGuardRange:
-		return sum
-	case b == secondGuardRoute && p.belowFloorAt18 != 0:
+	case int32(sum) < floor && b == secondGuardRoute && p.belowFloorAt18 != 0:
 		return p.belowFloorAt18
 	}
-	return minimalGuardRange
+	return raiseToGuardFloor(sum, floor)
 }
 
 // runsStampWindow reports whether a Group at programme byte b runs guard

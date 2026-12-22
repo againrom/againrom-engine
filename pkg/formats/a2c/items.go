@@ -14,7 +14,7 @@ const (
 	// length (R2-SESSION-022, R2-SESSION-672).
 	ListHeaderSize = 9
 	// maxUnits is the units the low four flag bits count (R2-SESSION-671).
-	maxUnits = 15
+	maxUnits = itemrec.MaxPairs
 )
 
 // Item is one record of D or F (R2-SESSION-516, R2-SESSION-671). Word is

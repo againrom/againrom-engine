@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -431,5 +432,57 @@ func TestACreatureTemplateArmourAddsToItsDefence(t *testing.T) {
 	tbl.Mods.Gear = map[mapload.GearTarget]mod.RowGear{{Creature: true, Row: 1}: {Armour: []string{"Plate"}}}
 	if got := loadOne(t, tbl, mapload.DifficultyNormal).Defence; got != base+11 {
 		t.Fatalf("defence %d, want %d plus the armour's 11", got, base)
+	}
+}
+
+// A creature's stock shield marked for use is worn and adds its block to the
+// creature in the second game; an unmarked one, any other piece and the first
+// game's leave the creature as its row makes it (R2-ENGINE-4569).
+func TestACreatureWearsTheStockShieldAMapMarks(t *testing.T) {
+	t.Parallel()
+
+	shield := make([]int32, 16)
+	shield[9], shield[10] = 11, 4 // the Shields row's Defence and Absorption columns
+	tbl := combatTable("Wolf", combatRow(armFirstPair, true))
+	tbl.Shapes, tbl.Materials = identityScale(), identityScale()
+	tbl.Weapons, tbl.Armors = wearWeapons(), wearArmors()
+	tbl.Shields = defCollection{{}, {name: "Buckler", params: shield}}
+	base := loadOne(t, tbl, mapload.DifficultyNormal)
+	piece, err := data.ResolveShield("Buckler", tbl.Shapes, tbl.Materials, tbl.Shields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := mapload.StockUse{Suited: true, CreatureShield: true}
+	for _, tc := range []struct {
+		name string
+		rule mapload.StockUse
+		code uint16
+		word uint16
+		worn bool
+	}{
+		{"marked shield", second, uint16(piece.Code), 1, true},
+		{"unmarked shield", second, uint16(piece.Code), 0, false},
+		{"marked sword", second, 0x0101, 1, false},
+		{"first game", mapload.StockUse{}, uint16(piece.Code), 1, false},
+	} {
+		tbl.StockUse = tc.rule
+		m := combatMap()
+		m.Units[0].UnitID = 7
+		m.FormatVersion, m.Meta.Word2C = 990, 1
+		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 0), llElement(uint32(tc.code), tc.word, 0))}
+		w, err := mapload.FromALMWith(m, tbl, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(tc.name, err)
+		}
+		e := w.Entities()[0]
+		worn, _ := w.Equipped(0)
+		pack, _ := w.Carried(0)
+		want, defence, absorption := uint16(0), base.Defence, base.Absorption
+		if tc.worn {
+			want, defence, absorption = tc.code, defence+11, absorption+4
+		}
+		if worn[1] != want || (len(pack) == 0) != tc.worn || e.Defence != defence || e.Absorption != absorption {
+			t.Errorf("%s: shield hand %#x pack %x defence %d absorption %d, want %#x, %d and %d", tc.name, worn[1], pack, e.Defence, e.Absorption, want, defence, absorption)
+		}
 	}
 }

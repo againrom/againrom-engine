@@ -10,7 +10,7 @@ import (
 	"againrom/pkg/mapload"
 )
 
-func TestZeroOwnedStockKeepsItsDecodedFormAndBaseHash(t *testing.T) {
+func TestZeroOwnedStockKeepsItsDecodedForm(t *testing.T) {
 	table := wearTable([]string{"Sword"}, wearWeapons(), wearShields(), wearArmors())
 	code := uint16(0x0101)
 	want := mapload.ItemInstanceFromCode(code, table)
@@ -31,11 +31,11 @@ func TestZeroOwnedStockKeepsItsDecodedFormAndBaseHash(t *testing.T) {
 		if len(items) != 2 || !reflect.DeepEqual(items[0], want) || !reflect.DeepEqual(items[1], want) {
 			t.Fatalf("zero element changed decoded form: %+v", items)
 		}
-		table.CarryStockOnly = true
-		base, err := mapload.FromALMWith(m, table, difficulty)
-		table.CarryStockOnly = false
-		if err != nil || base.Hash() != w.Hash() {
-			t.Fatal("zero elements changed the base constructor state", difficulty, err)
+		table.StockUse = mapload.StockUse{Suited: true, CreatureShield: true}
+		second, err := mapload.FromALMWith(m, table, difficulty)
+		table.StockUse = mapload.StockUse{}
+		if err != nil || second.Hash() != w.Hash() {
+			t.Fatal("zero elements read the use rule", difficulty, err)
 		}
 	}
 }
@@ -144,20 +144,18 @@ func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 		if dispatch == 2 && w.Entities()[0].HP != 8 {
 			t.Fatal("stock potion did not apply through Item use", w.Entities()[0].HP)
 		}
-		table.CarryStockOnly = true
-		legacy, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
-		table.CarryStockOnly = false
+		// The second game's person wears only what suits his class: the
+		// fixture's Pike row states no class, so it lies in the bag.
+		table.StockUse = mapload.StockUse{Suited: true, CreatureShield: true}
+		second, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+		table.StockUse = mapload.StockUse{}
 		if err != nil {
 			t.Fatal(err)
 		}
-		before, _ := legacy.Equipped(0)
-		carried, _ := legacy.Carried(0)
-		pikeIndex := 0
-		if dispatch == 2 {
-			pikeIndex = 2
-		}
-		if before[0] != uint16(sword.Code) || before[1] != uint16(shield.Code) || len(carried) != 3 || carried[pikeIndex] != uint16(pike.Code) {
-			t.Fatal("carry-only profile changed", before, carried)
+		before, _ := second.Equipped(0)
+		carried, _ := second.Carried(0)
+		if before[0] != uint16(sword.Code) || before[1] != uint16(shield.Code) || len(carried) != 2 || carried[0] != uint16(pike.Code) || carried[1] != 0x0e08 {
+			t.Fatal("an unsuited weapon was worn or lost", before, carried)
 		}
 	}
 }

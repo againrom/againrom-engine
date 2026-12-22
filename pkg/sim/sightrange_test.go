@@ -162,7 +162,7 @@ func TestTheNoticeRadiusFollowsThePairAndNotEitherTerm(t *testing.T) {
 	if cx != 18 || cy != 0 {
 		t.Fatalf("the centroid is (%d,%d), which is not the geometry this case is built on", cx, cy)
 	}
-	if got, want := noticeBase(ents, members, cx, cy), uint8(34); got != want {
+	if got, want := noticeBase(ents, members, cx, cy, minimalGuardRange), uint8(34); got != want {
 		t.Errorf("the notice base is %d, want %d — the largest of 18+6, 22+5 and 4+30",
 			got, want)
 	}
@@ -265,7 +265,7 @@ func TestTheNoticeRadiusNarrowsPerMemberAndNotAfterTheMaximum(t *testing.T) {
 	// decides; narrowed after the maximum it is 300 truncated to 44, so the
 	// further one does and the answer is four times smaller.
 	ents := []Entity{{ID: 1, X: 300, Y: 0}, {ID: 2, X: 200, Y: 0}}
-	got := noticeBase(ents, []int{0, 1}, 0, 0)
+	got := noticeBase(ents, []int{0, 1}, 0, 0, minimalGuardRange)
 	if want := uint8(200); got != want {
 		t.Errorf("the notice base is %d, want %d — each member's pair is narrowed to a byte "+
 			"before the maximum, so 300 enters as 44 and the member at 200 wins", got, want)

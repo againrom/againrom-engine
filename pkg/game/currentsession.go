@@ -89,7 +89,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 	original := layout.HasCells()
 	for slot, bound := range s.QuickSpells {
 		cell, hasCell := layout.SlotCell(slot)
-		ordinary := hasCell && shortcuts[cell] != -1
+		ordinary := hasCell && shortcuts[cell] != -1 || s.second.cellHoldsSpell(slot, bound)
 		if bound != (ui.Shortcut{}) && !ordinary {
 			original = original && hasCell && bound.Item == ""
 			a.Session.QuickSpells = append(a.Session.QuickSpells, currentQuickSpell{Slot: uint8(slot), ID: bound.Spell, Item: bound.Item})

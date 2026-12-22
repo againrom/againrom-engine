@@ -76,6 +76,9 @@ type BuildRules struct {
 	// Scan is the install's [Scanning] value; nil runs the shipped one
 	// (ShippedScanning). Input like Path.
 	Scan *Scanning
+	// MinimalGuardRange is the install's guard radius floor; nil runs the
+	// shipped one. Input like Path.
+	MinimalGuardRange *int32
 }
 
 // The bounds the loaded values keep: the sight tables hold shifts 1 to 8 (the
@@ -140,7 +143,16 @@ func (w *World) pathFinding() PathFinding {
 }
 
 // SetBuildRules binds the map's inputs as one record.
-func (w *World) SetBuildRules(r BuildRules) { w.build = r }
+func (w *World) SetBuildRules(r BuildRules) {
+	// The constructor raised the guard radii under the rules it had; Groups
+	// play has changed keep theirs.
+	next := World{build: r}
+	raise := next.guardFloor() != w.guardFloor() && w.groupsAsConstructed()
+	w.build = r
+	if raise {
+		w.groups, w.savedGroups = w.freezeGroups(w.entities), w.constructedGroups(false)
+	}
+}
 
 // BuildRules is the build's rules (SetBuildRules).
 func (w *World) BuildRules() BuildRules { return w.build }

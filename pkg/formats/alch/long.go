@@ -17,8 +17,6 @@ const (
 	// CreationAt is file +0xa4, where the writer repeats the 28 creation
 	// bytes of file +0x54..+0x6f, counted from +0x90.
 	CreationAt = 0xa4 - 0x90
-	// markerTag opens the effect pairs of an item's stream (ITEM-152).
-	markerTag = 0x33
 )
 
 var ErrLong = errors.New("alch: the long form is out of bounds")
@@ -118,10 +116,7 @@ func NewItem(word uint16, price uint32, effects []itemrec.Effect) Item {
 	if cast {
 		it.Flags |= 0x10
 	}
-	it.Stream = append(it.Stream, markerTag, 0)
-	for _, p := range pairs {
-		it.Stream = append(it.Stream, p[0], p[1])
-	}
+	it.Stream = itemrec.Stream(it.Stream, price, pairs)
 	return it
 }
 
@@ -136,7 +131,7 @@ func (it Item) Parse() (price uint32, hasPrice bool, effects []itemrec.Effect, e
 		case len(s) < 2 || s[0] == itemrec.TagPrice:
 			return 0, false, nil, ErrLong
 		default:
-			if s[0] != markerTag {
+			if s[0] != itemrec.TagMarker {
 				pairs = append(pairs, [2]byte{s[0], s[1]})
 			}
 			s = s[2:]

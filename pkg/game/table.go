@@ -134,6 +134,11 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 		d.Table.TerrainCosts = &registry.Costs
 		d.Table.Build.Path, d.Table.Build.Scan = &registry.Path, &registry.Scan
 	}
+	if floor, have, err := installRegistry(fsys, filesOf(g).guardRange, "original guard range", data.OriginalGuardRange); err != nil {
+		return nil, err
+	} else if have {
+		d.Table.Build.MinimalGuardRange = &floor
+	}
 	d.StartWeapon, d.StartWeaponErr = resolveStartingWeapon(f, PartySkillSlot())
 	// Not fatal, and reported by nothing beyond the field itself — see
 	// Definitions.Bodies.
@@ -182,6 +187,12 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 // for an install without the file, and for a game naming no address: they
 // keep the compiled values (DIV-3093).
 func mapRegistry(src entrySource, addr string) (registry data.MapRegistry, ok bool, err error) {
+	return installRegistry(src, addr, "original terrain parameters", data.OriginalMapRegistry)
+}
+
+// installRegistry reads the registry at addr; ok is false for no address and
+// for an install without the file.
+func installRegistry[T any](src entrySource, addr, what string, read func([]byte) (T, error)) (registry T, ok bool, err error) {
 	if addr == "" {
 		return registry, false, nil
 	}
@@ -189,12 +200,11 @@ func mapRegistry(src entrySource, addr string) (registry data.MapRegistry, ok bo
 	if errors.Is(err, fs.ErrNotExist) {
 		return registry, false, nil
 	}
-	if err != nil {
-		return registry, false, fmt.Errorf("original terrain parameters: %w", err)
+	if err == nil {
+		registry, err = read(raw)
 	}
-	registry, err = data.OriginalMapRegistry(raw)
 	if err != nil {
-		return registry, false, fmt.Errorf("original terrain parameters: %w", err)
+		return registry, false, fmt.Errorf("%s: %w", what, err)
 	}
 	return registry, true, nil
 }
@@ -215,7 +225,7 @@ func readUnder(g base.Game, t *mapload.Table) *mapload.Table {
 	edition, files := g.Edition(), filesOf(g)
 	t.Edition = &edition
 	t.UnitKeys, t.SpellArms, t.FreshPlayers = files.unitKeys, files.spellArms, files.freshPlayers
-	t.CarryStockOnly = files.carryStockOnly
+	t.StockUse = files.stockUse
 	t.StoredFormMerge, t.CreatureBooks = files.storedFormMerge, files.creatureBooks
 	t.CreatureDifficulty = files.creatureDifficulty
 	t.CarriedWornSpellBuild = files.storedWeaponSpell

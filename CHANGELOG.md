@@ -148,6 +148,9 @@ modder or developer can notice gets no entry.
 - [ROM1] Enter closes the documents panel, as its OK button does.
 - [ROM1] The Drop Gold window you closed with Enter opens again with its number ready to type.
 - [ROM1] The damage numbers over struck units have the shading of the original.
+- [ROM2] The spells and items you put on F4 to F12 now go into the save's own places for them, so the original game finds them there, and a save made by the original brings its keys into ours. A spell of a mod and an item you no longer carry stay in our part of the save.
+- [BASE] The distance at which guards notice an enemy is now read from the game's own settings file (`ai.reg`, `MinimalGuardRange`), as in the original. The games as shipped play as before; a changed file now takes effect.
+- [ROM2] An item of a unit's sack that the map marks for the hand is now worn at the start of the mission, as in the original: a person wears what suits his class, and a creature wears a shield, which raises its defence. Before, it always lay in the pack. The mark is the item's number in the sack window: nonzero for the hand, 0 for the pack.
 
 ## 0.177.0
 

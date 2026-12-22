@@ -14,8 +14,8 @@ var worldMethods = []string{"ActiveEffects", "BindMergeOperands", "BindSourceDer
 var worldWriters = []string{"BindMergeOperands", "BindSourceDerive", "CompleteSackPickup", "CopyPotionEffects", "DeclareBuildingCasters", "DeclareCellTails", "DeclareItemWeights", "DeclareStructures", "EquipSourceCarried", "EquipSourceItem", "HeadlessDamage", "HeadlessHeal", "HeadlessKill", "HeadlessKillPlayer", "HeadlessPlace", "ImportOriginalActorFacings", "ImportOriginalActorPools", "ImportOriginalActorProfiles", "ImportOriginalActorSpellbooks", "ImportOriginalActorStock", "ImportOriginalCellTails", "ImportOriginalDeadActors", "ImportOriginalGroups", "ImportOriginalLivingActors", "ImportOriginalSession", "ImportOriginalStructureHealth", "ImportSavedGroups", "MoveCarried", "ReplaceGroundSacks", "ReplaceStock", "RestoreActorLoad", "RestoreOneShotPlayerCasts", "RestorePotionEffect", "SetClientClass", "SetCombat", "SeedItemSpeed", "SetDerived", "SetHumanMovement", "SetPotionHeadroom", "SetPurse", "SetRules", "TakeSack", "UnequipSource", "UnmarshalBinary", "UseCarriedPotion"}
 
 func init() {
-	worldMethods = append(worldMethods, "ReceiveStockItem")
-	worldWriters = append(worldWriters, "ReceiveStockItem")
+	worldMethods = append(worldMethods, "ReceiveStockItem", "AddArmourBlock")
+	worldWriters = append(worldWriters, "ReceiveStockItem", "AddArmourBlock")
 	worldMethods = append(worldMethods, "SpellGame", "SilentDiplomacyColumn", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "SavesMissionFog", "RestoresCompanionObjective", "ShowMapFullCard", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")

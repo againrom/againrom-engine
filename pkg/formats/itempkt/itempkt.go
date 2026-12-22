@@ -14,6 +14,9 @@ type Record struct {
 	Flags    byte
 	Price    uint32
 	HasPrice bool
+	// Attributes are the record's attribute bytes, which open a client item's
+	// tag stream (R2-ENGINE-5315).
+	Attributes string
 }
 
 func Parse(b []byte) (map[uint16]Record, error) {
@@ -29,8 +32,8 @@ func Parse(b []byte) (map[uint16]Record, error) {
 		if n > len(b)-at-7 {
 			return nil, fmt.Errorf("itemname.pkt: short attributes at %d", at)
 		}
-		r := Record{Flags: b[at+4]}
 		attrs := b[at+7 : at+7+n]
+		r := Record{Flags: b[at+4], Attributes: string(attrs)}
 		for len(attrs) > 0 {
 			size := 2
 			if attrs[0] == 1 {

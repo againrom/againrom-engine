@@ -1,10 +1,13 @@
 package game
 
 import (
+	"bytes"
+	"encoding/binary"
 	"slices"
 	"testing"
 
 	"againrom/pkg/base"
+	"againrom/pkg/formats/itempkt"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -54,13 +57,17 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 	for _, game := range []base.Game{base.GameROM1, base.GameROM2} {
 		t.Run(string(game), func(t *testing.T) {
 			var f *FrontEnd
+			bound := sim.ItemInstance{Code: 0xe10, Kind: 4}
 			if game == base.GameROM1 {
 				f, _ = originalCityRouteFixture(t)
 			} else {
-				f, _, _, _ = secondBagFront(t, nil)
+				bound = secondBagWeapon.Clone()
+				bound.Effects = []sim.ItemEffect{{Kind: 0x29, Operand: 18 | 40<<16}}
+				f, _, _, _ = secondBagFront(t, []sim.ItemInstance{secondBagPotion, bound})
+				f.Table.ItemRecords = map[uint16]itempkt.Record{bound.Code: {Attributes: "\x01\x05\x00\x00\x00\x0d\x02"}}
 			}
 			want := spellSlots(17, 1, 2, 3, 4, 89, 23, 65535)
-			want[8] = ui.Shortcut{Item: itemCastKey(sim.ItemInstance{Code: 0xe10, Kind: 4})}
+			want[8] = ui.Shortcut{Item: itemCastKey(bound)}
 			f.quickSpells = want
 			for cycle := 0; cycle < 2; cycle++ {
 				s, label, err := f.Snapshot(false)
@@ -89,6 +96,8 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 					if err != nil || !ok || len(leaf.Ints) != 4 || leaf.Ints[0] != first || leaf.Ints[1] != 1 || leaf.Ints[2] != 2 || leaf.Ints[3] != 3 {
 						t.Fatal("ordinary F5 to F8", leaf, err)
 					}
+				} else {
+					checkSecondShortcutCells(t, f, raw, want, bound)
 				}
 				cold := &FrontEnd{InstallResources: f.InstallResources}
 				if _, town, err := cold.RestoreOriginal(raw); err != nil || !town || cold.quickSpells != want {
@@ -194,5 +203,68 @@ func TestShortcutItemActionsUseTheInventoryRoute(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkSecondShortcutCells reads the nine cells of a second-game SAV: a spell
+// is its book slot, the pack's item its word, price and effect pairs, a
+// binding no cell holds an empty cell. The file without the engine's document,
+// as the original writes one, brings the cells' bindings back, and a cell of
+// an item the pack lacks keeps its bytes through LOAD and SAVE.
+func checkSecondShortcutCells(t *testing.T, f *FrontEnd, raw []byte, want ui.ShortcutSlots, bound sim.ItemInstance) {
+	t.Helper()
+	tailOf := func(raw []byte) sav.SecondTail {
+		t.Helper()
+		file, err := sav.Open(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tail, err := file.SecondTail()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tail
+	}
+	price := binary.LittleEndian.AppendUint32(nil, uint32(bound.Price))
+	stream := append(append([]byte{1}, price...), 0x0d, 2, 0x33, 0, 0x29, 18, 0x32, 40)
+	bookSlots := map[uint32]uint16{1: 0, 2: 1, 3: 2, 4: 3}
+	loaded := want
+	for slot, cell := range tailOf(raw).Buffers {
+		switch spell := want[slot].Spell; {
+		case want[slot].Item != "":
+			if cell.A != 2 || cell.B != bound.Code || !bytes.Equal(cell.Data, stream) {
+				t.Errorf("item cell %d = %+v, want %#x % x", slot, cell, bound.Code, stream)
+			}
+		case spell == 89 || spell == 65535:
+			loaded[slot] = ui.Shortcut{}
+			if cell.A != 0 || cell.B != 0 || len(cell.Data) != 0 {
+				t.Errorf("custom spell cell %d = %+v, want empty", slot, cell)
+			}
+		default:
+			at, known := bookSlots[spell]
+			if cell.A != 1 || len(cell.Data) != 0 || known && cell.B != at {
+				t.Errorf("spell %d cell %d = %+v, want book slot %d", spell, slot, cell, at)
+			}
+		}
+	}
+	original := &FrontEnd{InstallResources: f.InstallResources}
+	if _, town, err := original.RestoreOriginal(withoutEngineDocument(t, raw)); err != nil || !town || original.quickSpells != loaded {
+		t.Fatalf("original SAV: town=%t %v\n%v\nwant\n%v", town, err, original.quickSpells, loaded)
+	}
+	absent := sav.SecondBuffer{A: 2, B: 0x7777, Data: []byte{9, 8, 7}}
+	var cells [9]sav.SecondBuffer
+	cells[5] = absent
+	original.Town.second.kept = original.Town.second.kept.withCells(cells)
+	original.takeShortcutCells(false, original.Table)
+	s, label, err := original.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := original.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cell := tailOf(again).Buffers[5]; cell.A != absent.A || cell.B != absent.B || !bytes.Equal(cell.Data, absent.Data) {
+		t.Errorf("a cell no binding is read from became %+v", cell)
 	}
 }

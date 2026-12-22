@@ -73,6 +73,14 @@ func TestOriginalMapRegistryReadsSpeedMultiplierAndScanShift(t *testing.T) {
 	if err != nil || bare.Path.SpeedMultiplier != 8 || bare.Scan.ScanShift != 7 {
 		t.Fatalf("missing keys give %d and %d, %v; want 8 and 7", bare.Path.SpeedMultiplier, bare.Scan.ScanShift, err)
 	}
+	// The guard floor of ai.reg: its stored name is cut to 15 characters.
+	floor := synth.Reg(0, []synth.RegNode{{Name: "Scanning", Kind: 1, Children: []synth.RegNode{{Name: "MinimalGuardRan", Kind: 2, Int: 30}}}})
+	if got, err := data.OriginalGuardRange(floor); err != nil || got != 30 {
+		t.Fatalf("guard range %d, %v; want 30", got, err)
+	}
+	if got, err := data.OriginalGuardRange(scanReg(8, 7)); err != nil || got != 10 {
+		t.Fatalf("missing guard range gives %d, %v; want 10", got, err)
+	}
 }
 
 func TestOriginalMapRegistryRefusesValuesThatBreakTheArithmetic(t *testing.T) {

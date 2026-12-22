@@ -31,11 +31,8 @@ func (mw *mapWorld) residue() SnapshotResidue {
 // first frame draws is the restored exploration and not the freshly opened
 // map's.
 //
-// THE FOG PLANE IS REFUSED ON A DIMENSION MISMATCH rather than clamped. A
-// mismatch means the map changed under the save, and overlaying the bytes would
-// paint one map's exploration onto another's cells — a wrong picture nobody
-// could read as wrong. Everything else in the residue is keyed by entity id and
-// an id the reopened world does not hold is simply never looked up.
+// A fog plane of other dimensions is refused: the map changed under the
+// save. The rest is keyed by entity id; an absent id is never looked up.
 func (mw *mapWorld) applyResidue(r SnapshotResidue) {
 	for _, c := range residueCarriers {
 		c.restore.snapshot(mw, r)
@@ -49,14 +46,8 @@ func (mw *mapWorld) applyResidue(r SnapshotResidue) {
 // checkpoints use restoreNativeFog instead: constructor exploration must not
 // add cells to a snapshot captured between scheduled visibility samples.
 //
-// IT ONLY EVER ORs, WHICH IS THE ORIGINAL'S OWN LOAD ARM (TERR-FOG-145): that
-// arm ORs the bit into each tile word and clears nothing, so a cell this build
-// has already lit is not un-lit by a record that does not carry it.
-//
-// THE DIMENSIONS ARE REFUSED ON A MISMATCH rather than clamped. A mismatch
-// means the plane was recorded over a different map, and overlaying the bytes
-// would paint one map's exploration onto another's cells — a wrong picture
-// nobody could read as wrong.
+// It only ORs, as the original's LOAD does (TERR-FOG-145). A plane of other
+// dimensions belongs to a different map and is refused.
 func (mw *mapWorld) applyExplored(cols, rows int, explored []byte) bool {
 	if mw.fog == nil || cols != mw.fog.cols || rows != mw.fog.rows {
 		return false
@@ -68,10 +59,7 @@ func (mw *mapWorld) applyExplored(cols, rows int, explored []byte) bool {
 	for i := 0; i < n; i++ {
 		mw.fog.explored[i] |= explored[i]
 	}
-	// THE PUSH IS WHAT PUTS IT ON SCREEN, and it is guarded for the reason
-	// every hand-built mapWorld in this package's own tests is a legal one:
-	// a driver with no world and no viewer is what those fixtures are, and
-	// this method must be drivable over one.
+	// The push puts it on screen; a driver may have no world or viewer.
 	if mw.world != nil && mw.view != nil {
 		mw.push()
 	}
@@ -136,6 +124,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 			return Snapshot{}, "", err
 		}
 		s.shop = f.captureShop()
+		f.campaign().recordShortcuts(f, &s, false)
 		return s, fmt.Sprintf("town - gold %d", s.Gold), nil
 	}
 	if f.liveMission == 0 {
@@ -152,14 +141,13 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	captureWorldCarriers(f.live.world, &s)
 	s.Residue = f.live.residue()
 	f.campaign().captureMission(f, &s)
+	f.campaign().recordShortcuts(f, &s, true)
 	s.ApplicationState, err = f.captureApplicationState(f.live)
 	if err != nil {
 		return Snapshot{}, "", err
 	}
 	if f.live.view != nil {
-		// SaveApplication leaves the camera zero when the viewer has none, and
-		// a zero zoom is not a camera this build can restore, so it is the
-		// signal that there is nothing to record.
+		// A zero zoom is no camera: the viewer has none to record.
 		if view := f.live.view.SaveApplication(); view.Zoom > 0 {
 			s.CameraSet, s.CameraX, s.CameraY, s.CameraZoom = true, view.ViewX, view.ViewY, view.Zoom
 		}
@@ -174,11 +162,8 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 			return Snapshot{}, "", err
 		}
 	}
-	// THE PARTY THE MISSION WAS OPENED WITH, not f.Carried: f.Carried is
-	// what the LAST finished mission handed over, and a save taken inside
-	// mission n has to reopen n with the party n was started with — that is
-	// what makes the reopened world's entity ids line up with the ids the
-	// saved world holds (plan D-2).
+	// The party the mission was opened with, not f.Carried, which the last
+	// finished mission left: the reopened world's entity ids follow it.
 	liveParty := f.liveParty
 	if f.live.mission != nil {
 		n := f.live.mission.entryCount
@@ -194,30 +179,15 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		s.CurrentPartyIDs = append([]sim.EntityID(nil), f.live.mission.ids[:min(len(f.live.mission.ids), len(s.Party))]...)
 		s.CurrentRoster = make(map[sim.EntityID]mapload.PartyMember)
 		for id, p := range f.live.mission.state.Start.Roster {
-			// A healthy Start.Roster never names an entry-party id to begin
-			// with (it holds NPCs and hires, not player-controlled party
-			// members), but a file loaded from before this exclusion existed
-			// can still carry one, because restoreCurrentPartyMembers copies a
-			// saved CurrentRoster straight into Start.Roster, unfiltered. Left
-			// in, it would be restated into CurrentRoster on every later SAVE
-			// forever. s.CurrentPartyIDs, just computed above, already carries
-			// this hero, so nothing is lost by excluding it here.
+			// An older file can name a party hero here; s.CurrentPartyIDs holds him,
+			// and a second entry would return with every later SAVE.
 			if slices.Contains(s.CurrentPartyIDs, id) {
 				continue
 			}
 			s.CurrentRoster[id] = mapload.CloneParty([]mapload.PartyMember{p})[0]
 		}
-		// Only the tail beyond the entry party (a companion syncJoinedHeroes
-		// promoted mid-mission) belongs here. s.Party/s.CurrentPartyIDs above
-		// already carry the entry party itself; restating it here duplicated
-		// every party hero into Start.Roster on LOAD (restoreCurrentPartyMembers
-		// copies a saved CurrentRoster straight into it, unfiltered), and
-		// missionAppearanceArt's own Start.Roster loop then drew each one with
-		// its Roster (NPC) class instead of its party (hero) body -- it has no
-		// exclusion for an id that is also a current party member. A healthy
-		// load's own Start.Roster never names a party hero to begin with (it
-		// holds NPCs and hires, not player-controlled party members), so this
-		// loop restating one from mission.party was never filling a real gap.
+		// Only companions who joined during the mission: s.Party holds the entry
+		// party, and a hero repeated here would be drawn with his Roster class.
 		for i, id := range f.live.mission.ids {
 			if i < len(s.CurrentPartyIDs) {
 				continue
@@ -305,6 +275,7 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	f.resetTownSurface(c)
 	if c.townOnly {
 		releaseWorldAudio(f.runtimeAudio(), f.endLive())
+		f.campaign().takeShortcuts(f, false)
 		if c.guestWaiting {
 			return
 		}
@@ -317,6 +288,7 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	// change how the still-running map resolves a body on its next frame.
 	f.Units = c.units
 	c.activate()
+	f.campaign().takeShortcuts(f, true)
 	if f.live != nil && f.live.applicationState != nil {
 		f.wimpyMode = normalizedWimpy(f.live.applicationState.Original.Wimpy)
 	}
@@ -329,12 +301,7 @@ func (f *FrontEnd) resetTownSurface(c *restoreCandidate) {
 	if f.campaign().keepsTownSurface(c) {
 		return
 	}
-	// A genuinely different loaded game must not inherit ANY of the previous
-	// game's own townScreen session state — not only the world map
-	// (`DIV-128`/`DIV-137`/`DIV-138`), but the room, conversation, shop
-	// presentation and party-keyed composition caches too (round 2 of this
-	// story's own adversarial review, P finding): resetForNewGame's own doc
-	// enumerates the whole population.
+	// A loaded game inherits no town screen state of the previous one.
 	f.townUI.resetForNewGame()
 	if t := f.townUI; t != nil && !c.newGame {
 		t.schoolSpent = [schoolLatchCount]bool{}

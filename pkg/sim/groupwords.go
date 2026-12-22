@@ -191,7 +191,7 @@ func setGroupWords(w *World, g *SavedGroup, members []int, o groupOrder, v group
 		case noticeGiven:
 			g.AI[0x38] = v.notice
 		case noticeCentroid:
-			g.AI[0x38] = centroidNotice(w.entities, members)
+			g.AI[0x38] = centroidNotice(w.entities, members, w.guardFloor())
 		}
 	}
 	if o.words&wordRadius != 0 {
@@ -199,7 +199,7 @@ func setGroupWords(w *World, g *SavedGroup, members []int, o groupOrder, v group
 		case radiusNotice:
 			g.AI[0x2d] = g.AI[0x38]
 		case radiusSpread:
-			g.AI[0x2d] = w.game.groupRoute.spreadRadius(g.AI[0x2c], g.AI[0x20], v.guardRange)
+			g.AI[0x2d] = w.game.groupRoute.spreadRadius(g.AI[0x2c], g.AI[0x20], v.guardRange, w.guardFloor())
 		case radiusLatch:
 			w.latchWords(g)
 		}
@@ -254,12 +254,12 @@ func groupSpread(ents []Entity, members []int, centre cell) (spread, sight, wide
 // centroidNotice is noticeCentroid: noticeBase about the members' sub-cell
 // mean, the centre zero for no member. The native group record's base takes
 // it too (freezeGroups).
-func centroidNotice(ents []Entity, members []int) uint8 {
+func centroidNotice(ents []Entity, members []int, floor int32) uint8 {
 	var cx, cy int32
 	if len(members) > 0 {
 		cx, cy = groupCentroid(ents, members, subCellMean)
 	}
-	return noticeBase(ents, members, cx, cy)
+	return noticeBase(ents, members, cx, cy, floor)
 }
 
 // RootGroupRecord is the Group a current SAV's actor root builds for an

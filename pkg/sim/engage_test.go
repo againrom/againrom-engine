@@ -289,14 +289,14 @@ func TestTheNoticeRadiusIsTheArithmeticTheLawNames(t *testing.T) {
 	// One member: its distance from its own centroid is 0, so the geometry term is
 	// its own range alone and the floor is what wins.
 	lone := []Entity{{ID: 1, X: 9, Y: 9, ScanRange: engSight}}
-	if got, want := noticeBase(lone, []int{0}, 9, 9), uint8(minimalGuardRange); got != want {
+	if got, want := noticeBase(lone, []int{0}, 9, 9, minimalGuardRange), uint8(minimalGuardRange); got != want {
 		t.Errorf("a lone member's notice base is %d, want the floor %d", got, want)
 	}
 	// Two members far apart: the geometry beats the floor, and the term is the
 	// widest member's own distance from the centroid plus THAT MEMBER'S range.
 	spread := []Entity{{ID: 1, X: 0, Y: 0, ScanRange: engSight}, {ID: 2, X: 40, Y: 0, ScanRange: engSight}}
 	cx, cy := groupCentroid(spread, []int{0, 1}, subCellMean)
-	if got, want := noticeBase(spread, []int{0, 1}, cx, cy), uint8(20+engSight); got != want {
+	if got, want := noticeBase(spread, []int{0, 1}, cx, cy, minimalGuardRange), uint8(20+engSight); got != want {
 		t.Errorf("a group spread over 40 cells has notice base %d, want %d", got, want)
 	}
 	// And the reader widens whatever base it is given by exactly the arm's
@@ -323,7 +323,7 @@ func TestNoCandidateAGroupCanSeeIsEverClipped(t *testing.T) {
 				ents := []Entity{{ID: 1, X: ax, Y: ay, ScanRange: 4}, {ID: 2, X: bx, Y: 7, ScanRange: 9}}
 				w := engWorld(t, Relations{}, ents...)
 				cx, cy := groupCentroid(ents, members, subCellMean)
-				r := int64(noticeBase(ents, members, cx, cy))
+				r := int64(noticeBase(ents, members, cx, cy, minimalGuardRange))
 				stamp := w.groupSight(aiSight, members)
 				for px := int32(-3); px < 40; px++ {
 					for py := int32(-3); py < 20; py++ {
@@ -451,7 +451,7 @@ func TestAGuardingGroupClipsAtItsFrozenBaseNotLiveGeometry(t *testing.T) {
 		t.Fatalf("the live centroid is (%d,%d), want the symmetric (%d,%d) this test's arithmetic "+
 			"assumes", cx, cy, startX, startY)
 	}
-	liveBase := noticeBase(w.entities, []int{indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)}, cx, cy)
+	liveBase := noticeBase(w.entities, []int{indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)}, cx, cy, minimalGuardRange)
 	live := int64(noticeRadius(liveBase))
 	if live <= frozen {
 		t.Fatalf("a fresh recompute (%d) is not wider than the frozen radius (%d); this test needs "+

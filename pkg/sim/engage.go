@@ -4,16 +4,26 @@ import "sort"
 
 // Group engagement runs through the World's registry and its actor orders.
 
-// minimalGuardRange is the floor under a group's notice radius.
-//
-// It is a FILE-CARRIED customisation limit and the only one in this file: it is
-// `[Scanning] MinimalGuardRange` in `World\Data\ai.reg`, which ships as 8 against
-// a code default of 10 — so the code default is never the effective floor
-// (AI-RADIUS-014). Lifting it changes a shipped file's bytes and no code.
-//
-// It is written here rather than read, because this tree reads no registry. The
-// seam is a registry read reaching the world, and it lands on this constant.
+// minimalGuardRange is the shipped floor under a group's notice radius, run by
+// a World whose install states none (BuildRules.MinimalGuardRange).
 const minimalGuardRange = 8
+
+// guardFloor is the floor the World runs under (AI-450, R2-ENGINE-3007).
+func (w *World) guardFloor() int32 {
+	if w.build.MinimalGuardRange == nil {
+		return minimalGuardRange
+	}
+	return *w.build.MinimalGuardRange
+}
+
+// raiseToGuardFloor compares the sum with the whole floor and stores the
+// floor's low byte (R2-ENGINE-3008).
+func raiseToGuardFloor(sum uint8, floor int32) uint8 {
+	if int32(sum) < floor {
+		return uint8(floor)
+	}
+	return sum
+}
 
 // noticeMargin is the 4 the guard arm adds to the group's base radius
 // (AI-RADIUS-014). Guard adds jitter once when its latch flips (guardLatch).
@@ -425,7 +435,7 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 // the frozen base is stored at. It is a customisation limit and not
 // reachable on any map this tree can load — a map is at most 136 cells on
 // a side — but it is what a wider map would meet.
-func noticeBase(ents []Entity, members []int, cx, cy int32) uint8 {
+func noticeBase(ents []Entity, members []int, cx, cy, floor int32) uint8 {
 	centre := cell{x: cx, y: cy}
 	var widest uint8
 	for _, i := range members {
@@ -433,10 +443,7 @@ func noticeBase(ents []Entity, members []int, cx, cy int32) uint8 {
 			widest = v
 		}
 	}
-	if widest < minimalGuardRange {
-		widest = minimalGuardRange
-	}
-	return widest
+	return raiseToGuardFloor(widest, floor)
 }
 
 // noticeRadius is the circle a guarding group notices things inside: the
@@ -544,7 +551,7 @@ func (w *World) freezeGroups(ents []Entity) []groupAI {
 		}
 	}
 	for i := range out {
-		out[i].base = centroidNotice(ents, members[[2]uint32{out[i].owner, out[i].group}])
+		out[i].base = centroidNotice(ents, members[[2]uint32{out[i].owner, out[i].group}], w.guardFloor())
 		if w.HumanOwner(out[i].owner) {
 			out[i].order = orderStandGround
 		} else {

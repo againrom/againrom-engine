@@ -207,7 +207,7 @@ func TestSubCommandOneReFreezesTheNoticeBase(t *testing.T) {
 	if !ok || order != orderGuard {
 		t.Fatalf("sub-command 1 left order=%d ok=%v, want Guard", order, ok)
 	}
-	wantBase := noticeBase(w.entities, []int{i}, w.entities[i].X, w.entities[i].Y)
+	wantBase := noticeBase(w.entities, []int{i}, w.entities[i].X, w.entities[i].Y, minimalGuardRange)
 	if gotBase != wantBase {
 		t.Fatalf("the re-frozen base is %d, want %d (the present geometry's own answer)", gotBase, wantBase)
 	}

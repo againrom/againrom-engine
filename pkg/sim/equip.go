@@ -23,6 +23,15 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 	return true
 }
 
+// AddArmourBlock adds a worn piece's armour block to a unit no rearm rebuilds
+// (R2-ENGINE-4569).
+func (w *World) AddArmourBlock(id EntityID, defence, absorption int32) {
+	if i := indexOfEntity(w.entities, id); i >= 0 {
+		w.entities[i].Defence += defence
+		w.entities[i].Absorption += absorption
+	}
+}
+
 func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 	if w.entities[i].ActorLoad.Source.Class != 0 {
 		n := w.sourceMutationCopy(i)

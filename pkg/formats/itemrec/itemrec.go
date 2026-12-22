@@ -3,7 +3,10 @@
 // effect and after tags 0x2c..0x30 (ITEM-152, R2-SESSION-516, R2-SESSION-671).
 package itemrec
 
-import "errors"
+import (
+	"encoding/binary"
+	"errors"
+)
 
 const (
 	// TagPrice is the price attribute; an effect of this tag gives no pair.
@@ -16,6 +19,11 @@ const (
 	// and a spread.
 	TagRangedFirst = 0x2c
 	TagRangedLast  = 0x30
+	// TagMarker opens the effect pairs of a client item's stream (ITEM-152,
+	// R2-ENGINE-5315).
+	TagMarker = 0x33
+	// MaxPairs is the pairs a record's four count bits hold (R2-SESSION-671).
+	MaxPairs = 15
 )
 
 // Effect is one effect as a record holds it: the tag (effect +0x3c), the
@@ -81,4 +89,23 @@ func Fit(effects []Effect, max int) []Effect {
 		}
 	}
 	return effects
+}
+
+// Stream is the tag stream of a client item with effects: its attributes, the
+// price in their price tag, then the marker and the effect pairs.
+func Stream(attributes []byte, price uint32, pairs [][2]byte) []byte {
+	out := append([]byte{}, attributes...)
+	for at := 0; at < len(out); at += 2 {
+		if out[at] == TagPrice {
+			if at+5 <= len(out) {
+				binary.LittleEndian.PutUint32(out[at+1:], price)
+			}
+			at += 3
+		}
+	}
+	out = append(out, TagMarker, 0)
+	for _, p := range pairs {
+		out = append(out, p[0], p[1])
+	}
+	return out
 }

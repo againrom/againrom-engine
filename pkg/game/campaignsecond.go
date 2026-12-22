@@ -328,3 +328,11 @@ func (t *Town) campaignStage() int32 {
 }
 
 func (secondCampaignRules) shortcutLayout() ui.ShortcutLayout { return ui.SecondShortcutLayout }
+
+func (secondCampaignRules) recordShortcuts(f *FrontEnd, s *Snapshot, onMap bool) {
+	s.second.recordCells(s.QuickSpells, f.shortcutPack(onMap, f.Table), f.Table)
+}
+
+func (secondCampaignRules) takeShortcuts(f *FrontEnd, onMap bool) {
+	f.takeShortcutCells(onMap, f.Table)
+}

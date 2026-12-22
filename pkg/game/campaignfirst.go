@@ -175,3 +175,7 @@ func (c chapterTownCampaign) townShop() *Shop {
 }
 
 func (firstCampaignRules) shortcutLayout() ui.ShortcutLayout { return ui.FirstShortcutLayout }
+
+func (firstCampaignRules) recordShortcuts(*FrontEnd, *Snapshot, bool) {}
+
+func (firstCampaignRules) takeShortcuts(*FrontEnd, bool) {}

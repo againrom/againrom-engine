@@ -247,13 +247,6 @@ func TestSecondDefenderListReachesFiveCellsFromTheDefendedUnit(t *testing.T) {
 	}
 }
 
-// A guarding group's notice base is floored at 8 cells in the second game.
-func TestSecondGuardPostRadiusFloorIsEight(t *testing.T) {
-	if minimalGuardRange != 8 {
-		t.Fatalf("floor %d, want 8", minimalGuardRange)
-	}
-}
-
 // A second-game mover walking the far search's route over a cost plane ends on
 // its goal, and two runs of the same world hash alike tick for tick.
 func TestSecondWalkOverACostPlaneIsDeterministic(t *testing.T) {

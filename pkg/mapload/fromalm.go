@@ -94,74 +94,16 @@ func unitCell(u alm.Unit) (x, y int32) {
 	return int32(u.X >> 8), int32(u.Y >> 8)
 }
 
-// FromALM builds a world from a decoded map: one entity per placed unit, in the
-// map's own unit-slice order, and the map's extent as the world's bounds. A
-// unit's cell is unitCell's, above.
+// FromALM builds a world from a decoded map alone: FromALMWith with no table,
+// so nothing is resolved and every unit takes SpawnHP on both health fields.
 //
-// Every entity is born at SpawnHP on both health fields, and this is the ONE
-// place in the tree that sets either. It takes no table, so nothing is consulted
-// for a per-class maximum and a world stays a function of the decoded map alone.
+// Unit i of the map's slice takes id i and its record's class key, sign
+// extended; whether the key names a class is the render side's question. The
+// ids are not an identity the map records. The planes and the relation are the
+// map's own, but a placed structure needs the table's Buildings, so a bridge
+// or doorway cell stays blocked here.
 //
-// It is DEFINED IN TERMS of FromALMWith rather than standing beside it. There is
-// one world-building implementation, so "this entry point keeps its behaviour
-// exactly" cannot decay into two paths that agree today: a nil table resolves
-// nothing, so every placement takes the provisional pair by the same code that
-// would have given it a decoded one.
-//
-// An entity's class id is the class key its unit record stores, carried raw:
-// the int16-to-int32 conversion IS the sign extension of the format tier's
-// typed field. No registry is consulted — whether the key names a class is the
-// render side's question — so a world stays a function of the decoded map
-// alone.
-//
-// The i-th unit takes id i, counting from zero. Ids are therefore the slice
-// indices — unique by construction. They are an artefact of this transform and
-// not an identity the map records carry, so a world cannot be matched back
-// against the map it came from.
-//
-// The constructor's error is discarded rather than propagated into a signature
-// no caller could act on, and every way it can be raised is closed here by
-// construction: the ids are indices and so never duplicate, the mode is a
-// defined constant written on the line below, and all three planes are sized
-// from the same extent this function narrows the bounds from — exactly that many
-// bytes apiece, none of the block plane's setting a bit above bit 1 — so neither
-// the length check nor the reserved-bit check can fire.
-//
-// The world routes in the canonical mode and is handed THE PLANES THE MAP ITSELF
-// DESCRIBES: for blocking, water, mountain, the impassable flag, the placed
-// scenery layer and the eight-cell ring; beside them what each cell costs a
-// ground mover to enter and how high it stands. Canonical is named rather
-// than left to the zero value, because a loader is exactly the caller a defaulted
-// mode would slip past.
-//
-// A PLACED STRUCTURE REACHES THAT PLANE ONLY THROUGH THE TABLE. It is not a
-// sixth arm: it is applied after the five, per footprint cell, and may SUBTRACT
-// a block the arms put there, which is how a bridge crosses water and a doorway
-// opens a wall. Its inputs — a rectangle and two 32-bit cell sets — live in the
-// definition table's Buildings collection, so a world built the single-argument
-// way carries no structure at all and its deck and doorway cells stay blocked.
-// That is the same disclosure this comment has always made, now with a way out
-// of it: pass a table.
-//
-// THE MAP ALSO AUTHORS WHO IS HOSTILE TO WHOM. Its type-5 roster carries one
-// diplomacy row per record, and relationFrom below replays the engine's own
-// map-load store of it into the world's relation; the world is built through the
-// constructor that takes one. Until this existed a loaded map produced a world in
-// which nobody was hostile to anybody, so no group ever found an enemy and a
-// mission opened with its monsters standing still — the relation is what makes a
-// shipped map fight without being told to. A map carrying no type-5 record still
-// produces exactly that older world, by carrying no rows at all.
-//
-// A nil map is an extent of nothing: no bounds, no entities and no cells. It is
-// answered rather than refused for the reason the derivation is total — this
-// signature has no error a caller could act on, so every shape a map can take has
-// to have an outcome.
-//
-// The world shares no memory with the map. Entities are built into a slice of
-// this function's own, which the constructor copies again, an entity holds only
-// integers, and each of the three planes is a fresh slice the constructor copies
-// as well: nothing in the returned world reaches back into m, and stepping it
-// cannot change what m says.
+// A nil map is an empty extent. The world shares no memory with the map.
 func FromALM(m *alm.Map) *sim.World {
 	// The error is discarded rather than propagated into a signature no caller
 	// could act on, and the one way it can be raised is closed here by
@@ -394,21 +336,8 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			start.SackCells = append(start.SackCells, sim.CellPoint{X: sack.X, Y: sack.Y})
 		}
 	}
-	carryOnly := t != nil && t.CarryStockOnly
-	initialStock := loadout
-	if carryOnly {
-		initialStock = nil
-		for _, stock := range authoredStock {
-			var items []sim.ItemInstance
-			for _, element := range stock.items {
-				items = append(items, element.item)
-			}
-			initialStock = append(initialStock, sim.Stock{ID: stock.id, ItemInstances: items})
-		}
-		initialStock = append(initialStock, loadout...)
-	}
 	w, err := sim.NewStructuredWorld(Seed, b, sim.ModeCanonical, Planes(m, t), ents, nil,
-		relationFor(groups, nil), authoredSacks, initialStock, spellsFor(t),
+		relationFor(groups, nil), authoredSacks, loadout, spellsFor(t),
 		ghostTemplate(t), Structures(m, t))
 	if err != nil {
 		return nil, nil, err
@@ -433,9 +362,6 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	// yet.
 	declareItemWeights(w, t)
 	for _, stock := range authoredStock {
-		if carryOnly {
-			break
-		}
 		var healthDelta, manaDelta int32
 		var inherited [sim.EquipSlots]sim.ItemInstance
 		placement := units[int(stock.id)]
@@ -464,20 +390,23 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 				retained = append(retained, item)
 			}
 			e, _ := w.Entity(stock.id)
-			if !e.Humanoid {
-				slot = 0
-			}
 			worn, _ := w.EquippedItems(stock.id)
 			displace := EquipmentDisplacement(slot, item.Code, worn, t)
-			if !w.ReceiveStockItem(stock.id, item, slot, displace, element.use, retained...) {
+			slot, use := t.stockUse().admits(e, roster[stock.id].Mage, item, slot, displace, element.use, t)
+			if !w.ReceiveStockItem(stock.id, item, slot, displace, use, retained...) {
 				return nil, nil, fmt.Errorf("mapload: stock item %#04x could not reach actor %d", item.Code, stock.id)
 			}
+			if use && !e.Humanoid && slot > 0 {
+				now, _ := w.EquippedItems(stock.id)
+				before, after := wornArmour(worn, t), wornArmour(now, t)
+				w.AddArmourBlock(stock.id, after.Defence-before.Defence, after.Absorption-before.Absorption)
+			}
 			after, _ := w.Entity(stock.id)
-			if element.use && item.Kind == 3 {
+			if use && item.Kind == 3 {
 				healthDelta += after.HP - e.HP
 				manaDelta += after.Mana - e.Mana
 			}
-			if element.use && (slot > 0 || e.PotionStats != after.PotionStats) {
+			if use && (slot > 0 || e.PotionStats != after.PotionStats) {
 				if member, ok := roster[stock.id]; ok {
 					if _, ok := RearmWithLayers(w, stock.id, member.Hero, member.Profile, nil, true, t, e.RotationSpeed, nil,
 						InitialEquipment{Placed: true, Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta}); !ok {

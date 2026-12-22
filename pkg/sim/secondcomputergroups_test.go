@@ -39,7 +39,7 @@ func TestMissionStartKeepsEveryBuiltThreshold(t *testing.T) {
 
 // guardFloorGroup is the mission-start Group of slot 3 holding two members
 // at (20,20) and (22,20) with the given sight, in a World running script s.
-func guardFloorGroup(t *testing.T, s *Script, sight uint8) SavedGroup {
+func guardFloorGroup(t *testing.T, s *Script, sight uint8, floor *int32) SavedGroup {
 	t.Helper()
 	a, b := engFighter(2, leashSlot, 20, 20), engFighter(3, leashSlot, 22, 20)
 	a.Group, b.Group, a.ScanRange, b.ScanRange = 1, 1, sight, sight
@@ -48,6 +48,7 @@ func guardFloorGroup(t *testing.T, s *Script, sight uint8) SavedGroup {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.SetBuildRules(BuildRules{MinimalGuardRange: floor})
 	groups, _, present := w.SavedGroups()
 	if !present {
 		t.Fatal("fixture: no Group registry at mission start")
@@ -72,13 +73,18 @@ func TestSecondMissionStartGuardBelowTheFloorTakesTwenty(t *testing.T) {
 		name                  string
 		script                *Script
 		sight                 uint8
+		floor                 int32
 		programme, sum, value uint8
 	}{
-		{"second game below the floor", second(), 5, secondGuardRoute, 6, 20},
-		{"second game at or above the floor", second(), 9, secondGuardRoute, 10, 10},
-		{"first game below the floor", nil, 5, orderGuard, 6, minimalGuardRange},
+		{"second game below the floor", second(), 5, 8, secondGuardRoute, 6, 20},
+		{"second game at or above the floor", second(), 9, 8, secondGuardRoute, 10, 10},
+		{"second game below an install's floor", second(), 9, 30, secondGuardRoute, 10, 20},
+		{"first game below the floor", nil, 5, 8, orderGuard, 6, 8},
+		{"first game below an install's floor", nil, 9, 30, orderGuard, 10, 30},
+		{"first game above an install's floor", nil, 5, 3, orderGuard, 6, 6},
+		{"the floor's low byte is stored", nil, 5, 300, orderGuard, 6, 44},
 	} {
-		g := guardFloorGroup(t, tc.script, tc.sight)
+		g := guardFloorGroup(t, tc.script, tc.sight, &tc.floor)
 		if g.AI[0x20] != tc.programme || g.AI[0x2c] != tc.sum || g.AI[0x2d] != tc.value || g.AI[0x38] != tc.value || g.AI[0x39] != 0 {
 			t.Errorf("%s: programme %d sum %d radius %d base %d +0x39 %d, want %d, %d, %d, %d and 0", tc.name,
 				g.AI[0x20], g.AI[0x2c], g.AI[0x2d], g.AI[0x38], g.AI[0x39], tc.programme, tc.sum, tc.value, tc.value)
