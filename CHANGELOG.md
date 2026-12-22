@@ -48,6 +48,8 @@ modder or developer can notice gets no entry.
 - [ROM1] The sparkle on the first character generation page flashes at random places on the three difficulty pictures, the amulet and OK, with a pause of changing length; before, it went round eight fixed points.
 - [ROM1] In the main menu you can press the button beside an item, drag the pointer onto the item and release: it opens, as in the original.
 - [ROM1] Backspace in the name field of the Save Game window removes one character even when the name is selected; before, it cleared the whole name.
+- [ROM1] In the Load window, OK is dark and does nothing while there are no saves, as in the original; before, it closed the window.
+- [BASE] The moving parts of a large building seen only in part now run or stand still as in the original, and when the building comes back into sight they go on from where they stopped instead of jumping.
 
 ### For map makers and modders
 

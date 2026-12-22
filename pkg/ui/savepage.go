@@ -423,8 +423,11 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 		Framed:  true,
 		BarGap:  3,
 		RowHint: true,
-		Message: loadMessageBox,
-		Confirm: PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
+		// Ok is drawn dark and takes no press while no save is listed
+		// (SESS-296).
+		OKNeedsSave: true,
+		Message:     loadMessageBox,
+		Confirm:     PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
 	})
 	for i, caption := range []string{w.OK, w.Delete, w.Cancel} {
 		p.Buttons[i] = PageButton{Rect: image.Rect(149+i*122, 368, 246+i*122, 392), Caption: caption}

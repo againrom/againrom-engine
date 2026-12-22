@@ -28,6 +28,12 @@ func fogPairBits(state uint8) uint16 {
 	return 0
 }
 
+// fogQuadBits is the OR of the raw pairs at cell (col,row)'s four corners.
+func (v *Viewer) fogQuadBits(col, row int) uint16 {
+	return fogPairBits(v.rawFogAt(col, row)) | fogPairBits(v.rawFogAt(col+1, row)) |
+		fogPairBits(v.rawFogAt(col, row+1)) | fogPairBits(v.rawFogAt(col+1, row+1))
+}
+
 // SetFog projects an ordinary fog sample without changing its backing slice.
 // Cheat exploration and transient visibility live only in the client plane.
 func (v *Viewer) SetFog(plane []byte, cols, rows int) {

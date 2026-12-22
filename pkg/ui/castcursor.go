@@ -99,11 +99,7 @@ func (v *Viewer) castSightCell(col, row int) bool {
 	if !v.castNeedsSight {
 		return true
 	}
-	var pair uint16
-	for _, c := range [4][2]int{{col, row}, {col + 1, row}, {col + 1, row + 1}, {col, row + 1}} {
-		pair |= fogPairBits(v.rawFogAt(c[0], c[1]))
-	}
-	return pair == 0xc000
+	return v.fogQuadBits(col, row) == fogPairBits(FogVisible)
 }
 
 // castVictimAt is the unit decide would name for a cast click, less a unit the

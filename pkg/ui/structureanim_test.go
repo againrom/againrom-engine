@@ -7,6 +7,7 @@ package ui
 // or continuing on the tick clock alone.
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -106,28 +107,66 @@ func TestStructureAnimationFreezesOutOfCurrentSight(t *testing.T) {
 	}
 }
 
-// TestStructureAnimationResumesFromLiveCounterOnReturn is the other half:
-// once a structure's cell returns to current sight, it advances from
-// whatever the shared live counter is now -- exactly the plain
-// AnimateStructureStates behaviour this pass leaves alone while visible --
-// and not from a resumed count starting at its own frozen value.
-func TestStructureAnimationResumesFromLiveCounterOnReturn(t *testing.T) {
+// TestStructureAnimationResumesFromItsOwnPhaseOnReturn is the other half: the
+// phase is the structure's own (TERR-STRUCT-102), so on its return to sight it
+// goes on from the frame it stopped at, not from the shared counter.
+func TestStructureAnimationResumesFromItsOwnPhaseOnReturn(t *testing.T) {
 	g, set := structureAnimGrid()
 	v := newStructureViewer(t, g, set, true)
 	now := time.Unix(0, 0)
 	now = driveObjectAnim(v, now, 0)
 	v.SetFog(allVisiblePlane(8, 8), 8, 8)
 	now = driveObjectAnim(v, now, 1)
+	stopped := v.AnimationCounter()
+	structureFrameAt(v, 7)
 
 	v.SetFog(allExploredPlane(8, 8), 8, 8)
 	now = driveObjectAnim(v, now, 5)
 	frozen := structureFrameAt(v, 7)
 
 	v.SetFog(allVisiblePlane(8, 8), 8, 8)
-	resumed := structureFrameAt(v, 7)
-	want := wantStructureFrame(v, set.Classes[1], v.AnimationCounter())
-	if resumed != want {
-		t.Fatalf("resumed frame = %p, want the live-counter selection %p (frozen was %p)", resumed, want, frozen)
+	if got := structureFrameAt(v, 7); got != frozen {
+		t.Fatalf("frame on return = %p, want the frozen %p", got, frozen)
+	}
+	driveObjectAnim(v, now, 1)
+	want := wantStructureFrame(v, set.Classes[1], stopped+1)
+	if want == wantStructureFrame(v, set.Classes[1], v.AnimationCounter()) {
+		t.Fatal("the fixture's own phase and the shared counter select one frame")
+	}
+	if got := structureFrameAt(v, 7); got != want {
+		t.Fatalf("frame one count after the return = %p, want the next own phase %p", got, want)
+	}
+}
+
+// The last footprint column that holds a known cell decides a structure's
+// sight, over its FullHeight rows; the local player's own is always seen.
+func TestStructureSightIsTheLastKnownColumns(t *testing.T) {
+	const e, s = FogExplored, FogVisible
+	class := &terrain.StructureClass{TileWidth: 2, TileHeight: 1, FullHeight: 2}
+	// The structure stands on (2,3) and (3,3). The rows are corner rows 2 to 4
+	// at columns 2 to 4; every other corner is black.
+	for _, c := range []struct {
+		name  string
+		rows  [3][3]uint8
+		owner uint32
+		want  uint8
+	}{
+		{"left seen, right explored", [3][3]uint8{{}, {s, e, e}, {s, e, e}}, 2, FogExplored},
+		{"left explored, right seen", [3][3]uint8{{}, {e, e, s}, {e, e, s}}, 2, FogVisible},
+		{"left seen, right black", [3][3]uint8{{}, {s, 0, 0}, {s, 0, 0}}, 2, FogVisible},
+		{"seen above the footprint only", [3][3]uint8{{s, s, s}, {}, {}}, 2, FogVisible},
+		{"black", [3][3]uint8{}, 2, FogUnseen},
+		{"black, the local player's own", [3][3]uint8{}, 1, FogVisible},
+	} {
+		v := &Viewer{localOwner: 1}
+		plane := make([]byte, 64)
+		for y, row := range c.rows {
+			copy(plane[(y+2)*8+2:], row[:])
+		}
+		v.SetFog(plane, 8, 8)
+		if got := v.structureSight(c.owner, class, image.Pt(2, 3)); got != c.want {
+			t.Errorf("%s: state %d, want %d", c.name, got, c.want)
+		}
 	}
 }
 

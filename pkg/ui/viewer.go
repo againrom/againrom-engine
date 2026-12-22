@@ -556,12 +556,12 @@ type Viewer struct {
 	ruinedStructureIDs map[uint32]bool
 
 	// structurePhase is TERR-STRUCT-102's per-drawable "this+0x70" phase,
-	// mirrored one entry per structure this viewer has observed in CURRENT
-	// sight at least once: the anim counter value that structure's own phase
-	// was last advanced at (hotfix, owner report 3, DIV-1351). freezeStructurePhases
-	// is the sole writer and reader. It is presentation-only, carries no
-	// history across a fresh viewer, and is never hashed or persisted.
+	// one entry per animated structure (DIV-1351); structureCount is the anim
+	// counter they were last advanced at. freezeStructurePhases is the sole
+	// writer. They are presentation-only, carry no history across a fresh
+	// viewer, and are never hashed or persisted.
 	structurePhase map[uint32]uint32
+	structureCount uint32
 
 	// showStaticArt is whether the object sprites paint; showStaticMarkers is
 	// whether the layer's own diagnostic cross draws. They are two independent
@@ -1895,8 +1895,7 @@ func (v *Viewer) structurePlacements() []terrain.StructurePlacement {
 	}
 	// THE PER-STRUCTURE SIGHT GATE (TERR-STRUCT-102, DIV-1351): patches the
 	// entries AnimateStructureStates just selected with the shared live
-	// counter, overriding any whose own structure is not in CURRENT sight
-	// back to that structure's own frozen phase. It is a separate pass and
+	// counter to each structure's own phase. It is a separate pass and
 	// not a parameter of the call above because AnimateStructureStates has
 	// one counter for the whole map by design (structures.go's own doc on
 	// SelectStructureFrame) and this viewer is the one caller with a fog
@@ -1907,57 +1906,26 @@ func (v *Viewer) structurePlacements() []terrain.StructurePlacement {
 	return v.fogGateStructurePlacements(out)
 }
 
-// freezeStructurePhases holds each structure's own animation phase at its
-// last-observed value while that structure's cell is out of CURRENT sight —
-// TERR-STRUCT-102's "this+0x70 is advanced ... gated this+0x78==0", read as a
-// per-drawable field the original re-checks every tick, not a per-cell one
-// (owner report 3, hotfix DIV-1351: "объект не должен анимироваться если он
-// вне обзора, даже если объект раскрыт").
+// freezeStructurePhases gives each animated structure its own phase: one more
+// per count of the shared counter while its sight state is seen, unmoved while
+// it is explored or black (TERR-STRUCT-102, DIV-1351). A structure that comes
+// back into sight goes on from the phase it stopped at. One first met in sight
+// starts in step with the counter, one first met out of sight at phase 0.
 //
-// IT FREEZES; IT DOES NOT RESET. `phase = (phase+1) mod N` simply does not run
-// while gated, so the original's own last-selected phase stays selected —
-// SelectStructureFrame's `phaseFrame = timeline[phase]` keeps answering with
-// whatever phase this map last wrote for that structure. Passing animate=false
-// here instead would select the BASE grid frame (SelectStructureFrame's own
-// fallback), which is a visible snap-back to the idle sprite every time the
-// camera looks away and not what the claim states.
-//
-// VISIBILITY IS "ANY OF THE STRUCTURE'S OWN CELLS IS FogVisible RIGHT NOW",
-// decided once per structure and applied to every one of its entries: the
-// original's own single per-drawable field is Unknown in which cell it
-// mirrors, so this is an AUTHORED CHOICE rather than a decoded one, made once
-// here rather than per entry so a building spanning a sight boundary does not
-// animate one strip and freeze its neighbour.
-//
-// A STRUCTURE THIS VIEWER HAS NEVER OBSERVED IN CURRENT SIGHT holds phase 0 —
-// not the live counter AnimateStructureStates already selected with above —
-// so a structure that is merely explored (a loaded save's fog memory, never
-// yet watched by this running viewer) does not animate on the very first
-// frame either. The phase cache is presentation-only and carries no history
-// across a fresh viewer, which is the one gap this hotfix leaves open.
-//
-// RUIN IS UNAFFECTED: SelectStructureFrame's ruin arm is taken before its
-// counter argument is ever read, so passing this structure's own frozen or
-// live counter through a ruined entry gives the identical answer either way,
-// and this pass need not special-case it.
+// A frozen structure keeps its last frame, not the base grid frame that
+// animate=false selects. A ruined one is unaffected: its arm of
+// SelectStructureFrame reads no counter.
 func (v *Viewer) freezeStructurePhases(places []terrain.StructurePlacement, animated []int) {
 	if len(animated) == 0 || !v.animate || v.graphics.StaticObjects || v.ruinedStructures {
 		return
 	}
-	visible := make(map[uint32]bool)
-	for i := range places {
-		id := places[i].StructureID
-		if visible[id] {
-			continue
-		}
-		if v.fogAt(places[i].Cell.X, places[i].Cell.Y) == FogVisible {
-			visible[id] = true
-		}
-	}
 	live := v.anim.Count()
+	step := live - v.structureCount
+	v.structureCount = live
 	if v.structurePhase == nil {
 		v.structurePhase = make(map[uint32]uint32)
 	}
+	stepped := make(map[uint32]bool)
 	for _, i := range animated {
 		if i < 0 || i >= len(places) {
 			continue
@@ -1966,17 +1934,22 @@ func (v *Viewer) freezeStructurePhases(places []terrain.StructurePlacement, anim
 		if p.Class == nil {
 			continue
 		}
-		if visible[p.StructureID] {
-			v.structurePhase[p.StructureID] = live
-			continue
+		id := p.StructureID
+		if !stepped[id] {
+			stepped[id] = true
+			phase, met := v.structurePhase[id]
+			if v.placementSight(*p) == FogVisible {
+				phase += step
+				if !met {
+					phase = live
+				}
+			}
+			v.structurePhase[id] = phase
 		}
-		frozen := v.structurePhase[p.StructureID] // 0 when never yet observed
-		ruined := v.ruinedStructureIDs[p.StructureID]
 		// StructureClass.frame is package-private to pkg/render/terrain; this
-		// is that same bounds-checked lookup, reproduced rather than exported
-		// for one caller, since Frames is already this package's own public
-		// field and SelectStructureFrame is already the exported selector.
-		if idx := terrain.SelectStructureFrame(p.Class, p.GridIndex, frozen, true, ruined); idx >= 0 && idx < len(p.Class.Frames) {
+		// is that same bounds-checked lookup over the public Frames.
+		idx := terrain.SelectStructureFrame(p.Class, p.GridIndex, v.structurePhase[id], true, v.ruinedStructureIDs[id])
+		if idx >= 0 && idx < len(p.Class.Frames) {
 			p.Frame = p.Class.Frames[idx]
 		}
 	}

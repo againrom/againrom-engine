@@ -11,8 +11,8 @@ import (
 
 // TestReleaseFirstLoadEmptyRowsSelectLastAndEmptyChoiceCloses drives the first
 // game's Load window: a press on a row with no save behind it selects the last
-// save, a double click loads that stored selection, and Load or a double click
-// with an empty list closes the window (MENU-144, MISSION-067).
+// save and a double click loads that selection. With an empty list Ok
+// takes no press, a double click closes the window (MENU-144, SESS-296).
 func TestReleaseFirstLoadEmptyRowsSelectLastAndEmptyChoiceCloses(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -64,11 +64,8 @@ func TestReleaseFirstLoadEmptyRowsSelectLastAndEmptyChoiceCloses(t *testing.T) {
 		t.Fatalf("empty list selected %d, want -1", got)
 	}
 	click(t, empty, 197, 380)
-	if empty.Screen() != ui.ScreenMenu {
-		t.Fatalf("Load with no selection left screen %v, want the menu", empty.Screen())
-	}
-	if err := empty.HeadlessKey("load"); err != nil {
-		t.Fatal(err)
+	if empty.Screen() != ui.ScreenLoad {
+		t.Fatalf("a click on Ok with no save left screen %v, want the Load window", empty.Screen())
 	}
 	click(t, empty, 140, rowY(5))
 	click(t, empty, 140, rowY(5))

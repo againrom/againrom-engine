@@ -369,11 +369,11 @@ func TestLoadPageOKNeedsASave(t *testing.T) {
 			t.Errorf("%d saves: Ok disabled %v", len(saves), got)
 		}
 	}
-	// Loss control: the first game's LOAD window keeps Ok enabled.
+	// The first game's LOAD window holds the same rule (SESS-296).
 	a := newTestApp(t, appRows(1), okLoader(t))
 	a.SetSaveSeams(nil, func() []SaveEntry { return nil }, nil)
 	a.flow.openLoad(ScreenMenu)
-	if a.flow.pageButtonDisabled(a.flow.loadView(), loadOKButton) {
-		t.Fatal("the first game's Ok is disabled with no save")
+	if !a.flow.pageButtonDisabled(a.flow.loadView(), loadOKButton) {
+		t.Fatal("the first game's Ok is enabled with no save")
 	}
 }
