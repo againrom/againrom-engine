@@ -216,7 +216,7 @@ func (mw *mapWorld) unitFigure(id sim.EntityID) *image.RGBA {
 	if !ok {
 		return nil
 	}
-	fig = withMissionDoll(fig, mw.missionDoll(id))
+	fig = mw.drawnFigure(id, fig)
 	key := figureCacheKey{fig: fig, eq: mw.equipmentOf(id)}
 	if pic, tried := mw.figurePics[key]; tried {
 		return pic

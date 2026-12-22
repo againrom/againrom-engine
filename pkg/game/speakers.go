@@ -93,7 +93,7 @@ func (r *speakerResolver) liveFigure(npc int32, rec data.NPCFace) (*image.RGBA, 
 		if r.cast.worn != nil {
 			eq = r.cast.worn(a.id)
 		}
-		return r.speakerFigure(a.figure(), eq), true
+		return r.speakerFigure(r.cast.drawnAs(a.id, a.figure()), eq), true
 	}
 	return nil, false
 }
@@ -227,11 +227,16 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			actors: mw.speakerActors,
 			alive:  mw.entityAlive,
 			worn:   mw.equipmentOf,
+			drawn:  mw.drawnFigure,
 			hero:   hero,
 			units:  mw.speakerUnits,
 		}),
 	}
 	if mw.invSubjectSet {
+		// A doll given in the tick that opens the talk is composed first.
+		if mw.missionDoll(sim.EntityID(mw.invSubject.ID)) != mw.invParty.doll {
+			mw.refreshEquipment()
+		}
 		r.playerFigure = mw.invSubject.Figure
 	}
 	return r.SpeakerFace(speaker)

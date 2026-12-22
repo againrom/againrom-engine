@@ -73,3 +73,37 @@ func TestMissionDollDrawsAndCrossesSAV(t *testing.T) {
 		t.Fatalf("a mission without dolls saved %s", b)
 	}
 }
+
+// Whoever speaks as a unit in a mission's talk shows the doll a trigger gave
+// it, the picture the unit's card draws: a person the record's search finds
+// and a person the record is bound to. Doll 0 shows the unit's own again.
+func TestTalkShowsTheMissionDoll(t *testing.T) {
+	s, _, bound := twoFighterSpeakers(t)
+	mw := missionStart(t, s)
+	lady, _ := mw.unitEntity(speakerLadyNumber)
+	doll := mod.DollValue(string(mw.figures[lady].Dir), int32(mw.figures[lady].Face))
+	for _, c := range []struct {
+		name    string
+		speaker int
+		script  uint16
+	}{{"searched", 25, 1}, {"bound", int(bound), speakerSecondFighterNumber}} {
+		id, ok := mw.unitEntity(c.script)
+		own, _, shown := mw.SpeakerFace(c.speaker)
+		if !ok || !shown {
+			t.Fatalf("%s: unit %d has no face", c.name, c.script)
+		}
+		if err := mw.world.SeatMissionDolls([]sim.MissionDoll{{Unit: id, Doll: doll}}); err != nil {
+			t.Fatal(err)
+		}
+		given, _, _ := mw.SpeakerFace(c.speaker)
+		if imagesEqual(given, own) || !imagesEqual(given, mw.unitFigure(id)) {
+			t.Errorf("%s: the talk does not show the doll the unit's card draws", c.name)
+		}
+		if err := mw.world.SeatMissionDolls(nil); err != nil {
+			t.Fatal(err)
+		}
+		if back, _, _ := mw.SpeakerFace(c.speaker); !imagesEqual(back, own) {
+			t.Errorf("%s: the talk does not show the unit's own doll again", c.name)
+		}
+	}
+}

@@ -68,7 +68,8 @@ func buildInventorySubject(src entrySource, ms *Mission) (ui.InventorySubject, [
 
 	eq, fallback := missionDollEquipment(ms.World, ms.Start.IDs[0], member)
 
-	subject, extras := composeInventoryPortrait(src, uint32(ms.Start.IDs[0]), eq, memberFigureID(member))
+	subject, extras := composeInventoryPortrait(src, uint32(ms.Start.IDs[0]), eq,
+		drawnFigure(ms.World, ms.Start.IDs[0], memberFigureID(member)))
 	// WeaponFallback IS SET HERE, NOT LEFT TO A LATER CALLER (counterexample 4,
 	// round-2 adversarial review, third pass): openMission recomputes the same
 	// condition through mw.currentWeaponFallbackActive() once mw.invParty

@@ -3418,7 +3418,7 @@ A map's trigger gives a unit a doll for the rest of its mission through one acti
 
 | node | kind | slots | effect |
 |---|---|---|---|
-| Change doll | action | unit, doll | the unit's inventory doll and info picture draw the doll until the mission ends; doll 0 gives back the unit's own |
+| Change doll | action | unit, doll | the unit's inventory doll, its info picture, its face in the mission's talks and its figure on a shop or inn page over the mission draw the doll until the mission ends; doll 0 gives back the unit's own |
 
 The doll slot holds the figure folder's place (mfighter 1, mmage 2, ffighter 3, fmage 4) times 1000 plus the face:
 ffighter face 70 is 3070. The trigger wizard offers the action under Units as "Change doll", with the open mod's dolls

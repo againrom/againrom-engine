@@ -75,12 +75,12 @@ func addFigureHorse(src entrySource, rider *image.RGBA) *image.RGBA {
 // Candidate and town party inspection share the actor's picture category.
 // Siege engines have no human face fallback or equipment hit mask.
 func composeMemberPortrait(src entrySource, units *terrain.UnitSet, id uint32, eq data.Equipment, m mapload.PartyMember) ui.InventorySubject {
-	return composeMemberPortraitLayered(src, units, id, eq, nil, m)
+	return composeMemberPortraitLayered(src, units, id, eq, nil, m, 0)
 }
 
 // composeMemberPortraitLayered is composeMemberPortrait with the member's worn
-// clothing layers.
-func composeMemberPortraitLayered(src entrySource, units *terrain.UnitSet, id uint32, eq data.Equipment, layers []figureLayer, m mapload.PartyMember) ui.InventorySubject {
+// clothing layers, drawn as the doll its mission gave it, 0 for its own.
+func composeMemberPortraitLayered(src entrySource, units *terrain.UnitSet, id uint32, eq data.Equipment, layers []figureLayer, m mapload.PartyMember, doll int32) ui.InventorySubject {
 	if !data.ComposesFigure(m.Class) {
 		out := ui.InventorySubject{ID: id}
 		if units != nil {
@@ -88,7 +88,7 @@ func composeMemberPortraitLayered(src entrySource, units *terrain.UnitSet, id ui
 		}
 		return out
 	}
-	out, _ := composeInventoryPortraitLayered(src, id, eq, layers, memberFigureID(m))
+	out, _ := composeInventoryPortraitLayered(src, id, eq, layers, withMissionDoll(memberFigureID(m), doll))
 	return out
 }
 

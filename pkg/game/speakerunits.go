@@ -55,19 +55,19 @@ type speakerPlacement struct {
 }
 
 // speakerUnits are the units of one map a bound record can name, by script
-// number, and the world's answer to which entity each is while it is alive.
+// number, and the world's answer to which entity each is, dead or alive.
 type speakerUnits struct {
 	here   speakerMap
 	placed map[int32]speakerPlacement
-	live   func(script uint16) (sim.EntityID, bool)
+	held   func(script uint16) (sim.EntityID, bool)
 }
 
 // newSpeakerUnits is the placements of m, as the mission opens it, that hold
 // a script number no other placement holds. A person stands in his figure as
 // the speaker search would draw him; a creature in its Units row's class at
 // its placement's tier.
-func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, live func(uint16) (sim.EntityID, bool)) *speakerUnits {
-	out := &speakerUnits{here: here, placed: map[int32]speakerPlacement{}, live: live}
+func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, held func(uint16) (sim.EntityID, bool)) *speakerUnits {
+	out := &speakerUnits{here: here, placed: map[int32]speakerPlacement{}, held: held}
 	if m == nil || t == nil {
 		return out
 	}
@@ -127,8 +127,9 @@ func placedCreature(u alm.Unit, t *mapload.Table) (int32, int, bool) {
 // unit is what a record bound to u shows: the placement, and the worn set
 // the world holds for the unit now. While the unit is alive a person stands
 // in his live figure and wears what he wears; dead, or gone from the map, he
-// stands in his placement's figure with nothing worn. False when u is no unit
-// of this map.
+// stands in his placement's figure with nothing worn. The doll a trigger gave
+// him stands for that figure while the world holds him, dead or alive. False
+// when u is no unit of this map.
 func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, bool) {
 	var eq data.Equipment
 	if c.units == nil || !c.units.here.holds(u) {
@@ -138,26 +139,35 @@ func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, boo
 	if !ok {
 		return p, eq, false
 	}
-	if !p.person || c.units.live == nil || u.Script < 1 || u.Script > 0xffff {
+	if !p.person || c.units.held == nil || u.Script < 1 || u.Script > 0xffff {
 		return p, eq, true
 	}
-	if id, alive := c.units.live(uint16(u.Script)); alive {
-		if a, ok := c.actor(id); ok {
-			p.fig = a.figure()
+	if id, held := c.units.held(uint16(u.Script)); held {
+		if c.alive == nil || c.alive(id) {
+			if a, ok := c.actor(id); ok {
+				p.fig = a.figure()
+			}
+			if c.worn != nil {
+				eq = c.worn(id)
+			}
 		}
-		if c.worn != nil {
-			eq = c.worn(id)
-		}
+		p.fig = c.drawnAs(id, p.fig)
 	}
 	return p, eq, true
 }
 
-// unitEntity is the live entity placed as the unit of script number script.
+// unitEntity is the entity placed as the unit of script number script: the
+// live one, or a dead one the world still holds.
 func (mw *mapWorld) unitEntity(script uint16) (sim.EntityID, bool) {
+	dead, held := sim.EntityID(0), false
 	for _, e := range mw.world.EntityView() {
-		if e.MapUnitID == script && e.Alive() {
+		if e.MapUnitID != script {
+			continue
+		}
+		if e.Alive() {
 			return e.ID, true
 		}
+		dead, held = e.ID, true
 	}
-	return 0, false
+	return dead, held
 }

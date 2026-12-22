@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] When a mod's trigger changes a character's doll, the talks of that mission now show the new doll too, also after loading a save made in it; before, the speaker kept the old picture while the inventory showed the new one.
+- [BASE] A shop or inn page opened during a mission now shows the customer in the doll the mission's trigger gave; before, it showed the usual one.
 - [BASE] Text drawn at its own size (the editor on an ordinary monitor, the game in a window of frame size) is no longer blurred: the letters are sharp, without a light edge.
 - [ROM1] A unit struck down to exactly zero health no longer leaves its group's count at once: as in the original, a map script counts a fallen unit until its body is gone, so "group destroyed" events wait for that.
 - [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.

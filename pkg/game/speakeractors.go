@@ -288,6 +288,8 @@ type speakerWorld struct {
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
 	hero   missionHero
+	// drawn is the figure a unit is drawn in now, given its own.
+	drawn func(sim.EntityID, figureID) figureID
 	// units are the units of the map a mod's record can be bound to.
 	units *speakerUnits
 }
@@ -300,7 +302,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c := speakerCast{}
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
-		c.actors, c.alive, c.worn, c.units = w.actors, w.alive, w.worn, w.units
+		c.actors, c.alive, c.worn, c.drawn, c.units = w.actors, w.alive, w.worn, w.drawn, w.units
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -341,6 +343,10 @@ type speakerCast struct {
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
 
+	// drawn is speakerWorld's; nil draws every unit in its own figure. It
+	// answers the picture alone: the search compares a unit's own figure.
+	drawn func(sim.EntityID, figureID) figureID
+
 	// playerDir is the player's own figure directory, the right-hand side of
 	// the `MySex` and `MyClass` terms — `[this+0x3f54]+0x18c` bits 2 and 1 in
 	// `DLG-SPEAKER-023`, which are the two axes a figure directory IS
@@ -357,6 +363,14 @@ type speakerCast struct {
 	// units are the units of the map a mod's record can be bound to; nil
 	// where no map is open.
 	units *speakerUnits
+}
+
+// drawnAs is the figure unit id is drawn in, given its own.
+func (c speakerCast) drawnAs(id sim.EntityID, own figureID) figureID {
+	if c.drawn == nil {
+		return own
+	}
+	return c.drawn(id, own)
 }
 
 // actor is the candidate with entity id, false when the cast holds none.

@@ -1144,6 +1144,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 			hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberWeapon(member, t),
 			figureDir: figureDir, figureFace: figureFace, figureHero: memberFigureID(member).Hero, table: t,
 			list: list, mage: member.Mage, primary: primaryPlayerHero(member),
+			doll: mw.missionDoll(ms.Start.IDs[0]),
 		}
 	}
 	mw.invSubject = subject
@@ -2595,7 +2596,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	mw.invParty.hiredRotationSpeed = member.HiredRotationSpeed
 	mw.invParty.figureDir, mw.invParty.figureFace = figureDir, figureFace
 	mw.invParty.figureHero = memberFigureID(member).Hero
-	mw.invParty.doll = 0
+	mw.invParty.doll = mw.missionDoll(sim.EntityID(selected))
 	mw.invParty.mage = member.Mage
 	mw.invParty.primary = primaryPlayerHero(member)
 	mw.invSubject, mw.invSubjectSet, mw.invCodes = subject, true, stacks

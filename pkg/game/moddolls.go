@@ -110,6 +110,20 @@ func withMissionDoll(fig figureID, doll int32) figureID {
 	return fig
 }
 
+// drawnFigure is the figure unit id of w is drawn in wherever its mission
+// shows it: own, or the doll a trigger gave the unit.
+func drawnFigure(w *sim.World, id sim.EntityID, own figureID) figureID {
+	if w == nil {
+		return own
+	}
+	return withMissionDoll(own, w.MissionDollOf(id))
+}
+
+// drawnFigure is drawnFigure in this mission's world.
+func (mw *mapWorld) drawnFigure(id sim.EntityID, own figureID) figureID {
+	return drawnFigure(mw.world, id, own)
+}
+
 // missionDoll is the doll a trigger gave unit id, 0 for its own.
 func (mw *mapWorld) missionDoll(id sim.EntityID) int32 {
 	if mw == nil || mw.world == nil {
@@ -122,5 +136,5 @@ func (mw *mapWorld) missionDoll(id sim.EntityID) int32 {
 // doll a trigger gave it.
 func (mw *mapWorld) invFigureID() figureID {
 	own := figureID{Dir: mw.invParty.figureDir, Face: mw.invParty.figureFace, Hero: mw.invParty.figureHero}
-	return withMissionDoll(own, mw.missionDoll(sim.EntityID(mw.invSubject.ID)))
+	return mw.drawnFigure(sim.EntityID(mw.invSubject.ID), own)
 }

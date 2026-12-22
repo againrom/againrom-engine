@@ -788,7 +788,7 @@ func (f *FrontEnd) LiveDoll(entity uint32) (LiveDollEvidence, bool) {
 	if !ok {
 		return LiveDollEvidence{}, false
 	}
-	return composeDollEvidence(f.live.archive(), slots, fig), true
+	return composeDollEvidence(f.live.archive(), slots, f.live.drawnFigure(id, fig)), true
 }
 
 // LiveHealFeedback counts fixed-anchor and target-bound showers and their

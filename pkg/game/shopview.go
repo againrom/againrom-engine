@@ -477,7 +477,7 @@ func (t *shopController) refreshShopDrag(want int) {
 	// one, with the slot cleared, so the two cannot disagree on fallback weapon,
 	// layers or body.
 	member := party[i]
-	composed := t.in.composeMemberFace(&member, uint32(i+1), func() (uint16, bool) { return t.shopWeaponFallbackCode(i) }, want)
+	composed := t.in.composeMemberFace(&member, uint32(i+1), func() (uint16, bool) { return t.shopWeaponFallbackCode(i) }, want, t.row.missionDoll())
 	t.shopSuppressFigure, t.shopSuppressMask = composed.Figure, composed.SlotMask
 }
 

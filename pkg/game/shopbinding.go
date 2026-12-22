@@ -57,8 +57,19 @@ type shopBinding struct {
 	settle    func(act func() ui.TownAction) ui.TownAction
 	wornFixed bool
 	speech    shopSpeechRules
+	// doll is the doll a trigger gave the customer in the mission the page
+	// stands over; nil in a town, where a member keeps his own.
+	doll func() int32
 	// host is the room the page stands in.
 	host shopHost
+}
+
+// missionDoll is doll's answer, 0 for a member's own doll.
+func (b *shopBinding) missionDoll() int32 {
+	if b.doll == nil {
+		return 0
+	}
+	return b.doll()
 }
 
 // bindShop binds the page to row.
