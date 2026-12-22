@@ -48,7 +48,7 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"mapchoice.chat": true, "mapchoice.players": true,
 	"mapchoice.empty": true, "session.return": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
-	"connect.unreachable": true, "connect.othergame": true,
+	"connect.unreachable": true, "connect.othergame": true, "connect.nomap": true, "session.net.nomap": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,

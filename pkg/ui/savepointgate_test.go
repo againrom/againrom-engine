@@ -12,6 +12,7 @@ type savePointShopTown struct{ *stubTown }
 
 func (savePointShopTown) OpenMissionShop() bool { return true }
 func (savePointShopTown) MissionShopOpen() bool { return true }
+func (savePointShopTown) CloseMissionShop()     {}
 
 var savePointRowNames = [...]string{"open", "no screen", "no viewer", "no town", "map popup", "map notice",
 	"town dialogue", "mission shop", "town cannot save", "not a campaign"}

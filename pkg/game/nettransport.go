@@ -161,26 +161,34 @@ func (t *netTransport) takeChats() []TurnPacket {
 	return out
 }
 
-// takePeerLeft drops turn packets from older generations and reports whether
-// the peer sent SessionLeft at gen or later, leaving current-generation turn
-// packets queued for the next map's lockstep.
-func (t *netTransport) takePeerLeft(gen, self uint32) bool {
+// startAfter reports a waiting start of a map after generation gen.
+func (t *netTransport) startAfter(gen uint32) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.ContainsFunc(t.starts, func(p TurnPacket) bool { return p.Start.Gen > gen })
+}
+
+// takePeerEnd drops turn packets from older generations and answers why the
+// peer ended the game before its map at gen or later: SessionLeft,
+// SessionNoMap, or SessionPlaying for no end. Current-generation turn packets
+// stay queued for the next map's lockstep.
+func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	kept := t.turns[:0]
-	left := false
+	end := SessionPlaying
 	for _, p := range t.turns {
 		if p.Gen < gen {
 			continue
 		}
-		if p.End == SessionLeft && p.Player != self {
-			left = true
+		if (p.End == SessionLeft || p.End == SessionNoMap) && p.Player != self {
+			end = p.End
 			continue
 		}
 		kept = append(kept, p)
 	}
 	t.turns = kept
-	return left
+	return end
 }
 
 func trimUTF8Bytes(s string, limit int) string {
@@ -271,6 +279,11 @@ func decodeNetFrame(body []byte) (TurnPacket, error) {
 	pkt := f.TurnPacket
 	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
 		return TurnPacket{}, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	}
+	if pkt.Start != nil {
+		if err := pkt.Start.Rules.check(); err != nil {
+			return TurnPacket{}, err
+		}
 	}
 	if pkt.Chat != nil && (len(pkt.Chat.Text) > netChatTextLimit || len(pkt.Chat.Sender) > netChatSenderLimit) {
 		return TurnPacket{}, fmt.Errorf("a chat line of %d/%d bytes is larger than %d/%d", len(pkt.Chat.Sender), len(pkt.Chat.Text), netChatSenderLimit, netChatTextLimit)

@@ -187,6 +187,29 @@ func (f *File) Keys(section string) []string {
 	return keys
 }
 
+// Entry is one line of a section that is a list: a name with an optional
+// value.
+type Entry struct{ Key, Value string }
+
+// Entries returns the lines of section in file order, repeats included. A
+// line without '=' is an entry of its text and no value.
+func (f *File) Entries(section string) []Entry {
+	start, end, ok := f.span(section)
+	if !ok {
+		return nil
+	}
+	var out []Entry
+	for _, l := range f.lines[start:end] {
+		switch text := strings.TrimSpace(l.raw); {
+		case l.kind == kindPair:
+			out = append(out, Entry{Key: l.key, Value: l.value})
+		case l.kind == kindOther && text != "" && text[0] != ';' && text[0] != '#':
+			out = append(out, Entry{Key: text})
+		}
+	}
+	return out
+}
+
 // Set stores value under key in section. An existing line is rewritten in place
 // (a value equal to the stored one leaves the line byte-identical); a new key
 // goes after the last pair of its section, and a missing section is appended at

@@ -38,7 +38,7 @@ func TestCurrentPoolsFollowRuntimeMutations(t *testing.T) {
 				w.applySpellDamage(-1, 0, SpellRule{DamageMin: 3, DamageMax: 3}, 0)
 				check(50, 20)
 				// A zero spread still requests base+1 (MAGIC-302): 5 heals 6.
-				w.applySpellHealing(0, SpellRule{DamageMin: 5, DamageMax: 5}, 0)
+				w.applySpellHealing(-1, 0, SpellRule{DamageMin: 5, DamageMax: 5}, 0)
 				check(56, 20)
 				w.regenerateActors(true)
 				check(58, 21)

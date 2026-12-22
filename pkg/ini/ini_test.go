@@ -2,6 +2,7 @@ package ini
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -118,6 +119,10 @@ func TestSectionsListsEachNameOnceInFileOrder(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("got %v", got)
 		}
+	}
+	list, _ := Parse([]byte("[x]\na = 1\n[Maps]\nb.alm=2\n; c\n\nd.alm\nb.alm = 3\n[y]\ne = 4\n"))
+	if got := list.Entries("maps"); !slices.Equal(got, []Entry{{"b.alm", "2"}, {"d.alm", ""}, {"b.alm", "3"}}) {
+		t.Fatalf("entries %v", got)
 	}
 	if empty, _ := Parse(nil); len(empty.Sections()) != 0 {
 		t.Fatal("an empty file lists sections")

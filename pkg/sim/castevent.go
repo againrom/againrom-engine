@@ -114,6 +114,7 @@ type castObs struct {
 	visits           []BuildingVisit
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
+	roundOver        bool
 	// deals is where the deal commands of this step read their lists.
 	deals DealSource
 }

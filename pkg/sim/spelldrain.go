@@ -6,7 +6,7 @@ package sim
 // that takes no health leaves before the blow hook, so it remembers no
 // attacker and flips no relation (AI-826, R2-ENGINE-1892).
 func (w *World) applyDrainLife(ci, ti int, rule SpellRule, power int32) {
-	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
+	base, spread := w.payloadPair(ci, rule, power)
 	row := w.spellRow()
 	amount := min(row.drainAmount(w, ti, base, spread), int64(w.entities[ti].HP)+10)
 	if amount <= 0 {

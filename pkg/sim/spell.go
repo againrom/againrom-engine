@@ -329,7 +329,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 			w.hostileTo(&w.entities[ci], &w.entities[ti]) {
 			return true
 		}
-		w.applySpellHealing(ti, rule, power)
+		w.applySpellHealing(ci, ti, rule, power)
 		return true
 	}
 	arm := spellArmOf(rule.arm())
@@ -457,6 +457,12 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 	}
 	if m, ok := magnitudeUnder(w.rules, rule, low); ok && arm.formulaMagnitude {
 		mag = m
+	}
+	if second := w.spellRow().second(rule); second.versusTicks && w.sessionBlessRules() {
+		duration = uint16(power << 4)
+		if second.versusMagnitude != nil {
+			mag = second.versusMagnitude(low)
+		}
 	}
 	return kind, mag, duration, mode
 }
@@ -1216,17 +1222,26 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	return true
 }
 
+// payloadPair is the base and spread a damage, heal or drain cast of ci rolls
+// at power. Under the session's Bless rules a blessed caster's pair is four
+// times as large in 8 bits, before any of the three arms reads it
+// (R2-ENGINE-4264, R2-ENGINE-5610).
+func (w *World) payloadPair(ci int, rule SpellRule, power int32) (base, spread int64) {
+	base, spread = w.spellRow().damageUnder(w.rules, rule, power)
+	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
+		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
+			return (base * 4) & 0xff, (max(spread, 0) * 4) & 0xff
+		}
+	}
+	return base, spread
+}
+
 func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
 	before := *target
-	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
+	base, spread := w.payloadPair(ci, rule, power)
 	if spread < 0 {
 		spread = 0
-	}
-	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
-		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
-			base, spread = (base*4)&0xff, (spread*4)&0xff
-		}
 	}
 	amount := w.spellRow().damageAmount(w, ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)
@@ -1408,16 +1423,16 @@ func (w *World) weaponRiderApply(ai, ti int, positiveLivingHit bool, obs *castOb
 	}
 }
 
-// applySpellHealing rolls a restorative cast (MAGIC-302, MAGIC-485,
-// R2-ENGINE-2235), skipping before the draw when MaxHP <= 0 or
-// HealthRegenPeriod == 0, and caps the gain at MaxHP - HP.
-func (w *World) applySpellHealing(vi int, rule SpellRule, power int32) {
+// applySpellHealing rolls a restorative cast of ci, below 0 for a cast with no
+// caster (MAGIC-302, MAGIC-485, R2-ENGINE-2235), skipping before the draw when
+// MaxHP <= 0 or HealthRegenPeriod == 0, and caps the gain at MaxHP - HP.
+func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
 	if target.MaxHP <= 0 || int16(target.HealthRegenPeriod) == 0 {
 		return
 	}
 	before := target.HP
-	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
+	base, spread := w.payloadPair(ci, rule, power)
 	if spread < 0 {
 		spread = 0
 	}

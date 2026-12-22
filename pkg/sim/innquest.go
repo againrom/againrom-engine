@@ -451,8 +451,11 @@ func (q *InnQuest) addPrize(item ItemInstance, count uint16) {
 
 // InnRewardItems is the install-derived item source the Inn reward builder
 // reads: the magic item a named table entry finds and the school book a
-// spell item row builds (R2-ENGINE-4466, R2-ENGINE-4467).
+// spell item row builds (R2-ENGINE-4466, R2-ENGINE-4467). Name is the name of
+// a magic item's row, empty for any other code; the session's sack pass and
+// pickup read it and Named too.
 type InnRewardItems struct {
+	Name  func(code uint16) string
 	Named func(name string) (ItemInstance, bool)
 	Book  func(base, teach string) (ItemInstance, bool)
 }

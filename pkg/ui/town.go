@@ -120,10 +120,12 @@ type TownShopScreen interface {
 
 // MissionShopScreen is the optional seam for the town's Shop page shown over
 // a mission. OpenMissionShop opens it for the waiting customer and reports
-// whether it opened; MissionShopOpen reports whether it still shows.
+// whether it opened; MissionShopOpen reports whether it still shows;
+// CloseMissionShop leaves it as its exit does, whatever it shows.
 type MissionShopScreen interface {
 	OpenMissionShop() bool
 	MissionShopOpen() bool
+	CloseMissionShop()
 }
 
 func missionShopOpen(t TownScreen) bool {

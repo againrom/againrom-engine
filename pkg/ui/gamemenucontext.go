@@ -112,32 +112,70 @@ func (v *Viewer) SetNetChangeMap(fn func(initiate bool) (NetGame, string)) {
 	}
 }
 
-// SetNetPoll installs the packet poll run while an in-game menu holds the map.
+// SetNetPoll installs the packet poll run each frame of a network session,
+// whatever screen stands over its map.
 func (v *Viewer) SetNetPoll(fn func()) {
 	if v != nil {
 		v.netPoll = fn
 	}
 }
 
-// RequestNetChangeMap marks that the remote peer asked for Change Map.
-func (v *Viewer) RequestNetChangeMap() {
+// NetEnd is what the end of a network session does to the front end.
+type NetEnd uint8
+
+const (
+	netRuns NetEnd = iota
+	// NetEndNotice shows the map, whose notice names why the session ended.
+	NetEndNotice
+	// NetEndChangeMap goes to Select map to play over the same connection.
+	NetEndChangeMap
+)
+
+// RequestNetEnd tells the front end that the network session ended.
+func (v *Viewer) RequestNetEnd(end NetEnd) {
 	if v != nil {
-		v.netChangePending = true
+		v.netEnd = end
 	}
 }
 
-// TakeNetChangeMap reports and clears a remote Change Map request.
-func (v *Viewer) TakeNetChangeMap() bool {
-	if v == nil || !v.netChangePending {
+// stepNetSession polls the running network session and acts on its end, on
+// every screen alike; it reports whether the end took the frame.
+func (f *flow) stepNetSession() bool {
+	v := f.viewer
+	if v == nil || v.netPoll == nil {
 		return false
 	}
-	v.netChangePending = false
-	return true
+	v.netPoll()
+	end := v.netEnd
+	v.netEnd = netRuns
+	switch end {
+	case NetEndNotice:
+		f.closeMapPages()
+		return true
+	case NetEndChangeMap:
+		f.changeSessionMap(false)
+		return true
+	}
+	return false
 }
 
-func (v *Viewer) pollNet() {
-	if v != nil && v.netPoll != nil {
-		v.netPoll()
+// closeMapPages brings the running map back to the front, whatever stands
+// over it: the Shop or Inn page and the documents by their cover row, a list
+// page by its Cancel, the game menu by the menu's own close. What the map
+// screen draws itself goes with its viewer (R2-ENGINE-5617).
+func (f *flow) closeMapPages() {
+	if f.viewer != nil {
+		f.viewer.coverRequests = 0
+	}
+	if f.cover.up {
+		f.closeCover()
+	}
+	if _, open := f.openPage(); open {
+		f.closeLoad()
+	}
+	if f.screen != ScreenMap {
+		f.closeGameMenu()
+		f.setScreen(ScreenMap)
 	}
 }
 

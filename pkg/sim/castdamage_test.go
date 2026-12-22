@@ -177,7 +177,7 @@ func TestFirstGameHealRequestsOneAboveTheBase(t *testing.T) {
 			w := castDamageWorld(t, spEnt(1, 0, 0), target)
 			state := crtStateFor(t, tc.raw)
 			originalStream(w, state)
-			w.applySpellHealing(1, SpellRule{ID: 6, Restorative: true, DamageMin: tc.dmin, DamageMax: tc.dmax}, 0)
+			w.applySpellHealing(0, 1, SpellRule{ID: 6, Restorative: true, DamageMin: tc.dmin, DamageMax: tc.dmax}, 0)
 			if got := w.entities[1].HP - 50; got != tc.want {
 				t.Fatalf("healed %d, want %d", got, tc.want)
 			}

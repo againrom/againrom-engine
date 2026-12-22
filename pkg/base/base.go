@@ -159,9 +159,14 @@ type Profile struct {
 	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
 	SessionBless bool
 
-	// SessionFixedDiplomacy, SessionSackEighth: see BuildRules (R2-ENGINE-4488,
-	// R2-ENGINE-4447).
-	SessionFixedDiplomacy, SessionSackEighth bool
+	// SessionFixedDiplomacy, SessionSackEighth, SessionPickupActs: see
+	// BuildRules (R2-ENGINE-4488, R2-ENGINE-4447, R2-ENGINE-4566).
+	SessionFixedDiplomacy, SessionSackEighth, SessionPickupActs bool
+
+	// SessionRounds: a network session announces the end of its map's time and
+	// ends arena rounds by time, as the Russian server and client do
+	// (R2-ENGINE-4582, R2-ENGINE-4583, R2-ENGINE-5617).
+	SessionRounds bool
 
 	// CharacterFileLimit is the longest character file a map entry takes, 0
 	// for the engine's own bound (R2-SESSION-775).
@@ -271,6 +276,8 @@ var Profiles = []Profile{
 		// The Russian dedicated server's rules, as the bless above.
 		SessionFixedDiplomacy: true,
 		SessionSackEighth:     true,
+		SessionPickupActs:     true,
+		SessionRounds:         true,
 		CharacterFileLimit:    0xffff,
 	},
 }

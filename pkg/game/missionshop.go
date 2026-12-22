@@ -372,6 +372,14 @@ func (t *townScreen) OpenMissionShop() bool {
 // MissionShopOpen reports whether the Shop page shows over a mission.
 func (t *townScreen) MissionShopOpen() bool { return t != nil && t.visit != nil }
 
+// CloseMissionShop leaves the page for a session that ended under it, a talk
+// in it too.
+func (t *townScreen) CloseMissionShop() {
+	if t.MissionShopOpen() {
+		t.closeMissionShop()
+	}
+}
+
 func (v *missionShopVisit) chooseInn(request uint32) bool {
 	if !v.heroAlive() {
 		return false

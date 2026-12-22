@@ -41,7 +41,7 @@ type mapEntry struct {
 	// party says what a fresh entry does with the party it was given.
 	party     partyRule
 	mapFile   mapFileRule
-	gameType  sim.GameType
+	rules     startRules
 	fall      fallRule
 	buildings buildingRule
 	exit      ui.GameMenuExit
@@ -253,7 +253,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		source:    "",
 		party:     partyHired,
 		mapFile:   mapInContainer,
-		gameType:  sim.GameCooperative,
+		rules:     startRules{GameType: sim.GameCooperative},
 		fall:      fallDefeats,
 		buildings: buildingRule{visits: false, dealt: dealNothing, awarded: dealNothing},
 		exit:      ui.GameMenuExitToMain,
@@ -286,7 +286,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		source:    s.entry.Source,
 		party:     partyKept,
 		mapFile:   mapLooseFile,
-		gameType:  s.gameType,
+		rules:     s.rules,
 		fall:      fallReturns,
 		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell},
 		exit:      ui.GameMenuExitLeavesMap,
@@ -656,13 +656,13 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			// A resumed World takes its cell planes from what it loads, never
 			// from a construction it would then replace.
 			loaded := *table
-			loaded.Build.GameType = r.fill.gameType
+			loaded.Build.GameType, loaded.Build.ArenaRoundTicks = r.fill.rules.GameType, r.fill.rules.ArenaTicks
 			loaded.GuestHero = r.hero.traits()
 			loaded.DocumentCellPlanes = true
 			return &loaded
 		}
 		started := *table
-		started.Build.GameType = r.fill.gameType
+		started.Build.GameType, started.Build.ArenaRoundTicks = r.fill.rules.GameType, r.fill.rules.ArenaTicks
 		started.GuestHero = r.hero.traits()
 		started.StartSlots = true
 		if r.fresh() {

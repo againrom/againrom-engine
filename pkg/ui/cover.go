@@ -77,8 +77,13 @@ var coverRows = [coverKinds]coverRow{
 			f.refreshTown()
 			return true
 		},
-		release: func(*flow) {},
-		shown:   func(f *flow) bool { return missionShopOpen(f.town) },
+		release: func(f *flow) {
+			if s, ok := f.town.(MissionShopScreen); ok && s.MissionShopOpen() {
+				s.CloseMissionShop()
+				f.refreshTown()
+			}
+		},
+		shown: func(f *flow) bool { return missionShopOpen(f.town) },
 	},
 }
 

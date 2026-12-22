@@ -39,6 +39,7 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/mapeditormodcontrols.go (*mapInspectionEdits).partyItemName " + itemNameWeaponName:  "a character cell's data name, matched against the cell text",
 	"pkg/mapload/cheatfactory.go CheatItem " + itemNameRowName:                                    "name-to-code lookup of a cheat",
 	"pkg/mapload/inn.go MagicItemRowByName " + itemNameRowName:                                    "the one name-to-row lookup of a MagicItems row: the Inn's reward rows and the shop's school templates",
+	"pkg/mapload/inn.go innRewardItems " + itemNameRowName:                                        "the row name decides whether an item acts at the pickup, not its shown name",
 	"pkg/mapload/itemeffects.go ItemInstanceFromCode " + itemNameRowName:                          "the row name gives the item's kind, not its shown name",
 	"pkg/mapload/structureuse.go StructureUseMetadata " + itemNameRowName:                         "name-to-row lookup",
 	"pkg/game/shopconsumables.go shopPotionStock " + itemNameRowName:                              "name-to-row lookup",

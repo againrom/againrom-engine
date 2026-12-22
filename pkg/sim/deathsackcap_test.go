@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // A unit carrying one item and a purse of 7 dies on a cell whose sack holds
 // entries distinct items and 5 gold, under a build whose death merge refuses
@@ -104,6 +107,34 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	}
 	if s := got[0]; s.X < 10 || s.X > 22 || s.Y < 10 || s.Y > 22 || s.Gold < 100 || s.Gold > 500 {
 		t.Fatalf("spawned sack out of claimed bounds: %+v", s)
+	}
+	// Outside cooperative play the Russian server draws one SuperScroll sack
+	// with no gold below an eighth of the limit; a cell that takes no sack ends
+	// the pass with no second cell (R2-ENGINE-5621).
+	for _, mode := range []GameType{GameDeathmatch, GameTeamplay, GameArena} {
+		scroll := makeWorld(true, true)
+		scroll.SetBuildRules(BuildRules{SessionMap: true, GameType: mode, SessionSackEighth: true})
+		scroll.innMap.Rewards.Named = func(name string) (ItemInstance, bool) {
+			return ItemInstance{Code: 0x0e30, Kind: 4, Price: int32(len(name))}, true
+		}
+		blocked, open := &scriptedDraws{answers: map[int32][]int32{12: {3, 5}, 4: {2}}}, &scriptedDraws{answers: map[int32][]int32{12: {3, 5}, 4: {2}}}
+		scroll.grid = make([]byte, 32*32)
+		scroll.grid[15*32+13] = blockGround
+		scroll.rng.scripted = blocked
+		if scroll.sessionSackPass(); len(scroll.Sacks()) != 0 || !slices.Equal(blocked.widths, []int32{20, 12, 12, 4}) {
+			t.Fatalf("game type %d: a blocked cell gave %+v on draws %v", mode, scroll.Sacks(), blocked.widths)
+		}
+		scroll.grid[15*32+13], scroll.rng.scripted = 0, open
+		scroll.sessionSackPass()
+		s := scroll.Sacks()
+		if len(s) != 1 || s[0].X != 13 || s[0].Y != 15 || s[0].Gold != 0 || !slices.Equal(s[0].Items, []uint16{0x0e30}) || s[0].ItemInstances[0].Price != int32(len(sessionSackScrolls[2])) {
+			t.Fatalf("game type %d put out %+v", mode, s)
+		}
+		scroll.rng.scripted = &scriptedDraws{}
+		scroll.pourSack(1, 1, 1, nil)
+		if scroll.sessionSackPass(); len(scroll.Sacks()) != 2 {
+			t.Fatalf("game type %d: %d sacks at the limit, want 2", mode, len(scroll.Sacks()))
+		}
 	}
 	// Campaign (SessionMap=false) and first game stay inert.
 	for _, tc := range []struct{ second, session bool }{{true, false}, {false, true}} {

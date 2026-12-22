@@ -7,13 +7,14 @@ import (
 
 func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
 
-func (w *World) periodicBuildings() {
+func (w *World) periodicBuildings(obs *castObs) {
 	w.rechargeStructures()
 	w.ageInnOffers()
 	w.checkInnArrivalsAt(w.innTime())
 	w.checkInnPosts()
 	w.outpostPass()
 	w.sessionSackPass()
+	w.arenaRoundPass(obs)
 }
 
 // checkInnPosts is each Inn's periodic check of the quests that name it

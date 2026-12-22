@@ -109,6 +109,15 @@ modder or developer can notice gets no entry.
 - [ROM2] With the Russian game, on a multiplayer map, an area spell of a computer creature that catches your unit no longer makes the two sides enemies by itself; a Fire Ball still does.
 - [ROM2] On a multiplayer map an inn now also offers the quest on a group whose first creature is too strong, too weak or too far, when another of the group fits, as in the original.
 - [ROM2] In the English game a mage with a staff now strikes a building with the spell of the staff, as in the Russian game; before, he did a plain blow that hardly hurt it.
+- [ROM2] A two-player game now follows the map list of the server file: when a map's time is up, both players go on to the next map by themselves.
+- [ROM2] In the Russian version a two-player cooperative or arena game counts down the minutes and then the seconds before the map changes.
+- [ROM2] Both players of a network game now play by the game type and times of the player who created it; before, each used his own server file.
+- [BASE] When a network game changes its map or ends, an open shop, inn, menu or other page now closes; before, a shop had to be closed by hand while the other player waited.
+- [BASE] When one player of a network game does not have the chosen map, both now read so; before, the other only read that the connection was lost.
+- [ROM2] In the Russian version an arena round now ends when its time is up: every player's units fall and the next round begins. The heroes return without a loss of experience.
+- [ROM2] In the Russian version's deathmatch and teamplay a scroll of Protection, Bless, Shield, Haste or Invisibility works at once on the hero who picks it up, and a Quest Meta item raises his skills at once; before, they went into the bag.
+- [ROM2] In the Russian version's deathmatch, teamplay and arena the map now puts out strong scrolls to find instead of ordinary loot.
+- [ROM2] In the Russian version's deathmatch and teamplay a blessed caster now heals and drains life four times as strongly, as his attack spells already did.
 
 ### For map makers and modders
 

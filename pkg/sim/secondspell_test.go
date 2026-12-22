@@ -36,14 +36,14 @@ func TestSecondHealDrawsOneToSpread(t *testing.T) {
 	base, spread := SpellColumnDamage(heal.DamageMin, heal.DamageMax, 0)
 	probe := w.rng
 	want := int32(10 + base + 1 + int64(probe.uniform(int32(spread-1))))
-	w.applySpellHealing(1, heal, 0)
+	w.applySpellHealing(0, 1, heal, 0)
 	if got := w.entities[1].HP; got != want {
 		t.Fatalf("second-game Heal left health %d, want %d (base %d + U[1,%d])", got, want, base, spread)
 	}
 
 	none := secondRow(SpellRule{ID: 24, School: 5, DamageMin: 8, DamageMax: 8, TargetsUnit: true, Restorative: true})
 	w = spSecondWorld(t, 7, []SpellRule{none}, spEnt(1, 0, 0), target)
-	w.applySpellHealing(1, none, 0)
+	w.applySpellHealing(0, 1, none, 0)
 	if got := w.entities[1].HP; got != 10+8+1 {
 		t.Fatalf("second-game Heal with spread 0 left health %d, want 19 (a spread of 0 still draws 1)", got)
 	}
@@ -337,6 +337,25 @@ func TestSessionBlessBlowAndSpell(t *testing.T) {
 			}
 			if got := before - w.entities[1].HP; got != tc.spell || !slices.Equal(script.widths, tc.draws) {
 				t.Errorf("bolt took %d, draws %v, want %d and %v", got, script.widths, tc.spell, tc.draws)
+			}
+			// Heal and Drain Life read the same pair, 34 and 35 of 34 to 69 at
+			// power 0, under the x4 in 8 bits (R2-ENGINE-5610); both draw from
+			// 1 to the spread, here 1 and the least draw.
+			heal := secondRow(SpellRule{ID: 24, School: 5, DamageMin: 34, DamageMax: 69, TargetsUnit: true, Restorative: true})
+			drain := secondRow(SpellRule{ID: 26, School: 5, DamageMin: 34, DamageMax: 69, TargetsUnit: true})
+			want := int32(34 + 1)
+			if tc.spell == 13 {
+				want = 34*4 + 1
+			}
+			for _, arm := range []SpellRule{heal, drain} {
+				w.entities[1].HP, w.entities[1].MaxHP, w.entities[1].HealthRegenPeriod = 1000, 2000, 100
+				w.rng.scripted = &scriptedDraws{}
+				if !w.ordinaryEffectPayload(0, 1, arm, 0, blowDirect) {
+					t.Fatalf("spell %d did not land", arm.ID)
+				}
+				if got := w.entities[1].HP - 1000; got != want && got != -want {
+					t.Errorf("spell %d changed the target by %d, want %d", arm.ID, got, want)
+				}
 			}
 		})
 	}

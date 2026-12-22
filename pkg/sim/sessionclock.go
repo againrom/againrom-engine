@@ -218,7 +218,7 @@ func (w *World) beginSessionTick(tr *ScriptTrace, obs *castObs, withdrawals *wit
 			w.regenerateActors(c.healthDue())
 		}
 		w.decaySessionActors(c)
-		w.periodicBuildings()
+		w.periodicBuildings(obs)
 	}
 	c.advanceSubTick()
 	w.tick = uint64(c.SubTick)

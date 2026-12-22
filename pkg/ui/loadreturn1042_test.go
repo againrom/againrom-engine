@@ -129,4 +129,20 @@ func TestLoadReturnControlsRemainUnchanged(t *testing.T) {
 			t.Fatalf("successful load landed on %v, want ScreenTown", f.screen)
 		}
 	})
+	// A session's menu offers neither page; the one close takes them too.
+	for i, role := range []func() *listRole{loadListRole, saveListRole} {
+		h := newHaltFix(t, haltOpts{})
+		f := h.a.flow
+		f.openGameMenu(ScreenMap)
+		f.saveScreen = &savePageState{page: firstSavePage()}
+		f.openListPage(ScreenGameMenu, role())
+		h.v.SetNetPoll(func() {})
+		if h.frame(haltNeutral()); f.screen == ScreenMap {
+			t.Fatalf("list page %d closed while the session ran", i)
+		}
+		h.v.RequestNetEnd(NetEndNotice)
+		if h.frame(haltNeutral()); f.screen != ScreenMap || h.v.popupOpen() || f.menuList != nil {
+			t.Errorf("list page %d after the session's end: screen %v, popup %v", i, f.screen, h.v.popupOpen())
+		}
+	}
 }

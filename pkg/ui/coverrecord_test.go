@@ -36,6 +36,7 @@ type coverShopTown struct {
 
 func (t *coverShopTown) OpenMissionShop() bool { t.open = true; return true }
 func (t *coverShopTown) MissionShopOpen() bool { return t.open }
+func (t *coverShopTown) CloseMissionShop()     { t.open = false }
 
 func coverRaise(h *haltFix, k coverFixKind) {
 	switch k {

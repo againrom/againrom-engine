@@ -10,16 +10,21 @@ const (
 	GameArena
 )
 
+// versus reports the two types players fight each other in on the server's
+// rules: types 1 and 2 of its game type word.
+func (g GameType) versus() bool { return g == GameDeathmatch || g == GameTeamplay }
+
+// sessionBlessRules reports whether spells land under the Russian server's
+// deathmatch and teamplay rules.
 func (w *World) sessionBlessRules() bool {
-	return w.game.sessionBless && w.build.SessionBless && (w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay)
+	return w.game.sessionBless && w.build.SessionBless && w.build.GameType.versus()
 }
 
 // TakesDiplomacy reports whether the session takes a player's change of its
 // relations: every map but a deathmatch or teamplay session under the Russian
 // server's rule (R2-ENGINE-4488).
 func (w *World) TakesDiplomacy() bool {
-	versus := w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay
-	return !w.build.SessionFixedDiplomacy || !w.build.SessionMap || !versus
+	return !w.build.SessionFixedDiplomacy || !w.build.SessionMap || !w.build.GameType.versus()
 }
 
 // BuildRules are install and session inputs, carried across decode but never encoded.
@@ -61,13 +66,23 @@ type BuildRules struct {
 	// area damage on a player's unit leaves no attacker cell and no relation
 	// change (R2-ENGINE-5611).
 	QuietSessionBlows bool
-	// SessionBless: the Russian server's deathmatch and teamplay Bless
-	// multiplier and zero chance (R2-ENGINE-4263, R2-ENGINE-4264).
+	// SessionBless: the Russian server's deathmatch and teamplay spells: the
+	// Bless multiplier and zero chance, and the effects that last by power
+	// (R2-ENGINE-4263, R2-ENGINE-4264, R2-ENGINE-5615).
 	SessionBless bool
+	// SessionPickupActs: in deathmatch and teamplay some items act on the unit
+	// that picks them up (sackActs, R2-ENGINE-4566).
+	SessionPickupActs bool
+	// SessionRounds: an arena round ends by time, after ArenaRoundTicks, 0 for
+	// no limit (arenaRoundPass, R2-ENGINE-4583).
+	SessionRounds   bool
+	ArenaRoundTicks uint64
 	// SessionFixedDiplomacy: the Russian server takes no diplomacy change in
 	// deathmatch and teamplay (R2-ENGINE-4488).
 	SessionFixedDiplomacy bool
-	// SessionSackEighth: see sackCullLimit (R2-ENGINE-4447).
+	// SessionSackEighth: outside cooperative play the sack pass keeps an eighth
+	// of the limit and puts out SuperScroll sacks (R2-ENGINE-4447,
+	// R2-ENGINE-5621).
 	SessionSackEighth bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the

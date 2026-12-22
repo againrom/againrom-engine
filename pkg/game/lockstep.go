@@ -69,6 +69,8 @@ const (
 	// SessionChangeMap: a player asked to change the map; both engines open
 	// Select map to play over the same connection.
 	SessionChangeMap
+	// SessionNoMap: the other player's game does not have the map.
+	SessionNoMap
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -82,6 +84,9 @@ type SessionStart struct {
 	Map       string
 	Random    random.Session
 	Begin     bool
+	// Rules are the map's rules by the sender's session config, used from the
+	// host's Begin.
+	Rules startRules
 	// Options are the sender's stored game options, which its slot starts
 	// with; SmoothRegen is the sender's launch option, used from the host's.
 	Options     netOptions
@@ -315,6 +320,10 @@ type turnSchedule struct {
 	// is set once the map has shown it.
 	end  SessionEnd
 	told bool
+	// mapTicks is the map's time, 0 for no limit; countdown announces its end
+	// and timeOver names it as why the session went back to the map choice.
+	mapTicks            uint64
+	countdown, timeOver bool
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
@@ -339,6 +348,10 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	}
 	for turn := uint64(0); turn < LockstepCommandDelay; turn++ {
 		if err := s.transport.Send(TurnPacket{Gen: g, Turn: turn, Player: localSlot}); err != nil {
+			// A peer gone before the map opened has said why in his last packet.
+			if s.receive(); s.end != SessionPlaying {
+				return s, nil
+			}
 			return nil, err
 		}
 	}
@@ -583,6 +596,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 		pkt.WorldHash = mw.world.Hash()
 	}
 	_ = s.transport.Send(pkt)
+	mw.passMapTime()
 	s.receive()
 	return LockstepTurnTicks, applied
 }
@@ -627,6 +641,25 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	return ticks, applied
 }
 
+// pollSession takes the waiting packets and tells why the session ended. It
+// runs each frame on every screen, also one whose page stops the world. The
+// other player already back at the map choice, peerAhead, has ended the map by
+// its time: his packets for the few turns left are here, so the map runs them
+// now and both peers leave it at the same tick.
+func (mw *mapWorld) pollSession(peerAhead func(gen uint32) bool) {
+	s := mw.lockstep
+	if s == nil {
+		return
+	}
+	s.receive()
+	if s.mapTicks != 0 && s.end == SessionPlaying && peerAhead(s.gen) {
+		for ticks := 1; ticks != 0 && s.end == SessionPlaying; {
+			ticks, _ = mw.tryLockstepTurn()
+		}
+	}
+	mw.tellSessionEnd()
+}
+
 // tellSessionEnd shows once why the session ended: the message line and a
 // notice whose answer leaves the map for the character list. The transport
 // closes, so the other peer's turn waits no longer either.
@@ -638,7 +671,7 @@ func (mw *mapWorld) tellSessionEnd() {
 	s.told = true
 	if s.end == SessionChangeMap {
 		if mw.view != nil {
-			mw.view.RequestNetChangeMap()
+			mw.view.RequestNetEnd(ui.NetEndChangeMap)
 		}
 		return
 	}
@@ -649,6 +682,7 @@ func (mw *mapWorld) tellSessionEnd() {
 	line := sessionEndLine(mw.view.Words().Engine, s)
 	mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
 	mw.view.SetEngineNotice(line, ui.NoticeOutcome)
+	mw.view.RequestNetEnd(ui.NetEndNotice)
 }
 
 // changeMapLockstep tells the other peer that the session returns to Select
@@ -684,6 +718,8 @@ func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) str
 		return fmt.Sprintf(words.Text("session.net.desync"), m.Turn)
 	case SessionLost:
 		return words.Text("session.net.lost")
+	case SessionNoMap:
+		return words.Text("session.net.nomap")
 	}
 	return ""
 }

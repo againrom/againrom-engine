@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/namefold"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -56,6 +58,10 @@ type netSeat struct {
 	gen       uint32
 	peerName  string
 	finishMap func(*mapWorld) string
+	// rules are the session's as the founder read them, the host's alone;
+	// mapTicks is the map's time on both peers.
+	rules    sessionRules
+	mapTicks uint64
 }
 
 // otherSlot is the other human player's roster slot.
@@ -134,17 +140,15 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 	if err := mw.attachLockstep(n.local, n.transport, n.gen); err != nil {
 		return err
 	}
+	mw.lockstep.mapTicks = n.mapTicks
+	mw.lockstep.countdown = n.f != nil && n.f.Base().Profile.SessionRounds
 	n.live = mw
 	if mw.view != nil {
 		mw.view.SetNetChangeMap(func(initiate bool) (ui.NetGame, string) {
 			return n.changeMap(mw, initiate)
 		})
-		mw.view.SetNetPoll(func() {
-			if mw.lockstep != nil {
-				mw.lockstep.receive()
-				mw.tellSessionEnd()
-			}
-		})
+		transport := n.transport
+		mw.view.SetNetPoll(func() { mw.pollSession(transport.startAfter) })
 	}
 	other := n.otherSlot()
 	var party []mapload.PartyMember
@@ -177,7 +181,8 @@ func (n *netSeat) ended() string {
 
 // changeMap leaves the running map for Select map to play over the same
 // connection, writing the local character first so both peers see its
-// updated file and level bounds.
+// updated file and level bounds. After the map's time the host's game
+// starts the rotation's next map by itself.
 func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 	if n == nil || n.transport == nil || n.f == nil {
 		return nil, ""
@@ -201,6 +206,10 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 	g.peerName = n.peerName
 	if n.host {
 		g.self.Map = n.source
+		g.rules = n.rules
+		if mw.lockstep != nil && mw.lockstep.timeOver {
+			g.next = g.rules.next()
+		}
 	}
 	g.connected(t)
 	return g, n.file.name
@@ -238,6 +247,10 @@ type netGame struct {
 	peer       *SessionStart
 	open       ui.MapOpener
 	refused    string
+	// rules are the host's session rules; next is the map the host's game
+	// starts by itself once the other player answers.
+	rules sessionRules
+	next  string
 }
 
 type netDial struct {
@@ -280,6 +293,7 @@ func (f *FrontEnd) hostGame(file sessionFile, source, address string) (ui.NetGam
 	}
 	g.self.Map = source
 	g.currentMap = source
+	g.rules = f.Archives.sessionRules(f.files().sessionConfig)
 	l, err := hostNet(address)
 	if err != nil {
 		return nil, err
@@ -393,8 +407,8 @@ func (g *netGame) poll() {
 			g.appendChat(*p.Chat)
 		}
 	}
-	if g.t.takePeerLeft(g.gen, g.slot()) {
-		g.refuse(g.f.Words.Engine.Text("session.net.left"))
+	if end := g.t.takePeerEnd(g.gen, g.slot()); end != SessionPlaying {
+		g.refuse(sessionEndLine(g.f.Words.Engine, &turnSchedule{end: end}))
 		return
 	}
 	for _, p := range g.t.takeStarts() {
@@ -410,7 +424,7 @@ func (g *netGame) poll() {
 			// The joined character must be able to enter the host's map.
 			s, err := g.f.newMapSession(g.file, st.Map)
 			if err != nil {
-				g.refuse(err.Error())
+				g.refuseMap(st.Map, err)
 				return
 			}
 			s.releaseLock()
@@ -424,6 +438,25 @@ func (g *netGame) poll() {
 	}
 	if g.t.Err() != nil {
 		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		return
+	}
+	g.startNext()
+}
+
+// startNext starts the rotation's next map without a hand once the other
+// player is back at the map choice. A map the choice does not list, or lists
+// outside the characters' level bounds, leaves the choice to the host.
+func (g *netGame) startNext() {
+	if g.next == "" || g.peer == nil {
+		return
+	}
+	name := g.next
+	g.next = ""
+	for _, it := range g.Maps() {
+		if it.Row.Choosable && namefold.HostEqual(it.Source, name) {
+			g.StartMap(it.Source)
+			return
+		}
 	}
 }
 
@@ -510,6 +543,7 @@ func (g *netGame) Start() {
 		return
 	}
 	rs := g.f.randomService().Fresh(clockSessionSeed())
+	g.self.Rules = g.rules.play(g.self.Map)
 	st := g.self
 	st.Gen, st.Begin, st.Random = g.gen, true, rs
 	if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
@@ -526,12 +560,23 @@ func (g *netGame) begin(rs random.Session) {
 	if !g.host {
 		source = g.peer.Map
 	}
-	open, err := g.f.netSessionOpener(g.file, source, g.host, g.gen, [2]SessionStart{g.self, *g.peer}, rs, g.t)
+	open, err := g.f.netSessionOpener(g.file, source, g.host, g.gen, [2]SessionStart{g.self, *g.peer}, rs, g.t, g.rules)
 	if err != nil {
-		g.refuse(err.Error())
+		g.refuseMap(source, err)
 		return
 	}
 	g.open = open
+}
+
+// refuseMap ends the game for a map this peer cannot enter. A map it does not
+// have is named to its own player and, as the reason, to the other's.
+func (g *netGame) refuseMap(source string, err error) {
+	if !errors.Is(err, errNoSessionMap) {
+		g.refuse(err.Error())
+		return
+	}
+	_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: SessionNoMap})
+	g.refuse(fmt.Sprintf(g.f.Words.Engine.Text("connect.nomap"), source))
 }
 
 // Close ends a game that has not started: the listener, a dial still under
@@ -568,8 +613,9 @@ func (g *netGame) Close() {
 // netSessionOpener opens the map of a network session. Both parties are
 // built from the character bytes the peers exchanged, the local one's
 // first, so both worlds start from the same bytes; the local file is the
-// one the session writes back.
-func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, gen uint32, starts [2]SessionStart, rs random.Session, t *netTransport) (ui.MapOpener, error) {
+// one the session writes back. The map plays by the rules of the host's start,
+// whatever the joined peer's own config says; rules are the host's rotation.
+func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, gen uint32, starts [2]SessionStart, rs random.Session, t *netTransport, rules sessionRules) (ui.MapOpener, error) {
 	s, err := f.newMapSession(file, source)
 	if err != nil {
 		return nil, err
@@ -594,9 +640,11 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	n := &netSeat{
 		local: hostSlot, seats: [2]uint32{hostSlot, joinSlot}, random: rs, transport: t, parties: parties, purses: purses,
 		options: [2]netOptions{starts[0].Options, starts[1].Options},
-		f:       f, file: file, source: source, host: host, gen: gen, peerName: starts[1].Name,
+		f:       f, file: file, source: source, host: host, gen: gen, peerName: starts[1].Name, rules: rules,
 	}
+	s.rules = starts[1].Rules
 	if host {
+		s.rules = starts[0].Rules
 		n.smoothRegen = starts[0].SmoothRegen
 	} else {
 		n.local = joinSlot
@@ -604,6 +652,7 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 		n.purses[0], n.purses[1] = n.purses[1], n.purses[0]
 		n.smoothRegen = starts[1].SmoothRegen
 	}
+	n.mapTicks = s.rules.MapTicks
 	s.net = n
 	return f.sessionOpener(s)
 }

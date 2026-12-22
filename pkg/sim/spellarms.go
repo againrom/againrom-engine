@@ -200,6 +200,11 @@ type secondArmRow struct {
 	skipsFirstHealth bool
 	noCaption        bool
 	raise            *corpseRaiseProfile
+	// versusTicks: under the session's Bless rules the effect lasts 16 ticks a
+	// power point; versusMagnitude is its magnitude there, nil where the arm's
+	// own holds (R2-ENGINE-5615).
+	versusTicks     bool
+	versusMagnitude func(power int32) int32
 }
 
 // armSummon is the second game's Summon arm. The first game has no such
@@ -215,14 +220,14 @@ var spellArms = [...]spellArm{
 	{arm: 3, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2, leadCandidate: true}},
 	{arm: 4, selfAimed: true, second: renews},
 	{arm: 5, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 2, autoCastNoRole},
-		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
+		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
 	{arm: 6, heals: true, autoCast: autoCastPlace{1, 0, autoCastHealer}, creatureAim: creatureAimCaster, second: renews},
 	{arm: 7, magnitude: slowMagnitude, formulaMagnitude: true, creatureAim: creatureAimVictimCell, caption: captionRow{kind: SpellCaptionSpeed},
 		second: renews},
 	{arm: 8, poisonScaled: true, formulaMagnitude: true, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, skipsFirstHealth: true, scoreRadius: 2}},
 	{arm: 9, creatureAim: creatureAimStepCell, second: renews},
 	{arm: 10, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 3, autoCastNoRole},
-		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
+		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
 	{arm: 11, applies: true, drain: true, creatureAim: creatureAimVictim, second: renews},
 	{arm: 12, magnitude: lightMagnitude, formulaMagnitude: true, light: SpellLightBright, sightClass: sightNotHumanoid, creatureAim: creatureAimVictimCell,
 		caption: captionRow{kind: SpellCaptionLight, negate: true}, second: secondArmRow{keepsLarger: true, keepsDeeperCut: true}},
@@ -233,21 +238,23 @@ var spellArms = [...]spellArm{
 		durationLaw: lawFastThree, autoCast: autoCastPlace{3, 4, autoCastHider}, second: secondArmRow{keepsLarger: true, powerDuration: true},
 		creatureAim: creatureAimCaster},
 	{arm: 16, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 0, autoCastNoRole},
-		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
+		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
 	{arm: 17, magnitude: darknessMagnitude, formulaMagnitude: true, light: SpellLightDark, sightClass: sightHumanoid, creatureAim: creatureAimVictimCell,
 		caption: captionRow{kind: SpellCaptionLight}, second: renews},
 	{arm: 18, applies: true, atActor: true, magnitude: shieldMagnitude, formulaMagnitude: true, lastingDuration: true,
-		autoCast: autoCastPlace{1, 1, autoCastShielder}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionShield}, second: renews},
+		autoCast: autoCastPlace{1, 1, autoCastShielder}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionShield},
+		second: secondArmRow{keepsLarger: true, versusTicks: true, versusMagnitude: func(power int32) int32 { return power * 30 / 100 }}},
 	{arm: 19, creatureAim: creatureAimVictimCell, second: renews},
 	{arm: 20, applies: true, atActor: true, stoneCurse: true, attachAward: true, lastingDuration: true, durationLaw: lawSegmented,
 		second: secondArmRow{drawnDuration: true, blankCurse: true, keepsLarger: true}, creatureAim: creatureAimVictim},
 	{arm: 21, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2}},
 	{arm: 22, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 1, autoCastNoRole},
-		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
+		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
 	{arm: 23, applies: true, atActor: true, sparesMages: true, own: ownEffect{EffectBless, true}, opposite: 27, formulaMagnitude: true, lastingDuration: true,
 		autoCast: autoCastPlace{2, 0, autoCastNoRole}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionBless}, second: renews},
 	{arm: 24, applies: true, atActor: true, magnitude: hasteMagnitude, formulaMagnitude: true, lastingDuration: true,
-		autoCast: autoCastPlace{2, 1, autoCastNoRole}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionSpeed}, second: renews},
+		autoCast: autoCastPlace{2, 1, autoCastNoRole}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionSpeed},
+		second: secondArmRow{keepsLarger: true, versusTicks: true, versusMagnitude: func(power int32) int32 { return power / 10 }}},
 	{arm: 25, applies: true, atActor: true, controlSpirit: true, second: secondArmRow{keepsLarger: true, raise: &secondCorpseRaise}},
 	{arm: 26, applies: true, atActor: true, teleport: true, pointTarget: true, fastRange: true, manualOnly: true,
 		creatureAim: creatureAimStepCell, second: renews},
@@ -262,6 +269,10 @@ var spellArms = [...]spellArm{
 // renews is the second-game row of an arm with no other second-game
 // difference: its Effect renewal keeps the larger magnitude and duration.
 var renews = secondArmRow{keepsLarger: true}
+
+// renewsVersus is renews of an arm whose effect lasts by power in deathmatch
+// and teamplay.
+var renewsVersus = secondArmRow{keepsLarger: true, versusTicks: true}
 
 func halfPower(_, power int32) int32 { return power / 2 }
 

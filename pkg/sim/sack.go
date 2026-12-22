@@ -312,21 +312,39 @@ func (w *World) markHeroSack(i int, x, y int32) {
 	}
 }
 
-// sackCullLimit is the count the session pass removes sacks above: half the
-// map's width, an eighth of that by the Russian server's rule outside
-// cooperative play (R2-ENGINE-4446, R2-ENGINE-4447).
+// sessionSackScroll reports whether the session's sack pass runs the Russian
+// server's rule outside cooperative play.
+func (w *World) sessionSackScroll() bool {
+	return w.build.SessionSackEighth && w.build.GameType != GameCooperative
+}
+
+// sackCullLimit is the count the session pass removes sacks above and adds
+// them below: half the map's width, an eighth of that under sessionSackScroll
+// (R2-ENGINE-4446, R2-ENGINE-4447, R2-ENGINE-5621).
 func (w *World) sackCullLimit() int {
 	limit := int(w.bounds.Width) / 2
-	if w.build.SessionSackEighth && w.build.GameType != GameCooperative {
+	if w.sessionSackScroll() {
 		limit /= 8
 	}
 	return limit
 }
 
+// sessionSackCell draws the cell of a session sack, ten cells inside the map.
+func (w *World) sessionSackCell() (x, y int32) {
+	x = w.uniform(int32(byte(w.bounds.Width-20))) + 10
+	y = w.uniform(int32(byte(w.bounds.Height-20))) + 10
+	return x, y
+}
+
+// sessionSackPlace reports whether the cell takes a session sack.
+func (w *World) sessionSackPlace(x, y int32) bool {
+	return sackFault(w.bounds, Sack{X: x, Y: y}) == nil && w.terminalLootGround(x, y)
+}
+
 // sessionSackPass is the second game's multiplayer ground-sack pass
 // (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks in list
-// order; then at 1/21 below trunc(W/2) it adds one random sack with 0..3 items
-// in [10, 500] and 100..500 gold.
+// order; then at 1/21 below it adds one sack: a SuperScroll under
+// sessionSackScroll, else 0..3 items in [10, 500] and 100..500 gold.
 func (w *World) sessionSackPass() {
 	if !w.game.sessionSackPass || !w.build.SessionMap {
 		return
@@ -358,7 +376,11 @@ func (w *World) sessionSackPass() {
 		}
 		w.sacks = slices.Concat(w.sacks[:at], w.sacks[at+1:])
 	}
-	if w.uniform(20) != 0 || len(w.sacks) >= int(w.bounds.Width)/2 || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+	if w.uniform(20) != 0 || len(w.sacks) >= w.sackCullLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+		return
+	}
+	if w.sessionSackScroll() {
+		w.sessionScrollSack()
 		return
 	}
 	count := int(w.uniform(3))
@@ -373,10 +395,9 @@ func (w *World) sessionSackPass() {
 			}
 		}
 	}
-	x := int32(w.uniform(int32(byte(w.bounds.Width-20)))) + 10
-	y := int32(w.uniform(int32(byte(w.bounds.Height-20)))) + 10
+	x, y := w.sessionSackCell()
 	gold := uint32(w.uniform(400) + 100)
-	if sackFault(w.bounds, Sack{X: x, Y: y}) == nil && w.terminalLootGround(x, y) {
+	if w.sessionSackPlace(x, y) {
 		w.pourSack(x, y, gold, items)
 	}
 }

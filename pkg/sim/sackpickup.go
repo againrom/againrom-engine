@@ -292,8 +292,9 @@ func (w *World) groundSackAt(x, y int32) (Sack, bool) {
 	return Sack{}, false
 }
 
-// pickUpSack is the take of one sack: the transfer, the quest documents moved
-// to their holder, and the completion on the next Step. A sack with documents
+// pickUpSack is the take of one sack: the transfer, the items that act on the
+// taker instead (sackActs), the quest documents moved to their holder, and
+// the completion on the next Step. A sack with documents
 // and no holder able to carry them is refused before anything moves.
 func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackPickup, SackPickupOutcome) {
 	owner := uint32(0)
@@ -327,6 +328,8 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 	if err := w.TakeSack(taker, sack.X, sack.Y); err != nil {
 		return refused, SackPickupRefused
 	}
+	items, _ := sackItems(sack)
+	w.applySackActs(taker, w.sackActs(items))
 	if documents > 0 && taker != docs.Holder {
 		if err := w.MoveCarried(taker, docs.Holder, docs.Code, documents); err != nil {
 			return refused, SackPickupRefused

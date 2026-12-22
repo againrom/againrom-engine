@@ -389,8 +389,8 @@ func (f *flow) openNetMapChoice(character string, g NetGame) {
 	f.pollMapChoice()
 }
 
-// changeSessionMap moves a running network session from its map (or game menu)
-// into Select map to play over the same connection.
+// changeSessionMap moves a running network session from its map, or any page
+// over it, into Select map to play over the same connection.
 func (f *flow) changeSessionMap(initiate bool) bool {
 	if f.viewer == nil || f.viewer.netChangeMap == nil {
 		return false
@@ -399,9 +399,7 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 	if g == nil {
 		return false
 	}
-	if f.screen == ScreenGameMenu {
-		f.closeGameMenu()
-	}
+	f.closeMapPages()
 	f.leaveMap()
 	// A session map change never carries the mission tip (SESS-309).
 	f.keptTip = ""

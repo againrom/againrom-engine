@@ -10,6 +10,12 @@ func returnedExperience(xp int32) int32 {
 	return int32(uint32(xp)*returnPenaltyTenths) / 10
 }
 
+// returnKeepsExperience reports whether a return costs no experience: in an
+// arena of the Russian server (R2-ENGINE-1909).
+func (w *World) returnKeepsExperience() bool {
+	return w.build.SessionRounds && w.build.SessionMap && w.build.GameType == GameArena
+}
+
 func (e *Entity) fillPools() {
 	e.setCurrentHealth(e.MaxHP)
 	e.setCurrentMana(e.MaxMana)
@@ -40,7 +46,9 @@ func (w *World) returnHero(i int, at CellPoint) {
 	hero.setCurrentDefence(doubledDefence(hero.Defence))
 	sum := uint32(0)
 	for slot := int32(1); slot < skillSlots; slot++ {
-		hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])
+		if !w.returnKeepsExperience() {
+			hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])
+		}
 		sum += uint32(hero.SkillXP[slot])
 		w.writeTrainedSkill(i, &hero, slot, w.game.skillAward.heldLevel(w.rules, hero.SkillXP[slot]))
 	}

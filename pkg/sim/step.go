@@ -448,6 +448,8 @@ type Report struct {
 	SackPickups []SackPickupSettled
 	// Settled names each page command a world refused or took this step.
 	Settled []CommandSettled
+	// RoundOver reports an arena round that ended by its time this step.
+	RoundOver bool
 }
 
 // StepReported is Step with all observations reported. StepObserved is this
@@ -464,7 +466,8 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
-		ItemGrants: obs.itemGrants, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled}
+		ItemGrants: obs.itemGrants, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
+		RoundOver: obs.roundOver}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal
@@ -1700,7 +1703,7 @@ func (w *World) runNativeTickPhase(tr *ScriptTrace, obs *castObs, withdrawals *w
 		w.buildingCasterPass()
 	case worldPassPhase:
 		w.summonCapPass()
-		w.periodicBuildings()
+		w.periodicBuildings(obs)
 	}
 }
 

@@ -49,6 +49,7 @@ func TestWordsHoldsExactlyTheNamedVocabularyFields(t *testing.T) {
 		"MenuEndQuest": false, "MenuReturn": false, "MenuAbort": false,
 		"MenuChangeMap": false, "MenuVictory": false,
 		"OutcomeContinue": false, "NewMission": false, "RestartLastMission": false, "QuestAccepted": false, "CharacterDead": false,
+		"MapChangeIn": false, "RoundTimeOver": false,
 		"QuestDone": false, "QuestFailed": false, "QuestReward": false, "QuestNone": false, "QuestReturn": false,
 		"MenuExitMain": false, "MenuExitWindows": false,
 		"DiplomacyTitle": false, "DiplomacyHeader": false, "MenuOK": false, "MenuCancel": false,

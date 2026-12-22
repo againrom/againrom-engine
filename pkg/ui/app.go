@@ -1437,6 +1437,12 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	// a no-op until a registry names a current cursor with more than one frame
 	// (CursorManager.Advance's own guard).
 	a.flow.cursor.Advance(now.UnixMilli())
+	if a.flow.stepNetSession() {
+		a.player.capture = ""
+		a.clearShopDrag()
+		a.syncViewerLayout()
+		return false
+	}
 	if a.flow.screen == ScreenChargen && a.flow.chargen != nil {
 		a.flow.chargen.advancePresentation(now, !in.Unfocused)
 	}
@@ -1708,10 +1714,6 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// Nil is the ordinary case for a loader that put nothing under the map.
 	if tick := a.flow.tick; tick != nil {
 		tick()
-	}
-	if a.flow.viewer != nil && a.flow.viewer.TakeNetChangeMap() {
-		a.flow.changeSessionMap(false)
-		return false
 	}
 	if v := a.flow.viewer; v != nil {
 		// The same method the standalone viewer's Update calls. Routing the

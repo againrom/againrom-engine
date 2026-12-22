@@ -84,13 +84,6 @@ func init() {
 	}
 	screenHandlers[ScreenGameMenu] = ScreenHandler{
 		Step: func(a *App, in *appInput, now time.Time) bool {
-			if a.flow.menuBack == ScreenMap && a.flow.viewer != nil {
-				a.flow.viewer.pollNet()
-				if a.flow.viewer.TakeNetChangeMap() {
-					a.flow.changeSessionMap(false)
-					return false
-				}
-			}
 			a.holdMapUnderMenu(*in, now)
 			return a.stepGameMenu(*in)
 		},
