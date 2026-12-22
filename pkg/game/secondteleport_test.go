@@ -218,10 +218,8 @@ func TestASecondGameTeleportToARefusedCellKeepsManaImagesAndSound(t *testing.T) 
 // run, sounds and relocation tick are
 // TestTeleportIsPresentedAtAdmissionAndMovesOnTheCountdown's.
 func TestTheTeleportCasterProfilesAreGameData(t *testing.T) {
-	if got, want := firstGameFiles.teleportCast, (teleportCastProfile{run: true}); got != want {
-		t.Errorf("first game's Teleport caster %+v, want %+v", got, want)
-	}
-	if got, want := secondGameFiles.teleportCast, (teleportCastProfile{run: true, soundAtStart: true}); got != want {
-		t.Errorf("second game's Teleport caster %+v, want %+v", got, want)
+	if firstGameFiles.teleportSoundAtStart || !secondGameFiles.teleportSoundAtStart {
+		t.Errorf("Teleport sounds at its start cell: first game %v, second %v; want false, true",
+			firstGameFiles.teleportSoundAtStart, secondGameFiles.teleportSoundAtStart)
 	}
 }

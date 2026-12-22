@@ -1760,14 +1760,9 @@ func withinCellCastReach(a, b castReachEnd, reach int64) bool {
 
 // chargeBookCast pays the book cast of actor ci, unless its castPayTime waits
 // for the caster's turn, and starts its action.
-// A Teleport whose caster faces its target is presented here; one
-// still turning is presented by presentAdmittedCasts on the tick its turn
-// ends. Its release reports no second cast.
 func (w *World) chargeBookCast(ci int, rule SpellRule) {
 	w.admitBookPayment(ci, rule)
-	if s := w.orderStateAt(ci); s.charging() && !w.castHeldNextTick(ci, w.bookCasts[s.bookAt]) {
-		w.presentBookCast(ci, w.bookCasts[s.bookAt], rule)
-	}
+	w.presentCastStart(w.entities[ci].ID)
 }
 
 // admitFacingPayment pays the cast of record c, whose flight is f, at its
@@ -1792,33 +1787,62 @@ func (w *World) refuseCastMana(i int) bool {
 	return false
 }
 
-// presentAdmittedCasts presents each Teleport that stepBookCasts
-// held for its caster's turn on this tick and whose countdown starts on the
-// next one. The original admits a cast only once its caster's facing equals
-// the heading (MOVE-107, MAGIC-340), and the countdown runs from that
-// admission (MAGIC-TELEPORT-370), so the relocation falls charge ticks after
-// the presentation in every direction.
+// presentAdmittedCasts presents each cast that this tick held and whose
+// countdown starts on the next one. The original admits a cast only once its
+// caster's facing equals the heading (MOVE-107, MAGIC-340), and the countdown
+// runs from that admission (MAGIC-TELEPORT-370), so the release falls charge
+// ticks after the presentation in every direction.
 func (w *World) presentAdmittedCasts() {
 	if w.castObservation == nil {
 		return
 	}
 	for _, id := range w.castObservation.held {
-		ci := indexOfEntity(w.entities, id)
-		if ci < 0 {
-			continue
-		}
-		s := w.orderStateAt(ci)
-		if !s.charging() {
-			continue
-		}
+		w.presentCastStart(id)
+	}
+}
+
+// presentCastStart reports actor id's cast if this tick admitted it.
+func (w *World) presentCastStart(id EntityID) {
+	start, elapsed, ok := w.CastWindUp(id)
+	if !ok || elapsed != 0 || w.castObservation == nil {
+		return
+	}
+	w.castObservation.recordCastStart(start)
+	ci := indexOfEntity(w.entities, id)
+	if s := w.orderStateAt(ci); s.charging() {
 		c := w.bookCasts[s.bookAt]
-		f := c.flight()
-		rule, known := w.bookSpell(w.entities[ci], uint32(f.Spell))
-		admitted := w.game.castPayTime != payAtAdmission || rule.Delivery == 0 || c.Paid
-		if known && admitted && c.Remaining == castWindupTicks(w.entities[ci]) && !w.castHeldNextTick(ci, c) {
+		if rule, known := w.bookSpell(w.entities[ci], uint32(start.Spell)); known {
 			w.presentBookCast(ci, c, rule)
 		}
 	}
+}
+
+// paidAtAdmission reports a record whose payment was its admission.
+func (w *World) paidAtAdmission(c bookCast) bool {
+	return w.game.castPayTime == payAtAdmission && c.Paid
+}
+
+// stepHoldsCast reports a loaded step the wind-up waits for. A Stone Curse
+// holds an admitted cast and does not undo its admission.
+func (w *World) stepHoldsCast(ci int) bool {
+	a := w.admission(ci)
+	a.hold = false
+	return a.waits(executeCast)
+}
+
+// holdWaitingStart keeps a cast that a step or a curse holds, unless its
+// start was reported already.
+func (w *World) holdWaitingStart(obs *castObs, id EntityID) {
+	if _, _, admitted := w.CastWindUp(id); !admitted {
+		obs.holdStart(id)
+	}
+}
+
+// bookAdmitted reports a charging record whose cost is met: paid, a row that
+// pays at its release, or one the next tick's wind-up start can pay.
+func (w *World) bookAdmitted(ci int, c bookCast, rule SpellRule) bool {
+	return w.game.castPayTime == payAtOrder || rule.Delivery == 0 || c.Paid ||
+		w.game.castPayTime == payAtWindUp && bookAffords(w.entities[ci], rule)
 }
 
 // castHeldNextTick reports whether charging record c waits past the next turn
@@ -1832,6 +1856,12 @@ func (w *World) castHeldNextTick(ci int, c bookCast) bool {
 	if w.game.castPayTime == payAtAdmission && (e.RotationSpeed > 0 && !w.castFacesAim(ci, f) || w.motionActive(e.ID)) {
 		return true
 	}
+	return w.turnHeldNextTick(ci)
+}
+
+// turnHeldNextTick reports a turn that lasts past the next turn step.
+func (w *World) turnHeldNextTick(ci int) bool {
+	e := w.entities[ci]
 	if !e.Turning() {
 		return false
 	}
@@ -1858,7 +1888,7 @@ func (w *World) presentBookCast(ci int, c bookCast, rule SpellRule) {
 	w.castObservation.recordAdmission(w, ci, f.Target, f.AtCell, rule, x, y)
 }
 
-// presentedAtAdmission reports a row whose cast message is sent at admission
+// presentedAtAdmission reports a row whose records are built at admission
 // rather than at the release: Teleport, in the first game (MAGIC-TELEPORT-371)
 // and in the second, whose cast routine pays and sends it before the wind-up
 // (R2-ENGINE-705).
@@ -2191,6 +2221,9 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			continue
 		}
 		if w.admission(ci).waits(executeCast) {
+			if c.Phase == bookCharging {
+				w.holdWaitingStart(obs, c.Caster)
+			}
 			i++
 			continue
 		}
@@ -2304,23 +2337,29 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		if held {
 			// The admission pays on the tick the turn ends the hold
 			// (castPayTime).
+			started := w.paidAtAdmission(*c)
 			if w.game.castPayTime == payAtAdmission && !c.Paid && !w.castHeldNextTick(ci, *c) &&
 				!w.admitFacingPayment(ci, c, f) && w.refuseCastMana(i) {
 				continue
 			}
-			if obs != nil {
-				obs.held = append(obs.held, c.Caster)
+			if !started {
+				obs.holdStart(c.Caster)
 			}
 			i++
 			continue
 		}
-		if w.game.castPayTime != payAtOrder && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) &&
-			!w.admitFacingPayment(ci, c, f) {
+		unpaid := w.game.castPayTime != payAtOrder && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
+		if unpaid && !w.admitFacingPayment(ci, c, f) {
 			if w.game.castPayTime == payAtAdmission && !w.castHeldNextTick(ci, *c) && w.refuseCastMana(i) {
 				continue
 			}
+			obs.holdStart(c.Caster)
 			i++
 			continue
+		}
+		if unpaid && w.paidAtAdmission(*c) {
+			// A step held the cast until now, so this step admits it.
+			w.presentCastStart(c.Caster)
 		}
 		if c.Remaining > 0 {
 			c.Remaining--

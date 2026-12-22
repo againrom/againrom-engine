@@ -131,6 +131,9 @@ modder or developer can notice gets no entry.
 - [ROM2] A potion can now be drunk in the town shop, by a double click or a drag onto the figure; before, the shop refused it.
 - [ROM2] After you load a game your marks on the minimap are green, and stay green in the missions that follow, as in the original; in a new game they are light blue.
 - [ROM2] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
+- [BASE] A mage, a casting creature and a reader of a scroll now begin the casting gesture as soon as the cast starts, and the spell flies out during it; before, they stood still through the preparation and moved only after the spell had left.
+- [BASE] The sound of a cast is heard once, during the gesture; before, creatures gave it twice.
+- [BASE] A cast that begins while the caster is still in the gesture of his previous cast or blow has no gesture and no sound of its own, as in the original; before, it started the gesture anew.
 
 ### For map makers and modders
 

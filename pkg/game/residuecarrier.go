@@ -520,7 +520,7 @@ func (mw *mapWorld) captureTargetMarks() []SnapshotTargetMark {
 func (mw *mapWorld) captureCastRuns() []SnapshotCastRun {
 	var out []SnapshotCastRun
 	for id, c := range mw.castRun {
-		out = append(out, SnapshotCastRun{id, c.left, c.span, mw.swing[id], mw.phase[id]})
+		out = append(out, SnapshotCastRun{id, c.span - max(mw.swing[id], 0), c.span, mw.swing[id], mw.phase[id], c.spell})
 	}
 	slices.SortFunc(out, func(a, b SnapshotCastRun) int {
 		if a.Entity < b.Entity {

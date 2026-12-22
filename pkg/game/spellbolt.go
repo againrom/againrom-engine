@@ -88,12 +88,9 @@ func showerCohorts(b healBurst, through int) [][]showerParticle {
 	return out
 }
 
-// observeCasts gives released records their appearance and plays cast cues.
-//
-// A BOOK CAST STARTS A CAST RUN ON ITS CASTER: the caster plays its own
-// Attack run, once, one frame per tick, for the expanded Attack timeline's
-// own length. A weapon release starts no run: its carrier already plays its
-// attack run.
+// observeCasts gives released records their appearance. The caster's run and
+// its sound came from the cast's admission (startCastRuns), so the release adds
+// neither.
 //
 // A book cast and a staff's cast-diverted release each leave one cast record
 // (SAV-1129, ANIM-147). A siege or weapon-spell rider leaves none: it builds
@@ -103,18 +100,9 @@ func (mw *mapWorld) observeCasts(events []sim.CastEvent) (marks []sim.Projectile
 	for i, ev := range events {
 		from := image.Point{X: int(ev.FromX), Y: int(ev.FromY)}
 		to := image.Point{X: int(ev.ToX), Y: int(ev.ToY)}
-		// The applied cast's sound, apart from the run's AttackDelay hook;
-		// a refused cast has no event (DIV-501).
-		source := "book-cast-direct"
-		if ev.Weapon {
-			source = "weapon-cast-direct"
-		}
-		if mw.castMessageSounds(ev) {
-			mw.playSpellSound(castSpellSoundSlot(mw.spells(), ev.Spell), ev.Owner, from, source)
-		}
-		if !ev.Weapon {
-			span := mw.startBookCastRun(ev)
-			mw.scheduleBookCastSound(ev, span)
+		if ev.Rider && !mw.files().riderCastSilent {
+			// No claim states where a second-game fighter's weapon spell sounds.
+			mw.playSpellSound(castSpellSoundSlot(mw.spells(), ev.Spell), ev.Owner, from, "weapon-cast-direct")
 		}
 		if !ev.Produced {
 			marks = append(marks, mw.releaseObservedCasts(events[i:i+1])...)
@@ -177,9 +165,13 @@ const fireBallBurstPicture = 13
 // against, and the swing count the action clock implies. Without it the first
 // walk reads the restored run as one that has just begun and re-releases a
 // shot already in flight. A run whose clock is unknown keeps the count one,
-// past a release at tick zero.
+// past a release at tick zero. A cast without a saved run takes its place from
+// the wind-up the World holds.
 func (mw *mapWorld) seedRestoredRuns() {
 	for _, e := range mw.world.EntityView() {
+		if start, elapsed, ok := mw.world.CastWindUp(e.ID); ok && !mw.casting(e.ID) {
+			mw.beginCastRun(start, elapsed)
+		}
 		if _, held := mw.phase[e.ID]; held || !windUp(e.AttackPhase) || !e.Alive() {
 			continue
 		}
@@ -191,7 +183,9 @@ func (mw *mapWorld) seedRestoredRuns() {
 		if !ok {
 			n = 1
 		}
-		mw.swing[e.ID] = n
+		if !mw.casting(e.ID) {
+			mw.swing[e.ID] = n
+		}
 		mw.shots.begin(e.ID, e.AttackPhase)
 	}
 }
@@ -226,140 +220,105 @@ func isqrt(v int) int {
 	return x
 }
 
-// castRunIdentity is the identity of one particular visible book-cast run.
-// It deliberately occupies one byte: Go may coalesce pointers to distinct
-// zero-sized values, while a delayed sound must distinguish a replacement run
-// from the one it cancelled. The identity is presentation-only and is neither
-// serialized nor hashed.
-type castRunIdentity struct{ _ byte }
-
-// castRun is one book caster's run: how many ticks of it are left, how many
-// it stands for in total, and which exact run it is. The span is kept
-// because the drawn frame is SCALED to it and the remaining count alone
-// cannot say what it started from. identity lets a delayed AttackDelay hook
-// prove that the run which scheduled it is still the run the caster is
-// visibly playing.
+// castRun is one caster's run of its class's Attack list: the list's length
+// and the spell its AttackDelay hook sounds, 0 for none. The swing clock says
+// which frame is drawn, -1 before the first.
 type castRun struct {
-	left, span int
-	identity   *castRunIdentity
+	span  int
+	spell uint16
+
+	// atStart sounds the hook at the cell and fine position the cast began in.
+	atStart    bool
+	cell, fine image.Point
 }
 
-const castRunFallbackTicks = 8
-
-// startCastRun puts a caster into its own attack run and answers the span
-// that run stands for.
-//
-// The span is the caster's own attack charge, the wind-up a weapon cast by the
-// same actor resolves on, or castRunFallbackTicks for a caster naming none.
-// The swing clock is seeded one below zero because advanceSwings' increment
-// runs later in the same tick. A cast arriving inside a run restarts it.
-func (mw *mapWorld) startCastRun(id sim.EntityID) int {
-	e, ok := mw.entity(id)
-	if !ok {
-		return castRunFallbackTicks
+// startCastRuns starts the run of each cast the step admitted: the caster
+// class's Attack list, one frame per tick, with one sound at the class's
+// AttackDelay (MAGIC-CASTANIM-029, R2-ENGINE-704). A cast admitted inside a
+// live run starts none, as its message is dropped (ANIM-313, R2-ENGINE-704);
+// a blow's run then plays to its end and still lets its missile go.
+func (mw *mapWorld) startCastRuns(starts []sim.CastStart) {
+	for _, s := range starts {
+		// This tick's turn has ended the run before the message comes (ANIM-135).
+		if e, ok := mw.entity(s.Caster); ok && e.Turning() {
+			delete(mw.castRun, s.Caster)
+		}
+		// The last tick of a run is over when the next step's message comes.
+		if r, live := mw.castRun[s.Caster]; live && mw.swing[s.Caster]+1 < r.span {
+			continue
+		}
+		if c := mw.casterClass(s.Caster); c != nil && mw.shots.physical(s.Caster) &&
+			mw.swing[s.Caster]+1 < len(c.Anim.AttackTrack) {
+			mw.beginCastRun(sim.CastStart{Caster: s.Caster}, mw.swing[s.Caster])
+			continue
+		}
+		mw.shots.begin(s.Caster, sim.AttackCasting)
+		// advanceSwings counts this tick after the step, so a new run stands
+		// one below its first frame.
+		mw.beginCastRun(s, -1)
 	}
-	span := int(e.AttackCharge)
-	if span < castRunFallbackTicks {
-		span = castRunFallbackTicks
+}
+
+// beginCastRun puts the caster into its class's run at frame swing. A class
+// with no Attack list has no run and so no sound.
+func (mw *mapWorld) beginCastRun(start sim.CastStart, swing int) {
+	c := mw.casterClass(start.Caster)
+	if c == nil || swing >= len(c.Anim.AttackTrack) {
+		return
 	}
-	mw.castRun[id] = castRun{left: span, span: span, identity: &castRunIdentity{}}
-	mw.swing[id] = -1
-	return span
+	mw.castRun[start.Caster] = mw.placeCastRun(start.Caster, castRun{span: len(c.Anim.AttackTrack), spell: start.Spell})
+	mw.swing[start.Caster] = swing
 }
 
-// teleportCastProfile is a game's Teleport caster: run plays the caster
-// class's Attack timeline; soundAtStart places the run's AttackDelay hook at
-// the cell the cast began in (DIV-4289).
-type teleportCastProfile struct {
-	run, soundAtStart bool
-}
-
-// teleportBookCast reports a book cast event of Teleport.
-func (mw *mapWorld) teleportBookCast(ev sim.CastEvent) bool {
-	return !ev.Weapon && sim.SpellArmTeleports(mw.world.SpellArm(ev.Spell))
-}
-
-// castMessageSounds reports whether the cast message of ev plays its slot: a
-// Teleport sounds from its caster's run alone (ANIM-314, R2-ENGINE-704), and
-// a first-game fighter's weapon spell sends no cast message (ANIM-313).
-func (mw *mapWorld) castMessageSounds(ev sim.CastEvent) bool {
-	return !mw.teleportBookCast(ev) && !(ev.Rider && mw.files().riderCastSilent)
-}
-
-// startBookCastRun starts the run a book cast event plays. A Teleport is
-// reported at its admission and its relocation follows on the countdown, so
-// its run is the caster class's own Attack timeline, one phase per tick,
-// drawn across the move (ANIM-TELEPORT-172, R2-ENGINE-704). Every other cast
-// keeps the run scaled to its charge.
-func (mw *mapWorld) startBookCastRun(ev sim.CastEvent) int {
-	if mw.files().teleportCast.run && mw.teleportBookCast(ev) {
-		if c := mw.casterClass(ev.Caster); c != nil && len(c.Anim.AttackTrack) > 0 {
-			// advanceCastRuns takes a tick off in the admitting tick itself,
-			// so a run drawn on span ticks starts one above its span.
-			span := len(c.Anim.AttackTrack)
-			mw.castRun[ev.Caster] = castRun{left: span + 1, span: span, identity: &castRunIdentity{}}
-			mw.swing[ev.Caster] = -1
-			return span
+// placeCastRun keeps the place a Teleport run sounds at, in the game that
+// voices it where the cast began.
+func (mw *mapWorld) placeCastRun(id sim.EntityID, r castRun) castRun {
+	if mw.files().teleportSoundAtStart && sim.SpellArmTeleports(mw.world.SpellArm(r.spell)) {
+		if e, ok := mw.entity(id); ok {
+			r.atStart, r.cell, r.fine = true, drawnCell(e), mw.actorSoundFine(e)
 		}
 	}
-	return mw.startCastRun(ev.Caster)
+	return r
 }
 
-// casting reports that id is inside a cast run this tier is playing. It is
-// the entity's OWN half of the swing gate: an entity resolving an attack
-// order swings because it holds a victim, and a book caster holds none.
-func (mw *mapWorld) casting(id sim.EntityID) bool { return mw.castRun[id].left > 0 }
-
-// castSwingSpan is the interval one cast's swing must cover, and whether
-// this entity is casting at all.
-//
-// TWO PRODUCERS, ONE ANSWER: a weapon-borne cast is winding up, so the interval
-// is the countdown the release resolves on; a book cast is inside a run this
-// tier started, so it is that run's own span. A MELEE SWING ANSWERS FALSE and is
-// drawn exactly as it was before this story — the owner's rule is about magic
-// projectiles, and widening it to the blow would change a picture already
-// accepted.
-func (mw *mapWorld) castSwingSpan(e sim.Entity) (int, bool) {
-	if e.HasAttackTarget && e.AttackPhase == sim.AttackCasting {
-		span := int(e.AttackCharge)
-		if span < 1 {
-			span = 1
-		}
-		return span, true
-	}
-	if r := mw.castRun[e.ID]; r.left > 0 {
-		return r.span, true
-	}
-	return 0, false
+// casting reports that id is inside a cast run this tier is playing.
+func (mw *mapWorld) casting(id sim.EntityID) bool {
+	_, live := mw.castRun[id]
+	return live
 }
 
-func scaleRun(elapsed, span, track int) int {
-	if track <= 0 || elapsed < 0 {
-		return 0
+// endReplacedCastRun drops e's run when a turn or a step replaces it
+// (ANIM-135) or a strike is loaded. A run that starts on this tick follows
+// the caster's last turn step and stands.
+func (mw *mapWorld) endReplacedCastRun(e *sim.Entity) {
+	if e.Alive() && mw.swing[e.ID] < 0 {
+		return
 	}
-	if span < 1 {
-		span = 1
+	step, jump := mw.cellStep(e.ID, drawnCell(*e))
+	moving := !jump && !mw.relocated[e.ID] && (step != image.Point{} || mw.world.ActorMotionActive(e.ID))
+	if !e.Alive() || e.Turning() || moving || e.AttackPhase == sim.AttackCharging {
+		delete(mw.castRun, e.ID)
 	}
-	if i := elapsed * track / span; i < track {
-		return i
-	}
-	return track - 1
 }
 
-// advanceCastRuns takes one tick off every live cast run and drops the ones that
-// have played out. It rides tick's own post-step window beside advanceSwings,
-// which is where the frame counter those runs index is advanced.
+// soundCastRun plays the run's sound on the frame its class names.
+func (mw *mapWorld) soundCastRun(e *sim.Entity) {
+	r := mw.castRun[e.ID]
+	slot := castSpellSoundSlot(mw.spells(), r.spell)
+	if r.atStart {
+		mw.semanticAt("cast-animation", slot, e.Owner, r.cell, r.fine)
+		return
+	}
+	mw.playActorSound("cast-animation", slot, *e)
+}
+
+// advanceCastRuns drops the cast runs that have played out and those of actors
+// the World no longer holds.
 func (mw *mapWorld) advanceCastRuns() {
 	for id, r := range mw.castRun {
-		if mw.world.HasEffectArm(id, sim.StoneCurseSpellArm()) {
-			continue
-		}
-		if r.left <= 1 {
+		if _, held := mw.entity(id); !held || mw.swing[id] >= r.span {
 			delete(mw.castRun, id)
-			continue
 		}
-		r.left--
-		mw.castRun[id] = r
 	}
 }
 

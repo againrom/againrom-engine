@@ -388,20 +388,14 @@ func TestABookCastPlaysTheCastersOwnAttackRun(t *testing.T) {
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
 	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{},
-		phase: map[sim.EntityID]sim.AttackPhase{}, castRun: map[sim.EntityID]castRun{}}
+		phase: map[sim.EntityID]sim.AttackPhase{}, castRun: map[sim.EntityID]castRun{}, units: castRunUnits(3, 12)}
 
 	if mw.casting(1) {
 		t.Fatal("the caster is in a run before any cast")
 	}
-	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 1, School: 1, Owner: 1,
-		FromX: 2, FromY: 2, ToX: 4, ToY: 2}})
-
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
 	if !mw.casting(1) {
-		t.Fatal("an applied book cast started no run on its caster")
-	}
-	if got := mw.castRun[1]; got.left != castRunFallbackTicks || got.span != castRunFallbackTicks {
-		t.Errorf("the run is %+v, want %d ticks over a span of %d",
-			got, castRunFallbackTicks, castRunFallbackTicks)
+		t.Fatal("an admitted book cast started no run on its caster")
 	}
 	// The clock is seeded one below zero, so advanceSwings' own increment lands
 	// the run on its first frame.
@@ -411,12 +405,12 @@ func TestABookCastPlaysTheCastersOwnAttackRun(t *testing.T) {
 
 	// The run holds the clock open for a caster holding no victim, and the
 	// frames advance one per tick.
-	for tick := range castRunFallbackTicks {
+	for tick := range 13 {
 		mw.advanceSwings()
 		mw.advanceCastRuns()
-		if tick < castRunFallbackTicks-1 {
+		if tick < 12 {
 			if !mw.casting(1) {
-				t.Fatalf("the run ended after %d ticks, want %d", tick+1, castRunFallbackTicks)
+				t.Fatalf("the run ended after %d ticks, want 12", tick)
 			}
 			if got := mw.swing[1]; got != tick {
 				t.Errorf("at tick %d the swing clock is %d, want %d", tick, got, tick)
@@ -424,7 +418,7 @@ func TestABookCastPlaysTheCastersOwnAttackRun(t *testing.T) {
 		}
 	}
 	if mw.casting(1) {
-		t.Errorf("the run outlived its own %d ticks", castRunFallbackTicks)
+		t.Error("the run outlived its own 12 ticks")
 	}
 	// And with the run gone the clock is returned to zero by the next pass.
 	mw.advanceSwings()
@@ -434,9 +428,9 @@ func TestABookCastPlaysTheCastersOwnAttackRun(t *testing.T) {
 }
 
 // A long Fire Arrow flight is the owner's reported failure shape: the actor
-// must begin one attack/cast run when the one CastEvent arrives, then become
+// must begin one cast run when its one cast is admitted, then become
 // idle while the projectile continues. The projectile is deliberately much
-// longer than the eight-tick floor so a run restarted from its lifetime would
+// longer than the class's Attack list so a run restarted from its lifetime would
 // be visible here.
 func TestOneFireArrowEventStartsOneSwingAndDoesNotRestartDuringFlight(t *testing.T) {
 	t.Parallel()
@@ -448,11 +442,12 @@ func TestOneFireArrowEventStartsOneSwingAndDoesNotRestartDuringFlight(t *testing
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
 	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, phase: map[sim.EntityID]sim.AttackPhase{},
-		castRun: map[sim.EntityID]castRun{}, projectiles: sbSheets()}
+		castRun: map[sim.EntityID]castRun{}, projectiles: sbSheets(), units: castRunUnits(0, 12)}
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
 	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 1, Owner: 1,
 		FromX: 2, FromY: 2, ToX: 42, ToY: 2}})
-	if r := flightRecords(mw); len(r) != 1 || int(r[0].ActionSegments) < castRunFallbackTicks {
-		t.Fatalf("setup record = %+v, want one flight longer than %d ticks", r, castRunFallbackTicks)
+	if r := flightRecords(mw); len(r) != 1 || int(r[0].ActionSegments) <= 12 {
+		t.Fatalf("setup record = %+v, want one flight longer than 12 ticks", r)
 	}
 
 	starts := 0
@@ -471,14 +466,14 @@ func TestOneFireArrowEventStartsOneSwingAndDoesNotRestartDuringFlight(t *testing
 		mw.advanceCastRuns()
 	}
 	if starts != 1 {
-		t.Fatalf("one CastEvent began %d swing runs, want exactly one", starts)
+		t.Fatalf("one cast began %d swing runs, want exactly one", starts)
 	}
 }
 
 // TestTheManualSpellbookPathReleasesOneFireArrowAndStartsOneSwing runs through
 // the real mapWorld queue and sim wind-up. It guards both owning boundaries:
-// one manual order yields one release/application, and the client consumes that
-// release once even while the decoded long projectile remains in flight.
+// one manual order yields one release/application, and the client starts one
+// run at its admission even while the decoded long projectile remains in flight.
 func TestTheManualSpellbookPathReleasesOneFireArrowAndStartsOneSwing(t *testing.T) {
 	caster := sim.Entity{ID: 1, X: 2, Y: 2, HP: 100, MaxHP: 100, Owner: 1,
 		Mind: 30, Mana: 50, MaxMana: 50, KnownSpells: 1 << 1, AttackCharge: 12, AttackRelax: 4,
@@ -493,7 +488,7 @@ func TestTheManualSpellbookPathReleasesOneFireArrowAndStartsOneSwing(t *testing.
 	mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, phase: map[sim.EntityID]sim.AttackPhase{},
 		castRun: map[sim.EntityID]castRun{}, projectiles: sbSheets(), commanded: map[sim.EntityID]bool{},
 		prev: map[sim.EntityID]image.Point{}, died: map[sim.EntityID]int{}, walk: map[sim.EntityID]walkClock{},
-		fog: newFogPlane(64, 16)}
+		fog: newFogPlane(64, 16), units: castRunUnits(0, 12)}
 	mw.attackOrCast(1, 2, 1, 0, 0, false)
 
 	starts := 0
@@ -502,7 +497,9 @@ func TestTheManualSpellbookPathReleasesOneFireArrowAndStartsOneSwing(t *testing.
 	for frame := 0; frame < 128; frame++ {
 		cmds := mw.commands()
 		mw.pending = mw.pending[:0]
-		mw.observeCasts(sim.StepObserved(w, cmds))
+		report := sim.StepReported(w, cmds)
+		mw.startCastRuns(report.CastStarts)
+		mw.observeCasts(report.Casts)
 		casting := mw.casting(1)
 		if casting && !wasCasting {
 			starts++
@@ -526,83 +523,39 @@ func TestTheManualSpellbookPathReleasesOneFireArrowAndStartsOneSwing(t *testing.
 	}
 }
 
-func TestAWeaponBorneCastStartsNoSecondRun(t *testing.T) {
+func TestAReleaseStartsNoRun(t *testing.T) {
 	t.Parallel()
 
 	mw := sbWorld(t)
-	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 1, Weapon: true}})
-	if mw.casting(1) {
-		t.Error("a weapon-borne release started a cast run of its own")
-	}
-}
-
-func TestARunIsScaledToTheIntervalItsProjectileCrossesIn(t *testing.T) {
-	t.Parallel()
-
-	// A span longer than the track holds each frame for several ticks.
-	for _, tc := range []struct{ elapsed, span, track, want int }{
-		{0, 16, 4, 0}, {3, 16, 4, 0}, {4, 16, 4, 1}, {12, 16, 4, 3},
-		// A span shorter than the track skips frames so the whole run plays.
-		{0, 4, 16, 0}, {1, 4, 16, 4}, {3, 4, 16, 12},
-		// A clock past its own span shows the last frame, never the first.
-		{99, 4, 16, 15}, {16, 16, 4, 3},
-		// Degenerate inputs answer the first frame rather than panicking.
-		{-1, 8, 8, 0}, {4, 0, 8, 8 - 1}, {4, 8, 0, 0},
-	} {
-		if got := scaleRun(tc.elapsed, tc.span, tc.track); got != tc.want {
-			t.Errorf("scaleRun(%d, %d, %d) = %d, want %d",
-				tc.elapsed, tc.span, tc.track, got, tc.want)
+	mw.units = castRunUnits(0, 12)
+	for _, weapon := range []bool{false, true} {
+		mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 1, Weapon: weapon}})
+		if mw.casting(1) {
+			t.Errorf("a release (weapon %v) started a cast run of its own", weapon)
 		}
 	}
 }
 
-func TestOnlyACastScalesItsRun(t *testing.T) {
+// A run is as long as the class's Attack list at any charge, and a class
+// without a list has none.
+func TestACastRunIsTheClassAttackList(t *testing.T) {
 	t.Parallel()
 
-	mw := sbWorld(t)
-	casting := sim.Entity{ID: 1, HP: 100, MaxHP: 100, HasAttackTarget: true,
-		AttackPhase: sim.AttackCasting, AttackCharge: 12}
-	if span, ok := mw.castSwingSpan(casting); !ok || span != 12 {
-		t.Errorf("a casting attacker answers (%d, %v), want (12, true)", span, ok)
-	}
-
-	blow := casting
-	blow.AttackPhase = sim.AttackCharging
-	if _, ok := mw.castSwingSpan(blow); ok {
-		t.Error("a melee blow scales its run; the owner's rule is about magic projectiles")
-	}
-
-	// A book caster answers its run's own span, which is floored at eight.
-	mw.castRun[2] = castRun{left: 3, span: 20}
-	if span, ok := mw.castSwingSpan(sim.Entity{ID: 2, HP: 100, MaxHP: 100}); !ok || span != 20 {
-		t.Errorf("a book caster answers (%d, %v), want (20, true)", span, ok)
-	}
-	if _, ok := mw.castSwingSpan(sim.Entity{ID: 3, HP: 100, MaxHP: 100}); ok {
-		t.Error("an entity in no run and no wind-up scales a run")
-	}
-}
-
-// TestABookCastRunIsNeverShorterThanTheFloor is the owner's eight, measured
-// where it is applied: a caster whose own charge is faster still swings for
-// eight, so a projectile never outruns its swing.
-func TestABookCastRunIsNeverShorterThanTheFloor(t *testing.T) {
-	t.Parallel()
-
-	for _, charge := range []int32{0, 1, 7, 8, 20} {
-		caster := sim.Entity{ID: 1, X: 2, Y: 2, HP: 100, MaxHP: 100, Owner: 1, AttackCharge: charge}
+	for _, tc := range []struct {
+		charge int32
+		list   int
+	}{{0, 12}, {1, 12}, {8, 14}, {20, 14}, {8, 0}} {
+		caster := sim.Entity{ID: 1, X: 2, Y: 2, HP: 100, MaxHP: 100, Owner: 1, AttackCharge: tc.charge}
 		w, err := sim.NewSpelledWorld(1, sim.Bounds{Width: 12, Height: 12}, sim.ModeCanonical, nil,
 			[]sim.Entity{caster}, nil, nil)
 		if err != nil {
 			t.Fatalf("NewSpelledWorld: %v", err)
 		}
-		mw := &mapWorld{world: w, swing: map[sim.EntityID]int{},
+		mw := &mapWorld{world: w, swing: map[sim.EntityID]int{}, units: castRunUnits(0, tc.list),
 			phase: map[sim.EntityID]sim.AttackPhase{}, castRun: map[sim.EntityID]castRun{}}
-		want := int(charge)
-		if want < castRunFallbackTicks {
-			want = castRunFallbackTicks
-		}
-		if got := mw.startCastRun(1); got != want {
-			t.Errorf("a charge of %d gave a run span of %d, want %d", charge, got, want)
+		mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
+		if got := mw.castRun[1].span; got != tc.list {
+			t.Errorf("charge %d, list %d: run span %d", tc.charge, tc.list, got)
 		}
 	}
 }

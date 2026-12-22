@@ -54,13 +54,13 @@ func TestReleaseSecondGameTeleportCasterClassesSound(t *testing.T) {
 }
 
 // requestCounter is a sound device that plays nothing and counts the requests
-// of the Teleport cast animation hook.
+// of the cast run's hook.
 type requestCounter struct{ requests int }
 
 func (*requestCounter) Play(audio.Sample, audio.Placement) {}
 
 func (c *requestCounter) RequestSample(_ audio.Sample, r audio.Request) audio.Voice {
-	if r.Source == "book-cast-animation" {
+	if r.Source == "cast-animation" {
 		c.requests++
 	}
 	return nil

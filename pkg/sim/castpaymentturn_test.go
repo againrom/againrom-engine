@@ -311,3 +311,54 @@ func TestASecondGameCastSavedDuringItsTurnPaysOnce(t *testing.T) {
 		}
 	}
 }
+
+// Every paid cast reports its start once: with a target that walks while
+// the caster turns, and with a loaded step the wind-up waits for.
+func TestACastReportsItsStartOnce(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		for at := range int32(81) {
+			for _, to := range []CellPoint{{X: 2, Y: 2}, {X: 14, Y: 2}, {X: 2, Y: 14}, {X: 14, Y: 14}, {X: 8, Y: 2}, {X: 14, Y: 8}} {
+				from := CellPoint{X: 4 + at%9, Y: 4 + at/9}
+				if from == (CellPoint{X: 8, Y: 8}) {
+					continue
+				}
+				w := turningPaymentWorld(t, second)
+				w.entities[1].X, w.entities[1].Y, w.entities[1].Speed = from.X, from.Y, 30
+				cmds := []Command{MoveTo(2, to), Cast(1, 2, 1)}
+				starts, released := 0, false
+				for k := 0; k < 80 && !released; k++ {
+					r := StepReported(w, cmds)
+					cmds = nil
+					starts += len(r.CastStarts)
+					released = len(r.Casts) != 0
+				}
+				if !released || starts != 1 {
+					t.Fatalf("second %v, target from %v to %v: released %v with %d starts, want 1", second, from, to, released, starts)
+				}
+			}
+		}
+
+		w := turningPaymentWorld(t, second)
+		heading := w.headingBetween(w.entities[0], w.entities[1])
+		w.entities[0].Facing, w.entities[0].DesiredFacing = heading, heading
+		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true}}}
+		w.bookCasts = []bookCast{{Caster: 1, Target: 2, Spell: 1, X: 8, Y: 10,
+			Phase: bookCharging, Remaining: castWindupTicks(w.entities[0]), Retained: true}}
+		obs := &castObs{}
+		w.castObservation = obs
+		for k := range 5 {
+			obs.held = nil
+			w.stepBookCasts(obs, nil)
+			if k == 2 {
+				w.savedMotion = nil
+			}
+			w.presentAdmittedCasts()
+			if k < 2 && len(obs.castStarts) != 0 {
+				t.Fatalf("second %v: a start inside the loaded step", second)
+			}
+		}
+		if len(obs.castStarts) != 1 {
+			t.Fatalf("second %v: %d starts after the loaded step, want 1", second, len(obs.castStarts))
+		}
+	}
+}

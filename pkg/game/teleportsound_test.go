@@ -40,7 +40,9 @@ func teleportSoundWorld(t *testing.T, second, scroll, turn, queued bool, art sec
 	if turn {
 		caster.Facing, caster.RotationSpeed = 0x80, 16
 	}
-	var stock []sim.Stock
+	// A book caster carries a potion of 50 mana.
+	stock := []sim.Stock{{ID: 1, ItemInstances: []sim.ItemInstance{{Code: 0xe07, Kind: 3, Price: 500,
+		Effects: []sim.ItemEffect{{Kind: 9, Mode: uint8(sim.EffectCharges), Operand: 50 | 5<<20}}}}}}
 	cmd := sim.CastAt(1, sim.SpellID(row), sim.CellPoint{X: 12, Y: 8})
 	if scroll {
 		if !queued {

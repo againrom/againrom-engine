@@ -53,6 +53,13 @@ func TestSpellSoundSelectorsAreTheDecodedPictureFormulas(t *testing.T) {
 	}
 }
 
+// castRunUnits is one class whose Attack list has run entries.
+func castRunUnits(class int32, run int) *terrain.UnitSet {
+	art := secondMageClass
+	art.id, art.run = int(class), run
+	return &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{class: secondTeleportArt(art)}}
+}
+
 func spellSoundWorld(t *testing.T, caster sim.Entity, rules ...sim.SpellRule) *mapWorld {
 	t.Helper()
 	w, err := sim.NewSpelledWorld(1, sim.Bounds{Width: 32, Height: 32}, sim.ModeCanonical,
@@ -66,7 +73,7 @@ func spellSoundWorld(t *testing.T, caster sim.Entity, rules ...sim.SpellRule) *m
 	if err != nil {
 		t.Fatalf("NewViewer: %v", err)
 	}
-	mw := newMapWorld(w, nil, nil, v)
+	mw := newMapWorld(w, nil, castRunUnits(caster.Class, 12), v)
 	mw.sounds = map[int32]UnitSound{1: {AttackDelay: 2}}
 	mw.projectiles = sbSheets()
 	return mw
@@ -113,12 +120,10 @@ func TestOneFireBallCommandProducesOneSoundLifecycle(t *testing.T) {
 		t.Fatalf("one Fire Ball command applied %d times, want once", casts)
 	}
 	want := []spellSoundPlay{
-		// Direct even-picture message at the caster when the cast applies.
+		// The run's hook, two ticks after the admission and ten before the
+		// release; the release itself is silent.
 		{slot: 512, owner: 7, cell: image.Pt(8, 8)},
-		// The four-cell projectile reaches its visual impact after two driver
-		// ticks; AttackDelay phase two is the cast run's third tick.
 		{slot: 513, owner: 7, cell: image.Pt(12, 8)},
-		{slot: 512, owner: 7, cell: image.Pt(8, 8)},
 	}
 	if len(*plays) != len(want) {
 		t.Fatalf("one Fire Ball produced %d sound(s), want %d: %+v", len(*plays), len(want), *plays)
@@ -169,15 +174,13 @@ func TestBookAnimationSoundDropsWhenTheCasterDiesBeforeAttackDelay(t *testing.T)
 		{Kind: sim.KindCastAt, Entity: 1, X: 12, Y: 8, Spell: 2},
 	}}
 
-	released := false
-	for tick := 0; tick < 64 && !released; tick++ {
-		mw.tickWithCastSink(func(events []sim.CastEvent) { released = len(events) != 0 })
+	for range 3 {
+		mw.tick()
 	}
-	if !released || len(*plays) != 1 || (*plays)[0].slot != 512 {
-		t.Fatalf("release precondition: released=%v plays=%+v, want direct cast sound only", released, *plays)
+	if !mw.casting(1) || len(*plays) != 0 {
+		t.Fatalf("precondition: casting=%v plays=%+v, want a silent live run", mw.casting(1), *plays)
 	}
-	// The next production step kills the caster while the class AttackDelay
-	// cue is pending. Fire Ball's separately correct impact cue may still land.
+	// The caster dies in the wind-up, before the run reaches its AttackDelay.
 	mw.pending = append(mw.pending, sim.Command{Kind: sim.KindTerminalKill, Entity: 1})
 	for range 32 {
 		mw.tick()
@@ -185,46 +188,100 @@ func TestBookAnimationSoundDropsWhenTheCasterDiesBeforeAttackDelay(t *testing.T)
 	if e, ok := mw.entity(1); !ok || e.Alive() {
 		t.Fatalf("kill precondition: caster = %+v, present=%v", e, ok)
 	}
-	castSounds, impactSounds := 0, 0
-	for _, play := range *plays {
-		switch play.slot {
-		case 512:
-			castSounds++
-		case 513:
-			impactSounds++
-		}
-	}
-	if castSounds != 1 || impactSounds != 1 {
-		t.Fatalf("post-death sounds = %+v; want one direct cast, one impact, no animation", *plays)
+	if mw.casting(1) || len(*plays) != 0 {
+		t.Fatalf("after the death casting=%v sounds=%+v, want none", mw.casting(1), *plays)
 	}
 }
 
-func TestReplacementBookRunCancelsOnlyTheOldAttackDelayCue(t *testing.T) {
+// A cast admitted inside a live run is dropped: the first run plays on and
+// sounds once (ANIM-313, R2-ENGINE-704).
+func TestACastInsideALiveRunIsDropped(t *testing.T) {
 	mw := spellSoundFireBallWorld(t, 50)
 	plays := recordSpellSounds(mw)
-	event := sim.CastEvent{Caster: 1, Spell: 1, Owner: 7,
-		FromX: 8, FromY: 8, ToX: 10, ToY: 8}
-
-	// observeCasts is the production presentation seam. A second applied event
-	// for the same caster replaces startCastRun's first live run before either
-	// reaches AttackDelay; its direct event-source sound remains independent.
-	mw.observeCasts([]sim.CastEvent{event})
-	first := mw.castRun[1].identity
-	mw.observeCasts([]sim.CastEvent{event})
-	second := mw.castRun[1].identity
-	if first == nil || second == nil || first == second {
-		t.Fatalf("replacement run identities = %p then %p, want distinct non-nil identities", first, second)
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
+	mw.tick()
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 2}})
+	if mw.swing[1] != 0 {
+		t.Fatalf("the second cast moved the swing clock to %d, want 0", mw.swing[1])
 	}
-	for range 8 {
+	for range 16 {
 		mw.tick()
 	}
-	if len(*plays) != 3 {
-		t.Fatalf("two direct events plus newest run produced %+v, want exactly three sounds", *plays)
+	if want := (spellSoundPlay{slot: 510, owner: 7, cell: image.Pt(8, 8)}); len(*plays) != 1 || (*plays)[0] != want {
+		t.Fatalf("sounds = %+v, want %+v once", *plays, want)
 	}
-	for i, play := range *plays {
-		if play != (spellSoundPlay{slot: 510, owner: 7, cell: image.Pt(8, 8)}) {
-			t.Errorf("replacement sound %d = %+v", i, play)
+
+	// A turn ends the run, so a cast admitted on the turn's tick has its own.
+	mw = spellSoundWorld(t, sim.Entity{ID: 1, X: 8, Y: 8, Class: 1, HP: 100, MaxHP: 100, Owner: 7, Mana: 50, MaxMana: 100,
+		KnownSpells: 1 << 2, AttackCharge: 12, AttackRelax: 4, ScanRange: 30, RotationSpeed: 1},
+		sim.SpellRule{ID: 2, ManaCost: 3, School: 1, MaxRange: 20, Area: true, Distribution: 3, Radius: 1})
+	mw.sched = [][]sim.Command{{sim.CastAt(1, 2, sim.CellPoint{X: 8, Y: 12})}}
+	mw.tick()
+	if e, _ := mw.entity(1); !e.Turning() {
+		t.Fatal("fixture: the caster does not turn")
+	}
+	mw.castRun[1], mw.swing[1] = castRun{span: 12, spell: 1}, 0
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 2}})
+	if mw.castRun[1].spell != 2 || mw.swing[1] != -1 {
+		t.Fatalf("a cast on the turn's tick: run %+v at %d, want its own from the start", mw.castRun[1], mw.swing[1])
+	}
+
+	// Inside a blow's run the blow plays on and keeps its missile.
+	mw = spellSoundFireBallWorld(t, 50)
+	plays = recordSpellSounds(mw)
+	mw.shots.begin(1, sim.AttackCharging)
+	mw.swing[1] = 3
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 2}})
+	for frame := 4; frame < 12; frame++ {
+		mw.tick()
+		if at, blow := mw.shotClock(1); at != frame || !blow || len(*plays) != 0 {
+			t.Fatalf("frame %d of the blow: clock %d, a blow %v, sounds %+v", frame, at, blow, *plays)
 		}
+	}
+}
+
+// A saved run and a wind-up without one both come back at their place, and a
+// hook already passed does not sound again.
+func TestALoadedCastRunKeepsItsPlace(t *testing.T) {
+	for _, saved := range []bool{true, false} {
+		for delay, want := range map[int32]int{2: 0, 8: 1} {
+			mw := spellSoundFireBallWorld(t, 50)
+			mw.sounds[1] = UnitSound{AttackDelay: delay}
+			mw.sched = [][]sim.Command{{sim.CastAt(1, 2, sim.CellPoint{X: 12, Y: 8})}}
+			for range 5 {
+				mw.tick()
+			}
+			cold := newMapWorld(mw.world, nil, mw.units, mw.view)
+			cold.sounds, cold.projectiles = mw.sounds, mw.projectiles
+			if saved {
+				cold.restoreCastRuns(mw.captureCastRuns())
+			}
+			cold.seedRestoredRuns()
+			if cold.castRun[1] != mw.castRun[1] || cold.swing[1] != 4 {
+				t.Errorf("saved %v: run %+v at %d, want %+v at 4", saved, cold.castRun[1], cold.swing[1], mw.castRun[1])
+			}
+			plays := recordSpellSounds(cold)
+			for range 6 {
+				cold.tick()
+			}
+			if len(*plays) != want || cold.swing[1] != 10 {
+				t.Errorf("saved %v, delay %d: %d sounds at frame %d, want %d at 10", saved, delay, len(*plays), cold.swing[1], want)
+			}
+		}
+	}
+}
+
+// A step replaces the caster's run at once (ANIM-135).
+func TestAStepEndsACastRun(t *testing.T) {
+	mw := spellSoundFireBallWorld(t, 50)
+	plays := recordSpellSounds(mw)
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 2}})
+	mw.sched = [][]sim.Command{{sim.MoveTo(1, sim.CellPoint{X: 12, Y: 8})}}
+	for tick := 0; tick < 8 && mw.casting(1); tick++ {
+		mw.tick()
+	}
+	if e, _ := mw.entity(1); mw.casting(1) || e.X == 8 || len(*plays) != 0 {
+		t.Fatalf("casting=%v at x %d with sounds %+v, want a silent walk", mw.casting(1), e.X, *plays)
 	}
 }
 
@@ -237,6 +294,31 @@ func TestARefusedCastAndAudioDisabledWorldStaySilent(t *testing.T) {
 		}
 		if len(*plays) != 0 {
 			t.Fatalf("mana-refused Fire Ball played %+v", *plays)
+		}
+	})
+
+	t.Run("waiting for the cost", func(t *testing.T) {
+		mw, _ := teleportSoundWorld(t, true, false, true, false, secondMageClass)
+		started, moved := -1, -1
+		for tick := range 30 {
+			// The mana goes while the caster turns, and he drinks after the turn.
+			if tick == 1 {
+				if err := mw.world.ImportOriginalActorPools([]sim.OriginalActorPools{{ID: 1, HP: 100, MaxHP: 100, MaxMana: 100}}); err != nil {
+					t.Fatal(err)
+				}
+			} else if tick == 10 {
+				mw.pending = append(mw.pending, sim.UsePotion(1, 0))
+			}
+			mw.tick()
+			if started < 0 && mw.casting(1) {
+				started = tick
+			}
+			if e, _ := mw.entity(1); moved < 0 && e.X != 8 {
+				moved = tick
+			}
+		}
+		if started != 10 || moved != started+tpCharge {
+			t.Fatalf("run started on tick %d and the caster moved on %d", started, moved)
 		}
 	})
 
@@ -359,6 +441,7 @@ func TestWeaponCastAnimationUsesAttackDelayOnceAtSpellRange(t *testing.T) {
 		func(slot int, owner uint32, cell image.Point) {
 			plays = append(plays, spellSoundPlay{slot: slot, owner: owner, cell: cell})
 		})
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 2}})
 	mw.advanceSwings()
 	mw.advanceSwings()
 	if want := []spellSoundPlay{{slot: 512, owner: 5, cell: image.Pt(2, 4)}}; len(plays) != 1 || plays[0] != want[0] {

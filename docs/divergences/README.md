@@ -110,6 +110,7 @@ and adds the new file to the table below.
 
 | File |
 |---|
+| `docs/divergences/accepted/base/audio.md` |
 | `docs/divergences/accepted/base/campaign-and-town.md` |
 | `docs/divergences/accepted/base/client.md` |
 | `docs/divergences/accepted/base/combat.md` |

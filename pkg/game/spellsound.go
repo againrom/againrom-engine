@@ -17,18 +17,6 @@ type spellSoundCue struct {
 	owner  uint32
 	cell   image.Point
 	ticks  int
-
-	// caster/run/phase are populated only for the delayed book-cast animation
-	// hook. The run identity prevents an old cue from voicing a replacement;
-	// phase proves the same live run actually reached its class AttackDelay.
-	caster sim.EntityID
-	run    *castRunIdentity
-	phase  int
-
-	// start/fine hold the cell and fine position the cast began at, when the
-	// game voices a Teleport cast there rather than at the moved caster.
-	start bool
-	fine  image.Point
 }
 
 // castSpellSoundSlot is the slot a cast of spell voices in set's game: the
@@ -113,74 +101,14 @@ func (mw *mapWorld) queueSpellSound(slot int, owner uint32, cell image.Point, ti
 func (mw *mapWorld) advanceSpellSoundCues() {
 	live := mw.spellSoundCues[:0]
 	for _, cue := range mw.spellSoundCues {
-		var caster sim.Entity
-		if cue.run != nil {
-			var ok bool
-			caster, ok = mw.liveBookCastSoundCaster(cue)
-			if !ok {
-				// The caster died, disappeared, or
-				// replaced/cancelled it. The animation event no longer exists.
-				continue
-			}
-		}
 		cue.ticks--
 		if cue.ticks <= 0 {
-			if cue.run == nil {
-				mw.playSpellSound(cue.slot, cue.owner, cue.cell, cue.source)
-			} else if mw.swing[cue.caster] == cue.phase {
-				// Unlike the independent direct message at CastEvent.FromX/Y,
-				// this hook belongs to the live caster animation. A cue that
-				// kept its start cell sounds there; any other sounds at the
-				// caster's live cell.
-				if cue.start {
-					mw.semanticAt("book-cast-animation", cue.slot, caster.Owner, cue.cell, cue.fine)
-				} else {
-					mw.playActorSound("book-cast-animation", cue.slot, caster)
-				}
-			}
+			mw.playSpellSound(cue.slot, cue.owner, cue.cell, cue.source)
 			continue
 		}
 		live = append(live, cue)
 	}
 	mw.spellSoundCues = live
-}
-
-func (mw *mapWorld) liveBookCastSoundCaster(cue spellSoundCue) (sim.Entity, bool) {
-	e, ok := mw.entity(cue.caster)
-	if !ok || !e.Alive() {
-		return sim.Entity{}, false
-	}
-	r, ok := mw.castRun[cue.caster]
-	if !ok || r.left <= 0 || r.identity != cue.run {
-		return sim.Entity{}, false
-	}
-	return e, true
-}
-
-// scheduleBookCastSound places the cast-animation hook on the caster's class
-// AttackDelay phase. The cast run enters phase zero later in this same world
-// tick, so phase n is the (n+1)th cue advance.
-func (mw *mapWorld) scheduleBookCastSound(ev sim.CastEvent, span int) {
-	e, ok := mw.entity(ev.Caster)
-	if !ok {
-		return
-	}
-	r, running := mw.castRun[ev.Caster]
-	snd, ok := mw.sounds[mw.spellClientClass(e.ID, e.Class)]
-	if !running || r.identity == nil || !ok || snd.AttackDelay < 0 || int(snd.AttackDelay) >= span ||
-		mw.semanticSound == nil {
-		return
-	}
-	slot := castSpellSoundSlot(mw.spells(), ev.Spell)
-	if slot <= 0 {
-		return
-	}
-	phase := int(snd.AttackDelay)
-	cue := spellSoundCue{slot: slot, ticks: phase + 1, caster: ev.Caster, run: r.identity, phase: phase}
-	if mw.files().teleportCast.soundAtStart && mw.teleportBookCast(ev) {
-		cue.start, cue.cell, cue.fine = true, drawnCell(e), mw.actorSoundFine(e)
-	}
-	mw.spellSoundCues = append(mw.spellSoundCues, cue)
 }
 
 // observeScriptCasts voices only temporary-caster records that the simulation

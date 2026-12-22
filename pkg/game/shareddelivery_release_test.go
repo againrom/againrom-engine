@@ -689,7 +689,7 @@ func (w *deliveryWitness) installedFireCast() {
 			w.finishOneShots()
 		}
 	}
-	w.requireSource("book-cast-direct")
+	w.requireSource("cast-animation")
 	w.requireSource("deferred-spell-effect")
 	w.requireSource("storm-phase")
 	w.receipt("installed-spell-casts")
@@ -706,8 +706,8 @@ func (w *deliveryWitness) producerObservationControls(id sim.EntityID) {
 		w.t.Fatal("instrument: observation-control caster unavailable")
 	}
 	// This controller control retains installed class selectors and PCM. Its
-	// authored charge makes the existing delayed hook reachable; mission 41's
-	// three ordinary mages have charge 8 equal to their class delay 8.
+	// authored charge parts the run's hook from the release; mission 41's three
+	// ordinary mages have charge 8 equal to their class delay 8.
 	e.AttackCharge = 16
 	e.HasAttackTarget = false
 	e.Facing = e.DesiredFacing
@@ -723,8 +723,8 @@ func (w *deliveryWitness) producerObservationControls(id sim.EntityID) {
 	mw.castRun = make(map[sim.EntityID]castRun)
 	mw.spellSoundCues = nil
 	mw.push()
-	event := sim.CastEvent{Caster: id, Spell: 2, Owner: e.Owner, FromX: e.X, FromY: e.Y, ToX: e.X + 4, ToY: e.Y}
-	mw.observeCasts([]sim.CastEvent{event})
+	start := []sim.CastStart{{Caster: id, Spell: 2}}
+	mw.startCastRuns(start)
 	for n := 0; n < 12; n++ {
 		mw.advanceSwings()
 		mw.advanceSpellSoundCues()
@@ -732,20 +732,17 @@ func (w *deliveryWitness) producerObservationControls(id sim.EntityID) {
 		w.check(a.HeadlessPointer("hover", 512, 200))
 		w.finishOneShots()
 	}
-	w.requireSource("book-cast-animation")
+	w.requireSource("cast-animation")
 	mw.castRun = make(map[sim.EntityID]castRun)
 	// A casting count is below its charge (attackFault): the cast loads the
 	// charge and counts it down, with no flight term.
 	w.check(probe.ImportOriginalActorActions([]sim.OriginalActorAction{{Entity: id, HasTarget: true, Target: target.ID, Phase: sim.AttackCasting, Countdown: int32(e.AttackCharge) - 1}}))
+	mw.startCastRuns(start)
 	for n := 0; n < 12; n++ {
 		mw.advanceSwings()
 		w.check(a.HeadlessPointer("hover", 512, 200))
 		w.finishOneShots()
 	}
-	w.requireSource("weapon-cast-animation")
-	event.Weapon = true
-	mw.observeCasts([]sim.CastEvent{event})
-	w.requireSource("weapon-cast-direct")
 	mw.observeScriptCasts([]sim.ScriptCastEvent{{Spell: 2, FromX: e.X, FromY: e.Y, ToX: e.X + 4, ToY: e.Y}})
 	w.requireSource("scripted-cast")
 	mw.observeAreaPaints([]sim.AreaPaint{{Spell: 4, Owner: e.Owner, Cells: []sim.CellPoint{{X: e.X, Y: e.Y}}}})

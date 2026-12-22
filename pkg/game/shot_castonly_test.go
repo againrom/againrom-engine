@@ -10,11 +10,12 @@ package game
 // (attackFault, pkg/sim/binary.go) requires.
 
 import (
+	"againrom/pkg/sim"
 	"testing"
 )
 
 // TestABookCastWithNoAttackTargetDrawsNoShotMarker is the regression case.
-// Entity 1 enters a cast run directly (mw.startCastRun, no strike, so
+// Entity 1 enters a cast run directly (mw.startCastRuns, no strike, so
 // HasAttackTarget stays false and AttackTarget stays its zero value) while
 // entity 0 sits three cells away — within a reach-3 marker's range and past
 // chebyshevDist's own two-or-more-cells threshold. Before the fix the block
@@ -22,7 +23,7 @@ import (
 // it; the fix adds the missing e.HasAttackTarget gate.
 func TestABookCastWithNoAttackTargetDrawsNoShotMarker(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(0, 7, 4, 1), shotUnit(1, 4, 4, 3))
-	mw.startCastRun(1)
+	mw.startCastRuns([]sim.CastStart{{Caster: 1, Spell: 1}})
 	for i := 0; i < 4; i++ {
 		mw.tick()
 	}

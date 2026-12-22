@@ -45,6 +45,8 @@ type SnapshotCastRun struct {
 	Entity            sim.EntityID
 	Left, Span, Swing int
 	Phase             sim.AttackPhase
+	// Spell is the spell the run's hook sounds; a row without it is silent.
+	Spell uint16 `json:",omitempty"`
 }
 type SnapshotVisualIdentity struct{ Entity, Label sim.EntityID }
 
@@ -170,7 +172,10 @@ func validateCastRuns(runs []SnapshotCastRun) error {
 func (mw *mapWorld) restoreCastRuns(runs []SnapshotCastRun) {
 	mw.castRun = map[sim.EntityID]castRun{}
 	for _, r := range runs {
-		mw.castRun[r.Entity] = castRun{r.Left, r.Span, &castRunIdentity{}}
+		if r.Swing >= r.Span {
+			continue
+		}
+		mw.castRun[r.Entity] = mw.placeCastRun(r.Entity, castRun{span: r.Span, spell: r.Spell})
 		mw.swing[r.Entity] = r.Swing
 		mw.phase[r.Entity] = r.Phase
 	}

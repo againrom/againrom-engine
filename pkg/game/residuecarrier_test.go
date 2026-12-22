@@ -410,7 +410,27 @@ func withResidueCarrier(t *testing.T, name string, change func(c *residueCarrier
 func TestResidueCarrierLossControls(t *testing.T) {
 	f := currentArchiveFixture(t)
 	id := f.live.world.Entities()[0].ID
-	f.live.castRun[id] = castRun{2, 3, &castRunIdentity{}}
+	units := f.live.units
+	e, _ := f.live.entity(id)
+	for _, spell := range []uint16{2, 26} {
+		// A Stone Curse on the tick of the start holds the run in this form.
+		f.live.units = castRunUnits(f.live.spellClientClass(id, e.Class), 12)
+		f.live.startCastRuns([]sim.CastStart{{Caster: id, Spell: spell}})
+		f.live.units = units
+		s, label, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := f.ExportCurrentSave(s, label)
+		if err != nil {
+			t.Fatalf("spell %d: a SAVE before the run's first frame: %v", spell, err)
+		}
+		if cold := openCurrentArchive(t, raw); cold.live.castRun[id] != (castRun{span: 12, spell: spell}) || cold.live.swing[id] != -1 {
+			t.Fatalf("spell %d: cold LOAD restored %+v at %d", spell, cold.live.castRun[id], cold.live.swing[id])
+		}
+		delete(f.live.castRun, id)
+	}
+	f.live.castRun[id] = castRun{span: 3, spell: 1}
 	f.live.swing[id], f.live.phase[id] = 1, sim.AttackCharging
 	s, label, err := f.Snapshot(true)
 	if err != nil {
@@ -448,8 +468,8 @@ func TestResidueCarrierLossControls(t *testing.T) {
 			t.Fatal("the refusal does not come from the target marks' binding check")
 		}
 	})
-	if cold := openCurrentArchive(t, raw); len(cold.live.castRun) != 1 {
-		t.Fatalf("cold LOAD restored %d cast runs, want 1", len(cold.live.castRun))
+	if cold := openCurrentArchive(t, raw); len(cold.live.castRun) != 1 || cold.live.castRun[id].spell != 1 {
+		t.Fatalf("cold LOAD restored cast runs %+v, want 1 of spell 1", cold.live.castRun)
 	}
 	withResidueCarrier(t, "cast runs", func(c *residueCarrier) { c.restore.saved = residueNotLoaded }, func() {
 		if cold := openCurrentArchive(t, raw); len(cold.live.castRun) != 0 {

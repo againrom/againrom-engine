@@ -116,6 +116,41 @@ func (s orderState) phase() orderPhase {
 	return orderPhaseNone
 }
 
+// CastWindUp is the admitted cast actor id is winding up and the steps passed
+// since its admission. A cast that still waits for its caster's turn or step
+// is not admitted, nor is one short of its cost. A cast paid at its admission
+// stays admitted wherever its target goes.
+func (w *World) CastWindUp(id EntityID) (start CastStart, elapsed int, ok bool) {
+	ci := indexOfEntity(w.entities, id)
+	if ci < 0 || !w.entities[ci].Alive() {
+		return CastStart{}, 0, false
+	}
+	e := w.entities[ci]
+	charge := castWindupTicks(e)
+	if s := w.orderStateAt(ci); s.charging() {
+		c := w.bookCasts[s.bookAt]
+		f := c.flight()
+		rule, known := w.bookSpell(e, uint32(f.Spell))
+		if !known || !w.bookAdmitted(ci, c, rule) || c.Remaining == charge && !w.paidAtAdmission(c) &&
+			(w.stepHoldsCast(ci) || w.castHeldNextTick(ci, c)) {
+			return CastStart{}, 0, false
+		}
+		return CastStart{Caster: id, Spell: f.Spell}, max(int(charge)-int(c.Remaining), 0), true
+	}
+	if k, reading := w.scrollIndex(id); reading && w.scrollCasts[k].Started {
+		c := w.scrollCasts[k]
+		spell, _, known := itemCastSpell(c.Item)
+		if !known || c.Remaining == charge && (w.stepHoldsCast(ci) || w.turnHeldNextTick(ci)) {
+			return CastStart{}, 0, false
+		}
+		return CastStart{Caster: id, Spell: spell}, max(int(charge)-int(c.Remaining), 0), true
+	}
+	if rule, casting := w.weaponSpell(e); casting && e.HasAttackTarget && e.AttackPhase == AttackCasting {
+		return CastStart{Caster: id, Spell: rule.ID}, int(max(w.chargeTicks(e)-int64(e.AttackCountdown), 0)), true
+	}
+	return CastStart{}, 0, false
+}
+
 // approaching reports a retained book order walking into range.
 func (s orderState) approaching() bool { return s.book == castApproach }
 

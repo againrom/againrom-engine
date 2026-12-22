@@ -89,6 +89,28 @@ type CastEvent struct {
 	Facing uint8
 }
 
+// CastStart is one actor's cast at its admission, where the original sends the
+// message that starts the caster's run (MAGIC-TELEPORT-371, R2-ENGINE-543). A
+// mage's weapon spell is such a cast (ANIM-313, R2-ENGINE-901); a fighter's
+// is not.
+type CastStart struct {
+	Caster EntityID
+	Spell  uint16
+}
+
+func (o *castObs) recordCastStart(s CastStart) {
+	if o != nil {
+		o.castStarts = append(o.castStarts, s)
+	}
+}
+
+// holdStart keeps a charging cast that this step did not admit.
+func (o *castObs) holdStart(caster EntityID) {
+	if o != nil {
+		o.held = append(o.held, caster)
+	}
+}
+
 // castObs is the historical name of the report sink the step threads through
 // cast and area-effect routines and reads once for the report. A NIL
 // RECEIVER RECORDS NOTHING and every caller may hold one, which is what makes
@@ -98,13 +120,14 @@ type castObs struct {
 	scriptMessages []int32
 	triggerTraces  []TriggerTrace
 	casts          []CastEvent
+	castStarts     []CastStart
 	scriptCasts    []ScriptCastEvent
 	paints         []AreaPaint
 	damages        []DamageEvent
 	relocations    []Relocation
 	createdActors  []CreatedActor
-	// held names the casters whose charging book cast waited this step for
-	// their turn.
+	// held names the casters whose charging cast waited this step for their
+	// turn or for its cost.
 	held             []EntityID
 	flightStarts     []FlightStart
 	projectilePhases []ProjectilePhase

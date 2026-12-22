@@ -198,8 +198,9 @@ type gameFiles struct {
 	flight flightProfile
 	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
 	targetMarkOnRelease bool
-	// teleportCast is how a Teleport cast's caster plays and sounds.
-	teleportCast teleportCastProfile
+	// teleportSoundAtStart sounds a Teleport's run at the cell the cast began
+	// in (DIV-4289).
+	teleportSoundAtStart bool
 	// riderCastSilent leaves a fighter's weapon spell without the cast sound.
 	riderCastSilent bool
 	// commonBurstSound silences the cell sound of the picture 51 burst, which
@@ -317,15 +318,15 @@ var firstGameFiles = gameFiles{
 	guardRange:      guardRangeAddress,
 	dialogueDefault: dialogueDefaultText,
 
-	fogStampOnMove:      true,
-	flight:              flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
-	targetMarkOnRelease: true,
-	teleportCast:        teleportCastProfile{run: true},
-	riderCastSilent:     true,
-	commonBurstSound:    true,
-	projectileCounter:   true,
-	mageCardWeaponSpell: true,
-	loadedTavernStock:   true,
+	fogStampOnMove:       true,
+	flight:               flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
+	targetMarkOnRelease:  true,
+	teleportSoundAtStart: false,
+	riderCastSilent:      true,
+	commonBurstSound:     true,
+	projectileCounter:    true,
+	mageCardWeaponSpell:  true,
+	loadedTavernStock:    true,
 	// TAVERN-035, TEXT-135.
 	bookSpellcaster: true,
 	unitVoices:      firstGameVoices,
@@ -524,11 +525,11 @@ var secondGameFiles = gameFiles{
 	targetMarkOnRelease: true,
 	// R2-ENGINE-704: state 8 for the type's attack frame list, Sfx 554 at
 	// AttackDelay from that run and none from the cast message.
-	teleportCast:    teleportCastProfile{run: true, soundAtStart: true},
-	riderCastSilent: false,
-	heldMarks:       secondHeldMarks,
-	objectives:      objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
-	unitVoices:      secondGameVoices,
+	teleportSoundAtStart: true,
+	riderCastSilent:      false,
+	heldMarks:            secondHeldMarks,
+	objectives:           objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
+	unitVoices:           secondGameVoices,
 	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
 		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
 	// The first game's columns, which the second game leaves at their zero.

@@ -770,7 +770,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				return
 			}
 		}
-		_, weaponSpellEligible := w.weaponSpell(*e)
+		weaponRule, weaponSpellEligible := w.weaponSpell(*e)
 		weaponSpellEligible = weaponSpellEligible && !structure
 		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
 		if swingHidingRules[w.game.blow.swingHiding].swing(*e, structure, victimOwner) {
@@ -782,6 +782,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		if weaponSpellEligible {
 			e.AttackPhase = AttackCasting
 			e.AttackCountdown = int32(w.chargeTicks(*e))
+			obs.recordCastStart(CastStart{Caster: e.ID, Spell: weaponRule.ID})
 		} else {
 			e.AttackPhase = AttackCharging
 			e.AttackCountdown = int32(w.windUpTicks(*e, flight))

@@ -372,8 +372,8 @@ type mapWorld struct {
 	// on a nil receiver, so no caller here tests for it.
 	projectiles *terrain.EffectSet
 
-	// castRun is each book caster's own attack run: the ticks left and the span
-	// it stands for (spellbolt.go).
+	// castRun is each caster's live run of its class's Attack list
+	// (spellbolt.go).
 	castRun         map[sim.EntityID]castRun
 	visualIDs       map[sim.EntityID]sim.EntityID
 	visualNext      sim.EntityID
@@ -394,8 +394,8 @@ type mapWorld struct {
 	semanticSound func(source string, slot int, owner uint32, cell, fine image.Point)
 
 	// spellSoundCues are delayed one-shot selectors owned by simulation-tick
-	// events: cast-animation AttackDelay, travelling-impact arrival and Meteor's
-	// phase-8 arm. They advance only in tick, never in a draw or frame push.
+	// events: travelling-impact arrival and Meteor's phase-8 arm. They advance
+	// only in tick, never in a draw or frame push.
 	spellSoundCues []spellSoundCue
 
 	// mission is everything this driver needs to answer for a MISSION rather
@@ -4419,6 +4419,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// observe an in-between state.
 	mw.syncJoinedHeroes()
 	events := report.Casts
+	mw.startCastRuns(report.CastStarts)
 	mw.observeScriptCasts(report.ScriptCasts)
 	// A successful spell can raise a school level inside StepObserved. Fold
 	// that new level through the complete installed character graph before any
@@ -4675,34 +4676,19 @@ func (mw *mapWorld) advanceSwings() {
 		was := mw.phase[e.ID]
 		mw.phase[e.ID] = e.AttackPhase
 
-		// A CAST RUN HOLDS THE CLOCK OPEN FOR A CASTER THAT HOLDS NO VICTIM
-		// (`MAGIC-CASTANIM-029`): a book cast plays the caster's own Attack run
-		// and a book cast sets no attack target, so without this the clock is
-		// returned to zero on the very tick the run starts.
-		if !e.Alive() || e.Turning() || (!e.HasAttackTarget && !mw.casting(e.ID)) {
+		// A cast run holds the clock open for a caster that holds no victim
+		// (MAGIC-CASTANIM-029).
+		mw.endReplacedCastRun(e)
+		casting := mw.casting(e.ID)
+		if !casting && (!e.Alive() || e.Turning() || !e.HasAttackTarget) {
 			mw.swing[e.ID] = 0
 			mw.shots.end(e.ID)
 			continue
 		}
-		// A FRESH RUN AT THE SWING START, which is the tick the attacker leaves
-		// the ready phase and loads its countdown — the instant the engine sends
-		// the message that enters the drawn attack state. Every other tick of the
-		// cycle advances the run this one began. A CASTING WIND-UP STARTS A RUN
-		// EXACTLY AS A CHARGING ONE DOES. It did not, and that is the owner's
-		// report that the staff animation does not correspond to the moments the
-		// spell is applied: a mage whose weapon carries a spell loads
-		// AttackCasting and never AttackCharging, so this counter was never reset
-		// for one and simply ran free from the tick it acquired a victim. The
-		// attack frame is selected by that counter and the release resolves on the
-		// countdown, so the two clocks had no relation at all.
-		//
-		// THE TWO PHASES ARE THE TWO WIND-UPS and the run starts at whichever
-		// one this tick entered (advanceAttack, pkg/sim/combat.go: a READY
-		// attacker loads AttackCasting when weaponSpell says it is eligible and
-		// AttackCharging otherwise). A DIVERT — loaded toward one and now the
-		// other — is a change between the two and restarts the run, which is
-		// right: the actor returns to READY and loads a fresh wind-up.
-		if windUp(e.AttackPhase) && e.AttackPhase != was {
+		// A fresh run starts at the wind-up the attacker loads, of a blow or of
+		// a weapon-borne spell; a change between the two loads a fresh one. A
+		// cast run was already placed by startCastRuns.
+		if windUp(e.AttackPhase) && e.AttackPhase != was && !casting {
 			mw.swing[e.ID] = 0
 			mw.shots.begin(e.ID, e.AttackPhase)
 		} else {
@@ -4714,22 +4700,18 @@ func (mw *mapWorld) advanceSwings() {
 			}
 		}
 
-		// The swing sound rides this walk, which owns the counter: the counter
-		// passes each value once per run, so testing the value it just took is
-		// "once per run". The gate is the wind-up (charging or casting), not the
-		// attack target, which also holds after the swing has left. The class's own
-		// AttackDelay picks the tick; it is a separate number from the animation
-		// cycle (ANIM-CLOCK-024). The attacker must also be able to reach its
-		// victim: the cycle runs out of reach, and a sound that cannot match a blow
-		// is not played. That narrows the voicing only; no phase, countdown or
-		// hashed state changes. mw.semanticSound is nil in hand-built test worlds.
-		if windUp(e.AttackPhase) {
+		// The swing and cast sounds ride this walk, which owns the counter: the
+		// counter passes each value once per run. The class's own AttackDelay
+		// picks the tick; it is a separate number from the animation cycle
+		// (ANIM-CLOCK-024). A blow also needs its wind-up and a victim in reach:
+		// a sound that cannot match a blow is not played. mw.semanticSound is nil
+		// in hand-built test worlds.
+		if casting || e.AttackPhase == sim.AttackCharging {
 			if snd, ok := mw.sounds[mw.spellClientClass(e.ID, e.Class)]; ok && mw.swing[e.ID] == int(snd.AttackDelay) {
-				// A weapon replacement is the cast arm, not a physical
-				// swing. Its selector is emitted at the class AttackDelay
-				// even when the spell's own range exceeds weapon reach.
-				if e.AttackPhase == sim.AttackCasting {
-					mw.playActorSound("weapon-cast-animation", castSpellSoundSlot(mw.spells(), e.WeaponSpell), *e)
+				if casting {
+					if mw.swing[e.ID] < mw.castRun[e.ID].span {
+						mw.soundCastRun(e)
+					}
 					continue
 				}
 				if mw.semanticSound == nil || !mw.swingTargetInReach(ents, *e) {
@@ -5507,10 +5489,12 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 
 		// A swing draws first among the living selections: a held victim, not
 		// moving, not an idle pursuit (AI-542). Reach and run length are not
-		// asked, so an attacker standing out of reach draws a swing too. A book
-		// caster swings while its cast run stands (MAGIC-CASTANIM-029).
-		heldIdle := e.PursuitIdle && e.AttackPhase == sim.AttackReady && !mw.casting(e.ID)
-		swinging := !stone && e.Alive() && !e.Turning() && (e.HasAttackTarget || mw.casting(e.ID)) && !heldIdle && !moving
+		// asked, so an attacker standing out of reach draws a swing too. A
+		// caster's run draws while it stands (MAGIC-CASTANIM-029); a turn or a
+		// step already ended it.
+		casting := mw.casting(e.ID)
+		heldIdle := e.PursuitIdle && e.AttackPhase == sim.AttackReady
+		swinging := !stone && e.Alive() && (casting || e.HasAttackTarget && !e.Turning() && !heldIdle && !moving)
 
 		// The orange mark stands in for a physical ranged shot whose class
 		// draws none: a held target past adjacency, two or more cells away. Its
@@ -5543,7 +5527,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 
 		frames := c.TierFrames(tier)
-		if e.DrawingTurn() && len(frames) > 0 {
+		if e.DrawingTurn() && !(swinging && casting) && len(frames) > 0 {
 			frame, mirror := terrain.SelectStandingFrame(c.Anim, len(frames), facing)
 			draws[i].Art, draws[i].Frame, draws[i].Mirror = c, frames[frame], mirror
 			continue
@@ -5551,14 +5535,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 
 		// A swing with no frame falls through to the live selection.
 		if swinging && len(frames) > 0 {
-			// A cast's run is scaled to its projectile's flight; a blow's is
-			// one frame per tick.
-			run := mw.swing[e.ID]
-			if span, casting := mw.castSwingSpan(e); casting {
-				run = scaleRun(run, span, len(c.Anim.AttackTrack))
-			}
-			if frame, mirror, ok := terrain.SelectAttackFrame(c.Anim, len(frames), oct,
-				run); ok {
+			if frame, mirror, ok := terrain.SelectAttackFrame(c.Anim, len(frames), oct, mw.swing[e.ID]); ok {
 				draws[i].Art = c
 				draws[i].Frame = frames[frame]
 				draws[i].Mirror = mirror

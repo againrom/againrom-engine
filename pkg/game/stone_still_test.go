@@ -51,7 +51,8 @@ func TestStoneDrawUsesFacingAndCanonicalPosition(t *testing.T) {
 				prev: map[sim.EntityID]image.Point{2: previous}, walk: map[sim.EntityID]walkClock{},
 				swing: map[sim.EntityID]int{}, phase: map[sim.EntityID]sim.AttackPhase{}, died: map[sim.EntityID]int{}}
 			if action == "cast" {
-				mw.castRun = map[sim.EntityID]castRun{2: {left: 50, span: 50}}
+				mw.castRun = map[sim.EntityID]castRun{}
+				mw.startCastRuns([]sim.CastStart{{Caster: 2, Spell: 2}})
 			}
 			if action == "attack" && !frozen.HasAttackTarget {
 				t.Fatal("attacking control lost its admitted attack before the curse")
@@ -81,7 +82,15 @@ func TestStoneDrawUsesFacingAndCanonicalPosition(t *testing.T) {
 				mw.advanceOdometers()
 				mw.advanceSwings()
 				mw.advanceCastRuns()
-				if mw.walk[2] != (walkClock{}) || mw.swing[2] != 0 || action == "cast" && mw.castRun[2].left != 50 {
+				swing := 0
+				if action == "cast" {
+					// The run waits before its first frame, in a form a SAVE takes.
+					swing = -1
+					if runs := mw.captureCastRuns(); len(runs) != 1 || validateCastRuns(runs) != nil {
+						t.Fatalf("tick %d: a SAVE refuses the held run %+v", tick, runs)
+					}
+				}
+				if mw.walk[2] != (walkClock{}) || mw.swing[2] != swing {
 					t.Fatalf("held presentation clocks advanced: walk=%+v swing=%d cast=%+v", mw.walk[2], mw.swing[2], mw.castRun[2])
 				}
 			}

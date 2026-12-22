@@ -473,6 +473,9 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			e.Retreat = RetreatContinuation{}
 		}
 		if w.admission(ci).waits(executeCast) {
+			if c.Started {
+				w.holdWaitingStart(obs, c.Caster)
+			}
 			k++
 			continue
 		}
@@ -521,10 +524,12 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			}
 			atCell := c.AtCell || indexOfEntity(w.entities, c.Target) < 0
 			w.turnToCastAim(ci, c.Target, atCell, c.X, c.Y)
+			obs.holdStart(e.ID)
 			k++
 			continue
 		}
 		if e.Turning() {
+			obs.holdStart(e.ID)
 			k++
 			continue
 		}
