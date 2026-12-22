@@ -259,7 +259,6 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	shop := NewShop(1000)
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
-	shop.inputEpoch = new(byte)
 	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -319,7 +318,6 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	shop := NewShop(1000)
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
-	shop.inputEpoch = new(byte)
 	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)

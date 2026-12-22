@@ -483,8 +483,8 @@ type appInput struct {
 	Cast bool
 
 	// ShiftHeld is the shop screen's quantity modifier (owner, DIV-046,
-	// DIV-047, DIV-1463): a click or a drag from a shelf, table or pack cell
-	// moves one unit of the stack, and with ShiftHeld the whole stack.
+	// DIV-047, DIV-1463): a move from a shelf, table or pack cell takes one
+	// unit of the stack, and with ShiftHeld the whole stack.
 	//
 	// IT IS A LEVEL LIKE AttackHeld ABOVE AND UNLIKE EVERY PRESS-EDGE KEY IN
 	// THIS SNAPSHOT, for AttackHeld's own reason: the release is what acts, and
@@ -812,9 +812,8 @@ type App struct {
 	shopDragArmed bool
 	// shopButtonPress latches the shop's command buttons by index.
 	shopButtonPress buttonLatch
-	shopUseTap      *shopUseTap
 	// shopPressDouble is whether the shop's held press was the second press
-	// of a double click; its tap release reads it.
+	// of a double click on one grid cell or on the figure; its release reads it.
 	shopPressDouble bool
 	shopDragOrigin  ShopControl
 	// shopDragOriginBase is the shelf/pack list base at the press. The
@@ -1404,10 +1403,6 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			a.resetTownSurfacePair()
 		}
 	}()
-	defer a.validateShopUseTap()
-	if in.Escape || in.SecondaryPressed {
-		a.shopUseTap = nil
-	}
 	defer a.paintChargenCaret(now)
 	defer a.updateMusic()
 	defer a.startPendingCutscene()
@@ -2523,7 +2518,6 @@ func (a *App) activatePicker(list *Picker, choose func()) {
 // stale origin cannot survive into a later frame or a later room (round-2
 // adversarial review, item 2).
 func (a *App) clearShopDrag() {
-	a.shopUseTap = nil
 	a.shopDragArmed, a.shopDragOrigin, a.shopDragMoved = false, ShopControl{}, 0
 	a.shopDragPath = windowDragPath{}
 	a.shopButtonPress.Clear()
@@ -2687,6 +2681,10 @@ func (a *App) clickRoomPane(s TownSquarePaneScreen, c CharacterPaneCorner) {
 }
 
 func (a *App) clickShop(c ShopControl) bool {
+	if c.Shift {
+		// The stack leaves the cell: the next press is not its second.
+		a.clicks.cancelPair()
+	}
 	if c.Kind == ShopControlBook {
 		// Child 3's cue follows the mutation, unlike panel/control clicks.
 		ok := a.flow.clickShop(c)
@@ -2931,15 +2929,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			// resolved and held rather than acted on — a press that never
 			// crosses TapSlop is judged as a tap below, on release, exactly
 			// as command.go's own dragCandKind is.
-			a.shopPressDouble = in.PrimaryDouble
+			a.shopPressDouble = false
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				if c, hit := shopGridControlAt(shopView, p); a.shopUseTap != nil && (!hit || c != a.shopUseTap.control) {
-					a.shopUseTap = nil
-				}
 				a.shopPressX, a.shopPressY = p.X, p.Y
 				a.shopDragPath.begin(in.CursorX, in.CursorY)
 				a.shopDragMoved = 0
 				a.shopButtonPress.Clear()
+				last, lastBase := a.shopDragOrigin, a.shopDragOriginBase
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)
 				if !a.shopDragArmed {
 					c, hit := shopScreenControlAt(shopView, p)
@@ -2951,6 +2947,10 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					}
 				}
 				a.shopDragOriginBase = shopDragGridBase(shopView, a.shopDragOrigin)
+				// A grid cell takes both presses of its double click; the
+				// figure reads the second press alone (TOWN-349).
+				a.shopPressDouble = in.PrimaryDouble && (a.shopDragOrigin.Kind == ShopControlDoll ||
+					a.shopDragOrigin == last && a.shopDragOriginBase == lastBase)
 				a.shopDragIcon = shopDragOriginIcon(shopView, a.shopDragOrigin)
 			}
 		case in.PrimaryReleased:
@@ -2974,7 +2974,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.syncViewerLayout()
 				}
 			case armed && moved >= TapSlop:
-				a.shopUseTap = nil
 				// THE DRAG MACHINE'S OWN RELEASE: a candidate that crossed
 				// TapSlop is judged by where it LANDS, never by the ordinary
 				// click geometry — a release naming no recognised surface at
@@ -3006,10 +3005,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					// mask in force before this drag suppressed anything, so the origin's
 					// identity does not change because the drawn picture did.
 					if shopReleaseIsOrigin(shopView, origin, p) {
-						// Returning a held pack or worn item cancels the move.
-						// Shelf and trade-table tremors retain their click action.
-						if origin.Kind != ShopControlDoll && origin.Kind != ShopControlPackCell {
-							a.flow.clickShop(held)
+						// Returning a held pack or worn item cancels the move; a
+						// tremor in its double click does not. Shelf and
+						// trade-table tremors retain their click action.
+						returned := origin.Kind == ShopControlDoll || origin.Kind == ShopControlPackCell
+						if a.shopPressDouble || !returned && shopClickActs(held, false) {
+							a.clickShop(held)
 							a.syncViewerLayout()
 						}
 					} else if dest, ok := shopGridControlAt(shopView, p); ok {
@@ -3030,6 +3031,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						// so every release here is a genuine cross-cell drag.
 						// The model decides the accepted same-family pairs.
 						a.flow.dragShop(held, dest)
+						a.clicks.cancelPair()
 						a.syncViewerLayout()
 					} else if origin.Kind != ShopControlDoll && shopPaneTakesItemAt(shopView, p) {
 						// THE PANE TAKES THE ITEM ANYWHERE IN ITS RECTANGLE, corners and
@@ -3041,6 +3043,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						// dressed by a drag; Index 0 costs nothing here. Hidden equipment
 						// stays unavailable as a drag origin or a click-to-unequip target.
 						a.flow.dragShop(held, ShopControl{Kind: ShopControlDoll})
+						a.clicks.cancelPair()
 						a.syncViewerLayout()
 					}
 				}
@@ -3061,8 +3064,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					// (owner, DIV-046, DIV-047). ShopControlAt is a pure geometry test with
 					// no notion of a held key; this is the one place a table or pack click
 					// learns whether it moves one unit or the whole stack.
+					double := a.shopPressDouble && armed && c == origin
 					c.Shift = in.ShiftHeld
-					if !a.useShopTap(shopView, c, a.shopPressDouble) {
+					if shopClickActs(c, double) {
 						a.clickShop(c)
 					}
 					a.syncViewerLayout()

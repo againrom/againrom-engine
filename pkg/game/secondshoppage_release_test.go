@@ -336,15 +336,17 @@ func TestReleaseSecondTownShopTableHoldsFive(t *testing.T) {
 			t.Fatalf("%s: table %d places (want %d), bag %d (want %d), strip from %d", what, got, want, len(*c.heroBag()), bag, s.ShopScreen().TableOffset)
 		}
 	}
-	// Two pack presses in a row would wear the unit.
-	for _, at := range []image.Point{shelf(stack), pack(), shelf(others[0]), pack(), shelf(others[1])} {
-		shopTap(t, app, at, "press", "release")
-		t.Logf("tap at %v: table %d places, bag %d", at, len(c.shop.Table()), len(*c.heroBag()))
-	}
+	offerFirst := func() { secondShopDrag(t, app, pack(), secondShopPagePoint(t, app, "table", 0)) }
+	tap := func(at image.Point) { shopTap(t, app, at, "press", "release") }
+	tap(shelf(stack))
+	offerFirst()
+	tap(shelf(others[0]))
+	offerFirst()
+	tap(shelf(others[1]))
 	places(ShopTablePlaces, 1, "five mixed lots")
 	sixth := c.shop.shownShelf()[others[2]].Count
 	shopTap(t, app, shelf(others[2]), "press", "release")
-	shopTap(t, app, pack(), "press", "release")
+	offerFirst()
 	places(ShopTablePlaces, 1, "a sixth distinct lot")
 	if c.shop.shownShelf()[others[2]].Count != sixth {
 		t.Fatalf("the refused lot left the shelf: %d of %d", c.shop.shownShelf()[others[2]].Count, sixth)
@@ -372,9 +374,11 @@ func TestReleaseSecondTownShopTableHoldsFive(t *testing.T) {
 		}
 	}
 	mine := slices.IndexFunc(table, func(p ShopPlace) bool { return p.Mine })
-	shopTap(t, app, secondShopPagePoint(t, app, "table", mine), "press", "release")
+	for range 2 {
+		tap(secondShopPagePoint(t, app, "table", mine))
+	}
 	places(ShopTablePlaces-1, 2, "a returned place")
-	shopTap(t, app, pack(), "press", "release")
+	offerFirst()
 	places(ShopTablePlaces, 1, "the lot after a return")
 	secondShopActivate(t, f, app, "UNDO")
 	places(0, 3, "undo")

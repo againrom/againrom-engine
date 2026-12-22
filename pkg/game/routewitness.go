@@ -199,11 +199,9 @@ type routeShopData struct {
 	// inspect asserts each shelf's choice and the stock, hovers each
 	// shelf's first item and records an empty shelf.
 	inspect bool
-	// named presses the trade buttons once each by name, Buy and Sell, the
-	// sale staged by a click on the pack, and leaves by Leave. Otherwise
-	// each middle button is pressed while the trade stays staged, the sale
-	// is staged by a drag to the table, and the walk leaves by Esc and the
-	// last button.
+	// named presses the trade buttons once each by name, Buy and Sell, and
+	// leaves by Leave. Otherwise each middle button is pressed while the
+	// trade stays staged, and the walk leaves by Esc and the last button.
 	named bool
 	// undo stages the original's drag buy (s3.64) and takes it back.
 	undo bool
@@ -1788,13 +1786,10 @@ func (w *routeWitness) shopTrade(l *ui.ShopLayout, shelf, at int, price int32, s
 		return
 	}
 	pack := shopControlRow{"pack", mine, l.PackCellRect(mine)}
+	w.drag(fmt.Sprintf("pack %d bought, to table 0", mine), pack.rect, w.shopPoint(pack), w.shopPoint(table), 2, staged)
 	if s.named {
-		w.click(fmt.Sprintf("pack %d bought", mine), pack.rect, w.shopPoint(pack), 2, func() string {
-			return fmt.Sprintf("sell=%d", w.town.ShopScreen().Sell)
-		})
 		w.shopPress(l, 2, "sell", gold)
 	} else {
-		w.drag(fmt.Sprintf("pack %d bought, to table 0", mine), pack.rect, w.shopPoint(pack), w.shopPoint(table), 2, staged)
 		w.shopPressWhile(l, gold, func(v ui.ShopScreenView) bool { return v.Sell != 0 }, staged)
 	}
 	if w.f.Town.Gold() <= gold {

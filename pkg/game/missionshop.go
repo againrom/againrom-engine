@@ -316,7 +316,6 @@ func (t *townScreen) OpenMissionShop() bool {
 		if stock = rule.stock(t); stock == nil {
 			return false
 		}
-		stock.inputEpoch = new(byte)
 		mw.shop.setShopStock(mw.shop.structure, stock)
 	}
 	owner := uint32(e.Owner)

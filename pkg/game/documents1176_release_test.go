@@ -325,7 +325,7 @@ func documentsShop1176(t *testing.T, f *FrontEnd, app *ui.App, pages int) {
 		t.Fatal("normal equipment round trip changed the hero")
 	}
 	requireDocuments(t, f, false, pages)
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: findPack(0x0e1c)})
+	offer(s, findPack(0x0e1c))
 	single, singleGold := f.Shop.Table(), f.Town.Gold()
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	if !reflect.DeepEqual(single, f.Shop.Table()) || f.Town.Gold() != singleGold {
@@ -333,8 +333,8 @@ func documentsShop1176(t *testing.T, f *FrontEnd, app *ui.App, pages int) {
 	}
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0})
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlDoll, Index: slot - 1})
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: findPack(worn[slot-1])})
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: findPack(0x0e1c)})
+	offer(s, findPack(worn[slot-1]))
+	offer(s, findPack(0x0e1c))
 	table := f.Shop.Table()
 	if len(table) != 2 || table[0].ShopItem.Price <= 0 || table[1].ShopItem.Code != data.QuestDocumentCode || table[1].ShopItem.Price != -1 {
 		t.Fatal("mixed sale needs a real priced item beside the unpriced physical document", table)

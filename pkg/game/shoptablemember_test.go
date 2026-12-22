@@ -52,7 +52,7 @@ func iglezCodes(s *townScreen) []uint16 {
 func TestSecondShopTableCarriesAnItemToAnotherMember(t *testing.T) {
 	s, c := tableMemberShop(t)
 	total := tableUnits(s, c)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if len(c.shop.Table()) != 1 || len(*c.heroBag()) != 0 {
 		t.Fatalf("table %v, hero's bag %d", c.shop.Table(), len(*c.heroBag()))
 	}
@@ -69,7 +69,7 @@ func TestSecondShopTableCarriesAnItemToAnotherMember(t *testing.T) {
 // A sale of the carried item pays as before.
 func TestSecondShopTableSellsAnItemOfAnotherMember(t *testing.T) {
 	s, c := tableMemberShop(t)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.click(ui.ShopControlPickerNext, 0)
 	gold := s.sess.Town.gold
 	s.click(ui.ShopControlButton, 2)
@@ -102,7 +102,7 @@ func tableBothSides(t *testing.T) (*townScreen, *secondCampaign, int) {
 	t.Helper()
 	s, c := tableMemberShop(t)
 	total := tableUnits(s, c)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.click(ui.ShopControlShelfPick, 0)
 	s.click(ui.ShopControlShelfCell, 0)
 	s.click(ui.ShopControlPickerNext, 0)
@@ -160,7 +160,7 @@ func TestSecondShopTableSaveAndLoadKeepEveryUnit(t *testing.T) {
 func TestSecondShopTableSaveAndLoadKeepTheShownMembersUnit(t *testing.T) {
 	s, c := tableMemberShop(t)
 	total := tableUnits(s, c)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	hero, iglez := tableSaveAndLoad(t, s, c, total)
 	if !slices.Equal(hero, []uint16{secondDollAxe.Code}) || len(iglez) != 1 {
 		t.Fatalf("after the LOAD: hero's bag %#04x, Iglez %#04x", hero, iglez)

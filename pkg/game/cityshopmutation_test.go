@@ -681,18 +681,6 @@ func TestCityShopSourcePartialAliasesUseTheOriginalTakeBoundary(t *testing.T) {
 	}
 }
 
-func TestCityShopConsumableClickKeyUsesTopologyIdentity(t *testing.T) {
-	f, screen := shopRoom(t, nil)
-	f.Carried[0].ID = "hero"
-	item := sim.ItemInstance{Code: 0xe0d, Kind: 3, Price: 10}
-	cityShopSetTestPack(t, f, 0, sim.StackItem(item, 1), sim.StackItem(item, 1))
-	cityShopGraph(t, f)
-	view := screen.ShopScreen()
-	if view.Pack[1].UseItemKey == "" || view.Pack[1].UseItemKey == view.Pack[2].UseItemKey {
-		t.Fatal("equal zero-handle consumables share a double-click identity")
-	}
-}
-
 func TestCityShopDollTableMergePreservesDestinationAndAliases(t *testing.T) {
 	for _, origin := range []string{"native", "native cold", "source"} {
 		for _, mode := range []string{"room", "full", "different price", "merchant"} {

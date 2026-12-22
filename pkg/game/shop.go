@@ -153,7 +153,6 @@ type ShopPlace = shopPlace[ShopItem, ShopShelf]
 // Shop is the merchant: what is on his shelves, and what is on the table between
 // him and the player.
 type Shop struct {
-	inputEpoch *byte // transient click scope, replaced on stock regeneration
 	// ceiling is the value window's upper bound in coins — shop+0x70, the
 	// original's one per-shop parameter (SHOP-CAP-004, SHOP-MISSION-018).
 	ceiling         int32
@@ -192,13 +191,13 @@ type Shop struct {
 // one moment and this type should not decide when that moment is.
 func NewShop(ceiling int32) *Shop {
 	s := newShopState(&chapterShopProfile, nil)
-	s.ceiling, s.location, s.inputEpoch = ceiling, 1, new(byte)
+	s.ceiling, s.location = ceiling, 1
 	s.deriveRecords([]int{1})
 	return &s
 }
 
 // Isolate stock/table ownership until a source actor callback has admitted
-// the paired pack change. This does not create a new click epoch.
+// the paired pack change.
 func cloneShopMutation(s *Shop) *Shop {
 	if s == nil {
 		return &Shop{}
@@ -305,9 +304,6 @@ func (s *Shop) generate(t *mapload.Table, r shopDrawSource) {
 	p := s.profile()
 	if p.resetCategoryOnFill {
 		s.category = 0
-	}
-	if p.clickEpoch {
-		s.inputEpoch = new(byte)
 	}
 	if p.rawStream {
 		s.fills++

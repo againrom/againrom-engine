@@ -74,14 +74,8 @@ func secondDollReleaseWear(t *testing.T, f *FrontEnd, app *ui.App, s *townScreen
 			if !secondDollReleaseSame(now, worn) {
 				t.Fatalf("a refused %#04x changed the hero's equipment", unit.Code)
 			}
-			if secondDollReleaseCount(c, unit.Code) != held {
-				if table := c.shop.Table(); len(table) != 1 || !table[0].Mine || table[0].ShopItem.Code != data.ItemCode(unit.Code) {
-					t.Fatalf("a refused %#04x left the bag and the table holds %+v", unit.Code, table)
-				}
-				secondShopActivate(t, f, app, "UNDO")
-				if secondDollReleaseCount(c, unit.Code) != held {
-					t.Fatalf("UNDO did not return the refused %#04x", unit.Code)
-				}
+			if secondDollReleaseCount(c, unit.Code) != held || len(c.shop.Table()) != 0 {
+				t.Fatalf("a refused %#04x left the bag; the table holds %+v", unit.Code, c.shop.Table())
 			}
 			refused++
 		}
@@ -155,7 +149,7 @@ func TestReleaseSecondShopDollWearsAndTakesOff(t *testing.T) {
 // TestReleaseSecondShopDoubleClickWearsTheItem opens town 1's shop and
 // double-clicks bought items in the bag until one is worn: the unit is on
 // the hero, not lost, and no gold or stock moves; a unit his class may not
-// use stays offered on the table and UNDO returns it. A town SAVE and a
+// use stays in the bag. A town SAVE and a
 // fresh LOAD keep the worn unit.
 func TestReleaseSecondShopDoubleClickWearsTheItem(t *testing.T) {
 	secondGameRoot(t)

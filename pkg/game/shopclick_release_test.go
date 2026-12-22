@@ -65,8 +65,12 @@ func TestReleaseShopClicksTransferOnTheReleaseFrame(t *testing.T) {
 		t.Fatal("shelf release did not paint one merchant unit", held)
 	}
 	tap("table", 0)
+	if len(f.Shop.Table()) != 1 {
+		t.Fatal("one click took the merchant unit off the table")
+	}
+	tap("table", 0)
 	if len(f.Shop.Table()) != 0 || !shopOrderSame(f.Shop.Shelf(ShelfWeapons), stock) {
-		t.Fatal("table release did not restore the merchant unit immediately")
+		t.Fatal("table double click did not restore the merchant unit")
 	}
 	tap("shelf", 0)
 	tap("button", 1)
@@ -80,15 +84,20 @@ func TestReleaseShopClicksTransferOnTheReleaseFrame(t *testing.T) {
 			break
 		}
 	}
-	if cell < 0 || cell >= len(s.ShopScreen().Pack) || s.ShopScreen().Pack[cell].UseItemKey == "" {
-		t.Fatal("purchased equipment is not visible as a usable pack cell", cell)
+	if cell < 0 || cell >= len(s.ShopScreen().Pack) {
+		t.Fatal("purchased equipment is not visible in the pack", cell)
 	}
 	member := s.shopPartyMember(s.shopMemberIndex())
 	wantID, wantGold := member.ID, f.Town.Gold()
 	want := mapload.MemberCarriedItems(*member, f.Table)
 	tap("pack", cell)
+	if len(f.Shop.Table()) != 0 || !reflect.DeepEqual(mapload.MemberCarriedItems(*s.shopPartyMember(s.shopMemberIndex()), f.Table), want) {
+		t.Fatal("one click on the pack moved an item", f.Shop.Table())
+	}
+	pointer("pack", cell, "press")
+	pointer("table", 0, "move", "release")
 	if held := f.Shop.Table(); len(held) != 1 || held[0].ShopItem.Count != 1 || held[0].ShopItem.Code != first.Code || !held[0].Mine || s.ShopScreen().Table[0].Count != 1 || len(mapload.MemberCarriedItems(*s.shopPartyMember(s.shopMemberIndex()), f.Table)) != len(want)-1 {
-		t.Fatal("pack release deferred or lost the owned unit", held)
+		t.Fatal("pack drag deferred or lost the owned unit", held)
 	}
 	for range 28 {
 		if err := app.HeadlessStep(); err != nil {
@@ -118,9 +127,10 @@ func TestReleaseShopClicksTransferOnTheReleaseFrame(t *testing.T) {
 	}
 	coldShop := shopOrderEnter(t, cold, coldApp)
 	point := shopPointer(t, coldApp)
-	point("pack", cell, "press", "release")
+	point("pack", cell, "press")
+	point("table", 0, "move", "release")
 	if len(cold.Shop.Table()) != 1 || coldShop.ShopScreen().Table[0].Count != 1 {
-		t.Fatal("the next cold App click was deferred")
+		t.Fatal("the next cold App drag was deferred")
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(raw, after) {
 		t.Fatal("owner source changed", err)

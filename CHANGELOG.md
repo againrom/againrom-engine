@@ -95,6 +95,8 @@ modder or developer can notice gets no entry.
 - [ROM1] After loading a save, the light is that of the saved minute at once, as in the original; before, it was up to 20 game minutes behind until the next change.
 - [ROM1] Alt+S now saves a picture of the screen everywhere, also in the town and in the menus, not only during a mission.
 - [ROM1] A mission save from an older Againrom, loaded and saved again, now lists each decayed body once; before, some bodies stood in the file twice, as fallen and as members of their group.
+- [BASE] In the shop, one click on a thing in your pack no longer puts it on the counter. A double click puts it on the hero, or uses it, straight from the pack; if he cannot, it stays in the pack. To sell, drag it to the counter, with Shift for the whole stack.
+- [BASE] In the shop, a double click on a thing on the counter returns one to where it came from, the merchant's shelf or your pack; one click there no longer does anything.
 
 ### For map makers and modders
 

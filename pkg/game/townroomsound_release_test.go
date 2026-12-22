@@ -244,7 +244,7 @@ func TestReleaseTownRoomsRequestTheCensusSounds(t *testing.T) {
 	shop("shelf", 0, "press", "release")
 	wantSounds(t, rec, base, "a shelf item to the table", "put_on.wav")
 	base = len(rec.requests)
-	shop("table", 0, "press", "release")
+	shop("table", 0, "press", "release", "press", "release")
 	wantSounds(t, rec, base, "a table pick", "put_off.wav")
 	shop("shelf", 0, "press", "release")
 	rec.endAll()
@@ -274,7 +274,8 @@ func TestReleaseTownRoomsRequestTheCensusSounds(t *testing.T) {
 	shop("button", 1, "press", "release")
 	shop("button", 2, "press", "release")
 	wantSounds(t, rec, base, "an empty buy and sale")
-	shop("pack", currentTownPackCell(t, s, bought), "press", "release")
+	shop("pack", currentTownPackCell(t, s, bought), "press")
+	shop("table", 0, "move", "release")
 	rec.endAll()
 	if f.Shop.SellTotal() == 0 {
 		t.Fatal("the table holds no sale value")
@@ -397,7 +398,7 @@ func TestReleaseTownRoomsRequestTheCensusSounds(t *testing.T) {
 	withShopTriggers(t, s.townDescription(), nil)
 	base = len(rec.requests)
 	shop("shelf", 0, "press", "release")
-	shop("table", 0, "press", "release")
+	shop("table", 0, "press", "release", "press", "release")
 	shop("button", 3, "press")
 	for _, k := range rec.since(t, base) {
 		if !strings.HasPrefix(k, "registry:") {

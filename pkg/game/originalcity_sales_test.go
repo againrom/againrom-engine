@@ -71,7 +71,7 @@ func cityTakeToTable(t *testing.T, f *FrontEnd, n int) {
 	s := f.TownScreen().(*townScreen)
 	s.room, s.shopMember = roomShop, 0
 	for range n {
-		s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)})
+		offer(s, s.packCell(0))
 	}
 }
 

@@ -34,7 +34,7 @@ func TestSecondShopPurchaseStopsAtTheBagBound(t *testing.T) {
 	c := secondShopSample()
 	*c.heroBag(), _ = secondShopTestTables.Units(secondshop.Item{Table: secondshop.Magic, Row: 70, Count: maxSecondBagUnits - 1, Price: 83})
 	s := secondShopPage(c, 1000)
-	s.click(ui.ShopControlPackCell, 1)
+	offer(s, 1)
 	s.click(ui.ShopControlShelfPick, 0)
 	s.click(ui.ShopControlShelfCell, 0)
 	s.click(ui.ShopControlButton, 1)
@@ -130,8 +130,8 @@ func TestSecondShopPageKeepsUnstackableLotsApart(t *testing.T) {
 	if len(*c.heroBag()) != 2 || v.Pack[1].Count != 2 || v.Pack[2].Count != 0 {
 		t.Fatalf("two books in the bag view: bag %d cells %d %d", len(*c.heroBag()), v.Pack[1].Count, v.Pack[2].Count)
 	}
-	s.click(ui.ShopControlPackCell, 1)
-	s.click(ui.ShopControlPackCell, 1)
+	offer(s, 1)
+	offer(s, 1)
 	if got := c.shop.selling(); len(got) != 1 || got[0].Count != 2 {
 		t.Fatalf("two offered books: %v", got)
 	}
@@ -154,15 +154,15 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	s := secondShopPage(c, 1000)
 	s.click(ui.ShopControlShelfPick, 0)
 	s.click(ui.ShopControlShelfCell, 0)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.click(ui.ShopControlShelfCell, 1)
 	s.click(ui.ShopControlShelfCell, 1)
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || len(*c.heroBag()) != 1 {
 		t.Fatalf("five mixed lots: table %d places, bag %d", len(got), len(*c.heroBag()))
 	}
 	s.click(ui.ShopControlShelfCell, 1)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || c.shop.shelves[0][3].Count != 1 || len(*c.heroBag()) != 1 {
 		t.Fatalf("a sixth distinct lot: table %d places, shelf entry %d, bag %d", len(got), c.shop.shelves[0][3].Count, len(*c.heroBag()))
 	}
@@ -192,7 +192,7 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	if got := c.shop.Table(); len(got) != ShopTablePlaces-1 || len(*c.heroBag()) != 2 {
 		t.Fatalf("a returned place: table %d places, bag %d", len(got), len(*c.heroBag()))
 	}
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || len(*c.heroBag()) != 1 {
 		t.Fatalf("the lot after a return: table %d places, bag %d", len(got), len(*c.heroBag()))
 	}
@@ -258,11 +258,11 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 	if v.Pack[0].Money || !v.Pack[0].Occupied() || !v.Pack[1].Money || v.Pack[1].Count != 1000-125 {
 		t.Fatalf("after a buy: pack %+v", v.Pack[:2])
 	}
-	s.click(ui.ShopControlPackCell, 1)
+	offer(s, 1)
 	if len(c.shop.Table()) != 0 {
 		t.Fatalf("a click on the gold offered %v", c.shop.Table())
 	}
-	s.click(ui.ShopControlPackCell, 0)
+	offer(s, 0)
 	v = s.ShopScreen()
 	if len(c.shop.selling()) != 1 || v.Table[0].Back != ui.ShopBackItem || !v.Pack[0].Money {
 		t.Fatalf("offer: selling %v table back %d pack %+v", c.shop.selling(), v.Table[0].Back, v.Pack[0])

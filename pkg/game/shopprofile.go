@@ -10,26 +10,26 @@ import (
 )
 
 type shopProfile struct {
-	shown                                              func(*townScreen) bool
-	visits                                             visitRule
-	fillOnArrival                                      bool
-	arrivalRefill                                      func(*Shop, shopArrival) bool
-	resetCategoryOnFill                                bool
-	binding                                            func(*townScreen) shopBinding
-	wholeBasket, keepEmptied                           bool
-	fallback                                           ShopShelf
-	split                                              func(ShopItem, int64) (ShopItem, ShopItem)
-	home                                               func(*Shop, ShopPlace) ShopShelf
-	shelve                                             func(*Shop, ShopItem) ShopShelf
-	put                                                func(*Shop, []ShopItem, ShopItem) []ShopItem
-	order                                              func(*Shop) func([]ShopItem) []int
-	join                                               func(ShopItem, ShopItem) bool
-	lotJoin                                            func(ShopItem, ShopItem) bool
-	fill                                               func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
-	rawStream, ordinalSeed, clickEpoch, derivedRecords bool
-	blockRestock, refillOnEntry, undoOnEntry           bool
-	departures, stages, unlocks                        []shopRecordPatch
-	unsold                                             []data.ItemCode
+	shown                                    func(*townScreen) bool
+	visits                                   visitRule
+	fillOnArrival                            bool
+	arrivalRefill                            func(*Shop, shopArrival) bool
+	resetCategoryOnFill                      bool
+	binding                                  func(*townScreen) shopBinding
+	wholeBasket, keepEmptied                 bool
+	fallback                                 ShopShelf
+	split                                    func(ShopItem, int64) (ShopItem, ShopItem)
+	home                                     func(*Shop, ShopPlace) ShopShelf
+	shelve                                   func(*Shop, ShopItem) ShopShelf
+	put                                      func(*Shop, []ShopItem, ShopItem) []ShopItem
+	order                                    func(*Shop) func([]ShopItem) []int
+	join                                     func(ShopItem, ShopItem) bool
+	lotJoin                                  func(ShopItem, ShopItem) bool
+	fill                                     func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
+	rawStream, ordinalSeed, derivedRecords   bool
+	blockRestock, refillOnEntry, undoOnEntry bool
+	departures, stages, unlocks              []shopRecordPatch
+	unsold                                   []data.ItemCode
 }
 
 // chapterShopProfile and bankShopProfile are the two rows of the one shop:
@@ -41,7 +41,7 @@ var chapterShopProfile = shopProfile{
 	arrivalRefill: func(*Shop, shopArrival) bool { return false },
 	binding:       (*townScreen).chapterShopRow,
 	wholeBasket:   true, keepEmptied: false, fallback: ShelfMagic,
-	rawStream: false, ordinalSeed: true, clickEpoch: true, derivedRecords: true,
+	rawStream: false, ordinalSeed: true, derivedRecords: true,
 	blockRestock: true, refillOnEntry: false, undoOnEntry: false, resetCategoryOnFill: false,
 	departures: nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
@@ -80,7 +80,7 @@ var bankShopProfile = shopProfile{
 	arrivalRefill: (*Shop).refill, visits: bankVisits,
 	binding:     (*townScreen).bankShopRow,
 	wholeBasket: true, keepEmptied: true, fallback: ShelfBooks,
-	rawStream: true, ordinalSeed: false, clickEpoch: false, derivedRecords: false,
+	rawStream: true, ordinalSeed: false, derivedRecords: false,
 	blockRestock: true, refillOnEntry: true, undoOnEntry: true, resetCategoryOnFill: true,
 	unsold: nil,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {

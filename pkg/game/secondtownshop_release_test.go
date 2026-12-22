@@ -33,7 +33,7 @@ type secondShopProof struct {
 // secondShopActivate acts as a player does: a square row by its name; on
 // the shop page a press and release at the control a name stands for:
 // "ITEM n" the shelf cell of the shown category's n-th entry with units,
-// "MINE n" the pack cell of the hero's n-th stack, "SHELF k" the room's
+// "MINE n" a drag of one unit of the hero's n-th stack to the table, "SHELF k" the room's
 // category rectangle k, and UNDO, BUY, SELL and EXIT the four buttons.
 func secondShopActivate(t *testing.T, f *FrontEnd, app *ui.App, rows ...string) {
 	t.Helper()
@@ -56,7 +56,8 @@ func secondShopActivate(t *testing.T, f *FrontEnd, app *ui.App, rows ...string) 
 			}
 		case strings.HasPrefix(row, "MINE "):
 			fmt.Sscanf(row, "MINE %d", &n)
-			kind, index = "pack", s.packCell(n-1)
+			secondShopDrag(t, app, secondShopPagePoint(t, app, "pack", s.packCell(n-1)), secondShopPagePoint(t, app, "table", 0))
+			continue
 		case strings.HasPrefix(row, "SHELF "):
 			fmt.Sscanf(row, "SHELF %d", &n)
 			kind, index = "shelf_pick", n-1

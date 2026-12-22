@@ -445,8 +445,6 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 			}
 			packTo(k)
 			before := len(f.Shop.Table())
-			// A drag stages one unit at once; a single click on equipment waits
-			// out the use-tap window first.
 			point("pack", 0, "press")
 			point("table", 0, "move", "release")
 			if len(f.Shop.Table()) != before+1 {

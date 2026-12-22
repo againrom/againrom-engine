@@ -71,7 +71,7 @@ func TestCityBuyThenSellSurvivesSAVAndNextSale(t *testing.T) {
 	// Sell the bought item after the cold load at its current price.
 	s = f.TownScreen().(*townScreen)
 	s.room, s.shopMember = roomShop, 0
-	if a := s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(1)}); strings.Contains(a.Msg, "cannot") {
+	if a := offer(s, s.packCell(1)); strings.Contains(a.Msg, "cannot") {
 		t.Fatal(a)
 	}
 	boughtSale := (boughtPrice + 1) / 2

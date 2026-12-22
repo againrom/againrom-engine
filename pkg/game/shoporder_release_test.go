@@ -314,7 +314,7 @@ func shopOrderShow(t *testing.T, app *ui.App, s *townScreen, room, at int) int {
 
 // shopOrderReturn stages the unit in cell at of the shelf that rectangle room
 // opens and sends it back off the table: with the Clear button when clear is
-// set, otherwise with a click on its table place.
+// set, otherwise with a double click on its table place.
 func shopOrderReturn(t *testing.T, app *ui.App, s *townScreen, room, at int, clear bool) {
 	t.Helper()
 	point := shopPointer(t, app)
@@ -325,7 +325,7 @@ func shopOrderReturn(t *testing.T, app *ui.App, s *townScreen, room, at int, cle
 	if clear {
 		point("button", 0, "press", "release")
 	} else {
-		point("table", 0, "press", "release")
+		point("table", 0, "press", "release", "press", "release")
 	}
 	for n := 0; len(s.sess.Shop.Table()) != 0 && n < 120; n++ {
 		if err := app.HeadlessStep(); err != nil {
@@ -401,9 +401,10 @@ func shopOrderSell(t *testing.T, app *ui.App, s *townScreen, k int) ShopItem {
 	}
 	point := shopPointer(t, app)
 	gold := s.sess.Town.Gold()
-	point("pack", cell, "press", "release")
+	point("pack", cell, "press")
+	point("table", 0, "move", "release")
 	if len(s.sess.Shop.Table()) == 0 {
-		t.Fatalf("a click on pack cell %d put nothing on the table", cell)
+		t.Fatalf("a drag of pack cell %d put nothing on the table", cell)
 	}
 	point("button", 2, "press", "release")
 	if got, want := s.sess.Town.Gold()-gold, int(shopHalfUp(item.Price)); got != want {

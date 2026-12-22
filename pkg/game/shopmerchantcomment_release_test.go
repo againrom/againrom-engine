@@ -131,25 +131,27 @@ func TestReleaseShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 		t.Fatalf("the pack no longer holds %#04x", uint16(goods))
 		return -1
 	}
-	clickPack := func() {
+	dragPack := func() {
 		t.Helper()
-		point("pack", packCell(), "press", "release")
+		point("pack", packCell(), "press")
+		point("table", 0, "move", "release")
 	}
 
 	point("shelf", 0, "hover")
 	point("pack", packCell(), "hover")
 	recorded("hover", 0)
 
-	clickPack()
-	places("pack click", true)
+	point("pack", packCell(), "press", "release")
+	places("pack click")
 	recorded("pack click", 0)
 
-	point("table", 0, "press", "release")
-	places("table click")
-	recorded("table click", 0)
+	dragPack()
+	places("first pack drag", true)
+	point("table", 0, "press", "release", "press", "release")
+	places("table double click")
+	recorded("table double click", 0)
 
-	point("pack", packCell(), "press")
-	point("table", 0, "move", "release")
+	dragPack()
 	places("pack drag", true)
 	recorded("pack drag", 0)
 
@@ -159,8 +161,8 @@ func TestReleaseShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 	if got := app.HeadlessMessage(); got != line {
 		t.Fatalf("merchant press over player goods changed the line from %q to %q", line, got)
 	}
-	point("table", 0, "press", "release")
-	places("table click back")
+	point("table", 0, "press", "release", "press", "release")
+	places("table double click back")
 
 	shelf := f.Shop.Shelf(ShelfArmour)
 	cell, name, want := -1, "", audio.Sample{}
@@ -186,11 +188,11 @@ func TestReleaseShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 		t.Fatalf("shelf click did not play %s", name)
 	}
 
-	clickPack()
-	places("pack click after sale stock", false, true)
-	recorded("pack click after sale stock", 1)
+	dragPack()
+	places("pack drag after sale stock", false, true)
+	recorded("pack drag after sale stock", 1)
 	if !r.voices[base].Playing() {
-		t.Fatal("pack click stopped the merchant's description")
+		t.Fatal("pack drag stopped the merchant's description")
 	}
 
 	point("merchant", 0, "press", "release")

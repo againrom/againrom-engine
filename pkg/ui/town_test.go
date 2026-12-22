@@ -437,7 +437,7 @@ func TestAClickOnATablePlaceCrossesTheSeamAndRebuildsTheList(t *testing.T) {
 // The application's own dispatch fills in Shift from the held key, one
 // statement after ShopControlAt's hit test (owner, DIV-046, DIV-047): a
 // plain release reaches ShopClick with Shift false and a release with the
-// key held reaches it with Shift true, over the SAME table cell.
+// key held reaches it with Shift true, over the SAME shelf cell.
 func TestTheApplicationFillsInTheShiftModifierFromTheHeldKey(t *testing.T) {
 	town := &fakeShopTown{}
 	a := newTestApp(t, appRows(3), okLoader(t))
@@ -446,7 +446,7 @@ func TestTheApplicationFillsInTheShiftModifierFromTheHeldKey(t *testing.T) {
 		t.Fatal("showTown refused the shop town")
 	}
 
-	r := ShopTableCellRect(1)
+	r := ShopShelfCellRect(1)
 	x, y := (r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2
 	now := time.Unix(1_700_000_000, 0)
 

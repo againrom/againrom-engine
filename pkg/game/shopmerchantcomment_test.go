@@ -155,12 +155,17 @@ func TestShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 	idle("hover", 0)
 
 	point("pack", 0, "press", "release")
-	places("pack click", true)
+	places("pack click")
 	idle("pack click", 0)
+	point("pack", 0, "shift-press", "shift-release")
+	places("pack Shift click", true)
+	idle("pack Shift click", 0)
 
 	point("table", 0, "press", "release")
-	places("table click")
-	idle("table click", 0)
+	places("table click", true)
+	point("table", 0, "shift-press", "shift-release")
+	places("table Shift click")
+	idle("table Shift click", 0)
 
 	point("pack", 0, "press")
 	point("table", 0, "move", "release")
@@ -174,7 +179,7 @@ func TestShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 		t.Fatalf("merchant press over player goods changed the line from %q to %q", line, got)
 	}
 
-	point("table", 0, "press", "release")
+	point("table", 0, "press", "release", "press", "release")
 	point("shelf", 0, "press", "release")
 	places("shelf click", false)
 	idle("shelf click", 1)
@@ -182,11 +187,12 @@ func TestShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 		t.Fatal("shelf click did not describe the merchant's item")
 	}
 
-	point("pack", 0, "press", "release")
-	places("pack click after sale stock", false, true)
-	idle("pack click after sale stock", 1)
+	point("pack", 0, "press")
+	point("table", 0, "move", "release")
+	places("pack drag after sale stock", false, true)
+	idle("pack drag after sale stock", 1)
 	if !r.voices[0].Playing() {
-		t.Fatal("pack click stopped the merchant's description")
+		t.Fatal("pack drag stopped the merchant's description")
 	}
 
 	point("merchant", 0, "press", "release")
@@ -202,7 +208,7 @@ func TestShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 }
 
 // A town whose goods are city objects stages the player's pack through its
-// own mutation path. A pack click and a pack drag to the table start no
+// own mutation path. Two pack drags to the table start no
 // description; a click on the merchant's shelf stack starts his.
 func TestCityShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 	f, s := shopRoom(t, nil)
@@ -228,7 +234,7 @@ func TestCityShopMerchantDescribesOnlyHisSaleStock(t *testing.T) {
 	f.speech.player = r
 	f.ShopRandom = func(int) int { return 0 }
 
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlTableCell})
 	var staged int32
 	for _, place := range f.Shop.Table() {

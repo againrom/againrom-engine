@@ -47,7 +47,7 @@ func TestShopIdentifiedPackMovesSelectedCountAndReequips(t *testing.T) {
 	if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.ObjectID != 202 || table[0].ShopItem.Count != 2 {
 		t.Fatalf("selected whole stack on table = %+v", table)
 	}
-	click(screen, ui.ShopControlPackCell, screen.packCell(0))
+	offer(screen, screen.packCell(0))
 	requireShopPackIDs(t, f)
 	if table := f.Shop.Table(); len(table) != 2 || table[1].ShopItem.ObjectID != 101 || table[1].ShopItem.Count != 1 {
 		t.Fatalf("equal-valued distinct table node = %+v", table)
@@ -195,8 +195,8 @@ func TestShopSaleKeepsEqualValuedNodesOnShelf(t *testing.T) {
 	first.ObjectID, second.ObjectID = 101, 202
 	setShopIdentityPack(f, first, second)
 	f.Shop.shelves[ShelfArmour] = nil
-	click(screen, ui.ShopControlPackCell, screen.packCell(1))
-	click(screen, ui.ShopControlPackCell, screen.packCell(0))
+	offer(screen, screen.packCell(1))
+	offer(screen, screen.packCell(0))
 	click(screen, ui.ShopControlButton, 2)
 	requireShopPackIDs(t, f)
 	got := map[sim.SavedObjectID]int32{}

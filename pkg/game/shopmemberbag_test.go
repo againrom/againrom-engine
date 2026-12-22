@@ -54,7 +54,7 @@ func TestSecondShopTradesTheChosenMembersBag(t *testing.T) {
 	}
 
 	gold := s.sess.Town.gold
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.click(ui.ShopControlButton, 2)
 	if s.sess.Town.gold <= gold || !slices.Equal(heroBag(), []uint16{secondDollAxe.Code}) ||
 		!slices.Equal(iglezPack(), []uint16{bought}) {

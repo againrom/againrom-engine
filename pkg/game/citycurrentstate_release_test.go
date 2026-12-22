@@ -156,7 +156,7 @@ func TestReleasePackChangeAndTownSaleAfterAReturnSaveAsSAV(t *testing.T) {
 	f := currentTown(t, func(f *FrontEnd, hero sim.EntityID) { equipmentReturnPick(t, f, hero, 20, 65) },
 		func(f *FrontEnd, hero sim.EntityID) { equipmentReturnPick(t, f, hero, 24, 39) })
 	s := currentTownShop(f, "hero")
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, 0x1106)})
+	offer(s, currentTownPackCell(t, s, 0x1106))
 	before := f.Town.Gold()
 	if action := s.shopSell(); !strings.HasPrefix(action.Msg, "he pays") || f.Town.Gold() <= before {
 		t.Fatalf("sell 0x1106: %q", action.Msg)

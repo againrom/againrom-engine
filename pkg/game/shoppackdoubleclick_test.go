@@ -10,12 +10,10 @@ import (
 	"againrom/pkg/ui"
 )
 
-// TestCityShopEquipmentTakesTheDoubleClickKey: on the city item graph a pack
-// item with an equipment slot carries a double-click key as a potion does, so
-// the second click of a double click wears it instead of landing on the cell
-// the first click emptied. Each of two equal items has its own key; an item
-// with no slot keeps the immediate single click.
-func TestCityShopEquipmentTakesTheDoubleClickKey(t *testing.T) {
+// TestCityShopDoubleClickWearsFromThePack: on the city item graph a double
+// click wears the pack item under it, the second of two equal ones here,
+// straight from the pack. An item with no equipment slot stays as it is.
+func TestCityShopDoubleClickWearsFromThePack(t *testing.T) {
 	f, screen := shopRoom(t, nil)
 	f.Carried[0].ID = "hero"
 	wearable := f.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, f, ShelfArmour)].Instance()
@@ -24,13 +22,20 @@ func TestCityShopEquipmentTakesTheDoubleClickKey(t *testing.T) {
 		t.Fatal("the fixture's plain item has an equipment slot")
 	}
 	cityShopSetTestPack(t, f, 0, sim.StackItem(wearable, 1), sim.StackItem(wearable, 1), sim.StackItem(plain, 1))
-	cityShopGraph(t, f)
-	view := screen.ShopScreen()
-	if view.Pack[1].UseItemKey == "" || view.Pack[1].UseItemKey == view.Pack[2].UseItemKey {
-		t.Fatalf("equal wearable pack items have keys %q and %q, want two distinct double-click keys", view.Pack[1].UseItemKey, view.Pack[2].UseItemKey)
+	root, err := cityMutationParty(cityShopGraph(t, f), "hero")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if view.Pack[3].UseItemKey != "" {
-		t.Fatalf("an item with no equipment slot has double-click key %q", view.Pack[3].UseItemKey)
+	second := root.Pack[1]
+	party, graph := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone()
+	if a := click(screen, ui.ShopControlPackCell, screen.packCell(2)); a.Msg != "" || !reflect.DeepEqual(party, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || len(f.Shop.Table()) != 0 {
+		t.Fatalf("a double click on an item with no equipment slot: %q, table %+v", a.Msg, f.Shop.Table())
+	}
+	slot, _ := EquipTarget(data.ItemCode(wearable.Code), f.Table)
+	a := click(screen, ui.ShopControlPackCell, screen.packCell(1))
+	root, _ = cityMutationParty(f.Town.cityObjects, "hero")
+	if a.Msg != "worn" || root.Worn[slot-1] != second || len(f.Shop.Table()) != 0 {
+		t.Fatalf("the double click: %q, slot %d object %d, want %d; table %+v", a.Msg, slot, root.Worn[slot-1], second, f.Shop.Table())
 	}
 }
 

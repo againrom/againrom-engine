@@ -68,7 +68,6 @@ func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemS
 		f.live.mission.buildings.visits = true
 		f.live.world.SetBuildingVisits(true, f.live.mission.ids)
 		stock := cloneShopMutation(f.Shop)
-		stock.inputEpoch = new(byte)
 		f.live.shop.setShopStock(f.live.world.Structures()[0].ID, stock)
 	}
 	e, _ := f.live.world.Entity(hero)
@@ -143,7 +142,7 @@ func TestMissionShopUseOpensTheShopPageAndTradesWithTheHero(t *testing.T) {
 		t.Fatalf("after the buy: pack %x purse %d page gold %d", codes, purse, s.sess.Town.Gold())
 	}
 	sell := slices.Index(s.shopPackItems(), 0xe03)
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(sell)})
+	offer(s, s.packCell(sell))
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	sold := slices.DeleteFunc(append(slices.Clone(m.pack), 0xe05), func(c uint16) bool { return c == 0xe03 })
 	codes, after := missionShopPack(f, m.hero)

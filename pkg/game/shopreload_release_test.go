@@ -13,7 +13,6 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/random"
-	"againrom/pkg/ui"
 )
 
 // shopReloadProof is what the continuous run hands the cold process: the
@@ -63,7 +62,7 @@ func TestReleaseTownShopReloadRestocks(t *testing.T) {
 		t.Fatalf("no affordable second weapon: %#x at %d with %d gold", soldCode, price, f.Town.Gold())
 	}
 	currentTownBuy(t, s, roomWeapons, soldCode)
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, soldCode)})
+	offer(s, currentTownPackCell(t, s, soldCode))
 	if action := s.shopSell(); !strings.HasPrefix(action.Msg, "he pays") {
 		t.Fatalf("sell %#x: %q", soldCode, action.Msg)
 	}

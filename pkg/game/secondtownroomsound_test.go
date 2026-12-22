@@ -250,6 +250,8 @@ func TestSecondShopRequestsItsRoomSounds(t *testing.T) {
 		from, c := len(rec.requests), ui.ShopControl{Kind: step.kind, Index: step.index}
 		if step.press {
 			screen.ShopPress(c)
+		} else if c.Kind == ui.ShopControlPackCell {
+			offer(screen, c.Index)
 		} else {
 			screen.ShopClick(c)
 		}

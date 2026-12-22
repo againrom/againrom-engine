@@ -178,7 +178,7 @@ func TestShopRoomRequestsTheCensusSounds(t *testing.T) {
 	}
 	// A pick from the table: Put_Off.
 	base = len(rec.requests)
-	roomShopPointer(t, a, "table", 0, "press", "release")
+	roomShopPointer(t, a, "table", 0, "press", "release", "press", "release")
 	if got := rec.keys(base); !reflect.DeepEqual(got, []string{"shop-interior:put_off.wav"}) {
 		t.Fatalf("table pick requested %q, want Put_Off", got)
 	}
@@ -222,7 +222,8 @@ func TestShopRoomRequestsTheCensusSounds(t *testing.T) {
 	// A pack item of no value put on the table: Put_On; its sale requests
 	// nothing. The bought armour sold back: sell.
 	base = len(rec.requests)
-	roomShopPointer(t, a, "pack", 0, "press", "release")
+	roomShopPointer(t, a, "pack", 0, "press")
+	roomShopPointer(t, a, "table", 0, "move", "release")
 	roomShopPointer(t, a, "button", 2, "press", "release")
 	if got := rec.keys(base); !reflect.DeepEqual(got, []string{"shop-interior:put_on.wav"}) {
 		t.Fatalf("a zero-value pack item and its sale requested %q, want Put_On only", got)
@@ -230,7 +231,8 @@ func TestShopRoomRequestsTheCensusSounds(t *testing.T) {
 	rec.endAll()
 	roomShopPointer(t, a, "button", 0, "press", "release")
 	rec.endAll()
-	roomShopPointer(t, a, "pack", 1, "press", "release")
+	roomShopPointer(t, a, "pack", 1, "press")
+	roomShopPointer(t, a, "table", 0, "move", "release")
 	if f.Shop.SellTotal() == 0 {
 		t.Fatalf("the bought armour has no sale value; table %d place(s)", len(f.Shop.Table()))
 	}
@@ -269,7 +271,7 @@ func TestShopRoomSoundRowsAreTheRequestSource(t *testing.T) {
 	withShopTriggers(t, s.townDescription(), nil)
 	base := len(rec.requests)
 	roomShopPointer(t, a, "shelf", 0, "press", "release")
-	roomShopPointer(t, a, "table", 0, "press", "release")
+	roomShopPointer(t, a, "table", 0, "press", "release", "press", "release")
 	roomShopPointer(t, a, "button", 0, "press", "release")
 	if got := rec.keys(base); len(got) != 0 {
 		t.Fatalf("with no trigger rows the shop requested %q", got)

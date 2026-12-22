@@ -72,8 +72,8 @@ func TestSecondShopStripJoinsEqualMagicUnits(t *testing.T) {
 	s.sess.Carried[1] = iglez
 	secondStackWant(t, "the hero", s)
 
-	s.click(ui.ShopControlPackCell, s.packCell(0))
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := c.shop.Table(); len(got) != 1 || got[0].ShopItem.Count != 2 || len(*c.heroBag()) != 4 {
 		t.Fatalf("two staves put on the table one by one: %d places, bag %d", len(got), len(*c.heroBag()))
 	}

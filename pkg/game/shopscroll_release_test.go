@@ -133,7 +133,8 @@ func TestReleaseMission81PlacedScrollKeepsDescriptionAcrossSAV(t *testing.T) {
 	if view := screen.ShopScreen(); view.Pack[packCell].Price != shopHalfUp(source.Price) || !slices.Equal(view.Pack[packCell].Info, before) {
 		t.Fatal("town pack changed the placed scroll's sell display or description", view.Pack[packCell])
 	}
-	cityShopPointer(t, townApp, "pack", packCell, "press", "release")
+	cityShopPointer(t, townApp, "pack", packCell, "press")
+	cityShopPointer(t, townApp, "table", 0, "move", "release")
 	places := town.Shop.Table()
 	if len(places) != 1 || !places[0].Mine || places[0].ShopItem.Price != source.Price || places[0].ShopItem.Count != 1 {
 		t.Fatal("actual placed scroll did not reach the sale table unchanged", places)
@@ -305,7 +306,8 @@ func TestReleaseShopEnchantedSalesKeepMagicShelfAndValues(t *testing.T) {
 					t.Fatal("post-trade SAV lost the repurchased value or quantity", item, screen.shopPackStacks())
 				}
 				before := staffSaleObserve(screen)
-				cityShopPointer(t, app, "pack", packCell(index), "press", "release")
+				cityShopPointer(t, app, "pack", packCell(index), "press")
+				cityShopPointer(t, app, "table", 0, "move", "release")
 				cityShopPointer(t, app, "button", 2, "press", "release")
 				after := staffSaleObserve(screen)
 				if after.Gold-before.Gold != int(shopHalfUp(item.Price)) || len(after.Table) != 0 {

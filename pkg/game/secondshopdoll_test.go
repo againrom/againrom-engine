@@ -227,18 +227,14 @@ func TestSecondShopWornItemsKeepThroughTownSaveAndColdLoad(t *testing.T) {
 	}
 }
 
-// A double click on a wearable bag item is the shop's pack tap followed by
-// the doll's drop of what the tap staged (pkg/ui useShopTap): the item ends
-// on the shown member's doll, never on the bag member, and no gold or stock
-// moves. A staff the fighter may not use and a book, which no doll wears,
-// stay offered on the table and Undo returns them to the bag.
+// A double click on a wearable bag item puts it on the shown member's doll
+// straight from the bag, never on the bag member, and no gold or stock moves.
+// A staff the fighter may not use and a book, which he cannot read, stay in
+// the bag (R2-ENGINE-5012).
 func TestSecondShopDoubleClickWearsAndKeepsTheItem(t *testing.T) {
 	s, c := secondDollShop(t, secondDollAxe)
 	before := secondDollNow(s, c)
-	doubleClick := func() {
-		s.ShopClick(secondDollPack(s, 0))
-		s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0}, ui.ShopControl{Kind: ui.ShopControlDoll})
-	}
+	doubleClick := func() { s.ShopClick(secondDollPack(s, 0)) }
 	doubleClick()
 	after := secondDollNow(s, c)
 	if after.party[0].WornItems[0].Code != secondDollAxe.Code {
@@ -254,13 +250,8 @@ func TestSecondShopDoubleClickWearsAndKeepsTheItem(t *testing.T) {
 		s, c = secondDollShop(t, unit)
 		before = secondDollNow(s, c)
 		doubleClick()
-		after = secondDollNow(s, c)
-		if !reflect.DeepEqual(after.party, before.party) || len(after.bag) != 0 || len(after.table) != 1 || !after.table[0].Mine || after.table[0].ShopItem.Code != data.ItemCode(unit.Code) || after.gold != before.gold {
-			t.Fatalf("the refused %#04x: bag %+v table %+v gold %d", unit.Code, after.bag, after.table, after.gold)
-		}
-		s.click(ui.ShopControlButton, 0)
 		if after = secondDollNow(s, c); !reflect.DeepEqual(after, before) {
-			t.Fatalf("Undo after the refused double click on %#04x: bag %+v table %+v", unit.Code, after.bag, after.table)
+			t.Fatalf("the refused %#04x: bag %+v table %+v gold %d", unit.Code, after.bag, after.table, after.gold)
 		}
 	}
 }

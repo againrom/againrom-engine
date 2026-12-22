@@ -195,10 +195,9 @@ const (
 // NOT CHOSEN FROM IT but from PlaquePrice, the stored price, of which the
 // player's side prints half.
 type ShopCell struct {
-	UseItemKey string // set only when a double click uses or wears it
-	Icon       *image.RGBA
-	Count      uint32
-	Price      int32
+	Icon  *image.RGBA
+	Count uint32
+	Price int32
 
 	// PlaquePrice is the unit price the item carries, the number whose decimal
 	// digit count selects the plaque on both sides of the deal
@@ -301,8 +300,7 @@ type ShopScreenArt struct {
 type ShopScreenView struct {
 	// Layout is the page's geometry and panels; nil is the first game's.
 	Layout        *ShopLayout
-	SuppressHover bool  // App paints the shared delayed overlay after widening.
-	InputEpoch    *byte // transient stock identity, never written to a save
+	SuppressHover bool // App paints the shared delayed overlay after widening.
 	Shelf         [shopShelfN]ShopCell
 	Table         [shopStripN]ShopCell
 	Pack          [shopStripN]ShopCell
@@ -458,7 +456,7 @@ const (
 //
 // Shift is the grid cells' quantity modifier (owner, DIV-046, DIV-047,
 // DIV-1463): without it one unit of the cell's stack moves, with it the whole
-// stack. ShopClick reads it on a shelf, table or pack cell and ShopDrag on
+// stack; a pack click without it wears or uses the unit. ShopClick reads it on a shelf, table or pack cell and ShopDrag on
 // such an origin; every other control ignores it. ShopControlAt never sets it
 // — it is a hit test with no notion of a held key — so the caller fills it in
 // from the release frame's input, or a drag's lift under ShiftAtLift.
@@ -703,6 +701,15 @@ func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
 		return v.Spells[r.id], r.id, true
 	}
 	return SpellEntry{}, 0, false
+}
+
+// shopClickActs reports whether a click on c, the second of a double click or
+// not, crosses the seam. A pack or trade-table cell answers a double click, as
+// the original's grids do (MENU-145, SHOP-226, R2-ENGINE-5012), or a click with
+// Shift held (DIV-047); a single click on one moves nothing. Every other
+// control answers each click.
+func shopClickActs(c ShopControl, double bool) bool {
+	return c.Kind != ShopControlPackCell && c.Kind != ShopControlTableCell || c.Shift || double
 }
 
 // shopReleaseIsOrigin answers whether release point p names the exact cell a

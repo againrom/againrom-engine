@@ -61,6 +61,11 @@ func click(s *townScreen, kind ui.ShopControlKind, i int) ui.TownAction {
 	return s.ShopClick(ui.ShopControl{Kind: kind, Index: i})
 }
 
+// offer drags one unit of the pack stack at strip cell i onto the trade table.
+func offer(s *townScreen, i int) ui.TownAction {
+	return s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: i}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+}
+
 // clickShift is click with the shift+click convention held (owner, DIV-046,
 // DIV-047): a table or pack cell moves its whole stack rather than one unit.
 // Every other control ignores it, exactly as ShopClick does.
@@ -265,27 +270,27 @@ func TestShopFindMinePlaceRequiresCodeAndPriceAndMine(t *testing.T) {
 	}
 }
 
-// DIV-046: a default click moves one unit. Repeated takes join a matching
+// DIV-046: a drag without Shift moves one unit. Repeated takes join a matching
 // player table place, allowing quantities above the five-place table limit.
-func TestRepeatedDefaultClicksOnOneStackJoinOneTablePlace(t *testing.T) {
+func TestRepeatedOneUnitDragsOfOneStackJoinOneTablePlace(t *testing.T) {
 	f, s := shopRoom(t, []uint16{0x0101, 0x0101, 0x0101})
 
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := len(f.Carried[0].Carry.Items); got != 2 {
-		t.Fatalf("the pack holds %d units after one default click, want 2 left behind", got)
+		t.Fatalf("the pack holds %d units after one drag, want 2 left behind", got)
 	}
 	places := f.Shop.Table()
 	if len(places) != 1 || !places[0].Mine || places[0].ShopItem.Count != 1 {
 		t.Fatalf("the table holds %+v, want one place of one unit", places)
 	}
 
-	// A second and third default click reach the same stack (still cell 1,
+	// A second and third drag reach the same stack (still cell 1,
 	// the strip having closed up behind the money element) and join the SAME
 	// place rather than opening a second and third one.
-	click(s, ui.ShopControlPackCell, s.packCell(0))
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := len(f.Carried[0].Carry.Items); got != 0 {
-		t.Fatalf("the pack holds %d units after three default clicks, want the stack gone", got)
+		t.Fatalf("the pack holds %d units after three drags, want the stack gone", got)
 	}
 	places = f.Shop.Table()
 	if len(places) != 1 || !places[0].Mine || places[0].ShopItem.Count != 3 {
@@ -380,9 +385,11 @@ func TestAStackOfOneMovesWhollyByDefaultOrByShift(t *testing.T) {
 		press := click
 		if shift {
 			press = clickShift
+			press(s, ui.ShopControlPackCell, s.packCell(0))
+		} else {
+			offer(s, s.packCell(0))
 		}
 
-		press(s, ui.ShopControlPackCell, s.packCell(0))
 		if got := len(f.Carried[0].Carry.Items); got != 0 {
 			t.Fatalf("shift=%v: the pack holds %d units after moving its one item, want 0", shift, got)
 		}
@@ -410,7 +417,7 @@ func TestMoneyFollowsTheQuantityActuallyMovedNotTheStack(t *testing.T) {
 	// Weapons row 1 of the fixture is priced 40 at every shape and material.
 	f, s := shopRoom(t, []uint16{0x0101, 0x0101, 0x0101})
 
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if got := f.Shop.SellTotal(); got != 20 {
 		t.Errorf("SellTotal = %d, want ceil(40/2) for the ONE unit moved, not the stack of 3", got)
 	}
@@ -695,7 +702,7 @@ func TestTheShopScreenWithNoTablesOffersNothingAndCanBeLeft(t *testing.T) {
 func TestTheFourthButtonClearsTheTableAndLeaves(t *testing.T) {
 	f, s := shopRoom(t, []uint16{0x0101})
 	takeFromShelf(s, roomArmour)
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	if len(f.Shop.Table()) != 2 {
 		t.Fatalf("the table holds %d, want one of each side", len(f.Shop.Table()))
 	}
@@ -720,7 +727,7 @@ func TestAnUnpriceableItemIsStatedAsHavingNoPrice(t *testing.T) {
 	const questItem uint16 = 14<<8 | 3
 	f, s := shopRoom(t, []uint16{questItem})
 
-	act := click(s, ui.ShopControlPackCell, s.packCell(0))
+	act := offer(s, s.packCell(0))
 	if act.Msg != "" {
 		t.Errorf("putting an unpriced item on the table posted %q, want no line", act.Msg)
 	}
@@ -798,7 +805,7 @@ func TestLeavingTheShopClearsTheTableSoARestockDestroysNothing(t *testing.T) {
 	f, s := shopRoom(t, []uint16{0x0101, 0x0101})
 	shelf := len(f.Shop.Shelf(ShelfArmour))
 
-	click(s, ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	takeFromShelf(s, roomArmour)
 	if len(f.Shop.Table()) != 2 {
 		t.Fatalf("the table holds %d places, want one of each side", len(f.Shop.Table()))
@@ -942,7 +949,7 @@ func TestEveryTradeTableProducerRevealsTheTableBeforeItStagesAnything(t *testing
 	t.Run("pack", func(t *testing.T) {
 		f, s := shopRoom(t, []uint16{0x0101})
 		s.shopBook = true
-		act := click(s, ui.ShopControlPackCell, s.packCell(0))
+		act := offer(s, s.packCell(0))
 		if act.Msg != "" || s.shopBook || len(f.Shop.Table()) != 1 ||
 			!s.ShopScreen().Table[0].Occupied() || len(f.Carried[0].Carry.Items) != 0 {
 			t.Fatalf("pack stage = msg %q book %v table %+v pack %v", act.Msg, s.shopBook,
@@ -967,7 +974,7 @@ func TestEveryTradeTableProducerRevealsTheTableBeforeItStagesAnything(t *testing
 		beforeTable := f.Shop.Table()
 		beforePack := append([]uint16(nil), f.Carried[0].Carry.Items...)
 		s.shopBook = true
-		act := click(s, ui.ShopControlPackCell, s.packCell(0))
+		act := offer(s, s.packCell(0))
 		if act.Msg != "" || s.shopBook {
 			t.Fatalf("full stage = msg %q book %v, want no line and the table revealed", act.Msg, s.shopBook)
 		}

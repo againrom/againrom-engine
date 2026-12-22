@@ -17,7 +17,7 @@ func dollSoundRecord(s *townScreen) *[]string {
 
 // The shop requests doll-on once for every gesture that puts an item on the
 // shown member's figure and doll-off once for every gesture that takes one
-// off, by drag, by tap and by double click, from and to the pack and the
+// off, by drag and by double click, from and to the pack and the
 // trade table. A refused gesture requests neither, and the table's own drop
 // and pick sounds do not join a gesture that ends on the figure.
 func TestShopDollRequestsPutOnAndPutOff(t *testing.T) {
@@ -30,7 +30,7 @@ func TestShopDollRequestsPutOnAndPutOff(t *testing.T) {
 	}{
 		{"wear from the pack by drag", func(s *townScreen) { s.ShopDrag(secondDollPack(s, 0), doll(1)) }, []string{"doll-on"}},
 		{"take off into the pack by drag", func(s *townScreen) { s.ShopDrag(doll(2), secondDollPack(s, 0)) }, []string{"doll-off"}},
-		{"wear again, take off by tap", func(s *townScreen) {
+		{"wear again, take off by double click", func(s *townScreen) {
 			s.ShopDrag(secondDollPack(s, 0), doll(1))
 			s.ShopClick(doll(1))
 		}, []string{"doll-on", "doll-off"}},
@@ -40,8 +40,7 @@ func TestShopDollRequestsPutOnAndPutOff(t *testing.T) {
 		}, []string{"doll-on", "doll-off"}},
 		{"double click wears", func(s *townScreen) {
 			s.ShopClick(secondDollPack(s, 0))
-			s.ShopDrag(table, doll(1))
-		}, []string{"table-drop", "doll-on"}},
+		}, []string{"doll-on"}},
 		{"a refused wear", func(s *townScreen) { s.ShopDrag(secondDollPack(s, 1), doll(1)) }, nil},
 		{"an empty slot taken off", func(s *townScreen) { s.ShopDrag(doll(5), secondDollPack(s, 0)) }, nil},
 	}

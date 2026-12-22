@@ -77,7 +77,7 @@ func shopPointer1090(t *testing.T, app *ui.App, kind string, index int, edges ..
 	}
 }
 
-func TestReleaseTownScrollUseKeepsTheStagedUnit(t *testing.T) {
+func TestReleaseTownScrollUseKeepsThePackUnit(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	app, s := releaseShopApp(t)
 	f := frontOf(s)
@@ -107,13 +107,11 @@ func TestReleaseTownScrollUseKeepsTheStagedUnit(t *testing.T) {
 	known := p.KnownSpells
 	gold := f.Town.Gold()
 	shopPointer1090(t, app, "pack", index, "press", "release", "press", "release")
-	held := f.Shop.Table()
-	if len(held) != 1 || !held[0].Mine || held[0].ShopItem.Count != 1 || !sim.ItemEqual(held[0].ShopItem.Instance(), before[index].Instance()) || held[0].ShopItem.Price != before[index].Price || p.KnownSpells != known || f.Town.Gold() != gold {
-		t.Fatalf("town scroll refusal lost or learned the staged unit: before=%+v held=%+v", before, held)
+	if held := f.Shop.Table(); len(held) != 0 || p.KnownSpells != known || f.Town.Gold() != gold {
+		t.Fatalf("town scroll refusal staged or learned the unit: before=%+v held=%+v", before, held)
 	}
-	kept := append(append([]sim.ItemStack(nil), before[:index]...), before[index+1:]...)
-	if !reflect.DeepEqual(kept, s.shopPackStacks()) {
-		t.Fatalf("town scroll refusal changed another pack item: want=%+v after=%+v", kept, s.shopPackStacks())
+	if !reflect.DeepEqual(before, s.shopPackStacks()) {
+		t.Fatalf("town scroll refusal changed the pack: want=%+v after=%+v", before, s.shopPackStacks())
 	}
 }
 

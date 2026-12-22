@@ -46,7 +46,7 @@ func TestSecondShopPageTradesThroughTheOneController(t *testing.T) {
 	if v.Layout == nil || v.Layout.Character || v.Layout.Book || len(v.Pack[1].Text) == 0 || !v.Pack[0].Money {
 		t.Fatalf("view: layout %v pack %+v", v.Layout, v.Pack[:2])
 	}
-	click(ui.ShopControlPackCell, 1, false)
+	offer(sc, 1)
 	if got := c.shop.selling(); len(got) != 1 || got[0].Count != 1 || got[0].Price != 83 {
 		t.Fatalf("offer: selling %v", got)
 	}

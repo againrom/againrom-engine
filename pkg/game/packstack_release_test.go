@@ -163,7 +163,7 @@ func TestReleaseBoughtItemsJoinTheRestoredCells(t *testing.T) {
 	if _, err := fmt.Sscanf(before, "[x%d]", &n); err != nil {
 		t.Fatalf("fourth shelf 0x0e06 cells %s; want one cell", before)
 	}
-	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: currentTownPackCell(t, s, potion)})
+	offer(s, currentTownPackCell(t, s, potion))
 	if action := s.shopSell(); !strings.HasPrefix(action.Msg, "he pays") {
 		t.Fatalf("sell one 0x0e06: %q", action.Msg)
 	}

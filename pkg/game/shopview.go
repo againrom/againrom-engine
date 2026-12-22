@@ -94,9 +94,6 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	v.Words = t.in.Words
 
 	shop := t.deal()
-	if shop != nil {
-		v.InputEpoch = shop.inputEpoch
-	}
 	purse := int32(t.sess.Town.Gold())
 	buy, sell := t.shownShopTotals()
 	v.Purse, v.Buy, v.Sell, v.Total = purse, buy, sell, purse+sell-buy
@@ -156,13 +153,6 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: uint32(purse)}
 		case k >= 0 && k < len(stacks):
 			v.Pack[i] = t.labelled(t.shopPackCell(stacks[k]), stacks[k].Instance())
-			if t.hasCityShopTopology() && v.Pack[i].UseItemKey != "" {
-				if member := t.shopPartyMember(t.shopMemberIndex()); member != nil {
-					if root, err := cityMutationParty(t.sess.Town.cityObjects, member.ID); err == nil && k < len(root.Pack) {
-						v.Pack[i].UseItemKey = fmt.Sprintf("city:%d/%s", root.Pack[k], v.Pack[i].UseItemKey)
-					}
-				}
-			}
 		}
 	}
 
@@ -743,12 +733,7 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 	affordable := !place.Mine && t.pageRules().TableShelfBack && price > 0 && int64(t.sess.Town.Gold()) >= int64(price)
 	instance := place.ShopItem.Instance()
 	shown := t.shownShopPrice(instance)
-	useKey := ""
-	if place.Mine && t.shopDollTakes(instance) {
-		useKey = fmt.Sprintf("city:%d/from:%d/%s", place.ShopItem.CityID, place.From, itemCastKey(instance))
-	}
 	return ui.ShopCell{
-		UseItemKey:  useKey,
 		Icon:        t.shopItemIcon(instance),
 		Count:       uint32(place.ShopItem.Count),
 		Price:       shopGridPrice(place.ShopItem.Code, shown, place.Mine),
@@ -764,17 +749,12 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 	code := data.ItemCode(st.Code)
 	instance := st.Instance()
-	useKey := ""
-	if t.shopDollTakes(instance) {
-		useKey = itemCastKey(instance)
-	}
 	stored := t.shopItemValue(instance)
 	shown := t.shownShopPrice(instance)
 	if t.row.shownPrice == nil {
 		shown = stored
 	}
 	return ui.ShopCell{
-		UseItemKey:  useKey,
 		Icon:        t.shopItemIcon(instance),
 		Count:       st.Count,
 		Price:       shopGridPrice(code, shown, true),
@@ -784,23 +764,6 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 		Star:        itemShowsStarTrail(instance),
 		Info:        t.itemInfo(instance),
 	}
-}
-
-// shopDollTakes reports whether a double click on this pack item goes to the
-// doll's drop route, as ITEM-USE-112 sends the shop backpack's double click:
-// a potion or scroll is used there (DIV-584), and an item with an equipment
-// slot is worn there or refused by the doll's wear rule (ITEM-WEAR-057,
-// DIV-1465). A readable spell book is read there, as outside the shop. Any
-// other item keeps the immediate single click.
-func (t *shopController) shopDollTakes(item sim.ItemInstance) bool {
-	if item.Kind == 3 || item.Kind == 4 {
-		return true
-	}
-	if _, readable := item.BookSpell(mapload.SpellGameOf(t.in.Table)); readable {
-		return true
-	}
-	_, ok := EquipTarget(data.ItemCode(item.Code), t.in.Table)
-	return ok
 }
 
 // shopItemIcon returns only the code-keyed base icon. The measured shelf,
@@ -843,7 +806,16 @@ func (t *shopController) shopIcons() map[uint16]*image.RGBA {
 //
 // A CONTROL THE MODEL REFUSES ANSWERS A REASON AND MOVES NOTHING. An index
 // outside its own family is a miss, not a panic.
+//
+// The App sends a pack, trade-table or figure click only when it acts: a
+// double click, or on a grid cell a click with Shift. The pack's double click
+// drops one unit on the figure straight from the pack, where the panel's item
+// action wears or uses it (MENU-145, ITEM-USE-112, R2-ENGINE-5012); an item it
+// refuses stays in the pack.
 func (t *shopController) ShopClick(c ui.ShopControl) ui.TownAction {
+	if c.Kind == ui.ShopControlPackCell && !c.Shift {
+		return t.ShopDrag(c, ui.ShopControl{Kind: ui.ShopControlDoll})
+	}
 	if !t.shownRoom() || t.row.wornFixed && c.Kind == ui.ShopControlDoll {
 		return ui.TownAction{}
 	}
@@ -872,7 +844,7 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 		return t.shopOffTable(t.tableBase+c.Index, c.Shift)
 	case ui.ShopControlPackCell:
 		// packStack skips the money element, wherever the list holds it.
-		return t.shopFromPack(t.packStack(c.Index), c.Shift)
+		return t.shopFromPack(t.packStack(c.Index), true)
 	case ui.ShopControlShelfPick:
 		return t.chooseRoomShelf(c.Index)
 	case ui.ShopControlPickerPrev:

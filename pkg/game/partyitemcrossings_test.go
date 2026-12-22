@@ -16,7 +16,6 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
-	"againrom/pkg/ui"
 )
 
 // partyCrossingRecordFile holds, as numbers, what every crossing of the
@@ -279,13 +278,13 @@ func partyCrossings(t *testing.T) string {
 	// 7: a table settle: the axe back to the hero's bag; then the undo's own
 	// way when the page has no deal.
 	s, c := secondDollShop(t, secondDollAxe)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	w.line(7, 0, c.shop.Table())
 	s.settleSecondTable()
 	w.line(7, 1, c.shop.Table())
 	w.line(7, 2, *c.heroBag())
 	s, c = secondDollShop(t, secondDollAxe)
-	s.click(ui.ShopControlPackCell, s.packCell(0))
+	offer(s, s.packCell(0))
 	s.row.dealOf = nil
 	s.settleSecondTable()
 	w.line(7, 3, c.shop.Table())

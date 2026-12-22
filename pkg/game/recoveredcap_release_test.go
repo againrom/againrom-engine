@@ -55,11 +55,6 @@ func recoveredCapCell(t *testing.T, shop *townScreen) int {
 	return cell
 }
 
-func recoveredCapTap(t *testing.T, app *ui.App, target string, index int) {
-	t.Helper()
-	cityShopPointer(t, app, target, index, "press", "release")
-}
-
 // recoveredCapDrawn is what the shop's message strip draws of msg:
 // drawShopMessage cuts the text to 307 pixels of the shop font.
 func recoveredCapDrawn(f *FrontEnd, msg string) string {
@@ -76,8 +71,8 @@ func recoveredCapDrawn(f *FrontEnd, msg string) string {
 // TestReleaseTownDoubleClickWearsTheRecoveredCap is the tester's route in the
 // town a mission return reaches, saved as SAV and loaded cold. The hero
 // carries the Mage's Low Hat 0xf625 home from mission 10's sack at (38,64).
-// In the merchant's room a click puts it on the trade table, the picker turns
-// to the companion npc:22, and a click on the table puts it in her pack. A
+// In the merchant's room a drag puts it on the trade table, the picker turns to
+// the companion npc:22, and a double click on the table puts it in her pack. A
 // double click on it there wears it, as the drag onto her figure does
 // (ITEM-USE-112, ITEM-WEAR-057, DIV-1465). The worn cap is the pack's own
 // city object, and an F2 SAVE and cold LOAD keep both members' worn and pack
@@ -91,12 +86,13 @@ func TestReleaseTownDoubleClickWearsTheRecoveredCap(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			f, app, store, shop := recoveredCapShop(t, raw)
 			recoveredCapShow(t, app, shop, "hero")
-			recoveredCapTap(t, app, "pack", recoveredCapCell(t, shop))
+			cityShopPointer(t, app, "pack", recoveredCapCell(t, shop), "press")
+			cityShopPointer(t, app, "table", 0, "move", "release")
 			if table := f.Shop.Table(); len(table) != 1 || uint16(table[0].ShopItem.Code) != recoveredCap || !table[0].Mine {
-				t.Fatalf("the hero's click staged %+v, want the cap alone", table)
+				t.Fatalf("the hero's drag staged %+v, want the cap alone", table)
 			}
 			recoveredCapShow(t, app, shop, "npc:22")
-			recoveredCapTap(t, app, "table", 0)
+			cityShopPointer(t, app, "table", 0, "press", "release", "press", "release")
 			if _, pack := currentTownMember(t, f, "npc:22"); !slices.Contains(pack, recoveredCap) || len(f.Shop.Table()) != 0 {
 				t.Fatalf("the companion's pack is %#x with %d table places, want the cap handed over", pack, len(f.Shop.Table()))
 			}
