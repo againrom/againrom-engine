@@ -23,8 +23,6 @@ modder or developer can notice gets no entry.
 - [ROM2] An inn on a map renews its offers by its own clock, as in the original: about every two minutes from the start of the map or from a load, once no visitor is inside; before, the time ran from your first visit, so untouched offers stayed longer.
 - [ROM2] In a network game the surplus of bags on the ground is always cleared, as in the original; before, on some maps the clearing stopped at the first bag that held items, and no new bags appeared.
 - [ROM2] A spell is aimed only at ground your party sees now, as in the first game and the original: over black or dark ground the move cursor shows, and a click there walks.
-- [ROM1] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
-- [ROM1] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.
 - [BASE] Saving no longer fails at the moment a retreating unit is told to stand its ground.
 - [BASE] When a mod's trigger changes a character's doll, the talks of that mission now show the new doll too, also after loading a save made in it; before, the speaker kept the old picture while the inventory showed the new one.
 - [BASE] A shop or inn page opened during a mission now shows the customer in the doll the mission's trigger gave; before, it showed the usual one.
@@ -136,6 +134,17 @@ modder or developer can notice gets no entry.
 - [BASE] A mage, a casting creature and a reader of a scroll now begin the casting gesture as soon as the cast starts, and the spell flies out during it; before, they stood still through the preparation and moved only after the spell had left.
 - [BASE] The sound of a cast is heard once, during the gesture; before, creatures gave it twice.
 - [BASE] A cast that begins while the caster is still in the gesture of his previous cast or blow has no gesture and no sound of its own, as in the original; before, it started the gesture anew.
+- [ROM1] The fog now opens when a walking unit reaches the middle of a new cell, as in the original; before, it opened as the step began.
+- [ROM1] A large building seen only in part shows its name and takes the pointer by the rule of the original, which looks at the whole building and not at its corner cell alone.
+- [ROM1] Units look for the cheaper way a little longer, as in the original, so on mixed ground the path may differ by a cell; a unit that reached its place keeps that cell as its post.
+- [ROM1] A large creature that steps over several trap cells sets off only those up to the first cell another unit holds.
+- [ROM2] A unit thrown by a teleport trap forgets where it was going and stays there, as in the original and the first game; before, it walked back.
+- [ROM2] An order to a place with no way to it ends at once with the unit on guard where it stands, and it strikes an enemy beside it; before, it could keep trying.
+- [ROM2] The party no longer starts a map closer than 8 cells to its edge.
+- [ROM2] An item picked up from the ground goes into the pack at the place the pack is scrolled to, as in the first game.
+- [ROM2] A spell ordered to a walking mage right after loading a save waits for the end of the step instead of cutting it short.
+- [BASE] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
+- [BASE] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.
 
 ### For map makers and modders
 

@@ -100,7 +100,7 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 			cell := image.Pt(col, row)
 			_, admitted := v.inspectionPanel(ref)
 			s, _ := v.structureState(ref)
-			if c == nil || !admitted || !v.structurePickGate(cell, func() uint8 { return v.structureSight(s.Owner, c, cell) }) {
+			if c == nil || !admitted || v.structureSight(s.Owner, c, cell) != FogVisible {
 				continue
 			}
 			bounds := p.StructureRectangle(c).Canon()

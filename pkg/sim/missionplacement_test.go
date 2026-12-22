@@ -56,7 +56,6 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 		t.Fatalf("radius zero consumed randomness or searched: %v / %d draws", attempts, draws)
 	}
 	first := World{bounds: Bounds{Width: 80, Height: 72}}
-	first.game.seatEdge = 8
 	for _, c := range [][4]int32{{7, 30, 8, 30}, {8, 71, 8, 63}, {72, 0, 71, 8}, {-1, 64, 71, 63}} {
 		if x, y := first.seatClamp(10, 10)(c[0], c[1]); x != c[2] || y != c[3] {
 			t.Fatalf("candidate (%d,%d) is seated at (%d,%d), want (%d,%d)", c[0], c[1], x, y, c[2], c[3])

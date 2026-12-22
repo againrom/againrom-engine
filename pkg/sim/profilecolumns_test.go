@@ -4,7 +4,7 @@ import "testing"
 
 // A profile that takes the other game's value of one column answers as that
 // game through the column's one routine: the fog stamp's owner gate, the heal
-// arm takers, the Self loop, the pickup index write and the recovery byte.
+// arm takers, the Self loop and the recovery byte.
 func TestEachProfileColumnTakesTheOtherGamesValue(t *testing.T) {
 	columns := []struct {
 		name   string
@@ -21,12 +21,6 @@ func TestEachProfileColumnTakesTheOtherGamesValue(t *testing.T) {
 		{"selfMark", func(p *gameProfile, from gameProfile) { p.selfMark = from.selfMark }, func(w *World) any {
 			w.MarkSelfDiplomacy(true, SelfSlot)
 			return w.entities[1].SuppressRewards
-		}},
-		{"pickupIndex", func(p *gameProfile, from gameProfile) { p.pickupIndex = from.pickupIndex }, func(w *World) any {
-			a := &w.entities[0].ActorLoad
-			a.Present, a.ContainerPresent, a.InsertIndex = true, true, 0
-			pickupIndexWrites[w.game.pickupIndex](w, 0, 7)
-			return a.InsertIndex
 		}},
 		{"castRecovery", func(p *gameProfile, from gameProfile) { p.castRecovery = from.castRecovery }, func(w *World) any {
 			return w.RecoverySteps(0)

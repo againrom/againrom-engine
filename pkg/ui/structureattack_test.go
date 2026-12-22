@@ -42,6 +42,16 @@ func TestStructureAttackProductionPointerIsExplicitAndKeepsSelection(t *testing.
 	}
 }
 
+// hideCellQuad gives cell (col,row) of a 32-wide fog plane and the three cells
+// its sight state is read with one state.
+func hideCellQuad(fog []byte, col, row int, state byte) {
+	for y := row; y <= row+1; y++ {
+		for x := col; x <= col+1; x++ {
+			fog[y*32+x] = state
+		}
+	}
+}
+
 func TestStructureAttackPointerRefusesUnarmedHiddenAndRuinedTargets(t *testing.T) {
 	for _, mode := range []string{"unarmed", "unseen", "explored", "ruin"} {
 		t.Run(mode, func(t *testing.T) {
@@ -62,10 +72,11 @@ func TestStructureAttackPointerRefusesUnarmedHiddenAndRuinedTargets(t *testing.T
 				for i := range fog {
 					fog[i] = FogVisible
 				}
-				fog[6*32+6] = FogUnseen
+				state := byte(FogUnseen)
 				if mode == "explored" {
-					fog[6*32+6] = FogExplored
+					state = FogExplored
 				}
+				hideCellQuad(fog, 6, 6, state)
 				v.SetFog(fog, 32, 32)
 			}
 			if mode == "ruin" {

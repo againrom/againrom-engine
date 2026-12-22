@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-// A first-game map pickup order stores the clicked unit's pack index as its
+// A map pickup order stores the clicked unit's pack index as its
 // pack insert index before the walk; the take goes before that element and the
-// index stays (ITEM-246, ITEM-248). A SAV cut during the walk continues
-// identically. The second game's order leaves the index.
+// index stays (ITEM-246, ITEM-248, R2-ENGINE-2977). A SAV cut during the walk
+// continues identically. Both games.
 func TestAMapPickupStoresThePackIndexBeforeTheWalk(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		w, err := NewLootWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, Terrain{},
-			[]Entity{{ID: 1, X: 4, Y: 4, HP: 100, MaxHP: 100, Speed: 20}}, nil, Relations{},
+			[]Entity{{ID: 1, Owner: SelfSlot, X: 4, Y: 4, HP: 100, MaxHP: 100, Speed: 20}}, nil, Relations{},
 			[]Sack{{X: 9, Y: 4, Items: []uint16{0x0e04}}})
 		if err != nil {
 			t.Fatal(err)
@@ -35,14 +35,8 @@ func TestAMapPickupStoresThePackIndexBeforeTheWalk(t *testing.T) {
 		}
 		Step(w, []Command{order})
 		index, want := w.entities[0].ActorLoad.InsertIndex, uint32(1)
-		if second {
-			want = 10000
-		}
 		if index != want {
 			t.Fatalf("second %v: insert index after the order = %d, want %d", second, index, want)
-		}
-		if second {
-			continue
 		}
 		back := worldRoundTripForTest(t, w)
 		for k := 0; k < 400 && len(w.Sacks()) != 0; k++ {

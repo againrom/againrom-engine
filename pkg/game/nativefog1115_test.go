@@ -10,13 +10,25 @@ import (
 
 // An ordinary SAVE between two scheduled samples carries exploration only
 // (SAV-FOG-061). LOAD re-derives the visible layer as the party's stamp at the
-// loaded state and ORs it into exploration (TERR-FOG-268), so the cells the
+// loaded state, of the bodies at a cell's centre, and ORs it into exploration
+// (TERR-FOG-268), so the cells the
 // sample still showed behind a moved body are not visible after LOAD; the two
 // continuations agree again from the next scheduled sample.
 func TestNativeFog1115CheckpointBetweenSamples(t *testing.T) {
 	f, app, _ := sackObjectsOpen(t, nil)
 	opening := append([]byte(nil), f.live.fog.visible...)
-	f.live.tick()
+	// Up to a landing: the body lights the new cell, the ground it left stays
+	// lit.
+	f.live.enqueue(2, 24, 18)
+	for left := false; !left && (f.live.world.Tick()+1)%fogPeriod != 0; {
+		f.live.tick()
+		for i, lit := range f.live.world.Sight(sim.SelfSlot) {
+			left = left || lit == 0 && i < len(f.live.fog.visible) && f.live.fog.visible[i] != 0
+		}
+		for _, e := range f.live.world.Entities() {
+			left = left && (e.Owner != sim.SelfSlot || atCellCentre(f.live.world, e))
+		}
+	}
 	if f.live.world.Tick()%fogPeriod == 0 {
 		t.Fatal("fixture crossed the scheduled fog refresh instead of its interior")
 	}
@@ -28,7 +40,7 @@ func TestNativeFog1115CheckpointBetweenSamples(t *testing.T) {
 	}
 	visible := append([]byte(nil), f.live.fog.visible...)
 	explored := append([]byte(nil), f.live.fog.explored...)
-	stamp := f.live.world.Sight(sim.SelfSlot)
+	stamp := centredSight(f.live.world, sim.SelfSlot)
 	newSample := newFogPlane(f.live.fog.cols, f.live.fog.rows)
 	newSample.refresh(f.live.world, sim.SelfSlot)
 	if bytes.Equal(newSample.visible, visible) {

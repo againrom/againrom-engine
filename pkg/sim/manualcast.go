@@ -220,12 +220,10 @@ func (w *World) beginCastApproach(i int, c Command) bool {
 	if !w.cancelScroll(i) || w.castStrikeWaits(manualRequestOf(i, c), "") || w.stoneCursed(i) {
 		return false
 	}
-	// clearOrder lets a loaded step finish as the walk does (MOVE-199).
+	// clearOrder lets a loaded step finish as the walk does (MOVE-199,
+	// R2-ENGINE-926).
 	w.clearActorCast(i)
 	w.clearOrder(i)
-	if w.game.castDropsLoadedStep {
-		w.invalidateActorMotion(c.Entity, "manual cast approach supersedes original movement")
-	}
 	e := &w.entities[i]
 	e.Retreat = RetreatContinuation{}
 	e.clearAttack()

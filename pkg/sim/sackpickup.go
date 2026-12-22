@@ -40,22 +40,6 @@ const (
 	pickupStoresIndex uint16 = 2
 )
 
-// pickupIndexRule is whether a map pickup order stores its pack insert index.
-type pickupIndexRule uint8
-
-const (
-	pickupIndexStored pickupIndexRule = iota
-	pickupIndexKept
-)
-
-// pickupIndexWrites: the first game stores the map click's index on the
-// actor; the second leaves the actor's index, as no second-game claim stores
-// one there.
-var pickupIndexWrites = [...]func(w *World, i int, index uint32){
-	pickupIndexStored: (*World).storeInsertIndex,
-	pickupIndexKept:   func(*World, int, uint32) {},
-}
-
 // SackPickupOutcome is how one pickup call ended.
 type SackPickupOutcome uint8
 
@@ -89,7 +73,8 @@ func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok
 // OrderMapPickup is the map click's pickup order through the same admission.
 // packIndex is the first pack cell the taker's strip shows (ITEM-246); the
 // order stores it as the taker's pack insert index before the walk and leaves
-// it there, so the take and later adds go before that element (ITEM-248).
+// it there, so the take and later adds go before that element (ITEM-248,
+// R2-ENGINE-2977).
 func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint16) (order Command, ok bool) {
 	if _, ok = w.OrderSackPickup(taker, at); ok {
 		order = MapPickUp(taker, at, packIndex)

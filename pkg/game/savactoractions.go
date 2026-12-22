@@ -527,7 +527,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			if !actor.HasTarget && actor.Transit == 0 {
 				a.PendingAttackTarget, a.HasPendingAttackTarget = victims.queued, true
 			}
-		case !movesOnly && ms.World.KeepsQueuedVictim():
+		case !movesOnly:
 			// At order progress 0 the order's victim is the queued one; a
 			// strike on it starts from its first phase.
 			a.Target, a.HasTarget, a.Phase, a.Countdown = victims.queued, true, sim.AttackReady, 0
@@ -570,7 +570,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 }
 
 // savedVictims is what LOAD reads of a living actor's two victim words, the
-// active actor+0x5c and the queued ord+0x0c (UNIT-625, SAV-1867). A word that
+// active actor+0x5c and the queued ord+0x0c (UNIT-625, R2-ENGINE-5580). A word that
 // names no targetable actor gives no victim; the record's order bytes keep a
 // queued number.
 type savedVictims struct {
@@ -596,18 +596,15 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]si
 	if err != nil || stage != 0 || !source.Alive() {
 		return v
 	}
-	rule := w.KeepsQueuedVictim()
-	if rule {
-		active, _ := savedStructureValue(r, "U5C")
-		v.struck, v.hasStruck = keys.Resolve(active)
-		_, held := byID[v.struck]
-		v.hasStruck = v.hasStruck && held && v.struck != id
-		v.strikes, v.stands = order[9] == 1, order[8] == 6
-		// A retreat's strike runs on past its order's progress (AI-365).
-		v.between = !v.strikes && state != 0x16
-	}
+	active, _ := savedStructureValue(r, "U5C")
+	v.struck, v.hasStruck = keys.Resolve(active)
+	_, held := byID[v.struck]
+	v.hasStruck = v.hasStruck && held && v.struck != id
+	v.strikes, v.stands = order[9] == 1, order[8] == 6
+	// A retreat's strike runs on past its order's progress (AI-365).
+	v.between = !v.strikes && state != 0x16
 	attacks := order[8] == 5 || order[8] == 6 || order[8] == 2 || order[8] == 0 && state == 3
-	if order[9] == 2 || !attacks || !rule && state != 3 {
+	if order[9] == 2 || !attacks {
 		return v
 	}
 	v.queued, v.hasQueued = keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))

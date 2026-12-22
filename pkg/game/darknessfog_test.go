@@ -56,7 +56,7 @@ func darknessFogWorld(t *testing.T, second, dark bool) (*mapWorld, uint16) {
 		}
 		mw.mission.table = &mapload.Table{Edition: &edition}
 	}
-	if mw.files().fogStampOnMove == second {
+	if mw.files().fogStampAfterLoad == second {
 		t.Fatalf("fixture: second game %v plays the other game's fog", second)
 	}
 	return mw, id

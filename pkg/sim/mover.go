@@ -268,9 +268,18 @@ var moverBodies = [...]moverBody{
 		supplementPursuit: func(PursuitSearch) *PursuitSearch { return nil },
 	},
 	moversNative: {
-		construct:   func(*World) {},
-		mission:     func(*World, []EntityID) {},
-		adopt:       func(*World, *savedActorMotionState) {},
+		construct: func(*World) {},
+		mission:   func(*World, []EntityID) {},
+		adopt: func(w *World, loaded *savedActorMotionState) {
+			if loaded == nil {
+				return
+			}
+			for _, m := range loaded.Motions {
+				if indexOfEntity(w.entities, m.Entity) >= 0 {
+					w.setWalkClaim(m.Entity, readWalkClaim(&m.Mover))
+				}
+			}
+		},
 		acceptsForm: func() bool { return false },
 		storeWalk:   storeWalkCounts,
 		loadWalk:    loadWalkCounts,
@@ -339,11 +348,16 @@ func (w *World) dropMovers() {
 // cell the actor is in and its speed word now; a carried member that has made
 // no crossing holds the join walk's 0. +0x08 holds the record's search radius
 // for every owner (AI-692, AI-693). +0x09 holds the constructor's 0xff
-// (MOVE-119, MOVE-122), 0 for the controlled player's actor now (DIV-1388).
+// (MOVE-119, MOVE-122), 0 for the controlled player's actor now (DIV-1388). A
+// record of the claim alone writes the claim and reports false.
 func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 	r := w.moverFor(id)
 	i := indexOfEntity(w.entities, id)
 	if r == nil || i < 0 {
+		return false
+	}
+	if r.Mask == 0 {
+		putWalkClaim(m, r.Claim)
 		return false
 	}
 	e := w.entities[i]

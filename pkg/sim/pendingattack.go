@@ -40,7 +40,7 @@ func (w *World) ActiveVictim(e Entity) (EntityID, AttackTargetKind, bool) {
 		return e.AttackTarget, e.AttackTargetKind, true
 	}
 	v, ok := w.struck[e.ID]
-	if !ok || !w.KeepsQueuedVictim() ||
+	if !ok ||
 		v.Kind == AttackTargetUnit && indexOfEntity(w.entities, v.Target) < 0 ||
 		v.Kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(v.Target)) < 0 {
 		return 0, AttackTargetUnit, false
@@ -51,40 +51,13 @@ func (w *World) ActiveVictim(e Entity) (EntityID, AttackTargetKind, bool) {
 // BetweenStrikes reports that e's order holds a victim no strike runs on: it
 // stands at progress 0. A retreat keeps its own progress (AI-365).
 func (w *World) BetweenStrikes(e Entity) bool {
-	return w.KeepsQueuedVictim() && e.HasAttackTarget && e.AttackPhase == AttackReady && !(e.Retreat.Known && e.Retreat.Progress == 1)
+	return e.HasAttackTarget && e.AttackPhase == AttackReady && !(e.Retreat.Known && e.Retreat.Progress == 1)
 }
 
-// KeepsQueuedVictim reports whether a LOAD and a SAVE of this World's game
-// read the two victim words by UNIT-625 and R2-ENGINE-5580.
-func (w *World) KeepsQueuedVictim() bool {
-	return w.game.orders.queuedVictim == queuedVictimCopied
-}
-
-type queuedVictimRule uint8
-
-const (
-	// queuedVictimReordered queues an explicit order alone; no game's profile
-	// names it.
-	queuedVictimReordered queuedVictimRule = iota
-	// queuedVictimCopied queues the choice of every writer behind a running
-	// strike; LOAD and SAVE hold both words.
-	queuedVictimCopied
-)
-
-// queuedVictimTransfers make the queued victim the active one between two
-// strikes.
-var queuedVictimTransfers = [...]func(w *World, i int, victim EntityID, kind AttackTargetKind){
-	queuedVictimReordered: (*World).reorderQueuedVictim,
-	queuedVictimCopied:    (*World).copyQueuedVictim,
-}
-
-func (w *World) reorderQueuedVictim(i int, victim EntityID, kind AttackTargetKind) {
-	w.orderAttack(i, victim, kind)
-}
-
-// copyQueuedVictim is no new order, except to an engaged actor or at a
-// structure: it draws no creature cast, and the pending order stays what it
-// was (UNIT-625).
+// copyQueuedVictim makes the queued victim the active one between two strikes.
+// It is no new order, except to an engaged actor or at a structure: it draws
+// no creature cast, and the pending order stays what it was (UNIT-625,
+// R2-ENGINE-5580).
 func (w *World) copyQueuedVictim(i int, victim EntityID, kind AttackTargetKind) {
 	e := &w.entities[i]
 	if (e.ActorState == actorStateEngage || kind == AttackTargetStructure) && !w.orderStateAt(i).approaching() {
@@ -111,16 +84,13 @@ const (
 // orderVictim is the order's own victim, word ord+0x0c (UNIT-625,
 // R2-ENGINE-5580).
 func (w *World) orderVictim(e Entity) (EntityID, AttackTargetKind, bool) {
-	if w.KeepsQueuedVictim() {
-		return e.RequestedAttackTarget()
-	}
-	return e.AttackTarget, e.AttackTargetKind, e.HasAttackTarget
+	return e.RequestedAttackTarget()
 }
 
 // orderRow is the pending order of the victim orderVictim names.
 func (w *World) orderRow(e Entity) QueuedRow {
 	switch {
-	case e.HasPendingAttackTarget && w.KeepsQueuedVictim():
+	case e.HasPendingAttackTarget:
 		return e.PendingAttackRow
 	case e.AcquirePursuit:
 		return QueuedTurns
@@ -137,7 +107,7 @@ func (w *World) setOrderRow(i int, row QueuedRow) bool {
 	if _, kind, ok := w.orderVictim(*e); !ok || kind != AttackTargetUnit {
 		return false
 	}
-	if e.HasPendingAttackTarget && w.KeepsQueuedVictim() {
+	if e.HasPendingAttackTarget {
 		e.PendingAttackRow = row
 	} else {
 		e.AcquirePursuit, e.PursuitIdle = row == QueuedTurns, row == QueuedIdles
@@ -150,7 +120,7 @@ func (w *World) setOrderRow(i int, row QueuedRow) bool {
 // object keeps its number (SAV-1867): no read route clears it (AI-636).
 func (w *World) QueuedVictimWord(e Entity, o SavedActorOrder, requested uint32) uint32 {
 	held := binary.LittleEndian.Uint32(o.Raw[0xc:])
-	if !w.KeepsQueuedVictim() || held == 0 || held == requested || e.HasPendingAttackTarget || !e.cycleLoaded() {
+	if held == 0 || held == requested || e.HasPendingAttackTarget || !e.cycleLoaded() {
 		return requested
 	}
 	for i := range w.entities {
@@ -201,7 +171,7 @@ func (w *World) takePendingAttacks() {
 		if !e.atLoadTurn() {
 			continue
 		}
-		queuedVictimTransfers[w.game.orders.queuedVictim](w, i, e.PendingAttackTarget, e.PendingAttackTargetKind)
+		w.copyQueuedVictim(i, e.PendingAttackTarget, e.PendingAttackTargetKind)
 	}
 }
 

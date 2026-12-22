@@ -153,7 +153,7 @@ func TestInspectionGatesAndFogDoNotLeakOrChangeInventory(t *testing.T) {
 		fog[i] = FogVisible
 	}
 	for _, state := range []byte{FogUnseen, FogExplored} {
-		fog[6*32+6] = state
+		hideCellQuad(fog, 6, 6, state)
 		v.SetFog(fog, 32, 32)
 		if got, _ := v.Inspection(); got.ID != 1 {
 			t.Fatal("hidden structure live stats leaked")

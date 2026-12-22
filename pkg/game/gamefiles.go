@@ -187,14 +187,9 @@ type gameFiles struct {
 	manaSpellcaster bool
 	// bookSpellcaster projects the book mask for people and creatures.
 	bookSpellcaster bool
-	// fogStampOnMove folds a moved party body's sight into the fog between
-	// the periodic refreshes; the second game stamps a body at a cell's centre
-	// instead.
-	fogStampOnMove bool
-	// fogStampAtCentre folds a body's sight into the fog on a tick it stands at
-	// the centre of a cell other than the one it last lit, also in a walk
-	// (R2-ENGINE-4396, R2-ENGINE-5619).
-	fogStampAtCentre bool
+	// fogStampAfterLoad folds the party's sight into the restored fog before
+	// the first frame after a LOAD (TERR-FOG-268).
+	fogStampAfterLoad bool
 	// flight is the record producer's profile.
 	flight flightProfile
 	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
@@ -319,7 +314,7 @@ var firstGameFiles = gameFiles{
 	guardRange:      guardRangeAddress,
 	dialogueDefault: dialogueDefaultText,
 
-	fogStampOnMove:       true,
+	fogStampAfterLoad:    true,
 	flight:               flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
 	targetMarkOnRelease:  true,
 	teleportSoundAtStart: false,
@@ -371,7 +366,6 @@ var firstGameFiles = gameFiles{
 	creatureRowPictures:    false,
 	creaturePortraits:      creaturePortraitProfile{},
 	manaSpellcaster:        false,
-	fogStampAtCentre:       false,
 	heldMarks:              nil,
 }
 
@@ -448,14 +442,13 @@ var secondGameFiles = gameFiles{
 			102: {X: 15, Y: 21},
 		},
 	},
-	fogStampAtCentre:      true,
 	planeCosts:            terrainCostsAddress,
 	guardRange:            guardRangeAddress,
 	missionPackClosed:     true,
 	opensDocuments:        secondOpensDocuments,
 	packFixed:             secondPackFixed,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
+	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
 	gameMenu:              secondGameMenu,
 	missionBookClosed:     true,
 	dialogueDefault:       dialogueDefaultText,
@@ -538,7 +531,7 @@ var secondGameFiles = gameFiles{
 	boundedSaveView:     false,
 	heroSavedType:       false,
 	bookSpellcaster:     false,
-	fogStampOnMove:      false,
+	fogStampAfterLoad:   false,
 	commonBurstSound:    false,
 	projectileCounter:   false,
 	mageCardWeaponSpell: false,

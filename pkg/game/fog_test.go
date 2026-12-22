@@ -241,16 +241,17 @@ func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
 }
 
 // A body lights its sight on each cell it lands on before the next refresh,
-// also while it walks on (R2-ENGINE-4396, R2-ENGINE-5619). A body of a player
-// who shares his sight, here seen by player 2, does the same.
-func TestSecondGameFogLightsEachCellABodyLandsOn(t *testing.T) {
-	for _, viewer := range []uint32{sim.SelfSlot, 2} {
-		fogAtCentre(t, viewer)
-	}
+// also while it walks on, in both games (TERR-FOG-268, R2-ENGINE-4396,
+// R2-ENGINE-5619). A body of a player who shares his sight in the second game,
+// here seen by player 2, does the same.
+func TestFogLightsEachCellABodyLandsOn(t *testing.T) {
+	fogAtCentre(t, false, sim.SelfSlot)
+	fogAtCentre(t, true, sim.SelfSlot)
+	fogAtCentre(t, true, 2)
 }
 
-func fogAtCentre(t *testing.T, viewer uint32) {
-	mw, _ := darknessFogWorld(t, true, false)
+func fogAtCentre(t *testing.T, second bool, viewer uint32) {
+	mw, _ := darknessFogWorld(t, second, false)
 	if viewer != sim.SelfSlot {
 		sim.Step(mw.world, []sim.Command{sim.SetRelation(sim.SelfSlot, viewer, 0x10, 0x10)})
 		mw.localSlot, mw.stamped = viewer, nil

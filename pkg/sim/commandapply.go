@@ -125,7 +125,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// so a re-issued identical destination keeps its route.
 			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
-				pickupIndexWrites[w.game.pickupIndex](w, i, uint32(uint16(c.Player)))
+				w.storeInsertIndex(i, uint32(uint16(c.Player)))
 			}
 			if c.Kind == KindPickUp && c.Spell == pickupCollects {
 				e.PendingOrder.Collect = true

@@ -60,7 +60,7 @@ func (w *World) answerRefusedRoute(i int, r refusedRoute) {
 		w.answerRefusedNone(i)
 		return
 	}
-	if w.KeepsQueuedVictim() && !(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == w.entities[victim].ID) {
+	if !(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == w.entities[victim].ID) {
 		// The tail installs its pick as the active victim at once: it does
 		// not wait behind a running strike (UNIT-625).
 		e.AttackPhase, e.AttackCountdown = AttackReady, 0
@@ -70,9 +70,7 @@ func (w *World) answerRefusedRoute(i int, r refusedRoute) {
 			w.answerRefusedNone(i)
 			return
 		}
-		if w.KeepsQueuedVictim() {
-			e.AttackPhase, e.AttackCountdown = phase, countdown
-		}
+		e.AttackPhase, e.AttackCountdown = phase, countdown
 	}
 	if !e.HasAttackTarget {
 		return

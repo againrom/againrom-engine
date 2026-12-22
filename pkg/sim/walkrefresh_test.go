@@ -14,7 +14,7 @@ func waitingWalkerWorld(t *testing.T, dialect ScriptDialect) *World {
 			Transit: 8, TransitTotal: 10},
 	})
 	if dialect == ScriptROM2 {
-		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		asSecondGame(t, w)
 	}
 	w.entities[0].HasTarget, w.entities[0].TargetX, w.entities[0].TargetY = true, 15, 10
 	w.routes[0] = []cell{{x: 11, y: 10}, {x: 12, y: 10}, {x: 13, y: 10}, {x: 14, y: 10}, {x: 15, y: 10}}
@@ -23,7 +23,11 @@ func waitingWalkerWorld(t *testing.T, dialect ScriptDialect) *World {
 }
 
 func TestCentredWalkerWaitingWithoutListedStepCountsAgeAndSaves(t *testing.T) {
-	w := waitingWalkerWorld(t, ScriptROM1)
+	eachGame(t, waitingWalkerCountsAndSaves)
+}
+
+func waitingWalkerCountsAndSaves(t *testing.T, second bool) {
+	w := waitingWalkerWorld(t, map[bool]ScriptDialect{false: ScriptROM1, true: ScriptROM2}[second])
 	for pass := uint8(1); pass <= 3; pass++ {
 		Step(w, nil)
 		e := w.entities[0]
@@ -43,12 +47,6 @@ func TestCentredWalkerWaitingWithoutListedStepCountsAgeAndSaves(t *testing.T) {
 	Step(&cold, nil)
 	if cold.Hash() != w.Hash() || w.entities[0].Walk.Age != 4 {
 		t.Fatalf("next tick after reload diverged: live=%+v cold=%+v", w.entities[0].Walk, cold.entities[0].Walk)
-	}
-
-	rom2 := waitingWalkerWorld(t, ScriptROM2)
-	Step(rom2, nil)
-	if got := rom2.entities[0].Walk; got.Listed || !got.Waited || got.Age != 0 {
-		t.Fatalf("second game changed unlisted wait age: %+v", got)
 	}
 }
 

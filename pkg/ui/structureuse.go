@@ -27,16 +27,6 @@ func (v *Viewer) usableStructure(ref InspectionSubject) bool {
 	return ok && s.UseAdmission != nil && s.UseAdmission.Usable()
 }
 
-// structurePickGate reports whether the structure art at cell may be picked
-// now: the cell is in current sight, or, when the game's mission screen data
-// says so, the whole structure's sight state is (R2-ENGINE-5376).
-func (v *Viewer) structurePickGate(cell image.Point, sight func() uint8) bool {
-	if v.missionScreen.StructureSightByColumn {
-		return sight() == FogVisible
-	}
-	return v.fogGateSack(cell.X, cell.Y)
-}
-
 // placementSight is structureSight of the structure a placed strip belongs to.
 // The strip's grid index and cell give the footprint's first cell: the rows of
 // the overhang all stand on the back row.
@@ -52,7 +42,7 @@ func (v *Viewer) placementSight(p terrain.StructurePlacement) uint8 {
 }
 
 // structureSight is the one sight state of a whole structure (UNIT-579,
-// R2-ENGINE-5376). The local player's own and those of an owner who shares
+// R2-ENGINE-5376): the pointer picks it only while that is FogVisible. The local player's own and those of an owner who shares
 // his sight are seen (R2-ENGINE-5555). Of any other, each column is read down
 // the last FullHeight rows of the footprint, which start above it when the art
 // is taller; a cell in sight ends its column, and the last column holding a

@@ -40,13 +40,14 @@ func (w *World) DeclareCellTails(tails []CellTail) error {
 func (w *World) requestFootprintCasts(i int, x, y int32) {
 	e := w.entities[i]
 	var scratch *routeScratch
-	if w.game.cellEntryStopsAtHeld && footprintSide(e.TokenSize) > 1 && w.footprintHoldsRecord(e.TokenSize, x, y) {
+	if footprintSide(e.TokenSize) > 1 && w.footprintHoldsRecord(e.TokenSize, x, y) {
 		scratch = tickRouteScratch(w)
 		defer releaseRouteScratch(scratch)
 	}
 	eachFootprintCell(e.TokenSize, x, y, edgeKeepAll, func(cx, cy int32) bool {
 		w.requestCellCast(i, cx, cy)
-		// The first held cell ends the walk (R2-ENGINE-3013).
+		// The first held cell ends the walk, its own event fired first
+		// (AI-887, UNIT-M10ENTRY-055, R2-ENGINE-3013).
 		return scratch == nil || w.cellsOpen(scratch, i, cx, cy, 1, false)
 	})
 }
@@ -185,8 +186,8 @@ var cellEventBodies = [...]cellEventBody{
 // relocateOnCellEvent moves the unit whose step ended on the event's cell,
 // held in the record's source. A unit off that cell when the record runs
 // stays; a refused target leaves the unit in place (R2-ENGINE-705, MOVE-129).
-// Where the profile's cellMoveStand holds a state, a moved unit then stands at
-// its new cell with that state and destination rule (MOVE-129, AI-535, DIV-5176).
+// A moved unit then stands at its new cell and forgets its own destination
+// (MOVE-129, AI-535, R2-ENGINE-2953, DIV-5176).
 func (w *World) relocateOnCellEvent(c scriptCast, obs *castObs) {
 	i := indexOfEntity(w.entities, c.Target)
 	if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
@@ -199,16 +200,14 @@ func (w *World) relocateOnCellEvent(c scriptCast, obs *castObs) {
 	w.finishCellMove(i, int32(c.ToX), int32(c.ToY), obs)
 }
 
-// finishCellMove is the trap teleport's one move: relocate the actor and,
-// where the profile's cellMoveStand holds a state, stand it at its new cell.
+// finishCellMove is the trap teleport's one move: relocate the actor and
+// stand it at its new cell.
 func (w *World) finishCellMove(i int, x, y int32, obs *castObs) bool {
 	if !w.relocateActor(i, x, y, obs) {
 		return false
 	}
 	w.entities[i].CellMoveWord = 0
-	if r := w.game.cellMoveStand; r.state != 0 {
-		w.standScriptedUnit(i, r.state, r.destination)
-	}
+	w.standScriptedUnit(i, actorStateAcquire, clearOrderDestination)
 	return true
 }
 

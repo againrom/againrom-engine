@@ -624,7 +624,7 @@ func TestAWindowedSearchLabelsNoCellOutsideItAndNoMoreThan289(t *testing.T) {
 		at       int32
 		wantEdge int32
 	}{
-		{"four cells off, where the budget stops the flood first", 4, 7},
+		{"four cells off, where the budget stops the flood after its fourth pair", 4, 8},
 		{"at the window's edge, where the window stops it", 8, 8},
 	} {
 		tx, ty := winMid+tc.at, winMid

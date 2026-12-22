@@ -55,7 +55,11 @@ func TestNativeStride1115EveryDirectionCapturesActualRateAndLastPayment(t *testi
 				if speed == 1000 {
 					axis, total = 44, 6
 				} else if speed == 1 {
-					axis, total = 0, 256 // trunc(0.707) strides 0 (MOVE-200)
+					// trunc(0.707) strides 0 (MOVE-200): no crossing starts.
+					if e := w.Entities()[0]; e.X != 8 || e.Y != 8 || e.Transit != 0 || e.Stride.Present || !e.HasTarget {
+						t.Fatalf("direction%d speed1: %+v, want the unit in its cell with its order", direction, e)
+					}
+					continue
 				}
 			}
 			want := NativeStride{Present: true, FromX: 8, FromY: 8, ToX: 8 + delta[0], ToY: 8 + delta[1],

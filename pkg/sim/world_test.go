@@ -128,7 +128,7 @@ func init() {
 	// The loaded-record carrier the SAV LOAD writes and no tick reads.
 	worldMethods = append(worldMethods, "LoadedRecord", "SetLoadedRecord")
 	worldWriters = append(worldWriters, "SetLoadedRecord")
-	worldMethods = append(worldMethods, "ActiveVictim", "BetweenStrikes", "KeepsQueuedVictim", "ProjectActorAcquireOrder", "QueuedVictimWord", "StruckVictims", "SetStruckVictims")
+	worldMethods = append(worldMethods, "ActiveVictim", "BetweenStrikes", "ProjectActorAcquireOrder", "QueuedVictimWord", "StruckVictims", "SetStruckVictims")
 	worldWriters = append(worldWriters, "SetStruckVictims")
 	worldMethods = append(worldMethods, "NativeAreaSaveStates", "NativeCastContinuations", "RandomState", "ImportOriginalActionClocks")
 	worldMethods = append(worldMethods, "PendingSpellDeliveries")

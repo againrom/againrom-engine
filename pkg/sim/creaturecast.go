@@ -304,9 +304,7 @@ func (w *World) startEngageCast(i int, victim, target EntityID, x, y int32, atCe
 // order's queued victim: the cast order replaces them, and the creature casts
 // in place.
 func (w *World) standForCreatureCast(i int) {
-	if w.KeepsQueuedVictim() {
-		w.entities[i].clearPendingAttack()
-	}
+	w.entities[i].clearPendingAttack()
 	w.entities[i].clearActiveAttack()
 	w.clearOrder(i)
 }
@@ -348,7 +346,7 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 	if pursue {
 		// A cast drawn during a strike leaves the strike its victim (AI-762).
 		if held, kind, ok := w.orderVictim(e); !(ok && kind == AttackTargetUnit && held == victim) &&
-			!w.attachAttack(i, victim, AttackTargetUnit, w.KeepsQueuedVictim() && !e.atLoadTurn()) {
+			!w.attachAttack(i, victim, AttackTargetUnit, !e.atLoadTurn()) {
 			return false
 		}
 		// The cast's pending kind replaces the attack's, so neither an

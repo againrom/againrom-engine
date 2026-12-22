@@ -475,7 +475,7 @@ func TestRetreatProgressCounterIncrementsOnlyInStrikeAndCastArms(t *testing.T) {
 		})
 	}
 
-	t.Run("second game keeps counter on progress 3 and 4", func(t *testing.T) {
+	t.Run("second game steps and holds leave the counter too", func(t *testing.T) {
 		for _, prog := range []uint8{3, 4} {
 			w := selectionWorld(t)
 			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
@@ -483,15 +483,15 @@ func TestRetreatProgressCounterIncrementsOnlyInStrikeAndCastArms(t *testing.T) {
 			e.ActorState = actorStateRetreat
 			e.Retreat = RetreatContinuation{Known: true, Progress: prog, Counter: 7}
 			w.consumeRetreatProgress(0)
-			if e.Retreat.Counter != 8 {
-				t.Fatalf("second game progress %d counter = %d, want 8", prog, e.Retreat.Counter)
+			if e.Retreat.Counter != 7 {
+				t.Fatalf("second game progress %d counter = %d, want 7", prog, e.Retreat.Counter)
 			}
 		}
 	})
 }
 
 func TestRetreatCastEndedInAnyWayLetsTheCasterFlee(t *testing.T) {
-	for _, rule := range []retreatProgressRule{retreatProgressStrikeCast, retreatProgressEvery} {
+	for _, second := range []bool{false, true} {
 		for _, tc := range []struct {
 			name string
 			blow bool
@@ -515,13 +515,15 @@ func TestRetreatCastEndedInAnyWayLetsTheCasterFlee(t *testing.T) {
 				entities, cmds = append(entities, f), append(cmds, Attack(4, 2))
 			}
 			w := spWorld(t, 42, []SpellRule{{ID: 1, ManaCost: 5, MaxRange: 10, DamageMin: 4, DamageMax: 4, TargetsUnit: true, Damaging: true}}, entities...)
-			w.game.retreatProgress = rule
+			if second {
+				asSecondGame(t, w)
+			}
 			w.relations.Set(2, 3, 1)
 			w.relations.Set(3, 2, 1)
 			Step(w, cmds)
 			Step(w, []Command{GroupRetreat(1, 2, 91)})
 			if len(w.bookCasts) != 1 || w.entities[0].Retreat.Progress != 2 {
-				t.Fatalf("rule %d %s: no cast under Retreat: %+v", rule, tc.name, w.entities[0].Retreat)
+				t.Fatalf("second=%t %s: no cast under Retreat: %+v", second, tc.name, w.entities[0].Retreat)
 			}
 			if tc.end != nil {
 				tc.end(w)
@@ -530,7 +532,7 @@ func TestRetreatCastEndedInAnyWayLetsTheCasterFlee(t *testing.T) {
 				Step(w, nil)
 			}
 			if got := w.entities[0]; got.X == 13 && got.Y == 13 || got.Retreat.Progress != 0 || got.Retreat.Pending {
-				t.Errorf("rule %d %s: caster at (%d,%d), %+v", rule, tc.name, got.X, got.Y, got.Retreat)
+				t.Errorf("second=%t %s: caster at (%d,%d), %+v", second, tc.name, got.X, got.Y, got.Retreat)
 			}
 		}
 	}

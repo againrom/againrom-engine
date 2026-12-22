@@ -12,8 +12,7 @@ const (
 )
 
 type orderProfile struct {
-	attackReach   attackReachRule
-	stopEmptyWalk bool
+	attackReach attackReachRule
 	// standGroundScore: the stand-ground scorer folds only a ground candidate
 	// of reach above one onto the immobile column, as the ordinary one does
 	// (R2-ENGINE-1111; AI-REACH-072 folds any domain), and measures a wide body
@@ -23,7 +22,6 @@ type orderProfile struct {
 	collectSacks     bool
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
-	queuedVictim queuedVictimRule
 	// keepsWaitingScroll leaves a scroll whose cast has not begun to its unit
 	// through an order whose target is gone (R2-ENGINE-5044).
 	keepsWaitingScroll bool

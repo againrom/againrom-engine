@@ -29,7 +29,9 @@ func visibleMisses(mw *mapWorld) int {
 	return -1
 }
 
-func TestMovingUnitLightsNewGroundOnItsOwnTick(t *testing.T) {
+// The ground a walking unit sees is lit on the tick it lands on a cell's
+// centre.
+func TestMovingUnitLightsNewGroundOnTheTickItLands(t *testing.T) {
 	mw := fogMoverWorld(t, fogMover(10, 22))
 	mw.pending = append(mw.pending, sim.MoveTo(1, sim.CellPoint{X: 34, Y: 22}))
 	moved := 0
@@ -39,6 +41,9 @@ func TestMovingUnitLightsNewGroundOnItsOwnTick(t *testing.T) {
 		if e, _ := mw.entity(1); e.X != start {
 			start = e.X
 			moved++
+		}
+		if e, _ := mw.entity(1); e.Transit != 0 {
+			continue
 		}
 		if i := visibleMisses(mw); i >= 0 {
 			t.Fatalf("world tick %d: cell %d is in the unit's sight and not in the visible layer", mw.world.Tick(), i)

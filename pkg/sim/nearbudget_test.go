@@ -2,10 +2,10 @@ package sim
 
 import "testing"
 
-// The second game's local detour runs d + max(d/4, DynamicScanAhead) layers
-// for a one-cell unit and d + DynamicScanAhead for a larger one
-// (R2-ENGINE-2879); the first game keeps the first form for both.
-func TestSecondGameNearSearchBudgetOfALargeUnit(t *testing.T) {
+// The local detour runs d + max(d/4, DynamicScanAhead) layers for a one-cell
+// unit and d + DynamicScanAhead for a larger one (MOVE-TERM-003,
+// R2-ENGINE-2879), in both games.
+func TestNearSearchBudgetOfALargeUnit(t *testing.T) {
 	small := withdrawalFighter(1, 2, 20, 20, 100)
 	large := withdrawalFighter(2, 2, 30, 30, 100)
 	large.TokenSize = 2
@@ -14,15 +14,11 @@ func TestSecondGameNearSearchBudgetOfALargeUnit(t *testing.T) {
 		if second {
 			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 		}
-		wantLarge := scaledBudget
-		if second {
-			wantLarge = nearLargeBudget
-		}
 		if got := w.nearBudgetRule(0); got != scaledBudget {
 			t.Fatalf("second=%t: one-cell rule %d", second, got)
 		}
-		if got := w.nearBudgetRule(1); got != wantLarge {
-			t.Fatalf("second=%t: large rule %d, want %d", second, got, wantLarge)
+		if got := w.nearBudgetRule(1); got != nearLargeBudget {
+			t.Fatalf("second=%t: large rule %d, want %d", second, got, nearLargeBudget)
 		}
 	}
 	p := PathFinding{StaticScanAhead: 5, DynamicScanAhead: 0}

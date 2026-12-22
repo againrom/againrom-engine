@@ -7,7 +7,8 @@ import "encoding/binary"
 // static search (+0x74), the tail of that search's route (+0x76) and the
 // arrival flag (+0x90) (AI-658, AI-1112). A static search with no route
 // claims the actor's own cell and raises the flag; path (b) of the next
-// order 4 pass latches a member standing on its claim with the flag raised.
+// order 4 pass latches a member standing on its claim with the flag raised
+// (R2-ENGINE-5463).
 // Only a walk of a member of a Swarm (order 2), Move, Swarm 2 or Roam Group
 // writes it here; the stepper's claims are not carried.
 type walkClaim struct {
@@ -27,17 +28,21 @@ func (w *World) walkClaimOf(id EntityID) walkClaim {
 	return walkClaim{}
 }
 
-// setWalkClaim stores c where walkClaimOf reads it.
+// setWalkClaim stores c where walkClaimOf reads it. A second-game World builds
+// no Mover; the record it gets here states the claim alone, its mask 0.
 func (w *World) setWalkClaim(id EntityID, c walkClaim) {
 	if m := w.motionFor(id); m != nil {
 		putWalkClaim(&m.Mover, c)
 		return
 	}
+	next := moverRecord{Entity: id, Radius: ConstructorSearchRadius}
 	if r := w.moverFor(id); r != nil {
-		next := *r
-		next.Claim = c
-		w.setMover(next)
+		next = *r
+	} else if c == (walkClaim{}) {
+		return
 	}
+	next.Claim = c
+	w.setMover(next)
 }
 
 // claimHeld: a record's claim differs from e's search words +0x74, +0x76.
@@ -50,14 +55,14 @@ func (w *World) claimHeld(e Entity) bool {
 
 func packedCell(x, y int32) uint16 { return uint16(x) | uint16(y)<<8 }
 
-// claimsWalk reports whether actor i's walk keeps a claim: a first-game
-// member, not withdrawing and holding no pending order, of a Group at order
-// 2, 4, 5 or 0x11, the orders whose arms re-issue a walk to their members
-// (AI-662, AI-685). A walk to a sack is the pick-up's, which this build keeps
+// claimsWalk reports whether actor i's walk keeps a claim: a member, not
+// withdrawing and holding no pending order, of a Group at order 2, 4, 5 or
+// 0x11, the orders whose arms re-issue a walk to their members (AI-662,
+// AI-685, R2-ENGINE-1962). A walk to a sack is the pick-up's, which this build keeps
 // inside the Group the original leaves (DIV-1520).
 func (w *World) claimsWalk(i int) bool {
 	e := w.entities[i]
-	if w.game.nativeWalkRefusal || e.ActorState == actorStateRetreat || e.PendingOrder.Kind != PendingNone || w.savedOrder(e.ID) == nil {
+	if e.ActorState == actorStateRetreat || e.PendingOrder.Kind != PendingNone || w.savedOrder(e.ID) == nil {
 		return false
 	}
 	g := w.savedGroupFor(e.ID)

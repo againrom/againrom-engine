@@ -23,7 +23,7 @@ func TestProfileColumnsAreReadAsTableIndices(t *testing.T) {
 		t.Fatal(err)
 	}
 	columns := map[string]map[string]bool{
-		"sim": {"fogOwners": true, "healArm": true, "selfMark": true, "pickupIndex": true, "castRecovery": true},
+		"sim": {"fogOwners": true, "healArm": true, "selfMark": true, "castRecovery": true},
 		"ui":  {"ShroudEdge": true},
 	}
 	for pkg, names := range columns {

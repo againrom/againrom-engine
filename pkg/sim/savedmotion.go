@@ -109,11 +109,11 @@ func (w *World) motionActive(id EntityID) bool {
 func (w *World) ActorMotionActive(id EntityID) bool { return w.motionActive(id) }
 
 // savedStepActive reports a loaded step still between cells: a new order
-// keeps it to its centre (noteActorMotionOrder), and in the first game a
-// manual cast waits for that centre (MOVE-199).
+// keeps it to its centre (noteActorMotionOrder), and a manual cast waits for
+// that centre (MOVE-199, R2-ENGINE-541).
 func (w *World) savedStepActive(id EntityID) bool {
 	m := w.motionFor(id)
-	return m != nil && m.Current && m.Active && !w.game.castDropsLoadedStep
+	return m != nil && m.Current && m.Active
 }
 
 func (w *World) ActorFinePosition(id EntityID) (uint8, uint8, bool) {
@@ -614,7 +614,9 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 	if arrives {
 		next.FineX, next.FineY = 128, 128
 	}
-	arrives = standingBodies[w.game.standing].arrived(next, arrives)
+	// The unit stands when both fine bytes are at the centre, whatever the
+	// count (MOVE-282, R2-ENGINE-1967).
+	arrives = next.centred()
 	if next.Cell != p.Cell {
 		if issue := w.motionBoundaryIssue(i, next.Cell); issue != "" {
 			m.Active, m.Issue = false, issue

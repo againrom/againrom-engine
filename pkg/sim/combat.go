@@ -495,27 +495,25 @@ func (w *World) walksAtStateOne(i int) bool {
 	return g != nil && (g.AI[0x20] == orderMove || g.AI[0x20] == orderSwarm2)
 }
 
-// stopWalkOrder writes a walk's stop and optionally latches its current cell.
+// stopWalkOrder ends a walk in the standing order at the unit's own cell, its
+// post, and optionally latches it (AI-MOVE-023, AI-658, R2-ENGINE-5463).
 func (w *World) stopWalkOrder(i int, latch bool) {
 	e := &w.entities[i]
 	if latch {
 		w.clearOrder(i)
 	}
 	o := w.ensureSavedOrder(i)
-	if !latch || w.game.orders.stopEmptyWalk {
-		e.ActorState = actorStateAcquire
-		w.latchPost(i)
-		o.State = uint32(actorStateAcquire)
-		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
-		o.Raw[8] = 0
-	}
+	e.ActorState = actorStateAcquire
+	w.latchPost(i)
+	o.State = uint32(actorStateAcquire)
+	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
+	o.Raw[8] = 0
 	o.Raw[0x14] = uint8(e.Reach)
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	if latch {
 		binary.LittleEndian.PutUint32(o.Raw[0x50:], 1)
-	} else {
-		o.stoodDown = true
 	}
+	o.stoodDown = true
 }
 
 // closedOn reports whether attacker i has walked close enough to victim ti

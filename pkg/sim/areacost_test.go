@@ -252,7 +252,8 @@ func TestAReadOnlyRateQueryNeverDecays(t *testing.T) {
 
 // A decayed byte of zero reaches the rate law's mean and the route search.
 // The mean substitutes eight for a zero mean; the search prices a free step.
-// Neither divides by the byte.
+// Neither divides by the byte. The route's trace counts the cell it stands on,
+// so a free cell on the way ends it with no route (MOVE-ROUTE-004).
 func TestAZeroCostByteFaultsNowhere(t *testing.T) {
 	t.Parallel()
 	key := cellKey(2, 1)
@@ -269,8 +270,8 @@ func TestAZeroCostByteFaultsNowhere(t *testing.T) {
 		t.Errorf("rate %d transit %d ok %v over a zero byte", rate, transit, ok)
 	}
 	Step(w, []Command{acMove(1, 4, 1)})
-	if e := w.Entities()[0]; stepX(e) != 2 {
-		t.Errorf("the mover steps to x=%d, want it across the zero-cost cell", stepX(e))
+	if e := w.Entities()[0]; stepX(e) != 1 {
+		t.Errorf("the mover steps to x=%d, want no route over the zero-cost cell", stepX(e))
 	}
 }
 

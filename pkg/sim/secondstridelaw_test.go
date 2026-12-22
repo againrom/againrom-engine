@@ -36,11 +36,8 @@ func TestEveryGameStepsByTheSameStrideLaw(t *testing.T) {
 		w = strideLawWorld(t, d, 1)
 		Step(w, []Command{MoveTo(7, CellPoint{X: 9, Y: 9})})
 		e := w.Entities()[0]
-		wantTotal := uint16(256)
-		if d == ScriptROM2 {
-			wantTotal = 0
-		}
-		if e.Stride.StepX != 0 || e.Stride.StepY != 0 || e.TransitTotal != wantTotal || strideFault(e) != nil {
+		// A zero stride leaves the unit standing at its centre.
+		if e.Stride.StepX != 0 || e.Stride.StepY != 0 || e.TransitTotal != 0 || strideFault(e) != nil {
 			t.Fatalf("dialect %v rate-1 diagonal: stride %+v over %d calls, fault %v", d, e.Stride, e.TransitTotal, strideFault(e))
 		}
 	}

@@ -29,12 +29,7 @@ func (e *Entity) listedStep() (cell, bool) {
 	return cell{x: e.Walk.NextX, y: e.Walk.NextY}, e.Walk.Listed && e.HasTarget && e.Transit == 0
 }
 
-func (w *World) countWalkPass(i int) {
-	e := &w.entities[i]
-	if e.Walk.Listed || !w.game.walkAgeListedOnly {
-		e.Walk.Age++
-	}
-}
+func (w *World) countWalkPass(i int) { w.entities[i].Walk.Age++ }
 
 // walkNext is the listed step of entity i while it is still one cell off.
 func (w *World) walkNext(i int) (cell, bool) {
@@ -47,7 +42,7 @@ func (w *World) walkNext(i int) (cell, bool) {
 // nearBudgetRule is the layer budget rule of entity i's near search.
 func (w *World) nearBudgetRule(i int) budgetRule {
 	if footprintSide(w.entities[i].TokenSize) > 1 {
-		return w.game.nearLargeRule
+		return nearLargeBudget
 	}
 	return scaledBudget
 }

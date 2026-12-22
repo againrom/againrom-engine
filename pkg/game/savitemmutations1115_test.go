@@ -124,7 +124,7 @@ func expectLoadedFog(t *testing.T, s *Snapshot) {
 	if playsSecondGame(&world) {
 		return
 	}
-	stamp := world.Sight(sim.SelfSlot)
+	stamp := centredSight(&world, sim.SelfSlot)
 	visible, explored := make([]byte, len(s.Residue.FogVisible)), slices.Clone(s.Residue.FogExplored)
 	for i := range visible {
 		if i < len(stamp) && stamp[i] != 0 {

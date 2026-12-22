@@ -196,30 +196,30 @@ func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
 }
 
 // A manual cast in reach or a cast approach given while a loaded step is
-// between cells leaves the step running to its centre in the first game, as
-// a walk order does: no cast path zeroes the step counter (MOVE-199). The
-// cast in reach waits as a pending row. The second game still ends the step.
+// between cells leaves the step running to its centre in both games, as a walk
+// order does: no cast path zeroes the step counter (MOVE-199, R2-ENGINE-541).
+// The cast in reach waits as a pending row.
 func TestManualCastLeavesALoadedStepToItsCentre(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		at    CellPoint
-		drops bool
+		name string
+		at   CellPoint
+		game ScriptDialect
 	}{
-		{"in reach", CellPoint{X: 6, Y: 3}, false},
-		{"approach", CellPoint{X: 15, Y: 15}, false},
-		{"second game in reach", CellPoint{X: 6, Y: 3}, true},
-		{"second game approach", CellPoint{X: 15, Y: 15}, true},
+		{"in reach", CellPoint{X: 6, Y: 3}, ScriptROM1},
+		{"approach", CellPoint{X: 15, Y: 15}, ScriptROM1},
+		{"second game in reach", CellPoint{X: 6, Y: 3}, ScriptROM2},
+		{"second game approach", CellPoint{X: 15, Y: 15}, ScriptROM2},
 	} {
 		w := manualCastWorld(t)
-		w.game.castDropsLoadedStep = tc.drops
+		w.game = newGameProfile(tc.game)
 		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true,
 			Position: SavedActorPosition{Cell: 0x0303, PackedCell: 0x0303, FineX: 160, FineY: 128}}}}
 		admitted := w.beginManualCast(0, CastAt(1, 26, tc.at))
 		m := w.motionFor(1)
-		if kept := m.Current && m.Active; !admitted || kept == tc.drops {
+		if kept := m.Current && m.Active; !admitted || !kept {
 			t.Errorf("%s: admitted %v, step kept %v, issue %q", tc.name, admitted, kept, m.Issue)
 		}
-		if tc.at.X == 6 && !tc.drops && !w.entities[0].PendingOrder.IsCastRow() {
+		if tc.at.X == 6 && !w.entities[0].PendingOrder.IsCastRow() {
 			t.Errorf("%s: the cast does not wait for the step: %+v", tc.name, w.entities[0].PendingOrder)
 		}
 	}

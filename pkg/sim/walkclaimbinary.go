@@ -40,24 +40,18 @@ func (w *World) unmarshalWalkClaims(data []byte, proof formProof) error {
 	if err := next.unmarshalForm(env.base(), proof); err != nil {
 		return err
 	}
-	if !moverBodies[next.game.movers].acceptsForm() {
-		return fail()
-	}
 	next.constructMovers()
 	var previous EntityID
 	for at := env.start; at < env.end; at += walkClaimRecordLen {
 		id := EntityID(binary.LittleEndian.Uint32(data[at:]))
-		r := next.moverFor(id)
-		if r == nil || at > env.start && id <= previous || data[at+8] > 1 {
+		if indexOfEntity(next.entities, id) < 0 || next.motionFor(id) != nil || at > env.start && id <= previous || data[at+8] > 1 {
 			return fail()
 		}
 		c := walkClaim{Target: binary.LittleEndian.Uint16(data[at+4:]), Claim: binary.LittleEndian.Uint16(data[at+6:]), Arrived: data[at+8] == 1}
 		if c == (walkClaim{}) {
 			return fail()
 		}
-		held := *r
-		held.Claim = c
-		next.setMover(held)
+		next.setWalkClaim(id, c)
 		previous = id
 	}
 	if !next.marshalsTo(data, proof) {

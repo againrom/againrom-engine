@@ -135,7 +135,7 @@ func TestAnAttackerHeldUpByATrafficJamKeepsAttackingOnceItClears(t *testing.T) {
 	const width, height = 40, 50
 	grid := make([]byte, width*height)
 	for y := int32(0); y < height; y++ {
-		if y == 4 || y == 10 {
+		if y == 4 || y == 11 {
 			continue
 		}
 		grid[y*width+8] = blockGround

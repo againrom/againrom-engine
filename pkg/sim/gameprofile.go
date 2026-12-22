@@ -140,9 +140,6 @@ type gameProfile struct {
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
 
-	// nativeWalkRefusal keeps near-search give-up separate from a known
-	// empty-route result (R2-ENGINE-1108).
-	nativeWalkRefusal bool
 	// closedRouteFarSearch sends a stored route with a terrain-closed cell
 	// in its look-ahead to one far search (DIV-2048); without it the near
 	// search settles beside a closed waypoint (AI-1362).
@@ -170,37 +167,21 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
-	// pickupIndex: whether the map pickup order stores the pack insert index
-	// (pickupIndexRule).
-	pickupIndex pickupIndexRule
 	// stackCount: the arithmetic a live merged stack uses for its count;
 	// the zero value is the full 32-bit sum.
 	stackCount stackCountRule
 	// castApproach: the cast approach's row; zero is the second game's.
 	castApproach castApproachRow
-	// searchStop: whether a search tests its goal, its frontier and its
-	// budget once per pair of generations, so the second generation of a pair
-	// runs after the goal first holds a label (R2-ENGINE-1876,
-	// R2-ENGINE-2173).
-	searchStop searchStopRule
 	// worldListSweep: a group's candidate sweep walks the world list order,
 	// the actor traversal a save keeps, and not the entity order
 	// (AI-1490, R2-ENGINE-2176).
 	worldListSweep      bool
 	nearSearchFootprint bool
-	// nearLargeRule: the budget rule of the near search of a unit larger than
-	// one cell (R2-ENGINE-2879).
-	nearLargeRule       budgetRule
-	standing            standingRule
-	traceIncludesCentre bool
 	// projectileAim: the point a projectile aims at a unit
 	// (projectileAimPoints, AI-674).
 	projectileAim projectileAimRule
 	// areaHeading: where an area's heading comes from (areaHeadings).
 	areaHeading areaHeadingRule
-	// castDropsLoadedStep: a manual cast or cast approach ends a loaded
-	// step between cells instead of waiting for its centre.
-	castDropsLoadedStep bool
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
@@ -281,17 +262,8 @@ type gameProfile struct {
 	// cellEvent: the cell move event (cellMoveEvent) moves the unit whose
 	// step ends centred on the cell (R2-ENGINE-1778, DIV-4700, MOVE-129).
 	cellEvent cellEventRule
-	// cellEntryStopsAtHeld: a wide entry stops after the first held cell
-	// (R2-ENGINE-3013).
-	cellEntryStopsAtHeld bool
 	// A flier takes the centre move without the entry word (R2-ENGINE-3834).
 	cellMoveAir bool
-	// cellMoveStand: the order reset a cell move applies at the new cell;
-	// zero leaves the unit's order (MOVE-129, AI-535).
-	cellMoveStand scriptedOrderReset
-	// seatEdge: the party is seated at least this many cells inside the map
-	// (MISSION-172); 0 sets no edge.
-	seatEdge int32
 	// cellMoveSkipsOrigin: a cell move whose target is (0,0) queues nothing
 	// (DIV-5176).
 	cellMoveSkipsOrigin bool
@@ -313,11 +285,9 @@ type gameProfile struct {
 	diaryCountCap uint32
 	// showMapFullCard: a card is drawn at the full level while the
 	// show-map cheat is on (R2-ENGINE-1269).
-	showMapFullCard   bool
-	sessionFields     bool
-	cellEntries       bool
-	walkAgeListedOnly bool
-	retreatProgress   retreatProgressRule
+	showMapFullCard bool
+	sessionFields   bool
+	cellEntries     bool
 	// itemSpeedState: the item part of a native Human's speed modifier is
 	// World state the form and the SAV carry (DIV-2760); otherwise it is a
 	// cache a LOAD derives from the worn items.
@@ -449,7 +419,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scriptHealthFallsLater:     false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
-				nativeWalkRefusal:          false,
 				closedRouteFarSearch:       false,
 				castReach:                  castReachFootprint,
 				castRecovery:               castRecoveryClamped,
@@ -460,18 +429,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
-				pickupIndex:                pickupIndexStored,
 				stackCount:                 stackCountFull,
 				castApproach:               firstGameCastApproach,
-				searchStop:                 searchStopEvery,
 				worldListSweep:             true,
 				nearSearchFootprint:        false,
-				nearLargeRule:              scaledBudget,
-				standing:                   standingByArrival,
-				traceIncludesCentre:        false,
 				projectileAim:              aimAtCentre,
 				areaHeading:                areaHeadingFacing,
-				castDropsLoadedStep:        false,
 				retreatMode:                retreatModeUniform,
 				supportAffinity:            supportAffinityOwner,
 				slope:                      slopeShiftsSigned,
@@ -502,22 +465,17 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsHealthAboveMaximum:    false,
 				cellTail:                   cellTailLegacy,
 				cellEvent:                  cellEventRelocating,
-				cellEntryStopsAtHeld:       false,
 				cellMoveAir:                false,
-				cellMoveStand:              scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
-				seatEdge:                   8,
 				cellMoveSkipsOrigin:        true,
 				bookListsScrolls:           false,
 				blow:                       firstGameBlow,
 				skillAward:                 firstGameSkillAward,
-				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true, queuedVictim: queuedVictimCopied},
+				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
 				diary:                      diaryWindowed,
 				diaryCountCap:              0,
 				showMapFullCard:            false,
 				sessionFields:              false,
 				cellEntries:                false,
-				walkAgeListedOnly:          false,
-				retreatProgress:            retreatProgressStrikeCast,
 				itemSpeedState:             true,
 			}
 		}},
@@ -568,7 +526,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scriptHealthFallsLater:     true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
-				nativeWalkRefusal:          true,
 				closedRouteFarSearch:       true,
 				castReach:                  castReachCell,
 				castRecovery:               castRecoveryLowByte,
@@ -579,18 +536,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				pickupIndex:                pickupIndexKept,
 				stackCount:                 stackCountWord,
 				castApproach:               castApproachRow{},
-				searchStop:                 searchStopPairs,
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
-				nearLargeRule:              nearLargeBudget,
-				standing:                   standingAtCentreBytes,
-				traceIncludesCentre:        true,
 				projectileAim:              aimAtSavedPoint,
 				areaHeading:                areaHeadingCells,
-				castDropsLoadedStep:        true,
 				retreatMode:                retreatModeByClass,
 				supportAffinity:            supportAffinityRelation,
 				slope:                      slopeShiftsMagnitude,
@@ -621,19 +572,14 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsHealthAboveMaximum:    true,
 				cellTail:                   cellTailTargeted,
 				cellEvent:                  cellEventRelocating,
-				cellEntryStopsAtHeld:       true,
 				cellMoveAir:                true,
-				cellMoveStand:              scriptedOrderReset{},
-				seatEdge:                   0,
 				cellMoveSkipsOrigin:        false,
 				bookListsScrolls:           true,
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
-					queuedVictim:       queuedVictimCopied,
 					collectSacks:       true,
 					attackReach:        attackReachLive,
-					stopEmptyWalk:      true,
 					standGroundScore:   true,
 					primaryCells:       true,
 					supportOrder:       true,
@@ -647,14 +593,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 						leftOut:           attackLeftOutShortMage,
 					},
 				},
-				diary:             diaryServerKeyed,
-				diaryCountCap:     secondGameDiaryCountCap,
-				showMapFullCard:   true,
-				sessionFields:     true,
-				cellEntries:       true,
-				walkAgeListedOnly: true,
-				retreatProgress:   retreatProgressEvery,
-				itemSpeedState:    false,
+				diary:           diaryServerKeyed,
+				diaryCountCap:   secondGameDiaryCountCap,
+				showMapFullCard: true,
+				sessionFields:   true,
+				cellEntries:     true,
+				itemSpeedState:  false,
 			}
 		}},
 	)

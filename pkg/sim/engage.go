@@ -802,7 +802,7 @@ func (w *World) orderAttack(i int, victim EntityID, targetKind ...AttackTargetKi
 	if e.PendingOrder.Kind == PendingRelease && e.HasAttackTarget && e.AttackTarget == victim && e.AttackTargetKind == kind {
 		return false
 	}
-	return w.attachAttack(i, victim, kind, w.KeepsQueuedVictim() && !e.atLoadTurn())
+	return w.attachAttack(i, victim, kind, !e.atLoadTurn())
 }
 
 func (w *World) orderAcquire(i int, victim EntityID) bool {

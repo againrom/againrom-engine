@@ -146,11 +146,14 @@ func TestPendingAttackRepeatedSavedEngagementKeepsThePair(t *testing.T) {
 
 // A victim any writer chooses during a strike waits for its end; pending 6
 // then turns to it where 5 walks. The hash carries the queued victim and not
-// the last one struck, which no tick reads. The second game's row keeps the
-// replacement of its own writers.
+// the last one struck, which no tick reads. Both games.
 func TestAnyVictimChosenDuringAStrikeWaits(t *testing.T) {
-	for _, stands := range []bool{false, true} {
+	for k := range 4 {
+		stands := k&1 != 0
 		w := lcPlayerWorld(t, lcVictim(3, 2, 28, 20))
+		if k > 1 {
+			asSecondGame(t, w)
+		}
 		w.entities[0].ActorState = actorStateAcquire
 		if !stands && !w.orderAttack(0, 3) || stands && !w.orderAcquire(0, 3) {
 			t.Fatal("the choice was refused")
@@ -177,11 +180,6 @@ func TestAnyVictimChosenDuringAStrikeWaits(t *testing.T) {
 		if id, _, ok := w.ActiveVictim(e); !ok || id != 2 {
 			t.Fatalf("the active victim is %v/%d before a strike on the new one, want 2", ok, id)
 		}
-	}
-	w := lcPlayerWorld(t, lcVictim(3, 2, 23, 21))
-	w.game.orders.queuedVictim = queuedVictimReordered
-	if !w.orderAttack(0, 3) || w.entities[0].AttackTarget != 3 || w.entities[0].HasPendingAttackTarget {
-		t.Fatal("a profile without the queued victim queued its own writer's choice")
 	}
 	unitChosenDuringAStrikeAtABuilding(t)
 	checkReadsTheOrdersVictim(t)
@@ -241,16 +239,14 @@ func unitChosenDuringAStrikeAtABuilding(t *testing.T) {
 }
 
 // Script check 9 answers the order's victim: the queued one of a walking
-// order and 0 for a turning one. Without the rule it is the active one.
+// order, 0 for a turning one.
 func checkReadsTheOrdersVictim(t *testing.T) {
 	t.Helper()
 	for _, tc := range []struct {
-		rule   queuedVictimRule
 		stands bool
 		want   int32
-	}{{queuedVictimCopied, false, 33}, {queuedVictimCopied, true, 0}, {queuedVictimReordered, false, 22}} {
+	}{{false, 33}, {true, 0}} {
 		w := lcPlayerWorld(t, lcVictim(3, 2, 28, 20))
-		w.game.orders.queuedVictim = tc.rule
 		w.entities[1].MapUnitID, w.entities[2].MapUnitID = 22, 33
 		if tc.stands {
 			w.orderAcquire(0, 3)

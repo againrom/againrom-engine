@@ -11,7 +11,7 @@ import (
 
 var missionHeightScreens = []MissionScreen{
 	{ColumnW: 160, NoticeOnScreen: true},
-	{ColumnW: 160, NoticeOnScreen: true, StructureSightByColumn: true},
+	{ColumnW: 160, NoticeOnScreen: true, MovieOnScreen: true},
 	{ColumnW: 176, NoticeOnScreen: true},
 }
 

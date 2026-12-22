@@ -147,24 +147,18 @@ func (p *fogPlane) project() []byte {
 	return out
 }
 
-// stampMoved is the original's per-tick stamp (TERR-TILE-079): a drawable of
-// an owner the stamp's gate admits whose cell differs from the cell it last
-// stamped at ORs its sight into the visible and explored layers. Nothing is
-// cleared; the clear stays with the period. The engine moves a body onto its
-// next cell at the first tick of the crossing, so that tick is the point of
-// the move.
+// stampMoved is the original's per-tick stamp (TERR-TILE-079,
+// R2-ENGINE-4396): a drawable of an owner the stamp's gate admits that stands
+// at the centre of a cell, at rest or landed there in a walk
+// (R2-ENGINE-5619), other than the cell it last stamped at ORs its sight into
+// the visible and explored layers. Nothing is cleared; the clear stays with
+// the period, whose refresh counts as a stamp.
 //
 // A body met for the first time only records its cell: the opening refresh,
 // the period and the teleport arrival already light it. The constructor
-// records every body once, so the first step already compares. The second game
-// stamps a body only at a cell's centre, standing or landed there in a walk
-// (R2-ENGINE-4396, R2-ENGINE-5619).
+// records every body once, so the first step already compares.
 func (mw *mapWorld) stampMoved() {
 	if mw.fog == nil {
-		return
-	}
-	files := mw.files()
-	if !files.fogStampOnMove && !files.fogStampAtCentre {
 		return
 	}
 	if mw.stamped == nil {
@@ -179,14 +173,9 @@ func (mw *mapWorld) stampMoved() {
 		at := image.Point{X: int(e.X), Y: int(e.Y)}
 		last, seen := mw.stamped[e.ID]
 		switch {
-		case files.fogStampOnMove:
-			if seen && last != at {
-				moved = append(moved, e.ID)
-			}
-			mw.stamped[e.ID] = at
 		case !seen || refreshed:
 			mw.stamped[e.ID] = at
-		case last != at && e.Transit == 0:
+		case last != at && atCellCentre(mw.world, e):
 			moved = append(moved, e.ID)
 			mw.stamped[e.ID] = at
 		}
@@ -197,16 +186,45 @@ func (mw *mapWorld) stampMoved() {
 	mw.fog.fold(mw.world.SightOf(mw.localSlot, moved))
 }
 
+// atCellCentre reports whether body e is between no two cells: it pays no
+// crossing, and a step loaded with it has reached the centre.
+func atCellCentre(w *sim.World, e sim.Entity) bool {
+	x, y, loaded := w.ActorFinePosition(e.ID)
+	return e.Transit == 0 && (!loaded || x == 0x80 && y == 0x80)
+}
+
+// centredSight is the stamp of every body at a cell's centre that the stamp's
+// gate admits for viewer.
+func centredSight(w *sim.World, viewer uint32) []byte {
+	var ids []sim.EntityID
+	for _, e := range w.EntityView() {
+		if atCellCentre(w, e) {
+			ids = append(ids, e.ID)
+		}
+	}
+	return w.SightOf(viewer, ids)
+}
+
 // stampAfterLoad is the party's first stamp after a LOAD (TERR-FOG-268): a
-// freshly created drawable stamps on its first presentation call, so before
-// the first visible frame the party's sight is ORed into the visible and the
-// explored layers on top of the restored Fog plane. Every first-game LOAD
-// takes it; the second game's map screen keeps the periodic refresh alone.
+// freshly created drawable at a cell's centre stamps on its first presentation
+// call, so before the first visible frame the sight of those bodies is ORed
+// into the visible and the explored layers on top of the restored Fog plane.
+// A body between two cells has lit neither: it stamps where it lands. Every
+// first-game LOAD takes it; whether a fresh body of the second game stamps is
+// not read (R2-ENGINE-2832), and its map screen waits for the period.
 func (mw *mapWorld) stampAfterLoad() {
-	if mw.fog == nil || mw.world == nil || !mw.files().fogStampOnMove {
+	if mw.fog == nil || mw.world == nil {
 		return
 	}
-	mw.fog.fold(mw.world.Sight(mw.localSlot))
+	for id := range mw.stamped {
+		if e, ok := mw.world.Entity(id); ok && !atCellCentre(mw.world, e) {
+			mw.stamped[id] = image.Pt(-1, -1)
+		}
+	}
+	if !mw.files().fogStampAfterLoad {
+		return
+	}
+	mw.fog.fold(centredSight(mw.world, mw.localSlot))
 	if mw.view != nil {
 		mw.push()
 	}

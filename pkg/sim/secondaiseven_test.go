@@ -13,30 +13,34 @@ func secondProfileOf(w *World) *World {
 
 var farSearchCost = []byte{1, 16, 8, 1, 8, 1, 1, 1, 16, 1, 16, 16, 16, 8, 1, 16, 1, 1, 1, 16, 8, 1, 16, 8, 16, 1, 16, 8, 1, 16, 16, 1, 16, 8, 8}
 
-// The second game's far search of a one-cell unit tests its goal once per pair
-// of generations: a goal first labelled in the first generation of a pair is
-// still relaxed by the second, which can add a cheaper cell beside the goal.
-func TestSecondFarSearchTestsTheGoalOncePerPairOfGenerations(t *testing.T) {
+// A search tests its goal once per pair of generations: a goal first labelled
+// in the first generation of a pair is still relaxed by the second, which can
+// add a cheaper cell beside the goal (MOVE-TERM-003, R2-ENGINE-2173). Every arm
+// of both games.
+func TestSearchTestsTheGoalOncePerPairOfGenerations(t *testing.T) {
 	b := Bounds{Width: 7, Height: 5}
-	for _, tc := range []struct {
-		name   string
-		second bool
-		want   string
-	}{
-		{"first game", false, "[{1 2} {2 2} {2 3} {3 4}]"},
-		{"second game", true, "[{1 2} {2 2} {3 2} {4 3} {3 4}]"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	const want = "[{1 2} {2 2} {3 2} {4 3} {3 4}] true"
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, tc := range []struct {
+			name string
+			r    relation
+			half int32
+			rule budgetRule
+		}{
+			{"far search", terrainRelation, noWindow, staticBudget},
+			{"larger unit far search", terrainRelation, noWindow, largeBudget},
+			{"near search", unitRelation, dynamicWindow, scaledBudget},
+		} {
 			w := csWorld(t, b, ModeCanonical, openGrid(b), farSearchCost, DomainGround, 0, 2)
-			if tc.second {
+			if second {
 				secondProfileOf(w)
 			}
-			got, ok := w.canonicalRoute(newRouteScratch(w), 0, terrainRelation, noWindow, staticBudget, exactGoal, 3, 4)
-			if s := fmt.Sprint(got); !ok || s != tc.want {
-				t.Fatalf("route %s ok %t, want %s", s, ok, tc.want)
+			got, ok := w.canonicalRoute(newRouteScratch(w), 0, tc.r, tc.half, tc.rule, exactGoal, 3, 4)
+			if s := fmt.Sprint(got, ok); s != want {
+				t.Fatalf("%s: route %s, want %s", tc.name, s, want)
 			}
-		})
-	}
+		}
+	})
 }
 
 // walkSubGoal is the cell the near search of a mover at (2,10) aims at along

@@ -688,7 +688,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		// stall counts consecutive ticks on which a NEAR SEARCH found nothing,
 		// and a mover that made no attempt has not been held up by anything.
 		if e.Transit > 0 {
-			if standingBodies[w.game.standing].endsStill(e) {
+			// A step whose stride is zero leaves the unit at its centre, which
+			// is standing (MOVE-282, R2-ENGINE-1967).
+			if e.Stride.Present && e.Stride.StepX == 0 && e.Stride.StepY == 0 {
 				e.clearTransit()
 				scratch.occupy(w)
 				continue
@@ -926,11 +928,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 					}
 					continue
 				}
-				// Any other first-game walk with no victim ends refused at the
-				// sixteenth stalled pass (answerRefusedWalk).
+				// Any other walk with no victim ends refused at the sixteenth
+				// stalled pass (answerRefusedWalk).
 				e.Stall++
 				if e.Stall >= stallLimit {
-					walk := !e.HasAttackTarget && !w.game.nativeWalkRefusal
+					walk := !e.HasAttackTarget
 					refused := w.pursuitRefused(scratch, i)
 					if w.restAt(scratch, i) && (refused || walk) {
 						w.answerRefusedPursuit(i, searchNear)
@@ -1580,7 +1582,7 @@ func (w *World) stepRate(e Entity, from, to cell, commit bool) (rate, transit in
 	}
 	v := w.game.rateOf(e.Domain, w.pathFinding().SpeedMultiplier, moverSpeed(e), costSrc, costDst, hSrc, hDst)
 	diagonal := from.x != to.x && from.y != to.y
-	if standingBodies[w.game.standing].noMotion(v, diagonal) {
+	if strideAxis(v, diagonal) == 0 {
 		return v, 1
 	}
 	return v, transitOf(v, diagonal)

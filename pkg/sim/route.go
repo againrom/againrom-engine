@@ -433,19 +433,20 @@ const flatGenerations int64 = 1000
 // it is the whole of what tells them apart in that respect.
 //
 //   - scaledBudget is the near search's: max(nearSlack, D>>2) + D.
+//
 //   - flatBudget is the far search of a one-cell unit a human participant owns: a
 //     thousand generations while the goal's footprint is open, and the
 //     staticSlack form otherwise (MOVE-TERM-003).
+//
 //   - staticBudget is the far search of every other owner's one-cell unit: the
 //     staticSlack form, max(staticSlack, D>>2) + D, with no override.
+//
 //   - largeBudget is the far search of every unit larger than one cell, whoever
 //     owns it, the n x n arm: staticSlack + D, with neither a D>>2 term nor an
 //     override (MOVE-TERM-003, MOVE-PARAM-006).
 //
-// The near search has an n x n arm too, DynamicScanAhead + D, and takes no rule
-// of its own for it. Its goal is a cell of a stored route at most four cells
-// along it and inside a window of eight, so D is at most 8, where D>>2 is under
-// nearSlack and scaledBudget is nearSlack + D as well.
+//   - nearLargeBudget is the near search's n x n arm: nearSlack + D, with no
+//     D>>2 term (MOVE-TERM-003, R2-ENGINE-2879).
 //
 // It is a small NAMED TYPE, the shape settleRule already has, and deliberately
 // not a func value. A function here would be a second behaviour-steering
@@ -458,13 +459,10 @@ const flatGenerations int64 = 1000
 type budgetRule uint8
 
 const (
-	scaledBudget budgetRule = 0
-	flatBudget   budgetRule = 1
-	staticBudget budgetRule = 2
-	largeBudget  budgetRule = 3
-	// nearLargeBudget is the near search of a unit larger than one cell in
-	// the second game: DynamicScanAhead + D, with no quarter of D
-	// (R2-ENGINE-2879).
+	scaledBudget    budgetRule = 0
+	flatBudget      budgetRule = 1
+	staticBudget    budgetRule = 2
+	largeBudget     budgetRule = 3
 	nearLargeBudget budgetRule = 4
 )
 
@@ -872,11 +870,10 @@ func (a cell) chebyshevTo(b cell) int64 {
 // no test at all on the two cells it passes between — refusing to cut a corner is
 // the OTHER mode's rule, not a shared one.
 //
-// Before each generation the profile's stop rule says whether to ask, and then
-// the search stops if the target is labelled, if the frontier is empty, or once
-// the budget is spent. A target unlabelled then is no
-// route: the wave stops in the first generation that puts ANY label on the
-// destination, so the label it reads is a minimum over routes of at most that
+// Before each pair of generations the search stops if the target is labelled,
+// if the frontier is empty, or once the budget is spent. A target unlabelled
+// then is no route: the wave stops after the first pair that puts ANY label on
+// the destination, so the label it reads is a minimum over routes of at most that
 // many steps and not a minimum over all routes. That is the whole reason this
 // mode and the optimised one are two searches and not one with a quality knob.
 //
@@ -931,13 +928,11 @@ func (w *World) canonicalRoute(s *routeScratch, self int, r relation, half int32
 	// existed. Only a settling search asks the rest question, and only a flyer
 	// can answer it no: for every other mover this is the bare label test it was.
 	stopOnGoal := start == target || settle == exactGoal || goalOpen
-	// A profile that tests once per pair of generations asks the three stop
-	// questions only before an even generation, so a goal first labelled in
-	// the first generation of a pair is still relaxed by the second. Every
-	// arm of the second game's search is read that way (R2-ENGINE-2173).
-	stop := searchStopBodies[w.game.searchStop]
+	// The three stop questions are asked once per pair of generations, before
+	// an even one, so a goal first labelled in the first generation of a pair
+	// is still relaxed by the second (MOVE-TERM-003, R2-ENGINE-2173).
 	for gens := int64(0); ; gens++ {
-		tests := stop(gens)
+		tests := gens&1 == 0
 		if _, ok := w.label(s, start, target.x, target.y); ok && stopOnGoal && tests {
 			break
 		}
@@ -996,8 +991,9 @@ func (w *World) canonicalRoute(s *routeScratch, self int, r relation, half int32
 	return w.walkBack(s, dom, win, start, target)
 }
 
-// walkBack traces the labels from the target to the seed. A straight candidate
-// wins ties in x-major order, a diagonal needs a strictly lower total.
+// walkBack traces the labels from the target to the seed. A straight candidate,
+// the cell itself included, wins ties in x-major order, a diagonal needs a
+// strictly lower total (MOVE-ROUTE-004, R2-ENGINE-879).
 func (w *World) walkBack(s *routeScratch, dom Domain, win window, start, target cell) ([]cell, bool) {
 	var route []cell
 	limit := min(gridCells(w.bounds)+1, int64(1000))
@@ -1012,9 +1008,6 @@ func (w *World) walkBack(s *routeScratch, dom Domain, win window, start, target 
 		found := false
 		for dx := int32(-1); dx <= 1; dx++ {
 			for dy := int32(-1); dy <= 1; dy++ {
-				if dx == 0 && dy == 0 && !w.game.traceIncludesCentre {
-					continue
-				}
 				nx, ny := cur.x+dx, cur.y+dy
 				if !win.holds(nx, ny) {
 					continue
@@ -1194,22 +1187,4 @@ func walkCellRings(centre cell, radius int64, policy cellRingWalk, probe func(in
 		}
 	}
 	return false
-}
-
-// searchStopRule is when the wave asks its three stop questions (goal
-// labelled, frontier empty, budget spent).
-type searchStopRule uint8
-
-const (
-	searchStopEvery searchStopRule = iota
-	searchStopPairs
-)
-
-// searchStopBodies holds whether each searchStopRule asks before generation
-// gens of a search. The pair rule asks before every even generation, so a goal
-// first labelled in the first generation of a pair is still relaxed by the
-// second; the other rule asks before every generation.
-var searchStopBodies = [...]func(gens int64) bool{
-	searchStopEvery: func(int64) bool { return true },
-	searchStopPairs: func(gens int64) bool { return gens&1 == 0 },
 }

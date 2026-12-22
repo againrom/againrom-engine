@@ -235,7 +235,7 @@ func TestTheFlatBudgetIsAnOverrideWithAGate(t *testing.T) {
 // Bodies and not terrain, and that is the whole construction: the far search
 // reads terrain alone, so it routes straight through this wall and hands the
 // near search a sub-goal four cells away on the far side of it. The near search
-// reads occupancy, so it must go round — and the way round is ten steps, inside
+// reads occupancy, so it must go round — and the way round is twelve steps, inside
 // a window that permits eight in every direction.
 const nrSide int32 = 24
 
@@ -247,7 +247,7 @@ var (
 func nrWorld(t *testing.T) *World {
 	t.Helper()
 	ents := []Entity{{ID: 1, X: nrStart.x, Y: nrStart.y}}
-	for y := int32(6); y <= 14; y++ {
+	for y := int32(4); y <= 15; y++ {
 		ents = append(ents, Entity{ID: EntityID(2 + y), X: 12, Y: y})
 	}
 	return mustWorldGrid(t, 1, Bounds{Width: nrSide, Height: nrSide}, ModeCanonical, nil, ents)
@@ -265,7 +265,7 @@ func nrWorld(t *testing.T) *World {
 //
 // The fixture is built so the two rules disagree about one tick. The sub-goal is
 // four cells off, so the scaled rule allows 3 + 4 = 7 generations; the way round
-// the bodies is ten steps, and it lies well inside the window, so the window
+// the bodies is twelve steps, and it lies well inside the window, so the window
 // cannot be what refuses it. Under the flat rule the near search reaches the
 // sub-goal along that detour; under the scaled rule it does not reach it at all
 // and settles for a substitute, which is a different first step.
@@ -299,7 +299,7 @@ func TestTheTickHandsTheNearSearchTheScaledRule(t *testing.T) {
 
 	// The way round is inside the window, so what refuses it is the budget.
 	win := window{centre: nrStart, half: dynamicWindow}
-	for _, c := range []cell{{11, 6}, {12, 5}, {13, 6}, {14, 7}} {
+	for _, c := range []cell{{11, 15}, {12, 16}, {13, 15}, {14, 14}} {
 		if !win.holds(c.x, c.y) {
 			t.Fatalf("%v is outside the near window, so this fixture cannot tell a budget from a bound", c)
 		}

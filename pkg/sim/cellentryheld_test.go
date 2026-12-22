@@ -2,15 +2,16 @@ package sim
 
 import "testing"
 
-// The second game's wide entry stops after the first held cell.
-func TestWideEntryStopsAtTheFirstHeldCellInTheSecondGame(t *testing.T) {
+// A wide entry stops after the first held cell, in both games (AI-887,
+// R2-ENGINE-3013).
+func TestWideEntryStopsAtTheFirstHeldCell(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		second bool
 		want   []uint8
 	}{
 		{"second game", true, []uint8{1, 2}},
-		{"first game", false, []uint8{1, 2, 3}},
+		{"first game", false, []uint8{1, 2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := SpellRule{ID: 13, School: 3, DamageMin: 20, DamageMax: 20, Damaging: true, TargetsUnit: true}

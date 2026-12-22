@@ -5,42 +5,6 @@ import (
 	"testing"
 )
 
-// The second game's search asks its stop questions once per pair of half
-// passes in every arm: the near search and a larger unit's far search keep no
-// test before the second half pass of a pair, as the one-cell far search does
-// not.
-func TestSecondSearchStopsOncePerPairInEveryArm(t *testing.T) {
-	b := Bounds{Width: 7, Height: 5}
-	route := func(second bool, r relation, half int32, rule budgetRule) string {
-		w := csWorld(t, b, ModeCanonical, openGrid(b), farSearchCost, DomainGround, 0, 2)
-		if second {
-			secondProfileOf(w)
-		}
-		got, ok := w.canonicalRoute(newRouteScratch(w), 0, r, half, rule, exactGoal, 3, 4)
-		return fmt.Sprint(got, ok)
-	}
-	const pairRoute = "[{1 2} {2 2} {3 2} {4 3} {3 4}] true"
-	for _, tc := range []struct {
-		name string
-		r    relation
-		half int32
-		rule budgetRule
-	}{
-		{"larger unit far search", terrainRelation, noWindow, largeBudget},
-		{"near search", unitRelation, dynamicWindow, scaledBudget},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			first, second := route(false, tc.r, tc.half, tc.rule), route(true, tc.r, tc.half, tc.rule)
-			if first != "[{1 2} {2 2} {2 3} {3 4}] true" {
-				t.Fatalf("first game route %s, want its test before every generation", first)
-			}
-			if second != pairRoute {
-				t.Fatalf("second game route %s, want %s", second, pairRoute)
-			}
-		})
-	}
-}
-
 // A group's candidate list follows the world list, the order the actor
 // traversal keeps and a save restores, so the first of two equal scores is the
 // earlier one in that list, in both games (AI-1490, R2-ENGINE-2176).

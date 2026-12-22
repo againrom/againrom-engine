@@ -12,7 +12,7 @@ import (
 func hoverHitFixture(t *testing.T, second bool) (*App, *Viewer) {
 	t.Helper()
 	a, v := inspectionFixture(t, image.Pt(1024, 768))
-	v.SetMissionScreen(MissionScreen{StructureSightByColumn: second})
+	v.SetMissionScreen(MissionScreen{})
 	v.SetHoverProfile(KindRectangleHover)
 	giveEntitiesArt(v)
 	for i := range v.entities {

@@ -41,11 +41,14 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, p
 	return refused
 }
 
-// seatClamp brings a candidate cell inside the profile's seating edge, the
-// first game's 8..size-9; a coordinate below 0 goes to the far edge
-// (MISSION-172). A drop off the map seats nobody (DIV-1295).
+// seatEdge is how many cells inside the map a party member is seated.
+const seatEdge int32 = 8
+
+// seatClamp brings a candidate cell inside 8..size-9; a coordinate below 0
+// goes to the far edge (MISSION-172, R2-ENGINE-531, R2-ENGINE-2092). A drop
+// off the map seats nobody (DIV-1295).
 func (w *World) seatClamp(dropX, dropY int32) func(x, y int32) (int32, int32) {
-	edge := w.game.seatEdge
+	edge := seatEdge
 	if dropX < 0 || dropY < 0 || dropX >= int32(w.bounds.Width) || dropY >= int32(w.bounds.Height) {
 		edge = 0
 	}
