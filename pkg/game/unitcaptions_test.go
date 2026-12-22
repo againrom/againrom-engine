@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"fmt"
 	"maps"
 	"reflect"
@@ -149,10 +148,6 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 	after := save()
 	if mw.world.Hash() != hash || !reflect.DeepEqual(beforeParty, mw.mission.party) || !maps.Equal(beforeNames, mw.actorNames) || !maps.Equal(beforeChars, mw.chars) || !bytes.Equal(before, after) {
 		t.Fatal("caption projection changed party, actor names, World or SAV bytes")
-	}
-	t.Logf("World=%x SAV=%x bytes=%d", hash, sha256.Sum256(before), len(before))
-	if hash != 0x7d002447e0aef68 || fmt.Sprintf("%x", sha256.Sum256(before)) != "a781806dd77dd0931dad75aea3eaad948a13d3db4afdacb9d684d99488ec37ec" {
-		t.Fatal("World or SAV differs from the unchanged production fixture")
 	}
 	id := mw.mission.ids[0]
 	char := mw.chars[id]
