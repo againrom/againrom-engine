@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"math/bits"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -130,20 +131,76 @@ func (e *MapEditor) inBorder(cell image.Point) bool {
 	return e.passArmAt(cell)&e.borderArm() != 0
 }
 
-// borderQuads is a dimming fill for every drawn border cell, while the
-// passability view, which already fills those cells, is off.
-func (e *MapEditor) borderQuads() []passQuad {
-	if !e.borderShown() || e.passabilityShown() {
-		return nil
+// fillKind is which fills the map's cells carry.
+type fillKind int
+
+const (
+	fillPassability fillKind = iota
+	fillBorder
+)
+
+// cellFills is what the fills and the border line draw on each cell of one
+// document, worked out the first time a frame shows the cell. ink is 0 for a
+// cell not worked out, 1 for one with no fill, else the place in inks plus 2;
+// edge holds edgeKnown and a bit for each side the border line runs on.
+type cellFills struct {
+	doc     uint64
+	ink     []uint8
+	edge    []uint8
+	inks    []color.RGBA
+	corners []fillCorner
+	plan    fillPlan // the last plan, kept for its memory
+}
+
+const edgeKnown = 1 << 4
+
+// fillCorner is the vertex one ink already has at a mesh corner: the
+// corner's row plus one and the vertex's index.
+type fillCorner struct{ row, at uint32 }
+
+// cellFills is the open document's fills of kind.
+func (e *MapEditor) cellFills(kind fillKind) *cellFills {
+	f, n := &e.fills[kind], e.doc.Width*e.doc.Height
+	if gen := e.docGeneration(); f.doc != gen || len(f.ink) != n {
+		if len(f.ink) != n {
+			f.ink, f.edge = make([]uint8, n), make([]uint8, n)
+		}
+		clear(f.ink)
+		clear(f.edge)
+		f.doc, f.inks = gen, f.inks[:0]
 	}
-	v := e.doc.Viewer
-	var out []passQuad
-	v.forEachDrawnTile(func(col, row int) {
-		if e.inBorder(image.Pt(col, row)) {
-			out = append(out, passQuad{verts: v.cellSpace().vertices(v.cam, col, row), fill: borderFill})
+	return f
+}
+
+// eachFill calls fn with each drawn cell that carries a fill of kind and the
+// fill's place in inks, in the terrain pass's order.
+func (e *MapEditor) eachFill(kind fillKind, fn func(col, row, ink int)) {
+	f, w, h := e.cellFills(kind), e.doc.Width, e.doc.Height
+	e.doc.Viewer.forEachDrawnTile(func(col, row int) {
+		if col < 0 || row < 0 || col >= w || row >= h {
+			return
+		}
+		at := &f.ink[row*w+col]
+		if *at == 0 {
+			fill, ok := borderFill, true
+			if cell := image.Pt(col, row); kind == fillPassability {
+				fill = e.passCellAt(cell).fill
+			} else {
+				ok = e.inBorder(cell)
+			}
+			if *at = 1; ok {
+				k := slices.Index(f.inks, fill)
+				if k < 0 {
+					k = len(f.inks)
+					f.inks = append(f.inks, fill)
+				}
+				*at = uint8(k + 2)
+			}
+		}
+		if *at > 1 {
+			fn(col, row, int(*at)-2)
 		}
 	})
-	return out
 }
 
 // borderLines is the line between the border and the playable cells: each
@@ -152,16 +209,28 @@ func (e *MapEditor) borderLines() []editorLine {
 	if !e.borderShown() {
 		return nil
 	}
-	v := e.doc.Viewer
+	v, f, w := e.doc.Viewer, e.cellFills(fillBorder), e.doc.Width
 	var out []editorLine
 	v.forEachDrawnTile(func(col, row int) {
 		cell := image.Pt(col, row)
-		if col < 0 || row < 0 || col >= e.doc.Width || row >= e.doc.Height || e.inBorder(cell) {
+		if col < 0 || row < 0 || col >= w || row >= e.doc.Height {
+			return
+		}
+		sides := &f.edge[row*w+col]
+		if *sides == 0 {
+			*sides = edgeKnown
+			for k := range cellSides {
+				if !e.inBorder(cell) && e.inBorder(cell.Add(cellSides[k])) {
+					*sides |= 1 << k
+				}
+			}
+		}
+		if *sides == edgeKnown {
 			return
 		}
 		verts := v.cellSpace().vertices(v.cam, col, row)
 		for k, edge := range [4][2]int{{0, 1}, {1, 3}, {3, 2}, {2, 0}} {
-			if !e.inBorder(cell.Add(cellSides[k])) {
+			if *sides&(1<<k) == 0 {
 				continue
 			}
 			a, b := verts[edge[0]], verts[edge[1]]
@@ -181,15 +250,6 @@ func (e *MapEditor) BorderCell(cell image.Point) bool {
 // driver.
 func (e *MapEditor) FilledCell(cell image.Point) bool {
 	return e.passabilityShown() && e.passArmAt(cell) != 0
-}
-
-// overlayQuads is the cell fills the map carries: the passability view's, or
-// else the border view's.
-func (e *MapEditor) overlayQuads() []passQuad {
-	if q := e.passabilityQuads(); len(q) > 0 {
-		return q
-	}
-	return e.borderQuads()
 }
 
 // passArmAt is the arms closing cell, zero for an open cell.
@@ -265,92 +325,85 @@ func (e *MapEditor) cellHeight(c image.Point) int {
 	return h
 }
 
-// passQuad is one cell's fill: its four screen corners in vertices order and
-// its colour.
-type passQuad struct {
-	verts [4]ebiten.Vertex
-	fill  color.RGBA
-}
-
-// passabilityQuads is one fill for every map cell the terrain pass draws in
-// this frame, the band the grid walks.
-func (e *MapEditor) passabilityQuads() []passQuad {
-	if !e.passabilityShown() {
-		return nil
-	}
-	v := e.doc.Viewer
-	var out []passQuad
-	v.forEachDrawnTile(func(col, row int) {
-		if col < 0 || row < 0 || col >= e.doc.Width || row >= e.doc.Height {
-			return
-		}
-		cell := e.passCellAt(image.Pt(col, row))
-		out = append(out, passQuad{verts: v.cellSpace().vertices(v.cam, col, row), fill: cell.fill})
-	})
-	return out
-}
-
 // drawPassability fills the cells on the GPU canvas, over the map's art and
 // under every editor line. The fills are drawn at every zoom: at the
 // smallest a cell is a few pixels, and its colour still reads where the
-// grid's outline would not, so the cost is held down by drawing them in a
-// few batches instead of one call per cell.
+// grid's outline would not, so the cost is held down by drawing them in one
+// call.
 func (e *MapEditor) drawPassability(dst *ebiten.Image) {
-	quads := e.overlayQuads()
-	if len(quads) == 0 {
-		return
+	if p := e.planFills(); len(p.index) > 0 {
+		dst.DrawTriangles32(p.verts, p.index, e.whiteInk(), &ebiten.DrawTrianglesOptions{})
 	}
+}
+
+// whiteInk is one white pixel, the picture of every flat fill and line.
+func (e *MapEditor) whiteInk() *ebiten.Image {
 	if e.passInk == nil {
 		e.passInk = ebiten.NewImage(1, 1)
 		e.passInk.Fill(color.White)
 	}
-	op := &ebiten.DrawTrianglesOptions{}
-	verts, indices := passBatches(quads)
-	for i := range verts {
-		dst.DrawTriangles(verts[i], indices[i], e.passInk, op)
-	}
+	return e.passInk
 }
 
-// passBatchQuads is the most cells one batch holds: four vertices each, so
-// every index of the batch fits the 16-bit index type.
-const passBatchQuads = 1 << 14
+// fillPlan is the drawn cells' fills as triangles, six indices a cell, each
+// cell split as quadIndices splits it. Neighbours of one colour share the
+// vertices of their common corners.
+type fillPlan struct {
+	verts []ebiten.Vertex
+	index []uint32
+}
 
-// passBatches is the cells' fills as triangle batches: each cell's four
-// corners carry its colour and its two triangles split it as quadIndices does.
-func passBatches(quads []passQuad) ([][]ebiten.Vertex, [][]uint16) {
-	var verts [][]ebiten.Vertex
-	var indices [][]uint16
-	for start := 0; start < len(quads); start += passBatchQuads {
-		part := quads[start:min(len(quads), start+passBatchQuads)]
-		vs := make([]ebiten.Vertex, 0, 4*len(part))
-		is := make([]uint16, 0, 6*len(part))
-		for _, q := range part {
-			base := uint16(len(vs))
-			for _, v := range q.verts {
-				v.SrcX, v.SrcY = 0.5, 0.5
-				v.ColorR = float32(q.fill.R) / 255
-				v.ColorG = float32(q.fill.G) / 255
-				v.ColorB = float32(q.fill.B) / 255
-				v.ColorA = float32(q.fill.A) / 255
-				vs = append(vs, v)
-			}
-			for _, k := range quadIndices {
-				is = append(is, base+k)
-			}
-		}
-		verts, indices = append(verts, vs), append(indices, is)
+// planFills plans the fills the map carries: the passability view's, or else
+// the border view's.
+func (e *MapEditor) planFills() fillPlan {
+	kind := fillBorder
+	if e.passabilityShown() {
+		kind = fillPassability
+	} else if !e.borderShown() {
+		return fillPlan{}
 	}
-	return verts, indices
+	v, f := e.doc.Viewer, e.cellFills(kind)
+	space, wide := v.cellSpace(), e.doc.Width+1
+	clear(f.corners)
+	verts, index := f.plan.verts[:0], f.plan.index[:0]
+	corner := func(col, row, ink int) uint32 {
+		at := (2*ink+row&1)*wide + col
+		for at >= len(f.corners) {
+			f.corners = append(f.corners, make([]fillCorner, 2*wide)...)
+		}
+		s := &f.corners[at]
+		if s.row != uint32(row)+1 {
+			x, y := v.cam.WorldToScreen(space.corner(col, row))
+			c := f.inks[ink]
+			s.row, s.at = uint32(row)+1, uint32(len(verts))
+			verts = append(verts, ebiten.Vertex{DstX: float32(x), DstY: float32(y), SrcX: 0.5, SrcY: 0.5,
+				ColorR: float32(c.R) / 255, ColorG: float32(c.G) / 255, ColorB: float32(c.B) / 255, ColorA: float32(c.A) / 255})
+		}
+		return s.at
+	}
+	e.eachFill(kind, func(col, row, ink int) {
+		at := [4]uint32{corner(col, row, ink), corner(col+1, row, ink), corner(col, row+1, ink), corner(col+1, row+1, ink)}
+		for _, k := range quadIndices {
+			index = append(index, at[k])
+		}
+	})
+	f.plan = fillPlan{verts, index}
+	return f.plan
 }
 
 // paintPassability is drawPassability on the CPU frame: each cell's two
 // triangles, quadIndices' split, blended over canvas at pixel centres.
 func (e *MapEditor) paintPassability(canvas *image.RGBA) {
-	for _, q := range e.overlayQuads() {
+	plan := e.planFills()
+	for at := 0; at < len(plan.index); at += len(quadIndices) {
 		var p [4][2]float64
-		for i, v := range q.verts {
-			p[i] = [2]float64{float64(v.DstX), float64(v.DstY)}
+		var c0 ebiten.Vertex
+		for i, k := range quadIndices {
+			c0 = plan.verts[plan.index[at+i]]
+			p[k] = [2]float64{float64(c0.DstX), float64(c0.DstY)}
 		}
+		channel := func(f float32) uint8 { return uint8(f*255 + 0.5) }
+		fill := color.RGBA{channel(c0.ColorR), channel(c0.ColorG), channel(c0.ColorB), channel(c0.ColorA)}
 		lo := image.Pt(int(math.Floor(min(p[0][0], p[1][0], p[2][0], p[3][0]))), int(math.Floor(min(p[0][1], p[1][1], p[2][1], p[3][1]))))
 		hi := image.Pt(int(math.Ceil(max(p[0][0], p[1][0], p[2][0], p[3][0]))), int(math.Ceil(max(p[0][1], p[1][1], p[2][1], p[3][1]))))
 		box := image.Rectangle{Min: lo, Max: hi}.Intersect(canvas.Bounds())
@@ -358,7 +411,7 @@ func (e *MapEditor) paintPassability(canvas *image.RGBA) {
 			for x := box.Min.X; x < box.Max.X; x++ {
 				c := [2]float64{float64(x) + 0.5, float64(y) + 0.5}
 				if inTriangle(c, p[quadIndices[0]], p[quadIndices[1]], p[quadIndices[2]]) || inTriangle(c, p[quadIndices[3]], p[quadIndices[4]], p[quadIndices[5]]) {
-					canvas.SetRGBA(x, y, blendOver(canvas.RGBAAt(x, y), q.fill))
+					canvas.SetRGBA(x, y, blendOver(canvas.RGBAAt(x, y), fill))
 				}
 			}
 		}

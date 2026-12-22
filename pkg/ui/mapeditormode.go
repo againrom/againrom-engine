@@ -425,10 +425,10 @@ func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []In
 	e.report.corner = false
 	e.report.outcome, e.report.hint, e.report.copies = "", "", nil
 	e.report.confirm = nil
-	e.report.flagged = map[string]bool{}
+	e.report.flagged = map[RecordRef]bool{}
 	for _, f := range rows {
 		if f.Kind != "" {
-			e.report.flagged[findingKey(f.Kind, f.Index)] = true
+			e.report.flagged[RecordRef{Kind: f.Kind, Index: f.Index}] = true
 		}
 	}
 	e.leave(leaveCatalog)

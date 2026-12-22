@@ -8,10 +8,11 @@ func (e *MapEditor) markerLabelRows() []mapLabel {
 	}
 	ox, oy := e.mapOrigin()
 	var out []mapLabel
-	for i, r := range e.doc.Records {
-		if !r.Spatial || r.Marker == "" || r.UnitBook {
+	for i := range e.doc.Records {
+		if at := &e.doc.Records[i]; !at.Spatial || at.Marker == "" || at.UnitBook {
 			continue
 		}
+		r := e.doc.Records[i]
 		if d := e.recordDrag; d != nil && d.moved && i == d.record {
 			r.Cell = d.cell
 		}

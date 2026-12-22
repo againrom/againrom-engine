@@ -31,9 +31,7 @@ import (
 
 // painterPlanProducers names producers whose plan type is not named ...Plan,
 // with the plan they return.
-var painterPlanProducers = map[string]string{
-	"pkg/ui/mapeditorpassability.go:MapEditor.overlayQuads": "the passability quads the GPU batches and the CPU rasterises",
-}
+var painterPlanProducers = map[string]string{}
 
 // painterNotTwins names the stem pairs that paint two different things, as
 // "GPU key|CPU key".

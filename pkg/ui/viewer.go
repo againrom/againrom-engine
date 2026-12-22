@@ -144,6 +144,7 @@ type Viewer struct {
 	// the kept map drew its terrain again.
 	mapDraws, mapReuses int
 	terrainDraws        int
+	artPlans            int // how many times the kept map planned its art (gatherArt)
 	wheelZoomPercent    int
 	missionCutscene     int // movie family, requested only by an accepted completion
 	musicAreas          musicAreaSource

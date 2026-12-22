@@ -372,26 +372,29 @@ func TestMapEditorPassabilityReadsAtTheSmallestZoom(t *testing.T) {
 	}
 }
 
-func TestPassabilityBatchesHoldEveryFill(t *testing.T) {
-	quads := make([]passQuad, passBatchQuads+100)
-	for i := range quads {
-		quads[i].fill = passClosedFill
+// The planned fills are every drawn cell's own corners and colour, in the
+// terrain pass's order, on shared vertices.
+func TestPassabilityPlanHoldsEveryFill(t *testing.T) {
+	e, _ := newModesEditor(t, "plain")
+	e.view.passability = true
+	e.doc.Passability = make([]PassArm, e.doc.Width*e.doc.Height)
+	for i := range e.doc.Passability {
+		e.doc.Passability[i] = PassArm(i / 3 % 2)
 	}
-	verts, indices := passBatches(quads)
-	if len(verts) != 2 || len(verts[0]) != 4*passBatchQuads || len(verts[1]) != 400 || len(indices[1]) != 600 {
-		t.Fatalf("batches %d, sizes %d %d", len(verts), len(verts[0]), len(verts[len(verts)-1]))
-	}
-	for b := range verts {
-		for _, k := range indices[b] {
-			if int(k) >= len(verts[b]) {
-				t.Fatalf("batch %d index %d past %d vertices", b, k, len(verts[b]))
+	v, quads, i := e.doc.Viewer, e.passabilityQuads(), 0
+	v.forEachDrawnTile(func(col, row int) {
+		fill := e.passCellAt(image.Pt(col, row)).fill
+		if i >= len(quads) || quads[i].fill != fill {
+			t.Fatalf("fill %d of %d, want %v on cell %d,%d", i, len(quads), fill, col, row)
+		}
+		for k, w := range v.cellSpace().vertices(v.cam, col, row) {
+			if got := quads[i].verts[k]; got.DstX != w.DstX || got.DstY != w.DstY {
+				t.Fatalf("cell %d,%d corner %d at %v,%v, want %v,%v", col, row, k, got.DstX, got.DstY, w.DstX, w.DstY)
 			}
 		}
-		if verts[b][0].ColorA != float32(passClosedFill.A)/255 {
-			t.Errorf("batch %d colour %v", b, verts[b][0].ColorA)
-		}
-	}
-	if v, i := passBatches(nil); len(v) != 0 || len(i) != 0 {
-		t.Error("no fills drew a batch")
+		i++
+	})
+	if n := len(e.planFills().verts); i == 0 || i != len(quads) || n >= 4*i {
+		t.Fatalf("%d cells, %d fills on %d vertices", i, len(quads), n)
 	}
 }

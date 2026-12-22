@@ -80,8 +80,11 @@ func (v *Viewer) drawMap(dst *ebiten.Image) {
 type mapKeep struct {
 	terrain, layer, marked keptPicture
 	terrainKey             uint64
+	cellsKey, artKey       uint64 // the digests without the camera, of cells and art
 	drawing                bool
 	tiles                  tileBatch
+	cells                  cellPlan
+	art                    artPlan
 	over                   func(dst *ebiten.Image)
 	overKey                uint64
 	overDrawn              bool
@@ -122,6 +125,7 @@ func (k *mapKeep) drop() {
 		p.key = 0
 	}
 	k.tiles.drop()
+	k.cells, k.art = cellPlan{}, artPlan{}
 }
 
 // drawKeptMap is drawMap in the map editor: the pointer and an idle frame
@@ -130,8 +134,9 @@ func (k *mapKeep) drop() {
 // the last picture.
 func (v *Viewer) drawKeptMap(dst *ebiten.Image) {
 	k := &v.mapKeep
-	k.terrainKey = v.terrainFrameKey()
-	layerKey := v.mapFrameKey(k.terrainKey)
+	k.cellsKey, k.terrainKey = v.terrainFrameKey()
+	k.artKey = v.mapFrameKey(k.cellsKey)
+	layerKey := (k.artKey^k.terrainKey)*digestPrime ^ 2
 	markedKey := (layerKey^k.overKey)*digestPrime ^ 1
 	if k.over != nil && k.marked.reuse(dst, markedKey) {
 		v.mapReuses++
@@ -170,7 +175,9 @@ func (v *Viewer) drawTerrain(dst *ebiten.Image) {
 	}
 	v.terrainDraws++
 	k.tiles.gather(dst)
-	v.drawTerrainCells(&k.tiles)
+	if !v.gatherCells() {
+		v.drawTerrainCells(&k.tiles)
+	}
 	k.tiles.flush()
 	k.terrain.keep(dst, k.terrainKey)
 }
@@ -302,7 +309,9 @@ func (v *Viewer) drawMapLayers(dst *ebiten.Image) {
 	// drawArt owns the complete retained-overlay/shadow/projectile/body order
 	// (ANIM-047). Its existing static-object depth merge stays inside the body
 	// pass; all of this content remains below diagnostic glyphs and shroud.
-	v.drawArt(dst)
+	if !v.mapKeep.drawing || !v.gatherArt(dst) {
+		v.drawArt(dst)
+	}
 	if v.editorView {
 		return
 	}

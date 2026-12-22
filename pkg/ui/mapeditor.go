@@ -17,7 +17,6 @@ import (
 	"againrom/pkg/render/textfit"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type InspectionRecord struct {
@@ -443,6 +442,7 @@ type MapEditor struct {
 	keptMarks                   func(*ebiten.Image) // the kept map picture's mark pass (keepMarks)
 	docSeen                     *InspectionDocument // the document docGeneration last saw
 	docGen                      uint64              // docGeneration's number
+	fills                       [2]cellFills        // the cells' fills by fillKind
 	cancelledDrag               bool                // consume the remainder of a cancelled press
 	textSmoothingEnabled        bool
 	textOverlay                 textOverlay
@@ -1092,9 +1092,12 @@ func (e *MapEditor) drawMarks(dst *ebiten.Image, part editorMarkPart) {
 	if part != editorMarksPointer {
 		e.drawPassability(clip)
 	}
+	b, ink := &v.mapKeep.tiles, e.whiteInk()
+	b.gather(clip)
 	for _, s := range e.markLines(part) {
-		vector.StrokeLine(clip, s.x0, s.y0, s.x1, s.y1, 1, s.color, false)
+		b.stroke(ink, s)
 	}
+	b.flush()
 }
 
 type editorLine struct {
@@ -1143,7 +1146,7 @@ func (e *MapEditor) markLines(part editorMarkPart) []editorLine {
 			r.Cell, r.Footprint = r.Cell.Add(offset), r.Footprint.Add(offset)
 			dragRefused = placing && f.Dragged && f.RefusedRecords[RecordRef{Kind: r.Kind, Index: r.Index}]
 		}
-		issue := !e.view.hideIssues && (r.Warning != "" || e.report.flagged[findingKey(r.Kind, r.Index)])
+		issue := !e.view.hideIssues && (r.Warning != "" || e.report.flagged[RecordRef{Kind: r.Kind, Index: r.Index}])
 		chosen := i == e.selected || member
 		if !r.Spatial || (!issue && !chosen && r.Marker == "") {
 			continue

@@ -103,7 +103,7 @@ type reportState struct {
 	note    string
 	outcome string
 	sel     int
-	flagged map[string]bool
+	flagged map[RecordRef]bool
 	goals   []InspectionGoal // set while the rows are the script panel's arms
 	// copies holds, by row, the text Ctrl+C copies when it differs from the
 	// row's own text; hint is a line the panel shows under its rows.
@@ -116,8 +116,6 @@ type reportState struct {
 	// the top right corner of the editor window instead of the list popup.
 	corner bool
 }
-
-func findingKey(kind RecordKind, index int) string { return fmt.Sprintf("%s#%d", kind, index) }
 
 // ReportOpen reports whether the report panel is showing, and its findings.
 func (e *MapEditor) ReportOpen() ([]InspectionFinding, bool) {

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"againrom/pkg/mapload"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // The bits of the host's arm table, which the fixtures' documents carry.
@@ -306,4 +308,31 @@ func TestMapEditorTerrainListShowsSwatches(t *testing.T) {
 	if got := pic.RGBAAt(at1.X, at1.Y); got == (color.RGBA{0xff, 0xff, 0xff, 0xff}) {
 		t.Fatal("a row with no swatch draws one")
 	}
+}
+
+// passQuad is one planned fill: its corners in vertices order and its colour.
+type passQuad struct {
+	verts [4]ebiten.Vertex
+	fill  color.RGBA
+}
+
+// planQuads is the planned fills, one a cell, when on.
+func (e *MapEditor) planQuads(on bool) []passQuad {
+	if !on {
+		return nil
+	}
+	p := e.planFills()
+	out := make([]passQuad, len(p.index)/6)
+	for i, at := range p.index {
+		v := p.verts[at]
+		out[i/6].verts[quadIndices[i%6]] = v
+		out[i/6].fill = color.RGBA{uint8(v.ColorR*255 + 0.5), uint8(v.ColorG*255 + 0.5), uint8(v.ColorB*255 + 0.5), uint8(v.ColorA*255 + 0.5)}
+	}
+	return out
+}
+
+func (e *MapEditor) passabilityQuads() []passQuad { return e.planQuads(e.passabilityShown()) }
+
+func (e *MapEditor) borderQuads() []passQuad {
+	return e.planQuads(e.borderShown() && !e.passabilityShown())
 }

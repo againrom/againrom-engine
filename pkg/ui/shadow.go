@@ -26,6 +26,8 @@ type shadowDraw struct {
 	// Second marks a caster's second silhouette; Flat one drawn by the
 	// translated arm.
 	Second, Flat bool
+	// World is the world rectangle the shadow was culled on.
+	World image.Rectangle
 }
 
 func shadowWiden(rect image.Rectangle, slope float64, pivotRow int) image.Rectangle {
@@ -53,7 +55,8 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 
 	submit := func(rect image.Rectangle, frame *terrain.StaticFrame, alpha float32, mirror bool, slope float64, order artOrder) {
 		pivotRow := terrain.ShadowPivotRow(frame)
-		if _, ok := spriteScreenRect(shadowWiden(rect, slope, pivotRow), v.cam); !ok {
+		wide := shadowWiden(rect, slope, pivotRow)
+		if _, ok := spriteScreenRect(wide, v.cam); !ok {
 			return
 		}
 		originX := float64(rect.Min.X) + slope*float64(pivotRow)
@@ -66,6 +69,7 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 			Slope:      slope,
 			PivotRow:   pivotRow,
 			Mirror:     mirror,
+			World:      wide,
 		})
 	}
 
@@ -244,6 +248,9 @@ func (v *Viewer) drawShadows(target imageTarget) {
 }
 
 func (v *Viewer) drawShadow(target imageTarget, d shadowDraw) {
+	if p, ok := target.(*artPlan); ok {
+		p.cast = d.World
+	}
 	zoom := v.cam.Zoom
 	var op ebiten.DrawImageOptions
 	op.Filter = ebiten.FilterNearest
