@@ -2354,32 +2354,13 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// at and the digest of the state it starts from, rather than a box of zeros
 	// until the first frame lands.
 	mw.pushReadout()
-	// WHICH ROSTER SLOT THE LOCAL PARTICIPANT HOLDS, and since 0094 it is
-	// answered rather than declined.
-	//
-	// It is written HERE, once, on the statement that builds the world, rather
-	// than left at the viewer's zero value — for pushReadout's own reason. A
-	// value that is never written is indistinguishable from one that is written
-	// and happens to be zero, and this is the one line a session join changes; a
-	// viewer left at its zero value would need somebody to notice that the line
-	// was missing.
-	//
-	// IT WAS A ZERO UNTIL 0094 and the reason it stopped being one is not that the
-	// question got easier. This build's mission start puts the party on the local
-	// slot, so on the campaign path the answer is no longer the map's to invent —
-	// it is the start's, already made, and this line reads it rather than
-	// deriving anything. A session join replaces the source without touching the
-	// consumer.
-	//
-	// AND LEAVING THE ZERO WOULD NOT HAVE BEEN NEUTRAL, which is what settled it.
-	// The damage-numeral rule asks `e.Owner != localOwner` to decide which way a
-	// figure drifts, and that comparison came out "mine" for a party member only
-	// because BOTH sides were zero. Move one and every figure over the player's
-	// own units flips. The other consumer is the arming gate, which its own
-	// comment says goes live the day a nonzero value is pushed "with no other
-	// change anywhere": a player may now arm an attack with his own units
-	// selected and not with somebody else's.
+	// The roster slot of the local participant comes from the mission's start or
+	// the session join. Numeral drift, the arming gate and sight compare it with
+	// an entity's owner.
 	v.SetLocalOwner(mw.localSlot)
+	v.SetSharedSight(func(owner uint32) bool {
+		return mw.world != nil && mw.world.RevealsOwner(mw.localSlot, owner)
+	})
 	// WHAT A STEP ONTO A CELL WOULD COST A UNIT, handed over as the question
 	// and not as an answer.
 	//
@@ -5616,7 +5597,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			}
 		}
 		draw.Boundary = draw.Art.BoundaryOf(draw.Frame)
-		draw.BoundaryAlways = mw.files().boundaryAlways(mw.spellClientClass(e.ID, e.Class))
+		draw.BoundaryAlways = boundaryAlways(mw.spellClientClass(e.ID, e.Class))
 		draw.Frame = mw.ownerFrame(draw.Art, draw.Frame, e.Owner, draw.Stone)
 		kept = append(kept, draw)
 	}

@@ -105,31 +105,30 @@ func (v *Viewer) goldAvailable() uint32 {
 	return n - v.gold.held
 }
 
-// armGoldDrag reserves a drag's share in the preview. The share is one
-// thousand, or the whole available balance when shift is held; it never
-// exceeds the balance.
+// armGoldDrag reserves a drag's share in the preview. A purse of 0 or below,
+// read signed, holds its whole word as Shift does, so the preview shows none
+// (R2-ENGINE-5557, SHOP-250). Otherwise the share is one thousand or the whole
+// balance, never above the balance.
 func (v *Viewer) armGoldDrag(idx int, shift bool) {
 	v.gold.held = 0
 	if !v.isPurseCell(idx) || idx >= len(v.invSubject.PackCount) {
 		return
 	}
 	n := v.invSubject.PackCount[idx]
-	if int32(n) <= 0 {
-		return
-	}
-	if shift {
+	if int32(n) <= 0 || shift {
 		v.gold.held = n
 		return
 	}
 	v.gold.held = min(n, goldDragShare)
 }
 
-// releaseGoldDrag spends the held share as a request at a world cell, or
-// returns it to the preview when the release is not on the ground.
+// releaseGoldDrag spends the held share as a request at a world cell when the
+// release is on the ground and the share read signed is above zero; otherwise
+// it returns the share to the preview.
 func (v *Viewer) releaseGoldDrag(onGround bool, drop GoldDrop) {
 	drop.Amount = v.gold.held
 	v.gold.held = 0
-	if onGround && drop.Amount > 0 {
+	if onGround && int32(drop.Amount) > 0 {
 		v.gold.request, v.gold.requested = drop, true
 	}
 }
@@ -244,15 +243,38 @@ func (g *goldState) edit(keys TextInputKeys) TextInputState {
 // digits with one point, and an exponent (MENU-391).
 var goldNumber = regexp.MustCompile(`^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?`)
 
-// parseGoldAmount reads the edit text as MENU-391 does: the leading number
-// through a 32-bit float, its whole part, the low 32 bits. Text without digits
-// is amount zero here; the original converts an older stack value (DIV-2241).
-func parseGoldAmount(text string) int32 {
+// goldTextNumber scans the edit text's leading number through a 32-bit float
+// (MENU-391). Text without digits is zero; a number out of range keeps the
+// infinity ParseFloat returns.
+func goldTextNumber(text string) float64 {
 	f, _ := strconv.ParseFloat(goldNumber.FindString(strings.TrimSpace(text)), 32)
+	return f
+}
+
+// parseGoldAmount reads the edit text as the first game's MENU-391 rule does:
+// the leading number's whole part, the low 32 bits; a magnitude of 2^63 or more
+// is amount zero. Text without digits is amount zero here; the original
+// converts an older stack value (DIV-2241).
+func parseGoldAmount(text string) int32 {
+	f := goldTextNumber(text)
 	if math.Abs(f) >= 1<<63 {
 		return 0
 	}
 	return int32(int64(f))
+}
+
+// clampedGold is what the second game's amount takes from a purse
+// (R2-ENGINE-5550): zero when the number is not above zero, the purse when it
+// is above the purse, else the truncated number.
+func clampedGold(f float64, purse uint32) uint32 {
+	switch {
+	case !(f > 0):
+		return 0
+	case f > float64(purse):
+		return purse
+	default:
+		return uint32(f)
+	}
 }
 
 // takenGold is what an amount takes from a purse: the whole purse when the
@@ -266,10 +288,17 @@ func takenGold(amount int32, purse uint32) uint32 {
 }
 
 // submitGold is the action: it requests the admitted amount at the selected
-// owner's cell and closes the editor. An empty amount or purse requests
-// nothing.
+// owner's cell and closes the editor. The first game takes the MENU-391 amount
+// through takenGold; the second clamps the scanned number to the purse first
+// (R2-ENGINE-5550). An empty amount or purse requests nothing.
 func (v *Viewer) submitGold() {
-	amount := takenGold(parseGoldAmount(v.gold.text), v.goldAvailable())
+	available := v.goldAvailable()
+	var amount uint32
+	if v.missionScreen.InstalledGold {
+		amount = takenGold(parseGoldAmount(v.gold.text), available)
+	} else {
+		amount = clampedGold(goldTextNumber(v.gold.text), available)
+	}
 	v.gold = v.gold.closed()
 	if amount > 0 {
 		v.gold.request, v.gold.requested = GoldDrop{Amount: amount, AtSubject: true}, true

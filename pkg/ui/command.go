@@ -1706,22 +1706,16 @@ func (v *Viewer) clearAttackMode() { v.armed, v.attackHeld = false, false }
 // nothing downstream of this line can tell which one raised it.
 func (v *Viewer) attackMode() bool { return v.armed || v.attackHeld }
 
-// SetLocalOwner adopts which roster slot the LOCAL PARTICIPANT holds — the
-// other half of the arming gate's comparison.
-//
-// It is pushed by the tier that owns the world, in SetEntities' own shape and for
-// its own reason: the answer is that tier's and re-deriving it here would be a
-// second copy of it. ZERO IS NONE ESTABLISHED, so a caller that pushes nothing
-// leaves the gate open, which is what every caller written before this story
-// does.
+// SetLocalOwner adopts which roster slot the local participant holds: the other
+// half of the arming gate's comparison. Zero is none established, and the gate
+// is then open.
 func (v *Viewer) SetLocalOwner(owner uint32) { v.localOwner = owner; v.hover.valid = false }
 
-// LocalOwner is the slot last pushed, and it exists for AttackArmed's own reason
-// one function down: what the tier above pushed is otherwise observable only
-// through the two rules that consume it — the arming gate and the numeral's
-// drift — so a caller that pushed the wrong slot, or pushed none at all, would be
-// caught by whichever of those two somebody happened to exercise. This is the
-// value itself.
+// SetSharedSight pushes the question of whether an owner shares his sight with
+// the local participant. Nil shares none.
+func (v *Viewer) SetSharedSight(fn func(owner uint32) bool) { v.sightShared = fn }
+
+// LocalOwner is the slot last pushed.
 func (v *Viewer) LocalOwner() uint32 { return v.localOwner }
 
 // AttackArmed reports whether an attack is armed, mirroring EntityMarkers'

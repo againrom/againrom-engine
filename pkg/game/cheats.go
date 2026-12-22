@@ -95,7 +95,7 @@ func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
 
 // cheatMessage posts one line of a debug letter.
 func (mw *mapWorld) cheatMessage(line string) {
-	mw.view.PostMessage(line, ui.MessageWhite, 3*time.Second)
+	mw.view.PostMessage(line, ui.MessageWhite, mw.chatGame().letterTime)
 }
 
 // consoleLineLife is how long a chat line and a console reply stand (TEXT-206).
@@ -327,8 +327,11 @@ func (mw *mapWorld) cheatUnitStatistics() {
 		rows = append(rows, row)
 	}
 	for i, line := range unitStatisticsLines(rows) {
-		if hostile && i > 0 && line == "" {
-			continue
+		if hostile && line == "" {
+			if i > 0 {
+				continue
+			}
+			line = " " // one blank row; the list takes no empty post (R2-ENGINE-5551)
 		}
 		mw.cheatMessage(line)
 	}

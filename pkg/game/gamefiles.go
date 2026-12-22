@@ -26,9 +26,6 @@ type gameFiles struct {
 	heroLabelSpeakers   []int64
 	testMissionRefusals map[string]error
 	hover               ui.HoverProfile
-	// boundaryClass is the unit class whose boundary sheet is drawn with
-	// Smoothing off too, 0 for none.
-	boundaryClass int32
 	// dollSounds state how the mission inventory decides a figure change and
 	// the sfx.res members it plays; empty sources stay silent.
 	dollSounds dollSoundProfile
@@ -252,10 +249,14 @@ func (g *gameFiles) spellcasterValue(value, maxMana int32, spells uint32, person
 	return value
 }
 
-// boundaryAlways reports a unit class drawn with its boundary sheet whatever
-// the Smoothing option says.
-func (g *gameFiles) boundaryAlways(class int32) bool {
-	return g.boundaryClass != 0 && class == g.boundaryClass
+// ghostClass is the Ghost's unit class.
+const ghostClass = 69
+
+// boundaryAlways reports whether a unit class draws its boundary sheet with
+// Smoothing off: the Ghost keeps its boundary sheet in both games
+// (SPR256-167, R2-ENGINE-5554).
+func boundaryAlways(class int32) bool {
+	return class == ghostClass
 }
 
 // terrainCostsAddress is the installed Terrain cost table's address.
@@ -266,7 +267,6 @@ var firstGameFiles = gameFiles{
 	missionAutosaveSlot:  nextFreeSlot,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
 	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
-	boundaryClass:        69, // Ghost (SPR256-167)
 	editorTables:         firstEditorTables,
 	choiceCatalogs:       firstChoiceCatalogs,
 	hire:                 &tavernHires,
@@ -373,7 +373,6 @@ var secondGameFiles = gameFiles{
 	testMissionRefusals: map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:          secondCharacterFiles,
 	characterDelete:     true,
-	boundaryClass:       0,
 	editorCatalog:       secondEditorCatalog,
 	editorTables:        secondEditorTables,
 	choiceCatalogs:      secondChoiceCatalogs,
@@ -432,7 +431,7 @@ var secondGameFiles = gameFiles{
 	planeCosts:            terrainCostsAddress,
 	missionPackClosed:     true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientEntryWait: true},
+	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
 	gameMenu:              secondGameMenu,
 	missionBookClosed:     true,
 	dialogueDefault:       dialogueDefaultText,

@@ -1042,7 +1042,10 @@ func (v *Viewer) noticeLayout() Dialog {
 		state.Disabled = l.ButtonState.Disabled
 		l.ButtonState, l.SecondaryState = state, v.noticeSecondState
 		if l.TitleTop != 0 {
-			l.Title, l.TitleInk = v.Words().OutcomeText(v.noticeKind.row().terminal), l.TextColor
+			l.Title = v.Words().OutcomeText(v.noticeKind.row().terminal)
+			if l.TitleInk.A == 0 {
+				l.TitleInk = l.TextColor
+			}
 		}
 		l = l.WithBody(v.font, v.notice)
 	}

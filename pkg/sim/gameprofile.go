@@ -154,8 +154,6 @@ type gameProfile struct {
 	// weaponCastStamp: the activity stamp of a weapon-borne cast
 	// (weaponCastRuns).
 	weaponCastStamp weaponCastStampRule
-	// wellClock: the clock that returns a well's charges (wellClockRule).
-	wellClock wellClockRule
 	// flight: the transports that wait the Euclidean distance (flightsBySpeed).
 	flight flightRule
 	// castPayTime: when a book cast at another unit or a cell pays
@@ -477,7 +475,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				castReach:                  castReachFootprint,
 				castRecovery:               castRecoveryClamped,
 				weaponCastStamp:            weaponCastStampsStart,
-				wellClock:                  wellsByFullTick,
 				flight:                     flightNamedRows,
 				castPayTime:                payAtAdmission,
 				castPay:                    castPayAfterRefusal,
@@ -603,7 +600,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				castReach:                  castReachCell,
 				castRecovery:               castRecoveryLowByte,
 				weaponCastStamp:            weaponCastStampsRunEnd,
-				wellClock:                  wellsByTick,
 				flight:                     flightEveryRow,
 				castPayTime:                payAtWindUp,
 				castPay:                    castPayBeforeRefusal,

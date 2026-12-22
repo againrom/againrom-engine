@@ -51,13 +51,14 @@ func (v *Viewer) placementSight(p terrain.StructurePlacement) uint8 {
 	return v.structureSight(s.Owner, c, anchor)
 }
 
-// structureSight is the one sight state of a whole structure (UNIT-579, for the
-// second game R2-ENGINE-5376). The local player's own is seen. Of any other,
-// each column is read down the last FullHeight rows of the footprint, which
-// start above it when the art is taller; a cell in sight ends its column, and
-// the last column holding a known cell decides.
+// structureSight is the one sight state of a whole structure (UNIT-579,
+// R2-ENGINE-5376). The local player's own and those of an owner who shares
+// his sight are seen (R2-ENGINE-5555). Of any other, each column is read down
+// the last FullHeight rows of the footprint, which start above it when the art
+// is taller; a cell in sight ends its column, and the last column holding a
+// known cell decides.
 func (v *Viewer) structureSight(owner uint32, c *terrain.StructureClass, anchor image.Point) uint8 {
-	if owner != 0 && owner == v.localOwner {
+	if owner != 0 && v.seesOwner(owner) {
 		return FogVisible
 	}
 	state := FogUnseen

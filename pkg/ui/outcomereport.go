@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
@@ -17,6 +18,10 @@ type OutcomeGeometry struct {
 	// TitleTop heads the page with the failure title at that Dialog.TitleTop;
 	// Fit is the page's height by its body.
 	TitleTop int
+	// TitleLeft starts the title at the text box's left edge.
+	TitleLeft bool
+	// TitleInk is the title's ink when its alpha is nonzero.
+	TitleInk color.RGBA
 	Fit      pageFit
 }
 
@@ -60,7 +65,7 @@ func (g OutcomeGeometry) onto(l, base Dialog) Dialog {
 	l.Button = pick(g.Button, base.Button)
 	l.SecondaryButton = pick(g.Secondary, base.SecondaryButton)
 	l.FrameInset, l.CenterText = g.FrameInset, g.CenterText
-	l.TitleTop, l.Fit = g.TitleTop, g.Fit
+	l.TitleTop, l.TitleLeft, l.TitleInk, l.Fit = g.TitleTop, g.TitleLeft, g.TitleInk, g.Fit
 	return l
 }
 
@@ -84,6 +89,8 @@ func SecondGameOutcomeReport() OutcomeReport {
 		Failure: OutcomeGeometry{
 			Box:        fail.Rectangle,
 			TitleTop:   44,
+			TitleLeft:  true,
+			TitleInk:   messageInkColor(MessageGrey),
 			Text:       image.Rect(40, 68, w-40, h-76),
 			Button:     image.Rect(w/8, h-96, 7*w/8, h-72),
 			Secondary:  image.Rect(w/8, h-72, 7*w/8, h-48),

@@ -69,7 +69,7 @@ type ambientController struct {
 	device      AmbientDevice
 	draws       *random.Stream
 	next        time.Time
-	entryWait   bool // see MissionScreen.AmbientEntryWait
+	delay       AmbientDelay // see MissionScreen.AmbientDelay
 	loop        [ambientLoopCount]ambientLoopState
 	origin      image.Point
 	originReady bool
@@ -84,12 +84,10 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 		return
 	}
 
-	// The view starts with deadline zero, so the first scan is due
-	// (ANIM-448). A deadline with no eligible objects remains due, so an object
-	// entering the camera can satisfy it on the next presentation frame.
-	if c.entryWait && c.next.IsZero() {
-		c.next = now.Add(c.nextDelay())
-	}
+	// The view's timer starts at zero, so the first scan is due at once
+	// (ANIM-448); a sound then waits one delay (R2-ENGINE-5553). A deadline
+	// with no eligible objects remains due, so an object entering the camera
+	// can satisfy it on the next presentation frame.
 	moved := !c.originReady || c.origin != s.geometry.Origin
 	due := gateAfter.reached(c.next, now)
 	if !s.hasView {
@@ -198,7 +196,11 @@ func (c *ambientController) stop() {
 }
 
 func (c *ambientController) nextDelay() time.Duration {
-	return time.Duration(10000+c.draws.Raw()/2) * time.Millisecond
+	base, div := c.delay.Base, c.delay.Div
+	if div == 0 {
+		base, div = 10000, 2
+	}
+	return time.Duration(base+c.draws.Raw()/div) * time.Millisecond
 }
 
 // ambientBirdWins mirrors the executable's count-ratio draw. FireObject is a
@@ -283,7 +285,7 @@ func (v *Viewer) SetAmbientAudio(ones audio.Player, bank SoundBank, device Ambie
 	}
 	v.StopAmbient()
 	v.ambient = newAmbientController(bank, ones, device, draws)
-	v.ambient.entryWait = v.missionScreen.AmbientEntryWait
+	v.ambient.delay = v.missionScreen.AmbientDelay
 }
 
 // SetAmbientWallFire replaces the live Wall of Fire source cells. The copy and

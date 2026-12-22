@@ -32,9 +32,8 @@ type MissionScreen struct {
 	// MultiUnitItemCast lets an inventory-selected scroll cast for its own
 	// unit even while several units are selected (R2-ENGINE-4315).
 	MultiUnitItemCast bool
-	// AmbientEntryWait holds a map's first bird or crow for one full delay; the
-	// first game's first scan is due at once (ANIM-448).
-	AmbientEntryWait bool
+	// AmbientDelay is the wait after a bird or crow before the next scan.
+	AmbientDelay AmbientDelay
 	// InstalledGold is the first game's Drop Gold (MENU-321): its installed
 	// labels and hints, a dialog that keeps the caret, the selection and the
 	// focus of its last use, and dragged gold that goes to a unit's cell.
@@ -43,6 +42,16 @@ type MissionScreen struct {
 	// unit's owner colour, starting off by the unit class's TileSize
 	// (ANIM-329). Off keeps the authored colours and a scale of one.
 	OwnerRampNumerals bool
+	// EffectBoundaryAlways draws spell and shot pictures with their
+	// boundary sheet kept with Smoothing off (R2-ENGINE-5554); off, they
+	// need the option (REG-PROJ-087).
+	EffectBoundaryAlways bool
+}
+
+// AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of
+// 0..32767 over Div. The zero value is the first game's 10000 and 2.
+type AmbientDelay struct {
+	Base, Div int
 }
 
 // ShroudEdge is the shading of one shroud quad.

@@ -157,8 +157,9 @@ func TestStructureSightIsTheLastKnownColumns(t *testing.T) {
 		{"seen above the footprint only", [3][3]uint8{{s, s, s}, {}, {}}, 2, FogVisible},
 		{"black", [3][3]uint8{}, 2, FogUnseen},
 		{"black, the local player's own", [3][3]uint8{}, 1, FogVisible},
+		{"black, an owner who shares his sight", [3][3]uint8{}, 3, FogVisible},
 	} {
-		v := &Viewer{localOwner: 1}
+		v := &Viewer{localOwner: 1, sightShared: func(o uint32) bool { return o == 3 }}
 		plane := make([]byte, 64)
 		for y, row := range c.rows {
 			copy(plane[(y+2)*8+2:], row[:])

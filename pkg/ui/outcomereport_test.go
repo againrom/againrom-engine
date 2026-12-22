@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"strings"
 	"testing"
 
@@ -61,7 +62,8 @@ func TestSecondGameFailurePageGeometry(t *testing.T) {
 			t.Fatalf("%d lines: text %v, buttons %v %v", c.lines, l.Text, l.Button, l.SecondaryButton)
 		}
 		lines := layoutDialog(l, f).Lines
-		if title := lines[0]; title.At.Y != 48 || title.Runs[0].Text != v.Words().OutcomeText(true) {
+		if title := lines[0]; title.At.X != 40 || title.At.Y != 48 || title.Runs[0].Text != v.Words().OutcomeText(true) ||
+			title.Ink != (color.RGBA{210, 210, 210, 255}) {
 			t.Fatalf("%d lines: title %+v", c.lines, title)
 		}
 	}

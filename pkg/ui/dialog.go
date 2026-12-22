@@ -78,10 +78,13 @@ type Dialog struct {
 	// and its rows' or lines' ink; HeadInks the heads' inks by index.
 	// TextLeft starts a text window's lines at its text box's left edge;
 	// TitleTop, when set, is its title box's offset below its top.
+	// TitleLeft starts the title at the text box's left edge instead of
+	// centring it.
 	TitleInk, TextInk color.RGBA
 	HeadInks          []color.RGBA
 	TextLeft          bool
 	TitleTop          int
+	TitleLeft         bool
 	// Display turns a word into the bytes the font draws; nil is as given.
 	Display func(string) string
 
@@ -426,7 +429,11 @@ func layoutDialog(s Dialog, f *text.Font) dialogLayout {
 	}
 	display := dialogDisplayOf(s)
 	if !l.HeadingBox.Empty() {
-		l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, display(s.Title), l.HeadingBox), s.TitleInk))
+		title := townShellTitleLine(f, display(s.Title), l.HeadingBox)
+		if s.TitleLeft {
+			title.At.X = b.Min.X + s.Text.Min.X
+		}
+		l.Lines = append(l.Lines, inkedLine(title, s.TitleInk))
 	}
 	if s.listed() {
 		placeDialogListRows(&l, s, f, others, heads)

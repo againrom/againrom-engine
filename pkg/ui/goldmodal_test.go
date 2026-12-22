@@ -130,15 +130,25 @@ func TestPurseDragWithShiftTakesTheBalanceAndShareIsBounded(t *testing.T) {
 		t.Fatalf("a purse of 70 held %d", v.GoldHeld())
 	}
 
-	// A purse below zero gives no coin (DIV-6129) or editor (SHOP-250).
+	// A purse of 0 or below holds its whole word (R2-ENGINE-5557, SHOP-250):
+	// the preview shows none, a release requests nothing and the editor stays
+	// closed.
 	a, v = purseApp(t)
 	g = purseGesture{t, a}
 	v.SetInventorySubject(InventorySubject{ID: 5, Pack: v.invSubject.Pack, PackCount: []uint32{1, 1<<32 - 100}, PackPurse: []bool{false, true}})
 	g.press(cx, cy, true)
 	g.move(cx+3*TapSlop, cy, true)
+	if v.GoldHeld() != 1<<32-100 || v.previewSubject().PackCount[1] != 0 {
+		t.Fatalf("a purse of -100 held %d, preview %d, want %d and 0", v.GoldHeld(), v.previewSubject().PackCount[1], uint32(1<<32-100))
+	}
+	gx, gy = g.ground()
+	g.release(gx, gy)
+	if req, ok := v.TakeGoldDrop(); ok {
+		t.Fatalf("a purse of -100 released %+v", req)
+	}
 	v.openGoldModal()
-	if v.GoldHeld() != 0 || v.goldModalOpen() {
-		t.Fatalf("a purse of -100 held %d, editor open %t", v.GoldHeld(), v.goldModalOpen())
+	if v.goldModalOpen() {
+		t.Fatal("a purse of -100 opened the editor")
 	}
 }
 
@@ -256,6 +266,8 @@ func TestPurseEditorClampsToTheBalanceAndRefusesUnparsableText(t *testing.T) {
 		want uint32
 	}{
 		{"above the purse", "99999999999", 2500},
+		{"wraps no more", "3000000000", 2500},
+		{"past the range", "1e400", 2500},
 		{"exact", "2500", 2500},
 		{"fraction truncates", "12.9", 12},
 		{"zero", "", 0},

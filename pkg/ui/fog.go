@@ -141,13 +141,19 @@ func (v *Viewer) ToggleFogReveal() bool {
 // FogRevealed reports whether the reveal is on now.
 func (v *Viewer) FogRevealed() bool { return v.fogReveal }
 
+// seesOwner reports whether the local participant sees owner's things as his
+// own: owner is the local participant's, or sightShared says owner shares
+// his sight with him. Zero never shares.
+func (v *Viewer) seesOwner(owner uint32) bool {
+	return owner == v.localOwner || (owner != 0 && v.sightShared != nil && v.sightShared(owner))
+}
+
 // fogGateEntity reports whether a unit at (col,row) owned by owner may be
-// drawn now: a unit the local participant owns is drawn whatever its cell
-// answers — command already reads the same comparison for the arming gate
-// (command.go's canArmAttack) — and every other unit only while its cell
-// is FogVisible right now, not merely explored.
+// drawn now: one the local participant sees as his own is drawn whatever its
+// cell answers — command reads the same comparison for the arming gate
+// (command.go's canArmAttack) — and every other only while its cell is FogVisible.
 func (v *Viewer) fogGateEntity(owner uint32, col, row int) bool {
-	return owner == v.localOwner || v.fogAt(col, row) == FogVisible
+	return v.seesOwner(owner) || v.fogAt(col, row) == FogVisible
 }
 
 // fogGateSack reports whether a ground sack at (col,row) may be drawn now:

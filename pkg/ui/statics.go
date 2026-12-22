@@ -327,7 +327,8 @@ func (v *Viewer) spritePair(base staticScreenRect, boundary *terrain.StaticFrame
 	if spriteVisible(base.screenRect, v.cam) {
 		out = append(out, base)
 	}
-	if boundary == nil || !v.graphics.Smoothing && !base.BoundaryAlways {
+	always := base.BoundaryAlways || base.Effect != nil && v.missionScreen.EffectBoundaryAlways
+	if boundary == nil || !v.graphics.Smoothing && !always {
 		return out
 	}
 	sibling := base

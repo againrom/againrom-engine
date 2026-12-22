@@ -1466,6 +1466,11 @@ type Viewer struct {
 	// which slot a participant holds is that path's answer and not the map's.
 	localOwner uint32
 
+	// sightShared answers whether an owner shares his sight with the local
+	// participant. Nil shares none, so every viewer that pushes nothing sees
+	// only its own units.
+	sightShared func(owner uint32) bool
+
 	// fogPlane is a participant's fog-of-war plane, one byte per map cell in
 	// row-major order — FogUnseen/FogExplored/FogVisible — and
 	// fogCols/fogRows are its OWN dimensions, all three pushed together by

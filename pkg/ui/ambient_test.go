@@ -321,21 +321,28 @@ func TestAmbientWallFireStartsAndStopsWithItsCoverage(t *testing.T) {
 }
 
 // ANIM-448: the first scan of an opened map is due at once and calls the bird
-// or crow in view. The second game's entry wait holds it for one full delay.
+// or crow in view. Later scans wait the game's delay: 10000+rand/2 ms for the
+// zero value, 5000+rand/7 ms in the second game (R2-ENGINE-5553).
 func TestAmbientFirstScanOfAMapIsDueAtOnce(t *testing.T) {
 	bank := &ambientBank{samples: map[int]audio.Sample{ambientCrowSlot: ambientSample(70)}}
 	now := time.Unix(20, 0)
 	s := ambientSnapshot{geometry: audio.ViewGeometry{Span: image.Pt(20, 20)}, hasView: true, crows: []image.Point{image.Pt(12, 10)}}
-	for _, wait := range []bool{false, true} {
+	for _, delay := range []AmbientDelay{{}, {Base: 5000, Div: 7}} {
 		ones := &ambientOneShot{}
-		v := &Viewer{missionScreen: MissionScreen{AmbientEntryWait: wait}}
+		v := &Viewer{missionScreen: MissionScreen{AmbientDelay: delay}}
 		v.SetAmbientAudio(ones, bank, nil, random.NewStream(71))
 		v.ambient.update(now, s)
-		if want := map[bool]int{false: 1}[wait]; len(ones.samples) != want {
-			t.Errorf("entry wait %v: %d calls on the first scan, want %d", wait, len(ones.samples), want)
+		if len(ones.samples) != 1 {
+			t.Errorf("delay %+v: %d calls on the first scan, want 1", delay, len(ones.samples))
 		}
-		if !v.ambient.next.After(now.Add(9 * time.Second)) {
-			t.Errorf("entry wait %v: next deadline %v", wait, v.ambient.next)
+		base, div := delay.Base, delay.Div
+		if div == 0 {
+			base, div = 10000, 2
+		}
+		lo := now.Add(time.Duration(base) * time.Millisecond)
+		hi := now.Add(time.Duration(base+32767/div) * time.Millisecond)
+		if v.ambient.next.Before(lo) || v.ambient.next.After(hi) {
+			t.Errorf("delay %+v: next deadline %v outside [%v, %v]", delay, v.ambient.next, lo, hi)
 		}
 	}
 }

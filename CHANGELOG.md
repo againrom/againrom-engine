@@ -118,6 +118,14 @@ modder or developer can notice gets no entry.
 - [ROM2] The items page of a second-game mod now says for whom an added piece of armour is: anyone, fighters or mages.
 - [ROM2] The New trigger button of the map editor's Scenario window works on a second-game map; it was off there.
 - [ROM2] The trigger wizard offers the first game's ready checks on a second-game map: a unit near a point or another unit, a sack on a cell, an item held or not, a variable, the loss of a unit, "always" and others. Their areas are drawn on the map.
+- [ROM2] A magic well now refills one charge about once a minute at normal speed, as in the original; it refilled every few seconds.
+- [ROM2] A bird or a crow in view when a mission opens or a save loads now calls at once, and the next one after 5 to 10 seconds, as in the original; each call used to wait 10 to 26 seconds.
+- [ROM2] With Smoothing off, ghosts, spells and shots keep their soft edges, as in the original.
+- [ROM2] The title of the "mission failed" page stands at the left in light grey, as in the original.
+- [ROM2] Dropping gold: any number larger than your purse, however large, now drops the whole purse.
+- [BASE] A coin on a purse below zero, once lifted, shows 0 in the pack until you let it go, as in the original.
+- [ROM2] On a multiplayer map the buildings of a player who shares his sight with you stay named and can be pointed at, even out of your own sight.
+- [ROM2] With cheats unlocked, the lines of the Alt+letter debug keys now stay for 10 seconds, as in the original, instead of 3, and Alt+U has its empty line under the heading.
 
 ## 0.177.0
 
