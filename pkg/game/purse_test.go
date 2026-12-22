@@ -34,8 +34,8 @@ func TestEnqueueGoldDropReservesThePreviewAndClampsToIt(t *testing.T) {
 		t.Fatalf("server purse %d shown %d, want 2500 and 1800", w.Purse(sim.SelfSlot), inventoryGold(mw.invSubject))
 	}
 
-	mw.enqueueGoldDrop(ui.GoldDrop{Amount: 1 << 31, X: 4, Y: 4})
-	if len(mw.pending) != 2 || mw.pending[1] != sim.DropGold(sim.SelfSlot, 1800, sim.CellPoint{X: 4, Y: 4}) {
+	mw.enqueueGoldDrop(ui.GoldDrop{Amount: 1 << 31, Primary: 7, Over: 7})
+	if len(mw.pending) != 2 || mw.pending[1] != sim.DropGold(sim.SelfSlot, 1800, sim.CellPoint{X: 3, Y: 3}) {
 		t.Fatalf("an oversized request was not clamped to the previewed 1800: %+v", mw.pending)
 	}
 	mw.enqueueGoldDrop(ui.GoldDrop{Amount: 5, AtSubject: true})

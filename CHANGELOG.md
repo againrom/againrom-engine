@@ -122,6 +122,15 @@ modder or developer can notice gets no entry.
 - [ROM1] Stop in Sound Options now fades the music out in about 0.7 seconds, as in the original; before, it was cut off at once.
 - [BASE] Changing Random Order while the music fades out after Stop no longer cuts it off.
 - [ROM1] When one mission leads straight to the next, the inventory strip, the spell book, the tip box and the selected heroes now stay as they were, as in the original; before, the next mission opened with all of them closed and nobody selected.
+- [BASE] In the mission inventory a worn item you drag and let go on the figure again stays worn; before, letting it go on its own place took it off. A double click or a drag to the bag still takes it off.
+- [BASE] With several units selected a worn item can no longer be taken off the figure, and an item is dropped on the ground only while exactly one unit is selected, as in the original.
+- [BASE] A worn item let go over the spell book goes to the bag, as in the original.
+- [ROM2] Gold dragged from the bag onto the map now falls at the feet of the selected unit, or of a hero under the pointer within two cells of it, as in the original; before, it fell where you pointed.
+- [ROM2] The quest crowns and the Quest Documents can no longer be dragged out of the mission bag, as in the original.
+- [ROM2] A double click on the Quest Documents in a mission now opens the documents page; before, nothing happened, and a quest rune opened it instead.
+- [ROM2] A potion can now be drunk in the town shop, by a double click or a drag onto the figure; before, the shop refused it.
+- [ROM2] After you load a game your marks on the minimap are green, and stay green in the missions that follow, as in the original; in a new game they are light blue.
+- [ROM2] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
 
 ### For map makers and modders
 

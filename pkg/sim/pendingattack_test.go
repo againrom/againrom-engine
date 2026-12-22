@@ -241,7 +241,7 @@ func unitChosenDuringAStrikeAtABuilding(t *testing.T) {
 }
 
 // Script check 9 answers the order's victim: the queued one of a walking
-// order, 0 for a turning one, and the active one in the second game.
+// order and 0 for a turning one. Without the rule it is the active one.
 func checkReadsTheOrdersVictim(t *testing.T) {
 	t.Helper()
 	for _, tc := range []struct {

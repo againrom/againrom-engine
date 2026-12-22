@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -503,4 +504,16 @@ func resolveArmorCell(cell string, table *Table) (data.Armor, sim.ItemInstance, 
 		return data.Armor{}, sim.ItemInstance{}, err
 	}
 	return a, sourceDefenceItem(equipmentInstance(a.Code, effects, table.Armors, table), sim.SourceArmor, uint8(a.Slot), a.Defence, a.Absorption, a.Weight), nil
+}
+
+// MagicItemRowHolds reports that code is a carried item whose table row name,
+// English in every install, holds one of words. It is a rule's test, not a
+// name to show.
+func MagicItemRowHolds(t *Table, code data.ItemCode, words ...string) bool {
+	row := int(uint8(code))
+	if code.Family() != data.ItemCarried || t == nil || t.MagicItems == nil || row >= t.MagicItems.Len() {
+		return false
+	}
+	name := t.MagicItems.EntryName(row)
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(name, w) })
 }

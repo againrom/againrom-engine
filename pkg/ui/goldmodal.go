@@ -39,10 +39,9 @@ const (
 // selected inventory owner's own cell, which the tier above reads. A drag that
 // names a Primary, the one selected unit, goes to that unit's cell or to the
 // one of Over, the unit under the pointer (else Primary), as the tier above
-// decides. Otherwise X and Y are the released world cell.
+// decides.
 type GoldDrop struct {
 	Amount        uint32
-	X, Y          int32
 	AtSubject     bool
 	Primary, Over uint32
 }
@@ -133,14 +132,10 @@ func (v *Viewer) releaseGoldDrag(onGround bool, drop GoldDrop) {
 	}
 }
 
-// goldDropAt is the drop a purse drag released at (x, y) asks for. The first
-// game sends a unit's cell, never the ground's, and only while exactly one
-// object is selected (MENU-321).
+// goldDropAt is the drop a purse drag released at (x, y) asks for: a unit's
+// cell, never the ground's, and only while exactly one object is selected
+// (MENU-321, R2-ENGINE-5670).
 func (v *Viewer) goldDropAt(x, y int) (GoldDrop, bool) {
-	if !v.missionScreen.InstalledGold {
-		cx, cy := v.dropCellAt(x, y)
-		return GoldDrop{X: cx, Y: cy}, true
-	}
 	present := presentSelected(v.sel, v.entities)
 	if len(present) != 1 {
 		return GoldDrop{}, false

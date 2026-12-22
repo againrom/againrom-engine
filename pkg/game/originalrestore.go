@@ -357,6 +357,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		if p.Participant == 0 {
 			s.Town.gold = purseGold(p.Money)
 			s.Town.playerColor = uint8(p.Fields.Value["F44"])
+			s.Town.loadedMark = s.Town.playerColor > 1
 			break
 		}
 	}

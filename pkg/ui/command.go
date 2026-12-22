@@ -1020,7 +1020,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// pixel still falls through to the inventory for the figure's drag.
 	//
 	// TOWN-348, DIV-315
-	if !v.dragActive && in.PrimaryPressed && in.PrimaryDouble {
+	if !v.dragActive && in.PrimaryPressed && in.PrimaryDouble && v.oneSelected() {
 		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
 			v.invDollUnequipRequest = slot + 1
 			v.paneCornerGrab = false
@@ -1101,13 +1101,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 				// to move, which is a different mechanism from the mask this
 				// story builds) — dragCandKind stays dragNone from the reset
 				// above.
-			} else if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
-				// THE DRAG MACHINE'S SECOND SOURCE, and round 1's "press to take
-				// off" both start here: a press on the doll figure's own slot
-				// pixels — dollHover's own mask lookup, the same one the
-				// hover popup reads (itempopup.go) — is a candidate this gesture
-				// may still resolve as a tap (the release handling below) or arm
-				// into a drag (the check right after this block).
+			} else if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok && v.oneSelected() {
+				// The drag machine's second source: a press on the figure's own
+				// slot pixels, while exactly one unit is selected (TOWN-774,
+				// R2-ENGINE-5671).
 				v.dragCandKind, v.dragCandIdx = dragFromDoll, slot
 			}
 
@@ -1123,7 +1120,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		// — Pack[idx] for a pack origin, Slots[idx] for a doll origin, the SAME
 		// icon the worn box already draws for that slot — so dragItemPresent has
 		// a picture to carry with no archive read of its own.
-		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= TapSlop {
+		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= TapSlop && !v.candidateFixed() {
 			v.dragActive = true
 			v.dragWhole = in.ShiftHeld || in.Viewer.Shift
 			switch v.dragCandKind {
@@ -1141,42 +1138,18 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 
 		if in.PrimaryReleased {
-			// A RELEASE BACK ON THE DRAG CANDIDATE'S OWN ORIGIN CELL IS A TREMOR OR
-			// DRAG RETURN, not a drag to another surface. TapSlop is a 4-pixel
-			// Manhattan threshold accumulated over the whole press, held against a
-			// 48-pixel pack cell (invCellSize) or a doll slot of any size: a hand's
-			// own tremor crosses it while the gesture never leaves the cell or slot
-			// it began on. originSame asks the question once, ahead of the switch
-			// below, for both origins: a double-click's pack cell equips, and a
-			// doll slot's armed drag returning to that slot unequips. A single
-			// click on a doll slot was the old tap-to-unequip and raises nothing.
+			// A release back on the pack cell the press began on is a tremor of
+			// its double click, not a drag. A worn item let go on the figure, on
+			// its own slot or another, stays worn by owner ruling (TOWN-774,
+			// R2-ENGINE-5671).
 			originSame := false
-			switch v.dragCandKind {
-			case dragFromPack:
-				if cell, ok := v.inventoryPackCellAt(in.CursorX, in.CursorY); ok && cell == v.dragCandIdx {
-					originSame = true
-				}
-			case dragFromDoll:
-				// dollHoverUnsuppressed, NOT dollHover (round-2
-				// adversarial review, tenth pass, counterexample 1): while this drag has
-				// armed, refreshDollDrag (pkg/game) pushes a suppressed mask with the
-				// origin slot's own code cleared, and dollHover reads that mask
-				// whenever the suppression is in force — so it can never answer the
-				// origin's own index at a release, and this arm of originSame was
-				// unreachable for any release reached with an armed drag. The origin's
-				// identity does not change because the drawn picture did; the
-				// unsuppressed variant reads v.invSubject.SlotMask directly, in force
-				// before the drag suppressed anything, which is the question this
-				// comparison asks.
-				if slot, ok := dollSlotAt(v.dollHoverUnsuppressed(), image.Pt(in.CursorX, in.CursorY)); ok && slot == v.dragCandIdx {
-					originSame = true
-				}
+			if v.dragCandKind == dragFromPack {
+				cell, ok := v.inventoryPackCellAt(in.CursorX, in.CursorY)
+				originSame = ok && cell == v.dragCandIdx
 			}
 			switch {
-			case originSame && v.dragCandKind == dragFromPack && v.invEquipTap:
+			case originSame && v.invEquipTap:
 				v.packCellTap(v.dragCandIdx)
-			case originSame && v.dragCandKind == dragFromDoll && v.dragActive:
-				v.invDollUnequipRequest = v.dragCandIdx + 1
 			case v.dragActive:
 				// THE DRAG MACHINE'S RELEASE (1005 spec): a pack origin released
 				// over the doll box raises the SAME one-shot request a double-
@@ -1220,7 +1193,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					case onPane && p.In(box):
 						v.invEquipRequest = v.dragCandIdx + 1
 					case v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
-						!v.groundSurfaceCaptures(in.CursorX, in.CursorY):
+						!v.groundSurfaceCaptures(in.CursorX, in.CursorY) && v.oneSelected():
 						// THE GROUND DROP (1005 round 2, `ITEM-DROP-008`,
 						// `DIV-088`): a release outside every inventory box AND
 						// every other HUD surface — groundSurfaceCaptures' own
@@ -1247,26 +1220,14 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					// request: the item returns to its origin exactly as before
 					// this story's ground drop existed.
 				case dragFromDoll:
-					// packBarArea, NOT packBar (round-2 adversarial review, fifth pass,
-					// counterexample D): under a subject-led multi-selection packBar
-					// answers false (inventoryEligible's own narrow gate), but
-					// inventoryCaptures — asked one line below, and now armed exactly
-					// because this is a live dragFromDoll release — still reserves that
-					// same screen rectangle as the inventory's own ground. Reading the
-					// narrow packBar here left the gesture recognised (inventoryCaptures
-					// true, so the ground-drop arm below never fired) but unresolved (inBar
-					// false, so neither request was raised either) — the drag simply
-					// vanished, the item snapping back to its origin with no unequip and no
-					// drop. packBarArea is the same rectangle packBar draws with the
-					// eligibility gate dropped, so an ordinary single-selection release is
-					// unaffected: packBar and packBarArea agree whenever packBar itself
-					// would answer true.
-					bar, inBar := v.packBarArea()
+					// The book gives a worn item to the pack as the pack bar does
+					// (TOWN-774, R2-ENGINE-5670).
+					bar, _, inBar := v.packBar()
 					switch {
-					case inBar && p.In(bar):
+					case inBar && p.In(bar), v.spellbookCaptures(in.CursorX, in.CursorY):
 						v.invDollUnequipRequest = v.dragCandIdx + 1
 					case v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
-						!v.groundSurfaceCaptures(in.CursorX, in.CursorY):
+						!v.groundSurfaceCaptures(in.CursorX, in.CursorY) && v.oneSelected():
 						// worn is true: the origin is equipment slot
 						// dragCandIdx (zero-based, dollHover's own
 						// numbering). groundSurfaceCaptures, not
@@ -1289,19 +1250,6 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 				if cell, ok := v.inventoryPackCellAt(in.CursorX, in.CursorY); ok && cell == v.dragCandIdx {
 					v.packCellTap(cell)
 				}
-				// THE PLAIN TAP FOR A DOLL ORIGIN NEEDS NO CASE HERE (removed, round-2
-				// adversarial review, tenth pass, counterexample 5): "originSame &&
-				// v.dragCandKind == dragFromDoll" above already resolves every release
-				// that names the drag candidate's own doll slot, whether or not TapSlop
-				// was crossed getting there. A case testing the same condition again
-				// here — v.dragCandKind == dragFromDoll with dollHover's slot ==
-				// v.dragCandIdx — is reached only once originSame has already answered
-				// false for that exact comparison and v.dragActive is false, and a drag
-				// that never armed never pushes a suppression, so dollHover and
-				// dollHoverUnsuppressed read the identical mask in that state:
-				// the case's own condition could never differ from originSame's, and it
-				// is unreachable. It carried "press to take off" — this story's
-				// primary gesture — on code that never ran.
 			}
 			v.dragActive = false
 			v.dragCandKind = dragNone

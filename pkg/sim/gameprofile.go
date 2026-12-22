@@ -668,6 +668,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				seededRange:                rangeDrawOriginal,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
+					queuedVictim:     queuedVictimCopied,
 					defendStep:       defendStepFine,
 					collectSacks:     true,
 					idleRanking:      targetIdleDistance,

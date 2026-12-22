@@ -226,6 +226,11 @@ type gameFiles struct {
 	generator generatorProfile
 	// hire is the game's hire rows, moment and cost (hire.go).
 	hire *hireProfile
+	// opensDocuments names the item codes whose use opens the documents panel.
+	opensDocuments func(data.ItemCode) bool
+	// packFixed names the carried items no drag lifts off the mission strip;
+	// nil lets every item be dragged.
+	packFixed func(table *mapload.Table, code data.ItemCode, network bool) bool
 }
 
 func (f *gameFiles) spellTakesBody(id uint32) bool {
@@ -273,6 +278,8 @@ const terrainCostsAddress = worldPrefix + "data/map.reg"
 const guardRangeAddress = worldPrefix + "data/ai.reg"
 
 var firstGameFiles = gameFiles{
+	opensDocuments:       data.RaisesDocuments,
+	packFixed:            nil,
 	messagePolicy:        latchMessagePolicy,
 	missionAutosaveSlot:  nextFreeSlot,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
@@ -443,6 +450,8 @@ var secondGameFiles = gameFiles{
 	planeCosts:            terrainCostsAddress,
 	guardRange:            guardRangeAddress,
 	missionPackClosed:     true,
+	opensDocuments:        secondOpensDocuments,
+	packFixed:             secondPackFixed,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
 	gameMenu:              secondGameMenu,

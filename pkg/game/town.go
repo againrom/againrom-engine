@@ -128,6 +128,11 @@ type Town struct {
 	// left; 0, the constructor's value, before either (SAV-1359).
 	playerColor uint8
 
+	// loadedMark is set by a LOAD that gives the local Player a colour of a
+	// map; the second game then draws its marks in that colour for the rest of
+	// the session, new missions included (R2-ENGINE-5673). A SAVE holds none.
+	loadedMark bool
+
 	// tavernStockIDs are the ids of the tavern's stock units of types 1..15
 	// that the last town LOAD gives (loadedTavernStockIDs); nil before any,
 	// when the walk takes the fitted phase. Replaced whole, never edited.

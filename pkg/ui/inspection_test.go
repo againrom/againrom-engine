@@ -221,7 +221,7 @@ func TestInspectionLeavesCommandHotkeysOnActualSelection(t *testing.T) {
 	a.flow.stance = func(id uint32, _ StanceOrder) { actors = append(actors, id) }
 	for _, ref := range []InspectionSubject{{InspectionUnit, 7}, {InspectionStructure, 7}} {
 		inspectionHover(t, a, v, ref)
-		if !v.inventoryEligible() || !v.dollInventoryActive() {
+		if !v.inventoryEligible() {
 			t.Fatal("hover changed inventory eligibility")
 		}
 		in := atFrame(v.winCursorX, v.winCursorY)

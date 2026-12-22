@@ -1136,7 +1136,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		// count, and only the elements reader carries the count back out of the
 		// world at all.
 		mw.invCodes, _ = mw.world.CarriedStacks(sim.EntityID(subject.ID))
-		fillInventoryPack(&subject, src, t, mw.invCodes, mw.invIconCache)
+		fillInventoryPack(&subject, src, t, mw.invCodes, mw.invIconCache, mw.packFixed)
 
 		// invParty IS RESOLVED HERE, ALONGSIDE THE FIGURE (docs/story/101_200/0124-equip-
 		// from-the-pack T4; plan D-5, R-1): the same party member
@@ -2582,7 +2582,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	if mw.invIconCache == nil {
 		mw.invIconCache = make(map[uint16]*image.RGBA)
 	}
-	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache)
+	fillInventoryPack(&subject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
 	figureDir, figureFace := memberFigure(member)
 	mw.invParty.hero, mw.invParty.profile, mw.invParty.startWeapon = member.Hero, member.Profile, mapload.MemberWeapon(member, mw.invParty.table)
 	mw.invParty.class, mw.invParty.hired = member.Class, member.Hired()
@@ -2641,6 +2641,12 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 	mw.view.SetInventorySubject(mw.invSubject)
 }
 
+// packFixed reports a carried item no drag lifts off the strip.
+func (mw *mapWorld) packFixed(code data.ItemCode) bool {
+	rule := mw.files().packFixed
+	return rule != nil && rule(mw.mission.table, code, mw.lockstep != nil)
+}
+
 func (mw *mapWorld) refreshPack() {
 	if !mw.invSubjectSet {
 		return
@@ -2653,7 +2659,7 @@ func (mw *mapWorld) refreshPack() {
 	if itemStacksEqual(stacks, mw.invCodes) && gold == inventoryGold(mw.invSubject) {
 		return
 	}
-	fillInventoryPack(&mw.invSubject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache)
+	fillInventoryPack(&mw.invSubject, mw.mission.src, mw.mission.table, stacks, mw.invIconCache, mw.packFixed)
 	// THE POPUP'S OWN PACK TEXT MOVES WITH THE PACK (0151, defect 5), on the
 	// SAME stacks read this compares against invCodes — a second container
 	// read here would be a second answer to what refreshPack has already
@@ -2695,9 +2701,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	}
 	code := data.ItemCode(stacks[idx].Code)
 	item := stacks[idx].Instance()
-	// A scroll arms its cast before the documents gate reads its code: the second
-	// game's Teleport and Drain Life scrolls sit on rows the gate's low-five-bit
-	// mask also matches.
+	// A scroll arms its cast before the documents gate reads its code.
 	if spell, _, scroll := sim.ScrollSpell(item); scroll {
 		mw.view.ArmItemCast(uint32(id), idx, uint32(spell), itemCastKey(item))
 		return
@@ -2717,7 +2721,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	// the equip questions below with a code none of them can answer for.
 	// A mod register's folder opens the same panel on its register.
 	register, folder := mw.world.DocumentRegisterOf(uint16(code))
-	if data.RaisesDocuments(code) || folder {
+	if mw.files().opensDocuments(code) || folder {
 		mw.view.ChooseDocumentRegister(register.ID)
 		mw.view.RaiseCover(ui.CoverDocuments)
 		return

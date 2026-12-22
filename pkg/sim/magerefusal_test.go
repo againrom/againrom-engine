@@ -118,8 +118,8 @@ func TestARefusedRouteAnswerOutsideTheSuppressionIsUnchanged(t *testing.T) {
 		w, i := mrWalker(t, tc.name, 1, 10, true)
 		tc.call(w, i)
 		got := w.entities[i]
-		if !got.PursuitIdle || !got.HasAttackTarget || got.AttackTarget != 3 || got.AcquirePursuit {
-			t.Errorf("second game %s: idle %v victim %v/%d acquisition %v; want pick 3 idle", tc.name, got.PursuitIdle, got.HasAttackTarget, got.AttackTarget, got.AcquirePursuit)
+		if pick, _, ok := w.orderVictim(got); !ok || pick != 3 || w.orderRow(got) != QueuedIdles {
+			t.Errorf("second game %s: the order's victim %v/%d, row %d; want pick 3 idle", tc.name, ok, pick, w.orderRow(got))
 		}
 	}
 }

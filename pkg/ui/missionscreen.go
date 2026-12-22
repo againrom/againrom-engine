@@ -35,8 +35,8 @@ type MissionScreen struct {
 	// AmbientDelay is the wait after a bird or crow before the next scan.
 	AmbientDelay AmbientDelay
 	// InstalledGold is the first game's Drop Gold (MENU-321): its installed
-	// labels and hints, a dialog that keeps the caret, the selection and the
-	// focus of its last use, and dragged gold that goes to a unit's cell.
+	// labels and hints, and a dialog that keeps the caret, the selection and
+	// the focus of its last use.
 	InstalledGold bool
 	// HeldItemToFront is the first game's rule that a pack drag ended by a
 	// change of subject puts the held item in the pack's front cell.
@@ -75,6 +75,10 @@ const (
 	// game states its shroud pass.
 	ShroudEdgeGradient
 )
+
+// UseOwnerMinimapMark gives the local player's minimap marks the shade of its
+// map colour in place of the game's own local colour (R2-ENGINE-5673).
+func (v *Viewer) UseOwnerMinimapMark() { v.missionScreen.MinimapLocal = color.RGBA{} }
 
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {

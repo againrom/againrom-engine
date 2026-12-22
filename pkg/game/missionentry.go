@@ -541,6 +541,14 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		releaseWorldAudio(ports.audio, ports.session.activateLive(ports.rules(), mw,
 			ports.session.Town.missionIdentity(r.n, tableMissions(ports.install.missionTable())), ms.Party))
 		mw.mission.resumed = r.snap != nil || r.prepare != nil
+		mark := mw.mission.resumed
+		if town := ports.session.Town; town != nil {
+			town.loadedMark = town.loadedMark || mark
+			mark = town.loadedMark
+		}
+		if mark {
+			mw.view.UseOwnerMinimapMark()
+		}
 	}
 	if r.activate == nil {
 		commitDriver()

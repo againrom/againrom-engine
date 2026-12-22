@@ -14,10 +14,6 @@ func (v *Viewer) dollFigureSlotAt(x, y int) (int, bool) {
 	return dollSlotAt(v.dollHover(), image.Pt(x, y))
 }
 
-func (v *Viewer) dollFigureSlotAtUnsuppressed(x, y int) (int, bool) {
-	return dollSlotAt(v.dollHoverUnsuppressed(), image.Pt(x, y))
-}
-
 func shopDollSlotAt(v ShopScreenView, mask *SlotMask, p image.Point) (int, bool) {
 	return dollSlotAt(shopDollHover(v, mask), p)
 }

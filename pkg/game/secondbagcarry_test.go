@@ -386,7 +386,8 @@ func TestSecondBagEntersTheMissionWithTheHero(t *testing.T) {
 }
 
 // A mission SAVE and its cold LOAD keep the hero's and Iglez's packs and
-// worn items. Fails with the bag left in the campaign at the town's leave.
+// worn items. Fails with the bag left in the campaign at the town's leave. The
+// LOAD, not the new game, gives the hero's minimap mark the map's colour.
 func TestSecondBagMissionSaveAndColdLoadKeepThePacks(t *testing.T) {
 	f, app, screen, dir := secondBagFront(t, secondBagSample())
 	secondBagEnter(t, f, app, screen)
@@ -407,6 +408,9 @@ func TestSecondBagMissionSaveAndColdLoadKeepThePacks(t *testing.T) {
 	cold, _ := secondMissionLoadOf(t, secondMissionContent{side: 128}, dir, entries[0].Name)
 	if cold.live == nil {
 		t.Fatal("the cold LOAD opened no mission")
+	}
+	if f.Town.loadedMark || !cold.Town.loadedMark {
+		t.Fatalf("map colour of the hero's mark: new game %v, cold LOAD %v", f.Town.loadedMark, cold.Town.loadedMark)
 	}
 	gotPacks, gotWorn := secondBagHeld(cold.live.world, cold.live.mission.ids)
 	if !slices.EqualFunc(gotPacks, packs, slices.Equal) || !slices.EqualFunc(gotWorn, worn, slices.Equal) {

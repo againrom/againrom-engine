@@ -145,18 +145,6 @@ func TestDollFigureSlotAtAnswersUnderAMultiUnitSelectionLedByTheSubject(t *testi
 	if n, ok := v.dollFigureSlotAt(x1, y1); ok {
 		t.Errorf("dollFigureSlotAt under a selection NOT led by the subject = (%d,true), want none — entity 6 draws no composed figure", n)
 	}
-
-	// THE DOUBLE CLICK ITSELF, DRIVEN THROUGH THE SHIPPED GESTURE
-	// (command.go's own drag machine), under the leading-subject selection
-	// restored: a double click on the doll's own slot-1 pixels still raises
-	// the one-shot unequip request, exactly as
-	// TestADoubleClickOnADollSlotWithoutSlopUnequips already proves for a
-	// single-unit selection.
-	v.sel = selection{5, 6}
-	dollDoubleClick(v, x1, y1)
-	if idx, ok := v.TakeInventoryDollUnequip(); !ok || idx != 0 {
-		t.Errorf("TakeInventoryDollUnequip under a two-unit selection = (%d,%v), want (0,true)", idx, ok)
-	}
 }
 
 // TestHoveredItemInfoAtAsksTheDollBox is item 2: hoveredItemInfoAt shows
@@ -205,22 +193,14 @@ func TestADoubleClickOnADollSlotWithoutSlopUnequips(t *testing.T) {
 	}
 }
 
-// TestDollTapStillUnequipsAfterATremorWithinTheSlot is counterexample F
-// (round-2 adversarial review, fifth pass): the same tremor hole as
-// counterexample E, on the doll's own single-tap gesture rather than the
-// pack's double-click, and pre-existing on master rather than introduced by
-// this pass — undisclosed until now because the shop's own dest == origin
-// tremor guard (app.go) was never compared against this file's own doll
-// case. dollMaskFixture's own slots are 2 real pixels wide, too small to
-// wobble inside past TapSlop without leaving the mask entirely, so this test
-// builds its own larger single-slot mask (20x20, one slot, centred in the
-// figure area) to give a press room to move and still land back on the same
-// slot's own pixels.
-func TestDollTapStillUnequipsAfterATremorWithinTheSlot(t *testing.T) {
+// A worn item dragged and let go on the figure stays worn, by owner ruling:
+// on its own slot, on another one and beside the figure's pixels.
+// dollMaskFixture's slots are 2 pixels wide, so the test takes a larger one.
+func TestDollDragReleasedOnTheFigureKeepsTheItemWorn(t *testing.T) {
 	v, box := openDollAt(t)
 	mask := &SlotMask{W: 20, H: dollMaskClearY + 20, Slot: make([]uint8, 20*(dollMaskClearY+20))}
 	for i := dollMaskClearY * 20; i < len(mask.Slot); i++ {
-		mask.Slot[i] = 1
+		mask.Slot[i] = 1 + uint8(i%20/15)
 	}
 	sub := v.invSubject
 	sub.SlotMask = mask
@@ -228,33 +208,20 @@ func TestDollTapStillUnequipsAfterATremorWithinTheSlot(t *testing.T) {
 
 	x1, y1 := box.Min.X+10, box.Min.Y+2+dollMaskClearY+10
 
-	dollPress(v, x1, y1)
-	dollMove(v, x1+3, y1+2)
-	if !v.dragActive || v.dragCandKind != dragFromDoll {
-		t.Fatalf("setup: dragActive=%v dragCandKind=%v, want an armed doll drag before the release under test", v.dragActive, v.dragCandKind)
-	}
-	// THE PRODUCTION PUSH, refreshDollDrag's own act (pkg/game/world.go):
-	// slot 1 (one-based, the only slot this fixture has) suppressed, with
-	// its own code cleared from the mask — suppressedFigureMask is all
-	// zero, so dollFigureSlotAt reading it answers no slot anywhere on the
-	// figure for as long as this suppression stands, exactly as it would in
-	// the running game.
-	suppressedFigureMask := &SlotMask{W: 20, H: dollMaskClearY + 20, Slot: make([]uint8, 20*(dollMaskClearY+20))}
-	suppressedFigurePic := solidPic(20, 20, color.RGBA{A: 0xff})
-	v.SetDollSuppressedFigure(sub.ID, 1, suppressedFigurePic, suppressedFigureMask)
-	if slot, ok := v.dollFigureSlotAt(x1, y1); ok {
-		t.Fatalf("setup: dollFigureSlotAt(origin) = (%d,true) AFTER pushing the suppression, want no slot: "+
-			"the suppressed mask was not actually installed", slot)
-	}
-
-	dollRelease(v, x1+1, y1+1)
-
-	idx, ok := v.TakeInventoryDollUnequip()
-	if !ok || idx != 0 {
-		t.Fatalf("TakeInventoryDollUnequip = (%d,%v), want (0,true): a tremor within the same slot must still unequip", idx, ok)
-	}
-	if worn, dropIdx, x, y, ok := v.TakeInventoryDrop(); ok {
-		t.Errorf("a tremor-only release also raised a ground drop (worn=%v idx=%d x=%d y=%d), want none", worn, dropIdx, x, y)
+	for _, at := range []image.Point{{X: x1 + 1, Y: y1 + 1}, {X: x1 + 7, Y: y1 + 1}, {X: x1 + 100, Y: y1 + 40}} {
+		dollPress(v, x1, y1)
+		dollMove(v, x1+3, y1+2)
+		if !v.dragActive || v.dragCandKind != dragFromDoll {
+			t.Fatalf("setup: dragActive=%v dragCandKind=%v, want an armed doll drag before the release under test", v.dragActive, v.dragCandKind)
+		}
+		dollMove(v, at.X, at.Y)
+		dollRelease(v, at.X, at.Y)
+		if idx, ok := v.TakeInventoryDollUnequip(); ok {
+			t.Fatalf("released at %v: TakeInventoryDollUnequip = %d, want the item kept", at, idx)
+		}
+		if _, idx, _, _, ok := v.TakeInventoryDrop(); ok {
+			t.Fatalf("released at %v: a ground drop of %d", at, idx)
+		}
 	}
 }
 
@@ -697,74 +664,49 @@ func TestReleasingAnArmedDollDragOverTheHudToggleBarCancelsIt(t *testing.T) {
 	}
 }
 
-// TestInventoryCapturesTheReservedGroundOnlyWhileADollDragIsInFlight is
-// counterexample 6 (round-2 adversarial review, third pass) and
-// counterexample C (fifth pass), the same reserved ground with its contract
-// corrected: under a selection led by the subject but holding more than one
-// entity, inventoryEligible is false, so wornBox and packBar both answer
-// "not drawn" while dollBox — dollSubject's own wider rule — still
-// stands. The reserved ground stands in for the invisible pack bar ONLY
-// WHILE A DOLL-ORIGIN DRAG IS IN FLIGHT, never merely because this selection
-// state holds: a plain press or release at that same screen position with no
-// drag under way is an ordinary map gesture and must reach the map's own
-// dispatch. Before the fifth pass's fix, inventoryCaptures reserved the
-// ground for the SELECTION STATE alone, so a plain click aimed at a map cell
-// the pack bar happens to stand over on every other selection was silently
-// swallowed and never became a move order.
-func TestInventoryCapturesTheReservedGroundOnlyWhileADollDragIsInFlight(t *testing.T) {
+// With two units selected nothing is lifted off the figure, by a drag or a
+// double click, and an item already in the hand is not dropped on the map
+// (TOWN-774, R2-ENGINE-5671). With one selected the same gestures act, and a
+// worn item released on the book goes to the pack.
+func TestDollLiftAndMapDropNeedExactlyOneSelectedUnit(t *testing.T) {
 	v, box := openDollAt(t)
-	v.sel = selection{5, 6} // multi-unit, subject (5) still first
-
-	if _, ok := v.dollBox(); !ok {
-		t.Fatal("setup: dollBox answered false under a subject-led multi-selection")
-	}
-	if _, ok := v.wornBox(); ok {
-		t.Fatal("setup: wornBox answered true under a multi-selection — inventoryEligible did not narrow it, so this case proves nothing")
-	}
-	if _, _, ok := v.packBar(); ok {
-		t.Fatal("setup: packBar answered true under a multi-selection — inventoryEligible did not narrow it, so this case proves nothing")
-	}
-	bar, ok := v.packBarArea()
-	if !ok {
-		t.Fatal("setup: packBarArea answered false — the pack switch itself must still be on for this case")
-	}
-	if bar.Overlaps(box) {
-		t.Fatal("setup: the fixture's own pack bar area overlaps the doll box")
-	}
-	px, py := (bar.Min.X+bar.Max.X)/2, (bar.Min.Y+bar.Max.Y)/2
-
-	// COUNTEREXAMPLE C: with no drag armed at all, the reserved ground is
-	// map ground — a plain press-and-release at this exact point must not be
-	// swallowed by the inventory window.
-	if v.inventoryCaptures(px, py) {
-		t.Fatalf("inventoryCaptures(%d,%d) = true with no doll drag in flight, want false: this is a plain map gesture, not a drag release", px, py)
-	}
-
-	// COUNTEREXAMPLE 6, restated: once a doll-origin drag IS in flight, the
-	// same point is reserved, so a release there must not resolve as a
-	// ground drop — the item returns to its origin exactly as a release back
-	// inside a drawn pack bar already would.
+	one, two := v.sel, selection{5, 6}
 	x1, y1 := dollMaskPoint(box, 0, 0)
+	drag := func(at, drop selection) bool {
+		v.sel = at
+		dollPress(v, x1, y1)
+		dollMove(v, x1+3*TapSlop, y1)
+		if v.dragActive != (len(at) == 1) {
+			t.Fatalf("%d selected: dragActive %v", len(at), v.dragActive)
+		}
+		v.sel = drop
+		dollRelease(v, 5, 5)
+		_, _, _, _, dropped := v.TakeInventoryDrop()
+		return dropped
+	}
+	if !drag(one, one) || drag(two, two) || drag(one, two) {
+		t.Fatal("a worn item is dropped on the map with exactly one unit selected and never else")
+	}
+	for _, sel := range []selection{one, two} {
+		v.sel = sel
+		dollDoubleClick(v, x1, y1)
+		if _, ok := v.TakeInventoryDollUnequip(); ok != (len(sel) == 1) {
+			t.Fatalf("%d selected: the double click took the item off: %v", len(sel), ok)
+		}
+	}
+
+	v.sel = one
+	v.font = panelFont()
+	v.SetSpellbook(5, []SpellEntry{{ID: 1}})
+	bar, _, ok := v.spellbookBar()
+	if !ok {
+		t.Fatal("setup: no book bar")
+	}
 	dollPress(v, x1, y1)
 	dollMove(v, x1+3*TapSlop, y1)
-	if !v.dragActive || v.dragCandKind != dragFromDoll {
-		t.Fatalf("setup: dragActive=%v dragCandKind=%v, want an armed doll drag before the release under test", v.dragActive, v.dragCandKind)
-	}
-	if !v.inventoryCaptures(px, py) {
-		t.Errorf("inventoryCaptures(%d,%d) = false over the pack bar's own reserved ground with a doll drag in flight, want true", px, py)
-	}
-	dollRelease(v, px, py)
-	if worn, idx, x, y, ok := v.TakeInventoryDrop(); ok {
-		t.Errorf("a release over the pack bar's own reserved ground raised a ground drop (worn=%v idx=%d x=%d y=%d), want none", worn, idx, x, y)
-	}
-	// COUNTEREXAMPLE D: the drag must resolve as the unequip it plainly is,
-	// not merely fail to raise a ground drop — command.go's dragFromDoll
-	// release arm used to ask the narrow packBar (false here) rather than
-	// packBarArea, so the gesture was recognised (no ground drop) but never
-	// completed (no unequip either): the item simply snapped back with
-	// nothing to show for the release.
-	if _, ok := v.TakeInventoryDollUnequip(); !ok {
-		t.Error("a doll drag released over the reserved pack ground under a multi-selection raised no unequip request")
+	dollRelease(v, bar.Min.X+4, bar.Min.Y+4)
+	if slot, ok := v.TakeInventoryDollUnequip(); !ok || slot != 0 {
+		t.Fatalf("a worn item released on the book: slot %d, %v, want slot 0 to the pack", slot, ok)
 	}
 }
 
@@ -790,9 +732,7 @@ func TestInventoryDoesNotCaptureInvisibleAreasWithoutASelection(t *testing.T) {
 // the same drawn weapon off. The gesture is now armed here and answered
 // across the seam by pkg/game's materializeFallbackWeapon.
 //
-// A TAP AND A DRAG ARE BOTH ASSERTED, because they leave this function by two
-// different arms: the tap through the release's originSame branch, the drag
-// through dragActive.
+// A double click and a drag to the pack both take it off.
 func TestAFallbackOnlySlotOneIsTakenOffLikeAnyOther(t *testing.T) {
 	v, box := openDollAt(t)
 	sub := v.invSubject

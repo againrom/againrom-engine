@@ -77,7 +77,7 @@ func purseCenter(t *testing.T, v *Viewer) (int, int) {
 
 // The purse drag reserves one thousand in the preview without touching the
 // stored subject, and a release on the ground spends that share as a request
-// at the released cell. No item request is raised.
+// that names the selected unit. No item request is raised.
 func TestPurseDragReservesPreviewAndRequestsOnGround(t *testing.T) {
 	a, v := purseApp(t)
 	g := purseGesture{t, a}
@@ -90,11 +90,8 @@ func TestPurseDragReservesPreviewAndRequestsOnGround(t *testing.T) {
 	gx, gy := g.ground()
 	g.release(gx, gy)
 	req, ok := v.TakeGoldDrop()
-	if !ok || req.Amount != 1000 || req.AtSubject {
-		t.Fatalf("request %+v, %v, want 1000 at the released cell", req, ok)
-	}
-	if wx, wy, err := a.HeadlessDropCell(gx, gy); err != nil || req.X != int32(wx) || req.Y != int32(wy) {
-		t.Fatalf("request cell (%d,%d), release resolves to (%d,%d), %v", req.X, req.Y, wx, wy, err)
+	if !ok || req != (GoldDrop{Amount: 1000, Primary: 5, Over: 5}) {
+		t.Fatalf("request %+v, %v, want 1000 from unit 5", req, ok)
 	}
 	if v.GoldHeld() != 0 {
 		t.Fatalf("held %d after the release", v.GoldHeld())
@@ -214,6 +211,23 @@ func TestPurseDoubleClickOpensTheEditorAndItemDoubleClickStillEquips(t *testing.
 	}
 	if _, open := a.HeadlessGold(); open {
 		t.Fatal("an item double-click opened the editor")
+	}
+
+	// A quest item no drag lifts still answers the double click
+	// (R2-ENGINE-5670).
+	v.invSubject.PackFixed = []bool{true, false}
+	g.press(ix, iy, false)
+	g.move(ix+3*TapSlop, iy, false)
+	if v.dragActive {
+		t.Fatal("a fixed item was lifted")
+	}
+	g.release(g.ground())
+	if _, _, _, _, ok := v.TakeInventoryDrop(); ok {
+		t.Fatal("a fixed item was dropped")
+	}
+	g.doubleClick(ix, iy)
+	if idx, ok := v.TakeInventoryEquip(); !ok || idx != 0 {
+		t.Fatalf("fixed item double-click use = (%d, %v)", idx, ok)
 	}
 }
 
@@ -563,8 +577,8 @@ func TestPurseEditorBackspaceThroughTheReader(t *testing.T) {
 	}
 }
 
-// The first game's Drop Gold reopens from its last use and names a unit, not
-// the released ground, for gold dragged onto the map (MENU-321).
+// The first game's Drop Gold reopens from its last use (MENU-321). In both
+// games gold dragged onto the map needs one selected unit (R2-ENGINE-5670).
 func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 	a, v := purseApp(t)
 	v.missionScreen.InstalledGold = true
@@ -604,7 +618,10 @@ func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 	}
 	v.SetEntities([]MapEntity{{ID: 5, Cell: image.Pt(1, 1)}, {ID: 6, Cell: image.Pt(2, 1)}})
 	v.sel = selection{5, 6}
-	if req, ok := drag(); ok || v.GoldHeld() != 0 {
-		t.Fatalf("two selected units dropped %+v, holding %d", req, v.GoldHeld())
+	for _, installed := range []bool{true, false} {
+		v.missionScreen.InstalledGold = installed
+		if req, ok := drag(); ok || v.GoldHeld() != 0 {
+			t.Fatalf("installed %v: two selected units dropped %+v, holding %d", installed, req, v.GoldHeld())
+		}
 	}
 }

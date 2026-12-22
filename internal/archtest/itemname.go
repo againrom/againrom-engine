@@ -41,6 +41,7 @@ var itemNameAllowed = map[string]string{
 	"pkg/mapload/inn.go MagicItemRowByName " + itemNameRowName:                                    "the one name-to-row lookup of a MagicItems row: the Inn's reward rows and the shop's school templates",
 	"pkg/mapload/inn.go innRewardItems " + itemNameRowName:                                        "the row name decides whether an item acts at the pickup, not its shown name",
 	"pkg/mapload/itemeffects.go ItemInstanceFromCode " + itemNameRowName:                          "the row name gives the item's kind, not its shown name",
+	"pkg/mapload/itemeffects.go MagicItemRowHolds " + itemNameRowName:                             "the row name decides whether a drag lifts the item, not its shown name",
 	"pkg/mapload/structureuse.go StructureUseMetadata " + itemNameRowName:                         "name-to-row lookup",
 	"pkg/game/shopconsumables.go shopPotionStock " + itemNameRowName:                              "name-to-row lookup",
 	"pkg/game/moditems.go resolveOriginalItem " + itemNameRowName:                                 "parses a mod cell's class and material words",

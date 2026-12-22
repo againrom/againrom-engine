@@ -12,8 +12,8 @@ import (
 // hero's mark takes the mission screen's local colour, a one-cell structure
 // (the signpost) and a two-cell one (a mound) their class extents in their
 // owner's shade, a hostile creature one cell in its owner's shade while its
-// cell is visible and none under fog (R2-ENGINE-593, MISSION-085). A game
-// whose mission screen names no local colour keeps the owner's shade.
+// cell is visible and none under fog (R2-ENGINE-593, MISSION-085). After a
+// LOAD the hero's mark takes the owner's shade (R2-ENGINE-5673).
 func TestSecondGameMinimapMarksThroughTheOneList(t *testing.T) {
 	blue := color.RGBA{R: 82, G: 121, B: 231, A: 255}
 	v := originalViewer(t, 32, 32)
@@ -72,7 +72,7 @@ func TestSecondGameMinimapMarksThroughTheOneList(t *testing.T) {
 		t.Errorf("headless mark at the creature: local=%v other=%v %v", local, other, err)
 	}
 
-	v.SetMissionScreen(MissionScreen{})
+	v.UseOwnerMinimapMark()
 	if got := originalContent(t, v, px(image.Pt(9, 10), 3, 3)); got != shades[1] {
 		t.Errorf("without a local colour the hero's mark is %v, want owner shade %v", got, shades[1])
 	}

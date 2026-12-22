@@ -163,7 +163,9 @@ type InventorySubject struct {
 	// PackPurse marks the purse element, parallel to Pack. Its quantity is
 	// the one pack number the grouping routine formats (TOWN-469); item-stack
 	// counts stay ungrouped.
-	PackPurse         []bool
+	PackPurse []bool
+	// PackFixed marks the elements no drag lifts, parallel to Pack.
+	PackFixed         []bool
 	PackInfo          [][]string
 	PackKeys          []string
 	PackShortcutMarks []string
@@ -825,28 +827,7 @@ func (v *Viewer) ScrollPack(delta int) bool {
 	return after != before
 }
 
-// wornBoxArea and packBarArea are wornBox's and packBar's own rectangles
-// with the inventoryEligible half of their gate dropped — the switch alone
-// (counterexample 6, round-2 adversarial review, third pass): under a
-// multi-unit selection led by the subject, dollBox stays visible
-// (dollSubject's own wide rule) while wornBox and packBar draw nothing at
-// all (inventoryEligible's own narrow rule, deliberate — see wornBox's own
-// doc). The PIXELS those two boxes would otherwise occupy are still the
-// inventory window's ground, not the map's: a doll-origin drag CAN be armed
-// in this selection state (dollFigureSlotAt shares dollSubject's own wide
-// gate), and a release inside where the pack bar or the worn box stands on
-// every OTHER selection must not read as "outside every inventory box"
-// merely because this particular selection left it undrawn — that reading
-// resolved a release aimed at the pack bar's own screen position as a ground
-// drop, at a cell the player was never looking at, because inventoryCaptures
-// asked packBar (gated narrow) rather than the reserved ground itself.
-func (v *Viewer) wornBoxArea() (image.Rectangle, bool) {
-	if !v.hudShown(hudPanelWorn) {
-		return image.Rectangle{}, false
-	}
-	return wornBoxRect(image.Pt(v.frameW, v.frameH))
-}
-
+// packBarArea is packBar's own rectangle with the switch alone as its gate.
 func (v *Viewer) packBarArea() (image.Rectangle, bool) {
 	if !v.hudShown(hudPanelPack) {
 		return image.Rectangle{}, false
@@ -855,17 +836,18 @@ func (v *Viewer) packBarArea() (image.Rectangle, bool) {
 	return bar, ok
 }
 
-// dollInventoryActive reports that the visible doll is the inventory
-// subject's composed figure. Only this state can arm a doll-origin drag
-// while inventoryEligible is false. An enemy portrait, no selection, a
-// subject that does not lead the selection, or a switched-off doll cannot
-// reserve the otherwise invisible worn and pack areas.
-func (v *Viewer) dollInventoryActive() bool {
-	if !v.hudShown(hudPanelDoll) || !v.invHasSubject || v.invSubject.Figure == nil {
-		return false
-	}
-	present := presentSelected(v.sel, v.entities)
-	return len(present) > 0 && present[0].ID == v.invSubject.ID
+// oneSelected reports that exactly one unit is selected, which lifting or
+// taking off a worn item and dropping an item or gold on the map need
+// (MENU-460, TOWN-774, R2-ENGINE-5670, R2-ENGINE-5671).
+func (v *Viewer) oneSelected() bool {
+	return len(presentSelected(v.sel, v.entities)) == 1
+}
+
+// candidateFixed reports that the press stands on a pack element no drag
+// lifts. A double click still uses it.
+func (v *Viewer) candidateFixed() bool {
+	fixed := v.invSubject.PackFixed
+	return v.dragCandKind == dragFromPack && v.dragCandIdx < len(fixed) && fixed[v.dragCandIdx]
 }
 
 // inventoryCaptures reports that one of the inventory's own boxes stands under
@@ -883,22 +865,6 @@ func (v *Viewer) dollInventoryActive() bool {
 // off is not there, so the map underneath it takes the press exactly as if it
 // had never been drawn. Every one of the three asks its own switch inside the
 // three calls below, so there is no fourth place for that rule to be forgotten.
-//
-// Under a subject-led multi-selection the doll remains interactive while the
-// narrower worn and pack boxes draw no content. Their switched-on rectangles
-// are reserved ONLY WHILE A DOLL-ORIGIN DRAG IS IN FLIGHT — armed as a
-// candidate or already active, dragCandKind == dragFromDoll either way
-// (round-2 adversarial review, fifth pass, counterexample C): the comment
-// above already said "reserved for that drag only", but the code reserved
-// them for the SELECTION STATE alone, with no drag required. A plain press
-// or release landing on that screen position with no doll drag under way —
-// an ordinary map move order that happens to fall where the pack bar would
-// stand on any other selection — was swallowed here and never reached the
-// map's own dispatch, because dollInventoryActive() answers from v.sel and
-// v.entities alone and says nothing about whether a gesture is actually
-// under way. No selection, another leading subject, an enemy portrait, a
-// switched-off doll, or a subject-led multi-selection with no doll drag in
-// flight all leave the invisible rectangles as map ground.
 func (v *Viewer) inventoryCaptures(x, y int) bool {
 	p := image.Pt(x, y)
 	if box, ok := v.dollBox(); ok && p.In(box) {
@@ -907,22 +873,7 @@ func (v *Viewer) inventoryCaptures(x, y int) bool {
 	if box, ok := v.wornBox(); ok && p.In(box) {
 		return true
 	}
-	if bar, _, ok := v.packBar(); ok && p.In(bar) {
-		return true
-	}
-	// The two broad areas are needed only while a doll-origin drag is in
-	// flight under a subject-led multi-selection: the doll remains
-	// interactive there while the narrower boxes draw no content, and this
-	// is that drag's own release surface. Everywhere else — including the
-	// same multi-selection with no drag under way — the invisible areas
-	// stay map ground, preserving inventoryEligible's existing contract.
-	if v.dragCandKind != dragFromDoll || !v.dollInventoryActive() {
-		return false
-	}
-	if box, ok := v.wornBoxArea(); ok && p.In(box) {
-		return true
-	}
-	bar, ok := v.packBarArea()
+	bar, _, ok := v.packBar()
 	return ok && p.In(bar)
 }
 
@@ -1234,13 +1185,7 @@ func (v *Viewer) dollHover() DollHover {
 	return v.dollHoverOver(mask)
 }
 
-// dollHoverUnsuppressed is dollHover over the ordinary mask, in force before
-// a drag suppressed anything.
-func (v *Viewer) dollHoverUnsuppressed() DollHover {
-	return v.dollHoverOver(v.invSubject.SlotMask)
-}
-
-// dollHoverOver is dollHover's and dollHoverUnsuppressed's shared geometry:
+// dollHoverOver is dollHover's geometry:
 // dollSubject's own drawn-figure gate, then dollBox's own placement, over
 // whichever mask the caller names. The shop maps the 160x240 composed figure
 // onto the pane WITHOUT CENTRING, from characterPaneFigureOrigin, and

@@ -6,7 +6,7 @@ import (
 	"maps"
 )
 
-// An actor holds two victims (UNIT-625). The queued one is the order's, word
+// An actor holds two victims (UNIT-625, R2-ENGINE-5580). The queued one is the order's, word
 // ord+0x0c: PendingAttackTarget behind a running strike, else AttackTarget.
 // The active one is the running strike's, word actor+0x5c: AttackTarget from
 // the charge load to the end of recovery, else the last one struck. No tick
@@ -55,7 +55,7 @@ func (w *World) BetweenStrikes(e Entity) bool {
 }
 
 // KeepsQueuedVictim reports whether a LOAD and a SAVE of this World's game
-// read the two victim words by UNIT-625.
+// read the two victim words by UNIT-625 and R2-ENGINE-5580.
 func (w *World) KeepsQueuedVictim() bool {
 	return w.game.orders.queuedVictim == queuedVictimCopied
 }
@@ -63,7 +63,8 @@ func (w *World) KeepsQueuedVictim() bool {
 type queuedVictimRule uint8
 
 const (
-	// queuedVictimReordered queues an explicit order alone (DIV-6842).
+	// queuedVictimReordered queues an explicit order alone; no game's profile
+	// names it.
 	queuedVictimReordered queuedVictimRule = iota
 	// queuedVictimCopied queues the choice of every writer behind a running
 	// strike; LOAD and SAVE hold both words.
@@ -107,8 +108,8 @@ const (
 	QueuedIdles
 )
 
-// orderVictim is the order's own victim, word ord+0x0c. The second game reads
-// the active one (DIV-6842).
+// orderVictim is the order's own victim, word ord+0x0c (UNIT-625,
+// R2-ENGINE-5580).
 func (w *World) orderVictim(e Entity) (EntityID, AttackTargetKind, bool) {
 	if w.KeepsQueuedVictim() {
 		return e.RequestedAttackTarget()

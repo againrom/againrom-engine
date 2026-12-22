@@ -10,15 +10,15 @@ import (
 // consumed: the member gains as the mission would give him (DIV-1691). Other
 // potions change nothing.
 func (t *shopController) shopDrinkPotion(item sim.ItemInstance) {
-	attribute := false
-	for _, e := range item.Effects {
+	attribute, dose := false, t.row.described(item)
+	for _, e := range dose.Effects {
 		attribute = attribute || e.Kind >= 2 && e.Kind <= 5
 	}
 	p := t.shopPartyMember(t.shopMemberIndex())
 	if !attribute || p == nil {
 		return
 	}
-	if next, err := mapload.TownPotionMember(*p, item, t.in.Table); err == nil {
+	if next, err := mapload.TownPotionMember(*p, dose, t.in.Table); err == nil {
 		*p = next
 		if t.row.drunk != nil {
 			*t.row.drunk = append(*t.row.drunk, item)
@@ -27,8 +27,10 @@ func (t *shopController) shopDrinkPotion(item sim.ItemInstance) {
 }
 
 // shopPotionUser refuses a scroll. A usable potion is consumed by the caller;
-// only an attribute potion changes the member (DIV-1691).
+// only an attribute potion changes the member (DIV-1691). A bag unit is read
+// in its mission form, which knows a potion from a scroll.
 func (t *shopController) shopPotionUser(item sim.ItemInstance) (*mapload.PartyMember, ui.TownAction, bool) {
+	item = t.row.described(item)
 	if item.Kind == 4 {
 		return nil, ui.TownAction{}, true
 	}

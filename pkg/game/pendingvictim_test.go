@@ -257,8 +257,16 @@ func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
 
 // LOAD reads the two victim words by the order's progress and pending byte
 // whatever the state, SAVE writes both back, and the blows follow them: the
-// active victim's strike runs only at progress 1.
+// active victim's strike runs only at progress 1. Both games keep the pair
+// (UNIT-625, R2-ENGINE-5580).
 func TestLoadAndSaveKeepBothVictimWords(t *testing.T) {
+	loadAndSaveKeepBothVictimWords(t, false)
+	loadAndSaveKeepBothVictimWords(t, true)
+	unitQueuedBehindAStrikeAtABuildingSaves(t)
+}
+
+func loadAndSaveKeepBothVictimWords(t *testing.T, second bool) {
+	t.Helper()
 	const a, q, unnamed = 0x700002, 0x700003, 0xdecafbad
 	for _, tc := range []struct {
 		name               string
@@ -278,6 +286,15 @@ func TestLoadAndSaveKeepBothVictimWords(t *testing.T) {
 		{"no attack row", 0xb, 0, a, q, a, 0, 0, false, false},
 	} {
 		w, state := pendingVictimWorld(t), pendingVictimOriginalDocument()
+		if second {
+			program, err := sim.NewROM2Script(nil, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w, err = sim.NewControlledScriptWorld(w, program); err != nil {
+				t.Fatal(err)
+			}
+		}
 		r := &state.Document.Objects[0]
 		order := r.Raw[3].Bytes
 		order[8], order[9] = tc.row, tc.progress
@@ -317,7 +334,6 @@ func TestLoadAndSaveKeepBothVictimWords(t *testing.T) {
 			t.Errorf("%s: the old victim holds %d health", tc.name, old)
 		}
 	}
-	unitQueuedBehindAStrikeAtABuildingSaves(t)
 }
 
 // SAVE and LOAD keep a strike at a building and the enemy the ordered Defend

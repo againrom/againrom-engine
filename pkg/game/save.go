@@ -426,6 +426,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	t.cityGroups, t.cityGroupsLoaded = slices.Clone(s.cityGroups), s.cityGroupsLoaded
 	_ = seatTownCarriers(townRestore, carrierTown{t: t, s: &s})
 	t.playerColor = s.playerColor
+	t.loadedMark = t.playerColor > 1
 	t.tavernStockIDs = slices.Clone(s.tavernStockIDs)
 	t.gold = s.Gold
 	if s.MercenaryState && !restoredCampaign {

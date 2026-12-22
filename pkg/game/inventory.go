@@ -716,10 +716,14 @@ func itemIcon[K ~uint16 | ~int64](src entrySource, table *mapload.Table, code ui
 
 // fillInventoryPack sets the subject's per-cell pack fields from the carried
 // stacks: the one place a subject's pack cells are built.
-func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[uint16]*image.RGBA) {
+func fillInventoryPack(subject *ui.InventorySubject, src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[uint16]*image.RGBA, fixed func(data.ItemCode) bool) {
 	subject.Pack, subject.PackCount, _ = buildInventoryPack(src, table, stacks, cache)
 	subject.PackKeys = inventoryItemKeys(stacks)
 	subject.PackStars = itemStackStarFlags(stacks)
+	subject.PackFixed = make([]bool, len(stacks))
+	for i := range stacks {
+		subject.PackFixed[i] = fixed(data.ItemCode(stacks[i].Code))
+	}
 }
 
 func buildInventoryPack(src entrySource, table *mapload.Table, stacks []sim.ItemStack, cache map[uint16]*image.RGBA) ([]*image.RGBA, []uint32, []string) {

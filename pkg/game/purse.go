@@ -59,14 +59,14 @@ func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 	if amount == 0 {
 		return
 	}
-	at := sim.CellPoint{X: req.X, Y: req.Y}
+	var at sim.CellPoint
 	if req.AtSubject {
 		e, ok := mw.entity(sim.EntityID(mw.invSubject.ID))
 		if !ok {
 			return
 		}
 		at = sim.CellPoint{X: e.X, Y: e.Y}
-	} else if req.Primary != 0 {
+	} else {
 		var ok bool
 		if at, ok = mw.goldDropCell(req); !ok {
 			return
@@ -75,9 +75,10 @@ func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 	mw.pending = append(mw.pending, sim.DropGold(mw.localSlot, amount, at))
 }
 
-// goldDropCell is the cell the first game sends for gold dragged onto the map:
-// the cell of a hero under the pointer that stands within two cells of the
-// selected unit on both axes, else the selected unit's own (MENU-321).
+// goldDropCell is the cell both games send for gold dragged onto the map: the
+// cell of a hero under the pointer that stands within two cells of the
+// selected unit on both axes, else the selected unit's own (MENU-321,
+// R2-ENGINE-5670).
 func (mw *mapWorld) goldDropCell(req ui.GoldDrop) (sim.CellPoint, bool) {
 	p, ok := mw.entity(sim.EntityID(req.Primary))
 	if !ok {
