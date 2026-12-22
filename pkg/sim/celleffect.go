@@ -399,6 +399,11 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 			w.reportHealthLoss(before, ci)
 			w.entities[ci].setCurrentMana(0)
 		}
+	} else if areaRow(rule.arm()).sacrifice && !hasCaster && len(prepared) == 0 && w.game.temporaryCasterHealth > 0 {
+		// A cast made by no actor; a delivery whose caster is gone passes its
+		// prepared state and builds no pair (MAGIC-873).
+		base, spread := sacrificeDamage(Entity{HP: w.game.temporaryCasterHealth}, power)
+		e.DamageMin, e.DamageMax = base, base+spread
 	}
 	if mode == areaModeBlast {
 		w.fireAreaBlast(&e, rule, x, y)
@@ -976,7 +981,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		for _, group := range groups[:read] {
 			for _, i := range group {
 				a := w.entities[i]
-				if !spellTargetable(a, rule) || !w.areaHitAllowed(ci, rule, a) {
+				if !w.spellActsOn(a, rule) || !w.areaHitAllowed(ci, rule, a) {
 					continue
 				}
 				if areaArmBlocks(rule.arm()) {
@@ -1098,13 +1103,13 @@ func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, item
 	if rule.Delivery == 2 {
 		return w.preparePrismatic(ci, ti, rule, power, itemCast)
 	}
-	if ti < 0 || ti >= len(w.entities) || !spellTargetable(w.entities[ti], rule) {
+	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return nil
 	}
 	var victims []CellPoint
 	for _, id := range w.victimIDs(w.prismaticVictims(ci, ti, rule, power)) {
 		i := indexOfEntity(w.entities, id)
-		if i < 0 || !spellTargetable(w.entities[i], rule) {
+		if i < 0 || !w.spellActsOn(w.entities[i], rule) {
 			continue
 		}
 		victims = append(victims, CellPoint{X: w.entities[i].X, Y: w.entities[i].Y})

@@ -117,7 +117,7 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 }
 
 func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool {
-	if ti < 0 || ti >= len(w.entities) || !spellTargetable(w.entities[ti], rule) {
+	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return false
 	}
 	target := w.entities[ti]
@@ -132,7 +132,7 @@ func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool
 
 // preparePrismatic queues one delivery per selected victim, in output order.
 func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
-	if ti < 0 || ti >= len(w.entities) || !spellTargetable(w.entities[ti], rule) {
+	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return nil
 	}
 	var victims []CellPoint
@@ -174,7 +174,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		return
 	}
 	ti := indexOfEntity(w.entities, d.Target)
-	if ti < 0 || !spellTargetable(w.entities[ti], d.Rule) {
+	if ti < 0 || !w.spellActsOn(w.entities[ti], d.Rule) {
 		return
 	}
 	ci := -1

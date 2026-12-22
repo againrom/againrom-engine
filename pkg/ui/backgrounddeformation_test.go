@@ -267,15 +267,16 @@ func TestBackgroundDeformationUsesTheProjectileFogGate(t *testing.T) {
 	for _, tc := range []struct {
 		fog   byte
 		owner uint32
+		fly   bool
 		want  int
-	}{{FogUnseen, 2, 0}, {FogExplored, 2, 0}, {FogVisible, 2, 1}, {FogUnseen, 1, 1}} {
+	}{{FogUnseen, 2, false, 0}, {FogExplored, 2, false, 0}, {FogVisible, 2, false, 1}, {FogUnseen, 1, false, 1}, {FogUnseen, 2, true, 1}} {
 		plane := make([]byte, 64)
 		plane[4*8+4] = tc.fog
 		v.SetFog(plane, 8, 8)
 		v.SetSpellBolts([]SpellBolt{{Cell: image.Pt(4, 4), To: image.Pt(4, 4),
-			Pos: image.Pt(4*ShotScale, 4*ShotScale), Owner: tc.owner, Effect: SpellBackgroundDeformation}})
+			Pos: image.Pt(4*ShotScale, 4*ShotScale), Owner: tc.owner, InFlight: tc.fly, Effect: SpellBackgroundDeformation}})
 		if got := len(v.spellArtPlacements()); got != tc.want {
-			t.Fatalf("fog %d owner %d admitted %d, want %d", tc.fog, tc.owner, got, tc.want)
+			t.Fatalf("fog %d owner %d in flight %v admitted %d, want %d", tc.fog, tc.owner, tc.fly, got, tc.want)
 		}
 	}
 }

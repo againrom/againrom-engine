@@ -421,7 +421,7 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 		}
 		for _, group := range groups {
 			for _, at := range group {
-				if !spellTargetable(w.entities[at], rule) || len(caster) != 0 && !w.areaHitAllowed(indexOfEntity(w.entities, caster[0]), rule, w.entities[at]) {
+				if !w.spellActsOn(w.entities[at], rule) || len(caster) != 0 && !w.areaHitAllowed(indexOfEntity(w.entities, caster[0]), rule, w.entities[at]) {
 					continue
 				}
 				ci := -1

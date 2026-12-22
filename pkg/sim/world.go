@@ -1043,6 +1043,9 @@ const decayHeroHP = -61
 // word 0x21..0x24 loses health only above decayHeroHP.
 type decayLadder struct {
 	heroFloor bool
+	// finishedHP: the health stage 5 stores in a finished body, 0 where the row
+	// keeps the body's own (UNIT-650).
+	finishedHP int32
 }
 
 // stage is the stage a torn-down body's health puts it at — the whole of the

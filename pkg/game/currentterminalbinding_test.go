@@ -37,6 +37,8 @@ func TestCurrentTerminalBindingsImportWithoutSnapshotActorEntity(t *testing.T) {
 	if err := restoreCurrentActorIdentities(ms, &a, map[sim.EntityID]sim.EntityID{}); err != nil {
 		t.Fatalf("terminal identity restore without a snapshot actor row: %v", err)
 	}
+	// A finished body of an older file is read in its last state (UNIT-650).
+	terminal.HP, terminal.Stage = -10001, 5
 	if got := w.CurrentTerminalActors(); !reflect.DeepEqual(got, []sim.CurrentTerminalActor{terminal}) {
 		t.Fatalf("imported terminal tuple = %+v", got)
 	}

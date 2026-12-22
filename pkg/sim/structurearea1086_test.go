@@ -212,13 +212,13 @@ func TestMultiCellRingNativeContinuationBeforePendingAndAfter(t *testing.T) {
 		}
 	}
 	check("before")
-	if !w.landArea(rule, 0, 0, false, 0, 0, 10, 10, nil) {
+	if !w.landArea(rule, 10, 0, false, 0, 0, 10, 10, nil) {
 		t.Fatal("ring refused")
 	}
 	check("pending first stage")
 	Step(w, nil)
-	if hp := w.structures[0].Field42; hp < 1952 || hp > 1960 {
-		t.Fatalf("first shell HP=%d want eight calls (1952..1960)", hp)
+	if hp := w.structures[0].Field42; hp < 1720 || hp > 1800 {
+		t.Fatalf("first shell HP=%d want eight calls (1720..1800)", hp)
 	}
 	check("pending second stage")
 	for n := 0; n < 4; n++ {
@@ -227,8 +227,8 @@ func TestMultiCellRingNativeContinuationBeforePendingAndAfter(t *testing.T) {
 	if len(w.effects) != 0 {
 		t.Fatalf("terminal ring retained %+v", w.effects)
 	}
-	if hp := w.structures[0].Field42; hp < 1880 || hp > 1900 {
-		t.Fatalf("two shells HP=%d want twenty calls (1880..1900)", hp)
+	if hp := w.structures[0].Field42; hp < 1300 || hp > 1500 {
+		t.Fatalf("two shells HP=%d want twenty calls (1300..1500)", hp)
 	}
 	check("after")
 }

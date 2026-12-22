@@ -269,7 +269,7 @@ func (w *World) ownerlessPointTarget(ci, ti int, rule SpellRule) (handled, appli
 	if !pointEffectNeedsOwner(rule) || ti < 0 || ti >= len(w.entities) || w.entities[ti].Owner != 0 {
 		return false, false
 	}
-	if !spellTargetable(w.entities[ti], rule) {
+	if !w.spellActsOn(w.entities[ti], rule) {
 		return true, false
 	}
 	w.pointAttribution(ci, ti, rule)
@@ -314,10 +314,10 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	if ti < 0 || ti >= len(w.entities) {
 		return false
 	}
-	// One gate serves direct, area, script and item application: restorative
-	// Heal may revive above -10, other support rows cannot, damaging rows may
-	// finish through -9, and Control Spirit owns its explicit corpse route.
-	if !spellTargetable(w.entities[ti], rule) {
+	// One gate serves direct, area, script and item application (spellActsOn):
+	// restorative Heal may revive above -10, and Control Spirit owns its
+	// explicit corpse route.
+	if !w.spellActsOn(w.entities[ti], rule) {
 		return false
 	}
 	if rule.Restorative {
@@ -438,14 +438,8 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		mag = w.spellRow().poisonOf(mag, power)
 	}
 	if arm.stoneCurse {
-		// THE MAGNITUDE IS THE ROW'S OWN COLUMN AND NOT A LITERAL HERE.
-		// MAGIC-EFFECT-015 names stone_curse as one of the two arms that
-		// write no `+0x40`, which is what makes the `Effects` column's own
-		// number — the shipped `absorbtion=+5` — the magnitude.
-		//
-		// THE DURATION IS SCALED BY protectionEarth (MAGIC-SING-019 (d)),
-		// floored at one tick: the only place a resistance shortens an
-		// effect instead of reducing damage.
+		// The magnitude is the row's own column (MAGIC-EFFECT-015); Earth
+		// protection scales the duration (MAGIC-SING-019).
 		if ti >= 0 && ti < len(w.entities) && !w.spellRow().second(rule).drawnDuration {
 			// MAGIC-303, MAGIC-482: the word times 100 less the signed Earth
 			// resistance, divided by 100, kept as a word; zero is one.
@@ -1056,7 +1050,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		return false
 	}
 	vi := indexOfEntity(w.entities, victim)
-	if vi < 0 || !rule.Restorative && !spellTargetable(w.entities[vi], rule) {
+	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) {
 		return false
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
@@ -1332,7 +1326,7 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	casterID, targetID := a.ID, t.ID
 	// 1. the victim must still accept this weapon's spell row.
-	if !spellTargetable(*t, rule) {
+	if !w.spellActsOn(*t, rule) {
 		return
 	}
 	// 2. and must not be the caster itself.
@@ -2058,7 +2052,7 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 		return "target absent"
 	}
 	target := w.entities[vi]
-	if !rule.Restorative && !spellTargetable(target, rule) {
+	if !rule.Restorative && !w.spellOrderable(target, rule) {
 		return "target state refuses spell"
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {

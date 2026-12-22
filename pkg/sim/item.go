@@ -335,7 +335,7 @@ func applyEquipmentItemState(e *Entity, removed, added ItemInstance, table []Spe
 	// Only the direct health arm can wound. A removed maximum-health lift that
 	// clamps the current health is a smaller pool, not a blow.
 	if len(observation) != 0 && itemDirectHealthDelta(added) < itemDirectHealthDelta(removed) {
-		observation[0].loss(before, *e)
+		observation[0].loss(before, *e, false)
 	}
 	next := e.Mana + mana - oldMana
 	if next > e.MaxMana {

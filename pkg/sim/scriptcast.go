@@ -13,15 +13,9 @@ package sim
 
 // scriptCast is one pending cast the mission script authored.
 //
-// EVERY FIELD IS THE WIDTH THE CONSTRUCTOR STORES IT AT. Storing any of them
-// wider here would let this build cast a spell the original cannot name.
-//
-// Target and AtUnit are instant 24's own aim. The reference is resolved by
-// the binder before it reaches this package, exactly as every other unit
-// reference on a compiled record is, so this holds an entity id and not the id
-// the map wrote. AtUnit is what separates the two decoded states: set is
-// state 0xd, cast at the target; clear is state 0xe, cast at the destination
-// bytes.
+// Every field is as wide as the constructor stores it. Target and AtUnit are
+// instant 24 only: set is state 0xd, cast at the target; clear is state 0xe,
+// cast at the destination bytes. Target holds an entity id the binder placed, not the map id.
 type scriptCast struct {
 	FromX, FromY uint8
 	ToX, ToY     uint8
@@ -87,16 +81,10 @@ func (w *World) castAtCell(in ScriptInstant) {
 	})
 }
 
-// castAtUnit is instant 24's whole arm. Its packed parameters are (fromX,
-// fromY, spell, power): the target is a REFERENCE and references are carried
-// beside Args rather than inside the packing, so the spell and the power sit
-// at 2 and 3 here where they sit at 4 and 5 above. The power is stored as
-// authored, zero included.
-//
-// A NODE WHOSE REFERENCE DID NOT RESOLVE CREATES NO CAST, which is the treatment
-// every other arm of this build gives an unresolved reference: entity id zero is
-// a real entity, so the flag and not the value is what says whether one was
-// named.
+// castAtUnit is instant 24: its parameters are (fromX, fromY, spell, power),
+// the target a reference beside Args, and the power is stored as authored, zero included. An
+// unresolved reference creates no cast; entity id zero is a real entity, so the
+// flag HasUnit says whether one was named.
 func (w *World) castAtUnit(in ScriptInstant) {
 	if !in.HasUnit {
 		return
@@ -200,7 +188,7 @@ func (w *World) scriptCastDestination(c scriptCast, rule SpellRule) (int, int32,
 		return -1, int32(c.ToX), int32(c.ToY), rule.Area
 	}
 	i := indexOfEntity(w.entities, c.Target)
-	if i < 0 || !spellTargetable(w.entities[i], rule) {
+	if i < 0 || !w.spellActsOn(w.entities[i], rule) {
 		return -1, 0, 0, false
 	}
 	return i, w.entities[i].X, w.entities[i].Y, true

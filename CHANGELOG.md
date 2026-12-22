@@ -30,6 +30,9 @@ modder or developer can notice gets no entry.
 - [ROM1] A unit struck down to exactly zero health no longer leaves its group's count at once: as in the original, a map script counts a fallen unit until its body is gone, so "group destroyed" events wait for that.
 - [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.
 - [ROM1] Arrows and other shots at a building larger than one cell now fly to its middle instead of its corner cell.
+- [ROM1] An arrow or a spell in flight is now drawn in fogged places too, darkened by the fog, as in the original; before, it vanished wherever your units did not see.
+- [ROM1] A spell now acts on a fallen unit until its body is gone, as in the original: a spell already on its way still lands when the target drops, and protections and curses take hold on a fallen unit too.
+- [ROM1] Fire Sacrifice thrown by a building, a trap or a map script now hurts as in the original, 30 or more health before resistance.
 - [ROM2] Dina's lines before she joins the party now show her portrait, not that of an unarmed male mage.
 - [ROM1] In the shop, Shift counts at the moment you lift an item: a drag begun with Shift moves the whole stack even if you let the key go before dropping it.
 - [ROM1] In the school, the column turns a moment after you switch between a fighter and a mage, as in the original.

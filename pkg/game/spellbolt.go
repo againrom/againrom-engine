@@ -647,6 +647,7 @@ func (mw *mapWorld) armedRecords() ([]sim.SavedProjectile, map[uint16]uint32) {
 func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 	records, owners := mw.armedRecords()
 	set := mw.spells()
+	overFog := mw.files().flight.overFog
 	var out []ui.SpellBolt
 	for _, p := range records {
 		if set.Effect(p.Picture).Hidden {
@@ -654,7 +655,11 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 		}
 		if set.DrawsPath(p.Picture) {
 			for _, b := range mw.recordPaths(p, owners[p.ID]) {
-				out = append(out, mw.pathDraws(b)...)
+				draws := mw.pathDraws(b)
+				for i := range draws {
+					draws[i].InFlight = overFog
+				}
+				out = append(out, draws...)
 			}
 			continue
 		}
@@ -674,9 +679,12 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 			continue
 		}
 		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true, Lift: uiSpellLifts[set.Lift],
-			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: owners[p.ID], Raise: raise})
+			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: owners[p.ID], Raise: raise, InFlight: overFog})
 		if trails {
-			out = append(out, mw.savedProjectileTrail(p)...)
+			for _, b := range mw.savedProjectileTrail(p) {
+				b.InFlight = overFog
+				out = append(out, b)
+			}
 		}
 	}
 	return out

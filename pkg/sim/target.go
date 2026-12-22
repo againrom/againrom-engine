@@ -8,9 +8,9 @@ func spellFinishesBody(rule SpellRule) bool {
 		rule.EffectKind == EffectHealth && rule.EffectMagnitude < 0
 }
 
-// spellTargetable is the one target-state gate shared by spell admission,
-// selection and application. Control Spirit's more specific bones-only gate is
-// pointEffectRefusal; this predicate only preserves its explicit corpse route.
+// spellTargetable is the rule of an automatic choice. Control Spirit's more
+// specific bones-only gate is pointEffectRefusal; this predicate only preserves
+// its explicit corpse route.
 func spellTargetable(target Entity, rule SpellRule) bool {
 	if spellArmOf(rule.arm()).controlSpirit {
 		return true
@@ -24,7 +24,23 @@ func spellTargetable(target Entity, rule SpellRule) bool {
 	return target.Alive() || spellFinishesBody(rule)
 }
 
-// spellIDTargetable applies spellTargetable to a stored pending id. An unknown
+// spellActsOn is the rule of a cast's release and application (MAGIC-872):
+// where the game says so, a body takes every spell but Heal and Drain Life
+// until its teardown.
+func (w *World) spellActsOn(target Entity, rule SpellRule) bool {
+	if spellTargetable(target, rule) {
+		return true
+	}
+	return w.game.spellsActOnBodies && !rule.Restorative && !spellArmOf(rule.arm()).drain && untornActor(&target)
+}
+
+// spellOrderable is the rule of a cast order: it takes what the spell acts
+// on, and ends at health -10 as an attack order does (DIV-2018).
+func (w *World) spellOrderable(target Entity, rule SpellRule) bool {
+	return spellTargetable(target, rule) || target.OrdinaryTargetable() && w.spellActsOn(target, rule)
+}
+
+// spellIDTargetable applies spellActsOn to a stored pending id. An unknown
 // row is retained while its target is alive for backward compatibility, but it
 // cannot claim a body as a support-or-damage guess. The explicit Control Spirit
 // id remains retained even when its table is supplied later by a caller.
@@ -36,7 +52,7 @@ func (w *World) spellIDTargetable(target Entity, spell uint32) bool {
 	if !ok {
 		return target.Alive()
 	}
-	return spellTargetable(target, rule)
+	return w.spellActsOn(target, rule)
 }
 
 // endAttackOrder stands attacker i down from its unit attack order.
@@ -63,9 +79,9 @@ func (w *World) windUpLandsOnBody(a Entity) bool {
 }
 
 // clearInvalidTargetReferences removes every action that can no longer name
-// target. Attack, pursuit, finishing damage and restorative Heal survive
-// through -9; support does not. At -10 every ordinary reference is cleared.
-// Control Spirit retains its separate corpse route.
+// target. Attack, pursuit and the cast orders spellOrderable takes survive
+// through -9. From -10 on, a cast in its wind-up and a script cast stay while
+// spellActsOn takes the body. Control Spirit retains its separate corpse route.
 func (w *World) clearInvalidTargetReferences(target EntityID) {
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 {
@@ -97,6 +113,13 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 			drop := !w.spellIDTargetable(targetState, uint32(f.Spell))
 			if known {
 				drop = castPayRules[w.game.castPay].dropsTarget(targetState, rule)
+				if drop {
+					if cast.Phase == bookCharging {
+						drop = !w.spellActsOn(targetState, rule)
+					} else {
+						drop = !w.spellOrderable(targetState, rule)
+					}
+				}
 			}
 			if drop {
 				if cast.Phase == bookApproach {

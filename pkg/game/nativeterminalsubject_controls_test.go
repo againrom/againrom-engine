@@ -40,7 +40,7 @@ func nativeTerminalSubjectFixture(t *testing.T) (*FrontEnd, []byte) {
 		sim.Step(w, nil)
 	}
 	terminal := w.CurrentTerminalActors()
-	if len(terminal) != 1 || terminal[0].ID != 0 || terminal[0].HP != -602 || terminal[0].Cell != 0x100f || len(w.Entities()) != 1 {
+	if len(terminal) != 1 || terminal[0].ID != 0 || terminal[0].HP != -10001 || terminal[0].Stage != 5 || terminal[0].Cell != 0x100f || len(w.Entities()) != 1 {
 		t.Fatal("actual compaction did not retain the independent terminal tuple", terminal)
 	}
 	raw, _, _ := saveCurrentEffect(t, f)

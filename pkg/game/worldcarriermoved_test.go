@@ -105,6 +105,8 @@ func TestTheIdentityStepImportsTheTerminalActors(t *testing.T) {
 	if err := decodeWorldCarriersFrom(identityRecord, carrierDecode{w: w, ms: ms, state: ms.savedDocument, actions: &a}); err != nil {
 		t.Fatal(err)
 	}
+	// A finished body of an older file is read in its last state (UNIT-650).
+	terminal.HP, terminal.Stage = -10001, 5
 	if got := w.CurrentTerminalActors(); !reflect.DeepEqual(got, []sim.CurrentTerminalActor{terminal}) {
 		t.Fatalf("the identity step imported %+v", got)
 	}

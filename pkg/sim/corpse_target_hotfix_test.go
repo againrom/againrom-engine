@@ -115,7 +115,7 @@ func TestScriptCastAdmissionNeverHashesAnInvalidCorpseTarget(t *testing.T) {
 		{"living support", 1, scInertSpell, true},
 		{"finish with damage", -9, scDamageSpell, true},
 		{"heal at a fallen body", -1, scHealSpell, true},
-		{"no support at a fallen body", -9, scInertSpell, false},
+		{"support at a fallen body", -9, scInertSpell, true},
 		{"no damage at the threshold", -10, scDamageSpell, false},
 		{"control spirit exception", -10, controlSpiritSpellID, true},
 	} {
@@ -142,7 +142,7 @@ func TestScriptCastAdmissionNeverHashesAnInvalidCorpseTarget(t *testing.T) {
 	}
 }
 
-func TestFallingClearsSupportReferencesButKeepsFinishingDamage(t *testing.T) {
+func TestFallingKeepsCastReferencesInTheFirstGame(t *testing.T) {
 	damage := SpellRule{ID: 1, Damaging: true, TargetsUnit: true}
 	heal := SpellRule{ID: 6, Restorative: true, TargetsUnit: true}
 	buff := SpellRule{ID: 5, Defensive: true, EffectKind: EffectProtectionFire, EffectMagnitude: 5}
@@ -159,13 +159,11 @@ func TestFallingClearsSupportReferencesButKeepsFinishingDamage(t *testing.T) {
 
 	w.entities[0].HP = -1
 	w.clearFelled(0)
-	if len(w.bookCasts) != 3 || w.bookCasts[0].Spell != 1 || w.bookCasts[1].Spell != 6 ||
-		w.bookCasts[2].Spell != controlSpiritSpellID {
-		t.Fatalf("book references after fall = %+v, want damage, Heal and Control Spirit", w.bookCasts)
+	if len(w.bookCasts) != 4 || w.bookCasts[2].Spell != 5 {
+		t.Fatalf("book references after fall = %+v, want all four (MAGIC-872)", w.bookCasts)
 	}
-	if len(w.casts) != 3 || w.casts[0].Spell != 1 || w.casts[1].Spell != 6 ||
-		w.casts[2].Spell != controlSpiritSpellID {
-		t.Fatalf("script references after fall = %+v, want damage, Heal and Control Spirit", w.casts)
+	if len(w.casts) != 4 || w.casts[2].Spell != 5 {
+		t.Fatalf("script references after fall = %+v, want all four (MAGIC-872)", w.casts)
 	}
 }
 

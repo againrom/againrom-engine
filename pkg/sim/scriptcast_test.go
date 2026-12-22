@@ -628,7 +628,8 @@ func TestAUnitCastWhoseTargetIsGoneLandsNothing(t *testing.T) {
 	for _, spell := range []uint16{scAreaSpell, scDamageSpell} {
 		w := scWorld(t, fireOnce(t, []ScriptInstant{unitNode(1, 1, spell, 0, scTarget)}, 0))
 		scPass(t, w)
-		w.entities[indexOfEntity(w.entities, scTarget)].HP = minHP
+		e := &w.entities[indexOfEntity(w.entities, scTarget)]
+		e.HP, e.Decay, e.CorpseDecayed = minHP, decayLast, true
 		Step(w, nil)
 
 		if got := w.CellEffects(); len(got) != 0 {

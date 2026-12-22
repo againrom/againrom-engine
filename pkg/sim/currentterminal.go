@@ -34,6 +34,16 @@ func (r CurrentTerminalActor) held() CurrentTerminalActor {
 	return r
 }
 
+// finished is row r as the game keeps a finished body: its last stage and
+// that stage's health. The row of a mover that left no body stays.
+func (l decayLadder) finished(r CurrentTerminalActor) CurrentTerminalActor {
+	r = r.held()
+	if l.finishedHP != 0 && r.Stage != 0 && r.Stage < consumedCorpseStage && r.HP > l.finishedHP && !r.LeavesNoBody() {
+		r.Stage, r.HP = consumedCorpseStage, l.finishedHP
+	}
+	return r
+}
+
 // CurrentTerminalActors returns terminal rows in ID order.
 func (w *World) CurrentTerminalActors() []CurrentTerminalActor {
 	return slices.Clone(w.currentTerminalActors)
@@ -140,7 +150,7 @@ func (w *World) importCurrentTerminalActors(batch []CurrentTerminalActor, replac
 		return 0
 	})
 	for i := range next.currentTerminalActors {
-		next.currentTerminalActors[i] = next.currentTerminalActors[i].held()
+		next.currentTerminalActors[i] = next.game.decay.finished(next.currentTerminalActors[i])
 	}
 	if err := currentTerminalActorsFault(next.currentTerminalActors, next.bounds); err != nil {
 		return err
@@ -174,7 +184,7 @@ func (w *World) hasCurrentTerminalActor(want CurrentTerminalActor) bool {
 			row.Worn, want.Worn = 0, 0
 			row.MaxHP, want.MaxHP = 0, 0
 			row.MaxHPPresent, want.MaxHPPresent = false, false
-			return row.held() == want.held()
+			return w.game.decay.finished(row) == w.game.decay.finished(want)
 		}
 	}
 	return false

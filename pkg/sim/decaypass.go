@@ -210,7 +210,12 @@ func decayEntities(w *World, row *decayPassRow, clk decayClock) {
 		}
 		wasTargetable := e.OrdinaryTargetable()
 		fresh := row.Fresh != nil && row.Fresh(e)
-		if !row.Body(w, i, clk) {
+		untorn := w.game.spellsActOnBodies && untornActor(e)
+		body := row.Body(w, i, clk)
+		if row.Untarget != nil && untorn && !untornActor(&w.entities[i]) {
+			row.Untarget(w, w.entities[i].ID)
+		}
+		if !body {
 			continue
 		}
 		e = &w.entities[i]

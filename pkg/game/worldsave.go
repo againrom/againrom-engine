@@ -253,6 +253,9 @@ func projectDeadActorContainers(state *SnapshotSAVDocument, world *sim.World) er
 	return nil
 }
 
+// finishedCorpseStage is the stage a finished body keeps; its RuntimeID is 0.
+const finishedCorpseStage = 5
+
 func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *SnapshotSAVDocument) error {
 	for _, d := range world.OriginalDeadActors() {
 		r, err := currentDeadSourceRoot(state, d)
@@ -310,6 +313,9 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		r := &state.Document.Objects[object-1]
 		savedObjectSetValue(r, "Stage", uint32(terminal.Stage))
 		savedObjectSetValue(r, "Health", uint32(uint16(int16(hp))))
+		if terminal.Stage == finishedCorpseStage {
+			savedObjectSetValue(r, "RuntimeID", 0)
+		}
 		p, err := savedMotionRaw(r, "Block12", 12)
 		if err != nil {
 			return err

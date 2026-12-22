@@ -238,7 +238,7 @@ func (w *World) applySavedPoint(n SavedSpellNode) {
 }
 
 func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffect) {
-	if ti < 0 || payload == nil || !spellTargetable(w.entities[ti], rule) {
+	if ti < 0 || payload == nil || !w.spellActsOn(w.entities[ti], rule) {
 		return
 	}
 	read, ok := readSavedPayload(payload)

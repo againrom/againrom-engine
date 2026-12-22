@@ -53,6 +53,8 @@ type SpellBolt struct {
 	Effect           SpellEffect
 	Phase            int
 	Mapping          *refraction.Map
+	// InFlight marks an object in flight that is drawn whatever the fog of its cell (ANIM-525).
+	InFlight bool
 }
 
 type SpellLift uint8
@@ -178,17 +180,13 @@ type effectScreenRect struct {
 // spellArtPlacements is every drawable spell object placed in the current
 // view, in the order the tier above produced them.
 //
-// THE FOG GATE IS THE SELECTION RIM'S OWN (fogGateEntity), as the mark's was: an
-// object leaving a caster standing in the dark shows nothing.
-//
-// THE PLACEMENT IS placeArm's, term for term, over a lift interpolated between
-// the object's two cells rather than taken whole from one of them
-// (spellBoltLift): an object standing on one cell carries exactly the relief a
-// mark on that cell carries, and one spanning two carries each end's.
+// The selection rim's fog gate (fogGateEntity) holds for every object except one
+// in flight, which the shroud covers. The lift is interpolated between the
+// object's two cells (spellBoltLift).
 func (v *Viewer) spellArtPlacements() []effectScreenRect {
 	var out []effectScreenRect
 	for _, b := range v.spellBolts {
-		if !v.fogGateEntity(b.Owner, b.Cell.X, b.Cell.Y) {
+		if !b.InFlight && !v.fogGateEntity(b.Owner, b.Cell.X, b.Cell.Y) {
 			continue
 		}
 		if b.Effect == SpellBackgroundDeformation {

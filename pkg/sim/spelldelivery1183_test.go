@@ -181,7 +181,7 @@ func TestDeliveryPointKeepsTargetAndIgnoresLaterCasterLoss(t *testing.T) {
 		t.Fatal("prepared point was retimed or cancelled")
 	}
 	w.queuePointDelivery(0, 1, w.spells[0], 0)
-	w.entities[1].HP = -10
+	w.entities[1].HP, w.entities[1].Decay, w.entities[1].CorpseDecayed = -10, DecayBones, true
 	for i := 0; i < 30; i++ {
 		w.stepSpellDeliveries(nil)
 	}

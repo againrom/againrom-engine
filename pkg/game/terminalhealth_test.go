@@ -202,7 +202,7 @@ func TestTerminalHealthMaximumOrdinaryEditWinsOverCurrentMarker(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := terminalHealthWire(t, raw)
-			if got := want[91]; got.health != -602 || got.maxHP != 509 || got.stage != 4 {
+			if got := want[91]; got.health != -10001 || got.maxHP != 509 || got.stage != 5 {
 				t.Fatal("ordinary wire edit differs from the independent words", got)
 			}
 			for cycle := range 2 {

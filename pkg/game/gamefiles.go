@@ -309,7 +309,7 @@ var firstGameFiles = gameFiles{
 	dialogueDefault: dialogueDefaultText,
 
 	fogStampOnMove:      true,
-	flight:              flightProfile{registryRows: true, classRule: storedFlightClass},
+	flight:              flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
 	targetMarkOnRelease: true,
 	teleportCast:        teleportCastProfile{run: true},
 	riderCastSilent:     true,
@@ -509,7 +509,7 @@ var secondGameFiles = gameFiles{
 	fallbackSpeakers: true,
 	unitSpeakers:     true,
 	flight: flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient, StartFromMovedCaster: true, ShotsNeedArt: true},
-		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule},
+		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule, overFog: false},
 	targetMarkOnRelease: true,
 	// R2-ENGINE-704: state 8 for the type's attack frame list, Sfx 554 at
 	// AttackDelay from that run and none from the cast message.

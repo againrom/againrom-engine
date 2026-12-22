@@ -20,6 +20,8 @@ type flightProfile struct {
 	sim.FlightProfile
 	registryRows bool
 	classRule    func(*mapWorld) sim.FlightClassRule
+	// overFog marks shots drawn whatever the fog (ANIM-525).
+	overFog bool
 }
 
 // storedFlightClass is flightClassRule, which reads no map world.

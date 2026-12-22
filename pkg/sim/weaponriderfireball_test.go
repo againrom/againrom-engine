@@ -75,8 +75,9 @@ func TestFirstGameFireBallWeaponFiresAfterABlowPastMinusTen(t *testing.T) {
 	if hp := spAt(t, xpWorld, 2).HP; hp > -10 {
 		t.Fatalf("fixture: the victim is at %d, want -10 or below", hp)
 	}
-	if got := spAt(t, xpWorld, 1).SkillXP[4]; got != skillXPFor(10) {
-		t.Errorf("blow past -10 paid skill XP %d, want %d (none)", got, skillXPFor(10))
+	// The ball's own hit on the body pays (MAGIC-872); the blow pays nothing.
+	if got := spAt(t, xpWorld, 1).SkillXP[4]; got != skillXPFor(10)+2 {
+		t.Errorf("the ball paid skill XP %d, want %d", got, skillXPFor(10)+2)
 	}
 }
 

@@ -521,17 +521,9 @@ func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind Effec
 			return true
 		},
 		apply: func(i int) bool {
-			// Every effect is applied at attachment time. Continuous means the same
-			// ordinary apply is repeated each eighth tick; it does not postpone the
-			// first application until the countdown happens to reach a multiple of 8.
-			//
-			// THE STORED MAGNITUDE BECOMES WHAT LANDED, for every kind whose magnitude
-			// IS a state delta and every mode whose expiry reverses it. That is what
-			// makes apply and expire exact inverses under the clamps. A CONTINUOUS
-			// effect is excluded because its stored magnitude is re-applied on every
-			// eighth tick rather than reversed: a continuous heal that clamped at full
-			// health once would otherwise be re-applied as zero for the rest of its
-			// life.
+			// Applied at attachment; a continuous effect applies again each eighth
+			// tick. The stored magnitude becomes what landed, so expiry reverses it
+			// exactly; a continuous one keeps its row magnitude.
 			if poison && w.spellRow().second(rule).skipsFirstHealth {
 				return true
 			}
