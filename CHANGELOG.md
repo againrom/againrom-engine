@@ -77,6 +77,7 @@ modder or developer can notice gets no entry.
 - [BASE] The windows of the map editor with long lists (sacks, groups, spells on cells, the report) build their rows once and keep them until something in them changes, so they open and scroll without a stutter on large maps.
 - [BASE] Zooming and scrolling the whole of a large map in the map editor redraws the map three to four times faster, also with the passability or player colours on.
 - [BASE] The map editor: windows, every page of the mod window among them, answer the mouse and the wheel at once, and the map moves smoothly under them; each move used to build every open window again.
+- [BASE] Test play in the map editor (F5) opens the map with the party you chose also when another mission of the mod leads to it, and in Allods 2; problems of the mod's other missions are a warning and no longer stop the game from opening your map.
 
 ## 0.177.0
 

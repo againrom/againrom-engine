@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -590,12 +591,16 @@ func builtCampaign(t *testing.T, f *testPlayFixture) {
 	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
 }
 
-// A mission row the mod checks dislike is a warning on the started line:
-// test play of a chosen party still writes the test mod and starts the game.
-func TestEditorTestPlayWarnsOfAMissionRowProblemAndStarts(t *testing.T) {
+// linkedRows are three campaign missions, each linked by the one before it.
+const linkedRows = "[[mission]]\nkind='replace'\nkey='m20'\nnumber=20\nmap='first.alm'\nAutoGetMission=21\n[[mission]]\nkind='campaign'\nkey='m21'\nnumber=21\nmap='first.alm'\nAutoGetMission=22\n[[mission]]\nkind='campaign'\nkey='m22'\nnumber=22\nmap='second.alm'\n"
+
+// playLinkedMission test-plays the second mission of rows with the hero
+// chosen and answers the started line and the copy as the game's load admits
+// it: modrt.Load, SetMods and SetModData.
+func playLinkedMission(t *testing.T, rows string) (*testPlayFixture, string, mod.MissionData) {
+	t.Helper()
 	f, e := workspaceFixture(t)
 	dir := writeEditorProjectFixture(t, e)
-	rows := "[[mission]]\nkind='replace'\nkey='m20'\nnumber=20\nmap='first.alm'\nAutoGetMission=21\n[[mission]]\nkind='campaign'\nkey='m21'\nnumber=21\nmap='first.alm'\nAutoGetMission=22\n[[mission]]\nkind='campaign'\nkey='m22'\nnumber=22\nmap='second.alm'\n"
 	writeTestPlayInput(t, filepath.Join(dir, "data", "missions.toml"), []byte(rows))
 	original := bytes.Clone(e.Document().SourceBytes)
 	f.x.archives.Containers.Overlay("scenario/20.alm", func() ([]byte, error) { return bytes.Clone(original), nil })
@@ -604,7 +609,7 @@ func TestEditorTestPlayWarnsOfAMissionRowProblemAndStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
-	d, err := s.activateWorkspaceMission(1, true)
+	d, err := s.activateWorkspaceMission(2, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -619,7 +624,50 @@ func TestEditorTestPlayWarnsOfAMissionRowProblemAndStarts(t *testing.T) {
 	if err != nil || len(f.started) != 1 {
 		t.Fatalf("a mission row problem refused test play: %v starts=%d", err, len(f.started))
 	}
-	if !strings.Contains(line, "Warning: ") {
-		t.Fatalf("the started line does not warn of the row: %q", line)
+	r, err := modrt.Load([]mod.Entry{mod.Load(filepath.Join(f.profile, TestPlayModID, "ambush"))}, "rom1-en", nil, modrt.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	front, _, err := f.x.admittedFork(r, nil)
+	if err != nil || front == nil {
+		t.Fatalf("the game refuses the test copy: %v", err)
+	}
+	return f, line, front.Table.Mods.Missions
+}
+
+// A campaign mission another one links plays with a chosen party under a row
+// beside the author's: the game loads the copy with every author's row.
+func TestTestPlayOfALinkedMissionKeepsTheAuthorsRows(t *testing.T) {
+	f, line, got := playLinkedMission(t, linkedRows)
+	if !strings.Contains(line, "mission 21") || strings.Contains(line, "Warning: ") {
+		t.Errorf("the started line names another mission or warns of the test play's own row: %q", line)
+	}
+	if len(got.Missions) != 4 {
+		t.Fatalf("the copy holds %d missions, want the author's 3 and the played one", len(got.Missions))
+	}
+	for i, want := range []struct{ key, links string }{{"m20", "21"}, {"m21", "22"}, {"m22", ""}} {
+		m, links := got.Missions[i], ""
+		for _, l := range m.AutoLinks() {
+			links += strconv.Itoa(l.Mission)
+		}
+		if m.Key != want.key || m.Number != 20+i || links != want.links || len(m.Party) != 0 {
+			t.Errorf("the author's row %s is %s, number %d, links %q, party %+v", want.key, m.Key, m.Number, links, m.Party)
+		}
+	}
+	played := got.Missions[3]
+	if n, _ := startedFlag(f, "mission"); n != strconv.Itoa(played.Number) || played.Map != got.Missions[1].Map || len(played.Party) != 1 || !played.Party[0].Hero {
+		t.Errorf("mission %s started; the played row is %d, map %s, party %+v", n, played.Number, played.Map, played.Party)
+	}
+}
+
+// A link of the author's to a mission that does not exist is one warning at
+// its line in the author's file; the copy loads without the link.
+func TestEditorTestPlayWarnsOfAMissionRowProblemAndStarts(t *testing.T) {
+	_, line, got := playLinkedMission(t, linkedRows+"AutoGetMission=99\n")
+	if strings.Count(line, "Warning: ") != 1 || !strings.Contains(line, "data/missions.toml:18: AutoGetMission names unknown mission 99") {
+		t.Fatalf("the started line does not warn of the link: %q", line)
+	}
+	if len(got.Missions) != 4 || got.Missions[2].Key != "m22" || got.Missions[2].SetsLink() {
+		t.Fatalf("the copy holds %d missions", len(got.Missions))
 	}
 }

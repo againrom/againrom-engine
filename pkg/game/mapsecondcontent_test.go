@@ -325,8 +325,7 @@ func TestSecondMapTestPlayOffersTheHeroChoice(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("the test mod declares no mission 5: %+v", d.Missions)
 	}
-	if m := d.Missions[at]; m.Kind != mod.MissionReplace || !strings.HasSuffix(m.Map, "map1.alm") || m.MainParty ||
-		len(m.Party) != 1 || !m.Party[0].Hero {
+	if m := d.Missions[at]; m.Kind != mod.MissionReplace || !strings.HasSuffix(m.Map, "map1.alm") || len(m.Party) != 0 {
 		t.Fatalf("the test mod declares %+v", m)
 	}
 	if !strings.Contains(line, x.word("editor.testplay.nocompanions")) {

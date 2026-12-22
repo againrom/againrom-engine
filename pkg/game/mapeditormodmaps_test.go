@@ -114,8 +114,9 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 			if err := workspaceField(e, "metadata", 0, "Spare"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := spare.TestPlay(); err == nil || !strings.Contains(err.Error(), "m3: ") || !strings.Contains(err.Error(), lang.missing) {
-				t.Fatal("test play of a map no mission names:", err)
+			// The row whose file is gone is a warning of the test play.
+			if line, err := spare.TestPlay(); err != nil || !strings.Contains(line, "maps/gone.alm") {
+				t.Fatalf("test play of a map no mission names: %v %q", err, line)
 			}
 
 			// To the map with rows: the project keeps the unused map's draft.

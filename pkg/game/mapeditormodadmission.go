@@ -34,6 +34,12 @@ func checkMissionProjection(word func(string) string, expected []mod.Mission, ac
 // the admitted fork when an install table is open, else by the mission set
 // and map checks alone.
 func (x *MapInspector) admitMissionPackage(result modrt.Result) error {
+	return x.admitPackage(result, nil)
+}
+
+// admitPackage is admitMissionPackage over the answers kept from an earlier
+// copy of the same package; nil keeps none.
+func (x *MapInspector) admitPackage(result modrt.Result, kept *modMapChecks) error {
 	if x.contextBase().table == nil {
 		if err := x.checkMissionSet(result.Missions.Missions, draftView{}); err != nil {
 			return err
@@ -46,6 +52,6 @@ func (x *MapInspector) admitMissionPackage(result modrt.Result) error {
 		}
 		return nil
 	}
-	_, _, err := x.admittedFork(result, nil)
+	_, _, err := x.admittedFork(result, kept)
 	return err
 }

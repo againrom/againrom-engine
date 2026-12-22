@@ -1,6 +1,8 @@
 package game
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"image"
 	"os"
@@ -17,7 +19,6 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
-	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -71,14 +72,10 @@ func (s *mapInspectionEdits) TestPlay() (_ string, said error) {
 
 // testPlayWith is TestPlay with the party the test mission declares: party,
 // or the open package's own when party is nil. A chosen party plays for the
-// hero of kind hero alone and enters its chain as a first link. All of it is
-// written into the test mod alone; the open package keeps its own.
+// hero of kind hero alone. All of it is written into the test mod alone; the
+// open package keeps its own.
 func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind.Kind) (string, error) {
 	x := s.inspector
-	ws := s.workspace
-	if party != nil && s.testPlayAsDeclared() && ws.Project == nil {
-		ws = nil
-	}
 	h := x.testPlay
 	if h == nil {
 		return "", wordErr("editor.err.tp.nogame")
@@ -88,6 +85,16 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	}
 	if err := s.TestPlayRefusal(); err != nil {
 		return "", err
+	}
+	word := ""
+	if party != nil {
+		word = hero.Word()
+	}
+	if !guestKind(s.row().testMission) {
+		// Without guest missions the window offers the hero alone, and he
+		// starts the campaign's mission as the launch's own hero: a declared
+		// party would need a town save this game does not write there.
+		party = nil
 	}
 	if err := s.gate(false); err != nil {
 		return "", err
@@ -99,8 +106,62 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if len(b) > mod.MaxFileBytes {
 		return "", wordErr("editor.err.tp.mapsize", len(b), mod.MaxFileBytes)
 	}
+	var m mod.Mission
+	var c *testPlayCopy
+	if s.workspace != nil && s.workspace.Project != nil {
+		if c, err = s.newTestPlayCopy(b, party, hero); err != nil {
+			return "", wordErr("editor.err.tp.prefix", err)
+		}
+	} else if m, err = s.testPlayAlone(b, party, hero); err != nil {
+		return "", err
+	}
+	if st, err := os.Stat(h.Game); err != nil || !st.Mode().IsRegular() {
+		return "", wordErr("editor.err.tp.gamemissing", h.Game)
+	}
+	profile, err := h.Profile()
+	if err != nil {
+		return "", wordErr("editor.err.tp.noprofile", err)
+	}
+	id, modsDir := TestPlayModID, ""
+	if c != nil {
+		id = c.ws.Package.ID
+		m, modsDir, err = c.write(profile)
+	} else {
+		modsDir, err = writeTestMod(profile, x.archives.Root, m, nil, s.packageProtected()...)
+	}
+	if err != nil {
+		return "", wordErr("editor.err.tp.prefix", err)
+	}
+	args, err := TestPlayArgs(x.archives.Root, modsDir, m.Number, word, id)
+	if err != nil {
+		return "", wordErr("editor.err.tp.prefix", err)
+	}
+	if err := h.Start(h.Game, args); err != nil {
+		return "", wordErr("editor.err.tp.notstart", filepath.Base(h.Game), err)
+	}
+	number := s.shownMission(m.Kind == mod.MissionGuest, m.Number)
+	if c != nil && c.own != nil {
+		number = c.own.Number
+	}
+	line := s.testPlayLine(filepath.Base(h.Game), number)
+	if c != nil {
+		for _, w := range c.warned {
+			line += ". " + fmt.Sprintf(x.word("editor.testplay.warn"), w)
+		}
+	}
+	return line, nil
+}
+
+// testPlayAlone is the one mission of the test mod for map b outside any mod
+// project: the open package's route, or the install's guest mission for a
+// chosen party the package does not take.
+func (s *mapInspectionEdits) testPlayAlone(b []byte, party []mod.GuestMember, hero herokind.Kind) (mod.Mission, error) {
+	x, ws := s.inspector, s.workspace
+	if party != nil && s.testPlayAsDeclared() {
+		ws = nil
+	}
 	var pkg *editorPackageSpec
-	if ws != nil && !s.looseMap() {
+	if ws != nil {
 		pkg = &ws.Package
 		own := *pkg
 		defer func() { *pkg = own }()
@@ -110,9 +171,9 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		if kind := s.testPlayKind(pkg.Kind); kind != pkg.Kind {
 			pkg.Kind = kind
 			if !guestKind(kind) && pkg.Number == 0 {
-				n, err := x.testPlayReplaceNumber(s.source, ws.Project)
+				n, err := x.testPlayReplaceNumber(s.source, nil)
 				if err != nil {
-					return "", wordErr("editor.err.tp.prefix", err)
+					return mod.Mission{}, wordErr("editor.err.tp.prefix", err)
 				}
 				pkg.Number = n
 			}
@@ -122,14 +183,13 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 			if testMissionPlans[pkg.Kind].replaces {
 				pkg.Class, pkg.Sex = "", ""
 			} else {
-				pkg.After = s.testPlayFirstLink(pkg.After)
 				pkg.Class, pkg.Sex = heroWords(hero)
 			}
 		}
 	}
 	m, err := x.testPlayMission(s.source, b, pkg)
 	if err != nil {
-		return "", wordErr("editor.err.tp.prefix", err)
+		return m, wordErr("editor.err.tp.prefix", err)
 	}
 	if pkg == nil && party != nil {
 		m.Party, m.MainParty, m.Guest, m.Chapter, m.Carry = party, false, 0, 0, ""
@@ -137,122 +197,24 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 			m.Class, m.Sex = heroWords(hero)
 		}
 	}
-	var plan *missionPackagePlan
-	// A problem the mod's mission rows have for the game's mod checks is a
-	// warning on the started line, not a refusal: the editor tells it and plays.
-	var warned []string
-	warn := func(e error) {
-		if line := x.inLanguage(e).Error(); !slices.Contains(warned, line) {
-			warned = append(warned, line)
-		}
-	}
-	if ws != nil && ws.Project != nil {
-		if err := s.unchangedModSource(); err != nil {
-			return "", wordErr("editor.err.tp.prefix", err)
-		}
-		files, missions, current, _, e := s.retainedPackageFiles(b)
-		if e != nil {
-			return "", wordErr("editor.err.tp.prefix", e)
-		}
-		// The mod as its author wrote it is checked first: a refusal there is the
-		// game's own, since it would refuse the mod. The row test play adds or
-		// replaces for the chosen party is the editor's making, so its problems warn.
-		edited := s.looseMap() || party != nil && current.Campaign() && ws.Project.Selected >= 0
-		if edited {
-			if e := x.checkMissionSet(missions, projectView(nil, files)); e != nil {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-		}
-		if s.looseMap() {
-			row, e := s.testPlayRow(ws, nil, party, hero)
-			if e != nil {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-			missions, current = append(slices.Clone(missions), row), row
-			if files[mod.MissionsFile], e = writeHeld(mod.MissionsFile, ws.Project.Source, mod.Data{Missions: mod.MissionData{Missions: missions}, Before: mod.DataBefore{Missions: ws.Project.Original}}); e != nil {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-		}
-		if party != nil && current.Campaign() && ws.Project.Selected >= 0 {
-			row, e := s.testPlayRow(ws, &current, party, hero)
-			if e != nil {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-			missions, current = slices.Clone(missions), row
-			missions[ws.Project.Selected] = row
-			if files[mod.MissionsFile], e = writeHeld(mod.MissionsFile, ws.Project.Source, mod.Data{Missions: mod.MissionData{Missions: missions}, Before: mod.DataBefore{Missions: ws.Project.Original}}); e != nil {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-		}
-		if e := x.checkMissionSet(missions, projectView(nil, files)); e != nil {
-			if !edited {
-				return "", wordErr("editor.err.tp.prefix", e)
-			}
-			warn(e)
-		}
-		m = current
-		admit := func(r modrt.Result) error {
-			e := x.admitMissionPackage(r)
-			if e != nil && edited {
-				warn(e)
-				return nil
-			}
-			return e
-		}
-		plan = &missionPackagePlan{ID: ws.Package.ID, Record: editorPackageRecord, Files: files, Check: admit, Expected: missions, Word: x.word}
-		if x.mod != nil {
-			plan.Source = x.mod.dir
-		}
-	} else if open := s.workspace; open != nil {
+	if open := s.workspace; open != nil {
 		// A chosen party plays the map as the install's guest mission, but the
 		// map's own pages and dialogue files still travel with it.
 		m.TextFiles, m.DialogueFiles = cloneWorkspace(open).Pages, open.dialogueFiles()
 	}
-	if plan == nil {
-		if err := s.carryModSpeakers(&m); err != nil {
-			return "", wordErr("editor.err.tp.prefix", err)
-		}
-		if err := x.checkMissionRoute(m); err != nil {
-			return "", wordErr("editor.err.tp.prefix", err)
-		}
-		// The game loads the test mod through the same rule table; an error there
-		// would refuse the mod before the mission opens.
-		address, _ := MissionMap(m.Number)
-		if rows := x.checkModMap(m, address, ws); hasError(rows) {
-			return "", s.loaderRefusal(rows)
-		}
+	if err := s.carryModSpeakers(&m); err != nil {
+		return m, wordErr("editor.err.tp.prefix", err)
 	}
-	if st, err := os.Stat(h.Game); err != nil || !st.Mode().IsRegular() {
-		return "", wordErr("editor.err.tp.gamemissing", h.Game)
+	if err := x.checkMissionRoute(m); err != nil {
+		return m, wordErr("editor.err.tp.prefix", err)
 	}
-	profile, err := h.Profile()
-	if err != nil {
-		return "", wordErr("editor.err.tp.noprofile", err)
+	// The game loads the test mod through the same rule table; an error there
+	// would refuse the mod before the mission opens.
+	address, _ := MissionMap(m.Number)
+	if rows := x.checkModMap(m, address, ws); hasError(rows) {
+		return m, s.loaderRefusal(rows)
 	}
-	modsDir, err := writeTestMod(profile, x.archives.Root, m, plan, s.packageProtected()...)
-	if err != nil {
-		return "", wordErr("editor.err.tp.prefix", err)
-	}
-	id := TestPlayModID
-	if plan != nil {
-		id = plan.ID
-	}
-	word := ""
-	if party != nil {
-		word = hero.Word()
-	}
-	args, err := TestPlayArgs(x.archives.Root, modsDir, m.Number, word, id)
-	if err != nil {
-		return "", wordErr("editor.err.tp.prefix", err)
-	}
-	if err := h.Start(h.Game, args); err != nil {
-		return "", wordErr("editor.err.tp.notstart", filepath.Base(h.Game), err)
-	}
-	line := s.testPlayLine(filepath.Base(h.Game), s.shownMission(m.Kind == mod.MissionGuest, m.Number))
-	for _, w := range warned {
-		line += ". " + fmt.Sprintf(x.word("editor.testplay.warn"), w)
-	}
-	return line, nil
+	return m, nil
 }
 
 // testPlayLine is the line a started test play answers: the game and the
@@ -589,39 +551,6 @@ func (x *MapInspector) newGameHeroes() herokind.Set {
 	return set
 }
 
-// testPlayFirstLink is the mission a chosen party's test mission plays
-// after. A mission that follows another mission of the open project starts
-// as a first link instead: after the first main mission whose win opens a
-// town and that no other mission of the project follows. Any other after
-// stands.
-func (s *mapInspectionEdits) testPlayFirstLink(after int) int {
-	x, w := s.inspector, s.workspace
-	if w == nil || w.Project == nil {
-		return after
-	}
-	follows := func(n int) bool {
-		for i, m := range w.Project.Missions {
-			if i != w.Project.Selected && !m.Off && !m.Campaign() && m.After == n {
-				return true
-			}
-		}
-		return false
-	}
-	if !slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return !m.Off && m.Number == after }) {
-		return after
-	}
-	c, err := x.loadCampaign()
-	if err != nil {
-		return after
-	}
-	for _, main := range c.Main {
-		if _, _, ok := c.opensTown(main); ok && !follows(main) {
-			return main
-		}
-	}
-	return after
-}
-
 // looseMap reports that the open map is in the open mod and no row names it.
 func (s *mapInspectionEdits) looseMap() bool {
 	d := s.project0()
@@ -669,61 +598,73 @@ func (x *MapInspector) testPlayReplaceNumber(source string, d *editorModDocument
 	return 0, wordErr("editor.err.tp.noreplace")
 }
 
-// testPlayRow is the one builder of the test mod's mission row for the open
-// map: the kind the game's test mission row names, the open map's row own
-// with its map, texts and route when the open project names it (nil for a map
-// no row names), and the party window's choice when party is given. A game
-// whose test mission is a guest mission takes a guest row; a game whose test
-// mission replaces a campaign mission takes the replacing row, whose party the
-// game builds beside the replaced mission.
-func (s *mapInspectionEdits) testPlayRow(w *editorWorkspaceState, own *mod.Mission, party []mod.GuestMember, hero herokind.Kind) (mod.Mission, error) {
+// testPlayRow is the one builder of the row the test mod plays the open map
+// under beside the author's rows: the kind the game's test mission row names,
+// a number and a key no row of the project has, and the map with its texts
+// from the open map's row own (nil for a map no row of rows, the copy's,
+// names). A chosen party takes the place of own's. A game whose test mission
+// is a guest mission takes a guest row; a game whose test mission replaces a
+// campaign mission takes the replacing row, with the campaign's own start.
+func (s *mapInspectionEdits) testPlayRow(w *editorWorkspaceState, rows []mod.Mission, own *mod.Mission, party []mod.GuestMember, hero herokind.Kind) (mod.Mission, error) {
 	x, d := s.inspector, w.Project
 	kind := s.row().testMission
-	var row mod.Mission
+	var guest, row mod.Mission
 	var err error
-	switch {
-	case own == nil:
-		list, data := s.mapList(d)
+	replace := 0
+	if guestKind(kind) {
+		guest, err = s.guestRow(d, w.Package.ID)
+	} else {
+		replace, err = x.testPlayReplaceNumber(s.source, d)
+	}
+	if err != nil {
+		return row, err
+	}
+	if own == nil {
+		held := *d
+		held.Missions = rows
+		list, data := s.mapList(&held)
 		e, err := s.mapOf(list, d.Loose)
 		if err != nil {
-			return mod.Mission{}, err
-		}
-		var guest mod.Mission
-		replace := 0
-		if guestKind(kind) {
-			if guest, err = s.guestRow(d, w.Package.ID); err != nil {
-				return mod.Mission{}, err
-			}
-		} else if replace, err = x.testPlayReplaceNumber(s.source, d); err != nil {
-			return mod.Mission{}, err
+			return row, err
 		}
 		row, err = mod.MakeMission(w.Package.ID, data, e, guest, mod.ReplaceTarget{Number: replace}, x.pageLanguage(), x.missionAnswer())
-		if err != nil {
-			return mod.Mission{}, err
+		if errors.Is(err, mod.ErrMapNamed) {
+			// The map's name declares a mission the open project does not
+			// list, because another declaration of its number stands beside it.
+			row, err = guest, nil
+			if !guestKind(kind) {
+				row = mod.Mission{Kind: kind, Number: replace}
+			}
+			row = row.AsRow("")
+			row.Mod, row.Map = w.Package.ID, d.Loose
 		}
-	case guestKind(kind):
-		row, err = s.guestRow(d, w.Package.ID)
 		if err != nil {
-			return mod.Mission{}, err
+			return row, err
 		}
-		row.File, row.Key, row.Map = own.File, own.Key, own.Map
-		row.MapBytes, row.TextFiles = own.MapBytes, own.TextFiles
-	default:
-		row = mod.CloneMission(*own)
-		row.Kind = kind
+		row.Key = freeMissionKey(d.Missions, cmp.Or(row.Key, "testplay"))
+	} else {
+		row = own.AsRow(freeMissionKey(d.Missions, "testplay"))
+		row.Kind, row.Number = kind, max(guest.Number, replace)
+		if own.Campaign() {
+			// The place in the campaign and what its start changes are the
+			// author's mission's own.
+			row.After, row.Adjust = guest.After, nil
+			row.Passage, row.BriefingScreen, row.RoadFrom, row.RouteColor, row.MapPoint = "", "", 0, "", nil
+			row.Report, row.ReportPlace = "", ""
+		}
+		row.AutoGetMission, row.Links, row.Payment = nil, nil, nil
+		if party == nil && !row.GuestParty() {
+			row.MainParty, row.Gold = true, 0
+		}
 	}
-	if row.Key == "" {
-		row.File, row.Key = mod.MissionsFile, "testplay"
+	if party != nil {
+		row.Party, row.MainParty, row.Guest, row.Chapter, row.Carry = party, false, 0, 0, ""
+		if guestKind(kind) {
+			row.Class, row.Sex = heroWords(hero)
+		}
 	}
 	if !guestKind(kind) {
 		row.After, row.Guest, row.Chapter, row.Carry, row.Class, row.Sex = 0, 0, 0, "", "", ""
-	}
-	if party != nil {
-		row.Party, row.MainParty = party, false
-		if guestKind(kind) {
-			row.After = s.testPlayFirstLink(row.After)
-			row.Class, row.Sex = heroWords(hero)
-		}
 	}
 	return row, nil
 }
@@ -793,8 +734,9 @@ func (x *MapInspector) townInstall() townInstall {
 // install builds. A companion's card is the member the game's builder builds
 // beside that hero: his name, whether he casts, and his face as a dialogue
 // cuts it. A game whose registry holds no companion list offers the hero card
-// alone. None when test play is closed to the map, its mission takes no
-// chosen party or does not play for that hero.
+// alone, with no options where the game has no guest missions. None when test
+// play is closed to the map, its mission takes no chosen party or does not
+// play for that hero.
 func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCard, []mod.GuestMember) {
 	x := s.inspector
 	if x.testPlay == nil || x.archives == nil || x.table == nil || s.TestPlayRefusal() != nil || !s.testPlayTakesParty() || !s.testPlayHeroes().Holds(hero) {
@@ -804,7 +746,10 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 	in, catalog, town, selector := x.townInstall(), installCharacters(x.table), x.testPlayNumber(s.testPlayOfferWorkspace()), x.textSelector()
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}
-	heroCard := guestCard(x.table, hero.Mage(), 0)
+	heroCard := ui.TestPlayCard{}
+	if guestKind(s.row().testMission) {
+		heroCard = guestCard(x.table, hero.Mage(), 0)
+	}
 	heroCard.Hero = true
 	cards, members := []ui.TestPlayCard{heroCard}, []mod.GuestMember{{Hero: true}}
 	for _, r := range rows {
@@ -899,7 +844,8 @@ func (s *mapInspectionEdits) TestPlayRefusal() error {
 	if s.workspace != nil {
 		d = s.workspace.Project
 		if !s.looseMap() {
-			if !testMissionPlans[s.testPlayKind(s.workspace.Package.Kind)].replaces {
+			// The copy of a mod gives the map a number the game holds.
+			if d != nil || !testMissionPlans[s.testPlayKind(s.workspace.Package.Kind)].replaces {
 				return nil
 			}
 			if n := s.workspace.Package.Number; n > 0 {

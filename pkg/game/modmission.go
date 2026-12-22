@@ -326,10 +326,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 	if err != nil {
 		return missionSet{}, err
 	}
-	spine := f.Campaign.Value()
-	held := missionNumbersOf(campaignOf(f.Archives.Game()), spine, f.Archives.Containers)
-	spine.Main, spine.Side, spine.Offered = held.Main, held.Side, held.Offered
-	c, err := spine.withModMissions(d)
+	c, err := heldCampaign(f.Archives, f.Campaign.Value()).withModMissions(d)
 	if err != nil {
 		return missionSet{}, err
 	}
@@ -426,6 +423,14 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 		f.Town.camp = c
 	}
 	return missionSet{overrides: overrides, listing: unmatched, companions: met, merged: d}, nil
+}
+
+// heldCampaign is campaign c with the mission numbers the install of a holds,
+// the campaign the mods' missions join.
+func heldCampaign(a *Archives, c Campaign) Campaign {
+	held := missionNumbersOf(campaignOf(a.Game()), c, a.Containers)
+	c.Main, c.Side, c.Offered = held.Main, held.Side, held.Offered
+	return c
 }
 
 // checkGuest validates the mission and its chain. Where the companion it

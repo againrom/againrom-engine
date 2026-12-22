@@ -125,7 +125,9 @@ func missionPackageOwnership(folder, recordName string, protected []packageGuard
 			page = rest
 		}
 		fixed := rel == mod.ManifestName || rel == mod.EntryName || rel == mod.MissionsFile || rel == testPlayMap || rel == testPlayMapExtended || mod.IsMissionFile(rel)
-		projectPath := recordName == editorPackageRecord && rel != "." && filepath.IsLocal(filepath.FromSlash(rel)) && !strings.Contains(rel, "\\")
+		// The texts of a second-game map lie at their install addresses in
+		// the map's own folder, deeper than a page of the tree.
+		projectPath := (recordName == editorPackageRecord || strings.HasPrefix(rel, mod.MapsFolder+"/")) && rel != "." && filepath.IsLocal(filepath.FromSlash(rel)) && !strings.Contains(rel, "\\")
 		if seen[rel] || !projectPath && !fixed && (page == rel || !missionPageName(page)) {
 			return nil, wordErr("editor.err.tp.badpath", folder, rel)
 		}
@@ -280,8 +282,17 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 	if err == nil && len(plans) != 0 && plans[0].Check != nil {
 		err = plans[0].Check(result)
 	}
+	if err != nil {
+		err = packageRefusal{err}
+	}
 	return stage, err
 }
+
+// packageRefusal is what the game's own load, or a plan's check of it,
+// refuses a staged package with.
+type packageRefusal struct{ error }
+
+func (r packageRefusal) Unwrap() error { return r.error }
 
 // installMissionPackage publishes admitted changes as sibling replacements.
 // New packages and disposable test-play copies publish the staged folder.

@@ -439,7 +439,7 @@ func TestTestPlayPlaysTheUnsavedDraftOfAddedMaps(t *testing.T) {
 	}
 }
 
-func TestTestPlayRefusesARowWhoseMapTheDraftLacksInEditorWords(t *testing.T) {
+func TestTestPlayWarnsOfARowWhoseMapTheDraftLacksInEditorWords(t *testing.T) {
 	for _, lang := range makeMapLangs {
 		t.Run("lang="+lang.book, func(t *testing.T) {
 			f, _, spare, _ := makeMapEditor(t, lang.book)
@@ -448,10 +448,10 @@ func TestTestPlayRefusesARowWhoseMapTheDraftLacksInEditorWords(t *testing.T) {
 				t.Fatal(err)
 			}
 			delete(spare.workspace.Project.Files, "maps/alpha.alm")
-			_, err := spare.TestPlay()
-			want := map[string]string{"": "the mod holds no file of this map", "ru": "в моде нет файла этой карты"}[lang.book]
-			if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "no such file") || len(f.started) != 0 {
-				t.Fatalf("a row whose map the draft lacks: %v, started %d", err, len(f.started))
+			line, err := spare.TestPlay()
+			want := map[string]string{"": "line 19: the file maps/alpha.alm is not in the mod folder", "ru": "строка 19: файла maps/alpha.alm нет в папке мода"}[lang.book]
+			if err != nil || !strings.Contains(line, want) || strings.Contains(line, "no such file") || len(f.started) != 1 {
+				t.Fatalf("a row whose map the draft lacks: %v %q, started %d", err, line, len(f.started))
 			}
 		})
 	}

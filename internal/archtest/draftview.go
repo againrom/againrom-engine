@@ -21,12 +21,12 @@ var DraftViewFiles = map[string][]string{
 	"pkg/game/mapeditormodcontext.go": {"openModContext", "draftTerrain", "draftModContext"},
 	"pkg/game/mapeditormodfiles.go":   {"filesOverrides", "modFileOverrides"},
 	"pkg/game/modspeakers.go":         {"speakerDraftFiles", "draftSpeakersFile"},
-	"pkg/game/mapedittestplay.go":     {"testPlayWith"},
+	"pkg/game/mapedittestplaycopy.go": {"draftOf"},
 }
 
 // DraftViewCallers must call projectView; the others take a draftView.
 var DraftViewCallers = map[string]bool{"projectFiles": true, "readInventory": true, "missionFork": true,
-	"draftModContext": true, "filesOverrides": true, "speakerDraftFiles": true, "draftSpeakersFile": true, "testPlayWith": true}
+	"draftModContext": true, "filesOverrides": true, "speakerDraftFiles": true, "draftSpeakersFile": true, "draftOf": true}
 
 // DraftViewOverlays put the view over the run's records and so delete
 // records; they are held to the other rules.

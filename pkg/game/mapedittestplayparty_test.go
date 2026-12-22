@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -157,9 +158,9 @@ func TestTestPlayWritesTheHeroTheCardsStandBeside(t *testing.T) {
 }
 
 // A mission that follows another mission of the open mod starts as a first
-// link in the test copy: the hero alone plays it, after the first main
-// mission whose town no other mission of the mod takes. The working mod and
-// the open package keep the mission's own place.
+// link in the test copy: the hero alone plays it under a row of its own,
+// after the first main mission whose town no other mission of the mod takes.
+// The author's rows, the working mod and the open package stay as they are.
 func TestTestPlayStartsALaterLinkWithTheHeroAlone(t *testing.T) {
 	f, e, _ := partyFixture(t)
 	table := f.x.table
@@ -184,12 +185,14 @@ func TestTestPlayStartsALaterLinkWithTheHeroAlone(t *testing.T) {
 	if err := e.Key("enter"); err != nil || len(f.started) != 1 {
 		t.Fatalf("the hero alone did not start: %v, %q, started %q", err, e.Message(), f.started)
 	}
-	second := loadWorkspaceMod(t, f.root, filepath.Join(f.profile, TestPlayModID, "ambush"), 1)
-	if second.Number != 36 || second.After != 20 || second.Gold != 700 || !reflect.DeepEqual(second.Party, []mod.GuestMember{{Hero: true}}) {
-		t.Fatalf("the test copy's second link is %+v", second)
+	folder := filepath.Join(f.profile, TestPlayModID, "ambush")
+	first, second, played := loadWorkspaceMod(t, f.root, folder, 0), loadWorkspaceMod(t, f.root, folder, 1), loadWorkspaceMod(t, f.root, folder, 2)
+	if first.Number != 35 || first.After != 30 || second.Number != 36 || second.After != 35 || second.Guest != 23 {
+		t.Fatalf("the test copy's own links are %d after %d and %d after %d", first.Number, first.After, second.Number, second.After)
 	}
-	if first := loadWorkspaceMod(t, f.root, filepath.Join(f.profile, TestPlayModID, "ambush"), 0); first.Number != 35 || first.After != 30 {
-		t.Fatalf("the test copy's first link is %+v", first)
+	if n, _ := startedFlag(f, "mission"); n != strconv.Itoa(played.Number) || played.Number == 35 || played.Number == 36 || played.Key == "second" ||
+		played.Map != second.Map || played.After != 20 || played.Gold != 700 || !reflect.DeepEqual(played.Party, []mod.GuestMember{{Hero: true}}) {
+		t.Fatalf("mission %s started; the played row is %d after %d, gold %d, party %+v", n, played.Number, played.After, played.Gold, played.Party)
 	}
 	if !reflect.DeepEqual(tree(t, dir), before) || !reflect.DeepEqual(s.workspace.Package, own) || s.Dirty() != dirty || own.After != 35 {
 		t.Fatal("the working mod, the open package or the dirty mark changed")
