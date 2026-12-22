@@ -57,6 +57,9 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	b.doc = sav.DocumentData{Version: sav.DocumentDataVersion, FileVersion: sav.MinVersion, Marker: sav.GeneratedCityMarker,
 		Head:  sav.DocumentHeadData{Mission: uint32(s.Mission), Difficulty: uint32(s.Difficulty), CounterA: uint32(w.Tick()), MapName: originalMapName(ms.Address), PlayerListField: 1},
 		World: &sav.DocumentWorldData{TerrainIdentity: terrain}}
+	// The diplomacy block opens with the constructor's template; LOAD writes
+	// its own address over the four bytes after it (SESS-272).
+	b.doc.World.Session.DiplomacyHeader = [8]uint8{1, 1}
 	state := &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion,
 		GroupBindings: &SnapshotSAVGroupBindings{Version: 1, PlayersPresent: true}, ActorEffects: &SnapshotSAVActorEffects{Version: 1}, Objects: &SnapshotSAVObjectBindings{Version: 2}}
 	state.Document = &b.doc

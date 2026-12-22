@@ -8,6 +8,7 @@ import (
 func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
 
 func (w *World) periodicBuildings() {
+	w.rechargeStructures(wellsByFullTick)
 	w.ageInnOffers()
 	w.checkInnArrivalsAt(w.innTime())
 	w.checkInnPosts()

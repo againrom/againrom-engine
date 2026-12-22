@@ -25,8 +25,8 @@ func (w *World) resetFormations() {
 	}
 }
 
-// setFormationMode is the raw instant7 write. Missing or colliding saved +08
-// targets write nothing; the original temporary-map collision law is Unknown.
+// setFormationMode is the raw instant7 write. A missing saved +08 target
+// writes nothing; of equal ones the last in list order takes it (UNIT-499).
 // Only the absent-carrier compatibility arm interprets player as a roster slot.
 func (w *World) setFormationMode(player uint32, mode int32) {
 	if w.hasSavedFormations() {

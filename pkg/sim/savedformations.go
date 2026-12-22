@@ -98,17 +98,12 @@ func (w *World) commandFormation(player uint32) *SavedPlayerFormation {
 }
 
 func (w *World) triggerFormation(player uint32) *SavedPlayerFormation {
-	var found *SavedPlayerFormation
-	for i := range w.savedGroups.Formations {
-		p := &w.savedGroups.Formations[i]
-		if p.TriggerID == player {
-			if found != nil {
-				return nil // Temporary-map collisions remain Unknown; do not guess.
-			}
-			found = p
+	for i := len(w.savedGroups.Formations) - 1; i >= 0; i-- {
+		if p := &w.savedGroups.Formations[i]; p.TriggerID == player {
+			return p // SAV-1821: a later Player overwrites an equal key.
 		}
 	}
-	return found
+	return nil
 }
 
 func (w *World) hasSavedFormations() bool {

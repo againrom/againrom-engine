@@ -769,7 +769,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 		_, weaponSpellEligible := w.weaponSpell(*e)
 		weaponSpellEligible = weaponSpellEligible && !structure
-		e.startAction(w.tick, w.chargeTicks(*e)+relaxTicks(*e))
+		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
 		if swingHidingRules[w.game.blow.swingHiding].swing(*e, structure, victimOwner) {
 			// The swing start ends the attacker's invisibility on the next
 			// update, before the blow and its reach test.

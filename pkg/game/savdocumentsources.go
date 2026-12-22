@@ -39,7 +39,6 @@ var savDocumentFallbacks = []savDocumentFallback{
 	{"Unit.v.T08", "2-3", "", "sav/token.md", "Meaning remains unknown on the named format page: upperword Token+08 outside mapped lowword meaning."},
 	{"World.Cells[].Residue03", "0", "", "terrain/cells.md", "Meaning remains unknown on the named format page: unnamed residue byte."},
 	{"World.Cells[].Residue32", "0-1", "", "terrain/cells.md", "Meaning remains unknown on the named format page: unnamed residue word."},
-	{"World.Session.DiplomacyHeader", "0-3", "", "sav/world.md", "Meaning remains unknown on the named format page: first4 bytes of+a9bc header; meaning unnamed."},
 	{"World.Session.FlagA48", "0", "", "sav/world.md", "Meaning remains unknown on the named format page: literal session field FlagA48 meaning/default unnamed."},
 	{"World.Session.FlagA49", "0", "", "sav/world.md", "Meaning remains unknown on the named format page: literal session field FlagA49 meaning/default unnamed."},
 	{"World.Session.Raw08", "0-15,24-31,36-47", "", "sav/world.md", "Meaning remains unknown on the named format page: unnamed other36 raw-head bytes."},

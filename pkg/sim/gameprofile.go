@@ -154,8 +154,11 @@ type gameProfile struct {
 	// castRecovery: cast recovery narrowing rule (castRecoveryRules,
 	// R2-ENGINE-1261).
 	castRecovery castRecoveryRule
-	// castStamp: the activity stamp a started cast stores (castStamps).
-	castStamp castStampRule
+	// weaponCastStamp: the activity stamp of a weapon-borne cast
+	// (weaponCastRuns).
+	weaponCastStamp weaponCastStampRule
+	// wellClock: the clock that returns a well's charges (wellClockRule).
+	wellClock wellClockRule
 	// flight: the transports that wait the Euclidean distance (flightsBySpeed).
 	flight flightRule
 	// castPayTime: when a book cast at another unit or a cell pays
@@ -477,7 +480,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				closedRouteFarSearch:       false,
 				castReach:                  castReachFootprint,
 				castRecovery:               castRecoveryClamped,
-				castStamp:                  castStampsRunEnd,
+				weaponCastStamp:            weaponCastStampsStart,
+				wellClock:                  wellsByFullTick,
 				flight:                     flightNamedRows,
 				castPayTime:                payAtAdmission,
 				castPay:                    castPayAfterRefusal,
@@ -603,7 +607,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				closedRouteFarSearch:       true,
 				castReach:                  castReachCell,
 				castRecovery:               castRecoveryLowByte,
-				castStamp:                  castStampsRoutine,
+				weaponCastStamp:            weaponCastStampsRunEnd,
+				wellClock:                  wellsByTick,
 				flight:                     flightEveryRow,
 				castPayTime:                payAtWindUp,
 				castPay:                    castPayBeforeRefusal,

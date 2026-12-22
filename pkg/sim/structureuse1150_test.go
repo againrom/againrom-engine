@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -122,23 +123,36 @@ func TestStructureUse1150ApproachFacingAndCancellation(t *testing.T) {
 
 func TestStructureUse1150RechargeAndRetiredActors(t *testing.T) {
 	w := structureUseWorld(t, 15)
-	// The filter reads the session sub-tick after the step's head has
-	// incremented it (SESS-TICK-006): entry 58 reads 59, entry 59 reads 60.
-	w.structures[0].Field42, w.tick = 0, 58
-	Step(w, nil)
-	if w.structures[0].Field42 != 0 {
-		t.Fatal("early recharge")
-	}
-	Step(w, nil)
-	if w.structures[0].Field42 != 1 {
-		t.Fatal("counter60 did not recharge")
-	}
-	for range 240 {
+	// One charge at each full tick divisible by 60, tested on phase 12: 960
+	// ticks apart whatever the time of the last use (UNIT-558).
+	w.structures[0].Field42, w.tick, w.fullTick = 0, 59*16+12, 59
+	charges := []int{}
+	for n := range 3 * 960 {
+		held := w.structures[0].Field42
 		Step(w, nil)
+		if w.structures[0].Field42 != held {
+			charges = append(charges, n)
+		}
 	}
-	if w.structures[0].Field42 != 3 {
-		t.Fatal("recharge exceeded maximum")
+	if !slices.Equal(charges, []int{16, 976, 1936}) || w.structures[0].Field42 != 3 {
+		t.Fatalf("charges at %v, %d held", charges, w.structures[0].Field42)
 	}
+	// The second game keeps its former clock, the tick.
+	w = structureUseWorld(t, 15)
+	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	w.structures[0].Field42, w.tick = 0, 58
+	for want := range uint16(3) {
+		for range 60 {
+			if w.structures[0].Field42 != want {
+				break
+			}
+			Step(w, nil)
+		}
+	}
+	if w.tick != 181 || w.structures[0].Field42 != 3 {
+		t.Fatalf("second game: %d charges at tick %d", w.structures[0].Field42, w.tick)
+	}
+	w = structureUseWorld(t, 15)
 	w.structures[0].Col = 13
 	Step(w, []Command{{Kind: KindUseStructure, X: 0}})
 	w.entities[0].OffMap = true

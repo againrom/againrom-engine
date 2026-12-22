@@ -61,7 +61,7 @@ func TestSavedFormation1159OwnerCommandAndTrigger(t *testing.T) {
 	}
 }
 
-func TestSavedFormation1159DuplicateSignedCommandAndAmbiguousTrigger(t *testing.T) {
+func TestSavedFormation1159DuplicateSignedCommandAndTrigger(t *testing.T) {
 	w := formation1159World(t)
 	w.savedGroups.Players[0].Slot, w.savedGroups.Players[1].Slot = 65535, 65535
 	w.savedGroups.Formations[0].CommandID, w.savedGroups.Formations[1].CommandID = -1, -1
@@ -74,12 +74,15 @@ func TestSavedFormation1159DuplicateSignedCommandAndAmbiguousTrigger(t *testing.
 	if w.savedGroups.Formations[0].Mode != 0 || w.savedGroups.Formations[1].Mode != 255 {
 		t.Fatal("duplicate +04 failed first-list-match")
 	}
-	w.savedGroups.Formations[0].TriggerID = 1
-	before := w.Hash()
+	w.savedGroups.Formations[0].TriggerID, w.savedGroups.Formations[1].TriggerID = 1, 1
 	w.setFormationMode(1, 9)
+	if w.savedGroups.Formations[0].Mode != 0 || w.savedGroups.Formations[1].Mode != 9 {
+		t.Fatal("duplicate +08 failed last-list-match")
+	}
+	before := w.Hash()
 	w.applyPlayerParameter(33, PlayerParameterFormation, 1)
 	if w.Hash() != before {
-		t.Fatal("ambiguous trigger or missing command fabricated a Player")
+		t.Fatal("missing command fabricated a Player")
 	}
 }
 

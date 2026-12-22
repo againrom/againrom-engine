@@ -592,7 +592,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.stepPickupCompletions(pickedUp)
 	retreatHolds := w.stepRetreatExecutors()
-	w.rechargeStructures()
+	w.rechargeStructures(wellsByTick)
 	w.pruneStructureUses()
 	w.takePendingAttacks()
 	w.syncFootprints()

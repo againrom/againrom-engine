@@ -275,10 +275,27 @@ func (w *World) runSlotAction(slot int32, byIndex bool) {
 	}
 }
 
-// UNIT-STRUCTZERO-080's local counter filter; callback placement in this
-// scheduler is explicit integration policy, not a measured wall-clock period.
-func (w *World) rechargeStructures() {
-	if w.tick%60 != 0 {
+// wellClockRule is the clock whose every multiple of 60 gives each spent well
+// one charge.
+type wellClockRule uint8
+
+const (
+	// wellsByFullTick: the world pass reads the full-tick counter, so a
+	// charge returns every 960 ticks (UNIT-558).
+	wellsByFullTick wellClockRule = iota
+	// wellsByTick: every step reads the tick. No claim reads the second
+	// game's clock (DIV-1031).
+	wellsByTick
+)
+
+// rechargeStructures is called by the world pass and by the step, each naming
+// the clock it serves (UNIT-STRUCTZERO-080).
+func (w *World) rechargeStructures(at wellClockRule) {
+	clock := w.tick
+	if at == wellsByFullTick {
+		clock = uint64(w.fullTick)
+	}
+	if w.game.wellClock != at || clock%60 != 0 {
 		return
 	}
 	for i, s := range w.structures {

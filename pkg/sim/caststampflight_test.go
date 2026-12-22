@@ -3,16 +3,13 @@ package sim
 import "testing"
 
 // A cast's activity stamp, for a book and a scroll cast at a unit behind the
-// caster, which turns 32 ticks first. The second game stores the tick its
-// cast routine runs: a book cast on the tick it pays, after the turn, and a
-// scroll cast on its wind-up's first tick, the turn's end; its tripled
-// restoration returns 81 ticks later. The first game stores, on the order's
-// tick, the run end of turn, wind-up and recovery.
+// caster, which turns 32 ticks first. Both games store the bare tick of the
+// cast's admission (UNIT-535, R2-ENGINE-1565): a book cast on the tick it pays
+// and a scroll cast on its wind-up's first tick; the tripled restoration
+// returns 81 ticks later.
 //
-// The stamp after the step that starts the turn is the turn's own end in the
-// second game and the cast's run end in the first. The test then erases the
-// stamp while the caster turns, so the first stamp after the turn is the
-// cast's. Fails while the second game stamps at the order.
+// The stamp after the step that starts the turn is the turn's own end. The
+// test then erases it, so the next stamp is the cast's.
 func TestCastStampByGame(t *testing.T) {
 	const unset = 1 << 30
 	for _, tc := range []struct {
@@ -20,39 +17,40 @@ func TestCastStampByGame(t *testing.T) {
 		// turnEnd is the stamp after the step that starts the turn: the
 		// book order and the turn come at tick 0, the scroll's at tick 1.
 		turnEnd uint32
-		// castAt is the tick of the first stamp after the turn; 0 is none.
+		// castAt is the clock of the first stamp after the turn's.
 		castAt uint64
 	}{
 		{second: true, turnEnd: 32, castAt: 32},
 		{second: true, scroll: true, turnEnd: 33, castAt: 33},
-		// Turn 32, wind-up 8 and recovery 5 from the order's tick.
-		{turnEnd: 45},
-		{scroll: true, turnEnd: 46},
+		// The session tick rises before the order is read; a book cast pays on
+		// the tick its turn reaches the heading.
+		{turnEnd: 33, castAt: 32},
+		{scroll: true, turnEnd: 34, castAt: 34},
 	} {
 		w, order := stampWorld(t, tc.second, tc.scroll)
 		turned, turnEnd, castAt, end := false, uint32(0), uint64(0), uint32(0)
 		for range 120 {
 			tick := w.tick
+			if !tc.second {
+				tick++
+			}
 			Step(w, order)
 			order = nil
 			e := &w.entities[0]
-			if e.Turning() {
-				if !turned {
+			if !turned {
+				if e.Turning() {
 					turned, turnEnd = true, e.ActionClock.End
+					e.ActionClock.End = unset
 				}
-				e.ActionClock.End = unset
 				continue
 			}
-			if turned && castAt == 0 && e.ActionClock.End != unset {
+			if castAt == 0 && e.ActionClock.End != unset {
 				castAt, end = tick, e.ActionClock.End
 			}
 		}
 		if !turned || turnEnd != tc.turnEnd || castAt != tc.castAt {
 			t.Errorf("second %v scroll %v: turned %v, stamp after the turn's start %d, cast stamp at tick %d; want %d, at tick %d",
 				tc.second, tc.scroll, turned, turnEnd, castAt, tc.turnEnd, tc.castAt)
-			continue
-		}
-		if castAt == 0 {
 			continue
 		}
 		e := w.entities[0]

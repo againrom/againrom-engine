@@ -82,6 +82,8 @@ modder or developer can notice gets no entry.
 - [ROM1] When a mission starts close to the edge of its map, the party stands no nearer to the edge than in the original.
 - [ROM1] A saved game whose selection names something that is no longer on the map now loads instead of being refused.
 - [BASE] The card of a hero who is not yours no longer shows the weight he carries.
+- [ROM1] The faster recovery of an idle unit now returns a little sooner after a spell: as in the original, the wait is counted from the moment the spell starts, not from its end.
+- [ROM1] A magic well now refills one charge about once a minute at normal speed, as in the original; it refilled every few seconds.
 
 ### For map makers and modders
 

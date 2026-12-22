@@ -2,8 +2,8 @@ package sim
 
 import "encoding/binary"
 
-// ActionClock records the simulation run's expected end, never a rendered frame
-// or wall time. Unknown clocks (old/native or original LOAD) begin on the first
+// ActionClock records the simulation run's expected end, or a cast's start,
+// never a rendered frame or wall time. Unknown clocks (old/native or original LOAD) begin on the first
 // executed tick, after any already represented action interval. DIV-1016.
 type ActionClock struct {
 	Known bool
@@ -58,50 +58,33 @@ func (w *World) initializeActionClocks() {
 	}
 }
 
-// startSpellAction stores a book or scroll cast's activity stamp at moment m,
-// where the game's castStamp row stamps one.
-func (w *World) startSpellAction(i int, m castMoment) {
-	if d, ok := castStamps[w.game.castStamp](w, i, m); ok {
-		w.entities[i].startAction(w.tick, d)
-	}
+// startSpellAction stores a cast's activity stamp, the bare clock: a book cast's
+// on the tick it pays, a scroll cast's on its wind-up's first tick (UNIT-535,
+// DIV-3336, R2-ENGINE-1565).
+func (w *World) startSpellAction(i int) {
+	w.entities[i].startAction(w.tick, 0)
 }
 
-// castMoment is a point of a cast's run that may stamp its activity.
-type castMoment uint8
+// weaponCastStampRule is the activity stamp of a cast a weapon releases.
+type weaponCastStampRule uint8
 
 const (
-	// castBookAdmitted: a book order is admitted and its turn set.
-	castBookAdmitted castMoment = iota
-	// castScrollStarted: a scroll cast starts and its turn is set.
-	castScrollStarted
-	// castBookPaid: a book cast pays its cost.
-	castBookPaid
-	// castScrollWindup: a scroll cast's wind-up runs its first tick, its
-	// reader facing the aim.
-	castScrollWindup
+	// weaponCastStampsStart: the bare clock, as a book cast's (UNIT-535).
+	weaponCastStampsStart weaponCastStampRule = iota
+	// weaponCastStampsRunEnd: the end of the run, as a blow's.
+	weaponCastStampsRunEnd
 )
 
-// castStampRule is when a cast stamps its activity and how far ahead.
-type castStampRule uint8
+// weaponCastRuns is what each rule adds to the clock.
+var weaponCastRuns = [...]func(w *World, e Entity) int64{
+	weaponCastStampsStart:  func(*World, Entity) int64 { return 0 },
+	weaponCastStampsRunEnd: func(w *World, e Entity) int64 { return w.chargeTicks(e) + relaxTicks(e) },
+}
 
-const (
-	// castStampsRunEnd: the first game's book/scroll runner waits for its
-	// admitted turn before consuming wind-up, so the stamp is the run end:
-	// turn, base wind-up and base recovery, not later recovery RNG.
-	castStampsRunEnd castStampRule = iota
-	// castStampsRoutine: the second game's cast routine runs once the caster
-	// faces the aim, and its sender stores the bare session counter
-	// (R2-ENGINE-543, R2-ENGINE-926, R2-ENGINE-1565): a book cast on the
-	// tick it pays, a scroll cast on its wind-up's first tick, the turn's end.
-	castStampsRoutine
-)
-
-var castStamps = [...]func(*World, int, castMoment) (int64, bool){
-	castStampsRunEnd: func(w *World, i int, m castMoment) (int64, bool) {
-		e := w.entities[i]
-		return int64(e.TurnRemaining) + int64(castWindupTicks(e)) + w.castRecoveryTicks(i, originEstimate, SpellRule{}), m == castBookAdmitted || m == castScrollStarted
-	},
-	castStampsRoutine: func(w *World, i int, m castMoment) (int64, bool) {
-		return 0, m == castBookPaid || m == castScrollWindup
-	},
+// swingStampRun is what a starting blow or weapon cast adds to its stamp.
+func (w *World) swingStampRun(e Entity, cast bool) int64 {
+	if cast {
+		return weaponCastRuns[w.game.weaponCastStamp](w, e)
+	}
+	return w.chargeTicks(e) + relaxTicks(e)
 }

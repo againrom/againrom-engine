@@ -517,7 +517,6 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			}
 			atCell := c.AtCell || indexOfEntity(w.entities, c.Target) < 0
 			w.turnToCastAim(ci, c.Target, atCell, c.X, c.Y)
-			w.startSpellAction(ci, castScrollStarted)
 			k++
 			continue
 		}
@@ -526,7 +525,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			continue
 		}
 		if c.Remaining == castWindupTicks(*e) {
-			w.startSpellAction(ci, castScrollWindup)
+			w.startSpellAction(ci)
 			if !c.FanPrepared && spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !c.AtCell {
 				if ti := indexOfEntity(w.entities, c.Target); ti >= 0 {
 					w.castStartHiding(e.ID, c.Target, false)

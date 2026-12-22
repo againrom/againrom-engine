@@ -221,7 +221,7 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	}
 	debitBook(&w.entities[ci], rule)
 	w.bookCasts[i].Paid = true
-	w.startSpellAction(ci, castBookPaid)
+	w.startSpellAction(ci)
 	f := w.bookCasts[i].flight()
 	w.castStartHiding(w.entities[ci].ID, f.Target, f.AtCell)
 	if spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !f.AtCell {

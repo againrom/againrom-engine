@@ -346,7 +346,7 @@ func (w *World) SavedGroupIssues() []string {
 		}
 		for _, in := range w.script.instants {
 			if in.Op == ScriptInstantFormation && in.HasPlayer && w.hasSavedFormations() && w.triggerFormation(in.Player) == nil {
-				out = append(out, fmt.Sprintf("formation trigger: Player+08 %d is absent or ambiguous", in.Player))
+				out = append(out, fmt.Sprintf("formation trigger: Player+08 %d is absent", in.Player))
 			}
 			if !in.HasGroup {
 				continue

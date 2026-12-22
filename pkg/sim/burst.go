@@ -110,18 +110,18 @@ func (w *World) insertBurstRecord(b AreaBurst) int {
 }
 
 // WindUpElapsed is how many ticks have passed since id's current wind-up
-// began, read from the action clock the wind-up loaded: the clock ends one
-// charge and one relax after the run's first tick. It answers false when id
-// is not winding up, has no known clock, or the clock is out of range.
+// began, read from the action clock the wind-up loaded: the run's first tick
+// for a cast that stamps its start, else one charge and one relax after it. It
+// answers false when id is not winding up, has no known clock, or the clock is
+// out of range.
 func (w *World) WindUpElapsed(id EntityID) (int, bool) {
 	e, ok := w.Entity(id)
 	if !ok || (e.AttackPhase != AttackCharging && e.AttackPhase != AttackCasting) || !e.ActionClock.Known {
 		return 0, false
 	}
-	total := w.chargeTicks(e) + relaxTicks(e)
 	left := int64(int32(e.ActionClock.End - uint32(w.tick)))
-	n := total - left
-	if n < 0 || n > total {
+	n := w.swingStampRun(e, e.AttackPhase == AttackCasting) - left
+	if n < 0 || n > w.chargeTicks(e)+relaxTicks(e) {
 		return 0, false
 	}
 	return int(n), true

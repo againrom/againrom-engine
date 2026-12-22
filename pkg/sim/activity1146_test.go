@@ -67,11 +67,14 @@ func TestIdleRegen1146NativePositiveGainDoesNotOverflowAtRate3(t *testing.T) {
 }
 
 func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
-	for _, kind := range []string{"move", "turn", "attack", "unit-cast", "cell-cast", "scroll"} {
+	for _, kind := range []string{"move", "turn", "attack", "unit-cast", "cell-cast", "scroll", "weapon-cast"} {
 		t.Run(kind, func(t *testing.T) {
 			w := manualCastWorld(t)
 			if kind == "scroll" {
 				w = scrollWorld1090(t, 3, 1)
+			} else if kind == "weapon-cast" {
+				w = emptyWalkMage(t, false, true)
+				w.entities[0].WeaponSpellSource = WeaponSpellInnate
 			}
 			w.tick = 1000
 			e := &w.entities[0]
@@ -84,7 +87,11 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 			// The session sub-tick increments before commands run
 			// (SESS-TICK-006), so a command on entry sub-tick 1000 measures
 			// its deadline from 1001.
-			wantEnd := uint32(1021) // wind-up8 plus base recovery12
+			// A cast stamps the clock of its admission alone (UNIT-535).
+			wantEnd := uint32(1001)
+			for i := range w.spells {
+				w.spells[i].Delivery = 1
+			}
 			switch kind {
 			case "move", "turn":
 				cmd = Command{Entity: e.ID, X: 3, Y: 8}
@@ -93,15 +100,18 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 					e.Facing, e.DesiredFacing, e.RotationSpeed = 0, 0, 16
 					wantEnd = 1009 // half-turn128 at speed16
 				}
-			case "attack":
+			case "attack", "weapon-cast":
 				cmd = Command{Kind: KindAttack, Entity: e.ID, X: 2}
+				if kind == "attack" {
+					wantEnd = 1021 // wind-up8 plus base recovery12
+				}
 			case "unit-cast":
 				cmd = spCast(e.ID, 2, 1)
 			case "cell-cast":
 				cmd = Command{Kind: KindCastAt, Entity: e.ID, Spell: 26, X: 6, Y: 3}
 			case "scroll":
 				cmd = Command{Kind: KindUseScroll, Entity: e.ID, X: 2}
-				wantEnd = 1012 // next-tick admission, minimum wind-up8 plus recovery2
+				wantEnd = 1003 // started next tick, wind-up from the one after
 			}
 			for n := 0; n < 20 && w.entities[0].ActionClock.End == 0; n++ {
 				var cmds []Command
@@ -112,6 +122,9 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 			}
 			if w.entities[0].ActionClock.End != wantEnd || w.entities[0].regenerationRate(w.tick) != 1 {
 				t.Fatalf("action clock %+v, want deadline%d", w.entities[0].ActionClock, wantEnd)
+			}
+			if n, ok := w.WindUpElapsed(1); kind == "weapon-cast" && (!ok || n != 0) {
+				t.Fatalf("weapon cast phase %d reads %d ticks, %v", w.entities[0].AttackPhase, n, ok)
 			}
 			if kind == "scroll" && (len(w.scrollCasts) != 1 || !w.scrollCasts[0].Started) {
 				t.Fatal("scroll did not reach its casting interval")

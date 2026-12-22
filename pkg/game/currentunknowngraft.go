@@ -289,8 +289,6 @@ func graftUnknownSingletons(doc *sav.DocumentData, loaded *SnapshotSAVDocument, 
 	for _, entry := range savDocumentFallbacks {
 		span := parseUnknownSpan(entry)
 		switch entry.Pattern {
-		case "World.Session.DiplomacyHeader":
-			copyUnknownBytes(n.DiplomacyHeader[:], o.DiplomacyHeader[:], span.offsets)
 		case "World.Session.Raw08":
 			if world.RawSessionHead() == ([48]byte{}) {
 				copyUnknownBytes(n.Raw08[:], o.Raw08[:], span.offsets)
