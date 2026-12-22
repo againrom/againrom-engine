@@ -16,7 +16,7 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 		files *gameFiles
 		want  ui.MissionScreen
 	}{
-		{"first", &firstGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, InstalledGold: true, OwnerRampNumerals: true}},
+		{"first", &firstGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, InstalledGold: true, HeldItemToFront: true, EnterClosesDocuments: true, OwnerRampNumerals: true, TipOutlivesMission: true}},
 		{"second", &secondGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, StructureSightByColumn: true, MinimapLocal: color.RGBA{R: 82, G: 121, B: 231, A: 0xff}, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true}},
 	} {
 		if tc.files.missionScreen != tc.want {

@@ -27,8 +27,16 @@ func TestDocumentsPanelHoldsTheMapLikeTheInGameMenu(t *testing.T) {
 			open: func(t *testing.T, h *haltFix) {
 				h.a.flow.docSrc = &fakeDocumentSource{pages: []DocumentPage{{Text: "one"}}}
 				h.a.flow.docArt = documentsTestArt()
-				if !h.a.flow.openCover(CoverDocuments, ScreenMap) {
-					t.Fatal("openCover refused a collection of one")
+				// Enter closes the panel where the game's data says so (MENU-434).
+				for _, closes := range []bool{true, false} {
+					if !h.a.flow.openCover(CoverDocuments, ScreenMap) {
+						t.Fatal("openCover refused a collection of one")
+					}
+					h.v.missionScreen.EnterClosesDocuments = closes
+					h.a.stepDocuments(appInput{Enter: true})
+					if closed := h.a.Screen() == ScreenMap; closed != closes {
+						t.Fatalf("Enter closed the panel %v, want %v", closed, closes)
+					}
 				}
 			},
 			close: func(f *flow) { f.closeCover() },

@@ -391,6 +391,9 @@ type flow struct {
 	picker                             *Picker
 	load                               MapLoader
 	viewer                             *Viewer
+	// keptTip is the mission tip text carried from a dropped viewer into the
+	// next mission's viewer (SESS-309); it is never saved.
+	keptTip string
 
 	cursor *CursorManager
 
@@ -917,6 +920,14 @@ func screenExitCursor(s Screen) (string, bool) {
 func (f *flow) setScreen(s Screen) {
 	if s == ScreenMenu {
 		f.refreshMenuSave()
+		// The viewer outlives the main menu, so its kept tip is closed here;
+		// otherwise a LOAD from the menu would bring the old tip back (SESS-309).
+		if f.viewer != nil && f.viewer.missionScreen.TipOutlivesMission {
+			f.viewer.ClearMissionTip()
+		}
+	}
+	if s != ScreenMap {
+		f.keptTip = ""
 	}
 	if s == ScreenMap {
 		f.ending = EndingView{}
@@ -1222,6 +1233,11 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 			f.syncCadence(false)
 		}
 	}
+	// Carry a kept mission tip into the new mission unless it shows its own.
+	if f.keptTip != "" && v.missionScreen.TipOutlivesMission && v.mtip.text == "" {
+		v.ShowMissionTip(f.keptTip)
+	}
+	f.keptTip = ""
 	// wait/default (B4): TOWN-372's R1317, pushing music\map.wav, is this
 	// exact surface among its ten wait/default routines.
 	f.setScreen(ScreenMap)
@@ -1364,6 +1380,16 @@ func (f *flow) finishContinuedMission() {
 	f.takeNoticeAction(NoticeVictory)
 }
 
+// screenOverMap reports whether s stands over the map screen: only these
+// screens let leaveMap keep a mission tip (SESS-309).
+func screenOverMap(s Screen) bool {
+	switch s {
+	case ScreenMap, ScreenGameMenu, ScreenLoad, ScreenSave:
+		return true
+	}
+	return false
+}
+
 // leaveMap drops everything the map screen was holding: the viewer, all five
 // seams, the command mode and the message.
 //
@@ -1377,6 +1403,13 @@ func (f *flow) leaveMap() {
 	// screen — one a caller still holds a pointer to — is a plain terrain
 	// viewer again and pans by a plain drag.
 	if f.viewer != nil {
+		// Keep the tip text only on a screen that stands over the map; a caller
+		// that switched to the picker first must not carry it (SESS-309).
+		if f.viewer.missionScreen.TipOutlivesMission && screenOverMap(f.screen) {
+			f.keptTip = f.viewer.mtip.text
+		} else {
+			f.keptTip = ""
+		}
 		f.viewer.DestroyAudio()
 		// A viewer retained by its caller after map teardown becomes an ordinary
 		// paced standalone viewer again, just as commandMode is cleared below.

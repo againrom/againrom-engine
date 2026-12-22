@@ -330,8 +330,11 @@ func TestReleaseTownAmbient1123InstalledBirdStarCrowdAndNative(t *testing.T) {
 	if starPoint.X < 0 {
 		t.Fatal("installed mask has no selector16 pixel")
 	}
-	if err := app.HeadlessPointer("hover", starPoint.X, starPoint.Y); err != nil {
-		t.Fatal(err)
+	// The entry's own place gives no reaction (TOWN-750).
+	for _, p := range []image.Point{{}, starPoint} {
+		if err := app.HeadlessPointer("hover", p.X, p.Y); err != nil {
+			t.Fatal(err)
+		}
 	}
 	selector = 16
 	for i := 1; i <= 7; i++ {

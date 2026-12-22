@@ -642,6 +642,8 @@ func TestFlow(t *testing.T) {
 			"diplomacy": false,
 			// A New Game whose first mission waits behind a world-map passage.
 			"openingStart": false,
+			// The mission tip on its way to the next map's viewer (SESS-309).
+			"keptTip": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

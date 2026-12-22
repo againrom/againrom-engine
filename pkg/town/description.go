@@ -143,11 +143,13 @@ type HotspotSpec struct {
 func (h *HotspotSpec) TipSlot() (int, bool) { return h.Tip, !h.NoTip }
 
 // PointerSpec holds the reactions to every pointer update and to an update
-// over no hotspot.
+// over no hotspot. With WaitsForMove an entry's pointer reacts from its first
+// movement on (TOWN-750).
 type PointerSpec struct {
-	Every []Op     `json:"every"`
-	Off   []Op     `json:"off"`
-	Cite  []string `json:"cite"`
+	Every        []Op     `json:"every"`
+	Off          []Op     `json:"off"`
+	WaitsForMove bool     `json:"waits-for-move"`
+	Cite         []string `json:"cite"`
 }
 
 // Op is one instruction of a click or hover program. Exactly one verb field is
@@ -331,8 +333,9 @@ type ActorSpec struct {
 	// room programs: loop, alternating, selector, priority, bounce, cycle,
 	// target and training. An alternating actor with Choice in place of
 	// Delay rests no wait: each paint at rest draws its next state. With
-	// Keep a priority actor's index, or an alternating actor's progress
-	// without its frame indices, outlives every entry.
+	// Keep a priority actor's index, an alternating actor's progress
+	// without its frame indices, or a pendulum's member steps, outlives
+	// every entry.
 	Loop      int           `json:"loop"`
 	FrameCues []FrameCue    `json:"frame-cues"`
 	Clock     string        `json:"clock"`

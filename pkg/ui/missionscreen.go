@@ -38,10 +38,18 @@ type MissionScreen struct {
 	// labels and hints, a dialog that keeps the caret, the selection and the
 	// focus of its last use, and dragged gold that goes to a unit's cell.
 	InstalledGold bool
+	// HeldItemToFront is the first game's rule that a pack drag ended by a
+	// change of subject puts the held item in the pack's front cell.
+	HeldItemToFront bool
+	// EnterClosesDocuments makes Enter the documents panel's OK (MENU-434).
+	EnterClosesDocuments bool
 	// OwnerRampNumerals draws a damage figure in font 2 and the struck
 	// unit's owner colour, starting off by the unit class's TileSize
 	// (ANIM-329). Off keeps the authored colours and a scale of one.
 	OwnerRampNumerals bool
+	// TipOutlivesMission keeps an open mission tip box through a change of
+	// map, until the main menu or the town (SESS-309).
+	TipOutlivesMission bool
 	// EffectBoundaryAlways draws spell and shot pictures with their
 	// boundary sheet kept with Smoothing off (R2-ENGINE-5554); off, they
 	// need the option (REG-PROJ-087).

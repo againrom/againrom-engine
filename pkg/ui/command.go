@@ -1214,6 +1214,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					target, inPack := v.packDropIndexAt(in.CursorX, in.CursorY)
 					switch {
 					case inPack && target != v.dragCandIdx:
+						v.invPackMove.owner = v.invSubject.ID
 						v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, target
 						v.invPackMove.whole, v.invPackMove.pending = v.dragWhole, true
 					case onPane && p.In(box):

@@ -241,6 +241,8 @@ type Scene struct {
 	ready, present, active, started bool
 	hover                           *HotspotSpec
 	hoverChanged                    bool
+	pointerAt                       image.Point
+	pointerState                    pointerWait
 	latches                         map[string]bool
 	voices                          []Voice
 	loopOn                          bool
@@ -255,6 +257,16 @@ type Scene struct {
 	// raws are the host sources' raw values their raw picks read.
 	raws map[string]func() int
 }
+
+// pointerWait is the state of a scene that waits for the pointer to move:
+// not seen since the entry, resting at the entry's place, or moved.
+type pointerWait uint8
+
+const (
+	pointerNotSeen pointerWait = iota
+	pointerResting
+	pointerMoved
+)
 
 type sceneClock struct {
 	spec *SceneClock
@@ -324,6 +336,7 @@ func (s *Scene) Reset() {
 	s.silence()
 	s.ready, s.present, s.active, s.started = false, false, false, false
 	s.hover = nil
+	s.pointerState = pointerNotSeen
 	s.latches = map[string]bool{}
 	for _, c := range s.order {
 		if !c.spec.Process {
@@ -369,6 +382,7 @@ func (s *Scene) prepare() {
 
 func (s *Scene) enter(now time.Time) {
 	s.present = true
+	s.pointerState = pointerNotSeen
 	for _, c := range s.order {
 		if !c.spec.Process {
 			c.last = now.Add(time.Duration(c.spec.EntryMS) * time.Millisecond)
@@ -635,8 +649,22 @@ func (s *Scene) HotspotForRow(i int) *HotspotSpec {
 func (s *Scene) Hover() *HotspotSpec { return s.hover }
 
 // Pointer is one delivered pointer update at p. The every-update reactions run
-// first, then the hovered hotspot's or the off-hotspot reactions.
+// first, then the hovered hotspot's or the off-hotspot reactions. A scene
+// that waits for a move drops the entry's stationary pointer until the pointer
+// first moves.
 func (s *Scene) Pointer(p image.Point) {
+	if s.spec.Pointer.WaitsForMove {
+		switch s.pointerState {
+		case pointerNotSeen:
+			s.pointerAt, s.pointerState = p, pointerResting
+			return
+		case pointerResting:
+			if p == s.pointerAt {
+				return
+			}
+			s.pointerState = pointerMoved
+		}
+	}
 	prev := s.hover
 	s.hover = s.HotspotAt(p)
 	s.hoverChanged = s.hover != prev
@@ -647,6 +675,12 @@ func (s *Scene) Pointer(p image.Point) {
 		return
 	}
 	s.run(s.hover.Hover)
+}
+
+// PointerWaits reports whether the entry's pointer has not moved yet on a scene
+// that waits for it.
+func (s *Scene) PointerWaits() bool {
+	return s.spec.Pointer.WaitsForMove && s.pointerState != pointerMoved
 }
 
 // Click runs a hotspot's click program and answers the menu it names, if any.

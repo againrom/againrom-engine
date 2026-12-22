@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/pkg/audio"
+	"againrom/pkg/render/terrain"
 )
 
 // pressSoundRecorder keeps every request with its parameters.
@@ -86,6 +87,65 @@ func TestMissionTipClosePressRequestsClick01(t *testing.T) {
 	if v.MissionTip().Showing() {
 		t.Fatal("the Close release left the mission tip showing")
 	}
+}
+
+// missionTipViewer is a fresh map viewer dressed for the mission tip, with the
+// game's TipOutlivesMission setting.
+func missionTipViewer(t *testing.T, outlives bool) *Viewer {
+	t.Helper()
+	v, err := NewViewer("t", grid(8, 8), &terrain.Tileset{})
+	if err != nil {
+		t.Fatalf("NewViewer: %v", err)
+	}
+	v.SetMissionScreen(MissionScreen{TipOutlivesMission: outlives})
+	v.SetMissionTipDress(MissionTipDress{Rect: image.Rect(100, 100, 412, 300), Art: tipTestArt(), Font: shopTipTestFont()})
+	return v
+}
+
+// TestMissionTipOutlivesMission (SESS-309): an open tip box stays through a
+// load into the next mission, but not through the main menu or without the flag.
+func TestMissionTipOutlivesMission(t *testing.T) {
+	const text = "a mission tip"
+	enter := func(f *flow, v *Viewer) {
+		f.enter(v, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	}
+	loaded := func(t *testing.T, outlives, nextOutlives bool) *flow {
+		t.Helper()
+		f := newFlow(NewPicker(flowFixture()), nil)
+		old := missionTipViewer(t, outlives)
+		enter(f, old)
+		old.ShowMissionTip(text)
+		f.leaveMap()
+		enter(f, missionTipViewer(t, nextOutlives))
+		return f
+	}
+	t.Run("through a load", func(t *testing.T) {
+		f := loaded(t, true, true)
+		got := f.viewer.MissionTip()
+		if got.Text != text || !got.Showing() {
+			t.Fatalf("new mission tip %q showing %v, want %q showing", got.Text, got.Showing(), text)
+		}
+	})
+	t.Run("through toMenu", func(t *testing.T) {
+		f := newFlow(NewPicker(flowFixture()), nil)
+		old := missionTipViewer(t, true)
+		enter(f, old)
+		old.ShowMissionTip(text)
+		f.toMenu()
+		if old.MissionTip().Showing() {
+			t.Fatalf("the viewer outlived the menu with tip %q", old.MissionTip().Text)
+		}
+		enter(f, missionTipViewer(t, true))
+		if got := f.viewer.MissionTip(); got.Showing() {
+			t.Fatalf("mission tip after toMenu shows %q, want none", got.Text)
+		}
+	})
+	t.Run("without TipOutlivesMission", func(t *testing.T) {
+		f := loaded(t, false, false)
+		if got := f.viewer.MissionTip(); got.Showing() {
+			t.Fatalf("mission tip with TipOutlivesMission false shows %q, want none", got.Text)
+		}
+	})
 }
 
 // TestTownDialoguePagePressRequestsClick01: a town dialogue's page button

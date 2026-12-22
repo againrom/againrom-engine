@@ -585,17 +585,10 @@ func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 		t.Fatalf("request %+v, %v", req, ok)
 	}
 	g.doubleClick(cx, cy)
-	expect("after Enter in the edit", "0", 3, "action")
-	x, y, err := a.HeadlessGoldControlPoint("edit")
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.key(appInput{CursorX: x - 1, CursorY: y})
-	g.key(appInput{CursorX: x, CursorY: y})
-	typeGoldAt := func(s string) { g.key(appInput{CursorX: x, CursorY: y, Typed: s}) }
-	typeGoldAt("7")
+	expect("after Enter in the edit", "0", 3, "edit")
+	typeGold(g, "7")
 	if got, _ := a.HeadlessGold(); got.Text != "07" || got.Focus != "edit" {
-		t.Fatalf("typed after a move over the edit: %+v, want 07 in the edit", got)
+		t.Fatalf("typed after the reopen: %+v, want 07 in the edit", got)
 	}
 	g.key(appInput{Escape: true})
 

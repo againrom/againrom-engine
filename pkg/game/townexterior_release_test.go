@@ -200,6 +200,7 @@ func TestReleaseTownExterior1120AppFramesSoundsAndNativeLoad(t *testing.T) {
 	}
 	w := exteriorFrame{Door: 8, Guard: 7}
 	check("entry", w, 0)
+	pointer(0, 0) // the entry's own place gives no reaction (TOWN-750)
 	pointer(0x80, 2)
 	for i := 1; i <= 10; i++ {
 		w.Tavern = i % 10

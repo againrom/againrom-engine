@@ -98,7 +98,8 @@
   "pointer": {
     "every": [{"drive": "guard", "dir": 1, "cite": ["TOWN-399", "TOWN-476"]}],
     "off": [{"clear-latch": ["shop", "school"], "cite": ["TOWN-400", "TOWN-402", "DIV-834"]}],
-    "cite": ["TOWN-399", "DIV-834"]
+    "waits-for-move": true,
+    "cite": ["TOWN-399", "DIV-834", "TOWN-750"]
   },
   "sounds": {
     "slots": [
@@ -123,13 +124,13 @@
     {"name": "tavern", "program": "episode", "art": "tavern",
      "start-sound": {"slot": "tavern", "key": "town/point.wav", "stop": ["shop", "school"], "cite": ["TOWN-401"]},
      "cite": ["TOWN-401"]},
-    {"name": "school", "program": "pendulum",
+    {"name": "school", "program": "pendulum", "keep": true,
      "members": [
        {"name": "fighter", "art": "fighter", "cite": ["TOWN-402"]},
        {"name": "mage", "art": "mage", "cite": ["TOWN-402"]}
      ],
      "chance": {"draw": "animation", "n": 100, "above": 95, "cite": ["TOWN-402"]},
-     "cite": ["TOWN-402"]},
+     "cite": ["TOWN-402", "ANIM-503"]},
     {"name": "door", "program": "stepper", "art": "door", "rest": "last", "hold": "last", "hold-unless": "gate-open",
      "toward-first-on-hover": "gate", "first-sound": "town/gateup.wav", "last-sound": "town/gatedn.wav", "slot": "gate",
      "cite": ["TOWN-403", "DIV-836"]},

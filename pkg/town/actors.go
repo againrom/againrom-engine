@@ -213,7 +213,10 @@ func (e *Episode) draw(s *Scene, dst *image.RGBA, layer LayerSpec) {
 // Pendulum is a group of members swinging between their first and last frames
 // under one shared enable. At either end a member rests until a chance holds;
 // a member back at its first frame from a backward swing clears the shared
-// enable, and the members after it still take their step that phase.
+// enable, and the members after it still take their step that phase. With
+// Keep each member's step outlives every entry: on entry each member returns
+// to frame 0 with its kept step, takes one step and rests unarmed, and each
+// later step is kept in the process.
 type Pendulum struct {
 	still
 	spec    *ActorSpec
@@ -237,6 +240,35 @@ func (p *Pendulum) reset(s *Scene) {
 	for i := range p.Members {
 		p.Members[i] = Swing{}
 	}
+	if p.spec.Keep {
+		key := s.keepKey(p.spec)
+		for i, m := range p.spec.Members {
+			p.Members[i].Step = s.proc.kept[key+"/"+m.Name].Direction
+		}
+	}
+}
+
+// keep stores each member's step in the process.
+func (p *Pendulum) keep(s *Scene) {
+	if !p.spec.Keep {
+		return
+	}
+	key := s.keepKey(p.spec)
+	for i, m := range p.spec.Members {
+		s.proc.kept[key+"/"+m.Name] = keptProgress{Direction: p.Members[i].Step}
+	}
+}
+
+func (p *Pendulum) enter(s *Scene, now time.Time) {
+	if !p.spec.Keep {
+		return
+	}
+	p.reset(s)
+	for i, m := range p.spec.Members {
+		p.swing(s, &p.Members[i], len(s.frames(m.Art)))
+	}
+	p.keep(s)
+	p.Enabled = false
 }
 
 func (p *Pendulum) arm(s *Scene, name string) { p.Enabled = true }
@@ -249,6 +281,7 @@ func (p *Pendulum) phase(s *Scene, phase, name string, now time.Time) {
 	for i, m := range p.spec.Members {
 		p.swing(s, &p.Members[i], len(s.frames(m.Art)))
 	}
+	p.keep(s)
 }
 
 func (p *Pendulum) swing(s *Scene, w *Swing, count int) {

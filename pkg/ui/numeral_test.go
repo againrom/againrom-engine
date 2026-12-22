@@ -762,4 +762,14 @@ func TestOwnerRampFigureTakesThePaletteAndTheClassSize(t *testing.T) {
 	if want := (color.RGBA{R: 10, G: 100, B: 200, A: 0xff}); n.colour != want || n.off != image.Pt(-32, -96) {
 		t.Fatalf("colour %v at %v, want %v at (-32,-96)", n.colour, n.off, want)
 	}
+	ramp := numeralRamp(n.colour)
+	if got, want := ramp[1], (color.RGBA{R: 1, G: 12, B: 25, A: 0xff}); got != want {
+		t.Errorf("level 1 = %v, want %v (1/8)", got, want)
+	}
+	if got, want := ramp[2], (color.RGBA{R: 2, G: 25, B: 50, A: 0xff}); got != want {
+		t.Errorf("level 2 = %v, want %v (2/8)", got, want)
+	}
+	if ramp[15] != n.colour {
+		t.Errorf("level 15 = %v, want the colour %v", ramp[15], n.colour)
+	}
 }

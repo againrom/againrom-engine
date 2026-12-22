@@ -147,9 +147,10 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 	})
 }
 
-// numeralColour is the face colour of a figure over a unit of owner. The first
-// game fills it from the owner's palette (ANIM-329); that its full level is the
-// colour of the owner's minimap marks is this build's choice (DIV-3703).
+// numeralColour is the face colour of a figure over a unit of owner. In the
+// first game its full level is entry 164 of the owner's palette, which is the
+// colour minimapOwnerColour answers with the sky tint included (ANIM-501); an
+// owner without one takes the authored colour.
 func (v *Viewer) numeralColour(owner uint32) color.RGBA {
 	if v.missionScreen.OwnerRampNumerals {
 		if c, ok := v.minimapOwnerColour(owner); ok {
@@ -157,6 +158,18 @@ func (v *Viewer) numeralColour(owner uint32) color.RGBA {
 		}
 	}
 	return DamageNumeralColors[int(owner%uint32(len(DamageNumeralColors)))]
+}
+
+// numeralRamp is the first game's face ramp (ANIM-501): levels 2j and 2j+1
+// both take c scaled by (j+1)/8, and the full level is c itself.
+func numeralRamp(c color.RGBA) text.Ramp {
+	var r text.Ramp
+	scale := func(v uint8, j int) uint8 { return uint8(int(v) * (j + 1) / 8) }
+	for j := 0; j <= text.MaxLevel/2; j++ {
+		q := color.RGBA{R: scale(c.R, j), G: scale(c.G, j), B: scale(c.B, j), A: c.A}
+		r[2*j], r[2*j+1] = q, q
+	}
+	return r
 }
 
 // stepNumerals advances flight and lifetime before consuming the client stream.
@@ -261,10 +274,13 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // draws nothing.
 func (v *Viewer) composeNumeral(damage int, c color.RGBA) *image.RGBA {
 	f, shade := v.font, DamageNumeralShadowColor
+	var ramp *text.Ramp
 	if v.missionScreen.OwnerRampNumerals {
 		f, shade = v.unitLabelFont(), messageShadowColor
+		r := numeralRamp(c)
+		ramp = &r
 	}
-	return v.composeOverUnit(f, []string{strconv.Itoa(damage)}, c, shade, DamageNumeralShadow)
+	return v.composeOverUnit(f, []string{strconv.Itoa(damage)}, c, shade, DamageNumeralShadow, ramp)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the

@@ -3385,6 +3385,11 @@ func (a *App) stepDocuments(in appInput) {
 	if p == nil {
 		return
 	}
+	if v := a.flow.viewer; in.Enter && v != nil && v.missionScreen.EnterClosesDocuments {
+		a.flow.closeCover()
+		a.syncViewerLayout()
+		return
+	}
 	pt, inFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	control := docNoControl
 	if inFrame {

@@ -7,7 +7,8 @@ import (
 )
 
 // A release on the bar past the last item, on the purse cell or beside the
-// cells names a place by its column (ITEM-271).
+// cells names a place by its column (ITEM-271). Another subject ends the drag;
+// the first game puts the item in the front cell of its own pack (UNIT-603).
 func TestPackStackDragReleaseOffTheItemsNamesAPlace(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -47,9 +48,29 @@ func TestPackStackDragReleaseOffTheItemsNamesAPlace(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		source, target, _, ok := v.TakeInventoryPackMove()
+		_, source, target, _, ok := v.TakeInventoryPackMove()
 		if !ok || source != tc.source || target != tc.target {
 			t.Errorf("%s: request %d to %d (%v), want %d to %d", tc.name, source, target, ok, tc.source, tc.target)
+		}
+		v.missionScreen.HeldItemToFront = tc.source == 2
+		x, y = packCellCenter(t, v, 2)
+		for _, edge := range []string{"press", "move"} {
+			if err := a.HeadlessPointer(edge, x, y); err != nil {
+				t.Fatal(err)
+			}
+			x += 3 * TapSlop
+		}
+		dragged := v.dragActive
+		v.SetInventorySubject(packOf(6, pic, pic, pic))
+		owner, source, target, _, ok := v.TakeInventoryPackMove()
+		if !dragged || v.dragActive || ok != v.missionScreen.HeldItemToFront || ok && (owner != 5 || source != 2 || target != 0) {
+			t.Errorf("another subject: dragged %v, still %v, request %d: %d to %d (%v)", dragged, v.dragActive, owner, source, target, ok)
+		}
+		if err := a.HeadlessPointer("release", to.X, to.Y); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, _, ok := v.TakeInventoryPackMove(); ok || v.invGrab {
+			t.Errorf("the release after another subject: request %v, grab %v", ok, v.invGrab)
 		}
 	}
 }
@@ -90,11 +111,11 @@ func TestPackStackDragLatchesQuantityAndPreviewsRemainder(t *testing.T) {
 		if err := a.HeadlessPointer("release", dx, dy); err != nil {
 			t.Fatal(err)
 		}
-		source, target, all, ok := v.TakeInventoryPackMove()
+		_, source, target, all, ok := v.TakeInventoryPackMove()
 		if !ok || source != 0 || target != 1 || all != whole {
 			t.Fatalf("request=%d,%d,%v,%v", source, target, all, ok)
 		}
-		if _, _, _, ok := v.TakeInventoryPackMove(); ok {
+		if _, _, _, _, ok := v.TakeInventoryPackMove(); ok {
 			t.Fatal("request was not drained")
 		}
 	}

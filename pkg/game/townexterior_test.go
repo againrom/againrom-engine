@@ -93,6 +93,8 @@ func exteriorApp(t *testing.T, f *FrontEnd) (*ui.App, *townScreen) {
 		t.Fatalf("load route: %v", a.Screen())
 	}
 	f.townUI.CloseTip()
+	// The square ignores its stationary entry pointer until the pointer moves.
+	f.townUI.TownSquarePointer(image.Pt(1, 100))
 	return a, f.townUI
 }
 

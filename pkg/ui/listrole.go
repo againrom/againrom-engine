@@ -403,6 +403,8 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 		f.closeGameMenu()
 	}
 	f.leaveMap()
+	// A session map change never carries the mission tip (SESS-309).
+	f.keptTip = ""
 	f.clearMessage()
 	f.openNetMapChoice(character, g)
 	return true

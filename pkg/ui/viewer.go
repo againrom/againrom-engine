@@ -1120,6 +1120,7 @@ type Viewer struct {
 	invDropY       int32
 	invDropWhole   bool
 	invPackMove    struct {
+		owner          uint32
 		source, target int
 		whole, pending bool
 	}

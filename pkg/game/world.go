@@ -2904,9 +2904,9 @@ func (mw *mapWorld) dropFromInventory() {
 }
 
 func (mw *mapWorld) moveWithinPack() {
-	source, target, whole, ok := mw.view.TakeInventoryPackMove()
-	if ok && mw.invSubjectSet {
-		mw.pending = append(mw.pending, sim.RearrangeCarried(sim.EntityID(mw.invSubject.ID), sim.ItemSlot(source), sim.ItemSlot(target), whole))
+	owner, source, target, whole, ok := mw.view.TakeInventoryPackMove()
+	if ok {
+		mw.pending = append(mw.pending, sim.RearrangeCarried(sim.EntityID(owner), sim.ItemSlot(source), sim.ItemSlot(target), whole))
 	}
 }
 

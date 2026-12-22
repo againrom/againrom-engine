@@ -133,6 +133,8 @@ func TestTownEntryPaintPrecedesNextPointer(t *testing.T) {
 			if x.town.paints != 1 {
 				t.Errorf("entry returned with %d synchronous paint calls; want 1 before next explicit pointer", x.town.paints)
 			}
+			// The square ignores its stationary entry pointer until the pointer moves.
+			x.town.townScreen.TownSquarePointer(image.Pt(1, 1))
 			if err := x.app.HeadlessPointer("hover", 2, 2); err != nil {
 				t.Fatal(err)
 			}
@@ -174,6 +176,8 @@ func TestTownEntryPaintAdmissionControls(t *testing.T) {
 		if x.rolls != 2 || x.town.sqGuard().Frame != 4 {
 			t.Fatal("same-time duplicate paint admitted another hub")
 		}
+		// The square ignores its stationary entry pointer until the pointer moves.
+		x.town.townScreen.TownSquarePointer(image.Pt(1, 1))
 		if err := x.app.HeadlessPointer("hover", 2, 2); err != nil {
 			t.Fatal(err)
 		}

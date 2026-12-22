@@ -276,7 +276,7 @@ var firstGameFiles = gameFiles{
 	missionPackClosed:    true,
 	purseMoneyWord:       true,
 	optionHints:          true,
-	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp, InstalledGold: true, OwnerRampNumerals: true},
+	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp, InstalledGold: true, HeldItemToFront: true, EnterClosesDocuments: true, OwnerRampNumerals: true, TipOutlivesMission: true},
 	boundedSaveView:      true,
 	characterDelete:      true,
 	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2},

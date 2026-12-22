@@ -564,7 +564,11 @@ func (v roomPageView) TipAt(p image.Point) (int, bool) {
 	if v.d.Room(v.room) != nil {
 		return 0, false
 	}
-	h := v.t.viewScene(v.d, v.room).HotspotAt(p)
+	s := v.t.viewScene(v.d, v.room)
+	if s.PointerWaits() {
+		return 0, false
+	}
+	h := s.HotspotAt(p)
 	if h == nil {
 		return 0, false
 	}

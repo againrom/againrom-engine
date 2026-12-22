@@ -70,6 +70,7 @@ func TestTownSquareLabelsCopyAtTheirOrigins(t *testing.T) {
 		origin image.Point
 	}{{image.Pt(1, 1), image.Pt(264, 264)}, {image.Pt(2, 1), image.Pt(144, 332)}, {image.Pt(3, 1), image.Pt(436, 300)}} {
 		v := town.NewScene(ROM1TownDescription(), "square", stillHost{art}, nil)
+		v.Pointer(image.Pt(0, 0))
 		v.Pointer(c.hover)
 		dst := image.NewRGBA(image.Rectangle{Max: v.Size()})
 		v.Paint(dst, "")

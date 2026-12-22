@@ -174,8 +174,9 @@ func (v *Viewer) GoldHeld() uint32 {
 
 // openGoldModal opens the editor with the literal text 0. The first open
 // starts at caret 0 with the edit focused. The first game's later opens keep
-// the caret and the selection and move the focus to the control after the last
-// focused one (MENU-321); a caret past the text inserts at its end.
+// the caret and the selection; the focus stays on the edit when the edit was
+// focused at the close and otherwise moves to the control after the last
+// focused one (MENU-321, MENU-433); a caret past the text inserts at its end.
 // A purse of 0 or less, read signed, opens nothing (SHOP-250).
 func (v *Viewer) openGoldModal() {
 	if _, n, ok := v.goldPurse(); !ok || int32(n) <= 0 {
@@ -184,7 +185,9 @@ func (v *Viewer) openGoldModal() {
 	g := &v.gold
 	g.open, g.text, g.press, g.pointerKnown = true, "0", buttonLatch{}, false
 	if v.missionScreen.InstalledGold && g.used {
-		g.focus = (g.focus + 1) % goldFocusCount
+		if g.focus != goldFocusEdit {
+			g.focus = (g.focus + 1) % goldFocusCount
+		}
 	} else {
 		g.caret, g.selStart, g.selEnd, g.focus = 0, 0, 0, goldFocusEdit
 	}

@@ -51,6 +51,8 @@ func townGuardsLeave(t *testing.T, f *FrontEnd, a *ui.App, s *townScreen, door s
 	if s.room != roomSquare {
 		t.Fatalf("Escape in %s left room %d, want the square", door, s.room)
 	}
+	// The square ignores its stationary entry pointer until the pointer moves.
+	s.TownSquarePointer(image.Pt(1, 100))
 }
 
 // The guards stand at the last frame of their sheet when the square is first

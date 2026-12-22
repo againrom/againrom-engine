@@ -504,6 +504,20 @@ func packMaxScroll(n, cols int) int {
 // not mistaken for an unchanged subject.
 func (v *Viewer) SetInventorySubject(s InventorySubject) {
 	if v.invHasSubject && v.invSubject.ID != s.ID {
+		// A drag belongs to the pack or doll it started in, so it ends here;
+		// the first game puts the held item in that pack's front cell
+		// (UNIT-603). invGrab stays and swallows the button's release.
+		if v.missionScreen.HeldItemToFront && v.dragActive && v.dragCandKind == dragFromPack &&
+			!v.isPurseCell(v.dragCandIdx) && v.dragCandIdx != 0 {
+			v.invPackMove.owner = v.invSubject.ID
+			v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, 0
+			v.invPackMove.whole, v.invPackMove.pending = v.dragWhole, true
+		}
+		v.dragActive = false
+		v.dragCandKind = dragNone
+		v.dragIcon = nil
+		v.invEquipTap = false
+		v.gold.held = 0
 		if v.packScrolls == nil {
 			v.packScrolls = make(map[uint32]int)
 		}
@@ -1338,11 +1352,12 @@ func (v *Viewer) TakeInventoryDropStack() (worn bool, idx int, x, y int32, whole
 	return worn, idx, x, y, whole, true
 }
 
-// TakeInventoryPackMove drains one drag between two carried elements.
-func (v *Viewer) TakeInventoryPackMove() (source, target int, whole, ok bool) {
+// TakeInventoryPackMove drains one drag between two carried elements of owner,
+// the subject the drag began on.
+func (v *Viewer) TakeInventoryPackMove() (owner uint32, source, target int, whole, ok bool) {
 	m := v.invPackMove
 	v.invPackMove.pending = false
-	return m.source, m.target, m.whole, m.pending
+	return m.owner, m.source, m.target, m.whole, m.pending
 }
 
 // DraggedDollSlot is the zero-based worn slot a drag is currently carrying

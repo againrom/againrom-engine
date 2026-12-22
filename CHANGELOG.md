@@ -140,6 +140,14 @@ modder or developer can notice gets no entry.
 - [ROM2] In the Russian game, multiplayer games other than cooperative keep far fewer sacks on the ground, as the Russian server does.
 - [ROM2] In the Russian game, deathmatch and teamplay no longer take changes from the Diplomacy window: opened again, it shows the marks that were there before.
 - [ROM2] A multiplayer character file that lacks the part with the worn items, or in the Russian game one larger than 65,535 bytes, no longer enters a map, as on the original's server. Characters made in earlier versions of this game still enter.
+- [ROM1] Back in the town square with the mouse at rest, nothing under the pointer moves or speaks until you move the mouse, as in the original; before, the figure there started at once.
+- [ROM1] The two figures of the town's school no longer start every visit alike: each goes on in the direction it had when you left, as in the original.
+- [ROM1] A mission tip you left open stays open when you load a game or go straight to the next mission, as in the original.
+- [ROM1] An item in your hand when you select another unit by its number key goes back into the first cell of the pack it came from, as in the original; before, letting go acted on an item of the other unit.
+- [ROM2] Selecting another unit while an item is in your hand puts the item back; before, letting go acted on an item of the other unit.
+- [ROM1] Enter closes the documents panel, as its OK button does.
+- [ROM1] The Drop Gold window you closed with Enter opens again with its number ready to type.
+- [ROM1] The damage numbers over struck units have the shading of the original.
 
 ## 0.177.0
 

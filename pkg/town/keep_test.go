@@ -75,3 +75,57 @@ func TestPageKeepHoldsAnIndexAndAStateInOneProcessStore(t *testing.T) {
 		t.Fatalf("the kept table state painted %v with %d sounds, want table entry 1 (frame 0) and no sound", got, h.plays())
 	}
 }
+
+// keptPendulumScene is a kept pendulum page with one member.
+func keptPendulumScene() obj {
+	return obj{
+		"random": list{obj{"name": "roll", "source": "host"}},
+		"art":    list{series("f", 3)},
+		"actors": list{obj{"name": "school", "program": "pendulum", "keep": true,
+			"members": list{obj{"name": "fighter", "art": "f"}},
+			"chance":  obj{"draw": "roll", "n": 100, "above": 95}}},
+		"steps":  list{obj{"run": list{"advance school"}}},
+		"layers": list{layer("g", "fighter")},
+	}
+}
+
+func TestPendulumKeepHoldsItsMembersStepAcrossEntries(t *testing.T) {
+	d, err := decodeScene(t, keptPendulumScene())
+	if err != nil {
+		t.Fatal(err)
+	}
+	art := &Art{Frames: map[string][]image.Image{"f": pageFrames(1, 3)}}
+	h := &fakeHost{art: art, now: time.Unix(100, 0)}
+	proc := &Process{}
+	h.draws = []int{99}
+	p := NewScene(d, "inn", h, proc)
+	p.Enter()
+	p.SetActive(false, false)
+	again := NewScene(d, "inn", h, proc)
+	again.Enter()
+	m := again.Actor("school").(*Pendulum)
+	if f := m.Member("fighter"); f.Frame != 1 || f.Step != 1 || m.Enabled {
+		t.Fatalf("a +1 step re-entered at frame %d step %d enabled %v; want 1, 1 and false", f.Frame, f.Step, m.Enabled)
+	}
+
+	h = &fakeHost{art: art, now: time.Unix(100, 0)}
+	proc = &Process{}
+	h.draws = []int{99}
+	p = NewScene(d, "inn", h, proc)
+	p.Enter()
+	p.Actor("school").(*Pendulum).arm(p, "school")
+	p.Advance()
+	h.draws = []int{99}
+	p.Advance()
+	p.Advance()
+	if f := p.Actor("school").(*Pendulum).Member("fighter"); f.Frame != 0 || f.Step != -1 {
+		t.Fatalf("before leaving the member is at frame %d step %d; want 0 and -1", f.Frame, f.Step)
+	}
+	p.SetActive(false, false)
+	again = NewScene(d, "inn", h, proc)
+	again.Enter()
+	m = again.Actor("school").(*Pendulum)
+	if f := m.Member("fighter"); f.Frame != 0 || f.Step != 0 || m.Enabled {
+		t.Fatalf("a -1 step re-entered at frame %d step %d enabled %v; want 0, 0 and false", f.Frame, f.Step, m.Enabled)
+	}
+}
