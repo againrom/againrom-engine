@@ -108,98 +108,89 @@ func (m memorySource) ReadFile(name string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 }
 
+// modSheet is the bytes a class's .256 sheet and the files beside it are
+// served from: the sheet, its outline and its colour tables, none for a hero
+// body.
+type modSheet struct {
+	base           string
+	sheet, outline []byte
+	tables         [][]byte
+}
+
 // modSheetRefusal is how a caller of modSheetClass words its refusals: noun
 // and key name the row in applyClassKeys's refusal, fail words it, positive
-// words a positive-field refusal (nil for a caller that checks none), noFrame
-// words a sheet that cuts no frame (given the sheet decoder's refusal, nil
-// when the sheet decodes) and short a sheet holding fewer frames than the
-// class keys address.
+// names the class keys that must be above 0, noFrame words a sheet that cuts
+// no frame (given the sheet decoder's refusal, nil when the sheet decodes)
+// and short a sheet holding fewer frames than the class keys address.
 type modSheetRefusal struct {
 	noun, key string
 	fail      func(field, format string, args ...any) error
-	positive  func(name string) error
+	positive  []string
 	noFrame   func(decodeErr error) error
 	short     func(have, want int) error
 }
 
-// modSheetSource is the memory source a class's .256 sheet and its outline
-// are read from, with the sheet and overlay paths the class names. An absent
-// outline leaves the overlay path unserved.
-func modSheetSource(base string, sheet, outline []byte) (memorySource, string, string) {
-	sheetPath, overlayPath := data.UnitSheetPaths(base)
-	src := memorySource{graphicsPrefix + sheetPath: sheet}
-	if outline != nil {
-		src[graphicsPrefix+overlayPath] = outline
-	}
-	return src, sheetPath, overlayPath
-}
-
 // modSheetClass is the one builder of a class drawn from a .256 sheet and
-// class keys, for a hero body and a mod creature alike: the sheet and its
-// outline are served through memorySource, the sheet's frames are cut in the
-// order the block arithmetic reads them, the keys are applied to reg, the
-// positive fields the caller checks are checked, and the frames are checked
-// against the descriptor the keys address. It answers reg, the cut frames,
-// the boundary frames and the Anim.
-func modSheetClass(base string, sheet, outline []byte, reg data.UnitClass, keys []mod.CreatureClassKey,
-	words modSheetRefusal) (data.UnitClass, []*terrain.StaticFrame, []*terrain.StaticFrame, data.UnitAnim, error) {
-	src, sheetPath, overlayPath := modSheetSource(base, sheet, outline)
+// class keys, for a hero body and a mod creature alike: it applies the keys to
+// reg, checks them and the frames they address, and answers reg and the class
+// drawnClass makes of the sheet, decoded once.
+func modSheetClass(s modSheet, reg data.UnitClass, keys []mod.CreatureClassKey,
+	words modSheetRefusal) (data.UnitClass, *terrain.UnitClass, error) {
+	sheetPath, overlayPath := data.UnitSheetPaths(s.base)
+	src := memorySource{graphicsPrefix + sheetPath: s.sheet}
+	if s.outline != nil {
+		src[graphicsPrefix+overlayPath] = s.outline
+	}
+	for i, b := range s.tables {
+		src[graphicsPrefix+path.Join(path.Dir(s.base), mod.CreaturePaletteName(i+1))] = b
+	}
 	sheets := sheetCache{src: src, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
 	frames := sheets.frames(sheetPath)
 	if len(frames) == 0 {
-		return reg, nil, nil, data.UnitAnim{}, words.noFrame(sheetCheck(sheet))
+		return reg, nil, words.noFrame(sheetCheck(s.sheet))
 	}
-	boundary := sheets.boundaryFrames(frames, sheetPath, overlayPath)
 	if err := applyClassKeys(&reg, keys, words.noun, words.key, words.fail); err != nil {
-		return reg, nil, nil, data.UnitAnim{}, err
+		return reg, nil, err
 	}
-	if words.positive != nil {
-		for _, k := range []struct {
-			name string
-			v    int32
-		}{{"Width", reg.Width}, {"Height", reg.Height}, {"MovePhases", reg.MovePhases}, {"AttackPhases", reg.AttackPhases}} {
-			if k.v <= 0 {
-				return reg, nil, nil, data.UnitAnim{}, words.positive(k.name)
-			}
+	set := map[string]int32{"Width": reg.Width, "Height": reg.Height, "MovePhases": reg.MovePhases, "AttackPhases": reg.AttackPhases}
+	for _, name := range words.positive {
+		if set[name] <= 0 {
+			return reg, nil, words.fail("class", "%s %q: class sets no %s above 0", words.noun, words.key, name)
 		}
 	}
 	anim := reg.Anim()
 	if len(frames) < anim.Total {
-		return reg, nil, nil, data.UnitAnim{}, words.short(len(frames), anim.Total)
+		return reg, nil, words.short(len(frames), anim.Total)
 	}
-	return reg, frames, boundary, anim, nil
+	classes, err := data.NewUnitClassesAt([]data.UnitClass{reg}, []string{s.base})
+	if err != nil {
+		return reg, nil, words.fail("sheet", "%s %q: %v", words.noun, words.key, err)
+	}
+	drawn := drawnClass(&sheets, make(map[string][]*terrain.StaticFrame), classes.All()[0])
+	return reg, drawn, nil
 }
 
 // buildModCreature is a row's class under id: the class table's keys, the
-// engine's own keys, and the sheet and colour tables drawn by the one unit
-// loader (unitSet) the install's classes take. The class keys, the frame
-// cut and the frame counts come from modSheetClass.
+// engine's own keys, and the sheet and colour tables, built by modSheetClass;
+// the class is its own corpse.
 func buildModCreature(id int32, c mod.Creature, name string) (*modCreature, error) {
 	reg := data.UnitClass{ID: id, Parent: -1, Dying: id, DescText: name, Palette: int32(len(c.PaletteBytes))}
 	base := modCreatureBase(c)
-	var err error
-	reg, _, _, _, err = modSheetClass(base, c.SheetBytes, c.OverlayBytes, reg, c.Class, modSheetRefusal{
-		noun: "creature", key: c.Key,
-		fail: c.Errorf,
-		noFrame: func(error) error {
-			return c.Errorf("sheet", "creature %q: sheet %q holds no frame the unit loader reads", c.Key, c.Sheet)
-		},
-		short: func(have, want int) error {
-			return c.Errorf("sheet", "creature %q: sheet %q holds %d frames and the class keys address %d", c.Key, c.Sheet, have, want)
-		},
-	})
+	reg, drawn, err := modSheetClass(modSheet{base: base, sheet: c.SheetBytes, outline: c.OverlayBytes, tables: c.PaletteBytes},
+		reg, c.Class, modSheetRefusal{
+			noun: "creature", key: c.Key,
+			fail: c.Errorf,
+			noFrame: func(error) error {
+				return c.Errorf("sheet", "creature %q: sheet %q holds no frame the unit loader reads", c.Key, c.Sheet)
+			},
+			short: func(have, want int) error {
+				return c.Errorf("sheet", "creature %q: sheet %q holds %d frames and the class keys address %d", c.Key, c.Sheet, have, want)
+			},
+		})
 	if err != nil {
 		return nil, err
 	}
-	src, _, _ := modSheetSource(base, c.SheetBytes, c.OverlayBytes)
-	for i, b := range c.PaletteBytes {
-		src[graphicsPrefix+path.Join(path.Dir(base), mod.CreaturePaletteName(i+1))] = b
-	}
-	classes, err := data.NewUnitClassesAt([]data.UnitClass{reg}, []string{base})
-	if err != nil {
-		return nil, c.Errorf("sheet", "creature %q: %v", c.Key, err)
-	}
-	drawn := unitSet(src, classes).Classes[id]
+	drawn.Corpse = drawn
 	if c.Face > max(1, len(c.PaletteBytes)) && len(c.PaletteBytes) > 0 {
 		return nil, c.Errorf("face", "creature %q: face %d has no colour table beside the sheet", c.Key, c.Face)
 	}

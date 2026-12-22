@@ -78,14 +78,16 @@ func lifeWord(e sim.Entity) string {
 	return "dead"
 }
 
-// readTrialState reads w: every unit through the reader of the unit sheet
-// (valuesOf) with its place, side, order, items and effects, and what the
-// script writes beside units. A register a check of an original program owns
-// is left out: the checks write it, not the actions.
+// readTrialState names the values of w's one reading (sim.ObserveScriptWorld):
+// every unit through the reader of the unit sheet (valuesOf) with its place,
+// side, order, items and effects, and what the script writes beside units. A
+// register a check of an original program owns is left out: the checks write
+// it, not the actions.
 func readTrialState(w *sim.World) trialState {
+	state := sim.ObserveScriptWorld(w)
 	s := trialState{held: map[trialMark]any{}}
-	groups := map[uint32]bool{}
-	for _, e := range w.Entities() {
+	for _, id := range state.EntityOrder {
+		e := state.Entities[id]
 		put := func(what string, id int64, v any) {
 			s.set(trialMark{what: what, unit: int64(e.ID), id: id}, v)
 		}
@@ -96,7 +98,7 @@ func readTrialState(w *sim.World) trialState {
 		put("group", 0, e.Group)
 		put("order", 0, orderOf(e))
 		put("undying", 0, e.Undying)
-		put("doll", 0, w.MissionDollOf(e.ID))
+		put("doll", 0, state.MissionDolls[e.ID])
 		values := reflect.ValueOf(valuesOf(e))
 		for i := range values.NumField() {
 			v := values.Field(i).Interface()
@@ -105,88 +107,81 @@ func readTrialState(w *sim.World) trialState {
 			}
 			put(values.Type().Field(i).Name, 0, v)
 		}
-		stacks, _ := w.CarriedStacks(e.ID)
-		counts := map[uint16]uint32{}
-		for _, stack := range stacks {
-			counts[stack.Code] += stack.Count
-			put("item", int64(stack.Code), counts[stack.Code])
+		for _, code := range state.CarriedOrder[e.ID] {
+			put("item", int64(code), state.Carried[e.ID][code])
 		}
-		groups[e.Group] = true
 	}
-	for _, f := range w.ActiveEffects() {
+	for _, f := range state.Attached {
 		s.set(trialMark{what: "spell_effect", unit: int64(f.Target), id: int64(f.Spell)}, f.Remaining)
 	}
-	s.readScript(w)
-	ids := make([]uint32, 0, len(groups))
-	for g := range groups {
+	s.readScript(w.Script(), state)
+	ids := make([]uint32, 0, len(state.Groups))
+	for g := range state.Groups {
 		ids = append(ids, g)
 	}
 	slices.Sort(ids)
 	for _, id := range ids {
-		for _, g := range sim.ObserveScriptGroups(w, id) {
+		for _, g := range state.Groups[id] {
 			s.set(trialMark{what: "group_order", unit: noTrialUnit, id: int64(id), cell: [2]int32{int32(g.Owner)}}, g)
 		}
 	}
-	for _, b := range w.Structures() {
+	for _, b := range state.Structures {
 		s.world("structure_side", int64(b.ID), b.Owner)
 		s.world("structure_value", int64(b.ID), b.Field42)
 	}
-	for _, b := range w.Sacks() {
+	for _, b := range state.Sacks {
 		s.set(trialMark{what: "sack", unit: noTrialUnit, cell: [2]int32{b.X, b.Y}}, fmt.Sprintf("%d gold, %d items", b.Gold, len(b.Items)))
 	}
-	for _, f := range w.CellEffects() {
+	for _, f := range state.Cell {
 		s.set(trialMark{what: "cell_effect", unit: noTrialUnit, id: int64(f.Spell), cell: [2]int32{f.X, f.Y}}, f.Remaining)
 	}
-	for _, c := range w.CellTails() {
+	for _, c := range state.Tails {
 		s.set(trialMark{what: "cell_event", unit: noTrialUnit, cell: [2]int32{c.X, c.Y}}, fmt.Sprintf("%x", c.Bytes))
 	}
 	return s
 }
 
 // readScript reads what the script holds beside units and places.
-func (s *trialState) readScript(w *sim.World) {
-	program := w.Script()
+func (s *trialState) readScript(program *sim.Script, state sim.ScriptWorldState) {
 	if program.Extended() {
 		for r := range program.Variables() {
-			s.world("register", int64(r), w.ScriptRegister(r))
+			s.world("register", int64(r), state.Register(r))
 		}
 	} else {
-		first := w.ScriptRegisters()
-		for r := range int32(len(first) + len(w.ScriptRegistersBeyond())) {
+		for r := range int32(len(state.Registers)) {
 			if _, _, owned := program.RegisterOwner(r); !owned {
-				s.world("register", int64(r), w.ScriptRegister(r))
+				s.world("register", int64(r), state.Register(r))
 			}
 		}
 	}
-	for _, g := range w.ScriptGlobals() {
+	for _, g := range state.Globals {
 		s.world("global", int64(g.ID), g.Value)
 	}
-	if bank, ok := w.ROM2ScenarioState(); ok {
-		for n, v := range bank {
+	if state.ScenarioHeld {
+		for n, v := range state.Scenario {
 			if n < sim.ObjectiveSlotBase || n >= sim.ObjectiveSlotBase+sim.ObjectiveSlots {
 				s.world("campaign_variable", int64(n), v)
 			}
 		}
 	}
-	won, lost := w.ScriptCounters()
-	s.world("win_count", 0, won)
-	s.world("loss_count", 0, lost)
+	s.world("win_count", 0, state.Won)
+	s.world("loss_count", 0, state.Lost)
 	for n := range sim.ObjectiveSlots {
-		s.world("objective", int64(n), w.ObjectiveState(n))
+		s.world("objective", int64(n), state.Objectives[n])
 	}
-	for _, d := range w.DocumentRegisters() {
+	for _, d := range state.Documents {
 		s.world("document", int64(d.ID), fmt.Sprintf("held %v, read %v, opened %d", d.Held, d.Read, d.Opened))
 	}
-	relations := w.Relations()
+	relations := state.Relations
 	width := relations.Width()
 	for from := range width {
-		s.world("money", int64(from), w.Purse(from))
-		s.world("formation", int64(from), w.FormationMode(from))
+		s.world("money", int64(from), state.Purse(from))
+		s.world("formation", int64(from), state.Formation(from))
 		for to := range width {
-			s.set(trialMark{what: "relation", unit: noTrialUnit, cell: [2]int32{int32(from), int32(to)}}, relations.Byte(from, to))
+			s.set(trialMark{what: "relation", unit: noTrialUnit, cell: [2]int32{int32(from), int32(to)}}, state.Relation(from, to))
 		}
 	}
-	for i, c := range w.ScriptCasts() {
+	for i, c := range state.Casts {
 		s.world("cast", int64(i), c)
 	}
 }

@@ -52,7 +52,7 @@ func (v *Viewer) tooltipTarget() tooltipTarget {
 		!image.Pt(v.cursorX, v.cursorY).In(image.Rect(0, 0, v.frameW, v.frameH)) {
 		return tooltipTarget{}
 	}
-	if v.missionScreen.InstalledGold && v.goldModalOpen() {
+	if v.goldModalOpen() && v.goldBox().ownsTip {
 		return v.goldTooltip()
 	}
 	if lines, ok := v.hoveredItemInfoAt(v.cursorX, v.cursorY); ok {

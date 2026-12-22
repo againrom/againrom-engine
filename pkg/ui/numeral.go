@@ -108,33 +108,58 @@ func (v *Viewer) ToggleDamageNumerals() bool {
 	return v.numeralsOn()
 }
 
+// numeralLook is how one game draws a damage figure over a unit.
+type numeralLook struct {
+	byClassSize  bool // the birth offset is scaled by the struck unit's TileSize
+	ownerPalette bool // the face takes the owner's palette colour where there is one
+	font         *text.Font
+	shadow       color.RGBA
+	ramp         func(color.RGBA) text.Ramp // nil draws the face in its colour alone
+}
+
+// numeralLook is the one place the game's look of a damage figure is chosen:
+// the first game draws it in the label font over the message shadow, in the
+// owner's palette through its ramp, off by the struck unit's class size; the
+// other keeps the viewer's font, the authored shadow and the plain colour at
+// scale one.
+func (v *Viewer) numeralLook() numeralLook {
+	if v.missionScreen.OwnerRampNumerals {
+		return numeralLook{
+			byClassSize: true, ownerPalette: true,
+			font: v.unitLabelFont(), shadow: messageShadowColor, ramp: numeralRamp,
+		}
+	}
+	return numeralLook{font: v.font, shadow: DamageNumeralShadowColor}
+}
+
 // receiveDamageNumeral consumes a causal message, never a snapshot decrease.
 // ANIM-071: merging changes the amount without refreshing birth or position.
 func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, now time.Time) {
 	if damage <= 0 || !v.numeralsOn() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 		return
 	}
+	look := v.numeralLook()
 	for i := range v.numerals {
 		n := &v.numerals[i]
 		if n.victim == e.ID && n.tick == tick {
 			n.damage += damage
 			n.pic, n.blit, n.calls = glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
-				return v.composeNumeral(n.damage, n.colour)
+				return v.composeNumeral(n.damage, n.colour, look)
 			})
 			return
 		}
 	}
 	scale := 1
-	if v.missionScreen.OwnerRampNumerals {
+	if look.byClassSize {
 		scale = max(1, e.TileSize)
 	}
 	drift := damageNumeralDrift
 	if e.Owner != v.localOwner {
 		drift = -damageNumeralDrift
 	}
-	colour := v.numeralColour(e.Owner)
+	colour := v.numeralColour(e.Owner, look)
 	pic, blit, calls := glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
-		return v.composeNumeral(damage, colour)
+		return v.composeNumeral(damage, colour, look)
 	})
 	age := 0
 	if v.lightClock >= tick {
@@ -147,12 +172,12 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 	})
 }
 
-// numeralColour is the face colour of a figure over a unit of owner. In the
-// first game its full level is entry 164 of the owner's palette, which is the
-// colour minimapOwnerColour answers with the sky tint included (ANIM-501); an
-// owner without one takes the authored colour.
-func (v *Viewer) numeralColour(owner uint32) color.RGBA {
-	if v.missionScreen.OwnerRampNumerals {
+// numeralColour is the face colour of a figure over a unit of owner: the
+// owner's palette colour, the one minimapOwnerColour answers with the sky tint
+// included (ANIM-501), where the look takes it and the owner has one; an owner
+// without one takes the authored colour.
+func (v *Viewer) numeralColour(owner uint32, look numeralLook) color.RGBA {
+	if look.ownerPalette {
 		if c, ok := v.minimapOwnerColour(owner); ok {
 			return c
 		}
@@ -272,15 +297,13 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // ordinary state of the standalone developer viewer and of every viewer built
 // before a font existed: the record still lives, drifts and expires, and simply
 // draws nothing.
-func (v *Viewer) composeNumeral(damage int, c color.RGBA) *image.RGBA {
-	f, shade := v.font, DamageNumeralShadowColor
+func (v *Viewer) composeNumeral(damage int, c color.RGBA, look numeralLook) *image.RGBA {
 	var ramp *text.Ramp
-	if v.missionScreen.OwnerRampNumerals {
-		f, shade = v.unitLabelFont(), messageShadowColor
-		r := numeralRamp(c)
+	if look.ramp != nil {
+		r := look.ramp(c)
 		ramp = &r
 	}
-	return v.composeOverUnit(f, []string{strconv.Itoa(damage)}, c, shade, DamageNumeralShadow, ramp)
+	return v.composeOverUnit(look.font, []string{strconv.Itoa(damage)}, c, look.shadow, DamageNumeralShadow, ramp)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the

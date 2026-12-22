@@ -336,15 +336,13 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 			reg.ShootOffset = append(reg.ShootOffset, int32(v))
 		}
 		at := mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}
-		var anim data.UnitAnim
-		reg, frames, boundary, anim, err = modSheetClass(modBodyBase(b, dir), raw, outline, reg, b.Class, modSheetRefusal{
+		var drawn *terrain.UnitClass
+		reg, drawn, err = modSheetClass(modSheet{base: modBodyBase(b, dir), sheet: raw, outline: outline}, reg, b.Class, modSheetRefusal{
 			noun: "body", key: b.Name,
 			fail: func(_, format string, args ...any) error {
 				return at.Errorf(format, args...)
 			},
-			positive: func(name string) error {
-				return at.Errorf("body %q: class sets no %s above 0", b.Name, name)
-			},
+			positive: []string{"Width", "Height", "MovePhases", "AttackPhases"},
 			noFrame: func(decodeErr error) error {
 				if decodeErr != nil {
 					return bad("%v", decodeErr)
@@ -358,14 +356,11 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 		if err != nil {
 			return nil, nil, err
 		}
-		rec.Width, rec.Height = int(reg.Width), int(reg.Height)
-		rec.CenterX, rec.CenterY = int(reg.CenterX), int(reg.CenterY)
-		rec.Selection = image.Rect(int(reg.SelectionX1), int(reg.SelectionY1), int(reg.SelectionX2), int(reg.SelectionY2))
-		rec.Anim = unitAnim(anim)
-		rec.OwnerShaded = true
-		rec.Z, rec.TileSize = int(reg.Z), int(reg.TileSize)
-		rec.Projectile, rec.ShootDelay = int(reg.Projectile), int(reg.ShootDelay)
-		rec.ShootOffset = shootOffsets(reg.ShootOffset)
+		drawn.Name, drawn.Portrait, drawn.SelectionSet = base.Name, base.Portrait, base.SelectionSet
+		drawn.Corpse, drawn.OwnCorpse = base.Corpse, base.OwnCorpse
+		drawn.Selection = drawn.Selection.Canon() // the keys may give the corners in any order
+		frames, boundary = drawn.Frames, drawn.Boundary
+		rec = *drawn
 		ownDying = reg.DyingPhases > 0
 	} else {
 		img, err := decodeModPicture(raw, plainPictureRule)

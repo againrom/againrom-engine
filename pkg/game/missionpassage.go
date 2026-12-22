@@ -43,57 +43,56 @@ func missionWalker(missions mod.MissionData, n int) string {
 }
 
 // passageOrigin is the origins the mission successor's party walks from after
-// the win of n: the primary first, then every other. A row's road-from
-// forces one origin; otherwise the origins are the places the walker's party
-// stands, answered by walkerOrigins.
+// the win of n, the primary first: the distinct places its members stand
+// (stand), ordered by kind then id.
 func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool, locations characterLocations) []partyPlace {
 	if n == 0 {
 		// A new game has no won mission and no mission 0 point to leave from.
 		return nil
 	}
-	if row := newMissionIdentity(successor, nil, missions).row(); row != nil && row.RoadFrom > 0 {
-		return []partyPlace{{kind: placeMission, id: row.RoadFrom}}
-	}
-	return walkerOrigins(missions, c, won, n, successor, missionWalker(missions, successor), point, locations)
-}
-
-// walkerOrigins are the places the party of walker stands after the win of n
-// into successor, the walker taken as data. The main party stands where the
-// existing line of wins puts it: at n when n is on that line or guest-links
-// to successor and has a point, else at the nearest mission on that line
-// whose win opened the way to n with a point, else at n. A companion party
-// walks from the won mission through its guest link; every other companion
-// party walks from the distinct places of its members that have a point,
-// ordered by kind then id.
-func walkerOrigins(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, walker string, point func(partyPlace) bool, locations characterLocations) []partyPlace {
-	if walker == mod.PartyMain {
-		same := func(x int) bool { return missionWalker(missions, x) == walker }
-		if (same(n) || guestLink(missions, n, successor)) && point(partyPlace{placeMission, n}) {
-			return []partyPlace{{kind: placeMission, id: n}}
+	row := newMissionIdentity(successor, nil, missions).row()
+	// stand is where member key stands; a sure place counts without a
+	// world-map point.
+	stand := func(key string) (at partyPlace, sure, ok bool) {
+		switch {
+		case row != nil && row.RoadFrom > 0:
+			return partyPlace{placeMission, row.RoadFrom}, true, true
+		case key == mod.PartyMain:
+			return mainPartyPlace(missions, c, won, n, successor, point), true, true
+		case guestLink(missions, n, successor):
+			return partyPlace{placeMission, n}, true, true
 		}
-		for x, steps := n, 0; steps <= len(missions.Missions)+len(c.Auto); steps++ {
-			prev, ok := openedBy(missions, c, won, x)
-			if !ok {
-				break
-			}
-			if same(prev) && point(partyPlace{placeMission, prev}) {
-				return []partyPlace{{kind: placeMission, id: prev}}
-			}
-			x = prev
-		}
-		return []partyPlace{{kind: placeMission, id: n}}
-	}
-	if guestLink(missions, n, successor) {
-		return []partyPlace{{kind: placeMission, id: n}}
+		at, ok = locations.of(walkerMember(key))
+		return at, false, ok
 	}
 	var origins []partyPlace
-	for _, key := range strings.Split(walker, ",") {
-		at, ok := locations.of(walkerMember(key))
-		if ok && point(at) {
+	for _, key := range strings.Split(missionWalker(missions, successor), ",") {
+		if at, sure, ok := stand(key); ok && (sure || point(at)) {
 			origins = append(origins, at)
 		}
 	}
 	return sortPlaces(origins)
+}
+
+// mainPartyPlace is where the main party stands after the win of n into
+// successor: at n when n is played by the main party or guest-links to
+// successor and n has a point, else at the nearest mission back along
+// openedBy played by the main party that has a point, else at n.
+func mainPartyPlace(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool) partyPlace {
+	if (missionWalker(missions, n) == mod.PartyMain || guestLink(missions, n, successor)) && point(partyPlace{placeMission, n}) {
+		return partyPlace{placeMission, n}
+	}
+	for x, steps := n, 0; steps <= len(missions.Missions)+len(c.Auto); steps++ {
+		prev, ok := openedBy(missions, c, won, x)
+		if !ok {
+			break
+		}
+		if missionWalker(missions, prev) == mod.PartyMain && point(partyPlace{placeMission, prev}) {
+			return partyPlace{placeMission, prev}
+		}
+		x = prev
+	}
+	return partyPlace{placeMission, n}
 }
 
 // guestLink reports that successor is guest link n's next link.

@@ -366,7 +366,7 @@ func controlInstant(m *loadedMap, raw int, family string) (controlledResult, err
 	ok, oracle := instantOracle(in, before, after, run, family)
 	if !ok {
 		return controlledResult{}, fmt.Errorf("effect postcondition failed: %s; instant=%+v outcome=%d hash=%016x->%016x",
-			oracle, in, run.Outcome, before.Hash, after.Hash)
+			oracle, in, run.Outcome, run.BeforeHash, run.AfterHash)
 	}
 	// The positive-path seed must not erase the ordinary path that the exact
 	// shipped node sees in a freshly started mission. Run that path separately
@@ -381,7 +381,7 @@ func controlInstant(m *loadedMap, raw int, family string) (controlledResult, err
 		plainOK, plainOracle := instantOracle(in, plainBefore, plainAfter, plainRun, family)
 		if !plainOK {
 			return controlledResult{}, fmt.Errorf("unseeded exact path failed: %s; instant=%+v outcome=%d hash=%016x->%016x carried=%v->%v sacks=%d->%d entity=%+v->%+v",
-				plainOracle, in, plainRun.Outcome, plainBefore.Hash, plainAfter.Hash,
+				plainOracle, in, plainRun.Outcome, plainRun.BeforeHash, plainRun.AfterHash,
 				plainBefore.Carried[in.Unit], plainAfter.Carried[in.Unit], len(plainBefore.Sacks), len(plainAfter.Sacks),
 				plainBefore.Entities[in.Unit], plainAfter.Entities[in.Unit])
 		}
@@ -689,62 +689,10 @@ func seedEffectForSetter(base *sim.World, setter sim.ScriptInstant) (*sim.World,
 	return nil, "", fmt.Errorf("production script cast did not create the setter's matching effect within 128 ticks")
 }
 
-type instantObservation struct {
-	Hash      uint64
-	Register  int32
-	Won, Lost uint32
-	Formation uint8
-	Relation  byte
-	Purse     uint32
-	Entities  map[sim.EntityID]sim.Entity
-	// Carried is deliberately a code/count projection: script item opcodes
-	// name codes and their oracle asks only whether that named population
-	// changed. Sacks below are the complete canonical instances, so this
-	// witness never reconstructs simulation state from the projection.
-	Carried    map[sim.EntityID]map[uint16]uint32
-	Sacks      []sim.Sack
-	Casts      []sim.ScriptCast
-	Tails      []sim.CellTail
-	Cell       []sim.CellEffect
-	Attached   []sim.ActiveEffect
-	Structures []sim.Structure
-	Groups     []sim.ScriptGroupState
-	// Registry maps each registry Group member to its Group's ID and size; it
-	// is nil for a World without a Group registry.
-	Registry map[sim.EntityID][2]uint32
-}
+type instantObservation = sim.ScriptWorldState
 
 func observeInstant(w *sim.World, in sim.ScriptInstant) instantObservation {
-	o := instantObservation{
-		Hash: w.Hash(), Entities: map[sim.EntityID]sim.Entity{}, Carried: map[sim.EntityID]map[uint16]uint32{},
-		Sacks: w.Sacks(), Casts: w.ScriptCasts(), Tails: w.CellTails(), Cell: w.CellEffects(),
-		Attached: w.ActiveEffects(), Structures: w.Structures(), Groups: sim.ObserveScriptGroups(w, in.Group),
-	}
-	if groups, _, held := w.SavedGroups(); held {
-		o.Registry = map[sim.EntityID][2]uint32{}
-		for _, g := range groups {
-			for _, m := range g.Members {
-				if m.Bound {
-					o.Registry[m.Entity] = [2]uint32{g.ID, uint32(len(g.Members))}
-				}
-			}
-		}
-	}
-	o.Won, o.Lost = w.ScriptCounters()
-	o.Register = w.ScriptRegister(in.Args[0])
-	o.Formation = w.FormationMode(in.Player)
-	o.Relation = w.Relations().Byte(uint32(in.Args[0]), uint32(in.Args[1]))
-	o.Purse = w.Purse(in.Player)
-	for _, e := range w.Entities() {
-		o.Entities[e.ID] = e
-		stacks, _ := w.CarriedStacks(e.ID)
-		counts := map[uint16]uint32{}
-		for _, stack := range stacks {
-			counts[stack.Code] += stack.Count
-		}
-		o.Carried[e.ID] = counts
-	}
-	return o
+	return sim.ObserveScriptWorld(w, in.Group)
 }
 
 func instantOracle(in sim.ScriptInstant, before, after instantObservation, run sim.ScriptInstantRun, family string) (bool, string) {
@@ -756,23 +704,23 @@ func instantOracle(in sim.ScriptInstant, before, after instantObservation, run s
 		return run.BeforeHash == run.AfterHash && run.Outcome == sim.ScriptInstantNoStateChange,
 			"TRIG-MSG-023: deliberate empty arm leaves canonical state unchanged"
 	case sim.ScriptInstantSetVariable:
-		return after.Register == in.Args[1], "TRIG-PARAM-030: authored variable slot equals the assigned value"
+		return after.Register(in.Args[0]) == in.Args[1], "TRIG-PARAM-030: authored variable slot equals the assigned value"
 	case sim.ScriptInstantWin:
 		return after.Won == before.Won+1 && after.Lost == before.Lost, "TRIG-END-009: win counter increments alone"
 	case sim.ScriptInstantLose:
 		return after.Lost == before.Lost+1 && after.Won == before.Won, "TRIG-END-009: loss counter increments alone"
 	case sim.ScriptInstantIncVariable:
-		return after.Register == before.Register+1, "TRIG-PARAM-030: authored variable slot increments by one"
+		return after.Register(in.Args[0]) == before.Register(in.Args[0])+1, "TRIG-PARAM-030: authored variable slot increments by one"
 	case sim.ScriptInstantFormation:
 		if !in.HasPlayer {
 			return instantUnchanged(run), "AI-FORM-037: absent player reference is a deliberate no-op"
 		}
-		return after.Formation == uint8(in.Args[0]), "AI-FORM-037: referenced player's formation byte equals the authored mode"
+		return after.Formation(in.Player) == uint8(in.Args[0]), "AI-FORM-037: referenced player's formation byte equals the authored mode"
 	case sim.ScriptInstantDropAll:
 		return dropAll(in, before, after, run), "TRIG-DROPALL-024: the whole carried container joins or creates the sack at the unit's own cell, then becomes empty"
 	case sim.ScriptInstantRelation:
-		want := byte(int32(before.Relation&^3) + in.Args[2])
-		return after.Relation == want, "TRIG-DIPLO-019: directed relation becomes (old &^ 3) + addend as a byte"
+		want := byte(int32(before.Relation(uint32(in.Args[0]), uint32(in.Args[1]))&^3) + in.Args[2])
+		return after.Relation(uint32(in.Args[0]), uint32(in.Args[1])) == want, "TRIG-DIPLO-019: directed relation becomes (old &^ 3) + addend as a byte"
 	case sim.ScriptInstantAddItem:
 		return itemDelta(in, before, after, run, 1), "TRIG-ADDITEM-027: one named item joins the referenced unit's carried container"
 	case sim.ScriptInstantTakeItem:
@@ -793,7 +741,7 @@ func instantOracle(in sim.ScriptInstant, before, after instantObservation, run s
 		if !in.HasPlayer {
 			return instantUnchanged(run), "TRIG-MONEY-028: absent player reference is a deliberate no-op"
 		}
-		return after.Purse == before.Purse+uint32(in.Args[0]), "TRIG-MONEY-028: referenced purse receives the authored unsigned amount"
+		return after.Purse(in.Player) == before.Purse(in.Player)+uint32(in.Args[0]), "TRIG-MONEY-028: referenced purse receives the authored unsigned amount"
 	case sim.ScriptInstantCastAtUnit:
 		return castAtUnit(in, before, after, run), "TRIG-CASTACTOR-044: exact node appends one pending unit cast with resolved target"
 	case sim.ScriptInstantCellTail:
@@ -1190,10 +1138,10 @@ func groupOracle(in sim.ScriptInstant, before, after instantObservation, run sim
 	if !in.HasGroup {
 		return instantUnchanged(run), "TRIG-GROUP-005: absent group reference is a deliberate no-op"
 	}
-	if len(before.Groups) == 0 {
+	if len(before.Groups[in.Group]) == 0 {
 		return instantUnchanged(run), "TRIG-GROUP-005: raw group id naming no runtime group is a deliberate no-op"
 	}
-	states := append([]sim.ScriptGroupState(nil), after.Groups...)
+	states := append([]sim.ScriptGroupState(nil), after.Groups[in.Group]...)
 	sort.Slice(states, func(i, j int) bool { return states[i].Owner < states[j].Owner })
 	wantOrder := uint8(in.Args[0])
 	if in.Args[0] == 10 || in.Args[0] == 11 || in.Args[0] == 14 || in.Args[0] == 15 {

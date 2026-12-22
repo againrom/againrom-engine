@@ -264,7 +264,7 @@ func attackVetoOracle(in sim.ScriptInstant, before, after instantObservation) bo
 			return false
 		}
 	}
-	for _, group := range after.Groups {
+	for _, group := range after.Groups[in.Group] {
 		if group.Order != 0 {
 			return false
 		}

@@ -52,74 +52,19 @@ func (e *MapEditor) listSource(host any, panel bool) listSource {
 	return k
 }
 
-type listSpecKey struct {
-	listSource
-	title, body      *editorFace
-	kind             string
-	filter, selected int
-	model            *Picker
-	place            popupStanding
-	bounds, room     image.Rectangle
-	state            uint64
-	resize           bool
-}
-
 type listScroll struct {
 	page, grid, top, window int
 }
 
 // Scrolling changes the counter and geometry but preserves the host's rows.
 type listKeep struct {
-	key        listSpecKey
-	scroll     listScroll
-	base, spec popupSpec
-	ok         bool
-	groups     []groupsAct
-	links      []mapLine
-}
-
-func (e *MapEditor) listKey(kind string) listSpecKey {
-	var host any
-	if kind == "catalog" {
-		host = e.modEdits()
-	} else if e.doc != nil {
-		host = e.doc.Edits
-	}
-	k := listSpecKey{listSource: e.listSource(host, kind == "panel"), title: e.font, body: e.bodyFont(),
-		kind: kind, filter: e.filter, selected: e.selected, model: e.model, place: e.places[popList],
-		bounds: e.popupBounds(), room: e.mapArea(), resize: popupResizeEnabled}
-	k.place.page, k.place.layer = 0, 0
-	var d chromeDigest
-	switch kind {
-	case "panel":
-		if p, ok := e.mapPanel(); ok && k.stamp == nil {
-			k.state = d.sum(p.MapFacts(), e.panelFindings())
-		}
-	case "catalog":
-		k.state = d.sum(e.maps, e.catalogMods)
-	case "report":
-		k.state = d.sum(e.report, e.panels.reportRows, e.reportDocked(), e.panelFloats(panelBottom), e.places[popReport])
-	case "brush", "records":
-		b, f, p := &e.brush, &e.brush.forest, &e.place
-		var extra uint64
-		switch {
-		case kind == "brush":
-			extra = d.sum(b.sel, b.radius, b.radiusSet, b.shape, b.fill, b.fillSet, b.pools, b.mask,
-				b.heightMode, b.strength, f.on, f.trees, f.ticks, f.share)
-		case e.groupsShown():
-			extra = d.sum(e.selection.refs, e.selection.note, e.selection.refusals)
-		case e.filter == editorPlayersFilter:
-			focus, typed := e.playerTyping()
-			extra = d.sum(focus, typed, e.obj.note, e.input.model, e.relations.doc == e.doc)
-		}
-		var placing uint64
-		if r, ok := e.addRunning(); ok {
-			placing = d.sum(r.kind, r.texts, r.note, r.brush)
-		}
-		k.state = d.sum(extra, placing, b.mode, e.pick, e.groupSel.set, p.block, p.ruined, p.doc == e.doc, p.kind, p.cast.doc == e.doc,
-			p.owners[k.source], p.sack, p.cast.values, p.cast.source, p.cast.constructor, e.kept)
-	}
-	return k
+	win    keptWindow
+	scroll listScroll
+	base   popupSpec
+	ok     bool
+	groups []groupsAct
+	links  []mapLine
+	source listSource // the source of the last list shown
 }
 
 func (e *MapEditor) listScroll() listScroll {
@@ -139,35 +84,42 @@ func (e *MapEditor) listSpec() (popupSpec, bool) {
 	k := &e.listKeep
 	kind := e.listKind()
 	if kind == "" {
-		if g := e.docGeneration(); k.key.generation != 0 && k.key.generation != g {
+		if g := e.docGeneration(); k.source.generation != 0 && k.source.generation != g {
 			*k = listKeep{}
-		} else if k.key.kind != "" {
-			*k = listKeep{key: listSpecKey{listSource: k.key.listSource}}
+		} else if k.win.stamp.list != "" {
+			*k = listKeep{source: k.source}
 		}
 		e.popupClosed(popList)
-		return k.spec, false
+		return k.win.spec, false
 	}
-	key := e.listKey(kind)
-	if key == k.key {
+	reads := windowReads{list: kind}
+	follow := func() {
 		if k.scroll == e.listScroll() {
-			return k.spec, k.ok
+			return
 		}
-	} else {
-		if key.generation == k.key.generation && key.listSource != k.key.listSource {
+		s := e.listSpecBuilt(k.base, k.ok)
+		if k.ok {
+			s.lay(e.font, e.bodyFont())
+		}
+		k.win.spec = s
+		e.windows.known, e.windows.listKnown = false, false
+		k.win.stamp = e.windowStampHeld(reads)
+		k.scroll = e.listScroll()
+	}
+	s, _, ok := e.keep(&k.win, reads, follow, func() (popupSpec, []int, bool) {
+		if src := e.listStampSource(kind); src.generation == k.source.generation && src != k.source {
 			e.place.doc, e.place.cast.doc, e.relations.doc = nil, nil, nil
 			e.place.icons, e.brush.variantIcons, e.brush.forest.icons = nil, nil, nil
 		}
 		e.dropForeignSize(popList, e.windowKey(popList, ""))
 		k.groups, k.links = nil, nil
 		k.base, k.ok = e.listSpecBase()
-	}
-	e.windows.known = false
-	s := e.listSpecBuilt(k.base, k.ok)
-	if k.ok {
-		s.lay(e.font, e.bodyFont())
-	}
-	k.spec, k.key, k.scroll = s, e.listKey(kind), e.listScroll()
-	return s, k.ok
+		e.windows.known, e.windows.listKnown = false, false
+		return e.listSpecBuilt(k.base, k.ok), nil, k.ok
+	})
+	k.scroll = e.listScroll()
+	k.source = k.win.stamp.listSource
+	return s, ok
 }
 
 func (e *MapEditor) listSpecBuilt(s popupSpec, ok bool) popupSpec {

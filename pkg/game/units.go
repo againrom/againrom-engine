@@ -114,53 +114,62 @@ func unitSet(src terrain.EntrySource, classes *data.UnitClasses) *terrain.UnitSe
 	dying := make(map[int32]int32, len(classes.All()))
 	for _, c := range classes.All() {
 		frames := sheets.frames(c.SpritePath())
-		boundary := sheets.boundaryFrames(frames, c.SpritePath(), c.OverlayPath())
-		// The canvas is carried across whatever it holds: StaticAnchor is
-		// defined at either sign, and refusing a shape here would invent an
-		// exclusion the contract does not have.
-		set.Classes[c.ID] = &terrain.UnitClass{
-			Z:        int(c.Z),
-			Width:    int(c.Width),
-			Height:   int(c.Height),
-			CenterX:  int(c.CenterX),
-			CenterY:  int(c.CenterY),
-			Frames:   frames,
-			Boundary: boundary,
-			Anim:     unitAnim(c.Anim()),
-			// The registry's own TileSize, carried across unconverted: the
-			// scale every effect-mark offset is multiplied by (1002).
-			TileSize:     int(c.TileSize),
-			Selection:    image.Rectangle{Min: image.Pt(int(c.SelectionX1), int(c.SelectionY1)), Max: image.Pt(int(c.SelectionX2), int(c.SelectionY2))},
-			SelectionSet: true,
-			// The class's own name text, ASSIGNED AND NOT CONVERTED. DescText is the
-			// registry's bytes and this is the one site that could apply an encoding
-			// to them; what makes that wrong rather than merely unnecessary is that
-			// the font downstream indexes bytes, so a codec here would sit in front
-			// of a correct one. A class carrying no DescText carries the empty name,
-			// which is the zero value either way.
-			Name: c.DescText,
-			// The class's own picture NAME, carried across exactly as
-			// DescText is and for the same reason (`UNIT-PICT-036`): it
-			// is the registry's bytes, this loader neither formats an
-			// address from it nor reads one, and a class that composes a
-			// doll carries a value that names nothing.
-			Portrait: c.InfoPicture,
-			// One entry per tier the class declares, in tier order, nil for one that
-			// could not be built. Empty for the 18 shipped classes that declare none.
-			Tiers: classTiers(&sheets, recoloured, c),
-			// Palette 0 is the shared-human owner-colour arm. This is
-			// carried separately from len(Tiers): a class declaring a tier
-			// whose file is absent also has no usable tier, but must not be
-			// reclassified as a human body.
-			OwnerShaded: c.Palette == 0,
-			Projectile:  int(c.Projectile),
-			ShootDelay:  int(c.ShootDelay),
-			ShootOffset: shootOffsets(c.ShootOffset),
-		}
+		sheets.boundaryFrames(frames, c.SpritePath(), c.OverlayPath())
+		set.Classes[c.ID] = drawnClass(&sheets, recoloured, c)
 		dying[c.ID] = c.Dying
 	}
 	linkCorpses(set.Classes, dying)
 	return set
+}
+
+// drawnClass is one class as this loader draws it, from the class and its
+// sheet: the whole sheet, its boundary frames, the canvas geometry and the
+// animation descriptor, and the class's colour tables.
+func drawnClass(sheets *sheetCache, recoloured map[string][]*terrain.StaticFrame, c *data.UnitClass) *terrain.UnitClass {
+	frames := sheets.frames(c.SpritePath())
+	boundary := sheets.boundaryFrames(frames, c.SpritePath(), c.OverlayPath())
+	// The canvas is carried across whatever it holds: StaticAnchor is
+	// defined at either sign, and refusing a shape here would invent an
+	// exclusion the contract does not have.
+	return &terrain.UnitClass{
+		Z:        int(c.Z),
+		Width:    int(c.Width),
+		Height:   int(c.Height),
+		CenterX:  int(c.CenterX),
+		CenterY:  int(c.CenterY),
+		Frames:   frames,
+		Boundary: boundary,
+		Anim:     unitAnim(c.Anim()),
+		// The registry's own TileSize, carried across unconverted: the
+		// scale every effect-mark offset is multiplied by (1002).
+		TileSize:     int(c.TileSize),
+		Selection:    image.Rectangle{Min: image.Pt(int(c.SelectionX1), int(c.SelectionY1)), Max: image.Pt(int(c.SelectionX2), int(c.SelectionY2))},
+		SelectionSet: true,
+		// The class's own name text, ASSIGNED AND NOT CONVERTED. DescText is the
+		// registry's bytes and this is the one site that could apply an encoding
+		// to them; what makes that wrong rather than merely unnecessary is that
+		// the font downstream indexes bytes, so a codec here would sit in front
+		// of a correct one. A class carrying no DescText carries the empty name,
+		// which is the zero value either way.
+		Name: c.DescText,
+		// The class's own picture NAME, carried across exactly as
+		// DescText is and for the same reason (`UNIT-PICT-036`): it
+		// is the registry's bytes, this loader neither formats an
+		// address from it nor reads one, and a class that composes a
+		// doll carries a value that names nothing.
+		Portrait: c.InfoPicture,
+		// One entry per tier the class declares, in tier order, nil for one that
+		// could not be built. Empty for the 18 shipped classes that declare none.
+		Tiers: classTiers(sheets, recoloured, c),
+		// Palette 0 is the shared-human owner-colour arm. This is
+		// carried separately from len(Tiers): a class declaring a tier
+		// whose file is absent also has no usable tier, but must not be
+		// reclassified as a human body.
+		OwnerShaded: c.Palette == 0,
+		Projectile:  int(c.Projectile),
+		ShootDelay:  int(c.ShootDelay),
+		ShootOffset: shootOffsets(c.ShootOffset),
+	}
 }
 
 // classTiers is the class's per-tier frame slices: one entry per tier the

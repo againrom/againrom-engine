@@ -404,7 +404,7 @@ type MapEditor struct {
 	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
 	listKeep                    listKeep
 	windows                     windowKeep // the windows' descriptions between questions
-	strips                      [stripPanels + len(sidePanels)]keptStrip
+	strips                      [stripPanels + len(sidePanels)]keptWindow
 	framePictures               map[*terrain.StaticFrame]*image.RGBA
 	worldMapScaled              worldMapScaled // the world map picture scaled once per size
 	worldMapStepAt              time.Time      // when the path preview last stepped

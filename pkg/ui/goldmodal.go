@@ -132,6 +132,37 @@ func (v *Viewer) releaseGoldDrag(onGround bool, drop GoldDrop) {
 	}
 }
 
+// goldBox is one game's Drop Gold as data.
+type goldBox struct {
+	keepsLastUse bool // a later open starts from the caret, selection and focus of the last (MENU-433)
+	hoverFocuses bool // a pointer move over a control focuses it
+	ownsTip      bool // the open box answers every hover text itself
+	// labels, buttons and hints are the installed words; empty takes the
+	// engine's words.
+	labels, buttons, hints [2]string
+	// amount is what the typed text takes of the purse.
+	amount func(text string, purse uint32) uint32
+}
+
+// goldBox is the game's Drop Gold row, and the one reader of the profile flag
+// that picks it: the first game's (MENU-321, MENU-391) or the second's, which
+// clamps the scanned number to the purse (R2-ENGINE-5550).
+func (v *Viewer) goldBox() goldBox {
+	if !v.missionScreen.InstalledGold {
+		return goldBox{amount: func(text string, purse uint32) uint32 {
+			return clampedGold(goldTextNumber(text), purse)
+		}}
+	}
+	w := v.Words()
+	return goldBox{
+		keepsLastUse: true, hoverFocuses: true, ownsTip: true,
+		labels: w.GoldLabels, buttons: w.GoldButtons, hints: w.GoldHints,
+		amount: func(text string, purse uint32) uint32 {
+			return takenGold(parseGoldAmount(text), purse)
+		},
+	}
+}
+
 // goldDropAt is the drop a purse drag released at (x, y) asks for: a unit's
 // cell, never the ground's, and only while exactly one object is selected
 // (MENU-321, R2-ENGINE-5670).
@@ -168,18 +199,18 @@ func (v *Viewer) GoldHeld() uint32 {
 }
 
 // openGoldModal opens the editor with the literal text 0. The first open
-// starts at caret 0 with the edit focused. The first game's later opens keep
-// the caret and the selection; the focus stays on the edit when the edit was
-// focused at the close and otherwise moves to the control after the last
-// focused one (MENU-321, MENU-433); a caret past the text inserts at its end.
-// A purse of 0 or less, read signed, opens nothing (SHOP-250).
+// starts at caret 0 with the edit focused; with keepsLastUse a later open
+// keeps the caret and the selection, and the focus stays on the edit when it
+// was focused at the close and otherwise moves to the control after the last
+// focused one; a caret past the text inserts at its end. A purse of 0 or less,
+// read signed, opens nothing (SHOP-250).
 func (v *Viewer) openGoldModal() {
 	if _, n, ok := v.goldPurse(); !ok || int32(n) <= 0 {
 		return
 	}
 	g := &v.gold
 	g.open, g.text, g.press, g.pointerKnown = true, "0", buttonLatch{}, false
-	if v.missionScreen.InstalledGold && g.used {
+	if v.goldBox().keepsLastUse && g.used {
 		if g.focus != goldFocusEdit {
 			g.focus = (g.focus + 1) % goldFocusCount
 		}
@@ -285,18 +316,11 @@ func takenGold(amount int32, purse uint32) uint32 {
 	return uint32(max(amount, 0))
 }
 
-// submitGold is the action: it requests the admitted amount at the selected
-// owner's cell and closes the editor. The first game takes the MENU-391 amount
-// through takenGold; the second clamps the scanned number to the purse first
-// (R2-ENGINE-5550). An empty amount or purse requests nothing.
+// submitGold is the action: it requests the row's amount of the available
+// purse at the selected owner's cell and closes the editor. An amount of zero
+// requests nothing.
 func (v *Viewer) submitGold() {
-	available := v.goldAvailable()
-	var amount uint32
-	if v.missionScreen.InstalledGold {
-		amount = takenGold(parseGoldAmount(v.gold.text), available)
-	} else {
-		amount = clampedGold(goldTextNumber(v.gold.text), available)
-	}
+	amount := v.goldBox().amount(v.gold.text, v.goldAvailable())
 	v.gold = v.gold.closed()
 	if amount > 0 {
 		v.gold.request, v.gold.requested = GoldDrop{Amount: amount, AtSubject: true}, true
@@ -391,8 +415,8 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 }
 
 // stepGoldPointer applies the pointer to the editor. A press focuses a control
-// and a release on the same control activates a button. In the first game a
-// pointer move over a control focuses it too (MENU-321).
+// and a release on the same control activates a button; with hoverFocuses a
+// pointer move over a control focuses it too.
 func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	if !v.gold.open {
 		return
@@ -400,7 +424,7 @@ func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	fx, fy := v.windowToFrame(x, y)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
 	at := image.Pt(x, y)
-	if v.missionScreen.InstalledGold && hit && v.gold.pointerKnown && v.gold.pointer != at {
+	if v.goldBox().hoverFocuses && hit && v.gold.pointerKnown && v.gold.pointer != at {
 		v.gold.focus = c
 	}
 	v.gold.pointer, v.gold.pointerKnown = at, true
@@ -470,6 +494,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	edit, action, cancel := v.goldModalControls()
 	edit, action, cancel = edit.Sub(box.Min), action.Sub(box.Min), cancel.Sub(box.Min)
 	f := v.cardFont()
+	row := v.goldBox()
 	g := v.gold
 	g.clampEdit()
 	e := editField{Rect: edit, Focus: g.focus == goldFocusEdit, Phase: v.blink.on()}
@@ -485,7 +510,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 			return dialogLine{Runs: []inkRun{{Text: s}}, At: at, Ink: shopPriceInk, Shadow: shopPriceShadow}
 		}
 		spec.Lines = []dialogLine{line(v.goldWord("gold.title"), image.Pt(16, 16))}
-		if w := v.Words().GoldLabels; v.missionScreen.InstalledGold && w[0] != "" {
+		if w := row.labels; w[0] != "" {
 			spec.Lines = []dialogLine{line(w[0], image.Pt(16, 12)), line(w[1], image.Pt(16, 14+f.Height()))}
 		}
 		text := line(g.text, image.Point{})
@@ -495,7 +520,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	if ok == "" {
 		ok = AuthoredNoticeButton
 	}
-	if w := v.Words().GoldButtons; v.missionScreen.InstalledGold && w[0] != "" && w[1] != "" {
+	if w := row.buttons; w[0] != "" && w[1] != "" {
 		ok, no = w[0], w[1]
 	}
 	pointer, pointerOK := image.Pt(v.cursorX, v.cursorY).Sub(box.Min), v.hasCursor
@@ -511,15 +536,15 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	return img, box.Min, true
 }
 
-// goldTooltip is the hint of the first game's Drop Gold button under the
-// pointer; the dialog gives no other hover text (MENU-321).
+// goldTooltip is the hint of a Drop Gold button under the pointer; the
+// dialog gives no other hover text.
 func (v *Viewer) goldTooltip() tooltipTarget {
 	fx, fy := v.windowToFrame(v.cursorX, v.cursorY)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
 	if !hit || c == goldFocusEdit {
 		return tooltipTarget{}
 	}
-	hint := v.Words().GoldHints[c-goldFocusAction]
+	hint := v.goldBox().hints[c-goldFocusAction]
 	if hint == "" {
 		return tooltipTarget{}
 	}
