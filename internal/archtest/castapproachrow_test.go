@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// The cast approach is one body over a data row: no function field, no
+// The cast approach is one body for both games: one castApproachEntry and no
 // package-level castApproach* table.
-func TestTheCastApproachIsOneBodyOverARow(t *testing.T) {
+func TestTheCastApproachIsOneBody(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestTheCastApproachIsOneBodyOverARow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := 0
+	entries := 0
 	for name, source := range files {
 		if !strings.HasPrefix(name, "pkg/sim/") || strings.HasSuffix(name, "_test.go") {
 			continue
@@ -34,40 +34,23 @@ func TestTheCastApproachIsOneBodyOverARow(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		for _, decl := range f.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "castApproachEntry" {
+				entries++
+			}
 			g, ok := decl.(*ast.GenDecl)
-			if !ok {
+			if !ok || g.Tok != token.VAR {
 				continue
 			}
 			for _, spec := range g.Specs {
-				switch s := spec.(type) {
-				case *ast.TypeSpec:
-					if s.Name.Name != "castApproachRow" {
-						continue
-					}
-					rows++
-					st, ok := s.Type.(*ast.StructType)
-					if !ok {
-						t.Fatalf("%s: castApproachRow is not a struct", name)
-					}
-					for _, field := range st.Fields.List {
-						if _, isFunc := field.Type.(*ast.FuncType); isFunc {
-							t.Errorf("%s: castApproachRow holds a function field, want data only", name)
-						}
-					}
-				case *ast.ValueSpec:
-					if g.Tok != token.VAR {
-						continue
-					}
-					for _, id := range s.Names {
-						if strings.HasPrefix(id.Name, "castApproach") {
-							t.Errorf("%s: package-level %s; the cast approach takes no table of bodies", name, id.Name)
-						}
+				for _, id := range spec.(*ast.ValueSpec).Names {
+					if strings.HasPrefix(id.Name, "castApproach") {
+						t.Errorf("%s: package-level %s; the cast approach takes no table of bodies", name, id.Name)
 					}
 				}
 			}
 		}
 	}
-	if rows != 1 {
-		t.Fatalf("castApproachRow declared %d times in pkg/sim, want 1; the scan guards nothing", rows)
+	if entries != 1 {
+		t.Fatalf("castApproachEntry declared %d times in pkg/sim, want 1; the scan guards nothing", entries)
 	}
 }

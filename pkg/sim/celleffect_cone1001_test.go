@@ -74,7 +74,7 @@ func TestAcidStreamConeOriginatesAtTheAimedCell(t *testing.T) {
 // caster who threw it. The caster here stands two cells west of the aimed
 // cell — outside the cone, which points away from him — so a correct
 // anchor leaves his health untouched. Reverting the anchor to the caster's
-// cell (celleffect.go's landAreaFacing) reddens this test.
+// cell (celleffect.go's landAreaAimed) reddens this test.
 func TestAcidStreamDoesNotHitItsOwnCaster(t *testing.T) {
 	rule := acidStreamRule()
 	rule.Damaging = true
@@ -100,7 +100,7 @@ func TestAcidStreamDoesNotHitItsOwnCaster(t *testing.T) {
 // TestMeteorStormStillAnchorsAtTheAimedCell is the round-3 fix's own negative
 // control, unaffected by round 4: Meteor Storm falls on the cell the player
 // designates and must stay anchored there. If the anchor rule in
-// landAreaFacing were written to move any row off the aimed cell, this would
+// landAreaAimed were written to move any row off the aimed cell, this would
 // redden.
 func TestMeteorStormStillAnchorsAtTheAimedCell(t *testing.T) {
 	rule := SpellRule{ID: 21, School: 4, MaxRange: 10, Area: true, Distribution: distributionStaged}

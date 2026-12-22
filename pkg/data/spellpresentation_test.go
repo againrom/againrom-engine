@@ -52,7 +52,7 @@ func TestTheFirstSetIsTheFirstGamesRulesUnchanged(t *testing.T) {
 	s := FirstSpellPresentation()
 	for id := -2; id <= 80; id++ {
 		for _, dist := range []int{-5, 0, 1, 199, 200, 383, 384, 1000, 5000} {
-			if got, want := s.Flight(int32(id), dist, 9), oracleFlight(id, dist); got != want {
+			if got, want := s.Flight(int32(id), dist), oracleFlight(id, dist); got != want {
 				t.Errorf("flight %d at %d: %d, want %d", id, dist, got, want)
 			}
 		}
@@ -121,7 +121,7 @@ func secondSetMismatches(s *SpellPresentation) []string {
 	check(s.CastSound(30) == 0, "row 30 voices")
 	// R2-ENGINE-447: trails, the chain, Heal, Blizzard's 16 updates.
 	check(s.TrailSlot(10) == 0 && s.TrailSlot(12) == 1 && s.TrailSlot(18) == -1, "trails")
-	check(s.Flight(30, 0, 35) == 13 && s.DrawsPath(30) && s.Effect(30).Chain, "chain")
+	check(s.Flight(30, 0) == 13 && s.DrawsPath(30) && s.Effect(30).Chain, "chain")
 	check(s.DrawsPath(28) && !s.DrawsPath(34) && !s.DrawsPath(36), "paths")
 	check(s.Effect(56).Hidden && !s.Effect(20).Hidden, "hidden")
 	check(s.CellLife(23) == 16, "Blizzard cell life")
@@ -208,15 +208,15 @@ func TestTheSecondSetFollowsItsClaims(t *testing.T) {
 func TestTheChosenSecondLivesAreData(t *testing.T) {
 	s := SpellPresentationOf(rules.SpellGameSecond)
 	for _, tc := range []struct {
-		id           int32
-		dist, phases int
-		want         int
+		id   int32
+		dist int
+		want int
 	}{
-		{10, 1000, 4, 5}, {12, 1000, 4, 2}, {18, 1000, 6, 5}, {40, 0, 4, 1},
-		{28, 5000, 5, 13}, {16, 0, 6, 6}, {48, 0, 5, 5}, {54, 0, 21, 21}, {60, 0, 9, 1},
-		{56, 0, 7, 1}, {8, 1000, 9, 0},
+		{10, 1000, 5}, {12, 1000, 2}, {18, 1000, 5}, {40, 0, 1},
+		{28, 5000, 13}, {16, 0, 0}, {48, 0, 0}, {54, 0, 21}, {60, 0, 1},
+		{56, 0, 1}, {8, 1000, 0},
 	} {
-		if got := s.Flight(tc.id, tc.dist, tc.phases); got != tc.want {
+		if got := s.Flight(tc.id, tc.dist); got != tc.want {
 			t.Errorf("flight %d: %d, want %d", tc.id, got, tc.want)
 		}
 	}

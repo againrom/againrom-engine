@@ -503,7 +503,7 @@ func (w *World) effectDelta(target EntityID, kind EffectKind) int32 {
 // same-id and Bless/Curse annihilation rules.
 func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind EffectKind, magnitude int32, duration uint16, mode EffectMode) bool {
 	ti := indexOfEntity(w.entities, target)
-	if ti < 0 || duration == 0 && !w.spellRow().pulseBeforeFreeze || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
+	if ti < 0 || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
 	magnitude = w.landingMagnitude(ti, rule, kind, magnitude)
@@ -646,60 +646,19 @@ func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 	w.awardSpellDamage(ci, targetIndex, rule, damage)
 }
 
-type deathEffectRule uint8
-
-const (
-	deathEffectTeardown deathEffectRule = iota
-	deathEffectTimerPass
-)
-
-// deathEffectRules is the per-game rule for a body's effects at death: the
-// first game expires every attachment at teardown (MAGIC-399); the second
-// game's death routine gives each effect passing the entry test duration 1
-// and one timer call, leaves an effect failing the entry test until the body
-// leaves the world, and keeps every timer running during the fall steps
-// (R2-ENGINE-1790, R2-ENGINE-786). timerPass reports whether attachment i
-// stays after the death pass; fallTimers reports whether fall steps tick every
-// effect.
-type deathEffectPolicy struct {
-	timerPass  func(w *World, i int, present bool) bool
-	fallTimers func() bool
-}
-
-var deathEffectRules = [...]deathEffectPolicy{
-	deathEffectTeardown: {
-		timerPass:  func(*World, int, bool) bool { return false },
-		fallTimers: func() bool { return false },
-	},
-	deathEffectTimerPass: {
-		timerPass: func(w *World, i int, present bool) bool {
-			if !present {
-				return false
-			}
-			if !effectIsTimed(w.attached[i].Mode) {
-				return true
-			}
-			w.attached[i].Remaining = 1
-			w.attached[i].Remaining--
-			return w.attached[i].Remaining != 0
-		},
-		fallTimers: func() bool { return true },
-	},
-}
-
-// expireBodyAttachments ends a body's attachments at teardown (MAGIC-399) or
-// runs the game's death effect pass (deathEffectRules).
+// expireBodyAttachments is the death pass over a body's effects: a timed
+// effect takes duration 1 and one timer call, which ends it, and an effect
+// with no timer stays until the body leaves the world (MAGIC-399, MAGIC-464,
+// R2-ENGINE-1790, R2-ENGINE-786).
 func (w *World) expireBodyAttachments(id EntityID) {
 	present := indexOfEntity(w.entities, id) >= 0
-	rule := &deathEffectRules[w.game.deathEffect]
 	for i := 0; i < len(w.attached); {
-		if w.attached[i].Target != id {
+		if w.attached[i].Target != id || present && !effectIsTimed(w.attached[i].Mode) {
 			i++
 			continue
 		}
-		if rule.timerPass(w, i, present) {
-			i++
-			continue
+		if present {
+			w.attached[i].Remaining = 0
 		}
 		if !w.removeAttachedAt(i) {
 			i++
@@ -707,6 +666,10 @@ func (w *World) expireBodyAttachments(id EntityID) {
 	}
 }
 
+// stepAttachedEffects is the timer pass, on a fallen unit as on a living one.
+// A continuous effect pulses while its counter divides by 8, above 9600 too,
+// where the counter then stands still; a counter of 0 wraps to 65535
+// (MAGIC-304, MAGIC-464, R2-ENGINE-1165, R2-ENGINE-1534, R2-ENGINE-4700).
 func (w *World) stepAttachedEffects() {
 	for i := 0; i < len(w.attached); {
 		e := &w.attached[i]
@@ -714,19 +677,12 @@ func (w *World) stepAttachedEffects() {
 			i++
 			continue
 		}
-		if e.Spell == 0 && !deathEffectRules[w.game.deathEffect].fallTimers() {
-			if ti := indexOfEntity(w.entities, e.Target); ti < 0 || !w.entities[ti].OrdinaryTargetable() {
-				i++
-				continue
-			}
-		}
-		pulseFirst := w.spellRow().pulseBeforeFreeze || w.spellRow().pulseAboveCeiling
-		if !effectIsTimed(e.Mode) || !pulseFirst && e.Remaining > 9600 {
+		if !effectIsTimed(e.Mode) {
 			i++
 			continue
 		}
 		beforeRemaining := e.Remaining
-		if e.Mode&EffectContinuous != 0 && (pulseFirst || beforeRemaining > 0) && beforeRemaining%8 == 0 {
+		if e.Mode&EffectContinuous != 0 && beforeRemaining%8 == 0 {
 			if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
 				if areaRow(w.spellArm(e.Spell)).poison {
 					w.applyPoisonAttachment(i, ti)
@@ -742,9 +698,7 @@ func (w *World) stepAttachedEffects() {
 			i++
 			continue
 		}
-		if pulseFirst || e.Remaining > 0 {
-			e.Remaining--
-		}
+		e.Remaining--
 		if e.Remaining == 0 {
 			if !w.removeAttachedAt(i) {
 				w.attached[i].Remaining = beforeRemaining

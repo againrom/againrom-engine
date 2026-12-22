@@ -713,7 +713,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	buf := make([]byte, n.scrollSectionLen())
 	n.encodeScrolls(buf, 0)
-	if _, _, err := decodeScrolls(buf, n.entities, n.bounds, n.spells, itemCastRules[n.game.itemCast].spell); err != nil {
+	if _, _, err := decodeScrolls(buf, n.entities, n.bounds, n.spells, itemCastSpell); err != nil {
 		return err
 	}
 	if a.ActorTraversal != nil {

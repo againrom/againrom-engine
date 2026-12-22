@@ -14,13 +14,15 @@ type spellDelivery struct {
 	Power              int32
 	Remaining          uint16
 	AtCell             bool
-	Facing             uint8
-	FixedFacing        bool
-	Payload            *SavedEffect   `json:",omitempty"`
-	Released           bool           `json:",omitempty"`
-	Current            *AreaSaveState `json:",omitempty"`
-	TransportStopped   bool           `json:",omitempty"`
-	ChildStopped       bool           `json:",omitempty"`
+	// Facing and FixedFacing are read by nothing: they keep the form of saves
+	// whose deliveries carried the caster's facing.
+	Facing           uint8
+	FixedFacing      bool
+	Payload          *SavedEffect   `json:",omitempty"`
+	Released         bool           `json:",omitempty"`
+	Current          *AreaSaveState `json:",omitempty"`
+	TransportStopped bool           `json:",omitempty"`
+	ChildStopped     bool           `json:",omitempty"`
 	// aim names the actor aimed at; it sets the countdown and is not kept.
 	aim areaAim
 }
@@ -32,28 +34,22 @@ type areaAim struct {
 	Has    bool
 }
 
-func spellDeliveryTicks(rule SpellRule, x, y, toX, toY int32) uint16 {
-	if spellArmOf(rule.arm()).form != formFlight {
-		return 10
-	}
-	if rule.EffectSpeed <= 0 {
-		return 0
-	}
-	// Native actors are cell-centred; the original Position unit is 1/256 cell.
-	distance := (cell{x: x, y: y}).chebyshevTo(cell{x: toX, y: toY}) * 256
-	return uint16(distance / int64(rule.EffectSpeed))
-}
+// fixedDeliveryTicks is the wait of Lightning and Prismatic Spray, whatever
+// the distance (ANIM-115, R2-ENGINE-1262).
+const fixedDeliveryTicks = 10
 
-// spellDeliveryRemaining is the countdown a new delivery starts at. A transport
-// the game's flight row names waits the truncated Euclidean distance in 1/256
-// cell units from the caster's current point to the aimed actor's cell and fine
-// position over the row's speed (SAV-1155, R2-ENGINE-1568). An actor wider than
-// one cell is aimed at its footprint centre less one sub-unit per axis, and a
-// cast at a cell at the cell's centre (MAGIC-245). Other deliveries keep the
-// Chebyshev distance (DIV-1271).
+// spellDeliveryRemaining is the countdown a new delivery starts at. A flight
+// waits the truncated Euclidean distance in 1/256 cell units from the caster's
+// current point to the aimed actor's cell and fine position over the row's
+// speed (MAGIC-SHAPE-008, SAV-1155, R2-ENGINE-1568). An actor wider than one
+// cell is aimed at its footprint centre less one sub-unit per axis, and a cast
+// at a cell at the cell's centre (MAGIC-245).
 func (w *World) spellDeliveryRemaining(d spellDelivery) uint16 {
-	if !flightsBySpeed[w.game.flight](d.Rule) || d.Rule.EffectSpeed <= 0 {
-		return spellDeliveryTicks(d.Rule, d.FromX, d.FromY, d.X, d.Y)
+	if spellArmOf(d.Rule.arm()).form != formFlight {
+		return fixedDeliveryTicks
+	}
+	if d.Rule.EffectSpeed <= 0 {
+		return 0
 	}
 	fx, fy := d.FromX*256+128, d.FromY*256+128
 	if i := indexOfEntity(w.entities, d.Caster); d.HasCaster && i >= 0 {
@@ -71,22 +67,6 @@ func (w *World) spellDeliveryRemaining(d spellDelivery) uint16 {
 	}
 	dx, dy := int64(tx)-int64(fx), int64(ty)-int64(fy)
 	return uint16(min(isqrt64(dx*dx+dy*dy)/int64(d.Rule.EffectSpeed), 0xffff))
-}
-
-// flightRule names the transports that wait the Euclidean distance.
-type flightRule uint8
-
-const (
-	// flightNamedRows: the first game's rows that carry speedFlight.
-	flightNamedRows flightRule = iota
-	// flightEveryRow: every second-game flight row; Lightning and Prismatic
-	// Spray keep their fixed wait (R2-ENGINE-1262, R2-ENGINE-1567).
-	flightEveryRow
-)
-
-var flightsBySpeed = [...]func(SpellRule) bool{
-	flightNamedRows: func(r SpellRule) bool { return rowIDFliesBySpeed(r.ID) },
-	flightEveryRow:  func(r SpellRule) bool { return spellArmOf(r.arm()).form == formFlight },
 }
 
 // Speed 0 flight does not fire: the original divides by it (R2-ENGINE-1567/1568).
@@ -170,7 +150,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 				current = nil
 			}
 		}
-		w.landAreaFacing(d.Rule, uint16(d.Power), d.Caster, d.HasCaster, d.FromX, d.FromY, d.X, d.Y, d.Facing, d.FixedFacing, obs, current)
+		w.landAreaAimed(areaAim{}, d.Rule, uint16(d.Power), d.Caster, d.HasCaster, d.FromX, d.FromY, d.X, d.Y, obs, current)
 		return
 	}
 	ti := indexOfEntity(w.entities, d.Target)
@@ -216,7 +196,7 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 		return
 	}
 	i, ok := w.bookCastIndex(w.entities[ci].ID)
-	if !ok || w.bookCasts[i].Paid || w.paymentAwaitsFacing(ci, w.bookCasts[i], rule) {
+	if !ok || w.bookCasts[i].Paid || w.paymentWaits(ci, w.bookCasts[i], rule) {
 		return
 	}
 	debitBook(&w.entities[ci], rule)
@@ -236,36 +216,13 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	}
 }
 
-// castPayTimeRule is when a book cast at another unit or a cell pays.
-type castPayTimeRule uint8
-
-const (
-	// payAtOrder: the order pays, before its caster turns.
-	payAtOrder castPayTimeRule = iota
-	// payAtAdmission: the admission pays on the tick after which its
-	// caster's turn no longer holds the wind-up, the tick a Teleport is
-	// presented; short of the cost it refuses there (MAGIC-340, MOVE-107,
-	// MAGIC-TELEPORT-370).
-	payAtAdmission
-	// payAtWindUp: the wind-up start facing the aim pays; short of the cost
-	// it is asked again next tick (R2-ENGINE-543, R2-ENGINE-544,
-	// R2-ENGINE-926).
-	payAtWindUp
-)
-
-// paymentAwaitsFacing reports a cast whose payment waits for its caster's
-// turn toward an aim that is not itself, or, at the wind-up start, for the
-// cost.
-func (w *World) paymentAwaitsFacing(ci int, c bookCast, rule SpellRule) bool {
-	e := &w.entities[ci]
-	switch w.game.castPayTime {
-	case payAtAdmission:
-		return w.castHeldNextTick(ci, c) || !bookAffords(*e, rule)
-	case payAtWindUp:
-		f := c.flight()
-		return e.Turning() && (f.AtCell || f.Target != c.Caster) || !bookAffords(*e, rule)
-	}
-	return false
+// paymentWaits reports a cast whose admission pays nothing on this tick: its
+// caster's turn still holds the wind-up, or its mana is short of the cost and
+// the admission asks again on the next one. It pays on the tick after which
+// the turn no longer holds, the tick a Teleport is presented (MAGIC-340,
+// MOVE-107, MAGIC-TELEPORT-370, R2-ENGINE-544, R2-ENGINE-926).
+func (w *World) paymentWaits(ci int, c bookCast, rule SpellRule) bool {
+	return w.castHeldNextTick(ci, c) || !bookAffords(w.entities[ci], rule)
 }
 
 // Admission fan visuals are returned in the same Step that prepared them.

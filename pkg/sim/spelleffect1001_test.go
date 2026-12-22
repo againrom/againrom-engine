@@ -634,23 +634,23 @@ func TestControlSpiritPreservesEveryDefinedTemplateDomainThroughTheForm(t *testi
 	}
 }
 
-// TestControlSpiritWithoutATemplateIsRefusedBeforeItsCost is the other half of
-// the raise: a world whose definition table shipped no `Ghost` row raises
-// nothing, and it refuses at ADMISSION rather than paying and then failing.
-func TestControlSpiritWithoutATemplateIsRefusedBeforeItsCost(t *testing.T) {
+// TestControlSpiritWithoutATemplateRaisesNothing is the other half of the
+// raise: a world whose definition table shipped no `Ghost` row raises nothing,
+// and the cast is paid for (MAGIC-406, R2-ENGINE-1792).
+func TestControlSpiritWithoutATemplateRaisesNothing(t *testing.T) {
 	caster := effectMage(1, 1, 1, 1<<25)
 	caster.Owner = 7
 	corpse := spEnt(2, 2, 1)
 	w := hlWorld(t, 30, Relations{}, []SpellRule{{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}}, caster, corpse)
 	w.entities[1].HP, w.entities[1].Decay = -10, DecayBones
 	mana := w.entities[0].Mana
-	if r := w.BookSpellRefusal(1, 2, 25); r == "" {
-		t.Fatalf("BookSpellRefusal admitted a raise with no template loaded")
+	if r := w.BookSpellRefusal(1, 2, 25); r != "" {
+		t.Fatalf("a raise with no template loaded is refused at its admission: %s", r)
 	}
 	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 25})
-	if len(w.entities) != 2 || w.entities[0].Mana != mana {
+	if len(w.entities) != 2 || w.entities[0].Mana != mana-2 {
 		t.Fatalf("templateless raise: %d entities and mana %d, want 2 and %d",
-			len(w.entities), w.entities[0].Mana, mana)
+			len(w.entities), w.entities[0].Mana, mana-2)
 	}
 }
 

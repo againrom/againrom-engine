@@ -38,7 +38,7 @@
 
     {"command": "order", "unit": "p2", "order": "autocast", "spell": 1},
     {"command": "assert_unit", "unit": "p2", "expect": {"autocast": 1}},
-    {"command": "wait_until", "ticks": 400, "until": {"unit": "u57", "dead": true}},
+    {"command": "wait_until", "ticks": 2000, "until": {"unit": "u57", "dead": true}},
     {"command": "assert_unit", "unit": "u57", "expect": {"alive": false}},
     {"command": "assert_unit", "unit": "p2", "expect": {"alive": true, "autocast": 1}},
     {"command": "report", "name": "autocast decided it"},

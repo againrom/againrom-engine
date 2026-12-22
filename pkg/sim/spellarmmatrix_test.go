@@ -136,7 +136,7 @@ func consumerAnswers(arm uint16, second bool) map[string]int {
 	if second && spellLastingTicksUnder(testRowOf(true), Rules{}, lasting, 30) == 30<<4 {
 		out["powerDuration"] = 1
 	}
-	if spellDeliveryTicks(rule, 0, 0, 0, 0) == 10 {
+	if rule.EffectSpeed = 0; w.spellDeliveryRemaining(spellDelivery{Rule: rule}) == fixedDeliveryTicks {
 		out["form"] = -1
 	}
 	return out

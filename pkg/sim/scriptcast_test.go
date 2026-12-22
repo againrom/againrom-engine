@@ -385,8 +385,8 @@ func TestAnEffectWrittenToZeroIsRemovedRatherThanWrapped(t *testing.T) {
 	if got := w.CellEffects(); len(got) != 0 {
 		t.Errorf("the world holds %+v, want nothing", got)
 	}
-	// R2-ENGINE-4296: in the second game action 29 updates every matching slot
-	// on the cell; the first game stops at the first match.
+	// The arm updates every matching slot on the cell (TRIG-CELLEFFECT-045,
+	// R2-ENGINE-4296).
 	k := cellKey(7, 9)
 	for _, second := range []bool{false, true} {
 		w2 := scWorld(t, mustScript(t, nil, nil, nil))
@@ -396,12 +396,8 @@ func TestAnEffectWrittenToZeroIsRemovedRatherThanWrapped(t *testing.T) {
 			{Key: k, Spell: scAreaSpell, Remaining: 500, Mode: areaModeCloud, Cells: []uint16{k}},
 		}
 		w2.setCellEffectTime(7, 9, int32(scAreaSpell), 12)
-		want0 := uint16(500)
-		if second {
-			want0 = 12
-		}
-		if w2.effects[0].Remaining != want0 || w2.effects[1].Remaining != 12 {
-			t.Errorf("second=%v: remaining = (%d, %d), want (%d, 12)", second, w2.effects[0].Remaining, w2.effects[1].Remaining, want0)
+		if w2.effects[0].Remaining != 12 || w2.effects[1].Remaining != 12 {
+			t.Errorf("second=%v: remaining = (%d, %d), want (12, 12)", second, w2.effects[0].Remaining, w2.effects[1].Remaining)
 		}
 	}
 }
@@ -644,7 +640,7 @@ func TestAUnitCastWhoseTargetIsGoneLandsNothing(t *testing.T) {
 // A script cast and an actor's book cast land through one landing: neither
 // calls an area, prismatic, point or delivery primitive itself.
 func TestScriptCastLandsThroughTheCastLanding(t *testing.T) {
-	primitives := map[string]bool{"landArea": true, "landAreaFacing": true, "landAreaAimed": true,
+	primitives := map[string]bool{"landArea": true, "landAreaAimed": true,
 		"applyPrismatic": true, "ordinaryEffect": true, "queueSpellDelivery": true, "queuePointDelivery": true}
 	for file, funcs := range map[string][]string{"spell.go": {"castSpell"}, "scriptcast.go": nil} {
 		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)

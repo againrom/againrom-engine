@@ -81,7 +81,7 @@ func TestBlastDrawsOneBurstForTheInstalledRadiusAndOnePerTileBeyondIt(t *testing
 	}{{0, 1}, {1, 1}, {2, 9}, {4, 9}, {5, 25}} {
 		rule := blastRule(tc.radius)
 		w := blastWorld(t, 32, 32, rule, caster)
-		w.landAreaFacing(rule, 0, 1, true, 2, 2, 16, 16, 0, false, nil)
+		w.landArea(rule, 0, 1, true, 2, 2, 16, 16, nil)
 		got := burstCells(w)
 		if len(got) != tc.want {
 			t.Fatalf("radius %d: %d bursts %v, want %d", tc.radius, len(got), got, tc.want)
@@ -99,7 +99,7 @@ func TestBlastBurstsCoverTheClippedSquareAndStayBounded(t *testing.T) {
 			rule := blastRule(r)
 			rule.DamageMax = 12
 			w := blastWorld(t, 16, 16, rule, caster)
-			w.landAreaFacing(rule, 0, 1, true, 2, 2, at[0], at[1], 0, false, nil)
+			w.landArea(rule, 0, 1, true, 2, 2, at[0], at[1], nil)
 			got := burstCells(w)
 			if len(got) > 36 {
 				t.Fatalf("anchor %v radius %d: %d bursts exceed the 36 tiles of the map", at, r, len(got))
@@ -132,7 +132,7 @@ func TestBlastScorchesExactlyTheCoveredCells(t *testing.T) {
 			rule := blastRule(r)
 			rule.DamageMax = 12
 			w := blastWorld(t, 16, 16, rule, caster)
-			w.landAreaFacing(rule, 0, 1, true, 2, 2, at[0], at[1], 0, false, nil)
+			w.landArea(rule, 0, 1, true, 2, 2, at[0], at[1], nil)
 			want := wantBlastCells(16, 16, at[0], at[1], int32(r))
 			slices.Sort(want)
 			if got := w.ScorchedCells(); !slices.Equal(got, want) {
@@ -151,7 +151,7 @@ func TestBlastHitsCasterAndAlliesOncePerCoveredCell(t *testing.T) {
 	foe.Owner = 3
 	rule := blastRule(1)
 	w := blastWorld(t, 16, 16, rule, caster, ally, far, foe)
-	w.landAreaFacing(rule, 0, 1, true, 6, 6, 6, 6, 0, false, nil)
+	w.landArea(rule, 0, 1, true, 6, 6, 6, 6, nil)
 	hp := func(id EntityID) int32 { e, _ := w.Entity(id); return e.HP }
 	if hp(1) != 90 || hp(2) != 90 || hp(4) != 90 || hp(3) != 100 {
 		t.Fatalf("hp caster %d ally %d foe %d far %d", hp(1), hp(2), hp(4), hp(3))
@@ -160,7 +160,7 @@ func TestBlastHitsCasterAndAlliesOncePerCoveredCell(t *testing.T) {
 	rule = blastRule(255)
 	caster = effectMage(1, 6, 6, 1<<fireBallSpell)
 	w = blastWorld(t, 16, 16, rule, caster, spEnt(2, 7, 6), spEnt(3, 14, 14))
-	w.landAreaFacing(rule, 0, 1, true, 6, 6, 6, 6, 0, false, nil)
+	w.landArea(rule, 0, 1, true, 6, 6, 6, 6, nil)
 	for _, id := range []EntityID{1, 2, 3} {
 		if got := hp(id); got != 90 {
 			t.Fatalf("radius 255: unit %d hp %d, want one hit", id, got)
@@ -179,7 +179,7 @@ func TestBlastAtTheWidestRadiusOnTheLargestMapIsBounded(t *testing.T) {
 	}
 	w := blastWorld(t, 256, 256, rule, ents...)
 	start := time.Now()
-	w.landAreaFacing(rule, 0, 1, true, 100, 100, 128, 128, 0, false, nil)
+	w.landArea(rule, 0, 1, true, 100, 100, 128, 128, nil)
 	took := time.Since(start)
 	t.Logf("radius 255 on 256x256 with 201 units: %v, %d bursts, %d scorched", took, len(burstCells(w)), len(w.ScorchedCells()))
 	if n := len(burstCells(w)); n > 86*86 {
@@ -241,7 +241,7 @@ func TestInstalledRadiusBlastOnA256MapWrapsAsTheByteWalkDoes(t *testing.T) {
 		rule := blastRule(1)
 		rule.DamageMax = 12
 		w := blastWorld(t, 256, 256, rule, caster, opposite)
-		w.landAreaFacing(rule, 0, 1, true, 100, 100, at[0], at[1], 0, false, nil)
+		w.landArea(rule, 0, 1, true, 100, 100, at[0], at[1], nil)
 		var want []uint16
 		for _, key := range blastCells(at[0], at[1], 1) {
 			x, y := keyCell(key)

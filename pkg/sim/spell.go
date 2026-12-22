@@ -521,12 +521,8 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 	if secondBlankCurse(w.spellRow(), rule) {
 		return ""
 	}
-	kind, _, duration, mode := w.pointEffect(vi, rule, power)
-	if kind == EffectNone {
+	if kind, _, _, _ := w.pointEffect(vi, rule, power); kind == EffectNone {
 		return "row carries no effect kind"
-	}
-	if effectIsTimed(mode) && duration == 0 && !w.spellRow().pulseBeforeFreeze {
-		return "effect duration is zero"
 	}
 	return ""
 }
@@ -995,8 +991,6 @@ type castSource struct {
 	caster       EntityID
 	hasCaster    bool
 	fromX, fromY int32
-	facing       uint8
-	fixedFacing  bool
 	aim          areaAim
 	// fanPrepared: a flying Prismatic Spray whose fan was queued at
 	// admission (MAGIC-CASTCLOCK-171) lands nothing more here.
@@ -1009,7 +1003,7 @@ type castSource struct {
 func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x, y int32, obs *castObs) ([]CellPoint, bool) {
 	switch {
 	case rule.Area:
-		return nil, w.landAreaAimed(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, src.facing, src.fixedFacing, obs)
+		return nil, w.landAreaAimed(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, obs)
 	case src.fanPrepared:
 		return nil, true
 	case spellArmOf(rule.arm()).prismatic:
@@ -1066,22 +1060,25 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		level = caster.Skill[rule.School]
 	}
 	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
-	if !castPayRules[w.game.castPay].payAndCheck(w, ci, rule, w.bookAlreadyPaid(caster.ID, spellID), castRefusals{
-		heal:  func() string { return castUnitHealRefusal(*target, rule) },
-		apply: func() string { return w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) },
-	}) {
+	arm := spellArmOf(rule.arm())
+	if !w.payBookCast(ci, rule, spellID) {
+		return false
+	}
+	if !arm.prismatic {
+		w.awardBookCast(ci, rule.ID)
+	}
+	if castUnitHealRefusal(*target, rule) != "" || w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY) != "" {
 		return false
 	}
 	w.refreshAppliedBook(ci, spellID)
 	w.castStartHiding(caster.ID, victim, false)
 
-	arm := spellArmOf(rule.arm())
 	w.burst.raised = 0
 	summoned := w.summonIDs(rule, ci, vi)
 	// An area landing's refusal was answered before the cost; its result is
 	// not read here.
 	victims, landed := w.landCast(castSource{ci: ci, caster: caster.ID, hasCaster: true,
-		fromX: caster.X, fromY: caster.Y, facing: caster.Facing, fixedFacing: true,
+		fromX: caster.X, fromY: caster.Y,
 		aim:         areaAim{Target: victim, Has: true},
 		fanPrepared: arm.prismatic && rule.Delivery == 2 && w.bookAlreadyPaid(caster.ID, spellID)},
 		rule, power, vi, aimX, aimY, obs)
@@ -1118,11 +1115,6 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		obs.recordFromResult(w, ci, vi, rule, false, castFromX, castFromY, restored)
 		obs.recordVictims(victims)
 	}
-
-	// MAGIC-TRAIN-018, MAGIC-501, R2-ENGINE-2256
-	if !arm.prismatic {
-		w.awardBookCast(ci, rule.ID)
-	}
 	w.recountROM2Activity()
 	return true
 }
@@ -1144,7 +1136,6 @@ func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castF
 	if vi >= 0 {
 		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 	}
-	w.awardBookCast(ci, rule.ID)
 }
 
 // castBookAt is the point-target counterpart of castSpell. Area effects land
@@ -1170,15 +1161,18 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	if _, inside := cellIndexIn(w.bounds, x, y); !inside {
 		return false
 	}
-	if !castPayRules[w.game.castPay].payAndCheck(w, ci, rule, w.bookAlreadyPaid(caster.ID, spellID), castRefusals{
-		heal: noRefusal,
-		apply: func() string {
-			if arm.controlSpirit {
-				return w.controlSpiritCellRefusal(ci, x, y)
-			}
-			return w.areaLandingRefusal(rule, uint16(power), x, y)
-		},
-	}) {
+	if !w.payBookCast(ci, rule, spellID) {
+		return false
+	}
+	// The cell form pays the one cast award the unit form does (DIV-238).
+	w.awardBookCast(ci, rule.ID)
+	refusal := ""
+	if arm.controlSpirit {
+		refusal = w.controlSpiritCellRefusal(ci, x, y)
+	} else {
+		refusal = w.areaLandingRefusal(rule, uint16(power), x, y)
+	}
+	if refusal != "" {
 		return false
 	}
 	w.refreshAppliedBook(ci, spellID)
@@ -1208,11 +1202,6 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	if w.entities[ci].Alive() {
 		w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
 	}
-	// THE CELL FORM PAYS THE SAME ONE CAST AWARD THE UNIT FORM DOES (DIV-238).
-	// It used to pay for Teleport alone, which is the one row reaching this arm
-	// without landing an area effect; every area row landed here and trained
-	// through applyAreaCells or not at all.
-	w.awardBookCast(ci, rule.ID)
 	return true
 }
 
@@ -1307,9 +1296,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 			return false
 		}
 		a := w.entities[ai]
-		// The area's direction is the sector from the caster's cell to the
-		// struck cell, not the releaser's facing (MAGIC-571).
-		return w.landAreaAimed(areaAim{Target: t.ID, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, a.Facing, false, obs)
+		return w.landAreaAimed(areaAim{Target: t.ID, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, obs)
 	}
 	if w.pointEffectRefusal(ai, ti, rule, power) != "" {
 		return false
@@ -1517,10 +1504,9 @@ const (
 
 // castRecoveryTicks is the one builder of the recovery count after a cast: the
 // relax, a 0..3 draw and the equipped-Humanoid penalty, plus the spell's
-// Complication on a book cast. A cast's count is a byte in both games; the
-// second game keeps its low byte (R2-ENGINE-1261), and a low byte of 0 counts
-// wrappedRecovery steps (R2-ENGINE-3040, R2-ENGINE-3273); the first clamps a
-// book or scroll count at 255 and leaves a staff or blow count whole.
+// Complication on a book cast. The count is stored as its low byte, and a low
+// byte of 0 counts wrappedRecovery steps (HERO-196, MAGIC-CADENCE-126,
+// R2-ENGINE-1261, R2-ENGINE-3040, R2-ENGINE-3273).
 func (w *World) castRecoveryTicks(ci int, src castOrigin, rule SpellRule) int64 {
 	e := w.entities[ci]
 	if src == originEstimate {
@@ -1530,54 +1516,20 @@ func (w *World) castRecoveryTicks(ci int, src castOrigin, rule SpellRule) int64 
 	if src == originBook {
 		n += int64(rule.Complication)
 	}
-	return castRecoveryRules[w.game.castRecovery](n, src)
-}
-
-type castRecoveryRule uint8
-
-const (
-	castRecoveryClamped castRecoveryRule = iota
-	castRecoveryLowByte
-)
-
-var castRecoveryRules = [...]func(n int64, src castOrigin) int64{
-	castRecoveryClamped: clampCastRecovery,
-	castRecoveryLowByte: lowByteCastRecovery,
-}
-
-func clampCastRecovery(n int64, src castOrigin) int64 {
-	if (src == originBook || src == originScroll) && n > 255 {
-		return 255
-	}
-	return n
-}
-
-func lowByteCastRecovery(n int64, _ castOrigin) int64 {
-	return int64(lowByteRecoverySteps(uint8(n)))
+	return int64(RecoverySteps(uint8(n)))
 }
 
 // wrappedRecovery is the steps a stored recovery byte of 0 lasts where the
 // arm decrements before its zero test.
 const wrappedRecovery = 256
 
-func lowByteRecoverySteps(b uint8) uint16 {
+// RecoverySteps is how many steps a saved recovery byte +0x6c in phase 7
+// lasts.
+func RecoverySteps(b uint8) uint16 {
 	if b == 0 {
 		return wrappedRecovery
 	}
 	return uint16(b)
-}
-
-// castRecoveryBytes reads a recovery byte as the steps it lasts, by the
-// game's rule: the first game's 0 is no wait.
-var castRecoveryBytes = [...]func(uint8) uint16{
-	castRecoveryClamped: func(b uint8) uint16 { return uint16(b) },
-	castRecoveryLowByte: lowByteRecoverySteps,
-}
-
-// RecoverySteps is how many steps a saved recovery byte +0x6c in phase 7
-// lasts in this World's game.
-func (w *World) RecoverySteps(b uint8) uint16 {
-	return castRecoveryBytes[w.game.castRecovery](b)
 }
 
 // relaxSteps is the steps a relaxing record still owes: its byte, where 0
@@ -1652,42 +1604,6 @@ func withinFootprintCastReach(a, b castReachEnd, reach int64) bool {
 	return a.id == b.id || int64(edgeDistanceCells(a.x, a.y, a.size, b.x, b.y, b.size)) <= reach
 }
 
-type castPayRule uint8
-
-const (
-	castPayAfterRefusal castPayRule = iota
-	castPayBeforeRefusal
-)
-
-type castPayPolicy struct {
-	admitRefusal func(applyRefusal func() string) string
-	payAndCheck  func(w *World, ci int, rule SpellRule, alreadyPaid bool, refusals castRefusals) bool
-	dropsTarget  func(target Entity, rule SpellRule) bool
-}
-
-// castPayRules orders application refusals against the mana debit
-// (R2-ENGINE-544, R2-ENGINE-026, R2-ENGINE-791, R2-ENGINE-018).
-var castPayRules = [...]castPayPolicy{
-	castPayAfterRefusal: {
-		admitRefusal: func(f func() string) string { return f() },
-		payAndCheck:  castPayAfterApplyRefusal,
-		dropsTarget:  func(target Entity, rule SpellRule) bool { return !spellTargetable(target, rule) },
-	},
-	castPayBeforeRefusal: {
-		admitRefusal: func(func() string) string { return "" },
-		payAndCheck:  castPayBeforeApplyRefusal,
-		dropsTarget:  func(target Entity, rule SpellRule) bool { return !rule.Restorative && !spellTargetable(target, rule) },
-	},
-}
-
-// castRefusals are the two application refusals of a cast: heal is the
-// restorative arm's own (a target at -10 or below, or with no health system),
-// apply is every other one. A pay-order row says which of them stands before
-// the mana debit.
-type castRefusals struct{ heal, apply func() string }
-
-func noRefusal() string { return "" }
-
 // castUnitHealRefusal is the restorative arm's refusal of its target
 // (MAGIC-TARGET-017, MAGIC-485, R2-ENGINE-026, R2-ENGINE-2235).
 func castUnitHealRefusal(target Entity, rule SpellRule) string {
@@ -1709,37 +1625,30 @@ func (w *World) castUnitApplyRefusal(ci, vi int, rule SpellRule, power, aimX, ai
 	return w.areaLandingRefusal(rule, uint16(power), aimX, aimY)
 }
 
-func castPayAfterApplyRefusal(w *World, ci int, rule SpellRule, alreadyPaid bool, refusals castRefusals) bool {
-	if refusals.apply() != "" {
-		return false
-	}
+// payBookCast takes the cost of actor ci's released cast unless its admission
+// took it, and reports whether the cast goes on. Mana alone refuses a cast
+// here: the application's own refusals come after the payment and the school
+// training, so a cast that then does nothing has cost its mana and trained
+// (MAGIC-340, MAGIC-465, MAGIC-682, MAGIC-TRAIN-018, R2-ENGINE-544,
+// R2-ENGINE-026, R2-ENGINE-791, R2-ENGINE-018, R2-ENGINE-1792).
+func (w *World) payBookCast(ci int, rule SpellRule, spellID uint32) bool {
 	caster := &w.entities[ci]
-	if w.orderState(caster).recoveryWaiting() || !alreadyPaid && !bookAffords(*caster, rule) {
+	paid := w.bookAlreadyPaid(caster.ID, spellID)
+	if w.orderState(caster).recoveryWaiting() || !paid && !bookAffords(*caster, rule) {
 		return false
 	}
-	if !alreadyPaid {
+	if !paid {
 		debitBook(caster, rule)
 	}
-	return refusals.heal() == ""
-}
-
-func castPayBeforeApplyRefusal(w *World, ci int, rule SpellRule, alreadyPaid bool, refusals castRefusals) bool {
-	caster := &w.entities[ci]
-	if w.orderState(caster).recoveryWaiting() || !alreadyPaid && !bookAffords(*caster, rule) {
-		return false
-	}
-	if !alreadyPaid {
-		debitBook(caster, rule)
-	}
-	return refusals.heal() == "" && refusals.apply() == ""
+	return true
 }
 
 func withinCellCastReach(a, b castReachEnd, reach int64) bool {
 	return (cell{x: a.x, y: a.y}).chebyshevTo(cell{x: b.x, y: b.y}) <= reach
 }
 
-// chargeBookCast pays the book cast of actor ci, unless its castPayTime waits
-// for the caster's turn, and starts its action.
+// chargeBookCast pays the book cast of actor ci, unless the payment waits
+// (paymentWaits), and starts its action.
 func (w *World) chargeBookCast(ci int, rule SpellRule) {
 	w.admitBookPayment(ci, rule)
 	w.presentCastStart(w.entities[ci].ID)
@@ -1797,11 +1706,6 @@ func (w *World) presentCastStart(id EntityID) {
 	}
 }
 
-// paidAtAdmission reports a record whose payment was its admission.
-func (w *World) paidAtAdmission(c bookCast) bool {
-	return w.game.castPayTime == payAtAdmission && c.Paid
-}
-
 // stepHoldsCast reports a loaded step the wind-up waits for. A Stone Curse
 // holds an admitted cast and does not undo its admission.
 func (w *World) stepHoldsCast(ci int) bool {
@@ -1818,11 +1722,10 @@ func (w *World) holdWaitingStart(obs *castObs, id EntityID) {
 	}
 }
 
-// bookAdmitted reports a charging record whose cost is met: paid, a row that
-// pays at its release, or one the next tick's wind-up start can pay.
-func (w *World) bookAdmitted(ci int, c bookCast, rule SpellRule) bool {
-	return w.game.castPayTime == payAtOrder || rule.Delivery == 0 || c.Paid ||
-		w.game.castPayTime == payAtWindUp && bookAffords(w.entities[ci], rule)
+// bookAdmitted reports a charging record whose cost is met: paid, or a row
+// that pays at its release.
+func bookAdmitted(c bookCast, rule SpellRule) bool {
+	return rule.Delivery == 0 || c.Paid
 }
 
 // castHeldNextTick reports whether charging record c waits past the next turn
@@ -1833,7 +1736,7 @@ func (w *World) castHeldNextTick(ci int, c bookCast) bool {
 	if !f.AtCell && f.Target == c.Caster {
 		return false
 	}
-	if w.game.castPayTime == payAtAdmission && (e.RotationSpeed > 0 && !w.castFacesAim(ci, f) || w.motionActive(e.ID)) {
+	if e.RotationSpeed > 0 && !w.castFacesAim(ci, f) || w.motionActive(e.ID) {
 		return true
 	}
 	return w.turnHeldNextTick(ci)
@@ -2030,14 +1933,6 @@ func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, 
 	if !skipRange && (cell{x: caster.X, y: caster.Y}).chebyshevTo(cell{x: x, y: y}) > spellRangeOf(w.rules, rule, power, rangeCast) {
 		return refusalCellOutOfRange
 	}
-	if r := castPayRules[w.game.castPay].admitRefusal(func() string {
-		if arm.controlSpirit {
-			return w.controlSpiritCellRefusal(ci, x, y)
-		}
-		return w.areaLandingRefusal(rule, uint16(power), x, y)
-	}); r != "" {
-		return r
-	}
 	if w.stoneCursed(ci) || w.castActionBusy(ci, gate) {
 		return refusalCasterBusy
 	}
@@ -2097,12 +1992,6 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 	if !skipRange && !inReach {
 		return refusalTargetOutOfRange
 	}
-	aimX, aimY := unitAimCell(&target)
-	if r := castPayRules[w.game.castPay].admitRefusal(func() string {
-		return w.castUnitApplyRefusal(ci, vi, rule, power, aimX, aimY)
-	}); r != "" {
-		return r
-	}
 	if w.stoneCursed(ci) || w.castActionBusy(ci, gate) {
 		return refusalCasterBusy
 	}
@@ -2112,7 +2001,9 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 	return ""
 }
 
-// castSightRule selects whether a book cast at a unit asks sight.
+// castSightRule selects what a book cast at a unit asks of its target. Neither
+// game asks a player's or a creature's cast for sight of the target; the first
+// refuses an invisible one its caster does not detect (DIV-3996, AI-718).
 type castSightRule uint8
 
 const (
@@ -2131,7 +2022,11 @@ type castSightBody struct {
 var castSightBodies = [...]castSightBody{
 	castSightAsked: {
 		unseen: func(w *World, ci, vi int) bool {
-			return !w.castSeesEntity(ci, vi) && !w.groupSeesTarget(ci, vi)
+			caster, target := &w.entities[ci], &w.entities[vi]
+			if w.computerControlledUnit(*caster) && isMage(*caster) {
+				return !w.castSeesEntity(ci, vi) && !w.groupSeesTarget(ci, vi)
+			}
+			return w.invisibleToActor(ci, vi) && !w.ownOrAllied(caster, target)
 		},
 		groupSees: (*World).groupSeesTarget,
 	},
@@ -2295,8 +2190,6 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 					w.standCaster(ci)
 				}
 				continue
-			default:
-				w.walkApproach(ci, c)
 			}
 			i++
 			continue
@@ -2309,35 +2202,26 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		f := c.flight()
 		aimed := f.AtCell || f.Target != c.Caster
 		held := aimed && w.entities[ci].Turning()
-		if aimed && w.game.castPayTime == payAtAdmission && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) {
-			if w.faceCastAim(ci, f) {
-				held = true
-			}
+		if aimed && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) && w.faceCastAim(ci, f) {
+			held = true
 		}
 		if held {
 			// The admission pays on the tick the turn ends the hold
-			// (castPayTime).
-			started := w.paidAtAdmission(*c)
-			if w.game.castPayTime == payAtAdmission && !c.Paid && !w.castHeldNextTick(ci, *c) &&
-				!w.admitFacingPayment(ci, c, f) && w.refuseCastMana(i) {
-				continue
-			}
-			if !started {
+			// (paymentWaits).
+			if !c.Paid {
+				w.admitFacingPayment(ci, c, f)
 				obs.holdStart(c.Caster)
 			}
 			i++
 			continue
 		}
-		unpaid := w.game.castPayTime != payAtOrder && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
+		unpaid := !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
 		if unpaid && !w.admitFacingPayment(ci, c, f) {
-			if w.game.castPayTime == payAtAdmission && !w.castHeldNextTick(ci, *c) && w.refuseCastMana(i) {
-				continue
-			}
 			obs.holdStart(c.Caster)
 			i++
 			continue
 		}
-		if unpaid && w.paidAtAdmission(*c) {
+		if unpaid && c.Paid {
 			// A step held the cast until now, so this step admits it.
 			w.presentCastStart(c.Caster)
 		}

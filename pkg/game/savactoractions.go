@@ -215,7 +215,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		// The wire timer is a byte. A wider native retained interval is
 		// explicitly carried by Actions; never modulo-truncate its next tick.
 		if !keepLoadedOrder {
-			countdown := worldOrderCountdown(world, e)
+			countdown := worldOrderCountdown(e)
 			if recovery {
 				countdown = uint32(uint8(e.CastWait))
 			}
@@ -435,7 +435,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// A book cast in recovery keeps its countdown; the caster starts no
 		// cast before it ends (MAGIC-CADENCE-126, DIV-3357).
 		if (action == 0xd || action == 0xe) && phase == 7 && value("U6C") <= 255 {
-			a.CastWait = ms.World.RecoverySteps(uint8(value("U6C")))
+			a.CastWait = sim.RecoverySteps(uint8(value("U6C")))
 		}
 		// State 13 or 14 in sub-phase 5 with no item in U68 is a book cast
 		// counting down to its release at a unit or a cell (SAV-1807).
@@ -511,7 +511,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			if a.HasTarget {
 				countdown := value("U6C")
 				if phase == 7 && countdown <= 255 {
-					countdown = uint32(ms.World.RecoverySteps(uint8(countdown)))
+					countdown = uint32(sim.RecoverySteps(uint8(countdown)))
 				}
 				a.Phase, a.Countdown, a.HasTarget = originalAttackCycle(phase, value("U136"), action, order[9], countdown)
 				if a.Phase == sim.AttackCharging && savedWeaponCastBorrow(state.Document, r) {
@@ -694,8 +694,8 @@ func worldOrderComplete(e sim.Entity) uint32 {
 }
 
 // A count of RecoverySteps(0) writes the byte 0 it lasts as (R2-ENGINE-3040).
-func worldOrderCountdown(w *sim.World, e sim.Entity) uint32 {
-	if e.AttackCountdown > 0 && e.AttackCountdown == int32(w.RecoverySteps(0)) {
+func worldOrderCountdown(e sim.Entity) uint32 {
+	if e.AttackCountdown == int32(sim.RecoverySteps(0)) {
 		return 0
 	}
 	return uint32(min(max(e.AttackCountdown, 0), 255))

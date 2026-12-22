@@ -265,30 +265,24 @@ func TestAHighMindMageHandsThreeInTenEngagesBack(t *testing.T) {
 }
 
 // A caster seeing 3 cells walks to the arrow's range of 7 and casts there,
-// unseen: the approach stops at the range alone (MAGIC-340, MAGIC-REACH-178).
-func TestACastAtAUnitOnlyAnotherMemberSeesStopsAtTheSpellsRange(t *testing.T) {
-	for _, scout := range []bool{true, false} {
-		var more []Entity
-		if scout {
-			ally := spEnt(3, 10, 8)
-			ally.Owner, ally.ScanRange = SelfSlot, sightRings
-			more = append(more, ally)
+// unseen: the order and the approach ask the range alone, in both games
+// (MAGIC-340, MAGIC-REACH-178, R2-ENGINE-1136).
+func TestACastAtAnUnseenUnitStopsAtTheSpellsRange(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		w := approachWorldSeeing(t, 3)
+		if second {
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 		}
-		w := approachWorldSeeing(t, 3, more...)
-		if r := w.BookSpellRefusal(1, 2, 1); r != refusalTargetNotVisible {
-			t.Fatalf("fixture: refusal %q, want %q", r, refusalTargetNotVisible)
+		if r := w.BookSpellRefusal(1, 2, 1); r != refusalTargetOutOfRange {
+			t.Fatalf("second %v: refusal %q, want %q", second, r, refusalTargetOutOfRange)
 		}
 		events := StepObserved(w, []Command{Cast(1, 2, 1)})
-		_, armed := w.bookCastIndex(1)
-		if len(events) != 0 || armed != scout || spAt(t, w, 1).HasTarget != scout {
-			t.Fatalf("scout %v: armed %v walking %v", scout, armed, spAt(t, w, 1).HasTarget)
-		}
-		if !scout {
-			continue
+		if _, armed := w.bookCastIndex(1); len(events) != 0 || !armed || !spAt(t, w, 1).HasTarget {
+			t.Fatalf("second %v: armed %v walking %v", second, armed, spAt(t, w, 1).HasTarget)
 		}
 		ev, ok := runCast(w, 300)
 		if !ok || ev.Target != 2 || spAt(t, w, 2).HP >= 500 {
-			t.Fatalf("the cast at a unit only the scout saw never landed: %+v", ev)
+			t.Fatalf("second %v: the cast at an unseen unit never landed: %+v", second, ev)
 		}
 		if c, e := spAt(t, w, 1), spAt(t, w, 2); edgeDistance(&c, &e) != 7 {
 			t.Fatalf("the caster cast from (%d,%d), %d cells off; want the arrow's range 7", c.X, c.Y, edgeDistance(&c, &e))

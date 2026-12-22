@@ -52,8 +52,8 @@ func manaDebits(t *testing.T, w *World, first []Command) (falls []int32, facing 
 }
 
 // manaDebitTicks is manaDebits with the step index of each fall and, as
-// facing, whether the caster's facing byte equals the heading with its turn
-// ended (second game) or on its turn's last step (first game).
+// facing, whether the caster's facing byte equals the heading on its turn's
+// last step.
 func manaDebitTicks(t *testing.T, w *World, first []Command) (falls []int32, facing []bool, at []int) {
 	t.Helper()
 	cmds := first
@@ -64,7 +64,7 @@ func manaDebitTicks(t *testing.T, w *World, first []Command) (falls []int32, fac
 		e := w.entities[0]
 		if e.Mana < before {
 			falls = append(falls, before-e.Mana)
-			facing = append(facing, e.Turning() != playsSecondGame(w) && e.Facing == w.headingBetween(e, w.entities[1]))
+			facing = append(facing, e.Turning() && e.Facing == w.headingBetween(e, w.entities[1]))
 			at = append(at, k)
 		}
 		for _, ev := range events {
@@ -78,50 +78,47 @@ func manaDebitTicks(t *testing.T, w *World, first []Command) (falls []int32, fac
 }
 
 // A cast at a unit behind its caster pays its mana once, when the caster
-// faces the target. In the second game the cast routine that subtracts the
-// cost (R2-ENGINE-544) runs after the cast initializer (R2-ENGINE-543),
-// which the order reaches only once the facing equals the heading
-// (R2-ENGINE-926). In the first game the admission that subtracts it runs
-// once the facing gate passes (MAGIC-340, MOVE-107): on the turn's last
-// step, the tick before the countdown starts (MAGIC-TELEPORT-370), and not
-// on any earlier tick.
-func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
-	secondPaidAt := -1
+// faces the target. The admission that subtracts it runs once the facing gate
+// passes (MAGIC-340, MOVE-107, R2-ENGINE-544, R2-ENGINE-926): on the turn's
+// last step, the tick before the countdown starts (MAGIC-TELEPORT-370), and
+// not on any earlier tick. Both games run it alike.
+func TestACastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 	for _, second := range []bool{false, true} {
-		w := turningPaymentWorld(t, second)
-		cost := hlArrow().ManaCost
-		falls, facing, at := manaDebitTicks(t, w, []Command{Cast(1, 2, 1)})
-		if len(falls) != 1 || falls[0] != cost {
-			t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, cost)
-		}
-		if !facing[0] || at[0] == 0 {
-			t.Fatalf("second %v: paid on step %d facing %v, want after the order, facing the target", second, at[0], facing[0])
-		}
-		if second {
-			secondPaidAt = at[0]
-		}
+		castPaysFacingItsTarget(t, second)
 	}
-	w := turningPaymentWorld(t, false)
+}
+
+func castPaysFacingItsTarget(t *testing.T, second bool) {
+	t.Helper()
+	w := turningPaymentWorld(t, second)
 	cost := hlArrow().ManaCost
+	falls, facing, at := manaDebitTicks(t, w, []Command{Cast(1, 2, 1)})
+	if len(falls) != 1 || falls[0] != cost {
+		t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, cost)
+	}
+	if !facing[0] || at[0] == 0 {
+		t.Fatalf("second %v: paid on step %d facing %v, want after the order, facing the target", second, at[0], facing[0])
+	}
+	w = turningPaymentWorld(t, second)
 	full := w.entities[0].Mana
 	StepObserved(w, []Command{Cast(1, 2, 1)})
 	if w.entities[0].Mana != full {
-		t.Fatalf("moving target: paid at order, mana %d want %d", w.entities[0].Mana, full)
+		t.Fatalf("second %v: moving target: paid at order, mana %d want %d", second, w.entities[0].Mana, full)
 	}
 	for range 4 {
 		StepObserved(w, nil)
 	}
 	w.entities[1].X, w.entities[1].Y = 10, 8
 	wantHeading := w.headingBetween(w.entities[0], w.entities[1])
-	falls, facing, at := manaDebitTicks(t, w, nil)
+	falls, facing, at = manaDebitTicks(t, w, nil)
 	if len(falls) != 1 || falls[0] != cost || !facing[0] {
-		t.Fatalf("moving target: falls %v facing %v at %v, want one debit of %d on heading %d", falls, facing, at, cost, wantHeading)
+		t.Fatalf("second %v: moving target: falls %v facing %v at %v, want one debit of %d on heading %d", second, falls, facing, at, cost, wantHeading)
 	}
 	if w.entities[0].Facing != wantHeading {
-		t.Fatalf("moving target: facing %d, want %d", w.entities[0].Facing, wantHeading)
+		t.Fatalf("second %v: moving target: facing %d, want %d", second, w.entities[0].Facing, wantHeading)
 	}
 
-	w = turningPaymentWorld(t, false)
+	w = turningPaymentWorld(t, second)
 	w.entities[0].RotationSpeed = 21
 	w.entities[0].Facing, w.entities[0].DesiredFacing = 1, 1
 	StepObserved(w, []Command{Cast(1, 2, 1)})
@@ -131,11 +128,11 @@ func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 	before := w.entities[0].Mana
 	StepObserved(w, nil)
 	if e := w.entities[0]; before-e.Mana != cost || e.Facing != wantHeading || e.DrawnFacing() != wantHeading {
-		t.Fatalf("mid-turn match: mana %d->%d facing %d drawn %d, want debit %d and heading %d",
+		t.Fatalf("second %v: mid-turn match: mana %d->%d facing %d drawn %d, want debit %d and heading %d", second,
 			before, e.Mana, e.Facing, e.DrawnFacing(), cost, wantHeading)
 	}
 	if k, ok := w.bookCastIndex(1); !ok || !w.bookCasts[k].Paid || w.bookCasts[k].Remaining != castWindupTicks(w.entities[0]) {
-		t.Fatalf("mid-turn match: cast %+v, want paid with full wind-up held on facing tick", w.bookCasts)
+		t.Fatalf("second %v: mid-turn match: cast %+v, want paid with full wind-up held on facing tick", second, w.bookCasts)
 	}
 	released := false
 	for range 20 {
@@ -146,136 +143,64 @@ func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 			}
 		}
 		if w.entities[0].Mana != manaBefore {
-			t.Fatalf("mid-turn match: second debit %d->%d", manaBefore, w.entities[0].Mana)
+			t.Fatalf("second %v: mid-turn match: second debit %d->%d", second, manaBefore, w.entities[0].Mana)
 		}
 		if released {
 			break
 		}
 	}
 	if e := w.entities[0]; !released || e.Facing != wantHeading || e.DrawnFacing() != wantHeading {
-		t.Fatalf("mid-turn match release: released %v facing %d drawn %d, want heading %d",
+		t.Fatalf("second %v: mid-turn match release: released %v facing %d drawn %d, want heading %d", second,
 			released, e.Facing, e.DrawnFacing(), wantHeading)
-	}
-
-	w = turningPaymentWorld(t, true)
-	if !playsSecondGame(w) {
-		t.Fatal("fixture: not a second-game World")
-	}
-	initialHeading := w.headingBetween(w.entities[0], w.entities[1])
-	full = w.entities[0].Mana
-	StepObserved(w, []Command{Cast(1, 2, 1)})
-	if w.entities[0].Mana != full {
-		t.Fatalf("second-game moving target: paid at order, mana %d want %d", w.entities[0].Mana, full)
-	}
-	for range 4 {
-		StepObserved(w, nil)
-	}
-	w.entities[1].X, w.entities[1].Y = 10, 8
-	liveHeading := w.headingBetween(w.entities[0], w.entities[1])
-	if liveHeading == initialHeading {
-		t.Fatalf("fixture: moved target kept initial heading %d", initialHeading)
-	}
-	var secondFalls []int32
-	paidStep, paidFacing, paidTurning := -1, uint8(0), false
-	released = false
-	for k := 5; k < 120; k++ {
-		manaBefore := w.entities[0].Mana
-		events := StepObserved(w, nil)
-		e := w.entities[0]
-		if e.Mana < manaBefore {
-			secondFalls = append(secondFalls, manaBefore-e.Mana)
-			paidStep, paidFacing, paidTurning = k, e.Facing, e.Turning()
-		}
-		for _, ev := range events {
-			if ev.Caster == 1 && ev.Spell == 1 {
-				released = true
-				break
-			}
-		}
-		if released {
-			break
-		}
-	}
-	if !released || len(secondFalls) != 1 || secondFalls[0] != cost {
-		t.Fatalf("second-game moving target: released %v falls %v, want once by %d", released, secondFalls, cost)
-	}
-	if paidStep != secondPaidAt || paidTurning || paidFacing != initialHeading {
-		t.Fatalf("second-game moving target: paid at step %d turning %v facing %d, want step %d turning false facing %d",
-			paidStep, paidTurning, paidFacing, secondPaidAt, initialHeading)
-	}
-	if w.entities[0].Facing != initialHeading {
-		t.Fatalf("second-game moving target: release facing %d, want initial %d (not live %d)",
-			w.entities[0].Facing, initialHeading, liveHeading)
 	}
 }
 
-// A first-game cast whose caster turns first is refused for mana on the tick
-// the facing gate passes, not at the order (MAGIC-340): a caster that loses
-// its mana during the turn pays nothing, and the one-shot cast ends without
-// a release.
-func TestAFirstGameTurningCastIsRefusedForManaWhenItFaces(t *testing.T) {
-	for _, move := range []bool{false, true} {
-		w := turningPaymentWorld(t, false)
+// A cast whose caster turns first asks for its mana on the tick the facing
+// gate passes, not at the order. Short of the cost it pays nothing, starts no
+// countdown and is asked again on every later tick (MAGIC-340,
+// R2-ENGINE-543), so it goes on once the mana suffices.
+func TestATurningCastShortOfManaIsAskedAgain(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		w := turningPaymentWorld(t, second)
 		StepObserved(w, []Command{Cast(1, 2, 1)})
 		if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
-			t.Fatalf("move %v: order holds %+v, turning %v", move, w.bookCasts, w.entities[0].Turning())
+			t.Fatalf("second %v: order holds %+v, turning %v", second, w.bookCasts, w.entities[0].Turning())
 		}
-		w.entities[0].Mana = 1
-		if move {
-			for range 4 {
-				StepObserved(w, nil)
-			}
-			w.entities[1].X, w.entities[1].Y = 10, 8
-		}
-		refusedAt := -1
+		w.entities[0].Mana, w.entities[0].ManaRegenPeriod = 1, 0
 		for k := range 60 {
 			for _, ev := range StepObserved(w, nil) {
 				if ev.Caster == 1 && ev.Spell == 1 {
-					t.Fatalf("move %v step %d: a Fire Arrow was released without its mana", move, k)
+					t.Fatalf("second %v step %d: a Fire Arrow was released without its mana", second, k)
 				}
 			}
-			if w.entities[0].Mana < 1 {
-				t.Fatalf("move %v step %d: mana %d, want no payment from 1", move, k, w.entities[0].Mana)
-			}
-			heading := w.headingBetween(w.entities[0], w.entities[1])
-			_, ok := w.bookCastIndex(1)
-			if w.entities[0].Facing != heading && !ok {
-				t.Fatalf("move %v step %d: cast ended at facing %d before heading %d", move, k, w.entities[0].Facing, heading)
-			}
-			if w.entities[0].Facing == heading && refusedAt < 0 {
-				if ok {
-					t.Fatalf("move %v step %d: cast still stands on heading %d", move, k, heading)
-				}
-				refusedAt = k
+			if at, ok := w.bookCastIndex(1); !ok || w.bookCasts[at].Paid || w.entities[0].Mana != 1 {
+				t.Fatalf("second %v step %d: casts %+v mana %d, want an unpaid cast that waits", second, k, w.bookCasts, w.entities[0].Mana)
 			}
 		}
-		if refusedAt < 0 {
-			t.Fatalf("move %v: facing never reached heading %d", move, w.headingBetween(w.entities[0], w.entities[1]))
+		if e := w.entities[0]; e.Facing != w.headingBetween(e, w.entities[1]) {
+			t.Fatalf("second %v: the waiting caster faces %d", second, e.Facing)
 		}
-	}
+		w.entities[0].Mana = 50
+		if falls, _ := manaDebits(t, w, nil); len(falls) != 1 || falls[0] != hlArrow().ManaCost {
+			t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, hlArrow().ManaCost)
+		}
 
-	w := turningPaymentWorld(t, false)
-	heading := w.headingBetween(w.entities[0], w.entities[1])
-	w.entities[0].Facing, w.entities[0].DesiredFacing = heading, heading
-	full := w.entities[0].Mana
-	w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true}}}
-	w.bookCasts = []bookCast{{
-		Caster: 1, Target: 2, Spell: 1, X: w.entities[1].X, Y: w.entities[1].Y,
-		Phase: bookCharging, Remaining: castWindupTicks(w.entities[0]), Retained: true,
-	}}
-	if !w.faceCastAim(0, w.bookCasts[0].flight()) || !w.castHeldNextTick(0, w.bookCasts[0]) {
-		t.Fatalf("loaded step: faceCastAim=%v castHeldNextTick=%v, want both true",
-			w.faceCastAim(0, w.bookCasts[0].flight()), w.castHeldNextTick(0, w.bookCasts[0]))
-	}
-	w.stepBookCasts(nil, nil)
-	if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookCharging || w.bookCasts[0].Paid || w.entities[0].Mana != full {
-		t.Fatalf("loaded step: casts %+v mana %d, want held unpaid charging without refusal", w.bookCasts, w.entities[0].Mana)
-	}
-	w.savedMotion = nil
-	w.entities[0].Mana = 1
-	w.stepBookCasts(nil, nil)
-	if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookPending || w.entities[0].Mana != 1 {
-		t.Fatalf("after loaded step: casts %+v mana %d, want pending after admission mana refusal", w.bookCasts, w.entities[0].Mana)
+		w = turningPaymentWorld(t, second)
+		heading := w.headingBetween(w.entities[0], w.entities[1])
+		w.entities[0].Facing, w.entities[0].DesiredFacing = heading, heading
+		full := w.entities[0].Mana
+		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true}}}
+		w.bookCasts = []bookCast{{
+			Caster: 1, Target: 2, Spell: 1, X: w.entities[1].X, Y: w.entities[1].Y,
+			Phase: bookCharging, Remaining: castWindupTicks(w.entities[0]), Retained: true,
+		}}
+		if !w.faceCastAim(0, w.bookCasts[0].flight()) || !w.castHeldNextTick(0, w.bookCasts[0]) {
+			t.Fatalf("second %v: a loaded step does not hold the cast", second)
+		}
+		w.stepBookCasts(nil, nil)
+		if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookCharging || w.bookCasts[0].Paid || w.entities[0].Mana != full {
+			t.Fatalf("second %v: loaded step: casts %+v mana %d, want held unpaid charging", second, w.bookCasts, w.entities[0].Mana)
+		}
 	}
 }
 

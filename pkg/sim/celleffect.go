@@ -309,7 +309,7 @@ func areaModeFor(rule SpellRule) uint8 {
 }
 
 func (w *World) landArea(rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, obs *castObs) bool {
-	return w.landAreaFacing(rule, power, caster, hasCaster, fromX, fromY, x, y, 0, false, obs)
+	return w.landAreaAimed(areaAim{}, rule, power, caster, hasCaster, fromX, fromY, x, y, obs)
 }
 
 // areaLandingRefusal is why an area row would refuse to land at (x, y), or ""
@@ -351,23 +351,18 @@ func (w *World) areaLandingRefusal(rule SpellRule, power uint16, x, y int32) str
 	return ""
 }
 
-// A book cast and a weapon-borne release reach this function on the same
-// terms. Neither walk pays a cast award (DIV-238): castSpell and castBookAt do.
-func (w *World) landAreaFacing(rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, facing uint8, fixedFacing bool, obs *castObs, prepared ...*AreaSaveState) bool {
-	return w.landAreaAimed(areaAim{}, rule, power, caster, hasCaster, fromX, fromY, x, y, facing, fixedFacing, obs, prepared...)
-}
-
-// landAreaAimed is landAreaFacing for a cast aimed at an actor: the area
-// lands on the actor's cell and a delayed delivery times itself to the
-// actor's position.
-func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, facing uint8, fixedFacing bool, obs *castObs, prepared ...*AreaSaveState) bool {
+// landAreaAimed is landArea for a cast aimed at an actor: the area lands on
+// the actor's cell and a delayed delivery times itself to the actor's
+// position. A book cast and a weapon-borne release reach it on the same terms.
+// It pays no cast award (DIV-238): castSpell and castBookAt do.
+func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, obs *castObs, prepared ...*AreaSaveState) bool {
 	if rule.Delivery == 2 {
 		if w.areaLandingRefusal(rule, power, x, y) != "" {
 			return false
 		}
 		w.queueSpellDelivery(spellDelivery{Caster: caster, HasCaster: hasCaster,
 			FromX: fromX, FromY: fromY, X: x, Y: y, Rule: rule,
-			Power: areaPowerWord(power), AtCell: true, Facing: facing, FixedFacing: fixedFacing, aim: aim})
+			Power: areaPowerWord(power), AtCell: true, aim: aim})
 		return true
 	}
 	mode := areaModeFor(rule)
@@ -385,7 +380,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 		return false
 	}
 	e := cellEffect{Key: cellKey(anchorX, anchorY), Spell: rule.ID, Caster: caster, HasCaster: hasCaster, Power: power, Mode: mode,
-		Direction: w.areaHeading(fromX, fromY, x, y, facing, fixedFacing)}
+		Direction: areaDirection(fromX, fromY, x, y)}
 	if current != nil {
 		e.Direction = current.Direction
 		e.Current = &CurrentAreaPayload{Radius: current.Radius, Payload: current.Payload}
@@ -505,36 +500,6 @@ func (w *World) setWallCells(cells []uint16, set bool) {
 // so a cast on the caster's own cell gives 224, index 7.
 func areaDirection(fromX, fromY, x, y int32) uint8 {
 	return cellHeading(fromX, fromY, x, y) >> 5
-}
-
-// areaHeadingRule is where an area's heading comes from when its caller
-// supplies the caster's facing (areaHeadings).
-type areaHeadingRule uint8
-
-const (
-	areaHeadingFacing areaHeadingRule = iota
-	areaHeadingCells
-)
-
-// areaHeadings: the first game takes a supplied facing; the second takes the
-// octant from the caster's cell to the aimed cell at every area build
-// (R2-ENGINE-792, R2-ENGINE-1545).
-var areaHeadings = [...]func(fromX, fromY, x, y int32, facing uint8, fixed bool) uint8{
-	areaHeadingFacing: func(fromX, fromY, x, y int32, facing uint8, fixed bool) uint8 {
-		if fixed {
-			return uint8(FacingDir(facing))
-		}
-		return areaDirection(fromX, fromY, x, y)
-	},
-	areaHeadingCells: func(fromX, fromY, x, y int32, _ uint8, _ bool) uint8 {
-		return areaDirection(fromX, fromY, x, y)
-	},
-}
-
-// areaHeading is the heading 0..7 an area built at (x, y) from the caster's
-// cell (fromX, fromY) takes in the World's game.
-func (w *World) areaHeading(fromX, fromY, x, y int32, facing uint8, fixed bool) uint8 {
-	return areaHeadings[w.game.areaHeading](fromX, fromY, x, y, facing, fixed)
 }
 
 // canonicalCells is a cell list in the byte form's own order: ascending key,
@@ -1141,7 +1106,8 @@ func (w *World) victimIDs(indices []int) []EntityID {
 // It addresses the six current cell layers. A matching current owner receives
 // the new lifetime; overwritten independent objects at that anchor do not.
 // A covered cell need not be the owner's anchor. The legacy unshaped mode0
-// retains its old anchor-only behavior.
+// retains its old anchor-only behavior. Every match on the cell is retimed: the
+// arm walks all six slots (TRIG-CELLEFFECT-045, R2-ENGINE-4296).
 //
 // THE COMPARISON IS AGAINST THE FULL 32-BIT PARAMETER (`TRIG-CELLEFFECT-045`,
 // superseding `TRIG-EFFECTTIME-034`'s `(u8)p2`): the arm zero-extends the
@@ -1172,9 +1138,6 @@ func (w *World) setCellEffectTime(x, y, spell, duration int32) {
 		} // legacy anchor-only records
 		if e.Mode == areaModeCloud && containsKey(e.Cells, key) {
 			e.Remaining = life
-			if !w.game.retimeAllCellEffects {
-				return
-			}
 		}
 	}
 
@@ -1184,10 +1147,6 @@ func (w *World) setCellEffectTime(x, y, spell, duration int32) {
 			if d.Root >= 0 && d.Mode == areaModeCloud && int32(d.Spell) == spell && containsKey(d.Cells, key) {
 				w.savedSpellEffects[d.Root].AE4C = life
 				changed = true
-				if !w.game.retimeAllCellEffects {
-					w.captureSavedGraphAreas()
-					return
-				}
 			}
 		}
 		if changed {

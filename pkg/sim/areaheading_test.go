@@ -20,35 +20,31 @@ func areaHeadingWorld(t *testing.T, second bool) *World {
 	return w
 }
 
-// R2-ENGINE-792 and R2-ENGINE-1545: every second-game area build stores the
-// octant from the caster's cell to the aimed cell, so an Acid Stream aimed at
-// a unit points at the unit's cell even when the caster faces elsewhere. The
-// first game keeps the facing a unit-aimed cast supplies. A queued delivery's
-// saved heading follows the same rule.
-func TestSecondAreaHeadingIsTheCellOctantNotTheFacing(t *testing.T) {
-	north := facingOfDir(0)
-	for _, tc := range []struct {
-		second bool
-		want   uint8
-	}{{false, 0}, {true, 3}} {
-		w := areaHeadingWorld(t, tc.second)
-		if !w.landAreaAimed(areaAim{Target: 2, Has: true}, acidStreamRule(), 10, 1, true, 20, 20, 22, 21, north, true, nil) {
-			t.Fatalf("second=%v: Acid Stream did not land", tc.second)
+// Every area build of either game stores the octant from the caster's cell to
+// the aimed cell (MAGIC-571, R2-ENGINE-792, R2-ENGINE-1545), so an Acid Stream
+// aimed at a unit points at the unit's cell even when the caster faces
+// elsewhere. A queued delivery's saved heading follows the same rule, also one
+// an older save kept with the caster's facing.
+func TestAreaHeadingIsTheCellOctantNotTheFacing(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		w := areaHeadingWorld(t, second)
+		w.entities[0].Facing = facingOfDir(0)
+		if !w.landAreaAimed(areaAim{Target: 2, Has: true}, acidStreamRule(), 10, 1, true, 20, 20, 22, 21, nil) {
+			t.Fatalf("second=%v: Acid Stream did not land", second)
 		}
-		if got := w.effects[len(w.effects)-1].Direction; got != tc.want {
-			t.Errorf("second=%v: heading %d, want %d", tc.second, got, tc.want)
+		if got := w.effects[len(w.effects)-1].Direction; got != 3 {
+			t.Errorf("second=%v: heading %d, want 3", second, got)
 		}
-		// A cast at a cell supplies no facing: both games take the octant.
-		if !w.landAreaAimed(areaAim{}, acidStreamRule(), 10, 1, true, 20, 20, 20, 24, 0, false, nil) {
-			t.Fatalf("second=%v: cell cast did not land", tc.second)
+		if !w.landArea(acidStreamRule(), 10, 1, true, 20, 20, 20, 24, nil) {
+			t.Fatalf("second=%v: cell cast did not land", second)
 		}
 		if got := w.effects[len(w.effects)-1].Direction; got != 4 {
-			t.Errorf("second=%v: cell cast heading %d, want 4", tc.second, got)
+			t.Errorf("second=%v: cell cast heading %d, want 4", second, got)
 		}
 		w.deliveries = append(w.deliveries, spellDelivery{Caster: 1, HasCaster: true, Target: 2, FromX: 20, FromY: 20, X: 22, Y: 21,
-			Rule: acidStreamRule(), Power: 10, Facing: north, FixedFacing: true})
-		if got := w.NativeSpellDeliverySaveStates()[0].Area.Direction; got != tc.want {
-			t.Errorf("second=%v: saved delivery heading %d, want %d", tc.second, got, tc.want)
+			Rule: acidStreamRule(), Power: 10, Facing: facingOfDir(0), FixedFacing: true})
+		if got := w.NativeSpellDeliverySaveStates()[0].Area.Direction; got != 3 {
+			t.Errorf("second=%v: saved delivery heading %d, want 3", second, got)
 		}
 	}
 }

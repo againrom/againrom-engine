@@ -61,13 +61,20 @@ func TestSecondGameWholeTickCounterIsHeldAndKept(t *testing.T) {
 	}
 }
 
-// R2-ENGINE-3040, R2-ENGINE-3273: a second-game recovery byte of 0 lasts 256
-// steps. The World holds the wait whole, its byte form keeps it, and a blow's
-// relax of 256 is a count the attack check admits.
-func TestSecondGameRecoveryByteZeroLasts256Steps(t *testing.T) {
-	w := wholeTickWorld(t)
-	if got := w.RecoverySteps(0); got != 256 {
-		t.Fatalf("second-game byte 0 lasts %d steps, want 256", got)
+// A recovery byte of 0 lasts 256 steps (HERO-196, R2-ENGINE-3040,
+// R2-ENGINE-3273). The World holds the wait whole, its byte form keeps it in
+// both games, and a blow's relax of 256 is a count the attack check admits.
+func TestRecoveryByteZeroLasts256Steps(t *testing.T) {
+	first := mustWorld(t, 1, Bounds{Width: 4, Height: 4}, []Entity{effectMage(1, 1, 1, 0), effectMage(2, 2, 2, 0)})
+	for _, w := range []*World{wholeTickWorld(t), first} {
+		recoveryByteZero(t, w)
+	}
+}
+
+func recoveryByteZero(t *testing.T, w *World) {
+	t.Helper()
+	if got := RecoverySteps(0); got != 256 {
+		t.Fatalf("byte 0 lasts %d steps, want 256", got)
 	}
 	w.entities[1].CastWait = 256
 	var back World
@@ -87,9 +94,5 @@ func TestSecondGameRecoveryByteZeroLasts256Steps(t *testing.T) {
 	e.HasAttackTarget, e.AttackTarget, e.AttackPhase, e.AttackCountdown = true, 2, AttackRelaxing, 256
 	if err := attackFault(e); err != nil {
 		t.Fatalf("relax of 256 refused: %v", err)
-	}
-	first := mustWorld(t, 1, Bounds{Width: 4, Height: 4}, nil)
-	if got := first.RecoverySteps(0); got != 0 {
-		t.Fatalf("first-game byte 0 lasts %d steps, want 0", got)
 	}
 }

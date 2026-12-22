@@ -253,7 +253,7 @@ const PictureCellUnits = 256
 // A negative dist answers the same as zero, so no input produces a negative
 // life.
 func CastFlight(picture, dist int) int {
-	return firstSpellPresentation.Flight(int32(picture), dist, 0)
+	return firstSpellPresentation.Flight(int32(picture), dist)
 }
 
 func CastFlies(picture int) bool { return CastFlight(picture, PictureCellUnits) > 0 }

@@ -40,12 +40,6 @@ type gameProfile struct {
 	// dropGold: how a hand gold drop finds its anchor unit (dropGoldRules,
 	// R2-ENGINE-4290).
 	dropGold dropGoldRule
-	// retimeAllCellEffects: action 29 updates every matching layer on the cell
-	// instead of stopping at the first match (R2-ENGINE-4296).
-	retimeAllCellEffects bool
-	// itemCast: how the item-cast arm admits an item and reads its cast spell
-	// (itemCastRules, R2-ENGINE-4318).
-	itemCast itemCastRule
 	// sessionSackPass: on a session map the world pass culls ground sacks past
 	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
 	sessionSackPass bool
@@ -114,9 +108,6 @@ type gameProfile struct {
 	// nativeEffectDriver: the world-effect driver table is created by the
 	// first projectile, not at construction.
 	nativeEffectDriver bool
-	// deathEffect: how a body's effects end at death and whether fall steps
-	// keep their timers (deathEffectRules, R2-ENGINE-1790, R2-ENGINE-786).
-	deathEffect deathEffectRule
 	// movers: no actor holds a Mover record; byte forms carrying one
 	// are refused, and the flee search keeps ScanRange (DIV-347).
 	movers moverRule
@@ -147,19 +138,6 @@ type gameProfile struct {
 	// castReach: unit-target reach rule for automatic and scroll casts
 	// (castReachRules, R2-ENGINE-348, R2-ENGINE-1143).
 	castReach castReachRule
-	// castRecovery: cast recovery narrowing rule (castRecoveryRules,
-	// R2-ENGINE-1261).
-	castRecovery castRecoveryRule
-	// weaponCastStamp: the activity stamp of a weapon-borne cast
-	// (weaponCastRuns).
-	weaponCastStamp weaponCastStampRule
-	// flight: the transports that wait the Euclidean distance (flightsBySpeed).
-	flight flightRule
-	// castPayTime: when a book cast at another unit or a cell pays
-	// (castPayTimeRule).
-	castPayTime castPayTimeRule
-	// castPay: cast debit order against application refusals (castPayRules).
-	castPay castPayRule
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
 	blowRelation blowRelationRule
 	// rayReach: the range bound on Prismatic Spray's side targets
@@ -167,8 +145,6 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
-	// castApproach: the cast approach's row; zero is the second game's.
-	castApproach castApproachRow
 	// worldListSweep: a group's candidate sweep walks the world list order,
 	// the actor traversal a save keeps, and not the entity order
 	// (AI-1490, R2-ENGINE-2176).
@@ -177,8 +153,6 @@ type gameProfile struct {
 	// projectileAim: the point a projectile aims at a unit
 	// (projectileAimPoints, AI-674).
 	projectileAim projectileAimRule
-	// areaHeading: where an area's heading comes from (areaHeadings).
-	areaHeading areaHeadingRule
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
@@ -201,9 +175,10 @@ type gameProfile struct {
 	// healArm: which units take the heal arm's reach condition and listed
 	// patient order (healArmTakers).
 	healArm healArmRule
-	// castSight: a book cast at a unit asks no sight of its caster or of
-	// a computer mage's Group, at the admission or the release; the spell's
-	// range alone bounds it (R2-ENGINE-1136, R2-ENGINE-1143).
+	// castSight: what a book cast at a unit asks of an invisible target, and
+	// whether a computer mage's asks its own or its Group's sight (owner,
+	// DIV-3957). The spell's range alone bounds any other cast at a unit in
+	// both games (MAGIC-340, MAGIC-348, R2-ENGINE-1136, R2-ENGINE-1143).
 	castSight castSightRule
 	// autoCastSight: whose sight the automatic choice takes (autoCastSights).
 	// Under the side's sight its cast's admission and release ask none
@@ -228,13 +203,6 @@ type gameProfile struct {
 	// nativeRegen: regeneration runs as a pass of the step, and each actor
 	// heals on its own phase (regenPass).
 	nativeRegen bool
-	// regenLife: the life state the pool pass restores a unit in. The second
-	// game restores nothing at health zero or below, an undying unit
-	// included (R2-ENGINE-1207).
-	regenLife LifeState
-	// regenBodyLoss: the pool pass takes one health from a unit between -9 and
-	// -1 on every fourth pass (R2-ENGINE-1207).
-	regenBodyLoss bool
 	// decayWalk: the decay pass's walk rule (decayPassRows).
 	decayWalk decayWalkRule
 	// decay: how the ladder reads a body's health (decayLadder).
@@ -372,8 +340,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				deathRollAt64:              false,
 				deathItemRoll:              false,
 				dropGold:                   dropGoldCheckedHead,
-				retimeAllCellEffects:       false,
-				itemCast:                   itemCastScroll,
 				sessionSackPass:            false,
 				sessionBless:               false,
 				silentDiplomacyColumn:      false,
@@ -397,7 +363,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cullClearsActionClock:      false,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,
-				deathEffect:                deathEffectTeardown,
 				movers:                     moversBuilt,
 				cellPlanes:                 cellPlanesKeptWhenHeld,
 				nativeObjects:              false,
@@ -408,19 +373,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionLeave:               placeSearch{},
 				closedRouteFarSearch:       false,
 				castReach:                  castReachFootprint,
-				castRecovery:               castRecoveryClamped,
-				weaponCastStamp:            weaponCastStampsStart,
-				flight:                     flightNamedRows,
-				castPayTime:                payAtAdmission,
-				castPay:                    castPayAfterRefusal,
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
-				castApproach:               firstGameCastApproach,
 				worldListSweep:             true,
 				nearSearchFootprint:        false,
 				projectileAim:              aimAtCentre,
-				areaHeading:                areaHeadingFacing,
 				retreatMode:                retreatModeUniform,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
@@ -439,8 +397,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
 				nativeRegen:                false,
-				regenLife:                  LifeAlive,
-				regenBodyLoss:              false,
 				decayWalk:                  sessionDecayWalk,
 				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP},
 				keepsCastRetain:            false,
@@ -474,8 +430,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				deathRollAt64:              true,
 				deathItemRoll:              true,
 				dropGold:                   dropGoldUncheckedHead,
-				retimeAllCellEffects:       true,
-				itemCast:                   itemCastAny,
 				sessionSackPass:            true,
 				sessionBless:               true,
 				silentDiplomacyColumn:      true,
@@ -499,7 +453,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cullClearsActionClock:      true,
 				formHoldsConstructedGroups: true,
 				nativeEffectDriver:         true,
-				deathEffect:                deathEffectTimerPass,
 				movers:                     moversNative,
 				cellPlanes:                 cellPlanesNative,
 				nativeObjects:              true,
@@ -510,19 +463,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionLeave:               secondGameSearch,
 				closedRouteFarSearch:       true,
 				castReach:                  castReachCell,
-				castRecovery:               castRecoveryLowByte,
-				weaponCastStamp:            weaponCastStampsRunEnd,
-				flight:                     flightEveryRow,
-				castPayTime:                payAtWindUp,
-				castPay:                    castPayBeforeRefusal,
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				castApproach:               castApproachRow{},
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
 				projectileAim:              aimAtSavedPoint,
-				areaHeading:                areaHeadingCells,
 				retreatMode:                retreatModeByClass,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
@@ -541,8 +487,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
 				nativeRegen:                true,
-				regenLife:                  LifeStanding,
-				regenBodyLoss:              true,
 				decayWalk:                  nativeDecayWalk,
 				decay:                      decayLadder{heroFloor: true},
 				keepsCastRetain:            true,

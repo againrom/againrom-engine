@@ -92,7 +92,7 @@ func TestASecondGameMageCastsFromTheSpellRangeNotItsSight(t *testing.T) {
 		{name: "Fire Arrow at 8 walks one cell", second: true, d: 8, size: 1, owner: 1, refusal: refusalTargetOutOfRange, x: 19, edge: 7},
 		{name: "a two-cell target whose nearest cell is 7 away", second: true, d: 7, size: 2, owner: 1, x: 20, edge: 7},
 		{name: "a computer mage's attack at 7", second: true, d: 7, size: 1, owner: 2, computer: true, x: 20, edge: 7},
-		{name: "first game: the caster's sight still gates", d: 7, size: 1, owner: 1, refusal: refusalTargetNotVisible},
+		{name: "first game: a player's mage at 7", d: 7, size: 1, owner: 1, x: 20, edge: 7},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := castDistanceRow(tc.second, tc.drain)
@@ -105,12 +105,6 @@ func TestASecondGameMageCastsFromTheSpellRangeNotItsSight(t *testing.T) {
 				order = attack
 			}
 			x, edge, ok := castDistanceRelease(t, w, order)
-			if !tc.second {
-				if ok {
-					t.Fatalf("first game: released at edge distance %d from x=%d past the caster's sight", edge, x)
-				}
-				return
-			}
 			if !ok || x != tc.x || edge != tc.edge {
 				t.Fatalf("release %v from x=%d at edge distance %d, want from x=%d at %d", ok, x, edge, tc.x, tc.edge)
 			}

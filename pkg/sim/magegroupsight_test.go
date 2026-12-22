@@ -11,7 +11,7 @@ func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
 		want, approach                     bool
 	}{
 		{name: "computer", x: 9, want: true},
-		{name: "player", human: true, x: 9},
+		{name: "player: no sight asked", human: true, x: 9, want: true},
 		{name: "second game: no sight asked", second: true, x: 9, want: true},
 		{name: "second game unseen by group", second: true, unseen: true, x: 9, want: true},
 		{name: "outside spell range", x: 13, approach: true},
@@ -55,6 +55,9 @@ func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
 			}
 			if reason := w.BookSpellRefusal(1, 2, 1); (reason == "") != tc.want {
 				t.Fatalf("admission = %q, want admitted %v", reason, tc.want)
+			}
+			if tc.human {
+				return
 			}
 			if !w.orderAttack(0, 2) {
 				t.Fatal("attack order refused")

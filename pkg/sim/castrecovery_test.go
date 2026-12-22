@@ -11,61 +11,49 @@ func castRecoveryWant(w *World, relax, term, complication int64) (draw, sum int6
 	return draw, relax + draw + term + complication
 }
 
-func TestCastRecoveryCountPerGameAndSource(t *testing.T) {
+// The recovery count is stored in a byte, and a byte of 0 counts 256 steps,
+// whatever the cast spends, in both games (HERO-196, R2-ENGINE-1261,
+// R2-ENGINE-3040).
+func TestCastRecoveryCountPerSource(t *testing.T) {
 	const complication = 20
 	rule := SpellRule{ID: 1, Complication: complication}
-	cases := []struct {
-		name      string
-		rule      castRecoveryRule
-		relax     int32
-		src       castOrigin
-		withBook  bool
-		wantClamp bool
+	for _, tc := range []struct {
+		name  string
+		relax int32
+		src   castOrigin
 	}{
-		{"first game book", castRecoveryClamped, 4, originBook, true, false},
-		{"first game staff", castRecoveryClamped, 4, originStaff, false, false},
-		{"first game scroll", castRecoveryClamped, 4, originScroll, false, false},
-		{"second game book", castRecoveryLowByte, 4, originBook, false, false},
-		{"second game staff", castRecoveryLowByte, 4, originStaff, false, false},
-		{"second game scroll", castRecoveryLowByte, 4, originScroll, false, false},
-		{"first game book over a byte", castRecoveryClamped, 250, originBook, false, true},
-		{"first game scroll over a byte", castRecoveryClamped, 252, originScroll, false, true},
-		{"second game book over a byte", castRecoveryLowByte, 250, originBook, false, false},
-		{"second game staff over a byte", castRecoveryLowByte, 254, originStaff, false, false},
+		{"book", 4, originBook}, {"staff", 4, originStaff}, {"scroll", 4, originScroll},
+		{"book over a byte", 250, originBook}, {"staff over a byte", 254, originStaff}, {"scroll over a byte", 252, originScroll},
 		// A relax of -1 asks for the relax that brings the low byte to 0.
-		{"second game book whose low byte is 0", castRecoveryLowByte, -1, originBook, false, false},
-		{"second game staff whose low byte is 0", castRecoveryLowByte, -1, originStaff, false, false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+		{"book whose low byte is 0", -1, originBook}, {"staff whose low byte is 0", -1, originStaff},
+	} {
+		for _, second := range []bool{false, true} {
 			e := spEnt(1, 3, 3)
 			e.Humanoid, e.Reaction, e.AttackRelax = true, 30, tc.relax
 			w := spWorld(t, 7, []SpellRule{rule}, e)
 			cadenceEquipWeightedWeapon(t, w, 1, 24)
-			w.game.castRecovery = tc.rule
+			if second {
+				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			}
 			var comp int64
 			if tc.src == originBook {
 				comp = complication
 			}
-			if tc.relax < 0 {
+			relax := tc.relax
+			if relax < 0 {
 				draw, _ := castRecoveryWant(w, 0, 2, comp)
-				tc.relax = int32(256 - draw - 2 - comp)
-				w.entities[0].AttackRelax = tc.relax
+				relax = int32(256 - draw - 2 - comp)
+				w.entities[0].AttackRelax = relax
 			}
-			_, sum := castRecoveryWant(w, int64(tc.relax), 2, comp)
-			want := sum
-			switch {
-			case tc.rule == castRecoveryLowByte && sum&0xff == 0:
+			_, sum := castRecoveryWant(w, int64(relax), 2, comp)
+			want := sum & 0xff
+			if want == 0 {
 				want = 256
-			case tc.rule == castRecoveryLowByte:
-				want = sum & 0xff
-			case (tc.src == originBook || tc.src == originScroll) && sum > 255:
-				want = 255
 			}
 			if got := w.castRecoveryTicks(0, tc.src, rule); got != want {
-				t.Fatalf("count %d, want %d (sum %d)", got, want, sum)
+				t.Errorf("%s, second %v: count %d, want %d (sum %d)", tc.name, second, got, want, sum)
 			}
-		})
+		}
 	}
 }
 

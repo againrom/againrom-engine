@@ -113,7 +113,7 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 			rule, known := w.findSpell(uint32(f.Spell))
 			drop := !w.spellIDTargetable(targetState, uint32(f.Spell))
 			if known {
-				drop = castPayRules[w.game.castPay].dropsTarget(targetState, rule)
+				drop = !rule.Restorative && !spellTargetable(targetState, rule)
 				if drop {
 					if cast.Phase == bookCharging {
 						drop = !w.spellActsOn(targetState, rule)

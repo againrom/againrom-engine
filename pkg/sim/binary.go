@@ -1931,7 +1931,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		// immediately above: an id naming no row this world's table loaded is a
 		// runtime answer (autoCast, spell.go) and not a decode-time fault.
 		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpell)
-		// A wait of wrappedRecovery writes its low byte 0 here; the second-game
+		// A wait of wrappedRecovery writes its low byte 0 here; the mission-save
 		// section names it (rom2SaveFlagWait).
 		b[o+219], _ = waitByte(e)
 		// THE MARK'S REMAINING TICKS ARE A WORD SINCE VERSION 50. It renders the
@@ -3367,9 +3367,8 @@ func (w *World) unmarshalBinary(data []byte) error {
 	if w.formGame != nil {
 		game = *w.formGame
 	}
-	itemCast := itemCastRules[game.itemCast]
 	for _, c := range scrolls {
-		if !itemCast.admits(c.Item) {
+		if !itemCastAdmits(c.Item) {
 			return fmt.Errorf("sim: invalid reserved scroll")
 		}
 	}

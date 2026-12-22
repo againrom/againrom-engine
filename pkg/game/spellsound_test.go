@@ -317,7 +317,9 @@ func TestARefusedCastAndAudioDisabledWorldStaySilent(t *testing.T) {
 				moved = tick
 			}
 		}
-		if started != 10 || moved != started+tpCharge {
+		// The mana is there from tick 10 on; the admission on tick 11 pays,
+		// starts the run and counts its own tick.
+		if started != 11 || moved != started+tpCharge-1 {
 			t.Fatalf("run started on tick %d and the caster moved on %d", started, moved)
 		}
 	})

@@ -65,26 +65,12 @@ func (w *World) startSpellAction(i int) {
 	w.entities[i].startAction(w.tick, 0)
 }
 
-// weaponCastStampRule is the activity stamp of a cast a weapon releases.
-type weaponCastStampRule uint8
-
-const (
-	// weaponCastStampsStart: the bare clock, as a book cast's (UNIT-535).
-	weaponCastStampsStart weaponCastStampRule = iota
-	// weaponCastStampsRunEnd: the end of the run, as a blow's.
-	weaponCastStampsRunEnd
-)
-
-// weaponCastRuns is what each rule adds to the clock.
-var weaponCastRuns = [...]func(w *World, e Entity) int64{
-	weaponCastStampsStart:  func(*World, Entity) int64 { return 0 },
-	weaponCastStampsRunEnd: func(w *World, e Entity) int64 { return w.chargeTicks(e) + relaxTicks(e) },
-}
-
-// swingStampRun is what a starting blow or weapon cast adds to its stamp.
+// swingStampRun is what a starting blow adds to its stamp. A cast a weapon
+// releases stamps the bare clock, as a book cast does (UNIT-535,
+// R2-ENGINE-1565).
 func (w *World) swingStampRun(e Entity, cast bool) int64 {
 	if cast {
-		return weaponCastRuns[w.game.weaponCastStamp](w, e)
+		return 0
 	}
 	return w.chargeTicks(e) + relaxTicks(e)
 }

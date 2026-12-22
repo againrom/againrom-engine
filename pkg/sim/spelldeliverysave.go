@@ -24,7 +24,7 @@ func deliveryPayloadSource(rule SpellRule, power int32, target int) savedPayload
 func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 	out := make([]SpellDeliverySaveState, 0, len(w.deliveries))
 	for _, d := range w.deliveries {
-		a := AreaSaveState{Key: cellKey(d.X, d.Y), Spell: d.Rule.ID, Radius: d.Rule.Radius, Mode: areaModeFor(d.Rule), Direction: w.areaHeading(d.FromX, d.FromY, d.X, d.Y, d.Facing, d.FixedFacing)}
+		a := AreaSaveState{Key: cellKey(d.X, d.Y), Spell: d.Rule.ID, Radius: d.Rule.Radius, Mode: areaModeFor(d.Rule), Direction: areaDirection(d.FromX, d.FromY, d.X, d.Y)}
 		if a.Mode == areaModeCloud {
 			a.Remaining = spellDurationOf(w.spellRow(), w.rules, d.Rule, d.Power, durationArea) - 1
 		}

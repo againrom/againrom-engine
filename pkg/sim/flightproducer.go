@@ -28,29 +28,14 @@ const (
 	ReleaseAtClient
 )
 
-type UnitLifeRule uint8
-
-const (
-	UnitLifeByPicture UnitLifeRule = iota
-	UnitLifeImmediate
-)
-
-var unitSegmentRules = [...]func(FlightPicture, int32, int32) int32{
-	UnitLifeByPicture: FlightPicture.segments,
-	UnitLifeImmediate: zeroUnitSegments,
-}
-
-func zeroUnitSegments(_ FlightPicture, _, _ int32) int32 { return 0 }
-
 type FlightPicture struct {
-	Present                  bool
-	Phases                   uint16
-	Homes                    bool
-	LifeTicks, LifeDivisor   int32
-	LifePhases, SecondRecord bool
-	UnitLife                 UnitLifeRule
-	CellLife                 int32
-	Drawn                    bool
+	Present                bool
+	Phases                 uint16
+	Homes                  bool
+	LifeTicks, LifeDivisor int32
+	SecondRecord           bool
+	CellLife               int32
+	Drawn                  bool
 }
 
 type FlightClass struct {
@@ -181,17 +166,11 @@ func (c FlightClass) castOffset(facing uint8, second bool) (int32, int32) {
 // ticks after it (SAV-1153, SAV-1157).
 func (c FlightClass) shotTick() int64 { return max(int64(c.ShootDelay), 0) }
 
-// unitSegments is the life of a unit caster's cast object.
-func (p FlightPicture) unitSegments(dx, dy int32) int32 {
-	return unitSegmentRules[p.UnitLife](p, dx, dy)
-}
-
+// segments is the life of a cast object, by its picture alone: the sender
+// writes one word, whatever the caster (MAGIC-CASTSPAWN-033, R2-ENGINE-445).
 func (p FlightPicture) segments(dx, dy int32) int32 {
 	if p.LifeDivisor > 0 {
 		return max(1, int32(256*isqrt64(int64(dx)*int64(dx)+int64(dy)*int64(dy)))/p.LifeDivisor)
-	}
-	if p.LifePhases {
-		return int32(p.Phases)
 	}
 	return p.LifeTicks
 }
@@ -226,7 +205,7 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 	}
 	dx, dy := c.castOffset(ev.Facing, p.SecondRecord)
 	rec := CastRecord{Caster: ev.Caster, Picture: picture, Phases: p.Phases, X: x + dx, Y: y + dy, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128,
-		Dir: ProjectileDirection(ev.ToX-ev.FromX, ev.ToY-ev.FromY), Segments: p.unitSegments(ev.ToX-ev.FromX, ev.ToY-ev.FromY), Owner: ev.Owner, Mark: w.flightMarks(obs)}
+		Dir: ProjectileDirection(ev.ToX-ev.FromX, ev.ToY-ev.FromY), Segments: p.segments(ev.ToX-ev.FromX, ev.ToY-ev.FromY), Owner: ev.Owner, Mark: w.flightMarks(obs)}
 	target, _ := w.Entity(ev.Target)
 	if !ev.AtCell && p.Homes && (ev.Target != 0 || ProjectileTargetKey(target) != 0) {
 		rec.Target, rec.HasTarget = ev.Target, true

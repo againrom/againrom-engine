@@ -19,7 +19,9 @@ func heightCell(x, y int, value byte) Terrain {
 	return Terrain{Height: h}
 }
 
-func TestActorDirectedCastRefusesACurrentlyHiddenTargetWithoutSideEffects(t *testing.T) {
+// A book cast at a unit its caster does not see starts all the same: the
+// admission tests no sight (MAGIC-340, MAGIC-348, AI-718).
+func TestActorDirectedCastTakesACurrentlyHiddenTarget(t *testing.T) {
 	t.Parallel()
 
 	rule := hlArrow()
@@ -29,15 +31,12 @@ func TestActorDirectedCastRefusesACurrentlyHiddenTargetWithoutSideEffects(t *tes
 	target.Owner = 2
 	w := visibilityWorld(t, heightCell(11, 10, 127), rule, caster, target)
 
-	events := StepObserved(w, []Command{spCast(1, 2, 1)})
-	got := w.entities[0]
-	if len(events) != 0 || len(w.bookCasts) != 0 || got.Mana != 50 || got.Facing != 64 ||
-		w.entities[1].HP != 100 || got.CastWait != 0 {
-		t.Fatalf("hidden cast changed state: events=%v pending=%d caster=%+v targetHP=%d",
-			events, len(w.bookCasts), got, w.entities[1].HP)
+	if w.castSeesEntity(0, 1) {
+		t.Fatal("fixture: the caster sees its target")
 	}
-	if why := w.BookSpellRefusal(1, 2, 1); why != "target not currently visible" {
-		t.Errorf("refusal = %q, want current visibility", why)
+	StepObserved(w, []Command{spCast(1, 2, 1)})
+	if len(w.bookCasts) != 1 {
+		t.Fatalf("a cast at a hidden unit did not start: %q", w.BookSpellRefusal(1, 2, 1))
 	}
 }
 
@@ -152,12 +151,14 @@ func TestPointCastDoesNotBorrowAutomaticHealVisibility(t *testing.T) {
 // ordered to attack a victim inside its reach that its own sight does not
 // reach loads the wind-up and the release lands. No body on the route tests
 // sight (R2-ENGINE-1136, R2-ENGINE-1138; first game MAGIC-403, MAGIC-410).
+// The wind-up stamps the bare clock (UNIT-535, R2-ENGINE-1565).
 func TestAWeaponSpellWindsUpAndLandsOnAHiddenTarget(t *testing.T) {
 	t.Parallel()
 	for _, second := range []bool{false, true} {
 		rule := wpnRule(6, 6, 5)
 		caster := wpnCaster(1, 10, 10, 1, 30, 2, 1)
 		caster.Owner, caster.ScanRange, caster.Facing = 1, 1, 64
+		caster.HealthRegenPeriod = 25
 		target := spEnt(2, 11, 10)
 		target.Owner = 2
 		w := visibilityWorld(t, heightCell(11, 10, 127), rule, caster, target)
@@ -175,6 +176,9 @@ func TestAWeaponSpellWindsUpAndLandsOnAHiddenTarget(t *testing.T) {
 		for n := 0; n < 24 && w.entities[1].HP == 100; n++ {
 			Step(w, nil)
 			wound = wound || w.entities[0].AttackPhase == AttackCasting
+			if c := w.entities[0].ActionClock; wound && (!c.Known || uint64(c.End) > w.tick) {
+				t.Fatalf("second game %v: stamp %+v at tick %d, want the bare clock", second, c, w.tick)
+			}
 		}
 		if !wound || w.entities[1].HP >= 100 {
 			t.Errorf("second game %v: wind-up loaded %v, target HP %d, want a landed release on the hidden target",

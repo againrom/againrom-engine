@@ -36,7 +36,7 @@ const (
 func (w *World) regenPass() {
 	const phases = healthRegenCycle / manaRegenCycle
 	pass := int64(int32(w.fullTick)) % phases
-	if w.game.regenBodyLoss && w.tick%manaRegenCycle == regenPhase && pass == 0 {
+	if w.tick%manaRegenCycle == regenPhase && pass == 0 {
 		w.regenBodyLoss()
 	}
 	if w.smoothRegen {
@@ -57,7 +57,9 @@ func (w *World) regenPass() {
 
 // regenBodyLoss takes one health from each on-map body above -10 the decay walk
 // lists, on the pass the pool pass loses health in. From -10 down the body is in
-// the dead state, which the pool pass leaves alone (R2-ENGINE-1207).
+// the dead state, which the pool pass leaves alone (R2-ENGINE-1207). The first
+// game's pools have no pass of the step; its session clock takes the same loss
+// at the same rate (decayLiveBody, HERO-DECAY-069).
 func (w *World) regenBodyLoss() {
 	for i := range w.entities {
 		if e := &w.entities[i]; !e.OffMap && e.Decay != DecayNone && e.InLife(LifeDecayWalk) && !decayAges(e.HP) {
@@ -132,7 +134,9 @@ func (w *World) regenerateEach(mana regenPart, health func(*Entity) (regenPart, 
 			w.regenerateOriginalCurrent(i, healthDue, mana, healthPart)
 			continue
 		}
-		if !e.InLife(w.game.regenLife) {
+		// Nothing is restored at health zero or below, an undying unit
+		// included (HERO-REGEN-021, R2-ENGINE-1207).
+		if !e.InLife(LifeStanding) {
 			continue
 		}
 		rate := e.regenerationRate(w.tick)

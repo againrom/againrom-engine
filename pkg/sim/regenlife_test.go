@@ -25,47 +25,21 @@ func restoredPools(t *testing.T, second, undying bool, hp int32) (int32, int32) 
 	return got.HP, got.Mana
 }
 
-// R2-ENGINE-1207: nothing is restored at zero health or below.
-func TestSecondGameRestoresNothingAtZeroHealthOrBelow(t *testing.T) {
+// Nothing is restored at zero health or below, an undying unit included, and
+// a unit above it gains both pools, in both games (HERO-REGEN-021,
+// R2-ENGINE-1207).
+func TestRestorationGateByHealth(t *testing.T) {
 	t.Parallel()
-	for _, undying := range []bool{false, true} {
-		for _, hp := range []int32{0, -1, -5} {
-			gotHP, gotMana := restoredPools(t, true, undying, hp)
-			if gotHP > hp || gotMana != 0 {
-				t.Errorf("undying %v at health %d: health %d, mana %d after 64 sub-ticks, want no gain", undying, hp, gotHP, gotMana)
+	for _, second := range []bool{false, true} {
+		for _, undying := range []bool{false, true} {
+			for _, hp := range []int32{0, -1, -5} {
+				if gotHP, gotMana := restoredPools(t, second, undying, hp); gotHP > hp || gotMana != 0 {
+					t.Errorf("second %v undying %v at health %d: health %d, mana %d after 64 sub-ticks, want no gain", second, undying, hp, gotHP, gotMana)
+				}
 			}
-		}
-	}
-}
-
-// A second-game unit above zero health gains both pools, undying or not.
-func TestSecondGameRestoresAboveZeroHealth(t *testing.T) {
-	t.Parallel()
-	for _, undying := range []bool{false, true} {
-		gotHP, gotMana := restoredPools(t, true, undying, 1)
-		if gotHP != 5 || gotMana != 6 {
-			t.Errorf("undying %v at health 1: health %d, mana %d, want 5 and 6", undying, gotHP, gotMana)
-		}
-	}
-}
-
-// The first game restores an undying unit at any health.
-func TestFirstGameRestorationGateByHealth(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		undying bool
-		hp      int32
-		gains   bool
-	}{
-		{false, 1, true}, {false, 0, false}, {false, -5, false},
-		{true, 1, true}, {true, 0, true}, {true, -5, true},
-	} {
-		gotHP, gotMana := restoredPools(t, false, c.undying, c.hp)
-		if gained := gotHP > c.hp && gotMana > 0; gained != c.gains {
-			t.Errorf("undying %v at health %d: health %d, mana %d, want gain %v", c.undying, c.hp, gotHP, gotMana, c.gains)
-		}
-		if !c.gains && (gotHP > c.hp || gotMana != 0) {
-			t.Errorf("undying %v at health %d: health %d, mana %d, want no gain", c.undying, c.hp, gotHP, gotMana)
+			if gotHP, gotMana := restoredPools(t, second, undying, 1); gotHP != 5 || gotMana != 6 {
+				t.Errorf("second %v undying %v at health 1: health %d, mana %d, want 5 and 6", second, undying, gotHP, gotMana)
+			}
 		}
 	}
 }

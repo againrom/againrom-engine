@@ -131,8 +131,8 @@ func TestACellCastReleasesWithoutAReachTest(t *testing.T) {
 }
 
 // TestACastReleasesAtATargetThatLeftSight: neither game's release asks the
-// caster's sight (MAGIC-403; R2-ENGINE-1136, R2-ENGINE-1138). The second
-// game's admission asks none either, so only the first game refuses anew.
+// caster's sight (MAGIC-403; R2-ENGINE-1136, R2-ENGINE-1138), and neither does
+// the admission (MAGIC-340, MAGIC-348).
 func TestACastReleasesAtATargetThatLeftSight(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		w := releaseWorld(t, second, hlArrow())
@@ -140,12 +140,8 @@ func TestACastReleasesAtATargetThatLeftSight(t *testing.T) {
 		relocate(t, w, 2, 2, 8)
 		admitCharging(t, w, 1, Cast(1, 2, 1))
 		relocate(t, w, 2, 4, 8)
-		want := refusalTargetNotVisible
-		if second {
-			want = ""
-		}
-		if r := w.BookSpellRefusal(1, 2, 1); r != want {
-			t.Fatalf("second=%v fixture: refusal %q, want %q", second, r, want)
+		if r := w.BookSpellRefusal(1, 2, 1); r != "" {
+			t.Fatalf("second=%v: a cast at a hidden target is refused: %q", second, r)
 		}
 		if events := releaseEvents(w, 1); len(events) == 0 {
 			t.Fatalf("second=%v: the cast at a hidden target released no event", second)

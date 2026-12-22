@@ -109,8 +109,10 @@ func engVictim(w *World, id EntityID) (EntityID, bool) {
 func TestAHostileGroupStartsAFightNobodyOrdered(t *testing.T) {
 	t.Parallel()
 
-	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}),
-		engFighterOne(1, 2, 5, 5), engFighterOne(2, 3, 5+engSight, 5))
+	// A recovery count of 0 would last 256 steps.
+	guard := engFighterOne(1, 2, 5, 5)
+	guard.AttackRelax = 1
+	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}), guard, engFighterOne(2, 3, 5+engSight, 5))
 	engRun(w, 1)
 	if v, held := engVictim(w, 1); !held || v != 2 {
 		t.Fatalf("after one decision the hostile unit holds victim %v/%v, want entity 2", v, held)
@@ -677,7 +679,7 @@ func TestReEngagingTheSameVictimDoesNotRestartTheCycle(t *testing.T) {
 	// before the blow ever did.
 	build := func(owner uint32, rel Relations) *World {
 		a, b := engFighter(1, owner, 5, 5), engFighter(2, 3, 5, 6)
-		a.AttackCharge = scriptCycle * 3
+		a.AttackCharge, a.AttackRelax = scriptCycle*3, 1
 		return engWorld(t, rel, a, b)
 	}
 	decided := build(2, engRel(t, [3]uint32{2, 3, 1}))

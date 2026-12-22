@@ -76,15 +76,6 @@ func (mw *mapWorld) releaseObservedPaints(paints []sim.AreaPaint) {
 	mw.world.ReleaseAreaPaints(paints)
 }
 
-// recordPhases is the phase count a picture's installed sheet holds, the
-// driver's frame clock, or 0 for a picture with no usable sheet.
-func (mw *mapWorld) recordPhases(picture int) uint16 {
-	if sheet := mw.projectiles.Sheet(picture); sheet != nil && sheet.Phases > 0 && sheet.Phases <= 65535 {
-		return uint16(sheet.Phases)
-	}
-	return 0
-}
-
 // spells is the spell presentation set of the World's own game.
 func (mw *mapWorld) spells() *data.SpellPresentation {
 	if mw.world == nil {

@@ -168,8 +168,10 @@ func TestAClampedEffectGivesBackExactlyWhatItTook(t *testing.T) {
 	}
 }
 
-// A refused Control Spirit remains free; a blocked admitted Teleport is paid.
-func TestControlSpiritRefusalAndTeleportPlacementHaveDistinctCosts(t *testing.T) {
+// A cast that then does nothing is paid all the same: the admission refuses
+// for mana alone and the application's refusal follows the payment (MAGIC-340,
+// MAGIC-465).
+func TestARefusedApplicationKeepsTheMana(t *testing.T) {
 	t.Run("control spirit at a fallen body", func(t *testing.T) {
 		caster := effectMage(1, 1, 1, 1<<25)
 		corpse := spEnt(2, 2, 1)
@@ -177,12 +179,12 @@ func TestControlSpiritRefusalAndTeleportPlacementHaveDistinctCosts(t *testing.T)
 			hlGhostTemplate(), caster, corpse)
 		w.entities[1].HP, w.entities[1].Decay = -10, DecayFallen
 		mana := spAt(t, w, 1).Mana
-		if r := w.BookSpellRefusal(1, 2, 25); r == "" {
-			t.Error("BookSpellRefusal reports a fallen body as an admissible Control Spirit target")
+		if r := w.BookSpellRefusal(1, 2, 25); r != "" {
+			t.Errorf("the order of a Control Spirit at a fallen body is refused: %s", r)
 		}
 		spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 25})
-		if got := spAt(t, w, 1).Mana; got != mana {
-			t.Fatalf("a refused Control Spirit spent %d mana", mana-got)
+		if got := spAt(t, w, 1).Mana; got != mana-30 {
+			t.Fatalf("a Control Spirit that raised nothing spent %d mana, want 30", mana-got)
 		}
 		if len(w.entities) != 2 {
 			t.Fatalf("the world holds %d entities, want the untouched 2", len(w.entities))
@@ -219,22 +221,24 @@ func TestControlSpiritRefusalAndTeleportPlacementHaveDistinctCosts(t *testing.T)
 		caster := effectMage(1, 2, 2, 1<<5)
 		target := spEnt(2, 3, 2)
 		target.TokenSize = 1
-		// SpellDuration 0 with a duration mode: lastingTicks answers 0, so
-		// attachEffect refuses and nothing lands.
+		// SpellDuration 0 with a duration mode: lastingTicks answers 0. The
+		// effect attaches and its first tick wraps the counter to 65535, where
+		// it stays (MAGIC-304, R2-ENGINE-1165).
 		rule := SpellRule{ID: 5, ManaCost: 7, School: 1, MaxRange: 8, TargetsUnit: true,
 			Defensive: true, SpellDuration: 0, EffectKind: EffectProtectionFire,
 			EffectMode: EffectDuration}
 		w := hlWorld(t, 0x1007, Relations{}, []SpellRule{rule}, caster, target)
 		mana := spAt(t, w, 1).Mana
-		if r := w.BookSpellRefusal(1, 2, 5); r == "" {
-			t.Error("BookSpellRefusal admits a row whose computed duration is zero")
+		if r := w.BookSpellRefusal(1, 2, 5); r != "" {
+			t.Errorf("a row whose computed duration is zero is refused at the order: %s", r)
 		}
 		spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 5})
-		if got := spAt(t, w, 1).Mana; got != mana {
-			t.Fatalf("a cast that attached nothing spent %d mana", mana-got)
+		if got := spAt(t, w, 1).Mana; got != mana-7 {
+			t.Fatalf("the cast spent %d mana, want 7", mana-got)
 		}
-		if len(w.attached) != 0 {
-			t.Fatalf("%d effect(s) attached on a zero duration", len(w.attached))
+		Step(w, nil)
+		if len(w.attached) != 1 || w.attached[0].Remaining != 65535 {
+			t.Fatalf("a zero duration holds %+v, want one effect standing at 65535", w.attached)
 		}
 	})
 }

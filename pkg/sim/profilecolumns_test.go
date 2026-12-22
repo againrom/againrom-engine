@@ -4,7 +4,7 @@ import "testing"
 
 // A profile that takes the other game's value of one column answers as that
 // game through the column's one routine: the fog stamp's owner gate, the heal
-// arm takers, the Self loop and the recovery byte.
+// arm takers and the Self loop.
 func TestEachProfileColumnTakesTheOtherGamesValue(t *testing.T) {
 	columns := []struct {
 		name   string
@@ -21,9 +21,6 @@ func TestEachProfileColumnTakesTheOtherGamesValue(t *testing.T) {
 		{"selfMark", func(p *gameProfile, from gameProfile) { p.selfMark = from.selfMark }, func(w *World) any {
 			w.MarkSelfDiplomacy(true, SelfSlot)
 			return w.entities[1].SuppressRewards
-		}},
-		{"castRecovery", func(p *gameProfile, from gameProfile) { p.castRecovery = from.castRecovery }, func(w *World) any {
-			return w.RecoverySteps(0)
 		}},
 	}
 	games := []ScriptDialect{ScriptROM1, ScriptROM2}

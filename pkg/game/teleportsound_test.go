@@ -104,7 +104,9 @@ func TestTeleportSoundOfEveryCastPath(t *testing.T) {
 		{"second game book turning", true, false, true, false, map[int][]int{11: {554}}},
 		{"second game queued scroll", true, true, false, true, map[int][]int{8: {554}, 24: {554}}},
 		{"second game scroll turning", true, true, true, false, map[int][]int{9: {554}}},
-		{"second game queued scroll turning", true, true, true, true, map[int][]int{9: {554}, 25: {554}}},
+		// The scroll's order ends the turn after the cast step of tick 1, so the
+		// admission pays and starts the run on tick 2.
+		{"second game queued scroll turning", true, true, true, true, map[int][]int{10: {554}, 25: {554}}},
 		{"first game queued scroll", false, true, false, true, map[int][]int{2: {560}, 18: {560}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -243,21 +243,15 @@ func TestItemCastEmptyOrNonSpellFirstEffectDropsItemWithoutCastingInBothGames(t 
 			t.Fatalf("cell cast of unit-only scroll lost item or started cast: stacks=%+v casts=%+v", stacks, w.ScrollCasts())
 		}
 
-		// R2-ENGINE-4318: the second game's item-cast arm accepts a bag weapon
-		// with castSpell first, runs its cast, and clears it at release without
-		// returning it to the bag; the first game refuses non-scroll kinds.
+		// The item-cast arm accepts a bag weapon with castSpell first, runs its
+		// cast, and clears it at release without returning it to the bag
+		// (AI-617, ITEM-259, R2-ENGINE-4318).
 		wWeap := spellPowerGameWorld(t, second, 23, []SpellRule{arrow}, rel, nil, caster, victim)
 		weap := ItemInstance{Code: 0x0101, Kind: 2, Price: 100, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 50<<16}}}
 		wWeap.carried[0] = []ItemStack{StackItem(weap, 1)}
 		Step(wWeap, []Command{UseScroll(1, 0, 2)})
-		if !second {
-			if len(wWeap.ScrollCasts()) != 0 {
-				t.Fatalf("first game accepted non-scroll weapon cast: %+v", wWeap.ScrollCasts())
-			}
-			return
-		}
 		if len(wWeap.ScrollCasts()) != 1 {
-			t.Fatalf("second game refused bag weapon item cast: %+v", wWeap.ScrollCasts())
+			t.Fatalf("the bag weapon's item cast was refused: %+v", wWeap.ScrollCasts())
 		}
 		for tick := 0; tick < 60 && len(wWeap.ScrollCasts()) > 0; tick++ {
 			Step(wWeap, nil)

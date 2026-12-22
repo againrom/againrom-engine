@@ -94,7 +94,9 @@ func TestScrollNativeRejectsBoundedMalformedReservation(t *testing.T) {
 		case "phase":
 			bad[at+4+19] = 2
 		case "item":
-			bad[at+4+20+2] = 3
+			// Its one effect is no longer castSpell.
+			k := bytes.IndexByte(bad[at+24:], 41)
+			bad[at+24+k] = 6
 		}
 		before := w.Hash()
 		if err := w.UnmarshalBinary(bad); err == nil {

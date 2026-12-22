@@ -3,7 +3,6 @@ package data
 import (
 	"againrom/pkg/rowtable"
 	"againrom/pkg/rules"
-	"againrom/pkg/sim"
 )
 
 type SpellLift uint8
@@ -71,13 +70,10 @@ const (
 type EffectPresentation struct {
 	ID int32
 	// The cast object lives LifeTicks updates; with LifeDivisor the
-	// caster-to-target distance over it, at least 1; with LifePhases the
-	// sheet's phase count. A zero life builds no object.
+	// caster-to-target distance over it, at least 1. A zero life shows no
+	// object: the first update ends it (MAGIC-CASTSPAWN-033, R2-ENGINE-691).
 	LifeTicks   int
 	LifeDivisor int
-	LifePhases  bool
-	// UnitLife selects a unit caster's cast object life rule.
-	UnitLife sim.UnitLifeRule
 	// Trail is which of the two trail sheets the object leaves, with
 	// HasTrail.
 	HasTrail bool
@@ -132,15 +128,11 @@ func (s *SpellPresentation) Drive(id int32) rules.EffectDrive {
 }
 
 // Flight is how many updates the cast object of id lives at a distance of
-// dist PictureCellUnits for a sheet of phases frames. A negative dist counts
-// as zero.
-func (s *SpellPresentation) Flight(id int32, dist, phases int) int {
+// dist PictureCellUnits. A negative dist counts as zero.
+func (s *SpellPresentation) Flight(id int32, dist int) int {
 	e := s.Effect(id)
-	switch {
-	case e.LifeDivisor > 0:
+	if e.LifeDivisor > 0 {
 		return atLeastOne(max(dist, 0) / e.LifeDivisor)
-	case e.LifePhases:
-		return max(phases, 0)
 	}
 	return e.LifeTicks
 }
@@ -277,10 +269,11 @@ var firstSpellPresentation = SpellPresentation{
 // than the chain's 13 and Blizzard's 16, the trail-free travel of 18 and
 // 40, the overlay join and LastSoundRow's silent slots are chosen:
 // DIV-3102..3104, DIV-3106. Teleport's two records of 21 updates are
-// R2-ENGINE-703's; Heal's and Drain Life's one update R2-ENGINE-691's, and a
-// unit caster's Poison Cloud and Curse object ends on its first update
-// (R2-ENGINE-691, R2-ENGINE-1520). An effect stands at the ground blended at
-// its point (R2-ENGINE-1518).
+// R2-ENGINE-703's; Heal's and Drain Life's one update R2-ENGINE-691's. A cast
+// object no row names ends on its first update: the packet's life word is 0,
+// from a unit caster or any other (R2-ENGINE-691, R2-ENGINE-1520,
+// R2-ENGINE-445, R2-ENGINE-1567). An effect stands at the ground blended at its
+// point (R2-ENGINE-1518).
 var secondSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)), SoundBase: 500, Lift: SpellLiftPoint,
 	BurstLight: burstLightSteps, BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
@@ -290,26 +283,18 @@ var secondSpellPresentation = SpellPresentation{
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},
 		{ID: 13, BurstLife: burstLifeFire, LightKind: LightBurst},
 		{ID: 15, Overlay: true},
-		{ID: 16, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 18, LifeDivisor: 200, LightKind: LightPoint, Light: LightStep{0, 16}},
-		{ID: 20, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 21, Overlay: true},
 		// The original's counter starts at -1 and voices at 8, with frame 8
 		// (R2-ENGINE-446), so the cue waits 9.
 		{ID: 23, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4},
-		{ID: 24, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 27, BurstLife: burstLifeAcid},
 		{ID: 28, LifeTicks: 13, LightKind: LightPath},
 		{ID: 30, LifeTicks: 13, Chain: true, LightKind: LightPath},
-		{ID: 34, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 40, LifeDivisor: 200, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 43, Overlay: true},
-		{ID: 46, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
-		{ID: 48, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 		{ID: 54, LifeTicks: 21, SecondRecord: true},
 		{ID: 56, LifeTicks: 1, Hidden: true},
 		{ID: 60, LifeTicks: 1},
-		{ID: 62, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
-		{ID: 64, LifePhases: true, UnitLife: sim.UnitLifeImmediate},
 	},
 }

@@ -248,6 +248,18 @@ modder or developer can notice gets no entry.
 - [ROM2] Equal items now join into one stack in the bag wherever they came from, as in the original.
 - [ROM2] The Flame Thrower no longer takes the shield off, as in the original.
 - [BASE] Map editor: a dialogue reply shown once no longer gets the variable that counts the script passes, so it is not gone from the start; a map that already has such a reply is reported with the dialogue and the reply when saved.
+- [ROM1] A flying spell now takes the time of its true distance, as in the original and the second game: along a diagonal it flies up to four tenths longer than before, along a row or a column as before. Only the Fire Ball did so until now.
+- [ROM1] A spell from the book can now be cast at a unit your caster does not see itself: it walks until the spell reaches and casts, as in the original. An invisible enemy still has to be detected first.
+- [ROM1] A spell that turns out to do nothing where it lands, such as Control Spirit on a body that is not yet bones, now costs its mana and trains the school all the same, as in the original; before, the order was refused.
+- [BASE] A caster who turns to his target and finds he is short of mana now waits facing it and casts as soon as he has enough; before, in the first game the order was dropped.
+- [ROM2] A mage or creature whose target is out of reach now follows a moving target the way it follows an enemy it attacks, and walks toward a cell it was told to cast at until the spell reaches.
+- [ROM1] An area spell cast at a unit, such as Acid Stream, now points from the caster to that unit, as in the original and the second game; before, it took the way the caster was facing.
+- [ROM2] A unit whose weapon casts a spell now returns to its faster recovery a little sooner after the cast: the wait is counted from the start of the cast, as in the original.
+- [ROM2] The short flash of a building's or a script's spell that hides at once for a unit's cast now hides at once for theirs too, as in the original.
+- [ROM1] A unit that a map made undying no longer restores health or mana while its health is zero or below, as in the second game.
+- [ROM1] The effects of worn items keep running on a fallen unit, as in the original; before, their time stood still until the unit rose or its body went.
+- [ROM1] The rest after a blow or a cast is counted in one byte, as in the original and the second game: a count of 256 or more starts again from its remainder, and a count of zero lasts 256 steps. A unit type of a mod or a map with an Attack relax of 0 now stands that long after about one blow in four.
+- [ROM1] The script action that sets the time of a spell's effect on a cell now sets it on every matching effect of that cell, as in the original; before, it stopped at the first one.
 
 ## 0.177.0
 

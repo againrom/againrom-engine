@@ -221,18 +221,24 @@ func TestSecondGameInsufficientManaChargesNothing(t *testing.T) {
 	})
 }
 
-func TestFirstGameHealRefusalFollowsPaymentAndAreaRefusalPrecedesIt(t *testing.T) {
+// A Heal its arm refuses has cost its mana and trained its school: the payment
+// and the training call stand before the arm (MAGIC-682, R2-ENGINE-1792).
+func TestAFirstGameRefusalFollowsThePayment(t *testing.T) {
 	t.Parallel()
 	t.Run("heal at minus ten", func(t *testing.T) {
 		heal := SpellRule{ID: 6, School: 5, ManaCost: 15, MaxRange: 8, DamageMin: 10, DamageMax: 20, TargetsUnit: true, Restorative: true}
 		caster := effectMage(1, 2, 2, 1<<6)
 		caster.Mana, caster.MaxMana = 100, 200
+		caster.GainsXP, caster.TypeID = true, PersistLow
 		target := spEnt(2, 4, 2)
 		w := spWorld(t, 16, []SpellRule{heal}, caster, target)
 		w.entities[1].HP, w.entities[1].Decay = -10, DecayBones
 		spRunCast(w, Cast(1, 2, 6))
 		if got := spAt(t, w, 1).Mana; got != 85 {
 			t.Fatalf("first-game Heal at -10 left %d mana, want 85 after the cost 15", got)
+		}
+		if got := spAt(t, w, 1).SkillXP[5]; got <= 0 {
+			t.Fatalf("first-game Heal at -10 trained its school by %d, want the cast award", got)
 		}
 	})
 
@@ -243,8 +249,8 @@ func TestFirstGameHealRefusalFollowsPaymentAndAreaRefusalPrecedesIt(t *testing.T
 		target := spEnt(2, 4, 2)
 		w := spWorld(t, 17, []SpellRule{staged}, caster, target)
 		spRunCast(w, CastAt(1, 7, CellPoint{X: 4, Y: 2}))
-		if w.castBookAt(0, 4, 2, 7, nil) || w.castSpell(0, 2, 7, nil) || spAt(t, w, 1).Mana != 100 {
-			t.Fatalf("first-game area refusal charged mana: got %d, want 100", spAt(t, w, 1).Mana)
+		if w.castBookAt(0, 4, 2, 7, nil) || w.castSpell(0, 2, 7, nil) || spAt(t, w, 1).Mana != 25 {
+			t.Fatalf("three refused area casts left %d mana, want 25 after three costs of 25", spAt(t, w, 1).Mana)
 		}
 	})
 }

@@ -3,32 +3,31 @@ package sim
 import "testing"
 
 func TestFlyingSpellWithZeroEffectSpeedIsRefusedBeforePayment(t *testing.T) {
-	assertRefused := func(w *World, how string, pay castPayRule) {
+	assertRefused := func(w *World, how string, second bool) {
 		for tick := 0; tick < 64; tick++ {
 			Step(w, nil)
 			if w.entities[0].Mana != 100 || len(w.deliveries) != 0 || w.entities[1].HP != 1000 {
-				t.Fatal("zero-speed flight paid, queued or landed", how, pay, tick, w.entities[0].Mana, len(w.deliveries), w.entities[1].HP)
+				t.Fatal("zero-speed flight paid, queued or landed", how, second, tick, w.entities[0].Mana, len(w.deliveries), w.entities[1].HP)
 			}
 		}
 	}
-	for _, pay := range []castPayRule{castPayAfterRefusal, castPayBeforeRefusal} {
+	for _, second := range []bool{false, true} {
 		build := func() *World {
 			w := deliveryTestWorld(t, 1)
-			if pay == castPayBeforeRefusal {
+			if second {
 				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 			}
-			w.game.castPay = pay
 			w.spells[0].EffectSpeed = 0
 			return w
 		}
 		direct := build()
 		if direct.castSpell(0, 2, 1, nil) {
-			t.Fatal("zero-speed flight was cast", pay)
+			t.Fatal("zero-speed flight was cast", second)
 		}
-		assertRefused(direct, "direct", pay)
+		assertRefused(direct, "direct", second)
 		commanded := build()
 		Step(commanded, []Command{spCast(1, 2, 1)})
-		assertRefused(commanded, "commanded", pay)
+		assertRefused(commanded, "commanded", second)
 	}
 	weapon := deliveryTestWorld(t, 1)
 	weapon.spells[0].EffectSpeed = 0
@@ -46,7 +45,7 @@ func TestFlyingSpellWithZeroEffectSpeedIsRefusedBeforePayment(t *testing.T) {
 	if len(scroll.carried[0]) != 1 {
 		t.Fatal("zero-speed flight consumed its scroll", len(scroll.carried[0]))
 	}
-	assertRefused(scroll, "scroll", castPayAfterRefusal)
+	assertRefused(scroll, "scroll", false)
 	if live := useScroll(200); len(live.carried[0]) == 1 && len(live.scrollCasts) == 0 && len(live.deliveries) == 0 {
 		t.Fatal("shipped-speed scroll was not used", len(live.carried[0]))
 	}

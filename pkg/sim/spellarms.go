@@ -44,9 +44,8 @@ type spellArm struct {
 	creatureAim      creatureAim // the first game's creature slot-cast aim (MAGIC-237, MAGIC-238)
 	caption          captionRow
 	// burst: each blast ends in one burst record, its picture 2*arm+9
-	// (ANIM-111, ANIM-112); speedFlight: a delivery waits the Euclidean
-	// distance over the row's effect speed (SAV-1155).
-	burst, speedFlight bool
+	// (ANIM-111, ANIM-112).
+	burst bool
 	// second is the second game's answers where its claims differ.
 	second secondArmRow
 }
@@ -216,7 +215,7 @@ const PrismaticSpellID = 14
 
 var spellArms = [...]spellArm{
 	{arm: 1, creatureAim: creatureAimVictim, second: renews},
-	{arm: 2, creatureAim: creatureAimVictimCell, burst: true, speedFlight: true, second: secondArmRow{keepsLarger: true, scoreRadius: 1, leadCandidate: true}},
+	{arm: 2, creatureAim: creatureAimVictimCell, burst: true, second: secondArmRow{keepsLarger: true, scoreRadius: 1, leadCandidate: true}},
 	{arm: 3, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2, leadCandidate: true}},
 	{arm: 4, selfAimed: true, second: renews},
 	{arm: 5, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 2, autoCastNoRole},
@@ -412,12 +411,9 @@ var (
 	burstArm      = armWith(func(a spellArm) bool { return a.burst })
 )
 
-// rowIDBursts and rowIDFliesBySpeed read a row id as an arm: whatever arm a
-// row runs, only the id of Fire Ball's arm bursts and flies by its speed. The
-// area walk reads rowIDBursts in both games; the first game's delivery reads
-// rowIDFliesBySpeed, the second game's reads the arm's form (flightsBySpeed).
-func rowIDBursts(id uint16) bool       { return spellArmOf(id).burst }
-func rowIDFliesBySpeed(id uint16) bool { return spellArmOf(id).speedFlight }
+// rowIDBursts reads a row id as an arm: whatever arm a row runs, only the id
+// of Fire Ball's arm bursts. The area walk reads it in both games.
+func rowIDBursts(id uint16) bool { return spellArmOf(id).burst }
 
 // autoCastArmsAt is the arms of auto-cast level 1..3, in the level's order.
 func autoCastArmsAt(level int8) []uint16 {

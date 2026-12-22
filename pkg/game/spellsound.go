@@ -150,7 +150,7 @@ func (mw *mapWorld) scheduleBlastSound(spell uint16, owner uint32, from, to imag
 		set := mw.spells()
 		picture := int32(data.CastPicture(int(spell)))
 		if set.Travels(picture) {
-			delay = set.Flight(picture, castDistance(from, to), int(mw.recordPhases(int(picture))))
+			delay = set.Flight(picture, castDistance(from, to))
 		}
 	}
 	source := "spell-effect"

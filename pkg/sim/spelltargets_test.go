@@ -216,7 +216,7 @@ func TestAreaHitsChoosesWhichSidesABlastReaches(t *testing.T) {
 		rule := blastRule(1)
 		rule.AreaHits = tc.hits
 		w, ids := areaHitsWorld(t, rule)
-		w.landAreaFacing(rule, 0, 1, true, 6, 6, 6, 6, 0, false, nil)
+		w.landArea(rule, 0, 1, true, 6, 6, 6, 6, nil)
 		for i, id := range ids {
 			if hit := spAt(t, w, id).HP < 100; hit != tc.want[i] {
 				t.Errorf("area_hits %d: unit %d hit=%v, want %v", tc.hits, id, hit, tc.want[i])

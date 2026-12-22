@@ -343,7 +343,12 @@ func TestABlowLandsOnTheChargeThAdvanceAndThePeriodIsTheCycle(t *testing.T) {
 		}
 		lo := wantFirst + wantRelax + 2 // the two scheduler boundary turns
 		for k := 1; k < len(falls); k++ {
-			if gap := falls[k] - falls[k-1]; gap < lo || gap > lo+relaxJitter {
+			gap := falls[k] - falls[k-1]
+			// A recovery count of 0 lasts 256 steps (HERO-196, R2-ENGINE-3040).
+			if wantRelax == 0 && gap == lo+256 {
+				continue
+			}
+			if gap < lo || gap > lo+relaxJitter || wantRelax == 0 && gap == lo {
 				t.Errorf("charge %d relax %d: blows %d and %d are %d advance(s) apart, want %d to %d",
 					tc.charge, tc.relax, k-1, k, gap, lo, lo+relaxJitter)
 			}

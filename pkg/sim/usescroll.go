@@ -135,36 +135,10 @@ func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
 	return itemCastSpell(item)
 }
 
-// itemCastRule selects how the item-cast arm admits an item and reads its
-// cast spell.
-type itemCastRule uint8
-
-const (
-	// itemCastScroll admits only scroll-kind items and reads the spell as a
-	// scroll.
-	itemCastScroll itemCastRule = iota
-	// itemCastAny admits any bag item whose effects fit and reads the item's
-	// first castSpell effect (R2-ENGINE-4318).
-	itemCastAny
-)
-
-// itemCastRow holds one itemCastRule's bodies: the class test before the
-// first effect is read, and the reader of the item's cast spell.
-type itemCastRow struct {
-	admits func(item ItemInstance) bool
-	spell  func(item ItemInstance) (uint16, ScrollPower, bool)
-}
-
-var itemCastRules = [...]itemCastRow{
-	itemCastScroll: {
-		admits: scrollKind,
-		spell:  ScrollSpell,
-	},
-	itemCastAny: {
-		admits: func(item ItemInstance) bool { return item.Price >= 0 && len(item.Effects) <= 64 },
-		spell:  itemCastSpell,
-	},
-}
+// itemCastAdmits is the item-cast arm's test before the first effect is read:
+// a well-formed item of any class (AI-617, ITEM-259, R2-ENGINE-4318). The
+// pack window offers scrolls alone (ScrollSpell).
+func itemCastAdmits(item ItemInstance) bool { return item.Price >= 0 && len(item.Effects) <= 64 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
 	if ci < 0 || ci >= len(w.entities) || index < 0 || index >= len(w.carried[ci]) || index > 65535 {
@@ -182,16 +156,15 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	// ITEM-259, AI-617, R2-ENGINE-2259, R2-ENGINE-4318: the scroll arm takes
 	// one unit from the pack before testing the first effect; an empty list or
 	// another first kind ends the arm with no cast started and no return. The
-	// second game tests no item class (a bag weapon with castSpell first casts).
-	row := itemCastRules[w.game.itemCast]
-	if !row.admits(item) {
+	// arm tests no item class (a bag weapon with castSpell first casts).
+	if !itemCastAdmits(item) {
 		return false
 	}
 	if len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
 		w.consumeCarriedUnit(ci, index)
 		return false
 	}
-	id, _, ok := row.spell(item)
+	id, _, ok := itemCastSpell(item)
 	r.spell = uint32(id)
 	rule, found := w.findSpell(uint32(id))
 	if !ok || !found || !spellApplicable(rule) {
@@ -597,7 +570,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 				obs.recordRelocation(w.entities[ci], a.X, a.Y)
 			}
 		} else if rule.Area {
-			applied = w.landAreaFacing(rule, uint16(power), a.ID, true, a.X, a.Y, c.X, c.Y, a.Facing, true, obs)
+			applied = w.landArea(rule, uint16(power), a.ID, true, a.X, a.Y, c.X, c.Y, obs)
 		}
 		if applied {
 			w.markSpellEffect(ci, rule.ID)
@@ -622,7 +595,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		applied = len(victims) != 0
 	} else if rule.Area {
 		ax, ay := unitAimCell(&w.entities[ti])
-		applied = w.landAreaAimed(areaAim{Target: c.Target, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, a.Facing, true, obs)
+		applied = w.landAreaAimed(areaAim{Target: c.Target, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, obs)
 	} else if arm.controlSpirit {
 		// The arm finds its corpse by the target's cell and never reads the
 		// target object (MAGIC-251).

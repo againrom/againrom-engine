@@ -116,8 +116,8 @@ func TestFireBallBurstSurvivesTheByteForm(t *testing.T) {
 }
 
 // The Fire_Ball transport waits the truncated Euclidean distance over the
-// row's speed (ANIM-111, SAV-1149); a Firebolt keeps the cell metric.
-func TestFireBallTransportWaitsTheEuclideanDistance(t *testing.T) {
+// row's speed, and so does a Fire Arrow (ANIM-111, SAV-1149, MAGIC-SHAPE-008).
+func TestAFlightWaitsTheEuclideanDistance(t *testing.T) {
 	for _, tc := range []struct {
 		spell    uint16
 		toX, toY int32
@@ -126,7 +126,7 @@ func TestFireBallTransportWaitsTheEuclideanDistance(t *testing.T) {
 		{fireBallSpell, 5, 1, 8},  // 1024 units straight
 		{fireBallSpell, 5, 4, 10}, // 4 cells by 3 cells = 1280 units
 		{fireBallSpell, 4, 4, 8},  // 3 cells by 3 cells = 1086 units
-		{1, 5, 4, 8},              // Chebyshev: 4 cells
+		{1, 5, 4, 10},             // Fire Arrow measures the same
 	} {
 		w := deliveryTestWorld(t, tc.spell)
 		w.spells[0].Area, w.spells[0].TargetsUnit, w.spells[0].Distribution, w.spells[0].Radius = true, false, distributionDiamond, 1

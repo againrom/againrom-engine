@@ -55,7 +55,6 @@ var spellArmCapabilities = map[string]func(arm spellArm, rule SpellRule, row *sp
 	"powerDuration": func(_ spellArm, rule SpellRule, row *spellRow) int { return boolAnswer(row.second(rule).powerDuration) },
 	"creatureAim":   func(r spellArm, _ SpellRule, _ *spellRow) int { return int(r.creatureAim) },
 	"burst":         func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.burst) },
-	"speedFlight":   func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.speedFlight) },
 	"healID": func(r spellArm, _ SpellRule, _ *spellRow) int {
 		return boolAnswer(r.heals && uint32(r.arm) == uint32(healingArm))
 	},
@@ -92,7 +91,7 @@ func spellArmRecordOf(name string) (armAnswers, bool) {
 // spellArmFieldQuestions names, per field of a row, the questions it answers.
 var spellArmFieldQuestions = map[string][]string{
 	"applies": {"applies"}, "atActor": {"atActor"}, "drain": {"drain"}, "heals": {"heals", "healID"},
-	"creatureAim": {"creatureAim"}, "caption": {"caption"}, "burst": {"burst"}, "speedFlight": {"speedFlight"},
+	"creatureAim": {"creatureAim"}, "caption": {"caption"}, "burst": {"burst"},
 	"prismatic": {"prismatic"}, "teleport": {"teleport"}, "pointTarget": {"pointTarget"},
 	"fastRange": {"fastRange"}, "manualOnly": {"manualOnly"}, "controlSpirit": {"controlSpirit"},
 	"summon": {"summon"}, "stoneCurse": {"stoneCurse"}, "invisibility": {"invisibility"},

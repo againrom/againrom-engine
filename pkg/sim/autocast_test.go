@@ -382,7 +382,7 @@ func TestTwoWorldsAutocastingFromTheSameStateStayByteIdentical(t *testing.T) {
 
 	build := func() *World {
 		caster := acCaster(1, 2, 2, 50, (1<<1)|(1<<6), 1)
-		caster.Owner = 1
+		caster.Owner, caster.AttackRelax = 1, 1
 		healer := acCaster(4, 2, 3, 50, 1<<6, 6)
 		healer.Owner = 1
 		enemy := spEnt(2, 4, 4)

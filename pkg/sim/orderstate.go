@@ -131,7 +131,7 @@ func (w *World) CastWindUp(id EntityID) (start CastStart, elapsed int, ok bool) 
 		c := w.bookCasts[s.bookAt]
 		f := c.flight()
 		rule, known := w.bookSpell(e, uint32(f.Spell))
-		if !known || !w.bookAdmitted(ci, c, rule) || c.Remaining == charge && !w.paidAtAdmission(c) &&
+		if !known || !bookAdmitted(c, rule) || c.Remaining == charge && !c.Paid &&
 			(w.stepHoldsCast(ci) || w.castHeldNextTick(ci, c)) {
 			return CastStart{}, 0, false
 		}

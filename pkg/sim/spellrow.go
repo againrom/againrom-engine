@@ -29,36 +29,30 @@ type spellRow struct {
 	armRows bool
 	// durationWraps: the slow law's duration word keeps the low 16 bits of
 	// its product, with no ceiling (R2-ENGINE-4046).
-	durationWraps     bool
-	pulseBeforeFreeze bool
-	pulseAboveCeiling bool
+	durationWraps bool
 }
 
 // spellRows holds each game's spell row; every row names every column.
 var spellRows = [rules.SpellGameSecond + 1]spellRow{
 	rules.SpellGameFirst: {
-		spanFloor:         0,
-		drainAstral:       false,
-		drainWord:         true,
-		drainCredits:      false,
-		wholeColumns:      true,
-		poisonDivisor:     30,
-		armRows:           false,
-		durationWraps:     false,
-		pulseBeforeFreeze: false,
-		pulseAboveCeiling: true,
+		spanFloor:     0,
+		drainAstral:   false,
+		drainWord:     true,
+		drainCredits:  false,
+		wholeColumns:  true,
+		poisonDivisor: 30,
+		armRows:       false,
+		durationWraps: false,
 	},
 	rules.SpellGameSecond: {
-		spanFloor:         1,
-		drainAstral:       true,
-		drainWord:         false,
-		drainCredits:      true,
-		wholeColumns:      true,
-		poisonDivisor:     45,
-		armRows:           true,
-		durationWraps:     true,
-		pulseBeforeFreeze: true,
-		pulseAboveCeiling: true,
+		spanFloor:     1,
+		drainAstral:   true,
+		drainWord:     false,
+		drainCredits:  true,
+		wholeColumns:  true,
+		poisonDivisor: 45,
+		armRows:       true,
+		durationWraps: true,
 	},
 }
 

@@ -186,11 +186,11 @@ func (w *World) manualCastContinues(c Command) bool {
 }
 
 // manualCastApproach reports a player's book cast refused for reach alone, or
-// at a unit the caster cannot see but a unit of its player can. The original's
-// setter parks it, its executor walks the caster into reach and its admission
-// tests no sight (MAGIC-340, MAGIC-239, MAGIC-348); here the order walks and
-// casts once the spell's range covers the target (approachRefusal). The second
-// game's admission asks no sight (castSight), so only reach refuses it.
+// at an invisible unit that a unit of its player detects and the caster does
+// not (castSight). The original's setter parks it, its executor walks the
+// caster into reach and its admission tests no sight (MAGIC-340, MAGIC-239,
+// MAGIC-348); here the order walks and casts once the spell's range covers the
+// target (approachRefusal).
 func (w *World) manualCastApproach(c Command) bool {
 	i := indexOfEntity(w.entities, c.Entity)
 	if i < 0 || w.computerControlledUnit(w.entities[i]) {

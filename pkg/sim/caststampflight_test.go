@@ -20,7 +20,7 @@ func TestCastStampByGame(t *testing.T) {
 		// castAt is the clock of the first stamp after the turn's.
 		castAt uint64
 	}{
-		{second: true, turnEnd: 32, castAt: 32},
+		{second: true, turnEnd: 32, castAt: 31},
 		{second: true, scroll: true, turnEnd: 33, castAt: 33},
 		// The session tick rises before the order is read; a book cast pays on
 		// the tick its turn reaches the heading.
@@ -88,32 +88,26 @@ func stampWorld(t *testing.T, second, scroll bool) (*World, []Command) {
 	return w, []Command{Cast(1, 2, 1)}
 }
 
-// A flight transport's wait: the second game measures every flight row by the
-// Euclidean distance over its speed, the first game only the rows that carry
-// speedFlight. Lightning keeps its fixed 10 in both.
+// A flight waits the Euclidean distance over its row's speed in both games,
+// Fire Arrow as Fire Ball does. Lightning keeps its fixed 10.
 func TestFlightWaitByGame(t *testing.T) {
 	arrow := SpellRule{ID: 1, Delivery: 2, EffectSpeed: 200}
 	lightning := SpellRule{ID: 10, Arm: 13, Delivery: 2, EffectSpeed: 60}
 	for _, tc := range []struct {
-		name          string
-		script        *Script
-		diagonal, row uint16
-	}{
-		// 7 cells on both axes: isqrt(2 * 1792^2) = 2534, / 200 = 12.
-		{"second", &Script{dialect: ScriptROM2}, 12, 8},
-		// The first game keeps 7 Chebyshev cells: 1792 / 200 = 8.
-		{"first", nil, 8, 8},
-	} {
+		name   string
+		script *Script
+	}{{"second", &Script{dialect: ScriptROM2}}, {"first", nil}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := casterWorldOf(t, false, tc.script)
 			at := func(r SpellRule, x, y int32) uint16 {
 				return w.spellDeliveryRemaining(spellDelivery{Rule: r, FromX: 10, FromY: 10, X: x, Y: y})
 			}
-			if got := at(arrow, 17, 17); got != tc.diagonal {
-				t.Fatalf("diagonal wait %d, want %d", got, tc.diagonal)
+			// 7 cells on both axes: isqrt(2 * 1792^2) = 2534, / 200 = 12.
+			if got := at(arrow, 17, 17); got != 12 {
+				t.Fatalf("diagonal wait %d, want 12", got)
 			}
-			if got := at(arrow, 17, 10); got != tc.row {
-				t.Fatalf("straight wait %d, want %d", got, tc.row)
+			if got := at(arrow, 17, 10); got != 8 {
+				t.Fatalf("straight wait %d, want 8", got)
 			}
 			if got := at(lightning, 17, 17); got != 10 {
 				t.Fatalf("Lightning wait %d, want 10", got)

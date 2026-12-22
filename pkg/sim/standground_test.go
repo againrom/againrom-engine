@@ -275,7 +275,9 @@ func TestHoldNeverApproachesAHostileBeyondReach(t *testing.T) {
 func TestHoldPressedAgainstAHostileInReachKeepsTheFight(t *testing.T) {
 	t.Parallel()
 
-	w := standWorld(t, swarmFighter(1, SelfSlot, 5, 10), swarmFighter(2, 3, 6, 10))
+	fighter := swarmFighter(1, SelfSlot, 5, 10)
+	fighter.AttackRelax = 1
+	w := standWorld(t, fighter, swarmFighter(2, 3, 6, 10))
 	Step(w, []Command{Attack(1, 2)})
 	for range 20 {
 		Step(w, nil)

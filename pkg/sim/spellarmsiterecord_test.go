@@ -20,11 +20,9 @@ var spellArmSiteRecord = map[string]armAnswers{
 		9: int(creatureAimStepCell), 26: int(creatureAimStepCell),
 	}),
 	"healID": bothGames(armSet(6)),
-	// burst: a blast of the row ends in a burst record; speedFlight: the
-	// row's delivery waits the Euclidean distance over its effect speed.
-	// Both read the row id, in both games.
-	"burst":       bothGames(armSet(2)),
-	"speedFlight": bothGames(armSet(2)),
+	// burst: a blast of the row ends in a burst record. It reads the row id,
+	// in both games.
+	"burst": bothGames(armSet(2)),
 }
 
 // siteBursts is how many burst records one radius-0 blast of a row with id
@@ -42,15 +40,8 @@ func siteBursts(id uint16, second bool) int {
 		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 	}
 	w.SetBurstPhases(11)
-	w.landAreaFacing(rule, 0, 1, true, 2, 2, 16, 16, 0, false, nil)
+	w.landArea(rule, 0, 1, true, 2, 2, 16, 16, nil)
 	return len(burstCells(w))
-}
-
-// siteSpeedFlight reports a delivery of a row with id id, effect speed 3,
-// that waits the Euclidean rather than the Chebyshev distance.
-func siteSpeedFlight(id uint16, second bool) bool {
-	d := spellDelivery{Rule: SpellRule{ID: id, Arm: 2, EffectSpeed: 3}, X: 10, Y: 10}
-	return (&World{}).spellDeliveryRemaining(d) != spellDeliveryTicks(d.Rule, 0, 0, 10, 10)
 }
 
 // siteHealWorld is a defending escort whose book knows ids 1 to 31, each a
@@ -106,7 +97,6 @@ func siteAnswers(t *testing.T, arm uint16, second bool, escort, unarmed uint32) 
 		"creatureAim": int(creatureAimOf(uint32(arm))),
 		"healID":      heal,
 		"burst":       boolAnswer(siteBursts(arm, second) == 1),
-		"speedFlight": boolAnswer(siteSpeedFlight(arm, second)),
 	}
 }
 
