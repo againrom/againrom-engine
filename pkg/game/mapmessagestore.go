@@ -115,6 +115,12 @@ func (x *MapInspector) eventTextAddress(source string, st messageStore) textAddr
 	return st.files.at(n)
 }
 
+// outsideCampaign reports that the game reads the map's texts from the file
+// that holds no briefing and no sub-objective (R2-ENGINE-5588).
+func (x *MapInspector) outsideCampaign(source string, st messageStore) bool {
+	return st.taskFile != nil && x.eventTextAddress(source, st).row != st.taskFile
+}
+
 // openSectionFile reads the store's text file into the pages of a workspace:
 // the file of the mod holding the map when it carries one for this install's
 // language, else the install's own. A file the editor cannot hold leaves
@@ -667,12 +673,17 @@ func (s *mapInspectionEdits) messagePage(n uint32) (string, bool) {
 // withBriefing adds to f the briefing and the sub-objectives the Task window
 // shows, as pageText reads them, where the workspace holds the mission's
 // task pages: page files, or the sections of the mission's own text file.
+// A map played outside the campaign has neither text, which NoBriefing says.
 func (s *mapInspectionEdits) withBriefing(f ui.InspectionMapFacts) ui.InspectionMapFacts {
 	if s.model == nil || !s.row().offersScope("pages") || s.prepareWorkspace() != nil || s.workspace == nil {
 		return f
 	}
 	st, w := s.row().messages, s.workspace
-	if w.Sections != "" && (st.taskFile == nil || s.inspector.eventTextAddress(s.source, st).row != st.taskFile) {
+	if w.Sections != "" && s.inspector.outsideCampaign(s.source, st) {
+		f.NoBriefing = s.inspector.word("editor.panel.nobriefing")
+		return f
+	}
+	if w.Sections != "" && st.taskFile == nil {
 		return f
 	}
 	f.HasBriefing, f.BriefingPage = true, st.task

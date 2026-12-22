@@ -109,21 +109,23 @@ func TestSecondMapBrushRefusesTheEdgeRing(t *testing.T) {
 }
 
 // The parts no claim reads stay refused in the second game's words: an object
-// class, a forest and a bridge value other than paint and erase. Random heights write the
-// height plane inside the edge ring alone.
+// class the second game's list does not offer, a forest of it, and a bridge
+// value other than paint and erase. Random heights write the height plane
+// inside the edge ring alone.
 func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	x, host, was := secondBrushHost(t)
+	notClass := fmt.Sprintf(x.word("editor.err.notclass"), 3)
 	refusals := []struct {
 		op   ui.BrushStroke
-		word string
+		want string
 	}{
-		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 3, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondobjects"},
-		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 0, Forest: ui.BrushForest{Kinds: []int{3}, Share: 50}, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondobjects"},
-		{ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 2, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondbridge"},
+		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 3, Cells: []image.Point{{X: 12, Y: 12}}}, notClass},
+		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 0, Forest: ui.BrushForest{Kinds: []int{3}, Share: 50}, Cells: []image.Point{{X: 12, Y: 12}}}, notClass},
+		{ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 2, Cells: []image.Point{{X: 12, Y: 12}}}, x.word("editor.map.secondbridge")},
 	}
 	for _, r := range refusals {
-		if _, err := host.Paint(r.op); err == nil || err.Error() != x.word(r.word) {
-			t.Fatalf("plane %d: not refused with %s: %v", r.op.Plane, r.word, err)
+		if _, err := host.Paint(r.op); err == nil || err.Error() != r.want {
+			t.Fatalf("plane %d: not refused with %q: %v", r.op.Plane, r.want, err)
 		}
 	}
 	if _, ok := ui.Seam[ui.InspectionWholeMap](host); !ok {

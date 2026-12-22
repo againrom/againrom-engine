@@ -38,9 +38,12 @@ type InspectionMapFacts struct {
 	// them). Objectives are the sub-objectives the window may show below
 	// it, in number order, and NewObjective the page a new one takes, ""
 	// when no more fit.
-	Briefing       string
-	BriefingPage   string
-	HasBriefing    bool
+	Briefing     string
+	BriefingPage string
+	HasBriefing  bool
+	// NoBriefing is the words the Briefing line shows for a map the game
+	// gives no briefing and no sub-objectives; "" shows no line.
+	NoBriefing     string
 	Objectives     []InspectionObjective
 	NewObjective   string
 	Mode           uint32 // type-0 +0x70
@@ -165,6 +168,8 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		if f.NewObjective != "" {
 			lines = append(lines, mapLine{label: e.word("editor.panel.objectivenew"), value: e.word("editor.panel.objectiveadd"), link: linkPage, page: f.NewObjective})
 		}
+	} else if f.NoBriefing != "" {
+		lines = append(lines, mapLine{label: e.word("editor.panel.briefing"), value: f.NoBriefing})
 	}
 	if f.Reads != "" {
 		lines = append(lines, mapLine{label: e.word("editor.panel.reads"), value: f.Reads})

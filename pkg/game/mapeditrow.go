@@ -45,9 +45,9 @@ type editRow struct {
 	// unitNoRowKeys are the unit record's keys the no-row line names: the first
 	// that is not 0, else the last.
 	unitNoRowKeys []unitKeyField
-	// unitBookWord is the word the unit window states for the unit's spell
-	// book and maximum mana and the refusal of a book edit; "" offers both.
-	unitBookWord    string
+	// unitBookNote is the words under the unit window's spell book where the
+	// format's record differs from the first game's; "": the first game's.
+	unitBookNote    string
 	structureLabels []structureLabel
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
@@ -64,13 +64,16 @@ type editRow struct {
 	// format whose difficulty block is not the first game's; zero: the first
 	// game's.
 	sheetWords sheetWords
-	// sceneryLabel and sceneryDetail word a cell's type-3 byte record and
-	// sceneryLabel the object brush's one nonzero row, with no value shown;
-	// "" names the byte as an object class.
+	// sceneryLabel and sceneryDetail word a type-3 byte that names no class
+	// with a name, and the line under every type-3 record; "" words the byte
+	// as an object class number.
 	sceneryLabel, sceneryDetail string
 	// trapWord words a trap's view from its spell, power, source and target;
 	// "" words it from the kinds its mode names.
 	trapWord string
+	// bookWord words a unit spell record's view from its unit and spell; ""
+	// adds the power.
+	bookWord string
 	// scriptRefusal, undecoded and unstated are the words of the narrower
 	// script write: an edit writes a node's label and texts, the operation
 	// and parameter words of a decoded node, or moves a trigger; unstated
@@ -259,7 +262,7 @@ var editRows = map[alm.Format]*editRow{
 			"structure-kind": true, "global-undeclared": true, "doll-value": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
 			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true, "mod-message-text": true,
-			"registry-enemy": true,
+			"outside-campaign": true, "registry-enemy": true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
 		// The game skips a unit of an unresolved owner with a log line, keeps
@@ -334,13 +337,14 @@ var editRows = map[alm.Format]*editRow{
 			"nodrop": {off: "editor.second.unit.nodrop.off", on: "editor.second.unit.nodrop.on", note: "editor.second.unit.nodrop.note"},
 		},
 		sheetWords: sheetWords{head: "editor.second.unit.sheet", scaling: "editor.second.unit.scaling"},
-		// A nonzero type-3 byte blocks a walker inside the band, and no
-		// reader tells one value from another (R2-ENGINE-1667,
-		// R2-ENGINE-2291): the record and the brush row read as blocking.
+		// Any nonzero type-3 byte blocks a walker inside the band
+		// (R2-ENGINE-1667, R2-ENGINE-2291) and its value names the object
+		// picture (R2-ENGINE-5587).
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
 		// The mode-below-4 arm reads no mode bit; the spell picks the
 		// entering unit or the target cell (R2-ENGINE-1698).
 		trapWord:    "editor.cast.secondtrap",
+		bookWord:    "editor.cast.secondbook",
 		testMission: mod.MissionReplace,
 		seams: []reflect.Type{
 			reflect.TypeFor[ui.InspectionListSource](),
@@ -390,14 +394,14 @@ var editRows = map[alm.Format]*editRow{
 			task: briefingKey, objective: objectiveKeyForm, taskFile: missionTextSource,
 		},
 		admissions: secondAdmissions,
-		// The unit record holds no mana word, and what the mode-8 record
-		// gives a unit is unread (R2-ENGINE-1292, R2-SESSION-162).
-		unitBookWord: "editor.map.secondbook",
+		// A mode-8 record gives the unit its key names one spell and nothing
+		// else, and the unit record holds no mana word (R2-ENGINE-5589).
+		unitBookNote: "editor.second.unit.book.note",
 		// The arms are the ring (R2-ENGINE-1341) and the cells the terrain
 		// build marks (R2-ENGINE-1340); the value they leave closes move
 		// kinds by the route test (R2-ENGINE-1805, Medium). The brush sets the
-		// values its file bytes reach: 1 and 0; which type-3 value stores 5
-		// with no object drawn is unread (R2-ENGINE-1667).
+		// values its file bytes reach: 1 and 0; every type-3 value of the
+		// object registry draws an object (R2-ENGINE-5587).
 		marks: mapload.SecondMarks, passNoteWord: "editor.view.secondpass", passClosedWord: "editor.pass.marked",
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
 		heightZero: 0, heroRoles: firstHeroRoles,

@@ -21,11 +21,6 @@ import (
 // table by the sign-extended low word (R2-ENGINE-1326).
 const secondMaxID = math.MaxInt16
 
-// secondBlocking is the type-3 byte the object brush paints: the terrain
-// build and the server read every nonzero byte alike, as a blocked cell
-// (R2-ENGINE-2291); 1 is the least of them (DIV-5752).
-const secondBlocking = 1
-
 // secondWriteOrder is the record order of the original editor's full save
 // (R2-ASSET-231); a record the map lacks is inserted after its predecessors.
 var secondWriteOrder = []uint32{0, 1, 2, 3, 5, 11, 4, 9, 8, 6, 7, 10, 12}
@@ -92,19 +87,20 @@ func init() {
 		own[k] = s
 	}
 	// The type-1 word's bit 0x2000 and the height plane are read by the game;
-	// no reader tells one nonzero type-3 value from another (R2-ENGINE-2291),
-	// so the object brush paints secondBlocking or clears. A nonzero type-3
-	// byte stores 5 over the bit's 1 (R2-ENGINE-1340), so the passability
-	// stroke clears it to leave the cell closed to move kind 1 alone or open
-	// (R2-ENGINE-1805). The bridge brush paints and erases what the game
-	// reads as kind 0x21, a building of a by b cells from its record's cell
-	// (R2-ENGINE-1288, R2-ENGINE-2137), at least 2 by 2 as the original's
-	// tool drags (R2-ENGINE-5502).
+	// a type-3 value names a row of the object registry and any nonzero one
+	// closes the cell (R2-ENGINE-5587, R2-ENGINE-2291), so the object brush
+	// paints any class the host lists or clears. A nonzero type-3 byte stores 5
+	// over the bit's 1 (R2-ENGINE-1340), so the passability stroke clears it
+	// to leave the cell closed to move kind 1 alone or open (R2-ENGINE-1805).
+	// The bridge brush paints and erases what the game reads as kind 0x21, a
+	// building of a by b cells from its record's cell (R2-ENGINE-1288,
+	// R2-ENGINE-2137), at least 2 by 2 as the original's tool drags
+	// (R2-ENGINE-5502).
 	formatRows[alm.SecondFormat] = formatRow{own: own, anchor: (*Editor).secondAnchor, headerFromMeta: true, ops: scriptprofile.OpsSecond, stocks: map[Kind][]stockRule{KindStructure: {shopStockRule, innOfferRule}}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
-		PlaneObject:     {Values: []int{0, secondBlocking}, Refusal: "editor.map.secondobjects", Band: secondBand},
+		PlaneObject:     {Band: secondBand},
 		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge", Minimum: image.Pt(2, 2)},
 	}, tiles: secondTiles.build()}
 }
@@ -169,7 +165,9 @@ const secondSpellMax = 29
 // which it reads neither of (R2-ENGINE-1779); another event is a trap that
 // casts that spell (R2-ENGINE-673); a record of no event yet lists both. A
 // mode-4 record is a structure's caster (R2-ENGINE-1009, R2-ENGINE-1560).
-// Every other record, and every byte no field names, keeps its bytes.
+// A mode-8 record gives the unit its key names one spell and nothing else
+// (R2-ENGINE-5589). Every other record, and every byte no field names,
+// keeps its bytes.
 func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 	move := int64(scriptprofile.VocabularyOf(e.Profile().Ops).CellMove)
 	if !spellRecordKnown(rec) || notCellSpell(rec) {
@@ -178,6 +176,8 @@ func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 	switch mode := binary.LittleEndian.Uint16(rec[12:]); {
 	case mode == 4:
 		return slices.Clone(secondCasterFields)
+	case mode == 8:
+		return []Field{{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 2, Min: 1, Max: secondSpellMax}}
 	case mode > 4 || move == 0 || move > math.MaxUint8:
 		return nil
 	}

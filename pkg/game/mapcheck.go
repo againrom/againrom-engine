@@ -166,6 +166,10 @@ var mapRules = []mapRule{
 		Authority: "MISSION-TEXT-005, TRIG-MSGLIMIT-050; the mod's texts folder",
 		Meaning:   "the script sends a message number that the mod's texts folder gives no event page for, and the install holds none either; or a text file of the folder holds a character this base cannot show",
 		run:       (*mapCheck).modMessageText},
+	{ID: "outside-campaign", Error: false,
+		Authority: "R2-ENGINE-5588; the map's text file",
+		Meaning:   "a map played outside the campaign sets the state of a sub-objective: the game gives it no briefing and no sub-objective text",
+		run:       (*mapCheck).outsideCampaign},
 	{ID: "message-overlap", Error: false,
 		Authority: "DLG-LIFE-005, TRIG-MSGLIMIT-050",
 		Meaning:   "a trigger sends multiple messages while only the first can open",
@@ -1062,6 +1066,22 @@ func (c *mapCheck) modMessageText() []mapHit {
 		return nil
 	}
 	return append(c.modMissingPages(c.pages), c.modDroppedCharacters(c.pages)...)
+}
+
+// outsideCampaign names each action node that sets a sub-objective's state
+// on a map played outside the campaign, where the game reads quest.txt,
+// which holds no briefing and no sub-objective (R2-ENGINE-5588).
+func (c *mapCheck) outsideCampaign() []mapHit {
+	if c.scriptErr != nil || !c.x.outsideCampaign(c.source, rowFor(c.model).messages) {
+		return nil
+	}
+	var out []mapHit
+	for i, n := range c.script.Actions {
+		if n.Opcode == scriptprofile.ObjectiveOp {
+			out = append(out, mapHit{Kind: ui.KindAction, Index: i, Text: c.x.word("editor.check.outsidecampaign")})
+		}
+	}
+	return out
 }
 
 // modDroppedCharacters names, once per file, a character of a UTF-8 file in the

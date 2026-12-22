@@ -151,6 +151,11 @@ modder or developer can notice gets no entry.
 - [ROM2] The spells and items you put on F4 to F12 now go into the save's own places for them, so the original game finds them there, and a save made by the original brings its keys into ours. A spell of a mod and an item you no longer carry stay in our part of the save.
 - [BASE] The distance at which guards notice an enemy is now read from the game's own settings file (`ai.reg`, `MinimalGuardRange`), as in the original. The games as shipped play as before; a changed file now takes effect.
 - [ROM2] An item of a unit's sack that the map marks for the hand is now worn at the start of the mission, as in the original: a person wears what suits his class, and a creature wears a shield, which raises its defence. Before, it always lay in the pack. The mark is the item's number in the sack window: nonzero for the hand, 0 for the pack.
+- [ROM2] An ally who shares his sight with you now also shows you his invisible units, on the map and on the minimap, as in the original.
+- [ROM2] Trees and other objects a map holds in its outermost cells are no longer drawn, as in the original.
+- [ROM2] On a second-game map the object and forest brushes of the map editor offer the game's own 185 trees, stones and other objects by name and picture, and an object on the map reads its name. Before, there was one nameless "Blocking" to paint.
+- [ROM2] The spell book of the unit window works on a second-game map: a press gives the unit a spell or takes it away. The words under it say that the map gives the spell alone, no mana.
+- [ROM2] For a second-game map played outside the campaign the Map panel now says that the game shows no briefing and no sub-objectives, and the map report names an action that sets a sub-objective there.
 
 ## 0.177.0
 

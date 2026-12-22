@@ -35,6 +35,9 @@ type gameFiles struct {
 	cursorHotspots  [28]image.Point
 	table           databin.Layout
 	mapFormat       alm.Format
+	// objectMargins are the edge cells that draw no object; zero, the first
+	// game's, draws every cell.
+	objectMargins objectMargins
 	// editorCatalog is how the editor's unit and structure palettes list the
 	// data.bin rows and name a placement whose keys reach none.
 	editorCatalog editorCatalogRow
@@ -323,6 +326,7 @@ var firstGameFiles = gameFiles{
 	objectives: objectivesProfile{subobjectives: true},
 	// The second game's columns, which the first game leaves at their zero.
 	testMissionRefusals:    nil,
+	objectMargins:          objectMargins{},
 	dollSounds:             dollSoundProfile{},
 	characterSounds:        ui.CharacterSounds{},
 	editorCatalog:          firstEditorCatalog,
@@ -444,6 +448,7 @@ var secondGameFiles = gameFiles{
 	dialogueDefault:       dialogueDefaultText,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,
+	objectMargins:         objectMargins{left: 8, top: 8, right: 8, bottom: 4},
 	scriptCompiler:        mapload.SecondGameScript,
 	menuLayout:            menu.SecondLayout,
 	task:                  missionTextPages{sections: true},

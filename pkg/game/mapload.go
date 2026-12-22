@@ -200,6 +200,28 @@ func modWaterOf(t *mapload.Table) func(uint16) bool {
 	return t.IsWater
 }
 
+// objectMargins are the map cells at each side whose object byte the game's
+// client does not copy: the client copies columns left <= x < w-right and rows
+// top <= y < h-bottom into a zeroed plane, so an object byte outside them
+// draws nothing (R2-ENGINE-1667, R2-ENGINE-5587).
+type objectMargins struct{ left, top, right, bottom int }
+
+// drawn is the object grid the game draws from: overlay itself for the zero
+// value, otherwise a new slice of overlay's length holding only the copied
+// cells. A slice whose length is not w*h is returned as it is.
+func (o objectMargins) drawn(overlay []uint8, w, h int) []uint8 {
+	if len(overlay) != w*h || o == (objectMargins{}) {
+		return overlay
+	}
+	out := make([]uint8, len(overlay))
+	for y := o.top; y < h-o.bottom; y++ {
+		for x := o.left; x < w-o.right; x++ {
+			out[y*w+x] = overlay[y*w+x]
+		}
+	}
+	return out
+}
+
 // mapGrid is the one terrain grid of a decoded map, with block as the
 // passability plane (nil where the view shows border cells).
 func mapGrid(m *alm.Map, block []uint8, t *mapload.Table) terrain.Grid {
@@ -209,7 +231,7 @@ func mapGrid(m *alm.Map, block []uint8, t *mapload.Table) terrain.Grid {
 		Height:     m.Height,
 		Tiles:      terrain.RenderTileWords(m.Tiles),
 		Altitudes:  m.Altitudes,
-		Overlay:    m.Overlay,
+		Overlay:    tableFiles(t).objectMargins.drawn(m.Overlay, m.Width, m.Height),
 		Block:      block,
 		Structures: StructureRecords(m.Objects),
 	}

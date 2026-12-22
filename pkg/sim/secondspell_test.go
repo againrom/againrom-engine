@@ -246,6 +246,14 @@ func TestSecondInvisibilityHidesItsTargetUntilItAttacks(t *testing.T) {
 	if !w.InvisibleTo(1, 2) || !w.invisibleToActor(1, 0) || !w.HasEffectArm(1, 15) {
 		t.Fatalf("Invisibility attached but its target is visible: InvisibleTo=%v invisibleToActor=%v", w.InvisibleTo(1, 2), w.invisibleToActor(1, 0))
 	}
+	w.relations.Set(SelfSlot, 2, relationVision)
+	if w.InvisibleTo(1, 2) {
+		t.Fatal("an invisible unit is hidden from a viewer its owner shares his sight with")
+	}
+	w.relations.Set(SelfSlot, 2, 0)
+	if !w.InvisibleTo(1, 2) {
+		t.Fatal("an invisible unit stays shown to a viewer its owner shares no sight with")
+	}
 	if !w.removeAttachedSpell(1, w.armSpellID(15)) || w.InvisibleTo(1, 2) {
 		t.Fatal("the cancellation lookup does not find the second-game Invisibility")
 	}

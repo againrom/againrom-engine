@@ -22,14 +22,15 @@ func cellMoveOf(m *mapedit.Editor) uint32 {
 }
 
 // castView is what a type-9 record's view reads from its map's format: the
-// cell move (cellMoveOf) and the row's trap word.
+// cell move (cellMoveOf) and the row's trap and unit spell words.
 type castView struct {
 	move uint32
 	trap string
+	book string
 }
 
 func castViewOf(m *mapedit.Editor) castView {
-	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord}
+	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord, book: rowFor(m).bookWord}
 }
 
 // castWords are the words of a type-9 record's label. The field names come
@@ -143,6 +144,9 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.UnitBook = true
 		r.Cell, r.Spatial = image.Pt(int(e.X), int(e.Y)), true
 		r.Label = fmt.Sprintf(word(castWords.Book), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16))
+		if cast.book != "" {
+			r.Label = fmt.Sprintf(x.word(cast.book), uint32(e.B)|uint32(e.C)<<16, spell)
+		}
 		if m != nil {
 			for _, u := range m.Units {
 				if uint32(u.UnitID) == uint32(e.B)|uint32(e.C)<<16 {

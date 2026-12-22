@@ -92,8 +92,13 @@ func (w *World) stoneCursed(i int) bool {
 // per-player bit whose owning table was not identified. The participant's
 // actors decide it as a group under the perception query, so what a
 // participant sees and what its units may attack cannot come apart. DIV-074.
+// The second game shows an invisible unit to its owner and to whoever its owner
+// shares his sight with (R2-ENGINE-5555); the first game admits the owner alone.
 // Observation only: nothing here is read by the simulation or stored.
 func (w *World) InvisibleTo(target EntityID, owner uint32) bool {
+	if i := indexOfEntity(w.entities, target); i >= 0 && w.fogRevealed(owner, w.entities[i].Owner) {
+		return false
+	}
 	return !w.perceives(perception{purpose: perceiveGroup, owner: owner, byOwner: true, target: indexOfEntity(w.entities, target)})
 }
 

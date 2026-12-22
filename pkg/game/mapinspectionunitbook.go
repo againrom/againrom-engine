@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"slices"
@@ -21,22 +22,19 @@ const (
 )
 
 // unitBookPower is the power word of a new unit spell record. Every
-// installed record holds 100 (20 of 20 in the English install), and the
-// actor arm reads no power (ALM-T9ACTOR-176).
+// installed record holds 100 (20 of 20 in the English install), the actor
+// arm reads no power (ALM-T9ACTOR-176), and the second game's record
+// has no power field.
 const unitBookPower = 100
 
 // unitBookFields are the unit window's spell book field of placement index.
-// Where the format's row offers it, the field holds the book of the map's
-// spells in the game's book layout: a cell is on where the unit's kind or
-// a record of the map gives the unit the spell. Elsewhere it states the
-// row's word.
+// The field holds the book of the map's spells in the game's book layout:
+// a cell is on where the unit's kind or a record of the map gives the unit
+// the spell; its note is the row's note where the format differs, else the
+// first game's.
 func (s *mapInspectionEdits) unitBookFields(index int) []ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: unitBookField, Label: x.word("editor.unit.book"), ReadOnly: true}
-	if w := s.row().unitBookWord; w != "" {
-		f.Lines = []ui.InspectionLine{{Text: x.word(w)}}
-		return []ui.InspectionField{f}
-	}
 	view, err := s.model.Map()
 	sheets := s.unitViewSheets()
 	if err != nil || index < 0 || index >= len(view.Units) || index >= len(sheets) {
@@ -63,7 +61,7 @@ func (s *mapInspectionEdits) unitBookFields(index int) []ui.InspectionField {
 		}
 		tips[i] = fmt.Sprintf(x.word(word), tips[i])
 	}
-	f.Section, f.Meaning = "identity", x.word("editor.unit.book.note")
+	f.Section, f.Meaning = "identity", x.word(cmp.Or(s.row().unitBookNote, "editor.unit.book.note"))
 	f.Book = &ui.InspectionBook{Art: x.spellsLook().art, Cells: cells, Tips: tips, Toggle: unitBookPrefix}
 	return []ui.InspectionField{f}
 }
@@ -107,9 +105,6 @@ func unitBookSpell(key string) (uint16, bool) {
 // of a new type-9 record (ALM-EDITT9-328); off deletes each record that
 // gives the unit the spell. A spell the unit's kind knows stays on.
 func (s *mapInspectionEdits) setUnitBook(m *mapedit.Editor, index int, id uint16, value int64) (bool, error) {
-	if w := s.row().unitBookWord; w != "" {
-		return false, wordErr(w)
-	}
 	if _, err := m.UnitRecord(index); err != nil {
 		return false, err
 	}
@@ -138,7 +133,12 @@ func (s *mapInspectionEdits) setUnitBook(m *mapedit.Editor, index int, id uint16
 			err = m.SetField(mapedit.KindEnchantment, i, "spell", int64(id))
 		}
 		if err == nil {
-			err = m.SetField(mapedit.KindEnchantment, i, "power", unitBookPower)
+			fields, ferr := m.Fields(mapedit.KindEnchantment, i)
+			if ferr != nil {
+				err = ferr
+			} else if slices.ContainsFunc(fields, func(f mapedit.Field) bool { return f.Key == "power" }) {
+				err = m.SetField(mapedit.KindEnchantment, i, "power", unitBookPower)
+			}
 		}
 		m.Squash(mark)
 		return err == nil, err

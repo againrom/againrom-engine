@@ -30,7 +30,7 @@ func TestEditRowAuthoredStructureAndRecordFields(t *testing.T) {
 		{"first", first.Document().Edits.(*mapInspectionEdits).inspector, firstBytes, 5, 1,
 			"1cd22f1e83b58d90796a2c1886690e026e39b97f4912f1dd554823adc82f431b", "50f95494165d1827ed62760bdfef5121b424cb8a7544ac1ac3b0f416ed3767c3"},
 		{"second", secondTestInspector(t), secondFixtureMap(), 34, 2,
-			"b586909e1eb8c447344f08151db0aa5d1feef52027fa8ace7d1b739753f2f58d", "d1b0f6a6deedc97a990b3781281e994732fc380036af2e660f9f0ab45e1053d4"},
+			"6058ad7ea87a4acfa40a639b63c721a2a689634a769009d57bf2d576cd09dc67", "d1b0f6a6deedc97a990b3781281e994732fc380036af2e660f9f0ab45e1053d4"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, err := tc.x.inspect(tc.raw, "records.alm")

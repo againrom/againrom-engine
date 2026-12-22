@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"slices"
 	"strconv"
 	"strings"
@@ -198,12 +199,40 @@ func cellsOf(ids []uint16) []ui.SpellEntry {
 	return out
 }
 
-// TestSecondEditorRefusesTheUnitBookAndManaMax: a second-game unit offers no
-// maximum mana, and its spell book states the refusal in the second game's
-// words; a book press is refused and the map stays as it was.
-func TestSecondEditorRefusesTheUnitBookAndManaMax(t *testing.T) {
+// secondBookMap is secondFixtureMap with an empty type-9 record, which a
+// unit's spell record is added to.
+func secondBookMap() []byte {
 	raw := secondFixtureMap()
+	le := binary.LittleEndian
+	var rec [alm.RecordHeaderSize + 4]byte
+	le.PutUint32(rec[0:], 7)
+	le.PutUint32(rec[4:], alm.RecordHeaderSize)
+	le.PutUint32(rec[alm.RecordPayloadSize:], 4)
+	le.PutUint32(rec[alm.RecordTypeID:], alm.TypeTileMarkers)
+	raw = append(raw, rec[:]...)
+	le.PutUint32(raw[alm.FileRecordCount:], le.Uint32(raw[alm.FileRecordCount:])+1)
+	return raw
+}
+
+// secondUnitBookRecords are the records of the second-game map image raw
+// that give unit 0 of the map spell id.
+func secondUnitBookRecords(t *testing.T, raw []byte, id uint16) (*alm.Map, []int) {
+	t.Helper()
+	m, err := alm.OpenFormat(raw, alm.SecondFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, m.UnitSpellRecords(m.Units[0].UnitID)[id]
+}
+
+// TestSecondEditorUnitBookGivesTheSpellAlone: a second-game unit offers no
+// maximum mana, and its spell book writes a mode-8 record that gives the
+// spell alone; a second press removes it and restores the map's bytes.
+func TestSecondEditorUnitBookGivesTheSpellAlone(t *testing.T) {
+	raw := secondBookMap()
 	x := secondTestInspector(t)
+	// The fixture table holds no spell rows for the second game.
+	x.table.Spells = dbCollection{{}, {name: "Spell 1", params: make([]int32, 19)}}
 	d, err := x.inspect(raw, "second.alm")
 	if err != nil {
 		t.Fatal(err)
@@ -214,19 +243,49 @@ func TestSecondEditorRefusesTheUnitBookAndManaMax(t *testing.T) {
 	if _, ok := fieldOfKey(fields, "manamax"); ok {
 		t.Fatal("a second-game unit offers maximum mana")
 	}
-	word := x.word("editor.map.secondbook")
-	f, ok := fieldOfKey(fields, unitBookField)
-	if !ok || f.Book != nil || len(f.Lines) != 1 || f.Lines[0].Text != plainText(word) {
-		t.Fatalf("second-game book field %+v, want the refusal %q", f, word)
-	}
-	if _, err := host.SetField(ui.KindUnit, 0, unitBookPrefix+"1", 1); err == nil || err.Error() != word {
-		t.Fatalf("a second-game book press: %v, want %q", err, word)
-	}
 	if _, err := host.SetField(ui.KindUnit, 0, "manamax", 300); err == nil {
 		t.Fatal("a second-game unit took maximum mana")
 	}
+	f, ok := fieldOfKey(fields, unitBookField)
+	if !ok || f.Book == nil {
+		t.Fatalf("second-game book field %+v holds no book", f)
+	}
+	ids := bookIDsOf(t, f)
+	cell := -1
+	for i, id := range ids {
+		if id != 0 && f.Book.Cells[i].Dim {
+			cell = i
+			break
+		}
+	}
+	if cell < 0 {
+		t.Fatalf("the second-game book has no off spell: %v", ids)
+	}
+	spell := uint16(ids[cell])
+	records := host.model.Count(mapedit.KindEnchantment)
+	if _, err := host.SetField(ui.KindUnit, 0, unitBookPrefix+strconv.Itoa(int(spell)), 1); err != nil {
+		t.Fatal(err)
+	}
+	m, given := secondUnitBookRecords(t, host.model.Bytes(), spell)
+	if len(given) != 1 || len(m.Enchantments) != records+1 {
+		t.Fatalf("the press on spell %d added %d records giving it, %d records in all, want 1 and %d", spell, len(given), len(m.Enchantments), records+1)
+	}
+	if label := x.inspectionEnchantment(given[0], m.Enchantments[given[0]], m, 0, castViewOf(host.model)).Label; strings.Contains(label, "power") {
+		t.Fatalf("the record reads %q with a power the game does not read", label)
+	}
+	u, rec := m.Units[0], m.Enchantments[given[0]]
+	key := uint32(rec.B) | uint32(rec.C)<<16
+	if rec.A != 8 || key != uint32(u.UnitID) || rec.SpellRaw&0xffff != uint32(spell) || rec.SpellRaw>>16 != 0 {
+		t.Fatalf("unit spell record %+v, want mode 8, key %d, spell %d alone", rec, u.UnitID, spell)
+	}
+	if _, err := host.SetField(ui.KindUnit, 0, unitBookPrefix+strconv.Itoa(int(spell)), 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, given := secondUnitBookRecords(t, host.model.Bytes(), spell); len(given) != 0 {
+		t.Fatalf("a second press left %d records of spell %d", len(given), spell)
+	}
 	if !bytes.Equal(host.model.Bytes(), before) {
-		t.Fatal("a refused edit changed the second-game map")
+		t.Fatal("a second press did not restore the second-game map's bytes")
 	}
 }
 

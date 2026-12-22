@@ -76,31 +76,20 @@ func (row *editRow) inspectPassability(d *ui.InspectionDocument, m *alm.Map, t *
 
 // BrushObjects lists the rows of the objects list: the clear row, then each
 // class the installed registry names and the game can draw, by placement
-// byte. A format whose row names a scenery word lists the values its object
-// plane takes, a nonzero one under that word.
+// byte. A row with a scenery word returns a new list of the rows whose code
+// is 0 or whose name is not "": a class with no name is a burning picture,
+// and the second game's list shows no raw number.
 func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 	if s.row().sceneryLabel == "" {
 		return s.inspector.objectRows
 	}
-	values := s.objectValues()
-	rows := make([]ui.BrushObject, len(values))
-	for i, v := range values {
-		rows[i].Code = v
-		if v != 0 {
-			rows[i].Name = s.inspector.word(s.row().sceneryLabel)
+	rows := make([]ui.BrushObject, 0, len(s.inspector.objectRows))
+	for _, r := range s.inspector.objectRows {
+		if r.Code == 0 || r.Name != "" {
+			rows = append(rows, r)
 		}
 	}
 	return rows
-}
-
-// objectValues are the values the open map's object plane takes; nil: any.
-// Only a row with a scenery word lists them.
-func (s *mapInspectionEdits) objectValues() []int {
-	if s.model == nil {
-		return nil
-	}
-	rule, _ := s.model.PlaneRule(mapedit.PlaneObject)
-	return rule.Values
 }
 
 // Paint applies one stroke to the model as one edit.
@@ -130,12 +119,8 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 }
 
 // BrushObjectIcon is the picture of an object class the forest grid shows:
-// its frame from the installed sprites, nil where the install has none or
-// the format's object plane takes only some values, which name no class.
+// its frame from the installed sprites, nil where the install has none.
 func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
-	if s.row().sceneryLabel != "" {
-		return nil
-	}
 	if set := s.inspector.statics; set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {
 		return set.Classes[code].Frame.RGBA()
 	}

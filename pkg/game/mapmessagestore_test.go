@@ -121,6 +121,53 @@ func TestFirstMapPagesWindowListsItsPagesAndTheirReaders(t *testing.T) {
 	}
 }
 
+// A second-game map played outside the campaign is read by the game from
+// quest.txt, which holds no briefing and no sub-objective (R2-ENGINE-5588).
+// Its Map panel says the game shows it no briefing and no sub-objectives,
+// and the check names each action that sets a sub-objective's state there
+// alone.
+func TestSecondMapOutsideTheCampaignSaysItHasNoBriefing(t *testing.T) {
+	host, _ := secondEventTextHost(t, eventTextFixture)
+	x := host.inspector
+	outside := ui.MapSourceKey(ui.SourceScenario, "second.alm")
+	campaign := ui.MapSourceKey(ui.SourceScenario, "10.alm")
+	d, err := x.inspect(secondFixtureMap(), outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outHost := d.Edits.(*mapInspectionEdits)
+	noBriefing := x.word("editor.panel.nobriefing")
+	if f := outHost.MapFacts(); f.HasBriefing || f.NoBriefing != noBriefing {
+		t.Fatalf("outside-campaign facts: briefing %v no briefing %q, want false and %q", f.HasBriefing, f.NoBriefing, noBriefing)
+	}
+	c, err := x.inspect(secondFixtureMap(), campaign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := c.Edits.(*mapInspectionEdits).MapFacts(); !f.HasBriefing || f.NoBriefing != "" {
+		t.Fatalf("campaign facts: briefing %v no briefing %q, want true and empty", f.HasBriefing, f.NoBriefing)
+	}
+	if _, err := outHost.AddRecord(ui.InspectionNewRecord{Kind: ui.KindAction}); err != nil {
+		t.Fatal(err)
+	}
+	if err := outHost.model.SetScriptNode(mapedit.KindAction, 0, "Open", scriptprofile.ObjectiveOp,
+		mapedit.ScriptParam{Type: mapload.ScriptInt, Value: 1}, mapedit.ScriptParam{Type: mapload.ScriptInt, Value: 1}); err != nil {
+		t.Fatal(err)
+	}
+	rows := ofRule(findings(t, x, outHost.model, outside), "outside-campaign")
+	if len(rows) != 1 || rows[0].Error || rows[0].Kind != ui.KindAction || rows[0].Index != 0 ||
+		rows[0].Text != x.word("editor.check.outsidecampaign") {
+		t.Fatalf("outside-campaign findings %+v, want one warning on action 0", rows)
+	}
+	same, err := mapedit.New(outHost.model.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := ofRule(findings(t, x, same, campaign), "outside-campaign"); len(rows) != 0 {
+		t.Fatalf("campaign map outside-campaign findings %+v", rows)
+	}
+}
+
 // The Map panel of either game states the briefing and each sub-objective,
 // and the pages window adds, edits, reorders and removes sub-objectives in
 // the store the game reads: the second game's sections of the mission

@@ -38,10 +38,10 @@ func TestNewAuthorMapBytesFollowTheRow(t *testing.T) {
 	}
 }
 
-// The first game's brush lists the installed classes; the second game's lists
-// the clear row and its one blocking row.
+// The first game's brush lists the installed classes as they are; the second
+// game's lists them without a class that has no name.
 func TestBrushObjectsFollowTheRow(t *testing.T) {
-	rows := []ui.BrushObject{{Code: 0}, {Code: 3, Name: "Oak"}, {Code: 7, Name: "Stone"}}
+	rows := []ui.BrushObject{{Code: 0}, {Code: 2}, {Code: 3, Name: "Oak"}, {Code: 7, Name: "Stone"}}
 	spec := alm.DefaultNewMap()
 	m, err := newAuthorMap(spec, ui.MapModeSingle)
 	if err != nil {
@@ -58,9 +58,8 @@ func TestBrushObjectsFollowTheRow(t *testing.T) {
 	x := secondTestInspector(t)
 	x.objectRows = rows
 	second := &mapInspectionEdits{inspector: x, model: m}
-	name := plainText(x.word("editor.second.scenery"))
-	got := second.BrushObjects()
-	if len(got) != 2 || got[0].Code != 0 || got[0].Name != "" || got[1].Code == 0 || got[1].Name != name {
-		t.Errorf("second game brush rows %+v, want the clear row and %q", got, name)
+	want := []ui.BrushObject{rows[0], rows[2], rows[3]}
+	if got := second.BrushObjects(); !slices.Equal(got, want) {
+		t.Errorf("second game brush rows %+v, want %+v", got, want)
 	}
 }

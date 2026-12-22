@@ -565,13 +565,21 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	v.SetSackFrames(x.sacks)
 	v.SetSacks(sacks)
-	// A row with a scenery word names every nonzero byte by it, with no value.
+	// A row with a scenery word labels a nonzero byte by the name of its
+	// object class, or by the row's word where the class has no name; the
+	// detail is the row's either way.
 	sceneryText := func(b byte) (string, []string) {
 		return fmt.Sprintf("class %d", b), []string{fmt.Sprintf("Overlay byte: %d", b)}
 	}
 	if row := rowFor(model); row.sceneryLabel != "" {
 		label, detail := x.word(row.sceneryLabel), x.word(row.sceneryDetail)
-		sceneryText = func(byte) (string, []string) { return label, []string{detail} }
+		sceneryText = func(b byte) (string, []string) {
+			name := label
+			if i := slices.IndexFunc(x.objectRows, func(r ui.BrushObject) bool { return r.Code == int(b) }); i >= 0 && x.objectRows[i].Name != "" {
+				name = x.objectRows[i].Name
+			}
+			return name, []string{detail}
+		}
 	}
 	for i, b := range m.Overlay {
 		if b == 0 {

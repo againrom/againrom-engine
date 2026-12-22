@@ -189,7 +189,7 @@ func TestSecondMapTrapAndCasterAddedAndRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := d.Edits.(*mapInspectionEdits)
-	cell, structure := int64(mapedit.SpellConstructor(0)), int64(mapedit.SpellConstructor(4))
+	cell, unit, structure := int64(mapedit.SpellConstructor(0)), int64(mapedit.SpellConstructor(8)), int64(mapedit.SpellConstructor(4))
 	template := host.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindEnchantment}, "template")
 	var constructors []int64
 	for _, c := range template.Choices {
@@ -197,8 +197,8 @@ func TestSecondMapTrapAndCasterAddedAndRemoved(t *testing.T) {
 			constructors = append(constructors, c.Value)
 		}
 	}
-	if !slices.Equal(constructors, []int64{cell, structure}) || template.Templates[structure].Target != ui.KindStructure {
-		t.Fatalf("the palette offers constructors %v, want the cell record and the structure caster", constructors)
+	if !slices.Equal(constructors, []int64{cell, unit, structure}) || template.Templates[structure].Target != ui.KindStructure || template.Templates[unit].Target != ui.KindUnit {
+		t.Fatalf("the palette offers constructors %v, want the cell record, the unit spell and the structure caster", constructors)
 	}
 	step := func(spell int64, key string) ui.InspectionNewStep {
 		return host.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindEnchantment, Values: []ui.InspectionFieldValue{{Key: "template", Value: cell}, {Key: "spell", Value: spell}}}, key)
