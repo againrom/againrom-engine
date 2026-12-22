@@ -9,32 +9,65 @@ import (
 type innRecords struct {
 	InnQuests []InnQuest      `json:",omitempty"`
 	InnGuests []BuildingVisit `json:",omitempty"`
+	// InnPasses are the Inns whose counter is above 0, ascending by key.
+	InnPasses []InnPasses `json:",omitempty"`
 }
 
+// InnPasses is the counter of the Inn with key Inn: the building passes since
+// it was made or last cleared its offers (R2-ENGINE-5079).
+type InnPasses struct {
+	Inn    uint32
+	Passes uint8
+}
+
+// innPassLimit is the count above which an Inn with no visitor clears its
+// offers; the counter is held at one above it while a visitor stays.
+const innPassLimit = 0x78
+
 type innRecordFields struct {
-	InnQuests, InnGuests json.RawMessage
+	InnQuests, InnGuests, InnPasses json.RawMessage
 }
 
 func (fields innRecordFields) decode() (innRecords, error) {
 	var records innRecords
 	var err error
 	if len(fields.InnQuests) > 0 {
-		records.InnQuests, err = currentROM2Rows[InnQuest](fields.InnQuests, maxROM2Groups)
+		// An older save's offer carries its own count, which is dropped.
+		rows, err := currentROM2Rows[struct {
+			InnQuest
+			OfferPasses uint8
+		}](fields.InnQuests, maxROM2Groups)
 		if err != nil {
 			return records, err
+		}
+		for _, row := range rows {
+			records.InnQuests = append(records.InnQuests, row.InnQuest)
 		}
 	}
 	if len(fields.InnGuests) > 0 {
 		records.InnGuests, err = currentROM2Rows[BuildingVisit](fields.InnGuests, maxROM2Groups)
+		if err != nil {
+			return records, err
+		}
+	}
+	if len(fields.InnPasses) > 0 {
+		records.InnPasses, err = currentROM2Rows[InnPasses](fields.InnPasses, maxROM2Groups)
 	}
 	return records, err
 }
 
-func (r innRecords) present() bool { return len(r.InnQuests) != 0 || len(r.InnGuests) != 0 }
+func (r innRecords) present() bool {
+	return len(r.InnQuests) != 0 || len(r.InnGuests) != 0 || len(r.InnPasses) != 0
+}
 
-func (r innRecords) clone() innRecords {
+// saved is a copy of what a SAV keeps: every record but the counters, which a
+// LOAD starts again at 0 (R2-ENGINE-5676).
+func (r innRecords) saved() innRecords {
 	return innRecords{InnQuests: cloneInnQuests(r.InnQuests), InnGuests: slices.Clone(r.InnGuests)}
 }
+
+// RestartInnPasses sets every Inn's counter to 0, as a LOAD does.
+func (w *World) RestartInnPasses() { w.inn.InnPasses = nil }
 
 // innRecordFormVersion carries the Inn records of a World without the second
 // game's script section, which carries its own; a World with none writes no
@@ -91,8 +124,7 @@ type InnQuest struct {
 	Enchant uint8 `json:",omitempty"`
 	// Ally is the ally entry's word, class word OR level byte shifted 8
 	// (R2-ENGINE-4231); zero when the list has none.
-	Ally        uint16 `json:",omitempty"`
-	OfferPasses uint8  `json:",omitempty"`
+	Ally uint16 `json:",omitempty"`
 	// Count is a hunt's kill count or a summons quest's threshold; zero on
 	// every other kind.
 	Count uint8 `json:",omitempty"`
@@ -137,6 +169,14 @@ func (r innRecords) validate() error {
 		}
 		seen[v.Entity] = true
 	}
+	if len(r.InnPasses) > maxROM2Groups {
+		return fmt.Errorf("sim: too many inn counters")
+	}
+	for i, p := range r.InnPasses {
+		if p.Passes == 0 || p.Passes > innPassLimit+1 || i > 0 && p.Inn <= r.InnPasses[i-1].Inn {
+			return fmt.Errorf("sim: invalid counter of inn %d", p.Inn)
+		}
+	}
 	rows := r.InnQuests
 	if len(rows) > maxROM2Groups {
 		return fmt.Errorf("sim: too many inn quests")
@@ -144,8 +184,7 @@ func (r innRecords) validate() error {
 	for _, q := range rows {
 		if !validInnQuest(q) || q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
 			len(q.Prizes) > 254 || len(q.PrizeCounts) != 0 && len(q.PrizeCounts) != len(q.Prizes) ||
-			q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
-			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {
+			q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 {
 			return fmt.Errorf("sim: invalid inn quest for player %d at inn %d", q.Owner, q.Giver)
 		}
 		for _, u := range q.Prizes {

@@ -12,7 +12,7 @@ func TestInnQuestSurvivesTheCurrentSAVPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := strings.TrimSuffix(string(raw), "}") + `,"InnQuests":[{"Kind":5,"Owner":1,"Giver":9,"Target":10,"Subject":3661,"Reward":1000}]}`
+	input := strings.TrimSuffix(string(raw), "}") + `,"InnQuests":[{"Kind":5,"Owner":1,"Giver":9,"Target":10,"Subject":3661,"Reward":1000},{"Kind":2,"State":3,"Owner":1,"Giver":9,"Subject":3,"Count":2,"OfferPasses":7}]}`
 	var policy CurrentROM2Policy
 	if err = json.Unmarshal([]byte(input), &policy); err != nil {
 		t.Fatalf("cannot load a delivery between inns: %v", err)

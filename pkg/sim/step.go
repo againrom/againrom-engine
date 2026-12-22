@@ -604,14 +604,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	scratch := tickRouteScratch(w)
 	defer releaseRouteScratch(scratch)
 
-	// The slice is kept sorted by id, so walking it in order IS walking the
-	// entities in ascending id, and the occupancy plane is kept level with that
+	// The slice is sorted by id, and the occupancy plane keeps level with the
 	// walk: at index i the entities before i hold their post-move cells and those
-	// after it their pre-move cells, which is the incremental resolution the
-	// contract asks for. The counts move where a unit moves and nowhere else, so
-	// what the plane answers is what a walk of the slice would have answered at
-	// the moment it was asked. Walk this loop backwards and the convoy stops
-	// advancing as a body.
+	// after it their pre-move cells. Walked backwards, a convoy stops advancing
+	// as a body.
 	activity := w.rom2ActivityMask()
 	var cellHeld []bool
 	for i := range w.entities {
@@ -631,25 +627,13 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			continue
 		}
 		heldFirstCall := false
-		// ONLY AN ALIVE UNIT IS ADVANCED, and the test stands before the target is
-		// read: a downed unit and a corpse keep their cells whatever their
-		// neighbours do, and neither is asked for a route it could not walk.
-		//
-		// No command can reach this loop with a target on a unit that is not
-		// alive — the arm above refuses to set one, a blow clears the order it
-		// fells a unit out of, the constructor clears such a unit's order and the
-		// decoder refuses a form carrying one — so this test is the SECOND line
-		// and not the first. It is here because the loop is where "who advances"
-		// is decided, and a rule stated only at the one entrance that exists today
-		// is a rule the next entrance will not have.
+		// A downed unit and a corpse keep their cells; every setter refuses them
+		// a target, and this loop tests it again.
 		if !e.Alive() {
 			continue
 		}
-		// AND AN OFF-MAP UNIT IS NOT ADVANCED, on the line above's own ground: it
-		// holds no cell to step from, contends with nothing and is contended with
-		// by nothing, so a route computed for one would be a walk across a map it
-		// is not on. Its coordinates stand exactly as they were, which is what
-		// instant 17 returns it to.
+		// An off-map unit holds no cell to step from. Its coordinates stand as
+		// they were, which is where instant 17 returns it to.
 		if e.OffMap {
 			continue
 		}

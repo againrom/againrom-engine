@@ -15,15 +15,13 @@ type EffectMotion uint8
 const (
 	// EffectTravel steps toward the aim point: the driver's default arm.
 	EffectTravel EffectMotion = iota
-	// EffectFollow stands at the target's point.
+	// EffectFollow stands at the target's point on an update that finds its
+	// target and writes no position on one that does not (UNIT-559).
 	EffectFollow
 	// EffectStill writes no position.
 	EffectStill
 	// EffectPath writes no position and draws a point list.
 	EffectPath
-	// EffectFollowFound stands at the target's point on an update that finds
-	// its target and writes no position on one that does not.
-	EffectFollowFound
 )
 
 // EffectFrame is which frame an update writes.
@@ -84,7 +82,7 @@ var (
 	followHalf  = EffectDrive{EffectFollow, FrameHalf}
 	followFirst = EffectDrive{EffectFollow, FrameResolvedOne}
 	pathRamp    = EffectDrive{EffectPath, FrameRamp}
-	followFound = EffectDrive{EffectFollowFound, FrameFoundCounter}
+	followFound = EffectDrive{EffectFollow, FrameFoundCounter}
 )
 
 // The first game's rows (ANIM-143, ANIM-149, ANIM-PHASECLOCK-028,

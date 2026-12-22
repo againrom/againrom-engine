@@ -95,9 +95,7 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 		w.groupAttackOrder(cmds, first, members)
 		return false
 	}
-	if !(c.Kind == KindAttack && w.game.orders.attackRegroup.dropsMissingTarget) {
-		w.regroupWithoutTarget(members)
-	}
+	w.regroupWithoutTarget(members)
 	for k := first; k < len(cmds); k++ {
 		runs.consumed[k] = runs.consumed[k] || runs.resolved[k] && ofOrder(cmds[k])
 	}
@@ -187,17 +185,18 @@ func (w *World) groupHoldsStateOne(i int) bool {
 
 // regroupWithoutTarget is what an order whose target is in neither list leaves:
 // the listed units stand in one new Group of order 0 and a scroll parked by an
-// earlier order is back in its pack. No setter runs, so each unit keeps its
-// own state and walk (AI-1018, R2-ENGINE-2313; DIV-5633). A Move or Swarm
-// member's state 1 was in its Group's order byte alone, so its own order takes
-// it before the Group goes: state 1 walks to the same cell (AI-521).
+// earlier order is back in its pack, or under keepsWaitingScroll still read. No
+// setter runs, so each unit keeps its own state and walk (AI-1018,
+// R2-ENGINE-2313; DIV-5633). A Move or Swarm member's state 1 was in its
+// Group's order byte alone, so its own order takes it before the Group goes:
+// state 1 walks to the same cell (AI-521).
 func (w *World) regroupWithoutTarget(members []int) {
 	var owned []int
 	for _, i := range members {
 		if w.groupHoldsStateOne(i) {
 			w.ensureSavedOrder(i).State = 1
 		}
-		if !w.orderStateAt(i).scrollBegun() {
+		if !w.game.orders.keepsWaitingScroll && !w.orderStateAt(i).scrollBegun() {
 			w.cancelScroll(i)
 		}
 		if w.entities[i].Owner != 0 {

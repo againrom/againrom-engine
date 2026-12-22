@@ -9,11 +9,6 @@ func TestSessionPassKeepsAFallenHeroesSack(t *testing.T) {
 	for _, route := range []string{"native", "source", "native objects", "source objects"} {
 		for _, hero := range []bool{true, false} {
 			w := terminalLootFixture(t, route)
-			if !hero && w.savedObjects != nil {
-				// RetireSack refuses a sack that holds items, so the pass
-				// stops at an ordinary one here.
-				continue
-			}
 			w.game.sessionSackPass = true
 			w.SetBuildRules(BuildRules{SessionMap: true})
 			if hero {

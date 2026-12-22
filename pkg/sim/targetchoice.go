@@ -24,6 +24,9 @@ type orderProfile struct {
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
 	queuedVictim queuedVictimRule
+	// keepsWaitingScroll leaves a scroll whose cast has not begun to its unit
+	// through an order whose target is gone (R2-ENGINE-5044).
+	keepsWaitingScroll bool
 	// attackRegroup is the unit attack order's regroup, read at the prologue
 	// and at each unit's step (AI-1111, AI-CMD-054).
 	attackRegroup attackRegroupRule
@@ -48,9 +51,6 @@ type attackRegroupRule struct {
 	// Group. Both empty, the attach arm regroups nothing.
 	attachLeaveStates []uint8
 	moveGroupLeaves   bool
-	// dropsMissingTarget ends a unit attack order whose victim is in neither
-	// lookup before any member is regrouped or reset (R2-ENGINE-2881).
-	dropsMissingTarget bool
 	// leftOut selects the unit a group's attack order leaves out: the second
 	// game's player mage whose attack range is below 2, whatever its book
 	// holds (R2-ENGINE-2873).

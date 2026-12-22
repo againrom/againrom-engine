@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] An inn on a map renews its offers by its own clock, as in the original: about every two minutes from the start of the map or from a load, once no visitor is inside; before, the time ran from your first visit, so untouched offers stayed longer.
+- [ROM2] In a network game the surplus of bags on the ground is always cleared, as in the original; before, on some maps the clearing stopped at the first bag that held items, and no new bags appeared.
 - [ROM2] A spell is aimed only at ground your party sees now, as in the first game and the original: over black or dark ground the move cursor shows, and a click there walks.
 - [ROM1] A unit that picks or is given a new enemy in the middle of a swing now finishes the blow on the old one and strikes the new one next, also after loading a save made at that moment, as in the original.
 - [ROM1] A map script that asks whom a unit attacks now gets the enemy the unit was last ordered to attack, also while it still finishes a swing at another one, as in the original.

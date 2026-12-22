@@ -570,6 +570,7 @@ func resumeWorld(ms *Mission, s *Snapshot, table *mapload.Table) error {
 	}
 	mapload.BindFlightInputs(ms.World, table)
 	ms.World.ResetLoadedAreaCosts()
+	ms.World.RestartInnPasses()
 	if !sim.HasStructureBlockingForm(s.World) {
 		ms.World.RestoreStructureBlocking(structures)
 	}

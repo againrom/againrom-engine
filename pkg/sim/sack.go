@@ -341,6 +341,30 @@ func (w *World) sessionSackPlace(x, y int32) bool {
 	return sackFault(w.bounds, Sack{X: x, Y: y}) == nil && w.terminalLootGround(x, y)
 }
 
+// discardSackAt takes the sack at index at off the ground with its contents
+// and their saved objects; a refusal leaves the World as it was.
+func (w *World) discardSackAt(at int) bool {
+	s := w.sacks[at]
+	if w.savedCellPlanes == nil && (s.ObjectID == 0 || w.savedObjects == nil) {
+		w.sacks = slices.Concat(w.sacks[:at], w.sacks[at+1:])
+		return true
+	}
+	n := w.sourceMutationCopy(0)
+	n.sacks = slices.Delete(n.sacks, at, at+1)
+	if n.savedCellPlanes != nil {
+		if _, issue := n.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8); issue != "" {
+			return false
+		}
+	}
+	if s.ObjectID != 0 && n.savedObjects != nil {
+		if n.savedObjects.DiscardSack(s.ObjectID, s.Gold) != nil || n.validateSavedObjects() != nil {
+			return false
+		}
+	}
+	*w = n
+	return true
+}
+
 // sessionSackPass is the second game's multiplayer ground-sack pass
 // (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks in list
 // order; then at 1/21 below it adds one sack: a SuperScroll under
@@ -350,31 +374,9 @@ func (w *World) sessionSackPass() {
 		return
 	}
 	for at, limit := 0, w.sackCullLimit(); at < len(w.sacks) && len(w.sacks) > limit; {
-		s := w.sacks[at]
-		if s.heroes {
+		if w.sacks[at].heroes || !w.discardSackAt(at) {
 			at++
-			continue
 		}
-		if w.savedCellPlanes != nil || s.ObjectID != 0 && w.savedObjects != nil {
-			n := w.sourceMutationCopy(0)
-			n.sacks = slices.Delete(n.sacks, at, at+1)
-			if n.savedCellPlanes != nil {
-				if _, issue := n.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8); issue != "" {
-					return
-				}
-			}
-			if s.ObjectID != 0 && n.savedObjects != nil {
-				if err := n.savedObjects.RetireSack(s.ObjectID, s.Gold); err != nil {
-					return
-				}
-				if err := n.validateSavedObjects(); err != nil {
-					return
-				}
-			}
-			*w = n
-			continue
-		}
-		w.sacks = slices.Concat(w.sacks[:at], w.sacks[at+1:])
 	}
 	if w.uniform(20) != 0 || len(w.sacks) >= w.sackCullLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
 		return

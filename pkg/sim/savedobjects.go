@@ -961,17 +961,46 @@ func (r *SavedObjects) SetSackGold(id SavedObjectID, expectedGold, gold uint32) 
 // RetireSack finishes an explicit empty-container drain. Cell detachment and
 // any purse credit belong to the enclosing World transaction, not this core.
 func (r *SavedObjects) RetireSack(id SavedObjectID, expectedGold uint32) error {
+	return r.mutate(func(n *SavedObjects) error { return n.retireSack(id, expectedGold) })
+}
+
+func (r *SavedObjects) retireSack(id SavedObjectID, expectedGold uint32) error {
+	row := r.sack(id)
+	owner := SavedObjectOwner{Kind: SavedOwnerSack, Object: id}
+	c := r.container(owner)
+	if row == nil || row.Retired || row.Gold != expectedGold || c == nil || len(c.Items) != 0 {
+		return fmt.Errorf("sim: saved Sack retirement requires an expected empty Sack")
+	}
+	r.SackRoots = slices.DeleteFunc(r.SackRoots, func(v SavedObjectID) bool { return v == id })
+	r.Containers = slices.DeleteFunc(r.Containers, func(v SavedObjectContainer) bool { return v.Owner == owner })
+	row.Retired, row.Gold = true, 0
+	return nil
+}
+
+// DiscardSack disposes of what the Sack holds and retires it, for a Sack that
+// leaves the ground with its contents.
+func (r *SavedObjects) DiscardSack(id SavedObjectID, expectedGold uint32) error {
 	return r.mutate(func(n *SavedObjects) error {
-		row := n.sack(id)
 		owner := SavedObjectOwner{Kind: SavedOwnerSack, Object: id}
 		c := n.container(owner)
-		if row == nil || row.Retired || row.Gold != expectedGold || c == nil || len(c.Items) != 0 {
-			return fmt.Errorf("sim: saved Sack retirement requires an expected empty Sack")
+		if c == nil {
+			return fmt.Errorf("sim: discarded saved Sack has no container")
 		}
-		n.SackRoots = slices.DeleteFunc(n.SackRoots, func(v SavedObjectID) bool { return v == id })
-		n.Containers = slices.DeleteFunc(n.Containers, func(v SavedObjectContainer) bool { return v.Owner == owner })
-		row.Retired, row.Gold = true, 0
-		return nil
+		for len(c.Items) != 0 {
+			if c.Items[0] == 0 {
+				c.Items = c.Items[1:]
+				continue
+			}
+			row := n.item(c.Items[0])
+			if err := n.detach(row, SavedItemLocation{Owner: owner}, row.Value.Count, true); err != nil {
+				return err
+			}
+			row.InFlight++
+			if err := n.dispose(row.ID); err != nil {
+				return err
+			}
+		}
+		return n.retireSack(id, expectedGold)
 	})
 }
 

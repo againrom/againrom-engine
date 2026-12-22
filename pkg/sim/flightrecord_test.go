@@ -123,33 +123,38 @@ func TestTheTeleportRecordStandsStill(t *testing.T) {
 	}
 }
 
-// R2-ENGINE-992: a second-game 56 or 60 record takes its target's point and
-// frame = counter on an update that finds the target, and writes neither on
-// one that does not; a unit's release object shows frame 1 on its one update.
-func TestASecondGameHealOrDrainRecordWritesOnlyWhenItFindsItsTarget(t *testing.T) {
-	for _, picture := range []int32{56, 60} {
+// A picture that stands on its target takes the target's point on an update
+// that finds it and stays at its place on one that does not: 13 pictures of the
+// first game (UNIT-559), 56 and 60 of the second, whose frame stays too
+// (R2-ENGINE-992).
+func TestAPictureOnItsTargetStaysPutWhenTheTargetIsGone(t *testing.T) {
+	first := []int32{18, 20, 24, 28, 30, 40, 44, 48, 52, 54, 56, 62, 64}
+	for n, picture := range append(first, 56, 60) {
 		w := shotWorld(t, shotPair(4)...)
-		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		second := n >= len(first)
+		if second {
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		}
 		if _, ok := w.ReleaseCast(CastRecord{Caster: 1, Picture: picture, Phases: 8, Target: 2, HasTarget: true, X: 300, Y: 400, Segments: 4}); !ok {
 			t.Fatalf("picture %d: no record built", picture)
 		}
 		p, _ := savedProjectileOf(w, 0)
-		if p.Phase != 1 || p.X != p.ActionX || p.Y != p.ActionY {
+		if second && p.Phase != 1 || p.X == 300 || p.X != p.ActionX || p.Y != p.ActionY {
 			t.Fatalf("picture %d: first update frame %d at %d,%d, want frame 1 at the target %d,%d", picture, p.Phase, p.X, p.Y, p.ActionX, p.ActionY)
 		}
 		w.savedWorldEffects.Projectiles[0].TargetDetached = true
 		w.savedProjectile(0).X, w.savedProjectile(0).Y = 700, 900
 		w.stepSavedProjectile(&w.savedWorldEffects.Projectiles[0])
 		w.stepSavedProjectile(&w.savedWorldEffects.Projectiles[0])
-		if p, _ := savedProjectileOf(w, 0); p.Phase != 1 || p.X != 700 || p.Y != 900 {
+		if p, _ := savedProjectileOf(w, 0); second && p.Phase != 1 || p.X != 700 || p.Y != 900 {
 			t.Errorf("picture %d: unfound updates left frame %d at %d,%d, want frame 1 at 700,900", picture, p.Phase, p.X, p.Y)
 		}
 	}
 }
 
 // The driver takes the update arm of the World's game (rules.EffectDriveOf):
-// a first-game 28 or 54 record stands at its aim point, a second-game 28
-// ramps in place and a second-game 54 stands still on the counter-less-one
+// a first-game 28 or 54 record with no target stays at its place, a
+// second-game 28 ramps there and a second-game 54 stands still on the counter-less-one
 // frame (R2-ENGINE-447).
 func TestTheDriverTakesTheArmOfTheWorldsGame(t *testing.T) {
 	type at struct{ x, y, phase int32 }
@@ -172,9 +177,9 @@ func TestTheDriverTakesTheArmOfTheWorldsGame(t *testing.T) {
 		picture int32
 		want    []at
 	}{
-		{false, 28, []at{{3000, 400, 0}, {3000, 400, 1}, {3000, 400, 1}, {3000, 400, 2}}},
+		{false, 28, []at{{300, 400, 0}, {300, 400, 1}, {300, 400, 1}, {300, 400, 2}}},
 		{true, 28, []at{{300, 400, 4}, {300, 400, 3}, {300, 400, 2}, {300, 400, 1}}},
-		{false, 54, []at{{3000, 400, 0}, {3000, 400, 1}, {3000, 400, 1}, {3000, 400, 2}}},
+		{false, 54, []at{{300, 400, 0}, {300, 400, 1}, {300, 400, 1}, {300, 400, 2}}},
 		{true, 54, []at{{300, 400, 0}, {300, 400, 1}, {300, 400, 2}, {300, 400, 3}}},
 	} {
 		if got := run(tc.second, tc.picture); fmt.Sprint(got) != fmt.Sprint(tc.want) {

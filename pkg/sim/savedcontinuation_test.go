@@ -161,14 +161,11 @@ func TestRetainedProjectile1162SignedTravelClocksAndCompletion(t *testing.T) {
 					if got.X != 10 || got.Y != 2 {
 						t.Fatal("stationary bolt moved")
 					}
-				} else if picture == 18 {
-					if got.X != -4 || got.Y != -5 {
-						t.Fatal("attached picture did not snap")
-					}
-				} else if picture == 60 {
-					// ANIM-149: the picture-60 arm writes no position.
+				} else if picture == 18 || picture == 60 {
+					// The picture-60 arm writes no position (ANIM-149), and
+					// picture 18 none without a target (UNIT-559).
 					if got.X != 10 || got.Y != 2 {
-						t.Fatal("picture 60 moved", got)
+						t.Fatal("a still picture moved", got)
 					}
 				} else if tick == 1 && (got.X != 6 || got.Y != 0) {
 					t.Fatal("signed division does not truncate toward zero", got)

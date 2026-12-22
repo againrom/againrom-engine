@@ -2497,13 +2497,9 @@ func (w *World) stepAutoCasts(released map[EntityID]bool) {
 		if !activity.actorActive(&w.entities[i]) {
 			continue
 		}
-		// AN ARMED ROW AUTOMATIC SELECTION MAY NOT RUN IS CLEARED WHERE IT IS
-		// FOUND. autoCastable alone would leave the player looking at the
-		// dashed border on a cell that never fires — the front end reads
-		// Entity.AutoSpell for that border and derives nothing — and a stored
-		// setting also reaches this build from an older save and from a
-		// script. Clearing is the one act that makes what the player sees and
-		// what the simulation will do agree.
+		// An armed row that may not run is cleared, so the front end's dashed
+		// border, drawn from AutoSpell, stands on no cell that never fires. An
+		// older save and a script can store one.
 		if id := w.entities[i].AutoSpell; id != 0 {
 			if rule, ok := w.findSpell(uint32(id)); ok && !autoCastable(rule) {
 				w.entities[i].AutoSpell = 0

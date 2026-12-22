@@ -202,16 +202,9 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 	rows := slices.DeleteFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.State == innFailed && q.Owner == visitor.Owner && q.Giver == site.Key })
 	w.inn.InnQuests = rows
 	total := int32(hero.SkillExperienceTotal())
-	var passes uint8
-	for _, q := range rows {
-		if q.Giver == site.Key && q.State == innOffered {
-			passes = q.OfferPasses
-			break
-		}
-	}
 	add := func(q InnQuest) {
 		if len(w.inn.InnQuests) < maxROM2Groups {
-			q.State, q.Owner, q.Giver, q.OfferPasses = innOffered, visitor.Owner, site.Key, passes
+			q.State, q.Owner, q.Giver = innOffered, visitor.Owner, site.Key
 			w.inn.InnQuests = append(w.inn.InnQuests, q)
 		}
 	}
@@ -780,7 +773,6 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 			q.Start = w.innTime()
 		}
 		q.State = innActive
-		q.OfferPasses = 0
 		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.subject == InnSubjectUnit {
 			q.SeenClass, q.SeenCol, q.SeenRow = w.entities[i].Class+1, w.entities[i].X, w.entities[i].Y
 		}

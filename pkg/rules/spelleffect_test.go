@@ -38,7 +38,7 @@ var secondDriveClaims = map[int32]EffectDrive{
 	34: {EffectFollow, FrameCounter}, 44: {EffectFollow, FrameCounter}, 46: {EffectFollow, FrameCounter},
 	48: {EffectFollow, FrameCounter}, 50: {EffectFollow, FrameCounter}, 62: {EffectFollow, FrameCounter},
 	64: {EffectFollow, FrameCounter}, 66: {EffectFollow, FrameCounter},
-	56: {EffectFollowFound, FrameFoundCounter}, 60: {EffectFollowFound, FrameFoundCounter},
+	56: {EffectFollow, FrameFoundCounter}, 60: {EffectFollow, FrameFoundCounter},
 	10: {}, 12: {}, 13: {}, 18: {}, 40: {},
 }
 

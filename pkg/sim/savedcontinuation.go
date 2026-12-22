@@ -577,8 +577,6 @@ func (w *World) stepSavedProjectile(d *SavedProjectileDriver) *ProjectileMark {
 	} else {
 		switch drive.Motion {
 		case rules.EffectFollow:
-			p.X, p.Y, p.Z = p.ActionX, p.ActionY, p.ActionZ
-		case rules.EffectFollowFound:
 			if resolved {
 				p.X, p.Y, p.Z = p.ActionX, p.ActionY, p.ActionZ
 			}

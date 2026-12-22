@@ -122,14 +122,6 @@ func TestAnOrderWhoseTargetIsGoneRegroupsItsUnits(t *testing.T) {
 			was := w.savedGroupFor(1).ID
 			Step(w, []Command{order(1), order(2)})
 			g := w.savedGroupFor(1)
-			if second && name == "attack" {
-				// The second game drops an attack order on a victim in neither
-				// lookup before any reset or regroup (R2-ENGINE-2881).
-				if g.ID != was || g != w.savedGroupFor(2) {
-					t.Errorf("%s: group %d after %d; want the units left in their group", name, g.ID, was)
-				}
-				continue
-			}
 			if g.ID == was || g != w.savedGroupFor(2) || len(g.Members) != 2 || g.AI[0x20] != orderNone {
 				t.Errorf("%s: group %+v after %d; want units 1 and 2 in one new group of order 0", name, g, was)
 			}
@@ -141,6 +133,21 @@ func TestAnOrderWhoseTargetIsGoneRegroupsItsUnits(t *testing.T) {
 					t.Errorf("%s: unit %d target %v attack %v group speed %d; want its walk alone", name, id, e.HasTarget, e.HasAttackTarget, e.GroupSpeed)
 				}
 			}
+		}
+		// A scroll whose reader still walks to its place goes back to the pack
+		// in the first game and is read in the second (R2-ENGINE-5044).
+		w := gmWorld(t, second, gmUnit(1, 20, 20), Entity{ID: 2, Owner: 9, X: 32, Y: 20, HP: 60, MaxHP: 60})
+		w.spells = []SpellRule{{ID: 1, School: 1, MaxRange: 3, DamageMin: 10, DamageMax: 10, TargetsUnit: true, Damaging: true}}
+		scroll := ItemInstance{Code: 0xe10, Kind: 4, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 60<<16}}}
+		w.carried = [][]ItemStack{{StackItem(scroll, 1)}, nil}
+		Step(w, []Command{UseScroll(1, 0, 2)})
+		Step(w, []Command{Attack(1, 999)})
+		for range 200 {
+			Step(w, nil)
+		}
+		pack, _ := w.CarriedItems(1)
+		if hurt := w.entities[1].HP < 60; len(w.ScrollCasts()) != 0 || (len(pack) == 0) != second || hurt != second {
+			t.Errorf("waiting scroll: %d in the pack, %d casts, target hurt %v", len(pack), len(w.ScrollCasts()), hurt)
 		}
 	})
 }

@@ -308,6 +308,34 @@ func TestInnQuestVacantInnClearsOnlyItsOffers(t *testing.T) {
 	if len(w.inn.InnQuests) != 1 || w.inn.InnQuests[0].State != innActive {
 		t.Fatal("cleanup removed active work or retained offers")
 	}
+	// Inn 7 starts again at 0; Inn 9, empty all along, did one pass before.
+	if want := []InnPasses{{Inn: 9, Passes: 1}}; !slices.Equal(w.inn.InnPasses, want) {
+		t.Fatalf("counters %v, want %v", w.inn.InnPasses, want)
+	}
+	// The count runs from the Inn's making, not from its first offers.
+	w, _, v = innVisitWorld(t)
+	for range 100 {
+		w.ageInnOffers()
+	}
+	enterQuestInn(t, w, v, 0)
+	w.leaveBuilding(0)
+	for range 20 {
+		w.ageInnOffers()
+	}
+	if len(w.inn.InnQuests) != 2 {
+		t.Fatalf("%d offers at pass 120, want 2", len(w.inn.InnQuests))
+	}
+	var peer World
+	if err := peer.UnmarshalBinary(mustMarshal(t, w)); err != nil || peer.Hash() != w.Hash() || !slices.Equal(peer.inn.InnPasses, w.inn.InnPasses) {
+		t.Fatalf("the byte form lost the counters: %v", err)
+	}
+	// A LOAD starts the counters again (R2-ENGINE-5676).
+	if err := peer.restoreCurrentROM2Policy(w.currentROM2Policy()); err != nil || len(peer.inn.InnPasses) != 0 || len(peer.inn.InnQuests) != 2 {
+		t.Fatalf("after a LOAD: counters %v, %d offers, %v", peer.inn.InnPasses, len(peer.inn.InnQuests), err)
+	}
+	if w.ageInnOffers(); len(w.inn.InnQuests) != 0 {
+		t.Fatal("pass 121 of an empty Inn kept its offers")
+	}
 }
 
 func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
@@ -739,7 +767,7 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 		t.Fatalf("hunt %+v, want a class and level key and its count times that row's value", q)
 	}
 	for i := range w.inn.InnQuests {
-		w.inn.InnQuests[i].State, w.inn.InnQuests[i].OfferPasses = innActive, 0
+		w.inn.InnQuests[i].State = innActive
 	}
 	row := innSummons[slices.IndexFunc(innSummons[:], func(r innSummonsRow) bool { return r.kind == summons })]
 	count := int(byKind[summons].Count)

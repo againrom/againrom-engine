@@ -177,7 +177,7 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 		return nil
 	}
 	p := &CurrentROM2Policy{Scenario: w.rom2.Scenario, Registers: w.ScriptRegistersBeyond()}
-	p.innRecords = w.inn.clone()
+	p.innRecords = w.inn.saved()
 	if outer := w.relations.appendOuter(nil); slices.ContainsFunc(outer, func(c byte) bool { return c != 0 }) {
 		p.WideStances = outer
 	}
@@ -229,7 +229,7 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	for _, g := range p.Groups {
 		state.Groups = append(state.Groups, rom2GroupActivity{g.Owner, g.Group, g.Forced})
 	}
-	w.rom2, w.inn, w.relations = state, p.innRecords.clone(), relations
+	w.rom2, w.inn, w.relations = state, p.innRecords.saved(), relations
 	if len(p.Registers) != 0 {
 		copy(w.scriptVars, p.Registers)
 	}

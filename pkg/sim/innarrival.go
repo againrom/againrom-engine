@@ -83,33 +83,28 @@ func (w *World) clearInnOffers(giver, owner uint32) {
 	})
 }
 
+// ageInnOffers adds one to each Inn's counter; above innPassLimit an Inn with
+// no visitor clears its offers and starts again at 0 (R2-ENGINE-5079). The
+// counters are a new slice, never written in place: a candidate World shares
+// the old one.
 func (w *World) ageInnOffers() {
-	if len(w.inn.InnQuests) == 0 {
+	if len(w.innMap.Sites) == 0 {
 		return
 	}
+	counted := make([]InnPasses, 0, len(w.innMap.Sites))
 	for _, s := range w.innMap.Sites {
-		expired := false
-		for i := range w.inn.InnQuests {
-			q := &w.inn.InnQuests[i]
-			if q.Giver == s.Key && q.State == innOffered {
-				q.OfferPasses = min(q.OfferPasses+1, 121)
-				expired = q.OfferPasses == 121
-			}
+		p := InnPasses{Inn: s.Key, Passes: 1}
+		if i := slices.IndexFunc(w.inn.InnPasses, func(p InnPasses) bool { return p.Inn == s.Key }); i >= 0 {
+			p.Passes = min(w.inn.InnPasses[i].Passes+1, innPassLimit+1)
 		}
-		if !expired {
+		if p.Passes > innPassLimit && !slices.ContainsFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Structure == s.Structure }) {
+			w.clearInnOffers(s.Key, 0)
 			continue
 		}
-		occupied := false
-		for _, v := range w.inn.InnGuests {
-			if v.Structure == s.Structure {
-				occupied = true
-				break
-			}
-		}
-		if !occupied {
-			w.clearInnOffers(s.Key, 0)
-		}
+		counted = append(counted, p)
 	}
+	slices.SortFunc(counted, func(a, b InnPasses) int { return cmp.Compare(a.Inn, b.Inn) })
+	w.inn.InnPasses = counted
 }
 
 type innArrival struct {
