@@ -151,13 +151,13 @@ func TestMapInspectionStructureGridPlacementWordAndRuinDraw(t *testing.T) {
 	for i := range want {
 		if want[i] != ruined.SourceBytes[i] {
 			diffs++
-			if want[i] != 1 || ruined.SourceBytes[i] != 0 {
+			if want[i] != 100 || ruined.SourceBytes[i] != 0 {
 				t.Fatalf("unexpected byte change at %d", i)
 			}
 		}
 	}
 	if diffs != 1 {
-		t.Fatalf("ruined copy changes %d bytes, want only placement 1 to 0", diffs)
+		t.Fatalf("ruined copy changes %d bytes, want only placement 100 to 0", diffs)
 	}
 	d, err := s.AddRecord(r)
 	if err != nil {
@@ -179,7 +179,7 @@ func TestMapInspectionStructureGridPlacementWordAndRuinDraw(t *testing.T) {
 		t.Fatal(err)
 	}
 	view, _ = s.model.Map()
-	if view.Objects[2].Field0C != 0 || view.Objects[3].Field0C != 1 || mapload.Structures(view, s.inspector.table)[3].Field42 != 300 {
+	if view.Objects[2].Field0C != 0 || view.Objects[3].Field0C != 100 || mapload.Structures(view, s.inspector.table)[3].Field42 != 300 {
 		t.Fatal("switching off changed an older copy or did not restore standing placement")
 	}
 }

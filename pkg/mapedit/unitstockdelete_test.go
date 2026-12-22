@@ -3,6 +3,7 @@ package mapedit_test
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -252,5 +253,57 @@ func TestDeleteSackStillRenumbersUnitLinks(t *testing.T) {
 	got := stockItems(t, e)
 	if got[0] != 0 || got[1] != 0x0102 {
 		t.Fatalf("links %x", got)
+	}
+}
+
+func TestDeleteUnitTakesTheRecipesOnlyItsStockLinks(t *testing.T) {
+	e := freshRecords(t)
+	stockedUnits(t, e, 3)
+	for i := range 3 {
+		recipe, err := e.AddItemRecipe(i, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.SetField(mapedit.KindEnchantment, recipe, "power", int64(10+i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.SetField(mapedit.KindLoot, 0, "additem", 0x0201); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetField(mapedit.KindLoot, 0, "recipe2", 3); err != nil {
+		t.Fatal(err)
+	}
+	before := e.Bytes()
+	powers := func() (out []int64) {
+		m, err := e.Map()
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, _ := m.Loot()
+		for _, r := range l.Records {
+			for _, it := range r.Elements {
+				v, err := e.FieldValue(mapedit.KindEnchantment, int(it.TileMarkerIndex)-1, "power")
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		unit, recipes int
+		want          []int64
+	}{{0, 2, []int64{11, 12}}, {1, 2, []int64{10, 12, 12}}, {2, 3, []int64{10, 12, 11}}} {
+		if err := e.DeleteUnit(c.unit); err != nil {
+			t.Fatal(err)
+		}
+		if got := powers(); !slices.Equal(got, c.want) || e.Count(mapedit.KindEnchantment) != c.recipes {
+			t.Errorf("without unit %d the items' recipes are %v of %d, want %v of %d", c.unit, got, e.Count(mapedit.KindEnchantment), c.want, c.recipes)
+		}
+		if !e.Undo() || !bytes.Equal(e.Bytes(), before) {
+			t.Fatal("one undo did not restore the bytes")
+		}
 	}
 }

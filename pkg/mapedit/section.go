@@ -90,7 +90,8 @@ type section struct {
 	stockCell bool
 	// fresh, on a unit row, is what NewUnit builds a new record from.
 	fresh *newUnitRow
-	// freshWord, on a structure row, is the word 0x0c of a new record.
+	// freshWord, on a structure row, is the word 0x0c of a new record: the
+	// first game's 100 (ALM-384) limits a shop's prices at 100000.
 	freshWord uint16
 	// extBit, on a structure row, is the kind bit that reads as the
 	// extension kind; 0: none.
@@ -153,7 +154,7 @@ func init() {
 			fields:     structureFields,
 			cardFields: structureCardFields,
 			renumber:   renumberStructure,
-			freshWord:  1,
+			freshWord:  100,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true, insertAfter: alm.TypeTileMarkers,
 			length:      lootLength,
@@ -585,11 +586,9 @@ func (e *Editor) Delete(k Kind, i int) error {
 
 // lootRemovalParts builds the parts that remove the loot records gone (indices
 // into the type-8 array, w its walk): each record's bytes, the section's one
-// size part and one count part, and the unit link parts. It is the one place
-// that removes loot records, for a sack or stock deletion and for the deletion
-// of the unit that owns the stock. Unit skipUnit (-1 for none) is being
-// removed in the same edit, so its link lies inside bytes already removed and
-// gets no part.
+// size part and one count part, the unit link parts and the items' own
+// recipes (ALM-364). It is the one place that removes loot records. Unit
+// skipUnit (-1 for none) goes in the same edit, so its link gets no part.
 func (e *Editor) lootRemovalParts(w walk, gone []int, skipUnit int) edit {
 	var ed edit
 	total := 0
@@ -599,6 +598,7 @@ func (e *Editor) lootRemovalParts(w walk, gone []int, skipUnit int) edit {
 		total += l
 	}
 	ed = append(ed, e.sizeWordPart(w.span, -total), e.wordPart(w.countAt, -len(gone)))
+	ed = append(ed, e.recipeRemovalParts(w, gone)...)
 	return append(ed, e.unitLinkParts(gone, skipUnit)...)
 }
 

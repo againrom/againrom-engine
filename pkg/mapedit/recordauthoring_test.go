@@ -43,7 +43,7 @@ func TestNewStructureAndCloneReservePositiveScriptIdentities(t *testing.T) {
 	binary.LittleEndian.PutUint32(want, 8*256+128)
 	binary.LittleEndian.PutUint32(want[4:], 9*256+128)
 	binary.LittleEndian.PutUint32(want[8:], 5)
-	binary.LittleEndian.PutUint16(want[12:], 1)
+	binary.LittleEndian.PutUint16(want[12:], 100)
 	binary.LittleEndian.PutUint16(want[14:], 1)
 	binary.LittleEndian.PutUint16(want[18:], 1)
 	if err != nil || !bytes.Equal(rec, want) {
@@ -59,7 +59,7 @@ func TestNewStructureAndCloneReservePositiveScriptIdentities(t *testing.T) {
 		t.Fatal(i, err)
 	}
 	m, _ := e.Map()
-	if m.Objects[1].Field12 != 91 || m.Objects[0].Field12 != 1 || m.Objects[1].Field0C != 1 {
+	if m.Objects[1].Field12 != 91 || m.Objects[0].Field12 != 1 || m.Objects[1].Field0C != 100 {
 		t.Fatal(m.Objects)
 	}
 	if !e.Undo() || !bytes.Equal(before, e.Bytes()) || !e.Redo() {

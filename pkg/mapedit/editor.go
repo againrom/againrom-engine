@@ -282,14 +282,10 @@ const (
 // else assigns to e.data.
 //
 // Forward, it replaces each part's removed bytes with its inserted bytes in
-// descending pre-image offset order: a part's recorded offset is still valid
-// when its turn comes because everything below it has not moved yet. Revert
-// walks ascending instead, and for the mirror reason: undoing a part cancels
-// the shift it contributed, so by the time a later part's turn comes every
-// part below it is back where it was recorded and its own pre-image offset is
-// valid again. Neither order is a preference and neither is safe alone; both
-// hold only because the parts of one edit never overlap, which is the rule the
-// setters owe this function.
+// descending pre-image offset order: everything below a part has not moved
+// yet, so its recorded offset is valid. Revert walks ascending: undoing a part
+// cancels its shift, so the next part's offset is valid again. Both hold only
+// because the parts of one edit never overlap, which the setters owe it.
 func (e *Editor) splice(ed edit, dir direction) {
 	e.view, e.walks, e.located = nil, nil, nil
 	ordered := slices.Clone(ed)

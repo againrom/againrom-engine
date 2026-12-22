@@ -110,8 +110,8 @@ var neighbourOffset = [8][2]int{{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1
 // layout lists the words of one strip family, by what the cell shows. A land
 // strip carries the transition on its primary side (an edge or an inner corner
 // of the other class) and a tip on a secondary cell where three primary cells
-// meet; a water strip also has an outer corner. These words and their shapes
-// are read from the installed maps' tile planes, not from a claim: DIV-3199.
+// meet; a water strip also has an outer corner. Each list holds the original
+// editor's code for its shape (ALM-389) and the installed look-alikes.
 type layout struct {
 	pureP, pureS []word
 	edge         [4][]word // cardinal order N, E, S, W: the other class lies there

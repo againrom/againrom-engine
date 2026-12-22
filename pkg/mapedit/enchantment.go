@@ -3,7 +3,9 @@ package mapedit
 import (
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
@@ -56,6 +58,61 @@ func enchantmentDeleteParts(e *Editor, recipes walk, index int) ([]part, error) 
 		}
 	}
 	return out, nil
+}
+
+// recipeRemovalParts removes the item recipes only the loot records gone link
+// and renumbers the links that stay. The game can read a recipe left without
+// its item as a unit's spell (ALM-T9CONTROL-175).
+func (e *Editor) recipeRemovalParts(loot walk, gone []int) []part {
+	if !e.locate().carries(alm.TypeTileMarkers) {
+		return nil
+	}
+	recipes, err := e.walkSection(KindEnchantment, "remove the recipes of a removed stock")
+	if err != nil {
+		return nil
+	}
+	links := func(i int, visit func(at int, link uint32)) {
+		at, size := loot.at(i)
+		for p := at + e.lootHead() + alm.LootElementMarker; p < at+size; p += alm.LootElementSize {
+			if link := e.u32(p); link >= 1 && uint64(link) <= uint64(recipes.n()) {
+				visit(p, link)
+			}
+		}
+	}
+	drop := map[int]bool{}
+	for _, i := range gone {
+		links(i, func(_ int, link uint32) {
+			if at, _ := recipes.at(int(link) - 1); e.u32(at+4) == 0 && e.u32(at+8) == 0 {
+				drop[int(link)-1] = true
+			}
+		})
+	}
+	var stay []int
+	for i := range loot.n() {
+		if !slices.Contains(gone, i) {
+			stay = append(stay, i)
+			links(i, func(_ int, link uint32) { delete(drop, int(link)-1) })
+		}
+	}
+	if len(drop) == 0 {
+		return nil
+	}
+	var out []part
+	total := 0
+	for _, i := range slices.Sorted(maps.Keys(drop)) {
+		at, size := recipes.at(i)
+		out = append(out, replace(at, e.data[at:at+size], nil))
+		total += size
+	}
+	out = append(out, e.sizeWordPart(recipes.span, -total), e.wordPart(recipes.countAt, -len(drop)))
+	for _, i := range stay {
+		links(i, func(p int, link uint32) {
+			if n := below(drop, int(link)-1); n > 0 {
+				out = append(out, e.wordPart(p, -n))
+			}
+		})
+	}
+	return out
 }
 
 func enchantmentLength(_ *Editor, b []byte) int {

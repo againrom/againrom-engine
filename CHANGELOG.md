@@ -110,6 +110,8 @@ modder or developer can notice gets no entry.
 - [BASE] Test play in the map editor (F5) opens the map with the party you chose also when another mission of the mod leads to it, and in Allods 2; problems of the mod's other missions are a warning and no longer stop the game from opening your map.
 - [BASE] The map editor stays smooth with height numbers and the other overlays on, at rest and while you drag the map, and in the map name and page windows: before, the numbers were placed again on every frame and a drag drew the whole map again.
 - [ROM2] On a second-game map the Bridge brush of the map editor makes bridges from 2 by 2 cells, as the original editor does; the smallest used to be 3 by 2.
+- [ROM1] A shop you place in the map editor now sells goods up to 100,000 gold each, as one placed in the original editor does; before, the limit was 1,000 and its shelves held only cheap things.
+- [ROM1] Deleting a unit or a sack in the map editor now also deletes the enchantments of its items, unless another item uses them. Before, they stayed in the map, where the game could take one for a spell of another unit.
 
 ## 0.177.0
 

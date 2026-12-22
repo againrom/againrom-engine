@@ -338,16 +338,18 @@ func deleteObject(m *mapedit.Editor, k mapedit.Kind, index int) error {
 		return err
 	}
 	mark := m.Mark()
-	if err := m.Delete(k, index); err != nil {
-		return err
+	// The spells go first: a unit's delete can shift their indices.
+	for j := len(spells) - 1; j >= 0 && err == nil; j-- {
+		err = m.Delete(mapedit.KindEnchantment, spells[j])
 	}
-	for j := len(spells) - 1; j >= 0; j-- {
-		if err := m.Delete(mapedit.KindEnchantment, spells[j]); err != nil {
-			for m.Mark() > mark {
-				m.Undo()
-			}
-			return err
+	if err == nil {
+		err = m.Delete(k, index)
+	}
+	if err != nil {
+		for m.Mark() > mark {
+			m.Undo()
 		}
+		return err
 	}
 	m.Squash(mark)
 	return nil
