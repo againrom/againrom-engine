@@ -232,6 +232,9 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 	if a.flow.screen == ScreenSave || a.flow.screen == ScreenLoad {
 		return a.pageTooltip(p)
 	}
+	if a.flow.screen == ScreenGameMenu {
+		return a.settingsTooltip(p)
+	}
 	if a.flow.screen == ScreenPicker {
 		return a.pickerTooltip(p)
 	}
@@ -472,6 +475,29 @@ func chargenStatTooltip(c *Chargen, stat int, raise bool, id chargenControl, fon
 		return tooltipTarget{}
 	}
 	return tooltipTarget{tooltipText, fmt.Sprintf("chargen/%d/step/%d/%d", c.stage, id, c.statValue[stat]), []string{s}, font}
+}
+
+// settingsTooltip is the installed hint of the settings control under the
+// pointer, enabled or not (TEXT-219).
+func (a *App) settingsTooltip(p image.Point) tooltipTarget {
+	page, ok := a.flow.settingsPage()
+	if !ok || a.tooltip.baseFont == nil {
+		return tooltipTarget{}
+	}
+	var hints []string
+	var rows controlLayout
+	for i, row := range a.flow.menuRows() {
+		c := page.control(a, row)
+		hints = append(hints, c.hint)
+		if c.hint != "" {
+			rows = append(rows, controlRow{id: i, rect: c.hit()})
+		}
+	}
+	r, ok := rows.under(p)
+	if !ok {
+		return tooltipTarget{}
+	}
+	return tooltipTarget{tooltipText, fmt.Sprintf("setting/%d", r.id), tooltipLines(hints[r.id]), a.tooltip.baseFont}
 }
 
 // pickerTooltip is the map list's hover (TEXT-083): the cursor x alone picks

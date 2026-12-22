@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -49,7 +50,7 @@ func (mw *mapWorld) dropGoldFromPurse() {
 // amount is clamped to the previewed balance, so queued requests together
 // never reserve more than the purse; the simulation checks affordability again
 // when it applies the command. A request made at the subject's own cell reads
-// that cell now.
+// that cell now, and so does a drag that goes to a unit.
 func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 	if !mw.invSubjectSet || !mw.invParty.primary {
 		return
@@ -65,6 +66,26 @@ func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 			return
 		}
 		at = sim.CellPoint{X: e.X, Y: e.Y}
+	} else if req.Primary != 0 {
+		var ok bool
+		if at, ok = mw.goldDropCell(req); !ok {
+			return
+		}
 	}
 	mw.pending = append(mw.pending, sim.DropGold(mw.localSlot, amount, at))
+}
+
+// goldDropCell is the cell the first game sends for gold dragged onto the map:
+// the cell of a hero under the pointer that stands within two cells of the
+// selected unit on both axes, else the selected unit's own (MENU-321).
+func (mw *mapWorld) goldDropCell(req ui.GoldDrop) (sim.CellPoint, bool) {
+	p, ok := mw.entity(sim.EntityID(req.Primary))
+	if !ok {
+		return sim.CellPoint{}, false
+	}
+	if o, ok := mw.entity(sim.EntityID(req.Over)); ok && data.FigureIsHero(o.TypeID) &&
+		max(p.X-o.X, o.X-p.X, p.Y-o.Y, o.Y-p.Y) <= 2 {
+		return sim.CellPoint{X: o.X, Y: o.Y}, true
+	}
+	return sim.CellPoint{X: p.X, Y: p.Y}, true
 }

@@ -478,63 +478,18 @@ func picked(ents []MapEntity, at func(MapEntity) (screenRect, bool), x0, y0, x1,
 	return out
 }
 
-// decide is the whole of what a frame's input does to the selection and to the
-// world: the next selection, and the order to issue if there is one.
+// decide turns one frame's input into the next selection and the orders to
+// issue. It is pure: it reads the selection, the entity snapshot, the two
+// placements and the frame's edges.
 //
-// IT IS PURE — no receiver, no input, no output, no drawing, no world. It
-// reads the current selection, the snapshot the viewer holds, the two
-// placements and one frame's edges. That is what makes every case below
-// reachable in a test with no window.
+// at places an entity on the rectangle it is drawn on; groundAt names the map
+// cell under a point and answers 0, 0, false outside the map, so its cell is
+// read only when inside is true.
 //
-// at IS THE PLACEMENT AND IT IS WHERE THE UNIT PICK LIVES: an entity to the
-// rectangle it is DRAWN on, which carries its cell's own height lift, its
-// own displacement, the camera and the view cull. groundAt answers the
-// GROUND PICK ALONE — which cell of the map a left click names. A raw
-// *camera.Camera answered this through the flat lattice before the first
-// DIV-044 hotfix; the interim picker searched the entity placement surface.
-// groundAt now searches ROM1's per-column corner-mesh bounds. Entity and
-// ground picking therefore share the camera and map extent, but
-// intentionally use the two different altitude models their subjects
-// require.
-//
-// THE BOOL FROM groundAt IS READ FIRST, always. Outside what it resolves it
-// returns 0, 0 and those zeros are not a cell — the contract declines to
-// promise a value there and no clamp exists anywhere on the path — so col and
-// row are untouched unless inside is true, which is what keeps a left click
-// past the edge from walking a unit off the map (0028 AC-1, AC-10, C-2).
-//
-// THE BODY IS A BRANCH CHAIN — box, else tap, else order, else nothing —
-// so a release and a press arriving in one frame yield the RELEASE ALONE and
-// the four outcomes (select, clear, order, nothing) are total by
-// construction, with no fifth and none undefined. Honouring both was
-// rejected: an order's subject would then depend on a 16 ms coincidence.
-// Keeping it ONE function is what leaves that totality observable: a second
-// pure function for the release would split the four outcomes across two
-// bodies and no test could see they are exhaustive.
-//
-// A BOX SELECTS EVERY UNIT ITS RECTANGLE MEETS and a TAP the one whose
-// rectangle holds its point — the SAME call, with the tap's two corners
-// equal.
-//
-// Where two placed rectangles hold one point the tap takes the LOWER id —
-// a minimum over the whole set rather than the first match, so the tie is
-// settled over ids and never quietly becomes slice position. Relief is what
-// makes that reachable between DIFFERENT cells now, where before it needed
-// two units on one cell: a cliff can put one cell's footprint over
-// another's.
-//
-// A RIGHT PRESS ORDERS EVERY SELECTED UNIT THE SNAPSHOT STILL HOLDS, one
-// order each, all naming the one resolved cell, in ascending id. An id the
-// snapshot no longer holds is skipped and stays selected; a press while the
-// left button is still down orders nothing at all, and neither does one
-// resolving outside the extent or one every selected id is absent from.
-//
-// The orders are returned as a slice and the bool beside it says the frame
-// ordered — the shape the seam's caller already has, so k orders are k calls
-// into the queue that exists rather than a collection crossing the seam.
-//
-// The second result is the units a selection form put into the selection, for
-// the selection reply; an order, a miss or a removal names none.
+// The body is one chain, box, tap, order, nothing: a release and a press in
+// one frame give the release alone. A tap on two rectangles takes the lower
+// id. Every selected unit still in the snapshot gets one order, in ascending
+// id. The second result is the units a selection form added.
 func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, row int, inside bool), at func(MapEntity) (screenRect, bool), localOwner uint32, g gesture) (selection, []uint32, []order, bool) {
 	present := presentSelected(cur, ents)
 
@@ -1248,11 +1203,11 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 						// release anywhere else returns it to the preview.
 						onGround := v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
 							!v.groundSurfaceCaptures(in.CursorX, in.CursorY)
-						var gx, gy int32
+						var drop GoldDrop
 						if onGround {
-							gx, gy = v.dropCellAt(in.CursorX, in.CursorY)
+							drop, onGround = v.goldDropAt(in.CursorX, in.CursorY)
 						}
-						v.releaseGoldDrag(onGround, gx, gy)
+						v.releaseGoldDrag(onGround, drop)
 						break
 					}
 					box, onPane := v.heldItemBox()

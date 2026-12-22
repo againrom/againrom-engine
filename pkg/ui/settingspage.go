@@ -43,6 +43,7 @@ type settingsControl struct {
 	kind    settingsKind
 	rect    image.Rectangle
 	label   string
+	hint    string
 	literal bool
 	// gold draws a caption in the menu gold.
 	gold     bool

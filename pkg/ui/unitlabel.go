@@ -78,7 +78,7 @@ func (v *Viewer) unitLabelFont() *text.Font {
 
 // composeOverUnit paints lines in font f centred one under another, each over
 // its shadow when shadow is above zero; nil without a font or a painted line.
-func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink color.RGBA, shadow int) *image.RGBA {
+func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink, shade color.RGBA, shadow int) *image.RGBA {
 	if f == nil {
 		return nil
 	}
@@ -100,7 +100,7 @@ func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink color.RGBA, s
 	for i, s := range lines {
 		x := (width - widths[i]) / 2
 		if shadow > 0 {
-			f.Draw(img, s, x+shadow, y+shadow, DamageNumeralShadowColor)
+			f.Draw(img, s, x+shadow, y+shadow, shade)
 		}
 		f.Draw(img, s, x, y, ink)
 		y += f.Height() + messageLinePad
@@ -144,7 +144,7 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 		smooth := v.textSmoothingEnabled && lf != nil
 		if l.pic == nil || l.font != lf || l.smoothing != smooth {
 			l.pic, l.blit, l.calls = glyphPicture(smooth, func() *image.RGBA {
-				return v.composeOverUnit(lf, l.labelLines(), l.Ink, 0)
+				return v.composeOverUnit(lf, l.labelLines(), l.Ink, color.RGBA{}, 0)
 			})
 			l.font, l.smoothing = lf, smooth
 		}
@@ -223,7 +223,7 @@ func (v *Viewer) groupBadgePlacements() []numeralPlacement {
 		}
 		if b.pic == nil || b.font != lf || b.smoothing != smooth {
 			b.pic, b.blit, b.calls = glyphPicture(smooth, func() *image.RGBA {
-				return v.composeOverUnit(lf, []string{digits}, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, 1)
+				return v.composeOverUnit(lf, []string{digits}, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, DamageNumeralShadowColor, 1)
 			})
 			b.font, b.smoothing = lf, smooth
 		}

@@ -66,7 +66,7 @@ func TestStaticMusicSceneTable(t *testing.T) {
 	want := map[MusicScene][]string{
 		MusicSilent:   nil,
 		MusicMenu:     {"menu.wav"},
-		MusicCredits:  {"menu.wav"},
+		MusicCredits:  {"inn_ssi.wav"},
 		MusicChargen:  {"chrgen.wav"},
 		MusicCampaign: {"map.wav"},
 		MusicMission: {

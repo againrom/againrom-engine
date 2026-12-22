@@ -43,10 +43,6 @@ const (
 	parasLF
 	// parasCRLF splits at every "\n" after "\r\n" became "\n".
 	parasCRLF
-	// parasCRLFOnly splits at every "\r\n" and nothing else: a lone "\n" or
-	// "\r" stays in the text, a blank piece is kept, and a trailing "\r\n"
-	// opens no further piece.
-	parasCRLFOnly
 	// parasOriginal splits at "\r\n", trims each paragraph and keeps one with a
 	// bare "\r" in it whole.
 	parasOriginal
@@ -186,10 +182,11 @@ var (
 	shopTipRule = lineRule{Breaks: " ", Paras: parasCRLF, Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}
 	// documentRule: the documents panel's own rule. Pieces end at CRLF only (a
-	// lone LF or CR is data, so a bare CR cannot stall the walk), a blank piece
-	// is an empty line, white space is not collapsed, a line measuring exactly
-	// the width breaks and a word wider than the width stays whole.
-	documentRule = lineRule{Breaks: " ", Paras: parasCRLFOnly, Overflow: overflowKeep,
+	// lone LF or CR is data, so a bare CR cannot stall the walk) and are trimmed
+	// on the left, which drops blank lines but one at the start (TEXT-207).
+	// White space is not collapsed, a line measuring exactly the width breaks
+	// and a word wider than the width stays whole.
+	documentRule = lineRule{Breaks: " ", Paras: parasOriginal, Overflow: overflowKeep,
 		Strict: true, Edge: true, SkipHead: true, SkipLead: true}
 	// mapTextRule: the second game's map description. A line's words with the
 	// space after the last stay narrower than the width (R2-ENGINE-5166).
@@ -372,18 +369,6 @@ func (r lineRule) paragraphs(txt string, rawFirst bool) []breakPara {
 			}
 			out = append(out, p)
 			at += len(part) + 1
-		}
-		return out
-	case parasCRLFOnly:
-		var out []breakPara
-		for at := 0; at < len(txt); {
-			end := strings.Index(txt[at:], "\r\n")
-			if end < 0 {
-				out = append(out, breakPara{text: txt[at:], at: at})
-				break
-			}
-			out = append(out, breakPara{text: txt[at : at+end], at: at})
-			at += end + 2
 		}
 		return out
 	case parasOriginal:

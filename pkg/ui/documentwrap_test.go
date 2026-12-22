@@ -21,24 +21,25 @@ func TestDocumentTextColourMatchesTheOriginalReferenceScreenshots(t *testing.T) 
 	}
 }
 
-// TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine
+// TestWrapDocumentTextDropsBlankPiecesAndIndentsEachParagraphsFirstLine
 // is the layout witness for the Royal Edict text's own shape: a plain blank
 // piece between two paragraphs and a piece holding a single space between two
-// others each draw one empty line (DIV-302), and every piece's own first line
-// is marked to draw indented.
+// others draw no line, a CRLF at the very start draws one empty line and a tail
+// of CRLF none (TEXT-207), and every piece's own first line is marked to draw
+// indented.
 //
 // THE INPUT MIRRORS THE ROYAL EDICT'S OWN RAW BYTES (dumped once against the
 // EN root and not committed): "...Islands\r\n\r\nI, Emperor..." between its
 // first two paragraphs, "...state.\r\n \r\nLet them..." between its last two.
-func TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine(t *testing.T) {
+func TestWrapDocumentTextDropsBlankPiecesAndIndentsEachParagraphsFirstLine(t *testing.T) {
 	font := documentsTestFont()
-	text := "AB CD\r\n\r\nEF GH IJ\r\n \r\nKL"
+	text := "\r\nAB CD\r\n\r\nEF GH IJ\r\n \r\nKL\r\n\r\n"
 	lines := documentLines(font, text, 1000) // width 1000: nothing wraps within a paragraph
-	if len(lines) != 5 {
-		t.Fatalf("documentLines produced %d lines, want 5 -- a blank piece and a piece of spaces each draw one empty line",
+	if len(lines) != 4 {
+		t.Fatalf("documentLines produced %d lines, want 4 -- only the leading CRLF draws an empty line",
 			len(lines))
 	}
-	wantText := []string{"AB CD", "", "EF GH IJ", "", "KL"}
+	wantText := []string{"", "AB CD", "EF GH IJ", "KL"}
 	for i, l := range lines {
 		if l.text != wantText[i] {
 			t.Errorf("line %d text = %q, want %q", i, l.text, wantText[i])

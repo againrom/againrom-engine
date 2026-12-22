@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // chatEffect names one operation a command row runs. An operation both games
@@ -107,7 +108,7 @@ func (mw *mapWorld) chatCommand(line string) {
 	g := mw.chatGame()
 	if !strings.HasPrefix(line, "#") {
 		if g.echo {
-			mw.cheatMessage(mw.cheatDisplayPlayerName(mw.localSlot) + ": " + EncodeInstallText(line, mw.view.TextSelector()))
+			mw.view.PostMessage(mw.cheatDisplayPlayerName(mw.localSlot)+": "+EncodeInstallText(line, mw.view.TextSelector()), ui.MessageWhite, consoleLineLife)
 		}
 		return
 	}
@@ -207,7 +208,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		}
 		mw.cheatNotice(row.reply)
 		if row.line != "" {
-			mw.cheatMessage(row.line)
+			mw.consoleReply(row.line)
 		}
 	case chatShowMap:
 		mw.cheats.showMap = true
@@ -241,7 +242,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 func (mw *mapWorld) chatUnlock(line string, reply int) {
 	mw.cheats.privilege[mw.localSlot] = 255
 	if line != "" {
-		mw.cheatMessage(strings.Replace(line, "%s", mw.cheatDisplayPlayerName(mw.localSlot), 1))
+		mw.consoleReply(strings.Replace(line, "%s", mw.cheatDisplayPlayerName(mw.localSlot), 1))
 	}
 	mw.cheatNotice(reply)
 }

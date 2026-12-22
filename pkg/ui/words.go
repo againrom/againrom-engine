@@ -195,6 +195,11 @@ type Words struct {
 	WorldPayment    string
 	SelectionStatus [4]string
 
+	// GoldLabels are dialogs.txt entries 48 and 49, the Drop Gold dialog's two
+	// labels; GoldButtons entries 0 and 1, its buttons' captions; GoldHints
+	// entries 46 and 47, their hover hints (MENU-321).
+	GoldLabels, GoldButtons, GoldHints [2]string
+
 	// SkillRaised is main.txt global slots 130..139: the weapon-skill raise
 	// lines Blade to Shooting, then the spell-school lines Fire to Astral, each
 	// run in skill-slot order 1..5. No claim names their consumer (DIV-1449).

@@ -13,7 +13,7 @@
   "unlisted": "silence",
   "scenes": {
     "menu": {"tracks": ["menu.wav"], "keep": true, "cite": ["VIDEO-076", "VIDEO-MUSIC-066"]},
-    "credits": {"tracks": ["menu.wav"], "keep": true, "cite": ["DIV-245"]},
+    "credits": {"tracks": ["inn_ssi.wav"], "keep": true, "cite": ["MENU-322"]},
     "chargen": {"tracks": ["chrgen.wav"], "keep": true, "cite": ["VIDEO-076"]},
     "campaign": {"tracks": ["map.wav"], "keep": true, "cite": ["VIDEO-076"]},
     "mission": {"tracks": [

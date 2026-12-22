@@ -600,6 +600,9 @@ type MapEntity struct {
 	// TokenSize is the side of the actor's square footprint. Zero is one, on
 	// the simulation's own normalisation rule.
 	TokenSize int
+	// TileSize is the drawn unit class's own size key, which scales the start
+	// of its damage figure (ANIM-329). Zero is one.
+	TileSize int
 
 	// SpellFX is how many ticks of a spell effect mark this entity is still
 	// carrying, and SpellFXSchool the elemental school of the spell that set

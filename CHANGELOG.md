@@ -51,6 +51,13 @@ modder or developer can notice gets no entry.
 - [ROM1] In the Load window, OK is dark and does nothing while there are no saves, as in the original; before, it closed the window.
 - [BASE] The moving parts of a large building seen only in part now run or stand still as in the original, and when the building comes back into sight they go on from where they stopped instead of jumping.
 - [ROM2] The page after a lost mission now has the size and layout of the original: the title "Mission Failed" stands above the reason, and the page grows with the text. A loss without a reason of its own shows the title alone.
+- [ROM1] Damage numbers over a struck unit are now in its owner's own colour and in the original's font, and start higher and further aside over large monsters.
+- [ROM1] Resting the pointer on Shadows, Lighting or Animation in Game Options now shows the original's hint.
+- [ROM1] Edicts, help and other documents no longer show empty lines between paragraphs, as in the original.
+- [ROM1] Replies of the console now stand on the map for ten seconds in grey, not three seconds in white; your own chat line also stands ten seconds.
+- [ROM1] The credits now play their own music instead of the main menu's.
+- [ROM1] The Drop Gold window now has the original's words and hints, and when opened again it remembers where the cursor stood and what was selected.
+- [ROM1] Gold dragged from the bag onto the map now falls at the selected unit's feet, or at a hero's under the pointer close by, not where you point; with several units selected it stays in the bag.
 
 ### For map makers and modders
 

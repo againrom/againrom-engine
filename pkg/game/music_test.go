@@ -85,6 +85,6 @@ func TestMusicTrackManifestIsTheExactTwentyOneNamePopulation(t *testing.T) {
 		seen[folded] = true
 	}
 	if !seen["inn_ssi.wav"] {
-		t.Fatal("archive-only inn_ssi.wav missing from manifest")
+		t.Fatal("the credits track inn_ssi.wav missing from manifest")
 	}
 }

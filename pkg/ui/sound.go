@@ -349,6 +349,7 @@ type soundMessage struct {
 // them queue messages for one entity on several ticks.
 type soundEntity struct {
 	ID, Owner    uint32
+	TileSize     int
 	HP, MaxHP    int
 	Life         uint8
 	FinePosition bool
@@ -360,7 +361,7 @@ type soundEntity struct {
 }
 
 func soundEntityOf(e MapEntity) soundEntity {
-	return soundEntity{ID: e.ID, Owner: e.Owner, HP: e.HP, MaxHP: e.MaxHP, Life: e.Life,
+	return soundEntity{ID: e.ID, Owner: e.Owner, TileSize: e.TileSize, HP: e.HP, MaxHP: e.MaxHP, Life: e.Life,
 		FinePosition: e.FinePosition, FineX: e.FineX, FineY: e.FineY, Cell: e.Cell, Sound: e.Sound, Voice: e.Voice, HurtLeaves: e.HurtLeaves}
 }
 

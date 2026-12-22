@@ -93,8 +93,18 @@ func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
 	}
 }
 
+// cheatMessage posts one line of a debug letter.
 func (mw *mapWorld) cheatMessage(line string) {
 	mw.view.PostMessage(line, ui.MessageWhite, 3*time.Second)
+}
+
+// consoleLineLife is how long a chat line and a console reply stand (TEXT-206).
+const consoleLineLife = 10 * time.Second
+
+// consoleReply posts one line the console sends back, grey and with no notice
+// code (TEXT-206).
+func (mw *mapWorld) consoleReply(line string) {
+	mw.view.PostMessage(line, ui.MessageGrey, consoleLineLife)
 }
 
 func (mw *mapWorld) cheatDisplayPlayerName(owner uint32) string {

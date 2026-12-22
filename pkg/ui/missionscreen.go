@@ -32,6 +32,14 @@ type MissionScreen struct {
 	// MultiUnitItemCast lets an inventory-selected scroll cast for its own
 	// unit even while several units are selected (R2-ENGINE-4315).
 	MultiUnitItemCast bool
+	// InstalledGold is the first game's Drop Gold (MENU-321): its installed
+	// labels and hints, a dialog that keeps the caret, the selection and the
+	// focus of its last use, and dragged gold that goes to a unit's cell.
+	InstalledGold bool
+	// OwnerRampNumerals draws a damage figure in font 2 and the struck
+	// unit's owner colour, starting off by the unit class's TileSize
+	// (ANIM-329). Off keeps the authored colours and a scale of one.
+	OwnerRampNumerals bool
 }
 
 // ShroudEdge is the shading of one shroud quad.

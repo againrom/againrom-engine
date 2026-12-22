@@ -233,8 +233,8 @@ type docLine struct {
 }
 
 // documentLines splits s into docLines: each CRLF-separated piece is broken
-// independently by the document row of the line breaker, a blank piece being
-// an empty line. Every line, a paragraph's first included, fits the one width
+// independently by the document row of the line breaker, which draws no blank
+// line between two pieces. Every line, a paragraph's first included, fits the one width
 // (TEXT-179); the lines that end their paragraph are left ragged and every
 // other line is justified.
 func documentLines(font *text.Font, s string, width int) []docLine {

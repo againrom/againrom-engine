@@ -49,8 +49,7 @@ func GameMusic(p base.Profile) *ui.MusicDescription {
 }
 
 // MusicTrackNames returns the first game's complete shipped static-name
-// manifest. inn_ssi is included in the archive manifest but intentionally
-// belongs to no scene list.
+// manifest.
 func MusicTrackNames() []string {
 	return append([]string(nil), GameMusic(base.Profile{}).Tracks...)
 }

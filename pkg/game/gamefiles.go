@@ -141,6 +141,8 @@ type gameFiles struct {
 	// purseMoneyWord makes the inventory purse's hover the install's one-line
 	// money word.
 	purseMoneyWord bool
+	// optionHints gives a patched Game Options caption as its box's hint too.
+	optionHints bool
 	// missionScreen is the game's mission screen layout data.
 	missionScreen ui.MissionScreen
 	// messagePolicy is the delivery row of the game's mission messages.
@@ -261,7 +263,8 @@ var firstGameFiles = gameFiles{
 	portraitWindows:      portraitWindowProfile{fallback: ui.AuthoredDialogueLayout().PortraitWindow},
 	missionPackClosed:    true,
 	purseMoneyWord:       true,
-	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp},
+	optionHints:          true,
+	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp, InstalledGold: true, OwnerRampNumerals: true},
 	boundedSaveView:      true,
 	characterDelete:      true,
 	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2},
@@ -501,6 +504,7 @@ var secondGameFiles = gameFiles{
 	projectileCounter:   false,
 	mageCardWeaponSpell: false,
 	loadedTavernStock:   false,
+	optionHints:         false,
 }
 
 // speakerFaces is the speaker table of t's campaign: the catalog's portraits,

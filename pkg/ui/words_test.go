@@ -69,6 +69,7 @@ func TestWordsHoldsExactlyTheNamedVocabularyFields(t *testing.T) {
 		"PickedUpGold": false, "PickedUpGoldUnit": false, "Received": false,
 		"ZoomNotice":    false,
 		"SettingNotice": false, "NoHeroSelected": false,
+		"GoldLabels": false, "GoldButtons": false, "GoldHints": false,
 	}
 	if ft.NumField() != len(want) {
 		names := make([]string, ft.NumField())

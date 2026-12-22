@@ -201,6 +201,8 @@ type GameOptionWords struct {
 	Labels                         [gameOptionCount]string
 	// Choices are a row's captions per value, per option.
 	Choices [gameOptionCount][4]string
+	// Hints are the installed hover hints, one per option that has one.
+	Hints [gameOptionCount]string
 }
 
 // Captions are already encoded for the installed font. Write persists before

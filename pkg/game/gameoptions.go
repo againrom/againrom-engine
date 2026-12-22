@@ -536,6 +536,10 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 			}
 			if s, ok := table.At(r.captions.patch); ok {
 				w.Labels[o] = s
+				// The first game gives the box the same line as its hint (MENU-280).
+				if files != nil && files.optionHints {
+					w.Hints[o] = s
+				}
 			}
 		}
 	}

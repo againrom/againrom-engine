@@ -97,6 +97,9 @@ func (a *App) gameOptionsControl(row gameMenuRow) settingsControl {
 	r := gameOptionRect(row.Action)
 	c := settingsControl{rect: r, label: row.Label, literal: row.Literal, disabled: !row.Enabled}
 	d, w := f.gameOptions.draft, f.gameOptions.Words
+	if o, ok := actionOption(row.Action); ok {
+		c.hint = w.Hints[o]
+	}
 	rebuild := func() { f.rebuildGameMenu(gameMenuGameOptionsPage, f.menuList.Selection()) }
 	switch {
 	case r.Empty():

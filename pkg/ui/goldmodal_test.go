@@ -531,3 +531,56 @@ func TestPurseEditorBackspaceThroughTheReader(t *testing.T) {
 		t.Fatal("a Backspace read through the reader no longer clears the message line once the editor is closed")
 	}
 }
+
+// The first game's Drop Gold reopens from its last use and names a unit, not
+// the released ground, for gold dragged onto the map (MENU-321).
+func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
+	a, v := purseApp(t)
+	v.missionScreen.InstalledGold = true
+	g := purseGesture{t, a}
+	cx, cy := purseCenter(t, v)
+	expect := func(when, text string, caret int, focus string) {
+		t.Helper()
+		if got, open := a.HeadlessGold(); !open || got.Text != text || got.Caret != caret || got.Focus != focus {
+			t.Fatalf("%s: %+v, want text %q, caret %d, focus %s", when, got, text, caret, focus)
+		}
+	}
+	g.doubleClick(cx, cy)
+	expect("first open", "0", 0, "edit")
+	typeGold(g, "500")
+	expect("typed before the 0", "5000", 3, "edit")
+	g.key(appInput{Enter: true})
+	if req, ok := v.TakeGoldDrop(); !ok || req.Amount != 2500 || !req.AtSubject {
+		t.Fatalf("request %+v, %v", req, ok)
+	}
+	g.doubleClick(cx, cy)
+	expect("after Enter in the edit", "0", 3, "action")
+	x, y, err := a.HeadlessGoldControlPoint("edit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.key(appInput{CursorX: x - 1, CursorY: y})
+	g.key(appInput{CursorX: x, CursorY: y})
+	typeGoldAt := func(s string) { g.key(appInput{CursorX: x, CursorY: y, Typed: s}) }
+	typeGoldAt("7")
+	if got, _ := a.HeadlessGold(); got.Text != "07" || got.Focus != "edit" {
+		t.Fatalf("typed after a move over the edit: %+v, want 07 in the edit", got)
+	}
+	g.key(appInput{Escape: true})
+
+	gx, gy := g.ground()
+	drag := func() (GoldDrop, bool) {
+		g.press(cx, cy, false)
+		g.move(cx+3*TapSlop, cy, false)
+		g.release(gx, gy)
+		return v.TakeGoldDrop()
+	}
+	if req, ok := drag(); !ok || req.Amount != 1000 || req.Primary != 5 || req.Over != 5 {
+		t.Fatalf("drag onto the ground %+v, %v, want 1000 from unit 5", req, ok)
+	}
+	v.SetEntities([]MapEntity{{ID: 5, Cell: image.Pt(1, 1)}, {ID: 6, Cell: image.Pt(2, 1)}})
+	v.sel = selection{5, 6}
+	if req, ok := drag(); ok || v.GoldHeld() != 0 {
+		t.Fatalf("two selected units dropped %+v, holding %d", req, v.GoldHeld())
+	}
+}

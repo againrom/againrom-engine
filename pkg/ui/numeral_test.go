@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -739,5 +740,26 @@ func TestTheNumeralKeyDoesNothingOffTheMapScreen(t *testing.T) {
 	a.step(appInput{Numerals: true}, affAt)
 	if on, _ := v.DamageNumerals(); !on {
 		t.Errorf("the key flipped the display from off the map screen")
+	}
+}
+
+// The first game's figure takes the owner's palette colour and
+// starts off by the struck unit's class size (ANIM-329).
+func TestOwnerRampFigureTakesThePaletteAndTheClassSize(t *testing.T) {
+	v := numeralViewer(t)
+	v.missionScreen.OwnerRampNumerals = true
+	paint := &MinimapPaint{}
+	paint.OwnerShades[2] = color.RGBA{R: 10, G: 100, B: 200, A: 0xff}
+	v.minimapOriginal.paint = paint
+	v.SetLocalOwner(1)
+	u := numeralUnit(1, 2, 40)
+	u.TileSize = 2
+	v.receiveDamageNumeral(soundEntityOf(u), 1, 5, at0)
+	if len(v.numerals) != 1 {
+		t.Fatalf("one blow made %d figures", len(v.numerals))
+	}
+	n := v.numerals[0]
+	if want := (color.RGBA{R: 10, G: 100, B: 200, A: 0xff}); n.colour != want || n.off != image.Pt(-32, -96) {
+		t.Fatalf("colour %v at %v, want %v at (-32,-96)", n.colour, n.off, want)
 	}
 }

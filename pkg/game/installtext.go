@@ -678,6 +678,11 @@ func (w *InstallWords) Words() ui.Words {
 		}
 	}
 
+	for i := range out.GoldLabels {
+		d(&out.GoldLabels[i], 48+i)
+		d(&out.GoldButtons[i], i)
+		d(&out.GoldHints[i], 46+i)
+	}
 	g(&out.NoticeButton, mainSlotNoticeButton)
 	g(&out.MissionWon, mainSlotMissionWon)
 	g(&out.MissionLost, mainSlotMissionLost)

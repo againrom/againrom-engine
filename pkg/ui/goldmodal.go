@@ -34,25 +34,34 @@ const (
 )
 
 // GoldDrop is one purse request. When AtSubject is set the cell is the
-// selected inventory owner's own cell, which the tier above reads; otherwise
-// X and Y are the released world cell.
+// selected inventory owner's own cell, which the tier above reads. A drag that
+// names a Primary, the one selected unit, goes to that unit's cell or to the
+// one of Over, the unit under the pointer (else Primary), as the tier above
+// decides. Otherwise X and Y are the released world cell.
 type GoldDrop struct {
-	Amount    uint32
-	X, Y      int32
-	AtSubject bool
+	Amount        uint32
+	X, Y          int32
+	AtSubject     bool
+	Primary, Over uint32
 }
 
 type goldState struct {
-	open      bool
-	text      string
-	caret     int
-	selStart  int
-	selEnd    int
-	focus     goldFocus
-	press     buttonLatch
-	held      uint32
-	request   GoldDrop
-	requested bool
+	open     bool
+	text     string
+	caret    int
+	selStart int
+	selEnd   int
+	focus    goldFocus
+	// used is set by the first open: a later one starts from the caret, the
+	// selection and the focus the last use left.
+	used bool
+	// pointer is the pointer's last place over the open dialog.
+	pointer      image.Point
+	pointerKnown bool
+	press        buttonLatch
+	held         uint32
+	request      GoldDrop
+	requested    bool
 }
 
 // HeadlessGoldState is the amount editor and the held preview as a scenario
@@ -112,12 +121,31 @@ func (v *Viewer) armGoldDrag(idx int, shift bool) {
 
 // releaseGoldDrag spends the held share as a request at a world cell, or
 // returns it to the preview when the release is not on the ground.
-func (v *Viewer) releaseGoldDrag(onGround bool, x, y int32) {
-	held := v.gold.held
+func (v *Viewer) releaseGoldDrag(onGround bool, drop GoldDrop) {
+	drop.Amount = v.gold.held
 	v.gold.held = 0
-	if onGround && held > 0 {
-		v.gold.request, v.gold.requested = GoldDrop{Amount: held, X: x, Y: y}, true
+	if onGround && drop.Amount > 0 {
+		v.gold.request, v.gold.requested = drop, true
 	}
+}
+
+// goldDropAt is the drop a purse drag released at (x, y) asks for. The first
+// game sends a unit's cell, never the ground's, and only while exactly one
+// object is selected (MENU-321).
+func (v *Viewer) goldDropAt(x, y int) (GoldDrop, bool) {
+	if !v.missionScreen.InstalledGold {
+		cx, cy := v.dropCellAt(x, y)
+		return GoldDrop{X: cx, Y: cy}, true
+	}
+	present := presentSelected(v.sel, v.entities)
+	if len(present) != 1 {
+		return GoldDrop{}, false
+	}
+	drop := GoldDrop{Primary: present[0].ID, Over: present[0].ID}
+	if _, hit, ok := v.hoverMask(x, y); ok {
+		drop.Over = hit
+	}
+	return drop, true
 }
 
 // TakeGoldDrop reads the pending purse request and clears it in the same
@@ -140,15 +168,29 @@ func (v *Viewer) GoldHeld() uint32 {
 	return v.gold.held
 }
 
-// openGoldModal opens the editor with the literal text 0. The reopened caret
-// and selection are Unknown; each open starts from the constructor state.
+// openGoldModal opens the editor with the literal text 0. The first open
+// starts at caret 0 with the edit focused. The first game's later opens keep
+// the caret and the selection and move the focus to the control after the last
+// focused one (MENU-321); a caret past the text inserts at its end.
 func (v *Viewer) openGoldModal() {
 	if _, n, ok := v.goldPurse(); !ok || n == 0 {
 		return
 	}
-	v.gold.open, v.gold.text = true, "0"
-	v.gold.caret, v.gold.selStart, v.gold.selEnd = 0, 0, 0
-	v.gold.focus, v.gold.press = goldFocusEdit, buttonLatch{}
+	g := &v.gold
+	g.open, g.text, g.press, g.pointerKnown = true, "0", buttonLatch{}, false
+	if v.missionScreen.InstalledGold && g.used {
+		g.focus = (g.focus + 1) % goldFocusCount
+	} else {
+		g.caret, g.selStart, g.selEnd, g.focus = 0, 0, 0, goldFocusEdit
+	}
+	g.used = true
+}
+
+// closed is the state a close leaves: the pending request and what the next
+// open starts from.
+func (g goldState) closed() goldState {
+	return goldState{request: g.request, requested: g.requested, used: g.used,
+		caret: g.caret, selStart: g.selStart, selEnd: g.selEnd, focus: g.focus}
 }
 
 // cancelGold drops every unsubmitted gold draft: the open editor, a held drag
@@ -157,9 +199,7 @@ func (v *Viewer) cancelGold() {
 	if v == nil {
 		return
 	}
-	g := &v.gold
-	pending, requested := g.request, g.requested
-	*g = goldState{request: pending, requested: requested}
+	v.gold = v.gold.closed()
 	if v.dragCandKind == dragFromPack {
 		v.dragActive, v.dragCandKind, v.dragIcon = false, dragNone, nil
 		v.invEquipTap = false
@@ -228,7 +268,7 @@ func parseGoldAmount(text string) uint32 {
 // purse cannot cover at all, requests nothing.
 func (v *Viewer) submitGold() {
 	amount := min(parseGoldAmount(v.gold.text), v.goldAvailable())
-	v.gold = goldState{request: v.gold.request, requested: v.gold.requested}
+	v.gold = v.gold.closed()
 	if amount > 0 {
 		v.gold.request, v.gold.requested = GoldDrop{Amount: amount, AtSubject: true}, true
 	}
@@ -321,14 +361,20 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 	}
 }
 
-// stepGoldPointer applies the primary button's edges to the editor. A press
-// focuses a control and a release on the same control activates a button.
+// stepGoldPointer applies the pointer to the editor. A press focuses a control
+// and a release on the same control activates a button. In the first game a
+// pointer move over a control focuses it too (MENU-321).
 func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	if !v.gold.open {
 		return
 	}
 	fx, fy := v.windowToFrame(x, y)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
+	at := image.Pt(x, y)
+	if v.missionScreen.InstalledGold && hit && v.gold.pointerKnown && v.gold.pointer != at {
+		v.gold.focus = c
+	}
+	v.gold.pointer, v.gold.pointerKnown = at, true
 	if pressed {
 		if hit {
 			v.gold.focus = c
@@ -410,24 +456,45 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 			return dialogLine{Runs: []inkRun{{Text: s}}, At: at, Ink: shopPriceInk, Shadow: shopPriceShadow}
 		}
 		spec.Lines = []dialogLine{line(v.goldWord("gold.title"), image.Pt(16, 16))}
+		if w := v.Words().GoldLabels; v.missionScreen.InstalledGold && w[0] != "" {
+			spec.Lines = []dialogLine{line(w[0], image.Pt(16, 12)), line(w[1], image.Pt(16, 14+f.Height()))}
+		}
 		text := line(g.text, image.Point{})
 		spec.Edit = &dialogEdit{Field: e, Line: &text}
 	}
-	ok := v.Words().NoticeButton
+	ok, no := v.Words().NoticeButton, v.goldWord("save.cancel")
 	if ok == "" {
 		ok = AuthoredNoticeButton
+	}
+	if w := v.Words().GoldButtons; v.missionScreen.InstalledGold && w[0] != "" && w[1] != "" {
+		ok, no = w[0], w[1]
 	}
 	pointer, pointerOK := image.Pt(v.cursorX, v.cursorY).Sub(box.Min), v.hasCursor
 	for i, b := range []struct {
 		r image.Rectangle
 		s string
-	}{{action, ok}, {cancel, v.goldWord("save.cancel")}} {
+	}{{action, ok}, {cancel, no}} {
 		inside := pointerOK && pointer.In(b.r)
 		spec.Pushes = append(spec.Pushes, pushButton{Rect: b.r, Label: b.s, Literal: true, Hover: inside, Inside: inside,
 			Focus: g.focus == goldFocusAction+goldFocus(i), Pressed: g.press.Pressed(int(goldFocusAction) + i)})
 	}
 	drawDialog(img, f, spec)
 	return img, box.Min, true
+}
+
+// goldTooltip is the hint of the first game's Drop Gold button under the
+// pointer; the dialog gives no other hover text (MENU-321).
+func (v *Viewer) goldTooltip() tooltipTarget {
+	fx, fy := v.windowToFrame(v.cursorX, v.cursorY)
+	c, hit := v.goldControlAt(image.Pt(fx, fy))
+	if !hit || c == goldFocusEdit {
+		return tooltipTarget{}
+	}
+	hint := v.Words().GoldHints[c-goldFocusAction]
+	if hint == "" {
+		return tooltipTarget{}
+	}
+	return tooltipTarget{tooltipText, "gold/" + goldFocusNames[c], tooltipLines(hint), v.font}
 }
 
 // previewSubject subtracts the held quantity from the drawn pack without

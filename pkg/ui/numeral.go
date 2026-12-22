@@ -32,13 +32,8 @@ const (
 // The offset a record is born at, relative to the struck unit's own drawn
 // position: sideways by the ownership sign, and upward (ANIM-NUM-020, High).
 //
-// A DECODED TERM HAS NO COUNTERPART HERE. The original scales both by the
-// struck unit's own `vt+0x20()`, a virtual that is not decoded, so nothing
-// in this tree can compute what it returns. This build takes that scalar as
-// ONE, which is what makes the two numbers below exactly 16 and 48; a
-// plausible substitute chosen silently would be indistinguishable from a
-// decoded number, so it is named here instead. If the virtual is later
-// decoded to return anything else, these two constants are what change.
+// The first game scales both by the struck unit's class key TileSize
+// (ANIM-329); the second game's scale is not read and stays one.
 const (
 	damageNumeralOffsetX = 16
 	damageNumeralOffsetY = 48
@@ -49,8 +44,8 @@ const (
 // What is decoded is the RULE — the colour table is indexed by the victim's
 // owning player and by nothing else, and the constructor's colour argument is a
 // literal zero at its one call site, so no caller can override it
-// (ANIM-NUM-020, ANIM-NUM-021, High). The VALUES are ours: the original's table
-// is thirty-two bytes per player index and has not been decoded.
+// (ANIM-NUM-020, ANIM-NUM-021, High). The VALUES are ours; the first game's
+// come from the owner's palette instead (numeralColour).
 //
 // It is indexed by OWNER and not by the mine/not-mine flag the drift uses, and
 // the difference is not cosmetic: collapsed to two entries, a four-participant
@@ -129,11 +124,15 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 			return
 		}
 	}
+	scale := 1
+	if v.missionScreen.OwnerRampNumerals {
+		scale = max(1, e.TileSize)
+	}
 	drift := damageNumeralDrift
 	if e.Owner != v.localOwner {
 		drift = -damageNumeralDrift
 	}
-	colour := DamageNumeralColors[int(e.Owner%uint32(len(DamageNumeralColors)))]
+	colour := v.numeralColour(e.Owner)
 	pic, blit, calls := glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
 		return v.composeNumeral(damage, colour)
 	})
@@ -143,9 +142,21 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 	}
 	v.numerals = append(v.numerals, damageNumeral{
 		victim: e.ID, tick: tick, damage: damage, born: now,
-		off:   image.Pt(drift*(damageNumeralOffsetX+age), -damageNumeralOffsetY-age*damageNumeralRise),
+		off:   image.Pt(drift*(damageNumeralOffsetX*scale+age), -damageNumeralOffsetY*scale-age*damageNumeralRise),
 		drift: drift, colour: colour, pic: pic, blit: blit, calls: calls,
 	})
+}
+
+// numeralColour is the face colour of a figure over a unit of owner. The first
+// game fills it from the owner's palette (ANIM-329); that its full level is the
+// colour of the owner's minimap marks is this build's choice (DIV-3703).
+func (v *Viewer) numeralColour(owner uint32) color.RGBA {
+	if v.missionScreen.OwnerRampNumerals {
+		if c, ok := v.minimapOwnerColour(owner); ok {
+			return c
+		}
+	}
+	return DamageNumeralColors[int(owner%uint32(len(DamageNumeralColors)))]
 }
 
 // stepNumerals advances flight and lifetime before consuming the client stream.
@@ -227,17 +238,13 @@ func (v *Viewer) expireNumerals(now time.Time) {
 // DamageNumeralShadow is how far the shadow sits behind the face, in pixels
 // down and right.
 //
-// THE SHAPE IS DECODED AND THE NUMBER IS OURS. The original's draw issues the
-// same text virtual TWICE at offset positions — a shadow and a face
-// (ANIM-NUM-020, Medium: the glyph blit was identified by its call site and not
-// followed into the font, so the offsets it uses are not decoded). One pixel is
-// this build's choice, and it is the only thing here that a decode of that
-// routine would move.
+// The original's two text passes are the shadow at (+1,+1) and the face at the
+// anchor (ANIM-329, TEXT-078).
 const DamageNumeralShadow = 1
 
 // DamageNumeralShadowColor is what the shadow is drawn in. Ours, for the reason
-// the offset above is: the second issue is decoded, its colour is not. Opaque
-// black, so a figure stays legible over bright terrain and over its own unit's
+// DamageNumeralColors is; the first game's figure takes messageShadowColor.
+// Opaque black, so a figure stays legible over bright terrain and over its own unit's
 // art alike.
 var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 
@@ -253,7 +260,11 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // before a font existed: the record still lives, drifts and expires, and simply
 // draws nothing.
 func (v *Viewer) composeNumeral(damage int, c color.RGBA) *image.RGBA {
-	return v.composeOverUnit(v.font, []string{strconv.Itoa(damage)}, c, DamageNumeralShadow)
+	f, shade := v.font, DamageNumeralShadowColor
+	if v.missionScreen.OwnerRampNumerals {
+		f, shade = v.unitLabelFont(), messageShadowColor
+	}
+	return v.composeOverUnit(f, []string{strconv.Itoa(damage)}, c, shade, DamageNumeralShadow)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the

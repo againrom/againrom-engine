@@ -5438,7 +5438,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// The mana pair beside it, read off the same copy-handing entity read as
 			// everything else here and carried whole — no period, no remainder: the
 			// panel states a pool, not a rate.
-			Mana: int(e.Mana), MaxMana: int(e.MaxMana), TokenSize: int(e.TokenSize),
+			Mana: int(e.Mana), MaxMana: int(e.MaxMana), TokenSize: int(e.TokenSize), TileSize: markTileSize(classes[e.Class]),
 			// THE SPELL EFFECT MARK: the ticks the simulation says still stand, and
 			// the SCHOOL of the spell that set it — resolved here, off the world's
 			// own table, because pkg/ui may not name a spell row. A mark whose spell
