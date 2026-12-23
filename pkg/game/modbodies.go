@@ -136,14 +136,14 @@ func layerModBodies(src entrySource, units *terrain.UnitSet, weapons data.Collec
 		}
 		body := data.HeroBody(w.Body)
 		if strings.HasSuffix(w.Body, string(data.HeroShieldSuffix)) {
-			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q ends in the shield suffix; the shield slot chooses the shield form", w.Body)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.FieldLine("body"), "body %q ends in the shield suffix; the shield slot chooses the shield form", w.Body)
 		}
 		if _, modded := list.ModBodyOf(body); !modded && !shippedBodyInBoth(src, body) {
-			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.BodyLine, "body %q is not a body the install ships under both %s and %s, nor one a loaded mod supplies", w.Body, data.HeroDirHeroes, data.HeroDirHeroesLight)
+			return list, nil, nil, nil, itemFileError(w.Mod, w.File, w.FieldLine("body"), "body %q is not a body the install ships under both %s and %s, nor one a loaded mod supplies", w.Body, data.HeroDirHeroes, data.HeroDirHeroesLight)
 		}
 		chosen[row] = w
 		patches = append(patches, mod.Patch[int, weaponBody]{Source: mod.Source{Mod: w.Mod, File: w.File, Line: w.Line}, Key: row,
-			Fields: []mod.PatchField{{Name: "body", Line: w.BodyLine}}, Apply: func(r *weaponBody) { r.body = w.Body }})
+			Fields: []mod.PatchField{{Name: "body", Line: w.FieldLine("body")}}, Apply: func(r *weaponBody) { r.body = w.Body }})
 	}
 	if len(patches) > 0 {
 		l, err := mod.Merge(weaponBodyKind, layer0, func(r weaponBody) int { return r.row }, patches, bodies.Order, nil)
@@ -219,15 +219,15 @@ func modWeaponRow(weapons data.Collection, w mod.WeaponBody) (int, error) {
 			}
 		}
 		if row == 0 {
-			return 0, itemFileError(w.Mod, w.File, w.WeaponLine, "the weapon table has no row named %q", w.Weapon)
+			return 0, itemFileError(w.Mod, w.File, w.FieldLine("weapon"), "the weapon table has no row named %q", w.Weapon)
 		}
 	}
 	if w.Row != 0 {
 		if w.Row >= weapons.Len() || weapons.EntryName(w.Row) == "" {
-			return 0, itemFileError(w.Mod, w.File, w.RowLine, "the weapon table has no row %d", w.Row)
+			return 0, itemFileError(w.Mod, w.File, w.FieldLine("row"), "the weapon table has no row %d", w.Row)
 		}
 		if row != 0 && row != w.Row {
-			return 0, itemFileError(w.Mod, w.File, w.RowLine, "row %d is %q, not %q (row %d)", w.Row, weapons.EntryName(w.Row), w.Weapon, row)
+			return 0, itemFileError(w.Mod, w.File, w.FieldLine("row"), "row %d is %q, not %q (row %d)", w.Row, weapons.EntryName(w.Row), w.Weapon, row)
 		}
 		row = w.Row
 	}
@@ -246,7 +246,7 @@ func buildModBody(src entrySource, units *terrain.UnitSet, b mod.BodySheet, warn
 	var out [2]*terrain.UnitClass
 	name := data.HeroBody(b.Name)
 	if shippedBody(src, name) {
-		return out, nil, itemFileError(b.Mod, b.File, b.NameLine, "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
+		return out, nil, itemFileError(b.Mod, b.File, b.FieldLine("name"), "body %q is a body the install ships; a supplied body takes a name of its own", b.Name)
 	}
 	var warnings mod.Warnings
 	for i, dir := range []string{data.HeroDirHeroes, data.HeroDirHeroesLight} {
@@ -274,9 +274,9 @@ func buildModBody(src entrySource, units *terrain.UnitSet, b mod.BodySheet, warn
 // directories or by two bodies is named once.
 func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir string, warned map[string]bool,
 	pending func(rel string) ([]byte, bool)) (*terrain.UnitClass, mod.Warnings, error) {
-	sheetPath, line := b.Heroes, b.HeroesLine
+	sheetPath, line := b.Heroes, b.FieldLine("heroes")
 	if dir == data.HeroDirHeroesLight {
-		sheetPath, line = b.HeroesLight, b.HeroesLightLine
+		sheetPath, line = b.HeroesLight, b.FieldLine("heroes_l")
 	}
 	bad := func(format string, args ...any) error {
 		return itemFileError(b.Mod, b.File, line, "%s %q: %s", dir, sheetPath, fmt.Sprintf(format, args...))
@@ -325,7 +325,7 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 		for _, v := range base.ShootOffset {
 			reg.ShootOffset = append(reg.ShootOffset, int32(v))
 		}
-		at := mod.Source{Mod: b.Mod, File: b.File, Line: b.ClassLine}
+		at := mod.Source{Mod: b.Mod, File: b.File, Line: b.FieldLine("class")}
 		var drawn *terrain.UnitClass
 		reg, drawn, err = modSheetClass(modSheet{base: modBodyBase(b, dir), sheet: raw, outline: outline}, reg, b.Class, modSheetRefusal{
 			noun: "body", key: b.Name,

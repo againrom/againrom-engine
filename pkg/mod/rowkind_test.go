@@ -40,14 +40,14 @@ func TestANewRowKindIsData(t *testing.T) {
 	if err := kind.read(DataReader{Mod: "m", Draft: png}, nil, file, []byte(src)); err != nil {
 		t.Fatal(err)
 	}
-	if string(held[0].Bytes) != "png" || held[0].fieldLine("light") != 3 {
+	if string(held[0].Bytes) != "png" || held[0].FieldLine("light") != 3 {
 		t.Fatalf("read %+v", held)
 	}
 	for text, want := range map[string]string{
 		"[[lamp]]\nlight = 3\n":                                "data/lamps.toml:1: [[lamp]] has no key",
 		"[[lamp]]\nkey = \"oil\"\nlight = 12\n":                "data/lamps.toml:3: light is 12; use 1 to 9",
 		"[[lamp]]\nkey = \"oil\"\nwick = 1\n":                  "data/lamps.toml:3: unknown key \"wick\" in [[lamp]] (keys: key, picture, light, off)",
-		"[[lamp]]\nkey = \"oil\"\n\n[[lamp]]\nkey = \"oil\"\n": "data/lamps.toml:4: lamp \"oil\" stands twice in this file",
+		"[[lamp]]\nkey = \"oil\"\n\n[[lamp]]\nkey = \"oil\"\n": "data/lamps.toml:4: lamp \"oil\" stands twice in this file, first at line 1",
 	} {
 		if _, err := kind.parse("m", file, []byte(text)); err == nil || err.Error() != want {
 			t.Errorf("%q: %v, want %s", text, err, want)

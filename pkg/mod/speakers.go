@@ -60,12 +60,12 @@ var speakerKind = rowKind[int32, Speaker]{
 	head:  func(s *Speaker) *RowHead { return &s.RowHead },
 	rows:  func(d *Data) *[]Speaker { return &d.Speakers.Speakers },
 	fields: []kindField[Speaker]{
-		speakerNumber("id", FirstModSpeaker, LastModSpeaker, func(s *Speaker) *int32 { return &s.ID }, "spk.idrange",
-			"id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records"),
+		named(boundField("id", FirstModSpeaker, LastModSpeaker, func(s *Speaker) *int32 { return &s.ID }, "spk.idrange",
+			"id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records")),
 		speakerName(),
 		fileField("picture", SpeakerPicture, func(s *Speaker) (*string, *[]byte) { return &s.Picture, &s.PictureBytes }),
 		speakerPlace("unit", textField("map", func(s *Speaker) *string { return &s.Map })),
-		speakerPlace("map", speakerNumber("unit", 1, 65535, func(s *Speaker) *int32 { return &s.Unit }, "spk.unit",
+		speakerPlace("map", boundField("unit", 1, 65535, func(s *Speaker) *int32 { return &s.Unit }, "spk.unit",
 			"unit is %d; it must be a unit's script number, from %d to %d")),
 		speakerFigure(),
 		flagField(OffField, func(s *Speaker) *bool { return &s.Off }),
@@ -89,25 +89,12 @@ func speakerName() kindField[Speaker] {
 	return f
 }
 
-// speakerNumber is a number key whose own refusal says what the number is.
-func speakerNumber(name string, lo, hi int64, at func(*Speaker) *int32, id, outside string) kindField[Speaker] {
-	f := wholeField(name, lo, hi, at)
-	read := f.read
-	f.read = func(v rowValue, s *Speaker) error {
-		if v.val.kind == tomlInt && (v.val.num < lo || v.val.num > hi) {
-			return v.bad(id, outside, v.val.num, lo, hi)
-		}
-		return read(v, s)
-	}
-	return f
-}
-
 // speakerPlace is f, one of the two keys that place the record: it stands
 // beside the other, and is laid over an earlier mod's as the whole placement.
 func speakerPlace(other string, f kindField[Speaker]) kindField[Speaker] {
 	read := f.read
 	f.read = func(v rowValue, s *Speaker) error {
-		if s.Bound = v.beside(other); !s.Bound {
+		if s.Bound = v.row.has(other); !s.Bound {
 			return badAt(v.file, v.row.line, "spk.mapunit", "a speaker record names map and unit together or neither of them")
 		}
 		return read(v, s)
@@ -120,18 +107,12 @@ func speakerPlace(other string, f kindField[Speaker]) kindField[Speaker] {
 
 // speakerFigure is the figure key: a sheet ParseTavernFigure reads.
 func speakerFigure() kindField[Speaker] {
-	f := textField("figure", func(s *Speaker) *string { return &s.Figure })
-	read := f.read
-	f.read = func(v rowValue, s *Speaker) error {
-		if err := read(v, s); err != nil {
-			return err
-		}
+	return judged(textField("figure", func(s *Speaker) *string { return &s.Figure }), func(v rowValue, s *Speaker) error {
 		if _, ok := ParseTavernFigure(s.Figure); !ok {
 			return v.bad("spk.figure", "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
 		}
 		return nil
-	}
-	return f
+	})
 }
 
 // ParseSpeakers reads data/speakers.toml of the mod id.
@@ -230,7 +211,7 @@ func MoveSpeakerMaps(src []byte, moves []FileMove) (out []byte, moved bool, err 
 		if i < 0 {
 			continue
 		}
-		line := s.fieldLine("map") - 1
+		line := s.FieldLine("map") - 1
 		q, err := writeString(moves[i].To)
 		if err != nil {
 			return nil, false, refuseIn("editor.mod.wrap.line", fmt.Errorf("line %d: %w", line+1, err), err, line+1)

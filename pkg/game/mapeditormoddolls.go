@@ -189,7 +189,7 @@ func (s *mapInspectionEdits) dollImport(project *editorModDocument, i int, value
 	return pageImport{files: []modDraftFile{{rel, data}}, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
 		return s.editDolls(w, func(d *mod.DollData) error {
 			if i < 0 {
-				d.Dolls = append(d.Dolls, mod.Doll{Mod: x.mod.id, File: mod.DollsFile, Figure: figure, Face: face, Picture: rels[0]})
+				d.Dolls = append(d.Dolls, mod.Doll{RowHead: mod.RowHead{Mod: x.mod.id, File: mod.DollsFile}, Figure: figure, Face: face, Picture: rels[0]})
 				return nil
 			}
 			if i >= len(d.Dolls) {

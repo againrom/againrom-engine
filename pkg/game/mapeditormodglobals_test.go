@@ -40,7 +40,7 @@ func heldGlobals(t *testing.T, s *mapInspectionEdits) []mod.Global {
 func bareGlobals(list []mod.Global) []mod.Global {
 	out := make([]mod.Global, len(list))
 	for i, g := range list {
-		g.File, g.Line = "", 0
+		g.RowHead = mod.RowHead{Mod: g.Mod}
 		out[i] = g
 	}
 	return out

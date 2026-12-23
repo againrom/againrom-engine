@@ -149,6 +149,9 @@ type DataKind struct {
 	// openHeld is what the editor's project holds of one named file of a
 	// held kind at the mod's open, checked; nil holds the file's bytes.
 	openHeld func(id, dir, rel string, src []byte, hold func(rel string, b []byte)) error
+	// order is where a merged kind's records keep the load order the mods
+	// state, and whether the kind holds none.
+	order func(d *Data) (empty bool, at *Precedence)
 	// text marks a kind whose records cite text keys of the strings files.
 	text bool
 	// summary is the check's line on the kind's records; "" when none.
@@ -189,6 +192,7 @@ var dataKinds = []DataKind{
 		Base:   "the armour, shield and weapon rows of the definition table with their material masks; added rows take free code rows",
 		Shared: mergedShared + "; one field is one number of a row, one mask bit (row, tier, material) or `off`; two mods adding one key need `load-after` too",
 		read:   readItems, write: writeItems, text: true,
+		order: func(d *Data) (bool, *Precedence) { return d.Items.Empty(), &d.Items.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dropItems,
 		pictures: func(d *Data) *map[string][]byte { return &d.Items.Pictures },
 		summary: func(d Data) string {
@@ -214,6 +218,7 @@ var dataKinds = []DataKind{
 		Base:   "the install's npc.reg records, read once, keyed `npc<n>`; `target` edits existing definition rows",
 		Shared: "catalog keys: " + mergedShared + "; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after",
 		read:   readCharacters, write: writeCharacters, text: true,
+		order: func(d *Data) (bool, *Precedence) { return d.Characters.Empty(), &d.Characters.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dropCharacters,
 		summary: func(d Data) string {
 			if d.Characters.Empty() {
@@ -257,7 +262,8 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: the base grants every town companion on arrival, with no join condition",
 		Shared: mergedShared + "; `off` switches a condition off",
-		read:   readCompanions, write: writeCompanions,
+		read:   joinKind.read, write: joinKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Companions.Empty(), &d.Companions.Order },
 		Draft: Drafting{Held: true},
 		summary: func(d Data) string {
 			if d.Companions.Empty() {
@@ -275,6 +281,7 @@ var dataKinds = []DataKind{
 		Base:   "the spell rows of the definition table, each keyed by its catalog name; the rows of the mods merge one per spell",
 		Shared: "yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not",
 		read:   readSpells, write: writeSpells,
+		order: func(d *Data) (bool, *Precedence) { return d.Spells.Empty(), &d.Spells.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) {
 			d.Spells, d.spellGlobals, d.spellFields = SpellData{Order: d.Spells.Order}, nil, nil
 		},
@@ -293,7 +300,8 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a shipped body is a registry class and its sheets, not a body sheet; a sheet may not take a shipped name",
 		Shared: mergedShared + "; a later sheet replaces the whole sheet; `off` switches a sheet off",
-		read:   readBodies, write: writeBodies,
+		read:   bodyKind.read, write: bodyKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Bodies.Empty(), &d.Bodies.Order },
 		Draft: Drafting{Held: true},
 	},
 	{
@@ -303,7 +311,8 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "the shipped body list: the body of each weapon row",
 		Shared: mergedShared + "; a weapon row is never switched off",
-		read:   readWeaponBodies, write: writeWeaponBodies,
+		read:   weaponKind.read, write: weaponKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Bodies.Empty(), &d.Bodies.Order },
 		Draft: Drafting{Held: true},
 		summary: func(d Data) string {
 			if d.Bodies.Empty() {
@@ -321,15 +330,9 @@ var dataKinds = []DataKind{
 		Class: ConfigurationData, Layer: LayerOwn,
 		Base:   "a mod's terrain groups are additions, groups 13 to 31 with their strips; the install's groups 0 to 12 take no row",
 		Shared: "no: a group is one mod's",
-		read:   readTerrain,
-		write:  writeTerrain,
-		Draft:  Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Terrain = TerrainData{} },
-		summary: func(d Data) string {
-			if d.Terrain.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("terrain groups=%d", len(d.Terrain.Groups))
-		},
+		read:   readTerrain, write: terrainKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: terrainKind.drop,
+		summary: terrainKind.summary,
 	},
 	// The globals apply before the missions: the missions' map check reads
 	// the ids each mod declares.
@@ -339,16 +342,9 @@ var dataKinds = []DataKind{
 		Class: ConfigurationData, Layer: LayerOwn,
 		Base:   "a global is a variable of its mod that the mod's maps read, set and add; the base has none",
 		Shared: "no: a global is its mod's own, and a map sees the globals of the mod that plays it",
-		read:   readGlobals, write: writeGlobals,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, mod string) {
-			d.Globals.Globals = slices.DeleteFunc(d.Globals.Globals, func(g Global) bool { return g.Mod == mod })
-		},
-		summary: func(d Data) string {
-			if d.Globals.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("globals=%d", len(d.Globals.Globals))
-		},
+		read:   globalKind.read, write: globalKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: globalKind.drop,
+		summary: globalKind.summary,
 	},
 	// Each register's folder takes a carried item row in the item layer.
 	{
@@ -382,16 +378,9 @@ var dataKinds = []DataKind{
 		Class: ConfigurationData, Layer: LayerOwn,
 		Base:   "empty: the install's figure folders stand below the faces a mod's doll takes",
 		Shared: "no: two mods serving one figure and face are refused unless `load-after` orders them",
-		read:   readDolls, write: writeDolls,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, mod string) {
-			d.Dolls.Dolls = slices.DeleteFunc(d.Dolls.Dolls, func(o Doll) bool { return o.Mod == mod })
-		},
-		summary: func(d Data) string {
-			if d.Dolls.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("dolls=%d", len(d.Dolls.Dolls))
-		},
+		read:   dollKind.read, write: dollKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dollKind.drop,
+		summary: dollKind.summary,
 	},
 	{
 		Format: "TOML subset", Language: "shared; {lang} in map", Found: "held file; row map and texts", State: true,
@@ -401,6 +390,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: the campaign decoder's missions; rows add guest or campaign missions, replace maps, set AutoGetMission, Payment and parties",
 		Shared: mergedShared + "; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win",
 		read:   readMissions, named: readMissionMaps, text: true, write: writeMissionRows,
+		order: func(d *Data) (bool, *Precedence) { return d.Missions.Empty(), &d.Missions.Order },
 	},
 	{
 		Format: "TOML subset; JSON; BMP; PNG; UTF-8 TXT", Language: "shared; name, description and talk texts per language", Found: "held file; description; mod: art; talk install path", State: true,
@@ -410,6 +400,7 @@ var dataKinds = []DataKind{
 		Base:   "the install's town catalog; its tavern rows are the scenario's, its inn rows the catalog's",
 		Shared: mergedShared + "; `off` switches a town, a tavern row or an inn row off",
 		read:   readTowns, text: true, write: writeTownRows,
+		order: func(d *Data) (bool, *Precedence) { return d.Towns.Empty(), &d.Towns.Order },
 		summary: func(d Data) string {
 			if d.Towns.Empty() {
 				return ""
@@ -434,6 +425,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: the install's records stand below the band of numbers a mod's record takes",
 		Shared: mergedShared + "; `off` switches a record off",
 		read:   speakerKind.read, write: speakerKind.write, openHeld: openHeldSpeakers,
+		order: func(d *Data) (bool, *Precedence) { return d.Speakers.Empty(), &d.Speakers.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: speakerKind.drop,
 		summary: speakerKind.summary,
 	},
@@ -445,6 +437,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a class id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
 		read:   structureKind.read, write: structureKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Structures.Empty(), &d.Structures.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: structureKind.drop,
 		summary: structureKind.summary,
 	},
@@ -456,6 +449,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a placement byte above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its placement byte",
 		read:   objectKind.read, write: objectKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Objects.Empty(), &d.Objects.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: objectKind.drop,
 		summary: objectKind.summary,
 	},
@@ -468,6 +462,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
 		read:   creatureKind.read, write: creatureKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Creatures.Empty(), &d.Creatures.Order },
 		Draft: Drafting{Context: DraftAlways, Held: true}, drop: creatureKind.drop,
 		summary: creatureKind.summary,
 	},
@@ -717,37 +712,12 @@ type Data struct {
 // SetOrder gives each merged kind that holds records the load order the
 // mods state.
 func (d *Data) SetOrder(order Precedence) {
-	if !d.Items.Empty() {
-		d.Items.Order = order
-	}
-	if !d.Spells.Empty() {
-		d.Spells.Order = order
-	}
-	if !d.Companions.Empty() {
-		d.Companions.Order = order
-	}
-	if !d.Bodies.Empty() {
-		d.Bodies.Order = order
-	}
-	if !d.Towns.Empty() {
-		d.Towns.Order = order
-	}
-	if !d.Characters.Empty() {
-		d.Characters.Order = order
-	}
-	if !d.Missions.Empty() {
-		d.Missions.Order = order
-	}
-	if !d.Speakers.Empty() {
-		d.Speakers.Order = order
-	}
-	if !d.Structures.Empty() {
-		d.Structures.Order = order
-	}
-	if !d.Objects.Empty() {
-		d.Objects.Order = order
-	}
-	if !d.Creatures.Empty() {
-		d.Creatures.Order = order
+	for _, k := range dataKinds {
+		if k.order == nil {
+			continue
+		}
+		if empty, at := k.order(d); !empty {
+			*at = order
+		}
 	}
 }

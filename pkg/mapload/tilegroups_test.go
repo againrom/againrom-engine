@@ -18,11 +18,11 @@ import (
 func modTerrainTable() *mapload.Table {
 	costs := originalTerrainCosts()
 	row := func(g int, class uint8) mod.TerrainGroup {
-		return mod.TerrainGroup{Mod: "snow-field", Group: g, Class: class, Name: "g", Frames: [4]int{2, 2, 2, 2}}
+		return mod.TerrainGroup{RowHead: mod.RowHead{Mod: "snow-field"}, Group: g, Class: class, Name: "g", Frames: [4]int{2, 2, 2, 2}}
 	}
-	blend := mod.TerrainGroup{Mod: "snow-blend", Group: 24, Class: 8, Secondary: 6, Name: "b", Frames: [4]int{14, 14, 14, 14}}
-	swamp := mod.TerrainGroup{Mod: "snow-blend", Group: 27, Class: 9, Secondary: 1, Water: 9, WaterStrips: 28, Name: "s", Frames: [4]int{8, 8, 8, 8}}
-	joint := mod.TerrainGroup{Mod: "snow-blend", Group: 28, Class: 9, Name: "j", Frames: [4]int{8, 8, 8, 8}}
+	blend := mod.TerrainGroup{RowHead: mod.RowHead{Mod: "snow-blend"}, Group: 24, Class: 8, Secondary: 6, Name: "b", Frames: [4]int{14, 14, 14, 14}}
+	swamp := mod.TerrainGroup{RowHead: mod.RowHead{Mod: "snow-blend"}, Group: 27, Class: 9, Secondary: 1, Water: 9, WaterStrips: 28, Name: "s", Frames: [4]int{8, 8, 8, 8}}
+	joint := mod.TerrainGroup{RowHead: mod.RowHead{Mod: "snow-blend"}, Group: 28, Class: 9, Name: "j", Frames: [4]int{8, 8, 8, 8}}
 	t := &mapload.Table{TerrainCosts: &costs}
 	t.Mods.Terrain = mod.TerrainData{Groups: []mod.TerrainGroup{row(13, 2), row(26, 2), row(31, 8), blend, swamp, joint}}
 	return t

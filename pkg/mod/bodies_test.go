@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -32,8 +33,9 @@ func TestParseWeaponBodiesReadsAMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := WeaponBody{Mod: "m", File: WeaponBodiesFile, Line: 2, Weapon: "War Hammer", WeaponLine: 3, Row: 19, RowLine: 4, Body: "clubman", BodyLine: 5}
-	if len(got) != 1 || got[0] != want {
+	want := WeaponBody{RowHead: RowHead{Mod: "m", File: WeaponBodiesFile, Line: 2, Fields: []PatchField{{"weapon", 3}, {"row", 4}, {"body", 5}}},
+		Weapon: "War Hammer", Row: 19, Body: "clubman"}
+	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("%+v, want %+v", got, want)
 	}
 	byRow, err := ParseWeaponBodies("m", WeaponBodiesFile, []byte("[[weapon]]\nrow = 7\nbody = \"axeman\"\n"))
@@ -47,10 +49,10 @@ func TestParseWeaponBodiesRefusalsNameFileAndLine(t *testing.T) {
 		{"outside a table", "body = \"clubman\"\n", "data/wpnbodies.toml:1: body is outside a table (this file holds [[weapon]])"},
 		{"unknown table", "[[mace]]\n", `data/wpnbodies.toml:1: unknown table "mace"`},
 		{"unknown key", goodWeaponBody + "shield = 1\n", `data/wpnbodies.toml:6: unknown key "shield" in [[weapon]]`},
-		{"empty weapon", strings.Replace(goodWeaponBody, `"War Hammer"`, `""`, 1), "data/wpnbodies.toml:3: weapon must be the name of a weapon table row"},
+		{"empty weapon", strings.Replace(goodWeaponBody, `"War Hammer"`, `""`, 1), "data/wpnbodies.toml:3: weapon must be a non-empty string"},
 		{"row zero", strings.Replace(goodWeaponBody, "row    = 19", "row    = 0", 1), "data/wpnbodies.toml:4: row is 0; a weapon row is 1 to 31"},
 		{"row text", strings.Replace(goodWeaponBody, "row    = 19", `row    = "19"`, 1), "data/wpnbodies.toml:4: row must be an integer, not a string"},
-		{"bad body name", strings.Replace(goodWeaponBody, `"clubman"`, `"Club Man"`, 1), `data/wpnbodies.toml:5: body "Club Man" is not a body name`},
+		{"bad body name", strings.Replace(goodWeaponBody, `"clubman"`, `"Club Man"`, 1), `data/wpnbodies.toml:5: body "Club Man" must be 1 to 32 of`},
 		{"no body", strings.Replace(goodWeaponBody, "body   = \"clubman\"\n", "", 1), "data/wpnbodies.toml:2: [[weapon]] has no body"},
 		{"no weapon", "[[weapon]]\nbody = \"clubman\"\n", "data/wpnbodies.toml:1: [[weapon]] names no weapon"},
 	}
@@ -93,7 +95,7 @@ func TestParseBodiesRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
 		{"outside a table", "name = \"x\"\n", "data/bodies.toml:1: name is outside a table (this file holds [[body]])"},
 		{"unknown key", goodBody + "colour = 1\n", `data/bodies.toml:13: unknown key "colour" in [[body]]`},
-		{"bad name", strings.Replace(goodBody, `"clubman2h"`, `"2h"`, 1), `data/bodies.toml:2: name "2h" is not a body name`},
+		{"bad name", strings.Replace(goodBody, `"clubman2h"`, `"2h"`, 1), `data/bodies.toml:2: name "2h" must be 1 to 32 of`},
 		{"not png", strings.Replace(goodBody, "clubman2h-heroes.png", "clubman2h-heroes.bmp", 1), `data/bodies.toml:3: heroes "bodies/clubman2h-heroes.bmp" is not a .png or .256 file`},
 		{"outside the folder", strings.Replace(goodBody, "bodies/clubman2h-heroes_l.png", "../x.png", 1), `data/bodies.toml:4: heroes_l "../x.png" is not a path inside the mod folder`},
 		{"frame shape", strings.Replace(goodBody, "[96, 80]", "[96]", 1), "data/bodies.toml:5: frame must be an array of 2 integers"},
@@ -115,7 +117,7 @@ func TestParseBodiesRefusalsNameFileAndLine(t *testing.T) {
 		{"grid key on .256", strings.ReplaceAll(goodBody, "png", "256"), "data/bodies.toml:5: frame is only for a PNG body"},
 		{"class on png", goodBody + "class = { Width = 8 }\n", "data/bodies.toml:13: class is only for a .256 body"},
 		{"no class", "[[body]]\nname = \"m2\"\nheroes = \"a/h.256\"\nheroes_l = \"a/l.256\"\n", "data/bodies.toml:1: [[body]] has no class"},
-		{"twice", goodBody + goodBody, `data/bodies.toml:13: body "clubman2h" is already supplied at line 1`},
+		{"twice", goodBody + goodBody, `data/bodies.toml:13: body "clubman2h" stands twice in this file, first at line 1`},
 	}
 	for _, c := range cases {
 		_, err := ParseBodies("m", BodiesFile, []byte(c.src))

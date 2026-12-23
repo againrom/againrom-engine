@@ -1,10 +1,9 @@
 package mod
 
 import (
-	"regexp"
+	"slices"
+	"strconv"
 )
-
-var bodyNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 // Bounds of a body sheet's geometry.
 const (
@@ -17,24 +16,15 @@ const (
 // MaxWeaponRow is the last weapon row a weapon body may name.
 const MaxWeaponRow = maxWeaponRow
 
-// ValidBodyName reports whether name is a body name: 1 to 32 of a-z, 0-9 and
-// _, starting with a letter.
-func ValidBodyName(name string) bool { return bodyNamePattern.MatchString(name) }
-
 // WeaponBody chooses the body one weapon is drawn with. Weapon is the row's
 // name in the weapon table, Row the row itself; a mapping gives one or both.
 // Body is a body the install ships or one a loaded mod's BodiesFile supplies.
 type WeaponBody struct {
-	Mod  string
-	File string
-	Line int
+	RowHead
 
-	Weapon     string
-	WeaponLine int
-	Row        int
-	RowLine    int
-	Body       string
-	BodyLine   int
+	Weapon string
+	Row    int
+	Body   string
 }
 
 // BodyAction is one animated action of a body sheet: frames per direction and
@@ -51,47 +41,30 @@ type BodyAction struct {
 // per direction for each of move, attack and idle, in that order, each row
 // holding that action's frames.
 type BodySheet struct {
-	Mod  string
-	File string
-	Line int
-	// Dir is the mod's folder or RES file, set by the loader that read the file.
-	Dir string
+	RowHead
 
-	Name     string
-	NameLine int
+	Name string
 	// Heroes and HeroesLight are the sheets for the heroes and heroes_l
 	// directories, relative to the mod folder.
-	Heroes          string
-	HeroesLine      int
-	HeroesLight     string
-	HeroesLightLine int
+	Heroes      string
+	HeroesLight string
 
 	Width, Height    int
-	FrameLine        int
 	OriginX, OriginY int
-	OriginLine       int
 	// Directions is 8, or 5 with directions 5 to 7 drawn mirrored.
-	Directions     int
-	DirectionsLine int
+	Directions int
 
 	Move, Attack, Idle BodyAction
 
 	// Class are the units.reg keys a .256 body states its geometry,
-	// selection and animation with; ClassLine is the line that sets class.
-	Class     []CreatureClassKey
-	ClassLine int
+	// selection and animation with.
+	Class []CreatureClassKey
 
 	WeaponLast bool
 	// Selection is the selection box in canvas pixels; HasSelection is false
 	// when the sheet keeps the box of the class an unknown body falls back on.
-	Selection     [4]int
-	HasSelection  bool
-	SelectionLine int
-
-	// Off switches the body an earlier mod supplies off; OffLine is the
-	// line that sets off, 0 when the table does not.
-	Off     bool
-	OffLine int
+	Selection    [4]int
+	HasSelection bool
 }
 
 // StandingFrames is how many standing frames the sheet's row 0 holds.
@@ -132,11 +105,10 @@ func MergeBodySheets(d BodyData) ([]BodySheet, []Override, error) {
 		p := Patch[string, BodySheet]{Source: Source{Mod: b.Mod, File: b.File, Line: b.Line}, Key: b.Name, Off: b.Off}
 		if !b.Off {
 			p.Fields = append(p.Fields, PatchField{Name: bodySheetField, Line: b.Line})
-			sheet := b
-			p.Apply = func(r *BodySheet) { *r = sheet; r.OffLine = 0 }
+			p.Apply = func(r *BodySheet) { *r = b }
 		}
-		if b.OffLine != 0 {
-			p.Fields = append(p.Fields, PatchField{Name: OffField, Line: b.OffLine})
+		if b.sets(OffField) {
+			p.Fields = append(p.Fields, PatchField{Name: OffField, Line: b.FieldLine(OffField)})
 		}
 		patches = append(patches, p)
 	}
@@ -150,234 +122,179 @@ func MergeBodySheets(d BodyData) ([]BodySheet, []Override, error) {
 // Empty reports that no mod maps a weapon or supplies a body.
 func (d BodyData) Empty() bool { return len(d.Weapons) == 0 && len(d.Bodies) == 0 }
 
-// ParseWeaponBodies reads the weapon bodies file (WeaponBodiesFiles) of the mod id: [[weapon]]
-// tables with weapon and/or row, and body. A refusal names the file and line.
-func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
-	tables, err := rowTables(file, data, "[[weapon]]")
-	if err != nil {
-		return nil, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out []WeaponBody
-	for _, t := range tables {
-		w := WeaponBody{Mod: id, File: file, Line: t.line}
-		for _, p := range t.pairs {
-			var err error
-			switch p.key {
-			case "weapon":
-				w.WeaponLine = p.line
-				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "bod.weaponmustbethe", "weapon must be the name of a weapon table row, as a string")
-				}
-				w.Weapon = p.val.str
-			case "row":
-				w.RowLine = p.line
-				if p.val.kind != tomlInt {
-					err = bad(p.line, "bod.rowmustbean", "row must be an integer, not %s", p.val.kind)
-				} else if p.val.num < 1 || p.val.num > maxWeaponRow {
-					err = bad(p.line, "bod.rowisaweapon", "row is %d; a weapon row is 1 to %d", p.val.num, maxWeaponRow)
-				}
-				w.Row = int(p.val.num)
-			case "body":
-				w.BodyLine = p.line
-				if p.val.kind != tomlString {
-					err = bad(p.line, "bod.bodymustbea", "body must be a string, not %s", p.val.kind)
-				} else if w.Body = p.val.str; !bodyNamePattern.MatchString(w.Body) {
-					err = bad(p.line, "bod.bodyisnota", "body %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", w.Body)
-				}
-			default:
-				err = bad(p.line, "bod.unknownkeyinweapon", "unknown key %q in [[weapon]]", p.key)
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
+// weaponKind is the weapon bodies kind: [[weapon]] rows. Two rows may name one
+// weapon, which the game judges against its table, so a row's line names it.
+var weaponKind = rowKind[int, WeaponBody]{
+	table:  "weapon",
+	id:     func(w WeaponBody) int { return w.Line },
+	head:   func(w *WeaponBody) *RowHead { return &w.RowHead },
+	rows:   func(d *Data) *[]WeaponBody { return &d.Bodies.Weapons },
+	whole:  true,
+	byLine: true,
+	fields: []kindField[WeaponBody]{
+		textField("weapon", func(w *WeaponBody) *string { return &w.Weapon }),
+		boundField("row", 1, maxWeaponRow, func(w *WeaponBody) *int { return &w.Row }, "bod.rowisaweapon", "row is %d; a weapon row is %d to %d"),
+		needed(nameField("body", func(w *WeaponBody) *string { return &w.Body })),
+	},
+	row: func(w *WeaponBody, _ []WeaponBody) error {
 		if w.Weapon == "" && w.Row == 0 {
-			return nil, bad(t.line, "bod.weaponnamesnoweapon", "[[weapon]] names no weapon: give weapon, row or both")
+			return w.bad("", "bod.weaponnamesnoweapon", "[[weapon]] names no weapon: give weapon, row or both")
 		}
-		if w.BodyLine == 0 {
-			return nil, bad(t.line, "bod.weaponhasnobody", "[[weapon]] has no body")
-		}
-		out = append(out, w)
-	}
-	return out, nil
+		return nil
+	},
 }
 
-// ParseBodies reads data/bodies.toml of the mod id: [[body]] tables. A table
-// that switches a body off holds name and off = true only. A refusal names
-// the file and line. Whether the sheets exist and cover every frame is
-// decided where the pictures are read.
+// ParseWeaponBodies reads the weapon bodies file (WeaponBodiesFiles) of the
+// mod id.
+func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
+	return weaponKind.parse(id, file, data)
+}
+
+// bodyGridKeys are the keys only a PNG body states, the first five of them
+// always.
+var bodyGridKeys = []string{"frame", "origin", "directions", "move", "attack", "idle", "selection"}
+
+// bodyKind is the body sheets kind: [[body]] rows named by name. A row that
+// switches a body off holds name and off alone. Whether the sheets exist and
+// cover every frame is decided where the pictures are read.
+var bodyKind = rowKind[string, BodySheet]{
+	table:  "body",
+	id:     func(b BodySheet) string { return b.Name },
+	head:   func(b *BodySheet) *RowHead { return &b.RowHead },
+	rows:   func(d *Data) *[]BodySheet { return &d.Bodies.Bodies },
+	whole:  true,
+	byLine: true,
+	fields: []kindField[BodySheet]{
+		named(nameField("name", func(b *BodySheet) *string { return &b.Name })),
+		sheetPath("heroes", func(b *BodySheet) *string { return &b.Heroes }),
+		sheetPath("heroes_l", func(b *BodySheet) *string { return &b.HeroesLight }),
+		writtenWhen(classField(func(b *BodySheet) *[]CreatureClassKey { return &b.Class }), BodySheet.Is256),
+		writtenWhen(judged(sheetNumbers("frame", "a width and a height", func(b *BodySheet) []*int { return []*int{&b.Width, &b.Height} }),
+			func(v rowValue, b *BodySheet) error {
+				if b.Width < 1 || b.Height < 1 {
+					return v.bad("bod.frameisxeach", "frame is %dx%d; each side is 1 to %d pixels", b.Width, b.Height, maxBodyFrameSide)
+				}
+				return nil
+			}), BodySheet.grid),
+		writtenWhen(sheetNumbers("origin", "an x and a y", func(b *BodySheet) []*int { return []*int{&b.OriginX, &b.OriginY} }), BodySheet.grid),
+		writtenWhen(kindField[BodySheet]{name: "directions",
+			read: func(v rowValue, b *BodySheet) error {
+				if v.val.kind != tomlInt || v.val.num != 8 && v.val.num != 5 {
+					return v.bad("bod.directionsmustbeor", "directions must be 8, or 5 with directions 5 to 7 drawn mirrored")
+				}
+				b.Directions = int(v.val.num)
+				return nil
+			},
+			write: func(b BodySheet) (string, error) { return strconv.Itoa(b.Directions), nil }}, BodySheet.grid),
+		writtenWhen(actionField("move", 1, func(b *BodySheet) *BodyAction { return &b.Move }), BodySheet.grid),
+		writtenWhen(actionField("attack", 1, func(b *BodySheet) *BodyAction { return &b.Attack }), BodySheet.grid),
+		writtenWhen(actionField("idle", 0, func(b *BodySheet) *BodyAction { return &b.Idle }), func(b BodySheet) bool {
+			return b.grid() && (b.Idle.Frames > 0 || b.Idle.Line != 0)
+		}),
+		flagField("weapon-last", func(b *BodySheet) *bool { return &b.WeaponLast }),
+		writtenWhen(judged(sheetNumbers("selection", "x1, y1, x2 and y2", func(b *BodySheet) []*int {
+			return []*int{&b.Selection[0], &b.Selection[1], &b.Selection[2], &b.Selection[3]}
+		}), func(_ rowValue, b *BodySheet) error { b.HasSelection = true; return nil }), func(b BodySheet) bool { return b.HasSelection }),
+		flagField(OffField, func(b *BodySheet) *bool { return &b.Off }),
+	},
+	row: func(b *BodySheet, _ []BodySheet) error { return b.judge() },
+}
+
+// grid reports that the sheet states the frame grid of a PNG body.
+func (b BodySheet) grid() bool { return !b.Off && !b.Is256() }
+
+// judge refuses a sheet whose keys do not go together.
+func (b BodySheet) judge() error {
+	need := func(keys ...string) error {
+		for _, key := range keys {
+			if !b.sets(key) {
+				return b.bad("", "nofield", "[[%s]] has no %s", "body", key)
+			}
+		}
+		return nil
+	}
+	if b.Off {
+		if len(b.Fields) > 2 {
+			return b.bad("", "bod.bodyswitchesthebody", "[[body]] %q switches the body off and sets other keys; off = true stands alone with name", b.Name)
+		}
+		return nil
+	}
+	if err := need("heroes", "heroes_l"); err != nil {
+		return err
+	}
+	switch {
+	case b.Is256() != NamesSheet256(b.HeroesLight):
+		return b.bad("heroes_l", "bod.heroesmustbeboth", "heroes and heroes_l must both be PNG pictures or both be %s sheets", Sheet256Ext)
+	case b.Is256():
+		if i := slices.IndexFunc(bodyGridKeys, b.sets); i >= 0 {
+			return b.bad(bodyGridKeys[i], "bod.pngkeyonlyforpng", "%s is only for a PNG body; a %s body states its layout with class", bodyGridKeys[i], Sheet256Ext)
+		}
+		return need("class")
+	case b.sets("class"):
+		return b.bad("class", "bod.classonlyfor256", "class is only for a %s body; a PNG body states its layout with frame, origin, directions and its actions", Sheet256Ext)
+	}
+	if err := need(bodyGridKeys[:5]...); err != nil {
+		return err
+	}
+	if b.OriginX >= b.Width || b.OriginY >= b.Height {
+		return b.bad("origin", "bod.originisoutsidethe", "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
+	}
+	if s := b.Selection; b.HasSelection && (s[0] > s[2] || s[1] > s[3] || s[2] > b.Width || s[3] > b.Height) {
+		return b.bad("selection", "bod.selectionisnota", "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
+	}
+	return nil
+}
+
+// sheetPath is a key that names one of a body's sheets.
+func sheetPath(name string, at func(*BodySheet) *string) kindField[BodySheet] {
+	return judged(textField(name, at), func(v rowValue, b *BodySheet) error {
+		_, err := BodySheetPicture.Check(v.file, v.line, v.key, *at(b))
+		return err
+	})
+}
+
+// sheetNumbers is a key that holds a list of pixel counts, one per number of
+// at; what says which they are.
+func sheetNumbers(name, what string, at func(*BodySheet) []*int) kindField[BodySheet] {
+	return kindField[BodySheet]{name: name,
+		read: func(v rowValue, b *BodySheet) error {
+			to := at(b)
+			if v.val.kind != tomlArray || len(v.val.list) != len(to) {
+				return v.bad("bod.mustbeanarray", "%s must be an array of %d integers", v.key, len(to))
+			}
+			for i, n := range v.val.list {
+				if n.kind != tomlInt || n.num < 0 || n.num > maxBodyFrameSide {
+					return v.bad("bod.mustholdofto", "%s must hold %s of 0 to %d", v.key, what, maxBodyFrameSide)
+				}
+				*to[i] = int(n.num)
+			}
+			return nil
+		},
+		write: func(b BodySheet) (string, error) {
+			var list []int32
+			for _, n := range at(&b) {
+				list = append(list, int32(*n))
+			}
+			return intsValue(list), nil
+		}}
+}
+
+// actionField is a key that holds one action of at least minFrames frames.
+func actionField(name string, minFrames int, at func(*BodySheet) *BodyAction) kindField[BodySheet] {
+	return kindField[BodySheet]{name: name,
+		read:  func(v rowValue, b *BodySheet) (err error) { *at(b), err = bodyAction(v, minFrames); return err },
+		write: func(b BodySheet) (string, error) { return bodyActionValue(*at(&b)), nil }}
+}
+
+// ParseBodies reads data/bodies.toml of the mod id.
 func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
-	tables, err := rowTables(file, data, "[[body]]")
-	if err != nil {
-		return nil, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out []BodySheet
-	names := map[string]int{}
-	for _, t := range tables {
-		b := BodySheet{Mod: id, File: file, Line: t.line}
-		have := map[string]int{}
-		for _, p := range t.pairs {
-			have[p.key] = p.line
-			ints := func(n int, what string) ([]int, error) {
-				if p.val.kind != tomlArray || len(p.val.list) != n {
-					return nil, bad(p.line, "bod.mustbeanarray", "%s must be an array of %d integers", p.key, n)
-				}
-				out := make([]int, n)
-				for i, v := range p.val.list {
-					if v.kind != tomlInt || v.num < 0 || v.num > maxBodyFrameSide {
-						return nil, bad(p.line, "bod.mustholdofto", "%s must hold %s of 0 to %d", p.key, what, maxBodyFrameSide)
-					}
-					out[i] = int(v.num)
-				}
-				return out, nil
-			}
-			var err error
-			switch p.key {
-			case "name":
-				b.NameLine = p.line
-				if p.val.kind != tomlString {
-					err = bad(p.line, "bod.namemustbea", "name must be a string, not %s", p.val.kind)
-				} else if b.Name = p.val.str; !bodyNamePattern.MatchString(b.Name) {
-					err = bad(p.line, "bod.nameisnota", "name %q is not a body name: 1 to 32 of a-z, 0-9 and '_', starting with a letter", b.Name)
-				}
-			case "heroes", "heroes_l":
-				path := p.val.str
-				if p.val.kind != tomlString {
-					err = bad(p.line, "muststr", "%s must be a string, not %s", p.key, p.val.kind)
-				} else {
-					_, err = BodySheetPicture.Check(file, p.line, p.key, path)
-				}
-				if p.key == "heroes" {
-					b.Heroes, b.HeroesLine = path, p.line
-				} else {
-					b.HeroesLight, b.HeroesLightLine = path, p.line
-				}
-			case "class":
-				b.ClassLine = p.line
-				b.Class, err = parseClassKeys(file, p)
-			case "frame":
-				b.FrameLine = p.line
-				var v []int
-				if v, err = ints(2, "a width and a height"); err == nil {
-					b.Width, b.Height = v[0], v[1]
-					if b.Width < 1 || b.Height < 1 {
-						err = bad(p.line, "bod.frameisxeach", "frame is %dx%d; each side is 1 to %d pixels", b.Width, b.Height, maxBodyFrameSide)
-					}
-				}
-			case "origin":
-				b.OriginLine = p.line
-				var v []int
-				if v, err = ints(2, "an x and a y"); err == nil {
-					b.OriginX, b.OriginY = v[0], v[1]
-				}
-			case "directions":
-				b.DirectionsLine = p.line
-				if p.val.kind != tomlInt || p.val.num != 8 && p.val.num != 5 {
-					err = bad(p.line, "bod.directionsmustbeor", "directions must be 8, or 5 with directions 5 to 7 drawn mirrored")
-				}
-				b.Directions = int(p.val.num)
-			case "move":
-				b.Move, err = bodyAction(file, p, 1)
-			case "attack":
-				b.Attack, err = bodyAction(file, p, 1)
-			case "idle":
-				b.Idle, err = bodyAction(file, p, 0)
-			case "weapon-last":
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "bod.weaponlastmustbe", "weapon-last must be true or false, not %s", p.val.kind)
-				}
-				b.WeaponLast = p.val.flag
-			case "selection":
-				b.SelectionLine = p.line
-				var v []int
-				if v, err = ints(4, "x1, y1, x2 and y2"); err == nil {
-					copy(b.Selection[:], v)
-					b.HasSelection = true
-				}
-			case OffField:
-				b.OffLine = p.line
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "bod.offmustbetrue", "off must be true or false, not %s", p.val.kind)
-				}
-				b.Off = p.val.flag
-			default:
-				err = bad(p.line, "bod.unknownkeyinbody", "unknown key %q in [[body]]", p.key)
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
-		if b.Off {
-			if _, ok := have["name"]; !ok {
-				return nil, bad(t.line, "bod.bodyhasnoname", "[[body]] has no name")
-			}
-			if len(t.pairs) > 2 {
-				return nil, bad(t.line, "bod.bodyswitchesthebody", "[[body]] %q switches the body off and sets other keys; off = true stands alone with name", b.Name)
-			}
-			if first, dup := names[b.Name]; dup {
-				return nil, bad(t.line, "bod.bodyisalreadysupplied", "body %q is already supplied at line %d", b.Name, first)
-			}
-			names[b.Name] = t.line
-			out = append(out, b)
-			continue
-		}
-		for _, need := range []string{"name", "heroes", "heroes_l"} {
-			if _, ok := have[need]; !ok {
-				return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", need)
-			}
-		}
-		if b.Is256() != NamesSheet256(b.HeroesLight) {
-			return nil, bad(b.HeroesLightLine, "bod.heroesmustbeboth", "heroes and heroes_l must both be PNG pictures or both be %s sheets", Sheet256Ext)
-		}
-		if b.Is256() {
-			for _, key := range []string{"frame", "origin", "directions", "move", "attack", "idle", "selection"} {
-				if line, ok := have[key]; ok {
-					return nil, bad(line, "bod.pngkeyonlyforpng", "%s is only for a PNG body; a %s body states its layout with class", key, Sheet256Ext)
-				}
-			}
-			if _, ok := have["class"]; !ok {
-				return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", "class")
-			}
-		} else {
-			if line, ok := have["class"]; ok {
-				return nil, bad(line, "bod.classonlyfor256", "class is only for a %s body; a PNG body states its layout with frame, origin, directions and its actions", Sheet256Ext)
-			}
-			for _, need := range []string{"frame", "origin", "directions", "move", "attack"} {
-				if _, ok := have[need]; !ok {
-					return nil, bad(t.line, "bod.bodyhasno", "[[body]] has no %s", need)
-				}
-			}
-			if b.OriginX >= b.Width || b.OriginY >= b.Height {
-				return nil, bad(b.OriginLine, "bod.originisoutsidethe", "origin (%d, %d) is outside the %dx%d frame", b.OriginX, b.OriginY, b.Width, b.Height)
-			}
-			if b.HasSelection {
-				s := b.Selection
-				if s[0] > s[2] || s[1] > s[3] || s[2] > b.Width || s[3] > b.Height {
-					return nil, bad(b.SelectionLine, "bod.selectionisnota", "selection %v is not a box inside the %dx%d frame", s, b.Width, b.Height)
-				}
-			}
-		}
-		if first, dup := names[b.Name]; dup {
-			return nil, bad(t.line, "bod.bodyisalreadysupplied", "body %q is already supplied at line %d", b.Name, first)
-		}
-		names[b.Name] = t.line
-		out = append(out, b)
-	}
-	return out, nil
+	return bodyKind.parse(id, file, data)
 }
 
 // bodyAction reads one action: { frames = n, ticks = t } where ticks is one
 // count for every frame or an array of one count per frame.
-func bodyAction(file string, p tomlPair, minFrames int) (BodyAction, error) {
-	bad := func(id, format string, args ...any) error {
-		return badAt(file, p.line, id, format, args...)
-	}
+func bodyAction(p rowValue, minFrames int) (BodyAction, error) {
+	bad := p.bad
 	a := BodyAction{Line: p.line}
 	if p.val.kind != tomlInline {
 		return a, bad("bod.mustbeaninline", "%s must be an inline table { frames = n, ticks = t }", p.key)

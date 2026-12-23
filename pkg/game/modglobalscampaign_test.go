@@ -447,7 +447,7 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 func TestGlobalsCampaignGuestChainPassesItsValues(t *testing.T) {
 	d := campaignFlowRows(t, campaignFlowRow(20, "guest = 22\nchapter = 30\nmap = \"maps/detour.alm\""))
 	f := campaignFlowFront(t, d)
-	f.Table.Mods.Globals = mod.GlobalData{Globals: []mod.Global{{Mod: "flow", ID: 1, Name: "chain", Initial: 4}}}
+	f.Table.Mods.Globals = mod.GlobalData{Globals: []mod.Global{{RowHead: mod.RowHead{Mod: "flow"}, ID: 1, Name: "chain", Initial: 4}}}
 	openMissionFlow(t, f, 10)
 	winMissionFlow(t, f, 20)
 	openMissionFlow(t, f, 20)

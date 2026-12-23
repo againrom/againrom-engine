@@ -8,15 +8,19 @@ import (
 func TestCompanionsWriterRoundTripsRowsThroughItsReader(t *testing.T) {
 	src := "# keep\n[[join]]\nkey       = \"plagat_mage\"\ncompanion = 22\nchapter   = 30\nbuilding  = \"tavern\"\ntalk      = 22\n"
 	var d Data
-	if err := readCompanions(DataReader{Mod: "m"}, &d, CompanionsFile, []byte(src)); err != nil {
+	if err := joinKind.read(DataReader{Mod: "m"}, &d, CompanionsFile, []byte(src)); err != nil {
 		t.Fatal(err)
 	}
-	if same, err := writeCompanions(CompanionsFile, []byte(src), d); err != nil || string(same) != src {
+	if same, err := joinKind.write(CompanionsFile, []byte(src), d); err != nil || string(same) != src {
 		t.Fatalf("an unchanged row is rewritten: %q, %v", same, err)
 	}
 	d.Companions.Joins[0].Talk = 23
-	d.Companions.Joins = append(d.Companions.Joins, CompanionJoin{Key: "second", Companion: 23, Chapter: 31, Building: BuildingTavern, Talk: 5})
-	out, err := writeCompanions(CompanionsFile, []byte(src), d)
+	second := CompanionJoin{Key: "second", Companion: 23, Chapter: 31, Building: BuildingTavern, Talk: 5}
+	for _, f := range []string{"key", "building", "talk"} {
+		second.SetField(f)
+	}
+	d.Companions.Joins = append(d.Companions.Joins, second)
+	out, err := joinKind.write(CompanionsFile, []byte(src), d)
 	if err != nil || !strings.HasPrefix(string(out), "# keep\n[[join]]\nkey       = \"plagat_mage\"") {
 		t.Fatalf("%q, %v", out, err)
 	}
@@ -25,11 +29,11 @@ func TestCompanionsWriterRoundTripsRowsThroughItsReader(t *testing.T) {
 		t.Fatalf("read back %+v, %v", back, err)
 	}
 	d.Companions.Joins = nil
-	out, err = writeCompanions(CompanionsFile, out, d)
+	out, err = joinKind.write(CompanionsFile, out, d)
 	if err != nil || strings.Contains(string(out), "[[join]]") {
 		t.Fatalf("emptied: %q, %v", out, err)
 	}
-	if got, err := writeCompanions(CompanionsFile, nil, Data{}); err != nil || len(got) != 0 {
+	if got, err := joinKind.write(CompanionsFile, nil, Data{}); err != nil || len(got) != 0 {
 		t.Fatalf("an empty mod writes %q, %v", got, err)
 	}
 }

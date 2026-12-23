@@ -309,7 +309,7 @@ func (s *mapInspectionEdits) addGlobal(d *mod.GlobalData, named map[int32][]stri
 		if slices.ContainsFunc(d.Globals, func(g mod.Global) bool { return g.Name == name }) {
 			continue
 		}
-		d.Globals = append(d.Globals, mod.Global{Mod: x.mod.id, File: mod.GlobalsFile, ID: id, Name: name})
+		d.Globals = append(d.Globals, mod.Global{RowHead: mod.RowHead{Mod: x.mod.id, File: mod.GlobalsFile}, ID: id, Name: name})
 		return nil
 	}
 	return wordErr("editor.globals.err.full", mod.MaxGlobals)
@@ -327,7 +327,7 @@ func (s *mapInspectionEdits) editGlobal(d *mod.GlobalData, i int, field, value s
 		}
 		d.Globals = slices.Delete(d.Globals, i, i+1)
 	case "name":
-		if !mod.ValidGlobalName(value) {
+		if !mod.ValidRecordKey(value) {
 			return wordErr("editor.globals.err.name")
 		}
 		if slices.ContainsFunc(d.Globals, func(o mod.Global) bool { return o.ID != g.ID && o.Name == value }) {

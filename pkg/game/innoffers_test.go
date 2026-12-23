@@ -133,7 +133,7 @@ when    = [{ won = 20 }, { global = 7, cmp = 0, value = 2 }, { hero = "mage" }]
 		t.Fatalf("inn row conditions %+v, tavern row %+v", inn.When, tavern.When)
 	}
 	for _, value := range []int32{2, 3} {
-		globals := &globalReader{declared: mod.GlobalData{Globals: []mod.Global{{Mod: "fame", ID: 7}}}, store: modGlobalStore{"fame": {{ID: 7, Value: value}}}}
+		globals := &globalReader{declared: mod.GlobalData{Globals: []mod.Global{{RowHead: mod.RowHead{Mod: "fame"}, ID: 7}}}, store: modGlobalStore{"fame": {{ID: 7, Value: value}}}}
 		for _, hero := range []herokind.Kind{herokind.MaleFighter, herokind.FemaleFighter, herokind.MaleMage, herokind.FemaleMage} {
 			for _, won := range []bool{false, true} {
 				s := innState{every: true, stage: 30, won: func(int) bool { return won }, globals: globals, audience: &offerAudience{hero: hero}}

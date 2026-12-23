@@ -3,7 +3,6 @@ package mod
 import (
 	"math"
 	"slices"
-	"strconv"
 
 	"againrom/pkg/locale"
 	"againrom/pkg/scriptprofile"
@@ -17,19 +16,16 @@ const (
 	MaxGlobals  = LastGlobal - FirstGlobal + 1
 )
 
-// globalNameMax is the longest name a global takes.
-const globalNameMax = 32
-
 // Global is one global variable a mod declares: the id a map names it by, a
 // name for the editor and the checks, the value a run starts with, and
 // optional notes per language code.
 type Global struct {
-	Mod, File string
-	Line      int
-	ID        int32
-	Name      string
-	Initial   int32
-	Notes     map[string]string
+	RowHead
+
+	ID      int32
+	Name    string
+	Initial int32
+	Notes   map[string]string
 }
 
 // GlobalData is the global variables the mods declare, each mod's in its
@@ -57,135 +53,54 @@ func (d GlobalData) Declares(id string, n int32) bool {
 	return slices.ContainsFunc(d.Globals, func(g Global) bool { return g.Mod == id && g.ID == n })
 }
 
-// ValidGlobalName is [a-z][a-z0-9_]{0,31}: what a global's name may be.
-func ValidGlobalName(s string) bool { return validGlobalName(s) }
-
-// validGlobalName is [a-z][a-z0-9_]{0,31}.
-func validGlobalName(s string) bool {
-	if s == "" || len(s) > globalNameMax || s[0] < 'a' || s[0] > 'z' {
-		return false
-	}
-	for i := 1; i < len(s); i++ {
-		c := s[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
-			return false
+// globalKind is the globals kind: [[global]] rows named by id. More than
+// MaxGlobals of them repeat an id.
+var globalKind = rowKind[int32, Global]{
+	table: "global",
+	id:    func(g Global) int32 { return g.ID },
+	head:  func(g *Global) *RowHead { return &g.RowHead },
+	rows:  func(d *Data) *[]Global { return &d.Globals.Globals },
+	whole: true,
+	fields: append([]kindField[Global]{
+		named(boundField("id", FirstGlobal, LastGlobal, func(g *Global) *int32 { return &g.ID }, "glob.idisaglobal", "id is %d; a global takes an id from %d to %d")),
+		needed(nameField("name", func(g *Global) *string { return &g.Name })),
+		wholeField("initial", math.MinInt32, math.MaxInt32, func(g *Global) *int32 { return &g.Initial }),
+	}, globalNotes()...),
+	row: func(g *Global, above []Global) error {
+		if slices.ContainsFunc(above, func(o Global) bool { return o.Name == g.Name }) {
+			return g.bad("", "glob.thenamestandstwice", "the name %q stands twice in this file", g.Name)
 		}
-	}
-	return true
+		return nil
+	},
 }
 
-// ParseGlobals reads data/globals.toml of the mod id: [[global]] tables with
-// the keys id, name, initial and a note per language code. A refusal names
-// the file and the line.
+// globalNotes are the note keys of a global, one per language code.
+func globalNotes() []kindField[Global] {
+	var out []kindField[Global]
+	for _, l := range locale.All() {
+		out = append(out, kindField[Global]{name: l.Code,
+			read: func(v rowValue, g *Global) error {
+				if v.val.kind != tomlString {
+					return v.bad("glob.thenotemustbe", "the %s note must be a string", v.key)
+				}
+				if g.Notes == nil {
+					g.Notes = map[string]string{}
+				}
+				g.Notes[v.key] = v.val.str
+				return nil
+			},
+			write: func(g Global) (string, error) {
+				if s, ok := g.Notes[l.Code]; ok {
+					return writeString(s)
+				}
+				return "", nil
+			}})
+	}
+	return out
+}
+
+// ParseGlobals reads data/globals.toml of the mod id.
 func ParseGlobals(id, file string, data []byte) (GlobalData, error) {
-	tables, err := rowTables(file, data, "[[global]]")
-	if err != nil {
-		return GlobalData{}, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out GlobalData
-	ids, names := map[int32]bool{}, map[string]bool{}
-	for _, t := range tables {
-		if len(out.Globals) == MaxGlobals {
-			return GlobalData{}, bad(t.line, "glob.amoddeclaresat", "a mod declares at most %d globals", MaxGlobals)
-		}
-		g := Global{Mod: id, File: file, Line: t.line}
-		hasID, hasName := false, false
-		for _, p := range t.pairs {
-			var err error
-			switch p.key {
-			case "id":
-				if p.val.kind != tomlInt {
-					err = bad(p.line, "glob.idmustbean", "id must be an integer, not %s", p.val.kind)
-				} else if p.val.num < FirstGlobal || p.val.num > LastGlobal {
-					err = bad(p.line, "glob.idisaglobal", "id is %d; a global takes an id from %d to %d", p.val.num, FirstGlobal, LastGlobal)
-				}
-				g.ID, hasID = int32(p.val.num), true
-			case "name":
-				if p.val.kind != tomlString || !validGlobalName(p.val.str) {
-					err = bad(p.line, "glob.namemustbea", "name must be a lower-case letter followed by at most %d lower-case letters, digits or '_'", globalNameMax-1)
-				}
-				g.Name, hasName = p.val.str, true
-			case "initial":
-				if p.val.kind != tomlInt || p.val.num < math.MinInt32 || p.val.num > math.MaxInt32 {
-					err = bad(p.line, "glob.initialmustbean", "initial must be an integer from %d to %d", math.MinInt32, math.MaxInt32)
-				}
-				g.Initial = int32(p.val.num)
-			default:
-				if !locale.Known(p.key) {
-					err = bad(p.line, "glob.unknownkeykeysid", "unknown key %q (keys: id, name, initial and a note per language code)", p.key)
-				} else if p.val.kind != tomlString {
-					err = bad(p.line, "glob.thenotemustbe", "the %s note must be a string", p.key)
-				} else {
-					if g.Notes == nil {
-						g.Notes = map[string]string{}
-					}
-					g.Notes[p.key] = p.val.str
-				}
-			}
-			if err != nil {
-				return GlobalData{}, err
-			}
-		}
-		if !hasID {
-			return GlobalData{}, bad(t.line, "glob.globalhasnoid", "[[global]] has no id")
-		}
-		if !hasName {
-			return GlobalData{}, bad(t.line, "glob.globalhasnoname", "[[global]] has no name")
-		}
-		if ids[g.ID] {
-			return GlobalData{}, bad(t.line, "glob.globalstandstwicein", "global %d stands twice in this file", g.ID)
-		}
-		if names[g.Name] {
-			return GlobalData{}, bad(t.line, "glob.thenamestandstwice", "the name %q stands twice in this file", g.Name)
-		}
-		ids[g.ID], names[g.Name] = true, true
-		out.Globals = append(out.Globals, g)
-	}
-	return out, nil
-}
-
-// readGlobals reads the mod's global declarations.
-func readGlobals(r DataReader, d *Data, rel string, src []byte) error {
-	globals, err := ParseGlobals(r.Mod, rel, src)
-	if err != nil {
-		return err
-	}
-	d.Globals.Globals = append(d.Globals.Globals, globals.Globals...)
-	return nil
-}
-
-// writeGlobals is the globals kind's writer: source made to hold
-// d.Globals.Globals, each [[global]] table kept where it stands with its
-// lines but for the keys it changes. A global the source does not hold is
-// appended; one d lacks leaves with its table.
-func writeGlobals(rel string, source []byte, d Data) ([]byte, error) {
-	return writeRowFile(source, d.Globals.Globals, rowFile[[]Global]{
-		parse: func(b []byte) ([]Global, error) {
-			g, err := ParseGlobals("", rel, b)
-			return g.Globals, err
-		},
-		rows: globalSourceRows,
-		file: rel,
-	})
-}
-
-// globalSourceRows is the globals as the row writer sees them: a global is
-// named by its id and writes its name, a non-zero initial and its notes.
-func globalSourceRows(list []Global) ([]sourceRow, error) {
-	return sourceRowsOf(list, nil, func(g Global, p *rowPairs) sourceRow {
-		p.number("id", int(g.ID))
-		p.text("name", g.Name)
-		if g.Initial != 0 {
-			p.number("initial", int(g.Initial))
-		}
-		for _, l := range locale.All() {
-			if v, ok := g.Notes[l.Code]; ok {
-				p.text(l.Code, v)
-			}
-		}
-		return sourceRow{table: "global", identity: strconv.Itoa(int(g.ID))}
-	})
+	list, err := globalKind.parse(id, file, data)
+	return GlobalData{Globals: list}, err
 }

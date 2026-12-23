@@ -15,8 +15,9 @@ import (
 
 var itemKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
-// ValidRecordKey reports that key can key a record of a mod, a mission row
-// among them: 1 to 32 of a-z, 0-9 and _, starting with a letter.
+// ValidRecordKey reports that key can key a record of a mod, or name one, a
+// mission row and a global among them: 1 to 32 of a-z, 0-9 and _, starting with
+// a letter.
 func ValidRecordKey(key string) bool { return itemKeyPattern.MatchString(key) }
 
 // ItemSlots names the equipment slots a mod item can occupy and the slot

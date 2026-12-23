@@ -20,7 +20,11 @@ func joinFixtureFront(t *testing.T) *FrontEnd {
 }
 
 func joinOf(chapter, companion, talk int) mod.CompanionJoin {
-	return mod.CompanionJoin{Mod: "m", File: mod.CompanionsFile, Line: 2, Key: "k", Companion: companion, Chapter: chapter, Building: mod.BuildingTavern, Talk: talk}
+	j := mod.CompanionJoin{RowHead: mod.RowHead{Mod: "m", File: mod.CompanionsFile, Line: 2}, Key: "k", Companion: companion, Chapter: chapter, Building: mod.BuildingTavern, Talk: talk}
+	for _, f := range []string{"key", "building", "talk"} {
+		j.SetField(f)
+	}
+	return j
 }
 
 func TestSetModCompanionsRefusesWhatTheCampaignDoesNotBearOut(t *testing.T) {

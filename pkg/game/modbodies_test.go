@@ -614,7 +614,8 @@ func TestModBodiesRefusalsNameModFileAndLine(t *testing.T) {
 func as256(t *testing.T, d *mod.BodyData, keys []mod.CreatureClassKey, sheet []byte) {
 	t.Helper()
 	b := &d.Bodies[0]
-	b.Heroes, b.HeroesLight, b.Class, b.ClassLine = "bodies/h.256", "bodies/hl.256", keys, 5
+	b.Heroes, b.HeroesLight, b.Class = "bodies/h.256", "bodies/hl.256", keys
+	b.Fields = append(b.Fields, mod.PatchField{Name: "class", Line: 5})
 	writeFile(t, filepath.Join(b.Dir, "bodies", "h.256"), sheet)
 	writeFile(t, filepath.Join(b.Dir, "bodies", "hl.256"), sheet)
 }

@@ -141,7 +141,7 @@ func talkCompanionWaits(t *testing.T) {
 		ch := c.Chapters[40]
 		ch.AddHero = []int{companion}
 		c.Chapters[40] = ch
-		f.Table.Mods.Companions.Joins = []mod.CompanionJoin{{Mod: "quest", Key: "friend", Companion: companion, Chapter: 40, Building: mod.BuildingTavern, Talk: 41}}
+		f.Table.Mods.Companions.Joins = []mod.CompanionJoin{{RowHead: mod.RowHead{Mod: "quest"}, Key: "friend", Companion: companion, Chapter: 40, Building: mod.BuildingTavern, Talk: 41}}
 		f.Town = NewTown(c)
 		f.bindAudience()
 		f.Town.Arrive()

@@ -45,8 +45,10 @@ func TestModDollIsReadByTheDollBuilder(t *testing.T) {
 		}
 	}
 	src, _ := os.ReadFile(filepath.Join(dir, "data/dolls.toml"))
-	dolls, err := mod.ReadDolls("fixture", dir, mod.DollsFile, src, nil)
-	if err != nil {
+	var held mod.Data
+	if k, ok := mod.WrittenKind(mod.DollsFile); !ok {
+		t.Fatal("no kind writes the dolls file")
+	} else if err := k.Read(mod.DataReader{Mod: "fixture", Dir: dir}, &held, mod.DollsFile, src); err != nil {
 		t.Fatal(err)
 	}
 	fs, err := vfs.Open(nil, nil)
@@ -55,7 +57,7 @@ func TestModDollIsReadByTheDollBuilder(t *testing.T) {
 	}
 	f := &FrontEnd{}
 	f.Archives = &Archives{Containers: fs}
-	if err := f.setModDolls(dolls); err != nil {
+	if err := f.setModDolls(held.Dolls); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := composeUnitFigure(f.Archives.Containers, data.Equipment{}, figureID{Dir: data.FigureDirManFighter, Face: 70})

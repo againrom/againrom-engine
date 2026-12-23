@@ -238,8 +238,11 @@ func (s *mapInspectionEdits) addJoin(d *mod.CompanionData) error {
 			companion++
 		}
 	}
-	d.Joins = append(d.Joins, mod.CompanionJoin{Key: joinKey(d.Joins, chapter, companion), Chapter: chapter, Companion: companion,
-		Building: mod.BuildingTavern, Talk: talk})
+	j := mod.CompanionJoin{Key: joinKey(d.Joins, chapter, companion), Chapter: chapter, Companion: companion, Building: mod.BuildingTavern, Talk: talk}
+	for _, f := range []string{"key", "building", "talk"} {
+		j.SetField(f)
+	}
+	d.Joins = append(d.Joins, j)
 	return nil
 }
 
@@ -258,11 +261,6 @@ func (s *mapInspectionEdits) editJoin(d *mod.CompanionData, i int, field, value 
 	if j.Off {
 		return gone
 	}
-	set := func(name string) {
-		if fields := j.PatchFields(); !slices.ContainsFunc(fields, func(f mod.PatchField) bool { return f.Name == name }) {
-			j.Fields = append(slices.Clone(fields), mod.PatchField{Name: name, Line: j.Line})
-		}
-	}
 	switch field {
 	case "chapter":
 		j.Chapter = n
@@ -273,14 +271,14 @@ func (s *mapInspectionEdits) editJoin(d *mod.CompanionData, i int, field, value 
 			}
 			if talks := c.chapter(n).InnNPC; len(talks) > 0 && !slices.Contains(talks, j.Talk) {
 				j.Talk = talks[0]
-				set("talk")
+				j.SetField("talk")
 			}
 		}
 	case "companion":
 		j.Companion = n
 	case "talk":
 		j.Talk = n
-		set("talk")
+		j.SetField("talk")
 	default:
 		return gone
 	}

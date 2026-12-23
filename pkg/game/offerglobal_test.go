@@ -18,7 +18,7 @@ import (
 // fameGlobal is the fixture mods' one global: id 3, named fame, starting
 // at initial.
 func fameGlobal(modID string, initial int32) mod.GlobalData {
-	return mod.GlobalData{Globals: []mod.Global{{Mod: modID, File: mod.GlobalsFile, Line: 1, ID: 3, Name: "fame", Initial: initial}}}
+	return mod.GlobalData{Globals: []mod.Global{{RowHead: mod.RowHead{Mod: modID, File: mod.GlobalsFile, Line: 1}, ID: 3, Name: "fame", Initial: initial}}}
 }
 
 // offerFameStore is a campaign store holding fame at v for mod modID.

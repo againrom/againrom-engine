@@ -25,8 +25,8 @@ func (h RowHead) sets(name string) bool {
 	return slices.ContainsFunc(h.Fields, func(f PatchField) bool { return f.Name == name })
 }
 
-// fieldLine is the line of the key name; the row's own line when it sets none.
-func (h RowHead) fieldLine(name string) int {
+// FieldLine is the line of the key name; the row's own line when it sets none.
+func (h RowHead) FieldLine(name string) int {
 	if i := slices.IndexFunc(h.Fields, func(f PatchField) bool { return f.Name == name }); i >= 0 {
 		return h.Fields[i].Line
 	}
@@ -35,7 +35,12 @@ func (h RowHead) fieldLine(name string) int {
 
 // Errorf is a refusal of the row's field, naming the mod and its file.
 func (h RowHead) Errorf(field, format string, args ...any) error {
-	return Source{Mod: h.Mod, File: h.File, Line: h.fieldLine(field)}.Errorf(format, args...)
+	return Source{Mod: h.Mod, File: h.File, Line: h.FieldLine(field)}.Errorf(format, args...)
+}
+
+// bad is the refusal of the row's field while its file is read.
+func (h RowHead) bad(field, id, format string, args ...any) error {
+	return badAt(h.File, h.FieldLine(field), id, format, args...)
 }
 
 // SetField marks name as a key the row sets, so the writer writes it.
@@ -46,26 +51,66 @@ func (h *RowHead) SetField(name string) {
 }
 
 // rowKind is one kind of mod data whose file holds one sort of table, a row
-// that names a record by its first field and sets others. fields stand in the
+// that names a record by its key fields and sets others. fields stand in the
 // order a new row writes them. A kind is one value of it.
 type rowKind[K comparable, T any] struct {
-	table  string
+	table string
+	// noun is what a refusal calls a record; the table when empty.
+	noun   string
 	id     func(T) K
 	head   func(*T) *RowHead
 	rows   func(*Data) *[]T
 	fields []kindField[T]
+	// whole marks rows that state a record whole and patch none: Fields hold
+	// their key fields too, and every field is written, but for a 0 or a false,
+	// which a row without the key reads too.
+	whole bool
+	// byLine marks rows the writer finds in the source by their line, so an
+	// edit of a key field moves no table.
+	byLine bool
+	// row judges one row of a file, above being the rows before it; file judges
+	// them all together. Each is optional.
+	row  func(r *T, above []T) error
+	file func(rows []T) error
 	// record judges a merged record at the line of its field.
 	record func(r *T) error
 }
 
-// kindField is one key of a row kind. write answers "" for a value that writes
-// no pair. load, when set, reads the files the value names.
+// kindField is one key of a row kind. key marks one that names the record, need
+// one that every row states. write answers "" for a value that writes no pair.
+// lay is for the kinds that merge. load, when set, reads the files the value
+// names.
 type kindField[T any] struct {
-	name  string
-	read  func(v rowValue, r *T) error
-	write func(r T) (string, error)
-	lay   func(r *T, from T)
-	load  func(r *T, f rowFiles) error
+	name      string
+	key, need bool
+	read      func(v rowValue, r *T) error
+	write     func(r T) (string, error)
+	lay       func(r *T, from T)
+	load      func(r *T, f rowFiles) error
+}
+
+// named is f as a key that names the record.
+func named[T any](f kindField[T]) kindField[T] {
+	f.key, f.need = true, true
+	return f
+}
+
+// needed is f as a key every row states.
+func needed[T any](f kindField[T]) kindField[T] {
+	f.need = true
+	return f
+}
+
+// judged is f with test of the value it read.
+func judged[T any](f kindField[T], test func(v rowValue, r *T) error) kindField[T] {
+	read := f.read
+	f.read = func(v rowValue, r *T) error {
+		if err := read(v, r); err != nil {
+			return err
+		}
+		return test(v, r)
+	}
+	return f
 }
 
 // rowValue is one pair of the row its file states.
@@ -75,9 +120,21 @@ type rowValue struct {
 	tomlPair
 }
 
-// beside reports that the value's row holds the key name too.
-func (v rowValue) beside(name string) bool {
-	return slices.ContainsFunc(v.row.pairs, func(p tomlPair) bool { return p.key == name })
+// writtenWhen is f written for the rows test holds and left out of the others.
+func writtenWhen[T any](f kindField[T], test func(T) bool) kindField[T] {
+	write := f.write
+	f.write = func(r T) (string, error) {
+		if !test(r) {
+			return "", nil
+		}
+		return write(r)
+	}
+	return f
+}
+
+// has reports that the table holds the key name.
+func (t tomlTable) has(name string) bool {
+	return slices.ContainsFunc(t.pairs, func(p tomlPair) bool { return p.key == name })
 }
 
 func (v rowValue) bad(id, format string, args ...any) error {
@@ -151,17 +208,18 @@ func textField[T any](name string, at func(*T) *string) kindField[T] {
 		lay: func(r *T, from T) { *at(r) = *at(&from) }}
 }
 
-// keyField is the key that names a row by a word.
-func keyField[T any](at func(*T) *string) kindField[T] {
-	f := textField("key", at)
-	f.read = func(v rowValue, r *T) (err error) {
-		if *at(r), err = v.text(); err == nil && !itemKeyPattern.MatchString(*at(r)) {
-			err = v.bad("badkey", "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", *at(r))
+// nameField is a key that holds a name of the shape ValidRecordKey states.
+func nameField[T any](name string, at func(*T) *string) kindField[T] {
+	return judged(textField(name, at), func(v rowValue, r *T) error {
+		if !ValidRecordKey(*at(r)) {
+			return v.bad("badname", "%s %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", v.key, *at(r))
 		}
-		return err
-	}
-	return f
+		return nil
+	})
 }
+
+// keyField is the key that names a row by a word.
+func keyField[T any](at func(*T) *string) kindField[T] { return named(nameField("key", at)) }
 
 // fileField is a key that names a file of the mod, held whole in bytes.
 func fileField[T any](name string, ref Reference, at func(*T) (path *string, bytes *[]byte)) kindField[T] {
@@ -188,6 +246,20 @@ func wholeField[T any, N ~int | ~int32](name string, lo, hi int64, at func(*T) *
 		lay:   func(r *T, from T) { *at(r) = *at(&from) }}
 }
 
+// boundField is wholeField with its own refusal of a number out of range, which
+// says what the number is.
+func boundField[T any, N ~int | ~int32](name string, lo, hi int64, at func(*T) *N, id, outside string) kindField[T] {
+	f := wholeField(name, lo, hi, at)
+	read := f.read
+	f.read = func(v rowValue, r *T) error {
+		if v.val.kind == tomlInt && (v.val.num < lo || v.val.num > hi) {
+			return v.bad(id, outside, v.val.num, lo, hi)
+		}
+		return read(v, r)
+	}
+	return f
+}
+
 // flagField is a key that holds true or false.
 func flagField[T any](name string, at func(*T) *bool) kindField[T] {
 	return kindField[T]{name: name,
@@ -211,14 +283,12 @@ func (k rowKind[K, T]) parse(id, file string, data []byte) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
-	key := k.fields[0].name
 	var out []T
-	seen := map[K]bool{}
+	seen := map[K]int{}
 	for _, t := range tables {
 		var r T
 		h := k.head(&r)
 		*h = RowHead{Mod: id, File: file, Line: t.line}
-		named := false
 		for _, p := range t.pairs {
 			f, ok := k.field(p.key)
 			if !ok {
@@ -231,23 +301,34 @@ func (k rowKind[K, T]) parse(id, file string, data []byte) ([]T, error) {
 			if err := f.read(rowValue{file, t, p}, &r); err != nil {
 				return nil, err
 			}
-			if p.key == key {
-				named = true
-			} else {
+			if !f.key || k.whole {
 				h.Fields = append(h.Fields, PatchField{Name: p.key, Line: p.line})
 			}
 		}
-		if !named {
-			return nil, badAt(file, t.line, "nofield", "[[%s]] has no %s", k.table, key)
+		for _, f := range k.fields {
+			if f.need && !t.has(f.name) {
+				return nil, badAt(file, t.line, "nofield", "[[%s]] has no %s", k.table, f.name)
+			}
 		}
-		if seen[k.id(r)] {
-			return nil, badAt(file, t.line, "rowtwice", "%s %v stands twice in this file", k.table, quotedKey(k.id(r)))
+		if k.row != nil {
+			if err := k.row(&r, out); err != nil {
+				return nil, err
+			}
 		}
-		seen[k.id(r)] = true
+		if first, dup := seen[k.id(r)]; dup {
+			return nil, badAt(file, t.line, "rowtwice", "%s %v stands twice in this file, first at line %d", k.called(), quotedKey(k.id(r)), first)
+		}
+		seen[k.id(r)] = t.line
 		out = append(out, r)
 	}
-	return out, nil
+	if k.file != nil {
+		err = k.file(out)
+	}
+	return out, err
 }
+
+// called is what a refusal calls a record of the kind.
+func (k rowKind[K, T]) called() string { return cmp.Or(k.noun, k.table) }
 
 // quotedKey is a record's key as a refusal quotes it.
 func quotedKey(key any) string {
@@ -271,7 +352,7 @@ func (k rowKind[K, T]) load(id, dir, file string, data []byte, pending func(rel 
 			if f.load == nil {
 				continue
 			}
-			if err := f.load(&rows[i], rowFiles{dir: dir, file: file, field: f.name, line: h.fieldLine(f.name), pending: pending}); err != nil {
+			if err := f.load(&rows[i], rowFiles{dir: dir, file: file, field: f.name, line: h.FieldLine(f.name), pending: pending}); err != nil {
 				return nil, err
 			}
 		}
@@ -303,15 +384,14 @@ func (k rowKind[K, T]) merge(rows []T, order Precedence) ([]T, []Override, error
 			Apply: func(to *T) {
 				t := k.head(to)
 				t.Mod, t.File, t.Line, t.Dir = h.Mod, h.File, h.Line, h.Dir
-				k.fields[0].lay(to, r)
-				for _, p := range h.Fields {
-					if f, ok := k.field(p.Name); ok {
+				for _, f := range k.fields {
+					if f.key || h.sets(f.name) {
 						f.lay(to, r)
 					}
 				}
 			}}
 	}
-	l, err := Merge(k.table, nil, k.id, patches, order, nil)
+	l, err := Merge(k.called(), nil, k.id, patches, order, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -325,19 +405,28 @@ func (k rowKind[K, T]) merge(rows []T, order Precedence) ([]T, []Override, error
 	return l.Records, l.Overrides, nil
 }
 
-// sourceRows is the rows as the row writer sees them: each named by its key
-// and writing the keys it sets.
+// sourceRows is the rows as the row writer sees them: each named by its key, or
+// by its line, and writing the keys it sets, or every key of a whole row.
 func (k rowKind[K, T]) sourceRows(list []T) ([]sourceRow, error) {
-	return sourceRowsOf(list, nil, func(r T, p *rowPairs) sourceRow {
-		for i, f := range k.fields {
-			if i > 0 && !k.head(&r).sets(f.name) {
+	row := sourceRow{table: k.table}
+	var line func(T) int
+	if k.byLine {
+		line = func(r T) int { return k.head(&r).Line }
+	}
+	return sourceRowsOf(list, line, func(r T, p *rowPairs) sourceRow {
+		for _, f := range k.fields {
+			if !f.key && !k.whole && !k.head(&r).sets(f.name) {
 				continue
 			}
-			if v, err := f.write(r); v != "" || err != nil {
+			v, err := f.write(r)
+			if err != nil || v != "" && !(k.whole && (v == "0" || v == "false")) {
 				p.value(f.name, v, err)
 			}
 		}
-		return sourceRow{table: k.table, identity: fmt.Sprint(k.id(r))}
+		if !k.byLine {
+			row.identity = fmt.Sprint(k.id(r))
+		}
+		return row
 	})
 }
 
@@ -359,13 +448,15 @@ func (k rowKind[K, T]) write(rel string, source []byte, d Data) ([]byte, error) 
 	})
 }
 
-// drop takes the kind's rows out of d.
-func (k rowKind[K, T]) drop(d *Data, _ string) { *k.rows(d) = nil }
+// drop takes the kind's rows of mod out of d.
+func (k rowKind[K, T]) drop(d *Data, mod string) {
+	*k.rows(d) = slices.DeleteFunc(*k.rows(d), func(r T) bool { return k.head(&r).Mod == mod })
+}
 
 // summary is the check's line on the kind's rows.
 func (k rowKind[K, T]) summary(d Data) string {
 	if n := len(*k.rows(&d)); n > 0 {
-		return fmt.Sprintf("%ss=%d", k.table, n)
+		return fmt.Sprintf("%ss=%d", k.called(), n)
 	}
 	return ""
 }

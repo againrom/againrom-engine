@@ -22,13 +22,13 @@ selection  = [16, 10, 48, 74]
 func TestBodiesWriterRoundTripsOneBodyThroughItsReader(t *testing.T) {
 	read := func(src string) Data {
 		var d Data
-		if err := readBodies(DataReader{Mod: "m"}, &d, BodiesFile, []byte(src)); err != nil {
+		if err := bodyKind.read(DataReader{Mod: "m"}, &d, BodiesFile, []byte(src)); err != nil {
 			t.Fatal(err)
 		}
 		return d
 	}
 	d := read(bodyWriteSource)
-	same, err := writeBodies(BodiesFile, []byte(bodyWriteSource), d)
+	same, err := bodyKind.write(BodiesFile, []byte(bodyWriteSource), d)
 	if err != nil || string(same) != bodyWriteSource {
 		t.Fatalf("an unchanged sheet is rewritten: %q, %v", same, err)
 	}
@@ -37,7 +37,7 @@ func TestBodiesWriterRoundTripsOneBodyThroughItsReader(t *testing.T) {
 		Width: 32, Height: 48, OriginX: 16, OriginY: 40, Directions: 5, WeaponLast: true,
 		Move: BodyAction{Frames: 2, Ticks: []int{4, 4}}, Attack: BodyAction{Frames: 2, Ticks: []int{1, 5}},
 		Idle: BodyAction{Frames: 1, Ticks: []int{9}}})
-	out, err := writeBodies(BodiesFile, []byte(bodyWriteSource), d)
+	out, err := bodyKind.write(BodiesFile, []byte(bodyWriteSource), d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestBodiesWriterRoundTripsOneBodyThroughItsReader(t *testing.T) {
 		t.Fatalf("new sheet read back as %+v", got)
 	}
 	d.Bodies.Bodies = d.Bodies.Bodies[1:]
-	out, err = writeBodies(BodiesFile, out, d)
+	out, err = bodyKind.write(BodiesFile, out, d)
 	if err != nil || strings.Contains(string(out), "hammer2h") || !strings.Contains(string(out), "club") {
 		t.Fatalf("removal: %q, %v", out, err)
 	}
@@ -62,15 +62,15 @@ func TestBodiesWriterRoundTripsOneBodyThroughItsReader(t *testing.T) {
 func TestWeaponBodiesWriterRoundTripsOneRowThroughItsReader(t *testing.T) {
 	src := "# choices\n[[weapon]]\nweapon = \"War Hammer\"\nbody   = \"clubman\"\n"
 	var d Data
-	if err := readWeaponBodies(DataReader{Mod: "m"}, &d, WeaponBodiesFile, []byte(src)); err != nil {
+	if err := weaponKind.read(DataReader{Mod: "m"}, &d, WeaponBodiesFile, []byte(src)); err != nil {
 		t.Fatal(err)
 	}
-	if same, err := writeWeaponBodies(WeaponBodiesFile, []byte(src), d); err != nil || string(same) != src {
+	if same, err := weaponKind.write(WeaponBodiesFile, []byte(src), d); err != nil || string(same) != src {
 		t.Fatalf("an unchanged row is rewritten: %q, %v", same, err)
 	}
 	d.Bodies.Weapons[0].Body = "hammer2h"
 	d.Bodies.Weapons = append(d.Bodies.Weapons, WeaponBody{Row: 7, Body: "club"})
-	out, err := writeWeaponBodies(WeaponBodiesFile, []byte(src), d)
+	out, err := weaponKind.write(WeaponBodiesFile, []byte(src), d)
 	if err != nil || !strings.HasPrefix(string(out), "# choices\n[[weapon]]\nweapon = \"War Hammer\"\nbody   = \"hammer2h\"") {
 		t.Fatalf("%q, %v", out, err)
 	}
@@ -79,7 +79,7 @@ func TestWeaponBodiesWriterRoundTripsOneRowThroughItsReader(t *testing.T) {
 		t.Fatalf("read back %+v, %v", back, err)
 	}
 	d.Bodies.Weapons = nil
-	out, err = writeWeaponBodies(WeaponBodiesFile, out, d)
+	out, err = weaponKind.write(WeaponBodiesFile, out, d)
 	if err != nil || strings.Contains(string(out), "[[weapon]]") {
 		t.Fatalf("emptied: %q, %v", out, err)
 	}

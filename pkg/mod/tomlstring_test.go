@@ -95,7 +95,7 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			name: "writeGlobals",
 			run: func(v string) (string, error) {
 				d := Data{Globals: GlobalData{Globals: []Global{{ID: FirstGlobal, Name: "flag", Notes: map[string]string{"en": v}}}}}
-				out, err := writeGlobals(GlobalsFile, nil, d)
+				out, err := globalKind.write(GlobalsFile, nil, d)
 				if err != nil {
 					return "", err
 				}
@@ -228,7 +228,7 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			name: "writeWeaponBodies",
 			run: func(v string) (string, error) {
 				d := Data{Bodies: BodyData{Weapons: []WeaponBody{{Weapon: v, Body: "hero"}}}}
-				out, err := writeWeaponBodies(WeaponBodiesFiles[0], nil, d)
+				out, err := weaponKind.write(WeaponBodiesFiles[0], nil, d)
 				if err != nil {
 					return "", err
 				}
@@ -293,7 +293,7 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			name: "writeTerrain",
 			run: func(v string) (string, error) {
 				d := Data{Terrain: TerrainData{Groups: []TerrainGroup{{Group: FirstModTerrainGroup, Class: 1, Name: v}}}}
-				out, err := writeTerrain(TerrainFile, nil, d)
+				out, err := terrainKind.write(TerrainFile, nil, d)
 				if err != nil {
 					return "", err
 				}
@@ -305,9 +305,9 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			},
 		},
 		{
-			name: "bodySourceRows",
+			name: "bodyKind.sourceRows",
 			run: func(v string) (string, error) {
-				rows, err := bodySourceRows([]BodySheet{{Name: "hero", Heroes: v, HeroesLight: "l.png", Width: 1, Height: 1, Directions: 1, Move: BodyAction{Frames: 1}, Attack: BodyAction{Frames: 1}}})
+				rows, err := bodyKind.sourceRows([]BodySheet{{Name: "hero", Heroes: v, HeroesLight: "l.png", Width: 1, Height: 1, Directions: 1, Move: BodyAction{Frames: 1}, Attack: BodyAction{Frames: 1}}})
 				if err != nil {
 					return "", err
 				}
@@ -328,10 +328,10 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			},
 		},
 		{
-			name: "companionSourceRows",
+			name: "joinKind.sourceRows",
 			run: func(v string) (string, error) {
-				j := CompanionJoin{Companion: 1, Chapter: 1, Key: v, Fields: []PatchField{{Name: "key"}}}
-				rows, err := companionSourceRows([]CompanionJoin{j})
+				j := CompanionJoin{RowHead: RowHead{Fields: []PatchField{{Name: "key"}}}, Companion: 1, Chapter: 1, Key: v}
+				rows, err := joinKind.sourceRows([]CompanionJoin{j})
 				if err != nil {
 					return "", err
 				}

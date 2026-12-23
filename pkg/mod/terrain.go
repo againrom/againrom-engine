@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"errors"
 	"fmt"
 	"image/color"
 	"slices"
@@ -36,9 +35,7 @@ const TerrainWater = 9
 // meets, TerrainWater or another water row's group, and WaterStrips the row
 // whose strips hold that joint in the install's water layout.
 type TerrainGroup struct {
-	Mod  string
-	File string
-	Line int
+	RowHead
 
 	Group       int
 	Class       uint8
@@ -70,144 +67,131 @@ func (d TerrainData) Group(g int) (TerrainGroup, bool) {
 	return d.Groups[i], true
 }
 
+// terrainKind is the terrain kind: [[group]] rows named by group.
+var terrainKind = rowKind[int, TerrainGroup]{
+	table: "group",
+	noun:  "terrain group",
+	id:    func(g TerrainGroup) int { return g.Group },
+	head:  func(g *TerrainGroup) *RowHead { return &g.RowHead },
+	rows:  func(d *Data) *[]TerrainGroup { return &d.Terrain.Groups },
+	whole: true,
+	fields: []kindField[TerrainGroup]{
+		named(boundField("group", FirstModTerrainGroup, LastModTerrainGroup, func(g *TerrainGroup) *int { return &g.Group }, "ter.grouprange",
+			"group is %d; a mod adds groups %d to %d (the installs hold 0 to 12)")),
+		needed(landField("kind", TerrainKinds, func(g *TerrainGroup) *uint8 { return &g.Class }, "ter.kind", "kind is %q; use one of %s")),
+		landField("secondary", slices.DeleteFunc(slices.Clone(TerrainKinds), func(k string) bool { return k == "water" }),
+			func(g *TerrainGroup) *uint8 { return &g.Secondary }, "ter.secondary", "secondary is %q; a group blends over one of %s"),
+		{name: "water",
+			read: func(v rowValue, g *TerrainGroup) error {
+				switch {
+				case v.val.kind == tomlString && v.val.str == "water":
+					g.Water = TerrainWater
+				case v.val.kind == tomlInt && v.val.num >= FirstModTerrainGroup && v.val.num <= LastModTerrainGroup:
+					g.Water = int(v.val.num)
+				default:
+					return v.bad("ter.water", "water is %s; a water group meets \"water\" or another water group %d to %d", shown(v.val), FirstModTerrainGroup, LastModTerrainGroup)
+				}
+				return nil
+			},
+			write: func(g TerrainGroup) (string, error) {
+				if g.Water == TerrainWater {
+					return writeString("water")
+				}
+				return strconv.Itoa(g.Water), nil
+			}},
+		boundField("water_strips", FirstModTerrainGroup, LastModTerrainGroup, func(g *TerrainGroup) *int { return &g.WaterStrips }, "ter.strips",
+			"water_strips is %d; name a group %d to %d of this file"),
+		needed(judged(textField("name", func(g *TerrainGroup) *string { return &g.Name }), func(v rowValue, g *TerrainGroup) error {
+			if strings.TrimSpace(g.Name) == "" || len(g.Name) > 32 {
+				return v.bad("namelength", "name must be 1 to %s bytes", "32")
+			}
+			return nil
+		})),
+		{name: "minimap",
+			read: func(v rowValue, g *TerrainGroup) error {
+				s, err := v.text()
+				if err != nil {
+					return err
+				}
+				if g.Minimap, err = ParseTerrainColour(s); err != nil {
+					return v.bad("ter.minimap", "minimap is %q; write a colour as \"#rrggbb\"", s)
+				}
+				g.HasMinimap = true
+				return nil
+			},
+			write: func(g TerrainGroup) (string, error) {
+				if !g.HasMinimap {
+					return "", nil
+				}
+				return writeString(TerrainColour(g.Minimap))
+			}},
+	},
+	row: func(g *TerrainGroup, _ []TerrainGroup) error {
+		switch {
+		case (g.Water != 0 || g.WaterStrips != 0) && g.Class != TerrainWater:
+			return g.bad("", "ter.notwater", "group %d is of kind %s; only a water group meets water", g.Group, TerrainKinds[g.Class-1])
+		case (g.Water != 0) != (g.WaterStrips != 0):
+			return g.bad("", "ter.joint", "group %d names one of water and water_strips; a joint with water names both", g.Group)
+		case g.Water != 0 && g.Secondary == 0:
+			return g.bad("", "ter.nosecondary", "group %d meets water but names no secondary; a water group that meets water names the land it meets", g.Group)
+		}
+		return nil
+	},
+	file: func(rows []TerrainGroup) error { return TerrainData{Groups: rows}.checkWaterJoints() },
+}
+
+// landField is a key that names one of kinds, held as its class.
+func landField(name string, kinds []string, at func(*TerrainGroup) *uint8, id, outside string) kindField[TerrainGroup] {
+	return kindField[TerrainGroup]{name: name,
+		read: func(v rowValue, g *TerrainGroup) error {
+			s, err := v.text()
+			if err == nil && !slices.Contains(kinds, s) {
+				err = v.bad(id, outside, s, strings.Join(kinds, ", "))
+			}
+			*at(g) = uint8(slices.Index(TerrainKinds, s) + 1)
+			return err
+		},
+		write: func(g TerrainGroup) (string, error) {
+			if c := int(*at(&g)); c >= 1 && c <= len(TerrainKinds) {
+				return writeString(TerrainKinds[c-1])
+			}
+			return "", nil
+		}}
+}
+
 // readTerrain reads one mod's terrain file and adds its groups to d. A group
 // is one mod's: a group another mod already adds is refused naming both.
 func readTerrain(r DataReader, d *Data, rel string, src []byte) error {
-	groups, err := ParseTerrain(r.Mod, rel, src)
-	if err != nil {
+	held := d.Terrain
+	if err := terrainKind.read(r, d, rel, src); err != nil {
 		return err
 	}
-	for _, g := range groups.Groups {
-		if prior, ok := d.Terrain.Group(g.Group); ok {
-			return Source{Mod: g.Mod, File: g.File, Line: g.Line}.Errorf("terrain group %d is added by mod %q (%s:%d) too; a group is one mod's", g.Group, prior.Mod, prior.File, prior.Line)
+	for _, g := range d.Terrain.Groups[len(held.Groups):] {
+		if prior, ok := held.Group(g.Group); ok {
+			return g.Errorf("", "terrain group %d is added by mod %q (%s:%d) too; a group is one mod's", g.Group, prior.Mod, prior.File, prior.Line)
 		}
-		d.Terrain.Groups = append(d.Terrain.Groups, g)
 	}
 	return nil
 }
 
-// ParseTerrain reads a terrain file: [[group]] tables of group, kind, name,
-// an optional secondary, water and water_strips, and an optional minimap
-// colour "#rrggbb". Each refusal names the file and the line.
+// ParseTerrain reads the terrain file of the mod id.
 func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
-	tables, err := rowTables(file, data, "[[group]]")
-	if err != nil {
-		return TerrainData{}, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out TerrainData
-	for _, t := range tables {
-		g := TerrainGroup{Mod: id, File: file, Line: t.line}
-		have := map[string]bool{}
-		for _, p := range t.pairs {
-			have[p.key] = true
-			text := func() (string, error) {
-				if p.val.kind != tomlString {
-					return "", bad(p.line, "ter.string", "%s must be a string, not %s", p.key, p.val.kind)
-				}
-				return p.val.str, nil
-			}
-			var err error
-			switch p.key {
-			case "group":
-				switch {
-				case p.val.kind != tomlInt:
-					err = bad(p.line, "ter.groupint", "group must be an integer, not %s", p.val.kind)
-				case p.val.num < FirstModTerrainGroup || p.val.num > LastModTerrainGroup:
-					err = bad(p.line, "ter.grouprange", "group is %d; a mod adds groups %d to %d (the installs hold 0 to 12)", p.val.num, FirstModTerrainGroup, LastModTerrainGroup)
-				default:
-					g.Group = int(p.val.num)
-				}
-			case "kind":
-				var s string
-				if s, err = text(); err == nil {
-					if i := slices.Index(TerrainKinds, s); i >= 0 {
-						g.Class = uint8(i + 1)
-					} else {
-						err = bad(p.line, "ter.kind", "kind is %q; use one of %s", s, strings.Join(TerrainKinds, ", "))
-					}
-				}
-			case "secondary":
-				var s string
-				if s, err = text(); err == nil {
-					if i := slices.Index(TerrainKinds, s); i >= 0 && uint8(i+1) != TerrainWater {
-						g.Secondary = uint8(i + 1)
-					} else {
-						err = bad(p.line, "ter.secondary", "secondary is %q; a group blends over one of %s", s, strings.Join(slices.DeleteFunc(slices.Clone(TerrainKinds), func(k string) bool { return k == "water" }), ", "))
-					}
-				}
-			case "water":
-				switch {
-				case p.val.kind == tomlString && p.val.str == "water":
-					g.Water = TerrainWater
-				case p.val.kind == tomlInt && p.val.num >= FirstModTerrainGroup && p.val.num <= LastModTerrainGroup:
-					g.Water = int(p.val.num)
-				default:
-					err = bad(p.line, "ter.water", "water is %s; a water group meets \"water\" or another water group %d to %d", shown(p.val), FirstModTerrainGroup, LastModTerrainGroup)
-				}
-			case "water_strips":
-				if p.val.kind != tomlInt || p.val.num < FirstModTerrainGroup || p.val.num > LastModTerrainGroup {
-					err = bad(p.line, "ter.strips", "water_strips is %s; name a group %d to %d of this file", shown(p.val), FirstModTerrainGroup, LastModTerrainGroup)
-				} else {
-					g.WaterStrips = int(p.val.num)
-				}
-			case "name":
-				if g.Name, err = text(); err == nil && (strings.TrimSpace(g.Name) == "" || len(g.Name) > 32) {
-					err = atRow(file, p.line, Refuse("editor.mod.why.namelength", errors.New("name must be 1 to 32 bytes"), "32"))
-				}
-			case "minimap":
-				var s string
-				if s, err = text(); err == nil {
-					if g.Minimap, err = ParseTerrainColour(s); err != nil {
-						err = bad(p.line, "ter.minimap", "minimap is %q; write a colour as \"#rrggbb\"", s)
-					}
-					g.HasMinimap = true
-				}
-			default:
-				err = bad(p.line, "ter.unknown", "unknown key %q in [[group]]", p.key)
-			}
-			if err != nil {
-				return TerrainData{}, err
-			}
-		}
-		for _, need := range []string{"group", "kind", "name"} {
-			if !have[need] {
-				return TerrainData{}, bad(t.line, "ter.missing", "[[group]] has no %s", need)
-			}
-		}
-		switch {
-		case (g.Water != 0 || g.WaterStrips != 0) && g.Class != TerrainWater:
-			return TerrainData{}, bad(t.line, "ter.notwater", "group %d is of kind %s; only a water group meets water", g.Group, TerrainKinds[g.Class-1])
-		case (g.Water != 0) != (g.WaterStrips != 0):
-			return TerrainData{}, bad(t.line, "ter.joint", "group %d names one of water and water_strips; a joint with water names both", g.Group)
-		case g.Water != 0 && g.Secondary == 0:
-			return TerrainData{}, bad(t.line, "ter.nosecondary", "group %d meets water but names no secondary; a water group that meets water names the land it meets", g.Group)
-		}
-		if prior, ok := out.Group(g.Group); ok {
-			return TerrainData{}, bad(t.line, "ter.twice", "group %d is already a row at line %d", g.Group, prior.Line)
-		}
-		out.Groups = append(out.Groups, g)
-	}
-	if err := out.checkWaterJoints(file); err != nil {
-		return TerrainData{}, err
-	}
-	return out, nil
+	groups, err := terrainKind.parse(id, file, data)
+	return TerrainData{Groups: groups}, err
 }
 
 // checkWaterJoints refuses a joint with water whose strips or water is not a
 // fitting row of the file: the strips are a water row of their own with no
 // secondary and no joint, held by one joint; the water is the install's or a
 // water row with a shore; and one joint joins two waters.
-func (d TerrainData) checkWaterJoints(file string) error {
+func (d TerrainData) checkWaterJoints() error {
 	held := map[int]int{}
 	for _, g := range d.Groups {
 		if g.Water == 0 {
 			continue
 		}
 		bad := func(id, format string, args ...any) error {
-			return badAt(file, g.Line, id, "group %d: "+format, append([]any{g.Group}, args...)...)
+			return g.bad("", id, "group %d: "+format, append([]any{g.Group}, args...)...)
 		}
 		s, ok := d.Group(g.WaterStrips)
 		switch {
@@ -240,43 +224,6 @@ func shown(v tomlValue) string {
 		return strconv.FormatInt(v.num, 10)
 	}
 	return v.kind.String()
-}
-
-// writeTerrain is the terrain file source with its rows made d's groups,
-// through the one row writer; the file it writes reads back as d's groups.
-func writeTerrain(rel string, source []byte, d Data) ([]byte, error) {
-	return writeRowFile(source, d.Terrain, rowFile[TerrainData]{
-		file:  rel,
-		parse: func(data []byte) (TerrainData, error) { return ParseTerrain("", rel, data) },
-		rows:  terrainSourceRows,
-	})
-}
-
-func terrainSourceRows(d TerrainData) ([]sourceRow, error) {
-	kind := func(class uint8) string {
-		if class >= 1 && int(class) <= len(TerrainKinds) {
-			return TerrainKinds[class-1]
-		}
-		return ""
-	}
-	return sourceRowsOf(d.Groups, nil, func(g TerrainGroup, p *rowPairs) sourceRow {
-		p.number("group", g.Group)
-		p.text("kind", kind(g.Class))
-		p.some("secondary", kind(g.Secondary))
-		if g.Water == TerrainWater {
-			p.text("water", "water")
-		} else if g.Water != 0 {
-			p.number("water", g.Water)
-		}
-		if g.Water != 0 {
-			p.number("water_strips", g.WaterStrips)
-		}
-		p.text("name", g.Name)
-		if g.HasMinimap {
-			p.text("minimap", TerrainColour(g.Minimap))
-		}
-		return sourceRow{table: "group", identity: strconv.Itoa(g.Group)}
-	})
 }
 
 // TerrainColour is a minimap colour as a terrain row writes it, "#rrggbb".

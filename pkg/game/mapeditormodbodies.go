@@ -443,9 +443,9 @@ func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) 
 	}
 	var key string
 	if b.Is256() {
-		key = fmt.Sprintf("256 %s %s %s %d %d %d %d %v %v %v %x", b.Mod, b.File, b.Name, b.NameLine, b.HeroesLine, b.HeroesLightLine, b.ClassLine, b.Class, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
+		key = fmt.Sprintf("256 %s %s %s %d %d %d %d %v %v %v %x", b.Mod, b.File, b.Name, b.FieldLine("name"), b.FieldLine("heroes"), b.FieldLine("heroes_l"), b.FieldLine("class"), b.Class, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
 	} else {
-		key = fmt.Sprintf("png %s %s %s %d %d %d %d %d %d %d %d %v %v %v %v %v %v %v %x", b.Mod, b.File, b.Name, b.NameLine, b.HeroesLine, b.HeroesLightLine, b.Width, b.Height, b.OriginX, b.OriginY, b.Directions, b.Move.Ticks, b.Attack.Ticks, b.Idle.Ticks, b.HasSelection, b.Selection, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
+		key = fmt.Sprintf("png %s %s %s %d %d %d %d %d %d %d %d %v %v %v %v %v %v %v %x", b.Mod, b.File, b.Name, b.FieldLine("name"), b.FieldLine("heroes"), b.FieldLine("heroes_l"), b.Width, b.Height, b.OriginX, b.OriginY, b.Directions, b.Move.Ticks, b.Attack.Ticks, b.Idle.Ticks, b.HasSelection, b.Selection, x.units != nil, s.shippedBodyName(b.Name), sum.Sum64())
 	}
 	if got, ok := look.problems[key]; ok {
 		return got
@@ -493,7 +493,7 @@ func (s *mapInspectionEdits) bodyName(bodies []mod.BodySheet, file string) strin
 	}
 	name = strings.TrimRight(name[:min(len(name), 28)], "_")
 	free := func(n string) bool {
-		return mod.ValidBodyName(n) && !slices.ContainsFunc(bodies, func(o mod.BodySheet) bool { return o.Name == n }) && !s.shippedBodyName(n)
+		return mod.ValidRecordKey(n) && !slices.ContainsFunc(bodies, func(o mod.BodySheet) bool { return o.Name == n }) && !s.shippedBodyName(n)
 	}
 	for n, candidate := 2, name; ; n++ {
 		if free(candidate) {
@@ -850,7 +850,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		return unusedSheets(b.Bodies, old...), nil
 	}
 	if field == "name" {
-		if !mod.ValidBodyName(value) {
+		if !mod.ValidRecordKey(value) {
 			return nil, wordErr("editor.bodies.err.name")
 		}
 		if value != body.Name && (slices.ContainsFunc(b.Bodies, func(o mod.BodySheet) bool { return o.Name == value }) || s.shippedBodyName(value)) {

@@ -68,6 +68,8 @@ func TestEveryDataKindIsDeclaredWhole(t *testing.T) {
 			t.Errorf("%s: class %v with layer %v", k.Name, k.Class, k.Layer)
 		case k.Layer == LayerKept && k.Owner == "":
 			t.Errorf("%s: a kept kind names no story that migrates it", k.Name)
+		case (k.order != nil) != (k.Layer == LayerMerged):
+			t.Errorf("%s: a merged kind, and no other, keeps the load order", k.Name)
 		case k.Dump && k.Layer != LayerMerged:
 			t.Errorf("%s: a dumped kind is not merged", k.Name)
 		}

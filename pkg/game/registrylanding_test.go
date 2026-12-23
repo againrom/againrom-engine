@@ -289,7 +289,7 @@ func TestTheEditorJoinLineReadsTheGamesCompanions(t *testing.T) {
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
 	f.x.table = &mapload.Table{}
-	f.x.table.Mods.Companions.Joins = []mod.CompanionJoin{{Mod: "talk", Key: "monk", Companion: 23, Chapter: 30, Talk: 7}}
+	f.x.table.Mods.Companions.Joins = []mod.CompanionJoin{{RowHead: mod.RowHead{Mod: "talk"}, Key: "monk", Companion: 23, Chapter: 30, Talk: 7}}
 	f.x.companions = companionKeep{}
 	for _, field := range [][2]string{{"landing", "0"}, {"guest", "23"}} {
 		if _, err := s.SetWorkspaceField("package", field[0], field[1]); err != nil {

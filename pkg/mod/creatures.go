@@ -101,13 +101,7 @@ var creatureKind = rowKind[string, Creature]{
 				return err
 			}},
 		wholeField("face", 1, MaxCreatureFace, func(c *Creature) *int { return &c.Face }),
-		{name: "class",
-			read: func(v rowValue, c *Creature) (err error) {
-				c.Class, err = parseClassKeys(v.file, v.tomlPair)
-				return err
-			},
-			write: func(c Creature) (string, error) { return classValue(c.Class), nil },
-			lay:   func(c *Creature, from Creature) { c.Class = from.Class }},
+		classField(func(c *Creature) *[]CreatureClassKey { return &c.Class }),
 		{name: "stats",
 			read: func(v rowValue, c *Creature) error {
 				list, ok, err := v.int32s()
@@ -235,6 +229,14 @@ func intsValue(list []int32) string {
 		parts[i] = strconv.FormatInt(int64(v), 10)
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// classField is the class key: an inline table of units.reg keys.
+func classField[T any](at func(*T) *[]CreatureClassKey) kindField[T] {
+	return kindField[T]{name: "class",
+		read:  func(v rowValue, r *T) (err error) { *at(r), err = parseClassKeys(v.file, v.tomlPair); return err },
+		write: func(r T) (string, error) { return classValue(*at(&r)), nil },
+		lay:   func(r *T, from T) { *at(r) = *at(&from) }}
 }
 
 // classValue is a units.reg class inline table as the file writes it.

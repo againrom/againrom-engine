@@ -74,36 +74,6 @@ func openHeldSpeakers(id, dir, rel string, src []byte, hold func(rel string, b [
 	return nil
 }
 
-func readCompanions(r DataReader, d *Data, rel string, src []byte) error {
-	joins, err := ParseCompanions(r.Mod, rel, src)
-	if err != nil {
-		return err
-	}
-	d.Companions.Joins = append(d.Companions.Joins, joins.Joins...)
-	return nil
-}
-
-func readWeaponBodies(r DataReader, d *Data, rel string, src []byte) error {
-	weapons, err := ParseWeaponBodies(r.Mod, rel, src)
-	if err != nil {
-		return err
-	}
-	d.Bodies.Weapons = append(d.Bodies.Weapons, weapons...)
-	return nil
-}
-
-func readBodies(r DataReader, d *Data, rel string, src []byte) error {
-	bodies, err := ParseBodies(r.Mod, rel, src)
-	if err != nil {
-		return err
-	}
-	for i := range bodies {
-		bodies[i].Dir = r.Dir
-	}
-	d.Bodies.Bodies = append(d.Bodies.Bodies, bodies...)
-	return nil
-}
-
 func readMissions(r DataReader, d *Data, rel string, src []byte) error {
 	look, err := r.text()
 	if err != nil {

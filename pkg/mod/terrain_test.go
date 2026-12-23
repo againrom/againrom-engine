@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,7 @@ func TestTerrainRowsReadAndRefuse(t *testing.T) {
 	if out, err := k.Write(TerrainFile, nil, Data{Terrain: blend}); err != nil || !strings.Contains(string(out), "secondary = \"land\"") ||
 		!strings.Contains(string(out), "water = \"water\"") || !strings.Contains(string(out), "water_strips = 26") {
 		t.Fatalf("written blend row:\n%s\n%v", out, err)
-	} else if back, err := ParseTerrain("m", TerrainFile, out); err != nil || back.Groups[0].Secondary != 1 || back.Groups[1] != (TerrainGroup{Mod: "m", File: TerrainFile, Line: back.Groups[1].Line, Group: 25, Class: TerrainWater, Secondary: 1, Water: TerrainWater, WaterStrips: 26, Name: "Swamp", Minimap: swamp.Minimap, HasMinimap: true}) {
+	} else if back, err := ParseTerrain("m", TerrainFile, out); err != nil || back.Groups[0].Secondary != 1 || !reflect.DeepEqual(back.Groups[1], TerrainGroup{RowHead: back.Groups[1].RowHead, Group: 25, Class: TerrainWater, Secondary: 1, Water: TerrainWater, WaterStrips: 26, Name: "Swamp", Minimap: swamp.Minimap, HasMinimap: true}) {
 		t.Fatalf("blend row read back %+v: %v", back.Groups, err)
 	}
 	// A water group meets another water group of the file through a third.
@@ -60,7 +61,7 @@ func TestTerrainRowsReadAndRefuse(t *testing.T) {
 		{"[[group]]\ngroup = 13\nkind = \"lava\"\nname = \"x\"\n", "terrain.toml:3: kind is \"lava\""},
 		{"[[group]]\ngroup = 13\nname = \"x\"\n", "has no kind"},
 		{"[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"x\"\nminimap = \"red\"\n", "#rrggbb"},
-		{"[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"x\"\n[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"y\"\n", "already a row at line 1"},
+		{"[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"x\"\n[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"y\"\n", "terrain group 13 stands twice in this file, first at line 1"},
 		{"[[group]]\ngroup = 13\nkind = \"sand\"\nsecondary = \"lava\"\nname = \"x\"\n", "terrain.toml:4: secondary is \"lava\""},
 		{"[[group]]\ngroup = 13\nkind = \"sand\"\nsecondary = \"water\"\nname = \"x\"\n", "secondary is \"water\""},
 		{"[[group]]\ngroup = 13\nkind = \"water\"\nsecondary = \"water\"\nname = \"x\"\n", "terrain.toml:4: secondary is \"water\""},

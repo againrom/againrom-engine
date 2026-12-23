@@ -46,12 +46,12 @@ func DollOfValue(v int32) (string, int32, bool) {
 // folder Figure at the face number Face. A character takes it by naming that
 // face, and every worn layer is drawn over it as over an install's doll.
 type Doll struct {
-	Mod, File, Dir string
-	Line           int
-	Figure         string
-	Face           int32
-	Picture        string
-	PictureBytes   []byte
+	RowHead
+
+	Figure       string
+	Face         int32
+	Picture      string
+	PictureBytes []byte
 }
 
 // DollData is the dolls the mods declare, each mod's in its file order.
@@ -62,115 +62,24 @@ type DollData struct {
 // Empty reports whether no mod declares a doll.
 func (d DollData) Empty() bool { return len(d.Dolls) == 0 }
 
-// Errorf is a refusal of the record, naming the mod, the file and the line.
-func (r Doll) Errorf(format string, args ...any) error {
-	return Source{Mod: r.Mod, File: r.File, Line: r.Line}.Errorf(format, args...)
-}
-
-// ParseDolls reads data/dolls.toml of the mod id: [[doll]] tables with the
-// keys figure, face and picture. A refusal names the file and the line.
-func ParseDolls(id, file string, data []byte) (DollData, error) {
-	tables, err := rowTables(file, data, "[[doll]]")
-	if err != nil {
-		return DollData{}, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out DollData
-	for _, t := range tables {
-		r := Doll{Mod: id, File: file, Line: t.line, Face: -1}
-		for _, p := range t.pairs {
-			switch p.key {
-			case "figure", "picture":
-				if p.val.kind != tomlString || p.val.str == "" {
-					return DollData{}, bad(p.line, "dlg.mustbeanon", "%s must be a non-empty string", p.key)
-				}
-				if p.key == "figure" {
-					if !slices.Contains(DollFigures, p.val.str) {
-						return DollData{}, bad(p.line, "doll.figureisnota", "figure %q is not a figure folder (%v)", p.val.str, DollFigures)
-					}
-					r.Figure = p.val.str
-				} else {
-					if _, err := DollPicture.Check(file, p.line, "picture", p.val.str); err != nil {
-						return DollData{}, err
-					}
-					r.Picture = p.val.str
-				}
-			case "face":
-				if p.val.kind != tomlInt {
-					return DollData{}, bad(p.line, "chr.facemustbean", "face must be an integer, not %s", p.val.kind)
-				}
-				if p.val.num < MinDollFace || p.val.num > MaxDollFace {
-					return DollData{}, bad(p.line, "doll.faceisoutside", "face is %d, outside %d..%d", p.val.num, MinDollFace, MaxDollFace)
-				}
-				r.Face = int32(p.val.num)
-			default:
-				return DollData{}, bad(p.line, "doll.unknownkeykeysfigure", "unknown key %q (keys: figure, face, picture)", p.key)
+// dollKind is the dolls kind: [[doll]] rows named by figure and face.
+var dollKind = rowKind[string, Doll]{
+	table: "doll",
+	id:    func(r Doll) string { return r.Figure + " " + strconv.Itoa(int(r.Face)) },
+	head:  func(r *Doll) *RowHead { return &r.RowHead },
+	rows:  func(d *Data) *[]Doll { return &d.Dolls.Dolls },
+	whole: true,
+	fields: []kindField[Doll]{
+		named(judged(textField("figure", func(r *Doll) *string { return &r.Figure }), func(v rowValue, r *Doll) error {
+			if !slices.Contains(DollFigures, r.Figure) {
+				return v.bad("doll.figureisnota", "figure %q is not a figure folder (%v)", r.Figure, DollFigures)
 			}
-		}
-		if r.Figure == "" || r.Face < 0 || r.Picture == "" {
-			return DollData{}, bad(t.line, "doll.dolltakesfigureface", "[[doll]] takes figure, face and picture")
-		}
-		if slices.ContainsFunc(out.Dolls, func(o Doll) bool { return o.Figure == r.Figure && o.Face == r.Face }) {
-			return DollData{}, bad(t.line, "doll.thedollofface", "the doll of %s face %d stands twice in this file", r.Figure, r.Face)
-		}
-		out.Dolls = append(out.Dolls, r)
-	}
-	return out, nil
-}
-
-// ReadDolls parses a dolls file of the mod at dir and reads the picture each
-// record names, refusing a missing one at its line. A picture pending holds is
-// taken from there and not from the mod, for a file not written yet.
-func ReadDolls(id, dir, rel string, src []byte, pending func(rel string) ([]byte, bool)) (DollData, error) {
-	dolls, err := ParseDolls(id, rel, src)
-	if err != nil {
-		return DollData{}, err
-	}
-	for i := range dolls.Dolls {
-		r := &dolls.Dolls[i]
-		r.Dir = dir
-		b, err := readPicture(DollPicture, dir, "picture", r.Picture, pending, pictureFailAt(rel, r.Line))
-		if err != nil {
-			return DollData{}, err
-		}
-		r.PictureBytes = b
-	}
-	return dolls, nil
-}
-
-func readDolls(r DataReader, d *Data, rel string, src []byte) error {
-	dolls, err := ReadDolls(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Dolls.Dolls = append(d.Dolls.Dolls, dolls.Dolls...)
-	return nil
-}
-
-// writeDolls is the dolls kind's writer: source made to hold d.Dolls.Dolls,
-// each [[doll]] table kept where it stands with its lines but for the keys it
-// changes. A record the source does not hold is appended; one d lacks leaves
-// with its table.
-func writeDolls(rel string, source []byte, d Data) ([]byte, error) {
-	return writeRowFile(source, d.Dolls.Dolls, rowFile[[]Doll]{
-		parse: func(b []byte) ([]Doll, error) {
-			dolls, err := ParseDolls("", rel, b)
-			return dolls.Dolls, err
-		},
-		rows: dollSourceRows,
-		file: rel,
-	})
-}
-
-// dollSourceRows is the dolls as the row writer sees them: a doll is named by
-// its figure folder and face.
-func dollSourceRows(list []Doll) ([]sourceRow, error) {
-	return sourceRowsOf(list, nil, func(r Doll, p *rowPairs) sourceRow {
-		p.text("figure", r.Figure)
-		p.number("face", int(r.Face))
-		p.text("picture", r.Picture)
-		return sourceRow{table: "doll", identity: r.Figure + "." + strconv.Itoa(int(r.Face))}
-	})
+			return nil
+		})),
+		named(boundField("face", MinDollFace, MaxDollFace, func(r *Doll) *int32 { return &r.Face }, "doll.faceisoutside", "face is %d, outside %d..%d")),
+		needed(judged(fileField("picture", DollPicture, func(r *Doll) (*string, *[]byte) { return &r.Picture, &r.PictureBytes }), func(v rowValue, r *Doll) error {
+			_, err := DollPicture.Check(v.file, v.line, v.key, r.Picture)
+			return err
+		})),
+	},
 }

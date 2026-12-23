@@ -79,11 +79,11 @@ func (f *FrontEnd) setModDolls(d mod.DollData) error {
 	for _, r := range d.Dolls {
 		address := graphicsPrefix + data.ItemFigureBasePath(data.FigureDir(r.Figure), int(r.Face))
 		if installHas(files.fs, address) && files.owners[mod.FoldAddress(address)].mod == "" {
-			return r.Errorf("the install already has the doll of %s face %d", r.Figure, r.Face)
+			return r.Errorf("", "the install already has the doll of %s face %d", r.Figure, r.Face)
 		}
 		sheet, err := encodeDollSheet(r.PictureBytes)
 		if err != nil {
-			return r.Errorf("picture %q: %v", r.Picture, err)
+			return r.Errorf("picture", "picture %q: %v", r.Picture, err)
 		}
 		if err := files.serveBytes(r.Mod, r.File, address, sheet); err != nil {
 			return err

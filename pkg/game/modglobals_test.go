@@ -125,10 +125,13 @@ func TestGlobalsFileReadsAndWritesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []mod.Global{
-		{Mod: "millglobals", File: mod.GlobalsFile, Line: 1, ID: 1, Name: "goblins_driven",
+		{RowHead: mod.RowHead{Mod: "millglobals", File: mod.GlobalsFile, Line: 1}, ID: 1, Name: "goblins_driven",
 			Notes: map[string]string{"en": "1 once the mill quest began.", "ru": "1, когда задание мельницы началось."}},
-		{Mod: "millglobals", File: mod.GlobalsFile, Line: 7, ID: 2, Name: "mill_coins", Initial: 5},
-		{Mod: "millglobals", File: mod.GlobalsFile, Line: 12, ID: 3, Name: "near_wrap", Initial: math.MaxInt32 - 1},
+		{RowHead: mod.RowHead{Mod: "millglobals", File: mod.GlobalsFile, Line: 7}, ID: 2, Name: "mill_coins", Initial: 5},
+		{RowHead: mod.RowHead{Mod: "millglobals", File: mod.GlobalsFile, Line: 12}, ID: 3, Name: "near_wrap", Initial: math.MaxInt32 - 1},
+	}
+	for i := range d.Globals {
+		d.Globals[i].Fields = nil
 	}
 	if !reflect.DeepEqual(d.Globals, want) {
 		t.Fatalf("read %+v", d.Globals)

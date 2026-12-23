@@ -60,7 +60,7 @@ func TestParseCompanionsRefusalsNameFileAndLine(t *testing.T) {
 		{"missing chapter", strings.Replace(goodJoin, "chapter   = 30\n", "", 1), "data/companions.toml:2: [[join]] has no chapter"},
 		{"off with keys", strings.Replace(goodJoin, "talk      = 22\n", "talk      = 22\noff = true\n", 1), "data/companions.toml:2: [[join]] for companion 22 of chapter 30 switches the condition off and sets other keys"},
 		{"duplicate key", goodJoin + strings.Replace(goodJoin, "companion = 22", "companion = 25", 1), `data/companions.toml:9: join key "mage" is already used at line 2`},
-		{"duplicate companion", goodJoin + strings.Replace(goodJoin, `"mage"`, `"other"`, 1), "data/companions.toml:9: companion 22 of chapter 30 already has a join condition at line 2"},
+		{"duplicate companion", goodJoin + strings.Replace(goodJoin, `"mage"`, `"other"`, 1), "data/companions.toml:9: companion 22 of chapter 30 stands twice in this file, first at line 2"},
 	}
 	for _, c := range cases {
 		d, err := ParseCompanions("m", CompanionsFile, []byte(c.src))
