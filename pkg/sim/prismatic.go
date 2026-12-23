@@ -69,8 +69,7 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 		return []int{ti}
 	}
 	caster := w.entities[ci]
-	reach := rayReachRules[w.game.rayReach]
-	radius, power := reach.span(w, ci, rule, power)
+	radius, power := w.castSpan(ci, rule, power)
 	limit := rule.RayLimit(power)
 	// The facing gate holds facing equal to the heading to the primary
 	// (MAGIC-REACH-179); admission here precedes the turn, so the heading stands in.
@@ -79,7 +78,9 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 	scores := make([]uint32, len(cands))
 	for k, i := range cands {
 		scores[k] = (uint32(w.targetEdgeDistance(caster, w.entities[i]))<<8 + w.prismaticTurnCost(facing, caster, w.entities[i])) & 0xffff
-		if !reach.keeps(scores[k], radius) {
+		// A further target takes a ray only while its key, 256 x edge
+		// distance + turn, is within 256 x the range byte (R2-ENGINE-1766).
+		if scores[k] > uint32(radius)<<8 {
 			scores[k] = 65535
 		}
 	}
@@ -110,32 +111,10 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 	return out
 }
 
-type rayReachRule uint8
-
-const (
-	rayReachAny rayReachRule = iota
-	rayReachKeyed
-)
-
-// rayReachPolicy decides whether a ranked candidate may take a ray.
-type rayReachPolicy struct {
-	// span gives the range byte a ray may reach and the power its count reads.
-	span  func(w *World, ci int, rule SpellRule, power int32) (uint8, int32)
-	keeps func(score uint32, rangeByte uint8) bool
-}
-
-// rayReachRules: the first game's selector is independent of the spell's
-// range; the second game keeps a candidate only while its key, 256 x edge
-// distance + turn, is within 256 x the spell's range byte (R2-ENGINE-1766).
-var rayReachRules = [...]rayReachPolicy{
-	rayReachAny: {span: func(_ *World, _ int, rule SpellRule, power int32) (uint8, int32) { return rule.MaxRange, power },
-		keeps: func(uint32, uint8) bool { return true }},
-	rayReachKeyed: {span: (*World).castSpan, keeps: func(score uint32, r uint8) bool { return score <= uint32(r)<<8 }},
-}
-
 // castSpan is the range byte and count power of a cast read from the caster
 // (R2-ENGINE-4366): the range grows with the clamped power of the caster's
-// school skill and Mind, and a book's count reads that power too.
+// school skill and Mind. A book's count reads the byte of skill + Mind - 30,
+// or keeps the caller's power where the row has a power table of its own.
 func (w *World) castSpan(ci int, rule SpellRule, power int32) (uint8, int32) {
 	caster := w.entities[ci]
 	if rule.bookInstance {
@@ -150,7 +129,7 @@ func (w *World) castSpan(ci int, rule SpellRule, power int32) (uint8, int32) {
 	mind := min(caster.Mind, 1<<15-1)
 	p := spellPowerUnder(w.rules, rule, level, mind)
 	radius := uint8(spellRangeOf(w.rules, rule, p, rangeRecord))
-	if !rule.itemCast {
+	if _, table := w.rules.SpellFormulaAt(FormulaPower, rule.ID, level+mind); !rule.itemCast && !table {
 		power = min(max(level+mind-30, 0), 255)
 	}
 	return radius, power

@@ -2510,10 +2510,9 @@ const escortRangeDefault uint8 = 3
 
 // A loss takes precedence and is terminal (TRIG-END-009, MISSION-DEFEAT-045).
 func (w *World) scriptReport(tr *ScriptTrace) {
-	row := outcomeReports[w.game.outcomeReport]
-	if row.loses(w.lost) {
+	if loseCounted(w.lost) {
 		w.outcome = OutcomeLost
-	} else if w.outcome != OutcomeLost && row.wins(w.won) {
+	} else if w.outcome != OutcomeLost && w.won != 0 {
 		w.outcome = OutcomeWon
 	}
 	if tr != nil {
@@ -2521,28 +2520,9 @@ func (w *World) scriptReport(tr *ScriptTrace) {
 	}
 }
 
-// outcomeRule is how the report reads the lose and win counters.
-type outcomeRule uint8
-
-const (
-	outcomeAtOne outcomeRule = iota
-	outcomeAtNonzero
-)
-
-// outcomeReports: the first game reads each counter as exactly one; the
-// second reads the lose counter as positive and the win counter as nonzero.
-var outcomeReports = [...]struct {
-	loses, wins func(uint32) bool
-}{
-	outcomeAtOne: {
-		loses: func(n uint32) bool { return n == 1 },
-		wins:  func(n uint32) bool { return n == 1 },
-	},
-	outcomeAtNonzero: {
-		loses: func(n uint32) bool { return int32(n) > 0 },
-		wins:  func(n uint32) bool { return n != 0 },
-	},
-}
+// loseCounted reports a lose counter the outcome takes: positive as a signed
+// word. The win counter counts when it is not zero (DIV-7044).
+func loseCounted(n uint32) bool { return int32(n) > 0 }
 
 // scriptEntity resolves a compiled reference to a held entity or a departed one.
 // A reference that never resolved measures nothing.

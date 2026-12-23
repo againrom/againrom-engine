@@ -32,9 +32,9 @@ func TestOriginalOutcome1097IndependentCountersNativeAndReporter(t *testing.T) {
 					}
 					want := outcome
 					if want != OutcomeLost {
-						if lost == 1 {
+						if int32(lost) > 0 {
 							want = OutcomeLost
-						} else if won == 1 {
+						} else if won != 0 {
 							want = OutcomeWon
 						}
 					}

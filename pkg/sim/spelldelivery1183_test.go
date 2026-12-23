@@ -199,6 +199,7 @@ func TestDeliveryPrismaticCapsTheFanAndKeepsPrimaryFirst(t *testing.T) {
 	}
 	for _, power := range []int32{0, 100} {
 		w.deliveries = nil
+		w.entities[0].Skill[1] = power + 30 // the count reads the caster; Mind is 0
 		victims := w.preparePrismatic(0, 9, w.spells[0], power, false)
 		if len(victims) != int(power/20+2) || w.deliveries[0].Target != 10 {
 			t.Fatal("primary or total-victim cap", power, victims, w.deliveries)

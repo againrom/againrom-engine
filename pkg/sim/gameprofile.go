@@ -74,9 +74,6 @@ type gameProfile struct {
 	// scriptSeed is the non-zero register written at session start
 	// (R2-SESSION-265); zero value writes none.
 	scriptSeed scriptRegisterSeed
-	// outcomeReport: how the outcome reads the lose and win counters
-	// (outcomeReports).
-	outcomeReport outcomeRule
 	// groupActivity: how the engagement pass refreshes Group activity
 	// (groupActivityRefreshers).
 	groupActivity groupActivityRule
@@ -117,9 +114,6 @@ type gameProfile struct {
 	castReach castReachRule
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
 	blowRelation blowRelationRule
-	// rayReach: the range bound on Prismatic Spray's side targets
-	// (rayReachRules, R2-ENGINE-1766).
-	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
 	// retreatMode: the rule that turns a retreat setting into thresholds
@@ -159,10 +153,6 @@ type gameProfile struct {
 	// DIV-3957). The spell's range alone bounds any other cast at a unit in
 	// both games (MAGIC-340, MAGIC-348, R2-ENGINE-1136, R2-ENGINE-1143).
 	castSight castSightRule
-	// autoCastSight: whose sight the automatic choice takes (autoCastSights).
-	// Under the side's sight its cast's admission and release ask none
-	// (owner, DIV-4872).
-	autoCastSight autoCastSightRule
 	// weaponSpell: a worn Weapon always holds its spell, and an
 	// unequip keeps it (MAGIC-379).
 	weaponSpell weaponSpellRule
@@ -330,7 +320,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
-				outcomeReport:              outcomeAtOne,
 				groupActivity:              groupActivityByCover,
 				activityMask:               false,
 				formHoldsConstructedGroups: false,
@@ -344,7 +333,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionLeave:               placeSearch{},
 				castReach:                  castReachFootprint,
 				blowRelation:               blowRelationBoth,
-				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
 				retreatMode:                retreatModeUniform,
 				slope:                      slopeShiftsSigned,
@@ -358,7 +346,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsSuppressedAcquirer:    false,
 				healArm:                    healArmHumanUnits,
 				castSight:                  castSightAsked,
-				autoCastSight:              autoCastCasterLight,
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
 				computerShield:             shieldNone,
@@ -410,7 +397,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
-				outcomeReport:              outcomeAtNonzero,
 				groupActivity:              groupActivityByMask,
 				activityMask:               true,
 				formHoldsConstructedGroups: true,
@@ -424,7 +410,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionLeave:               secondGameSearch,
 				castReach:                  castReachCell,
 				blowRelation:               blowRelationAreaGated,
-				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
 				retreatMode:                retreatModeByClass,
 				slope:                      slopeShiftsMagnitude,
@@ -438,7 +423,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsSuppressedAcquirer:    true,
 				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,
-				autoCastSight:              autoCastAlliedSight,
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
 				computerShield:             shieldAfterCandidateHeal,

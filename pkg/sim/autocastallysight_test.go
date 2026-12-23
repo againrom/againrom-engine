@@ -29,10 +29,10 @@ func allySightWorld(t *testing.T, second bool, rel Relations) *World {
 	return w
 }
 
-// TestTheSecondGameAutomaticCastTakesWhatAnAllySees: the second game's
+// TestTheAutomaticCastTakesWhatAnAllySees: in both games the
 // automatic cast takes an enemy only a unit of a player allied on the
 // caster's row (ownOrAllied) sees; ownerSees keeps the own player's units.
-func TestTheSecondGameAutomaticCastTakesWhatAnAllySees(t *testing.T) {
+func TestTheAutomaticCastTakesWhatAnAllySees(t *testing.T) {
 	t.Parallel()
 
 	enemy := [][3]uint32{{SelfSlot, 2, relationHostile}, {2, SelfSlot, relationHostile}}
@@ -49,7 +49,7 @@ func TestTheSecondGameAutomaticCastTakesWhatAnAllySees(t *testing.T) {
 		{name: "allied bit with the hostile bit", second: true, rel: rel([3]uint32{SelfSlot, 3, relationLocked | relationHostile})},
 		{name: "neutral", second: true, rel: rel()},
 		{name: "hostile", second: true, rel: rel([3]uint32{SelfSlot, 3, relationHostile}, [3]uint32{3, SelfSlot, relationHostile})},
-		{name: "first game: an ally lends no sight", rel: rel([3]uint32{SelfSlot, 3, relationLocked}, [3]uint32{3, SelfSlot, relationLocked})},
+		{name: "first game: an ally lends its sight", rel: rel([3]uint32{SelfSlot, 3, relationLocked}, [3]uint32{3, SelfSlot, relationLocked}), cast: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := allySightWorld(t, tc.second, tc.rel)

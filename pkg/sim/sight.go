@@ -596,7 +596,6 @@ const (
 	perceiveCast
 	perceiveContinue
 	perceiveGroup
-	perceiveLit
 )
 
 // perception is one question to the target perception query. A cell target
@@ -638,7 +637,6 @@ type perceptionRow struct {
 	onlyHidden   bool // continue: only an invisible target can be dropped
 	alliedSight  bool // cast: own or allied target needs terrain only (DIV-3996)
 	group        bool // the members' detectors; callers established terrain
-	litOnly      bool // the target's cell lit: no self-sight, no invisibility
 }
 
 var perceptionRows = [...]perceptionRow{
@@ -646,7 +644,6 @@ var perceptionRows = [...]perceptionRow{
 	perceiveCast:     {alliedSight: true},
 	perceiveContinue: {noTargetSeen: true, onlyHidden: true},
 	perceiveGroup:    {noTargetSeen: true, group: true},
-	perceiveLit:      {litOnly: true},
 }
 
 // observerSet is observers asked as one: the members, the union of their
@@ -681,9 +678,6 @@ func (w *World) perceives(q perception) bool {
 		return row.noTargetSeen
 	}
 	at := cellOf(&w.entities[t])
-	if row.litOnly {
-		return w.sightShows(w.observersStamp(q), at)
-	}
 	if row.onlyHidden && !w.invisible(t) {
 		return true
 	}

@@ -97,10 +97,10 @@ func autoChoiceSightAnswers(w *World) string {
 		seen, near, far, healed, support, side, own, w.Hash())
 }
 
-// TestTheAutomaticChoiceSeesAsEachGameDid pins what each game's automatic
-// choice takes: the first game the cells its caster lights, the second what
-// its side and allies perceive (owner, DIV-4872).
-func TestTheAutomaticChoiceSeesAsEachGameDid(t *testing.T) {
+// TestTheAutomaticChoiceSeesWhatItsSidePerceives pins what the automatic
+// choice takes in both games: what the caster's side and allies perceive
+// (owner, DIV-4872).
+func TestTheAutomaticChoiceSeesWhatItsSidePerceives(t *testing.T) {
 	t.Parallel()
 
 	games := map[bool]bool{}
@@ -109,7 +109,7 @@ func TestTheAutomaticChoiceSeesAsEachGameDid(t *testing.T) {
 		second bool
 		want   string
 	}{
-		{name: "first game", want: "sees 110000000101 near 2 far 2 heal 1 support [0 9 11] " +
+		{name: "first game", want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
 			"side 101100111101 own 100000000101 hash 9f340f34117cec98"},
 		{name: "second game", second: true, want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
 			"side 101100111101 own 100000000101 hash 02ac173234dd1aa3"},

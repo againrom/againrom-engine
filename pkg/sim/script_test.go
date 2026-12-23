@@ -362,16 +362,13 @@ func TestTheOutcomeIsTwoCountersAndAReporter(t *testing.T) {
 		{"a loss", []int32{ScriptInstantLose}, OutcomeLost, [2]uint32{0, 1}},
 		// LOSE IS TESTED FIRST, so one pass raising both is a loss.
 		{"both in one pass", []int32{ScriptInstantWin, ScriptInstantLose}, OutcomeLost, [2]uint32{1, 1}},
-		// BOTH TESTS ARE FOR EXACTLY ONE. Two losing arms in one pass take the
-		// counter from 0 to 2 and no report is ever made — the reporter's own
-		// comparison, and a map can reach it.
+		// A counter past one still counts (DIV-7044).
 		{"two losses in one pass", []int32{ScriptInstantLose, ScriptInstantLose},
-			OutcomeUndecided, [2]uint32{0, 2}},
+			OutcomeLost, [2]uint32{0, 2}},
 		{"two wins in one pass", []int32{ScriptInstantWin, ScriptInstantWin},
-			OutcomeUndecided, [2]uint32{2, 0}},
-		// A win skipped past by a doubled loss still leaves the mission running.
+			OutcomeWon, [2]uint32{2, 0}},
 		{"two losses and a win", []int32{ScriptInstantLose, ScriptInstantLose, ScriptInstantWin},
-			OutcomeWon, [2]uint32{1, 2}},
+			OutcomeLost, [2]uint32{1, 2}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

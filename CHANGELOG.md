@@ -184,6 +184,9 @@ modder or developer can notice gets no entry.
 - [ROM2] A saved game holds the standing state of the hero and his companions and a new hero's mana reserve as the original writes them.
 - [ROM2] A trap or teleport that a mission sets on a cell closed by a Wall of Earth is not set, as in the original.
 - [ROM2] In the shop, equal potions and other plain items bought at different prices now lie in one bag cell, as they do when you pick them up; before, each price had its own cell.
+- [ROM1] A mission now ends when two events of victory or of defeat happen at once; before, it went on for ever.
+- [ROM1] A mage's automatic casting now takes targets that your side or your allies see; before, only those the mage saw himself.
+- [ROM1] Prismatic Spray now sends further rays only to targets within the spell's range of the caster; before, at any distance.
 
 ### For developers
 

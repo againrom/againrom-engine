@@ -122,7 +122,7 @@ func (w *World) advanceNativeTick(tr *ScriptTrace) {
 	switch phase := w.tick % scriptCycle; phase {
 	case scriptReportPhase, 0:
 		due := uint64(0)
-		if outcomeReports[w.game.outcomeReport].loses(w.lost) {
+		if loseCounted(w.lost) {
 			due = scriptReportPhase
 		}
 		if phase == due {

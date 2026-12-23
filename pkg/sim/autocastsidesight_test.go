@@ -35,12 +35,11 @@ func sideSightWorld(t *testing.T, second, scout bool) *World {
 	return w
 }
 
-// TestTheSecondGameAutomaticCastTakesWhatItsSideSees: the second game's
-// automatic cast chooses an enemy a living unit of the caster's player sees
-// and casts from the spell's range; an enemy no unit of the side sees is not
-// chosen; an ordered cast asks no sight. The first game keeps the caster's
-// own sight (owner, DIV-4872).
-func TestTheSecondGameAutomaticCastTakesWhatItsSideSees(t *testing.T) {
+// TestTheAutomaticCastTakesWhatItsSideSees: in both games the automatic cast
+// chooses an enemy a living unit of the caster's player sees and casts from
+// the spell's range; an enemy no unit of the side sees is not chosen; an
+// ordered cast asks no sight (owner, DIV-4872).
+func TestTheAutomaticCastTakesWhatItsSideSees(t *testing.T) {
 	t.Parallel()
 
 	auto := func(w *World) { w.entities[0].AutoSpell = 1 }
@@ -54,7 +53,8 @@ func TestTheSecondGameAutomaticCastTakesWhatItsSideSees(t *testing.T) {
 		{name: "no unit of the side sees the enemy", second: true, order: auto},
 		{name: "another unit of the side sees the enemy", second: true, scout: true, order: auto, cast: true},
 		{name: "an ordered cast at the unseen enemy", second: true, order: ordered, cast: true},
-		{name: "first game: the scout lends no sight", scout: true, order: auto},
+		{name: "first game: no unit of the side sees the enemy", order: auto},
+		{name: "first game: the scout lends its sight", scout: true, order: auto, cast: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := sideSightWorld(t, tc.second, tc.scout)
@@ -69,10 +69,10 @@ func TestTheSecondGameAutomaticCastTakesWhatItsSideSees(t *testing.T) {
 	}
 }
 
-// TestTheSecondGameSupportCandidatesTakeWhatTheSideSees: the support levels'
-// candidate list asks the same sight as the automatic cast: a living ally
-// lights its own cell in the second game; an own unit sees itself.
-func TestTheSecondGameSupportCandidatesTakeWhatTheSideSees(t *testing.T) {
+// TestTheSupportCandidatesTakeWhatTheSideSees: the support levels' candidate
+// list asks the same sight as the automatic cast: a living ally lights its own
+// cell; an own unit sees itself.
+func TestTheSupportCandidatesTakeWhatTheSideSees(t *testing.T) {
 	t.Parallel()
 
 	build := func(second, scout bool) *World {
@@ -109,7 +109,7 @@ func TestTheSecondGameSupportCandidatesTakeWhatTheSideSees(t *testing.T) {
 	}{
 		{name: "second game, no scout", second: true, ally: true, own: true},
 		{name: "second game, a scout sees the ally", second: true, scout: true, ally: true, own: true},
-		{name: "first game, a scout sees the ally", scout: true},
+		{name: "first game, a scout sees the ally", scout: true, ally: true, own: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := build(tc.second, tc.scout).autoCastCandidates(0, AutoCastOwn|AutoCastAllies, false)
