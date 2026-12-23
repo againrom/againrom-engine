@@ -67,6 +67,22 @@ func TestBlowReachReadsTheFinePointOfAWalkingTarget(t *testing.T) {
 	})
 }
 
+// A blow already begun at a unit the script takes off the map lands in the
+// first game (AI-464) and takes no health in the second (R2-ENGINE-6175).
+func TestBegunBlowAtAUnitTakenOffTheMap(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := walkerWorld(t, second)
+		w.entities[1].X = 4
+		w.entities[0].AlwaysHits, w.entities[0].DamageBase = true, 5
+		w.entities[1].OffMap = true
+		draws := w.rng
+		lost := blowHealthLost(w)
+		if second != (lost == 0) || second && w.rng != draws {
+			t.Errorf("a blow at a unit off the map took %d health, second game %v", lost, second)
+		}
+	})
+}
+
 // hidden builds an attacker holding Invisibility beside or far from its victim.
 func hiddenAttacker(t *testing.T, second bool, victimY int32) *World {
 	t.Helper()

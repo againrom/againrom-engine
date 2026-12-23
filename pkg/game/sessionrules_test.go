@@ -90,6 +90,7 @@ func (s *rulesSession) play(t *testing.T, ticks [2]uint64) (told [2][]string) {
 	for _, f := range s.f {
 		words := f.live.view.Words()
 		words.MapChangeIn, words.RoundOver = [2]string{"in %d min", "in %d sec"}, [2]string{"limit reached", "round over"}
+		words.RuneNotices, words.SessionScore, words.RoundList = ui.AuthoredWords().RuneNotices, ui.AuthoredWords().SessionScore, "the list"
 		f.live.view.SetWords(words)
 	}
 	for turn := 0; s.f[0].live.world.Tick() < ticks[0] || s.f[1].live.world.Tick() < ticks[1]; turn++ {
@@ -228,6 +229,19 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 		}
 		if app.Screen() != ui.ScreenMap {
 			t.Errorf("peer %d's result closed to %v", i, app.Screen())
+		}
+	}
+	for i, app := range s.app {
+		s.f[i].live.refreshScoreCard()
+		sessionKey(t, app, "f2")
+		if err := app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+		r, ok := app.HeadlessRoundResult()
+		if !ok || r.Title != "the list" || !r.Playing || len(r.Rows) != 2 {
+			t.Errorf("peer %d opens the arena list as %+v", i, r)
+		} else if err := app.HeadlessGameMenuAction("page-return"); err != nil {
+			t.Fatal(err)
 		}
 	}
 	asked := [2]bool{}

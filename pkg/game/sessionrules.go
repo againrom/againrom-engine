@@ -205,16 +205,81 @@ func (mw *mapWorld) observeRound(end sim.RoundEnd) {
 	if end.Reason == 0 || mw.view == nil {
 		return
 	}
-	result := ui.RoundResult{Title: mw.view.Words().RoundOver[end.Reason-1]}
-	for _, s := range end.Scores {
+	mw.view.RequestRoundResult(mw.roundResult(mw.view.Words().RoundOver[end.Reason-1], end.Scores))
+}
+
+func (mw *mapWorld) roundResult(title string, scores []sim.PlayerScore) ui.RoundResult {
+	result := ui.RoundResult{Title: title}
+	for _, s := range scores {
 		result.Rows = append(result.Rows, ui.RoundResultRow{Name: mw.cheatDisplayPlayerName(s.Player),
 			Points: strconv.Itoa(int(s.Points)), Own: s.Player == mw.localSlot})
 	}
-	mw.view.RequestRoundResult(result)
+	return result
+}
+
+// sideInks are the colours of teamplay's red and blue side.
+var sideInks = [2]ui.MessageInk{ui.MessageRed, ui.MessageBlue}
+
+// refreshScoreCard sets the score panel: the sides by sum, then the players by
+// score or, while their word is awaited, by it. The arena's has the local
+// player alone, his place before the count; its list has them all
+// (R2-ENGINE-6144).
+func (mw *mapWorld) refreshScoreCard() {
+	if mw.view == nil || !mw.world.KeepsScore() {
+		return
+	}
+	words, rules := mw.view.Words(), mw.world.BuildRules()
+	scores, waits := mw.world.PlayerScores(), mw.world.AwaitsReady()
+	card := ui.ScoreCard{Title: words.SessionScore[ui.ScoreRowTitle]}
+	switch {
+	case waits:
+		card.Title = words.SessionScore[ui.ScoreRowNotReady]
+	case rules.ScoreLimit > 0:
+		card.Title = strings.Replace(words.SessionScore[ui.ScoreRowLimit], "%d", strconv.Itoa(int(rules.ScoreLimit)), 1)
+	}
+	if waits {
+		word := func(s sim.PlayerScore) int { return map[bool]int{true: 0, false: 1}[mw.world.Ready(s.Player)] }
+		slices.SortStableFunc(scores, func(a, b sim.PlayerScore) int { return word(a) - word(b) })
+	}
+	for _, s := range scores {
+		row := ui.ScoreRow{Text: mw.cheatDisplayPlayerName(s.Player), Value: strconv.Itoa(int(s.Points)), Ink: ui.PlayerInk(s.Player)}
+		if waits {
+			row.Value = words.SessionScore[ui.ScoreRowPlayerNotReady]
+			if mw.world.Ready(s.Player) {
+				row.Value = words.SessionScore[ui.ScoreRowPlayerReady]
+			}
+		}
+		card.Rows = append(card.Rows, row)
+	}
+	switch rules.GameType {
+	case sim.GameTeamplay:
+		if waits {
+			break
+		}
+		for team, ink := range sideInks {
+			card.Teams = append(card.Teams, ui.ScoreRow{Text: words.SessionScore[ui.ScoreRowRed+ui.SessionScoreRow(team)],
+				Value: strconv.Itoa(int(mw.world.TeamScore(team))), Ink: ink})
+		}
+		if mw.world.TeamScore(0) < mw.world.TeamScore(1) {
+			slices.Reverse(card.Teams)
+		}
+	case sim.GameArena:
+		card.List = mw.roundResult(words.RoundList, scores)
+		card.List.Playing = true
+		own := slices.IndexFunc(scores, func(s sim.PlayerScore) bool { return s.Player == mw.localSlot })
+		if own < 0 {
+			card.Rows = nil
+			break
+		}
+		row := card.Rows[own]
+		row.Text = fmt.Sprintf("%d/%d %s", own+1, len(scores), row.Text)
+		card.Rows = []ui.ScoreRow{row}
+	}
+	mw.view.SetScoreCard(card)
 }
 
 // scoreText is player's points for the player list; empty in a session that
-// keeps no score (DIV-7060).
+// keeps no score.
 func (mw *mapWorld) scoreText(player uint32) string {
 	scores := mw.world.PlayerScores()
 	at := slices.IndexFunc(scores, func(s sim.PlayerScore) bool { return s.Player == player })
@@ -225,7 +290,7 @@ func (mw *mapWorld) scoreText(player uint32) string {
 }
 
 // teamLines are teamplay's two teams for the player list: each one's sum and
-// its players; none in another session (DIV-7060).
+// its players; none in another session.
 func (mw *mapWorld) teamLines() []string {
 	if !mw.world.KeepsScore() || mw.world.BuildRules().GameType != sim.GameTeamplay || mw.view == nil {
 		return nil
@@ -250,21 +315,15 @@ func (mw *mapWorld) sessionWord(id string, values ...any) string {
 	return fmt.Sprintf(EncodeInstallText(mw.view.Words().Engine.Text(id), mw.view.TextSelector()), values...)
 }
 
-// runeWords are the lines of a rune's changes, by kind. The original sends a
-// notice for each; its text is not read (DIV-7061).
-var runeWords = [...]string{sim.RuneAtStart: "session.rune.start", sim.RuneTaken: "session.rune.taken", sim.RuneScored: "session.rune.scored"}
-
-// observeRunes posts a line for each change of a rune.
+// observeRunes posts the notice of each change of a rune in the colour of its
+// side (R2-ENGINE-6145).
 func (mw *mapWorld) observeRunes(events []sim.RuneEvent) {
 	if mw.view == nil {
 		return
 	}
 	for _, e := range events {
-		values := []any{e.Team + 1}
-		if e.Kind != sim.RuneAtStart {
-			values = append(values, mw.cheatDisplayPlayerName(e.Player))
-		}
-		mw.postSessionNotice(mw.sessionWord(runeWords[e.Kind], values...))
+		line := mw.view.Words().RuneNotices[2*int(e.Kind)+e.Team]
+		mw.view.PostMessage(strings.Replace(line, "%s", mw.cheatDisplayPlayerName(e.Player), 1), sideInks[e.Team], sessionNoticeLife)
 	}
 }
 

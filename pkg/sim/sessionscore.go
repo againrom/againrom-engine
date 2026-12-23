@@ -59,9 +59,8 @@ func (w *World) PlayerScores() []PlayerScore {
 	return out
 }
 
-// TeamScore is a team's own sum, raised by a rune brought home
-// (R2-ENGINE-5863); the two owner names that raise it in the original are not
-// known (DIV-7061).
+// TeamScore is a team's own sum: its runes brought home (R2-ENGINE-5863) and
+// the deaths monsterKill counts.
 func (w *World) TeamScore(team int) int32 { return w.score.Teams[team] }
 
 // StartPoints gives player the points of his character file, with which he
@@ -105,9 +104,25 @@ func (w *World) scoreKill(ti int) bool {
 		limit := w.build.ScoreLimit
 		return settled && w.build.GameType == GameArena && limit > 0 && w.score.Points[killer.Owner] >= limit
 	default:
-		w.addPoints(dead.Owner, -1)
+		w.monsterKill(dead.Owner, killer.Owner)
 	}
 	return false
+}
+
+// monsterKill counts a hero's death by no hero: he loses a point, and in
+// teamplay his team another. There a hero killed by a unit of the other team's
+// own map Player, Red or Blue, costs neither: that team gains the point
+// (R2-ENGINE-6145).
+func (w *World) monsterKill(dead, killer uint32) {
+	if w.build.GameType == GameTeamplay {
+		side := w.team(dead)
+		if other := 1 - side; killer != 0 && killer == w.build.TeamOwners[other] {
+			w.score.Teams[other]++
+			return
+		}
+		w.score.Teams[side]--
+	}
+	w.addPoints(dead, -1)
 }
 
 func (w *World) appendScore(b []byte) []byte {

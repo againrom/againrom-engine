@@ -146,7 +146,7 @@ func TestLiveWallOfFireStampsTheLightGridAndRestoresOnUpdate(t *testing.T) {
 		}
 		grid[s.Vertex] = s
 	}
-	// Source (24,18) at scene 0: (0/2 + 24*18)/5 = 86, even, level 0. Its
+	// Source (24,18) at scene 0: (0/2 + 24*18) mod 5 = 2, even, level 0. Its
 	// radius-1 footprint holds vertex (23,18) and (24,17).
 	for _, v := range []image.Point{{24, 18}, {25, 19}, {23, 18}, {24, 17}} {
 		if _, ok := grid[v]; !ok {
@@ -156,8 +156,8 @@ func TestLiveWallOfFireStampsTheLightGridAndRestoresOnUpdate(t *testing.T) {
 	if got := wallFireLightLevel(0, image.Pt(24, 18)); got != 0 {
 		t.Errorf("scene 0 source (24,18) level %d, want 0", got)
 	}
-	if got := wallFireLightLevel(10, image.Pt(24, 18)); got != 12 {
-		t.Errorf("scene 10 source (24,18) level %d, want 12", got)
+	if got := wallFireLightLevel(2, image.Pt(24, 18)); got != 12 {
+		t.Errorf("scene 2 source (24,18) level %d, want 12", got)
 	}
 
 	sim.Step(w, []sim.Command{{Kind: sim.KindCastAt, Entity: 1, X: 24, Y: 20, Spell: 3}})

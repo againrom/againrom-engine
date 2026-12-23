@@ -205,7 +205,7 @@ var (
 		Own: RegisterRange{FirstCounterRegister, FirstTickRegister}, ExtendedOwn: RegisterRange{FirstTickRegister, FirstTickRegister}}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
-		Triggers: Triggers, Units: UnitByRole, Late: LateReferences,
+		Triggers: Triggers, Records: RecordLookups, Units: UnitByRole, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,
 		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}

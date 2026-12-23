@@ -174,6 +174,10 @@ type Profile struct {
 	// CharacterFileLimit is the longest character file a map entry takes, 0
 	// for the engine's own bound (R2-SESSION-775).
 	CharacterFileLimit int
+
+	// RenameLimit is how many characters of a name typed on the character page
+	// are kept, 0 for no cut (R2-ENGINE-6140).
+	RenameLimit int
 }
 
 // GameOf is the profile's game.
@@ -279,6 +283,7 @@ var Profiles = []Profile{
 		SessionPickupActs:     true,
 		SessionRounds:         true,
 		CharacterFileLimit:    0xffff,
+		RenameLimit:           11,
 		SpeedModifierKept:     true,
 		SessionNoSkillAward:   true,
 	},

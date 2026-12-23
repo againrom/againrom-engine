@@ -36,11 +36,12 @@ type RuneEventKind uint8
 const (
 	RuneAtStart RuneEventKind = iota
 	RuneTaken
+	RuneLost
 	RuneScored
 )
 
 // RuneEvent is one rune's change: the rune of Team was laid at its start,
-// taken by Player, or brought home by him.
+// taken by Player, lost by him as he fell, or brought home by him.
 type RuneEvent struct {
 	Kind   RuneEventKind
 	Team   int
@@ -104,6 +105,14 @@ func (w *World) markReady(player uint32) {
 		w.sendRuneHome(t)
 		w.noteRune(RuneAtStart, t, 0)
 	}
+}
+
+// AwaitsReady reports a session whose runes wait for its players' word, and
+// Ready whether player gave his.
+func (w *World) AwaitsReady() bool { return w.hasRunes() && !w.score.Runes[0].Laid }
+
+func (w *World) Ready(player uint32) bool {
+	return player < uint32(len(w.score.Ready)) && w.score.Ready[player]
 }
 
 // runeTeam is the team whose rune item is.
@@ -210,9 +219,11 @@ func (w *World) dropRune(i int) {
 		if !r.Held || r.Carrier != w.entities[i].ID {
 			continue
 		}
+		w.noteRune(RuneLost, t, w.entities[i].Owner)
 		x, y, ok := w.terminalLootCell(i)
 		if !ok {
 			w.sendRuneHome(t)
+			w.noteRune(RuneAtStart, t, 0)
 			continue
 		}
 		w.score.Runes[t] = runeState{Laid: true, Loose: 1}

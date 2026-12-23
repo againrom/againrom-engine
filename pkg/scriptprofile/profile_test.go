@@ -15,7 +15,6 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	if First != want {
 		t.Errorf("First = %+v, want %+v", First, want)
 	}
-	want.Records = RecordEndpoints
 	want.Registers, want.TickRegister, want.CounterRegister, want.Ops, want.Empty, want.Players = 1000, 999, SecondCounterRegister, OpsSecond, EmptyCompiles, 70
 	want.Units, want.Late = UnitByRole, LateReferences
 	want.Own, want.ExtendedOwn = RegisterRange{900, 999}, RegisterRange{900, 999}

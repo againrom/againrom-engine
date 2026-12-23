@@ -123,10 +123,12 @@ func itemEquipmentEmptyGame(items [sim.EquipSlots]sim.ItemInstance) bool {
 	return true
 }
 
+// syncShopWornCodes stores the codes of the items a town change left on member.
 func syncShopWornCodes(member *mapload.PartyMember, items [sim.EquipSlots]sim.ItemInstance) {
 	if member == nil {
 		return
 	}
+	member.Regeared = true
 	var codes [sim.EquipSlots]uint16
 	for i := range items {
 		codes[i] = items[i].Code

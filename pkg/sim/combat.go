@@ -614,8 +614,8 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 
 	// A victim absent from the entity list or, between two swings, taken off the
 	// map or invisible to this actor drops the order. A begun strike at a victim
-	// the script took off the map lands (AI-464). One past -10 does not drop it
-	// (standDownFromBodies).
+	// the script took off the map runs to its blow (AI-464, R2-ENGINE-6175). One
+	// past -10 does not drop it (standDownFromBodies).
 	structure := e.AttackTargetKind == AttackTargetStructure
 	ti := -1
 	var position Entity
@@ -895,6 +895,12 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {
 		return
 	}
+	if t.OffMap && w.game.blow.sparesOffMap {
+		w.flipOnResolvedBlow(ai, ti)
+		w.resolveDamageAttribution(ai, ti, blowKind(*a))
+		w.reportPhysicalBlow(*t, ti)
+		return
+	}
 
 	dmg := w.blowValue(*a)
 	roll := int64(w.uniform(hitRollSpan)) + hitRollFloor
@@ -1016,6 +1022,10 @@ type blowRule struct {
 	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
 	// R2-ENGINE-3747; refusesFlyerBlow).
 	flyerRefusal bool
+	// sparesOffMap: a begun blow at a unit the script took off the map draws
+	// nothing and takes no health, nor does its weapon's spell
+	// (R2-ENGINE-6175); the first game's lands (AI-464).
+	sparesOffMap bool
 }
 
 // flyerBlowAttackType is the attack type that spares a Human or Humanoid
@@ -1046,7 +1056,7 @@ func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
 
 var firstGameBlow = blowRule{}
 
-var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true}
+var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true, sparesOffMap: true}
 
 // blowValue is the physical pair's value and makes its draws. Bless that takes
 // effect gives base plus spread, Curse the base; the spread draws only when

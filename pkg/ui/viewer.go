@@ -1139,6 +1139,7 @@ type Viewer struct {
 	// quests is the QUESTS card drawn over the message line (SetQuests),
 	// questSerial its change count and questCard its composed picture.
 	quests      questPanel
+	score       ScoreCard // drawn in the card's place while it has a title
 	questSerial int
 	questCard   hudPicture[questCardKey]
 	// questMark is the unchecked box standing left of each quest.

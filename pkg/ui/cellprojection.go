@@ -182,10 +182,15 @@ func (s cellSpace) areaRow(cell image.Point) int {
 
 // CellViewPlace is the place of cell's standing effect on the screen in the
 // original's units: 32 times its column of the view plus 16, and its row below
-// the view's top row (ANIM-AREAOFFSET-030). Zoom does not enter.
+// the view's top row (ANIM-AREAOFFSET-030, R2-ENGINE-6176). Zoom does not enter.
 func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
-	y := float64(v.cellSpace().areaRow(cell))
+	s := v.cellSpace()
+	y, rows := s.areaRow(cell), v.cam.Y
+	if s.proj != nil {
+		y += s.proj.MinV
+		rows += float64(s.proj.MinV)
+	}
 	col := cell.X - int(math.Floor(v.cam.X/terrain.CellSize))
-	top := math.Floor(v.cam.Y/terrain.CellSize) * terrain.CellSize
-	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, int(math.Floor(y-top)))
+	top := int(math.Floor(rows/terrain.CellSize)) * terrain.CellSize
+	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, y-top)
 }

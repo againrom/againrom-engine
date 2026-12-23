@@ -607,6 +607,9 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		if err != nil {
 			return err
 		}
+		if limit, runes := f.Base().Profile.RenameLimit, []rune(typed); limit > 0 && len(runes) > limit {
+			typed = string(runes[:limit])
+		}
 		clan, digits, marked := strings.Cut(typed, ui.RenameNumberMark)
 		if marked {
 			n := renameNumber(digits)

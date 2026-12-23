@@ -159,12 +159,12 @@ func (v pageView) editControl() saveControl {
 
 // fieldStart is the first shown character of e's edit field width wide with
 // its caret at caret.
-func (a *App) fieldStart(e *pageEdit, runes []rune, caret, width int) int {
+func (a *App) fieldStart(e *pageEdit, runes []rune, caret, width int, measure func(string) int) int {
 	if e.textHeld {
 		return min(e.heldStart, caret)
 	}
 	start := 0
-	for start < caret && a.saveTextWidth(string(runes[start:caret])) > width-16 {
+	for start < caret && measure(string(runes[start:caret])) > width-16 {
 		start++
 	}
 	return start
@@ -178,7 +178,8 @@ func (a *App) pointText(v pageView, p image.Point, extend bool) {
 		return
 	}
 	runes := []rune(*field)
-	start := a.fieldStart(v.edit, runes, min(v.edit.caret, len(runes)), r.Dx())
+	measure := a.flow.fieldWidth(v.page)
+	start := a.fieldStart(v.edit, runes, min(v.edit.caret, len(runes)), r.Dx(), measure)
 	if !extend {
 		v.edit.textHeld, v.edit.heldStart = true, start
 	}
@@ -186,7 +187,7 @@ func (a *App) pointText(v pageView, p image.Point, extend bool) {
 	if p.X < r.Min.X+editTextX {
 		at = 0
 	}
-	for at >= start && at < len(runes) && r.Min.X+editTextX+a.saveTextWidth(string(runes[start:at+1])) <= p.X {
+	for at >= start && at < len(runes) && r.Min.X+editTextX+measure(string(runes[start:at+1])) <= p.X {
 		at++
 	}
 	v.applyText(TextInputKeys{MoveTo: &at, Shift: extend}, nil)
@@ -199,7 +200,7 @@ func (f *flow) editText(v pageView, in appInput) {
 		return
 	}
 	v.encode = f.menuEncoder()
-	v.typeText(in, f.saveTextWidth)
+	v.typeText(in, f.fieldWidth(v.page))
 	if (!v.page.browser || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
 		f.clearMessage()
 	}

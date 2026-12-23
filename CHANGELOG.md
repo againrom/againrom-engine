@@ -19,6 +19,13 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A burning tree now lights the ground around it, and the light of a Wall of Fire flickers in the original's order.
+- [ROM2] A blow already begun at a unit that the mission takes off the map no longer takes health from it.
+- [ROM2] A script line that names a group or a player the map does not have is now left out, as in the original.
+- [ROM2] In the Russian version's deathmatch, team and arena games key W shows and hides a score panel, and in the arena F2 opens the list of all players.
+- [ROM2] The lines about the two flags of a team game now have the game's own words, in red or blue; the fall of a carrier has its line too.
+- [ROM2] In a team game a hero killed by a monster also costs his team a point, and a kill by the map's Red or Blue units counts for that team.
+- [ROM2] The field for a new character name stands where the original has it, and the Russian version keeps 11 typed characters.
 - [ROM2] A script trigger whose action names a companion who is not in the party now runs the map's first action in its place, as the original does, instead of nothing.
 - [ROM2] The ally reward of an inn talk shows the portrait of the unit in the figure frame again; it showed none for some unit kinds, the troll among them.
 - [ROM1] A town save made while a hired catapult or ballista of a mod hits harder than the original record can hold is now written as SAVX.

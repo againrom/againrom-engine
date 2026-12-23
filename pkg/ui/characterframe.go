@@ -245,11 +245,12 @@ const (
 	RenameNumberMark = ":"
 )
 
-// The Rename field over its row: its width and how far above the row it
-// stands (R2-ENGINE-5860).
+// The Rename field over its row: its width, how far above the row it stands
+// and what it is higher than the rows' font (R2-ENGINE-6140).
 const (
 	renameFieldWidth = 0xce
-	renameFieldLift  = 4
+	renameFieldLift  = 1
+	renameFieldExtra = 4
 )
 
 // characterListPage is the character list; while Rename is open the page's
@@ -262,8 +263,12 @@ func (f *flow) characterListPage() SavePage {
 	top, _ := f.loadList.Visible()
 	i := f.loadList.Selection()
 	r := p.listBox(f.menuFont).Row(i - top)
-	at := image.Pt(r.Min.X+(r.Dx()-renameFieldWidth)/2, r.Min.Y-renameFieldLift)
-	p.NameBox = image.Rectangle{Min: at, Max: at.Add(image.Pt(renameFieldWidth, r.Dy()))}
+	height := r.Dy()
+	if p.rowFont != nil {
+		height = p.rowFont.Height()
+	}
+	at := image.Pt(r.Min.X, r.Min.Y-renameFieldLift)
+	p.NameBox = image.Rectangle{Min: at, Max: at.Add(image.Pt(renameFieldWidth, height+renameFieldExtra))}
 	return p
 }
 

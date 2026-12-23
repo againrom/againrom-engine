@@ -47,6 +47,11 @@ func TestSecondFileStatesThePartysStoodDownWord(t *testing.T) {
 	if got, ok := secondNewHeroManaReserve(town, 0); !ok || got != 75 {
 		t.Errorf("new hero's mana word %d written %v, want his maximum 75", got, ok)
 	}
+	town.s.Party[0].Regeared = true
+	if _, ok := secondNewHeroManaReserve(town, 0); ok {
+		t.Error("a hero who changed his gear keeps his whole maximum")
+	}
+	town.s.Party[0].Regeared = false
 	town.s.Party[0].Kept = &mapload.KeptActor{}
 	if _, ok := secondNewHeroManaReserve(town, 0); ok {
 		t.Error("a loaded hero's mana word is written anew")

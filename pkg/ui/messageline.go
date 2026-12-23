@@ -19,6 +19,10 @@ type MessageInk uint8
 const (
 	MessageWhite MessageInk = iota
 	MessageGrey
+	// MessageRed and MessageBlue are the two sides' ramps, player colour rows 2
+	// and 0 (R2-ENGINE-6145).
+	MessageRed
+	MessageBlue
 	// messagePlayerInk plus a player's number is that player's own ramp.
 	messagePlayerInk
 )
@@ -210,12 +214,48 @@ func (v *Viewer) PostMessage(s string, ink MessageInk, life time.Duration) {
 	v.postMessageSlot(s, ink, life, 0, false)
 }
 
+// PlayerInk is the ramp of player owner's colour, white for a number no ink
+// holds.
+func PlayerInk(owner uint32) MessageInk {
+	if owner > uint32(255-messagePlayerInk) {
+		return MessageWhite
+	}
+	return messagePlayerInk + MessageInk(owner)
+}
+
+// inkShade is the player colour ink draws in; the white and the grey ramp, and
+// an ink whose colour the viewer does not hold, have none.
+func (v *Viewer) inkShade(ink MessageInk) (color.RGBA, bool) {
+	switch {
+	case ink < MessageRed:
+		return color.RGBA{}, false
+	case ink >= messagePlayerInk:
+		return v.minimapOwnerColour(uint32(ink - messagePlayerInk))
+	case v.minimapOriginal.paint == nil:
+		return color.RGBA{}, false
+	}
+	return v.lit(v.minimapOriginal.paint.OwnerShades[2*(MessageBlue-ink)]), true
+}
+
+// drawInked draws s with its flat shadow one pixel down and right, in the
+// player colour shade gives for ink or else in ink's own ramp.
+func drawInked(dst *image.RGBA, f *text.Font, s string, x, y int, ink MessageInk, shade func(MessageInk) (color.RGBA, bool)) {
+	f.DrawFlat(dst, s, x+messageShadow, y+messageShadow, messageShadowColor)
+	if shade != nil {
+		if c, ok := shade(ink); ok {
+			f.DrawRamp(dst, s, x, y, numeralRamp(c))
+			return
+		}
+	}
+	f.Draw(dst, s, x, y, messageInkColor(ink))
+}
+
 // PostPlayerMessage is PostMessage in the colour ramp of player owner
 // (MISSION-MSGPOST-058); an owner without a colour takes white.
 func (v *Viewer) PostPlayerMessage(s string, owner uint32, life time.Duration) {
 	ink := MessageWhite
-	if _, ok := v.minimapOwnerColour(owner); ok && owner <= uint32(255-messagePlayerInk) {
-		ink = messagePlayerInk + MessageInk(owner)
+	if _, ok := v.minimapOwnerColour(owner); ok {
+		ink = PlayerInk(owner)
 	}
 	v.postMessageSlot(s, ink, life, 0, false)
 }
@@ -278,7 +318,7 @@ func (v *Viewer) stepMessages(now time.Time) {
 // shadow one pixel down and right of its text in the line's ink. It is nil for
 // no font, no lines or lines that measure to no width. The text starts at the
 // picture's left edge.
-func composeMessages(lines []MessageLine, f *text.Font, playerColour func(uint32) (color.RGBA, bool)) *image.RGBA {
+func composeMessages(lines []MessageLine, f *text.Font, shade func(MessageInk) (color.RGBA, bool)) *image.RGBA {
 	if f == nil || f.Height() <= 0 || len(lines) == 0 {
 		return nil
 	}
@@ -293,14 +333,7 @@ func composeMessages(lines []MessageLine, f *text.Font, playerColour func(uint32
 	pitch := f.Height() + messageLinePad
 	img := image.NewRGBA(image.Rect(0, 0, width+messageShadow, (len(lines)-1)*pitch+f.Height()+messageShadow))
 	for i, ln := range lines {
-		f.DrawFlat(img, ln.Text, messageShadow, i*pitch+messageShadow, messageShadowColor)
-		if ln.Ink >= messagePlayerInk && playerColour != nil {
-			if c, ok := playerColour(uint32(ln.Ink - messagePlayerInk)); ok {
-				f.DrawRamp(img, ln.Text, 0, i*pitch, numeralRamp(c))
-				continue
-			}
-		}
-		f.Draw(img, ln.Text, 0, i*pitch, messageInkColor(ln.Ink))
+		drawInked(img, f, ln.Text, 0, i*pitch, ln.Ink, shade)
 	}
 	return img
 }
@@ -315,13 +348,9 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
 		return glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			lines, colour := v.MessageLines(), v.minimapOwnerColour
+			lines, colour := v.MessageLines(), v.inkShade
 			if c, ok := v.alternativeMessageColour(); ok {
-				lines = slices.Clone(lines)
-				for i := range lines {
-					lines[i].Ink = messagePlayerInk
-				}
-				colour = func(uint32) (color.RGBA, bool) { return c, true }
+				colour = func(MessageInk) (color.RGBA, bool) { return c, true }
 			}
 			return composeMessages(lines, v.font, colour)
 		})
@@ -395,10 +424,17 @@ func (v *Viewer) questCardPresent() (*image.RGBA, image.Point, bool) {
 	key := questCardKey{v.questSerial, v.questsFlip, v.font, v.cardFont(), v.mtip.dress.Art, v.textSmoothingEnabled}
 	pic := v.questCard.present(key, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
 		return glyphPicture(key.smooth, func() *image.RGBA {
+			if v.score.shown() {
+				return v.score.card(key.card, key.art, v.inkShade)
+			}
 			return v.quests.card(key.card, key.art, v.questMark, v.questTick, v.questCross)
 		})
 	})
-	return pic, image.Pt(messageOriginX, questPanelTop), pic != nil
+	at := image.Pt(messageOriginX, questPanelTop)
+	if v.score.shown() {
+		at = scorePanel.Min
+	}
+	return pic, at, pic != nil
 }
 
 // QuestCard is the QUESTS card as this frame draws it and its top-left corner
@@ -469,7 +505,7 @@ func (v *Viewer) ToggleQuests() { v.questsFlip = !v.questsFlip }
 
 // questsShown reports whether the QUESTS card draws this frame.
 func (v *Viewer) questsShown() bool {
-	if len(v.quests.lines) == 0 {
+	if len(v.quests.lines) == 0 && !v.score.shown() {
 		return v.questsFlip && v.quests.none != ""
 	}
 	return !v.questsFlip

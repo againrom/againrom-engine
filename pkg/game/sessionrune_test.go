@@ -120,9 +120,9 @@ func TestNetworkSessionCarriesARuneHome(t *testing.T) {
 			!strings.HasPrefix(teams[0], "team 1: 5 - ") || !strings.HasPrefix(teams[1], "team 2: 0 - ") {
 			t.Errorf("peer %d lists the host's score as %q and the teams as %q", i, text, teams)
 		}
-		for _, want := range []string{"lies at its start", "is taken by", "is brought home by"} {
+		for _, want := range []string{"The blue flag is back at its base.", "has taken the blue flag.", "has brought the blue flag to the red base."} {
 			if !slices.ContainsFunc(told[i], func(line string) bool { return strings.Contains(line, want) }) {
-				t.Errorf("peer %d was never told that the rune %s: %q", i, want, told[i])
+				t.Errorf("peer %d was never told %q: %q", i, want, told[i])
 			}
 		}
 	}
@@ -143,5 +143,20 @@ func TestNetworkSessionCarriesARuneHome(t *testing.T) {
 	until("the carrier's bag", func(mw *mapWorld) bool { _, ok := runeCell(mw, 1); return ok })
 	if at, _ := runeCell(host, 1); host.world.TeamScore(0) != 5 {
 		t.Errorf("the fallen carrier's rune lies at %v and his team has %d points", at, host.world.TeamScore(0))
+	}
+	if !slices.ContainsFunc(told[1], func(line string) bool { return strings.Contains(line, "has lost the blue flag.") }) {
+		t.Errorf("the fall of the carrier was not told: %q", told[1])
+	}
+	for i, f := range s.f {
+		f.live.refreshScoreCard()
+		var score []string
+		for _, l := range s.app[i].HeadlessTextLines() {
+			if l.Place == "score" {
+				score = append(score, l.Text)
+			}
+		}
+		if len(score) != 5 || score[0] != "Score" || score[1] != "Red 5" || score[2] != "Blue 0" || !strings.HasSuffix(score[3], " 8") {
+			t.Errorf("peer %d's score panel is %q", i, score)
+		}
 	}
 }

@@ -1503,6 +1503,8 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 	}
 	build.SessionMap = sessionMap(m)
 	if build.GameType == sim.GameTeamplay {
+		marks := RosterMarks(m)
+		build.TeamOwners = [2]uint32{marks.Red, marks.Blue}
 		// Team n starts on the script's start cell n (R2-ENGINE-5863); a cell
 		// with a zero coordinate names no place.
 		cells := slices.DeleteFunc(DropCells(m), func(c Cell) bool { return c.X == 0 || c.Y == 0 })

@@ -2485,6 +2485,7 @@ func (mw *mapWorld) frameAdvance(advance func()) {
 	mw.refreshPlayerPages()
 	mw.refreshPack()
 	mw.view.RefreshQuests()
+	mw.refreshScoreCard()
 	mw.refreshEquipment()
 	mw.refreshAppearance()
 	mw.refreshDollDrag()
@@ -5093,18 +5094,15 @@ func spellLightingCells(effects []sim.CellEffect, bounds sim.Bounds, lightOf fun
 }
 
 // wallFireLightLevel is the level a Wall of Fire cell stamps, the flicker
-// between 0 and 12 seeded by scene/2 + worldX*worldY (TERR-LIGHT-061). This
-// build selects level 0 when abs(seed)/5 is even and 12 when it is odd.
+// between 0 and 12 seeded by scene/2 + worldX*worldY (TERR-LIGHT-061): 0, 12,
+// 0, 12, 0 by the seed's remainder of 5 (R2-ENGINE-6179).
 func wallFireLightLevel(scene int, cell image.Point) uint8 {
-	value := scene/2 + cell.X*cell.Y
-	if value < 0 {
-		value = -value
-	}
-	if (value/5)&1 == 0 {
-		return 0
-	}
-	return 12
+	return uint8((scene/2+cell.X*cell.Y)%5&1) * 12
 }
+
+// burningTreeLight is the light level of a burning tree by its age halved
+// (R2-ENGINE-6179).
+var burningTreeLight = [...]uint8{36, 24, 12, 0, 12, 0, 12, 0, 20, 28, 36}
 
 // entityDraws is the world's entities as the window tier receives them —
 // the entity's own id, a plain map cell and, where the entity's class id

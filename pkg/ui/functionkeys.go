@@ -5,6 +5,10 @@ func (a *App) stepGameFunctionKeys(in appInput) bool {
 	if in.Unfocused || !in.SaveGame && !in.LoadGame && !in.QuickSave && !in.QuickLoad {
 		return false
 	}
+	if v := a.flow.viewer; in.QuickSave && a.flow.screen == ScreenMap && v != nil && v.score.List.Title != "" {
+		v.RequestRoundResult(v.score.List) // the arena's F2 (R2-ENGINE-6144)
+		return true
+	}
 	if (in.QuickSave || in.QuickLoad) && a.flow.savePoint(saveQuickKey).open() {
 		a.clearShopDrag()
 		a.townSurfacePress.Clear()

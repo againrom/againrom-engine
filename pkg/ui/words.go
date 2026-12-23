@@ -94,6 +94,13 @@ type Words struct {
 	// (R2-ENGINE-5617).
 	MapChangeIn [2]string
 	RoundOver   [2]string
+	// SessionScore is patch.txt rows 0xb4 to 0xba, the words of the score panel
+	// by SessionScoreRow, RoundList row 0xd1, the title of the arena's list
+	// (R2-ENGINE-6144), and RuneNotices rows 0xc2 to 0xc9, a rune's four
+	// changes for the red and the blue side (R2-ENGINE-6145).
+	SessionScore [ScoreRowCount]string
+	RoundList    string
+	RuneNotices  [8]string
 	// QuestDone, QuestFailed and QuestLost are patch.txt rows 0x59, 0x5b and
 	// 0x5c, the lines a finished quest, a failed one and one that can no
 	// longer be completed post (R2-ENGINE-4523). QuestReward is its payment's
@@ -359,24 +366,29 @@ func AuthoredWords() Words {
 		CharacterDead:       [2]string{"Your character is dead.", "Press SPACE to continue game"},
 		MapChangeIn:         [2]string{"The map changes in %d min.", "The map changes in %d sec."},
 		RoundOver:           [2]string{"The score limit is reached.", "The round's time is over."},
-		QuestDone:           "You have completed the quest",
-		QuestFailed:         "You have failed the quest",
-		QuestLost:           "The quest can no longer be completed",
-		QuestNone:           "NO QUESTS",
-		QuestReturn:         "Return back to the Inn to get a reward!",
-		QuestReward:         "Reward: %d gold, %d experience, %d items",
-		MenuEndQuest:        "~END QUEST",
-		MenuReturn:          "~RETURN TO GAME",
-		MenuAbort:           "ABORT GAME",
-		MenuChangeMap:       "CHANGE MAP",
-		MenuVictory:         "~VICTORY!",
-		OutcomeContinue:     "CONTINUE",
-		MenuExitMain:        "~EXIT TO MAIN MENU",
-		MenuExitWindows:     "EXIT TO ~WINDOWS",
-		DiplomacyTitle:      "DIPLOMACY SETTINGS",
-		DiplomacyHeader:     "    PLAYER           ENEMY  ALLIANCE  SILENT",
-		MenuOK:              "OK",
-		MenuCancel:          "CANCEL",
+		SessionScore:        [ScoreRowCount]string{"Score", "Not all players are ready", "Ready", "Not ready", "Red", "Blue", "Score (limit %d)"},
+		RoundList:           "Players by score",
+		RuneNotices: [8]string{"The red flag is back at its base.", "The blue flag is back at its base.",
+			"%s has taken the red flag.", "%s has taken the blue flag.", "%s has lost the red flag.", "%s has lost the blue flag.",
+			"%s has brought the red flag to the blue base.", "%s has brought the blue flag to the red base."},
+		QuestDone:       "You have completed the quest",
+		QuestFailed:     "You have failed the quest",
+		QuestLost:       "The quest can no longer be completed",
+		QuestNone:       "NO QUESTS",
+		QuestReturn:     "Return back to the Inn to get a reward!",
+		QuestReward:     "Reward: %d gold, %d experience, %d items",
+		MenuEndQuest:    "~END QUEST",
+		MenuReturn:      "~RETURN TO GAME",
+		MenuAbort:       "ABORT GAME",
+		MenuChangeMap:   "CHANGE MAP",
+		MenuVictory:     "~VICTORY!",
+		OutcomeContinue: "CONTINUE",
+		MenuExitMain:    "~EXIT TO MAIN MENU",
+		MenuExitWindows: "EXIT TO ~WINDOWS",
+		DiplomacyTitle:  "DIPLOMACY SETTINGS",
+		DiplomacyHeader: "    PLAYER           ENEMY  ALLIANCE  SILENT",
+		MenuOK:          "OK",
+		MenuCancel:      "CANCEL",
 
 		// The EN root's own resolved SHOP-050 strings, so an install with no
 		// main.txt (or the standalone viewer) still shows the shipped words.

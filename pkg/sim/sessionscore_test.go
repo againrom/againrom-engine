@@ -169,7 +169,27 @@ func TestSessionScoreByGameType(t *testing.T) {
 	}
 	testRuneCarrier(t, host, foe)
 
-	w, back := secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil), secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil)
+	// Teamplay's sums: a hero killed by a monster costs his team a point, but
+	// killed by the other team's map Player he gives that team one and keeps his.
+	w := secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil)
+	w.SeatHuman(host)
+	w.SeatHuman(ally)
+	w.build = BuildRules{GameType: GameTeamplay, TeamOwners: [2]uint32{2, 3}}
+	w.monsterKill(host, 2)
+	w.monsterKill(host, 3)
+	w.monsterKill(ally, 2)
+	w.monsterKill(ally, 9)
+	if w.score.Teams != [2]int32{0, 0} || w.score.Points[host] != -1 || w.score.Points[ally] != -1 {
+		t.Errorf("teams %v, the players %d and %d", w.score.Teams, w.score.Points[host], w.score.Points[ally])
+	}
+	w.monsterKill(ally, 2)
+	w.monsterKill(host, 2)
+	if w.score.Teams != [2]int32{0, 0} || w.score.Points[host] != -2 || w.score.Points[ally] != -1 {
+		t.Errorf("teams %v, the players %d and %d", w.score.Teams, w.score.Points[host], w.score.Points[ally])
+	}
+
+	var back *World
+	w, back = secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil), secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil)
 	bare := w.Hash()
 	w.score = sessionScore{Teams: [2]int32{0, 5}, RoundStart: 60}
 	w.score.Points[host], w.score.Points[foe] = 7, -2

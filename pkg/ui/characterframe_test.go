@@ -81,8 +81,8 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 			clickAt(a, now, image.Pt(x, y))
 			v := a.flow.loadView()
 			page, row := a.flow.loadPage(), a.flow.loadPage().List
-			if field := page.NameBox; !v.ui.renaming || *v.nameField() != "Old" || field.Dx() != 206 || !field.Overlaps(row) || field.Min.Y != row.Min.Y-4 {
-				t.Fatalf("Rename opened a field %v at %v holding %q, want 206 wide 4 over the row of %v holding Old", v.ui.renaming, field, *v.nameField(), row)
+			if field := page.NameBox; !v.ui.renaming || *v.nameField() != "Old" || field.Size() != image.Pt(206, page.rowFont.Height()+4) || field.Min != row.Min.Sub(image.Pt(0, 1)) {
+				t.Fatalf("Rename opened a field %v at %v holding %q, want 206 wide at the row's left end, 1 over the row of %v holding Old", v.ui.renaming, field, *v.nameField(), row)
 			}
 			if texts := rowTexts(a); a.flow.loadPage().NameBox.Empty() || len(texts) != 2 {
 				t.Fatalf("rows under the field: %q", texts)

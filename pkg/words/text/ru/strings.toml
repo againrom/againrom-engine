@@ -230,9 +230,6 @@
 # Team play: a player's team and its points; a rune lies at its team's start,
 # a player of the other team took it, or brought it home.
 "session.score.team" = "команда %d: %d"
-"session.rune.start" = "Руна команды %d лежит на ее старте."
-"session.rune.taken" = "Руну команды %d забрал игрок %s."
-"session.rune.scored" = "Руну команды %d принес к себе игрок %s."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "Другой игрок покинул игру."

@@ -11,11 +11,13 @@ import (
 	"againrom/pkg/render/text"
 )
 
-// RoundResult is the result window of an arena round that ended: its title and
-// the players by place.
+// RoundResult is the result window of an arena round that ended, or with
+// Playing the same list asked for during the round: its title and the players
+// by place.
 type RoundResult struct {
-	Title string
-	Rows  []RoundResultRow
+	Title   string
+	Rows    []RoundResultRow
+	Playing bool
 }
 
 // RoundResultRow is one player's place in a round; Own marks the local one.
@@ -103,8 +105,9 @@ func (f *flow) showRoundResult() bool {
 // dropRoundPage posts the line that follows the closed window: a round's end
 // fells every hero, who then asks for his return.
 func (f *flow) dropRoundPage() {
+	playing := f.round.Playing
 	f.round, f.roundList = RoundResult{}, nil
-	if line := f.words.CharacterDead[1]; line != "" && f.viewer != nil {
+	if line := f.words.CharacterDead[1]; line != "" && f.viewer != nil && !playing {
 		f.viewer.PostMessage(line, MessageWhite, roundOverLineLife)
 	}
 }
@@ -114,5 +117,5 @@ func (a *App) HeadlessRoundResult() (RoundResult, bool) {
 	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.roundList == nil {
 		return RoundResult{}, false
 	}
-	return RoundResult{Title: a.flow.round.Title, Rows: slices.Clone(a.flow.round.Rows)}, true
+	return RoundResult{Title: a.flow.round.Title, Rows: slices.Clone(a.flow.round.Rows), Playing: a.flow.round.Playing}, true
 }

@@ -96,16 +96,27 @@ func (mw *mapWorld) lightSources(ents []sim.Entity) []ui.LightSource {
 }
 
 // objectLightStamps is this push's stamps: structures, then objects in draw
-// order, then Wall of Fire, written after the object calls (TERR-LIGHT-288,
-// MAGIC-272).
+// order, then burning trees, then Wall of Fire (TERR-LIGHT-288, MAGIC-272,
+// R2-ENGINE-6179).
 func (mw *mapWorld) objectLightStamps(ents []sim.Entity) []ui.LightStamp {
 	out := mw.structureLightStamps(nil)
-	if mw.projectiles == nil {
-		return mw.wallFireLightStamps(out)
+	if mw.projectiles != nil {
+		out = mw.savedProjectileLightStamps(out, mw.world.Bounds())
 	}
-	bounds := mw.world.Bounds()
-	out = mw.savedProjectileLightStamps(out, bounds)
-	return mw.wallFireLightStamps(out)
+	return mw.wallFireLightStamps(mw.burningTreeLightStamps(out))
+}
+
+// burningTreeLightStamps stamps the cell of each tree that burns at radius 1.
+func (mw *mapWorld) burningTreeLightStamps(out []ui.LightStamp) []ui.LightStamp {
+	if mw.view == nil {
+		return out
+	}
+	for _, tree := range mw.view.BurningScenery() {
+		if step := tree.Age / 2; step < len(burningTreeLight) {
+			out = pointLightStamps(out, tree.Cell, 1, burningTreeLight[step])
+		}
+	}
+	return out
 }
 
 // structureLightRank orders the structure walk: buckets of the runtime id

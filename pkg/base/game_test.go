@@ -80,7 +80,7 @@ func TestCorpseRulesBelongToTheSecondGameBuilds(t *testing.T) {
 		p, _ := Find(id)
 		ru, second := id == ROM2RU, id == ROM2EN || id == ROM2RU
 		if p.HeroBodyRaise != ru || (p.DeathSackCap == 1024) != second || !second && p.DeathSackCap != 0 || p.InnEnchantOvershoot != (id == ROM2EN) || p.QuietSessionBlows != ru ||
-			p.SessionFixedDiplomacy != ru || p.SessionSackEighth != ru || p.SessionPickupActs != ru || p.SessionRounds != ru || (p.CharacterFileLimit == 0xffff) != ru {
+			p.SessionFixedDiplomacy != ru || p.SessionSackEighth != ru || p.SessionPickupActs != ru || p.SessionRounds != ru || (p.CharacterFileLimit == 0xffff) != ru || (p.RenameLimit == 11) != ru {
 			t.Errorf("%s: hero body raise %v, death sack cap %d, inn enchant overshoot %v, quiet session blows %v", id, p.HeroBodyRaise, p.DeathSackCap, p.InnEnchantOvershoot, p.QuietSessionBlows)
 		}
 	}

@@ -261,26 +261,29 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			}
 			runes := []rune(value)
 			start := 0
-			textH := listFallbackPitch - listPitchExtra
-			if font != nil {
-				textH = font.Height()
+			textH, face, measure := listFallbackPitch-listPitchExtra, font, a.flow.fieldWidth(page)
+			if page.rowFont != nil {
+				face = page.rowFont
+			}
+			if face != nil {
+				textH = face.Height()
 			}
 			field := editField{Rect: r, TextH: textH, Focus: !page.browser || e.focus == c, Phase: a.blink.on()}
 			if field.Focus {
 				caret := min(e.caret, len(runes))
-				start = a.fieldStart(e, runes, caret, r.Dx())
-				field.Caret = a.saveTextWidth(string(runes[start:caret]))
+				start = a.fieldStart(e, runes, caret, r.Dx(), measure)
+				field.Caret = measure(string(runes[start:caret]))
 				from, to := min(e.selFrom, len(runes)), min(e.selTo, len(runes))
 				if e.selectedText {
 					from, to = 0, len(runes)
 				}
-				field.SelFrom = a.saveTextWidth(string(runes[start:max(start, from)]))
-				field.SelTo = a.saveTextWidth(string(runes[start:max(start, to)]))
+				field.SelFrom = measure(string(runes[start:max(start, from)]))
+				field.SelTo = measure(string(runes[start:max(start, to)]))
 			}
-			shown := a.saveTextFit(string(runes[start:]), r.Dx()-12)
+			shown := textfit.Spec{Measure: measure, Unit: textfit.Rune, Side: textfit.End}.Fit(string(runes[start:]), r.Dx()-12)
 			drawEditField(s.pix, field, func(at image.Point) {
-				if font != nil {
-					font.Draw(s.pix, a.flow.menuDisplayText(shown), at.X, at.Y, ink)
+				if face != nil {
+					face.Draw(s.pix, a.flow.menuDisplayText(shown), at.X, at.Y, ink)
 				} else {
 					s.label(shown, at.X, at.Y, ink)
 				}

@@ -87,6 +87,9 @@ type BuildRules struct {
 	// none (R2-ENGINE-5863).
 	FlagScore  int32
 	StartCells [2]CellPoint
+	// TeamOwners are the slots of the map Players Red and Blue, whose units'
+	// kills count for a team; 0 is none (R2-ENGINE-6145).
+	TeamOwners [2]uint32
 	// SessionFixedDiplomacy: the Russian server takes no diplomacy change in
 	// deathmatch and teamplay (R2-ENGINE-4488).
 	SessionFixedDiplomacy bool

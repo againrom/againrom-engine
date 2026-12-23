@@ -78,6 +78,19 @@ func (f *flow) saveTextWidth(value string) int {
 	}
 	return 6 * len([]rune(value))
 }
+
+// fieldWidth measures the text of p's edit field, which draws in the face of
+// p's rows where they have their own.
+func (f *flow) fieldWidth(p SavePage) func(string) int {
+	if p.rowFont == nil {
+		return f.saveTextWidth
+	}
+	return func(value string) int {
+		w, _ := p.rowFont.Measure(f.menuDisplayText(value))
+		return w
+	}
+}
+
 func (a *App) saveTextFit(value string, width int) string {
 	return textfit.Spec{Measure: a.saveTextWidth, Unit: textfit.Rune, Side: textfit.End}.Fit(value, width)
 }

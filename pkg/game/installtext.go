@@ -111,6 +111,9 @@ const (
 	patchSlotMapChangeMinutes  = 0xca
 	patchSlotMapChangeSeconds  = 0xcc
 	patchSlotRoundOver         = 0xd2
+	patchSlotSessionScore      = 0xb4
+	patchSlotRuneNotices       = 0xc2
+	patchSlotRoundList         = 0xd1
 	mainSlotQuestNone          = 343
 	patchSlotCharacterDead     = 68
 	dialogsSlotEndQuest        = 0x27
@@ -813,6 +816,19 @@ func (w *InstallWords) Words() ui.Words {
 		if s, ok := w.patchRow(patchSlotRoundOver + i); ok {
 			out.RoundOver[i] = s
 		}
+	}
+	for i := range out.SessionScore {
+		if s, ok := w.patchRow(patchSlotSessionScore + i); ok {
+			out.SessionScore[i] = s
+		}
+	}
+	for i := range out.RuneNotices {
+		if s, ok := w.patchRow(patchSlotRuneNotices + i); ok {
+			out.RuneNotices[i] = s
+		}
+	}
+	if s, ok := w.patchRow(patchSlotRoundList); ok {
+		out.RoundList = s
 	}
 	d(&out.MenuEndQuest, dialogsSlotEndQuest)
 	d(&out.MenuReturn, dialogsSlotReturn)

@@ -30,7 +30,7 @@ var recordBodies = [...]func(*alm.Map, *ScriptRefs){
 }
 
 // BindsScriptRecords reports whether the mission looks groups and players up
-// in the map or the saved records (DIV-6884).
+// in the map or the saved records (TRIG-BIND-010, R2-ENGINE-5903).
 func BindsScriptRecords(p scriptprofile.Profile) bool { return recordBodies[p.Records] != nil }
 
 // emptyBodies reports whether a script compiles to no script at all.
