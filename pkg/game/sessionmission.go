@@ -214,22 +214,32 @@ func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carrie
 	}
 }
 
-// carryRegistryDead is the registry's death on a won mod map: a companion
-// its roster placed, under any owner, whom the win finds not alive fell. His
+// fellForGood reports that w holds actor id no more, or that he lies where
+// Heal cannot raise him: the final death of a party member.
+func fellForGood(w *sim.World, id sim.EntityID) bool {
+	e, held := w.Entity(id)
+	return !held || !e.Alive() && !e.Restorable()
+}
+
+// carryRegistryDead is the registry's death on a won mod map, and on any map
+// a guest party plays of a companion placed from his record: a companion its
+// roster placed, under any owner, whom the win finds fallen for good. His
 // waiting record ends and his key counts dead (registryDead), so no town
-// grants him again. A survivor keeps his record as it stood: what he lost or
-// took on the map is not written back (CarryRosterIDs carries only one
-// handed to the party).
+// grants him again. A survivor on a guest party's map takes home what he ended
+// with (guestJoiner); on the main party's he keeps his record as it stood.
 func carryRegistryDead(c carrierTown) error {
-	if c.t == nil || c.w == nil || c.won == nil {
+	if c.t == nil || c.w == nil {
 		return nil
 	}
-	for id, p := range c.roster {
-		npc := p.CompanionID()
-		if npc == 0 || c.w.EntityAlive(id) {
+	ids := rosterCompanions(c.roster)
+	if c.won == nil {
+		ids = c.t.guestMission().placedActors(c.roster)
+	}
+	for _, id := range ids {
+		if !fellForGood(c.w, id) {
 			continue
 		}
-		key := companionKey(npc)
+		key := registryKey(c.roster[id])
 		c.t.takeWaiting(key)
 		if i, found := slices.BinarySearch(c.t.dead, key); !found {
 			c.t.dead = slices.Insert(c.t.dead, i, key)

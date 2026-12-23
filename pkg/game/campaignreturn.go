@@ -196,9 +196,10 @@ func (s *CampaignSession) finishMission(in townInstall, n int, party []mapload.P
 // carryMissionHome is the party-and-purse half of a mission's return: the
 // survivors become the town's party and city objects, the hired pools take the
 // tally, and the purse becomes the town balance. It records no win. A non-empty
-// result is the refusal.
+// result is the refusal. placed are the actors outside the party whose records
+// take what they ended with; they are kept as the survivors are.
 func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []mapload.PartyMember,
-	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember) string {
+	w *sim.World, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, placed ...sim.EntityID) string {
 	// MERC-DEATH-006 tallies the living mercenaries before the cull resets a
 	// fallen body, so a hired body the boundary raises still leaves the pool.
 	mercenaries := liveMercenaries(party, w, ids)
@@ -207,7 +208,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// A failed source inverse must not discard its live effect lifetime or
 	// publish town rewards. Keep the complete mission for its lossless SAVE.
 	if w != nil {
-		if err := w.NormalizeMissionSurvivors(localSlot); err != nil {
+		if err := w.NormalizeMissionSurvivors(localSlot, placed...); err != nil {
 			return fmt.Sprintf("mission %d return refused: %v", n, err)
 		}
 	}

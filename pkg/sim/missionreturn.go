@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // NormalizeMissionSurvivors enacts PARTY-ENDCULL-026 before the live actor to
 // party join is discarded. The original keeps every band actor without a
@@ -11,14 +14,26 @@ import "fmt"
 // Effect removal uses the ordinary inverse/derive producer. Pools are restored
 // after removal, so temporary maxima cannot leak.
 // Inventory, progression, equipment timing and regeneration residues remain.
-// The completed World is not resumed after this boundary.
-func (w *World) NormalizeMissionSurvivors(owner uint32) error {
+// The completed World is not resumed after this boundary. placed are actors
+// of any owner that are kept under the same rule: the map's companions whose
+// records take what they ended with.
+func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) error {
 	ids := w.BoundarySurvivors(owner)
 	var fallen []EntityID
 	for i := range w.entities {
 		e := w.entities[i]
 		if e.Owner == owner && InPersistBand(e.TypeID) && e.Restorable() {
 			fallen = insertAscending(fallen, e.ID)
+		}
+	}
+	for _, id := range placed {
+		i := indexOfEntity(w.entities, id)
+		switch {
+		case i < 0 || slices.Contains(ids, id) || slices.Contains(fallen, id):
+		case w.entities[i].Alive():
+			ids = insertAscending(ids, id)
+		case w.entities[i].Restorable():
+			fallen = insertAscending(fallen, id)
 		}
 	}
 	if len(ids) == 0 && len(fallen) == 0 {

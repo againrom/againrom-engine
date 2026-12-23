@@ -2385,11 +2385,23 @@ server id of a join row (10220 for 22, 10230 for 23). How he enters:
   member is that person, and the unit's number is his for the triggers and
   the speakers, also after a SAVE and LOAD.
 - Never met: he enters with the map's values, as the map places him.
-- In the party while it waits and a guest party plays the map: for now he
-  enters with the map's values.
+- In the party while it waits and a guest party plays the map: he enters from
+  his record in that party, as one met before.
 
-A met character placed on a map and not joined keeps his record as he
-entered; what happens to him there does not change it.
+On a map a guest party plays, a companion who entered from a record, in the
+waiting party or with a waiting record, takes home what he ended the mission
+with, whoever owned him there. If he fell for good (health -10 or below), he is
+dead: he leaves the party, his record ends and no town grants him again. A body
+Heal can still raise comes home, as a party member's does. A SAVE inside the
+mission keeps who he is.
+
+On a map the main party plays, a companion with a waiting record who survives
+and does not join keeps his record as he entered; what he gains or loses there
+does not change it. If he fell for good on a mod's map, his record ends.
+
+Place a companion once on a map. Placed twice, two units stand there with the
+same things; after a mission of a guest party he goes home as the unit placed
+first, and if either fell for good he is dead.
 
 To find the definition row of a unit on a map, list the map with
 `againrom.exe --editor -map <map> -check`, take the number of a `Unit` line,

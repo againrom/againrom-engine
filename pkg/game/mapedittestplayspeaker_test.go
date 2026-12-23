@@ -76,7 +76,9 @@ func guestSpeakerFiguresWith(t *testing.T, k herokind.Kind, heroOn bool, tune fu
 	f.Carried = party
 	f.Town = &Town{}
 	if !heroOn {
-		f.Town.guest = &guestMission{mission: declared, stash: []byte("town"), start: party[0], rest: party[1:],
+		// The start reads the waiting party from its town save.
+		f.Campaign = resolved(saveCampaign(), nil)
+		f.Town.guest = &guestMission{mission: declared, stash: city1099Fixture(t), start: party[0], rest: party[1:],
 			hero: &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}}
 	}
 	app := f.App("guest speakers")

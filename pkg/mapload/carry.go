@@ -210,6 +210,12 @@ func wornItems(w *sim.World, id sim.EntityID) [sim.EquipSlots]sim.ItemInstance {
 func CarryRoster(party []PartyMember, w *sim.World, ids []sim.EntityID,
 	roster map[sim.EntityID]PartyMember) []PartyMember {
 	out, liveIDs := CarryRosterIDs(party, w, ids, roster)
+	return leaveWorld(out, w, liveIDs)
+}
+
+// leaveWorld is out, whose members are the actors liveIDs of w, as values that
+// outlive w.
+func leaveWorld(out []PartyMember, w *sim.World, liveIDs []sim.EntityID) []PartyMember {
 	// A new mission or the town has no copy of the completed World's object
 	// registry. Its local handles cannot accompany this value-only projection.
 	// Full cross-world Token/child identity ownership remains DIV804 debt.
@@ -295,51 +301,65 @@ func CarryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 		return out, outIDs
 	}
 	for _, id := range rosterJoiners(w, ids, roster) {
-		p := roster[id]
-		c := Carry{Equipped: worn(w, id), EquippedItems: wornItems(w, id)}
-		if items, ok := w.Carried(id); ok {
-			c.Items = items
-		}
-		if items, ok := w.CarriedItems(id); ok {
-			c.ItemInstances = items
-		}
-		for _, e := range w.EntityView() {
-			if e.ID != id {
-				continue
-			}
-			// HIS EXPERIENCE AND HIS LEVELS ARE THE ENTITY'S OWN, neither
-			// recomputed from the other — CarryParty's own rule for a member
-			// who walked in, applied to one who did not.
-			c.SkillXP = e.SkillXP
-			c.LiveLoad = e.CarriedActorLoad()
-			p.PackIndex = carriedPackIndex(e)
-			c.NativeHistory = CaptureNativeCarryHistory(e)
-			if c.LiveLoad != nil {
-				c.OrderedStacks, _ = w.CarriedStacks(id)
-			}
-			p.Hero = PotionHero(p.Hero, e.PotionStats)
-			p.PotionEffect = nil
-			for _, effect := range w.ActiveEffects() {
-				if effect.Target == id && effect.Spell == 0 {
-					p.PotionEffect = &effect
-					break
-				}
-			}
-			p.Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, p.Profile.Fighter))
-			p.MainSkill = e.MainSkill
-			p.KnownSpells = e.KnownSpells
-			p.Book = e.Book
-			break
-		}
-		p.Carry = &c
-		setCarryHoldings(&p)
-		if c.LiveLoad != nil && c.LiveLoad.Inventory.Source.Class == 2 {
-			p.Hero = SourceHumanState(c.LiveLoad.Inventory.Source, c.LiveLoad.Inventory.Accumulator).Hero()
-		}
-		out = append(out, p)
+		out = append(out, carryActor(roster[id], w, id))
 		outIDs = append(outIDs, id)
 	}
 	return OwnParty(out), outIDs
+}
+
+// carryActor is p, the record the map's actor id was minted from, holding what
+// that actor of w ends the mission with.
+func carryActor(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
+	c := Carry{Equipped: worn(w, id), EquippedItems: wornItems(w, id)}
+	if items, ok := w.Carried(id); ok {
+		c.Items = items
+	}
+	if items, ok := w.CarriedItems(id); ok {
+		c.ItemInstances = items
+	}
+	for _, e := range w.EntityView() {
+		if e.ID != id {
+			continue
+		}
+		// HIS EXPERIENCE AND HIS LEVELS ARE THE ENTITY'S OWN, neither
+		// recomputed from the other — CarryParty's own rule for a member
+		// who walked in, applied to one who did not.
+		c.SkillXP = e.SkillXP
+		c.LiveLoad = e.CarriedActorLoad()
+		p.PackIndex = carriedPackIndex(e)
+		c.NativeHistory = CaptureNativeCarryHistory(e)
+		if c.LiveLoad != nil {
+			c.OrderedStacks, _ = w.CarriedStacks(id)
+		}
+		p.Hero = PotionHero(p.Hero, e.PotionStats)
+		p.PotionEffect = nil
+		for _, effect := range w.ActiveEffects() {
+			if effect.Target == id && effect.Spell == 0 {
+				p.PotionEffect = &effect
+				break
+			}
+		}
+		p.Hero.Skill = e.TrainedSkills(EquippedSkillBonus(c.EquippedItems, p.Profile.Fighter))
+		p.MainSkill = e.MainSkill
+		p.KnownSpells = e.KnownSpells
+		p.Book = e.Book
+		break
+	}
+	p.Carry = &c
+	setCarryHoldings(&p)
+	if c.LiveLoad != nil && c.LiveLoad.Inventory.Source.Class == 2 {
+		p.Hero = SourceHumanState(c.LiveLoad.Inventory.Source, c.LiveLoad.Inventory.Accumulator).Hero()
+	}
+	return p
+}
+
+// CarryPlaced is the record of a companion the map placed as he ends the
+// mission as actor id of w, whoever owns him: p, the record he was minted
+// from, with that actor's state, bound to no object of the finished World.
+func CarryPlaced(p PartyMember, w *sim.World, id sim.EntityID) PartyMember {
+	p = carryActor(p, w, id)
+	p.OriginalHuman = nil // as CarryPartyOf
+	return leaveWorld([]PartyMember{p}, w, []sim.EntityID{id})[0]
 }
 
 // Keep compatibility views on the same current inventory as Carry. They own

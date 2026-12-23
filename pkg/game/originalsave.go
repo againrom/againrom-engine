@@ -803,7 +803,7 @@ func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 }
 
 // waitingRegistry is the party (each under his newest record) and records of
-// stash, less the members keyed in fallen, who fell in a link and stay gone.
+// stash, less those keyed in fallen, who fell in a link and stay gone.
 func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []string) (ref, waiting []mapload.PartyMember, err error) {
 	src, err := f.originalSourceOf(stash)
 	if err != nil {
@@ -820,7 +820,7 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []str
 	ref, _ = waitingParty(draft.Carried, fallen, records.waitingRecord)
 	for _, r := range records.waiting() {
 		key := registryKey(r)
-		if !slices.ContainsFunc(ref, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
+		if !slices.Contains(fallen, key) && !slices.ContainsFunc(ref, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
 			waiting = append(waiting, r)
 		}
 	}

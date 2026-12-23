@@ -173,7 +173,11 @@ func (f *FrontEnd) finishWinRows(in winInput) (int, string) {
 // mission uses, once per win, between a row's record and settle writes.
 func carryWin(f *FrontEnd, in winInput, s *winState) string {
 	s.install = f.townInstall()
-	return f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster)
+	var placed []sim.EntityID
+	if s.id.guest {
+		placed = s.id.record.placedActors(in.roster)
+	}
+	return f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
 }
 
 // bankWin is the campaign service's answer whether the win takes the bank set.
@@ -234,8 +238,10 @@ func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLiv
 
 // guestJoiner records each member this link began with as he ended the won
 // link, for the registry: the party member he came from or his waiting
-// record takes it; one the win did not carry home fell. It refuses a win
-// whose companion did not come home.
+// record takes it; one the win did not carry home fell. A companion whom the
+// link's map placed from his record is recorded the same way, and one it
+// placed whom the registry holds dead fell. It refuses a win whose companion
+// did not come home.
 func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	g := s.id.record
 	s.members, s.fallen = nil, nil
@@ -252,6 +258,27 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 		} else if key != "" {
 			s.fallen = append(s.fallen, key)
 		}
+	}
+	if in.w == nil {
+		return ""
+	}
+	for _, id := range rosterCompanions(in.roster) {
+		if key := registryKey(in.roster[id]); f.Town.registryDead(key) && fellForGood(in.w, id) && !slices.Contains(s.fallen, key) {
+			s.fallen = append(s.fallen, key)
+		}
+	}
+	for _, id := range g.placedActors(in.roster) {
+		key := registryKey(in.roster[id])
+		if slices.Contains(s.fallen, key) || slices.ContainsFunc(s.members, func(p *mapload.PartyMember) bool { return registryKey(*p) == key }) {
+			continue
+		}
+		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
+		if tableCampaign(f.Table).keepsTownActorState() {
+			if err := carryKeptActors(in.w, placed, map[string]sim.EntityID{placed[0].ID: id}); err != nil {
+				return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
+			}
+		}
+		s.members = append(s.members, &placed[0])
 	}
 	return ""
 }

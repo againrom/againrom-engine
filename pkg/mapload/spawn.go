@@ -150,9 +150,10 @@ type Table struct {
 	// it and binds the main hero role to nobody.
 	GuestHero *data.HeroTraits
 
-	// Waiting are the companion records won in a mod mission and waiting to
-	// join, for a mission start: a Hero placement the map hands to the
-	// player whose npc record is one of them is minted from it.
+	// Waiting are the records of the met companions who are not in the party
+	// that plays, for a mission start: won in a mod mission and waiting to
+	// join, or members of the party that waits while a guest party plays. A
+	// placement of one of them is minted from his record.
 	Waiting []PartyMember
 
 	// Adjust, for a mission start, changes the record of companion npc as

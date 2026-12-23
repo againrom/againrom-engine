@@ -21,8 +21,8 @@ his record as it stood before the mission. The map's checks in the mod window no
 2. When a met companion is placed so, he enters from his record; never met, with the map's values.
 3. When triggers or speakers name his unit number, they find him, also after a mission SAVE and LOAD.
 4. When the playing party holds him, he stays with the party and the map's placement stays out.
-5. When a mod map's mission is won and a companion it placed is not alive, his record ends and no town grants him.
-6. When he survives the win under a computer owner, his record stays as it stood before the mission.
+5. When a mod map's mission is won and a companion it placed fell for good, his record ends and no town grants him.
+6. When the main party plays and he survives under a computer owner, his record stays as it stood before.
 7. When a town SAVE and LOAD follow, the dead stay dead in the registry.
 8. When a row grants skills, spells or gear, he does not take them; a row's adjust changes him as any character.
 9. When the mod window checks such a map, a note names the companion and the owner, in both games.
@@ -55,6 +55,4 @@ Release tests at the release: none; evidence in `review/story1901-registry-enemy
 ## Open debt
 
 - A dead character a later map hands over, or a later row names, is built anew from his installed record.
-- A main-party member waiting in the stash whom a guest map places is a second body; killed, his key enters the
-  dead list while he returns alive with the party.
 - A party companion who falls is not written dead in the registry; a later grant of him still joins.

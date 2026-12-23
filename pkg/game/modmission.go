@@ -49,9 +49,14 @@ type guestMission struct {
 	// and which its npc records resolve against; nil when no link follows the
 	// first for any hero.
 	hero *guestHero
-	// fallen are the keys of the waiting party's members who fell in a link
-	// before this one: the stash still holds them, the party does not.
-	fallen   []string
+	// fallen are the keys of the characters who fell in a link before this
+	// one: the stash still holds them, the party and the registry do not.
+	fallen []string
+	// placed are the keys of the companions whom the running link's map
+	// placed from the records of the waiting party and its registry: the win
+	// gives each what he ended with. A won link's record names its own member
+	// here when the link landed another companion.
+	placed   []string
 	previous *guestMission
 	// direct marks a mod's own mission started by its number: no win opened
 	// it, so its win brings the waiting party to the town with no link after.
@@ -170,6 +175,9 @@ func (g *guestMission) withWaiting(link mod.Mission, start mapload.PartyMember, 
 		}
 		c := mapload.CloneParty([]mapload.PartyMember{*m})[0]
 		r := &guestMission{mission: link, start: start, member: &c}
+		if npc := link.Companion(); npc != 0 && registryKey(c) != companionKey(npc) {
+			r.placed = []string{registryKey(c)}
+		}
 		if out == nil {
 			out = r
 		} else {
@@ -194,6 +202,38 @@ func (g *guestMission) fell(members []*mapload.PartyMember, fallen []string) []s
 			out = append(out, k)
 		}
 	}
+	return out
+}
+
+// placedKeys are the keys of the companions the running link's map placed from
+// their records; none when no link runs.
+func (g *guestMission) placedKeys() []string {
+	if g == nil || g.member != nil {
+		return nil
+	}
+	return g.placed
+}
+
+// placedActors are the actors of roster, in id order, that placedKeys name.
+func (g *guestMission) placedActors(roster map[sim.EntityID]mapload.PartyMember) []sim.EntityID {
+	keys := g.placedKeys()
+	if len(keys) == 0 {
+		return nil
+	}
+	return slices.DeleteFunc(rosterCompanions(roster), func(id sim.EntityID) bool {
+		return !slices.Contains(keys, registryKey(roster[id]))
+	})
+}
+
+// rosterCompanions are the actors of roster that are companions, in id order.
+func rosterCompanions(roster map[sim.EntityID]mapload.PartyMember) []sim.EntityID {
+	var out []sim.EntityID
+	for id, p := range roster {
+		if p.CompanionID() != 0 {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 
@@ -257,7 +297,7 @@ func (g *guestMission) clone() *guestMission {
 	c.start = mapload.CloneParty([]mapload.PartyMember{g.start})[0]
 	c.rest = mapload.CloneParty(g.rest)
 	c.chain = slices.Clone(g.chain)
-	c.fallen = slices.Clone(g.fallen)
+	c.fallen, c.placed = slices.Clone(g.fallen), slices.Clone(g.placed)
 	if g.member != nil {
 		m := mapload.CloneParty([]mapload.PartyMember{*g.member})[0]
 		c.member = &m
@@ -1111,6 +1151,9 @@ type currentGuest struct {
 	Previous *currentGuest        `json:",omitempty"`
 	// Fallen is absent from an older save, which reads as none.
 	Fallen []string `json:",omitempty"`
+	// Placed is absent from an older save, whose map placed the waiting
+	// companions with its own values: none takes them home.
+	Placed []string `json:",omitempty"`
 	// Direct is absent from a save written before a mission could start by
 	// its number with a party, which reads as a mission a win opened.
 	Direct bool `json:",omitempty"`
@@ -1122,7 +1165,7 @@ func (g *guestMission) record() *currentGuest {
 	}
 	start := captureCurrentParty(0, g.start)
 	r := &currentGuest{Mod: g.mission.Mod, Key: g.mission.Key, Number: g.mission.Number, Stash: slices.Clone(g.stash), Start: &start}
-	r.Previous, r.Direct, r.Fallen = g.previous.record(), g.direct, slices.Clone(g.fallen)
+	r.Previous, r.Direct, r.Fallen, r.Placed = g.previous.record(), g.direct, slices.Clone(g.fallen), slices.Clone(g.placed)
 	if g.member != nil {
 		m := captureCurrentParty(0, *g.member)
 		r.Member = &m
@@ -1189,6 +1232,9 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	if r.Stash != nil && len(r.Fallen) < maxWaitingGuests {
 		g.fallen = slices.Clone(r.Fallen)
 	}
+	if len(r.Placed) < 2*maxWaitingGuests {
+		g.placed = slices.Clone(r.Placed)
+	}
 	if r.Member != nil {
 		member := r.Member.restore()
 		if r.Stash != nil {
@@ -1201,7 +1247,7 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 				return nil, fmt.Errorf("current guest record of mod %q names companion %d, whom no earlier link lands", r.Mod, member.CompanionID())
 			}
 			g.previous = g.withWaiting(g.chain[i], r.Start.restore(), &member)
-		} else if npc := m.Companion(); npc != 0 && member.CompanionID() != npc {
+		} else if npc := m.Companion(); npc != 0 && member.CompanionID() != npc && !slices.Contains(g.placed, registryKey(member)) {
 			return nil, fmt.Errorf("current guest record of mod %q names companion %d, not %d", r.Mod, member.CompanionID(), npc)
 		} else {
 			g.member = &member

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -343,6 +344,9 @@ type missionPorts struct {
 	// cityBase reads the open town's city graph for the party, the one part
 	// of a mission start that needs the whole game state.
 	cityBase cityBaseFunc
+	// waiting reads the party and the records of a stash (waitingRegistry);
+	// nil for a start whose party no stash holds.
+	waiting func(stash []byte, won *guestMission, fallen []string) (party, records []mapload.PartyMember, err error)
 	// advance wraps the driver's own advance seam with what a finished
 	// mission does next: the party carry, the successor and the screen change.
 	advance func(n int, ms *Mission, advance ui.MapAdvance) ui.MapAdvance
@@ -638,6 +642,26 @@ func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.Party
 	return out
 }
 
+// waitingRecords are the records a fresh start of mission n mints a placed
+// companion from: the town's waiting records; while a guest party plays, the
+// companions and the records of the party that waits, and stash is true.
+func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMember, stash bool, err error) {
+	g := t.guestMission()
+	if !g.playing(n) || len(g.stash) == 0 || p.waiting == nil {
+		return t.waitingCompanions(), false, nil
+	}
+	members, records, err := p.waiting(g.stash, g.previous, g.fallen)
+	if err != nil {
+		return nil, false, fmt.Errorf("the waiting party could not be read: %w", err)
+	}
+	for _, m := range members {
+		if m.CompanionID() != 0 && !m.StartingHero {
+			records = append(records, m)
+		}
+	}
+	return records, true, nil
+}
+
 // startMission turns the decoded map into a started mission and grants what
 // entering it grants. A resume's positions are written into the map first, in
 // the one window where its unit records are still records.
@@ -667,7 +691,13 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		withdrawSavedPartyPlacements(mv.Map, r.party)
 	}
 	carry := missionCarry{authored: authored}
+	var met []mapload.PartyMember
+	var fromStash bool
 	if r.fresh() {
+		var err error
+		if met, fromStash, err = ports.waitingRecords(r.town, r.n); err != nil {
+			return nil, nil, err
+		}
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
 		mapload.WithdrawBorderPlacements(mv.Map)
@@ -699,12 +729,10 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		started.Build.GameType, started.Build.ArenaRoundTicks = r.fill.rules.GameType, r.fill.rules.ArenaTicks
 		started.GuestHero = r.hero.traits()
 		started.StartSlots = true
-		if r.fresh() {
-			// A companion record won in a mod mission and still waiting joins
-			// on the map that hands him over, minted from that record.
-			for _, member := range r.town.waitingCompanions() {
-				started.Waiting = append(started.Waiting, entryMember(member, table))
-			}
+		// A met companion the map places enters from his record, and joins
+		// as that record on the map that hands him over.
+		for _, member := range met {
+			started.Waiting = append(started.Waiting, entryMember(member, table))
 		}
 		return &started
 	}
@@ -714,6 +742,16 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	ports.install.nameJoinedRoster(ms)
 	if r.fresh() {
+		if g := r.town.guestMission(); g.playing(r.n) {
+			g.placed = nil
+			for _, id := range rosterCompanions(ms.Start.Roster) {
+				key := registryKey(ms.Start.Roster[id])
+				if fromStash && !slices.Contains(g.placed, key) &&
+					slices.ContainsFunc(met, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
+					g.placed = append(g.placed, key)
+				}
+			}
+		}
 		if err := seedCurrentCityObjects(ms, r.town, table, ports.cityBase); err != nil {
 			return nil, nil, err
 		}

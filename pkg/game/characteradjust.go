@@ -329,6 +329,10 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, part
 		played[registryKey(p)] = true
 	}
 	g := f.Town.guest
+	// The start changed them on the map, and the win carries them from it.
+	for _, key := range g.placedKeys() {
+		played[key] = true
+	}
 	for r := g; r != nil; r = r.previous {
 		if r.member == nil || played[registryKey(*r.member)] {
 			continue

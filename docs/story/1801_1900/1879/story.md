@@ -55,7 +55,6 @@ Release tests at the release: `TestReleaseMissionFortyPlacesAMetCompanionFromHis
 
 ## Open debt
 
-- A party companion placed on a map a guest party plays while the party waits enters with the map's values.
 - A party companion who falls in a chain link before the last comes back from the waiting party's stash: a later
   link may name him again, and the chain's end brings him home.
 - The second game's campaign lists no main missions, so the companion catalog walks no second-game map.

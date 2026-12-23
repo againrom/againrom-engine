@@ -295,13 +295,18 @@ func (s *CampaignSession) talkJoinDolls(in townInstall) map[int]mapload.PartyMem
 	return out
 }
 
-// rejoinWaiting is waitingParty on the live party, ending each record taken.
+// rejoinWaiting is waitingParty on the live party, ending each record taken
+// and each of the fallen.
 func (s *CampaignSession) rejoinWaiting(in townInstall, fallen ...string) {
 	if s == nil || s.Town == nil {
 		return
 	}
 	var back bool
 	s.Carried, back = waitingParty(s.Carried, fallen, s.Town.takeWaiting)
+	// The stash still held the records of those who fell.
+	for _, key := range fallen {
+		s.Town.takeWaiting(key)
+	}
 	s.settleCompanionArrival(in, back)
 }
 
