@@ -20,6 +20,8 @@ var spellArmSiteRecord = map[string]armAnswers{
 		9: int(creatureAimStepCell), 26: int(creatureAimStepCell),
 	}),
 	"healID": bothGames(armSet(6)),
+	// weapon: which blows of a weapon that carries the arm land it (DIV-7024).
+	"weapon": bothGames(map[uint16]int{14: int(weaponEveryBlow), 21: int(weaponEveryBlow), 25: int(weaponKillingBlow)}),
 	// burst: a blast of the row ends in a burst record. It reads the row id,
 	// in both games.
 	"burst": bothGames(armSet(2)),

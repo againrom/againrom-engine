@@ -174,6 +174,8 @@ type Words struct {
 	ItemDamage string
 	ItemRange  string
 	ItemRays   string
+	// ItemOnKill states a weapon's spell cast on the one it kills.
+	ItemOnKill string
 	// ItemSpellOf and ItemSpellOfSuffix are the two words the item formatter puts
 	// round a spell name on the name line of a book (main.txt lines 90 and 91).
 	ItemSpellOf       string
@@ -316,6 +318,7 @@ func AuthoredWords() Words {
 		ItemDamage:   "Damage",
 		ItemRange:    "Range",
 		ItemRays:     english.Text("item.rays"),
+		ItemOnKill:   english.Text("item.on_kill"),
 		ItemSpellOf:  english.Text("item.spell_of"),
 		DurationUnit: english.Text("item.duration_unit"),
 		PauseNotice:  AuthoredPauseNotice,

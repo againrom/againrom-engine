@@ -1,8 +1,15 @@
 package sim
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 const consumedCorpseStage uint8 = 5
+
+// freshBodyHP is the first health of a torn-down body: the top of the ladder's
+// first rung.
+const freshBodyHP = decayBonesHP - 1
 
 type corpseRaiseKind struct {
 	stage      DecayStage
@@ -100,11 +107,18 @@ func (w *World) controlSpiritCorpseAt(x, y int32) int {
 // The caller's indices are stale afterwards. A refused placement leaves the
 // corpse consumed and raises nothing (MAGIC-251, R2-ENGINE-782).
 func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) {
-	p := w.corpseRaiseProfile()
 	ti = w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y)
 	if ti < 0 {
 		return false, 0
 	}
+	return w.raiseCorpse(ci, ti, false)
+}
+
+// raiseCorpse is raiseControlSpirit on the corpse at index ti. With minted the
+// raised unit takes a new id and never a dead one's, so that the corpse goes on
+// answering as dead under its own (DIV-7024).
+func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised EntityID) {
+	p := w.corpseRaiseProfile()
 	next, available := w.NextEntityID()
 	if !available {
 		return false, 0
@@ -122,7 +136,10 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 		return false, 0
 	}
 	search := freeCellSearch(corpse.X, corpse.Y, placeExact, p.search)
-	creation := w.poolCreation(p.creation)
+	creation := p.creation
+	if !minted {
+		creation = w.poolCreation(creation)
+	}
 	if creation.reuse != 0 && creation.reuse == corpse.ID {
 		// The pool returned the consumed corpse itself (R2-ENGINE-781); a reuse of 0
 		// is no pooled unit, the id is minted.
@@ -138,4 +155,71 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 		w.castObservation.recordCreatedActor(id, c.Name)
 	}
 	return true, id
+}
+
+// weaponKill is one killing blow of a weapon whose spell is cast on the body.
+type weaponKill struct {
+	caster, victim EntityID
+	rule           SpellRule
+}
+
+// fellWeaponKills ends the fall of each body this step's killing blows left
+// for their weapon's spell, and returns those it can raise. The teardown drops
+// the loot, and the kill scan after it pays the death once. Each fall is
+// reported: the body is gone before the step ends.
+func (w *World) fellWeaponKills(obs *castObs) []weaponKill {
+	kills := w.burst.kills
+	w.burst.kills = nil
+	return slices.DeleteFunc(kills, func(k weaponKill) bool {
+		i := indexOfEntity(w.entities, k.victim)
+		if i < 0 || indexOfEntity(w.entities, k.caster) < 0 || !w.endKilledFall(i) {
+			return true
+		}
+		obs.recordFallen(k.victim)
+		return false
+	})
+}
+
+// endKilledFall tears body i down on its first rung, whatever health the blow
+// left it, when the raise takes a body there. Another body is left as it is: a
+// flyer or a summoned creature leaves none to raise, and a player's own hero
+// stays for his defeat or his return.
+func (w *World) endKilledFall(i int) bool {
+	e := w.entities[i]
+	if e.Alive() || e.Domain != DomainGround || e.summonKey != 0 || w.mainBody(e) {
+		return false
+	}
+	e.HP = freshBodyHP
+	e.Decay = w.game.decay.stage(e.HP)
+	if _, ok := w.corpseRaiseProfile().kind(e); !ok {
+		return false
+	}
+	if _, ok := w.raiseTemplate(e); !ok {
+		return false
+	}
+	if _, ok := w.NextEntityID(); !ok {
+		return false
+	}
+	w.entities[i].setCurrentHealth(freshBodyHP)
+	w.entities[i].Dwell = 0
+	if w.entities[i].readyForTeardown() {
+		w.clearFelled(i)
+	} else {
+		w.entities[i].Decay = e.Decay
+	}
+	return w.entities[i].Decay == e.Decay
+}
+
+// raiseWeaponKills casts each weapon's spell on the body its blow left, after
+// the kill has paid.
+func (w *World) raiseWeaponKills(kills []weaponKill, obs *castObs) {
+	for _, k := range kills {
+		ai, ti := indexOfEntity(w.entities, k.caster), indexOfEntity(w.entities, k.victim)
+		if ai >= 0 && ti >= 0 {
+			w.landWeaponSpell(ai, ti, k.rule, obs)
+		}
+	}
+	if len(kills) != 0 {
+		w.recountROM2Activity()
+	}
 }

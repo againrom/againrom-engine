@@ -453,21 +453,6 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 		run(t, []SpellRule{r}, []Entity{caster, victim}, 2, 100)
 	})
 
-	// "the row is id 25, Control Spirit" pins that a weapon-borne Control
-	// Spirit release against a LIVING victim is refused, but a living victim
-	// is refused twice over here — weaponSpellApply's own id-25 cut, and
-	// pointEffectRefusal's own "target is not a bones corpse" gate — so this
-	// subtest alone cannot tell which one fired. The id-25 cut in isolation,
-	// over the one fixture that WOULD otherwise raise a ghost, is
-	// TestWeaponSpellApplyRefusesControlSpiritEvenOverAValidCorpse, below.
-	t.Run("the row is id 25, Control Spirit", func(t *testing.T) {
-		r := wpnRule(5, 5, 5)
-		r.ID, r.Damaging, r.TargetsUnit = 25, false, false
-		caster := wpnCaster(1, 0, 0, 25, 30, 2, 0)
-		victim := spEnt(2, 1, 0)
-		run(t, []SpellRule{r}, []Entity{caster, victim}, 2, 100)
-	})
-
 	t.Run("the victim crosses the -10 target boundary at its teardown", func(t *testing.T) {
 		caster := wpnCaster(1, 0, 0, 1, 30, 2, 0)
 		victim := spEnt(2, 1, 0)
@@ -607,12 +592,13 @@ func TestACasterItemPrismaticSprayFiresAtItsAimedTarget(t *testing.T) {
 	}
 }
 
-func TestWeaponSpellApplyRefusesPrismaticSprayForTheRider(t *testing.T) {
+// A fighter's blow fires the spray too (DIV-7024).
+func TestWeaponSpellApplyFiresPrismaticSprayForTheRider(t *testing.T) {
 	r := wpnRule(5, 5, 5)
 	r.ID = 14
 	w := spWorld(t, 1, []SpellRule{r}, wpnCaster(1, 0, 0, 14, 30, 2, 0), spEnt(2, 1, 0))
-	if w.weaponSpellApply(0, 1, r, 30, nil) || w.entities[1].HP != 100 || len(w.deliveries) != 0 {
-		t.Error("weaponSpellApply applied id 14")
+	if !w.weaponSpellApply(0, 1, r, 30, nil) || w.entities[1].HP != 90 {
+		t.Errorf("the struck unit is at %d, want 90 after its ray", w.entities[1].HP)
 	}
 }
 

@@ -4418,6 +4418,11 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// recorder stamps the NEXT scene, which is the one this tick will push, so
 	// the first jolt phase is visible rather than already one tick old.
 	mw.observeDamage(report.Damages, report.Tick)
+	// A unit whose killing weapon raised it is gone from the World: its last
+	// update says it fell, and the sound step gives its death cry.
+	for _, id := range report.Fallen {
+		mw.pendingDamage = append(mw.pendingDamage, damageTickEvent{DamageEvent: sim.DamageEvent{Target: id}, Tick: report.Tick, update: true, life: ui.LifeDead})
+	}
 	// A GiveUnit/GiveGroup instant becomes an ordinary hero in the same tick it
 	// changes owner, before rearm, notice settlement or the viewer projection can
 	// observe an in-between state.

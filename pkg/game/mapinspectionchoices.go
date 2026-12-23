@@ -171,7 +171,7 @@ func castSpellChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 		if move != 0 && move >= f.Min && move <= f.Max && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == move }) {
 			out = append(out, teleport)
 		}
-		return out
+		return s.itemSpellChoices(a.index, out)
 	}
 	return keyCatalogChoices(s, a)
 }

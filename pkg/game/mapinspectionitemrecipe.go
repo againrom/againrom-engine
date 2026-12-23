@@ -2,11 +2,13 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -34,6 +36,59 @@ func (s *mapInspectionEdits) linkedRecipeFields(prefix, parent, section string, 
 		fields[i].Group = s.inspector.word("editor.equipment.magic")
 	}
 	return fields
+}
+
+// weaponSpellWords are the words after a spell's name in the choice of a
+// weapon's recipe, for each use but the ordinary one.
+var weaponSpellWords = map[sim.WeaponSpellUse]string{
+	sim.WeaponSpellOnBlow:       "editor.cast.weapon.blow",
+	sim.WeaponSpellOnKill:       "editor.cast.weapon.kill",
+	sim.WeaponSpellForFoe:       "editor.cast.weapon.foe",
+	sim.WeaponSpellCostsWielder: "editor.cast.weapon.wielder",
+	sim.WeaponSpellIdle:         "editor.cast.weapon.idle",
+}
+
+// itemSpellChoices states in rows what each spell comes to on the items that
+// link the recipe: a worn item other than a weapon casts none. Rows of a
+// recipe no worn item links stay as they are.
+func (s *mapInspectionEdits) itemSpellChoices(recipe int, rows []ui.InspectionChoice) []ui.InspectionChoice {
+	table := s.inspector.table
+	view, err := s.model.Map()
+	if err != nil || recipe < 0 || table == nil {
+		return rows
+	}
+	loot, err := view.Loot()
+	if err != nil {
+		return rows
+	}
+	weapon, worn := false, false
+	for _, record := range loot.Records {
+		for _, item := range record.Elements {
+			if item.TileMarkerIndex != uint32(recipe)+1 {
+				continue
+			}
+			slot, ok := mapload.EquipTarget(data.ItemCode(item.ItemCode()), table)
+			weapon, worn = weapon || ok && slot == 1, worn || ok
+		}
+	}
+	if !worn {
+		return rows
+	}
+	words := map[int64]string{}
+	for _, rule := range mapload.SpellRules(table) {
+		words[int64(rule.ID)] = weaponSpellWords[sim.WeaponSpellUseOf(rule)]
+	}
+	rows = slices.Clone(rows)
+	for i := range rows {
+		word := words[rows[i].Value]
+		if !weapon {
+			word = "editor.cast.weapon.none"
+		}
+		if rows[i].Value != 0 && word != "" {
+			rows[i].Label += " (" + s.inspector.word(word) + ")"
+		}
+	}
+	return rows
 }
 
 // stockRecipeFields are the fields of the recipe item element of a sack

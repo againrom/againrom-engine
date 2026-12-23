@@ -126,6 +126,7 @@ type castObs struct {
 	damages        []DamageEvent
 	relocations    []Relocation
 	createdActors  []CreatedActor
+	fallen         []EntityID
 	// held names the casters whose charging cast waited this step for their
 	// turn or for its cost.
 	held             []EntityID
@@ -139,6 +140,8 @@ type castObs struct {
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
 	roundOver        bool
+	// fan is the victims of the spray a weapon has just fired, for its record.
+	fan []CellPoint
 	// deals is where the deal commands of this step read their lists.
 	deals DealSource
 }
@@ -266,6 +269,12 @@ func (o *castObs) recordCreatedActor(id EntityID, name string) {
 	}
 }
 
+func (o *castObs) recordFallen(id EntityID) {
+	if o != nil {
+		o.fallen = append(o.fallen, id)
+	}
+}
+
 func (o *castObs) recordRelocation(e Entity, fromX, fromY int32) {
 	if o != nil {
 		o.relocations = append(o.relocations, Relocation{Caster: e.ID, Owner: e.Owner,
@@ -371,16 +380,14 @@ func (o *castObs) recordFromResult(w *World, ci, ti int, rule SpellRule, weapon 
 		return
 	}
 	a, t := w.entities[ci], w.entities[ti]
-	// THE ARM IS DERIVED AND NOT THREADED. weaponRiderSpellFor is defined as the
-	// exact negation of weaponSpellFor's own isMage gate (spell.go), so the two
-	// weapon-borne arms cannot both claim one strike and the predicate that
-	// separates them is already isMage. Reading it here keeps one source of
-	// truth: a second bool parameter through this recorder's three entry points
-	// could go out of step with the gate that actually chose the arm.
+	// The arm is derived and not threaded: weaponRiderSpellFor is the exact
+	// negation of weaponSpellFor, so its gate says which of the two claimed the
+	// strike.
+	rides := weapon && (!isMage(a) || spellArmOf(rule.arm()).weapon == weaponKillingBlow)
 	o.casts = append(o.casts, CastEvent{
 		Caster: a.ID, Target: t.ID, Spell: rule.ID, School: rule.School, Owner: a.Owner, TargetOwner: t.Owner,
 		FromX: fromX, FromY: fromY, ToX: t.X, ToY: t.Y, HealthRestored: restored, Weapon: weapon,
-		Rider: weapon && !isMage(a), Facing: a.Facing,
+		Rider: rides, Facing: a.Facing,
 	})
 }
 
@@ -396,6 +403,21 @@ func (o *castObs) recordVictims(victims []CellPoint) {
 		return
 	}
 	o.casts[len(o.casts)-1].Victims = victims
+}
+
+// holdFan keeps the victims of a weapon's spray until its cast is recorded;
+// takeFan hands them over.
+func (o *castObs) holdFan(victims []CellPoint) {
+	if o != nil {
+		o.fan = victims
+	}
+}
+
+func (o *castObs) takeFan() (victims []CellPoint) {
+	if o != nil {
+		victims, o.fan = o.fan, nil
+	}
+	return victims
 }
 
 // recordAt is the point-target counterpart of record. Point delivery carries

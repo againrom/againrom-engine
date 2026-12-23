@@ -192,6 +192,9 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			}
 			knower.c.Range = int64(uint8(w.Range))
 			lines = spellDetailsLines([]spellKnower{knower}, lines, &labels, weaponDetails, nil)
+			if sim.WeaponSpellUseOf(knower.rule) == sim.WeaponSpellOnKill {
+				lines = append(lines, "#"+labels.ItemOnKill)
+			}
 		case 42:
 			lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 		default:
@@ -304,6 +307,7 @@ func itemWords(installed []ui.Words) ui.Words {
 	for _, f := range []struct{ dst, src *string }{
 		{&words.ItemCasts, &authored.ItemCasts}, {&words.ItemDamage, &authored.ItemDamage},
 		{&words.ItemRange, &authored.ItemRange}, {&words.ItemRays, &authored.ItemRays},
+		{&words.ItemOnKill, &authored.ItemOnKill},
 	} {
 		if *f.dst == "" {
 			*f.dst = *f.src

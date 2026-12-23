@@ -441,6 +441,9 @@ type Report struct {
 	ScriptCasts   []ScriptCastEvent
 	AreaPaints    []AreaPaint
 	Damages       []DamageEvent
+	// Fallen names each unit killed in this step whose body the killing weapon
+	// raised at once, so that no World shows it dead.
+	Fallen []EntityID
 	// Relocations names every Teleport that moved its caster in this step.
 	Relocations      []Relocation
 	CreatedActors    []CreatedActor
@@ -471,7 +474,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 	obs := castObs{deals: deals}
 	stepWorld(w, cmds, nil, &obs, nil)
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, ScriptCasts: obs.scriptCasts,
-		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
+		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
 		RoundOver: obs.roundOver}
@@ -1063,7 +1066,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// flying body can be removed by the ladder. Run the same scan again after
 	// the ladder for a downed actor whose decay walk itself crossed below zero;
 	// processNewKillCredits deletes each consumed id from this tick's set.
+	kills := w.fellWeaponKills(obs)
 	w.processNewKillCredits(standing)
+	w.raiseWeaponKills(kills, obs)
 	w.decayPass()
 	w.processNewKillCredits(standing)
 

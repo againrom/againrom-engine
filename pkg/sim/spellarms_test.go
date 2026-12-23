@@ -35,6 +35,7 @@ var spellArmCapabilities = map[string]func(arm spellArm, rule SpellRule, row *sp
 	"durationLaw": func(r spellArm, _ SpellRule, _ *spellRow) int {
 		return map[durationLaw]int{lawFastThree: recordLawFastThree, lawSegmented: recordLawSegmented}[r.durationLaw]
 	},
+	"weapon": func(r spellArm, _ SpellRule, _ *spellRow) int { return int(r.weapon) },
 	"form": func(r spellArm, _ SpellRule, _ *spellRow) int {
 		return map[spellForm]int{formBolt: recordFormBolt, formFan: recordFormFan}[r.form]
 	},
@@ -99,7 +100,7 @@ var spellArmFieldQuestions = map[string][]string{
 	"opposite": {"opposite"}, "magnitude": {"magnitude"}, "poisonScaled": {"magnitude"}, "formulaMagnitude": {"formulaMagnitude"},
 	"lastingDuration": {"lastingDuration"}, "durationLaw": {"durationLaw"}, "form": {"form"},
 	"autoCast": {"autoCastLevel", "autoCastOrder", "autoCastRole"}, "light": {"light"}, "sightClass": {"sightClass"},
-	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"},
+	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"}, "weapon": {"weapon"},
 }
 
 // TestSpellArmTable asks each capability of every probed arm's row in both

@@ -4100,7 +4100,25 @@ identity; E edits its owner, kind, identity and placement words. U adds units;
 their E fields include group membership. Select a unit and press K to create
 its stock, then E to add items. S creates a ground sack. Select a stock or
 sack and press I to choose the item number for a magic recipe; E on the new
-recipe sets its spell and ordered effects. Up/Down cycles installed names
+recipe sets its spell and ordered effects. Any spell of the game can stand on
+a weapon; it is cast on a blow or shot that wounds. The spell list says so
+where a spell works otherwise:
+
+- Prismatic Spray, Blizzard, Meteor Storm and Fire Ball: on each blow that
+  lands, a killing one too (Fire Ball on a miss as well). A storm runs whole at
+  the struck cell, two blows give two storms, and it hurts whom the spell
+  always hurts, the wielder too.
+- Control Spirit: on the one the blow kills. He rises at once on the wielder's
+  side as a new unit, and the map's script counts the killed one as dead. The
+  spell's power changes nothing, and the raised one has no time limit. A flying
+  or summoned creature, the undead of the second game and a player's own hero
+  do not rise.
+- A blow on a building casts no spell.
+- Heal, Bless, Haste, Shield, Invisibility and the protections help the one
+  struck; Fire Sacrifice takes the wielder's own health; Teleport does nothing.
+- On a worn item other than a weapon no spell is cast.
+
+Up/Down cycles installed names
 and current map references in these field prompts; numeric input also works.
 Deleting a referenced recipe or a unit that still owns a stock is refused.
 

@@ -46,6 +46,8 @@ type spellArm struct {
 	// burst: each blast ends in one burst record, its picture 2*arm+9
 	// (ANIM-111, ANIM-112).
 	burst bool
+	// weapon is which blows of a weapon that carries the arm land it.
+	weapon weaponBlows
 	// second is the second game's answers where its claims differ.
 	second secondArmRow
 }
@@ -231,7 +233,7 @@ var spellArms = [...]spellArm{
 	{arm: 12, magnitude: lightMagnitude, formulaMagnitude: true, light: SpellLightBright, sightClass: sightNotHumanoid, creatureAim: creatureAimVictimCell,
 		caption: captionRow{kind: SpellCaptionLight, negate: true}, second: secondArmRow{keepsLarger: true, keepsDeeperCut: true}},
 	{arm: 13, form: formBolt, creatureAim: creatureAimVictim, second: renews},
-	{arm: 14, applies: true, prismatic: true, form: formFan, creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionRays},
+	{arm: 14, applies: true, prismatic: true, form: formFan, weapon: weaponEveryBlow, creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionRays},
 		second: renews},
 	{arm: 15, applies: true, atActor: true, invisibility: true, own: ownEffect{EffectInvisible, false}, lastingDuration: true,
 		durationLaw: lawFastThree, autoCast: autoCastPlace{3, 4, autoCastHider}, second: secondArmRow{keepsLarger: true, powerDuration: true},
@@ -246,7 +248,7 @@ var spellArms = [...]spellArm{
 	{arm: 19, creatureAim: creatureAimVictimCell, second: renews},
 	{arm: 20, applies: true, atActor: true, stoneCurse: true, attachAward: true, lastingDuration: true, durationLaw: lawSegmented,
 		second: secondArmRow{drawnDuration: true, blankCurse: true, keepsLarger: true}, creatureAim: creatureAimVictim},
-	{arm: 21, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2}},
+	{arm: 21, creatureAim: creatureAimVictimCell, weapon: weaponEveryBlow, second: secondArmRow{keepsLarger: true, scoreRadius: 2}},
 	{arm: 22, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 1, autoCastNoRole},
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
 	{arm: 23, applies: true, atActor: true, sparesMages: true, own: ownEffect{EffectBless, true}, opposite: 27, formulaMagnitude: true, lastingDuration: true,
@@ -254,7 +256,7 @@ var spellArms = [...]spellArm{
 	{arm: 24, applies: true, atActor: true, magnitude: hasteMagnitude, formulaMagnitude: true, lastingDuration: true,
 		autoCast: autoCastPlace{2, 1, autoCastNoRole}, creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionSpeed},
 		second: secondArmRow{keepsLarger: true, versusTicks: true, versusMagnitude: func(power int32) int32 { return power / 10 }}},
-	{arm: 25, applies: true, atActor: true, controlSpirit: true, second: secondArmRow{keepsLarger: true, raise: &secondCorpseRaise}},
+	{arm: 25, applies: true, atActor: true, controlSpirit: true, weapon: weaponKillingBlow, second: secondArmRow{keepsLarger: true, raise: &secondCorpseRaise}},
 	{arm: 26, applies: true, atActor: true, teleport: true, pointTarget: true, fastRange: true, manualOnly: true,
 		creatureAim: creatureAimStepCell, second: renews},
 	{arm: 27, applies: true, atActor: true, own: ownEffect{EffectCurse, true}, opposite: 23, attachAward: true, formulaMagnitude: true,
@@ -498,6 +500,38 @@ func SpellArmBolt(arm uint16) bool        { return spellArmOf(arm).form == formB
 func SpellArmFiresRays(arm uint16) bool   { return spellArmOf(arm).prismatic }
 func SpellArmStoneCurse(arm uint16) bool  { return spellArmOf(arm).stoneCurse }
 func SpellArmTakesBody(arm uint16) bool   { return spellArmOf(arm).controlSpirit }
+
+// WeaponSpellUse is what a spell carried by a weapon comes to, for the words
+// that state it.
+type WeaponSpellUse uint8
+
+const (
+	WeaponSpellOnWound      WeaponSpellUse = iota // on a blow that wounds
+	WeaponSpellOnBlow                             // on each blow that lands
+	WeaponSpellOnKill                             // on the one the blow kills
+	WeaponSpellForFoe                             // helps the unit it is cast on
+	WeaponSpellCostsWielder                       // takes the wielder's health
+	WeaponSpellIdle                               // changes nothing
+)
+
+// WeaponSpellUseOf is rule's use on a weapon, read from its arm. A teleport
+// moves the wielder to the struck unit's cell, which that unit holds.
+func WeaponSpellUseOf(rule SpellRule) WeaponSpellUse {
+	arm := spellArmOf(rule.arm())
+	switch {
+	case arm.teleport:
+		return WeaponSpellIdle
+	case areaRow(rule.arm()).sacrifice:
+		return WeaponSpellCostsWielder
+	case arm.autoCast.level != 0:
+		return WeaponSpellForFoe
+	case arm.weapon == weaponKillingBlow:
+		return WeaponSpellOnKill
+	case arm.weapon == weaponEveryBlow || areaRow(rule.arm()).onMiss:
+		return WeaponSpellOnBlow
+	}
+	return WeaponSpellOnWound
+}
 
 func SpellArmLighting(arm uint16) SpellLighting { return spellArmOf(arm).light }
 

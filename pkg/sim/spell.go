@@ -698,7 +698,8 @@ func weaponSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
 	}
 	for _, sp := range spells {
 		if uint32(sp.ID) == uint32(e.WeaponSpell) {
-			return sp, true
+			// A mage strikes with a weapon whose spell takes the one it kills.
+			return sp, spellArmOf(sp.arm()).weapon != weaponKillingBlow
 		}
 	}
 	return SpellRule{}, false
@@ -743,19 +744,17 @@ var weaponSpellBodies = [...]func(w *World, e Entity) bool{
 	weaponSpellKept: func(*World, Entity) bool { return true },
 }
 
-// weaponRiderSpellFor answers the FIGHTER's rider arm of a weapon-borne
-// spell (R3-B3, MAGIC-ITEM-007): the exact negation of weaponSpellFor's own
-// isMage gate, so a caster's replacement arm and a fighter's rider arm can
-// never both claim the same strike. `L05093` is the fighter predicate, and
-// `HERO-CLASS-020` fixes it as the exact negation of the mage test
-// weaponSpellFor reads.
+// weaponRiderSpellFor answers the rider arm of a weapon-borne spell
+// (MAGIC-ITEM-007): the exact negation of weaponSpellFor, so a caster's
+// replacement arm and the rider arm never both claim one strike. It is a
+// fighter's (HERO-CLASS-020), and a mage's whose weapon he strikes with.
 func weaponRiderSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
-	if e.WeaponSpell == 0 || isMage(e) {
+	if e.WeaponSpell == 0 {
 		return SpellRule{}, false
 	}
 	for _, sp := range spells {
 		if uint32(sp.ID) == uint32(e.WeaponSpell) {
-			return sp, true
+			return sp, !isMage(e) || spellArmOf(sp.arm()).weapon == weaponKillingBlow
 		}
 	}
 	return SpellRule{}, false
@@ -1260,14 +1259,23 @@ func (w *World) spellDamageAmount(ci, vi int, base, spread int64, school uint8) 
 func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *castObs) bool {
 	rule.itemCast = true
 	arm := spellArmOf(rule.arm())
-	if arm.prismatic || !spellApplicable(rule) {
+	if !spellApplicable(rule) {
 		return false
+	}
+	if arm.prismatic {
+		victims := w.applyPrismaticItem(ai, ti, rule, power, true)
+		obs.holdFan(victims)
+		return len(victims) != 0
 	}
 	if arm.controlSpirit {
 		if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 			return false
 		}
-		corpse := w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti]))
+		// The body named is taken when it can rise, else the one at its cell.
+		corpse := ti
+		if _, rises := w.corpseRaiseProfile().kind(w.entities[ti]); !rises {
+			corpse = w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti]))
+		}
 		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[corpse]) {
 			return false
 		}
@@ -1278,13 +1286,17 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 			return false
 		}
 		casterID := w.entities[ai].ID
-		consumed, raised := w.raiseControlSpirit(ai, ti)
+		consumed, raised := w.raiseCorpse(ai, corpse, true)
 		if consumed && raised != 0 {
-			if ci := indexOfEntity(w.entities, casterID); ci >= 0 {
+			ci, ri := indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, raised)
+			if ci >= 0 {
 				w.markSpellEffect(ci, w.controlSpiritSpell())
 			}
-			if ri := indexOfEntity(w.entities, raised); ri >= 0 {
+			if ri >= 0 {
 				w.markSpellEffect(ri, w.controlSpiritSpell())
+			}
+			if ci >= 0 && ri >= 0 {
+				obs.record(w, ci, ri, rule, true)
 			}
 		}
 		return consumed
@@ -1306,7 +1318,6 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 
 func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
-	casterID, targetID := a.ID, t.ID
 	// 1. the victim must still accept this weapon's spell row.
 	if !w.spellActsOn(*t, rule) {
 		return
@@ -1319,75 +1330,91 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	// at weaponCastInRange, and a victim that has walked off since is still
 	// hit, as a book cast's release is (R2-ENGINE-1138; first game MAGIC-403).
 	// 4. and the row must actually land: weaponSpellApply's own refusals.
-	if spellArmOf(rule.arm()).prismatic {
-		victims := w.applyPrismaticItem(ai, ti, rule, a.WeaponSpellLevel, true)
-		if len(victims) == 0 {
-			return
-		}
-		w.markSpellEffect(ai, rule.ID)
-		if rule.Delivery != 2 {
-			w.markSpellEffect(ti, rule.ID)
-		}
-		obs.record(w, ai, ti, rule, true)
-		obs.recordVictims(victims)
-		return
-	}
-	if !w.weaponSpellApply(ai, ti, rule, a.WeaponSpellLevel, obs) {
-		return
-	}
+	w.landWeaponSpell(ai, ti, rule, obs)
+}
 
+// landWeaponSpell applies the weapon spell of ai to ti and marks and reports
+// what landed, for a mage's release and a blow's rider alike.
+func (w *World) landWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
+	casterID, targetID := w.entities[ai].ID, w.entities[ti].ID
+	if !w.weaponSpellApply(ai, ti, rule, w.entities[ai].WeaponSpellLevel, obs) || spellArmOf(rule.arm()).controlSpirit {
+		return // a raise has marked and reported the unit it raised
+	}
 	ai, ti = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, targetID)
 	if ai >= 0 {
 		w.markSpellEffect(ai, rule.ID)
 	}
-	if ti >= 0 && rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
+	if ti >= 0 && rule.Delivery != 2 {
 		w.markSpellEffect(ti, rule.ID)
 	}
 	if ai >= 0 && ti >= 0 {
 		obs.record(w, ai, ti, rule, true)
+		obs.recordVictims(obs.takeFan())
 	}
 
 	// There is deliberately no half-mana award here. Event producers inside the
 	// apply have already paid any damage or pseudo-damage training they caused.
 }
 
-// weaponRiderApply is MAGIC-ITEM-007's rider arm (R3-B3): after a landed
-// blow, a FIGHTER whose weapon carries a known row applies it at the struck
-// target — the exact complement of releaseWeaponSpell's caster arm
-// (MAGIC-AUTOCAST-020). It is called from resolveBlow's own tail
-// (combat.go), once the blow's damage has already reduced the target's
-// health, and it asks almost none of releaseWeaponSpell's own admission: the
-// strike that reached it already proved reach and sight, and `L05098`
-// requires only that the weapon carry a spell. The owner-directed -10 cutoff
-// is enforced by resolveBlow before this function is reached (`DIV-442`),
-// except that the Fire Ball rider is called past it (MAGIC-475).
-//
-// weaponSpellApply's own Area branch needs no second target check: Fire Ball is
-// a blast and the caller has already retained or refused the target. A point row
-// converges on ordinaryEffect's same -10 boundary.
-func (w *World) weaponRiderApply(ai, ti int, positiveLivingHit bool, obs *castObs) {
+// weaponBlows names the blows of a weapon that land the spell it carries.
+type weaponBlows uint8
+
+const (
+	// weaponWoundingBlow: a blow that takes health and leaves the target
+	// living (MAGIC-475, R2-ENGINE-1829).
+	weaponWoundingBlow weaponBlows = iota
+	// weaponEveryBlow: each blow that reaches the target, a killing one too
+	// (DIV-7024).
+	weaponEveryBlow
+	// weaponKillingBlow: the blow that fells the target, cast on the body it
+	// leaves (DIV-7024).
+	weaponKillingBlow
+)
+
+// blowLanding is what a resolved blow did to its target.
+type blowLanding uint8
+
+const (
+	blowMissed  blowLanding = iota
+	blowStopped             // reached the target and took no health
+	blowWounded
+	blowKilled // took a living target's last health
+	blowOnBody // took health from a body already down
+)
+
+// weaponSpellAnswers reports whether a weapon carrying rule casts it on a
+// blow of that landing. The area arm's onMiss answers every strike.
+func weaponSpellAnswers(rule SpellRule, landing blowLanding) bool {
+	if areaRow(rule.arm()).onMiss {
+		return true
+	}
+	switch spellArmOf(rule.arm()).weapon {
+	case weaponEveryBlow:
+		return landing != blowMissed
+	case weaponKillingBlow:
+		return landing == blowKilled
+	}
+	return landing == blowWounded
+}
+
+// weaponRiderApply is MAGIC-ITEM-007's rider arm: after a blow, its weapon's
+// spell lands on the struck target, the exact complement of
+// releaseWeaponSpell's caster arm (MAGIC-AUTOCAST-020). resolveBlow calls it
+// once the blow's damage has reduced the target's health; a bow's shot
+// resolves there too, on the update it lands. The strike already proved reach
+// and sight. A spell cast on the body waits for the kill to pay
+// (raiseWeaponKills).
+func (w *World) weaponRiderApply(ai, ti int, landing blowLanding, obs *castObs) {
 	a := w.entities[ai]
-	casterID, targetID := a.ID, w.entities[ti].ID
 	rule, ok := weaponRiderSpellFor(w.spells, a)
-	if !ok || !w.wornWeaponHoldsSpell(a) {
+	if !ok || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
 		return
 	}
-	if !positiveLivingHit && !areaRow(rule.arm()).onMiss {
+	if spellArmOf(rule.arm()).weapon == weaponKillingBlow {
+		w.burst.kills = append(w.burst.kills, weaponKill{caster: a.ID, victim: w.entities[ti].ID, rule: rule})
 		return
 	}
-	if !w.weaponSpellApply(ai, ti, rule, a.WeaponSpellLevel, obs) {
-		return
-	}
-	ai, ti = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, targetID)
-	if ai >= 0 {
-		w.markSpellEffect(ai, rule.ID)
-	}
-	if ti >= 0 && rule.Delivery != 2 && !spellArmOf(rule.arm()).controlSpirit {
-		w.markSpellEffect(ti, rule.ID)
-	}
-	if ai >= 0 && ti >= 0 {
-		obs.record(w, ai, ti, rule, true)
-	}
+	w.landWeaponSpell(ai, ti, rule, obs)
 }
 
 // applySpellHealing rolls a restorative cast of ci, below 0 for a cast with no

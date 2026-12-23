@@ -119,12 +119,14 @@ modder or developer can notice gets no entry.
 - [ROM1] When the shop table is full and the spell book lies over it, moving one more thing there always closes the book and shows the full table.
 - [ROM1] In a shop opened during a mission, things dragged inside the pack now change places.
 - [BASE] A mage sent to cast at a target behind a closed passage keeps the order and casts once the way opens or the target comes within range; before, he forgot it. A mage whose staff is taken off during his swing now strikes a blow instead of stopping.
+- [BASE] A weapon can now carry any spell. Prismatic Spray, Blizzard and Meteor Storm go off on every blow or shot that hits a unit, and Control Spirit raises the one the weapon kills on its owner's side; a player's own hero does not rise. Before, Prismatic Spray and Control Spirit did nothing on a fighter's weapon.
 
 ### For map makers and modders
 
 - [BASE] F5 now plays a map that lies outside the folder of the open mod, saved or not, with the mod active and without adding the map to it. Before, the test play said the mission was refused, or asked where to save the map.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 - [BASE] A structure of the player with a sight range now clears the fog around it.
+- [BASE] When you give a weapon a spell, the spell list of the map editor says when it is cast, and which spells help the one struck or do nothing on a weapon.
 
 ### For developers
 

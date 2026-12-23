@@ -14,6 +14,9 @@ type burstState struct {
 	// raised is the actor the last Control Spirit raise built, which a book
 	// cast's tail marks: a pooled id is not the next id.
 	raised EntityID
+	// kills holds this step's killing blows of weapons whose spell takes the
+	// killed one; the step's end empties it.
+	kills []weaponKill
 }
 
 type burstCell struct {

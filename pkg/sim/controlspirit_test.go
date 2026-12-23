@@ -128,9 +128,9 @@ func TestTwoItemReleasesShareOneCorpseOnce(t *testing.T) {
 	}
 }
 
-// The fighter's rider reaches the arm through a strike. The struck ground
-// target stands on the corpse's cell, so the placement is refused.
-func TestFighterRiderOfControlSpiritReachesTheArmThroughAStrike(t *testing.T) {
+// A blow that does not kill casts no Control Spirit, though a corpse lies on
+// the struck unit's cell (DIV-7024).
+func TestAWoundingBlowOfControlSpiritLeavesTheCorpseUnderTheTarget(t *testing.T) {
 	caster := wpnCaster(1, 1, 1, 25, 30, 1, 0)
 	caster.MaxMana, caster.Mana = 0, 0
 	caster.Owner, caster.DamageBase, caster.AlwaysHits = 7, 5, true
@@ -143,7 +143,9 @@ func TestFighterRiderOfControlSpiritReachesTheArmThroughAStrike(t *testing.T) {
 	for range 30 {
 		Step(w, nil)
 	}
-	csConsumedOnly(t, w, 3)
+	if len(w.entities) != 3 || w.entities[2].ID != 3 || w.entities[1].HP >= 100 {
+		t.Fatalf("actors %v, want an ordinary blow and the corpse left", actorKinds(w))
+	}
 }
 
 // A Scroll of Control Spirit uses the same cell-found corpse.
