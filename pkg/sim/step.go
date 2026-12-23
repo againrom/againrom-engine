@@ -766,8 +766,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				}
 			}
 		}
-		// A caster holding no attack enters the pursuit for its cast at a unit.
-		if !e.HasAttackTarget {
+		// A caster holding no attack enters the pursuit for its cast at a unit,
+		// unless it stands in range of it.
+		if !e.HasAttackTarget && !w.castStands(i) {
 			if way, cast := w.castApproachEntry(e); cast && !way.atCell {
 				w.pursue(scratch, i, way.entry, false)
 				continue

@@ -317,9 +317,10 @@ func (w *World) armCreatureCast(i int, victim, target EntityID, x, y int32, atCe
 	return w.armCastApproach(i, &c, victim, true) && w.queueBookCast(c)
 }
 
-// dropCastApproach ends an armed approach: another order replaced it.
+// dropCastApproach ends an armed approach, or one whose way was refused:
+// another order replaced it.
 func (w *World) dropCastApproach(i int) {
-	if s := w.orderStateAt(i); s.approaching() {
+	if s := w.orderStateAt(i); s.approaching() || s.refused() {
 		w.bookCasts = append(w.bookCasts[:s.bookAt], w.bookCasts[s.bookAt+1:]...)
 	}
 }
@@ -336,7 +337,7 @@ func (w *World) castApproachPursues(e Entity) bool {
 
 // armCastApproach is the one builder of an armed approach (the original's
 // pending kind 8 or 9 whose reach gate failed, MAGIC-340, MAGIC-569). A
-// pursuing caster keeps its victim beside the cast (DIV-5847). It points the
+// pursuing caster keeps its victim beside the cast. It points the
 // caster's walk into reach and reports whether the cast stays armed. victim
 // is the unit a pursuing caster walks toward; pursue picks the pursuit over
 // the walk to the cell.

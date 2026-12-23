@@ -118,6 +118,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A treasure of a mod sold in a loaded town no longer appears on the merchant's shelf.
 - [ROM1] When the shop table is full and the spell book lies over it, moving one more thing there always closes the book and shows the full table.
 - [ROM1] In a shop opened during a mission, things dragged inside the pack now change places.
+- [BASE] A mage sent to cast at a target behind a closed passage keeps the order and casts once the way opens or the target comes within range; before, he forgot it. A mage whose staff is taken off during his swing now strikes a blow instead of stopping.
 
 ### For map makers and modders
 

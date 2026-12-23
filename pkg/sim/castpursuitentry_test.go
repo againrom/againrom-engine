@@ -59,7 +59,7 @@ func castKindWorld(t *testing.T, atCell, walled, second bool, owner uint32) *Wor
 // the reacquisition finds no victim in reach and idles the pursuit on its
 // victim (MAGIC-569, AI-1163, MAGIC-239). In the second game, whose creature
 // draw arms no approach here, the player's cast approach holds the same kind
-// and a refused route clears it (R2-ENGINE-543, DIV-6078).
+// and a refused route clears it, while the order stands (R2-ENGINE-3687).
 func TestACreatureCastApproachHoldsItsKindUntilARefusedRouteClearsIt(t *testing.T) {
 	for _, atCell := range []bool{false, true} {
 		t.Run(fmt.Sprintf("second game/cell=%v", atCell), func(t *testing.T) {
@@ -76,6 +76,9 @@ func TestACreatureCastApproachHoldsItsKindUntilARefusedRouteClearsIt(t *testing.
 			Step(w, []Command{cmd})
 			if _, armed := castApproachArmed(w, 1); armed || w.PendingCastKind(1) != 0 {
 				t.Fatalf("a refused route left kind %d: %+v", w.PendingCastKind(1), w.bookCasts)
+			}
+			if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Phase != bookRefused {
+				t.Fatalf("a refused route ended the player's cast order: %+v", w.bookCasts)
 			}
 		})
 		t.Run(fmt.Sprintf("first game/cell=%v", atCell), func(t *testing.T) {

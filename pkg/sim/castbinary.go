@@ -318,12 +318,12 @@ func bookCastFault(c bookCast) string {
 		if c.Remaining != 0 || !c.Complete || !c.Retained || c.Progress != 0 {
 			return "boundary phase has inconsistent countdown, completion or retention"
 		}
-	case bookApproach:
+	case bookApproach, bookRefused:
 		if c.Remaining != 0 || c.Complete || !c.Retained || c.Progress != 0 || c.Paid || c.HoldsFlight {
 			return "approach phase has inconsistent countdown, completion or retention"
 		}
 	default:
-		return fmt.Sprintf("phase is %d, want 0..5", c.Phase)
+		return fmt.Sprintf("phase is %d, want 0..6", c.Phase)
 	}
 	return ""
 }

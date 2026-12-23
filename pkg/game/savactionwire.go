@@ -286,8 +286,42 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		}
 		return nil
 	}
+	// refused projects a cast order whose way was refused: the command state 13
+	// or 14 and the operands stay, the pending kind and the actor's action are
+	// those of the order that runs beside it (AI-1296, R2-ENGINE-3687).
+	refused := func(c sim.BookContinuation) error {
+		index := actors[c.Caster]
+		if index == 0 {
+			return fmt.Errorf("refused cast has no caster object")
+		}
+		r := &state.Document.Objects[index-1]
+		key, spellKey, _, err := operands(r, c.Target, c.AtCell, c.Spell, true)
+		if err != nil {
+			return err
+		}
+		order, err := savedMotionRaw(r, "U158", 148)
+		if err != nil {
+			return err
+		}
+		stateCode := uint32(0xd)
+		if c.AtCell {
+			stateCode = 0xe
+		}
+		mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, stateCode))
+		var raw [144]byte
+		copy(raw[:], order)
+		raw = sim.ProjectRefusedCastOperands(raw, key, spellKey, c.X, c.Y, c.AtCell)
+		copy(order, raw[:])
+		return nil
+	}
 	for _, c := range actions.Books {
 		caster, _ := w.Entity(c.Caster)
+		if c.Phase == sim.BookPhaseRefused {
+			if err := refused(c); err != nil {
+				return err
+			}
+			continue
+		}
 		f := sim.OrderCast(c.Target, c.X, c.Y, c.Spell, c.AtCell)
 		if c.Flight != nil {
 			f = *c.Flight
@@ -374,7 +408,7 @@ func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) er
 	for i := range a.Actions.Books {
 		c := &a.Actions.Books[i]
 		c.Flight = nil
-		if c.Phase == sim.BookPhaseApproach || objects[c.Caster] == 0 {
+		if c.Phase == sim.BookPhaseApproach || c.Phase == sim.BookPhaseRefused || objects[c.Caster] == 0 {
 			continue
 		}
 		r := &doc.Objects[objects[c.Caster]-1]

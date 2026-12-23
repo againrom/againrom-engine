@@ -581,6 +581,9 @@ func (w *World) savedActorDispatch(i int) {
 	if o == nil || !w.entities[i].Alive() || w.entities[i].OffMap {
 		return
 	}
+	if w.retryRefusedCast(i) {
+		return
+	}
 	noteActorState(o.Entity, uint8(o.State))
 	switch o.State {
 	case 1:

@@ -270,7 +270,7 @@ func (w *World) castHolds(i int, why castWait) bool {
 		return s.booked() && !(s.approaching() && s.strike) || s.wait
 	case waitIdleHeal:
 		s := w.orderStateAt(i)
-		return s.wait || s.booked()
+		return s.wait || s.booked() || s.refused()
 	case waitStructureUse:
 		return w.orderStateAt(i).paidWindUp()
 	}

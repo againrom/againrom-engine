@@ -16,6 +16,9 @@ type OriginalBookCast struct {
 	Retained  bool // the order's repeat flag (SAV-1786)
 	Countdown uint8
 	Ordered   bool
+	// Refused marks an ordered cast at pending kind 0: its way was refused and
+	// the order state asks for it again (AI-1296).
+	Refused bool
 }
 
 // ImportOriginalBookCasts admits each stored first-game wind-up as the
@@ -61,7 +64,17 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 		if k < len(w.bookCasts) && w.bookCasts[k].Caster == e.ID {
 			continue
 		}
-		if p.Ordered {
+		if p.Refused {
+			c.Phase, c.Remaining, c.Paid, c.Retained = bookRefused, 0, false, true
+			if !w.walkingCast(i, c) {
+				continue
+			}
+			// The record holds the state 13 or 14; the actor acquires beside it.
+			w.acquireInPlace(i)
+			if o := w.savedOrder(e.ID); o != nil {
+				o.State = uint32(actorStateAcquire)
+			}
+		} else if p.Ordered {
 			c.Phase, c.Remaining, c.Paid, c.Retained = bookApproach, 0, false, true
 			if !c.AtCell && c.Target != e.ID && w.castApproachPursues(e) {
 				if !w.armCastApproach(i, &c, c.Target, true) {

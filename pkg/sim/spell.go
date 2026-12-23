@@ -1447,6 +1447,9 @@ const (
 	// into range and the order stays armed until it is in range or another
 	// order replaces it.
 	bookApproach
+	// bookRefused is a player's cast order whose way was refused: its pending
+	// kind is 0 until the next AI pass arms the approach again (retryRefusedCast).
+	bookRefused
 )
 
 // bookCast is one spellbook lifecycle. A retained player or group order re-enters
@@ -1844,7 +1847,7 @@ func (w *World) RestoreOneShotPlayerCasts() int {
 	for _, cast := range w.bookCasts {
 		ci := indexOfEntity(w.entities, cast.Caster)
 		if !cast.Retained || ci < 0 || !w.walksToCast(w.entities[ci]) ||
-			cast.Phase == bookApproach && w.approachHeld(ci, cast) {
+			cast.Phase == bookApproach && w.approachHeld(ci, cast) || cast.Phase == bookRefused {
 			out = append(out, cast)
 			continue
 		}
@@ -2175,9 +2178,23 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			}
 			i++
 			continue
+		case bookRefused:
+			if w.refusedCastEnded(ci, *c) {
+				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+				continue
+			}
+			i++
+			continue
 		case bookApproach:
 			refusal := w.approachRefusal(ci, *c)
 			held := w.approachHeld(ci, *c)
+			if !held && w.walkEndedShort(ci, *c) && w.approachWalksOn(ci, refusal) && w.refuseCastApproach(ci) {
+				// The walk ended on the nearest cell its search could reach.
+				if i < len(w.bookCasts) && w.bookCasts[i].Caster == w.entities[ci].ID {
+					i++
+				}
+				continue
+			}
 			switch {
 			case w.approachTargetGone(*c):
 				gone := *c

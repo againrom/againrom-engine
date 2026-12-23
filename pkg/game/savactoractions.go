@@ -445,9 +445,15 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			}
 		}
 		// A cast not yet begun starts from the order's own operands
-		// (SAV-1807). A scroll's order names no Spell.
-		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; savedCastWaits(order) && known && id <= 0xffff {
-			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: order[8] == 9, Ordered: true}
+		// (SAV-1807), and so does one whose way was refused, by its command
+		// state. A scroll's order names no Spell.
+		command := binary.LittleEndian.Uint32(stateRaw)
+		refused := savedCastRefused(command, action, order) && !slices.ContainsFunc(borrow, func(ref uint16) bool { return ref != 0 })
+		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; (savedCastWaits(order) || refused) && known && id <= 0xffff {
+			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: order[8] == 9, Ordered: true, Refused: refused}
+			if refused {
+				c.AtCell = command == 0xe
+			}
 			aimed := c.AtCell
 			if c.AtCell {
 				c.X, c.Y = int32(order[0x3c]), int32(order[0x3d])
@@ -667,6 +673,14 @@ func originalAttackCycle(phase, complete, action uint32, progress byte, countdow
 // yet begun (SAV-1807).
 func savedCastWaits(order []byte) bool {
 	return (order[8] == 8 || order[8] == 9) && (order[9] == 0 || order[9] == 3)
+}
+
+// savedCastRefused reports a cast order between a refused way and the pass
+// that asks for it again: command state 13 or 14 with no cast pending and none
+// running (AI-1296).
+func savedCastRefused(command, action uint32, order []byte) bool {
+	return (command == 0xd || command == 0xe) && action != 0xd && action != 0xe &&
+		(order[8] == 0 || order[8] == 6) && order[9] <= 1
 }
 
 // holdOrderResidues keeps the completion and countdown bytes of a living

@@ -24,6 +24,12 @@ func (w *World) syncCurrentActionCarriers() {
 				}
 			}
 		}
+		if cast.Phase == bookRefused {
+			if order := w.savedOrder(cast.Caster); order != nil {
+				order.Raw = ProjectRefusedCastOperands(order.Raw, w.currentActionKey(cast.Target, AttackTargetUnit), key, cast.X, cast.Y, cast.AtCell)
+			}
+			continue
+		}
 		values := BookSlotValues(w.rules, w.entities[index], w.spells)
 		w.syncCurrentCastOperands(cast.Caster, cast.Target, cast.AtCell, cast.X, cast.Y, key, values[cast.Spell-1].Range)
 		// The action word belongs to the cast in flight, not to the order a draw rewrote.

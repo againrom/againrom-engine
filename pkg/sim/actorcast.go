@@ -45,7 +45,7 @@ func (c bookCast) flight() ActorCast {
 // holdFlight keeps the actor's operands apart before a write to the order.
 // An approach has installed nothing, so it holds none.
 func (c *bookCast) holdFlight() {
-	if c.Phase != bookApproach && !c.HoldsFlight {
+	if c.Phase != bookApproach && c.Phase != bookRefused && !c.HoldsFlight {
 		c.Flight, c.HoldsFlight = c.flight(), true
 	}
 }

@@ -68,6 +68,19 @@ func ProjectCastOrderOperands(raw [144]byte, target, spell uint32, x, y int32, r
 	return raw
 }
 
+// ProjectRefusedCastOperands writes the words a refused cast's order keeps for
+// the next pass: the Spell and the target key or the cell (AI-1296,
+// MAGIC-725). The rest of the block is the order that runs beside it.
+func ProjectRefusedCastOperands(raw [144]byte, target, spell uint32, x, y int32, atCell bool) [144]byte {
+	binary.LittleEndian.PutUint32(raw[0x30:], spell)
+	if atCell {
+		binary.LittleEndian.PutUint16(raw[0x3c:], packedCell(x, y))
+	} else {
+		binary.LittleEndian.PutUint32(raw[0x28:], target)
+	}
+	return raw
+}
+
 func ProjectMotionOrderTarget(raw [144]byte, e Entity) [144]byte {
 	if e.HasTarget {
 		binary.LittleEndian.PutUint16(raw[2:], uint16(e.TargetX)|uint16(e.TargetY)<<8)

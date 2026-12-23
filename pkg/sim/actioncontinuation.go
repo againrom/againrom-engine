@@ -145,6 +145,10 @@ func (c *ActionOrderContinuation) restoreProjected(o *SavedActorOrder) error {
 // cast order that is out of range and walking toward its victim.
 const BookPhaseApproach = uint8(bookApproach)
 
+// BookPhaseRefused is the phase of a player's cast order whose way was
+// refused and that the next AI pass arms again.
+const BookPhaseRefused = uint8(bookRefused)
+
 type BookContinuation struct {
 	Caster, Target                   EntityID
 	Spell                            uint16
@@ -217,7 +221,7 @@ func (w *World) Actions() ActionContinuations {
 		if o := w.savedOrder(e.ID); o != nil {
 			ordinal := ordinals[e.ID]
 			order = &ActionOrderContinuation{State: o.State, Authored: o.Authored, RepairStage: o.RepairStage, Inner: o.Raw[8], Progress: o.Raw[9], Retry: o.Raw[0x15], Ordinal: &ordinal, Settled: o.settled}
-			if s := w.orderState(&e); (s.booked() || s.queued) && binary.LittleEndian.Uint32(o.Raw[0x30:]) == 0 {
+			if s := w.orderState(&e); (s.booked() || s.refused() || s.queued) && binary.LittleEndian.Uint32(o.Raw[0x30:]) == 0 {
 				absent := uint32(0)
 				order.AbsentSpellKey = &absent
 			}

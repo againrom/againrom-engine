@@ -7,6 +7,8 @@ const (
 	castNone castPhase = iota
 	// castApproach walks a retained order into range (bookApproach).
 	castApproach
+	// castRefused holds a player's order whose way was refused (bookRefused).
+	castRefused
 	// castWaiting holds a retained order that waits for mana (bookPending).
 	castWaiting
 	castChargingUnpaid
@@ -64,6 +66,8 @@ func (w *World) orderState(e *Entity) orderState {
 		switch c := w.bookCasts[k]; c.Phase {
 		case bookApproach:
 			s.book = castApproach
+		case bookRefused:
+			s.book = castRefused
 		case bookPending:
 			s.book = castWaiting
 		case bookCharging:
@@ -106,7 +110,7 @@ func (s orderState) phase() orderPhase {
 		return orderPhaseStriking
 	case s.queued:
 		return orderPhaseQueued
-	case s.book == castApproach:
+	case s.book == castApproach || s.book == castRefused:
 		return orderPhaseApproach
 	case s.book == castWaiting:
 		return orderPhaseWaiting
@@ -155,9 +159,10 @@ func (w *World) CastWindUp(id EntityID) (start CastStart, elapsed int, ok bool) 
 func (s orderState) approaching() bool { return s.book == castApproach }
 
 // castKind is the pending kind the order holds for its book record, from the
-// arming of its approach on: CastOrderKind of its aim, or 0 without a record.
+// arming of its approach on: CastOrderKind of its aim, or 0 without a record
+// and after a refused way (AI-1296, R2-ENGINE-3687).
 func (s orderState) castKind() uint8 {
-	if s.book == castNone {
+	if s.book == castNone || s.book == castRefused {
 		return 0
 	}
 	return CastOrderKind(s.cell)
@@ -187,8 +192,12 @@ func (s orderState) recoveryWaiting() bool { return s.wait }
 // scrollBegun reports a scroll cast past its reservation: its wind-up runs.
 func (s orderState) scrollBegun() bool { return s.scroll == scrollStarted }
 
-// booked reports a book cast record in any phase.
-func (s orderState) booked() bool { return s.book != castNone }
+// booked reports a book cast record whose pending kind stands or whose cast
+// runs. A refused one holds neither, so a strike may run beside it.
+func (s orderState) booked() bool { return s.book != castNone && s.book != castRefused }
+
+// refused reports a player's cast order that waits for the next AI pass.
+func (s orderState) refused() bool { return s.book == castRefused }
 
 // charging reports a book cast winding up, paid or not.
 func (s orderState) charging() bool {
@@ -205,7 +214,7 @@ func (s orderState) scrollPending() bool { return s.scroll != scrollNone }
 // castBusy reports a cast that owns the actor's next action: a queued cast
 // row, a scroll, a one-shot recovery or a book record past its approach.
 func (s orderState) castBusy() bool {
-	return s.queued || s.scroll != scrollNone || s.wait || s.book != castNone && s.book != castApproach
+	return s.queued || s.scroll != scrollNone || s.wait || s.booked() && s.book != castApproach
 }
 
 // ownsBody reports a cast that holds the body in place: the wind-up, the

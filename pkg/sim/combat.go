@@ -379,8 +379,12 @@ func (w *World) attackerRefusable(i int) bool {
 // re-pick answer. Other failures retain their walk-state dispatch.
 // AI-ROUTE-045, AI-327, R2-ENGINE-1019.
 func (w *World) answerRefusedPursuit(i int, by routeSearch) {
-	// The tail stores pending kind 0 before it reacquires, which ends an armed
-	// cast approach (AI-1163, MAGIC-239).
+	// The tail stores pending kind 0 before it reacquires (AI-1163,
+	// MAGIC-239). A player's cast keeps its order state; a cast the engage
+	// drew ends, and the next pass draws again.
+	if w.refuseCastApproach(i) {
+		return
+	}
 	w.dropCastApproach(i)
 	if !w.attackerRefusable(i) {
 		w.answerRefusedWalk(i, by)
@@ -797,12 +801,6 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	}
 
 	rule, casting := w.targetWeaponSpell(*e)
-	if e.AttackPhase == AttackCasting && !casting {
-		// Preserve the unavailable-cast fallback and its discarded jitter.
-		w.uniform(relaxJitter)
-		e.AttackPhase, e.AttackCountdown = AttackReady, 0
-		return
-	}
 	attackerID := w.entities[i].ID
 	switch {
 	case casting && structure:

@@ -129,6 +129,14 @@ func (w *World) beginManualCast(i int, c Command) bool {
 	return w.castOrder(i, c)
 }
 
+// pendingCast is the pending row of the book cast command c.
+func pendingCast(c Command) PendingOrder {
+	if c.Kind == KindCastAt {
+		return PendingOrder{Kind: PendingCellCast, Spell: c.Spell, X: c.X, Y: c.Y}
+	}
+	return PendingOrder{Kind: PendingActorCast, Target: EntityID(uint32(c.X)), Spell: uint16(c.Y)}
+}
+
 // castAfterStrike keeps a manual cast as the caster's next order while a
 // strike or a step between two cells ends; the pending row runs the click again
 // then (takePendingOrders), in reach or as an approach.
@@ -138,14 +146,10 @@ func (w *World) castAfterStrike(i int, c Command) bool {
 	w.clearActorCast(i)
 	w.clearOrder(i)
 	e.clearPendingAttack()
-	p := PendingOrder{Kind: PendingActorCast, Target: EntityID(uint32(c.X)), Spell: uint16(c.Y)}
-	if c.Kind == KindCastAt {
-		p = PendingOrder{Kind: PendingCellCast, Spell: c.Spell, X: c.X, Y: c.Y}
-	}
-	e.PendingOrder = p
+	e.PendingOrder = pendingCast(c)
 	e.PendingOrder.RowAdmitted = w.pendingLogicalProgress(i) == 0
 	if e.PendingOrder.RowAdmitted {
-		e.AdmittedBookSpell = p.Spell
+		e.AdmittedBookSpell = e.PendingOrder.Spell
 	}
 	if !resumes {
 		w.commandGroup([]int{i}, orderNone, cell{})
@@ -170,11 +174,7 @@ func (w *World) castOrder(i int, c Command) bool {
 // wind-up runs (AI-356, AI-354). The pending row runs after the release
 // (takePendingOrders).
 func (w *World) castAfterWindUp(i int, c Command) bool {
-	p := PendingOrder{Kind: PendingActorCast, Target: EntityID(uint32(c.X)), Spell: uint16(c.Y)}
-	if c.Kind == KindCastAt {
-		p = PendingOrder{Kind: PendingCellCast, Spell: c.Spell, X: c.X, Y: c.Y}
-	}
-	w.entities[i].PendingOrder = p
+	w.entities[i].PendingOrder = pendingCast(c)
 	return true
 }
 
@@ -256,6 +256,11 @@ func (w *World) beginCastApproach(i int, c Command) bool {
 // ask for its mana again on three passes (MAGIC-340, MAGIC-541).
 func (w *World) waitForMana(i int, c *bookCast) {
 	w.standCaster(i, *c)
+	w.holdForMana(i, c)
+}
+
+// holdForMana is waitForMana for a caster that already stands.
+func (w *World) holdForMana(i int, c *bookCast) {
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookPending, 0, 0, true
 	w.turnToCastAim(i, c.Target, c.AtCell, c.X, c.Y)
 }

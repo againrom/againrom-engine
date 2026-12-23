@@ -62,7 +62,7 @@ func castFlightFixture(spellHolder bool) (*SnapshotSAVDocument, *currentActionDa
 	state := &SnapshotSAVDocument{Document: &sav.DocumentData{Objects: objects}, Actors: []SnapshotSAVActor{
 		{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2}, {EntityID: 3, ObjectIndex: 3}}}
 	data := &currentActionData{}
-	data.Actions.Books = []sim.BookContinuation{{Caster: 1, Target: 3, Spell: 2, Phase: sim.BookPhaseApproach + 1}}
+	data.Actions.Books = []sim.BookContinuation{{Caster: 1, Target: 3, Spell: 2, Phase: sim.BookPhaseApproach - 1}}
 	return state, data
 }
 

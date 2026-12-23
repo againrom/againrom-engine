@@ -382,7 +382,10 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 	}
 }
 
-func TestWeaponCastWithoutLoadedSpellReturnsReady(t *testing.T) {
+// The end of the wind-up tests the worn weapon, its Spell and the mage again;
+// without one of them the strike is a blow (MAGIC-540, MAGIC-377). This
+// caster's own blow deals no damage.
+func TestWeaponCastWithoutLoadedSpellStrikesABlow(t *testing.T) {
 	for _, change := range []string{"mage eligibility lost", "weapon removed"} {
 		t.Run(change, func(t *testing.T) {
 			rule := wpnRule(5, 5, 5)
@@ -415,45 +418,19 @@ func TestWeaponCastWithoutLoadedSpellReturnsReady(t *testing.T) {
 				t.Errorf("the victim's health moved from %d to %d — a release fired anyway", before, hp)
 			}
 			a := spAt(t, w, 1)
-			if a.AttackPhase != AttackReady || a.AttackCountdown != 0 {
-				t.Errorf("the diverted actor is %v/%d, want AttackReady/0", a.AttackPhase, a.AttackCountdown)
+			if a.AttackPhase != AttackRelaxing || a.AttackCountdown == 0 {
+				t.Errorf("the diverted actor is %v/%d, want a blow's recovery", a.AttackPhase, a.AttackCountdown)
 			}
-			if n := cbDraws(t, beforeRNG, w.rng.state); n != 1 {
-				t.Errorf("the diverting advance drew %d time(s), want exactly 1 (the discarded jitter)", n)
+			if n := cbDraws(t, beforeRNG, w.rng.state); n != 2 {
+				t.Errorf("the diverting advance drew %d time(s), want the 2 of a blow", n)
 			}
 		})
 	}
 }
 
-// TestFR10sFiveRefusalsLeaveTheWorldUnchangedButForTheAttackersOwnCycle is
-// AC-11: each of releaseWeaponSpell's refusals changes nothing about the
-// world except the attacker's own AttackPhase and AttackCountdown, on
-// wpnSameExceptCycle's own comparison. Every case here loads a charge of 2
-// so the release attempt falls on a SEPARATE advance from the order, and
-// "before" and "after" bracket exactly that one advance.
-//
-// R3-B1 REPLACED TWO OF THE ORIGINAL FIVE. `!rule.Damaging` and
-// `!rule.TargetsUnit` are gone from releaseWeaponSpell itself: a
-// non-damaging row is now carried to weaponSpellApply, which refuses it only
-// when NO arm applies at all (spellApplicable), and TargetsUnit no longer
-// gates a release at all (spec.md; TestANonDamagingRowNowReleasesThroughThe
-// OrdinaryApply and TestTargetsUnitDoesNotGateAWeaponRelease, below, are the
-// positive side of that same change).
-//
-// "an inapplicable row" witnesses weaponSpellApply's `!spellApplicable`;
-// "id 25" is refused over two overlapping gates (its own note); the last
-// three witness the target-boundary, self-target and range refusals. A
-// caster item's id 14 is not a refusal: releaseWeaponSpell routes it to
-// applyPrismaticItem first (TestACasterItemPrismaticSprayFiresAtItsAimedTarget);
-// weaponSpellApply's id-14 cut is reached only by the fighter's rider
-// (TestWeaponSpellApplyRefusesPrismaticSprayForTheRider). The whole-world
-// half of AC-11 — that nothing else moves either — is
-// TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle below, on one
-// clean geometry rather than six: a downed victim decays on its own dwell
-// every tick regardless of what any release does, and a caster still
-// approaching moves on its own too, so a strict whole-world diff on THESE
-// fixtures would fail for reasons the guard being witnessed has nothing to
-// do with.
+// A refused release leaves the victim as it was. Each case loads a charge of
+// 2, so the release attempt falls on its own advance after the order. The
+// whole-world half is TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle.
 func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 	run := func(t *testing.T, table []SpellRule, ents []Entity, order EntityID, wantHP int32) {
 		t.Helper()
@@ -536,18 +513,8 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 
 // ---------------------------------------------------------------- R3-B1, positive cases
 
-// TestANonDamagingRowNowReleasesThroughTheOrdinaryApply is R3-B1's own
-// positive case, at the shape of the shipped carrier (mission 130 entity 55,
-// M130_Veglud, an Elven Magic Wood Staff carrying Stone Curse): a weapon
-// spell that is not Damaging is no longer refused outright. It reaches
-// weaponSpellApply's point branch and attaches through ordinaryEffect
-// exactly as a book cast of the same row would.
-//
-// THE LINE THIS TEST WITNESSES is releaseWeaponSpell's own former first
-// refusal, `!rule.Damaging` (verified by hand, against the pre-fix source):
-// restore it ahead of weaponSpellApply's own call and this release is
-// refused before anything attaches — the victim's Absorption stays at 0
-// rather than rising to 5, and this test goes red.
+// A weapon spell that is not Damaging, such as the shipped Stone Curse staff
+// of mission 130, releases through the ordinary apply as a book cast does.
 func TestANonDamagingRowNowReleasesThroughTheOrdinaryApply(t *testing.T) {
 	rule := SpellRule{ID: 20, ManaCost: 40, MaxRange: 5, TargetsUnit: true,
 		EffectKind: EffectAbsorption, EffectMode: EffectDuration, EffectMagnitude: 5, SpellDuration: 10}
@@ -569,16 +536,8 @@ func TestANonDamagingRowNowReleasesThroughTheOrdinaryApply(t *testing.T) {
 	}
 }
 
-// TestTargetsUnitDoesNotGateAWeaponRelease is R3-B1's other positive case:
-// TargetsUnit is a different column from Area (SpellRule.Area's own doc,
-// above) and gates a COMMANDED cast's choice of victim, not an APPLIED
-// release. A weapon-borne row with TargetsUnit false still damages its
-// victim.
-//
-// THE LINE THIS TEST WITNESSES is releaseWeaponSpell's own former second
-// refusal, `!rule.TargetsUnit` (verified by hand, against the pre-fix
-// source): restore it and this release is refused — the victim's health
-// stays at 100 rather than falling by 10, and this test goes red.
+// TargetsUnit gates a commanded cast's choice of victim, not an applied
+// release: a weapon-borne row without it still damages its victim.
 func TestTargetsUnitDoesNotGateAWeaponRelease(t *testing.T) {
 	rule := wpnRule(5, 5, 5) // spread 0 at level 30: base = 5*60/30 = 10
 	rule.TargetsUnit = false
@@ -719,16 +678,9 @@ func TestTheFightersRiderTrainsTheCurrentWeaponSkill(t *testing.T) {
 	}
 }
 
-// TestAnAbsorbedBlowNeverFiresTheRider is R3-B3's own gate on WHEN the
-// rider may run: "after the damage lands" (MAGIC-ITEM-007), which resolveBlow
-// reads as past its own `dmg <= 0` return. An ordinary guaranteed hit that is
-// fully absorbed must not fire the rider. AlwaysHits is deliberately false:
-// HERO-DAMAGE-022 says that arm skips flat absorption.
-//
-// THE LINE THIS TEST WITNESSES is resolveBlow's own placement of
-// `w.weaponRiderApply(ai, ti, obs)` AFTER the `if dmg <= 0 { return }` guard
-// (verified by hand): move the call ahead of that guard and the victim's
-// Absorption-cancelled blow still releases the weapon's own spell.
+// The rider runs after the damage lands (MAGIC-ITEM-007), so a blow fully
+// absorbed fires none. AlwaysHits is false: that arm skips flat absorption
+// (HERO-DAMAGE-022).
 func TestAnAbsorbedBlowNeverFiresTheRider(t *testing.T) {
 	rule := wpnRule(6, 6, 5)
 	caster := wpnCaster(1, 0, 0, 1, 30, 1, 0)
@@ -775,12 +727,9 @@ func TestAResistanceCancelledBlowNeverFiresTheRider(t *testing.T) {
 	}
 }
 
-// TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle is AC-11's own
-// whole-world claim, on one clean geometry: the caster starts already
-// closed on its victim (no approach needed) and the victim is alive (no
-// ambient decay), so the ONLY thing a refused release may move at all is
-// the attacker's own AttackPhase and AttackCountdown — wpnSameExceptCycle's
-// own comparison, over every field of every entity.
+// Over the whole world a refused release moves only the attacker's own phase
+// and countdown. The caster stands in reach and the victim is alive, so
+// nothing else moves on this tick.
 func TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle(t *testing.T) {
 	r := wpnRule(5, 5, 5)
 	r.Damaging = false //
@@ -800,16 +749,8 @@ func TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle(t *testing.T) {
 
 // ---------------------------------------------------------------- AC-11a, FR-3b
 
-// TestFR3bTheSitesOwnDrawIsIndependentOfEligibility is AC-11a: two worlds
-// identical but for one actor's eligibility to cast, each refused at its
-// own site (out of melee reach; beyond the spell's own range) on the same
-// advance, draw the same number of random values — advanceAttack's own
-// jitter draw does not depend on whether the actor is a caster.
-//
-// The geometry is TestAnOutOfReachOrderWaitsBeforeItsCycle's own
-// (combat_test.go): distance 4 against an admission of 1, so one approach
-// step this same tick leaves 3, still out of admission and still refused
-// before either arm's own draws.
+// Two worlds identical but for one actor's eligibility to cast draw the same
+// number of random values on an advance both refuse.
 func TestFR3bTheSitesOwnDrawIsIndependentOfEligibility(t *testing.T) {
 	rule := wpnRule(5, 5, 1)
 
@@ -838,21 +779,8 @@ func TestFR3bTheSitesOwnDrawIsIndependentOfEligibility(t *testing.T) {
 	}
 }
 
-// TestAReleasedCastReproducesTheCommandedCastsArithmetic is AC-12: a
-// weapon-borne release's damage is the same arithmetic a commanded cast
-// reaches at the same power and the same row — applySpellDamage
-// (spell.go), the one function both paths call. A spread of zero removes
-// the generator from the comparison, so the two amounts are asserted
-// EQUAL rather than merely both in range.
-//
-// THE LINE THIS TEST WITNESSES is releaseWeaponSpell's own tail call,
-// `w.applySpellDamage(ti, rule, a.WeaponSpellLevel)` (verified by hand): a
-// power off by 1 still truncates to the same 14 at this row's own
-// DamageMin (7*(31+30)/30 floors to 14 exactly as 7*60/30 does), so this
-// test does not catch every possible slip in that argument — but a wrong
-// power off by more than a couple of points, or a different arithmetic
-// entirely, moves the weapon path's own amount away from the commanded
-// path's and this test catches that.
+// A weapon-borne release deals what a commanded cast deals at the same power
+// and row. A zero spread makes the two amounts equal.
 func TestAReleasedCastReproducesTheCommandedCastsArithmetic(t *testing.T) {
 	rule := wpnRule(7, 7, 5) // spread 0 at power 30: base = 7*60/30 = 14
 
@@ -905,14 +833,8 @@ func TestWeaponSpellDamageReportsTheLiveReleasesDamageInterval(t *testing.T) {
 	}
 }
 
-// TestAWeaponBorneCastRoundTripsThroughTheByteForm is AC-14's first half:
-// an actor mid-cast — AttackCasting, a weapon carrying a spell and a level
-// — marshals, unmarshals and hashes identically.
-//
-// THE LINES THIS TEST WITNESSES are binary.go's own encode and decode of
-// WeaponSpell and WeaponSpellLevel at the record's tail: drop either
-// assignment on the write or the read side and the decoded caster comes
-// back with a zero spell instead of 1 at level 30.
+// An actor in the wind-up of a weapon-borne cast marshals, unmarshals and
+// hashes identically.
 func TestAWeaponBorneCastRoundTripsThroughTheByteForm(t *testing.T) {
 	rule := wpnRule(5, 5, 5)
 	caster := wpnCaster(1, 0, 0, 1, 30, 6, 2)
@@ -943,17 +865,8 @@ func TestAWeaponBorneCastRoundTripsThroughTheByteForm(t *testing.T) {
 	}
 }
 
-// TestACastingCycleNoTickCanLeaveIsRefused is AC-14's second half: a
-// casting cycle whose countdown is above its own charge — a state no
-// tick this package runs can produce — is refused rather than accepted.
-// attackFault (combat.go) is the one function the constructor and the
-// decoder both ask, so this exercises the same guard the decoder would.
-//
-// THE LINE THIS TEST WITNESSES is attackFault's own merged case: `(e
-// .AttackPhase == AttackCharging || e.AttackPhase == AttackCasting) &&
-// int64(e.AttackCountdown) > chargeTicks(e)`. Narrow it back to
-// AttackCharging alone — the pre-0139 line — and this fixture's
-// AttackCasting entity is accepted instead of refused.
+// A casting cycle whose countdown is above its own charge, a state no tick
+// can produce, is refused by the constructor and the decoder.
 func TestACastingCycleNoTickCanLeaveIsRefused(t *testing.T) {
 	caster := wpnCaster(1, 0, 0, 1, 30, 6, 2)
 	caster.AttackTarget, caster.HasAttackTarget = 2, true
