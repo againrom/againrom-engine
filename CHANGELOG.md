@@ -80,6 +80,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The mission music now follows the original's timing when you cross into another area of the map.
 - [ROM2] After a movie the next music track starts from its beginning, as in the original.
 - [ROM2] In a network game, closing a shop or an inn starts the mission music anew, as in the original.
+- [BASE] On a network map a message that comes while you are in a shop or an inn no longer stops the game for both players: it waits until you leave, and the end of the mission closes the page. On such a map played alone, gold or things that arrive meanwhile are no longer lost when you leave the shop.
 - [BASE] A shop item that costs nothing stays on its shelf, as in the original.
 - [ROM2] A talking character is picked among units of the same kind of talk as the original does, so some dialogues show another portrait than before.
 - [ROM2] After loading a game, spell ranges stay as saved until the next cast or level, as in the original.

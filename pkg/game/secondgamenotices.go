@@ -210,6 +210,13 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 	if m.open {
 		return
 	}
+	if mw.shop.open {
+		// Under a Shop or Inn page a message waits; an outcome closes the page.
+		if !m.announced || m.outcomeShown {
+			return
+		}
+		mw.view.RequestNetEnd(ui.NetEndNotice)
+	}
 	// Retained messages keep emission order (R2-ENGINE-5138).
 	for len(m.pendingMessages) > 0 {
 		event := m.pendingMessages[0]

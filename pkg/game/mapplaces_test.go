@@ -94,6 +94,12 @@ func placesShop(t *testing.T, c sessionCase, stock ShopItem, codes []uint16, cel
 	}
 	mw.useStructure(uint32(a), uint32(mw.world.Structures()[0].ID))
 	placesStep(t, app, "Shop page", s.MissionShopOpen)
+	placesStock(s, stock)
+	return f, app, ids
+}
+
+// placesStock makes stock the only goods of the open Shop page's first shelf.
+func placesStock(s *townScreen, stock ShopItem) {
 	s.shop.shown = nil
 	deal := s.deal()
 	deal.tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
@@ -102,7 +108,6 @@ func placesShop(t *testing.T, c sessionCase, stock ShopItem, codes []uint16, cel
 	}
 	deal.shelves[0] = []ShopItem{stock}
 	s.click(ui.ShopControlShelfPick, 0)
-	return f, app, ids
 }
 
 // The unit the page shows buys, sells and takes from the table for himself

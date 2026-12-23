@@ -406,10 +406,10 @@ func (v *missionShopVisit) chooseInn(request uint32) bool {
 	return true
 }
 
-// refreshPlayerPages refreshes each page whose subject changed under it from
-// the world; single-player pages keep their own immediate path.
+// refreshPlayerPages refreshes each page of a session's map from the world,
+// which runs on under it. A campaign's map is held under its page.
 func (mw *mapWorld) refreshPlayerPages() {
-	if mw == nil || mw.lockstep == nil {
+	if mw == nil || mw.lockstep == nil && !mw.mission.session() {
 		return
 	}
 	for _, p := range mw.pagesInSlotOrder() {

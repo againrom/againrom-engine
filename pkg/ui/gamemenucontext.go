@@ -174,7 +174,8 @@ type NetEnd uint8
 
 const (
 	netRuns NetEnd = iota
-	// NetEndNotice shows the map, whose notice names why the session ended.
+	// NetEndNotice shows the map, whose notice names the session's end or the
+	// mission's outcome.
 	NetEndNotice
 	// NetEndChangeMap goes to Select map to play over the same connection.
 	NetEndChangeMap
