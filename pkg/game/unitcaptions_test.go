@@ -59,7 +59,7 @@ func TestTypeNameAboveFirstTableReachesTheActor(t *testing.T) {
 	if got := mw.shownName(id); got != "Fixture necromancer" {
 		t.Errorf("type 99 shown name %q", got)
 	}
-	mw.authoredNames = missionUnitNames(installFixture{mainPrefix + "text/battle/m10/units.txt": []byte("86=Authored sorcerer\r\n")}, TextCode{}, 10)
+	mw.authoredNames = missionPlacedNames(installFixture{mainPrefix + "text/battle/m10/units.txt": []byte("86=Authored sorcerer\r\n")}, TextCode{}, 10)
 	if got := mw.shownName(id); got != "Authored sorcerer" {
 		t.Errorf("authored name %q", got)
 	}

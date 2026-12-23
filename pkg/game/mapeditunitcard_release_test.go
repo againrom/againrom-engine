@@ -38,7 +38,7 @@ func TestReleaseMapEditorUnitCardNamesShowRussianLetters(t *testing.T) {
 		}
 		name, named := ui.PanelSubjectName(subject)
 		fields := e.ObjectFields()
-		inherited := fields[fieldIndex(t, fields, unitNameField)].Inherited
+		inherited := fields[fieldIndex(t, fields, placedNameField)].Inherited
 		if !named || name == "" || inherited == "" {
 			t.Errorf("unit %d card name %q named %v, inherited %q", r.Index, name, named, inherited)
 			continue

@@ -86,9 +86,10 @@ func ResolvePages(keep func(name string) bool, layers ...PageLayer) map[string]R
 }
 
 // ReadPageLayer reads the pages of m's texts folders under dir in lang, as
-// source's layer. It is the only reader of a mission's text files.
-func (m Mission) ReadPageLayer(source PageSource, dir, lang string) (PageLayer, error) {
-	files, other, err := m.ReadTexts(dir, lang)
+// source's layer. It is the only reader of a mission's text files. keep is
+// ReadTexts' own.
+func (m Mission) ReadPageLayer(source PageSource, dir, lang string, keep ...func(string) bool) (PageLayer, error) {
+	files, other, err := m.ReadTexts(dir, lang, keep...)
 	return PageLayer{Source: source, Lang: m.pageLang(lang), Files: files, Other: other}, err
 }
 

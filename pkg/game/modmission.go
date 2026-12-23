@@ -397,7 +397,13 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 			if pages[name].Source != mod.PageMod {
 				continue
 			}
-			if err := serve(dir+name, EncodeInstallTextFile(pages[name].Bytes, selector)); err != nil {
+			b := EncodeInstallTextFile(pages[name].Bytes, selector)
+			if placedNamePage(name) {
+				// The names reader takes the install's file bytes; the
+				// other pages are read as the font's.
+				b = f.textCode().modNamesPage(pages[name].Bytes, selector)
+			}
+			if err := serve(dir+name, b); err != nil {
 				return missionSet{}, err
 			}
 		}

@@ -1222,8 +1222,9 @@ func ModTalks(dir string, drafts map[string][]byte) (map[string][]byte, error) {
 // ReadTexts reads the pages the map carries in its texts record first, then
 // the map's text folders, then its declared mission text folder. A name none
 // of lang supplies is read from the other language's pages, the record's
-// before the folders'; other names those.
-func (m Mission) ReadTexts(dir, lang string) (files map[string][]byte, other map[string]bool, err error) {
+// before the folders'; other names those. With keep, a file whose name it
+// does not admit is passed over, whatever the name.
+func (m Mission) ReadTexts(dir, lang string, keep ...func(string) bool) (files map[string][]byte, other map[string]bool, err error) {
 	lang = m.pageLang(lang)
 	if !locale.Known(lang) {
 		return nil, nil, fmt.Errorf("unsupported page language %q", lang)
@@ -1246,7 +1247,7 @@ func (m Mission) ReadTexts(dir, lang string) (files map[string][]byte, other map
 		}
 	}
 	at := m.pageFolders(lang)
-	files, other, err = readMissionTexts(dir, at.fallback, at.declared, at.own, at.other, record)
+	files, other, err = readMissionTexts(dir, at.fallback, at.declared, at.own, at.other, record, keep...)
 	if errors.Is(err, os.ErrNotExist) && m.Texts == "" {
 		return map[string][]byte{}, nil, nil
 	}
@@ -1310,12 +1311,16 @@ type insidePages struct {
 // parent fallback, then the record's other-language pages and foldersOther
 // for the names left. In foldersOther and the record's other-language pages
 // a bad path or file name is passed over.
-func readMissionTexts(dir, fallback, declared string, folders, foldersOther []string, record insidePages) (map[string][]byte, map[string]bool, error) {
+func readMissionTexts(dir, fallback, declared string, folders, foldersOther []string, record insidePages, keep ...func(string) bool) (map[string][]byte, map[string]bool, error) {
 	files := map[string][]byte{}
 	other := map[string]bool{}
 	found := record.held
+	passed := func(name string) bool { return len(keep) > 0 && !keep[0](name) }
 	take := func(pages map[string][]byte, otherLanguage bool) error {
 		for _, name := range slices.Sorted(maps.Keys(pages)) {
+			if passed(name) {
+				continue
+			}
 			if !missionTextName.MatchString(name) {
 				if otherLanguage {
 					continue
@@ -1371,7 +1376,7 @@ func readMissionTexts(dir, fallback, declared string, folders, foldersOther []st
 		found = true
 		readEntry := t.ReadListed(folder)
 		for _, e := range entries {
-			if e.IsDir() {
+			if e.IsDir() || passed(e.Name()) {
 				continue
 			}
 			if !missionTextName.MatchString(e.Name()) {

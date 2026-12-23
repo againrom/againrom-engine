@@ -21,17 +21,17 @@ func TestEditorUnitNameKeepsASpaceTypedKeyByKey(t *testing.T) {
 				s.inspector.recordOptions = nil
 				words := ui.AuthoredWords()
 				s.inspector.panelWords, s.unitViews = &words, nil
-				id, err := unitID(s.model, 0)
+				id, err := placedNumber(s.model, namedUnit, 0)
 				if err != nil || id == 0 {
 					t.Fatalf("the fixture unit has id %d: %v", id, err)
 				}
 				name := map[string]string{"": "Old Bob", "russian": "Старый Боб"}[lang]
 				e, c := motionWindow(t, s, lang, false, docked)
-				if !showField(t, e, c, unitNameField) {
+				if !showField(t, e, c, placedNameField) {
 					t.Fatal("the name does not show")
 				}
-				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: fieldIndex(t, e.ObjectFields(), unitNameField)})
-				c.click(e, r, ok, unitNameField)
+				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: fieldIndex(t, e.ObjectFields(), placedNameField)})
+				c.click(e, r, ok, placedNameField)
 				// The window rebuilds the draft whenever a typed field rests;
 				// the pause after each word is where a space used to go.
 				for _, word := range strings.SplitAfter("  "+name+"  ", " ") {
@@ -48,7 +48,7 @@ func TestEditorUnitNameKeepsASpaceTypedKeyByKey(t *testing.T) {
 				if got := string(s.workspace.Pages[unitNamesPage]); got != want {
 					t.Fatalf("page %q, want %q", got, want)
 				}
-				if got := unitNames(string(s.workspace.Pages[unitNamesPage]))[id]; got != name {
+				if got := s.ownNames(namedUnit)[id]; got != name {
 					t.Fatalf("the game's lookup reads %q, want %q", got, name)
 				}
 			})

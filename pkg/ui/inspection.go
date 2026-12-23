@@ -150,7 +150,7 @@ func (v *Viewer) inspectionPanel(ref InspectionSubject) (PanelSubject, bool) {
 				if maximum == 0 {
 					hp, maximum = 1000, 1000
 				}
-				return PanelSubject{Kind: InspectionStructure, ID: s.ID, ClassID: c.ID, Name: structureCardName(v.words, c),
+				return PanelSubject{Kind: InspectionStructure, ID: s.ID, ClassID: c.ID, Name: structureCardName(v.words, c, s.Name),
 					HP: hp, MaxHP: maximum, Cell: s.Cell,
 					DetailLevel: 7, DetailSet: true, Words: v.words}, true
 			}
@@ -191,9 +191,13 @@ func (v *Viewer) hoverSpriteFactor(id uint32) (float32, bool) {
 	return 1, ok && ref.Kind == InspectionUnit && ref.ID == id
 }
 
-// structureCardName is the installed building name for the class when the
-// install states one, and the registry's own name text otherwise.
-func structureCardName(words Words, c *terrain.StructureClass) string {
+// structureCardName is the structure's own name when it has one, else the
+// installed building name for the class when the install states one, and the
+// registry's own name text otherwise.
+func structureCardName(words Words, c *terrain.StructureClass, own string) string {
+	if own != "" {
+		return own
+	}
 	return BuildingDisplayName(&words, int(c.ID), c.Name)
 }
 

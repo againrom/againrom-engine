@@ -46,8 +46,8 @@ func TestUnitCardNameReachesTestPlayMap(t *testing.T) {
 	if err := e.Key("testplay"); err != nil {
 		t.Fatal(err)
 	}
-	id, err := unitID(s.model, 0)
-	if err != nil || s.authoredUnitNames()[id] != "Test paladin" {
+	id, err := placedNumber(s.model, namedUnit, 0)
+	if err != nil || s.ownNames(namedUnit)[id] != "Test paladin" {
 		t.Fatalf("F5 did not apply the card name for unit %d", id)
 	}
 	if e.TestPartyOpen() || e.NoticeOpen() {
@@ -56,7 +56,7 @@ func TestUnitCardNameReachesTestPlayMap(t *testing.T) {
 		}
 	}
 	m := loadWorkspaceMod(t, s.inspector.archives.Root, filepath.Join(profile, TestPlayModID, TestPlayModID))
-	names := unitNames(string(m.TextFiles[unitNamesPage]))
+	names, _ := readPlacedNames(string(m.TextFiles[unitNamesPage]))
 	if err != nil || names[id] != "Test paladin" {
 		t.Fatalf("test map unit %d name %q; want Test paladin (%v)", id, names[id], err)
 	}
@@ -71,7 +71,7 @@ func TestUnitCardNameReachesTestPlayMap(t *testing.T) {
 	trial := *s
 	trial.model = loaded
 	world := missionStart(t, &trial)
-	world.authoredNames = names
+	world.authoredNames[namedUnit] = names
 	if len(view.Units) == 0 || world.shownName(0) != "Test paladin" {
 		t.Fatal("the test mission does not show its authored name")
 	}

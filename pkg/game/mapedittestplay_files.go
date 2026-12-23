@@ -860,6 +860,17 @@ func placeMapDialogues(target string, dialogues map[string][]byte, overwrite boo
 	return nil
 }
 
+// unwritten is textUnwritten for a save outside a mod when a text differs
+// from the install's own, which the game reads there.
+func (t modTexts) unwritten() error {
+	for path, b := range t.files {
+		if !bytes.Equal(b, t.base[path]) {
+			return textUnwritten{}
+		}
+	}
+	return nil
+}
+
 // writeEditedMapPages writes the map and its companions c: when the format
 // keeps them, the texts folder of pages, unless the map holds its pages
 // inside, the labels file and the folder of dialogue files; and the install
@@ -922,10 +933,7 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 				return target, err
 			}
 		}
-		if len(c.texts.files) > 0 {
-			return target, textUnwritten{}
-		}
-		return target, nil
+		return target, c.texts.unwritten()
 	}
 	if !locale.Known(lang) {
 		return "", wordErr("editor.err.pagelang", lang)
@@ -982,7 +990,10 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	if _, err := hostfile.Commit(set); err != nil {
 		return "", err
 	}
-	return target, placeMapCompanions(target, labels, dialogues, overwrite, lang)
+	if err := placeMapCompanions(target, labels, dialogues, overwrite, lang); err != nil {
+		return target, err
+	}
+	return target, c.texts.unwritten()
 }
 
 // writeTestModFile writes data to the slash path rel in folder, creating the

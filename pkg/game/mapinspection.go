@@ -496,14 +496,16 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	v.SetEntities(entities)
 	g := mapGrid(m, nil, x.table)
+	structureNames := w.ownNames(namedStructure)
 	for i, o := range m.Objects {
-		r := ui.InspectionRecord{Kind: ui.KindStructure, Section: 4, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), Spatial: true, Size: image.Pt(1, 1), Footprint: feet.structures[i], Label: fmt.Sprintf("kind %d", o.Kind), Player: int(o.Field0E & 0xffff), ScriptID: int(o.Field12), SpellLink: int64(structureBindingID(o))}
+		r := ui.InspectionRecord{Kind: ui.KindStructure, Section: 4, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), Spatial: true, Size: image.Pt(1, 1), Footprint: feet.structures[i], Label: namedLabel(structureNames[o.Field12], fmt.Sprintf("kind %d", o.Kind)), Player: int(o.Field0E & 0xffff), ScriptID: int(o.Field12), SpellLink: int64(structureBindingID(o))}
+		own := structureNames[o.Field12]
 		one := g
 		one.Structures = g.Structures[i : i+1]
 		places, counts, _ := terrain.StructurePlacements(one, x.structures, nil, 0)
 		if len(places) > 0 {
 			c := places[0].Class
-			r.Label, r.Preview = c.Name, places[0].Frame
+			r.Label, r.Preview = namedLabel(own, c.Name), places[0].Frame
 			r.Size = image.Pt(c.TileWidth, c.TileHeight)
 			if c.VariableSize {
 				r.Size = image.Pt(one.Structures[0].VariableWidth, one.Structures[0].VariableHeight)
@@ -516,7 +518,9 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		var names []string
 		for _, label := range row.structureLabels {
-			names = append(names, label.line(x, x.structureEntry(o.Kind), o))
+			entry := x.structureEntry(o.Kind)
+			entry.name = namedLabel(own, entry.name)
+			names = append(names, label.line(x, entry, o))
 		}
 		r.Name = strings.Join(names, "\n")
 		r.Hover = r.Name

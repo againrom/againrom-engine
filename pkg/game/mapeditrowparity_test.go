@@ -53,6 +53,10 @@ func TestEditRowAuthoredStructureAndRecordFields(t *testing.T) {
 				r := recordByKind(t, next, kind, 0)
 				fmt.Fprintf(fields, "%q %q %q %q\n", kind, r.Name, r.Hover, r.Details)
 				for _, f := range s.Fields(kind, 0) {
+					if kind == ui.KindStructure && f.Key == placedNameField {
+						// TestEditorStructureNameInBothViewsAndGames holds this row.
+						continue
+					}
 					fmt.Fprintf(fields, "%q %q %q %d %q\n", f.Key, f.Label, f.Section, f.Value, f.TextValue)
 				}
 			}

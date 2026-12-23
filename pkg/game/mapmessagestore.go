@@ -60,22 +60,24 @@ const (
 	// "<unit id>=<name>" per named unit, the unit id the type-6 record's
 	// +0x40 word. The editor holds it in UTF-8 in the map's texts folder, a
 	// mod serves it in the install's text bytes, and the game reads it there
-	// by mission number.
-	unitNamesPage   = "units.txt"
-	eventPagePrefix = "event"
+	// by mission number. structureNamesPage names placed structures the same
+	// way, by the type-4 record's +0x12 word.
+	unitNamesPage      = "units.txt"
+	structureNamesPage = "structures.txt"
+	eventPagePrefix    = "event"
 	// messagePageForm is the first game's message page name.
 	messagePageForm = eventPagePrefix + "%02d.txt"
 )
 
 // missionPageFiles are the fixed names of a mission's own page files; the numbered
 // pages are the prefixes missionPageName reads beside them.
-var missionPageFiles = []string{titlePage, briefingPage, briefMapPage, unitNamesPage}
+var missionPageFiles = []string{titlePage, briefingPage, briefMapPage, unitNamesPage, structureNamesPage}
 
 // missionPageNamed is a typed name as a mission page file.
 func missionPageNamed(value string) (string, error) {
 	name := strings.ToLower(value)
 	if !missionPageName(name) {
-		return "", wordErr("editor.err.pagename", unitNamesPage)
+		return "", wordErr("editor.err.pagename", unitNamesPage, structureNamesPage)
 	}
 	return name, nil
 }

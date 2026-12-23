@@ -100,6 +100,14 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 			files[lang+"/"+name] = bytes.Clone(b)
 		}
 	}
+	// A names page undone since the last save stays as an empty file, so the
+	// one on disk loses its lines.
+	for _, row := range placedNameRows {
+		_, was := saved.Pages[row.page]
+		if _, held := s.workspace.Pages[row.page]; was && !held {
+			files[lang+"/"+row.page] = []byte{}
+		}
+	}
 	for name, b := range files {
 		if !pageTreeName(name) || len(b) > mod.MaxFileBytes {
 			return nil, fmt.Errorf(words.For(lang).Text("editor.pages.invalid"), name)
@@ -171,8 +179,8 @@ func mapTextFolder(path string) string { return mod.MissionPlace{Map: path}.Page
 
 // editorPages is the pages the editor shows for the map at source: the
 // install's pages of its mission, then the mod entry's, then the map's own
-// folder, resolved by mod.ResolvePages.
-func (x *MapInspector) editorPages(source string) *mod.MissionPages {
+// folder, resolved by mod.ResolvePages. keep is mod.Mission.ReadTexts' own.
+func (x *MapInspector) editorPages(source string, keep ...func(string) bool) *mod.MissionPages {
 	p := &mod.MissionPages{ID: filepath.Base(source)}
 	lang := x.pageLanguage()
 	var layers []mod.PageLayer
@@ -202,7 +210,7 @@ func (x *MapInspector) editorPages(source string) *mod.MissionPages {
 	if x.mod != nil {
 		if entry, ok := x.mod.entryFor(source); ok {
 			p.ID, p.Entry = x.mod.id, entry
-			layer, err := entry.ReadPageLayer(mod.PageMod, x.mod.dir, lang)
+			layer, err := entry.ReadPageLayer(mod.PageMod, x.mod.dir, lang, keep...)
 			if err != nil {
 				p.Err = err
 				p.Pages = mod.ResolvePages(missionPageName, layers...)
@@ -212,7 +220,7 @@ func (x *MapInspector) editorPages(source string) *mod.MissionPages {
 		}
 	}
 	if path, ok := mapHostPath(ui.ParseMapSource(source), x.archives); ok {
-		layer, err := mod.Mission{Map: filepath.Base(path)}.ReadPageLayer(mod.PageMap, filepath.Dir(path), lang)
+		layer, err := mod.Mission{Map: filepath.Base(path)}.ReadPageLayer(mod.PageMap, filepath.Dir(path), lang, keep...)
 		if err != nil {
 			p.Err = err
 			p.Pages = mod.ResolvePages(missionPageName, layers...)

@@ -2407,7 +2407,9 @@ func (v *Viewer) SetRuins(on bool) { v.ruinedStructures = on }
 
 // MapStructure is a read-only mission structure snapshot.
 type MapStructure struct {
-	ID        uint32
+	ID uint32
+	// Name is the structure's own name, "" where its class names it.
+	Name      string
 	Health    uint16
 	MaxHealth uint16
 	Cell      image.Point

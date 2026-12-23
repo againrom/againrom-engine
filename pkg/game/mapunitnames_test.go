@@ -7,10 +7,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
@@ -22,14 +24,14 @@ import (
 // skips a line without an id from 1 to 65535 or without a name and keeps an
 // id's first line; the writer orders the lines by id and ends each with CRLF.
 func TestUnitNamesPageReadsAndWritesItsLines(t *testing.T) {
-	got := unitNames(" 12 = Bjorn \r\n0=Zero\r\nx=Bad\r\n12=Second\r\n7=\r\n65536=Big\r\nno line\r\n3=Ann")
-	if want := map[uint16]string{12: "Bjorn", 3: "Ann"}; !maps.Equal(got, want) {
-		t.Fatalf("read %v, want %v", got, want)
+	got, bad := readPlacedNames(" 12 = Bjorn \r\n0=Zero\r\nx=Bad\r\n12=Second\r\n7=\r\n65536=Big\r\nno line\r\n3=Ann")
+	if want := map[uint16]string{12: "Bjorn", 3: "Ann"}; !maps.Equal(got, want) || !slices.Equal(bad, []int{2, 3, 4, 5, 6, 7}) {
+		t.Fatalf("read %v, want %v; bad lines %v", got, want, bad)
 	}
-	if b := unitNamesText(got); string(b) != "3=Ann\r\n12=Bjorn\r\n" {
+	if b := placedNamesText(got); string(b) != "3=Ann\r\n12=Bjorn\r\n" {
 		t.Fatalf("wrote %q", b)
 	}
-	if unitNamesText(nil) != nil && len(unitNamesText(nil)) != 0 {
+	if placedNamesText(nil) != nil && len(placedNamesText(nil)) != 0 {
 		t.Fatal("an empty page has lines")
 	}
 }
@@ -55,28 +57,28 @@ func TestEditorUnitNameInBothViews(t *testing.T) {
 						words.UnitNames[i] = "Kind"
 					}
 					s.inspector.panelWords, s.unitViews = &words, nil
-					id, err := unitID(s.model, 0)
+					id, err := placedNumber(s.model, namedUnit, 0)
 					if err != nil || id == 0 {
 						t.Fatalf("the fixture unit has id %d: %v", id, err)
 					}
 					name := map[string]string{"": "Bjorn the Red", "russian": "Бьорн Рыжий"}[lang]
 					e, c := motionWindow(t, s, lang, plain, treeOpen)
 					fields := e.ObjectFields()
-					f := fields[fieldIndex(t, fields, unitNameField)]
+					f := fields[fieldIndex(t, fields, placedNameField)]
 					if !f.Text || !f.Inherit || f.TextValue != "" || f.Inherited != "Kind" {
 						t.Fatalf("empty name: text %v inherit %v value %q shows %q", f.Text, f.Inherit, f.TextValue, f.Inherited)
 					}
 					if plain {
-						if block := e.UnitFieldPlaces()[unitNameField]; block != "card" {
+						if block := e.UnitFieldPlaces()[placedNameField]; block != "card" {
 							t.Fatalf("the basic view stands the name in %q", block)
 						}
 					}
-					typeText(t, e, c, unitNameField, name)
+					typeText(t, e, c, placedNameField, name)
 					line := fmt.Sprintf("%d=%s\r\n", id, name)
 					if got := string(s.workspace.Pages[unitNamesPage]); got != line || !bytes.Equal(s.model.Bytes(), raw) {
 						t.Fatalf("page %q (want %q), map changed %v", got, line, !bytes.Equal(s.model.Bytes(), raw))
 					}
-					if f := e.ObjectFields()[fieldIndex(t, e.ObjectFields(), unitNameField)]; f.TextValue != name {
+					if f := e.ObjectFields()[fieldIndex(t, e.ObjectFields(), placedNameField)]; f.TextValue != name {
 						t.Fatalf("the field shows %q after the edit", f.TextValue)
 					}
 					if subject, ok := e.UnitCharacterSubject(); ok {
@@ -87,14 +89,14 @@ func TestEditorUnitNameInBothViews(t *testing.T) {
 						t.Fatal("the basic view shows no card")
 					}
 					refused, rc := motionWindow(t, s, lang, plain, treeOpen)
-					typeText(t, refused, rc, unitNameField, strings.Repeat("x", maxUnitNameRunes+1))
+					typeText(t, refused, rc, placedNameField, strings.Repeat("x", maxPlacedNameRunes+1))
 					if string(s.workspace.Pages[unitNamesPage]) != line {
 						t.Fatal("a name over the limit was written")
 					}
-					if !strings.Contains(strings.Join(refused.PopupLines(), "\n"), fmt.Sprint(maxUnitNameRunes)) {
+					if !strings.Contains(strings.Join(refused.PopupLines(), "\n"), fmt.Sprint(maxPlacedNameRunes)) {
 						t.Fatalf("a long name refused without its limit: %q", refused.PopupLines())
 					}
-					typeText(t, e, c, unitNameField, "")
+					typeText(t, e, c, placedNameField, "")
 					if _, ok := s.workspace.Pages[unitNamesPage]; ok {
 						t.Fatal("an emptied name left the page")
 					}
@@ -117,7 +119,7 @@ func TestEditorUnitNameInBothViews(t *testing.T) {
 // back the names page and the record together.
 func TestEditorUnitNameAndSpeedAreOneUndoStep(t *testing.T) {
 	s, raw := viewsMap(t)
-	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: unitNameField, Text: true, TextValue: "Bjorn"}, {Key: "speed", Value: 37}}); err != nil {
+	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: placedNameField, Text: true, TextValue: "Bjorn"}, {Key: "speed", Value: 37}}); err != nil {
 		t.Fatal(err)
 	}
 	rec, _ := s.model.UnitRecord(0)
@@ -200,7 +202,7 @@ func TestEditorUnitOverridesSurviveSaveAsAndAMod(t *testing.T) {
 	if _, err := s.model.Place(mapedit.KindUnit, overrideUnitRecord(t, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: unitNameField, Text: true, TextValue: "Bjorn"},
+	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: placedNameField, Text: true, TextValue: "Bjorn"},
 		{Key: "speed", Value: 37}, {Key: "sight", Value: 7}, {Key: "facing", Value: 3}}); err != nil {
 		t.Fatal(err)
 	}
@@ -247,23 +249,47 @@ func TestEditorUnitOverridesSurviveSaveAsAndAMod(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := fresh.Document().Edits.(*mapInspectionEdits)
-	if got := reopened.authoredUnitNames()[5]; got != "Bjorn" {
+	if got := reopened.ownNames(namedUnit)[5]; got != "Bjorn" {
 		t.Fatalf("the reopened package names unit 5 %q", got)
 	}
 }
 
-// A mod's names page is served beside its other mission texts under the
-// mission number, and the game reads it from there.
+// A mod's names pages are served beside its other mission texts under the
+// mission number, and the game reads them from there in the font's bytes, on
+// a Russian install of either game.
 func TestModServesTheUnitNamesPage(t *testing.T) {
-	f := guestFixtureFront(t)
-	decl := guestDecl()
-	decl.TextFiles[unitNamesPage] = []byte("5=Bjorn\r\n")
-	if _, err := f.SetModMissions(mod.MissionData{Missions: []mod.Mission{decl}}); err != nil {
-		t.Fatal(err)
-	}
-	src := f.Archives.Containers
-	if got := missionUnitNames(src, InstallTextCode(src, tableEdition(f.Table)), 25); got[5] != "Bjorn" || len(got) != 1 {
-		t.Fatalf("the game reads %v", got)
+	const dos = "\x91\xe2\xa0\xe0\xa0\xef"
+	for _, tc := range []struct {
+		game        base.Game
+		page, shown string
+	}{
+		{base.GameROM1, "Старая", dos},
+		{base.GameROM1, dos, dos},
+		{base.GameROM2, "Старая", dos},
+		{base.GameROM2, "\ufeff7=Старая", dos},
+		{base.GameROM2, dos, dos},
+		{base.GameROM2, "\xd1\xf2\xe0\xf0\xe0\xff", dos},
+	} {
+		game, line := tc.game, []byte("7="+strings.TrimPrefix(tc.page, "\ufeff7=")+"\r\n")
+		if strings.HasPrefix(tc.page, "\ufeff") {
+			line = append([]byte("\ufeff"), line...)
+		}
+		f := guestFixtureFront(t)
+		f.Archives.Containers.Overlay(LanguagePath, func() ([]byte, error) { return []byte("1"), nil })
+		f.Archives.Base.Profile.Game = game
+		address, _ := MissionMap(10)
+		f.Archives.Containers.Overlay(address, func() ([]byte, error) { return guestMapBytes(), nil })
+		decl := mod.Mission{Mod: "m", File: mod.MissionsFile, Line: 2, Kind: mod.MissionReplace, Key: "k", Number: 10,
+			TextFiles: map[string][]byte{unitNamesPage: line, structureNamesPage: line}}
+		if _, err := f.SetModMissions(mod.MissionData{Missions: []mod.Mission{decl}}); err != nil {
+			t.Fatal(err)
+		}
+		got := missionPlacedNames(f.Archives.Containers, f.textCode(), 10)
+		for kind, names := range got {
+			if names[7] != tc.shown || len(names) != 1 {
+				t.Fatalf("%s, page %q: the game reads %s as %q", game, tc.page, placedNameRows[kind].page, names[7])
+			}
+		}
 	}
 }
 

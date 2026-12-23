@@ -164,7 +164,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).stockLink},
 	{ID: "mod-message-text", Error: false,
 		Authority: "MISSION-TEXT-005, TRIG-MSGLIMIT-050; the mod's texts folder",
-		Meaning:   "the script sends a message number that the mod's texts folder gives no event page for, and the install holds none either; or a text file of the folder holds a character this base cannot show",
+		Meaning:   "the script sends a message number that the mod's texts folder gives no event page for, and the install holds none either; or a text file of the folder holds a character this base cannot show, or a line of a names page names nothing",
 		run:       (*mapCheck).modMessageText},
 	{ID: "outside-campaign", Error: false,
 		Authority: "R2-ENGINE-5588; the map's text file",
@@ -1069,7 +1069,7 @@ func (c *mapCheck) modMessageText() []mapHit {
 	if c.pages == nil {
 		return nil
 	}
-	return append(c.modMissingPages(c.pages), c.modDroppedCharacters(c.pages)...)
+	return slices.Concat(c.modMissingPages(c.pages), c.modDroppedCharacters(c.pages), c.badNameLines(c.pages))
 }
 
 // outsideCampaign names each action node that sets a sub-objective's state
@@ -1088,6 +1088,12 @@ func (c *mapCheck) outsideCampaign() []mapHit {
 	return out
 }
 
+// pageFolder is the folder of the pages: a row with no texts folder holds
+// them beside its map.
+func pageFolder(p *mod.MissionPages) string {
+	return cmp.Or(p.Entry.Texts, mod.MissionPlace{Map: p.Entry.Map}.Pages(""))
+}
+
 // modDroppedCharacters names, once per file, a character of a UTF-8 file in the
 // entry's texts folder that the running base cannot show after the plain-form
 // table of the mod text encoder.
@@ -1101,8 +1107,7 @@ func (c *mapCheck) modDroppedCharacters(p *mod.MissionPages) []mapHit {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	// A row with no texts folder holds its pages beside its map.
-	folder := cmp.Or(p.Entry.Texts, mod.MissionPlace{Map: p.Entry.Map}.Pages(""))
+	folder := pageFolder(p)
 	var out []mapHit
 	for _, name := range names {
 		if r, dropped := ModTextDropped(p.Pages[name].Bytes, selector); dropped {

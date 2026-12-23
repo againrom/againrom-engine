@@ -247,7 +247,9 @@ type builtDocument struct {
 	// dialogues are the workspace's dialogue files: the used-by lists follow
 	// the replies they hold.
 	dialogues map[string][]byte
-	doc       ui.InspectionDocument
+	// names are the structures' own names, which their labels show.
+	names map[uint16]string
+	doc   ui.InspectionDocument
 }
 
 // keptDocument is the map's document, built again only when something it
@@ -269,7 +271,8 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	if w != nil {
 		dialogues = w.Dialogues
 	}
-	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) && maps.EqualFunc(k.dialogues, dialogues, bytes.Equal) {
+	names := w.ownNames(namedStructure)
+	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) && maps.EqualFunc(k.dialogues, dialogues, bytes.Equal) && maps.Equal(k.names, names) {
 		d := ownDocument(&k.doc)
 		if d.Script != nil {
 			x.messageTargets(d.Script.Targets, w, rowFor(m).messages)
@@ -279,7 +282,7 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	s.built = nil
 	d, err := x.inspectModel(m, s.source, w)
 	if err == nil {
-		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), dialogues: maps.Clone(dialogues), doc: *ownDocument(d)}
+		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), dialogues: maps.Clone(dialogues), names: names, doc: *ownDocument(d)}
 	}
 	return d, err
 }
@@ -606,7 +609,7 @@ func (s *mapInspectionEdits) unitFields(index int, fields []mapedit.Field) []ui.
 				return nil
 			}
 		case unitName:
-			out = append(out, s.nameField(index))
+			out = append(out, s.nameField(namedUnit, index, s.unitKindName(index)))
 		case unitSpeakerKeys:
 			if template != nil {
 				out = append(out, s.speakerField(index))
@@ -702,8 +705,9 @@ type recordSection struct {
 	end   func(s *mapInspectionEdits, index int, locked bool) []ui.InspectionField
 }
 
-// recordSections are the sections of the record panel by kind: a loot stock's
-// recipe fields, the player's note and the trigger order.
+// recordSections are the sections of the record panel by kind: a structure's
+// own name, a loot stock's recipe fields, the player's note and the trigger
+// order.
 var recordSections map[mapedit.Kind]recordSection
 
 // init fills recordSections apart from its declaration: the writers reach the
@@ -713,6 +717,12 @@ func init() {
 		mapedit.KindLoot: {after: func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField {
 			if element, part, ok := stockItemField(f.Key); ok && part == "recipe" {
 				return s.stockRecipeFields(index, element)
+			}
+			return nil
+		}},
+		mapedit.KindStructure: {after: func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField {
+			if f.Key == "kind" {
+				return []ui.InspectionField{s.nameField(namedStructure, index, s.structureClassName(index))}
 			}
 			return nil
 		}},
@@ -796,7 +806,7 @@ func unitSections(out []ui.InspectionField) []ui.InspectionField {
 		if f.Inherit {
 			f.Section = "stats"
 		}
-		if f.Key == "face" || f.Key == "sex" || f.Key == unitNameField {
+		if f.Key == "face" || f.Key == "sex" || f.Key == placedNameField {
 			f.Section = "identity"
 		}
 		if f.Key == "speaker" {
@@ -944,8 +954,8 @@ func (s *mapInspectionEdits) SetFields(kind ui.RecordKind, index int, values []u
 		for _, v := range todo {
 			var c bool
 			var err error
-			if k == mapedit.KindUnit && v.Key == unitNameField {
-				c, err = s.setUnitName(m, index, v.TextValue)
+			if named, ok := placedNameOf(k, v.Key); ok {
+				c, err = s.setPlacedName(m, named, index, v.TextValue)
 			} else if v.Text {
 				c, err = setTextFieldOn(m, k, index, v.Key, v.TextValue)
 			} else if v.New {
@@ -1116,7 +1126,8 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 			return false, err
 		}
 	}
-	if old, err := m.FieldValue(k, index, key); err != nil || old == value && len(look) == 0 {
+	old, err := m.FieldValue(k, index, key)
+	if err != nil || old == value && len(look) == 0 {
 		return false, err
 	}
 	if k == mapedit.KindEnchantment && strings.HasPrefix(f.Label, "editor.cast.") && (value < f.Min || value > f.Max) {
@@ -1143,6 +1154,8 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	switch f.Check {
 	case mapedit.CheckStructureKind:
 		err = s.inspector.checkStructureKind(value)
+	case mapedit.CheckStructureIdentity:
+		err = s.renumberName(m, k, index, uint16(old))
 	case mapedit.CheckItemCode:
 		if value != 0 {
 			err = s.inspector.checkItem(value)
@@ -1420,11 +1433,11 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// A map whose own file holds its pages inside is saved with them or not
 	// at all: the pages go into the record or into the folder, and a save
 	// that can do neither writes nothing. A map whose row keeps no page files
-	// has no pages beside it; its edited text file goes into the mod holding
-	// the map.
+	// has only its names pages beside it; its edited text file goes into the
+	// mod holding the map.
 	c := mapCompanions{texts: s.sectionsForSave(), own: true}
 	kept := false
-	if pageFiles && !s.TextsInside() {
+	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
 		_, kept, _ = s.sourceTexts()
 		if c.pages, err = s.pagesForSave(); err != nil {
 			if kept {

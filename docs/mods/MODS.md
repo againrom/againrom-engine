@@ -1482,7 +1482,7 @@ add a mission; see Campaign flow below.
 | `key` | required; 1 to 32 of a-z, 0-9 and `_`, starting with a letter |
 | `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission); a campaign row numbered 1 to 9 adds a side mission of chapter 0, offered in the first town the player reaches |
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
-| `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
+| `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, `units.txt`, the names of the map's placed units, and `structures.txt`, the names of its placed buildings. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were; `units.txt` and `structures.txt` on a Russian second-game install follow the rule under "A building's window". A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
@@ -3986,6 +3986,33 @@ texts. The game's card and message lines show that name, and a saved game
 shows it again after loading. A person keeps an authored speed and sight
 only until his first equip, training or potion after a load.
 
+A building's window, in both views and for maps of both games, sets the
+building's Name (`Имя`), under the rules of a unit's name (DIV-6924). An empty
+Name shows the class's name and keeps it. The name goes into the mission page
+`structures.txt`: one line `<script number>=<name>` per named building, in the
+same folders and languages as `units.txt`. The number is the one a script
+names the building by (Script target; record word +0x12). A building numbered 0
+takes no name, and buildings that share a number share the name. A copy or a
+paste takes a number of its own and no name. The line of a deleted building
+stays in the page and names whatever record takes its number later. A new
+Script target moves the line with the building. The editor shows
+`<name> (<class>)` in the record list, the window title, the status strip and
+the script's choices. In the game the name stands on the building's card and
+in an inn errand that names the nearest building, also after its ruin and
+after loading. In a network game each computer reads the page from its own
+copy of the mod, as `units.txt`; no name is sent. The map check names a line
+of either page that is not `<number>=<name>`, repeats a number or holds a name
+over 32 characters, with its file and line number.
+
+Write both names pages in UTF-8, with or without a byte-order mark. On a
+Russian install of the second game a page that is not UTF-8 is read as CP1251,
+the code page of that install's own texts, unless it is in CP866: more of its
+bytes lie in 0x80..0xAF, letters of CP866 alone, than in 0xC0..0xDF and
+0xF0..0xFF, letters of CP1251 alone. The first game reads such a page as CP866.
+A second-game map opens whatever other files its `<stem>.text` folder holds;
+while a file there is no mission page, a save leaves the folder as it is and
+says that the names are not written.
+
 The detailed view also sets a unit's Maximum health, its Gold and its Loot
 (DIV-4945, DIV-4946). Maximum health, 0..32767, replaces the derived maximum
 (empty keeps it) and caps the unit's health; it is the record's +0x28, which
@@ -4157,7 +4184,7 @@ of one message for a conversation.
 
 X edits mission pages. Enter after the page name continues directly into its
 body. Tab still switches the fields. Supported pages are `title.txt`, `briefing.txt`, `briefmap.txt`,
-`units.txt`, `eventNN.txt`, `tipsNN.txt` and `subobjectiveN.txt` (N 0 to 15); event and tip numbers use at least
+`units.txt`, `structures.txt`, `eventNN.txt`, `tipsNN.txt` and `subobjectiveN.txt` (N 0 to 15); event and tip numbers use at least
 two digits and can exceed 99. Shift+Enter inserts a new line, Ctrl+A selects the field and Enter applies
 it. Pages use UTF-8; an unrepresentable character or an oversized page is
 refused with the entered text retained. The text window's title names the page

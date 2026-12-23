@@ -36,7 +36,7 @@ func (c *inspectionUnitViews) forSource(model *mapedit.Editor) {
 }
 
 func (s *mapInspectionEdits) unitViewCache() *inspectionUnitViews {
-	names := s.authoredUnitNames()
+	names := s.ownNames(namedUnit)
 	if s.unitViews == nil || s.unitViews.model != s.model || !maps.Equal(s.unitViews.names, names) {
 		s.unitViews = &inspectionUnitViews{model: s.model, names: names}
 	}
@@ -77,14 +77,11 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 		return nil, nil, err
 	}
 	mw := started.view
-	mw.authoredNames = make(map[uint16]string, len(c.names))
-	for id, name := range c.names {
-		mw.authoredNames[id] = name
-	}
+	mw.authoredNames[namedUnit] = c.names
 	c.entities = mw.entityDraws()
 	// The same builder without the names page is the name an empty field
 	// leaves the unit.
-	mw.authoredNames, c.kindNames = nil, make(map[int]string, len(c.entities))
+	mw.authoredNames, c.kindNames = placedNames{}, make(map[int]string, len(c.entities))
 	for _, entity := range c.entities {
 		c.kindNames[int(entity.ID)] = mw.shownName(sim.EntityID(entity.ID))
 	}

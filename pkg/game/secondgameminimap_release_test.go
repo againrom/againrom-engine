@@ -88,7 +88,10 @@ func TestReleaseSecondGameMinimapMarks(t *testing.T) {
 	}
 
 	// The signpost is the map's one-cell structure nearest the hero.
-	owners := mw.structureOwnerSlots()
+	owners := map[sim.StructureID]uint32{}
+	for _, s := range mw.structureDraws() {
+		owners[sim.StructureID(s.ID)] = s.Owner
+	}
 	var post sim.Structure
 	best := -1
 	var mounds []sim.Structure

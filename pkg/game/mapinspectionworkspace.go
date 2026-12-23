@@ -225,15 +225,24 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		return nil
 	}
 	// A row that keeps page files reads them; a row whose pages are sections
-	// of a text file reads that file.
-	if !s.row().pageFiles() {
+	// of a text file reads that file, and its names pages. Any other file of
+	// its texts folder is nothing to it, and a folder it cannot read is told
+	// in the open's note.
+	keeps, only := missionPageName, []func(string) bool(nil)
+	sections := !s.row().pageFiles()
+	if sections {
 		s.openSectionFile(w)
-	} else if p := x.editorPages(s.source); p != nil {
-		if p.Err != nil {
+		keeps, only = placedNamePage, []func(string) bool{placedNamePage}
+	}
+	if p := x.editorPages(s.source, only...); p != nil {
+		if p.Err != nil && !sections {
 			return p.Err
 		}
+		if p.Err != nil {
+			s.openNote = x.inLanguage(p.Err).Error()
+		}
 		for name, b := range p.Files() {
-			if missionPageName(name) {
+			if keeps(name) {
 				w.Pages[name] = bytes.Clone(b)
 			}
 		}

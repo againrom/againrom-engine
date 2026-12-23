@@ -931,6 +931,7 @@ var (
 	heroPictureSource     = &textSource{address: HeroPictureAddress}
 	missionPageDirSource  = &textSource{address: mainPrefix + "text/battle/m%d/", numbered: true}
 	unitNamesSource       = &textSource{address: mainPrefix + "text/battle/m%d/" + unitNamesPage, numbered: true, codec: fontBytes, limit: 1 << 20}
+	structureNamesSource  = &textSource{address: mainPrefix + "text/battle/m%d/" + structureNamesPage, numbered: true, codec: fontBytes, limit: 1 << 20}
 	innNPCTextSource      = &textSource{address: mainPrefix + "text/inn/npc/npc%02dm%d.txt", numbered: true, zeroFirst: true}
 	innMercenarySource    = &textSource{address: mainPrefix + "text/inn/mercenary/npc%02d.txt", numbered: true}
 	shopTalkTextSource    = &textSource{address: mainPrefix + "text/shop/npc31m%d.txt", numbered: true}
@@ -1261,6 +1262,31 @@ func headerTrailingSpace(source string, start int) bool {
 // EncodeInstallTextFile's bytes in the install's code page under c.
 func (c TextCode) modTextFile(b []byte, selector int) []byte {
 	return c.FileBytes(EncodeInstallTextFile(b, selector))
+}
+
+// modNamesPage is modTextFile for a mod's names page. A page that is neither
+// UTF-8 nor DOS Cyrillic is in the install's own file bytes and keeps them.
+func (c TextCode) modNamesPage(b []byte, selector int) []byte {
+	if !utf8.Valid(b) && !dosCyrillic(b) {
+		return slices.Clone(b)
+	}
+	return c.modTextFile(b, selector)
+}
+
+// dosCyrillic tells DOS from Windows Cyrillic by the bytes that are letters
+// in one of the two alone: more of 0x80..0xAF than of 0xC0..0xDF and
+// 0xF0..0xFF is DOS. The letters both write in 0xE0..0xEF decide nothing.
+func dosCyrillic(b []byte) bool {
+	dos, windows := 0, 0
+	for _, c := range b {
+		switch {
+		case c >= 0x80 && c <= 0xAF:
+			dos++
+		case c >= 0xC0 && c <= 0xDF, c >= 0xF0:
+			windows++
+		}
+	}
+	return dos > windows
 }
 
 // modTextOf is modTextFile's inverse: an install text file as a mod's UTF-8

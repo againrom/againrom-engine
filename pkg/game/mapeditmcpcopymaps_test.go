@@ -235,8 +235,8 @@ func TestCopyBetweenMapsRefusesWholeOnOneRefusal(t *testing.T) {
 }
 
 // copy_mod_maps adds another mod's map that replaces mission 30 with its
-// page, as a mission replacing 30, and the saved mod reads it back with the
-// page; a second copy of it is refused, for 30 is replaced already.
+// pages, as a mission replacing 30, and the saved mod reads it back with the
+// pages; a second copy of it is refused, for 30 is replaced already.
 func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	f, e, spare, dir := makeMapEditor(t, "")
 	e.Layout(1920, 1080)
@@ -246,7 +246,9 @@ func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	other := writeNamedEditorMod(t, t.TempDir(), "other", "[[mission]]\nkind='replace'\nkey='ford'\nnumber=30\nmap='maps/ford.alm'\n")
 	page := []byte("<part=1>\nFord")
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.alm"), raw)
+	names := []byte("7=Old Ford\r\n")
 	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", "event01.txt"), page)
+	writeTestPlayInput(t, filepath.Join(other, "maps", "ford.text", structureNamesPage), names)
 	tool, must := editorMCP(t, e)
 	args := map[string]any{"from_mod": other, "to_mod": "ambush", "maps": []string{"maps/ford.alm"}}
 	report := commandReport(t, must("copy_mod_maps", args))
@@ -264,9 +266,11 @@ func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	if row, ok := rowOf(d, added); !ok || row.Kind != "replace" || row.Number != 30 {
 		t.Fatalf("the row of %s is %+v", added, row)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(strings.TrimSuffix(added, ".alm")+".text/event01.txt")))
-	if err != nil || !bytes.Equal(b, page) {
-		t.Fatalf("the saved page reads %q (%v)", b, err)
+	for name, want := range map[string][]byte{"event01.txt": page, structureNamesPage: names} {
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(strings.TrimSuffix(added, ".alm")+".text/"+name)))
+		if err != nil || !bytes.Equal(b, want) {
+			t.Fatalf("the saved %s reads %q (%v)", name, b, err)
+		}
 	}
 }
 

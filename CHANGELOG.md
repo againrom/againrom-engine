@@ -207,6 +207,8 @@ modder or developer can notice gets no entry.
 - [BASE] The frame of a portrait in a notice window is now drawn as in the original; before, its edges were stretched.
 - [ROM1] The list of cutscenes now looks as in the original: each line in its own frame, the chosen one darkened.
 - [BASE] With Russian text, a capital Yo typed in a hero's name or a save's name is now written as a capital Ye; before, the key did nothing.
+- [BASE] A building on a map can carry a name of its own, given by the map's author: the game shows it wherever it showed the name of the building's kind; the editor's building window has a Name line for it.
+- [ROM2] On a Russian install, a name a mod gives to one unit on a map in a UTF-8 page shows in the right letters; before, its letters were replaced by others.
 
 ### For map makers and modders
 

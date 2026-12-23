@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"againrom/pkg/mapload"
 	"againrom/pkg/render/text"
 	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
@@ -433,14 +432,16 @@ func (t *townScreen) questRegion(w *sim.World, at image.Point) string {
 	return mainWord(&t.in.Words, mainSlotQuestRegion+row*questRegionSide+col, false)
 }
 
-// questLandmark is the display name of the structure nearest to at: the
-// building text line of its class, the name the structure card shows, with the
-// data table's name when the text has none.
+// questLandmark is the name the structure card shows for the structure
+// nearest to at.
 func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
 	best, name := -1, ""
+	var live *mapWorld
+	if t.visit != nil {
+		live = t.visit.live
+	}
 	for _, s := range w.Structures() {
-		_, n, _ := mapload.BuildingName(t.in.Table, uint32(s.Kind))
-		n = ui.BuildingDisplayName(&t.in.Words, int(uint8(s.Kind)), n)
+		n := live.structureShownName(s, t.in.Table, &t.in.Words)
 		if n == "" {
 			continue
 		}

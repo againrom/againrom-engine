@@ -38,7 +38,7 @@ func TestEditorModUnitNameTravelsAsAPageEdit(t *testing.T) {
 	}
 	s = e.Document().Edits.(*mapInspectionEdits)
 	const line = "5=Bjorn\r\n"
-	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: unitNameField, Text: true, TextValue: "Bjorn"}}); err != nil {
+	if _, err := s.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: placedNameField, Text: true, TextValue: "Bjorn"}}); err != nil {
 		t.Fatal(err)
 	}
 	modPage := func() string {
@@ -97,7 +97,7 @@ func TestEditorModUnitNameTravelsAsAPageEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := doc.Edits.(*mapInspectionEdits).authoredUnitNames()[5]; got != "Bjorn" {
+	if got := doc.Edits.(*mapInspectionEdits).ownNames(namedUnit)[5]; got != "Bjorn" {
 		t.Fatalf("the reopened package names unit 5 %q", got)
 	}
 }

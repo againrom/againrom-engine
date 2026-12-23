@@ -248,4 +248,13 @@ func TestStructureCardNameIsTheInstalledBuildingName(t *testing.T) {
 	if s, ok := v.inspectionPanel(ref); !ok || s.Name != "Installed gate" {
 		t.Fatalf("with an installed name the card reads %q, %v", s.Name, ok)
 	}
+	for i := range v.structureStates {
+		v.structureStates[i].Name = "Old Tower"
+	}
+	if s, ok := v.inspectionPanel(ref); !ok || s.Name != "Old Tower" {
+		t.Fatalf("a structure with its own name reads %q, %v", s.Name, ok)
+	}
+	if lines, ok := v.structureReadoutLines(ref); !ok || lines[0] != "Old Tower" {
+		t.Fatalf("the selected structure's lines read %q, %v", lines, ok)
+	}
 }
