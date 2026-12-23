@@ -553,16 +553,15 @@ func deliveryTownPaused(w *deliveryWitness) {
 	if w.app.Screen() != ui.ScreenLoad {
 		w.t.Fatal("ordinary F3 did not open LOAD over the school", w.app.Screen())
 	}
-	w.check(w.app.HeadlessKey("escape"))
-	if w.app.Screen() != ui.ScreenGameMenu {
-		w.t.Fatal("LOAD cancel did not return to temporary menu")
-	}
 	w.check(w.app.HeadlessStep())
 	deliveryTownRetained(w, response, responsePlayer, responsePhase, true)
 	menu := deliveryTownState(w, "during-menu")
 	deliveryTownEqual(w, responseBefore, menu)
 	w.receipt("during-menu")
-	w.check(w.app.HeadlessGameMenuAction("return"))
+	w.check(w.app.HeadlessKey("escape"))
+	if w.app.Screen() != ui.ScreenTown || s.room != roomSchool {
+		w.t.Fatal("LOAD cancel did not return to the school", w.app.Screen(), s.room)
+	}
 	w.check(w.app.HeadlessStep())
 	deliveryTownRetained(w, response, responsePlayer, responsePhase, false)
 	returned := deliveryTownState(w, "after-menu-return")

@@ -474,16 +474,14 @@
       "command": "pointer",
       "action": "move",
       "at": {
-        "doll_slot": 1,
-        "offset_x": 3,
-        "offset_y": 3
+        "pack_cell": 0
       }
     },
     {
       "command": "pointer",
       "action": "release",
       "at": {
-        "doll_slot": 1
+        "pack_cell": 0
       }
     },
     {
@@ -689,11 +687,16 @@
     },
     {
       "command": "pointer",
-      "action": "move",
+      "action": "release",
       "at": {
-        "doll_slot": 1,
-        "offset_x": 6,
-        "offset_y": 6
+        "doll_slot": 1
+      }
+    },
+    {
+      "command": "pointer",
+      "action": "press",
+      "at": {
+        "doll_slot": 1
       }
     },
     {

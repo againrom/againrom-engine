@@ -152,9 +152,6 @@ func TestReleaseSavedTypedLabelKeepsItsBytes(t *testing.T) {
 	if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenTown {
 		t.Fatal("LOAD to town", err)
 	}
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
 	for _, block := range [][2]int{{0xc0, 0xdf}, {0xe0, 0xff}} {
 		var label string
 		var wantBytes []byte
@@ -168,6 +165,7 @@ func TestReleaseSavedTypedLabelKeepsItsBytes(t *testing.T) {
 			wantBytes = append(wantBytes, stored)
 		}
 		dir := filepath.Join(store.Dir, fmt.Sprintf("Typed %d", block[0]))
+		openMissionGameMenu(t, app)
 		if err := app.HeadlessGameMenuAction("save"); err != nil {
 			t.Fatal(err)
 		}

@@ -151,8 +151,8 @@ func escortF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (string, 
 	if err := app.HeadlessSaveEdit(dir, name, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessSaveAction("save"); err != nil {
-		t.Fatal(err)
+	if err := app.HeadlessSaveAction("save"); err != nil || app.Screen() != ui.ScreenMap {
+		t.Fatal("SAVE return to GAME", err, app.Screen())
 	}
 	if f.live.world.Hash() != before {
 		t.Fatal("escort F2 SAVE changed World")
@@ -168,9 +168,6 @@ func escortColdCheckpoint(t *testing.T, f *FrontEnd, app *ui.App, actor sim.Enti
 	t.Helper()
 	escortNativeContinuation(t, f)
 	dir, wire := escortF2Save(t, f, app, name)
-	if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
-		t.Fatal("SAVE return to GAME", err, app.Screen())
-	}
 	cold, _ := castOrderSession(t, dir)
 	if cold.live.world.Hash() != f.live.world.Hash() {
 		logCurrentCarrierDiff(t, f.live.world, cold.live.world)
@@ -445,9 +442,6 @@ func TestReleasePlayerDefenderInstalledHealSAVColdLoadAndNative(t *testing.T) {
 	}
 	escortNativeContinuation(t, f)
 	dir, _ := escortF2Save(t, f, app, "Defender heal")
-	if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
-		t.Fatal("SAVE return to GAME", err, app.Screen())
-	}
 	cold, _ := castOrderSession(t, dir)
 	if f.live.world.Hash() != cold.live.world.Hash() {
 		t.Fatal("cold LOAD changed the defender's admitted Heal")

@@ -69,8 +69,8 @@ func castOrderF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (strin
 	if err := app.HeadlessSaveEdit(dir, name, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessSaveAction("save"); err != nil {
-		t.Fatal(err)
+	if err := app.HeadlessSaveAction("save"); err != nil || app.Screen() != ui.ScreenMap {
+		t.Fatal("SAVE return to GAME", err, app.Screen())
 	}
 	if f.live.world.Hash() != before {
 		t.Fatal("F2 SAVE changed the current World")

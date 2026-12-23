@@ -104,6 +104,7 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 			if err != nil || !prefs.Enabled || prefs.Minutes != 5 {
 				t.Fatal("installed Cancel persisted", prefs, err)
 			}
+			openMissionGameMenu(t, app)
 			action("game-options")
 			action("autosave-minutes")
 			action("page-return")
@@ -111,6 +112,8 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 			if err != nil || !prefs.Enabled || prefs.Minutes != 6 {
 				t.Fatal("installed OK persistence", prefs, err)
 			}
+			openMissionGameMenu(t, app)
+			action("game-options")
 			now = now.Add(6 * time.Minute)
 			if err := app.HeadlessStep(); err != nil {
 				t.Fatal(err)
@@ -121,7 +124,10 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 			for range 16 {
 				f.live.tick()
 			}
-			action("return")
+			action("options-cancel")
+			if err := app.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
 			for attempts := 0; f.live.view.NoticeOpen() && attempts < 32; attempts++ {
 				if _, err := os.Stat(path); !os.IsNotExist(err) {
 					t.Fatal("dialogue admitted timed write", err)

@@ -121,10 +121,10 @@ var latchSites = []struct {
 			t.Fatal(err)
 		}
 		s := latchSite{app: a, inside: midOf(questButtonRect), elsewhere: image.Pt(questButtonRect.Max.X+4, questButtonRect.Min.Y+4),
-			count: func() int { return boolCount(a.flow.menuPage == gameMenuRoot) },
-			other: midOf(questButtonRect), otherDone: func() bool { return a.flow.menuPage == gameMenuRoot }}
+			count: func() int { return boolCount(a.Screen() == ScreenMap) },
+			other: midOf(questButtonRect), otherDone: func() bool { return a.Screen() == ScreenMap }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "objectives") }
+		s.back = func(t *testing.T) { a.flow.openGameMenu(ScreenMap); s.action(t, "objectives") }
 		return s
 	}},
 	{"sound options OK", func(t *testing.T) latchSite {
@@ -134,10 +134,10 @@ var latchSites = []struct {
 		}
 		ok := soundOptionRect(gameMenuPageReturn)
 		s := latchSite{app: a, inside: midOf(ok), elsewhere: image.Pt(ok.Max.X+4, ok.Min.Y+4),
-			count: func() int { return boolCount(a.flow.menuPage == gameMenuRoot) },
-			other: midOf(ok), otherDone: func() bool { return a.flow.menuPage == gameMenuRoot }}
+			count: func() int { return boolCount(a.Screen() == ScreenMap) },
+			other: midOf(ok), otherDone: func() bool { return a.Screen() == ScreenMap }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "sound-options") }
+		s.back = func(t *testing.T) { a.flow.openGameMenu(ScreenMap); s.action(t, "sound-options") }
 		return s
 	}},
 	{"save dialog cancel", func(t *testing.T) latchSite {
@@ -146,7 +146,7 @@ var latchSites = []struct {
 			count: func() int { return boolCount(a.Screen() != ScreenSave) },
 			other: midOf(saveControlRect(saveCancelControl)), otherDone: func() bool { return a.Screen() != ScreenSave }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "save") }
+		s.back = func(t *testing.T) { a.flow.openGameMenu(ScreenTown); s.action(t, "save") }
 		return s
 	}},
 	{"gold editor action", func(t *testing.T) latchSite {

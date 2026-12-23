@@ -1273,9 +1273,7 @@ func TestReleaseLoadCandidateKeepsTheLiveMissionUntilCommit(t *testing.T) {
 	if _, err := store.WriteOriginal("", validBytes); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("load"); err != nil {
 		t.Fatal(err)
 	}

@@ -68,7 +68,8 @@ func TestReleaseInstalledMapsKeepTheirBytesThroughTheSaveForm(t *testing.T) {
 }
 
 // stockKey lists the unit-owned loot records of a map, one line per record
-// (owner, position, gold, items), sorted.
+// (owner, position, gold, items with the enchantment each links), sorted: a
+// deleted sack's enchantments go too and later link numbers fall (ALM-364).
 func stockKey(t *testing.T, b []byte) []string {
 	t.Helper()
 	m, err := alm.Open(b)
@@ -81,9 +82,19 @@ func stockKey(t *testing.T, b []byte) []string {
 	}
 	var out []string
 	for _, r := range l.Records {
-		if !r.Ground() {
-			out = append(out, fmt.Sprint(r.Owner, r.X, r.Y, r.Gold, r.Elements))
+		if r.Ground() {
+			continue
 		}
+		line := fmt.Sprint(r.Owner, r.X, r.Y, r.Gold)
+		for _, el := range r.Elements {
+			line += fmt.Sprint(" ", el.Code, el.Field04)
+			if n := int(el.TileMarkerIndex); n > 0 && n <= len(m.Enchantments) {
+				line += fmt.Sprint(m.Enchantments[n-1])
+			} else if n > 0 {
+				t.Fatalf("owner %d item %#x links enchantment %d of %d", r.Owner, el.Code, n, len(m.Enchantments))
+			}
+		}
+		out = append(out, line)
 	}
 	sort.Strings(out)
 	return out

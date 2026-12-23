@@ -28,8 +28,9 @@ func TestReleaseShopStockMultiplierDefaultMatchesMain(t *testing.T) {
 			}
 		}
 	}
-	// Same items per shelf as before DIV-4164, with every scroll row at 51..100 (DIV-4870).
-	const mainDigest = "a0146eeb3396d221fd39b0cc5f0c0d5a1f239357b7c85fbf13697fd21433b4bb"
+	// Same items per shelf as before DIV-4164, with every scroll row at 51..100 (DIV-4870)
+	// and the weapons in SHOP-260's group order.
+	const mainDigest = "a19b1dfe856440b6f618faab068df91e61cc36fae6bd94a0ba41e9c986a9df62"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != mainDigest {
 		t.Fatalf("default stock digest %s, want main %s", got, mainDigest)
 	}

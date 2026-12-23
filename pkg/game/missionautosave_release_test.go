@@ -328,11 +328,8 @@ func TestReleaseMissionStartAutosaveRoutes(t *testing.T) {
 		if f.liveMission != 30 || f.live.world.Tick() != missionStartTick(f.live.world) {
 			t.Fatal("restart did not accept a fresh tick-zero mission")
 		}
-		if rows, err := store.List(); err != nil || len(rows) != 2 {
-			t.Fatal("restart did not allocate a second ordinary slot", rows, err)
-		}
-		if after, err := store.Read(row.Name); err != nil || !bytes.Equal(raw, after) {
-			t.Fatal("restart overwrote the earlier start file", err)
+		if rows, err := store.List(); err != nil || len(rows) != 1 || rows[0].Name != row.Name {
+			t.Fatal("restart did not replace the one restart save", rows, err)
 		}
 		missionAutosaveWitness(t, f, app, store, 30)
 	})

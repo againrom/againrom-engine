@@ -11,7 +11,6 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
-	"againrom/pkg/ui"
 )
 
 func TestReleaseRetreatPendingSAVColdLoadAndNextAction(t *testing.T) {
@@ -74,9 +73,6 @@ func TestReleaseRetreatPendingSAVColdLoadAndNextAction(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir, raw := castOrderF2Save(t, f, app, "Retreat pending")
-	if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
-		t.Fatal("SAVE return to GAME", err, app.Screen())
-	}
 	doc, err := sav.DecodeDocumentData(raw)
 	if err != nil {
 		t.Fatal(err)
@@ -149,9 +145,6 @@ func TestReleaseRetreatPendingSAVColdLoadAndNextAction(t *testing.T) {
 				t.Fatal("installed completion-clear dispatched or lost/advanced its physical carrier", continuing)
 			}
 			boundaryDir, boundaryRaw := castOrderF2Save(t, f, app, "Retreat completion clear")
-			if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
-				t.Fatal("completion-clear SAVE return to GAME", err, app.Screen())
-			}
 			boundaryDoc, err := sav.DecodeDocumentData(boundaryRaw)
 			if err != nil {
 				t.Fatal(err)

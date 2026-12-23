@@ -18,8 +18,8 @@ import (
 
 // writeEditorFrame draws the editor headless, checks that the window's text
 // overlay keeps every glyph outside cover, the hover lines, the open menu's
-// list, a window the chrome drew after the glyph and a card glyph an input
-// replaces, and writes the frame as a PNG to path when write is set. A glyph its own window's parts hide fails.
+// list, a window the chrome drew after the glyph, a card glyph an input
+// replaces and a glyph drawn again at its place, and writes the frame as a PNG to path when write is set. A glyph its own window's parts hide fails.
 func writeEditorFrame(t *testing.T, e *ui.MapEditor, path string, write bool, cover image.Rectangle) {
 	t.Helper()
 	writeEditorFrameSized(t, e, path, write, cover, image.Pt(1280, 800))
@@ -50,8 +50,15 @@ func writeEditorFrameSized(t *testing.T, e *ui.MapEditor, path string, write boo
 			inputs = append(inputs, r)
 		}
 	}
-	for i, ft := range e.TextFates() {
-		if ft.Fate == textsmooth.Hidden && (slices.ContainsFunc(covers, image.Pt(ft.Call.X, ft.Call.Y).In) || underLaterWindow(ft.Call, i, windows) || underCardInput(ft.Call, inputs)) {
+	fates := e.TextFates()
+	for i, ft := range fates {
+		// An open drop-down draws its box again, value and turned arrow.
+		again := func(l ui.TextFate) bool {
+			a, b := l.Call, ft.Call
+			return l.Fate == textsmooth.Kept && a.Y == b.Y && a.Color == b.Color &&
+				(a.Glyph == b.Glyph && a.X == b.X || a.Glyph != b.Glyph && max(a.X-b.X, b.X-a.X) <= 3)
+		}
+		if ft.Fate == textsmooth.Hidden && (slices.ContainsFunc(fates[i+1:], again) || slices.ContainsFunc(covers, image.Pt(ft.Call.X, ft.Call.Y).In) || underLaterWindow(ft.Call, i, windows) || underCardInput(ft.Call, inputs)) {
 			continue
 		}
 		if ft.Fate != textsmooth.Kept && ft.Fate != textsmooth.Blank && ft.Fate != textsmooth.Repeat {

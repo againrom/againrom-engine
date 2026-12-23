@@ -512,9 +512,6 @@ func producerPhysical(t *testing.T, family string) {
 		}
 	}
 	pre := cityRosterF2Save(t, app, SaveStore{Dir: dir}, "physical before release")
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
 	before := releaseFront(t)
 	loaded, _ := openOriginalSAVApp(t, before, pre, "before-release.sav")
 	t.Cleanup(loaded.StopAudio)

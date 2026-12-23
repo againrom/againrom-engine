@@ -138,9 +138,6 @@ func TestReleaseTownPointerPopupEntryAndColdLoad(t *testing.T) {
 	if err != nil || doc.Head.Mission != 0 || doc.World != nil {
 		t.Fatal("SAVE is not a town SAV", err)
 	}
-	if err := r.app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
 	if r.app.Screen() != ui.ScreenTown {
 		t.Fatal("SAVE dialog did not return to town")
 	}

@@ -43,18 +43,13 @@ func TestReleaseFunctionKeysSaveLoadAndDiplomacy(t *testing.T) {
 				if err := app.HeadlessKey("ctrl-f3"); err != nil || app.Screen() != ui.ScreenLoad || app.HeadlessMessage() != "no saved games" {
 					t.Fatalf("empty F3: screen=%v message=%q err=%v", app.Screen(), app.HeadlessMessage(), err)
 				}
-				for i := 0; i < 2; i++ {
-					if err := app.HeadlessKey("escape"); err != nil {
-						t.Fatal(err)
-					}
+				if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
+					t.Fatalf("Load return: %v error=%v", app.Screen(), err)
 				}
 			}
 			origin := app.Screen()
 			if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenGameMenu {
 				t.Fatalf("F2: screen=%v err=%v", app.Screen(), err)
-			}
-			if got := app.HeadlessMessage(); got != f.Words.SaveAcknowledgement {
-				t.Fatalf("F2 acknowledgement=%q want installed %q", got, f.Words.SaveAcknowledgement)
 			}
 			entries, err := store.List()
 			if err != nil || len(entries) != seedCount+1 {

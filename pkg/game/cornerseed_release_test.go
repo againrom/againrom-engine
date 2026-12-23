@@ -108,9 +108,6 @@ func TestReleaseCorneredSlingerCentredSeedRequestSAVColdLoadAndNextAction(t *tes
 	if len(raw) == 0 {
 		t.Fatal("empty SAV")
 	}
-	if err := app.HeadlessKey("escape"); err != nil || app.Screen() != ui.ScreenMap {
-		t.Fatal("SAVE return to GAME", err, app.Screen())
-	}
 	cold, _ := castOrderSession(t, dir)
 	if cold.live.world.Hash() != w.Hash() {
 		t.Fatalf("cold LOAD changed state: %x != %x", cold.live.world.Hash(), w.Hash())

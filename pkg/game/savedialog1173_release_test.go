@@ -402,6 +402,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	}
 	gold := f.Town.gold
 	f.Town.gold = 1 << 32
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
@@ -485,9 +486,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	if len(cyrillicRows) != 1 || cyrillicRows[0].Text != cyrillicDecoded {
 		t.Fatalf("the LOAD window disagrees with the SAVE browser about this file's label: LOAD shows %v; want one row %q", cyrillicRows, cyrillicDecoded)
 	}
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
+	openMissionGameMenu(t, app)
 	// The successful Cyrillic SAV write above closed the dialog; reopen it
 	// and return to unicodeDir/unicodeName for the Unicode path case that follows.
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
@@ -631,7 +630,6 @@ func TestReleaseSaveDialog1173NewGameTownArrival(t *testing.T) {
 		{Command: "save_action", Target: "overwrite"},
 		{Command: "save_open"},
 		{Command: "save_action", Target: "cancel"},
-		{Command: "key", Key: "escape"},
 	}}
 	if err := RunHeadlessScenario(f, app, townDialog, io.Discard, io.Discard); err != nil || app.Screen() != ui.ScreenTown {
 		t.Fatal("arrived town SAVE/overwrite/cancel", app.Screen(), err)

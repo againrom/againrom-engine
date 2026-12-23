@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"io"
+	"time"
 
 	"againrom/pkg/ui"
 )
@@ -95,6 +96,15 @@ func (f *FrontEnd) witnessMusicPlayback(output string, report io.Writer) error {
 	}
 	if err := a.HeadlessGameMenuAction("music-stop"); err != nil {
 		return err
+	}
+	// Stop fades the track out first (MENU-425), on the wall clock.
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if _, playing := a.MusicPlaybackState(); playing == "" {
+			break
+		}
+		if err := a.HeadlessStep(); err != nil {
+			return err
+		}
 	}
 	if err := check(""); err != nil {
 		return err

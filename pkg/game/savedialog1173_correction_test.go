@@ -79,6 +79,7 @@ func saveDialogPreTownBattlefield(t *testing.T) {
 	f.LiveAdvance(1)
 	g.LiveAdvance(1)
 	assertCurrentWorldEqual(t, f.live.world, g.live.world, "pre-town next tick")
+	openMissionGameMenu(t, app)
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}

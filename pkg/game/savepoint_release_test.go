@@ -76,12 +76,9 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if app.Screen() != ui.ScreenTown {
 		t.Fatal("LOAD did not return to the town")
 	}
-	openMissionGameMenu(t, app)
-	if err := app.HeadlessGameMenuAction("save"); err == nil {
-		t.Fatal("pending return enabled menu SAVE")
-	}
-	if err := app.HeadlessGameMenuAction("return"); err != nil {
-		t.Fatal(err)
+	// Escape here ends the return before a menu opens.
+	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenTown || screen.worldMap == nil || screen.worldMap.returnMission != 20 {
+		t.Fatal("a cancelled LOAD let the pending return SAVE", err, app.Screen())
 	}
 	gold := f.Town.Gold()
 	screen.Back()

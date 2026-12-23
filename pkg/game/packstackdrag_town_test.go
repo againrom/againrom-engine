@@ -158,8 +158,9 @@ func TestReleasePackStackDragTownGestures(t *testing.T) {
 				total += stack.Count
 			}
 			switch {
-			case tc.source == 2 && (tc.target == 1 || tc.target == 3):
-				// The first equal cell takes it wherever it lands (ITEM-269).
+			case tc.source == 2 && tc.target != 2:
+				// The first equal cell takes it wherever it lands (ITEM-269); over
+				// the purse it lands at the end (INV-016).
 				take := uint32(1)
 				if tc.whole {
 					take = count
@@ -219,7 +220,6 @@ func TestReleasePackStackDragTownControlsAndTrading(t *testing.T) {
 	}{
 		{"unequal partial", 3, 1, false},
 		{"self", 2, 2, true},
-		{"onto purse", 2, -1, true},
 		{"from purse", -1, 2, true},
 	} {
 		t.Run("absent graph "+tc.name, func(t *testing.T) {
@@ -232,22 +232,24 @@ func TestReleasePackStackDragTownControlsAndTrading(t *testing.T) {
 			}
 		})
 	}
-	t.Run("initial graph construction", func(t *testing.T) {
-		r := packDragTownFixture(t, 3, false)
-		pack, _ := r.cells(t)
-		want := slices.Clone(pack)
-		want[0].Count += want[2].Count
-		want = slices.Delete(want, 2, 3)
-		r.f.Town.cityObjects = nil
-		r.drag(t, 2, 3, true)
-		if r.f.Town.cityObjects == nil {
-			t.Fatal("initial town pack drag did not construct its graph")
-		}
-		_, ids := r.cells(t)
-		packDragTownRequire(t, r, want, ids)
-		cold := r.cold(t, "constructed-graph")
-		packDragTownRequire(t, cold, want, ids)
-	})
+	for name, target := range map[string]int{"last stack": 3, "purse": -1} {
+		t.Run("initial graph construction "+name, func(t *testing.T) {
+			r := packDragTownFixture(t, 3, false)
+			pack, _ := r.cells(t)
+			want := slices.Clone(pack)
+			want[0].Count += want[2].Count
+			want = slices.Delete(want, 2, 3)
+			r.f.Town.cityObjects = nil
+			r.drag(t, 2, target, true)
+			if r.f.Town.cityObjects == nil {
+				t.Fatal("initial town pack drag did not construct its graph")
+			}
+			_, ids := r.cells(t)
+			packDragTownRequire(t, r, want, ids)
+			cold := r.cold(t, "constructed-graph")
+			packDragTownRequire(t, cold, want, ids)
+		})
+	}
 	t.Run("scrolled selected cells", func(t *testing.T) {
 		r := packDragTownFixture(t, 3, true)
 		want, ids := r.cells(t)

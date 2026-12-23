@@ -61,9 +61,9 @@ func townSpeakerTexts(t *testing.T, f *FrontEnd) []townSpeakerText {
 // recording while the install holds the pager's leaf name (DLG-SOUND-028,
 // DLG-VOICE-074); a part whose route names an absent recording starts none.
 // Mission 111's inn speaker, NPC 2, speaks both parts for every starting
-// hero. Loss control: the parts whose picture-less speaker matched a party
-// member and still play the leaf name, where the route named an absent
-// sex/class variant before, are counted and include mission 111's two.
+// hero. He is a siege engine's record, which no party member matches
+// (TAVERN-066). Loss control: the parts whose picture-less speaker matches a
+// party member and still play the leaf name are counted.
 func TestReleaseTownSpeakersPlayTheirInstalledLines(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -121,9 +121,15 @@ func TestReleaseTownSpeakersPlayTheirInstalledLines(t *testing.T) {
 					}
 				}
 				if rec, known := f.NPCFaces[int32(speaker)]; started == 1 && named && known && rec.Kind == data.NPCNoPicture && got == leafName &&
-					strings.HasPrefix(textPath, "main/text/inn/npc/") && townSpeechOverride(s.dialogue.tag) == "" && townSpeakerInParty(s, rec) {
-					leafOnly++
+					strings.HasPrefix(textPath, "main/text/inn/npc/") && townSpeechOverride(s.dialogue.tag) == "" {
+					inParty := townSpeakerInParty(s, rec)
+					if inParty {
+						leafOnly++
+					}
 					if strings.HasSuffix(textPath, "/npc02m111.txt") {
+						if inParty {
+							t.Fatalf("starting %s: a party member answers mission 111's siege engine", kind)
+						}
 						catapult++
 					}
 				}
@@ -134,7 +140,7 @@ func TestReleaseTownSpeakersPlayTheirInstalledLines(t *testing.T) {
 		if catapult != 2 {
 			t.Fatalf("starting %s: mission 111's speaker voiced %d of 2 parts", kind, catapult)
 		}
-		t.Logf("starting %s: %d conversations, %d speakers, %d parts, %d voiced, %d unvoiced (%d of them with another speaker's variant installed); loss control %d parts, mission 111's two among them",
+		t.Logf("starting %s: %d conversations, %d speakers, %d parts, %d voiced, %d unvoiced (%d of them with another speaker's variant installed); loss control %d parts",
 			kind, len(texts), len(speakers), parts, voiced, unvoiced, otherVariant, leafOnly)
 	}
 }

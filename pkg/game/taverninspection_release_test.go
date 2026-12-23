@@ -480,7 +480,10 @@ func TestReleaseEveryMercenaryUsesInstalledTalkPortraitAndInspectionArt(t *testi
 					t.Errorf("type %d worn slot %d code %d (%q) has no composed doll pixel; unread=%q", typ, slot+1, item.Code, wantLines, unread)
 					continue
 				}
-				p = p.Add(image.Pt((160-mask.W)/2+8, 238+(242-mask.H)/2+1))
+				if b := candidate.Figure.Bounds(); b.Dx() != mask.W || b.Dy() != mask.H {
+					t.Fatalf("type %d hover map %dx%d does not lie on its figure %v", typ, mask.W, mask.H, b)
+				}
+				p = p.Add(image.Pt(11, 240)) // TAVERN-065
 				if lines, ok := ui.TownCandidateHoverLines(view, p); !ok || !reflect.DeepEqual(lines, wantLines) {
 					t.Errorf("type %d slot %d production hover = %q, %v; want %q", typ, slot+1, lines, ok, wantLines)
 				}
