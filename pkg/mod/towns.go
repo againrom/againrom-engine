@@ -835,12 +835,12 @@ func (d TownData) First() Source {
 	return Source{}
 }
 
-// HandedOut are the missions the first game's tavern, shop and school records
-// hand out, lowest first; a record switched off hands out none.
+// HandedOut are the missions the offer records of a town's buildings hand
+// out, lowest first; a record switched off hands out none.
 func (d TownData) HandedOut() []int {
 	var out []int
 	for _, r := range d.Offers {
-		if !r.Off && r.Table != town.InnTable && r.Row.Kind == town.OfferMission && r.Row.Topic > 0 && !slices.Contains(out, r.Row.Topic) {
+		if !r.Off && r.Row.Kind == town.OfferMission && r.Row.Topic > 0 && !slices.Contains(out, r.Row.Topic) {
 			out = append(out, r.Row.Topic)
 		}
 	}

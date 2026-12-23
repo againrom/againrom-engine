@@ -107,7 +107,7 @@ func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPac
 			if x.archives == nil || x.archives.Containers == nil {
 				break
 			}
-			c, e := x.loadCampaign()
+			c, e := x.installCampaign()
 			if e == nil {
 				for _, n := range c.Main {
 					if _, _, ok := c.opensTown(n); ok {

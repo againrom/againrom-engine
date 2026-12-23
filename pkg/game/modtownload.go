@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -142,6 +143,23 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 	}
 	in.InnNPC, in.InnMission = npcs, missions
 	in.TCMission, in.ShopMission = candidates(in.TCMission), candidates(in.ShopMission)
+	return dropped
+}
+
+// pruneUndeclaredPlaces is pruneUndeclaredMissions for a bank campaign's
+// places: it drops each mission that neither the catalogue nor a row of the
+// active mods holds, so the next save fits SAV again.
+func (t *Town) pruneUndeclaredPlaces(missions mod.MissionData) (dropped []int) {
+	if t == nil || t.second == nil {
+		return nil
+	}
+	t.second.available = slices.DeleteFunc(t.second.available, func(l partyPlace) bool {
+		gone := l.kind == placeMission && secondCatalogAt(currentSecondLocation{l.kind, l.id}) < 0 && newMissionIdentity(l.id, nil, missions).row() == nil
+		if gone {
+			dropped = append(dropped, l.id)
+		}
+		return gone
+	})
 	return dropped
 }
 

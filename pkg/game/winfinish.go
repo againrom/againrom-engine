@@ -42,6 +42,8 @@ type winState struct {
 	next    mod.Mission
 	// install is the town install the carry read, before it carried.
 	install townInstall
+	// link is the mission the won mission's row opens at once, 0 for none.
+	link int
 }
 
 // winWrite is one write of a row; a non-empty answer is the refusal.
@@ -67,6 +69,8 @@ type winRow struct {
 // winRowSet is the rows of one campaign model; a nil guard always holds.
 type winRowSet struct {
 	guard func(f *FrontEnd, seam bool) bool
+	// bank is that the campaign's bank and its map of places take the win.
+	bank  bool
 	rows  []winRow
 	route func(f *FrontEnd, n, successor int) winRoute
 	home  func(f *FrontEnd, n int)
@@ -81,8 +85,8 @@ type winRowSet struct {
 // included, takes the chapter set.
 func winRowSets() []winRowSet {
 	return []winRowSet{
-		{guard: bankWin,
-			rows:  []winRow{{record: []winWrite{bankFinish}, settle: []winWrite{bankComplete}, exits: []winExit{{place: bankPlace}}}},
+		{guard: bankWin, bank: true,
+			rows:  []winRow{{record: []winWrite{bankFinish}, settle: []winWrite{bankGuest, bankComplete}, exits: []winExit{{place: bankPlace}}}},
 			route: bankRoute, home: bankHome, travel: directTravel},
 		{
 			rows: []winRow{
@@ -192,13 +196,36 @@ func bankFinish(f *FrontEnd, in winInput, _ *winState) string {
 	return ""
 }
 
-// bankComplete stores the bank's case, leaves the location, sets the
-// completion movie the departure output selects, and offers the first
-// mission the bank makes available.
-func bankComplete(f *FrontEnd, in winInput, _ *winState) string {
+// bankGuest ends the record of a mod's own mission the main party won.
+func bankGuest(f *FrontEnd, _ winInput, s *winState) string {
+	if s.id.guest && s.id.record.main() {
+		f.Town.guest = s.id.record.previous
+	}
+	return ""
+}
+
+// modExits are the missions the active mods open after won mission n for the
+// session's hero: link, the successor n's row names, and the mod mission
+// that plays after n.
+func (f *FrontEnd) modExits(n int) (link int, exits []partyPlace) {
+	if next, ok := f.CampaignSession.heroCampaign(f.Campaign.Value()).AutoAdvance(n); ok {
+		link, exits = next, append(exits, secondMission(next))
+	}
+	if m, ok := tableMissions(f.Table).AfterWin(n, mapload.StartingHeroKind(mapload.HeroHold{Party: f.Carried})); ok {
+		exits = append(exits, secondMission(m.Number))
+	}
+	return link, exits
+}
+
+// bankComplete stores the bank's case with the mods' exits, pays what a mod's
+// row states, leaves the location, sets the completion movie the departure
+// output selects, and offers the first mission the bank makes available.
+func bankComplete(f *FrontEnd, in winInput, s *winState) string {
 	town := f.Town
+	link, exits := f.modExits(in.n)
+	s.link = link
 	// The output reads the bank before the case stores (R2-ENGINE-148).
-	output := town.second.complete(in.w, in.party, in.ids)
+	output := town.second.complete(in.w, in.party, in.ids, exits...)
 	f.CampaignSession.leftLocation(f.townInstall(), true)
 	if live := f.live; live != nil && live.view != nil {
 		movie := ""
@@ -210,6 +237,7 @@ func bankComplete(f *FrontEnd, in winInput, _ *winState) string {
 	firstCompletion := !town.won[in.n]
 	town.won[in.n] = true
 	if firstCompletion {
+		town.gold += town.camp.Reward(in.n)
 		f.CampaignSession.completeFame(f.Campaign.Value(), in.n, in.party, in.w, in.ids, in.roster)
 	}
 	f.Offered = 0
@@ -222,7 +250,10 @@ func bankComplete(f *FrontEnd, in winInput, _ *winState) string {
 	return ""
 }
 
-func bankPlace(f *FrontEnd, _ winInput, _ *winState) (int, string) {
+func bankPlace(f *FrontEnd, _ winInput, s *winState) (int, string) {
+	if c := f.Town.second; s.link != 0 && !c.ended() && c.canEnter(s.link) {
+		return s.link, ""
+	}
 	return f.Town.second.enteredWithoutMap(), ""
 }
 

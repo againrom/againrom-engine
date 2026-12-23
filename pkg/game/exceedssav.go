@@ -99,12 +99,21 @@ func savedCreatureDamage(doc *sav.DocumentData, a *currentActionData) map[uint16
 	return out
 }
 
+// offCatalog reports a place the original's LOAD drops, one its catalogue
+// does not hold (R2-SESSION-033).
+func (c *currentSecondCampaign) offCatalog() bool {
+	return c != nil && slices.ContainsFunc(c.Available, func(l currentSecondLocation) bool { return secondCatalogAt(l) < 0 })
+}
+
 func outsideWord(v int64) bool { return v < math.MinInt16 || v > math.MaxInt16 }
 
 // exceeds is exceedsSAV over the numbers of the saved state. fifteens is that
 // the game's Unit records keep the damage pair in that code; the residues of
 // such a pair then only serve the engine's own document.
 func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
+	if a.Session != nil && a.Session.Second.offCatalog() {
+		return true
+	}
 	human := map[sim.EntityID]bool{}
 	if fifteens {
 		for _, pair := range savedCreatureDamage(doc, a) {

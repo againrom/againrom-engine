@@ -489,6 +489,15 @@ The install path is the archive name and the path inside it, as the
 install's resource files hold it: `main/`, `graphics/`, `scenario/`,
 `world/`, `movies/` or `sfx/`, then the path. Case does not matter.
 
+The second game's map text, `main/text/globalmap.txt`, is merged by section: a
+`#title<n>` or `#briefing<n>` the mod's file holds replaces the install's, a
+new one is added, and every other card of the install stays as it is. Write
+only the sections the mod changes. When two mods carry the file, the later one
+replaces the earlier whole. The game finds a section by the first key that
+begins with the asked one. A new section it could not find so, such as
+`#title3` beside the install's `#title30`, refuses launch with its name; use
+the mission row's `title` and `briefing` there.
+
 A file can replace a file the install holds. Added missions can also supply
 their numbered pages in `main/text/battle/m<M>/` and `main/text/mission<M>.txt`.
 Tavern dialogue uses `main/text/inn/npc/npc<NN>m<M>.txt`, with at least two
@@ -1738,7 +1747,7 @@ add a mission; see Campaign flow below.
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, `units.txt`, the names of the map's placed units, and `structures.txt`, the names of its placed buildings. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were; `units.txt` and `structures.txt` on a Russian second-game install follow the rule under "A building's window". A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it |
-| `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
+| `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town (in the second game, any mission of the campaign), or a guest mission of the active mods |
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
@@ -1877,11 +1886,12 @@ where no row overrides them. Removing a link (`AutoGetMission = -1`) runs
 the normal completion and returns to the town with the next main mission
 available. An added mission without a link does the same.
 
-A town row can hand an added mission out instead of a link (first game). When a
+A town row can hand an added mission out instead of a link. (The second game's
+row is `[[inn]]`; see Missions in the second game.) When a
 `[[shop]]`, `[[school]]` or `[[tavern]]` row of the mods' `data/towns.toml`
 names the added mission's number as its `mission`, the mission needs no
-`AutoGetMission` into it. A row switched off with `off = true`, an `[[inn]]`
-row and a talk with `mission = 0` hand nothing out. The player takes the
+`AutoGetMission` into it. A row switched off with `off = true` and a talk
+with `mission = 0` hand nothing out. The player takes the
 mission in that building's chapter. With no link of its own it plays as a side
 mission: its win returns to the town it was taken in, the chapter does not
 advance, and the party its row names plays it. A mission with its own
@@ -1983,9 +1993,43 @@ The early town after removing the prologue link is also authored behaviour
 (`DIV-4857`).
 
 The map editor authors these flow and party fields on W's Campaign graph
-page (see Map editor). The second game's bank-driven campaign routing is
-also outside this implementation: the shared scenario value receives the
-override, but the bank does not route by it.
+page (see Map editor).
+
+### Missions in the second game
+
+The second game reads the same `[[mission]]` rows. Its campaign is a list of
+places on the world map, and a win adds places to it. A mod's mission becomes
+such a place. The rows hold with these differences:
+
+- `number` is 1 to 127. The game keeps a win for no higher number.
+- `after` names any mission of the campaign, or another mission with `after`.
+  The win of that mission puts the added mission on the world map beside the
+  places the game opens itself. Where the win opens no town, as after mission
+  10, the added mission opens at once and the game's own next mission follows
+  its win.
+- `AutoGetMission` opens its target at once, also where the win opens a town.
+  The places the game opens itself stay on the map. `-1` leaves the game's
+  own places as they are.
+- The main party plays the mission. A row with `after` or of kind `campaign`
+  that has a `party` or `guest` refuses launch.
+- `map-point` takes the `{ point, rect }` form, or `{ record = true }` for a
+  mission the map already holds. Without it the mission stands beside the
+  mission it plays after. Give two missions that stand on the map together a
+  point each.
+- The map card shows the row's `title` and `briefing`. A `title.txt` and
+  `briefmap.txt` in the row's `texts` folder serve while the row has no key.
+- An `[[inn]]` row of kind 3 whose `topic` is an added campaign row hands that
+  mission out, as a tavern row does in the first game. The town text must hold
+  its talk.
+- `Payment` is paid at the first win.
+- A win that ends the campaign opens no mission.
+
+A mission a mod added may be abandoned as any other. While one stands on the
+map, or runs, the game saves as `.savx`: the original's file cannot hold a place its
+map does not list (`DIV-7126`).
+
+`-check -mission <n>` prints what the win of mission n opens: a mission, or the
+places on the world map.
 
 ### Chains
 
@@ -3578,7 +3622,8 @@ file, the line and the row, when its kind is not 0 or 3, its town is not a
 town of the catalog, a stage is not positive or a slot is outside the bank.
 A row a mod adds or changes is also refused, as a tavern row is, when:
 
-- its kind is 3 and `topic` is not a mission record of the world map;
+- its kind is 3 and `topic` is neither a mission record of the world map nor a
+  mission a mod adds;
 - its NPC record is not in the install's NPC table;
 - its talk section is in neither the install's town text nor a town text a
   loaded mod carries (`files/<language>/main/text/town.txt`, see "Install

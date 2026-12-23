@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/vfs"
 	"againrom/pkg/words"
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -1267,6 +1268,27 @@ func withTextSection(text, key, lines string) (string, error) {
 		head += "\r\n"
 	}
 	return head + "#" + key + "\r\n" + lines + text[len(payload):], nil
+}
+
+// withTextSections is text with each section of the text own put in by
+// withTextSection. A section text already holds word for word stays, also one
+// the lookup does not find: a whole copy of a file states those too.
+func withTextSections(text, own string) (string, error) {
+	crlf := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n") }
+	for _, part := range strings.Split("\r\n"+strings.TrimSuffix(crlf(own), "\r\n"), "\r\n#")[1:] {
+		head, lines, _ := strings.Cut(part+"\r\n", "\r\n")
+		key := strings.ToLower(strings.TrimSpace(head))
+		held := "\r\n" + strings.TrimSuffix(string(dialoguePayload([]byte(text))), "\r\n") + "\r\n#"
+		if strings.Contains(held, "\r\n#"+head+"\r\n"+lines+"#") {
+			continue
+		}
+		next, err := withTextSection(text, key, lines)
+		if key == "" || err != nil {
+			return "", fmt.Errorf("section %q cannot be put in: %w", "#"+key, cmp.Or(err, errTextSectionShadow))
+		}
+		text = next
+	}
+	return text, nil
 }
 
 var (

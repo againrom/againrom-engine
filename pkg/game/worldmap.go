@@ -184,6 +184,8 @@ func worldMapPickFrame(frames []*image.RGBA, n int) *image.RGBA {
 type worldMapText struct {
 	title string
 	brief string
+	// titled and briefed are that a file held them.
+	titled, briefed bool
 }
 
 func (f *FrontEnd) worldMapAssets() *worldMapAssets {
@@ -374,10 +376,10 @@ func (a *worldMapAssets) missionText(src entrySource, mission int, row *mod.Miss
 		counted := countedSource{src: src, reads: a.reads}
 		t = worldMapText{title: fmt.Sprintf("Mission %d", mission), brief: "Briefing unavailable"}
 		if title := installText(counted, missionTitleSource.at(mission), TextCode{}); title.present() {
-			t.title = string(title.bytes())
+			t.title, t.titled = string(title.bytes()), true
 		}
 		if brief := installText(counted, missionBriefMapSource.at(mission), TextCode{}); brief.present() {
-			t.brief = string(brief.bytes())
+			t.brief, t.briefed = string(brief.bytes()), true
 		}
 		a.texts[mission] = t
 	}
@@ -1230,19 +1232,7 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		m.Title = fmt.Sprintf("Mission %d", m.Number)
 		if b.in != nil && b.in.Archives != nil && b.in.Archives.Containers != nil {
 			words := a.missionText(b.in.Archives.Containers, m.Number, b.missionRow(m.Number))
-			m.Title, m.Briefing = words.title, words.brief
-			// A mod row's own title and briefing come before the text files;
-			// they are UTF-8 in the mod, so they take the install alphabet
-			// the font draws, as the mission's own pages do.
-			if row := b.missionRow(m.Number); row != nil {
-				sel := b.in.textSelector()
-				if row.Title != "" {
-					m.Title = EncodeModText(row.Title, sel)
-				}
-				if row.Brief != "" {
-					m.Briefing = EncodeModText(row.Brief, sel)
-				}
-			}
+			m.Title, m.Briefing = b.rowWords(m.Number, words.title, words.brief)
 		}
 	}
 	if e.text == "town-label" && m.Title == "" {
@@ -1269,24 +1259,18 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 			if !obj.Valid {
 				m.Enabled, m.Problem = false, obj.Problem
 			}
-		} else if mp := b.rowPoint(m.Number); state == missionAbsent && mp != nil {
-			// A mission the registry does not place stands where its row's
-			// map-point says; it has no registry object.
-			m.Object = -1
-			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
-		} else if a != nil && state == missionAbsent && e.place.kind != placeTown && e.admission == "mission" {
-			// Owner decision: a campaign mission the registry does not
-			// place and whose mod row states no point stands beside the
-			// party's home town instead of being blocked on the map.
-			if home := worldMapHome(chapterTownEntry, a); home != worldMapNoPoint {
-				anchor := home.Add(worldMapFallbackOffset)
-				m.Object, m.Enabled, fallback = -1, true, true
-				m.Anchor = anchor
-				m.Region = image.Rect(anchor.X, anchor.Y, anchor.X+worldMapFallbackSize, anchor.Y+worldMapFallbackSize)
+		} else if state == missionAbsent {
+			home := worldMapNoPoint
+			if a != nil && e.admission == "mission" {
+				home = worldMapHome(chapterTownEntry, a)
 			}
+			fallback = b.placeUnlisted(&m, home)
 		}
 	} else if a != nil && a.desc != nil {
 		m.Anchor, m.Enabled = a.desc.point(e.place.kind, e.place.id)
+		if !m.Enabled && b.missionRow(m.Number) != nil {
+			b.placeUnlisted(&m, b.pointBefore(m.Number))
+		}
 	} else {
 		m.Enabled = false
 	}
@@ -1304,6 +1288,54 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		}
 	}
 	return m
+}
+
+// rowWords are mission n's title and map text: those of its mod row, else
+// title and brief, the words of the text files. A row's are UTF-8 in the mod,
+// so they take the install alphabet the font draws.
+func (b worldMapEntryBuilder) rowWords(n int, title, brief string) (string, string) {
+	if row := b.missionRow(n); row != nil {
+		sel := b.in.textSelector()
+		if row.Title != "" {
+			title = EncodeModText(row.Title, sel)
+		}
+		if row.Brief != "" {
+			brief = EncodeModText(row.Brief, sel)
+		}
+	}
+	return title, brief
+}
+
+// placeUnlisted places mission record m the install's map does not hold: at
+// its row's map-point, else beside home, by owner decision, so that it is not
+// blocked. It reports the second; worldMapNoPoint is no home.
+func (b worldMapEntryBuilder) placeUnlisted(m *ui.WorldMapMission, home image.Point) (beside bool) {
+	if mp := b.rowPoint(m.Number); mp != nil {
+		m.Object = -1
+		m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, b.assets)
+		return false
+	}
+	if home == worldMapNoPoint {
+		return false
+	}
+	at := home.Add(worldMapFallbackOffset)
+	m.Object, m.Enabled, m.Anchor = -1, true, at
+	m.Region = image.Rect(at.X, at.Y, at.X+worldMapFallbackSize, at.Y+worldMapFallbackSize)
+	return true
+}
+
+// pointBefore is the catalog point of the mission mod mission n's chain plays
+// after, else the first town's.
+func (b worldMapEntryBuilder) pointBefore(n int) image.Point {
+	for row := b.missionRow(n); row != nil && row.After > 0; row = b.missionRow(row.After) {
+		if p, ok := b.assets.desc.point(placeMission, row.After); ok {
+			return p
+		}
+	}
+	if p, ok := b.assets.desc.point(placeTown, 1); ok {
+		return p
+	}
+	return worldMapNoPoint
 }
 
 // rowPoint is the map-point the active mods' row of mission n states; nil

@@ -1,8 +1,10 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"image"
+	"strings"
 
 	rendertext "againrom/pkg/render/text"
 	"againrom/pkg/town"
@@ -451,7 +453,8 @@ func worldMapKind(m ui.WorldMapMission) string { return fmt.Sprint(m.Kind) }
 
 // worldMapRecordText is a record's name and description from the
 // description's text source, by the key formats of its kind; a key that
-// finds nothing gives empty text (R2-ENGINE-434).
+// finds nothing gives empty text (R2-ENGINE-434). A mission a mod's row names
+// takes the row's words and pages first, as on the first game's map.
 func (a *worldMapAssets) worldMapRecordText(in *InstallResources, kind string, id int) (string, string) {
 	if a == nil || a.desc == nil || a.desc.Text == nil {
 		return "", ""
@@ -473,5 +476,34 @@ func (a *worldMapAssets) worldMapRecordText(in *InstallResources, kind string, i
 		}
 		return installText(nil, heldSectionSource.holding([]byte(a.recordText)), TextCode{}).sectionCut(fmt.Sprintf(format, id), t.Trim)
 	}
-	return find(t.Name), find(t.Description)
+	b := worldMapEntryBuilder{assets: a, in: in}
+	if kind != fmt.Sprint(placeMission) || b.missionRow(id) == nil || in.Archives == nil || in.Archives.Containers == nil {
+		return find(t.Name), find(t.Description)
+	}
+	pages := a.missionText(in.Archives.Containers, id, b.missionRow(id))
+	name, body := pages.title, pages.brief
+	if !pages.titled {
+		name = cmp.Or(b.section(find(t.Name), t.Name[kind], id), name)
+	}
+	if !pages.briefed {
+		body = b.section(find(t.Description), t.Description[kind], id)
+	}
+	return b.rowWords(id, name, body)
+}
+
+// section is found, the text the lookup of format's key gives mission id. The
+// lookup takes the first key that begins with the asked one (R2-ENGINE-462):
+// a mission a mod adds, which the catalog does not hold, must not take the
+// text of a longer number.
+func (b worldMapEntryBuilder) section(found, format string, id int) string {
+	if _, listed := b.assets.desc.point(placeMission, id); listed {
+		return found
+	}
+	key := fmt.Sprintf(format, id)
+	if at := strings.Index(b.assets.recordText, "#"+key); at >= 0 {
+		if rest := b.assets.recordText[at+1+len(key):]; rest != "" && rest[0] >= '0' && rest[0] <= '9' {
+			return ""
+		}
+	}
+	return found
 }

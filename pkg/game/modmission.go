@@ -363,6 +363,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 		if err := checkAdjust(f.Table, m); err != nil {
 			return missionSet{}, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
 		}
+		if err := checkBankMission(c, WorldMapDescriptionFor(f.Archives.Base.Profile), m); err != nil {
+			return missionSet{}, bad("%v", err)
+		}
 		if line, err := f.companionWarning(c, d, m); err != nil {
 			return missionSet{}, bad("%v", err)
 		} else if line != nil {
@@ -460,7 +463,38 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 func heldCampaign(a *Archives, c Campaign) Campaign {
 	held := missionNumbersOf(campaignOf(a.Game()), c, a.Containers)
 	c.Main, c.Side, c.Offered = held.Main, held.Side, held.Offered
+	c.BankMissions = bankMissions(campaignOf(a.Game()))
 	return c
+}
+
+// bankMissions is the last mission rules' scenario bank keeps a win for, 0
+// for a campaign without one.
+func bankMissions(rules campaignService) (last int) {
+	if holds := rules.recordProfile().heldMapsWhile; holds != nil {
+		for holds(last + 1) {
+			last++
+		}
+	}
+	return last
+}
+
+// checkBankMission refuses what a bank campaign cannot play, or place on its
+// world map desc.
+func checkBankMission(c Campaign, desc *WorldMapDescription, m mod.Mission) error {
+	if c.BankMissions == 0 || desc == nil {
+		return nil
+	}
+	mp := m.MapPoint
+	_, listed := desc.point(placeMission, m.Number)
+	switch {
+	case m.Number > c.BankMissions:
+		return fmt.Errorf("number %d is above %d, the last mission this game keeps a win for", m.Number, c.BankMissions)
+	case m.GuestParty() && m.Kind != mod.MissionReplace:
+		return errors.New("party and guest: in this game the main party plays the mission; leave the keys out")
+	case mp != nil && (mp.Object > 0 || mp.Record && !listed):
+		return errors.New("map-point: this game's world map has no such object or record; use { point = [x, y], rect = [x, y, w, h] }")
+	}
+	return nil
 }
 
 // checkGuest validates the mission and its chain. Where the companion it

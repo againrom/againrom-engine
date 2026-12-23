@@ -1519,13 +1519,20 @@ func (g campaignGuests) party(r *missionRequest) error {
 		return nil
 	}
 	id := r.town.missionIdentity(r.n, tableMissions(f.Table))
-	if m := id.declared(); m != nil {
-		if !id.guest {
-			if _, refused := f.startGuestMission(r.n, nil, m, r.party, nil); refused != "" {
-				return fmt.Errorf("%s", refused)
-			}
+	m := id.declared()
+	if m == nil && f.winRows(true).bank {
+		// The map or a talk, not the win before it, opens a mod's own mission.
+		m = id.own
+	}
+	if m == nil {
+		return nil
+	}
+	if !id.guest {
+		if _, refused := f.startGuestMission(r.n, nil, m, r.party, nil); refused != "" {
+			return fmt.Errorf("%s", refused)
 		}
-		guestParty, purse, _ := r.town.missionIdentity(r.n, tableMissions(f.Table)).entry()
+	}
+	if guestParty, purse, ok := r.town.missionIdentity(r.n, tableMissions(f.Table)).entry(); ok {
 		r.party, r.initialPurse = guestParty, &purse
 	}
 	return nil
@@ -1802,11 +1809,19 @@ func (f *FrontEnd) AdvanceLine(n int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	successor, completion := f.FinishMission(n, ms.Party, ms.World, ms.Start.IDs)
+	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs}
+	if bankMissions(f.campaign()) > 0 && f.Town != nil {
+		f.Town.second = secondCampaignAt(n, f.missionBefore(n))
+		in.seam, in.won = true, ms.World.SetROM2ScenarioState(f.Town.second.bank)
+	}
+	successor, completion := f.finishWin(in)
 	if successor < 0 {
 		return "", errors.New(completion)
 	}
 	if successor <= 0 {
+		if line := f.Town.placesLine(n); line != "" {
+			return line, nil
+		}
 		// WINNING INTO THE TOWN IS NOT WINNING INTO NOTHING. Until this story the
 		// two were one answer, because there was no town; reporting them the same
 		// way now would say the campaign stops exactly where it starts being a

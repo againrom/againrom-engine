@@ -36,7 +36,11 @@ func (f *FrontEnd) leaveMission(n int, ms *Mission, action ui.NoticeAction) (ui.
 	if !f.canLeaveMission(n, ms.World) {
 		return ui.NoticeStay, "", nil
 	}
-	if f.missionIdentity(n).guest && action != ui.NoticeRestart {
+	id := f.missionIdentity(n)
+	// On a map of places the main party goes home from a mod's own mission
+	// as from any other, and its record ends.
+	own := id.guest && id.record.main() && f.winRows(true).bank
+	if id.guest && !own && action != ui.NoticeRestart {
 		return ui.NoticeStay, "a guest's mission ends in victory or defeat; it cannot be abandoned", nil
 	}
 	f.keepMissionView(ms.World)
@@ -45,6 +49,9 @@ func (f *FrontEnd) leaveMission(n int, ms *Mission, action ui.NoticeAction) (ui.
 	}
 	if action == ui.NoticeRestart {
 		return ui.NoticeToMission, "", f.MissionOpener(n)
+	}
+	if own {
+		f.Town.guest = id.record.previous
 	}
 	f.winRows(true).home(f, n)
 	return ui.NoticeToTown, "", nil

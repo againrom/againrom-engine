@@ -127,7 +127,8 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		_ = seatTownCarriers(townMarked, carrierTown{t: decoded.town, s: &Snapshot{globals: marked.globals, registers: marked.documents, reports: marked.reports, dead: marked.dead, locations: locations}})
 	}
 	if marked.changed && decoded.mission == 0 {
-		marked.dropped = append(droppedMissionRows(decoded.dropped), adoptChangedGuests(decoded.session, mods)...)
+		gone := append(decoded.dropped, decoded.town.pruneUndeclaredPlaces(mods.Missions)...)
+		marked.dropped = append(droppedMissionRows(gone), adoptChangedGuests(decoded.session, mods)...)
 	}
 	identity, err := restoreMissionIdentity(raw, decoded.mission, decoded.session, mods)
 	if err != nil {

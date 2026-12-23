@@ -1,8 +1,14 @@
 package game
 
 import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+
 	"againrom/pkg/random"
 	"againrom/pkg/render/text"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -28,7 +34,7 @@ func (c *secondCampaign) openMap(from partyPlace) {
 // first available record when no town is available and the stage is below
 // the credits (R2-ENGINE-422 step 5); zero when the map opens.
 func (c *secondCampaign) enteredWithoutMap() int {
-	if c.bank[768] >= 120 || len(c.available) == 0 || c.available[0].kind != placeMission {
+	if c.ended() || len(c.available) == 0 || c.available[0].kind != placeMission {
 		return 0
 	}
 	for _, l := range c.available {
@@ -37,6 +43,83 @@ func (c *secondCampaign) enteredWithoutMap() int {
 		}
 	}
 	return c.available[0].id
+}
+
+// ended reports the credits stage (R2-ENGINE-422 step 4).
+func (c *secondCampaign) ended() bool { return c.bank[768] >= 120 }
+
+// missionBefore is where the campaign stands when mission n plays: n itself
+// for one the catalogue holds; for an added one the catalogue's mission won
+// before it, through the rows' after and the links, or the first stage an
+// offer hands it out at. An added number says nothing of its place.
+func (f *FrontEnd) missionBefore(n int) int {
+	missions, camp := tableMissions(f.Table), f.CampaignSession.heroCampaign(f.Campaign.Value())
+	for range len(missions.Missions) + 1 {
+		if secondCatalogAt(currentSecondLocation{placeMission, n}) >= 0 {
+			return n
+		}
+		if m, ok := missions.ByNumber(n); ok {
+			n = missions.Chain(m)[0].After
+			continue
+		}
+		source := 0
+		for from, next := range camp.Auto {
+			if next == n && (source == 0 || from < source) {
+				source = from
+			}
+		}
+		if source == 0 {
+			break
+		}
+		n = source
+	}
+	stage := 0
+	if camp.Towns != nil {
+		for _, r := range camp.Towns.catalog.Offers {
+			for _, at := range append(slices.Clone(r.Stages), r.From, r.After) {
+				if r.Kind == town.OfferMission && r.Topic == n && at > 0 && (stage == 0 || at < stage) {
+					stage = at
+				}
+			}
+		}
+	}
+	return cmp.Or(stage, n)
+}
+
+// secondCampaignAt is a new campaign that stands on mission n, for the check's
+// report: at the stage of before (missionBefore), with the towns and the later
+// missions the wins up to it open whatever the bank holds.
+func secondCampaignAt(n, before int) *secondCampaign {
+	c := newSecondCampaign()
+	sim.SetScenario(&c.bank, 768, int32(before-before%mainMissionStride))
+	c.current, c.available = secondMission(n), []partyPlace{secondMission(n)}
+	for _, d := range secondDepartures {
+		if d.from > before || d.from == n {
+			continue
+		}
+		for _, e := range d.exits {
+			if len(e.gates) == 0 && (e.target.kind == placeTown || e.target.id > before) {
+				c.available = append(c.available, e.target)
+			}
+		}
+	}
+	return c
+}
+
+// placesLine is the check's report of a win of mission n that opens the world
+// map or ends the campaign; empty without a bank campaign.
+func (t *Town) placesLine(n int) string {
+	switch {
+	case t == nil || t.second == nil:
+		return ""
+	case t.second.ended():
+		return fmt.Sprintf("againrom: winning mission %d ends the campaign", n)
+	}
+	places := make([]string, len(t.second.available))
+	for i, l := range t.second.available {
+		places[i] = secondLocationName(l)
+	}
+	return fmt.Sprintf("againrom: winning mission %d opens the world map: %s", n, strings.Join(places, ", "))
 }
 
 // secondMapModes are the description modes the campaign opens its map in.

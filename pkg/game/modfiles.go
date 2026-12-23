@@ -230,7 +230,14 @@ func modTextCheck(c modFileCheck, f mod.InstallFile) ([]byte, error) {
 	if r, dropped := ModTextDropped(f.Bytes, c.selector); dropped {
 		err = fmt.Errorf("the install's alphabet has no %q (%U)", r, r)
 	}
-	return c.code.modTextFile(modLineEnds(f.Bytes), c.selector), err
+	body := c.code.modTextFile(modLineEnds(f.Bytes), c.selector)
+	for _, d := range worldMapDescriptions {
+		if d.Text != nil && mod.FoldAddress(d.Text.Source) == mod.FoldAddress(f.Address) {
+			merged, refused := withTextSections(string(c.installed), string(body))
+			body, err = []byte(merged), errors.Join(err, refused)
+		}
+	}
+	return body, err
 }
 
 // modStripCheck holds a new terrain strip to the tile loader's strip rule.

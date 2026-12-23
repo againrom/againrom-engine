@@ -169,7 +169,7 @@ func TestMissionFlowWriterKeepsCampaignFields(t *testing.T) {
 
 // A campaign mission the mod adds with no link to it is reached when a shop,
 // school or tavern row hands it out; the rows' numbers are the declared
-// data's HandedOut. A row switched off, an inn row and a talk hand out none.
+// data's HandedOut. A row switched off and a talk hand out none.
 func TestMissionFlowAddedMissionIsReachedByAHandOut(t *testing.T) {
 	const source = "[[mission]]\nkind = \"campaign\"\nkey = \"side\"\nnumber = 32\nmap = \"maps/side.alm\"\n"
 	d, err := ParseMissions("m", MissionsFile, []byte(source), nil, "en")

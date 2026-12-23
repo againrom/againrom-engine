@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -165,9 +166,10 @@ func secondMissionWon(bank *[innBankSlots]int32, n int) bool {
 
 // complete applies the ordinary departure to the bank w left, with the hires
 // of party, entered as ids, that fell in w, and answers its output DWORD.
-func (c *secondCampaign) complete(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID) int {
+// mods are the missions the mods open after it.
+func (c *secondCampaign) complete(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, mods ...partyPlace) int {
 	bank, _ := w.ROM2ScenarioState()
-	return c.completeBank(bank, fallenHires(party, ids, w)...)
+	return c.depart(bank, mods, fallenHires(party, ids, w))
 }
 
 // completeBank applies the ordinary departure to the bank a won mission left,
@@ -175,6 +177,13 @@ func (c *secondCampaign) complete(w *sim.World, party []mapload.PartyMember, ids
 // case body stores one (R2-ENGINE-145, R2-ENGINE-146, R2-ENGINE-148,
 // R2-SESSION-047..050).
 func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
+	return c.depart(bank, nil, fallen)
+}
+
+// depart is completeBank with the exits of the mods, which stand before the
+// case's own: with no town available the first record opens at once
+// (R2-ENGINE-422), so a mod's mission plays before what follows.
+func (c *secondCampaign) depart(bank [1024]int32, mods []partyPlace, fallen []int) int {
 	if c.shop.policy == nil {
 		shop := newShopState(&bankShopProfile, shopRecordRows(c.shop.nativeRecords()))
 		c.shop.policy, c.shop.records = shop.policy, shop.records
@@ -198,6 +207,11 @@ func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
 			c.available = append(c.available, l)
 		}
 	}
+	for _, l := range mods {
+		if !secondMissionWon(&c.bank, l.id) {
+			add(l)
+		}
+	}
 	if row, ok := secondDepartureFor(n); ok {
 		output = row.run(c, add)
 	}
@@ -214,7 +228,8 @@ func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
 }
 
 // restoreAvailable is the departure's bank 775 branch: it clears the slot and
-// replaces the list by the 43 records of R2-ENGINE-419.
+// replaces the list by the 43 records of R2-ENGINE-419, a mod's own missions
+// kept after them.
 func (c *secondCampaign) restoreAvailable() {
 	if c.bank[775] == 0 {
 		return
@@ -229,12 +244,14 @@ func (c *secondCampaign) restoreAvailable() {
 	case c.bank[781] != 0:
 		arm = 94
 	}
+	own := slices.DeleteFunc(slices.Clone(c.available), func(l partyPlace) bool { return secondCatalogAt(currentSecondLocation{l.kind, l.id}) >= 0 })
 	c.available = []partyPlace{secondTown(2), secondTown(3)}
 	for _, l := range secondCatalog() {
 		if l.Kind == placeMission && l.ID > 20 && (l.ID < 93 || l.ID > 96 || l.ID == arm) {
 			c.available = append(c.available, secondMission(l.ID))
 		}
 	}
+	c.available = append(c.available, own...)
 }
 
 func (f *FrontEnd) startSecondCampaign() error {

@@ -136,6 +136,10 @@ type Campaign struct {
 	TownAfter    map[int]bool
 	TownBoundary int
 	missionTowns map[int][]int
+	// BankMissions is the last mission whose win a scenario bank keeps, for
+	// a campaign whose wins open places on the world map; 0 for a campaign
+	// its registry leads.
+	BankMissions int
 
 	// MapObjects is each mission record's campaign-map object. It is kept
 	// apart from Chapters because a section may carry only this record field
@@ -386,11 +390,15 @@ func (c Campaign) offers(n int) bool {
 // opensTown is the one answer to "does the win of main mission n open a
 // town": the next main mission, where a building offers it. next is the
 // successor n's own section declares, or -1 (AutoGetMission's none); a
-// declared successor follows n and no town opens.
+// declared successor follows n and no town opens. Any other win of a bank
+// campaign opens the world map, its missions' town.
 func (c Campaign) opensTown(n int) (town Offer, next int, ok bool) {
 	a := c.after(n, n, false)
 	if a.declared {
 		return Offer{}, a.successor, false
+	}
+	if c.BankMissions > 0 {
+		return a.offer, -1, true
 	}
 	if a.town || (a.offered && a.offer.Town) {
 		return a.offer, -1, true

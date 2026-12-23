@@ -61,9 +61,9 @@ func (x *MapInspector) registryPlaces(n int) bool {
 }
 
 // worldMapTakesRows reports that the base's map description reads a mod's
-// mission rows: its records come from the registry and a win travels. A base
-// that places missions from its own catalog never reads a row's point or
-// passage.
+// mission rows on this page: its records come from the registry and a win
+// travels. A base with its own catalog reads a row's point for an added
+// mission alone and never its passage; the page offers neither.
 func (x *MapInspector) worldMapTakesRows() bool {
 	d := x.worldMapArt().desc
 	return d != nil && d.Records == "registry" && d.Page.WinTravel

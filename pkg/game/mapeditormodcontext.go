@@ -361,6 +361,7 @@ func (x *MapInspector) installCampaignFrom(containers *vfs.FS) (Campaign, error)
 		}
 	}
 	slices.Sort(c.Main)
+	c.BankMissions = bankMissions(campaignOf(x.installGame()))
 	return c, nil
 }
 

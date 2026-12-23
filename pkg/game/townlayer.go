@@ -90,7 +90,10 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 		}
 	}
 	if desc := WorldMapDescriptionFor(profile); desc != nil && desc.Records == "catalog" {
-		in.Mission = func(n int) bool { _, ok := desc.point(placeMission, n); return ok }
+		in.Mission = func(n int) bool {
+			_, ok := desc.point(placeMission, n)
+			return ok || newMissionIdentity(n, nil, tableMissions(f.Table)).row() != nil
+		}
 	}
 	in.Talk = func(key string) bool {
 		body, err := readSecondTownTalk(&f.InstallResources, key)
