@@ -73,6 +73,7 @@ func TestFirstShopDollItemsOnTableStayDistinct(t *testing.T) {
 	if v := s.ShopScreen(); v.Table[0].Price == v.Table[1].Price {
 		t.Fatalf("the cells hold one price %d", v.Table[0].Price)
 	}
+	worn = s.shopWornItemSlots(0)
 	if !worn[0].Empty() || !worn[5].Empty() {
 		t.Fatalf("the hero still wears %+v and %+v", worn[0], worn[5])
 	}

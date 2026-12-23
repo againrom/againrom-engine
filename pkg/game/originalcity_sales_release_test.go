@@ -84,8 +84,8 @@ func TestReleaseCitySalesUseSAVAndFreshProcesses(t *testing.T) {
 			t.Fatal("source item missing")
 		}
 		s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(index), Shift: whole}, ui.ShopControl{Kind: ui.ShopControlTableCell})
-		if f.originalCity.trade == nil && len(f.Shop.Table()) == 0 {
-			t.Fatal("real pack click did not prepare source sale")
+		if len(f.Shop.Table()) == 0 {
+			t.Fatal("the pack drag put nothing on the table")
 		}
 		s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	}

@@ -23,9 +23,8 @@ type Owner struct {
 // many units it holds. The first game adds its city identity, the second
 // its table identity; no document writes either.
 type Item struct {
-	CityID      sim.SavedObjectID `json:"-"`
-	CityOrigins []string          `json:"-"`
-	Owners      []Owner           `json:"-"`
+	CityID sim.SavedObjectID `json:"-"`
+	Owners []Owner           `json:"-"`
 
 	ObjectID        sim.SavedObjectID
 	Code            data.ItemCode
@@ -54,7 +53,6 @@ func (i Item) Instance() sim.ItemInstance {
 
 func (i Item) Clone() Item {
 	i.Effects = append([]sim.ItemEffect(nil), i.Effects...)
-	i.CityOrigins = append([]string(nil), i.CityOrigins...)
 	i.Owners = append([]Owner(nil), i.Owners...)
 	return i
 }

@@ -257,9 +257,9 @@ func (t *shopController) takeModLostItem(lost modLostItem) error {
 	if root.Worn[lost.slot-1] != lost.id {
 		return fmt.Errorf("a removed item is no longer worn by %q", lost.member)
 	}
-	_, worn, err := t.cityShopTakeWorn(lost.slot, false)
-	if err == nil && !worn {
-		err = fmt.Errorf("a removed item's slot of %q is empty", lost.member)
+	if !t.shopWears(lost.slot) {
+		return fmt.Errorf("a removed item's slot of %q is empty", lost.member)
 	}
+	_, err = cityGoods{t}.takeOff(lost.slot, false)
 	return err
 }

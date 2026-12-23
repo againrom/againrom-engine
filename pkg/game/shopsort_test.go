@@ -207,13 +207,16 @@ func TestReturnedItemLandsInOrder(t *testing.T) {
 		t.Fatalf("the fixture pool drew %d armour elements, want 0", got)
 	}
 
-	cheapHelm := ShopItem{Code: armourCode(t, tbl, 1), Price: 5, Count: 1}
+	// An element joins its equal whatever its price, so each has its own effects.
+	cheapHelm := ShopItem{Code: armourCode(t, tbl, 1), Price: 5, Count: 1,
+		Effects: []sim.ItemEffect{{Kind: 3, Operand: 1}}}
 	helm := ShopItem{Code: armourCode(t, tbl, 1), Price: 500, Count: 1}
 	enchantedHelm := ShopItem{Code: armourCode(t, tbl, 1), Price: 500, Count: 1,
 		Effects: []sim.ItemEffect{{Kind: 3, Operand: 4}}}
 	cheapBoots := ShopItem{Code: armourCode(t, tbl, 6), Price: 5, Count: 1}
 	hat := ShopItem{Code: armourCode(t, tbl, 7), Price: 500, Count: 1}
-	dearHat := ShopItem{Code: armourCode(t, tbl, 7), Price: 900, Count: 1}
+	dearHat := ShopItem{Code: armourCode(t, tbl, 7), Price: 900, Count: 1,
+		Effects: []sim.ItemEffect{{Kind: 3, Operand: 1}}}
 	ring := ShopItem{Code: armourCode(t, tbl, 8), Price: 1, Count: 1}
 
 	for _, item := range []ShopItem{cheapHelm, dearHat, ring, hat, helm, cheapBoots, enchantedHelm} {

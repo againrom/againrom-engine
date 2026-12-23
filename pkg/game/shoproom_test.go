@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/data"
@@ -238,35 +239,40 @@ func TestSellingCreditsThePayoutAndPutsTheGoodsOnAShelf(t *testing.T) {
 	}
 }
 
-// shopFindMinePlace's own identity rule, tested directly (seat): Code and
-// Price both agreeing with an existing Mine place is a match; either
-// disagreeing, or the place not being Mine at all, is not.
+// A player's lot joins his own place of its code and price, and no other.
 func TestShopFindMinePlaceRequiresCodeAndPriceAndMine(t *testing.T) {
+	_, s := shopRoom(t, nil)
+	find := func(table []ShopPlace, code data.ItemCode, price int32) (int, bool) {
+		i := slices.IndexFunc(table, func(p ShopPlace) bool {
+			return s.shopLotJoins(p, ShopPlace{ShopItem: ShopItem{Code: code, Price: price, Count: 1}, Mine: true})
+		})
+		return i, i >= 0
+	}
 	table := []ShopPlace{
 		{ShopItem: ShopItem{Code: 0x0101, Price: 40, Count: 2}, Mine: true},
 		{ShopItem: ShopItem{Code: 0x0101, Price: 40, Count: 1}, Mine: false, From: ShelfWeapons},
 		{ShopItem: ShopItem{Code: 0x0155, Price: 9, Count: 1}, Mine: true},
 	}
 
-	if idx, ok := shopFindMinePlace(table, 0x0101, 40); !ok || idx != 0 {
+	if idx, ok := find(table, 0x0101, 40); !ok || idx != 0 {
 		t.Errorf("code and price agreeing with a Mine place: (%d, %v), want (0, true)", idx, ok)
 	}
-	if _, ok := shopFindMinePlace(table, 0x0101, 41); ok {
+	if _, ok := find(table, 0x0101, 41); ok {
 		t.Error("a price one coin off still matched")
 	}
-	if _, ok := shopFindMinePlace(table, 0x0201, 40); ok {
+	if _, ok := find(table, 0x0201, 40); ok {
 		t.Error("a different code still matched")
 	}
 	// Table place 1 carries the SAME code and price as place 0 but is not
 	// Mine (a merchant's own shelf-origin place): it must not match, or a
 	// pack lot would join the merchant's own goods.
-	if idx, ok := shopFindMinePlace(table[1:2], 0x0101, 40); ok {
+	if idx, ok := find(table[1:2], 0x0101, 40); ok {
 		t.Errorf("a non-Mine place of the identical code and price matched at %d", idx)
 	}
-	if _, ok := shopFindMinePlace(table, 0x0155, 8); ok {
+	if _, ok := find(table, 0x0155, 8); ok {
 		t.Error("the wrong Mine place's price still matched")
 	}
-	if _, ok := shopFindMinePlace(nil, 0x0101, 40); ok {
+	if _, ok := find(nil, 0x0101, 40); ok {
 		t.Error("an empty table matched something")
 	}
 }
@@ -738,12 +744,10 @@ func TestAnUnpriceableItemIsStatedAsHavingNoPrice(t *testing.T) {
 	if !s.ShopScreen().Live[2] {
 		t.Error("SELL is not clickable for an item with no price")
 	}
-	f.originalCity = &originalCitySaveState{trade: &originalCityTrade{}}
-	binding := f.originalCity.trade
 	before, gold := f.Shop.Table(), f.Town.Gold()
 	click(s, ui.ShopControlButton, 2)
-	if !reflect.DeepEqual(before, f.Shop.Table()) || f.Town.Gold() != gold || f.originalCity.trade != binding {
-		t.Fatal("refused sale changed holdings or source transaction")
+	if !reflect.DeepEqual(before, f.Shop.Table()) || f.Town.Gold() != gold {
+		t.Fatal("refused sale changed holdings")
 	}
 
 	// It is still the player's and clearing the table gives it back.

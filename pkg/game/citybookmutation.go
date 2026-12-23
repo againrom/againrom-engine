@@ -96,15 +96,7 @@ func (s *CampaignSession) cityBookCandidate() *CampaignSession {
 	town.cityObjects = s.Town.cityObjects.Clone()
 	n.Town = &town
 	if s.Shop != nil {
-		n.Shop = cloneShopMutation(s.Shop)
-		if s.Shop.table == nil {
-			n.Shop.table = nil
-		}
-		for i := range s.Shop.shelves {
-			if s.Shop.shelves[i] == nil {
-				n.Shop.shelves[i] = nil
-			}
-		}
+		n.Shop = cloneShopState(s.Shop)
 	}
 	n.originalCity = cloneCityBookHistory(s.originalCity)
 	return &n

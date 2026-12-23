@@ -32,6 +32,45 @@ func cityShopSetTestPack(t *testing.T, f *FrontEnd, index int, stacks ...sim.Ite
 	f.Carried[index] = member
 }
 
+// shopWearItemInto wears item, taken from outside the shop, as a gesture does.
+func (t *shopController) shopWearItemInto(slot int, item sim.ItemInstance) ui.TownAction {
+	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
+		return ui.TownAction{}, n.goods().wear(slot, -1, func() (ShopItem, error) { return n.goods().bind(shopItemFromInstance(item, 1)) })
+	})
+}
+
+func (t *shopController) shopWearInto(slot int, code uint16) {
+	t.shopWearItemInto(slot, mapload.ItemInstanceFromCode(code, t.in.Table))
+}
+
+// shopStripUnits is the strip's stacks as single units.
+func (t *shopController) shopStripUnits() []sim.ItemInstance {
+	out := []sim.ItemInstance{}
+	for _, stack := range t.shopPackStacks() {
+		for range stack.Count {
+			out = append(out, stack.Instance())
+		}
+	}
+	return out
+}
+
+// shopReplacePack empties the strip and puts items in the pack one by one.
+func (t *shopController) shopReplacePack(items ...sim.ItemInstance) ui.TownAction {
+	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
+		for len(n.shopPackStacks()) != 0 {
+			if _, err := n.goods().takePack(0, true, true); err != nil {
+				return ui.TownAction{}, err
+			}
+		}
+		for _, item := range items {
+			if err := n.goods().putPack(shopItemFromInstance(item, 1), true); err != nil {
+				return ui.TownAction{}, err
+			}
+		}
+		return ui.TownInfo("replaced"), nil
+	})
+}
+
 func cityShopRoots(t *testing.T, f *FrontEnd, index int) cityPartyObjectRoots {
 	t.Helper()
 	root, err := cityMutationParty(f.Town.cityObjects, f.Carried[index].ID)
@@ -227,7 +266,7 @@ func TestCityShopNullPositionAndEqualBookConsumption(t *testing.T) {
 		t.Fatal("a book of a known spell was read or changed state", a)
 	}
 	party, graph := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone()
-	if a := screen.shopEquipFromPack(screen.packCell(1)); !strings.Contains(a.Msg, "no current quantity") || !reflect.DeepEqual(f.Carried, party) || !reflect.DeepEqual(graph, f.Town.cityObjects) {
+	if a := screen.shopEquipFromPack(screen.packCell(1)); a.Msg != "" || !reflect.DeepEqual(f.Carried, party) || !reflect.DeepEqual(graph, f.Town.cityObjects) {
 		t.Fatal("null selection changed state", a)
 	}
 }
@@ -403,7 +442,7 @@ func TestCityShopShelfMergeFailurePreservesPurseValuesAndFloor(t *testing.T) {
 			f := cityOneItemFront(t, false)
 			cityTakeToTable(t, f, 1)
 			stock := f.Shop.table[0].ShopItem.Clone()
-			stock.CityID, stock.CityOrigins = 0, nil
+			stock.CityID = 0
 			stock.Count = sim.MaxOriginalHoldingValues
 			if exhausted {
 				stock.Count = 1
@@ -436,7 +475,7 @@ func TestCityShopMergedSaleRefreshesEveryExplicitSourceOwner(t *testing.T) {
 			t.Fatal(a)
 		}
 	}
-	if len(f.Shop.table) != 1 || f.Shop.table[0].ShopItem.Count != 2 || len(f.Shop.table[0].ShopItem.CityOrigins) != 2 {
+	if len(f.Shop.table) != 1 || f.Shop.table[0].ShopItem.Count != 2 || len(groupedShopOwners(f.Shop.table[0].ShopItem.Owners)) != 2 {
 		t.Fatal("merged table lost explicit source owners", f.Shop.table)
 	}
 	if a := screen.shopSell(); !strings.Contains(a.Msg, "he pays 5;") || f.Town.Gold() != 3005 {

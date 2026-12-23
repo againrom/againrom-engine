@@ -22,7 +22,7 @@ func buyTrainingItem(t *testing.T, f *FrontEnd) {
 	s := f.TownScreen().(*townScreen)
 	s.room, s.shopMember = roomShop, 0
 	takeFromShelf(s, roomArmour)
-	want := fmt.Sprintf("bought for 10 gold; you have %d left", f.Town.Gold()-10)
+	want := fmt.Sprintf("bought 1 item(s) for 10 gold; you have %d left", f.Town.Gold()-10)
 	if action := click(s, ui.ShopControlButton, 1); action.Msg != want {
 		t.Fatal(action.Msg)
 	}

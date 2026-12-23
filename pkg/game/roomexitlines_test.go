@@ -68,7 +68,8 @@ func endConversation(t *testing.T, s *townScreen) ui.TownAction {
 
 func TestLeavingATownRoomPostsNoLine(t *testing.T) {
 	t.Run("shop", func(t *testing.T) {
-		_, s := shopRoom(t, nil)
+		_, s := shopRoom(t, []uint16{0x0155})
+		clickShift(s, ui.ShopControlPackCell, s.packCell(0))
 		if act := click(s, ui.ShopControlButton, 0); act.Msg == "" {
 			t.Fatal("clearing the table posted no line, so this seam cannot show one")
 		}

@@ -94,8 +94,8 @@ func TestReleaseTownFidelity1192(t *testing.T) {
 		frontOf(s).SetDeterministicFrames(true)
 		before := mapload.CloneParty(s.sess.Carried)
 		gold := s.sess.Town.Gold()
-		s.sess.originalCity = &originalCitySaveState{trade: &originalCityTrade{}}
-		binding, trade := s.sess.originalCity, s.sess.originalCity.trade
+		s.sess.originalCity = &originalCitySaveState{}
+		binding := s.sess.originalCity
 		for _, index := range []int{1, 2} {
 			r := ui.ShopButtonRect(index)
 			p := image.Pt((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2)
@@ -127,7 +127,7 @@ func TestReleaseTownFidelity1192(t *testing.T) {
 			// An ordinary press/release invokes the empty command.
 			pointer("press", p)
 			pointer("release", p)
-			if !s.ShopScreen().Live[index] || !reflect.DeepEqual(before, s.sess.Carried) || s.sess.Town.Gold() != gold || s.sess.originalCity != binding || s.sess.originalCity.trade != trade {
+			if !s.ShopScreen().Live[index] || !reflect.DeepEqual(before, s.sess.Carried) || s.sess.Town.Gold() != gold || s.sess.originalCity != binding {
 				t.Fatal("empty command changed town state", index)
 			}
 			for name, pic := range map[string]*image.RGBA{"idle": idle, "hover": hover, "down": down} {

@@ -202,7 +202,7 @@ func TestReleaseTownStaffTakenOffHoldsNoSpell(t *testing.T) {
 	}
 	g := takeOff(f)
 	screen := g.TownScreen().(*townScreen)
-	if !screen.hasCityShopTopology() {
+	if g.Town.cityObjects == nil {
 		t.Fatal("the loaded town has no city topology")
 	}
 	k, at, _ := packStaff(g)

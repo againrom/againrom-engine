@@ -39,7 +39,6 @@ type originalCitySaveState struct {
 	baselineQuickSpells            ui.ShortcutSlots
 	unavailable                    error
 	loadedState                    sav.DocumentStateData
-	trade                          *originalCityTrade
 }
 
 type originalCityBinding struct {

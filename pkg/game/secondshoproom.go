@@ -96,6 +96,7 @@ func (t *townScreen) bankShopRow() shopBinding {
 			}
 			return &c.shop
 		},
+		goods: unitDealGoods,
 		bag: func(s *CampaignSession, member int) *[]sim.ItemInstance {
 			c := secondOf(s)
 			if c == nil {

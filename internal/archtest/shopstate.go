@@ -16,9 +16,8 @@ var shopStateFiles = map[string]bool{
 }
 
 var shopStateSnapshots = map[string]string{
-	"pkg/game/shopdeal.go shopDeal":                    "the one subordinate deal core, embedded only in Shop",
-	"pkg/game/secondtownshop.go currentSecondShop":     "the native record codec; no live stock or pending deal",
-	"pkg/game/originalcity_sales.go originalCityTrade": "an immutable source-sale comparison snapshot; not the live table",
+	"pkg/game/shopdeal.go shopDeal":                "the one subordinate deal core, embedded only in Shop",
+	"pkg/game/secondtownshop.go currentSecondShop": "the native record codec; no live stock or pending deal",
 }
 
 func ShopStateSites(files map[string]string) []Violation {

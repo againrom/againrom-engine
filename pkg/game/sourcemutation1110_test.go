@@ -14,7 +14,7 @@ func TestSourceMutation1110CityRefusalsKeepItemsPurseAndSource(t *testing.T) {
 			f := cityOneItemFront(t, false)
 			screen := f.TownScreen().(*townScreen)
 			item := sim.ItemInstance{Code: 0xe07, Kind: 3, Price: 10, WeightPresent: true, Weight: 7, Effects: []sim.ItemEffect{{Kind: 2, Operand: 1}}}
-			if !screen.setShopPackItemInstances([]sim.ItemInstance{item}) {
+			if a := screen.shopReplacePack(item); a.Msg != "replaced" {
 				t.Fatal("fixture pack")
 			}
 			f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(item, 1), Mine: action == "individual return"}}

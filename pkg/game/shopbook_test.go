@@ -278,8 +278,8 @@ func TestShopEquipGestureReadsOneBookIntoTheSelectedMage(t *testing.T) {
 				if shelfUnits(f.Shop, ShelfBooks) != beforeUnits || f.Town.Gold() != beforeGold || !reflect.DeepEqual(f.Carried[0], learned) {
 					t.Fatal("known shelf refusal bought or changed something")
 				}
-				if !f.Shop.TakeFromShelf(ShelfBooks, i, 1) {
-					t.Fatal("TakeFromShelf refused book")
+				if action := screen.shopFromShelf(i, false); action.Msg != "" {
+					t.Fatalf("the shelf refused the book: %+v", action)
 				}
 				placed := len(f.Shop.Table())
 				gold := f.Town.Gold()

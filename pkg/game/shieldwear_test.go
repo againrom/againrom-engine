@@ -281,7 +281,7 @@ func TestShopShieldIsWornAloneAndTakesOffAWeaponFillingBothHands(t *testing.T) {
 				t.Fatalf("shopEquipFromPack = %+v, want worn", act)
 			}
 			worn := s.shopWornItemSlots(0)
-			pack := s.shopPackItemInstances()
+			pack := s.shopStripUnits()
 			if worn == nil {
 				t.Fatal("the member shows no worn slots")
 			}
@@ -319,7 +319,8 @@ func TestShopShieldOverAStartingWeaponFillingBothHandsLeavesItInThePack(t *testi
 		t.Fatalf("shopEquipFromPack = %+v, want worn", act)
 	}
 	worn := s.shopWornItemSlots(0)
-	pack := s.shopPackItemInstances()
+	pack := s.shopStripUnits()
+	member = s.shopPartyMember(0)
 	if worn == nil || !worn[0].Empty() || !member.WeaponMaterialized || len(pack) != 1 || pack[0].Code != uint16(start.Code) {
 		t.Fatalf("materialized=%v pack holds %d items %+v, want the starting weapon %#x alone in the pack and slot 1 empty",
 			member.WeaponMaterialized, len(pack), pack, uint16(start.Code))
@@ -380,7 +381,7 @@ func TestShopWeaponRemovalLeavesTheShieldWorn(t *testing.T) {
 			}
 
 			worn := s.shopWornItemSlots(0)
-			pack := s.shopPackItemInstances()
+			pack := s.shopStripUnits()
 			wantPack := 1
 			if toTable {
 				wantPack = 0

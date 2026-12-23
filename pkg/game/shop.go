@@ -211,6 +211,20 @@ func cloneShopMutation(s *Shop) *Shop {
 	return &n
 }
 
+// cloneShopState is cloneShopMutation with an unset shelf or table kept unset.
+func cloneShopState(s *Shop) *Shop {
+	n := cloneShopMutation(s)
+	if s.table == nil {
+		n.table = nil
+	}
+	for i := range s.shelves {
+		if s.shelves[i] == nil {
+			n.shelves[i] = nil
+		}
+	}
+	return n
+}
+
 // Ceiling is the value window's upper bound this shop stocks under.
 func (s *Shop) Ceiling() int32 {
 	if s == nil {
@@ -431,96 +445,6 @@ func shopWeaponPool(t *mapload.Table, ceiling int32) []data.ShopCandidate {
 		return nil
 	}
 	return data.ShopPool(maskTable(t.Weapons), data.WeaponShopClass, t.Shapes, t.Materials, ceiling)
-}
-
-// TakeFromShelf moves n units of element i onto the table in a NEW place,
-// stamped as the merchant's and remembering the shelf they came off
-// (SHOP-TRAY-025).
-//
-// IT IS APPEND-ONLY, FOR PutOnTable's REASON. Whether n units should instead
-// join a place the merchant's own goods already stand in is the caller's
-// identity rule to state, not this method's to guess — shopFromShelf's own
-// shopFindHisPlace is the one this build applies, and GrowTablePlace beside
-// RemoveFromShelf is what a caller that found a match uses instead.
-//
-// n AT OR ABOVE THE ELEMENT'S OWN COUNT TAKES ALL OF IT and the element
-// leaves the shelf, exactly as this method always took it before shelf
-// elements could hold more than one unit; a smaller n splits the element and
-// leaves the remainder on the shelf, which is TakeOffTable's rule one
-// container over. SHOP-TRAY-025 establishes the protocol carries a quantity
-// and both containers honour a split; SHOP-TRAY-027 grades whether a
-// partial-stack move is REACHABLE in the original as Unknown, and the split
-// this build reaches is the owner's own default-one convention (`DIV-047`),
-// not a claimed original behaviour.
-//
-// A full table refuses and changes nothing, and so does n <= 0.
-func (s *Shop) TakeFromShelf(shelf ShopShelf, i int, n int32) bool {
-	if s == nil {
-		return false
-	}
-	return s.takeFromShelf(s.rules(), shelf, i, int64(n))
-}
-
-// RemoveFromShelf takes n units of element i OFF THE SHELF, reporting what
-// moved — TakeFromShelf's own bounds check and split, restated for a caller
-// that is not putting the item on the table at all (1005 round 2,
-// `DIV-087`): a direct shelf-to-doll purchase never opens a table place, so
-// the table's own five-place limit does not gate it.
-//
-// The returned item carries exactly what moved: n where the element holds
-// more, or the whole element where it does not, in which case the element
-// leaves the shelf. n <= 0 is refused, as an index out of range already is.
-func (s *Shop) RemoveFromShelf(shelf ShopShelf, i int, n int32) (ShopItem, bool) {
-	if s == nil {
-		return ShopItem{}, false
-	}
-	return s.removeFromShelf(s.rules(), shelf, i, int64(n))
-}
-
-// PutOnTable puts an item the player already owns on the table, stamped as his,
-// in a NEW place. The caller has already taken it out of the pack; this
-// refuses a full table and an empty element so no caller has to unwind one.
-//
-// IT IS APPEND-ONLY AND STAYS THAT WAY (seat). Whether a caller's own lot
-// should instead join an existing place is that caller's identity rule to
-// state, not this method's to guess — shopFromPack's own shopFindMinePlace
-// is the one this build applies, and GrowTablePlace below is what a caller
-// that found a match uses instead of a second call here.
-func (s *Shop) PutOnTable(item ShopItem) bool {
-	return s != nil && s.putOnTable(s.rules(), item)
-}
-
-// GrowTablePlace adds n units to table place i's own count, in place: no new
-// place is opened and no other place is touched. It is the merge half of
-// PutOnTable's append-only contract, for a caller that has already found a
-// place to join by its own identity rule (shopFindMinePlace, shoproom.go) —
-// this method makes no ownership or identity decision of its own.
-func (s *Shop) GrowTablePlace(i int, n int32) bool {
-	return s != nil && s.growPlace(s.rules(), i, int64(n))
-}
-
-// TakeOffTable moves up to n units off place i, so the caller can put them
-// back where the returned place's stamp says they belong. The returned place
-// carries exactly what moved: n itself where the place holds more, or the
-// whole original where it does not.
-func (s *Shop) TakeOffTable(i int, n int32) (ShopPlace, bool) {
-	if s == nil {
-		return ShopPlace{}, false
-	}
-	return s.takeOffTable(s.rules(), i, int64(n))
-}
-
-// ClearTable sends every place home and reports what the PLAYER gets back
-// (SHOP-TRAY-025's opcode 0x35).
-//
-// The merchant's places go back on the shelf they came off, here. The player's
-// come back to the caller, because his pack is not this type's to write.
-// No coin moves either way.
-func (s *Shop) ClearTable() []ShopItem {
-	if s == nil {
-		return nil
-	}
-	return s.clearTable(s.rules())
 }
 
 // returnToShelf puts an item back. IT MERGES INTO AN EQUAL ELEMENT, which is

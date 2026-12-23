@@ -79,7 +79,8 @@ func shopBindingRecord(s *townScreen, probes []sim.ItemInstance, second *secondC
 	default:
 		line("deal other")
 	}
-	line("cityGraph %v", s.hasCityShopTopology())
+	_, city := s.goods().(cityGoods)
+	line("cityGraph %v", city)
 	line("packUnits %d", s.row.packUnits)
 	line("events %q", s.shop.events)
 	line("hooks %s", shopBindingHooks(s))
@@ -94,8 +95,8 @@ func shopBindingRecord(s *townScreen, probes []sim.ItemInstance, second *secondC
 	if len(probes) > 2 {
 		entered = []sim.ItemInstance{probes[0], probes[len(probes)-1]}
 	}
-	line("setPack %v", s.setShopPackItemInstances(entered))
-	for i, in := range s.shopPackItemInstances() {
+	line("setPack %v", s.shopReplacePack(entered...).Msg == "replaced")
+	for i, in := range s.shopPackStacks() {
 		line("packed %d code %#04x kind %d price %d fx %d", i, in.Code, in.Kind, in.Price, len(in.Effects))
 	}
 	// What one table gesture settles.
@@ -117,7 +118,6 @@ func TestShopBindingRecord(t *testing.T) {
 
 	f := missionShopFront(t, 35)
 	chapter := f.TownScreen().(*townScreen)
-	chapter.sess.Town.cityObjects = &cityObjectTopology{}
 	dirtyShopPresentation(chapter)
 	rebindChapterShop(chapter)
 	got.WriteString("== chapter\n" + shopBindingRecord(chapter, shopBindingChapterProbes(chapter.in.Table), nil))
@@ -125,7 +125,6 @@ func TestShopBindingRecord(t *testing.T) {
 	c := secondShopSample()
 	bank := secondShopPage(c, 500)
 	bank.in.Table = secondShopCellTable()
-	bank.sess.Town.cityObjects = &cityObjectTopology{}
 	dirtyShopPresentation(bank)
 	bank.row.wornFixed = true
 	rebindBankShop(bank)
@@ -147,7 +146,6 @@ func TestShopBindingRecord(t *testing.T) {
 	if !visit.MissionShopOpen() {
 		t.Fatal("the Shop page did not open over the mission")
 	}
-	visit.sess.Town.cityObjects = &cityObjectTopology{}
 	got.WriteString("== visit\n" + shopBindingRecord(visit, shopBindingChapterProbes(visit.in.Table), nil))
 
 	if got.String() != shopBindingGolden {
@@ -239,7 +237,7 @@ probe 2 code 0x0e03 kind 0 price 0 text [] info ["0014003"] value 0
 probe 3 code 0x0e05 kind 0 price 7 text [] info ["0014005"] value 7
 probe 4 code 0x0e05 kind 0 price 0 text [] info ["0014005"] value 0
 deal session shop
-cityGraph true
+cityGraph false
 packUnits 0
 events ["merchant-yes" "merchant-no" "merchant-yes" "rack"]
 hooks shown,sound,scene,speak,fresh,dress,stepped,stats,leave,page,covered,faces,face,pane

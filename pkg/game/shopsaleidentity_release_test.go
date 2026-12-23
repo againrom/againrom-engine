@@ -19,7 +19,6 @@ import (
 type staffSaleLotObservation struct {
 	Index        int
 	CityID       sim.SavedObjectID
-	CityOrigins  []string
 	Owners       []shopOwnerQuantity
 	Count        int32
 	Instance     sim.ItemInstance
@@ -45,8 +44,8 @@ type staffSaleStateObservation struct {
 
 func staffSaleObserveLot(item ShopItem, index int, graph *cityObjectTopology) staffSaleLotObservation {
 	v := staffSaleLotObservation{Index: index, CityID: item.CityID,
-		CityOrigins: append([]string(nil), item.CityOrigins...), Owners: append([]shopOwnerQuantity(nil), item.Owners...),
-		Count: item.Count, Instance: item.Instance().Clone()}
+		Owners: append([]shopOwnerQuantity(nil), item.Owners...),
+		Count:  item.Count, Instance: item.Instance().Clone()}
 	v.CastSpell, v.CastPower, v.HasCastSpell = v.Instance.CastSpell()
 	v.BookSpell, v.HasBookSpell = v.Instance.BookSpell(rules.SpellGameFirst)
 	id := item.CityID

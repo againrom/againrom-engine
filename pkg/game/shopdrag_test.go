@@ -268,7 +268,7 @@ func TestShopRangedEquipDisplacesShield(t *testing.T) {
 		if gotWorn == nil || !sim.ItemEqual(gotWorn[0], bow) || !gotWorn[1].Empty() {
 			t.Fatalf("worn = %+v, want bow and no shield", gotWorn)
 		}
-		pack := s.shopPackItemInstances()
+		pack := s.shopStripUnits()
 		if len(pack) != 2 || !sim.ItemEqual(pack[0], oldSword) || !sim.ItemEqual(pack[1], shield) {
 			t.Fatalf("pack = %+v, want displaced sword and shield", pack)
 		}
@@ -294,8 +294,8 @@ func TestShopShieldMaterializesCompatibleStartingWeaponFallback(t *testing.T) {
 	}
 	worn := s.shopWornItemSlots(0)
 	if worn == nil || worn[0].Code != uint16(weapon.Code) || !sim.ItemEqual(worn[1], shield) ||
-		worn[1].Price != shield.Price || len(s.shopPackItemInstances()) != 0 || !member.WeaponMaterialized {
-		t.Fatalf("fallback shield result member=%+v worn=%+v pack=%+v", *member, worn, s.shopPackItemInstances())
+		worn[1].Price != shield.Price || len(s.shopStripUnits()) != 0 || !member.WeaponMaterialized {
+		t.Fatalf("fallback shield result member=%+v worn=%+v pack=%+v", *member, worn, s.shopStripUnits())
 	}
 }
 
@@ -487,7 +487,7 @@ func TestShopDragDispatchesTheFourTablePairs(t *testing.T) {
 		t.Fatalf("table-to-pack drag (a shelf item) = %+v, table = %+v, want it returned to the shelf", act, f.Shop.Table())
 	}
 
-	f.Carried[0].Carry.Items = []uint16{uint16(code)}
+	s.shopReplacePack(mapload.ItemInstanceFromCode(uint16(code), f.Table))
 	s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlTableCell})
 	table = f.Shop.Table()
 	if len(table) != 1 || !table[0].Mine || table[0].ShopItem.Code != code {

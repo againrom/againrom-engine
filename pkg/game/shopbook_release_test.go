@@ -128,7 +128,7 @@ func TestReleaseShopBookPurchaseReadAndMissionCarry(t *testing.T) {
 		t.Fatalf("gold after book purchase = %d, want %d", f.Town.Gold(), gold-int(want.Price))
 	}
 
-	bought := f.Carried[0].CarriedItems
+	bought := mapload.MemberCarriedItems(f.Carried[0], f.Table)
 	foundBought := false
 	for _, item := range bought {
 		if sim.ItemEqual(item, want.Instance()) && item.Price == want.Price {

@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -13,9 +14,26 @@ import (
 func setShopIdentityPack(f *FrontEnd, items ...sim.ItemInstance) {
 	f.Carried[0].Carry.ItemInstances = nil
 	f.Carried[0].Carry.Items = nil
-	for _, item := range items {
+	f.Carried[0].Carry.OrderedStacks = nil
+	for i, item := range items {
 		f.Carried[0].Carry.ItemInstances = append(f.Carried[0].Carry.ItemInstances, item.Clone())
 		f.Carried[0].Carry.Items = append(f.Carried[0].Carry.Items, item.Code)
+		if stacks := f.Carried[0].Carry.OrderedStacks; i > 0 && reflect.DeepEqual(items[i-1], item) {
+			stacks[len(stacks)-1].Count++
+			continue
+		}
+		f.Carried[0].Carry.OrderedStacks = append(f.Carried[0].Carry.OrderedStacks, sim.StackItem(item, 1))
+	}
+}
+
+func requireShopPackPrices(t *testing.T, f *FrontEnd, want ...int32) {
+	t.Helper()
+	var got []int32
+	for _, item := range f.Carried[0].Carry.ItemInstances {
+		got = append(got, item.Price)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("remaining pack prices = %v, want %v", got, want)
 	}
 }
 
@@ -35,7 +53,9 @@ func TestShopIdentifiedPackMovesSelectedCountAndReequips(t *testing.T) {
 	item := f.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, f, ShelfArmour)].Instance()
 	slot, _ := EquipTarget(data.ItemCode(item.Code), f.Table)
 	first, second := item.Clone(), item.Clone()
-	first.ObjectID, second.ObjectID = 101, 202
+	// Equal items share a place whatever object they are: the effects tell these two apart.
+	first.Price, second.Price = 101, 202
+	first.Effects, second.Effects = []sim.ItemEffect{{Kind: 3, Operand: 1}}, []sim.ItemEffect{{Kind: 3, Operand: 2}}
 	setShopIdentityPack(f, first, second, second)
 
 	view := screen.ShopScreen()
@@ -43,37 +63,37 @@ func TestShopIdentifiedPackMovesSelectedCountAndReequips(t *testing.T) {
 		t.Fatalf("pack row counts = %d, %d, want distinct nodes with counts 1, 2", view.Pack[0].Count, view.Pack[1].Count)
 	}
 	clickShift(screen, ui.ShopControlPackCell, screen.packCell(1))
-	requireShopPackIDs(t, f, 101)
-	if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.ObjectID != 202 || table[0].ShopItem.Count != 2 {
+	requireShopPackPrices(t, f, 101)
+	if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.Price != 202 || table[0].ShopItem.Count != 2 {
 		t.Fatalf("selected whole stack on table = %+v", table)
 	}
 	offer(screen, screen.packCell(0))
-	requireShopPackIDs(t, f)
-	if table := f.Shop.Table(); len(table) != 2 || table[1].ShopItem.ObjectID != 101 || table[1].ShopItem.Count != 1 {
-		t.Fatalf("equal-valued distinct table node = %+v", table)
+	requireShopPackPrices(t, f)
+	if table := f.Shop.Table(); len(table) != 2 || table[1].ShopItem.Price != 101 || table[1].ShopItem.Count != 1 {
+		t.Fatalf("table place of the other price = %+v", table)
 	}
 	if action := screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0}, ui.ShopControl{Kind: ui.ShopControlDoll}); action.Msg != "worn" {
 		t.Fatalf("table equip = %+v", action)
 	}
-	if worn := f.Carried[0].Carry.EquippedItems[slot-1]; worn.ObjectID != 202 {
+	if worn := f.Carried[0].Carry.EquippedItems[slot-1]; worn.Price != 202 {
 		t.Fatalf("worn table node = %+v", worn)
 	}
-	if table := f.Shop.Table(); len(table) != 2 || table[0].ShopItem.ObjectID != 202 || table[0].ShopItem.Count != 1 || table[1].ShopItem.ObjectID != 101 || table[1].ShopItem.Count != 1 {
+	if table := f.Shop.Table(); len(table) != 2 || table[0].ShopItem.Price != 202 || table[0].ShopItem.Count != 1 || table[1].ShopItem.Price != 101 || table[1].ShopItem.Count != 1 {
 		t.Fatalf("table after taking one selected unit = %+v", table)
 	}
 	screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlDoll, Index: slot - 1}, ui.ShopControl{Kind: ui.ShopControlTableCell})
-	if table := f.Shop.Table(); len(table) != 2 || table[0].ShopItem.ObjectID != 202 || table[0].ShopItem.Count != 2 || table[1].ShopItem.ObjectID != 101 || table[1].ShopItem.Count != 1 {
+	if table := f.Shop.Table(); len(table) != 2 || table[0].ShopItem.Price != 202 || table[0].ShopItem.Count != 2 || table[1].ShopItem.Price != 101 || table[1].ShopItem.Count != 1 {
 		t.Fatalf("table after returning worn node = %+v", table)
 	}
 	screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 1}, ui.ShopControl{Kind: ui.ShopControlPackCell})
 	clickShift(screen, ui.ShopControlTableCell, 0)
 	// Each returned place enters at the index the equip off table place 0 left.
-	requireShopPackIDs(t, f, 202, 202, 101)
+	requireShopPackPrices(t, f, 202, 202, 101)
 	if action := screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlDoll}); action.Msg != "worn" {
 		t.Fatalf("first pack row equip = %+v", action)
 	}
-	requireShopPackIDs(t, f, 202, 101)
-	if worn := f.Carried[0].Carry.EquippedItems[slot-1]; worn.ObjectID != 202 {
+	requireShopPackPrices(t, f, 202, 101)
+	if worn := f.Carried[0].Carry.EquippedItems[slot-1]; worn.Price != 202 {
 		t.Fatalf("worn pack node = %+v", worn)
 	}
 }
@@ -101,20 +121,14 @@ func TestShopIdentifiedBookUseConsumesSelectedNode(t *testing.T) {
 }
 
 func TestShopPackSelectionRequiresPresentIDAndKeepsCodeOnlyLookup(t *testing.T) {
-	f, screen := shopRoom(t, nil)
-	first, second := sim.PlainItem(0x0101), sim.PlainItem(0x0101)
-	first.ObjectID, second.ObjectID = 101, 202
-	setShopIdentityPack(f, first, second)
-	missing := second.Clone()
-	missing.ObjectID = 303
-	if screen.shopTakeOnePackItem(missing) {
-		t.Fatal("a missing selected ID removed an equal-valued node")
+	held, named, other := sim.PlainItem(0x0101), sim.PlainItem(0x0101), sim.PlainItem(0x0101)
+	held.ObjectID, named.ObjectID, other.ObjectID = 101, 101, 303
+	if !shopItemMatchesSelection(held, named) || shopItemMatchesSelection(held, other) {
+		t.Fatal("a selected ID names its own unit alone")
 	}
-	requireShopPackIDs(t, f, 101, 202)
-	if !screen.shopTakeOnePackUnit(first.Code) {
-		t.Fatal("code-only legacy take refused an available plain item")
+	if !shopItemMatchesSelection(held, sim.PlainItem(held.Code)) {
+		t.Fatal("a selection without an ID refused an equal unit")
 	}
-	requireShopPackIDs(t, f, 202)
 }
 
 func TestShopSelectedCountShortageLeavesPackAndTableUnchanged(t *testing.T) {
@@ -133,7 +147,7 @@ func TestShopSelectedCountShortageLeavesPackAndTableUnchanged(t *testing.T) {
 				t.Fatal("could not stage existing place")
 			}
 			beforeTable := f.Shop.Table()
-			if action := clickShift(screen, ui.ShopControlPackCell, screen.packCell(0)); action.Msg != "" {
+			if action := clickShift(screen, ui.ShopControlPackCell, screen.packCell(0)); !strings.HasPrefix(action.Msg, "cannot change city items") {
 				t.Fatalf("shortage action = %+v", action)
 			}
 			requireShopPackIDs(t, f, 101, 202)
@@ -147,7 +161,7 @@ func TestShopSelectedCountShortageLeavesPackAndTableUnchanged(t *testing.T) {
 	}
 }
 
-func TestShopShelfReturnKeepsObjectIdentities(t *testing.T) {
+func TestShopShelfReturnJoinsEqualItemsOfAnyObject(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		first, next sim.SavedObjectID
@@ -167,29 +181,18 @@ func TestShopShelfReturnKeepsObjectIdentities(t *testing.T) {
 			click(screen, ui.ShopControlShelfPick, roomArmour)
 			click(screen, ui.ShopControlShelfCell, 0)
 			click(screen, ui.ShopControlShelfCell, 0)
-			wantPlaces := 2
-			if test.first == test.next {
-				wantPlaces = 1
-			}
-			if table := f.Shop.Table(); len(table) != wantPlaces {
-				t.Fatalf("staged nodes = %+v, want %d places", table, wantPlaces)
+			if table := f.Shop.Table(); len(table) != 1 || table[0].ShopItem.Count != 2 {
+				t.Fatalf("staged nodes = %+v, want one place of two", table)
 			}
 			click(screen, ui.ShopControlButton, 0)
-			want := map[sim.SavedObjectID]int32{}
-			want[test.first]++
-			want[test.next] += 2
-			got := map[sim.SavedObjectID]int32{}
-			for _, returned := range f.Shop.Shelf(ShelfArmour) {
-				got[returned.ObjectID] += returned.Count
-			}
-			if !reflect.DeepEqual(got, want) || len(f.Shop.Shelf(ShelfArmour)) != len(want) || len(f.Shop.Table()) != 0 {
-				t.Fatalf("returned shelf = %+v, want node counts %v and empty table", f.Shop.Shelf(ShelfArmour), want)
+			if got := f.Shop.Shelf(ShelfArmour); len(got) != 1 || got[0].Count != 3 || len(f.Shop.Table()) != 0 {
+				t.Fatalf("returned shelf = %+v, want one cell of three and an empty table", got)
 			}
 		})
 	}
 }
 
-func TestShopSaleKeepsEqualValuedNodesOnShelf(t *testing.T) {
+func TestShopSaleJoinsEqualItemsOnShelf(t *testing.T) {
 	f, screen := shopRoom(t, nil)
 	item := f.Shop.Shelf(ShelfArmour)[shopWearableShelfIndex(t, f, ShelfArmour)].Instance()
 	first, second := item.Clone(), item.Clone()
@@ -200,11 +203,7 @@ func TestShopSaleKeepsEqualValuedNodesOnShelf(t *testing.T) {
 	offer(screen, screen.packCell(0))
 	click(screen, ui.ShopControlButton, 2)
 	requireShopPackIDs(t, f)
-	got := map[sim.SavedObjectID]int32{}
-	for _, sold := range f.Shop.Shelf(ShelfArmour) {
-		got[sold.ObjectID] += sold.Count
-	}
-	if want := map[sim.SavedObjectID]int32{101: 1, 202: 1}; !reflect.DeepEqual(got, want) || len(f.Shop.Table()) != 0 {
-		t.Fatalf("sold shelf = %+v, table = %+v; want node counts %v", f.Shop.Shelf(ShelfArmour), f.Shop.Table(), want)
+	if got := f.Shop.Shelf(ShelfArmour); len(got) != 1 || got[0].Count != 2 || len(f.Shop.Table()) != 0 {
+		t.Fatalf("sold shelf = %+v, table = %+v; want one cell of two", got, f.Shop.Table())
 	}
 }

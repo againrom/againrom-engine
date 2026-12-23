@@ -12,38 +12,25 @@ func (t *shopController) shopMoveWithinPack(source, target int, whole bool) ui.T
 	if source == target || source < 0 || target < 0 || source >= len(stacks) || target >= len(stacks) {
 		return ui.TownAction{}
 	}
-	if !t.row.cityGraph {
-		t.shopMoveShown(source, target, whole)
-		return ui.TownAction{}
-	}
-	return t.withCityShopMutation(func(n *shopController) (ui.TownAction, error) {
-		return ui.TownAction{}, n.cityShopMovePack(source, target, whole)
+	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
+		return ui.TownAction{}, n.goods().movePack(source, target, whole)
 	})
 }
 
-// shopMoveShown moves within the units the shop shows, for goods the town's
-// item graph does not hold: the campaign's bag, or a companion's shown units.
-func (t *shopController) shopMoveShown(source, target int, whole bool) {
-	_, _ = sim.ExecutePackDrag(t.shopPackStacks(), source, target, whole, func(v sim.ItemInstance) sim.ItemInstance { return v }, shownPackStore{t})
-}
-
 // shownPackStore is the store of the shown units.
-type shownPackStore struct{ t *shopController }
+type shownPackStore struct{ g unitGoods }
 
 func (s shownPackStore) Reorder(source, target int) error {
-	units := sim.MovePackElement(s.t.shopPackUnits(), source, target)
-	s.t.setShopPackItemInstances(slices.Concat(units...))
-	return nil
+	return s.g.setUnits(slices.Concat(sim.MovePackElement(s.g.shopPackUnits(), source, target)...), true)
 }
 
 func (s shownPackStore) Merge(source int, plan sim.PackDragPlan) error {
-	units := s.t.shopPackUnits()
+	units := s.g.shopPackUnits()
 	units[source] = units[source][plan.Count:]
 	for range plan.Count {
 		units[plan.Target] = append(units[plan.Target], plan.Form.Clone())
 	}
-	s.t.setShopPackItemInstances(slices.Concat(units...))
-	return nil
+	return s.g.setUnits(slices.Concat(units...), true)
 }
 
 // cityPackStore is the store of the town's item graph: the party root's

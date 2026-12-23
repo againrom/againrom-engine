@@ -188,30 +188,6 @@ func (s *Shop) choose(c int) bool {
 	return true
 }
 
-// take moves one unit of entry i of the shown category into the purchase
-// (R2-ENGINE-375); a unit already taken stays there.
-func (s *Shop) take(i int) bool {
-	return s.takeFromShelf(s.rules(), ShopShelf(s.category), i, 1)
-}
-
-// offer moves the bag's stack i, every unit of it, into the sale.
-func (s *Shop) offer(bag *[]sim.ItemInstance, i int) bool {
-	left, taken, stack, ok := secondshop.TakeUnits(*bag, i)
-	if !ok {
-		return false
-	}
-	item, ok := secondShopItem(s.tables, stack)
-	if ok && len(taken) != 0 {
-		item.LoadedWord = taken[0].LoadedWord
-		item.InnMarked = taken[0].InnMarked()
-	}
-	if !ok || !s.putOnTable(s.rules(), item) {
-		return false
-	}
-	*bag = left
-	return true
-}
-
 // units is the bag units of shop item it.
 func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
 	units, ok := s.tables.Units(secondItem(it))

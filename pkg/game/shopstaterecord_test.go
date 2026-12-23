@@ -32,7 +32,7 @@ func shopStateRecord(t *testing.T) string {
 		for k := ShopShelf(0); k < shopShelfCount; k++ {
 			shelves = append(shelves, s.Shelf(k))
 		}
-		raw, err := json.Marshal([]any{shelves, s.Table(), screen.shopPackItemInstances(), f.Carried, f.Town.Gold()})
+		raw, err := json.Marshal([]any{shelves, s.Table(), screen.shopStripUnits(), f.Carried, f.Town.Gold()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +50,7 @@ func shopStateRecord(t *testing.T) string {
 	record("first offer", f, s)
 	s.shopSell()
 	record("first sell", f, s)
-	merchant := shopItemFromInstance(s.shopPackItemInstances()[0], 2)
+	merchant := shopItemFromInstance(s.shopStripUnits()[0], 2)
 	merchant.ObjectID, merchant.CityID, merchant.Owners, merchant.Price = 0, 0, nil, 11
 	f.Shop.shelves[ShelfMagic] = []ShopItem{merchant}
 	s.shopShelf = ShelfMagic

@@ -19,20 +19,86 @@ type cityShopSelection struct {
 	Count    uint32
 }
 
-// hasCityShopTopology reports whether a trade mutates the city object graph:
-// the graph holds the session's own shop and party, so a deal a selector
-// answers is outside it.
-func (t *shopController) hasCityShopTopology() bool {
-	return t.row.cityGraph && t.sess.Town != nil && t.sess.Town.cityObjects != nil
+// cityGoods is the holder of a town's own objects. The town of a new campaign
+// holds none until its first deal, which mints them as its SAVE would.
+type cityGoods struct{ *shopController }
+
+func cityDealGoods(t *shopController) dealGoods { return cityGoods{t} }
+
+func (g cityGoods) act(action shopAct) ui.TownAction { return g.withCityShopMutation(action) }
+
+func (g cityGoods) stacks() []sim.ItemStack {
+	if member := g.shopPartyMember(g.shopMemberIndex()); member != nil {
+		return cityMemberStacks(*member, g.in.Table)
+	}
+	return nil
 }
 
-type shopRefusal string
+func (g cityGoods) bind(item ShopItem) (ShopItem, error) { return g.cityShopBind(item) }
 
-func (r shopRefusal) Error() string { return string(r) }
+func (g cityGoods) split(item ShopItem, n int32) (taken, rest ShopItem, err error) {
+	taken, err = g.cityShopSplitQuantity(item, cityItemLocation{}, n)
+	rest = item
+	rest.Count -= n
+	_, rest.Owners = takeShopOwners(item.Owners, n)
+	return taken, rest, err
+}
 
-func (t *shopController) withCityShopMutation(action func(*shopController) (ui.TownAction, error)) ui.TownAction {
+func (g cityGoods) merge(held, item ShopItem) (ShopItem, error) { return g.cityShopMerge(held, item) }
+
+func (g cityGoods) reprice(item ShopItem, price int32) (ShopItem, error) {
+	item.Price = price
+	return item, g.cityShopSetNode(item.CityID, item.Instance(), uint32(item.Count), false)
+}
+
+func (g cityGoods) putShelf(shelf ShopShelf, item ShopItem) error {
+	return g.cityShopReturnToShelf(shelf, item)
+}
+
+func (g cityGoods) takePack(i int, whole, refresh bool) (ShopItem, error) {
+	return g.cityShopTakePack(i, whole, refresh)
+}
+
+func (g cityGoods) putPack(item ShopItem, refresh bool) error {
+	return g.cityShopPutPack(item, refresh)
+}
+
+func (g cityGoods) movePack(source, target int, whole bool) error {
+	return g.cityShopMovePack(source, target, whole)
+}
+
+func (g cityGoods) wear(slot, stack int, take func() (ShopItem, error)) error {
+	source := g.shopSourceActor()
+	if source && stack >= 0 {
+		_, err := g.cityShopSourceEquipment(stack, slot, ShopItem{}, false)
+		return err
+	}
+	item, err := take()
+	if err != nil {
+		return err
+	}
+	if source {
+		_, err = g.cityShopSourceEquipment(-1, slot, item, false)
+		return err
+	}
+	return g.cityShopNativeWear(slot, item)
+}
+
+func (g cityGoods) takeOff(slot int, toPack bool) (ShopItem, error) {
+	if g.shopSourceActor() {
+		return g.cityShopSourceEquipment(-1, slot, ShopItem{}, toPack)
+	}
+	return g.cityShopNativeUnequip(slot, toPack)
+}
+
+// withCityShopMutation runs action on a candidate session and the town's
+// objects projected from it, and commits both together.
+func (t *shopController) withCityShopMutation(action shopAct) ui.TownAction {
 	if t.sess == nil || t.sess.Town == nil {
 		return ui.TownAction{}
+	}
+	if slices.ContainsFunc(t.shopParty(), func(m mapload.PartyMember) bool { return m.ID == "" }) {
+		mapload.NameParty(t.sess.Carried)
 	}
 	n := *t
 	n.sess = t.sess.cityBookCandidate()
@@ -340,9 +406,9 @@ func (t *shopController) cityShopSetNode(id sim.SavedObjectID, value sim.ItemIns
 	if t.sess.Shop != nil {
 		update := func(item *ShopItem) {
 			if item.CityID == id {
-				native, origins, owners := item.ObjectID, item.CityOrigins, resizedShopOwners(item.Owners, int32(count))
+				native, owners := item.ObjectID, resizedShopOwners(item.Owners, int32(count))
 				*item = shopItemFromInstance(value, int32(count))
-				item.CityID, item.CityOrigins, item.ObjectID = id, origins, native
+				item.CityID, item.ObjectID = id, native
 				item.Owners = owners
 			}
 		}
@@ -375,7 +441,7 @@ func (t *shopController) cityShopSplitQuantity(item ShopItem, from cityItemLocat
 		value.ObjectID = id
 	}
 	next := shopItemFromInstance(value, count)
-	next.CityID, next.CityOrigins = id, slices.Clone(item.CityOrigins)
+	next.CityID = id
 	next.Owners, _ = takeShopOwners(item.Owners, count)
 	t.sess.Town.cityObjects = graph
 	if err := t.cityShopSetNode(item.CityID, item.Instance(), uint32(item.Count-count), false); err != nil {
@@ -392,7 +458,7 @@ func (t *shopController) cityShopTakePack(index int, whole, refresh bool) (ShopI
 		return ShopItem{}, err
 	}
 	item := shopItemFromInstance(stack.Instance(), int32(stack.Count))
-	item.CityID, item.CityOrigins = selected.ID, []string{selected.Location.PartyID}
+	item.CityID = selected.ID
 	if !whole && stack.Count > 1 {
 		item, err = t.cityShopSplit(item, selected.Location)
 		if err == nil && refresh {
@@ -413,41 +479,6 @@ func (t *shopController) cityShopTakePack(index int, whole, refresh bool) (ShopI
 	return item, nil
 }
 
-func (t *shopController) cityShopTakeShelf(shelf ShopShelf, index int, whole bool) (ShopItem, error) {
-	if shelf < 0 || shelf >= numShopShelves || index < 0 || index >= len(t.sess.Shop.shelves[shelf]) {
-		return ShopItem{}, fmt.Errorf("city shelf selection is outside stock")
-	}
-	item, err := t.cityShopBind(t.sess.Shop.shelves[shelf][index])
-	if err != nil {
-		return ShopItem{}, err
-	}
-	t.sess.Shop.shelves[shelf][index] = item
-	if !whole && item.Count > 1 {
-		return t.cityShopSplit(item, cityItemLocation{})
-	}
-	t.sess.Shop.shelves[shelf] = slices.Delete(t.sess.Shop.shelves[shelf], index, index+1)
-	return item, nil
-}
-
-func (t *shopController) cityShopTakeTable(index int, whole bool) (ShopPlace, error) {
-	if index < 0 || index >= len(t.sess.Shop.table) {
-		return ShopPlace{}, fmt.Errorf("city table selection is outside places")
-	}
-	place := t.sess.Shop.table[index]
-	item, err := t.cityShopBind(place.ShopItem)
-	if err != nil {
-		return ShopPlace{}, err
-	}
-	t.sess.Shop.table[index].ShopItem = item
-	if !whole && item.Count > 1 {
-		item, err = t.cityShopSplit(item, cityItemLocation{})
-	} else {
-		t.sess.Shop.table = slices.Delete(t.sess.Shop.table, index, index+1)
-	}
-	place.ShopItem = item
-	return place, err
-}
-
 // A gameplay merge keeps the explicitly selected destination and its children.
 // Removing the detached input occurrence does not remove its other aliases.
 func (t *shopController) cityShopMerge(target, incoming ShopItem) (ShopItem, error) {
@@ -462,40 +493,10 @@ func (t *shopController) cityShopMerge(target, incoming ShopItem) (ShopItem, err
 	}
 	target.Count += incoming.Count
 	target.Owners = append(slices.Clone(target.Owners), incoming.Owners...)
-	for _, id := range incoming.CityOrigins {
-		if !slices.Contains(target.CityOrigins, id) {
-			target.CityOrigins = append(slices.Clone(target.CityOrigins), id)
-		}
-	}
 	if err := t.cityShopSetNode(target.CityID, target.Instance(), uint32(target.Count), false); err != nil {
 		return ShopItem{}, err
 	}
 	return target, nil
-}
-
-func (t *shopController) cityShopPutTable(incoming ShopPlace) error {
-	for i, place := range t.sess.Shop.table {
-		if place.ShopItem.CityID == incoming.ShopItem.CityID || place.Mine != incoming.Mine || !place.Mine && place.From != incoming.From ||
-			!sim.SameUnit(place.ShopItem.Instance(), incoming.ShopItem.Instance(), sim.UnitPriced) {
-			continue
-		}
-		target, err := t.cityShopBind(place.ShopItem)
-		if err != nil {
-			return err
-		}
-		t.sess.Shop.table[i].ShopItem = target
-		target, err = t.cityShopMerge(target, incoming.ShopItem)
-		if err != nil {
-			return err
-		}
-		t.sess.Shop.table[i].ShopItem = target
-		return nil
-	}
-	if len(t.sess.Shop.table) >= ShopTablePlaces {
-		return shopRefusal("the table holds five and no more")
-	}
-	t.sess.Shop.table = append(t.sess.Shop.table, incoming)
-	return nil
 }
 
 func (t *shopController) cityShopReturnToShelf(shelf ShopShelf, incoming ShopItem) error {
@@ -503,7 +504,7 @@ func (t *shopController) cityShopReturnToShelf(shelf ShopShelf, incoming ShopIte
 	if shelf < 0 || shelf >= numShopShelves {
 		shelf = ShelfMagic
 	}
-	stack := t.cityShelfStack()
+	stack := shopReturnStack(t.sess.Shop.tbl, t.in.Table)
 	i := shopstock.Find(t.sess.Shop.shelves[shelf], stack, incoming)
 	if i < 0 {
 		t.sess.Shop.shelves[shelf] = shopstock.Insert(t.sess.Shop.shelves[shelf], stack, incoming)
@@ -520,215 +521,6 @@ func (t *shopController) cityShopReturnToShelf(shelf ShopShelf, incoming ShopIte
 	}
 	t.sess.Shop.shelves[shelf][i] = target
 	return nil
-}
-
-// cityShelfStack is shopShelfStack for a city-bound return: the cell of
-// another node cityShelfJoins admits, price aside. The caller merges it,
-// since that writes the object graph.
-func (t *shopController) cityShelfStack() shopstock.Stack[ShopItem, struct{}] {
-	stack := shopShelfStack(t.sess.Shop.tbl)
-	return shopstock.Stack[ShopItem, struct{}]{
-		Key: func(ShopItem) struct{} { return struct{}{} },
-		Same: func(item, incoming ShopItem) bool {
-			return item.CityID != incoming.CityID && cityShelfJoins(item.Instance(), incoming.Instance(), t.in.Table)
-		},
-		Add:   stack.Add,
-		Copy:  stack.Copy,
-		Order: stack.Order,
-	}
-}
-
-func (t *shopController) cityShopStagePack(index int, whole bool) (ui.TownAction, error) {
-	item, err := t.cityShopTakePack(index, whole, false)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	item = t.ownShopItem(item, index)
-	price := t.shopItemValue(item.Instance())
-	if price != item.Price {
-		item.Price = price
-		if err := t.cityShopSetNode(item.CityID, item.Instance(), uint32(item.Count), false); err != nil {
-			return ui.TownAction{}, err
-		}
-	}
-	if err := t.cityShopPutTable(ShopPlace{ShopItem: item, Mine: true}); err != nil {
-		return ui.TownAction{}, err
-	}
-	t.shopRevealTradeTable()
-	return ui.TownAction{}, nil
-}
-
-func (t *shopController) cityShopStageShelf(index int, whole bool) (ui.TownAction, error) {
-	item, err := t.cityShopTakeShelf(t.shopShelf, index, whole)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	if err := t.cityShopPutTable(ShopPlace{ShopItem: item, From: t.shopShelf}); err != nil {
-		return ui.TownAction{}, err
-	}
-	t.shopRevealTradeTable()
-	t.say(item)
-	return ui.TownAction{}, nil
-}
-
-func (t *shopController) cityShopOffTable(index int, whole bool) (ui.TownAction, error) {
-	place, err := t.cityShopTakeTable(index, whole)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	if place.Mine {
-		err = t.cityShopPutPack(place.ShopItem, true)
-	} else {
-		err = t.cityShopReturnToShelf(t.sess.Shop.rules().home(place), place.ShopItem)
-	}
-	return ui.TownInfo("returned"), err
-}
-
-// The city graph is the transport of the first game's deal: the deal core
-// decides a buy, a sale or a clear on a copy of the deal by the first game's
-// rules, and the graph moves exactly the places the decision took off the
-// table, checking each one's identity against it.
-
-// cityShopDecided is which places of table a decision took off it: kept is
-// the decision's table, table less those places in order.
-func cityShopDecided(table, kept []ShopPlace) ([]bool, error) {
-	gone := make([]bool, len(table))
-	k := 0
-	for i, place := range table {
-		if k < len(kept) && cityShopSamePlace(kept[k], place) {
-			k++
-			continue
-		}
-		gone[i] = true
-	}
-	if k != len(kept) {
-		return nil, fmt.Errorf("city deal decision does not match the table")
-	}
-	return gone, nil
-}
-
-func cityShopSamePlace(a, b ShopPlace) bool {
-	return a.Mine == b.Mine && a.From == b.From && a.ShopItem.CityID == b.ShopItem.CityID && shopItemStateEqual(a.ShopItem, b.ShopItem)
-}
-
-// cityShopMove takes each decided place off the table through the graph, in
-// table order, and hands it to move; items, when given, are the decision's
-// own items for those places, which each must match.
-func (t *shopController) cityShopMove(gone []bool, items []ShopItem, move func(ShopPlace) error) error {
-	removed, k := 0, 0
-	for j, g := range gone {
-		if !g {
-			continue
-		}
-		if items != nil {
-			at := t.sess.Shop.table[j-removed].ShopItem
-			if k >= len(items) || items[k].CityID != at.CityID || !shopItemStateEqual(items[k], at) {
-				return fmt.Errorf("city deal decision does not match the table")
-			}
-			k++
-		}
-		place, err := t.cityShopTakeTable(j-removed, true)
-		if err != nil {
-			return err
-		}
-		removed++
-		if err := move(place); err != nil {
-			return err
-		}
-	}
-	if items != nil && k != len(items) {
-		return fmt.Errorf("city deal decision does not match the table")
-	}
-	return nil
-}
-
-func (t *shopController) cityShopBuy() (ui.TownAction, error) {
-	if len(t.sess.Shop.table) == 0 {
-		return ui.TownAction{}, nil
-	}
-	decision := cloneShopMutation(t.sess.Shop)
-	bought, spend, ok := decision.buy(t.sess.Shop.rules(), int64(t.sess.Town.Gold()))
-	if !ok {
-		return ui.TownAction{}, shopRefusal("he will not sell you that: check the table and your purse")
-	}
-	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
-	if err == nil {
-		err = t.cityShopMove(gone, bought, func(place ShopPlace) error { return t.cityShopPutPack(place.ShopItem, true) })
-	}
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	t.sess.Town.gold -= int(spend)
-	return ui.TownInfo(fmt.Sprintf("bought for %d gold; you have %d left", spend, t.sess.Town.Gold())), nil
-}
-
-func (t *shopController) cityShopClear() (ui.TownAction, error) {
-	r := t.sess.Shop.rules()
-	decision := cloneShopMutation(t.sess.Shop)
-	mine := decision.clearTable(r)
-	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	k := 0
-	err = t.cityShopMove(gone, nil, func(place ShopPlace) error {
-		if !place.Mine {
-			return t.cityShopReturnToShelf(r.home(place), place.ShopItem)
-		}
-		if k >= len(mine) || mine[k].CityID != place.ShopItem.CityID {
-			return fmt.Errorf("city deal decision does not match the table")
-		}
-		k++
-		return t.cityShopPutPack(place.ShopItem, false)
-	})
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	return ui.TownInfo("the table is cleared"), nil
-}
-
-func (t *shopController) cityShopSell() (ui.TownAction, error) {
-	if len(t.sess.Shop.table) == 0 {
-		return ui.TownAction{}, nil
-	}
-	for _, place := range t.sess.Shop.table {
-		if place.Mine && place.ShopItem.Price != 0 && place.ShopItem.Count <= 0 {
-			return ui.TownAction{}, fmt.Errorf("invalid sale quantity")
-		}
-	}
-	r := t.sess.Shop.rules()
-	decision := cloneShopMutation(t.sess.Shop)
-	paid, ok := decision.sell(r)
-	if !ok {
-		return ui.TownAction{}, fmt.Errorf("sale has no valid payout")
-	}
-	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	owners := map[string]bool{}
-	for i, place := range t.sess.Shop.table {
-		if gone[i] {
-			for _, id := range place.ShopItem.CityOrigins {
-				owners[id] = true
-			}
-		}
-	}
-	for i, member := range t.sess.Carried {
-		if owners[member.ID] {
-			if err := t.sess.partyItems(t.in.Table).writeShopStacks(i, cityMemberStacks(member, t.in.Table), true); err != nil {
-				return ui.TownAction{}, err
-			}
-		}
-	}
-	err = t.cityShopMove(gone, nil, func(place ShopPlace) error {
-		return t.cityShopReturnToShelf(r.shelve(place.ShopItem), place.ShopItem)
-	})
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	t.sess.Town.gold = saleCredit(t.sess.Town.gold, int32(paid))
-	return ui.TownInfo(fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())), nil
 }
 
 type cityShopOccurrence struct {
@@ -999,12 +791,9 @@ func (t *shopController) cityShopSourceEquipment(index, slot int, incoming ShopI
 	if slot == 1 {
 		materializeStartingWeapon(&t.sess.Carried[memberIndex])
 	}
-	if t.sess.originalCity != nil {
-		t.sess.originalCity.trade = nil
-	}
 	t.composeShopFaces()
 	out := shopItemFromInstance(removed, int32(external.Count))
-	out.CityID, out.CityOrigins = external.ID, []string{before.ID}
+	out.CityID = external.ID
 	return out, nil
 }
 
@@ -1093,146 +882,6 @@ func (t *shopController) cityShopNativeWear(slot int, item ShopItem) error {
 	})
 }
 
-func (t *shopController) cityShopUse(item ShopItem, take func() (ShopItem, error), packIndex int) (ui.TownAction, error) {
-	if user, _, potion := t.shopPotionUser(item.Instance()); potion {
-		if user == nil {
-			return ui.TownAction{}, shopRefusal("refused")
-		}
-		if _, err := take(); err != nil {
-			return ui.TownAction{}, err
-		}
-		t.shopDrinkPotion(item.Instance())
-		return ui.TownInfo("used"), nil
-	}
-	if reader, spell, _, readable := t.shopBookReader(item.Instance()); readable {
-		if reader == nil {
-			return ui.TownAction{}, shopRefusal("refused")
-		}
-		var takeErr error
-		if !t.shopReadBook(&t.sess.Carried[t.shopMemberIndex()], spell, func() bool {
-			_, takeErr = take()
-			return takeErr == nil
-		}) {
-			return ui.TownAction{}, takeErr
-		}
-		return ui.TownInfo("learned"), nil
-	}
-	slot, ok, _ := t.shopWearInstance(item.Instance())
-	if !ok {
-		return ui.TownAction{}, shopRefusal("refused")
-	}
-	if mapload.HasSourceActor(t.sess.Carried[t.shopMemberIndex()]) && packIndex >= 0 {
-		_, err := t.cityShopSourceEquipment(packIndex, slot, ShopItem{}, false)
-		return ui.TownInfo("worn"), err
-	}
-	item, err := take()
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	if mapload.HasSourceActor(t.sess.Carried[t.shopMemberIndex()]) {
-		_, err = t.cityShopSourceEquipment(-1, slot, item, false)
-	} else {
-		err = t.cityShopNativeWear(slot, item)
-	}
-	return ui.TownInfo("worn"), err
-}
-
-func (t *shopController) cityShopEquipPack(index int) (ui.TownAction, error) {
-	_, stack, err := t.cityShopPackSelection(index)
-	if err != nil {
-		return ui.TownAction{}, err
-	}
-	t.storeShopPackIndex(index)
-	return t.cityShopUse(shopItemFromInstance(stack.Instance(), int32(stack.Count)), func() (ShopItem, error) { return t.cityShopTakePack(index, false, true) }, index)
-}
-
-func (t *shopController) cityShopEquipShelf(index int) (ui.TownAction, error) {
-	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) || !t.rack()[t.shopChosen].stocked {
-		return ui.TownAction{}, fmt.Errorf("no selected merchant shelf")
-	}
-	shelf := t.rack()[t.shopChosen].shelf
-	if index < 0 || index >= len(t.sess.Shop.shelves[shelf]) {
-		return ui.TownAction{}, fmt.Errorf("shelf selection is outside stock")
-	}
-	item := t.sess.Shop.shelves[shelf][index]
-	if !t.merchantSells(item) {
-		return ui.TownAction{}, shopRefusal("you cannot afford that")
-	}
-	action, err := t.cityShopUse(item, func() (ShopItem, error) { return t.cityShopTakeShelf(shelf, index, false) }, -1)
-	if err == nil {
-		t.sess.Town.gold -= int(item.Price)
-		action.Msg = fmt.Sprintf("bought and %s for %d gold; you have %d left", action.Msg, item.Price, t.sess.Town.Gold())
-	}
-	return action, err
-}
-
-func (t *shopController) cityShopEquipTable(index int) (ui.TownAction, error) {
-	if index < 0 || index >= len(t.sess.Shop.table) {
-		return ui.TownAction{}, fmt.Errorf("table selection is outside places")
-	}
-	place := t.sess.Shop.table[index]
-	if !place.Mine && !t.merchantSells(place.ShopItem) {
-		return ui.TownAction{}, shopRefusal("you cannot afford that")
-	}
-	t.storeShopPackIndex(index)
-	action, err := t.cityShopUse(place.ShopItem, func() (ShopItem, error) {
-		p, err := t.cityShopTakeTable(index, false)
-		return p.ShopItem, err
-	}, -1)
-	if err == nil && !place.Mine {
-		t.sess.Town.gold -= int(place.ShopItem.Price)
-		action.Msg = fmt.Sprintf("bought and %s for %d gold; you have %d left", action.Msg, place.ShopItem.Price, t.sess.Town.Gold())
-	}
-	return action, err
-}
-
-func (t *shopController) cityShopUnequip(slot int, table bool) (ui.TownAction, error) {
-	item, worn, err := t.cityShopTakeWorn(slot, !table)
-	if err != nil || !worn {
-		return ui.TownAction{}, err
-	}
-	if table {
-		item = t.ownShopItem(item, -1)
-		if err := t.cityShopPutTable(ShopPlace{ShopItem: item, Mine: true}); err != nil {
-			return ui.TownAction{}, err
-		}
-		t.shopRevealTradeTable()
-		return ui.TownInfo("on the table"), nil
-	}
-	return ui.TownInfo("off, into the pack"), nil
-}
-
-// cityShopTakeWorn takes the shown member's item off slot (1-based), into the
-// pack or out of the party; worn is false for an empty slot.
-func (t *shopController) cityShopTakeWorn(slot int, toPack bool) (item ShopItem, worn bool, err error) {
-	memberIndex := t.shopMemberIndex()
-	if memberIndex < 0 || memberIndex >= len(t.sess.Carried) || slot < 1 || slot > sim.EquipSlots {
-		return ShopItem{}, false, fmt.Errorf("invalid equipment selection")
-	}
-	slots := mapload.MemberItemEquipment(t.sess.Carried[memberIndex], t.in.Table)
-	if slots[slot-1].Empty() {
-		if slot != 1 {
-			return ShopItem{}, false, nil
-		}
-		if _, ok := t.shopWeaponFallbackCode(memberIndex); !ok {
-			return ShopItem{}, false, nil
-		}
-	}
-	kept := t.sess.Carried[memberIndex].PackAt()
-	if toPack {
-		t.sess.Carried[memberIndex].StorePackAt(t.shopTakeOffIndex())
-	}
-	if mapload.HasSourceActor(t.sess.Carried[memberIndex]) {
-		item, err = t.cityShopSourceEquipment(-1, slot, ShopItem{}, toPack)
-	} else {
-		item, err = t.cityShopNativeUnequip(slot, toPack)
-	}
-	if toPack {
-		t.sess.Carried[memberIndex].StorePackAt(kept)
-	}
-	return item, err == nil, err
-}
-
 func (t *shopController) cityShopNativeUnequip(slot int, toPack bool) (ShopItem, error) {
 	i := t.shopMemberIndex()
 	member := t.shopPartyMember(i)
@@ -1279,7 +928,7 @@ func (t *shopController) cityShopNativeUnequip(slot int, toPack bool) (ShopItem,
 		value = takeOffTown(townWornHolder{table: t.in.Table, g: g, id: id}, slot, value)
 	}
 	item := shopItemFromInstance(value, 1)
-	item.CityID, item.CityOrigins, item.Count = id, []string{member.ID}, count
+	item.CityID, item.Count = id, count
 	worn[slot-1] = sim.ItemInstance{}
 	syncShopWornCodes(member, *worn)
 	t.sess.Town.cityObjects = g
@@ -1320,21 +969,18 @@ func (t *shopController) cityShopPutPack(item ShopItem, refresh bool) error {
 	if err != nil || len(root.Pack) != len(stacks) {
 		return fmt.Errorf("city pack insertion has stale roots")
 	}
-	for i, stack := range stacks {
-		if stack.Code == 0 || stack.Count == 0 || root.Pack[i] == item.CityID || !cityPackJoins(stack.Instance(), item.Instance(), t.in.Table) {
-			continue
-		}
-		target := shopItemFromInstance(stack.Instance(), int32(stack.Count))
-		target.CityID = root.Pack[i]
-		if _, err := t.cityShopMerge(target, item); err != nil {
+	at, joined := member.PackAt().Enter(len(stacks), func(i int) bool {
+		stack := stacks[i]
+		return stack.Code != 0 && stack.Count != 0 && root.Pack[i] != item.CityID && cityPackJoins(stack.Instance(), item.Instance(), t.in.Table)
+	})
+	if joined {
+		target := shopItemFromInstance(stacks[at].Instance(), int32(stacks[at].Count))
+		target.CityID = root.Pack[at]
+		if _, err := t.cityShopMerge(target, item); err != nil || !refresh {
 			return err
 		}
-		if refresh {
-			return t.sess.partyItems(t.in.Table).writeShopStacks(memberIndex, cityMemberStacks(t.sess.Carried[memberIndex], t.in.Table), true)
-		}
-		return nil
+		return t.refreshShopLoad(memberIndex)
 	}
-	at := member.PackAt().Place(len(stacks))
 	graph, err := moveCityItemRoot(t.sess.Town.cityObjects, item.CityID, cityItemLocation{}, cityItemLocation{PartyID: member.ID, Kind: cityItemPack, Index: at})
 	if err != nil {
 		return err

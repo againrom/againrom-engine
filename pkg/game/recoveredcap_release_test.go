@@ -27,7 +27,7 @@ func recoveredCapShop(t *testing.T, raw []byte) (*FrontEnd, *ui.App, SaveStore, 
 			t.Fatal(err)
 		}
 	}
-	if shop.room != roomShop || !shop.hasCityShopTopology() {
+	if shop.room != roomShop || shop.sess.Town.cityObjects == nil {
 		t.Fatalf("the merchant's room is not open on the city item graph: room %v", shop.room)
 	}
 	return f, app, store, shop

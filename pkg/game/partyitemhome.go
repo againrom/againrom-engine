@@ -328,18 +328,6 @@ func (h partyItemHome) writeShopView(i int, items []sim.ItemInstance, refresh bo
 	return h.commitPack(i, member) == nil
 }
 
-// writePack makes items, as they are, member i's pack in party, the write of
-// a shop whose goods the pack holds in their own form. It is false when the
-// member's carried load refuses the pack.
-func (h partyItemHome) writePack(party []mapload.PartyMember, i int, items []sim.ItemInstance, refresh bool) bool {
-	next, ok := memberWithPack(party[i], items, h.table, refresh)
-	if !ok {
-		return false
-	}
-	party[i] = next
-	return true
-}
-
 func (h partyItemHome) writeShopStacks(index int, stacks []sim.ItemStack, refresh bool) error {
 	before := mapload.CloneParty([]mapload.PartyMember{h.sess.Carried[index]})[0]
 	next := mapload.CloneParty([]mapload.PartyMember{before})[0]
@@ -369,9 +357,6 @@ func (h partyItemHome) commitPack(i int, next mapload.PartyMember) error {
 	s.Carried[i] = next
 	if graph != nil {
 		s.Town.cityObjects = graph
-	}
-	if h.profile.shopGraph && s.originalCity != nil {
-		s.originalCity.trade = nil
 	}
 	return nil
 }

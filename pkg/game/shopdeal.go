@@ -145,20 +145,6 @@ func (d *shopDeal[T, S]) removeFromShelf(r shopRules[T, S], shelf S, i int, n in
 	return r.withCount(item, n), true
 }
 
-// takeFromShelf moves n units of entry i onto the table in a new place. A
-// full table refuses.
-func (d *shopDeal[T, S]) takeFromShelf(r shopRules[T, S], shelf S, i int, n int64) bool {
-	if d.full(r) || n <= 0 {
-		return false
-	}
-	moved, ok := d.removeFromShelf(r, shelf, i, n)
-	if !ok {
-		return false
-	}
-	d.addPlace(r, shopPlace[T, S]{ShopItem: moved, From: shelf})
-	return true
-}
-
 // addPlace opens place p, or grows the first place of its side its item
 // joins, the shop's only off one shelf.
 func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
@@ -169,16 +155,6 @@ func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
 		}
 	}
 	d.table = append(d.table, p)
-}
-
-// putOnTable puts a customer's item on the table in a new place. A full
-// table and an empty item refuse.
-func (d *shopDeal[T, S]) putOnTable(r shopRules[T, S], item T) bool {
-	if d.full(r) || r.count(item) <= 0 {
-		return false
-	}
-	d.addPlace(r, shopPlace[T, S]{ShopItem: r.clone(item), Mine: true})
-	return true
 }
 
 // growPlace adds n units to place i.

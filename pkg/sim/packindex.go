@@ -35,6 +35,17 @@ func (p PackIndex) Field(fresh uint32) uint32 {
 	return uint32(p) - 1
 }
 
+// Enter is where an add to a pack of n elements goes: the first element joins
+// accepts, and true, or the insert place of a new element.
+func (p PackIndex) Enter(n int, joins func(k int) bool) (at int, joined bool) {
+	for k := range n {
+		if joins(k) {
+			return k, true
+		}
+	}
+	return p.Place(n), false
+}
+
 // Place is where an add that joins no stack goes in a pack of n elements.
 func (p PackIndex) Place(n int) int {
 	if p == 0 {

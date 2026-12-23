@@ -23,10 +23,9 @@ type shopBinding struct {
 	fresh bool
 	// dealOf selects the deal of a session. The customers are the session's
 	// Carried party. A city transaction runs them over its candidate
-	// session. cityGraph reports that the deal is the session's own Shop,
-	// which the city object graph holds, so a trade mutates that graph.
-	dealOf    func(*CampaignSession) *Shop
-	cityGraph bool
+	// session. goods is the holder of the goods the deal moves.
+	dealOf func(*CampaignSession) *Shop
+	goods  func(*shopController) dealGoods
 	// bag is the pack of the member the panel shows, which the strip shows
 	// and the deal trades with, and bagUnit the form an item takes on
 	// entering it; a nil row, or a nil answer, is the member's own pack,
@@ -97,7 +96,7 @@ func (t *townScreen) chapterShopRow() shopBinding {
 		adopt:     func() {},
 		speech:    firstShopSpeech,
 		dealOf:    func(s *CampaignSession) *Shop { return s.Shop },
-		cityGraph: true,
+		goods:     cityDealGoods,
 		bagUnit:   sim.ItemInstance.Clone,
 		racks:     func() [4]shopRack { return shopRoomShelves },
 		rackLabel: func(i int) string { return shopRoomShelfName(i, t.in.Table) },

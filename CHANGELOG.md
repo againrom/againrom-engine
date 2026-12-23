@@ -108,6 +108,15 @@ modder or developer can notice gets no entry.
 - [BASE] A mission in which a unit went back to chasing after a cast order can be saved again; before, the save could be refused. A Bless just prepared at a unit is kept through a save.
 - [ROM2] In a loaded save of the original game, walking through a cloud such as Darkness now takes as long as it did before the save. Before, units crossed its cells at a quarter of the cost.
 - [ROM1] A hero of a network game now keeps his experience, his spells and everything he carries after you close the program. Before, only his money and what he wore came back. A character file the original wrote is read the same way, but this was tried only with heroes from saved games. If a hero no longer fits in his file, the game tells you.
+- [ROM1] In the town shop a thing sold or put back on a shelf joins the pile of the same thing even when their prices differ. Before, in a new campaign it lay beside it until the first return from a mission or the first loaded save.
+- [ROM1] A sale in the town shop now updates the load of the hero who sold, as in the original. Before, in a new campaign it did not until the first return from a mission or the first loaded save.
+- [ROM2] A sale in the town shop now also updates the load of the companion who sold.
+- [ROM1] In the town shop equal plain things of different price now lie in one pack cell, at the price of the one already there. Before, in a new campaign they lay apart until the first return from a mission or the first loaded save.
+- [ROM1] In a shop opened during a mission, equal things that the game keeps as separate items now take one place on the table instead of two.
+- [ROM1] A worn thing with no price of its own can now be sold straight from the figure also in a loaded town. Before, it lay on the table at no price.
+- [ROM1] A treasure of a mod sold in a loaded town no longer appears on the merchant's shelf.
+- [ROM1] When the shop table is full and the spell book lies over it, moving one more thing there always closes the book and shows the full table.
+- [ROM1] In a shop opened during a mission, things dragged inside the pack now change places.
 
 ### For map makers and modders
 
@@ -118,6 +127,7 @@ modder or developer can notice gets no entry.
 ### For developers
 
 - [BASE] Editor windows that type several fields, the quick keys of a save, items held in the pack, flying units, imported buildings, the save name field and the unit statistics of the chat are each built one way; a setting of a selected record no longer limits what you type into another editor window.
+- [BASE] The town shop has one deal: every gesture is written once over the holder of the goods, a town's own objects or a list of units.
 
 ## 0.178.0
 

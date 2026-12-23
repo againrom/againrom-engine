@@ -319,17 +319,17 @@ func partyCrossings(t *testing.T) string {
 		t.Fatal(err)
 	}
 	w.line(10, 0, first.sess.Carried[0].CarriedItems)
-	first.row = shopBinding{bagUnit: sim.ItemInstance.Clone}
-	if !first.setShopPackItemInstancesRefresh([]sim.ItemInstance{secondBagWeapon, secondBagPotion}, true) {
-		t.Fatal("the first game's pack write was refused")
+	first.row = shopBinding{goods: cityDealGoods}
+	if a := first.shopReplacePack(secondBagWeapon, secondBagPotion); a.Msg != "replaced" {
+		t.Fatal("the first game's pack write was refused", a)
 	}
-	w.line(10, 1, first.sess.Carried[0].CarriedItems)
-	first.sess.Carried[0].Carry = &mapload.Carry{}
-	if !first.setShopPackItemInstancesRefresh([]sim.ItemInstance{secondBagPotion}, true) {
-		t.Fatal("the first game's carried pack write was refused")
+	w.line(10, 1, mapload.MemberCarriedItems(first.sess.Carried[0], first.in.Table))
+	first.sess.Carried[0].Carry, first.sess.Town.cityObjects = &mapload.Carry{}, nil
+	if a := first.shopReplacePack(secondBagPotion); a.Msg != "replaced" {
+		t.Fatal("the first game's carried pack write was refused", a)
 	}
 	w.line(10, 2, first.sess.Carried[0].Carry.ItemInstances)
-	w.line(10, 3, first.sess.Carried[0].Carried)
+	w.line(10, 3, first.sess.Carried[0].Carry.Items)
 	return w.b.String()
 }
 

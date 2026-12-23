@@ -160,6 +160,22 @@ func shopShelfStack(t *mapload.Table) shopstock.Stack[ShopItem, shopStackKey] {
 	}
 }
 
+// shopReturnStack files an item returned to a shelf: it joins the first cell
+// of the same item, price aside (SHOP-162, DIV-322), written in that cell's
+// stored form, else opens one where order puts it.
+func shopReturnStack(order, table *mapload.Table) shopstock.Stack[ShopItem, struct{}] {
+	stack := shopShelfStack(order)
+	return shopstock.Stack[ShopItem, struct{}]{
+		Key: func(ShopItem) struct{} { return struct{}{} },
+		Same: func(item, incoming ShopItem) bool {
+			return (incoming.CityID == 0 || item.CityID != incoming.CityID) && cityShelfJoins(item.Instance(), incoming.Instance(), table)
+		},
+		Add:   stack.Add,
+		Copy:  stack.Copy,
+		Order: stack.Order,
+	}
+}
+
 // shopGuaranteedBooks is items with one book of each eligible spell the
 // random picks missed, taking no draw (owner policy, DIV-1025).
 func shopGuaranteedBooks(items, books []ShopItem, game rules.SpellGame) []ShopItem {

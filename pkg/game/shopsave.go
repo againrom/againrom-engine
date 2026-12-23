@@ -54,14 +54,6 @@ func resizedShopOwners(owners []shopOwnerQuantity, count int32) []shopOwnerQuant
 	return owners
 }
 
-func (s *Shop) growOwnedTablePlace(index int, incoming ShopItem) bool {
-	if !s.GrowTablePlace(index, incoming.Count) {
-		return false
-	}
-	s.table[index].ShopItem.Owners = append(slices.Clone(s.table[index].ShopItem.Owners), incoming.Owners...)
-	return true
-}
-
 func (f *FrontEnd) captureShop() *Shop {
 	if f.Shop == nil || len(f.Shop.table) == 0 {
 		return nil

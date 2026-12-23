@@ -68,12 +68,12 @@ func PackElements(items []sim.ItemInstance, join func(held, unit sim.ItemInstanc
 func AddToPack(items []sim.ItemInstance, at sim.PackIndex, join func(held, unit sim.ItemInstance) bool, units ...sim.ItemInstance) []sim.ItemInstance {
 	elements := PackElements(items, join)
 	for _, u := range units {
-		k := slices.IndexFunc(elements, func(e []sim.ItemInstance) bool { return e[0].Code == u.Code && join(e[0], u) })
-		if k >= 0 {
+		k, joined := at.Enter(len(elements), func(k int) bool { return elements[k][0].Code == u.Code && join(elements[k][0], u) })
+		if joined {
 			elements[k] = append(elements[k], u)
 			continue
 		}
-		elements = slices.Insert(elements, at.Place(len(elements)), []sim.ItemInstance{u})
+		elements = slices.Insert(elements, k, []sim.ItemInstance{u})
 	}
 	return slices.Concat(elements...)
 }

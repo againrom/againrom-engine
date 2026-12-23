@@ -308,7 +308,7 @@ func TestShopSavePartialMergedTransferConsumesOwnerQuantities(t *testing.T) {
 	screen := f.TownScreen().(*townScreen)
 	shopSaveStage(t, screen, 0, 0, true)
 	shopSaveStage(t, screen, 1, 0, true)
-	if action := screen.shopOffTable(0, false); action.Msg != "returned" || f.Shop.table[0].ShopItem.Count != 4 {
+	if action := screen.shopOffTable(0, false); action.Msg != "back in your pack" || f.Shop.table[0].ShopItem.Count != 4 {
 		t.Fatal("partial transfer from merged table", action)
 	}
 	cold := cityShopColdLoad(t, f)

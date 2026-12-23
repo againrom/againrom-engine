@@ -53,7 +53,7 @@ var chapterShopProfile = shopProfile{
 		if i.Count <= 0 {
 			return items
 		}
-		return shopstock.Insert(items, shopShelfStack(s.tbl), i)
+		return shopstock.Insert(items, shopReturnStack(s.tbl, s.tbl), i)
 	},
 	order: func(*Shop) func([]ShopItem) []int { return func([]ShopItem) []int { return nil } },
 	// The deal opens a new place for every lot; the page joins a merchant's
