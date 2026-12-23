@@ -8,7 +8,6 @@ import "againrom/pkg/ui/widgetkit"
 type (
 	CheckStyle     = widgetkit.CheckStyle
 	CheckSpec      = widgetkit.CheckSpec
-	TextSelection  = widgetkit.TextSelection
 	TextInputRules = widgetkit.TextInputRules
 	TextInputKeys  = widgetkit.TextInputKeys
 	TextInputState = widgetkit.TextInputState
@@ -22,10 +21,8 @@ const (
 	CheckText      = widgetkit.CheckText
 	CheckRadioText = widgetkit.CheckRadioText
 
-	TextCaretSelection      = widgetkit.TextCaretSelection
-	TextReplaceAllSelection = widgetkit.TextReplaceAllSelection
-	TextStickyAllSelection  = widgetkit.TextStickyAllSelection
-	TextDetachedSelection   = widgetkit.TextDetachedSelection
+	TextCaretSelection    = widgetkit.TextCaretSelection
+	TextDetachedSelection = widgetkit.TextDetachedSelection
 
 	edgeTopBit    = widgetkit.EdgeTop
 	edgeBottomBit = widgetkit.EdgeBottom

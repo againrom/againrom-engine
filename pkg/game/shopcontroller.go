@@ -38,6 +38,9 @@ type shopController struct {
 	shopShelf  ShopShelf
 	shelfBase  int
 	packBase   int
+	// packPlaces is each member's own place in the strip by his ID; the other
+	// member's row shows where he left it (SHOP-PICKER-043, R2-ENGINE-6080).
+	packPlaces map[string]int
 	// tableBase is the first table place the strip shows; it moves only on
 	// a deal whose table holds more places than the strip.
 	tableBase int

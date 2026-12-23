@@ -45,13 +45,20 @@ func TestGameFieldsUseSharedTextModel(t *testing.T) {
 			}
 		}
 	})
-	t.Run("page sticky selection", func(t *testing.T) {
+	t.Run("page selection", func(t *testing.T) {
 		s := savePageOf(SavePage{NameLimit: 4}, pageEdit{request: SaveRequest{Label: "абВ"}, caret: 1})
 		s.edit(appInput{SelectText: true})
 		s.edit(appInput{Right: true})
-		if s.caret != 2 || !s.selectedText {
-			t.Fatal("selection moved", s.caret, s.selectedText)
+		if s.caret != 2 || s.selectedText {
+			t.Fatal("an arrow keeps the selection", s.caret, s.selectedText)
 		}
+		// Shift with an arrow selects a part, and a character replaces it.
+		s.edit(appInput{Right: true, ShiftHeld: true})
+		s.edit(appInput{Typed: "Я"})
+		if s.request.Label != "абЯ" || s.caret != 3 || s.selFrom != s.selTo {
+			t.Fatal("part selection", s.request.Label, s.caret, s.selFrom, s.selTo)
+		}
+		s.edit(appInput{SelectText: true})
 		s.edit(appInput{Typed: "\n"})
 		if len([]rune(s.request.Label)) != 0 || s.selectedText {
 			t.Fatal("filtered edit did not clear selection")

@@ -107,10 +107,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	// clicked, which is the original's own no-shelf-open state.
 	v.Chosen = t.shopChosen
 	v.ShelfOffset = t.shelfBase
-	if t.pageRules().ShelfGems {
-		v.ShelfGems = true
-		v.ShelfBack, v.ShelfForward = t.shelfBase > 0, t.shelfCanTurnForward()
-	}
+	v.ShelfGems = t.pageRules().ShelfGems
+	v.ShelfBack, v.ShelfForward = t.shelfBase > 0, t.shelfCanTurnForward()
 	stacks := t.shopPackStacks()
 	t.packBase = min(t.packBase, packScrollOf(len(stacks)))
 	v.PackOffset = t.packBase
@@ -123,7 +121,9 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			for i := 0; i < len(v.Shelf); i++ {
 				k := t.shelfBase + i
 				if k < 0 || k >= len(items) || items[k].Count < 1 {
-					continue // an emptied cell draws its empty back
+					// An emptied cell draws its empty back.
+					v.Shelf[i].Emptied = k >= 0 && k < len(items)
+					continue
 				}
 				v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], purse), items[k].Instance())
 			}
@@ -506,7 +506,7 @@ func (t *shopController) clampTownMember() {
 // ONE PRESS MOVES THE FIGURE AND THE STRIP TOGETHER, which is the original's own
 // single routine: it binds the backpack grid to the new member's own container
 // and marks the figure for recomposition in the same eight steps. Here that is
-// the index, the strip's own base returned to the first place, and the composed
+// the index, the place the new member's strip stood at, and the composed
 // figure taken from the cache the room filled on the way in.
 func (t *shopController) shopStepMember(step int) ui.TownAction {
 	return t.stepMemberOver(t.shopParty(), step)
@@ -527,7 +527,8 @@ func (t *shopController) stepMemberOver(party []mapload.PartyMember, step int) u
 	}
 	to := (at + step%n + n) % n
 	i := roster[to]
-	t.shopMember, t.packBase = i, 0
+	t.shopMember = i
+	t.packBase = t.packPlace()
 	if t.shop.stepped != nil {
 		t.shop.stepped(party[previous], party[i])
 	}
@@ -1039,15 +1040,13 @@ func (t *shopController) shelfCanTurnForward() bool {
 	if !room.stocked {
 		return false
 	}
-	return clampGridBase(t.shelfBase+shopShelfCols, len(t.deal().Shelf(room.shelf)), shopShelfCols) > t.shelfBase
+	return clampGridBase(t.shelfBase+shopShelfCols, len(t.deal().Shelf(room.shelf))) > t.shelfBase
 }
 
 // scrollShelf moves the shelf grid by whole rows (SHOP-SCREEN-033's doubled
-// step over a grid two columns wide).
-//
-// THE BASE NEVER LEAVES THE SHELF. Scrolling down past the last row stops at
-// the last row that still holds an item, so an arrow press can never leave a
-// stocked shelf showing nothing.
+// step over a grid two columns wide). It stops at the last full view: near an
+// end the step moves what is left, so an odd shelf ends on an odd base and
+// its columns change places (SHOP-111, R2-ENGINE-6080, R2-ENGINE-6081).
 func (t *shopController) scrollShelf(rows int) {
 	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) {
 		return
@@ -1057,7 +1056,7 @@ func (t *shopController) scrollShelf(rows int) {
 	if room.stocked {
 		n = len(t.deal().Shelf(room.shelf))
 	}
-	t.shelfBase = clampGridBase(t.shelfBase+rows*shopShelfCols, n, shopShelfCols)
+	t.shelfBase = clampGridBase(t.shelfBase+rows*shopShelfCols, n)
 }
 
 // scrollPack moves the backpack grid by one place (spec D-9). The original's own
@@ -1067,6 +1066,20 @@ func (t *shopController) scrollShelf(rows int) {
 // money element (SHOP-SCREEN-036 arm a), which scrolls with everything else.
 func (t *shopController) scrollPack(places int) {
 	t.packBase = min(max(t.packBase+places, 0), t.packScrollMax())
+	if m := t.shopPartyMember(t.shopMemberIndex()); m != nil && m.ID != "" {
+		if t.packPlaces == nil {
+			t.packPlaces = map[string]int{}
+		}
+		t.packPlaces[m.ID] = t.packBase
+	}
+}
+
+// packPlace is the shown member's own place in the strip.
+func (t *shopController) packPlace() int {
+	if m := t.shopPartyMember(t.shopMemberIndex()); m != nil {
+		return t.packPlaces[m.ID]
+	}
+	return 0
 }
 
 // tableScrollMax is the furthest the table strip turns: the last place in
@@ -1083,15 +1096,8 @@ func (t *shopController) packScrollMax() int { return packScrollOf(len(t.shopPac
 // packScrollOf is packScrollMax for a pack of n stacks.
 func packScrollOf(n int) int { return max(0, n+1-len(ui.ShopScreenView{}.Pack)) }
 
-// clampGridBase keeps a grid's first index inside a list of n items, on a
-// multiple of step. A list shorter than one step is always shown from 0.
-func clampGridBase(base, n, step int) int {
-	if base < 0 || n <= 0 {
-		return 0
-	}
-	last := ((n - 1) / step) * step
-	if base > last {
-		return last
-	}
-	return base
+// clampGridBase keeps the shelf grid's first index inside a list of n items:
+// from 0 to the last full view.
+func clampGridBase(base, n int) int {
+	return max(0, min(base, n-len(ui.ShopScreenView{}.Shelf)))
 }

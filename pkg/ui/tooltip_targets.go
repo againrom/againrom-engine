@@ -353,7 +353,19 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 	}
 	c, ok := shopScreenControlAt(v, p)
 	if !ok {
-		return tooltipTarget{}
+		// Beside its cells and arrows a strip has its empty cell's caption
+		// (R2-ENGINE-6083).
+		c.Index = -1
+		switch l := v.layout(); {
+		case p.In(l.Shelf):
+			c.Kind = ShopControlShelfCell
+		case p.In(l.Pack):
+			c.Kind = ShopControlPackCell
+		case p.In(l.Table):
+			c.Kind = ShopControlTableCell
+		default:
+			return tooltipTarget{}
+		}
 	}
 	slot := -1
 	switch c.Kind {
@@ -372,7 +384,9 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 	case ShopControlMerchant:
 		slot = 61
 	case ShopControlShelfCell:
-		slot = 60
+		if c.Index < 0 || c.Index >= len(v.Shelf) || !v.Shelf[c.Index].Emptied {
+			slot = 60
+		}
 	case ShopControlTableCell:
 		if !v.bookOpen() {
 			slot = 59

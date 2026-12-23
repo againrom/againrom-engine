@@ -386,7 +386,7 @@
            {"name": "put-off", "source": "shop-interior", "key": "put_off.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "shelf-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "pack-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "depart", "source": "shop-interior", "key": "town/shop/depart.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
+           {"name": "depart", "source": "shop-interior", "key": "town_druid/shop/dotdel.wav", "restart": true, "cite": ["R2-ENGINE-6090", "DIV-4372"]},
            {"name": "din2", "source": "shop-interior", "key": "town_druid/shop/din2.wav", "cite": ["R2-ENGINE-5194"]},
            {"name": "dforest2", "source": "shop-interior", "key": "town_druid/inn/dforest2.wav", "loop": true, "cite": ["R2-ENGINE-5194"]},
            {"name": "dbird4", "source": "shop-interior", "key": "town_druid/inn/dbird4.wav", "cite": ["R2-ENGINE-5194"]},

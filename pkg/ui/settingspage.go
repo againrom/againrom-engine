@@ -15,6 +15,8 @@ type settingsPage struct {
 	title     func(*flow) string
 	control   func(a *App, row gameMenuRow) settingsControl
 	extras    func(a *App) []settingsControl
+	// scroll is the bar over rows the page hides, false when it shows all.
+	scroll func(a *App) (scrollOwner, bool)
 	// notice is where the page's message wraps, two lines at most.
 	notice image.Rectangle
 }
@@ -77,6 +79,9 @@ type settingsHold struct {
 	value  int
 	slider sliderInput
 	bar    scrollBarInput
+	// at is the pointer of the last tick, seen whether there was one.
+	at   image.Point
+	seen bool
 }
 
 func (c settingsControl) hit() image.Rectangle {
@@ -109,6 +114,11 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	if p.extras != nil {
 		for _, c := range p.extras(a) {
 			a.drawSettingsControl(dst, c, -1, false, pointer, pointerOK)
+		}
+	}
+	if p.scroll != nil {
+		if owner, ok := p.scroll(a); ok {
+			drawVScrollBar(dst, a.media.scroll, owner.Bar.withPointer(pointer, pointerOK))
 		}
 	}
 	if !p.notice.Empty() {
@@ -286,15 +296,29 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 
 // settingsPointer: a checkbox toggles and a radio row selects on the press
 // (MENU-123, MENU-124); a push button latches and activates on a release
-// inside it; a list selects on the press (MENU-120).
+// inside it; a list selects on the press and while the pointer moves over it
+// with the button down (MENU-120). A pointer moved over an enabled control
+// gives it the focus (MENU-124, R2-ENGINE-5966).
 func (a *App) settingsPointer(p settingsPage, in appInput) {
 	f := a.flow
 	h := &f.settingsHold
 	pt, inFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	if p.scroll != nil && !f.menuPress.Holds() {
+		if owner, ok := p.scroll(a); ok && (h.bar.drive(&owner, pt, inFrame, in) != barNone || h.bar.active()) {
+			return
+		}
+	}
 	rows := f.menuRows()
 	controls := make([]settingsControl, len(rows))
 	for i, row := range rows {
 		controls[i] = p.control(a, row)
+	}
+	moved := h.seen && h.at != pt
+	h.at, h.seen = pt, true
+	if moved && inFrame && !in.PrimaryPressed && !in.PrimaryReleased && !in.Viewer.PrimaryDown {
+		if i, ok := settingsControlAt(controls, pt); ok {
+			f.menuList.Select(i)
+		}
 	}
 	for i, c := range controls {
 		if c.kind != settingsList || c.list == nil {
@@ -313,9 +337,16 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		}
 	}
 	held := h.row - 1
-	if held >= 0 && held < len(controls) && controls[held].kind == settingsRadio && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame {
-		// A held button moved over the group selects again (MENU-123).
-		a.settingsRadioAt(controls[held], pt)
+	if held >= 0 && held < len(controls) && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame {
+		switch c := controls[held]; c.kind {
+		case settingsRadio:
+			// A held button moved over the group selects again (MENU-123).
+			a.settingsRadioAt(c, pt)
+		case settingsList:
+			if n, ok := c.box.EntryAt(c.list, pt); ok && moved {
+				c.list.Select(n)
+			}
+		}
 	}
 	if in.PrimaryPressed && !f.menuPress.Holds() {
 		*h = settingsHold{bar: h.bar}
@@ -336,13 +367,12 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 				f.menuList.Select(i)
 				f.menuPress.Press(i, in.buttonPress())
 			case settingsList:
-				if n, ok := c.box.RowAt(pt); ok {
-					if top, count := c.list.Visible(); n < count {
-						c.list.Select(top + n)
-						f.menuList.Select(i)
-						if c.picked != nil {
-							c.picked()
-						}
+				if n, ok := c.box.EntryAt(c.list, pt); ok {
+					h.row = i + 1
+					c.list.Select(n)
+					f.menuList.Select(i)
+					if c.picked != nil {
+						c.picked()
 					}
 				}
 			}

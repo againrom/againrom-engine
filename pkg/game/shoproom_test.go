@@ -995,14 +995,13 @@ func TestEveryTradeTableProducerRevealsTheTableBeforeItStagesAnything(t *testing
 	})
 }
 
-// Stepping the picker returns the strip's base to the first place: the new
-// member's list is a different list, so a base carried over from the old one
-// would show his container from an arbitrary offset. The first stack back in
-// the first place is the observable half of the same reset.
-func TestSteppingThePickerReturnsTheStripToItsFirstPlace(t *testing.T) {
+// The strip's place is the member's own: a member not scrolled yet shows his
+// first place, and stepping back shows the place the first one was left at.
+func TestSteppingThePickerShowsEachMembersOwnPlace(t *testing.T) {
 	f, s := shopRoom(t, []uint16{0x0101, 0x0122, 0x0155, 0x0102, 0x0103, 0x0104})
+	f.Carried[0].ID = "first"
 	f.Carried = append(f.Carried, mapload.PartyMember{
-		Name: "second", Carry: &mapload.Carry{Items: []uint16{0x0101}}})
+		ID: "second", Name: "second", Carry: &mapload.Carry{Items: []uint16{0x0101}}})
 
 	s.ShopScroll(ui.ShopWheelPack, 2)
 	if s.packBase != 2 {
@@ -1015,6 +1014,9 @@ func TestSteppingThePickerReturnsTheStripToItsFirstPlace(t *testing.T) {
 	}
 	if v := s.ShopScreen(); !v.Pack[0].Occupied() || !v.Pack[1].Money {
 		t.Errorf("the strip opens on %+v and %+v, want the first stack and the money element", v.Pack[0], v.Pack[1])
+	}
+	if click(s, ui.ShopControlPickerNext, 0); s.packBase != 2 {
+		t.Errorf("back at the first member the strip's base is %d, want his own 2", s.packBase)
 	}
 }
 

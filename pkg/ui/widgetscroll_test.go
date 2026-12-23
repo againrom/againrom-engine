@@ -189,6 +189,24 @@ func TestListAndBarMoveTogether(t *testing.T) {
 	if m.Selection() != 9 {
 		t.Fatalf("track press below the thumb selected %d, want 9", m.Selection())
 	}
+	// A held track press pages until the thumb reaches the pointer, then
+	// drags. Far beside the bar the drag ends; back on it the bar is pressed
+	// again.
+	m.Select(0)
+	tick(image.Pt(310, 150), appInput{PrimaryPressed: true, Viewer: Input{PrimaryDown: true}})
+	for i := 0; i < 40; i++ {
+		tick(image.Pt(310, 150), held)
+	}
+	for _, step := range []struct {
+		at   image.Point
+		want int
+	}{{image.Pt(310, 150), 20}, {image.Pt(200, 120), 14}, {image.Pt(200, 60), 14}, {image.Pt(310, 25), 13}} {
+		if tick(step.at, held); m.Selection() != step.want {
+			t.Fatalf("held to %v: selected %d, want %d", step.at, m.Selection(), step.want)
+		}
+	}
+	tick(image.Pt(310, 25), appInput{PrimaryReleased: true})
+	m.Select(9)
 	tick(image.Pt(310, 25), appInput{PrimaryPressed: true, Viewer: Input{PrimaryDown: true}})
 	tick(image.Pt(310, 25), appInput{PrimaryReleased: true})
 	if m.Selection() != 8 {

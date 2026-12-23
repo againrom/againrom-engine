@@ -40,7 +40,8 @@ func secondShopOpen(t *townScreen, _ string) {
 	c.shop.goods = t.modGoods()
 	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag())
 	c.shop.shelveGoods()
-	t.shopChosen, t.shopShelf, t.shelfBase, t.packBase, t.tableBase, t.shopMember = 0, 0, 0, 0, 0, 0
+	t.shopChosen, t.shopShelf, t.shelfBase, t.tableBase, t.shopMember = 0, 0, 0, 0, 0
+	t.packBase = t.packPlace()
 }
 
 // leaveSecondShop ends the deal on leaving the room: the units on the table
@@ -272,7 +273,7 @@ func shopButton(r *town.RoomSpec, name string) *town.ButtonSpec {
 // panel (R2-SESSION-204, R2-SESSION-217).
 func (t *townScreen) dressShop(v *ui.ShopScreenView) {
 	l := ui.FirstShopLayout()
-	l.Character, l.Book = false, false
+	l.Character, l.Book, l.CutCorners = false, false, true
 	v.Layout = &l
 	d, room, ok := t.composedRoom()
 	if !ok {

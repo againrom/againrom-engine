@@ -126,7 +126,8 @@ func (v *Viewer) missionTipGesture(p image.Point, pressed, released bool) bool {
 			v.ClearMissionTip()
 			return true
 		}
-		return consumed || armed
+		// A held item let go over the text drops through (R2-ENGINE-5968).
+		return consumed && !v.dragActive || armed
 	}
 	return false
 }

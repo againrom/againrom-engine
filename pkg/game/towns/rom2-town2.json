@@ -408,7 +408,7 @@
            {"name": "put-off", "source": "shop-interior", "key": "put_off.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "shelf-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"name": "pack-scroll", "source": "shop-interior", "key": "scroll.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
-           {"name": "depart", "source": "shop-interior", "key": "town/shop/depart.wav", "restart": true, "cite": ["R2-ENGINE-249", "DIV-4372"]},
+           {"name": "depart", "source": "shop-interior", "key": "town_kaarg/shop/kotdel.wav", "restart": true, "cite": ["R2-ENGINE-6090", "DIV-4372"]},
            {"name": "kin2", "source": "shop-interior", "key": "town_kaarg/shop/kin2.wav", "cite": ["R2-ENGINE-5194"]},
            {"name": "kvox5", "source": "shop-interior", "key": "town_kaarg/inn/kvox5.wav", "loop": true, "cite": ["R2-ENGINE-5194"]},
            {"name": "kvox6", "source": "shop-interior", "key": "town_kaarg/inn/kvox6.wav", "cite": ["R2-ENGINE-5194"]},

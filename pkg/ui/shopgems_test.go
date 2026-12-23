@@ -2,13 +2,12 @@ package ui
 
 import (
 	"image"
-	"image/color"
 	"testing"
 )
 
 // The shelf's two scroll gems follow the grid when the page asks for it: a gem
 // whose way the shelf cannot turn is drawn from the dark picture. Without the
-// request both gems stay lit.
+// request that arrow is not drawn, and the other lights under the pointer.
 func TestShelfGemsGoDarkWhereTheShelfCannotTurn(t *testing.T) {
 	art := &ShopScreenArt{}
 	for i := range art.Arrow {
@@ -28,14 +27,15 @@ func TestShelfGemsGoDarkWhereTheShelfCannotTurn(t *testing.T) {
 		{"first page", true, false, true, 30, 20},
 		{"middle page", true, true, true, 10, 20},
 		{"last page", true, true, false, 10, 40},
-		{"gems not requested", false, false, false, 10, 20},
+		{"arrows, nothing scrolls", false, false, false, shopScreenFill.R, shopScreenFill.R},
+		{"arrows, pointer on the upper", false, true, true, 10, 40},
 	} {
 		v := ShopScreenView{Chosen: -1, Art: art, ShelfGems: tc.gems, ShelfBack: tc.bk, ShelfForward: tc.fw}
-		pic := ComposeShopScreen(v, image.Point{}, false, nil, false)
-		if got := pic.RGBAAt(up.X, up.Y); got != (color.RGBA{R: tc.wantUp, A: 0xff}) {
+		pic := ComposeShopScreen(v, up, !tc.gems, nil, false)
+		if got := pic.RGBAAt(up.X, up.Y); got.R != tc.wantUp {
 			t.Errorf("%s: top gem %v, want red %d", tc.name, got, tc.wantUp)
 		}
-		if got := pic.RGBAAt(down.X, down.Y); got != (color.RGBA{R: tc.wantDown, A: 0xff}) {
+		if got := pic.RGBAAt(down.X, down.Y); got.R != tc.wantDown {
 			t.Errorf("%s: bottom gem %v, want red %d", tc.name, got, tc.wantDown)
 		}
 	}

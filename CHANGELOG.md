@@ -19,6 +19,20 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] The scroll arrows of the shop act as soon as you press them and go on while you hold the button. Before, each click moved one step when you let go.
+- [BASE] The shop shelf stops at its last full view; before, the last page could stand half empty.
+- [BASE] Each hero's row of things in the shop stays where you left it when you switch to another hero and back.
+- [ROM2] A shelf arrow of the shop shows only where the shelf can still turn, and lights up under the pointer.
+- [ROM2] Opening another shelf in Kaarg and at the Druids plays the sound of that town.
+- [ROM2] The cut corners of the shop's Undo and Exit buttons no longer take a click, as in the original.
+- [BASE] In the shop the hint of an empty cell also shows beside the cells, and a cell you have just emptied shows none.
+- [BASE] In the diplomacy window a player is marked as enemy or as ally, never both: setting one mark clears the other.
+- [BASE] Holding the button on a scroll bar's track pages up to the pointer and then drags the slider; moving far beside the bar lets it go.
+- [BASE] In lists of the menus a click under the last entry picks the last entry, and the choice follows the pointer while you hold the button.
+- [BASE] On the option pages the control under a moving pointer takes the keyboard.
+- [BASE] A thing you carry can be dropped through the text of the open tips window, onto the map or into the shop.
+- [BASE] In the name line of the save page a click puts the cursor between letters; the mouse, or Shift with the arrows, Home and End, selects a part of the name.
+- [BASE] The Diplomacy window has a scroll bar when the players and the teams do not fit in its eight rows.
 - [BASE] Rare cases now go as in the original: a very fast attacker no longer restarts the attack picture and sound before they end, a potion with no effect or a negative one is drunk, and a computer mage of the second game who cannot pay for Shield casts nothing else instead.
 - [ROM2] Units and buildings of a map now carry the numbers the original gives them, from the start of the mission. A monster that comes back on a network map has its old number again. Wounded units heal in the original's turns, and with several units selected the collect key picks the same one as the original.
 - [BASE] Archives, registry files, old-version maps and item effects made by other tools, which the original game opens, now open here too.

@@ -64,6 +64,31 @@ type ShopLayout struct {
 	LabelOffset    [4]image.Point
 	ValueOffset    [4]image.Point
 	CentreCaptions bool
+
+	// CutCorners leaves the two corners beside the narrow part of the first
+	// and last button without an answer (R2-ENGINE-6089).
+	CutCorners bool
+}
+
+// The height of a button's narrow part and the widths its left and right
+// corners lack.
+const shopCutH, shopCutLeft, shopCutRight = 20, 21, 24
+
+// buttonParts is where command button i, whose rectangle is r, takes a press.
+func (l *ShopLayout) buttonParts(i int, r image.Rectangle) []image.Rectangle {
+	if !l.CutCorners || i != 0 && i != len(l.Button)-1 {
+		return []image.Rectangle{r}
+	}
+	wide, narrow := r, r
+	narrow.Min.X, narrow.Max.X = r.Min.X+shopCutLeft, r.Max.X-shopCutRight
+	if i == 0 {
+		wide.Min.Y += shopCutH
+		narrow.Max.Y = wide.Min.Y
+	} else {
+		wide.Max.Y -= shopCutH
+		narrow.Min.Y = wide.Max.Y
+	}
+	return []image.Rectangle{wide, narrow}
 }
 
 // firstShopLayout is the first game's page (SHOP-SCREEN-030 … 035,

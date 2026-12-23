@@ -35,6 +35,7 @@ type mediaUI struct {
 	list    *Picker
 	press   buttonLatch
 	bar     scrollBarInput
+	rowHeld bool // the held button began on the list
 	message string
 	layout  CutsceneLibraryLayout
 	credits func() CreditsView
@@ -292,9 +293,15 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		if in.buttonPress() {
 			a.media.press.Press(a.movieButtonAt(p))
 		}
-		if row, hit := box.RowAt(p); ok && hit {
-			top, _ := list.Visible()
-			a.selectMovie(top + row)
+		a.media.rowHeld = ok && p.In(box.Rect)
+	}
+	if !in.PrimaryPressed && !in.Viewer.PrimaryDown {
+		a.media.rowHeld = false
+	}
+	if a.media.rowHeld && ok {
+		// The press chooses, and the choice follows the held pointer.
+		if n, hit := box.EntryAt(list, p); hit {
+			a.selectMovie(n)
 		}
 	}
 	if in.PrimaryReleased {

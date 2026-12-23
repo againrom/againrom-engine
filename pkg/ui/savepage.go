@@ -17,7 +17,7 @@ import (
 type SavePageProfile struct {
 	fileNames, directories, overwriteQuestion, keyboardFocus bool
 	// genericName types the save name with the generic edit's backspace
-	// (MENU-369).
+	// (MENU-369, R2-ENGINE-5964).
 	genericName bool
 	// chosenTitleFirst writes the chosen row's file when its label is the typed
 	// one, though a row above it has the same label.
@@ -60,34 +60,33 @@ func FileBrowserPageProfile() SavePageProfile {
 }
 
 // SlotListPageProfile is the slot list row: a list of saves and label-and-slot
-// entry, with no file browsing.
+// entry, with no file browsing. An empty row picks the last save (MENU-144,
+// R2-ENGINE-5961).
 func SlotListPageProfile() SavePageProfile {
 	return SavePageProfile{
 		fileNames: false, directories: false, overwriteQuestion: false, keyboardFocus: false,
 		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
 		clearListMessage: false, preserveListPointer: false, stopListError: false,
 		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false, deferredText: false,
-		emptyRowPicks: false, emptyChoiceCloses: false,
+		emptyRowPicks: true, emptyChoiceCloses: false, genericName: true,
 		pageSounds: pageSounds{}, wheel: pickerList, // no hover wheel: the list keeps no name box focus
 	}
 }
 
 // AskingSlotListPageProfile is the slot list row whose Ok asks before it
 // overwrites a file. Of saves with one title the chosen one is written
-// (DIV-7174). Its name field is the generic edit (MENU-369), an empty row
-// picks the last save (MENU-144) and its controls sound.
+// (DIV-7174). Its controls sound.
 func AskingSlotListPageProfile() SavePageProfile {
 	row := SlotListPageProfile()
-	row.overwriteQuestion, row.chosenTitleFirst, row.genericName = true, true, true
-	row.emptyRowPicks, row.controlSound = true, true
+	row.overwriteQuestion, row.chosenTitleFirst, row.controlSound = true, true, true
 	return row
 }
 
 // loadWindowPageProfile is the first game's LOAD window row: the slot list
-// whose empty rows pick the last save and whose Ok with no choice closes it.
+// whose Ok with no choice closes it.
 func loadWindowPageProfile() SavePageProfile {
 	row := SlotListPageProfile()
-	row.emptyRowPicks, row.emptyChoiceCloses = true, true
+	row.emptyChoiceCloses = true
 	return row
 }
 
@@ -144,7 +143,6 @@ type SavePage struct {
 	SavePageProfile
 	initialName                               string
 	focusOrder                                []saveControl
-	selection                                 TextSelection
 	fill, border                              color.RGBA
 	frame                                     image.Rectangle
 	blocks                                    []saveTextBlock
@@ -501,11 +499,17 @@ type pageEdit struct {
 	request      SaveRequest
 	focus        saveControl
 	caret        int
-	selectedText bool
-	prepared     *PreparedSave
-	removePath   string
-	confirmTop   int
-	listFocus    bool
+	selectedText bool // the whole text is selected
+	// selFrom and selTo are the selected part of the edited field; textHeld
+	// is a button held since its press on the field, whose first shown
+	// character then stays heldStart.
+	selFrom, selTo int
+	textHeld       bool
+	heldStart      int
+	prepared       *PreparedSave
+	removePath     string
+	confirmTop     int
+	listFocus      bool
 	// lead is the number of rows before the first listed save.
 	lead int
 }

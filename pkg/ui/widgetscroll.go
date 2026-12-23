@@ -231,17 +231,22 @@ func (b vScrollBar) dragPos(y int) int {
 
 // scrollBarInput is one bar's held gesture: a held line or page part
 // repeats on the character page's held-button timing, and a grabbed thumb
-// follows the pointer until release.
+// follows the pointer until release. A held page part becomes that drag once
+// the thumb reaches the pointer. A pointer over a bar's width outside ends
+// the drag; back on the bar with the button down it presses again
+// (MENU-304, R2-ENGINE-5962).
 type scrollBarInput struct {
 	held   barRequest
 	drag   bool
+	away   bool
 	repeat chargenRepeat
 }
 
 // step runs one tick of the bar's input and returns the request it makes.
 func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput) (barRequest, int) {
-	if in.PrimaryPressed {
-		s.held, s.drag, s.repeat = barNone, false, chargenRepeat{}
+	down := in.Viewer.PrimaryDown && !in.PrimaryReleased
+	if in.PrimaryPressed || s.away && down && ok && p.In(b.Rect) {
+		s.reset()
 		if !ok {
 			return barNone, 0
 		}
@@ -250,25 +255,33 @@ func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput)
 		s.repeat.tick(in)
 		return req, 0
 	}
-	if s.held == barNone && !s.drag {
+	if !s.active() {
 		return barNone, 0
 	}
-	if in.PrimaryReleased || !in.Viewer.PrimaryDown {
-		s.held, s.drag = barNone, false
+	if !down {
+		s.reset()
 		return barNone, 0
 	}
-	if s.drag {
-		if !ok {
+	if s.held != barNone {
+		if !s.repeat.tick(in) || !ok {
 			return barNone, 0
 		}
-		return barSetPos, b.dragPos(p.Y)
-	}
-	if s.repeat.tick(in) && ok {
-		if req, _ := b.press(p); req == s.held {
+		req, grab := b.press(p)
+		if req == s.held && !grab {
 			return req, 0
 		}
+		if !grab || s.held != barPageUp && s.held != barPageDown {
+			return barNone, 0
+		}
+		s.held, s.drag = barNone, true
 	}
-	return barNone, 0
+	if !s.drag || !ok {
+		return barNone, 0
+	}
+	if !p.In(b.Rect.Inset(-b.Rect.Dx())) {
+		s.drag, s.away = false, true
+	}
+	return barSetPos, b.dragPos(p.Y)
 }
 
 // dragPosFrom maps a dragged pointer row to a position when the thumb was
@@ -290,7 +303,7 @@ func (s *scrollBarInput) drive(o *scrollOwner, p image.Point, ok bool, in appInp
 	if req == barNone {
 		return req
 	}
-	if req == barSetPos && o.Grabbed {
+	if req == barSetPos && o.Grabbed && o.Grab >= 0 && o.Grab < widgetSpriteSize {
 		if at, found := o.Bar.dragPosFrom(p.Y, o.Grab); found {
 			pos = at
 		}
@@ -303,7 +316,7 @@ func (s *scrollBarInput) drive(o *scrollOwner, p image.Point, ok bool, in appInp
 }
 
 // active reports whether the bar owns the held button.
-func (s scrollBarInput) active() bool { return s.held != barNone || s.drag }
+func (s scrollBarInput) active() bool { return s.held != barNone || s.drag || s.away }
 
 // reset drops the held gesture.
 func (s *scrollBarInput) reset() { *s = scrollBarInput{} }
@@ -438,6 +451,17 @@ func (l listBox) Bar() image.Rectangle {
 func (l listBox) RowAt(p image.Point) (int, bool) {
 	row, _, ok := l.CellAt(p)
 	return row, ok
+}
+
+// EntryAt is the entry of list m a press at p chooses: the one of the row
+// under p, below the last entry the last one (MENU-144, R2-ENGINE-5961).
+func (l listBox) EntryAt(m *Picker, p image.Point) (int, bool) {
+	row, ok := l.RowAt(p)
+	if !ok || m.Len() == 0 {
+		return 0, false
+	}
+	top, _ := m.Visible()
+	return min(top+row, m.Len()-1), true
 }
 
 // listBar is the bar bound to list m: position is the selected index and

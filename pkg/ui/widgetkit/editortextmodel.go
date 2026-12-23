@@ -9,8 +9,6 @@ type TextSelection uint8
 
 const (
 	TextCaretSelection TextSelection = iota
-	TextReplaceAllSelection
-	TextStickyAllSelection
 	TextDetachedSelection
 )
 
@@ -104,8 +102,11 @@ func (m *TextInputState) edit(k TextInputKeys) {
 			m.Move(key, k.Ctrl || (key == "home" || key == "end") && m.Rules.Selection != TextCaretSelection,
 				k.Shift && (m.Rules.Selection == TextCaretSelection || m.Rules.Selection == TextDetachedSelection))
 		}
-		if m.Rules.Selection == TextReplaceAllSelection && (k.Home || k.End || k.Left || k.Right) {
+		if m.SelectedAll && (k.MoveTo != nil || k.Home || k.End || k.Left || k.Right) {
 			m.SelectedAll = false
+			if !k.Shift {
+				m.End = m.Start
+			}
 		}
 	}
 	if !k.Backspace && (!k.Delete || m.Rules.AppendOnly) && k.Typed == "" {

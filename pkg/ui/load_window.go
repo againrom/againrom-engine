@@ -485,7 +485,17 @@ func (a *App) stepPage(v pageView, in appInput) {
 			return
 		}
 	}
+	e.textHeld = e.textHeld && in.Viewer.PrimaryDown && !in.PrimaryPressed
+	if e.textHeld && ok {
+		a.pointText(v, p, true)
+	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
+		if v.ui.rowPressed && in.Viewer.PrimaryDown && ok && !v.confirming() && !v.page.activateRows && role.side.moves(f) {
+			// The choice follows the held pointer (R2-ENGINE-5961).
+			if row, on := a.rowAt(v, p); on {
+				l.Select(row)
+			}
+		}
 		return
 	}
 	if in.PrimaryReleased && v.ui.doubled {
@@ -520,6 +530,9 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}
 		if hit && v.page.keyboardFocus {
 			v.setFocus(c)
+		}
+		if hit && !v.confirming() && v.editField() != nil && c == v.editControl() {
+			a.pointText(v, p, false)
 		}
 		_, onRow := box.RowAt(p)
 		if !v.confirming() && hit && c == saveListControl {

@@ -824,6 +824,7 @@ type App struct {
 	shopDragArmed bool
 	// shopButtonPress latches the shop's command buttons by index.
 	shopButtonPress buttonLatch
+	shopArrow       shopArrowHold
 	// shopPressDouble is whether the shop's held press was the second press
 	// of a double click on one grid cell or on the figure; its release reads it.
 	shopPressDouble bool
@@ -2555,7 +2556,7 @@ func (a *App) activatePicker(list *Picker, choose func()) {
 // adversarial review, item 2).
 func (a *App) clearShopDrag() {
 	a.shopDragArmed, a.shopDragOrigin, a.shopDragMoved = false, ShopControl{}, 0
-	a.shopDragPath = windowDragPath{}
+	a.shopArrow, a.shopDragPath = shopArrowHold{}, windowDragPath{}
 	a.shopButtonPress.Clear()
 	a.shopDragOriginBase = 0
 	a.shopDragIcon = nil
@@ -3004,7 +3005,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		case in.PrimaryPressed:
 			// A press over the doll, the shelf or the pack strip may start a
 			// drag; one that never crosses TapSlop is a tap at its release.
-			a.shopPressDouble = false
+			a.shopPressDouble, a.shopArrow = false, shopArrowHold{}
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				a.shopPressX, a.shopPressY = p.X, p.Y
 				a.shopDragPath.begin(in.CursorX, in.CursorY)
@@ -3012,21 +3013,21 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.shopButtonPress.Clear()
 				last, lastBase := a.shopDragOrigin, a.shopDragOriginBase
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)
-				again := false
 				if !a.shopDragArmed {
 					c, hit := shopScreenControlAt(shopView, p)
-					again = in.PrimaryDouble && hit && c.scrolls()
 					if hit && c.Kind == ShopControlButton {
 						a.shopButtonPress.Press(c.Index, shopView.Live[c.Index])
 					}
-					if presser, ok := a.flow.town.(ShopPresser); ok && hit && !again {
+					if hit && c.isArrow() {
+						a.pressShopArrow(c, in)
+					} else if presser, ok := a.flow.town.(ShopPresser); ok && hit {
 						presser.ShopPress(c)
 					}
 				}
 				a.shopDragOriginBase = shopDragGridBase(shopView, a.shopDragOrigin)
 				// A grid cell takes both presses of its double click; the
 				// figure reads the second press alone (TOWN-349).
-				a.shopPressDouble = in.PrimaryDouble && (again || a.shopDragOrigin.Kind == ShopControlDoll ||
+				a.shopPressDouble = in.PrimaryDouble && (a.shopDragOrigin.Kind == ShopControlDoll ||
 					a.shopDragOrigin == last && a.shopDragOriginBase == lastBase)
 				a.shopDragIcon = shopDragOriginIcon(shopView, a.shopDragOrigin)
 			}
@@ -3114,12 +3115,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.syncViewerLayout()
 			case onFrame:
 				if c, hit := shopScreenControlAt(shopView, p); hit {
-					if c.Kind == ShopControlButton {
+					if c.Kind == ShopControlButton || c.isArrow() {
 						break
 					}
 					// Shift moves the whole stack (owner, DIV-046, DIV-047); the hit
 					// test knows no held key.
-					double := a.shopPressDouble && (c.scrolls() || armed && c == origin)
+					double := a.shopPressDouble && armed && c == origin
 					c.Shift = in.ShiftHeld
 					if shopClickActs(c, double) {
 						a.clickShop(c)
@@ -3127,6 +3128,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.syncViewerLayout()
 				}
 			}
+		default:
+			a.holdShopArrow(shopView, in)
 		}
 		return
 	}

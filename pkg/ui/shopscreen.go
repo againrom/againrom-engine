@@ -242,6 +242,10 @@ type ShopCell struct {
 	// Text is the item's name, a word or two a line, drawn in the cell when
 	// the item has no picture.
 	Text []string
+
+	// Emptied is a shelf cell whose whole item was taken: it is drawn empty
+	// and has no caption (R2-ENGINE-6083).
+	Emptied bool
 }
 
 // Occupied reports whether the cell holds an item. An empty cell draws NOTHING
@@ -324,9 +328,10 @@ type ShopScreenView struct {
 	// the decoded asymmetric scroll without learning item identity.
 	ShelfOffset int
 	PackOffset  int
-	// ShelfGems says the shelf's two scroll gems follow the grid: ShelfBack
-	// and ShelfForward are whether it can turn up or down, and a gem that
-	// cannot is drawn dark. Without it both gems stay lit.
+	// ShelfBack and ShelfForward are whether the shelf can turn up or down.
+	// With ShelfGems a scroll gem that cannot is drawn dark; without it that
+	// arrow is not drawn, and the other lights under the pointer
+	// (R2-ENGINE-6082).
 	ShelfGems               bool
 	ShelfBack, ShelfForward bool
 	// TableOffset is the first table place the strip shows.
@@ -505,7 +510,9 @@ func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
 	s.add(ShopControl{Kind: ShopControlPackLeft}, shopStripEdge(l.PackLeft, l.PackLeft.Dx()), false)
 	s.add(ShopControl{Kind: ShopControlPackRight}, shopStripEdge(l.PackRight, shopPackRightHitW), false)
 	for i, r := range l.Button {
-		s.add(ShopControl{Kind: ShopControlButton, Index: i}, r, false)
+		for _, part := range l.buttonParts(i, r) {
+			s.add(ShopControl{Kind: ShopControlButton, Index: i}, part, false)
+		}
 	}
 	s.add(ShopControl{Kind: ShopControlArrowUp}, l.ArrowUp, false)
 	s.add(ShopControl{Kind: ShopControlArrowDown}, l.ArrowDown, false)
@@ -717,22 +724,10 @@ func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
 // shopClickActs reports whether a click on c, the second of a double click or
 // not, crosses the seam. A pack or trade-table cell answers a double click, as
 // the original's grids do (MENU-145, SHOP-226, R2-ENGINE-5012), or a click with
-// Shift held (DIV-047); a single click on one moves nothing. A scroll arrow
-// passes over the second click (SHOP-356); the rest answer each click.
+// Shift held (DIV-047); a single click on one moves nothing. The rest answer
+// each click; a scroll arrow acts at the press, not here.
 func shopClickActs(c ShopControl, double bool) bool {
-	if c.scrolls() {
-		return !double
-	}
 	return c.Kind != ShopControlPackCell && c.Kind != ShopControlTableCell || c.Shift || double
-}
-
-// scrolls reports the shelf's and the pack strip's arrows.
-func (c ShopControl) scrolls() bool {
-	switch c.Kind {
-	case ShopControlArrowUp, ShopControlArrowDown, ShopControlPackLeft, ShopControlPackRight:
-		return true
-	}
-	return false
 }
 
 // shopReleaseIsOrigin answers whether release point p names the exact cell a
@@ -1146,18 +1141,18 @@ func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragI
 	panel.drawBody(dst)
 	panel.drawButtons(dst, v.ButtonStyle.font(v.Font))
 	if art != nil {
-		up, down := art.Arrow[0], art.Arrow[1]
-		if v.ShelfGems {
-			// ShopArrow1 and 2 are the lit gems, 3 and 4 the dark ones.
-			if !v.ShelfBack {
-				up = art.Arrow[2]
+		for i, on := range [2]bool{v.ShelfBack, v.ShelfForward} {
+			r := [2]image.Rectangle{l.ArrowUp, l.ArrowDown}[i]
+			// ShopArrow1 and 2 are the lit pictures, 3 and 4 the dark ones.
+			n := i
+			switch {
+			case v.ShelfGems && !on, !v.ShelfGems && on && !(hasHover && hover.In(r)):
+				n += 2
+			case !v.ShelfGems && !on:
+				continue
 			}
-			if !v.ShelfForward {
-				down = art.Arrow[3]
-			}
+			drawPicture(dst, art.Arrow[n], r.Min, dst.Bounds(), pictureOver)
 		}
-		drawPicture(dst, up, l.ArrowUp.Min, dst.Bounds(), pictureOver)
-		drawPicture(dst, down, l.ArrowDown.Min, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.PackCap[0], l.PackLeft.Min, dst.Bounds(), pictureOver)
 		drawPicture(dst, art.PackCap[1], l.PackRight.Min, dst.Bounds(), pictureOver)
 		for i, on := range [2]bool{v.PackBack, v.PackForward} {

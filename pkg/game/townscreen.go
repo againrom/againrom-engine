@@ -224,6 +224,7 @@ func (t *townScreen) resetForNewGame() {
 		return
 	}
 	t.hiresPending = false
+	t.packPlaces = nil
 	t.dropMissionShop()
 	t.destroyRoomAudio()
 	t.atSquare()

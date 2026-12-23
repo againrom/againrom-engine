@@ -129,7 +129,7 @@ func (f *fakeTipShopCrossingTown) ShopSuppressDoll(slot int) {
 
 // TestShopTipPanelCrossingLeavesNoLatch is the inShop call site: a drag
 // begun on the doll (shopDragDollPoint, shopdrag_test.go — slot 4, one-based)
-// moved into the panel and released there, then a press inside the panel
+// moved over the panel and dropped through it, then a press inside the panel
 // released on a live shelf cell.
 func TestShopTipPanelCrossingLeavesNoLatch(t *testing.T) {
 	tip := TipPanelView{Rect: shopTipRect, Text: "the shop buys and sells", Art: tipTestArt(), Font: shopTipTestFont()}
@@ -161,12 +161,15 @@ func TestShopTipPanelCrossingLeavesNoLatch(t *testing.T) {
 	}
 	releaseAt(a, now, panelPt)
 
-	if len(town.dragged) != 0 {
-		t.Fatalf("dragged = %v after a release inside the showing panel, want none", town.dragged)
+	// The held item drops through the panel's text to the shop beneath it.
+	beneath, ok := ShopControlAt(panelPt)
+	if !ok || len(town.dragged) != 1 || town.dragged[0][0].Kind != ShopControlDoll || town.dragged[0][1] != beneath {
+		t.Fatalf("dragged = %v after a release over the panel's text, want the worn item to %+v", town.dragged, beneath)
 	}
-	if a.shopDragArmed || a.shopDragMoved != 0 || a.shopDragIcon != nil {
-		t.Fatalf("armed=%v moved=%d icon=%v after the swallowed release, want false/0/nil: the drag machine is still latched",
-			a.shopDragArmed, a.shopDragMoved, a.shopDragIcon)
+	town.dragged = nil
+	if a.shopDragArmed || a.shopDragIcon != nil {
+		t.Fatalf("armed=%v icon=%v after the release, want false/nil: the drag machine is still latched",
+			a.shopDragArmed, a.shopDragIcon)
 	}
 
 	// The following idle frame (no press, no release) must push no doll

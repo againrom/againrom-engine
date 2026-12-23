@@ -268,13 +268,14 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			field := editField{Rect: r, TextH: textH, Focus: !page.keyboardFocus || e.focus == c, Phase: a.blink.on()}
 			if field.Focus {
 				caret := min(e.caret, len(runes))
-				for start < caret && a.saveTextWidth(string(runes[start:caret])) > r.Dx()-16 {
-					start++
-				}
+				start = a.fieldStart(e, runes, caret, r.Dx())
 				field.Caret = a.saveTextWidth(string(runes[start:caret]))
+				from, to := min(e.selFrom, len(runes)), min(e.selTo, len(runes))
 				if e.selectedText {
-					field.SelTo = a.saveTextWidth(string(runes[start:]))
+					from, to = 0, len(runes)
 				}
+				field.SelFrom = a.saveTextWidth(string(runes[start:max(start, from)]))
+				field.SelTo = a.saveTextWidth(string(runes[start:max(start, to)]))
 			}
 			shown := a.saveTextFit(string(runes[start:]), r.Dx()-12)
 			drawEditField(s.pix, field, func(at image.Point) {

@@ -72,7 +72,7 @@ func (v pageView) editField() *string {
 
 func (v pageView) setFocus(c saveControl) {
 	v.edit.focus = c
-	v.edit.selectedText = false
+	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = false, 0, 0
 	if field := v.editField(); field != nil {
 		v.edit.caret = len([]rune(*field))
 	}
@@ -116,32 +116,80 @@ func (v pageView) pick() {
 		}
 	}
 	*v.nameField() = value
-	v.edit.selectedText = v.page.activateRows
+	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = v.page.activateRows, 0, 0
 	v.edit.caret = len([]rune(value))
 }
 
 // typeText applies the frame's text keys to the edited field. The name's
 // whole width plus 8 stays below its box's (SAV-1576).
 func (v pageView) typeText(in appInput, width func(string) int) {
+	keys := textInputKeys(in)
+	keys.Shift = in.ShiftHeld
+	v.applyText(keys, width)
+}
+
+// applyText runs keys on the edited field and keeps its caret and selection.
+func (v pageView) applyText(keys TextInputKeys, width func(string) int) {
 	field := v.editField()
 	if field == nil {
 		return
 	}
-	selection := v.page.selection
-	if selection == TextCaretSelection {
-		selection = TextStickyAllSelection
-	}
 	e := v.edit
 	name := field == v.nameField()
-	rules := TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
+	keys.Clamp = true
+	rules := TextInputRules{Limit: v.page.NameLimit, Selection: TextDetachedSelection, SplitLineBreaks: true, LiteralArrows: true,
 		PlainBackspace: v.page.genericName && name}
 	if box := v.page.NameBox; name && width != nil && !box.Empty() {
 		rules.Fits = func(text string) bool {
 			return width(text)+8 < box.Dx() && (!v.ui.renaming || v.clanFits(text))
 		}
 	}
-	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in), rules)
+	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText, Start: e.selFrom, End: e.selTo}, keys, rules)
 	*field, e.caret, e.selectedText = state.Text, state.Caret, state.SelectedAll
+	e.selFrom, e.selTo = state.Start, state.End
+}
+
+// editControl is the control of the edited field.
+func (v pageView) editControl() saveControl {
+	if v.editField() == &v.edit.request.Directory {
+		return saveDirectoryControl
+	}
+	return saveNameControl
+}
+
+// fieldStart is the first shown character of e's edit field width wide with
+// its caret at caret.
+func (a *App) fieldStart(e *pageEdit, runes []rune, caret, width int) int {
+	if e.textHeld {
+		return min(e.heldStart, caret)
+	}
+	start := 0
+	for start < caret && a.saveTextWidth(string(runes[start:caret])) > width-16 {
+		start++
+	}
+	return start
+}
+
+// pointText puts the edited field's caret before the character under p; with
+// extend the selection grows to it (MENU-091, R2-ENGINE-5964).
+func (a *App) pointText(v pageView, p image.Point, extend bool) {
+	field, r := v.editField(), v.page.saveLayout().rect(int(v.editControl()))
+	if field == nil || extend && !p.In(r) {
+		return
+	}
+	runes := []rune(*field)
+	start := a.fieldStart(v.edit, runes, min(v.edit.caret, len(runes)), r.Dx())
+	if !extend {
+		v.edit.textHeld, v.edit.heldStart = true, start
+	}
+	at := start
+	if p.X < r.Min.X+editTextX {
+		at = 0
+	}
+	for at >= start && at < len(runes) && r.Min.X+editTextX+a.saveTextWidth(string(runes[start:at+1])) <= p.X {
+		at++
+	}
+	v.applyText(TextInputKeys{MoveTo: &at, Shift: extend}, nil)
 }
 
 // editText is the frame's text keys on the page: they edit the field and
@@ -175,18 +223,18 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 	if v.list == nil {
 		return 0, false
 	}
-	i, ok := a.pageListBox(v).RowAt(p)
+	box := a.pageListBox(v)
+	i, ok := box.RowAt(p)
 	if !ok {
 		return 0, false
 	}
-	top, n := v.list.Visible()
-	if i < n {
-		return top + i, true
-	}
-	if !v.page.emptyRowPicks {
+	if _, n := v.list.Visible(); i >= n && !v.page.emptyRowPicks {
 		return 0, false
 	}
-	return min(top+i, v.list.Len()-1), true
+	if n, found := box.EntryAt(v.list, p); found {
+		return n, true
+	}
+	return -1, true
 }
 
 func (v pageView) latchID(c saveControl, row int) int {

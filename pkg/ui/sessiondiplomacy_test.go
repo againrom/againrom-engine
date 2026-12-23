@@ -174,6 +174,46 @@ func TestDiplomacyWindowKeepsPointsOffTheMarks(t *testing.T) {
 	}
 }
 
+// The scroll bar brings the ninth player into the window, and a click marks
+// the player shown on the bar, not the one who stood there before.
+func TestDiplomacyWindowScrollsPastItsBars(t *testing.T) {
+	a := nativeMenuApp(t, image.Pt(1024, 768))
+	f := a.flow
+	f.words = installedWords()
+	var state []GameMenuRelation
+	for i := range diplomacyBars + 2 {
+		state = append(state, GameMenuRelation{Slot: uint32(i + 1), Name: string(rune('A' + i))})
+	}
+	f.viewer.SetGameMenuContext(func() GameMenuContext {
+		return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap, Relations: state,
+			Diplomacy: func([]GameMenuRelation) bool { return true }}
+	})
+	f.openGameMenu(ScreenMap) // reads the context
+	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
+	owner, ok := a.diplomacyScroll()
+	if !ok || owner.Bar.Count != 3 {
+		t.Fatalf("bar %v over %d places, want 3", ok, owner.Bar.Count)
+	}
+	now := time.Now()
+	click := func(p image.Point) {
+		x, y, _ := a.nativeFrameToWindow(p)
+		a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, now)
+		a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now)
+	}
+	click(owner.Bar.Rect.Max.Sub(image.Pt(12, 12)))
+	if f.diplomacy.first != 1 {
+		t.Fatalf("the down arrow shows row %d first, want 1", f.diplomacy.first)
+	}
+	if last := a.diplomacyExtras()[diplomacyBars]; last.label != "I" || last.rect.Max.X > owner.Bar.Rect.Min.X {
+		t.Fatalf("last bar %q %v, want I beside the bar %v", last.label, last.rect, owner.Bar.Rect)
+	}
+	mark := a.diplomacyControl(f.menuRows()[0]).rect
+	click(mark.Min.Add(image.Pt(12, 12)))
+	if f.diplomacy.relations[0].Marks[DiplomacyEnemy] || !f.diplomacy.relations[1].Marks[DiplomacyEnemy] {
+		t.Fatal("a click on the first bar did not mark the second player")
+	}
+}
+
 func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 	for _, h := range []struct{ header, next string }{
 		{AuthoredWords().DiplomacyHeader, "SILENT"},
