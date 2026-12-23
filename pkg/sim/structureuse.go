@@ -231,8 +231,13 @@ func (w *World) applyStructureUse(i, si int) {
 		return
 	}
 	if s.Kind == multiplayerChurch {
-		// The arm takes the unit's owner and asks for no hero (R2-ENGINE-5252).
-		w.markLeave(w.entities[i].Owner)
+		// The arm takes the unit's owner and asks for no hero (R2-ENGINE-5252,
+		// SESS-248).
+		owner := w.entities[i].Owner
+		w.markLeave(owner)
+		if o := w.castObservation; o != nil && w.game.churchSaves && !w.networkSession && w.HumanOwner(owner) {
+			o.characterSaves = append(o.characterSaves, owner)
+		}
 		return
 	}
 	if (s.Kind != 15 && s.Kind != 16) || s.UseAmount <= 0 || int16(s.Field42) <= 0 || !w.sourceMutationReady(i) {

@@ -68,6 +68,28 @@ func (w *World) visitClass(kind uint16) VisitClass {
 	return class
 }
 
+// shopReach is how far from its cell, less one on each axis, a unit's
+// nearby building may stand (SHOP-202).
+const shopReach = 2
+
+// AtShop reports whether a Shop trades with the unit id: the first building
+// near its cell is a Shop (SHOP-202, SHOP-213).
+func (w *World) AtShop(id EntityID) bool {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 {
+		return false
+	}
+	at := cellOf(&w.entities[i])
+	at.x--
+	at.y--
+	for _, s := range w.structures {
+		if at.chebyshevTo(cell{s.Col, s.Row}) <= shopReach {
+			return w.game.buildings.class(s.Kind) == VisitShop
+		}
+	}
+	return false
+}
+
 func (w *World) StructureUsable(s Structure) bool {
 	return w.takesUse(s) || w.visitClass(s.Kind) != VisitNone
 }

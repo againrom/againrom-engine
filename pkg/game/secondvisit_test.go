@@ -172,8 +172,8 @@ func TestSessionSecondShopBuyMovesTheUnitAndThePriceAndWrites(t *testing.T) {
 		gold := s.sess.Town.gold
 		missionShopBuy(s)
 		pack, after := missionShopPack(f, v.hero)
-		if len(*s.visit.pack) != len(pack) {
-			t.Fatalf("buy %d: the page's bag holds %d units, the world's pack %d", i+1, len(*s.visit.pack), len(pack))
+		if len(*s.shopBag()) != len(pack) {
+			t.Fatalf("buy %d: the page's bag holds %d units, the world's pack %d", i+1, len(*s.shopBag()), len(pack))
 		}
 		if len(pack) != len(packBefore)+1 || pack[len(pack)-1] != 0x0e00|70 {
 			t.Fatalf("buy %d: pack %d -> %d, purse %d -> %d", i+1, len(packBefore), len(pack), purse, after)

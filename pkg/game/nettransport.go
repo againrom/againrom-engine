@@ -358,12 +358,18 @@ func walkDealItems(pkt *TurnPacket, visit func(marked bool) bool) {
 			item(&g.Equipped[i])
 		}
 	}
+	taken := func(takes []sim.PackTake) {
+		for _, t := range takes {
+			guard(t.Guard)
+		}
+	}
 	for _, k := range slices.Sorted(maps.Keys(pkt.Trades)) {
 		d := pkt.Trades[k]
 		for i := range d.Bought {
 			stack(&d.Bought[i])
 		}
 		guard(d.Guard)
+		taken(d.Taken)
 	}
 	for _, k := range slices.Sorted(maps.Keys(pkt.Wears)) {
 		d := pkt.Wears[k]
@@ -374,6 +380,7 @@ func walkDealItems(pkt *TurnPacket, visit func(marked bool) bool) {
 			item(&d.Steps[i].Item)
 		}
 		guard(d.Guard)
+		taken(d.Taken)
 	}
 }
 

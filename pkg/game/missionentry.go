@@ -249,6 +249,8 @@ type buildingRule struct {
 	// fell runs once when the player's hero falls, after his body is torn
 	// down.
 	fell func(mw *mapWorld)
+	// saved runs when a unit of the player used a saving place.
+	saved func(mw *mapWorld)
 }
 
 // session is a multiplayer session's map: its building visits mark it, and
@@ -271,7 +273,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		mapFile:   mapInContainer,
 		rules:     startRules{GameType: sim.GameCooperative},
 		fall:      fallDefeats,
-		buildings: buildingRule{visits: false, dealt: dealNothing, awarded: dealNothing},
+		buildings: buildingRule{visits: false, dealt: dealNothing, awarded: dealNothing, saved: dealNothing},
 		exit:      ui.GameMenuExitToMain,
 		outposts:  nil,
 		local:     localAuthored,
@@ -304,7 +306,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		mapFile:   mapLooseFile,
 		rules:     s.rules,
 		fall:      fallReturns,
-		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell},
+		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell, saved: s.saved},
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,

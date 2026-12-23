@@ -7,9 +7,11 @@ import (
 )
 
 func init() {
-	worldMethods = append(worldMethods, "SetBuildingVisits", "VisitsBuildings", "StructureUsable")
+	worldMethods = append(worldMethods, "SetBuildingVisits", "VisitsBuildings", "StructureUsable", "AtShop", "AfterPage")
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "SetBuildingVisits")
+	worldArgReaders["AfterPage"] = []reflect.Value{reflect.ValueOf([]Command(nil)), reflect.Zero(reflect.TypeFor[DealSource]())}
+	worldArgReaders["AtShop"] = []reflect.Value{reflect.ValueOf(EntityID(0))}
 	worldArgReaders["StructureUsable"] = []reflect.Value{reflect.ValueOf(Structure{})}
 }
 

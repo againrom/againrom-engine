@@ -141,8 +141,8 @@ func (mw *mapWorld) settleVisits() {
 }
 
 // missionShopVisit is the Shop page shown over a mission: the town screen as
-// it stood before, the mission's world, and the customer's pack as the page
-// trades with it.
+// it stood before, the mission's world, and the packs of the player's units as
+// the page trades with them. hero is the unit that came in.
 type missionShopVisit struct {
 	building  sim.BuildingVisit
 	questText lineText
@@ -153,8 +153,13 @@ type missionShopVisit struct {
 	owner     uint32
 	room      string
 	rule      *visitRule
-	pack      *[]sim.ItemInstance
-	end       func()
+	// members are the units the page's picker steps over, in the order of the
+	// page's Carried, and packs the pack the page shows for each. customer is
+	// the last of them that traded.
+	members  []sim.EntityID
+	packs    map[sim.EntityID]*[]sim.ItemInstance
+	customer sim.EntityID
+	end      func()
 	// inn is the inn mode whose profile the visit's Inn page reads, empty
 	// for the town host's; a session map's Inn names innSessionMode, whose
 	// page lists the Inn's quest cards. given is the card marked GIVEN, -1
@@ -207,13 +212,15 @@ func (v *missionShopVisit) refreshInnMarks(t *townScreen) {
 	}
 }
 
-func (v *missionShopVisit) heroAlive() bool {
+func (v *missionShopVisit) alive(id sim.EntityID) bool {
 	if v == nil || v.live == nil || v.live.world == nil {
 		return false
 	}
-	e, ok := v.live.world.Entity(v.hero)
+	e, ok := v.live.world.Entity(id)
 	return ok && e.Alive()
 }
+
+func (v *missionShopVisit) heroAlive() bool { return v != nil && v.alive(v.hero) }
 
 type visitRule struct {
 	rooms map[sim.VisitClass]string
@@ -281,8 +288,8 @@ var chapterVisits = visitRule{
 
 // OpenMissionShop shows the town's Shop room for the waiting customer. The
 // room runs over a session of its own: the town's state with the customer's
-// purse as its gold and the customer as its party, and the mission's stock as
-// its deal. The town is not open in it, so no offer speaks and no save is
+// purse as its gold and the player's units as its party, the customer shown
+// first, and the mission's stock as its deal. The town is not open in it, so no offer speaks and no save is
 // admitted while the page shows. A Shop opens on a session map alone: both
 // games refuse its page over a campaign mission (SHOP-203, R2-ENGINE-1910).
 func (t *townScreen) OpenMissionShop() bool {
@@ -307,8 +314,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits && alive {
 		t.openQuestInn(mw, hero, e.Owner)
 	}
-	items, held := mw.world.CarriedItems(hero)
-	if k < 0 || !alive || !e.Alive() || !held {
+	if _, held := mw.world.CarriedStacks(hero); k < 0 || !alive || !e.Alive() || !held {
 		return false
 	}
 	stock := mw.shop.stocks[mw.shop.structure]
@@ -319,7 +325,7 @@ func (t *townScreen) OpenMissionShop() bool {
 		mw.shop.setShopStock(mw.shop.structure, stock)
 	}
 	owner := uint32(e.Owner)
-	v := &missionShopVisit{saved: *t, live: mw, screen: t, hero: hero, owner: owner, room: room, rule: rule, given: -1}
+	v := &missionShopVisit{saved: *t, live: mw, screen: t, hero: hero, customer: hero, owner: owner, room: room, rule: rule, given: -1}
 	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits {
 		v.inn = innSessionMode
 	}
@@ -334,28 +340,31 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	n := *t.sess
 	town := *t.sess.Town
-	town.cityObjects, town.open, town.gold = nil, false, purseGold(mw.world.Purse(owner))
+	town.cityObjects, town.open, town.gold = nil, false, purseGold(mw.pageWorld().Purse(owner))
 	n.Town = &town
-	n.Carried = mapload.CarryParty(mw.mission.party[k:k+1], mw.world, []sim.EntityID{hero})
+	v.members = v.roster()
+	n.Carried = v.party()
 	n.originalCity = nil
-	var pack []sim.ItemInstance
-	for _, it := range items {
-		if u, ok := rule.viewOf(t.in.Table, it); ok {
-			pack = append(pack, u.Clone())
+	v.packs = map[sim.EntityID]*[]sim.ItemInstance{}
+	for _, w := range v.worldPacks(t) {
+		pack := w.left()
+		if w.id == hero {
+			v.packs[w.id], v.end = rule.seat(&n, stock, mw.shop.town, pack)
+		} else {
+			v.packs[w.id] = &pack
 		}
 	}
-	v.pack, v.end = rule.seat(&n, stock, mw.shop.town, pack)
 	t.visit, t.sess = v, &n
 	row := t.hostShopRow()
 	row.drunk = new([]sim.ItemInstance)
-	row.bag, row.packOwner = func(*CampaignSession, int) *[]sim.ItemInstance { return v.pack }, nil
+	row.bag, row.packOwner = func(_ *CampaignSession, member int) *[]sim.ItemInstance { return v.packs[v.member(member)] }, nil
 	row.goods = unitDealGoods
 	row.settle = t.settleMissionDeal
 	row.wornFixed = mw.shop.class != sim.VisitShop
-	row.doll = func() int32 { return mw.missionDoll(hero) }
+	row.doll = func() int32 { return mw.missionDoll(v.shown()) }
 	row.host.leave = t.Back
 	t.bindShop(row)
-	t.shopMember = 0
+	t.shopMember = slices.Index(v.members, hero)
 	if sv := t.squareView(); sv != nil {
 		sv.EnterRoom(room)
 	}
@@ -409,15 +418,16 @@ func (mw *mapWorld) refreshPlayerPages() {
 	}
 }
 
-// refreshShopVisit brings an open page's pack, purse and marks back to the
-// world when no local deal is in flight. A page whose hero died is left stale
-// and refuses its next gesture.
+// refreshShopVisit brings an open page's packs, purse and marks back to the
+// world when no local command is in flight. When the shown unit died, or is no
+// more the player's, the page shows another living one; with none left it is
+// stale and refuses its next gesture.
 func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 	if mw == nil || mw.world == nil || mw.mission == nil || p == nil || p.pagePending > 0 {
 		return
 	}
 	v := p.visit
-	if v == nil || v.live != mw || v.screen == nil || v.pack == nil || v.rule == nil {
+	if v == nil || v.live != mw || v.screen == nil || v.packs == nil || v.rule == nil {
 		return
 	}
 	t := v.screen
@@ -425,9 +435,14 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 		p.visit = nil
 		return
 	}
-	_, alive := mw.world.Entity(v.hero)
-	v.heroDead = !alive
-	if !alive {
+	shown, members := v.shown(), v.roster()
+	if !v.alive(shown) || !slices.Contains(members, shown) {
+		if k := slices.IndexFunc(members, v.alive); k >= 0 {
+			shown = members[k]
+		}
+	}
+	v.heroDead = !v.alive(shown) || !slices.Contains(members, shown)
+	if v.heroDead {
 		if v.building.Class == sim.VisitInn {
 			v.given, v.givenMark, v.giveUp = -1, questMark{}, false
 		}
@@ -436,62 +451,14 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 	if v.building.Class == sim.VisitInn {
 		v.refreshInnMarks(t)
 	}
-	items, held := mw.world.CarriedItems(v.hero)
-	if !held {
-		return
+	if t.sess != nil {
+		v.members = members
+		t.sess.Carried = v.party()
+		t.shopMember = slices.Index(members, shown)
 	}
-	pack := make([]sim.ItemInstance, 0, len(items))
-	for _, it := range items {
-		if u, ok := v.rule.viewOf(t.in.Table, it); ok {
-			pack = append(pack, u.Clone())
-		}
-	}
-	if shop := t.deal(); shop != nil {
-		table := shop.Table()
-		for i := len(table) - 1; i >= 0; i-- {
-			pl := table[i]
-			if !pl.Mine {
-				continue
-			}
-			units := v.rule.placeUnits(shop, pl)
-			used := make([]bool, len(pack))
-			backed := true
-			for _, u := range units {
-				k := -1
-				for j := range pack {
-					if !used[j] && sim.SameUnit(pack[j], u, sim.UnitDeal) {
-						k = j
-						break
-					}
-				}
-				if k < 0 {
-					backed = false
-					break
-				}
-				used[k] = true
-			}
-			if !backed {
-				shop.table = slices.Delete(shop.table, i, i+1)
-				continue
-			}
-			kept := pack[:0]
-			for j, u := range pack {
-				if !used[j] {
-					kept = append(kept, u)
-				}
-			}
-			pack = kept
-		}
-	}
-	*v.pack = pack
-	if t.sess == nil {
-		return
-	}
-	if t.sess.Town != nil {
+	v.readPacks(t)
+	if t.sess != nil && t.sess.Town != nil {
 		t.sess.Town.gold = purseGold(mw.world.Purse(v.owner))
-	}
-	if k := mw.managedMember(v.hero); k >= 0 && k < len(mw.mission.party) {
-		t.sess.Carried = mapload.CarryParty(mw.mission.party[k:k+1], mw.world, []sim.EntityID{v.hero})
 	}
 }
 
@@ -500,11 +467,18 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 // before. The mission's pace restarts from the frame it resumes on.
 func (t *townScreen) closeMissionShop() bool {
 	v := t.visit
+	if at := slices.Index(v.members, v.customer); at >= 0 && !v.trades(v.shown()) {
+		// The table goes back to the last unit that traded.
+		t.shopMember = at
+	}
 	t.squareView().ExitRoom(v.room)
 	if v.live.lockstep != nil {
-		p := v.live.pageFor(v.owner)
-		if p.pagePending == 0 {
+		// Each unit's pack is read again, so what lay on the table stays his
+		// who offered it.
+		if p := v.live.pageFor(v.owner); p.pagePending == 0 {
 			v.live.refreshShopVisit(p)
+		} else {
+			v.readPacks(t)
 		}
 	}
 	if v.building.Class != sim.VisitInn {
@@ -531,7 +505,6 @@ func (t *townScreen) dropMissionShop() {
 	v.live.shop.open = false
 	if p := v.live.pageFor(v.owner); p != nil {
 		p.shop.open = false
-		p.pagePending = 0
 		if p.visit == v {
 			p.visit = nil
 		}
@@ -555,31 +528,42 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	if v == nil {
 		return ui.TownAction{}
 	}
+	p, queued := v.live.pageFor(v.owner), len(v.live.pending)
 	if v.live.lockstep != nil {
-		p := v.live.pageFor(v.owner)
 		if p.pagePending == 0 {
 			v.live.refreshShopVisit(p)
-		}
-		if !v.heroAlive() {
+		} else if p.ahead == nil {
 			return ui.TownAction{}
 		}
-	} else if !v.heroAlive() {
+	}
+	was, shown := *p, v.shown()
+	if !v.alive(shown) {
 		return ui.TownAction{}
 	}
-	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.pack), t.sess.Town.gold
+	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.packs[shown]), t.sess.Town.gold
 	party, drunk := mapload.CloneParty(t.sess.Carried), t.drunkLog()
 	t.refusedDeal = false
 	a := act()
 	if t.visit != v {
 		return a
 	}
-	if !t.commitMissionDeal(v) {
-		*t.deal(), *v.pack, t.sess.Town.gold, t.sess.Carried = *shop, bag, gold, party
+	moved := !sameShopGoods(shop, t.deal())
+	p.goods = shop
+	ok := (!moved || v.trades(shown)) && t.commitMissionDeal(v)
+	p.goods = nil
+	if !ok {
+		if v.live.lockstep != nil {
+			v.live.recallPage(was, queued)
+		}
+		*t.deal(), *v.packs[shown], t.sess.Town.gold, t.sess.Carried = *shop, bag, gold, party
 		t.setDrunkLog(drunk)
 		t.composeShopFaces()
 		v.keepStock(t.deal())
 		v.live.mission.buildings.dealt(v.live)
 		return ui.TownAction{}
+	}
+	if moved {
+		v.customer = shown
 	}
 	if t.refusedDeal {
 		v.live.mission.buildings.dealt(v.live)
@@ -587,27 +571,31 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	return a
 }
 
-// commitMissionDeal makes the customer's pack and purse in the world what the
-// page holds for him: his pack and his places on the table. It is one
-// TradeCarried call, or none when nothing changed.
+// commitMissionDeal makes the shown unit's pack and the purse in the world what
+// the page holds: his pack and the player's places on the table. A place holds
+// what a unit's own pack in the world lost on the page, whichever unit offered
+// it; what another unit lost and no place holds leaves him in the same
+// TradeCarried call, which is one, or none when nothing changed. The page's
+// packs then take the world's order, the inventory window's. In lockstep the
+// world is the one the commands in flight lead to.
 func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	mw := v.live
-	if !v.heroAlive() {
+	shown := v.shown()
+	if !v.alive(shown) {
 		return false
 	}
 	deal := t.deal()
 	v.keepStock(deal)
-	held := cloneItemInstances(*v.pack)
-	for _, p := range deal.Table() {
-		if p.Mine {
-			held = append(held, v.rule.placeUnits(deal, p)...)
-		}
-	}
-	taken, ok := t.commitMissionWorn(v)
+	others, _ := v.otherPacks(t, shown)
+	taken, ok := t.commitMissionWorn(v, others)
 	if !ok {
 		return false
 	}
-	stacks, ok := mw.world.CarriedStacks(v.hero)
+	others, offered := v.otherPacks(t, shown)
+	held := append(cloneItemInstances(*v.packs[shown]), offered...)
+	takes := packTakes(others)
+	world := mw.pageWorld()
+	stacks, ok := world.CarriedStacks(shown)
 	if !ok {
 		return false
 	}
@@ -618,17 +606,16 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	for _, item := range t.drunkLog() {
 		drunk = append(drunk, sim.StackItem(v.rule.worldOf(t.in.Table, item), 1))
 	}
-	if len(sold) == 0 && len(bought) == 0 && len(learned) == 0 && len(drunk) == 0 && purse == mw.world.Purse(v.owner) {
+	if len(sold) == 0 && len(bought) == 0 && len(learned) == 0 && len(drunk) == 0 && len(takes) == 0 && purse == world.Purse(v.owner) {
+		v.arrangePack(t, shown)
+		v.readPacks(t)
 		return true
 	}
-	if !mw.tradeCarried(v.hero, sold, bought, purse, learned, drunk) {
+	if !mw.tradeCarried(shown, sold, bought, purse, learned, drunk, takes...) {
 		return false
 	}
 	t.setDrunkLog(nil)
-	*v.pack = slices.DeleteFunc(*v.pack, func(u sim.ItemInstance) bool {
-		_, shown := v.rule.viewOf(t.in.Table, v.rule.worldOf(t.in.Table, u))
-		return !shown
-	})
+	v.readPacks(t)
 	mw.refreshPack()
 	mw.push()
 	mw.mission.buildings.dealt(mw)
@@ -639,8 +626,8 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 // hero does not: the books he read in the Shop, which the deal teaches him in
 // the same TradeCarried call that takes the books out of his pack.
 func (t *townScreen) missionLearnedSpells(v *missionShopVisit) []uint16 {
-	page := t.shopPartyMember(0)
-	e, ok := v.live.world.Entity(v.hero)
+	page := t.shopPartyMember(t.shopMemberIndex())
+	e, ok := v.live.pageWorld().Entity(v.shown())
 	if page == nil || !ok {
 		return nil
 	}
@@ -653,17 +640,18 @@ func (t *townScreen) missionLearnedSpells(v *missionShopVisit) []uint16 {
 	return learned
 }
 
-// commitMissionWorn makes the customer's body in the world what the page
+// commitMissionWorn makes the shown unit's body in the world what the page
 // shows: each slot whose page item differs from the world's is put on from the
-// world's pack, or taken off. An item the page wears that the world holds
-// nowhere was bought straight onto the body and joins the pack in the same
-// WearCarried call. It runs before the pack is settled, so the pack diff sees
-// only real trades.
-func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemInstance, ok bool) {
-	world := v.live.world
-	have, haveOK := world.EquippedItems(v.hero)
-	stacks, packed := world.CarriedStacks(v.hero)
-	page := t.shopWornItemSlots(0)
+// world's pack, or taken off. An item the page wears that the unit's pack does
+// not hold joins it in the same WearCarried call: out of the pack of the unit
+// in others that lost it on the page, else bought straight onto the body. It
+// runs before the pack is settled, so the pack diff sees only real trades.
+func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack) (taken []sim.ItemInstance, ok bool) {
+	world := v.live.pageWorld()
+	shown := v.shown()
+	have, haveOK := world.EquippedItems(shown)
+	stacks, packed := world.CarriedStacks(shown)
+	page := t.shopWornItemSlots(t.shopMemberIndex())
 	if !haveOK || !packed || page == nil {
 		return nil, false
 	}
@@ -673,6 +661,10 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemIns
 	}
 	var steps []sim.WearStep
 	var bought []sim.ItemStack
+	lost := make([]worldPack, len(others))
+	for i, p := range others {
+		lost[i] = worldPack{id: p.id}
+	}
 	for slot := 1; slot <= sim.EquipSlots; slot++ {
 		want, now := page[slot-1], have[slot-1]
 		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sim.SameUnit(want, now, sim.UnitDeal) {
@@ -690,6 +682,13 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemIns
 		}
 		if k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) }); k < 0 || avail[k] == 0 {
 			bought = append(bought, newWorldUnit(want))
+			for i := range others {
+				if k := others[i].lost(want); k >= 0 {
+					others[i].gone[k] = true
+					lost[i].stack, lost[i].gone = append(lost[i].stack, others[i].stack[k]), append(lost[i].gone, false)
+					break
+				}
+			}
 		} else {
 			avail[k]--
 		}
@@ -705,7 +704,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemIns
 	if len(steps) == 0 {
 		return nil, true
 	}
-	return taken, v.live.wearCarried(v.hero, bought, steps)
+	return taken, v.live.wearCarried(shown, bought, steps, packTakes(lost)...)
 }
 
 // shopDealDiff matches the world's pack, unit by unit, against the units the

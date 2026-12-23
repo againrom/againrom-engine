@@ -513,10 +513,16 @@ type playerPage struct {
 	questOpen  map[[4]uint32]bool
 	questLines map[[4]uint32]string
 
-	// pagePending counts the local slot's Shop deal and wear commands still
-	// waiting for the world's step; the open page keeps its own copy while one
-	// is in flight.
+	// pagePending counts the local slot's Shop deal, wear and pack move
+	// commands still waiting for the world's step, and flights names them in
+	// order. ahead is the world as they leave it, which the page reads and
+	// guards its next command against; nil with one pending says that the
+	// world refused a deal, and the page waits for the rest. goods is the
+	// Shop's goods before the gesture that runs.
 	pagePending int
+	flights     []pageFlight
+	ahead       *sim.World
+	goods       *Shop
 
 	// invSubject is the inventory window's own subject, exactly as openMission
 	// built it (docs/story/101_200/0110-inventory T4; plan D-7, D-8) — held HERE, not
@@ -3475,6 +3481,13 @@ func (mw *mapWorld) awardSave() {
 	}
 }
 
+// placeSave hands the use of a saving place to the mission's building rule.
+func (mw *mapWorld) placeSave() {
+	if mw.mission != nil && mw.mission.buildings.saved != nil {
+		mw.mission.buildings.saved(mw)
+	}
+}
+
 // skillRises posts a line for each slot a known character raised since the
 // last call, only while the local player owns it: a companion given to another
 // player still trains, but its rise is not the player's notice (DIV-1449).
@@ -4380,6 +4393,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	equipped := mw.queuedEquipActors()
 	lives := mw.heroLives()
 	applied := len(mw.pending)
+	queued := slices.Clone(mw.pending)
 	mw.pending = mw.pending[:0]
 	mw.pendingIgnored = mw.pendingIgnored[:0]
 	mw.recordCells()
@@ -4400,7 +4414,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 		}
 		return applied
 	}
-	mw.observeSettledPages(report.Settled)
+	mw.observeSettledPages(queued, report)
 	mw.keepFlightStarts(report.FlightStarts)
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)
@@ -4408,6 +4422,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.observeTriggerTraces(report.TriggerTraces)
 	mw.observeGrants(report.PurseCredits, report.ItemGrants)
 	mw.observeVisits(report.Visits)
+	if slices.Contains(report.CharacterSaves, missionLocalSlot(mw)) {
+		mw.placeSave()
+	}
 	mw.observeRound(report.RoundOver)
 	mw.tickShops()
 	for _, observe := range reportSink {

@@ -453,6 +453,9 @@ type Report struct {
 	ItemGrants       []ItemGrant
 	Undressed        []Undressed
 	Visits           []BuildingVisit
+	// CharacterSaves names the owner of each unit that used a saving place
+	// this step.
+	CharacterSaves []uint32
 	// SackPickups names each pending pickup the order's arm ended this step.
 	SackPickups []SackPickupSettled
 	// Settled names each page command a world refused or took this step.
@@ -476,7 +479,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
-		RoundOver: obs.roundOver}
+		RoundOver: obs.roundOver, CharacterSaves: obs.characterSaves}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal

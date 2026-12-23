@@ -18,6 +18,14 @@ type DealGuard struct {
 	CheckEq  bool
 }
 
+// PackTake is what one Shop deal takes out of the pack of another unit of the
+// customer's player: each Sold value names a pack element as TradeCarried's.
+type PackTake struct {
+	Hero  EntityID
+	Sold  []int
+	Guard *DealGuard
+}
+
 // TradeDeal is the lists of one Shop deal: TradeCarried's arguments.
 type TradeDeal struct {
 	Sold   []int
@@ -29,6 +37,8 @@ type TradeDeal struct {
 	// Drunk lists the potions the hero drank during the visit, each applied
 	// to him as a pack potion is and used up.
 	Drunk []ItemStack
+	// Taken lists what leaves the packs of the player's other units.
+	Taken []PackTake
 }
 
 // WearDeal is the lists of one Shop deal's body changes: WearCarried's
@@ -37,6 +47,32 @@ type WearDeal struct {
 	Bought []ItemStack
 	Steps  []WearStep
 	Guard  *DealGuard
+	Taken  []PackTake
+}
+
+// withTaken runs a deal of hero's after taking taken out of the other packs:
+// the world keeps all of it or nothing.
+func (w *World) withTaken(hero EntityID, taken []PackTake, deal func(*World) bool) bool {
+	if len(taken) == 0 {
+		return deal(w)
+	}
+	h := indexOfEntity(w.entities, hero)
+	if h < 0 {
+		return false
+	}
+	owner, n := w.entities[h].Owner, *w
+	for _, t := range taken {
+		i := indexOfEntity(n.entities, t.Hero)
+		if i < 0 || t.Hero == hero || n.entities[i].Owner != owner || !n.guardOK(t.Hero, t.Guard) ||
+			!n.TradeCarried(t.Hero, t.Sold, nil, n.Purse(owner)) {
+			return false
+		}
+	}
+	if !deal(&n) {
+		return false
+	}
+	*w = n
+	return true
 }
 
 // DealSource names the lists a deal command's ticket stands for.
@@ -63,7 +99,7 @@ func (o *castObs) recordSettled(kind uint8, key uint32, ok bool) {
 // StepHeld's only kinds.
 func PageKind(kind uint8) bool {
 	switch kind {
-	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot:
+	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot, KindRearrangeCarried:
 		return true
 	}
 	return false
@@ -125,7 +161,9 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk)
+				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool {
+					return n.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk)
+				})
 			}
 		}
 		obs.recordSettled(c.Kind, c.Group, ok)
@@ -133,7 +171,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.WearDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.WearCarried(c.Entity, d.Bought, d.Steps)
+				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool { return n.WearCarried(c.Entity, d.Bought, d.Steps) })
 			}
 		}
 		obs.recordSettled(c.Kind, c.Group, ok)
@@ -153,6 +191,27 @@ func (w *World) applyUnderfoot(c Command, obs *castObs) {
 	if outcome == SackPickupTaken || outcome == SackPickupOrder {
 		obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	}
+}
+
+// AfterPage is the world as it stands once it took cmds, a page's deals and
+// pack moves, in order: a copy, and w keeps its own state. It reports false
+// when the world refuses one of them.
+func (w *World) AfterPage(cmds []Command, deals DealSource) (*World, bool) {
+	n, obs := w.sourceMutationCopy(0), castObs{deals: deals}
+	n.castObservation = nil
+	for _, c := range cmds {
+		if c.Kind != KindRearrangeCarried {
+			n.applyPageCommand(c, &obs)
+		} else if i := indexOfEntity(n.entities, c.Entity); i >= 0 {
+			n.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
+		}
+	}
+	for _, s := range obs.settled {
+		if !s.OK {
+			return nil, false
+		}
+	}
+	return &n, true
 }
 
 // StepHeld applies the page commands in cmds, in slice order, to a world a page

@@ -415,7 +415,7 @@ func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
 		return ""
 	}
 	if err := ms.World.NormalizeMissionSurvivors(missionLocalSlot(f.live)); err != nil {
-		return fmt.Sprintf("the character was not written: %v", err)
+		return fmt.Sprintf(f.Words.Engine.Text("characters.unwritten"), err)
 	}
 	return f.writeSession(s, ms)
 }
@@ -474,7 +474,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	s.wrote, s.wroteAt = true, s.file.store.now()
 	_, doc, err := f.writeCharacter(s.file.row, s.file.store, gains, s.file.name)
 	if err != nil {
-		return fmt.Sprintf("the character was not written: %v", err)
+		return fmt.Sprintf(f.Words.Engine.Text("characters.unwritten"), err)
 	}
 	s.unheld = !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
 	s.character.doc = doc
@@ -485,6 +485,20 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		return f.Words.Engine.Text("characters.unheld")
 	}
 	return ""
+}
+
+// saved writes the character at a saving place, whatever the time since the
+// last write, and posts that he is saved or what the write says instead
+// (SESS-248, TEXT-UI-042).
+func (s *mapSession) saved(mw *mapWorld) {
+	if s.write == nil || mw.view == nil || mw.mission.state == nil || !heroStands(mw.mission.state, missionLocalSlot(mw)) {
+		return
+	}
+	line := s.write(mw.mission.state)
+	if line == "" {
+		line = mw.view.Words().SaveAcknowledgement
+	}
+	mw.postSessionNotice(line)
 }
 
 const dealWriteGap = 15 * time.Second

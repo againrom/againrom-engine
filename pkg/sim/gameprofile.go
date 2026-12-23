@@ -134,6 +134,10 @@ type gameProfile struct {
 	// everyPointerUsable: a Pointer takes the use also without an action
 	// (R2-ENGINE-5135); the first game has no Pointer kind (DAT-BLD-005).
 	everyPointerUsable bool
+	// churchSaves: outside a network session the use of kind 66 saves the
+	// user's character (SESS-248); the second game's does nothing there
+	// (R2-ENGINE-5252).
+	churchSaves bool
 	// keepsSuppressedAcquirer: the engage refuses no suppressed acquirer
 	// (AI-GUARD-007).
 	keepsSuppressedAcquirer bool
@@ -332,6 +336,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				savedRangesStand:           false,
 				endsBegunUnderStone:        false,
 				everyPointerUsable:         false,
+				churchSaves:                true,
 				keepsSuppressedAcquirer:    false,
 				healArm:                    healArmHumanUnits,
 				castSight:                  castSightAsked,
@@ -406,6 +411,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				savedRangesStand:           true,
 				endsBegunUnderStone:        true,
 				everyPointerUsable:         true,
+				churchSaves:                false,
 				keepsSuppressedAcquirer:    true,
 				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,

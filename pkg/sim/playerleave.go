@@ -9,7 +9,8 @@ import (
 const KindLeaveSession uint8 = 0x51
 
 // multiplayerChurch is the building kind whose use takes the user's player
-// out of a network session, in both games (R2-ENGINE-1913, SESS-248).
+// out of a network session, in both games (R2-ENGINE-1913, SESS-248), and
+// saves his character in a first-game map played alone (churchSaves).
 const multiplayerChurch uint16 = 66
 
 // playerLeft is the leave word of a player already taken out.

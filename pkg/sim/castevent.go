@@ -138,6 +138,7 @@ type castObs struct {
 	itemGrants       []ItemGrant
 	undressed        []Undressed
 	visits           []BuildingVisit
+	characterSaves   []uint32
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
 	roundOver        bool
