@@ -45,8 +45,12 @@ type CharacterStore struct {
 type characterStoreRow struct {
 	// dir is the game's subfolder of the character folder.
 	dir string
-	// ext is the file extension the list reads, in any letter case.
+	// ext is the extension of the original's file, in any letter case; the
+	// extended form has its own (extended).
 	ext string
+	// graph is that the file holds the hero's whole record, not his named
+	// facts alone.
+	graph bool
 	// name decodes a file's name, or refuses the file.
 	name func([]byte) ([]byte, error)
 	// fileName is the at-th name a new file may take, or false past the
@@ -91,7 +95,7 @@ func newestFirst(a, b characterFile) int {
 }
 
 // firstCharacterFiles reads the AlCh files (MENU-168, HERO-213).
-var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr",
+var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr", graph: true,
 	name: func(b []byte) ([]byte, error) {
 		h, err := alch.ReadHeader(b)
 		if err == nil {
@@ -274,7 +278,7 @@ func (s CharacterStore) path(row characterStoreRow) string {
 // answers those the row's decoder accepts, in the row's order, and the count
 // it left out. An absent folder lists nothing. It writes nothing.
 func listCharacters(dir string, row characterStoreRow) ([]characterFile, int, error) {
-	return listProfileFiles(profileListing[characterFile]{dir: dir, exts: []string{row.ext}, regular: true, order: newestFirst,
+	return listProfileFiles(profileListing[characterFile]{dir: dir, exts: []string{row.ext, row.extended()}, regular: true, order: newestFirst,
 		read: func(dir string, e os.DirEntry) (characterFile, bool, error) {
 			file, err := readCharacter(filepath.Join(dir, e.Name()), row)
 			return file, err == nil, err
@@ -284,6 +288,9 @@ func listCharacters(dir string, row characterStoreRow) ([]characterFile, int, er
 func readCharacter(path string, row characterStoreRow) (characterFile, error) {
 	b, info, err := readCharacterBytes(path, maxCharacterRead, false)
 	if err != nil {
+		return characterFile{}, err
+	}
+	if b, err = characterHead(b); err != nil {
 		return characterFile{}, err
 	}
 	name, err := row.name(b)
@@ -329,9 +336,7 @@ func (f *FrontEnd) readStoredCharacter(store CharacterStore, row characterStoreR
 	if err != nil {
 		return storedCharacter{}, err
 	}
-	c, err := row.read(f, b)
-	c.doc = b
-	return c, err
+	return f.decodeCharacter(row, b)
 }
 
 // enteringCharacter is readStoredCharacter for a map entry, which refuses what
@@ -347,8 +352,12 @@ func (f *FrontEnd) enteringCharacter(file sessionFile) (storedCharacter, error) 
 // refuseCharacter is the refusal of a file no map entry takes: one past the
 // profile's limit (R2-SESSION-775) or with no worn section (R2-SESSION-891).
 func (f *FrontEnd) refuseCharacter(c storedCharacter) error {
-	if limit := f.Base().Profile.CharacterFileLimit; limit > 0 && len(c.doc) > limit {
-		return fmt.Errorf("character file is larger than %d bytes", limit)
+	original, err := characterHead(c.doc)
+	if err != nil {
+		return err
+	}
+	if !f.fits(original) {
+		return fmt.Errorf("character file is larger than %d bytes", f.Base().Profile.CharacterFileLimit)
 	}
 	if c.noWorn {
 		return errors.New("character file has no worn items section")
@@ -358,7 +367,7 @@ func (f *FrontEnd) refuseCharacter(c storedCharacter) error {
 
 // characterFilePath is the listed file name inside dir, or a refusal.
 func characterFilePath(dir, name string, row characterStoreRow, fences []string, profile *runtimeProfileAccess) (string, error) {
-	if dir == "" || !namefold.HostEqual(filepath.Ext(name), row.ext) {
+	if dir == "" || !row.names(name) {
 		return "", fmt.Errorf("invalid character file name")
 	}
 	return listedFilePath(dir, name, fences, profile.within(dir))
@@ -384,7 +393,10 @@ func (f *FrontEnd) storeCharacter(store CharacterStore, res ui.ChargenResult) (s
 // existing file is never replaced, a file that takes the name before
 // publication refuses the write, and no free name refuses it with the
 // engine's words. Otherwise the record replaces the listed file named file
-// whole.
+// whole, and the file takes the extension of its form. One file is renamed
+// and replaced, the rename first where the new form is the extended one, so
+// a stop between the two leaves one readable file and the original's
+// extension never names an extended form.
 func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c storedCharacter, file string) (string, []byte, error) {
 	dir, fences := store.path(row), f.characterFences()
 	if dir == "" || row.record == nil {
@@ -412,7 +424,11 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 			if !ok {
 				return "", nil, errors.New(f.Words.Engine.Text("characters.full"))
 			}
-			if _, err := os.Lstat(filepath.Join(identity.path, next)); errors.Is(err, os.ErrNotExist) {
+			_, err := os.Lstat(filepath.Join(identity.path, next))
+			if errors.Is(err, os.ErrNotExist) {
+				_, err = os.Lstat(filepath.Join(identity.path, next+row.extended()[len(row.ext):]))
+			}
+			if errors.Is(err, os.ErrNotExist) {
 				name = next
 				break
 			} else if err != nil {
@@ -420,9 +436,15 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 			}
 		}
 	}
-	data, err := row.record(f, c, at)
+	data, extended, err := f.characterDocument(row, c, at)
 	if err != nil {
 		return "", nil, err
+	}
+	was := name
+	if extended && !namefold.HostEqual(filepath.Ext(name), row.extended()) {
+		if name, err = moveCharacter(identity.path, name, row.extended()); err != nil {
+			return "", nil, err
+		}
 	}
 	_, err = hostfile.Commit(hostfile.Set{
 		Files: []hostfile.File{{Path: filepath.Join(identity.path, name), Data: data, Overwrite: overwrite}},
@@ -453,7 +475,18 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 		},
 	})
 	if err != nil {
+		if name != was {
+			_, back := osNamedSaveFiles{}.Publish(filepath.Join(identity.path, name), filepath.Join(identity.path, was))
+			err = errors.Join(err, back)
+		}
 		return "", nil, err
+	}
+	if !extended && !namefold.HostEqual(filepath.Ext(name), row.ext) {
+		// The extended extension reads either form, so a refused rename is
+		// left for the next write.
+		if plain, err := moveCharacter(identity.path, name, row.ext); err == nil {
+			name = plain
+		}
 	}
 	return name, data, nil
 }

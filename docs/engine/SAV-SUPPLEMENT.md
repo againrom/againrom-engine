@@ -93,6 +93,47 @@ The `ARSV` campaign-document payload of DIV-2342 has a separate version, exact
 length and CRC-32 envelope. Its bytes have no carrier-capability schema. Its
 presence does not admit a save to the writer rule.
 
+## Extended character file
+
+`.chrx` (first game) and `.a2cx` (second game) hold a network character who does
+not fit the original's file (DIV-7112). `pkg/game/characterext.go` writes and
+reads them. All numbers are little-endian dwords.
+
+| Offset | Content |
+| --- | --- |
+| 0 | `AGCX` |
+| 4 | format, 1 |
+| 8 | n, the length of the original's part |
+| 12 | m, the length of the records |
+| 16 | the original's `.chr` or `.a2c`, whole, each value at the nearest its field holds |
+| 16 + n | the records; the file ends after m bytes |
+
+The records are one raw DEFLATE stream of an `&YA1` state store whose only
+directory is `/CurrentState`. It holds these leaves in the framing they have in a
+SAV, and no other record (`sav.EncodeSupplement`):
+
+- `AgainromActions`: a supplement of `Version` 1 whose `Roster` holds one member
+  with a `Template`, the form of a party member who stands on no map. Every other
+  member is a scalar or empty, and the hero's lists hold at most 262144 elements
+  together; a file past that is refused before it is decoded.
+- `AgainromMods`: the mod mark, where a mod that changes game state is active. An
+  item record of the `Template` holds the stand-in of a mod's item, as in a SAV,
+  and the mark's `items` name the record (its place in the `Template`), the item's
+  code, and its mod and key. Its `layers` are the clothing layers the hero wears.
+
+A file is read under another mod set where the active mods add every item and
+layer the mark names, whatever their version, files or settings; each takes the
+code its mod and key have now. A file without a mark names none and is read under
+any set. Else the file is refused in the words of a save's mod mismatch.
+
+LOAD takes the name, sex, class and money from the original's part and the
+statistics, skill experience and things from the records; in the first game also
+every other fact of the hero's graph. A file is at most 1 MiB, one a network game
+carries at most 512 KiB, the inflated records at most the two leaves' bounds. The
+hero has at most 65536 things and 65536 effects, with 255 effects on one thing.
+The writer reads an extended file back before it replaces the old one.
+The content names the form: a file of either form reads under either extension.
+
 ## Compatibility
 
 The new field keeps the existing JSON version and all existing field names.

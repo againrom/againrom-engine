@@ -279,8 +279,8 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(c.doc) > netCharacterLimit {
-		return nil, fmt.Errorf("the character file holds %d bytes, more than %d", len(c.doc), netCharacterLimit)
+	if err := checkNetCharacter(c.doc); err != nil {
+		return nil, err
 	}
 	var opts netOptions
 	values, present, err := f.Options.gameOptions()
@@ -463,6 +463,11 @@ func (g *netGame) poll() {
 			}
 			s.releaseLock()
 		}
+		// The records of an extended character are the mod set's own.
+		if _, err := g.f.decodeCharacter(g.file.row, st.Character); errors.Is(err, ErrModMark) {
+			g.refuse(err.Error())
+			return
+		}
 		g.peer = &st
 		g.peerName = st.Name
 		if !g.host && st.Begin {
@@ -557,11 +562,11 @@ func (g *netGame) SendChat(text string) {
 // characters' level bounds.
 func (g *netGame) Maps() []ui.MapChoiceItem {
 	bounds := levelBounds{}
-	if c, err := g.file.row.read(g.f, g.self.Character); err == nil {
+	if c, err := g.f.decodeCharacter(g.file.row, g.self.Character); err == nil {
 		bounds = g.f.levelBounds(c)
 	}
 	if g.peer != nil && len(g.peer.Character) > 0 {
-		if c, err := g.file.row.read(g.f, g.peer.Character); err == nil {
+		if c, err := g.f.decodeCharacter(g.file.row, g.peer.Character); err == nil {
 			bounds = intersectLevelBounds(bounds, g.f.levelBounds(c))
 		}
 	}
@@ -667,7 +672,7 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	var parties [2][]mapload.PartyMember
 	var purses [2]uint32
 	for i, st := range starts {
-		c, err := file.row.read(f, st.Character)
+		c, err := f.decodeCharacter(file.row, st.Character)
 		if err == nil {
 			parties[i], purses[i] = f.storedParty(c), c.purse
 			err = f.refuseCharacter(c)

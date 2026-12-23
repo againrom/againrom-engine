@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -30,6 +31,11 @@ type storedCharacter struct {
 	// items are the hero's items a file holds for the join, or nil where the
 	// join takes the generator's stock; a write with items stores them.
 	items *storedItems
+	// filed are items as the original's file states them, before its load
+	// lowers one past its capacity.
+	filed *storedItems
+	// layers are the clothing layers of a mod he wears (extended form).
+	layers []uint16
 	// archived is the party member a first-game archive holds, or nil.
 	archived *mapload.PartyMember
 	// hero is the party member a session's write stores.
@@ -92,6 +98,7 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 			}
 		}
 	}
+	s.filed = s.items
 	return s, nil
 }
 
@@ -110,11 +117,12 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		return storedCharacter{}, fmt.Errorf("no generator row names the start unit row %s", start)
 	}
 	choices[chargenChoiceSkill] = skillChoice(uint32(c.A.Rest[1]))
-	var items *storedItems
+	var filed, items *storedItems
 	if c.A.Rest[2]&joinsFromChoices == 0 && c.Worn != nil {
-		if items, err = secondFileItems(c.Worn, c.Bag, f.Table); err != nil {
+		if filed, err = secondFileItems(c.Worn, c.Bag, f.Table); err != nil {
 			return storedCharacter{}, err
 		}
+		items = filed.lowered(f.Table)
 	}
 	var stats [4]uint32
 	for i, v := range c.E.Base {
@@ -124,7 +132,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	if err != nil {
 		return storedCharacter{}, err
 	}
-	s.purse, s.items = c.E.Money, items
+	s.purse, s.items, s.filed = c.E.Money, items, filed
 	// The engine's first files had no D and zeros at A +0x2d..+0x2f, where the
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
 	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
@@ -302,6 +310,7 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 		look := heroAppearance(nil, 0, p, f.Bodies, heroCreated)
 		p.Class, p.Body, p.BodyDir = look.Class, string(look.Body), look.Dir
 	}
+	p.Layers = slices.Clone(c.layers)
 	p = mapload.MaterializePartyCarry(p, f.Table)
 	if c.hasXP {
 		r, dialect := mapload.TableRules(f.Table), tableDialect(f.Table)
@@ -494,20 +503,16 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
 	gains.skillXP = party[0].Carry.SkillXP
-	// A character file is the original's and takes no struck cast (DIV-7054);
-	// the carry below keeps it.
-	filed := mapload.MapCarriedItems(mapload.CloneParty(party), func(item sim.ItemInstance) sim.ItemInstance {
-		return withoutStruckCast(item, f.Table)
-	})
-	gains.items, gains.hero = partyItems(filed[0], f.Table), &filed[0]
+	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
 	s.wrote, s.wroteAt = true, s.file.store.now()
-	_, doc, err := f.writeCharacter(s.file.row, s.file.store, gains, s.file.name)
+	name, doc, err := f.writeCharacter(s.file.row, s.file.store, gains, s.file.name)
 	if err != nil {
 		return fmt.Sprintf(f.Words.Engine.Text("characters.unwritten"), err)
 	}
-	s.unheld = !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
+	s.renamed(name)
+	s.unheld = s.file.row.graph && !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
 	s.character.doc = doc
 	if s.file.carried != nil {
 		s.file.carried[s.file.name] = sessionCarry{doc: doc, party: mapload.CloneParty(party), purse: gains.purse}
@@ -516,6 +521,25 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		return f.Words.Engine.Text("characters.unheld")
 	}
 	return ""
+}
+
+// renamed is the session's file under name: a write that changed its form
+// changed its extension. The lock and the next map follow it.
+func (s *mapSession) renamed(name string) {
+	was := s.file.name
+	if name == was {
+		return
+	}
+	s.file.name = name
+	if s.net != nil {
+		s.net.file.name = name
+	}
+	delete(s.file.carried, was)
+	if s.lockKey != "" {
+		delete(s.file.locks, s.lockKey)
+		s.lockKey = filepath.Join(filepath.Dir(s.lockKey), name)
+		s.file.locks[s.lockKey] = true
+	}
 }
 
 // saved writes the character at a saving place, whatever the time since the

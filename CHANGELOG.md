@@ -191,6 +191,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Rename on the character page now edits the clan in the list row itself, as in the original: Enter stores it, Escape drops it. Before, a box over the page changed the whole name.
 - [BASE] Leaving a multiplayer map now opens the pages of the original: the exit leads to the main menu, Change Map and a won map to the map choice, and a player who joined comes to Create or Join Game while the host plays on.
 - [BASE] When your multiplayer character could not be saved, or not with all his things, a window says so after every way of leaving the map; before, a host who changed the map was not told.
+- [BASE] A network character who does not fit the original's character file, for example with a weapon that poisons, an item of a mod or a number too large for it, is now kept whole in an extended file (.chrx or .a2cx) beside the usual ones and comes back whole on the next map and in the next game, for both players, also after an update of the mod. Before, the poison and the large numbers were lost.
 
 ### For map makers and modders
 

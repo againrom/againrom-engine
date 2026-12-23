@@ -1203,6 +1203,16 @@ under `.savx` (owner ruling); a state without either is written exactly as
 before. The Save window, a named save and the mission-start save name it
 `.savx`; the quick and timed slots keep their `.sav` names.
 
+A character of a network game follows the same rule. His file is the original's,
+`.chr` or `.a2c`, while he fits it. An item of a mod, worn or carried, a weapon
+that poisons with no cloud or a number above its field makes it `.chrx` or
+`.a2cx`, and the file goes back to the original form when he fits again. The
+extended file names each item of a mod by the mod's id and the item's key. After
+an update or a changed setting of the mod the hero keeps the item, under the code
+the key has now. When no active mod adds the key, on your machine or on the other
+player's, the file is refused, as a save is, and it stays as it was. A character file of an older version that holds a mod's item still
+loads and becomes extended at the next write.
+
 ## Spell names
 
 A `[[spell]]` row of `data/spells.toml` names its spell in `target` by one
@@ -4537,10 +4547,8 @@ takes and the time. In a tool or a script of your own the value of the choice is
 the spell's number plus 256. The poison takes the weapon's one spell, so the
 weapon carries no other. A save that holds such a weapon is an `.savx` (Saves
 under Items). It costs what the same weapon costs with Poison Cloud at that
-power. A character file of a network game is written without the poison, and the
-weapon there has a plain weapon's price. A hero you play alone keeps the poison
-on the next map while the game runs; in a game of two both machines build the
-heroes from their files, so there the next map gives him a plain weapon.
+power. A network character who holds it is kept in the extended character file
+(Saves under Items), so the poison is there on the next map and the next day.
 
 The recipe of an item on a second-game map has no spell field yet, so no weapon
 with a spell, this one included, can be made there.

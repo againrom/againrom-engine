@@ -142,6 +142,22 @@ func (m modMark) keyed() bool {
 		!slices.ContainsFunc(m.Layers, func(l modMarkLayer) bool { return l.Key == "" })
 }
 
+// resolves is whether items hold every item and layer m names.
+func (m modMark) resolves(items []mapload.ModItem) bool {
+	for _, i := range m.Items {
+		if _, ok := modItemByKey(items, i.Mod, i.Key, i.Code); !ok {
+			return false
+		}
+	}
+	for _, l := range m.Layers {
+		item, _ := modItemByKey(items, l.Mod, l.Key, l.Code)
+		if _, ok := mapload.LayerItemIn(items, item.Code); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // modMarkObject is the true skill state of one document object, addressed by
 // its index in the document.
 type modMarkObject struct {
@@ -432,45 +448,14 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	if !present {
-		if active.Empty() || ctx.AcceptUnmarked {
-			return modMarkLoad{saved: saved}, nil
-		}
-		return modMarkLoad{}, unmarkedRefusal("this save carries no mod mark and mods are active (%s); start with -mods-accept-unmarked to load it anyway", active)
-	}
-	saw, err := mark.SetRecord.Set()
+	marked, changed, err := admitModMark(mark, present, ctx, func(saw, active mod.Set, diffs []mod.Difference) bool {
+		return !active.Empty() && townAdmits(saved, saw, active, diffs)
+	})
 	if err != nil {
-		return modMarkLoad{}, modMarkRefusal("the mod mark is unreadable: %v", err)
+		return modMarkLoad{}, err
 	}
-	// A mod the save names stays in the comparison while it is active, even if
-	// it changes no state now: the save was marked under it.
-	named := map[string]bool{}
-	for _, m := range saw.Mods {
-		named[m.ID] = true
-	}
-	active = mod.Set{Base: ctx.Set.Base}
-	for _, m := range ctx.Set.Mods {
-		if !m.StateFree || named[m.ID] {
-			active.Mods = append(active.Mods, m)
-		}
-	}
-	if active.Empty() {
-		return modMarkLoad{}, &modMarkError{reason: ui.ModMismatchSet, diffs: mod.Compare(saw, mod.Set{Base: saw.Base}),
-			text: fmt.Sprintf("this save was written with mods active (%s); start with the same mods to load it", modNames(saw))}
-	}
-	diffs := mod.Compare(saw, active)
-	changed := len(diffs) != 0
-	if changed && !townAdmits(saved, saw, active, diffs) {
-		return modMarkLoad{}, &modMarkError{reason: ui.ModMismatchSet, diffs: diffs,
-			text: "this save was written under a different mod set: " + strings.Join(mod.Differences(saw, active), "; ")}
-	}
-	if mark.SetDigest != saw.Digest() {
-		return modMarkLoad{}, modMarkRefusal("the mod mark's digest does not match its own mod list")
-	}
-	if changed && !mark.keyed() {
-		return modMarkLoad{}, &modMarkError{reason: ui.ModMismatchKeyless, diffs: diffs,
-			text: "this save was written before saves named their mod items, so its items cannot be matched under the changed mods: " +
-				strings.Join(mod.Differences(saw, active), "; ")}
+	if !marked {
+		return modMarkLoad{saved: saved}, nil
 	}
 	load := modMarkLoad{saved: saved, layers: mark.Layers, changed: changed}
 	globals, err := globalKind.unmark(mark.Globals)
@@ -505,6 +490,54 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	}
 	load.saved, err = sav.EncodeDocumentData(doc)
 	return load, err
+}
+
+// admitModMark judges mark under the active mods. marked is false where no
+// mark is and none is needed; changed is a mark of another set that admits
+// let through.
+func admitModMark(mark modMark, present bool, ctx mapload.ModContext, admits func(saw, active mod.Set, diffs []mod.Difference) bool) (marked, changed bool, err error) {
+	active := ctx.Set.Marked()
+	if !present {
+		if active.Empty() || ctx.AcceptUnmarked {
+			return false, false, nil
+		}
+		return false, false, unmarkedRefusal("this save carries no mod mark and mods are active (%s); start with -mods-accept-unmarked to load it anyway", active)
+	}
+	saw, err := mark.SetRecord.Set()
+	if err != nil {
+		return false, false, modMarkRefusal("the mod mark is unreadable: %v", err)
+	}
+	// A mod the save names stays in the comparison while it is active, even if
+	// it changes no state now: the save was marked under it.
+	named := map[string]bool{}
+	for _, m := range saw.Mods {
+		named[m.ID] = true
+	}
+	active = mod.Set{Base: ctx.Set.Base}
+	for _, m := range ctx.Set.Mods {
+		if !m.StateFree || named[m.ID] {
+			active.Mods = append(active.Mods, m)
+		}
+	}
+	diffs := mod.Compare(saw, active)
+	if active.Empty() && !admits(saw, active, diffs) {
+		return false, false, &modMarkError{reason: ui.ModMismatchSet, diffs: mod.Compare(saw, mod.Set{Base: saw.Base}),
+			text: fmt.Sprintf("this save was written with mods active (%s); start with the same mods to load it", modNames(saw))}
+	}
+	changed = len(diffs) != 0
+	if changed && !admits(saw, active, diffs) {
+		return false, false, &modMarkError{reason: ui.ModMismatchSet, diffs: diffs,
+			text: "this save was written under a different mod set: " + strings.Join(mod.Differences(saw, active), "; ")}
+	}
+	if mark.SetDigest != saw.Digest() {
+		return false, false, modMarkRefusal("the mod mark's digest does not match its own mod list")
+	}
+	if changed && !mark.keyed() {
+		return false, false, &modMarkError{reason: ui.ModMismatchKeyless, diffs: diffs,
+			text: "this save was written before saves named their mod items, so its items cannot be matched under the changed mods: " +
+				strings.Join(mod.Differences(saw, active), "; ")}
+	}
+	return true, changed, nil
 }
 
 // modMarkLoad is what a save's mod mark gives its LOAD: the bytes to read and

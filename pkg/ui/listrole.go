@@ -3,7 +3,9 @@ package ui
 import (
 	"fmt"
 	"image"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"againrom/pkg/render/text"
 )
@@ -405,11 +407,17 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 	return true
 }
 
+// sameCharacter is whether two file names are one character's: a write may
+// change the form of his file, and with it the extension.
+func sameCharacter(a, b string) bool {
+	return strings.TrimSuffix(a, filepath.Ext(a)) == strings.TrimSuffix(b, filepath.Ext(b))
+}
+
 // characterAgain shows the character list with character selected and
 // message, if any, on its line.
 func (f *flow) characterAgain(back Screen, character string) func(string) {
 	return func(message string) {
-		f.showCharacters(back, func(s SaveEntry) bool { return s.Name == character })
+		f.showCharacters(back, func(s SaveEntry) bool { return sameCharacter(s.Name, character) })
 		if message != "" {
 			f.sayEngine(message)
 		}

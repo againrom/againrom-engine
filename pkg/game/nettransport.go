@@ -28,6 +28,9 @@ const (
 	// carries, both sent and read (the Russian server's refusal above
 	// 65,535 bytes).
 	netCharacterLimit = 0xffff
+	// netExtendedLimit is the same bound of an extended character file; its
+	// text form, four bytes for three, fits netFrameLimit.
+	netExtendedLimit = 1 << 19
 	// netWriteWait bounds one write, so a peer that stopped reading ends
 	// the session rather than holding the game.
 	netWriteWait = 10 * time.Second
@@ -265,9 +268,24 @@ func (t *netTransport) Close() error {
 	return t.conn.Close()
 }
 
+// checkNetCharacter refuses a character file longer than a session start
+// carries of its form.
+func checkNetCharacter(doc []byte) error {
+	limit := netCharacterLimit
+	if isExtendedCharacter(doc) {
+		limit = netExtendedLimit
+	}
+	if len(doc) > limit {
+		return fmt.Errorf("the character file holds %d bytes, more than %d", len(doc), limit)
+	}
+	return nil
+}
+
 func encodeNetFrame(pkt TurnPacket) ([]byte, error) {
-	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
-		return nil, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	if pkt.Start != nil {
+		if err := checkNetCharacter(pkt.Start.Character); err != nil {
+			return nil, err
+		}
 	}
 	if pkt.Chat != nil && (len(pkt.Chat.Text) > netChatTextLimit || len(pkt.Chat.Sender) > netChatSenderLimit) {
 		return nil, fmt.Errorf("a chat line of %d/%d bytes is larger than %d/%d", len(pkt.Chat.Sender), len(pkt.Chat.Text), netChatSenderLimit, netChatTextLimit)
@@ -313,10 +331,10 @@ func decodeNetFrame(body []byte) (TurnPacket, error) {
 		return TurnPacket{}, err
 	}
 	pkt := f.TurnPacket
-	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
-		return TurnPacket{}, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
-	}
 	if pkt.Start != nil {
+		if err := checkNetCharacter(pkt.Start.Character); err != nil {
+			return TurnPacket{}, err
+		}
 		if err := pkt.Start.Rules.check(); err != nil {
 			return TurnPacket{}, err
 		}

@@ -16,13 +16,7 @@ import (
 // graph the save writer makes of a party member who stands on no map. It is
 // empty where that writer, or the reader of the file, does not take him.
 func firstArchive(member mapload.PartyMember, t *mapload.Table) []byte {
-	member = mapload.DropObjectIDs(mapload.CloneParty([]mapload.PartyMember{member}))[0]
-	member.Saved, member.Kept, member.PotionEffect = nil, nil, nil
-	if member.Carry != nil {
-		member.Carry.NativeHistory = nil
-	}
-	member = currentCityMember(member, t)
-	p, err := captureCurrentPartyTemplate(1, member, member, t)
+	p, err := absentHero(member, t)
 	if err != nil {
 		return nil
 	}
@@ -37,8 +31,11 @@ func firstArchive(member mapload.PartyMember, t *mapload.Table) []byte {
 }
 
 // holdsGraph is whether doc is a first-game character file with an archived
-// hero.
+// hero, or an extended one, whose records hold him.
 func holdsGraph(doc []byte) bool {
+	if isExtendedCharacter(doc) {
+		return true
+	}
 	c, err := alch.Read(doc)
 	if err != nil || c.Flags&alch.FlagShort != 0 {
 		return false

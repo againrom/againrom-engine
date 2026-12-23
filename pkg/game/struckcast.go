@@ -14,8 +14,8 @@ import (
 
 // A struck cast is a weapon's spell whose effect goes on the struck unit
 // without the spell's area (DIV-7054). The original has none, so its files hold
-// none: a map with one is an extended map, a save with one is SAVX, and a
-// character file leaves the spell out.
+// none: a map with one is an extended map, a save with one is SAVX, and so is
+// a character file, whose original part leaves the spell out.
 
 // struckCastOp names a struck cast in the refusal of an original map.
 var struckCastOp = scriptprofile.ExtendedOp{Name: "struck cast", Word: "editor.script.limit.struckcast"}

@@ -308,8 +308,8 @@ func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
 }
 
 // carryStruckBow writes f's hero, the poisoned bow in his hand, to a character
-// file: the next entry of the running game holds the bow whole, and the file
-// alone a plain one at a plain one's price.
+// file: the next entry of the running game and the file alone both hold the
+// bow whole, and the original's part of the file a plain one at its price.
 func carryStruckBow(t *testing.T, f *FrontEnd, hero sim.EntityID) {
 	t.Helper()
 	worn, _ := f.live.world.EquippedItems(hero)
@@ -340,6 +340,7 @@ func carryStruckBow(t *testing.T, f *FrontEnd, hero sim.EntityID) {
 					if line := f.writeSession(s, f.live.mission.state); line != "" {
 						t.Fatal(line)
 					}
+					file.name = s.file.name
 				}
 				return s.party[0].WornItems[0]
 			}
@@ -352,10 +353,18 @@ func carryStruckBow(t *testing.T, f *FrontEnd, hero sim.EntityID) {
 	if got := enter(carried); !got.CastsOnStruck() || got.Price != bow.Price {
 		t.Fatalf("the next map's bow is %+v, want %+v", got, bow)
 	}
-	if _, _, cast := enter(nil).CastSpell(); cast {
-		t.Fatal("the character file holds the poison")
+	if got := enter(nil); !got.CastsOnStruck() || got.Code != bow.Code || got.Price != bow.Price {
+		t.Fatalf("the file's bow is %+v, want %+v", got, bow)
 	}
-	if got := enter(nil); got.Code != bow.Code || got.Price != plain.Price {
-		t.Fatalf("the file's bow is %+v, want %+v", got, plain)
+	original, records, err := splitCharacter(onlyCharacter(t, dir, file.name))
+	if err != nil || records == nil {
+		t.Fatalf("the hero with the poisoned bow has no extended file: %v", err)
+	}
+	stored, err := file.row.read(f, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stored.items.worn[0]; len(got.Effects) != 0 || got.Code != bow.Code || got.Price != plain.Price {
+		t.Fatalf("the original's part holds the bow %+v, want %+v", got, plain)
 	}
 }
