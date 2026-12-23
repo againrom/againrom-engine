@@ -74,6 +74,12 @@ modder or developer can notice gets no entry.
 - [ROM2] In the map editor a single click of the bridge brush now makes a bridge 2 wide and 3 deep, as in the original editor.
 - [ROM2] In the map editor a goal on a group number that two players hold now counts the group the game counts and warns about the rest.
 - [BASE] The map editor's new map window now offers nine lands and random heights, laid with the settings of the random heights window.
+- [ROM2] The town's shop and inn no longer let you save, as in the original: leave to the square first. The game says so when you try.
+- [ROM2] The shop shelves of Kaarg and of the Druids now name themselves in those towns' own words.
+- [ROM2] A shop item you cannot pay for now stands on the same dark back as one you cannot use, as in the original.
+- [ROM2] The Druids' town square now has its birds, trees, wolf and bug sounds.
+- [ROM2] A speaker in town who has no words written for him now says "Nothing to say".
+- [ROM2] A hero saved right after a blow that left nobody to strike now finishes his swing after a load before he acts again, as in the original.
 
 ### For map makers and modders
 

@@ -68,6 +68,7 @@ func compareSleepRecord(t *testing.T, golden, got string) {
 
 // sleepSAV is the digest of the session's town SAV bytes, or the refusal.
 func sleepSAV(f *FrontEnd) string {
+	defer recordOnSquare(f)()
 	snap, _, err := f.Snapshot(false)
 	if err != nil {
 		return "snapshot refused: " + err.Error()

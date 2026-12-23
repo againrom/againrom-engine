@@ -174,7 +174,7 @@ func tableSaveAndLoad(t *testing.T, s *townScreen, c *secondCampaign, total int)
 	f, _, _ := secondCampaignFixtureFiles(t, false)
 	f.Table = s.in.Table
 	f.Carried = s.sess.Carried
-	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownShop
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownSquare
 	c.bank[768] = 10
 	f.Town.second, f.Town.gold = c, s.sess.Town.gold
 	s.sess = &f.CampaignSession

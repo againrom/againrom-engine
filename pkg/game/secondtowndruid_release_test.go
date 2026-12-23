@@ -646,6 +646,12 @@ func TestReleaseSecondTownDruidColdLoadKeepsTheRoom(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			// The inn refuses SAVE; the party leaves it first.
+			if room == secondTownInn {
+				if err := app.HeadlessKey("escape"); err != nil {
+					t.Fatal(err)
+				}
+			}
 			before := secondTownSampleNow(t, f, app)
 			out := t.TempDir()
 			raw := secondTownNamedSave(t, f, app, out, name)
@@ -655,7 +661,7 @@ func TestReleaseSecondTownDruidColdLoadKeepsTheRoom(t *testing.T) {
 			s := cold.TownScreen().(*townScreen)
 			coldApp.SetTown(s)
 			c := cold.Town.second
-			if c.current != (partyPlace{2, 3}) || c.room != room || !s.AtTownSquare() {
+			if c.current != (partyPlace{2, 3}) || c.room != secondTownSquare || !s.AtTownSquare() {
 				t.Fatalf("cold LOAD current %v room %v composed %v", c.current, c.room, s.AtTownSquare())
 			}
 			if d, _ := s.composedTown(); d.Town != "rom2-town3" {
@@ -665,7 +671,7 @@ func TestReleaseSecondTownDruidColdLoadKeepsTheRoom(t *testing.T) {
 			for _, a := range []*ui.App{app, coldApp} {
 				targets := []string{"GATES", "mission 70"}
 				if room == secondTownInn {
-					targets = append([]string{secondInnExit}, targets...)
+					targets = append([]string{"TAVERN", secondInnExit}, targets...)
 				}
 				for _, target := range targets {
 					if err := a.HeadlessActivate(target); err != nil {

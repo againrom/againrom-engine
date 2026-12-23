@@ -523,6 +523,11 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				}
 			}
 		}
+		// R2-ENGINE-4089: a strike recovery with no victim goes on too, and the
+		// unit takes its next order after it.
+		if action == 3 && phase == 7 && !a.HasTarget && value("U6C") <= 255 {
+			a.CastWait = sim.RecoverySteps(uint8(value("U6C")))
+		}
 		took[b.EntityID] = a.HasTarget
 		switch {
 		case !victims.hasQueued || a.HasTarget && victims.queued == a.Target && victims.queuedKind == a.TargetKind:

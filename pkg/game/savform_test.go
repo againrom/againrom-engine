@@ -23,7 +23,7 @@ func secondTownSave(t *testing.T) []byte {
 	hero.Hero.Skill[2] = 20
 	f.Carried = []mapload.PartyMember{hero}
 	c := secondShopSample()
-	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownShop
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownSquare
 	c.bank[768] = 10
 	*c.heroBag() = []sim.ItemInstance{secondDollAxe, secondDollStaff}
 	f.Town.second, f.Town.gold = c, 500
@@ -302,7 +302,7 @@ func savedFormCases(t *testing.T) []savedFormCase {
 	hero.Hero.Skill[2] = 20
 	second.Carried = []mapload.PartyMember{hero}
 	c := secondShopSample()
-	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownShop
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownSquare
 	c.bank[768] = 10
 	*c.heroBag() = []sim.ItemInstance{secondDollAxe, secondDollStaff}
 	second.Town.second, second.Town.gold = c, 500

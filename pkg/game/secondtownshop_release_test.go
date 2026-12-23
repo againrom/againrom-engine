@@ -158,9 +158,10 @@ func secondShopColdProof(t *testing.T, path string, id int) {
 	c := f.Town.second
 	got := captureSecondCampaign(c)
 	equal := reflect.DeepEqual(got.Shop, proof.Shop) && secondPartyJSON(got.Party) == secondPartyJSON(proof.Party)
-	if c.current != (partyPlace{2, id}) || c.room != secondTownShop || f.Town.gold != proof.Gold || !equal {
+	if c.current != (partyPlace{2, id}) || c.room != secondTownSquare || f.Town.gold != proof.Gold || !equal {
 		t.Fatalf("cold LOAD: current %v room %d gold %d/%d shop and hero equal %v", c.current, c.room, f.Town.gold, proof.Gold, equal)
 	}
+	secondShopActivate(t, f, app, "SHOP")
 	tables, ok := secondShopTables(f.Table)
 	if !ok {
 		t.Fatal("no shop tables")
@@ -271,13 +272,14 @@ func TestReleaseSecondTownShopDealAndSave(t *testing.T) {
 		t.Fatalf("second deal: hero %v buying %v", c.heroItems(), c.shop.buying())
 	}
 	secondShopWitness(t, app, "town1-shop-deal-open")
+	// The shop refuses SAVE: leaving it closes the deal first.
+	if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare || len(c.shop.buying()) != 0 {
+		t.Fatalf("escape left room %d with %d pending", c.room, len(c.shop.buying()))
+	}
 	saved, savedGold, old := captureSecondCampaign(c), f.Town.gold, secondShopUndone(c.shop)
 	dir := secondMissionSaveDirectory(t)
 	raw := secondTownNamedSave(t, f, app, dir, "Shop")
 	secondShopSaved(t, raw, saved)
-	if len(c.shop.buying()) != 1 {
-		t.Fatal("SAVE closed the deal")
-	}
 	proof, err := json.Marshal(secondShopProof{Shop: saved.Shop, Party: saved.Party, Gold: savedGold, Old: old})
 	if err != nil {
 		t.Fatal(err)
@@ -287,9 +289,6 @@ func TestReleaseSecondTownShopDealAndSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	runSpellWitnessChild(t, path, "AGAINROM_SECOND_SHOP_INPUT")
-	if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare || len(c.shop.buying()) != 0 {
-		t.Fatalf("escape left room %d with %d pending", c.room, len(c.shop.buying()))
-	}
 	t.Logf("town 1 shop: %d/%d/%d/%d entries; bought at %d, sold for %d; SAV %d bytes", len(old[0]), len(old[1]),
 		len(old[2]), len(old[3]), first.Price, shopHalfUp(int64(first.Price)), len(raw))
 }

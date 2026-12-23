@@ -655,6 +655,25 @@ func shopCellBack(usable, affordable bool) ui.ShopCellBack {
 	}
 }
 
+// merchantBack is the back of a merchant's item. The second game's painter
+// gives one the purse does not cover the back of one the member cannot use
+// (R2-ENGINE-1356, R2-ENGINE-714).
+func (t *shopController) merchantBack(code data.ItemCode, affordable bool) ui.ShopCellBack {
+	back := shopCellBack(t.shopUsable(code), affordable)
+	if back == ui.ShopBackItem && t.pageRules().TableShelfBack {
+		return ui.ShopBackUnusable
+	}
+	return back
+}
+
+// placeBack is the back of a table place: a merchant's item or the player's.
+func (t *shopController) placeBack(place ShopPlace, affordable bool) ui.ShopCellBack {
+	if place.Mine {
+		return shopCellBack(t.shopUsable(place.ShopItem.Code), affordable)
+	}
+	return t.merchantBack(place.ShopItem.Code, affordable)
+}
+
 // shopShelfCell is one of the merchant's items as a cell. Its background states
 // whether the shown member can use it and whether the purse covers one unit of
 // it (SHOP-SCREEN-036 arms c, d and e) and its plaque is the merchant's family
@@ -664,7 +683,7 @@ func (t *shopController) shopShelfCell(item ShopItem, purse int32) ui.ShopCell {
 	// can hold several units since `DIV-322`, and its background answers
 	// whether the member can use it and whether the purse covers a unit of
 	// it, which is what a default click buys.
-	back := shopCellBack(t.shopUsable(item.Code), item.Price > 0 && purse >= item.Price)
+	back := t.merchantBack(item.Code, item.Price > 0 && purse >= item.Price)
 	instance := item.Instance()
 	price := t.shownShopPrice(instance)
 	return ui.ShopCell{
@@ -743,7 +762,7 @@ func (t *shopController) shopPlaceCell(place ShopPlace) ui.ShopCell {
 		Count:       uint32(place.ShopItem.Count),
 		Price:       shopGridPrice(place.ShopItem.Code, shown, place.Mine),
 		PlaquePrice: shopClientPrice(place.ShopItem.Code, shown),
-		Back:        shopCellBack(t.shopUsable(place.ShopItem.Code), affordable),
+		Back:        t.placeBack(place, affordable),
 		Mine:        place.Mine,
 		Star:        itemShowsStarTrail(instance),
 		Info:        t.itemInfo(instance),

@@ -164,6 +164,8 @@ func TestSecondInnSleepSAVCarriesNoStock(t *testing.T) {
 			chooseSleep(t, s)
 		}
 		live := f.Town.second.shop.stock()
+		// The inn refuses SAVE; the player saves from the square.
+		f.Town.second.room = secondTownSquare
 		snapshot, _, err := f.Snapshot(false)
 		if err != nil {
 			t.Fatal(err)

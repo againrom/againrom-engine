@@ -1126,7 +1126,7 @@ pkg/game.TestReleaseSecondTownOneSelectors
 pkg/game.TestReleaseSecondTownOneGateAndGuard
 pkg/game.TestReleaseSecondTownOneEpisodes
 pkg/game.TestReleaseSecondTownOneInnPage
-pkg/game.TestReleaseSecondTownOneColdLoadKeepsTheRoom
+pkg/game.TestReleaseSecondTownOneSavesOutsideTheInn
 pkg/game.TestReleaseSecondTownKaargMaskCensus
 pkg/game.TestReleaseSecondTownKaargPainterOrder
 pkg/game.TestReleaseSecondTownKaargGates

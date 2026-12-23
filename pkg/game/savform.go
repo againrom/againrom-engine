@@ -376,9 +376,12 @@ var secondFormHolders = []savedFormHolder{
 	// The first Player's raw 8 at +0x10 is the loaded file's, else zero
 	// (DIV-4305).
 	{class: "Player", field: "Raw10", site: holderRawBlock, block: secondPlayerRaw},
-	// An Effect holds the constructor's +0xe = 0 (R2-ENGINE-403); an Item
-	// constructor stores none, and the originals hold 0 in most.
-	{class: savedclass.EffectName, field: "T0E", site: holderValue, value: holderConstant(0)},
+	// R2-ENGINE-697: a unit's timed Effect holds its mark at +0xe; an item's
+	// Effect holds the constructor's 0 (R2-ENGINE-403), as an Item does in
+	// most originals.
+	{class: savedclass.EffectName, field: "T0E", site: holderValue, value: secondEffectMark},
+	// R2-ENGINE-2810: a creature's name is empty from its construction.
+	{class: "Unit", field: "Name", site: holderText, text: secondCreatureName},
 	// A loaded piece takes its own word back below.
 	{class: "Armor", field: "T0E", site: holderValue, value: holderConstant(0)},
 	{class: "Weapon", field: "T0E", site: holderValue, value: holderConstant(0)},
@@ -563,6 +566,33 @@ func secondCompanionName(h *formHolding, i int) (string, bool) {
 	}
 	at := slices.IndexFunc(r.Texts, func(v sav.DocumentTextData) bool { return v.Name == "Name" })
 	return "", at >= 0 && r.Texts[at].Value != "" && r.Texts[at].Value == h.table.NPCNames[id-1]
+}
+
+// secondEffectMark is 2 x row + 8 for a unit's timed Effect of a row whose
+// apply arm stores that mark (R2-ENGINE-697), else 0.
+func secondEffectMark(h *formHolding, i int) (uint32, bool) {
+	row, err := savedStructureValue(&h.doc.Objects[i], "E0C")
+	if err != nil {
+		return 0, true
+	}
+	switch row {
+	case 4, 6, 8, 12, 13, 14, 15, 18, 19, 20, 21, 27, 28, 29:
+	default:
+		return 0, true
+	}
+	for k := range h.doc.Objects {
+		if r := &h.doc.Objects[k]; r.Class == "Unit" || r.Class == "Human" {
+			if refs, _ := savedObjectRefs(r, "Effects"); slices.Contains(refs, uint16(i+1)) {
+				return 2*row + 8, true
+			}
+		}
+	}
+	return 0, true
+}
+
+// secondCreatureName empties the name of a creature that has none of its own.
+func secondCreatureName(h *formHolding, i int) (string, bool) {
+	return "", !h.ownNames[i]
 }
 
 // ownName reports that the actor's record holds his own name: a companion's

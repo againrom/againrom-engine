@@ -13,11 +13,14 @@ import (
 
 // SpellGameOf is the game whose spell rules table t was read under; no table
 // or no edition is the first game's.
-func SpellGameOf(t *Table) rules.SpellGame {
+func SpellGameOf(t *Table) rules.SpellGame { return SpellPresentationOf(t).Game }
+
+// SpellPresentationOf is the spell presentation table t was read under.
+func SpellPresentationOf(t *Table) *data.SpellPresentation {
 	if t != nil && t.Edition != nil {
-		return data.SpellPresentationNamed(t.Edition.Spells).Game
+		return data.SpellPresentationNamed(t.Edition.Spells)
 	}
-	return rules.SpellGameFirst
+	return data.FirstSpellPresentation()
 }
 
 // unitSpellbook constructs the live book and the class spell slots from the

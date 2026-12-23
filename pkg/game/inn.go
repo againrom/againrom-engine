@@ -780,6 +780,15 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	if p.applyTalk && req.word != nil {
 		t.state().talkTo(*req.word)
 	}
+	if payload == nil && p.talkText.section && req.word != nil && req.candidate == 0 && !req.loaded {
+		// R2-ENGINE-5163: a talk without its section says the fixed line.
+		// TalkTo has run, so the page's close owes nothing (R2-ENGINE-343).
+		if p.applyTalk {
+			t.endInnTalk(*req.word)
+		}
+		payload = fmt.Appendf(nil, "<NPC=%d,PART=1>\r\nNothing to say", req.word.npc)
+		req.word = nil
+	}
 	if payload == nil && req.candidate == 0 && !req.loaded {
 		if p.applyTalk && req.word != nil {
 			t.endInnTalk(*req.word)

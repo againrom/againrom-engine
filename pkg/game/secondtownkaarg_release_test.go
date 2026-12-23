@@ -571,23 +571,31 @@ func TestReleaseSecondTownKaargInnTaverner(t *testing.T) {
 	t.Logf("Kvox5 loop on %v; requests %v", scene.LoopOn(), log.lines[start:])
 }
 
-// A SAV written in the Kaarg inn loads cold into the Kaarg inn page.
+// The Kaarg inn refuses SAVE; a SAV written after leaving it loads cold into
+// the Kaarg square, and the inn opens again.
 func TestReleaseSecondTownKaargColdLoadKeepsTheRoom(t *testing.T) {
 	f, app, _, _ := secondTownTwo(t)
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
+	// The shop and the inn refuse SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	secondTownNamedSave(t, f, app, out, "Kaarg inn")
 	cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Kaarg inn"))
 	s := cold.TownScreen().(*townScreen)
 	coldApp.SetTown(s)
 	c := cold.Town.second
-	if c.current != (partyPlace{2, 2}) || c.room != secondTownInn || !s.AtTownSquare() {
+	if c.current != (partyPlace{2, 2}) || c.room != secondTownSquare || !s.AtTownSquare() {
 		t.Fatalf("cold LOAD current %v room %v composed %v", c.current, c.room, s.AtTownSquare())
 	}
 	if d, _ := s.composedTown(); d.Town != "rom2-town2" {
 		t.Fatalf("cold LOAD shows %s", d.Town)
+	}
+	if err := coldApp.HeadlessActivate("TAVERN"); err != nil || c.room != secondTownInn {
+		t.Fatalf("cold TAVERN: %v room %v", err, c.room)
 	}
 	if err := coldApp.HeadlessActivate(secondInnExit); err != nil || c.room != secondTownSquare {
 		t.Fatalf("cold EXIT: %v", err)

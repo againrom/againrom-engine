@@ -329,6 +329,8 @@ type ActorSpec struct {
 	// route: its first wait, then Wait, and the route each start picks
 	First *WaitSpec `json:"first"`
 	Route *PickSpec `json:"route"`
+	// RouteSounds names the slot each route requests at its start.
+	RouteSounds []string `json:"route-sounds"`
 
 	// room programs: loop, alternating, selector, priority, bounce, cycle,
 	// target and training. An alternating actor with Choice in place of
@@ -412,6 +414,7 @@ type MemberSpec struct {
 	Positions      []Point         `json:"positions"`
 	Later          *WaitSpec       `json:"later"`
 	SheetPick      *PickSpec       `json:"sheet-pick"`
+	StartSound     string          `json:"start-sound"` // a slot requested at each scheduled start
 	Stamp          string          `json:"stamp"`
 	IdleSheet      *int            `json:"idle-sheet"`
 	FramePositions []FramePosition `json:"frame-positions"`

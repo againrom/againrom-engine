@@ -24,6 +24,7 @@ const (
 	refusedLost
 	refusedHere
 	refusedPassage
+	refusedRoom
 	refusalConditions
 )
 
@@ -94,6 +95,8 @@ func (t *refusalTable) townSavePoint(f *FrontEnd) error {
 		return t.refuse(refusedTalk)
 	case c != nil && c.current == (partyPlace{}):
 		return t.refuse(refusedWorldMap)
+	case c != nil && c.current.kind == placeTown && c.room != secondTownSquare:
+		return t.refuse(refusedRoom)
 	case t.holds(refusedHere):
 		return t.refuse(refusedHere)
 	case !f.Town.Open():
@@ -103,8 +106,8 @@ func (t *refusalTable) townSavePoint(f *FrontEnd) error {
 }
 
 // exportable admits a snapshot with no second-campaign state unless the
-// table refuses it here. With that state it admits a quiet town and a
-// mission map without a standing message. A won mission is admitted once the
+// table refuses it here. With that state it admits a quiet town square and a
+// mission map without a standing message; a town's shop and inn refuse. A won mission is admitted once the
 // player answered its panel with Continue (owner direction, DIV-4298); a
 // lost one never is.
 func (t *refusalTable) exportable(s Snapshot) error {
@@ -117,6 +120,9 @@ func (t *refusalTable) exportable(s Snapshot) error {
 	if s.Mission == 0 {
 		if s.noticeOpen {
 			return t.refuse(refusedTalk)
+		}
+		if room := s.second.Room; room != nil && *room != secondTownSquare {
+			return t.refuse(refusedRoom)
 		}
 		if s.second.validateTown() != nil || len(s.World) != 0 || len(s.Party) == 0 || s.Residue.hasMissionState() {
 			return t.refuse(refusedHere)
@@ -182,6 +188,7 @@ var (
 		saveRefusal{condition: refusedWorldMap, reasonWord: "save.refused.world_map", text: errSavingUnavailable.Error()},
 		saveRefusal{condition: refusedLost, reasonWord: "save.refused.lost", text: errSavingUnavailable.Error()},
 		saveRefusal{condition: refusedHere, reasonWord: "save.refused.here", text: errSavingUnavailable.Error()},
+		saveRefusal{condition: refusedRoom, reasonWord: "save.refused.room", text: errSavingUnavailable.Error()},
 	)
 )
 

@@ -62,7 +62,8 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,
 	"save.refused.list_map": true, "save.refused.passage": true,
 	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,
-	"save.refused.reserved_name": true, "save.refused.choose_dir": true}
+	"save.refused.reserved_name": true, "save.refused.choose_dir": true,
+	"save.refused.room": true}
 
 func TestTablesEqualTheReplacedWords(t *testing.T) {
 	f, err := os.Open(filepath.Join("testdata", "replaced.tsv"))

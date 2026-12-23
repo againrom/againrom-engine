@@ -43,7 +43,9 @@ func TestReleaseSecondInnHireSeatAbout(t *testing.T) {
 			secondInnNotice(t, app)
 		}
 		bank := c.bank
+		back := recordOnSquare(f)
 		before, err := exportTownRecord(f)
+		back()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +63,9 @@ func TestReleaseSecondInnHireSeatAbout(t *testing.T) {
 			t.Fatalf("about hired=%v: key %q shown=%v body bytes=%d", hired, s.talkPage().key, shown, len(body))
 		}
 		secondInnNotice(t, app)
+		back = recordOnSquare(f)
 		after, err := exportTownRecord(f)
+		back()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,15 +154,22 @@ func TestReleaseSecondTownInnHireSaveAndFire(t *testing.T) {
 	}
 
 	out := t.TempDir()
+	// The inn refuses SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	secondTownNamedSave(t, f, app, out, "Kaarg inn hire")
 	cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Kaarg inn hire"))
 	cs := cold.TownScreen().(*townScreen)
 	coldApp.SetTown(cs)
 	cc := cold.Town.second
-	if cc.current != (partyPlace{2, 2}) || cc.room != secondTownInn || cc.bank[512] != 1 || cc.bank[532] != 1 || cc.bank[552] != 2 {
+	if cc.current != (partyPlace{2, 2}) || cc.room != secondTownSquare || cc.bank[512] != 1 || cc.bank[532] != 1 || cc.bank[552] != 2 {
 		t.Fatalf("cold LOAD current %v room %v slots 512/532/552 = %d/%d/%d", cc.current, cc.room, cc.bank[512], cc.bank[532], cc.bank[552])
 	}
 	cs.TownSquareActive(true)
+	if err := coldApp.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
+	}
 	if rows := secondInnRows(cs); rows[1] != "FIRE 1" {
 		t.Fatalf("cold rows %v", rows)
 	}

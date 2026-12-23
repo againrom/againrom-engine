@@ -96,7 +96,9 @@ func innRecordPhase(t *testing.T, second bool, phase string) (*FrontEnd, *townSc
 		}
 	}
 	if phase == "loaded" {
+		back := recordOnSquare(f)
 		snap, _, err := f.Snapshot(false)
+		back()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,6 +107,7 @@ func innRecordPhase(t *testing.T, second bool, phase string) (*FrontEnd, *townSc
 			t.Fatal(err)
 		}
 		if second {
+			f.Town.second.room = secondTownInn
 			s.enterSeats()
 		} else {
 			s.tavernSelection = tavernCandidateKey{}
@@ -138,6 +141,7 @@ func innRecord(t *testing.T) string {
 	}
 	save := func(key string, f *FrontEnd) {
 		t.Helper()
+		defer recordOnSquare(f)()
 		raw, err := exportTownRecord(f)
 		if err != nil {
 			t.Fatalf("%s SAV: %v", key, err)

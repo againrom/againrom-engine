@@ -311,7 +311,9 @@ func (t *Town) secondSavePoint() bool { return t != nil && t.second.savePoint(t.
 func (t *Town) secondNoticePending() bool { return t != nil && t.second.noticePending(t.talk) }
 
 func (c *secondCampaign) savePoint(talk talkCursor) bool {
-	return c != nil && talk.payload == nil && talk.part == 0 && captureSecondCampaign(c).validateTown() == nil
+	// R2-ENGINE-4878, R2-ENGINE-5022: the save page opens on the square, not in
+	// the shop or the inn.
+	return c != nil && c.room == secondTownSquare && talk.payload == nil && talk.part == 0 && captureSecondCampaign(c).validateTown() == nil
 }
 
 func (c *secondCampaign) noticePending(talk talkCursor) bool {

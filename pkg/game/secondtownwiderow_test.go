@@ -55,7 +55,7 @@ func TestSecondTownSaveKeepsAHireRowAbove255(t *testing.T) {
 	hire := mapload.PartyMember{ID: "hire", Name: "NPC03_1", MercenaryType: 3, DefinitionRow: secondTownHireRow}
 	f.Carried = []mapload.PartyMember{hero, hire}
 	c := secondShopSample()
-	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownShop
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownSquare
 	c.bank[768] = 10
 	f.Town.second, f.Town.gold = c, 500
 	s, label, err := f.Snapshot(false)

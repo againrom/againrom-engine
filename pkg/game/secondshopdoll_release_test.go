@@ -100,6 +100,10 @@ func secondDollReleaseSame(a, b [sim.EquipSlots]sim.ItemInstance) bool {
 func secondDollReleaseCold(t *testing.T, f *FrontEnd, app *ui.App, name string, code uint16, slot, held int) {
 	t.Helper()
 	dir := secondMissionSaveDirectory(t)
+	// The shop and the inn refuse SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	raw := secondTownNamedSave(t, f, app, dir, name)
 	cold, _ := secondTownCold(t, dir, secondSaveFile(t, dir, name))
 	if len(cold.Carried) == 0 {

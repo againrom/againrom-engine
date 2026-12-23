@@ -122,6 +122,10 @@ func TestReleaseSecondGameEnemyCardKnowledgeSurvivesTownSave(t *testing.T) {
 	want := []sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: 242,
 		Entries: []sim.SavedDiaryEntry{{Index: 200, Count: 5, Remaining: 1019}}}}
 	f.Town.knowledge = want
+	// The inn refuses SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	out := t.TempDir()
 	secondTownNamedSave(t, f, app, out, "Card")
 	cold, _ := secondTownCold(t, out, secondSaveFile(t, out, "Card"))

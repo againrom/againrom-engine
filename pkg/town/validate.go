@@ -773,6 +773,11 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 	case "families":
 		return n.validateFamilies(a, where, fail)
 	case "route":
+		for _, slot := range a.RouteSounds {
+			if err := n.needKeyedSlot(where, slot); err != nil {
+				return err
+			}
+		}
 		if a.Frames <= 0 || a.First == nil || a.Wait == nil || a.Route == nil {
 			return fail("a route needs frames, first, wait and route")
 		}
@@ -1036,6 +1041,11 @@ func (n *sceneNames) validateFamilies(a ActorSpec, where string, fail func(strin
 		}
 		if m.Mode == "episode" && (m.Later == nil || m.Sheets > 0 && m.SheetPick == nil) {
 			return fail("member %q needs later, and sheet-pick when it has sheets", m.Name)
+		}
+		if m.StartSound != "" {
+			if err := n.needKeyedSlot(where, m.StartSound); err != nil {
+				return err
+			}
 		}
 		if m.Stamp != "" && m.Stamp != "start" {
 			return fail("member %q has unknown stamp %q", m.Name, m.Stamp)

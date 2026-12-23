@@ -179,6 +179,10 @@ func TestReleaseSecondShopBookIcons(t *testing.T) {
 
 	// SAVE and a cold LOAD in another process.
 	dir := t.TempDir()
+	// The shop and the inn refuse SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	secondTownNamedSave(t, f, app, dir, "Book")
 	proof, err := json.Marshal(bookIconProof{Code: bag[0].Code, Spell: bag[0].Effects[0].Operand})
 	if err != nil {
@@ -203,7 +207,8 @@ func secondBookIconCold(t *testing.T, path string) {
 	if err := json.Unmarshal(raw, &proof); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := secondTownCold(t, filepath.Dir(path), filepath.Base(path))
+	f, app := secondTownCold(t, filepath.Dir(path), filepath.Base(path))
+	secondShopActivate(t, f, app, "SHOP")
 	c := f.Town.second
 	bag := *c.heroBag()
 	if len(bag) != 1 || bag[0].Code != proof.Code || len(bag[0].Effects) != 1 || bag[0].Effects[0].Operand != proof.Spell {

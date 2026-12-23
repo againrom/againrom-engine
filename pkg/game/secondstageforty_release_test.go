@@ -73,11 +73,21 @@ func TestReleaseSecondStageFortyInnOffersItsMissions(t *testing.T) {
 	}
 
 	out := secondMissionSaveDirectory(t)
+	// The shop and the inn refuse SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	before := secondTownSampleNow(t, f, app)
 	raw := secondTownNamedSave(t, f, app, out, "Stage forty inn")
 	secondTownShape(t, raw)
 	cold, a := secondTownCold(t, out, secondSaveFile(t, out, "Stage forty inn"))
 	secondTownAssertSample(t, before, secondTownSampleNow(t, cold, a))
+	if err := app.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
+	}
 	if got := cold.TownScreen().Rows(); !reflect.DeepEqual(got, rows) {
 		t.Fatal("cold stage 40 inn rows", got)
 	}

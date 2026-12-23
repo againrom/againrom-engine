@@ -122,6 +122,8 @@ func TestSecondMissionArrivalDrawsNoStock(t *testing.T) {
 func TestSecondTownArrivalWritesNoShopByte(t *testing.T) {
 	f, s := sleepTown(2)
 	save := func() ([]byte, json.RawMessage) {
+		// SAVE is taken on the square; the inn and the shop refuse it.
+		f.Town.second.room = secondTownSquare
 		snapshot, _, err := f.Snapshot(false)
 		if err != nil {
 			t.Fatal(err)

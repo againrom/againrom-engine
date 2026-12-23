@@ -416,10 +416,16 @@ func TestReleaseSecondTownOneInnPage(t *testing.T) {
 	t.Logf("inn rows %v; seats 3 at x=176,224,272 y=416; buttons hire/talk/exit; TALK 517 admits mission 10 and bank769", rows)
 }
 
-// A SAV written in the inn loads cold into the inn page.
-func TestReleaseSecondTownOneColdLoadKeepsTheRoom(t *testing.T) {
+// The inn refuses SAVE; a SAV written after leaving it loads on the square.
+func TestReleaseSecondTownOneSavesOutsideTheInn(t *testing.T) {
 	f, app, _, _ := secondTownOne(t)
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
+	}
+	if f.TownScreen().(*townScreen).CanSave() {
+		t.Fatal("the inn is a save point")
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
@@ -427,10 +433,7 @@ func TestReleaseSecondTownOneColdLoadKeepsTheRoom(t *testing.T) {
 	cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Inn room"))
 	s := cold.TownScreen().(*townScreen)
 	coldApp.SetTown(s)
-	if cold.Town.second.room != secondTownInn || !s.AtTownSquare() {
+	if cold.Town.second.room != secondTownSquare || !s.AtTownSquare() {
 		t.Fatalf("cold LOAD room %v composed %v", cold.Town.second.room, s.AtTownSquare())
-	}
-	if err := coldApp.HeadlessActivate("EXIT"); err != nil || cold.Town.second.room != secondTownSquare {
-		t.Fatalf("cold EXIT: %v", err)
 	}
 }

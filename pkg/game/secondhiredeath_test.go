@@ -64,7 +64,7 @@ func TestSecondDeadHireIsNotOfferedAgain(t *testing.T) {
 	hero.Hero.Skill[2] = 20
 	f.Carried = []mapload.PartyMember{hero}
 	saved := secondShopSample()
-	saved.current, saved.available, saved.room, saved.bank = town, []partyPlace{town}, secondTownShop, c.bank
+	saved.current, saved.available, saved.room, saved.bank = town, []partyPlace{town}, secondTownSquare, c.bank
 	f.Town.second, f.Town.gold = saved, 500
 	snap, label, err := f.Snapshot(false)
 	if err != nil {

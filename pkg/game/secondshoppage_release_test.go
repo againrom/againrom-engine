@@ -231,6 +231,8 @@ func TestReleaseSecondTownShopFullBagRefusesPurchase(t *testing.T) {
 	if f.Town.gold != 5000 || len(*c.heroBag()) != maxSecondBagUnits || secondShopUnits(c) != 1 {
 		t.Fatalf("purchase past the bound: gold %d bag %d pending %d", f.Town.gold, len(*c.heroBag()), secondShopUnits(c))
 	}
+	// The shop refuses SAVE; ask from the square.
+	defer recordOnSquare(f)()
 	snap, label, err := f.Snapshot(false)
 	if err == nil {
 		_, err = f.ExportCurrentSave(snap, label)

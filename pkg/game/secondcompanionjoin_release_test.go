@@ -86,6 +86,10 @@ func TestReleaseSecondKaargTalkJoinsIglez(t *testing.T) {
 func TestReleaseSecondKaargIglezKeepsThroughTownSave(t *testing.T) {
 	f, app, _ := secondIglezJoins(t)
 	out := t.TempDir()
+	// The shop and the inn refuse SAVE.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	secondTownNamedSave(t, f, app, out, "Kaarg Iglez")
 	cold, coldApp := secondTownCold(t, out, secondSaveFile(t, out, "Kaarg Iglez"))
 	cs := cold.TownScreen().(*townScreen)
@@ -93,6 +97,9 @@ func TestReleaseSecondKaargIglezKeepsThroughTownSave(t *testing.T) {
 	cs.TownSquareActive(true)
 	if got := secondCarriedIdentities(cold); !slices.Equal(got, []int{21, 22}) || cold.Carried[1].Name != f.Carried[1].Name {
 		t.Fatalf("cold LOAD identities %v, want 21 and 22 named %q", got, f.Carried[1].Name)
+	}
+	if err := coldApp.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
 	}
 	secondPageTalk(t, cold, coldApp, "TALK 22")
 	if len(cold.Carried) != 2 {

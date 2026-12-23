@@ -103,7 +103,7 @@ func TestSecondShopStripJoinsEqualMagicUnits(t *testing.T) {
 	f, _, _ := secondCampaignFixtureFiles(t, false)
 	f.Table = table
 	f.Carried = mapload.CloneParty(s.sess.Carried)
-	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownShop
+	c.current, c.available, c.room = partyPlace{2, 1}, []partyPlace{{2, 1}, {1, 10}}, secondTownSquare
 	c.bank[768] = 10
 	f.Town.second, f.Town.gold = c, s.sess.Town.gold
 	snap, label, err := f.Snapshot(false)

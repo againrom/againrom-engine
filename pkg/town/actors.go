@@ -763,6 +763,9 @@ func (g *Families) phase(s *Scene, phase, name string, now time.Time) {
 				continue
 			}
 			m.Current, m.Active = 0, true
+			if spec.StartSound != "" {
+				s.sound(spec.StartSound, "")
+			}
 			m.Sheet = 0
 			if sheet, ok := g.hoverSheet(s, i); ok {
 				m.Sheet = sheet
@@ -909,6 +912,9 @@ func (r *Route) phase(s *Scene, phase, name string, now time.Time) {
 		}
 		r.Route, r.Active, r.Clock = s.amount(*r.spec.Route), true, now
 		r.Wait = s.wait(*r.spec.Wait)
+		if r.Route >= 0 && r.Route < len(r.spec.RouteSounds) {
+			s.sound(r.spec.RouteSounds[r.Route], "")
+		}
 	case "advance":
 		if !r.Active {
 			return

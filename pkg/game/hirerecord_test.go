@@ -224,6 +224,18 @@ func keyedHireTable(t *testing.T) *mapload.Table {
 }
 
 // exportTownRecord is exportTown answering its refusal.
+// recordOnSquare puts a second-game session on its town square for one SAVE,
+// which the inn and the shop refuse, and returns the step back.
+func recordOnSquare(f *FrontEnd) func() {
+	c := f.Town.second
+	if c == nil {
+		return func() {}
+	}
+	room := c.room
+	c.room = secondTownSquare
+	return func() { c.room = room }
+}
+
 func exportTownRecord(f *FrontEnd) ([]byte, error) {
 	s, label, err := f.Snapshot(false)
 	if err != nil {

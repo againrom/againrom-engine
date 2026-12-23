@@ -320,6 +320,12 @@ func TestReleaseSecondTownNamedSaveContinuation(t *testing.T) {
 					t.Fatal(err)
 				}
 				f, app := secondTownNew(t, inn, unlocked)
+				if f.Town.second.room != secondTownSquare {
+					// The inn refuses SAVE.
+					if err := app.HeadlessKey("escape"); err != nil {
+						t.Fatal(err)
+					}
+				}
 				secondTownMutate(f)
 				before := secondTownSampleNow(t, f, app)
 				raw := secondTownNamedSave(t, f, app, dir, "First town")
@@ -405,6 +411,11 @@ func TestReleaseSecondTownSaveEntryPoints(t *testing.T) {
 	now := time.Unix(100, 0)
 	f.ConfigureSaveSeams(app, SaveStore{Dir: out}, OriginalStore{}, func() time.Time { return now })
 	defer app.FlushBackground()
+	if f.Town.second.room != secondTownSquare {
+		if err := app.HeadlessKey("escape"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before := secondTownSampleNow(t, f, app)
 	if err := app.HeadlessKey("f2"); err != nil {
 		t.Fatal(err)
@@ -705,7 +716,9 @@ func TestReleaseSecondTownModalSaveBoundary(t *testing.T) {
 	now := time.Unix(100, 0)
 	f.ConfigureSaveSeams(app, SaveStore{Dir: out}, OriginalStore{}, func() time.Time { return now })
 	defer app.FlushBackground()
+	back := recordOnSquare(f)
 	quiet, _, err := f.Snapshot(false)
+	back()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -759,8 +772,15 @@ func TestReleaseSecondTownModalSaveBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The talk ends in the inn, which refuses SAVE; the square admits it.
+	if f.Town.secondSavePoint() {
+		t.Fatal("the inn is saveable after TALK")
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
 	if !f.Town.secondSavePoint() {
-		t.Fatal("closed TALK not saveable")
+		t.Fatal("closed TALK not saveable on the square")
 	}
 	before := secondTownSampleNow(t, f, app)
 	secondTownNamedSave(t, f, app, out, "Closed TALK")

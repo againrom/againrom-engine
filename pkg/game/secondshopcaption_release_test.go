@@ -72,10 +72,12 @@ func classifyShelf(items []secondshop.Item) shelfStockKind {
 	return holdsMixed
 }
 
-// captionSlot is the main text line that names each kind of stock.
-var captionSlot = map[shelfStockKind]int{
-	holdsArmour: 62, holdsWeapons: 63, holdsEnchanted: 64, holdsMagic: 64, holdsMagicAndBooks: 65, holdsBooks: 65,
-	holdsArmourAndWeapons: 62,
+// captionSlot is each town's main text line for a kind of stock
+// (R2-ENGINE-709).
+var captionSlot = map[int]map[shelfStockKind]int{
+	1: {holdsArmour: 62, holdsWeapons: 63, holdsEnchanted: 64, holdsMagic: 64, holdsMagicAndBooks: 65, holdsBooks: 65},
+	2: {holdsArmour: 278, holdsEnchanted: 279, holdsMagicAndBooks: 280, holdsBooks: 280, holdsWeapons: 281},
+	3: {holdsArmourAndWeapons: 274, holdsMagicAndBooks: 276, holdsBooks: 276},
 }
 
 // secondShelfCaptionWant is each town's shelves: their stock and caption line.
@@ -84,8 +86,8 @@ var secondShelfCaptionWant = map[int][4]struct {
 	slot  int
 }{
 	1: {{holdsArmour, 62}, {holdsWeapons, 63}, {holdsEnchanted, 64}, {holdsMagicAndBooks, 65}},
-	2: {{holdsArmour, 62}, {holdsEnchanted, 64}, {holdsMagicAndBooks, 65}, {holdsWeapons, 63}},
-	3: {{holdsArmourAndWeapons, 62}, {holdsEnchanted, 64}, {holdsMagicAndBooks, 65}, {holdsEnchanted, 64}},
+	2: {{holdsArmour, 278}, {holdsEnchanted, 279}, {holdsMagicAndBooks, 280}, {holdsWeapons, 281}},
+	3: {{holdsArmourAndWeapons, 274}, {holdsEnchanted, 275}, {holdsMagicAndBooks, 276}, {holdsEnchanted, 277}},
 }
 
 // TestReleaseSecondShopShelfCaptions hovers every shown shelf of the three
@@ -139,7 +141,7 @@ func TestReleaseSecondShopShelfCaptions(t *testing.T) {
 				if got := strings.Join(hover, " "); got != strings.Join(text, " ") {
 					t.Errorf("town %d shelf %d hovers %q, want line %d %q", id, k, got, want.slot, strings.Join(text, " "))
 				}
-				if named, ok := captionSlot[holds]; ok && named != want.slot {
+				if named, ok := captionSlot[id][holds]; ok && named != want.slot {
 					t.Errorf("town %d shelf %d: stock %v is named by line %d, the table wants %d", id, k, holds, named, want.slot)
 				}
 				captions[strings.Join(hover, " ")]++

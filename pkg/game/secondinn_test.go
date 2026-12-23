@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/internal/synth"
@@ -301,9 +302,10 @@ func TestSecondInnScreenTalksToEachSpeaker(t *testing.T) {
 	}
 	screen.AdvanceTownDialogue()
 	screen.Choose(1)
-	if _, ok := screen.dialogueBody(); ok || !reflect.DeepEqual(c.available, []partyPlace{{2, 2}, {1, 21}, {1, 31}, {1, 30}}) || c.bank[533] != 1 || c.bank[553] != 2 {
+	if body, ok := screen.dialogueBody(); !ok || !strings.Contains(body, "Nothing to say") || !reflect.DeepEqual(c.available, []partyPlace{{2, 2}, {1, 21}, {1, 31}, {1, 30}}) || c.bank[533] != 1 || c.bank[553] != 2 {
 		t.Fatal("TALK 22 without a section", c.available)
 	}
+	endSecondTalk(t, screen)
 	// Slots 533 and 553 make hire 2 a town 2 hire actor, seated first
 	// (R2-ENGINE-221, R2-ENGINE-497).
 	if rows := screen.Rows(); rows[1] != (ui.TownRow{Text: "HIRE 2", Choosable: true}) || len(rows) != 6 {
@@ -313,12 +315,16 @@ func TestSecondInnScreenTalksToEachSpeaker(t *testing.T) {
 	if len(c.available) != 4 {
 		t.Fatal("kind 0 TALK changed availability")
 	}
-	if !screen.CanSave() {
-		t.Fatal("quiet town 2 inn is not a save point")
+	endSecondTalk(t, screen)
+	if screen.CanSave() {
+		t.Fatal("the town 2 inn is a save point")
 	}
 	screen.Choose(len(screen.Rows()) - 1)
 	if c.room != secondTownSquare || c.current != (partyPlace{2, 2}) {
 		t.Fatal("EXIT from the inn", c)
+	}
+	if !screen.CanSave() {
+		t.Fatal("quiet town 2 square is not a save point")
 	}
 	screen.Choose(1)
 	if c.current != (partyPlace{}) || c.room != secondTownSquare || len(c.available) != 4 {

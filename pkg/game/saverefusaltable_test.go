@@ -26,6 +26,7 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 		refusedWorldMap: "save.refused.world_map",
 		refusedLost:     "save.refused.lost",
 		refusedHere:     "save.refused.here",
+		refusedRoom:     "save.refused.room",
 	}
 	ru := words.For("russian")
 	f := &FrontEnd{}
@@ -36,7 +37,7 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 		rows  []refusalCondition
 	}{
 		{"first", firstRefusals, []refusalCondition{refusedNoGame, refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedPassage}},
-		{"second", secondRefusals, []refusalCondition{refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedTalk, refusedNotice, refusedWorldMap, refusedLost, refusedHere, refusedPassage}},
+		{"second", secondRefusals, []refusalCondition{refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedTalk, refusedNotice, refusedWorldMap, refusedLost, refusedHere, refusedPassage, refusedRoom}},
 	}
 	for _, tc := range tables {
 		held := map[refusalCondition]bool{}

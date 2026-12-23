@@ -158,6 +158,7 @@ func TestModMissionReportMarkSurvivesSecondGameSaveAndLoad(t *testing.T) {
 	c.current, c.available, c.room = partyPlace{placeTown, 2}, []partyPlace{{placeTown, 2}}, secondTownSquare
 	save := func(f *FrontEnd) []byte {
 		t.Helper()
+		defer recordOnSquare(f)()
 		s, label, err := f.Snapshot(false)
 		if err != nil {
 			t.Fatal(err)

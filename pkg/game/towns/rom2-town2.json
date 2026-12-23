@@ -376,10 +376,10 @@
      "shop": {"speech-dir": "shop_kaarg", "money-last": true, "money-signed": true, "table-shelf-back": true, "label-offset": [[0, 6], [0, 4], [0, 6], [0, 6]], "value-offset": [[0, 1], [0, -1], [0, 1], [0, 1]], "centre-captions": true,
        "cite": ["R2-ENGINE-354", "R2-SESSION-206", "R2-ENGINE-402", "R2-ENGINE-2672", "R2-ENGINE-3574", "R2-ENGINE-4640", "R2-ENGINE-1385", "DIV-4090", "DIV-4092", "DIV-6129"]},
      "buttons": [
-       {"name": "shelf/0", "rect": [169, 5, 229, 207], "caption": 62, "cite": ["R2-ENGINE-269", "R2-ENGINE-354"]},
-       {"name": "shelf/1", "rect": [229, 63, 277, 213], "caption": 64, "cite": ["R2-ENGINE-269", "R2-ENGINE-354"]},
-       {"name": "shelf/2", "rect": [229, 5, 353, 63], "caption": 65, "cite": ["R2-ENGINE-269", "R2-ENGINE-354"]},
-       {"name": "shelf/3", "rect": [359, 5, 457, 265], "caption": 63, "cite": ["R2-ENGINE-269", "R2-ENGINE-354"]},
+       {"name": "shelf/0", "rect": [169, 5, 229, 207], "caption": 278, "cite": ["R2-ENGINE-709", "R2-ENGINE-269", "R2-ENGINE-354"]},
+       {"name": "shelf/1", "rect": [229, 63, 277, 213], "caption": 279, "cite": ["R2-ENGINE-709", "R2-ENGINE-269", "R2-ENGINE-354"]},
+       {"name": "shelf/2", "rect": [229, 5, 353, 63], "caption": 280, "cite": ["R2-ENGINE-709", "R2-ENGINE-269", "R2-ENGINE-354"]},
+       {"name": "shelf/3", "rect": [359, 5, 457, 265], "caption": 281, "cite": ["R2-ENGINE-709", "R2-ENGINE-269", "R2-ENGINE-354"]},
        {"name": "merchant", "rect": [289, 113, 361, 209], "cite": ["R2-ENGINE-354"]}
      ],
      "scene": {

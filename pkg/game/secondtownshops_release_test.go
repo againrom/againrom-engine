@@ -167,6 +167,10 @@ func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 				t.Fatalf("second deal: hero %v buying %v", c.heroItems(), c.shop.buying())
 			}
 			secondShopWitness(t, app, witness+"-shop-deal-open")
+			// The shop refuses SAVE: leaving it closes the deal first.
+			if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare || len(c.shop.buying()) != 0 {
+				t.Fatalf("escape left room %d with %d pending", c.room, len(c.shop.buying()))
+			}
 			saved, savedGold, old := captureSecondCampaign(c), f.Town.gold, secondShopUndone(c.shop)
 			if saved.Shop.Records != c.shop.nativeRecords() {
 				t.Fatal("the captured records are not the campaign's")
@@ -192,9 +196,6 @@ func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 				t.Fatal(err)
 			}
 			runSpellWitnessChild(t, path, "AGAINROM_SECOND_SHOP_INPUT")
-			if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare || len(c.shop.buying()) != 0 {
-				t.Fatalf("escape left room %d with %d pending", c.room, len(c.shop.buying()))
-			}
 			t.Logf("town %d shop: %d/%d/%d/%d entries; bought at %d, sold for %d; SAV %d bytes", tc.id, len(old[0]),
 				len(old[1]), len(old[2]), len(old[3]), first.Price, shopHalfUp(int64(first.Price)), len(raw))
 		})
