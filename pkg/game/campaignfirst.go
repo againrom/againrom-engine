@@ -175,6 +175,8 @@ func (c chapterTownCampaign) townShop() *Shop {
 	return c.t.sess.Shop
 }
 
+func (c chapterTownCampaign) stageState() innState { return c.t.sess.Town.stageState() }
+
 func (firstCampaignRules) shortcutLayout() ui.ShortcutLayout { return ui.FirstShortcutLayout }
 
 func (firstCampaignRules) cellCodec(*mapload.Table) *cellCodec { return nil }

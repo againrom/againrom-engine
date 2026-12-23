@@ -100,7 +100,7 @@ func itemModOrder(items mod.ItemData) []string {
 }
 
 // addedKinds are the keyed kinds in the order the layer takes them.
-var addedKinds = []mod.ItemKind{mod.ItemArmour, mod.ItemWeapon, mod.ItemTreasure}
+var addedKinds = []mod.ItemKind{mod.ItemArmour, mod.ItemWeapon, mod.ItemTreasure, mod.ItemThing}
 
 // itemPatches turns the mods' item records into layer patches, mod by mod in
 // load order and, within a mod, added items, added weapon rows, changes, then
@@ -142,7 +142,7 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 				if _, ok := added[r.Key]; !ok {
 					added[r.Key] = r.Mod
 				}
-				if k == mod.ItemTreasure {
+				if k == mod.ItemTreasure || k == mod.ItemThing {
 					delete(own, r.Key)
 				} else {
 					own[r.Key] = k
@@ -376,6 +376,20 @@ func pairNumberTable(pairs map[itemPair]mod.ItemRow) map[data.PairKey]data.PairN
 				out = map[data.PairKey]data.PairNumbers{}
 			}
 			out[data.PairKey{Shape: k.shape, Material: k.material}] = n
+		}
+	}
+	return out
+}
+
+// shopless is pairs with every pair of the row kept out of the shops.
+func shopless(pairs map[data.PairKey]data.PairNumbers) map[data.PairKey]data.PairNumbers {
+	out := make(map[data.PairKey]data.PairNumbers, data.ShopShapes*data.ShopMaterials)
+	for shape := range data.ShopShapes {
+		for material := range data.ShopMaterials {
+			k := data.PairKey{Shape: shape, Material: material}
+			n := pairs[k]
+			n.NoShop = true
+			out[k] = n
 		}
 	}
 	return out
@@ -649,6 +663,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	var docs mod.DocumentData
 	if f.Table != nil {
 		docs = f.Table.Mods.Documents
+		selector := f.textSelector()
+		f.Table.EncodeName = func(name string) string {
+			if s, err := encodeSaveLabel(name, selector); err == nil {
+				return s
+			}
+			return name // it is in the install's bytes, or has no form in them
+		}
 	}
 	if items.Empty() && docs.Empty() {
 		return nil, nil
@@ -698,6 +719,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	var pictures []picture
 	var pairPictures []pairPicture
 	var treasureIcons []treasureIcon
+	var things []mod.ItemRow
 	carried, nextCarried := map[int]data.OverlayRow{}, 1
 	if t.MagicItems != nil {
 		nextCarried = max(t.MagicItems.Len(), 1)
@@ -807,7 +829,11 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			if err := checkPairDamage(rec.pairs); err != nil {
 				return nil, err
 			}
-			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairNumberTable(rec.pairs)}
+			pairs := pairNumberTable(rec.pairs)
+			if w.NoShop {
+				pairs = shopless(pairs)
+			}
+			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: data.ItemMaskRaw(rec.masks), Pairs: pairs}
 			name, err := shown(w.Mod, w.File, w.NameLine, w.Name)
 			if err != nil {
 				return nil, err
@@ -852,6 +878,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			treasureIcons = append(treasureIcons, treasureIcon{row: r, code: code, icon: icon})
 			added = append(added, mapload.ModItem{Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(code), StandInCode: uint16(code),
 				Price: r.Price, Treasure: true})
+		case rec.adds(mod.ItemThing):
+			things = append(things, *rec.added)
 		default:
 			shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
 			if rec.masks == shipped && slices.Equal(rec.params, rec.class.base.EntryParams(rec.row)) && len(rec.pairs) == 0 {
@@ -934,6 +962,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 	t.Names = names
 	t.Mods.Items = append(t.Mods.Items[:0:0], added...)
+	holds := func(c data.ItemCode) bool {
+		return f.Archives != nil && f.Archives.Containers != nil && installHas(f.Archives.Containers, graphicsPrefix+data.ItemIconPath(c))
+	}
+	var thingPictures []pairPicture
+	if t.Mods.Things, thingPictures, err = buildThings(things, t, names, items.Pictures, shown, holds); err != nil {
+		return nil, err
+	}
 	if addedWeapons > 0 {
 		f.Bodies, t.Mods.Bodies = bodies, bodies
 	}
@@ -1007,6 +1042,10 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 					}
 				}
 			}
+		}
+		// A thing borrows the pictures of its base, a mod's row among them.
+		if err := servePairPictures(files, thingPictures); err != nil {
+			return nil, err
 		}
 	}
 	return l.Overrides, nil

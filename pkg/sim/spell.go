@@ -708,10 +708,29 @@ func weaponSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
 }
 
 func (w *World) weaponSpell(e Entity) (SpellRule, bool) {
-	if !w.wornWeaponHoldsSpell(e) || w.weaponStrikesAlone(e) {
+	if !w.wornWeaponHoldsSpell(e) || w.mageStrikes(e) {
 		return SpellRule{}, false
 	}
 	return weaponSpellFor(w.spells, e)
+}
+
+// mageStrikes reports whether e's worn Weapon is one a mage strikes with
+// instead of casting its spell in place of a blow.
+func (w *World) mageStrikes(e Entity) bool {
+	return w.weaponStrikesAlone(e) || w.weaponCastChance(e) != 0
+}
+
+// weaponCastChance is the per cent chance e's worn Weapon casts its spell with
+// a blow, 0 for no chance set (DIV-7156).
+func (w *World) weaponCastChance(e Entity) int {
+	if e.WeaponSpellSource != WeaponSpellItem {
+		return 0
+	}
+	i := indexOfEntity(w.entities, e.ID)
+	if i < 0 {
+		return 0
+	}
+	return w.equipment[i][slotWeapon].CastChance()
 }
 
 // weaponStrikesAlone reports whether e's worn Weapon puts its spell's effect
@@ -1378,7 +1397,12 @@ func (w *World) weaponRiderApply(ai, ti int, landing blowLanding, obs *castObs) 
 	a := w.entities[ai]
 	rule, ok := weaponRiderSpellFor(w.spells, a)
 	rule.struckAlone = w.weaponStrikesAlone(a)
-	if !ok && !rule.struckAlone || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
+	chance := w.weaponCastChance(a)
+	if !ok && !rule.struckAlone && (chance == 0 || rule.ID == 0) || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
+		return
+	}
+	// Only a Weapon with a chance draws, so every other blow keeps its draws.
+	if chance != 0 && w.uniform(99) >= int32(chance) {
 		return
 	}
 	if spellArmOf(rule.arm()).weapon == weaponKillingBlow {

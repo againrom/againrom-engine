@@ -230,14 +230,16 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 		it.Price = max(0, in.Price)
 	}
 	if it.Table != Magic && it.Table != Book {
-		if spell, level, cast := in.CastSpell(); cast && level > 0 {
-			if in.CastsOnStruck() {
-				spell = shopstock.CastOnStruck(spell)
-			}
-			it.Effects = []sim.ItemEffect{{Kind: tagCastSpell, Operand: shopstock.PackOperand(uint16(spell), uint16(level))}}
-		} else {
-			for _, e := range in.Effects {
-				if e.Mode == 0 && e.Kind != 0 && e.Kind != tagCastSpell && e.Kind != tagTeach {
+		// An item casts its first spell; a second one is not kept.
+		_, _, cast := in.CastSpell()
+		for _, e := range in.Effects {
+			switch {
+			case e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach:
+			case e.Kind != tagCastSpell:
+				it.Effects = append(it.Effects, e)
+			case cast:
+				cast = false
+				if shopstock.OperandPower(e.Operand) > 0 {
 					it.Effects = append(it.Effects, e)
 				}
 			}
@@ -365,14 +367,18 @@ func FromInstance(in sim.ItemInstance) (Item, bool) {
 	return it, true
 }
 
-// enchantForm is whether effects are an equipment unit's in the bag: one
-// castspell at a level above 0, or other effects of mode 0. The enchant gives
+// enchantForm is whether effects are an equipment unit's in the bag: effects
+// of mode 0, one castspell at a level above 0 at most. The enchant gives
 // one to three (R2-ENGINE-711); the bag is the Unit's item list and an Item
 // holds its whole Effect list (R2-ENGINE-402, R2-ENGINE-403), so a unit a map
-// gave more, such as the Gold Crown 0x46c6's five, is a bag unit as well.
+// or a mod gave more, such as the Gold Crown 0x46c6's five, is a bag unit too.
 func enchantForm(effects []sim.ItemEffect) bool {
+	casts := 0
 	for _, e := range effects {
-		if e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach || e.Kind == tagCastSpell && (len(effects) != 1 || shopstock.OperandHigh(e.Operand) == 0) {
+		if e.Kind == tagCastSpell {
+			casts++
+		}
+		if e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach || casts > 1 || e.Kind == tagCastSpell && shopstock.OperandHigh(e.Operand) == 0 {
 			return false
 		}
 	}

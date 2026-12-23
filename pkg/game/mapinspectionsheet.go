@@ -161,7 +161,7 @@ func (x *MapInspector) itemList(items []sim.ItemInstance, hostText bool) string 
 	var names []string
 	for _, it := range items {
 		if !it.Empty() {
-			names = append(names, itemName(data.ItemCode(it.Code), x.table))
+			names = append(names, itemName(mapload.ItemFace(x.table, it), x.table))
 		}
 	}
 	if len(names) == 0 {

@@ -21,7 +21,7 @@ func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 // order and a new record after them: an added row by its key, a change by
 // the row it names and a material by its pair, a repeat numbered.
 func itemSourceRows(d ItemData) ([]sourceRow, error) {
-	const changeRank = int(ItemTreasure) + 1
+	const changeRank = int(ItemThing) + 1
 	var out []placedRow
 	for _, r := range d.Rows {
 		w := placedRow{line: r.Line, rank: int(r.Kind), row: sourceRow{table: r.Kind.Table(), identity: r.Kind.Table() + " " + r.Key}}
@@ -56,12 +56,33 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 			w.text("name", r.NameKey)
 			w.text("base", r.Base)
 			w.some("sprite", r.Sprite)
+			if r.NoShop {
+				w.raw("shop", "false")
+			}
 			w.weapon(WeaponParams, r.Params)
 		case ItemTreasure:
 			w.text("key", r.Key)
 			w.text("name", r.NameKey)
 			w.number("price", int(r.Price))
 			w.some("sprite", r.Sprite)
+		case ItemThing:
+			w.text("key", r.Key)
+			w.text("name", r.NameKey)
+			w.text("base", r.Base)
+			w.text("tier", r.Tier)
+			w.text("material", r.Material)
+			w.some("bonus", r.Bonus)
+			w.some("spell", r.Spell)
+			for _, n := range []struct {
+				key string
+				v   int32
+			}{{"power", r.Power}, {"chance", r.Chance}, {"price", r.Price}, {"number", r.Place}} {
+				if n.v != 0 {
+					w.number(n.key, int(n.v))
+				}
+			}
+			w.some("sprite", r.Sprite)
+			w.dolls(r)
 		case ItemMaterial:
 			w.text("item", r.Item)
 			w.text("tier", r.Tier)

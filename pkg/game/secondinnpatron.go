@@ -213,7 +213,7 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 		}
 		eq, id := equipmentFromSlots(m.Worn), uint32(0)
 		if profile.currentItems || profile.currentFigure {
-			eq = mapload.EquipmentFromParty(m)
+			eq = mapload.PartyDoll(m, t.in.Table)
 		}
 		if profile.keyFigure {
 			id = uint32(key)

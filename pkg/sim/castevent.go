@@ -60,12 +60,12 @@ type CastEvent struct {
 
 	Weapon bool
 
-	// Rider narrows Weapon to the FIGHTER's rider arm (weaponRiderApply,
-	// spell.go). A weapon-borne release has two arms and they differ in the one
-	// way a drawing tier cares about. The caster's replacement release runs on
+	// Rider narrows Weapon to the rider arm (weaponRiderApply, spell.go), a
+	// fighter's or that of a mage who strikes with his weapon. A weapon-borne
+	// release has two arms and they differ in the one way a drawing tier cares about. The caster's replacement release runs on
 	// an attack cycle the drawing tier is already animating: advanceAttack sets
 	// AttackCasting for it, so the wind-up is a clock a live draw can hang off.
-	// The rider arm never reaches AttackCasting — its carrier is not a mage, so
+	// The rider arm never reaches AttackCasting — its carrier strikes, so
 	// the phase is AttackCharging — and it applies at the blow. It has no
 	// wind-up to draw across, which makes it a book cast's shape: an object that
 	// travels caster to target on its own.
@@ -395,10 +395,9 @@ func (o *castObs) recordFromResult(w *World, ci, ti int, rule SpellRule, weapon 
 		return
 	}
 	a, t := w.entities[ci], w.entities[ti]
-	// The arm is derived and not threaded: weaponRiderSpellFor is the exact
-	// negation of weaponSpellFor, so its gate says which of the two claimed the
-	// strike.
-	rides := weapon && (!isMage(a) || spellArmOf(rule.arm()).weapon == weaponKillingBlow)
+	// The arm is derived and not threaded: a fighter's spell rides his blow,
+	// and so does a mage's whose weapon he strikes with.
+	rides := weapon && (!isMage(a) || spellArmOf(rule.arm()).weapon == weaponKillingBlow || w.mageStrikes(a))
 	o.casts = append(o.casts, CastEvent{
 		Caster: a.ID, Target: t.ID, Spell: rule.ID, School: rule.School, Owner: a.Owner, TargetOwner: t.Owner,
 		FromX: fromX, FromY: fromY, ToX: t.X, ToY: t.Y, HealthRestored: restored, Weapon: weapon,

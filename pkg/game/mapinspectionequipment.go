@@ -126,7 +126,9 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 					if part == "tier" {
 						v, same = candidate.C(), candidate.A() == code.A()
 					}
-					if candidate.B() == code.B() && candidate.D() == code.D() && same && !seen[v] {
+					// A finished thing's code is no tier of its base.
+					thing := max(candidate.C(), code.C()) >= data.ShopShapes
+					if candidate.B() == code.B() && candidate.D() == code.D() && same && !thing && !seen[v] {
 						variants, seen[v] = append(variants, encodedChoice(int64(v), choice.Label)), true
 					}
 				}
@@ -280,7 +282,8 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	if first {
 		key = "prependitem"
 	}
-	if err := m.SetField(mapedit.KindLoot, stock, key, int64(item.Code)); err != nil {
+	code := uint16(mapload.ItemFace(s.inspector.table, item))
+	if err := m.SetField(mapedit.KindLoot, stock, key, int64(code)); err != nil {
 		return err
 	}
 	view, err := m.Map()
@@ -303,7 +306,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	refuse := func() error {
 		return wordErr("editor.equipment.recipecannot", item.Code)
 	}
-	base := mapload.ItemInstanceFromCode(item.Code, s.inspector.table)
+	base := mapload.ItemInstanceFromCode(code, s.inspector.table)
 	if len(item.Effects) < len(base.Effects) || !slices.Equal(item.Effects[:len(base.Effects)], base.Effects) {
 		return refuse()
 	}

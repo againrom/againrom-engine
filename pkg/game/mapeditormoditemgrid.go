@@ -227,6 +227,10 @@ func (s *mapInspectionEdits) itemBases(items mod.ItemData, install []installItem
 		out = append(out, itemBase{id: "treasure:" + r.Key, key: r.Key, label: itemPlaceName(r.Name, r.Key), block: x.word("editor.items.grid.treasures"),
 			icon: s.itemsPicture(r.Sprite, 0)})
 	}
+	for _, r := range items.Of(mod.ItemThing) {
+		out = append(out, itemBase{id: "thing:" + r.Key, key: r.Key, label: itemPlaceName(r.Name, r.Key), block: x.word("editor.items.grid.things"),
+			icon: s.itemsPicture(r.Sprite, installOf(install, r.Base).code)})
+	}
 	other := slices.ContainsFunc(items.Changes, func(c mod.ItemChange) bool {
 		return !ownItem(items, c.Item) && itemRecordOwner(items, install, c.Item) == itemsOther
 	}) || slices.ContainsFunc(items.Of(mod.ItemMaterial), func(m mod.ItemRow) bool { return itemRecordOwner(items, install, m.Item) == itemsOther })

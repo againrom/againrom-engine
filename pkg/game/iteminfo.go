@@ -170,7 +170,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 		return nil, false
 	}
 	labels := castWeaponWords(words)
-	lines := []string{itemName(code, table)}
+	lines := []string{itemName(mapload.ItemFace(table, item), table)}
 	lines = append(lines, weaponBaseLines(code, w, table, words)...)
 	lines = append(lines, labels.Hover[189])
 	rules := mapload.SpellRules(table)
@@ -204,6 +204,9 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 				lines = append(lines, "#"+labels.ItemOnStruck)
 			case sim.WeaponSpellUseOf(knower.rule) == sim.WeaponSpellOnKill:
 				lines = append(lines, "#"+labels.ItemOnKill)
+			}
+			if n := shopstock.CastChance(shopstock.OperandLow(effect.Operand)); n != 0 && labels.ItemChance != "" {
+				lines = append(lines, "#"+fmt.Sprintf(labels.ItemChance, n))
 			}
 		case 42:
 			lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
@@ -254,6 +257,9 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 		return lines
 	}
 	lines := itemBaseInfoLines(itemTemplateCode(table, item.Code), table, &words)
+	if face := mapload.ItemFace(table, item); face != data.ItemCode(item.Code) {
+		lines[0] = itemName(face, table)
+	}
 	// Class-14 spell effects continue the name line (TEXT-090, TEXT-092,
 	// R2-ENGINE-712).
 	book := data.ItemCode(item.Code).Family() == data.ItemCarried
@@ -321,6 +327,7 @@ func itemWords(installed []ui.Words) ui.Words {
 		{&words.ItemCasts, &authored.ItemCasts}, {&words.ItemDamage, &authored.ItemDamage},
 		{&words.ItemRange, &authored.ItemRange}, {&words.ItemRays, &authored.ItemRays},
 		{&words.ItemOnKill, &authored.ItemOnKill}, {&words.ItemOnStruck, &authored.ItemOnStruck},
+		{&words.ItemChance, &authored.ItemChance},
 	} {
 		if *f.dst == "" {
 			*f.dst = *f.src

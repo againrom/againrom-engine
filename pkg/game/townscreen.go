@@ -532,7 +532,7 @@ func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id ui
 	// Carry-over-Worn idiom shopview.go's refreshShopDrag collapsed onto
 	// (round-2 adversarial review, twelfth pass, C1 addendum) — see that
 	// call's own comment for why.
-	eq := mapload.EquipmentFromParty(m)
+	eq := mapload.PartyDoll(m, in.Table)
 	// SLOT 1'S FALLBACK GOES THROUGH shopWeaponFallbackCode (round-2
 	// adversarial review, third pass, counterexample 2's own duplication
 	// finding applied to this compositor too): the unconditional member.Weapon

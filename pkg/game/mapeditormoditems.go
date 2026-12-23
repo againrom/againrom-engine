@@ -316,7 +316,7 @@ func (s *mapInspectionEdits) itemsFields(read pageView) ([]ui.InspectionField, e
 	var out []ui.InspectionField
 	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
 	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
-	out = append(out, addTreasure)
+	out = append(out, addTreasure, ui.InspectionField{Key: itemsNewThing, Label: x.word("editor.items.new.thing"), Meaning: x.word("editor.items.new.thing.help"), Action: true})
 	var blocks []itemBlock
 	// block is one record's fields under its heading, owned by the base
 	// whose view shows it, and by its cell for a material record; own marks
@@ -441,6 +441,9 @@ func (s *mapInspectionEdits) itemsFields(read pageView) ([]ui.InspectionField, e
 	}
 	for _, r := range items.Of(mod.ItemTreasure) {
 		added(r, "editor.items.treasure", 0, nil, num("treasure."+r.Key+".price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
+	}
+	for _, r := range items.Of(mod.ItemThing) {
+		added(r, "editor.items.thing", codeOf(r.Base), nil, s.thingFields(r, install, materialRows(items))...)
 	}
 	for i, c := range items.Changes {
 		if ownItem(items, c.Item) {
@@ -699,7 +702,7 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 	}
 	if record, id, field, ok := modRowIDs(key, 1); ok && (field == "sprite" || record == "material" && dollSlot(field) >= 0) && value != "" {
 		switch record {
-		case "item", "weapon", "treasure":
+		case "item", "weapon", "treasure", "thing":
 			_, d, err := s.ImportItemSprite(id, value, false)
 			return d, err
 		case "material":
@@ -730,6 +733,7 @@ var itemsRows = pageRows{kinds: []pageKind{
 	}},
 	placedKind("material", func(d mod.Data) int { return len(d.Items.Of(mod.ItemMaterial)) }),
 	keyedItemKind(mod.ItemTreasure),
+	keyedItemKind(mod.ItemThing),
 }, draft: (*mapInspectionEdits).itemsDraft, page: (*mapInspectionEdits).itemsFields, edit: (*mapInspectionEdits).itemsEdit, free: []string{itemsSlotKey, itemsBaseKey, itemsGridKey}, files: func(*editorModDocument) []string { return itemFiles() },
 	text: func(s *mapInspectionEdits) rowText { return s.itemNames }}
 
@@ -760,6 +764,8 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			return err
 		}
 		return k.importFiles(im)
+	case itemsNewThing:
+		return s.writeItemsDraft(k.w, s.newThingEdit(install))
 	}
 	if edit, ok := s.cellEdit(key, value); ok {
 		return s.writeItemsDraft(k.w, edit)
@@ -768,7 +774,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	if !ok || field == "" {
 		return gone
 	}
-	if value != "" && (field == "sprite" && (record == "item" || record == "weapon" || record == "treasure" || record == "material") || record == "material" && dollSlot(field) >= 0) {
+	if value != "" && (field == "sprite" && (record == "item" || record == "weapon" || record == "treasure" || record == "thing" || record == "material") || record == "material" && dollSlot(field) >= 0) {
 		edit := itemRowSprite(id, wordErr("editor.items.err.gone", id))
 		if record == "material" {
 			edit = materialSpriteEdit(id, field, wordErr("editor.items.err.gone", "material."+id+"."+field))
@@ -809,7 +815,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	at := slices.IndexFunc(itemNumbers, func(n itemNumber) bool { return n.field == field })
 	return s.writeItemsDraft(k.w, func(d *mod.ItemData, sets map[string]mod.Strings) error {
 		if lang, ok := strings.CutPrefix(field, "name."); ok {
-			if record == "item" || record == "weapon" || record == "treasure" {
+			if record == "item" || record == "weapon" || record == "treasure" || record == "thing" {
 				return setItemRowName(d, sets, record, id, lang, value, gone)
 			}
 			if record == "material" {
@@ -840,6 +846,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 				switchItemRow(d, id)
 			case field == "remove":
 				removeItemRow(d, id)
+			case r.Kind == mod.ItemThing && field == "base":
+				_, name, ok := pickedItem(value, install, thingBaseRow, materialRows(*d))
+				if !ok {
+					return gone
+				}
+				r.Base = name
 			case at >= 0 && slices.Contains(itemNumbers[at].kinds, r.Kind):
 				return number(itemNumbers[at].row(r), x.word(itemNumbers[at].word()))
 			case addedItemFields[r.Kind] != nil:
@@ -896,6 +908,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 var addedItemFields = map[mod.ItemKind]func(x *MapInspector, r *mod.ItemRow, field, value string, install []installItem, pick func(n int) (int, error), gone error) error{
 	mod.ItemArmour: (*MapInspector).setArmourField,
 	mod.ItemWeapon: (*MapInspector).setWeaponField,
+	mod.ItemThing:  (*MapInspector).setThingField,
 }
 
 func (x *MapInspector) setArmourField(r *mod.ItemRow, field, value string, install []installItem, pick func(int) (int, error), gone error) error {

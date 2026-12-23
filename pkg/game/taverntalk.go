@@ -102,7 +102,7 @@ func (t *townScreen) tavernSpeakerCast() speakerCast {
 	worn := make(map[sim.EntityID]data.Equipment, len(stock))
 	for k, unit := range stock {
 		if squad, ok := t.tavernSquad(unit.typ, 1); ok && len(squad) == 1 {
-			worn[c.actors[k].id] = mapload.EquipmentFromParty(squad[0])
+			worn[c.actors[k].id] = mapload.PartyDoll(squad[0], t.in.Table)
 		}
 	}
 	c.worn = func(id sim.EntityID) data.Equipment { return worn[id] }

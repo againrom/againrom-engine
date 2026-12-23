@@ -37,7 +37,9 @@ func secondShopOpen(t *townScreen, _ string) {
 	stream := t.draws.stream(random.ShopStock)
 	c.adoptLegacyHero(tables)
 	c.shop.stockMultiplier, c.shop.tbl = t.switches.townInstall(t.in).stockMultiplier, t.in.Table
+	c.shop.goods = t.modGoods()
 	c.shop.enter(tables, c.current.id, stream.Raw, c.heroBag())
+	c.shop.shelveGoods()
 	t.shopChosen, t.shopShelf, t.shelfBase, t.packBase, t.tableBase, t.shopMember = 0, 0, 0, 0, 0, 0
 }
 
@@ -353,6 +355,9 @@ func bagItemRows(code uint16) *mapload.ItemRows {
 // name alone.
 func (t *townScreen) shopItemName(it secondshop.Item) []string {
 	tab := t.in.Table
+	if in := it.Instance(); mapload.ItemFace(tab, in) != data.ItemCode(in.Code) {
+		return []string{itemName(mapload.ItemFace(tab, in), tab)}
+	}
 	s := mapload.ItemSubject{Keyless: true, Rows: shopItemRowsOf(it)}
 	if tables, ok := secondShopTables(tab); ok {
 		if key, ok := tables.NameKey(it); ok {

@@ -41,9 +41,19 @@ func (t *townScreen) sleep() bool { return t.restockTownShop() }
 // fillShopOnEntry draws the town shop's stock anew when the party enters it
 // with the first shelf empty. A Shop visited on a map keeps its timed refill.
 func (t *townScreen) fillShopOnEntry() {
-	if t.visit == nil && t.sess != nil && t.campaignTown().townShop().entryFills() {
+	if t.visit != nil || t.sess == nil {
+		return
+	}
+	shop := t.campaignTown().townShop()
+	if shop == nil {
+		return
+	}
+	shop.goods = t.modGoods()
+	shop.dropLapsedGoods()
+	if shop.entryFills() {
 		t.restockTownShop()
 	}
+	shop.shelveGoods()
 }
 
 func (t *townScreen) restockTownShop() bool {

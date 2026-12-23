@@ -878,11 +878,12 @@ pack it again.
 
 ## Items
 
-`data/items.toml` holds five kinds of table. `[[item]]` adds an armour or
+`data/items.toml` holds six kinds of table. `[[item]]` adds an armour or
 shield item and `[[change]]` sets the price, weight, defence or absorption of
 a shipped row (`docs/story/1201_1300/1272/story.md`). `[[material]]` allows or forbids one
 material for one tier of a row. `[[weapon]]` adds a weapon row as a copy of a
-shipped one. `[[treasure]]` adds an item to sell (below). Row, tier and
+shipped one. `[[treasure]]` adds an item to sell (below). `[[thing]]` names
+one finished item with its own magic (Finished things, below). Row, tier and
 material names are those of the install's `Data.bin`, which every first-game
 install spells in English.
 
@@ -1174,6 +1175,87 @@ name   = "item.gold_cup"
 price  = 1500
 sprite = "assets/items/gold-cup.png"
 ```
+
+### Finished things
+
+A `[[thing]]` table names one finished item once: its base, its one tier and
+material, its bonuses, its spell, its name, its pictures and its price. Every
+place of a mod that takes an item name takes the thing's `key` or its shown
+name and means exactly that thing: the dress and the pack of a creature, a
+character or an `adjust` entry (so also what a quest gives), a `[[shop]]` row
+(Shop and school rows, below), and the editor's lists for a sack on a map, a
+unit's dress and an item of a script. Both games.
+
+| key | value |
+|---|---|
+| `key` | the row's key: 1 to 32 of `a`-`z`, `0`-`9` and `_`, starting with a letter |
+| `name` | a text key, the shown name |
+| `base` | a row of the armour, shield or weapon table (rings and amulets are armour rows), or the key of an `[[item]]` or `[[weapon]]` row of a loaded mod |
+| `tier`, `material` | the one pair the thing is, by the names of the install's tables |
+| `bonus` | optional: `name=value` parts with commas between them |
+| `spell`, `power` | optional, a weapon only: a spell by its name in the install's tables, and its power, 1 to 255; one needs the other |
+| `chance` | optional: how many of 100 wounding blows or shots cast the spell, 1 to 100; without it every one does, as in the game |
+| `price` | optional, 1 to 100000000; without it the game counts the price |
+| `number` | optional, 1 to 48: the number maps hold the thing by, instead of the one its key gives |
+| `sprite`, `doll_mfighter`, `doll_mmage`, `doll_ffighter`, `doll_fmage` | optional pictures, as in `[[material]]`; without them the base's pictures |
+
+The bonus names are those of a braced item name. A bonus is a whole number,
+not 0, and each has a bound; a value past it is refused naming the file, the
+line and the bound:
+
+| bonus | bound |
+|---|---|
+| `body`, `mind`, `reaction`, `spirit`, `protection...`, `skill...` | -100 to 100 |
+| `healthmax`, `healthregeneration`, `manamax`, `manaregeneration`, `tohit`, `damagemin`, `damagemax`, `defence`, `absorbtion`, `speed`, `rotationspeed`, `scanrange`, `damagebonus` | -32767 to 32767 |
+| `damage`, `damagefire`, `damagewater`, `damageair`, `damageearth`, `damageastral` | `low-high`, each 0 to 255 |
+
+```toml
+# A steel sword that burns three wounded in ten.
+[[thing]]
+key      = "stormcaller"
+name     = "item.stormcaller"
+base     = "Long Sword"
+tier     = "Rare"
+material = "Steel"
+bonus    = "body=3, tohit=15"
+spell    = "Fire Arrow"
+power    = 40
+chance   = 30
+price    = 25000
+sprite   = "assets/items/stormcaller.png"
+```
+
+An item is a thing when its base, tier, material, bonuses and spell are the
+thing's, in that order; its name and pictures then show, whoever made it. So
+two things equal in all of these are refused. A thing with no bonus and no
+spell renames every item of its pair, and its `price` is the pair's, as in
+`[[material]]`: a shop draws it by chance as it draws the pair, and an item of
+the pair with other magic counts from that price too. No shop draws any other
+thing by chance: name it in a `[[shop]]` row.
+
+The shown name is the one of the language the game runs in. A name the item
+tables hold stays theirs, and a name two things show gives neither: write the
+key. A name in dress, `wear` or a pack that is no item is refused.
+
+A map and its script hold a thing by its base and a number, 1 to 48, which the
+key alone gives: no other thing and no other mod moves it, and a new key is a
+new number. When two things of one base meet on one number, the load is refused
+naming both; write `number` in the row of one of them. A thing made of a row a
+mod adds also follows the code of that row, which load order gives. A map that
+holds a thing needs the mod.
+
+A save holds the item by the records it always had. A chance has no place in
+the original's files: a save with such an item is a `.savx`, and a map is an
+`.almx` when the item is made in it with its magic; a sack that holds the
+thing's number leaves the map an `.alm`. A character file is written without
+the spell, so the item in it is no longer the thing: it has the base's name,
+picture and counted price and keeps its bonuses (`DIV-7156`). A mage strikes
+with a weapon that has a chance, and the mage's card shows no spell damage for
+it; without a chance the mage casts its spell instead of a blow, as in the
+game.
+
+`shop = false` in a `[[weapon]]` row keeps every pair of the row out of what
+shops draw, as in `[[material]]` for one pair.
 
 ### Two mods on one row
 
@@ -3393,6 +3475,24 @@ the mission.
 A shop or school row is also refused when its building would hand out the
 same mission twice in one chapter of the same town, as a `from` row would
 over a row of a later chapter.
+
+A `[[shop]]` row with `things` instead of `mission` keeps items on sale, in
+both games. `things` is a list of item names: keys of `[[thing]]` rows or any
+other item name. While the row stands, each entry of the shop finds one unit of
+each on its shelf beside the drawn stock; a bought one is there again at the
+next entry. Once the row's town or condition does not hold, the next entry takes
+the row's unit off the shelf. `town`, `chapter` or `from` and every condition of a tavern row
+(`won`, `global`, `class`, `sex`, `when`) may be stated; what is left out does not limit
+the row. It takes no `mission` and no `off`. Any number of such rows stand
+side by side, and each mod's rows add to the others'. A shop met on a map
+sells no such items.
+
+```toml
+# Every shop sells the Stormcaller once mission 20 is won.
+[[shop]]
+things = ["stormcaller"]
+won    = [20]
+```
 
 ```toml
 # The shop no longer hands out mission 31 in chapter 30.

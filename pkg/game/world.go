@@ -3213,9 +3213,11 @@ func (mw *mapWorld) refreshEquipment() {
 	// tick instead of costing the one compare this method's own doc promises
 	// — and worse, would recompose the figure WITHOUT the fallback, erasing
 	// the weapon layer buildInventorySubject drew at open.
-	eq := mw.currentFigureEquipment()
+	// The faces are set here alone: a subject opened with a mod's thing on is
+	// thus composed again with the thing's own pictures on its first refresh.
 	fallback := mw.currentWeaponFallbackActive()
 	figureItems := mw.currentFigureEquipmentItems()
+	eq := mapload.WithFaces(mw.currentFigureEquipment(), figureItems, mw.invParty.table)
 	layers := mw.activeLayers(sim.EntityID(mw.invSubject.ID))
 	doll := mw.missionDoll(sim.EntityID(mw.invSubject.ID))
 	gesture := mw.invDollGesture
@@ -4074,7 +4076,7 @@ func itemName(code data.ItemCode, table *mapload.Table) string {
 // name, and where the game's composer reads bag rows, a school book's spell
 // after it. The first game's lines give the bare name (ITEM-PICKTEXT-145).
 func itemLineName(item sim.ItemInstance, table *mapload.Table, words *ui.Words) string {
-	name := itemName(data.ItemCode(item.Code), table)
+	name := itemName(mapload.ItemFace(table, item), table)
 	if rows := itemRowsOf(table, item.Code); rows == nil || rows.Table == mapload.ItemRowBook {
 		return name
 	}

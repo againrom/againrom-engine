@@ -59,7 +59,7 @@ func TestWordsHoldsExactlyTheNamedVocabularyFields(t *testing.T) {
 		"Command": false,
 		"Hover":   false, "SiteHints": false,
 		"UnitNames": false, "NPCNames": false, "BuildingNames": false, "PanelCaptions": false, "ItemStats": false,
-		"ItemCasts": false, "ItemDamage": false, "ItemRange": false, "ItemRays": false, "ItemOnKill": false, "ItemOnStruck": false,
+		"ItemCasts": false, "ItemDamage": false, "ItemRange": false, "ItemRays": false, "ItemOnKill": false, "ItemOnStruck": false, "ItemChance": false,
 		"ItemMagic": false, "ItemSpellOf": false, "ItemSpellOfSuffix": false, "ItemSpellNames": false, "SpellBookNames": false,
 		"DurationUnit": false,
 		"MapListSize":  false, "MapListColumns": false,

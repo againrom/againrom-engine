@@ -793,7 +793,7 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 // trade-tray and shown-member pack painters add the trail from ShopCell.Star;
 // worn dolls and the held drag cursor reuse this base and remain unmarked.
 func (t *shopController) shopItemIcon(item sim.ItemInstance) *image.RGBA {
-	return t.shopIcon(data.ItemCode(item.Code))
+	return t.shopIcon(mapload.ItemFace(t.in.Table, item))
 }
 
 // shopIcon is one item's own picture, through the inventory's own loader and

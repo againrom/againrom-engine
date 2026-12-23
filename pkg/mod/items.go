@@ -158,11 +158,28 @@ type ItemRow struct {
 	AllowLine int
 	// Numbers are the numbers the pair states itself, each overriding that
 	// pair alone (PairNumberKeys); NoShop, from shop = false, keeps an allowed
-	// pair out of the shops' candidates.
+	// pair out of the shops' candidates, and every pair of a weapon row.
 	Numbers  []PairNumber
 	NoShop   bool
 	ShopLine int
+
+	// A thing is one tier and material of the row Base names, a shipped one
+	// or one a mod adds, with the effects Bonus lists as an item name's braces
+	// do, a spell of a power and the per cent chance a blow casts it, 0 for
+	// always. Its Price is 0 where the game counts it.
+	Bonus     string
+	BonusLine int
+	Spell     string
+	SpellLine int
+	Power     int32
+	Chance    int32
+	// Place is the thing's number among the things of its base, 1 to
+	// ThingNumbers, 0 for the one its key gives.
+	Place int32
 }
+
+// ThingNumbers is how many numbers the things of one base row have.
+const ThingNumbers = 48
 
 // PairNumber is one number a [[material]] states for its pair, with its line.
 type PairNumber struct {
@@ -525,7 +542,7 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 }
 
 func parseItems(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (ItemData, error) {
-	tables, err := rowTables(file, data, "[[item]]", "[[change]]", "[[material]]", "[[weapon]]", "[[treasure]]")
+	tables, err := rowTables(file, data, "[[item]]", "[[change]]", "[[material]]", "[[weapon]]", "[[treasure]]", "[[thing]]")
 	if err != nil {
 		return ItemData{}, err
 	}
@@ -580,7 +597,7 @@ func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) 
 			if r.Sprite, err = str(); err == nil {
 				_, err = ItemSprite.Check(file, p.line, "sprite", r.Sprite)
 			}
-		case dollKeyFigure(p.key) >= 0 && (k.table == "item" || k.table == "material"):
+		case dollKeyFigure(p.key) >= 0 && (k.table == "item" || k.table == "material" || k.table == "thing"):
 			i := dollKeyFigure(p.key)
 			r.DollLine[i] = p.line
 			if r.Doll[i], err = str(); err == nil {

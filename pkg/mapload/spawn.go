@@ -252,6 +252,9 @@ type Table struct {
 	// item itself — this is a display fact, not a placement one.
 	Names       data.ItemNames
 	ItemRecords map[uint16]itempkt.Record
+	// EncodeName puts a name a mod's file writes into the bytes Names holds;
+	// nil keeps it.
+	EncodeName func(string) string
 
 	// HeroNames are the four hero pictures' installed names, raw install
 	// bytes, in the character generator's picture order: male fighter, male
@@ -1315,7 +1318,12 @@ func unitReach(names []string, t *Table) int32 {
 		if n == "" {
 			continue
 		}
-		if r, ok := data.WeaponRange(n, shapes, materials, weapons); ok {
+		r, ok := data.WeaponRange(n, shapes, materials, weapons)
+		if x, named := thingByName(n, t); named {
+			w, err := data.WeaponFromCode(x.Code, shapes, materials, weapons)
+			r, ok = w.Range, err == nil
+		}
+		if ok {
 			if t.LastWeaponReach {
 				reach = 1
 			}
@@ -1482,6 +1490,8 @@ type ModContext struct {
 	AcceptUnmarked bool
 	// Items are the items the mods added to the item tables.
 	Items []ModItem
+	// Things are the finished things the mods name; nil for none.
+	Things *Things
 	// Characters are the characters the mods edited, for the names the panels
 	// show.
 	Characters []ModCharacter

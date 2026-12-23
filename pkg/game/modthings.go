@@ -1,0 +1,142 @@
+package game
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
+)
+
+// thingBase is the row a thing's base names in the item tables as the mods
+// leave them, where an added row's name is its key.
+func thingBase(r mod.ItemRow, t *mapload.Table) (*itemClass, int, error) {
+	var found *itemClass
+	row := 0
+	for _, c := range []*itemClass{
+		{name: "armour", base: t.Armors, shop: data.ArmorShopClass}, {name: "shield", base: t.Shields, shop: data.ShieldShopClass},
+		{name: "weapon", base: t.Weapons, shop: data.WeaponShopClass},
+	} {
+		if n := c.lookup(r.Base); n != 0 {
+			if found != nil {
+				return nil, 0, itemFileError(r.Mod, r.File, r.BaseLine, "base %q names a row in more than one item table", r.Base)
+			}
+			found, row = c, n
+		}
+	}
+	if found == nil {
+		return nil, 0, itemFileError(r.Mod, r.File, r.BaseLine, "base %q is neither a row of the armour, shield or weapon table nor the key of an armour, shield or weapon row a loaded mod adds", r.Base)
+	}
+	return found, row, nil
+}
+
+// thingCode is the item code of a thing: its one tier and material of its
+// base row.
+func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, error) {
+	bad := func(line int, format string, args ...any) (data.ItemCode, *itemClass, error) {
+		return 0, nil, itemFileError(r.Mod, r.File, line, format, args...)
+	}
+	class, row, err := thingBase(r, t)
+	if err != nil {
+		return 0, nil, err
+	}
+	shape := scaleIndex(t.Shapes, r.Tier, data.ShopShapes)
+	if shape < 0 {
+		return bad(r.Line, "tier %q is not one of %s", r.Tier, scaleNames(t.Shapes, data.ShopShapes))
+	}
+	material := scaleIndex(t.Materials, r.Material, data.ShopMaterials)
+	if material < 0 {
+		return bad(r.Line, "material %q is not one of %s", r.Material, scaleNames(t.Materials, data.ShopMaterials))
+	}
+	params := class.base.EntryParams(row)
+	code := data.ComposeItemCode(material, class.shop(params), shape, row)
+	own := false
+	for _, it := range t.Mods.Items {
+		if it.Key != r.Base || it.Treasure {
+			continue
+		}
+		if it.Layer != 0 {
+			return bad(r.BaseLine, "base %q is a clothing layer, which has no tier or material of its own", r.Base)
+		}
+		if own = it.Code == uint16(code); own {
+			break
+		}
+	}
+	if !own && slices.ContainsFunc(t.Mods.Items, func(it mapload.ModItem) bool { return it.Key == r.Base }) {
+		return bad(r.Line, "base %q has no item of tier %q and material %q; a [[material]] row with allow = true gives it one", r.Base, r.Tier, r.Material)
+	}
+	if class.name == "weapon" {
+		var mask [data.ShopShapes]uint16
+		mask[shape] = 1 << uint(material)
+		if err := checkWeaponDamage(r.Mod, r.File, r.Line, "thing "+strconv.Quote(r.Key), nil, params, mask, t); err != nil {
+			return 0, nil, err
+		}
+	}
+	return code, class, nil
+}
+
+// buildThings makes the things of rows, in load order, over the tables of t
+// the mods' other item rows already changed. A thing's name goes into names
+// under its face; the pictures it is shown with are returned. holds reports
+// that the install or a mod holds the icon of a code.
+func buildThings(rows []mod.ItemRow, t *mapload.Table, names data.ItemNames, pictures map[string][]byte,
+	shown func(modID, file string, line int, name string) (string, error), holds func(data.ItemCode) bool) (*mapload.Things, []pairPicture, error) {
+	if len(rows) == 0 {
+		return nil, nil, nil
+	}
+	things := &mapload.Things{}
+	var pics []pairPicture
+	free := func(c data.ItemCode) bool {
+		_, named := names[c]
+		return !named && !holds(c)
+	}
+	for _, r := range rows {
+		code, class, err := thingCode(r, t)
+		if err != nil {
+			return nil, nil, err
+		}
+		if r.Spell != "" && class.name != "weapon" {
+			return nil, nil, itemFileError(r.Mod, r.File, r.SpellLine, "%s %q casts no spell; a spell goes on a weapon", class.name, r.Base)
+		}
+		// The spell and the bonuses are read apart, so that a refusal names the
+		// line of the one it refuses.
+		effects, err := mapload.ThingEffects("", r.Spell, int(r.Power), int(r.Chance), t)
+		if err != nil {
+			return nil, nil, itemFileError(r.Mod, r.File, r.SpellLine, "%v", err)
+		}
+		bonuses, err := mapload.ThingEffects(r.Bonus, "", 0, 0, t)
+		if err != nil {
+			return nil, nil, itemFileError(r.Mod, r.File, r.BonusLine, "%v", err)
+		}
+		effects = append(effects, bonuses...)
+		name, err := shown(r.Mod, r.File, r.NameLine, r.Name)
+		if err != nil {
+			return nil, nil, err
+		}
+		x, err := things.Add(mapload.Thing{Mod: r.Mod, Key: r.Key, Code: code, Effects: effects, Price: r.Price, Name: name}, int(r.Place), free)
+		if err != nil {
+			return nil, nil, itemFileError(r.Mod, r.File, r.Line, "thing %q: %v", r.Key, err)
+		}
+		names[x.Face] = name
+		if len(effects) == 0 && r.Price != 0 {
+			// A thing with no magic is every item of its pair, so its price is
+			// the pair's own, which each reader of a price asks.
+			table := map[string]*data.Collection{"armour": &t.Armors, "shield": &t.Shields, "weapon": &t.Weapons}[class.name]
+			*table = data.WithPairPrice(*table, code.D(), data.PairKey{Shape: code.C(), Material: code.A()}, r.Price)
+		}
+		p := pairPicture{src: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, what: fmt.Sprintf("thing %q", r.Key),
+			code: x.Face, from: code, sheets: []data.ItemCode{code}}
+		if r.Sprite != "" {
+			if p.icon, err = modItemSprite(r.Mod, r.File, r.SpriteLine, r.Dir, r.Sprite, pictures); err != nil {
+				return nil, nil, err
+			}
+		}
+		if p.doll, err = modItemDolls(r, pictures, p.doll); err != nil {
+			return nil, nil, err
+		}
+		pics = append(pics, p)
+	}
+	return things, pics, nil
+}

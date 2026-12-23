@@ -266,6 +266,9 @@ type OfferRecord struct {
 	TownDefault bool
 }
 
+// Goods reports a [[shop]] table that states goods, not a mission.
+func (r OfferRecord) Goods() bool { return len(r.Row.Things) > 0 }
+
 // Key is the record's row key.
 func (r OfferRecord) Key() town.OfferKey { return r.Table.Key(r.Row) }
 
@@ -706,6 +709,32 @@ var buildingOffers = offerTable(
 	offerGlobal,
 )
 
+// offerThings makes a [[shop]] table a goods row: the names of the items the
+// shops always have while the row stands (DIV-7157).
+var offerThings = offerKey{name: "things",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		if p.val.kind != tomlArray || len(p.val.list) == 0 {
+			return badAt(file, p.line, "shopthings", "%s must be a list of item names, not empty", p.key)
+		}
+		r.Things = nil
+		for _, v := range p.val.list {
+			if v.kind != tomlString || v.str == "" || slices.Contains(r.Things, v.str) {
+				return badAt(file, p.line, "shopthings", "%s must be a list of item names, each named once", p.key)
+			}
+			r.Things = append(r.Things, v.str)
+		}
+		return nil
+	},
+	copy: func(dst *town.OfferRow, src town.OfferRow) { dst.Things = slices.Clone(src.Things) },
+	write: func(r town.OfferRow) string {
+		parts := make([]string, len(r.Things))
+		for i, name := range r.Things {
+			parts[i] = quoteText(name)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	},
+	has: func(r town.OfferRow) bool { return len(r.Things) > 0 }}
+
 // The condition keys every offer table reads, in their dump order.
 var (
 	offerWon      = offerCondition(town.FormWon)
@@ -737,7 +766,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerOrder,
 		offerTavernMission,
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
-	town.ShopTable:   buildingOffers,
+	town.ShopTable:   append(slices.Clone(buildingOffers), offerThings),
 	town.SchoolTable: buildingOffers,
 	town.InnTable: offerTable(
 		offerInt("topic", true, 0, func(r *town.OfferRow) *int { return &r.Topic }),
@@ -855,10 +884,12 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 			if err != nil {
 				return nil, nil, err
 			}
-			if first, dup := seenRow[r.Key()]; dup {
+			if first, dup := seenRow[r.Key()]; dup && !r.Goods() {
 				return nil, nil, bad(t.line, "dupkey", "%v is named again; its first table is at line %d", r.Key(), first)
 			}
-			seenRow[r.Key()] = t.line
+			if !r.Goods() {
+				seenRow[r.Key()] = t.line
+			}
 			rows = append(rows, r)
 			continue
 		}
@@ -920,11 +951,14 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		r.Row.Town, r.TownDefault = TavernTownDefault, true
 		named["town"] = true
 	}
+	if r.Goods() && (named["mission"] || named[OffField]) {
+		return OfferRecord{}, bad(t.line, "shopgoods", "[[%s]] states things with mission or off; a row of things sells them and does nothing else", table)
+	}
 	for _, k := range offerTables[table] {
 		switch {
 		case k.stands != "" && named[k.name] && named[k.stands]:
 			return OfferRecord{}, bad(t.line, "statesboth", "[[%s]] states both %s and %s; a row stands in one chapter or from one on", table, k.stands, k.name)
-		case k.key && !k.optional && !named[k.name] && !slices.ContainsFunc(offerTables[table], func(alt offerKey) bool { return alt.stands == k.name && named[alt.name] }):
+		case k.key && !k.optional && !r.Goods() && !named[k.name] && !slices.ContainsFunc(offerTables[table], func(alt offerKey) bool { return alt.stands == k.name && named[alt.name] }):
 			return OfferRecord{}, bad(t.line, "nofieldrow", "[[%s]] has no %s; %s name the row", table, k.name, proseList(keys))
 		}
 	}
@@ -1276,6 +1310,9 @@ func offerPairs(r OfferRecord) []missionPair {
 	for _, k := range offerTables[r.Table] {
 		named := slices.ContainsFunc(r.Fields, func(f PatchField) bool { return f.Name == k.name })
 		if k.name == "town" && r.TownDefault && r.Row.Town == TavernTownDefault {
+			continue
+		}
+		if r.Goods() && k.key && k.write(r.Row) == "0" {
 			continue
 		}
 		if k.key && (k.has == nil || k.has(r.Row)) || named && !r.Off {

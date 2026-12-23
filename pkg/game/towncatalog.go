@@ -74,6 +74,8 @@ type townBook struct {
 	loads map[*town.Description]*townArtLoads
 	// addedOffers are the catalog's offer rows a mod added over layer 0.
 	addedOffers map[town.OfferKey]bool
+	// goods are the mods' [[shop]] rows of things kept on sale.
+	goods []town.OfferRow
 	// globals are the declarations the offer rows' global conditions read.
 	globals mod.GlobalData
 	// dialogues are the mods' own dialogue folders the rows' talks name,

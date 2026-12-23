@@ -8,19 +8,23 @@ import (
 	"againrom/pkg/sim"
 )
 
+// CheatItem is the item name spells: a mod's thing by its key or shown name, a
+// magic item by its row, any item by its shown name, else an equipment name
+// with its braces.
 func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 	if t == nil || name == "" || len(name) > 4096 {
 		return sim.ItemInstance{}, false
 	}
-	if t.MagicItems != nil {
-		for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
-			if t.MagicItems.EntryName(row) == name {
-				return ItemInstanceFromCode(uint16(0x0e00|row), t), true
-			}
-		}
+	if x, ok := thingByName(name, t); ok {
+		return SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t), true
 	}
-	if code, ok := ShippedItemCode(t, name); ok {
-		return SourceConstructedItem(ItemInstanceFromCode(uint16(code), t), t), true
+	if row := magicItemRow(name, t); row != 0 {
+		return ItemInstanceFromCode(uint16(0x0e00|row), t), true
+	}
+	if code, ok := ShippedItemCode(t, t.installText(name)); ok {
+		if _, face := t.Mods.Things.Faced(code); !face {
+			return SourceConstructedItem(ItemInstanceFromCode(uint16(code), t), t), true
+		}
 	}
 	if _, _, rejected, err := ParseItemCell(name, t); err != nil || rejected != 0 {
 		return sim.ItemInstance{}, false
@@ -35,6 +39,18 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 		return item, true
 	}
 	return sim.ItemInstance{}, false
+}
+
+// magicItemRow is the MagicItems row named name, 0 for none.
+func magicItemRow(name string, t *Table) int {
+	if t.MagicItems != nil {
+		for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
+			if t.MagicItems.EntryName(row) == name {
+				return row
+			}
+		}
+	}
+	return 0
 }
 
 type cheatDefinition struct {

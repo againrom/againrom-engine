@@ -1586,7 +1586,7 @@ var sharedCheckOps = map[int32]checkArm{
 		// reproduced (R2-ENGINE-4150).
 		v := int32(0xff)
 		if c.HasItem {
-			if i := indexOfEntity(w.entities, c.Unit); i >= 0 && containerHolds(w.carried[i], c.Item) {
+			if i := indexOfEntity(w.entities, c.Unit); i >= 0 && w.containerHolds(w.carried[i], c.Item) {
 				v = scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1]))
 			}
 		}
@@ -1688,7 +1688,7 @@ var itemTestCheckArm = unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *S
 	// pours it out, and that pass is what changes the answer.
 	v := int32(0)
 	if c.HasItem {
-		if i := indexOfEntity(w.entities, c.Unit); i >= 0 && containerHolds(w.carried[i], c.Item) {
+		if i := indexOfEntity(w.entities, c.Unit); i >= 0 && w.containerHolds(w.carried[i], c.Item) {
 			v = 1
 		}
 	}
@@ -1996,7 +1996,7 @@ var sharedInstantOps = map[int32]instantArm{
 			held = cloneStacks(w.carried[i])
 		}
 		before := w.beginLoadMutation(i)
-		if !w.addCarried(i, StackItem(PlainItem(in.Item), 1)) {
+		if !w.addCarried(i, StackItem(w.scriptItem(in.Item), 1)) {
 			return
 		}
 		if !w.finishLoadMutation(i, before) || !w.savedMutationValid() {
@@ -2026,7 +2026,7 @@ var sharedInstantOps = map[int32]instantArm{
 			return
 		}
 		for k := range c {
-			if c[k].Code != in.Item {
+			if !w.isScriptItem(c[k].ItemInstance, in.Item) {
 				continue
 			}
 			w.consumeCarriedUnit(i, k)
@@ -2311,13 +2311,28 @@ func (w *World) storeUnitHealthWord(i int, value int32) int32 {
 //
 // A code of 0 is not special-cased. No element can hold it, because 0 names no
 // item, so the walk simply finds nothing.
-func containerHolds(c []ItemStack, code uint16) bool {
-	for _, st := range c {
-		if st.Code == code {
-			return true
-		}
+func (w *World) containerHolds(c []ItemStack, code uint16) bool {
+	return slices.ContainsFunc(c, func(st ItemStack) bool { return w.isScriptItem(st.ItemInstance, code) })
+}
+
+// DeclareScriptItems installs the items the item codes of a map's script
+// stand for; a code it does not hold is a plain item of that code.
+func (w *World) DeclareScriptItems(items map[uint16]ItemInstance) { w.scriptItems = items }
+
+// scriptItem is the item a script gives by code.
+func (w *World) scriptItem(code uint16) ItemInstance {
+	if item, ok := w.scriptItems[code]; ok {
+		return item.Clone()
 	}
-	return false
+	return PlainItem(code)
+}
+
+// isScriptItem reports that a script means item by code.
+func (w *World) isScriptItem(item ItemInstance, code uint16) bool {
+	if want, ok := w.scriptItems[code]; ok {
+		return item.Code == want.Code && slices.Equal(item.Effects, want.Effects)
+	}
+	return item.Code == code
 }
 
 // scriptItemHolder is the FOUR REFUSALS both item arms share, and the index

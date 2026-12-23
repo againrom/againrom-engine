@@ -13,9 +13,10 @@ import (
 )
 
 // A struck cast is a weapon's spell whose effect goes on the struck unit
-// without the spell's area (DIV-7054). The original has none, so its files hold
-// none: a map with one is an extended map, a save with one is SAVX, and so is
-// a character file, whose original part leaves the spell out.
+// without the spell's area (DIV-7054), or that a blow casts by a chance
+// (DIV-7156). The original has none, so its files hold none: a map with one is
+// an extended map, a save with one is SAVX, and so is a character file, whose
+// original part leaves the spell out.
 
 // struckCastOp names a struck cast in the refusal of an original map.
 var struckCastOp = scriptprofile.ExtendedOp{Name: "struck cast", Word: "editor.script.limit.struckcast"}
@@ -27,7 +28,7 @@ func struckCasts(m *mapedit.Editor) (n int) {
 		return 0
 	}
 	for _, r := range view.Enchantments {
-		if _, struck := shopstock.CastSpell(shopstock.OperandLow(r.SpellRaw)); struck && r.X == 0 && r.Y == 0 {
+		if shopstock.CastMarked(shopstock.OperandLow(r.SpellRaw)) && r.X == 0 && r.Y == 0 {
 			n++
 		}
 	}
@@ -55,15 +56,14 @@ func saveHoldsStruckCast(doc sav.DocumentData) bool {
 		}
 		kind, kindErr := savedStructureValue(&r, "E3C")
 		operand, err := savedStructureValue(&r, "E40")
-		_, struck := shopstock.CastSpell(shopstock.OperandLow(operand))
-		return kindErr == nil && err == nil && kind == shopstock.CastKind && struck
+		return kindErr == nil && err == nil && kind == shopstock.CastKind && shopstock.CastMarked(shopstock.OperandLow(operand))
 	})
 }
 
 // withoutStruckCast is item without its struck cast, at the price of what is
 // left.
 func withoutStruckCast(item sim.ItemInstance, t *mapload.Table) sim.ItemInstance {
-	if !item.CastsOnStruck() {
+	if !item.CastMarked() {
 		return item
 	}
 	item = item.Clone()

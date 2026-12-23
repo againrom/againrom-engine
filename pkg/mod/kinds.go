@@ -200,6 +200,9 @@ var dataKinds = []DataKind{
 			if n := len(d.Items.Of(ItemTreasure)); n > 0 {
 				s += fmt.Sprintf(" treasures=%d", n)
 			}
+			if n := len(d.Items.Of(ItemThing)); n > 0 {
+				s += fmt.Sprintf(" things=%d", n)
+			}
 			return s
 		},
 	},

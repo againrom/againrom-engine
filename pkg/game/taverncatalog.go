@@ -82,11 +82,20 @@ func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	if ok && r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
 		return false
 	}
-	var audience *offerAudience
+	at := t.stageState()
+	at.every = true
+	return !ok || at.admits(r)
+}
+
+// stageState is the state the town's offer rows are admitted over: the
+// party's town, the live chapter, the won missions, the mod globals and the
+// party.
+func (t *Town) stageState() innState {
+	at := innState{town: t.townID(), stage: t.ChapterData().Mission, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}
 	if t.audience != nil {
-		audience = t.audience()
+		at.audience = t.audience()
 	}
-	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals), audience: audience}.admits(r)
+	return at
 }
 
 // tavernTalker is the record that speaks for the live chapter's tavern row
@@ -337,14 +346,19 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	if in.Globals != nil {
 		book.globals = *in.Globals
 	}
+	towns := book.chapterTowns()
+	rules := offerRulesFor(table, c, towns, in)
+	offers, err := layerGoods(book, d.Offers, rules, in)
+	if err != nil {
+		return nil, err
+	}
+	d.Offers = offers
 	for _, r := range d.Offers {
 		if r.Table.Catalog() != table {
 			return nil, r.Errorf("catalog %s takes [[%s]] offer rows, not [[%s]] ones", book.catalog.Catalog, table, r.Table)
 		}
 	}
-	towns := book.chapterTowns()
 	base := book.baseOffers(c)
-	rules := offerRulesFor(table, c, towns, in)
 	key := table.Key
 	patches := make([]mod.Patch[town.OfferKey, town.OfferRow], 0, len(d.Offers))
 	for _, r := range d.Offers {

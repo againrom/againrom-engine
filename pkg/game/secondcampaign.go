@@ -286,7 +286,7 @@ func (t *townScreen) townSpeakers() speakerResolver {
 		if int(id) < 0 || int(id) >= len(party) {
 			return data.Equipment{}
 		}
-		return mapload.EquipmentFromParty(party[id])
+		return mapload.PartyDoll(party[id], t.in.Table)
 	}
 	r := speakerResolver{units: t.in.Units, npcFaces: t.in.NPCFaces,
 		portraits: make(map[string]*image.RGBA), figurePics: make(map[figureCacheKey]*image.RGBA), cast: cast}

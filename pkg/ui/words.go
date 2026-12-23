@@ -181,6 +181,8 @@ type Words struct {
 	ItemOnKill string
 	// ItemOnStruck states a weapon's spell put on the struck unit alone.
 	ItemOnStruck string
+	// ItemChance states the per cent chance a weapon's blow casts its spell.
+	ItemChance string
 	// ItemSpellOf and ItemSpellOfSuffix are the two words the item formatter puts
 	// round a spell name on the name line of a book (main.txt lines 90 and 91).
 	ItemSpellOf       string
@@ -330,6 +332,7 @@ func AuthoredWords() Words {
 		ItemRays:     english.Text("item.rays"),
 		ItemOnKill:   english.Text("item.on_kill"),
 		ItemOnStruck: english.Text("item.on_struck"),
+		ItemChance:   english.Text("item.chance"),
 		ItemSpellOf:  english.Text("item.spell_of"),
 		DurationUnit: english.Text("item.duration_unit"),
 		PauseNotice:  AuthoredPauseNotice,

@@ -18,7 +18,12 @@ const (
 	ItemWeapon
 	ItemTreasure
 	ItemMaterial
+	ItemThing // [[thing]]: a finished thing, one tier and material of a row
 )
+
+// maxCastPower is the most power a [[thing]]'s spell has: the item panel and
+// the character file hold one byte of it.
+const maxCastPower = 255
 
 // itemKind is what the reader knows of one kind; strict refuses an empty
 // string.
@@ -42,6 +47,56 @@ var itemKinds = [...]itemKind{
 		keyed: true, strict: true, keyWord: "key", field: (*ItemRow).treasureField},
 	ItemMaterial: {table: "material", required: []string{"item", "tier", "material", "allow"},
 		strict: true, field: (*ItemRow).materialField, check: forbiddenMaterial},
+	ItemThing: {table: "thing", required: []string{"key", "name", "base", "tier", "material"},
+		keyed: true, strict: true, keyWord: "key", field: (*ItemRow).thingField, check: thingSpell},
+}
+
+func (r *ItemRow) thingField(p tomlPair, str func() (string, error), bad func(int, string, string, ...any) error) error {
+	var err error
+	num := func(most int64) int32 {
+		switch {
+		case p.val.kind != tomlInt:
+			err = bad(p.line, "mustint", "%s must be an integer, not %s", p.key, p.val.kind)
+		case p.val.num < 1 || p.val.num > most:
+			err = bad(p.line, "range", "%s is %d; use %d to %d", p.key, p.val.num, 1, most)
+		}
+		return int32(p.val.num)
+	}
+	switch p.key {
+	case "base":
+		r.BaseLine = p.line
+		r.Base, err = str()
+	case "tier":
+		r.Tier, err = str()
+	case "material":
+		r.Material, err = str()
+	case "bonus":
+		r.BonusLine = p.line
+		r.Bonus, err = str()
+	case "spell":
+		r.SpellLine = p.line
+		r.Spell, err = str()
+	case "power":
+		r.Power = num(maxCastPower)
+	case "chance":
+		r.Chance = num(100)
+	case "price":
+		r.Price = num(maxItemPrice)
+	case "number":
+		r.Place = num(ThingNumbers)
+	default:
+		return bad(p.line, "unknownkeys", "unknown key %q in [[%s]] (keys: %s)", p.key, "thing", "key, name, base, tier, material, bonus, spell, power, chance, price, number, sprite, doll_mfighter, doll_mmage, doll_ffighter, doll_fmage")
+	}
+	return err
+}
+
+// thingSpell refuses a spell without its power, and a power or a chance
+// without a spell.
+func thingSpell(r ItemRow, bad func(int, string, string, ...any) error) error {
+	if r.Spell != "" && r.Power == 0 || r.Spell == "" && (r.Power != 0 || r.Chance != 0) {
+		return bad(r.Line, "thingspell", "a spell needs its power, and power and chance need a spell")
+	}
+	return nil
 }
 
 func itemKindOf(table string) (ItemKind, bool) {
@@ -150,9 +205,16 @@ func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(i
 		r.Base, err = str()
 		return err
 	}
+	if p.key == "shop" {
+		if p.val.kind != tomlBool {
+			return bad(p.line, "mustbool", "%s must be true or false, not %s", "shop", p.val.kind)
+		}
+		r.NoShop, r.ShopLine = !p.val.flag, p.line
+		return nil
+	}
 	i := weaponParamIndex(p.key)
 	if i < 0 {
-		return bad(p.line, "weaponparam", "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
+		return bad(p.line, "weaponparam", "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, shop, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
 	}
 	v, err := weaponParamValue(WeaponParams[i], p, bad)
 	r.Params = append(r.Params, v)

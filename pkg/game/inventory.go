@@ -220,7 +220,7 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 			if !occupied {
 				continue
 			}
-			code, _ := eq.Code(n)
+			code := eq.Face(n)
 			switch {
 			case st.Kind == data.FigureStepNone:
 			case st.Secondary:
@@ -260,7 +260,7 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 	const mageCloakSlot = 8
 	if figureDir.Mage() {
 		if occupied, _ := eq.Occupied(mageCloakSlot); occupied {
-			code, _ := eq.Code(mageCloakSlot)
+			code := eq.Face(mageCloakSlot)
 			layerPath := data.ItemFigureLayerPath(figureDir, code)
 			if layer := figureRGBA(&sheets, layerPath); layer != nil {
 				if subject.Figure != nil {
@@ -312,7 +312,7 @@ func composeFigure(src entrySource, opt figureOptions) (ui.InventorySubject, []s
 			paintLayers(n, mapload.LayerUnder)
 		}
 		if occupied, _ := eq.Occupied(n); occupied {
-			code, _ := eq.Code(n)
+			code := eq.Face(n)
 			paintStep := st.Kind != data.FigureStepNone &&
 				!(figureDir.Mage() && n == mageCloakSlot && !st.Secondary) &&
 				!(st.Secondary && !data.HasItemFigureSecondaryLayer(n))
@@ -739,7 +739,7 @@ func buildInventoryPack(src entrySource, table *mapload.Table, stacks []sim.Item
 	var unread []string
 	for i, st := range stacks {
 		counts[i] = st.Count
-		icon, addr := itemIcon(src, table, st.Code, cache)
+		icon, addr := itemIcon(src, table, uint16(mapload.ItemFace(table, st.ItemInstance)), cache)
 		if icon == nil {
 			unread = append(unread, addr)
 			continue

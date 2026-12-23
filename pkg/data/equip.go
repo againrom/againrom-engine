@@ -43,6 +43,28 @@ const EquipSlots = 12
 // from.
 type Equipment struct {
 	code [EquipSlots]ItemCode
+	// face is the code a slot's pictures lie under where it is not the item's
+	// own; only a picture reads it.
+	face [EquipSlots]ItemCode
+}
+
+// SetFace makes c the code slot n's pictures lie under.
+func (e *Equipment) SetFace(n int, c ItemCode) {
+	if validEquipSlot(n) && c != e.code[n-1] {
+		e.face[n-1] = c
+	}
+}
+
+// Face is the code slot n's pictures lie under: its item's own unless
+// SetFace gave another.
+func (e Equipment) Face(n int) ItemCode {
+	if !validEquipSlot(n) {
+		return 0
+	}
+	if e.face[n-1] != 0 {
+		return e.face[n-1]
+	}
+	return e.code[n-1]
 }
 
 // validEquipSlot reports that n is one of the original's twelve slot
@@ -87,7 +109,7 @@ func (e *Equipment) SetCode(n int, code ItemCode) bool {
 	if !validEquipSlot(n) {
 		return false
 	}
-	e.code[n-1] = code
+	e.code[n-1], e.face[n-1] = code, 0
 	return true
 }
 

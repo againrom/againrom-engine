@@ -180,6 +180,9 @@ func castCardDamage(game rules.SpellGame, weapon sim.ItemInstance, rules sim.Rul
 	if !ok {
 		return 0, 0, false
 	}
+	if shopstock.CastChance(shopstock.OperandLow(cast.Operand)) != 0 {
+		return 0, 0, false // the wielder strikes with the weapon
+	}
 	spell, onStruck := shopstock.CastSpell(shopstock.OperandLow(cast.Operand))
 	id, power := uint16(uint8(spell)), int32(uint8(shopstock.OperandHigh(cast.Operand)))
 	for _, rule := range spells {

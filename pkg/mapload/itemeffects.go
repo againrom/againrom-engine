@@ -212,6 +212,10 @@ func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection 
 		Price: itemPrice(code, collection, table),
 	}
 	item.Kind = equipmentItemKind(code)
+	if set, ok := thingPrice(code, effects, table); ok {
+		item.Price = set
+		return item
+	}
 	item.Price = storedItemPrice(item.Price, effects, itemClass(code), table)
 	return item
 }
@@ -317,6 +321,9 @@ func SpellBookCost(spell uint16, table *Table) (int32, bool) {
 // and complete ordered effect list. An incomplete table preserves the stored
 // value instead of replacing it with a guessed zero.
 func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
+	if set, ok := thingPrice(data.ItemCode(item.Code), item.Effects, table); ok {
+		return set
+	}
 	if item.Kind == 5 {
 		if len(item.Effects) == 0 {
 			return 0
@@ -410,10 +417,15 @@ func cloneItemEquipment(items [sim.EquipSlots]sim.ItemInstance) (out [sim.EquipS
 
 // ItemInstanceFromCode constructs the complete base object named by a packed
 // code. Equipment price uses its shape/material scale; class 14 uses its signed
-// MagicItems value and name-derived kind.
+// MagicItems value and name-derived kind. A thing's face makes the thing.
 func ItemInstanceFromCode(code uint16, table *Table) sim.ItemInstance {
 	item := sim.PlainItem(code)
 	c := data.ItemCode(code)
+	if table != nil {
+		if x, ok := table.Mods.Things.Faced(c); ok {
+			return equipmentInstance(x.Code, x.Effects, equipmentCollection(x.Code, table), table)
+		}
+	}
 	item.Kind = equipmentItemKind(c)
 	if table == nil {
 		return item
@@ -451,7 +463,7 @@ func ItemInstanceFromCode(code uint16, table *Table) sim.ItemInstance {
 }
 
 func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance, error) {
-	head, effects, _, err := ParseItemCell(cell, table)
+	head, code, effects, err := itemHead(cell, table)
 	if err != nil {
 		return data.Weapon{}, sim.ItemInstance{}, err
 	}
@@ -459,7 +471,12 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 	if !ok {
 		return data.Weapon{}, sim.ItemInstance{}, fmt.Errorf("item table is incomplete")
 	}
-	w, err := data.ResolveWeapon(head, shapes, materials, weapons)
+	var w data.Weapon
+	if code != 0 {
+		w, err = data.WeaponFromCode(code, shapes, materials, weapons)
+	} else {
+		w, err = data.ResolveWeapon(head, shapes, materials, weapons)
+	}
 	if err != nil {
 		return data.Weapon{}, sim.ItemInstance{}, err
 	}
@@ -479,7 +496,7 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 }
 
 func resolveShieldCell(cell string, table *Table) (data.Shield, sim.ItemInstance, error) {
-	head, effects, _, err := ParseItemCell(cell, table)
+	head, code, effects, err := itemHead(cell, table)
 	if err != nil {
 		return data.Shield{}, sim.ItemInstance{}, err
 	}
@@ -487,7 +504,12 @@ func resolveShieldCell(cell string, table *Table) (data.Shield, sim.ItemInstance
 	if !ok {
 		return data.Shield{}, sim.ItemInstance{}, fmt.Errorf("shield table is incomplete")
 	}
-	s, err := data.ResolveShield(head, shapes, materials, shields)
+	var s data.Shield
+	if code != 0 {
+		s, err = data.ShieldFromCode(code, shapes, materials, shields)
+	} else {
+		s, err = data.ResolveShield(head, shapes, materials, shields)
+	}
 	if err != nil {
 		return data.Shield{}, sim.ItemInstance{}, err
 	}
@@ -495,7 +517,7 @@ func resolveShieldCell(cell string, table *Table) (data.Shield, sim.ItemInstance
 }
 
 func resolveArmorCell(cell string, table *Table) (data.Armor, sim.ItemInstance, error) {
-	head, effects, _, err := ParseItemCell(cell, table)
+	head, code, effects, err := itemHead(cell, table)
 	if err != nil {
 		return data.Armor{}, sim.ItemInstance{}, err
 	}
@@ -503,7 +525,12 @@ func resolveArmorCell(cell string, table *Table) (data.Armor, sim.ItemInstance, 
 	if !ok {
 		return data.Armor{}, sim.ItemInstance{}, fmt.Errorf("armor table is incomplete")
 	}
-	a, err := data.ResolveArmor(head, shapes, materials, armors)
+	var a data.Armor
+	if code != 0 {
+		a, err = data.ArmorFromCode(code, shapes, materials, armors)
+	} else {
+		a, err = data.ResolveArmor(head, shapes, materials, armors)
+	}
 	if err != nil {
 		return data.Armor{}, sim.ItemInstance{}, err
 	}

@@ -181,6 +181,7 @@ func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand
 	if location < 0 || s.records[location] == nil {
 		return
 	}
+	s.dropLapsedGoods()
 	if s.entryFills() {
 		s.generate(s.tbl, shopRawDraw(rnd))
 	}

@@ -121,6 +121,8 @@ func init() {
 	// Summon's creature list is install-derived input, declared once per world.
 	worldMethods = append(worldMethods, "BlankEffectRow", "SpellCreatures", "DeclareSpellCreatures")
 	worldWriters = append(worldWriters, "DeclareSpellCreatures")
+	worldMethods = append(worldMethods, "DeclareScriptItems")
+	worldWriters = append(worldWriters, "DeclareScriptItems")
 	worldMethods = append(worldMethods, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts", "SavedCellLoadCost")
 	worldWriters = append(worldWriters, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts")
 	// The Diary rules read install-derived rows set once per world.

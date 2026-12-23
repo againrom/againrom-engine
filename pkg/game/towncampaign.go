@@ -33,6 +33,8 @@ type townCampaignAdapter interface {
 	giverRows() []giverRow
 	// townShop is the shop the town's Sleep restocks; nil is none.
 	townShop() *Shop
+	// stageState is what the campaign's offer rows are admitted over now.
+	stageState() innState
 	chapter() int
 	unavailableTowns() []int
 	startCampaign() error

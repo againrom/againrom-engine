@@ -79,6 +79,10 @@ func declareItemWeights(w *sim.World, t *Table) {
 	}
 	if s := w.Script(); s != nil {
 		for _, in := range s.Instants() {
+			if x, ok := t.Mods.Things.Faced(data.ItemCode(in.Item)); ok {
+				add(uint16(x.Code))
+				continue
+			}
 			add(in.Item)
 		}
 	}

@@ -60,6 +60,9 @@ type OfferRow struct {
 	// mission is not yet taken, won or heard (DIV-6355). The scenario's
 	// rows are order 0; a negative order stands before them.
 	Order int `json:"order,omitempty"`
+	// Things makes a shop row a goods row: the items the shops always have
+	// while the row stands. It hands out no mission and joins no catalog.
+	Things []string `json:"things,omitempty"`
 }
 
 // MaxOfferOrder bounds a tavern row's order on both sides of 0.
@@ -339,7 +342,7 @@ func (r OfferRow) Equal(o OfferRow) bool {
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
 		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts &&
-		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order
+		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order && slices.Equal(r.Things, o.Things)
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }

@@ -2011,7 +2011,11 @@ type World struct {
 	// name (DeclareSpellCreatures). Install-derived input like ghost,
 	// carried across a decode and never encoded.
 	spellCreatures []SpellCreature
-	sourceDerive   SourceDerive
+	// scriptItems are the items the item codes of a map's script stand for
+	// where they are not a plain item of the code. Declared per mission like
+	// spellCreatures and never encoded.
+	scriptItems  map[uint16]ItemInstance
+	sourceDerive SourceDerive
 	// mergeOperands holds, per item code, the definition blocks and weight
 	// its constructor writes (BindMergeOperands). Install-derived input like
 	// ghost, carried across a decode and never encoded.

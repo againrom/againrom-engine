@@ -265,6 +265,21 @@ func (i ItemInstance) CastsOnStruck() bool {
 	return onStruck
 }
 
+// CastChance is the per cent chance, 1 to 99, that a blow casts the item's
+// spell; 0 when every blow that may cast it does (DIV-7156).
+func (i ItemInstance) CastChance() int {
+	for _, e := range i.Effects {
+		if e.Kind == shopstock.CastKind {
+			return shopstock.CastChance(shopstock.OperandLow(e.Operand))
+		}
+	}
+	return 0
+}
+
+// CastMarked reports an item whose spell the original's files have no form
+// for: a struck cast or one with a chance.
+func (i ItemInstance) CastMarked() bool { return i.CastsOnStruck() || i.CastChance() != 0 }
+
 func (i ItemInstance) castSpell() (spell uint16, power int32, onStruck, ok bool) {
 	for _, e := range i.Effects {
 		if e.Kind == 41 {

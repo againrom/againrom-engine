@@ -19,6 +19,16 @@ func MemberRearmWeapon(p PartyMember, t *Table) *data.Weapon {
 	return currentWeapon(MemberItemEquipment(p, t)[0], p.Weapon, false, t)
 }
 
+// WeaponDisplayName is the name of the weapon item: a mod thing's own, else
+// the name saved for its code, else its code's.
+func WeaponDisplayName(item sim.ItemInstance, saved string, t *Table) string {
+	face := ItemFace(t, item)
+	if face != data.ItemCode(item.Code) {
+		saved = ""
+	}
+	return ItemDisplayName(t, ItemSubject{Code: face, Saved: saved, Form: ItemNameWeapon})
+}
+
 func currentWeapon(item sim.ItemInstance, fallback *data.Weapon, materialized bool, t *Table) *data.Weapon {
 	if !item.Empty() {
 		weapon := CurrentItemWeapon(item, t)
@@ -28,7 +38,7 @@ func currentWeapon(item sim.ItemInstance, fallback *data.Weapon, materialized bo
 			if fallback != nil && fallback.Code == data.ItemCode(item.Code) {
 				saved = fallback.Name
 			}
-			weapon.Name = ItemDisplayName(t, ItemSubject{Code: weapon.Code, Saved: saved, Form: ItemNameWeapon})
+			weapon.Name = WeaponDisplayName(item, saved, t)
 		}
 		return weapon
 	}

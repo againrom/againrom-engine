@@ -48,6 +48,34 @@ func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 	return o
 }
 
+// WithPairPrice is c where the pair of row costs price: one overlay over c's
+// base with c's own overlay rows.
+func WithPairPrice(c Collection, row int, pair PairKey, price int32) Collection {
+	r := OverlayRow{Name: c.EntryName(row), Params: c.EntryParams(row)}
+	base, rows := c, map[int]OverlayRow{}
+	if o, ok := c.(*RowOverlay); ok {
+		base = o.base
+		for i, own := range o.rows {
+			rows[i] = own
+		}
+		if own, ok := rows[row]; ok {
+			r = own
+		}
+	}
+	r.Pairs = map[PairKey]PairNumbers{}
+	for shape := range ShopShapes {
+		for material := range ShopMaterials {
+			if n := PairOf(c, row, shape, material); !n.Empty() {
+				r.Pairs[PairKey{shape, material}] = n
+			}
+		}
+	}
+	n := r.Pairs[pair]
+	n.Price = &price
+	r.Pairs[pair], rows[row] = n, r
+	return NewRowOverlay(base, rows)
+}
+
 // Len is the base length, or one past the last overlay row.
 func (o *RowOverlay) Len() int { return o.n }
 

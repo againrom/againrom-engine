@@ -2462,6 +2462,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	}
 	w.ghost = src.ghost
 	w.spellCreatures = src.spellCreatures
+	w.scriptItems = src.scriptItems
 	w.sourceDerive = src.sourceDerive
 	w.mergeOperands = src.mergeOperands
 	w.deathItems = src.deathItems

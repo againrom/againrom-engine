@@ -104,6 +104,9 @@ var nstPinned = []struct {
 		// The actors a Summon cast builds from: install-derived input like
 		// ghost, carried across a decode the same way.
 		{"spellCreatures", "[]sim.SpellCreature"},
+		// The items a script's codes stand for: a mod's own things, declared
+		// per mission and carried across a decode the same way.
+		{"scriptItems", "map[uint16]sim.ItemInstance"},
 		// Pure arithmetic code, rebound before any source producer. It holds
 		// no derived or actor state; all operands live in ActorLoad.Source.
 		{"sourceDerive", "sim.SourceDerive"},

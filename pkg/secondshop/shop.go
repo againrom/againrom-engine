@@ -8,6 +8,7 @@ package secondshop
 import (
 	"math"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/itempkt"
 	"againrom/pkg/shopitem"
 	"againrom/pkg/shopstock"
@@ -363,7 +364,7 @@ func (t Tables) eachPiece(kind Kind, mask uint32, keep func(row int) bool, visit
 			}
 			word := int(raw[2*class]) | int(raw[2*class+1])<<8
 			for bit := 0; bit < materialBits; bit++ {
-				if m := materialOfBit(bit); mask&(1<<bit) != 0 && word&(1<<m) != 0 {
+				if m := materialOfBit(bit); mask&(1<<bit) != 0 && word&(1<<m) != 0 && !data.PairOf(coll, row, class, m).NoShop {
 					visit(Item{Table: kind, Row: row, Class: class, Material: m})
 				}
 			}

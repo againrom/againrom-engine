@@ -249,5 +249,10 @@ func (mw *mapWorld) equipmentOf(id sim.EntityID) data.Equipment {
 	if !ok {
 		return data.Equipment{}
 	}
-	return equipmentFromSlots(slots)
+	eq := equipmentFromSlots(slots)
+	if mw.mission == nil {
+		return eq
+	}
+	worn, _ := mw.world.EquippedItems(id)
+	return mapload.WithFaces(eq, worn, mw.mission.table)
 }

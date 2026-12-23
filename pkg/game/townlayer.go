@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
@@ -82,6 +83,7 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 	if f.Table != nil {
 		in.Joins, in.Globals = f.Table.Mods.Companions, &f.Table.Mods.Globals
 		table := f.Table
+		in.Item = func(name string) bool { _, ok := mapload.CheatItem(name, table); return ok }
 		in.Character = func(key string) (string, bool) {
 			c, ok := catalogCharacter(table, key)
 			return guestMemberID(c), ok
@@ -406,6 +408,8 @@ type modTownInstall struct {
 	// Character is the registry key of a character key of the catalog;
 	// nil reads an install character's key (npc<N>).
 	Character func(key string) (string, bool)
+	// Item reports whether a name is an item's; nil judges none.
+	Item func(name string) bool
 }
 
 // check refuses a description that names an art entry, a music track or a

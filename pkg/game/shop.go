@@ -184,6 +184,9 @@ type Shop struct {
 	filled   int
 	tables   secondshop.Tables
 	category int
+	// goods are the items the mods keep on sale here, set at each entry;
+	// shelved are those of them shelveGoods put on the shelves of this stock.
+	goods, shelved []ShopItem
 }
 
 // NewShop is an empty shop at a ceiling. It stocks nothing: generation is the
@@ -312,8 +315,11 @@ func (s *Shop) RestockWith(t *mapload.Table, seed int64, stock *random.Stream) b
 func (s *Shop) dealHolds() bool { return len(s.table) != 0 }
 
 // entryFills reports whether an entry draws the whole stock anew: the first
-// shelf is empty and no deal is open (SHOP-173, R2-ENGINE-471).
-func (s *Shop) entryFills() bool { return s != nil && !s.dealHolds() && len(s.shelves[0]) == 0 }
+// shelf is empty and no deal is open (SHOP-173, R2-ENGINE-471). A mod's goods
+// do not count.
+func (s *Shop) entryFills() bool {
+	return s != nil && !s.dealHolds() && !slices.ContainsFunc(s.shelves[0], func(i ShopItem) bool { return !heldOnShelf(s.goods, i.Instance()) })
+}
 
 func (s *Shop) generate(t *mapload.Table, r shopDrawSource) {
 	if s == nil {
@@ -326,7 +332,7 @@ func (s *Shop) generate(t *mapload.Table, r shopDrawSource) {
 	if p.rawStream {
 		s.fills++
 	}
-	s.table = nil
+	s.table, s.shelved = nil, nil
 	s.tbl = t
 	s.shelves = [shopShelfCount][]ShopItem{}
 	if p.derivedRecords {

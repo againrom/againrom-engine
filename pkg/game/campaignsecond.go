@@ -171,6 +171,13 @@ func (c destinationTownCampaign) townShop() *Shop {
 	return nil
 }
 
+func (c destinationTownCampaign) stageState() innState {
+	if s := c.bank(); s != nil {
+		return s.offerState()
+	}
+	return innState{}
+}
+
 // innInput is the campaign's inn input: the inn's options and its hire
 // options, which the options already carry.
 func (c destinationTownCampaign) innInput(innProfile) (options, hires []innOffer) {

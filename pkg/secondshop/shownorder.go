@@ -1,9 +1,18 @@
 package secondshop
 
-import "againrom/pkg/shopstock"
+import (
+	"againrom/pkg/data"
+	"againrom/pkg/shopstock"
+)
 
+// ShownPrice is the price a shop cell and its total show. An item with no
+// effects shows the install's item record, unless a mod prices its pair: then
+// it shows what the deal takes.
 func (t Tables) ShownPrice(it Item) int32 {
 	key, ok := t.NameKey(it)
+	if c := t.equipment(it.Table); c != nil && data.PairOf(c, it.Row, it.Class, it.Material).Price != nil {
+		return it.Price
+	}
 	if ok && len(it.Effects) == 0 {
 		if int(key>>8)&0xf == partMagic && t.MagicItems != nil {
 			return param(t.MagicItems, int(key&0xff), colMagic)

@@ -35,11 +35,37 @@ func OperandLow(op uint32) uint16 { return uint16(op) }
 // byte, which the original never reads (ITEM-CASTLINK-076).
 const castOnStruck uint16 = 1 << 8
 
+// castChanceShift is where the per cent chance of a cast starts in the same
+// unread byte, seven bits up to its top (DIV-7156).
+const castChanceShift = 9
+
 // CastSpell is the spell a cast's low half names and whether the half holds
 // the castOnStruck mark. No other code reads the mark.
 func CastSpell(low uint16) (spell uint16, onStruck bool) {
-	return low &^ castOnStruck, low&castOnStruck != 0
+	return low & 0xff, low&castOnStruck != 0
 }
+
+// CastChance is the per cent chance, 1 to 99, a cast's low half holds; 0 for
+// a cast that never fails.
+func CastChance(low uint16) int {
+	if n := int(low >> castChanceShift); n < 100 {
+		return n
+	}
+	return 0
+}
+
+// WithCastChance is a cast's low half with the chance percent; 100 and more is
+// a cast that never fails.
+func WithCastChance(low uint16, percent int) uint16 {
+	if percent < 1 || percent > 99 {
+		percent = 0
+	}
+	return low&(1<<castChanceShift-1) | uint16(percent)<<castChanceShift
+}
+
+// CastMarked reports a cast's low half that states what the original has no
+// form for: a struck cast or a chance.
+func CastMarked(low uint16) bool { return low&castOnStruck != 0 || CastChance(low) != 0 }
 
 // CastOnStruck is spell's low half with the castOnStruck mark.
 func CastOnStruck(spell uint16) uint16 { return spell | castOnStruck }

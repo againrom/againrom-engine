@@ -139,6 +139,7 @@ func TestInstallWordsWithoutTablesAreAuthored(t *testing.T) {
 				want.DurationUnit = "\xe1\xa5\xaa"
 				want.ItemOnKill = EncodeInstallText(words.For("russian").Text("item.on_kill"), 1)
 				want.ItemOnStruck = EncodeInstallText(words.For("russian").Text("item.on_struck"), 1)
+				want.ItemChance = EncodeInstallText(words.For("russian").Text("item.chance"), 1)
 				want.ItemRays, want.TavernSleep = "\x8b\xe3\xe7\xa8", "\x91\xaf\xa0\xe2\xec"
 				want.Received = "\x8f\xae\xab\xe3\xe7\xa5\xad\xae:"
 				want.ZoomNotice = "\x8c\xa0\xe1\xe8\xe2\xa0\xa1: %d%%"

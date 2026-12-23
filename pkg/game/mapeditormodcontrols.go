@@ -278,6 +278,10 @@ func (s *mapInspectionEdits) partyItemName(kind string, code int64) (string, boo
 		return "", false
 	}
 	c := data.ItemCode(code)
+	if x, ok := t.Mods.Things.Faced(c); ok {
+		_, ok = s.partyItemName(kind, int64(x.Code))
+		return x.Key, ok
+	}
 	switch kind {
 	case "weapon":
 		v, e := data.WeaponFromCode(c, t.Shapes, t.Materials, t.Weapons)
