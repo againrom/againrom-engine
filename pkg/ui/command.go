@@ -1276,7 +1276,11 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		}
 		if in.PrimaryPressed {
 			if idx, ok := v.spellbookEntryAt(in.CursorX, in.CursorY); ok {
-				if scroll := v.spellbook[idx].ItemCast; scroll != nil {
+				if entry := v.spellbook[idx]; entry.ItemCast != nil && in.PrimaryDouble && entry.SelfCastable {
+					v.clearScrollCast()
+					v.readBookScrolls(presentSelected(v.sel, v.entities), entry.Scrolls)
+					v.held = false
+				} else if scroll := entry.ItemCast; scroll != nil {
 					v.pressBookScroll(v.spellbook[idx].ID, *scroll)
 				} else {
 					if v.spellbook[idx].Unavailable {
@@ -1288,9 +1292,16 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					v.clearArmedCast()
 					if entry := v.spellbook[idx]; in.PrimaryDouble && entry.SelfCastable {
 						// A double-click casts a self-castable spell on each selected
-						// holder, through the order the cast cursor's press makes.
+						// holder, through the order the cast cursor's press makes. A
+						// carried scroll of the spell is read instead, for no mana
+						// (R2-ENGINE-5803).
 						var orders []order
-						for _, e := range bookCasters(presentSelected(v.sel, v.entities), entry.ID) {
+						present := presentSelected(v.sel, v.entities)
+						read := v.readBookScrolls(present, entry.Scrolls)
+						for _, e := range bookCasters(present, entry.ID) {
+							if read[e.ID] {
+								continue
+							}
 							orders = append(orders, order{kind: orderKindCast, entity: e.ID, victim: e.ID, spell: entry.ID})
 						}
 						v.selectedSpell = 0

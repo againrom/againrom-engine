@@ -21,6 +21,9 @@ type MapChoiceWords struct {
 	Title, OK, Cancel, Empty   string
 	ColName, ColSize, ColLevel string
 	Chat, Players              string
+	// Mark is the installed picture beside the chosen row; nil keeps the
+	// engine's own.
+	Mark *image.RGBA
 }
 
 // MapChoiceItem is one row of the multiplayer map choice list: Source is the
@@ -57,15 +60,18 @@ var (
 	mapChoicePanel        = image.Rect(36, 16, 604, 464)
 	mapChoiceTitleBox     = image.Rect(72, 24, 568, 52)
 	mapChoiceListArg      = image.Rect(72, 72, 544, 72)
-	mapChoiceColumns      = []int{60, 20, 20}
-	mapChoiceChatHead     = image.Pt(72, 216)
-	mapChoiceChatArg      = image.Rect(72, 234, 350, 234)
-	mapChoiceChatInput    = image.Rect(72, 336, 374, 360)
-	mapChoicePlayersHead  = image.Pt(386, 216)
-	mapChoicePlayersArg   = image.Rect(386, 234, 544, 234)
-	mapChoiceMessage      = image.Rect(72, 366, 568, 386)
-	mapChoiceOKRect       = image.Rect(160, 396, 256, 420)
-	mapChoiceNoRect       = image.Rect(384, 396, 480, 420)
+	// mapChoiceColumns put the size 300 and the level 384 right of the row's
+	// start, 4 inside the list (R2-ENGINE-5859): as many points as the row's
+	// text is wide.
+	mapChoiceColumns     = []int{304 - listTextX, 84, 84 - listTextX}
+	mapChoiceChatHead    = image.Pt(72, 216)
+	mapChoiceChatArg     = image.Rect(72, 234, 350, 234)
+	mapChoiceChatInput   = image.Rect(72, 336, 374, 360)
+	mapChoicePlayersHead = image.Pt(386, 216)
+	mapChoicePlayersArg  = image.Rect(386, 234, 544, 234)
+	mapChoiceMessage     = image.Rect(72, 366, 568, 386)
+	mapChoiceOKRect      = image.Rect(160, 396, 256, 420)
+	mapChoiceNoRect      = image.Rect(384, 396, 480, 420)
 	// mapUnavailableInk draws a map the session's level bounds refuse.
 	mapUnavailableInk = popupHintInk
 	// mapChoiceLocalInk draws the local player's name in the Players list:
@@ -75,7 +81,7 @@ var (
 		{id: mapChoiceChatInputControl, rect: mapChoiceChatInput},
 	}
 	// mapChoiceHostIcon is the computer icon drawn at the left of the selected
-	// map row through the shared icon painter (DIV-6526).
+	// map row for an install without the original's picture.
 	mapChoiceHostIcon = editorIcon{rows: []string{
 		"############",
 		"#kkkkkkkkkk#",
@@ -277,10 +283,11 @@ func mapChoicePage(w MapChoiceWords) SavePage {
 	if w.Extras {
 		stops := columnStops(mapChoiceColumns, mapChoiceListArg.Dx()-2*listTextX)
 		baseX := mapChoiceListArg.Min.X + listTextX
+		nameX := mapChoiceListArg.Min.X + listMarkInset + listMarkText
 		page.Panel, page.List, page.Message = mapChoicePanel, mapChoiceListArg, mapChoiceMessage
 		page.Texts = []PageText{
 			{Text: w.Title, Box: mapChoiceTitleBox, Ink: townShellText},
-			{Text: w.ColName, At: image.Pt(baseX+stops[0], 54), Ink: loadSelectedText},
+			{Text: w.ColName, At: image.Pt(nameX, 54), Ink: loadSelectedText},
 			{Text: w.ColSize, At: image.Pt(baseX+stops[1], 54), Ink: loadSelectedText},
 			{Text: w.ColLevel, At: image.Pt(baseX+stops[2], 54), Ink: loadSelectedText},
 			{Text: w.Chat, At: mapChoiceChatHead, Ink: loadSelectedText},
@@ -324,28 +331,30 @@ func (f *flow) chooseMap() {
 }
 
 // mapChoiceRowsOf builds the map choice rows; selected is the row the computer
-// icon marks (DIV-6526).
-func mapChoiceRowsOf(items []MapChoiceItem, selected int, extras bool) ([]SaveEntry, []PickerRow) {
+// icon marks (R2-ENGINE-5862).
+func mapChoiceRowsOf(items []MapChoiceItem, selected int, w MapChoiceWords) ([]SaveEntry, []PickerRow) {
 	entries := make([]SaveEntry, len(items))
 	rows := make([]PickerRow, len(items))
 	for i, item := range items {
 		entries[i] = SaveEntry{Name: item.Source, Label: item.Row.Text}
 		rows[i] = item.Row
-		rows[i].IconCell = extras
+		rows[i].IconFree = w.Extras
 		if !rows[i].Choosable && rows[i].Ink == (color.RGBA{}) {
 			rows[i].Ink = mapUnavailableInk
 		}
 	}
-	mapChoiceIcons(rows, selected, extras)
+	mapChoiceIcons(rows, selected, w)
 	return entries, rows
 }
 
 // mapChoiceIcons puts the computer icon on the selected row alone, as the
 // owner's original page shows it, and clears it from every other row.
-func mapChoiceIcons(rows []PickerRow, selected int, extras bool) {
+func mapChoiceIcons(rows []PickerRow, selected int, w MapChoiceWords) {
 	var icon *image.RGBA
-	if extras {
-		icon = mapChoiceHostIconImage()
+	if w.Extras {
+		if icon = w.Mark; icon == nil {
+			icon = mapChoiceHostIconImage()
+		}
 	}
 	for i := range rows {
 		rows[i].Icon = nil
@@ -360,7 +369,7 @@ func (f *flow) syncMapChoiceIcon() {
 	if f.loadList == nil {
 		return
 	}
-	mapChoiceIcons(f.loadList.Rows(), f.loadList.Selection(), f.mapChoiceWords().Extras)
+	mapChoiceIcons(f.loadList.Rows(), f.loadList.Selection(), f.mapChoiceWords())
 }
 
 func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string) {
@@ -370,7 +379,7 @@ func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string
 			selected = idx
 		}
 	}
-	entries, rows := mapChoiceRowsOf(items, selected, f.mapChoiceWords().Extras)
+	entries, rows := mapChoiceRowsOf(items, selected, f.mapChoiceWords())
 	f.saves = entries
 	if f.loadList == nil {
 		f.loadList = NewPicker(rows).SetWindow(mapChoiceVisibleRows)

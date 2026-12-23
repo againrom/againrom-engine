@@ -2453,10 +2453,14 @@ func (w *World) stepAutoCasts(released map[EntityID]bool) {
 				w.entities[i].AutoSpell = 0
 			}
 		}
-		if released[w.entities[i].ID] || !w.autoCastMoment(i) {
+		if released[w.entities[i].ID] || !w.autoCastMoment(i) || w.autoCastOrdered(i) {
 			continue
 		}
-		w.autoCast(i)
+		// An idle mage asks for support once a group pass; an attacking one
+		// asks from its attack (R2-ENGINE-5790, R2-ENGINE-397).
+		if w.entities[i].HasAttackTarget || tickClocks[w.game.tickClock].scriptPassStep(w) {
+			w.autoCastSupport(i)
+		}
 	}
 }
 
@@ -2660,7 +2664,9 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	}
 	// A computer mage's unbidden heal is supportCast's (AI-963, R2-ENGINE-2041).
 	_, computer := w.computerSupport(w.entities[ci])
-	if heal, ok := w.unarmedHeal(ci); ok && !computer && !underCommand(w.entities[ci]) && !w.inCombat(ci) {
+	// The second game's idle heal is the support choice's own first step
+	// (R2-ENGINE-5796).
+	if heal, ok := w.unarmedHeal(ci); ok && w.game.healArm == healArmHumanUnits && !computer && !underCommand(w.entities[ci]) && !w.inCombat(ci) {
 		order = append(order, heal)
 	}
 	if hasArmed && !armedFirst {
@@ -2729,11 +2735,21 @@ func (w *World) idleHealArm(ci int) bool {
 // player's mage then tries the Player's automatic-casting level, which is Off
 // in a first-game state that stores none (DIV-3006).
 func (w *World) autoCast(ci int) {
-	if !isMage(w.entities[ci]) {
-		return
+	if !w.autoCastOrdered(ci) {
+		w.autoCastSupport(ci)
 	}
-	if _, using := w.structureUseIndex(w.entities[ci].ID); using {
-		return
+}
+
+// autoCastBars reports a unit that makes no unbidden cast at all.
+func (w *World) autoCastBars(ci int) bool {
+	_, using := w.structureUseIndex(w.entities[ci].ID)
+	return using || !isMage(w.entities[ci])
+}
+
+// autoCastOrdered tries the armed row and the first game's idle heal.
+func (w *World) autoCastOrdered(ci int) bool {
+	if w.autoCastBars(ci) {
+		return false
 	}
 	order := w.autoCastOrder(ci)
 	if w.entities[ci].ActorState == actorStateSupport {
@@ -2742,10 +2758,15 @@ func (w *World) autoCast(ci int) {
 	}
 	for _, rule := range order {
 		if w.autoCastRule(ci, rule) {
-			return
+			return true
 		}
 	}
-	if _, computer := w.computerSupport(w.entities[ci]); !computer {
+	return false
+}
+
+// autoCastSupport tries the support choice of a mage no computer plays.
+func (w *World) autoCastSupport(ci int) {
+	if _, computer := w.computerSupport(w.entities[ci]); !computer && !w.autoCastBars(ci) {
 		w.idleSupport(ci)
 	}
 }
@@ -2774,8 +2795,8 @@ func (w *World) stepComputerSupport(claimed map[EntityID]bool) {
 }
 
 // supportWhileAttacking is the attack route's support gate: an attacking mage
-// tries support only while its attack range is below 2 (R2-ENGINE-397,
-// DIV-3009). A mage without an attack target passes.
+// tries support only while its attack range is below 2 (R2-ENGINE-397).
+// A mage without an attack target passes.
 func (w *World) supportWhileAttacking(ci int) bool {
 	return !w.entities[ci].HasAttackTarget || w.attackRange(ci) < 2
 }

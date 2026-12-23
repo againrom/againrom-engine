@@ -134,6 +134,54 @@ func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) 
 	return out
 }
 
+// sackClasses are the item classes of a random sack with the draw each one
+// lies below and its tries for a price in range (R2-ENGINE-5809).
+var sackClasses = [...]struct {
+	kind  Kind
+	below float64
+	tries int
+}{{Weapon, 0.4, 51}, {Armor, 0.65, 51}, {Shield, 0.8, 51}, {Magic, 1, 21}}
+
+// sackMagicRows is the last MagicItems row a random sack draws: the books and
+// the first eight scrolls. sackPieces admits every class and material.
+const (
+	sackMagicRows = 13
+	sackPieces    = 1<<(classShift+classCount) - 1
+)
+
+// SackItem is one item of a random sack: a class, then rows of it until one
+// costs least to most; the last one drawn stands at any price. Weapon rows 13
+// and 14 are left out (R2-ENGINE-5809).
+func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
+	share, c := float64(rnd())/32767, 0
+	for c < len(sackClasses)-1 && share >= sackClasses[c].below {
+		c++
+	}
+	class := sackClasses[c]
+	var rows []Item
+	if class.kind == Magic {
+		for row := 1; row <= sackMagicRows; row++ {
+			rows = append(rows, Item{Table: Magic, Row: row})
+		}
+	} else {
+		t.eachPiece(class.kind, sackPieces, func(row int) bool {
+			return class.kind != Weapon || row != 13 && row != 14
+		}, func(it Item) { rows = append(rows, it) })
+	}
+	if len(rows) == 0 {
+		return sim.ItemInstance{}, false
+	}
+	var it Item
+	for range class.tries {
+		it = rows[picks(rnd).Intn(len(rows))]
+		it.Count, it.Price = 1, int32(t.Price(it))
+		if it.Price >= least && it.Price <= most {
+			break
+		}
+	}
+	return t.Instance(it)
+}
+
 // lead preloads a nonempty magic category: books at 2, six potions at 51..100.
 func (t Tables) lead(cat Category, cands []Item, src shopstock.Source) []Item {
 	if cat.Mask&kindMagic == 0 {
@@ -189,7 +237,7 @@ func (t Tables) make(it Item, cat Category, src shopstock.Source) (Item, bool) {
 // points priced on their own, the price cap, and a cast's level within the
 // item's level field (R2-ENGINE-265). The value of an ordinary effect, the
 // add rule, the weighted cast budget (100x mage, 10x fighter) and the
-// effect-repeat rule are the first game's (DIV-4329).
+// effect-repeat rule are the first game's; the repeat is R2-ENGINE-5856.
 func (t Tables) enchant() shopstock.Enchant {
 	e := shopstock.Enchant{
 		CastSpells:     castSpells,
@@ -207,8 +255,8 @@ func (t Tables) enchant() shopstock.Enchant {
 	return e
 }
 
-// effectRepeat is the effect-repeat rule the enchant applies: the first
-// game's, a repeated kind taking the held entry's place (DIV-4329).
+// effectRepeat is the effect-repeat rule the enchant applies in both games: a
+// repeated kind takes the held entry's place (R2-ENGINE-5856).
 const effectRepeat = shopstock.RepeatReplace
 
 // enchantBase is it as the enchant starts it (R2-ENGINE-711): price P, the

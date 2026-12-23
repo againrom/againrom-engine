@@ -37,7 +37,11 @@ type SpellPresentation struct {
 	// counts every class (MAGIC-758).
 	BookFigureClasses []int32
 	LastInstallClass  int32
-	effects           []EffectPresentation
+	// BookDurationSep joins the two durations of the book popup, and with
+	// StoneCurseFromZero Stone Curse's least one is 0 there (R2-ENGINE-5821).
+	BookDurationSep    string
+	StoneCurseFromZero bool
+	effects            []EffectPresentation
 }
 
 // CountsFigures reports a class whose spells the popup's figures count. A mod's
@@ -256,7 +260,7 @@ var burstLightSteps = []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 1
 var firstSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)),
 	NamedRows: len(rules.SpellProfile(rules.SpellGameFirst)), BookRows: rules.SpellBookRows(rules.SpellGameFirst), DrainLifeAliasRow: 11,
-	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80,
+	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80, BookDurationSep: "-",
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},
@@ -278,7 +282,7 @@ var firstSpellPresentation = SpellPresentation{
 // The second game's set: R2-ENGINE-445..448, R2-ENGINE-394. Lives other
 // than the chain's 13 and Blizzard's 16, the trail-free travel of 18 and
 // 40, the overlay join and LastSoundRow's silent slots are chosen:
-// DIV-3102..3104, DIV-3106. Teleport's two records of 21 updates are
+// DIV-3103, DIV-3104, DIV-3106. Teleport's two records of 21 updates are
 // R2-ENGINE-703's; Heal's and Drain Life's one update R2-ENGINE-691's. A cast
 // object no row names ends on its first update: the packet's life word is 0,
 // from a unit caster or any other (R2-ENGINE-691, R2-ENGINE-1520,
@@ -286,6 +290,7 @@ var firstSpellPresentation = SpellPresentation{
 var secondSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)),
 	BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
+	BookDurationSep: " -", StoneCurseFromZero: true,
 	SignedDamageCaption: true, NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},

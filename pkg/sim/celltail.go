@@ -104,7 +104,10 @@ func (w *World) ImportOriginalCellTails(tails []CellTail) error {
 // world rather than of the order the writes happened in, and the digest is
 // taken over exactly the bytes that form produces.
 //
-// NO VALUE IS REFUSED. There is no test in front of the store — not on the
+// A game that stores cell entries refuses a cell whose plane bit 0 is set, as
+// a Wall of Earth sets it (R2-ENGINE-4852, R2-ENGINE-5807).
+//
+// NO VALUE IS REFUSED. There is no other test in front of the store — not on the
 // spell, not on the power, and not on a cell that lies outside this world's own
 // bounds, because the key is a packed byte pair and every packing names some
 // cell of the 256x256 space the key can address. Runtime footprint entry reads
@@ -112,7 +115,11 @@ func (w *World) ImportOriginalCellTails(tails []CellTail) error {
 // initial installed-data writer's separate block-plane gate.
 func (w *World) setCellTail(in ScriptInstant) {
 	key := tailKey(in.Args[2], in.Args[3])
-	entry := w.game.cellEntries && w.savedCellPlanes != nil && w.createSavedCell(key) == ""
+	planes := w.game.cellEntries && w.savedCellPlanes != nil
+	if planes && w.savedCellPlanes.Dynamic[key]&1 != 0 {
+		return
+	}
+	entry := planes && w.createSavedCell(key) == ""
 	w.writeCellTail(key, w.cellTailBytes(in.Args))
 	if entry {
 		// A written event owns its cell's entry, and the write refreshes the

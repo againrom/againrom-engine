@@ -118,10 +118,13 @@ type missionKeyPolicy struct {
 	// store names the game's keys in the profile settings.
 	store     string
 	shortcuts ShortcutLayout
+	// f10Alt is what the F10 quick key asks of Alt: nothing in the second game
+	// (R2-ENGINE-5840).
+	f10Alt keyMod
 }
 
 var missionKeyPolicies = map[missionKeyAction]missionKeyPolicy{
-	missionKeyPatrol: {games: firstGameKeys, store: "FirstGameKeys", shortcuts: FirstShortcutLayout},
+	missionKeyPatrol: {games: firstGameKeys, store: "FirstGameKeys", shortcuts: FirstShortcutLayout, f10Alt: modFree},
 	missionKeyPickup: {games: secondGameKeys, orders: modFree, store: "SecondGameKeys", shortcuts: SecondShortcutLayout},
 }
 
@@ -269,10 +272,14 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		key := shortcutKey(slot)
 		name := strings.ToLower(key.String())
 		ordinal := policy.shortcuts.Ordinal(slot)
+		alt := modFree
+		if key == ebiten.KeyF10 {
+			alt = policy.f10Alt
+		}
 		table = append(table,
-			missionKeyBinding{name: name, key: key, ctrl: modFree, shift: modFree, alt: modFree, action: missionKeyShortcut, arg: ordinal, index: slot},
-			missionKeyBinding{name: name, key: key, ctrl: modHeld, shift: modFree, alt: modFree, action: missionKeyBindSpell, arg: ordinal, index: slot},
-			missionKeyBinding{name: name, key: key, ctrl: modFree, shift: modHeld, alt: modFree, action: missionKeyBindItem, arg: ordinal, index: slot})
+			missionKeyBinding{name: name, key: key, ctrl: modFree, shift: modFree, alt: alt, action: missionKeyShortcut, arg: ordinal, index: slot},
+			missionKeyBinding{name: name, key: key, ctrl: modHeld, shift: modFree, alt: alt, action: missionKeyBindSpell, arg: ordinal, index: slot},
+			missionKeyBinding{name: name, key: key, ctrl: modFree, shift: modHeld, alt: alt, action: missionKeyBindItem, arg: ordinal, index: slot})
 	}
 	rows := table[:0]
 	for _, b := range table {

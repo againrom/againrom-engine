@@ -109,10 +109,17 @@ func TestInvisibleTargetCannotBeAcquiredAndBreaksAnExistingAttack(t *testing.T) 
 
 	w.entities[0].HasAttackTarget = true
 	w.entities[0].AttackTarget = 2
+	// A begun swing asks no sight: its blow falls (R2-ENGINE-5800).
 	w.entities[0].AttackPhase = AttackCharging
 	w.entities[0].AttackCountdown = 1
 	Step(w, nil)
-	if w.entities[0].HasAttackTarget || w.entities[1].HP != 100 {
+	if !w.entities[0].HasAttackTarget || w.entities[1].HP != 90 {
+		t.Fatalf("a begun swing at a hidden victim: held=%v victim hp=%d, want the blow",
+			w.entities[0].HasAttackTarget, w.entities[1].HP)
+	}
+	w.entities[0].AttackPhase, w.entities[0].AttackCountdown = AttackReady, 0
+	Step(w, nil)
+	if w.entities[0].HasAttackTarget || w.entities[1].HP != 90 {
 		t.Fatalf("existing attack survived invisibility: held=%v victim hp=%d",
 			w.entities[0].HasAttackTarget, w.entities[1].HP)
 	}

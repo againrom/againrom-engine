@@ -156,6 +156,33 @@ modder or developer can notice gets no entry.
 - [BASE] A save holding a number too large for the original's format is now written as a .savx file, so nothing in it is lost. In the second game this includes a save made beside the strongest skeleton archers of mission 77.
 - [ROM2] The strongest creatures now keep their damage in a save as the original writes it, and a save of the original gives them their true damage; before, a loaded one could strike far too weakly.
 - [BASE] A mod's items may now give damage, to-hit, defence and absorption up to a thousand million, and its creatures up to 2147483647. The modding guide lists how far each number goes.
+- [ROM2] A mage on his own heals and casts his protections less often while he has nobody to attack, as in the original; in a fight he still tries at every step.
+- [ROM2] A blow at a creature without a health maximum lands now, and it earns no experience.
+- [BASE] A swing that has begun lands even when its target turns invisible or makes peace before the blow falls.
+- [ROM2] On the Russian server's network maps Slow takes speed off another player's hero by the caster's power, as in the original.
+- [ROM2] A bag that appears by itself on a network map holds weapons, armour, shields, books or scrolls as in the original, or gold when it holds nothing else.
+- [ROM2] A double-click on a known spell in the book uses the hero's scroll of that spell when he carries one: the cast costs no mana and takes one scroll.
+- [BASE] A spell cast by a building or by the mission itself is heard only when the original sends it: a bolt, a ball or lightning, not a healing or a blessing.
+- [ROM2] In the shops Shift counts when a drag lifts the item, as in the first game: hold it at the start of the drag to take the whole stack.
+- [ROM2] Holding one button of the main menu and moving to another one shows the other one's caption.
+- [ROM2] Alt with F10 works as F10 alone: the quick spell or item of that key.
+- [ROM2] A duration in the spell card that falls exactly between two tenths of a second is rounded up, as in the original.
+- [ROM2] People in the inn keep their seats after a talk until you enter the inn again.
+- [ROM2] The lizard on the druids' square moves and makes its sounds.
+- [ROM2] In the druids' shop the pointer finds the shelves and the keeper where the original does.
+- [ROM2] A double-click on a book cell filled by a scroll reads the scroll on the hero himself when the spell may be cast on him.
+- [ROM2] The quest card of a network map draws the box, the check and the cross of the objectives window beside each quest, and a finished quest is written in white.
+- [ROM2] The spell book's card of Stone Curse shows its duration from 0 to the longest one, as in the original.
+- [ROM2] A defeat shows its report at once, also while a dialogue is open; before, the open dialogue and the waiting ones came first.
+- [ROM2] Players Killed on the multiplayer character page shows the number the original shows.
+- [ROM2] Select map to play draws the original's computer beside the chosen map, places the size and the level as the original does and takes the level words from your game's files.
+- [BASE] The multiplayer character list keeps its background still while the rows scroll, and the row under the pointer turns yellow; New Character has the colour of the other rows.
+- [ROM2] With units selected, Ctrl over an enemy shows the swarm pointer and a click sends the units to that place fighting on the way; with Ctrl and Alt held together over the ground Alt wins.
+- [BASE] While a spell from the book is ready, holding Alt gives a move, Ctrl an attack on a unit or a swarm over the ground, and Shift a selection on empty ground.
+- [ROM2] The name over a unit and the words over a quest target stand a little higher above the health bar, in tighter rows.
+- [ROM2] In the inn the description of a worn item follows the picture of the figure one pixel to the right, as in the original.
+- [ROM2] A saved game holds the standing state of the hero and his companions and a new hero's mana reserve as the original writes them.
+- [ROM2] A trap or teleport that a mission sets on a cell closed by a Wall of Earth is not set, as in the original.
 
 ### For developers
 

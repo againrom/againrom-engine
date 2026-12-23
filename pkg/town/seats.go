@@ -72,10 +72,13 @@ type SeatCard struct {
 // corner at Rect's corner, or centred in Rect when Centre is set, moved by
 // Offset and clipped to Rect.
 type SeatFigure struct {
-	Rect   Rect     `json:"rect"`
-	Offset Point    `json:"offset"`
-	Centre bool     `json:"centre"`
-	Cite   []string `json:"cite"`
+	Rect   Rect  `json:"rect"`
+	Offset Point `json:"offset"`
+	Centre bool  `json:"centre"`
+	// SlotShift moves the map of worn slots the pointer reads off the drawn
+	// figure (R2-ENGINE-5835).
+	SlotShift Point    `json:"slot-shift"`
+	Cite      []string `json:"cite"`
 }
 
 // Count is the number of seats.

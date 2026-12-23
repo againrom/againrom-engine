@@ -162,12 +162,15 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 	if !rule.Area && rule.Delivery != 2 {
 		w.markSpellEffect(vi, rule.ID)
 	}
-	ev := ScriptCastEvent{Spell: rule.ID, FromX: int32(c.FromX), FromY: int32(c.FromY), ToX: x, ToY: y, Victims: victims}
+	// The temporary caster sends its cast to the client for Delivery 2 alone;
+	// another spell shows and sounds only by what it leaves (MAGIC-287,
+	// R2-ENGINE-5701).
+	ev := ScriptCastEvent{Spell: rule.ID, FromX: int32(c.FromX), FromY: int32(c.FromY), ToX: x, ToY: y, Victims: victims, Silent: rule.Delivery != 2}
 	if c.AtUnit && rule.Delivery == 2 && spellArmOf(rule.arm()).form == formFlight {
 		ev.AtUnit, ev.Target = true, c.Target
 	}
 	if c.Announced {
-		ev.Building, ev.Target, ev.Silent = true, c.Target, rule.Delivery != 2
+		ev.Building, ev.Target = true, c.Target
 	}
 	obs.recordScriptCast(ev)
 }

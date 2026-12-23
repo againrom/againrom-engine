@@ -32,6 +32,16 @@ type MissionScreen struct {
 	// StillNumerals keeps a damage figure at its place beside the unit
 	// (R2-ENGINE-5745); off, it rises and drifts aside (ANIM-NUM-020).
 	StillNumerals bool
+	// Pointer is what Ctrl and Alt do to the pointer over the map.
+	Pointer PointerKeys
+}
+
+// PointerKeys are the two rules of the mission pointer the games do not
+// share. The zero value is the first game's (AI-CURSOR-226): Ctrl leaves the
+// attack pointer over a hostile unit, and on the ground Ctrl stands before Alt.
+// The second game's Ctrl swarms there and its Alt always wins (R2-ENGINE-5823).
+type PointerKeys struct {
+	CtrlSwarmsFoe, AltFirst bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of

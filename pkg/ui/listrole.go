@@ -95,7 +95,7 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 		shownOn:  ScreenLoad,
 		page:     func(f *flow) SavePage { return mapChoicePage(f.mapChoiceWords()) },
 		list: func(f *flow, _ pageView) listing {
-			entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords().Extras)
+			entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords())
 			message := ""
 			if len(items) == 0 {
 				message = f.mapChoiceWords().Empty
@@ -251,7 +251,7 @@ func (f *flow) characterRows(pageView) listing {
 	if list := f.pages.characterFiles.List; list != nil {
 		saves, message = list()
 	}
-	rows := append(labelRows(saves), PickerRow{Text: f.characterPage().New, Choosable: true, NewRow: true})
+	rows := append(labelRows(saves), PickerRow{Text: f.characterPage().New, Choosable: true})
 	return listing{saves: saves, rows: rows, message: message}
 }
 

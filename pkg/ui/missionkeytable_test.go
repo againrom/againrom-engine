@@ -66,7 +66,11 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 	slotRows := func(profile string) (rows []string) {
 		for slot, key := range []string{"f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"} {
 			n := strconv.Itoa(shortcutOrdinal(missionKeyProfiles[profile], slot))
-			rows = append(rows, key+" no-ctrl no-shift no-alt = spell "+n, key+" ctrl no-shift no-alt = bind-spell "+n, key+" no-ctrl shift no-alt = bind-item "+n)
+			alt := " no-alt"
+			if profile != "" && key == "f10" {
+				alt = "" // R2-ENGINE-5840
+			}
+			rows = append(rows, key+" no-ctrl no-shift"+alt+" = spell "+n, key+" ctrl no-shift"+alt+" = bind-spell "+n, key+" no-ctrl shift"+alt+" = bind-item "+n)
 		}
 		return rows
 	}

@@ -286,8 +286,8 @@ func (a *Assets) Overlay(s State) (img *image.RGBA, at image.Rectangle, ok bool)
 }
 
 // Compose renders one menu frame: the base brooch bitmap over the whole 640x480
-// frame, then at most one button overlay at its own rectangle, then that
-// button's caption when the layout has one.
+// frame, then at most one button overlay at its own rectangle, then the caption
+// of that button, or of the named one, when the layout has one.
 //
 // The overlay is copied OPAQUELY (draw.Src, not draw.Over): the overlays are
 // opaque 24-bit rectangles and no blend is decoded, so none is invented.
@@ -300,11 +300,14 @@ func (a *Assets) Compose(s State) *image.RGBA {
 	}
 	draw.Draw(dst, dst.Bounds(), a.Base, a.Base.Bounds().Min, draw.Src)
 
+	named := s.Named
 	if img, at, ok := a.Overlay(s); ok {
 		draw.Draw(dst, at, img, img.Bounds().Min, draw.Src)
-		if c := a.Captions[s.Selected-1]; c != nil {
-			draw.Draw(dst, a.Layout.CaptionAt, c, c.Bounds().Min, draw.Src)
-		}
+		named = s.Selected
+	}
+	if named >= 1 && named <= ButtonCount && a.Captions[named-1] != nil {
+		c := a.Captions[named-1]
+		draw.Draw(dst, a.Layout.CaptionAt, c, c.Bounds().Min, draw.Src)
 	}
 	return dst
 }

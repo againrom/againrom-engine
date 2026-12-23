@@ -320,6 +320,53 @@ func secondUnitManaReserve(h *formHolding, i int) (uint32, bool) {
 	return maximum, err == nil
 }
 
+// secondNewHeroManaReserve is the word of a hero built in the first town and
+// not yet placed: his whole mana, stored before he has an owner
+// (R2-ENGINE-5853). A hero a file or a mission gave keeps his own.
+func secondNewHeroManaReserve(h *formHolding, i int) (uint32, bool) {
+	if h.s.Mission != 0 || uint16(i+1) != h.hero || len(h.s.Party) == 0 || h.s.Party[0].Kept != nil {
+		return 0, false
+	}
+	maximum, err := savedStructureValue(&h.doc.Objects[i], "ManaMax")
+	return maximum, err == nil
+}
+
+// secondStoodState is the state word +0x50 the stand-down stores.
+const secondStoodState = 12
+
+// secondPartyState is a party member's state word where the engine keeps no
+// order of his. A mission's placement stands each living member down before
+// the first save (R2-ENGINE-5850), and the town stands a new companion down
+// where the constructor's word stays the new hero's alone (R2-ENGINE-5854).
+func secondPartyState(h *formHolding, i int) (uint32, bool) {
+	r := &h.doc.Objects[i]
+	raw, err := savedActorRaw(r, "U50", 4)
+	if err != nil {
+		return 0, false
+	}
+	state, hero := binary.LittleEndian.Uint32(raw), uint16(i+1) == h.hero
+	if h.s.Mission == 0 {
+		return secondStoodState, state == townBuiltState && !hero
+	}
+	health, err := savedStructureValue(r, "Health")
+	return secondStoodState, state == 0 && err == nil && int16(health) > 0 && (hero || h.carriedMember(i))
+}
+
+// carriedMember reports whether record i is a member the party brought into
+// the mission, by the map id his record holds.
+func (h *formHolding) carriedMember(i int) bool {
+	id, err := savedStructureValue(&h.doc.Objects[i], "T08")
+	if err != nil {
+		return false
+	}
+	for n := range h.s.CurrentPartyIDs {
+		if n < len(h.s.Party) && h.s.Party[n].Saved != nil && uint32(h.s.Party[n].Saved.MapUnitID) == id {
+			return true
+		}
+	}
+	return false
+}
+
 // secondItemWords writes each current item's +0xe and +0x47 to its record.
 func secondItemWords(h *formHolding) error {
 	for _, row := range h.items {

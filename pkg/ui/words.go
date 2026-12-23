@@ -101,6 +101,9 @@ type Words struct {
 	QuestFailed string
 	QuestLost   string
 	QuestReward string
+	// MapLevels are patch.txt rows 0x62 to 0x65, the words of a map's level in
+	// Select map to play; empty keeps the engine's (R2-ENGINE-5859).
+	MapLevels [4]string
 	// QuestNone is the one line of the QUESTS card with no quest; QuestReturn
 	// the line posted once a quest is done and its reward not taken.
 	QuestNone       string

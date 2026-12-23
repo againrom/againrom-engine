@@ -294,7 +294,7 @@ func (v *Viewer) composeNumeral(damage int, c color.RGBA, look numeralLook) *ima
 		r := look.ramp(c)
 		ramp = &r
 	}
-	return v.composeOverUnit(look.font, []string{strconv.Itoa(damage)}, c, look.shadow, DamageNumeralShadow, ramp)
+	return v.composeOverUnit(look.font, []string{strconv.Itoa(damage)}, 0, c, look.shadow, DamageNumeralShadow, ramp)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the

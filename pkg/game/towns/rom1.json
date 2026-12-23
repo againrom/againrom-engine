@@ -383,7 +383,7 @@
        {"hook": "offer-on-entry", "cite": ["DIV-157"]}
      ],
      "exit": [{"hook": "trade-cancel", "cite": ["SHOP-LIFE-013", "DIV-1527"]}],
-     "shop": {"money-last": true, "shelf-gems": true, "shift-at-lift": true, "cite": ["SHOP-SCREEN-036", "SHOP-SCREEN-033", "SHOP-225", "SHOP-236", "owner"]},
+     "shop": {"money-last": true, "shelf-gems": true, "cite": ["SHOP-SCREEN-036", "SHOP-SCREEN-033", "SHOP-225", "SHOP-236", "owner"]},
      "art": [
        {"name": "pack", "format": "picture", "key": "graphics/interface/invframe.bmp", "size": [480, 90], "transparent": "black", "cite": ["SHOP-SCREEN-032", "owner"]},
        {"name": "shelf", "format": "picture", "key": "graphics/interface/shopinv.bmp", "cite": ["SHOP-SCREEN-032", "SHOP-227"]},

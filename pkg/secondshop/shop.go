@@ -300,35 +300,17 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 		tables = append(tables, table{Weapon, kindStaff, func(row int) bool { return param(t.Weapons, row, colWeaponUse)&1 == 0 }})
 	}
 	for _, tb := range tables {
-		coll := t.equipment(tb.kind)
-		if c.Mask&tb.bit == 0 || coll == nil {
+		if c.Mask&tb.bit == 0 {
 			continue
 		}
-		for row := 1; row < coll.Len(); row++ {
-			if tb.keep != nil && !tb.keep(row) {
-				continue
+		t.eachPiece(tb.kind, c.Mask, tb.keep, func(it Item) {
+			if tb.kind == Armor && excluded(it.Class, it.Material, it.Row) {
+				return
 			}
-			raw := coll.EntryRaw(row)
-			for class := 0; class < classCount; class++ {
-				if c.Mask&(1<<(classShift+class)) == 0 || 2*class+1 >= len(raw) {
-					continue
-				}
-				word := int(raw[2*class]) | int(raw[2*class+1])<<8
-				for bit := 0; bit < materialBits; bit++ {
-					m := materialOfBit(bit)
-					if c.Mask&(1<<bit) == 0 || word&(1<<m) == 0 {
-						continue
-					}
-					if tb.kind == Armor && excluded(class, m, row) {
-						continue
-					}
-					it := Item{Table: tb.kind, Row: row, Class: class, Material: m}
-					if value, _ := t.basePrice(it); admit(it, int64(value)) {
-						out = append(out, it)
-					}
-				}
+			if value, _ := t.basePrice(it); admit(it, int64(value)) {
+				out = append(out, it)
 			}
-		}
+		})
 	}
 	// The magic admission keeps books and scrolls by price, enchanted or
 	// not (R2-ENGINE-941).
@@ -351,6 +333,32 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 		}
 	}
 	return out
+}
+
+// eachPiece visits the equipment pieces of kind whose class and material the
+// mask holds and the row admits; keep, when given, chooses the rows.
+func (t Tables) eachPiece(kind Kind, mask uint32, keep func(row int) bool, visit func(Item)) {
+	coll := t.equipment(kind)
+	if coll == nil {
+		return
+	}
+	for row := 1; row < coll.Len(); row++ {
+		if keep != nil && !keep(row) {
+			continue
+		}
+		raw := coll.EntryRaw(row)
+		for class := 0; class < classCount; class++ {
+			if mask&(1<<(classShift+class)) == 0 || 2*class+1 >= len(raw) {
+				continue
+			}
+			word := int(raw[2*class]) | int(raw[2*class+1])<<8
+			for bit := 0; bit < materialBits; bit++ {
+				if m := materialOfBit(bit); mask&(1<<bit) != 0 && word&(1<<m) != 0 {
+					visit(Item{Table: kind, Row: row, Class: class, Material: m})
+				}
+			}
+		}
+	}
 }
 
 // scroll is whether it is a scroll: a MagicItems row i+5 or i+34 of a spell

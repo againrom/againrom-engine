@@ -662,8 +662,8 @@ const minHP int32 = -2147483648
 func (w *World) advanceAttack(i int, obs *castObs) {
 	e := &w.entities[i]
 
-	// A victim absent from the entity list, taken off the map or invisible to
-	// this actor drops the order. One past -10 does not (standDownFromBodies).
+	// A victim absent from the entity list, taken off the map or, between two
+	// swings, invisible to this actor drops the order. One past -10 does not (standDownFromBodies).
 	structure := e.AttackTargetKind == AttackTargetStructure
 	ti := -1
 	var position Entity
@@ -679,8 +679,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
-		// A loaded order on a vetoed victim ends here.
-		if ti >= 0 && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
+		// A loaded order on a vetoed victim ends here, and so does an attack on
+		// a hidden one; a begun swing asks neither until its recovery ends
+		// (R2-ENGINE-5800).
+		begun := e.AttackPhase == AttackCharging || e.AttackPhase == AttackCasting || e.AttackPhase == AttackRelaxing
+		if ti >= 0 && !w.entities[ti].OffMap && (begun || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
@@ -910,7 +913,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	attackerID, victimID := a.ID, t.ID
-	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(t.MaxHP < 0 && w.game.blow.negativeMaxBlows) {
+	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(w.game.blow.unguardedMaxBlows && (t.MaxHP < 0 || t.MaxHP == 0 && t.HP > 0)) {
 		return
 	}
 	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {
@@ -1029,10 +1032,10 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 // blowRule is a game's gates in resolveBlow (firstGameBlow,
 // secondGameBlow).
 type blowRule struct {
-	// negativeMaxBlows: a blow lands on a target whose maximum health is
-	// below zero and pays the award of the unguarded division
-	// (R2-ENGINE-2913).
-	negativeMaxBlows bool
+	// unguardedMaxBlows: a blow lands on a target whose maximum health is
+	// zero or below. Below zero it pays the award of the unguarded division
+	// (R2-ENGINE-2913), at zero none (R2-ENGINE-3035).
+	unguardedMaxBlows bool
 	// flyerRefusal: a Human or Humanoid attacker that is not a mage and
 	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
 	// R2-ENGINE-3747; refusesFlyerBlow).
@@ -1067,7 +1070,7 @@ func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
 
 var firstGameBlow = blowRule{}
 
-var secondGameBlow = blowRule{negativeMaxBlows: true, flyerRefusal: true}
+var secondGameBlow = blowRule{unguardedMaxBlows: true, flyerRefusal: true}
 
 // blowValue is the physical pair's value and makes its draws. Bless that takes
 // effect gives base plus spread, Curse the base; the spread draws only when

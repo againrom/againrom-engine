@@ -110,11 +110,9 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 }
 
 // TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll checks the
-// three remaining DIV-6200 differences on the second game's multiplayer
-// screens: TCP/IP Settings composes Select Connection beneath it, the
-// unselected New Character row draws in the brighter ink, and the column's
-// top and bottom ornaments move with the scrolled rows while its middle
-// stays put.
+// second game's multiplayer screens: TCP/IP Settings composes Select
+// Connection beneath it, the New Character row draws in the ink of the other
+// rows, and the column stands still while the rows scroll (R2-ENGINE-5861).
 func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T) {
 	countPixels := func(pix *image.RGBA, r image.Rectangle, c color.RGBA) int {
 		n := 0
@@ -206,9 +204,8 @@ func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T)
 		t.Fatal("Select Connection's window leaves no pixel different from the plain page")
 	}
 
-	// The unselected New Character row draws bright yellow; the character
-	// rows keep the loader's dull gold, and the selected New row keeps the
-	// selected look.
+	// The unselected New Character row draws the loader's gold as the character
+	// rows do, and the selected New row the selected look.
 	build := multiplayerApps(t)["second"]
 	build.flow.menuFont = gameMenuTestFont()
 	l := setupCharacterFrame(build, []SaveEntry{{Name: "b.a2c", Label: "Beta"}, {Name: "a.a2c", Label: "Alpha"}})
@@ -220,11 +217,8 @@ func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T)
 		t.Fatal(err)
 	}
 	row := func(a *App, i int) image.Rectangle { return a.pageListBox(a.flow.loadView()).Row(i) }
-	if n := countPixels(pix, row(build, 2), characterNewInk); n == 0 {
-		t.Fatal("the unselected New Character row draws no bright yellow pixel")
-	}
-	if n := countPixels(pix, row(build, 1), characterNewInk); n != 0 {
-		t.Fatal("an unselected character row draws the New Character's bright ink")
+	if n := countPixels(pix, row(build, 2), l.Loader.RowInk.RGBA()); n == 0 {
+		t.Fatal("the unselected New Character row draws no gold pixel")
 	}
 	if n := countPixels(pix, row(build, 1), l.Loader.RowInk.RGBA()); n == 0 {
 		t.Fatal("an unselected character row draws no dull gold pixel")
@@ -239,16 +233,11 @@ func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := countPixels(pix, row(build, 2), characterNewInk); n != 0 {
-		t.Fatal("the selected New Character row still draws the bright ink")
-	}
 	if n := countPixels(pix, row(build, 2), l.Loader.Selected.RGBA()); n == 0 {
 		t.Fatal("the selected New Character row draws no selected ink")
 	}
 
-	// With more rows than fit, scrolling moves the column's top and bottom
-	// ornaments with the rows, clipped to the column box, and the middle
-	// stays put; an unscrolled list stands as the whole picture.
+	// With more rows than fit, the scrolled list leaves the column whole.
 	scroll := multiplayerApps(t)["second"]
 	scroll.flow.menuFont = gameMenuTestFont()
 	saves := make([]SaveEntry, 16)
@@ -293,13 +282,9 @@ func TestMpRestSettingsOverSelectNewCharacterBrightAndColumnScroll(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := scrolled.RGBAAt(box.Min.X+20, 20), col.RGBAAt(20, 20+offset); got != want {
-		t.Fatalf("top ornament pixel %v, want the picture's displaced %v", got, want)
-	}
-	if got, want := scrolled.RGBAAt(box.Min.X+20, 350), col.RGBAAt(20, 350+offset); got != want {
-		t.Fatalf("bottom ornament pixel %v, want the picture's displaced %v", got, want)
-	}
-	if got, want := scrolled.RGBAAt(box.Min.X+20, 240), col.RGBAAt(20, 240); got != want {
-		t.Fatalf("column middle pixel %v, want the picture's unchanged %v", got, want)
+	for _, y := range []int{20, 240, 350} {
+		if got, want := scrolled.RGBAAt(box.Min.X+20, y), col.RGBAAt(20, y); got != want {
+			t.Fatalf("scrolled column pixel y=%d %v, want the picture's %v", y, got, want)
+		}
 	}
 }

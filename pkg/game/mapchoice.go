@@ -1,9 +1,13 @@
 package game
 
-import "againrom/pkg/ui"
+import (
+	"image"
+
+	"againrom/pkg/ui"
+)
 
 // mapChoiceWords resolves the multiplayer map choice page's title, column,
-// panel, button and empty-list captions from the engine's word tables (DIV-5197).
+// panel, button and empty-list captions from the engine's word tables.
 func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
 	selector := f.textSelector()
 	extras := filesOf(f.savedGame()).multiplayerMaps.Extras
@@ -22,16 +26,42 @@ func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
 		ColLevel: encodeEngineWord(f.Words.Engine.Text("mapchoice.col.level"), selector),
 		Chat:     encodeEngineWord(f.Words.Engine.Text("mapchoice.chat"), selector),
 		Players:  encodeEngineWord(f.Words.Engine.Text("mapchoice.players"), selector),
+		Mark:     f.mapChoiceMark(),
 	}
 }
 
+// mapChoiceMark is the picture beside the chosen map, or nil for a game whose
+// screens name none (R2-ENGINE-5862).
+func (f *FrontEnd) mapChoiceMark() *image.RGBA {
+	if f.Archives == nil || f.Archives.Containers == nil {
+		return nil
+	}
+	d := ScreensDescription(f.profile())
+	if d.Art("map-choice") == nil {
+		return nil
+	}
+	set, err := loadScreen(f.Archives.artSource(), d, "map-choice")
+	if err != nil {
+		return nil
+	}
+	return rgbaOf(set.Picture("mark"))
+}
+
+// mapChoiceLevelWords are the words of levels 1 to 4: the install's where it
+// has them (R2-ENGINE-5859), else the engine's.
 func (f *FrontEnd) mapChoiceLevelWords() [4]string {
-	return [4]string{
+	words := [4]string{
 		f.Words.Engine.Text("mapchoice.level.1"),
 		f.Words.Engine.Text("mapchoice.level.2"),
 		f.Words.Engine.Text("mapchoice.level.3"),
 		f.Words.Engine.Text("mapchoice.level.4"),
 	}
+	for i := range words {
+		if s := f.Words.MapLevels[i]; s != "" {
+			words[i] = s
+		}
+	}
+	return words
 }
 
 // MultiplayerMapChoice filters the front end's map list by the installed game's

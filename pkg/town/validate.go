@@ -778,6 +778,15 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 				return err
 			}
 		}
+		if a.RouteFrames != nil {
+			if a.Route == nil || slices.ContainsFunc(a.RouteFrames, func(l []int) bool { return len(l) == 0 || slices.Min(l) < 0 }) {
+				return fail("a route of lists needs a route and frames in each list")
+			}
+			if err := n.needDraw(where, a.Route.Draw); err != nil {
+				return err
+			}
+			return n.needArt(where, a.Art)
+		}
 		if a.Frames <= 0 || a.First == nil || a.Wait == nil || a.Route == nil {
 			return fail("a route needs frames, first, wait and route")
 		}

@@ -331,8 +331,6 @@ type ShopScreenView struct {
 	ShelfBack, ShelfForward bool
 	// TableOffset is the first table place the strip shows.
 	TableOffset int
-	// ShiftAtLift reads a drag's Shift when its item is lifted (SHOP-225).
-	ShiftAtLift bool
 	// PackBack and PackForward say whether the strip can turn that way; a
 	// corner that cannot shows its resting cap instead of the arrow.
 	PackBack, PackForward bool
@@ -459,7 +457,7 @@ const (
 // stack; a pack click without it wears or uses the unit. ShopClick reads it on a shelf, table or pack cell and ShopDrag on
 // such an origin; every other control ignores it. ShopControlAt never sets it
 // — it is a hit test with no notion of a held key — so the caller fills it in
-// from the release frame's input, or a drag's lift under ShiftAtLift.
+// from a click's release frame, or from a drag's lift.
 type ShopControl struct {
 	Kind  ShopControlKind
 	Index int

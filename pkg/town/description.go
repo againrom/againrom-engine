@@ -331,6 +331,10 @@ type ActorSpec struct {
 	Route *PickSpec `json:"route"`
 	// RouteSounds names the slot each route requests at its start.
 	RouteSounds []string `json:"route-sounds"`
+	// RouteFrames are the routes as lists of frames, in place of Frames, First
+	// and Wait: at rest the actor stands on frame zero and the next schedule
+	// starts a list; a pick past the lists starts the last one.
+	RouteFrames [][]int `json:"route-frames"`
 
 	// room programs: loop, alternating, selector, priority, bounce, cycle,
 	// target and training. An alternating actor with Choice in place of
@@ -567,8 +571,7 @@ type RegionSpec struct {
 // merchant items on the table on shelf backs; LabelOffset and ValueOffset
 // move each command plaque's label and value lines; CentreCaptions centres
 // each line on its plaque's midpoint; ShelfGems dims a shelf scroll gem when
-// it cannot turn. ShiftAtLift reads a drag's Shift when the item is lifted,
-// not when it is released.
+// it cannot turn.
 type ShopSpec struct {
 	SpeechDir      string   `json:"speech-dir"`
 	MoneyLast      bool     `json:"money-last"`
@@ -578,7 +581,6 @@ type ShopSpec struct {
 	LabelOffset    [4]Point `json:"label-offset"`
 	ValueOffset    [4]Point `json:"value-offset"`
 	CentreCaptions bool     `json:"centre-captions"`
-	ShiftAtLift    bool     `json:"shift-at-lift"`
 	Cite           []string `json:"cite"`
 }
 

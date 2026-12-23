@@ -882,7 +882,8 @@ func (g *Families) Shown(s *Scene, name string) (sheet string, frame int, at ima
 // one frame, and past Frames the route ends with the cursor back at zero. A
 // start keeps the cursor it finds, so a start while running changes the route
 // without rewinding, and the cursor -1 of entry first reaches frame zero. It
-// draws frame Frames*route+cursor while both are nonnegative.
+// draws frame Frames*route+cursor while both are nonnegative. With RouteFrames
+// a route is its own list, started from its first frame once the last ended.
 type Route struct {
 	still
 	spec   *ActorSpec
@@ -899,7 +900,17 @@ func (r *Route) reset(s *Scene) {
 
 func (r *Route) enter(s *Scene, now time.Time) {
 	r.reset(s)
-	r.Clock, r.Wait = now, s.wait(*r.spec.First)
+	if r.spec.RouteFrames == nil {
+		r.Clock, r.Wait = now, s.wait(*r.spec.First)
+	}
+}
+
+// length is the number of frames of the running route.
+func (r *Route) length() int {
+	if r.spec.RouteFrames != nil {
+		return len(r.spec.RouteFrames[r.Route])
+	}
+	return r.spec.Frames
 }
 
 func (r *Route) activeNow() bool { return r.Active }
@@ -907,11 +918,18 @@ func (r *Route) activeNow() bool { return r.Active }
 func (r *Route) phase(s *Scene, phase, name string, now time.Time) {
 	switch phase {
 	case "schedule":
-		if r.Clock.IsZero() || !elapsed(now.Sub(r.Clock), r.Wait, r.spec.Wait.Compare) {
-			return
+		if lists := r.spec.RouteFrames; lists != nil {
+			if r.Active {
+				return
+			}
+			r.Route, r.Active, r.Cursor = min(s.amount(*r.spec.Route), len(lists)-1), true, 0
+		} else {
+			if r.Clock.IsZero() || !elapsed(now.Sub(r.Clock), r.Wait, r.spec.Wait.Compare) {
+				return
+			}
+			r.Route, r.Active, r.Clock = s.amount(*r.spec.Route), true, now
+			r.Wait = s.wait(*r.spec.Wait)
 		}
-		r.Route, r.Active, r.Clock = s.amount(*r.spec.Route), true, now
-		r.Wait = s.wait(*r.spec.Wait)
 		if r.Route >= 0 && r.Route < len(r.spec.RouteSounds) {
 			s.sound(r.spec.RouteSounds[r.Route], "")
 		}
@@ -920,7 +938,7 @@ func (r *Route) phase(s *Scene, phase, name string, now time.Time) {
 			return
 		}
 		r.Cursor++
-		if r.Cursor >= r.spec.Frames {
+		if r.Cursor >= r.length() {
 			r.Cursor, r.Route, r.Active = 0, -1, false
 		}
 	}
@@ -928,6 +946,12 @@ func (r *Route) phase(s *Scene, phase, name string, now time.Time) {
 
 // Shown answers the frame the route draws, and false while it draws none.
 func (r *Route) Shown() (int, bool) {
+	if lists := r.spec.RouteFrames; lists != nil {
+		if r.Route < 0 {
+			return 0, true
+		}
+		return lists[r.Route][r.Cursor], true
+	}
 	if r.Route < 0 || r.Cursor < 0 {
 		return 0, false
 	}

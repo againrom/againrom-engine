@@ -186,7 +186,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			knower := spellKnower{rule: sim.SpellRule{ID: spell}}
 			for _, rule := range rules {
 				if rule.ID == spell {
-					knower = spellKnower{rule, sim.SpellCharacteristicsAtPower(mapload.SpellGameOf(table), mapload.TableRules(table), rule, power)}
+					knower = spellKnower{rule: rule, c: sim.SpellCharacteristicsAtPower(mapload.SpellGameOf(table), mapload.TableRules(table), rule, power)}
 					break
 				}
 			}
@@ -265,7 +265,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 				for _, rule := range mapload.SpellRules(table) {
 					if rule.ID == id {
 						c := sim.ScrollCharacteristics(mapload.SpellGameOf(table), mapload.TableRules(table), rule, power)
-						lines = spellDetailsLines([]spellKnower{{rule, c}}, lines, &words, scrollDetails, nil)
+						lines = spellDetailsLines([]spellKnower{{rule: rule, c: c}}, lines, &words, scrollDetails, nil)
 						break
 					}
 				}

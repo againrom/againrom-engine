@@ -109,6 +109,8 @@ type RoomFigure struct {
 	Rect    image.Rectangle
 	Offset  image.Point
 	Centre  bool
+	// SlotShift is how far the map of worn slots stands off the picture.
+	SlotShift image.Point
 }
 
 // Origin is where a figure of size stands: its top-left corner.

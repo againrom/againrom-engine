@@ -35,7 +35,7 @@ func TestUnitLabelSlotsSitOverTheHealthBarOfSmallAndLargeUnits(t *testing.T) {
 	if len(placed) != 2 {
 		t.Fatalf("%d labels placed, want the two living units'", len(placed))
 	}
-	twoLines := 2*v.font.Height() + messageLinePad
+	twoLines := unitLabelPitch + v.font.Height()
 	var above [2]int
 	for i, u := range units[:2] {
 		p, ink := placed[i], v.unitLabels[i].Ink
@@ -61,8 +61,8 @@ func TestUnitLabelSlotsSitOverTheHealthBarOfSmallAndLargeUnits(t *testing.T) {
 		bar, _ := terrain.StatusBarRect(terrain.HealthBar, u.Cell.X, u.Cell.Y, numeralGrid, numeralGrid, u.Art)
 		top := image.Pt(bar.Min.X+bar.Dx()/2, bar.Min.Y).Add(shift)
 		r, _ := v.placeArm(u.Cell, image.Rectangle{Min: top, Max: top.Add(image.Pt(1, 1))})
-		if want := image.Pt(int(r.X)-b.Dx()/2, int(r.Y)-unitLabelBarGap-b.Dy()); p.At != want {
-			t.Errorf("unit %d label at %v, want %v (centred one row over its bar)", u.ID, p.At, want)
+		if want := image.Pt(int(r.X)-b.Dx()/2, int(r.Y)-unitLabelRise-unitLabelPitch); p.At != want {
+			t.Errorf("unit %d label at %v, want %v (centred, its lower row 15 over the bar's top)", u.ID, p.At, want)
 		}
 		mid := image.Pt(0, u.Cell.Y*terrain.CellSize+terrain.CellSize/2).Add(shift)
 		centre, _ := v.placeArm(u.Cell, image.Rectangle{Min: mid, Max: mid.Add(image.Pt(1, 1))})
@@ -77,7 +77,7 @@ func TestUnitLabelSlotsSitOverTheHealthBarOfSmallAndLargeUnits(t *testing.T) {
 		small.Glyphs[k].Pixels[k%12] = text.Pixel{Level: text.MaxLevel, Painted: true}
 	}
 	v.SetLabelFont(small)
-	if got := v.unitLabelPlacements()[0].Pic.Bounds().Dy(); got != 2*small.Height()+messageLinePad {
+	if got := v.unitLabelPlacements()[0].Pic.Bounds().Dy(); got != unitLabelPitch+small.Height() {
 		t.Errorf("label is %d rows with a label font, want two lines of %d", got, small.Height())
 	}
 	v.SetUnitLabels(nil)

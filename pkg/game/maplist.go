@@ -474,7 +474,7 @@ func MultiplayerMapsFromDir(root string, rule MultiplayerMapRule) (kept []MapEnt
 // MapPickerRows builds ui.PickerRow values from entries. When levelFmt is
 // non-empty, each row appends the formatted Word74 level (R2-ENGINE-1842).
 // titleOnly leads each row with the map's recorded title alone, keeping the
-// file name when the title is empty (DIV-6526).
+// file name when the title is empty.
 func MapPickerRows(entries []MapEntry, selector int, levelFmt string, titleOnly bool) []ui.PickerRow {
 	rows := make([]ui.PickerRow, 0, len(entries))
 	for _, e := range entries {

@@ -387,7 +387,7 @@ func TestReleaseSecondTownDruidPersonWaits(t *testing.T) {
 // frame 61*route+cursor from cursor -1 for 61 admitted steps; it ends with
 // cursor 0 and waits 10000..19999 ms, so a later start shows its second
 // frame first, and a start while it runs keeps the cursor (R2-ENGINE-256).
-// The lizard draws its first sprite frame (DIV-2984).
+// The lizard runs its own four lists (R2-ENGINE-5834).
 func TestReleaseSecondTownDruidBugRoutes(t *testing.T) {
 	_, _, s, now := secondTownThree(t, 60)
 	d, sq := druidScene(t, s)

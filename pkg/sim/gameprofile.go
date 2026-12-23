@@ -203,7 +203,7 @@ type gameProfile struct {
 	// (DIV-5176).
 	cellMoveSkipsOrigin bool
 	// bookListsScrolls: the book shows a carried scroll at its spell's cell
-	// (R2-ENGINE-766, R2-SESSION-229, DIV-4732).
+	// (R2-ENGINE-766, R2-SESSION-229).
 	bookListsScrolls bool
 	// blow: the blow's gates (resolveBlow).
 	blow blowRule

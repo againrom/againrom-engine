@@ -20,6 +20,9 @@ type missionMessagePolicy struct {
 	immediate  bool
 	specials   int
 	deathOrder bool
+	// defeatAtOnce puts a defeat's report up over an open dialogue and before
+	// the messages that wait (R2-ENGINE-5824).
+	defeatAtOnce bool
 	// deathLines makes the install's character-dead lines the return offer of a
 	// session map; a campaign map posts none (R2-ENGINE-5484, AI-1559).
 	deathLines bool
@@ -33,7 +36,7 @@ type missionMessagePolicy struct {
 // notice owns the screen.
 var (
 	latchMessagePolicy  = missionMessagePolicy{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true}
-	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, deathLines: true}
+	reportMessagePolicy = missionMessagePolicy{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, deathLines: true, defeatAtOnce: true}
 )
 
 type missionMessageEffect uint8
@@ -148,7 +151,8 @@ const (
 )
 
 // settleNotices samples every step, even while a notice is open. Outcomes
-// latch before delivery and show after it. Acknowledgement drains retained
+// latch before delivery and show after it, but for a defeat the policy puts up
+// at once. Acknowledgement drains retained
 // messages without resampling latches or deciding another outcome.
 func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 	m := mw.mission
@@ -180,6 +184,13 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 
 		raised := m.ann.Sample(mw.world)
 		mw.acceptMissionMessages(raised, messageLatches)
+		if p.defeatAtOnce && m.announced && m.outcome == sim.OutcomeLost && !m.outcomeShown {
+			if m.open {
+				mw.closeNotice()
+			}
+			mw.showOutcome()
+			return
+		}
 	} else if stage == messageAcknowledge && p.retain {
 		mw.closeNotice()
 	} else if stage == messageAcknowledge {

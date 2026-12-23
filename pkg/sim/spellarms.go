@@ -263,7 +263,7 @@ var spellArms = [...]spellArm{
 		lastingDuration: true, creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionCurse}, second: renews},
 	{arm: 28, applies: true, atActor: true, attachAward: true, magnitude: slowMagnitude, formulaMagnitude: true, lastingDuration: true,
 		creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionSpeed},
-		second: secondArmRow{keepsLarger: true, noCaption: true}},
+		second: secondArmRow{keepsLarger: true, noCaption: true, versusTicks: true, versusMagnitude: func(power int32) int32 { return -(power / 10) }}},
 	{arm: armSummon, applies: true, atActor: true, summon: true, second: renews},
 }
 

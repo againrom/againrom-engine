@@ -101,8 +101,8 @@ func TestSpellPopupFoldsDamageRangeDurationAndMana(t *testing.T) {
 	ruleA, ruleB := rule, rule
 	ruleA.DamageMin, ruleA.DamageMax = 2, 4
 	ruleB.DamageMin, ruleB.DamageMax = 3, 4
-	a := spellKnower{ruleA, sim.SpellCharacteristics{ManaCost: 5, Range: 6, Duration: 16, DamageMin: 2, DamageMax: 4}}
-	b := spellKnower{ruleB, sim.SpellCharacteristics{ManaCost: 9, Range: 8, Duration: 32, DamageMin: 3, DamageMax: 4}}
+	a := spellKnower{rule: ruleA, c: sim.SpellCharacteristics{ManaCost: 5, Range: 6, Duration: 16, DamageMin: 2, DamageMax: 4}}
+	b := spellKnower{rule: ruleB, c: sim.SpellCharacteristics{ManaCost: 9, Range: 8, Duration: 32, DamageMin: 3, DamageMax: 4}}
 	got := spellPopupLines([]spellKnower{a, b}, "Fire", &w, originalBookIDs)
 	want := []string{"Fire", "Mana cost: 9", "Damage: 5-8", "Range: 6-8", "Duration:   1.0-  2.0"}
 	if !reflect.DeepEqual(got, want) {
@@ -113,7 +113,7 @@ func TestSpellPopupFoldsDamageRangeDurationAndMana(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("equal knowers = %q, want %q", got, want)
 	}
-	zero := spellKnower{rule, sim.SpellCharacteristics{ManaCost: 5}}
+	zero := spellKnower{rule: rule, c: sim.SpellCharacteristics{ManaCost: 5}}
 	got = spellPopupLines([]spellKnower{zero}, "Fire", &w, originalBookIDs)
 	if want := []string{"Fire", "Mana cost: 5"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("zero maxima = %q, want %q", got, want)

@@ -407,6 +407,7 @@ const (
 	questPanelInset = 16
 	questMarkX      = 28
 	questMarkSize   = 24
+	questMarkRise   = 2 // above the quest's first line (R2-ENGINE-5839)
 	questTextX      = 54
 	questTextW      = 266
 	questPanelTop   = 21
@@ -523,13 +524,16 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick, cross image
 	marks := make([]int, len(q.lines))
 	for i, s := range q.lines {
 		rowInk := ink
+		if tickMask(q.done, i) != 0 {
+			rowInk = messageInkColor(MessageWhite)
+		}
 		if tickMask(q.failed, i) != 0 {
 			rowInk = questFailedInk
 		}
 		rows, end := questLines(f, []string{s}, image.Pt(questTextX, y), questTextW, pitch, rowInk)
 		lines = append(lines, rows...)
 		rowH := max(end-y, questMarkSize)
-		marks[i] = y + (rowH-questMarkSize)/2
+		marks[i] = y - questMarkRise
 		y += rowH
 	}
 	box := image.Rect(0, 0, questPanelW+shadow, tipFrameHeight(y-messageLinePad+questPanelInset+shadow))

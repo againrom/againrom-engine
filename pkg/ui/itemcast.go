@@ -67,6 +67,20 @@ func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast) {
 	}
 }
 
+// readBookScrolls has each present unit read its own scroll on itself and
+// answers which units did.
+func (v *Viewer) readBookScrolls(present []MapEntity, scrolls []BookItemCastUnit) map[uint32]bool {
+	read := make(map[uint32]bool, len(scrolls))
+	for _, s := range scrolls {
+		if v.itemCastSink == nil || !v.itemCastOwnerPresent(present, s.Owner) {
+			continue
+		}
+		v.itemCastSink(s.Owner, s.Index, s.Key, s.Owner, 0, 0, false)
+		read[s.Owner] = true
+	}
+	return read
+}
+
 // bookLitSpell is the spell whose cell reads as pressed: the armed scroll's
 // when a book cell holds that scroll, else the selected spell.
 func (v *Viewer) bookLitSpell() uint32 {

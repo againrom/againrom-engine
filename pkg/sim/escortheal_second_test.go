@@ -81,8 +81,9 @@ func TestADefenderWalksToHealAChargeOutOfReach(t *testing.T) {
 	}
 }
 
-// TestUnarmedAutoHealResolvesTheGamesHeal is the same for the unarmed
-// auto-heal.
+// TestUnarmedAutoHealResolvesTheGamesHeal: the row the unarmed heal asks for
+// is the game's own, though the second game's idle mage heals through its
+// support choice (R2-ENGINE-5796).
 func TestUnarmedAutoHealResolvesTheGamesHeal(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		w, want := secondHealWorld(t, second)

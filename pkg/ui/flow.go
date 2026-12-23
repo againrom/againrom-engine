@@ -1173,7 +1173,11 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	v.SetDialogFrame(f.menuArt)
 	v.questMark = f.gameOptions.Checks[0]
 	v.questTick, v.questCross = f.gameOptions.Checks[1], nil
+	// The card draws the objectives window's three frames (R2-ENGINE-5839).
 	if f.menuArt != nil {
+		if m := f.menuArt.objectiveMark(0); m != nil {
+			v.questMark = m
+		}
 		if m := f.menuArt.objectiveMark(1); m != nil {
 			v.questTick = m
 		}

@@ -19,8 +19,9 @@ type ScriptCastEvent struct {
 	// Victims is a Prismatic Spray's victim cells in selection order, as
 	// CastEvent.Victims. Observation only; nothing reads it back.
 	Victims []CellPoint
-	// Building: a map building cast; Silent: such a cast of a delivery other
-	// than 2 plays no cast sound (ANIM-491). AtUnit: a script or cell cast
+	// Building: a map building cast; Silent: a cast of a delivery other than 2
+	// has no cast picture and no cast sound (ANIM-491, R2-ENGINE-5701). AtUnit:
+	// a script or cell cast
 	// aimed at Target.
 	Building, Silent, AtUnit bool
 	Target                   EntityID

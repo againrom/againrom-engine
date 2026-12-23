@@ -1,8 +1,0 @@
-# Divergences: client
-
-State: unknown. Game: second game. Row format: `docs/divergences/README.md`.
-
-| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
-|---|---|---|---|---|---|---|---|---|
-| DIV-4695 | item publication / second-game staff card with Stone Curse, line form | - | `R2-ENGINE-998` and `R2-ENGINE-999` (High / Medium), `R2-ENGINE-5318` and `R2-ENGINE-5314` (High for the strings, EN and RU): `Magic:`, `casts Stone Curse`, `Range: r`, `Duration: 0.0 -%5.1f`, in this order; the figure is a count of sixteenths. `R2-ENGINE-5167` (High / Medium): the helper is sprintf. How it rounds a figure ending in .25 or .75 to one decimal is not read | The card prints the original's lines in the original's order from the install's main.txt. A figure halfway between two decimals rounds to even (`spellDurationPair`) | UNKNOWN | Only the rounding of a tie in `%5.1f` is open; it reaches every Duration line of an item card | The original's rounding of a value ending in .25 and .75 under `%5.1f` | OPEN |
-| DIV-6276 | client / second-game mission keys pressed with Alt held | - | `R2-ENGINE-5378` (High / Medium, EN and RU): with Alt held 1..9, the numpad's digits, S and B..Y act; F10, with or without Alt, is passed on to the root window (`R2-ENGINE-1181`); every other key has only the system's default. What the root window does with F10 is not read | The second game's default mission rows follow the claim for the digits, S and the letters (DIV-4896). F10 alone is bound to nothing | UNKNOWN | Only F10 is open: the claim passes it on and does not say what it does | The mission's answer to F10 in the second game | OPEN |

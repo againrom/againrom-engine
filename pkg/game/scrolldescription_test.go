@@ -79,7 +79,7 @@ func TestScrollDescriptionFieldGrammarAndCaptionPrecedence(t *testing.T) {
 		{"slow is a valid descriptor", 28, sim.SpellCharacteristics{Power: 80}, []string{"C182: -6"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := spellDetailsLines([]spellKnower{{sim.SpellRule{ID: tc.id}, tc.c}}, nil, &words, scrollDetails, nil)
+			got := spellDetailsLines([]spellKnower{{rule: sim.SpellRule{ID: tc.id}, c: tc.c}}, nil, &words, scrollDetails, nil)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("details = %q, want %q", got, tc.want)
 			}
@@ -88,7 +88,7 @@ func TestScrollDescriptionFieldGrammarAndCaptionPrecedence(t *testing.T) {
 	// The second game's Stone Curse row runs its arm; its card halves the
 	// duration word and states the draw from nothing (R2-ENGINE-5167).
 	stone := sim.SpellRule{ID: 18, Arm: sim.SecondGameSpellArm(18)}
-	if got := spellDetailsLines([]spellKnower{{stone, sim.SpellCharacteristics{Duration: 480}}}, nil, &words, scrollDetails, nil); !slices.Equal(got, []string{"Duration: 0.0 - 15.0"}) {
+	if got := spellDetailsLines([]spellKnower{{rule: stone, c: sim.SpellCharacteristics{Duration: 480}}}, nil, &words, scrollDetails, nil); !slices.Equal(got, []string{"Duration: 0.0 - 15.0"}) {
 		t.Fatalf("Stone Curse scroll = %q", got)
 	}
 	ids := []uint16{24, 23, 27, 5, 14, 17}

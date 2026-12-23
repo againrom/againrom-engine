@@ -46,6 +46,10 @@ type SpellEntry struct {
 	// SelfCastable marks a spell whose unit-target cast may name its own
 	// caster: a double-click on its row casts it on each selected holder.
 	SelfCastable bool
+	// Scrolls are the selected units' carried scrolls of the cell's spell: a
+	// double-click on a self-castable row reads them in place of the book's
+	// cast (R2-ENGINE-4860, R2-ENGINE-5803).
+	Scrolls []BookItemCastUnit
 
 	// Icon is this spell's own picture, or nil for one that has none (0141;
 	// `MAGIC-ICON-024`). It arrives already CUT — the tier above takes it out

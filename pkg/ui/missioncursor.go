@@ -111,7 +111,7 @@ func (v *Viewer) missionHoverCursor() (string, bool) {
 	mask, hit, hasHit := v.hoverMask(v.cursorX, v.cursorY)
 	present := presentSelected(v.sel, v.entities)
 	return hoverCursorName(present, v.selectionSummary(), mask, hit, hasHit,
-		v.ctrlLatch, v.altLatch), true
+		v.ctrlLatch, v.altLatch, v.missionScreen.Pointer), true
 }
 
 // gestureCursorAt is the cursor a MAP CLICK at this frame position was made
@@ -152,7 +152,7 @@ func (v *Viewer) gestureCursorAt(x, y int) string {
 	mask, hit, hasHit := v.hoverMask(x, y)
 	present := presentSelected(v.sel, v.entities)
 	return hoverCursorName(present, v.selectionSummary(), mask, hit, hasHit,
-		v.ctrlLatch, v.altLatch)
+		v.ctrlLatch, v.altLatch, v.missionScreen.Pointer)
 }
 
 func (v *Viewer) armedMissionCursorAt(x, y int) (string, bool) {

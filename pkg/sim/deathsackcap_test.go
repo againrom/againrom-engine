@@ -105,7 +105,7 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("session sack pass spawned no random sack in 400 passes")
 	}
-	if s := got[0]; s.X < 10 || s.X > 22 || s.Y < 10 || s.Y > 22 || s.Gold < 100 || s.Gold > 500 {
+	if s := got[0]; s.X < 10 || s.X > 22 || s.Y < 10 || s.Y > 22 || len(s.Items) == 0 && (s.Gold < 100 || s.Gold > 500) || len(s.Items) != 0 && s.Gold != 0 {
 		t.Fatalf("spawned sack out of claimed bounds: %+v", s)
 	}
 	// Outside cooperative play the Russian server draws one SuperScroll sack

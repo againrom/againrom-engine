@@ -48,6 +48,9 @@ type secondCampaign struct {
 	// innBits is the inn page's copy of each option's high bit where Hire
 	// or Fire changed it during the current visit (R2-SESSION-191).
 	innBits map[int]bool
+	// innPage is the page's own list of options, taken at its entry; a talk
+	// changes the campaign and not the list (R2-ENGINE-5838).
+	innPage []innOffer
 	// talking is the inn talk the open conversation shows, nil when none
 	// is open; its end runs endInnTalk.
 	talking *innOffer

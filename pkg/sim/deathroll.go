@@ -9,11 +9,13 @@ import (
 // the chance, the price bounds and the kind mask of the draw. Use is not a
 // column: an Inn reward draw sets it to the visitor's class bit (1 fighter,
 // 2 mage) and the draw keeps only the equipment whose row use word holds that
-// bit; zero keeps every item (R2-ENGINE-3970). It is never encoded.
+// bit; zero keeps every item (R2-ENGINE-3970). Sack asks for one item of a
+// random sack instead of a list (R2-ENGINE-5809). Neither is encoded.
 type DeathItemRoll struct {
 	Chance, Min, Max int32
 	Mask             uint32
 	Use              uint8
+	Sack             bool
 }
 
 // DeathItemDraw answers the list a death's item draw generates for roll,

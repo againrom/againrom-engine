@@ -24,8 +24,12 @@ var (
 	UnitLabelPink = color.RGBA{R: 0xe7, G: 0x55, B: 0x7b, A: 0xff}
 )
 
-// unitLabelBarGap is the empty row between a label and its unit's health bar.
-const unitLabelBarGap = 1
+// A label's rows stand unitLabelPitch apart, the top of the lowest
+// unitLabelRise above the top of the unit's health bar (R2-ENGINE-5829).
+const (
+	unitLabelPitch = 10
+	unitLabelRise  = 15
+)
 
 // unitLabel is a held label and its composed picture.
 type unitLabel struct {
@@ -77,9 +81,10 @@ func (v *Viewer) unitLabelFont() *text.Font {
 }
 
 // composeOverUnit paints lines in font f centred one under another, each over
-// its shadow when shadow is above zero; a non-nil ramp draws the face through
-// DrawRamp in place of ink. Nil without a font or a painted line.
-func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink, shade color.RGBA, shadow int, ramp *text.Ramp) *image.RGBA {
+// its shadow when shadow is above zero, their tops pitch apart; a non-nil ramp
+// draws the face through DrawRamp in place of ink. Nil without a font or a
+// painted line.
+func (v *Viewer) composeOverUnit(f *text.Font, lines []string, pitch int, ink, shade color.RGBA, shadow int, ramp *text.Ramp) *image.RGBA {
 	if f == nil {
 		return nil
 	}
@@ -88,10 +93,7 @@ func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink, shade color.
 	for i, s := range lines {
 		w, h := f.Measure(s)
 		widths[i], width = w, max(width, w)
-		if i > 0 {
-			height += messageLinePad
-		}
-		height += h
+		height = i*pitch + h
 	}
 	if width <= 0 || height <= 0 {
 		return nil
@@ -108,7 +110,7 @@ func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink, shade color.
 		} else {
 			f.Draw(img, s, x, y, ink)
 		}
-		y += f.Height() + messageLinePad
+		y += pitch
 	}
 	return img
 }
@@ -149,15 +151,15 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 		smooth := v.textSmoothingEnabled && lf != nil
 		if l.pic == nil || l.font != lf || l.smoothing != smooth {
 			l.pic, l.blit, l.calls = glyphPicture(smooth, func() *image.RGBA {
-				return v.composeOverUnit(lf, l.labelLines(), l.Ink, color.RGBA{}, 0, nil)
+				return v.composeOverUnit(lf, l.labelLines(), unitLabelPitch, l.Ink, color.RGBA{}, 0, nil)
 			})
 			l.font, l.smoothing = lf, smooth
 		}
 		if l.pic == nil {
 			continue
 		}
-		b := l.pic.Bounds()
-		at := image.Pt(int(r.X)-b.Dx()/2, int(r.Y)-unitLabelBarGap-b.Dy())
+		above := unitLabelRise + unitLabelPitch*(len(l.labelLines())-1)
+		at := image.Pt(int(r.X)-l.pic.Bounds().Dx()/2, int(r.Y)-above)
 		out = append(out, numeralPlacement{Pic: l.pic, At: at, Blit: l.blit, Calls: l.calls})
 	}
 	return append(out, v.groupBadgePlacements()...)
@@ -228,7 +230,7 @@ func (v *Viewer) groupBadgePlacements() []numeralPlacement {
 		}
 		if b.pic == nil || b.font != lf || b.smoothing != smooth {
 			b.pic, b.blit, b.calls = glyphPicture(smooth, func() *image.RGBA {
-				return v.composeOverUnit(lf, []string{digits}, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, DamageNumeralShadowColor, 1, nil)
+				return v.composeOverUnit(lf, []string{digits}, 0, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, DamageNumeralShadowColor, 1, nil)
 			})
 			b.font, b.smoothing = lf, smooth
 		}

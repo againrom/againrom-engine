@@ -170,7 +170,7 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
-			Autocast: auto, Info: spellInfoLines(rule, characteristics, names[rule.ID], &w, rows)}
+			Autocast: auto, Info: spellPopupLines([]spellKnower{{rule: rule, c: characteristics, set: data.SpellPresentationOf(game)}}, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
 		// `MAGIC-ICON-024`). Four shipped spells are in no slot of the icon
 		// strip and therefore have no picture at all, and an install whose
@@ -193,7 +193,8 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 // Custom tables keep their row order. Availability is the selected books'
 // union; information comes from the first knower, or the primary otherwise.
 // A scroll fills the cell of a spell no selected actor knows; a known spell's
-// cell stays the book's own (DIV-4732).
+// cell stays the book's own, and its double-click reads the scroll
+// (R2-ENGINE-5803).
 func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity, table []sim.SpellRule, names map[uint16]string, w ui.Words, icon func(uint16) *image.RGBA, rows []uint16, scrolls ...sim.BookScroll) ([]ui.SpellEntry, bool) {
 	if len(selected) == 0 {
 		return nil, false
@@ -216,12 +217,12 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 					rule, known = resolved, true
 				}
 				if data.SpellPresentationOf(game).CountsFigures(e.Class) {
-					knowers = append(knowers, spellKnower{resolved, sim.SpellCharacteristicsFor(game, r, e, resolved)})
+					knowers = append(knowers, spellKnower{rule: resolved, c: sim.SpellCharacteristicsFor(game, r, e, resolved), set: data.SpellPresentationOf(game)})
 				}
 			}
 		}
 		if !known {
-			knowers = []spellKnower{{rule, sim.SpellCharacteristicsFor(game, r, selected[0], rule)}}
+			knowers = []spellKnower{{rule: rule, c: sim.SpellCharacteristicsFor(game, r, selected[0], rule), set: data.SpellPresentationOf(game)}}
 		}
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
@@ -232,6 +233,7 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		entry.Autocast = known && selected[0].AutoSpell != 0 && uint32(selected[0].AutoSpell) == entry.ID
 		if i := slices.IndexFunc(scrolls, func(s sim.BookScroll) bool { return s.Spell == rule.ID }); !known && i >= 0 {
 			entry.ItemCast = &ui.BookItemCast{Index: scrolls[i].Index, Key: itemCastKey(scrolls[i].Item)}
+			entry.SelfCastable = spellBookSelfCastable(rule)
 		}
 		if icon != nil {
 			entry.Icon = icon(rule.ID)
@@ -268,12 +270,9 @@ func (mw *mapWorld) bookScrolls(selected []sim.Entity) []sim.BookScroll {
 }
 
 // attachGroupScrolls records each carrying selected unit's own bag index on
-// a multi-unit selection's book scroll cells so each unit reads from its own
-// bag (R2-ENGINE-4315).
+// each cell of a carried spell, and on a multi-unit selection's item cast, so each
+// unit reads from its own bag (R2-ENGINE-4315, R2-ENGINE-5803).
 func (mw *mapWorld) attachGroupScrolls(book []ui.SpellEntry, selected []sim.Entity) {
-	if len(selected) <= 1 {
-		return
-	}
 	bySpell := make(map[uint16][]ui.BookItemCastUnit)
 	for _, e := range selected {
 		if e.Owner != mw.localSlot {
@@ -286,8 +285,10 @@ func (mw *mapWorld) attachGroupScrolls(book []ui.SpellEntry, selected []sim.Enti
 		}
 	}
 	for i := range book {
-		if book[i].ItemCast != nil {
-			book[i].ItemCast.Units = bySpell[uint16(book[i].ID)]
+		units := bySpell[uint16(book[i].ID)]
+		book[i].Scrolls = units
+		if book[i].ItemCast != nil && len(selected) > 1 {
+			book[i].ItemCast.Units = units
 		}
 	}
 }
@@ -405,11 +406,13 @@ const (
 type spellKnower struct {
 	rule sim.SpellRule
 	c    sim.SpellCharacteristics
+	// set is the game's presentation for a book popup, nil on an item's card.
+	set *data.SpellPresentation
 }
 
 // spellInfoLines is the popup of a spell known by one actor.
 func spellInfoLines(rule sim.SpellRule, c sim.SpellCharacteristics, name string, w *ui.Words, book []uint16) []string {
-	return spellPopupLines([]spellKnower{{rule, c}}, name, w, book)
+	return spellPopupLines([]spellKnower{{rule: rule, c: c}}, name, w, book)
 }
 
 // spellPopupLines composes the book popup (TEXT-080, TEXT-081): name and mana
@@ -420,7 +423,7 @@ func spellInfoLines(rule sim.SpellRule, c sim.SpellCharacteristics, name string,
 // every display push at the power the actor's cast takes: the damage pair the
 // cast rolls in, and the record's range and duration (TEXT-096), so a row that
 // carries damage columns states them whatever its effect arm (DIV-1882).
-// book is the book's own rows; only a row of it states a caption (DIV-4436).
+// book is the book's own rows; only a row of it states a caption (R2-ENGINE-5821).
 func spellPopupLines(knowers []spellKnower, name string, w *ui.Words, book []uint16) []string {
 	if name == "" {
 		name = "spell"
@@ -493,9 +496,16 @@ func spellDetailsLines(knowers []spellKnower, lines []string, w *ui.Words, conte
 	case item && sim.SpellArmStoneCurse(knowers[0].rule.Arm):
 		// The second game's card states an item cast's draw, 0 to half the
 		// fill's duration (R2-ENGINE-998, R2-ENGINE-5167).
-		lines = add(lines, spellLabelDuration, "0.0 -"+spellDurationPair(durMax/2, durMax/2))
+		lines = add(lines, spellLabelDuration, "0.0 -"+spellDurationPair(durMax/2, durMax/2, ""))
 	default:
-		lines = add(lines, spellLabelDuration, spellDurationPair(durMin, durMax))
+		sep := "-"
+		if set := knowers[0].set; set != nil {
+			sep = set.BookDurationSep
+			if set.StoneCurseFromZero && sim.SpellArmStoneCurse(knowers[0].rule.ArmID()) {
+				durMin = 0
+			}
+		}
+		lines = add(lines, spellLabelDuration, spellDurationPair(durMin, durMax, sep))
 	}
 	// The blocks run in this order and share one destination, so the last
 	// block that holds a value is the only caption shown.
@@ -549,12 +559,14 @@ func spellPair(lo, hi int64, format, sep string) string {
 	return fmt.Sprintf(first, lo) + sep + fmt.Sprintf(format, hi)
 }
 
-func spellDurationPair(lo, hi uint16) string {
-	one := func(v uint16) string { return fmt.Sprintf("%5.1f", float64(v)*0.0625) }
+func spellDurationPair(lo, hi uint16, sep string) string {
+	// A half of a tenth rounds up (R2-ENGINE-5842); sixteenths of a second are
+	// exact, so whole tenths are counted before the text is made.
+	one := func(v uint16) string { t := (uint32(v)*10 + 8) / 16; return fmt.Sprintf("%3d.%d", t/10, t%10) }
 	if lo == hi {
 		return one(lo)
 	}
-	return one(lo) + "-" + one(hi)
+	return one(lo) + sep + one(hi)
 }
 
 type spellCaption struct {

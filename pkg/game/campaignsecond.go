@@ -178,7 +178,7 @@ func (c destinationTownCampaign) innInput(innProfile) (options, hires []innOffer
 	if s == nil {
 		return nil, nil
 	}
-	return s.innOptions(), s.hires()
+	return s.pageOptions(), s.hires()
 }
 
 func (c destinationTownCampaign) bank() *secondCampaign {

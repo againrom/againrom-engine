@@ -257,8 +257,7 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 		segments = p.segments(0, 0)
 	default:
 		// No client ID: delivery 2 alone (MAGIC-287).
-		rule, ok := w.findSpell(uint32(ev.Spell))
-		if ev.Silent || !ev.Building && (!ok || rule.Delivery != 2) {
+		if rule, ok := w.findSpell(uint32(ev.Spell)); ev.Silent || !ok || rule.Delivery != 2 {
 			return
 		}
 		tx, ty := w.flightAim(ev.Target, ev.Building || ev.AtUnit, ev.ToX, ev.ToY)

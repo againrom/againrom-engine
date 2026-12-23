@@ -3027,14 +3027,10 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				// the item stays where the drag began: a town screen has no
 				// ground to drop the item upon (ITEM-DROP-008, DIV-088).
 				//
-				// held is the origin with the drag's Shift level: of the lift
-				// where the shop's rules say so (SHOP-225), else of this
-				// release frame, as a click reads it (DIV-046, DIV-047).
+				// held is the origin with the Shift level of the drag's lift
+				// (SHOP-225, R2-ENGINE-5820; DIV-046, DIV-047).
 				held := origin
-				held.Shift = in.ShiftHeld
-				if shopView.ShiftAtLift {
-					held.Shift = a.shopDragLiftShift
-				}
+				held.Shift = a.shopDragLiftShift
 				if onFrame {
 					// THE ORIGIN'S OWN IDENTITY IS ASKED FIRST, AND SEPARATELY FROM
 					// shopGridControlAt (round-2 adversarial review, tenth pass,

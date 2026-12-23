@@ -92,6 +92,11 @@
        {"name": "seam", "format": "picture", "key": "graphics/interface/crystall.bmp", "cite": ["owner"]}
      ],
      "cite": ["owner"]},
+    {"screen": "map-choice",
+     "art": [
+       {"name": "mark", "format": "picture", "key": "graphics/interface/server.bmp", "transparent": "black", "cite": ["R2-ENGINE-5862"]}
+     ],
+     "cite": ["R2-ENGINE-5862"]},
     {"screen": "main-menu",
      "art": [
        {"name": "base", "format": "picture", "key": "main/graphics/mainmenu/menu_.bmp", "size": [640, 480], "required": true, "cite": ["owner"]},

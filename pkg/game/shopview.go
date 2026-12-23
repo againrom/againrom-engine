@@ -132,7 +132,6 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 
 	t.tableBase = min(max(t.tableBase, 0), t.tableScrollMax())
 	v.TableOffset = t.tableBase
-	v.ShiftAtLift = t.pageRules().ShiftAtLift
 	for i := range v.Table {
 		if k := t.tableBase + i; k < len(table) {
 			v.Table[i] = t.labelled(t.shopPlaceCell(table[k]), table[k].ShopItem.Instance())

@@ -370,6 +370,8 @@ var secondFormHolders = []savedFormHolder{
 	// party Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
 	{class: "Unit", field: "UA0", site: holderValue, value: secondUnitManaReserve},
+	{class: "Human", field: "UA0", site: holderValue, value: secondNewHeroManaReserve},
+	{class: "Human", field: "U50", site: holderFirstWord, value: secondPartyState},
 	// DIV-4153: the campaign's bag in the hero's Inventory.
 	{class: "Human", field: "Inventory", site: holderRecords, records: secondCampaignBag},
 	// R2-ENGINE-410, R2-ENGINE-5224: the bag's insert index.
@@ -442,10 +444,8 @@ func secondMapActorKey(h *formHolding, i int) (uint32, bool) {
 	if h.s.Mission == 0 || err != nil || id == 0 || id > 0x9fff || uint16(i+1) == h.hero {
 		return 0, false
 	}
-	for n := range h.s.CurrentPartyIDs {
-		if n < len(h.s.Party) && h.s.Party[n].Saved != nil && uint32(h.s.Party[n].Saved.MapUnitID) == id {
-			return 0, false
-		}
+	if h.carriedMember(i) {
+		return 0, false
 	}
 	return h.rekeyed(i, 0x6000+id)
 }

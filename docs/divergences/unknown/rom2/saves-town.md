@@ -1,7 +1,0 @@
-# Divergences: saves town
-
-State: unknown. Game: second game. Row format: `docs/divergences/README.md`.
-
-| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
-|---|---|---|---|---|---|---|---|---|
-| DIV-4324 | ROM2 SAV / loaded town actor state | Owner: a town SAVE after a LOAD writes the hero's fields from the loaded document, never a constant | `R2-ENGINE-412` (High / Medium / Unknown): the reset at a victory stores +0x136 = 1 and clears +0x50, +0x54, +0x58 and +0x64 of each kept party member, and the steps read leave +0x138 as the mission left it. The town files of the first two corpora hold +0x50 0x0b, the later `game0030` holds 0 with +0x138 from 11307 to 11323. No claim names what stores 0x0b in a town | A town LOAD keeps each member's +0x50, +0x136, +0x138, +0x6c, movement block and order, and the Player colour, and the town SAVE writes them back. A member built in the town, and every member after a mission, gets the first game's constructor values: +0x50 0x0b, +0x136 1, +0x138 0 | UNKNOWN | After a mission the original leaves +0x138 as it was and clears +0x50; which town step then stores 0x0b, and whether the next mission's start resets +0x138, is not read | What stores +0x50 = 0x0b in a party member between a victory and a town SAVE, and whether a mission's start changes +0x138 before the first mana step | OPEN |

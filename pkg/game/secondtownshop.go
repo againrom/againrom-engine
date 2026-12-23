@@ -153,6 +153,12 @@ func secondDeathItems(t *mapload.Table) sim.DeathItemDraw {
 		if !ok {
 			return nil
 		}
+		if roll.Sack {
+			if it, ok := tables.SackItem(roll.Min, roll.Max, rnd); ok {
+				return []sim.ItemInstance{it}
+			}
+			return nil
+		}
 		return tables.DeathItems(roll.Min, roll.Max, roll.Mask, roll.Use, rnd)
 	}
 }

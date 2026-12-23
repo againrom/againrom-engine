@@ -408,7 +408,7 @@ func (v TownRoomView) candidateDollHover() DollHover {
 		return DollHover{}
 	}
 	f, m := v.Page.Person.Figure, v.CandidateSlotMask
-	return DollHover{At: f.Origin(image.Pt(m.W, m.H)), Clip: f.Rect, Mask: m, Info: v.CandidateSlotInfo,
+	return DollHover{At: f.Origin(image.Pt(m.W, m.H)).Add(f.SlotShift), Clip: f.Rect, Mask: m, Info: v.CandidateSlotInfo,
 		Tip: DollTip{Kind: tooltipText, Beside: true, Key: fmt.Sprintf("candidate-item/%d", v.Candidate.Subject.ID)}}
 }
 

@@ -49,7 +49,7 @@ func bookCellCentre(t *testing.T, v *Viewer, slot int) (int, int) {
 
 // A press on the cell a scroll fills arms the pack's item cast; the release on
 // the fighter's own figure reaches the item-cast sink with the scroll's pack
-// cell and identity, aimed at himself (DIV-4732).
+// cell and identity, aimed at himself.
 func TestABookScrollCellArmsTheItemCastAndReachesHisOwnFigure(t *testing.T) {
 	v, shots := bookScrollFighter(t)
 	x, y := bookCellCentre(t, v, 4)

@@ -89,7 +89,7 @@ func boolInt32(b bool) int32 {
 // order (R2-ENGINE-220).
 func (c *secondCampaign) hires() []innOffer {
 	var out []innOffer
-	for _, o := range c.innOptions() {
+	for _, o := range c.pageOptions() {
 		if o.kind == 1 || o.kind == 2 {
 			out = append(out, o)
 		}
@@ -97,15 +97,26 @@ func (c *secondCampaign) hires() []innOffer {
 	return out
 }
 
-// enterInn starts a visit of the inn page: the page's copy of the high
-// bits is the bank's again.
-func (c *secondCampaign) enterInn() { c.innBits = nil }
+// enterInn starts a visit of the inn page: the page's options and its copy of
+// the high bits are the campaign's again.
+func (c *secondCampaign) enterInn() {
+	c.innBits, c.innPage = nil, append([]innOffer{}, c.innOptions()...)
+}
+
+// pageOptions are the options of the inn page: those of its entry, or the
+// campaign's before a page was entered.
+func (c *secondCampaign) pageOptions() []innOffer {
+	if c.innPage != nil {
+		return c.innPage
+	}
+	return c.innOptions()
+}
 
 // innWord is the copied option an inn action on low ID npc takes: the first
 // option with that low ID (R2-ENGINE-498), its high bit as Hire and Fire
 // last left it during this visit of the page (R2-SESSION-191).
 func (c *secondCampaign) innWord(npc int) (innOffer, bool) {
-	for _, o := range c.innOptions() {
+	for _, o := range c.pageOptions() {
 		if o.npc == npc {
 			if high, ok := c.innBits[npc]; ok {
 				o.high = high

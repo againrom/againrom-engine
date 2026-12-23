@@ -337,11 +337,10 @@ type listBox struct {
 }
 
 // listLook is a list's own row look: the rows' ink, the selected row's ink
-// and the opaque fill under it. New, when set, is the unselected New row's
-// ink; zero keeps Row (DIV-6200).
+// and the opaque fill under it, and the ink of the row under the pointer.
 type listLook struct {
 	Row, Selected, Fill color.RGBA
-	New                 color.RGBA
+	Hover               color.RGBA
 }
 
 // listColumnGap is the room between a column's text and the next column.
@@ -398,6 +397,14 @@ func (l listBox) Row(i int) image.Rectangle {
 	return image.Rect(l.Rect.Min.X, y, l.Rect.Max.X, y+l.Pitch)
 }
 
+// listMarkInset and listMarkText place a free picture from the row's left edge
+// and the text from the picture's left (R2-ENGINE-5859, R2-ENGINE-5862).
+const (
+	listMarkInset = 4
+	listMarkText  = 30
+	listMarkRise  = 2
+)
+
 func listIconSide(pitch int) int { return max(1, pitch-2) }
 
 func listRowLead(row PickerRow, pitch, inset int) int {
@@ -405,7 +412,9 @@ func listRowLead(row PickerRow, pitch, inset int) int {
 	if row.Fold != FoldNone {
 		lead += listIndentStep
 	}
-	if row.Icon != nil || row.IconCell {
+	if row.IconFree {
+		lead += listMarkInset + listMarkText - inset
+	} else if row.Icon != nil || row.IconCell {
 		lead += listIconSide(pitch) + inset
 	}
 	return lead
@@ -549,15 +558,21 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 					draw.Draw(dst, r, &image.Uniform{C: listSelectFill}, image.Point{}, draw.Over)
 					outline(dst, r, listSelectEdge)
 				}
-			} else if l.Look != nil && item.NewRow && l.Look.New.A != 0 {
-				ink = l.Look.New
+			}
+			if l.Look != nil && pointerOK && pointer.In(r) {
+				ink = l.Look.Hover
 			}
 			if item.Ink != (color.RGBA{}) {
 				ink = item.Ink
 			}
 			box := l.rowTextBox(r, item)
 			x, width := box.Min.X, box.Dx()
-			if item.Icon != nil || item.IconCell {
+			if item.IconFree {
+				if item.Icon != nil {
+					at := image.Pt(r.Min.X+listMarkInset, r.Min.Y-listMarkRise)
+					draw.Draw(dst, item.Icon.Bounds().Sub(item.Icon.Bounds().Min).Add(at), item.Icon, item.Icon.Bounds().Min, draw.Over)
+				}
+			} else if item.Icon != nil || item.IconCell {
 				side := listIconSide(l.rowIconPitch(r))
 				editorBlit(dst, item.Icon, screenRect{X: float64(r.Min.X + l.textInset()), Y: float64(r.Min.Y + 1), W: float64(side), H: float64(side)}, false)
 			}

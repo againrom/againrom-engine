@@ -58,14 +58,13 @@ type PickerRow struct {
 	// IconCell keeps the picture's cell when Icon is nil, empty, so the row's
 	// text lines up with the rows of its list that carry a picture.
 	IconCell bool
+	// IconFree draws the picture at its own size, 4 right of the row's edge and
+	// 2 above it, and starts the text 30 right of the picture.
+	IconFree bool
 
 	// Ink draws the row's text in this colour, selected or not; the zero
 	// colour keeps the list's own inks.
 	Ink color.RGBA
-
-	// NewRow marks the character list's New Character row, which draws in
-	// the list look's New ink while it is not selected (DIV-6200).
-	NewRow bool
 
 	// Heading marks a group heading, which a list box draws in its heading
 	// face when it has one, the rows under it in the list's own.

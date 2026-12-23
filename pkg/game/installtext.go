@@ -105,6 +105,7 @@ const (
 	patchSlotQuestReturn       = 0x5a
 	patchSlotQuestFailed       = 0x5b
 	patchSlotQuestLost         = 0x5c
+	patchSlotMapLevel          = 0x62
 	patchSlotMapChangeMinutes  = 0xca
 	patchSlotMapChangeSeconds  = 0xcc
 	patchSlotRoundTimeOver     = 0xd3
@@ -782,6 +783,11 @@ func (w *InstallWords) Words() ui.Words {
 		{patchSlotQuestFailed, &out.QuestFailed}, {patchSlotQuestLost, &out.QuestLost}} {
 		if s, ok := w.patchRow(row.slot); ok {
 			*row.word = s
+		}
+	}
+	for i := range out.MapLevels {
+		if s, ok := w.patchRow(patchSlotMapLevel + i); ok {
+			out.MapLevels[i] = s
 		}
 	}
 	for i := range out.CharacterDead {

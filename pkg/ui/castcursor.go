@@ -43,6 +43,9 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	if v.itemCast == nil && v.selectedSpell == 0 {
 		return "", false
 	}
+	if name, ok := v.castKeyCursor(x, y); ok {
+		return name, true
+	}
 	if !v.castSightAt(x, y) {
 		return "move", true
 	}
@@ -81,6 +84,28 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 		if _, hit := v.castVictimAt(x, y); hit {
 			return "cast", true
 		}
+	}
+	return "", false
+}
+
+// castKeyCursor is the pointer a held key gives in place of a cast chosen in
+// the book: Alt moves, Ctrl attacks a unit and swarms anywhere else, Shift
+// selects on the ground (AI-CURSOR-052, R2-ENGINE-5823). A cast from the pack
+// reads no key.
+func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
+	if v.itemCast != nil && !v.itemCast.fromBook || !v.altLatch && !v.ctrlLatch && !v.shiftLatch {
+		return "", false
+	}
+	mask, _, _ := v.hoverMask(x, y)
+	switch {
+	case v.altLatch:
+		return "move", true
+	case v.ctrlLatch && mask&(hoverMaskUnit|hoverMaskAirUnit) != 0:
+		return "attack", true
+	case v.ctrlLatch:
+		return "swarm", true
+	case mask&hoverMaskUnitAny == 0:
+		return "select", true
 	}
 	return "", false
 }

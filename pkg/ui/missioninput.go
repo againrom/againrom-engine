@@ -269,7 +269,7 @@ func townGate(present []MapEntity, mask uint32) bool {
 }
 
 // AI-CURSOR-052, DIV-262, DIV-270, UNIT-HOVER-020
-func hoverCursorName(present []MapEntity, summary, mask, hit uint32, hasHit, ctrl, alt bool) string {
+func hoverCursorName(present []MapEntity, summary, mask, hit uint32, hasHit, ctrl, alt bool, keys PointerKeys) string {
 	if len(present) == 0 {
 		if mask&hoverMaskUnitAny != 0 {
 			return "select"
@@ -289,6 +289,9 @@ func hoverCursorName(present []MapEntity, summary, mask, hit uint32, hasHit, ctr
 		if mask&hoverMaskStructure != 0 {
 			return "select"
 		}
+		if ctrl && keys.CtrlSwarmsFoe {
+			return "swarm"
+		}
 		return "attack"
 	}
 	if mask&hoverMaskUnitAny != 0 {
@@ -306,7 +309,7 @@ func hoverCursorName(present []MapEntity, summary, mask, hit uint32, hasHit, ctr
 		}
 		return "select"
 	}
-	if ctrl {
+	if ctrl && !(alt && keys.AltFirst) {
 		return "swarm"
 	}
 	if alt {

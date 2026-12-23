@@ -177,7 +177,7 @@ func placeRoomPerson(s *town.SeatSpec, pic func(string) image.Image, card ui.Tow
 		p.Card = &card
 	}
 	if f := s.Figure; f != nil {
-		p.Figure = ui.RoomFigure{Picture: figure, Rect: f.Rect.Rectangle(), Offset: f.Offset.Pt(), Centre: f.Centre}
+		p.Figure = ui.RoomFigure{Picture: figure, Rect: f.Rect.Rectangle(), Offset: f.Offset.Pt(), Centre: f.Centre, SlotShift: f.SlotShift.Pt()}
 	}
 	return p
 }

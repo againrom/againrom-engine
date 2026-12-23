@@ -368,7 +368,7 @@ func (w *World) discardSackAt(at int) bool {
 // sessionSackPass is the second game's multiplayer ground-sack pass
 // (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks in list
 // order; then at 1/21 below it adds one sack: a SuperScroll under
-// sessionSackScroll, else 0..3 items in [10, 500] and 100..500 gold.
+// sessionSackScroll, else 0..3 items in [10, 500], or 100..500 gold when none came.
 func (w *World) sessionSackPass() {
 	if !w.game.sessionSackPass || !w.build.SessionMap {
 		return
@@ -387,18 +387,19 @@ func (w *World) sessionSackPass() {
 	}
 	count := int(w.uniform(3))
 	var items []ItemInstance
-	if count > 0 && w.deathItems != nil {
-		list := w.deathItems(DeathItemRoll{Min: 10, Max: 500, Mask: 0x2bffffff}, func() int { return int(w.rng.raw()) })
-		if len(list) > 0 {
-			for k := 0; k < count; k++ {
-				if it := list[w.uniform(int32(len(list)-1))]; !it.Empty() {
-					items = append(items, it.Clone())
-				}
+	for k := 0; k < count && w.deathItems != nil; k++ {
+		for _, it := range w.deathItems(DeathItemRoll{Min: 10, Max: 500, Sack: true}, func() int { return int(w.rng.raw()) }) {
+			if !it.Empty() {
+				items = append(items, it.Clone())
 			}
 		}
 	}
 	x, y := w.sessionSackCell()
-	gold := uint32(w.uniform(400) + 100)
+	// Gold is laid only into a sack without items (R2-ENGINE-5809).
+	var gold uint32
+	if len(items) == 0 {
+		gold = uint32(w.uniform(400) + 100)
+	}
 	if w.sessionSackPlace(x, y) {
 		w.pourSack(x, y, gold, items)
 	}
