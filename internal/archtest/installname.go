@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -36,8 +35,8 @@ func CheckInstallNames(files map[string]string) []string {
 	sort.Strings(names)
 	var out []string
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			out = append(out, fmt.Sprintf("%s: %v", name, err))
 			continue

@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"path"
 	"sort"
@@ -54,12 +53,12 @@ func PictureConstantTests(files map[string]string) ([]string, error) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	parsed := map[string]*ast.File{}
 	dirConsts := map[string]map[string]bool{}
 	allConsts := map[string]bool{}
 	for _, name := range names {
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			return nil, err
 		}

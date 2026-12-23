@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -32,8 +30,8 @@ func TestTownRoomTipHasOneLifecycle(t *testing.T) {
 		if !strings.HasPrefix(name, "pkg/game/") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

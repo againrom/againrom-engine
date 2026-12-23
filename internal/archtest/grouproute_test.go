@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"testing"
@@ -21,8 +19,8 @@ func groupRouteIdentityCalls(t *testing.T, files map[string]string, names []stri
 		if !ok {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

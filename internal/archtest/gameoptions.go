@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strings"
@@ -56,8 +55,8 @@ func CheckGameOptionRows(files map[string]string) []Violation {
 	sort.Strings(names)
 	var vs []Violation
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue
@@ -95,7 +94,7 @@ func gameOptionConstants(src string) (map[string]bool, error) {
 	if src == "" {
 		return nil, fmt.Errorf("%s not given", gameOptionConstFile)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), gameOptionConstFile, src, parser.SkipObjectResolution)
+	f, err := parseSource(gameOptionConstFile, src)
 	if err != nil {
 		return nil, err
 	}

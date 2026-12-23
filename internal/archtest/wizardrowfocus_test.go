@@ -18,7 +18,7 @@ func TestWizardRowFocusLivesInTheSharedRowPress(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(name string) string {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		b, err := readSource(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func TestWizardRowMoveIsOneEditorMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"mapeditordialogue.go", "mapeditormessage.go"} {
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}

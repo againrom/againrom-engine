@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"path"
 	"sort"
@@ -45,8 +44,8 @@ func CheckRouteWalk(files map[string]string) []Violation {
 	var vs []Violation
 	scanned := 0
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

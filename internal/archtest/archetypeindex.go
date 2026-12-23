@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"regexp"
 	"sort"
@@ -34,8 +33,8 @@ func CheckArchetypeIndex(files map[string]string) []Violation {
 		if !archetypeRoot(name) || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

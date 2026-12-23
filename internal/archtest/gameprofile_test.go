@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"strings"
@@ -55,10 +53,10 @@ func flag(t *town) bool { return t.second != nil }
 
 func clean(t *town, g base.Game) (base.Game, *campaign) { return g, t.second }
 `
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	files := map[string]*ast.File{}
 	for name, src := range map[string]string{"base.go": basePkg, "user.go": user} {
-		f, err := parser.ParseFile(fset, name, src, 0)
+		f, err := parseSource(name, src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,9 +159,9 @@ func DeepEqual(x, y any) bool { return false }
 // the profile package, and answers its findings.
 func profileMutationScan(t *testing.T, body string) []ProfileFinding {
 	t.Helper()
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	check := func(path, name, src string, imp types.Importer, info *types.Info) (*ast.File, *types.Package) {
-		f, err := parser.ParseFile(fset, name, src, 0)
+		f, err := parseSource(name, src)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

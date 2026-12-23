@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"path/filepath"
@@ -31,7 +29,7 @@ func TestMissionMenuLayersUseOneHost(t *testing.T) {
 		if !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, entry.Name()), nil, 0)
+		file, err := parseDiskSource(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +63,7 @@ func menuPlacementReaders(t *testing.T, files map[string]string) []string {
 	t.Helper()
 	var out []string
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,11 +202,11 @@ func editorCentred(c caret) bool { return c.centred }
 }
 
 func TestMenuPlacementScanNamesEachShape(t *testing.T) {
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	cp := &CheckedPackage{ImportPath: uiPackage, Info: &types.Info{Types: map[ast.Expr]types.TypeAndValue{},
 		Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}}
 	for _, name := range []string{menuPlacementFile, "pkg/ui/x.go", "pkg/ui/editor.go"} {
-		f, err := parser.ParseFile(fset, name, placementFixture[name], 0)
+		f, err := parseSource(name, placementFixture[name])
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +10,7 @@ import (
 
 func TestListPageHasNoPainterCallback(t *testing.T) {
 	path := filepath.Join(moduleRootForTest(t), "pkg", "ui", "savepage.go")
-	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	f, err := parseDiskSource(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +59,7 @@ func TestNoPageRefusesAPressByControlKind(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(path)
+		b, err := readSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +67,7 @@ func TestNoPageRefusesAPressByControlKind(t *testing.T) {
 			t.Errorf("%s names TownSquareControlNone: refuse a press by the control's Disabled value", filepath.Base(path))
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", "save_dialog.go"))
+	b, err := readSource(filepath.Join(root, "pkg", "ui", "save_dialog.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +86,7 @@ func TestPagePainterNamesNoCharacterFrame(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"load_draw.go", "load_window.go", "widgetscroll.go"} {
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}

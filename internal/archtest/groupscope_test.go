@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,7 +26,7 @@ func TestGroupScopeIsReadInOnePlace(t *testing.T) {
 			if strings.HasSuffix(path, "_test.go") {
 				continue
 			}
-			src, err := os.ReadFile(path)
+			src, err := readSource(path)
 			if err != nil {
 				t.Fatal(err)
 			}

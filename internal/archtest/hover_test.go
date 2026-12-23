@@ -17,7 +17,7 @@ func TestHoverHasOneRectangleWalkAndHotspotSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"hoverhit.go", "inspection.go", "missioninput.go", "command.go", "castcursor.go", "cursor.go"} {
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestHoverHasOneRectangleWalkAndHotspotSource(t *testing.T) {
 		"headlessentity.go": "return v.InspectionPoint(InspectionSubject{InspectionUnit, id})",
 		"headless.go":       "v.InspectionPoint(InspectionSubject{InspectionUnit, id})",
 	} {
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}

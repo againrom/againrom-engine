@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,7 +15,7 @@ func TestGroupCommandOpcodeIsReadFromItsRow(t *testing.T) {
 		"pkg/ui/mapeditortrigger.go",
 		"pkg/ui/mapeditorwizard.go",
 	} {
-		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
+		src, err := readSource(filepath.Join("..", "..", filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}

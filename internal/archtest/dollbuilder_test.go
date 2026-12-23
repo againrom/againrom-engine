@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,7 +22,7 @@ func TestDollLayersHaveOneBuilder(t *testing.T) {
 	}
 	count := 0
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +70,7 @@ func TestFigureBackgroundHasOneCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +113,7 @@ func TestEditorDraftPortraitUsesSpeakerBuilder(t *testing.T) {
 		{"pkg/ui/mapeditorwindow.go", "drawObjectFigure", "unitFigureSize", "drawNoticePortrait"},
 		{"pkg/ui/mapeditorwindow.go", "drawObjectFigure", "unitFigureSize", "noticeWindowAt"},
 	} {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, tc.file), nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(filepath.Join(root, tc.file))
 		if err != nil {
 			t.Fatal(err)
 		}

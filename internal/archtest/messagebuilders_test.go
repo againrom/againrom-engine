@@ -2,15 +2,13 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
 )
 
 func messageRouteCalls(source, function, callee string, messageCase bool) bool {
-	f, err := parser.ParseFile(token.NewFileSet(), "route.go", source, 0)
+	f, err := parseSource("route.go", source)
 	if err != nil {
 		return false
 	}

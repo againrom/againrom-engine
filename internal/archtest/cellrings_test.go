@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +19,7 @@ func TestCellRingWalkHasOneBuilder(t *testing.T) {
 	readers := map[string]bool{"settleFor": false, "OrderSackCollect": false}
 	builders := 0
 	for _, name := range []string{"route.go", "sackpickup.go"} {
-		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "sim", name), nil, 0)
+		file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", name))
 		if err != nil {
 			t.Fatal(err)
 		}

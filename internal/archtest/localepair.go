@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -92,8 +91,8 @@ func walkProductionGo(root, top string, visit func(rel string, src []byte)) erro
 }
 
 func localePolicyInSource(name string, src []byte, vals LocaleValues) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}
@@ -221,8 +220,8 @@ func hasCodeSegment(s string, codes map[string]bool) bool {
 }
 
 func localePairInSource(name string, src []byte, codes map[string]bool) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

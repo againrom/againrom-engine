@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -36,8 +35,8 @@ func CheckSchoolTraining(files map[string]string) []Violation {
 		if !strings.HasPrefix(name, "pkg/") || name == schoolTrainingRuleFile {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

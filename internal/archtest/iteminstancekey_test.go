@@ -1,8 +1,6 @@
 package archtest
 
 import (
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,24 +11,19 @@ import (
 // capture comparison in headless.go. An item instance formatted anywhere else
 // would key on the native record pointer, which differs per copy.
 func TestItemInstanceKeyHasOneBuilder(t *testing.T) {
-	dir := filepath.Join(moduleRootForTest(t), "pkg", "game")
+	root := moduleRootForTest(t)
 	allowed := map[string]bool{"consumables.go": true, "headless.go": true}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		if allowed[d.Name()] {
-			return nil
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return err
+	list, err := sourceList(root, shippedGo, "pkg/game")
+	for _, f := range list {
+		path := filepath.Join(root, filepath.FromSlash(f.Rel))
+		src := f.Src
+		if allowed[filepath.Base(path)] {
+			continue
 		}
 		if strings.Contains(string(src), "%#v") {
 			t.Errorf("%s formats a value with %%#v; an item instance key comes from itemCastKey", path)
 		}
-		return nil
-	})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

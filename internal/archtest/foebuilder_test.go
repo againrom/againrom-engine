@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,7 +17,7 @@ func TestFoeCandidateBuilderAdmitsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "sim", "targetchoice.go"), nil, 0)
+	file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", "targetchoice.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

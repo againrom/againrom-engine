@@ -2,9 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -36,32 +34,12 @@ var witnessImageSuffixes = []string{".png", ".jpg", ".jpeg", ".gif"}
 // file. Production code is not scanned.
 func WitnessSites(root string) ([]string, error) {
 	var sites []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			switch d.Name() {
-			case "knowledge", ".git", "testdata", "node_modules":
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if !strings.HasSuffix(rel, "_test.go") || strings.HasPrefix(rel, witnessHome+"/") {
-			return nil
-		}
-		src, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		sites = append(sites, witnessInSource(rel, src)...)
-		return nil
-	})
+	list, err := sourceList(root, func(rel string) bool {
+		return testGo(rel) && !inTestdata(rel) && !strings.Contains("/"+rel, "/node_modules/") && !strings.HasPrefix(rel, witnessHome+"/")
+	}, ".")
+	for _, f := range list {
+		sites = append(sites, witnessInSource(f.Rel, f.Src)...)
+	}
 	sort.Strings(sites)
 	return sites, err
 }
@@ -77,11 +55,11 @@ func WitnessHomeHolds(root string) (bool, error) {
 		if e.IsDir() || strings.HasSuffix(e.Name(), "_test.go") || !strings.HasSuffix(e.Name(), ".go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(witnessHome), e.Name()))
+		src, err := readSource(filepath.Join(root, filepath.FromSlash(witnessHome), e.Name()))
 		if err != nil {
 			return false, err
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), e.Name(), src, 0)
+		file, err := parseSource(e.Name(), src)
 		if err != nil {
 			return false, err
 		}
@@ -95,8 +73,8 @@ func WitnessHomeHolds(root string) (bool, error) {
 }
 
 func witnessInSource(name string, src []byte) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

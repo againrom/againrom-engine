@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"sort"
@@ -25,7 +24,7 @@ func roleWordSpellers(t *testing.T, files map[string]string) []string {
 		if name == roleWordTableFile || !strings.HasPrefix(name, "pkg/ui/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

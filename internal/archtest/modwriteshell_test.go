@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestModFilesAreWrittenByOneShell(t *testing.T) {
 		if strings.HasSuffix(file, "_test.go") || filepath.Base(file) == "missionwrite.go" {
 			continue
 		}
-		src, err := os.ReadFile(file)
+		src, err := readSource(file)
 		if err != nil {
 			t.Fatal(err)
 		}

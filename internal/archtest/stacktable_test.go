@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,12 +28,12 @@ func TestShopStackTableIsDeclaredOnce(t *testing.T) {
 		}
 		files = append(files, names...)
 	}
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	for _, name := range files {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +62,7 @@ func TestShopStackTableIsDeclaredOnce(t *testing.T) {
 		"pkg/secondshop/fill.go":       {"shopstock.PotionStack", "shopstock.ScrollStack", "shopstock.UnitStack", "shopstock.Filling("},
 		"pkg/shopstock/stacks.go":      {"var stackTable = "},
 	} {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		b, err := readSource(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue

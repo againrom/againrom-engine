@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +21,7 @@ func TestOrderTargetSelectionHasOneBuilder(t *testing.T) {
 		"escort.go": {"acquireStanding", "coverEngage"}, "savedgroupsai.go": {"savedDecision"},
 		"reacquire.go": {"reacquisitionVictim"}, "groupengaged.go": {"joinEngagedGroup"},
 	} {
-		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "sim", path), nil, 0)
+		file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", path))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +76,7 @@ func TestAcquireActivityHasOneWriter(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		file, err := parseDiskSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +138,7 @@ func TestLookAroundGateHasOneBuilder(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		file, err := parseDiskSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestRefusalWordsAreNotChosenByIdInTheWindow(t *testing.T) {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(name)
+		b, err := readSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}

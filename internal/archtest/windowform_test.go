@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"testing"
@@ -15,7 +13,7 @@ func windowSizeSetters(t *testing.T, files map[string]string) []string {
 	t.Helper()
 	var out []string
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

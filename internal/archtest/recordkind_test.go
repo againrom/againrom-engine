@@ -24,7 +24,7 @@ func TestLiveEditorWritesNoRecordKindWord(t *testing.T) {
 	for _, u := range uses {
 		t.Error(u)
 	}
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(recordKindFile)))
+	src, err := readSource(filepath.Join(root, filepath.FromSlash(recordKindFile)))
 	if err != nil {
 		t.Fatal(err)
 	}

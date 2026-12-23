@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -20,7 +19,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/game/rearm.go"), nil, parser.SkipObjectResolution)
+	f, err := parseDiskSource(filepath.Join(root, "pkg/game/rearm.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +55,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("equipment wrappers missing: %v", want)
 	}
-	f, err = parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/mod/items.go"), nil, parser.SkipObjectResolution)
+	f, err = parseDiskSource(filepath.Join(root, "pkg/mod/items.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +89,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 	if count != 2 {
 		t.Fatalf("slot declarations=%d, want 2", count)
 	}
-	f, err = parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/game/mapinspectionsheet.go"), nil, parser.SkipObjectResolution)
+	f, err = parseDiskSource(filepath.Join(root, "pkg/game/mapinspectionsheet.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +121,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 	if count == 0 {
 		t.Fatal("corpse loot builder has no lines")
 	}
-	f, err = parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/game/mapinspectionitemrecipe.go"), nil, parser.SkipObjectResolution)
+	f, err = parseDiskSource(filepath.Join(root, "pkg/game/mapinspectionitemrecipe.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +162,7 @@ func TestEquipmentEditorAndStockUseSharedBuilders(t *testing.T) {
 		"pkg/formats/sav/city_holdings.go": {"applyCityEquipment": {"EquipmentPlaces"}},
 	}
 	for file, callers := range policy {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, file), nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(filepath.Join(root, file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +205,7 @@ func TestNativeItemEncoderChecksTheExistingDecoder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/game/mapinspectionequipment.go"), nil, parser.SkipObjectResolution)
+	f, err := parseDiskSource(filepath.Join(root, "pkg/game/mapinspectionequipment.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -117,8 +116,8 @@ func ScreenArtFindings(files map[string]string) ([]ScreenArtFinding, error) {
 		if screenArtLoaderFile(name) {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, src)
 		if err != nil {
 			return nil, err
 		}

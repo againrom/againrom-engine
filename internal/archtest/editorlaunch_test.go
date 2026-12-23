@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"sort"
@@ -23,7 +22,7 @@ func editorFlagSpellers(t *testing.T, files map[string]string) []string {
 		if !strings.HasPrefix(name, "cmd/starter/") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

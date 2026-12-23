@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"strings"
 )
@@ -30,7 +29,7 @@ func SpellDeletionSites(files map[string]string) (map[string]int, []Violation) {
 		if name == WornChangeFile || name == WornTownHolderFile || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

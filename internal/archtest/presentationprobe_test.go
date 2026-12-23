@@ -22,7 +22,7 @@ func TestPresentationProbeHasOneWindowBuilder(t *testing.T) {
 	}
 	calls := map[string]int{"ebiten.RunGameWithOptions(": 0, "ebiten.SetWindowPosition(": 0}
 	for _, file := range files {
-		data, err := os.ReadFile(file)
+		data, err := readSource(file)
 		if err != nil {
 			t.Fatal(err)
 		}

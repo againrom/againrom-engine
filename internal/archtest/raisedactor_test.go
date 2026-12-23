@@ -16,7 +16,7 @@ func TestRaisedActorsUseTheSharedCreationBuilder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "pkg/sim/controlspirit.go"))
+	data, err := readSource(filepath.Join(root, "pkg/sim/controlspirit.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

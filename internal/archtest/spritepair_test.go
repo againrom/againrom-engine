@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,11 +26,11 @@ func TestSpritePairBuildersStayShared(t *testing.T) {
 		"pkg/game/heroart.go":        {"LoadHeroBody": "boundaryFrames", "heroDyingBody": "boundaryFrames"},
 		"pkg/game/projectiles.go":    {"projectileSet": "boundaryFrames"},
 	} {
-		b, err := os.ReadFile(filepath.Join(root, file))
+		b, err := readSource(filepath.Join(root, file))
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), file, b, 0)
+		f, err := parseSource(file, b)
 		if err != nil {
 			t.Fatal(err)
 		}

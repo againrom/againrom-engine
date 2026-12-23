@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"testing"
@@ -41,8 +39,7 @@ func displayScaleReaders(t *testing.T, files map[string]string) []string {
 	t.Helper()
 	var out []string
 	for name, src := range files {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+		f, err := parseSource(name, src)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

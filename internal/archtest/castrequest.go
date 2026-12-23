@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"strconv"
 	"strings"
@@ -76,8 +75,8 @@ func castRequestSitesAllowing(files map[string]string, allow map[string]int) []V
 		if !strings.HasPrefix(name, "pkg/") || name == CastRequestFile {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue
@@ -125,7 +124,7 @@ func castRequestSitesAllowing(files map[string]string, allow map[string]int) []V
 // refusalConsts reads the boundary's constants named refusal..., and their
 // string values.
 func refusalConsts(src string) (map[string]bool, map[string]bool, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), CastRequestFile, src, parser.SkipObjectResolution)
+	f, err := parseSource(CastRequestFile, src)
 	if err != nil {
 		return nil, nil, err
 	}

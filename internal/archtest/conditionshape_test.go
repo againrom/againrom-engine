@@ -1,8 +1,6 @@
 package archtest
 
 import (
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,26 +11,21 @@ func TestConditionShapeLivesInOpRows(t *testing.T) {
 	gone := []string{"AreaOps", "FirstAreaOps", "SecondAreaOps", "areaOps"}
 	root := filepath.Join("..", "..")
 	for _, dir := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			src, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
+		list, err := sourceList(root, shippedGo, dir)
+		for _, f := range list {
+			path := filepath.Join(root, filepath.FromSlash(f.Rel))
+			src := f.Src
 			for _, g := range gone {
 				if strings.Contains(string(src), g) {
 					t.Errorf("%s holds %q; condition shapes live in scriptprofile.Op.Shape", path, g)
 				}
 			}
-			return nil
-		})
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	triggers, err := os.ReadFile(filepath.Join(root, "pkg", "game", "mapinspectiontriggers.go"))
+	triggers, err := readSource(filepath.Join(root, "pkg", "game", "mapinspectiontriggers.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +34,7 @@ func TestConditionShapeLivesInOpRows(t *testing.T) {
 			t.Errorf("pkg/game/mapinspectiontriggers.go holds %q; read scriptprofile.Op.Shape", lit)
 		}
 	}
-	areas, err := os.ReadFile(filepath.Join(root, "pkg", "mapload", "scriptareas.go"))
+	areas, err := readSource(filepath.Join(root, "pkg", "mapload", "scriptareas.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,7 +26,7 @@ func TestCreaturePortraitRoutesShareOneResolver(t *testing.T) {
 		{"pkg/game/actormanifest.go", "installActorManifest", "sourceActorTier"},
 		{"pkg/mapload/actorconstructor.go", "ConstructActorBasis", "placedCreatureFace"},
 	} {
-		src, err := os.ReadFile(filepath.Join(root, row.file))
+		src, err := readSource(filepath.Join(root, row.file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -40,11 +38,11 @@ func TestCreaturePortraitRoutesShareOneResolver(t *testing.T) {
 			t.Errorf("%s must leave actor and party eligibility to the resolver", row.function)
 		}
 	}
-	src, err := os.ReadFile(filepath.Join(root, "pkg/mapload/placedfigure.go"))
+	src, err := readSource(filepath.Join(root, "pkg/mapload/placedfigure.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), "", src, 0)
+	f, err := parseSource("", src)
 	if err != nil {
 		t.Fatal(err)
 	}

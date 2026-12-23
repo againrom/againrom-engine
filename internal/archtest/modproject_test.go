@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +26,7 @@ func TestEditorModWritesUseProjectWriter(t *testing.T) {
 		if strings.HasSuffix(name, "_test.go") || name == "mapedittestplay_files.go" || !(strings.HasPrefix(name, "mapedit") || strings.HasPrefix(name, "mapinspection") || name == "maptextpages.go" || name == "modmapsave.go" || name == "modspeakers.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		f, err := parseDiskSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

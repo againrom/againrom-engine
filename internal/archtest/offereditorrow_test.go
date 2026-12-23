@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
@@ -10,7 +9,7 @@ import (
 // editor's files never branch on a table's identity.
 func TestOfferEditorBranchesOnTheTableRow(t *testing.T) {
 	for _, f := range []string{"mapeditorhandout.go", "mapeditormodtowns.go"} {
-		b, err := os.ReadFile("../../pkg/game/" + f)
+		b, err := readSource("../../pkg/game/" + f)
 		if err != nil {
 			t.Fatal(err)
 		}

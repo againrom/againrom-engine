@@ -677,7 +677,7 @@ func (w *World) run(v int, buf []byte) ([]byte, bool) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			f, err := parser.ParseFile(fset, "pkg/sim/synth.go", tc.src, 0)
 			if err != nil {
 				t.Fatal(err)

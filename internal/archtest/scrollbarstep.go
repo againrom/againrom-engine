@@ -2,14 +2,8 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // scrollBarHome is the file of the bar's one press and drag step.
@@ -28,32 +22,17 @@ var scrollBarOnly = map[string]string{
 // request themselves. Tests are not scanned.
 func ScrollBarSites(root string) ([]string, error) {
 	var sites []string
-	err := filepath.WalkDir(filepath.Join(root, "pkg", "ui"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
-			return nil
-		}
-		src, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		sites = append(sites, scrollBarInSource(rel, src)...)
-		return nil
-	})
+	list, err := sourceList(root, shippedGo, "pkg/ui")
+	for _, f := range list {
+		sites = append(sites, scrollBarInSource(f.Rel, f.Src)...)
+	}
 	sort.Strings(sites)
 	return sites, err
 }
 
 func scrollBarInSource(name string, src []byte) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

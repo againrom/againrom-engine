@@ -3,7 +3,6 @@ package archtest
 import (
 	"bytes"
 	"go/ast"
-	"go/parser"
 	"go/printer"
 	"go/token"
 	"maps"
@@ -106,7 +105,7 @@ type rowPackage struct {
 
 func parseRowPackage(t *testing.T, dir string) *rowPackage {
 	t.Helper()
-	p := &rowPackage{fset: token.NewFileSet(), values: map[string]ast.Expr{}, fields: map[string][]string{}}
+	p := &rowPackage{fset: sourceFiles, values: map[string]ast.Expr{}, fields: map[string][]string{}}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +114,7 @@ func parseRowPackage(t *testing.T, dir string) *rowPackage {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(p.fset, filepath.Join(dir, e.Name()), nil, 0)
+		f, err := parseDiskSource(filepath.Join(dir, e.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}

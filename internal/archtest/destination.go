@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -40,8 +39,8 @@ func CheckDestinationWriters(files map[string]string) []Finding {
 	positions := make(map[string]*token.FileSet, len(files))
 	records := make(map[string]bool)
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], 0)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			// A file this scan cannot read is a file it can say nothing
 			// about. Unlike CheckSimDeterminism this is a collector rather

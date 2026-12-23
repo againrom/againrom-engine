@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -31,7 +29,7 @@ func TestSpellRowsHoldNoClosures(t *testing.T) {
 		if !strings.HasPrefix(name, "pkg/sim/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, 0)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

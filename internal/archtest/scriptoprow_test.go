@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestScriptOperationReadersHaveNoGameBranch(t *testing.T) {
 		"pkg/game/mapinspectiontriggers.go",
 		"pkg/game/mapinspectionscriptauthor.go",
 	} {
-		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
+		src, err := readSource(filepath.Join("..", "..", filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}

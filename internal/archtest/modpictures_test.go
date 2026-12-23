@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -25,7 +24,7 @@ func TestModPicturesDecodeInOnePlace(t *testing.T) {
 		if base == "modpicture.go" || strings.HasSuffix(base, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(name)
+		src, err := readSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}

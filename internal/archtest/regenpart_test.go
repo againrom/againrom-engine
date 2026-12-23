@@ -26,7 +26,7 @@ func TestRegenPartShareHasOneHome(t *testing.T) {
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, name))
+		b, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

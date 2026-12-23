@@ -31,7 +31,7 @@ func TestCreateChoiceMarkersHaveOneHome(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "mapeditorscriptmodel.go" {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(dir, name))
+		src, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func TestHostCreateIsReadFromTheTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile(filepath.Join(root, "pkg", "game", "mapinspectionedit.go"))
+	src, err := readSource(filepath.Join(root, "pkg", "game", "mapinspectionedit.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,7 +30,7 @@ func TestCursorConfinementUsesTheAppPointerRoute(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		data, err := os.ReadFile(path)
+		data, err := readSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

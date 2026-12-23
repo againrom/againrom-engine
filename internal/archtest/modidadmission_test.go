@@ -28,7 +28,7 @@ func TestModIDAdmissionHasOneStatement(t *testing.T) {
 		if strings.HasSuffix(base, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(f)
+		b, err := readSource(f)
 		if err != nil {
 			t.Fatal(err)
 		}

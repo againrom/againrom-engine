@@ -2,11 +2,8 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
-	"path/filepath"
-	"strings"
+	"path"
 	"testing"
 )
 
@@ -34,16 +31,20 @@ func TestMapBytesIsTheOnlyMapWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, filepath.Join(root, "pkg", "game"), func(fi os.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
+	fset := sourceFiles
+	list, err := sourceList(root, func(rel string) bool {
+		return path.Dir(rel) == "pkg/game" && shippedGo(rel)
+	}, "pkg/game")
 	if err != nil {
 		t.Fatal(err)
 	}
 	asksBuilder := map[string]bool{}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
+	for _, f := range list {
+		file, err := parseSource(f.Rel, f.Src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		{
 			for _, decl := range file.Decls {
 				fd, ok := decl.(*ast.FuncDecl)
 				if !ok || fd.Body == nil {

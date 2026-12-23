@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -15,7 +13,7 @@ func editorMCPViolations(files map[string]string) []string {
 		if strings.HasSuffix(path, "_test.go") || !strings.HasPrefix(path, "pkg/ui/") || !strings.Contains(path, "mcp") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, source, 0)
+		f, err := parseSource(path, source)
 		if err != nil {
 			out = append(out, path+": "+err.Error())
 			continue

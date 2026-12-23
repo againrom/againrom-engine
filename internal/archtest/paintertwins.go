@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"path"
 	"regexp"
@@ -185,9 +184,9 @@ func CheckPainterTwins(files map[string]string) []Violation {
 	var vs []Violation
 	plans := map[string]bool{}
 	var funcs []*painterFunc
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	for _, name := range names {
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ import (
 // map or writes its own restore.
 func TestModStoresShareOneBuilder(t *testing.T) {
 	for _, name := range []string{"modglobals.go", "modregisters.go"} {
-		src, err := os.ReadFile(filepath.Join("..", "..", "pkg", "game", name))
+		src, err := readSource(filepath.Join("..", "..", "pkg", "game", name))
 		if err != nil {
 			t.Fatal(err)
 		}

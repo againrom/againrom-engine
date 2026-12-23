@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strings"
@@ -127,8 +126,8 @@ func FindWorldGame(files map[string]string) ([]WorldGameFinding, error) {
 	sort.Strings(names)
 	var out []WorldGameFinding
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			return nil, fmt.Errorf("%s does not parse: %w", name, err)
 		}

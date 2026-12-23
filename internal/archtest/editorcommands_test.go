@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path"
 	"strings"
@@ -41,7 +39,7 @@ func editorCommandViolations(files map[string]string) []string {
 			!strings.HasPrefix(base, "mapeditor") && !strings.HasPrefix(base, "editor") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), p, source, 0)
+		f, err := parseSource(p, source)
 		if err != nil {
 			out = append(out, p+": "+err.Error())
 			continue
@@ -110,7 +108,7 @@ func editorAddWalkViolations(files map[string]string) []string {
 			out = append(out, p+": missing")
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), p, source, 0)
+		f, err := parseSource(p, source)
 		if err != nil {
 			out = append(out, p+": "+err.Error())
 			continue
@@ -142,7 +140,7 @@ func editorPlacementViolations(files map[string]string) []string {
 	if !ok {
 		return []string{editorPlacementFile + ": missing"}
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), editorPlacementFile, source, 0)
+	f, err := parseSource(editorPlacementFile, source)
 	if err != nil {
 		return []string{editorPlacementFile + ": " + err.Error()}
 	}

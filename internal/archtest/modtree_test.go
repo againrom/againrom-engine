@@ -2,9 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -23,7 +21,7 @@ func TestModTreePathsHaveOneTable(t *testing.T) {
 	}
 	table := filepath.Join(root, "pkg", "mod", "kinds.go")
 	parse := func(p string) *ast.File {
-		f, err := parser.ParseFile(token.NewFileSet(), p, nil, 0)
+		f, err := parseDiskSource(p)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,18 +49,13 @@ func TestModTreePathsHaveOneTable(t *testing.T) {
 	if len(paths) < 18 {
 		t.Fatalf("only %d table paths", len(paths))
 	}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") || d.Name() == "knowledge" || d.Name() == "vendor" || d.Name() == "testdata" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if p == table || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-			return nil
+	list, err := sourceList(root, func(rel string) bool {
+		return productionGo(rel) && !strings.Contains("/"+rel, "/vendor/")
+	}, ".")
+	for _, f := range list {
+		p := filepath.Join(root, filepath.FromSlash(f.Rel))
+		if p == table {
+			continue
 		}
 		for _, decl := range parse(p).Decls {
 			g, ok := decl.(*ast.GenDecl)
@@ -84,8 +77,7 @@ func TestModTreePathsHaveOneTable(t *testing.T) {
 				}
 			}
 		}
-		return nil
-	})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +103,7 @@ func TestModRowReferencesUseReaderResolvers(t *testing.T) {
 		{"pkg/game/townlayer.go", []string{"TownArtFiles"}, nil},
 		{"pkg/mod/missions.go", []string{"missionPath"}, nil},
 	} {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, filepath.FromSlash(tc.file)), nil, 0)
+		f, err := parseDiskSource(filepath.Join(root, filepath.FromSlash(tc.file)))
 		if err != nil {
 			t.Fatal(err)
 		}

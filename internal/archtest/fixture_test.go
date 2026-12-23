@@ -3,8 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"sort"
 	"testing"
@@ -30,7 +28,7 @@ func (f fixtureImporter) Import(path string) (*types.Package, error) {
 // only earlier ones, and returns them as the module the guards read.
 func checkedFixture(t *testing.T, pkgs ...fixturePackage) *TypeCheckedModule {
 	t.Helper()
-	m := &TypeCheckedModule{Fset: token.NewFileSet(), Packages: map[string]*CheckedPackage{}}
+	m := &TypeCheckedModule{Fset: sourceFiles, Packages: map[string]*CheckedPackage{}}
 	imp := fixtureImporter{}
 	for _, p := range pkgs {
 		rels := make([]string, 0, len(p.files))
@@ -40,7 +38,7 @@ func checkedFixture(t *testing.T, pkgs ...fixturePackage) *TypeCheckedModule {
 		sort.Strings(rels)
 		var files []*ast.File
 		for _, rel := range rels {
-			f, err := parser.ParseFile(m.Fset, rel, p.files[rel], 0)
+			f, err := parseSource(rel, p.files[rel])
 			if err != nil {
 				t.Fatal(err)
 			}

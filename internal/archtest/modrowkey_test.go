@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"strings"
@@ -18,13 +16,13 @@ const modRowKeyHelpFile = "pkg/game/mapeditormodfields.go"
 // splits a variable named key with strings.Split or strings.SplitN.
 func inlineRowKeySplits(t *testing.T, files map[string]string) []string {
 	t.Helper()
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	var out []string
 	for name, source := range files {
 		if !strings.HasPrefix(name, "pkg/game/mapeditormod") || strings.HasSuffix(name, "_test.go") || name == modRowKeyHelpFile {
 			continue
 		}
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

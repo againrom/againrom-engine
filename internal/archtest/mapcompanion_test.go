@@ -27,7 +27,7 @@ func TestMapCompanionSuffixesHaveOneHome(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(root, "pkg", "mod", name))
+		src, err := readSource(filepath.Join(root, "pkg", "mod", name))
 		if err != nil {
 			t.Fatal(err)
 		}

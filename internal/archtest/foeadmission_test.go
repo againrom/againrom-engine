@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +24,7 @@ func TestFoePopulationsAdmitThroughStandingFoe(t *testing.T) {
 		"guardarm.go": {"postCandidates"}, "withdraw.go": {"withdrawalHostiles"},
 		"groupengaged.go": {"engagedFoes"}, "reacquire.go": {"nearestHostilesWithin"},
 	} {
-		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "sim", path), nil, 0)
+		file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", path))
 		if err != nil {
 			t.Fatal(err)
 		}

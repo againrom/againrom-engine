@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,7 +41,7 @@ func TestModMissionSetHasOneBuilder(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		f, err := parseDiskSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

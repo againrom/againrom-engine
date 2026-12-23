@@ -2,11 +2,8 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,20 +20,16 @@ func pathSources(t *testing.T, dirs ...string) (*token.FileSet, map[string]*ast.
 	if err != nil {
 		t.Fatalf("module root not found from %s: %v", wd, err)
 	}
-	fset, files := token.NewFileSet(), map[string]*ast.File{}
+	fset, files := sourceFiles, map[string]*ast.File{}
 	for _, dir := range dirs {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			rel, err := filepath.Rel(root, path)
+		list, err := sourceList(root, shippedGo, dir)
+		for _, f := range list {
+			file, err := parseSource(f.Rel, f.Src)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
-			file, err := parser.ParseFile(fset, path, nil, 0)
-			files[filepath.ToSlash(rel)] = file
-			return err
-		})
+			files[f.Rel] = file
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,7 +18,7 @@ func TestAddedItemRowsAreOneList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "mod", "items.go"), nil, parser.SkipObjectResolution)
+	file, err := parseDiskSource(filepath.Join(root, "pkg", "mod", "items.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

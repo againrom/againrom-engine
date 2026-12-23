@@ -2,14 +2,13 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"testing"
 )
 
 func checkFieldChoices(name, src string) (found int, vs []string) {
-	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+	f, err := parseSource(name, src)
 	if err != nil {
 		return 0, []string{name + ": " + err.Error()}
 	}

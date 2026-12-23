@@ -31,7 +31,7 @@ func TestModFileLayerHasOneBuilder(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, name))
+		data, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

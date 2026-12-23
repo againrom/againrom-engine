@@ -1,14 +1,13 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestModCharactersUseTheKindAndRowWriter(t *testing.T) {
-	writer, err := os.ReadFile("../../pkg/mod/characterwrite.go")
+	writer, err := readSource("../../pkg/mod/characterwrite.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +23,7 @@ func TestModCharactersUseTheKindAndRowWriter(t *testing.T) {
 			if strings.HasSuffix(file, "_test.go") {
 				continue
 			}
-			src, err := os.ReadFile(file)
+			src, err := readSource(file)
 			if err != nil {
 				t.Fatal(err)
 			}

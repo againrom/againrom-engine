@@ -17,7 +17,7 @@ func TestMessageMarkupUsesOneCodec(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"eventtext.go", "mapmessagepages.go"} {
-		b, err := os.ReadFile(filepath.Join(root, "pkg/game", name))
+		b, err := readSource(filepath.Join(root, "pkg/game", name))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -27,7 +25,7 @@ var paletteNames = map[string]bool{"PaletteStructures": true, "PaletteObjects": 
 // outside pkg/ui and the palette table, and a speaker asked for a unit
 // outside the parameter pick and the unit popup's speaker line.
 func checkEditorPalettes(name, src string) []string {
-	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+	f, err := parseSource(name, src)
 	if err != nil {
 		return []string{name + ": " + err.Error()}
 	}

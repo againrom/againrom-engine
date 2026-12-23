@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,7 +21,7 @@ func TestEditorTextDeletionUsesSharedModel(t *testing.T) {
 		{"mapeditorkeys.go", "keyBackspace", "EditText"},
 	} {
 		file := filepath.Join(root, "pkg", "ui", row.file)
-		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		f, err := parseDiskSource(file)
 		if err != nil {
 			t.Fatal(err)
 		}

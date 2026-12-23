@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -33,8 +32,8 @@ func listPageRoleBranches(t *testing.T, files map[string]string) []string {
 	t.Helper()
 	var out []string
 	for name, source := range files {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +99,7 @@ func TestListPageRolesAreRows(t *testing.T) {
 	root := moduleRootForTest(t)
 	files := map[string]string{}
 	for _, name := range append(append([]string(nil), listPageFiles...), profileListingFiles...) {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		b, err := readSource(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatalf("%s: %v; the scan guards nothing", name, err)
 		}
@@ -124,11 +123,11 @@ func TestSaveScreenHasNoBodyOfItsOwn(t *testing.T) {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(root, "pkg", "ui", e.Name()))
+		src, err := readSource(filepath.Join(root, "pkg", "ui", e.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), e.Name(), src, parser.SkipObjectResolution)
+		f, err := parseSource(e.Name(), src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +137,7 @@ func TestSaveScreenHasNoBodyOfItsOwn(t *testing.T) {
 			}
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", "screenhandler.go"))
+	b, err := readSource(filepath.Join(root, "pkg", "ui", "screenhandler.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

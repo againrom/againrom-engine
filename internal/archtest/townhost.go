@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 	"strings"
 )
@@ -19,7 +17,7 @@ func CheckTownHost(files map[string]string) []Violation {
 		if !strings.HasPrefix(name, "pkg/game/") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: err.Error()})
 			continue

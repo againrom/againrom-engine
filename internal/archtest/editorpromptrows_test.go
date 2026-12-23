@@ -17,7 +17,7 @@ func TestEditorPromptsAreRowsNotArms(t *testing.T) {
 		t.Fatalf("module root not found from %s: %v", wd, err)
 	}
 	for _, name := range []string{"mapeditorwindow.go", "mapeditorkeys.go"} {
-		raw, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		raw, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}

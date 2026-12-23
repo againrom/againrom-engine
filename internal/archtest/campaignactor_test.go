@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -15,7 +13,7 @@ func campaignActorViolations(files map[string]string) []string {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, 0)
+		f, err := parseSource(name, source)
 		if err != nil {
 			out = append(out, err.Error())
 			continue

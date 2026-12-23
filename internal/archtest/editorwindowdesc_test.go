@@ -32,7 +32,7 @@ func TestEditorWindowLiteralsDoNotRise(t *testing.T) {
 		if strings.HasSuffix(base, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(f)
+		src, err := readSource(f)
 		if err != nil {
 			t.Fatal(err)
 		}

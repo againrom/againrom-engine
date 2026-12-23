@@ -2,10 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -56,32 +53,10 @@ var (
 // and the two source patterns the audit census counts. Tests are not scanned.
 func PopupPlacementSites(root string) ([]string, error) {
 	var sites []string
-	dir := filepath.Join(root, "pkg", "ui")
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == "testdata" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || rel == popupStoreHome {
-			return nil
-		}
-		src, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		sites = append(sites, popupPlacementInSource(rel, src)...)
-		return nil
-	})
+	list, err := sourceList(root, func(rel string) bool { return productionGo(rel) && rel != popupStoreHome }, "pkg/ui")
+	for _, f := range list {
+		sites = append(sites, popupPlacementInSource(f.Rel, f.Src)...)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -92,11 +67,11 @@ func PopupPlacementSites(root string) ([]string, error) {
 // PopupPlacementHomeHolds reports whether the store file still declares every
 // function of popupStoreFuncs and none of popupRetiredFuncs.
 func PopupPlacementHomeHolds(root string) (bool, error) {
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(popupStoreHome)))
+	src, err := readSource(filepath.Join(root, filepath.FromSlash(popupStoreHome)))
 	if err != nil {
 		return false, err
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), popupStoreHome, src, 0)
+	file, err := parseSource(popupStoreHome, src)
 	if err != nil {
 		return false, err
 	}
@@ -144,8 +119,8 @@ func popupCornerFromStore(x ast.Expr) bool {
 }
 
 func popupPlacementInSource(name string, src []byte) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, parser.ParseComments)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

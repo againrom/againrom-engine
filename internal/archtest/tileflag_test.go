@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"strconv"
@@ -29,7 +28,7 @@ func checkTileFlag(files map[string]string) (scanned int, vs []string) {
 			continue
 		}
 		scanned++
-		f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+		f, err := parseSource(name, src)
 		if err != nil {
 			vs = append(vs, name+": "+err.Error())
 			continue

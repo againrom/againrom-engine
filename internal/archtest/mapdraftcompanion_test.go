@@ -16,7 +16,7 @@ func TestMapDraftNamesAskTheCompanionRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(root, "pkg", "game", "mapeditoropenmaps.go"))
+	b, err := readSource(filepath.Join(root, "pkg", "game", "mapeditoropenmaps.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

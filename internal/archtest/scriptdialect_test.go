@@ -2,9 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,11 +12,11 @@ import (
 // sim.ScriptROM2 selector.
 func TestScriptCompilerNamesNoDialect(t *testing.T) {
 	path := filepath.Join(moduleRootForTest(t), "pkg", "mapload", "script.go")
-	src, err := os.ReadFile(path)
+	src, err := readSource(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), path, src, parser.SkipObjectResolution)
+	f, err := parseSource(path, src)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -48,10 +47,10 @@ func CheckLineText(files map[string]string) []Violation {
 	sort.Strings(names)
 	var vs []Violation
 	parsed := map[string]*ast.File{}
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	consts := map[string]ast.Expr{}
 	for _, name := range names {
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

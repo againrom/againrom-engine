@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"sort"
@@ -26,7 +25,7 @@ func editorTableVars(t *testing.T, files map[string]string) []string {
 		if !strings.HasPrefix(name, "pkg/game/") && !strings.HasPrefix(name, "pkg/ui/") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

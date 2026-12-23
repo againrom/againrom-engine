@@ -3,8 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"strings"
@@ -67,10 +65,10 @@ func frame(p spr256.Pixel) bool { return p.Opaque }
 
 func compare(a, b pal.Color) bool { return a.R == b.R && a == b }
 `
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	pkgs := map[string]*types.Package{}
 	check := func(path, src string) (*ast.File, *types.Info) {
-		f, err := parser.ParseFile(fset, path+".go", src, 0)
+		f, err := parseSource(path+".go", src)
 		if err != nil {
 			t.Fatal(err)
 		}

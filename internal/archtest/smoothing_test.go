@@ -2,9 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,11 +19,11 @@ func TestSmoothingUsesOneStoreKeyAndFilterSelector(t *testing.T) {
 			if strings.HasSuffix(path, "_test.go") {
 				continue
 			}
-			src, err := os.ReadFile(path)
+			src, err := readSource(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			f, err := parser.ParseFile(token.NewFileSet(), path, src, 0)
+			f, err := parseSource(path, src)
 			if err != nil {
 				t.Fatal(err)
 			}

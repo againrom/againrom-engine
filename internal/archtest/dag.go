@@ -12,9 +12,8 @@
 package archtest
 
 import (
-	"go/parser"
-	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -683,57 +682,53 @@ func CheckSimTests(imports []string) []Violation {
 // internal/), plus the imports of pkg/sim's test files.
 func Load(moduleRoot string) (prod map[string][]string, simTestImports []string, err error) {
 	prod = make(map[string][]string)
-	err = filepath.Walk(moduleRoot, func(path string, info os.FileInfo, werr error) error {
-		if werr != nil {
-			return werr
+	// A subdirectory with its own go.mod is a nested module (for example a
+	// vendored dependency that ships one); its packages belong to a different
+	// module and are not policed by this module's DAG.
+	nested := map[string]bool{}
+	var inNested func(dir string) bool
+	inNested = func(dir string) bool {
+		if dir == "." {
+			return false
 		}
-		if info.IsDir() {
-			name := info.Name()
-			if path != moduleRoot && (name == ".git" || strings.HasPrefix(name, ".")) {
-				return filepath.SkipDir
-			}
-			// A subdirectory with its own go.mod is a nested module (for example
-			// a vendored dependency that ships one); its packages belong to a
-			// different module and are not policed by this module's DAG.
-			if path != moduleRoot {
-				if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
-					return filepath.SkipDir
-				}
-			}
-			return nil
+		held, ok := nested[dir]
+		if !ok {
+			_, statErr := os.Stat(filepath.Join(moduleRoot, filepath.FromSlash(dir), "go.mod"))
+			held = statErr == nil || inNested(path.Dir(dir))
+			nested[dir] = held
 		}
-		if !strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		relDir, rerr := filepath.Rel(moduleRoot, filepath.Dir(path))
-		if rerr != nil {
-			return rerr
-		}
-		pkg := filepath.ToSlash(relDir)
+		return held
+	}
+	list, err := sourceList(moduleRoot, func(rel string) bool {
+		return goFile(rel) && !inNested(path.Dir(rel))
+	}, ".")
+	if err != nil {
+		return prod, nil, err
+	}
+	for _, f := range list {
+		pkg := path.Dir(f.Rel)
 		if pkg == "." || strings.HasPrefix(pkg, "internal/") {
-			return nil // module root holds no package; internal/ helpers are unpoliced
+			continue // module root holds no package; internal/ helpers are unpoliced
 		}
-		imports, ierr := fileImports(path)
+		imports, ierr := fileImports(f)
 		if ierr != nil {
-			return ierr
+			return prod, simTestImports, ierr
 		}
-		isTest := strings.HasSuffix(path, "_test.go")
+		isTest := testGo(f.Rel)
 		if pkg == "pkg/sim" && isTest {
 			simTestImports = append(simTestImports, imports...)
-			return nil
+			continue
 		}
 		if isTest {
-			return nil // other tiers' test imports are intentionally not policed
+			continue // other tiers' test imports are intentionally not policed
 		}
 		prod[pkg] = append(prod[pkg], imports...)
-		return nil
-	})
-	return prod, simTestImports, err
+	}
+	return prod, simTestImports, nil
 }
 
-func fileImports(path string) ([]string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+func fileImports(file sourceFile) ([]string, error) {
+	f, err := parseSource(file.Rel, file.Src)
 	if err != nil {
 		return nil, err
 	}

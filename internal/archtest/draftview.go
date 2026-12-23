@@ -3,8 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 )
 
 // The draft view scan. The editor's readers of the project's drafts reach
@@ -41,8 +39,7 @@ func DraftViewFindings(files map[string]string) ([]string, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: not given", path)
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, path, src, 0)
+		f, err := parseSource(path, src)
 		if err != nil {
 			return nil, err
 		}

@@ -73,8 +73,8 @@ func TestNoSecondPopupDimFillInUI(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "popupdim.go" {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
+		fset := sourceFiles
+		f, err := parseDiskSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,7 @@ func TestPopupDimFillSitesFindsOnlyABackdropFill(t *testing.T) {
 		{"field fill", `draw.Draw(dst, r, &image.Uniform{C: v.menuBackdrop}, p, draw.Over)`, true},
 		{"other fill", `vector.DrawFilledRect(dst, 0, 0, 1, 1, wash, false)`, false},
 	} {
-		fset := token.NewFileSet()
+		fset := sourceFiles
 		f, err := parser.ParseFile(fset, "x.go", "package x\nfunc f() {\n"+tc.body+"\n}\n", 0)
 		if err != nil {
 			t.Fatal(err)

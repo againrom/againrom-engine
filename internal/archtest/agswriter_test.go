@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"testing"
@@ -42,7 +41,7 @@ func (f fixedImporter) Import(path string) (*types.Package, error) {
 }
 
 func TestCheckNoAGSWriterFindsOnlyAQualifiedProductionCall(t *testing.T) {
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	gameFile, err := parser.ParseFile(fset, "game.go", `package game; func EncodeSave() {}`, 0)
 	if err != nil {
 		t.Fatal(err)

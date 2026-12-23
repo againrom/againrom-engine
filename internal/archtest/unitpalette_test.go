@@ -24,7 +24,7 @@ func TestUnitPaletteAndStoneShareTheIndexedBlit(t *testing.T) {
 		{"pkg/game/world.go", "entityDraws", "ownerFrame"},
 		{"pkg/game/world.go", "ownerFrame", "repalette"},
 	} {
-		raw, err := os.ReadFile(filepath.Join(root, row.file))
+		raw, err := readSource(filepath.Join(root, row.file))
 		if err != nil {
 			t.Fatal(err)
 		}

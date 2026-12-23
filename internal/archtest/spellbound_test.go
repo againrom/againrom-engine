@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -23,8 +22,8 @@ func TestSpellBoundHasNoLiteral(t *testing.T) {
 		"pkg/mapload/spell.go", "pkg/sim/spellbook.go", "pkg/game/shoproom.go",
 		"pkg/formats/sav/city.go", "pkg/data/spellpresentation.go",
 	} {
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(name)), nil, 0)
+		fset := sourceFiles
+		file, err := parseDiskSource(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,8 +64,8 @@ func TestSpellBoundDeclarationsTie(t *testing.T) {
 		"pkg/sim/spellarms.go":           {"lastBookSpellID"},
 		"pkg/game/cityobjecttopology.go": nil,
 	} {
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(name)), nil, 0)
+		fset := sourceFiles
+		file, err := parseDiskSource(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}

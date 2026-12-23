@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +35,7 @@ func TestPlayerWidthAndOuterCellAreDeclaredOnce(t *testing.T) {
 			if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 				continue
 			}
-			f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.SkipObjectResolution)
+			f, err := parseDiskSource(filepath.Join(dir, name))
 			if err != nil {
 				t.Fatal(err)
 			}

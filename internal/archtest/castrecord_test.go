@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"testing"
 )
@@ -23,7 +21,7 @@ func TestCellSpellInspectionHasOneBuilder(t *testing.T) {
 	}
 	count := 0
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

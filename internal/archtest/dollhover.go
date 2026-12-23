@@ -2,10 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -60,31 +57,10 @@ var dollHitFuncName = regexp.MustCompile(`([dD]oll|[wW]orn)[A-Za-z]*(Slot|Area)A
 func DollHoverSites(root string) ([]string, error) {
 	var sites []string
 	for _, top := range []string{"pkg/ui", "pkg/game"} {
-		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(top)), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "testdata" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			rel, rerr := filepath.Rel(root, path)
-			if rerr != nil {
-				return rerr
-			}
-			rel = filepath.ToSlash(rel)
-			if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
-				return nil
-			}
-			src, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			sites = append(sites, dollHoverInSource(rel, src)...)
-			return nil
-		})
+		list, err := sourceList(root, productionGo, top)
+		for _, f := range list {
+			sites = append(sites, dollHoverInSource(f.Rel, f.Src)...)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -97,11 +73,11 @@ func DollHoverSites(root string) ([]string, error) {
 // read stand in their home file, so that a rename cannot leave the scan with
 // nothing to exempt and nothing to find.
 func DollHoverHomeHolds(root string) (bool, error) {
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(dollHoverHome)))
+	src, err := readSource(filepath.Join(root, filepath.FromSlash(dollHoverHome)))
 	if err != nil {
 		return false, err
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), dollHoverHome, src, 0)
+	file, err := parseSource(dollHoverHome, src)
 	if err != nil {
 		return false, err
 	}
@@ -115,8 +91,8 @@ func DollHoverHomeHolds(root string) (bool, error) {
 }
 
 func dollHoverInSource(name string, src []byte) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

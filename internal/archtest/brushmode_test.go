@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -19,8 +18,8 @@ var brushModeNames = map[string]bool{"brushTerrain": true, "brushHeight": true, 
 // == or != or name one in a switch case.
 func brushModeBranches(t *testing.T, name, source string) []string {
 	t.Helper()
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+	fset := sourceFiles
+	f, err := parseSource(name, source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +64,7 @@ func TestBrushModeIsReadFromItsRow(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(dir, name))
+		src, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

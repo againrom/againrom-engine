@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -43,9 +42,7 @@ var bannedSimTypes = map[string]bool{
 //
 // It judges PARSED SYNTAX, not file text: what it looks at are import specs,
 // identifiers and numeric literals, and a banned name written in a comment or
-// inside a string is none of those. (The sources are parsed without
-// parser.ParseComments as well, but that is belt and braces — a comment is not
-// an identifier either way.) pkg/sim/rng.go names math/rand in prose to explain
+// inside a string is none of those. pkg/sim/rng.go names math/rand in prose to explain
 // why it is not the generator, and a scan that made that a violation would be
 // paid for by deleting the explanation.
 //
@@ -76,8 +73,8 @@ func CheckSimDeterminism(files map[string]string) []Violation {
 
 	var vs []Violation
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

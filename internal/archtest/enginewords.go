@@ -3,9 +3,7 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -94,7 +92,7 @@ func LoadEngineWordsFindings(root string) ([]EngineWordsFinding, error) {
 			if strings.HasSuffix(name, "_test.go") {
 				continue
 			}
-			src, err := os.ReadFile(name)
+			src, err := readSource(name)
 			if err != nil {
 				return nil, err
 			}
@@ -110,8 +108,8 @@ func LoadEngineWordsFindings(root string) ([]EngineWordsFinding, error) {
 
 // EngineWordsFindings scans one source file named rel.
 func EngineWordsFindings(rel, src string) ([]EngineWordsFinding, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, rel, src, parser.ParseComments|parser.SkipObjectResolution)
+	fset := sourceFiles
+	f, err := parseSource(rel, src)
 	if err != nil {
 		return nil, err
 	}

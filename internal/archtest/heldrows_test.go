@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,7 +49,7 @@ func gameSources(t *testing.T) map[string]string {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(path)
+		b, err := readSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

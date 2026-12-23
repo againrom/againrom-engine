@@ -3,12 +3,7 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
 )
 
 // The cell projection scan. A map cell's corners and centre, in flat and in
@@ -61,29 +56,15 @@ func LoadCellProjectionFindings(root string) ([]CellProjectionFinding, error) {
 	var out []CellProjectionFinding
 	for _, dir := range cellProjectionRoots {
 		seen := 0
-		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(dir)), func(path string, d fs.DirEntry, err error) error {
+		list, err := sourceList(root, shippedGo, dir)
+		for _, f := range list {
+			found, err := CellProjectionFindings(f.Rel, string(f.Src))
 			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return err
-			}
-			src, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			found, err := CellProjectionFindings(filepath.ToSlash(rel), string(src))
-			if err != nil {
-				return err
+				return nil, err
 			}
 			seen++
 			out = append(out, found...)
-			return nil
-		})
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -96,8 +77,8 @@ func LoadCellProjectionFindings(root string) ([]CellProjectionFinding, error) {
 
 // CellProjectionFindings scans one source file named rel.
 func CellProjectionFindings(rel, src string) ([]CellProjectionFinding, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
+	fset := sourceFiles
+	f, err := parseSource(rel, src)
 	if err != nil {
 		return nil, err
 	}

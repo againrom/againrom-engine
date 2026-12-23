@@ -17,7 +17,7 @@ func TestShelfOrderHasOneKeyBuilder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"pkg/game/shopsort.go", "pkg/secondshop/shownorder.go"} {
-		b, err := os.ReadFile(filepath.Join(root, name))
+		b, err := readSource(filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)
 		}

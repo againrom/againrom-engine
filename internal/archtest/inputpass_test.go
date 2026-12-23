@@ -17,7 +17,7 @@ func TestCapturingSurfacesPassInputThroughOneBuilder(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(name string) string {
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", name))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", name))
 		if err != nil {
 			t.Fatal(err)
 		}

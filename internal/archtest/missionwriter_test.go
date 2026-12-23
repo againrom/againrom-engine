@@ -17,7 +17,7 @@ func TestEditorRowFilesAreWrittenThroughTheirKinds(t *testing.T) {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile("../../pkg/game/" + e.Name())
+		src, err := readSource("../../pkg/game/" + e.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +39,7 @@ func TestEditorTownsDraftSpellsNoOfferTable(t *testing.T) {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile("../../pkg/game/" + e.Name())
+		src, err := readSource("../../pkg/game/" + e.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestEditorTownsDraftSpellsNoOfferTable(t *testing.T) {
 }
 
 func TestModWindowUsesTheSharedEditorRows(t *testing.T) {
-	b, err := os.ReadFile("../../pkg/ui/mapeditormod.go")
+	b, err := readSource("../../pkg/ui/mapeditormod.go")
 	if err != nil {
 		t.Fatal(err)
 	}

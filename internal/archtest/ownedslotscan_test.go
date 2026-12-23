@@ -26,7 +26,7 @@ func TestOwnedSlotPairScanHasOneHome(t *testing.T) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "ownedslot.go" {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
+		raw, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

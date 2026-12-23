@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"strings"
@@ -37,13 +35,13 @@ func bareWordLabel(lit *ast.CompositeLit) bool {
 
 func bareWordChoiceLabels(t *testing.T, files map[string]string) []string {
 	t.Helper()
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	var out []string
 	for name, source := range files {
 		if !strings.HasPrefix(name, "pkg/game/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

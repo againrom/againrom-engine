@@ -3,12 +3,8 @@ package archtest
 import (
 	"bytes"
 	"go/ast"
-	"go/parser"
 	"go/printer"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -49,29 +45,11 @@ var windowFrameInk = regexp.MustCompile(`(?i)border|edge`)
 func WindowFrameSites(root string) (sites, stale []string, err error) {
 	used := map[string]bool{}
 	for _, top := range windowFrameRoots {
-		werr := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(top)), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "testdata" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			rel, rerr := filepath.Rel(root, path)
-			if rerr != nil {
-				return rerr
-			}
-			rel = filepath.ToSlash(rel)
-			if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || rel == windowFrameHome || rel == windowFrameFlatHome {
-				return nil
-			}
-			src, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			for _, h := range windowFrameInSource(rel, src) {
+		list, werr := sourceList(root, func(rel string) bool {
+			return productionGo(rel) && rel != windowFrameHome && rel != windowFrameFlatHome
+		}, top)
+		for _, f := range list {
+			for _, h := range windowFrameInSource(f.Rel, f.Src) {
 				if _, ok := WindowFrameNotAFrame[h.home]; ok {
 					used[h.home] = true
 					continue
@@ -81,8 +59,7 @@ func WindowFrameSites(root string) (sites, stale []string, err error) {
 				}
 				sites = append(sites, h.site)
 			}
-			return nil
-		})
+		}
 		if werr != nil {
 			return nil, nil, werr
 		}
@@ -100,8 +77,8 @@ func WindowFrameSites(root string) (sites, stale []string, err error) {
 type windowFrameHit struct{ home, site string }
 
 func windowFrameInSource(name string, src []byte) []windowFrameHit {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

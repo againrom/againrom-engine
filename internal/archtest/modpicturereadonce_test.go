@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -35,12 +33,11 @@ func TestModPictureReadAndStringWriteOnce(t *testing.T) {
 	if _, ok := files["pkg/mod/pictureread.go"]; !ok {
 		t.Fatal("pkg/mod/pictureread.go is missing; the scan guards nothing")
 	}
-	fset := token.NewFileSet()
 	for name, source := range files {
 		if !strings.HasPrefix(name, "pkg/mod/") || strings.Contains(name[len("pkg/mod/"):], "/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

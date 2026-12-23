@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"strings"
@@ -26,8 +24,8 @@ func messageLineWriters(t *testing.T, files map[string]string) []string {
 		if !strings.HasPrefix(name, "pkg/ui/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

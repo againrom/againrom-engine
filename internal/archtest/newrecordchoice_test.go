@@ -1,9 +1,7 @@
 package archtest
 
 import (
-	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -26,19 +24,9 @@ func TestNewRecordChoiceHasOneTable(t *testing.T) {
 		"a new message is written in the window's message editor": 0,
 	}
 	retired := []string{"NewMessage bool", "NewGlobal bool", "NewMessage: true", "NewGlobal: true"}
-	err = filepath.WalkDir(filepath.Join(root, "pkg"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
+	list, err := sourceList(root, shippedGo, "pkg")
+	for _, f := range list {
+		b, rel := f.Src, f.Rel
 		for w := range words {
 			if n := strings.Count(string(b), w); n > 0 {
 				if rel != home {
@@ -52,8 +40,7 @@ func TestNewRecordChoiceHasOneTable(t *testing.T) {
 				t.Errorf("%s sets the retired target flag %q; a target carries NewChoice", rel, r)
 			}
 		}
-		return nil
-	})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,8 +24,8 @@ func CheckIntegerHelpers(files map[string]string) []Violation {
 		if !strings.HasPrefix(name, "pkg/") && !strings.HasPrefix(name, "cmd/") || strings.HasPrefix(name, "pkg/intmath/") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

@@ -3,7 +3,6 @@ package archtest
 import (
 	"encoding/json"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"regexp"
 	"sort"
@@ -35,8 +34,8 @@ func CheckTipHomes(goFiles, jsonFiles map[string]string) []Violation {
 	}
 	var vs []Violation
 	for _, name := range sortedNames(goFiles) {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, goFiles[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, goFiles[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

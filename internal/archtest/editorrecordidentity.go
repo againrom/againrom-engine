@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -23,8 +22,8 @@ func CheckEditorRecordIdentity(files map[string]string) []Violation {
 	}
 	var out []Violation
 	for _, name := range names {
-		fs := token.NewFileSet()
-		file, err := parser.ParseFile(fs, name, files[name], parser.SkipObjectResolution)
+		fs := sourceFiles
+		file, err := parseSource(name, files[name])
 		if err != nil {
 			out = append(out, Violation{From: name, Reason: err.Error()})
 			continue

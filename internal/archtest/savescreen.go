@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,8 +24,8 @@ func CheckSaveScreen(files map[string]string) []Violation {
 		return []Violation{{From: "pkg/ui", Reason: "no save screen sources scanned"}}
 	}
 	for _, name := range names {
-		set := token.NewFileSet()
-		file, err := parser.ParseFile(set, name, files[name], parser.SkipObjectResolution)
+		set := sourceFiles
+		file, err := parseSource(name, files[name])
 		if err != nil {
 			violations = append(violations, Violation{From: name, Reason: err.Error()})
 			continue

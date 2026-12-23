@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -51,7 +50,7 @@ func DialogDescriptionSites(root string) ([]string, error) {
 				continue
 			}
 			rel := dir + "/" + name
-			src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+			src, err := readSource(filepath.Join(root, filepath.FromSlash(rel)))
 			if err != nil {
 				return nil, err
 			}
@@ -68,8 +67,8 @@ func DialogDescriptionSites(root string) ([]string, error) {
 }
 
 func dialogDescriptionInSource(name string, src []byte, seen map[string]bool) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return []string{name + " does not parse: " + err.Error()}
 	}

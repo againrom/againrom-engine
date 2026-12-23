@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"strings"
 )
@@ -26,7 +25,7 @@ func ScopeRowFindings(files map[string]string) ([]string, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: not given", path)
 		}
-		return parser.ParseFile(token.NewFileSet(), path, src, 0)
+		return parseSource(path, src)
 	}
 	uiFile, err := parse(ScopeRowFiles[0])
 	if err != nil {

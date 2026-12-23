@@ -3,9 +3,7 @@ package archtest
 import (
 	"encoding/json"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,7 +46,7 @@ func RoomSoundKeys(root string) (map[string]bool, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		raw, err := readSource(filepath.Join(dir, e.Name()))
 		if err != nil {
 			return nil, err
 		}
@@ -90,31 +88,10 @@ func RoomSoundSites(root string) ([]string, error) {
 	}
 	var sites []string
 	for _, top := range []string{"pkg/game", "pkg/ui"} {
-		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(top)), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "testdata" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			rel, rerr := filepath.Rel(root, path)
-			if rerr != nil {
-				return rerr
-			}
-			rel = filepath.ToSlash(rel)
-			if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || rel == roomSoundHome || rel == roomSoundProfileHome {
-				return nil
-			}
-			src, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			sites = append(sites, roomSoundsInSource(rel, src, keys)...)
-			return nil
-		})
+		list, err := sourceList(root, func(rel string) bool { return productionGo(rel) && rel != roomSoundHome && rel != roomSoundProfileHome }, top)
+		for _, f := range list {
+			sites = append(sites, roomSoundsInSource(f.Rel, f.Src, keys)...)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -124,8 +101,8 @@ func RoomSoundSites(root string) ([]string, error) {
 }
 
 func roomSoundsInSource(name string, src []byte, keys map[string]bool) []string {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

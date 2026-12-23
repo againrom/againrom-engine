@@ -2,11 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -173,31 +168,10 @@ func CaseFoldStale(sites []CaseFoldSite, allowed map[string]string) []string {
 func CaseFoldSites(root string) ([]CaseFoldSite, error) {
 	var sites []CaseFoldSite
 	for _, top := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "testdata" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			rel, rerr := filepath.Rel(root, path)
-			if rerr != nil {
-				return rerr
-			}
-			rel = filepath.ToSlash(rel)
-			if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") || strings.HasPrefix(rel, "pkg/namefold/") {
-				return nil
-			}
-			src, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			sites = append(sites, caseFoldInSource(rel, src)...)
-			return nil
-		})
+		list, err := sourceList(root, func(rel string) bool { return productionGo(rel) && !strings.HasPrefix(rel, "pkg/namefold/") }, top)
+		for _, f := range list {
+			sites = append(sites, caseFoldInSource(f.Rel, f.Src)...)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -213,8 +187,8 @@ func CaseFoldSites(root string) ([]CaseFoldSite, error) {
 
 // caseFoldInSource lists every use in one file, allowed or not.
 func caseFoldInSource(name string, src []byte) []CaseFoldSite {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	file, err := parseSource(name, src)
 	if err != nil {
 		return nil
 	}

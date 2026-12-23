@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"strconv"
 	"strings"
 )
@@ -58,8 +56,8 @@ func CheckModStock(files map[string]string) []Violation {
 	var vs []Violation
 	readers := 0
 	for _, name := range sortedNames(files) {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

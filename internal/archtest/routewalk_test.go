@@ -94,7 +94,7 @@ func TestRouteWitnessStagesHaveOneWalk(t *testing.T) {
 	}
 	files := map[string]string{}
 	for _, p := range paths {
-		b, err := os.ReadFile(p)
+		b, err := readSource(p)
 		if err != nil {
 			t.Fatal(err)
 		}

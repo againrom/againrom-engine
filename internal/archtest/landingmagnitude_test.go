@@ -28,7 +28,7 @@ func TestSpellEffectMagnitudeHasOneLandingBuilder(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "spellarms.go" {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, name))
+		b, err := readSource(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}

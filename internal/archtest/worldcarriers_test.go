@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"slices"
@@ -115,7 +114,7 @@ func plantedDecode(w *sim.World) error { return nil }
 			worldCarrierSet + " runs againrom/pkg/game.plantedDecode, which the carrier rule does not name"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			simFile, err := parser.ParseFile(fset, "sim.go", simSource, 0)
 			if err != nil {
 				t.Fatal(err)

@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"slices"
 	"testing"
@@ -70,7 +69,7 @@ func retain(*int) {}
 		{"a reader the allow list names with a reason", "pkg/game/game.go", "func loadedTavernStockIDs(s *Snapshot) bool { return s.SavedDocument == nil }", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			file, err := parser.ParseFile(fset, "game.go", gameHead+tc.source, 0)
 			if err != nil {
 				t.Fatal(err)

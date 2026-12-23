@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"sort"
@@ -36,7 +35,7 @@ func gameRegistryComparisons(t *testing.T, files map[string]string) []string {
 	}
 	var out []string
 	for name, src := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+		f, err := parseSource(name, src)
 		if err != nil {
 			t.Fatal(err)
 		}

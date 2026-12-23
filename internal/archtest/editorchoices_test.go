@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +19,7 @@ func TestEditorChoiceListsUseOneRowBuilder(t *testing.T) {
 	// The object window's row and the field prompt open their list through
 	// openChoiceList, which builds a choiceList and its rows.
 	for file, name := range map[string]string{"editorchoices.go": "openChoiceList", "mapeditorobject.go": "objectRowPress", "mapeditorprompt.go": "openPromptList"} {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg", "ui", file), nil, 0)
+		f, err := parseDiskSource(filepath.Join(root, "pkg", "ui", file))
 		if err != nil {
 			t.Fatal(err)
 		}

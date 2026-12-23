@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"strconv"
 	"strings"
 )
@@ -17,8 +15,7 @@ func checkSaveRefusal(files map[string]string) (rules int, vs []string) {
 		if !strings.HasPrefix(name, "pkg/game/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+		f, err := parseSource(name, src)
 		if err != nil {
 			vs = append(vs, name+": "+err.Error())
 			continue
@@ -71,8 +68,8 @@ func checkSavePoint(files map[string]string) (asks int, vs []string) {
 		if !strings.HasPrefix(name, "pkg/ui/") || strings.Contains(name[len("pkg/ui/"):], "/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, src)
 		if err != nil {
 			vs = append(vs, name+": "+err.Error())
 			continue

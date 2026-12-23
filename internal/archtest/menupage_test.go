@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -23,7 +22,7 @@ var menuPageInspectors = map[string]bool{
 }
 
 func gameMenuPageConstants(src string) (map[string]bool, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), "pkg/ui/gamemenu.go", src, parser.SkipObjectResolution)
+	f, err := parseSource("pkg/ui/gamemenu.go", src)
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +57,8 @@ func menuPageBranches(files map[string]string, consts map[string]bool) ([]string
 	sort.Strings(names)
 	var out []string
 	for _, name := range names {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
@@ -105,7 +104,7 @@ func menuPageBranches(files map[string]string, consts map[string]bool) ([]string
 // gameMenuPage constant.
 func TestMenuPageNotComparedOutsideRows(t *testing.T) {
 	root := moduleRootForTest(t)
-	gamemenuSrc, err := os.ReadFile(filepath.Join(root, "pkg", "ui", "gamemenu.go"))
+	gamemenuSrc, err := readSource(filepath.Join(root, "pkg", "ui", "gamemenu.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +146,7 @@ func TestMenuPageNotComparedOutsideRows(t *testing.T) {
 		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", e.Name()))
+		b, err := readSource(filepath.Join(root, "pkg", "ui", e.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}

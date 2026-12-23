@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"testing"
@@ -79,7 +78,7 @@ func (f *FrontEnd) captureSave(build func(Snapshot) error) error { defer pruneGr
 		{"second sim applier", `func (w *World) drops(n int) bool { return !SaveKeepsGroup(0, n) }`, ``, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			simFile, err := parser.ParseFile(fset, "sim.go", simSource+"\n"+tc.sim, 0)
 			if err != nil {
 				t.Fatal(err)

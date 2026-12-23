@@ -135,7 +135,7 @@ func TestCheckRoomPageNamesAlternateShapes(t *testing.T) {
 // the live source: every budget must then be refused, so none admits a
 // rectangle the painter does not use.
 func TestRoomShellBudgetsAreExact(t *testing.T) {
-	raw, err := os.ReadFile("../../pkg/ui/townshell.go")
+	raw, err := readSource("../../pkg/ui/townshell.go")
 	if err != nil {
 		t.Fatal(err)
 	}

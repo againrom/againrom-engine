@@ -47,7 +47,7 @@ func TestCurrentSaveProducerHasNoLegacyDispatch(t *testing.T) {
 }
 
 func TestSaveProducerGuardRejectsUncalledSAVWriter(t *testing.T) {
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	savFile, err := parser.ParseFile(fset, "sav.go", `package sav; type DocumentData struct{}; type CityUpdate struct{}; type CityProvenance struct{}; type File struct{}; func EncodeDocumentData(DocumentData) ([]byte, error) { return nil, nil }; func (*CityProvenance) Marshal(CityUpdate) ([]byte, error) { return nil, nil }; func (*File) Marshal() []byte { return nil }; func ReserveDocumentKeys(DocumentData, int) ([]uint32, error) { return nil, nil }; func ZZReviewWrite(d DocumentData) ([]byte, error) { return EncodeDocumentData(d) }`, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestSaveProducerGuardRejectsDispatchMigrationAndCallbackFallback(t *testing
 		{"dialog producer alias", `package game; type FrontEnd struct{}; type Seams struct{ Prepare func() }; func (f *FrontEnd) ExportCurrentSave() {}; func (f *FrontEnd) SaveDialogSeams() Seams { prepare:=f.ExportCurrentSave; return Seams{Prepare: prepare} }`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			file, err := parser.ParseFile(fset, "guard.go", tc.source, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -161,7 +161,7 @@ func ZZReviewWrite(d DocumentData) ([]byte, error) { return EncodeDocumentData(d
 
 func checkSyntheticSAV(t *testing.T, fset *token.FileSet, source string) (*CheckedPackage, *types.Package) {
 	t.Helper()
-	file, err := parser.ParseFile(fset, "sav.go", source, 0)
+	file, err := parseSource("sav.go", source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestSaveByteProducerListRejectsUnlistedProducer(t *testing.T) {
 		{"listed producer absent", strings.Replace(listed, "func Compress([]byte) []byte { return nil }\n", "", 1), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p, _ := checkSyntheticSAV(t, token.NewFileSet(), tc.source)
+			p, _ := checkSyntheticSAV(t, sourceFiles, tc.source)
 			if got := CheckSaveByteProducers(p); (len(got) != 0) != tc.bad {
 				t.Fatalf("findings %v, want bad=%v", got, tc.bad)
 			}
@@ -213,7 +213,7 @@ func TestSaveByteCallersRejectsNewCaller(t *testing.T) {
 		{"stale listed caller", strings.Replace(savtool, "func set(f *s.File) []byte { return f.Marshal() }", "func set(f *s.File) {}", 1), `var _ s.File`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fset := token.NewFileSet()
+			fset := sourceFiles
 			_, savPkg := checkSyntheticSAV(t, fset, syntheticSAV)
 			var packages []*CheckedPackage
 			for _, src := range []struct{ path, source string }{

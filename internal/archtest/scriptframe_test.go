@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"go/types"
 	"os"
 	"testing"
@@ -28,7 +27,7 @@ func TestScriptPayloadHasOneWalkerAndOneTriggerWriter(t *testing.T) {
 }
 
 func TestCheckScriptFramingNamesEachShape(t *testing.T) {
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	almFile, err := parser.ParseFile(fset, "alm.go", `package alm
 type Triggers struct {
 	EntryCount uint32

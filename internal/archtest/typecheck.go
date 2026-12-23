@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"io"
@@ -189,7 +188,7 @@ func buildTypeCheckedModule(root string) (*TypeCheckedModule, error) {
 			lookup.files[p.ImportPath] = p.Export
 		}
 	}
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	imp := moduleImporter{delegate: importer.ForCompiler(fset, "gc", lookup.open)}
 
 	m := &TypeCheckedModule{Fset: fset, Packages: map[string]*CheckedPackage{}}
@@ -268,7 +267,7 @@ func parseModuleFiles(fset *token.FileSet, root, dir string, names []string) ([]
 	rels := make([]string, 0, len(names))
 	for _, name := range names {
 		abs := filepath.Join(dir, name)
-		f, err := parser.ParseFile(fset, abs, nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(abs)
 		if err != nil {
 			return nil, nil, err
 		}

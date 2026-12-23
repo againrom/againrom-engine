@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 )
@@ -12,8 +11,8 @@ import (
 // literals newGameProfile returns name each field of the gameProfile struct
 // with no duplicate or unknown key.
 func CheckGameProfileRows(path string) ([]string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	fset := sourceFiles
+	f, err := parseDiskSource(path)
 	if err != nil {
 		return nil, err
 	}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,14 +27,14 @@ func TestBaseMenuActionsUseTheModRegistration(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		src, err := readSource(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(string(src), "baseMenuActions") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), entry.Name(), src, parser.SkipObjectResolution)
+		f, err := parseSource(entry.Name(), src)
 		if err != nil {
 			t.Fatal(err)
 		}

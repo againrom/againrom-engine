@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,11 +30,11 @@ func TestEditorBarWindowsShareStateAndClose(t *testing.T) {
 		{"mapeditormode.go", "closeBarWindow", "barWindowSet"},
 		{"mapeditorwindow.go", "barAct", "restoreBarWindows"},
 	} {
-		src, err := os.ReadFile(filepath.Join(root, "pkg", "ui", route.file))
+		src, err := readSource(filepath.Join(root, "pkg", "ui", route.file))
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), route.file, src, parser.SkipObjectResolution)
+		f, err := parseSource(route.file, src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +77,7 @@ func TestEditorBarRememberedSetsUseOneLeaveAndOpen(t *testing.T) {
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}

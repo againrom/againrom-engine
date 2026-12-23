@@ -2,10 +2,7 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -43,18 +40,14 @@ func TestDialectComparisonsStayWithTheirChooser(t *testing.T) {
 	root := moduleRootForTest(t)
 	got := map[string]int{}
 	for _, dir := range []string{"sim", "game", "mapload"} {
-		base := filepath.Join(root, "pkg", dir)
-		err := filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		list, err := sourceList(root, shippedGo, "pkg/"+dir)
+		for _, f := range list {
+			rel := f.Rel
+			file, err := parseSource(rel, f.Src)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
-			rel, _ := filepath.Rel(root, path)
-			rel = filepath.ToSlash(rel)
-			ast.Inspect(f, func(n ast.Node) bool {
+			ast.Inspect(file, func(n ast.Node) bool {
 				b, ok := n.(*ast.BinaryExpr)
 				if !ok || (b.Op != token.EQL && b.Op != token.NEQ) {
 					return true
@@ -67,8 +60,7 @@ func TestDialectComparisonsStayWithTheirChooser(t *testing.T) {
 				}
 				return true
 			})
-			return nil
-		})
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

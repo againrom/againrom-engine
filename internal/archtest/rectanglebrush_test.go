@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/parser"
-	"go/token"
 	"os"
 	"testing"
 )
@@ -23,7 +22,7 @@ func TestRectangleBrushHasOneCoverAndRecordRoute(t *testing.T) {
 	}
 	covers, routes, policies := 0, 0, 0
 	for name, source := range files {
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +132,7 @@ func TestRectangleBrushRecognizesBypassWrites(t *testing.T) {
 		"e.SetFields(KindStructure, 0, field)",
 		"e.Delete(KindStructure, 0)",
 	} {
-		f, err := parser.ParseFile(token.NewFileSet(), "brush.go", "package mapedit; func bypass(b Brush) { "+statement+" }", parser.SkipObjectResolution)
+		f, err := parser.ParseFile(sourceFiles, "brush.go", "package mapedit; func bypass(b Brush) { "+statement+" }", parser.SkipObjectResolution)
 		if err != nil {
 			t.Fatal(err)
 		}

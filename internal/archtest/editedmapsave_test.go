@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +30,7 @@ func TestEditedMapSavesThroughOneRoute(t *testing.T) {
 		if strings.HasSuffix(base, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		f, err := parseDiskSource(path)
 		if err != nil {
 			t.Fatal(err)
 		}

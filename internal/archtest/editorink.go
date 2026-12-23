@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"strings"
 )
 
@@ -38,7 +36,7 @@ func CheckEditorInk(files map[string]string) []Violation {
 		if !editorInkSurface(name) || name == editorInkTable {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "parse: " + err.Error()})
 			continue

@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -56,7 +55,7 @@ func (u RecordKindUse) String() string {
 
 // RecordKindWords reads the kind words from the RecordKind constants of src.
 func RecordKindWords(src []byte) (map[string]bool, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), recordKindFile, src, 0)
+	f, err := parseSource(recordKindFile, src)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +130,8 @@ func returnsKind(t *ast.FuncType) bool {
 
 // ScanRecordKindSource lists the kind word literals of one source file.
 func ScanRecordKindSource(name string, src []byte, words map[string]bool) ([]RecordKindUse, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	f, err := parseSource(name, src)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +237,7 @@ func skipKindCall(fun ast.Expr) bool {
 
 // LoadRecordKindUses measures the real tree under root.
 func LoadRecordKindUses(root string) ([]RecordKindUse, error) {
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(recordKindFile)))
+	src, err := readSource(filepath.Join(root, filepath.FromSlash(recordKindFile)))
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +261,7 @@ func LoadRecordKindUses(root string) ([]RecordKindUse, error) {
 			if rel == recordKindFile {
 				continue
 			}
-			b, err := os.ReadFile(filepath.Join(dir, n))
+			b, err := readSource(filepath.Join(dir, n))
 			if err != nil {
 				return nil, err
 			}

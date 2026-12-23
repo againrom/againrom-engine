@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 	"strings"
 )
@@ -36,7 +34,7 @@ func CheckTextInputRoutes(files map[string]string) []Violation {
 		if !strings.HasPrefix(name, "pkg/ui/") && !strings.HasPrefix(name, "cmd/starter/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), name, source, 0)
+		file, err := parseSource(name, source)
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: err.Error()})
 			continue

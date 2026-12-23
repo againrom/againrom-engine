@@ -3,9 +3,7 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,7 +45,7 @@ var otherKeyFields = map[string]string{
 type missionKeyTable struct{ rows, fields map[string]bool }
 
 func readMissionKeyTable(src string) (missionKeyTable, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), "missionbindings.go", src, 0)
+	f, err := parseSource("missionbindings.go", src)
 	if err != nil {
 		return missionKeyTable{}, err
 	}
@@ -132,8 +130,8 @@ func funcSite(fn *ast.FuncDecl) string {
 // the mission key table and outside the named other kinds, and each scenario
 // key name of a row that sets a mission field without the table.
 func missionKeyBypasses(rel, src string, table missionKeyTable) []string {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, rel, src, 0)
+	fset := sourceFiles
+	f, err := parseSource(rel, src)
 	if err != nil {
 		return []string{rel + ": " + err.Error()}
 	}
@@ -260,7 +258,7 @@ func headlessBypasses(fset *token.FileSet, rel string, fn *ast.FuncDecl, table m
 
 func moduleFile(t *testing.T, root, rel string) string {
 	t.Helper()
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	src, err := readSource(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,27 +283,16 @@ func TestMissionKeysAreReadOnlyThroughTheTable(t *testing.T) {
 	}
 	var bypasses []string
 	for _, dir := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			src, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			text := string(src)
+		list, err := sourceList(root, shippedGo, dir)
+		for _, f := range list {
+			text := string(f.Src)
 			if !strings.Contains(text, "inpututil.") && !strings.Contains(text, "heldkey.") &&
 				!strings.Contains(text, "ebiten.IsKeyPressed") && !strings.Contains(text, "ebiten.AppendInputChars") &&
-				!strings.HasSuffix(filepath.ToSlash(path), "pkg/ui/headless.go") {
-				return nil
+				!strings.HasSuffix(f.Rel, "pkg/ui/headless.go") {
+				continue
 			}
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return err
-			}
-			bypasses = append(bypasses, missionKeyBypasses(filepath.ToSlash(rel), text, table)...)
-			return nil
-		})
+			bypasses = append(bypasses, missionKeyBypasses(f.Rel, text, table)...)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,8 +346,8 @@ func TestMissionKeyGuardRefusesReadsOutsideTheTable(t *testing.T) {
 }
 
 func textBackspaceClearsMessages(rel, src string) []string {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, rel, src, 0)
+	fset := sourceFiles
+	f, err := parseSource(rel, src)
 	if err != nil {
 		return []string{rel + ": " + err.Error()}
 	}

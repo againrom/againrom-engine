@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ func TestTalkWithRepliesHasOneWalk(t *testing.T) {
 		if base := filepath.Base(name); base == "dialoguereplies.go" || strings.HasSuffix(base, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(name)
+		b, err := readSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}

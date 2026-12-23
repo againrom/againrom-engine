@@ -3,8 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,7 +93,7 @@ func TestHeadlessControlCentresUseOneFinder(t *testing.T) {
 		{"headlesspointer.go", []string{"HeadlessWornCellPoint", "HeadlessDollBoxPoint", "HeadlessSpellPoint", "HeadlessShopPoint",
 			"HeadlessWorldMapMissionPoint", "HeadlessWorldMapTownPoint", "HeadlessDocumentPoint", "HeadlessHelpBarPoint", "HeadlessTipClosePoint"}},
 	} {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/ui", c.file), nil, 0)
+		f, err := parseDiskSource(filepath.Join(root, "pkg/ui", c.file))
 		if err != nil {
 			t.Fatal(err)
 		}

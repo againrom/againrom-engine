@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"strconv"
 	"strings"
 )
@@ -27,8 +25,8 @@ func ShopStateSites(files map[string]string) []Violation {
 		if !strings.HasPrefix(name, "pkg/") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		set := token.NewFileSet()
-		f, err := parser.ParseFile(set, name, files[name], parser.SkipObjectResolution)
+		set := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			out = append(out, Violation{From: name, Reason: err.Error()})
 			continue

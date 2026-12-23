@@ -24,7 +24,7 @@ func TestShortcutSlotLayoutHasOneRow(t *testing.T) {
 		"pkg/ui/spellbook.go":            {`"F" + strconv`},
 	}
 	for name, words := range banned {
-		b, err := os.ReadFile(filepath.Join(root, name))
+		b, err := readSource(filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)
 		}

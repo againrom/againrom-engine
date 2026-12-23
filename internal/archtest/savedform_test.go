@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"sort"
@@ -36,7 +35,7 @@ func savedFormBypasses(t *testing.T, files map[string]string) (findings []string
 		if strings.HasPrefix(name, "pkg/formats/sav/") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

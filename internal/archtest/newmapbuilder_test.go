@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -13,7 +12,7 @@ import (
 // the editor's new-map and brush code reads no panel line by a string key.
 func TestNewMapFormsAreDataUnderOneBuilder(t *testing.T) {
 	read := func(parts ...string) string {
-		b, err := os.ReadFile(filepath.Join(append([]string{"..", ".."}, parts...)...))
+		b, err := readSource(filepath.Join(append([]string{"..", ".."}, parts...)...))
 		if err != nil {
 			t.Fatal(err)
 		}

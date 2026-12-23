@@ -1,8 +1,6 @@
 package archtest
 
 import (
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
@@ -63,7 +61,7 @@ func packageImports(root, pkg string) ([]string, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, filepath.FromSlash(pkg), e.Name()), nil, parser.ImportsOnly)
+		f, err := parseDiskSource(filepath.Join(root, filepath.FromSlash(pkg), e.Name()))
 		if err != nil {
 			return nil, err
 		}

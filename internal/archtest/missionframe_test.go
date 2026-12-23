@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
@@ -82,7 +81,7 @@ func TestMissionCardFitOwnsCharacterPaneModeFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, "pkg/ui/characterpane.go"), nil, 0)
+	f, err := parseDiskSource(filepath.Join(root, "pkg/ui/characterpane.go"))
 	if err != nil {
 		t.Fatal(err)
 	}

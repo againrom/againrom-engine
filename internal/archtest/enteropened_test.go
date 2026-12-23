@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,7 +20,7 @@ func TestUIEntersOpenedMapsOnlyThroughEnterOpened(t *testing.T) {
 		if strings.HasSuffix(base, "_test.go") || base == "listrole.go" {
 			continue
 		}
-		src, err := os.ReadFile(name)
+		src, err := readSource(name)
 		if err != nil {
 			t.Fatal(err)
 		}

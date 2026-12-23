@@ -3,8 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 )
 
@@ -12,8 +10,8 @@ import (
 // secondGameFiles literals each name every field of the gameFiles struct with
 // no duplicate or unknown key.
 func CheckGameFilesRows(path string) ([]string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	fset := sourceFiles
+	f, err := parseDiskSource(path)
 	if err != nil {
 		return nil, err
 	}

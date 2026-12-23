@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +9,7 @@ import (
 )
 
 func editorIdentityCalls(src string) map[string]map[string]int {
-	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
+	f, err := parseSource("", src)
 	if err != nil {
 		return nil
 	}
@@ -59,7 +57,7 @@ func TestEditorIdentityPictureAndPlacementShareTierBuilders(t *testing.T) {
 		{"pkg/game/mapinspectionadd.go", "unitPreview", "TierFrames"},
 		{"pkg/game/mapinspectionadd.go", "NewRecordStep", "identityGroups"},
 	} {
-		src, err := os.ReadFile(filepath.Join(root, row.file))
+		src, err := readSource(filepath.Join(root, row.file))
 		if err != nil {
 			t.Fatal(err)
 		}

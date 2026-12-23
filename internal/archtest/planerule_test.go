@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ import (
 // branch in Band.
 func TestBrushPlaneRuleHasOneHome(t *testing.T) {
 	check := func(name string, bad ...string) {
-		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
+		src, err := readSource(filepath.Join("..", "..", filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}

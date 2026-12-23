@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ func draftViewSources(t *testing.T) map[string]string {
 	root := moduleRootForTest(t)
 	files := map[string]string{}
 	for path := range DraftViewFiles {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		b, err := readSource(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil {
 			t.Fatal(err)
 		}

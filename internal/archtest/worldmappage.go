@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -44,8 +43,8 @@ func CheckWorldMapPage(files map[string]string) []Violation {
 		methods[typ][method] = true
 	}
 	for _, name := range names {
-		set := token.NewFileSet()
-		f, err := parser.ParseFile(set, name, files[name], parser.SkipObjectResolution)
+		set := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

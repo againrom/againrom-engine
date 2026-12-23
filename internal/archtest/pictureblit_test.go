@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"sort"
 	"testing"
@@ -31,10 +29,10 @@ var retiredPictureCopies = map[string]bool{
 // colour, and each declaration of a retired copy.
 func pictureCopies(t *testing.T, files map[string]string) []string {
 	t.Helper()
-	fset := token.NewFileSet()
+	fset := sourceFiles
 	var out []string
 	for name, source := range files {
-		f, err := parser.ParseFile(fset, name, source, parser.SkipObjectResolution)
+		f, err := parseSource(name, source)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"slices"
 	"strings"
@@ -29,7 +27,7 @@ func checkScenarioBuilders(name, src string) []string {
 	if !strings.HasPrefix(name, "pkg/ui/") {
 		return nil
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+	f, err := parseSource(name, src)
 	if err != nil {
 		return []string{name + ": " + err.Error()}
 	}

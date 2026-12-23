@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,7 +13,7 @@ func draftKindSources(t *testing.T) map[string]string {
 	root := moduleRootForTest(t)
 	files := map[string]string{}
 	for _, path := range append([]string{DraftKindTable}, slices.Collect(maps.Keys(DraftKindReaders))...) {
-		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		b, err := readSource(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil {
 			t.Fatal(err)
 		}

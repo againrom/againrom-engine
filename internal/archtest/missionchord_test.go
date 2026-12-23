@@ -33,7 +33,7 @@ func TestMissionBindingChordHasOneBuilder(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		src, err := readSource(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}

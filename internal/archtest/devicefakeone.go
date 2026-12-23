@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,8 +34,7 @@ func CheckDeviceFake(files map[string]string) []Violation {
 	var vs []Violation
 	for _, name := range names {
 		test := strings.HasSuffix(name, "_test.go")
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

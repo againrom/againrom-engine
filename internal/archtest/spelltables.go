@@ -3,7 +3,6 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"strconv"
 	"strings"
@@ -34,7 +33,7 @@ var armExprNames = map[string]bool{"arm": true, "spell": true, "id": true, "spel
 
 // AreaArmIDs reads every arm key of the table file.
 func AreaArmIDs(table string) (map[int64]bool, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), AreaArmTableFile, table, parser.SkipObjectResolution)
+	f, err := parseSource(AreaArmTableFile, table)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +102,7 @@ func AreaArmSites(files map[string]string, arms map[int64]bool) (map[string]int,
 		if name == AreaArmTableFile {
 			continue
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, files[name], parser.SkipObjectResolution)
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue
@@ -150,7 +149,7 @@ func CheckSpellValues(files map[string]string) []Violation {
 	if !ok {
 		return []Violation{{From: SpellValuesFile, Reason: "the spell value file is missing"}}
 	}
-	vf, err := parser.ParseFile(token.NewFileSet(), SpellValuesFile, values, parser.SkipObjectResolution)
+	vf, err := parseSource(SpellValuesFile, values)
 	if err != nil {
 		return []Violation{{From: SpellValuesFile, Reason: "source does not parse: " + err.Error()}}
 	}
@@ -170,8 +169,8 @@ func CheckSpellValues(files map[string]string) []Violation {
 		if name == SpellValuesFile {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue

@@ -3,16 +3,20 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 )
 
 // CheckPanelProfileReader reports each json.Unmarshal call in the source of
 // the editor's side panels outside readPanelProfile, the one reader of the
 // panel profile file, and reports a source that has no readPanelProfile.
 func CheckPanelProfileReader(name string, src any) ([]string, error) {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	fset := sourceFiles
+	var file *ast.File
+	var err error
+	if text, ok := src.(string); ok {
+		file, err = parseSource(name, text)
+	} else {
+		file, err = parseDiskSource(name)
+	}
 	if err != nil {
 		return nil, err
 	}

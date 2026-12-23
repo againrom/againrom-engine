@@ -22,7 +22,7 @@ func TestSavedActorKeyMapsHaveOneBuilder(t *testing.T) {
 		"savdelivery_current.go", "worldsave.go", "currentworldspatial.go",
 		"originalgroups.go", "originalactorbooks.go",
 	} {
-		raw, err := os.ReadFile(filepath.Join(root, "pkg", "game", name))
+		raw, err := readSource(filepath.Join(root, "pkg", "game", name))
 		if err != nil {
 			t.Fatal(err)
 		}

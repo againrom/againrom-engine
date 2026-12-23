@@ -1,10 +1,7 @@
 package archtest
 
 import (
-	"io/fs"
 	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -41,21 +38,10 @@ func TestScriptLimitDefaultInTheTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{}
-	err = filepath.WalkDir(filepath.Join(root, "pkg"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		files[filepath.ToSlash(rel)] = string(data)
-		return nil
-	})
+	list, err := sourceList(root, shippedGo, "pkg")
+	for _, f := range list {
+		files[f.Rel] = string(f.Src)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

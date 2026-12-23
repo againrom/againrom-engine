@@ -1,8 +1,6 @@
 package archtest
 
 import (
-	"go/parser"
-	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -47,7 +45,7 @@ func TestLocaleExemptPackagesNameNoLanguage(t *testing.T) {
 	root := localeTestRoot(t)
 	for _, top := range []string{"pkg/sim", "pkg/data"} {
 		err := walkProductionGo(root, top, func(rel string, src []byte) {
-			f, err := parser.ParseFile(token.NewFileSet(), rel, src, parser.ImportsOnly)
+			f, err := parseSource(rel, src)
 			if err != nil {
 				t.Errorf("%s: %v", rel, err)
 				return

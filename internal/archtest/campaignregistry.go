@@ -2,9 +2,6 @@ package archtest
 
 import (
 	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -19,7 +16,7 @@ func LoadCampaignReleaseTests(moduleRoot string) (map[string]string, error) {
 	}
 	out := make(map[string]string)
 	for _, p := range paths {
-		b, rerr := os.ReadFile(p)
+		b, rerr := readSource(p)
 		if rerr != nil {
 			return nil, rerr
 		}
@@ -44,8 +41,8 @@ func CheckCampaignRegistryReaders(files map[string]string) []Violation {
 		if !strings.HasPrefix(base, "campaign") || !strings.HasSuffix(base, "_release_test.go") {
 			continue
 		}
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
+		fset := sourceFiles
+		f, err := parseSource(name, files[name])
 		if err != nil {
 			vs = append(vs, Violation{From: name, Reason: "source does not parse: " + err.Error()})
 			continue
