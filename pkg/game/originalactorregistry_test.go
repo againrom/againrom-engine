@@ -48,13 +48,21 @@ func TestOriginalActorRegistryKeepsExistingIDsAndAppendsSourceOnly(t *testing.T)
 	}
 }
 
-func TestOriginalActorRegistryRefusesTwoALMUnitsWithOneIDAtomically(t *testing.T) {
-	m := &alm.Map{Units: []alm.Unit{{UnitID: 22}, {UnitID: 22}}}
-	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource(4, 40, 22)}}
+// Two map units of one number bind no saved actor but a Humanoid (SAV-1835).
+func TestOriginalActorRegistryAdmitsTwoALMUnitsWithOneID(t *testing.T) {
+	m := &alm.Map{Units: []alm.Unit{{UnitID: 22, ClassID: 1}, {UnitID: 7}, {UnitID: 22, ClassID: 2}}}
+	person := registrySource(6, 60, 22)
+	person.Class, person.TypeID = "Humanoid", 2
+	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource(4, 40, 22), person}}
 	before := append([]alm.Unit(nil), m.Units...)
 	registry, units, err := planOriginalActors(m, graph, nil, nil)
-	if err == nil || registry != nil || units != nil || !reflect.DeepEqual(before, m.Units) {
-		t.Fatalf("ambiguous ALM units published: %+v %v %v", registry, units, err)
+	if err != nil || !reflect.DeepEqual(before, m.Units) || !reflect.DeepEqual(units, before[1:]) {
+		t.Fatalf("units %v of %v, error %v", units, m.Units, err)
+	}
+	unit, _ := registry.actor(40)
+	kept, _ := registry.actor(60)
+	if !unit.New || kept.New || kept.ID != 1 {
+		t.Fatalf("the Unit is %+v and the Humanoid %+v, want a new actor and map unit 1", unit, kept)
 	}
 }
 

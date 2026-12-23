@@ -2,8 +2,8 @@ package sim
 
 import "testing"
 
-// A torn-down flyer keeps a row that says it leaves no body.
-func TestTornDownMoverRowLeavesNoBody(t *testing.T) {
+// A torn-down flyer stays among the dead with a finished body (UNIT-650).
+func TestTornDownMoverRowIsAFinishedBody(t *testing.T) {
 	body := spEnt(3, 10, 11)
 	body.Domain, body.HP, body.Decay = DomainAir, noCorpseHP, DecayFallen
 	w := spWorld(t, 9, nil, body, spEnt(8, 1, 1))
@@ -11,8 +11,11 @@ func TestTornDownMoverRowLeavesNoBody(t *testing.T) {
 	if _, exists := w.Entity(3); exists {
 		t.Fatal("fixture did not remove its body")
 	}
-	if rows := w.CurrentTerminalActors(); len(rows) != 1 || !rows[0].LeavesNoBody() {
+	if rows := w.CurrentTerminalActors(); len(rows) != 1 || rows[0].Stage != consumedCorpseStage || rows[0].HP != controlSpiritCorpseHP {
 		t.Fatal("departed row", rows)
+	}
+	if bodies := w.DeadBodies(); len(bodies) != 1 || bodies[0].Body == nil {
+		t.Fatal("departed body", bodies)
 	}
 }
 

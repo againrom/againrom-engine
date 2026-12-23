@@ -19,7 +19,12 @@ type firstFrameSource struct {
 // actor and structure its selection may name; nil is no first frame.
 func (src *firstFrameSource) application(mw *mapWorld) (*fileApplication, error) {
 	if src.document == nil {
-		return src.loaded, nil
+		if src.loaded == nil || !src.loaded.noSpeed {
+			return src.loaded, nil
+		}
+		held := *src.loaded
+		held.raw.Speed = int32(nearestOriginalSpeed(mw.clock.Period()))
+		return &held, nil
 	}
 	document := src.document.Document
 	if document == nil {

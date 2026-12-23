@@ -230,7 +230,11 @@ func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, err
 	if err != nil {
 		return nil, err
 	}
-	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w)}, nil
+	_, stated, err := o.store.ReadLeaf("/GameOptions/Speed")
+	if err != nil {
+		return nil, err
+	}
+	return &fileApplication{raw: raw, rows: o.rows, ids: actors, structures: applicationStructureIDs(w), noSpeed: !stated && !o.speedHeld}, nil
 }
 
 // state reads the application leaves of the origin's store.

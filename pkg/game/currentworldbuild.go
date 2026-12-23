@@ -225,13 +225,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	// writeActor writes one actor record from a World body: a live entity or
 	// the body a terminal row holds.
 	writeActor := func(e sim.Entity, member mapload.PartyMember, retained *sim.OriginalDeadRecord) (uint16, uint32, error) {
-		var placement *alm.Unit
-		for i := range ms.Map.Units {
-			if e.MapUnitID != 0 && ms.Map.Units[i].UnitID == e.MapUnitID {
-				placement = &ms.Map.Units[i]
-				break
-			}
-		}
+		placement := mapUnitOf(ms.Map, e)
 		key := b.joined[e.ID]
 		if key == 0 {
 			key = heldActorKey(w, e.ID)
@@ -545,6 +539,26 @@ func currentTerrainKey(w *sim.World) uint32 {
 		}
 	}
 	return keys[0]
+}
+
+// mapUnitOf is the map unit e was placed from: the one of its number at its
+// id, the index it was placed at, or else the first of its number. A creature
+// without a number has only the first way. Every other maker binds the row it
+// builds from.
+func mapUnitOf(m *alm.Map, e sim.Entity) *alm.Unit {
+	if i := int(e.ID); i < len(m.Units) && m.Units[i].UnitID == e.MapUnitID &&
+		(e.MapUnitID != 0 || !e.Humanoid && int32(uint8(m.Units[i].ClassID)) == e.TypeID) {
+		return &m.Units[i]
+	}
+	if e.MapUnitID == 0 {
+		return nil
+	}
+	for i := range m.Units {
+		if m.Units[i].UnitID == e.MapUnitID {
+			return &m.Units[i]
+		}
+	}
+	return nil
 }
 
 func currentRecordActor(e sim.Entity, member, hero mapload.PartyMember, placement *alm.Unit, t *mapload.Table, key, runtime uint32) (sim.Entity, string, error) {

@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -138,11 +137,28 @@ func TestOriginalDead1100AppLoadSaveContinuationAndRollback(t *testing.T) {
 	}
 }
 
-func TestOriginalDead1100AmbiguousMapFailsBeforeAnyImport(t *testing.T) {
+// A map that gives one number to two units loads: the body stands by its
+// record, and neither unit of the map stays beside it (SAV-1835).
+func TestOriginalDead1100RepeatedMapNumberLoads(t *testing.T) {
 	f := poolFixtureFront(t, 91, 91, 92)
 	payload := deadFixturePayload(0, false)
-	if _, _, err := loadOriginalMission(f, payload); err == nil || !strings.Contains(err.Error(), "ambiguous") {
-		t.Fatalf("duplicate ALM accepted: %v", err)
+	ms, _, err := loadOriginalMission(f, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies := 0
+	for _, d := range ms.World.OriginalDeadActors() {
+		if d.Source.MapUnitID == 91 {
+			bodies++
+		}
+	}
+	for _, e := range ms.World.Entities() {
+		if e.MapUnitID == 91 && e.Alive() {
+			t.Fatalf("a map unit of the repeated number stands: %+v", e)
+		}
+	}
+	if bodies != 1 {
+		t.Fatalf("%d bodies of number 91, want 1", bodies)
 	}
 	// Pure projection takes the archive list, not the heuristic actor scan.
 	sf, _ := sav.Open(payload)

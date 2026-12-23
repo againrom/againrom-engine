@@ -21,8 +21,8 @@ type CurrentTerminalActor struct {
 	MaxHPPresent bool   `json:",omitempty"`
 }
 
-// LeavesNoBody marks the row of a non-ground mover torn down before bones: the
-// original holds no actor for it (HERO-DEATH-026). Scripts still read the row.
+// LeavesNoBody marks the row an older save gives a torn-down non-ground mover:
+// it names no record. finished makes it the row of a finished body.
 func (r CurrentTerminalActor) LeavesNoBody() bool {
 	return r.Stage != 0 && DecayStage(r.Stage) < DecayBones && LifeGone.Holds(int64(r.HP), 0, false)
 }
@@ -35,10 +35,14 @@ func (r CurrentTerminalActor) held() CurrentTerminalActor {
 }
 
 // finished is row r as the game keeps a finished body: its last stage and
-// that stage's health. The row of a mover that left no body stays.
+// that stage's health. In both games a non-ground mover's body finishes in its
+// teardown (UNIT-650, R2-ENGINE-3014, R2-ENGINE-4708).
 func (l decayLadder) finished(r CurrentTerminalActor) CurrentTerminalActor {
 	r = r.held()
-	if l.finishedHP != 0 && r.Stage != 0 && r.Stage < consumedCorpseStage && r.HP > l.finishedHP && !r.LeavesNoBody() {
+	switch {
+	case r.LeavesNoBody():
+		r.Stage, r.HP = consumedCorpseStage, controlSpiritCorpseHP
+	case l.finishedHP != 0 && r.Stage != 0 && r.Stage < consumedCorpseStage && r.HP > l.finishedHP:
 		r.Stage, r.HP = consumedCorpseStage, l.finishedHP
 	}
 	return r

@@ -6,8 +6,8 @@ import (
 )
 
 // The English Inn raises a worn piece within the piece's own capacity, the
-// Russian one within a new item's less its effects, and lowers the copy's
-// (R2-ENGINE-3890). The World's byte form carries the capacity.
+// Russian one within a new item's less its effects, which it stores in the
+// piece, and lowers the copy's (R2-ENGINE-3890). The World's byte form carries the capacity.
 func TestInnEnchantCountsWithThePiecesOwnCapacity(t *testing.T) {
 	w, _, _ := innVisitWorld(t)
 	w.innMap.Enchant = InnEnchantData{
@@ -44,6 +44,9 @@ func TestInnEnchantCountsWithThePiecesOwnCapacity(t *testing.T) {
 		}
 		if !ok {
 			continue
+		}
+		if word, _ := w.equipment[0][0].LoadedWord.Capacity(); !c.english && word != 980 {
+			t.Errorf("%s: the worn piece holds capacity %d, want the counted 980", c.name, word)
 		}
 		if word, held := piece.LoadedWord.Capacity(); piece.Effects[0].Operand != c.value || word != c.word || held != c.held {
 			t.Errorf("%s: value %d capacity %d held %v, want %d %d %v", c.name, piece.Effects[0].Operand, word, held, c.value, c.word, c.held)

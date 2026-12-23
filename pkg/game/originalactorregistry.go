@@ -64,8 +64,8 @@ func ownsOriginalEntity(actor sav.ActorRecord) bool {
 // planOriginalActors is a detached admission plan. Existing ALM IDs retain the
 // old party-withdrawal convention; source-only IDs follow that whole namespace.
 // Duplicate source map IDs with no ALM target remain distinct source actors.
-// Several claimants of one ALM unit resolve by a fixed rule; two ALM
-// units with one ID are refused.
+// Several claimants of one ALM unit resolve by a fixed rule; ALM units that
+// share one ID bind as repeatedPlacements states.
 func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.PartyMember,
 	sourceOffsets []int, reserved ...sim.EntityID) (*originalActorRegistry, []alm.Unit, error) {
 	if m == nil || len(sourceOffsets) != 0 && len(sourceOffsets) != len(party) {
@@ -99,13 +99,11 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 	// the ALM class, then the one whose owner matches, then the lowest
 	// ArchiveIndex. Every other claimant stays a distinct source-only actor, so
 	// no Unit is dropped or invented. A script's lookup is numbered's.
+	person, withdrawn := repeatedPlacements(m, actors, placements)
 	winner := map[uint16]uint16{}
 	for _, actor := range actors {
-		if !ownsOriginalEntity(actor) || actor.MapUnitID == 0 || len(placements[actor.MapUnitID]) == 0 {
+		if !ownsOriginalEntity(actor) || actor.MapUnitID == 0 || len(placements[actor.MapUnitID]) != 1 {
 			continue
-		}
-		if len(placements[actor.MapUnitID]) != 1 {
-			return nil, nil, fmt.Errorf("original actor registry: ambiguous ALM binding for source actor %d MapUnitID %d", actor.ArchiveIndex, actor.MapUnitID)
 		}
 		if sourceCounts[actor.MapUnitID] == 1 {
 			winner[actor.MapUnitID] = actor.ArchiveIndex
@@ -130,7 +128,7 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 		w, ok := winner[a.MapUnitID]
 		return a.MapUnitID != 0 && ok && w == a.ArchiveIndex
 	}
-	partyAt, withdrawn := map[int]int{}, map[int]bool{}
+	partyAt := map[int]int{}
 	for i, off := range sourceOffsets {
 		actorAt, ok := byOff[off]
 		if _, duplicate := partyAt[off]; !ok || duplicate || !ownsOriginalEntity(actors[actorAt]) {
@@ -140,17 +138,17 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 		actor := actors[actorAt]
 		if match := placements[actor.MapUnitID]; binds(actor) && len(match) == 1 {
 			withdrawn[match[0]] = true
+		} else if at, ok := person[actor.ArchiveIndex]; ok {
+			withdrawn[at] = true
 		}
 	}
 	units := make([]alm.Unit, 0, len(m.Units)-len(withdrawn))
-	remaining := map[uint16]sim.EntityID{}
+	remaining := map[int]sim.EntityID{}
 	for i, unit := range m.Units {
 		if withdrawn[i] {
 			continue
 		}
-		if unit.UnitID != 0 {
-			remaining[unit.UnitID] = sim.EntityID(len(units))
-		}
+		remaining[i] = sim.EntityID(len(units))
 		units = append(units, unit)
 	}
 	next := uint64(len(units)) + uint64(len(party))
@@ -170,8 +168,10 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 		binding := originalActorBinding{Source: actor}
 		if index, ok := partyAt[actor.Off]; ok {
 			binding.ID, binding.Party = sim.EntityID(len(units)+index), true
-		} else if id, ok := remaining[actor.MapUnitID]; binds(actor) && ok {
-			binding.ID = id
+		} else if at, ok := person[actor.ArchiveIndex]; ok {
+			binding.ID = remaining[at]
+		} else if binds(actor) {
+			binding.ID = remaining[placements[actor.MapUnitID][0]]
 		} else {
 			if next > uint64(^sim.EntityID(0)) {
 				return nil, nil, fmt.Errorf("original actor registry: entity namespace exhausted")
@@ -186,6 +186,38 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 		registry.actors = append(registry.actors, binding)
 	}
 	return registry, units, nil
+}
+
+// repeatedPlacements settles the map units that share one number. LOAD joins no
+// saved actor to a map unit (SAV-1835): each saved actor stands by its record,
+// and the units leave the map. Only a Humanoid, which no record builds alone,
+// keeps one, of his own type before another. It returns the unit each Humanoid
+// of a shared number keeps, by archive index, and the units withdrawn.
+func repeatedPlacements(m *alm.Map, actors []sav.ActorRecord, placements map[uint16][]int) (map[uint16]int, map[int]bool) {
+	person, withdrawn := map[uint16]int{}, map[int]bool{}
+	for _, at := range placements {
+		for _, i := range at {
+			if len(at) > 1 {
+				withdrawn[i] = true
+			}
+		}
+	}
+	for _, a := range actors {
+		if a.Class != "Humanoid" || !ownsOriginalEntity(a) {
+			continue
+		}
+		keep := -1
+		for _, i := range placements[a.MapUnitID] {
+			if own := int32(m.Units[i].ClassID) == int32(a.TypeID); withdrawn[i] && (keep < 0 || own && int32(m.Units[keep].ClassID) != int32(a.TypeID)) {
+				keep = i
+			}
+		}
+		if keep >= 0 {
+			person[a.ArchiveIndex] = keep
+			delete(withdrawn, keep)
+		}
+	}
+	return person, withdrawn
 }
 
 func prepareOriginalActorRegistry(m *alm.Map, graph sav.SavedActorGraph, party []mapload.PartyMember, report *OriginalSaveResume) (*originalActorRegistry, error) {

@@ -67,9 +67,12 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 	if endIn && aimIn {
 		held := moverPursuit{Key: key(p.Victim), Count: p.Count, Aim: aim, End: end, Passes: p.Passes, Age: e.Walk.Age}
 		// A mover already holding this search keeps its bytes as read: the
-		// search state carries neither +0x74 nor the centred-pass count
-		// +0x78 (AI-413, SAV-1465).
+		// search state carries no +0x74 (AI-413, SAV-1465). The centred-pass
+		// count +0x78 is the walk's, taken at LOAD where the actor walks.
 		kept := moverPursuitOf(m)
+		if walk.searched && e.HasTarget {
+			m[0x78] = held.Age
+		}
 		kept.Age = held.Age
 		if kept != held {
 			// The words a walk shares stay the search's while the actor walks

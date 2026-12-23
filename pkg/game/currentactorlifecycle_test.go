@@ -55,8 +55,8 @@ func TestSavedActorPlacementsRequireCompletePopulation(t *testing.T) {
 	units := []alm.Unit{{UnitID: 1}, {UnitID: 2}, {UnitID: 3}, {UnitID: 4}, {UnitID: 0}, {UnitID: 5}, {UnitID: 5}}
 	m := &alm.Map{Units: slices.Clone(units)}
 	retainSavedActorPlacements(m, graph, dead, state)
-	if !reflect.DeepEqual(m.Units, append(slices.Clone(units[:1]), units[2:]...)) || len(graph.Actors) != 3 {
-		t.Fatal("live, dying, held, spawned or ambiguous placements changed", m.Units)
+	if !reflect.DeepEqual(m.Units, append(slices.Clone(units[:1]), units[2:5]...)) || len(graph.Actors) != 3 {
+		t.Fatal("live, dying, held or spawned placements changed, or absent ones stayed", m.Units)
 	}
 	for _, name := range []string{"missing dead", "missing world", "unbound graph", "duplicate key"} {
 		t.Run(name, func(t *testing.T) {

@@ -86,7 +86,9 @@ func deadFlyerCount(doc *sav.DocumentData) (pinned, actors int) {
 	return
 }
 
-func TestReleaseDeadFlyersLeaveNoActorInSave(t *testing.T) {
+// A flyer torn down in play is saved among the dead at stage 5 with health
+// -10001, as the original saves it (UNIT-650).
+func TestReleaseDeadFlyersAreSavedAsFinishedBodies(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, _ := deadFlyerFront(t)
 	var flyers []sim.EntityID
@@ -147,19 +149,19 @@ func TestReleaseDeadFlyersLeaveNoActorInSave(t *testing.T) {
 	}
 	after, afterRaw := deadFlyerExport(t, f)
 	for _, id := range flyers {
-		if stage, hp, present := deadFlyerRecord(t, &after, id); present {
-			t.Fatal("torn-down flyer is still an actor in the SAV", id, stage, hp)
+		if stage, hp, present := deadFlyerRecord(t, &after, id); !present || stage != 5 || hp != -10001 {
+			t.Fatal("torn-down flyer is no finished body in the SAV", id, present, stage, hp)
 		}
 	}
 	pinned, actorsAfter := deadFlyerCount(&after)
-	if pinned != 0 || actorsAfter != actorsDuring-len(flyers) {
-		t.Fatal("torn-down flyers left records behind", pinned, actorsDuring, actorsAfter)
+	if pinned != 0 || actorsAfter != actorsDuring {
+		t.Fatal("torn-down flyers changed the count of records", pinned, actorsDuring, actorsAfter)
 	}
 	// Loss control: the ground creature's body is still written.
 	if _, _, present := deadFlyerRecord(t, &after, control); !present {
 		t.Fatal("ground corpse lost from the SAV", control)
 	}
-	// The file loads without the flyers; departed rows remain for scripts.
+	// The file loads with no flyer on the field; their rows remain.
 	cold := releaseFront(t)
 	cold.SetDeterministicFrames(true)
 	open, town, err := cold.RestoreOriginal(afterRaw)
@@ -191,7 +193,7 @@ func TestReleaseDeadFlyersLeaveNoActorInSave(t *testing.T) {
 	}
 	rows := 0
 	for _, row := range cold.live.world.CurrentTerminalActors() {
-		if row.LeavesNoBody() {
+		if deadFlyerUnits[row.MapUnitID] && row.Stage == 5 {
 			rows++
 		}
 	}
@@ -200,8 +202,8 @@ func TestReleaseDeadFlyersLeaveNoActorInSave(t *testing.T) {
 	}
 }
 
-// An old save with torn-down flyers loads and is re-saved without them.
-func TestReleaseDeadFlyersOldSaveLoadsAndIsCleaned(t *testing.T) {
+// An old save with torn-down flyers loads and is re-saved with them finished.
+func TestReleaseDeadFlyersOldSaveLoadsAndIsFinished(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	path := os.Getenv("AGAINROM_DEAD_FLYERS_SAV")
 	if path == "" {
@@ -236,7 +238,7 @@ func TestReleaseDeadFlyersOldSaveLoadsAndIsCleaned(t *testing.T) {
 	again, _ := deadFlyerExport(t, f)
 	pinned, actors := deadFlyerCount(&again)
 	_, actorsSource := deadFlyerCount(&source)
-	if pinned != 0 || actors != actorsSource-10 {
-		t.Fatal("re-saved game9274 keeps torn-down flyers", pinned, actorsSource, actors)
+	if pinned != 0 || actors != actorsSource {
+		t.Fatal("re-saved game9274 holds unfinished flyers or lost one", pinned, actorsSource, actors)
 	}
 }

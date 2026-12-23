@@ -73,9 +73,18 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	for _, u := range ms.Map.Units {
 		authored[u.UnitID]++
 	}
+	// An entity another record of the file is stands for no dead one.
+	recorded := make(map[sim.EntityID]bool)
+	if ms.actorRegistry != nil {
+		for _, b := range ms.actorRegistry.actors {
+			recorded[b.ID] = true
+		}
+	}
 	byMap := make(map[uint16][]sim.EntityID)
 	for _, e := range ms.World.Entities() {
-		byMap[e.MapUnitID] = append(byMap[e.MapUnitID], e.ID)
+		if !recorded[e.ID] {
+			byMap[e.MapUnitID] = append(byMap[e.MapUnitID], e.ID)
+		}
 	}
 	party := make(map[sim.EntityID]bool)
 	for _, id := range ms.Start.IDs {
@@ -111,7 +120,7 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			id = binding.ID
 			current = append(current, id)
 			delete(retained, d.Identity)
-		} else if d.MapUnitID == 0 || authored[d.MapUnitID] == 0 && len(byMap[d.MapUnitID]) == 0 && !originalPartyCarriesMapUnit(ms.Party, d.MapUnitID) {
+		} else if d.MapUnitID == 0 || len(byMap[d.MapUnitID]) == 0 && !originalPartyCarriesMapUnit(ms.Party, d.MapUnitID) {
 			// No placement to join: the installed map holds no such unit.
 			unbound[d.Identity] = true
 			if !nextOK {

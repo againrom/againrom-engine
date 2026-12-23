@@ -1,8 +1,14 @@
 package game
 
-import "testing"
+import (
+	"testing"
 
-// TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow pins DIV-4748 at the SAV producer.
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/sim"
+)
+
+// TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow pins DIV-4748 at the SAV
+// producer: a map unit without a number is found at its id, a made one is not.
 func TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow(t *testing.T) {
 	f, s, w := partialCurrentGraph(t)
 	rows := f.Table.Units.(dbCollection)
@@ -33,5 +39,17 @@ func TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow(t *testing.T) {
 	}
 	if units == 0 {
 		t.Fatal("the fixture wrote no Unit record")
+	}
+	m := &alm.Map{Units: []alm.Unit{{ClassID: 92, ClassSubID: 1, UnitID: 7}, {ClassID: 92, ClassSubID: 2}, {ClassID: 92, ClassSubID: 3, UnitID: 7}}}
+	for e, want := range map[sim.Entity]*alm.Unit{
+		{ID: 1, TypeID: 92}:               &m.Units[1],
+		{ID: 1, TypeID: 61}:               nil,
+		{ID: 3, TypeID: 92}:               nil,
+		{ID: 2, TypeID: 92, MapUnitID: 7}: &m.Units[2],
+		{ID: 1, TypeID: 92, MapUnitID: 7}: &m.Units[0],
+	} {
+		if got := mapUnitOf(m, e); got != want {
+			t.Fatalf("actor %d of type %d and number %d has map unit %+v, want %+v", e.ID, e.TypeID, e.MapUnitID, got, want)
+		}
 	}
 }

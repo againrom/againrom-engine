@@ -8,8 +8,8 @@ import (
 
 // Current-state persistence owns this no-resurrection rule. SAV-RECON-268/269
 // and SAV-CELLLOAD-108 establish graph-before-terrain loading, not this exact
-// absent-placement join. Only a complete living/dead graph and unique authored
-// map IDs authorize it; incomplete documents retain the existing load policy.
+// absent-placement join. Only a complete living/dead graph authorizes it;
+// incomplete documents retain the existing load policy.
 func retainSavedActorPlacements(m *alm.Map, graph sav.SavedActorGraph, dead []sav.DeadActor, state *SnapshotSAVDocument) {
 	if m == nil || state == nil || state.Document == nil || state.Document.World == nil {
 		return
@@ -77,12 +77,8 @@ func retainSavedActorPlacements(m *alm.Map, graph sav.SavedActorGraph, dead []sa
 	for _, unit := range flown {
 		present[unit] = true
 	}
-	counts := make(map[uint16]int)
-	for _, unit := range m.Units {
-		counts[unit.UnitID]++
-	}
 	mapload.WithdrawUnits(m, func(unit alm.Unit) bool {
-		return unit.UnitID != 0 && counts[unit.UnitID] == 1 && !present[unit.UnitID]
+		return unit.UnitID != 0 && !present[unit.UnitID]
 	})
 }
 

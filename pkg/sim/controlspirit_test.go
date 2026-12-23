@@ -223,8 +223,7 @@ func TestZeroHealthGhostFallsForItsRowsDyingTime(t *testing.T) {
 	for _, tc := range []struct {
 		maximum, duration int32
 		fullTick          uint32
-		terminal          int32
-	}{{0, 13, 0, -1001}, {1, 12, 1, -1000}, {-1, 10, 1, -1000}} {
+	}{{0, 13, 0}, {1, 12, 1}, {-1, 10, 1}} {
 		w := csItemWorld(t, DomainAir)
 		w.fullTick, w.ghost.DyingTime = tc.fullTick, tc.duration
 		w.entities[2].MaxHP = tc.maximum
@@ -265,8 +264,8 @@ func TestZeroHealthGhostFallsForItsRowsDyingTime(t *testing.T) {
 		}
 		Step(w, nil)
 		rows := w.CurrentTerminalActors()
-		// On an even full tick the ordinary teardown ages the -1000 store once.
-		if _, ok := w.Entity(id); ok || len(rows) != 2 || rows[1].ID != id || rows[1].HP != tc.terminal || !rows[1].LeavesNoBody() {
+		// The teardown finishes the body of a non-ground mover (UNIT-650).
+		if _, ok := w.Entity(id); ok || len(rows) != 2 || rows[1].ID != id || rows[1].HP != controlSpiritCorpseHP || rows[1].Stage != consumedCorpseStage {
 			t.Fatalf("corpse max %d: Ghost still present %t, terminal rows %+v", tc.maximum, ok, rows)
 		}
 	}

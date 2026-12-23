@@ -137,6 +137,9 @@ type fileApplication struct {
 	rows       []uint16
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
+	// noSpeed is a second-game store that states no speed: the first frame
+	// keeps the running map's (R2-ENGINE-4602).
+	noSpeed bool
 }
 
 // applicationStructureIDs is the runtime ID of each structure the World keeps

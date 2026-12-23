@@ -53,9 +53,9 @@ func TestThePursuitSearchTravelsInTheMoverBytes(t *testing.T) {
 	}
 }
 
-// A mover that already holds the actor's search keeps the words the search
-// state does not carry, +0x74 and +0x78; a changed search rewrites them
-// (SAV-1465).
+// A mover that already holds the actor's search keeps the word the search
+// state does not carry, +0x74, and takes the walk's pass count +0x78; a
+// changed search rewrites both (SAV-1465, AI-415).
 func TestAMoverHoldingTheSearchKeepsItsUncarriedWords(t *testing.T) {
 	w := pursuitLine(t, 14)
 	Step(w, []Command{cbOrder(1, 2)})
@@ -69,8 +69,8 @@ func TestAMoverHoldingTheSearchKeepsItsUncarriedWords(t *testing.T) {
 	var m [MoverLen]byte
 	w.ProjectPursuit(e, &m, key, known)
 	binary.LittleEndian.PutUint16(m[0x74:], 0x7a79)
-	m[0x78] = e.Walk.Age + 3
 	want := m
+	m[0x78] = e.Walk.Age + 3
 	w.ProjectPursuit(e, &m, key, known)
 	if m != want {
 		t.Fatalf("mover % x, want % x", m[0x70:0x90], want[0x70:0x90])

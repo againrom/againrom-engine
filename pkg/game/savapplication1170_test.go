@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -301,7 +302,7 @@ func TestApplicationOriginalFogDefaultsMissingFirstState(t *testing.T) {
 }
 
 func TestApplicationOriginalSecondGameSpeedDefaultsToTheHeldSpeed(t *testing.T) {
-	_, source, _ := applicationSnapshotFixture(t)
+	_, source, world := applicationSnapshotFixture(t)
 	doc, err := sav.CloneDocumentData(*source.SavedDocument.Document)
 	if err != nil {
 		t.Fatal(err)
@@ -322,6 +323,14 @@ func TestApplicationOriginalSecondGameSpeedDefaultsToTheHeldSpeed(t *testing.T) 
 		if err != nil || raw.Speed != tc.want {
 			t.Fatalf("held speed %d reads %d, want %d: %v", tc.held, raw.Speed, tc.want, err)
 		}
+	}
+	file, err := applicationOrigin{store: doc.State, rows: rows, wordSelection: true}.read(world, func() (map[uint32]uint32, error) { return nil, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	running := &mapWorld{clock: terrain.NewTicker(terrain.SpeedIndexPeriod(3))}
+	if app, err := (&firstFrameSource{loaded: file}).application(running); err != nil || app.raw.Speed != 3 {
+		t.Fatalf("a file's own state store gives speed %d, want the running map's 3: %v", app.raw.Speed, err)
 	}
 	if _, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeldSpeed(3).state(); err == nil {
 		t.Fatal("a first-game document without the Speed leaf was accepted")

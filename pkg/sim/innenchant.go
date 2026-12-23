@@ -49,7 +49,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 			continue
 		}
 		// The English build reads the piece's own word; the Russian one
-		// counts it anew and lowers the copy's.
+		// counts it anew into the piece and lowers the copy's.
 		fresh := data.Capacity(worn.Code)
 		level := int64(fresh)
 		if own, held := worn.LoadedWord.Capacity(); held && w.build.InnEnchantOvershoot {
@@ -61,6 +61,10 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 			}
 			row, _ := data.row(e.Kind)
 			level -= row.Points(e.Operand)
+		}
+		if !w.build.InnEnchantOvershoot {
+			worn.LoadedWord = worn.LoadedWord.WithCapacity(uint16(level)).Settled(uint16(fresh))
+			w.equipment[hero][slot-1].LoadedWord = worn.LoadedWord
 		}
 		row, ok := data.row(worn.Effects[0].Kind)
 		weight := int64(row.Cost)

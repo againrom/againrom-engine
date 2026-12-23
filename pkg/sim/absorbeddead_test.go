@@ -71,7 +71,7 @@ func TestAbsorbedTerminalRowImportsAsTerminal(t *testing.T) {
 		{CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10001, Stage: 2, MaxHP: 30, MaxHPPresent: true}, 5},
 		{CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10001, Stage: 4}, 5},
 		{CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10002, Stage: 2}, 2},
-		{CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10001, Stage: 1}, 1},
+		{CurrentTerminalActor{ID: 7, Cell: 0x0304, HP: -10001, Stage: 1}, 5},
 	} {
 		w := deadWorld(t)
 		if err := w.ImportCurrentTerminalActors([]CurrentTerminalActor{tc.row}); err != nil {
