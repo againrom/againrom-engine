@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] A save now keeps the spell chosen in the spell book as the original reads it. Before, the original could open our save with another spell chosen.
 - [ROM2] A mission save is no longer refused when the map lists another player before yours.
 - [BASE] A save made just after a heavy blow or spell on a body loads again.
 - [BASE] After a load, a thing laid on a sack takes the same place in it as before the save.

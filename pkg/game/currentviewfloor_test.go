@@ -15,7 +15,7 @@ func TestCurrentViewKeepsLiveYBelowOriginalFloor(t *testing.T) {
 	app := &SnapshotApplicationState{Version: applicationStateVersion, View: view, Baseline: view,
 		Original: OriginalStateData{ViewX: 12, ViewY: 9, Pressed: -1, Speed: 4}}
 	snapshot := Snapshot{ApplicationState: app}
-	raw, err := applicationCurrentRaw(app)
+	raw, err := applicationCurrentRaw(app, originalBookIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestCurrentViewWithoutOffsetKeepsPriorSAVRules(t *testing.T) {
 	view := ui.SaveApplicationState{ViewX: 0, ViewY: 0, Zoom: 1, PeriodUS: 31000}
 	app := &SnapshotApplicationState{Version: applicationStateVersion, View: view, Baseline: view,
 		Original: OriginalStateData{ViewX: 9, ViewY: 9, Pressed: -1, Speed: 4}}
-	projected, err := applicationCurrentRaw(app)
+	projected, err := applicationCurrentRaw(app, originalBookIDs)
 	if err != nil || projected.ViewX != 0 || projected.ViewY != 0 {
 		t.Fatalf("zero sentinel projected as %+v: %v", projected, err)
 	}

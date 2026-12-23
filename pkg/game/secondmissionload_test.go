@@ -761,3 +761,31 @@ func TestSecondBookPageLeavesSlowOut(t *testing.T) {
 		}
 	}
 }
+
+// LOAD then SAVE of a second-game file writes the same Pressed book slot.
+func TestSecondMissionFileSaveKeepsPressedSlot(t *testing.T) {
+	const pressed = 18
+	_, app, dir := secondMissionLoadFile(t, secondMissionFile(secondMissionFixtureHero(), secondMissionStore(4, 0, pressed)))
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessGameMenuAction("save"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := secondSaveFiles(dir, "game0001.sav")
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("our SAVE: %+v %v: %s", entries, err, app.HeadlessMessage())
+	}
+	written, err := os.ReadFile(filepath.Join(dir, entries[0].Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sf, err := sav.Open(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, present, err := sf.StateLeaves().ReadLeaf("/SpellBook/Pressed")
+	if err != nil || !present || value.Int != pressed {
+		t.Fatalf("Pressed %+v %v %v, want %d", value, present, err, pressed)
+	}
+}

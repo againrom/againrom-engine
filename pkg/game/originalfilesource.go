@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -100,7 +101,8 @@ func originalFileSources() []originalFileSource {
 				if err != nil || !present {
 					return nil, err
 				}
-				origin := applicationOrigin{store: store, rows: data.SpellPresentationOf(ms.World.SpellGame()).BookRows, wordSelection: src.sf.WordSelection()}
+				rows := savedBookRows(data.SpellPresentationOf(ms.World.SpellGame()).BookRows, store)
+				origin := applicationOrigin{store: store, rows: rows, wordSelection: src.sf.WordSelection()}
 				return origin.read(ms.World, func() (map[uint32]uint32, error) { return sourceBoundActorIDs(ms.World), nil })
 			},
 		},
@@ -206,7 +208,7 @@ func (o applicationOrigin) withHeldSpeed(speed int) applicationOrigin {
 }
 
 // documentApplicationOrigin is an original save's decoded document as an
-// application origin: the first game's book rows and its profile's selection.
+// application origin: its book rows and its profile's selection.
 func documentApplicationOrigin(doc *sav.DocumentData) applicationOrigin {
 	if doc == nil {
 		return applicationOrigin{err: fmt.Errorf("original application document is absent")}
@@ -215,7 +217,7 @@ func documentApplicationOrigin(doc *sav.DocumentData) applicationOrigin {
 	if err != nil {
 		return applicationOrigin{err: err}
 	}
-	return applicationOrigin{store: doc.State, rows: originalBookIDs, wordSelection: prof.WordSelection()}
+	return applicationOrigin{store: doc.State, rows: savedBookRows(gameBookRows(base.Game(doc.Game)), doc.State), wordSelection: prof.WordSelection()}
 }
 
 // read is the one reader of a saved application state for a World: the
@@ -522,7 +524,8 @@ func cityGroupsFromCurrent(city sav.CityData, a *currentActionData) []cityLiveGr
 	return cityGroupsOver(loadedPlayerGroups(city), objectID)
 }
 
-func applicationCurrentRaw(app *SnapshotApplicationState) (OriginalStateData, error) {
+// applicationCurrentRaw is app as saved leaves, with Pressed a slot of rows.
+func applicationCurrentRaw(app *SnapshotApplicationState, rows []uint16) (OriginalStateData, error) {
 	if app == nil {
 		return OriginalStateData{}, worldSaveUnsupportedf("current application state is absent")
 	}
@@ -550,10 +553,9 @@ func applicationCurrentRaw(app *SnapshotApplicationState) (OriginalStateData, er
 		out.Speed = int32(nearestOriginalSpeed(now.PeriodUS))
 	}
 	out.ViewX, out.ViewY = originalViewOrigin(now.ViewX, now.ViewY)
-	pressed, err := shortcutOriginalCell(ui.Shortcut{Spell: now.PressedSpell})
-	if err != nil {
-		return out, worldSaveUnsupportedf("current spell %d has no original book index", now.PressedSpell)
+	if err := validateShortcut(0, ui.Shortcut{Spell: now.PressedSpell}); err != nil {
+		return out, worldSaveUnsupportedf("current spell %d has no book index", now.PressedSpell)
 	}
-	out.Pressed = pressed
+	out.Pressed = int32(bookSlotOf(now.PressedSpell, rows))
 	return out, nil
 }

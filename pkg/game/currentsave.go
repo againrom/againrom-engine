@@ -206,7 +206,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 	if err := nativeCityPlayerFormation(&city, s.ApplicationState, nil, s.townOptions); err != nil {
 		return sav.DocumentData{}, nil, err
 	}
-	if err := projectCityApplication(&city, s.ApplicationState, s.townOptions); err != nil {
+	if err := projectCityApplication(&city, s.ApplicationState, gameBookRows(s.game), s.townOptions); err != nil {
 		return sav.DocumentData{}, nil, err
 	}
 	writeTownGroups(&city, s.townOptions, cityNumberedUnits(city, s.Party))
@@ -357,5 +357,5 @@ func townApplicationOptions(city *SnapshotOriginalCity) ([]sav.CityStateRecordDa
 			out = append(out, sav.CityStateRecordData{Path: sav.ObjectGroupPath(n), Value: value})
 		}
 	}
-	return out, nil
+	return inGameBookOrder(out, savedSession(state)), nil
 }

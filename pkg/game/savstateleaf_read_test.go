@@ -125,7 +125,7 @@ func TestStateLeafReadCityApplication(t *testing.T) {
 				data := sav.CityData{State: sav.NewCityStateData("Hero")}
 				loaded := readLeafFixture(path, variant, 1, sav.CityStateValueData{Kind: 2, Int32: 19})
 				before := storedLeafValue(t, data.State.ValueRecords, path).Int32
-				err := projectCityApplication(&data, nil, loaded.ValueRecords)
+				err := projectCityApplication(&data, nil, nil, loaded.ValueRecords)
 				if (err != nil) != (variant == "duplicate") {
 					t.Fatal(err)
 				}

@@ -113,7 +113,7 @@ func TestSAVApplicationProjectsNativeCameraPanelsAndSpeed(t *testing.T) {
 			app := &SnapshotApplicationState{Version: 1, View: view, Baseline: view,
 				Original: OriginalStateData{Speed: 4, Pressed: -1, Formation: 31, Wimpy: 7}}
 			before := cloneApplicationState(app)
-			got, err := applicationCurrentRaw(app)
+			got, err := applicationCurrentRaw(app, originalBookIDs)
 			if err != nil {
 				t.Fatal(err)
 			}

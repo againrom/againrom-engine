@@ -20,7 +20,7 @@ func TestApplicationCurrentRawFloorsViewOriginToTheOriginalsOwnBound(t *testing.
 	app := &SnapshotApplicationState{Version: 1, View: view, Baseline: view,
 		Original: OriginalStateData{Wimpy: 7, Formation: 31, Speed: 4, Pressed: -1, ViewX: 12, ViewY: 13}}
 	app.View.ViewX, app.View.ViewY = 7, 3
-	got, err := applicationCurrentRaw(app)
+	got, err := applicationCurrentRaw(app, originalBookIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestApplicationCurrentRawFloorsViewOriginToTheOriginalsOwnBound(t *testing.
 		t.Fatalf("ViewX=%d ViewY=%d, want both floored to 8", got.ViewX, got.ViewY)
 	}
 	app.View.ViewX, app.View.ViewY = 40, 105
-	got, err = applicationCurrentRaw(app)
+	got, err = applicationCurrentRaw(app, originalBookIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestApplicationCurrentRawFloorsViewOriginToTheOriginalsOwnBound(t *testing.
 		t.Fatalf("ViewX=%d ViewY=%d, want an above-floor view left unchanged", got.ViewX, got.ViewY)
 	}
 	app.View.ViewX, app.View.ViewY = 0, 0
-	got, err = applicationCurrentRaw(app)
+	got, err = applicationCurrentRaw(app, originalBookIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestApplicationCurrentRawFloorsViewOriginToTheOriginalsOwnBound(t *testing.
 		t.Fatalf("ViewX=%d ViewY=%d, want a never-laid-out zero/zero view left unfloored", got.ViewX, got.ViewY)
 	}
 	app.View.ViewX, app.View.ViewY = 0, 3
-	got, err = applicationCurrentRaw(app)
+	got, err = applicationCurrentRaw(app, originalBookIDs)
 	if err != nil {
 		t.Fatal(err)
 	}

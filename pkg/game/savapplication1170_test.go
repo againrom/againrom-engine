@@ -28,7 +28,7 @@ func applicationDomainFixture1170() *SnapshotApplicationState {
 func TestApplication1170RawDomainsOnlyChangeWhenTheirProducerChanges(t *testing.T) {
 	app := applicationDomainFixture1170()
 	want := app.Original
-	got, err := applicationCurrentRaw(app)
+	got, err := applicationCurrentRaw(app, originalBookIDs)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("unchanged raw options = %+v, want %+v: %v", got, want, err)
 	}
@@ -39,7 +39,7 @@ func TestApplication1170RawDomainsOnlyChangeWhenTheirProducerChanges(t *testing.
 	want.ShowHP, want.FlyingHP, want.ShowTimeFlow = 0, 0, 0
 	want.InventoryOpen, want.BookOpen, want.Pressed, want.Speed = 0, 0, 0, 2
 	want.ViewX, want.ViewY = 21, 22
-	got, err = applicationCurrentRaw(app)
+	got, err = applicationCurrentRaw(app, originalBookIDs)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("changed raw options = %+v, want %+v: %v", got, want, err)
 	}

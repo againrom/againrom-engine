@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -40,7 +41,7 @@ func (f *FrontEnd) keepMissionView(w *sim.World) {
 	if err != nil || app == nil {
 		return
 	}
-	values, err := currentApplicationLeaves(app)
+	values, err := currentApplicationLeaves(app, rules.SpellBookRows(w.SpellGame()))
 	if err != nil {
 		return
 	}
@@ -52,8 +53,8 @@ func (f *FrontEnd) keepMissionView(w *sim.World) {
 }
 
 // currentApplicationLeaves are the leaves of the current application state.
-func currentApplicationLeaves(app *SnapshotApplicationState) (map[string]int32, error) {
-	raw, err := applicationCurrentRaw(app)
+func currentApplicationLeaves(app *SnapshotApplicationState, rows []uint16) (map[string]int32, error) {
+	raw, err := applicationCurrentRaw(app, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -94,13 +95,13 @@ func withLeaf(leaves []sav.CityStateRecordData, path string, change func(int32) 
 // the leaves the town keeps, of the last mission or of the loaded file. A
 // town that met neither keeps the constructor value. Speed 0 is the slowest
 // rate (SESS-CLOCK-005), so a zero written over a loaded 8 slows the game.
-func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, loaded []sav.CityStateRecordData) error {
+func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, rows []uint16, loaded []sav.CityStateRecordData) error {
 	state := &data.State
 	values := map[string]int32{}
 	switch {
 	case app != nil && !app.LocalOnly:
 		var err error
-		if values, err = currentApplicationLeaves(app); err != nil {
+		if values, err = currentApplicationLeaves(app, rows); err != nil {
 			return err
 		}
 	case len(loaded) > 0:

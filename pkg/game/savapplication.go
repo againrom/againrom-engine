@@ -114,10 +114,6 @@ func readStateLeaf(state sav.DocumentStateData, path string, kind uint32) (sav.C
 	return value, nil
 }
 
-func originalPressedSpellID(index int32) (uint32, error) {
-	return pressedSpellID(originalBookIDs, index)
-}
-
 // pressedSpellID is the spell a Pressed book slot index names in rows.
 func pressedSpellID(rows []uint16, index int32) (uint32, error) {
 	if index == -1 {
@@ -661,7 +657,8 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err := validateApplicationState(app); err != nil {
 			return err
 		}
-		original, err := documentApplicationOrigin(doc).state()
+		origin := documentApplicationOrigin(doc)
+		original, err := origin.state()
 		if err != nil {
 			return err
 		}
@@ -670,7 +667,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err != nil {
 			return err
 		}
-		pressed, err := originalPressedSpellID(original.Pressed)
+		pressed, err := pressedSpellID(origin.rows, original.Pressed)
 		if err != nil {
 			return err
 		}
@@ -691,7 +688,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		app = &SnapshotApplicationState{Version: applicationStateVersion, View: now, Baseline: base,
 			Original: original, WimpyBaseline: wimpyBaseline}
 	}
-	raw, err := applicationCurrentRaw(app)
+	raw, err := applicationCurrentRaw(app, gameBookRows(s.game))
 	if err != nil {
 		return err
 	}

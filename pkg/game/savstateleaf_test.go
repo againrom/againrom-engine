@@ -130,7 +130,7 @@ func TestStateLeafTownFormation(t *testing.T) {
 				t.Fatalf("Formation leaf %d, Player byte %d; want the loaded setting 0 and mode 0", leaf.Value.Int32, data.Objects[0].Player.Raw32[31])
 			}
 			leaf.Value.Int32 = 9
-			if err := projectCityApplication(&data, nil, loaded); err != nil {
+			if err := projectCityApplication(&data, nil, nil, loaded); err != nil {
 				t.Fatal(err)
 			}
 			if leaf.Value.Int32 != 9 {
@@ -147,7 +147,7 @@ func TestStateLeafTownApplication(t *testing.T) {
 			data := sav.CityData{State: sav.NewCityStateData("Hero")}
 			path := lowerLeaf("/View/X", sp.respell)
 			respellLeaf(t, data.State.DirectoryRecords, data.State.ValueRecords, "/View/X", path, sp.dirKind)
-			if err := projectCityApplication(&data, nil, loaded); err != nil {
+			if err := projectCityApplication(&data, nil, nil, loaded); err != nil {
 				t.Fatal(err)
 			}
 			if got := storedLeafValue(t, data.State.ValueRecords, path).Int32; (got == 7) != sp.patched {

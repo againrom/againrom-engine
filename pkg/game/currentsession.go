@@ -17,6 +17,7 @@ type currentSessionData struct {
 	Game               base.Game              `json:",omitempty"`
 	Second             *currentSecondCampaign `json:",omitempty"`
 	ShortcutLayout     uint8                  `json:",omitempty"`
+	BookOrder          uint8                  `json:",omitempty"` // 1: book slots count in Game's order
 	QuickSpells        []currentQuickSpell    `json:",omitempty"`
 	Offered            int
 	Won                []int               `json:",omitempty"`
@@ -75,6 +76,9 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 		a = &currentActionData{Version: 1}
 	}
 	a.Session = &currentSessionData{Game: s.game, Second: s.second.clone(), Offered: s.Offered, Won: slices.Clone(s.Won), ConsumedHeroGrants: slices.Clone(s.ConsumedHeroGrants)}
+	if !slices.Equal(gameBookRows(s.game), originalBookIDs) {
+		a.Session.BookOrder = 1
+	}
 	recordTownDifficulty(campaignOf(s.game), s, a.Session)
 	a.Session.Taken, a.Session.OfferLabels = slices.Clone(s.Taken), cloneOfferLabels(s.OfferLabels)
 	a.Session.Guest = s.guest.record()
@@ -122,7 +126,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 	}
 	if s.ApplicationState != nil && !s.ApplicationState.LocalOnly {
 		v := s.ApplicationState.View
-		raw, err := applicationCurrentRaw(s.ApplicationState)
+		raw, err := applicationCurrentRaw(s.ApplicationState, a.Session.bookRows())
 		if err != nil {
 			return err
 		}
@@ -157,7 +161,7 @@ func validateCurrentSession(s *currentSessionData) error {
 	if len(s.SideAges) > 65536 || slices.ContainsFunc(s.SideAges, func(r currentSideAge) bool { return r.Age < originalSideLife }) {
 		return fmt.Errorf("invalid current side record ages")
 	}
-	if s.ShortcutLayout > 1 {
+	if s.ShortcutLayout > 1 || s.BookOrder > 1 {
 		return fmt.Errorf("invalid shortcut layout")
 	}
 	var ids ui.ShortcutSlots
@@ -238,8 +242,7 @@ func validateCurrentSession(s *currentSessionData) error {
 			}
 		}
 		if v.PressedSpell != 0 {
-			cell, err := shortcutOriginalCell(ui.Shortcut{Spell: v.PressedSpell})
-			if err != nil || cell != -1 {
+			if v.PressedSpell > math.MaxUint16 || bookSlotOf(v.PressedSpell, s.bookRows()) != -1 {
 				return fmt.Errorf("invalid current custom pressed spell")
 			}
 		}

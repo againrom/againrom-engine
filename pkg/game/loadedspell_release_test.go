@@ -204,7 +204,7 @@ func TestReleaseOriginalSavedSpellLoadsAsTheBookChosenArm(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			spell, err := originalPressedSpellID(state.Pressed)
+			spell, err := pressedSpellID(originalBookIDs, state.Pressed)
 			if err != nil || spell == 0 {
 				t.Fatalf("SpellBook/Pressed %d: spell %d %v", state.Pressed, spell, err)
 			}
