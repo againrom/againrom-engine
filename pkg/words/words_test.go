@@ -112,7 +112,7 @@ func TestTablesEqualTheReplacedWords(t *testing.T) {
 	// Editor words and the shared smoothing caption are authored here.
 	fresh := 0
 	for _, id := range ids {
-		if strings.HasPrefix(id, editorPrefix) || id == "options.smoothing" || laterIDs[id] {
+		if strings.HasPrefix(id, editorPrefix) || strings.HasPrefix(id, "inn.") || id == "options.smoothing" || laterIDs[id] {
 			fresh++
 			continue
 		}

@@ -105,6 +105,9 @@ func (t *townScreen) townDescription() *town.Description {
 	if t == nil {
 		return ROM1TownDescription()
 	}
+	if t.visit != nil && t.visit.page != nil {
+		return t.visit.page
+	}
 	b := t.campaignTown().book()
 	e, ok := b.entries().Town(t.campaignTown().townID())
 	if !ok {
@@ -132,6 +135,7 @@ var townRoomNames = map[string]townRoom{
 	"school": roomSchool,
 	"gates":  roomGates,
 	"talk":   roomTalk,
+	"inn":    roomMapInn,
 }
 
 func townRoomName(r townRoom) string {

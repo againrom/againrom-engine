@@ -260,6 +260,7 @@ modder or developer can notice gets no entry.
 - [BASE] In a game loaded in a town, each worn thing now stays in the place the save has it in, also a thing made for another place. Before, such a thing moved to its own place or into the pack.
 - [BASE] The formation chosen with the key, or brought by a loaded game, now stays for the next mission. Before, each new mission went back to the one confirmed in Game Options.
 - [ROM2] A creature that carries no bag finishes its death, so a mission that waits for the fall of its side ends.
+- [ROM2] In the Russian game the message about a reward taken at an Inn is now in Russian. Before, it was in English.
 
 ### For map makers and modders
 
@@ -351,6 +352,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Editor: clicking a monster to make it a dialogue speaker now writes the monster's own number.
 - [BASE] Editor: a new map can now be given the original editor's small random noise on its heights.
 - [BASE] A save the Load page refuses now says why in the game's language, and quick load gives the same reason as the Load page.
+- [ROM1] An Inn a mod places on a network map of the first game now opens a page when a hero enters. There he takes a quest, reads about it, gives it back and picks his reward, while the map runs on. Before, he was put back on the map at once.
 
 ### For developers
 

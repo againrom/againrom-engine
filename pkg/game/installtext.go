@@ -853,6 +853,7 @@ func (w *InstallWords) Words() ui.Words {
 	for i := range out.Hover {
 		g(&out.Hover[i], i)
 	}
+	w.fillInnWords(&out)
 	for i := range out.SiteHints {
 		if s, ok := w.Site(i); ok {
 			out.SiteHints[i] = s

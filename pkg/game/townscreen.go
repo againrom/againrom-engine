@@ -36,6 +36,8 @@ const (
 	// mode because leaving it is the same press that leaves any other and
 	// the flow's own Escape arm should not have to know the difference.
 	roomTalk
+	// roomMapInn is the Inn of a session map.
+	roomMapInn
 )
 
 // The four doors of the square, in the order they are listed. THE ORDER IS

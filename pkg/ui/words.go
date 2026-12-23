@@ -22,7 +22,7 @@ type Words struct {
 	// finite main.txt table, indexed by the confirmed hover consumers.
 	// Missing installed entries stay empty and suppress that tooltip.
 	// Slots 285..357 are the map Inn page's quest card lines, map regions
-	// and captions.
+	// and captions; the engine's words fill those the install lacks.
 	Hover     [358]string
 	SiteHints [19]string // TEXT-HOVERTEXT-052, sites.txt local marker indices.
 	// The dialogue and legacy single-button panel control, global slot 77

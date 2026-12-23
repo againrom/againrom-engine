@@ -218,9 +218,10 @@ func (t *townScreen) selectSeat(s *town.Scene, seats *town.SeatSpec, i int) {
 // when the roster is not empty, every frame at zero (R2-ENGINE-247,
 // R2-ENGINE-248).
 func (t *townScreen) enterSeats() {
-	c := t.state()
-	c.enterInn()
-	t.sess.addOfferIdentities(t.in.townInstall(), base.JoinInnEntry, c.innOptions())
+	if c := t.state(); c != nil {
+		c.enterInn()
+		t.sess.addOfferIdentities(t.in.townInstall(), base.JoinInnEntry, c.innOptions())
+	}
 	t.composed.patrons = nil
 	t.composed.seat = -1
 	// A quest card page opens with no card selected (owner observation).

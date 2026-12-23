@@ -1,6 +1,7 @@
 package game
 
 import (
+	"image"
 	"slices"
 	"time"
 
@@ -102,7 +103,12 @@ type missionShopVisit struct {
 	// for none, and giveUp the held quest's mark taken off (R2-ENGINE-3731).
 	// about is the text of the About quest box open over the page, empty
 	// for none.
-	inn       town.InnMode
+	inn town.InnMode
+	// page is the visit's own description, nil for the town's; seatPictures
+	// are the card pictures made for it.
+	page         *town.Description
+	seatPictures map[questMark][]image.Image
+
 	given     int
 	givenMark questMark
 	giveUp    bool
@@ -160,10 +166,13 @@ func (v *missionShopVisit) heroAlive() bool { return v != nil && v.alive(v.hero)
 
 type visitRule struct {
 	rooms map[sim.VisitClass]string
-	seat  func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func())
-	view  func(table *mapload.Table, unit sim.ItemInstance) (sim.ItemInstance, bool)
-	world func(table *mapload.Table, unit sim.ItemInstance) sim.ItemInstance
-	table func(s *Shop, p ShopPlace) []sim.ItemInstance
+	// innPage is the description a session map's Inn page reads where the
+	// game's town has no such room; nil reads the town's.
+	innPage func() *town.Description
+	seat    func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func())
+	view    func(table *mapload.Table, unit sim.ItemInstance) (sim.ItemInstance, bool)
+	world   func(table *mapload.Table, unit sim.ItemInstance) sim.ItemInstance
+	table   func(s *Shop, p ShopPlace) []sim.ItemInstance
 }
 
 func (r *visitRule) viewOf(table *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) {
@@ -200,10 +209,11 @@ func mapShopCeiling(m *alm.Map, structure sim.StructureID) (int32, bool) {
 }
 
 var chapterVisits = visitRule{
-	rooms: map[sim.VisitClass]string{sim.VisitShop: "shop"},
-	view:  sameItemView,
-	world: sameItemWorld,
-	table: stackUnits,
+	rooms:   map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
+	innPage: mapInnTown,
+	view:    sameItemView,
+	world:   sameItemWorld,
+	table:   stackUnits,
 	seat: func(n *CampaignSession, stock *Shop, _ int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func()) {
 		n.Shop = stock
 		return &pack, func() {}
@@ -229,7 +239,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	rule := &t.townShopProfile().visits
 	room := rule.rooms[mw.shop.class]
 	if room == "" || mw.world == nil || mw.mission == nil || !mw.shop.waiting ||
-		!mw.mission.session() && mw.shop.class != sim.VisitInn {
+		!mw.mission.session() && (mw.shop.class != sim.VisitInn || rule.innPage != nil) {
 		return false
 	}
 	mw.shop.waiting = false
@@ -253,6 +263,9 @@ func (t *townScreen) OpenMissionShop() bool {
 	v := &missionShopVisit{saved: *t, live: mw, screen: t, hero: hero, customer: hero, owner: owner, room: room, rule: rule, given: -1}
 	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits {
 		v.inn = innSessionMode
+		if rule.innPage != nil {
+			v.page = rule.innPage()
+		}
 	}
 	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	if v.building.Class == sim.VisitInn {
@@ -280,6 +293,11 @@ func (t *townScreen) OpenMissionShop() bool {
 		}
 	}
 	t.visit, t.sess = v, &n
+	if v.page != nil {
+		// The page's scenes are the visit's own; the town's come back at its
+		// end.
+		t.room, t.square, t.pages, t.composed = roomSquare, nil, nil, newTownSceneState(nil)
+	}
 	v.readPackIndexes(t)
 	row := t.hostShopRow()
 	row.drunk = new([]sim.ItemInstance)

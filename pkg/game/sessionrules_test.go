@@ -27,6 +27,9 @@ func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSessi
 	made := c.front
 	c.front = func(t *testing.T) *FrontEnd {
 		f := made(t)
+		if c.name == base.ROM1EN {
+			return f
+		}
 		profile, _ := base.Find(base.ROM2RU)
 		f.Archives.Base = base.Match{Profile: profile}
 		setProfileRules(&f.Table.Build, profile)

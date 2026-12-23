@@ -98,6 +98,11 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 	}
 	if verb == innAbout {
 		v.about = questAbout(v.questText, seat.quest.Key)
+		if v.about == "" && v.page != nil {
+			// The first game's text has no quest file (DIV-7241).
+			word := "inn.about." + seat.quest.Key
+			v.about = t.in.engineWord(word)
+		}
 		return ui.TownAction{}
 	}
 	if _, held := v.building.InnHeld(v.live.world); held {
@@ -567,7 +572,6 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		return ui.RoomCaption{Text: mainWord(&t.in.Words, slot, false), At: at, Centred: true}
 	}
 	cell := ui.ShopCell{Back: ui.ShopBackItem, Unpriced: true, Count: uint32(max(o.Amount, 0)), Selected: i == t.composed.seat}
-	mw := t.visit.live
 	switch show := sim.InnRewardShowOf(o.Key); {
 	case show == sim.InnRewardXP:
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
@@ -584,14 +588,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 			item = sim.PlainItem(o.Item)
 		}
 		in.hover = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
-		if mw.invIconCache == nil {
-			mw.invIconCache = make(map[uint16]*image.RGBA)
-		}
-		src := mw.archive()
-		if src == nil && t.in.Archives != nil {
-			src = t.in.Archives.Containers
-		}
-		cell.Icon, _ = itemIcon(src, t.in.Table, o.Item, mw.invIconCache)
+		cell.Icon = t.rewardIcon(o.Item)
 		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), t.rewardStars
 	}
 	if i == t.visit.given {
@@ -605,6 +602,20 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	if d, ok := t.composedTown(); ok {
 		in.back = ui.ShopCellPicture(t.shopRoomArt(d, "shop"), t.in.Font.Value(), t.in.missionCardFont(), cell)
 	}
+}
+
+// rewardIcon is item code's inventory picture, nil when it does not load.
+func (t *townScreen) rewardIcon(code uint16) *image.RGBA {
+	mw := t.visit.live
+	if mw.invIconCache == nil {
+		mw.invIconCache = make(map[uint16]*image.RGBA)
+	}
+	src := mw.archive()
+	if src == nil && t.in.Archives != nil {
+		src = t.in.Archives.Containers
+	}
+	icon, _ := itemIcon(src, t.in.Table, code, mw.invIconCache)
+	return icon
 }
 
 // questCards are the quest card seats' inputs and person on the page: each
@@ -621,6 +632,8 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 		in := roomSeatInput{hired: s.quest.Kind != 0 && (i == t.visit.given || held && !t.visit.giveUp)}
 		if card, ok := sim.InnCardOf(s.quest.Kind); ok && card.Slot < len(icons) && icons[card.Slot] != nil {
 			in.frames = []image.Image{icons[card.Slot]}
+		} else if ok && len(icons) == 0 && t.visit.page != nil {
+			in.frames = t.questSeatPicture(page, r.Seats, *s.quest)
 		}
 		t.rewardCell(list, i, &in)
 		if s.quest.Kind == 0 && sim.InnRewardShowOf(s.quest.Key) == sim.InnRewardAlly {
@@ -648,19 +661,25 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	if font == nil {
 		font = t.in.Font.Value()
 	}
-	var portrait *image.RGBA
+	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), t.questPortrait(w, o))
+}
+
+// questPortrait is the picture of card o's target: the unit it names, else the
+// class a hunt names; nil for any other.
+func (t *townScreen) questPortrait(w *sim.World, o sim.InnOption) *image.RGBA {
 	if id, ok := questTargetUnit(w, o); ok {
-		portrait = t.visit.live.inspectionUnitPicture(uint32(id))
-	} else if card, ok := sim.InnCardOf(o.Kind); ok && card.Subject == sim.InnSubjectKey && t.in.Units != nil {
+		return t.visit.live.inspectionUnitPicture(uint32(id))
+	}
+	if card, ok := sim.InnCardOf(o.Kind); ok && card.Subject == sim.InnSubjectKey && t.in.Units != nil {
 		if class, tier, _, _ := t.questTarget(w, o); class >= 0 {
 			var src entrySource
 			if t.in.Archives != nil {
 				src = t.in.Archives.Containers
 			}
-			portrait = classPortrait(src, t.in.Units.Classes[class], tier, make(map[string]*image.RGBA))
+			return classPortrait(src, t.in.Units.Classes[class], tier, make(map[string]*image.RGBA))
 		}
 	}
-	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)
+	return nil
 }
 
 // ActivateTownSquare is a double click on a seat: the Get button's action on a
