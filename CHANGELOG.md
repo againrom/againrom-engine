@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.178.0
+
 ### For players
 
 - [BASE] The bag a fallen unit leaves now lists its things as in the original: what it wore stands before the pack cell it last equipped from or picked up into; before, what it wore always came last.
