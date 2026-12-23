@@ -220,11 +220,9 @@ func TestScriptVariablesAndUnreferencedConditionsDeleteSafely(t *testing.T) {
 	scriptWindowSet(t, e, "Action", 0, "opcode", "3")
 	s := e.Document().Edits
 	before := append([]byte(nil), e.Document().SourceBytes...)
-	if _, err := s.Delete("Condition", 0); err == nil {
-		t.Fatal("deleted variable preset while an action names its register")
-	}
-	if !bytes.Equal(before, e.Document().SourceBytes) {
-		t.Fatal("refusal lost preset")
+	preset, _ := openGoalMap(t, variablesMap(t, 6, true))
+	if _, err := preset.Document().Edits.Delete("Condition", 5); err == nil || !strings.Contains(err.Error(), "first value") {
+		t.Fatalf("deleted the preset of variable 5 an action names: %v", err)
 	}
 	if _, err := s.Delete("Action", 0); err != nil {
 		t.Fatal(err)
@@ -273,7 +271,7 @@ func TestScriptAuthoringReferencesRefuseWithoutMutation(t *testing.T) {
 	}{
 		{"Action", "id", 1, 1}, {"Action", "id", 0, 50}, {"Action", "opcode", 0, 0xabc},
 		{"Trigger", "left0", 0, 404}, {"Trigger", "action0", 0, 404},
-		{"Trigger", "cmp0", 0, 6}, {"Trigger", "once", 0, 2}, {"Action", "value0", 0, 1},
+		{"Trigger", "cmp0", 0, 6}, {"Trigger", "once", 0, 2}, {"Action", "value0", 0, -1},
 	} {
 		if _, err := s.SetField(ui.RecordKind(c.kind), c.i, c.key, c.v); err == nil {
 			t.Fatalf("accepted %+v", c)
@@ -308,8 +306,8 @@ func TestScriptAuthoringReferencesRefuseWithoutMutation(t *testing.T) {
 	if _, err := s.SetField("Action", 2, "id", 4); err == nil {
 		t.Fatal("renamed referenced message")
 	}
-	if _, err := s.SetField("Action", 0, "value0", 100); err == nil {
-		t.Fatal("out-of-range variable")
+	if d, err := s.SetField("Action", 0, "value0", 100); err != nil || d.Script.Cells[100] >= 100 {
+		t.Fatal("a variable past the cells", err)
 	}
 }
 

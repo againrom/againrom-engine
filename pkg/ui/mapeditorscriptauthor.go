@@ -89,12 +89,12 @@ func (e *MapEditor) scriptRowText(id, section int) string {
 	return strings.TrimSpace(title + "  " + caption)
 }
 
-// scriptVariableView is one variable: its register, the preset constant or
-// the check sharing its register (-1 none), the triggers that change and
-// read it, whether any node addresses it, its label, and each place a
-// trigger names a node that addresses it.
+// scriptVariableView is one variable: its number, the cell the game keeps it
+// in, the preset constant or the check sharing that cell (-1 none), the
+// triggers that change and read it, whether any node addresses it, its label,
+// and each place a trigger names a node that addresses it.
 type scriptVariableView struct {
-	register         uint32
+	register, cell   uint32
 	constant, shared int
 	readers, writers []int
 	addressed        bool
@@ -142,11 +142,17 @@ func (e *MapEditor) scriptVariables() []scriptVariableView {
 	for r := range m.Labels {
 		registers[r] = true
 	}
+	for r := range m.Cells {
+		registers[r] = true
+	}
 	var out []scriptVariableView
 	for register := range registers {
-		v := scriptVariableView{register: register, constant: -1, shared: -1, addressed: addressed[register], label: m.Labels[register]}
-		if uint64(register) < uint64(len(m.Conditions)) {
-			n := m.Conditions[register]
+		v := scriptVariableView{register: register, cell: register, constant: -1, shared: -1, addressed: addressed[register], label: m.Labels[register]}
+		if cell, ok := m.Cells[register]; ok {
+			v.cell = cell
+		}
+		if !m.Extended && uint64(v.cell) < uint64(len(m.Conditions)) {
+			n := m.Conditions[v.cell]
 			if n.Opcode == 0x10002 {
 				v.constant = n.Record
 			} else {
@@ -190,12 +196,13 @@ func (e *MapEditor) scriptVariableRow(id int) (scriptVariableView, bool) {
 }
 
 // variableTitle is variable v's row in the scripts list: its number, its
-// label after two spaces, and the condition it shares its register with.
+// label after two spaces, its cell, and the condition it shares that with.
 func (e *MapEditor) variableTitle(v scriptVariableView) string {
 	title := fmt.Sprintf(e.word("editor.scripts.variable"), v.register)
 	if label := e.variableLabel(v); label != "" {
 		title += "  " + label
 	}
+	title += e.cellText(v)
 	if v.shared >= 0 {
 		n, _ := e.scriptViewOf(v.shared)
 		title += fmt.Sprintf(e.word("editor.scripts.shared"), n.index+1)
@@ -234,6 +241,9 @@ func (e *MapEditor) variableSpec(v scriptVariableView) (popupSpec, []int, bool) 
 	}
 	if !v.addressed {
 		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), e.word("editor.labels.unused"), 0)
+	}
+	if v.cell != v.register {
+		s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: fmt.Sprintf(e.word("editor.variables.cell"), v.cell), Help: e.word("editor.variables.cell.help")})
 	}
 	// The links wrap to the window's width: the widest a link may ask.
 	s.Width = min(e.window.X-16, e.popupWide(popObject, e.window.X-16))

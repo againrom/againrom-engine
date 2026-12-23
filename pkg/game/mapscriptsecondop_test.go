@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"math"
 	"strings"
 	"testing"
 
@@ -104,11 +105,11 @@ func TestSecondMapNodeOperationRefusesAnOperationWithNoStatedSlots(t *testing.T)
 	}
 }
 
-// The trigger wizard's row writes a map register in the trigger window's
-// words: a register past the second game's 1000, or below 0, of action 3,
-// action 8 or check 19 is refused as the trigger window refuses it, and the
+// A variable of action 3, action 8 or check 19 takes any number from 0 in the
+// wizard and the trigger window: one past the second game's 1000 cells is
+// written into a cell the game leaves alone, one below 0 is refused and the
 // map stays as it was.
-func TestSecondMapWizardRegisterTakesTheTriggerWindowCheck(t *testing.T) {
+func TestSecondMapWizardGivesAVariableOfAnyNumberACell(t *testing.T) {
 	host := secondNewNodes(t)
 	limit := ui.WizardNode{Opcode: 0x10002, Types: [10]uint32{1}, Values: [10]uint32{0}}
 	object := ui.WizardPair{Left: ui.WizardNode{Opcode: 21, Types: [10]uint32{9}, Values: [10]uint32{1}}, Right: limit, Cmp: 5}
@@ -123,55 +124,48 @@ func TestSecondMapWizardRegisterTakesTheTriggerWindowCheck(t *testing.T) {
 	}
 	before := string(host.model.Bytes())
 	minus3 := uint32(0xFFFFFFFD)
-	for _, c := range []struct {
-		name  string
-		pair  ui.WizardPair
-		act   ui.WizardNode
-		value int64
-	}{
-		{"action 3 register 5000", object, set(3, 5000), 5000},
-		{"action 3 register -3", object, set(3, minus3), -3},
-		{"action 8 register 1000", object, set(8, 1000), 1000},
-		{"check 19 register 4000", register(4000), set(3, 0), 4000},
-	} {
-		_, err := host.WriteTrigger(ui.WizardTrigger{Index: -1, Name: "Register", Once: 1, Pairs: []ui.WizardPair{c.pair}, Actions: []ui.WizardNode{c.act}})
-		// The wizard names the row before the trigger window's words.
-		if want := fmt.Sprintf(host.inspector.word("editor.script.variableout"), c.value, 999); err == nil || !strings.HasSuffix(err.Error(), ": "+want) {
-			t.Errorf("%s: %v, want %q", c.name, err, want)
-		}
+	_, err := host.WriteTrigger(ui.WizardTrigger{Index: -1, Name: "Register", Once: 1, Pairs: []ui.WizardPair{object}, Actions: []ui.WizardNode{set(3, minus3)}})
+	if want := fmt.Sprintf(host.inspector.word("editor.variables.badnumber"), math.MaxInt32); err == nil || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("variable -3: %v, want %q", err, want)
 	}
 	if string(host.model.Bytes()) != before {
-		t.Fatal("a refused register moved the map")
+		t.Fatal("a refused number moved the map")
 	}
-	// The trigger window refuses the same value in the same words.
-	if _, err := host.SetFields(ui.KindAction, 0, []ui.InspectionFieldValue{{Key: "type1", Value: 1}, {Key: "value0", Value: 5000}, {Key: "value1", Value: 7}, {Key: "opcode", Value: 3}}); err == nil ||
-		err.Error() != fmt.Sprintf(host.inspector.word("editor.script.variableout"), 5000, 999) {
-		t.Errorf("the trigger window's action 3 register 5000: %v", err)
+	for i, c := range []struct {
+		name string
+		pair ui.WizardPair
+		act  ui.WizardNode
+	}{
+		{"action 3 variable 5000", object, set(3, 5000)},
+		{"action 8 variable 1000", object, set(8, 1000)},
+		{"check 19 variable 4000", register(4000), set(3, 20)},
+		{"variable 999", register(999), set(8, 999)},
+	} {
+		if _, err := host.WriteTrigger(ui.WizardTrigger{Index: -1, Name: "Register", Once: 1, Pairs: []ui.WizardPair{c.pair}, Actions: []ui.WizardNode{c.act}}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if i == 0 {
+			if _, err := host.SetFields(ui.KindAction, 0, []ui.InspectionFieldValue{{Key: "type1", Value: 1}, {Key: "value0", Value: 5000}, {Key: "value1", Value: 7}, {Key: "opcode", Value: 3}}); err != nil {
+				t.Fatalf("the trigger window's action 3 variable 5000: %v", err)
+			}
+		}
 	}
-	if _, err := host.WriteTrigger(ui.WizardTrigger{Index: -1, Name: "Register", Once: 1,
-		Pairs: []ui.WizardPair{register(999)}, Actions: []ui.WizardNode{set(8, 999)}}); err != nil {
-		t.Fatalf("register 999: %v", err)
+	_, cells := host.numbers().shown()
+	for _, n := range []uint32{5000, 1000, 4000, 999} {
+		if cell, ok := cells[n]; !ok || cell >= 900 {
+			t.Errorf("variable %d stands in cell %d (%v)", n, cell, ok)
+		}
 	}
 }
 
-// A new check whose register a variable uses names the second game's 1000
-// slots, not the first game's 100.
-func TestSecondMapRegisterTakenNamesTheSecondGameSlots(t *testing.T) {
-	host := secondAuthorHost(t)
-	want := fmt.Sprintf(host.inspector.word("editor.wizard.registers"), 5, 1000)
-	if err := host.checkWords(registerTaken{register: 5, max: 1000}); err == nil || err.Error() != want {
-		t.Fatalf("the taken register: %v, want %q", err, want)
+// A variable below the second game's 1000 registers is free; the first
+// game's 100 do not hold it.
+func TestVariableFreeReadsTheGivenProfile(t *testing.T) {
+	if !variableFree(alm.Script{}, scriptprofile.Second, nil, 500) {
+		t.Fatal("the second profile refuses cell 500")
 	}
-}
-
-// A variable below the second game's 1000 registers is held; the first
-// game's 100 refuse it.
-func TestScriptRegisterAllowedReadsTheGivenProfile(t *testing.T) {
-	if err := scriptRegisterAllowed(alm.Script{}, scriptprofile.Second, 500); err != nil {
-		t.Fatalf("second profile: %v", err)
-	}
-	if err := scriptRegisterAllowed(alm.Script{}, scriptprofile.First, 500); err == nil {
-		t.Fatal("first profile held variable 500")
+	if variableFree(alm.Script{}, scriptprofile.First, nil, 500) {
+		t.Fatal("the first profile gives cell 500")
 	}
 }
 
@@ -189,9 +183,9 @@ func TestSecondMapBoxAreaTakesTheSecondFormatRegisters(t *testing.T) {
 	}
 }
 
-// A new check past the second game's 1000 result registers is refused in
-// words naming 1000, not the first game's 100, and asks to extend the
-// script, whose record lifts the limit.
+// A new check past the second game's 999 result registers before the pass
+// count is refused in words naming 999, not the first game's 93, and asks to
+// extend the script, whose record lifts the limit.
 func TestSecondMapChecksFullNamesTheSecondGameLimit(t *testing.T) {
 	host := secondAuthorHost(t)
 	m, err := mapedit.New(host.model.Bytes())
@@ -214,7 +208,7 @@ func TestSecondMapChecksFullNamesTheSecondGameLimit(t *testing.T) {
 	full := d.Edits.(*mapInspectionEdits)
 	_, err = full.AddRecord(ui.InspectionNewRecord{Kind: ui.KindCondition})
 	var need *ui.ScriptFormNeeded
-	if want := fmt.Sprintf(full.inspector.word("editor.wizard.checksfull"), 1000); !errors.As(err, &need) || need.Why != want {
+	if want := fmt.Sprintf(full.inspector.word("editor.wizard.checksfull"), 999); !errors.As(err, &need) || need.Why != want {
 		t.Fatalf("the 1001st check: %v, want %q", err, want)
 	}
 }

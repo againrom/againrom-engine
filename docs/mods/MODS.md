@@ -46,7 +46,7 @@ mission number. Only the manifest is required.
 | mission maps | `maps/*.alm`, `maps/*.almx`, `maps/{lang}/*.alm`, `maps/{lang}/*.almx` | ALM or ALMX | mission row | shared or en/ru |
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
 | mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml`, `dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file; in dialogs/, a tavern row's talk | texts per language key |
-| map variable labels | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
+| map variable numbers and names | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
 | install pictures | `files/{layer}/**/*.bmp` | BMP | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
 | install texts | `files/{layer}/**/*.txt` | UTF-8 TXT | install path | common or en/ru |
@@ -1540,7 +1540,7 @@ One place rule puts a mission's files into a mod. The map lies at
 `<stem>` is the source map's file name without its extension, `m<N>` for a
 numbered name, `map` for a new map, with `-2`, `-3` and on added when the
 name is taken. The pages lie beside it in `maps/<stem>.text/` and
-`maps/<stem>.text/<lang>/`, the editor's variable labels in
+`maps/<stem>.text/<lang>/`, the variables' numbers and names in
 `maps/<stem>.variables`. The row names `map` and no `texts`. W's package
 save, Add open map and F5 test play write by this rule; `cmd/modmission`
 writes its per-language form, `maps/<lang>/m<N>.alm` with the pages in
@@ -2603,7 +2603,8 @@ right = N, cmp = N }` over condition node ids, and starting hero conditions
 `{ hero = "warrior" }`, `"mage"`, `"male"` or `"female"`, the same hero
 condition an offer row's `when` takes), `unavailable` (`"hidden"`, the
 default, or `"disabled"`, greyed and not choosable) and `once = true` with
-`mark = N`, the script variable that records the choice. A reply holds as
+`mark = N`, the cell of the script variable that records the choice (the
+editor shows the variable's number, see "Variables"). A reply holds as
 many conditions and actions as an extended trigger, 64 of each: all its
 conditions must hold (there is no OR group), and its actions run in list
 order, then the once mark. A long `when` or `do` list may run over several
@@ -2645,11 +2646,12 @@ The map editor opens `.alm` and `.almx` maps. An extended map's trigger
 window shows its conditions in OR groups: Add condition pair adds a condition
 to the last group, Add OR group starts a group, and Remove on a condition's
 comparison row or on an action's row takes it out. A trigger holds up to 64 conditions and 64
-actions, and the variable pickers offer variables 0..4095.
+actions, and the map up to 4096 variables.
 
 To make an extended map, open an `.alm` and make an edit the original record
 cannot hold: a fourth condition pair, an OR group, a fifth action, a variable
-at 100 or above, or a trigger past 1000. The editor asks once, in EN or RU,
+when no cell is free, a condition past 93 (999 in a second-game map: the next
+place is where the game counts the script's passes), or a trigger past 1000. The editor asks once, in EN or RU,
 whether to make the map extended; it then saves as `.almx` and the original
 game will not open it (DIV-4615). Cancel changes nothing. Yes moves every
 trigger into the extended record as one history entry, applies the edit, and
@@ -2658,11 +2660,55 @@ asks nothing more for that opened map.
 An extended map saves as `.almx`. Save over the map's own `.alm` writes
 `<name>.almx` beside it, and the `.alm` stays as it was. When the script fits
 the original records again (one group per trigger, at most 3 pairs and 4
-actions, variables 0..99 free of check results, at most 1000 triggers),
+actions, a free cell for every variable, at most 93 conditions and 1000 triggers),
 Save or Save As to an `.alm` name asks whether to save it as an original map;
 Yes writes the triggers back into 184-byte records, Cancel writes nothing.
 Save As to an `.alm` name of a map that does not fit is refused (DIV-4616).
 An original map with no extended edit saves byte for byte as before.
+
+### Variables
+
+A variable has a number you choose and, if you like, a name. New variable, in
+a trigger's condition or action, in a dialogue reply and in the variable table,
+asks both at once: the next free number is filled in, the name may stay empty,
+Tab goes between the two and Enter takes them. Any number from 0 that no other
+variable and no reply shown once has will do, 93 or 5000 as well. Name...
+beside a variable in a trigger changes its name later. In the variable's own
+window it changes the number too; every trigger that names the variable
+follows. A name typed in a trigger you then cancel is not kept. The
+lists show "88: Door", and a variable is found by its number or its name.
+
+The game keeps a variable in one of a few cells: 100 in a map of the first
+game, 1000 in one of the second, 4096 in an extended map. The editor chooses
+the cell. It never gives one a condition's result takes, one the game itself
+writes (90 to 93 in the first game, 93 alone in an extended map, 900 to 999 in
+the second game), or one another variable or a once reply holds. The cell shows
+in the variable's window when it is not the number.
+
+- When a new condition needs a variable's cell, the variable moves to a free
+  one. Triggers, conditions and once replies follow, and one Undo takes it all
+  back. A constant that gives a variable its first value keeps it.
+- When no cell is free, the editor says how many are left and offers to extend
+  the map.
+- The map check (R) names a variable your triggers or once replies write into
+  a cell the game or a condition writes too, as an older map may hold. Move
+  variables under the report gives each a free cell. Nothing moves without it.
+- The map and dialogue files hold cells, so the original game plays the map.
+  `<stem>.variables` beside the map holds the rest: `register` is the cell,
+  `number` the variable's number when it is not the cell, `label` the name. The
+  game does not read it. A map without the file opens with every number equal
+  to its cell, and no file is written until you name or renumber a variable.
+- When another program changed the map, the map's cells stay as they are. A
+  variable that nothing names keeps its number and gets a free cell, and the
+  editor says which variables to look at.
+- Triggers copied to another map keep their variables' numbers and names. If
+  that map has a variable of the same number, the two are one. A once reply
+  gets a new number when its own is taken there, and one that map already has
+  makes way for a variable copied onto its number: the two never share a cell.
+
+A game saved before a variable moved holds the values by cell. Loaded with the
+changed map, the moved variable starts with what its new cell held. Players of
+a published mission start it again after such a change.
 
 The mod window (W) opens any mod of the first game, whatever kinds it holds:
 a mod folder, or a packed `mod-<id>.res` read-only, chosen in W's folder field
@@ -4064,10 +4110,9 @@ Up/Down or type their numeric values. Changing an operation keeps its current
 parameters, so set each required kind and value. A trigger compares up to
 three pairs of condition IDs with AND, then runs its four action slots in
 order. Its fields also set once/repeat and trigger order. Constant/preset
-conditions initialize variable registers by their zero-based condition
-position; read-variable conditions and set/increment actions use those
-registers or free slots up to 99. Runtime checks also write registers, so
-the editor refuses a variable reference that would collide with one.
+conditions give a first value to the variable of the same position; other
+read-variable conditions and set/increment actions name variables by number,
+and the editor finds each a free cell (see "Variables").
 Clear trigger references before deleting or renaming their nodes. Unknown
 imported operations and parameter bytes are retained; authoring choices list
 the operations supported by the current runtime. D sets the party drop cell;

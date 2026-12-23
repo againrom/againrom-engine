@@ -310,54 +310,28 @@ func (s *mapInspectionEdits) FoldScript() (_ *ui.InspectionDocument, said error)
 	})
 }
 
-// foldScript folds m's script and checks every variable a node addresses
-// as the original's registers hold it: below the game's register count, and
-// no check result in its register. The variable count falls to that count
-// first when no node addresses a variable past it.
+// foldScript folds m's script with the variable count of the original's
+// registers; settleVariables then finds each variable a cell among them.
 func foldScript(m *mapedit.Editor) error {
-	_, sc, err := wizardScript(m)
-	if err != nil {
-		return err
-	}
-	need := 0
-	for v := range variableRegisters(sc) {
-		need = max(need, int(min(v, math.MaxInt32-1))+1)
-	}
-	if v, held := m.ScriptVariables(), m.OriginalProfile().Registers; v > held && need <= held {
+	if held := m.OriginalProfile().Registers; m.ScriptVariables() > held {
 		if err := m.SetScriptVariables(held); err != nil {
 			return err
 		}
 	}
-	if err := m.FoldScript(); err != nil {
-		return err
-	}
-	_, sc, err = wizardScript(m)
-	if err != nil {
-		return err
-	}
-	for v := range variableRegisters(sc) {
-		if err := scriptRegisterAllowed(sc, m.Profile(), v); err != nil {
-			return err
-		}
-	}
-	return nil
+	return m.FoldScript()
 }
 
 // raiseVariables raises an extended map's variable count past the highest
-// variable a node addresses, so every variable the script names is one the
-// record holds; the raise joins the edit it follows.
-func raiseVariables(m *mapedit.Editor) error {
+// cell of the used numbers of v, so every variable the script names is one
+// the record holds; the raise joins the edit it follows.
+func raiseVariables(m *mapedit.Editor, v *variableNumbers, used map[uint32]bool) error {
 	if !formOf(m).ownVariables {
 		return nil
 	}
-	_, sc, err := wizardScript(m)
-	if err != nil {
-		return err
-	}
 	need := m.ScriptVariables()
-	for v := range variableRegisters(sc) {
-		if v < scriptprofile.ExtendedVariables {
-			need = max(need, int(v)+1)
+	for n := range used {
+		if cell := v.cell(n); cell < scriptprofile.ExtendedVariables {
+			need = max(need, int(cell)+1)
 		}
 	}
 	if need == m.ScriptVariables() {
@@ -552,8 +526,15 @@ func (s *mapInspectionEdits) scriptSaveForm(path string) error {
 	if s.TextsInside() {
 		return wordErr("editor.save.textsinside.almx")
 	}
-	trial := s.model.Clone()
-	if err := foldScript(trial); err != nil {
+	trial, stage := s.model.Clone(), &workspaceStage{root: s}
+	err := stage.begin(trial)
+	if err == nil {
+		err = foldScript(trial)
+	}
+	if err == nil {
+		err = s.settleVariables(stage, trial)
+	}
+	if err != nil {
 		var limit *mapedit.ScriptLimitError
 		if errors.As(err, &limit) {
 			err = errors.New(limitWords(limit, t.Text))

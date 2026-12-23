@@ -109,6 +109,7 @@ type triggerTrial struct {
 	built  sim.ScriptTrigger // as the game compiled it
 	at     int32             // its place in the compiled program
 	units  map[sim.EntityID]ui.TrialUnit
+	vars   *variableNumbers
 
 	out   ui.TriggerTrial
 	fired bool
@@ -144,7 +145,7 @@ func (s *mapInspectionEdits) TryTrigger(index, ticks int, hold bool) (_ *ui.Trig
 	if ms.RaiseErr != nil {
 		return nil, wordErr("editor.trial.err.start", ms.RaiseErr)
 	}
-	t := &triggerTrial{s: s, ms: ms, out: ui.TriggerTrial{Ticks: ticks, Held: hold, Outcome: "undecided"}}
+	t := &triggerTrial{s: s, ms: ms, vars: numbersOf(s.model, s.workspace), out: ui.TriggerTrial{Ticks: ticks, Held: hold, Outcome: "undecided"}}
 	if t.script, err = ms.Map.Script(); err != nil {
 		return nil, wordErr("editor.trial.err.start", err)
 	}

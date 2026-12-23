@@ -264,6 +264,9 @@ func (e *MapEditor) nodeParameterKind(v scriptView, opcode uint32, types [10]uin
 }
 
 func (e *MapEditor) parameterChoices(kind uint32, value int64) []InspectionChoice {
+	if kind == ScriptVariableParameter {
+		return e.variableChoices(value)
+	}
 	var out []InspectionChoice
 	found := false
 	for _, target := range e.doc.Script.Targets[kind] {

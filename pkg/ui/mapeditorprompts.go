@@ -61,7 +61,7 @@ func init() {
 			e.openChosenPath(path)
 			return nil
 		}},
-		promptVariableLabel: {accept: (*MapEditor).labelVariablePrompt},
+		promptVariableLabel: {accept: (*MapEditor).acceptVariable},
 		promptMapsFolder:    {accept: (*MapEditor).mapsFolderAccept},
 	}
 }

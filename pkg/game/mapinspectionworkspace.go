@@ -15,7 +15,6 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
-	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -101,9 +100,9 @@ type editorWorkspaceState struct {
 	// Sections is the install path of the one text file in Pages whose #key
 	// sections are the map's pages; "": Pages are the map's own page files.
 	Sections string `json:",omitempty"`
-	// Labels are the mapmaker's names of variable registers, UTF-8; the
+	// Variables are the mapmaker's numbers and UTF-8 names of variables; the
 	// labels file beside the map holds them.
-	Labels map[uint32]string `json:",omitempty"`
+	Variables mapVariables `json:",omitempty"`
 	// Dialogues are the map's interactive dialogue files by name; a name held
 	// with no bytes is a dialogue removed since the last save.
 	Dialogues map[string][]byte `json:",omitempty"`
@@ -136,7 +135,7 @@ func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
 	for name, b := range w.Pages {
 		next.Pages[name] = bytes.Clone(b)
 	}
-	next.Labels = maps.Clone(w.Labels)
+	next.Variables = maps.Clone(w.Variables)
 	if w.Dialogues != nil {
 		next.Dialogues = make(map[string][]byte, len(w.Dialogues))
 		for name, b := range w.Dialogues {
@@ -192,7 +191,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 			}
 			s.workspace = bound
 			s.savedWorkspace = workspaceBytes(&saved)
-			s.syncModDocument(s.workspace, saved.Pages, saved.Labels, false)
+			s.syncModDocument(s.workspace, saved.Pages, saved.Variables, false)
 			s.workspaceImage = workspaceBytes(s.workspace)
 			for _, history := range [][]editorWorkspaceSnapshot{s.undoWorkspace, s.redoWorkspace} {
 				for i := range history {
@@ -201,7 +200,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 						if err := s.bindWorkspaceMod(history[i].workspace, history[i].source); err != nil {
 							return err
 						}
-						s.syncModDocument(history[i].workspace, saved.Pages, saved.Labels, false)
+						s.syncModDocument(history[i].workspace, saved.Pages, saved.Variables, false)
 					}
 				}
 			}
@@ -253,13 +252,15 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	if w.Package.Number == 0 {
 		s.defaultGuestRoute(&w.Package)
 	}
+	var kept mapVariables
 	if labels, err := x.mapLabels(s.source); err != nil {
 		s.labelsUnread = true
 		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.labels.unread"), x.inLanguage(err))
-	} else if _, sc, err := wizardScript(s.model); err == nil {
-		w.Labels = liveLabels(sc, s.model.Profile(), labels)
+	} else {
+		kept = labels
 	}
 	s.openDialogues(w, s.source)
+	s.noteVariables(openVariables(w, s.model, kept))
 	w.Package.Manifest.ID, w.Package.Manifest.Title = w.Package.ID, w.Package.Title
 	s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	s.savedWorkspace = s.workspaceImage
@@ -294,37 +295,17 @@ func (s *mapInspectionEdits) bindWorkspaceMod(w *editorWorkspaceState, source st
 	return nil
 }
 
-// liveLabels is the labels whose registers are still variables: a register a
-// node addresses, or one no check result takes, at or above the condition
-// count; on an extended map any variable of the array. A label of any other
-// register is dropped.
-func liveLabels(sc alm.Script, limits scriptprofile.Profile, labels map[uint32]string) map[uint32]string {
-	addressed := variableRegisters(sc)
-	var out map[uint32]string
-	for r, label := range labels {
-		if sc.Extended && r < scriptprofile.ExtendedVariables || r < uint32(limits.Registers) && (addressed[r] || uint64(r) >= uint64(len(sc.Conditions))) {
-			if out == nil {
-				out = map[uint32]string{}
-			}
-			out[r] = label
-		}
-	}
-	return out
-}
-
-// labelsForSave is what the save writes for the labels file: the live labels,
-// or, with none, the file the open could not read left as it is.
+// labelsForSave is what the save writes for the labels file: the kept
+// variables, or, with none, the file the open could not read left as it is.
 func (s *mapInspectionEdits) labelsForSave() []byte {
-	var labels map[uint32]string
+	var kept mapVariables
 	if s.model != nil && s.workspace != nil {
-		if _, sc, err := wizardScript(s.model); err == nil {
-			labels = liveLabels(sc, s.model.Profile(), s.workspace.Labels)
-		}
+		kept = s.workspace.Variables
 	}
-	if len(labels) == 0 && s.labelsUnread {
+	if len(kept) == 0 && s.labelsUnread {
 		return []byte{}
 	}
-	return encodeMapLabels(labels)
+	return encodeMapLabels(kept)
 }
 
 func (s *mapInspectionEdits) rememberWorkspace(mapEdit bool) {
@@ -411,7 +392,7 @@ func (s *mapInspectionEdits) changeWorkspace(apply func(*editorWorkspaceState) e
 	if err := apply(next); err != nil {
 		return nil, err
 	}
-	s.syncModDocument(next, s.workspace.Pages, s.workspace.Labels, false)
+	s.syncModDocument(next, s.workspace.Pages, s.workspace.Variables, false)
 	image := workspaceBytes(next)
 	if bytes.Equal(image, s.workspaceImage) {
 		return nil, nil

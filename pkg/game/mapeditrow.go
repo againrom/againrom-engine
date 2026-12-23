@@ -263,7 +263,7 @@ var editRows = map[alm.Format]*editRow{
 			"structure-kind": true, "global-undeclared": true, "doll-value": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
 			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true, "mod-message-text": true,
-			"outside-campaign": true, "registry-enemy": true,
+			"outside-campaign": true, "registry-enemy": true, ui.RuleVariableCell: true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
 		// The game skips a unit of an unresolved owner with a log line, keeps

@@ -820,7 +820,7 @@ func (s *mapInspectionEdits) pointedMessage(owner ui.InspectionMessageOwner, n u
 			}
 			node.Keep, node.Values[0] = false, n
 			plan.Actions[owner.Action] = node
-			if err := writeWizardTrigger(next, plan); err != nil {
+			if err := writeWizardTrigger(next, s.numbers(), plan); err != nil {
 				return false, err
 			}
 		} else if k != mapedit.KindAction || index < 0 || index >= len(sc.Actions) || key != "value0" || scriptKindIn(s.model.Profile(), false, sc.Actions[index].Opcode, sc.Actions[index].Type, 0) != ui.ScriptMessageParameter {

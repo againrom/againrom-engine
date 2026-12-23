@@ -144,6 +144,9 @@ func (mw *mapWorld) structureName(id sim.StructureID) string {
 type workspaceStage struct {
 	root *mapInspectionEdits
 	next *editorWorkspaceState
+	// variables are the map's variables as the edit has them; nil: the
+	// copy the edit writes holds cells.
+	variables *variableNumbers
 }
 
 // workspace is the stage's workspace, a copy of the root's at the first

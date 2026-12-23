@@ -1171,6 +1171,12 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 		s.Buttons = []string{e.word("editor.button.open"), e.word("editor.button.file")}
 	case "variables":
 		e.variableTableSpec(&s, m)
+	}
+	switch kind {
+	case "report", "variables":
+		for _, b := range e.listButtons() {
+			s.Buttons, s.Disabled = append(s.Buttons, b.label), append(s.Disabled, b.off)
+		}
 	case "records":
 		if e.filter == editorScriptsFilter {
 			s.TitleHelp = e.word("editor.scripts.hint")
@@ -1317,6 +1323,12 @@ func reportNoteWidth(width int) int {
 // the Scenario list the drop zone tool's switch, then New trigger; Add where another list adds.
 func (e *MapEditor) listButtons() []menuItem {
 	var out []menuItem
+	if e.listKind() == "report" {
+		if _, ok := e.variableLabels(); ok && e.report.confirm == nil && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
+			out = append(out, menuItem{key: "movevariables", label: e.word("editor.variables.move")})
+		}
+		return out
+	}
 	if e.filter == editorCellSpellsFilter {
 		out = append(out, menuItem{key: "traparea", label: e.word("editor.cast.area")})
 		if e.selected >= 0 && e.selected < len(e.doc.Records) && e.doc.Records[e.selected].SetSize > 0 {
@@ -1333,6 +1345,9 @@ func (e *MapEditor) listButtons() []menuItem {
 	}
 	if _, ok := e.listAdd(); ok {
 		out = append(out, menuItem{key: "add", label: e.word("editor.button.add")})
+	}
+	if _, ok := e.variableLabels(); ok && e.variablesShown() && e.doc.Script != nil {
+		out = append(out, menuItem{key: "newvariable", label: e.word("editor.param.newvariable")})
 	}
 	return out
 }
@@ -2714,6 +2729,8 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			e.switchTextsInside()
 		case (part == popupRowControl || part == popupRowLine) && s.Rows[n].Kind == popupChoice:
 			e.openPromptList()
+		case (part == popupRowControl || part == popupRowLine) && e.prompt.variable != nil && s.Rows[n].Edit == nil:
+			e.switchVariableRow()
 		case part == popupGridPart:
 			e.choosePromptChoice(n)
 		case part == popupClose || part == popupButton && n == 1:
@@ -2831,6 +2848,10 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 				case "add":
 					row, _ := e.listAdd()
 					e.addNow(row.Kind)
+				case "movevariables":
+					e.moveVariables()
+				case "newvariable":
+					e.askVariable(variablePrompt{fresh: true, into: -1}, e.freshVariable(), "")
 				case scenarioNew[0].key:
 					for _, kind := range scenarioNew {
 						if kind.key == bs[n].key {

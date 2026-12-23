@@ -150,7 +150,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	if err != nil {
 		return err
 	}
-	trial.syncModDocument(w, w.Pages, w.Labels, false)
+	trial.syncModDocument(w, w.Pages, w.Variables, false)
 	edited := w.Package
 	w.Project.Selected, w.Package = selected, pack
 	if selected == i {

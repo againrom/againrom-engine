@@ -978,7 +978,8 @@ func (e *MapEditor) applyDialogue() {
 		}
 		w.Owner = &owner
 	}
-	if _, err := e.commandWriteDialogue(w); err != nil {
+	err = e.withNames(o.names, func() error { _, err := e.commandWriteDialogue(w); return err })
+	if err != nil {
 		if !e.askScriptForm(err, e.applyDialogue) {
 			o.note = err.Error()
 		}
@@ -1435,7 +1436,7 @@ func (e *MapEditor) dialogRowPress(n int) bool {
 }
 
 // wizardRowActs are the row actions of the trigger wizard's rows.
-var wizardRowActs = map[string]bool{actRemoveRow: true, actAddPair: true, actAddGroup: true, actAddAct: true, actDraw: true, actPickArea: true, actPick: true, actPickParam: true}
+var wizardRowActs = map[string]bool{actRemoveRow: true, actAddPair: true, actAddGroup: true, actAddAct: true, actDraw: true, actPickArea: true, actPick: true, actPickParam: true, actNameVariable: true}
 
 // dialogRowButton is a press on button k of spec row r when it belongs to
 // the reply part; false when it is the cards'.

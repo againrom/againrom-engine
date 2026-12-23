@@ -170,10 +170,31 @@ var mapRules = []mapRule{
 		Authority: "R2-ENGINE-5588; the map's text file",
 		Meaning:   "a map played outside the campaign sets the state of a sub-objective: the game gives it no briefing and no sub-objective text",
 		run:       (*mapCheck).outsideCampaign},
+	{ID: ui.RuleVariableCell, Error: false,
+		Authority: "TRIG-STORE-002, TRIG-ACTIONWRITE-135, SAV-650, SAV-658, R2-SESSION-265, R2-ENGINE-1451",
+		Meaning:   "an action or a once reply writes a variable whose register a check or the game writes too: the variable does not keep its value",
+		run:       (*mapCheck).variableCell},
 	{ID: "message-overlap", Error: false,
 		Authority: "DLG-LIFE-005, TRIG-MSGLIMIT-050",
 		Meaning:   "a trigger sends multiple messages while only the first can open",
 		run:       (*mapCheck).messageOverlap},
+}
+
+// variableCell names each variable that loses its value to its cell.
+func (c *mapCheck) variableCell() []mapHit {
+	var out []mapHit
+	for _, n := range c.vars.misplaced(c.workspace) {
+		cell := c.vars.cells[n]
+		text := c.say("editor.check.variable.own", n, cell)
+		switch {
+		case cell >= variableRoom(c.vars.limits):
+			text = c.say("editor.check.variable.past", n, cell)
+		case ownerOfCell(c.vars.was, cell) == cellResult:
+			text = c.say("editor.check.variable.result", n, cell, cell+1)
+		}
+		out = append(out, mapHit{Text: text})
+	}
+	return out
 }
 
 // The rules a check raises when it stops before the table runs.
@@ -245,6 +266,9 @@ type mapCheck struct {
 	globals *modMapGlobals
 	// dolls are the open mod's dolls the doll rule checks a value against.
 	dolls []mod.Doll
+	// vars are the map's variables with the workspace beside it, nil for none.
+	vars      *variableNumbers
+	workspace *editorWorkspaceState
 }
 
 // sourceMission is the campaign mission an installed scenario map belongs to,
@@ -280,7 +304,7 @@ func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorksp
 	if x.mod != nil {
 		dolls = x.modDollList(w)
 	}
-	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls)
+	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w), dolls, nil)
 }
 
 // report answers the findings for the map the model holds, a failed check being
@@ -295,12 +319,13 @@ func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.M
 	if x.mod != nil {
 		dolls = x.modDollList(w)
 	}
-	return x.reportNamed(model, source, "", pages, globals, dolls)
+	return x.reportNamed(model, source, "", pages, globals, dolls, w)
 }
 
-// reportNamed uses the mission's map name or the name of the file being edited.
-func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll) []ui.InspectionFinding {
-	rows, err := x.checkNamedMap(model, source, name, pages, globals, dolls)
+// reportNamed uses the mission's map name or the name of the file being
+// edited; w is the workspace open beside that map, nil for none.
+func (x *MapInspector) reportNamed(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState) []ui.InspectionFinding {
+	rows, err := x.checkNamedMap(model, source, name, pages, globals, dolls, w)
 	if err != nil {
 		rule := "mission-build"
 		if stop := (*mapStop)(nil); errors.As(err, &stop) {
@@ -319,10 +344,10 @@ func (x *MapInspector) checkMapPages(model *mapedit.Editor, source string, pages
 	if x.mod != nil {
 		dolls = x.modDollList(nil)
 	}
-	return x.checkNamedMap(model, source, "", pages, nil, dolls)
+	return x.checkNamedMap(model, source, "", pages, nil, dolls, nil)
 }
 
-func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll) ([]ui.InspectionFinding, error) {
+func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string, pages *mod.MissionPages, globals *modMapGlobals, dolls []mod.Doll, w *editorWorkspaceState) ([]ui.InspectionFinding, error) {
 	if pages != nil && pages.Err != nil {
 		return nil, &mapStop{Rule: ruleTextsFolder, Err: pages.Err}
 	}
@@ -330,7 +355,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	if err != nil {
 		return nil, &mapStop{Rule: ruleMapDecode, Err: err}
 	}
-	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls}
+	c := &mapCheck{x: x, model: model, m: m, source: source, name: name, pages: pages, globals: globals, dolls: dolls, vars: numbersOf(model, w), workspace: w}
 	c.script, c.scriptErr = m.Script()
 	c.loot, c.lootErr = m.Loot()
 	var errs, warnings []ui.InspectionFinding

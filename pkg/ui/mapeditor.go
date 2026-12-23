@@ -977,7 +977,7 @@ func (e *MapEditor) Update() error {
 			_ = e.Key("report")
 		}
 	}
-	if native.justPressed(ebiten.KeyTab) && (e.prompt.fields() || e.prompt.kind == promptRelief || e.objectTyping() || e.nativeUnitWindow() && !e.objectHidden) {
+	if native.justPressed(ebiten.KeyTab) && (e.prompt.tabs() || e.objectTyping() || e.nativeUnitWindow() && !e.objectHidden) {
 		_ = e.Key("tab")
 	}
 	canvas := e.mcpCanvas(native.canvas)

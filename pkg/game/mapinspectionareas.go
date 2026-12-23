@@ -27,7 +27,7 @@ func (s *mapInspectionEdits) AddBoxArea(box image.Rectangle, trigger int) (_ *ui
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		mark := m.Mark()
-		if err := addBoxArea(m, box, trigger); err != nil {
+		if err := addBoxArea(m, s.stage.variables, box, trigger); err != nil {
 			return false, err
 		}
 		m.Squash(mark)
@@ -35,7 +35,7 @@ func (s *mapInspectionEdits) AddBoxArea(box image.Rectangle, trigger int) (_ *ui
 	})
 }
 
-func addBoxArea(m *mapedit.Editor, box image.Rectangle, trigger int) error {
+func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, trigger int) error {
 	view, err := m.Map()
 	if err != nil {
 		return err
@@ -74,12 +74,9 @@ func addBoxArea(m *mapedit.Editor, box image.Rectangle, trigger int) error {
 			return lifted(pairs, "editor.script.pairsfull", trigger+1)
 		}
 	}
-	one, found := unsharedConstant(sc, 1)
-	if need := 1 + refCount(!found); limits.Registers > 0 && len(sc.Conditions)+need > limits.Registers {
+	one, found := unsharedConstant(sc, vars, 1)
+	if need := 1 + refCount(!found); limits.Registers > 0 && len(sc.Conditions)+need > limits.Checks() {
 		return errChecksFull(limits)
-	}
-	if err := registerCollision(sc, limits, 1+refCount(!found)); err != nil {
-		return err
 	}
 	id, err := m.NextScriptID(mapedit.KindCondition)
 	if err != nil {
@@ -130,23 +127,12 @@ func addBoxArea(m *mapedit.Editor, box image.Rectangle, trigger int) error {
 
 // unsharedConstant is the id of a constant condition holding value that no
 // variable reads or writes and no pair compares with a distance check: its id
-// names one node, and no set-variable action or variable check addresses its
-// register (TRIG-COND-003).
-func unsharedConstant(sc alm.Script, value uint32) (uint32, bool) {
+// names one node, and no variable of vars in use has its register
+// (TRIG-COND-003).
+func unsharedConstant(sc alm.Script, vars *variableNumbers, value uint32) (uint32, bool) {
 	ids := map[uint32]int{}
 	for _, n := range sc.Conditions {
 		ids[n.ID]++
-	}
-	variable := map[uint32]bool{}
-	for _, n := range sc.Actions {
-		if n.Opcode == 3 || n.Opcode == 8 {
-			variable[scriptVariable(n)] = true
-		}
-	}
-	for _, n := range sc.Conditions {
-		if n.Opcode == 19 {
-			variable[scriptVariable(n)] = true
-		}
 	}
 	opcode := map[uint32]uint32{}
 	for _, n := range sc.Conditions {
@@ -163,7 +149,7 @@ func unsharedConstant(sc alm.Script, value uint32) (uint32, bool) {
 		}
 	}
 	for i, n := range sc.Conditions {
-		if n.Opcode == mapload.ScriptConstant && n.ID != 0 && ids[n.ID] == 1 && !variable[uint32(i)] && !radius[n.ID] &&
+		if n.Opcode == mapload.ScriptConstant && n.ID != 0 && ids[n.ID] == 1 && !vars.uses(uint32(i)) && !radius[n.ID] &&
 			(n.Type[0] == mapload.ScriptInt || n.Type[0] == mapload.ScriptConst) && n.Value[0] == value {
 			return n.ID, true
 		}

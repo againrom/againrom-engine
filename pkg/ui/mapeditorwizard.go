@@ -834,7 +834,9 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 			out = append(out, fmt.Sprintf("%d,%d", mid.X, mid.Y))
 		case wpBox:
 			out = append(out, fmt.Sprintf("%d,%d,%d,%d", max(0, mid.X-2), max(0, mid.Y-2), mid.X+2, mid.Y+2))
-		case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpDoll:
+		case wpVariable:
+			out = append(out, strconv.FormatInt(e.variableDefault(), 10))
+		case wpItem, wpStructure, wpSpell, wpProperty, wpDoll:
 			out = append(out, strconv.FormatInt(e.registryChoices(condition, it, len(out)-1, p.def)[0].Value, 10))
 		case wpGlobal:
 			out = append(out, e.firstGlobal(condition, it, len(out)-1))
@@ -1312,6 +1314,8 @@ const (
 	actPickParam = "pickparam" // a unit, structure or group clicked on the map
 	actPickArea  = "pickarea"  // a trigger area clicked on the map
 	actConfigure = "configure"
+	// actNameVariable asks the name of the variable the row names.
+	actNameVariable = "namevariable"
 )
 
 const actionGapRows = 1
@@ -1395,6 +1399,10 @@ func (e *MapEditor) wizardRowButton(act string, f int, hasField bool) {
 				e.configureDialog(r)
 				return
 			}
+		}
+	case actNameVariable:
+		if hasField {
+			e.nameVariable(f)
 		}
 	case actPickParam, actPickArea:
 		if hasField {
@@ -1787,10 +1795,18 @@ func (e *MapEditor) applyWizard(v scriptView) {
 		return
 	}
 	t.Join = e.joinsAdd(v.index)
-	ch, err := e.commandWriteTrigger(t)
+	names := o.names
+	var ch editorChange
+	write := func() error {
+		return e.withNames(names, func() (err error) {
+			ch, err = e.commandWriteTrigger(t)
+			return err
+		})
+	}
+	err = write()
 	again := func() {
 		t.Join = false
-		if _, err := e.commandWriteTrigger(t); err != nil {
+		if err := write(); err != nil {
 			e.message = err.Error()
 		}
 	}

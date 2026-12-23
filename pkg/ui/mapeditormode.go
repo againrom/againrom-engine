@@ -78,7 +78,7 @@ const (
 	// shows no file or folder window: scope is the row's key, "" the maps
 	// folder's, and the message says what to type.
 	promptMapsFolder
-	// promptVariableLabel asks for the label of the variable in register.
+	// promptVariableLabel asks for the number and the name of a variable.
 	promptVariableLabel
 	// promptDelete asks before a player is deleted.
 	promptDelete
@@ -126,8 +126,8 @@ type editorPrompt struct {
 	party *testPartyPrompt
 	// del is the record a promptDelete deletes.
 	del RecordRef
-	// register is the variable a promptVariableLabel labels.
-	register uint32
+	// variable is what a promptVariableLabel holds.
+	variable *variablePrompt
 	// list is the open list of a field prompt's choice row, nil while it is
 	// closed, and choices its entries; gridTop is the first row the field's
 	// picture grid shows.
@@ -149,6 +149,11 @@ func (p editorPrompt) open() bool { return p.kind != promptNone }
 func (p editorPrompt) modal() bool { return p.open() && p.kind != promptPlace }
 func (p editorPrompt) fields() bool {
 	return p.kind == promptField || p.kind == promptItemRecipe || p.kind == promptWorkspace || p.kind == promptModChoice
+}
+
+// tabs reports a prompt whose rows Tab goes through.
+func (p editorPrompt) tabs() bool {
+	return p.fields() || p.kind == promptRelief || p.kind == promptVariableLabel
 }
 
 // editorMode is every layer the window can be in.

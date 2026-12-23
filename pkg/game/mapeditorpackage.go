@@ -290,7 +290,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	w := cloneWorkspace(s.workspace)
 	if flush && s.model != nil {
-		s.syncModDocument(w, w.Pages, w.Labels, !bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside)
+		s.syncModDocument(w, w.Pages, w.Variables, !bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside)
 	}
 	entry := mod.Mission{Map: loose}
 	if loose == "" {
@@ -338,15 +338,15 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	w.Project.Selected, w.Project.Loose = index-1, loose
 	w.Package = modPackageSpec(entry, s.workspace.Package)
 	w.takePages(next.workspace)
-	w.Labels = next.workspace.Labels
+	kept := next.workspace.Variables
 	s.openDialogues(w, source)
 	if b, drafted := w.Project.Files[mod.MapLabelFile(entry.Map)]; drafted {
-		if labels, err := decodeMapLabels(mod.MapLabelFile(entry.Map), b); err == nil && len(b) > 0 {
-			w.Labels = labels
-		} else {
-			w.Labels = nil
+		kept = nil
+		if len(b) > 0 {
+			kept, _ = decodeMapLabels(mod.MapLabelFile(entry.Map), b)
 		}
 	}
+	next.noteVariables(openVariables(w, next.model, kept))
 	for _, folder := range []string{strings.ReplaceAll(entry.Texts, "{lang}", x.pageLanguage()), filepath.ToSlash(filepath.Join(mapTextFolder(entry.Map), x.pageLanguage()))} {
 		for name, b := range w.Project.Files {
 			if folder != "" && filepath.ToSlash(filepath.Dir(name)) == folder {

@@ -260,7 +260,7 @@ func TestMapCheckWarnsOfADollTheOpenModDoesNotHave(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"owner-slot", "doll-value", "extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "outside-campaign", "message-overlap"}
+	warnings := []string{"owner-slot", "doll-value", "extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "outside-campaign", ui.RuleVariableCell, "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {

@@ -331,9 +331,6 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 					return false, err
 				}
 			}
-			if err := registerCollision(sc, m.Profile(), mapedit.ArmConditions); err != nil {
-				return false, err
-			}
 			err = m.AddArm(a.kind, value)
 			return err == nil, err
 		}
@@ -348,9 +345,6 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 			if n.Opcode == scriptCheckVIP && n.Type[0] == scriptUnitParam && n.Value[0] == value {
 				return false, wordErr("editor.err.protected", value)
 			}
-		}
-		if err := registerCollision(sc, m.Profile(), 1); err != nil {
-			return false, err
 		}
 		id, err := m.NextScriptID(mapedit.KindCondition)
 		if err != nil {
@@ -378,67 +372,11 @@ func structureStartsStanding(m *alm.Map, t *mapload.Table, index int) error {
 	return nil
 }
 
-// registerCollision refuses new checks when a script variable already uses a
-// register one of them would take: the build gives check i register i and a
-// variable addresses the same array by its own number (MISSION-SLOT-008).
-func registerCollision(sc alm.Script, limits scriptprofile.Profile, added int) error {
-	for k := range added {
-		if err := registerCollides(sc, limits, uint32(len(sc.Conditions)+k)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// registerTaken refuses a new check whose register a script variable uses.
-// The extended record keeps variables apart from checks, so the refusal
-// carries a limit it lifts.
-type registerTaken struct {
-	register uint32
-	// max is the register file of the map's profile, the count the word names.
-	max int64
-}
-
-func (r registerTaken) Error() string {
-	return fmt.Sprintf("script variable %d would share the register of the new check", r.register)
-}
-
-func (r registerTaken) Unwrap() error {
-	return &mapedit.ScriptLimitError{Limit: mapedit.LimitChecks, Max: r.max, Got: int64(r.register)}
-}
-
 // errChecksFull refuses a check beyond the profile's register file, a limit
 // the extended record lifts: there each check owns a result of its own.
 func errChecksFull(limits scriptprofile.Profile) error {
-	return lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitChecks, Max: int64(limits.Registers), Got: int64(limits.Registers)},
-		"editor.wizard.checksfull", limits.Registers)
-}
-
-// registerCollides refuses check register next where a variable uses it; on
-// an extended map the variables are an array of their own, so none does.
-func registerCollides(sc alm.Script, limits scriptprofile.Profile, next uint32) error {
-	if sc.Extended {
-		return nil
-	}
-	for _, set := range []struct {
-		nodes   []alm.ScriptNode
-		opcodes [2]uint32
-	}{{sc.Actions, [2]uint32{3, 8}}, {sc.Conditions, [2]uint32{19, 19}}} {
-		for _, n := range set.nodes {
-			if n.Opcode != set.opcodes[0] && n.Opcode != set.opcodes[1] {
-				continue
-			}
-			for p, tag := range n.Type {
-				if tag == 1 || tag == 5 || tag == 6 || tag == 7 {
-					if n.Value[p] == next {
-						return registerTaken{register: next, max: int64(limits.Registers)}
-					}
-					break
-				}
-			}
-		}
-	}
-	return nil
+	return lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitChecks, Max: int64(limits.Checks()), Got: int64(limits.Checks())},
+		"editor.wizard.checksfull", limits.Checks())
 }
 
 // SetDropCell moves the map's drop cell to cell as one edit, or adds a drop

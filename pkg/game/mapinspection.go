@@ -369,10 +369,9 @@ func (x *MapInspector) placedSheets(model *mapedit.Editor, m *alm.Map) func() (s
 }
 
 func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *editorWorkspaceState) (*ui.InspectionDocument, error) {
-	var labels map[uint32]string
-	if w != nil {
-		labels = w.Labels
-	}
+	saved := model.Bytes()
+	vars := numbersOf(model, w)
+	model = numberedModel(model, vars)
 	m, err := model.View()
 	if err != nil {
 		return nil, err
@@ -397,7 +396,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	v.SetTimeFlow(false)
 	v.ShowReadout(false)
 	d := &ui.InspectionDocument{Viewer: v, Source: source, Name: model.TextField(alm.MapNameText).Decode([]byte(m.Name)),
-		Width: m.Width, Height: m.Height, SourceBytes: model.Bytes()}
+		Width: m.Width, Height: m.Height, SourceBytes: saved}
 	for _, c := range mapload.DropCells(m) {
 		d.Drops = append(d.Drops, image.Pt(int(c.X), int(c.Y)))
 	}
@@ -621,11 +620,15 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		limits := model.Profile()
 		inspectScript(d, m, script, limits, plainText, model.TextField(alm.PlayerNameText))
 		x.inspectNodeTexts(d.Script, model)
-		d.Script.Labels = liveLabels(script, limits, labels)
-		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row, heroes)
+		d.Script.Labels, d.Script.Cells = vars.shown()
+		d.Script.Taken = vars.taken()
+		d.Script.Targets = x.scriptTargets(d, m, script, vars, w, row, heroes)
 		var dialogue func(string) (ui.DialogueData, error)
 		if w != nil {
-			dialogue = func(name string) (ui.DialogueData, error) { return readDialogue(w.Dialogues, name) }
+			dialogue = func(name string) (ui.DialogueData, error) {
+				talk, err := readDialogue(w.Dialogues, name)
+				return vars.marks(talk), err
+			}
 		}
 		inspectScriptUses(d, script, dialogue)
 		d.ScriptNotice = fmt.Sprintf("%d triggers / %d conditions / %d actions / %d registers", len(script.Triggers), len(script.Conditions), len(script.Actions), max(limits.Registers, limits.Variables))

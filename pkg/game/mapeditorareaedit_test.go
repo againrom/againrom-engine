@@ -515,34 +515,28 @@ func TestAreaDrawRefusesOnAMultiplayerMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := addBoxArea(m, image.Rect(2, 30, 7, 34), -1); err == nil || !bytes.Equal(m.Bytes(), multi) {
+	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1); err == nil || !bytes.Equal(m.Bytes(), multi) {
 		t.Fatalf("a box on a multiplayer map: error %v, bytes unchanged %v", err, bytes.Equal(m.Bytes(), multi))
 	}
 	m, _ = mapedit.New(single)
-	if err := addBoxArea(m, image.Rect(2, 30, 7, 34), -1); err != nil {
+	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1); err != nil {
 		t.Fatalf("the same box on a single-player map: %v", err)
 	}
 }
 
-// The box's new constant takes the register after the box's own; a script
-// variable that addresses it asks to extend the map, in the prompt, and nothing is
-// written. A variable on another register does not.
-func TestAreaDrawnBoxRefusesAVariableOnTheConstantRegister(t *testing.T) {
-	for _, c := range []struct {
-		variable uint32
-		refused  bool
-	}{{6, true}, {5, true}, {7, false}} {
+// The box's own check and its new constant take the next two registers; a
+// variable there moves to a free cell and keeps its number.
+func TestAreaDrawnBoxMovesAVariableOffTheConstantRegister(t *testing.T) {
+	for _, c := range []struct{ variable, cell uint32 }{{6, 99}, {5, 99}, {7, 7}} {
 		b := areaEditMapWith(t, false, 4, []scriptNode{{label: "var", opcode: 3, id: 4, values: []uint32{c.variable, 2}, tags: []uint32{1, 1}}})
 		e, _ := areaEditors(t, b)
 		areaDraw(t, e, image.Pt(2, 30), image.Pt(6, 33))
 		_ = e.Key("enter")
-		notes := strings.Join(e.PromptNotes(), "")
-		_, open := e.PromptRect()
-		if c.refused != strings.Contains(notes, "conditions and variables share") || c.refused != open {
-			t.Fatalf("variable %d: refused %v, prompt open %v, notes %q", c.variable, c.refused, open, notes)
+		if _, open := e.PromptRect(); open || bytes.Equal(e.Document().SourceBytes, b) {
+			t.Fatalf("variable %d: prompt open %v, message %q", c.variable, open, e.Message())
 		}
-		if c.refused == !bytes.Equal(e.Document().SourceBytes, b) {
-			t.Fatalf("variable %d: refused %v but bytes changed %v", c.variable, c.refused, !bytes.Equal(e.Document().SourceBytes, b))
+		if got := e.Document().Script.Cells; got[c.variable] != c.cell || len(got) != 1 {
+			t.Fatalf("variable %d: the cells are %v, want cell %d", c.variable, got, c.cell)
 		}
 	}
 }

@@ -261,7 +261,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 		if err != nil {
 			return err
 		}
-		s.syncModDocument(w, w.Pages, w.Labels, false)
+		s.syncModDocument(w, w.Pages, w.Variables, false)
 		if f.Key == "remove" && i < len(fields)-1 {
 			return wordErr("editor.mod.err.nomission")
 		}

@@ -398,6 +398,7 @@ func TestTriggerWizardNewVariableThenANewConditionAreAccepted(t *testing.T) {
 		t.Fatalf("Set a variable offers %q", got)
 	}
 	trigChoose(t, e, wizField(t, e, "a1.p0"), "New variable")
+	acceptNewVariable(t, e, "")
 	wizPress(t, e, "c0.item", 0) // Remove: the variable is applied first
 	wizApply(t, e)
 	e.Select(trigRecord(t, e, "Trigger", 0), true)
@@ -421,16 +422,16 @@ func TestTriggerWizardNewVariableThenANewConditionAreAccepted(t *testing.T) {
 	}
 }
 
-// When the 100 registers cannot hold a new variable and a new condition both,
-// the condition asks to extend the map in the editor's words, EN and RU, and
-// nothing is written.
-func TestTriggerWizardAsksToExtendTheMapForAConditionOnTheLastRegister(t *testing.T) {
+// A new condition that would stand on the register the script pass counts in
+// asks to extend the map in the editor's words, EN and RU, and nothing is
+// written.
+func TestTriggerWizardAsksToExtendTheMapForAConditionOnThePassCount(t *testing.T) {
 	for _, c := range []struct {
 		profile base.Profile
 		sel     int
 	}{{base.Profile{Language: "english"}, 0}, {base.Profile{Language: "russian"}, text.SelectorConverting}} {
 		x := heroLabelInspector(t, c.profile, c.sel)
-		e := openHeroLabelMap(t, x, variablesMap(t, 99, false))
+		e := openHeroLabelMap(t, x, variablesMap(t, 93, false))
 		e.Layout(1920, 1080)
 		closeMapPanel(t, e)
 		book := words.For(c.profile.Language)
@@ -447,9 +448,9 @@ func TestTriggerWizardAsksToExtendTheMapForAConditionOnTheLastRegister(t *testin
 		wizPress(t, e, "", 0)
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 		trigClick(t, e, r, ok, "Apply")
-		want := fmt.Sprintf(book.Text("editor.wizard.registers"), 99, 100)
+		want := fmt.Sprintf(book.Text("editor.wizard.checksfull"), 93)
 		notes := strings.Join(strings.Fields(strings.Join(e.PromptNotes(), " ")), " ")
-		if !slices.Contains(e.OpenWindows(), "prompt") || !strings.HasPrefix(notes, strings.Join(strings.Fields(want), " ")) || strings.Contains(notes, "would share") || !bytes.Equal(before, e.Document().SourceBytes) {
+		if !slices.Contains(e.OpenWindows(), "prompt") || !strings.Contains(notes, strings.Join(strings.Fields(want), " ")) || !bytes.Equal(before, e.Document().SourceBytes) {
 			t.Fatalf("%s: the condition on the last register did not ask to extend the map in the editor's words:\n%q", c.profile.Language, notes)
 		}
 	}

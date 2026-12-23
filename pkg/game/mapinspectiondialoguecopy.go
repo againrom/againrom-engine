@@ -22,6 +22,8 @@ type dialogueCopier struct {
 	from    *triggerSource    // the other open map copied from; nil in place
 	to      map[string]string // each copied dialogue's name -> its copy's name
 	order   []string          // the copied dialogues, in the order first met
+	marks   map[int]int       // each once mark of the other map -> its number here
+	given   map[uint32]bool   // the numbers of marks
 }
 
 // newDialogueCopier is the copier of a copy in progress, from another open
@@ -35,7 +37,8 @@ func (s *mapInspectionEdits) newDialogueCopier(untypedAsInt bool, from *triggerS
 	if s.stage == nil || len(read.DialogueNames()) == 0 {
 		return nil
 	}
-	return &dialogueCopier{s: s, untyped: untypedAsInt, held: read.dialogueHeld(), taken: taken, from: from, to: map[string]string{}}
+	return &dialogueCopier{s: s, untyped: untypedAsInt, held: read.dialogueHeld(), taken: taken, from: from, to: map[string]string{},
+		marks: map[int]int{}, given: map[uint32]bool{}}
 }
 
 // freeName is name, or name with the smallest numeric suffix "_2", "_3" and
@@ -132,11 +135,49 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 				}
 			}
 		}
-		if err := writeDialogueInto(m, st, c.to[c.order[i]], d); err != nil {
+		if c.from != nil {
+			c.ownMarks(sc, d)
+		}
+		if err := writeDialogueInto(m, c.s.numbers(), st, c.to[c.order[i]], d); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ownMarks gives each once mark of d whose number this map has another
+// number, one that no node of the other map's script sc names: a reply not
+// yet shown here is not to be gone. A mark sc names stays its variable, and
+// a mark of this map with that number goes aside.
+func (c *dialogueCopier) ownMarks(sc alm.Script, d ui.DialogueData) {
+	here := c.s.numbers()
+	shared := map[int]bool{}
+	variableSlots(sc, func(_ mapedit.Kind, _, _ int, number uint32) { shared[int(number)] = true })
+	for _, n := range d.Nodes {
+		for k := range n.Replies {
+			r := &n.Replies[k]
+			if !r.Once {
+				continue
+			}
+			if shared[r.Mark] && here != nil {
+				if here.replyOnly(uint32(r.Mark)) && !here.shared[uint32(r.Mark)] {
+					here.aside(uint32(r.Mark), nil)
+				}
+				here.shared[uint32(r.Mark)] = true
+				continue
+			}
+			mark, met := c.marks[r.Mark]
+			if !met {
+				if mark = r.Mark; here.has(uint32(mark)) || c.given[uint32(mark)] {
+					if fresh, ok := here.fresh(c.given); ok {
+						mark = int(fresh)
+					}
+				}
+				c.marks[r.Mark], c.given[uint32(mark)] = mark, true
+			}
+			r.Mark = mark
+		}
+	}
 }
 
 // ownNodes makes each node reply r names in the other map's script sc a new

@@ -224,15 +224,15 @@ func TestAddingAProtectCheckAppendsOneNodeAndUndoRemovesIt(t *testing.T) {
 	}
 }
 
-func TestAProtectCheckIsRefusedWhereAVariableTakesItsRegister(t *testing.T) {
+func TestAProtectCheckMovesAVariableOffItsRegister(t *testing.T) {
 	actions := []scriptNode{{label: "set", opcode: 3, id: 1, values: []uint32{1, 5}, tags: []uint32{1, 1}}}
 	conditions := []scriptNode{{label: "c", opcode: 5, id: 1, values: []uint32{10}, tags: []uint32{4}}}
 	o := synth.ALMOptions{Width: 32, Height: 32, Type7Payload: goalScript(actions, conditions, nil),
 		Units: []synth.ALMUnit{{X: 12*256 + 128, Y: 14*256 + 128, ClassID: 40}, {X: 15*256 + 128, Y: 14*256 + 128, ClassID: 40}}}
 	e, _ := openGoalMap(t, built(t, o, nil, nil).Bytes())
 	s := scriptOf(t, e)
-	if _, err := s.SetGoalTarget(len(s.Goals())-1, "Unit", 1); !isFormNeeded(err) {
-		t.Fatalf("variable 1 against the new check's register 1 did not ask to extend the map: %v", err)
+	if d, err := s.SetGoalTarget(len(s.Goals())-1, "Unit", 1); err != nil || d.Script.Cells[1] != 99 {
+		t.Fatalf("variable 1 against the new check's register 1: %v, %+v", err, d)
 	}
 }
 

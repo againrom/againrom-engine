@@ -469,7 +469,7 @@ func (e *MapEditor) keyRowHeard(row *keyRow) bool {
 		return true
 	}
 	if e.prompt.modal() || e.objectTyping() {
-		return row.live == promptHears || row.live == promptFields && (e.prompt.fields() || e.objectTyping() || e.prompt.kind == promptAreaTrigger || e.prompt.kind == promptRelief)
+		return row.live == promptHears || row.live == promptFields && (e.prompt.fields() || e.objectTyping() || e.prompt.kind == promptAreaTrigger || e.prompt.kind == promptRelief || row.key == "tab" && e.prompt.tabs())
 	}
 	return true
 }

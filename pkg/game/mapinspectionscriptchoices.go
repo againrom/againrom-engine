@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +16,8 @@ import (
 	"againrom/pkg/ui"
 )
 
-func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, row *editRow, heroes ui.HeroLabels) map[uint32][]ui.InspectionScriptTarget {
+func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, vars *variableNumbers, w *editorWorkspaceState, row *editRow, heroes ui.HeroLabels) map[uint32][]ui.InspectionScriptTarget {
+	limits := vars.limits
 	out := map[uint32][]ui.InspectionScriptTarget{}
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
@@ -136,55 +138,22 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		add(ui.ScriptDollParameter, uint32(mod.DollValue(r.Figure, r.Face)), -1, dollName(r), "", 0)
 	}
 	add(ui.ScriptDollParameter, 0, -1, x.word("editor.param.dollreset"), "", 0)
-	registers := map[uint32]bool{}
-	for _, nodes := range [][]ui.InspectionScriptNode{d.Script.Actions, d.Script.Conditions} {
-		for _, n := range nodes {
-			if n.AddressesVariable {
-				registers[n.VariableRegister] = true
-			}
+	for i, n := range slices.Sorted(maps.Keys(d.Script.Cells)) {
+		name, choice := d.Script.Labels[n], ""
+		if cell := d.Script.Cells[n]; name == "" && !sc.Extended && uint64(cell) < uint64(len(sc.Conditions)) {
+			name = presetVariableLabel(sc.Conditions[cell])
 		}
-	}
-	// A labelled register is a variable before any node addresses it.
-	for r := range d.Script.Labels {
-		registers[r] = true
-	}
-	var vars []uint32
-	for r := range registers {
-		vars = append(vars, r)
-	}
-	slices.Sort(vars)
-	for i, r := range vars {
-		name := fmt.Sprintf(x.word("editor.scripts.variable"), r)
-		if uint64(r) < uint64(len(sc.Conditions)) {
-			if label := presetVariableLabel(sc.Conditions[r]); label != "" {
-				name = label
-			}
+		if name == "" {
+			name = fmt.Sprintf(x.word("editor.scripts.variable"), n)
+		} else {
+			choice = fmt.Sprintf("%d: %s", n, name)
 		}
-		if label, ok := d.Script.Labels[r]; ok {
-			name = label
-		}
-		add(ui.ScriptVariableParameter, r, -2-i, name, "", 0)
+		add(ui.ScriptVariableParameter, n, -2-i, name, choice, 0)
 	}
-	// A new variable takes the highest free register, so the checks the map
-	// adds next, each at the next condition index, keep clear of it until the
-	// 100 registers cannot hold both.
-	// Past the hundred the new variable is the first free one, which on an
-	// original map asks to extend the script. The register the script pass
-	// counts in is never offered: a variable set there is overwritten on the
-	// next pass.
-	fresh := false
-	for r := uint32(99); r < 100 && !fresh; r-- {
-		if variableFree(sc, limits, registers, r) {
-			add(ui.ScriptVariableParameter, r, -1, x.word("editor.param.newvariable"), "", 0)
-			fresh = true
-		}
-	}
-	for r := uint32(100); r < scriptprofile.ExtendedVariables && !fresh; r++ {
-		if variableFree(sc, limits, registers, r) {
-			add(ui.ScriptVariableParameter, r, -1, x.word("editor.param.newvariable"), "", 0)
-			fresh = true
-		}
-	}
+	// The number a new variable has unless the mapmaker types another.
+	number, _ := vars.fresh(nil)
+	out[ui.ScriptVariableParameter] = append(out[ui.ScriptVariableParameter], ui.InspectionScriptTarget{Value: number, Record: -1,
+		Name: x.word("editor.param.newvariable"), NewChoice: ui.NewVariableChoice})
 	x.messageTargets(out, w, row.messages)
 	return out
 }

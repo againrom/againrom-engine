@@ -701,6 +701,9 @@ func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.I
 		s.stage = &workspaceStage{root: s}
 		defer func() { s.stage = was }()
 		m := s.model.Clone()
+		if err := s.stage.begin(m); err != nil {
+			return nil, nil, err
+		}
 		err := s.batchOn(m, func() error { _, err := run(m); return err })
 		if refused {
 			err = nil
@@ -735,7 +738,7 @@ func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionE
 				err = s.deleteGate(order[i].Kind)
 			}
 			if err == nil {
-				err = deleteRecord(m, k, order[i].Index)
+				err = deleteRecord(m, s.numbers(), k, order[i].Index)
 			}
 			return err
 		}) {

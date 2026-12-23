@@ -220,7 +220,8 @@ func voiceAddress(rel string) string {
 
 // ReadDialogue is dialogue name; every node a reply names is kept as it stands.
 func (s *mapInspectionEdits) ReadDialogue(name string) (ui.DialogueData, error) {
-	return readDialogue(s.dialogueHeld(), name)
+	d, err := readDialogue(s.dialogueHeld(), name)
+	return s.numbers().marks(d), err
 }
 
 // readDialogue is dialogue name of the held dialogue files.
@@ -311,14 +312,6 @@ func dialogueGone(f mod.Dialogue) []goneNode {
 	return out
 }
 
-// dialogueVariables is the variable count a once mark must be below.
-func dialogueVariables(m *mapedit.Editor) int {
-	if formOf(m).ownVariables {
-		return m.ScriptVariables()
-	}
-	return m.Profile().Registers
-}
-
 // toFile is d as a dialogue file with ids for its nodes' references already
 // written: pairs and actions are the ids their nodes have now.
 func toDialogue(name string, d ui.DialogueData, pairs [][][]mod.DialogueCondition, outs [][][]int) mod.Dialogue {
@@ -351,70 +344,33 @@ var dialogueIssueWords = map[mod.DialogueRule]string{
 	mod.RuleNameEmpty:   "editor.dialogue.check.nameempty",
 	mod.RuleNameTwice:   "editor.dialogue.check.nametwice",
 	mod.RuleNoText:      "editor.dialogue.check.notext",
-	mod.RuleMarkPast:    "editor.dialogue.check.mark",
-	mod.RuleMarkClock:   "editor.dialogue.check.markclock",
 }
 
-// DialogueIssues are the file checks of d against this map.
+// DialogueIssues are the file checks of d; a once mark is any number, for
+// which the write finds a cell.
 func (s *mapInspectionEdits) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	variables, clock := 0, 0
-	if s.model != nil {
-		variables, clock = dialogueVariables(s.model), s.model.Profile().TickRegister
-	}
-	return dialogueIssues(d, variables, clock)
+	return dialogueIssues(d)
 }
 
-// dialogueIssues are the file checks of d with variables script variables
-// for its once marks, clock the one the script pass counts in.
-func dialogueIssues(d ui.DialogueData, variables, clock int) []ui.DialogueIssue {
+// dialogueIssues are the file checks of d.
+func dialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
 	var out []ui.DialogueIssue
 	f := toDialogue("", d, nil, nil)
-	for _, i := range mod.CheckDialogue(f, variables, clock, f.NamedNodes()) {
+	for _, i := range mod.CheckDialogue(f, f.NamedNodes()) {
 		out = append(out, ui.DialogueIssue{Rule: dialogueIssueWords[i.Rule], Node: i.Node, Reply: i.Reply, Other: i.Other})
 	}
 	return out
 }
 
-// FreeMark is the highest script variable below the variable count that may be
-// given out and that no node, label or dialogue reply holds, -1 when none is
-// left.
+// FreeMark is a number that neither the map nor d, which is being written,
+// names, -1 when no cell is left for one more.
 func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
-	if s.model == nil {
+	v := s.numbers()
+	if v == nil {
 		return -1
 	}
-	_, sc, err := wizardScript(s.model)
-	if err != nil {
-		return -1
-	}
-	used := variableRegisters(sc)
-	held := s.dialogueHeld()
-	if s.workspace != nil {
-		for r := range liveLabels(sc, s.model.Profile(), s.workspace.Labels) {
-			used[r] = true
-		}
-	}
-	for _, b := range held {
-		if f, err := mod.ParseDialogue("", b); err == nil {
-			for _, n := range f.Nodes {
-				for _, r := range n.Replies {
-					if r.Once {
-						used[uint32(r.Mark)] = true
-					}
-				}
-			}
-		}
-	}
-	for _, n := range d.Nodes {
-		for _, r := range n.Replies {
-			if r.Once {
-				used[uint32(r.Mark)] = true
-			}
-		}
-	}
-	for v := dialogueVariables(s.model) - 1; v >= 0; v-- {
-		if variableFree(sc, s.model.Profile(), used, uint32(v)) {
-			return v
-		}
+	if mark, ok := v.fresh(dialogueNumbers(d)); ok {
+		return int(mark)
 	}
 	return -1
 }
@@ -486,11 +442,11 @@ func (s *mapInspectionEdits) writeDialogue(plan *ui.WizardTrigger, name string, 
 			return false, err
 		}
 		mark := m.Mark()
-		if err := writeDialogueInto(m, st, name, d); err != nil {
+		if err := writeDialogueInto(m, s.numbers(), st, name, d); err != nil {
 			return false, err
 		}
 		if plan != nil {
-			if err := writeWizardTrigger(m, *plan); err != nil {
+			if err := writeWizardTrigger(m, s.numbers(), *plan); err != nil {
 				return false, err
 			}
 		}
@@ -579,8 +535,9 @@ func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d 
 	return nil
 }
 
-// writeDialogueInto writes the nodes of d into m and the file into st.
-func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string, d ui.DialogueData) error {
+// writeDialogueInto writes the nodes of d into m and the file, whose once
+// marks are the cells of the numbers d has, into st.
+func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorkspaceState, name string, d ui.DialogueData) error {
 	_, sc, err := wizardScript(m)
 	if err != nil {
 		return err
@@ -641,14 +598,14 @@ func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string,
 				}
 				var ids [2]uint32
 				for side, n := range []ui.WizardNode{p.Left, p.Right} {
-					if ids[side], err = wizardNode(m, true, n, condRefs, planned); err != nil {
+					if ids[side], err = wizardNode(m, vars, true, n, condRefs, planned); err != nil {
 						return wordErr("editor.err.condition", j+1, err)
 					}
 				}
 				pairs[i][k] = append(pairs[i][k], mod.DialogueCondition{Left: int(ids[0]), Right: int(ids[1]), Cmp: int(p.Cmp)})
 			}
 			for j, a := range r.Actions {
-				id, err := wizardNode(m, false, a, actRefs, planned)
+				id, err := wizardNode(m, vars, false, a, actRefs, planned)
 				if err != nil {
 					return wordErr("editor.err.action", j+1, err)
 				}
@@ -657,6 +614,17 @@ func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string,
 		}
 	}
 	f := toDialogue(name, d, pairs, outs)
+	for i := range f.Nodes {
+		for k := range f.Nodes[i].Replies {
+			if r := &f.Nodes[i].Replies[k]; r.Once {
+				cell, err := vars.take(uint32(r.Mark), vars.room(vars.was, vars.limits))
+				if err != nil {
+					return err
+				}
+				r.Mark = int(cell)
+			}
+		}
+	}
 	b, err := mod.WriteDialogue(f)
 	if err != nil {
 		return err
@@ -665,14 +633,14 @@ func writeDialogueInto(m *mapedit.Editor, st *editorWorkspaceState, name string,
 		st.Dialogues = map[string][]byte{}
 	}
 	st.Dialogues[name] = b
-	return dropDialogueNodes(m, st, gone)
+	return dropDialogueNodes(m, vars, st, gone)
 }
 
 // dropDialogueNodes deletes the nodes of gone that no trigger and no
 // dialogue of st names now.
-func dropDialogueNodes(m *mapedit.Editor, st *editorWorkspaceState, gone []goneNode) error {
+func dropDialogueNodes(m *mapedit.Editor, vars *variableNumbers, st *editorWorkspaceState, gone []goneNode) error {
 	conds, acts := dialogueRefs(st.Dialogues, "")
-	return dropNodes(m, gone, func(g goneNode) bool {
+	return dropNodes(m, vars, gone, func(g goneNode) bool {
 		if g.condition {
 			return conds[g.id] != 0
 		}
@@ -702,7 +670,7 @@ func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocume
 		}
 		st.Dialogues[name] = nil
 		mark := m.Mark()
-		if err := dropDialogueNodes(m, st, gone); err != nil {
+		if err := dropDialogueNodes(m, s.numbers(), st, gone); err != nil {
 			return false, err
 		}
 		m.Squash(mark)
@@ -833,7 +801,7 @@ func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
 // DialogueIssues are the file checks of d, with no script variable to mark
 // a reply, and each page that offers replies.
 func (f modTalkFolder) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	out := dialogueIssues(d, 0, 0)
+	out := dialogueIssues(d)
 	word := "editor.dialogue.check.talkreplies"
 	for _, n := range d.Nodes {
 		if len(n.Replies) > 0 {

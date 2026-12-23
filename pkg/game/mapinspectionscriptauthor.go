@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 			return 0, err
 		}
 	} else {
-		if k == mapedit.KindCondition && limits.Registers > 0 && m.Count(k) >= limits.Registers {
+		if k == mapedit.KindCondition && limits.Registers > 0 && m.Count(k) >= limits.Checks() {
 			return 0, errChecksFull(limits)
 		}
 		var err error
@@ -90,7 +91,8 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (*ui.InspectionDocument, err
 // they name in this map.
 type triggerSource struct {
 	host   *mapInspectionEdits
-	model  *mapedit.Editor
+	model  *mapedit.Editor // its nodes name variables by number
+	vars   *variableNumbers
 	rename func(condition bool, n *alm.ScriptNode) error
 }
 
@@ -114,6 +116,7 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 				return false, err
 			}
 			texts, tc.From = from.host, from.model
+			s.numbers().bring(from.vars)
 		}
 		if index < 0 || index >= len(sc.Triggers) {
 			return false, wordErr("editor.err.notrigger", index+1)
@@ -141,11 +144,8 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 				added++
 			}
 		}
-		if limits.Registers > 0 && len(own.Conditions)+added > limits.Registers {
+		if limits.Registers > 0 && added > 0 && len(own.Conditions)+added > limits.Checks() {
 			return false, s.checkWords(errChecksFull(limits))
-		}
-		if err := registerCollision(own, limits, added); err != nil {
-			return false, s.checkWords(err)
 		}
 		// Both games show a message by a page or a text section of the map.
 		dialogues := s.newDialogueCopier(limits.UntypedAsInt, from)
@@ -291,7 +291,9 @@ func scriptReferenced(sc alm.Script, k mapedit.Kind, id uint32) bool {
 	return false
 }
 
-func scriptDeleteAllowed(m *mapedit.Editor, k mapedit.Kind, index int) error {
+// scriptDeleteAllowed refuses to delete a node something names: a trigger, or
+// a variable of vars that shares the condition's register.
+func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, index int) error {
 	if !scriptKind(k) || k == mapedit.KindTrigger {
 		return nil
 	}
@@ -310,20 +312,9 @@ func scriptDeleteAllowed(m *mapedit.Editor, k mapedit.Kind, index int) error {
 	if scriptReferenced(sc, k, nodes[index].ID) {
 		return wordErr("editor.err.noderef", nodes[index].ID)
 	}
-	if k == mapedit.KindCondition {
-		for _, family := range []struct {
-			nodes     []alm.ScriptNode
-			condition bool
-		}{{sc.Actions, false}, {sc.Conditions, true}} {
-			for _, n := range family.nodes {
-				if !(family.condition && n.Opcode == 19) && !(!family.condition && (n.Opcode == 3 || n.Opcode == 8)) {
-					continue
-				}
-				v := scriptVariable(n)
-				if v >= uint32(index) && v < uint32(len(nodes)) {
-					return wordErr("editor.err.delvar", nodes[index].ID, v)
-				}
-			}
+	if k == mapedit.KindCondition && !sc.Extended {
+		if cell := vars.cellOf(nodes[index].ID); vars.uses(cell) {
+			return wordErr("editor.err.delvar", nodes[index].ID, vars.number(cell))
 		}
 	}
 	return nil
@@ -376,11 +367,6 @@ func scriptFieldAllowed(m *mapedit.Editor, k mapedit.Kind, index int, key string
 		if !found {
 			return wordErr("editor.err.opsupport", value)
 		}
-		if k == mapedit.KindCondition && value != 0x10002 {
-			if err := registerCollides(sc, m.Profile(), uint32(index)); err != nil {
-				return err
-			}
-		}
 	}
 	if err := againromValueAllowed(k == mapedit.KindCondition, nodes[index], key, value); err != nil {
 		return err
@@ -408,7 +394,7 @@ func againromValueAllowed(condition bool, n alm.ScriptNode, key string, value in
 	return sim.AgainromNodeValue(condition, int32(n.Opcode), value)
 }
 
-func scriptVariableAllowed(m *mapedit.Editor, k mapedit.Kind, index int) error {
+func scriptVariableAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, index int) error {
 	if k != mapedit.KindAction && k != mapedit.KindCondition {
 		return nil
 	}
@@ -428,38 +414,14 @@ func scriptVariableAllowed(m *mapedit.Editor, k mapedit.Kind, index int) error {
 			return err
 		}
 	}
-	if !scriptAddressesVariable(k == mapedit.KindCondition, n.Opcode) {
-		return nil
+	if v := scriptVariable(n); k == mapedit.KindAction && scriptAddressesVariable(false, n.Opcode) && vars.has(v) && vars.cell(v) == uint32(m.Profile().TickRegister) {
+		return wordErr("editor.err.tickregister", v)
 	}
-	if k == mapedit.KindAction && scriptVariable(n) == uint32(m.Profile().TickRegister) {
-		return wordErr("editor.err.tickregister", scriptVariable(n))
-	}
-	return scriptRegisterAllowed(sc, m.Profile(), scriptVariable(n))
+	return nil
 }
 
 func scriptAddressesVariable(condition bool, opcode uint32) bool {
 	return scriptprofile.AddressesRegister(condition, opcode)
-}
-
-// scriptRegisterAllowed refuses a variable the map's script cannot hold: on
-// an extended map one past the variable array; on an original map one past
-// the hundred registers, a limit the extended record lifts, or one whose
-// register a check result takes.
-func scriptRegisterAllowed(sc alm.Script, limits scriptprofile.Profile, variable uint32) error {
-	if limit := uint32(limits.Variables); sc.Extended {
-		if variable >= limit {
-			return wordErr("editor.script.variableout", variable, limit-1)
-		}
-		return nil
-	}
-	if variable >= uint32(limits.Registers) {
-		return lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitVariables, Max: int64(limits.Registers), Got: int64(variable)},
-			"editor.script.variableout", variable, limits.Registers-1)
-	}
-	if int(variable) < len(sc.Conditions) && sc.Conditions[variable].Opcode != 0x10002 {
-		return wordErr("editor.err.regoverwrite", variable, sc.Conditions[variable].ID)
-	}
-	return nil
 }
 
 func scriptVariable(n alm.ScriptNode) uint32 {
@@ -523,15 +485,15 @@ func scriptGroupOrderSlot(p scriptprofile.Profile, condition bool, opcode uint32
 
 // scriptParamAllowed is the parameter check of the narrower node write: the
 // raw value of slot, of slot type typ, of a node of operation opcode. An int
-// or constant is signed; the register a variable operation names is held to
-// the profile's registers, then the value to the map.
+// or constant is signed; the variable a variable operation names is any
+// number from 0 up, every other value is held to the map.
 func scriptParamAllowed(view *alm.Map, limits scriptprofile.Profile, condition bool, opcode uint32, slot int, typ, raw uint32) error {
 	value := int64(raw)
 	if typ == mapload.ScriptInt || typ == mapload.ScriptConst {
 		value = int64(int32(raw))
 	}
-	if scriptAddressesVariable(condition, opcode) && slot == 0 && (value < 0 || value >= int64(limits.Registers)) {
-		return wordErr("editor.script.variableout", value, limits.Registers-1)
+	if scriptAddressesVariable(condition, opcode) && slot == 0 && raw > math.MaxInt32 {
+		return wordErr("editor.variables.badnumber", math.MaxInt32)
 	}
 	return scriptSlotAllowed(view, limits.Ops, typ, value)
 }
@@ -560,35 +522,4 @@ func scriptObjectAllowed(view *alm.Map, ops scriptprofile.Ops, typ uint32, value
 		return wordErr("editor.err.noobjectid", value)
 	}
 	return nil
-}
-
-// LabelVariable sets the label of a variable register; an empty label
-// clears it. The labels are workspace edits, saved in the labels file.
-func (s *mapInspectionEdits) LabelVariable(register uint32, label string) (_ *ui.InspectionDocument, said error) {
-	defer s.worded(&said)
-	label = strings.TrimSpace(label)
-	if label != "" && !labelAllowed(label) {
-		return nil, wordErr("editor.labels.bad", maxLabelRunes)
-	}
-	variable := false
-	for _, t := range s.scriptTargets[ui.ScriptVariableParameter] {
-		variable = variable || t.Value == register
-	}
-	if !variable {
-		return nil, wordErr("editor.labels.notvariable", register)
-	}
-	return s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if label == "" {
-			delete(w.Labels, register)
-			if len(w.Labels) == 0 {
-				w.Labels = nil
-			}
-			return nil
-		}
-		if w.Labels == nil {
-			w.Labels = map[uint32]string{}
-		}
-		w.Labels[register] = label
-		return nil
-	})
 }

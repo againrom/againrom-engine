@@ -61,7 +61,7 @@ func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, 
 	run := func(m *mapedit.Editor) (bool, error) {
 		w, h := m.GridSize()
 		got, err := m.Resize(mapedit.Resize{Width: r.Width, Height: r.Height, Anchor: mapedit.Anchor{X: r.Anchor.X, Y: r.Anchor.Y}, Crop: r.Crop,
-			Remove: func(k mapedit.Kind, i int) error { return resizeRemove(m, k, i) },
+			Remove: func(k mapedit.Kind, i int) error { return resizeRemove(m, s.numbers(), k, i) },
 			Admits: func(it mapedit.ResizeItem, w, h int) bool { return resizeAdmits(m, it, w, h) }})
 		rep = ui.MapResizeReport{Offset: image.Pt(got.Offset.X, got.Offset.Y), Moved: resizeRows(got.Moved), Removed: resizeRows(got.Removed), Outside: resizeRows(got.Outside)}
 		var side *mapedit.ResizeSideError
@@ -91,7 +91,7 @@ func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, 
 // zone delete takes it, with its trigger; a trap goes alone, so its trap
 // set keeps the traps that stay on the map; any other record goes as the
 // window's delete takes it.
-func resizeRemove(m *mapedit.Editor, k mapedit.Kind, i int) error {
+func resizeRemove(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, i int) error {
 	switch k {
 	case mapedit.KindAction:
 		if z := dropZoneOf(m, i); z >= 0 {
@@ -100,7 +100,7 @@ func resizeRemove(m *mapedit.Editor, k mapedit.Kind, i int) error {
 	case mapedit.KindEnchantment:
 		return deleteObject(m, k, i)
 	}
-	return deleteRecord(m, k, i)
+	return deleteRecord(m, vars, k, i)
 }
 
 // dropZoneOf is the drop zone whose action is action i of m, or -1.

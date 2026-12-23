@@ -114,7 +114,7 @@ func TestReleaseMapEditorParameterChangedPicksSaveReopenCompile(t *testing.T) {
 							editor := objectEdits(t, e).model
 							m, _ := editor.Map()
 							wire, _ := m.Script()
-							if scriptRegisterAllowed(wire, editor.Profile(), target.Value) != nil {
+							if ownerOfCell(wire, target.Value) == cellResult || target.NewChoice != 0 {
 								continue
 							}
 						}

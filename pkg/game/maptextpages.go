@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -235,19 +236,22 @@ func (x *MapInspector) editorPages(source string, keep ...func(string) bool) *mo
 	return p
 }
 
-// mapLabelsFile is the labels file: one entry per labelled register, in
-// register order.
+// mapLabelsFile is the labels file: one entry per kept variable, in register
+// order.
 type mapLabelsFile struct {
 	Variables []mapLabelEntry `json:"variables"`
 }
 
+// mapLabelEntry is a variable's cell and name, and its number where that is
+// not the cell.
 type mapLabelEntry struct {
-	Register uint32 `json:"register"`
-	Label    string `json:"label"`
+	Register uint32  `json:"register"`
+	Number   *uint32 `json:"number,omitempty"`
+	Label    string  `json:"label,omitempty"`
 }
 
 const (
-	maxLabelFileBytes = 64 << 10
+	maxLabelFileBytes = 1 << 20
 	maxLabelRunes     = 64
 )
 
@@ -262,7 +266,7 @@ func labelAllowed(text string) bool {
 
 // mapLabels reads the labels file beside the map source names. No file is no
 // labels; a file that is not a labels file is an error and no labels.
-func (x *MapInspector) mapLabels(source string) (map[uint32]string, error) {
+func (x *MapInspector) mapLabels(source string) (mapVariables, error) {
 	path, ok := mapHostPath(ui.ParseMapSource(source), x.archives)
 	if !ok {
 		return nil, nil
@@ -286,7 +290,7 @@ func (x *MapInspector) mapLabels(source string) (map[uint32]string, error) {
 }
 
 // decodeMapLabels reads the labels file name holding b.
-func decodeMapLabels(name string, b []byte) (map[uint32]string, error) {
+func decodeMapLabels(name string, b []byte) (mapVariables, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	var f mapLabelsFile
@@ -296,14 +300,18 @@ func decodeMapLabels(name string, b []byte) (map[uint32]string, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, wordErr("editor.err.labels.trailing", name)
 	}
-	out := map[uint32]string{}
+	out, cells := mapVariables{}, map[uint32]bool{}
 	for _, v := range f.Variables {
-		// The bound is the extended array's; liveLabels keeps the labels
-		// the map's form holds.
-		if _, twice := out[v.Register]; twice || v.Register >= scriptprofile.ExtendedVariables || !labelAllowed(v.Label) {
+		number := v.Register
+		if v.Number != nil {
+			number = *v.Number
+		}
+		// The bound is the extended array's; openVariables fits the cells to
+		// the map's form.
+		if _, twice := out[number]; twice || cells[v.Register] || number > math.MaxInt32 || v.Register >= scriptprofile.ExtendedVariables || v.Label != "" && !labelAllowed(v.Label) {
 			return nil, wordErr("editor.err.labels.register", name, v.Register)
 		}
-		out[v.Register] = v.Label
+		out[number], cells[v.Register] = mapVariable{Cell: v.Register, Label: v.Label}, true
 	}
 	if len(out) == 0 {
 		return nil, nil
@@ -311,14 +319,18 @@ func decodeMapLabels(name string, b []byte) (map[uint32]string, error) {
 	return out, nil
 }
 
-// encodeMapLabels is the labels file of labels; nil when there are none.
-func encodeMapLabels(labels map[uint32]string) []byte {
-	if len(labels) == 0 {
+// encodeMapLabels is the labels file of variables; nil when there are none.
+func encodeMapLabels(variables mapVariables) []byte {
+	if len(variables) == 0 {
 		return nil
 	}
 	var f mapLabelsFile
-	for r, label := range labels {
-		f.Variables = append(f.Variables, mapLabelEntry{Register: r, Label: label})
+	for n, v := range variables {
+		entry := mapLabelEntry{Register: v.Cell, Label: v.Label}
+		if n != v.Cell {
+			entry.Number = &n
+		}
+		f.Variables = append(f.Variables, entry)
 	}
 	slices.SortFunc(f.Variables, func(a, b mapLabelEntry) int { return cmp.Compare(a.Register, b.Register) })
 	b, _ := json.MarshalIndent(f, "", "  ")

@@ -767,6 +767,9 @@ func (e *MapEditor) reportDockMinHeight(width int) int {
 	if rows > 0 {
 		s.List = NewPicker(make([]PickerRow, rows))
 		s.Notes = []string{""}
+		for _, b := range e.listButtons() {
+			s.Buttons = append(s.Buttons, b.label)
+		}
 	}
 	s = e.dockReportContent(s, width)
 	return max(sidePanels[panelBottom].least, layoutPopup(s, e.font, e.bodyFont()).Rect.Dy())

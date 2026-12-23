@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 )
 
@@ -18,16 +19,15 @@ func (e *MapEditor) firstGlobal(condition bool, it wizItem, k int) string {
 
 // globalChoiceField reports that field f offers the choice that adds a global.
 func (e *MapEditor) globalChoiceField(f int) bool {
+	return e.offersCreate(f, ScriptGlobalParameter)
+}
+
+// offersCreate reports that field f offers the create choice of a script
+// parameter kind.
+func (e *MapEditor) offersCreate(f int, param uint32) bool {
 	o := &e.obj
-	if f < 0 || f >= len(o.fields) {
-		return false
-	}
-	for _, c := range o.fields[f].Choices {
-		if c.Value == createChoice(ScriptGlobalParameter) {
-			return true
-		}
-	}
-	return false
+	return f >= 0 && f < len(o.fields) &&
+		slices.ContainsFunc(o.fields[f].Choices, func(c InspectionChoice) bool { return c.Value == createChoice(param) })
 }
 
 // heldGlobals are the global numbers doc's script names.

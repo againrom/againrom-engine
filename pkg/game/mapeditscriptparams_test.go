@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -339,10 +341,10 @@ func TestScriptVariableChoicesAndTypedBytes(t *testing.T) {
 			host = f.Choices
 		}
 	}
-	if len(host) != len(targets) {
+	if len(host) != len(targets) || host[len(host)-1].Value != ui.NewVariableChoice {
 		t.Fatal("E variable choices", host)
 	}
-	for i, c := range host {
+	for i, c := range host[:len(host)-1] {
 		if c.Value != int64(targets[i].Value) || c.Label != targets[i].ChoiceText() {
 			t.Fatal("E differs", host, targets)
 		}
@@ -373,12 +375,13 @@ func TestScriptNewVariableAndOpenStack(t *testing.T) {
 	e.Select(trigRecord(t, e, "Action", 1), false)
 	before := bytes.Clone(e.Document().SourceBytes)
 	trigChoose(t, e, 2, "New variable")
+	acceptNewVariable(t, e, "Orphan")
 	if !bytes.Equal(before, e.Document().SourceBytes) {
 		t.Fatal("New variable wrote before Apply")
 	}
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
 	trigClick(t, e, r, ok, "Cancel new variable")
-	if !bytes.Equal(before, e.Document().SourceBytes) {
+	if !bytes.Equal(before, e.Document().SourceBytes) || slices.Contains(slices.Collect(maps.Values(e.Document().Script.Labels)), "Orphan") {
 		t.Fatal("Cancel new variable wrote")
 	}
 	e.Select(trigRecord(t, e, "Action", 1), false)
@@ -416,6 +419,7 @@ func TestScriptNewVariableAndOpenStack(t *testing.T) {
 		t.Fatal("lost action on Back")
 	}
 	trigChoose(t, e, 2, "New variable")
+	acceptNewVariable(t, e, "")
 	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 	trigClick(t, e, r, ok, "Apply new variable")
 	if e.Document().Script.Actions[1].Values[0] != 99 {

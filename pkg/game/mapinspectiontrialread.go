@@ -227,7 +227,13 @@ func (t *triggerTrial) change(m trialMark, from, to any) ui.TrialChange {
 		c.Unit = t.unit(sim.EntityID(m.unit))
 	}
 	switch m.what {
-	case "register", "global", "campaign_variable", "structure_side", "structure_value", "money", "formation", "objective", "document":
+	case "register":
+		// A cell no variable has keeps its own number unless a variable has it.
+		number := int64(t.vars.number(uint32(m.id)))
+		if c.ID = &number; !t.vars.holds(uint32(m.id)) && t.vars.has(uint32(m.id)) {
+			c.What = "cell"
+		}
+	case "global", "campaign_variable", "structure_side", "structure_value", "money", "formation", "objective", "document":
 		c.ID = &m.id
 	case "item":
 		c.ID, c.Name = &m.id, t.s.inspector.fontUTF8(itemName(data.ItemCode(m.id), t.s.inspector.table))

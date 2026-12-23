@@ -26,7 +26,7 @@ func (s *mapInspectionEdits) WriteTrigger(t ui.WizardTrigger) (_ *ui.InspectionD
 	steps := len(s.undoWorkspace)
 	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		mark := m.Mark()
-		if err := writeWizardTrigger(m, t); err != nil {
+		if err := writeWizardTrigger(m, s.stage.variables, t); err != nil {
 			return false, s.checkWords(err)
 		}
 		changed := m.Mark() != mark
@@ -39,16 +39,11 @@ func (s *mapInspectionEdits) WriteTrigger(t ui.WizardTrigger) (_ *ui.InspectionD
 	return d, err
 }
 
-// checkWords is a refusal the game words, a check register taken or full
-// and an extended-record operation among them, in the editor's words; any
-// other error as it is.
+// checkWords is a refusal the game words, an extended-record operation among
+// them, in the editor's words; any other error as it is.
 func (s *mapInspectionEdits) checkWords(err error) error {
-	var taken registerTaken
 	var limit *mapedit.ScriptLimitError
-	switch {
-	case errors.As(err, &taken):
-		err = lifted(err, "editor.wizard.registers", taken.register, taken.max)
-	case !worded(err) && errors.As(err, &limit) && limit.Limit == mapedit.LimitExtendedOnly:
+	if !worded(err) && errors.As(err, &limit) && limit.Limit == mapedit.LimitExtendedOnly {
 		key, args := extendedWords(limit)
 		err = lifted(err, key, args...)
 	}
@@ -86,27 +81,11 @@ func wizardRefs(sc alm.Script) (conds, acts map[uint32]int) {
 	return conds, acts
 }
 
-// variableRegisters are the condition registers a variable reads or writes.
-func variableRegisters(sc alm.Script) map[uint32]bool {
-	out := map[uint32]bool{}
-	for _, n := range sc.Actions {
-		if scriptAddressesVariable(false, n.Opcode) {
-			out[scriptVariable(n)] = true
-		}
-	}
-	for _, n := range sc.Conditions {
-		if scriptAddressesVariable(true, n.Opcode) {
-			out[scriptVariable(n)] = true
-		}
-	}
-	return out
-}
-
 // variableFree is whether variable r may be given out: used does not hold it,
-// the script pass does not count in it, and on an original map no check result
-// takes its register.
+// the game does not write it, and on an original map no condition takes its
+// register.
 func variableFree(sc alm.Script, limits scriptprofile.Profile, used map[uint32]bool, r uint32) bool {
-	return !used[r] && r != uint32(limits.TickRegister) && (sc.Extended || uint64(r) >= uint64(len(sc.Conditions)))
+	return !used[r] && r < variableRoom(limits) && !limits.Own.Holds(r) && ownerOfCell(sc, r) == cellNobody
 }
 
 // nodeIndex is the index of the one node of nodes with id, -1 when none or
@@ -143,7 +122,10 @@ func wizardRoom(t ui.WizardTrigger, limits scriptprofile.Profile, extended bool)
 	return lifted(limit, "editor.script.triggerfull")
 }
 
-func writeWizardTrigger(m *mapedit.Editor, t ui.WizardTrigger) error {
+func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTrigger) error {
+	if vars == nil {
+		vars = numbersOf(m, nil)
+	}
 	extended := m.Profile().Extended
 	limits := m.Profile()
 	if err := wizardRoom(t, limits, extended); err != nil {
@@ -245,7 +227,7 @@ func writeWizardTrigger(m *mapedit.Editor, t ui.WizardTrigger) error {
 			return wordErr("editor.err.condcompare", k+1, p.Cmp, limits.MaxCompare)
 		}
 		for side, n := range []ui.WizardNode{p.Left, p.Right} {
-			id, err := wizardNode(m, true, n, condRefs, planned)
+			id, err := wizardNode(m, vars, true, n, condRefs, planned)
 			if err != nil {
 				return wordErr("editor.err.condition", k+1, err)
 			}
@@ -258,7 +240,7 @@ func writeWizardTrigger(m *mapedit.Editor, t ui.WizardTrigger) error {
 		next.Cmp[slot], next.Group[slot] = p.Cmp, p.Group
 	}
 	for k, a := range t.Actions {
-		id, err := wizardNode(m, false, a, actRefs, planned)
+		id, err := wizardNode(m, vars, false, a, actRefs, planned)
 		if err != nil {
 			return wordErr("editor.err.action", k+1, err)
 		}
@@ -285,12 +267,12 @@ func writeWizardTrigger(m *mapedit.Editor, t ui.WizardTrigger) error {
 			return err
 		}
 	}
-	return dropUnnamed(m, before)
+	return dropUnnamed(m, vars, before)
 }
 
 // wizardNode is the id a row's node has once written: kept, rewritten in
 // place when only this slot names it, or new.
-func wizardNode(m *mapedit.Editor, condition bool, n ui.WizardNode, refs map[uint32]int, planned map[[2]uint32]int) (uint32, error) {
+func wizardNode(m *mapedit.Editor, vars *variableNumbers, condition bool, n ui.WizardNode, refs map[uint32]int, planned map[[2]uint32]int) (uint32, error) {
 	_, sc, err := wizardScript(m)
 	if err != nil {
 		return 0, err
@@ -351,25 +333,14 @@ func wizardNode(m *mapedit.Editor, condition bool, n ui.WizardNode, refs map[uin
 	if n.Label != "" {
 		label = n.Label
 	}
-	vars := variableRegisters(sc)
-	if at >= 0 && refs[n.ID] == 1 && planned[[2]uint32{family, n.ID}] == 0x101 && !(condition && vars[uint32(at)]) {
+	if at >= 0 && refs[n.ID] == 1 && planned[[2]uint32{family, n.ID}] == 0x101 && !(condition && !limits.Extended && vars.holds(uint32(at))) {
 		if nodes[at].Opcode == n.Opcode && n.Label == "" && !nodes[at].InteractiveMessage(limits.UntypedAsInt) {
 			label = ""
 		}
-		if condition && n.Opcode != mapload.ScriptConstant {
-			if err := registerCollides(sc, limits, uint32(at)); err != nil {
-				return 0, err
-			}
-		}
 		return n.ID, m.SetScriptNode(kind, at, label, n.Opcode, params...)
 	}
-	if condition {
-		if limits.Registers > 0 && len(sc.Conditions)+1 > limits.Registers {
-			return 0, errChecksFull(limits)
-		}
-		if err := registerCollision(sc, limits, 1); err != nil {
-			return 0, err
-		}
+	if condition && limits.Registers > 0 && len(sc.Conditions)+1 > limits.Checks() {
+		return 0, errChecksFull(limits)
 	}
 	id, err := m.NextScriptID(kind)
 	if err != nil {
@@ -389,7 +360,7 @@ func wizardNode(m *mapedit.Editor, condition bool, n ui.WizardNode, refs map[uin
 // dropUnnamed deletes the nodes the triggers before named that no trigger
 // names now, the highest index first, each where its deletion moves no
 // variable register.
-func dropUnnamed(m *mapedit.Editor, before []alm.ScriptTrigger) error {
+func dropUnnamed(m *mapedit.Editor, vars *variableNumbers, before []alm.ScriptTrigger) error {
 	var ids []goneNode
 	for _, tr := range before {
 		for k := range tr.Left {
@@ -399,7 +370,7 @@ func dropUnnamed(m *mapedit.Editor, before []alm.ScriptTrigger) error {
 			ids = append(ids, goneNode{false, id})
 		}
 	}
-	return dropNodes(m, ids, nil)
+	return dropNodes(m, vars, ids, nil)
 }
 
 // goneNode is a script node a write may have left with no name.
@@ -411,7 +382,7 @@ type goneNode struct {
 // dropNodes deletes the nodes of ids that no trigger names and held does not
 // hold, the highest index first, each where its deletion moves no variable
 // register.
-func dropNodes(m *mapedit.Editor, ids []goneNode, held func(g goneNode) bool) error {
+func dropNodes(m *mapedit.Editor, vars *variableNumbers, ids []goneNode, held func(g goneNode) bool) error {
 	type gone = goneNode
 	for {
 		_, sc, err := wizardScript(m)
@@ -429,7 +400,7 @@ func dropNodes(m *mapedit.Editor, ids []goneNode, held func(g goneNode) bool) er
 				nodes, refs, kind = sc.Conditions, condRefs, mapedit.KindCondition
 			}
 			at := nodeIndex(nodes, g.id)
-			if at < 0 || refs[g.id] != 0 || scriptDeleteAllowed(m, kind, at) != nil {
+			if at < 0 || refs[g.id] != 0 || scriptDeleteAllowed(m, vars, kind, at) != nil {
 				continue
 			}
 			if kind == mapedit.KindCondition && (bestKind == mapedit.KindAction || at > best) || kind == bestKind && at > best {

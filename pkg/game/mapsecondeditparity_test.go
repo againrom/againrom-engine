@@ -80,7 +80,7 @@ func TestSecondMapReportsAnExtendedRecordUnderAlmName(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := func(name string) bool {
-		for _, r := range x.reportNamed(model, "second", name, nil, nil, nil) {
+		for _, r := range x.reportNamed(model, "second", name, nil, nil, nil, nil) {
 			if r.Rule == ruleExtendedName {
 				return true
 			}

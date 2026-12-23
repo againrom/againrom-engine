@@ -493,7 +493,7 @@ func (s *mapInspectionEdits) modDestination(w *editorWorkspaceState) (int, bool)
 	m := w.Package.mission(nil, nil, mod.MissionPlace{})
 	if w.Package.Kind == mod.MissionCampaign || w.Package.Kind == mod.MissionReplace {
 		copy := cloneWorkspace(w)
-		s.syncModDocument(copy, copy.Pages, copy.Labels, false)
+		s.syncModDocument(copy, copy.Pages, copy.Variables, false)
 		set, _ := s.inspector.modMissions(s.inspector.mod.description(), copy.Project.Missions)
 		set.HandedOut = mod.TownData{Offers: copy.Project.Towns}.HandedOut()
 		if flow, err := c.withModMissions(set); err == nil {

@@ -18,6 +18,10 @@ const (
 	RuleVictory  = "victory"   // no trigger reaches the action that wins the map
 )
 
+// RuleVariableCell is the rule whose findings the report's Move variables
+// button answers.
+const RuleVariableCell = "variable-cell"
+
 // The type-0 +0x70 words a new map is given: single-player is the value every
 // campaign map carries, multiplayer the original editor's new-map value.
 const (

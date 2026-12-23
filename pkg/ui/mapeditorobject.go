@@ -99,6 +99,9 @@ type objectEdit struct {
 	// messageGrid is 1 + the field of the message popup's open speaker grid;
 	// 0 is closed.
 	messageGrid int
+	// names are the names typed here for variables, by number; Apply writes
+	// them with the window's edit.
+	names map[uint32]string
 	// wiz is the trigger wizard's rows, nil when the popup is no wizard.
 	wiz            *wizardState
 	messageParts   []InspectionMessagePart
@@ -884,7 +887,7 @@ func choiceText(f InspectionField, text string) string {
 }
 
 func (e *MapEditor) objectDirty() bool {
-	if len(e.obj.pending) > 0 {
+	if len(e.obj.pending) > 0 || len(e.obj.names) > 0 && len(e.renames()) > 0 {
 		return true
 	}
 	if e.obj.messageChanged || e.messagePage != 0 && e.messageFor != nil && e.messagePage != e.messageFrom {
@@ -1408,15 +1411,25 @@ func (e *MapEditor) applyObject() {
 	if v, ok := e.scriptPopup(); ok {
 		into := e.triggerRowPlacing(v)
 		values, err := e.scriptValues(v)
-		if err == nil && len(values) == 0 {
+		names, renames := o.names, e.renames()
+		write := func() error {
+			if len(values) == 0 {
+				return e.writeRenames(renames)
+			}
+			return e.withNames(names, func() error {
+				_, err := e.commandSetFields(recordFields{Kind: kind, Index: index, Values: values})
+				return err
+			})
+		}
+		if err == nil && len(values)+len(renames) == 0 {
 			into()
 			return
 		}
 		if err == nil {
-			_, err = e.commandSetFields(recordFields{Kind: kind, Index: index, Values: values})
+			err = write()
 		}
 		again := func() {
-			if _, err := e.commandSetFields(recordFields{Kind: kind, Index: index, Values: values}); err != nil {
+			if err := write(); err != nil {
 				e.message = err.Error()
 				return
 			}

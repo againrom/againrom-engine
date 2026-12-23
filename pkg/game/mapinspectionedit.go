@@ -85,6 +85,9 @@ type mapInspectionEdits struct {
 	// stage is the workspace the change in progress writes a unit's name
 	// or a copied trigger's page into; nil outside a change.
 	stage *workspaceStage
+	// variableNames are the names the next edits give the variables they use.
+	variableNames map[uint32]string
+	shownMap      shownKeep
 
 	// carried counts the times the mod's project came to these edits from
 	// another open map (Shown).
@@ -241,9 +244,9 @@ type inspectionStamp struct {
 // builtDocument is the document project built last, with what it was built
 // from. doc is a copy: what is set on the document handed out stays off it.
 type builtDocument struct {
-	inputs  documentInputs
-	labels  map[uint32]string
-	globals []mod.Global
+	inputs    documentInputs
+	variables mapVariables
+	globals   []mod.Global
 	// dialogues are the workspace's dialogue files: the used-by lists follow
 	// the replies they hold.
 	dialogues map[string][]byte
@@ -263,16 +266,13 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	in := s.documentInputs()
 	in.model, in.view = m, view
 	globals := x.modGlobalList(w)
-	var labels map[uint32]string
-	if w != nil {
-		labels = w.Labels
-	}
+	var variables mapVariables
 	var dialogues map[string][]byte
 	if w != nil {
-		dialogues = w.Dialogues
+		variables, dialogues = w.Variables, w.Dialogues
 	}
 	names := w.ownNames(namedStructure)
-	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) && maps.EqualFunc(k.dialogues, dialogues, bytes.Equal) && maps.Equal(k.names, names) {
+	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.variables, variables) && reflect.DeepEqual(k.globals, globals) && maps.EqualFunc(k.dialogues, dialogues, bytes.Equal) && maps.Equal(k.names, names) {
 		d := ownDocument(&k.doc)
 		if d.Script != nil {
 			x.messageTargets(d.Script.Targets, w, rowFor(m).messages)
@@ -282,7 +282,7 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	s.built = nil
 	d, err := x.inspectModel(m, s.source, w)
 	if err == nil {
-		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), dialogues: maps.Clone(dialogues), names: names, doc: *ownDocument(d)}
+		s.built = &builtDocument{inputs: in, variables: maps.Clone(variables), globals: slices.Clone(globals), dialogues: maps.Clone(dialogues), names: names, doc: *ownDocument(d)}
 	}
 	return d, err
 }
@@ -310,9 +310,14 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	s.stage = stage
 	defer func() { s.stage = nil }()
 	next := s.model.Clone()
-	changed, err := apply(next)
-	if err == nil && changed {
-		err = raiseVariables(next)
+	mark := next.Mark()
+	changed, err := false, stage.begin(next)
+	if err == nil {
+		changed, err = apply(next)
+	}
+	if err == nil && (changed || stage.next != nil || len(s.variableNames) > 0 || stage.variables.edited()) {
+		err = s.settleVariables(stage, next)
+		next.Squash(mark)
 	}
 	if err == nil && changed {
 		err = originalRefusal(s.model, next)
@@ -333,7 +338,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	// owned mod's document follows it as it follows a page edit.
 	old := s.workspace
 	if named {
-		s.syncModDocument(stage.next, old.Pages, old.Labels, false)
+		s.syncModDocument(stage.next, old.Pages, old.Variables, false)
 		s.workspace = stage.next
 	}
 	d, err := s.project(next)
@@ -496,7 +501,7 @@ func (s *mapInspectionEdits) Delete(kind ui.RecordKind, index int) (_ *ui.Inspec
 		return nil, err
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		err := deleteRecord(m, k, index)
+		err := deleteRecord(m, s.numbers(), k, index)
 		return err == nil, err
 	})
 }
@@ -512,8 +517,8 @@ func (s *mapInspectionEdits) deleteGate(kind ui.RecordKind) error {
 // a script still names is refused, an enchantment goes with its whole spell
 // set, and the rest goes as deleteObject takes it. A refused part leaves m as
 // it was.
-func deleteRecord(m *mapedit.Editor, k mapedit.Kind, index int) error {
-	if err := scriptDeleteAllowed(m, k, index); err != nil {
+func deleteRecord(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, index int) error {
+	if err := scriptDeleteAllowed(m, vars, k, index); err != nil {
 		return err
 	}
 	if k == mapedit.KindEnchantment {
@@ -567,7 +572,7 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	if err != nil {
 		return nil
 	}
-	fields, err := s.model.Fields(k, index)
+	fields, err := s.shown().Fields(k, index)
 	if err != nil || k == mapedit.KindEnchantment && spellRecordBound(s.model, index) != nil {
 		return nil
 	}
@@ -637,7 +642,7 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 	var err error
 	var script *alm.Script
 	if scriptKind(k) {
-		if view, e := s.model.Map(); e == nil {
+		if view, e := s.shown().Map(); e == nil {
 			sc, _ := view.Script()
 			script = &sc
 		}
@@ -673,7 +678,7 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 		if f.Text != nil {
 			row.TextValue, err = s.model.TextFieldValue(k, index, f.Key)
 		} else {
-			row.Value, err = s.model.FieldValue(k, index, f.Key)
+			row.Value, err = s.shown().FieldValue(k, index, f.Key)
 		}
 		if err != nil {
 			return nil
@@ -975,7 +980,7 @@ func (s *mapInspectionEdits) SetFields(kind ui.RecordKind, index int, values []u
 		if changed {
 			// A node's variable register is checked on the node the whole set
 			// leaves, not between its fields.
-			if err := scriptVariableAllowed(m, k, index); err != nil {
+			if err := scriptVariableAllowed(m, s.numbers(), k, index); err != nil {
 				return false, err
 			}
 		}
@@ -1143,7 +1148,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 		}
 	}
 	if variable {
-		if err := scriptVariableAllowed(m, k, index); err != nil {
+		if err := scriptVariableAllowed(m, s.numbers(), k, index); err != nil {
 			return false, err
 		}
 	}

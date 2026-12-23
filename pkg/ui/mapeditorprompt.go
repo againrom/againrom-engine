@@ -20,12 +20,17 @@ var promptWords = map[promptKind]struct{ title, help string }{
 	promptForestShare: {"editor.prompt.share", "editor.prompt.share.help"},
 	promptRelief:      {"editor.prompt.randomheights", "editor.relief.help"},
 	promptMapsFolder:  {"editor.mod.addmaps.title", ""},
+	// The title is of the variable asked for.
+	promptVariableLabel: {"", "editor.labels.prompt.help"},
 }
 
 // promptTitle is a typed prompt's title: the name of what it asks for.
 func (e *MapEditor) promptTitle() string {
-	if e.prompt.kind == promptVariableLabel {
-		return fmt.Sprintf(e.word("editor.labels.title"), e.prompt.register)
+	if p := e.prompt.variable; p != nil {
+		if p.fresh {
+			return e.word("editor.param.newvariable")
+		}
+		return fmt.Sprintf(e.word("editor.labels.title"), p.register)
 	}
 	if e.prompt.kind == promptMapsFolder && e.prompt.scope != "" {
 		if f, ok := e.modFocusField(); ok {
@@ -68,6 +73,10 @@ func (e *MapEditor) promptHelp() string {
 // edit rows. The save window adds its switch row; a prompt of two rows
 // labels each, a prompt of one row has no label.
 func (e *MapEditor) promptRows(s *popupSpec, text int) {
+	if e.prompt.variable != nil {
+		e.variablePromptRows(s, text)
+		return
+	}
 	if f, ok := e.promptChoiceField(); ok {
 		e.promptChoiceRows(s, f, text)
 		return

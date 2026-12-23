@@ -14,10 +14,16 @@ import (
 // is asked in a field prompt.
 
 // InspectionVariableLabels is implemented by a host that keeps the
-// mapmaker's labels of variable registers. LabelVariable sets a variable's
-// label, an empty label clearing it, as one history entry.
+// mapmaker's numbers and names of variables. LabelVariable gives variable
+// register the number and the label, an empty label clearing it, as one
+// history entry; a register no variable has, with itself as the number, is a
+// new variable. NameVariables holds the names the edits after it write with
+// the variables they leave on the map, nil none. MoveVariables gives the
+// variables a report names a cell nothing else writes.
 type InspectionVariableLabels interface {
-	LabelVariable(register uint32, label string) (*InspectionDocument, error)
+	LabelVariable(register, number uint32, label string) (*InspectionDocument, error)
+	NameVariables(names map[uint32]string)
+	MoveVariables() (*InspectionDocument, error)
 }
 
 func (e *MapEditor) variableLabels() (InspectionVariableLabels, bool) {
@@ -171,31 +177,32 @@ func (e *MapEditor) triggerRowPlacing(v scriptView) func() {
 	}
 }
 
-// labelVariablePrompt labels the variable the label prompt asks for with
-// the typed text and shows it; a refusal keeps the prompt with the reason.
-func (e *MapEditor) labelVariablePrompt() error {
-	_, register, err := e.commandLabelVariable(e.prompt.register, e.prompt.path)
-	if err != nil {
-		e.message = err.Error()
-		return nil
-	}
-	e.leave(leavePrompt)
-	e.selectVariable(register)
-	return nil
-}
-
-// commandLabelVariable labels register and answers it.
-func (e *MapEditor) commandLabelVariable(register uint32, label string) (editorChange, uint32, error) {
+// commandLabelVariable gives variable register the number and the label and
+// answers the number.
+func (e *MapEditor) commandLabelVariable(register, number uint32, label string) (editorChange, uint32, error) {
 	host, ok := e.variableLabels()
 	if !ok {
 		return editorChange{}, 0, errNoEditHost
 	}
-	next, err := host.LabelVariable(register, label)
+	next, err := host.LabelVariable(register, number, label)
 	if err != nil {
 		return editorChange{}, 0, err
 	}
 	ch, err := e.adopted(next, nil)
-	return ch, register, err
+	return ch, number, err
+}
+
+// commandMoveVariables gives the variables the report names a free cell.
+func (e *MapEditor) commandMoveVariables() (editorChange, error) {
+	host, ok := e.variableLabels()
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	next, err := host.MoveVariables()
+	if err != nil {
+		return editorChange{}, err
+	}
+	return e.adopted(next, nil)
 }
 
 // selectVariable selects the Variables row of register, or nothing when no
@@ -216,8 +223,8 @@ const (
 	variableClearButton
 )
 
-// variableButton is a press on the variable window's button row: Label
-// asks the label in a field prompt, Clear label clears it, Cancel closes.
+// variableButton is a press on the variable window's button row: Name asks
+// the number and the name, Clear name clears the name, Cancel closes.
 func (e *MapEditor) variableButton(v scriptVariableView, n int) {
 	if _, ok := e.variableLabels(); !ok {
 		e.cancelPopup()
@@ -226,12 +233,12 @@ func (e *MapEditor) variableButton(v scriptVariableView, n int) {
 	switch n {
 	case variableLabelButton:
 		e.leave(leaveDrag | leavePick | leavePrompt)
-		e.openPrompt(editorPrompt{kind: promptVariableLabel, register: v.register, path: v.label})
+		e.askVariable(variablePrompt{register: v.register, into: -1}, v.register, v.label)
 	case variableClearButton:
 		if v.label == "" {
 			return
 		}
-		if _, _, err := e.commandLabelVariable(v.register, ""); err != nil {
+		if _, _, err := e.commandLabelVariable(v.register, v.register, ""); err != nil {
 			e.message = err.Error()
 			return
 		}

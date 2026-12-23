@@ -88,8 +88,8 @@ func (e *Editor) OriginalProfile() scriptprofile.Profile {
 // triggers past the map's profile, with a *ScriptLimitError.
 func (e *Editor) scriptRoom(checks, triggers int) error {
 	p := e.Profile()
-	if n := e.Count(KindCondition); checks > 0 && p.Registers > 0 && n+checks > p.Registers {
-		return &ScriptLimitError{Limit: LimitChecks, Max: int64(p.Registers), Got: int64(n)}
+	if n := e.Count(KindCondition); checks > 0 && p.Registers > 0 && n+checks > p.Checks() {
+		return &ScriptLimitError{Limit: LimitChecks, Max: int64(p.Checks()), Got: int64(n)}
 	}
 	if n := e.Count(KindTrigger); n+triggers > p.Triggers {
 		return &ScriptLimitError{Limit: LimitTriggers, Max: int64(p.Triggers), Got: int64(n)}
@@ -376,8 +376,8 @@ func (e *Editor) FoldScript() error {
 	if len(r.Triggers) > first.Triggers {
 		return &ScriptLimitError{Limit: LimitTriggers, Max: int64(first.Triggers), Got: int64(len(r.Triggers))}
 	}
-	if n := e.Count(KindCondition); n > first.Registers {
-		return &ScriptLimitError{Limit: LimitChecks, Max: int64(first.Registers), Got: int64(n)}
+	if n := e.Count(KindCondition); n > first.Checks() {
+		return &ScriptLimitError{Limit: LimitChecks, Max: int64(first.Checks()), Got: int64(n)}
 	}
 	if m, err := e.Map(); err == nil {
 		if sc, err := m.Script(); err == nil {

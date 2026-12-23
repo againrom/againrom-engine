@@ -79,6 +79,12 @@ const (
 	OpsSecond
 )
 
+// RegisterRange is the registers First through Last.
+type RegisterRange struct{ First, Last uint32 }
+
+// Holds reports that r names register n.
+func (r RegisterRange) Holds(n uint32) bool { return n >= r.First && n <= r.Last }
+
 // Profile is one game's script limits.
 type Profile struct {
 	Ops             Ops    // the operation vocabulary of the game's nodes
@@ -87,6 +93,10 @@ type Profile struct {
 	Registers       int    // check-result registers, 0 for one result per check
 	TickRegister    int    // register incremented on each script pass
 	CounterRegister int    // register action 1 adds 1 to
+	// Own are the registers the game itself writes (SAV-650, SAV-658,
+	// TRIG-ACTIONWRITE-135; R2-SESSION-265), ExtendedOwn those of the
+	// extended machine's variables.
+	Own, ExtendedOwn RegisterRange
 	// Players is the relation matrix width: Player numbers 0 through
 	// Players-1 index it, and every per-Player value is bounded by it.
 	Players uint32
@@ -125,6 +135,14 @@ type Profile struct {
 	// Once: where the trigger compiler stores a trigger's fire-once flag
 	// (R2-ENGINE-4292).
 	Once OnceRule
+}
+
+// Checks is how many conditions a map holds with each result in a register
+// of its own, 0 for no bound. The register the script pass counts in ends
+// them: a constant there would grow by one a pass, and a check's result would
+// overwrite the count (SAV-650, R2-ENGINE-1451, MISSION-SLOT-008).
+func (p Profile) Checks() int {
+	return min(p.Registers, p.TickRegister)
 }
 
 // RecordRule selects the population used to resolve mission references.
@@ -196,13 +214,15 @@ const (
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, CounterRegister: FirstCounterRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, Records: RecordLookups}
+		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, Records: RecordLookups,
+		Own: RegisterRange{FirstCounterRegister, FirstTickRegister}, ExtendedOwn: RegisterRange{FirstTickRegister, FirstTickRegister}}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,
 		OmittedActions: OmittedBuildTime, Units: UnitByRole, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
-		Once: OnceOnCompletePair}
+		Once: OnceOnCompletePair,
+		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}
 	Extended = First.onExtendedMachine()
 )
 
@@ -213,7 +233,7 @@ func (p Profile) onExtendedMachine() Profile {
 	p.Pairs, p.Actions, p.Registers = ExtendedConditions, ExtendedActions, 0
 	p.Latches, p.Triggers, p.Variables = ExtendedTriggers, ExtendedTriggers, ExtendedVariables
 	p.Groups, p.Extended = true, true
-	p.Records = RecordEndpoints
+	p.Records, p.Own = RecordEndpoints, p.ExtendedOwn
 	return p
 }
 

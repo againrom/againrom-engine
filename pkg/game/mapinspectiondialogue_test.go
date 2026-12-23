@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/ui"
@@ -34,17 +35,20 @@ func twoNodeDialogue() ui.DialogueData {
 	}}
 }
 
-// A once mark past the map's script variables is refused in words.
-func TestDialogueRefusesAOnceMarkPastTheScriptVariables(t *testing.T) {
+// A once mark with a number past the map's cells is written into a free cell
+// and reads back by its number.
+func TestDialogueWritesAOnceMarkOfAnyNumber(t *testing.T) {
 	_, s := dialogueHost(t)
-	bad := twoNodeDialogue()
-	bad.Nodes[0].Replies[1].Mark = 5000
-	issues := s.DialogueIssues(bad)
-	if len(issues) != 1 || issues[0].Rule != "editor.dialogue.check.mark" || issues[0].Other != 5000 {
-		t.Fatalf("issues %+v", issues)
+	d := twoNodeDialogue()
+	d.Nodes[0].Replies[1].Mark = 5000
+	if _, err := s.WriteDialogue("mill", d); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := s.WriteDialogue("mill", bad); err == nil {
-		t.Fatal("a mark past the variables was written")
+	if file := string(s.workspace.Dialogues["mill"]); !strings.Contains(file, "99") || strings.Contains(file, "5000") {
+		t.Fatalf("the file holds %s", file)
+	}
+	if got, err := s.ReadDialogue("mill"); err != nil || got.Nodes[0].Replies[1].Mark != 5000 {
+		t.Fatalf("read back %+v %v", got, err)
 	}
 }
 
@@ -120,18 +124,17 @@ func TestDialogueRefusesWhatTheChecksRefuseAndAUsedDialogueStays(t *testing.T) {
 	}
 }
 
-// A once reply never takes the variable the script pass counts in, and a
-// dialogue that already holds it is named with its reply.
+// A once reply never takes a cell the game itself writes, the count of the
+// script passes among them.
 func TestDialogueOnceMarkSkipsTheVariableThatCountsTheScriptPasses(t *testing.T) {
 	_, first := dialogueHost(t)
 	_, second := secondHost(t)
 	for _, c := range []struct {
-		host  *mapInspectionEdits
-		clock int
-		want  []int
+		host *mapInspectionEdits
+		want []int
 	}{
-		{first, 93, []int{99, 98, 97, 96, 95, 94, 92}},
-		{second, 999, []int{998}},
+		{first, []int{99, 98, 97, 96, 95, 94, 89}},
+		{second, []int{899}},
 	} {
 		d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{ID: 1, Name: "start", Text: map[string]string{"en": "Hi"}}}}
 		var got []int
@@ -144,11 +147,6 @@ func TestDialogueOnceMarkSkipsTheVariableThatCountsTheScriptPasses(t *testing.T)
 		}
 		if !slices.Equal(got, c.want) {
 			t.Errorf("once marks %v, want %v", got, c.want)
-		}
-		d.Nodes[0].Replies = []ui.DialogueReplyData{{Text: map[string]string{"en": "Once"}, Once: true, Mark: c.clock}}
-		issues := c.host.DialogueIssues(d)
-		if len(issues) != 1 || issues[0].Rule != "editor.dialogue.check.markclock" || issues[0].Node != "start" || issues[0].Reply != 1 || issues[0].Other != c.clock {
-			t.Errorf("issues %+v", issues)
 		}
 	}
 }

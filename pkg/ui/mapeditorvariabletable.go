@@ -57,6 +57,7 @@ func (e *MapEditor) variableTableRows() []variableTableRow {
 		if v.label != "" {
 			name += "  " + v.label
 		}
+		name += e.cellText(v)
 		if len(v.uses) == 0 {
 			rows = append(rows, variableTableRow{cells: [4]string{name, "", "", ""}, record: -2 - i})
 			continue

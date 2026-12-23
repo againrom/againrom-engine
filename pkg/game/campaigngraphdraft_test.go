@@ -124,7 +124,7 @@ func TestGraphDraftMissionsPageEditsLinks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s.syncModDocument(w, w.Pages, w.Labels, false)
+			s.syncModDocument(w, w.Pages, w.Variables, false)
 			flow, err := s.missionDraft(w)
 			if err != nil || flow.campaign.Auto[20] != want || s.addedRow(w, 21) >= 0 {
 				t.Fatalf("%s left a broken route: %v / %v", field, flow, err)

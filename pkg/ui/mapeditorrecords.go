@@ -41,6 +41,8 @@ func (e *MapEditor) promptFields() []InspectionField {
 			return fields
 		}
 		return nil
+	case promptVariableLabel:
+		return nil
 	case promptItemRecipe:
 		return e.recipeItemField()
 	case promptModChoice:
@@ -82,6 +84,10 @@ func (e *MapEditor) sectionField(advance bool) int {
 // record, E opens the field prompt and Tab moves it to the next field. Each
 // accepted change is one history entry.
 func (e *MapEditor) recordKey(key string) error {
+	if key == "tab" && e.prompt.kind == promptVariableLabel {
+		e.switchVariableRow()
+		return nil
+	}
 	if key == "tab" && !e.objectTyping() && !e.objectHidden && e.doc != nil {
 		e.loadObject()
 		if e.nativeUnitWindow() {

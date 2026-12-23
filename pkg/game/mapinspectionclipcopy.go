@@ -145,6 +145,7 @@ func (s *mapInspectionEdits) CopyClipTrigger(c ui.InspectionClip, placed []ui.Re
 		}
 		return nil
 	}
-	d, at, err := s.copyTrigger(trigger, &triggerSource{host: clip.host, model: clip.source, rename: rename})
+	vars := numbersOf(clip.source, clip.host.workspace)
+	d, at, err := s.copyTrigger(trigger, &triggerSource{host: clip.host, model: numberedModel(clip.source, vars), vars: vars, rename: rename})
 	return at, d, err
 }

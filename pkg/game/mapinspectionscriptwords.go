@@ -68,7 +68,7 @@ func (s *mapInspectionEdits) setScriptWords(kind ui.RecordKind, index int, value
 // profile, as the whole-script edit holds it.
 func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values []ui.InspectionFieldValue) (*ui.InspectionDocument, error) {
 	row := s.row()
-	view, err := s.model.Map()
+	view, err := s.shown().Map()
 	if err != nil {
 		return nil, err
 	}
@@ -147,11 +147,6 @@ func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values
 			if stated && types[slot] != sig[slot].Type || !stated && types[slot] != n.Type[slot] ||
 				types[slot] != n.Type[slot] && types[slot] != mapload.ScriptNone && !set[slot] {
 				return nil, refusal
-			}
-		}
-		if condition && opcode != mapload.ScriptConstant {
-			if err := registerCollides(sc, profile, uint32(index)); err != nil {
-				return nil, s.checkWords(err)
 			}
 		}
 	}

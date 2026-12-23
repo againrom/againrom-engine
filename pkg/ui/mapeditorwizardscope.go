@@ -231,6 +231,9 @@ func (e *MapEditor) wizardItemScope(r int, at map[string]int, heroes *bool, drop
 			if p.kind == wpUnit || p.kind == wpGroup || p.kind == wpStructure {
 				param.flag("onmap")
 			}
+			if _, named := e.variableLabels(); named && p.kind == wpVariable {
+				param.flag("variable")
+			}
 			if p.kind == wpUnit {
 				if n, err := strconv.ParseInt(strings.TrimSpace(o.buf[i]), 10, 64); err == nil && n > 10000 {
 					*heroes = true

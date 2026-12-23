@@ -912,6 +912,9 @@ func (e *MapEditor) scriptSpec(v scriptView) (popupSpec, []int) {
 		if e.nodeFieldTarget(v, i) != targetNone {
 			acts = []string{actPickParam}
 		}
+		if _, named := e.variableLabels(); named && e.variableChoiceField(i) {
+			acts = []string{actNameVariable}
+		}
 		if f.Key == nodeTriggerKey {
 			row.Help = e.word("editor.node.trigger.help")
 		}
@@ -955,6 +958,8 @@ func (e *MapEditor) actWord(a string) string {
 	switch a {
 	case actPickArea:
 		return e.word("editor.wizard.pickarea")
+	case actNameVariable:
+		return e.word("editor.labels.edit")
 	}
 	return e.word("editor.object.pick")
 }
@@ -1038,6 +1043,10 @@ func (e *MapEditor) scriptRowButton(r, k int) {
 	case actPickParam, actPickArea:
 		if hasField {
 			e.armParamPick(f, acts[k] == actPickArea)
+		}
+	case actNameVariable:
+		if hasField {
+			e.nameVariable(f)
 		}
 	}
 }

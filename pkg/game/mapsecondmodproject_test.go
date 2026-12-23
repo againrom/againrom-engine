@@ -151,7 +151,7 @@ func TestSecondProjectMapsOpenAsTabs(t *testing.T) {
 // the saved map opens with its label.
 func TestSecondProjectLabelsStayBesideTheMap(t *testing.T) {
 	x, dir, host := secondProject(t)
-	if _, err := host.LabelVariable(99, "goblins_seen"); err != nil {
+	if _, err := host.LabelVariable(99, 99, "goblins_seen"); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(host.model.Bytes(), secondFixtureMap()) {
@@ -173,8 +173,8 @@ func TestSecondProjectLabelsStayBesideTheMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := d.Edits.(*mapInspectionEdits)
-	if err := reopened.prepareWorkspace(); err != nil || reopened.workspace.Labels[99] != "goblins_seen" {
-		t.Fatalf("the reopened map holds labels %v: %v", reopened.workspace.Labels, err)
+	if err := reopened.prepareWorkspace(); err != nil || reopened.workspace.Variables[99].Label != "goblins_seen" {
+		t.Fatalf("the reopened map holds variables %v: %v", reopened.workspace.Variables, err)
 	}
 	if reopened.workspace.Project == nil || reopened.workspace.Package.ID != "ambush" || reopened.workspace.Project.Selected != 0 {
 		t.Fatalf("the reopened map holds no package of its mod: %+v", reopened.workspace.Package)

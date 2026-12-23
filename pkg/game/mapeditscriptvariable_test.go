@@ -70,7 +70,7 @@ func packedVariableAttempt(t *testing.T, e *ui.MapEditor, value int64) error {
 	return nil
 }
 
-func TestScriptPackedVariableRefusesCollisionWithoutChangingHistory(t *testing.T) {
+func TestScriptPackedVariableRefusesANumberBelowZeroWithoutChangingHistory(t *testing.T) {
 	for _, leading := range []uint32{0, 88} {
 		t.Run(strconv.FormatUint(uint64(leading), 10), func(t *testing.T) {
 			var e *ui.MapEditor
@@ -112,12 +112,12 @@ func TestScriptPackedVariableRefusesCollisionWithoutChangingHistory(t *testing.T
 			for _, route := range []string{"window", "public API"} {
 				var err error
 				if route == "window" {
-					err = packedVariableAttempt(t, e, 0)
+					err = packedVariableAttempt(t, e, -1)
 				} else {
-					_, err = e.Document().Edits.SetField("Action", 0, "value1", 0)
+					_, err = e.Document().Edits.SetField("Action", 0, "value1", -1)
 				}
-				if err == nil || !strings.Contains(err.Error(), "Variable register 0 is overwritten by condition 1") {
-					t.Fatalf("%s accepted a packed write to a check register: %v", route, err)
+				if err == nil || !strings.Contains(err.Error(), "A variable's number is a whole number from 0") {
+					t.Fatalf("%s accepted a packed number below zero: %v", route, err)
 				}
 				model := e.Document().Edits.(*mapInspectionEdits).model
 				if !bytes.Equal(saved, e.Document().SourceBytes) || !bytes.Equal(saved, model.Bytes()) || e.Dirty() || e.Document().Edits.CanUndo() || !e.Document().Edits.CanRedo() {

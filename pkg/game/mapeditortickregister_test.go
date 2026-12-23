@@ -33,18 +33,18 @@ func TestScriptTickRegisterIsNotAVariableToSet(t *testing.T) {
 	b := tickRegisterMap(t, 50)
 	for _, l := range scriptAddLangs {
 		e, _, _ := scriptAddEditor(t, l, b)
-		if got := variableTarget(t, e); got != 92 {
-			t.Errorf("%s: the new variable is %d, want 92", l.name, got)
+		if got := variableTarget(t, e); got != 89 {
+			t.Errorf("%s: the new variable is %d, want 89", l.name, got)
 		}
 	}
 	m, err := mapedit.New(tickRegisterMap(t, 93))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := scriptVariableAllowed(m, mapedit.KindAction, 0); err == nil {
+	if err := scriptVariableAllowed(m, numbersOf(m, nil), mapedit.KindAction, 0); err == nil {
 		t.Error("an action setting variable 93 was allowed")
 	}
-	if err := scriptVariableAllowed(m, mapedit.KindCondition, 5); err != nil {
+	if err := scriptVariableAllowed(m, numbersOf(m, nil), mapedit.KindCondition, 5); err != nil {
 		t.Errorf("a condition reading variable 99 was refused: %v", err)
 	}
 }

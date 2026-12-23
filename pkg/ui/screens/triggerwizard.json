@@ -32,7 +32,7 @@
               "indent": 2,
               "value": "value",
               "field": "param",
-              "buttons": [{"word": "editor.object.pick", "act": "pickparam", "when": "onmap"}]
+              "buttons": [{"word": "editor.object.pick", "act": "pickparam", "when": "onmap"}, {"word": "editor.labels.edit", "act": "namevariable", "when": "variable"}]
             },
             {"kind": "edit", "when": "!choose", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "paramHelp",
               "buttons": [
@@ -80,7 +80,7 @@
               "indent": 2,
               "value": "value",
               "field": "param",
-              "buttons": [{"word": "editor.object.pick", "act": "pickparam", "when": "onmap"}]
+              "buttons": [{"word": "editor.object.pick", "act": "pickparam", "when": "onmap"}, {"word": "editor.labels.edit", "act": "namevariable", "when": "variable"}]
             },
             {"kind": "edit", "when": "!choose", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "paramHelp",
               "buttons": [

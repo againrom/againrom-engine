@@ -15,9 +15,14 @@ type InspectionScriptModel struct {
 	Areas               []InspectionArea
 	// Targets are named values by host parameter kind.
 	Targets map[uint32][]InspectionScriptTarget
-	// Labels are the mapmaker's names of variable registers (UTF-8); a
-	// labelled register is a variable before any node addresses it.
+	// Labels are the mapmaker's names of variables (UTF-8) by number; a named
+	// one is a variable before any node addresses it. Cells are the registers
+	// the game keeps the variables in, by number.
 	Labels map[uint32]string
+	Cells  map[uint32]uint32
+	// Taken are the numbers a new variable may not have, in order: those of
+	// the variables and of the dialogue replies shown once.
+	Taken []uint32
 	// Catalog is what the host's decoder knows of the operations.
 	Catalog InspectionScriptCatalog
 	// Extended is set on a map whose triggers are the Againrom script
@@ -108,6 +113,9 @@ const NewMessageChoice int64 = 1 << 32
 
 // NewGlobalChoice is the choice that adds a global variable to the mod.
 const NewGlobalChoice int64 = 1 << 33
+
+// NewVariableChoice is the choice that asks a new variable's number and name.
+const NewVariableChoice int64 = 1 << 34
 
 const (
 	ScriptSpellParameter      = scriptprofile.ParamSpell
@@ -285,6 +293,7 @@ var newRecordRows []newRecordRow
 func init() {
 	newRecordRows = []newRecordRow{
 		{NewGlobalChoice, "a new global is added on the Globals page", ScriptGlobalParameter, (*MapEditor).globalChoiceField, (*MapEditor).newGlobal, nil},
+		{NewVariableChoice, "a new variable is named by a number no variable has yet", ScriptVariableParameter, (*MapEditor).variableChoiceField, (*MapEditor).newVariable, nil},
 		{NewMessageChoice, "a new message is written in the window's message editor", ScriptMessageParameter, (*MapEditor).messageField, newMessageRow, InspectionMessageMaker.NewMessage},
 	}
 }

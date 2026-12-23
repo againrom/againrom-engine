@@ -213,6 +213,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] A building taken from the other game now brings its own picture for the info window; before, the window showed the map picture instead. A building taken earlier gets it when you import or place it again.
+- [BASE] Map editor: a variable has the number and the name you give it, asked when you choose New variable in a trigger, and the editor itself finds the place the game keeps it in; before, a variable could stand where the game or a condition writes and silently lose its value. The map check names such variables in older maps, and Move variables gives them a free place.
 - [BASE] The World map page of the mod window now lets you choose how the first mission (10) opens: as the game decides (nothing is shown) or by the world map with the cross at the mission's point; Test path plays it.
 - [BASE] The World map page has a new choice, Briefing: a scroll with the mission's briefing shows over the map with the mission's flag, and Continue starts the road or the cross. Test path plays the scroll too, and a mission without a briefing text says so.
 - [BASE] The briefing scroll before a mission is as wide as its text; the text ran over the scroll's edge onto the map.
@@ -307,7 +308,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The word "spellcaster" stands only on the card of someone who holds a spell, as in the original.
 - [ROM2] Equal items now join into one stack in the bag wherever they came from, as in the original.
 - [ROM2] The Flame Thrower no longer takes the shield off, as in the original.
-- [BASE] Map editor: a dialogue reply shown once no longer gets the variable that counts the script passes, so it is not gone from the start; a map that already has such a reply is reported with the dialogue and the reply when saved.
+- [BASE] Map editor: a dialogue reply shown once no longer gets the variable that counts the script passes, so it is not gone from the start.
 - [ROM1] A flying spell now takes the time of its true distance, as in the original and the second game: along a diagonal it flies up to four tenths longer than before, along a row or a column as before. Only the Fire Ball did so until now.
 - [ROM1] A spell from the book can now be cast at a unit your caster does not see itself: it walks until the spell reaches and casts, as in the original. An invisible enemy still has to be detected first.
 - [ROM1] A spell that turns out to do nothing where it lands, such as Control Spirit on a body that is not yet bones, now costs its mana and trains the school all the same, as in the original; before, the order was refused.

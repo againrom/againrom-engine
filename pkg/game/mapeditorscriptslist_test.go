@@ -10,7 +10,9 @@ import (
 	"againrom/pkg/ui"
 )
 
-func TestScriptsListDeleteKeepsVariableRefusal(t *testing.T) {
+// A variable typed with a number a condition's cell has takes another cell, so
+// the condition's Delete leaves the variable as it is.
+func TestScriptsListDeleteLeavesAVariableOfTheSameNumber(t *testing.T) {
 	e, _ := openGoalMap(t, synth.ALM(synth.ALMOptions{Width: 32, Height: 32, Type7Payload: make([]byte, 12)}))
 	scriptWindowAdd(t, e, "Condition")
 	scriptWindowAdd(t, e, "Action")
@@ -29,11 +31,12 @@ func TestScriptsListDeleteKeepsVariableRefusal(t *testing.T) {
 		t.Fatal("read-only variable popup changed the map")
 	}
 	e.Select(recordOf(e.Document(), "Condition", 0), false)
-	if err := e.Key("delete"); err == nil {
-		t.Fatal("Delete removed a variable whose register is in use")
+	cell := e.Document().Script.Cells[0]
+	if err := e.Key("delete"); err != nil || cell == 0 {
+		t.Fatalf("Delete of the condition with variable 0 in cell %d: %v", cell, err)
 	}
-	if !bytes.Equal(before, e.Document().SourceBytes) {
-		t.Fatal("refusal changed the map")
+	if sc := e.Document().Script; len(sc.Conditions) != 0 || sc.Actions[0].VariableRegister != 0 || sc.Cells[0] != cell {
+		t.Fatalf("after Delete: %d conditions, variable %d, cells %v", len(sc.Conditions), sc.Actions[0].VariableRegister, sc.Cells)
 	}
 }
 

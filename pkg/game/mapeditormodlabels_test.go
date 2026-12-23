@@ -22,15 +22,15 @@ func TestEditorMissionSwitchKeepsEachMapsOwnLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
-	want := map[int]map[uint32]string{1: {99: "FirstOnly"}, 2: {98: "SecondOnly"}}
+	want := map[int]mapVariables{1: {99: {Cell: 99, Label: "FirstOnly"}}, 2: {98: {Cell: 98, Label: "SecondOnly"}}}
 	for step, index := range []int{1, 2, 1, 2} {
 		if step > 0 {
 			if _, err := s.activateWorkspaceMission(index, true); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if !maps.Equal(s.workspace.Labels, want[index]) {
-			t.Fatalf("mission %d: the workspace labels are %v, want %v", index, s.workspace.Labels, want[index])
+		if !maps.Equal(s.workspace.Variables, want[index]) {
+			t.Fatalf("mission %d: the workspace variables are %v, want %v", index, s.workspace.Variables, want[index])
 		}
 		out := filepath.Join(t.TempDir(), "out.alm")
 		if _, err := s.SaveAs(out); err != nil {

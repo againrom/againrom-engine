@@ -41,8 +41,8 @@ func sameWorkspace(a, b []byte) bool {
 
 // syncModDocument writes the selected row's edits into the project's
 // drafts: the map when mapChanged, each page that differs from oldPages,
-// and the labels file beside the map when the labels differ from oldLabels.
-func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages map[string][]byte, oldLabels map[uint32]string, mapChanged bool) {
+// and the labels file beside the map when w's variables are not oldVariables.
+func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages map[string][]byte, oldVariables mapVariables, mapChanged bool) {
 	d := w.Project
 	if d == nil || d.Selected >= len(d.Missions) {
 		return
@@ -69,12 +69,8 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 			d.Files[m.Map] = b
 		}
 	}
-	if !maps.Equal(w.Labels, oldLabels) {
-		var labels map[uint32]string
-		if _, sc, err := wizardScript(s.model); err == nil {
-			labels = liveLabels(sc, s.model.Profile(), w.Labels)
-		}
-		d.Files[mod.MapLabelFile(m.Map)] = encodeMapLabels(labels)
+	if !maps.Equal(w.Variables, oldVariables) {
+		d.Files[mod.MapLabelFile(m.Map)] = encodeMapLabels(w.Variables)
 	}
 	s.syncDialogueDrafts(d, mod.MissionPlace{Map: m.Map}.Dialogs(), w.Dialogues)
 	for name, b := range w.Pages {

@@ -163,11 +163,10 @@ func variableTarget(t *testing.T, e *ui.MapEditor) uint32 {
 }
 
 // newVariable makes a variable the way a map maker does: a new Add 1 action
-// of the second trigger takes the host's New variable choice, and Label...
-// then labels the register.
+// of the second trigger takes the host's New variable choice, whose prompt
+// asks its name.
 func newVariable(t *testing.T, e *ui.MapEditor, w func(string, ...any) string, label string) {
 	t.Helper()
-	r0 := variableTarget(t, e)
 	e.Select(trigRecord(t, e, "Trigger", 1), true)
 	wizPress(t, e, "+action", 0)
 	last := -1
@@ -176,11 +175,18 @@ func newVariable(t *testing.T, e *ui.MapEditor, w func(string, ...any) string, l
 	}
 	trigChoose(t, e, wizField(t, e, fmt.Sprintf("a%d.item", last)), w("editor.wizard.a.addvar"))
 	trigChoose(t, e, wizField(t, e, fmt.Sprintf("a%d.p0", last)), w("editor.param.newvariable"))
+	acceptNewVariable(t, e, label)
 	wizApply(t, e)
-	openVariable(t, e, w("editor.scripts.variable", r0))
-	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
-	trigClick(t, e, r, ok, "Label...")
-	e.TextInput(label)
+}
+
+// acceptNewVariable takes the number the New variable prompt offers, with
+// name.
+func acceptNewVariable(t *testing.T, e *ui.MapEditor, name string) {
+	t.Helper()
+	if !slices.Contains(e.OpenWindows(), "prompt") {
+		t.Fatalf("New variable asks no number and name: %q", e.OpenWindows())
+	}
+	e.TextInput(name)
 	if err := e.Key("enter"); err != nil {
 		t.Fatal(err)
 	}
@@ -219,6 +225,7 @@ func TestScriptsNewVariableIsALabelledRegister(t *testing.T) {
 			t.Fatalf("%s: register %d labelled %q; dirty %v", l.name, r0, got, e.Dirty())
 		}
 		title := w("editor.scripts.variable", r0) + "  Gold"
+		openVariable(t, e, title)
 		if lines := e.PopupLines(); e.Selected() > -2 || slices.Contains(lines, w("editor.labels.unused")) {
 			t.Fatalf("%s: the new variable's window shows %q (selected %d)", l.name, lines, e.Selected())
 		}
@@ -331,9 +338,8 @@ func openVariable(t *testing.T, e *ui.MapEditor, title string) {
 
 // The labels go to one file beside the map, written on save and read on
 // open: it holds each label by register, the map bytes are those of a save
-// without labels, and a map with no label writes no file. A label on a
-// register no node addresses below the check count loads without error and
-// is dropped on the next save; a malformed file opens the map with a note in
+// without labels, and a map with no label writes no file. An entry whose
+// cell a check takes and no node addresses gets a free cell; a malformed file opens the map with a note in
 // the editor's words, EN and RU, and no labels, and a save leaves it as it
 // was.
 func TestScriptsVariableLabelsFileBesideTheMap(t *testing.T) {
@@ -376,23 +382,24 @@ func TestScriptsVariableLabelsFileBesideTheMap(t *testing.T) {
 			t.Fatalf("%s: the reopened map labels register %d %q, note %q", l.name, r0, got, reopened.Message())
 		}
 
-		// Register 2 is the constant's check register, which no node
-		// addresses: a stale label.
+		// Cell 2 is the constant's check register, which no node addresses:
+		// the variable keeps its number and name and gets a free cell, and
+		// the opening says so.
 		stale := filepath.Join(dir, "stale.alm")
 		writeFile(t, stale, b)
 		writeFile(t, filepath.Join(dir, "stale.variables"), []byte(fmt.Sprintf(`{"variables":[{"register":2,"label":"Old"},{"register":%d,"label":"Gold"}]}`, r0)))
 		s := x.Editor()
-		if err := s.Open(stale); err != nil || s.Message() != "" {
-			t.Fatalf("%s: a stale label did not open cleanly: %v %q", l.name, err, s.Message())
+		if err := s.Open(stale); err != nil || s.Message() != w("editor.variables.reopened", "2") {
+			t.Fatalf("%s: a stale entry opened with: %v %q", l.name, err, s.Message())
 		}
-		if _, ok := s.Document().Script.Labels[2]; ok || s.Document().Script.Labels[r0] != "Gold" {
-			t.Fatalf("%s: the stale map reads labels %v", l.name, s.Document().Script.Labels)
+		if sc := s.Document().Script; sc.Labels[2] != "Old" || sc.Cells[2] < uint32(len(sc.Conditions)) || sc.Labels[r0] != "Gold" || sc.Cells[r0] != r0 {
+			t.Fatalf("%s: the stale map reads names %v cells %v", l.name, sc.Labels, sc.Cells)
 		}
 		if _, err := s.Document().Edits.(ui.InspectionInPlace).SaveInPlace(); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := os.ReadFile(filepath.Join(dir, "stale.variables")); string(got) != string(labels) {
-			t.Fatalf("%s: the save kept the stale label: %q", l.name, got)
+		if got, _ := os.ReadFile(filepath.Join(dir, "stale.variables")); !strings.Contains(string(got), `"number": 2`) {
+			t.Fatalf("%s: the save lost the number: %q", l.name, got)
 		}
 
 		book := words.For(l.profile.Language)
@@ -427,7 +434,7 @@ func TestScriptsVariableLabelsFilePlacement(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "map.alm")
 	file := filepath.Join(dir, "map.variables")
-	labels := encodeMapLabels(map[uint32]string{7: "Gold"})
+	labels := encodeMapLabels(mapVariables{7: {Cell: 7, Label: "Gold"}})
 	for _, c := range []struct {
 		name      string
 		labels    []byte
