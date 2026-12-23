@@ -4,19 +4,13 @@ import (
 	"fmt"
 	"math"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
-
-// storedSpells are the spells an archived hero knows and his book.
-type storedSpells struct {
-	known   uint32
-	book    sim.Spellbook
-	present bool
-}
 
 // firstArchive is member as the archive of the first game's long form: the
 // graph the save writer makes of a party member who stands on no map. It is
@@ -54,8 +48,9 @@ func holdsGraph(doc []byte) bool {
 }
 
 // readArchive takes the archived hero over what the named fields of a long
-// form gave: his statistics, experience, items, spells and face. The other
-// facts of the graph belong to the map he left (PARTY-LOSS-006).
+// form gave. The reader of the saves' Character records makes him a party
+// member; his statistics, experience and items also stand in the fields every
+// character file has.
 func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 	hero, err := sav.DecodeActorArchive(blob)
 	if err != nil {
@@ -66,19 +61,37 @@ func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 		if xp > math.MaxInt32 {
 			return fmt.Errorf("skill %d experience %d is out of range", i, xp)
 		}
-		s.skillXP[i] = int32(xp)
-		s.hasXP = s.hasXP || xp != 0
 	}
+	// The archive holds the player's own hero, never a hire or a companion.
+	c.Hero = true
+	member := restoredMember(c, data.BodyList{}, t, &RestoredParty{})
+	member.FigureFace = ordinaryPartyFace(hero)
+	s.archived, s.skillXP = &member, member.Carry.SkillXP
+	s.hasXP = s.hasXP || s.skillXP != [data.SkillSlots]int32{}
 	if len(s.result.Stats) != 0 {
 		for i, row := range characterStats {
 			s.result.Stats[row] = archivedStat(c, i, s.result.Stats[row], t)
 		}
 	}
-	worn, carried := restoredItemLoadout(c, &RestoredParty{}, t)
-	s.items = &storedItems{worn: worn, carried: sim.FoldItems(carried), at: sim.PackIndexOf(c.LoadState.InsertIndex)}
-	s.face = ordinaryPartyFace(hero)
-	s.spells = &storedSpells{known: c.KnownSpells(), book: importedSpellbook(c.HasSpellbook, c.Spells), present: c.HasSpellbook}
+	s.items = &storedItems{worn: member.WornItems, carried: sim.FoldItems(member.CarriedItems), at: sim.PackIndexOf(c.LoadState.InsertIndex)}
 	return nil
+}
+
+// archivedOver is the archived hero as the member a map entry takes. The
+// file's header made generated, so his identity, class and start weapon stand;
+// a face the archive leaves out does too. The archive's place, pools and load
+// belong to the map he left (PARTY-LOSS-006). Every other fact is the archive's.
+func archivedOver(generated, archived mapload.PartyMember) mapload.PartyMember {
+	p := mapload.CloneParty([]mapload.PartyMember{archived})[0]
+	p.ID, p.Name, p.DefinitionRow = generated.ID, generated.Name, generated.DefinitionRow
+	p.Mage, p.Profile, p.FigureDir = generated.Mage, generated.Profile, generated.FigureDir
+	p.Hero, p.MainSkill, p.Weapon = generated.Hero, generated.MainSkill, generated.Weapon
+	p.SuppressCorpseLoot = generated.SuppressCorpseLoot
+	if p.FigureFace == 0 {
+		p.FigureFace = generated.FigureFace
+	}
+	p.Saved, p.Carry = nil, nil
+	return p
 }
 
 // archivedStat is the hero's own i-th statistic. The archived word holds the

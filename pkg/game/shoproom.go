@@ -1,8 +1,6 @@
 package game
 
 import (
-	"fmt"
-
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -35,12 +33,6 @@ func (t *shopController) storeShopPackIndex(k int) {
 	if m := t.shopPackOwner(); m != nil {
 		m.StorePackAt(sim.PackIndexOf(uint32(k)))
 	}
-}
-
-// shopUnitJoins is the rule for two units of a pack of units standing as one
-// stack of the strip, equally enchanted items included (DIV-1473, DIV-4584).
-func shopUnitJoins(held, unit sim.ItemInstance) bool {
-	return sim.SameUnit(held, unit, sim.UnitPricedObject)
 }
 
 // refreshShopLoad derives member's load anew from the pack he holds; one with
@@ -209,91 +201,6 @@ func (t *shopController) shopWeaponFallbackCode(i int) (code uint16, ok bool) {
 	return uint16(member.Weapon.Code), true
 }
 
-// shopWearItemValuesOrdered fills the one-based slot and puts what it
-// displaces in the pack. Slot 1 also resolves the starting-weapon fallback:
-// each real write there sets WeaponMaterialized, so the fallback cannot
-// reappear after the real weapon is removed.
-func (t *shopController) shopWearItemValuesOrdered(slot int, item sim.ItemInstance, complete func(before mapload.PartyMember, old, other sim.ItemInstance, otherSlot int) error) error {
-	i := t.shopMemberIndex()
-	worn := t.shopWornItemSlots(i)
-	if worn == nil || slot < 1 || slot > sim.EquipSlots {
-		return fmt.Errorf("invalid equipment slot")
-	}
-	member := t.shopPartyMember(i)
-	before := mapload.CloneParty([]mapload.PartyMember{*member})[0]
-	member.RetireOriginalHuman()
-	// A shield beside the legacy drawn-weapon fallback first makes that weapon
-	// real in slot 1; the wear rule below then takes it to the pack when it
-	// fills both hands, and the shield is worn alone.
-	if slot == 2 && worn[0].Empty() {
-		if code, ok := t.shopWeaponFallbackCode(i); ok {
-			materializeStartingWeapon(member)
-			worn[0] = mapload.ItemInstanceFromCode(code, t.in.Table)
-		}
-	}
-	old := worn[slot-1]
-	if slot == 1 {
-		if old.Empty() {
-			if code, ok := t.shopWeaponFallbackCode(i); ok {
-				old = mapload.ItemInstanceFromCode(code, t.in.Table)
-			}
-		}
-		materializeStartingWeapon(member)
-	}
-	// other is the item the wear takes off the opposite hand, and otherSlot
-	// its one-based slot (mapload.EquipmentDisplacement).
-	var other sim.ItemInstance
-	otherSlot := mapload.EquipmentDisplacement(slot, item.Code, *worn, t.in.Table)
-	if otherSlot != 0 {
-		other = worn[otherSlot-1]
-		worn[otherSlot-1] = sim.ItemInstance{}
-	}
-	worn[slot-1] = wearTown(t.in.Table, slot, item.Clone())
-	syncShopWornCodes(member, *worn)
-	// A restored book is authoritative at the next mint. Commit teaching
-	// from this NEW equip now; replaying every worn item would change the
-	// saved book, while waiting for mint would lose this later acquisition.
-	if member.SpellbookRestored && member.Mage {
-		var added [sim.EquipSlots]sim.ItemInstance
-		added[0] = item
-		_, _, taught := mapload.EquippedPoolEffects(added)
-		for id := uint16(1); int(id) <= sim.BookSpellCount(mapload.SpellGameOf(t.in.Table)); id++ {
-			if taught&(uint32(1)<<id) != 0 {
-				learnPartySpell(member, id, t.in.Table)
-			}
-		}
-	}
-	// The city route takes old and other off where it knows their city nodes.
-	if complete != nil {
-		if err := complete(before, old, other, otherSlot); err != nil {
-			return err
-		}
-		refreshDerivedPartyBook(member, t.in.Table)
-		t.composeShopFaces()
-		return nil
-	}
-	values := townWornHolder{table: t.in.Table}
-	old, other = takeOffTown(values, slot, old), takeOffTown(values, otherSlot, other)
-	// The opposite hand's item goes in first, so the displaced one stands
-	// before it (UNIT-362).
-	var off []sim.ItemInstance
-	for _, it := range []sim.ItemInstance{other, old} {
-		if !it.Empty() {
-			off = append(off, it)
-		}
-	}
-	if len(off) != 0 {
-		units := mapload.AddToPack(t.shopPackItemInstances(), t.shopPackIndex(), shopUnitJoins, off...)
-		if !t.setShopPackItemInstances(units, true) {
-			return shopRefusal("the pack refuses the item")
-		}
-	}
-	mapload.UpdatePartyLoad(before, member, t.in.Table, true, true)
-	refreshDerivedPartyBook(member, t.in.Table)
-	t.composeShopFaces()
-	return nil
-}
-
 func shopItemMatchesSelection(candidate, selected sim.ItemInstance) bool {
 	if selected.ObjectID != 0 {
 		return sim.SameUnit(candidate, selected, sim.UnitObject)
@@ -353,14 +260,6 @@ func sourceWearSlot(item sim.ItemInstance, table *mapload.Table) (int, bool) {
 		slot = int(item.SourceEquipment.OwnKind)
 	}
 	return slot, slot >= 1 && slot <= sim.EquipSlots
-}
-
-func (t *shopController) commitShopSourceEquipment(member *mapload.PartyMember, next mapload.PartyMember, slot int) {
-	if slot == 1 {
-		materializeStartingWeapon(&next)
-	}
-	*member = next
-	t.composeShopFaces()
 }
 
 // shopShieldDisplacesWeapon reports whether wearing a shield takes the shown
@@ -456,9 +355,10 @@ func (t *shopController) shopPackItems() []uint16 {
 // and a gesture both address.
 func (t *shopController) shopPackStacks() []sim.ItemStack { return t.goods().stacks() }
 
-// shopPackUnits is the shown units, those of one stack together.
+// shopPackUnits is the shown units, those of one stack together, equally
+// enchanted items included (DIV-1473, DIV-4584).
 func (t *shopController) shopPackUnits() [][]sim.ItemInstance {
-	return mapload.PackElements(t.shopPackItemInstances(), shopUnitJoins)
+	return mapload.PackElements(t.shopPackItemInstances())
 }
 
 // shopItemPrice is what one unit of code is worth (SHOP-PRICE-011).

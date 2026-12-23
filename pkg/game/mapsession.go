@@ -31,10 +31,8 @@ type storedCharacter struct {
 	// items are the hero's items a file holds for the join, or nil where the
 	// join takes the generator's stock; a write with items stores them.
 	items *storedItems
-	// spells and face are what a first-game archive adds; nil and 0 keep the
-	// generator's.
-	spells *storedSpells
-	face   int
+	// archived is the party member a first-game archive holds, or nil.
+	archived *mapload.PartyMember
 	// hero is the party member a session's write stores.
 	hero *mapload.PartyMember
 	// noWorn is a second-game file without section D that no version of this
@@ -280,13 +278,16 @@ func (s *mapSession) releaseLock() {
 // record holds items, they replace the generator's worn set and pack and the
 // figure follows them; where it states experience, skills one to five hold
 // it and the levels it gives, and the carry keeps both whole into the map.
-// An archived hero's spells, face and general experience join them.
+// An archived hero is the member his archive holds (archivedOver).
 func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	party := f.generatorParty(c.result)
 	if len(party) == 0 || !c.hasXP && c.items == nil {
 		return party
 	}
 	p := party[0]
+	if c.archived != nil {
+		p = archivedOver(p, *c.archived)
+	}
 	if c.items != nil {
 		p.WornItems, p.Carried, p.CarriedItems, p.PackIndex = c.items.worn, nil, nil, c.items.at
 		for i, item := range c.items.worn {
@@ -300,12 +301,6 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 		materializeStartingWeapon(&p)
 		look := heroAppearance(nil, 0, p, f.Bodies, heroCreated)
 		p.Class, p.Body, p.BodyDir = look.Class, string(look.Body), look.Dir
-	}
-	if c.face > 0 {
-		p.FigureFace = c.face
-	}
-	if s := c.spells; s != nil {
-		p.KnownSpells, p.Book, p.SpellbookRestored, p.SpellbookPresent = s.known, s.book, true, s.present
 	}
 	p = mapload.MaterializePartyCarry(p, f.Table)
 	if c.hasXP {

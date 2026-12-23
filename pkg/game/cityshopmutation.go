@@ -67,28 +67,14 @@ func (g cityGoods) movePack(source, target int, whole bool) error {
 	return g.cityShopMovePack(source, target, whole)
 }
 
-func (g cityGoods) wear(slot, stack int, take func() (ShopItem, error)) error {
-	source := g.shopSourceActor()
-	if source && stack >= 0 {
-		_, err := g.cityShopSourceEquipment(stack, slot, ShopItem{}, false)
-		return err
+// sourceUnit leaves a unit of the pack where it lies: the World takes it from
+// its stack.
+func (g cityGoods) sourceUnit(stack int, take func() (ShopItem, error)) (int, ShopItem, error) {
+	if stack >= 0 {
+		return stack, ShopItem{}, nil
 	}
 	item, err := take()
-	if err != nil {
-		return err
-	}
-	if source {
-		_, err = g.cityShopSourceEquipment(-1, slot, item, false)
-		return err
-	}
-	return g.cityShopNativeWear(slot, item)
-}
-
-func (g cityGoods) takeOff(slot int, toPack bool) (ShopItem, error) {
-	if g.shopSourceActor() {
-		return g.cityShopSourceEquipment(-1, slot, ShopItem{}, toPack)
-	}
-	return g.cityShopNativeUnequip(slot, toPack)
+	return -1, item, err
 }
 
 // withCityShopMutation runs action on a candidate session and the town's
@@ -182,7 +168,7 @@ func cityConstructItem(v sim.ItemInstance, table *mapload.Table) sim.ItemInstanc
 // cityPackJoins reports whether incoming joins the held pack cell.
 func cityPackJoins(held, incoming sim.ItemInstance, table *mapload.Table) bool {
 	v, ok := cityJoinForm(held, incoming, table)
-	return ok && sim.SameUnit(held, v, sim.UnitMerge)
+	return ok && sim.CanMergeItemValues(held, v)
 }
 
 // cityShelfJoins reports whether an item returned to a shelf joins the shelf
@@ -529,13 +515,12 @@ type cityShopOccurrence struct {
 	Ticket       uint32
 }
 
-func (t *shopController) cityShopSourceEquipment(index, slot int, incoming ShopItem, toPack bool) (ShopItem, error) {
-	memberIndex := t.shopMemberIndex()
-	before := t.sess.Carried[memberIndex]
-	g := t.sess.Town.cityObjects
-	root, err := cityMutationParty(g, before.ID)
+// sourceChange names the town's nodes to the World and follows its receipt.
+func (g cityGoods) sourceChange(index int, incoming ShopItem) (sourceChange, error) {
+	t := g.shopController
+	root, err := cityMutationParty(t.sess.Town.cityObjects, t.sess.Carried[t.shopMemberIndex()].ID)
 	if err != nil {
-		return ShopItem{}, err
+		return sourceChange{}, err
 	}
 	topology := sim.SourceEquipmentTopology{Pack: make([]uint64, len(root.Pack)), External: uint64(incoming.CityID)}
 	if incoming.CityID != 0 {
@@ -549,19 +534,33 @@ func (t *shopController) cityShopSourceEquipment(index, slot int, incoming ShopI
 		if id != 0 {
 			topology.WornCounts[i], err = t.cityShopNodeCount(id)
 			if err != nil {
-				return ShopItem{}, err
+				return sourceChange{}, err
 			}
 		}
 	}
 	if index >= 0 {
 		if index >= len(root.Pack) || root.Pack[index] == 0 {
-			return ShopItem{}, fmt.Errorf("source equipment lacks selected pack root")
+			return sourceChange{}, fmt.Errorf("source equipment lacks selected pack root")
 		}
 	}
-	var receipt sim.SourceEquipmentReceipt
-	next, removed, ok := mapload.SourceTownEquipment(before, t.in.Table, index, slot, incoming.Instance(), toPack, sim.SourceEquipmentOperation{Topology: &topology, Receipt: &receipt})
-	if !ok {
-		return ShopItem{}, shopRefusal("cannot change that equipment")
+	receipt := &sim.SourceEquipmentReceipt{}
+	return sourceChange{
+		operations: []sim.SourceEquipmentOperation{{Topology: &topology, Receipt: receipt}},
+		commit: func(next mapload.PartyMember, removed sim.ItemInstance) (ShopItem, error) {
+			return t.cityShopFollowReceipt(incoming, next, removed, topology, *receipt)
+		},
+	}, nil
+}
+
+// cityShopFollowReceipt repeats in the town's objects each take and put the
+// World reports for the change that made next of the shown member.
+func (t *shopController) cityShopFollowReceipt(incoming ShopItem, next mapload.PartyMember, removed sim.ItemInstance, topology sim.SourceEquipmentTopology, receipt sim.SourceEquipmentReceipt) (ShopItem, error) {
+	memberIndex := t.shopMemberIndex()
+	before := t.sess.Carried[memberIndex]
+	g := t.sess.Town.cityObjects
+	root, err := cityMutationParty(g, before.ID)
+	if err != nil {
+		return ShopItem{}, err
 	}
 	stacks := cityMemberStacks(before, t.in.Table)
 	pack := make([]cityShopOccurrence, len(stacks))
@@ -788,169 +787,96 @@ func (t *shopController) cityShopSourceEquipment(index, slot int, incoming ShopI
 			removed = value.Instance()
 		}
 	}
-	if slot == 1 {
-		materializeStartingWeapon(&t.sess.Carried[memberIndex])
-	}
-	t.composeShopFaces()
 	out := shopItemFromInstance(removed, int32(external.Count))
 	out.CityID = external.ID
 	return out, nil
 }
 
-func (t *shopController) cityShopNativeWear(slot int, item ShopItem) error {
-	memberIndex := t.shopMemberIndex()
-	counts := map[sim.SavedObjectID]uint32{}
-	initial, err := cityMutationParty(t.sess.Town.cityObjects, t.sess.Carried[memberIndex].ID)
-	if err != nil {
-		return err
-	}
-	for _, id := range initial.Worn {
-		if id != 0 {
-			counts[id], err = t.cityShopNodeCount(id)
-			if err != nil {
-				return err
-			}
-		}
-	}
-	return t.shopWearItemValuesOrdered(slot, item.Instance(), func(before mapload.PartyMember, old, other sim.ItemInstance, otherSlot int) error {
-		root, err := cityMutationParty(t.sess.Town.cityObjects, before.ID)
-		if err != nil {
-			return err
-		}
-		g := t.sess.Town.cityObjects
-		var returns []ShopItem
-		// The opposite hand's item goes in first (UNIT-362).
-		for _, displaced := range []struct {
-			slot  int
-			value sim.ItemInstance
-		}{{otherSlot - 1, other}, {slot - 1, old}} {
-			if displaced.value.Empty() {
-				continue
-			}
-			value := displaced.value
-			id := root.Worn[displaced.slot]
-			from := cityItemLocation{PartyID: before.ID, Kind: cityItemWorn, Index: displaced.slot}
-			minted := id == 0
-			if minted {
-				// A node minted from the taken-off value holds no Spell edge.
-				value = takeOffTown(townWornHolder{table: t.in.Table}, displaced.slot+1, value)
-				id, err = mintCityShopItem(g, currentCityItem(value, t.in.Table))
-				from = cityItemLocation{}
-				counts[id] = 1
-			}
-			if err != nil {
-				return err
-			}
-			g, err = moveCityItemRoot(g, id, from, cityItemLocation{})
-			if err != nil {
-				return err
-			}
-			if !minted {
-				value = takeOffTown(townWornHolder{table: t.in.Table, g: g, id: id}, displaced.slot+1, value)
-			}
-			returned := shopItemFromInstance(value, int32(counts[id]))
-			returned.CityID = id
-			returns = append(returns, returned)
-		}
-		g, err = moveCityItemRoot(g, item.CityID, cityItemLocation{}, cityItemLocation{PartyID: before.ID, Kind: cityItemWorn, Index: slot - 1})
-		if err != nil {
-			return err
-		}
-		root, _ = cityMutationParty(g, before.ID)
-		worn := mapload.MemberItemEquipment(t.sess.Carried[memberIndex], t.in.Table)
-		for i, value := range worn {
-			if !value.Empty() && root.Worn[i] == 0 {
-				id, err := mintCityShopItem(g, currentCityItem(value, t.in.Table))
-				if err != nil {
-					return err
-				}
-				root.Worn[i] = id
-			}
-		}
-		t.sess.Town.cityObjects = g
-		for _, returned := range returns {
-			if err := t.cityShopPutPack(returned, false); err != nil {
-				return err
-			}
-		}
-		next := mapload.MaterializePartyCarry(t.sess.Carried[memberIndex], t.in.Table)
-		if err := mapload.UpdatePartyLoadOrdered(before, &next, t.in.Table, true, true, cityMemberStacks(next, t.in.Table)); err != nil {
-			return err
-		}
-		t.sess.Carried[memberIndex] = next
-		return nil
-	})
+// cityBody is one change of the shown member's doll in the town's objects.
+type cityBody struct {
+	*shopController
+	member int
+	// counts are the units each worn node held before the change.
+	counts map[sim.SavedObjectID]uint32
 }
 
-func (t *shopController) cityShopNativeUnequip(slot int, toPack bool) (ShopItem, error) {
-	i := t.shopMemberIndex()
-	member := t.shopPartyMember(i)
-	before := mapload.CloneParty([]mapload.PartyMember{*member})[0]
-	worn := t.shopWornItemSlots(i)
-	value := worn[slot-1]
-	if value.Empty() && slot == 1 {
-		if code, ok := t.shopWeaponFallbackCode(i); ok {
-			value = mapload.ItemInstanceFromCode(code, t.in.Table)
+func (g cityGoods) body() (wornGoods, error) {
+	b := cityBody{shopController: g.shopController, member: g.shopMemberIndex(), counts: map[sim.SavedObjectID]uint32{}}
+	root, err := cityMutationParty(g.sess.Town.cityObjects, g.sess.Carried[b.member].ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range root.Worn {
+		if id != 0 {
+			if b.counts[id], err = g.cityShopNodeCount(id); err != nil {
+				return nil, err
+			}
 		}
 	}
-	if value.Empty() {
-		return ShopItem{}, shopRefusal("nothing is worn in that slot")
-	}
-	if toPack && !t.shopHasActorContainer() {
-		return ShopItem{}, shopRefusal("no pack")
-	}
-	root, err := cityMutationParty(t.sess.Town.cityObjects, member.ID)
+	return b, nil
+}
+
+func (b cityBody) offBody(slot int, value sim.ItemInstance) (ShopItem, error) {
+	g := b.sess.Town.cityObjects
+	root, err := cityMutationParty(g, b.sess.Carried[b.member].ID)
 	if err != nil {
 		return ShopItem{}, err
 	}
-	g := t.sess.Town.cityObjects
-	id, count := root.Worn[slot-1], int32(1)
-	from := cityItemLocation{PartyID: member.ID, Kind: cityItemWorn, Index: slot - 1}
+	id, count := root.Worn[slot-1], uint32(1)
+	from := cityItemLocation{PartyID: b.sess.Carried[b.member].ID, Kind: cityItemWorn, Index: slot - 1}
 	minted := id == 0
 	if minted {
 		// A node minted from the taken-off value holds no Spell edge.
-		value = takeOffTown(townWornHolder{table: t.in.Table}, slot, value)
-		id, err = mintCityShopItem(g, currentCityItem(value, t.in.Table))
+		value = takeOffTown(townWornHolder{table: b.in.Table}, slot, value)
+		if id, err = mintCityShopItem(g, currentCityItem(value, b.in.Table)); err != nil {
+			return ShopItem{}, err
+		}
 		from = cityItemLocation{}
 	} else {
-		var n uint32
-		n, err = t.cityShopNodeCount(id)
-		count = int32(n)
+		count = b.counts[id]
 	}
-	if err != nil {
-		return ShopItem{}, err
-	}
-	g, err = moveCityItemRoot(g, id, from, cityItemLocation{})
-	if err != nil {
+	if g, err = moveCityItemRoot(g, id, from, cityItemLocation{}); err != nil {
 		return ShopItem{}, err
 	}
 	if !minted {
-		value = takeOffTown(townWornHolder{table: t.in.Table, g: g, id: id}, slot, value)
+		value = takeOffTown(townWornHolder{table: b.in.Table, g: g, id: id}, slot, value)
 	}
-	item := shopItemFromInstance(value, 1)
-	item.CityID, item.Count = id, count
-	worn[slot-1] = sim.ItemInstance{}
-	syncShopWornCodes(member, *worn)
-	t.sess.Town.cityObjects = g
-	if toPack {
-		if err := t.cityShopPutPack(item, false); err != nil {
-			return ShopItem{}, err
+	b.sess.Town.cityObjects = g
+	item := shopItemFromInstance(value, int32(count))
+	item.CityID = id
+	return item, nil
+}
+
+func (b cityBody) onBody(slot int, item ShopItem) error {
+	member := b.sess.Carried[b.member]
+	g, err := moveCityItemRoot(b.sess.Town.cityObjects, item.CityID, cityItemLocation{}, cityItemLocation{PartyID: member.ID, Kind: cityItemWorn, Index: slot - 1})
+	if err != nil {
+		return err
+	}
+	root, err := cityMutationParty(g, member.ID)
+	if err != nil {
+		return err
+	}
+	for i, value := range mapload.MemberItemEquipment(member, b.in.Table) {
+		if !value.Empty() && root.Worn[i] == 0 {
+			id, err := mintCityShopItem(g, currentCityItem(value, b.in.Table))
+			if err != nil {
+				return err
+			}
+			root.Worn[i] = id
 		}
 	}
-	member, worn = t.shopPartyMember(i), t.shopWornItemSlots(i)
-	if slot == 1 {
-		materializeStartingWeapon(member)
+	b.sess.Town.cityObjects = g
+	return nil
+}
+
+func (b cityBody) settle(before mapload.PartyMember) error {
+	next := mapload.MaterializePartyCarry(b.sess.Carried[b.member], b.in.Table)
+	if err := mapload.UpdatePartyLoadOrdered(before, &next, b.in.Table, true, true, cityMemberStacks(next, b.in.Table)); err != nil {
+		return err
 	}
-	syncShopWornCodes(member, *worn)
-	next := mapload.MaterializePartyCarry(*member, t.in.Table)
-	next.RetireOriginalHuman()
-	if err := mapload.UpdatePartyLoadOrdered(before, &next, t.in.Table, true, true, cityMemberStacks(next, t.in.Table)); err != nil {
-		return ShopItem{}, err
-	}
-	refreshDerivedPartyBook(&next, t.in.Table)
-	t.sess.Carried[i] = next
-	t.composeShopFaces()
-	return item, nil
+	b.sess.Carried[b.member] = next
+	return nil
 }
 
 func (t *shopController) cityShopPutPack(item ShopItem, refresh bool) error {

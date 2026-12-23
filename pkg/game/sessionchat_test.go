@@ -1,6 +1,8 @@
 package game
 
 import (
+	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,5 +31,25 @@ func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testin
 	sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw2.localSlot, mw1.localSlot, silentRelation, silentRelation)})
 	if lines("again") {
 		t.Fatal("a silenced player's line was shown")
+	}
+}
+
+// The connect window shows each line after its sender's name, found by his
+// slot, and cuts a long line alike on both machines.
+func TestConnectWindowChatNamesTheSenderByHisSlot(t *testing.T) {
+	f := sessionEndCases()[0].front(t)
+	a, b := net.Pipe()
+	host := &netGame{f: f, host: true, self: SessionStart{Name: "Host"}, t: newNetTransport(a)}
+	guest := &netGame{f: f, self: SessionStart{Name: "Guest"}, peerName: "Host", t: newNetTransport(b)}
+	defer host.t.Close()
+	defer guest.t.Close()
+	long := strings.Repeat("a", netChatTextLimit)
+	host.SendChat(" " + long + "b ")
+	want := []string{"Host: " + long}
+	for end := time.Now().Add(2 * time.Second); len(guest.chat) == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+		guest.poll()
+	}
+	if !slices.Equal(host.chatText(), want) || !slices.Equal(guest.chatText(), want) {
+		t.Fatalf("the windows show %q and %q, want %q", host.chatText(), guest.chatText(), want)
 	}
 }

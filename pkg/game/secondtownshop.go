@@ -204,9 +204,8 @@ func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
 	return units, ok
 }
 
-// toBag puts items into the bag as units, each with the loaded word of the
-// bag's unit it joins, a new stack at the bag's insert index at; without one
-// it goes last.
+// toBag puts items into the bag as units, a new stack at the bag's insert
+// index at; without one it goes last.
 func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIndex) {
 	var index sim.PackIndex
 	if len(at) != 0 {
@@ -214,13 +213,7 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIn
 	}
 	for _, it := range items {
 		units, _ := s.units(it)
-		for i, u := range units {
-			if k := slices.IndexFunc(*bag, func(v sim.ItemInstance) bool { return packJoins(v, u) }); k >= 0 {
-				u.LoadedWord = (*bag)[k].LoadedWord
-				units[i] = u.WithInnMarked((*bag)[k].InnMarked())
-			}
-		}
-		*bag = mapload.AddToPack(*bag, index, packJoins, units...)
+		*bag = mapload.AddToPack(*bag, index, units...)
 	}
 }
 

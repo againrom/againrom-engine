@@ -183,6 +183,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In the inn the description of a worn item follows the picture of the figure one pixel to the right, as in the original.
 - [ROM2] A saved game holds the standing state of the hero and his companions and a new hero's mana reserve as the original writes them.
 - [ROM2] A trap or teleport that a mission sets on a cell closed by a Wall of Earth is not set, as in the original.
+- [ROM2] In the shop, equal potions and other plain items bought at different prices now lie in one bag cell, as they do when you pick them up; before, each price had its own cell.
 
 ### For developers
 
@@ -190,6 +191,7 @@ modder or developer can notice gets no entry.
 - [BASE] Editor windows that type several fields, the quick keys of a save, items held in the pack, flying units, imported buildings, the save name field and the unit statistics of the chat are each built one way; a setting of a selected record no longer limits what you type into another editor window.
 - [BASE] The town shop has one deal: every gesture is written once over the holder of the goods, a town's own objects or a list of units.
 - [BASE] Registry names, saved preferences, WAV conversion and registry counts are each read in one way; a number in options.txt other than 0 or 1 still leaves a switch at its default.
+- [BASE] An archived hero, a chat line between machines, the join of two items in a pack and the change of clothes in the shop each have one body now instead of two or more.
 
 ## 0.178.0
 

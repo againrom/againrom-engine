@@ -2878,7 +2878,7 @@ func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 		return 0, false
 	}
 	code := uint16(mw.invParty.startWeapon.Code)
-	grown := mapload.AddToPack(items, at, packJoins, mapload.ItemInstanceFromCode(code, mw.invParty.table))
+	grown := mapload.AddToPack(items, at, mapload.ItemInstanceFromCode(code, mw.invParty.table))
 	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code})
 	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped}) {
 		return 0, false

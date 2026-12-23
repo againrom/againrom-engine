@@ -39,16 +39,16 @@ func carriedPackIndex(e sim.Entity) sim.PackIndex {
 	return e.PackIndex
 }
 
-// PackElements is the units of a flat pack by element, those that join
-// together, in the order the elements stand.
-func PackElements(items []sim.ItemInstance, join func(held, unit sim.ItemInstance) bool) [][]sim.ItemInstance {
+// PackElements is the units of a flat pack by element, those one pack cell
+// holds (sim.CanMergeItemValues), in the order the elements stand.
+func PackElements(items []sim.ItemInstance) [][]sim.ItemInstance {
 	var out [][]sim.ItemInstance
 	// Joined units share a code: compare only with the elements of that code.
 	byCode := map[uint16][]int{}
 	for _, item := range items {
 		found := -1
 		for _, k := range byCode[item.Code] {
-			if join(out[k][0], item) {
+			if sim.CanMergeItemValues(out[k][0], item) {
 				found = k
 				break
 			}
@@ -64,13 +64,16 @@ func PackElements(items []sim.ItemInstance, join func(held, unit sim.ItemInstanc
 }
 
 // AddToPack is a flat pack with units added as the World's add does it: each
-// joins the first element it equals, or enters at the insert index at.
-func AddToPack(items []sim.ItemInstance, at sim.PackIndex, join func(held, unit sim.ItemInstance) bool, units ...sim.ItemInstance) []sim.ItemInstance {
-	elements := PackElements(items, join)
+// joins the first element it equals, whose price and fields stay
+// (ITEM-MERGE-129), or enters at the insert index at.
+func AddToPack(items []sim.ItemInstance, at sim.PackIndex, units ...sim.ItemInstance) []sim.ItemInstance {
+	elements := PackElements(items)
 	for _, u := range units {
-		k, joined := at.Enter(len(elements), func(k int) bool { return elements[k][0].Code == u.Code && join(elements[k][0], u) })
+		k, joined := at.Enter(len(elements), func(k int) bool { return sim.CanMergeItemValues(elements[k][0], u) })
 		if joined {
-			elements[k] = append(elements[k], u)
+			form := elements[k][0].Clone()
+			form.ObjectID = u.ObjectID
+			elements[k] = append(elements[k], form)
 			continue
 		}
 		elements = slices.Insert(elements, k, []sim.ItemInstance{u})

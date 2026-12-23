@@ -35,7 +35,7 @@ func cityShopSetTestPack(t *testing.T, f *FrontEnd, index int, stacks ...sim.Ite
 // shopWearItemInto wears item, taken from outside the shop, as a gesture does.
 func (t *shopController) shopWearItemInto(slot int, item sim.ItemInstance) ui.TownAction {
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {
-		return ui.TownAction{}, n.goods().wear(slot, -1, func() (ShopItem, error) { return n.goods().bind(shopItemFromInstance(item, 1)) })
+		return ui.TownAction{}, n.wearOver(n.goods(), slot, -1, func() (ShopItem, error) { return n.goods().bind(shopItemFromInstance(item, 1)) })
 	})
 }
 

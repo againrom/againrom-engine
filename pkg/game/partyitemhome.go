@@ -151,7 +151,7 @@ func (h partyItemHome) leaveLocation() {
 	}
 	pack, at := mapload.MemberCarriedItems(hero, h.table), bag.PackIndex
 	if at != 0 {
-		at += sim.PackIndex(len(mapload.PackElements(pack, packJoins)))
+		at += sim.PackIndex(len(mapload.PackElements(pack)))
 	}
 	if len(bag.CarriedItems) != 0 {
 		for _, u := range bag.CarriedItems {
@@ -170,9 +170,6 @@ func (h partyItemHome) leaveLocation() {
 	bag.CarriedItems, bag.PackIndex = nil, 0
 }
 
-// packJoins is the World's rule for a unit joining a pack element.
-func packJoins(held, unit sim.ItemInstance) bool { return sim.SameUnit(held, unit, sim.UnitMerge) }
-
 // bagIndexOf is the bag's insert index for a pack whose index is at: the
 // elements before that place which the bag takes home, and the places past
 // the pack's end.
@@ -180,7 +177,7 @@ func (h partyItemHome) bagIndexOf(pack []sim.ItemInstance, at sim.PackIndex) sim
 	if at == 0 {
 		return 0
 	}
-	elements := mapload.PackElements(pack, packJoins)
+	elements := mapload.PackElements(pack)
 	n := at.Place(len(elements))
 	out := at - sim.PackIndex(n)
 	for _, e := range elements[:n] {
@@ -407,7 +404,7 @@ func (s *CampaignSession) followHeroPack(before mapload.PartyMember, party []map
 // for a change that holds no session: a mission's adjust. It is false when
 // his carried load refuses them.
 func memberWithMore(member mapload.PartyMember, items []sim.ItemInstance, table *mapload.Table) (mapload.PartyMember, bool) {
-	return memberWithPack(member, mapload.AddToPack(mapload.MemberCarriedItems(member, table), member.PackAt(), packJoins, items...), table, true)
+	return memberWithPack(member, mapload.AddToPack(mapload.MemberCarriedItems(member, table), member.PackAt(), items...), table, true)
 }
 
 // memberWithPack is member holding items as his pack: in the carried form

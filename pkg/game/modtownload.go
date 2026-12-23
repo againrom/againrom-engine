@@ -264,6 +264,6 @@ func (t *shopController) takeModLostItem(lost modLostItem) error {
 	if !t.shopWears(lost.slot) {
 		return fmt.Errorf("a removed item's slot of %q is empty", lost.member)
 	}
-	_, err = cityGoods{t}.takeOff(lost.slot, false)
+	_, err = t.takeOffOver(cityGoods{t}, lost.slot, false)
 	return err
 }

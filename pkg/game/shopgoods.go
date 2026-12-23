@@ -37,11 +37,12 @@ type dealGoods interface {
 	putPack(item ShopItem, refresh bool) error
 	movePack(source, target int, whole bool) error
 
-	// wear puts the unit take takes on slot, what it displaces entering the
-	// pack; stack is its pack stack, -1 for none. takeOff takes the item off
-	// slot, into the pack or out of the party.
-	wear(slot, stack int, take func() (ShopItem, error)) error
-	takeOff(slot int, toPack bool) (ShopItem, error)
+	// body begins a change of the doll. For a member who keeps an original
+	// actor's state sourceUnit is the unit a wear puts on, still in its pack
+	// stack or taken by take (-1), and sourceChange the change's commit.
+	body() (wornGoods, error)
+	sourceUnit(stack int, take func() (ShopItem, error)) (index int, item ShopItem, err error)
+	sourceChange(index int, item ShopItem) (sourceChange, error)
 }
 
 // unitGoods is the holder of a pack of units.
@@ -143,26 +144,17 @@ func (g unitGoods) putShelf(shelf ShopShelf, item ShopItem) error {
 }
 
 func (g unitGoods) takePack(i int, whole, refresh bool) (ShopItem, error) {
-	stacks := g.stacks()
-	if i < 0 || i >= len(stacks) {
+	units := g.shopPackUnits()
+	if i < 0 || i >= len(units) {
 		return ShopItem{}, shopRefusal("no such pack stack")
 	}
-	item, n := stacks[i].Instance(), int32(1)
+	item, n := units[i][0], 1
 	if whole {
-		n = int32(stacks[i].Count)
+		n = len(units[i])
 	}
-	left := n
-	kept := slices.DeleteFunc(g.shopPackItemInstances(), func(unit sim.ItemInstance) bool {
-		if left == 0 || !shopItemMatchesSelection(unit, item) {
-			return false
-		}
-		left--
-		return true
-	})
-	if left != 0 {
-		return ShopItem{}, shopRefusal("the pack stack is short")
-	}
-	return shopItemFromInstance(item, n), g.setUnits(kept, refresh)
+	// The cell's first unit states it, so the last ones leave.
+	units[i] = units[i][:len(units[i])-n]
+	return shopItemFromInstance(item, int32(n)), g.setUnits(slices.Concat(units...), refresh)
 }
 
 func (g unitGoods) putPack(item ShopItem, refresh bool) error {
@@ -176,7 +168,7 @@ func (g unitGoods) putPack(item ShopItem, refresh bool) error {
 			units[i] = g.row.bagUnit(units[i])
 		}
 	}
-	return g.setUnits(mapload.AddToPack(g.shopPackItemInstances(), g.shopPackIndex(), shopUnitJoins, units...), refresh)
+	return g.setUnits(mapload.AddToPack(g.shopPackItemInstances(), g.shopPackIndex(), units...), refresh)
 }
 
 func (g unitGoods) setUnits(units []sim.ItemInstance, refresh bool) error {
@@ -194,86 +186,30 @@ func (g unitGoods) movePack(source, target int, whole bool) error {
 	return err
 }
 
-func (g unitGoods) wear(slot, _ int, take func() (ShopItem, error)) error {
+// unitBody is one change of the shown member's doll: his worn values are all
+// there is to it.
+type unitBody struct{ unitGoods }
+
+func (g unitGoods) body() (wornGoods, error) { return unitBody{g}, nil }
+
+func (b unitBody) offBody(slot int, value sim.ItemInstance) (ShopItem, error) {
+	return shopItemFromInstance(takeOffTown(townWornHolder{table: b.in.Table}, slot, value), 1), nil
+}
+
+func (b unitBody) onBody(int, ShopItem) error { return nil }
+
+func (b unitBody) settle(before mapload.PartyMember) error {
+	return mapload.UpdatePartyLoad(before, b.shopPartyMember(b.shopMemberIndex()), b.in.Table, true, true)
+}
+
+func (g unitGoods) sourceUnit(_ int, take func() (ShopItem, error)) (int, ShopItem, error) {
 	item, err := take()
-	if err != nil {
-		return err
-	}
-	if g.shopSourceActor() {
-		return g.sourceWear(slot, item)
-	}
-	return g.shopWearItemValuesOrdered(slot, item.Instance(), nil)
+	return -1, item, err
 }
 
-// sourceWear puts item on a member who keeps an original actor's state. The
-// World's equip puts what it displaces in the member's own pack; when the
-// strip shows a bag instead, each displaced item comes off into the bag first.
-func (g unitGoods) sourceWear(slot int, item ShopItem) error {
-	if g.shopBag() != nil {
-		worn := *g.shopWornItemSlots(g.shopMemberIndex())
-		for _, off := range []int{mapload.EquipmentDisplacement(slot, uint16(item.Code), worn, g.in.Table), slot} {
-			if off == 0 || worn[off-1].Empty() {
-				continue
-			}
-			if _, err := g.sourceTakeOff(off, true); err != nil {
-				return err
-			}
-		}
-	}
-	member := g.shopPartyMember(g.shopMemberIndex())
-	next, _, ok := mapload.SourceTownEquipment(*member, g.in.Table, -1, slot, item.Instance(), false)
-	if !ok {
-		return shopRefusal("cannot change that equipment")
-	}
-	g.commitShopSourceEquipment(member, next, slot)
-	return nil
-}
-
-func (g unitGoods) sourceTakeOff(slot int, toPack bool) (ShopItem, error) {
-	own := toPack && g.shopBag() == nil
-	member := g.shopPartyMember(g.shopMemberIndex())
-	next, removed, ok := mapload.SourceTownEquipment(*member, g.in.Table, -1, slot, sim.ItemInstance{}, own)
-	if !ok {
-		return ShopItem{}, shopRefusal("cannot change that equipment")
-	}
-	g.commitShopSourceEquipment(member, next, slot)
-	item := shopItemFromInstance(removed, 1)
-	if toPack && !own {
-		return item, g.putPack(item, true)
-	}
-	return item, nil
-}
-
-func (g unitGoods) takeOff(slot int, toPack bool) (ShopItem, error) {
-	if g.shopSourceActor() {
-		return g.sourceTakeOff(slot, toPack)
-	}
-	i := g.shopMemberIndex()
-	worn, _ := g.shopEquippedItem(i, slot)
-	if worn.Empty() {
-		return ShopItem{}, shopRefusal("nothing is worn in that slot")
-	}
-	member := g.shopPartyMember(i)
-	before := mapload.CloneParty([]mapload.PartyMember{*member})[0]
-	// Retire the starting-weapon fallback even when the removed weapon was real;
-	// otherwise the next removal could create another unit from the fallback.
-	if slot == 1 {
-		materializeStartingWeapon(member)
-	}
-	slots := g.shopWornItemSlots(i)
-	slots[slot-1] = sim.ItemInstance{}
-	syncShopWornCodes(member, *slots)
-	member.RetireOriginalHuman()
-	item := shopItemFromInstance(takeOffTown(townWornHolder{table: g.in.Table}, slot, worn), 1)
-	if toPack {
-		if err := g.putPack(item, true); err != nil {
-			return ShopItem{}, err
-		}
-	}
-	if err := mapload.UpdatePartyLoad(before, member, g.in.Table, true, true); err != nil {
-		return ShopItem{}, err
-	}
-	refreshDerivedPartyBook(member, g.in.Table)
-	g.composeShopFaces()
-	return item, nil
+func (g unitGoods) sourceChange(int, ShopItem) (sourceChange, error) {
+	return sourceChange{commit: func(next mapload.PartyMember, removed sim.ItemInstance) (ShopItem, error) {
+		*g.shopPartyMember(g.shopMemberIndex()) = next
+		return shopItemFromInstance(removed, 1), nil
+	}}, nil
 }

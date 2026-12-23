@@ -6,13 +6,6 @@ import (
 	"againrom/pkg/ui"
 )
 
-// chatCarrier is a turn transport that also carries chat lines outside the
-// turn schedule.
-type chatCarrier interface {
-	Send(pkt TurnPacket) error
-	takeChats() []TurnPacket
-}
-
 // sendSessionChat sends the local player's ordinary chat line to the other
 // players of a running session.
 func (mw *mapWorld) sendSessionChat(line string) {
@@ -24,7 +17,7 @@ func (mw *mapWorld) sendSessionChat(line string) {
 		return
 	}
 	// A failed send ends the transport, which the session's next turn tells.
-	_ = t.Send(TurnPacket{Player: mw.localSlot, Chat: &NetChat{Text: trimUTF8Bytes(line, netChatTextLimit)}})
+	_ = sendChat(t, newChatLine(mw.localSlot, line), "")
 }
 
 // takeSessionChat posts the other players' lines on the message line, each in
@@ -38,13 +31,13 @@ func (mw *mapWorld) takeSessionChat() {
 	if !ok {
 		return
 	}
-	for _, p := range t.takeChats() {
-		from := p.Player
-		if p.Chat == nil || from == mw.localSlot || !slices.Contains(mw.lockstep.players, from) ||
+	for _, line := range drainChats(t, mw.localSlot) {
+		from := line.from
+		if !slices.Contains(mw.lockstep.players, from) ||
 			mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
 			continue
 		}
-		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+EncodeInstallText(p.Chat.Text, mw.view.TextSelector()), from, consoleLineLife)
+		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+EncodeInstallText(line.text, mw.view.TextSelector()), from, consoleLineLife)
 		mw.view.PlayUISound(ui.UISoundQuestNotice)
 	}
 }

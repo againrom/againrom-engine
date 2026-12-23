@@ -453,7 +453,7 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 	if !ok {
 		return "", shopRefusal("he cannot wear that")
 	}
-	return "worn", t.goods().wear(slot, stack, take)
+	return "worn", t.wearOver(t.goods(), slot, stack, take)
 }
 
 // shopUnequipDoll moves the item worn in the one-based slot into the pack.
@@ -495,7 +495,7 @@ func (t *shopController) shopWears(slot int) bool {
 // index (UNIT-346, R2-ENGINE-405).
 func (t *shopController) shopTakeOff(slot int, toPack bool) (ShopItem, error) {
 	if !toPack {
-		return t.goods().takeOff(slot, false)
+		return t.takeOffOver(t.goods(), slot, false)
 	}
 	owner := t.shopPackOwner()
 	if owner == nil {
@@ -503,7 +503,7 @@ func (t *shopController) shopTakeOff(slot int, toPack bool) (ShopItem, error) {
 	}
 	kept := owner.PackAt()
 	owner.StorePackAt(sim.PackIndexOf(uint32(max(t.packBase, 0))))
-	item, err := t.goods().takeOff(slot, true)
+	item, err := t.takeOffOver(t.goods(), slot, true)
 	t.shopPackOwner().StorePackAt(kept)
 	return item, err
 }

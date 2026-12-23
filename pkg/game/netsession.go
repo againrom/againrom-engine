@@ -245,7 +245,7 @@ type netGame struct {
 	gen        uint32
 	currentMap string
 	peerName   string
-	chat       []string
+	chat       []chatLine
 	listener   net.Listener
 	accepted   chan net.Conn
 	stop       chan struct{}
@@ -352,13 +352,10 @@ func (g *netGame) Lobby() ui.NetLobby {
 		Open:       g.open,
 		Refused:    g.refused,
 		CurrentMap: g.currentMap,
-		Chat:       slices.Clone(g.chat),
+		Chat:       g.chatText(),
 		Host:       g.host,
 	}
-	peerName := g.peerName
-	if g.peer != nil {
-		peerName = g.peer.Name
-	}
+	peerName := g.otherName()
 	names := []string{g.self.Name}
 	if peerName != "" {
 		if g.host {
@@ -384,11 +381,31 @@ func (g *netGame) Lobby() ui.NetLobby {
 	return l
 }
 
-func (g *netGame) appendChat(c NetChat) {
-	line := c.Text
-	if c.Sender != "" {
-		line = c.Sender + ": " + c.Text
+// otherName is the other player's name, empty before his start came.
+func (g *netGame) otherName() string {
+	if g.peer != nil {
+		return g.peer.Name
 	}
+	return g.peerName
+}
+
+// chatText is the chat as the window shows it, each line after its sender.
+func (g *netGame) chatText() []string {
+	var out []string
+	for _, line := range g.chat {
+		name := g.otherName()
+		if line.from == g.slot() {
+			name = g.self.Name
+		}
+		if name != "" {
+			line.text = name + ": " + line.text
+		}
+		out = append(out, line.text)
+	}
+	return out
+}
+
+func (g *netGame) appendChat(line chatLine) {
 	if len(g.chat) >= netChatHistoryLimit {
 		g.chat = append(g.chat[1:], line)
 	} else {
@@ -421,10 +438,8 @@ func (g *netGame) poll() {
 			return
 		}
 	}
-	for _, p := range g.t.takeChats() {
-		if p.Chat != nil {
-			g.appendChat(*p.Chat)
-		}
+	for _, line := range drainChats(g.t, g.slot()) {
+		g.appendChat(line)
 	}
 	if end := g.t.takePeerEnd(g.gen, g.slot()); end != SessionPlaying {
 		g.refuse(sessionEndLine(g.f.Words.Engine, &turnSchedule{end: end}))
@@ -529,11 +544,10 @@ func (g *netGame) SendChat(text string) {
 	if text == "" || g.open != nil || g.refused != "" {
 		return
 	}
-	text = trimUTF8Bytes(text, netChatTextLimit)
-	msg := NetChat{Sender: g.self.Name, Text: text}
-	g.appendChat(msg)
+	line := newChatLine(g.slot(), text)
+	g.appendChat(line)
 	if g.t != nil {
-		if err := g.t.Send(TurnPacket{Player: g.slot(), Chat: &msg}); err != nil {
+		if err := sendChat(g.t, line, g.self.Name); err != nil {
 			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
 		}
 	}

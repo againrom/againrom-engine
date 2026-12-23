@@ -179,10 +179,11 @@ func TestArchivedHeroReadsBackWhole(t *testing.T) {
 	for s := range c.skillXP {
 		c.skillXP[s] = int32(100 + 1000*s)
 	}
-	c.face = 3
-	c.spells = &storedSpells{known: 2 | 8, book: sim.Spellbook{State: sim.BookPresent}, present: true}
-	c.spells.book.Slots[0] = sim.BookSpell{Range: 71, Defensive: 1, ManaCost: 531}
-	c.spells.book.Slots[2] = sim.BookSpell{Range: 9, ManaCost: 217}
+	c.archived = &f.storedParty(c)[0]
+	c.archived.FigureFace, c.archived.KnownSpells = 3, 2|8
+	c.archived.Book, c.archived.SpellbookPresent, c.archived.SpellbookRestored = sim.Spellbook{State: sim.BookPresent}, true, true
+	c.archived.Book.Slots[0] = sim.BookSpell{Range: 71, Defensive: 1, ManaCost: 531}
+	c.archived.Book.Slots[2] = sim.BookSpell{Range: 9, ManaCost: 217}
 	hero := f.storedParty(c)[0]
 	if c.doc, err = firstCharacterRecord(f, storedCharacter{result: c.result}, 0); err != nil {
 		t.Fatal(err)

@@ -161,6 +161,42 @@ func (t *netTransport) takeChats() []TurnPacket {
 	return out
 }
 
+// chatCarrier is a turn transport that also carries chat lines outside the
+// turn schedule.
+type chatCarrier interface {
+	Send(pkt TurnPacket) error
+	takeChats() []TurnPacket
+}
+
+// chatLine is one chat line and the slot of the player who sent it. Where the
+// line is shown the slot gives his name.
+type chatLine struct {
+	from uint32
+	text string
+}
+
+// sendChat sends line to the other players over t. sender is the name a packet
+// of the connect window carries besides the slot; a packet of the map has none.
+func sendChat(t chatCarrier, line chatLine, sender string) error {
+	return t.Send(TurnPacket{Player: line.from, Chat: &NetChat{Sender: sender, Text: line.text}})
+}
+
+// newChatLine is text of the player in slot from, cut to what a packet carries.
+func newChatLine(from uint32, text string) chatLine {
+	return chatLine{from: from, text: trimUTF8Bytes(text, netChatTextLimit)}
+}
+
+// drainChats takes the waiting chat lines of the players other than self.
+func drainChats(t chatCarrier, self uint32) []chatLine {
+	var lines []chatLine
+	for _, p := range t.takeChats() {
+		if p.Chat != nil && p.Player != self {
+			lines = append(lines, chatLine{from: p.Player, text: p.Chat.Text})
+		}
+	}
+	return lines
+}
+
 // startAfter reports a waiting start of a map after generation gen.
 func (t *netTransport) startAfter(gen uint32) bool {
 	t.mu.Lock()

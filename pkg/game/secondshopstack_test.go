@@ -123,3 +123,30 @@ func TestSecondShopStripJoinsEqualMagicUnits(t *testing.T) {
 	back.sess.Carried = cold.Carried
 	secondStackWant(t, "the hero after SAVE and LOAD", back, [2]uint32{0x0101, 2}, [2]uint32{0x0e50, 2})
 }
+
+// A plain item bought at another price joins the pack's cell, as a pickup
+// does, and the cell keeps its price: the whole cell goes on the table and is
+// sold as one place, and no unit is lost.
+func TestSecondShopStripJoinsPlainItemsOfTwoPrices(t *testing.T) {
+	dear := secondStackRing
+	dear.Price = 260
+	s, c := secondDollShop(t, secondStackRing, secondStackAxe)
+	if err := s.goods().putPack(shopItemFromInstance(dear, 2), true); err != nil {
+		t.Fatal(err)
+	}
+	secondStackWant(t, "the hero", s, [2]uint32{0x0e50, 3}, [2]uint32{0x0101, 1})
+	for _, u := range *c.heroBag() {
+		if u.Code == secondStackRing.Code && u.Price != secondStackRing.Price {
+			t.Fatalf("a joined ring costs %d, want the cell's %d", u.Price, secondStackRing.Price)
+		}
+	}
+	gold := s.sess.Town.gold
+	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(secondStackOf(s, secondStackRing.Code)), Shift: true})
+	if got := c.shop.Table(); len(got) != 1 || got[0].ShopItem.Count != 3 || len(*c.heroBag()) != 1 {
+		t.Fatalf("the whole cell on the table: %+v, bag %d", got, len(*c.heroBag()))
+	}
+	s.click(ui.ShopControlButton, 2)
+	if s.sess.Town.gold != gold+300 || len(*c.heroBag()) != 1 {
+		t.Fatalf("the sale of three rings: gold %d -> %d, bag %d", gold, s.sess.Town.gold, len(*c.heroBag()))
+	}
+}
