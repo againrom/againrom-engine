@@ -29,7 +29,9 @@ func TestCentredWalkerWaitingWithoutListedStepCountsAgeAndSaves(t *testing.T) {
 func waitingWalkerCountsAndSaves(t *testing.T, second bool) {
 	w := waitingWalkerWorld(t, map[bool]ScriptDialect{false: ScriptROM1, true: ScriptROM2}[second])
 	for pass := uint8(1); pass <= 3; pass++ {
+		w.endBlockedWaits() // the Group pass, which sends the walk again
 		Step(w, nil)
+		Step(w, nil) // a wait counts no walk pass
 		e := w.entities[0]
 		if e.Walk.Listed || !e.Walk.Waited || e.Walk.Age != pass || e.Walk.Searches != 2 {
 			t.Fatalf("pass %d: walk %+v, want unlisted waited age %d searches 2", pass, e.Walk, pass)
@@ -43,8 +45,10 @@ func waitingWalkerCountsAndSaves(t *testing.T, second bool) {
 	if !bytes.Equal(form, mustMarshal(t, &cold)) || cold.Hash() != w.Hash() || cold.entities[0].Walk != w.entities[0].Walk {
 		t.Fatalf("saved waiting walk did not round-trip: live=%+v cold=%+v", w.entities[0].Walk, cold.entities[0].Walk)
 	}
-	Step(w, nil)
-	Step(&cold, nil)
+	for _, waiting := range []*World{w, &cold} {
+		waiting.endBlockedWaits()
+		Step(waiting, nil)
+	}
 	if cold.Hash() != w.Hash() || w.entities[0].Walk.Age != 4 {
 		t.Fatalf("next tick after reload diverged: live=%+v cold=%+v", w.entities[0].Walk, cold.entities[0].Walk)
 	}

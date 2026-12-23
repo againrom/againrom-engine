@@ -74,7 +74,14 @@ func TestStoneCurseRejectsFreshPlayerAndGroupActions(t *testing.T) {
 		{Kind: KindGroupMoveTo, Entity: 1, X: 8, Y: 8, Group: 44},
 	})
 	// Its group's order lists it and gives it a destination its own hold keeps
-	// it from walking to (AI-1017).
+	// it from walking to (AI-1017). An attack order alone is held the same way
+	// and fought once the curse ends (AI-1111).
+	alone := *w
+	alone.entities = append([]Entity(nil), ents...)
+	Step(&alone, []Command{Attack(1, 2)})
+	if a := alone.entities[0]; !a.HasAttackTarget || a.AttackTarget != 2 || a.AttackPhase != AttackReady {
+		t.Fatalf("a cursed member lost its attack order: %+v", a.HasAttackTarget)
+	}
 	e := w.entities[0]
 	if !e.HasTarget || e.TargetX != 8 || e.TargetY != 8 || e.X != 2 || e.Y != 2 ||
 		e.HasAttackTarget || len(w.bookCasts) != 0 || e.Mana != 50 {

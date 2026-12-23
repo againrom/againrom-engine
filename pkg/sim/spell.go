@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"sort"
 
 	"againrom/pkg/rules"
@@ -1841,8 +1842,7 @@ func (w *World) RestoreOneShotPlayerCasts() int {
 	repaired := 0
 	for _, cast := range w.bookCasts {
 		ci := indexOfEntity(w.entities, cast.Caster)
-		if !cast.Retained || ci < 0 || !w.HumanOwner(w.entities[ci].Owner) ||
-			w.computerControlledUnit(w.entities[ci]) || w.entities[ci].hasCreatureSpells() ||
+		if !cast.Retained || ci < 0 || !w.walksToCast(w.entities[ci]) ||
 			cast.Phase == bookApproach && w.approachHeld(ci, cast) {
 			out = append(out, cast)
 			continue
@@ -2111,7 +2111,21 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			c.Phase = bookPending
 			fallthrough
 		case bookPending:
+			byHand := w.walksToCast(w.entities[ci])
+			if e := w.entities[ci]; byHand && c.Complete && (e.HasTarget || e.HasAttackTarget) {
+				// Another order replaced the cast.
+				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+				continue
+			}
 			if c.Complete && c.Progress == 3 {
+				// The third refused pass clears the progress: a creature's order
+				// is installed again, a player's ends (MAGIC-340, MAGIC-541).
+				if byHand {
+					gone := *c
+					w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+					w.standCaster(ci, gone)
+					continue
+				}
 				c.Progress = 0
 				i++
 				continue
@@ -2144,6 +2158,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			}
 			c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging,
 				castWindupTicks(w.entities[ci]), 0, false
+			c.Retained = c.Retained && !byHand
 			c.installFlight()
 			rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
 			// A retained order re-entering faces its aim again, as each
@@ -2178,11 +2193,15 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 				if !w.crossingDefersCast(ci) {
 					w.startApproachedCast(ci, c)
 				}
-			case isManaRefusal(refusal) && held && c.Retained && w.castApproachPursues(w.entities[ci]):
+			case isManaRefusal(refusal) && held && c.Retained && (w.castApproachPursues(w.entities[ci]) || w.walksToCast(w.entities[ci])):
 				// In reach without the mana, a retained order waits for it as
-				// the admission retries (MAGIC-340, AI-554).
+				// the admission retries (MAGIC-340, AI-554); a player's waits
+				// three passes.
 				w.standForCreatureCast(ci)
 				c.Phase, c.Progress, c.Complete = bookPending, 0, false
+				if w.walksToCast(w.entities[ci]) {
+					w.waitForMana(ci, c)
+				}
 			case held && c.Retained && w.castStrikeWaits(retainedRequest(ci, *c), refusal):
 				// The order waits for the loaded strike to end.
 			case !held || !w.approachWalksOn(ci, refusal):
@@ -2515,7 +2534,7 @@ func (w *World) victimInReach(e Entity) bool {
 		return false
 	}
 	vi := indexOfEntity(w.entities, e.AttackTarget)
-	return vi >= 0 && inReachFrom(castStandReachSource, e, w.entities[vi])
+	return vi >= 0 && w.edgeInReach(e, w.entities[vi])
 }
 
 // hostileInReach reports whether the stand-ground pick would name a target
@@ -2661,8 +2680,31 @@ func (w *World) autoCast(ci int) {
 			return
 		}
 	}
+	if _, computer := w.computerSupport(w.entities[ci]); !computer {
+		w.idleSupport(ci)
+	}
+}
+
+// idleSupport runs the support routine of a mage no order and no fight holds.
+func (w *World) idleSupport(ci int) {
 	if e := w.entities[ci]; e.KnownSpells != 0 && !w.retreatFleeing(ci) && !underCommand(e) && w.supportAllowed(ci) {
 		w.supportCast(ci)
+	}
+}
+
+// stepComputerSupport gives the computer's mages their support after the Group
+// pass, which has by then named each one's target or drawn its cast: only a
+// member without a target enters the routine (AI-353, R2-ENGINE-1420).
+func (w *World) stepComputerSupport(claimed map[EntityID]bool) {
+	activity := w.rom2ActivityMask()
+	for i := range w.entities {
+		e := &w.entities[i]
+		if _, computer := w.computerSupport(*e); !computer || !isMage(*e) || !activity.actorActive(e) || claimed[e.ID] || !w.autoCastMoment(i) {
+			continue
+		}
+		if _, using := w.structureUseIndex(e.ID); !using {
+			w.idleSupport(i)
+		}
 	}
 }
 
@@ -2821,15 +2863,19 @@ func (w *World) computerHealOwnerRule(caster, t Entity) bool {
 	return w.game.computerHealOwnSide && w.computerControlledUnit(caster) && t.Owner != caster.Owner
 }
 
-// listedHealPatient is a first-game participant mage's Heal patient: itself
+// listedHealPatient is a human participant's mage's Heal patient: itself
 // when hurt, else the first hurt non-hostile unit of the block around it,
-// centre first then each ring out to the reach (MENU-221). The candidate side
-// and sight are the support list's (autoCastCandidates); a candidate the
-// spell cannot take is dropped.
+// centre first then each ring out to the reach (MENU-221, R2-ENGINE-1793). The
+// candidate side and sight are the support list's (autoCastCandidates); a
+// candidate the spell cannot take is dropped.
 func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID, bool) {
 	caster := w.entities[ci]
 	if caster.MaxHP > 0 && caster.HP/caster.MaxHP < 1 {
 		return caster.ID, true
+	}
+	hurt := func(e Entity) bool { return e.MaxHP > 0 && e.HP/e.MaxHP < 1 }
+	if !slices.ContainsFunc(w.entities, hurt) {
+		return 0, false
 	}
 	var kept []int
 	for _, ti := range w.autoCastCandidates(ci, autoCastTargets, rule.HealHostile) {
@@ -2846,7 +2892,7 @@ func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID
 
 func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32) (EntityID, bool) {
 	caster := w.entities[ci]
-	if rule.Restorative && !rule.Damaging && w.healArmRules(caster) {
+	if rule.Restorative && !rule.Damaging && !w.computerControlledUnit(caster) {
 		return w.listedHealPatient(ci, rule, reach)
 	}
 	row := w.spellRow().second(rule)

@@ -405,25 +405,26 @@ func TestAFollowerThatScoresNothingEndsItsWalk(t *testing.T) {
 func TestACrowdedEscortStepsAwayAlongTheLine(t *testing.T) {
 	t.Parallel()
 
-	// A follower steps to the range from its subject's cell. A defender steps
-	// the range from its own exact point, half a cell past its cell's corner,
-	// away from the corner of its charge's cell (AI-FOLLOWGAP-114).
+	// Both step the range from their own exact point, half a cell past their
+	// cell's corner, away from the corner of the subject's cell
+	// (AI-FOLLOWGAP-114, AI-FOLLOWGAP-115).
 	const span = 3
 	for _, tc := range []struct {
-		dx, dy         int32
-		follow, defend cell
+		dx, dy int32
+		want   cell
 	}{
-		{0, 0, cell{23, 23}, cell{23, 23}}, // equal deltas, so the positive diagonal
-		{1, 0, cell{23, 20}, cell{24, 21}},
-		{-1, 0, cell{17, 20}, cell{16, 23}},
-		{0, 1, cell{20, 23}, cell{21, 24}},
-		{0, -1, cell{20, 17}, cell{23, 16}},
-		{1, 1, cell{23, 23}, cell{24, 24}},
-		{-1, -1, cell{17, 17}, cell{16, 16}},
-		{1, -1, cell{23, 17}, cell{24, 18}},
-		{-1, 1, cell{17, 23}, cell{18, 24}},
+		{0, 0, cell{23, 23}}, // equal deltas, so the positive diagonal
+		{1, 0, cell{24, 21}},
+		{-1, 0, cell{16, 23}},
+		{0, 1, cell{21, 24}},
+		{0, -1, cell{23, 16}},
+		{1, 1, cell{24, 24}},
+		{-1, -1, cell{16, 16}},
+		{1, -1, cell{24, 18}},
+		{-1, 1, cell{18, 24}},
 	} {
-		for sub, want := range map[int32]cell{subCommandDefend: tc.defend, subCommandFollow: tc.follow} {
+		for _, sub := range []int32{subCommandDefend, subCommandFollow} {
+			want := tc.want
 			w := esWorld(t, sub, span, engRel(t),
 				laFighter(1, 2, 7, 20, 20), laFighter(2, 2, 7, 20+tc.dx, 20+tc.dy))
 			esPass(w)
@@ -454,19 +455,6 @@ func TestTheStepAwayIsClampedToThePlayableRectangle(t *testing.T) {
 	esPass(c)
 	if e := laEnt(t, c, 2); e.TargetX != 39 || e.TargetY != 39 {
 		t.Errorf("the step-away landed on (%d,%d), want the clamp's own (39,39)", e.TargetX, e.TargetY)
-	}
-}
-
-func TestRoundDivRoundsHalfAwayFromZero(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct{ num, den, want int64 }{
-		{0, 4, 0}, {1, 4, 0}, {2, 4, 1}, {3, 4, 1}, {4, 4, 1},
-		{5, 4, 1}, {6, 4, 2}, {768, 256, 3}, {767, 256, 3},
-	} {
-		if got := roundDiv(tc.num, tc.den); got != tc.want {
-			t.Errorf("roundDiv(%d, %d) = %d, want %d", tc.num, tc.den, got, tc.want)
-		}
 	}
 }
 

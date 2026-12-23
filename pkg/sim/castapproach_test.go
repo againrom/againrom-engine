@@ -127,19 +127,21 @@ func TestAnotherOrderReplacesTheCastApproach(t *testing.T) {
 	}
 }
 
-func TestATargetThatDiesEndsTheApproachAndStandsTheCaster(t *testing.T) {
+// A cast order goes on to the body of a target that dies on the way, and is
+// paid there (MAGIC-541).
+func TestATargetThatDiesIsCastAtAsABody(t *testing.T) {
 	w := approachWorld(t)
 	armApproach(t, w, Cast(1, 2, 1))
 	Step(w, nil)
 	Step(w, []Command{TerminalKill(2)})
-	for range 40 {
+	for range 300 {
 		Step(w, nil)
 	}
 	if _, ok := w.bookCastIndex(1); ok {
-		t.Fatal("the cast outlived its dead target")
+		t.Fatal("the cast never ended")
 	}
-	if c := spAt(t, w, 1); c.HasTarget || c.Mana != 100 {
-		t.Fatalf("the caster walks on or paid after its target died: %+v", c.Mana)
+	if c := spAt(t, w, 1); c.HasTarget || c.Mana >= 100 {
+		t.Fatalf("the caster walks on or never paid: %+v", c.Mana)
 	}
 }
 

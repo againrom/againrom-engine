@@ -275,8 +275,6 @@ func attackFault(e Entity) error {
 		return fmt.Errorf("idle pursuit requires a unit victim and no acquisition")
 	case e.AttackTargetKind > AttackTargetStructure:
 		return fmt.Errorf("attack target kind %d is not defined", e.AttackTargetKind)
-	case e.AttackTargetKind == AttackTargetStructure && e.AttackPhase == AttackCasting:
-		return fmt.Errorf("structure attack cannot hold a weapon cast")
 	case !e.AttackPhase.defined():
 		return fmt.Errorf("attack phase is %d, which is not defined", uint8(e.AttackPhase))
 	case e.AttackCountdown < 0:
@@ -362,6 +360,12 @@ func (w *World) pursuitRefused(s *routeScratch, i int) bool {
 	}
 	return !inReach(e, t)
 }
+
+// edgeInReach reports whether body t is within actor a's reach by the edge gap
+// of the two at their current positions, the measure of the approach stop, the
+// caster's stand test and the weapon cast (AI-PURSUE-040, AI-1539,
+// R2-ENGINE-5462).
+func (w *World) edgeInReach(a, t Entity) bool { return w.targetEdgeDistance(a, t) <= a.Reach }
 
 // attackerRefusable reports whether actor i holds the pursuit a refused route
 // can end: an order on a unit victim between attack cycles that is not itself
@@ -510,6 +514,7 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 	o.Raw[8] = 0
 	o.Raw[0x14] = uint8(e.Reach)
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
+	binary.LittleEndian.PutUint32(o.Raw[0x60:], 0)
 	if latch {
 		binary.LittleEndian.PutUint32(o.Raw[0x50:], 1)
 	}
@@ -564,7 +569,7 @@ var attackReachRules = [...]attackReachRow{
 	attackReachStatic: {
 		acquire:    func(w *World, i int) int64 { return int64(w.entities[i].Reach) },
 		strike:     (*World).strikeInReach,
-		weaponCast: (*World).weaponEdgeInReach,
+		weaponCast: (*World).strikeInReach,
 		closeTurn:  func(w *World, i, ti int) { w.turnToActor(i, ti) },
 		holdTurn:   func(w *World, i, ti int, _ bool) bool { return w.turnToActor(i, ti) },
 		parked:     func(*World, Entity) bool { return true },
@@ -587,12 +592,7 @@ func (w *World) acquireReach(i int) int64 {
 }
 
 func (w *World) strikeInReach(i, ti int) bool {
-	return inReach(w.entities[i], w.entities[ti])
-}
-
-func (w *World) weaponEdgeInReach(ai, ti int) bool {
-	a, t := w.entities[ai], w.entities[ti]
-	return edgeDistance(&a, &t) <= a.Reach
+	return w.edgeInReach(w.entities[i], w.entities[ti])
 }
 
 // withinAttackRange is the second game's attack admission: the edge distance
@@ -758,8 +758,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				return
 			}
 		}
-		weaponRule, weaponSpellEligible := w.weaponSpell(*e)
-		weaponSpellEligible = weaponSpellEligible && !structure
+		weaponRule, weaponSpellEligible := w.targetWeaponSpell(*e)
 		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
 		if e.Owner != 0 && victimOwner != 0 {
 			// The swing start at an owned unit or structure ends the
@@ -797,10 +796,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 
-	rule, casting := w.weaponSpell(*e)
-	if structure {
-		casting = false // resolveStructureBlow owns building releases
-	}
+	rule, casting := w.targetWeaponSpell(*e)
 	if e.AttackPhase == AttackCasting && !casting {
 		// Preserve the unavailable-cast fallback and its discarded jitter.
 		w.uniform(relaxJitter)
@@ -808,27 +804,21 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 	attackerID := w.entities[i].ID
-	victimID := EntityID(0)
-	if !structure {
-		victimID = e.AttackTarget
-	}
-	if casting {
+	switch {
+	case casting && structure:
+		w.releaseStructureSpell(i, rule, obs)
+	case casting:
 		w.releaseWeaponSpell(i, ti, rule, obs)
-	} else {
-		if structure {
-			w.resolveStructureBlow(i)
-		} else {
-			w.resolveBlow(i, ti, obs)
-		}
+	case structure:
+		w.resolveStructureBlow(i)
+	default:
+		w.resolveBlow(i, ti, obs)
 	}
 	i = indexOfEntity(w.entities, attackerID)
 	if i < 0 {
 		return
 	}
 	e = &w.entities[i]
-	if !structure {
-		ti = indexOfEntity(w.entities, victimID)
-	}
 	// An attack the blow ended consumes no recovery jitter.
 	if !e.HasAttackTarget {
 		return
@@ -1186,14 +1176,8 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 	}
 }
 
-// inReach is the approach stop's reach test.
-func inReach(a, t Entity) bool { return inReachFrom(approachReachSource, a, t) }
-
-// inReachFrom tests the attacker's Reach against the strike distance read at
-// the source a caller names.
-func inReachFrom(src reachSource, a, t Entity) bool {
-	return strikeDistanceFrom(src, nil, a, t) <= int32(a.Reach)
-}
+// inReach is the reach test of two bodies at rest on their cells.
+func inReach(a, t Entity) bool { return edgeDistance(&a, &t) <= a.Reach }
 
 // blowInReach is the blow's own reach test. Both bodies are measured at the
 // fine point of their position record, so a unit between tiles counts where its

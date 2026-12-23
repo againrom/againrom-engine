@@ -105,7 +105,7 @@ func TestSwingSoundSilentOnAZeroSlot(t *testing.T) {
 // cycle itself were what changed, the counter would not get there and the
 // second assertion would redden instead of the first.
 //
-// TO CONFIRM IT WITNESSES THE FIX, delete `&& swingInReach(ents, e)` from
+// TO CONFIRM IT WITNESSES THE FIX, delete `&& swingTargetInReach(ents, e)` from
 // advanceSwings (world.go): this test reddens at "1 emission(s) ... want 0"
 // while the in-reach test above stays green, which is the pair — the far
 // swing was heard and the near one was always right.

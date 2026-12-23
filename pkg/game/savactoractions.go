@@ -471,11 +471,14 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		}
 		if !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
+			if s, ok := savedVictimStructure(ms.World, value("U5C")); ok && !a.HasTarget {
+				a.Target, a.TargetKind, a.HasTarget = s, sim.AttackTargetStructure, true
+			}
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget && (phase == 5 || phase == 7) {
 				// A late corpse has no action record; its order stays on the body.
 				holdBodyOrder(held, byIDForTargeting, b.EntityID, body, phase, value("U6C"), value("U136"))
 			}
-			if a.HasTarget && a.Target == b.EntityID {
+			if a.HasTarget && a.TargetKind == sim.AttackTargetUnit && a.Target == b.EntityID {
 				// A boundary-phase idle actor (AreaDamage1164/1111/1170 corpus
 				// fixtures, witnessed at full HP with U54=U58=U6C=0) carries its
 				// own Identity key back in U5C: this raw record's null-target
@@ -501,7 +504,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 					a.HasTarget = false
 				}
 			}
-			if a.HasTarget {
+			if a.HasTarget && a.TargetKind == sim.AttackTargetUnit {
 				// A victim past -10 keeps its attacker until his AI slot.
 				_, a.HasTarget = byIDForTargeting[a.Target]
 			}
@@ -517,17 +520,14 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			}
 		}
 		took[b.EntityID] = a.HasTarget
-		actor := byIDForTargeting[b.EntityID]
 		switch {
-		case !victims.hasQueued || a.HasTarget && victims.queued == a.Target:
+		case !victims.hasQueued || a.HasTarget && victims.queued == a.Target && victims.queuedKind == a.TargetKind:
 		case a.HasTarget && a.Phase != sim.AttackReady && order[9] == 1:
-			if !actor.HasTarget && actor.Transit == 0 {
-				a.PendingAttackTarget, a.HasPendingAttackTarget = victims.queued, true
-			}
+			a.PendingAttackTarget, a.PendingAttackTargetKind, a.HasPendingAttackTarget = victims.queued, victims.queuedKind, true
 		case !movesOnly:
-			// At order progress 0 the order's victim is the queued one; a
-			// strike on it starts from its first phase.
-			a.Target, a.HasTarget, a.Phase, a.Countdown = victims.queued, true, sim.AttackReady, 0
+			// At order progress 0 the order's victim is the queued one, and so
+			// it is behind a cast; a strike on it starts from its first phase.
+			a.Target, a.TargetKind, a.HasTarget, a.Phase, a.Countdown = victims.queued, victims.queuedKind, true, sim.AttackReady, 0
 		}
 		batch = append(batch, a)
 	}
@@ -573,8 +573,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 type savedVictims struct {
 	// queued is the victim of a pending order 5, 6 or 2, or of the state 3
 	// that writes order 5 for it.
-	queued    sim.EntityID
-	hasQueued bool
+	queued     sim.EntityID
+	queuedKind sim.AttackTargetKind
+	hasQueued  bool
 	// struck is the active word's actor.
 	struck    sim.EntityID
 	hasStruck bool
@@ -601,13 +602,30 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]si
 	// A retreat's strike runs on past its order's progress (AI-365).
 	v.between = !v.strikes && state != 0x16
 	attacks := order[8] == 5 || order[8] == 6 || order[8] == 2 || order[8] == 0 && state == 3
-	if order[9] == 2 || !attacks {
+	if !attacks {
 		return v
 	}
-	v.queued, v.hasQueued = keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))
+	key := binary.LittleEndian.Uint32(order[0x0c:])
+	if s, ok := savedVictimStructure(w, key); ok && !keys.Holds(key) {
+		v.queued, v.queuedKind, v.hasQueued = s, sim.AttackTargetStructure, true
+		return v
+	}
+	v.queued, v.hasQueued = keys.Resolve(key)
 	_, held = byID[v.queued]
 	v.hasQueued = v.hasQueued && held && v.queued != id
 	return v
+}
+
+// savedVictimStructure is the structure a victim word names: LOAD maps the word
+// to the Building as it maps it to a unit (UNIT-649).
+func savedVictimStructure(w *sim.World, key uint32) (sim.EntityID, bool) {
+	rows, _, _ := w.SavedStructures()
+	for _, s := range rows {
+		if key != 0 && s.SourceKey == key {
+			return sim.EntityID(s.ID), true
+		}
+	}
+	return 0, false
 }
 
 // originalAttackCycle maps a targeted order's sub-phase U58, completion byte

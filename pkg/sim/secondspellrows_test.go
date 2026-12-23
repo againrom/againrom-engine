@@ -152,7 +152,8 @@ func TestSecondStoneCurseHoldsMoveAttackAndCastUntilItExpires(t *testing.T) {
 	w.attached[0].Remaining = 3
 	Step(w, []Command{MoveTo(2, CellPoint{X: 9, Y: 9}), Attack(2, 1), Cast(2, 1, 18)})
 	e := w.entities[1]
-	if e.HasTarget || e.HasAttackTarget || len(w.bookCasts) != 0 || e.Mana != before.Mana || e.X != 3 || e.Y != 2 {
+	// The attack order is held and waits (AI-1111).
+	if e.HasTarget || !e.HasAttackTarget || e.AttackPhase != AttackReady || len(w.bookCasts) != 0 || e.Mana != before.Mana || e.X != 3 || e.Y != 2 {
 		t.Fatalf("cursed actor acted: target=%v attack=%v casts=%d mana=%d at %d,%d", e.HasTarget, e.HasAttackTarget, len(w.bookCasts), e.Mana, e.X, e.Y)
 	}
 	if got := w.attached[0].Remaining; got != 2 {

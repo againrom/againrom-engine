@@ -5,25 +5,34 @@ import (
 	"slices"
 )
 
-// AI-374. A terminal victim ends the engage state and its executor row.
+// AI-374. A terminal victim ends the engage state and its executor row. Only
+// that state latches the stand: a Move or Swarm member keeps its own cell and
+// walks on (AI-651, AI-SWARM2GATE-107).
 func (w *World) stopTargetOrder(i int) {
 	e := &w.entities[i]
+	engaged := e.ActorState == actorStateEngage || e.ActorState == 0xd || e.ActorState == 0xe
+	latch := engaged || !w.walksAtStateOne(i)
 	e.clearActiveAttack()
 	if e.HeldOrder.Kind == HeldOrderBody {
 		e.HeldOrder = HeldOrder{}
 	}
 	w.clearOrder(i)
 	e.clearTurn()
-	if e.ActorState == actorStateEngage || e.ActorState == 0xd || e.ActorState == 0xe {
+	if engaged {
 		e.ActorState = actorStateAcquire
 		w.latchPost(i)
 	}
 	if o := w.savedOrder(e.ID); o != nil {
 		o.authorNative()
-		o.State, o.Raw[8] = uint32(e.ActorState), 0
+		o.Raw[8] = 0
+		if latch {
+			o.State = uint32(e.ActorState)
+		}
 		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.PostX)|uint16(e.PostY)<<8)
 		o.Raw[0x14] = uint8(e.Reach)
-		binary.LittleEndian.PutUint32(o.Raw[0x50:], 1)
+		if latch {
+			binary.LittleEndian.PutUint32(o.Raw[0x50:], 1)
+		}
 	}
 	if m := w.motionFor(e.ID); m != nil {
 		m.ActorAction = 0

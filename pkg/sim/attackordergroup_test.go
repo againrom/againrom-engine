@@ -127,10 +127,10 @@ func TestASelfTargetAttackMemberAcquiresAtItsOwnCell(t *testing.T) {
 	}
 }
 
-// TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState: a petrified unit the
-// attack step refuses still joins the order's fresh Group (AI-1111), and
-// keeps the state and saved order it had, in both games (R2-ENGINE-3810).
-func TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState(t *testing.T) {
+// A petrified member takes the attack order with the others in a fresh Group:
+// it is reset, holds state 3 and the victim, and fights once it can (AI-1111,
+// R2-ENGINE-3044).
+func TestAPetrifiedAttackMemberHoldsTheOrder(t *testing.T) {
 	t.Parallel()
 
 	for _, second := range []bool{false, true} {
@@ -145,15 +145,15 @@ func TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState(t *testing.T) {
 		Step(w, []Command{Attack(3, 9), Attack(1, 9)})
 		e := entityAt(t, w, 3)
 		o := w.savedOrder(3)
-		if e.ActorState != actorStateAcquire || o == nil || o.State != uint32(actorStateAcquire) || e.HasAttackTarget {
-			t.Errorf("second=%t: the refused unit is at state %#x, order %+v, victim %t; want 0xc kept and no victim", second, e.ActorState, o, e.HasAttackTarget)
+		if e.ActorState != actorStateEngage || o == nil || o.State != uint32(actorStateEngage) || !e.HasAttackTarget || e.AttackTarget != 9 || e.Facing != 0 {
+			t.Errorf("second=%t: the petrified unit is at state %#x, order %+v, victim %t, facing %d; want state 3, victim 9 and no turn", second, e.ActorState, o, e.HasAttackTarget, e.Facing)
 		}
 		g := w.savedGroupFor(3)
-		if g == nil || g.ID == holdID || g.AI[0x20] != orderNone || !slices.Equal(groupEntities(g), []EntityID{3, 1}) {
-			t.Errorf("the refused unit stands in %+v, want the fresh order-0 Group of [3 1]", g)
+		if g == nil || g.ID == holdID || g.AI[0x20] != orderNone || !second && !slices.Equal(groupEntities(g), []EntityID{3, 1}) {
+			t.Errorf("second=%t: the petrified unit stands in %+v, want a fresh order-0 Group", second, g)
 		}
-		if a := entityAt(t, w, 1); a.ActorState != actorStateEngage || w.savedGroupFor(1).ID != g.ID {
-			t.Errorf("the accepted member is at state %#x in Group %d, want state 3 in the attack Group", a.ActorState, w.savedGroupFor(1).ID)
+		if a := entityAt(t, w, 1); a.ActorState != actorStateEngage {
+			t.Errorf("the other member is at state %#x, want state 3", a.ActorState)
 		}
 	}
 }

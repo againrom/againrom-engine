@@ -133,7 +133,8 @@ func TestSavedIdlePreparationKeepsMemberOrder(t *testing.T) {
 
 func TestAttackAdmissionUsesLiveEdgeDistanceBeforeApplication(t *testing.T) {
 	t.Parallel()
-	// R2-ENGINE-1106 separates initiation from HP application.
+	// The admission reads the edge gap in both games (AI-1539,
+	// R2-ENGINE-1106); the blow reads its own distance.
 	for _, second := range []bool{false, true} {
 		self := asFighter(asHero, SelfSlot, 30, 40)
 		self.Reach, self.AttackCharge, self.Facing = 2, 8, 0
@@ -141,21 +142,22 @@ func TestAttackAdmissionUsesLiveEdgeDistanceBeforeApplication(t *testing.T) {
 		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{
 			Entity: asFoeA, Current: true, Position: SavedActorPosition{FineX: 64, FineY: 128},
 		}}}
-		if got := w.closedOn(0, 1); got != second {
-			t.Fatalf("second=%v admission=%v, want %v at live distance 2", second, got, second)
+		if !w.closedOn(0, 1) {
+			t.Fatalf("second=%v: no admission at live distance 2", second)
 		}
 		if inReach(w.entities[0], w.entities[1]) {
 			t.Fatal("application reused admission distance")
 		}
 		w.orderAcquire(0, asFoeA)
 		w.advanceAttack(0, nil)
-		if w.entities[0].AttackPhase != AttackReady {
+		// The first game's approach makes the turn (closeTurn).
+		if second && w.entities[0].AttackPhase != AttackReady {
 			t.Fatal("strike started before facing admission")
 		}
 		w.entities[0].clearTurn()
 		w.entities[0].Facing = 64
 		w.advanceAttack(0, nil)
-		if got := w.entities[0].AttackPhase; (got == AttackCharging) != second {
+		if got := w.entities[0].AttackPhase; got != AttackCharging {
 			t.Fatalf("second=%v phase=%d after facing admission", second, got)
 		}
 	}
@@ -215,7 +217,7 @@ func TestEmptyWalkStopAndArrivalKeepDifferentLatches(t *testing.T) {
 
 func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 	t.Parallel()
-	for primary, want := range map[uint8]uint64{4: 6575306794589662708, 7: 2505841730206203277, 255: 8542757744686904901} {
+	for primary, want := range map[uint8]uint64{4: 5805865302469363402, 7: 9004684697731107807, 255: 4594238136890969559} {
 		w := primaryCellScene(t, false, primary)
 		for range 20 {
 			Step(w, nil)

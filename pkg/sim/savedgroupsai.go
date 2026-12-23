@@ -211,7 +211,7 @@ func (w *World) savedGuard(i int, o *SavedActorOrder) {
 
 // AI-MOVE-023's group arm has its own arrival/acquire latch. The actor-state
 // move and Patrol's issue-move do not run this group-level latch protocol.
-func (w *World) savedGroupMove(i int, o *SavedActorOrder, move bool) {
+func (w *World) savedGroupMove(i int, o *SavedActorOrder) {
 	e := w.entities[i]
 	// An order that was never sent anywhere holds the constructor's zero
 	// destination (SAV-1220); the member acquires where it stands rather than
@@ -229,11 +229,12 @@ func (w *World) savedGroupMove(i int, o *SavedActorOrder, move bool) {
 		w.savedAcquire(i, o)
 		return
 	}
-	// The arm re-issues the move to every unlatched member (AI-649). Without
-	// a rate byte this build sends only an idle one, a refused walk: a pick-up
-	// or a fight stays inside the Move Group here, not in the original.
-	idle := arrived(e) && !e.HasAttackTarget && e.PendingOrder.Kind == PendingNone
-	if g := w.savedGroupFor(e.ID); move && !idle && (g == nil || g.AI[0x44] == 0) {
+	// The arm re-issues the move to every unlatched member (AI-649). A pick-up
+	// or a cast stands in a Move Group here and in one of order 0 in the
+	// original, so its own walk goes on (AI-1223). The last step of a walk has
+	// no target left; the next pass sends a member it leaves short.
+	last := e.Transit != 0 && !e.HasTarget && !e.HasAttackTarget
+	if last || e.PendingOrder.Kind != PendingNone || w.orderStateAt(i).approaching() {
 		return
 	}
 	w.savedMove(i, o)
@@ -317,7 +318,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			}
 		}
 		if order == orderMove || order == orderSwarm2 && len(cands) == 0 {
-			w.savedGroupMove(i, o, order == orderMove)
+			w.savedGroupMove(i, o)
 			return
 		}
 		human := w.playerControlledUnit(w.entities[i])
@@ -392,8 +393,6 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 	})
 	if roam {
 		setGroupWords(w, w.savedGroupByID(id), members, rowRoamCount, groupValues{})
-	} else if order == orderSwarm2 && len(cands) == 0 {
-		w.resumeSavedSwarm(w.savedGroupByID(id), members)
 	}
 }
 
@@ -430,22 +429,4 @@ func (w *World) guardGeometry(g *SavedGroup) {
 // setter's radiusLatch.
 func (w *World) guardLatch(g *SavedGroup) {
 	setGroupWords(w, g, nil, rowLiveLatch, groupValues{})
-}
-
-// resumeSavedSwarm is resumeSwarm over a registry Group: the idle members of a
-// commanded Swarm 2 Group that sees nothing walk on toward the Group's
-// commanded cell (AI +0x0a, +0x0b) through the group move writer, and a member
-// within formationSpread of it counts as arrived (DIV-1517).
-func (w *World) resumeSavedSwarm(g *SavedGroup, members []int) {
-	to := cell{x: int32(g.AI[10]), y: int32(g.AI[11])}
-	var idle []int
-	for _, mi := range members {
-		e := w.entities[mi]
-		if e.Alive() && !e.OffMap && arrived(e) && !e.HasAttackTarget && cellOf(&e).chebyshevTo(to) > formationSpread {
-			idle = append(idle, mi)
-		}
-	}
-	if len(idle) > 0 {
-		w.issueSavedGroupDestination(g, idle, to)
-	}
 }

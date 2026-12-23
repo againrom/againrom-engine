@@ -20,8 +20,8 @@ func TestShopStateCatalogRecordsAndEmptyUpdates(t *testing.T) {
 	}
 	s.filled = 17
 	s.patch([]shopRecordPatch{{record: 17, category: 0, field: shopRecordMax, value: 888}}, 0)
-	if s.filled != 0 || s.records[17][0].Max != 888 {
-		t.Fatal("a catalog record beyond the SAV mapping did not invalidate stock")
+	if s.filled != 17 || s.records[17][0].Max != 888 {
+		t.Fatal("a record write emptied the shelves or missed a record beyond the SAV mapping")
 	}
 	clone := cloneShopMutation(s)
 	clone.records[17][0].Max++

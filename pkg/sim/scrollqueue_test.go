@@ -183,8 +183,9 @@ func TestScrollQueueWaitsBehindRecovery(t *testing.T) {
 	})
 }
 
-// A waiting scroll whose target is gone before it starts returns its item.
-func TestScrollQueueRefundsWhenTargetDies(t *testing.T) {
+// A waiting scroll whose target's body is gone before it starts returns its
+// item.
+func TestScrollQueueRefundsWhenTheBodyIsGone(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 1)
 		w.entities[0].CastWait = 200
@@ -193,6 +194,7 @@ func TestScrollQueueRefundsWhenTargetDies(t *testing.T) {
 			t.Fatalf("scroll did not wait: casts %+v pack %+v", w.scrollCasts, w.carried[0])
 		}
 		Step(w, []Command{Damage(2, 500)})
+		w.entities[1].Decay, w.entities[1].Dwell, w.entities[1].CorpseDecayed = DecayBones, 0, true
 		for n := 0; n < 20 && len(w.scrollCasts) != 0; n++ {
 			Step(w, nil)
 		}

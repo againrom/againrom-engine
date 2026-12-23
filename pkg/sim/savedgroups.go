@@ -449,7 +449,12 @@ func (w *World) savedMove(i int, o *SavedActorOrder) {
 	if !e.HasTarget || e.TargetX != x || e.TargetY != y {
 		w.clearOrder(i)
 	}
+	// The walk takes the place of the order's victim; a loaded cycle runs out
+	// first (AI-649).
 	e.clearPendingAttack()
+	if e.HasAttackTarget && e.AttackPhase == AttackReady {
+		e.clearAttack()
+	}
 	e.TargetX, e.TargetY, e.HasTarget = x, y, true
 	o.Raw[8] = 1
 }

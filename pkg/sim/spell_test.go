@@ -141,21 +141,29 @@ func TestAVictimExactlyAtMaxRangeIsInReach(t *testing.T) {
 
 // ---------------------------------------------------------------- AC-4
 
-// TestAnExplicitCastOneManaShortIsRefused is the manual one-command rule: it
-// pays nothing, harms nothing and leaves no retry order behind.
+// TestAnExplicitCastOneManaShortIsRefused: the order asks for its mana on
+// three passes (MAGIC-340, MAGIC-541), pays nothing, harms nothing and leaves
+// no order behind.
 func TestAnExplicitCastOneManaShortIsRefused(t *testing.T) {
 	spell := SpellRule{ID: 1, ManaCost: 5, School: 1, MaxRange: 5, DamageMin: 4, DamageMax: 8, TargetsUnit: true, Damaging: true}
 	build := func(t *testing.T) *World {
 		t.Helper()
 		caster := spMage(1, 0, 0, 60, 50, 4, 1<<1) // one below the row's cost of 5
+		caster.Owner = SelfSlot
 		victim := spEnt(2, 3, 0)
 		return spWorld(t, 9, []SpellRule{spell}, caster, victim)
 	}
 
 	ordered := build(t)
 	Step(ordered, []Command{spCast(1, 2, 1)})
+	for range 4 {
+		if len(ordered.bookCasts) != 1 || spAt(t, ordered, 1).X != 0 {
+			t.Fatalf("the cast does not wait in place for its mana: %+v", ordered.bookCasts)
+		}
+		Step(ordered, nil)
+	}
 	if len(ordered.bookCasts) != 0 {
-		t.Fatalf("one point short produced retry state %+v", ordered.bookCasts)
+		t.Fatalf("one point short left an order behind: %+v", ordered.bookCasts)
 	}
 	if got := ordered.BookSpellRefusal(1, 2, 1); got != "insufficient mana" {
 		t.Fatalf("refusal = %q, want insufficient mana", got)

@@ -89,6 +89,8 @@ func TestComputerSupportUsesTheExistingAdmission(t *testing.T) {
 		}, false},
 		{"an attack order keeps the caster", func(w *World) {
 			w.entities[0].HasAttackTarget, w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = true, 2, AttackTargetUnit
+			w.entities[1].X = 3
+			w.relations.Set(7, SelfSlot, relationHostile)
 		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -133,13 +135,11 @@ func TestComputerSupportVictimHold(t *testing.T) {
 				w.entities[0].HasAttackTarget, w.entities[0].AttackTarget, w.entities[0].AttackTargetKind = true, 2, AttackTargetUnit
 			}
 			beforeMana := w.entities[0].Mana
-			if tc.second {
-				Step(w, nil)
-			} else {
-				// The first game's pass itself drops a victim out of reach.
+			// The Group pass itself drops a victim out of reach.
+			if !tc.second {
 				w.tick++
-				w.supportCast(0)
 			}
+			w.supportCast(0)
 			at, ok := w.bookCastIndex(1)
 			healed := ok && w.bookCasts[at].Spell == heal && w.bookCasts[at].Target == 1
 			if healed != tc.wantHealed || !healed && w.entities[0].Mana != beforeMana {
@@ -230,21 +230,20 @@ func computerSupportFixture(t *testing.T, second bool, owner, control uint32, ma
 	return w, shield.ID, heal.ID
 }
 
-// A second-game computer mage with no attack target of its own heals only
-// when no hostile of its group is in reach: a Dragon that fights by casts
-// holds no attack order between two casts, and the Group pass must not take
-// that moment for an idle one (R2-ENGINE-1420).
-func TestComputerSupportHoldsWithAHostileInReach(t *testing.T) {
+// A second-game computer mage heals unless its Group gives it a target on that
+// pass (R2-ENGINE-1420).
+func TestComputerSupportAsksTheMagesOwnTarget(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		hostileX   int32
 		wantHealed bool
 	}{
-		{"hostile in reach holds", 3, false},
-		{"hostile out of sight heals", 15, true},
+		{"target of its Group", 3, false},
+		{"hostile out of sight", 15, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, _, heal := computerSupportFixture(t, true, 7, 1, 11, true, true, 3)
+
 			w.entities[0].HP = 50
 			w.relations.Set(7, SelfSlot, relationHostile)
 			w.relations.Set(SelfSlot, 7, relationHostile)

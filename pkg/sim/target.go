@@ -24,20 +24,21 @@ func spellTargetable(target Entity, rule SpellRule) bool {
 	return target.Alive() || spellFinishesBody(rule)
 }
 
-// spellActsOn is the rule of a cast's release and application (MAGIC-872):
-// where the game says so, a body takes every spell but Heal and Drain Life
-// until its teardown.
+// spellActsOn is the rule of a cast's release and application: a body takes
+// every spell but Heal and Drain Life until its teardown (MAGIC-872,
+// R2-ENGINE-3819).
 func (w *World) spellActsOn(target Entity, rule SpellRule) bool {
 	if spellTargetable(target, rule) {
 		return true
 	}
-	return w.game.spellsActOnBodies && !rule.Restorative && !spellArmOf(rule.arm()).drain && untornActor(&target)
+	return !rule.Restorative && !spellArmOf(rule.arm()).drain && untornActor(&target)
 }
 
-// spellOrderable is the rule of a cast order: it takes what the spell acts
-// on, and ends at health -10, where a new attack order is refused too.
+// spellOrderable is the rule of a cast order: it tests no health, so it takes
+// any body until its teardown, also one its spell then leaves as it is
+// (MAGIC-340, MAGIC-541).
 func (w *World) spellOrderable(target Entity, rule SpellRule) bool {
-	return spellTargetable(target, rule) || target.OrdinaryTargetable() && w.spellActsOn(target, rule)
+	return spellTargetable(target, rule) || untornActor(&target)
 }
 
 // spellIDTargetable applies spellActsOn to a stored pending id. An unknown
@@ -71,11 +72,11 @@ func (w *World) standDownFromBodies() {
 }
 
 // clearInvalidTargetReferences removes every action that can no longer name
-// target. Attack, pursuit and the cast orders spellOrderable takes survive
-// through -9. From -10 on a queued victim is dropped, an active one stays
-// until the attacker's AI slot (standDownFromBodies), and a cast in its wind-up
-// and a script cast stay while spellActsOn takes the body. Control Spirit
-// retains its separate corpse route.
+// target. Attack and pursuit survive through -9. From -10 on a queued victim is
+// dropped, an active one stays until the attacker's AI slot
+// (standDownFromBodies), a cast order stays while spellOrderable takes the body,
+// and a cast in its wind-up and a script cast while spellActsOn does. Control
+// Spirit retains its separate corpse route.
 func (w *World) clearInvalidTargetReferences(target EntityID) {
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 {
@@ -99,8 +100,7 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 			rule, known := w.findSpell(uint32(f.Spell))
 			drop := !w.spellIDTargetable(targetState, uint32(f.Spell))
 			if known {
-				drop = !rule.Restorative && !spellTargetable(targetState, rule)
-				if drop {
+				if drop = !rule.Restorative && !spellTargetable(targetState, rule); drop {
 					if cast.Phase == bookCharging {
 						drop = !w.spellActsOn(targetState, rule)
 					} else {

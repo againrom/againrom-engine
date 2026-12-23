@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+// An attack order ends at -10; a cast order takes a body until its teardown
+// (MAGIC-541).
 func TestOrdinaryTargetBoundaryIsStrictlyAboveMinusTen(t *testing.T) {
 	for _, tc := range []struct {
 		hp   int32
@@ -27,9 +29,12 @@ func TestOrdinaryTargetBoundaryIsStrictlyAboveMinusTen(t *testing.T) {
 			spellTarget := spEnt(2, 2, 0)
 			spellTarget.HP = tc.hp
 			sw := spWorld(t, 244, []SpellRule{rule}, mage, spellTarget)
-			refused := sw.castBeginRefusal(0, 1, castAim{target: 2}, true) != ""
-			if got := !refused; got != tc.want {
-				t.Fatalf("spell target at HP %d: admitted=%v, want %v", tc.hp, got, tc.want)
+			if r := sw.castBeginRefusal(0, 1, castAim{target: 2}, true); r != "" {
+				t.Fatalf("spell target at HP %d refused: %s", tc.hp, r)
+			}
+			sw.entities[1].Decay = DecayBones
+			if r := sw.castBeginRefusal(0, 1, castAim{target: 2}, true); (r == "") != tc.want {
+				t.Fatalf("spell target at HP %d after its teardown: refusal %q", tc.hp, r)
 			}
 		})
 	}

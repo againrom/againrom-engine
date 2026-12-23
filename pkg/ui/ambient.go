@@ -68,7 +68,7 @@ type ambientController struct {
 	ones        audio.Player
 	device      AmbientDevice
 	draws       *random.Stream
-	next        time.Time
+	next        *time.Time   // Viewer.ambientDue
 	delay       AmbientDelay // see MissionScreen.AmbientDelay
 	loop        [ambientLoopCount]ambientLoopState
 	origin      image.Point
@@ -76,7 +76,7 @@ type ambientController struct {
 }
 
 func newAmbientController(bank SoundBank, ones audio.Player, device AmbientDevice, draws *random.Stream) *ambientController {
-	return &ambientController{bank: bank, ones: ones, device: device, draws: draws}
+	return &ambientController{bank: bank, ones: ones, device: device, draws: draws, next: new(time.Time)}
 }
 
 func (c *ambientController) update(now time.Time, s ambientSnapshot) {
@@ -84,12 +84,13 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 		return
 	}
 
-	// The view's timer starts at zero, so the first scan is due at once
-	// (ANIM-448); a sound then waits one delay (R2-ENGINE-5553). A deadline
+	// The timer starts at zero with the program, so the first scan of a run is
+	// due at once (ANIM-448); a sound then waits one delay, which runs on over
+	// a LOAD and into the next mission (ANIM-435, R2-ENGINE-5553). A deadline
 	// with no eligible objects remains due, so an object entering the camera
 	// can satisfy it on the next presentation frame.
 	moved := !c.originReady || c.origin != s.geometry.Origin
-	due := gateAfter.reached(c.next, now)
+	due := gateAfter.reached(*c.next, now)
 	if !s.hasView {
 		c.stopLoop(AmbientRiver, &c.loop[AmbientRiver])
 		c.stopLoop(AmbientWallOfFire, &c.loop[AmbientWallOfFire])
@@ -136,7 +137,7 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 			}
 		}
 	}
-	c.next = now.Add(c.nextDelay())
+	*c.next = now.Add(c.nextDelay())
 }
 
 func (c *ambientController) updateLoop(kind AmbientLoop, slot int, geometry audio.ViewGeometry, hasView bool, cells []image.Point) {
@@ -286,6 +287,15 @@ func (v *Viewer) SetAmbientAudio(ones audio.Player, bank SoundBank, device Ambie
 	v.StopAmbient()
 	v.ambient = newAmbientController(bank, ones, device, draws)
 	v.ambient.delay = v.missionScreen.AmbientDelay
+	v.ambient.next = &v.ambientDue
+}
+
+// keepAmbientDue gives the map a session enters the deadline of the program's
+// run in place of its own.
+func (v *Viewer) keepAmbientDue(due *time.Time) {
+	if v.ambient != nil {
+		v.ambient.next = due
+	}
 }
 
 // SetAmbientWallFire replaces the live Wall of Fire source cells. The copy and

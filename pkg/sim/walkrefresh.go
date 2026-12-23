@@ -90,6 +90,15 @@ func (w *World) waitsBehind(s *routeScratch, i int) bool {
 	return true
 }
 
+// endBlockedWaits sends every waiting walk on again: a wait leaves no pending
+// walk, and the Group pass, once in 16 ticks, issues the next one (MOVE-305,
+// AI-1092, AI-1441).
+func (w *World) endBlockedWaits() {
+	for i := range w.entities {
+		w.entities[i].Walk.Waited = false
+	}
+}
+
 // blockedVerdict is the blocked-cell verdict for asker i at cell c
 // (MOVE-132): 0 lets the asker search round, 1 or 2 makes it wait. Only a
 // one-cell unit of a human participant waits. A direct occupant waits it

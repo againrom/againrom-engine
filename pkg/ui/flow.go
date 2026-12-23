@@ -377,6 +377,7 @@ type flow struct {
 	// openingStart marks a New Game whose first mission waits behind a
 	// world-map passage; the viewer that arrival enters starts the campaign.
 	openingStart                       bool
+	ambientDue                         time.Time // next bird or animal call of the program's run
 	endingSeams                        endingSeams
 	hallFromMenu                       bool
 	menuArt                            *MenuPanelArt
@@ -1151,6 +1152,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	v.entryCampaignStart = (f.screen == ScreenChargen || f.openingStart) && v.missionCutscene > 0
 	f.openingStart = false
 	f.viewer = v
+	v.keepAmbientDue(&f.ambientDue)
 	v.engineText = f.menuText
 	v.beginSoundEntry()
 	// THE WORDS TRAVEL WITH THE VIEWER, on the one statement the map screen is

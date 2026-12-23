@@ -161,8 +161,9 @@ func secondDeathItems(t *mapload.Table) sim.DeathItemDraw {
 func (f *FrontEnd) ShopTables() (secondshop.Tables, bool) { return secondShopTables(f.Table) }
 
 // enter opens the page at location: the stock is drawn from the location's
-// record when its first category is empty (entryFills) or when it was drawn
-// for another location (DIV-3045); the first category shows.
+// record when its first category is empty (entryFills), so a record write
+// reaches the shelves at the next arrival (R2-ENGINE-471, R2-ENGINE-473); the
+// first category shows.
 func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance) {
 	if s.profile().undoOnEntry {
 		s.undo(bag)
@@ -171,7 +172,7 @@ func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand
 	if location < 0 || s.records[location] == nil {
 		return
 	}
-	if s.entryFills() || s.filled != location {
+	if s.entryFills() {
 		s.generate(s.tbl, shopRawDraw(rnd))
 	}
 }

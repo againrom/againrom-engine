@@ -27,7 +27,7 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 		}
 		return 32767
 	}
-	free := (&World{}).seatClamp(20, 30)
+	free := func(x, y int32) (int32, int32) { return x, y }
 	x, y, ok := missionPlacementCell(20, 30, 5, draw, free, func(x, y int32) bool { return true })
 	if !ok || x != 23 || y != 28 || draws != 2 {
 		t.Fatalf("y-first endpoint control: (%d,%d), success %v, draws %d", x, y, ok, draws)
@@ -57,7 +57,7 @@ func TestMissionPlacementOriginalCandidateControls(t *testing.T) {
 	}
 	first := World{bounds: Bounds{Width: 80, Height: 72}}
 	for _, c := range [][4]int32{{7, 30, 8, 30}, {8, 71, 8, 63}, {72, 0, 71, 8}, {-1, 64, 71, 63}} {
-		if x, y := first.seatClamp(10, 10)(c[0], c[1]); x != c[2] || y != c[3] {
+		if x, y := first.seatClamp(c[0], c[1]); x != c[2] || y != c[3] {
 			t.Fatalf("candidate (%d,%d) is seated at (%d,%d), want (%d,%d)", c[0], c[1], x, y, c[2], c[3])
 		}
 	}

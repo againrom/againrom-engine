@@ -60,6 +60,9 @@ func TestTargetOrderDeathBoundaryPreservesFinishing(t *testing.T) {
 			before := *o
 			w.entities[1].setCurrentHealth(hp)
 			w.clearInvalidTargetReferences(2)
+			if !e.HasAttackTarget {
+				t.Fatal("the death itself stood the attacker down")
+			}
 			if hp > -10 {
 				if !e.HasAttackTarget || e.AttackTarget != 2 || e.AttackPhase != AttackCharging || e.AttackCountdown != 3 || !reflect.DeepEqual(*o, before) {
 					t.Fatal("finishing target ended before the terminal boundary")

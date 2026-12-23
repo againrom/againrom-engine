@@ -192,6 +192,7 @@ func TestAControlSpiritCorpseStaysOnTheDeadList(t *testing.T) {
 	dpAttack(w)
 	for n := 0; n < 64 && w.entities[indexOfEntity(w.entities, dpVictim)].Decay != DecayBones; n++ {
 		Step(w, nil)
+		w.standDownFromBodies() // a second blow would spoil the body
 	}
 	if got := w.ScriptRegister(0); got >= 0 {
 		t.Fatalf("the health check read %d on the body", got)

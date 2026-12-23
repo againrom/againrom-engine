@@ -241,16 +241,9 @@ func (s *Shop) setRecord(location int, record secondshop.Record) {
 	}
 	r := record
 	s.records[location] = &r
-	if s.filled == location {
-		s.filled = 0
-	}
 }
 
 func (s *Shop) patch(rows []shopRecordPatch, event int32) {
-	var before secondshop.Record
-	if current := s.records[s.filled]; current != nil {
-		before = *current
-	}
 	for _, row := range rows {
 		if row.event != event || row.record < 0 || s.records[row.record] == nil {
 			continue
@@ -270,9 +263,6 @@ func (s *Shop) patch(rows []shopRecordPatch, event int32) {
 		case shopRecordMaskOr:
 			c.Mask |= uint32(row.value)
 		}
-	}
-	if s.filled > 0 && s.records[s.filled] != nil && before != *s.records[s.filled] {
-		s.filled = 0
 	}
 }
 

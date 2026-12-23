@@ -2,9 +2,8 @@ package sim
 
 import "testing"
 
-// In the first game a cast at a fallen body acts until the teardown, at health
-// -10 and below too; the second game refuses a buff at any body and all of
-// them from -10 down (MAGIC-872).
+// A cast at a fallen body acts until the teardown, at health -10 and below
+// too, in both games (MAGIC-872, R2-ENGINE-3819).
 func TestASpellActsOnABodyUntilItsTeardown(t *testing.T) {
 	damage := SpellRule{ID: 13, School: 1, TargetsUnit: true, Damaging: true, DamageMin: 5, DamageMax: 5}
 	buff := SpellRule{ID: 5, Defensive: true, TargetsUnit: true, SpellDuration: 30, EffectKind: EffectProtectionFire, EffectMode: EffectDuration, EffectMagnitude: 5}
@@ -19,8 +18,8 @@ func TestASpellActsOnABodyUntilItsTeardown(t *testing.T) {
 		{"first game, fallen", false, -3, false, true, true, true},
 		{"first game, below -10 in its fall", false, -20, false, true, true, false},
 		{"first game, torn down", false, -20, true, false, false, false},
-		{"second game, fallen", true, -3, false, true, false, true},
-		{"second game, below -10 in its fall", true, -20, false, false, false, false},
+		{"second game, fallen", true, -3, false, true, true, true},
+		{"second game, below -10 in its fall", true, -20, false, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var script *Script

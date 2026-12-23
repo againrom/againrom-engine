@@ -345,7 +345,7 @@ func (w *World) shotInReach(e Entity) bool {
 		}
 	case AttackTargetUnit:
 		if at := indexOfEntity(w.entities, e.AttackTarget); at >= 0 {
-			return inReachFrom(shotReachSource, e, w.entities[at])
+			return w.blowInReach(e, w.entities[at])
 		}
 	}
 	return false

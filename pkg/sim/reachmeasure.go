@@ -7,36 +7,27 @@ const (
 	// reachFinePoint is the fine point of the position record, so a unit
 	// between tiles counts where its last step left it.
 	reachFinePoint reachSource = iota
-	// reachCellCentre is the centre of the body's footprint at its cell anchor,
-	// so a wide body reaches alike on all four sides.
-	reachCellCentre
 	// reachCellCorner is the cell anchor itself, the position a structure has.
 	reachCellCorner
 )
 
-// The position source each caller of the strike distance reads. The swing start
-// and the blow read the fine point (AI-1539, AI-997, R2-ENGINE-5462,
-// R2-ENGINE-2210); the others are DIV-5583's.
+// The position source each caller of the strike distance reads. Only the strike
+// reads it: the blow and the shot, at the fine point (AI-1539, AI-997,
+// R2-ENGINE-5462, R2-ENGINE-2210). Every other reach question reads the edge
+// gap, targetEdgeDistance (AI-PURSUE-040, R2-ENGINE-1106).
 const (
 	blowReachSource      = reachFinePoint
-	approachReachSource  = reachCellCentre
-	shotReachSource      = reachCellCentre
 	flightReachSource    = reachFinePoint
-	engageReachSource    = reachCellCentre
-	escortReachSource    = reachCellCentre
-	castStandReachSource = reachCellCentre
 	structureReachSource = reachCellCorner
-	frontEndReachSource  = reachCellCentre
 )
 
 // strikeDistanceFrom is the one strike distance: 1 for bodies that touch, one
 // more per cell of gap (HERO-REACH-025), measured between the two bodies at the
-// position the source names. w is read only for the fine point and may be nil
-// for the other sources.
+// position the source names. w is read only for the fine point.
 func strikeDistanceFrom(src reachSource, w *World, a, t Entity) int32 {
 	as, ts := footprintSide(a.TokenSize), footprintSide(t.TokenSize)
-	ax, ay := reachPoint(src, w, a, as)
-	tx, ty := reachPoint(src, w, t, ts)
+	ax, ay := reachPoint(src, w, a)
+	tx, ty := reachPoint(src, w, t)
 	dx, dy := ax-tx, ay-ty
 	if dx < 0 {
 		dx = -dx
@@ -48,15 +39,11 @@ func strikeDistanceFrom(src reachSource, w *World, a, t Entity) int32 {
 }
 
 // reachPoint is a body's position in 1/256 cell units under a source.
-func reachPoint(src reachSource, w *World, e Entity, side int32) (int64, int64) {
-	switch src {
-	case reachFinePoint:
+func reachPoint(src reachSource, w *World, e Entity) (int64, int64) {
+	if src == reachFinePoint {
 		return w.moverFinePoint(e)
-	case reachCellCentre:
-		return int64(2*e.X+side) << 7, int64(2*e.Y+side) << 7
-	default:
-		return int64(e.X) << 8, int64(e.Y) << 8
 	}
+	return int64(e.X) << 8, int64(e.Y) << 8
 }
 
 // strikeDistanceUnits turns a centre distance in 1/256 cell units into the

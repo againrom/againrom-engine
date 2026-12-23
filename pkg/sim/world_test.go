@@ -20,7 +20,7 @@ func init() {
 	worldMethods = append(worldMethods, "SpellGame", "SilentDiplomacyColumn", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
-	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners", "SeatHuman", "AdmitHumans", "TakesDiplomacy")
+	worldMethods = append(worldMethods, "InReach", "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners", "SeatHuman", "AdmitHumans", "TakesDiplomacy")
 	worldWriters = append(worldWriters, "RestorePlayerParticipants", "SetPlayerParticipant", "SeatHuman", "AdmitHumans", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
 	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
@@ -213,6 +213,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"QueuedVictimWord":         {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorOrder{}), reflect.ValueOf(uint32(1))},
 	"FoldDiaryLooks":           {reflect.ValueOf([]SavedDiary(nil))},
 	"HumanOwner":               {reflect.ValueOf(uint32(SelfSlot))},
+	"InReach":                  {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(Entity{ID: 2})},
 	"AutoHealing":              {reflect.ValueOf(uint32(SelfSlot))},
 	"AutoCast":                 {reflect.ValueOf(uint32(SelfSlot))},
 	"AutoCastStored":           {reflect.ValueOf(uint32(SelfSlot))},

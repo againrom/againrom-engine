@@ -16,6 +16,10 @@ func orderedVictimWorld(t *testing.T) *World {
 	third := engFighterOne(3, 9, 10, 17)
 	// The newcomers outlast the two decision cycles after the first falls.
 	second.HP, second.MaxHP, third.HP, third.MaxHP = 100, 100, 100, 100
+	// A recovery count of zero lasts 256 steps.
+	for _, e := range []*Entity{&warrior, &first, &second, &third} {
+		e.AttackRelax = 1
+	}
 	return engWorld(t, engRel(t, [3]uint32{SelfSlot, 9, 1}, [3]uint32{9, SelfSlot, 1}),
 		warrior, second, third, first)
 }

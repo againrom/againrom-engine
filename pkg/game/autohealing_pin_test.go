@@ -12,7 +12,7 @@ import (
 // byte stay intact. Frozen predecessor files are never regenerated here.
 func beforeAutoHealing1191(t *testing.T, form []byte) []byte {
 	t.Helper()
-	form = beforeNativeTrainingForm(t, form)
+	form = beforeActorTraversal(t, beforeNativeTrainingForm(t, form))
 	out := bytes.Clone(form)
 	if len(out) == 0 || out[0] != 96 {
 		return out

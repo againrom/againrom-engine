@@ -116,21 +116,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			}
 			w.cancelScroll(i)
 			w.dropCastApproach(i)
-			// A stored route's last cell must equal the entity's target, or the
-			// route must be empty (decodeRoutes, binary.go). The walk below
-			// rebuilds a mismatched route on the same tick for an ordinary
-			// mover, but not for an actor a book cast owns through its
-			// wind-up or one still paying transit ticks: both are skipped by
-			// the walk, below, so a route that still ends at the OLD target
-			// would stand beside the new one for the rest of the tick. That
-			// is a state decodeRoutes refuses, and the game's save is that
-			// byte form verbatim (R3-C1, round3-review.md). Dropping the
-			// stale route here, at the write, costs one fresh search on
-			// whichever tick the mover next moves and nothing else. The
-			// drop is unconditional on cast or transit state, because this
-			// write does not know which of those the walk below is about to
-			// hit; it fires only when the order actually changes the target,
-			// so a re-issued identical destination keeps its route.
+			// A stored route must end at the order target (decodeRoutes), and
+			// the walk below skips an actor in a cast or a transit: the stale
+			// route is dropped here, only when the target changes.
 			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
 				w.storeInsertIndex(i, uint32(uint16(c.Player)))
@@ -187,7 +175,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				kind = AttackTargetStructure
 			}
 			selfTarget := kind == AttackTargetUnit && victim == c.Entity
-			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && indexOfEntity(w.entities, victim) < 0) {
+			if !e.Alive() || kind == AttackTargetUnit && indexOfEntity(w.entities, victim) < 0 {
 				continue
 			}
 			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {
@@ -199,7 +187,13 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if kind == AttackTargetUnit && w.stafflessHealer(i) && attackedTogether(cmds, k) {
 				continue
 			}
-			w.cancelScroll(i)
+			// Stone, a cast and a scroll being read refuse no member: it holds
+			// the order and acts on it once it can (AI-1111, R2-ENGINE-2881,
+			// R2-ENGINE-3044).
+			busy := w.stoneCursed(i) || w.castHolds(i, waitCastAction)
+			if !w.orderStateAt(i).scrollBegun() {
+				w.cancelScroll(i)
+			}
 			w.dropCastApproach(i)
 			// AN ORDER NAMING THE VICTIM ALREADY HELD LEAVES THE CYCLE ALONE, and it
 			// ENDS WHATEVER WALK THIS UNIT WAS ON. Both rules moved into orderAttack
@@ -214,22 +208,14 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// arms zero because the order they carry is a movement order and the
 			// term is a movement rate.
 			//
-			// A BOOK CAST IN FLIGHT DOES NOT REFUSE THE ORDER. The victim is
-			// attached and the fight on it begins after the cast, so an armed
-			// mage that is in a cast nearly every tick still takes an order.
-			// The one refusal kept is the vetoed target's: its acquire in place
-			// would turn a caster whose facing the cast has admitted.
-			//
 			// AI-CMD-054's ordinary target-cost veto faces the named actor
 			// and acquires in place. It does not install a named engagement.
 			// A self-target takes the same arm (AI-1111); facing itself, it
-			// keeps its heading.
+			// keeps its heading, as does a caster whose facing its cast has
+			// admitted.
 			if kind == AttackTargetUnit {
 				ti := indexOfEntity(w.entities, victim)
 				if selfTarget || w.targetVetoed(i, ti) {
-					if w.castHolds(i, waitCastAction) {
-						continue
-					}
 					w.cancelStructureUse(e.ID)
 					w.resetAttackMember(i)
 					// Replace the previous primary action before acquiring.
@@ -240,7 +226,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 					w.acquireInPlace(i)
 					w.syncSavedActorCommand(i)
 					w.syncSavedPost(i)
-					w.turnToActor(i, ti)
+					if !busy {
+						w.turnToActor(i, ti)
+					}
 					claim(e.ID)
 					continue
 				}

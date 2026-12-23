@@ -62,8 +62,6 @@ type gameProfile struct {
 	tickClock tickClockRule
 	// buildingCasters: the pass of the map's casting buildings.
 	buildingCasters *buildingCasterRule
-	// spellsActOnBodies: a spell acts on a body until its teardown (MAGIC-872).
-	spellsActOnBodies bool
 	// temporaryCasterHealth: the health of the actor a cast with no caster is
 	// made by; 0 where no claim states it (MAGIC-862, MAGIC-873).
 	temporaryCasterHealth int32
@@ -340,7 +338,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
 				buildingCasters:            firstGameBuildingCasters,
-				spellsActOnBodies:          true,
 				temporaryCasterHealth:      30,
 				outposts:                   false,
 				scriptOps:                  firstGameOps,
@@ -428,7 +425,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            secondGameBuildingCasters,
-				spellsActOnBodies:          false,
 				temporaryCasterHealth:      0,
 				outposts:                   true,
 				scriptOps:                  secondGameOps,

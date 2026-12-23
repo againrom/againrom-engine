@@ -68,8 +68,9 @@ type formOperand struct {
 }
 
 // formWalk is the order of a member walking in a Group of programme
-// (R2-ENGINE-541, R2-ENGINE-1074). held is the order code the engine
-// writes for a walking member; a record under any other order keeps it.
+// (R2-ENGINE-541, R2-ENGINE-1074). held is the order code of a walking
+// member loaded from an older engine save; a record under neither code keeps
+// its own.
 type formWalk struct {
 	programmeAt         int
 	programme, prepared byte
@@ -101,7 +102,7 @@ func (o *formOrder) walks(out *DocumentData) {
 					}
 					r := out.Objects[m-1]
 					code, state, command := o.raw(r, o.code, 4), o.raw(r, o.state, 4), o.raw(r, o.into, 9)
-					if code == nil || state == nil || command == nil || u32(state, 0) != w.state || u32(code, 0) != w.held {
+					if code == nil || state == nil || command == nil || u32(state, 0) != w.state || u32(code, 0) != w.held && u32(code, 0) != w.order {
 						continue
 					}
 					put32(code, 0, w.order)

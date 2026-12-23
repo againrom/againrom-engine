@@ -491,14 +491,14 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 		run(t, []SpellRule{r}, []Entity{caster, victim}, 2, 100)
 	})
 
-	t.Run("the victim crosses the -10 target boundary", func(t *testing.T) {
+	t.Run("the victim crosses the -10 target boundary at its teardown", func(t *testing.T) {
 		caster := wpnCaster(1, 0, 0, 1, 30, 2, 0)
 		victim := spEnt(2, 1, 0)
 		victim.HP = -9
 		w := spWorld(t, 1, []SpellRule{wpnRule(5, 5, 5)}, caster, victim)
 		Step(w, []Command{cbOrder(1, 2)})
 		vi := indexOfEntity(w.entities, 2)
-		w.entities[vi].HP = -10
+		w.entities[vi].HP, w.entities[vi].Decay = -10, DecayBones
 		Step(w, nil)
 		if hp := spAt(t, w, 2).HP; hp != -10 {
 			t.Errorf("the refused release moved target health to %d", hp)

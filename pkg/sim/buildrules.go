@@ -29,10 +29,9 @@ func (w *World) TakesDiplomacy() bool {
 
 // BuildRules are install and session inputs, carried across decode but never encoded.
 type BuildRules struct {
-	GameType             GameType
-	SessionMap           bool
-	AppendAreaTarget     bool
-	StructureWeaponSpell bool
+	GameType         GameType
+	SessionMap       bool
+	AppendAreaTarget bool
 	// HeroBodyRaise: the corpse walk sets a hero body below decayHeroHP and
 	// not consumed to decayHeroHP, so the ladder never removes it
 	// (R2-ENGINE-1825).

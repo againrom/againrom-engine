@@ -184,17 +184,13 @@ func TestARestorativeAutocastUsesStableRangeOrdering(t *testing.T) {
 	})
 }
 
-// TestIdleHealUsesOwnerAllianceNeutralPriority states the owner-authored tier
-// order independently from distance: own team first, then a locked ally, then
-// a neutral. Each control makes the lower tier closer than the winner.
-func TestIdleHealUsesOwnerAllianceNeutralPriority(t *testing.T) {
+// A human player's mage heals the nearest hurt unit that is no enemy, whoever
+// owns it (MENU-221).
+func TestIdleHealTakesTheNearestUnitThatIsNoEnemy(t *testing.T) {
 	build := func(rel Relations, targets ...Entity) *World {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 0)
 		caster.Owner = 1
-		w := hlWorld(t, 61, rel, []SpellRule{hlHeal()}, append([]Entity{caster}, targets...)...)
-		// The tier ranking is the order of every unit the participant arm leaves.
-		w.game.healArm = healArmNoUnit
-		return w
+		return hlWorld(t, 61, rel, []SpellRule{hlHeal()}, append([]Entity{caster}, targets...)...)
 	}
 	wounded := func(id EntityID, owner uint32, x int32) Entity {
 		e := spEnt(id, x, 2)
@@ -202,29 +198,21 @@ func TestIdleHealUsesOwnerAllianceNeutralPriority(t *testing.T) {
 		return e
 	}
 
-	t.Run("own team outranks closer ally and neutral", func(t *testing.T) {
-		// A diagonal hostile bit can be produced by a same-slot blow. It does
-		// not turn one's own team into an ineligible Heal target.
-		rel := engRel(t, [3]uint32{1, 1, relationHostile}, [3]uint32{1, 2, relationLocked})
-		own := wounded(2, 1, 5)
-		ally := wounded(3, 2, 3)
-		neutral := wounded(4, 3, 3)
-		w := build(rel, own, ally, neutral)
+	t.Run("a closer ally goes before an own unit", func(t *testing.T) {
+		rel := engRel(t, [3]uint32{1, 2, relationLocked})
+		w := build(rel, wounded(2, 1, 5), wounded(3, 2, 3))
 		spRunUnbidden(w)
-		if spAt(t, w, 2).HP <= 40 || spAt(t, w, 3).HP != 40 || spAt(t, w, 4).HP != 40 {
-			t.Fatalf("health own/ally/neutral = %d/%d/%d, want only own healed",
-				spAt(t, w, 2).HP, spAt(t, w, 3).HP, spAt(t, w, 4).HP)
+		if spAt(t, w, 2).HP != 40 || spAt(t, w, 3).HP <= 40 {
+			t.Fatalf("health own/ally = %d/%d, want only the ally healed", spAt(t, w, 2).HP, spAt(t, w, 3).HP)
 		}
 	})
 
-	t.Run("ally outranks closer neutral", func(t *testing.T) {
+	t.Run("a closer neutral goes before an ally", func(t *testing.T) {
 		rel := engRel(t, [3]uint32{1, 2, relationLocked})
-		ally := wounded(2, 2, 5)
-		neutral := wounded(3, 3, 3)
-		w := build(rel, ally, neutral)
+		w := build(rel, wounded(2, 2, 5), wounded(3, 3, 3))
 		spRunUnbidden(w)
-		if spAt(t, w, 2).HP <= 40 || spAt(t, w, 3).HP != 40 {
-			t.Fatalf("health ally/neutral = %d/%d, want only ally healed", spAt(t, w, 2).HP, spAt(t, w, 3).HP)
+		if spAt(t, w, 2).HP != 40 || spAt(t, w, 3).HP <= 40 {
+			t.Fatalf("health ally/neutral = %d/%d, want only the neutral healed", spAt(t, w, 2).HP, spAt(t, w, 3).HP)
 		}
 	})
 }

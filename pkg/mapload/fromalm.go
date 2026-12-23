@@ -577,7 +577,13 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 
 	byUnitID := make(map[uint32]int, len(m.Units))
 	for i, u := range m.Units {
-		byUnitID[uint32(u.UnitID)] = i // the later unit wins (ITEM-270, R2-ENGINE-2345)
+		// The later unit wins (ITEM-270, R2-ENGINE-2345), a row the loader
+		// builds no unit from excepted (AI-1542, R2-ENGINE-5465).
+		prev, repeated := byUnitID[uint32(u.UnitID)]
+		if repeated && !Resolve(u, t).Found() && Resolve(m.Units[prev], t).Found() {
+			continue
+		}
+		byUnitID[uint32(u.UnitID)] = i
 	}
 
 	var out []ownedStock

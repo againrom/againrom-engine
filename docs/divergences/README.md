@@ -110,9 +110,7 @@ and adds the new file to the table below.
 
 | File |
 |---|
-| `docs/divergences/accepted/base/audio.md` |
 | `docs/divergences/accepted/base/client.md` |
-| `docs/divergences/accepted/base/combat.md` |
 | `docs/divergences/accepted/base/inventory.md` |
 | `docs/divergences/accepted/base/magic.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
@@ -191,7 +189,6 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom2/orders.md` |
 | `docs/divergences/owner-accepted/rom2/saves.md` |
 | `docs/divergences/owner-accepted/rom2/town.md` |
-| `docs/divergences/unknown/base/audio.md` |
 | `docs/divergences/unknown/base/campaign-and-town.md` |
 | `docs/divergences/unknown/base/client.md` |
 | `docs/divergences/unknown/base/combat.md` |

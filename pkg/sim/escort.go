@@ -152,7 +152,7 @@ func (w *World) stepEscortOrder(s *routeScratch, i int) bool {
 			return false
 		}
 		target := w.entities[ti]
-		if int64(strikeDistanceFrom(escortReachSource, nil, *e, target)) <= stop {
+		if int64(w.targetEdgeDistance(*e, target)) <= stop {
 			if !w.restAt(s, i) {
 				return true
 			}
@@ -304,28 +304,11 @@ func (w *World) actorCandidates(i int) ([]int, []int) {
 
 func (w *World) escortStepAway(i, ti int, stop int64) {
 	e, t := w.entities[i], w.entities[ti]
-	dx := (int64(e.X) - int64(t.X)) * subCell
-	dy := (int64(e.Y) - int64(t.Y)) * subCell
-	if dx == 0 {
-		dx = 1
-	}
-	if dy == 0 {
-		dy = 1
-	}
-	adx, ady := intmath.Abs(dx), intmath.Abs(dy)
-	major := stop * subCell
-	var px, py int64
-	if adx >= ady {
-		px = int64(t.X)*subCell + sign64(dx)*major
-		py = int64(t.Y)*subCell + sign64(dy)*roundDiv(major*ady, adx)
-	} else {
-		py = int64(t.Y)*subCell + sign64(dy)*major
-		px = int64(t.X)*subCell + sign64(dx)*roundDiv(major*adx, ady)
-	}
 	defends := e.ActorState == actorStateDefend
 	if defends {
-		px, py = w.defendStepPoint(e, t)
+		stop = int64(e.EscortRange)
 	}
+	px, py := w.escortStepPoint(e, t, stop)
 	targetX := clampPlayable(px>>8, int64(w.bounds.Width))
 	targetY := clampPlayable(py>>8, int64(w.bounds.Height))
 	w.cancelTurnForTargetChange(i, targetX, targetY)
@@ -341,10 +324,10 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 	}
 }
 
-// defendStepPoint is the point a defender steps away to: its own exact point
-// moved by the stored range away from its charge (AI-FOLLOWGAP-115, AI-911,
-// R2-ENGINE-1188, R2-ENGINE-1929).
-func (w *World) defendStepPoint(e, t Entity) (int64, int64) {
+// escortStepPoint is the point a defender or a follower steps away to: its own
+// exact point moved by its range away from its charge (AI-FOLLOWGAP-114,
+// AI-FOLLOWGAP-115, AI-911, R2-ENGINE-1188, R2-ENGINE-1929, R2-ENGINE-4153).
+func (w *World) escortStepPoint(e, t Entity, stop int64) (int64, int64) {
 	x, y := w.moverFinePoint(e)
 	dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell
 	if dx == 0 {
@@ -353,7 +336,7 @@ func (w *World) defendStepPoint(e, t Entity) (int64, int64) {
 	if dy == 0 {
 		dy = 1
 	}
-	major := int64(e.EscortRange) * subCell
+	major := stop * subCell
 	if intmath.Abs(dx) >= intmath.Abs(dy) {
 		return x + sign64(dx)*major, y + sign64(dx)*major*dy/dx
 	}
@@ -369,8 +352,6 @@ func clampPlayable(v, dim int64) int32 {
 	}
 	return int32(v)
 }
-
-func roundDiv(num, den int64) int64 { return (2*num + den) / (2 * den) }
 
 func sign64(v int64) int64 {
 	if v < 0 {

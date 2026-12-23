@@ -211,7 +211,7 @@ func TestAmbientDeadlineUsesDecodedCadenceAndMissingSampleIsQuiet(t *testing.T) 
 	bank := &ambientBank{samples: map[int]audio.Sample{ambientCrowSlot: ambientSample(70)}}
 	ones := &ambientOneShot{}
 	c := newAmbientController(bank, ones, &ambientLoopRecorder{}, random.NewStream(seed))
-	c.next = now
+	*c.next = now
 	s := ambientSnapshot{geometry: audio.ViewGeometry{Span: image.Pt(20, 20)}, listener: image.Pt(10, 10), hasView: true, crows: []image.Point{image.Pt(12, 10)}}
 	c.update(now, s)
 	if len(ones.samples) != 0 || len(bank.reads) != 0 || !c.next.Equal(now) {
@@ -232,7 +232,7 @@ func TestAmbientDeadlineUsesDecodedCadenceAndMissingSampleIsQuiet(t *testing.T) 
 	// A due source advances the deadline even when its registered leaf is
 	// absent. This is the production path slot 62 takes in both shipped roots.
 	quiet := newAmbientController(&ambientBank{samples: map[int]audio.Sample{}}, ones, nil, random.NewStream(seed))
-	quiet.next = now
+	*quiet.next = now
 	before := len(ones.samples)
 	quiet.update(due, s)
 	if len(ones.samples) != before || !quiet.next.After(due) {
@@ -249,7 +249,7 @@ func TestAmbientScanUsesOriginMovementOrStrictDeadline(t *testing.T) {
 	c := newAmbientController(bank, ones, device, random.NewStream(71))
 	now := time.Unix(20, 0)
 	deadline := now.Add(time.Second)
-	c.next = deadline
+	*c.next = deadline
 	s := ambientSnapshot{
 		geometry: audio.ViewGeometry{Origin: image.Pt(8, 8), Span: image.Pt(15, 15)},
 		listener: image.Pt(15, 15), hasView: true,
@@ -276,7 +276,7 @@ func TestAmbientScanUsesOriginMovementOrStrictDeadline(t *testing.T) {
 	if len(device.starts) != 1 || len(device.moves) != 1 || len(ones.samples) != 1 || !c.next.After(deadline) || c.origin != s.geometry.Origin {
 		t.Fatal("strictly past deadline did not request a crow without restarting loops", device, len(ones.samples), c.next, c.origin)
 	}
-	next := c.next
+	next := *c.next
 	s.river, s.crows = nil, nil
 	c.update(next.Add(time.Millisecond), s)
 	if len(device.stops) != 1 || device.stops[0] != AmbientRiver || len(ones.samples) != 1 || !c.next.Equal(next) {
@@ -298,9 +298,9 @@ func TestAmbientWallFireStartsAndStopsWithItsCoverage(t *testing.T) {
 	c := newAmbientController(bank, &ambientOneShot{}, device, random.NewStream(71))
 	now := time.Unix(20, 0)
 	s := ambientSnapshot{geometry: audio.ViewGeometry{Span: image.Pt(10, 10)}, listener: image.Pt(5, 5), hasView: true}
-	c.next = now.Add(10 * time.Second)
+	*c.next = now.Add(10 * time.Second)
 	c.update(now, s)
-	deadline := c.next
+	deadline := *c.next
 	s.wallFire, s.river = []image.Point{image.Pt(7, 5)}, []image.Point{image.Pt(3, 5)}
 	c.update(now.Add(time.Second), s)
 	if len(device.starts) != 1 || device.starts[0].kind != AmbientWallOfFire || !c.next.Equal(deadline) {
@@ -343,6 +343,14 @@ func TestAmbientFirstScanOfAMapIsDueAtOnce(t *testing.T) {
 		hi := now.Add(time.Duration(base+32767/div) * time.Millisecond)
 		if v.ambient.next.Before(lo) || v.ambient.next.After(hi) {
 			t.Errorf("delay %+v: next deadline %v outside [%v, %v]", delay, v.ambient.next, lo, hi)
+		}
+		// The next map of the run waits for the same deadline.
+		later := &Viewer{missionScreen: MissionScreen{AmbientDelay: delay}}
+		later.SetAmbientAudio(ones, bank, nil, random.NewStream(71))
+		later.keepAmbientDue(v.ambient.next)
+		later.ambient.update(now.Add(time.Second), s)
+		if len(ones.samples) != 1 {
+			t.Errorf("delay %+v: the next map called %d times before the deadline, want none", delay, len(ones.samples)-1)
 		}
 	}
 }

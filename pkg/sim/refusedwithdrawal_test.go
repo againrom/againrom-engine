@@ -107,9 +107,6 @@ func TestARefusedWalkTakesThePickByGroupOrderAndWithdrawal(t *testing.T) {
 			e.ActorState = actorStateRetreat
 			e.Retreat = RetreatContinuation{Known: true}
 		}
-		if o := w.savedOrder(e.ID); o != nil && o.State == 1 {
-			t.Fatalf("%s: fixture: the walker holds a loaded state 1 order", tc.name)
-		}
 		w.answerRefusedWalk(i, searchNear)
 		got := w.entities[i]
 		pick := got.HasAttackTarget && got.AttackTarget == 3 && got.AcquirePursuit

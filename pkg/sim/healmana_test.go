@@ -90,7 +90,7 @@ func TestComputerMageReadsNoHealPercentage(t *testing.T) {
 		for _, mana := range []int32{9, 10, 11} {
 			w := hurtComputerMage(t, second, mana, 3)
 			w.ImportAutoHealing(7, 0)
-			w.autoCast(0)
+			w.stepComputerSupport(nil)
 			if got := len(w.bookCasts) == 1; got != (mana >= 11) {
 				t.Errorf("second %v mana %d: cast %v", second, mana, got)
 			}

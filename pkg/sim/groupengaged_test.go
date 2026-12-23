@@ -59,6 +59,10 @@ func TestAGroupWalkingHomeAnswersTheFightItIsDrawnInto(t *testing.T) {
 	decoy.HP, decoy.MaxHP = 5, 5
 	striker := engFighterOne(4, SelfSlot, 5, 9)
 	striker.HP, striker.MaxHP, striker.DamageBase, striker.TypeID = 1<<20, 1<<20, 1, HumanTypeID
+	// A recovery count of zero lasts 256 steps.
+	for _, e := range []*Entity{&first, &second, &decoy, &striker} {
+		e.AttackRelax = 1
+	}
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}), first, second, decoy, striker)
 
 	walkingHome := func(id EntityID) bool {

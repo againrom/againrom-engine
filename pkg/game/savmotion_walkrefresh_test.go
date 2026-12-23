@@ -113,8 +113,9 @@ func TestLoadedWaitingWalkerIsSavedWithItsLiveCounts(t *testing.T) {
 	if err := w.ImportOriginalActorMotions([]sim.SavedActorMotion{m}, cells, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Each stand waits for the Group pass; an order for the same cell ends it.
 	for range 10 {
-		sim.Step(w, nil)
+		sim.Step(w, []sim.Command{sim.MoveTo(1, sim.CellPoint{X: 13, Y: 10})})
 	}
 	state := walkSaveState(1)
 	if err := projectMotion(state, w); err != nil {

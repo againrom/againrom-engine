@@ -245,12 +245,14 @@ func (w *World) stepIdleTurn(i int) {
 }
 
 // cancelTurnForTargetChange ends movement-owned progress when a destination is
-// actually replaced. Reissuing the same destination preserves it. A pending
+// actually replaced. Reissuing the same destination preserves it and only ends
+// a blocked-cell wait. A pending
 // book cast owns its admitted facing even when a move is attached during the
 // wind-up, so that one action is the explicit exception.
 func (w *World) cancelTurnForTargetChange(i int, x, y int32) {
 	e := &w.entities[i]
 	if e.HasTarget && e.TargetX == x && e.TargetY == y {
+		e.Walk.Waited = false
 		return
 	}
 	e.Walk = WalkRefresh{Age: e.Walk.Age}

@@ -26,17 +26,43 @@ func structureCombatTarget() Structure {
 	return Structure{ID: 0, Col: 3, Row: 3, Field42: 100, MaxHealth: 100, Width: 1, Height: 1, Attach: 1, Blocking: 1}
 }
 
+// UNIT-625, UNIT-649: LOAD keeps a structure queued behind a running strike,
+// and the pending attack replaces the walk.
+func TestAnImportedStrikeKeepsItsQueuedStructure(t *testing.T) {
+	a, victim := structureCombatActor(), Entity{ID: 1, X: 1, Y: 3, HP: 5000, MaxHP: 5000, TokenSize: 1}
+	w, err := NewStructuredWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{a, victim},
+		nil, Relations{}, nil, nil, nil, GhostTemplate{}, []Structure{structureCombatTarget()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &w.entities[0]
+	e.HasTarget, e.TargetX, e.TargetY, e.AlwaysHits = true, 2, 9, true
+	if err := w.ImportOriginalActorActions([]OriginalActorAction{{Entity: 0, HasTarget: true, Target: 1, Phase: AttackCharging, Countdown: 1,
+		PendingAttackTargetKind: AttackTargetStructure, HasPendingAttackTarget: true}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 60 {
+		Step(w, nil)
+	}
+	if w.entities[1].HP == 5000 || w.structures[0].Field42 == 100 || w.entities[0].Y != 3 {
+		t.Fatalf("after the LOAD: unit %d, structure %d, attacker at row %d", w.entities[1].HP, w.structures[0].Field42, w.entities[0].Y)
+	}
+}
+
 func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
 	a := structureCombatActor()
 	a.WeaponSpell, a.MaxMana, a.Mana = 1, 100, 1
 	w := structureCombatWorld(t, 0, a, structureCombatTarget())
 	w.game = newGameProfile(ScriptROM2)
-	w.build.StructureWeaponSpell = true
 	w.spells = []SpellRule{secondRow(SpellRule{ID: 1, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41})}
 	w.orderAttack(0, 0, AttackTargetStructure)
-	w.resolveStructureBlow(0)
-	if w.structures[0].Field42 != 64 || w.rng.state != 0x9e3779b97f4a7c15 || w.entities[0].Mana != 1 {
-		t.Fatalf("weapon spell HP=%d RNG=%x mana=%d", w.structures[0].Field42, w.rng.state, w.entities[0].Mana)
+	for cast := false; w.structures[0].Field42 == 100; cast = cast || w.entities[0].AttackPhase == AttackCasting {
+		if w.advanceAttack(0, nil); w.structures[0].Field42 != 100 && !cast {
+			t.Fatal("the weapon Spell landed without its wind-up")
+		}
+	}
+	if w.structures[0].Field42 != 64 || w.entities[0].Mana != 1 {
+		t.Fatalf("weapon spell HP=%d mana=%d", w.structures[0].Field42, w.entities[0].Mana)
 	}
 	// Seed zero's first SplitMix word is e220a8397b1dcdaf. Multiplication
 	// reduction gives 1 at bound 1 and 226 at bound 255. Expected values below

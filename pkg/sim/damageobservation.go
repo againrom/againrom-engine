@@ -14,7 +14,7 @@ func (o *damageObservation) loss(before, after Entity, actsOnBody bool) {
 }
 
 func (w *World) reportHealthLoss(before Entity, index int) {
-	w.damageObservation.loss(before, w.entities[index], w.game.spellsActOnBodies && untornActor(&before))
+	w.damageObservation.loss(before, w.entities[index], untornActor(&before))
 }
 
 func (w *World) reportHealthMessage(before Entity, index int) {

@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // OriginalActorAction is an admission batch, not another persisted graph.
 // The ordinary actor programme owns its run deadline, attack phase/countdown,
@@ -14,6 +17,9 @@ type OriginalActorAction struct {
 	Countdown              int32
 	PendingAttackTarget    EntityID
 	HasPendingAttackTarget bool
+	// TargetKind and PendingAttackTargetKind tell a unit from a structure, which
+	// stands in the same words (UNIT-649).
+	TargetKind, PendingAttackTargetKind AttackTargetKind
 	// Struck is the living victim word actor+0x5c names between strikes, and
 	// Stands an order of pending 6, which turns to its victim and does not
 	// walk (UNIT-625).
@@ -83,11 +89,13 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			// therefore admitted for a still-dying entity on the same terms as
 			// a living one; only a torn-down or otherwise absent entity is
 			// refused here.
-			if a.Target == a.Entity || indexOfEntity(staged.entities, a.Target) < 0 || (!e.Alive() && !e.Dying() && !e.HealthOnly()) {
+			unit := a.TargetKind == AttackTargetUnit
+			if unit && (a.Target == a.Entity || indexOfEntity(staged.entities, a.Target) < 0) || !unit && indexOfStructure(staged.structures, StructureID(a.Target)) < 0 ||
+				!e.Alive() && !e.Dying() && !e.HealthOnly() {
 				return fmt.Errorf("sim: actor %d has invalid restored attack target", a.Entity)
 			}
-			e.AttackTarget, e.HasAttackTarget, e.AttackTargetKind = a.Target, true, AttackTargetUnit
-			e.AcquirePursuit = a.Stands && !a.HasPendingAttackTarget
+			e.AttackTarget, e.HasAttackTarget, e.AttackTargetKind = a.Target, true, a.TargetKind
+			e.AcquirePursuit = unit && a.Stands && !a.HasPendingAttackTarget
 			e.AttackPhase, e.AttackCountdown = a.Phase, a.Countdown
 			if _, release := staged.weaponSpell(*e); a.Phase == AttackCasting && !release {
 				e.AttackPhase = AttackCharging
@@ -105,9 +113,19 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			}
 			e.KillCreditSource, e.HasKillCredit = a.Credit, true
 		}
-		if a.HasPendingAttackTarget {
-			e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = a.PendingAttackTarget, AttackTargetUnit, true
-			if a.Stands {
+		if a.HasPendingAttackTarget && a.PendingAttackTargetKind == AttackTargetStructure {
+			at := indexOfStructure(staged.structures, StructureID(a.PendingAttackTarget))
+			a.HasPendingAttackTarget = at >= 0 && staged.structures[at].physicalTarget()
+		}
+		if a.HasPendingAttackTarget && !staged.usingStructure(a.Entity) {
+			// The pending order is an attack, so no walk is pending beside it.
+			if e.HasTarget {
+				staged.routes = slices.Clone(staged.routes)
+				staged.routes[i] = nil
+				e.clearTarget()
+			}
+			e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = a.PendingAttackTarget, a.PendingAttackTargetKind, true
+			if a.Stands && a.PendingAttackTargetKind == AttackTargetUnit {
 				e.PendingAttackRow = QueuedTurns
 			}
 		}
@@ -119,7 +137,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 	if err := staged.pendingAttackFault(); err != nil {
 		return err
 	}
-	w.entities, w.struck = staged.entities, staged.struck
+	w.entities, w.struck, w.routes = staged.entities, staged.struck, staged.routes
 	w.normaliseSavedTargetOrders()
 	return nil
 }

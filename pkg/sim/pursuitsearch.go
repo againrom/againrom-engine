@@ -128,7 +128,7 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 }
 
 // cancelPursuit is the raised route-failure flag of pursuer i: the walk ends
-// and the order machine answers the refusal (AI-ROUTE-045, DIV-1520). The
+// and the order machine answers the refusal (AI-ROUTE-045). The
 // search record keeps the victim the search ran for, so the next pass at the
 // same victim skips the victim-change block (DIV-2557); a refusal that never
 // reached a search clears the record elsewhere.

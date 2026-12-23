@@ -456,7 +456,7 @@ func TestCadence1045PhysicalApplicationCancelsWhenTheTargetIsRemoved(t *testing.
 	}
 }
 
-func TestCadence1045TheStrikeCrossingMinusTenClearsTheCycle(t *testing.T) {
+func TestCadence1045TheStrikeCrossingMinusTenRunsItsCycleOut(t *testing.T) {
 	victim := cbEnt(3, 1, 0)
 	victim.HP, victim.MaxHP = 4, 4
 	w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)

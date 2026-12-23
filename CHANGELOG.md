@@ -35,7 +35,26 @@ modder or developer can notice gets no entry.
 - [ROM1] A computer unit that finds several equally good enemies now picks the one the original picks: the first in the order the units came onto the map.
 - [ROM1] Arrows and other shots at a building larger than one cell now fly to its middle instead of its corner cell.
 - [ROM1] An arrow or a spell in flight is now drawn in fogged places too, darkened by the fog, as in the original; before, it vanished wherever your units did not see.
-- [ROM1] A spell now acts on a fallen unit until its body is gone, as in the original: a spell already on its way still lands when the target drops, and protections and curses take hold on a fallen unit too.
+- [BASE] A spell now acts on a fallen unit until its body is gone, as in the original: a spell already on its way still lands when the target drops, and protections and curses take hold on a fallen unit too.
+- [BASE] A mage now casts where you click, as in the original: at a body too, and also when the spell can do nothing there; the mana is spent. A mage short of mana walks up, tries for a moment and stops; before, such a click was ignored.
+- [BASE] Enemy mages now and then waste a pass and its mana on a spell that can do nothing, as in the original.
+- [BASE] An enemy mage told to guard a place heals and blesses others only while it stands at its post; drawn away, it walks back first.
+- [ROM2] A mage set to heal on its own helps itself and then the nearest wounded unit that is no enemy, as in the first game; before, your own units went before nearer allies.
+- [BASE] A unit that follows another and stands too close steps back a cell farther, as in the original.
+- [BASE] A mage with a spell staff casts its spell at a building you order it to attack, at no mana; before, it hit the building by hand.
+- [BASE] A unit that is casting, reading a scroll or turned to stone takes the attack order of its group and follows it as soon as it can.
+- [BASE] Enemy mages and dragons heal and help in a fight when their group gives them no target; before, any enemy near them held the help back.
+- [BASE] A unit finishes its swing at an enemy that falls and turns to the next one a moment later, as in the original.
+- [BASE] A unit chasing a moving enemy judges the distance to where the enemy really is, between two cells too, in the first game as in the second.
+- [ROM1] A game saved by the original keeps a unit's order to attack a building, and the next target of a unit that was casting when it was saved.
+- [BASE] A mage that starts a blow while it still moves from its last cast plays the cast to its end, as in the original; the blow and its shot stay.
+- [BASE] After a fight on the way of an attack move each unit walks on to its own place, and one that has arrived stays there; before, the group was sent to one cell again.
+- [BASE] A unit told to walk through an enemy strikes when it is blocked and then tries to walk on again, as in the original; before, it stayed in the fight.
+- [BASE] A unit that waits for a comrade in its way starts again a moment after the cell is free, as in the original; before, it started at once.
+- [BASE] A unit waiting for a cell that another unit holds no longer sets off the trap in that cell again and again.
+- [BASE] A small map without a start point can be played: the party stands at the edge of the map; before, nobody appeared.
+- [BASE] Map events that wait for a unit near a place or near another unit now count a fallen unit until its body is gone, as in the original.
+- [ROM2] After the talk in the Druids' inn their shop shows its new goods when the party next arrives, as in the original, not at once.
 - [ROM1] Fire Sacrifice thrown by a building, a trap or a map script now hurts as in the original, 30 or more health before resistance.
 - [ROM2] Dina's lines before she joins the party now show her portrait, not that of an unarmed male mage.
 - [ROM1] In the shop, Shift counts at the moment you lift an item: a drag begun with Shift moves the whole stack even if you let the key go before dropping it.
@@ -75,7 +94,7 @@ modder or developer can notice gets no entry.
 - [ROM2] When your character dies in a campaign mission, the lines "Your character is dead." and "Press SPACE to continue game" no longer appear, as in the original. On a multiplayer map they now stand while the hero waits for Space, in place of a line of our own.
 - [ROM1] In a campaign mission a click on a shop building walks the hero to it and opens nothing, as in the original; before, it opened the shop. On a multiplayer map the shop opens as before.
 - [BASE] The Drop Gold box now reads an amount as the original first game does: 1e3 is 1000, 50% is 50 and 5abc is 5, where such text dropped nothing before.
-- [ROM1] A bird or a crow in view when a mission opens or a save loads now calls at once, as in the original, instead of after ten seconds or more.
+- [BASE] A bird or a crow in view on the first map after the game starts now calls at once, and the pause before the next call runs on over a load and into the next mission, as in the original.
 - [ROM1] A Ghost keeps its half-transparent outline also with Smoothing switched off, as in the original.
 - [ROM2] In a mission talk each line now shows the portrait of the person who speaks it, not that of another person with a similar face.
 - [ROM2] A signpost or building you have left out of sight stays drawn but no longer answers the pointer or a click until you see it again, as in the original.

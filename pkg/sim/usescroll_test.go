@@ -32,7 +32,11 @@ func TestScrollBlockedStaleAndGroupInterruptReturnReservedUnit(t *testing.T) {
 				Step(w, nil)
 			}
 			stock, _ := w.CarriedStacks(1)
-			if len(w.scrollCasts) != 0 || len(stock) != 1 || stock[0].Count != 65535 {
+			want := uint32(65535)
+			if kind == "stale" {
+				want-- // cast at the body (MAGIC-541)
+			}
+			if len(w.scrollCasts) != 0 || len(stock) != 1 || stock[0].Count != want {
 				t.Fatalf("refund=%+v cast=%+v", stock, w.scrollCasts)
 			}
 		})

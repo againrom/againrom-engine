@@ -185,12 +185,12 @@ func (w *World) manualCastContinues(c Command) bool {
 	return ok && w.castRepeats(r)
 }
 
-// manualCastApproach reports a player's book cast refused for reach alone, or
-// at an invisible unit that a unit of its player detects and the caster does
-// not (castSight). The original's setter parks it, its executor walks the
-// caster into reach and its admission tests no sight (MAGIC-340, MAGIC-239,
-// MAGIC-348); here the order walks and casts once the spell's range covers the
-// target (approachRefusal).
+// manualCastApproach reports a player's book cast refused for reach or mana
+// alone, or at an invisible unit that a unit of its player detects and the
+// caster does not (castSight). The original's setter parks it, its executor
+// walks the caster into reach and its admission tests no sight (MAGIC-340,
+// MAGIC-239, MAGIC-348); here the order walks and casts once the spell's range
+// covers the target (approachRefusal).
 func (w *World) manualCastApproach(c Command) bool {
 	i := indexOfEntity(w.entities, c.Entity)
 	if i < 0 || w.computerControlledUnit(w.entities[i]) {
@@ -198,14 +198,19 @@ func (w *World) manualCastApproach(c Command) bool {
 	}
 	refusal := w.manualCastRefusal(c)
 	r := manualRequestOf(i, c)
-	if c.Kind == KindCastAt {
-		return isRangeRefusal(refusal) && w.castRefusal(r, true) == ""
+	waits := w.walksToCast(w.entities[i])
+	parked := isRangeRefusal(refusal) || waits && isManaRefusal(refusal)
+	if c.Kind == KindCast {
+		parked = parked || isSightRefusal(refusal) && w.ownerSees(w.entities[i].Owner, EntityID(uint32(c.X)))
 	}
-	victim := EntityID(uint32(c.X))
-	if !isRangeRefusal(refusal) && (!isSightRefusal(refusal) || !w.ownerSees(w.entities[i].Owner, victim)) {
-		return false
-	}
-	return w.castRefusal(r, true) == ""
+	rest := w.castRefusal(r, true)
+	return parked && (rest == "" || waits && isManaRefusal(rest))
+}
+
+// walksToCast reports a caster whose retained book cast is its human player's
+// own order, not a creature's (MAGIC-340).
+func (w *World) walksToCast(e Entity) bool {
+	return w.HumanOwner(e.Owner) && !w.computerControlledUnit(e) && !e.hasCreatureSpells()
 }
 
 // ownerSees reports whether a living unit of owner sees the entity id.
@@ -233,13 +238,26 @@ func (w *World) beginCastApproach(i int, c Command) bool {
 		t := w.entities[indexOfEntity(w.entities, EntityID(uint32(c.X)))]
 		rec = bookCast{Caster: e.ID, Target: t.ID, Spell: uint16(c.Y), X: t.X, Y: t.Y, Retained: true}
 	}
-	if !w.armCastApproach(i, &rec, rec.Target, false) || !w.queueBookCast(rec) {
+	if isManaRefusal(w.approachRefusal(i, rec)) {
+		w.waitForMana(i, &rec)
+	} else if !w.armCastApproach(i, &rec, rec.Target, false) {
+		return false
+	}
+	if !w.queueBookCast(rec) {
 		return false
 	}
 	w.entities[i].AdmittedBookSpell = rec.Spell
 	w.syncSavedActorCommand(i)
 	w.syncSavedPost(i)
 	return true
+}
+
+// waitForMana stands a player's caster in reach of its aim and lets the cast
+// ask for its mana again on three passes (MAGIC-340, MAGIC-541).
+func (w *World) waitForMana(i int, c *bookCast) {
+	w.standCaster(i, *c)
+	c.Phase, c.Remaining, c.Progress, c.Complete = bookPending, 0, 0, true
+	w.turnToCastAim(i, c.Target, c.AtCell, c.X, c.Y)
 }
 
 // approachHeld reports that the order which armed an approach still stands: a

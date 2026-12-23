@@ -318,7 +318,7 @@ func TestAnEscortClosingOnItsSubjectWaitsBehindALoadedAttackCycle(t *testing.T) 
 func TestAFollowerSteppingAwayFromItsSubjectWaitsBehindALoadedAttackCycle(t *testing.T) {
 	w := lcEscortWorld(t, subCommandFollow, 19, 20)
 	stepToFullTick(w)
-	lcHold(t, w, 2, 3, 20, 20, 22, 20)
+	lcHold(t, w, 2, 3, 20, 20, 23, 21)
 	lcResolve(t, w, 2, 3)
 }
 

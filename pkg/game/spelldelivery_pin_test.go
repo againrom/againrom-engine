@@ -5,6 +5,23 @@ import (
 	"testing"
 )
 
+// beforeActorTraversal peels the actor list order a World writes when it is
+// not the identity order, as after a LOAD that seats the party.
+func beforeActorTraversal(t *testing.T, form []byte) []byte {
+	t.Helper()
+	end := len(form)
+	if end < 9 || form[0] != 101 {
+		return form
+	}
+	span := uint64(binary.LittleEndian.Uint32(form[end-9:]))
+	if string(form[end-4:]) != "TAC1" || span > uint64(end-9) {
+		t.Fatal("invalid actor list fixture footer")
+	}
+	out := append([]byte(nil), form[:end-9-int(span)]...)
+	out[0] = form[end-5]
+	return out
+}
+
 func beforeSpellDelivery1183(t *testing.T, form []byte) []byte {
 	t.Helper()
 	out := beforeAutoHealing1191(t, form)

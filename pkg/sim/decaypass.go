@@ -102,7 +102,13 @@ func sessionDecayBodyStep(w *World, i int, clk decayClock) bool {
 }
 
 func nativeDecayBodyStep(w *World, i int, clk decayClock) bool {
-	return w.decayDwellBody(i, clk, nativeDecayStep, nil)
+	return w.decayDwellBody(i, clk, nativeDecayStep, func(w *World, e *Entity) {
+		// The death call ages the main character's body after its store
+		// (R2-ENGINE-4708); the step before it has aged any other.
+		if clk.Dead && w.mainBody(*e) {
+			e.setCurrentHealth(e.HP - 1)
+		}
+	})
 }
 
 // sessionActorBodyStep takes one health from a dead-list body on the dead clock.
@@ -169,15 +175,19 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 // members keep the health their blow left.
 const mainCorpseHP = -50
 
-// corpseHealth is the health e's body holds once its teardown has stored. The
-// main character leads the party, so it is the first main hero; in a session
-// every player has his own, and no other unit of his is one.
-func (w *World) corpseHealth(e Entity) int32 {
-	own := len(w.mainHeroes) > 0 && w.mainHeroes[0] == e.ID
+// mainBody reports whether e is its player's main character. He leads the
+// party, so he is the first main hero; in a session every player has his own,
+// and no other unit of his is one.
+func (w *World) mainBody(e Entity) bool {
 	if hero, ok := w.innHero(e.Owner); w.visits && ok {
-		own = hero.ID == e.ID
+		return hero.ID == e.ID
 	}
-	if own {
+	return len(w.mainHeroes) > 0 && w.mainHeroes[0] == e.ID
+}
+
+// corpseHealth is the health e's body holds once its teardown has stored.
+func (w *World) corpseHealth(e Entity) int32 {
+	if w.mainBody(e) {
 		return mainCorpseHP
 	}
 	return e.HP
@@ -215,7 +225,7 @@ func decayEntities(w *World, row *decayPassRow, clk decayClock) {
 		}
 		wasTargetable := e.OrdinaryTargetable()
 		fresh := row.Fresh != nil && row.Fresh(e)
-		untorn := w.game.spellsActOnBodies && untornActor(e)
+		untorn := untornActor(e)
 		body := row.Body(w, i, clk)
 		if row.Untarget != nil && untorn && !untornActor(&w.entities[i]) {
 			row.Untarget(w, w.entities[i].ID)

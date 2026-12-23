@@ -4751,18 +4751,6 @@ func windUp(p sim.AttackPhase) bool {
 	return p == sim.AttackCharging || p == sim.AttackCasting
 }
 
-func swingInReach(ents []sim.Entity, a sim.Entity) bool {
-	if a.AttackTargetKind != sim.AttackTargetUnit {
-		return false
-	}
-	for _, t := range ents {
-		if t.ID == a.AttackTarget {
-			return sim.InReach(a, t)
-		}
-	}
-	return false
-}
-
 func (mw *mapWorld) swingTargetInReach(ents []sim.Entity, a sim.Entity) bool {
 	if a.AttackTargetKind == sim.AttackTargetStructure {
 		for _, s := range mw.world.Structures() {
@@ -4772,7 +4760,8 @@ func (mw *mapWorld) swingTargetInReach(ents []sim.Entity, a sim.Entity) bool {
 		}
 		return false
 	}
-	return swingInReach(ents, a)
+	t, ok := entityIn(ents, a.AttackTarget)
+	return ok && a.AttackTargetKind == sim.AttackTargetUnit && mw.world.InReach(a, t)
 }
 
 func (mw *mapWorld) attackTargetCell(a sim.Entity) (image.Point, bool) {

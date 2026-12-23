@@ -590,7 +590,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// or any order phase keeps every automatic cast away (autoCastMoment).
 	// Losing candidates are not retained and are freshly enumerated on a later
 	// free tick.
-	w.stepAutoCasts(unionOfClaims(released, commanded))
+	claimed := unionOfClaims(released, commanded)
+	w.stepAutoCasts(claimed)
 
 	// The native clock runs the script after commands and before movement
 	// (DIV-778). The session clock ran it at entry. Both report at endStep.
@@ -599,6 +600,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// A decided outcome leaves these passes running.
 	// The trace names the entry tick. The report updates its outcome.
 	tickClocks[w.game.tickClock].midStep(w, tr, obs, withdrawals)
+	w.stepComputerSupport(claimed)
 	if tr != nil {
 		tr.Won, tr.Lost, tr.Outcome = w.won, w.lost, w.outcome
 	}
@@ -786,6 +788,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			continue
 		}
 
+		if e.Walk.Waited {
+			continue // Until the Group pass sends the walk again (endBlockedWaits).
+		}
+
 		// A centred walk pass counts one on the dynamic refresh counter
 		// (MOVE-130); a stored route that has served more than sixteen near
 		// searches is searched again (MOVE-REFRESH-012).
@@ -840,7 +846,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				//
 				// An attacker's pursuit is refused by it, which is the original's
 				// raised route-failure flag: the order is idled or handed to the
-				// victim nearest within reach (DIV-1520).
+				// victim nearest within reach.
 				if w.restAt(scratch, i) {
 					w.answerRefusedPursuit(i, searchStatic.holding(step))
 				}
@@ -1900,9 +1906,9 @@ func (w *World) advanceStep(scratch *routeScratch, i int, next cell, heldFirstCa
 	if heldFirstCall && e.Facing != facingBefore {
 		return stepTurned
 	}
-	// A held cell still fires its trap, on the refused attempt (DIV-4527).
+	// A step refused at its start enters no cell, so it fires no trap
+	// (MOVE-194, MOVE-404).
 	if !w.cellsOpen(scratch, i, next.x, next.y, e.TokenSize, true) {
-		w.requestFootprintCasts(i, next.x, next.y)
 		return stepBlocked
 	}
 	w.invalidateActorMotion(e.ID, "native cell step supersedes original movement")

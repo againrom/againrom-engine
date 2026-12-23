@@ -384,9 +384,10 @@ func TestTheSuccessorDoesNotInheritTheSavesCell(t *testing.T) {
 	if next.Start.Cells[0] == saved {
 		t.Errorf("the successor placed the hero at the previous mission's cell %v", saved)
 	}
-	if next.Start.Cells[0] != next.Start.Drop {
-		t.Errorf("the hero stands at %v, want the successor map's own drop cell %v",
-			next.Start.Cells[0], next.Start.Drop)
+	// The successor map is 24 cells wide and its drop lies past the edge, so the
+	// hero is seated 8 cells inside it (MISSION-172).
+	if want := (mapload.Cell{X: 15, Y: 15}); next.Start.Cells[0] != want {
+		t.Errorf("the hero stands at %v, want the seat at the map's edge %v", next.Start.Cells[0], want)
 	}
 	// His health is the successor's fold and not the seven the save recorded.
 	hero, ok := heroEntity(next)

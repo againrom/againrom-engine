@@ -11,7 +11,7 @@ package sim
 // Admission uses our existing full-footprint rules.
 func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
-	keep := base.seatClamp(x, y)
+	keep := base.seatClamp
 	population := 0
 	for i := range entities {
 		if view.HumanOwner(entities[i].Owner) {
@@ -51,28 +51,19 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 const seatEdge int32 = 8
 
 // seatClamp brings a candidate cell inside 8..size-9; a coordinate below 0
-// goes to the far edge (MISSION-172, R2-ENGINE-531, R2-ENGINE-2092). A drop
-// off the map seats nobody (DIV-1295).
-func (w *World) seatClamp(dropX, dropY int32) func(x, y int32) (int32, int32) {
-	edge := seatEdge
-	if dropX < 0 || dropY < 0 || dropX >= int32(w.bounds.Width) || dropY >= int32(w.bounds.Height) {
-		edge = 0
-	}
+// goes to the far edge, wherever the drop lies (MISSION-172, R2-ENGINE-531,
+// R2-ENGINE-2092).
+func (w *World) seatClamp(x, y int32) (int32, int32) {
 	clamp := func(v, size int32) int32 {
-		if edge == 0 {
-			return v
+		if v >= 0 && v < seatEdge {
+			return seatEdge
 		}
-		if v >= 0 && v < edge {
-			return edge
-		}
-		if v < 0 || v > size-edge-1 {
-			return size - edge - 1
+		if v < 0 || v > size-seatEdge-1 {
+			return size - seatEdge - 1
 		}
 		return v
 	}
-	return func(x, y int32) (int32, int32) {
-		return clamp(x, int32(w.bounds.Width)), clamp(y, int32(w.bounds.Height))
-	}
+	return clamp(x, int32(w.bounds.Width)), clamp(y, int32(w.bounds.Height))
 }
 
 func missionPlacementRadius(population int) int32 {

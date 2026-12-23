@@ -309,6 +309,9 @@ func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	}
 	o := w.ensureSavedOrder(i)
 	o.State, o.Patrol = uint32(e.ActorState), nil
+	if e.Alive() && (order == orderMove || order == orderSwarm2) {
+		o.State = 1 // The Move and Swarm setters store it (AI-648).
+	}
 	o.authorNative()
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)

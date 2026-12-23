@@ -160,12 +160,31 @@ type supportCastPolicy struct {
 	groupPassOnly bool
 }
 
-// supportHeld is the idle-only policy's hold: the caster's own cast and attack
-// target, or a hostile of its group in reach, which a unit that fights by casts
-// holds as its target between two casts (AI-353 and R2-ENGINE-1420 test only
-// the member's own target, DIV-6624).
+// supportHeld is the idle-only policy's hold: the caster's own cast or attack
+// target (AI-353, R2-ENGINE-1420), so a unit that fights by casts is held
+// through its cast and its recovery (stepComputerSupport).
 func (w *World) supportHeld(ci int) bool {
-	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget || w.hostileInReach(ci)
+	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget
+}
+
+// supportOffPost reports a member of a Group at order 1, 2 or, in the second
+// game, 18 that does not stand centred on its order cell: such a member walks
+// there and enters no support (AI-776, AI-910, R2-ENGINE-1420).
+func (w *World) supportOffPost(ci int) bool {
+	g := w.savedGroupFor(w.entities[ci].ID)
+	if g == nil {
+		return false
+	}
+	e := w.entities[ci]
+	at := cell{x: int32(g.AI[10]), y: int32(g.AI[11])}
+	switch w.savedRoute(g) {
+	case orderGuard:
+		at = cell{x: e.PostX, y: e.PostY}
+	case orderSwarm:
+	default:
+		return false
+	}
+	return at != (cell{}) && (cellOf(&e) != at || e.Transit != 0)
 }
 
 // supportShield is where the sequence tries Shield at the caster.
@@ -210,7 +229,7 @@ func (w *World) supportCast(ci int) {
 	}
 	// A computer unit whose withdrawal step walks or casts it now prepares no
 	// heal: the step overwrites it on the pass (AI-WITHDRAW-026, R2-ENGINE-1442).
-	if policy.idleOnly && w.withdrawalHolds(ci) {
+	if policy.idleOnly && (w.withdrawalHolds(ci) || w.supportOffPost(ci)) {
 		return
 	}
 	heal := autoCastRoleArm(autoCastHealer)

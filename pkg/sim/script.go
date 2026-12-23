@@ -1400,7 +1400,7 @@ var sharedCheckOps = map[int32]checkArm{
 		best := int32(0xff)
 		for i := range w.entities {
 			e := w.entities[i]
-			if e.Owner != c.Player || scriptDead(e) {
+			if e.Owner != c.Player || !scriptListed(e) {
 				continue
 			}
 			if d := scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1])); d < best {
@@ -1511,9 +1511,9 @@ var sharedCheckOps = map[int32]checkArm{
 
 	ScriptCheckUnitDistance: unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *ScriptTrace, out *checkOutcome, e Entity) {
 		other, ok2 := w.scriptEntity(c.Unit2, c.HasUnit2)
-		// A dead unit at either end answers the saturated byte rather than a
-		// distance, so a dead unit reads as unreachably far and not as adjacent.
-		if !ok2 || scriptDead(e) || scriptDead(other) {
+		// A torn-down unit at either end answers the saturated byte rather than
+		// a distance (TRIG-CHECKGEOM-130).
+		if !ok2 || !scriptListed(e) || !scriptListed(other) {
 			out.write(0xff)
 			return
 		}
@@ -2576,21 +2576,14 @@ func (w *World) departedEntity(id EntityID) (Entity, bool) {
 // placed at health 0 and reads as not dead while that health holds (DIV-4696).
 const ScriptAliveHeldBody = 1
 
-// scriptDead is what "dead" means to the distance checks 6 and 15 (DIV-6829).
-//
-// THE CARVE-OUT IS THE DYING WINDOW AND NOT THE DOWNED STATE. Alive, Downed and
-// Dead partition the health, and the earlier reading put Downed on the dead
-// side because a downed unit is out of the fight; that argument still holds
-// after the window closes, and the window is Entity.Dying's own decay reading
-// rather than a health one. A unit whose class names no dying time has no
-// window at all and is unaffected — which is every entity in this package's own
-// script tests, and why the shipped VIP test did not have to change.
-//
-// Mission-loss deferral is a separate rule (DIV-219).
+// scriptDead reports a fallen unit whose dying time has run out, the first
+// half of the first game's check 18. Mission-loss deferral is a separate rule
+// (DIV-219).
 func scriptDead(e Entity) bool { return !e.Alive() && !e.Dying() }
 
 // scriptListed reports whether a unit is still on its group's list. Teardown
-// alone removes it, whatever its health (TRIG-REAP-017, R2-ENGINE-1696).
+// alone removes it, whatever its health (TRIG-REAP-017, R2-ENGINE-1696); the
+// distance checks 6 and 15 ask it too (TRIG-NEAREST-029).
 func scriptListed(e Entity) bool { return !terminalRegistryActor(&e) }
 
 // scriptAlive and scriptCountsMember are checks 1, 5, 8 and 18's presence

@@ -97,6 +97,7 @@ func (w *World) engagementPassObserved(obs *castObs) { w.engagementPassTraced(ob
 // registry dispatch's withdrawal tail reports to.
 func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
+	w.endBlockedWaits()
 	groupActivityRefreshers[w.game.groupActivity](w)
 	w.savedGroupPassTraced(obs, withdrawals)
 	w.standDownFromBodies()
@@ -653,7 +654,7 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	d := int32(uint8(cellOf(&m).chebyshevTo(cellOf(&c))))
 
 	if order == orderStandGround && !w.game.orders.standGroundScore && w.HumanOwner(m.Owner) && (footprintSide(m.TokenSize) > 1 || footprintSide(c.TokenSize) > 1) {
-		d = min(d, strikeDistanceFrom(engageReachSource, nil, m, c))
+		d = min(d, int32(w.targetEdgeDistance(m, c)))
 	}
 
 	// THE COLUMN CHOICE, computed before the row choice below because the row
@@ -787,7 +788,7 @@ func (w *World) orderAttack(i int, victim EntityID, targetKind ...AttackTargetKi
 	if kind == AttackTargetUnit && w.creatureEngageCast(i, victim) {
 		return true
 	}
-	if w.castHolds(i, waitCastAction) {
+	if w.castHolds(i, waitCastAction) || w.stoneCursed(i) {
 		return false
 	}
 	e := &w.entities[i]
@@ -819,9 +820,6 @@ func (w *World) orderAcquire(i int, victim EntityID) bool {
 // the running strike ends on its own victim (UNIT-625).
 func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queued bool) bool {
 	e := &w.entities[i]
-	if w.stoneCursed(i) {
-		return false
-	}
 	if kind == AttackTargetStructure {
 		si := indexOfStructure(w.structures, StructureID(victim))
 		if si < 0 || !w.structures[si].physicalTarget() {

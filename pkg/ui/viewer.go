@@ -1587,6 +1587,7 @@ type Viewer struct {
 	// once from the immutable map/object bundle; Wall of Fire cells are replaced
 	// from live world effects and the controller owns only wall-clock/RNG state.
 	ambient         *ambientController
+	ambientDue      time.Time // the deadline of a viewer no App runs
 	ambientStatics  []ambientStaticCell
 	ambientWallFire []image.Point
 

@@ -82,8 +82,37 @@ func structureStrikeDistance(a Entity, s Structure) int32 {
 	return strikeDistanceFrom(structureReachSource, nil, a, structurePosition(s))
 }
 
-// Physical blows subtract a word. A damaging weapon spell uses the effect clamp.
-// UNIT-STRUCTDAMAGE-064, UNIT-STRUCTDELIVERY-065, R2-ENGINE-2591.
+// targetWeaponSpell is the Spell a mage's worn weapon casts in place of the blow at
+// its target, a unit or a Building (MAGIC-516, MAGIC-617, R2-ENGINE-2591). An
+// area row, which only a mod's weapon carries, strikes a Building instead.
+func (w *World) targetWeaponSpell(e Entity) (SpellRule, bool) {
+	rule, ok := w.weaponSpell(e)
+	return rule, ok && (e.AttackTargetKind != AttackTargetStructure || !rule.Area)
+}
+
+// releaseStructureSpell ends a weapon cast at a Building: a damaging Spell
+// takes the Building rule's damage and no mana is paid (MAGIC-516, MAGIC-531,
+// R2-ENGINE-5642); another Spell leaves the Building as it is.
+func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
+	a := w.entities[ai]
+	si := indexOfStructure(w.structures, StructureID(a.AttackTarget))
+	if si < 0 {
+		return
+	}
+	s := &w.structures[si]
+	if rule.Damaging && rule.TargetsUnit {
+		w.applyStructureSpell(s, rule, min(max(a.WeaponSpellLevel, 0), spellPowerMax))
+	}
+	w.markSpellEffect(ai, rule.ID)
+	obs.recordAt(w, ai, rule, s.Col, s.Row)
+	if obs != nil {
+		obs.casts[len(obs.casts)-1].Weapon = true
+	}
+	w.endFallenStructureAttacks(si)
+}
+
+// Physical blows subtract a word (UNIT-STRUCTDAMAGE-064,
+// UNIT-STRUCTDELIVERY-065).
 func (w *World) resolveStructureBlow(ai int) {
 	a := w.entities[ai]
 	si := indexOfStructure(w.structures, StructureID(a.AttackTarget))
@@ -91,32 +120,34 @@ func (w *World) resolveStructureBlow(ai int) {
 		return
 	}
 	s := &w.structures[si]
-	if rule, ok := w.weaponSpell(a); w.build.StructureWeaponSpell && ok && rule.Damaging && !rule.Area && rule.TargetsUnit {
-		w.applyStructureSpell(s, rule, min(max(a.WeaponSpellLevel, 0), spellPowerMax))
-		w.markSpellEffect(ai, rule.ID)
-	} else {
-		if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
-			return
-		}
-		damage := int32(a.SecondaryDamage.Base) + w.uniform(int32(a.SecondaryDamage.Spread)) - 5
-		if damage <= 0 {
-			return
-		}
-		w.removeBuildingCastersOn(s, damage)
-		s.Field42 -= uint16(damage)
+	if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
+		return
 	}
-	// Keep the existing HP-to-ruin policy and stop before another subtraction
-	// could wrap a ruin back to life. Original whole-world teardown is Unknown.
-	if int16(s.Field42) <= 0 {
-		for i := range w.entities {
-			e := &w.entities[i]
-			if e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetStructure && e.PendingAttackTarget == a.AttackTarget {
-				e.clearPendingAttack()
-			}
-			if e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure && e.AttackTarget == a.AttackTarget {
-				e.clearActiveAttack()
-				w.clearOrder(i)
-			}
+	damage := int32(a.SecondaryDamage.Base) + w.uniform(int32(a.SecondaryDamage.Spread)) - 5
+	if damage <= 0 {
+		return
+	}
+	w.removeBuildingCastersOn(s, damage)
+	s.Field42 -= uint16(damage)
+	w.endFallenStructureAttacks(si)
+}
+
+// endFallenStructureAttacks keeps the HP-to-ruin policy: it ends every attack
+// on a fallen structure before another subtraction could wrap a ruin back to
+// life. Original whole-world teardown is Unknown.
+func (w *World) endFallenStructureAttacks(si int) {
+	if int16(w.structures[si].Field42) > 0 {
+		return
+	}
+	target := EntityID(w.structures[si].ID)
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetStructure && e.PendingAttackTarget == target {
+			e.clearPendingAttack()
+		}
+		if e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure && e.AttackTarget == target {
+			e.clearActiveAttack()
+			w.clearOrder(i)
 		}
 	}
 }

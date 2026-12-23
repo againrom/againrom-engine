@@ -291,15 +291,15 @@ func (mw *mapWorld) casting(id sim.EntityID) bool {
 }
 
 // endReplacedCastRun drops e's run when a turn or a step replaces it
-// (ANIM-135) or a strike is loaded. A run that starts on this tick follows
-// the caster's last turn step and stands.
+// (ANIM-135). A strike loaded inside it gets no run (ANIM-313). A run that
+// starts on this tick follows the caster's last turn step and stands.
 func (mw *mapWorld) endReplacedCastRun(e *sim.Entity) {
 	if e.Alive() && mw.swing[e.ID] < 0 {
 		return
 	}
 	step, jump := mw.cellStep(e.ID, drawnCell(*e))
 	moving := !jump && !mw.relocated[e.ID] && (step != image.Point{} || mw.world.ActorMotionActive(e.ID))
-	if !e.Alive() || e.Turning() || moving || e.AttackPhase == sim.AttackCharging {
+	if !e.Alive() || e.Turning() || moving {
 		delete(mw.castRun, e.ID)
 	}
 }

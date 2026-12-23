@@ -81,7 +81,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.SessionBless, b.SessionPickupActs = p.SessionBless, p.SessionPickupActs
 	b.SessionFixedDiplomacy, b.SessionSackEighth = p.SessionFixedDiplomacy, p.SessionSackEighth
 	b.SessionRounds = p.SessionRounds
-	b.AppendAreaTarget, b.StructureWeaponSpell = p.AppendAreaTarget, p.StructureWeaponSpell
+	b.AppendAreaTarget = p.AppendAreaTarget
 }
 
 // loadDefinitionsFor reads the table layout of g; the empty game is the first.

@@ -3338,9 +3338,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		if e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure && indexOfStructure(structures, StructureID(e.AttackTarget)) < 0 {
 			return fmt.Errorf("sim: entity record %d: attack names absent structure %d", i, e.AttackTarget)
 		}
-		if e.AttackTargetKind == AttackTargetStructure && e.AttackPhase == AttackCasting {
-			return fmt.Errorf("sim: entity record %d: structure attack cannot hold a weapon cast", i)
-		}
+
 	}
 	itemUsed, err := decodeItemState(
 		tail[used+gused+sused+cused+eused+tused+pused+spused+iwused+caused+ssused+stused:],

@@ -148,8 +148,8 @@ func TestAPopulationCheckIsSilencedByDesign(t *testing.T) {
 // ---------------------------------------------------------------- AC-2, arm 15
 
 // TestTheNearestDistanceIsTheMinimumOverAPlayersLivingEntities is AC-2: the
-// minimum moves as the nearer entities are felled, the dead are ignored
-// outright, and a player with no living entity answers 0xff.
+// minimum moves as the nearer entities are torn down, a downed one still
+// counts (TRIG-NEAREST-029), and a player with none listed answers 0xff.
 func TestTheNearestDistanceIsTheMinimumOverAPlayersLivingEntities(t *testing.T) {
 	t.Parallel()
 
@@ -186,11 +186,10 @@ func TestTheNearestDistanceIsTheMinimumOverAPlayersLivingEntities(t *testing.T) 
 	killOwned(t, w, 2)
 	read("the two nearest felled", 9, 1)
 
-	// A DOWNED entity is excluded exactly as a dead one is: player 1's last
-	// entity down leaves nothing living to measure, and the seed itself is
-	// the answer.
 	downOwned(t, w, 3)
-	read("player 1's last entity downed: the seed itself", 0xff, 1)
+	read("player 1's last entity downed", 9, 1)
+	killOwned(t, w, 3)
+	read("player 1's last entity torn down: the seed itself", 0xff, 1)
 }
 
 // TestANearestCheckNamingNoPlayerWritesNoRegister is AC-2's other half over the

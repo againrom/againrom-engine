@@ -623,9 +623,9 @@ func TestAnOutOfReachOrderWaitsBeforeItsCycle(t *testing.T) {
 	}
 }
 
-// TestTheHigherIdMayFinishMinusSixButTheMinusTenBoundaryClearsIt keeps the
-// finishable negative band distinct from the corpse boundary.
-func TestTheHigherIdMayFinishMinusSixButTheMinusTenBoundaryClearsIt(t *testing.T) {
+// TestTheHigherIdMayFinishMinusSix: both swings land, the second past -10, and
+// each pays its hit roll and its recovery jitter (AI-636).
+func TestTheHigherIdMayFinishMinusSix(t *testing.T) {
 	victim := cbEnt(3, 1, 0)
 	victim.HP, victim.MaxHP = 4, 4
 	w := cbWorld(t, 99, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)
@@ -635,14 +635,11 @@ func TestTheHigherIdMayFinishMinusSixButTheMinusTenBoundaryClearsIt(t *testing.T
 	if v := cbAt(t, w, 3); !v.Dead() {
 		t.Fatalf("the victim is at %d after the first blow", v.HP)
 	}
-	// Each blow draws its hit roll alone, its spread being 0. The blow crossing
-	// -10 draws no recovery jitter because it clears the cycle at the damage
-	// site.
-	if n := cbDraws(t, before, w.rng.state); n != 3 {
-		t.Errorf("the killing advance cost %d draw(s), want 3", n)
+	if n := cbDraws(t, before, w.rng.state); n != 4 {
+		t.Errorf("the killing advance cost %d draw(s), want 4", n)
 	}
-	if e := cbAt(t, w, 2); e.HasAttackTarget {
-		t.Errorf("the higher id retained victim %d after taking it through -10", e.AttackTarget)
+	if e := cbAt(t, w, 2); e.AttackPhase != AttackRelaxing {
+		t.Errorf("the higher id stands at phase %d after its blow, want its recovery", e.AttackPhase)
 	}
 }
 

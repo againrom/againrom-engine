@@ -73,7 +73,12 @@ func (mw *mapWorld) advanceUnitShots() {
 	mw.advanceShotTrails()
 }
 
+// shotClock is the tick of id's strike a shot is measured on: the run's own, or
+// the strike's when a live cast run dropped the strike's message (ANIM-313).
 func (mw *mapWorld) shotClock(id sim.EntityID) (int, bool) {
+	if e, ok := mw.entity(id); ok && e.AttackPhase == sim.AttackCharging && mw.shots.run[id] == sim.AttackCasting {
+		return mw.world.WindUpElapsed(id)
+	}
 	return mw.swing[id], mw.shots.physical(id)
 }
 

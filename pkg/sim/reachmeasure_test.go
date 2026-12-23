@@ -1,7 +1,6 @@
 package sim
 
-// strikeDistance is the cell-centre strike distance the reach tests compare
-// against.
+// strikeDistance is the strike distance of two bodies at rest on their cells.
 func strikeDistance(a, t Entity) int32 {
-	return strikeDistanceFrom(reachCellCentre, nil, a, t)
+	return strikeDistanceFrom(reachFinePoint, &World{}, a, t)
 }

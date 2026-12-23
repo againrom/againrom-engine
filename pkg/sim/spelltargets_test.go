@@ -108,13 +108,10 @@ func unbiddenHealWorld(t *testing.T, hostile bool, ally bool) *World {
 	}
 	heal := hlHeal()
 	heal.HealHostile = hostile
-	w := hlWorld(t, 9, acEnemies(t), []SpellRule{heal}, ents...)
-	// The tier ranking is the order of every unit the participant arm leaves.
-	w.game.healArm = healArmNoUnit
-	return w
+	return hlWorld(t, 9, acEnemies(t), []SpellRule{heal}, ents...)
 }
 
-func TestHealHostileLetsAnUnbiddenHealChooseAnEnemyLast(t *testing.T) {
+func TestHealHostileLetsAnUnbiddenHealChooseAnEnemy(t *testing.T) {
 	t.Parallel()
 
 	w := unbiddenHealWorld(t, false, false)
@@ -130,11 +127,8 @@ func TestHealHostileLetsAnUnbiddenHealChooseAnEnemyLast(t *testing.T) {
 
 	w = unbiddenHealWorld(t, true, true)
 	spRunUnbidden(w)
-	if got := spAt(t, w, 3).HP; got <= 60 {
-		t.Errorf("with the flag the own ally holds %d health, want it chosen first", got)
-	}
-	if got := spAt(t, w, 2).HP; got != 20 {
-		t.Errorf("with the flag the enemy holds %d health, want it passed over for the ally", got)
+	if got := spAt(t, w, 2).HP; got <= 20 {
+		t.Errorf("with the flag the nearer enemy holds %d health, want it chosen first", got)
 	}
 }
 

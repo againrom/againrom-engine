@@ -607,9 +607,14 @@ func TestSavedGroupNewPartyOrderAfterGiveUnitSavesAndLoads(t *testing.T) {
 	if actors = newGroupActors(t, f.live.world); actors[newGroupA].Owner != 2 {
 		t.Fatal("production original GiveUnit did not fire")
 	}
-	// A right click orders each selected unit (mapWorld.enqueue).
+	// A right click orders each selected unit (mapWorld.enqueue). The fresh
+	// hero seated at the map edge has no record in this fixture's file.
 	for _, id := range f.live.view.SelectedUnits() {
-		f.live.enqueue(id, 24, 16)
+		for _, e := range actors {
+			if uint32(e.ID) == id {
+				f.live.enqueue(id, 24, 16)
+			}
+		}
 	}
 	f.live.tick()
 	for _, g := range f.live.world.Entities() {
