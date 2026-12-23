@@ -49,5 +49,5 @@ Release tests at the release: `TestReleaseCreatureArmedCastSaveColdLoad`,
 
 ## Open debt
 
-- DIV-2032: a computer mage's full-book draw in a one-shot recovery; DIV-5867: that order's release-tick wait and
+- DIV-2032: a computer mage's full-book draw in a one-shot recovery; DIV-5867 (kept): that order's release-tick wait and
   its actor fields. DIV-2035: an original load of an engine-written armed order.

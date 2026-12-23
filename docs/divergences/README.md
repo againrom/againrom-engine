@@ -123,7 +123,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/client.md` |
 | `docs/divergences/accepted/rom1/combat.md` |
 | `docs/divergences/accepted/rom1/dialogue.md` |
-| `docs/divergences/accepted/rom1/magic.md` |
 | `docs/divergences/accepted/rom1/menus.md` |
 | `docs/divergences/accepted/rom1/saves-actions.md` |
 | `docs/divergences/accepted/rom1/saves-city.md` |
@@ -142,6 +141,7 @@ and adds the new file to the table below.
 | `docs/divergences/closed.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
 | `docs/divergences/owner-accepted/base/client.md` |
+| `docs/divergences/owner-accepted/base/combat.md` |
 | `docs/divergences/owner-accepted/base/dialogue.md` |
 | `docs/divergences/owner-accepted/base/inventory.md` |
 | `docs/divergences/owner-accepted/base/magic.md` |
@@ -161,6 +161,7 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom1/combat.md` |
 | `docs/divergences/owner-accepted/rom1/dialogue.md` |
 | `docs/divergences/owner-accepted/rom1/inventory.md` |
+| `docs/divergences/owner-accepted/rom1/magic-casting.md` |
 | `docs/divergences/owner-accepted/rom1/magic.md` |
 | `docs/divergences/owner-accepted/rom1/menus.md` |
 | `docs/divergences/owner-accepted/rom1/mods.md` |
@@ -182,7 +183,6 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom2/saves.md` |
 | `docs/divergences/owner-accepted/rom2/town.md` |
 | `docs/divergences/unknown/base/client.md` |
-| `docs/divergences/unknown/base/combat.md` |
 | `docs/divergences/unknown/base/magic.md` |
 | `docs/divergences/unknown/base/simulation.md` |
 | `docs/divergences/unknown/rom1/audio.md` |

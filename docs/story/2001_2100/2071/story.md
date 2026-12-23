@@ -55,7 +55,7 @@ Release tests at the release: none of its own; the mission pins move with rules 
 ## Open debt
 
 - DIV-2894 waits for the run `AI-1473` names.
-- DIV-1434 and DIV-6430 wait for the words a dead actor keeps.
-- DIV-1639, DIV-2557 and DIV-2028 each need a saved state of their own.
+- DIV-1434, DIV-6430, DIV-1639 and DIV-2557: the owner keeps them.
+- DIV-2028 needs a saved state of its own.
 - DIV-3097: no shipped start holds a cell that two writers meet.
-- DIV-5585: no claim says what the player sees of the mark.
+- DIV-5585: the owner keeps it.

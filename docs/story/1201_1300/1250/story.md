@@ -39,7 +39,7 @@ fails at tick 7 with the slinger holding an attack target.
 
 ## Open debt
 
-`DIV-1639` names the continuation after the shortcut and the unmeasured native
+`DIV-1639` (kept by the owner) names the continuation after the shortcut and the unmeasured native
 reach of the request from the flee arm. `DIV-1556` keeps the engine's single
 route list against the original's separate static and dynamic lists. The
 release witness proves SAV round trip of the resulting state; it holds no

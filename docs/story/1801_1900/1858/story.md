@@ -59,5 +59,5 @@ Evidence: `review/story1858-route-claim-tail/RESULT-1858.md`.
 
 ## Open debt
 
-- DIV-3557: the near search after a release, the release in play, the group-tick refusal order, Swarm 2's candidates.
+- DIV-3557 (kept): near search after a release, release in play, group-tick refusal order, Swarm 2's candidates.
 - DIV-5879: a Wimpy flee walk clears the member's latch.

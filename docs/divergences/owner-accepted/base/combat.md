@@ -1,0 +1,7 @@
+# Divergences: combat
+
+State: owner accepted. Game: both games and the engine's own surfaces. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-3557 | AI / the claim of a walk the static search refused | Owner (board): keep; no player sees it | `AI-658`, `AI-1112` (High / Medium): a static refusal claims the member's cell and the next Group pass latches it there; when the stand-down releases the claim, the cell word becomes 0 and that pass sends the walk again. `MOVE-292` (High / Medium): the walk after a release searches near cell 0, finds no route and leaves the claim flag as it is, so the member stands unlatched and is refused again until the near search count sends it to the static search | The claim, the latch and the release follow the claims in both games (`claimRoute`, `claimLatch`, `releaseWalkClaim`). After a release the next walk runs the static search at once, is refused, claims the cell again and is latched one Group pass later | UNKNOWN | Left: the Group pass that latches the claim again after a release. It needs a saved search count, the member stands on the same cell in both builds, and `AI-686` (Medium) counted no release in play | The search count kept over a refused walk, which needs a new saved field, and then the near search toward the zeroed cell until that count reaches the static search | ACCEPTED |

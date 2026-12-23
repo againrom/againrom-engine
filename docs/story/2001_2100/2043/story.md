@@ -70,5 +70,5 @@ The campaign scenarios of missions 90, 120, 140 and 150 also run these buildings
 
 - DIV-6832: a run of the original that shows the structure silent after a LOAD.
 - DIV-6834: the damage of a structure's Fire Sacrifice.
-- DIV-6835: the shot is shown one tick after the original's.
+- DIV-6835 (kept by the owner): the shot is shown one tick after the original's.
 - DIV-6836: a trap's and a script's Fire Arrow and Fire Ball are not seen in flight.
