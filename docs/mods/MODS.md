@@ -2605,8 +2605,10 @@ for the whole mission.
 The variables are their own array (DIV-4602). Check 19 reads variable p0;
 actions 3 and 8 set and raise one. A check's result is its own slot, read
 only by the conditions that name the check's id, so a variable never takes a
-check's result. Variable 93 counts the passes, as register 93 does in an
-original map, when the map has at least 94 variables. A condition id that
+check's result. One variable counts the passes, as the same register does in
+an original map: variable 93 in the first game, when the map has at least 94
+variables, and variable 999 in the second game, when the map has at least
+1000. In the second game variable 93 is an ordinary variable. A condition id that
 names no condition node reads 0; an action id that names no action node, or
 the drop location, runs nothing. A subscript past the map's variable count
 reads 0 and writes nothing.

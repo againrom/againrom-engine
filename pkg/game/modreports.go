@@ -324,7 +324,7 @@ func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int) ([]b
 		}
 	}
 	if reward > 0 {
-		parts[len(parts)-1].Body += "\n" + ui.PaymentLine(t.in.Words, reward)
+		parts[len(parts)-1].Body += "\n" + utf8Words(ui.PaymentLine(t.in.Words, reward), selector)
 	}
 	return EncodeInstallTextFile(mod.TalkParts(parts), selector), voices, true
 }

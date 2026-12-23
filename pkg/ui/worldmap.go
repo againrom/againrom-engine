@@ -473,6 +473,17 @@ func drawWorldMapScrollFrame(dst *image.RGBA, r image.Rectangle, top, paper, bot
 	drawFrame(dst, s)
 }
 
+// WorldMapTitleFits reports whether a mission card shows the whole of title,
+// given in the install's alphabet, under font: drawWorldMapCard starts it no
+// further left than 8 pixels in and clips it 7 pixels short of the right edge.
+func WorldMapTitleFits(font *rendertext.Font, title string) bool {
+	if font == nil {
+		return true
+	}
+	w, _ := font.Measure(strings.TrimSpace(title))
+	return w <= worldMapCardW-15
+}
+
 func drawWorldMapCard(dst *image.RGBA, v WorldMapView, index, slot int, title, _ string, _ int) {
 	r := worldMapCardRect(v, index, slot)
 	top, paper, bottom := v.Scroll[0], v.Scroll[1], v.Scroll[2]

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -1160,6 +1161,12 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 		}
 		held = func(name string) bool { _, ok := eventSection(string(text), name); return ok }
 	}
+	// The map's own page serves a message whatever the game's own store is.
+	paged := func(event int32) bool {
+		a := eventTextSource.at(p.Entry.Number, int(event))
+		_, ok := p.Pages[path.Base(a.path)]
+		return st.files != nil && ok
+	}
 	seen := map[int32]bool{}
 	var out []mapHit
 	for _, r := range report.Raises {
@@ -1168,7 +1175,7 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 		}
 		seen[r.Event] = true
 		name := fmt.Sprintf(st.message, r.Event)
-		if held(name) {
+		if held(name) || paged(r.Event) {
 			continue
 		}
 		if st.files == nil && p.Entry.Kind == mod.MissionReplace && c.x.archives != nil && c.x.archives.Containers != nil {

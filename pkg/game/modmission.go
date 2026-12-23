@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
 
@@ -380,7 +381,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 			if pages[name].Source != mod.PageMod {
 				continue
 			}
-			b := EncodeInstallTextFile(pages[name].Bytes, selector)
+			b := EncodeInstallTextFile(modLineEnds(pages[name].Bytes), selector)
 			if placedNamePage(name) {
 				// The names reader takes the install's file bytes; the
 				// other pages are read as the font's.
@@ -881,6 +882,13 @@ func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 	var x *MapInspector
 	var warnings mod.Warnings
 	for _, m := range d.Missions {
+		// The first game's world map draws a row's title on the mission card;
+		// the second game's card takes its own text table.
+		if m.Title != "" && !filesOf(f.Archives.Game()).task.sections &&
+			!ui.WorldMapTitleFits(f.Font.Value(), EncodeModText(m.Title, f.textSelector())) {
+			long := itemFileError(m.Mod, m.File, m.Line, "title %q is wider than the world map card, which cuts it; shorten it", m.Title)
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.title", long, m.Title))
+		}
 		if m.Campaign() && m.Map == "" {
 			continue
 		}
@@ -899,6 +907,11 @@ func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 		for _, finding := range kept.findings {
 			if finding.Error {
 				refusals = append(refusals, finding.Line())
+				continue
+			}
+			// A note that a check does not apply asks nothing of the mod;
+			// the editor's report of the map still lists it.
+			if finding.Rule == ruleSkipped {
 				continue
 			}
 			warning := itemFileError(m.Mod, m.File, m.Line, "map %s: %s", m.Map, finding.Line())

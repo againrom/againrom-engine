@@ -1287,6 +1287,24 @@ func (c TextCode) modTextFile(b []byte, selector int) []byte {
 	return c.FileBytes(EncodeInstallTextFile(b, selector))
 }
 
+// utf8Words is a line of the install's words, held in the install's alphabet,
+// as UTF-8, so that it may join a mod's UTF-8 text before that is encoded
+// whole. A line that does not decode is kept.
+func utf8Words(line string, selector int) string {
+	if u, ok := DecodeInstallTextFile([]byte(line), selector); ok {
+		return string(u)
+	}
+	return line
+}
+
+// modLineEnds is a mod's text file with every line ended by CR LF, the ends
+// the dialogue part reader, the section reader and the line breaker take. A
+// mod may write either.
+func modLineEnds(b []byte) []byte {
+	lf := bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
+	return bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))
+}
+
 // modNamesPage is modTextFile for a mod's names page. A page that is neither
 // UTF-8 nor DOS Cyrillic is in the install's own file bytes and keeps them.
 func (c TextCode) modNamesPage(b []byte, selector int) []byte {

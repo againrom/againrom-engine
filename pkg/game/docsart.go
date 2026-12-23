@@ -168,7 +168,7 @@ func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 			out = append(out, ui.DocumentPage{Picture: rgbaOf(img), Entry: id})
 			continue
 		}
-		text, err := encodeSaveLabel(e.Text, s.f.textSelector())
+		text, err := encodeSaveLabel(plainForm(e.Text), s.f.textSelector())
 		if err != nil || text == "" {
 			continue
 		}

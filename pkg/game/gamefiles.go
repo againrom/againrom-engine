@@ -358,6 +358,11 @@ var secondGameFiles = gameFiles{
 	menuLayout:            menu.SecondLayout,
 	task:                  missionTextPages{sections: true},
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
+		// A page at the first game's address is a map's own, which a mod
+		// serves there; it goes before the mission text's section.
+		if page, ok := ReadEventText(src, mission, event); ok {
+			return page, true
+		}
 		text := installText(src, missionTextSource.at(mission), InstallTextCode(src, e))
 		if !text.present() {
 			return nil, false

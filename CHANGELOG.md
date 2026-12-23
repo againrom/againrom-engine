@@ -180,6 +180,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A second timed potion now keeps the larger strength and the longer time of the two instead of replacing them.
 - [BASE] The map editor calls a building's hit points by name, sets the map's starting time in hours and minutes, lets you type a player's number, and saves the map's script count.
 - [BASE] A save made while a mod's tavern offer has waited two missions or more now loads; such a save is a .savx file. Before, the game refused to load it.
+- [ROM1] On the Russian install a mod's quest talk with a payment line, and the letter yo in the documents panel, are drawn correctly.
 
 ### For map makers and modders
 
@@ -235,6 +236,10 @@ modder or developer can notice gets no entry.
 - [BASE] A mod's table of spell damage now deals its whole number, however large, in flight, on an area and on buildings; before, Fire Ball and flying spells lost part of a large number. In such a table the word own leaves a row to the game's own rule.
 - [BASE] The book now shows Darkness with its minus sign when a mod gives the spell a table of strength; before, the sign turned.
 - [BASE] The Spells page of the mod window now shows and edits a spell's tables of power, damage, range, duration and strength of effect, row by row, with the game's own numbers beside yours. Before, these tables were written in the mod's file by hand.
+- [BASE] A mod's install texts may end lines with LF or CRLF; before, LF lost the first part or the pages.
+- [ROM2] Message pages beside a mod's map are now shown in play.
+- [ROM1] The mod check names a mission title that the world map card cuts.
+- [ROM2] The mod check no longer warns that a map rule was not run; the mod guide states that variable 999, not 93, counts the passes.
 
 ### For developers
 
