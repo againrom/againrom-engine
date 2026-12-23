@@ -65,7 +65,7 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 		if stage != 0 || order.RepairStage != 0 {
 			return gap("actor stage skips original order-key repair")
 		}
-		key, err := savedCurrentOrderActorKey(state, entities, id)
+		key, err := savedCurrentOrderActorKey(state, nil, entities, id)
 		if err != nil {
 			return gap(err.Error())
 		}
@@ -104,7 +104,7 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 		if !bound || target == actor.ID {
 			return gap("escort has no distinct bound target")
 		}
-		key, err := savedCurrentOrderActorKey(state, entities, target)
+		key, err := savedCurrentOrderActorKey(state, nil, entities, target)
 		if err != nil {
 			return gap(err.Error())
 		}
@@ -126,7 +126,9 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 	return "", projectSavedOrderFields(&state.Document.Objects[index-1], current)
 }
 
-func savedCurrentOrderActorKey(state *SnapshotSAVDocument, entities []sim.Entity, target sim.EntityID) (uint32, error) {
+// savedCurrentOrderActorKey is the key of target's record in state: its bound
+// actor record, or the dead root of a body the World w still holds.
+func savedCurrentOrderActorKey(state *SnapshotSAVDocument, w *sim.World, entities []sim.Entity, target sim.EntityID) (uint32, error) {
 	found := false
 	for _, e := range entities {
 		if e.ID == target {
@@ -149,6 +151,13 @@ func savedCurrentOrderActorKey(state *SnapshotSAVDocument, entities []sim.Entity
 			if m.Bound && m.EntityID == target {
 				index = m.ObjectIndex
 				break
+			}
+		}
+	}
+	if index == 0 && w != nil {
+		for _, d := range w.OriginalDeadActors() {
+			if d.ID == target {
+				index = currentDeadSourceIndex(state, d)
 			}
 		}
 	}

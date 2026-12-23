@@ -139,7 +139,7 @@ func loadedActorLinkKey(state, loaded *SnapshotSAVDocument, world *sim.World, en
 	if target == 0 {
 		return 0
 	}
-	written, err := savedCurrentOrderActorKey(state, entities, target)
+	written, err := savedCurrentOrderActorKey(state, world, entities, target)
 	if err != nil {
 		return 0
 	}

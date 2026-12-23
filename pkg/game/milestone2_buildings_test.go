@@ -190,6 +190,16 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 	return wants, links, nil
 }
 
+// buildingTakesMapOwner names the owner of a Building whose Reference names no
+// Player of its file, as an early Againrom SAV writes it: the mission map's.
+func buildingTakesMapOwner(live *sim.Structure, key uint32, sources []sim.SavedStructure, ms *Mission) {
+	for _, s := range sources {
+		if live.Owner == 0 && s.SourceKey == key && s.HasAuthored {
+			live.Owner = uint32(uint16(ms.Map.Objects[s.AuthoredIndex].Field0E))
+		}
+	}
+}
+
 func buildings1145Differences(wants []building1145Want, links map[uint16]uint32, structures []sim.Structure, sources []sim.SavedStructure, cells []sim.SavedStructureCell, present bool) []string {
 	var differences []string
 	add := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }

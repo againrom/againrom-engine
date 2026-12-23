@@ -35,6 +35,9 @@ func TestMilestone2Buildings(t *testing.T) {
 			}
 		}
 		sources, liveCells, present := ms.World.SavedStructures()
+		for i := range want {
+			buildingTakesMapOwner(&want[i].live, want[i].source.SourceKey, sources, ms)
+		}
 		for _, difference := range buildings1145Differences(want, links, ms.World.Structures(), sources, liveCells, present) {
 			mismatches++
 			t.Error(difference)

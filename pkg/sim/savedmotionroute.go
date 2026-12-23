@@ -38,7 +38,8 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 // whatever lists it carries. A walk keeps the lists only while its destination
 // is the one its last static search was for, else that search runs anew and its
 // count restarts (MOVE-130). With no static node left it goes on to that
-// search's end (MOVE-208), where the static list always ends (AI-1112). This
+// search's end (MOVE-208), where the static list always ends (AI-1112); an
+// order that names no destination asks no walk to it. This
 // engine's saves may name no searched target, or keep an older walk's list: a
 // list is walked only where it ends at the cell the words name.
 func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal cell, anew, ok bool) {
@@ -57,6 +58,10 @@ func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal ce
 	known := false
 	if o := w.savedOrder(e.ID); o != nil {
 		switch kind, asked, last := o.Raw[8], binary.LittleEndian.Uint16(o.Raw[10:]), readWalkClaim(&m.Mover); {
+		case (kind == 5 || kind == 8) && (o.Raw[9] == 1 || o.Raw[9] == 2):
+			// The strike or the cast already runs: no step of it walks, and a
+			// route left from the approach stays unused (UNIT-625, SAV-1807).
+			return nil, nil, cell{}, false, false
 		case kind == 5 || kind == 8:
 		case kind != 1:
 			return nil, nil, cell{}, false, false
@@ -68,7 +73,7 @@ func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal ce
 			near = nil // no search of this engine listed a step
 		case asked != 0 && asked != last.Target:
 			far, near, goal, known, anew = nil, nil, unpackCell(asked), true, true
-		case last.Claim != 0:
+		case asked != 0 && last.Claim != 0:
 			goal, known = unpackCell(last.Claim), true
 			if len(far) > 0 && !endsAt(far, goal) {
 				far, near = nil, nil

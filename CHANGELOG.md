@@ -234,6 +234,9 @@ modder or developer can notice gets no entry.
 - [ROM2] A hero who enters mission 80 alone no longer wins it at once: he can fight there and carry the crown home.
 - [ROM1] After a load, a unit that had turned to look around keeps facing the way it was saved; before, it turned back.
 - [ROM1] A unit saved while walking goes on after a load at once and to the place it was ordered to; before, some units stood still for a moment or set off to an older place.
+- [ROM1] A unit saved in the middle of a shot or a blow goes on shooting in time after a load; before, some set off along an old path once the blow was done, and the next shot came late.
+- [ROM1] A unit saved while it strikes a fallen enemy whose body still lies there keeps striking after a load; before, the attack could be lost.
+- [ROM2] A unit saved at the moment it sets off keeps the cell it is about to enter after a load; before, the cell was free for another unit.
 
 ### For map makers and modders
 

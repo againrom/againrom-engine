@@ -11,7 +11,7 @@ func currentActionTargetKey(state *SnapshotSAVDocument, w *sim.World, id sim.Ent
 	if kind == sim.AttackTargetUnit {
 		for _, e := range w.Entities() {
 			if e.ID == id {
-				return savedCurrentOrderActorKey(state, w.Entities(), id)
+				return savedCurrentOrderActorKey(state, w, w.Entities(), id)
 			}
 		}
 		return 0, nil // removed target: exact absent endpoint in the supplement
@@ -164,7 +164,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		key := uint32(0)
 		if !atCell {
 			var err error
-			key, err = savedCurrentOrderActorKey(state, w.Entities(), target)
+			key, err = savedCurrentOrderActorKey(state, w, w.Entities(), target)
 			if err != nil {
 				// A target removed during the same tick is explicitly absent in
 				// the continuation, not a dangling numeric pointer in the wire.
@@ -318,7 +318,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				stateCode = 0xe
 			} else {
 				var err error
-				target, err = savedCurrentOrderActorKey(state, w.Entities(), c.Target)
+				target, err = savedCurrentOrderActorKey(state, w, w.Entities(), c.Target)
 				if err != nil {
 					return err
 				}

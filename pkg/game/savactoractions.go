@@ -57,7 +57,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		credit := uint32(0)
 		var err error
 		if e.HasKillCredit {
-			credit, err = savedCurrentOrderActorKey(state, entities, e.KillCreditSource)
+			credit, err = savedCurrentOrderActorKey(state, world, entities, e.KillCreditSource)
 			if err != nil {
 				return worldSaveUnsupportedf("actor %d credit: %v", e.ID, err)
 			}
@@ -472,9 +472,15 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			if s, ok := savedVictimStructure(ms.World, value("U5C")); ok && !a.HasTarget {
 				a.Target, a.TargetKind, a.HasTarget = s, sim.AttackTargetStructure, true
 			}
-			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget && (phase == 5 || phase == 7) {
-				// A late corpse has no action record; its order stays on the body.
-				holdBodyOrder(held, byIDForTargeting, b.EntityID, body, phase, value("U6C"), value("U136"))
+			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget {
+				// The word maps to a dead actor of the file as to a living one
+				// (SAV-1262): the strike goes on. A body the World holds no
+				// entity for keeps the order's words alone.
+				if _, a.HasTarget = byIDForTargeting[body]; a.HasTarget {
+					a.Target = body
+				} else if phase == 5 || phase == 7 {
+					holdBodyOrder(held, byIDForTargeting, b.EntityID, body, phase, value("U6C"), value("U136"))
+				}
 			}
 			if a.HasTarget && a.TargetKind == sim.AttackTargetUnit && a.Target == b.EntityID {
 				// A boundary-phase idle actor (AreaDamage1164/1111/1170 corpus

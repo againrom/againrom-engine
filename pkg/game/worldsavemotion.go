@@ -23,6 +23,13 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 		if world.ApplyMover(a.EntityID, &m.Mover) {
 			constructed[a.EntityID] = true
 		} else if present {
+			// No motion is projected here; a claim the World keeps still
+			// travels in the actor's own Mover.
+			mover, err := savedMotionRaw(&state.Document.Objects[a.ObjectIndex-1], "U154", 180)
+			if err != nil {
+				return err
+			}
+			world.ApplyMover(a.EntityID, (*[180]byte)(mover))
 			continue
 		}
 		motions = append(motions, m)

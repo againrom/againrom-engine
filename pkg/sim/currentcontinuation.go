@@ -47,6 +47,11 @@ func (w *World) RestoreCurrentContinuation(policy *CurrentWorldPolicy, values ma
 			if e.CorpseDecayed && !values[e.ID].CorpseDecayed && e.legacySpentCorpse() {
 				next.finishLegacyTeardown(i)
 			}
+			// An older save's registry holds a native pack's length here; the
+			// actor's own index is the current one, and the next SAVE writes it.
+			if c := next.savedObjects.container(next.savedPackOwner(i)); c != nil && c.Present && e.Alive() && !e.ActorLoad.Present {
+				c.InsertIndex = next.savedPackIndex(i)
+			}
 		}
 	}
 	*w = next

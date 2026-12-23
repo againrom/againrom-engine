@@ -214,7 +214,13 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 // binds the last; a key with none has no root and the body is not written
 // (DIV-6681).
 func currentDeadSourceRoot(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (*sav.DocumentRecordData, error) {
-	var index uint16
+	if index := currentDeadSourceIndex(state, d); index != 0 {
+		return &state.Document.Objects[index-1], nil
+	}
+	return nil, nil
+}
+
+func currentDeadSourceIndex(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (index uint16) {
 	for _, root := range state.Document.DeadActors {
 		if root == 0 || int(root) > len(state.Document.Objects) {
 			continue
@@ -224,10 +230,7 @@ func currentDeadSourceRoot(state *SnapshotSAVDocument, d sim.OriginalDeadRecord)
 			index = root
 		}
 	}
-	if index == 0 {
-		return nil, nil
-	}
-	return &state.Document.Objects[index-1], nil
+	return index
 }
 
 func projectDeadContainer(r *sav.DocumentRecordData, d sim.OriginalDeadRecord) {

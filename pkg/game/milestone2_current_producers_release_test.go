@@ -327,6 +327,17 @@ func producerFighterBasis(t *testing.T, w *sim.World, id sim.EntityID, fighter b
 	}
 }
 
+// producerStriker is producerBasis for a Building attack. A mage with a spell
+// weapon casts at a Building (MAGIC-516), so the actor holds no mana and
+// strikes.
+func producerStriker(t *testing.T, w *sim.World, id sim.EntityID) {
+	t.Helper()
+	producerBasis(t, w, id, true)
+	if err := w.ImportOriginalActorPools([]sim.OriginalActorPools{{ID: id, HP: 37, MaxHP: 123}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func cellProducer1162Differences(w *sim.World, state *SnapshotSAVDocument) []string {
 	if state == nil || state.Document == nil {
 		return []string{"missing cell Document"}
@@ -531,7 +542,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		// the controlled pool subcase with a fighter's zero mana maximum before
 		// the separate physical-XP action. The installed weapon rider still runs
 		// after the physical component: its prepared child now lands separately.
-		// This controlled first attack removes5 physical HP and then6 rider HP:
+		// This controlled first attack removes5 physical HP and then9 rider HP:
 		// the rider payload's resolver takes the physical step's draws before
 		// its spread draw (MAGIC-301), so the spread reads a later word.
 		producerFighterBasis(t, f.live.world, actor, true)
@@ -565,7 +576,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		}
 		e = producerEntity(t, f.live.world, actor)
 		victim = producerEntity(t, f.live.world, target)
-		if e.SkillXP != ([6]int32{11, 22, 33, 4, 55, 66}) || e.ActorLoad.Source.Experience != 0x12340004 || binary.LittleEndian.Uint16(e.ActorLoad.Source.Base[8:]) != 1 || victim.HP != beforeTarget.HP-11 {
+		if e.SkillXP != ([6]int32{11, 22, 33, 4, 55, 66}) || e.ActorLoad.Source.Experience != 0x12340004 || binary.LittleEndian.Uint16(e.ActorLoad.Source.Base[8:]) != 1 || victim.HP != beforeTarget.HP-14 {
 			t.Fatalf("first blow XP/base/HP: XP%v base%d target%d->%d type%d band%v relation%d fighter%v phase%d credit%d/%v", e.SkillXP, binary.LittleEndian.Uint16(e.ActorLoad.Source.Base[8:]), beforeTarget.HP, victim.HP, e.TypeID, sim.InPersistBand(e.TypeID), f.live.world.Relations().Byte(1, 5), e.ActorLoad.Source.Fighter, e.AttackPhase, victim.KillCreditSource, victim.HasKillCredit)
 		}
 		current := producer1162Snapshot(t, f)
@@ -643,7 +654,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 				}
 			}
 		}
-		t.Log("current HP37->30, fractions13->37/27->35; first installed-weapon attack12 HP including rider, XP slot3 0->4/base0->1/aggregate+4;15 stale field/block/loss controls; changed SAVE/fresh LOAD/next5 ticks")
+		t.Log("current HP37->30, fractions13->37/27->35; first installed-weapon attack14 HP including rider, XP slot3 0->4/base0->1/aggregate+4;15 stale field/block/loss controls; changed SAVE/fresh LOAD/next5 ticks")
 	})
 	t.Run("P3 Cells Building", func(t *testing.T) {
 		f, app, path, _ := producerSAVLoad(t)
@@ -660,7 +671,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		}
 		installTestScript(t, f, quiet)
 		const actor sim.EntityID = 35
-		producerBasis(t, f.live.world, actor, true)
+		producerStriker(t, f.live.world, actor)
 		if err := f.live.world.HeadlessPlace(actor, 32, 49); err != nil {
 			t.Fatal(err)
 		}
@@ -669,8 +680,8 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 			sim.Step(f.live.world, nil)
 		}
 		current := producer1162Snapshot(t, f)
-		if d := buildingProducer1162Differences(f.live.world, current.SavedDocument, 4, 985); len(d) != 0 {
-			t.Fatal("literal first structure blow1000->985", f.live.world.Structures()[4].Field42, d)
+		if d := buildingProducer1162Differences(f.live.world, current.SavedDocument, 4, 984); len(d) != 0 {
+			t.Fatal("literal first structure blow1000->984", f.live.world.Structures()[4].Field42, d)
 		}
 		if d := cellProducer1162Differences(f.live.world, current.SavedDocument); len(d) != 0 {
 			t.Fatal(d)
@@ -700,7 +711,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 					}
 				}
 			}
-			if len(cellProducer1162Differences(f.live.world, bad))+len(buildingProducer1162Differences(f.live.world, bad, 4, 985)) == 0 {
+			if len(cellProducer1162Differences(f.live.world, bad))+len(buildingProducer1162Differences(f.live.world, bad, 4, 984)) == 0 {
 				t.Fatal("stale cell/structure control accepted", field)
 			}
 		}
@@ -708,22 +719,22 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		if d := cellProducer1162Differences(fresh.live.world, fresh.live.mission.state.savedDocument); len(d) != 0 {
 			t.Fatal("fresh stored cells", d)
 		}
-		if d := buildingProducer1162Differences(fresh.live.world, fresh.live.mission.state.savedDocument, 4, 985); len(d) != 0 {
+		if d := buildingProducer1162Differences(fresh.live.world, fresh.live.mission.state.savedDocument, 4, 984); len(d) != 0 {
 			t.Fatal("fresh stored building", d)
 		}
-		if d := append(cellProducer1162Differences(f.live.world, fresh.live.mission.state.savedDocument), buildingProducer1162Differences(f.live.world, fresh.live.mission.state.savedDocument, 4, 985)...); len(d) != 0 {
+		if d := append(cellProducer1162Differences(f.live.world, fresh.live.mission.state.savedDocument), buildingProducer1162Differences(f.live.world, fresh.live.mission.state.savedDocument, 4, 984)...); len(d) != 0 {
 			t.Fatal("written Document differs from changed live cells or building", d)
 		}
 		lost := loadAlteredSAV(t, written, func(doc *sav.DocumentData) bool {
 			for _, index := range doc.World.Buildings {
 				r := &doc.Objects[index-1]
-				if v, err := savedStructureValue(r, "B42"); err == nil && v == 985 {
+				if v, err := savedStructureValue(r, "B42"); err == nil && v == 984 {
 					return savedStructureSetValue(r, "B42", 1000) == nil
 				}
 			}
 			return false
 		})
-		if d := buildingProducer1162Differences(f.live.world, lost.live.mission.state.savedDocument, 4, 985); len(d) == 0 {
+		if d := buildingProducer1162Differences(f.live.world, lost.live.mission.state.savedDocument, 4, 984); len(d) == 0 {
 			t.Fatal("loss control: a SAV with Building4 B42 restored to 1000 still matches")
 		}
 		if err := fresh.live.world.RestoreScriptProgram(quiet); err != nil {
@@ -745,7 +756,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 				}
 			}
 		}
-		t.Log("untouched original next20 ticks change planes/nodes; controlled attack placement near32,49; complete current block/52-byte cell oracle; Building4 first physical blow1000->985;4 stale/loss controls; changed SAVE/fresh LOAD/next5 ticks")
+		t.Log("untouched original next20 ticks change planes/nodes; controlled attack placement near32,49; complete current block/52-byte cell oracle; Building4 first physical blow1000->984;4 stale/loss controls; changed SAVE/fresh LOAD/next5 ticks")
 	})
 	t.Run("P3 Building After Move", func(t *testing.T) {
 		f, _, _, _ := producerSAVLoad(t)
@@ -759,8 +770,8 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		installTestScript(t, f, quiet)
 		const actor sim.EntityID = 35
 		w := f.live.world
-		producerBasis(t, w, actor, true)
-		if err := w.HeadlessPlace(actor, 32, 49); err != nil {
+		producerStriker(t, w, actor)
+		if err := w.HeadlessPlace(actor, 34, 49); err != nil {
 			t.Fatal(err)
 		}
 		// The walk helpers wait out a crossing; this order must arrive during
@@ -787,7 +798,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		}
 		e, _ := w.Entity(actor)
 		t.Logf("first blow after %d ticks: 1000->%d, attack held %v", n, w.Structures()[4].Field42, e.HasAttackTarget)
-		if w.Structures()[4].Field42 != 985 || !e.HasAttackTarget {
+		if w.Structures()[4].Field42 != 984 || !e.HasAttackTarget {
 			t.Fatal("attack given during the move did not land", w.Structures()[4].Field42)
 		}
 	})

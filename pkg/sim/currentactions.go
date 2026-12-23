@@ -125,6 +125,9 @@ func (w *World) syncCurrentActorCarriers(i int) {
 		if held {
 			m.ActorAction = 3
 		}
+	} else if m != nil && m.Current && m.ActorAction == 3 && e.Alive() && e.HasAttackTarget && e.AttackPhase == AttackBoundaryTwo &&
+		e.Transit == 0 && !e.Turning() && !w.motionActive(e.ID) {
+		m.ActorAction = 0 // the strike is over: SAVE writes no action for it
 	}
 	if m != nil && !m.Current && e.Alive() && !e.OffMap {
 		moverBodies[w.game.movers].storeWalk(*e, w.pursuitWalkOf(*e), &m.Mover)
