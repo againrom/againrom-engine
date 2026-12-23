@@ -155,7 +155,7 @@ func TestReleaseNativeCityPlayerConstruction(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				raw, err := f.ExportNativeCitySave(s, "Player construction")
+				raw, err := f.ExportCurrentSave(s, "Player construction")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -179,7 +179,7 @@ func TestReleaseNativeCityPlayerConstruction(t *testing.T) {
 		}{{0, 0}, {1, 2}, {2, 1}, {9, 2}} {
 			s.ApplicationState = &SnapshotApplicationState{Version: 1, View: view, Baseline: view, Original: OriginalStateData{Formation: tc.setting}}
 			before := cloneApplicationState(s.ApplicationState)
-			raw, err := f.ExportNativeCitySave(s, "Stored choice")
+			raw, err := f.ExportCurrentSave(s, "Stored choice")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -208,7 +208,7 @@ func TestReleaseNativeCityPlayerConstruction(t *testing.T) {
 			}
 			before := f.live.world.Hash()
 			pending := append(f.live.pending[:0:0], f.live.pending...)
-			raw, err := f.ExportCurrentWorldSave(s, "Current formation")
+			raw, err := f.ExportCurrentSave(s, "Current formation")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -232,7 +232,7 @@ func TestReleaseNativeCityPlayerConstruction(t *testing.T) {
 	})
 	t.Run("current_town_return_seed", func(t *testing.T) {
 		f, s := playerConstructorSourceN4(t)
-		raw, err := f.ExportNativeCitySave(s, "Player constructor proof")
+		raw, err := f.ExportCurrentSave(s, "Player constructor proof")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -262,7 +262,7 @@ func TestReleaseNativeCityPlayerConstruction(t *testing.T) {
 				t.Fatal("preserved old-constructor discriminator changed")
 			}
 			f, s := playerConstructorSourceN4(t)
-			raw, err := f.ExportNativeCitySave(s, "Player constructor proof")
+			raw, err := f.ExportCurrentSave(s, "Player constructor proof")
 			if err != nil {
 				t.Fatal(err)
 			}

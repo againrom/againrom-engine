@@ -243,9 +243,9 @@ func townReturnCycle1168(t *testing.T, f *FrontEnd, private, before, after strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	export := f.ExportNativeCitySave
+	export := f.ExportCurrentSave
 	if f.originalCity != nil {
-		export = f.ExportOriginalSave
+		export = f.ExportCurrentSave
 	}
 	control := s
 	control.Offered = 0
@@ -393,7 +393,7 @@ func TestReleaseTownReturnImportedActorReturn1168(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.ExportOriginalSave(s, label)
+	_, err = f.ExportCurrentSave(s, label)
 	if err != nil {
 		t.Fatal("current same-graph return refused", err)
 	}

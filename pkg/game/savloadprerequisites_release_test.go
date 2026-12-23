@@ -25,7 +25,7 @@ func TestReleaseSAVOriginalLoadPrerequisites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := f.ExportCurrentWorldSave(snapshot, "fresh world")
+		raw, err := f.ExportCurrentSave(snapshot, "fresh world")
 		if err != nil {
 			t.Fatal(err)
 		}

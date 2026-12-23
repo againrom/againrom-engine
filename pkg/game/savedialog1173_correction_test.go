@@ -115,7 +115,7 @@ func saveDialogRepeatedSuffix(t *testing.T) {
 				if _, exists := previous[name]; exists {
 					continue
 				}
-				raw, _, err := f.playerCitySave(s, "Previous town")
+				raw, _, err := f.playerMissionSave(s, "Previous town")
 				if err != nil {
 					t.Fatal(err)
 				}

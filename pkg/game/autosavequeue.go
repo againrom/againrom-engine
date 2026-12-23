@@ -126,6 +126,37 @@ func (q *autosaveQueue) take(timed bool) []autosaveResult {
 	return out
 }
 
+// queuedSave is one save the game takes by itself.
+type queuedSave struct {
+	route   string // names the capture to an observer
+	timed   bool   // the outcome the player is shown
+	failure string // leads the message of a failure that is not timed
+	write   func(view *FrontEnd, s Snapshot) error
+}
+
+// queueSave captures the running game on the frame thread and queues the
+// export and the write. Its error is the capture's.
+func (f *FrontEnd) queueSave(save queuedSave, onMap bool, q *autosaveQueue, observers []func(string, Snapshot)) error {
+	var captured Snapshot
+	err := f.captureSave(captureTimer, onMap, func(s Snapshot, _ string) error {
+		captured = s
+		return nil
+	})
+	if err != nil {
+		return f.playerSaveError(err)
+	}
+	notifySaveCapture(observers, save.route, captured)
+	view, captured := f.detachedExporter(captured)
+	q.submit(f.runsAutosaveInline(), save.timed, save.failure, func() autosaveResult {
+		result := autosaveResult{timed: save.timed, err: save.write(view, captured)}
+		if result.err != nil && !save.timed {
+			result.message = save.failure + view.playerSaveError(result.err).Error()
+		}
+		return result
+	})
+	return nil
+}
+
 // detachedExporter returns a front end, and the snapshot to export through it,
 // that share nothing the frame thread writes after this call. The export reads
 // from the front end the install tables, the campaign definition, the mission's

@@ -10,7 +10,7 @@ import (
 // docs/divergences approximation a city SAV export actually used (DIV-1319,
 // DIV-1320, DIV-1321, DIV-1322), or "" when none applied. It only reads state
 // a writer already decided a few lines earlier (fameForOriginal,
-// ExportNativeCitySave's DIV-1320 fallback, citySaveAdvisory); it refuses
+// ExportCurrentSave's DIV-1320 fallback, citySaveAdvisory); it refuses
 // nothing itself. A mission-path export (world != nil) gets no notice of its
 // own here; playerMissionSave folds that empty result into its own DIV-1334
 // disclosure instead.

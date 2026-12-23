@@ -108,7 +108,7 @@ func TestReleaseFogStampAfterColdLoad(t *testing.T) {
 		if err != nil {
 			t.Fatal(label, err)
 		}
-		out, err := f.ExportCurrentWorldSave(snapshot, name)
+		out, err := f.ExportCurrentSave(snapshot, name)
 		if err != nil {
 			t.Fatal(label, err)
 		}

@@ -391,7 +391,7 @@ func TestReleaseCreatureSpellSaveColdLoadCastsNext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := f.ExportCurrentWorldSave(snapshot, "creature cast")
+	saved, err := f.ExportCurrentSave(snapshot, "creature cast")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -290,9 +290,3 @@ func boundCitySnapshot(v reflect.Value, budget *citySnapshotBudget, depth int) e
 	}
 	return nil
 }
-
-// ExportOriginalSave retains the established API name for the current SAV
-// producer; no original-city state selects a separate writer.
-func (f *FrontEnd) ExportOriginalSave(s Snapshot, label string) ([]byte, error) {
-	return f.ExportCurrentSave(s, label)
-}

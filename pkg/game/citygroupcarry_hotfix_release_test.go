@@ -34,7 +34,7 @@ func writtenTownData(t *testing.T, f *FrontEnd) sav.CityData {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := f.ExportOriginalSave(snapshot, "groups")
+	raw, err := f.ExportCurrentSave(snapshot, "groups")
 	if err != nil {
 		t.Fatal(err)
 	}

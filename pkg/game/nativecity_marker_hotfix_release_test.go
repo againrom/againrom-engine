@@ -114,9 +114,9 @@ func TestReleaseNativeCityMarkerResourcePaths(t *testing.T) {
 			}
 			var repaired []byte
 			if onMap {
-				repaired, err = g.ExportCurrentWorldSave(captured, "Repaired markers")
+				repaired, err = g.ExportCurrentSave(captured, "Repaired markers")
 			} else {
-				repaired, _, err = g.playerCitySave(captured, "Repaired markers")
+				repaired, _, err = g.playerMissionSave(captured, "Repaired markers")
 			}
 			if err != nil {
 				t.Fatal(err)

@@ -416,11 +416,7 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 		var path string
 		err := f.captureSave(captureCommitted, onMap, func(s Snapshot, label string) error {
 			notifySaveCapture(observers, "manual", s)
-			encoded, err := encodeSaveLabel(label, f.textSelector())
-			if err != nil {
-				return err
-			}
-			b, err := f.ExportCurrentSave(s, encoded)
+			b, _, err := f.playerMissionSave(s, label)
 			if err != nil {
 				return err
 			}

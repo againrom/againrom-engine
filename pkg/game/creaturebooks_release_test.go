@@ -448,7 +448,7 @@ func TestReleaseCreatureArmedCastSaveColdLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := f.ExportCurrentWorldSave(snapshot, "armed creature")
+	saved, err := f.ExportCurrentSave(snapshot, "armed creature")
 	if err != nil {
 		t.Fatal(err)
 	}

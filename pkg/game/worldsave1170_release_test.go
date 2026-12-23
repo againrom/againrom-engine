@@ -139,7 +139,7 @@ func TestReleaseCurrentWorldSAV1170(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := f.ExportCurrentWorldSave(s, "1170 current world")
+	out, err := f.ExportCurrentSave(s, "1170 current world")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,9 +282,9 @@ func TestReleaseCurrentWorldDeadRandomRefusal1170(t *testing.T) {
 	}
 	// DIV-1202 replaced the refusal this test used to require with an authored
 	// exact carrier, /CurrentState/AgainromRng: an advanced native random
-	// stream now has a lossless SAV leaf and ExportCurrentWorldSave no longer
+	// stream now has a lossless SAV leaf and ExportCurrentSave no longer
 	// refuses on its account.
-	exported, err := f.ExportCurrentWorldSave(s, "current corpse")
+	exported, err := f.ExportCurrentSave(s, "current corpse")
 	if err != nil {
 		t.Fatal("advanced random stream must no longer refuse SAV export", err)
 	}
@@ -374,7 +374,7 @@ func TestReleaseCurrentWorldEffectSAV1170(t *testing.T) {
 	if len(want) == 0 {
 		t.Fatal("final zero pulse lost attachments")
 	}
-	out, err := f.ExportCurrentWorldSave(s, "zero Light pulse")
+	out, err := f.ExportCurrentSave(s, "zero Light pulse")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +404,7 @@ func TestReleaseCurrentWorldEffectSAV1170(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err = cold.ExportCurrentWorldSave(s, "expired Light")
+	out, err = cold.ExportCurrentSave(s, "expired Light")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -143,7 +143,7 @@ func TestCurrentCityOpaqueHumanTailsFollowFieldAuthority(t *testing.T) {
 			roundtrip := func(tails [3][2]byte) sav.DocumentData {
 				t.Helper()
 				before := mapload.CloneParty(s.Party)
-				raw, err := f.ExportOriginalSave(s, "current opaque Human tails")
+				raw, err := f.ExportCurrentSave(s, "current opaque Human tails")
 				if err != nil {
 					t.Fatal(err)
 				}

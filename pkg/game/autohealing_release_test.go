@@ -198,7 +198,7 @@ func autoHealingCarriedOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _, err := f.playerCitySave(snapshot, "Changed healing")
+	raw, _, err := f.playerMissionSave(snapshot, "Changed healing")
 	if err != nil {
 		t.Fatal("changed healing city SAV", err)
 	}

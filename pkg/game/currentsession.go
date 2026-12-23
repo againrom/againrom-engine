@@ -252,7 +252,10 @@ func validateCurrentSession(s *currentSessionData) error {
 }
 
 func fameFromCurrentTown(t *Town, s *currentSessionData) SnapshotFame {
-	fame := fameFromTown(t)
+	var fame SnapshotFame
+	if t != nil && t.progress != nil {
+		fame = SnapshotFame{Known: t.progress.scoreEventsKnown, Time: t.progress.missionTime, Events: t.progress.scoreEvents}
+	}
 	if s != nil && s.Fame != nil {
 		fame.Known = s.Fame.Known
 		if r := s.Fame.Result; r != nil {

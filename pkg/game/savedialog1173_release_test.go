@@ -261,7 +261,7 @@ func saveOriginalMissionReturnFile(t *testing.T, path, hash string, travel int) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _, err := f.playerCitySave(s, "Returned from original mission")
+	encoded, _, err := f.playerMissionSave(s, "Returned from original mission")
 	if err != nil {
 		t.Fatal("ordinary SAV after returning from original mission", err)
 	}
@@ -297,7 +297,7 @@ func saveOriginalMissionReturnFile(t *testing.T, path, hash string, travel int) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := h.playerCitySave(next, "Cold SAV to SAV"); err != nil {
+	if _, _, err := h.playerMissionSave(next, "Cold SAV to SAV"); err != nil {
 		t.Fatal("town SAV lost SAV continuity", err)
 	}
 }

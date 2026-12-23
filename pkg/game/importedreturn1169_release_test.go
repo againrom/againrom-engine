@@ -429,7 +429,7 @@ func TestReleaseImportedLoot1172ControlledRetainedGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.ExportOriginalSave(s, label); err != nil {
+	if _, err = f.ExportCurrentSave(s, label); err != nil {
 		t.Fatal("current item graph refused", err)
 	}
 	save, _, _ := f.SaveSeams(SaveStore{Dir: t.TempDir()}, OriginalStore{}, nil)
@@ -626,7 +626,7 @@ func TestReleaseImportedReturn1169LossControls(t *testing.T) {
 				current.Party[i] = mapload.CloneParty([]mapload.PartyMember{r.Member})[0]
 			}
 		}
-		raw, err := state.marshal(f, current, label)
+		raw, err := f.ExportCurrentSave(current, label)
 		if err != nil {
 			t.Fatal("changed current modifier refused", err)
 		}

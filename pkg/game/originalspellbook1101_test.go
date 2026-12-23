@@ -125,7 +125,7 @@ func TestMageCityTrainDerivesAllFieldsAndOrdinarySAVBook(t *testing.T) {
 	if err != nil || !strings.HasSuffix(name, ".sav") {
 		t.Fatalf("SAVE %q %v", name, err)
 	}
-	raw, err := f.ExportOriginalSave(snapshot, "mage")
+	raw, err := f.ExportCurrentSave(snapshot, "mage")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestMageCityAbsentBookStaysAbsentThroughTrainingAndTeaching(t *testing.T) {
 		t.Fatal("first book was invented")
 	}
 	s, _, _ := f.Snapshot(false)
-	raw, err := f.ExportOriginalSave(s, "absent")
+	raw, err := f.ExportCurrentSave(s, "absent")
 	if err != nil {
 		t.Fatal(err)
 	}

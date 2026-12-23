@@ -163,7 +163,7 @@ func nativeCityHeadRows(doc *sav.DocumentData, party []mapload.PartyMember, tabl
 // companion's REG-SCN-098 selector; every call site that reaches a companion
 // at all has already required a party carrying exactly one hero
 // (nativeCityData's own refusal below), so the zero-value fallback here is
-// only ever live for a malformed party ExportNativeCitySave refuses before
+// only ever live for a malformed party ExportCurrentSave refuses before
 // this answer would matter.
 func nativeCityHeroOf(party []mapload.PartyMember) mapload.PartyMember {
 	for _, member := range party {
@@ -294,7 +294,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 	// combined is group 1 then group 2, in that order, walked once through
 	// the SAME per-member construction below — sav.newCityProvenance reads a
 	// document's actors in group-then-actor order (city.go), so this is
-	// exactly the order (*CityProvenance).Roster() and ExportNativeCitySave's
+	// exactly the order (*CityProvenance).Roster() and ExportCurrentSave's
 	// own update.Characters must agree on afterwards.
 	combined := make([]mapload.PartyMember, 0, len(roster)+len(hired))
 	combined = append(combined, roster...)
@@ -644,10 +644,4 @@ func filterOfferedPaired(t *Town, chapter int, building TownBuilding, mission, n
 		out.npc = append(out.npc, npc[i])
 	}
 	return out
-}
-
-// ExportNativeCitySave retains the established API name. Provenance does not
-// select the producer or restrict the captured save point.
-func (f *FrontEnd) ExportNativeCitySave(s Snapshot, label string) ([]byte, error) {
-	return f.ExportCurrentSave(s, label)
 }

@@ -711,32 +711,22 @@ func captureCurrentCityTopology(doc *sav.DocumentData, a *currentActionData, act
 			if row.Item.ID != row.ID || row.Item.Value.ObjectID != row.ID || cityItemTopologyByID(g.Items, row.ID) == nil {
 				return nil, fmt.Errorf("city topology Item supplement has wrong identity")
 			}
-			if g.ItemRecords == nil {
-				g.ItemRecords = make(map[sim.SavedObjectID]sim.SavedItemObject)
-			}
 			source := *row.Item
 			source.Value = source.Value.Clone()
-			topology := cityItemTopologyByID(g.Items, row.ID)
-			source.Effects, source.Spell = slices.Clone(topology.Effects), topology.Spell
-			g.ItemRecords[row.ID] = source
+			node := cityItemTopologyByID(g.Items, row.ID)
+			g.holdItem(source, node.Effects, node.Spell)
 		}
 		if row.Effect != nil {
 			if row.Effect.ID != row.ID || !slices.Contains(g.Effects, row.ID) {
 				return nil, fmt.Errorf("city topology Effect supplement has wrong identity")
 			}
-			if g.EffectRecords == nil {
-				g.EffectRecords = make(map[sim.SavedObjectID]sim.SavedEffectObject)
-			}
-			g.EffectRecords[row.ID] = *row.Effect
+			holdCityRecord(&g.EffectRecords, row.ID, *row.Effect)
 		}
 		if row.Spell != nil {
 			if row.Spell.ID != row.ID || !slices.Contains(g.Spells, row.ID) {
 				return nil, fmt.Errorf("city topology Spell supplement has wrong identity")
 			}
-			if g.SpellRecords == nil {
-				g.SpellRecords = make(map[sim.SavedObjectID]sim.SavedSpellObject)
-			}
-			g.SpellRecords[row.ID] = *row.Spell
+			holdCityRecord(&g.SpellRecords, row.ID, *row.Spell)
 		}
 	}
 	return g, g.Validate()
@@ -761,6 +751,33 @@ func captureOriginalCityTopology(doc *sav.DocumentData, party []mapload.PartyMem
 	for i, member := range party {
 		bindings = append(bindings, cityActorObjectBinding{Object: byKey[chars[i].Key], PartyID: member.ID})
 	}
-	g, _, err := captureCityObjectTopologyWithRecords(doc, bindings, nil, 0, true)
-	return g, err
+	g, indices, err := captureCityObjectTopology(doc, bindings, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	// A mission start reuses the native Token and raw operands of the file's
+	// records. A record that does not parse has no supplement.
+	objects := sav.DocumentData{Objects: doc.Objects}
+	for ref, id := range indices {
+		r := &doc.Objects[ref-1]
+		switch cityRecordKind(r.Class) {
+		case 1:
+			if row, err := savedItemRecord(&objects, ref); err == nil {
+				row.ID, row.Value.ObjectID = id, id
+				node := cityItemTopologyByID(g.Items, id)
+				g.holdItem(row, node.Effects, node.Spell)
+			}
+		case 2:
+			if row, err := savedEffectRecord(r); err == nil {
+				row.ID = id
+				holdCityRecord(&g.EffectRecords, id, row)
+			}
+		case 3:
+			if row, err := savedSpellRecord(r); err == nil {
+				row.ID = id
+				holdCityRecord(&g.SpellRecords, id, row)
+			}
+		}
+	}
+	return g, nil
 }

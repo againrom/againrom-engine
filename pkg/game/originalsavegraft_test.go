@@ -74,12 +74,12 @@ func TestReleaseOriginalSaveWritesAGraftedCompanionsSourceSpellbook(t *testing.T
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	out, err := f.ExportOriginalSave(snap, label)
+	out, err := f.ExportCurrentSave(snap, label)
 	if err != nil {
-		t.Fatalf("ExportOriginalSave: %v, want a written original-compatible town save", err)
+		t.Fatalf("ExportCurrentSave: %v, want a written original-compatible town save", err)
 	}
 	if len(out) == 0 {
-		t.Fatal("ExportOriginalSave returned no bytes")
+		t.Fatal("ExportCurrentSave returned no bytes")
 	}
 	written, err := sav.Open(out)
 	if err != nil {

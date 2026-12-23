@@ -89,28 +89,16 @@ func (f *FrontEnd) townLeaveAutosave(store SaveStore, original OriginalStore, q 
 	f.writeRestartPoint(townLeaveSlot, label, false, prefix, report, store, original, q, observers...)
 }
 
-// writeRestartPoint captures the running game on the frame thread and queues
-// the export and the write of a restart save.
+// writeRestartPoint queues a restart save of the running game.
 func (f *FrontEnd) writeRestartPoint(slot, label string, onMap bool, prefix string, report func(string), store SaveStore, original OriginalStore, q *autosaveQueue, observers ...func(string, Snapshot)) {
-	var captured Snapshot
-	err := f.captureSave(captureTimer, onMap, func(s Snapshot, _ string) error {
-		captured = s
-		return nil
-	})
-	if err != nil {
-		report(prefix + f.playerSaveError(err).Error())
-		return
-	}
-	notifySaveCapture(observers, "entry", captured)
-	view, captured := f.detachedExporter(captured)
-	q.submit(f.runsAutosaveInline(), false, prefix, func() autosaveResult {
-		raw, _, err := view.playerMissionSave(captured, label)
-		if err == nil {
-			err = writeRestartSlot(slot, store, original, raw)
-		}
+	err := f.queueSave(queuedSave{route: "entry", failure: prefix, write: func(view *FrontEnd, s Snapshot) error {
+		raw, _, err := view.playerMissionSave(s, label)
 		if err != nil {
-			return autosaveResult{err: err, message: prefix + view.playerSaveError(err).Error()}
+			return err
 		}
-		return autosaveResult{}
-	})
+		return writeRestartSlot(slot, store, original, raw)
+	}}, onMap, q, observers)
+	if err != nil {
+		report(prefix + err.Error())
+	}
 }

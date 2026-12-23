@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,21 +12,27 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/savename"
+	"againrom/pkg/words"
 )
 
 // ownedSlotKind is a family of three owned save slots: a SAV and a sidecar
-// naming kind, slot, sequence and SHA-256. Rotation stays with each kind.
+// naming kind, slot, sequence and SHA-256.
 type ownedSlotKind struct {
 	word     string // the kind's name in error texts
 	tag      string // the sidecar's Kind value
 	base     string // the file base; slot n is "<base>-<n+1>"
 	ownerExt string // the sidecar's extension
+	label    string // leads the slot's number in the save's label
 	game     string // leads the base; empty is the older pair
+
+	exhaustedWord, protectedWord string // the slot pick's refusals
 }
 
 var (
-	quickSlots = ownedSlotKind{"quick", "againrom-quick-sav", "quick-save", ".quick-owner", ""}
-	timedSlots = ownedSlotKind{"timed", "againrom-timed-sav", "timed-autosave", ".timed-owner", ""}
+	quickSlots = ownedSlotKind{word: "quick", tag: "againrom-quick-sav", base: "quick-save", ownerExt: ".quick-owner", label: "quicksave",
+		exhaustedWord: "quick.save_sequence_exhausted", protectedWord: "quick.save_slots_protected"}
+	timedSlots = ownedSlotKind{word: "timed", tag: "againrom-timed-sav", base: "timed-autosave", ownerExt: ".timed-owner", label: "timed autosave",
+		exhaustedWord: "autosave.timed_sequence_exhausted", protectedWord: "autosave.timed_slots_protected"}
 )
 
 type ownedSlot struct {
@@ -57,6 +64,41 @@ func (k ownedSlotKind) scan(dir string) [3]ownedSlot {
 		}
 	}
 	return slots
+}
+
+// position is the slot the next save takes and its sequence: the first free
+// slot, else the oldest pair's.
+func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
+	chosen := -1
+	var newest uint64
+	for slot, value := range slots {
+		if value.sequence > newest {
+			newest = value.sequence
+		}
+		if value.free && (chosen < 0 || !slots[chosen].free) || value.sequence != 0 && (chosen < 0 || !slots[chosen].free && value.sequence < slots[chosen].sequence) {
+			chosen = slot
+		}
+	}
+	if newest == math.MaxUint64 {
+		return 0, 0, words.Refuse(k.exhaustedWord)
+	}
+	if chosen < 0 {
+		return 0, 0, words.Refuse(k.protectedWord)
+	}
+	return chosen, newest + 1, nil
+}
+
+// save exports s through f into the slot the rotation picks.
+func (k ownedSlotKind) save(f *FrontEnd, s Snapshot, store SaveStore, fences []string) error {
+	slot, sequence, err := k.position(k.scan(store.Dir))
+	if err != nil {
+		return err
+	}
+	raw, _, err := f.playerMissionSave(s, fmt.Sprintf("%s %d", k.label, slot+1))
+	if err != nil {
+		return err
+	}
+	return k.write(store, fences, slot, sequence, raw, nil)
 }
 
 // forGame is the kind's slots of game g.

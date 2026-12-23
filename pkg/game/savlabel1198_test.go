@@ -11,7 +11,7 @@ import (
 
 // The save dialog must not refuse or encode a name one way on one branch and
 // another way on another. Before this test's own predecessor,
-// playerMissionSave reached ExportCurrentWorldSave -- which assigns the
+// playerMissionSave reached ExportCurrentSave -- which assigns the
 // label straight into the document and has no rule of its own -- before
 // anything consulted the ASCII rule, so a player who typed a non-ASCII save
 // name inside a running mission got a file whose slot name neither this
@@ -98,7 +98,7 @@ func TestSaveLabel1198RefusalIsOnePlace(t *testing.T) {
 
 // saveLabel1198MissionBranchRefusesBeforeProducing is the dialog-level half:
 // on a mission whose battlefield producer SUCCEEDS, so that the detached-city
-// fallback -- which carries the rule inside playerCitySave -- is never
+// fallback -- which carries the rule inside playerMissionSave -- is never
 // reached, a name the install's own page cannot represent must still be
 // refused, and a name it CAN represent must reach the file encoded, not
 // refused and not passed through as UTF-8. Without the call at the top of

@@ -355,7 +355,7 @@ func TestTimedAutosaveOwnedRotationAndRollback(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if slot, seq, err := timedSavePosition(testTimedKind, store.Dir); err != nil || slot != 1 || seq != 8 {
+			if slot, seq, err := testTimedKind.position(testTimedKind.scan(store.Dir)); err != nil || slot != 1 || seq != 8 {
 				t.Fatal("rotation", slot, seq, err)
 			}
 			if err := writeTimedSave(store, nil, 0, 7, raw, nil); err == nil {

@@ -1,32 +1,9 @@
 package game
 
 import (
-	"fmt"
-	"math"
-
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
-
-func quickSavePosition(slots [3]ownedSlot) (int, uint64, error) {
-	chosen := -1
-	var newest uint64
-	for slot, value := range slots {
-		if value.sequence > newest {
-			newest = value.sequence
-		}
-		if value.free && (chosen < 0 || !slots[chosen].free) || value.sequence != 0 && (chosen < 0 || !slots[chosen].free && value.sequence < slots[chosen].sequence) {
-			chosen = slot
-		}
-	}
-	if newest == math.MaxUint64 {
-		return 0, 0, words.Refuse("quick.save_sequence_exhausted")
-	}
-	if chosen < 0 {
-		return 0, 0, words.Refuse("quick.save_slots_protected")
-	}
-	return chosen, newest + 1, nil
-}
 
 func newestQuickSave(slots [3]ownedSlot) ([]byte, error) {
 	chosen := -1
@@ -57,16 +34,7 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 				return f.playerSaveError(err)
 			}
 			notifySaveCapture(observers, "f4", snapshot)
-			kind := quickSlots.forGame(f.savedGame())
-			slot, sequence, err := quickSavePosition(kind.scan(current.Dir))
-			if err != nil {
-				return f.playerSaveError(err)
-			}
-			raw, _, err := f.playerMissionSave(snapshot, fmt.Sprintf("quicksave %d", slot+1))
-			if err != nil {
-				return f.playerSaveError(err)
-			}
-			return f.playerSaveError(kind.write(*current, fences, slot, sequence, raw, nil))
+			return f.playerSaveError(quickSlots.forGame(f.savedGame()).save(f, snapshot, *current, fences))
 		},
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()

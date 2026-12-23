@@ -187,7 +187,7 @@ func TestReleaseNativeCityKnownHumanHireFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b, err := f.ExportNativeCitySave(snapshot, label)
+			b, err := f.ExportCurrentSave(snapshot, label)
 			if err != nil {
 				t.Fatal(err)
 			}

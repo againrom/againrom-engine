@@ -61,7 +61,7 @@ func TestReleaseNativeCityHumanMovement(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				raw, err := f.ExportNativeCitySave(s, "Movement constructor")
+				raw, err := f.ExportCurrentSave(s, "Movement constructor")
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -460,12 +460,6 @@ func TestReleaseSecondTownSaveEntryPoints(t *testing.T) {
 			t.Fatal("city producer discarded mission carrier", contradiction, err)
 		}
 	}
-	for _, export := range []func(Snapshot, string) ([]byte, error){f.ExportCurrentWorldSave, f.ExportNativeCitySave, f.ExportOriginalSave} {
-		raw, err := export(snapshot, "same producer")
-		if err != nil || !bytes.Equal(reference, raw) {
-			t.Fatal("city compatibility API differs", err)
-		}
-	}
 	view, detached := f.detachedExporter(snapshot)
 	f.Town.second.bank[997]++
 	f.Carried[0].Name += " changed"
@@ -732,10 +726,8 @@ func TestReleaseSecondTownModalSaveBoundary(t *testing.T) {
 	}
 	blocked := quiet
 	snapshotTown(f.Town, &blocked, f.campaign())
-	for _, export := range []func(Snapshot, string) ([]byte, error){f.ExportCurrentSave, f.ExportCurrentWorldSave, f.ExportNativeCitySave, f.ExportOriginalSave} {
-		if raw, err := export(blocked, "blocked"); err == nil || len(raw) != 0 {
-			t.Fatal("producer discarded modal", err)
-		}
+	if raw, err := f.ExportCurrentSave(blocked, "blocked"); err == nil || len(raw) != 0 {
+		t.Fatal("producer discarded modal", err)
 	}
 	save, _, _ := f.SaveSeams(SaveStore{Dir: out}, OriginalStore{}, nil)
 	if _, err := save(false); err == nil {

@@ -53,7 +53,7 @@ func TestTrainedCityProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := f.ExportOriginalSave(s, "second training")
+	out, err := f.ExportCurrentSave(s, "second training")
 	if err != nil {
 		t.Fatal(err)
 	}

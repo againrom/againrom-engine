@@ -102,7 +102,7 @@ func TestTrainedCityWholeSemanticDiffPreservesOpaqueFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	current, err := f.ExportOriginalSave(s, "before training")
+	current, err := f.ExportCurrentSave(s, "before training")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestTrainedCityWholeSemanticDiffPreservesOpaqueFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := f.ExportOriginalSave(s, "typed field diff")
+	raw, err := f.ExportCurrentSave(s, "typed field diff")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestTrainedCityEverySchoolSlotSurvivesFreshSAV(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw, err := f.ExportOriginalSave(snapshot, "every school slot")
+			raw, err := f.ExportCurrentSave(snapshot, "every school slot")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -460,7 +460,7 @@ func TestTrainedCityMalformedCurrentInputIsAtomic(t *testing.T) {
 			}
 			// A load snapshot that does not validate is not current state, and
 			// disagreeing pack mirrors write the carried items: the SAVE writes.
-			raw, err := f.ExportOriginalSave(s, "malformed")
+			raw, err := f.ExportCurrentSave(s, "malformed")
 			if err != nil || len(raw) == 0 {
 				t.Fatal("malformed current state SAVE", len(raw), err)
 			}

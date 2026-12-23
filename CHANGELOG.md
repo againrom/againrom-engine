@@ -261,6 +261,7 @@ modder or developer can notice gets no entry.
 - [BASE] The formation chosen with the key, or brought by a loaded game, now stays for the next mission. Before, each new mission went back to the one confirmed in Game Options.
 - [ROM2] A creature that carries no bag finishes its death, so a mission that waits for the fall of its side ends.
 - [ROM2] In the Russian game the message about a reward taken at an Inn is now in Russian. Before, it was in English.
+- [BASE] The timed autosave now fills a slot you deleted before it replaces an older autosave, as the quicksave does.
 
 ### For map makers and modders
 
@@ -376,6 +377,7 @@ modder or developer can notice gets no entry.
 - [BASE] A talk with replies is walked by one body on a map and in a town, and what the two campaigns answer apart is one table of values. A dialogue on a map whose pages without replies lead round now ends, as a talk in a town does.
 - [BASE] The clocks of the screens, the two minimap pictures, the cells of a spell book, the pictures and marks of the mission frame, the interface sounds and the tooltip of a screen are each built one way; two sound devices that no program opened are gone. What the game shows and plays is meant to stay the same.
 - [BASE] A loaded area spell and a fresh one land through one function, a weapon's spell lands as a book or scroll cast does, and the end of a scroll, the place of an attached effect and the record of a spell burst are each written once; nothing changes in play.
+- [BASE] The parts of a save have one builder each: the rows per map cell, the automatic and quick save slots, the save writer and the records of a town's objects; a new check refuses a second save writer.
 
 ## 0.178.0
 

@@ -523,12 +523,6 @@ func secondMissionSaveEntries(t *testing.T, mission int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, export := range []func(Snapshot, string) ([]byte, error){f.ExportCurrentWorldSave, f.ExportNativeCitySave, f.ExportOriginalSave} {
-		raw, err := export(snapshot, "same producer")
-		if err != nil || !bytes.Equal(raw, reference) {
-			t.Fatal("compatibility API differs from sole producer", err)
-		}
-	}
 	view, detached := f.detachedExporter(snapshot)
 	old := *f.Town.second
 	oldWorld, err := f.live.world.MarshalBinary()

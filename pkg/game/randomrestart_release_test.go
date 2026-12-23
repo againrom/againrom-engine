@@ -112,7 +112,7 @@ func TestReleaseTownWildlifeAfterALoadFollowsTheProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, _, err := source.playerCitySave(snapshot, "Wildlife")
+	saved, _, err := source.playerMissionSave(snapshot, "Wildlife")
 	if err != nil {
 		t.Fatal(err)
 	}

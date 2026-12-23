@@ -318,7 +318,7 @@ func TestCitySalesProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := f.ExportOriginalSave(s, "fresh continuation")
+	out, err := f.ExportCurrentSave(s, "fresh continuation")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func saleDocument(t *testing.T, f *FrontEnd, label string) sav.DocumentData {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := f.ExportOriginalSave(snapshot, label)
+	raw, err := f.ExportCurrentSave(snapshot, label)
 	if err != nil {
 		t.Fatal(err)
 	}

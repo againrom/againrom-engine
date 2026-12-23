@@ -21,11 +21,6 @@ func worldSaveUnsupportedf(format string, args ...any) error {
 	return &worldSaveUnsupportedError{fmt.Sprintf(format, args...)}
 }
 
-// All save points use ExportCurrentSave.
-func (f *FrontEnd) ExportCurrentWorldSave(s Snapshot, label string) ([]byte, error) {
-	return f.ExportCurrentSave(s, label)
-}
-
 // fresh selects the scoped native block-plane projection and initial repairs.
 func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav.DocumentData, error) {
 	var table *mapload.Table

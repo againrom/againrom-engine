@@ -95,7 +95,7 @@ func TestReleaseTownLoadSaveKeepsCarriedActorFields(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: snapshot: %v", path, err)
 		}
-		out, err := fresh.ExportOriginalSave(snapshot, "kept")
+		out, err := fresh.ExportCurrentSave(snapshot, "kept")
 		if err != nil {
 			t.Fatalf("%s: town SAVE: %v", path, err)
 		}

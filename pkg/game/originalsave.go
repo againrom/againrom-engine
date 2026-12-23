@@ -204,10 +204,6 @@ func (state *originalCitySaveState) captureSession(front *CampaignSession) {
 	}
 }
 
-func (state *originalCitySaveState) marshal(f *FrontEnd, snapshot Snapshot, label string) ([]byte, error) {
-	return f.ExportCurrentSave(snapshot, label)
-}
-
 // OriginalSaveResume is what a resumed mission carried across from the save, and — as much
 // as it is — WHAT IT DID NOT.
 //
@@ -1065,7 +1061,7 @@ func OriginalSaveLabel(saved []byte, selector int) (string, error) {
 //
 // WHAT CHANGED IS THAT THIS BUILD NOW WRITES ONE ITSELF: a SAV label this
 // build's own SAVE dialog produces is encoded through textinput.EncodeRune
-// under the selected install's own selector (playerCitySave), the same
+// under the selected install's own selector (playerMissionSave), the same
 // mechanism already used to draw every other installed string (DIV-019).
 // Decoding through textinput.DecodeByte — its exact inverse — is
 // therefore an EXACT, lossless read of what THIS BUILD wrote, not a guess.

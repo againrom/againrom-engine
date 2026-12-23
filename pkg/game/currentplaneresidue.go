@@ -25,41 +25,22 @@ type currentCellPlaneResidue struct {
 
 type currentCellPlaneResidues []currentCellPlaneResidue
 
+var currentCellPlaneResidueForm = cellRowForm[currentCellPlaneResidue]{"current cell plane residue",
+	func(r *currentCellPlaneResidue) (*uint16, []*uint8, []byte) {
+		return &r.Cell, []*uint8{&r.Fields, &r.Cost, &r.Static, &r.Dynamic}, r.Anchor[:]
+	}}
+
 func (rows currentCellPlaneResidues) MarshalJSON() ([]byte, error) {
 	if err := rows.validate(); err != nil {
 		return nil, err
 	}
-	var raw []byte
-	if rows != nil {
-		raw = make([]byte, 22*len(rows))
-	}
-	for i, row := range rows {
-		at := i * 22
-		binary.LittleEndian.PutUint16(raw[at:], row.Cell)
-		raw[at+2], raw[at+3], raw[at+4], raw[at+5] = row.Fields, row.Cost, row.Static, row.Dynamic
-		copy(raw[at+6:], row.Anchor[:])
-	}
-	return json.Marshal(raw)
+	return currentCellPlaneResidueForm.marshal(rows)
 }
 
 func (rows *currentCellPlaneResidues) UnmarshalJSON(data []byte) error {
-	var raw []byte
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw)%22 != 0 || len(raw)/22 > 65536 {
-		return fmt.Errorf("current cell plane residue has invalid framing")
-	}
 	var next currentCellPlaneResidues
-	if raw != nil {
-		next = make(currentCellPlaneResidues, len(raw)/22)
-	}
-	for i := range next {
-		at := i * 22
-		r := &next[i]
-		r.Cell = binary.LittleEndian.Uint16(raw[at:])
-		r.Fields, r.Cost, r.Static, r.Dynamic = raw[at+2], raw[at+3], raw[at+4], raw[at+5]
-		copy(r.Anchor[:], raw[at+6:at+22])
+	if err := currentCellPlaneResidueForm.unmarshal(data, (*[]currentCellPlaneResidue)(&next)); err != nil {
+		return err
 	}
 	if err := next.validate(); err != nil {
 		return err

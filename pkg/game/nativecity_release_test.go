@@ -52,8 +52,8 @@ func TestReleaseNativeTownSaveBarePartySessionStateRoundTripsAsSAV(t *testing.T)
 	if snapshot.Mission != 0 {
 		t.Fatalf("town snapshot mission = %d, want 0", snapshot.Mission)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave refused current session state: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave refused current session state: %v", err)
 	}
 
 	// Fresh-process witness: the sole producer writes SAV and a brand-new
@@ -112,7 +112,7 @@ func TestReleaseNativeTownSaveRosterChangeAcrossSAVSaves(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Snapshot: %v", err)
 		}
-		if raw, err := f.ExportNativeCitySave(snapshot, label); err != nil || len(raw) == 0 {
+		if raw, err := f.ExportCurrentSave(snapshot, label); err != nil || len(raw) == 0 {
 			t.Fatal("bare current party must write SAV", len(raw), err)
 		}
 	}
@@ -202,9 +202,9 @@ func TestReleaseNativeTownSaveFighterWornSlotTwelveRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	bytes, err := f.ExportNativeCitySave(snapshot, label)
+	bytes, err := f.ExportCurrentSave(snapshot, label)
 	if err != nil {
-		t.Fatalf("ExportNativeCitySave must write this equipped fighter: %v", err)
+		t.Fatalf("ExportCurrentSave must write this equipped fighter: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -323,12 +323,12 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	bytes, err := f.ExportNativeCitySave(snapshot, label)
+	bytes, err := f.ExportCurrentSave(snapshot, label)
 	if err != nil {
-		t.Fatalf("ExportNativeCitySave must now write a real chargen'd party's equipment, inventory and spellbook: %v", err)
+		t.Fatalf("ExportCurrentSave must now write a real chargen'd party's equipment, inventory and spellbook: %v", err)
 	}
 	if len(bytes) == 0 {
-		t.Fatal("ExportNativeCitySave returned no bytes")
+		t.Fatal("ExportCurrentSave returned no bytes")
 	}
 
 	// Production path: SaveSeams must choose this SAME native writer, not the
@@ -517,8 +517,8 @@ func TestReleaseNativeTownSaveHiredMercenaryEmitsNativeSAVAndRoundTrips(t *testi
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave must now write a hired mercenary's campaign-record state: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave must now write a hired mercenary's campaign-record state: %v", err)
 	}
 
 	// Production path: SaveSeams must choose this SAME native writer, not
@@ -596,9 +596,9 @@ func TestReleaseNativeTownSaveHiredMercenaryEmitsNativeSAVAndRoundTrips(t *testi
 		t.Fatalf("restored chapter = %d, want %d", restored.Town.Chapter(), wantChapter)
 	}
 
-	bytes, err := f.ExportNativeCitySave(snapshot, label)
+	bytes, err := f.ExportCurrentSave(snapshot, label)
 	if err != nil {
-		t.Fatalf("re-running ExportNativeCitySave for the reverse-conversion check: %v", err)
+		t.Fatalf("re-running ExportCurrentSave for the reverse-conversion check: %v", err)
 	}
 	openFile, err := sav.Open(bytes)
 	if err != nil {
@@ -927,8 +927,8 @@ func TestReleaseNativeTownSaveShopBaredSessionRoundTripsAsSAV(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave refused current session state: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave refused current session state: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -1048,7 +1048,7 @@ func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *t
 		if err != nil {
 			t.Fatalf("Snapshot after Won(%d): %v", m, err)
 		}
-		if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
+		if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
 			refusals = append(refusals, fmt.Sprintf("Won(%d) at chapter %d: write refused: %v", m, f.Town.Chapter(), err))
 			continue
 		}
@@ -1061,7 +1061,7 @@ func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *t
 			t.Fatalf("Won(%d): save(false): %v", m, err)
 		}
 		if !IsOriginal(name) {
-			t.Fatalf("Won(%d): save(false) published %q as .ags, not a native .sav, right after ExportNativeCitySave itself succeeded", m, name)
+			t.Fatalf("Won(%d): save(false) published %q as .ags, not a native .sav, right after ExportCurrentSave itself succeeded", m, name)
 		}
 		loader := releaseFront(t)
 		_, loaderList, load := loader.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
@@ -1083,7 +1083,7 @@ func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ExportNativeCitySave(completed, "Completed"); err == nil {
+	if _, err := f.ExportCurrentSave(completed, "Completed"); err == nil {
 		t.Fatal("the completed campaign was written as a native SAV")
 	}
 	t.Logf("native SAV reachability walk: %d/%d states write and load a native SAV", wrote, len(states))
@@ -1155,9 +1155,9 @@ func TestReleaseNativeTownSaveReachabilityWalkThreeCheckpointsRoundTrip(t *testi
 		if err != nil {
 			t.Fatalf("checkpoint Won(%d): Snapshot: %v", m, err)
 		}
-		bytes, nativeErr := f.ExportNativeCitySave(snapshot, label)
+		bytes, nativeErr := f.ExportCurrentSave(snapshot, label)
 		if nativeErr != nil {
-			t.Fatalf("checkpoint Won(%d): ExportNativeCitySave: %v", m, nativeErr)
+			t.Fatalf("checkpoint Won(%d): ExportCurrentSave: %v", m, nativeErr)
 		}
 
 		dir := t.TempDir()
@@ -1324,8 +1324,8 @@ func TestReleaseNativeTownSaveTavernOffersSurviveReload(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Won(%d): Snapshot: %v", m, err)
 		}
-		if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-			t.Fatalf("Won(%d): ExportNativeCitySave refused: %v", m, err)
+		if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+			t.Fatalf("Won(%d): ExportCurrentSave refused: %v", m, err)
 		}
 
 		dir := t.TempDir()
@@ -1435,8 +1435,8 @@ func TestReleaseNativeTownSaveStrippedHeroBesideHiredMercenaryRoundTrips(t *test
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave refused a sold hero beside a hired member: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave refused a sold hero beside a hired member: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -1547,8 +1547,8 @@ func TestReleaseNativeTownSaveHiredMercenaryAscendingOrderRoundTrips(t *testing.
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave must accept an already-ascending hire order: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave must accept an already-ascending hire order: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -1616,8 +1616,8 @@ func TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRoundTrips(t *testing
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave must now accept a descending Human-type hire order: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave must now accept a descending Human-type hire order: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -1692,8 +1692,8 @@ func TestReleaseNativeTownSaveHiredMercenarySiegeThenHumanOrderRoundTrips(t *tes
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave must accept siege-then-Human order (master wrote it natively): %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave must accept siege-then-Human order (master wrote it natively): %v", err)
 	}
 
 	dir := t.TempDir()
@@ -1752,8 +1752,8 @@ func TestReleaseNativeTownSaveHiredMercenaryHumanThenSiegeOrderPreserved(t *test
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
-		t.Fatalf("ExportNativeCitySave refused Human-then-siege order: %v", err)
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
+		t.Fatalf("ExportCurrentSave refused Human-then-siege order: %v", err)
 	}
 
 	dir := t.TempDir()
@@ -2311,7 +2311,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadStaysNativeAfterWorldMapOpene
 // the .ags fallback's own anti-forgery gate then rejected that
 // now-legitimately-nonzero baseline as forged (originalCityFromSnapshot).
 // On master (baacc771, before this story) the second SAVE simply runs
-// ExportNativeCitySave fresh, exactly as the first one did, so it is native
+// ExportCurrentSave fresh, exactly as the first one did, so it is native
 // in every state. This witness requires every checkpoint two to remain a
 // native .sav, not merely a file of some kind.
 func TestReleaseNativeTownSaveReachabilityWalkSecondSaveAllStayNative(t *testing.T) {

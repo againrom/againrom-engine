@@ -28,74 +28,26 @@ type currentAbsentBlockCarrier struct {
 
 type currentBlockAbsence []currentAbsentBlockCarrier
 
+var currentBlockAbsenceForm = cellRowForm[currentAbsentBlockCarrier]{"current block absence",
+	func(r *currentAbsentBlockCarrier) (*uint16, []*uint8, []byte) { return &r.Cell, nil, r.Anchor[:] }}
+
+var currentCellAbsenceForm = cellRowForm[currentAbsentCellCarrier]{"current cell absence",
+	func(r *currentAbsentCellCarrier) (*uint16, []*uint8, []byte) { return &r.Cell, nil, r.Anchor[:] }}
+
 func (rows currentBlockAbsence) MarshalJSON() ([]byte, error) {
-	if len(rows) > 65536 {
-		return nil, fmt.Errorf("current block absence exceeds its keyspace")
-	}
-	var raw []byte
-	if rows != nil {
-		raw = make([]byte, 18*len(rows))
-	}
-	for i, row := range rows {
-		binary.LittleEndian.PutUint16(raw[18*i:], row.Cell)
-		copy(raw[18*i+2:], row.Anchor[:])
-	}
-	return json.Marshal(raw)
+	return currentBlockAbsenceForm.marshal(rows)
 }
 
 func (rows *currentBlockAbsence) UnmarshalJSON(data []byte) error {
-	var raw []byte
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw)%18 != 0 || len(raw)/18 > 65536 {
-		return fmt.Errorf("current block absence has invalid row framing")
-	}
-	var next currentBlockAbsence
-	if raw != nil {
-		next = make(currentBlockAbsence, len(raw)/18)
-	}
-	for i := range next {
-		next[i].Cell = binary.LittleEndian.Uint16(raw[18*i:])
-		copy(next[i].Anchor[:], raw[18*i+2:18*i+18])
-	}
-	*rows = next
-	return nil
+	return currentBlockAbsenceForm.unmarshal(data, (*[]currentAbsentBlockCarrier)(rows))
 }
 
 func (rows currentCellAbsence) MarshalJSON() ([]byte, error) {
-	if len(rows) > 65536 {
-		return nil, fmt.Errorf("current cell absence exceeds its keyspace")
-	}
-	var raw []byte
-	if rows != nil {
-		raw = make([]byte, 34*len(rows))
-	}
-	for i, row := range rows {
-		binary.LittleEndian.PutUint16(raw[34*i:], row.Cell)
-		copy(raw[34*i+2:], row.Anchor[:])
-	}
-	return json.Marshal(raw)
+	return currentCellAbsenceForm.marshal(rows)
 }
 
 func (rows *currentCellAbsence) UnmarshalJSON(data []byte) error {
-	var raw []byte
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw)%34 != 0 || len(raw)/34 > 65536 {
-		return fmt.Errorf("current cell absence has invalid row framing")
-	}
-	var next currentCellAbsence
-	if raw != nil {
-		next = make(currentCellAbsence, len(raw)/34)
-	}
-	for i := range next {
-		next[i].Cell = binary.LittleEndian.Uint16(raw[34*i:])
-		copy(next[i].Anchor[:], raw[34*i+2:34*i+34])
-	}
-	*rows = next
-	return nil
+	return currentCellAbsenceForm.unmarshal(data, (*[]currentAbsentCellCarrier)(rows))
 }
 
 type currentAbsentStructureCell struct {

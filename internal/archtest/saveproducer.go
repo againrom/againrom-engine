@@ -10,10 +10,9 @@ import (
 // CheckSaveProducer admits one SAV serializer and two load re-encoders. Every
 // listed SAV document or part producer is a serializer; a listed reader is not;
 // an unlisted SAV byte producer is a finding.
-// Resolved function references include callbacks. Compatibility names only
-// delegate; construction cannot reach AGS encoding or migration.
+// Resolved function references include callbacks. A FrontEnd method of the
+// producer's signature is a second name; construction cannot reach AGS encoding.
 func CheckSaveProducer(p *CheckedPackage) []string {
-	aliases := map[string]bool{"ExportCurrentWorldSave": true, "ExportOriginalSave": true, "ExportNativeCitySave": true}
 	forbidden := map[string]bool{"EncodeSave": true, "CheckSaveForm": true}
 	decls := map[*types.Func]*ast.FuncDecl{}
 	var root *types.Func
@@ -79,25 +78,11 @@ func CheckSaveProducer(p *CheckedPackage) []string {
 			})
 		}
 	}
-	for obj, fn := range decls {
-		if aliases[obj.Name()] && !directCurrentSaveDelegate(p, fn, root) {
-			findings = append(findings, obj.Name()+" must delegate directly to ExportCurrentSave")
+	signature := root.Type().(*types.Signature)
+	for obj := range decls {
+		if obj != root && saveReceiverName(obj) == "FrontEnd" && signature.Results().Len() != 0 && types.Identical(obj.Type(), signature) {
+			findings = append(findings, obj.Name()+" is a second name of ExportCurrentSave")
 		}
-	}
-	// A caller choosing an old exporter by provenance would reintroduce runtime
-	// writer selection even while both old exporters happen to be delegates.
-	for obj, fn := range decls {
-		ast.Inspect(fn.Body, func(node ast.Node) bool {
-			id, ok := node.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			called, _ := p.Info.Uses[id].(*types.Func)
-			if called != nil && called.Pkg() != nil && called.Pkg().Path() == p.ImportPath && aliases[called.Name()] {
-				findings = append(findings, obj.Name()+" selects compatibility writer "+called.Name())
-			}
-			return true
-		})
 	}
 	functionValues := map[types.Object][]ast.Expr{}
 	for _, file := range p.Files[:p.NumProd] {
@@ -238,42 +223,4 @@ func saveReceiverName(fn *types.Func) string {
 		return named.Obj().Name()
 	}
 	return ""
-}
-
-func directCurrentSaveDelegate(p *CheckedPackage, fn *ast.FuncDecl, root *types.Func) bool {
-	if len(fn.Body.List) != 1 {
-		return false
-	}
-	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
-	if !ok || len(ret.Results) != 1 {
-		return false
-	}
-	call, ok := ret.Results[0].(*ast.CallExpr)
-	if !ok {
-		return false
-	}
-	selector, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || p.Info.Uses[selector.Sel] != root || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
-		return false
-	}
-	receiver, ok := selector.X.(*ast.Ident)
-	if !ok || p.Info.Uses[receiver] != p.Info.Defs[fn.Recv.List[0].Names[0]] {
-		return false
-	}
-	var params []types.Object
-	for _, field := range fn.Type.Params.List {
-		for _, name := range field.Names {
-			params = append(params, p.Info.Defs[name])
-		}
-	}
-	if len(params) != len(call.Args) {
-		return false
-	}
-	for i, arg := range call.Args {
-		id, ok := arg.(*ast.Ident)
-		if !ok || p.Info.Uses[id] != params[i] {
-			return false
-		}
-	}
-	return true
 }

@@ -109,11 +109,11 @@ func TestOriginalCityNativeContinuationUsesProductionSAVE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := fresh.ExportOriginalSave(current, "saved city")
+	first, err := fresh.ExportCurrentSave(current, "saved city")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := fresh.ExportOriginalSave(current, "saved city")
+	second, err := fresh.ExportCurrentSave(current, "saved city")
 	if err != nil || !bytes.Equal(first, second) {
 		t.Fatalf("export nondeterministic %v", err)
 	}

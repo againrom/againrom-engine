@@ -84,7 +84,7 @@ func TestSecondPhysicalCityTrainAndSAVWire(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := f.ExportOriginalSave(s, "second physical")
+		raw, err := f.ExportCurrentSave(s, "second physical")
 		if err != nil {
 			t.Fatal(err)
 		}

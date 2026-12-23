@@ -133,6 +133,19 @@ func (g *cityObjectTopology) Clone() *cityObjectTopology {
 	return &n
 }
 
+func holdCityRecord[R any](rows *map[sim.SavedObjectID]R, id sim.SavedObjectID, row R) {
+	if *rows == nil {
+		*rows = make(map[sim.SavedObjectID]R)
+	}
+	(*rows)[id] = row
+}
+
+// holdItem holds row as its node's supplement with the node's own edges.
+func (g *cityObjectTopology) holdItem(row sim.SavedItemObject, effects []sim.SavedObjectID, spell sim.SavedObjectID) {
+	row.Effects, row.Spell = slices.Clone(effects), spell
+	holdCityRecord(&g.ItemRecords, row.ID, row)
+}
+
 func cityTopologyCount(total *int, count int) error {
 	if count > sim.MaxSavedObjects-*total {
 		return fmt.Errorf("city object topology exceeds element budget")
@@ -323,14 +336,9 @@ func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool, e
 // The object/party join is explicit. Existing nonzero IDs are reserved before
 // any allocation, including IDs on records outside the selected party closure.
 // The returned map contains exactly the selected Item, Effect and Spell nodes.
-// Native record supplements are attached only by a restore path that has a
-// current-document boundary; direct topology capture remains a topology-only
-// projection so ordinary value edits cannot alter graph identity.
+// Record supplements are attached by the restore path that has them, so an edit
+// of an ordinary value cannot alter graph identity.
 func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBinding, owned []currentOwnedObject, nextID sim.SavedObjectID) (*cityObjectTopology, map[uint16]sim.SavedObjectID, error) {
-	return captureCityObjectTopologyWithRecords(doc, actors, owned, nextID, false)
-}
-
-func captureCityObjectTopologyWithRecords(doc *sav.DocumentData, actors []cityActorObjectBinding, owned []currentOwnedObject, nextID sim.SavedObjectID, withRecords bool) (*cityObjectTopology, map[uint16]sim.SavedObjectID, error) {
 	if doc == nil || doc.Version != sav.DocumentDataVersion || len(doc.Objects) > (1<<15)-1 {
 		return nil, nil, fmt.Errorf("city topology needs a bounded ordinary document")
 	}
@@ -515,44 +523,6 @@ func captureCityObjectTopologyWithRecords(doc *sav.DocumentData, actors []cityAc
 			g.Spells = append(g.Spells, id)
 		}
 	}
-	if withRecords {
-		// A current city document already carries the complete ordinary record.
-		// Keep a detached parsed supplement so starting a mission can reuse native
-		// Token/raw operands instead of manufacturing a second object state.
-		docData := sav.DocumentData{Objects: doc.Objects}
-		for ref, kind := range selected {
-			id := indices[ref]
-			switch kind {
-			case 1:
-				if source, err := savedItemRecord(&docData, ref); err == nil {
-					source.ID, source.Value.ObjectID = id, id
-					if node := cityItemTopologyByID(g.Items, id); node != nil {
-						source.Effects, source.Spell = slices.Clone(node.Effects), node.Spell
-					}
-					if g.ItemRecords == nil {
-						g.ItemRecords = make(map[sim.SavedObjectID]sim.SavedItemObject)
-					}
-					g.ItemRecords[id] = source
-				}
-			case 2:
-				if source, err := savedEffectRecord(&doc.Objects[ref-1]); err == nil {
-					source.ID = id
-					if g.EffectRecords == nil {
-						g.EffectRecords = make(map[sim.SavedObjectID]sim.SavedEffectObject)
-					}
-					g.EffectRecords[id] = source
-				}
-			case 3:
-				if source, err := savedSpellRecord(&doc.Objects[ref-1]); err == nil {
-					source.ID = id
-					if g.SpellRecords == nil {
-						g.SpellRecords = make(map[sim.SavedObjectID]sim.SavedSpellObject)
-					}
-					g.SpellRecords[id] = source
-				}
-			}
-		}
-	}
 	for _, source := range roots {
 		root, book := cityPartyObjectRoots{PartyID: []byte(source.party)}, cityBookTopology{PartyID: []byte(source.party)}
 		for _, ref := range source.pack {
@@ -731,26 +701,16 @@ func captureCityObjectTopologyFromSaved(objects *sim.SavedObjects, actors []city
 	// city SAV can carry native Token and child operands that PartyMember does
 	// not expose. The live registry remains untouched; these are detached
 	// copies owned by the snapshot.
-	if len(selected) != 0 {
-		g.ItemRecords = make(map[sim.SavedObjectID]sim.SavedItemObject, len(selected))
-		for id := range selected {
-			row := *items[id]
-			row.Value = row.Value.Clone()
-			row.Effects = slices.Clone(row.Effects)
-			g.ItemRecords[id] = row
-		}
+	for id := range selected {
+		row := *items[id]
+		row.Value = row.Value.Clone()
+		g.holdItem(row, row.Effects, row.Spell)
 	}
-	if len(usedEffects) != 0 {
-		g.EffectRecords = make(map[sim.SavedObjectID]sim.SavedEffectObject, len(usedEffects))
-		for id := range usedEffects {
-			g.EffectRecords[id] = *effects[id]
-		}
+	for id := range usedEffects {
+		holdCityRecord(&g.EffectRecords, id, *effects[id])
 	}
-	if len(usedSpells) != 0 {
-		g.SpellRecords = make(map[sim.SavedObjectID]sim.SavedSpellObject, len(usedSpells))
-		for id := range usedSpells {
-			g.SpellRecords[id] = *spells[id]
-		}
+	for id := range usedSpells {
+		holdCityRecord(&g.SpellRecords, id, *spells[id])
 	}
 	g.trimWornCounts()
 	g.sort()

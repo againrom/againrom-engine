@@ -1,12 +1,9 @@
 package game
 
 import (
-	"fmt"
-	"math"
 	"time"
 
 	"againrom/pkg/ui"
-	"againrom/pkg/words"
 )
 
 const timedAutosaveKey = "TimedAutosave"
@@ -30,30 +27,6 @@ func (s OptionsStore) timedAutosave() (ui.TimedAutosaveSettings, error) {
 
 func (s OptionsStore) setTimedAutosave(v ui.TimedAutosaveSettings) error {
 	return s.setInts(switchAt(timedAutosaveKey, v.Enabled), autosaveMinutesOption.at(v.Minutes))
-}
-
-func timedSavePosition(kind ownedSlotKind, dir string) (int, uint64, error) {
-	var newest uint64
-	next := 0
-	var writable [3]bool
-	for slot, found := range kind.scan(dir) {
-		if found.free || found.sequence != 0 {
-			writable[slot] = true
-		}
-		if found.sequence > newest {
-			newest, next = found.sequence, (slot+1)%3
-		}
-	}
-	if newest == math.MaxUint64 {
-		return 0, 0, words.Refuse("autosave.timed_sequence_exhausted")
-	}
-	for offset := range 3 {
-		slot := (next + offset) % 3
-		if writable[slot] {
-			return slot, newest + 1, nil
-		}
-	}
-	return 0, 0, words.Refuse("autosave.timed_slots_protected")
 }
 
 func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fences []string, clock func() time.Time, q *autosaveQueue, observers ...func(string, Snapshot)) {
@@ -112,29 +85,13 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 				return nil
 			}
 			deadline = now.Add(time.Minute)
-			var snapshot Snapshot
-			err := f.captureSave(captureTimer, onMap, func(s Snapshot, _ string) error {
-				snapshot = s
-				return nil
-			})
+			store, kind := *current, timedSlots.forGame(f.savedGame())
+			err := f.queueSave(queuedSave{route: "timed", timed: true, write: func(view *FrontEnd, s Snapshot) error {
+				return kind.save(view, s, store, fences)
+			}}, onMap, q, observers)
 			if err != nil {
-				return f.playerSaveError(err)
+				return err
 			}
-			notifySaveCapture(observers, "timed", snapshot)
-			store := *current
-			kind := timedSlots.forGame(f.savedGame())
-			view, snapshot := f.detachedExporter(snapshot)
-			q.submit(f.runsAutosaveInline(), true, "", func() autosaveResult {
-				slot, sequence, err := timedSavePosition(kind, store.Dir)
-				if err != nil {
-					return autosaveResult{timed: true, err: err}
-				}
-				raw, _, err := view.playerMissionSave(snapshot, fmt.Sprintf("timed autosave %d", slot+1))
-				if err == nil {
-					err = kind.write(store, fences, slot, sequence, raw, nil)
-				}
-				return autosaveResult{timed: true, err: err}
-			})
 			return finished()
 		},
 	})

@@ -53,7 +53,7 @@ func TestInstanceWeightLegacyCitySalesKeepImportPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := current.ExportOriginalSave(before, "legacy current sale")
+		raw, err := current.ExportCurrentSave(before, "legacy current sale")
 		if err != nil {
 			t.Fatal(err)
 		}

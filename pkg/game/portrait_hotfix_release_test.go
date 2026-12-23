@@ -27,7 +27,7 @@ func TestReleaseTownCompanionAndPlatoonPortraitsSurviveNativeSave(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := f.ExportNativeCitySave(snap, label)
+	encoded, err := f.ExportCurrentSave(snap, label)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestReleaseTownCompanionAndPlatoonPortraitsSurviveNativeSave(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			encoded, err = cold.ExportOriginalSave(snap, label)
+			encoded, err = cold.ExportCurrentSave(snap, label)
 			if err != nil {
 				t.Fatal("second native save", err)
 			}

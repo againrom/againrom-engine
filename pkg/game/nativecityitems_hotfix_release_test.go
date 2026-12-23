@@ -91,7 +91,7 @@ func TestReleaseNativeCitySavedWeaponOwnsSpell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ExportNativeCitySave(snapshot, label); err != nil {
+	if _, err := f.ExportCurrentSave(snapshot, label); err != nil {
 		t.Fatalf("ordinary mage native writer: %v", err)
 	}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)

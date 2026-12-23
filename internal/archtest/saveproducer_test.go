@@ -98,8 +98,8 @@ func TestSaveProducerGuardRejectsDispatchMigrationAndCallbackFallback(t *testing
 		name, source string
 		bad          bool
 	}{
-		{"non-return alias", `package game; type FrontEnd struct{}; func (f *FrontEnd) ExportCurrentSave() {}; func (f *FrontEnd) ExportOriginalSave() { f.ExportCurrentSave() }`, true},
-		{"direct alias", `package game; type FrontEnd struct{}; func (f *FrontEnd) ExportCurrentSave() int { return 1 }; func (f *FrontEnd) ExportOriginalSave() int { return f.ExportCurrentSave() }`, false},
+		{"indirect alias", `package game; type FrontEnd struct{}; func (f *FrontEnd) ExportCurrentSave() int { return 1 }; func (f *FrontEnd) ExportOriginalSave() int { n := f.ExportCurrentSave(); return n }`, true},
+		{"direct alias", `package game; type FrontEnd struct{}; func (f *FrontEnd) ExportCurrentSave() int { return 1 }; func (f *FrontEnd) ExportOriginalSave() int { return f.ExportCurrentSave() }`, true},
 		{"origin selects writer", `package game; type FrontEnd struct { originalCity bool }; func (f *FrontEnd) ExportCurrentSave() int { return 1 }; func (f *FrontEnd) ExportOriginalSave() int { return f.ExportCurrentSave() }; func (f *FrontEnd) save() int { if f.originalCity { return f.ExportOriginalSave() }; return f.ExportCurrentSave() }`, true},
 		{"callback AGS", `package game; type FrontEnd struct{}; func EncodeSave() {}; func construct(f func()) { f() }; func (f *FrontEnd) ExportCurrentSave() { construct(EncodeSave) }`, true},
 		{"helper AGS", `package game; type FrontEnd struct{}; func EncodeSave() {}; func helper() { EncodeSave() }; func (f *FrontEnd) ExportCurrentSave() { helper() }`, true},

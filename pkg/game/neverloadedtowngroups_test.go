@@ -50,7 +50,7 @@ func TestNeverLoadedTownSaveDropsAnEmptiedGroupAndKeepsTheTown(t *testing.T) {
 	var raw []byte
 	if err := f.captureSave(captureCommitted, false, func(s Snapshot, label string) error {
 		var err error
-		raw, err = f.ExportOriginalSave(s, label)
+		raw, err = f.ExportCurrentSave(s, label)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestNeverLoadedTownSaveDropsAnEmptiedGroupAndKeepsTheTown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := cold.ExportOriginalSave(s, label)
+	again, err := cold.ExportCurrentSave(s, label)
 	if err != nil {
 		t.Fatal(err)
 	}

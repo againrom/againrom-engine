@@ -48,7 +48,7 @@ func TestReleaseNewSack1200EmptyCell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ExportCurrentWorldSave(s, "new sack"); err != nil {
+	if _, err := f.ExportCurrentSave(s, "new sack"); err != nil {
 		t.Fatal("a Sack with no prior document root must not refuse current SAV export", err)
 	}
 	store := SaveStore{Dir: t.TempDir()}
@@ -86,7 +86,7 @@ func TestReleaseNewSack1200EmptyCell(t *testing.T) {
 	if err != nil || !strings.HasSuffix(secondName, ".sav") {
 		t.Fatal("second ordinary SAVE from the resumed world must also reach SAV", secondName, err)
 	}
-	if _, err := fresh.ExportCurrentWorldSave(s2, "second"); err != nil {
+	if _, err := fresh.ExportCurrentSave(s2, "second"); err != nil {
 		t.Fatal("second direct export must also succeed", err)
 	}
 	t.Logf("Sack minted at %d,%d with no prior document root: changed SAVE, source-free LOAD kept item code %d and gold %d, next action (20 ticks and a second SAVE) both succeed", x, y, dropped.Code, live.Gold)

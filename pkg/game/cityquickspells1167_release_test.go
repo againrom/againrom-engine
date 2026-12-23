@@ -202,11 +202,7 @@ func TestReleaseCityQuickSpellsCurrentWriters1167(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			export := f.ExportNativeCitySave
-			if origin == "imported" {
-				export = f.ExportOriginalSave
-			}
-			control, err := export(before, "control")
+			control, err := f.ExportCurrentSave(before, "control")
 			if err != nil {
 				t.Fatal("unchanged town is not SAV-capable", err)
 			}

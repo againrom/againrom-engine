@@ -231,10 +231,8 @@ func secondMissionTerminalRefusals(t *testing.T, f *FrontEnd, app *ui.App, out s
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, export := range []func(Snapshot, string) ([]byte, error){f.ExportCurrentSave, f.ExportCurrentWorldSave, f.ExportNativeCitySave, f.ExportOriginalSave} {
-			if raw, err := export(terminal, "terminal refusal"); err == nil || len(raw) != 0 {
-				t.Fatal("terminal current SAV was produced")
-			}
+		if raw, err := f.ExportCurrentSave(terminal, "terminal refusal"); err == nil || len(raw) != 0 {
+			t.Fatal("terminal current SAV was produced")
 		}
 		original := f.live.world
 		f.live.world = world

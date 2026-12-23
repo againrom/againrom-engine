@@ -327,9 +327,3 @@ func decodeSaveLabel(s string, selector int) (string, bool) {
 	back, err := encodeSaveLabel(string(runes), selector)
 	return string(runes), err == nil && back == s
 }
-
-// playerCitySave retains the existing dialog seam and shares the current
-// save-point and label policy with playerMissionSave.
-func (f *FrontEnd) playerCitySave(captured Snapshot, label string) ([]byte, string, error) {
-	return f.playerMissionSave(captured, label)
-}

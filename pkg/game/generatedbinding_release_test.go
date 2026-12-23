@@ -91,7 +91,7 @@ func requireGeneratedTombstonesSAV(t *testing.T, f *FrontEnd, app *ui.App) (*Fro
 			t.Fatal(err)
 		}
 		want := observe(f.live.world, snapshot.SavedDocument)
-		if _, err = f.ExportCurrentWorldSave(snapshot, "Terminal projection"); err != nil {
+		if _, err = f.ExportCurrentSave(snapshot, "Terminal projection"); err != nil {
 			t.Fatal("current terminal producer", err)
 		}
 		current, err := currentWorldDocument(snapshot, false, f.Table)

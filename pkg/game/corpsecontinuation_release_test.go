@@ -68,7 +68,7 @@ func saveCorpseMission(t *testing.T, f *FrontEnd, dir string) string {
 	name, err := save(true)
 	if err != nil || !IsOriginal(name) {
 		snapshot, _, snapshotErr := f.Snapshot(true)
-		_, exportErr := f.ExportCurrentWorldSave(snapshot, "SAVE diagnostic")
+		_, exportErr := f.ExportCurrentSave(snapshot, "SAVE diagnostic")
 		t.Fatalf("ordinary mission SAVE = %q: %v (snapshot: %v; SAV: %v)", name, err, snapshotErr, exportErr)
 	}
 	return filepath.Join(dir, name)

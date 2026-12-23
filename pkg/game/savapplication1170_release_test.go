@@ -83,7 +83,7 @@ func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := f.ExportCurrentWorldSave(snapshot, label)
+		out, err := f.ExportCurrentSave(snapshot, label)
 		if err != nil {
 			t.Fatal("SAV after the next application action", err)
 		}
@@ -158,7 +158,7 @@ func applicationPointerPanWitness(t *testing.T, legacy, toggleOption bool) {
 	if want.ViewX != wantX || want.ViewY != wantY || want.PeriodUS != 250000 || len(want.Selection) != 2 {
 		t.Fatalf("pointer pan/current selection = %+v; want origin %v,%v and 2 actors", want, wantX, wantY)
 	}
-	if _, err := f.ExportCurrentWorldSave(s, "fractional view"); err != nil {
+	if _, err := f.ExportCurrentSave(s, "fractional view"); err != nil {
 		t.Fatalf("fractional camera, local panels and extended speed refused SAV: %v", err)
 	}
 	store := SaveStore{Dir: t.TempDir()}
@@ -249,7 +249,7 @@ func TestReleaseApplication1170CurrentFogSelectionOptionsAndColdSave(t *testing.
 	if first.ApplicationState.View.PeriodUS != 31000 || f.labels.retreat != 0 {
 		t.Fatal("source option interpretation was overwritten during adoption")
 	}
-	unchanged, err := f.ExportCurrentWorldSave(first, "unchanged application")
+	unchanged, err := f.ExportCurrentSave(first, "unchanged application")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +439,7 @@ func TestReleaseApplication1170CurrentFogSelectionOptionsAndColdSave(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		saved, err = fresh.ExportCurrentWorldSave(next, "second current application")
+		saved, err = fresh.ExportCurrentSave(next, "second current application")
 		if err != nil {
 			t.Fatal(err)
 		}

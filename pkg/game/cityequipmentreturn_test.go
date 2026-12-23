@@ -68,7 +68,7 @@ func equipmentReturnTownSave(t *testing.T, f *FrontEnd) []byte {
 	if !IsOriginal(name) {
 		snapshot, label, err := f.Snapshot(false)
 		if err == nil {
-			_, err = f.ExportOriginalSave(snapshot, label)
+			_, err = f.ExportCurrentSave(snapshot, label)
 		}
 		t.Fatalf("town SAVE wrote %q, want an original-format SAV; export refusal: %v", name, err)
 	}

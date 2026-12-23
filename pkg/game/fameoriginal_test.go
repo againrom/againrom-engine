@@ -164,7 +164,7 @@ func TestFameOriginalExportWritesUnknownHistoryInstead(t *testing.T) {
 		snapshot.Fame = state
 		snapshot.Campaign.ScoreEventsKnown = false
 		snapshot.Campaign.MissionTime, snapshot.Campaign.ScoreEvents = 999, 888
-		raw, err := f.ExportOriginalSave(snapshot, label)
+		raw, err := f.ExportCurrentSave(snapshot, label)
 		if err != nil {
 			t.Fatalf("imported export of unknown fame=%+v refused: %v", state, err)
 		}
@@ -183,7 +183,7 @@ func TestFameOriginalExportWritesUnknownHistoryInstead(t *testing.T) {
 		}
 		f.originalCity = nil
 		f.Town.progress = nil
-		if _, err := f.ExportNativeCitySave(snapshot, label); err != nil && strings.Contains(err.Error(), "score history") {
+		if _, err := f.ExportCurrentSave(snapshot, label); err != nil && strings.Contains(err.Error(), "score history") {
 			t.Fatalf("source-free export of unknown fame=%+v still refuses on score history: %v", state, err)
 		}
 	}
@@ -220,7 +220,7 @@ func TestReleaseFame1181OriginalCityCounterExportRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := f.ExportNativeCitySave(snapshot, label)
+	raw, err := f.ExportCurrentSave(snapshot, label)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestReleaseFame1181OriginalCityCounterExportRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := cold.ExportOriginalSave(nextSnapshot, nextLabel)
+	next, err := cold.ExportCurrentSave(nextSnapshot, nextLabel)
 	if err != nil {
 		t.Fatal(err)
 	}

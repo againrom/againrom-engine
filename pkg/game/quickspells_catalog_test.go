@@ -204,7 +204,7 @@ func TestQuickSpellsOriginalPopulatedMappingAndCurrentSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := f.originalCity.marshal(f, s, "unchanged populated")
+	saved, err := f.ExportCurrentSave(s, "unchanged populated")
 	if err != nil {
 		t.Fatal(err)
 	}

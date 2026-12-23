@@ -53,7 +53,7 @@ func TestQuickSaveOldestNewestAndStableTies(t *testing.T) {
 			if sequences == [3]uint64{1, 2, 3} {
 				wantNext = 4
 			}
-			if slot, next, err := quickSavePosition(slots); err != nil || slot != wantSlot || next != wantNext {
+			if slot, next, err := testQuickKind.position(slots); err != nil || slot != wantSlot || next != wantNext {
 				t.Fatal("oldest", slot, next, err)
 			}
 			for slot := range slots {
@@ -69,11 +69,11 @@ func TestQuickSaveOldestNewestAndStableTies(t *testing.T) {
 		})
 	}
 	slots := [3]ownedSlot{{sequence: 20}, {free: true}, {sequence: 5}}
-	if slot, seq, err := quickSavePosition(slots); err != nil || slot != 1 || seq != 21 {
+	if slot, seq, err := testQuickKind.position(slots); err != nil || slot != 1 || seq != 21 {
 		t.Fatal("free slot first", slot, seq, err)
 	}
 	slots[0].sequence = math.MaxUint64
-	if _, _, err := quickSavePosition(slots); err == nil {
+	if _, _, err := testQuickKind.position(slots); err == nil {
 		t.Fatal("sequence wrapped")
 	}
 	if _, err := newestQuickSave([3]ownedSlot{}); err == nil {
@@ -103,7 +103,7 @@ func TestQuickSaveProtectedSlotsAndBoundedRecovery(t *testing.T) {
 				}
 			}
 			for seq := uint64(1); seq <= 7; seq++ {
-				slot, next, err := quickSavePosition(testQuickKind.scan(store.Dir))
+				slot, next, err := testQuickKind.position(testQuickKind.scan(store.Dir))
 				want := 0
 				if seq%2 == 0 {
 					want = 2
@@ -130,7 +130,7 @@ func TestQuickSaveProtectedSlotsAndBoundedRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, _, err := quickSavePosition(testQuickKind.scan(store.Dir)); err == nil {
+			if _, _, err := testQuickKind.position(testQuickKind.scan(store.Dir)); err == nil {
 				t.Fatal("all blocked accepted")
 			}
 		})
