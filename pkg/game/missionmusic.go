@@ -8,7 +8,7 @@ import (
 // missionMusicAreas is the area array the mission's music reads: the head
 // record first, only when its first theme names a list entry, then the area
 // records in file order (R2-ENGINE-336). The array is built from this map
-// alone (DIV-2861). A map without type-12 data has none.
+// alone. A map without type-12 data has none.
 func missionMusicAreas(m *alm.Map) []ui.MusicArea {
 	if m == nil {
 		return nil
@@ -29,7 +29,7 @@ func missionMusicAreas(m *alm.Map) []ui.MusicArea {
 
 // musicHero is the primary hero's position for the music-area select: the
 // centre of its cell in 1/256 tile, the world tick, and whether the hero is
-// in the world (DIV-2861).
+// in the world.
 func (mw *mapWorld) musicHero() (x, y int32, tick uint64, ok bool) {
 	if mw == nil || mw.world == nil {
 		return 0, 0, 0, false

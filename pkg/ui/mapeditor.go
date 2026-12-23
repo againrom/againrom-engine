@@ -391,6 +391,17 @@ func choiceLines(f InspectionField, n int) []string {
 type EditorMap struct {
 	Key, Label  string
 	Multiplayer bool
+	// Lands are the grounds a new map of this row may be filled with; none
+	// where the game's new-map window asks for no ground.
+	Lands []EditorLand
+}
+
+// EditorLand is one ground of the new-map question: its palette name, its
+// tile word and whether it is the one chosen at first.
+type EditorLand struct {
+	Name    string
+	Tile    uint16
+	Default bool
 }
 type InspectionOpener func(string) (*InspectionDocument, error)
 
@@ -532,6 +543,12 @@ func (e *MapEditor) SetHeroRoles(roles map[int64]string) { e.heroRoles = roles }
 // Open opens the map named source. With unsaved changes it asks first. In
 // a mod the map opens beside the open maps, and a map already open is shown.
 func (e *MapEditor) Open(source string) error {
+	return e.request(leaveStep{open: true, source: source})
+}
+
+// request opens the map of step, asking about unsaved changes first.
+func (e *MapEditor) request(step leaveStep) error {
+	source := step.source
 	if i := e.openMapOf(source); i >= 0 {
 		e.ShowOpenMap(i)
 		return nil
@@ -540,10 +557,29 @@ func (e *MapEditor) Open(source string) error {
 		return e.openMap(source)
 	}
 	if e.Dirty() {
-		e.askLeave(leaveStep{open: true, source: source})
+		e.askLeave(step)
 		return nil
 	}
-	return e.openMap(source)
+	return e.openStep(step)
+}
+
+// openStep opens the map of step and lays the random heights it asks for
+// over it, through the random heights window's own command.
+func (e *MapEditor) openStep(step leaveStep) error {
+	before := e.doc
+	if err := e.openMap(step.source); err != nil || step.heights == nil || e.doc == before {
+		return err
+	}
+	h, ok := e.wholeMapHost()
+	if !ok {
+		return errNoEditHost
+	}
+	r := *step.heights
+	if r == (Relief{}) {
+		r = h.ReliefDefaults()
+	}
+	_, err := e.commandRandomize(wholeMap{Heights: true, Relief: r})
+	return err
 }
 
 func (e *MapEditor) openMap(source string) error {

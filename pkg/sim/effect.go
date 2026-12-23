@@ -238,6 +238,12 @@ func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, b
 // dispatch zeroes it (ITEM-EFFSYM-148).
 const speedModifierPrelude = 24
 
+// clearsSpeedModifier reports whether an effect dispatch zeroes this signed
+// modifier speed (BuildRules.SpeedModifierKept).
+func (w *World) clearsSpeedModifier(v int16) bool {
+	return !w.build.SpeedModifierKept && v > speedModifierPrelude
+}
+
 func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
 	if i < 0 || i >= len(w.entities) {
 		return 0, false
@@ -247,7 +253,7 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 	}
 	// ITEM-EFFSYM-148 (High): a signed modifier speed above 24 is zeroed
 	// before every dispatch of any kind, and the dispatch ends in a recompute.
-	if e := &w.entities[i]; e.nativeHumanoid() && int16(e.SpeedModifier) > speedModifierPrelude {
+	if e := &w.entities[i]; e.nativeHumanoid() && w.clearsSpeedModifier(int16(e.SpeedModifier)) {
 		e.Speed -= e.SpeedModifier
 		e.SpeedModifier = 0
 		e.clearSpeedModifierBasis()
@@ -364,9 +370,7 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 		if v < 0 {
 			v = 0
 		}
-		if v > 100 {
-			v = 100
-		}
+		v = min(v, rules.HumanProtectionCeiling(e.Spirit))
 		e.Protection[k] = v
 		return e, v - before, true
 	}

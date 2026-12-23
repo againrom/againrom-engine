@@ -91,7 +91,7 @@ func TestHireIDNamesItsNPCLine(t *testing.T) {
 	}{
 		{1, 15, "Fixture mercenary"},
 		{7, 100, "Fixture catapult"},
-		{8, 100, "Fixture druid"},
+		{8, 100, "Fixture eight"},
 		{2, 15, "Fixture type"},
 	} {
 		p := mapload.PartyMember{Temporary: true, CampaignHire: uint8(c.id), Class: int32(c.class)}

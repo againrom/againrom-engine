@@ -280,12 +280,13 @@ func TestMissionAreasPickTheThemeTheNextTrackEndOpens(t *testing.T) {
 		t.Fatalf("entry played %q pick %d, want the head's theme B02", m.Playing(), m.AreaPick())
 	}
 	x, y = 41, 39
-	tick = 15
+	// The period counts the 16th tick seen since program start.
+	tick = 20
 	m.observeAreas()
 	if m.AreaPick() != 2 {
 		t.Fatalf("a select ran before the tick reached the period: pick %d", m.AreaPick())
 	}
-	tick = 16
+	tick = 21
 	m.observeAreas()
 	if m.AreaPick() != 9 {
 		t.Fatalf("pick %d inside the area, want 9", m.AreaPick())
@@ -298,7 +299,7 @@ func TestMissionAreasPickTheThemeTheNextTrackEndOpens(t *testing.T) {
 	if m.Playing() != "B09.wav" {
 		t.Fatalf("track end opened %q, want B09", m.Playing())
 	}
-	x, y, tick = 80, 80, 32
+	x, y, tick = 80, 80, 37
 	m.observeAreas()
 	if m.AreaPick() != 2 {
 		t.Fatalf("an area with no theme took the hero: pick %d, want the head's 2", m.AreaPick())
@@ -376,8 +377,8 @@ func TestSecondMapMusicFollowsTheMusicFlag(t *testing.T) {
 // In the second game each screen change stops the old track and starts the
 // next screen's own track at once, with no fade. Leaving a town for the map
 // starts map.wav from its first byte and plays no movie; the town restarts
-// its key. A completion movie stops the mission track; the destination's
-// entry, set and paused before the first frame, resumes after it (DIV-2863).
+// its key. A completion movie stops the mission track; after it the
+// destination's request sets its list anew (R2-ENGINE-1637).
 // A loss goes to menu.wav from its first byte (R2-ENGINE-1636,
 // R2-ENGINE-1639, R2-ENGINE-1641, R2-ENGINE-1642, R2-ENGINE-1643).
 func TestSecondGameScreenChangesStopAndStartWithoutAFade(t *testing.T) {
@@ -430,7 +431,7 @@ func TestSecondGameScreenChangesStopAndStartWithoutAFade(t *testing.T) {
 			t.Fatal("the victory played no movie")
 		}
 	}, "stop", "start:b14.wav", "pause")
-	step("town after the movie", func() { completeEventMovies(t, a) }, "resume")
+	step("town after the movie", func() { completeEventMovies(t, a) }, "stop", "start:b14.wav")
 	if a.Screen() != ScreenTown || !slices.Equal(movies.played, []string{"m10/01.smk"}) {
 		t.Fatalf("after the movie: screen %v, movies %v", a.Screen(), movies.played)
 	}

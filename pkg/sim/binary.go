@@ -3888,7 +3888,7 @@ func decodePurses(data []byte) ([scriptprofile.MaxPlayers]uint32, int, error) {
 // THE FLAGS BYTE IS CHECKED FIRST, against the two bits this build defines,
 // for the target-presence byte's own reason: a byte read with an undefined
 // bit folded away would map two byte forms onto one world. What is left —
-// an id of 0, a repeated id, a negative mana cost, a negative damage column
+// an id of 0, a repeated id, a mana cost below -1, a negative damage column
 // — is exactly normaliseSpells' own four refusals, so decoding calls it
 // rather than restating it: the same check the constructor makes is called
 // here to refuse instead, on regenFault's and reachFault's own precedent

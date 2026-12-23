@@ -28,6 +28,11 @@ type MusicDescription struct {
 	Towns    map[string]MusicTrackChoice `json:"towns"`
 	Areas    *MusicAreaSpec              `json:"areas"`
 	Fade     *MusicFadeSpec              `json:"fade"`
+	// RenewAfterMovie: the request after a movie sets its list anew
+	// (R2-ENGINE-1637); the menu keeps its held track. RenewOnVisitClose: closing a shop or an inn outside
+	// the campaign does too (R2-ENGINE-838).
+	RenewAfterMovie   bool `json:"renew-after-movie"`
+	RenewOnVisitClose bool `json:"renew-on-visit-close"`
 }
 
 type MusicFadeSpec struct {
@@ -67,8 +72,11 @@ type MusicTrackChoice struct {
 // MusicAreaSpec is the mission's music-area rule: every Period mission ticks
 // the area holding the hero picks a theme, and a track end opens it.
 type MusicAreaSpec struct {
-	Period int      `json:"period"`
-	Cite   []string `json:"cite"`
+	Period int `json:"period"`
+	// ProgramClock: the period counts view ticks from program start, not the
+	// mission's ticks (R2-ENGINE-5250).
+	ProgramClock bool     `json:"program-clock"`
+	Cite         []string `json:"cite"`
 }
 
 // The list rules. Shuffled: an ordinary list is permuted when Random Order is

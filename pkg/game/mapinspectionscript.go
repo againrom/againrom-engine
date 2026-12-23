@@ -168,12 +168,12 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 	var out []ui.InspectionGoal
 	heroes := s.inspector.heroLabels(s.row().heroRoles, "party role %d", "party role %d: %s", func(s string) string { return s })
 	for _, g := range goalRows(s.model, sc) {
-		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g))
+		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g, s.row().groupsByOwner()))
 	}
 	return out
 }
 
-func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow) ui.InspectionGoal {
+func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow, byOwner bool) ui.InspectionGoal {
 	pick := ui.KindUnit
 	if g.param == scriptStructParam {
 		pick = ui.KindStructure
@@ -194,6 +194,9 @@ func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.Her
 		who = fmt.Sprintf("trigger %q", sc.Triggers[g.trigger].Name)
 	}
 	target, cell, has := describeTarget(m, heroes, g.param, g.value)
+	if g.param == scriptGroupParam {
+		target, cell, has = groupTarget(m, g.value, byOwner)
+	}
 	openKind, openIndex := ui.KindCondition, g.node
 	if g.trigger >= 0 {
 		openKind, openIndex = ui.KindTrigger, g.trigger
@@ -249,17 +252,38 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		}
 		return fmt.Sprintf("structure %d (not on the map)", value), image.Point{}, false
 	}
-	n := 0
+	return groupTarget(m, value, false)
+}
+
+// groupTarget names a group by the units it counts and the cell of the first.
+// byOwner is a game that keys a group by owner and number: it counts the
+// later owner's group of the number and warns about the units of the others
+// (R2-ENGINE-3534).
+func groupTarget(m *alm.Map, group uint32, byOwner bool) (string, image.Point, bool) {
+	var later uint32
+	for _, u := range m.Units {
+		if u.GroupID == group && byOwner {
+			later = max(later, u.Owner)
+		}
+	}
+	n, other := 0, 0
 	var at image.Point
 	for _, u := range m.Units {
-		if u.GroupID == value {
+		switch {
+		case u.GroupID != group:
+		case byOwner && u.Owner != later:
+			other++
+		default:
 			if n == 0 {
 				at = unitCell(u)
 			}
 			n++
 		}
 	}
-	return fmt.Sprintf("group %d (%d units)", value, n), at, n > 0
+	if other != 0 {
+		return fmt.Sprintf("group %d (%d units of player %d; warning: %d units of other players are not counted)", group, n, later, other), at, true
+	}
+	return fmt.Sprintf("group %d (%d units)", group, n), at, n > 0
 }
 
 // goalValue is the value the record picked on the map gives a target

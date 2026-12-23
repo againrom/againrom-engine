@@ -164,6 +164,10 @@ type gameProfile struct {
 	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
 	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
 	fleesUnderStone bool
+	// savedRangesStand: a LOAD keeps the saved spell ranges until a
+	// recompute, a level raise or a cast (R2-ENGINE-5349); unset, the first
+	// tick after the LOAD rewrites the player's books (MAGIC-420).
+	savedRangesStand bool
 	// endsBegunUnderStone: Stone Curse's hold waits for the end of a step,
 	// strike or cast already begun (R2-ENGINE-399, R2-ENGINE-542). The first
 	// game holds at once by the owner's decision (DIV-073), not by a claim.
@@ -385,6 +389,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				postRingOrder:              true,
 				cellMoveRetries:            false,
 				fleesUnderStone:            false,
+				savedRangesStand:           false,
 				endsBegunUnderStone:        false,
 				everyPointerUsable:         false,
 				keepsSuppressedAcquirer:    false,
@@ -474,6 +479,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				postRingOrder:              true,
 				cellMoveRetries:            true,
 				fleesUnderStone:            true,
+				savedRangesStand:           true,
 				endsBegunUnderStone:        true,
 				everyPointerUsable:         true,
 				keepsSuppressedAcquirer:    true,
@@ -538,6 +544,10 @@ func (w *World) SpellGame() rules.SpellGame { return w.game.spellGame }
 // SilentDiplomacyColumn reports whether the Diplomacy Settings window carries
 // the fourth, silent relation column, relation bit 4.
 func (w *World) SilentDiplomacyColumn() bool { return w.game.silentDiplomacyColumn }
+
+// RewritesBooksAfterLoad reports a game whose first tick after a LOAD
+// rewrites the local player's books.
+func (w *World) RewritesBooksAfterLoad() bool { return !w.game.savedRangesStand }
 
 // NativeMovers reports a World whose actors hold no Mover record, so a SAVE
 // writes no constructed mover byte for a body the World no longer holds.

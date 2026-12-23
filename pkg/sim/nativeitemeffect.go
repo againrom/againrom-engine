@@ -27,7 +27,7 @@ func publishNativeModifier(b *NativeActorBasis, r NativeModifierEquipmentUpdate)
 }
 
 // ITEM-EFFDISP-075, ITEM-EFFARM-146.
-func nativeItemEffects(e *Entity, item ItemInstance, sign int) {
+func (w *World) nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 	if e.ActorLoad.Source.Class != 0 {
 		return
 	}
@@ -38,7 +38,7 @@ func nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 		r := nativeModifierUpdate(e.NativeBasis)
 		if effect.Kind > 49 || !r.Known[4] || !r.Known[5] {
 			r.invalidate(4, 6)
-		} else if int16(binary.LittleEndian.Uint16(r.Value[4:])) > 24 {
+		} else if w.clearsSpeedModifier(int16(binary.LittleEndian.Uint16(r.Value[4:]))) {
 			r.clear(4, 6)
 		}
 		admitted := effect.Mode == 0 || effect.Mode == 1 || effect.Mode == 2 || effect.Mode == 4 || effect.Mode == 8

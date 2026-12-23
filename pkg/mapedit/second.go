@@ -101,7 +101,7 @@ func init() {
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
 		PlaneObject:     {Band: secondBand},
-		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge", Minimum: image.Pt(2, 2)},
+		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge", Minimum: image.Pt(2, 2), Click: image.Pt(2, 3)},
 	}, tiles: secondTiles.build()}
 }
 

@@ -148,6 +148,7 @@ type Viewer struct {
 	wheelZoomPercent    int
 	missionCutscene     int // movie family, requested only by an accepted completion
 	musicAreas          musicAreaSource
+	musicRenewals       uint32 // visit closes that ask for the mission list anew
 	completionCutscene  string
 	entryCampaignStart  bool // character creation precedes the first mission
 	title               string

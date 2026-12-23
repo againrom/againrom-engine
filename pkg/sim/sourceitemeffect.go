@@ -25,7 +25,7 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 		return false
 	}
 	amount := itemEffectScalar(effect) * sign
-	if int16(binary.LittleEndian.Uint16(s.Modifier[4:])) > 24 {
+	if w.clearsSpeedModifier(int16(binary.LittleEndian.Uint16(s.Modifier[4:]))) {
 		binary.LittleEndian.PutUint16(s.Modifier[4:], 0)
 	}
 	word := func(off int) { sourceWordAdd(s.Modifier[:], off, amount) }

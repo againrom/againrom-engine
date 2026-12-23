@@ -36,7 +36,11 @@ func (e *Editor) rectangleStroke(b Brush, at []Cell, w, h int) (edit, error) {
 	}
 	bounds := image.Rect(0, 0, w, h)
 	touched, cells := make([]bool, w*h), make([]bool, w*h)
-	for _, c := range b.Footprint(at, w, h) {
+	stamp := b
+	if row, _ := e.PlaneRule(b.Plane); row.Click != (image.Point{}) && len(at) == 1 && b.Radius == 0 && b.Value == 1 {
+		stamp.Rectangles.Minimum = row.Click
+	}
+	for _, c := range stamp.Footprint(at, w, h) {
 		touched[c.Y*w+c.X] = true
 	}
 	var records []rectangleRecord
@@ -87,7 +91,7 @@ func (e *Editor) rectangleStroke(b Brush, at []Cell, w, h int) (edit, error) {
 			}
 		}
 	}
-	for _, c := range b.Footprint(at, w, h) {
+	for _, c := range stamp.Footprint(at, w, h) {
 		cells[c.Y*w+c.X] = b.Value != 0
 	}
 	for i := range cells {

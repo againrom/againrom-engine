@@ -104,12 +104,17 @@ type MusicController struct {
 	pick         int
 	areas        musicAreaSource
 	areaTick     uint64
-	preferences  MusicPreferences
-	log          []string
-	hold         bool
-	heldIndex    int
-	fade         *musicFade
-	now          func() time.Time
+	// viewTicks is the program's count of mission ticks seen; renew asks the
+	// next list request to set its list anew.
+	viewTicks   uint64
+	renew       bool
+	renewals    uint32
+	preferences MusicPreferences
+	log         []string
+	hold        bool
+	heldIndex   int
+	fade        *musicFade
+	now         func() time.Time
 }
 
 func NewMusicController(desc *MusicDescription, source MusicSource, device MusicDevice, draws *random.Stream) *MusicController {
@@ -182,6 +187,15 @@ func (a *App) syncMusic() {
 		return
 	}
 	a.music.areas = a.missionMusicAreas()
+	if desc := a.music.desc; desc != nil {
+		if a.cutscene != nil && desc.RenewAfterMovie {
+			a.music.renew = true
+		}
+		if a.flow != nil && a.flow.viewer != nil && a.flow.viewer.musicRenewals != a.music.renewals {
+			a.music.renewals = a.flow.viewer.musicRenewals
+			a.music.renew = a.music.renew || desc.RenewOnVisitClose
+		}
+	}
 	next, replace := a.musicRequest()
 	if next.scene == musicUnlisted {
 		if a.music.desc != nil && a.music.desc.Unlisted == MusicUnlistedKeep {
@@ -272,11 +286,22 @@ func (m *MusicController) SetScene(scene MusicScene, mageFirst bool) {
 // resumes the held entry when it is the one track asked for, in both games
 // (VIDEO-MUSIC-066, R2-ENGINE-335); other requests set a list.
 func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
-	if !fresh && m.lastSet && m.last == next {
+	tracks := m.requestTracks(next)
+	// The menu keeps the list that already holds its key, after a movie too
+	// (R2-ENGINE-335, R2-ENGINE-338).
+	if m.renew && next.scene == MusicMenu {
+		m.renew = false
+	}
+	renew := m.renew && len(tracks) != 0
+	if !fresh && !renew && m.lastSet && m.last == next {
 		return
 	}
 	m.last, m.lastSet = next, true
-	tracks := m.requestTracks(next)
+	if renew {
+		m.renew = false
+		m.replaceRequest(next)
+		return
+	}
 	if len(tracks) == 0 && m.desc != nil && m.desc.Silence == MusicSilencePause {
 		m.pause()
 		return
@@ -442,6 +467,11 @@ func (m *MusicController) observeAreas() {
 	x, y, tick, ok := m.areas.hero()
 	period := uint64(m.desc.Areas.Period)
 	crossed := tick > m.areaTick && tick/period != m.areaTick/period
+	if m.desc.Areas.ProgramClock && tick > m.areaTick {
+		before := m.viewTicks
+		m.viewTicks += tick - m.areaTick
+		crossed = m.viewTicks/period != before/period
+	}
 	m.areaTick = tick
 	if crossed && ok {
 		m.selectArea(x, y)

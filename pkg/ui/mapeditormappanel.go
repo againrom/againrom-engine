@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -565,7 +566,8 @@ const (
 // multiplayer before it opens.
 func (e *MapEditor) askNewMode(source string) {
 	e.leave(leaveDrag | leavePick)
-	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), then: leaveStep{open: true, source: source}})
+	land := max(0, slices.IndexFunc(e.newLands(), func(l EditorLand) bool { return l.Default }))
+	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), land: land, then: leaveStep{open: true, source: source}})
 }
 
 // newModeOpen leaves the question and opens its new map in mode at the typed
@@ -578,12 +580,24 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 		return nil
 	}
 	source := newMapAltitudeSource(e.prompt.then.source, h)
+	if lands := e.newLands(); len(lands) != 0 && !lands[e.prompt.land].Default {
+		source += NewMapLand + strconv.Itoa(int(lands[e.prompt.land].Tile))
+	}
+	step := leaveStep{open: true}
+	if e.prompt.randomAlts {
+		// The settings the random heights window keeps; the zero value is
+		// the host's defaults.
+		step.heights = &Relief{}
+		if e.brush.reliefSet {
+			*step.heights = e.brush.relief
+		}
+	}
 	e.leave(leavePrompt)
 	if multi {
 		source += NewMapMultiplayer
 	}
-	_, err := e.commandNewMap(source, false)
-	return err
+	step.source = source
+	return e.request(step)
 }
 
 // newModeSpec is the new-map question as a popup description: what the
@@ -598,8 +612,17 @@ func (e *MapEditor) newModeSpec() popupSpec {
 	if f := e.bodyFont(); f != nil {
 		row.Caret = f.Advance(row.Value)
 	}
+	rows := []popupRow{row}
+	if lands := e.newLands(); len(lands) != 0 {
+		alts := e.word("editor.newmap.alts.off")
+		if e.prompt.randomAlts {
+			alts = e.word("editor.newmap.alts.on")
+		}
+		rows = append(rows, popupRow{Kind: popupSwitch, Label: e.word("editor.newmap.land"), Value: e.terrainWord(lands[e.prompt.land].Name)},
+			popupRow{Kind: popupSwitch, Label: e.word("editor.newmap.alts"), Value: alts})
+	}
 	return e.questionSpec(question{title: e.word("editor.newmap.title"), help: e.word("editor.newmap.title.help"),
-		rows: []popupRow{row}, notes: notes,
+		rows: rows, notes: notes,
 		buttons: []string{e.word("editor.mode.single"), e.word("editor.mode.multi"), e.word("editor.button.cancel")}})
 }
 
@@ -610,6 +633,10 @@ func (e *MapEditor) newModePress(p image.Point) {
 	switch {
 	case part == popupClose || part == popupButton && n == newModeStay:
 		e.cancelPopup()
+	case part == popupRowControl && n == 1:
+		e.prompt.land = (e.prompt.land + 1) % len(e.newLands())
+	case part == popupRowControl && n == 2:
+		e.prompt.randomAlts = !e.prompt.randomAlts
 	case part == popupButton && (n == newModeSingle || n == newModeMulti):
 		_ = e.newModeOpen(n == newModeMulti)
 	}

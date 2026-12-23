@@ -1229,10 +1229,15 @@ func withTextSection(text, key, lines string) (string, error) {
 	lf := func(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 	if start, end, ok := sectionSpan(payload, key); ok {
 		if payload[start-2:start] != "\r\n" {
-			if headerTrailingSpace(payload, start) {
-				return "", errTextSectionTrailing
+			// The loader skips two bytes after a key, so a header with one
+			// space is its own and keeps its line feed (R2-ENGINE-5321).
+			if payload[start-2:start] != " \r" || !headerTrailingSpace(payload, start) || start >= len(payload) || payload[start] != '\n' {
+				if headerTrailingSpace(payload, start) {
+					return "", errTextSectionTrailing
+				}
+				return "", errTextSectionShadow
 			}
-			return "", errTextSectionShadow
+			start++
 		}
 		if lf(payload[start:end]) == lf(lines) {
 			return text, nil

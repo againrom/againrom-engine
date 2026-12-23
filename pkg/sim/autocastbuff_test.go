@@ -133,7 +133,7 @@ func TestAProtectionClampedAwayIsNotWorthRecasting(t *testing.T) {
 
 	rule := acbProtection()
 	caster := acbBuffCaster(1, 2, 2, 5)
-	caster.Humanoid = true
+	caster.Humanoid, caster.Spirit = true, 60
 	caster.Protection[0] = 100
 	w := spWorld(t, 17, []SpellRule{rule}, caster)
 

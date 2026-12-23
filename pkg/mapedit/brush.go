@@ -112,6 +112,9 @@ type PlaneRule struct {
 	// Minimum, when set, replaces the smallest rectangle a structure brush
 	// stamps and stores.
 	Minimum image.Point
+	// Click, when set, is the rectangle a single click of a radius 0 brush
+	// stamps, apart from the least a drag keeps (R2-ENGINE-5502).
+	Click image.Point
 }
 
 // PlaneRule returns the row of plane p on this map's format. A format with no

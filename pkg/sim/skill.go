@@ -202,7 +202,7 @@ func (w *World) writeTrainedSkill(i int, e *Entity, slot, level int32) {
 
 func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 	a := &w.entities[ai]
-	if !a.GainsXP || !InPersistBand(a.TypeID) {
+	if !a.GainsXP || !InPersistBand(a.TypeID) || w.build.SessionNoSkillAward && w.build.GameType != GameCooperative {
 		return false
 	}
 	award := w.game.skillAward
@@ -322,5 +322,5 @@ func (w *World) awardBookCast(ci int, spellID uint16) {
 	if !ok || row.School == 0 {
 		return
 	}
-	w.awardSkill(ci, int32(row.School), (int64(row.ManaCost)+1)/2, -1)
+	w.awardSkill(ci, int32(row.School), (int64(max(row.ManaCost, 0))+1)/2, -1)
 }

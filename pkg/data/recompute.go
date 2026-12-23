@@ -15,13 +15,11 @@ import (
 // halved by for a protection's base and again for the clamp's own ceiling
 // term.
 const (
-	skillXPScale           = 1000
-	poolXPDivisor          = 5000
-	poolGrowthDivisor      = 100
-	protectionClampBase    = 70
-	protectionClampCeiling = 100
-	classMult              = 2
-	spiritHalfDivisor      = 2
+	skillXPScale      = 1000
+	poolXPDivisor     = 5000
+	poolGrowthDivisor = 100
+	classMult         = 2
+	spiritHalfDivisor = 2
 )
 
 // The carry capacity's own two constants: capacity is the capped Body times

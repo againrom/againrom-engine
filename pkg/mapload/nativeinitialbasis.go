@@ -21,13 +21,21 @@ func nativeInitialBase(skills *[data.SkillSlots]int32) sim.NativeActorBasis {
 	return b
 }
 
+// buildRules is t's build rules; no table has the zero rules.
+func buildRules(t *Table) sim.BuildRules {
+	if t == nil {
+		return sim.BuildRules{}
+	}
+	return t.Build
+}
+
 func nativeInitialModifier(b sim.NativeActorBasis, worn *[sim.EquipSlots]sim.ItemInstance, t *Table, general int32, humanoid, fighter bool) sim.NativeActorBasis {
 	b = b.WithModifier([64]byte{})
 	for slot := range worn {
 		kind := worn[slot].Kind
 		worn[slot] = SourceConstructedItem(worn[slot], t)
 		worn[slot].Kind = kind
-		b = sim.UpdateNativeEquipmentBasis(b, worn[slot], sim.NativeModifierAttach, general, humanoid, sim.NativeClass{Present: true, Fighter: fighter})
+		b = sim.UpdateNativeEquipmentBasis(b, worn[slot], sim.NativeModifierAttach, general, humanoid, sim.NativeClass{Present: true, Fighter: fighter}, buildRules(t))
 	}
 	if humanoid && b.ModifierByteKnown(58) {
 		b.Defence[16] = b.Modifier[58]

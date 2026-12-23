@@ -139,7 +139,7 @@ func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 	if s.Class != 2 || w.sourceDerive == nil {
 		return false
 	}
-	if int16(binary.LittleEndian.Uint16(s.Modifier[4:])) > 24 {
+	if w.clearsSpeedModifier(int16(binary.LittleEndian.Uint16(s.Modifier[4:]))) {
 		binary.LittleEndian.PutUint16(s.Modifier[4:], 0)
 	}
 	switch kind {

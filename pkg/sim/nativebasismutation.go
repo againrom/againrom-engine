@@ -4,13 +4,13 @@ import "encoding/binary"
 
 // UpdateNativeEquipmentBasis shares local raw events with fresh constructors.
 // It changes no live sheet, inventory, spell child or actor admission.
-func UpdateNativeEquipmentBasis(basis NativeActorBasis, item ItemInstance, operation NativeModifierEquipmentOperation, general int32, humanoid bool, class NativeClass) NativeActorBasis {
+func UpdateNativeEquipmentBasis(basis NativeActorBasis, item ItemInstance, operation NativeModifierEquipmentOperation, general int32, humanoid bool, class NativeClass, build BuildRules) NativeActorBasis {
 	if operation != NativeModifierAttach && operation != NativeModifierRemove {
 		return basis
 	}
 	e := Entity{NativeBasis: basis, Humanoid: humanoid, NativeClass: class}
 	e.Skill[0] = general
-	var w World
+	w := World{build: build}
 	w.applyNativeEquipmentBasis(&e, item, operation)
 	return e.NativeBasis
 }
@@ -96,7 +96,7 @@ func (w *World) applyNativeEquipmentBasis(e *Entity, item ItemInstance, operatio
 	if operation == NativeModifierRemove {
 		sign = -1
 		if o.Equipment.Class == SourceWeapon {
-			nativeItemEffects(e, item, sign)
+			w.nativeItemEffects(e, item, sign)
 		}
 	}
 	if o.Equipment.Class != 0 {
@@ -109,7 +109,7 @@ func (w *World) applyNativeEquipmentBasis(e *Entity, item ItemInstance, operatio
 		}
 	}
 	if operation != NativeModifierRemove || o.Equipment.Class != SourceWeapon {
-		nativeItemEffects(e, item, sign)
+		w.nativeItemEffects(e, item, sign)
 	}
 }
 
@@ -118,10 +118,10 @@ func (w *World) applyEquipmentItemState(e *Entity, removed, added ItemInstance, 
 	applyEquipmentItemState(e, removed, added, table, observation...)
 }
 
-func UpdateNativeEquipmentChangeBasis(basis NativeActorBasis, removed, added ItemInstance, general int32, humanoid bool, class NativeClass) NativeActorBasis {
+func UpdateNativeEquipmentChangeBasis(basis NativeActorBasis, removed, added ItemInstance, general int32, humanoid bool, class NativeClass, build BuildRules) NativeActorBasis {
 	e := Entity{NativeBasis: basis, Humanoid: humanoid, NativeClass: class}
 	e.Skill[0] = general
-	var w World
+	w := World{build: build}
 	w.applyNativeEquipmentChange(&e, removed, added)
 	return e.NativeBasis
 }
@@ -134,8 +134,8 @@ func (w *World) applyNativeEquipmentChange(e *Entity, removed, added ItemInstanc
 		w.applyNativeEquipmentBasis(e, removed, NativeModifierRemove)
 		w.applyNativeEquipmentBasis(e, added, NativeModifierAttach)
 	} else if !itemEffectsEqual(removed.Effects, added.Effects) {
-		nativeItemEffects(e, removed, -1)
-		nativeItemEffects(e, added, 1)
+		w.nativeItemEffects(e, removed, -1)
+		w.nativeItemEffects(e, added, 1)
 	}
 	if held {
 		w.reformNativeWeaponArm(e)

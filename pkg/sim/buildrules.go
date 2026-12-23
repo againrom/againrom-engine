@@ -69,6 +69,10 @@ type BuildRules struct {
 	// Bless multiplier and zero chance, and the effects that last by power
 	// (R2-ENGINE-4263, R2-ENGINE-4264, R2-ENGINE-5615).
 	SessionBless bool
+	// SpeedModifierKept: base.Profile's rule of that name.
+	SpeedModifierKept bool
+	// SessionNoSkillAward: base.Profile's rule of that name.
+	SessionNoSkillAward bool
 	// SessionPickupActs: in deathmatch and teamplay some items act on the unit
 	// that picks them up (sackActs, R2-ENGINE-4566).
 	SessionPickupActs bool

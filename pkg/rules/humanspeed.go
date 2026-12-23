@@ -27,6 +27,10 @@ func HumanSpeed(base, modifier int16, load, capacity int32) (speed, kept int16, 
 	return speed, modifier, true
 }
 
+// HumanProtectionCeiling is the highest elemental protection a Human of this
+// Spirit holds (R2-ENGINE-4267).
+func HumanProtectionCeiling(spirit int32) int32 { return min(spirit/2+70, 100) }
+
 // NativeHumanSpeed is HumanSpeed for a native Human, which holds the
 // unencumbered sum speed with the signed modifier inside it. A speed at or
 // below zero has no rate and is returned whole, and so is an actor with no

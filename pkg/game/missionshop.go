@@ -512,6 +512,9 @@ func (t *townScreen) closeMissionShop() bool {
 	t.takeMarkedQuest()
 	t.dropMissionShop()
 	v.live.last = time.Time{}
+	if v.live.lockstep != nil {
+		v.live.view.RenewMissionMusic()
+	}
 	return true
 }
 

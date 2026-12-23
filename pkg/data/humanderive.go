@@ -160,7 +160,7 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	out.Defence = max(0, reaction/defenceDivisor+t.Defence)
 	out.Absorption = max(0, t.Absorption)
 	for i := range out.Protection {
-		out.Protection[i] = max(0, min(protectionClampCeiling, spirit/spiritHalfDivisor+protectionClampBase, spirit/spiritHalfDivisor+t.Protection[i]))
+		out.Protection[i] = max(0, min(rules.HumanProtectionCeiling(spirit), spirit/spiritHalfDivisor+t.Protection[i]))
 		out.Resistance[i] = t.Resistance[i]
 	}
 	return out, nil

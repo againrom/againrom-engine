@@ -1,6 +1,6 @@
 {
   "music": "rom2",
-  "cite": ["R2-ENGINE-335", "R2-ENGINE-336", "R2-ENGINE-337", "R2-ENGINE-338", "R2-ENGINE-835", "DIV-2863", "DIV-2867"],
+  "cite": ["R2-ENGINE-335", "R2-ENGINE-336", "R2-ENGINE-337", "R2-ENGINE-338", "R2-ENGINE-835", "R2-ENGINE-838", "R2-ENGINE-1637"],
   "archive": {"path": "music.res", "cite": ["R2-ASSET-083", "R2-ENGINE-339", "DIV-2860"]},
   "tracks": [
     "b00.wav", "b01.wav", "b02.wav", "b03.wav", "b04.wav", "b05.wav", "b06.wav", "b07.wav", "b08.wav",
@@ -10,6 +10,8 @@
   "list": "ordered",
   "silence": "pause",
   "unlisted": "keep",
+  "renew-after-movie": true,
+  "renew-on-visit-close": true,
   "scenes": {
     "menu": {"tracks": ["menu.wav"], "keep": true, "cite": ["R2-ENGINE-335"]},
     "credits": {"tracks": ["credit.wav"], "keep": false, "cite": ["R2-ENGINE-335"]},
@@ -26,6 +28,6 @@
     "2": {"track": "b16.wav", "cite": ["R2-ENGINE-231"]},
     "3": {"track": "b15.wav", "cite": ["R2-ENGINE-231"]}
   },
-  "areas": {"period": 16, "cite": ["R2-ASSET-084", "R2-ENGINE-336", "R2-ENGINE-834", "DIV-2861"]},
+  "areas": {"period": 16, "program-clock": true, "cite": ["R2-ASSET-084", "R2-ENGINE-336", "R2-ENGINE-834", "R2-ENGINE-5250"]},
   "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "hold": true, "cite": ["R2-ENGINE-839", "R2-ENGINE-840", "R2-ENGINE-341", "DIV-4486"]}
 }

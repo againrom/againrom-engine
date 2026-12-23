@@ -641,7 +641,7 @@ func TestNewSpelledWorldRefusesAMalformedSpellTable(t *testing.T) {
 	}{
 		{"a repeated id", []SpellRule{{ID: 1, TargetsUnit: true}, {ID: 1, Damaging: true}}},
 		{"id 0", []SpellRule{{ID: 0}}},
-		{"a negative mana cost", []SpellRule{{ID: 1, ManaCost: -1}}},
+		{"a mana cost below -1", []SpellRule{{ID: 1, ManaCost: -2}}},
 		{"a negative DamageMin", []SpellRule{{ID: 1, DamageMin: -1}}},
 		{"a negative DamageMax", []SpellRule{{ID: 1, DamageMax: -1}}},
 	} {

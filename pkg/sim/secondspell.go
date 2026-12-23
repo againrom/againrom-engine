@@ -244,6 +244,9 @@ func (w *World) summonCapPass() {
 				w.entities[i].summonKey = 0
 				w.entities[i].setCurrentHealth(summonedDeathHP)
 				w.clearFelled(i)
+				// No body is drawn at this health, so none lies for a dwell
+				// (R2-ENGINE-3271, R2-ENGINE-5139).
+				w.entities[i].Dwell = 0
 			}
 		}
 	}

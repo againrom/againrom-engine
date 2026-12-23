@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/data"
@@ -33,9 +34,21 @@ func newMapRows(f alm.Format) []ui.EditorMap {
 	sides := alm.NewMapSides(f)
 	rows := make([]ui.EditorMap, len(sides))
 	for i, side := range sides {
-		rows[i] = ui.EditorMap{Key: newMapSource(side, side), Label: fmt.Sprintf("New map %d x %d", side, side)}
+		rows[i] = ui.EditorMap{Key: newMapSource(side, side), Label: fmt.Sprintf("New map %d x %d", side, side), Lands: newMapLands(f)}
 	}
 	return rows
+}
+
+// newMapLands are the grounds format f's new-map question offers, the
+// original dialog's list, with the format's own default ground chosen
+// (TERR-246, R2-ASSET-469).
+func newMapLands(f alm.Format) []ui.EditorLand {
+	fill := alm.DefaultNewMapOf(f).Tile
+	var out []ui.EditorLand
+	for _, p := range mapedit.NewMapTerrains() {
+		out = append(out, ui.EditorLand{Name: p.Name, Tile: p.Word, Default: p.Word == fill})
+	}
+	return out
 }
 
 // newMapSpec reads a "new/<W>x<H>" source, then ui.NewMapAltitude and a
@@ -48,6 +61,13 @@ func newMapSpec(source string, f alm.Format) (alm.NewMapSpec, uint32, error) {
 		source, mode = rest, ui.MapModeMultiplayer
 	}
 	spec := alm.DefaultNewMapOf(f)
+	if at := strings.LastIndex(source, ui.NewMapLand); at >= 0 {
+		v, err := strconv.ParseUint(source[at+len(ui.NewMapLand):], 10, 16)
+		if err != nil {
+			return alm.NewMapSpec{}, 0, wordErr("editor.err.newmapsize", source, newMapPrefix)
+		}
+		source, spec.Tile = source[:at], uint16(v)
+	}
 	if at := strings.LastIndex(source, ui.NewMapAltitude); at >= 0 {
 		var a int
 		var rest string

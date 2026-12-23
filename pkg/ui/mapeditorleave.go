@@ -13,7 +13,8 @@ type leaveStep struct {
 	open      bool
 	source    string
 	workspace bool
-	closeMap  bool // close the open map shown, the other open maps stay
+	closeMap  bool    // close the open map shown, the other open maps stay
+	heights   *Relief // random heights to lay over the opened map
 }
 
 // The question's buttons, in order.
@@ -56,7 +57,7 @@ func (e *MapEditor) runLeave(step leaveStep) error {
 		return e.modAction("folder-open", step.source)
 	}
 	if step.open {
-		return e.openMap(step.source)
+		return e.openStep(step)
 	}
 	e.exitAsked = true
 	return ebiten.Termination

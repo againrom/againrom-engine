@@ -4,6 +4,9 @@ package sim
 // writes (R2-ENGINE-1198).
 const programmeSupport uint8 = 0x13
 
+// programmeNone is programme 0xff, a Group with no programme of its own.
+const programmeNone uint8 = 0xff
+
 // supportState reports a member order this World's game admits as L's.
 func (w *World) supportState(s uint32) bool {
 	return w.game.orders.supportOrder && s == uint32(actorStateSupport)

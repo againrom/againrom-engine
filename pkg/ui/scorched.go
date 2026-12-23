@@ -7,13 +7,15 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-// The owner requests a short visible fire before the dead tree. This display
-// interval is authored; it does not delay the world's fire history or damage.
-const sceneryBurnTicks = 24
+// sceneryBurnTicks is how long a tree a fire reaches burns before its dead
+// form shows, in both games: the count the original holds the mark to
+// (R2-ENGINE-5525, DIV-1026).
+const sceneryBurnTicks = 22
 
 // SetScorchedCellsAt seeds a cold scene without replaying old fires, then delays
 // newly scorched trees while their installed flame overlay animates. It follows
 // the simulation tick, so pause and game speed also govern this presentation.
+// The display does not delay the world's fire history or damage.
 func (v *Viewer) SetScorchedCellsAt(cells []uint16, tick uint64) {
 	if !v.scorchInitialized || tick < v.scorchTick {
 		v.scorchInitialized = true

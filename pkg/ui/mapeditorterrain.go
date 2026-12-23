@@ -67,7 +67,19 @@ const (
 	NewMapAltitude        = "/altitude"
 	NewMapDefaultAltitude = 64
 	NewMapTopAltitude     = 126
+	// NewMapLand carries a chosen ground's tile word, after NewMapAltitude.
+	NewMapLand = "/land/"
 )
+
+// newLands are the grounds the new-map question offers on this install.
+func (e *MapEditor) newLands() []EditorLand {
+	for _, m := range e.maps {
+		if len(m.Lands) != 0 {
+			return m.Lands
+		}
+	}
+	return nil
+}
 
 // wholeMapHost is the document's whole-map seam while it can be edited.
 func (e *MapEditor) wholeMapHost() (InspectionWholeMap, bool) {

@@ -113,6 +113,9 @@ type editorPrompt struct {
 	scope     string
 	add       *addRun
 	then      leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
+	// land indexes the new-map question's ground; randomAlts is its switch.
+	land       int
+	randomAlts bool
 	// notice is what a promptNotice continues to: test play or the save
 	// into the mod.
 	notice noticeStep

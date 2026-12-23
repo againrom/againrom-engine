@@ -1885,7 +1885,7 @@ func newPlane(b Bounds, plane []byte, absent byte, what string) ([]byte, error) 
 // IT IS COPIED, IN THE CALLER'S OWN ORDER: unlike sacks it is NOT sorted,
 // because that order is the book a front end reads spells out in, and
 // reordering it here would take it away from whoever built the table. A
-// repeated id, an id of 0, a negative mana cost and a negative damage column
+// repeated id, an id of 0, a mana cost below -1 and a negative damage column
 // are refused rather than folded, on Domain's own ground: two rows
 // KindCast's own linear lookup could not tell apart would map two tables
 // onto one world.

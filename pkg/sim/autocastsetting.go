@@ -164,7 +164,28 @@ type supportCastPolicy struct {
 // target (AI-353, R2-ENGINE-1420), so a unit that fights by casts is held
 // through its cast and its recovery (stepComputerSupport).
 func (w *World) supportHeld(ci int) bool {
-	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget
+	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget && w.healProgramme(ci) != programmeSupport
+}
+
+// healProgramme is the Group programme a computer healer's heal follows, or 0
+// for a player's unit, an ungrouped one and a game whose heal follows none.
+func (w *World) healProgramme(ci int) uint8 {
+	p, computer := w.computerSupport(w.entities[ci])
+	g := w.savedGroupFor(w.entities[ci].ID)
+	if !computer || !p.groupPassOnly || g == nil {
+		return 0
+	}
+	return g.AI[0x20]
+}
+
+// healsOnTheMove reports a programme whose healer heals away from any post, so
+// its Group's walk does not hold it (R2-ENGINE-1420, R2-ENGINE-3818).
+func (w *World) healsOnTheMove(ci int) bool {
+	switch w.healProgramme(ci) {
+	case orderStandGround, orderSwarm2, programmeSupport, programmeNone:
+		return true
+	}
+	return false
 }
 
 // supportOffPost reports a member of a Group at order 1, 2 or, in the second

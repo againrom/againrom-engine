@@ -178,11 +178,11 @@ func TestBurningSceneryPrecedesDeadArtWithoutColdReplay(t *testing.T) {
 	if len(v.BurningScenery()) != 1 || v.staticsFlat[0].Class != live {
 		t.Fatal("tree did not enter visible fire phase")
 	}
-	v.SetScorchedCellsAt([]uint16{0x1010}, 33)
+	v.SetScorchedCellsAt([]uint16{0x1010}, 31)
 	if len(v.BurningScenery()) != 1 {
 		t.Fatal("fire ended early")
 	}
-	v.SetScorchedCellsAt([]uint16{0x1010}, 34)
+	v.SetScorchedCellsAt([]uint16{0x1010}, 32)
 	if len(v.BurningScenery()) != 0 || v.staticsFlat[0].Class != dead {
 		t.Fatal("fire did not become a dead tree")
 	}

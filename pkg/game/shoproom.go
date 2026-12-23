@@ -255,6 +255,11 @@ func (t *shopController) shopJoin(mine bool) func(held, lot ShopItem) bool {
 // (DIV-046, DIV-047). Compatible merchant lots from that shelf can join an
 // existing place, so repeated unit takes do not exhaust table positions.
 func (t *shopController) shopFromShelf(i int, whole bool) ui.TownAction {
+	// A stack of price 0 goes back to its shelf with no line spoken
+	// (R2-ENGINE-5165, SHOP-212).
+	if shelf := t.deal().Shelf(t.shopShelf); i >= 0 && i < len(shelf) && shelf[i].Price == 0 {
+		return ui.TownAction{}
+	}
 	if t.hasCityShopTopology() {
 		return t.withCityShopMutation(func(n *shopController) (ui.TownAction, error) { return n.cityShopStageShelf(i, whole) })
 	}

@@ -321,12 +321,14 @@ func TestReleaseShopGridDrawsThePlaqueOfAnUnpricedItem(t *testing.T) {
 	verify("shelf", unpricedWant{"shelf", 2, false, priced.Price})
 	blank("shelf", "shelf", 3)
 
-	// A click on the zero-priced shelf cell puts it on the merchant's table; a
-	// drag of the access item out of the pack puts it on the player's side.
+	// A click leaves a stack of price 0 on its shelf (SHOP-212), so the
+	// merchant's zero-priced item is laid on the table by hand for its plaque;
+	// a drag of the access item out of the pack puts it on the player's side.
 	click("shelf", 1)
-	if table := f.Shop.Table(); len(table) != 1 || table[0].Mine || table[0].ShopItem.Code != combos[0] {
-		t.Fatalf("table after the shelf click %+v, want the merchant's zero-priced item", table)
+	if table := f.Shop.Table(); len(table) != 0 {
+		t.Fatalf("table after the shelf click %+v, want the zero-priced item left on its shelf", table)
 	}
+	f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(zero, 1), From: ShelfArmour}}
 	shopDrag(t, app, point("pack", packCell), point("table", 0), "press", "move", "release")
 	if table := f.Shop.Table(); len(table) != 2 || !table[1].Mine || table[1].ShopItem.Price != -1 {
 		t.Fatalf("table after the pack drag %+v, want the access item at price -1 on the player's side", table)

@@ -44,7 +44,7 @@ func updateNativePartyHistory(before PartyMember, p *PartyMember, t *Table, deri
 			if reflect.DeepEqual(old[slot], next[slot]) || next[slot].Empty() != removals {
 				continue
 			}
-			history.Basis = sim.UpdateNativeEquipmentChangeBasis(history.Basis, SourceConstructedItem(old[slot], t), SourceConstructedItem(next[slot], t), d.Skill[0], true, history.Class)
+			history.Basis = sim.UpdateNativeEquipmentChangeBasis(history.Basis, SourceConstructedItem(old[slot], t), SourceConstructedItem(next[slot], t), d.Skill[0], true, history.Class, buildRules(t))
 		}
 	}
 	if derive {

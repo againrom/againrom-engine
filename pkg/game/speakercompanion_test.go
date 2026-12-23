@@ -318,7 +318,7 @@ func TestSecondGameMissionLineDrawsThePlacedCompanion(t *testing.T) {
 	}
 }
 
-// A second-game speaker is the live unit that carries his number. Another
+// A second-game speaker is the unit that carries his number. Another
 // person with the same face is not drawn for him (R2-ENGINE-5254).
 func TestSecondGameSpeakerIsTheUnitOfHisNumber(t *testing.T) {
 	rec := data.NPCFace{ByNumber: true}
@@ -330,8 +330,8 @@ func TestSecondGameSpeakerIsTheUnitOfHisNumber(t *testing.T) {
 		t.Errorf("speaker 2023 is unit %d %v, want %d", got.id, ok, own.id)
 	}
 	alive[2] = false
-	if got, ok := cast.resolveNPC(2023, rec); ok {
-		t.Errorf("with his unit gone speaker 2023 is unit %d", got.id)
+	if got, ok := cast.resolveNPC(2023, rec); !ok || got.id != own.id {
+		t.Errorf("with his unit dead speaker 2023 is unit %d %v, want %d", got.id, ok, own.id)
 	}
 }
 

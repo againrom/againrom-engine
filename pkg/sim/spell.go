@@ -636,8 +636,8 @@ func normaliseSpells(in []SpellRule) ([]SpellRule, error) {
 		if sp.ID == 0 {
 			return nil, fmt.Errorf("sim: spell at index %d is id 0, which names no row", i)
 		}
-		if sp.ManaCost < 0 {
-			return nil, fmt.Errorf("sim: spell %d has a negative mana cost %d", sp.ID, sp.ManaCost)
+		if sp.ManaCost < -1 {
+			return nil, fmt.Errorf("sim: spell %d has a mana cost %d below -1", sp.ID, sp.ManaCost)
 		}
 		if sp.HealHostile && !sp.Restorative || sp.SelfCast && !sp.Damaging || sp.AreaHits > AreaHitsHostile || sp.AreaHits != AreaHitsAll && !sp.Area ||
 			sp.Rays != 0 && (!spellArmOf(sp.arm()).prismatic || sp.Rays > MaxRays) {
@@ -2107,6 +2107,10 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			c.Phase = bookPending
 			fallthrough
 		case bookPending:
+			if w.flightHoldsCast(ci, *c) {
+				i++
+				continue
+			}
 			byHand := w.walksToCast(w.entities[ci])
 			if e := w.entities[ci]; byHand && c.Complete && (e.HasTarget || e.HasAttackTarget) {
 				// Another order replaced the cast.
@@ -2705,7 +2709,7 @@ func (w *World) autoCast(ci int) {
 
 // idleSupport runs the support routine of a mage no order and no fight holds.
 func (w *World) idleSupport(ci int) {
-	if e := w.entities[ci]; e.KnownSpells != 0 && !w.retreatFleeing(ci) && !underCommand(e) && w.supportAllowed(ci) {
+	if e := w.entities[ci]; e.KnownSpells != 0 && !w.retreatFleeing(ci) && (!underCommand(e) || w.healsOnTheMove(ci)) && w.supportAllowed(ci) {
 		w.supportCast(ci)
 	}
 }

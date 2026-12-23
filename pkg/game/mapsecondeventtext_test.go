@@ -145,18 +145,35 @@ func TestSecondMapEditorShowsAndEditsTheMissionTextSections(t *testing.T) {
 	}
 }
 
+// A header that ends in one space is the key's own section, and an edit lands
+// in it under the same header bytes (R2-ENGINE-5321). A header with more
+// spaces is not found that way and is refused.
 func TestSecondMapTextHeaderWithTrailingSpaceNamesItsCause(t *testing.T) {
-	const held = "#briefing \r\nGo north.\r\n#event5\r\nThe gate opens.\r\n"
-	host, _ := secondEventTextHost(t, held)
-	if _, err := host.SetWorkspaceField("pages", "page", "briefing"); err != nil {
-		t.Fatal(err)
-	}
-	_, err := host.SetWorkspaceField("pages", "body", "Go south.")
-	if err == nil || !strings.Contains(err.Error(), "header for briefing with a trailing space") {
-		t.Fatalf("a header with a trailing space is refused with %v", err)
-	}
-	if text := string(host.workspace.Pages["main/text/mission10.txt"]); text != held {
-		t.Fatalf("a refused edit left %q", text)
+	for _, tc := range []struct {
+		held, want, refused string
+	}{
+		{held: "#briefing \r\nGo north.\r\n#event5\r\nThe gate opens.\r\n",
+			want: "#briefing \r\nGo south.\r\n#event5\r\nThe gate opens.\r\n"},
+		{held: "#briefing  \r\nGo north.\r\n#event5\r\nThe gate opens.\r\n",
+			refused: "header for briefing with a trailing space"},
+	} {
+		host, _ := secondEventTextHost(t, tc.held)
+		if _, err := host.SetWorkspaceField("pages", "page", "briefing"); err != nil {
+			t.Fatal(err)
+		}
+		_, err := host.SetWorkspaceField("pages", "body", "Go south.")
+		want := tc.want
+		if tc.refused != "" {
+			want = tc.held
+			if err == nil || !strings.Contains(err.Error(), tc.refused) {
+				t.Fatalf("%q is refused with %v", tc.held, err)
+			}
+		} else if err != nil {
+			t.Fatalf("%q: %v", tc.held, err)
+		}
+		if text := string(host.workspace.Pages["main/text/mission10.txt"]); text != want {
+			t.Fatalf("the edit of %q left %q, want %q", tc.held, text, want)
+		}
 	}
 }
 

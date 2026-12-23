@@ -163,6 +163,14 @@ type Profile struct {
 	// (R2-ENGINE-4582, R2-ENGINE-4583, R2-ENGINE-5617).
 	SessionRounds bool
 
+	// SpeedModifierKept: an effect leaves a signed modifier speed above 24, as
+	// the Russian effect apply does (R2-ENGINE-949).
+	SpeedModifierKept bool
+
+	// SessionNoSkillAward: deathmatch, teamplay and arena sessions pay no skill
+	// experience, as the Russian server does (R2-ENGINE-4262).
+	SessionNoSkillAward bool
+
 	// CharacterFileLimit is the longest character file a map entry takes, 0
 	// for the engine's own bound (R2-SESSION-775).
 	CharacterFileLimit int
@@ -271,6 +279,8 @@ var Profiles = []Profile{
 		SessionPickupActs:     true,
 		SessionRounds:         true,
 		CharacterFileLimit:    0xffff,
+		SpeedModifierKept:     true,
+		SessionNoSkillAward:   true,
 	},
 }
 

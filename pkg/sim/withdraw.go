@@ -149,6 +149,16 @@ func (w *World) withdrawalHolds(i int) bool {
 	return step == withdrawBackOff || anyLiving(w, hostile)
 }
 
+// flightHoldsCast reports a player's cast order waiting on its caster's flight:
+// the test would flee now, or a walk of a unit under a threshold still runs.
+func (w *World) flightHoldsCast(i int, c bookCast) bool {
+	e := w.entities[i]
+	if !w.walksToCast(e) || !c.Retained || w.orderStateAt(i).approaching() {
+		return false
+	}
+	return w.withdrawalHolds(i) || e.HasTarget && (e.HP <= e.Wimpy || e.HP <= e.Withdraw)
+}
+
 func anyLiving(w *World, list []int) bool {
 	for _, ci := range list {
 		if w.entities[ci].Living() {
@@ -453,7 +463,12 @@ func (w *World) withdrawFromAny(i int, hostile []int) bool {
 	e.TargetX = tx
 	e.TargetY = ty
 	e.HasTarget = true
-	w.endRetainedCast(i)
+	// The flight writes a pending move over the order record and leaves the
+	// command state, so a player's cast order stands and a drawn one, which
+	// the record alone holds, ends (AI-487, AI-521, AI-763, R2-ENGINE-1419).
+	if !w.walksToCast(*e) {
+		w.endRetainedCast(i)
+	}
 	return true
 }
 

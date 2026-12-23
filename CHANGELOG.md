@@ -55,6 +55,25 @@ modder or developer can notice gets no entry.
 - [BASE] Equal potions and other plain things now share one cell of the pack even when their prices differ; the pack keeps the price of the one already there.
 - [BASE] An item in the pack or on the figure now follows the mouse from its first move, and a weapon or shield cannot be taken off in the middle of a strike or a cast.
 - [ROM1] A healer under Stand Ground or in a group fight now heals also while walking, and keeps the heal order until the mana suffices.
+- [ROM2] In the Russian edition a hero keeps a large speed bonus from items and Haste when another spell or potion acts on him, as in the original; before, he lost it.
+- [ROM2] A summoned creature removed by the summoning limit now vanishes at once, as in the original; before, its body lay for a while.
+- [BASE] Your hero who runs from a close enemy now returns to the spell you ordered him to cast, as in the original; before, he forgot the order.
+- [ROM2] In a network deathmatch, team game or arena of the Russian edition a hero no longer grows his skills by killing, as in the original.
+- [ROM2] Computer healers now heal by their group's orders, as in the original: one that stands guard off its post walks back first, and one on a march or standing ground heals while it moves.
+- [BASE] A mod may give a spell a mana cost of -1: each cast then adds one mana, as the original does.
+- [BASE] A protection spell now stops at the hero's own ceiling, set by his Spirit, so a hero of low Spirit takes more elemental damage than before.
+- [ROM2] A hired fighter with a number from 8 to 20 shows its own name from the name list, as in the original.
+- [ROM2] The mission music now follows the original's timing when you cross into another area of the map.
+- [ROM2] After a movie the next music track starts from its beginning, as in the original.
+- [ROM2] In a network game, closing a shop or an inn starts the mission music anew, as in the original.
+- [BASE] A shop item that costs nothing stays on its shelf, as in the original.
+- [ROM2] A talking character is picked among units of the same kind of talk as the original does, so some dialogues show another portrait than before.
+- [ROM2] After loading a game, spell ranges stay as saved until the next cast or level, as in the original.
+- [BASE] A burning tree shows its burnt trunk a little sooner, as in the original.
+- [BASE] The map editor's pages window can now rewrite a page whose title line ends in a space.
+- [ROM2] In the map editor a single click of the bridge brush now makes a bridge 2 wide and 3 deep, as in the original editor.
+- [ROM2] In the map editor a goal on a group number that two players hold now counts the group the game counts and warns about the rest.
+- [BASE] The map editor's new map window now offers nine lands and random heights, laid with the settings of the random heights window.
 
 ### For map makers and modders
 

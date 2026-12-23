@@ -33,9 +33,8 @@ func (in *InstallResources) definitionName(p mapload.PartyMember, classIndex int
 	return fallback
 }
 
-// hireNameLines is how many hire IDs name an NPC line; the later IDs show
-// their type label.
-const hireNameLines = 7
+// hireNameLines is how many hire IDs name an NPC line (R2-ENGINE-5259).
+const hireNameLines = 20
 
 // npcWord is the NPC word of entity id's placement, where the game keeps one.
 func (mw *mapWorld) npcWord(id sim.EntityID) (uint16, bool) {

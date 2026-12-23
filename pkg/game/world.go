@@ -4378,7 +4378,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if mw.mission != nil && mw.mission.state != nil && mw.mission.state.resumeBookWalk {
 		ms := mw.mission.state
 		ms.resumeBookWalk = false
-		mw.world.RefreshPlayerBooks(mw.localSlot)
+		if mw.world.RewritesBooksAfterLoad() {
+			mw.world.RefreshPlayerBooks(mw.localSlot)
+		}
 	}
 	cmds := mw.commands()
 	equipped := mw.queuedEquipActors()

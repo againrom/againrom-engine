@@ -97,7 +97,7 @@ func TestSecondGameRenewalUnderAClampReturnsToTheBase(t *testing.T) {
 	shield := secondRow(SpellRule{ID: 4, TargetsUnit: true, SpellDuration: 5, EffectKind: EffectProtectionFire, EffectMode: EffectDuration})
 	target := spEnt(2, 3, 2)
 	target.Humanoid = true
-	target.Protection[0] = 90
+	target.Protection[0], target.Spirit = 90, 60
 	w := spSecondWorld(t, 1, []SpellRule{shield}, spEnt(1, 2, 2), target)
 	w.attachEffect(2, 1, shield, EffectProtectionFire, 20, 100, EffectDuration)
 	w.attachEffect(2, 1, shield, EffectProtectionFire, 15, 300, EffectDuration)

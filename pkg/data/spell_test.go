@@ -237,12 +237,16 @@ func TestLoadSpellsRefusesARowTooShortToReachSlot18(t *testing.T) {
 	}
 }
 
-func TestLoadSpellsRefusesANegativeManaCost(t *testing.T) {
-	c := spells(t, []synth.DataBinRow{spellRow("Free Spell", -1, 1, 1, 5, 1, 2, 0)})
+func TestLoadSpellsKeepsACostOfMinusOneAndRefusesLower(t *testing.T) {
+	c := spells(t, []synth.DataBinRow{spellRow("Giving Spell", -1, 1, 1, 5, 1, 2, 0)})
+	if got, err := data.LoadSpells(c); err != nil || got[len(got)-1].ManaCost != -1 {
+		t.Fatalf("a cost of -1 loads as %+v, %v", got, err)
+	}
 
+	c = spells(t, []synth.DataBinRow{spellRow("Free Spell", -2, 1, 1, 5, 1, 2, 0)})
 	_, err := data.LoadSpells(c)
 	if err == nil {
-		t.Fatal("LoadSpells accepted a negative mana cost")
+		t.Fatal("LoadSpells accepted a mana cost of -2")
 	}
 	if !strings.Contains(err.Error(), "Free Spell") {
 		t.Errorf("error %q does not name the row it refused", err)

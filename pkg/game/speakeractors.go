@@ -404,22 +404,32 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	return speakerActor{}, false
 }
 
+// speakerBefore reports whether the original's lookup meets entity key a
+// before b: by bucket key/16 mod 17, the newest first in a bucket
+// (R2-ENGINE-5254).
+func speakerBefore(a, b sim.EntityID) bool {
+	ba, bb := a/16%17, b/16%17
+	return ba < bb || ba == bb && a > b
+}
+
 // resolveNPC is resolve with the companion who joined as record npc tried
 // first, so a line of npc23 shows Danath or Naira and not another live hero
 // the same predicate admits. The original's candidate order is not decoded
 // (entitySpeakers); this order is ours (DIV-3150).
 //
-// A record found by its number is the first live actor with that NPC word and
-// nobody else (R2-ENGINE-5254). Which of two actors with one number the
-// original takes hangs on its entity keys; ours is the lower id (DIV-4066).
+// A record found by its number is the first actor with that NPC word, dead or
+// alive, and nobody else, in the order of speakerBefore (R2-ENGINE-5254).
 func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool) {
 	if rec.ByNumber {
+		// Life is not tested; a cast with no world resolves nobody.
+		var first speakerActor
+		found := false
 		for _, a := range c.actors {
-			if c.alive != nil && npc != 0 && int32(a.word) == npc && c.alive(a.id) {
-				return a, true
+			if c.alive != nil && npc != 0 && int32(a.word) == npc && (!found || speakerBefore(a.id, first.id)) {
+				first, found = a, true
 			}
 		}
-		return speakerActor{}, false
+		return first, found
 	}
 	if c.alive != nil && npc != 0 {
 		for _, a := range c.actors {

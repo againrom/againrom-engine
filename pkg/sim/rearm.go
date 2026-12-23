@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/rules"
+
 // CombatBlock is the complete combat part of a live recompute. It carries
 // the damage, hit, defence, absorption, cadence, always-hit, reach, experience
 // slot and weapon-spell values. It also carries the two five-value families,
@@ -255,9 +257,11 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 		if e.Protection[k] < 0 {
 			e.Protection[k] = 0
 		}
-		if e.Protection[k] > 100 {
-			e.Protection[k] = 100
+		ceiling := int32(100)
+		if e.Humanoid {
+			ceiling = rules.HumanProtectionCeiling(e.Spirit)
 		}
+		e.Protection[k] = min(e.Protection[k], ceiling)
 		if hasEffect {
 			if shortfall := e.Protection[k] - raw; shortfall != 0 {
 				w.redistributeShortfall(id, EffectProtectionFire+EffectKind(k), -1, shortfall)

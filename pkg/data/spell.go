@@ -195,7 +195,7 @@ type Spell struct {
 // package's other Collection-based searches (defsearch.go) already follow.
 //
 // It fails, naming the row, on a row too short to reach slot 18 and on a
-// negative mana cost — both refused rather than padded or clamped, because a
+// mana cost below -1 — both refused rather than padded or clamped, because a
 // row this contract cannot represent should say so rather than ship a spell
 // with a silent hole in it.
 //
@@ -221,8 +221,9 @@ func LoadSpells(c Collection) ([]Spell, error) {
 		}
 
 		manaCost := p[spellManaCostSlot]
-		if manaCost < 0 {
-			return nil, fmt.Errorf("data: spell %d %q: mana cost %d is negative", i, name, manaCost)
+		// A cost of -1 is kept: each cast then adds one mana (R2-ENGINE-3278).
+		if manaCost < -1 {
+			return nil, fmt.Errorf("data: spell %d %q: mana cost %d is below -1", i, name, manaCost)
 		}
 
 		dmin := clampSpellCell(p[spellDamageMinSlot])
