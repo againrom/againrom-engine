@@ -250,9 +250,13 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			knownItems[object] = item.ID
 		}
 	}
+	passive := passiveHolders(world)
 	for _, a := range state.Actors {
 		if a.Retired {
 			clearCurrentRetiredActorItems(&b.doc.Objects[a.ObjectIndex-1], a.EntityID, knownItems, r)
+			continue
+		}
+		if passive[a.EntityID] {
 			continue
 		}
 		items, ok := world.EquippedItems(a.EntityID)

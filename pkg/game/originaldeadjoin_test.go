@@ -18,5 +18,5 @@ func applyOriginalDead(ms *Mission, source []sav.DeadActor, report *OriginalSave
 	if len(states) == 1 {
 		state = states[0]
 	}
-	return applyOriginalDeadWithOrigins(ms, source, report, state, nil, map[sim.EntityID]uint16{})
+	return applyOriginalDeadWithOrigins(ms, source, report, state, nil, nil, map[sim.EntityID]uint16{})
 }

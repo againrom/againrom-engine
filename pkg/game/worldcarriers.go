@@ -367,7 +367,7 @@ func worldCarrierSet() []worldCarrier {
 			decode: map[carrierRecord]func(carrierDecode) error{
 				archiveDead: func(c carrierDecode) error {
 					art := map[sim.EntityID]uint16{}
-					if err := applyOriginalDeadWithOrigins(c.ms, c.src.dead, c.report, c.src.missionDocument, c.src.documentOrigins, art); err != nil {
+					if err := applyOriginalDeadWithOrigins(c.ms, c.src.dead, c.report, c.src.missionDocument, c.src.documentOrigins, c.src.heldDocument, art); err != nil {
 						return err
 					}
 					for id, typeID := range art {

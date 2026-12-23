@@ -108,7 +108,7 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 		}
 		ei := indexOfEntity(ents, r.ID)
 		switch {
-		case s.MapUnitID == 0:
+		case s.MapUnitID == 0 || ei < 0 && current.Stage != 5 && !mapUnitCarried(ents, s.MapUnitID):
 			if ei >= 0 {
 				return nil, fmt.Errorf("sim: virtual dead actor %d is still an entity", r.ID)
 			}

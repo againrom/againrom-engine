@@ -467,7 +467,7 @@ func (w *World) restoreActorValues(values map[EntityID]ActorValues) error {
 		}
 		r := &dead[index]
 		if p := v.DeadSourceHealth; p != nil {
-			if live[id] || r.Source.MapUnitID != 0 || r.Source.State.Stage != r.terminal.Stage ||
+			if live[id] || r.Source.State.Stage != r.terminal.Stage ||
 				r.terminal.Stage < 2 || r.terminal.Stage >= 5 || p.Wire >= 0 || p.Value >= 0 || p.Value <= p.Wire {
 				return fmt.Errorf("sim: invalid virtual dead source health")
 			}

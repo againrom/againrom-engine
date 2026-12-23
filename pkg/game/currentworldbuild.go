@@ -290,6 +290,15 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		if err != nil {
 			return 0, 0, err
 		}
+		if retained != nil {
+			for _, kept := range w.PassiveBodies() {
+				if kept.ID == e.ID {
+					if err := b.passiveDeadContents(index, *retained, kept, w); err != nil {
+						return 0, 0, err
+					}
+				}
+			}
+		}
 		return index, source.Identity, nil
 	}
 	dead := w.OriginalDeadActors()

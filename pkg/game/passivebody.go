@@ -45,6 +45,16 @@ func passiveRecordContents(doc *sav.DocumentData, object uint16, heldWeapon bool
 	return out
 }
 
+// passiveHolders are the IDs whose contents are passive. Their records carry
+// the items and their entities hold none, so no live item pass reads either.
+func passiveHolders(w *sim.World) map[sim.EntityID]bool {
+	out := map[sim.EntityID]bool{}
+	for _, p := range w.PassiveBodies() {
+		out[p.ID] = true
+	}
+	return out
+}
+
 func passiveBodyEmpty(b sim.PassiveBody) bool {
 	for _, item := range b.Worn {
 		if !item.Empty() {

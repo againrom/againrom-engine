@@ -291,11 +291,11 @@ func TestTerminalHumanContentsRequireExactRetainedSource(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			state, origins := decodeSavedDocument(raw)
 			d := dead[0]
-			if !retainedTerminalDeadContents(state, origins, d) {
+			if !retainedDeadContents(state, origins, d) {
 				t.Fatal("exact terminal source refused")
 			}
 			alter(state, &origins, &d)
-			if retainedTerminalDeadContents(state, origins, d) {
+			if retainedDeadContents(state, origins, d) {
 				t.Fatal("inexact retained source accepted")
 			}
 		})

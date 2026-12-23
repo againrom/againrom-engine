@@ -55,10 +55,11 @@ func writeBodyReferences(doc *sav.DocumentData, record *sav.DocumentRecordData, 
 // observed producer is a hired mercenary, never an ALM placement -- and is
 // carried instead as a virtual dead actor with no live entity, at a freshly
 // minted ID beyond every ID this World already holds.
-func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *OriginalSaveResume, state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, art map[sim.EntityID]uint16) error {
+func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *OriginalSaveResume, state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, held *heldDocument, art map[sim.EntityID]uint16) error {
 	if ms == nil || ms.Map == nil || ms.World == nil {
 		return fmt.Errorf("original dead actors: no map/world")
 	}
+	items, itemOrigins := deadContentsSource(state, origins, held)
 	retained, err := currentRetainedDeadKeys(state)
 	if err != nil {
 		return err
@@ -82,12 +83,13 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	}
 	next, nextOK := ms.World.NextEntityID()
 	batch := make([]sim.OriginalDeadActor, 0, len(source))
-	type terminalBody struct {
+	type keptBody struct {
 		id     sim.EntityID
 		dead   sav.DeadActor
 		weapon bool
 	}
-	var terminal []terminalBody
+	var bodies []keptBody
+	unbound := make(map[uint32]bool)
 	var bodyWords []sim.BodyReferenceRecord
 	for _, d := range source {
 		if currentTerminal[d.Identity] {
@@ -110,7 +112,9 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			id = binding.ID
 			current = append(current, id)
 			delete(retained, d.Identity)
-		} else if d.MapUnitID == 0 {
+		} else if d.MapUnitID == 0 || authored[d.MapUnitID] == 0 && len(byMap[d.MapUnitID]) == 0 && !originalPartyCarriesMapUnit(ms.Party, d.MapUnitID) {
+			// No placement to join: the installed map holds no such unit.
+			unbound[d.Identity] = true
 			if !nextOK {
 				return fmt.Errorf("original dead actor %#x: entity namespace exhausted", d.Identity)
 			}
@@ -131,22 +135,20 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 		} else {
 			ids := byMap[d.MapUnitID]
 			if authored[d.MapUnitID] != 1 || len(ids) != 1 || party[ids[0]] || originalPartyCarriesMapUnit(ms.Party, d.MapUnitID) {
-				return fmt.Errorf("original dead actor %#x: MapUnitID %d is missing, ambiguous or party-bound", d.Identity, d.MapUnitID)
+				return fmt.Errorf("original dead actor %#x: MapUnitID %d is ambiguous or party-bound", d.Identity, d.MapUnitID)
 			}
 			id = ids[0]
 		}
 		terminalWeapon := d.Class == "Unit" && d.Stage == 5 && d.Worn == 1 && d.HeldWeapon.Present
 		effectsOnly := d.Carried == 0 && (d.Worn == 0 || terminalWeapon) && retainedDeadEffectsCount(state, origins, d) == d.Effects
-		if (d.Effects != 0 || d.Carried != 0 || (d.Worn != 0 && !terminalWeapon)) && !effectsOnly && !retainedTerminalDeadContents(state, origins, d) {
+		if (d.Effects != 0 || d.Carried != 0 || (d.Worn != 0 && !terminalWeapon)) && !effectsOnly && !retainedDeadContents(state, origins, d) && !heldDeadItems(state, items, itemOrigins, d) {
 			return fmt.Errorf("original dead actor %#x: unsupported effects/carried/worn contents", d.Identity)
 		}
 		var heldWeapon sim.OriginalDeadWeapon
 		if terminalWeapon {
 			heldWeapon = sim.OriginalDeadWeapon(d.HeldWeapon)
 		}
-		if d.Stage == 5 {
-			terminal = append(terminal, terminalBody{id, d, terminalWeapon})
-		}
+		bodies = append(bodies, keptBody{id, d, terminalWeapon})
 		var class uint8
 		switch d.Class {
 		case "Unit":
@@ -162,7 +164,7 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 				maxHP = health.MaxHP
 			}
 		}
-		if !currentBody && d.MapUnitID != 0 {
+		if !currentBody && d.MapUnitID != 0 && !unbound[d.Identity] {
 			if object := deadRecordObject(state, origins, d); object != 0 {
 				bodyWords = append(bodyWords, recordBodyWords(&state.Document.Objects[object-1], id))
 			}
@@ -185,14 +187,14 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	if err := restoreBodyWords(ms.World, bodyWords); err != nil {
 		return fmt.Errorf("original dead actors: %w", err)
 	}
-	// A terminal record's items stay passive on the World (sim.PassiveBody):
-	// SAVE writes them back and nothing in play reads them.
+	// A dead record's items stay passive on the World (sim.PassiveBody), for a
+	// body of any stage: SAVE writes them back and nothing in play reads them.
 	var kept []sim.PassiveBody
-	for _, body := range terminal {
-		if state == nil {
+	for _, body := range bodies {
+		if items == nil {
 			break
 		}
-		contents := passiveRecordContents(state.Document, deadRecordObject(state, origins, body.dead), !body.weapon)
+		contents := passiveRecordContents(items.Document, deadRecordObject(items, itemOrigins, body.dead), !body.weapon)
 		if passiveBodyEmpty(contents) {
 			continue
 		}
@@ -208,7 +210,7 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 		switch {
 		case d.Stage == 1:
 			// The full actor importer reports first-stage roots as dying.
-		case d.MapUnitID == 0:
+		case d.MapUnitID == 0 || unbound[d.Identity]:
 			report.UnboundRestored++
 		case d.Stage == 5:
 			report.TerminalRestored++
@@ -219,8 +221,29 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	return nil
 }
 
-func retainedTerminalDeadContents(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) bool {
-	return dead.Stage == 5 && deadRecordObject(state, origins, dead) != 0
+// retainedDeadContents is a dead record whose contents its loaded object
+// holds: the items become passive contents, the Effects of a body below stage
+// 5 stay only where retainedDeadEffects can write them back.
+func retainedDeadContents(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) bool {
+	if deadRecordObject(state, origins, dead) == 0 {
+		return false
+	}
+	return dead.Stage == 5 || dead.Effects == 0 || retainedDeadEffectsCount(state, origins, dead) == dead.Effects
+}
+
+// deadContentsSource is the document a body's items are read from: the loaded
+// one, or the decoded one a partial state could not admit, held for it alone.
+func deadContentsSource(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, held *heldDocument) (*SnapshotSAVDocument, []sav.DocumentObjectOrigin) {
+	if held != nil {
+		return &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion, Document: held.doc}, held.origins
+	}
+	return state, origins
+}
+
+// heldDeadItems is a body of a partial state whose items alone need its
+// record. Its Effects have no writer there.
+func heldDeadItems(state, items *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) bool {
+	return dead.Effects == 0 && items != state && deadRecordObject(items, origins, dead) != 0
 }
 
 // deadRecordObject is the one loaded object a dead record names: its archive

@@ -101,7 +101,8 @@ func heldDeadState(s DeadActorState) DeadActorState {
 
 // ImportOriginalDeadActors validates the entire uniquely joined batch before
 // touching the candidate. It bypasses death, drops, kill credit and RNG.
-// A body with MapUnitID 0 stays without an entity and reserves its ID.
+// A body with MapUnitID 0, or one naming a map unit no entity carries, stays
+// without an entity and reserves its ID.
 func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...EntityID) error {
 	if w == nil || len(w.originalDead) != 0 {
 		return fmt.Errorf("original dead import requires a fresh world")
@@ -148,7 +149,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 			}
 			continue
 		}
-		if d.Source.MapUnitID == 0 {
+		if w.unboundDead(d) {
 			if indexOfEntity(w.entities, d.ID) >= 0 {
 				return fmt.Errorf("original dead actor %d collides with a live entity", d.ID)
 			}
@@ -183,7 +184,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 			w.originalDead = append(w.originalDead, r)
 			continue
 		}
-		if d.Source.MapUnitID == 0 {
+		if w.unboundDead(d) {
 			// The dead-list clock owns this tuple without a live entity or
 			// occupancy.
 			r.terminal = s
@@ -221,6 +222,19 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		w.reconstructFreshGroups()
 	}
 	return nil
+}
+
+// unboundDead is a loaded body with no entity to join: it was never a map
+// unit, or the installed map placed no such unit and d's ID is free.
+func (w *World) unboundDead(d OriginalDeadActor) bool {
+	if d.Source.MapUnitID == 0 {
+		return true
+	}
+	return indexOfEntity(w.entities, d.ID) < 0 && !mapUnitCarried(w.entities, d.Source.MapUnitID)
+}
+
+func mapUnitCarried(entities []Entity, id uint16) bool {
+	return slices.ContainsFunc(entities, func(e Entity) bool { return e.MapUnitID == id })
 }
 
 // originalCorpseEntity reports whether id is the entity of a loaded dead

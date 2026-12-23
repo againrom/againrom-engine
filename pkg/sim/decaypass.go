@@ -263,7 +263,7 @@ func decayHeldRecords(w *World, row *decayPassRow, clk decayClock) {
 	for i := range w.originalDead {
 		r := &w.originalDead[i]
 		s := &r.terminal
-		if r.Source.MapUnitID != 0 || s.Stage < 2 || s.Stage >= 5 {
+		if s.Stage < 2 || s.Stage >= 5 {
 			continue
 		}
 		beforeHP, beforeStage := s.HP, s.Stage

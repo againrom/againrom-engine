@@ -186,9 +186,9 @@ func (w *World) sortPassiveBodies() {
 	slices.SortFunc(w.passiveBodies, func(a, b PassiveBody) int { return cmp.Compare(a.ID, b.ID) })
 }
 
-// passiveBodyOwner is a terminal row whose body the original keeps: a retained
-// original dead actor at its terminal stage, or a departed native actor that
-// does not leave its body at teardown.
+// passiveBodyOwner is a row whose body the original keeps: a retained original
+// dead actor at its terminal stage or still held as a corpse entity, or a
+// departed native actor that does not leave its body at teardown.
 func (w *World) passiveBodyOwner(id EntityID) bool {
 	for _, row := range w.currentTerminalActors {
 		if row.ID == id {
@@ -196,7 +196,7 @@ func (w *World) passiveBodyOwner(id EntityID) bool {
 		}
 	}
 	for _, row := range w.originalDead {
-		if row.ID == id && row.terminal.Stage != 0 {
+		if row.ID == id && (row.terminal.Stage != 0 || w.originalCorpseEntity(id)) {
 			return true
 		}
 	}
@@ -235,6 +235,14 @@ func (w *World) RestorePassiveBodies(rows []PassiveBody) error {
 		w.passiveBodies = held
 		return err
 	}
+	// A corpse entity holds nothing of its own: the row is its contents.
+	for _, r := range rows {
+		if i := indexOfEntity(w.entities, r.ID); i >= 0 && w.originalCorpseEntity(r.ID) {
+			w.carried[i], w.equipment[i] = nil, [EquipSlots]ItemInstance{}
+			syncWeaponItem(&w.entities[i], ItemInstance{})
+			w.recomputeLoad(i)
+		}
+	}
 	return nil
 }
 
@@ -243,7 +251,7 @@ func (w *World) passiveBodiesFault() error {
 		return fmt.Errorf("sim: more passive bodies than terminal rows")
 	}
 	for n, b := range w.passiveBodies {
-		if n > 0 && b.ID <= w.passiveBodies[n-1].ID || indexOfEntity(w.entities, b.ID) >= 0 || !w.passiveBodyOwner(b.ID) || b.empty() ||
+		if n > 0 && b.ID <= w.passiveBodies[n-1].ID || indexOfEntity(w.entities, b.ID) >= 0 && !w.originalCorpseEntity(b.ID) || !w.passiveBodyOwner(b.ID) || b.empty() ||
 			len(b.Carried) > maxPassiveCarried {
 			return fmt.Errorf("sim: invalid passive body %d", b.ID)
 		}
