@@ -29,6 +29,11 @@ func sameWorkspace(a, b []byte) bool {
 	if left.Project == nil || right.Project == nil {
 		return false
 	}
+	// The project's drafts hold the pages of a map of the mod; those of a map
+	// outside it are in Pages alone.
+	if l, r := left.Project, right.Project; l.Selected < 0 && l.Loose == "" && r.Selected < 0 && r.Loose == "" && !sameTexts(&left, &right) {
+		return false
+	}
 	for _, w := range []*editorWorkspaceState{&left, &right} {
 		w.Pages = nil
 		w.Package = editorPackageSpec{ID: w.Package.ID, Title: w.Package.Title, Manifest: w.Package.Manifest}

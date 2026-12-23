@@ -193,12 +193,11 @@ func TestModSaveKeepsReportAndMissingMissionPriority(t *testing.T) {
 			s := &mapInspectionEdits{inspector: x, model: model, source: scenarioPrefix + "20.alm", workspace: w, workspaceImage: workspaceBytes(w), savedWorkspace: workspaceBytes(w)}
 			_, err = s.SaveIntoMod()
 			var refused *ui.ReportRefusal
-			if owned {
-				if !errors.As(err, &refused) || !refused.Ask || len(refused.Findings) != 1 || refused.Findings[0].Rule != "bad-map" {
-					t.Fatalf("owned Save must ask about the report before missing mission: %v", err)
-				}
-			} else if err == nil || errors.As(err, &refused) || !strings.Contains(err.Error(), "no mission of mod") {
-				t.Fatalf("handwritten Save must refuse missing mission before report: %v", err)
+			if !errors.As(err, &refused) || !refused.Ask || len(refused.Findings) != 1 || refused.Findings[0].Rule != "bad-map" {
+				t.Fatalf("Save must ask about the report: %v", err)
+			}
+			if !s.unplacedMap() || s.workspace != w {
+				t.Fatal("a refused Save gave the map a place in the mod")
 			}
 		})
 	}

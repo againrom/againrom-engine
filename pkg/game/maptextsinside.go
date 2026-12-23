@@ -28,7 +28,8 @@ func (s *mapInspectionEdits) TextsInside() bool {
 
 // SetTextsInside turns the switch on or off. On an original map it answers
 // the script form question: only an extended map holds the record.
-func (s *mapInspectionEdits) SetTextsInside(on bool) error {
+func (s *mapInspectionEdits) SetTextsInside(on bool) (said error) {
+	defer s.worded(&said)
 	if on && s.model != nil && !formOf(s.model).textsInside {
 		return &ui.ScriptFormNeeded{Why: words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.almx")}
 	}

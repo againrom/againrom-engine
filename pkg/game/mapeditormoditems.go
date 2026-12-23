@@ -1130,7 +1130,8 @@ func (s *mapInspectionEdits) writeItemsDraft(w *editorWorkspaceState, edit func(
 // assets/items, held to the rule the item layer reads a sprite by, and makes
 // it the sprite of the added row key, in one draft step through the one
 // file import.
-func (s *mapInspectionEdits) ImportItemSprite(key, source string, replace bool) (string, *ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) ImportItemSprite(key, source string, replace bool) (_ string, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	return s.importItemSprite(source, "sprite", replace, func() (*ui.InspectionDocument, error) {
 		_, d, err := s.ImportItemSprite(key, source, true)
 		return d, err

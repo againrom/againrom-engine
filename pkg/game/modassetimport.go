@@ -272,7 +272,8 @@ func (s *mapInspectionEdits) heldModFile(rel string) (string, bool) {
 // one undo step and Ctrl+S writes it with the rest of the project. A file
 // the project holds under that name is replaced only when replace is set;
 // otherwise the answer is the question to ask.
-func (s *mapInspectionEdits) ImportModAsset(kind, source string, replace bool) (string, *ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) ImportModAsset(kind, source string, replace bool) (_ string, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}

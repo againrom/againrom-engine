@@ -366,6 +366,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 
 type packageSaveOptions struct {
 	manifestOnly bool
+	placed       bool // the caller gave the open map its place (placeOpenMap)
 }
 
 // modFolderTarget is what every route to a mod folder fills before it writes:
@@ -431,7 +432,7 @@ func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, erro
 	return folder, old, nil
 }
 
-func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSaveOptions) (string, error) {
+func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSaveOptions) (_ string, said error) {
 	var opts packageSaveOptions
 	if len(extra) > 0 {
 		opts = extra[0]
@@ -440,6 +441,15 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
+	if !opts.manifestOnly && !opts.placed {
+		place, err := s.placeOpenMap()
+		if err != nil {
+			return "", err
+		}
+		defer func() { said = place.done(said) }()
+	}
+	// The texts of a map outside the mod are saved with its own file alone.
+	outside, texts := !opts.manifestOnly && s.unplacedMap(), s.savedWorkspace
 	for _, page := range workspaceScopes {
 		if page.rows == nil {
 			continue
@@ -584,7 +594,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	s.workspace.Package.Manifest, _ = mod.ParseManifest(x.mod.manifest)
 	s.workspace.Project.Selected, s.workspace.Project.Loose = -1, loose
 	for i, entry := range x.mod.missions.Missions {
-		if m.Map != "" && entry.RowID() == m.RowID() {
+		if (m.Map != "" || m.RowID() != "") && entry.RowID() == m.RowID() {
 			s.workspace.Project.Selected = i
 			s.workspace.Package = modPackageSpec(entry, s.workspace.Package)
 			break
@@ -599,10 +609,13 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	s.rebaseHistory(layout, from, folder)
 	s.workspaceImage = workspaceBytes(s.workspace)
-	if !opts.manifestOnly && s.model != nil {
+	if len(b) > 0 {
 		s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	}
 	s.savedWorkspace = s.workspaceImage
+	if outside {
+		s.savedWorkspace = textsOf(s.workspaceImage, texts)
+	}
 	s.returnDrafts(held, layout, from, folder)
 	return s.source, nil
 }

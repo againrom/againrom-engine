@@ -53,7 +53,7 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 	if err := s.unchangedModSource(); err != nil {
 		return nil, err
 	}
-	if d := s.workspace.Project; s.looseMap() && d.Loose == "" {
+	if s.unplacedMap() {
 		var err error
 		if s, err = s.withOpenMapDrafted(); err != nil {
 			return nil, err
@@ -81,16 +81,16 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 }
 
 // withOpenMapDrafted is these edits over a clone of the project that holds
-// the open map, its pages, labels and dialogues as a map no row names. The
-// open project and the map's files stay as they are.
+// the open map, its pages, labels and dialogues at its place in the mod
+// (openMapPlace), a map outside the mod at a free one. The open project and
+// the map's files stay as they are.
 func (s *mapInspectionEdits) withOpenMapDrafted() (*mapInspectionEdits, error) {
 	trial := *s
 	trial.workspace = cloneWorkspace(s.workspace)
-	if err := trial.addOpenMap(trial.workspace); err != nil {
+	rel, _ := s.openMapPlace()
+	if err := trial.holdOpenMap(trial.workspace, rel); err != nil {
 		return nil, err
 	}
-	d := trial.workspace.Project
-	trial.syncDialogueDrafts(d, mod.MissionPlace{Map: d.Loose}.Dialogs(), trial.workspace.Dialogues)
 	return &trial, nil
 }
 

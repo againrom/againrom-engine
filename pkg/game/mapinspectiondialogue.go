@@ -219,7 +219,8 @@ func voiceAddress(rel string) string {
 }
 
 // ReadDialogue is dialogue name; every node a reply names is kept as it stands.
-func (s *mapInspectionEdits) ReadDialogue(name string) (ui.DialogueData, error) {
+func (s *mapInspectionEdits) ReadDialogue(name string) (_ ui.DialogueData, said error) {
+	defer s.worded(&said)
 	d, err := readDialogue(s.dialogueHeld(), name)
 	return s.numbers().marks(d), err
 }

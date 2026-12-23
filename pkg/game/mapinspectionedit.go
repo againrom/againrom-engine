@@ -378,7 +378,8 @@ func editKind(kind ui.RecordKind) (mapedit.Kind, error) {
 // Stored reads what d's map stores, for the editor's change report: the
 // planes as the file holds them, the passability bit in each tile word, and
 // the bytes of each record an edit addresses.
-func (s *mapInspectionEdits) Stored(d *ui.InspectionDocument) (ui.StoredMap, error) {
+func (s *mapInspectionEdits) Stored(d *ui.InspectionDocument) (_ ui.StoredMap, said error) {
+	defer s.worded(&said)
 	model, err := s.inspector.openModel(d.SourceBytes)
 	if err != nil {
 		return ui.StoredMap{}, err

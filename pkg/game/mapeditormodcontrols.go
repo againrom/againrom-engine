@@ -90,7 +90,9 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		}
 		_, err := s.SaveIntoMod()
 		if err == nil {
+			note := s.saveNote
 			s.saveNote = s.inspector.word("editor.mod.saved") + " " + s.inspector.mod.dir
+			s.addSaveNote(note)
 		}
 		return nil, true, err
 	}
@@ -99,6 +101,11 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		return nil, false, nil
 	}
 	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
+		if d := w.Project; key == "remove" && d != nil && d.ownMap() != "" && s.model != nil {
+			// The next mission's map opens in place of this one, whose edits
+			// stay as a draft at its path.
+			s.syncModDocument(w, w.Pages, w.Variables, !bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside)
+		}
 		return s.editModControl(w, key, value)
 	})
 	var ask *ui.WorkspaceConfirmation

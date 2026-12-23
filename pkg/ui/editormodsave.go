@@ -32,6 +32,14 @@ func (e *MapEditor) saveIntoMod(m InspectionModSave) error {
 	e.leave(leaveDrag | leavePick | leavePrompt)
 	source, err := e.writeSave(m.SaveIntoMod)
 	if err != nil {
+		// A map outside the mod is written to its own file, whose name can
+		// ask for the script's form.
+		if e.askScriptForm(err, func() {
+			e.saveThen = then
+			_ = e.saveIntoMod(m)
+		}) {
+			return err
+		}
 		if r, ok := refusal(err); ok {
 			if r.Ask {
 				e.askSaveWithErrors(r, func() error {

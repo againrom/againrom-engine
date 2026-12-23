@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
-	"reflect"
 	"slices"
 
 	"againrom/pkg/mod"
@@ -276,9 +275,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 		return finish(mod.Mission{}, none)
 	}
 	if d.Selected < 0 {
-		if s.model != nil && (!bytes.Equal(s.saved, s.model.Bytes()) || !reflect.DeepEqual(s.workspace.Pages, saved.Pages) || !reflect.DeepEqual(s.workspace.Variables, saved.Variables) || !reflect.DeepEqual(s.workspace.Dialogues, saved.Dialogues)) {
-			return nil, nil, mod.Mission{}, none, wordErr("editor.mod.err.unnamed")
-		}
+		// The open map lies outside the mod (openMapPlace).
 		return finish(mod.Mission{}, none)
 	}
 	m, err := d.selected(s.workspace.Package, s.inspector.word)

@@ -235,8 +235,10 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 	return mod.Mission{}, false
 }
 
-// SaveIntoMod saves the current project through the staged package writer.
-func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
+// SaveIntoMod saves the current project through the staged package writer,
+// the open map at the place openMapPlace names.
+func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
+	defer s.worded(&said)
 	defer func() { s.errorsAllowed = false }()
 	s.saveNote = ""
 	x := s.inspector
@@ -262,8 +264,14 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 	if err := s.dialoguesGate(); err != nil {
 		return "", err
 	}
+	place, err := s.placeOpenMap()
+	if err != nil {
+		return "", err
+	}
+	defer func() { said = place.done(said) }()
+	placed := packageSaveOptions{placed: true}
 	if s.workspace.Project != nil && s.workspace.Project.Selected < 0 && bytes.Equal(s.saved, s.model.Bytes()) {
-		return s.saveWorkspacePackage(m.dir)
+		return s.saveWorkspacePackage(m.dir, placed)
 	}
 	fullPackage := !s.errorsAllowed && x.archives != nil && x.archives.Containers != nil
 	if m.owned {
@@ -271,7 +279,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 			return "", err
 		}
 		if fullPackage {
-			target, err := s.saveWorkspacePackage(m.dir)
+			target, err := s.saveWorkspacePackage(m.dir, placed)
 			var refused *ui.ReportRefusal
 			if errors.As(err, &refused) {
 				refused.Ask = true
@@ -301,7 +309,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 		}
 	}
 	if fullPackage {
-		return s.saveWorkspacePackage(m.dir)
+		return s.saveWorkspacePackage(m.dir, placed)
 	}
 	// A confirmed map with report errors retains the other pending edits.
 	b, err := s.encodeForSave()
@@ -331,7 +339,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 	s.joinMod()
 	s.saved, s.source, s.savedInside = s.model.Bytes(), filepath.Join(m.dir, filepath.FromSlash(e.Map)), s.TextsInside()
 	if s.errorsAllowed {
-		s.saveNote = x.word("editor.save.package")
+		s.addSaveNote(x.word("editor.save.package"))
 	}
 	return s.source, nil
 }

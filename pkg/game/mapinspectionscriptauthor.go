@@ -80,7 +80,8 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 // new name, written by the dialogue writer, once however many actions start
 // it; a built-in dialogue stays shared. A new check is refused where the wizard refuses one, and a trigger with a
 // drop action is not copied.
-func (s *mapInspectionEdits) CopyTrigger(index int) (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	d, _, err := s.copyTrigger(index, nil)
 	return d, err
 }

@@ -197,7 +197,8 @@ func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
 // replacement of the install file at address in language folder lang,
 // held to the folder's rules and, through the draft's context, to the rule
 // the game serves it by. It is one undo step, through the one file import.
-func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, replace bool) (string, *ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, replace bool) (_ string, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}

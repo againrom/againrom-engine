@@ -186,7 +186,8 @@ func (s *mapInspectionEdits) speakerUnitNumber(unit int) (id uint16, renumber bo
 
 // SpeakerBindRefusal says why a speaker record cannot be bound to placement
 // unit, nil when it can.
-func (s *mapInspectionEdits) SpeakerBindRefusal(unit int) error {
+func (s *mapInspectionEdits) SpeakerBindRefusal(unit int) (said error) {
+	defer s.worded(&said)
 	_, _, err := s.speakerUnitNumber(unit)
 	return err
 }
@@ -281,7 +282,8 @@ func (s *mapInspectionEdits) CanAddSpeaker(unit int, miss ui.SpeakerMiss) bool {
 // AddSpeaker adds a bound record and the face at host path picture to the
 // project draft in one undo. The picture is drawn only where no picture of
 // the unit is composed; make speaker writes no picture (AddUnitSpeaker).
-func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, error) {
+func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (_ int64, said error) {
+	defer s.worded(&said)
 	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
 		return s.modAssetDraft(speakerAssets, picture, file, noSlot)
 	})
@@ -290,7 +292,8 @@ func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, 
 // AddUnitSpeaker is make speaker: a record bound to placement unit, named
 // name or, for an empty name, by the unit's own label. It holds no picture:
 // the dialogue shows the unit itself.
-func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (int64, error) {
+func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (_ int64, said error) {
+	defer s.worded(&said)
 	if _, err := s.unitSpeakerLook(unit); err != nil {
 		return 0, err
 	}
@@ -303,7 +306,8 @@ func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (int64, error
 
 // UnitSpeakerRecord is the record that shows placement unit itself: the
 // record bound to it, or one make speaker writes for it.
-func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (int64, bool, error) {
+func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (_ int64, _ bool, said error) {
+	defer s.worded(&said)
 	if id, ok := s.boundSpeaker(unit); ok {
 		return id, false, nil
 	}
@@ -316,7 +320,8 @@ func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (int64, bool, error) {
 // speakers record UnitSpeakerRecord writes for it, named by the unit's label,
 // with the first number free of the record's rows and of held. Nothing is
 // written; the refusal is AddUnitSpeaker's.
-func (s *mapInspectionEdits) UnitSpeakerChoice(unit int, held []int64) (ui.InspectionChoice, error) {
+func (s *mapInspectionEdits) UnitSpeakerChoice(unit int, held []int64) (_ ui.InspectionChoice, said error) {
+	defer s.worded(&said)
 	x := s.inspector
 	if id, ok := s.boundSpeaker(unit); ok {
 		label, _ := s.speakerLabel(id)
@@ -357,7 +362,8 @@ func (s *mapInspectionEdits) freeMapSpeaker(rows []alm.MapSpeaker) (int32, error
 // OneStep runs write, whose writes may each be a step of the edit history,
 // and leaves them one step: the records a message write makes for its unit
 // speakers go with it. A write that fails leaves none of its steps.
-func (s *mapInspectionEdits) OneStep(write func() error) error {
+func (s *mapInspectionEdits) OneStep(write func() error) (said error) {
+	defer s.worded(&said)
 	mark, redo := len(s.undoWorkspace), s.redoWorkspace
 	if err := write(); err != nil {
 		for len(s.undoWorkspace) > mark {

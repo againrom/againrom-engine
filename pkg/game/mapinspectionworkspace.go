@@ -287,9 +287,9 @@ func (s *mapInspectionEdits) bindWorkspaceMod(w *editorWorkspaceState, source st
 					break
 				}
 			}
-		} else if rel, err := filepath.Rel(m.dir, source); err == nil && filepath.IsLocal(rel) && ui.ParseMapSource(source).Kind == ui.SourceHost {
+		} else {
 			// A map of the mod no row names is held by its path.
-			w.Project.Loose = filepath.ToSlash(rel)
+			w.Project.Loose = m.pathIn(source)
 		}
 	}
 	return nil

@@ -94,28 +94,27 @@ func TestEditorSavesIntoTheModMissionPath(t *testing.T) {
 	}
 }
 
-func TestEditorRefusesAModThatNamesNoEntryForTheMap(t *testing.T) {
-	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
-	x := &MapInspector{}
-	if err := x.SetMod(dir); err != nil {
-		t.Fatal(err)
-	}
-	for _, source := range []string{"scenario/10.alm", "loose/20.alm", filepath.Join(t.TempDir(), "other.alm")} {
-		s := editorEdits(t, x, source)
-		if _, err := s.SaveIntoMod(); err == nil || !strings.Contains(err.Error(), `no mission of mod "ambush" names this map`) {
-			t.Errorf("%s: %v", source, err)
+// A map no mission of the mod names and no file of its own holds is saved at
+// a free place of the mod, also of a mod that declares no missions.
+func TestEditorSavesAMapNoEntryOfTheModNames(t *testing.T) {
+	dir := writeEditorMod(t, t.TempDir(), treeModMissions)
+	raw := editorEdits(t, &MapInspector{}, "").model.Bytes()
+	writeTestPlayInput(t, filepath.Join(dir, "maps", "en", "map.alm"), raw)
+	empty := writeEditorMod(t, t.TempDir(), "")
+	writeTestPlayInput(t, filepath.Join(empty, "main.star"), []byte("def init(game, settings):\n    pass\n"))
+	gone := filepath.Join(t.TempDir(), "other.alm")
+	for _, c := range []struct{ dir, source, want string }{
+		{dir, "scenario/10.alm", "m10.alm"}, {dir, "loose/21.alm", "m21.alm"}, {dir, gone, "other.alm"}, {empty, "scenario/20.alm", "m20.alm"},
+	} {
+		x := &MapInspector{}
+		if err := x.SetMod(c.dir); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(dir, "mission")); err == nil {
-		t.Fatal("a refused save wrote into the mod")
-	}
-	// A mod that declares no missions opens, and Save finds no entry in it.
-	none := &MapInspector{}
-	if err := none.SetMod(writeEditorMod(t, t.TempDir(), "")); err != nil {
-		t.Fatalf("no missions: %v", err)
-	}
-	if _, err := editorEdits(t, none, "scenario/20.alm").SaveIntoMod(); err == nil || !strings.Contains(err.Error(), `no mission of mod "ambush" names this map`) {
-		t.Fatalf("no missions: %v", err)
+		s := editorEdits(t, x, c.source)
+		got, err := s.SaveIntoMod()
+		if want := filepath.Join(c.dir, "maps", c.want); err != nil || got != want || !strings.Contains(s.SaveNote(), "maps/"+c.want) {
+			t.Errorf("%s: saved as %q, want %q, the note %q: %v", c.source, got, want, s.SaveNote(), err)
+		}
 	}
 	// A mod folder inside the install is refused.
 	root := t.TempDir()

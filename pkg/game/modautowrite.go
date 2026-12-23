@@ -128,6 +128,8 @@ func (s *mapInspectionEdits) unpackBeside() error {
 		if _, ok := x.mod.entryFor(s.source); !ok && entry.Map != "" {
 			s.source = filepath.Join(target, filepath.FromSlash(entry.Map))
 		}
+	} else if rel := old.pathIn(s.source); rel != "" {
+		s.source = filepath.Join(target, filepath.FromSlash(rel))
 	}
 	s.saveNote = x.word("editor.mod.unpacked") + " " + target
 	return nil

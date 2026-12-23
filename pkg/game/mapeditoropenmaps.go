@@ -147,7 +147,7 @@ func (s *mapInspectionEdits) MapDirty() bool {
 		return s.Dirty()
 	}
 	m, ok := s.ownMission(d)
-	if !ok || len(s.savedWorkspace) == 0 {
+	if !ok && !s.unplacedMap() || len(s.savedWorkspace) == 0 {
 		return false
 	}
 	if k := &s.dirtyKeep; k.workspace == s.workspace && k.saved == &s.savedWorkspace[0] {
@@ -159,10 +159,13 @@ func (s *mapInspectionEdits) MapDirty() bool {
 	if saved.Project != nil {
 		base = saved.Project.Files
 	}
-	dirty := false
-	for _, name := range s.ownDrafts(d, m) {
-		if was, held := base[name]; name != m.Map && (!held || !bytes.Equal(was, d.Files[name])) {
-			dirty = true
+	// The texts of a map the mod does not hold are no drafts of the project.
+	dirty := !ok && !sameTexts(s.workspace, &saved)
+	if ok {
+		for _, name := range s.ownDrafts(d, m) {
+			if was, held := base[name]; name != m.Map && (!held || !bytes.Equal(was, d.Files[name])) {
+				dirty = true
+			}
 		}
 	}
 	s.dirtyKeep = mapDirtyKeep{workspace: s.workspace, saved: &s.savedWorkspace[0], dirty: dirty}
@@ -224,7 +227,8 @@ func (s *mapInspectionEdits) openMapAt(rel string) *mapInspectionEdits {
 // none. The mod's project comes with the map left: its rows, its manifest
 // and every open map's draft, the left map's cells flushed into it, and the
 // drafts of a left map that is no longer open dropped.
-func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.InspectionEdits) error {
+func (s *mapInspectionEdits) Shown(left ui.InspectionEdits, open []ui.InspectionEdits) (said error) {
+	defer s.worded(&said)
 	x := s.inspector
 	x.openMaps = x.openMaps[:0]
 	for _, o := range open {
@@ -289,6 +293,9 @@ func (s *mapInspectionEdits) carry(p *editorModDocument, pack editorPackageSpec)
 		if !keyed {
 			loose = m.Map
 		}
+	} else if own := s.project0(); own != nil {
+		// Another tab removed this map's row; the map keeps its path.
+		loose = own.ownMap()
 	}
 	p.Selected, p.Loose = -1, loose
 	w.Package.ID, w.Package.Title, w.Package.Manifest = pack.ID, pack.Title, mod.CloneManifest(pack.Manifest)

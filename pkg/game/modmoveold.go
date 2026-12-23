@@ -191,8 +191,12 @@ func (s *mapInspectionEdits) reloadMoved(dir string, plan oldPathPlan) error {
 	x := s.inspector
 	selected := x.mod.selected
 	loose := ""
-	if s.workspace.Project != nil {
-		loose = s.workspace.Project.Loose
+	if d := s.workspace.Project; d != nil {
+		loose = d.Loose
+		if s.looseMap() {
+			// The row selected last is another map's.
+			selected = ""
+		}
 	}
 	if err := x.SetMod(dir); err != nil {
 		return err
@@ -205,7 +209,7 @@ func (s *mapInspectionEdits) reloadMoved(dir string, plan oldPathPlan) error {
 	}
 	s.workspace.Project.Selected, s.workspace.Project.Loose = -1, loose
 	for i, entry := range x.mod.missions.Missions {
-		if entry.RowID() == selected {
+		if selected != "" && entry.RowID() == selected {
 			s.workspace.Project.Selected = i
 			s.workspace.Package = modPackageSpec(entry, s.workspace.Package)
 			break

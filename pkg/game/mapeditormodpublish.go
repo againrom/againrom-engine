@@ -48,7 +48,14 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		return err
 	}
 	// Only an open map that no row names is refused.
-	if s.workspace.Project == nil || s.model != nil && s.workspace.Project.Selected < 0 {
+	if rel, _ := s.openMapPlace(); rel != "" && s.unplacedMap() {
+		w := cloneWorkspace(s.workspace)
+		if err := s.holdOpenMap(w, rel); err != nil {
+			return err
+		}
+		s.workspace, s.workspaceImage = w, workspaceBytes(w)
+	}
+	if s.workspace.Project == nil || s.looseMap() {
 		return wordErr("editor.mod.err.addmap")
 	}
 	if s.Dirty() {
