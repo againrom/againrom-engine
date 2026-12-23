@@ -202,7 +202,7 @@ func mrIdle(t *testing.T, second bool) *World {
 
 // The acquisition with no target sends a human participant's unit to the heal
 // arm, which leaves the order 0 when it casts nothing; an AI owner's unit gets
-// the guard order 0xb (AI-ACQUIRE-002, AI-349).
+// the guard order 0xb, in both games (AI-ACQUIRE-002, AI-349, R2-ENGINE-1200).
 func TestAnAcquisitionWithNoTargetLeavesAHumanUnitsOrderZero(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -210,7 +210,7 @@ func TestAnAcquisitionWithNoTargetLeavesAHumanUnitsOrderZero(t *testing.T) {
 		id     EntityID
 		second bool
 		want   uint8
-	}{{"player's unit", 1, false, 0}, {"AI unit", 2, false, 0xb}, {"second-game player's unit", 1, true, 0xb}} {
+	}{{"player's unit", 1, false, 0}, {"AI unit", 2, false, 0xb}, {"second-game player's unit", 1, true, 0}, {"second-game AI unit", 2, true, 0xb}} {
 		w := mrIdle(t, c.second)
 		i := indexOfEntity(w.entities, c.id)
 		o := &SavedActorOrder{Entity: c.id, State: uint32(actorStateAcquire)}

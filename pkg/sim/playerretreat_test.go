@@ -20,7 +20,7 @@ func retreatWorld1089(t *testing.T) *World {
 		withdrawalFighter(3, 2, 20, 22, 100))
 }
 
-func retreatRoundTrip1089(t *testing.T, w *World) *World {
+func retreatRoundTrip(t *testing.T, w *World) *World {
 	return worldRoundTripForTest(t, w)
 }
 
@@ -65,7 +65,7 @@ func TestPlayerRetreat1089PersistsRecomputesAndLeavesThresholdsAlone(t *testing.
 	if w.entities[0].TargetX != x+3 {
 		t.Fatal("Retreat did not recompute", w.entities[0].TargetX)
 	}
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	for n := 0; n < 65; n++ {
 		Step(w, nil)
 		Step(back, nil)
@@ -92,7 +92,7 @@ func TestPlayerRetreat1089FirstMemberScopeAndBoundedRefusals(t *testing.T) {
 			if tc.alter != nil {
 				tc.alter(w)
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			Step(w, tc.commands)
 			Step(back, nil)
 			if w.Hash() != back.Hash() {
@@ -125,7 +125,7 @@ func TestPlayerRetreat1089LoadedAttackFinishesOnceBeforeFleeing(t *testing.T) {
 	if e := w.entities[0]; e.ActorState != 0x16 || e.AttackPhase != AttackCharging || !e.HasAttackTarget || e.X != 20 {
 		t.Fatal("Retreat cancelled loaded action")
 	}
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	for n := 0; n < 40; n++ {
 		Step(w, nil)
 		Step(back, nil)
@@ -162,7 +162,7 @@ func TestPlayerRetreat1089BookWindupAndLaterCastReplacement(t *testing.T) {
 	if len(w.bookCasts) != 1 || w.entities[0].ActorState != 0x16 || w.entities[0].HasTarget {
 		t.Fatal("Retreat cancelled or bypassed cast windup")
 	}
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	for n := 0; n < 100; n++ {
 		Step(w, nil)
 		Step(back, nil)
@@ -179,7 +179,7 @@ func TestPlayerRetreat1089BookWindupAndLaterCastReplacement(t *testing.T) {
 	if len(w.bookCasts) != 1 || w.entities[0].ActorState == 0x16 {
 		t.Fatal("admitted later cast did not replace Retreat")
 	}
-	retreatRoundTrip1089(t, w)
+	retreatRoundTrip(t, w)
 }
 
 func TestPlayerRetreat1089TransitAndStoneHoldSurviveAdmission(t *testing.T) {
@@ -195,7 +195,7 @@ func TestPlayerRetreat1089TransitAndStoneHoldSurviveAdmission(t *testing.T) {
 		if e.ActorState != 0x16 || e.X != 20 || e.Transit == 0 || e.HasTarget {
 			t.Fatal("progress hold lost", stone, *e)
 		}
-		back := retreatRoundTrip1089(t, w)
+		back := retreatRoundTrip(t, w)
 		for n := 0; n < 49; n++ {
 			Step(w, nil)
 			Step(back, nil)
@@ -223,7 +223,7 @@ func TestPlayerRetreat1089LaterMoveAttackAndStanceReplaceState(t *testing.T) {
 		if w.entities[0].ActorState == 0x16 {
 			t.Fatalf("command %d retained Retreat", c.Kind)
 		}
-		retreatRoundTrip1089(t, w)
+		retreatRoundTrip(t, w)
 	}
 }
 
@@ -262,7 +262,7 @@ func TestPlayerRetreat1089SelectionCapAndDenseDivisorStayBounded(t *testing.T) {
 			t.Fatal("253 member cap", i, e.ActorState)
 		}
 	}
-	retreatRoundTrip1089(t, w)
+	retreatRoundTrip(t, w)
 	var list []int
 	for i := 1; i <= 256; i++ {
 		w.entities[i].X = 22
@@ -284,7 +284,7 @@ func TestPlayerRetreat1089ActorZeroAndDeathRemainCanonical(t *testing.T) {
 	if w.entities[0].ActorState == 0x16 || w.entities[0].Alive() {
 		t.Fatal("Retreat survived own death")
 	}
-	retreatRoundTrip1089(t, w)
+	retreatRoundTrip(t, w)
 }
 
 func retreatScrollWorld1089(t *testing.T, targetX int32) *World {
@@ -324,7 +324,7 @@ func TestPlayerRetreat1089ScrollProgressAndNativeNextAction(t *testing.T) {
 			}
 			w.tick = scriptPassPhase
 			beforeX := w.entities[0].X
-			before := retreatRoundTrip1089(t, w)
+			before := retreatRoundTrip(t, w)
 			Step(w, retreat1089(1))
 			Step(before, retreat1089(1))
 			if w.Hash() != before.Hash() {
@@ -341,7 +341,7 @@ func TestPlayerRetreat1089ScrollProgressAndNativeNextAction(t *testing.T) {
 				!ItemEqual(w.carried[0][0].Instance(), item) || w.carried[0][0].Price != item.Price {
 				t.Fatalf("Retreat did not refund the unstarted scroll: casts=%+v stock=%+v", w.scrollCasts, w.carried[0])
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			releases := 0
 			for n := 0; n < 100; n++ {
 				releases += len(StepObserved(w, nil))
@@ -379,7 +379,7 @@ func TestPlayerRetreat1089ScrollProgressAndNativeNextAction(t *testing.T) {
 func TestPlayerRetreat1089RefusalKeepsScrollAndLaterScrollReplacesRetreat(t *testing.T) {
 	w := retreatScrollWorld1089(t, 32)
 	Step(w, []Command{{Kind: KindUseScroll, Entity: 1, X: 2}})
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	Step(w, retreat1089(999, 1))
 	Step(back, nil)
 	if w.Hash() != back.Hash() || len(w.scrollCasts) != 1 {
@@ -387,14 +387,14 @@ func TestPlayerRetreat1089RefusalKeepsScrollAndLaterScrollReplacesRetreat(t *tes
 	}
 	w = retreatScrollWorld1089(t, 24)
 	Step(w, retreat1089(1))
-	back = retreatRoundTrip1089(t, w)
+	back = retreatRoundTrip(t, w)
 	next := []Command{{Kind: KindUseScroll, Entity: 1, X: 2}}
 	Step(w, next)
 	Step(back, next)
 	if w.Hash() != back.Hash() || len(w.scrollCasts) != 1 || w.entities[0].ActorState == actorStateRetreat {
 		t.Fatal("admitted scroll did not replace Retreat after native load")
 	}
-	retreatRoundTrip1089(t, w)
+	retreatRoundTrip(t, w)
 }
 
 func retreatAutocastWorld1089(t *testing.T) *World {
@@ -435,7 +435,7 @@ func TestPlayerRetreat1089AutocastKeepsOnlyPreexistingProgress(t *testing.T) {
 			if phase == "windup" && (len(w.bookCasts) != 1 || w.entities[0].X != 20) {
 				t.Fatal("Retreat canceled a pre-existing autocast")
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			// A hostile in the flee radius holds new casts back; past it the
 			// mage acts as an idle one (AI-RETREAT-273).
 			releases, spent, left := 0, int32(0), false
@@ -471,7 +471,7 @@ func TestPlayerRetreat1089AutocastKeepsOnlyPreexistingProgress(t *testing.T) {
 	for n := 0; n < 6; n++ {
 		Step(w, nil)
 	}
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	next := []Command{{Kind: KindGroupStance, Entity: 1, X: OrderStandGround}}
 	Step(w, next)
 	Step(back, next)

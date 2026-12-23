@@ -28,8 +28,8 @@ on a map of the first game: the recipe of an item on a second-game map has no sp
 10. SAVE and LOAD keep the weapon in hand and pack and the running poison; the save is an SAVX, the map an ALMX.
 11. Two machines of a network game agree on it.
 12. The weapon costs what it costs with Poison Cloud at that power, by the game's own formula.
-13. A character file holds the weapon without the poison, at a plain weapon's price; the carry of the running game keeps
-    the poison for the next map.
+13. A character file holds the weapon without the poison, at a plain weapon's price.
+14. The carry of the running game keeps the poison for the next map.
 
 ## Code
 
@@ -49,7 +49,7 @@ on a map of the first game: the recipe of an item on a second-game map has no sp
 | test | rules |
 |---|---|
 | `TestAStruckWeaponPoisonsTheOneItWoundsAlone` | 1, 2, 3, 4, 5, 6, 7, 12 |
-| `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad` | 1, 3, 8, 9, 10, 11, 12, 13 |
+| `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad` | 1, 3, 8, 9, 10, 11, 12, 13, 14 |
 
 Release tests at the release: `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad`.
 

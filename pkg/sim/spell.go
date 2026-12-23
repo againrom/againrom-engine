@@ -2132,10 +2132,10 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		if held {
 			// The admission pays on the tick the turn ends the hold
 			// (paymentWaits).
-			if !c.Paid && !w.admitFacingPayment(ci, c, f) {
-				w.retryShortCast(ci, c, f)
-			}
 			if !c.Paid {
+				if !w.admitFacingPayment(ci, c, f) {
+					w.retryShortCast(ci, c, f)
+				}
 				obs.holdStart(c.Caster)
 			}
 			i++

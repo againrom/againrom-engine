@@ -44,7 +44,7 @@ func TestScorched1149FirePlacementExpiryAndContinuation(t *testing.T) {
 		t.Fatal("read aliases world")
 	}
 	for range 40 {
-		cold := retreatRoundTrip1089(t, w)
+		cold := retreatRoundTrip(t, w)
 		Step(w, nil)
 		Step(cold, nil)
 		if w.Hash() != cold.Hash() || !slices.Equal(cold.ScorchedCells(), want) {

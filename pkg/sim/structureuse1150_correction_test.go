@@ -33,21 +33,21 @@ func TestReviewStructureUse1150ReleaseBoundary(t *testing.T) {
 			if !ready {
 				t.Fatal("precondition: no natural release boundary")
 			}
-			invalid, control := retreatRoundTrip1089(t, w), retreatRoundTrip1089(t, w)
+			invalid, control := retreatRoundTrip(t, w), retreatRoundTrip(t, w)
 			badEvents := StepObserved(invalid, []Command{{Kind: KindUseStructure, Entity: 1, X: 999}})
 			Step(control, nil)
 			if len(badEvents) != 1 || invalid.Hash() != control.Hash() {
 				t.Fatal("invalid structure click suppressed or changed the old release")
 			}
 			if prior == "scroll" {
-				unrefundable := retreatRoundTrip1089(t, w)
+				unrefundable := retreatRoundTrip(t, w)
 				unrefundable.entities[0].ActorLoad = ActorLoad{Present: true, ContainerPresent: true}
 				unrefundable.entities[0].Capacity = 0
 				if events := StepObserved(unrefundable, []Command{{Kind: KindUseStructure, Entity: 1, X: 0}}); len(events) != 1 {
 					t.Fatal("unrefundable structure replacement suppressed the old release")
 				}
 			}
-			cold := retreatRoundTrip1089(t, w)
+			cold := retreatRoundTrip(t, w)
 			hash := w.Hash()
 			if !w.manualActionInterruptions([]Command{{Kind: KindUseStructure, Entity: 1, X: 0}})[1] || w.Hash() != hash {
 				t.Fatal("replacement admission probe refused or mutated the world")
@@ -111,7 +111,7 @@ func TestReviewStructureUse1150PostCompletion(t *testing.T) {
 				t.Fatal("use did not complete")
 			}
 			finished := cellOf(&w.entities[0])
-			cold := retreatRoundTrip1089(t, w)
+			cold := retreatRoundTrip(t, w)
 			for n := 0; n < 500; n++ {
 				Step(w, nil)
 				Step(cold, nil)

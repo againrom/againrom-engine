@@ -102,7 +102,8 @@ func hoverBoxAnswers(t *testing.T) map[string]string {
 }
 
 // The answers of every hover box instance are those recorded before the
-// instances were built by one builder.
+// instances were built by one builder, with the shared box in its later ink
+// and shadow (TEXT-326).
 func TestHoverBoxAnswersAreUnchanged(t *testing.T) {
 	got := hoverBoxAnswers(t)
 	h := sha256.New()
@@ -122,5 +123,5 @@ func TestHoverBoxAnswersAreUnchanged(t *testing.T) {
 
 const (
 	hoverBoxAnswerCount  = 205
-	hoverBoxAnswerDigest = "ed5f225c07b1f8dc4ec2e3f104e83daf753798de8ff0b36ae1bc9df89b809628"
+	hoverBoxAnswerDigest = "40881edde41b6e575edc972b882b6d916a9da229734ecba4cdb9bb35cc664ada"
 )

@@ -19,6 +19,17 @@ func secondPayHealWorld(t *testing.T, casterMana, targetHP, targetMaxHP, deliver
 	return secondWorld(t, 7, Bounds{Width: 16, Height: 16}, []SpellRule{heal}, caster, target), heal
 }
 
+// spEndRecovery ends the recovery of unit 1 behind its refused cast: a paid
+// cast that does nothing recovers as one that lands (MAGIC-540), and a
+// recovering caster pays for no other.
+func spEndRecovery(t *testing.T, w *World) {
+	t.Helper()
+	if w.entities[0].CastWait == 0 {
+		t.Fatal("the refused cast left its caster no recovery")
+	}
+	w.entities[0].CastWait = 0
+}
+
 func TestSecondGameHealRefusalChargesMana(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -45,6 +56,7 @@ func TestSecondGameHealRefusalChargesMana(t *testing.T) {
 			if got := spAt(t, w, 2).HP; got != tc.hp {
 				t.Fatalf("target HP = %d, want unchanged %d", got, tc.hp)
 			}
+			spEndRecovery(t, w)
 			// Direct castSpell also charges once and returns false.
 			before := spAt(t, w, 1).Mana
 			if w.castSpell(0, 2, 24, nil) {
@@ -72,6 +84,7 @@ func TestSecondGamePointEffectRefusalChargesMana(t *testing.T) {
 		if len(w.entities) != 2 {
 			t.Fatalf("entities = %d, want 2", len(w.entities))
 		}
+		spEndRecovery(t, w)
 		if w.castSpell(0, 2, 22, nil) {
 			t.Fatal("direct castSpell succeeded on living Control Spirit target")
 		}
@@ -151,6 +164,7 @@ func TestSecondGameAreaLandingRefusalChargesMana(t *testing.T) {
 		if got := spAt(t, w, 1).Mana; got != 75 || len(w.effects) != 0 {
 			t.Fatalf("cell command mana = %d effects = %d, want 75 and 0", got, len(w.effects))
 		}
+		spEndRecovery(t, w)
 		if w.castBookAt(0, 4, 2, 16, nil) {
 			t.Fatal("direct castBookAt succeeded on refused area")
 		}
@@ -168,6 +182,7 @@ func TestSecondGameAreaLandingRefusalChargesMana(t *testing.T) {
 		if got := spAt(t, w, 1).Mana; got != 75 || len(w.effects) != 0 {
 			t.Fatalf("unit command mana = %d effects = %d, want 75 and 0", got, len(w.effects))
 		}
+		spEndRecovery(t, w)
 		if w.castSpell(0, 2, 16, nil) {
 			t.Fatal("direct castSpell succeeded on refused area")
 		}
@@ -249,6 +264,7 @@ func TestAFirstGameRefusalFollowsThePayment(t *testing.T) {
 		target := spEnt(2, 4, 2)
 		w := spWorld(t, 17, []SpellRule{staged}, caster, target)
 		spRunCast(w, CastAt(1, 7, CellPoint{X: 4, Y: 2}))
+		spEndRecovery(t, w)
 		if w.castBookAt(0, 4, 2, 7, nil) || w.castSpell(0, 2, 7, nil) || spAt(t, w, 1).Mana != 25 {
 			t.Fatalf("three refused area casts left %d mana, want 25 after three costs of 25", spAt(t, w, 1).Mana)
 		}

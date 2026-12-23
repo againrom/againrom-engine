@@ -42,5 +42,10 @@ func TestShopArmourCastEntersThePointsAndAWeaponCastIsPricedApart(t *testing.T) 
 		if price != want {
 			t.Errorf("armour %v: cast power %v price %d, want %d", armour, power, price, want)
 		}
+		// A cast on the struck unit costs what the plain spell costs.
+		got[0].Operand = PackOperand(CastOnStruck(OperandLow(got[0].Operand)), OperandHigh(got[0].Operand))
+		if struck := int32(EffectsPrice(int64(b.Price), got, class, effects, spells, e.Row)); !armour && struck != want {
+			t.Errorf("a cast on the struck unit costs %d, the plain spell %d", struck, want)
+		}
 	}
 }

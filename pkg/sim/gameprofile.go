@@ -74,9 +74,8 @@ type gameProfile struct {
 	// scriptSeed is the non-zero register written at session start
 	// (R2-SESSION-265); zero value writes none.
 	scriptSeed scriptRegisterSeed
-	// activityMask: Group, actor and executor activity come from the second
-	// game's script activity mask rather than first-game activity covers.
-	activityMask bool
+	// activity: where Group, actor and executor activity come from.
+	activity groupActivityRule
 
 	// formHoldsConstructedGroups: the byte form writes the constructed Group
 	// registry too. The second game's form has no session clock to name an
@@ -316,7 +315,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
-				activityMask:               false,
+				activity:                   activityByCovers,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,
 				movers:                     moversBuilt,
@@ -391,7 +390,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
-				activityMask:               true,
+				activity:                   activityByMask,
 				formHoldsConstructedGroups: true,
 				nativeEffectDriver:         true,
 				movers:                     moversNative,
@@ -433,13 +432,13 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
-					acquiresAtAttackRange: true,
-					turnsAtSwing:          true,
-					parksAtRest:           true,
-					standGroundScore:      true,
-					primaryCells:          true,
-					supportOrder:          true,
-					keepsWaitingScroll:    true,
+					acquires:           acquireAtAttack,
+					turnsAtSwing:       true,
+					parksAtRest:        true,
+					standGroundScore:   true,
+					primaryCells:       true,
+					supportOrder:       true,
+					keepsWaitingScroll: true,
 					attackRegroup: attackRegroupRule{
 						vetoRegroup:       true,
 						attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},

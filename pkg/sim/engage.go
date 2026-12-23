@@ -98,11 +98,7 @@ func (w *World) engagementPassObserved(obs *castObs) { w.engagementPassTraced(ob
 func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
 	w.endBlockedWaits()
-	if w.game.activityMask {
-		w.refreshROM2SavedGroupActivity(w.rom2ActivityMask())
-	} else {
-		w.refreshSavedGroupActivity()
-	}
+	groupActivities[w.game.activity].renew(w)
 	w.savedGroupPassTraced(obs, withdrawals)
 	w.standDownFromBodies()
 	w.joinSavedEngagedGroups()

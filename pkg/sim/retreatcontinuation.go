@@ -24,7 +24,7 @@ func (w *World) retreatExecutorActive(i int) bool {
 
 // groupSleeps excludes the first game's owner-zero actors (DIV-351).
 func (w *World) groupSleeps(i int) bool {
-	return (w.game.activityMask || w.computerControlledUnit(w.entities[i])) && !w.executorActive(i, true)
+	return (w.game.activity == activityByMask || w.computerControlledUnit(w.entities[i])) && !w.executorActive(i, true)
 }
 
 // executorActive is the executor's entry gate at zero progress: a human

@@ -49,7 +49,7 @@ func TestGroupRoam1148CommandAndColdContinuation(t *testing.T) {
 	}
 	w.clearOrder(0)
 	for range 130 {
-		cold := retreatRoundTrip1089(t, w)
+		cold := retreatRoundTrip(t, w)
 		Step(w, nil)
 		Step(cold, nil)
 		if w.Hash() != cold.Hash() {
@@ -95,7 +95,7 @@ func TestGroupRoam1148SavedSetterPreservesOtherRawFields(t *testing.T) {
 	if g.AI != before {
 		t.Fatal("saved Group writes differ")
 	}
-	if !reflect.DeepEqual(retreatRoundTrip1089(t, w).savedGroups, w.savedGroups) {
+	if !reflect.DeepEqual(retreatRoundTrip(t, w).savedGroups, w.savedGroups) {
 		t.Fatal("saved command lost on LOAD")
 	}
 }
@@ -170,7 +170,7 @@ func TestGroupRoam1148CompiledTriggerAndPersistence(t *testing.T) {
 			t.Fatal("trigger did not reach command17", imported)
 		}
 		for range 130 {
-			cold := retreatRoundTrip1089(t, w)
+			cold := retreatRoundTrip(t, w)
 			Step(w, nil)
 			Step(cold, nil)
 			if w.Hash() != cold.Hash() {
@@ -231,7 +231,7 @@ func TestGroupRoam1148KeepsActorStateButSupersedesPatrol(t *testing.T) {
 	if w.entities[0].X == 30 && w.entities[0].Y == 30 && !w.entities[0].HasTarget {
 		t.Fatal("new player patrol did not leave the Roam group")
 	}
-	_ = retreatRoundTrip1089(t, w)
+	_ = retreatRoundTrip(t, w)
 }
 
 func TestGroupRoam1148CounterThresholdAndReplacement(t *testing.T) {
@@ -250,7 +250,7 @@ func TestGroupRoam1148CounterThresholdAndReplacement(t *testing.T) {
 	}
 	group.AI[0x15] = 255
 	w.cmdGroupOrder(ScriptInstant{HasGroup: true, Group: 19, Args: [10]int32{3}})
-	if regGroup(t, retreatRoundTrip1089(t, w), 9, 19).AI[0x15] != 255 {
+	if regGroup(t, retreatRoundTrip(t, w), 9, 19).AI[0x15] != 255 {
 		t.Fatal("replacement order lost retained counter")
 	}
 	w.cmdGroupRoam(19)
@@ -313,7 +313,7 @@ func TestGroupRoam1148SameSelectorAcrossNativeOwners(t *testing.T) {
 	if early.AI[10] != 0 || early.AI[0x20] == 17 || late.AI[10] != 50 || late.AI[0x20] != 17 {
 		t.Fatal("selector reached the earlier owner or missed the later owner's own first member")
 	}
-	cold := retreatRoundTrip1089(t, w)
+	cold := retreatRoundTrip(t, w)
 	if !reflect.DeepEqual(cloneSavedGroups(w.savedGroups).Groups, cloneSavedGroups(cold.savedGroups).Groups) {
 		t.Fatal("owner/group counter binding changed on LOAD")
 	}
@@ -343,7 +343,7 @@ func TestGroupRoam1148WithdrawalKeepsEvaluationAcrossSave(t *testing.T) {
 		t.Fatal("command17 did not reach automatic withdrawal")
 	}
 	before := regGroup(t, w, 2, 19).AI[0x15]
-	cold := retreatRoundTrip1089(t, w)
+	cold := retreatRoundTrip(t, w)
 	for range 16 {
 		Step(w, nil)
 		Step(cold, nil)

@@ -6,7 +6,7 @@ type rom2Activity struct{ active map[rom2GroupKey]bool }
 // rom2ActivityMask is the kept mask, nil in the first game. Before a World's
 // first Step it is counted and not kept, so that a reader changes nothing.
 func (w *World) rom2ActivityMask() *rom2Activity {
-	if !w.game.activityMask {
+	if w.game.activity != activityByMask {
 		return nil
 	}
 	if w.activityCache == nil {
@@ -17,7 +17,7 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 
 // recountROM2Activity renews the mask and the group bytes SAVE writes.
 func (w *World) recountROM2Activity() {
-	if !w.game.activityMask {
+	if w.game.activity != activityByMask {
 		return
 	}
 	w.activityCache = w.countROM2Activity()

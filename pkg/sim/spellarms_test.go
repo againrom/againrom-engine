@@ -18,6 +18,7 @@ var spellArmCapabilities = map[string]func(arm spellArm, rule SpellRule, row *sp
 	"fastRange":     func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.fastRange) },
 	"manualOnly":    func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.manualOnly) },
 	"controlSpirit": func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.controlSpirit) },
+	"struckAlone":   func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.struckAlone) },
 	"summon":        func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.summon) },
 	"stoneCurse":    func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.stoneCurse) },
 	"invisibility":  func(r spellArm, _ SpellRule, _ *spellRow) int { return boolAnswer(r.invisibility) },
@@ -100,7 +101,7 @@ var spellArmFieldQuestions = map[string][]string{
 	"opposite": {"opposite"}, "magnitude": {"magnitude"}, "poisonScaled": {"magnitude"}, "formulaMagnitude": {"formulaMagnitude"},
 	"lastingDuration": {"lastingDuration"}, "durationLaw": {"durationLaw"}, "form": {"form"},
 	"autoCast": {"autoCastLevel", "autoCastOrder", "autoCastRole"}, "light": {"light"}, "sightClass": {"sightClass"},
-	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"}, "weapon": {"weapon"},
+	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"}, "weapon": {"weapon"}, "struckAlone": {"struckAlone"},
 }
 
 // TestSpellArmTable asks each capability of every probed arm's row in both

@@ -102,11 +102,14 @@ func TestEditorPathQuestionsHaveOneOpener(t *testing.T) {
 	keys := map[string]bool{}
 	for _, file := range files {
 		ast.Inspect(file, func(n ast.Node) bool {
-			spec, ok := n.(*ast.ValueSpec)
-			if !ok || len(spec.Names) != 1 || spec.Names[0].Name != "modPathRows" || len(spec.Values) != 1 {
+			set, ok := n.(*ast.AssignStmt)
+			if !ok || len(set.Lhs) != 1 || len(set.Rhs) != 1 {
 				return true
 			}
-			if lit, ok := spec.Values[0].(*ast.CompositeLit); ok {
+			if name, ok := set.Lhs[0].(*ast.Ident); !ok || name.Name != "modPathRows" {
+				return true
+			}
+			if lit, ok := set.Rhs[0].(*ast.CompositeLit); ok {
 				for _, el := range lit.Elts {
 					if kv, ok := el.(*ast.KeyValueExpr); ok {
 						if s, ok := kv.Key.(*ast.BasicLit); ok {

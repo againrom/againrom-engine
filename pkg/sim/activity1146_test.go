@@ -129,7 +129,7 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 			if kind == "scroll" && (len(w.scrollCasts) != 1 || !w.scrollCasts[0].Started) {
 				t.Fatal("scroll did not reach its casting interval")
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			for n := 0; n < 192; n++ {
 				Step(w, nil)
 				Step(back, nil)

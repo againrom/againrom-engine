@@ -47,7 +47,7 @@ table for himself, as long as he stands near a shop, and his pack lies there in 
 | test | rules |
 |---|---|
 | `TestReleaseMapPlacesSaveTheHeroAndSellToTwo` | 1, 2, 4 |
-| `TestMapShopTradesForTheUnitThePageShows` | 4 to 10 |
+| `TestMapShopTradesForTheUnitThePageShows` | 4, 5, 6, 7, 8, 9, 10 |
 | `TestTheChurchTakesOnePlayerToTheSessionWindow` | 3 |
 
 Release tests at the release: `TestReleaseMapPlacesSaveTheHeroAndSellToTwo`.

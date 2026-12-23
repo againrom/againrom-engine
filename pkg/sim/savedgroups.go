@@ -689,12 +689,8 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	}
 	var last listed
 	var ended []uint32
-	inTurn := tickClocks[w.game.tickClock].patrolsInTurn
-	patrol := func(i int) {
-		if inTurn {
-			w.patrolArm(i)
-		}
-	}
+	clock := &tickClocks[w.game.tickClock]
+	patrol := func(i int) { clock.patrolInTurn(w, i) }
 	for _, at := range walk {
 		if last.player != 0 && w.savedGroupByID(last.id) == nil {
 			ended = append(ended, last.player)
@@ -714,9 +710,7 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		if !complete {
 			w.walkAllMembers(g, func(i int) {
 				patrol(i)
-				if inTurn {
-					w.patrolWithdrawal(i, withdrawals)
-				}
+				clock.withdrawInTurn(w, i, withdrawals)
 			})
 			continue
 		}
@@ -754,12 +748,10 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 // savedWithdrawalTail is the dispatch's common withdrawal stage over one
 // Group's current members.
 func (w *World) savedWithdrawalTail(g *SavedGroup, withdrawals *withdrawalObs) {
-	inTurn := tickClocks[w.game.tickClock].patrolsInTurn
+	clock := &tickClocks[w.game.tickClock]
 	w.walkAllMembers(g, func(i int) {
 		if w.nativePatrol(i) {
-			if inTurn {
-				w.patrolWithdrawal(i, withdrawals)
-			}
+			clock.withdrawInTurn(w, i, withdrawals)
 			return
 		}
 		if w.motionActive(w.entities[i].ID) {

@@ -34,7 +34,7 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 				t.Fatalf("the order did not act after the Group: goal (%d,%d,%t)", e.TargetX, e.TargetY, e.HasTarget)
 			}
 		})
-		t.Run(name+"/withdrawal in the Group's own turn", func(t *testing.T) {
+		withdrawal := func(t *testing.T, absent bool) {
 			var ents []Entity
 			for k := range int32(2) {
 				e := withdrawalFighter(EntityID(1+k), 2, 20, 10+20*k, 30)
@@ -61,6 +61,10 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 				}
 			}
 			defer func() { actorStateRead = nil }()
+			if absent {
+				g := w.savedGroupFor(1)
+				g.Members = slices.Insert(g.Members, 0, SavedGroupMember{Entity: 99, Bound: true})
+			}
 			w.tick = scriptPassPhase
 			stepWorld(w, nil, nil, nil, &obs)
 			// The first game keeps its patrols in passes of their own (DIV-7052).
@@ -68,10 +72,18 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 			if second {
 				want[1] = "2 after 1"
 			}
-			if !slices.Equal(arms, want) || len(obs.decisions) != 2 {
-				t.Fatalf("arms %q with %d withdrawals, want %q with 2", arms, len(obs.decisions), want)
+			// A patrol listed behind an absent member does not act.
+			if absent {
+				want = []string{"2 after 0"}
 			}
-		})
+			if !slices.Equal(arms, want) || len(obs.decisions) != len(want) {
+				t.Fatalf("arms %q with %d withdrawals, want %q with as many", arms, len(obs.decisions), want)
+			}
+		}
+		t.Run(name+"/withdrawal in the Group's own turn", func(t *testing.T) { withdrawal(t, false) })
+		if second {
+			t.Run(name+"/a patrol behind an absent member", func(t *testing.T) { withdrawal(t, true) })
+		}
 		t.Run(name+"/a cast lands its wind-up after the order", func(t *testing.T) {
 			for at := range uint64(scriptCycle) {
 				w := stepOrderWorld(t, second)

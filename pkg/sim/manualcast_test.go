@@ -74,7 +74,7 @@ func TestManualCastPreemptsCurrentAction(t *testing.T) {
 				if w.entities[0].HasTarget || action != "attack" && w.entities[0].HasAttackTarget || w.entities[0].ActorState != actorStateAcquire {
 					t.Fatal("old movement, attack or guard order survived")
 				}
-				back := retreatRoundTrip1089(t, w)
+				back := retreatRoundTrip(t, w)
 				casts := admitted
 				for tick := 0; tick < 64; tick++ {
 					casts += len(StepObserved(w, nil))
@@ -129,7 +129,7 @@ func TestManualCastInterruptsReservedScroll(t *testing.T) {
 			if len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 || w.carried[0][0].Count != 2 || len(w.bookCasts) != 1 {
 				t.Fatalf("scroll refund or manual admission failed: casts=%+v stock=%+v", w.scrollCasts, w.carried[0])
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			for tick := 0; tick < 64; tick++ {
 				Step(w, nil)
 				Step(back, nil)
@@ -152,7 +152,7 @@ func TestManualTeleportWaitsForAnImportedCrossing(t *testing.T) {
 	if len(w.bookCasts) != 0 || !w.motionFor(1).Active || !w.motionFor(1).Current {
 		t.Fatal("the manual cast ended the imported crossing")
 	}
-	back := retreatRoundTrip1089(t, w)
+	back := retreatRoundTrip(t, w)
 	for tick := 0; tick < 64; tick++ {
 		Step(w, nil)
 		Step(back, nil)
@@ -185,7 +185,7 @@ func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
 			case "off-map":
 				w.entities[0].OffMap = true
 			}
-			back := retreatRoundTrip1089(t, w)
+			back := retreatRoundTrip(t, w)
 			Step(w, []Command{cmd})
 			Step(back, nil)
 			if w.Hash() != back.Hash() {

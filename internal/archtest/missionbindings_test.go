@@ -31,7 +31,7 @@ var otherKeySites = map[string]string{
 	"cmd/starter/window.go *":                           "the starter window",
 }
 
-// otherKeyFields are the fields of readAppInput's literal that read a key of
+// otherKeyFields are the fields readAppInput and readKeys give from a key of
 // another kind; every other key the front-end reads is a mission key row.
 var otherKeyFields = map[string]string{
 	"AnyKey": "any key", "AnyHeld": "any key", "Escape": "menus and dialogues", "Enter": "menus and dialogues",
@@ -69,7 +69,7 @@ func readMissionKeyTable(src string) (missionKeyTable, error) {
 				}
 				return true
 			})
-		case "readMissionKeyRows":
+		case "readMissionKeyRows", "act":
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if assign, ok := n.(*ast.AssignStmt); ok {
 					for _, lhs := range assign.Lhs {
@@ -151,9 +151,9 @@ func missionKeyBypasses(rel, src string, table missionKeyTable) []string {
 		}
 		site := funcSite(fn)
 		switch {
-		case rel == "pkg/ui/app.go" && site == "readAppInput":
+		case rel == "pkg/ui/app.go" && (site == "readAppInput" || site == "appInput.readKeys"):
 			out = append(out, appInputBypasses(fset, rel, fn, table)...)
-		case rel == "pkg/ui/headless.go" && site == "App.HeadlessKey":
+		case rel == "pkg/ui/headless.go" && (site == "App.HeadlessKey" || site == "App.headlessKeyInput"):
 			out = append(out, headlessBypasses(fset, rel, fn, table)...)
 		case otherKeySites[rel+" "+site] != "" || otherKeySites[rel+" *"] != "":
 		default:
@@ -196,7 +196,7 @@ func appInputBypasses(fset *token.FileSet, rel string, fn *ast.FuncDecl, table m
 		}
 		if expr, ok := stmt.(*ast.ExprStmt); ok {
 			if call, ok := expr.X.(*ast.CallExpr); ok {
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "readMissionKeyRows" {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "readMissionKeyRows" || sel.Sel.Name == "readKeys") {
 					continue
 				}
 			}
@@ -313,7 +313,7 @@ func TestMissionKeysAreReadOnlyThroughTheTable(t *testing.T) {
 	for _, b := range bypasses {
 		t.Error(b)
 	}
-	for rel, call := range map[string]string{"pkg/ui/app.go": "in.readMissionKeyRows(keys,", "pkg/ui/headless.go": "in.missionKeyNamed(keys,"} {
+	for rel, call := range map[string]string{"pkg/ui/app.go": "in.readMissionKeyRows(keys,", "pkg/ui/headless.go": "in.readKeys(keys,"} {
 		if !strings.Contains(moduleFile(t, root, rel), call) {
 			t.Errorf("%s no longer calls %s", rel, call)
 		}

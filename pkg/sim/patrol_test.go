@@ -312,7 +312,7 @@ func TestTheActorPassSwitchHasNoDefaultArm(t *testing.T) {
 	var sw *ast.SwitchStmt
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
-		if !ok || fd.Name.Name != "actorPass" {
+		if !ok || fd.Name.Name != "patrolArm" {
 			continue
 		}
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -323,7 +323,7 @@ func TestTheActorPassSwitchHasNoDefaultArm(t *testing.T) {
 		})
 	}
 	if sw == nil {
-		t.Fatal("actorPass holds no switch statement — the seam SC-1 asks about is gone")
+		t.Fatal("patrolArm holds no switch statement — the seam SC-1 asks about is gone")
 	}
 	if len(sw.Body.List) == 0 {
 		t.Fatal("the switch holds no clause at all — nothing dispatches")

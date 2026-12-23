@@ -44,7 +44,7 @@ func TestSavedTurn1147LocalBranches(t *testing.T) {
 			want := before.Mover
 			want[0], want[0xa4], want[0x9d] = tc.next, tc.estimate, tc.nextCounter
 			binary.LittleEndian.PutUint32(want[0xa0:], tc.nextActive)
-			cold := retreatRoundTrip1089(t, w)
+			cold := retreatRoundTrip(t, w)
 			Step(w, nil)
 			Step(cold, nil)
 			got := w.motionFor(7)
@@ -67,7 +67,7 @@ func TestSavedTurn1147CompletesBeforeFollowingRoute(t *testing.T) {
 	w.savedOrder(7).Raw[10], w.savedOrder(7).Raw[11] = 16, 18
 	wantDynamic, wantStatic := append([]uint16{}, m.DynamicRoute...), append([]uint16{}, m.StaticRoute...)
 	for n, want := range []byte{16, 32, 48, 64, 80, 96} {
-		cold := retreatRoundTrip1089(t, w)
+		cold := retreatRoundTrip(t, w)
 		Step(w, nil)
 		Step(cold, nil)
 		m = w.motionFor(7)
@@ -97,7 +97,7 @@ func TestSavedTurn1147LegacyRefusalsAndUnrelatedDebt(t *testing.T) {
 	for _, issue := range []string{"centered original turn continuation is not executed", "original pending turn after crossing is not executed", "original boundary speed callback is not executed"} {
 		w := savedTurnWorldForTest(t, 0, 64, 16, 1, 0)
 		w.motionFor(7).Issue = issue
-		cold := retreatRoundTrip1089(t, w)
+		cold := retreatRoundTrip(t, w)
 		if cold.motionFor(7).Issue != issue {
 			t.Fatal("LOAD rewrote the historical issue")
 		}
@@ -141,7 +141,7 @@ func TestManualTeleportInterruptsSavedTurn1147(t *testing.T) {
 	if w.ActorMotionActive(1) || w.motionFor(1).Current || len(w.bookCasts) != 1 {
 		t.Fatal("saved turn prevented manual Teleport")
 	}
-	cold := retreatRoundTrip1089(t, w)
+	cold := retreatRoundTrip(t, w)
 	for range 64 {
 		Step(w, nil)
 		Step(cold, nil)
@@ -170,13 +170,13 @@ func TestSavedTurn1147WallDuringTurnKeepsTheRouteAndSaveReloadable(t *testing.T)
 	if w.entities[0].Facing != 96 || w.motionFor(7).Current || !w.entities[0].HasTarget || len(w.routes[0]) == 0 {
 		t.Fatal("completed turn dropped the route across the closed cell or lost its goal", w.routes[0])
 	}
-	cold := retreatRoundTrip1089(t, w)
+	cold := retreatRoundTrip(t, w)
 	for range 24 {
 		Step(w, nil)
 		Step(cold, nil)
 		if w.Hash() != cold.Hash() {
 			t.Fatal("wall continuation differs after reload")
 		}
-		_ = retreatRoundTrip1089(t, w)
+		_ = retreatRoundTrip(t, w)
 	}
 }

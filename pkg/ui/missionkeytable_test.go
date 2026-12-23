@@ -158,7 +158,9 @@ func missionRow(t *testing.T, p missionKeyAction, action missionKeyAction, key e
 
 // baseMissionInput is what the base (e49d4aeb4) read for the mission fields:
 // readAppInput's own key lines, barePauseKey, groupDigit and the table of
-// that time, transcribed. pressed is the press edge and held the level.
+// that time, transcribed, with one rule changed since: the second game's F10
+// quick key acts with Alt held too (R2-ENGINE-5840). pressed is the press edge
+// and held the level.
 func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, shift, alt bool) appInput {
 	in := appInput{Viewer: Input{Ctrl: ctrl, Shift: shift, Alt: alt}}
 	bareZero := (pressed(ebiten.KeyDigit0) || pressed(ebiten.KeyNumpad0)) && !ctrl && !alt && !shift
@@ -215,7 +217,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	in.PlayerRetreat, in.Move = orders(ebiten.KeyR), orders(ebiten.KeyM)
 	in.Support = second && pressed(ebiten.KeyL) && !ctrl
 	for i := 0; i < 9; i++ {
-		if pressed(ebiten.Key(int(ebiten.KeyF4)+i)) && !alt {
+		if pressed(ebiten.Key(int(ebiten.KeyF4)+i)) && (!alt || second && i == 6) {
 			switch {
 			case ctrl && !shift:
 				in.BindSpell[i] = true
@@ -237,7 +239,8 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 
 // Every key, alone or beside a contested key, under every combination of
 // Ctrl, Shift and Alt and as an edge, a level or both, sets in each game what
-// the base set: the same actions, the same refusals, the same precedence.
+// the base set: the same actions, the same refusals, the same precedence;
+// baseMissionInput names the one rule changed since.
 func TestMissionKeyRowsReadAsTheBaseRead(t *testing.T) {
 	never := func(ebiten.Key) bool { return false }
 	contested := []ebiten.Key{ebiten.KeyA, ebiten.KeyF, ebiten.KeyL, ebiten.KeyW, ebiten.KeySpace, ebiten.KeyEqual,

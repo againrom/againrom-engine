@@ -548,10 +548,7 @@ func (w *World) closedOn(i, ti int) bool {
 
 // acquireReach is the range actor i picks its own victims within.
 func (w *World) acquireReach(i int) int64 {
-	if w.game.orders.acquiresAtAttackRange {
-		return w.attackRange(i)
-	}
-	return int64(w.entities[i].Reach)
+	return acquireRanges[w.game.orders.acquires].of(w, i)
 }
 
 // restsOnCell reports whether a saved order's actor may park on its cell.

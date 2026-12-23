@@ -9,6 +9,7 @@ import "testing"
 // auto-heal ask a caster's book for: the row running Heal's arm. This probe's
 // rows carry no arm, so the row id is the arm in both games.
 var spellArmSiteRecord = map[string]armAnswers{
+	"struckAlone": bothGames(armSet(8)),
 	"creatureAim": bothGames(map[uint16]int{
 		1: int(creatureAimVictim), 11: int(creatureAimVictim), 13: int(creatureAimVictim), 14: int(creatureAimVictim),
 		20: int(creatureAimVictim), 27: int(creatureAimVictim), 28: int(creatureAimVictim),

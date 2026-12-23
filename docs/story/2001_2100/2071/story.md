@@ -20,14 +20,14 @@ A game saved by the original in the middle of a chase goes on with the chase as 
 
 ## Rules
 
-1. When a paid book cast is released, the caster recovers, whether the cast did something or not. A target that
-   dies does not end a paid wind-up. In the first game a target removed from the World ends it (DIV-3310).
-2. When a player's caster faces the aim short of mana, the order ends after three refused passes. An automatic
-   cast that ends so leaves the Group's order as it is.
+1. When a paid book cast is released, the caster recovers, whether the cast did something or not.
+2. When a player's caster faces the aim short of mana, the order ends after three refused passes.
 3. When a script record is left out, the Groups its other names reach are active; a group count marks none.
 4. When a strike runs, its order counts the passes since it began, and SAVE writes the count.
 5. When a loaded pursuer has no static route left, he walks to the end of his search and counts no near list.
 6. When the script orders Roam, a member's running walk or strike goes on until the Group's next pass.
+7. When the target dies, a paid wind-up goes on. In the first game a target removed from the World ends it (DIV-3310).
+8. When an automatic cast ends short of mana, the Group's order stays as it is.
 
 ## Code
 
@@ -45,9 +45,10 @@ A game saved by the original in the middle of a chase goes on with the chase as 
 
 | test | rules |
 |---|---|
-| `TestAnOrderRunsOnAsTheOriginalsRecordSays` | 1, 2, 4, 5, 6 |
+| `TestAnOrderRunsOnAsTheOriginalsRecordSays` | 1, 2, 4, 5, 6, 7, 8 |
 | `TestATurningCastShortOfManaEndsAtTheThirdPass` | 2 |
 | `TestALeftOutRecordWakesTheGroupsItNames` | 3 |
+| `TestMissingCastTargetPreservesTheIndependentValidProducer` | 7 |
 
 Release tests at the release: none of its own; the mission pins move with rules 1, 3 and 4.
 

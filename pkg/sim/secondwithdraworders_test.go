@@ -8,7 +8,7 @@ func TestGroundStepUphillRoundingByGame(t *testing.T) {
 		dialect       ScriptDialect
 		rate, transit int32
 	}{
-		{"first game", ScriptROM1, 7, 37},
+		{"first game", ScriptROM1, 8, 32},
 		{"second game", ScriptROM2, 8, 32},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

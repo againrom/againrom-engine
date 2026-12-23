@@ -2,6 +2,23 @@ package sim
 
 import "encoding/binary"
 
+// groupActivityRule names the source of a saved Group's activity.
+type groupActivityRule uint8
+
+const (
+	// activityByCovers: the first game's members near a player's units.
+	activityByCovers groupActivityRule = iota
+	// activityByMask: the second game's script activity mask.
+	activityByMask
+)
+
+// groupActivities are the rules' bodies: renew writes the Groups' activity
+// before the engagement pass.
+var groupActivities = [...]struct{ renew func(w *World) }{
+	activityByCovers: {renew: (*World).refreshSavedGroupActivity},
+	activityByMask:   {renew: func(w *World) { w.refreshROM2SavedGroupActivity(w.rom2ActivityMask()) }},
+}
+
 // AI-ACTIVITY-324: the nonzero dispatch gate is a rebuilt member count.
 // On-map actors with zero control supply the spatial sources. The walk reads
 // no health: a body counts until its teardown (AI-653, AI-719).

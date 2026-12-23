@@ -80,7 +80,7 @@ func TestAnOrderRunsOnAsTheOriginalsRecordSays(t *testing.T) {
 	i := indexOfEntity(w.entities, lcArcherID)
 	first := w.savedOrder(lcArcherID).Raw[0x15]
 	for n := byte(1); n <= 3; n++ {
-		w = retreatRoundTrip1089(t, w)
+		w = retreatRoundTrip(t, w)
 		Step(w, nil)
 		if w.entities[i].AttackPhase == AttackReady {
 			t.Fatal("the fixture's strike ended")
@@ -142,6 +142,6 @@ func TestAnOrderRunsOnAsTheOriginalsRecordSays(t *testing.T) {
 		if got := len(w.Route(1)); got != len(static) || !e.HasTarget || e.TargetX != at.X+3 || !e.Pursuit.Held {
 			t.Errorf("static list of %d: the pursuit counts %d and walks to (%d,%d)", len(static), got, e.TargetX, e.TargetY)
 		}
-		retreatRoundTrip1089(t, w)
+		retreatRoundTrip(t, w)
 	}
 }

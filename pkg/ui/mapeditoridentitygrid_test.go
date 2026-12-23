@@ -237,17 +237,35 @@ func TestMapEditorIdentityGridPressesChooseEachBlocksEdges(t *testing.T) {
 func TestMapEditorStructureGridSpecStaysUngrouped(t *testing.T) {
 	e, _ := placeableHostEditor(t, paletteKinds, paletteObjects...)
 	chromeClick(e, barPoint(t, e, "structures"))
+	// The spec carries the action of its cells and the window's own first row,
+	// which no comparison of values covers.
+	takeActs := func(g *popupGrid) func(int) {
+		t.Helper()
+		if g == nil || g.Act == nil || g.TopAt != e.placeTop() {
+			t.Fatalf("the grid does not press or scroll its own window: %+v", g)
+		}
+		act := g.Act
+		g.Act, g.TopAt = nil, nil
+		return act
+	}
 	g, note, ok := e.placeGridSpec()
+	act := takeActs(g)
 	want := placeGridShell(KindStructure, 0)
 	want.Cells = []popupGridCell{{Tip: "1: Kind 1"}, {Tip: "3: Kind 3"}}
 	if !ok || note != "" || !reflect.DeepEqual(g, want) {
 		t.Fatalf("Structures spec changed: %+v, %q", g, note)
 	}
+	act(1)
+	if _, chosen, placing := e.placing("kind"); !placing || chosen != 3 {
+		t.Fatalf("a press on cell 1 places %d (%t), want kind 3", chosen, placing)
+	}
+	act(1)
 	if s := mustListSpec(t, e); len(s.Tabs) != 0 {
 		t.Fatalf("Structures palette shows a switch %q", s.Tabs)
 	}
 	objectBrushOn(t, e, false)
 	g, _, _ = e.placeGridSpec()
+	takeActs(g)
 	want.Cells = []popupGridCell{{Tip: "2: Kind 2"}}
 	if !reflect.DeepEqual(g, want) {
 		t.Fatalf("object brush spec changed: %+v", g)

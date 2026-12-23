@@ -151,9 +151,6 @@ func (w *World) playerDiary() (SavedDiary, bool) {
 	return SavedDiary{}, false
 }
 
-// diaryUnitOf is the row and face an entity's Diary scope names. A source
-// binding states them for a restored actor; a placed creature states them
-// through the installed placement rows, and one made in play through its type.
 // UnitsRow is the Units row e was built from, 0 when none is held.
 func (w *World) UnitsRow(e Entity) int {
 	if row := e.SourceBinding.DefinitionRow(); e.SourceBinding.ActorClass() == 1 && row != 0 {
@@ -163,6 +160,9 @@ func (w *World) UnitsRow(e Entity) int {
 	return int(u.Row)
 }
 
+// diaryUnitOf is the row and face an entity's Diary scope names. A source
+// binding states them for a restored actor; a placed creature states them
+// through the installed placement rows, and one made in play through its type.
 func (w *World) diaryUnitOf(e Entity) (DiaryUnit, bool) {
 	if e.SourceBinding.Class != 0 {
 		// A Diary row is one byte; the second game's records hold no Diary.

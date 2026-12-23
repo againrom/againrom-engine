@@ -63,7 +63,7 @@ func TestParseCharactersRefusalsNameFileAndLine(t *testing.T) {
 		{"strip group", row("strip = [\"boots\"]\n"), 3, `unknown strip group "boots" (groups: weapon, shield, armour)`},
 		{"strip twice", row("strip = [\"armour\", \"armour\"]\n"), 3, `strip names "armour" twice`},
 		{"strip empty", row("strip = []\n"), 3, "strip is empty"},
-		{"stray key", "target = \"a\"\n", 1, "outside a [[character]] table"},
+		{"stray key", "target = \"a\"\n", 1, "target is outside a table (this file holds [[character]])"},
 		{"unknown table", "[[item]]\nkey = \"a\"\n", 1, `unknown table "item" (this file holds [[character]])`},
 		{"plain table", "[character]\ntarget = \"a\"\n", 1, `unknown table "character"`},
 		{"syntax", "[[character]]\ntarget\n", 2, "expected key = value"},

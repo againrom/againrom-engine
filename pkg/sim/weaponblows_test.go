@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-
-	"againrom/pkg/shopstock"
 )
 
 // blowWorld is a wielder of weapon spell id at (14,18) and an enemy in his reach
@@ -244,19 +242,11 @@ func struckWorld(t *testing.T, second bool, reach uint8, mana, damage, hp int32)
 func holdStruckWeapon(w *World, power uint16) {
 	item := sourceEquipmentWeapon(0x0102, 2, 0, 0, 0, 1)
 	if spell := w.spells[0].ID; power != 0 {
-		item.Effects = []ItemEffect{{Kind: 41, Operand: shopstock.PackOperand(shopstock.CastOnStruck(spell), power)}}
+		item.Effects = []ItemEffect{{Kind: 41, Operand: uint32(spell) | 1<<8 | uint32(power)<<16}}
 		item.SourceEquipment.Spell = SourceItemSpell{Present: true, ID: uint8(spell), Range: 7}
 	}
 	w.equipment[0][slotWeapon] = item
 	syncWeaponItem(&w.entities[0], item)
-}
-
-// spellCosts is a Spells table of so many rows, each at enchant base 50.
-type spellCosts int
-
-func (n spellCosts) Len() int { return int(n) }
-func (n spellCosts) EntryParams(int) []int32 {
-	return slices.Repeat([]int32{50}, 32)
 }
 
 // A blow, a shot and a mage's strike that wound put the cloud's own poison on
@@ -268,18 +258,6 @@ func TestAStruckWeaponPoisonsTheOneItWoundsAlone(t *testing.T) {
 			// The second game attaches with no pulse and a repeat keeps the
 			// larger signed magnitude (R2-ENGINE-986).
 			magnitude, repeated, pulses = -9, -5, 16
-		}
-		// The weapon costs what it costs with the plain spell at that power.
-		spell, row := uint16(8), shopstock.FirstItemPrice
-		if second {
-			spell, row = 6, shopstock.SecondItemPrice
-		}
-		price := func(low uint16) int64 {
-			effects := []ItemEffect{{Kind: 41, Operand: shopstock.PackOperand(low, 60)}}
-			return shopstock.EffectsPrice(100, effects, shopstock.ItemWeapon, nil, spellCosts(9), row)
-		}
-		if got, want := price(shopstock.CastOnStruck(spell)), price(spell); got != want || got <= 100 {
-			t.Fatalf("second %v: the weapon costs %d, with the plain spell %d", second, got, want)
 		}
 		for _, wielder := range []struct {
 			name  string

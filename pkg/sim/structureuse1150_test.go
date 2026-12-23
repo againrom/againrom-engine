@@ -19,7 +19,7 @@ func structureUseWorld(t *testing.T, kind uint16) *World {
 func finishStructureUse(t *testing.T, w *World) {
 	t.Helper()
 	for range 400 {
-		cold := retreatRoundTrip1089(t, w)
+		cold := retreatRoundTrip(t, w)
 		Step(w, nil)
 		Step(cold, nil)
 		if w.Hash() != cold.Hash() {
@@ -281,7 +281,7 @@ func TestStructureUse1150ManualOrdersAndSavedAI(t *testing.T) {
 			if len(w.bookCasts) != 0 || w.entities[0].HasAttackTarget {
 				t.Fatal("AI displaced admitted use", saved)
 			}
-			cold := retreatRoundTrip1089(t, w)
+			cold := retreatRoundTrip(t, w)
 			Step(w, nil)
 			Step(cold, nil)
 			if w.Hash() != cold.Hash() {

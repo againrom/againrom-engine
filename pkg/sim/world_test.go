@@ -124,7 +124,7 @@ func init() {
 	worldMethods = append(worldMethods, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts", "SavedCellLoadCost")
 	worldWriters = append(worldWriters, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts")
 	// The Diary rules read install-derived rows set once per world.
-	worldMethods = append(worldMethods, "SetDiaryUnits", "CopyDiaryUnits", "KnowledgeLevel", "DiaryRows", "SetDiaryFold", "FoldDiaryLooks", "SetDiaryTypes")
+	worldMethods = append(worldMethods, "SetDiaryUnits", "CopyDiaryUnits", "KnowledgeLevel", "UnitsRow", "DiaryRows", "SetDiaryFold", "FoldDiaryLooks", "SetDiaryTypes")
 	worldWriters = append(worldWriters, "SetDiaryUnits", "CopyDiaryUnits", "SetDiaryFold", "SetDiaryTypes")
 	// The loaded-record carrier the SAV LOAD writes and no tick reads.
 	worldMethods = append(worldMethods, "LoadedRecord", "SetLoadedRecord")
@@ -209,6 +209,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"Entity":                   {reflect.ValueOf(EntityID(7))},
 	"EntityAlive":              {reflect.ValueOf(EntityID(7))},
 	"KnowledgeLevel":           {reflect.ValueOf(Entity{})},
+	"UnitsRow":                 {reflect.ValueOf(Entity{ID: 7})},
 	"ActiveVictim":             {reflect.ValueOf(Entity{ID: 7})},
 	"BetweenStrikes":           {reflect.ValueOf(Entity{ID: 7})},
 	"ProjectActorAcquireOrder": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorOrder{})},

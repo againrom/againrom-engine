@@ -15,13 +15,13 @@ func TestCastStampByGame(t *testing.T) {
 	for _, tc := range []struct {
 		second, scroll bool
 		// turnEnd is the stamp after the step that starts the turn: the
-		// book order and the turn come at tick 0, the scroll's at tick 1.
+		// turn comes at tick 0, a first-game scroll's at tick 1.
 		turnEnd uint32
 		// castAt is the clock of the first stamp after the turn's.
 		castAt uint64
 	}{
 		{second: true, turnEnd: 32, castAt: 31},
-		{second: true, scroll: true, turnEnd: 33, castAt: 33},
+		{second: true, scroll: true, turnEnd: 32, castAt: 32},
 		// The session tick rises before the order is read; a book cast pays on
 		// the tick its turn reaches the heading.
 		{turnEnd: 33, castAt: 32},

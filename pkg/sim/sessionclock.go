@@ -51,9 +51,11 @@ type tickClockRow struct {
 	order []stepPass
 	// phase is the place in the cycle the step begins at.
 	phase func(w *World) int32
-	// patrolsInTurn: an authored patrol acts and withdraws in its own Group's
-	// turn, not in passes of its own behind every Group.
-	patrolsInTurn     bool
+	// patrolInTurn and withdrawInTurn are an authored patrol's act and
+	// withdrawal in its own Group's turn; the session clock's order holds
+	// passes of their own behind every Group.
+	patrolInTurn      func(w *World, i int)
+	withdrawInTurn    func(w *World, i int, obs *withdrawalObs)
 	endStep           func(w *World, tr *ScriptTrace)
 	scriptPassJustRan func(w *World) bool
 	construct         func(w *World)
@@ -67,6 +69,8 @@ type tickClockRow struct {
 var tickClocks = [...]tickClockRow{
 	sessionTickClock: {
 		order:             sessionStepOrder,
+		patrolInTurn:      func(*World, int) {},
+		withdrawInTurn:    func(*World, int, *withdrawalObs) {},
 		phase:             (*World).sessionPhase,
 		endStep:           (*World).endSessionTick,
 		scriptPassJustRan: (*World).sessionScriptPassJustRan,
@@ -78,7 +82,8 @@ var tickClocks = [...]tickClockRow{
 	nativeTickClock: {
 		order:             nativeStepOrder,
 		phase:             (*World).nativePhase,
-		patrolsInTurn:     true,
+		patrolInTurn:      (*World).patrolArm,
+		withdrawInTurn:    (*World).patrolWithdrawal,
 		endStep:           (*World).advanceNativeTick,
 		scriptPassJustRan: (*World).nativeScriptPassJustRan,
 		scriptPassStep:    (*World).nativeScriptPassStep,
