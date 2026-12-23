@@ -53,6 +53,7 @@ func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner 
 		id++
 		var token sim.SavedObjectToken
 		_, err := binary.Decode(nativeCityToken(mint(), owner, 0, 0x21), binary.LittleEndian, &token)
+		token.RuntimeID = 0 // no Item or Effect takes an id (SAV-1369)
 		return id, token, err
 	})
 	if err != nil {

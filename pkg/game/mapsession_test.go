@@ -218,7 +218,7 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 				}
 				want, hash := tc.mode, uint64(0x16df96b366c49e4e)
 				if c.name == base.ROM1EN {
-					want, hash = sim.GameCooperative, 0x72af37e37f9fc7e2
+					want, hash = sim.GameCooperative, 0x50209db7d59191ef
 				}
 				if got := f.live.world.BuildRules().GameType; got != want {
 					t.Errorf("game type %d, want %d", got, want)
@@ -239,7 +239,7 @@ func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0x81e1d3074d95dfb0},
+		{base.ROM1EN, missionFrontEnd, 0x35a48470c4026a5d},
 		{base.ROM2EN, secondMissionFront, 0xc4f5320b28d05bad},
 	} {
 		t.Run(c.name, func(t *testing.T) {

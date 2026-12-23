@@ -49,7 +49,8 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 		t.Fatalf("carried static route should stay untouched by walking it: %v", after[0].StaticRoute)
 	}
 
-	t.Run("far seven-point route walks toward head goal", func(t *testing.T) {
+	// A far route is walked to its end, long or short (MOVE-208, MOVE-283).
+	t.Run("far seven-point route walks past its head to the end", func(t *testing.T) {
 		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 		w.entities[0].ActorState = actorStatePatrol
 		m.DynamicRoute = nil
@@ -65,8 +66,11 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 		importSavedMotion(t, w, m, cs, bs)
 
 		at := indexOfEntity(w.entities, EntityID(7))
-		if e := w.entities[at]; !e.HasTarget || e.TargetX != 20 || e.TargetY != 16 {
-			t.Fatalf("far 7-point route should aim at head goal (20,16): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+		if e := w.entities[at]; !e.HasTarget || e.TargetX != 20 || e.TargetY != 22 {
+			t.Fatalf("far 7-point route should lead to (20,22): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+		}
+		if got, serves := w.subGoal(newRouteScratch(w), at); !serves || got != (cell{x: 20, y: 16}) {
+			t.Fatalf("its near search aims at %v, %v, want the head (20,16)", got, serves)
 		}
 		arrived := false
 		for range 400 {
@@ -74,18 +78,18 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 			at = indexOfEntity(w.entities, EntityID(7))
 			if e := w.entities[at]; !e.HasTarget {
 				arrived = true
-				if sx, sy := e.StepCell(); sx != 20 || sy != 16 {
-					t.Fatalf("far 7-point route ended away from head goal (20,16): x=%d y=%d", sx, sy)
+				if sx, sy := e.StepCell(); sx != 20 || sy != 22 {
+					t.Fatalf("far 7-point route ended away from (20,22): x=%d y=%d", sx, sy)
 				}
 				break
 			}
 		}
 		if !arrived {
-			t.Fatal("unit never reached the far 7-point route's head goal")
+			t.Fatal("unit never reached the far 7-point route's end")
 		}
 	})
 
-	t.Run("far three-point route takes one step and frees list", func(t *testing.T) {
+	t.Run("far three-point route leads to its end", func(t *testing.T) {
 		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 		w.entities[0].ActorState = actorStatePatrol
 		m.DynamicRoute = nil
@@ -97,52 +101,57 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 		importSavedMotion(t, w, m, cs, bs)
 
 		at := indexOfEntity(w.entities, EntityID(7))
-		if e := w.entities[at]; !e.HasTarget || e.TargetX != 16 || e.TargetY != 16 {
-			t.Fatalf("far 3-point route should take one step toward head (16,16): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+		if e := w.entities[at]; !e.HasTarget || e.TargetX != 22 || e.TargetY != 16 {
+			t.Fatalf("far 3-point route should lead to (22,16): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
 		}
 		arrived := false
-		for range 200 {
+		for range 400 {
 			Step(w, nil)
 			at = indexOfEntity(w.entities, EntityID(7))
 			if e := w.entities[at]; !e.HasTarget && e.Transit == 0 {
 				arrived = true
-				if e.X != 16 || e.Y != 16 {
-					t.Fatalf("far 3-point route stopped at (%d,%d), want one step (16,16)", e.X, e.Y)
-				}
-				if len(w.routes[at]) != 0 {
-					t.Fatalf("far 3-point route list should be empty after one step: %v", w.routes[at])
+				if e.X != 22 || e.Y != 16 {
+					t.Fatalf("far 3-point route stopped at (%d,%d), want (22,16)", e.X, e.Y)
 				}
 				break
 			}
 		}
 		if !arrived {
-			t.Fatal("unit never completed the single step of the far 3-point route")
+			t.Fatal("unit never reached the end of the far 3-point route")
 		}
 	})
 }
 
-// TestSavedMotion1134ContinuationPrefersDynamicOverStatic proves DIV-951's
-// policy: when a motion's DynamicRoute survives trimming non-empty, that is
-// the whole walked route; StaticRoute is left carried and unconsulted, never
-// appended after it. A first candidate concatenated the two lists in this
-// same order; a real release-corpus save produced a dynamic-to-static seam
-// of Chebyshev distance 2, which the wire form's own adjacency refusal
-// (binary.go's neighbours()) caught — the direct evidence, not merely an
-// absent reading, that concatenation is the wrong policy (savedmotionroute.go).
-func TestSavedMotion1134ContinuationPrefersDynamicOverStatic(t *testing.T) {
+// The far list is the route and the near list gives the first step; the two
+// are never joined. An order for another cell than the last far search's drops
+// both, and an order that uses no route stands (MOVE-283, SESSION-223).
+func TestSavedMotion1134ContinuationKeepsTheTwoListsApart(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kind, x byte
+		stands  bool
+	}{{"stand", 0, 20, true}, {"retreat", 11, 20, true}, {"another cell", 1, 25, false}} {
+		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+		o := w.savedOrder(7)
+		o.Raw[8], o.Raw[10] = tc.kind, tc.x
+		importSavedMotion(t, w, m, cs, bs)
+		if e := w.entities[0]; e.HasTarget == tc.stands || len(w.routes[0]) != 0 || !tc.stands && e.TargetX != int32(tc.x) {
+			t.Fatalf("%s: target (%d,%d) %v, route %v", tc.name, e.TargetX, e.TargetY, e.HasTarget, w.routes[0])
+		}
+	}
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
-	m.DynamicRoute = []uint16{uint16(17)<<8 | 17}
+	m.DynamicRoute = []uint16{uint16(16)<<8 | 16, uint16(17)<<8 | 17}
 	m.StaticRoute = []uint16{uint16(18)<<8 | 18, uint16(19)<<8 | 19}
 	importSavedMotion(t, w, m, cs, bs)
 
 	at := indexOfEntity(w.entities, EntityID(7))
 	got := w.routes[at]
-	want := []cell{{x: 17, y: 17}}
-	if len(got) != len(want) || got[0] != want[0] {
-		t.Fatalf("route should be the dynamic list alone: got %v want %v", got, want)
+	want := []cell{{x: 18, y: 18}, {x: 19, y: 19}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("route should be the static list alone: got %v want %v", got, want)
 	}
-	if e := w.entities[at]; e.TargetX != 17 || e.TargetY != 17 {
-		t.Fatalf("target should be the dynamic route's own last cell, not the static one's: x=%d y=%d", e.TargetX, e.TargetY)
+	if e := w.entities[at]; e.TargetX != 19 || e.TargetY != 19 || !e.Walk.Listed || e.Walk.NextX != 16 || e.Walk.NextY != 16 {
+		t.Fatalf("the walk should lead to (19,19) by the near step (16,16): x=%d y=%d %+v", e.TargetX, e.TargetY, e.Walk)
 	}
 	after, _, _, _ := w.SavedActorMotions()
 	if len(after[0].StaticRoute) != 2 || after[0].StaticRoute[0] != uint16(18)<<8|18 || after[0].StaticRoute[1] != uint16(19)<<8|19 {

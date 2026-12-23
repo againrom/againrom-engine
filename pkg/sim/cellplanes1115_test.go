@@ -117,12 +117,13 @@ func TestSavedCellPlanes1115CreationDetachDeletionAndCurrentBlocks(t *testing.T)
 		if c.Payload != want {
 			t.Fatal("new constructor did not zero52/capture current baseline", c.Payload)
 		}
-		if planes.Cost[0x100f] != 9 || planes.Static[0x100f] != 0 || planes.Cost[0x1010] != 11 || planes.Static[0x1010] != 0x20 || planes.Dynamic[0x1010] != 0x60 {
-			t.Fatal("baseline restore/recompute differs")
-		}
-		wantOld := byte(0x40)
+		// Native movement owns the reservation once it has the walk.
+		wantOld, wantNew := byte(0x40), byte(0x60)
 		if tick == 4 {
-			wantOld = 0
+			wantOld, wantNew = 0, 0x20
+		}
+		if planes.Cost[0x100f] != 9 || planes.Static[0x100f] != 0 || planes.Cost[0x1010] != 11 || planes.Static[0x1010] != 0x20 || planes.Dynamic[0x1010] != wantNew {
+			t.Fatal("baseline restore/recompute differs")
 		}
 		if planes.Dynamic[0x100f] != wantOld {
 			t.Fatal("reservation lifetime crossed deletion incorrectly")
@@ -139,8 +140,8 @@ func TestSavedCellPlanes1115CreationDetachDeletionAndCurrentBlocks(t *testing.T)
 		if len(bs) != wantBlocks {
 			t.Fatal("obsolete block record survived current plane scan", bs)
 		}
-		if !strings.Contains(w.motionFor(7).Issue, "speed callback") || strings.Contains(w.motionFor(7).Issue, "deletion") {
-			t.Fatal("implemented lifecycle still disclosed as absent")
+		if got := w.motionFor(7).Issue; tick < 4 && got != "" || strings.Contains(got, "deletion") {
+			t.Fatal("implemented lifecycle still disclosed as absent", got)
 		}
 	}
 }

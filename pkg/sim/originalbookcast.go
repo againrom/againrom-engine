@@ -5,7 +5,8 @@ import "slices"
 // OriginalBookCast is a book cast an original SAV stores in its wind-up: actor
 // state 13 at a unit or 14 at a cell, in sub-phase 5, with its countdown, its
 // target key or destination bytes and its Spell (SAV-1807, SAV-1254). The
-// countdown counts the actor ticks left before the application.
+// countdown counts the actor ticks left before the application. Ordered marks
+// one not begun instead: pending kind 8 or 9 at progress 0 or 3.
 type OriginalBookCast struct {
 	Entity    EntityID
 	Target    EntityID // the state 13 target
@@ -14,12 +15,15 @@ type OriginalBookCast struct {
 	AtCell    bool // state 14
 	Retained  bool // the order's repeat flag (SAV-1786)
 	Countdown uint8
+	Ordered   bool
 }
 
 // ImportOriginalBookCasts admits each stored first-game wind-up as the
 // charging book cast an engine admission leaves: paid, aimed at its unit or
 // cell, with the stored countdown, so it releases on the tick the original
-// does (SAV-1807). A row this build cannot run is left out and not counted: a
+// does (SAV-1807). An ordered cast is armed as an approach, which turns, pays
+// and winds up in full once in reach. A row this build cannot run is left out
+// and not counted: a
 // caster without a living body or that Spell in its book, an absent target, a
 // cell off the map, or a caster already holding a book cast (DIV-3328). It
 // answers how many it admitted.
@@ -27,11 +31,11 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 	if w.game.nativePointCasts {
 		return 0
 	}
-	staged := slices.Clone(w.bookCasts)
+	w.bookCasts = slices.Clone(w.bookCasts)
 	admitted := 0
 	for _, p := range casts {
 		i := indexOfEntity(w.entities, p.Entity)
-		if i < 0 || p.Countdown == 0 {
+		if i < 0 || p.Countdown == 0 && !p.Ordered {
 			continue
 		}
 		e := w.entities[i]
@@ -51,17 +55,39 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			continue
 		}
 		k := 0
-		for k < len(staged) && staged[k].Caster < e.ID {
+		for k < len(w.bookCasts) && w.bookCasts[k].Caster < e.ID {
 			k++
 		}
-		if k < len(staged) && staged[k].Caster == e.ID || bookCastFault(c) != "" {
+		if k < len(w.bookCasts) && w.bookCasts[k].Caster == e.ID {
 			continue
 		}
-		staged = slices.Insert(staged, k, c)
-		w.entities[i].AdmittedBookSpell = p.Spell
+		if p.Ordered {
+			c.Phase, c.Remaining, c.Paid, c.Retained = bookApproach, 0, false, true
+			if !c.AtCell && c.Target != e.ID && w.castApproachPursues(e) {
+				if !w.armCastApproach(i, &c, c.Target, true) {
+					continue
+				}
+			} else {
+				// The order stands as loaded, so no fresh command group forms.
+				a := &w.entities[i]
+				if a.HasAttackTarget || a.HasPendingAttackTarget {
+					a.clearPendingAttack()
+					a.clearActiveAttack()
+				}
+				if !a.HasTarget {
+					a.TargetX, a.TargetY, a.HasTarget = c.X, c.Y, true
+				}
+				c.installFlight()
+			}
+		} else {
+			w.entities[i].AdmittedBookSpell = p.Spell
+		}
+		if bookCastFault(c) != "" {
+			continue
+		}
+		w.bookCasts = slices.Insert(w.bookCasts, k, c)
 		admitted++
 	}
-	w.bookCasts = staged
 	w.RestoreOneShotPlayerCasts()
 	return admitted
 }

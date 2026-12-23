@@ -107,7 +107,9 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 	}
 	// Nonmerge ground insertions append. The retained original cursor remains
 	// an operand, not a claimed reconstruction of an unobserved callback.
-	c.InsertIndex = uint32(len(c.Items))
+	if !fresh {
+		c.InsertIndex = uint32(len(c.Items))
+	}
 	unbound := make([]ItemInstance, 0)
 	for _, value := range s.ItemInstances {
 		if value.ObjectID == 0 {
@@ -218,9 +220,13 @@ func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
 	if w.deathSackRefuses(x, y) && !w.disposeSavedPack(i) {
 		return false
 	}
-	held := gold != 0 || len(w.carried[i]) != 0
+	held, fresh := gold != 0 || len(w.carried[i]) != 0, w.savedGroundIndex(x, y) < 0
 	if !w.dropSavedPackAt(i, gold, x, y) {
 		return false
+	}
+	if j := w.savedGroundIndex(x, y); fresh && j >= 0 {
+		// The Sack a death makes holds container index 0 (ITEM-341).
+		w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: w.sacks[j].ObjectID}).InsertIndex = 0
 	}
 	if held {
 		w.markHeroSack(i, x, y)

@@ -216,6 +216,17 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 		}
 		out = append(out, restoredMember(c, bodies, t, &r))
 	}
+	if r.LeadFrom > 0 {
+		// The hero leads the list; the file's own order seats the party.
+		for i := range out {
+			out[i].Entry = i + 1
+			if i == 0 {
+				out[i].Entry = r.LeadFrom + 1
+			} else if i <= r.LeadFrom {
+				out[i].Entry = i
+			}
+		}
+	}
 	// A member the edition's addition producer built carries his identity
 	// in his record (R2-ENGINE-106), and is that companion. The original
 	// stores him with an empty name and shows the npcnames line of his
@@ -417,8 +428,7 @@ const heroRuntimeID = 1
 // says so.
 //
 // ONLY THE LEADER MOVES. Every other character keeps the order the file's actor
-// list holds. Reordering the rest would need a ranking, and SAV-GRPORD-058 is
-// the finding that there is none to read.
+// list holds, and each member keeps his place in it as PartyMember.Entry.
 func leadFirst(chars []sav.Character) ([]sav.Character, int, LeadRule) {
 	if at, ok := onlyOne(chars, func(c sav.Character) bool { return c.Hero }); ok {
 		return moveToFront(chars, at), at, LeadNamed

@@ -334,10 +334,11 @@ func StructureCells(m *alm.Map, t *Table) []bool {
 // the named cells rather than four overlapping tallies.
 //
 // The abandon flag is tested FIRST so that the remainder of a refused footprint
-// is counted without being walked. Dropped does NOT set it: an overhanging row
-// loses its overhang and the walk carries on into the next row, because a cell
-// off the plane is a cell the original writes into unused columns and cannot
-// observe, while a cell already occupied is a decision it makes.
+// is counted without being walked. Dropped does NOT set it: a cell off the
+// plane is one the original writes into unused columns and cannot observe,
+// while a cell already occupied is a decision it makes. The cell key is 16
+// bits: a column past 255 lands in the next row, a row past 255 at the top,
+// and the blocking bit of such a column is read one row on (SAV-1832).
 //
 // The bounds test comes BEFORE the index is formed, so no byte outside the
 // extent is addressed at any anchor, extent or table.
@@ -352,8 +353,9 @@ func walk(f Footprint, plane []byte, taken []bool, w, h int, c *StructureCounts)
 				c.Abandoned++
 				continue
 			}
-			x, y := f.Col+dx, f.Row+dy
-			if x < 0 || y < 0 || x >= w || y >= h {
+			key := uint16((f.Row+dy)<<8 + f.Col + dx)
+			x, y := int(key&0xff), int(key>>8)
+			if x >= w || y >= h {
 				c.Dropped++
 				continue
 			}
@@ -371,7 +373,7 @@ func walk(f Footprint, plane []byte, taken []bool, w, h int, c *StructureCounts)
 			// overriding whatever the arms said. The air bit is not an operand
 			// of either operator, so it comes out exactly as the arms left it,
 			// and neither operator can reach a bit above bit 1.
-			if bit(f.Blocking, dx, dy, f.Width) {
+			if bit(f.Blocking, dx, dy+(f.Col+dx)>>8, f.Width) {
 				plane[i] |= blockGround
 				c.Closed++
 			} else {

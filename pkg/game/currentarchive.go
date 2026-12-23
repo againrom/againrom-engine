@@ -171,7 +171,7 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16
 			object  uint16
 			archive uint16
 		}{{b.Reference.ObjectIndex, g.Reference.Archive}, {b.Owner.ObjectIndex, g.Owner.Archive}} {
-			if ref.archive != 0 {
+			if ref.archive != 0 && ref.object != 0 {
 				if err := add(ref.object, ref.archive, false); err != nil {
 					return nil, err
 				}
@@ -182,7 +182,7 @@ func currentArchiveObjects(state *SnapshotSAVDocument, w *sim.World) (map[uint16
 			if m.Bound {
 				object = actors[m.Entity]
 			}
-			if object != 0 || m.Bound || m.Archive != 0 {
+			if object != 0 {
 				if err := add(object, m.Archive, false); err != nil {
 					return nil, err
 				}

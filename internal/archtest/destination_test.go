@@ -13,6 +13,8 @@ var wantDestinationWriters = []string{
 	"attachMoveOrder", "unmarshalBinary", "walkTo", "issueSavedGroupDestination", "armPatrol", "walkToCell",
 	"guardWalkHome", "escortClose", "escortStepAway", "withdrawFromAny", "stepScrollCasts", "savedMove",
 	"savedDecision", "beginSavedRouteContinuation", "standDown", "retainCycleForState", "dispatchRetreatPending",
+	// It restores the walk to a cast ordered before the SAVE, as stepScrollCasts walks to one.
+	"ImportOriginalBookCasts",
 }
 
 func diffDestinationWriters(findings []Finding, want []string) []string {

@@ -454,6 +454,22 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				bookCasts = append(bookCasts, c)
 			}
 		}
+		// Order kind 8 or 9 at progress 0 or 3 is a cast not yet begun: it
+		// starts from the order's own operands (SAV-1807). A scroll's order
+		// names no Spell.
+		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; (order[8] == 8 || order[8] == 9) &&
+			(order[9] == 0 || order[9] == 3) && known && id <= 0xffff {
+			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: order[8] == 9, Ordered: true}
+			aimed := c.AtCell
+			if c.AtCell {
+				c.X, c.Y = int32(order[0x3c]), int32(order[0x3d])
+			} else {
+				c.Target, aimed = keys.Resolve(binary.LittleEndian.Uint32(order[0x28:]))
+			}
+			if aimed {
+				bookCasts = append(bookCasts, c)
+			}
+		}
 		// A move order (state 1, order+8 1) carries the key of the last victim in
 		// its order+0c, and the saved step goes on as saved: no attack is
 		// restored from it (AI-1252, SAV-1638).
@@ -495,8 +511,10 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 					a.HasTarget = false
 				}
 			}
+			// A blow already in its wind-up lands on the body (AI-636, AI-640).
+			lands := action == 3 && order[9] == 1 && phase == 5 && value("U6C") != 0
 			if a.HasTarget {
-				if target, ok := byIDForTargeting[a.Target]; !ok || !target.OrdinaryTargetable() {
+				if target, ok := byIDForTargeting[a.Target]; !ok || !target.OrdinaryTargetable() && !lands {
 					// The dying/late-corpse import that ran ahead of this one
 					// (applyOriginalDead/applyOriginalDying, both pre-existing)
 					// already carried this body past the finishing-blow floor;

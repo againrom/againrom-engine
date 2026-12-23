@@ -85,9 +85,11 @@ func crossingFixture(t *testing.T, fineX, fineY uint8, stepX, stepY int8, direct
 	m := SavedActorMotion{Entity: 7, Position: SavedActorPosition{Cell: 0x100f, PackedCell: 0x100f, FineX: fineX, FineY: fineY, Residue: 0x9234, TerrainKey: 0x31415926}, StaticRoute: []uint16{0x1010, 0x1011}, DynamicRoute: []uint16{0x1010}}
 	m.ActorAction = 77
 	m.Mover[0], m.Mover[1], m.Mover[10], m.Mover[33] = 64, 64, 100, 0xcd
-	for _, at := range []int{6, 0x74, 0x76, 0x80, 0xa6} {
+	for _, at := range []int{6, 0x80, 0xa6} {
 		binary.LittleEndian.PutUint16(m.Mover[at:], 0x1010)
 	}
+	binary.LittleEndian.PutUint16(m.Mover[0x74:], 0x1014)
+	binary.LittleEndian.PutUint16(m.Mover[0x76:], 0x1011)
 	binary.LittleEndian.PutUint16(m.Mover[0x70:], 0x100f)
 	binary.LittleEndian.PutUint16(m.Mover[0xa8:], 32)
 	binary.LittleEndian.PutUint16(m.Mover[0xaa:], total)
@@ -145,7 +147,7 @@ func refusedEntryFixture(t *testing.T) *World {
 // trigger caster of each cell it enters before testing the slot, a taken slot
 // ends it with no store and no recompute, and the cells after it are neither
 // entered nor given a caster. The step itself goes on and the crossing leaves
-// no coverage issue beyond the speed callback every crossing leaves.
+// no coverage issue.
 func TestRefusedEntryEndsTheOccupyLoopAndTheCrossingGoesOn(t *testing.T) {
 	t.Parallel()
 	w := refusedEntryFixture(t)
@@ -154,8 +156,8 @@ func TestRefusedEntryEndsTheOccupyLoopAndTheCrossingGoesOn(t *testing.T) {
 	if e.X != 16 || e.Y != 16 {
 		t.Fatalf("the mover stands at (%d,%d), want its crossing's cell (16,16)", e.X, e.Y)
 	}
-	if got := w.motionFor(7).Issue; got != "original boundary speed callback is not executed" {
-		t.Errorf("the crossing's issue is %q, want the speed callback alone", got)
+	if got := w.motionFor(7).Issue; got != "" {
+		t.Errorf("the crossing's issue is %q, want none", got)
 	}
 	slot := func(key uint16) SavedActorSlot {
 		c := w.motionCell(key)

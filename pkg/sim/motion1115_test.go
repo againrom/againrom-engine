@@ -39,9 +39,12 @@ func savedMotionFixture(t *testing.T, fineX, fineY uint8, stepX, stepY int8, dir
 	m := SavedActorMotion{Entity: 7, Position: SavedActorPosition{Cell: 0x100f, PackedCell: 0x100f, FineX: fineX, FineY: fineY, Residue: 0x9234, TerrainKey: 0x31415926}, StaticRoute: []uint16{0x1010, 0x1011}, DynamicRoute: []uint16{0x1010}}
 	m.ActorAction = 77
 	m.Mover[0], m.Mover[1], m.Mover[10], m.Mover[33] = 64, 64, 100, 0xcd
-	for _, at := range []int{6, 0x74, 0x76, 0x80, 0xa6} {
+	for _, at := range []int{6, 0x80, 0xa6} {
 		binary.LittleEndian.PutUint16(m.Mover[at:], 0x1010)
 	}
+	// The last far search was for the order's cell and ended on the route's.
+	binary.LittleEndian.PutUint16(m.Mover[0x74:], 0x1014)
+	binary.LittleEndian.PutUint16(m.Mover[0x76:], 0x1011)
 	binary.LittleEndian.PutUint16(m.Mover[0x70:], 0x100f)
 	binary.LittleEndian.PutUint16(m.Mover[0xa8:], 32)
 	binary.LittleEndian.PutUint16(m.Mover[0xaa:], total)
@@ -87,7 +90,7 @@ func TestSavedMotion1115LiteralCrossingEachSaveAndIndependentOccupancy(t *testin
 		if tick == 4 {
 			wantAction = 0
 		}
-		if !present || e.X != 16 || e.Y != 16 || e.Transit != 0 || e.Stride.Present || got[0].Position.FineX != wantFine || got[0].Position.FineY != 128 || !got[0].Current || got[0].Issue != "original boundary speed callback is not executed" || got[0].ActorAction != wantAction {
+		if !present || e.X != 16 || e.Y != 16 || e.Transit != 0 || e.Stride.Present || got[0].Position.FineX != wantFine || got[0].Position.FineY != 128 || got[0].Current != (tick != 4) || (got[0].Issue == "") != (tick != 4) || got[0].ActorAction != wantAction {
 			t.Fatalf("tick%d fine displacement: entity=%+v motion=%+v", tick+1, e, got[0])
 		}
 		if got[0].Position.Residue != 0x9234 || got[0].Position.TerrainKey != 0x31415926 || got[0].Mover[33] != 0xcd || !reflect.DeepEqual(got[0].StaticRoute, m.StaticRoute) {
@@ -96,8 +99,10 @@ func TestSavedMotion1115LiteralCrossingEachSaveAndIndependentOccupancy(t *testin
 		// Literal source order from canonical SAV-CELLFAIL-583/LEAVE-584:
 		// entry X/Y/fractionX/fractionY, then successful old detach's same
 		// fields. These boundary caches do not follow later in-cell steps.
-		if !bytes.Equal(got[0].Mover[0x82:0x8a], []byte{16, 16, 0, 128, 15, 16, 224, 128}) || binary.LittleEndian.Uint16(got[0].Mover[0x72:]) != 0x2468 {
-			t.Fatal("cache source order differs or unimplemented callback result invented")
+		// The crossing stores the step cost: speed 1000 times 8 over the
+		// cell's cost 8 (MOVE-128).
+		if !bytes.Equal(got[0].Mover[0x82:0x8a], []byte{16, 16, 0, 128, 15, 16, 224, 128}) || binary.LittleEndian.Uint16(got[0].Mover[0x72:]) != 1000 {
+			t.Fatalf("cache source order or step cost differs: %x", got[0].Mover[0x70:0x8a])
 		}
 		if cs[0].Ground.Key != 0 || cs[1].Ground != (SavedActorSlot{Key: 0x1004, Entity: 7, Bound: true}) || cs[0].Payload[17] != 0x92 || cs[1].Payload[17] != 0x93 {
 			t.Fatal("independent slots/payload not migrated")
@@ -118,16 +123,20 @@ func TestSavedMotion1115LiteralCrossingEachSaveAndIndependentOccupancy(t *testin
 		if scratch.at(0, oldAt) != wantOld || scratch.at(0, destAt) != 1 {
 			t.Fatalf("tick%d occupancy old%d new%d", tick+1, scratch.at(0, oldAt), scratch.at(0, destAt))
 		}
-		wantDyn := byte(0x43)
+		// Native movement owns the reservation once it has the walk.
+		wantDyn, wantNext := byte(0x43), byte(0x45)
 		if tick == 4 {
-			wantDyn = 3
+			wantDyn, wantNext = 3, 5
 		}
-		if bs[0].Dyn != wantDyn || bs[1].Dyn != 0x45 || bs[0].Static != 7 || bs[1].Static != 9 {
+		if bs[0].Dyn != wantDyn || bs[1].Dyn != wantNext || bs[0].Static != 7 || bs[1].Static != 9 {
 			t.Fatal("reservation/slot bits differ", bs)
 		}
 		fx, fy, ok := w.ActorFinePosition(7)
-		if !ok || fx != wantFine || fy != 128 || w.ActorMotionActive(7) != (tick != 4) {
+		if ok != (tick != 4) || ok && (fx != wantFine || fy != 128) || w.ActorMotionActive(7) != (tick != 4) {
 			t.Fatal("UI seam not current")
+		}
+		if tick == 4 && (!e.HasTarget || e.TargetX != 17 || e.TargetY != 16) {
+			t.Fatalf("the crossing did not go on along its route: target (%d,%d) %v", e.TargetX, e.TargetY, e.HasTarget)
 		}
 		if tick == 4 {
 			for _, at := range []int{0xa8, 0xaa, 0xac, 0x80, 0xa6} {
@@ -462,7 +471,7 @@ func TestSavedMotion1115PendingOriginalTurnIsNotSilentCurrentContinuation(t *tes
 				Step(w, nil)
 			}
 			got := w.motionFor(7)
-			if got.Position.FineX != 128 || got.Active || got.Issue == "" || got.Mover[1] != 192 || got.Mover[0xa0] != 1 {
+			if got.Position.FineX != 128 || got.Active || got.Issue != "" || !w.ActorMotionActive(7) || got.Mover[1] != 192 || got.Mover[0xa0] != 1 {
 				t.Fatal("pending turn silently executed or dropped")
 			}
 		}

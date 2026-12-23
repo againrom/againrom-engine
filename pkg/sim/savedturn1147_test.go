@@ -62,8 +62,9 @@ func TestSavedTurn1147LocalBranches(t *testing.T) {
 func TestSavedTurn1147CompletesBeforeFollowingRoute(t *testing.T) {
 	w := savedTurnWorldForTest(t, 0, 96, 16, 1, 0)
 	m := w.motionFor(7)
-	m.DynamicRoute, m.StaticRoute = []uint16{0x1110}, []uint16{0x1010}
-	w.savedOrder(7).Raw[10], w.savedOrder(7).Raw[11] = 16, 17
+	m.DynamicRoute, m.StaticRoute = []uint16{0x1110}, []uint16{0x1110, 0x1210}
+	putWalkClaim(&m.Mover, walkClaim{Target: 0x1210, Claim: 0x1210})
+	w.savedOrder(7).Raw[10], w.savedOrder(7).Raw[11] = 16, 18
 	wantDynamic, wantStatic := append([]uint16{}, m.DynamicRoute...), append([]uint16{}, m.StaticRoute...)
 	for n, want := range []byte{16, 32, 48, 64, 80, 96} {
 		cold := retreatRoundTrip1089(t, w)
@@ -80,8 +81,8 @@ func TestSavedTurn1147CompletesBeforeFollowingRoute(t *testing.T) {
 			t.Fatal("mid-turn native reload changed continuation")
 		}
 	}
-	if w.ActorMotionActive(7) || !w.entities[0].HasTarget || !reflect.DeepEqual(w.routes[0], []cell{{16, 17}}) {
-		t.Fatal("completed move turn did not hand off its dynamic route")
+	if w.ActorMotionActive(7) || !w.entities[0].HasTarget || !reflect.DeepEqual(w.routes[0], []cell{{16, 17}, {16, 18}}) || !w.entities[0].Walk.Listed {
+		t.Fatal("completed move turn did not hand off its two lists")
 	}
 	if w.savedMotion.Blocks[0].Cell != 0x100f || w.savedMotion.Blocks[0].Dyn != 3 {
 		t.Fatal("turn handoff left an imported occupancy bit behind")
@@ -156,6 +157,7 @@ func TestManualTeleportInterruptsSavedTurn1147(t *testing.T) {
 func TestSavedTurn1147WallDuringTurnKeepsTheRouteAndSaveReloadable(t *testing.T) {
 	w := savedTurnWorldForTest(t, 0, 96, 16, 1, 0)
 	w.motionFor(7).DynamicRoute = []uint16{0x1110}
+	putWalkClaim(&w.motionFor(7).Mover, walkClaim{Target: 0x1110, Claim: 0x1110})
 	w.savedOrder(7).Raw[10], w.savedOrder(7).Raw[11] = 16, 17
 	w.spells = []SpellRule{{ID: 19, Area: true, Distribution: 4, Radius: 2, AreaDuration: 15}}
 	Step(w, nil)

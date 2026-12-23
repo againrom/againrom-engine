@@ -125,7 +125,9 @@ func TestBareOriginalMoverImportHydratesWalkRefreshCounters(t *testing.T) {
 			if stepEnd < 0 && got[0].Position.FineX == 128 && !w.ActorMotionActive(7) {
 				stepEnd = k
 			}
-			if len(w.routes[0]) > 0 || w.entities[0].Walk.Searches > 0 {
+			// The arrival hands over the saved route with its saved counts; a
+			// near search lists a step or raises the count.
+			if e := w.entities[0]; e.Walk.Listed || e.Walk.Searches > 2 {
 				request = k
 			}
 			Step(w, nil)

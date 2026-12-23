@@ -75,17 +75,36 @@ func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim
 			return err
 		}
 	}
-	// A body's retained order still names the state it held alive. Death
-	// reset the entity to guard and cleared its patrol, and the current state
-	// is what SAV writes: that state and no ring (DIV-1432).
+	// A body's retained order still names the state it held alive. The dying
+	// tick stores 0 there (UNIT-403), and death cleared the patrol.
 	if !e.Alive() && !e.HealthOnly() && sim.LivingOnlyActorState(o.State) {
-		o.State, o.Patrol = uint32(e.ActorState), nil
+		o.State, o.Patrol = 0, nil
 	}
 	o = sim.ProjectActorOrderTargets(e, o, w.QueuedVictimWord(e, o, attack), escort)
 	o = w.ProjectActorAcquireOrder(e, o)
 	o = sim.ProjectActorRetreatOrder(e, o)
 	o.Authored = false
 	return projectSavedOrderFields(&state.Document.Objects[index-1], o)
+}
+
+// projectCrossingProgress writes progress 3, the step slot, into the order of
+// each actor between two cell centres (UNIT-427, AI-1091). LOAD goes on with
+// the crossing by it.
+func projectCrossingProgress(state *SnapshotSAVDocument, w *sim.World) error {
+	for _, b := range state.Actors {
+		e, held := w.Entity(b.EntityID)
+		if b.Retired || b.ObjectIndex == 0 || !held || !e.Alive() || e.OffMap || e.Transit == 0 || !e.Stride.Present {
+			continue
+		}
+		order, err := savedMotionRaw(&state.Document.Objects[b.ObjectIndex-1], "U158", 148)
+		if err != nil {
+			return err
+		}
+		if order[9] == 0 {
+			order[9] = 3
+		}
+	}
+	return nil
 }
 
 // AI-ORDER-039/MAGIC-221 own the live order-8/9 endpoints and Spell range.

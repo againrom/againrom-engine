@@ -332,8 +332,8 @@ func (w *World) SavedGroupIssues() []string {
 				}
 			}
 		}
-		if o.State == 0xa && !slices.Contains(o.Patrol, binary.LittleEndian.Uint16(o.Raw[2:])) {
-			out = append(out, fmt.Sprintf("actor %d: patrol cursor is absent from ring", o.Entity))
+		if o.State == 0xa && w.patrolCursorLost(&o) {
+			out = append(out, fmt.Sprintf("actor %d: patrol cursor is absent from ring and map", o.Entity))
 		}
 	}
 	if w.script != nil {
@@ -454,8 +454,16 @@ func (w *World) savedMove(i int, o *SavedActorOrder) {
 	o.Raw[8] = 1
 }
 
+// patrolCursorLost reports a patrol cursor with nowhere to walk to: no node of
+// its ring and no cell of the map.
+func (w *World) patrolCursorLost(o *SavedActorOrder) bool {
+	return !slices.Contains(o.Patrol, binary.LittleEndian.Uint16(o.Raw[2:])) && (int32(o.Raw[2]) >= w.bounds.Width || int32(o.Raw[3]) >= w.bounds.Height)
+}
+
+// savedPatrol walks to a cursor that is no node of its ring too, and stands on
+// that cell, where the original reads address 0 (SAV-1858).
 func (w *World) savedPatrol(i int, o *SavedActorOrder) {
-	if !slices.Contains(o.Patrol, binary.LittleEndian.Uint16(o.Raw[2:])) {
+	if w.patrolCursorLost(o) {
 		return
 	}
 	e := &w.entities[i]
@@ -474,6 +482,8 @@ func (w *World) savedPatrol(i int, o *SavedActorOrder) {
 	if ring := blockPatrolRing(o); ring.onNode(cellOf(e)) {
 		cursor = o.Patrol[ring.next()]
 		binary.LittleEndian.PutUint16(o.Raw[2:], cursor)
+	} else if ring.at < 0 && cursor == uint16(e.X)|uint16(e.Y)<<8 {
+		return
 	}
 	binary.LittleEndian.PutUint16(o.Raw[10:], cursor)
 	w.savedMove(i, o)
@@ -634,13 +644,26 @@ func (w *World) savedGroupPass(obs *castObs) { w.savedGroupPassTraced(obs, nil) 
 func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	// This build visits the registry in retained LOAD/append order. Original
 	// first-loaded global chronology is not established by the local claim.
-	count := len(w.savedGroups.Groups)
-	for gi := 0; gi < count; gi++ {
-		g := &w.savedGroups.Groups[gi]
-		id := g.ID
-		if g.AI[0x45] == 0 && !w.safeMode {
+	// A dispatch that takes its own Group out of the list ends that Player's
+	// walk (SESS-199).
+	type listed struct{ id, player uint32 }
+	walk := make([]listed, len(w.savedGroups.Groups))
+	for gi, g := range w.savedGroups.Groups {
+		walk[gi] = listed{g.ID, g.ContainerID}
+	}
+	var last listed
+	var ended []uint32
+	for _, at := range walk {
+		if last.player != 0 && w.savedGroupByID(last.id) == nil {
+			ended = append(ended, last.player)
+		}
+		last = listed{}
+		g := w.savedGroupByID(at.id)
+		if g == nil || slices.Contains(ended, at.player) || g.AI[0x45] == 0 && !w.safeMode {
 			continue
 		}
+		last = at
+		id := at.id
 		if len(g.Members) == 0 {
 			setGroupWords(w, g, nil, rowOrder, groupValues{order: 0xff})
 		}

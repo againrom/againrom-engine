@@ -64,6 +64,16 @@ func drawWidgetSprite(dst, pic *image.RGBA, at image.Point, clip image.Rectangle
 	drawPicture(dst, pic, at, clip, pictureOver)
 }
 
+// darkenLevel darkens what dst already holds in r at level.
+func darkenLevel(dst *image.RGBA, r image.Rectangle, level uint8) {
+	if l, err := backdrop.NewLevel(backdrop.RGB565, backdrop.Full, level); err == nil {
+		l.Apply(dst, r, dst.Bounds(), 1)
+	}
+}
+
+// listSelectionLevel darkens a framed list's selected row (SESS-296).
+const listSelectionLevel = 10
+
 // remapDisabled is the level-3 remap a disabled widget requests over r
 // after painting.
 func remapDisabled(dst *image.RGBA, r image.Rectangle) {
@@ -521,13 +531,11 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 				if l.Look != nil {
 					draw.Draw(dst, r, &image.Uniform{C: l.Look.Fill}, image.Point{}, draw.Src)
 					ink = l.Look.Selected
+				} else if l.Framed {
+					// The frame's top line and right edge stay lit.
+					darkenLevel(dst, image.Rect(r.Min.X, r.Min.Y+1, r.Max.X-1, r.Max.Y-1), listSelectionLevel)
 				} else if l.Dark {
-					fill := r
-					if l.Framed {
-						// The frame's top line and right edge stay lit.
-						fill = image.Rect(r.Min.X, r.Min.Y+1, r.Max.X-1, r.Max.Y-1)
-					}
-					draw.Draw(dst, fill, &image.Uniform{C: listSelectDark}, image.Point{}, draw.Src)
+					draw.Draw(dst, r, &image.Uniform{C: listSelectDark}, image.Point{}, draw.Src)
 				} else {
 					draw.Draw(dst, r, &image.Uniform{C: listSelectFill}, image.Point{}, draw.Over)
 					outline(dst, r, listSelectEdge)

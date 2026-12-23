@@ -183,6 +183,14 @@ modder or developer can notice gets no entry.
 - [ROM2] The victory page and the text of the failure page are written in light grey, as in the original.
 - [ROM2] An ally offered as a reward is named by the installed game's own word.
 - [ROM1] The list of characters leaves out a character that belongs to another server, as in the original.
+- [ROM1] In the Load Game window the chosen save's row is the window's own stone darkened, as in the original; before, it was painted over with one flat colour.
+- [BASE] After loading an original save, a unit that was walking goes on to the place it was sent to, as in the original; before, on a long way it could stop after one step or at the first point of its route.
+- [BASE] After loading an original save, a unit saved in the middle of a turn towards an enemy or a spell's target goes on along the way it had planned, as in the original.
+- [BASE] A spell cast at the ground flies out pointing where its caster looks, as in the original; before, its picture was turned exactly along its path.
+- [ROM1] After loading an original save, a spell ordered just before the save, which the mage had not begun, is now cast, as in the original; before, the order was lost and he stood still.
+- [ROM1] After loading a save, the party enters the next map in the order the save keeps, as in the original; before, the hero always went first.
+- [ROM1] After loading an original save, a blow already in full swing lands even when its victim fell a moment before the save, as in the original.
+- [ROM1] A group keeps its orders after saving and loading when one of its members or the target it followed is gone for good, as in the original; before, the whole group could forget them.
 
 ### For map makers and modders
 

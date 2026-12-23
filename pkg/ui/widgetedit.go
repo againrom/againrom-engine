@@ -5,8 +5,6 @@ import (
 	"image/color"
 	"image/draw"
 	"time"
-
-	"againrom/pkg/render/backdrop"
 )
 
 // The edit field's requested colours, selection level and caret blink
@@ -114,9 +112,7 @@ func drawEditField(dst *image.RGBA, e editField, label func(at image.Point)) {
 	if e.SelFrom != e.SelTo {
 		x0, x1 := min(e.SelFrom, e.SelTo), max(e.SelFrom, e.SelTo)
 		sel := image.Rect(l+editTextX+x0, t+2, l+editTextX+x1, b-2).Intersect(inner)
-		if lookup, err := backdrop.NewLevel(backdrop.RGB565, backdrop.Full, editSelectionLevel); err == nil {
-			lookup.Apply(dst, sel, dst.Bounds(), 1)
-		}
+		darkenLevel(dst, sel, editSelectionLevel)
 	}
 	for _, s := range look.Spans {
 		if sel := s.Sel.Intersect(look.Clip); !sel.Empty() {

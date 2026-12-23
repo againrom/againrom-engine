@@ -2,9 +2,11 @@ package game
 
 import (
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/namefold"
 	"againrom/pkg/random"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -25,6 +27,8 @@ type missionRequest struct {
 	difficulty        mapload.Difficulty
 	town              *Town
 	projectileCounter uint16
+	// savedMap is the map name a loaded save's head holds.
+	savedMap string
 	// hero is who the mission's main hero is, built once at entry.
 	hero missionHero
 	// fill is what whoever filled the request supplies: the campaign for a
@@ -147,6 +151,16 @@ func (e mapEntry) declareOutposts(w *sim.World) {
 		w.DeclareOutposts(*e.outposts)
 	}
 	w.RunBuiltOutpostActions()
+}
+
+// savedMapAddress is the map a LOAD opens: the one the save's head names,
+// where it stands beside address, whatever the mission number says (SAV-1760).
+func savedMapAddress(address, saved string) string {
+	at := strings.LastIndexAny(address, `/\`) + 1
+	if saved == "" || strings.ContainsAny(saved, `/\`) || namefold.ArchiveEqual(address[at:], saved) {
+		return address
+	}
+	return address[:at] + saved
 }
 
 // localRosterSlot is the local human player's roster number.
@@ -453,10 +467,17 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 			return preparedMap{}, err
 		}
 	}
-	mv, err := ports.install.decodeMission(addr, r.fill.mapFile == mapLooseFile)
+	named := savedMapAddress(addr, r.savedMap)
+	mv, err := ports.install.decodeMission(named, r.fill.mapFile == mapLooseFile)
+	if err != nil && named != addr {
+		// The install holds no such map: the mission number's own opens.
+		named = addr
+		mv, err = ports.install.decodeMission(addr, r.fill.mapFile == mapLooseFile)
+	}
 	if err != nil {
 		return preparedMap{}, err
 	}
+	addr = named
 	ports.audio.attach(mv.Viewer)
 	audioReady := false
 	defer func() {

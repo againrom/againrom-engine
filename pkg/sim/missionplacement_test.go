@@ -74,7 +74,7 @@ func TestMissionPlacementPreservesSavedCellsAndRespectsWholeFootprints(t *testin
 		{ID: 3, Owner: SelfSlot, HP: 100, MaxHP: 100},
 	}
 	original := append([]Entity(nil), ents...)
-	if refused := PlaceMissionParty(&World{bounds: b}, grid, ents, 1, []bool{false, true, false}, 20, 20, NewDraws(1)); refused != 0 {
+	if refused := PlaceMissionParty(&World{bounds: b}, grid, ents, 1, nil, []bool{false, true, false}, 20, 20, NewDraws(1)); refused != 0 {
 		t.Fatalf("unexpected refused members: %d", refused)
 	}
 	if ents[0] != original[0] || ents[2] != original[2] {
@@ -91,7 +91,7 @@ func TestMissionPlacementPreservesSavedCellsAndRespectsWholeFootprints(t *testin
 			}
 		}
 	}
-	PlaceMissionParty(&World{bounds: b}, grid, original, 1, []bool{false, true, false}, 20, 20, NewDraws(1))
+	PlaceMissionParty(&World{bounds: b}, grid, original, 1, nil, []bool{false, true, false}, 20, 20, NewDraws(1))
 	if !reflect.DeepEqual(original, ents) {
 		t.Fatal("same inputs produced different placement")
 	}

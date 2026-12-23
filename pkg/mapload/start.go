@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
@@ -99,6 +100,11 @@ type PartyMember struct {
 	// StartingHero identifies the one primary character without making party
 	// order carry that meaning.
 	StartingHero bool
+
+	// Entry is this member's place, from 1, in the walk that seats the party
+	// on a map, where a loaded save's Groups put another than the hero first
+	// (SAV-1777); a member without one comes after those, in list order.
+	Entry int `json:",omitempty"`
 
 	// MercenaryType is zero for a full hero and the 1-based mercenary type for
 	// a hired unit.
@@ -461,61 +467,17 @@ func PartyEntity(m *alm.Map, index int) sim.EntityID {
 	return sim.EntityID(placed + index)
 }
 
-// PartySpawnWithTable is the ONE derivation of what a party member is minted with: the
-// recompute every number he carries comes off, and the two pools that
-// recompute is read through.
+// PartySpawnWithTable derives what a party member is minted with: one recompute
+// over his own profile and a loadout with his weapon and worn set, and the two
+// pools read through it. The combat block, step rate and sight come off the same
+// value.
 //
-// ONE RECOMPUTE, AS OF 0119-chargen: p.Hero.Derive(p.Weapon), p.Hero.Speed()
-// and p.Hero.Sight() — three calls, three different argument sets, neither
-// of the last two reaching a profile or a weapon — are retired in favour
-// of this single call, over the member's own profile and a loadout carrying
-// his weapon. The combat block, the step rate, the sight radius and the two
-// pools all come off this one value; no member is recomputed twice with
-// different arguments.
-//
-// THE HEALTH PAIR: the recompute's own maximum when the member's OWN PROFILE
-// STATES A HEALTH COLUMN AND that maximum is positive; SpawnHP otherwise.
-// THE MANA PAIR: ManaMax under the same two conditions on the mana column,
-// zero otherwise.
-//
-// THE COLUMN IS THE GATE, NOT THE POSITIVE MAXIMUM. The first draft of this
-// line gated on positivity alone and was wrong, caught by 0119-chargen's own
-// T4 against a landed test it must not edit around (hero_test.go's
-// TestAStartedPartyMemberKeepsTheHealthRateAndDomainItHad) — and getting
-// this right matters MORE as of 0133-person-health than it did then. The
-// health arm's own gate (recompute.go step 3) no longer reads a column at
-// either end; it runs on the capped Body times the class multiplier alone.
-// So a TRAINED character carrying the zero profile — no base row, which is
-// every party member this tree minted before 0119-chargen — derives a
-// REAL, ORDINARY-LOOKING HealthMax from the recompute whenever his Body is
-// nonzero. A positivity test on that number would mint such a member at a
-// plausible health that is not his, silently — the same failure this
-// line's history already caught once, now behind a far more convincing wrong
-// answer. Gating on p.Profile.HealthColumn FIRST is what keeps a member at
-// a provisional health when neither a base row nor a constructed fallback
-// has said this member's health inputs are ready — a fact about the
-// Profile HealthColumn actually carries, not about the ROW he came from:
-// `chargenProfile`'s own "no base row resolves" fallback (pkg/game/hero.go)
-// sets this bit too, so a member reaching this call through it derives a
-// REAL HealthMax exactly like a member with a shipped row does, not the
-// provisional value this comment described before that fallback set it.
-// The mana arm carries no such asymmetry — ManaColumn already gates
-// its WHOLE derivation rather than a product of two other terms, so ManaMax
-// is exactly 0 whenever the column is absent — but the same two-condition
-// test is written here anyway, so the rule reads identically on both pairs
-// and a later change to the mana arm cannot silently widen this gate.
-//
-// NO FIELD IS ADDED TO sim.Entity AND pkg/sim IS NOT TOUCHED AT ALL: Mana,
-// MaxMana, HealthRegenPeriod and ManaRegenPeriod are already there, minted
-// at zero since 0109. StartMission's own loop is the first writer that puts
-// a positive number in the first two; the serialized byte form does not move
-// and its version constant is not spent.
-//
-// IT READS ONLY ITS ARGUMENTS: no map, no world, no clock. The same member over
-// the same table yields the same three values in every process, so a preview
-// computed on the generation screen and a mint performed a second later cannot
-// differ. It folds the member's owned worn set into the same loadout Rearm uses
-// after an equip or unequip.
+// The health pair is the recompute's maximum when the member's profile states a
+// health column and that maximum is positive, SpawnHP otherwise; the mana pair is
+// ManaMax under the same two conditions, zero otherwise. The column is the gate:
+// a member with the zero profile still derives a positive HealthMax from his
+// Body, and that health is not his. The function reads only its arguments, so a
+// preview and a later mint agree.
 func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana int32) {
 	if d, health, mana, ok := originalHumanSpawn(p, t); ok {
 		return d, health, mana
@@ -918,7 +880,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// on the sack list and the containers, which is that lesson told twice.
 	//
 	// The spell table is read back off base too.
-	st.Crowded = sim.PlaceMissionParty(base, planes.Block, ents, len(ents)-len(party), preserved,
+	st.Crowded = sim.PlaceMissionParty(base, planes.Block, ents, len(ents)-len(party), entryOrder(party), preserved,
 		st.Drop.X, st.Drop.Y, draws)
 	for i, id := range st.IDs {
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}
@@ -968,6 +930,19 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		out.ConstructMissionMovers(st.IDs)
 	}
 	return out, st, nil
+}
+
+// entryOrder is the order the party walks onto a map in, by index.
+func entryOrder(party []PartyMember) []int {
+	order := make([]int, len(party))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		// 0 wraps to the largest: no place of its own.
+		return cmp.Compare(uint(party[a].Entry)-1, uint(party[b].Entry)-1)
+	})
+	return order
 }
 
 // MintedEquipment is what member p wears as he is minted: a member

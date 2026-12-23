@@ -14,10 +14,13 @@ type CastRecord struct {
 	Target     EntityID
 	HasTarget  bool
 	AimX, AimY int32
-	// Dir is the caster's sixteen-way direction. Client is set for a record a
-	// client arm builds from a message (0x8b, 0x8c): it starts at actionphase
-	// -1 and keeps dir and actiondir at the constructor's 0 (ANIM-144).
+	// Dir is the caster's shown facing in sixteenths. AtUnit marks a cast at a
+	// unit: its actiondir is then the line from the caster to the aim. Client
+	// is set for a record a client arm builds from a message (0x8b, 0x8c): it
+	// starts at actionphase -1 and keeps dir and actiondir at the
+	// constructor's 0 (ANIM-144).
 	Dir      int32
+	AtUnit   bool
 	Client   bool
 	Segments int32
 	Owner    uint32
@@ -58,7 +61,7 @@ func (w *World) ReleaseCast(c CastRecord) (uint16, bool) {
 		record.ActionPhase = -1
 	} else {
 		record.Dir, record.ActionDir = c.Dir&15, c.Dir&15
-		if at := indexOfEntity(w.entities, c.Caster); c.HasTarget && at >= 0 {
+		if at := indexOfEntity(w.entities, c.Caster); (c.HasTarget || c.AtUnit) && at >= 0 {
 			cx, cy := w.projectileAimPoint(w.entities[at])
 			record.ActionDir = ProjectileDirection(record.ActionX-cx, record.ActionY-cy)
 		}

@@ -372,6 +372,12 @@ func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 		cost = w.stepCostWord(e, w.moverCell(e))
 	}
 	putStepCost(m, cost)
+	if w.HumanOwner(e.Owner) && !r.Joined {
+		// The occupy stores each cell entered; the join walk's new mover
+		// holds 0 (UNIT-428).
+		at := w.moverCell(e)
+		putEntryCache(m, uint16(at.x)|uint16(at.y)<<8, 0x80, 0x80)
+	}
 	putWalkClaim(m, r.Claim)
 	return true
 }

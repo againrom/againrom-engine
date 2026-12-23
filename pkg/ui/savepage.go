@@ -93,7 +93,7 @@ type SavePage struct {
 	// Ruled rules every list row and fills the chosen row opaque and dark.
 	Ruled bool
 	// Framed draws every list row as its own sunken frame, with no well
-	// around the list, and fills the chosen row dark; BarGap is the space
+	// around the list, and darkens the chosen row; BarGap is the space
 	// between the rows and the bar.
 	Framed bool
 	BarGap int

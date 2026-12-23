@@ -43,9 +43,8 @@ func TestSavedMotion1134OutOfBoundsRouteCellRefusesAdmission(t *testing.T) {
 }
 
 // Map-edge route cells at (0,0) and (31,31) are admitted without bounds
-// refusal. Because the lone dynamic cell (31,31) is more than 2 cells from
-// (15,16) and has at most 5 nodes, continuation hands native movement one step
-// toward it while leaving the carried lists untouched (DIV-953, MOVE-283).
+// refusal: the far list is the walk's route, and a near cell more than one
+// step off is not listed. The carried lists stay untouched (MOVE-283).
 func TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit(t *testing.T) {
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 	w.entities[0].ActorState = actorStatePatrol
@@ -65,11 +64,11 @@ func TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit(t *testing.T) {
 	}
 	at := indexOfEntity(w.entities, motions[0].Entity)
 	e := w.entities[at]
-	if !e.HasTarget || e.TargetX != 16 || e.TargetY != 17 {
-		t.Fatalf("far 1-node edge route should target one step (16,17): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+	if !e.HasTarget || e.TargetX != 0 || e.TargetY != 0 || e.Walk.Listed {
+		t.Fatalf("the edge route should lead to (0,0) with no listed step: hasTarget=%v x=%d y=%d %+v", e.HasTarget, e.TargetX, e.TargetY, e.Walk)
 	}
-	if got := w.routes[at]; len(got) != 1 || got[0] != (cell{x: 16, y: 17}) {
-		t.Fatalf("far 1-node edge route should hold one step [(16,17)]: %v", got)
+	if got := w.routes[at]; len(got) != 1 || got[0] != (cell{}) {
+		t.Fatalf("the edge route should hold [(0,0)]: %v", got)
 	}
 }
 

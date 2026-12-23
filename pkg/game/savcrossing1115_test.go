@@ -224,8 +224,8 @@ func crossingCheck1115(t *testing.T, f *FrontEnd, tick int, replaced bool) Snaps
 	if e.Stride.Present || e.Transit != 0 || e.TransitTotal != 0 {
 		t.Fatal("original fine crossing fabricated a native coarse stride", e)
 	}
-	if tick > 0 && !replaced && !strings.Contains(motion.Issue, "speed callback") {
-		t.Fatal("crossing hides the unexpanded boundary-speed callback", motion.Issue)
+	if tick > 0 && !replaced && motion.Issue != "" {
+		t.Fatal("a plain crossing left an issue", motion.Issue)
 	}
 	drawn := false
 	for _, draw := range f.live.entityDraws() {

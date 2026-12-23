@@ -48,6 +48,7 @@ func literalUnicodeLoadRow(font *text.Font) string {
 
 func assertUnicodeLoadRow(t *testing.T, a *App, font *text.Font, pix *image.RGBA) {
 	t.Helper()
+	level := mustLevel(t, 10)
 	expect := image.NewRGBA(pix.Bounds())
 	draw.Draw(expect, expect.Bounds(), pix, pix.Bounds().Min, draw.Src)
 	// Compare the glyph-bearing row against independently encoded bytes: the
@@ -70,7 +71,11 @@ func assertUnicodeLoadRow(t *testing.T, a *App, font *text.Font, pix *image.RGBA
 		background.SetRGBA(r.Min.X, y, shade)
 		background.SetRGBA(frameRight, y, light)
 	}
-	draw.Draw(background, image.Rect(r.Min.X, r.Min.Y+1, r.Max.X-1, r.Max.Y-1), &image.Uniform{C: color.RGBA{9, 7, 8, 255}}, image.Point{}, draw.Src)
+	for y := r.Min.Y + 1; y < r.Max.Y-1; y++ {
+		for x := r.Min.X; x < r.Max.X-1; x++ {
+			background.SetRGBA(x, y, level.Color(background.RGBAAt(x, y)))
+		}
+	}
 	draw.Draw(expect, r, background, r.Min, draw.Src)
 	font.Draw(expect.SubImage(r.Inset(1)).(*image.RGBA), literalUnicodeLoadRow(font), 120, 154, loadSelectedText)
 	for y := r.Min.Y; y < r.Max.Y; y++ {

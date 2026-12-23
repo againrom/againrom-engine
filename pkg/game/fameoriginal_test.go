@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"os"
@@ -126,7 +127,9 @@ func TestFameOriginalFailedRestorePreservesActiveHistory(t *testing.T) {
 		before, oldTown := cloneFame(f.fame), f.Town
 		projection := campaignProjectionAt(f.Campaign.Value(), 20)
 		projection.MissionTime, projection.ScoreEvents = 900, 800
-		raw := fameOriginalCampaignTail(t, savedFile(20, nil), projection)
+		// The head's text and the number both name the absent map.
+		body := bytes.Replace(savedBody(20, nil), []byte("10.alm"), []byte("20.alm"), 1)
+		raw := fameOriginalCampaignTail(t, savedContainer(savedTrailer(append(body, 0))), projection)
 		open, town, err := f.RestoreOriginal(raw)
 		if err == nil || !strings.Contains(err.Error(), "scenario/20.alm") || open != nil || town {
 			t.Fatalf("missing map refusal: opener=%v town=%v err=%v", open != nil, town, err)

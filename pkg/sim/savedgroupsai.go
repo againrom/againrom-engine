@@ -3,7 +3,6 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 )
 
 func savedActorStateSupported(state uint32) bool {
@@ -149,8 +148,8 @@ func (w *World) savedPrimaryIssue(g *SavedGroup) string {
 				return fmt.Sprintf("actor %d has no validated native escort target", o.Entity)
 			}
 		}
-		if order == 0 && o.State == 0xa && !slices.Contains(o.Patrol, binary.LittleEndian.Uint16(o.Raw[2:])) {
-			return fmt.Sprintf("actor %d patrol cursor is absent from ring", o.Entity)
+		if order == 0 && o.State == 0xa && w.patrolCursorLost(o) {
+			return fmt.Sprintf("actor %d patrol cursor is absent from ring and map", o.Entity)
 		}
 		if order == 4 || order == 5 || order == 0x11 || order == 0 && o.State == 1 {
 			if int32(o.Raw[10]) >= w.bounds.Width || int32(o.Raw[11]) >= w.bounds.Height {

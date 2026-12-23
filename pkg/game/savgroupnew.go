@@ -81,11 +81,11 @@ func firstSlotPlayer(state *SnapshotSAVDocument, slot uint32) (uint16, error) {
 }
 
 // constructCurrentGroupRoster projects the Group roster onto a document the
-// mission SAVE is constructing, which holds no Group record yet. Trial runs on
-// copies of the binding lists find the Groups the projection cannot bind;
-// those are left out and their members get constructed actor roots. A gap
-// that names no Group leaves every Group out; one that remains with no Group
-// writes no roster. GroupBindings.Unavailable names the first gap (DIV-6676).
+// mission SAVE is constructing, which holds no Group record yet. Every live
+// Group is written: a member or reference whose object is gone is null, as
+// LOAD reads its key (SAV-GRPLOAD-560). Trial runs still find a Group of a
+// broken registry; it is left out, its members get constructed actor roots,
+// and GroupBindings.Unavailable names the first such gap.
 func constructCurrentGroupRoster(state *SnapshotSAVDocument, world *sim.World, groups []sim.SavedGroup) error {
 	first := ""
 	for {
@@ -207,6 +207,12 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 				return err.Error(), nil
 			}
 			record = newSavedGroupRecord()
+			if b.Reference == (SnapshotSAVGroupReferenceBinding{}) {
+				g.Reference = sim.SavedGroupReference{}
+			}
+			if b.Owner == (SnapshotSAVGroupReferenceBinding{}) {
+				g.Owner = sim.SavedGroupReference{}
+			}
 		}
 		if g.Authored {
 			if err := validateAuthoredSavedGroupAuthority(state, b, g); err != nil {
@@ -227,35 +233,33 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 		if err != nil {
 			return err.Error(), nil
 		}
-		members := make([]uint16, len(g.Members))
-		for i, m := range g.Members {
+		current := g
+		current.Authored = false // only after constructor/reference authority above
+		current.Members = nil
+		var members []uint16
+		for _, m := range g.Members {
+			object := unresolved[m.Archive]
 			if m.Bound {
-				members[i] = bound[m.Entity]
-				if members[i] == 0 && actors[m.Entity] != 0 {
-					members[i], bound[m.Entity] = actors[m.Entity], actors[m.Entity]
-					bindings.Members = append(bindings.Members, SnapshotSAVGroupMemberBinding{EntityID: m.Entity, ObjectIndex: members[i], Bound: true})
+				object = bound[m.Entity]
+				if object == 0 && actors[m.Entity] != 0 {
+					object, bound[m.Entity] = actors[m.Entity], actors[m.Entity]
+					bindings.Members = append(bindings.Members, SnapshotSAVGroupMemberBinding{EntityID: m.Entity, ObjectIndex: object, Bound: true})
 				}
-			} else {
-				members[i] = unresolved[m.Archive]
 			}
-			if members[i] == 0 && (m.Bound || m.Archive != 0) {
-				return fmt.Sprintf("Group %d member lacks a persisted exact binding", g.ID), nil
+			if object == 0 && (m.Bound || m.Archive != 0) {
+				continue
 			}
-			if g.Authored && m.Bound {
-				e, exists := entities[m.Entity]
-				if !exists || e.Owner != g.Owner.Owner {
-					return fmt.Sprintf("Group %d member has different current ownership", g.ID), nil
-				}
-				// Ordinary append's owner is current; PARTY-JOIN-025 changes
-				// actor+14 before adding the handover Group to its destination.
-				// Do not retain a pre-handover Token owner in the output.
-				if err := savedActorSetValue(&state.Document.Objects[members[i]-1], "Reference", ownerKey); err != nil {
+			members, current.Members = append(members, object), append(current.Members, m)
+			// Ordinary append's owner is current; PARTY-JOIN-025 changes
+			// actor+14 before adding the handover Group to its destination.
+			// Do not retain a pre-handover Token owner in the output. An actor
+			// of another owner keeps his own (SAV-GRPOWNER-561).
+			if e, exists := entities[m.Entity]; g.Authored && m.Bound && exists && e.Owner == g.Owner.Owner {
+				if err := savedActorSetValue(&state.Document.Objects[object-1], "Reference", ownerKey); err != nil {
 					return "", err
 				}
 			}
 		}
-		current := g
-		current.Authored = false // only after constructor/reference authority above
 		if err := projectSavedGroupFields(&record, current, members, refKey, ownerKey); err != nil {
 			return err.Error(), nil
 		}

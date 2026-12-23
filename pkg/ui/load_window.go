@@ -107,7 +107,7 @@ func (a *App) pageListBox(v pageView) listBox {
 	box.Look = v.page.rowLook
 	box.Columns, box.ColumnsFromRow = v.page.Columns, v.page.columnsFromRow
 	box.Ruled, box.Framed, box.BarGap = v.page.Ruled, v.page.Framed, v.page.BarGap
-	box.Dark = v.page.Ruled || v.page.Framed
+	box.Dark = v.page.Ruled
 	return box
 }
 

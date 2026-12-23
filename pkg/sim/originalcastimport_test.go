@@ -35,6 +35,32 @@ func TestOriginalBookRecoveryImportsItsCountdown(t *testing.T) {
 	}
 }
 
+// A book cast ordered and not begun starts after LOAD from its order: it
+// winds up in full (SAV-1807, SAV-1880).
+func TestOriginalOrderedBookCastStartsInFull(t *testing.T) {
+	for _, c := range []OriginalBookCast{
+		{Entity: 1, Target: 2, Spell: 1, Ordered: true},
+		{Entity: 1, Spell: 2, X: 9, Y: 5, AtCell: true, Ordered: true},
+	} {
+		book, known := creatureBookOf(map[uint32]uint8{1: 7, 2: 7})
+		w := creatureWorld(t, creatureAimRules(), [CreatureSpellSlots]CreatureSpell{}, known, book)
+		w.entities[0].Mana, w.entities[0].MaxMana = 50, 50
+		if n := w.ImportOriginalBookCasts([]OriginalBookCast{c}); n != 1 {
+			t.Fatalf("%+v: admitted %d casts, want 1", c, n)
+		}
+		var held bookCast
+		for tick := 1; tick <= 40 && held.Phase != bookCharging; tick++ {
+			Step(w, nil)
+			if at, casting := w.bookCastIndex(1); casting {
+				held = w.bookCasts[at]
+			}
+		}
+		if held.Phase != bookCharging || held.Spell != c.Spell || held.Remaining+1 < castWindupTicks(w.entities[0]) {
+			t.Fatalf("%+v: cast %+v: want the ordered cast's wind-up in full", c, held)
+		}
+	}
+}
+
 // A book wind-up an original document holds counts on to its release at its
 // unit or cell and is not charged again (SAV-1807).
 func TestOriginalBookWindUpReleasesOnItsCountdown(t *testing.T) {

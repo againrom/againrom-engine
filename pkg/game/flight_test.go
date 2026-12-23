@@ -29,27 +29,22 @@ func releaseCastEvent(mw *mapWorld, ev sim.CastEvent) {
 	mw.keepCastLook(events[0], 0)
 }
 
-// A cast aimed at a cell is drawn along its line of flight: the record's dir
-// is the sixteen-way direction from the launch cell to the aim cell, not the
-// caster's eight-way facing, so a Fire Ball off the compass lines is not
-// turned away from where it flies.
-func TestCastRecordDirFollowsTheLineOfFlight(t *testing.T) {
+// A cast aimed at a cell is drawn in the caster's shown facing the whole way,
+// whatever the line it flies (ANIM-144): both directions of its record are the
+// facing's sixteenth.
+func TestCastRecordDirIsTheCastersFacing(t *testing.T) {
 	for _, d := range []image.Point{{5, 0}, {5, 1}, {-5, 2}, {5, -2}, {3, -4}, {-4, -3}} {
 		mw := aoWorld(t)
 		from := image.Pt(6, 6)
 		to := from.Add(d)
-		releaseCastEvent(mw, sim.CastEvent{Spell: 2, AtCell: true, Facing: 32,
+		releaseCastEvent(mw, sim.CastEvent{Spell: 2, AtCell: true, Facing: 60,
 			FromX: int32(from.X), FromY: int32(from.Y), ToX: int32(to.X), ToY: int32(to.Y)})
 		items := mw.world.SavedProjectiles().Items
 		if len(items) != 1 {
 			t.Fatalf("delta %v: %d records, want 1", d, len(items))
 		}
-		want := sim.ProjectileDirection(int32(d.X), int32(d.Y))
-		if got := items[0]; got.Dir != want || got.ActionDir != want {
-			t.Errorf("delta %v: dir %d actiondir %d, want the flight's direction %d", d, got.Dir, got.ActionDir, want)
-		}
-		if got := savedProjectileFacing(items[0].Dir); got != EffectFacing(d.X, d.Y) {
-			t.Errorf("delta %v: drawn facing %d, flight facing %d", d, got, EffectFacing(d.X, d.Y))
+		if got := items[0]; got.Dir != 4 || got.ActionDir != 4 {
+			t.Errorf("delta %v: dir %d actiondir %d, want the caster's facing 4", d, got.Dir, got.ActionDir)
 		}
 	}
 }

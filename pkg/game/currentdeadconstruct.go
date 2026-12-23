@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
@@ -73,25 +74,24 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 	return buildWorldCarriers(deadRecordBuild, carrierBuild{b: b, record: record, body: body, entity: entity})
 }
 
-// retainedDeadValues and retainedDeadBlocks are the actor values a dead record
-// whose body the World holds as no entity takes from its loaded record. The
-// values are the load word, which only a derive or a weight change rewrites
-// (SAV-1378), the reach, own weight, mana hundredths, attack relax, mana
-// floor, mana and the cast cell words U60 and U61. The blocks are the mover
-// block with its search radius (AI-693), the order record, the attack,
-// defence and modifier blocks, and the counted U16 lists U15C, U178 and
-// U158_90 (the static and dynamic route lists and the patrol ring), whose
-// count the record carries beside their raw bytes. The World carries none of
-// them for such a body.
-var (
-	retainedDeadValues = []string{"U90", "U12C", "U8E", "UA3", "U60", "U61", "U135", "UA0", "Mana"}
-	retainedDeadBlocks = []string{"U154", "U158", "UA6", "UBE", "UD4", "U15C", "U178", "U158_90"}
-)
+// worldDeadFields are the fields of a dead record the World holds for a body
+// it has no entity of: the decay tuple, the keys, the references, the place,
+// the pack's tail and the states the teardown stores. Every other value and
+// block comes from the loaded record, as the original writes the body's whole
+// record back (SAV-1837).
+var worldDeadFields = []string{"Identity", "Reference", "RuntimeID", "T08", "Stage", "Health", "U6C", "U5C", "U64", "U44", "U40",
+	"Block12", "U50", "U54", "Inventory1C", "Inventory20"}
 
-// retainDeadValues writes retainedDeadValues and retainedDeadBlocks of a dead
-// record whose body the World holds as no entity from the loaded record of the
-// same Identity and class. The dead tuple is written apart, and a projection
-// that writes from the World later still wins.
+// worldDeadField reports a field of worldDeadFields or a presence flag, which
+// belongs to the object it announces.
+func worldDeadField(name string) bool {
+	return strings.HasPrefix(name, "Has") || slices.Contains(worldDeadFields, name)
+}
+
+// retainDeadValues writes every value and block outside worldDeadFields of a
+// dead record whose body the World holds as no entity from the loaded record
+// of the same Identity and class. A projection that writes from the World
+// later still wins.
 func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordData, s sim.OriginalDeadSource, entity bool) error {
 	if entity {
 		return nil
@@ -101,15 +101,16 @@ func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordDa
 		return err
 	}
 	source := &b.loaded.Objects[object-1]
-	for _, name := range retainedDeadValues {
-		if value, err := savedStructureValue(source, name); err == nil {
-			if err := savedActorSetValue(record, name, value); err != nil {
-				return err
-			}
+	for _, field := range source.Values {
+		if _, err := savedStructureValue(record, field.Name); err != nil || worldDeadField(field.Name) {
+			continue
+		}
+		if err := savedActorSetValue(record, field.Name, field.Value); err != nil {
+			return err
 		}
 	}
 	for _, field := range source.Raw {
-		if !slices.Contains(retainedDeadBlocks, field.Name) {
+		if worldDeadField(field.Name) || !slices.ContainsFunc(record.Raw, func(r sav.DocumentRawData) bool { return r.Name == field.Name }) {
 			continue
 		}
 		if count, counted := savedStructureCount(source, field.Name); counted {

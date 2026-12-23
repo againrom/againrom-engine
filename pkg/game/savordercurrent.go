@@ -3,7 +3,6 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 
 	"againrom/pkg/sim"
 )
@@ -90,9 +89,6 @@ func projectSavedCurrentOrder(state *SnapshotSAVDocument, entities []sim.Entity,
 		return gap(fmt.Sprintf("active attack target requires its own producer (outer %d inner %d)", order.State, order.Raw[8]))
 	}
 	current := order
-	if order.State == 0xa && (len(order.Patrol) == 0 || !slices.Contains(order.Patrol, binary.LittleEndian.Uint16(order.Raw[2:]))) {
-		return gap("patrol cursor is absent from the current ring")
-	}
 	if order.State == 8 || order.State == 0x11 {
 		stage, err := savedStructureValue(&state.Document.Objects[index-1], "Stage")
 		if err != nil {

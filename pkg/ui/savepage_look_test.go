@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image"
+	"image/color"
+	"image/draw"
 	"reflect"
 	"testing"
 
@@ -110,8 +112,23 @@ func TestSavePageListIsRuledAndTheFirstGamesIsNot(t *testing.T) {
 		t.Fatalf("save list ruled %v dark %v rows %d", box.Ruled, box.Dark, box.Rows)
 	}
 	first := pageView{page: firstLoadPage(LoadWindowWords{})}
-	if box := a.pageListBox(first); box.Ruled || !box.Framed || !box.Dark || box.BarGap != 3 {
+	box := a.pageListBox(first)
+	if box.Ruled || !box.Framed || box.Dark || box.BarGap != 3 {
 		t.Fatalf("first game's list ruled %v framed %v dark %v bar gap %d", box.Ruled, box.Framed, box.Dark, box.BarGap)
+	}
+	// Its chosen row darkens what lies under it, and leaves the next row.
+	ground := color.RGBA{132, 121, 99, 255}
+	pic := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(pic, pic.Bounds(), &image.Uniform{C: ground}, image.Point{}, draw.Src)
+	rows := NewPicker([]PickerRow{{Choosable: true}, {Choosable: true}})
+	rows.Select(0)
+	drawListBox(pic, a.flow.menuFont, a.media.scroll, box, rows, nil, image.Point{}, false)
+	at := image.Pt(box.Rect.Dx()/2, box.Row(0).Dy()/2)
+	if got, want := pic.RGBAAt(box.Row(0).Min.X+at.X, box.Row(0).Min.Y+at.Y), mustLevel(t, 10).Color(ground); got != want {
+		t.Fatalf("chosen row pixel %v, want %v", got, want)
+	}
+	if got := pic.RGBAAt(box.Row(1).Min.X+at.X, box.Row(1).Min.Y+at.Y); got != ground {
+		t.Fatalf("next row pixel %v, want the ground %v", got, ground)
 	}
 	if rows := a.HeadlessRows(); len(rows) == 0 || rows[0].Ink != loadDisabledText {
 		t.Fatalf("Empty Slot row ink %v", rows)

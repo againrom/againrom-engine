@@ -140,6 +140,9 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 			removed[key] = true
 		}
 	}
+	if err := projectCrossingProgress(state, &world); err != nil {
+		return sav.DocumentData{}, err
+	}
 	if err := projectCurrentCastWire(state, &world); err != nil {
 		return sav.DocumentData{}, err
 	}

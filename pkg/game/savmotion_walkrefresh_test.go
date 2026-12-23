@@ -60,6 +60,12 @@ func TestSaveMotionProjectsLiveWalkRefreshCountersIntoU154(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	walk := sim.SavedActorOrder{Entity: actorID}
+	walk.Raw[8] = 1
+	group := sim.SavedGroup{ID: 1, Selector: 1, Members: []sim.SavedGroupMember{{Archive: 1, Entity: actorID, Bound: true}}}
+	if err := bare.ImportSavedGroups([]sim.SavedGroup{group}, []sim.SavedActorOrder{walk}); err != nil {
+		t.Fatal(err)
+	}
 	if err := bare.ImportOriginalActorMotions([]sim.SavedActorMotion{motion}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -120,5 +126,40 @@ func TestLoadedWaitingWalkerIsSavedWithItsLiveCounts(t *testing.T) {
 	}
 	if e, _ := w.Entity(1); e.Walk.Age != 13 || written[0x09] != 2 || written[0x78] != 13 {
 		t.Fatalf("live %+v, written U154 (+09/+78) = (%d, %d), want (2, 13)", e.Walk, written[0x09], written[0x78])
+	}
+}
+
+// A unit saved between two cells goes on with that step after a LOAD of the
+// original's records alone: its order holds progress 3 (UNIT-427).
+func TestASavedCrossingGoesOnFromTheRecordsAlone(t *testing.T) {
+	f := castOrderFront(t)
+	w := f.live.world
+	from, _ := w.Entity(1)
+	order := []sim.Command{sim.MoveTo(1, sim.CellPoint{X: from.X + 6, Y: from.Y})}
+	for tick := 0; ; tick++ {
+		sim.Step(w, order)
+		order = nil
+		if e, _ := w.Entity(1); e.Stride.Present && e.Transit > 0 && 2*e.Transit > e.TransitTotal && e.Transit != e.TransitTotal {
+			break
+		}
+		if tick == 200 {
+			t.Fatal("set-up: no unit between two cells")
+		}
+	}
+	raw, _, _ := saveCurrentEffect(t, f)
+	c := openCurrentEffectSave(t, f, withoutEngineState(t, raw)).live.world
+	at, _ := w.Entity(1)
+	x, y, _ := c.ActorFinePosition(1)
+	for tick := 1; tick <= 200; tick++ {
+		sim.Step(c, nil)
+		if tick <= 10 {
+			x, y = x+uint8(at.Stride.StepX), y+uint8(at.Stride.StepY)
+			if gotX, gotY, _ := c.ActorFinePosition(1); gotX != x || gotY != y {
+				t.Fatalf("tick %d: loaded unit at fine %d,%d, want %d,%d", tick, gotX, gotY, x, y)
+			}
+		}
+	}
+	if e, _ := c.Entity(1); e.X != from.X+6 || e.Y != from.Y {
+		t.Fatalf("loaded unit ended at %d,%d", e.X, e.Y)
 	}
 }

@@ -1026,8 +1026,9 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	if candidate.town != nil {
 		candidate.town.guest = src.guest
 	}
-	open := f.missionOpenerMode(src.campaign.mission, plan.restored, nil, plan.savedPurse, src.prepareMission(in, plan),
-		&candidate.activate, candidate.units, src.campaign.difficulty, candidate.town)
+	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse,
+		prepare: src.prepareMission(in, plan), activate: &candidate.activate, units: candidate.units,
+		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), fill: f.campaignFill()})
 	candidate.prepared.viewer, candidate.prepared.tick, candidate.prepared.order, candidate.prepared.cadence,
 		candidate.prepared.affect, candidate.prepared.advance, candidate.prepared.attack, candidate.prepared.grab,
 		candidate.prepared.stance, candidate.prepared.march, err = open()

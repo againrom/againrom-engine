@@ -1,13 +1,15 @@
 package sim
 
-// PlaceMissionParty seats newly constructed party actors in list order. The
-// caller owns entities and supplies the terrain base was built from.
+// PlaceMissionParty seats newly constructed party actors in the order given,
+// nil being the list's. The first of the list is the hero, whom the drop cell
+// itself is offered whenever his turn comes (SAV-1777). The caller owns
+// entities and supplies the terrain base was built from.
 // Entries marked preserved retain their saved positions. Refused actors remain
 // in the list with OffMap set; they do not occupy the drop cell.
 //
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
 // Admission uses our existing full-footprint rules.
-func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, preserved []bool, x, y int32, draws *Draws) int {
+func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
 	keep := base.seatClamp(x, y)
 	population := 0
@@ -21,7 +23,11 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, p
 	}
 	radius := missionPlacementRadius(population)
 	refused := 0
-	for i := first; i < len(entities); i++ {
+	for at := range entities[first:] {
+		i := first + at
+		if order != nil {
+			i = first + order[at]
+		}
 		if preserved[i-first] {
 			continue
 		}

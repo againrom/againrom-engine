@@ -2,6 +2,7 @@ package game
 
 import (
 	"os"
+	"slices"
 	"testing"
 
 	"againrom/pkg/base"
@@ -13,9 +14,8 @@ import (
 
 // The player's mission save of a World whose Group names an archive member no
 // document binds, beside a retained dead actor the loaded document never
-// held, writes SAV. Every actor and the dead actor load back; the Group is
-// left out and its members are written in constructed actor roots
-// (DIV-6676, DIV-6681).
+// held, writes SAV. Every actor and the dead actor load back, and so does the
+// Group with the member that lives (DIV-6676, DIV-6681).
 func TestSaveWritesPastProjectionGaps(t *testing.T) {
 	f, s, w := partialCurrentGraphAs(t, false, false, func(g *sim.SavedGroup) { g.Members[0].Archive = 0x55 })
 	dead := sim.OriginalDeadActor{ID: 60000, Source: sim.OriginalDeadSource{Identity: 0x7f5a5a5a, Class: 1, ArchiveIndex: 9,
@@ -42,6 +42,11 @@ func TestSaveWritesPastProjectionGaps(t *testing.T) {
 	}
 	if got := cold.live.world.OriginalDeadActors(); len(got) != 1 || got[0].Current.Stage != 5 || got[0].Current.HP != -10001 {
 		t.Fatalf("the retained dead actor loads as %+v", got)
+	}
+	groups, _, _ := cold.live.world.SavedGroups()
+	if at := slices.IndexFunc(groups, func(g sim.SavedGroup) bool { return g.Selector == 7 }); at < 0 ||
+		len(groups[at].Members) != 1 || groups[at].Members[0].Entity != 41 || !slices.Equal(groups[at].Words, []uint16{11, 19}) {
+		t.Fatalf("the Group of a member without a record loads as %+v", groups)
 	}
 	saved, loaded := w.Entities(), cold.live.world.Entities()
 	if len(loaded) != len(saved) {

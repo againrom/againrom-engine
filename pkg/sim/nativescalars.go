@@ -109,16 +109,13 @@ func (w *World) nativeBasisNow(e Entity) NativeActorBasis {
 	}
 	if b.ScalarIsKnown(ScalarU50) {
 		if order := w.savedOrder(e.ID); order != nil {
-			o := *order
-			if !e.Alive() && LivingOnlyActorState(o.State) {
-				o.State = uint32(e.ActorState)
-			}
-			b.Scalars[ScalarU50] = ProjectActorRetreatOrder(e, o).State
+			b.Scalars[ScalarU50] = ProjectActorRetreatOrder(e, *order).State
 		} else if order, patrol := PatrolOrder(e, [144]byte{}); patrol {
 			b.Scalars[ScalarU50] = order.State
 		}
+		// The dying tick stores 0 (UNIT-403).
 		if !e.Alive() && LivingOnlyActorState(b.Scalars[ScalarU50]) {
-			b.Scalars[ScalarU50] = uint32(e.ActorState)
+			b.Scalars[ScalarU50] = 0
 		}
 	}
 	if b.ScalarIsKnown(ScalarU54) {

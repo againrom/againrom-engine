@@ -18,10 +18,10 @@ func projectSavedGroups(state *SnapshotSAVDocument, world *sim.World) error {
 }
 
 // projectDeadActorOrders writes, on every Group path, the order of each body
-// whose record still names a living-only state: U50 becomes the body's
-// current state and the U158_90 ring is emptied. A record keeps whatever
-// order it was loaded or last written with unless a writer replaces it, and
-// death clears the entity's patrol and escort (DIV-1432). A body's list under
+// whose record still names a living-only state: U50 becomes 0, as the dying
+// tick stores (UNIT-403), and the U158_90 ring is emptied. A record keeps
+// whatever order it was loaded or last written with unless a writer replaces
+// it, and death clears the entity's patrol and escort. A body's list under
 // any other state is its retained order and stays.
 func projectDeadActorOrders(state *SnapshotSAVDocument, world *sim.World) error {
 	if state == nil || state.Document == nil || world == nil {
@@ -58,7 +58,7 @@ func projectDeadActorOrders(state *SnapshotSAVDocument, world *sim.World) error 
 		if err != nil {
 			return err
 		}
-		binary.LittleEndian.PutUint32(word, uint32(e.ActorState))
+		binary.LittleEndian.PutUint32(word, 0)
 		if err := sites.wordList(&next, "U158_90", nil); err != nil {
 			return fmt.Errorf("actor %d body order: %w", e.ID, err)
 		}

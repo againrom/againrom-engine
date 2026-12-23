@@ -22,9 +22,9 @@ func savedTurnQueued(m *SavedActorMotion) bool {
 
 // MOVE-TURN-044: the active flag is a DWORD, the counter/estimate are bytes,
 // and the estimate uses the pre-step gap. It is never a countdown. The local
-// leaf writes current facing, not a route. DIV-1019 owns first-LOAD scheduling
-// and the bounded handoff to the native mover; SAV-TURNLOAD-822 proves only
-// the serializer's local raw transfer.
+// leaf writes current facing, not a route. The first LOAD dispatch is the
+// first sub-tick's actor walk (SESSION-223), which hands the unit to the
+// native mover at the turn's end.
 func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 	if !savedTurnQueued(m) {
 		return false
@@ -70,10 +70,10 @@ func (w *World) advanceSavedTurn(i int, m *SavedActorMotion) bool {
 		e.startAction(w.tick, int64(m.Mover[0xa4]))
 	}
 	if flag == 0 {
-		// A saved standing/attack facing can carry an old route. Only an
-		// ordinary move order authorizes handing that route to the body.
-		if o := w.savedOrder(e.ID); o != nil && o.RepairStage == 0 && o.Raw[8] == 1 && o.Raw[9] == 0 {
-			w.beginSavedRouteContinuation(i, m)
+		// A saved standing facing can carry an old route: its order says
+		// whether the route is used (savedWalk).
+		if o := w.savedOrder(e.ID); o != nil && o.RepairStage == 0 && o.Raw[9] == 0 {
+			w.beginSavedRouteContinuation(i, m, true)
 		}
 	}
 	// The movement loop continues after this return, so even a completed

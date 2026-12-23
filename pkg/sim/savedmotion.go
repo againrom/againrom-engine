@@ -184,7 +184,7 @@ func (w *World) ImportOriginalActorMotions(motions []SavedActorMotion, cells []S
 		if !m.Active && m.Issue == "" && !pendingSavedMotionTurn(*m) {
 			// A motion imported already centered has no crossing for
 			// advanceSavedMotion to finish; this is its only entry point.
-			if staged.beginSavedRouteContinuation(at, m) {
+			if staged.beginSavedRouteContinuation(at, m, true) {
 				if err := mintedContinuationFault(*m, *e, staged.routes[at]); err != nil {
 					return fmt.Errorf("saved motion actor %d: %w", m.Entity, err)
 				}
@@ -200,32 +200,13 @@ func (w *World) ImportOriginalActorMotions(motions []SavedActorMotion, cells []S
 	return nil
 }
 
-// mintedContinuationFault mirrors, at the one moment they are still
-// guaranteed true, the position and liveness invariants savedMotionFault
-// applies to a Current motion. beginSavedRouteContinuation immediately
-// clears Current, so savedMotionFault's own !m.Current branch never
-// re-derives them for the motions this story mints; this stands in their
-// place, checked once, here, before the staged import commits.
-//
-// It is deliberately NOT folded into savedMotionFault itself. Once native
-// movement has taken even one step along the continued route, m.Position
-// (frozen until death or splitSavedMotions restores it) and the entity's
-// own X/Y (updated every step, advanceSavedMotion/step.go) disagree. Re-running this
-// comparison at an arbitrary later Save or Load would refuse every ordinary
-// save taken after the unit's first native step past where continuation
-// began, not merely a hostile one.
-//
-// route is the exact []cell beginSavedRouteContinuation just wrote to
-// w.routes[i]. World.UnmarshalBinary's decodeRoutes (binary.go) has two
-// further refusals for a stored route besides the bounds/adjacency/domain
-// ones motionAdmissionIssue already mirrors before continuation ever runs: a
-// route on an entity with no target, and a route whose last cell is not that
-// target (F-1). beginSavedRouteContinuation sets e.HasTarget and
-// e.TargetX/TargetY from route's own last element in the same two statements
-// that write w.routes[i], so neither shape is reachable through this call
-// site today; both are checked here anyway; a future change that separated
-// those two writes would otherwise silently mint a continuation the byte
-// form refuses, exactly as the domain check's own absence once did.
+// mintedContinuationFault checks once, before the staged import commits, what
+// savedMotionFault asks of a Current motion: beginSavedRouteContinuation clears
+// Current at once, so that check never sees the motions minted here. It cannot
+// stand in savedMotionFault: after the first native step m.Position and the
+// entity's cell disagree by rule. route is what the continuation wrote to
+// w.routes[i]; a route without a target, or one that ends elsewhere than the
+// target, is one the byte form refuses.
 func mintedContinuationFault(m SavedActorMotion, e Entity, route []cell) error {
 	if e.X != int32(m.Position.Cell&255) || e.Y != int32(m.Position.Cell>>8) {
 		return fmt.Errorf("minted continuation Position disagrees with the actor it began from")
@@ -236,10 +217,10 @@ func mintedContinuationFault(m SavedActorMotion, e Entity, route []cell) error {
 	if (!e.Alive() && !e.HealthOnly()) || e.OffMap {
 		return fmt.Errorf("minted continuation names a dead or off-map actor")
 	}
-	if !e.HasTarget || len(route) == 0 {
+	if !e.HasTarget {
 		return fmt.Errorf("minted continuation route names an actor with no target")
 	}
-	if last := route[len(route)-1]; last.x != e.TargetX || last.y != e.TargetY {
+	if len(route) > 0 && route[len(route)-1] != (cell{x: e.TargetX, y: e.TargetY}) {
 		return fmt.Errorf("minted continuation route ends elsewhere than the actor's target")
 	}
 	return nil
@@ -563,8 +544,8 @@ func (w *World) occupySavedMotions(s *routeScratch) {
 }
 
 // advanceSavedMotion is the only active imported displacement. Its known step
-// and cleanup follow MOVE-STEP-010, MOVE-CLOCK-032 and MOVE-CLAIM-007/REFRESH-012; complete
-// boundary callbacks are not claimed by the current-state projection.
+// and cleanup follow MOVE-STEP-010, MOVE-CLOCK-032 and MOVE-CLAIM-007/REFRESH-012;
+// a boundary runs fixed routines only (UNIT-452).
 // New-cell construction, failed attachment and full cell recomputation are
 // unimplemented branches, not unknown constructor laws (SAV-CELLENTRY-582).
 func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
@@ -637,9 +618,7 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 		// SAV-CELLFAIL-583: the entry's cell and fraction cache writes
 		// occur before its per-cell loop and before the caller's snap.
 		putEntryCache(&m.Mover, entered.Cell, entered.FineX, entered.FineY)
-		if m.Issue == "" && !nativeStride {
-			m.Issue = "original boundary speed callback is not executed"
-		}
+		putStepCost(&m.Mover, w.stepCostWord(*e, unpackCell(next.Cell)))
 		if w.savedCellPlanes == nil {
 			w.requestFootprintCasts(i, int32(next.Cell&255), int32(next.Cell>>8))
 		}
@@ -658,11 +637,12 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 			m.Issue = "centered original turn has zero RotationSpeed"
 		}
 		// A pending turn owns the following body updates before route
-		// handoff. Other named gaps still defer the continuation (DIV-952).
-		// Arrival consumes the dynamic list independently of the turn leaf.
-		if m.Issue != "" || pendingSavedMotionTurn(*m) || !w.beginSavedRouteContinuation(i, m) {
-			m.DynamicRoute = nil
+		// handoff. Other named gaps still defer the continuation.
+		// Arrival empties the dynamic list whoever walks on (UNIT-557).
+		if m.Issue == "" && !pendingSavedMotionTurn(*m) {
+			w.beginSavedRouteContinuation(i, m, false)
 		}
+		m.DynamicRoute = nil
 	}
 	touched = append(touched, next.Cell)
 	w.refreshMotionBlocks(i, touched)

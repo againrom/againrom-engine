@@ -11,6 +11,7 @@ import (
 
 func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.SavedGroup, players map[uint32]uint16) (SnapshotSAVGroupBinding, error) {
 	b := SnapshotSAVGroupBinding{ID: g.ID, ContainerID: g.ContainerID, PlayerObject: players[g.ContainerID]}
+	// bind answers the zero binding for a reference whose object is gone.
 	bind := func(ref sim.SavedGroupReference) (SnapshotSAVGroupReferenceBinding, error) {
 		v := SnapshotSAVGroupReferenceBinding{Key: ref.Key, Class: ref.Class, Owner: ref.Owner}
 		if ref.Class == 0 {
@@ -53,7 +54,7 @@ func bindCurrentSavedGroup(state *SnapshotSAVDocument, world *sim.World, g sim.S
 			}
 		}
 		if v.ObjectIndex == 0 {
-			return v, fmt.Errorf("current Group reference has no exact object")
+			return SnapshotSAVGroupReferenceBinding{}, nil
 		}
 		return v, nil
 	}

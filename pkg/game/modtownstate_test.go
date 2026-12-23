@@ -67,7 +67,8 @@ func modTownStateFronts(t *testing.T) (plain, modded *FrontEnd) {
 // The next SAVE after a town LOAD under no mod is the bytes the engine wrote
 // before marks named their items. Under an unchanged mod it differs from them
 // only by "mod":"skill-cap","key":"x" on the one stamped item: without the
-// two its bytes are that engine's. The hashes were taken from that engine.
+// two its bytes are the same. The hashes were taken again when new Items and
+// Effects came to hold id 0 (SAV-1369).
 func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
 	sum := func(b []byte) string {
@@ -92,8 +93,8 @@ func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 }
 
 // Under an unchanged mod and under no mod, a town LOAD leaves the state the
-// engine left before changed mods were admitted; the hashes were taken from
-// that engine on the same fixture.
+// engine left before changed mods were admitted; the hashes were taken again
+// when new Items and Effects came to hold id 0 (SAV-1369).
 func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
 	for _, c := range []struct {
@@ -111,8 +112,8 @@ func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 }
 
 const (
-	modTownStateNoMod     = "9e7d8e45294a1e0eb1173ea9b226b5accb2c196701e8edb3437bb340859e9640"
-	modTownStateUnchanged = "9e7d8e45294a1e0eb1173ea9b226b5accb2c196701e8edb3437bb340859e9640"
-	modTownSaveNoMod      = "7e2c208ef2c482d9b594e3ab98c0de6ffcbeeed39c2f69f8f74c2e9ae26e5018"
-	modTownSaveUnchanged  = "cbaa0889966244cd3cfdb8b41fd483440cbd845862661d5e5ce25026285665ea"
+	modTownStateNoMod     = "a4b3a9d09c99855adbe63d4ff0de8373ff12997b9774cfd02f765f260ff815c6"
+	modTownStateUnchanged = "a4b3a9d09c99855adbe63d4ff0de8373ff12997b9774cfd02f765f260ff815c6"
+	modTownSaveNoMod      = "b9b5d24cf579a092d55528dc2117542477f89622d1895e60659d46a1a7a315fa"
+	modTownSaveUnchanged  = "fda92b287183e66c8cd9c288017459840b9dcf7e9a7f0678a00522e2bb033883"
 )

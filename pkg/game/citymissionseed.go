@@ -98,7 +98,7 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 		for retained[0x62000000+serial*16] {
 			serial++
 		}
-		v := sim.SavedObjectToken{Identity: 0x62000000 + serial*16, RuntimeID: serial, T0E: 0x21}
+		v := sim.SavedObjectToken{Identity: 0x62000000 + serial*16, T0E: 0x21} // no id: SAV-1369
 		v.Position[4], v.Position[5] = 128, 128
 		return v
 	}
