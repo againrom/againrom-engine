@@ -37,6 +37,17 @@ type CastRecord struct {
 // nothing was built: a homing target that is not in the World builds nothing,
 // as the producer returns when the target is not in the client hash.
 func (w *World) ReleaseCast(c CastRecord) (uint16, bool) {
+	i, ok := w.insertCast(c)
+	if !ok {
+		return 0, false
+	}
+	id := w.savedWorldEffects.Projectiles[i].ID
+	w.driveNewRecord(i, 1, c.PreMove, c.Mark)
+	return id, true
+}
+
+// insertCast adds a cast's record undriven and returns its driver row's index.
+func (w *World) insertCast(c CastRecord) (int, bool) {
 	if c.Picture < 0 || c.Segments < 0 {
 		return 0, false
 	}
@@ -66,10 +77,7 @@ func (w *World) ReleaseCast(c CastRecord) (uint16, bool) {
 			record.ActionDir = ProjectileDirection(record.ActionX-cx, record.ActionY-cy)
 		}
 	}
-	id := w.savedProjectiles.FreeIndex
-	i := w.insertProjectile(record, driver)
-	w.driveNewRecord(i, 1, c.PreMove, c.Mark)
-	return id, true
+	return w.insertProjectile(record, driver), true
 }
 
 // AreaBurst names one record a staged area stage builds at one accepted cell
@@ -83,17 +91,16 @@ type AreaBurst struct {
 	Owner        uint32
 }
 
+// record is the burst as a client arm's cast record aimed at its own point.
+func (b AreaBurst) record() CastRecord {
+	x, y := b.CellX*256+128, b.CellY*256+128
+	return CastRecord{Picture: b.Picture, Phases: b.Phases, X: x, Y: y, AimX: x, AimY: y,
+		Client: true, Segments: b.Segments, Owner: b.Owner}
+}
+
 // ReleaseAreaBurst builds one staged burst record and runs its first driver
 // call. It answers the record's id.
-func (w *World) ReleaseAreaBurst(b AreaBurst) (uint16, bool) {
-	if b.Picture < 0 || b.Segments < 0 {
-		return 0, false
-	}
-	id := w.savedProjectiles.FreeIndex
-	i := w.insertBurstRecord(b)
-	w.driveNewRecord(i, 1, nil)
-	return id, true
-}
+func (w *World) ReleaseAreaBurst(b AreaBurst) (uint16, bool) { return w.ReleaseCast(b.record()) }
 
 // ProjectilePoint is the point a record measures an actor from, in
 // 256-per-cell units: its current fine position, its stride's interpolated

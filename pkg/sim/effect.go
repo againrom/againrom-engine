@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/binary"
+	"slices"
 	"sort"
 
 	"againrom/pkg/intmath"
@@ -129,6 +130,13 @@ func effectIndex(a []ActiveEffect, target EntityID, spell uint16) (int, bool) {
 		return a[i].Target > target || a[i].Target == target && a[i].Spell >= spell
 	})
 	return i, i < len(a) && a[i].Target == target && a[i].Spell == spell
+}
+
+// insertAttached puts e at its place in the list's order and returns its index.
+func (w *World) insertAttached(e ActiveEffect) int {
+	i, _ := effectIndex(w.attached, e.Target, e.Spell)
+	w.attached = slices.Insert(w.attached, i, e)
+	return i
 }
 
 // minEffectSpeed is the least speed read from an actor under a slowing effect
@@ -623,16 +631,13 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 	if backing.applyBeforeInsert != nil && !backing.applyBeforeInsert(kind, magnitude) {
 		return false
 	}
-	i, _ = effectIndex(w.attached, target, rule.ID)
 	e := ActiveEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
 	if !e.HasCaster && backing.zeroAbsentCaster {
 		// An absent source is not an entity reference. Keep the same canonical
 		// zero payload used by imported attachments and detached casters.
 		e.Caster = 0
 	}
-	w.attached = append(w.attached, ActiveEffect{})
-	copy(w.attached[i+1:], w.attached[i:])
-	w.attached[i] = e
+	i = w.insertAttached(e)
 	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
 		w.markSpeedSlowed(ti)
 	}

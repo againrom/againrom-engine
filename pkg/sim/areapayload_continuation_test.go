@@ -38,7 +38,7 @@ func TestSavedAreaPayloadMatchesCurrentApplication(t *testing.T) {
 					t.Fatal(err)
 				}
 				native.applyAreaCells(e, rule, []uint16{0x0a0a})
-				loaded.applySavedAreaPayload(SavedAreaDriver{Key: e.Key, Spell: e.Spell, Mode: e.Mode}, SavedSpellEffect{AE44: &rows[0].Payload}, []uint16{0x0a0a})
+				loaded.applyAreaCells(savedAreaCell(SavedAreaDriver{Key: e.Key, Spell: e.Spell, Mode: e.Mode}, SavedSpellEffect{AE44: &rows[0].Payload}), SpellRule{}, []uint16{0x0a0a})
 				n, l := reflect.ValueOf(native.Entities()[0]), reflect.ValueOf(loaded.Entities()[0])
 				for i := 0; i < n.NumField(); i++ {
 					if n.Field(i).CanInterface() && !reflect.DeepEqual(n.Field(i).Interface(), l.Field(i).Interface()) {

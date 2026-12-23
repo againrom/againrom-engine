@@ -191,7 +191,7 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 		return
 	}
 	base, spread := w.payloadPair(ci, rule, power)
-	body.loseHealth(w.spellDamageAmount(ci, ti, base, max(spread, 0), rule.School))
+	body.loseHealth(w.spellDamageAmount(ci, ti, base, spread, rule.School))
 }
 
 // PendingSpellDeliveries is gameplay state, including off-screen casts.

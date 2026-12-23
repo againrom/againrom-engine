@@ -398,11 +398,7 @@ func (w *World) produceUnitShots(obs *castObs) {
 				r.Elapsed++
 			}
 		} else if windup {
-			n, ok := w.WindUpElapsed(e.ID)
-			if !ok {
-				n = 1
-			}
-			r = FlightRun{Active: true, Kind: e.AttackPhase, Elapsed: uint32(n)}
+			r = w.windingRun(*e)
 		}
 		if r.Active {
 			r.Phase = e.AttackPhase
@@ -420,6 +416,15 @@ func (w *World) produceUnitShots(obs *castObs) {
 	}
 }
 
+// windingRun is the run of a wind-up already under way.
+func (w *World) windingRun(e Entity) FlightRun {
+	n, ok := w.WindUpElapsed(e.ID)
+	if !ok {
+		n = 1
+	}
+	return FlightRun{Active: true, Kind: e.AttackPhase, Phase: e.AttackPhase, Elapsed: uint32(n)}
+}
+
 func (w *World) prepareFlightRuns() {
 	if !w.releasesInStep() {
 		return
@@ -434,11 +439,7 @@ func (w *World) prepareFlightRuns() {
 		if e.FlightRun.Active || e.AttackPhase != AttackCharging && e.AttackPhase != AttackCasting {
 			continue
 		}
-		n, ok := w.WindUpElapsed(e.ID)
-		if !ok {
-			n = 1
-		}
-		e.FlightRun = FlightRun{Active: true, Kind: e.AttackPhase, Phase: e.AttackPhase, Elapsed: uint32(n)}
+		e.FlightRun = w.windingRun(*e)
 	}
 }
 

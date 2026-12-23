@@ -238,8 +238,8 @@ func TestDarknessPulseRunsBlowHookOnCasterInBothGames(t *testing.T) {
 
 			wSaved, ruleSaved := build(0x12)
 			payload := SavedEffect{Class: "Effect", E0C: uint8(ruleSaved.ID), E3C: 19, E3D: 2, E40: uint32(uint16(200))<<16 | uint32(uint16(2))}
-			wSaved.applySavedAreaPayload(SavedAreaDriver{Key: key, Spell: ruleSaved.ID, Mode: areaModeCloud},
-				SavedSpellEffect{AE44: &payload}, []uint16{key}, 1)
+			wSaved.applyAreaCells(cellEffect{Key: key, Spell: ruleSaved.ID, Mode: areaModeCloud, Caster: 1, HasCaster: true,
+				Current: &CurrentAreaPayload{Payload: payload}}, ruleSaved, []uint16{key})
 			if n := wSaved.attackNoticeAt(0); n.Cell != key || n.Scans != 0 {
 				t.Fatalf("saved: attack notice = %+v, want cell %#x scans 0", n, key)
 			}

@@ -113,7 +113,7 @@ func TestASecondGameLoadedSameOwnerDarknessKeepsTheMembersTarget(t *testing.T) {
 		t.Fatalf("fixture: area save states %d, %v", len(rows), err)
 	}
 	w, _ := secondAreaBlowWorld(t, 0x12)
-	w.applySavedAreaPayload(SavedAreaDriver{Key: cellKey(40, 40), Spell: rule.ID, Mode: areaModeCloud},
-		SavedSpellEffect{AE44: &rows[0].Payload}, sabCells, sabCaster)
+	w.applyAreaCells(cellEffect{Key: cellKey(40, 40), Spell: rule.ID, Mode: areaModeCloud, Caster: sabCaster, HasCaster: true,
+		Current: &CurrentAreaPayload{Payload: rows[0].Payload}}, rule, sabCells)
 	checkSecondAreaBlow(t, w, 0x12, 0x12)
 }

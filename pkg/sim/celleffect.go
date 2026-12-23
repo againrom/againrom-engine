@@ -893,17 +893,30 @@ func sacrificeDamage(caster Entity, power uint16) (int32, int32) {
 	return int32(uint8(base)), int32(uint8(spread))
 }
 
+// applyAreaCells lands an area on its cells: the fresh rule's own effect, or
+// the effect an area carries from a save or a delivery in place of it.
 func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
+	var kept savedPayload
 	if e.Current != nil {
-		d := SavedAreaDriver{Key: e.Key, Spell: e.Spell, Mode: e.Mode}
-		var caster []EntityID
-		if e.HasCaster {
-			caster = []EntityID{e.Caster}
+		stored, ok := &e.Current.Payload, false
+		if kept, ok = readSavedPayload(stored); !ok || areaRow(w.spellArm(e.Spell)).inert {
+			return
 		}
-		w.applySavedAreaPayload(d, SavedSpellEffect{AE44: &e.Current.Payload}, cells, caster...)
-		return
+		id := uint32(stored.E0C)
+		if kept.direct {
+			id = uint32(e.Spell)
+		}
+		if rule, ok = w.findSpell(id); !ok {
+			return
+		}
+		if kept.direct {
+			applySavedDirectDamage(&rule, stored)
+			// The stored pair is whole: no power and no other pair joins it.
+			e.Current, e.Power, e.DamageMin, e.DamageMax = nil, 0, 0, 0
+		}
 	}
-	if e.Mode != areaModeBlast || w.blastHasPositiveSpread(e, rule) {
+	attaches := kept.kind != EffectNone
+	if !attaches && (e.Mode != areaModeBlast || w.blastHasPositiveSpread(e, rule)) {
 		w.scorchCells(rule.arm(), cells)
 	}
 	power := areaPowerWord(e.Power)
@@ -946,7 +959,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 				if !w.spellActsOn(a, rule) || !w.areaHitAllowed(ci, rule, a) {
 					continue
 				}
-				if areaArmBlocks(rule.arm()) {
+				if !attaches && areaArmBlocks(rule.arm()) {
 					continue
 				}
 				// No walker-level object deduplication. Damage objects apply on
@@ -954,7 +967,9 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 				// replacement/refresh rules (MAGIC-AREAAPPLY-038, UNIT-AREADIRECT-072).
 
 				applied := false
-				if areaRow(rule.arm()).footprint {
+				if attaches {
+					applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode)
+				} else if areaRow(rule.arm()).footprint {
 					// MAGIC-FIREDIV-047 divides the copied base and spread bytes
 					// independently by the actor footprint area. Reconstruct the
 					// endpoint only afterwards, so their remainders cannot carry.
@@ -983,7 +998,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 				}
 			}
 		}
-		if e.Mode != areaModeCloud && !areaRow(rule.arm()).inert && rule.Damaging {
+		if !attaches && e.Mode != areaModeCloud && !areaRow(rule.arm()).inert && rule.Damaging {
 			w.applyStructureSpellAt(x, y, rule, power)
 		}
 	}

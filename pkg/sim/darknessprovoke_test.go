@@ -65,7 +65,7 @@ func TestALoadedDarknessPulseSendsNoVictimAtTheCaster(t *testing.T) {
 	}
 	w, _ := darknessWorld(t, 2, 2)
 	at := uint16(40 | 40<<8)
-	w.applySavedAreaPayload(SavedAreaDriver{Key: at, Spell: rule.ID, Mode: areaModeCloud}, SavedSpellEffect{AE44: &rows[0].Payload}, []uint16{at}, 1)
+	w.applyAreaCells(cellEffect{Key: at, Spell: rule.ID, Mode: areaModeCloud, Caster: 1, HasCaster: true, Current: &CurrentAreaPayload{Payload: rows[0].Payload}}, rule, []uint16{at})
 	i := indexOfEntity(w.entities, 2)
 	if e := w.entities[i]; e.HasAttackTarget {
 		t.Errorf("the loaded pulse gave its victim victim %d", e.AttackTarget)

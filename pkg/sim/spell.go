@@ -1184,18 +1184,19 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	return true
 }
 
-// payloadPair is the base and spread a damage, heal or drain cast of ci rolls
+// payloadPair is the base and the spread, 0 at least, a damage, heal or drain cast of ci rolls
 // at power. Under the session's Bless rules a blessed caster's pair is four
 // times as large in 8 bits, before any of the three arms reads it
 // (R2-ENGINE-4264, R2-ENGINE-5610). A whole mod pair stays whole (DIV-3002).
 func (w *World) payloadPair(ci int, rule SpellRule, power int32) (base, spread int64) {
 	base, spread = w.spellRow().damageUnder(w.rules, rule, power)
+	spread = max(spread, 0)
 	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
 		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
 			if w.spellRow().blessWhole(w.rules, rule, power) {
-				return base * 4, max(spread, 0) * 4
+				return base * 4, spread * 4
 			}
-			return (base * 4) & 0xff, (max(spread, 0) * 4) & 0xff
+			return (base * 4) & 0xff, (spread * 4) & 0xff
 		}
 	}
 	return base, spread
@@ -1205,9 +1206,6 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
 	before := *target
 	base, spread := w.payloadPair(ci, rule, power)
-	if spread < 0 {
-		spread = 0
-	}
 	amount := w.spellDamageAmount(ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)
 	w.reportHealthLoss(before, vi)
@@ -1284,19 +1282,14 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 		}
 		return consumed
 	}
-	if rule.Area {
-		t := w.entities[ti]
-		ax, ay := w.unitAimCell(&t)
-		if w.areaLandingRefusal(rule, uint16(power), ax, ay) != "" {
-			return false
-		}
-		a := w.entities[ai]
-		return w.landAreaAimed(areaAim{Target: t.ID, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, obs)
-	}
-	if w.pointEffectRefusal(ai, ti, rule, power) != "" {
+	a, t := w.entities[ai], w.entities[ti]
+	x, y := w.unitAimCell(&t)
+	if w.castUnitApplyRefusal(ai, ti, rule, power, x, y) != "" {
 		return false
 	}
-	return w.ordinaryEffect(ai, ti, rule, power)
+	_, landed := w.landCast(castSource{ci: ai, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
+		aim: areaAim{Target: t.ID, Has: true}}, rule, power, ti, x, y, obs)
+	return landed
 }
 
 func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
@@ -1424,9 +1417,6 @@ func (w *World) applySpellHealing(ci, vi int, rule SpellRule, power int32) {
 	}
 	before := target.HP
 	base, spread := w.payloadPair(ci, rule, power)
-	if spread < 0 {
-		spread = 0
-	}
 	amount := w.spellRow().healAmount(w, base, spread)
 	if cap := int64(target.MaxHP) - int64(target.HP); amount > cap {
 		amount = cap

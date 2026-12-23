@@ -82,7 +82,7 @@ func TestSavedAreaDamageUsesFrozenBlock(t *testing.T) {
 	p := &SavedEffect{Class: "Effect_DirectDamage", E0C: 3}
 	p.DirectDamage[19], p.DirectDamage[21] = 4, 1
 	before := append([]SpellRule(nil), w.spells...)
-	w.applySavedAreaPayload(SavedAreaDriver{Key: 20 | 20<<8, Mode: areaModeCloud, Spell: 3}, SavedSpellEffect{AE44: p}, []uint16{20 | 20<<8})
+	w.applyAreaCells(savedAreaCell(SavedAreaDriver{Key: 20 | 20<<8, Mode: areaModeCloud, Spell: 3}, SavedSpellEffect{AE44: p}), SpellRule{}, []uint16{20 | 20<<8})
 	if w.entities[0].HP != 97 || !reflect.DeepEqual(before, w.spells) {
 		t.Fatal("frozen block damage or rule mutation", w.entities[0].HP)
 	}
@@ -114,7 +114,7 @@ func TestSavedAreaDamageReachesStructureReferences(t *testing.T) {
 	w.spells = []SpellRule{{ID: 9, Area: true}}
 	p := &SavedEffect{Class: "Effect_DirectDamage", E0C: 9}
 	p.DirectDamage[19], p.DirectDamage[20], p.DirectDamage[21] = 10, 1, 1
-	w.applySavedAreaPayload(SavedAreaDriver{Key: 0x0a0a, Mode: areaModeRing, Spell: 9}, SavedSpellEffect{AE44: p}, []uint16{0x0a0a, 0x0a0b})
+	w.applyAreaCells(savedAreaCell(SavedAreaDriver{Key: 0x0a0a, Mode: areaModeRing, Spell: 9}, SavedSpellEffect{AE44: p}), SpellRule{}, []uint16{0x0a0a, 0x0a0b})
 	if w.structures[0].Field42 != 89 {
 		t.Fatal("retained ring did not apply damage per structure reference", w.structures[0].Field42)
 	}

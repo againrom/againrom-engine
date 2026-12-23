@@ -389,57 +389,6 @@ func (w *World) writeSavedPayload(s savedPayloadSource) SavedEffect {
 	return out
 }
 
-func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cells []uint16, caster ...EntityID) {
-	if areaRow(w.spellArm(d.Spell)).inert {
-		return
-	}
-	payload, ok := readSavedPayload(e.AE44)
-	if !ok {
-		return
-	}
-	if payload.direct {
-		if rule, ok := w.findSpell(uint32(d.Spell)); ok {
-			applySavedDirectDamage(&rule, e.AE44)
-			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode}
-			if len(caster) != 0 {
-				area.Caster, area.HasCaster = caster[0], true
-			}
-			w.applyAreaCells(area, rule, cells)
-		}
-		return
-	}
-	rule, ok := w.findSpell(uint32(e.AE44.E0C))
-	if !ok {
-		return
-	}
-	for _, key := range cells {
-		x, y := keyCell(key)
-		ground, air := w.cellLayerOccupants(x, y)
-		groups := [][]int{ground}
-		if d.Mode != areaModeCloud {
-			groups = append(groups, air)
-		}
-		for _, group := range groups {
-			for _, at := range group {
-				if !w.spellActsOn(w.entities[at], rule) || len(caster) != 0 && !w.areaHitAllowed(indexOfEntity(w.entities, caster[0]), rule, w.entities[at]) {
-					continue
-				}
-				ci := -1
-				if len(caster) != 0 {
-					ci = indexOfEntity(w.entities, caster[0])
-				}
-				applied := w.applyPointEffect(ci, at, rule, payload.kind, payload.mag, payload.dur, payload.mode)
-				if applied {
-					w.markSpellEffect(at, rule.ID)
-					if areaHitCountsAsBlow(rule) && len(caster) != 0 {
-						w.answerAreaBlow(indexOfEntity(w.entities, caster[0]), at)
-					}
-				}
-			}
-		}
-	}
-}
-
 // savedAreaCell reads a saved record as an area; no payload applies nothing.
 func savedAreaCell(d SavedAreaDriver, e SavedSpellEffect) cellEffect {
 	current := &CurrentAreaPayload{Radius: e.AE48[1], Stopped: e.SE40 != 0}

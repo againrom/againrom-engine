@@ -162,14 +162,11 @@ func (w *World) CopyPotionEffects(source *World) {
 	}
 	for _, e := range source.attached {
 		if e.Spell == 0 && indexOfEntity(w.entities, e.Target) >= 0 {
-			k, exists := effectIndex(w.attached, e.Target, 0)
-			if exists {
+			if k, exists := effectIndex(w.attached, e.Target, 0); exists {
 				w.attached[k] = e
-				continue
+			} else {
+				w.insertAttached(e)
 			}
-			w.attached = append(w.attached, ActiveEffect{})
-			copy(w.attached[k+1:], w.attached[k:])
-			w.attached[k] = e
 		}
 	}
 }
@@ -244,10 +241,7 @@ func (w *World) attachPotion(i int, incoming ItemEffect, route potionRoute) bool
 			magnitude = landed
 		}
 	}
-	k, _ = effectIndex(w.attached, id, 0)
-	w.attached = append(w.attached, ActiveEffect{})
-	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	k = w.insertAttached(ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration})
 	if ti := indexOfEntity(w.entities, id); route.dispatch && ti >= 0 {
 		// Keep the nominal magnitude even for a class-inapplicable mana
 		// effect: a later id-zero replacement still retains its kind.

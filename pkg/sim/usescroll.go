@@ -210,10 +210,9 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	// profile says so; the first scroll has left the pack and is lost
 	// (R2-ENGINE-3587).
 	if k, ok := w.scrollIndex(e.ID); ok && w.game.scrollReplacesUnstarted && !w.orderStateAt(ci).scrollBegun() {
-		if !w.retireSessionObject(w.scrollCasts[k].Item, w.scrollCasts[k].Reservation) {
+		if !w.destroyScroll(k) {
 			return false
 		}
-		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 	}
 	_, waiting := w.queuedScrollIndex(e.ID)
 	queued := w.castOwned(r) || waiting
@@ -271,11 +270,16 @@ func (w *World) armScroll(ci int, r castRequest, c ScrollCast, rule SpellRule) {
 // read after it: a held scroll is destroyed, a spent one leaves nothing, and
 // any other returns its item (AI-1273, AI-1274).
 func (w *World) dropWaitingScroll(ci, k int) bool {
-	c := w.scrollCasts[k]
-	if !c.Held {
+	if !w.scrollCasts[k].Held {
 		return w.refundScroll(ci, k)
 	}
-	if !w.retireSessionObject(c.Item, c.Reservation) {
+	return w.destroyScroll(k)
+}
+
+// destroyScroll ends scroll cast k and the item it owns; the record stays
+// when the item cannot be retired.
+func (w *World) destroyScroll(k int) bool {
+	if !w.retireSessionObject(w.scrollCasts[k].Item, w.scrollCasts[k].Reservation) {
 		return false
 	}
 	w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
@@ -352,33 +356,28 @@ func (w *World) refundScroll(ci, k int) bool {
 	// A caster killed in the wind-up gets the scroll back, also after its rays
 	// left (MAGIC-853, R2-ENGINE-5482); a living one would cast them free.
 	if c.Spent || c.FanPrepared && w.entities[ci].Living() {
-		if !w.retireSessionObject(c.Item, c.Reservation) {
+		if !w.destroyScroll(k) {
 			return false
 		}
+	} else {
+		before := w.beginLoadMutation(ci)
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
-		w.clearOrder(ci)
-		if w.entities[ci].PendingOrder.Kind == PendingScroll {
-			w.entities[ci].PendingOrder = PendingOrder{}
+		if c.Item.ObjectID != 0 {
+			row := w.savedObjects.item(c.Item.ObjectID)
+			if row == nil || !w.savedObjects.HasRoot(row.ID, SavedObjectOwner{Kind: SavedOwnerSession, SessionHandle: c.Reservation}) {
+				return false
+			}
+			if _, err := w.savedObjects.ImportExternal(c.Reservation, StackItem(c.Item, 1)); err != nil {
+				return false
+			}
 		}
-		return true
-	}
-	before := w.beginLoadMutation(ci)
-	w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
-	if c.Item.ObjectID != 0 {
-		row := w.savedObjects.item(c.Item.ObjectID)
-		if row == nil || !w.savedObjects.HasRoot(row.ID, SavedObjectOwner{Kind: SavedOwnerSession, SessionHandle: c.Reservation}) {
+		if !w.addCarried(ci, StackItem(c.Item, 1)) || !w.finishLoadMutation(ci, before) {
 			return false
 		}
-		if _, err := w.savedObjects.ImportExternal(c.Reservation, StackItem(c.Item, 1)); err != nil {
-			return false
+		if c.Queued {
+			// A waiting scroll owns no order: the cast in progress keeps its own.
+			return true
 		}
-	}
-	if !w.addCarried(ci, StackItem(c.Item, 1)) || !w.finishLoadMutation(ci, before) {
-		return false
-	}
-	if c.Queued {
-		// A waiting scroll owns no order: the cast in progress keeps its own.
-		return true
 	}
 	w.clearOrder(ci)
 	if w.entities[ci].PendingOrder.Kind == PendingScroll {
@@ -397,11 +396,9 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		}
 		ci := indexOfEntity(w.entities, c.Caster)
 		if ci < 0 {
-			if !w.retireSessionObject(c.Item, c.Reservation) {
+			if !w.destroyScroll(k) {
 				k++
-				continue
 			}
-			w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 			continue
 		}
 		id, power, _ := itemCastSpell(c.Item)
@@ -534,17 +531,16 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			k++
 			continue
 		}
+		// Commit before effect callbacks: damage/Control Spirit can change
+		// actor storage. An ineffective completed cast still consumes its item.
 		state := *c
-		if !w.retireSessionObject(state.Item, state.Reservation) {
+		if !w.destroyScroll(k) {
 			// A failed reservation transaction has not completed the cast.
 			// Keep a valid retry phase without running effect callbacks.
 			c.Remaining = 1
 			k++
 			continue
 		}
-		// Commit before effect callbacks: damage/Control Spirit can change
-		// actor storage. An ineffective completed cast still consumes its item.
-		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 		w.releaseScroll(ci, state, rule, power.Signed, obs)
 		w.spendHeldScroll(state.Caster)
 		ci = indexOfEntity(w.entities, state.Caster)
