@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -63,11 +64,7 @@ func main() {
 // cannot say which draw path a shipped carrier reaches. This reads the placed
 // actors themselves.
 func sweep(root, missions string) error {
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		return err
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}
@@ -98,11 +95,7 @@ func sweep(root, missions string) error {
 }
 
 func run(root string, mission int, entityID sim.EntityID, ticks int) error {
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		return err
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}

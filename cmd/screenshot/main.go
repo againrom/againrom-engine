@@ -57,12 +57,12 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/game"
 	"againrom/pkg/ui"
 )
@@ -144,7 +144,7 @@ func run(args []string) int {
 			return 2
 		}
 		logf := func(format string, args ...any) { fmt.Printf(format+"\n", args...) }
-		if err := game.WriteRouteWitness(root, *out, size, logf, writePNG); err != nil {
+		if err := game.WriteRouteWitness(root, *out, size, logf, toolpic.WritePNG); err != nil {
 			fmt.Fprintln(os.Stderr, "screenshot:", err)
 			return 1
 		}
@@ -288,7 +288,7 @@ func finishResult(name, outDir string, c capturedFrame) result {
 	r.composed = true
 	r.note = c.note
 	path := filepath.Join(outDir, name+".png")
-	if err := writePNG(path, c.pix); err != nil {
+	if err := toolpic.WritePNG(path, c.pix); err != nil {
 		r.composed = false
 		r.err = fmt.Errorf("write %s: %w", path, err)
 		return r
@@ -332,13 +332,4 @@ func report(results []result) int {
 		return 1
 	}
 	return 0
-}
-
-func writePNG(path string, pix *image.RGBA) error {
-	fh, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer fh.Close()
-	return png.Encode(fh, pix)
 }

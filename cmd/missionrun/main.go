@@ -58,6 +58,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
@@ -476,11 +477,7 @@ func run(args []string, out io.Writer) error {
 		}
 		fmt.Fprintln(out, r)
 	} else {
-		archives, err := game.OpenArchives(root)
-		if err != nil {
-			return err
-		}
-		defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+		archives, defs, err := toolwalk.OpenInstall(root)
 		if err != nil {
 			return err
 		}

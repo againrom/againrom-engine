@@ -11,9 +11,12 @@ package main
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -40,11 +43,7 @@ func main() {
 	if root == "" {
 		die("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		die(err)
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		die(err)
 	}
@@ -91,7 +90,7 @@ func main() {
 	fmt.Printf("mission %d: actors=%d tilesize histogram=%v\n", *mission, len(ents), sortedCounts(tiles))
 
 	// The rebuild itself, at each footprint scale the mission actually holds.
-	for _, tile := range sortedKeys(tiles) {
+	for _, tile := range slices.Sorted(maps.Keys(tiles)) {
 		for _, k := range kinds {
 			kind := terrain.MarkKind(k.Spell)
 			records := terrain.EffectMarkRecords(kind, kind, 0xffff, tile)
@@ -135,15 +134,6 @@ func markTileSize(c *terrain.UnitClass) int {
 		return 1
 	}
 	return c.TileSize
-}
-
-func sortedKeys(in map[int]int) []int {
-	out := make([]int, 0, len(in))
-	for k := range in {
-		out = append(out, k)
-	}
-	sort.Ints(out)
-	return out
 }
 
 type orderedCount struct {

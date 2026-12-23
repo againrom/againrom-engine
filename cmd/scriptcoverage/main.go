@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"strconv"
+
+	"againrom/pkg/game"
 )
 
 func main() {
@@ -27,10 +29,7 @@ func runMain(args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	root := *assets
-	if root == "" {
-		root = os.Getenv("AGAINROM_ASSETS")
-	}
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
 	if root == "" {
 		return fmt.Errorf("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}

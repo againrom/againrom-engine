@@ -19,12 +19,12 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"io"
 	"os"
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/game"
 	"againrom/pkg/render/text"
 )
@@ -160,7 +160,7 @@ func render(args []string) error {
 		drawByCell(img, font, s, 0, h, fgc)
 	}
 
-	return writePNG(*outPath, magnify(img, *scale))
+	return toolpic.WritePNG(*outPath, magnify(img, *scale))
 }
 
 // cellWidth is how wide the string would be if a consumer advanced by the CELL
@@ -218,16 +218,4 @@ func parseColor(s string) (color.RGBA, error) {
 		return color.RGBA{}, fmt.Errorf("want RRGGBB, got %q", s)
 	}
 	return color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 255}, nil
-}
-
-func writePNG(name string, img image.Image) error {
-	f, err := os.Create(name)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(f, img); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
 }

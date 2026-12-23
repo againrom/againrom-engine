@@ -14,11 +14,11 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"againrom/internal/toolpic"
 	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/random"
@@ -107,7 +107,7 @@ func run() error {
 	fmt.Printf("black pixels: %s\n", blackReport(pic))
 	if *pngDir != "" {
 		out := filepath.Join(*pngDir, "shop.png")
-		if err := writePNG(out, pic); err != nil {
+		if err := toolpic.WritePNG(out, pic); err != nil {
 			return err
 		}
 		fmt.Println("wrote", out)
@@ -208,13 +208,4 @@ func parsePoint(s string) (image.Point, error) {
 		return image.Point{}, fmt.Errorf("hover %q: want X,Y", s)
 	}
 	return image.Pt(x, y), nil
-}
-
-func writePNG(path string, pic *image.RGBA) error {
-	fh, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer fh.Close()
-	return png.Encode(fh, pic)
 }

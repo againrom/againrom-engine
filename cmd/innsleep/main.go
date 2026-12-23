@@ -16,7 +16,7 @@ import (
 func main() {
 	assets := flag.String("assets", "", "read-only second-game install")
 	flag.Parse()
-	if err := run(*assets); err != nil {
+	if err := run(game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

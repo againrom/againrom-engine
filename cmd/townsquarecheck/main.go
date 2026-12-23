@@ -19,27 +19,17 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
-	"sync"
 
-	"againrom/pkg/formats/bmp"
+	"againrom/internal/toolpic"
 	"againrom/pkg/game"
-	"againrom/pkg/intmath"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
-
-// matchTolerance is the per-pixel sum of the three absolute channel
-// differences a match may carry.
-const matchTolerance = 12
-
-const separation = 4
 
 const townArtPrefix = "graphics/interface/town/"
 
@@ -89,114 +79,6 @@ func main() {
 	}
 }
 
-func readPic(src terrain.EntrySource, addr string) (*image.RGBA, int, error) {
-	raw, err := src.ReadFile(addr)
-	if err != nil {
-		return nil, 0, fmt.Errorf("%s: %w", addr, err)
-	}
-	im, err := bmp.Decode(raw)
-	if err != nil {
-		return nil, 0, fmt.Errorf("%s: %w", addr, err)
-	}
-	out := image.NewRGBA(image.Rect(0, 0, im.Width, im.Height))
-	black := 0
-	for i, c := range im.Pix {
-		o := i * 4
-		out.Pix[o], out.Pix[o+1], out.Pix[o+2], out.Pix[o+3] = c.R, c.G, c.B, 0xff
-		if c.R == 0 && c.G == 0 && c.B == 0 {
-			black++
-		}
-	}
-	return out, black, nil
-}
-
-func score(dst, patch *image.RGBA, ox, oy int) (matched, total int) {
-	pw, ph := patch.Bounds().Dx(), patch.Bounds().Dy()
-	for y := 0; y < ph; y++ {
-		po := y * patch.Stride
-		do := (oy+y)*dst.Stride + ox*4
-		for x := 0; x < pw; x++ {
-			pr, pg, pb := patch.Pix[po], patch.Pix[po+1], patch.Pix[po+2]
-			po += 4
-			if pr == 0 && pg == 0 && pb == 0 {
-				do += 4
-				continue
-			}
-			total++
-			d := diff(pr, dst.Pix[do]) + diff(pg, dst.Pix[do+1]) + diff(pb, dst.Pix[do+2])
-			do += 4
-			if d <= matchTolerance {
-				matched++
-			}
-		}
-	}
-	return matched, total
-}
-
-func diff(a, b uint8) int {
-	if a > b {
-		return int(a) - int(b)
-	}
-	return int(b) - int(a)
-}
-
-type correlation struct {
-	at       image.Point
-	fraction float64
-	next     float64
-	nextAt   image.Point
-	total    int
-}
-
-func correlate(dst, patch *image.RGBA) correlation {
-	maxX := dst.Bounds().Dx() - patch.Bounds().Dx()
-	maxY := dst.Bounds().Dy() - patch.Bounds().Dy()
-	if maxX < 0 || maxY < 0 {
-		return correlation{}
-	}
-	frac := make([][]float64, maxY+1)
-	_, total := score(dst, patch, 0, 0)
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, runtime.NumCPU())
-	for y := 0; y <= maxY; y++ {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(y int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			r := make([]float64, maxX+1)
-			for x := 0; x <= maxX; x++ {
-				m, t := score(dst, patch, x, y)
-				if t > 0 {
-					r[x] = float64(m) / float64(t)
-				}
-			}
-			frac[y] = r
-		}(y)
-	}
-	wg.Wait()
-
-	out := correlation{fraction: -1, next: -1, total: total}
-	for y, r := range frac {
-		for x, f := range r {
-			if f > out.fraction {
-				out.fraction, out.at = f, image.Pt(x, y)
-			}
-		}
-	}
-	for y, r := range frac {
-		for x, f := range r {
-			if intmath.Abs(x-out.at.X) <= separation && intmath.Abs(y-out.at.Y) <= separation {
-				continue
-			}
-			if f > out.next {
-				out.next, out.nextAt = f, image.Pt(x, y)
-			}
-		}
-	}
-	return out
-}
-
 // codeAnchor answers a pixel inside CODE's own LARGEST connected component,
 // the one nearest that component's own centroid.
 //
@@ -216,7 +98,7 @@ func correlate(dst, patch *image.RGBA) correlation {
 //
 // Connected components are found by 4-connected flood fill over the code's
 // own pixels inside box, which already bounds every pixel of that code
-// (maskBoxes). The largest component's own pixel count decides which one is
+// (toolpic.MaskBoxes). The largest component's own pixel count decides which one is
 // "the graphic"; the returned anchor is always one of ITS OWN pixels, never
 // a pixel outside it, even when that pixel is farther from box's raw
 // midpoint than a stray would have been.
@@ -277,26 +159,6 @@ func floodFillCode(mask *image.Paletted, code uint8, start image.Point, box imag
 	return comp
 }
 
-// maskBoxes answers each colour code's bounding box and pixel count.
-func maskBoxes(mask *image.Paletted) (map[uint8]image.Rectangle, map[uint8]int) {
-	boxes := map[uint8]image.Rectangle{}
-	counts := map[uint8]int{}
-	b := mask.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			c := mask.ColorIndexAt(x, y)
-			counts[c]++
-			p := image.Rect(x, y, x+1, y+1)
-			if r, ok := boxes[c]; ok {
-				boxes[c] = r.Union(p)
-			} else {
-				boxes[c] = p
-			}
-		}
-	}
-	return boxes, counts
-}
-
 func run(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("townsquarecheck", flag.ContinueOnError)
 	assets := fs.String("assets", "", "lawful game install root (or AGAINROM_ASSETS)")
@@ -316,10 +178,11 @@ func run(args []string, w io.Writer) error {
 	fmt.Fprintf(w, "root %s\n", root)
 	fail := false
 
-	main1, black, err := readPic(src, townArtPrefix+"townmain.bmp")
+	mainPic, err := toolpic.Read(src, townArtPrefix+"townmain.bmp")
 	if err != nil {
 		return err
 	}
+	main1, black := mainPic.Img, mainPic.Black
 	fmt.Fprintf(w, "townmain.bmp %dx%d black %d\n", main1.Bounds().Dx(), main1.Bounds().Dy(), black)
 
 	mraw, err := src.ReadFile(townArtPrefix + "townmask.bmp")
@@ -331,7 +194,7 @@ func run(args []string, w io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(w, "townmask.bmp %dx%d\n", mask.Bounds().Dx(), mask.Bounds().Dy())
-	boxes, counts := maskBoxes(mask)
+	boxes, counts := toolpic.MaskBoxes(mask)
 	fmt.Fprintf(w, "distinct codes %d\n", len(counts))
 	// Code 0 is the background — the whole rest of the picture, always over
 	// this threshold, and not one of the five interactive regions. It is
@@ -368,25 +231,30 @@ func run(args []string, w io.Writer) error {
 	}
 
 	// Instrument A: town_add.bmp against the description's overlay layer.
-	addPic, addBlack, err := readPic(src, townArtPrefix+"town_add.bmp")
+	add, err := toolpic.Read(src, townArtPrefix+"town_add.bmp")
 	if err != nil {
 		return err
 	}
+	addPic, addBlack := add.Img, add.Black
 	fmt.Fprintf(w, "town_add.bmp %dx%d black %d\n", addPic.Bounds().Dx(), addPic.Bounds().Dy(), addBlack)
-	ac := correlate(main1, addPic)
+	ac := toolpic.Correlate(main1, addPic)
 	mark := "ok"
-	if ac.at != layerAt("overlay") {
+	if ac.At != layerAt("overlay") {
 		mark, fail = "FAIL", true
 	}
 	fmt.Fprintf(w, "town_add best %v frac %.4f (%d total) next %.4f at %v production %v %s\n",
-		ac.at, ac.fraction, ac.total, ac.next, ac.nextAt, layerAt("overlay"), mark)
+		ac.At, ac.Fraction, ac.Total, ac.Next, ac.NextAt, layerAt("overlay"), mark)
 
 	if *pngDir != "" {
 		if err := os.MkdirAll(*pngDir, 0o755); err != nil {
 			return err
 		}
-		writePNG(filepath.Join(*pngDir, "townmain.png"), main1)
-		writePNG(filepath.Join(*pngDir, "town_add.png"), addPic)
+		if err := toolpic.WritePNG(filepath.Join(*pngDir, "townmain.png"), main1); err != nil {
+			return err
+		}
+		if err := toolpic.WritePNG(filepath.Join(*pngDir, "town_add.png"), addPic); err != nil {
+			return err
+		}
 		palette := map[uint8][3]uint8{
 			codeTavern: {255, 0, 0},
 			codeShop:   {0, 255, 0},
@@ -409,31 +277,34 @@ func run(args []string, w io.Writer) error {
 				overlay.Pix[o+2] = uint8((uint16(overlay.Pix[o+2]) + uint16(col[2])) / 2)
 			}
 		}
-		writePNG(filepath.Join(*pngDir, "mask-overlay.png"), overlay)
+		if err := toolpic.WritePNG(filepath.Join(*pngDir, "mask-overlay.png"), overlay); err != nil {
+			return err
+		}
 	}
 
 	// Instrument A and B, per label: where it sits (correlation) and which
 	// mask code dominates underneath it (the raster).
 	labelDomCode := [3]uint8{}
 	for i, addr := range labelAddr {
-		p, pblack, err := readPic(src, addr)
+		loaded, err := toolpic.Read(src, addr)
 		if err != nil {
 			return err
 		}
+		p, pblack := loaded.Img, loaded.Black
 		fmt.Fprintf(w, "%s %dx%d black %d\n", labelName[i], p.Bounds().Dx(), p.Bounds().Dy(), pblack)
-		c := correlate(main1, p)
+		c := toolpic.Correlate(main1, p)
 		want := layerAt(labelArt[i])
 		mark := "ok"
-		if c.at != want {
+		if c.At != want {
 			mark, fail = "FAIL", true
 		}
 		fmt.Fprintf(w, "%s best %v frac %.4f (%d total) next %.4f at %v production %v %s\n",
-			labelName[i], c.at, c.fraction, c.total, c.next, c.nextAt, want, mark)
+			labelName[i], c.At, c.Fraction, c.Total, c.Next, c.NextAt, want, mark)
 
 		codeCount := map[uint8]int{}
 		for y := 0; y < p.Bounds().Dy(); y++ {
 			for x := 0; x < p.Bounds().Dx(); x++ {
-				mx, my := c.at.X+x, c.at.Y+y
+				mx, my := c.At.X+x, c.At.Y+y
 				if mx < 0 || my < 0 || mx >= mask.Bounds().Dx() || my >= mask.Bounds().Dy() {
 					continue
 				}
@@ -455,14 +326,18 @@ func run(args []string, w io.Writer) error {
 			labelName[i], dom, domN, p.Bounds().Dx()*p.Bounds().Dy(), wantCode[i], mark)
 
 		if *pngDir != "" {
-			writePNG(filepath.Join(*pngDir, labelName[i]+"-label.png"), p)
+			if err := toolpic.WritePNG(filepath.Join(*pngDir, labelName[i]+"-label.png"), p); err != nil {
+				return err
+			}
 			crop := image.NewRGBA(p.Bounds())
 			for y := 0; y < p.Bounds().Dy(); y++ {
-				do := (c.at.Y+y)*main1.Stride + c.at.X*4
+				do := (c.At.Y+y)*main1.Stride + c.At.X*4
 				co := y * crop.Stride
 				copy(crop.Pix[co:co+p.Bounds().Dx()*4], main1.Pix[do:do+p.Bounds().Dx()*4])
 			}
-			writePNG(filepath.Join(*pngDir, labelName[i]+"-basecrop.png"), crop)
+			if err := toolpic.WritePNG(filepath.Join(*pngDir, labelName[i]+"-basecrop.png"), crop); err != nil {
+				return err
+			}
 			diffImg := image.NewRGBA(p.Bounds())
 			for y := 0; y < p.Bounds().Dy(); y++ {
 				po := y * p.Stride
@@ -484,7 +359,9 @@ func run(args []string, w io.Writer) error {
 					do += 4
 				}
 			}
-			writePNG(filepath.Join(*pngDir, labelName[i]+"-diff.png"), diffImg)
+			if err := toolpic.WritePNG(filepath.Join(*pngDir, labelName[i]+"-diff.png"), diffImg); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -515,7 +392,7 @@ func run(args []string, w io.Writer) error {
 		codeGate:   {ui.TownSquareControlDoor, 3},
 		codeStatue: {ui.TownSquareControlMenu, 0},
 	}
-	scene, err := squareScene(root)
+	_, scene, err := openSquare(root)
 	if err != nil {
 		return err
 	}
@@ -581,26 +458,27 @@ func run(args []string, w io.Writer) error {
 	return nil
 }
 
-// squareScene answers the production square scene of a freshly started
+// openSquare answers the town screen and the production square scene of a freshly started
 // campaign town.
-func squareScene(root string) (ui.TownSquareScene, error) {
+func openSquare(root string) (ui.TownScreen, ui.TownSquareScene, error) {
 	f, err := game.NewFrontEnd(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if f.Town == nil {
-		return nil, fmt.Errorf("the front end started with no town")
+		return nil, nil, fmt.Errorf("the front end started with no town")
 	}
 	f.Town.Arrive()
-	as, ok := f.TownScreen().(ui.TownSquareArtScreen)
+	screen := f.TownScreen()
+	as, ok := screen.(ui.TownSquareArtScreen)
 	if !ok {
-		return nil, fmt.Errorf("the town screen does not implement TownSquareArtScreen")
+		return nil, nil, fmt.Errorf("the town screen does not implement TownSquareArtScreen")
 	}
 	v := as.TownSquareView()
 	if v.Scene == nil {
-		return nil, fmt.Errorf("the town screen's square has no scene")
+		return nil, nil, fmt.Errorf("the town screen's square has no scene")
 	}
-	return v.Scene, nil
+	return screen, v.Scene, nil
 }
 
 // sameRGBA compares two images pixel for pixel over their shared bounds size.
@@ -633,24 +511,11 @@ var codeDoorName = map[uint8]string{
 // the screen in is read back from Header(), a call this loop never fed the
 // index into, so the check does not compare a value with itself.
 func driveDoor(root string, code uint8, mid image.Point, w io.Writer) (bool, error) {
-	f, err := game.NewFrontEnd(root)
+	screen, scene, err := openSquare(root)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("drive: %w", err)
 	}
-	if f.Town == nil {
-		return false, fmt.Errorf("drive: the front end started with no town")
-	}
-	f.Town.Arrive()
-	screen := f.TownScreen()
-	as, ok := screen.(ui.TownSquareArtScreen)
-	if !ok {
-		return false, fmt.Errorf("drive: the town screen does not implement TownSquareArtScreen")
-	}
-	v := as.TownSquareView()
-	if v.Scene == nil {
-		return false, fmt.Errorf("drive: the town screen's square has no scene")
-	}
-	c, hit := v.Scene.ControlAt(mid)
+	c, hit := scene.ControlAt(mid)
 	if !hit || c.Kind != ui.TownSquareControlDoor {
 		fmt.Fprintf(w, "FAIL drive code %d at %v: production hit-test answers no door\n", code, mid)
 		return true, nil
@@ -673,24 +538,11 @@ func driveDoor(root string, code uint8, mid image.Point, w io.Writer) (bool, err
 // (0143) — so this stops at the resolved kind, which pkg/ui/townsquare_test.go
 // carries the rest of (TestTownSquareStatueClickOpensTheMiniMenu).
 func driveStatue(root string, mid image.Point, w io.Writer) (bool, error) {
-	f, err := game.NewFrontEnd(root)
+	_, scene, err := openSquare(root)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("drive: %w", err)
 	}
-	if f.Town == nil {
-		return false, fmt.Errorf("drive: the front end started with no town")
-	}
-	f.Town.Arrive()
-	screen := f.TownScreen()
-	as, ok := screen.(ui.TownSquareArtScreen)
-	if !ok {
-		return false, fmt.Errorf("drive: the town screen does not implement TownSquareArtScreen")
-	}
-	v := as.TownSquareView()
-	if v.Scene == nil {
-		return false, fmt.Errorf("drive: the town screen's square has no scene")
-	}
-	c, hit := v.Scene.ControlAt(mid)
+	c, hit := scene.ControlAt(mid)
 	mark := "ok"
 	bad := false
 	if !hit || c.Kind != ui.TownSquareControlMenu {
@@ -698,17 +550,4 @@ func driveStatue(root string, mid image.Point, w io.Writer) (bool, error) {
 	}
 	fmt.Fprintf(w, "drive statue at %v -> kind %d, want menu %s\n", mid, c.Kind, mark)
 	return bad, nil
-}
-
-func writePNG(path string, img image.Image) {
-	f, err := os.Create(path)
-	if err != nil {
-		panic(err)
-	}
-	if err := png.Encode(f, img); err != nil {
-		panic(err)
-	}
-	if err := f.Close(); err != nil {
-		panic(err)
-	}
 }

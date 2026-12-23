@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"againrom/internal/toolbytes"
 )
 
 // minimalALM builds the smallest accepted synthetic stream from the container
@@ -129,7 +131,7 @@ func TestFirstDiff(t *testing.T) {
 		{"prefix b shorter", []byte{1, 2, 3}, []byte{1}, 1},
 	}
 	for _, tc := range cases {
-		if got := firstDiff(tc.a, tc.b); got != tc.want {
+		if got := toolbytes.FirstDiff(tc.a, tc.b); got != tc.want {
 			t.Errorf("%s: firstDiff = %d, want %d", tc.name, got, tc.want)
 		}
 	}

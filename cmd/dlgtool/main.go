@@ -63,17 +63,18 @@ func run(args []string, out io.Writer) error {
 	}
 	fs := flag.NewFlagSet("dlgtool", flag.ContinueOnError)
 	fs.SetOutput(out)
-	assets := fs.String("assets", os.Getenv("AGAINROM_ASSETS"), "path to a lawful game install")
+	assets := fs.String("assets", "", "path to a lawful game install (or AGAINROM_ASSETS)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
 		return fmt.Errorf("usage: dlgtool census [-assets DIR]")
 	}
-	if *assets == "" {
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
+	if root == "" {
 		return fmt.Errorf("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}
-	a, err := game.OpenArchives(*assets)
+	a, err := game.OpenArchives(root)
 	if err != nil {
 		return err
 	}

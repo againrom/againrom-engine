@@ -12,12 +12,14 @@ import (
 
 	"againrom/pkg/formats/res"
 	"againrom/pkg/formats/wav"
+	"againrom/pkg/game"
 )
 
 func main() {
 	root := flag.String("root", "", "read-only install root")
 	prefix := flag.String("frames-prefix", "", "print decoded frame counts under this archive path")
 	flag.Parse()
+	*root = game.ResolveAssetRoot(*root, os.Getenv("AGAINROM_ASSETS"))
 	if *root == "" || flag.NArg() != 0 {
 		fmt.Fprintln(os.Stderr, "usage: wavcheck -root <install> [-frames-prefix <archive path>]")
 		os.Exit(2)

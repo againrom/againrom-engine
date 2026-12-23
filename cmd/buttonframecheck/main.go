@@ -20,131 +20,13 @@ import (
 	"image"
 	"io"
 	"os"
-	"runtime"
-	"sync"
 
+	"againrom/internal/toolpic"
 	"againrom/internal/toolwalk"
-	"againrom/pkg/formats/bmp"
 	"againrom/pkg/game"
-	"againrom/pkg/intmath"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
-
-const matchTolerance = 12
-const separation = 4
-
-type pic struct {
-	img   *image.RGBA
-	black int
-}
-
-func (p pic) w() int { return p.img.Bounds().Dx() }
-func (p pic) h() int { return p.img.Bounds().Dy() }
-
-func readPic(src terrain.EntrySource, addr string) (pic, error) {
-	raw, err := src.ReadFile(addr)
-	if err != nil {
-		return pic{}, fmt.Errorf("%s: %w", addr, err)
-	}
-	im, err := bmp.Decode(raw)
-	if err != nil {
-		return pic{}, fmt.Errorf("%s: %w", addr, err)
-	}
-	out := pic{img: im.RGBA()}
-	for _, c := range im.Pix {
-		if c == (bmp.Color{}) {
-			out.black++
-		}
-	}
-	return out, nil
-}
-
-func diff(a, b uint8) int {
-	if a > b {
-		return int(a) - int(b)
-	}
-	return int(b) - int(a)
-}
-
-func score(dst, patch *image.RGBA, ox, oy int) (matched, total int) {
-	pw, ph := patch.Bounds().Dx(), patch.Bounds().Dy()
-	for y := 0; y < ph; y++ {
-		po := y * patch.Stride
-		do := (oy+y)*dst.Stride + ox*4
-		for x := 0; x < pw; x++ {
-			pr, pg, pb := patch.Pix[po], patch.Pix[po+1], patch.Pix[po+2]
-			po += 4
-			if pr == 0 && pg == 0 && pb == 0 {
-				do += 4
-				continue
-			}
-			total++
-			d := diff(pr, dst.Pix[do]) + diff(pg, dst.Pix[do+1]) + diff(pb, dst.Pix[do+2])
-			do += 4
-			if d <= matchTolerance {
-				matched++
-			}
-		}
-	}
-	return matched, total
-}
-
-type correlation struct {
-	at       image.Point
-	fraction float64
-	next     float64
-	nextAt   image.Point
-	total    int
-}
-
-func correlate(dst, patch *image.RGBA) correlation {
-	maxX := dst.Bounds().Dx() - patch.Bounds().Dx()
-	maxY := dst.Bounds().Dy() - patch.Bounds().Dy()
-	if maxX < 0 || maxY < 0 {
-		return correlation{}
-	}
-	frac := make([][]float64, maxY+1)
-	_, total := score(dst, patch, 0, 0)
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, runtime.NumCPU())
-	for y := 0; y <= maxY; y++ {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(y int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			r := make([]float64, maxX+1)
-			for x := 0; x <= maxX; x++ {
-				m, t := score(dst, patch, x, y)
-				if t > 0 {
-					r[x] = float64(m) / float64(t)
-				}
-			}
-			frac[y] = r
-		}(y)
-	}
-	wg.Wait()
-	out := correlation{fraction: -1, next: -1, total: total}
-	for y, r := range frac {
-		for x, f := range r {
-			if f > out.fraction {
-				out.fraction, out.at = f, image.Pt(x, y)
-			}
-		}
-	}
-	for y, r := range frac {
-		for x, f := range r {
-			if intmath.Abs(x-out.at.X) <= separation && intmath.Abs(y-out.at.Y) <= separation {
-				continue
-			}
-			if f > out.next {
-				out.next, out.nextAt = f, image.Pt(x, y)
-			}
-		}
-	}
-	return out
-}
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -217,31 +99,31 @@ func checkRoom(w io.Writer, src terrain.EntrySource, name string, kind ui.TownSu
 	if decoded != nil && len(decoded) != len(buttonPrefixes) {
 		return false, fmt.Errorf("%s: %d decoded rectangles for %d buttons", name, len(decoded), len(buttonPrefixes))
 	}
-	area, err := readPic(src, areaAddr)
+	area, err := toolpic.Read(src, areaAddr)
 	if err != nil {
 		return false, err
 	}
-	fmt.Fprintf(w, "%s area %s %dx%d\n", name, areaAddr, area.w(), area.h())
+	fmt.Fprintf(w, "%s area %s %dx%d\n", name, areaAddr, area.W(), area.H())
 	fail := false
 	for i, prefix := range buttonPrefixes {
 		var at image.Point
 		for state, suffix := range []string{"off.bmp", "on.bmp"} {
 			addr := prefix + suffix
-			p, err := readPic(src, addr)
+			p, err := toolpic.Read(src, addr)
 			if err != nil {
 				return false, err
 			}
-			c := correlate(area.img, p.img)
+			c := toolpic.Correlate(area.Img, p.Img)
 			ratio := "inf"
-			if c.next > 0 {
-				ratio = fmt.Sprintf("%.1fx", c.fraction/c.next)
+			if c.Next > 0 {
+				ratio = fmt.Sprintf("%.1fx", c.Fraction/c.Next)
 			}
 			fmt.Fprintf(w, "%s button %d %s %dx%d at %v frac %.4f next %.4f at %v ratio %s black %d/%d\n",
-				name, i, addr, p.w(), p.h(), c.at, c.fraction, c.next, c.nextAt, ratio, p.black, p.w()*p.h())
+				name, i, addr, p.W(), p.H(), c.At, c.Fraction, c.Next, c.NextAt, ratio, p.Black, p.W()*p.H())
 			if state == 0 {
-				at = c.at
-			} else if c.at != at {
-				fmt.Fprintf(w, "FAIL %s button %d: off lands at %v, on at %v\n", name, i, at, c.at)
+				at = c.At
+			} else if c.At != at {
+				fmt.Fprintf(w, "FAIL %s button %d: off lands at %v, on at %v\n", name, i, at, c.At)
 				fail = true
 			}
 		}
@@ -270,28 +152,28 @@ func checkRoom(w io.Writer, src terrain.EntrySource, name string, kind ui.TownSu
 }
 
 func checkShop(w io.Writer, src terrain.EntrySource) (bool, error) {
-	menu, err := readPic(src, "graphics/interface/shopmenu.bmp")
+	menu, err := toolpic.Read(src, "graphics/interface/shopmenu.bmp")
 	if err != nil {
 		return false, err
 	}
-	fmt.Fprintf(w, "shop area graphics/interface/shopmenu.bmp %dx%d\n", menu.w(), menu.h())
+	fmt.Fprintf(w, "shop area graphics/interface/shopmenu.bmp %dx%d\n", menu.W(), menu.H())
 	fail := false
 	origin := ui.TownWideUpperRegion.Min
 	for i := 1; i <= 4; i++ {
 		addr := fmt.Sprintf("graphics/interface/shopbutton%d.bmp", i)
-		p, err := readPic(src, addr)
+		p, err := toolpic.Read(src, addr)
 		if err != nil {
 			return false, err
 		}
-		c := correlate(menu.img, p.img)
+		c := toolpic.Correlate(menu.Img, p.Img)
 		ratio := "inf"
-		if c.next > 0 {
-			ratio = fmt.Sprintf("%.1fx", c.fraction/c.next)
+		if c.Next > 0 {
+			ratio = fmt.Sprintf("%.1fx", c.Fraction/c.Next)
 		}
 		fmt.Fprintf(w, "shop button %d %s %dx%d at %v frac %.4f next %.4f at %v ratio %s black %d/%d\n",
-			i-1, addr, p.w(), p.h(), c.at, c.fraction, c.next, c.nextAt, ratio, p.black, p.w()*p.h())
+			i-1, addr, p.W(), p.H(), c.At, c.Fraction, c.Next, c.NextAt, ratio, p.Black, p.W()*p.H())
 		want := ui.ShopButtonRect(i - 1)
-		got := image.Rect(c.at.X, c.at.Y, c.at.X+p.w(), c.at.Y+p.h()).Add(origin)
+		got := image.Rect(c.At.X, c.At.Y, c.At.X+p.W(), c.At.Y+p.H()).Add(origin)
 		mark := "ok"
 		if got != want {
 			mark, fail = "FAIL", true
@@ -325,15 +207,15 @@ func checkShop(w io.Writer, src terrain.EntrySource) (bool, error) {
 // both preserved roots.
 func checkChargen(w io.Writer, src terrain.EntrySource) error {
 	addr := "graphics/interface/chrgen/buttonsarea.bmp"
-	p, err := readPic(src, addr)
+	p, err := toolpic.Read(src, addr)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "chargen area %s %dx%d\n", addr, p.w(), p.h())
+	fmt.Fprintf(w, "chargen area %s %dx%d\n", addr, p.W(), p.H())
 	const borderAvg = 40 // a row/column whose mean channel sum exceeds this is gilt trim, not a well interior
-	rows := rowBrightness(p.img)
+	rows := rowBrightness(p.Img)
 	for _, seg := range segments(rows, borderAvg, 20) {
-		cols := colBrightness(p.img, seg[0], seg[1])
+		cols := colBrightness(p.Img, seg[0], seg[1])
 		colSegs := segments(cols, borderAvg, 40)
 		fmt.Fprintf(w, "chargen well y=[%d,%d) x-segments=%v\n", seg[0], seg[1], colSegs)
 	}

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/game"
@@ -235,11 +236,7 @@ func missionNames(archives *game.Archives) ([]struct {
 }
 
 func loadCoverage(root string) (*coverageResult, []*loadedMap, error) {
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return nil, nil, err
 	}

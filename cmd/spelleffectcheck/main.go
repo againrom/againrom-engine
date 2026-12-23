@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/game"
@@ -25,12 +26,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "spelleffectcheck: no asset root: pass -assets or set AGAINROM_ASSETS")
 		os.Exit(1)
 	}
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "spelleffectcheck:", err)
-		os.Exit(1)
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "spelleffectcheck:", err)
 		os.Exit(1)

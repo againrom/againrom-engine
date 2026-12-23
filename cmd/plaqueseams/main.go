@@ -31,13 +31,13 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/game"
 	"againrom/pkg/intmath"
@@ -90,13 +90,13 @@ func run(args []string, w io.Writer) error {
 	}
 
 	for _, room := range rooms {
-		plaque, err := readPic(src, room.addr)
+		plaque, err := toolpic.ReadBMP(src, room.addr)
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(w, "\n%s buttonsarea %dx%d\n", room.label, plaque.Width, plaque.Height)
 		for _, sAddr := range strips {
-			strip, err := readPic(src, sAddr)
+			strip, err := toolpic.ReadBMP(src, sAddr)
 			if err != nil {
 				fmt.Fprintf(w, "  %s: %v\n", sAddr, err)
 				continue
@@ -160,13 +160,13 @@ func family242(src *vfs.FS, w io.Writer, pngDir string) error {
 	}
 	fmt.Fprintf(w, "\n242-row column-pane population, both join directions\n")
 	for _, b := range bodies {
-		body, err := readPic(src, b.addr)
+		body, err := toolpic.ReadBMP(src, b.addr)
 		if err != nil {
 			fmt.Fprintf(w, "  %s: %v\n", b.addr, err)
 			continue
 		}
 		for _, s := range strips {
-			strip, err := readPic(src, s.addr)
+			strip, err := toolpic.ReadBMP(src, s.addr)
 			if err != nil {
 				fmt.Fprintf(w, "  %s: %v\n", s.addr, err)
 				continue
@@ -204,12 +204,12 @@ func familyLeftColumn238(src *vfs.FS, w io.Writer) error {
 	}
 	fmt.Fprintf(w, "\n238-row left-column population\n")
 	for _, p := range pairs {
-		body, err := readPic(src, p.body.addr)
+		body, err := toolpic.ReadBMP(src, p.body.addr)
 		if err != nil {
 			fmt.Fprintf(w, "  %s: %v\n", p.body.addr, err)
 			continue
 		}
-		strip, err := readPic(src, p.strip.addr)
+		strip, err := toolpic.ReadBMP(src, p.strip.addr)
 		if err != nil {
 			fmt.Fprintf(w, "  %s: %v\n", p.strip.addr, err)
 			continue
@@ -230,15 +230,15 @@ func familyLeftColumn238(src *vfs.FS, w io.Writer) error {
 // of each half against inn/ruover.bmp and chrgen/buttonsarea.bmp over the
 // WHOLE sub-image, not only the border column seamScore reads.
 func shopmenuSelfCheck(src *vfs.FS, w io.Writer) error {
-	menu, err := readPic(src, ifacePrefix+"shopmenu.bmp")
+	menu, err := toolpic.ReadBMP(src, ifacePrefix+"shopmenu.bmp")
 	if err != nil {
 		return err
 	}
-	ruover, err := readPic(src, ifacePrefix+"inn/ruover.bmp")
+	ruover, err := toolpic.ReadBMP(src, ifacePrefix+"inn/ruover.bmp")
 	if err != nil {
 		return err
 	}
-	buttons, err := readPic(src, ifacePrefix+"chrgen/buttonsarea.bmp")
+	buttons, err := toolpic.ReadBMP(src, ifacePrefix+"chrgen/buttonsarea.bmp")
 	if err != nil {
 		return err
 	}
@@ -303,18 +303,6 @@ func census(src *vfs.FS, w io.Writer) error {
 	return nil
 }
 
-func readPic(src *vfs.FS, addr string) (*bmp.Image, error) {
-	raw, err := src.ReadFile(addr)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	im, err := bmp.Decode(raw)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	return im, nil
-}
-
 // seamScore is the mean per-channel absolute difference between the strip's
 // own rightmost column (x=15) and the plaque's own leftmost column (x=0) —
 // the two columns that sit immediately either side of x=480 once the strip
@@ -347,12 +335,7 @@ func writeComposite(dir, room, stripAddr string, strip, plaque *bmp.Image) error
 	draw.Draw(seam, image.Rect(16, 0, 176, h), plaque.RGBA(), image.Point{}, draw.Src)
 	scaled := scale4x(seam)
 	name := filepath.Join(dir, fmt.Sprintf("seam-%s-%s.png", room, stripFile))
-	f, err := os.Create(name)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return png.Encode(f, scaled)
+	return toolpic.WritePNG(name, scaled)
 }
 
 func scale4x(src *image.RGBA) *image.RGBA {

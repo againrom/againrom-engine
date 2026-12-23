@@ -6,6 +6,7 @@ import (
 	"os"
 	"sort"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -17,14 +18,9 @@ func main() {
 	flag.Parse()
 
 	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
-	archives, err := game.OpenArchives(root)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
-		fmt.Println("archives:", err)
-		return
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
-	if err != nil {
-		fmt.Println("definitions:", err)
+		fmt.Println(err)
 		return
 	}
 	table := defs.Table

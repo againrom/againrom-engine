@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
@@ -47,15 +48,7 @@ func run(args []string, out io.Writer) error {
 	if root == "" {
 		return fmt.Errorf("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		return err
-	}
-	// LoadDefinitions is pkg/game/table.go's own one walk of data.bin — the
-	// SAME databin.Parse of the SAME archive member the placement loader
-	// itself reads (table.go's tableAddress), so this tool measures the
-	// install the game would load, never a second read of its own invention.
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	_, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}

@@ -7,8 +7,10 @@ package main
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -43,15 +45,6 @@ func byID(rows []divledger.Row) map[string]divledger.Row {
 		m[r.ID()] = r
 	}
 	return m
-}
-
-func sortedKeys(m map[string]divledger.Row) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func main() {
@@ -104,7 +97,7 @@ func main() {
 		columns []string
 	}
 	var diffs []diff
-	for _, id := range sortedKeys(oldByID) {
+	for _, id := range slices.Sorted(maps.Keys(oldByID)) {
 		nr, ok := newByID[id]
 		if !ok {
 			continue

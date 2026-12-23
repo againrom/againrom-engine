@@ -29,10 +29,7 @@ func run(args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	root := *assets
-	if root == "" {
-		root = os.Getenv("AGAINROM_ASSETS")
-	}
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
 	if root == "" {
 		return fmt.Errorf("pass -assets or set AGAINROM_ASSETS to a ROM2 install root")
 	}

@@ -10,9 +10,11 @@ package main
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
@@ -29,11 +31,7 @@ func main() {
 	if root == "" {
 		die("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		die(err)
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		die(err)
 	}
@@ -73,7 +71,7 @@ func main() {
 			}
 		}
 		fmt.Printf("overlay spell %2d  picture %2d  sheet frames=%d phases=%d  drawn frames=%v\n",
-			id, picture, len(sheet.Frames), sheet.Phases, sortedKeys(reached))
+			id, picture, len(sheet.Frames), sheet.Phases, slices.Sorted(maps.Keys(reached)))
 	}
 
 	// Every installed area row, cast for real in this mission's own world, with
@@ -129,15 +127,6 @@ func castAndCollect(started *game.Mission, rule sim.SpellRule) (stages, cells in
 		count(sim.StepReported(fresh, nil))
 	}
 	return stages, cells
-}
-
-func sortedKeys(in map[int]bool) []int {
-	out := make([]int, 0, len(in))
-	for k := range in {
-		out = append(out, k)
-	}
-	sort.Ints(out)
-	return out
 }
 
 func die(v any) {

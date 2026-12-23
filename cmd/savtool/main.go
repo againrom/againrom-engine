@@ -39,6 +39,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/sav"
 )
 
@@ -446,7 +447,7 @@ func verify(out io.Writer, paths []string) error {
 			continue
 		}
 		got := f.Marshal()
-		if d := firstDiff(b, got); d < 0 {
+		if d := toolbytes.FirstDiff(b, got); d < 0 {
 			same++
 			fmt.Fprintf(out, "%-64s identical (%d bytes)\n", path, len(b))
 		} else {
@@ -458,25 +459,6 @@ func verify(out io.Writer, paths []string) error {
 		return fmt.Errorf("%d of %d files did not round-trip", total-same, total)
 	}
 	return nil
-}
-
-// firstDiff answers the first offset at which two slices differ, or -1. A length
-// difference at the end of an otherwise equal prefix reports at the shorter
-// length, which is where a reader would notice it.
-func firstDiff(a, b []byte) int {
-	n := len(a)
-	if len(b) < n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		if a[i] != b[i] {
-			return i
-		}
-	}
-	if len(a) != len(b) {
-		return n
-	}
-	return -1
 }
 
 func set(out io.Writer, args []string) error {

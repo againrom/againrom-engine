@@ -27,12 +27,13 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 
+	"againrom/internal/toolpic"
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
@@ -64,7 +65,9 @@ func run(args []string, out io.Writer) error {
 	if root == "" {
 		return fmt.Errorf("no asset root: pass -assets or set AGAINROM_ASSETS")
 	}
-	archives, err := game.OpenArchives(root)
+	// The party's hero is armed out of the SAME walk of the same file the
+	// placements resolve against, so the tool and the game start one party.
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}
@@ -73,12 +76,6 @@ func run(args []string, out io.Writer) error {
 		return err
 	}
 	units, err := game.LoadUnits(archives.Containers)
-	if err != nil {
-		return err
-	}
-	// The party's hero is armed out of the SAME walk of the same file the
-	// placements resolve against, so the tool and the game start one party.
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
 	if err != nil {
 		return err
 	}
@@ -270,13 +267,7 @@ func report(out io.Writer, l ui.PanelLayout, f *text.Font, sub subject, dir stri
 		return
 	}
 	path := filepath.Join(dir, fmt.Sprintf("panel-%s-%d.png", sub.kind, sub.s.ID))
-	fh, err := os.Create(path)
-	if err != nil {
-		fmt.Fprintln(out, "         png:", err)
-		return
-	}
-	defer fh.Close()
-	if err := png.Encode(fh, img); err != nil {
+	if err := toolpic.WritePNG(path, img); err != nil {
 		fmt.Fprintln(out, "         png:", err)
 		return
 	}

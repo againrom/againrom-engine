@@ -26,10 +26,10 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"os"
 	"path/filepath"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/formats/res"
 	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
@@ -109,7 +109,7 @@ func doPNG(archivePath, entryPath, dir string) error {
 		}
 		img := f.RGBA(table)
 		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
-		if err := writePNG(name, img); err != nil {
+		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}
 		written++
@@ -142,7 +142,7 @@ func doPNG16A(archivePath, entryPath, dir string) error {
 		}
 		img := f.RGBA(sprite.Palette)
 		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
-		if err := writePNG(name, img); err != nil {
+		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}
 		written++
@@ -184,7 +184,7 @@ func doPNG16(archivePath, entryPath, dir string) error {
 			}
 		}
 		name := filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))
-		if err := writePNG(name, img); err != nil {
+		if err := toolpic.WritePNG(name, img); err != nil {
 			return err
 		}
 		written++
@@ -215,16 +215,4 @@ func viewTable(s *spr256.Sprite) *[256]color.RGBA {
 		ramp[i] = color.RGBA{R: uint8(i), G: uint8(i), B: uint8(i), A: 0xFF}
 	}
 	return &ramp
-}
-
-func writePNG(name string, img image.Image) error {
-	out, err := os.Create(name)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(out, img); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }

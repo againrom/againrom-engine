@@ -95,6 +95,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolbytes"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/res"
@@ -368,23 +369,4 @@ func formatValue(v reflect.Value) (string, error) {
 	}
 }
 
-func quote(s string) string { return `"` + escapeBytes(s) + `"` }
-
-// escapeBytes renders s's bytes under the convention regtool fixes (0011
-// AC-10): a byte in 0x20-0x7E prints as itself and every other byte prints as
-// \xNN, two lower-case hex digits, always two. A registry string holds the
-// registry's own bytes in an encoding this project maps nowhere, so this is the
-// only function here that turns one into a character, and the output is pure
-// ASCII by construction.
-func escapeBytes(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 0x20 && c <= 0x7e {
-			b.WriteByte(c)
-		} else {
-			fmt.Fprintf(&b, `\x%02x`, c)
-		}
-	}
-	return b.String()
-}
+func quote(s string) string { return `"` + toolbytes.Escape(s) + `"` }

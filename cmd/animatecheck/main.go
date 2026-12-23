@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -13,7 +14,7 @@ import (
 func main() {
 	root := flag.String("assets", "", "read-only second-game install root")
 	flag.Parse()
-	if err := run(*root); err != nil {
+	if err := run(game.ResolveAssetRoot(*root, os.Getenv("AGAINROM_ASSETS"))); err != nil {
 		fmt.Fprintln(os.Stderr, "animatecheck:", err)
 		os.Exit(1)
 	}
@@ -21,13 +22,9 @@ func main() {
 
 func run(root string) error {
 	if root == "" {
-		return fmt.Errorf("pass -assets")
+		return fmt.Errorf("pass -assets or set AGAINROM_ASSETS")
 	}
-	a, err := game.OpenArchives(root)
-	if err != nil {
-		return err
-	}
-	d, err := game.LoadDefinitionsOf(a.Containers, a.Base.Profile)
+	_, d, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}

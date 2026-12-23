@@ -37,10 +37,7 @@ var missions = []int{
 func main() {
 	assets := flag.String("assets", "", "game asset root (default $AGAINROM_ASSETS)")
 	flag.Parse()
-	root := *assets
-	if root == "" {
-		root = os.Getenv("AGAINROM_ASSETS")
-	}
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
 	if root == "" {
 		fmt.Fprintln(os.Stderr, "rotationcensus: pass -assets or set AGAINROM_ASSETS to a lawful install root")
 		os.Exit(2)

@@ -148,13 +148,13 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
 	"io"
 	"math"
 	"os"
-	"path/filepath"
 	"sort"
 
+	"againrom/internal/toolpic"
+	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/game"
 	"againrom/pkg/render/terrain"
@@ -258,7 +258,7 @@ func run(args []string, out io.Writer) error {
 		return fmt.Errorf("-structures requires -scale 1 (structure art is not resampled)")
 	}
 
-	archivePath, err := resolveArchive(*assets, *graphics)
+	archivePath, err := toolwalk.ArchivePath(*assets, *graphics, graphicsArchive, "-graphics")
 	if err != nil {
 		return err
 	}
@@ -546,7 +546,7 @@ func run(args []string, out io.Writer) error {
 		}
 	}
 
-	if err := writePNG(*outPath, render.Image); err != nil {
+	if err := toolpic.WritePNG(*outPath, render.Image); err != nil {
 		return err
 	}
 
@@ -575,7 +575,7 @@ func run(args []string, out io.Writer) error {
 // a lawful install, one map per invocation (SC-9).
 //
 // The three flags are render's own, resolved by the same helper: the archive
-// through resolveArchive — -graphics winning, else <root>/graphics.res
+// through toolwalk.ArchivePath — -graphics winning, else <root>/graphics.res
 // with the root from -assets or AGAINROM_ASSETS — and the map a host path.
 //
 // Every failure returns an error and main exits non-zero, because the census
@@ -595,7 +595,7 @@ func runUnits(args []string, out io.Writer) error {
 		return fmt.Errorf("-map is required\n%s", unitsUsage)
 	}
 
-	archivePath, err := resolveArchive(*assets, *graphics)
+	archivePath, err := toolwalk.ArchivePath(*assets, *graphics, graphicsArchive, "-graphics")
 	if err != nil {
 		return err
 	}
@@ -660,7 +660,7 @@ func runUnitAnim(args []string, out io.Writer) error {
 		return fmt.Errorf("%v\n%s", err, unitanimUsage)
 	}
 
-	archivePath, err := resolveArchive(*assets, *graphics)
+	archivePath, err := toolwalk.ArchivePath(*assets, *graphics, graphicsArchive, "-graphics")
 	if err != nil {
 		return err
 	}
@@ -811,20 +811,6 @@ func resolveLight(m *alm.Map, mapLight bool, theta float64, ambient, rangeByte i
 	return light
 }
 
-// resolveArchive locates graphics.res. An explicit -graphics path wins; failing
-// that the archive is looked up under the configured asset root, which comes
-// from -assets or AGAINROM_ASSETS and is never hardcoded.
-func resolveArchive(assetsFlag, graphicsFlag string) (string, error) {
-	if graphicsFlag != "" {
-		return graphicsFlag, nil
-	}
-	root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS"))
-	if root == "" {
-		return "", fmt.Errorf("no asset root configured; pass -assets, set AGAINROM_ASSETS, or give -graphics")
-	}
-	return game.InstallFile(root, graphicsArchive)
-}
-
 func mapOpener(assetsFlag string) func([]byte) (*alm.Map, error) {
 	if root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS")); root != "" {
 		if match, err := game.DetectBase(root); err == nil {
@@ -832,18 +818,6 @@ func mapOpener(assetsFlag string) func([]byte) (*alm.Map, error) {
 		}
 	}
 	return alm.Open
-}
-
-func writePNG(name string, img image.Image) error {
-	f, err := os.Create(name)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(f, img); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
 }
 
 // runStructures is the STRUCTURE CORPUS CENSUS — AC-10's harness.
@@ -882,7 +856,7 @@ func runStructures(args []string, out io.Writer) error {
 		return fmt.Errorf("-map is required\n%s", structuresUsage)
 	}
 
-	archivePath, err := resolveArchive(*assets, *graphics)
+	archivePath, err := toolwalk.ArchivePath(*assets, *graphics, graphicsArchive, "-graphics")
 	if err != nil {
 		return err
 	}
@@ -951,7 +925,7 @@ func runStructures(args []string, out io.Writer) error {
 // "they agree everywhere" and "we did not look" are different findings, and the
 // second must not read as the first.
 func structureRectangleReport(assetsFlag, dataBinFlag string, set *terrain.StructureSet) string {
-	path, err := resolveWorldArchive(assetsFlag, dataBinFlag)
+	path, err := toolwalk.ArchivePath(assetsFlag, dataBinFlag, worldArchive, "-databin")
 	if err != nil {
 		return fmt.Sprintf("rectangle mismatches unavailable (%v)", err)
 	}
@@ -987,19 +961,6 @@ func structureRectangleReport(assetsFlag, dataBinFlag string, set *terrain.Struc
 // constant shared between two commands would have to live below both.
 const worldArchive = "world.res"
 
-// resolveWorldArchive is resolveArchive's sibling for the definition table: the
-// -databin path when one was given, and <assets>/world.res otherwise.
-func resolveWorldArchive(assetsFlag, dataBinFlag string) (string, error) {
-	if dataBinFlag != "" {
-		return dataBinFlag, nil
-	}
-	root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS"))
-	if root == "" {
-		return "", fmt.Errorf("no definition table; pass -assets, set AGAINROM_ASSETS, or give -databin")
-	}
-	return filepath.Join(root, worldArchive), nil
-}
-
 // runTiers is the tiers subcommand — 0057's corpus instrument and its
 // still.
 //
@@ -1030,7 +991,7 @@ func runTiers(args []string, out io.Writer) error {
 		return fmt.Errorf("%v\n%s", err, tiersUsage)
 	}
 
-	archivePath, err := resolveArchive(*assets, *graphics)
+	archivePath, err := toolwalk.ArchivePath(*assets, *graphics, graphicsArchive, "-graphics")
 	if err != nil {
 		return err
 	}
@@ -1172,13 +1133,5 @@ func writeTierStill(set *terrain.UnitSet, id int32, path string) error {
 		x += p.Bounds().Dx() + tierStillGutter
 	}
 
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(f, canvas); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return toolpic.WritePNG(path, canvas)
 }

@@ -209,26 +209,26 @@ var allow = map[string][]string{
 	"pkg/game":           {"pkg/"},
 	"cmd/againrom":       {"pkg/", "internal/appicon", "internal/buildinfo"},
 	"cmd/restool":        {"pkg/formats/res", "pkg/vfs"},
-	"cmd/wavcheck":       {"pkg/formats/res", "pkg/formats/wav"},
-	"cmd/regtool":        {"pkg/formats/reg", "pkg/formats/res", "pkg/namefold"},
+	"cmd/wavcheck":       {"pkg/formats/res", "pkg/formats/wav", "pkg/game"},
+	"cmd/regtool":        {"pkg/formats/reg", "pkg/formats/res", "pkg/namefold", "internal/toolbytes"},
 	// classdump's -databin verb reaches the definition table through the vfs
 	// tier and resolves a map's placements through the map-loading tier, so its
 	// row grows by those two and by the table's own parser.
 	// classdump's -campaign verb opens an install root through pkg/game, so
 	// that row joins the set.
 	"cmd/classdump": {"internal/toolwalk", "pkg/data", "pkg/formats/reg", "pkg/formats/res", "pkg/formats/alm",
-		"pkg/formats/databin", "pkg/game", "pkg/vfs", "pkg/mapload", "pkg/namefold"},
+		"pkg/formats/databin", "pkg/game", "pkg/vfs", "pkg/mapload", "pkg/namefold", "internal/toolbytes"},
 	// almtool's pass verb censuses the passability plane a map describes, and
 	// it counts through the derivation's own classifier rather than a copy of
 	// it, so the tool reaches the tier that owns that classifier.
-	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload"},
-	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16"},
+	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload", "internal/toolbytes"},
+	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16", "internal/toolpic"},
 	// png2spr256 packs PNG drawings into a .256 sheet through the one writer
 	// in pkg/formats/spr256; it reads no archive and names no other tier.
 	"cmd/png2spr256": {"pkg/formats/spr256", "pkg/namefold"},
 	// savtool reads and edits an original save and names the format leaf alone:
 	// every verb it has is a question about one file.
-	"cmd/savtool": {"pkg/formats/sav"},
+	"cmd/savtool": {"pkg/formats/sav", "internal/toolbytes"},
 	// missionrun starts a mission through the front-end's own loading path and
 	// then drives it: pkg/game opens the install and starts the mission,
 	// pkg/mapload answers which entity a script identifier or a party slot is
@@ -240,12 +240,12 @@ var allow = map[string][]string{
 	// code-to-weapon recovery, data.WeaponFromCode — the same one
 	// cmd/wearcheck and cmd/paneldump already call, not a second reader of the
 	// tables invented here.
-	"cmd/missionrun": {"pkg/game", "pkg/mapload", "pkg/sim", "pkg/data", "pkg/intmath"},
+	"cmd/missionrun": {"pkg/game", "pkg/mapload", "pkg/sim", "pkg/data", "pkg/intmath", "internal/toolwalk"},
 	// scriptcoverage starts every campaign mission through pkg/game, retains
 	// the authored node identities from formats/alm, reads the builder's joins
 	// from pkg/mapload and observes the resulting world through pkg/sim. Those
 	// four tiers are the evidence chain; the tool opens no lower archive leaf.
-	"cmd/scriptcoverage": {"pkg/base", "pkg/formats/alm", "pkg/game", "pkg/locale", "pkg/mapload", "pkg/namefold", "pkg/sim"},
+	"cmd/scriptcoverage": {"pkg/base", "pkg/formats/alm", "pkg/game", "pkg/locale", "pkg/mapload", "pkg/namefold", "pkg/sim", "internal/toolwalk"},
 	// savecheck drives 0143's save/load loop against a real install in two
 	// processes. It names the wiring tier for the front end and the store,
 	// and pkg/sim for the world it reads a tick and a hash off — the same
@@ -264,17 +264,17 @@ var allow = map[string][]string{
 	// against the world the loader builds. It names the wiring tier for the
 	// mission, pkg/mapload for the difficulty and pkg/sim for the opcodes and
 	// the compiled record — the same tiers missionrun above it already names.
-	"cmd/presenceprobe": {"pkg/game", "pkg/mapload", "pkg/sim"},
+	"cmd/presenceprobe": {"pkg/game", "pkg/mapload", "pkg/sim", "internal/toolwalk"},
 	// texttool measures and renders a font. It names only the loader's tier and
 	// the drawing tier: the container filesystem reaches it as a return value,
 	// so the tool never has to name the format or vfs tiers to open an install.
-	"cmd/texttool": {"pkg/game", "pkg/render/text"},
+	"cmd/texttool": {"pkg/game", "pkg/render/text", "internal/toolpic"},
 	// dlgtool censuses the event-text corpus against an install. It names the
 	// loader's tier alone, for texttool's own reason: the container filesystem
 	// reaches it as a return value, so listing and reading an archive entry
 	// costs it no import of the vfs or format tiers.
 	"cmd/dlgtool":     {"pkg/game", "pkg/namefold"},
-	"cmd/terraintool": {"pkg/render/terrain", "pkg/formats/res", "pkg/formats/alm", "pkg/game", "pkg/base"},
+	"cmd/terraintool": {"pkg/render/terrain", "pkg/formats/res", "pkg/formats/alm", "pkg/game", "pkg/base", "internal/toolpic", "internal/toolwalk"},
 	// The read-only editor receives authored content from the game loader and
 	// drives only UI inspection and camera input, not simulation or file formats.
 	"pkg/editorapp": {"pkg/game", "pkg/hostfile", "pkg/ui", "pkg/launch", "pkg/pathdialog", "internal/appicon", "internal/buildinfo"},
@@ -295,12 +295,12 @@ var allow = map[string][]string{
 	// turns a worn code into a row name through data.ItemCode's D() accessor
 	// and the collections defs.Table already carries, which is a lookup this
 	// tool can do and the running window cannot.
-	"cmd/paneldump": {"pkg/ui", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/render/text", "pkg/data"},
+	"cmd/paneldump": {"pkg/ui", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/render/text", "pkg/data", "internal/toolpic", "internal/toolwalk"},
 	// shopdump is 0157 round 3's own instrument, and it reaches the same two
 	// tiers cmd/paneldump does for the same reason: pkg/game opens the install
 	// and runs the campaign session that opens a town, and pkg/ui composes the
 	// screen whose pixels are the evidence. It names no simulation type.
-	"cmd/shopdump": {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/random", "pkg/secondshop"},
+	"cmd/shopdump": {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/random", "pkg/secondshop", "internal/toolpic"},
 	// a read-only installed-data witness over the headless app seams.
 	"cmd/innsleep": {"pkg/ui", "pkg/game", "pkg/vfs"},
 	// editormockup writes an editor window's description as a page or a
@@ -316,7 +316,7 @@ var allow = map[string][]string{
 	// the campaign documents panel (data.RaisesDocuments). The drive has to
 	// find that item in the pack bar to reach the screen through the production
 	// double-click rather than through a seam of its own.
-	"cmd/screenshot":   {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/data"},
+	"cmd/screenshot":   {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/data", "internal/toolpic"},
 	"cmd/screencensus": {"pkg/ui", "internal/gatedtests"},
 	// tooltipshot is TEXT-HOVERTEXT-052's own instrument: it opens an install
 	// through pkg/game and paints the map-list and monster-spell hints through
@@ -326,7 +326,7 @@ var allow = map[string][]string{
 	// production signature requires; it decodes nothing here itself.
 	// pkg/render/text is named for *text.Font, the type game.FrontEnd.Font
 	// already returns and ui.ComposeTooltipHint already takes.
-	"cmd/tooltipshot": {"pkg/ui", "pkg/game", "pkg/mapload", "pkg/render/text"},
+	"cmd/tooltipshot": {"pkg/ui", "pkg/game", "pkg/mapload", "pkg/render/text", "internal/toolpic"},
 	// worldmapcheck opens an install and drives the production town/world-map
 	// adapter without a window. All archive, campaign and UI values cross
 	// through pkg/game, so the command names that tier alone.
@@ -337,7 +337,7 @@ var allow = map[string][]string{
 	// rewardmarkwitness counts the second game's type-6 rows with the reward
 	// bit and the units a started mission places with the mark. It reads the
 	// map file through pkg/formats/alm and the loaded world through pkg/game.
-	"cmd/rewardmarkwitness": {"pkg/game", "pkg/formats/alm", "pkg/mapload"},
+	"cmd/rewardmarkwitness": {"pkg/game", "pkg/formats/alm", "pkg/mapload", "internal/toolwalk"},
 	// mapunitcensus is 1029's own instrument. It opens an install through
 	// pkg/game (OpenArchives, MissionMap) and decodes each campaign map with
 	// pkg/formats/alm to read the one field the story added to the entity
@@ -368,7 +368,7 @@ var allow = map[string][]string{
 	// pkg/formats/bmp to decode the sixteen rotation frames the front end
 	// does not load, and pkg/render/terrain only for the EntrySource type
 	// pkg/game already hands it. It names no simulation type.
-	"cmd/schoolcheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
+	"cmd/schoolcheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "internal/toolpic"},
 	// buttonframecheck is 1017's own instrument, on schoolcheck's own
 	// pattern: it opens an install through pkg/game (OpenArchives) and asks
 	// pkg/game for the room button rows and pkg/ui for ShopButtonRect, so the correlation it measures off the shipped art is
@@ -376,7 +376,7 @@ var allow = map[string][]string{
 	// decode the area pictures and button bitmaps directly, and
 	// pkg/render/terrain only for the EntrySource type pkg/game already
 	// hands it. It names no simulation type.
-	"cmd/buttonframecheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
+	"cmd/buttonframecheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/render/terrain", "internal/toolpic"},
 	// townsquarecheck is 1016's own instrument, on schoolcheck's own pattern:
 	// it opens an install through pkg/game (OpenArchives, LoadTownSquareArtFor,
 	// NewFrontEnd) and asks pkg/ui for the production town square constants
@@ -386,7 +386,7 @@ var allow = map[string][]string{
 	// labels, and pkg/render/terrain for the mask decoder and the
 	// EntrySource type pkg/game already hands it. It names no simulation
 	// type.
-	"cmd/townsquarecheck": {"pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
+	"cmd/townsquarecheck": {"pkg/game", "pkg/ui", "pkg/render/terrain", "internal/toolpic"},
 	// tippanelcheck is 1018 round 3's own instrument: it opens an install
 	// through pkg/game (NewFrontEnd) and drives the production town square,
 	// tavern, school, shop and chargen screens through pkg/ui's own exported
@@ -400,7 +400,7 @@ var allow = map[string][]string{
 	"cmd/divreconstruct": {"internal/divledger"},
 	// touchedtests type-checks the checkout through the architecture tests' loader.
 	"cmd/touchedtests": {"internal/archtest"},
-	"cmd/plaqueseams":  {"pkg/game", "pkg/formats/bmp", "pkg/vfs", "pkg/intmath", "pkg/namefold"},
+	"cmd/plaqueseams":  {"pkg/game", "pkg/formats/bmp", "pkg/vfs", "pkg/intmath", "pkg/namefold", "internal/toolpic"},
 	// plaquescreens is the same hotfix's before/after evidence tool, on
 	// schoolcheck's own pattern: it opens an install through pkg/game
 	// (NewFrontEnd, FinishMission, TownScreen) and composes the four
@@ -408,9 +408,9 @@ var allow = map[string][]string{
 	// (ComposeTownSurface, ComposeChargenFrame, ComposeShopScreen), so what
 	// it renders is what the game itself draws. It names no simulation
 	// type.
-	"cmd/plaquescreens": {"internal/toolwalk", "pkg/game", "pkg/ui"},
-	"cmd/wearcheck":     {"pkg/data", "pkg/game", "pkg/mapload"},
-	"cmd/animatecheck":  {"pkg/game", "pkg/mapload", "pkg/sim"},
+	"cmd/plaquescreens": {"internal/toolwalk", "pkg/game", "pkg/ui", "internal/toolpic"},
+	"cmd/wearcheck":     {"pkg/data", "pkg/game", "pkg/mapload", "internal/toolwalk"},
+	"cmd/animatecheck":  {"pkg/game", "pkg/mapload", "pkg/sim", "internal/toolwalk"},
 	// spellcheck is 0161's own instrument: it opens an install through
 	// game.OpenArchives and builds the projectile art bundle through
 	// game.LoadProjectiles — both pkg/game — then reads a cast's two
@@ -424,8 +424,8 @@ var allow = map[string][]string{
 	// through pkg/data/pkg/mapload, compiles every campaign ALM to census script
 	// cast producers, and asks pkg/sim for the controlled point/area/wall wiring
 	// result. It imports no Client or VFS tier and writes no converted asset.
-	"cmd/areaoverlaycheck": {"pkg/data", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/sim"},
-	"cmd/spelleffectcheck": {"pkg/data", "pkg/formats/alm", "pkg/game", "pkg/mapload", "pkg/sim"},
+	"cmd/areaoverlaycheck": {"pkg/data", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/sim", "internal/toolwalk"},
+	"cmd/spelleffectcheck": {"pkg/data", "pkg/formats/alm", "pkg/game", "pkg/mapload", "pkg/sim", "internal/toolwalk"},
 	// weaponspellcheck is round-3's own weapon-spell instrument (docs/story/1001_1100/1001-
 	// spell-effects/round3-weapon.md): it opens an install and a real mission
 	// through pkg/game, resolves the world's own spell table through
@@ -434,7 +434,7 @@ var allow = map[string][]string{
 	// weapon-borne release is measured against the shipped row without the
 	// mission's own terrain, script or AI group state in the way. It opens no
 	// window and writes no converted asset.
-	"cmd/weaponspellcheck": {"pkg/game", "pkg/mapload", "pkg/sim"},
+	"cmd/weaponspellcheck": {"pkg/game", "pkg/mapload", "pkg/sim", "internal/toolwalk"},
 	"cmd/appearcheck":      {"pkg/data", "pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/ui"},
 	// effectmarkcheck is 1002's no-window integration instrument. It opens the
 	// install and a real campaign mission through pkg/game, reads the shipped
@@ -442,7 +442,7 @@ var allow = map[string][]string{
 	// through pkg/render/terrain, and asks pkg/sim for the controlled cast
 	// result the client's mark elements are opened from. It opens no window,
 	// imports no pkg/ui, and writes no converted asset.
-	"cmd/effectmarkcheck": {"pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/sim"},
+	"cmd/effectmarkcheck": {"pkg/game", "pkg/mapload", "pkg/render/terrain", "pkg/sim", "internal/toolwalk"},
 	// knowledge/tools/claim is vendored, not authored here: it is the claim
 	// reader the pinned knowledge submodule ships (pipeline/KNOWLEDGE-PUBLISH.md),
 	// swept into this module's own tree because the submodule carries no go.mod
@@ -487,7 +487,7 @@ var allow = map[string][]string{
 	// nothing but a finished rules.Rules value. It is the only package that
 	// may import the interpreter, and no package below pkg/sim may reach it.
 	"pkg/modrt":   {"pkg/mod", "pkg/rules", "pkg/locale"},
-	"cmd/starter": {"pkg/base", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo"},
+	"cmd/starter": {"pkg/base", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) imports only the pkg/ini leaf, to read the
 	// starter's selected base for the editor.

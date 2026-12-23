@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 
+	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 )
@@ -217,7 +218,7 @@ func cmdRoundtrip(path string) error {
 		return err
 	}
 	out := doc.Write()
-	if off := firstDiff(data, out); off >= 0 {
+	if off := toolbytes.FirstDiff(data, out); off >= 0 {
 		return fmt.Errorf("roundtrip: first difference at offset %d (input %d bytes, output %d bytes)", off, len(data), len(out))
 	}
 	fmt.Printf("roundtrip: identical, %d bytes, md5 %x\n", len(data), md5.Sum(data))
@@ -265,23 +266,4 @@ func cmdPass(path string) error {
 	fmt.Printf("  arm total %d against %d cells blocking ground: %d cell(s) of overlap\n",
 		arms, c.Ground, arms-c.Ground)
 	return nil
-}
-
-// firstDiff returns the offset of the first byte at which a and b differ, or
-// -1 when they are identical. When one is a proper prefix of the other, the
-// first difference is the shorter length.
-func firstDiff(a, b []byte) int {
-	n := len(a)
-	if len(b) < n {
-		n = len(b)
-	}
-	for i := 0; i < n; i++ {
-		if a[i] != b[i] {
-			return i
-		}
-	}
-	if len(a) != len(b) {
-		return n
-	}
-	return -1
 }

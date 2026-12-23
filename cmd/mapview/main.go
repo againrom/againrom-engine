@@ -91,6 +91,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
@@ -179,9 +180,9 @@ func run(args []string, out io.Writer) error {
 	// stays empty and nothing below reaches for a table at all.
 	blockedArchive := ""
 	if *blocked {
-		a, err := resolveDataArchive(*assets, *dataBin)
+		a, err := toolwalk.ArchivePath(*assets, *dataBin, worldArchive, "-databin")
 		if err != nil {
-			return err
+			return fmt.Errorf("-blocked needs a definition table: %w", err)
 		}
 		blockedArchive = a
 	}
@@ -302,7 +303,7 @@ func load(assetsFlag, graphicsFlag, mapPath string, showObjects, showUnits, show
 // had to open one to find out it could not.
 func loadWithTable(assetsFlag, graphicsFlag, mapPath string, showObjects, showUnits, showStatics, showStaticMarkers, objectAnim bool,
 	blockedArchive string, showStructures bool) (*ui.Viewer, string, error) {
-	archivePath, err := resolveArchive(assetsFlag, graphicsFlag)
+	archivePath, err := toolwalk.ArchivePath(assetsFlag, graphicsFlag, graphicsArchive, "-graphics")
 	if err != nil {
 		return nil, "", err
 	}
@@ -454,15 +455,4 @@ func cadence(v *ui.Viewer) string {
 	dt := terrain.TickMillis(idx)
 	return fmt.Sprintf("water speed %d (%d tps, %d ms/tick, %d ms/cycle)",
 		idx, terrain.TicksPerSecond(idx), dt, dt*terrain.WaterCycleTicks)
-}
-
-func resolveArchive(assetsFlag, graphicsFlag string) (string, error) {
-	if graphicsFlag != "" {
-		return graphicsFlag, nil
-	}
-	root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS"))
-	if root == "" {
-		return "", fmt.Errorf("no asset root configured; pass -assets, set AGAINROM_ASSETS, or give -graphics")
-	}
-	return game.InstallFile(root, graphicsArchive)
 }

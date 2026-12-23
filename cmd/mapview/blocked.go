@@ -1,15 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"image"
-	"os"
-	"path/filepath"
 
 	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
-	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 )
 
@@ -66,19 +62,6 @@ func blockedCells(plane []byte, w, h int) []image.Point {
 		}
 	}
 	return out
-}
-
-// resolveDataArchive is resolveArchive's sibling for the definition table: the
-// -databin path when one was given, and <assets>/world.res otherwise.
-func resolveDataArchive(assetsFlag, dataBinFlag string) (string, error) {
-	if dataBinFlag != "" {
-		return dataBinFlag, nil
-	}
-	root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS"))
-	if root == "" {
-		return "", fmt.Errorf("-blocked needs a definition table; pass -assets, set AGAINROM_ASSETS, or give -databin")
-	}
-	return filepath.Join(root, worldArchive), nil
 }
 
 // buildingsTable opens an archive, parses the definition table inside it and

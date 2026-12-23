@@ -190,6 +190,7 @@ modder or developer can notice gets no entry.
 
 ### For developers
 
+- [BASE] The development tools open an install, write pictures, find archives and compare pictures one way each; the animation, inn sleep and sound checks now also take the install from AGAINROM_ASSETS.
 - [BASE] A setting that had one value in both games is no longer written per game, and a new test refuses such a pair in the two-game tables.
 - [BASE] Editor windows that type several fields, the quick keys of a save, items held in the pack, flying units, imported buildings, the save name field and the unit statistics of the chat are each built one way; a setting of a selected record no longer limits what you type into another editor window.
 - [BASE] The town shop has one deal: every gesture is written once over the holder of the goods, a town's own objects or a list of units.

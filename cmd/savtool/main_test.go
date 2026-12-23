@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/sav"
 )
 
@@ -304,7 +305,7 @@ func TestFirstDiff(t *testing.T) {
 		{[]byte{1, 2}, []byte{1, 2, 3}, 2},
 		{nil, nil, -1},
 	} {
-		if got := firstDiff(c.a, c.b); got != c.want {
+		if got := toolbytes.FirstDiff(c.a, c.b); got != c.want {
 			t.Fatalf("firstDiff(% x, % x) = %d, want %d", c.a, c.b, got, c.want)
 		}
 	}

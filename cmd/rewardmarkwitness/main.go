@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
@@ -31,18 +32,11 @@ func run(args []string, out io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	root := *assets
-	if root == "" {
-		root = os.Getenv("AGAINROM_ASSETS")
-	}
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
 	if root == "" {
 		return fmt.Errorf("pass -assets or set AGAINROM_ASSETS to a second-game install root")
 	}
-	archives, err := game.OpenArchives(root)
-	if err != nil {
-		return err
-	}
-	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	archives, defs, err := toolwalk.OpenInstall(root)
 	if err != nil {
 		return err
 	}

@@ -1,10 +1,10 @@
-// Package toolwalk is what the developer tools share to reach a town, a shop
-// door and a definition table: one town opener, one room door, and one reader
-// of a bare archive's definition table.
+// Package toolwalk is what the developer tools share to open an install and to
+// reach a town, a shop door and a definition table.
 package toolwalk
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -13,6 +13,34 @@ import (
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
+
+// OpenInstall opens root's archives and loads the definitions they hold, for a
+// tool that needs no front end.
+func OpenInstall(root string) (*game.Archives, *game.Definitions, error) {
+	archives, err := game.OpenArchives(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	defs, err := game.LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
+	if err != nil {
+		return nil, nil, err
+	}
+	return archives, defs, nil
+}
+
+// ArchivePath is explicit when the tool's own path flag gave one, else the
+// install file rel under the asset root. flagName names that flag in the
+// failure when there is no root.
+func ArchivePath(assetsFlag, explicit, rel, flagName string) (string, error) {
+	if explicit != "" {
+		return explicit, nil
+	}
+	root := game.ResolveAssetRoot(assetsFlag, os.Getenv("AGAINROM_ASSETS"))
+	if root == "" {
+		return "", fmt.Errorf("no asset root configured; pass -assets, set AGAINROM_ASSETS, or give %s", flagName)
+	}
+	return game.InstallFile(root, rel)
+}
 
 // TownWalk selects how OpenTown reaches a town.
 type TownWalk struct {

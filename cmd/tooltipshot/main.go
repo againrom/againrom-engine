@@ -31,10 +31,10 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/text"
@@ -209,10 +209,5 @@ func paintAndWrite(lines []string, font *text.Font, ball image.Image, hover *ui.
 	if !ok {
 		return fmt.Errorf("composed no picture for %v", lines)
 	}
-	fh, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer fh.Close()
-	return png.Encode(fh, pic)
+	return toolpic.WritePNG(path, pic)
 }

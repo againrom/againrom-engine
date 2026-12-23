@@ -11,13 +11,14 @@ import (
 )
 
 func main() {
-	assets := flag.String("assets", os.Getenv("AGAINROM_ASSETS"), "lawful game install root (or AGAINROM_ASSETS)")
+	assets := flag.String("assets", "", "lawful game install root (or AGAINROM_ASSETS)")
 	flag.Parse()
-	if *assets == "" {
+	root := game.ResolveAssetRoot(*assets, os.Getenv("AGAINROM_ASSETS"))
+	if root == "" {
 		fmt.Fprintln(os.Stderr, "worldmapcheck: -assets or AGAINROM_ASSETS is required")
 		os.Exit(2)
 	}
-	f, err := game.NewFrontEnd(*assets)
+	f, err := game.NewFrontEnd(root)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "worldmapcheck:", err)
 		os.Exit(1)

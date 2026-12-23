@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/res"
 	"againrom/pkg/namefold"
@@ -154,7 +155,7 @@ func render(w io.Writer, r *reg.Reg) error {
 func renderChildren(w io.Writer, children []*reg.Node, depth int) error {
 	indent := strings.Repeat("  ", depth)
 	for _, n := range children {
-		name := escapeBytes(n.Name)
+		name := toolbytes.Escape(n.Name)
 		if n.Dir {
 			if _, err := fmt.Fprintf(w, "%s%s:\n", indent, name); err != nil {
 				return err
@@ -182,7 +183,7 @@ func renderChildren(w io.Writer, children []*reg.Node, depth int) error {
 func renderValue(n *reg.Node) (string, error) {
 	switch n.Type {
 	case reg.TypeString:
-		return `"` + escapeBytes(n.Str) + `"`, nil
+		return `"` + toolbytes.Escape(n.Str) + `"`, nil
 	case reg.TypeInt:
 		return strconv.FormatInt(int64(n.Int), 10), nil
 	case reg.TypeFloat:
@@ -229,23 +230,5 @@ func renderIntArray(ints []int32) string {
 		fmt.Fprintf(&b, " ... (%d total)", n)
 	}
 	b.WriteByte(']')
-	return b.String()
-}
-
-// escapeBytes renders s's bytes under the convention AC-10 fixes: a byte in
-// 0x20-0x7E prints as itself and every other byte prints as \xNN, two
-// lower-case hex digits, always two. The result is pure ASCII, hence valid
-// UTF-8 by construction, and it maps to no code page. This is the only
-// function in the tool that maps a registry byte to a character.
-func escapeBytes(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 0x20 && c <= 0x7e {
-			b.WriteByte(c)
-		} else {
-			fmt.Fprintf(&b, `\x%02x`, c)
-		}
-	}
 	return b.String()
 }

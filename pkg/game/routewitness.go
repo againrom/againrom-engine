@@ -2447,7 +2447,7 @@ func newRouteWitnessOn(t routeReport, f *FrontEnd, originals string, size image.
 // per step through png under out/<edition>/ at the window size, logs
 // through logf, and answers the stop that ended the walk or the count of
 // failed steps.
-func WriteRouteWitness(root, out string, window image.Point, logf func(format string, args ...any), png func(path string, pix *image.RGBA) error) error {
+func WriteRouteWitness(root, out string, window image.Point, logf func(format string, args ...any), png func(path string, pix image.Image) error) error {
 	f, err := NewFrontEnd(root)
 	if err != nil {
 		return err

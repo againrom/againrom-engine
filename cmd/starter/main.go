@@ -54,14 +54,13 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"time"
 
+	"againrom/internal/toolpic"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
 )
@@ -123,14 +122,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func writeScreenshot(a *app, path string, stderr io.Writer) int {
-	f, err := os.Create(path)
-	if err != nil {
-		fmt.Fprintln(stderr, "starter:", err)
-		return 1
-	}
-	defer f.Close()
-	var img image.Image = a.render()
-	if err := png.Encode(f, img); err != nil {
+	if err := toolpic.WritePNG(path, a.render()); err != nil {
 		fmt.Fprintln(stderr, "starter:", err)
 		return 1
 	}

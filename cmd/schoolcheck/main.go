@@ -28,7 +28,7 @@
 //
 // Instrument A, correlation: slide a patch over a destination picture and, at
 // each offset, count the patch pixels whose per-channel absolute differences
-// sum to at most matchTolerance. Pure-black patch pixels are excluded from both
+// sum to at most toolpic.MatchTolerance. Pure-black patch pixels are excluded from both
 // the numerator and the denominator, because black is this art's
 // transparent colour (screenart.KeyBlack) and the build does not draw those
 // pixels. A match is reported with the best fraction
@@ -60,24 +60,17 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
-	"sync"
 
+	"againrom/internal/toolpic"
 	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/game"
-	"againrom/pkg/intmath"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
-
-// matchTolerance is the per-pixel sum of the three absolute channel differences
-// a match may carry.
-const matchTolerance = 12
 
 const columnPrefix = "graphics/interface/training/column/"
 
@@ -108,35 +101,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "schoolcheck:", err)
 		os.Exit(1)
 	}
-}
-
-// pic is one decoded picture with its pure-black population already counted.
-type pic struct {
-	img   *image.RGBA
-	black int
-}
-
-func (p pic) w() int { return p.img.Bounds().Dx() }
-func (p pic) h() int { return p.img.Bounds().Dy() }
-
-func readPic(src terrain.EntrySource, addr string) (pic, error) {
-	raw, err := src.ReadFile(addr)
-	if err != nil {
-		return pic{}, fmt.Errorf("%s: %w", addr, err)
-	}
-	im, err := bmp.Decode(raw)
-	if err != nil {
-		return pic{}, fmt.Errorf("%s: %w", addr, err)
-	}
-	out := pic{img: image.NewRGBA(image.Rect(0, 0, im.Width, im.Height))}
-	for i, c := range im.Pix {
-		o := i * 4
-		out.img.Pix[o], out.img.Pix[o+1], out.img.Pix[o+2], out.img.Pix[o+3] = c.R, c.G, c.B, 0xff
-		if c.R == 0 && c.G == 0 && c.B == 0 {
-			out.black++
-		}
-	}
-	return out, nil
 }
 
 type transparencyCounts struct {
@@ -213,118 +177,6 @@ func censusTransparency(src terrain.EntrySource, w io.Writer) error {
 	return nil
 }
 
-// score counts the patch's non-black pixels that agree with dst at offset
-// (ox,oy), and the non-black population they are counted out of.
-func score(dst, patch *image.RGBA, ox, oy int) (matched, total int) {
-	pw, ph := patch.Bounds().Dx(), patch.Bounds().Dy()
-	for y := 0; y < ph; y++ {
-		po := y * patch.Stride
-		do := (oy+y)*dst.Stride + ox*4
-		for x := 0; x < pw; x++ {
-			pr, pg, pb := patch.Pix[po], patch.Pix[po+1], patch.Pix[po+2]
-			po += 4
-			if pr == 0 && pg == 0 && pb == 0 {
-				do += 4
-				continue
-			}
-			total++
-			d := diff(pr, dst.Pix[do]) + diff(pg, dst.Pix[do+1]) + diff(pb, dst.Pix[do+2])
-			do += 4
-			if d <= matchTolerance {
-				matched++
-			}
-		}
-	}
-	return matched, total
-}
-
-func diff(a, b uint8) int {
-	if a > b {
-		return int(a) - int(b)
-	}
-	return int(b) - int(a)
-}
-
-// correlation is one patch's best placement in one destination and the best
-// fraction anywhere at least separation pixels away from it.
-type correlation struct {
-	at       image.Point
-	fraction float64
-	next     float64
-	nextAt   image.Point
-	total    int
-}
-
-const separation = 4
-
-// correlate searches every offset at which patch fits inside dst.
-func correlate(dst, patch *image.RGBA) correlation {
-	maxX := dst.Bounds().Dx() - patch.Bounds().Dx()
-	maxY := dst.Bounds().Dy() - patch.Bounds().Dy()
-	if maxX < 0 || maxY < 0 {
-		return correlation{}
-	}
-	frac := make([][]float64, maxY+1)
-	_, total := score(dst, patch, 0, 0)
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, runtime.NumCPU())
-	for y := 0; y <= maxY; y++ {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(y int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			r := make([]float64, maxX+1)
-			for x := 0; x <= maxX; x++ {
-				m, t := score(dst, patch, x, y)
-				if t > 0 {
-					r[x] = float64(m) / float64(t)
-				}
-			}
-			frac[y] = r
-		}(y)
-	}
-	wg.Wait()
-
-	out := correlation{fraction: -1, next: -1, total: total}
-	for y, r := range frac {
-		for x, f := range r {
-			if f > out.fraction {
-				out.fraction, out.at = f, image.Pt(x, y)
-			}
-		}
-	}
-	for y, r := range frac {
-		for x, f := range r {
-			if intmath.Abs(x-out.at.X) <= separation && intmath.Abs(y-out.at.Y) <= separation {
-				continue
-			}
-			if f > out.next {
-				out.next, out.nextAt = f, image.Pt(x, y)
-			}
-		}
-	}
-	return out
-}
-
-// maskBoxes answers each colour code's bounding box in mask coordinates.
-func maskBoxes(mask *image.Paletted) map[uint8]image.Rectangle {
-	out := map[uint8]image.Rectangle{}
-	b := mask.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			c := mask.ColorIndexAt(x, y)
-			p := image.Rect(x, y, x+1, y+1)
-			if r, ok := out[c]; ok {
-				out[c] = r.Union(p)
-			} else {
-				out[c] = p
-			}
-		}
-	}
-	return out
-}
-
 func run(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("schoolcheck", flag.ContinueOnError)
 	assets := fs.String("assets", "", "lawful game install root (or AGAINROM_ASSETS)")
@@ -351,37 +203,37 @@ func run(args []string, w io.Writer) error {
 	}
 	fail := false
 
-	hall, err := readPic(src, "graphics/interface/training/trnhall.bmp")
+	hall, err := toolpic.Read(src, "graphics/interface/training/trnhall.bmp")
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "trnhall.bmp %dx%d black %d\n", hall.w(), hall.h(), hall.black)
+	fmt.Fprintf(w, "trnhall.bmp %dx%d black %d\n", hall.W(), hall.H(), hall.Black)
 
-	frames := make([]pic, 16)
+	frames := make([]toolpic.Pic, 16)
 	for i := range frames {
-		if frames[i], err = readPic(src, fmt.Sprintf("%srt%04d.bmp", columnPrefix, i)); err != nil {
+		if frames[i], err = toolpic.Read(src, fmt.Sprintf("%srt%04d.bmp", columnPrefix, i)); err != nil {
 			return err
 		}
 	}
-	fmt.Fprintf(w, "column frames 16, each %dx%d\n", frames[0].w(), frames[0].h())
+	fmt.Fprintf(w, "column frames 16, each %dx%d\n", frames[0].W(), frames[0].H())
 
 	// The face origin comes from the frame the background bakes. Both rest
 	// frames are searched over the whole background, so the winner and its
 	// separation are measured rather than selected.
 	var faceAt image.Point
 	for _, i := range restFrame {
-		c := correlate(hall.img, frames[i].img)
+		c := toolpic.Correlate(hall.Img, frames[i].Img)
 		fmt.Fprintf(w, "face rt%04d best %v frac %.4f next %.4f at %v over %d px\n",
-			i, c.at, c.fraction, c.next, c.nextAt, c.total)
+			i, c.At, c.Fraction, c.Next, c.NextAt, c.Total)
 		if i == restFrame[1] {
-			faceAt = c.at
+			faceAt = c.At
 		}
 	}
 	fmt.Fprintf(w, "face origin %v\n", faceAt)
 	for i := range frames {
-		m, t := score(hall.img, frames[i].img, faceAt.X, faceAt.Y)
+		m, t := toolpic.Score(hall.Img, frames[i].Img, faceAt.X, faceAt.Y)
 		fmt.Fprintf(w, "frame rt%04d at origin frac %.4f (%d/%d) black %d\n",
-			i, float64(m)/float64(t), m, t, frames[i].black)
+			i, float64(m)/float64(t), m, t, frames[i].Black)
 	}
 
 	// The build draws the class's own frame over the baked one, so what the
@@ -389,9 +241,9 @@ func run(args []string, w io.Writer) error {
 	// change on the mage face. The bounding box says whether the disagreement
 	// is scattered over the whole frame or concentrated in one region.
 	for _, i := range restFrame {
-		n, box, worst := disagreement(hall.img, frames[i].img, faceAt)
+		n, box, worst := disagreement(hall.Img, frames[i].Img, faceAt)
 		fmt.Fprintf(w, "overdraw rt%04d differs in %d of %d px, box %v, worst channel sum %d\n",
-			i, n, frames[i].w()*frames[i].h(), box, worst)
+			i, n, frames[i].W()*frames[i].H(), box, worst)
 	}
 
 	// Instrument A, per class, per skill, per state.
@@ -402,17 +254,17 @@ func run(args []string, w io.Writer) error {
 			var at image.Point
 			for state := 0; state < 3; state++ {
 				addr := fmt.Sprintf("%s%s/%s/%s.bmp", columnPrefix, className[class], skillName[class][slot], stateName[state])
-				p, err := readPic(src, addr)
+				p, err := toolpic.Read(src, addr)
 				if err != nil {
 					return err
 				}
-				c := correlate(face.img, p.img)
+				c := toolpic.Correlate(face.Img, p.Img)
 				fmt.Fprintf(w, "%s %s %s %dx%d black %d (%.4f) at %v frac %.4f next %.4f at %v\n",
-					className[class], skillName[class][slot], stateName[state], p.w(), p.h(),
-					p.black, float64(p.black)/float64(p.w()*p.h()), c.at, c.fraction, c.next, c.nextAt)
+					className[class], skillName[class][slot], stateName[state], p.W(), p.H(),
+					p.Black, float64(p.Black)/float64(p.W()*p.H()), c.At, c.Fraction, c.Next, c.NextAt)
 				if state == 0 {
-					at = c.at
-					rect[class][slot] = image.Rect(0, 0, p.w(), p.h()).Add(at).Add(faceAt)
+					at = c.At
+					rect[class][slot] = image.Rect(0, 0, p.W(), p.H()).Add(at).Add(faceAt)
 					// The cross assignment. Correlating a patch against the
 					// frame this class is already assumed to rest at reports
 					// the best offset on that frame whatever the frame is, so
@@ -421,7 +273,7 @@ func run(args []string, w io.Writer) error {
 					// the winner must be restFrame[class].
 					best, bestFrac, runnerUp := -1, -1.0, -1.0
 					for i := range frames {
-						f := correlate(frames[i].img, p.img).fraction
+						f := toolpic.Correlate(frames[i].Img, p.Img).Fraction
 						if f > bestFrac {
 							best, runnerUp, bestFrac = i, bestFrac, f
 						} else if f > runnerUp {
@@ -434,9 +286,9 @@ func run(args []string, w io.Writer) error {
 					}
 					fmt.Fprintf(w, "frame-of %s %s best rt%04d frac %.4f next %.4f rest rt%04d %s\n",
 						className[class], skillName[class][slot], best, bestFrac, runnerUp, restFrame[class], mark)
-				} else if c.at != at {
+				} else if c.At != at {
 					fmt.Fprintf(w, "FAIL %s %s: state %s lands at %v, state on at %v\n",
-						className[class], skillName[class][slot], stateName[state], c.at, at)
+						className[class], skillName[class][slot], stateName[state], c.At, at)
 					fail = true
 				}
 			}
@@ -465,7 +317,7 @@ func run(args []string, w io.Writer) error {
 	}
 	for class := 0; class < 2; class++ {
 		panel := game.TownSchoolRegion("panels", class)
-		boxes := maskBoxes(art.Masks[class])
+		boxes, _ := toolpic.MaskBoxes(art.Masks[class])
 		fmt.Fprintf(w, "%s panel %v mask %v codes %d\n", className[class], panel,
 			art.Masks[class].Bounds().Size(), len(boxes))
 		v := ui.TownSurfaceView{Kind: ui.TownSurfaceSchool, SchoolArt: art, SchoolClass: class, Cells: cells}
@@ -539,7 +391,7 @@ func run(args []string, w io.Writer) error {
 }
 
 // disagreement counts the pixels at which dst and patch differ by more than
-// matchTolerance when patch is placed at at, and answers their bounding box and
+// toolpic.MatchTolerance when patch is placed at at, and answers their bounding box and
 // the largest channel-sum difference seen.
 func disagreement(dst, patch *image.RGBA, at image.Point) (int, image.Rectangle, int) {
 	var box image.Rectangle
@@ -548,9 +400,9 @@ func disagreement(dst, patch *image.RGBA, at image.Point) (int, image.Rectangle,
 		for x := 0; x < patch.Bounds().Dx(); x++ {
 			p := patch.PixOffset(x, y)
 			o := (at.Y+y)*dst.Stride + (at.X+x)*4
-			s := diff(patch.Pix[p], dst.Pix[o]) + diff(patch.Pix[p+1], dst.Pix[o+1]) +
-				diff(patch.Pix[p+2], dst.Pix[o+2])
-			if s <= matchTolerance {
+			s := toolpic.Diff(patch.Pix[p], dst.Pix[o]) + toolpic.Diff(patch.Pix[p+1], dst.Pix[o+1]) +
+				toolpic.Diff(patch.Pix[p+2], dst.Pix[o+2])
+			if s <= toolpic.MatchTolerance {
 				continue
 			}
 			n++
@@ -604,18 +456,11 @@ func writeSurfaces(root string, art *ui.TownSchoolArt, dir string, w io.Writer) 
 			{Label: f.Words.SchoolExit, Value: "500", Enabled: true},
 		}
 		v.Page = f.SurfacePageLayout(v, 0)
-		out, err := os.Create(filepath.Join(dir, "school-"+className[class]+".png"))
-		if err != nil {
+		name := filepath.Join(dir, "school-"+className[class]+".png")
+		if err := toolpic.WritePNG(name, ui.ComposeTownSurface(v)); err != nil {
 			return err
 		}
-		if err := png.Encode(out, ui.ComposeTownSurface(v)); err != nil {
-			out.Close()
-			return err
-		}
-		if err := out.Close(); err != nil {
-			return err
-		}
-		fmt.Fprintf(w, "png %s\n", out.Name())
+		fmt.Fprintf(w, "png %s\n", name)
 	}
 	return nil
 }

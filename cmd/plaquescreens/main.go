@@ -20,10 +20,10 @@ import (
 	"flag"
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 
+	"againrom/internal/toolpic"
 	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/ui"
@@ -100,7 +100,7 @@ func writeSchool(f *game.FrontEnd, dir string) error {
 		Hero:    ui.TownCharacterView{FigurePane: panes.Figure, StatsPane: panes.Stats},
 	}
 	v.Page = f.SurfacePageLayout(v, 0)
-	return writePNG(filepath.Join(dir, "school.png"), ui.ComposeTownSurface(v))
+	return toolpic.WritePNG(filepath.Join(dir, "school.png"), ui.ComposeTownSurface(v))
 }
 
 func writeTavern(f *game.FrontEnd, dir string) error {
@@ -121,7 +121,7 @@ func writeTavern(f *game.FrontEnd, dir string) error {
 		Hero: ui.TownCharacterView{FigurePane: panes.Figure, StatsPane: panes.Stats},
 	}
 	v.Page = f.SurfacePageLayout(v, len(cells))
-	return writePNG(filepath.Join(dir, "tavern.png"), ui.ComposeTownSurface(v))
+	return toolpic.WritePNG(filepath.Join(dir, "tavern.png"), ui.ComposeTownSurface(v))
 }
 
 func writeChargen(f *game.FrontEnd, dir string, class int, name string) error {
@@ -131,7 +131,7 @@ func writeChargen(f *game.FrontEnd, dir string, class int, name string) error {
 	if c.Stage() != ui.DetailedStage {
 		return fmt.Errorf("Forward did not reach the detailed stage (stage=%v)", c.Stage())
 	}
-	return writePNG(filepath.Join(dir, name), ui.ComposeChargenFrame(c))
+	return toolpic.WritePNG(filepath.Join(dir, name), ui.ComposeChargenFrame(c))
 }
 
 func writeShop(f *game.FrontEnd, dir string) error {
@@ -148,7 +148,7 @@ func writeShop(f *game.FrontEnd, dir string) error {
 	}
 	v := shop.ShopScreen()
 	pic := ui.ComposeShopScreen(v, image.Point{}, false, nil, false)
-	return writePNG(filepath.Join(dir, "shop.png"), pic)
+	return toolpic.WritePNG(filepath.Join(dir, "shop.png"), pic)
 }
 
 func characterPanes(f *game.FrontEnd) game.TownCharacterPaneArt {
@@ -160,13 +160,4 @@ func characterPanes(f *game.FrontEnd) game.TownCharacterPaneArt {
 		return game.TownCharacterPaneArt{}
 	}
 	return p
-}
-
-func writePNG(path string, img image.Image) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return png.Encode(f, img)
 }
