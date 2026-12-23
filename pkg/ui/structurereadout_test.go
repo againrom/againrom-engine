@@ -76,8 +76,8 @@ func TestStructureReadoutIsTheHoveredThenTheSelectedStructure(t *testing.T) {
 		if want := image.Pt(v.frameW-88-width/2, 526+28); at != want {
 			t.Errorf("%s: readout at %v, want %v", what, at, want)
 		}
-		if v.structKey.lines != lines {
-			t.Errorf("%s: lines %q, want %q", what, v.structKey.lines, lines)
+		if v.structHUD.key.lines != lines {
+			t.Errorf("%s: lines %q, want %q", what, v.structHUD.key.lines, lines)
 		}
 		got := image.NewRGBA(image.Rect(0, 0, 160, 242))
 		rect := pic.Bounds().Add(at.Sub(image.Pt(v.frameW-160, 526)))

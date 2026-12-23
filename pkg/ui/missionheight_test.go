@@ -107,7 +107,7 @@ func TestMissionFrameColumnKeepsSlots(t *testing.T) {
 					t.Errorf("movie %t height %d layer %s: %v present %v, want origin %v size %v", screen.MovieOnScreen, height, c.layer, got, ok, c.at, c.size)
 				}
 			}
-			pic := v.missionCardPic
+			pic := v.cardHUD.pic
 			if pic == nil {
 				t.Error("no lower card picture")
 				continue

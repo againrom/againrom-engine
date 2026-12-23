@@ -14,13 +14,10 @@ import (
 // the shared tip panel. It does not stop the world; its Close and checkbox take their own
 // presses and its body passes them to the map (TOWN-480).
 type missionTip struct {
-	text        string
-	dress       MissionTipDress
-	closePress  latch.Latch
-	pic         *ebiten.Image
-	glyphs      []text.DrawCall
-	rgba        *image.RGBA
-	composedFor TipPanelView
+	text       string
+	dress      MissionTipDress
+	closePress latch.Latch
+	card       hudPicture[TipPanelView]
 }
 
 // MissionTipDress is what the mission popup draws with: its tip table row's
@@ -41,9 +38,10 @@ type MissionTipDress struct {
 
 // SetMissionTipDress dresses the mission popup.
 func (v *Viewer) SetMissionTipDress(d MissionTipDress) {
-	ensureLayerImage(&v.mtip.pic, image.Point{})
+	dropLayerImage(&v.mtip.card.img)
+	v.mtip.card.pic = nil
 	if v.mtip.dress.Art != d.Art {
-		v.messagePic = nil
+		v.messageHUD.pic = nil
 	}
 	v.mtip.dress = d
 }
@@ -139,22 +137,15 @@ func (v *Viewer) paintMissionTip(screen *ebiten.Image) {
 	r := view.Rect
 	capture := beginTextCapture(v.textSmoothingEnabled)
 	defer endTextCapture(capture, r.Min)
-	if v.mtip.pic == nil || v.mtip.composedFor != view {
+	pic := v.mtip.card.present(view, recorded(func() *image.RGBA {
 		local := view
 		local.Rect = r.Sub(r.Min)
 		local.Pointer = view.Pointer.Sub(r.Min)
 		pic := image.NewRGBA(local.Rect)
-		v.mtip.glyphs = text.RecordStream(func() { ComposeTipPanel(pic, local) })
-		ensureLayerImage(&v.mtip.pic, r.Size()).WritePixels(pic.Pix)
-		v.mtip.rgba = pic
-		v.mtip.composedFor = view
-	}
-	text.Append(v.mtip.glyphs, 0, 0)
-	var op ebiten.DrawImageOptions
-	op.Filter = ebiten.FilterNearest
-	op.GeoM.Translate(float64(r.Min.X), float64(r.Min.Y))
-	screen.DrawImage(v.mtip.pic, &op)
-	v.canvasLog.over(v.mtip.rgba, r.Min)
+		ComposeTipPanel(pic, local)
+		return pic
+	}))
+	v.drawHUDLayer(screen, v.mtip.card.layer(""), pic, r.Min)
 }
 
 // ComposeMissionTip composes the viewer's mission popup alone on a

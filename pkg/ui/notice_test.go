@@ -261,24 +261,24 @@ func TestNoticeRecomposesOnlyOnAChange(t *testing.T) {
 	if _, _, _, ok := v.noticePresent(); !ok {
 		t.Fatal("setup: no notice presented")
 	}
-	builds := v.noticeBuilds
+	builds := v.noticeHUD.builds
 	for i := 0; i < 4; i++ {
 		v.noticePresent()
 	}
-	if v.noticeBuilds != builds {
-		t.Errorf("%d compositions over four unchanged frames, want %d", v.noticeBuilds-builds, 0)
+	if v.noticeHUD.builds != builds {
+		t.Errorf("%d compositions over four unchanged frames, want %d", v.noticeHUD.builds-builds, 0)
 	}
 	layoutViewport(v, frame.W*2, frame.H*2)
 	if _, _, _, ok := v.noticePresent(); !ok {
 		t.Fatal("no notice presented after a resize")
 	}
-	if v.noticeBuilds != builds {
+	if v.noticeHUD.builds != builds {
 		t.Errorf("a resize recomposed the picture; the design-space geometry does not depend on the window")
 	}
 	v.SetNotice("two", NoticeDialogue)
 	v.noticePresent()
-	if v.noticeBuilds != builds+1 {
-		t.Errorf("changing the words composed %d times, want 1", v.noticeBuilds-builds)
+	if v.noticeHUD.builds != builds+1 {
+		t.Errorf("changing the words composed %d times, want 1", v.noticeHUD.builds-builds)
 	}
 }
 

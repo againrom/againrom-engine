@@ -2,9 +2,6 @@ package ui
 
 import (
 	"image"
-	"reflect"
-
-	"againrom/pkg/render/text"
 )
 
 const characterPaneSeamW = 16
@@ -56,7 +53,7 @@ const characterPaneSeamW = 16
 // until the subject next moved.
 func (v *Viewer) SetCharacterPaneArt(figure, stats TownPane, corners *CharacterPaneCornerArt) {
 	v.paneFigureArt, v.paneStatsArt, v.paneCornerArt = figure, stats, corners
-	v.panelPic, v.panelSerial = nil, v.panelSerial+1
+	v.panelHUD.pic, v.panelSerial = nil, v.panelSerial+1
 }
 
 func (v *Viewer) SetCharacterPaneFillerArt(art TownPane) {
@@ -323,16 +320,12 @@ func (v *Viewer) missionCardPresentWith(blank bool) (*image.RGBA, image.Point, b
 		statistics: true, figure: nil,
 		packOpen: view.PackOpen, bookOpen: view.BookOpen,
 		selectionStatus: view.SelectionStatus}
-	if v.missionCardPic == nil || !reflect.DeepEqual(key, v.missionCardKey) {
-		// ONE STATEMENT, panelPresent's own reason: what the upload reads and
-		// the flag that says it must are written together or not at all.
+	card := v.cardHUD.present(key, recorded(func() *image.RGBA {
 		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))
-		v.missionCardText = text.RecordStream(func() { DrawCharacterPaneBody(pic, view) })
-		v.missionCardPic, v.missionCardFresh = pic, true
-		v.missionCardKey = key
-	}
-	text.Append(v.missionCardText, 0, 0)
-	return v.missionCardPic, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
+		DrawCharacterPaneBody(pic, view)
+		return pic
+	}))
+	return card, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
 }
 
 // columnFillerPresent is the filler, or false when the card covers it.

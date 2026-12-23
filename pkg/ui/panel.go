@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -2176,10 +2175,10 @@ type panelKey struct {
 func (v *Viewer) SetFont(f *text.Font) {
 	v.font = f
 	v.panelSerial++
-	v.panelPic = nil
+	v.panelHUD.pic = nil
 	v.noticeSerial++
-	v.noticePic = nil
-	v.messagePic = nil
+	v.noticeHUD.pic = nil
+	v.messageHUD.pic = nil
 }
 
 // TextSelector names the current font alphabet; an absent font uses selector0.
@@ -2193,7 +2192,7 @@ func (v *Viewer) TextSelector() int {
 func (v *Viewer) SetCardFont(f *text.Font) {
 	v.panelCardFont = f
 	v.panelSerial++
-	v.panelPic = nil
+	v.panelHUD.pic = nil
 }
 
 // cardFont is the font the character panel actually composes with: the
@@ -2223,7 +2222,7 @@ func RenderPanel(l PanelLayout, f *text.Font, s PanelSubject) *image.RGBA {
 func (v *Viewer) SetPanelLayout(l PanelLayout) {
 	v.panelLayout = l
 	v.panelSerial++
-	v.panelPic = nil
+	v.panelHUD.pic = nil
 }
 
 // panelSubject is what the panel states: the unit it describes — the first
@@ -2318,21 +2317,12 @@ func (v *Viewer) panelPresent() (*image.RGBA, image.Point, bool) {
 		statistics: view.Statistics, figure: view.Figure,
 		packOpen: view.PackOpen, bookOpen: view.BookOpen,
 		selectionStatus: view.SelectionStatus}
-	if v.panelPic == nil || !reflect.DeepEqual(key, v.panelKey) {
-		// ONE STATEMENT, so a fresh picture can never be presented under a
-		// texture holding the last one: what the upload reads and the flag
-		// that says it must are written together or not at all.
+	panel := v.panelHUD.present(key, recorded(func() *image.RGBA {
 		pic := image.NewRGBA(image.Rect(0, 0, rect.Dx()+characterPaneSeamW, rect.Dy()))
-		v.panelText = text.RecordStream(func() { DrawTownCharacterRegion(pic, view) })
-		v.panelPic, v.panelFresh = pic, true
-		v.panelKey = key
-		v.panelBuilds++
-	}
-	if v.panelPic == nil {
-		return nil, image.Point{}, false
-	}
-	text.Append(v.panelText, 0, 0)
-	return v.panelPic, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
+		DrawTownCharacterRegion(pic, view)
+		return pic
+	}))
+	return panel, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
 }
 
 // panelRect is where the character panel stands in FRAME PIXELS, and whether

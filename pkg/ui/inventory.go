@@ -57,7 +57,7 @@ import (
 // once, by FrontEnd.App(title), and never handed back to that path — so a
 // setter reachable at mission open can only be a Viewer method, exactly as
 // SetFont and SetLocalOwner already are. The fields are declared in
-// viewer.go, beside panelPic/panelFresh/panelImg, following that file's own
+// viewer.go, beside panelHUD, following that file's own
 // convention of collecting every Viewer field in one place; every method
 // below takes *Viewer as its receiver.
 //
@@ -538,7 +538,7 @@ func (v *Viewer) SetInventorySubject(s InventorySubject) {
 	}
 	v.invSubject, v.invHasSubject = s, !s.NoPack
 	v.invRev++
-	v.invKey, v.invPic, v.invFresh = 0, nil, false
+	v.wornHUD.pic = nil
 	v.syncMapViewport()
 }
 
@@ -1006,15 +1006,8 @@ func (v *Viewer) wornPresent() (*image.RGBA, image.Point, bool) {
 	if !ok {
 		return nil, image.Point{}, false
 	}
-	if v.invPic == nil || v.invKey != v.invRev {
-		v.invPic, v.invFresh = RenderWorn(v.invSubject), true
-		v.invKey = v.invRev
-		v.invBuilds++
-	}
-	if v.invPic == nil {
-		return nil, image.Point{}, false
-	}
-	return v.invPic, box.Min, true
+	pic := v.wornHUD.present(v.invRev, recorded(func() *image.RGBA { return RenderWorn(v.invSubject) }))
+	return pic, box.Min, pic != nil
 }
 
 // packBarPresent is the pack bar's picture for this frame and where its

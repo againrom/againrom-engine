@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
 )
@@ -281,28 +279,19 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	if v.font == nil || len(v.messages.lines) == 0 && !v.playerPaused {
 		return nil, image.Point{}, false
 	}
-	if v.messagePic == nil || v.messageBuilt != v.messages.serial || v.messageSmooth != v.textSmoothingEnabled {
-		v.messagePic, v.messageBlit, v.messageText = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
+	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
+		return glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
 			return composeMessages(v.MessageLines(), v.font, v.minimapOwnerColour)
 		})
-		v.messageFresh = true
-		v.messageBuilt, v.messageSmooth = v.messages.serial, v.textSmoothingEnabled
-	}
-	if v.messagePic == nil {
-		return nil, image.Point{}, false
-	}
-	text.Append(v.messageText, 0, 0)
-	return v.messagePic, image.Pt(messageOriginX, messageOriginY), true
+	})
+	return pic, image.Pt(messageOriginX, messageOriginY), pic != nil
 }
 
-// messageBlitOf is the picture the frame blits for the message line: the
-// picture without its glyphs while the overlay draws them, the picture itself
-// otherwise.
-func (v *Viewer) messageBlitOf(pic *image.RGBA) *image.RGBA {
-	if v.messageBlit != nil && v.textSmoothingEnabled {
-		return v.messageBlit
-	}
-	return pic
+// messageKey is what the message line's picture is composed from: the change
+// count of the lines and whether the overlay draws their glyphs.
+type messageKey struct {
+	serial int
+	smooth bool
 }
 
 // MessageDraw is one drawn line of the message line: its text, its ink and the
@@ -343,15 +332,7 @@ type questPanel struct {
 	none string
 }
 
-// questCard is the composed QUESTS card and what it was composed for.
-type questCard struct {
-	pic, blit *image.RGBA
-	glyphs    []text.DrawCall
-	img       *ebiten.Image
-	fresh     bool
-	built     questCardKey
-}
-
+// questCardKey is what the QUESTS card is composed from.
 type questCardKey struct {
 	serial     int
 	flip       bool
@@ -370,27 +351,12 @@ func (v *Viewer) questCardPresent() (*image.RGBA, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	key := questCardKey{v.questSerial, v.questsFlip, v.font, v.cardFont(), v.mtip.dress.Art, v.textSmoothingEnabled}
-	c := &v.questCard
-	if c.pic == nil || c.built != key {
-		c.pic, c.blit, c.glyphs = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return v.quests.card(v.cardFont(), v.mtip.dress.Art, v.questMark, v.questTick, v.questCross)
+	pic := v.questCard.present(key, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
+		return glyphPicture(key.smooth, func() *image.RGBA {
+			return v.quests.card(key.card, key.art, v.questMark, v.questTick, v.questCross)
 		})
-		c.fresh, c.built = true, key
-	}
-	if c.pic == nil {
-		return nil, image.Point{}, false
-	}
-	text.Append(c.glyphs, 0, 0)
-	return c.pic, image.Pt(messageOriginX, questPanelTop), true
-}
-
-// questCardBlitOf is the card picture the frame blits: without its glyphs
-// while the overlay draws them.
-func (v *Viewer) questCardBlitOf(pic *image.RGBA) *image.RGBA {
-	if v.questCard.blit != nil && v.textSmoothingEnabled {
-		return v.questCard.blit
-	}
-	return pic
+	})
+	return pic, image.Pt(messageOriginX, questPanelTop), pic != nil
 }
 
 // QuestCard is the QUESTS card as this frame draws it and its top-left corner

@@ -217,10 +217,10 @@ func TestPanelRebuildsWhenTheCountChanges(t *testing.T) {
 	if _, _, ok := v.panelPresent(); !ok {
 		t.Fatal("no panel over three selected units")
 	}
-	if v.panelBuilds != 1 {
-		t.Fatalf("the first frame composed %d picture(s), want 1", v.panelBuilds)
+	if v.panelHUD.builds != 1 {
+		t.Fatalf("the first frame composed %d picture(s), want 1", v.panelHUD.builds)
 	}
-	if got := v.panelKey.selectionStatus; got != ([3]string{"Units", "selected:", "3"}) {
+	if got := v.panelHUD.key.selectionStatus; got != ([3]string{"Units", "selected:", "3"}) {
 		t.Fatalf("the plural status is %q, want the three-actor phrase", got)
 	}
 
@@ -232,11 +232,11 @@ func TestPanelRebuildsWhenTheCountChanges(t *testing.T) {
 	if _, _, ok := v.panelPresent(); !ok {
 		t.Fatal("no panel after one of the three died")
 	}
-	if v.panelBuilds != 2 {
+	if v.panelHUD.builds != 2 {
 		t.Errorf("a death that changed only the count gave %d builds, want 2 — the count is not "+
-			"in the key", v.panelBuilds)
+			"in the key", v.panelHUD.builds)
 	}
-	if got := v.panelKey.selectionStatus; got != ([3]string{"Units", "selected:", "2"}) {
+	if got := v.panelHUD.key.selectionStatus; got != ([3]string{"Units", "selected:", "2"}) {
 		t.Errorf("the plural status after one death is %q, want the two-actor phrase", got)
 	}
 	if len(v.sel) != 3 {
@@ -247,9 +247,9 @@ func TestPanelRebuildsWhenTheCountChanges(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		v.panelPresent()
 	}
-	if v.panelBuilds != 2 {
+	if v.panelHUD.builds != 2 {
 		t.Errorf("five unchanged frames after the death gave %d builds in total, want 2",
-			v.panelBuilds)
+			v.panelHUD.builds)
 	}
 }
 
@@ -267,8 +267,8 @@ func TestPanelCountNeedsASubjectAndAFont(t *testing.T) {
 	if _, _, ok := bare.panelPresent(); ok {
 		t.Error("a fontless viewer with two selected presented a panel")
 	}
-	if bare.panelBuilds != 0 {
-		t.Errorf("a fontless viewer composed %d picture(s)", bare.panelBuilds)
+	if bare.panelHUD.builds != 0 {
+		t.Errorf("a fontless viewer composed %d picture(s)", bare.panelHUD.builds)
 	}
 
 	v := panelViewer(t)

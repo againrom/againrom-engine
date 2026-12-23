@@ -37,11 +37,11 @@ func checkFogHoverReaders(t *testing.T, v *Viewer, visible bool) {
 	if name, _ := v.missionHoverCursor(); name != wantCursor {
 		t.Errorf("cursor=%q, want %q", name, wantCursor)
 	}
-	if _, _, ok := v.panelPresent(); !ok || v.panelKey.subject.ID != wantID {
-		t.Errorf("drawn panel id=%d/%v, want unit %d", v.panelKey.subject.ID, ok, wantID)
+	if _, _, ok := v.panelPresent(); !ok || v.panelHUD.key.subject.ID != wantID {
+		t.Errorf("drawn panel id=%d/%v, want unit %d", v.panelHUD.key.subject.ID, ok, wantID)
 	}
-	if _, _, ok := v.missionCardPresent(); !ok || v.missionCardKey.subject.ID != wantID {
-		t.Errorf("drawn card id=%d/%v, want unit %d", v.missionCardKey.subject.ID, ok, wantID)
+	if _, _, ok := v.missionCardPresent(); !ok || v.cardHUD.key.subject.ID != wantID {
+		t.Errorf("drawn card id=%d/%v, want unit %d", v.cardHUD.key.subject.ID, ok, wantID)
 	}
 	v.refreshHoverLighting()
 	if _, lit := v.hoverSpriteFactor(7); lit != visible {

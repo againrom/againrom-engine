@@ -157,12 +157,12 @@ func TestTheCacheSeesTheShapeAndTheFace(t *testing.T) {
 	if _, _, _, ok := v.noticePresent(); !ok {
 		t.Fatal("nothing was presented")
 	}
-	builds := v.noticeBuilds
+	builds := v.noticeHUD.builds
 
 	// Nothing changed: no rebuild.
 	v.noticePresent()
-	if v.noticeBuilds != builds {
-		t.Fatalf("an unchanged frame composed %d times, want 0", v.noticeBuilds-builds)
+	if v.noticeHUD.builds != builds {
+		t.Fatalf("an unchanged frame composed %d times, want 0", v.noticeHUD.builds-builds)
 	}
 
 	for _, tc := range []struct {
@@ -174,10 +174,10 @@ func TestTheCacheSeesTheShapeAndTheFace(t *testing.T) {
 	} {
 		v.push(tc.push)
 		v.noticePresent()
-		if v.noticeBuilds != builds+1 {
-			t.Errorf("%s composed %d times, want 1", tc.name, v.noticeBuilds-builds)
+		if v.noticeHUD.builds != builds+1 {
+			t.Errorf("%s composed %d times, want 1", tc.name, v.noticeHUD.builds-builds)
 		}
-		builds = v.noticeBuilds
+		builds = v.noticeHUD.builds
 	}
 }
 

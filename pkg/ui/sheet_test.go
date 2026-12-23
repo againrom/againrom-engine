@@ -565,11 +565,11 @@ func TestAChangedNumberRebuildsThePictureAndAnUnchangedOneDoesNot(t *testing.T) 
 	if _, _, ok := v.panelPresent(); !ok {
 		t.Fatal("no panel for a selected entity")
 	}
-	builds := v.panelBuilds
+	builds := v.panelHUD.builds
 	v.SetEntities([]MapEntity{e})
 	v.panelPresent()
-	if v.panelBuilds != builds {
-		t.Errorf("an unchanged frame rebuilt the picture (%d builds, was %d)", v.panelBuilds, builds)
+	if v.panelHUD.builds != builds {
+		t.Errorf("an unchanged frame rebuilt the picture (%d builds, was %d)", v.panelHUD.builds, builds)
 	}
 
 	for _, change := range []func(*MapEntity){
@@ -580,10 +580,10 @@ func TestAChangedNumberRebuildsThePictureAndAnUnchangedOneDoesNot(t *testing.T) 
 		change(&e)
 		v.SetEntities([]MapEntity{e})
 		v.panelPresent()
-		if v.panelBuilds != builds+1 {
+		if v.panelHUD.builds != builds+1 {
 			t.Errorf("a changed value did not rebuild the picture (%d builds, was %d)",
-				v.panelBuilds, builds)
+				v.panelHUD.builds, builds)
 		}
-		builds = v.panelBuilds
+		builds = v.panelHUD.builds
 	}
 }

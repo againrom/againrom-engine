@@ -565,7 +565,7 @@ func (a *App) headlessStructureReadout() (pix *image.RGBA, at image.Point, lines
 	if !ok {
 		return nil, image.Point{}, lines, fmt.Errorf("headless structure readout: no readout is drawn (no card font, no room, or no hovered or selected structure)")
 	}
-	return pic, at, v.structKey.lines, nil
+	return pic, at, v.structHUD.key.lines, nil
 }
 
 // headlessMissionCursor returns the cursor picture and position used by Viewer.Draw.

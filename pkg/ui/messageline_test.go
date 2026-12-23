@@ -407,7 +407,7 @@ func TestMessagePictureFollowsTheLinesAndTheFont(t *testing.T) {
 		t.Error("a second line did not make a taller picture")
 	}
 	v.SetFont(shippedShapeFont())
-	if third, _, _ := v.messagePresent(); third == nil || v.messageFresh != true {
+	if third, _, _ := v.messagePresent(); third == nil || v.messageHUD.fresh != true {
 		t.Error("a new font did not compose the picture again")
 	}
 	v.SetFont(nil)

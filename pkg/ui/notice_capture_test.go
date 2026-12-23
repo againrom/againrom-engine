@@ -113,7 +113,7 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 				v.SetNotice("A", NoticeDialogue)
 				v.SetTextSmoothing(true)
 				v.noticePresent()
-				builds := v.noticeBuilds
+				builds := v.noticeHUD.builds
 				rec := recordBlits(t)
 				var at image.Point
 				for frame := 0; frame < 2; frame++ {
@@ -125,7 +125,7 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 					if len(calls) != 1 || v.textCaptured != len(all) || v.textKept != 1 || v.textSettleFallbacks != 0 {
 						t.Fatalf("NOTICE-CAPTURE-MISSING frame=%d captured=%d of %d stats=%d/%d fallback=%d", frame, len(calls), len(all), v.textCaptured, v.textKept, v.textSettleFallbacks)
 					}
-					if v.noticeBuilds != builds {
+					if v.noticeHUD.builds != builds {
 						t.Fatal("unchanged notice recomposed instead of replaying")
 					}
 					if text.Capturing() {
@@ -145,7 +145,7 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 							}
 						}
 					}
-					if !bytes.Equal(v.noticePic.Pix, noticeCaptureExpected(true, image.Pt(3, 2)).Pix) {
+					if !bytes.Equal(v.noticeHUD.pic.Pix, noticeCaptureExpected(true, image.Pt(3, 2)).Pix) {
 						t.Fatal("native notice pixels changed")
 					}
 					erased := image.NewRGBA(image.Rect(0, 0, v.frameW, v.frameH))
@@ -191,13 +191,13 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 					}
 					if frame == 0 {
 						name := fmt.Sprintf("%dx%d", size.X, size.Y)
-						noticeCapturePNG(t, name+"-native", v.noticePic)
+						noticeCapturePNG(t, name+"-native", v.noticeHUD.pic)
 						noticeCapturePNG(t, name+"-overlay", v.textOverlay.buf)
 					}
 					cpu := image.NewRGBA(image.Rect(0, 0, v.frameW, v.frameH))
 					for y := 0; y < 18; y++ {
 						for x := 0; x < 20; x++ {
-							cpu.SetRGBA(at.X+x, at.Y+y, v.noticePic.RGBAAt(x, y))
+							cpu.SetRGBA(at.X+x, at.Y+y, v.noticeHUD.pic.RGBAAt(x, y))
 						}
 					}
 					cpu.SetRGBA(at.X+4, at.Y+2, color.RGBA{1, 2, 3, 255})
@@ -212,7 +212,7 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 					}
 					for y := range 18 {
 						for x := range 20 {
-							cpu.SetRGBA(at.X+x, at.Y+y, v.noticePic.RGBAAt(x, y))
+							cpu.SetRGBA(at.X+x, at.Y+y, v.noticeHUD.pic.RGBAAt(x, y))
 						}
 					}
 					for _, i := range []int{1, 3, 4, 5, 7} {
@@ -225,19 +225,19 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 				v.SetNotice("AA", NoticeDialogue)
 				text.ResetCapture()
 				v.Draw(ebiten.NewImage(size.X, size.Y))
-				if len(noticeCalls(text.Captured(), at)) != 2 || v.textKept != 2 || v.noticeBuilds != builds+1 {
+				if len(noticeCalls(text.Captured(), at)) != 2 || v.textKept != 2 || v.noticeHUD.builds != builds+1 {
 					t.Fatal("text change did not replace cached glyphs")
 				}
 				v.SetNotice("A", NoticeDialogue)
 				text.ResetCapture()
 				v.Draw(ebiten.NewImage(size.X, size.Y))
-				if len(noticeCalls(text.Captured(), at)) != 1 || v.textKept != 1 || v.noticeBuilds != builds+2 {
+				if len(noticeCalls(text.Captured(), at)) != 1 || v.textKept != 1 || v.noticeHUD.builds != builds+2 {
 					t.Fatal("text restore replayed stale glyphs")
 				}
 				v.SetTextSmoothing(false)
 				text.ResetCapture()
 				v.Draw(ebiten.NewImage(size.X, size.Y))
-				if text.CapturedLen() != 0 || !bytes.Equal(v.noticePic.Pix, noticeCaptureExpected(true, image.Pt(3, 2)).Pix) {
+				if text.CapturedLen() != 0 || !bytes.Equal(v.noticeHUD.pic.Pix, noticeCaptureExpected(true, image.Pt(3, 2)).Pix) {
 					t.Fatal("off control changed native pixels or captured")
 				}
 				v.SetTextSmoothing(true)
@@ -291,7 +291,7 @@ func TestMissionNoticeCaptureClipped(t *testing.T) {
 			expected.SetRGBA(cell.X, cell.Y, white)
 		}
 	}
-	if !bytes.Equal(v.noticePic.Pix, expected.Pix) {
+	if !bytes.Equal(v.noticeHUD.pic.Pix, expected.Pix) {
 		t.Fatal("clipped native picture differs from literal pixels")
 	}
 	for _, i := range []int{1, 3, 4, 5, 7} {
@@ -352,7 +352,7 @@ func TestMissionNoticeCaptureClipped(t *testing.T) {
 			t.Fatalf("clipped overlay differs at byte %d: %d/%d", i, got, want)
 		}
 	}
-	noticeCapturePNG(t, "clipped-native", v.noticePic)
+	noticeCapturePNG(t, "clipped-native", v.noticeHUD.pic)
 	noticeCapturePNG(t, "clipped-overlay", v.textOverlay.buf)
 }
 

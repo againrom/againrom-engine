@@ -637,7 +637,7 @@ func layoutNoticeBody(l *dialogLayout, s Dialog, f *text.Font, row noticeStyleRo
 		lines = lines[:visible]
 	}
 	if !s.Scrollbar.Empty() {
-		bar := helpBar(s.Scrollbar, first, total, visible)
+		bar := lineBar(s.Scrollbar, first, total, visible)
 		bar.TopHot, bar.BottomHot = s.ScrollbarTopHot, s.ScrollbarBottomHot
 		l.Bar = &bar
 		if s.Frame != nil {
@@ -681,7 +681,7 @@ func placeDialogListRows(l *dialogLayout, s Dialog, f *text.Font, others []listB
 	}
 	for _, o := range others {
 		l.Wells = append(l.Wells, listWell(o))
-		l.Bars = append(l.Bars, vScrollBar{Rect: o.Bar(), Count: 1, Disabled: true})
+		l.Bars = append(l.Bars, lineBar(o.Bar(), 0, 0, 0))
 	}
 	if s.ListRows > 0 {
 		// Each row is its own frame in place of the lists' wells.
@@ -725,7 +725,7 @@ func placeDialogListRows(l *dialogLayout, s Dialog, f *text.Font, others []listB
 	if s.ListRows == 0 {
 		l.Edit = &dialogEdit{Field: listWell(l.List)}
 	}
-	bar := noticeBar(*l, top, len(lines))
+	bar := lineBar(l.List.Bar(), top, len(lines), l.List.Rows)
 	l.Bar, l.BarLive = &bar, true
 }
 

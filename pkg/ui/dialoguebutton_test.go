@@ -61,11 +61,11 @@ func TestDialogueHoverReachesMissionCache(t *testing.T) {
 	f := newDialoguePointerFixture(t, "mission")
 	v := f.app.flow.viewer
 	before, _, _, _ := v.noticePresent()
-	count := v.noticeBuilds
+	count := v.noticeHUD.builds
 	p := f.button.Min.Add(f.button.Max).Div(2)
 	f.pointer(t, "move", p, 0)
 	after, _, _, _ := v.noticePresent()
-	if before == after || v.noticeBuilds != count+1 {
+	if before == after || v.noticeHUD.builds != count+1 {
 		t.Fatal("hover did not invalidate reached mission modal")
 	}
 	f.pointer(t, "press", p, 0)

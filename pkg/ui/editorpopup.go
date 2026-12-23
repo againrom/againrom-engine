@@ -2601,7 +2601,7 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		}
 	}
 	if !l.RowBar.Empty() {
-		drawVScrollBar(dst, frames, vScrollBar{Rect: l.RowBar, Pos: popupColumnTop(s, 0), Count: popupBarCount(s) - s.Body.MaxRows + 1}.withPointer(pointer, pointerOK))
+		drawVScrollBar(dst, frames, lineBar(l.RowBar, popupColumnTop(s, 0), popupBarCount(s), s.Body.MaxRows).withPointer(pointer, pointerOK))
 	}
 	if s.Card.Subject != nil && !l.Card.Empty() {
 		font := s.Card.Font
@@ -2767,7 +2767,7 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 			if row.Edit != nil {
 				_, start = row.Edit.spans(rr.Control, body)
 			}
-			drawVScrollBar(dst, frames, vScrollBar{Rect: rr.TextBar, Pos: start, Count: len(lines) - visible + 1}.withPointer(pointer, pointerOK))
+			drawVScrollBar(dst, frames, lineBar(rr.TextBar, start, len(lines), visible).withPointer(pointer, pointerOK))
 		}
 		drawPair := func() {
 			if row.Pair == nil || rr.Control2.Empty() {
@@ -3242,8 +3242,7 @@ func drawPopupGrid(dst *image.RGBA, title, body *editorFace, frames []*image.RGB
 		drawGridCell(dst, body, held, pointerIn(pointer, pointerOK, c), c, cell, g.CaptionH, ink)
 	}
 	if !l.GridBar.Empty() {
-		bar := vScrollBar{Rect: l.GridBar, Pos: l.GridTop, Count: g.totalRows(l.GridCols) - l.GridRows + 1}
-		drawVScrollBar(dst, frames, bar.withPointer(pointer, pointerOK))
+		drawVScrollBar(dst, frames, lineBar(l.GridBar, l.GridTop, g.totalRows(l.GridCols), l.GridRows).withPointer(pointer, pointerOK))
 	}
 }
 

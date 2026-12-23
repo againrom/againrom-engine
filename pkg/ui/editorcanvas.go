@@ -302,7 +302,7 @@ func drawCanvasLegend(dst *image.RGBA, body *editorFace, c *popupCanvas, l popup
 func (l popupLayout) canvasBar(c *popupCanvas) vScrollBar {
 	step := max(1, l.Pitch)
 	hidden := max(0, c.Sheet.Y-l.Canvas.Dy())
-	return vScrollBar{Rect: l.CanvasBar, Pos: (l.CanvasAt.Y + step - 1) / step, Count: (hidden+step-1)/step + 1}
+	return lineBar(l.CanvasBar, (l.CanvasAt.Y+step-1)/step, (hidden+step-1)/step, 0)
 }
 
 // canvasHit is the canvas part under p, a point of the view: the box that

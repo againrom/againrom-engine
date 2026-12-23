@@ -151,7 +151,7 @@ func rimMissionPanel(t *testing.T, font *text.Font) func() *image.RGBA {
 		v.toggleHudPanel(hudPanelDoll)
 	}
 	return func() *image.RGBA {
-		v.panelPic = nil
+		v.panelHUD.pic = nil
 		start := markCapture()
 		pic, at, ok := v.panelPresent()
 		if !ok {

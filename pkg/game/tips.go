@@ -243,19 +243,6 @@ func (t *townScreen) TownSquareEntryRevision() uint64 {
 	return t.tip.revision
 }
 
-// tipFont is the tip panel's own font2: the smaller of the two atlases
-// chargenAssets.go resolves at construction, reused here rather than loaded
-// again. A carried LoadChargenAssets error, or a nil Presentation, falls
-// back to f.Font (font1) on the same degrade every other cosmetic source in
-// this front end already has — a missing font2 hides no room, it only
-// draws its tip text larger than shipped.
-func (f *FrontEnd) tipFont() *text.Font {
-	if f == nil {
-		return nil
-	}
-	return f.InstallResources.tipFont()
-}
-
 // fontRole names one font a widget can draw in.
 type fontRole int
 
@@ -326,6 +313,8 @@ func (in *InstallResources) roleFont(role fontRole, doc documentFonts) *text.Fon
 	return nil
 }
 
+// tipFont is the tip panel's font: the generator's smaller one, else the
+// install's own.
 func (in *InstallResources) tipFont() *text.Font { return in.pickFont(tipFontPick, nil) }
 
 func (in *InstallResources) missionCardFont() *text.Font { return in.pickFont(cardFontPick, nil) }

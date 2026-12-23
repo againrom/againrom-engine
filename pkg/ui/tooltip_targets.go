@@ -190,6 +190,15 @@ func characterStatsTooltip(v TownCharacterView, w Words, p image.Point) tooltipT
 	return tooltipTarget{}
 }
 
+// characterTooltip is the hint of a character pane under p: a corner button's,
+// else a statistics row's.
+func characterTooltip(v TownCharacterView, w Words, p image.Point) tooltipTarget {
+	if hint := characterCornerTooltip(v, w, p); hint.key() != "" {
+		return hint
+	}
+	return characterStatsTooltip(v, w, p)
+}
+
 func (v *Viewer) additionalTooltipAt(p image.Point) tooltipTarget {
 	if arrow, ok := v.packArrowAt(p.X, p.Y); ok {
 		slot := 54
@@ -202,10 +211,7 @@ func (v *Viewer) additionalTooltipAt(p image.Point) tooltipTarget {
 		return mainTooltip(v.words, 58, "pack-background", v.font)
 	}
 	view := v.characterPaneScreenView()
-	if hint := characterCornerTooltip(view, v.words, p); hint.key() != "" {
-		return hint
-	}
-	if hint := characterStatsTooltip(view, v.words, p); hint.key() != "" {
+	if hint := characterTooltip(view, v.words, p); hint.key() != "" {
 		return hint
 	}
 	if !view.Statistics {
@@ -290,10 +296,7 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 		if surface.BookView != nil && p.In(shopTableRegion) {
 			return shopTooltip(*surface.BookView, w, p)
 		}
-		if hint := characterCornerTooltip(surface.Hero, w, p); hint.key() != "" {
-			return hint
-		}
-		if hint := characterStatsTooltip(surface.Hero, w, p); hint.key() != "" {
+		if hint := characterTooltip(surface.Hero, w, p); hint.key() != "" {
 			return hint
 		}
 		for _, doll := range [2]DollHover{surface.heroDollHover(), surface.candidateDollHover()} {
@@ -316,10 +319,7 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 	}
 	if square, ok := townSquareView(a.flow.town); ok && !square.Tip.Covers(p) {
 		if square.Pane {
-			if hint := characterCornerTooltip(square.Hero, w, p); hint.key() != "" {
-				return hint
-			}
-			if hint := characterStatsTooltip(square.Hero, w, p); hint.key() != "" {
+			if hint := characterTooltip(square.Hero, w, p); hint.key() != "" {
 				return hint
 			}
 			doll := square.heroDollHover()
@@ -345,10 +345,7 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 
 func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 	character := shopCharacterView(v)
-	if hint := characterCornerTooltip(character, w, p); hint.key() != "" {
-		return hint
-	}
-	if hint := characterStatsTooltip(character, w, p); hint.key() != "" {
+	if hint := characterTooltip(character, w, p); hint.key() != "" {
 		return hint
 	}
 	if lines, ok := ShopHoverLines(v, p); ok {

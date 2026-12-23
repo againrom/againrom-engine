@@ -302,13 +302,13 @@ func TestDialogueFrameReachedMissionCacheAndCustomWash(t *testing.T) {
 	if !known || got != (color.RGBA{123, 125, 123, 255}) {
 		t.Fatal("mission scene shadow absent", got, known)
 	}
-	builds := v.noticeBuilds
+	builds := v.noticeHUD.builds
 	tex.WritePixels(room.Pix)
 	v.canvasLog.reset(room.Bounds())
 	v.canvasLog.upload(room)
 	v.dialogueBackdrop.draw(tex, &v.canvasLog, 1)
 	v.paintNotice(tex)
-	if v.noticeBuilds != builds {
+	if v.noticeHUD.builds != builds {
 		t.Fatal("repaint rebuilt immutable modal")
 	}
 	got, known = v.DialogueBackdropPixel(563, 144)
@@ -322,7 +322,7 @@ func TestDialogueFrameReachedMissionCacheAndCustomWash(t *testing.T) {
 	v.canvasLog.reset(room.Bounds())
 	v.canvasLog.upload(room)
 	v.paintNotice(tex)
-	if v.noticeBuilds != builds+1 {
+	if v.noticeHUD.builds != builds+1 {
 		t.Fatal("packed policy retained stale modal")
 	}
 	got, known = v.DialogueBackdropPixel(563, 144)

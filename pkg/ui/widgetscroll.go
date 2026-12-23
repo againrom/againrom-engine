@@ -111,6 +111,14 @@ type vScrollBar struct {
 	Disabled          bool
 }
 
+// lineBar is the bar in r over a text or list of total lines of which visible
+// show at once: its position is the first shown line, kept inside the range,
+// and a bar with nothing hidden is disabled.
+func lineBar(r image.Rectangle, top, total, visible int) vScrollBar {
+	last := max(total-visible, 0)
+	return vScrollBar{Rect: r, Pos: max(0, min(top, last)), Count: last + 1, Disabled: last == 0}
+}
+
 // travel is the thumb's offset q from the painter's rule.
 func (b vScrollBar) travel() int {
 	if b.Count < 2 {
@@ -435,17 +443,14 @@ func (l listBox) RowAt(p image.Point) (int, bool) {
 // listBar is the bar bound to list m: position is the selected index and
 // range is the item count (MENU-120), or the scroll top when l.NoSelect is set.
 func listBar(l listBox, m *Picker) vScrollBar {
-	b := vScrollBar{Rect: l.Bar()}
-	if m != nil {
-		if l.NoSelect {
-			top, _ := m.Visible()
-			last := max(m.Len()-l.Rows, 0)
-			b.Pos, b.Count, b.Disabled = min(top, last), last+1, last == 0
-		} else {
-			b.Pos, b.Count = max(m.Selection(), 0), m.Len()
-		}
+	switch {
+	case m == nil:
+		return vScrollBar{Rect: l.Bar()}
+	case l.NoSelect:
+		top, _ := m.Visible()
+		return lineBar(l.Bar(), top, m.Len(), l.Rows)
 	}
-	return b
+	return vScrollBar{Rect: l.Bar(), Pos: max(m.Selection(), 0), Count: m.Len()}
 }
 
 // listOwner is the owner value of list m's bar: its requests move m's

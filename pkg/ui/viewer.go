@@ -691,59 +691,23 @@ type Viewer struct {
 	// comparable, and a deep comparison would be a second definition of layout
 	// identity to keep in step with the type.
 	//
-	// panelPic is the last composed picture and panelKey what it was composed
-	// from; panelFresh says that picture has not reached panelImg yet, and the
-	// two are written in ONE STATEMENT so a fresh picture can never be
-	// presented under a texture still holding the last one.
-	//
-	// panelImg is ONE image for the viewer's whole life, refreshed in place
-	// with the picture's pixels and reallocated only when the box changes
-	// size. That is not tidiness: the refresh key holds the cell and the
-	// health pair, so a selected unit that is walking or under fire
-	// invalidates on every tick, and nothing in this tree disposes a texture —
-	// every other holder is a cache over a bounded domain. A new image per
-	// rebuild would make the panel the first unbounded allocator on the draw
-	// path. It is still built on the first DRAW and never before, like every
-	// other texture here, so a viewer that has been built, queried and culled
-	// but never drawn holds no GPU state at all.
-	//
-	// panelBuilds counts compositions and is read by nothing but a test: that
-	// the picture is rebuilt on a change and on no other frame is otherwise
-	// unobservable from outside.
+	// The panel's picture is composed on a change of its key and on no other
+	// frame, and its texture is made on the first draw (hudPicture), so a viewer
+	// that was never drawn holds no GPU state.
 	font          *text.Font
 	labelFont     *text.Font
 	panelLayout   PanelLayout
 	panelCardFont *text.Font
 	panelSerial   int
-	panelKey      panelKey
-	panelPic      *image.RGBA
-	// panelText is the glyphs panelPic was drawn with, re-captured each
-	// frame the cached picture is presented (text.Record).
-	panelText   []text.DrawCall
-	panelFresh  bool
-	panelImg    *ebiten.Image
-	panelBuilds int
+	panelHUD      hudPicture[panelKey]
 
 	// The mission's own statistics card, in the column's fourth slot under
 	// the filler's background strip (missionCardPresent, missionpane.go;
-	// `DIV-344`, the owner's own both-at-once directive). Every field mirrors
-	// one of the panel's above and holds it for the same reason: the picture
-	// is a per-frame composition with a key, so it is rebuilt on a key change
-	// and uploaded on the fresh flag rather than every frame.
-	missionCardKey   panelKey
-	missionCardPic   *image.RGBA
-	missionCardText  []text.DrawCall
-	missionCardFresh bool
-	missionCardImg   *ebiten.Image
+	// `DIV-344`, the owner's own both-at-once directive).
+	cardHUD hudPicture[panelKey]
 
-	// Widget 8's structure readout (structureReadoutPresent): the picture is
-	// a function of the three lines and the font, so it is rebuilt on a key
-	// change and uploaded on the fresh flag.
-	structKey   structureReadoutKey
-	structPic   *image.RGBA
-	structText  []text.DrawCall
-	structFresh bool
-	structImg   *ebiten.Image
+	// Widget 8's structure readout (structureReadoutPresent).
+	structHUD hudPicture[structureReadoutKey]
 
 	// selStructure is the one structure a plain click selected, valid only
 	// while no unit is selected (selectedStructure).
@@ -784,21 +748,12 @@ type Viewer struct {
 	readoutHidden bool
 	readoutLayout PanelLayout
 	readoutSerial int
-	readoutKey    readoutKey
-	readoutPic    *image.RGBA
-	readoutText   []text.DrawCall
-	readoutFresh  bool
-	readoutImg    *ebiten.Image
-	readoutBuilds int
+	readoutHUD    hudPicture[readoutKey]
 	// The frame-rate readout (fpsreadout.go): off at load, so the zero value is
 	// the default.
 	fpsShown bool
 	fps      *fpsMeter
-	fpsKey   fpsKey
-	fpsPic   *image.RGBA
-	fpsText  []text.DrawCall
-	fpsFresh bool
-	fpsImg   *ebiten.Image
+	fpsHUD   hudPicture[fpsKey]
 	stepCost StepCostFunc
 
 	// The notice. Every field below mirrors one of the readout's above and
@@ -903,17 +858,12 @@ type Viewer struct {
 	childSerial int
 
 	noticeSerial      int
-	noticeKey         noticeKey
-	noticePic         *image.RGBA
+	noticeHUD         hudPicture[noticeKey]
 	noticeButtonState DialogueButtonState
 	// blink is the gold editor's caret phase (MENU-126).
 	blink caretBlink
 	// noticeSecondState is an outcome panel's second button's state.
 	noticeSecondState DialogueButtonState
-	noticeText        []text.DrawCall
-	noticeFresh       bool
-	noticeImg         *ebiten.Image
-	noticeBuilds      int
 
 	// The inventory window lives here and not on App: a mission's open door
 	// hands the front end a *Viewer, so every mission-lifetime value arrives
@@ -923,8 +873,7 @@ type Viewer struct {
 	// hudHidden holds the four display switches, stored inverted so that
 	// shown is the zero value (hudtoggles.go).
 	//
-	// invKey/invPic/invFresh/invImg/invBuilds mirror the panel's presentation
-	// cache for the picture wornPresent composes. invKey is a revision, not
+	// wornHUD is the picture wornPresent composes. Its key is a revision, not
 	// the subject: invRev counts the subjects handed over and
 	// SetInventorySubject alone bumps it.
 	//
@@ -991,12 +940,8 @@ type Viewer struct {
 	paneMenuRequest bool
 	paneCornerGrab  bool
 
-	invRev    int
-	invKey    int
-	invPic    *image.RGBA
-	invFresh  bool
-	invImg    *ebiten.Image
-	invBuilds int
+	invRev  int
+	wornHUD hudPicture[int]
 	// portraitOwner/portrait are SetUnitPortrait's own value: the FLAT
 	// picture of one unit and which unit it belongs to, 0 for none (0141;
 	// `UNIT-PICT-035`). They sit here rather than on InventorySubject because
@@ -1193,7 +1138,7 @@ type Viewer struct {
 	// questSerial its change count and questCard its composed picture.
 	quests      questPanel
 	questSerial int
-	questCard   questCard
+	questCard   hudPicture[questCardKey]
 	// questMark is the unchecked box standing left of each quest.
 	questMark image.Image
 	// questTick is the ticked box of a finished quest; questsFlip is the W toggle.
@@ -1210,16 +1155,8 @@ type Viewer struct {
 	unitLabels []unitLabel
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
-	engineText   func(string) string
-	messagePic   *image.RGBA
-	messageBuilt int
-	messageFresh bool
-	messageImg   *ebiten.Image
-	// messageBlit is messagePic without its glyphs while the text overlay
-	// draws them, and messageText those glyphs (glyphPicture).
-	messageBlit   *image.RGBA
-	messageText   []text.DrawCall
-	messageSmooth bool
+	engineText func(string) string
+	messageHUD hudPicture[messageKey]
 
 	// itemPopupImg is the item popup's own uploaded texture (0151, defect 5),
 	// packBarPresent's own reuse rule (inventory.go): itemPopupPresent
@@ -3531,19 +3468,20 @@ type hudLayer struct {
 	img    **ebiten.Image
 	fresh  *bool
 	column string
+	// blit, when set and not nil, is uploaded in place of the picture: the same
+	// picture without the glyphs the overlay repaints.
+	blit **image.RGBA
 }
 
-// drawHUDLayer uploads a composed layer, draws it at at and logs it.
+// drawHUDLayer uploads a composed layer, draws it at at and logs pic as what
+// the frame shows there.
 func (v *Viewer) drawHUDLayer(screen *ebiten.Image, l hudLayer, pic *image.RGBA, at image.Point) {
-	v.drawHUDLayerSeen(screen, l, pic, pic, at)
-}
-
-// drawHUDLayerSeen draws pic as drawHUDLayer does and logs seen as what the
-// frame shows there: the picture with its glyphs, when pic is the same
-// picture without the glyphs the overlay repaints.
-func (v *Viewer) drawHUDLayerSeen(screen *ebiten.Image, l hudLayer, pic, seen *image.RGBA, at image.Point) {
 	if l.fresh == nil || *l.fresh {
-		uploadLayerImage(l.img, pic)
+		up := pic
+		if l.blit != nil && *l.blit != nil {
+			up = *l.blit
+		}
+		uploadLayerImage(l.img, up)
 		if l.fresh != nil {
 			*l.fresh = false
 		}
@@ -3556,7 +3494,18 @@ func (v *Viewer) drawHUDLayerSeen(screen *ebiten.Image, l hudLayer, pic, seen *i
 	} else {
 		screen.DrawImage(*l.img, &op)
 	}
-	v.canvasLog.over(seen, at)
+	v.canvasLog.over(pic, at)
+}
+
+// paintHUD draws the picture present answers on layer l. Its glyphs are
+// captured in the picture's own coordinates and move with its corner.
+func (v *Viewer) paintHUD(screen *ebiten.Image, l hudLayer, present func() (*image.RGBA, image.Point, bool)) {
+	capture := beginTextCapture(v.textSmoothingEnabled)
+	pic, at, ok := present()
+	endTextCapture(capture, at)
+	if ok {
+		v.drawHUDLayer(screen, l, pic, at)
+	}
 }
 
 var blitColumnLayer = func(screen, img *ebiten.Image, op *ebiten.DrawImageOptions, layer string) {
@@ -3677,12 +3626,7 @@ func (v *Viewer) layerPanel(screen *ebiten.Image, f *windowPass) {
 	//
 	// Each text-bearing HUD picture captures in its own local coordinates,
 	// then shifts its glyphs by the same origin as its blit.
-	panelCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.panelPresent()
-	endTextCapture(panelCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.panelImg, &v.panelFresh, "panel"}, pic, at)
-	}
+	v.paintHUD(screen, v.panelHUD.layer("panel"), v.panelPresent)
 }
 
 func (v *Viewer) layerSpellbook(screen *ebiten.Image, f *windowPass) {
@@ -3701,12 +3645,7 @@ func (v *Viewer) layerSpellbook(screen *ebiten.Image, f *windowPass) {
 	// choice and not the panel's fresh-flagged cache (spellbookImg's own
 	// field comment, viewer.go): a grid of small cells costs less to
 	// recompose than a rebuild key would save.
-	bookCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.spellbookPresent()
-	endTextCapture(bookCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.spellbookImg, nil, ""}, pic, at)
-	}
+	v.paintHUD(screen, hudLayer{img: &v.spellbookImg}, v.spellbookPresent)
 }
 
 func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
@@ -3720,18 +3659,15 @@ func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
 	// what leaves the whole of what the readout states reachable in a test with
 	// no engine: a measurement taken inside readoutPresent would be a value no
 	// assertion could pin.
-	readoutCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.readoutPresent(int(ebiten.ActualFPS() + 0.5))
-	endTextCapture(readoutCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.readoutImg, &v.readoutFresh, ""}, pic, at)
-	}
+	v.paintHUD(screen, v.readoutHUD.layer(""), func() (*image.RGBA, image.Point, bool) {
+		return v.readoutPresent(int(ebiten.ActualFPS() + 0.5))
+	})
 }
 
 func (v *Viewer) layerFrameRate(screen *ebiten.Image, f *windowPass) {
 	_, pic, at, ok := v.FPSReadout(time.Now().UnixMilli())
 	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.fpsImg, &v.fpsFresh, ""}, pic, at)
+		v.drawHUDLayer(screen, v.fpsHUD.layer(""), pic, at)
 	}
 }
 
@@ -3755,7 +3691,7 @@ func (v *Viewer) layerMinimap(screen *ebiten.Image, f *windowPass) {
 	// popup already darkens along with everything else, not an exception carved
 	// out for it.
 	if pic, at, ok := v.minimapPresent(); ok {
-		v.drawHUDLayer(screen, hudLayer{&v.minimapImg, nil, "minimap"}, pic, at)
+		v.drawHUDLayer(screen, hudLayer{img: &v.minimapImg, column: "minimap"}, pic, at)
 	}
 }
 
@@ -3764,24 +3700,13 @@ func (v *Viewer) layerMissionTip(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerQuestCard(screen *ebiten.Image, f *windowPass) {
-	capture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.questCardPresent()
-	endTextCapture(capture, at)
-	if ok {
-		c := &v.questCard
-		v.drawHUDLayerSeen(screen, hudLayer{&c.img, &c.fresh, ""}, v.questCardBlitOf(pic), pic, at)
-	}
+	v.paintHUD(screen, v.questCard.layer(""), v.questCardPresent)
 }
 
 // layerChatEntry paints the session's chat entry, a child of the map view
 // appended after the tip and the bands (MENU-241, R2-ENGINE-4178).
 func (v *Viewer) layerChatEntry(screen *ebiten.Image, f *windowPass) {
-	capture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.chatEntryPresent()
-	endTextCapture(capture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.chatImg, nil, ""}, pic, at)
-	}
+	v.paintHUD(screen, hudLayer{img: &v.chatImg}, v.chatEntryPresent)
 }
 
 // chatEntryPresent is the host's chat entry and its frame position, or false
@@ -3837,18 +3762,15 @@ func (v *Viewer) layerMissionCard(screen *ebiten.Image, f *windowPass) {
 	readoutCapture := beginTextCapture(v.textSmoothingEnabled)
 	f.readoutPic, f.readoutAt, f.readoutShown = v.structureReadoutPresent()
 	endTextCapture(readoutCapture, f.readoutAt)
-	missionCardCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.missionCardPresentWith(f.readoutShown)
-	endTextCapture(missionCardCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.missionCardImg, &v.missionCardFresh, "missionCard"}, pic, at)
-	}
+	v.paintHUD(screen, v.cardHUD.layer("missionCard"), func() (*image.RGBA, image.Point, bool) {
+		return v.missionCardPresentWith(f.readoutShown)
+	})
 }
 
 func (v *Viewer) layerStructureReadout(screen *ebiten.Image, f *windowPass) {
 	if f.readoutShown {
 		pic, at := f.readoutPic, f.readoutAt
-		v.drawHUDLayer(screen, hudLayer{&v.structImg, &v.structFresh, "structureReadout"}, pic, at)
+		v.drawHUDLayer(screen, v.structHUD.layer("structureReadout"), pic, at)
 	}
 }
 
@@ -3860,38 +3782,28 @@ func (v *Viewer) layerWorn(screen *ebiten.Image, f *windowPass) {
 	// drawing at 1024x768 — the recorder was blind to the very layer the
 	// assertion was about, not agreeing with it.
 	if pic, at, ok := v.wornPresent(); ok {
-		v.drawHUDLayer(screen, hudLayer{&v.invImg, &v.invFresh, "worn"}, pic, at)
+		v.drawHUDLayer(screen, v.wornHUD.layer("worn"), pic, at)
 	}
 }
 
 func (v *Viewer) layerPackBar(screen *ebiten.Image, f *windowPass) {
 	// The pack bar composes its picture every frame, so the counts on its
 	// cells are captured for the overlay the frame they are drawn.
-	packCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.packBarPresent()
-	endTextCapture(packCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.packImg, nil, ""}, pic, at)
-	}
+	v.paintHUD(screen, hudLayer{img: &v.packImg}, v.packBarPresent)
 }
 
 func (v *Viewer) layerCommandPanel(screen *ebiten.Image, f *windowPass) {
 	// The command panel, second of the column's children (MENU-237). Nothing
 	// overlaps it: hudStackTops reserves its own step.
 	if pic, at, ok := v.commandPanelPresent(); ok {
-		v.drawHUDLayer(screen, hudLayer{&v.commandPanelImg, nil, "controlPanel"}, pic, at)
+		v.drawHUDLayer(screen, hudLayer{img: &v.commandPanelImg, column: "controlPanel"}, pic, at)
 	}
 }
 
 func (v *Viewer) layerGold(screen *ebiten.Image, f *windowPass) {
 	// THE DROP GOLD EDITOR is a root box over every HUD box (MENU-240). Its
 	// text is captured for the overlay like the pack bar's counts.
-	goldCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.goldModalPresent()
-	endTextCapture(goldCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.goldImg, nil, ""}, pic, at)
-	}
+	v.paintHUD(screen, hudLayer{img: &v.goldImg}, v.goldModalPresent)
 }
 
 func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
@@ -3901,12 +3813,7 @@ func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
 	// engine call is made here. The upload happens only for a picture that has
 	// not had one, and reuses the image already there while the box keeps its
 	// size.
-	messageCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.messagePresent()
-	endTextCapture(messageCapture, at)
-	if ok {
-		v.drawHUDLayerSeen(screen, hudLayer{&v.messageImg, &v.messageFresh, ""}, v.messageBlitOf(pic), pic, at)
-	}
+	v.paintHUD(screen, v.messageHUD.layer(""), v.messagePresent)
 }
 
 func (v *Viewer) layerTooltip(screen *ebiten.Image, f *windowPass) {
@@ -3917,7 +3824,7 @@ func (v *Viewer) layerTooltip(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.tooltipPresent()
 	endTextCapture(tooltipCapture, at)
 	if ok {
-		v.drawHUDLayer(screen, hudLayer{&v.itemPopupImg, nil, ""}, pic, at)
+		v.drawHUDLayer(screen, hudLayer{img: &v.itemPopupImg}, pic, at)
 	}
 }
 
@@ -4405,9 +4312,9 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 		body := image.Rectangle{Max: l.Box.Size().Sub(image.Pt(band, band))}
 		v.dialogueBackdrop.drawFrameShadows(screen, &v.canvasLog, l.Frame, body, at, scale, text.Stream()[:max(0, noticeCapture)])
 	}
-	if v.noticeFresh {
-		uploadLayerImage(&v.noticeImg, pic)
-		v.noticeFresh = false
+	if v.noticeHUD.fresh {
+		uploadLayerImage(&v.noticeHUD.img, pic)
+		v.noticeHUD.fresh = false
 	}
 	var op ebiten.DrawImageOptions
 	op.Filter = ebiten.FilterNearest
@@ -4420,7 +4327,7 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 	if clip.Empty() {
 		return
 	}
-	screen.SubImage(clip).(*ebiten.Image).DrawImage(v.noticeImg, &op)
+	screen.SubImage(clip).(*ebiten.Image).DrawImage(v.noticeHUD.img, &op)
 	if scale == 1 {
 		v.canvasLog.overClipped(pic, at, clip)
 	} else {

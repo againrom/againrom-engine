@@ -184,7 +184,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 		}{
 			{"panel", func(t *testing.T) {
 				v := columnViewer(t)
-				v.panelImg = newLayerImage(1, 1)
+				v.panelHUD.img = newLayerImage(1, 1)
 				v.layerPanel(screen, &windowPass{})
 			}},
 			{"spellbook", func(t *testing.T) {
@@ -197,13 +197,13 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			{"readout", func(t *testing.T) {
 				v := columnViewer(t)
 				v.SetReadout(Readout{Tick: 1})
-				v.readoutImg = newLayerImage(1, 1)
+				v.readoutHUD.img = newLayerImage(1, 1)
 				v.layerReadout(screen, &windowPass{})
 			}},
 			{"frameRate", func(t *testing.T) {
 				v := columnViewer(t)
 				v.ToggleFPS()
-				v.fpsImg = newLayerImage(1, 1)
+				v.fpsHUD.img = newLayerImage(1, 1)
 				v.layerFrameRate(screen, &windowPass{})
 			}},
 			{"minimap", func(t *testing.T) {
@@ -213,13 +213,13 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			}},
 			{"missionCard", func(t *testing.T) {
 				v := columnViewer(t)
-				v.missionCardImg = newLayerImage(1, 1)
+				v.cardHUD.img = newLayerImage(1, 1)
 				v.layerMissionCard(screen, &windowPass{})
 			}},
 			{"structureReadout", func(t *testing.T) {
 				v := columnViewer(t)
-				v.structImg = newLayerImage(1, 1)
-				v.structFresh = true
+				v.structHUD.img = newLayerImage(1, 1)
+				v.structHUD.fresh = true
 				f := &windowPass{
 					readoutShown: true,
 					readoutPic:   solidPic(80, 40, color.RGBA{R: 0x40, A: 0xff}),
@@ -229,7 +229,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			{"worn", func(t *testing.T) {
 				v := columnViewer(t)
 				layoutViewport(v, MenuWindowW, wornBoxFixtureH)
-				v.invImg = newLayerImage(1, 1)
+				v.wornHUD.img = newLayerImage(1, 1)
 				v.layerWorn(ebiten.NewImage(v.frameW, v.frameH), &windowPass{})
 			}},
 			{"packBar", func(t *testing.T) {
@@ -252,7 +252,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			{"message", func(t *testing.T) {
 				v := columnViewer(t)
 				v.PostMessage("hello", MessageInk(0), time.Minute)
-				v.messageImg = newLayerImage(1, 1)
+				v.messageHUD.img = newLayerImage(1, 1)
 				v.layerMessage(screen, &windowPass{})
 			}},
 			{"tooltip", func(t *testing.T) {

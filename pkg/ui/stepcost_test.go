@@ -186,21 +186,21 @@ func TestTheStepRowsRecomposeTheBox(t *testing.T) {
 	if _, _, ok := v.readoutPresent(60); !ok {
 		t.Fatal("the fixture composed no readout")
 	}
-	first := v.readoutBuilds
+	first := v.readoutHUD.builds
 	if _, _, ok := v.readoutPresent(60); !ok {
 		t.Fatal("the fixture composed no readout on the second frame")
 	}
-	if v.readoutBuilds != first {
-		t.Errorf("an unchanged frame recomposed the box: %d builds, then %d", first, v.readoutBuilds)
+	if v.readoutHUD.builds != first {
+		t.Errorf("an unchanged frame recomposed the box: %d builds, then %d", first, v.readoutHUD.builds)
 	}
 
 	ask.give.Rate++
 	if _, _, ok := v.readoutPresent(60); !ok {
 		t.Fatal("the fixture composed no readout after the value moved")
 	}
-	if v.readoutBuilds != first+1 {
+	if v.readoutHUD.builds != first+1 {
 		t.Errorf("a moved step rate did not recompose the box: %d builds, want %d",
-			v.readoutBuilds, first+1)
+			v.readoutHUD.builds, first+1)
 	}
 }
 

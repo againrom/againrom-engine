@@ -30,11 +30,14 @@ func (f *flow) tooltipDelayRow() gameMenuRow {
 		Action: gameMenuTooltipDelay, Enabled: f.tooltip != nil}
 }
 
+// nextTooltipDelay is the choice after ms on the row that cycles the delay.
+func nextTooltipDelay(ms int) int { return (ms + 100) % 600 }
+
 func (f *flow) cycleTooltipDelay() error {
 	if f.tooltip == nil {
 		return nil
 	}
-	ms := (f.tooltip.delay + 100) % 600
+	ms := nextTooltipDelay(f.tooltip.delay)
 	f.tooltip.setDelay(ms)
 	if f.persistTooltipDelay != nil {
 		return f.persistTooltipDelay(ms)

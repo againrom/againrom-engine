@@ -204,19 +204,13 @@ func (a *App) questPicture() *image.RGBA {
 	}
 	pointer, pointerOK := a.pointerFrame()
 	if len(lines) > count {
-		drawVScrollBar(pix, a.media.scroll, questBar(l.Bar, top, len(lines)-count).withPointer(pointer, pointerOK))
+		drawVScrollBar(pix, a.media.scroll, lineBar(l.Bar, top, len(lines), count).withPointer(pointer, pointerOK))
 	}
 	rows := f.questRows()
 	inside := pointerOK && pointer.In(l.Button)
 	drawPushButton(pix, font, pushButton{Rect: l.Button, Label: rows[len(rows)-1].Label, Literal: true,
 		Hover: inside, Inside: inside, Pressed: f.questPress.Pressed(0)})
 	return pix
-}
-
-// questBar is the briefing text's bar in rect: the shared vertical bar over
-// its top-line positions 0..most.
-func questBar(rect image.Rectangle, top, most int) vScrollBar {
-	return vScrollBar{Rect: rect, Pos: top, Count: most + 1}
 }
 
 var questBarRect = image.Rect(530, 194, 554, 294)
@@ -284,7 +278,7 @@ func (a *App) stepQuestObjectives(in appInput) {
 	f.questTop = min(f.questTop, most)
 	p, valid := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	if most > 0 {
-		owner := scrollOwner{Bar: questBar(l.Bar, f.questTop, most), Spec: questList, Visible: max(1, 100/pitch),
+		owner := scrollOwner{Bar: lineBar(l.Bar, f.questTop, most, 0), Spec: questList, Visible: max(1, 100/pitch),
 			Set: func(n int) { f.questTop = n }}
 		f.questBar.drive(&owner, p, valid, in)
 		if f.questBar.active() {

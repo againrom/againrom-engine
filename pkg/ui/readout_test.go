@@ -193,8 +193,8 @@ func TestHiddenReadoutComposesNothing(t *testing.T) {
 		}
 	}
 
-	if v.readoutBuilds != 0 {
-		t.Errorf("a hidden readout composed %d pictures, want 0", v.readoutBuilds)
+	if v.readoutHUD.builds != 0 {
+		t.Errorf("a hidden readout composed %d pictures, want 0", v.readoutHUD.builds)
 	}
 }
 
@@ -213,8 +213,8 @@ func TestReadoutNeedsAFont(t *testing.T) {
 	if _, _, ok := v.readoutPresent(60); ok {
 		t.Error("a viewer with no font presented a readout")
 	}
-	if v.readoutBuilds != 0 {
-		t.Errorf("a viewer with no font composed %d pictures, want 0", v.readoutBuilds)
+	if v.readoutHUD.builds != 0 {
+		t.Errorf("a viewer with no font composed %d pictures, want 0", v.readoutHUD.builds)
 	}
 }
 
@@ -226,7 +226,7 @@ func TestReadoutRecomposesOnlyWhenTheStatedValuesChange(t *testing.T) {
 	if !ok {
 		t.Fatal("no readout on the first frame")
 	}
-	builds := v.readoutBuilds
+	builds := v.readoutHUD.builds
 	if builds != 1 {
 		t.Fatalf("the first frame composed %d pictures, want 1", builds)
 	}
@@ -235,8 +235,8 @@ func TestReadoutRecomposesOnlyWhenTheStatedValuesChange(t *testing.T) {
 	if !ok {
 		t.Fatal("no readout on the second frame")
 	}
-	if v.readoutBuilds != builds {
-		t.Errorf("an unchanged frame recomposed: %d builds, want %d", v.readoutBuilds, builds)
+	if v.readoutHUD.builds != builds {
+		t.Errorf("an unchanged frame recomposed: %d builds, want %d", v.readoutHUD.builds, builds)
 	}
 	if again != first || at2 != at {
 		t.Error("an unchanged frame presented a different picture or a different origin")
@@ -246,12 +246,12 @@ func TestReadoutRecomposesOnlyWhenTheStatedValuesChange(t *testing.T) {
 	// values move on every logic tick.
 	v.SetReadout(Readout{PeriodUS: 62_500, Tick: 11, Digest: 99})
 	v.readoutPresent(60)
-	if v.readoutBuilds != builds+1 {
-		t.Errorf("a new tick composed %d pictures, want %d", v.readoutBuilds, builds+1)
+	if v.readoutHUD.builds != builds+1 {
+		t.Errorf("a new tick composed %d pictures, want %d", v.readoutHUD.builds, builds+1)
 	}
 	v.readoutPresent(59)
-	if v.readoutBuilds != builds+2 {
-		t.Errorf("a new frame rate composed %d pictures, want %d", v.readoutBuilds, builds+2)
+	if v.readoutHUD.builds != builds+2 {
+		t.Errorf("a new frame rate composed %d pictures, want %d", v.readoutHUD.builds, builds+2)
 	}
 }
 
@@ -285,15 +285,15 @@ func TestReadoutAndPanelDoNotMeet(t *testing.T) {
 
 	// The panel is untouched by the readout being drawn: same picture, same
 	// place, and no recomposition provoked.
-	builds := v.panelBuilds
+	builds := v.panelHUD.builds
 	v.ShowReadout(false)
 	v.readoutPresent(60)
 	again, againAt, ok := v.panelPresent()
 	if !ok || againAt != panelAt || !bytes.Equal(again.Pix, panelPix) {
 		t.Error("hiding the readout changed the unit panel's picture or its place")
 	}
-	if v.panelBuilds != builds {
-		t.Errorf("the readout provoked %d panel recompositions", v.panelBuilds-builds)
+	if v.panelHUD.builds != builds {
+		t.Errorf("the readout provoked %d panel recompositions", v.panelHUD.builds-builds)
 	}
 }
 

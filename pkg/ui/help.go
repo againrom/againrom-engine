@@ -149,7 +149,7 @@ func (v *Viewer) helpGeo() helpGeometry {
 func (v *Viewer) setHelpScrollArt(frames []*image.RGBA) {
 	v.helpScroll = frames
 	if v.help != nil {
-		v.noticePic, v.noticeFresh = nil, true
+		v.noticeHUD.pic = nil
 	}
 }
 
@@ -188,7 +188,7 @@ func (v *Viewer) helpSetPos(p int) {
 	}
 	v.help.scroll = p
 	v.noticeSerial++
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 }
 
 // helpScrollBy moves the first visible line by n, clamped to the body's range.
@@ -248,15 +248,9 @@ func (v *Viewer) helpTab(tab bool) {
 	}
 }
 
-// helpBar is the help panel's bar: the shared vertical bar over the text
-// control's top-line positions, 0..lines minus visible (MENU-078, MENU-119).
-func helpBar(bar image.Rectangle, first, total, visible int) vScrollBar {
-	return vScrollBar{Rect: bar, Pos: first, Count: max(total-visible, 0) + 1}
-}
-
 // helpBarParts is the up endcap, down endcap, track and thumb of the bar.
 func helpBarParts(bar image.Rectangle, first, total, visible int) (up, down, track, thumb image.Rectangle) {
-	b := helpBar(bar, first, total, visible)
+	b := lineBar(bar, first, total, visible)
 	up, down = b.top(), b.bottom()
 	return up, down, image.Rect(bar.Min.X, up.Max.Y, bar.Max.X, down.Min.Y), b.Thumb()
 }
@@ -292,11 +286,11 @@ func (v *Viewer) helpPointer(in appInput) bool {
 	}
 	l := v.noticeLayout()
 	p, ok := v.helpPanelPoint(in.CursorX, in.CursorY)
-	bar := helpBar(l.Scrollbar, h.scroll, g.lines, g.visible)
+	bar := lineBar(l.Scrollbar, h.scroll, g.lines, g.visible)
 	if hot := bar.withPointer(p, ok && !l.Scrollbar.Empty()); hot.TopHot != h.topHot || hot.BottomHot != h.bottomHot {
 		h.topHot, h.bottomHot = hot.TopHot, hot.BottomHot
 		v.noticeSerial++
-		v.noticePic = nil
+		v.noticeHUD.pic = nil
 	}
 	if l.Scrollbar.Empty() {
 		h.bar.reset()

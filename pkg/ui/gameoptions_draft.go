@@ -86,7 +86,7 @@ func (f *flow) setDraftSpeed(level int) {
 
 func (f *flow) cycleDraftTooltipDelay() {
 	if d := f.gameOptions.draft; d != nil && f.tooltip != nil {
-		d.delay = (d.delay + 100) % 600
+		d.delay = nextTooltipDelay(d.delay)
 	}
 }
 

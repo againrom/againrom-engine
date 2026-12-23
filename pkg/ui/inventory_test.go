@@ -717,23 +717,23 @@ func TestWornPresentRebuildsOnlyOnKeyChange(t *testing.T) {
 	if _, _, ok := v.wornPresent(); !ok {
 		t.Fatal("wornPresent answered false with the subject selected")
 	}
-	if v.invBuilds != 1 {
-		t.Fatalf("invBuilds = %d after the first present, want 1", v.invBuilds)
+	if v.wornHUD.builds != 1 {
+		t.Fatalf("invBuilds = %d after the first present, want 1", v.wornHUD.builds)
 	}
 
 	if _, _, ok := v.wornPresent(); !ok {
 		t.Fatal("second present answered false")
 	}
-	if v.invBuilds != 1 {
-		t.Errorf("invBuilds = %d after an unchanged present, want 1 (no rebuild)", v.invBuilds)
+	if v.wornHUD.builds != 1 {
+		t.Errorf("invBuilds = %d after an unchanged present, want 1 (no rebuild)", v.wornHUD.builds)
 	}
 
 	v.SetInventorySubject(InventorySubject{ID: 5, Figure: solidPic(4, 4, color.RGBA{A: 1})})
 	if _, _, ok := v.wornPresent(); !ok {
 		t.Fatal("present answered false after a subject change")
 	}
-	if v.invBuilds != 2 {
-		t.Errorf("invBuilds = %d after a changed subject, want 2", v.invBuilds)
+	if v.wornHUD.builds != 2 {
+		t.Errorf("invBuilds = %d after a changed subject, want 2", v.wornHUD.builds)
 	}
 }
 
@@ -750,8 +750,8 @@ func TestPresentAnswersFalseWithNothingToDraw(t *testing.T) {
 	if _, _, ok := v.wornPresent(); ok {
 		t.Error("a worn box presented for a subject that is not the selection")
 	}
-	if v.invBuilds != 0 {
-		t.Errorf("invBuilds = %d though nothing was ever drawn", v.invBuilds)
+	if v.wornHUD.builds != 0 {
+		t.Errorf("invBuilds = %d though nothing was ever drawn", v.wornHUD.builds)
 	}
 }
 

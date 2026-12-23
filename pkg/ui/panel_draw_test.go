@@ -98,8 +98,8 @@ func TestPanelPresent(t *testing.T) {
 		if _, _, ok := v.panelPresent(); ok {
 			t.Error("a viewer with no font presented a panel")
 		}
-		if v.panelBuilds != 0 {
-			t.Errorf("a fontless viewer composed %d picture(s)", v.panelBuilds)
+		if v.panelHUD.builds != 0 {
+			t.Errorf("a fontless viewer composed %d picture(s)", v.panelHUD.builds)
 		}
 	})
 
@@ -188,30 +188,30 @@ func TestPanelRebuildsOnlyOnAChange(t *testing.T) {
 	if _, _, ok := v.panelPresent(); !ok {
 		t.Fatal("no panel to begin with")
 	}
-	if v.panelBuilds != 1 {
-		t.Fatalf("the first frame composed %d picture(s), want 1", v.panelBuilds)
+	if v.panelHUD.builds != 1 {
+		t.Fatalf("the first frame composed %d picture(s), want 1", v.panelHUD.builds)
 	}
 
 	// Frames in which nothing changes.
 	for i := 0; i < 5; i++ {
 		v.panelPresent()
 	}
-	if v.panelBuilds != 1 {
-		t.Errorf("five unchanged frames composed %d picture(s) in total, want 1", v.panelBuilds)
+	if v.panelHUD.builds != 1 {
+		t.Errorf("five unchanged frames composed %d picture(s) in total, want 1", v.panelHUD.builds)
 	}
 
 	// Only the camera moves. The pixels do not depend on it.
 	v.cam.X, v.cam.Y, v.cam.Zoom = 3, 4, 2
 	v.panelPresent()
-	if v.panelBuilds != 1 {
-		t.Errorf("a camera move composed a picture: %d builds, want 1", v.panelBuilds)
+	if v.panelHUD.builds != 1 {
+		t.Errorf("a camera move composed a picture: %d builds, want 1", v.panelHUD.builds)
 	}
 
 	// A stated value changes.
 	v.SetEntities([]MapEntity{panelEntity(1, "Warrior", 53, 100, 12, 34)})
 	v.panelPresent()
-	if v.panelBuilds != 2 {
-		t.Errorf("a health change gave %d builds, want 2", v.panelBuilds)
+	if v.panelHUD.builds != 2 {
+		t.Errorf("a health change gave %d builds, want 2", v.panelHUD.builds)
 	}
 
 	// A DIFFERENT unit stating identical values. The picture is byte-identical,
@@ -220,45 +220,45 @@ func TestPanelRebuildsOnlyOnAChange(t *testing.T) {
 	v.SetEntities([]MapEntity{panelEntity(9, "Warrior", 53, 100, 12, 34)})
 	v.sel = selection{9}
 	v.panelPresent()
-	if v.panelBuilds != 3 {
+	if v.panelHUD.builds != 3 {
 		t.Errorf("a new subject stating identical values gave %d builds, want 3 — the subject's "+
-			"identity is not in the key", v.panelBuilds)
+			"identity is not in the key", v.panelHUD.builds)
 	}
 
 	v.cam.ViewW, v.cam.ViewH = 800, 600
 	v.panelPresent()
-	if v.panelBuilds != 3 {
-		t.Errorf("a camera-only resize gave %d builds, want 3 — unchanged", v.panelBuilds)
+	if v.panelHUD.builds != 3 {
+		t.Errorf("a camera-only resize gave %d builds, want 3 — unchanged", v.panelHUD.builds)
 	}
 
 	// THE FRAME RESIZING IS WHAT MOVES THE SLOT, and that is what the key
 	// tracks now.
 	v.frameW, v.frameH = 1200, 900
 	v.panelPresent()
-	if v.panelBuilds != 4 {
-		t.Errorf("a frame resize gave %d builds, want 4", v.panelBuilds)
+	if v.panelHUD.builds != 4 {
+		t.Errorf("a frame resize gave %d builds, want 4", v.panelHUD.builds)
 	}
 
 	// Every rebuild marks the picture as not yet uploaded, and a frame that
 	// rebuilds nothing leaves that mark alone. The upload itself is one engine
 	// call inside Draw and is not reachable here; this flag is the whole of
 	// what couples it to the picture, so it is asserted directly.
-	v.panelFresh = false
+	v.panelHUD.fresh = false
 	v.panelPresent()
-	if v.panelFresh {
+	if v.panelHUD.fresh {
 		t.Error("a frame that rebuilt nothing marked the picture for re-upload")
 	}
 	v.SetEntities([]MapEntity{panelEntity(9, "Warrior", 1, 100, 12, 34)})
 	v.panelPresent()
-	if !v.panelFresh {
+	if !v.panelHUD.fresh {
 		t.Error("a rebuilt picture was not marked for re-upload: the texture would stay stale")
 	}
 
 	// The layout is replaced.
 	v.SetPanelLayout(AuthoredPanelLayout())
 	v.panelPresent()
-	if v.panelBuilds != 6 {
-		t.Errorf("a replaced layout gave %d builds, want 6", v.panelBuilds)
+	if v.panelHUD.builds != 6 {
+		t.Errorf("a replaced layout gave %d builds, want 6", v.panelHUD.builds)
 	}
 }
 

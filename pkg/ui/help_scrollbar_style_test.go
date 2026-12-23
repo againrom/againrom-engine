@@ -151,7 +151,7 @@ func assertHelpStyleOutsideBar(t *testing.T, pix, fallback *image.RGBA) {
 func assertHelpStyleSourcePixels(t *testing.T, v *Viewer, pix *image.RGBA, frames []*image.RGBA, pos int) {
 	t.Helper()
 	l, body, _ := v.HelpPanel()
-	bar := helpBar(l.Scrollbar, pos, 60, 12)
+	bar := lineBar(l.Scrollbar, pos, 60, 12)
 	bar.TopHot, bar.BottomHot = l.ScrollbarTopHot, l.ScrollbarBottomHot
 	l.Scrollbar = image.Rectangle{}
 	want := RenderNotice(l, v.font, body, nil)
@@ -241,9 +241,9 @@ func TestHelpScrollbarSkinRefreshesCacheAndTravelsToNewViewer(t *testing.T) {
 	a.step(helpDown(x, y), now.Add(2*time.Millisecond))
 	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now.Add(3*time.Millisecond))
 	before := helpStylePicture(t, v)
-	builds := v.noticeBuilds
+	builds := v.noticeHUD.builds
 	helpStylePicture(t, v)
-	if v.noticeBuilds != builds {
+	if v.noticeHUD.builds != builds {
 		t.Fatal("unchanged F1 recomposed its cache")
 	}
 	replacement := loadScrollTestFrames()
@@ -258,8 +258,8 @@ func TestHelpScrollbarSkinRefreshesCacheAndTravelsToNewViewer(t *testing.T) {
 	}
 	a.SetCutsceneScrollArt(replacement)
 	after := helpStylePicture(t, v)
-	if first, last := v.HelpScroll(); first != 24 || last != 48 || v.noticeBuilds != builds+1 || bytes.Equal(before.Pix, after.Pix) {
-		t.Fatalf("F1 replacement did not refresh cache at same scroll: %d/%d builds %d/%d", first, last, v.noticeBuilds, builds)
+	if first, last := v.HelpScroll(); first != 24 || last != 48 || v.noticeHUD.builds != builds+1 || bytes.Equal(before.Pix, after.Pix) {
+		t.Fatalf("F1 replacement did not refresh cache at same scroll: %d/%d builds %d/%d", first, last, v.noticeHUD.builds, builds)
 	}
 	assertHelpStyleOutsideBar(t, after, before)
 	assertHelpStyleSourcePixels(t, v, after, replacement, 24)
@@ -392,7 +392,7 @@ func TestHelpScrollbarSkinSurvivesFrameSetterOrdersAndReplacement(t *testing.T) 
 			a, v, calls, _, now := helpStyleApp(t, nil, 0, 0)
 			helpStyleHeldMiddle(t, a, v, now)
 			helpStylePicture(t, v)
-			builds := v.noticeBuilds
+			builds := v.noticeHUD.builds
 			frames := loadScrollTestFrames()
 			firstInk, secondInk := color.RGBA{93, 31, 48, 255}, color.RGBA{41, 86, 102, 255}
 			firstArt, firstSnapshot := helpStyleFrame(firstInk)
@@ -410,10 +410,10 @@ func TestHelpScrollbarSkinSurvivesFrameSetterOrdersAndReplacement(t *testing.T) 
 				}
 				pix := helpStylePicture(t, v)
 				assertHelpStyleHeldMiddle(t, v)
-				if v.noticeBuilds != builds+1 {
-					t.Fatalf("F1 frame setter did not refresh cached pixels: builds %d, want %d", v.noticeBuilds, builds+1)
+				if v.noticeHUD.builds != builds+1 {
+					t.Fatalf("F1 frame setter did not refresh cached pixels: builds %d, want %d", v.noticeHUD.builds, builds+1)
 				}
-				builds = v.noticeBuilds
+				builds = v.noticeHUD.builds
 				ink := firstInk
 				if index == 1 {
 					ink = secondInk

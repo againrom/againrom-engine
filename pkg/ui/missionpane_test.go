@@ -194,14 +194,14 @@ func TestMissionPluralSelectionStatusKeysThePresentedCount(t *testing.T) {
 	})
 	v.sel = selection{1, 2}
 	missionPaneCompose(t, v)
-	if got := v.panelKey.selectionStatus; got != ([3]string{"Units", "selected:", "2"}) {
+	if got := v.panelHUD.key.selectionStatus; got != ([3]string{"Units", "selected:", "2"}) {
 		t.Fatalf("two-selected key = %q", got)
 	}
-	builds := v.panelBuilds
+	builds := v.panelHUD.builds
 	v.sel = selection{1, 2, 3}
 	missionPaneCompose(t, v)
-	if v.panelBuilds != builds+1 || v.panelKey.selectionStatus != ([3]string{"Units", "selected:", "3"}) {
-		t.Fatalf("three-selected cache = builds %d status %q", v.panelBuilds, v.panelKey.selectionStatus)
+	if v.panelHUD.builds != builds+1 || v.panelHUD.key.selectionStatus != ([3]string{"Units", "selected:", "3"}) {
+		t.Fatalf("three-selected cache = builds %d status %q", v.panelHUD.builds, v.panelHUD.key.selectionStatus)
 	}
 	v.sel = selection{1}
 	view := v.characterPaneView(true)

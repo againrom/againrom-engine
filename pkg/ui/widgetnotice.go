@@ -122,12 +122,6 @@ func (w *dialogRun) scroll(d, lines, rows int) {
 	w.top = min(max(w.top+d, 0), noticeMaxTop(lines, rows))
 }
 
-// noticeBar is the window's bar: its position is the first visible line.
-func noticeBar(l dialogLayout, top, lines int) vScrollBar {
-	last := noticeMaxTop(lines, l.List.Rows)
-	return vScrollBar{Rect: l.List.Bar(), Pos: top, Count: last + 1, Disabled: last == 0}
-}
-
 // step runs one tick of the window's input and reports the answer that
 // closes it: Enter takes the Default, a released press the answer it began
 // on. In a list window the arrow, page, Home and End keys, the wheel and the
@@ -175,7 +169,7 @@ func (w *dialogRun) scrollStep(in appInput, p image.Point, ok bool, l dialogLayo
 	case wheel != 0:
 		w.scroll(wheel, lines, rows)
 	}
-	owner := scrollOwner{Bar: noticeBar(l, w.top, lines), Spec: noticeList, Visible: rows, Set: func(n int) { w.top = n }}
+	owner := scrollOwner{Bar: lineBar(l.List.Bar(), w.top, lines, rows), Spec: noticeList, Visible: rows, Set: func(n int) { w.top = n }}
 	if w.bar.drive(&owner, p, ok, in) != barNone {
 		return true
 	}

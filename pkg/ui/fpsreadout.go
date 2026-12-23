@@ -5,8 +5,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-
-	"againrom/pkg/render/text"
 )
 
 // The frame-rate readout, toggled by F12 and off at load (MENU-060). The box is
@@ -97,17 +95,14 @@ func (v *Viewer) fpsPresent(fps float64) (*image.RGBA, image.Point, bool) {
 		fps = 0
 	}
 	key := fpsKey{tenths: int(fps*10 + 0.5), area: image.Pt(v.cam.ViewW, v.cam.ViewH)}
-	if v.fpsPic == nil || key != v.fpsKey {
+	pic := v.fpsHUD.present(key, recorded(func() *image.RGBA {
 		pic := image.NewRGBA(image.Rect(0, 0, box.Dx(), box.Dy()))
 		draw.Draw(pic, pic.Bounds(), image.NewUniform(fpsBoxInk), image.Point{}, draw.Src)
-		v.fpsText = text.Record(func() {
-			line := FPSLine(float64(key.tenths) / 10)
-			x := box.Dx() - (fpsTextRight - fpsBoxRight) - v.font.Advance(line)
-			v.font.DrawFlat(pic, line, x+dialogueTextShadow, dialogueTextShadow, messageShadowColor)
-			v.font.Draw(pic, line, x, 0, fpsTextInk)
-		})
-		v.fpsPic, v.fpsFresh, v.fpsKey = pic, true, key
-	}
-	text.Append(v.fpsText, 0, 0)
-	return v.fpsPic, box.Min, true
+		line := FPSLine(float64(key.tenths) / 10)
+		x := box.Dx() - (fpsTextRight - fpsBoxRight) - v.font.Advance(line)
+		v.font.DrawFlat(pic, line, x+dialogueTextShadow, dialogueTextShadow, messageShadowColor)
+		v.font.Draw(pic, line, x, 0, fpsTextInk)
+		return pic
+	}))
+	return pic, box.Min, true
 }

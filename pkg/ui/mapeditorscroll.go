@@ -41,9 +41,8 @@ func inRects(p image.Point, rects []image.Rectangle) bool {
 
 // rangeArea is a region of first positions 0..most that Set writes.
 func rangeArea(bar image.Rectangle, pos, most, page int, over []image.Rectangle, wheel *float64, set func(int)) scrollArea {
-	most = max(0, most)
 	return scrollArea{Over: over, Wheel: wheel, scrollOwner: scrollOwner{
-		Bar: vScrollBar{Rect: bar, Pos: max(0, min(pos, most)), Count: most + 1}, Spec: editorList, Visible: max(1, page), Set: set}}
+		Bar: lineBar(bar, pos, most, 0), Spec: editorList, Visible: max(1, page), Set: set}}
 }
 
 // listArea is a region over list m whose box is box.
@@ -420,7 +419,7 @@ func (e *MapEditor) textBar(s popupSpec, rr popupRowRect) (vScrollBar, int, int,
 	}
 	row := s.Rows[rr.Index]
 	lines, visible := multilineView(e.bodyFont(), row, rr.Control)
-	return vScrollBar{Rect: rr.TextBar, Pos: multilineStart(row, len(lines), visible), Count: max(1, len(lines)-visible+1)}, visible, field, true
+	return lineBar(rr.TextBar, multilineStart(row, len(lines), visible), len(lines), visible), visible, field, true
 }
 
 // setTextFirst scrolls text field f to show line first at its top.

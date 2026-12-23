@@ -92,7 +92,7 @@ func TestInspectionProductionPointerKeepsSelectionAndBothPanelsTogether(t *testi
 				if _, _, ok := v.missionCardPresent(); !ok {
 					t.Fatal("card not composed")
 				}
-				if !reflect.DeepEqual(v.panelKey.subject, s) || !reflect.DeepEqual(v.missionCardKey.subject, s) {
+				if !reflect.DeepEqual(v.panelHUD.key.subject, s) || !reflect.DeepEqual(v.cardHUD.key.subject, s) {
 					t.Fatal("composed subjects disagree")
 				}
 				if !reflect.DeepEqual(v.sel, selection{1}) || !reflect.DeepEqual(v.invSubject, inventory) {
@@ -102,7 +102,7 @@ func TestInspectionProductionPointerKeepsSelectionAndBothPanelsTogether(t *testi
 			// A live update with no new pointer event must replace both cached cards.
 			v.entities[1].HP = 8
 			before, _, _ := v.missionCardPresent()
-			if v.missionCardKey.subject.HP != 8 {
+			if v.cardHUD.key.subject.HP != 8 {
 				t.Fatal("unit health stale")
 			}
 			v.entities[1].HP = 6

@@ -31,8 +31,8 @@ func TestReadoutReplaysTheGlyphsOfItsCachedPicture(t *testing.T) {
 		}
 		if frame == 0 {
 			first, count = pic, len(calls)
-		} else if pic != first || v.readoutBuilds != 1 || len(calls) != count {
-			t.Fatalf("cached frame: same picture %v, builds %d, glyphs %d, want %d", pic == first, v.readoutBuilds, len(calls), count)
+		} else if pic != first || v.readoutHUD.builds != 1 || len(calls) != count {
+			t.Fatalf("cached frame: same picture %v, builds %d, glyphs %d, want %d", pic == first, v.readoutHUD.builds, len(calls), count)
 		}
 		for _, c := range calls {
 			if !image.Pt(c.X, c.Y).In(pic.Bounds().Add(at)) {

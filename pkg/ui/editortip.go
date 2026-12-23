@@ -36,7 +36,7 @@ func (t popupTip) shown() []string {
 // bar is the scroll bar at the box's right edge; its position is the first line.
 func (t popupTip) bar() vScrollBar {
 	r := t.Rect.Inset(2)
-	return vScrollBar{Rect: image.Rect(r.Max.X-widgetSpriteSize, r.Min.Y, r.Max.X, r.Max.Y), Pos: t.Top, Count: len(t.Lines) - t.Rows + 1}
+	return lineBar(image.Rect(r.Max.X-widgetSpriteSize, r.Min.Y, r.Max.X, r.Max.Y), t.Top, len(t.Lines), t.Rows)
 }
 
 // scrolled is t with its first line moved by delta lines, kept inside the text.

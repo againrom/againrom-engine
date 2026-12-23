@@ -411,8 +411,7 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 // modBar is the mod screen's bar: the shared vertical bar over the body's
 // top-line positions.
 func (a *App) modBar(top int) vScrollBar {
-	return vScrollBar{Rect: image.Rect(modScrollBarX, modBodyBox.Min.Y, modScrollBarX+widgetSpriteSize, modBodyBox.Max.Y),
-		Pos: top, Count: a.modMaxTop() + 1}
+	return lineBar(image.Rect(modScrollBarX, modBodyBox.Min.Y, modScrollBarX+widgetSpriteSize, modBodyBox.Max.Y), top, a.modMaxTop(), 0)
 }
 
 // drawModButton draws a mod page button through the shared painter. A label

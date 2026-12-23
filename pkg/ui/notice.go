@@ -443,7 +443,7 @@ func SpeakerPortrait(face *image.RGBA, window image.Rectangle) *image.RGBA {
 // viewers show the same notice" would then be true by mutation rather than by
 // design.
 func AuthoredDialogueLayout() Dialog {
-	return Dialog{
+	return authoredNotice(Dialog{
 		Style:              NoticeStyleDialogue,
 		Box:                image.Rect(noticeBoxX, noticeBoxY, noticeBoxX+noticeBoxW, noticeBoxY+noticeBoxH),
 		Text:               image.Rect(noticeTextX, noticeTextY, noticeTextX+noticeTextW, noticeTextY+noticeTextH),
@@ -452,18 +452,26 @@ func AuthoredDialogueLayout() Dialog {
 		TextBesidePortrait: image.Rect(noticeFaceTextX, noticeFaceTextY, noticeFaceTextX+noticeFaceTextW, noticeFaceTextY+noticeFaceTextH),
 		PortraitAt:         image.Pt(noticeFaceAtX, noticeFaceAtY),
 		PortraitWindow:     image.Rect(noticeFaceDefX, noticeFaceDefY, noticeFaceDefX+noticeFaceW, noticeFaceDefY+noticeFaceDefH),
-		ButtonLabel:        AuthoredNoticeButton,
-		Pitch:              noticePitch,
+		PortraitFill:       color.RGBA{A: 0xff},
+		PortraitBorder:     dialogueNoticeInks.edge,
+	}, dialogueNoticeInks)
+}
 
-		Fill:           color.RGBA{R: 0x10, G: 0x12, B: 0x18, A: 0xf2},
-		Border:         color.RGBA{R: 0x8a, G: 0x74, B: 0x46, A: 0xff},
-		TextColor:      color.RGBA{R: 0xf2, G: 0xe6, B: 0xc4, A: 0xff},
-		ButtonFill:     color.RGBA{R: 0x1c, G: 0x1f, B: 0x28, A: 0xff},
-		ButtonBorder:   color.RGBA{R: 0x8a, G: 0x74, B: 0x46, A: 0xff},
-		ButtonText:     color.RGBA{R: 0xf2, G: 0xe6, B: 0xc4, A: 0xff},
-		PortraitFill:   color.RGBA{A: 0xff},
-		PortraitBorder: color.RGBA{R: 0x8a, G: 0x74, B: 0x46, A: 0xff},
-	}
+// noticeInks are a plain notice's colours; the box and its button share two.
+type noticeInks struct{ box, button, edge, text color.RGBA }
+
+var (
+	dialogueNoticeInks = noticeInks{color.RGBA{0x10, 0x12, 0x18, 0xf2}, color.RGBA{0x1c, 0x1f, 0x28, 0xff}, color.RGBA{0x8a, 0x74, 0x46, 0xff}, color.RGBA{0xf2, 0xe6, 0xc4, 0xff}}
+	outcomeNoticeInks  = noticeInks{color.RGBA{0x18, 0x10, 0x12, 0xf2}, color.RGBA{0x28, 0x1c, 0x1f, 0xff}, color.RGBA{0xc8, 0x9a, 0x3a, 0xff}, color.RGBA{0xff, 0xf0, 0xcc, 0xff}}
+)
+
+// authoredNotice is the one builder of the notices this project ships: the
+// geometry d with the authored button, line pitch and inks.
+func authoredNotice(d Dialog, inks noticeInks) Dialog {
+	d.ButtonLabel, d.Pitch = AuthoredNoticeButton, noticePitch
+	d.Fill, d.Border, d.TextColor = inks.box, inks.edge, inks.text
+	d.ButtonFill, d.ButtonBorder, d.ButtonText = inks.button, inks.edge, inks.text
+	return d
 }
 
 // The outcome notice's box, in the design space. EVERY NUMBER HERE IS OURS: the
@@ -486,21 +494,12 @@ const (
 
 // AuthoredOutcomeLayout is the outcome notice this project ships.
 func AuthoredOutcomeLayout() Dialog {
-	return Dialog{
-		Box:         image.Rect(outcomeBoxX, outcomeBoxY, outcomeBoxX+outcomeBoxW, outcomeBoxY+outcomeBoxH),
-		Text:        image.Rect(outcomeTextX, outcomeTextY, outcomeTextX+outcomeTextW, outcomeTextY+outcomeTextH),
-		Button:      image.Rect(outcomeButtonX, outcomeButtonY, outcomeButtonX+outcomeButtonW, outcomeButtonY+outcomeButtonH),
-		ButtonLabel: AuthoredNoticeButton,
-		Pitch:       noticePitch,
-		GrowText:    true,
-
-		Fill:         color.RGBA{R: 0x18, G: 0x10, B: 0x12, A: 0xf2},
-		Border:       color.RGBA{R: 0xc8, G: 0x9a, B: 0x3a, A: 0xff},
-		TextColor:    color.RGBA{R: 0xff, G: 0xf0, B: 0xcc, A: 0xff},
-		ButtonFill:   color.RGBA{R: 0x28, G: 0x1c, B: 0x1f, A: 0xff},
-		ButtonBorder: color.RGBA{R: 0xc8, G: 0x9a, B: 0x3a, A: 0xff},
-		ButtonText:   color.RGBA{R: 0xff, G: 0xf0, B: 0xcc, A: 0xff},
-	}
+	return authoredNotice(Dialog{
+		Box:      image.Rect(outcomeBoxX, outcomeBoxY, outcomeBoxX+outcomeBoxW, outcomeBoxY+outcomeBoxH),
+		Text:     image.Rect(outcomeTextX, outcomeTextY, outcomeTextX+outcomeTextW, outcomeTextY+outcomeTextH),
+		Button:   image.Rect(outcomeButtonX, outcomeButtonY, outcomeButtonX+outcomeButtonW, outcomeButtonY+outcomeButtonH),
+		GrowText: true,
+	}, outcomeNoticeInks)
 }
 
 // AuthoredSuccessLayout carries the compiled campaign-success geometry from
@@ -842,7 +841,7 @@ func (v *Viewer) PageDialogue(d Dialogue) {
 		v.noticeFaceSerial++
 	}
 	v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit, v.noticeReplyHeld = d.Replies, d.RepliesOff, 0, 0
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 }
 
 // SetDialogueReplyLit lights reply i (from 1) of the open page, the one the
@@ -850,7 +849,7 @@ func (v *Viewer) PageDialogue(d Dialogue) {
 func (v *Viewer) SetDialogueReplyLit(i int) {
 	if v.noticeReplyLit != i {
 		v.noticeReplyLit = i
-		v.noticePic = nil
+		v.noticeHUD.pic = nil
 	}
 }
 
@@ -859,7 +858,7 @@ func (v *Viewer) SetDialogueReplyLit(i int) {
 func (v *Viewer) SetDialogueReplyHeld(i int) {
 	if v.noticeReplyHeld != i {
 		v.noticeReplyHeld = i
-		v.noticePic = nil
+		v.noticeHUD.pic = nil
 	}
 }
 
@@ -941,7 +940,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 	v.noticeFaceWindow = image.Rectangle{}
 	v.noticeFaceSerial++
 	v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit, v.noticeReplyHeld = nil, nil, 0, 0
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 	if kind.row().terminal {
 		v.noticeTerminal = true
 		v.refreshFailureLoad()
@@ -959,7 +958,7 @@ func (v *Viewer) setFailureLoadCheck(check func() bool) {
 
 func (v *Viewer) refreshFailureLoad() {
 	v.noticeLayouts[NoticeFailure].SecondaryDisabled = v.failureLoadCheck == nil || !v.failureLoadCheck()
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 }
 
 // ClearNotice closes whatever notice is open. Closing one that is not open is
@@ -975,7 +974,7 @@ func (v *Viewer) ClearNotice() {
 	v.noticeFaceWindow = image.Rectangle{}
 	v.noticeFaceSerial++
 	v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit, v.noticeReplyHeld = nil, nil, 0, 0
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 }
 
 // NoticeOpen reports whether a notice is TAKING INPUT on the map screen.
@@ -1002,13 +1001,12 @@ func (v *Viewer) SetNoticeLayouts(dialogue, outcome Dialog) {
 	v.noticeLayouts[NoticeDialogue] = dialogue
 	v.noticeLayouts[NoticeOutcome] = outcome
 	v.noticeSerial++
-	v.noticePic = nil
+	v.noticeHUD.pic = nil
 }
 
 func (v *Viewer) SetDialogFrame(art *DialogFrame) {
 	if v.dialogFrame != art {
-		v.noticePic = nil
-		v.noticeFresh = true
+		v.noticeHUD.pic = nil
 	}
 	for i := range v.noticeLayouts {
 		v.noticeLayouts[i].Frame = art
@@ -1060,14 +1058,14 @@ func (v *Viewer) noticeLayout() Dialog {
 func (v *Viewer) setNoticeButtonStates(primary, second DialogueButtonState) {
 	if v.noticeButtonState != primary || v.noticeSecondState != second {
 		v.noticeButtonState, v.noticeSecondState = primary, second
-		v.noticePic = nil
+		v.noticeHUD.pic = nil
 	}
 }
 
 func (v *Viewer) SetDialogueButtonState(state DialogueButtonState) {
 	if v.noticeButtonState != state {
 		v.noticeButtonState = state
-		v.noticePic = nil
+		v.noticeHUD.pic = nil
 	}
 }
 
@@ -1107,23 +1105,17 @@ func (v *Viewer) noticePresent() (*image.RGBA, image.Point, float64, bool) {
 	key := noticeKey{text: v.notice, kind: v.noticeKind, serial: v.noticeSerial,
 		portrait: v.noticePortrait, face: v.noticeFaceSerial, button: l.ButtonState, second: l.SecondaryState, policy: l.DialogueBackdrop,
 		lit: v.noticeReplyLit, held: v.noticeReplyHeld}
-	if v.noticePic == nil || key != v.noticeKey {
-		v.noticeText = text.RecordStream(func() {
-			v.noticePic, v.noticeFresh = RenderNotice(l, v.font, v.notice, v.noticeFace), true
-		})
-		v.noticeKey = key
-		v.noticeBuilds++
-	}
-	if v.noticePic == nil {
+	pic := v.noticeHUD.refresh(key, recorded(func() *image.RGBA { return RenderNotice(l, v.font, v.notice, v.noticeFace) }))
+	if pic == nil {
 		return nil, image.Point{}, 0, false
 	}
 	ox, oy := place.Origin()
 	s := place.Scale()
 	at := image.Pt(int(ox+float64(l.Box.Min.X)*s), int(oy+float64(l.Box.Min.Y)*s))
 	if s == 1 {
-		text.Append(v.noticeText, 0, 0)
+		text.Append(v.noticeHUD.glyphs, 0, 0)
 	}
-	return v.noticePic, at, s, true
+	return pic, at, s, true
 }
 
 // noticeButtonAt reports whether the window position (x, y) is on the open

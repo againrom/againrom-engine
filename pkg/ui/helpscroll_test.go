@@ -71,7 +71,7 @@ func TestHelpThumbDragFollowsTheMouse(t *testing.T) {
 			if first, _ := v.HelpScroll(); first != 0 {
 				t.Fatalf("pressing the thumb moved the text to %d", first)
 			}
-			bar := helpBar(l.Scrollbar, 0, g.lines, g.visible)
+			bar := lineBar(l.Scrollbar, 0, g.lines, g.visible)
 			for _, dy := range []int{track.Dy(), track.Dy() + 20, track.Dy() / 2, 0, -40} {
 				x, y := helpWindowPoint(t, v, grab.Add(image.Pt(0, dy)))
 				a.step(helpDown(x, y), now)

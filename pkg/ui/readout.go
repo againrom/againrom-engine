@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"againrom/pkg/render/terrain"
-	"againrom/pkg/render/text"
 )
 
 // The debug readout: a box of the running game's parameters, drawn over the
@@ -654,24 +653,13 @@ func (v *Viewer) readoutPresent(frames int) (*image.RGBA, image.Point, bool) {
 	}
 	s := v.readoutSubjectOf(frames)
 	area := image.Pt(v.cam.ViewW, v.cam.ViewH)
-	key := readoutKey{subject: s, serial: v.readoutSerial, area: area}
-	if v.readoutPic == nil || key != v.readoutKey {
-		// ONE STATEMENT, so a fresh picture can never be presented under a
-		// texture holding the last one: what the upload reads and the flag that
-		// says it must are written together or not at all.
-		var pic *image.RGBA
-		v.readoutText = text.RecordStream(func() {
-			pic = composeRows(v.readoutLayout, v.font, readoutReader(s))
-		})
-		v.readoutPic, v.readoutFresh = pic, true
-		v.readoutKey = key
-		v.readoutBuilds++
-	}
-	if v.readoutPic == nil {
+	pic := v.readoutHUD.present(readoutKey{subject: s, serial: v.readoutSerial, area: area}, recorded(func() *image.RGBA {
+		return composeRows(v.readoutLayout, v.font, readoutReader(s))
+	}))
+	if pic == nil {
 		return nil, image.Point{}, false
 	}
-	text.Append(v.readoutText, 0, 0)
-	return v.readoutPic, panelOrigin(v.readoutLayout, area, v.readoutPic.Bounds().Size()), true
+	return pic, panelOrigin(v.readoutLayout, area, pic.Bounds().Size()), true
 }
 
 // readoutItems resolves the layout's rows against the subject in row order,

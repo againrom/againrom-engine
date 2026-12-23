@@ -154,16 +154,10 @@ func (v *Viewer) structureReadoutPresent() (*image.RGBA, image.Point, bool) {
 	if !ok {
 		return nil, image.Point{}, false
 	}
-	key := structureReadoutKey{lines: lines, font: f}
-	if v.structPic == nil || key != v.structKey {
-		var pic *image.RGBA
-		v.structText = text.RecordStream(func() { pic = composeStructureReadout(lines, f) })
-		v.structPic, v.structFresh, v.structKey = pic, true, key
-	}
-	if v.structPic == nil {
+	pic := v.structHUD.present(structureReadoutKey{lines: lines, font: f}, recorded(func() *image.RGBA { return composeStructureReadout(lines, f) }))
+	if pic == nil {
 		return nil, image.Point{}, false
 	}
-	text.Append(v.structText, 0, 0)
-	halfWidth := (v.structPic.Bounds().Dx() - readoutShadow) / 2
-	return v.structPic, image.Pt(box.Max.X-readoutRightInset-halfWidth, box.Min.Y+readoutNameY), true
+	halfWidth := (pic.Bounds().Dx() - readoutShadow) / 2
+	return pic, image.Pt(box.Max.X-readoutRightInset-halfWidth, box.Min.Y+readoutNameY), true
 }

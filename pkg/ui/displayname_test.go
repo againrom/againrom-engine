@@ -81,11 +81,11 @@ func TestLoadedNamesRemainIndependentAndRefreshBothCards(t *testing.T) {
 	if !upperOK || !lowerOK {
 		t.Fatal("both card caches must be present")
 	}
-	builds := v.panelBuilds
+	builds := v.panelHUD.builds
 	v.SetWords(v.Words())
 	unchanged, _, _ := v.missionCardPresent()
 	v.panelPresent()
-	if unchanged != lower || v.panelBuilds != builds {
+	if unchanged != lower || v.panelHUD.builds != builds {
 		t.Fatal("equal name-table contents rebuilt the cards")
 	}
 	w = v.Words()
@@ -93,7 +93,7 @@ func TestLoadedNamesRemainIndependentAndRefreshBothCards(t *testing.T) {
 	v.SetWords(w)
 	newUpper, _, _ := v.panelPresent()
 	newLower, _, _ := v.missionCardPresent()
-	if newUpper == upper || newLower == lower || v.panelBuilds != builds+1 || bytes.Equal(newLower.Pix, lower.Pix) {
+	if newUpper == upper || newLower == lower || v.panelHUD.builds != builds+1 || bytes.Equal(newLower.Pix, lower.Pix) {
 		t.Fatal("changed type label left a stale card")
 	}
 }
