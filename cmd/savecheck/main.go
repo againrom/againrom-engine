@@ -208,6 +208,23 @@ func reportEffects(w *sim.World, when string, watched *[]sim.EntityID, stdout io
 		for _, e := range w.SavedSpellEffects() {
 			roots = append(roots, e.Class+" unbound")
 		}
+		if d := w.SavedWorldEffectDrivers(); d != nil {
+			planes, _ := w.SavedCellPlanes()
+			for _, a := range d.Areas {
+				if a.Root < 0 || int(a.Root) >= len(roots) {
+					continue
+				}
+				e := w.SavedSpellEffects()[a.Root]
+				roots[a.Root] = fmt.Sprintf("%s spell %d at %d/%d radius %d countdown %d cells %d", e.Class, a.Spell, a.Key&255, a.Key>>8, e.AE48[1], e.AE4C, len(a.Cells))
+				if planes != nil {
+					costs := map[uint8]int{}
+					for _, key := range a.Cells {
+						costs[planes.Cost[key]]++
+					}
+					roots[a.Root] += fmt.Sprintf(" costs %v", costs)
+				}
+			}
+		}
 	}
 	var shots []string
 	for _, p := range w.SavedProjectiles().Items {
@@ -217,7 +234,7 @@ func reportEffects(w *sim.World, when string, watched *[]sim.EntityID, stdout io
 	for _, id := range *watched {
 		targets = append(targets, health(id))
 	}
-	fmt.Fprintf(stdout, "savecheck: witness %s: tick %d effects %d %q projectiles %d %q targets %q\n", when, w.Tick(), len(roots), roots, len(shots), shots, targets)
+	fmt.Fprintf(stdout, "savecheck: witness %s: tick %d standing areas %d effects %d %q projectiles %d %q targets %q\n", when, w.Tick(), len(w.CellEffects()), len(roots), roots, len(shots), shots, targets)
 }
 
 // doSave starts a mission through the SAME opener the game's own door uses,

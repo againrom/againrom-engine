@@ -106,6 +106,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A creature that stands on the map with a shield of its own now wears it.
 - [BASE] The thing in your hand now goes to the first pack cell you see when you choose another unit.
 - [BASE] A mission in which a unit went back to chasing after a cast order can be saved again; before, the save could be refused. A Bless just prepared at a unit is kept through a save.
+- [ROM2] In a loaded save of the original game, walking through a cloud such as Darkness now takes as long as it did before the save. Before, units crossed its cells at a quarter of the cost.
 
 ### For map makers and modders
 

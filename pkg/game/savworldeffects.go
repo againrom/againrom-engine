@@ -85,6 +85,9 @@ func bindHeldWorldEffects(ms *Mission, table *mapload.Table, src entrySource, st
 	if err := bindOriginalWorldEffects(ms, table, src, view); err != nil {
 		return nil, err
 	}
+	// The cell planes of a held document precede its rows, so the import's
+	// rewrite of the layered cells' costs falls here (DIV-1842).
+	ms.World.RewriteImportedLayerCosts()
 	return view, nil
 }
 
