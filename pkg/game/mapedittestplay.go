@@ -134,6 +134,13 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	}
 	args, err := TestPlayArgs(x.archives.Root, modsDir, m.Number, word, id)
 	if err != nil {
+		var refused *launch.Refusal
+		if errors.As(err, &refused) {
+			if refused.Setting.Key == launch.Mission.Key {
+				return "", wordErr("editor.err.tp.prefix", wordErr("editor.err.tp.nonumber"))
+			}
+			return "", wordErr("editor.err.tp.argument", refused.Value, refused.Setting.Key)
+		}
 		return "", wordErr("editor.err.tp.prefix", err)
 	}
 	if err := h.Start(h.Game, args); err != nil {
@@ -551,10 +558,11 @@ func (x *MapInspector) newGameHeroes() herokind.Set {
 	return set
 }
 
-// looseMap reports that the open map is in the open mod and no row names it.
+// looseMap reports that a mod is open and no row of it names the open map,
+// whether the map lies in the mod's folder or outside it.
 func (s *mapInspectionEdits) looseMap() bool {
 	d := s.project0()
-	return d != nil && d.Selected < 0 && d.Loose != ""
+	return d != nil && d.Selected < 0 && s.model != nil
 }
 
 // testPlayKind is the mission kind the test mod plays the open map under: the

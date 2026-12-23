@@ -53,6 +53,19 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 	if err := s.unchangedModSource(); err != nil {
 		return nil, err
 	}
+	if d := s.workspace.Project; s.looseMap() && d.Loose == "" {
+		var err error
+		if s, err = s.withOpenMapDrafted(); err != nil {
+			return nil, err
+		}
+	}
+	// A cleared number is said before the project is written with it.
+	if d := s.workspace.Project; d.Selected >= 0 {
+		m, err := d.selected(s.workspace.Package, s.inspector.word)
+		if err == nil && !m.Off && m.Number <= 0 {
+			return nil, wordErr("editor.err.tp.nonumber")
+		}
+	}
 	files, missions, current, _, err := s.retainedPackageFiles(b)
 	if err != nil {
 		return nil, err
@@ -65,6 +78,20 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 		c.own, c.made = &current, party != nil && c.ws.Project.Selected >= 0
 	}
 	return c, nil
+}
+
+// withOpenMapDrafted is these edits over a clone of the project that holds
+// the open map, its pages, labels and dialogues as a map no row names. The
+// open project and the map's files stay as they are.
+func (s *mapInspectionEdits) withOpenMapDrafted() (*mapInspectionEdits, error) {
+	trial := *s
+	trial.workspace = cloneWorkspace(s.workspace)
+	if err := trial.addOpenMap(trial.workspace); err != nil {
+		return nil, err
+	}
+	d := trial.workspace.Project
+	trial.syncDialogueDrafts(d, mod.MissionPlace{Map: d.Loose}.Dialogs(), trial.workspace.Dialogues)
+	return &trial, nil
 }
 
 // write publishes the first copy the game's load admits and answers its
