@@ -330,7 +330,8 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 			case kindArray:
 				// Copied, never aliased: Node.Ints is the parser's own memory,
 				// and one parent's array reaches every child that inherits it.
-				*(row.ptr(c).(*[]int32)) = append([]int32(nil), n.Ints...)
+				ints, _ := n.IntList()
+				*(row.ptr(c).(*[]int32)) = append([]int32(nil), ints...)
 			}
 		}
 

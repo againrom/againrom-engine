@@ -107,17 +107,8 @@ func Read(r *reg.Reg) Numbers {
 
 // Ints is every integer a section's key holds, written as one or as an array.
 func Ints(section *reg.Node, key string) []int32 {
-	ch := section.Child(key)
-	if ch == nil || ch.Dir {
-		return nil
-	}
-	switch ch.Type {
-	case reg.TypeInt:
-		return []int32{ch.Int}
-	case reg.TypeIntArray:
-		return ch.Ints
-	}
-	return nil
+	ints, _ := section.Child(key).IntList()
+	return ints
 }
 
 // Check is nil when n is a mission of the campaign and fsys holds the map at

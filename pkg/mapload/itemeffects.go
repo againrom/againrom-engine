@@ -144,7 +144,8 @@ func effectMode(suffix string) (uint8, uint16, error) {
 		if at < 0 {
 			continue
 		}
-		count, ok, err := signedDecimalPrefix(suffix[at+len(candidate.name):])
+		// One character behind the word is dropped, whatever it is.
+		count, ok, err := signedDecimalPrefix(suffix[min(at+len(candidate.name)+1, len(suffix)):])
 		if err != nil || !ok {
 			return 0, 0, fmt.Errorf("effect mode %q has an indeterminate count", suffix)
 		}

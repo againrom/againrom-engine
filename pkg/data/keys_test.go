@@ -216,7 +216,7 @@ func TestReadKeySeparatesAbsentPresentAndWrongKind(t *testing.T) {
 
 		{"str where an int is expected", "Palette", kindInt, keyWrongKind},
 		{"int where a str is expected", "ID", kindStr, keyWrongKind},
-		{"int where an array is expected", "ID", kindArray, keyWrongKind},
+		{"an int stands as a one-element array", "ID", kindArray, keyPresent},
 		{"a non-empty string where an array is expected", "MoveAnimTime", kindArray, keyWrongKind},
 		{"an array where an int is expected", "Sound", kindInt, keyWrongKind},
 		{"a directory where a key is expected", "Inner", kindInt, keyWrongKind},

@@ -82,16 +82,35 @@ func (r *Reg) GetFloat(section, key string) (float64, bool) {
 	return n.Float, true
 }
 
+// IntList is the value as an int32 list: an array's elements, or the one
+// element a scalar int gives, which is its low byte. It is false for every
+// other node. An array's slice is the node's own.
+func (n *Node) IntList() ([]int32, bool) {
+	switch {
+	case n == nil || n.Dir:
+		return nil, false
+	case n.Type == TypeInt:
+		return []int32{int32(byte(n.Int))}, true
+	case n.Type == TypeIntArray:
+		return n.Ints, true
+	}
+	return nil, false
+}
+
 // GetIntArray looks up an int32 array value at ("section", "key"), with the
-// same misses as GetString. Unlike the other three accessors it returns a
+// same misses as GetString; a scalar int reads as IntList states. Unlike the other three accessors it returns a
 // fresh copy, since a slice is the one aliasing surface in this API and
 // Node.Ints is the parser's own memory.
 func (r *Reg) GetIntArray(section, key string) ([]int32, bool) {
 	n, ok := r.lookup(section, key)
-	if !ok || n.Dir || n.Type != TypeIntArray {
+	if !ok {
 		return nil, false
 	}
-	out := make([]int32, len(n.Ints))
-	copy(out, n.Ints)
+	ints, ok := n.IntList()
+	if !ok {
+		return nil, false
+	}
+	out := make([]int32, len(ints))
+	copy(out, ints)
 	return out, true
 }

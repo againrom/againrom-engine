@@ -24,7 +24,9 @@ func treeOf(nodes []node) []Node {
 		out[i] = Node{Name: n.name, Dir: n.typ == typeDir}
 		if n.typ == typeDir {
 			for c := int(n.off); c < int(n.off)+int(n.size); c++ {
-				out[i].Children = append(out[i].Children, c)
+				if !nodes[c].dead {
+					out[i].Children = append(out[i].Children, c)
+				}
 			}
 			continue
 		}
@@ -34,7 +36,7 @@ func treeOf(nodes []node) []Node {
 }
 
 // Tree returns every node in registry order and the indices of the
-// top-level nodes. Unlike Entries it keeps directories, empty ones too, and
+// top-level nodes. No index list names a deleted node. Unlike Entries it keeps directories, empty ones too, and
 // each name as stored.
 func (a *Archive) Tree() ([]Node, []int) {
 	return treeOf(a.nodes), append([]int(nil), a.roots...)
@@ -42,7 +44,7 @@ func (a *Archive) Tree() ([]Node, []int) {
 
 // ReadNode returns a copy of the payload of file node i.
 func (a *Archive) ReadNode(i int) ([]byte, error) {
-	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile {
+	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile || a.nodes[i].dead {
 		return nil, &fs.PathError{Op: "readnode", Path: fmt.Sprint(i), Err: fs.ErrInvalid}
 	}
 	n := a.nodes[i]
@@ -59,7 +61,7 @@ func (a *FileArchive) Tree() ([]Node, []int) {
 
 // ReadNode returns the payload of file node i, read from the file.
 func (a *FileArchive) ReadNode(i int) ([]byte, error) {
-	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile {
+	if i < 0 || i >= len(a.nodes) || a.nodes[i].typ != typeFile || a.nodes[i].dead {
 		return nil, &fs.PathError{Op: "readnode", Path: fmt.Sprint(i), Err: fs.ErrInvalid}
 	}
 	return a.readRange(a.nodes[i].name, int64(a.nodes[i].off), int64(a.nodes[i].size))

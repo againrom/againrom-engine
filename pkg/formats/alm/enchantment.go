@@ -14,12 +14,18 @@ func (m *Map) decodeEnchantments() error {
 	}
 	b := m.TileMarkers.Body
 	off := 0
+	// An older file's record has no leading tag; the tag reads as zero.
+	tag := 0
+	if m.FormatVersion < enchantmentTagVersion {
+		tag = 4
+	}
+	head := enchantmentHeadSize - tag
 	// Count comes from the file. Bound the capacity by the smallest possible
 	// number of records the already in-bounds body could hold before allocating;
 	// a malformed raw section may advertise billions beside only a few bytes.
 	out := make([]Enchantment, 0, enchantmentCapacity(m.TileMarkers.Count, len(b)))
 	for i := uint32(0); i < m.TileMarkers.Count; i++ {
-		if len(b)-off < enchantmentHeadSize {
+		if len(b)-off < head {
 			// Type 9 was historically raw-preserved, and editor inputs may
 			// carry a body outside the newly decoded item grammar. Preserve
 			// that acceptance surface. A non-zero item link still fails in
@@ -27,10 +33,11 @@ func (m *Map) decodeEnchantments() error {
 			m.Enchantments = nil
 			return nil
 		}
-		h := b[off : off+enchantmentHeadSize]
+		var h [enchantmentHeadSize]byte
+		copy(h[tag:], b[off:off+head])
 		n := binary.LittleEndian.Uint32(h[22:26])
 		span := uint64(n) * enchantmentElementSize
-		if span > uint64(len(b)-off-enchantmentHeadSize) {
+		if span > uint64(len(b)-off-head) {
 			m.Enchantments = nil
 			return nil
 		}
@@ -44,7 +51,7 @@ func (m *Map) decodeEnchantments() error {
 			SpellRaw: binary.LittleEndian.Uint32(h[18:22]),
 			Elements: make([]EnchantmentElement, n),
 		}
-		off += enchantmentHeadSize
+		off += head
 		for k := range r.Elements {
 			e := b[off+k*enchantmentElementSize : off+(k+1)*enchantmentElementSize]
 			r.Elements[k] = EnchantmentElement{
@@ -65,7 +72,7 @@ func (m *Map) decodeEnchantments() error {
 }
 
 func enchantmentCapacity(count uint32, bodyLen int) int {
-	capacity := bodyLen / enchantmentHeadSize
+	capacity := bodyLen / (enchantmentHeadSize - 4)
 	if uint64(count) < uint64(capacity) {
 		return int(count)
 	}

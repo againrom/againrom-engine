@@ -910,12 +910,13 @@ func (m *Map) decodeGroups(p []byte) error {
 // one more word off a record changes nothing about the record.
 func (m *Map) decodeUnits(p []byte) error {
 	n := int(m.Meta.Count6)
-	if uint64(len(p)) != uint64(UnitSize)*uint64(m.Meta.Count6) {
-		return fmt.Errorf("alm: type6 payload is %d bytes, want %d (70*#type6)", len(p), int64(UnitSize)*int64(m.Meta.Count6))
+	size := UnitRecordSize(m.FormatVersion)
+	if uint64(len(p)) != uint64(size)*uint64(m.Meta.Count6) {
+		return fmt.Errorf("alm: type6 payload is %d bytes, want %d (%d*#type6)", len(p), int64(size)*int64(m.Meta.Count6), size)
 	}
 	units := make([]Unit, n)
 	for i := 0; i < n; i++ {
-		rec := p[i*UnitSize : (i+1)*UnitSize]
+		rec := wideUnit(p[i*size:(i+1)*size], m.FormatVersion)
 		currentHP := int16(binary.LittleEndian.Uint16(rec[UnitHP:]))
 		units[i] = Unit{
 			X: binary.LittleEndian.Uint32(rec[UnitX:]),
@@ -936,6 +937,42 @@ func (m *Map) decodeUnits(p []byte) error {
 	m.Units = units
 	m.AuthoredUnits = slices.Clone(units)
 	return nil
+}
+
+// unitGates lists the unit fields a file holds only from a version on, in
+// record order, at their places in the full record.
+var unitGates = [...]struct {
+	at, size int
+	since    uint32
+}{{UnitDefinition, 4, 987}, {UnitHealthMax, 4, 951}, {UnitAbsorption, 1, 985}}
+
+// UnitRecordSize is the bytes of one unit record in a file of this version.
+func UnitRecordSize(version uint32) int {
+	size := UnitSize
+	for _, g := range unitGates {
+		if version < g.since {
+			size -= g.size
+		}
+	}
+	return size
+}
+
+// wideUnit is rec in the full layout, with zero in every field the file's
+// version does not hold.
+func wideUnit(rec []byte, version uint32) []byte {
+	if len(rec) == UnitSize {
+		return rec
+	}
+	out := make([]byte, UnitSize)
+	at := 0
+	for _, g := range unitGates {
+		if version < g.since {
+			n := copy(out[at:g.at], rec)
+			rec, at = rec[n:], g.at+g.size
+		}
+	}
+	copy(out[at:], rec)
+	return out
 }
 
 // decodeTriggers decodes the type7/type9 leading count words (at payload+0) and

@@ -19,9 +19,13 @@ const (
 	signature  = 0x31415926 // header[0x00] magic ("&YA1", little-endian)
 	headerSize = 0x18       // 24-byte header; data payloads occupy [0x18, regOffset)
 	nodeSize   = 0x20       // 32-byte registry node
-	typeFile   = 0          // node[0x0C] == 0
-	typeDir    = 1          // node[0x0C] == 1
-	maxDepth   = 64         // fixed depth guard against a cyclic/deep registry
+	typeFile   = 0          // bit 0 of the kind word at node[0x0C] is clear
+	typeDir    = 1          // bit 0 is set
+
+	flagNoFile    = 0x10       // a file node with this bit is not found
+	flagDeleted   = 0x40000000 // a node with this bit is passed over
+	flagTableHead = 0x80000000 // header[0x0C]: the node table follows the header
+	maxDepth      = 64         // fixed depth guard against a cyclic/deep registry
 )
 
 // Entry is one indexed file in an archive. Directories are structure, not
@@ -83,7 +87,8 @@ func OpenBytes(b []byte) (*Archive, error) {
 }
 
 // checkHeader answers the registry geometry a header states, refusing a
-// header the archive's total size cannot hold. header holds the archive's
+// header the archive's total size cannot hold. regOffset is where the node
+// table is read. header holds the archive's
 // leading bytes, at least headerSize of them unless the archive is shorter.
 func checkHeader(header []byte, total int64) (regOffset, nodeCount int64, err error) {
 	if total < headerSize || len(header) < headerSize {
@@ -93,6 +98,9 @@ func checkHeader(header []byte, total int64) (regOffset, nodeCount int64, err er
 		return 0, 0, fmt.Errorf("res: bad signature %#08x", sig)
 	}
 	regOffset = int64(binary.LittleEndian.Uint32(header[0x10:0x14]))
+	if binary.LittleEndian.Uint32(header[0x0C:0x10])&flagTableHead != 0 {
+		regOffset = headerSize
+	}
 	// int64 throughout: the widest header count, 0xFFFFFFFF records of 32 bytes,
 	// is under 2^37, so neither the product nor the sum below can wrap.
 	nodeCount = int64(binary.LittleEndian.Uint32(header[0x14:0x18]))
@@ -126,12 +134,12 @@ func indexNodes(nodes []node) ([]Entry, map[string]int, []int, error) {
 	// Bounded, total tree walk: a visited-set rejects any node reached twice (a
 	// cycle or a shared subtree, bounding total work to O(nodeCount)); the depth
 	// guard bounds recursion; a final reachability check rejects unreachable
-	// nodes and disjoint cycles.
+	// nodes and disjoint cycles. Whatever a deleted directory holds is deleted.
 	paths := make([]string, nodeCount)
 	visited := make([]bool, nodeCount)
 	visitedCount := 0
-	var walk func(i int, prefix string, depth int) error
-	walk = func(i int, prefix string, depth int) error {
+	var walk func(i int, prefix string, depth int, dead bool) error
+	walk = func(i int, prefix string, depth int, dead bool) error {
 		if depth > maxDepth {
 			return fmt.Errorf("res: registry nesting exceeds depth guard %d", maxDepth)
 		}
@@ -140,13 +148,14 @@ func indexNodes(nodes []node) ([]Entry, map[string]int, []int, error) {
 		}
 		visited[i] = true
 		visitedCount++
+		nodes[i].dead = nodes[i].dead || dead
 		full := nodes[i].name
 		if prefix != "" {
 			full = prefix + "/" + nodes[i].name
 		}
 		if nodes[i].typ == typeDir {
 			for c := int(nodes[i].off); c < int(nodes[i].off)+int(nodes[i].size); c++ {
-				if err := walk(c, full, depth+1); err != nil {
+				if err := walk(c, full, depth+1, nodes[i].dead); err != nil {
 					return err
 				}
 			}
@@ -158,9 +167,11 @@ func indexNodes(nodes []node) ([]Entry, map[string]int, []int, error) {
 	var roots []int
 	for i := 0; i < nodeCount; i++ {
 		if !referenced[i] {
-			roots = append(roots, i)
-			if err := walk(i, "", 0); err != nil {
+			if err := walk(i, "", 0, false); err != nil {
 				return nil, nil, nil, err
+			}
+			if !nodes[i].dead {
+				roots = append(roots, i)
 			}
 		}
 	}
@@ -172,7 +183,7 @@ func indexNodes(nodes []node) ([]Entry, map[string]int, []int, error) {
 	entries := make([]Entry, 0, nodeCount)
 	index := make(map[string]int)
 	for i := range nodes {
-		if nodes[i].typ != typeFile {
+		if nodes[i].typ != typeFile || nodes[i].dead {
 			continue
 		}
 		e := Entry{Path: paths[i], Offset: int64(nodes[i].off), Size: int64(nodes[i].size)}
@@ -191,12 +202,15 @@ type node struct {
 	off  uint32
 	size uint32
 	typ  uint32
+	dead bool // deleted, under a deleted directory, or a file no lookup finds
 	name string
 }
 
 // parseNodes decodes and validates every registry record. File payload ranges
-// must lie within the data region [headerSize, regOffset); directory child
-// ranges must lie within [0, nodeCount); the type must be file or directory.
+// of a found file must lie within the data region, which ends at the node
+// table, or at the archive's end when the table follows the header; directory
+// child ranges must lie within [0, nodeCount). Bit 0 of the kind word tells a
+// directory from a file.
 // All range arithmetic is done in 64-bit to defeat 32-bit overflow.
 func parseNodes(b []byte, regOffset int64, nodeCount int) ([]node, error) {
 	return parseNodeRecords(b[regOffset:regOffset+int64(nodeCount)*nodeSize], regOffset, int64(len(b)), nodeCount)
@@ -204,26 +218,30 @@ func parseNodes(b []byte, regOffset int64, nodeCount int) ([]node, error) {
 
 func parseNodeRecords(records []byte, regOffset, total int64, nodeCount int) ([]node, error) {
 	nodes := make([]node, nodeCount)
+	dataEnd := regOffset
+	if regOffset == headerSize {
+		dataEnd = total
+	}
 	for i := 0; i < nodeCount; i++ {
 		rec := records[int64(i)*nodeSize : int64(i)*nodeSize+nodeSize]
 		off := binary.LittleEndian.Uint32(rec[0x04:0x08])
 		size := binary.LittleEndian.Uint32(rec[0x08:0x0C])
-		typ := binary.LittleEndian.Uint32(rec[0x0C:0x10])
-		switch typ {
-		case typeFile:
-			if int64(off) < headerSize || int64(off)+int64(size) > regOffset || int64(off)+int64(size) > total {
+		kind := binary.LittleEndian.Uint32(rec[0x0C:0x10])
+		typ := kind & 1
+		dead := kind&flagDeleted != 0 || typ == typeFile && kind&flagNoFile != 0
+		switch {
+		case typ == typeFile && !dead:
+			if int64(off) < headerSize || int64(off)+int64(size) > dataEnd || int64(off)+int64(size) > total {
 				return nil, fmt.Errorf("res: node %d payload [%d, %d) outside data region [%d, %d)",
-					i, off, int64(off)+int64(size), headerSize, regOffset)
+					i, off, int64(off)+int64(size), headerSize, dataEnd)
 			}
-		case typeDir:
+		case typ == typeDir:
 			if int64(off)+int64(size) > int64(nodeCount) {
 				return nil, fmt.Errorf("res: node %d child range [%d, %d) exceeds node count %d",
 					i, off, int64(off)+int64(size), nodeCount)
 			}
-		default:
-			return nil, fmt.Errorf("res: node %d has unknown type %d", i, typ)
 		}
-		nodes[i] = node{off: off, size: size, typ: typ, name: decodeName(rec[0x10:0x20])}
+		nodes[i] = node{off: off, size: size, typ: typ, dead: dead, name: decodeName(rec[0x10:0x20])}
 	}
 	return nodes, nil
 }

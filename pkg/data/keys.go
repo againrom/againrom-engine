@@ -375,7 +375,8 @@ func (k keyKind) fits(n *reg.Node) bool {
 	case kindStr:
 		return n.Type == reg.TypeString
 	case kindArray:
-		return n.Type == reg.TypeIntArray || (n.Type == reg.TypeString && n.Str == "")
+		_, list := n.IntList()
+		return list || (n.Type == reg.TypeString && n.Str == "")
 	}
 	return false
 }

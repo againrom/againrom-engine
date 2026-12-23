@@ -177,7 +177,7 @@ func renderChildren(w io.Writer, children []*reg.Node, depth int) error {
 }
 
 // renderValue renders one value node's Value column. Parse never produces a
-// non-directory node of any type but these four (every other type is
+// non-directory node of any type but these (every other type is
 // rejected during parsing), so the default branch is unreachable in
 // practice; it returns an error rather than guessing.
 func renderValue(n *reg.Node) (string, error) {
@@ -190,6 +190,18 @@ func renderValue(n *reg.Node) (string, error) {
 		return formatFloat(n.Float), nil
 	case reg.TypeIntArray:
 		return renderIntArray(n.Ints), nil
+	case reg.TypeStringArray:
+		quoted := make([]string, len(n.Strs))
+		for i, s := range n.Strs {
+			quoted[i] = `"` + toolbytes.Escape(s) + `"`
+		}
+		return "[" + strings.Join(quoted, " ") + "]", nil
+	case reg.TypeFloatArray:
+		shown := make([]string, len(n.Floats))
+		for i, f := range n.Floats {
+			shown[i] = formatFloat(f)
+		}
+		return "[" + strings.Join(shown, " ") + "]", nil
 	default:
 		return "", fmt.Errorf("regtool: node %q: unrendered value type %d", n.Name, n.Type)
 	}

@@ -31,6 +31,7 @@ const (
 const (
 	flagDir       = 0x01       // the node is a directory; its type bits are 0
 	flagSorted    = 0x10       // this node's child list is name-sorted
+	flagDeleted   = 0x40000000 // the node is deleted: lookup passes it over
 	flagTruncated = 0x10000000 // the name was longer than 15 chars and was cut
 	typeMask      = 0x0e       // the value type
 )
@@ -39,19 +40,17 @@ const (
 // meaningless for a directory, whose type bits are zero.
 type ValueType uint32
 
-// The value types this parser recognises. Every other value — type 8 included —
-// is undecoded and rejected rather than guessed at.
+// The value types this parser recognises. Every other value is undecoded and
+// rejected rather than guessed at.
 const (
 	TypeString   ValueType = 0 // heap offset in data, byte length in size
 	TypeInt      ValueType = 2 // the signed value itself in data
 	TypeFloat    ValueType = 4 // binary64: data is the low word, size the high
 	TypeIntArray ValueType = 6 // heap offset in data, byte length in size
-
-	// TypeFloatArray is decoded — heap offset in data, byte length in size,
-	// size/8 little-endian doubles — but deliberately not implemented: no
-	// shipped registry holds one, so Parse rejects a type-10 node as
-	// unsupported rather than shipping a decoder nothing exercises.
-	TypeFloatArray ValueType = 10
+	// TypeStringArray is a dword count and that many NUL-terminated strings in
+	// the heap span; TypeFloatArray is size/8 doubles there.
+	TypeStringArray ValueType = 8
+	TypeFloatArray  ValueType = 10
 )
 
 // Node is one decoded registry node. Exactly one of the value fields carries
@@ -79,6 +78,9 @@ type Node struct {
 	// directly must not mutate it. It is empty-but-non-nil for a zero-length
 	// array.
 	Ints []int32 // TypeIntArray
+
+	Strs   []string  // TypeStringArray
+	Floats []float64 // TypeFloatArray
 
 	// index is this node's position in the on-disk node table: its record's
 	// first byte is at headerSize+nodeSize*index. It is meaningless for Root,
@@ -196,6 +198,15 @@ func Parse(data []byte) (*Reg, error) {
 		n.Type = ValueType(kind & typeMask)
 		n.index, n.rawD, n.rawSz = i, d, sz
 
+		// A deleted record is never looked up, so its value words are not
+		// checked. A deleted directory keeps a child range that fits.
+		if kind&flagDeleted != 0 {
+			if n.Dir && uint64(d)+uint64(sz) <= uint64(nodeCount) {
+				first[i], span[i] = d, sz
+			}
+			continue
+		}
+
 		// Bit 0 decides directory-versus-value first.
 		if n.Dir {
 			if kind&typeMask != 0 {
@@ -237,10 +248,21 @@ func Parse(data []byte) (*Reg, error) {
 				ints[k] = int32(binary.LittleEndian.Uint32(heap[int(d)+4*k:]))
 			}
 			n.Ints = ints
+		case TypeStringArray:
+			if uint64(d)+uint64(sz) > heapSize {
+				return nil, heapErr(i, d, sz, heapSize)
+			}
+			n.Strs = stringArray(heap[int(d) : int(d)+int(sz)])
 		case TypeFloatArray:
-			// Decoded, deliberately not implemented: rejected by name rather
-			// than silently skipped.
-			return nil, fmt.Errorf("reg: node %d: unsupported value type %d", i, uint32(n.Type))
+			if uint64(d)+uint64(sz) > heapSize {
+				return nil, heapErr(i, d, sz, heapSize)
+			}
+			// Bytes past the last whole element are ignored.
+			floats := make([]float64, sz/8)
+			for k := range floats {
+				floats[k] = math.Float64frombits(binary.LittleEndian.Uint64(heap[int(d)+8*k:]))
+			}
+			n.Floats = floats
 		default:
 			return nil, fmt.Errorf("reg: node %d: unrecognised value type %d", i, uint32(n.Type))
 		}
@@ -269,7 +291,9 @@ func Parse(data []byte) (*Reg, error) {
 			if err := visit(c, depth+1); err != nil {
 				return err
 			}
-			n.Children = append(n.Children, &nodes[c])
+			if nodes[c].Kind&flagDeleted == 0 {
+				n.Children = append(n.Children, &nodes[c])
+			}
 		}
 		return nil
 	}
@@ -279,9 +303,27 @@ func Parse(data []byte) (*Reg, error) {
 		if err := visit(c, 1); err != nil {
 			return nil, err
 		}
-		root.Children = append(root.Children, &nodes[c])
+		if nodes[c].Kind&flagDeleted == 0 {
+			root.Children = append(root.Children, &nodes[c])
+		}
 	}
 	return &Reg{Root: root, NodeCount: count}, nil
+}
+
+// stringArray reads a dword count and the NUL-terminated strings behind it.
+// Strings past the count are dropped, and elements past the last string are
+// empty. The span's size bounds the count.
+func stringArray(b []byte) []string {
+	if len(b) < 4 {
+		return []string{}
+	}
+	rest := b[4:]
+	out := make([]string, min(uint64(binary.LittleEndian.Uint32(b)), uint64(len(rest))))
+	for i := range out {
+		s, after, _ := bytes.Cut(rest, []byte{0})
+		out[i], rest = string(s), after
+	}
+	return out
 }
 
 // Size returns how many bytes of data the registry's own framing claims:

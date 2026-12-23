@@ -97,7 +97,7 @@ func TestEquipmentCellParserPreservesOrderDuplicatesModesAndTheMalformedToken(t 
 	spells[7].name = "Lightning"
 	table := &Table{Spells: spells}
 	head, effects, rejected, err := ParseItemCell(
-		"Rare Staff {defence=7,defence=9,healthRegeneration=100:duration60,castSpell=Lightning:15,unknown=4}", table)
+		"Rare Staff {defence=7,defence=9,healthRegeneration=100:duration=60,castSpell=Lightning:15,unknown=4}", table)
 	if err != nil {
 		t.Fatalf("ParseItemCell: %v", err)
 	}

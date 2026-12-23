@@ -84,7 +84,7 @@ func SetIntArray(data []byte, r *Reg, section, key string, values []int32) ([]by
 			continue
 		}
 		typ := ValueType(kind & typeMask)
-		if typ != TypeString && typ != TypeIntArray {
+		if typ != TypeString && typ != TypeIntArray && typ != TypeStringArray && typ != TypeFloatArray {
 			continue
 		}
 		d := int(binary.LittleEndian.Uint32(data[rec+4 : rec+8]))

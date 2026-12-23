@@ -138,16 +138,18 @@ const (
 	ScriptPairs          = scriptprofile.RecordPairs
 	ScriptActionRefs     = scriptprofile.RecordActions
 
-	LootCount           = 0x00
-	LootOwner           = 0x04
-	LootX               = 0x08
-	LootY               = 0x0c
-	LootGold            = 0x10
-	LootHeadShort       = 16
-	LootHeadWide        = 20
-	LootElementSize     = 10
-	LootElementCode     = 0x00
-	LootElementField04  = 0x04
-	LootElementMarker   = 0x06
+	LootCount             = 0x00
+	LootOwner             = 0x04
+	LootX                 = 0x08
+	LootY                 = 0x0c
+	LootGold              = 0x10
+	LootHeadShort         = 16
+	LootHeadWide          = 20
+	LootElementSize       = 10
+	LootElementCode       = 0x00
+	LootElementField04    = 0x04
+	LootElementMarker     = 0x06
+	enchantmentTagVersion = 990 // from this version a type-9 record opens with its tag
+
 	LootWideHeadVersion = 989 // from this format version a loot head carries gold
 )

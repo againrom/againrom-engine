@@ -544,17 +544,9 @@ func TestParseRejectsValues(t *testing.T) {
 			want: []string{"node 3"},
 		},
 		{
-			// Decoded but deliberately not implemented, so it is named
-			// unsupported rather than unrecognised: the words are contract.
-			name: "a type-10 node",
-			bad:  synth.RegRawNode{Name: []byte("floats"), Kind: 0x0a, Data: 0, Size: 8},
-			heap: heap,
-			want: []string{"unsupported", "10", "node 3"},
-		},
-		{
-			name: "a type-8 node",
-			bad:  synth.RegRawNode{Name: []byte("opaque"), Kind: 0x08},
-			want: []string{"unrecognised", "8", "node 3"},
+			name: "a type-12 node",
+			bad:  synth.RegRawNode{Name: []byte("opaque"), Kind: 0x0c},
+			want: []string{"unrecognised", "12", "node 3"},
 		},
 		{
 			// A directory that claims a value type: bit 0 over non-zero type
@@ -578,17 +570,6 @@ func TestParseRejectsValues(t *testing.T) {
 				}
 			}
 		})
-	}
-
-	// The two words are different on purpose and must not be interchanged: type
-	// 10 is decoded and unimplemented, type 8 is undecoded.
-	_, err := reg.Parse(regDefect(synth.RegRawNode{Kind: 0x0a}, nil))
-	if err == nil || strings.Contains(err.Error(), "unrecognised") {
-		t.Errorf("a type-10 node reported %v, want the word \"unsupported\"", err)
-	}
-	_, err = reg.Parse(regDefect(synth.RegRawNode{Kind: 0x08}, nil))
-	if err == nil || strings.Contains(err.Error(), "unsupported") {
-		t.Errorf("a type-8 node reported %v, want the word \"unrecognised\"", err)
 	}
 }
 
@@ -681,9 +662,9 @@ func TestReachability(t *testing.T) {
 
 	t.Run("an orphan of an unrecognised type is still rejected", func(t *testing.T) {
 		// "Ignored" is about reachability, not a validation exemption.
-		r, err := reg.Parse(orphaned(synth.RegRawNode{Name: []byte("orphan"), Kind: 0x08}))
+		r, err := reg.Parse(orphaned(synth.RegRawNode{Name: []byte("orphan"), Kind: 0x0c}))
 		if err == nil {
-			t.Fatalf("Parse succeeded, want an error naming the type-8 orphan")
+			t.Fatalf("Parse succeeded, want an error naming the type-12 orphan")
 		}
 		if r != nil {
 			t.Errorf("Parse returned a tree beside its error")

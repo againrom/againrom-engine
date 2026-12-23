@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] Archives, registry files, old-version maps and item effects made by other tools, which the original game opens, now open here too.
 - [ROM1] An attacking mage now keeps the range of the spell selected at this moment, as in the second game.
 - [ROM1] A unit walking uphill is now sometimes one unit of speed faster, as in the second game.
 - [ROM2] A scroll cast at a large unit now reaches as far as the same spell from the book.

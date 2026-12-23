@@ -390,14 +390,8 @@ func TestOpenRejectsRanges(t *testing.T) {
 	assertReject(t, "file payload past data region", filePast)
 }
 
-// TestOpenRejectsTypeAndCycle - AC-6.
-func TestOpenRejectsTypeAndCycle(t *testing.T) {
-	// A node with a type outside {0, 1}.
-	badType := buildArchive(1, []byte("DATA"), []nodeSpec{
-		{a: 0, b: 0, typ: 2, name: fileName("weird")},
-	})
-	assertReject(t, "unknown node type", badType)
-
+// TestOpenRejectsCycle - AC-6.
+func TestOpenRejectsCycle(t *testing.T) {
 	// A cyclic directory link reachable from a root: node 1 lists itself.
 	cyclic := buildArchive(1, nil, []nodeSpec{
 		dirNode("root", 1, 1), // node 0 -> node 1

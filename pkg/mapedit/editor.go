@@ -70,6 +70,9 @@ func New(data []byte) (*Editor, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mapedit: %w", err)
 	}
+	if len(m.Units) > 0 && alm.UnitRecordSize(m.FormatVersion) != alm.UnitSize {
+		return nil, fmt.Errorf("mapedit: a map of version %d holds shorter unit records, which the editor does not edit", m.FormatVersion)
+	}
 	e := &Editor{format: format, data: doc.Write(), view: m, setsAt: []spellSets{nil}, keysAt: []map[int]recordIdentity{{}}, nextKey: new(uint64)}
 	if !bytes.Equal(e.data, data) {
 		e.noSave = "the map does not write back as the file it was read from"
