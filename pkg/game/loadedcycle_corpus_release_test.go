@@ -89,7 +89,7 @@ func TestReleaseOriginalSaveLoadedCycleFinishesBeforeStateAndMoveOrders(t *testi
 		}, true, false},
 		{"defend a companion", true, func(h sim.Entity, mate sim.EntityID) sim.Command {
 			return sim.GroupDefend(h.ID, mate, 1)
-		}, false, false},
+		}, false, true},
 	}
 	offsets := []int{0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 30}
 	checked := 0
@@ -108,16 +108,19 @@ func TestReleaseOriginalSaveLoadedCycleFinishesBeforeStateAndMoveOrders(t *testi
 				}
 				victim := h.AttackTarget
 				// The same save stepped without the order says whether the cycle
-				// ends on this very tick, which no order can keep.
+				// ends on this very tick, which no order can keep. At the second
+				// boundary turn the order stands at progress 0 and reads the
+				// pending order (UNIT-625), so the cycle has ended there too.
 				twin, _, _, _, _ := loadedCycleHolder(t, f, raw, offset)
 				sim.Step(twin, nil)
 				natural, _ := corpusEntity(twin, h.ID)
+				ends := natural.AttackPhase == sim.AttackReady || h.AttackPhase == sim.AttackBoundaryTwo
 				sim.Step(w, []sim.Command{wr.order(h, mate)})
 				got, _ := corpusEntity(w, h.ID)
-				if natural.AttackPhase != sim.AttackReady && (!got.HasAttackTarget || got.AttackTarget != victim || got.AttackPhase == sim.AttackReady) {
+				if !ends && (!got.HasAttackTarget || got.AttackTarget != victim || got.AttackPhase == sim.AttackReady) {
 					t.Fatalf("%s %s at offset %d: the order dropped the loaded cycle: victim %v/%d phase %d", rel, wr.name, offset, got.HasAttackTarget, got.AttackTarget, got.AttackPhase)
 				}
-				if natural.AttackPhase == sim.AttackReady {
+				if ends {
 					continue
 				}
 				checked++
@@ -138,9 +141,11 @@ func TestReleaseOriginalSaveLoadedCycleFinishesBeforeStateAndMoveOrders(t *testi
 					t.Fatalf("%s %s at offset %d: the decoded world's hash differs from the live world's", rel, wr.name, offset)
 				}
 				// The blow resolves, then nothing loads another cycle on the old
-				// victim before the unit leaves its cell.
+				// victim before the unit leaves its cell. A defender the cycle has
+				// left without a victim takes one in reach by its own pass
+				// (AI-911).
 				home, applied, loads := got, h.AttackPhase != sim.AttackCharging || got.AttackPhase != sim.AttackCharging, 0
-				prev := got.AttackPhase
+				prev, released := got.AttackPhase, false
 				for n := range 200 {
 					sim.Step(w, nil)
 					if n < 60 {
@@ -156,10 +161,10 @@ func TestReleaseOriginalSaveLoadedCycleFinishesBeforeStateAndMoveOrders(t *testi
 					if prev == sim.AttackCharging && now.AttackPhase != sim.AttackCharging {
 						applied = true
 					}
-					if prev == sim.AttackReady && now.AttackPhase != sim.AttackReady {
+					if prev == sim.AttackReady && now.AttackPhase != sim.AttackReady && !(wr.loadsAllowed && released) {
 						loads++
 					}
-					prev = now.AttackPhase
+					prev, released = now.AttackPhase, released || !now.HasAttackTarget
 					if now.X != home.X || now.Y != home.Y {
 						break
 					}

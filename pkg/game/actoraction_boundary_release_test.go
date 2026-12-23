@@ -213,11 +213,10 @@ func TestReleaseResavedArmedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 	for _, fixture := range []struct {
 		rel, hash string
 		id        sim.EntityID
-		current   bool
 		exactHash bool
 	}{
-		{"2026-08-30/EXP-0278-human-runtime-en/game0009.sav", "60267c82072c77446ab9b34913318e89eab8f70e49f3510ae64aaaf423819bd6", 5, false, false},
-		{"2026-08-30/EXP-0278-human-runtime-en/game0013.sav", "b211b9ad621a2cec38ff5a1d1f3f632542a58e1e377c8f562b25ba48ca2aa5ea", 20, true, true},
+		{"2026-08-30/EXP-0278-human-runtime-en/game0009.sav", "60267c82072c77446ab9b34913318e89eab8f70e49f3510ae64aaaf423819bd6", 5, false},
+		{"2026-08-30/EXP-0278-human-runtime-en/game0013.sav", "b211b9ad621a2cec38ff5a1d1f3f632542a58e1e377c8f562b25ba48ca2aa5ea", 20, true},
 	} {
 		t.Run(fixture.rel, func(t *testing.T) {
 			_, source := groundCorpusFile(t, fixture.rel, fixture.hash)
@@ -241,7 +240,7 @@ func TestReleaseResavedArmedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 				if motion.Entity != fixture.id {
 					continue
 				}
-				if motion.ActorAction != 3 || motion.Current != fixture.current || motion.Active {
+				if motion.ActorAction != 3 || !motion.Current || motion.Active {
 					t.Fatalf("actor %d current motion=%+v", fixture.id, motion)
 				}
 				motionFound = true

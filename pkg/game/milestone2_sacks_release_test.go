@@ -150,9 +150,7 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	f.live.tick()
 	sack := source.rows[sackArchive]
 	oldLoad := int32(sack.values["Contents20"])
-	// Current native nonmerge ground insertion records the old end index.
-	// This is the engine continuation policy, not original-runtime evidence.
-	sack.values["Contents1C"] = uint32(len(sack.refs["Contents"]))
+	// The Sack keeps its insert index (DIV-6917).
 	sack.values["Contents20"] = uint32(oldLoad + int32(wantItem.Weight))
 	sack.refs["Contents"] = append(sack.refs["Contents"], itemArchive)
 	sack.counts["Contents"]++

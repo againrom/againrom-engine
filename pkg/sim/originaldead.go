@@ -38,7 +38,7 @@ type OriginalDeadActor struct {
 // OriginalDeadRecord joins the retained binding to the current actor.
 // Current is projected from a corpse entity while one exists; after removal
 // (or for a MapUnitID 0 record, which never had one), its held tuple lives
-// here and reserves its ID against future reuse.
+// here and reserves its ID.
 type OriginalDeadRecord struct {
 	OriginalDeadActor
 	Current DeadActorState
@@ -61,10 +61,8 @@ func deadStateFaultWithPosition(s DeadActorState, b Bounds, allowFinePosition bo
 	return nil
 }
 
-// deadSourceFault no longer rejects MapUnitID 0. SAV-DEADLOAD-125 (promoted,
-// High) is that ROM1's own load never joins a dead actor to an authored map
-// unit at all; MapUnitID 0 is the shape a saved actor that was never an ALM
-// placement (a hired mercenary, observed below) carries, not corruption.
+// deadSourceFault checks a dead record. MapUnitID 0 is a unit that was never a
+// map placement, such as a hired mercenary (SAV-DEADLOAD-125).
 func deadSourceFault(s OriginalDeadSource, b Bounds) error {
 	if !s.MaxHPPresent && s.MaxHP != 0 {
 		return fmt.Errorf("absent original dead maximum health carries state")
@@ -103,10 +101,7 @@ func heldDeadState(s DeadActorState) DeadActorState {
 
 // ImportOriginalDeadActors validates the entire uniquely joined batch before
 // touching the candidate. It bypasses death, drops, kill credit and RNG.
-//
-// A MapUnitID-0 body remains virtual and reserves a fresh native ID. Nonzero
-// IDs require one living authored placement. This is a bounded native join;
-// ROM1 reconstructs the original graph instead (SAV-DEADLOAD-125).
+// A body with MapUnitID 0 stays without an entity and reserves its ID.
 func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...EntityID) error {
 	if w == nil || len(w.originalDead) != 0 {
 		return fmt.Errorf("original dead import requires a fresh world")
@@ -159,9 +154,8 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 			}
 			continue
 		}
-		// The fresh map's own body may already be dead: an ALM placement can
-		// author current health 0 (map 131 places five such corpses). The
-		// saved tuple replaces that body's lifecycle exactly as a living one.
+		// The fresh map may place a body dead (map 131 places five); the saved
+		// tuple replaces it as it does a living one.
 		i := indexOfEntity(w.entities, d.ID)
 		if i < 0 || w.entities[i].OffMap || w.entities[i].MapUnitID != d.Source.MapUnitID {
 			return fmt.Errorf("original dead actor %d has no unique map binding", d.ID)
@@ -245,8 +239,6 @@ func (w *World) OriginalDeadActors() []OriginalDeadRecord {
 	for _, r := range w.originalDead {
 		current := r.terminal
 		if current.Stage == 0 {
-			// A missing nonterminal binding is an internal invariant error,
-			// never permission to recreate the original actor on a load.
 			i := indexOfEntity(w.entities, r.ID)
 			if i >= 0 {
 				e := w.entities[i]
@@ -267,19 +259,42 @@ func (w *World) syncOriginalDeadState(e Entity, beforeHP int32, beforeStage Deca
 	}
 	for i := range w.originalDead {
 		r := &w.originalDead[i]
-		if r.ID != e.ID || r.terminal.Stage != 0 {
-			continue
-		}
-		if r.Source.MapUnitID != 0 {
-			r.Source.State.HP, r.Source.State.Stage = int16(e.HP), uint8(e.Decay)
+		if r.ID == e.ID && r.terminal.Stage == 0 {
+			w.publishBody(r, e)
 		}
 	}
 }
 
-// Retain exact source bindings when a source-backed actor reaches the native
-// terminal boundary. The current tuple survives entity compaction and a native
-// save, so a later SAV producer cannot resurrect the historical living record.
-// This is native retirement provenance, not an original heap constructor.
+// publishStruckBodies writes what this tick's blows and spells left of each
+// body still held as an entity into its dead record, the one SAVE writes.
+func (w *World) publishStruckBodies() {
+	for i := range w.originalDead {
+		r := &w.originalDead[i]
+		if at := indexOfEntity(w.entities, r.ID); at >= 0 && r.terminal.Stage == 0 {
+			w.publishBody(r, w.entities[at])
+		}
+	}
+}
+
+// publishBody writes body e's health, stage and kill credit into its dead
+// record r. LOAD maps the credit word to the unit it names, and to none where
+// it names nobody (SAV-908): such a word stays as loaded.
+func (w *World) publishBody(r *originalDeadRecord, e Entity) {
+	if r.Source.MapUnitID != 0 {
+		r.Source.State.HP, r.Source.State.Stage = int16(e.HP), uint8(e.Decay)
+	}
+	credit := &r.Source.References[4]
+	if e.HasKillCredit {
+		if key := w.currentActionKey(e.KillCreditSource, AttackTargetUnit); key != 0 {
+			*credit = key
+		}
+	} else if _, named := savedSourceActor(*credit, w.entities, nil); named {
+		*credit = 0
+	}
+}
+
+// retireOriginalDead keeps the dead record of a body that leaves the World, so
+// a later SAVE cannot write the unit back alive.
 func (w *World) retireOriginalDead(id EntityID) {
 	found := false
 	for i := range w.originalDead {
@@ -294,6 +309,7 @@ func (w *World) retireOriginalDead(id EntityID) {
 		r.terminal = r.Source.State
 		if ei := indexOfEntity(w.entities, id); ei >= 0 {
 			e := w.entities[ei]
+			w.publishBody(r, e)
 			r.terminal.Cell = uint16(e.Y)<<8 | uint16(e.X)
 			r.Source.MaxHP, r.Source.MaxHPPresent = e.MaxHP, true
 		}

@@ -185,10 +185,11 @@ func hurtVoiceRequestEligible(f *FrontEnd, e sim.Entity) bool {
 // and how many wounds and falls were outside the request gates: a blow takes the
 // voice timestamp and sounds the easy leaf while the health held before it is
 // at least half the maximum and the hard leaf below that, unless that health
-// is -10 or less or the timestamp was taken fewer than 75 frames, 1500 ms,
-// before, as does a fallen body of the player's that loses a point with no blow;
-// the fall requests the die leaf and takes no timestamp. A gated request
-// still takes the timestamp. Shared-service admission is measured separately.
+// is -10 or less, a gain of the same tick leaves it unchanged, or the timestamp
+// was taken fewer than 75 frames, 1500 ms, before, as does a fallen body of the
+// player's that loses a point with no blow; the fall requests the die leaf and
+// takes no timestamp. A gated request still takes the timestamp. Shared-service
+// admission is measured separately.
 func (s *hurtVoiceSubject) want() ([]hurtVoicePlay, int) {
 	var out []hurtVoicePlay
 	last, unheard := -1, 0
@@ -201,7 +202,7 @@ func (s *hurtVoiceSubject) want() ([]hurtVoicePlay, int) {
 	}
 	for f := 1; f < len(s.hp); f++ {
 		stored := s.hp[f-1]
-		if s.blows[f] > s.blows[f-1] && stored > -10 && (last < 0 || f-last >= 75) {
+		if s.blows[f] > s.blows[f-1] && s.hp[f] != stored && stored > -10 && (last < 0 || f-last >= 75) {
 			leaf := "easy"
 			if stored < s.max[f-1]/2 {
 				leaf = "hard"

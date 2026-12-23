@@ -1083,6 +1083,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 	}
 	w.syncCurrentActionCarriers()
+	w.publishStruckBodies()
 	w.syncFootprints()
 	w.presentAdmittedCasts()
 	w.produceFlights(obs)

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"sort"
 	"testing"
 
@@ -167,7 +168,7 @@ func acquiredVictimRound(t *testing.T, app *ui.App, live *mapWorld, heroID, foeI
 		if h.HasTarget {
 			t.Fatalf("tick %d: acquired pursuit stored a target (%d,%d)", live.world.Tick(), h.TargetX, h.TargetY)
 		}
-		want := pursuitReleaseFacing(foe.X-before.X, foe.Y-before.Y)
+		want := pursuitReleaseFacing(live.world, heroID, foe.ID)
 		if h.Facing != want && (!h.Turning() || h.DesiredFacing != want) {
 			t.Fatalf("tick %d: facing %d desired %d, want %d", live.world.Tick(), h.Facing, h.DesiredFacing, want)
 		}
@@ -176,27 +177,22 @@ func acquiredVictimRound(t *testing.T, app *ui.App, live *mapWorld, heroID, foeI
 	return loaded + checked, control
 }
 
-func pursuitReleaseFacing(dx, dy int32) uint8 {
-	if dy < 0 {
-		if dx < 0 {
-			return 224
-		}
-		if dx > 0 {
-			return 32
-		}
-		return 0
+// pursuitReleaseFacing is the heading from one fine point to the other: the axis
+// past 2:1, the diagonal at and inside it (AI-444).
+func pursuitReleaseFacing(w *sim.World, from, to sim.EntityID) uint8 {
+	ax, ay, _ := w.ProjectilePoint(from)
+	bx, by, _ := w.ProjectilePoint(to)
+	dx, dy := bx-ax, by-ay
+	if intmath.Abs(dx) > 2*intmath.Abs(dy) {
+		dy = 0
+	} else if intmath.Abs(dy) > 2*intmath.Abs(dx) {
+		dx = 0
 	}
-	if dy > 0 {
-		if dx < 0 {
-			return 160
-		}
-		if dx > 0 {
-			return 96
-		}
-		return 128
+	switch {
+	case dy < 0:
+		return uint8(32 * cmp.Compare(dx, 0))
+	case dy > 0:
+		return uint8(128 - 32*cmp.Compare(dx, 0))
 	}
-	if dx < 0 {
-		return 192
-	}
-	return 64
+	return uint8(64 * cmp.Compare(dx, 0))
 }

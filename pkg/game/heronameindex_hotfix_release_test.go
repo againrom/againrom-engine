@@ -12,7 +12,7 @@ import (
 
 func TestReleaseHeroNameIndexFollowsCurrentEquipmentThroughColdLoad(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	// dropped is the name index after the first dropped item: game0076's
+	// dropped is the name index after the first dropped worn item: game0076's
 	// Danath keeps his shield when his sword is dropped (DIV-1537), so he
 	// stands as the unarmed fighter with a shield.
 	cases := []struct {
@@ -62,15 +62,15 @@ func TestReleaseHeroNameIndexFollowsCurrentEquipmentThroughColdLoad(t *testing.T
 			hero := f.live.mission.ids[0]
 			e, _ := f.live.entity(hero)
 			at := sim.CellPoint{X: e.X, Y: e.Y}
-			tries := []sim.Command{sim.DropCarried(hero, 0, at)}
+			var tries []sim.Command
 			for slot := sim.EquipSlot(1); slot <= 12; slot++ {
 				tries = append(tries, sim.DropWorn(hero, slot, at))
 			}
-			beforeSacks := len(f.live.world.Sacks())
+			worn, _ := f.live.world.Equipped(hero)
 			for _, cmd := range tries {
 				f.live.pending = append(f.live.pending, cmd)
 				f.LiveAdvance(1)
-				if len(f.live.world.Sacks()) != beforeSacks {
+				if now, _ := f.live.world.Equipped(hero); now != worn {
 					break
 				}
 			}
