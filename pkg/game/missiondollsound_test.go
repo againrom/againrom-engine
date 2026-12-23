@@ -65,8 +65,8 @@ func TestMissionInventoryDollPlaysPutOnAndPutOff(t *testing.T) {
 		{"swap one worn weapon for another", func(mw *mapWorld) { mw.enqueueEquip(1) }, []string{"put_on.wav"}},
 		{"take off by the worn box", func(mw *mapWorld) { mw.enqueueUnequip(0) }, []string{"put_off.wav"}},
 		{"take off an empty slot", func(mw *mapWorld) { mw.enqueueUnequip(5) }, nil},
-		{"wear an item with no slot", func(mw *mapWorld) { mw.enqueueEquip(0) }, nil},
-		{"wear again", func(mw *mapWorld) { mw.enqueueEquip(1) }, []string{"put_on.wav"}},
+		{"wear an item with no slot", func(mw *mapWorld) { mw.enqueueEquip(1) }, nil},
+		{"wear again", func(mw *mapWorld) { mw.enqueueEquip(0) }, []string{"put_on.wav"}},
 		{"drop the worn item to the ground", func(mw *mapWorld) { mw.enqueueDrop(true, 0, 3, 3) }, []string{"put_off.wav"}},
 		{"a pack drop plays nothing", func(mw *mapWorld) { mw.enqueueDrop(false, 0, 3, 3) }, nil},
 	}

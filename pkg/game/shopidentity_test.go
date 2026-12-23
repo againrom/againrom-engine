@@ -67,11 +67,12 @@ func TestShopIdentifiedPackMovesSelectedCountAndReequips(t *testing.T) {
 	}
 	screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 1}, ui.ShopControl{Kind: ui.ShopControlPackCell})
 	clickShift(screen, ui.ShopControlTableCell, 0)
-	requireShopPackIDs(t, f, 101, 202, 202)
-	if action := screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(1)}, ui.ShopControl{Kind: ui.ShopControlDoll}); action.Msg != "worn" {
-		t.Fatalf("second pack row equip = %+v", action)
+	// Each returned place enters at the index the equip off table place 0 left.
+	requireShopPackIDs(t, f, 202, 202, 101)
+	if action := screen.ShopDrag(ui.ShopControl{Kind: ui.ShopControlPackCell, Index: screen.packCell(0)}, ui.ShopControl{Kind: ui.ShopControlDoll}); action.Msg != "worn" {
+		t.Fatalf("first pack row equip = %+v", action)
 	}
-	requireShopPackIDs(t, f, 101, 202)
+	requireShopPackIDs(t, f, 202, 101)
 	if worn := f.Carried[0].Carry.EquippedItems[slot-1]; worn.ObjectID != 202 {
 		t.Fatalf("worn pack node = %+v", worn)
 	}

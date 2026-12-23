@@ -64,23 +64,20 @@ func nativeCitySiegeUnit(identity, owner uint32, member mapload.PartyMember, tab
 		Raw158:        make([]byte, 148),
 		Scalar1:       scalar1,
 		Scalar2:       scalar2,
-		ContainerFlag: 1,
-		ScalarTail:    make([]byte, 17),
+		ContainerFlag: 1, ContainerTails: [2]uint32{member.PackAt().Field(siegeHireInsertIndex)},
+		ScalarTail: make([]byte, 17),
 	}
 	nativeCityHireConstructor(&unit)
 	return unit, nil
 }
 
 // nativeCityHireConstructor sets the hire constructor values of a Unit and a
-// Human alike; a retained container insert index is kept.
+// Human alike.
 func nativeCityHireConstructor(unit *sav.CityUnitData) {
 	binary.LittleEndian.PutUint16(unit.Token[23:25], 0)
 	binary.LittleEndian.PutUint32(unit.Scalar1[4:8], siegeHireStateWord)
 	unit.Scalar2[41] = siegeHireU136
 	sim.ApplyHireMover(unit.Raw154)
-	if unit.ContainerTails[0] == 0 {
-		unit.ContainerTails[0] = siegeHireInsertIndex
-	}
 }
 
 // cityMemberEquipment is the worn set a city SAVE writes for member. A hired

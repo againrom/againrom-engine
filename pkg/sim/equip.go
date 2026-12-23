@@ -17,6 +17,8 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 		} else if slot > 0 {
 			w.equip(i, index, slot, displace, retained...)
 		}
+		// The unit's making is no order: its pack is a new one.
+		w.entities[i].PackIndex = 0
 	}
 	w.carried[i] = foldContainer(w.carried[i])
 	w.recomputeLoad(i)
@@ -68,9 +70,7 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 		return
 	}
 	before := w.beginLoadMutation(i)
-	if w.entities[i].ActorLoad.Present {
-		w.entities[i].ActorLoad.InsertIndex = uint32(cindex)
-	}
+	w.storeInsertIndex(i, uint32(cindex))
 	item := w.carried[i][cindex].Instance()
 	held := w.equipment[i][slot-1]
 	var other ItemInstance
@@ -83,17 +83,13 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 		syncWeaponItem(&w.entities[i], item)
 	}
 	w.takeOffWorn(i, slot, &held)
-	switch {
-	case w.carried[i][cindex].Count > 1:
+	if w.carried[i][cindex].Count > 1 {
 		w.carried[i][cindex].Count--
-		if !held.Empty() {
-			w.addCarried(i, StackItem(held, 1))
-		}
-	case !held.Empty():
-		w.carried[i][cindex] = StackItem(held, 1)
-	default:
+	} else {
 		w.carried[i] = append(w.carried[i][:cindex], w.carried[i][cindex+1:]...)
 	}
+	// The other hand's item goes back first, so the item the slot held stands
+	// before it (ITEM-309, UNIT-362).
 	if !other.Empty() {
 		w.equipment[i][displace-1] = ItemInstance{}
 		w.applyEquipmentItemState(&w.entities[i], other, ItemInstance{}, w.spells, w.damageObservation)
@@ -103,8 +99,8 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 		w.takeOffWorn(i, displace, &other)
 		w.addCarried(i, StackItem(other, 1))
 	}
-	if !w.entities[i].ActorLoad.Present && !hasNullOrderedSlot(w.carried[i]) {
-		w.carried[i] = foldContainer(w.carried[i])
+	if !held.Empty() {
+		w.addCarried(i, StackItem(held, 1))
 	}
 	w.finishLoadMutation(i, before)
 	// An item replacement can remove more current health than its replacement
@@ -128,17 +124,11 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 // byte-for-byte what they were: slot outside 1 to 12, and a slot already at
 // the zero code — there is nothing to take off.
 //
-// THE ITEM IS FOLDED IN AT THE CONTAINER'S TAIL, equip's own displaced-code
-// append (equip, above) reused rather than a third way of putting a code
-// into a container: it merges into an element already holding that code, or
-// takes a fresh place at the tail when none does (foldContainer). The
-// container carries no capacity limit in this build — no slot count and no
-// refusal on weight anywhere (foldContainer's own doc, whose weight has ONE
-// consumer and it is the speed penalty) — so unlike equip's own
-// cindex-and-slot refusals, there is no third refusal here for "the
-// container cannot take it": once the slot holds a real code this move
-// always succeeds. Taking off slot 1 leaves a worn slot-2 shield where it is:
-// a shield is worn on its own.
+// The item joins the pack through addCarried: it merges into an equal
+// element, or enters at the pack's insert index. The container has no
+// capacity limit, so once the slot holds a real code this move always
+// succeeds. Taking off slot 1 leaves a worn slot-2 shield where it is: a
+// shield is worn on its own.
 //
 // Current item state and represented raw history move here. The complete
 // combat sheet recompute remains the caller's responsibility.

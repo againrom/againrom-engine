@@ -269,7 +269,11 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// precedent (D-3): the refusal of an out-of-range or
 			// already-empty slot is that function's, not a guard written
 			// out again here.
-			w.unequip(i, int(c.X))
+			if c.Spell != 0 {
+				w.addingAt(i, uint32(c.Y), func() { w.unequip(i, int(c.X)) })
+			} else {
+				w.unequip(i, int(c.X))
+			}
 			w.reclassAfterEquipment(i, false)
 		case KindAutocast:
 			// The whole arm, on castSpell's own precedent below: a value

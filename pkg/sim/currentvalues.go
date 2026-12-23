@@ -63,6 +63,7 @@ type ActorValues struct {
 	MovementFallback                                         *ActorMovementFallback  `json:",omitempty"`
 	SpeedSplit                                               *ActorSpeedSplit        `json:",omitempty"`
 	ItemSpeed                                                *int32                  `json:",omitempty"`
+	PackIndex                                                PackIndex               `json:",omitempty"`
 	RuntimeType                                              *ActorRuntimeType       `json:",omitempty"`
 	RuntimeID                                                *ActorRuntimeCoordinate `json:",omitempty"`
 	DeadSourceHealth                                         *ActorDeadSourceHealth  `json:",omitempty"`
@@ -137,7 +138,7 @@ func (e Entity) Values() ActorValues {
 		AlwaysHits: e.AlwaysHits, Undying: e.Undying, CheatKilled: e.CheatKilled, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
 		GainsXP: e.GainsXP, LegacyBook: e.Book.State == BookLegacy, ExtraSpells: e.KnownSpells & ^bookIDMask,
 		AttackNoticeCell: e.attackNotice.Cell, AttackNoticeScans: e.attackNotice.Scans, Decay: e.Decay, CorpseDecayed: terminalRegistryActor(&e), Dwell: e.Dwell,
-		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord}
+		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord, PackIndex: e.ownPackIndex()}
 	if !e.Humanoid && e.SkillXP != ([skillSlots]int32{}) {
 		xp := e.SkillXP
 		v.UnitXP = &xp
@@ -293,7 +294,7 @@ func (e *Entity) restoreValues(v ActorValues) error {
 		return err
 	}
 	if !v.LoadPresent {
-		e.ActorLoad = ActorLoad{}
+		e.ActorLoad, e.PackIndex = ActorLoad{}, v.PackIndex
 	} else {
 		if v.SourceClass == 0 {
 			e.ActorLoad.Source = SourceActor{}

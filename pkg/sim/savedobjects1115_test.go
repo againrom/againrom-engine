@@ -86,7 +86,7 @@ func TestSavedObjects1115WholeTransferKeepsCompleteIdentity(t *testing.T) {
 	if got.Token != before.Token || !StackStateEqual(got.Value, before.Value) || got.F45 != before.F45 || got.F46 != before.F46 || got.F47 != before.F47 || got.F48 != before.F48 {
 		t.Fatal("whole transfer changed full item operands")
 	}
-	if !slices.Equal(r.Containers[2].Items, []SavedObjectID{20, 10}) || r.Containers[0].Accumulator != 100 || r.Containers[2].Accumulator != 83 || r.Containers[0].InsertIndex != 0 {
+	if !slices.Equal(r.Containers[2].Items, []SavedObjectID{20, 10}) || r.Containers[0].Accumulator != 100 || r.Containers[2].Accumulator != 83 || r.Containers[0].InsertIndex != 10000 {
 		t.Fatal("whole transfer lost order or retained container bookkeeping")
 	}
 	if r.NextID != 101 || r.ValidateNoInFlight() != nil {

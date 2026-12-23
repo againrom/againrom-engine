@@ -91,7 +91,9 @@ func (w *World) readBook(i, cindex int) {
 		w.entities[i].Book, w.entities[i].KnownSpells = oldBook, oldKnown
 		return false
 	})
-	if read && w != live {
+	if read {
+		// The use is an equip of the pack element (UNIT-362).
+		w.storeInsertIndex(i, uint32(cindex))
 		*live = *w
 	}
 }

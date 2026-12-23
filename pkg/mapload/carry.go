@@ -119,6 +119,7 @@ func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present
 		}
 		c := Carry{SkillXP: e.SkillXP, Equipped: worn(w, ids[i]), EquippedItems: wornItems(w, ids[i])}
 		c.LiveLoad = e.CurrentActorLoad()
+		out[i].PackIndex = carriedPackIndex(e)
 		c.NativeHistory = CaptureNativeCarryHistory(e)
 		if c.LiveLoad != nil {
 			c.OrderedStacks, _ = w.CarriedStacks(ids[i])
@@ -306,6 +307,7 @@ func CarryRosterIDs(party []PartyMember, w *sim.World, ids []sim.EntityID,
 			// who walked in, applied to one who did not.
 			c.SkillXP = e.SkillXP
 			c.LiveLoad = e.CurrentActorLoad()
+			p.PackIndex = carriedPackIndex(e)
 			c.NativeHistory = CaptureNativeCarryHistory(e)
 			if c.LiveLoad != nil {
 				c.OrderedStacks, _ = w.CarriedStacks(id)

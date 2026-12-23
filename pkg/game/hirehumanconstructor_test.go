@@ -43,7 +43,7 @@ func TestTownDocumentWritesHumanHireConstructorValues(t *testing.T) {
 		got[3], got[4], got[5] = binary.LittleEndian.Uint32(state), uint32(head.Radius), uint32(head.SiegeRoute)
 		want := [6]uint32{0, siegeHireInsertIndex, siegeHireU136, siegeHireStateWord, 5, 0xff}
 		if humans == 1 {
-			want = [6]uint32{2, 0, got[2], got[3], 0, 0}
+			want = [6]uint32{2, sim.NewPackIndex, got[2], got[3], 0, 0}
 		}
 		if got != want {
 			t.Fatalf("Human %d: mask, insert index, flag word, state word, mover bytes %v, want %v", humans, got, want)

@@ -54,8 +54,8 @@ func TestAMapPickupStoresThePackIndexBeforeTheWalk(t *testing.T) {
 	}
 }
 
-// An actor with no load record keeps its map pickup slot through the SAV; an
-// older row appends.
+// An actor with no load record keeps its map pickup's index through the SAV and
+// after the take; an older save holds it on the pending pickup.
 func TestAMapPickupCarriesItsSlotWithoutALoad(t *testing.T) {
 	for _, legacy := range []bool{false, true} {
 		w, err := NewStockedWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, Terrain{},
@@ -76,12 +76,14 @@ func TestAMapPickupCarriesItsSlotWithoutALoad(t *testing.T) {
 			t.Fatalf("legacy %v: the map pickup was not admitted", legacy)
 		}
 		Step(w, []Command{order})
-		if p := w.entities[0].PendingOrder; p.Kind != PendingPickup || !p.Slotted || p.Slot != 1 {
-			t.Fatalf("legacy %v: pending pickup %+v, want slot 1", legacy, p)
+		if p := w.entities[0].PendingOrder; p.Kind != PendingPickup || w.PackIndex(1).Field(NewPackIndex) != 1 {
+			t.Fatalf("legacy %v: pending pickup %+v, pack index %d, want 1", legacy, p, w.PackIndex(1))
 		}
 		back := worldRoundTripForTest(t, w)
 		if legacy {
-			back.entities[0].PendingOrder.Slotted, back.entities[0].PendingOrder.Slot = false, 0
+			back.entities[0].PackIndex = 0
+			back.entities[0].PendingOrder.Slotted, back.entities[0].PendingOrder.Slot = true, 1
+			back = worldRoundTripForTest(t, back)
 		}
 		for k := 0; k < 400 && len(w.Sacks()) != 0; k++ {
 			Step(w, nil)
@@ -95,11 +97,8 @@ func TestAMapPickupCarriesItsSlotWithoutALoad(t *testing.T) {
 		}
 		codes, _ := back.Carried(1)
 		pack := []uint16{0x0e01, 0x0e04, 0x0e02, 0x0e03}
-		if legacy {
-			pack = []uint16{0x0e01, 0x0e02, 0x0e03, 0x0e04}
-		}
-		if !slices.Equal(codes, pack) {
-			t.Fatalf("legacy %v: pack %x, want %x", legacy, codes, pack)
+		if !slices.Equal(codes, pack) || !legacy && back.PackIndex(1) != PackIndexOf(1) {
+			t.Fatalf("legacy %v: pack %x index %d, want %x", legacy, codes, back.PackIndex(1), pack)
 		}
 	}
 }

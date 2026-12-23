@@ -43,10 +43,12 @@ func scrollQueuedCount(w *World) int {
 }
 
 func teleportStack(w *World) uint32 {
-	if len(w.carried[0]) == 0 || w.carried[0][0].Price != 50 {
-		return 0
+	for _, s := range w.carried[0] {
+		if s.Price == 50 {
+			return s.Count
+		}
 	}
-	return w.carried[0][0].Count
+	return 0
 }
 
 // Two teleport scrolls used in a row both cast, the second after the first.

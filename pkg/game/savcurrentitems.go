@@ -71,7 +71,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 		}
 		if !found {
 			values, _ := world.CarriedStacks(a.EntityID)
-			c := sim.SavedObjectContainer{Owner: owner, Present: true}
+			c := sim.SavedObjectContainer{Owner: owner, Present: true, InsertIndex: world.PackIndex(a.EntityID).Field(sim.NewPackIndex)}
 			for _, body := range world.OriginalDeadActors() {
 				if body.ID == a.EntityID {
 					c.Present = body.Source.ContainerPresent
@@ -286,6 +286,10 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 				}
 			}
 			values, _ = world.CarriedStacks(c.Owner.Entity)
+			// An older save's registry held a native pack's length here.
+			if e, ok := world.Entity(c.Owner.Entity); ok && e.Alive() && !e.ActorLoad.Present {
+				c.InsertIndex = world.PackIndex(e.ID).Field(sim.NewPackIndex)
+			}
 		case sim.SavedOwnerSack:
 			index, field, cursor = indices[c.Owner.Object], "Contents", "Contents1C"
 			for _, sack := range world.Sacks() {
@@ -341,7 +345,7 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 				return err
 			}
 			refs = append(refs, parts...)
-			if uint32(i) < c.InsertIndex {
+			if uint32(i) < c.InsertIndex && c.InsertIndex <= uint32(len(values)) {
 				insert += uint64(len(parts) - 1)
 			}
 		}

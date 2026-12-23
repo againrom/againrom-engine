@@ -224,29 +224,35 @@ func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
 }
 
 // toBag puts items into the bag as units, each with the loaded word of the
-// bag's unit it joins.
-func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem) {
+// bag's unit it joins, a new stack at the bag's insert index at; without one
+// it goes last.
+func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIndex) {
+	var index sim.PackIndex
+	if len(at) != 0 {
+		index = at[0]
+	}
 	for _, it := range items {
 		units, _ := s.units(it)
-		for _, u := range units {
-			if at := slices.IndexFunc(*bag, func(v sim.ItemInstance) bool { return sim.SameUnit(v, u, sim.UnitMerge) }); at >= 0 {
-				u.LoadedWord = (*bag)[at].LoadedWord
-				u = u.WithInnMarked((*bag)[at].InnMarked())
+		for i, u := range units {
+			if k := slices.IndexFunc(*bag, func(v sim.ItemInstance) bool { return packJoins(v, u) }); k >= 0 {
+				u.LoadedWord = (*bag)[k].LoadedWord
+				units[i] = u.WithInnMarked((*bag)[k].InnMarked())
 			}
-			*bag = append(*bag, u)
 		}
+		*bag = mapload.AddToPack(*bag, index, packJoins, units...)
 	}
 }
 
 // undo ends the deal (R2-ENGINE-266): the offered units return to the bag,
-// the shop's items go to their category by placement.
-func (s *Shop) undo(bag *[]sim.ItemInstance) {
-	s.toBag(bag, s.clearTable(s.rules()))
+// a new stack at its insert index at, the shop's items go to their category
+// by placement.
+func (s *Shop) undo(bag *[]sim.ItemInstance, at ...sim.PackIndex) {
+	s.toBag(bag, s.clearTable(s.rules()), at...)
 }
 
 // leave ends the deal and drops the emptied entries (R2-ENGINE-266).
-func (s *Shop) leave(bag *[]sim.ItemInstance) {
-	s.undo(bag)
+func (s *Shop) leave(bag *[]sim.ItemInstance, at ...sim.PackIndex) {
+	s.undo(bag, at...)
 	s.dropEmptied(s.rules())
 }
 

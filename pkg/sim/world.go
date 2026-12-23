@@ -237,6 +237,9 @@ type Entity struct {
 	// The ISP1 form and ActorValues.ItemSpeed carry both.
 	itemSpeed    int32
 	itemSpeedSet bool
+	// PackIndex is the insert index of a pack with no load record; a load
+	// record holds its own (packIndex).
+	PackIndex    PackIndex
 	Transit      uint16
 	TransitTotal uint16
 	Stride       NativeStride

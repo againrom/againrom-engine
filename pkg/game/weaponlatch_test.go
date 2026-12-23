@@ -128,7 +128,7 @@ func TestTakingTheDrawnStartingWeaponOffPreservesExistingItemInstances(t *testin
 	mw.enqueueUnequip(0)
 
 	items, _ := w.CarriedItems(ally)
-	if len(items) != 2 || !sim.StackStateEqual(sim.StackItem(items[0], 1), sim.StackItem(carried, 1)) || items[1].Code != uint16(weapon) {
+	if len(items) != 2 || !sim.StackStateEqual(sim.StackItem(items[1], 1), sim.StackItem(carried, 1)) || items[0].Code != uint16(weapon) {
 		t.Fatalf("carried instances after fallback materialization = %+v", items)
 	}
 	gotWorn, _ := w.EquippedItems(ally)

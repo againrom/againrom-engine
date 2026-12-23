@@ -427,18 +427,18 @@ func TestCityShopShieldTakesAWeaponOffAndBothNodesSurviveSAV(t *testing.T) {
 	}
 	wear("two-handed weapon", 1)
 	wear("shield over the two-handed weapon", 1)
-	nodes("shield worn, weapon packed", f, 0, ids[1], ids[2], ids[0])
+	nodes("shield worn, weapon packed", f, 0, ids[1], ids[0], ids[2])
 	worn := mapload.MemberItemEquipment(f.Carried[0], f.Table)
 	if !worn[0].Empty() || worn[1].Code != shield.Code {
 		t.Fatalf("party record wears %#x and %#x, want the shield alone", worn[0].Code, worn[1].Code)
 	}
 	cold := cityShopColdLoad(t, f)
-	nodes("after SAVE and LOAD", cold, 0, ids[1], ids[2], ids[0])
+	nodes("after SAVE and LOAD", cold, 0, ids[1], ids[0], ids[2])
 
-	wear("one-handed weapon beside the shield", 1)
+	wear("one-handed weapon beside the shield", 2)
 	nodes("one-handed weapon beside the shield", f, ids[2], ids[1], ids[0])
 	if act := screen.shopUnequipDoll(1); act.Msg != "off, into the pack" {
 		t.Fatalf("weapon removal = %+v", act)
 	}
-	nodes("weapon removed", f, 0, ids[1], ids[0], ids[2])
+	nodes("weapon removed", f, 0, ids[1], ids[2], ids[0])
 }

@@ -49,7 +49,7 @@ func (t *townScreen) leaveSecondShop() {
 		t.pickTableClear()
 	}
 	t.settleSecondTable()
-	c.shop.leave(c.heroBag())
+	c.shop.leave(c.heroBag(), c.heroMember().PackAt())
 }
 
 // settleSecondTable sends every place on the table home: the player's units
@@ -64,7 +64,7 @@ func (t *townScreen) settleSecondTable() {
 	if t.row.dealOf != nil {
 		t.shopClear()
 	}
-	c.shop.undo(c.heroBag())
+	c.shop.undo(c.heroBag(), c.heroMember().PackAt())
 }
 
 // secondDefaultTownDescription is the description the second game's
@@ -105,6 +105,13 @@ func (t *townScreen) bankShopRow() shopBinding {
 				return nil
 			}
 			return c.heroBag()
+		},
+		packOwner: func(s *CampaignSession, member int) *mapload.PartyMember {
+			c, hero := secondOf(s), secondHeroIndex(s.Carried)
+			if c == nil || hero >= 0 && member != hero {
+				return nil
+			}
+			return c.heroMember()
 		},
 		bagUnit: secondshop.Unit,
 		packRead: func(s *CampaignSession, member int) []sim.ItemInstance {

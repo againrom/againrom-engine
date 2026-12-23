@@ -2744,7 +2744,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		// queued command and the shield command follows it before any frame
 		// can observe the pair; any other stays in the pack, where the shield
 		// alone is then worn.
-		element, materialized := mw.materializeFallbackWeapon()
+		element, materialized := mw.materializeFallbackWeapon(0)
 		if !materialized {
 			return
 		}
@@ -2825,14 +2825,20 @@ func (mw *mapWorld) enqueueUnequip(idx int) {
 	if idx < 0 || idx >= sim.EquipSlots {
 		return
 	}
+	id := sim.EntityID(mw.invSubject.ID)
+	// The item enters the pack at the first cell the strip shows
+	// (UNIT-346, R2-ENGINE-405).
+	var base uint16
+	if mw.view != nil {
+		base = mw.view.PackScrollBase(uint32(id))
+	}
 	if idx == 0 {
-		if _, ok := mw.materializeFallbackWeapon(); ok {
+		if _, ok := mw.materializeFallbackWeapon(sim.PackIndexOf(uint32(base))); ok {
 			return
 		}
 	}
-	id := sim.EntityID(mw.invSubject.ID)
 	mw.invDollGesture = true
-	mw.pending = append(mw.pending, sim.Unequip(id, sim.EquipSlot(idx+1)))
+	mw.pending = append(mw.pending, sim.UnequipAt(id, sim.EquipSlot(idx+1), base))
 }
 
 // materializeFallbackWeapon turns the subject's DRAWN starting weapon into a
@@ -2846,9 +2852,8 @@ func (mw *mapWorld) enqueueUnequip(idx int) {
 // arm the weapon — Rearm would resolve stats from it and death would drop it
 // with the rest of the worn set — and a member drawn with the fallback is
 // precisely one the loader deliberately left unarmed (startingLoadout's own
-// NPC gate, pkg/mapload/spawn.go; DIV-070). Appending to the container is the
-// same effect the shop's own fallback unequip has had since the fifth pass,
-// and it leaves every stat where it stood.
+// NPC gate, pkg/mapload/spawn.go; DIV-070). The weapon enters the container at
+// place at and leaves every stat where it stood.
 //
 // THE DOOR IS ReplaceStock, sim's own out-of-Step restore door, already used
 // by this package at a mission boundary. The equipment array is read and
@@ -2856,7 +2861,7 @@ func (mw *mapWorld) enqueueUnequip(idx int) {
 // world's state is one more complete item in one container. Existing carried
 // and equipped instances cross the replacement door unchanged; rebuilding
 // either side from its compatibility code projection would erase enchantment.
-func (mw *mapWorld) materializeFallbackWeapon() (int, bool) {
+func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 	if !mw.invSubjectSet || mw.world == nil || !mw.currentWeaponFallbackActive() {
 		return 0, false
 	}
@@ -2870,7 +2875,7 @@ func (mw *mapWorld) materializeFallbackWeapon() (int, bool) {
 		return 0, false
 	}
 	code := uint16(mw.invParty.startWeapon.Code)
-	grown := append(items, mapload.ItemInstanceFromCode(code, mw.invParty.table))
+	grown := mapload.AddToPack(items, at, packJoins, mapload.ItemInstanceFromCode(code, mw.invParty.table))
 	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code})
 	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped}) {
 		return 0, false
@@ -2944,7 +2949,7 @@ func (mw *mapWorld) enqueueDrop(worn bool, idx int, x, y int32, whole ...bool) {
 		// then leaves it from there, so one gesture on the doll reaches the
 		// ground in one frame rather than needing a second press.
 		if idx == 0 {
-			if element, ok := mw.materializeFallbackWeapon(); ok {
+			if element, ok := mw.materializeFallbackWeapon(0); ok {
 				mw.pending = append(mw.pending, sim.DropCarried(id, sim.ItemSlot(element), mw.dropAim(id, x, y)))
 				return
 			}

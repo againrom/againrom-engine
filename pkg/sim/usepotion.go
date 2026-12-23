@@ -26,6 +26,8 @@ func (w *World) usePotion(i, index int) bool {
 	} else if !w.applyPotion(i, index, item) {
 		return false
 	}
+	// The use is an equip of the pack element (UNIT-362).
+	w.storeInsertIndex(i, uint32(index))
 	w.clearFelled(i)
 	return true
 }

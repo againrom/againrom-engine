@@ -152,7 +152,7 @@ func nativeActorContainerDifference(a actor1161Record, e sim.Entity, pack []sim.
 	if expected > 1 || n != expected {
 		return fmt.Sprintf("live container population%d current%d", n, expected)
 	}
-	if expected == 0 && (e.ActorLoad.Present || len(pack) != 0 || len(a.refs["Inventory"]) != 0 || a.values["HasInventory"] != 1 || a.values["Inventory1C"] != 0 || a.values["Inventory20"] != 0) {
+	if expected == 0 && (e.ActorLoad.Present || len(pack) != 0 || len(a.refs["Inventory"]) != 0 || a.values["HasInventory"] != 1 || a.values["Inventory1C"] != sim.NewPackIndex || a.values["Inventory20"] != 0) {
 		return "native absent container lacks an independently checked ordinary empty constructor"
 	}
 	return ""

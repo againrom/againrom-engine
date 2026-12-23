@@ -163,7 +163,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 		return sav.DocumentData{}, nil, fmt.Errorf("city purse is outside 32 bits")
 	}
 	empty := func(objects []sav.CityObjectData, u *sav.CityUnitData, p mapload.PartyMember, t *mapload.Table, owner uint32, seq *int) ([]sav.CityObjectData, error) {
-		u.ContainerFlag = 1
+		u.ContainerFlag, u.ContainerTails[0] = 1, p.PackAt().Field(sim.NewPackIndex)
 		u.Equipment = make([]uint16, 13)
 		if p.Book.WirePresent(p.KnownSpells) {
 			u.SpellbookFlag, u.SpellbookCount = 1, 1

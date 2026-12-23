@@ -52,13 +52,17 @@ func secondHero() mapload.PartyMember {
 	return mapload.PartyMember{ID: "hero", PlayerCharacter: true, StartingHero: true}
 }
 
-// heroBag is the hero's pack, made when the campaign has no party yet.
-func (c *secondCampaign) heroBag() *[]sim.ItemInstance {
+// heroMember is the member whose pack the hero's bag is, made when the
+// campaign has no party yet; his PackIndex is the bag's insert index.
+func (c *secondCampaign) heroMember() *mapload.PartyMember {
 	if len(c.party) == 0 {
 		c.party = []mapload.PartyMember{secondHero()}
 	}
-	return &c.party[0].CarriedItems
+	return &c.party[0]
 }
+
+// heroBag is the hero's pack.
+func (c *secondCampaign) heroBag() *[]sim.ItemInstance { return &c.heroMember().CarriedItems }
 
 // adoptLegacyHero moves the hero list of a document written before the bag
 // into the bag, once the install's tables can code its items. An item with
@@ -79,7 +83,7 @@ func (c *secondCampaign) adoptLegacyHero(tables secondshop.Tables) {
 // captureSecondParty writes the hero through the party member producer,
 // with the deal settled by the one open-deal policy on a copy of it: the
 // offered stacks back in his bag in the order they were offered; nil while
-// the bag is empty.
+// the bag is empty and holds a new bag's insert index.
 func captureSecondParty(c *secondCampaign) []currentPartyMember {
 	if len(c.party) == 0 {
 		return nil
@@ -100,7 +104,7 @@ func captureSecondParty(c *secondCampaign) []currentPartyMember {
 		return nil
 	})
 	hero.CarriedItems = append(hero.CarriedItems, back...)
-	if len(hero.CarriedItems) == 0 {
+	if len(hero.CarriedItems) == 0 && hero.PackIndex == 0 {
 		return nil
 	}
 	return []currentPartyMember{captureCurrentParty(0, hero)}

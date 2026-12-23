@@ -131,6 +131,12 @@ func Unequip(actor EntityID, slot EquipSlot) Command {
 	return Command{Kind: KindUnequip, Entity: actor, X: int32(slot)}
 }
 
+// UnequipAt is Unequip into the pack place packIndex, the first cell the
+// strip shows, in place of the pack's insert index.
+func UnequipAt(actor EntityID, slot EquipSlot, packIndex uint16) Command {
+	return Command{Kind: KindUnequip, Entity: actor, X: int32(slot), Y: int32(packIndex), Spell: 1}
+}
+
 // DropCarried drops one unit of a container element on the ground.
 func DropCarried(actor EntityID, item ItemSlot, at CellPoint) Command {
 	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(item)}

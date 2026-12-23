@@ -33,8 +33,11 @@ type shopBinding struct {
 	// which takes its items as they are unless packRead and packWrite give
 	// the form the row's goods take there: the units the pack shows, and the
 	// pack after it holds the shown units items.
-	bag       func(s *CampaignSession, member int) *[]sim.ItemInstance
-	bagUnit   func(sim.ItemInstance) sim.ItemInstance
+	bag     func(s *CampaignSession, member int) *[]sim.ItemInstance
+	bagUnit func(sim.ItemInstance) sim.ItemInstance
+	// packOwner is the member whose insert index the pack of member goes by;
+	// a nil row, or a nil answer, is the member himself.
+	packOwner func(s *CampaignSession, member int) *mapload.PartyMember
 	packRead  func(s *CampaignSession, member int) []sim.ItemInstance
 	packWrite func(s *CampaignSession, member int, items []sim.ItemInstance, refresh bool) bool
 	// racks answers the room's four racks now and rackLabel names rack i.

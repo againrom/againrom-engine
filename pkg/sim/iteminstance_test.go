@@ -149,7 +149,7 @@ func TestInstanceSurvivesEquipDropPickupAndDeathPour(t *testing.T) {
 		t.Fatalf("equip reconstructed the item: %+v", worn[2])
 	}
 	form, err := w.MarshalBinary()
-	if err != nil || form[0] != innMarkFormVersion {
+	if err != nil || form[0] != packIndexFormVersion {
 		t.Fatalf("marked worn item form %d, err=%v", form[0], err)
 	}
 	var back World

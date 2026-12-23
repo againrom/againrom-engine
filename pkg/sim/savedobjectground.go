@@ -105,11 +105,10 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 	if fresh || len(adopt) != 0 && adopt[0] {
 		policy = SavedMergeNone
 	}
-	// Nonmerge ground insertions append. The retained original cursor remains
-	// an operand, not a claimed reconstruction of an unobserved callback.
-	if !fresh {
-		c.InsertIndex = uint32(len(c.Items))
-	}
+	// Nonmerge ground insertions append (DIV-6917); the Sack keeps the insert
+	// index it holds.
+	index := c.InsertIndex
+	c.InsertIndex = uint32(len(c.Items))
 	unbound := make([]ItemInstance, 0)
 	for _, value := range s.ItemInstances {
 		if value.ObjectID == 0 {
@@ -130,6 +129,7 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 		return false
 	}
 	c = w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
+	c.InsertIndex = index
 	s.ItemInstances = nil
 	for _, id := range c.Items {
 		if id == 0 {
@@ -266,8 +266,6 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 			return false
 		}
 	}
-	if e.ActorLoad.Present {
-		e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex = true, 10000
-	}
+	w.newPack(i)
 	return w.finishLoadMutation(i, before)
 }

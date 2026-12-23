@@ -39,8 +39,12 @@ type KeptActor struct {
 // keptDeadline starts a kept actor with the action-run end it carried, which
 // no STORE, cull or LOAD rewrites; against the restarted sub-tick it keeps
 // the regeneration rate at 1 until the clock passes it by 80 (SAV-1355). An
-// actor built in the town starts with an unknown run end instead.
+// actor built in the town starts with an unknown run end instead. Either
+// keeps the pack insert index the member holds.
 func keptDeadline(e *sim.Entity, p PartyMember) {
+	if p.Carry == nil || p.Carry.LiveLoad == nil {
+		e.PackIndex = p.PackIndex
+	}
 	if p.Kept != nil {
 		e.ActionClock = sim.ActionClock{Known: true, End: p.Kept.Deadline}
 	}

@@ -195,7 +195,7 @@ func nativeCityMemberSpells(member mapload.PartyMember, table *mapload.Table) ([
 // nativeCityEmptyContainerIndex is the insertion index of a constructor-built
 // container, which an empty one still holds when it is saved (SAV-1472,
 // SAV-670).
-const nativeCityEmptyContainerIndex = 10000
+const nativeCityEmptyContainerIndex = sim.NewPackIndex
 
 // nativeCityAttachItems fills unit's equipment, container and spellbook
 // fields from member's live worn/carried items and known spells, minting a
@@ -302,12 +302,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			totalWeight += int32(int16(binary.LittleEndian.Uint16(objects[ref-1].Item.Fields[9:11]))) * int32(count)
 		}
 	}
-	// A container holding nothing keeps the constructor's insertion index; one
-	// that received items on this path has no source index to carry.
-	unit.ContainerTails = [2]uint32{0, uint32(totalWeight)}
-	if len(unit.Container) == 0 {
-		unit.ContainerTails[0] = nativeCityEmptyContainerIndex
-	}
+	unit.ContainerTails = [2]uint32{member.PackAt().Field(nativeCityEmptyContainerIndex), uint32(totalWeight)}
 	// A load snapshot that disagrees with the ordered contents is stale; the
 	// container keeps the total of the written contents (DIV-6680).
 	if current != nil && totalWeight == current.Inventory.Accumulator && (current.Inventory.ContainerPresent || len(carried) == 0) {

@@ -3,6 +3,7 @@ package mapload
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
@@ -168,6 +169,8 @@ func reconcilePartyStacks(before PartyMember, p *PartyMember, t *Table) {
 			stacks = append(stacks, sim.StackItem(stack.Instance(), count))
 		}
 	}
+	// The flat pack holds the new units in the order the adds left them.
+	index := p.PackAt().Place(len(stacks))
 	for _, item := range remaining {
 		merged := false
 		for i := range stacks {
@@ -180,13 +183,8 @@ func reconcilePartyStacks(before PartyMember, p *PartyMember, t *Table) {
 		if merged {
 			continue
 		}
-		index := len(stacks)
-		if p.Carry.LiveLoad != nil {
-			index = int(min(p.Carry.LiveLoad.Inventory.InsertIndex, uint32(len(stacks))))
-		}
-		stacks = append(stacks, sim.ItemStack{})
-		copy(stacks[index+1:], stacks[index:])
-		stacks[index] = sim.StackItem(item, 1)
+		stacks = slices.Insert(stacks, index, sim.StackItem(item, 1))
+		index++
 	}
 	p.Carry.OrderedStacks = stacks
 	p.Carry.Items, p.Carry.ItemInstances = nil, nil

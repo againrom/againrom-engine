@@ -208,7 +208,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/combat-orders.md` |
 | `docs/divergences/unknown/rom1/combat.md` |
 | `docs/divergences/unknown/rom1/dialogue.md` |
-| `docs/divergences/unknown/rom1/inventory.md` |
 | `docs/divergences/unknown/rom1/magic-casting.md` |
 | `docs/divergences/unknown/rom1/magic-geometry.md` |
 | `docs/divergences/unknown/rom1/magic.md` |

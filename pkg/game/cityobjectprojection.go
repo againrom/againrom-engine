@@ -585,6 +585,8 @@ func (p *cityObjectProjection) holdings(b *generatedDocumentBuilder, index uint1
 				return err
 			}
 		}
+	} else {
+		mustSetValue(r, "Inventory1C", member.PackAt().Field(sim.NewPackIndex))
 	}
 	if len(spells) != 0 {
 		mustSetRefs(r, "Spells", spells)

@@ -340,7 +340,6 @@ func (w *World) refundScroll(ci, k int) bool {
 	}
 	before := w.beginLoadMutation(ci)
 	w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
-	i := min(int(c.Index), len(w.carried[ci]))
 	if c.Item.ObjectID != 0 {
 		row := w.savedObjects.item(c.Item.ObjectID)
 		if row == nil || !w.savedObjects.HasRoot(row.ID, SavedObjectOwner{Kind: SavedOwnerSession, SessionHandle: c.Reservation}) {
@@ -349,21 +348,8 @@ func (w *World) refundScroll(ci, k int) bool {
 		if _, err := w.savedObjects.ImportExternal(c.Reservation, StackItem(c.Item, 1)); err != nil {
 			return false
 		}
-		var merge SavedObjectID
-		if i < len(w.carried[ci]) && w.carried[ci][i].Count < 65535 {
-			merge = w.carried[ci][i].ObjectID
-		}
-		if !w.putCarriedObjectAt(ci, StackItem(c.Item, 1), i, merge) {
-			return false
-		}
-	} else if i < len(w.carried[ci]) && w.carried[ci][i].ObjectID == 0 && ItemEqual(w.carried[ci][i].Instance(), c.Item) && w.carried[ci][i].Price == c.Item.Price && w.carried[ci][i].Count < 65535 {
-		w.carried[ci][i].Count++
-	} else {
-		w.carried[ci] = append(w.carried[ci], ItemStack{})
-		copy(w.carried[ci][i+1:], w.carried[ci][i:])
-		w.carried[ci][i] = StackItem(c.Item, 1)
 	}
-	if !w.finishLoadMutation(ci, before) {
+	if !w.addCarried(ci, StackItem(c.Item, 1)) || !w.finishLoadMutation(ci, before) {
 		return false
 	}
 	if c.Queued {

@@ -24,7 +24,8 @@ type PendingOrder struct {
 	// Collect marks a pickup the collect key gave: after the take the taker
 	// searches again from its cell (stepSackPickups). DIV-4884.
 	Collect bool `json:",omitempty"`
-	// Slot is a map pickup's pack place for an actor with no load record.
+	// Slot is the pack place an older save's map pickup holds for an actor
+	// with no load record; the actor's PackIndex holds it now.
 	Slot    uint16 `json:",omitempty"`
 	Slotted bool   `json:",omitempty"`
 }

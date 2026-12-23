@@ -185,6 +185,9 @@ func currentCityMissionObjects(graph *cityObjectTopology, party []mapload.PartyM
 		} else {
 			// The world's sum counts table-weighted items.
 			container.Accumulator, _ = world.ContainerWeight(entity)
+			if container.Present {
+				container.InsertIndex = world.PackIndex(entity).Field(sim.NewPackIndex)
+			}
 		}
 		for index, id := range root.Pack {
 			if id == 0 {

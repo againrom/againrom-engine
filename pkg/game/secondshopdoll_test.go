@@ -112,27 +112,27 @@ func TestSecondShopDollWearsFromTheBagAndTakesOffIntoIt(t *testing.T) {
 		t.Fatalf("the targe is still worn: %+v", hero.WornItems[1])
 	}
 	bag := *c.heroBag()
-	if len(bag) != 3 || bag[2].Code != secondDollTarge || bag[2].Kind != 1 {
-		t.Fatalf("the bag after the take-off is %+v, want the axe, the staff and the targe as a bag unit", bag)
+	if len(bag) != 3 || bag[0].Code != secondDollTarge || bag[0].Kind != 1 {
+		t.Fatalf("the bag after the take-off is %+v, want the targe as a bag unit, the axe and the staff", bag)
 	}
-	if _, ok := secondshop.FromInstance(bag[2]); !ok {
-		t.Fatalf("the taken-off targe %+v has no bag form", bag[2])
+	if _, ok := secondshop.FromInstance(bag[0]); !ok {
+		t.Fatalf("the taken-off targe %+v has no bag form", bag[0])
 	}
 
-	s.ShopDrag(secondDollPack(s, 0), doll(1))
+	s.ShopDrag(secondDollPack(s, 1), doll(1))
 	hero = s.sess.Carried[0]
 	if hero.WornItems[0].Code != secondDollAxe.Code || hero.Worn[0] != secondDollAxe.Code {
 		t.Fatalf("the hero wears %+v in slot 1, want the axe", hero.WornItems[0])
 	}
-	if bag = *c.heroBag(); len(bag) != 2 || bag[0].Code != secondDollStaff.Code || bag[1].Code != secondDollTarge {
-		t.Fatalf("the bag after the wear is %+v, want the staff and the targe", bag)
+	if bag = *c.heroBag(); len(bag) != 2 || bag[0].Code != secondDollTarge || bag[1].Code != secondDollStaff.Code {
+		t.Fatalf("the bag after the wear is %+v, want the targe and the staff", bag)
 	}
 	if !itemEquipmentEmptyGame(c.party[0].WornItems) {
 		t.Fatalf("the bag member wears %+v", c.party[0].WornItems)
 	}
 
 	s.ShopDrag(doll(1), secondDollPack(s, 0))
-	if bag = *c.heroBag(); len(bag) != 3 || !reflect.DeepEqual(bag[2], secondDollAxe) || !s.sess.Carried[0].WornItems[0].Empty() {
+	if bag = *c.heroBag(); len(bag) != 3 || !reflect.DeepEqual(bag[0], secondDollAxe) || !s.sess.Carried[0].WornItems[0].Empty() {
 		t.Fatalf("the axe taken off is %+v, want the unit worn", bag)
 	}
 

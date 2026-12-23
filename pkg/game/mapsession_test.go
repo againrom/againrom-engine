@@ -218,7 +218,7 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 				}
 				want, hash := tc.mode, uint64(0x16df96b366c49e4e)
 				if c.name == base.ROM1EN {
-					want, hash = sim.GameCooperative, 0x50209db7d59191ef
+					want, hash = sim.GameCooperative, 0xcbfb8eca71f177a
 				}
 				if got := f.live.world.BuildRules().GameType; got != want {
 					t.Errorf("game type %d, want %d", got, want)
@@ -232,14 +232,15 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 }
 
 // A campaign's new game opens the same world it opened before a character
-// row could enter a map: the hashes are the base engine's.
+// row could enter a map. The first game's hash holds a new pack's insert
+// index in the hero's saved container (ITEM-CONT-004).
 func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0x35a48470c4026a5d},
+		{base.ROM1EN, missionFrontEnd, 0x74f44d25e3e9a09c},
 		{base.ROM2EN, secondMissionFront, 0xc4f5320b28d05bad},
 	} {
 		t.Run(c.name, func(t *testing.T) {

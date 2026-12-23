@@ -616,7 +616,6 @@ func (r *SavedObjects) detach(row *SavedItemObject, from SavedItemLocation, coun
 	switch from.Owner.Kind {
 	case SavedOwnerActorPack, SavedOwnerSack:
 		c := r.container(from.Owner)
-		c.InsertIndex = from.Index
 		c.weight(row.Value, count, false)
 		if whole {
 			c.Items = slices.Delete(c.Items, int(from.Index), int(from.Index)+1)

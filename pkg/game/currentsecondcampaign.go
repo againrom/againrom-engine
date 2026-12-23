@@ -281,6 +281,7 @@ func (c *currentSecondCampaign) restore() *secondCampaign {
 	out := newSecondCampaign()
 	out.bank, out.current, out.shop = c.Bank, partyPlace{c.Current.Kind, c.Current.ID}, c.Shop.restore()
 	out.party, out.kept, out.available = restoreSecondParty(c.Party), c.Kept.held(), nil
+	out.takeKeptIndex()
 	if c.Shop != nil {
 		out.legacyHero = slices.Clone(c.Shop.Hero)
 	}

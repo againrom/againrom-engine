@@ -251,6 +251,7 @@ var nstPinned = []struct {
 		{"SpeedModifier", "int32"},
 		{"itemSpeed", "int32"},
 		{"itemSpeedSet", "bool"},
+		{"PackIndex", "sim.PackIndex"},
 		{"Transit", "uint16"},
 		{"TransitTotal", "uint16"},
 		{"Stride", "sim.NativeStride"},

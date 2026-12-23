@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -29,14 +30,8 @@ func (t *shopController) shopBuy() ui.TownAction {
 	if !ok {
 		return ui.TownAction{}
 	}
-	items := t.shopPackItemInstances()
-	units := 0
-	for _, item := range bought {
-		for n := int32(0); n < item.Count; n++ {
-			items = append(items, item.Instance())
-			units++
-		}
-	}
+	entering := shopUnitsOf(bought)
+	items, units := t.shopPackWith(t.shopPackIndex(), entering...), len(entering)
 	if !t.packHolds(len(items)) || !t.setShopPackItemInstances(items) {
 		return ui.TownAction{}
 	}
@@ -44,6 +39,70 @@ func (t *shopController) shopBuy() ui.TownAction {
 	t.sess.Town.gold -= int(spend)
 	return ui.TownInfo(fmt.Sprintf("bought %d item(s) for %d gold; you have %d left",
 		units, spend, t.sess.Town.Gold()))
+}
+
+// shopUnitsOf is the single units of items.
+func shopUnitsOf(items []ShopItem) []sim.ItemInstance {
+	var out []sim.ItemInstance
+	for _, item := range items {
+		for range item.Count {
+			out = append(out, item.Instance())
+		}
+	}
+	return out
+}
+
+// shopPackOwner is the member whose insert index the shown pack goes by.
+func (t *shopController) shopPackOwner() *mapload.PartyMember {
+	if t.row.packOwner != nil {
+		if m := t.row.packOwner(t.sess, t.shopMemberIndex()); m != nil {
+			return m
+		}
+	}
+	return t.shopPartyMember(t.shopMemberIndex())
+}
+
+func (t *shopController) shopPackIndex() sim.PackIndex {
+	if m := t.shopPackOwner(); m != nil {
+		return m.PackAt()
+	}
+	return 0
+}
+
+// storeShopPackIndex is the store of an equip or a use of the item at place k
+// of the pack or the table: either writes the pack's index (SHOP-228,
+// R2-ENGINE-405). An item off a shelf stores none.
+func (t *shopController) storeShopPackIndex(k int) {
+	if m := t.shopPackOwner(); m != nil {
+		m.StorePackAt(sim.PackIndexOf(uint32(k)))
+	}
+}
+
+// shopTakeOffIndex is the strip's first shown place, where an item taken off
+// the doll enters the pack (UNIT-346, R2-ENGINE-405).
+func (t *shopController) shopTakeOffIndex() sim.PackIndex {
+	return sim.PackIndexOf(uint32(max(t.packBase, 0)))
+}
+
+// shopPackWith is the shown pack with units added at place at: the add of a
+// shop with no object graph. An enchanted or marked unit joins as the pack's
+// stacks do.
+func (t *shopController) shopPackWith(at sim.PackIndex, units ...sim.ItemInstance) []sim.ItemInstance {
+	if t.shopBag() != nil && t.row.bagUnit != nil {
+		units = slices.Clone(units)
+		for i := range units {
+			units[i] = t.row.bagUnit(units[i])
+		}
+	}
+	return mapload.AddToPack(t.shopPackItemInstances(), at, t.shopUnitJoin(), units...)
+}
+
+// shopUnitJoin is shopJoin for two units of the customer's pack.
+func (t *shopController) shopUnitJoin() func(held, unit sim.ItemInstance) bool {
+	join := t.shopJoin(true)
+	return func(held, unit sim.ItemInstance) bool {
+		return join(shopItemFromInstance(held, 1), shopItemFromInstance(unit, 1))
+	}
 }
 
 // packHolds reports whether the customer's pack may hold n units beside
@@ -118,13 +177,7 @@ func (t *shopController) shopClear() ui.TownAction {
 	shop := cloneShopMutation(t.deal())
 	back := shop.ClearTable()
 	if len(back) > 0 {
-		items := t.shopPackItemInstances()
-		for _, item := range back {
-			for n := int32(0); n < item.Count; n++ {
-				items = append(items, item.Instance())
-			}
-		}
-		if !t.setShopPackItemInstancesRefresh(items, false) {
+		if !t.setShopPackItemInstancesRefresh(t.shopPackWith(t.shopPackIndex(), shopUnitsOf(back)...), false) {
 			return ui.TownAction{}
 		}
 	}
@@ -165,11 +218,7 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 		*t.deal() = *shop
 		return ui.TownInfo("back on his shelf")
 	}
-	items := t.shopPackItemInstances()
-	for k := int32(0); k < place.ShopItem.Count; k++ {
-		items = append(items, place.ShopItem.Instance())
-	}
-	if !t.setShopPackItemInstances(items) {
+	if !t.setShopPackItemInstances(t.shopPackWith(t.shopPackIndex(), shopUnitsOf([]ShopItem{place.ShopItem})...)) {
 		return ui.TownAction{}
 	}
 	*t.deal() = *shop
@@ -579,18 +628,16 @@ func (t *shopController) shopWearItemValuesOrdered(slot int, item sim.ItemInstan
 	}
 	values := townWornHolder{table: t.in.Table}
 	old, other = takeOffTown(values, slot, old), takeOffTown(values, otherSlot, other)
-	pack := t.shopPackItemInstances()
-	changedPack := false
-	if !old.Empty() {
-		pack = append(pack, old)
-		changedPack = true
+	// The opposite hand's item goes in first, so the displaced one stands
+	// before it (UNIT-362).
+	var off []sim.ItemInstance
+	for _, it := range []sim.ItemInstance{other, old} {
+		if !it.Empty() {
+			off = append(off, it)
+		}
 	}
-	if !other.Empty() {
-		pack = append(pack, other)
-		changedPack = true
-	}
-	if changedPack {
-		t.setShopPackItemInstances(pack)
+	if len(off) != 0 {
+		t.setShopPackItemInstances(t.shopPackWith(t.shopPackIndex(), off...))
 	}
 	mapload.UpdatePartyLoad(before, member, t.in.Table, true, true)
 	refreshDerivedPartyBook(member, t.in.Table)
@@ -768,6 +815,7 @@ func (t *shopController) shopEquipFromPackValues(i int) ui.TownAction {
 		if !t.shopTakeOnePackItem(item) {
 			return ui.TownAction{}
 		}
+		t.storeShopPackIndex(k)
 		t.shopDrinkPotion(item)
 		return ui.TownInfo("used")
 	}
@@ -778,6 +826,7 @@ func (t *shopController) shopEquipFromPackValues(i int) ui.TownAction {
 		if !t.shopReadBook(reader, spell, func() bool { return t.shopTakeOnePackItem(item) }) {
 			return ui.TownAction{}
 		}
+		t.storeShopPackIndex(k)
 		return ui.TownInfo("learned")
 	}
 	slot, ok, refusal := t.shopWearInstance(item)
@@ -796,6 +845,7 @@ func (t *shopController) shopEquipFromPackValues(i int) ui.TownAction {
 	if !t.shopTakeOnePackItem(item) {
 		return ui.TownAction{}
 	}
+	t.storeShopPackIndex(k)
 	t.shopWearItemValues(slot, item)
 	return ui.TownInfo("worn")
 }
@@ -920,6 +970,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 		if !taken.Mine {
 			t.sess.Town.gold -= int(taken.ShopItem.Price)
 		}
+		t.storeShopPackIndex(i)
 		t.shopDrinkPotion(taken.ShopItem.Instance())
 		return ui.TownInfo("used")
 	}
@@ -943,6 +994,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 		}) {
 			return ui.TownAction{}
 		}
+		t.storeShopPackIndex(i)
 		if taken.Mine {
 			return ui.TownInfo("learned")
 		}
@@ -957,7 +1009,9 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 	}
 	member := t.shopPartyMember(t.shopMemberIndex())
 	if mapload.HasSourceActor(*member) {
-		next, _, ok := mapload.SourceTownEquipment(*member, t.in.Table, -1, slot, place.ShopItem.Instance(), false)
+		from := *member
+		from.StorePackAt(sim.PackIndexOf(uint32(i)))
+		next, _, ok := mapload.SourceTownEquipment(from, t.in.Table, -1, slot, place.ShopItem.Instance(), false)
 		if !ok {
 			return ui.TownAction{}
 		}
@@ -974,6 +1028,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 	if !ok {
 		return ui.TownAction{}
 	}
+	t.storeShopPackIndex(i)
 	if taken.Mine {
 		t.shopWearItemValues(slot, taken.ShopItem.Instance())
 		return ui.TownInfo("worn")
@@ -995,10 +1050,13 @@ func (t *shopController) shopUnequipDoll(slot int) ui.TownAction {
 
 func (t *shopController) shopUnequipDollValues(slot int) ui.TownAction {
 	if member := t.shopPartyMember(t.shopMemberIndex()); member != nil && mapload.HasSourceActor(*member) {
-		next, _, ok := mapload.SourceTownEquipment(*member, t.in.Table, -1, slot, sim.ItemInstance{}, true)
+		from := *member
+		from.StorePackAt(t.shopTakeOffIndex())
+		next, _, ok := mapload.SourceTownEquipment(from, t.in.Table, -1, slot, sim.ItemInstance{}, true)
 		if !ok {
 			return ui.TownAction{}
 		}
+		next.StorePackAt(member.PackAt())
 		t.commitShopSourceEquipment(member, next, slot)
 		return ui.TownInfo("off, into the pack")
 	}
@@ -1033,7 +1091,7 @@ func (t *shopController) shopUnequipDollValues(slot int) ui.TownAction {
 		worn[slot-1] = sim.ItemInstance{}
 	}
 	syncShopWornCodes(member, *worn)
-	t.setShopPackItemInstances(append(t.shopPackItemInstances(), takeOffTown(townWornHolder{table: t.in.Table}, slot, item)))
+	t.setShopPackItemInstances(t.shopPackWith(t.shopTakeOffIndex(), takeOffTown(townWornHolder{table: t.in.Table}, slot, item)))
 	mapload.UpdatePartyLoad(before, member, t.in.Table, true, true)
 	refreshDerivedPartyBook(member, t.in.Table)
 	t.composeShopFaces()
@@ -1199,26 +1257,7 @@ func (t *shopController) shopPackStacks() []sim.ItemStack {
 
 // shopPackUnits is the shown units, those of one stack together.
 func (t *shopController) shopPackUnits() [][]sim.ItemInstance {
-	var out [][]sim.ItemInstance
-	join := t.shopJoin(true)
-	// Equal units share a code: compare only with the stacks of that code.
-	byCode := map[uint16][]int{}
-	for _, item := range t.shopPackItemInstances() {
-		found := -1
-		for _, k := range byCode[item.Code] {
-			if join(shopItemFromInstance(out[k][0], 1), shopItemFromInstance(item, 1)) {
-				found = k
-				break
-			}
-		}
-		if found >= 0 {
-			out[found] = append(out[found], item)
-		} else {
-			byCode[item.Code] = append(byCode[item.Code], len(out))
-			out = append(out, []sim.ItemInstance{item})
-		}
-	}
-	return out
+	return mapload.PackElements(t.shopPackItemInstances(), t.shopUnitJoin())
 }
 
 // shopItemPrice is what one unit of code is worth (SHOP-PRICE-011).

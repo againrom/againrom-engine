@@ -223,7 +223,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 	t.Run("a count above 1 into an occupied slot displaces through the merge", func(t *testing.T) {
 		t.Parallel()
 
-		t.Run("a code the container does not hold takes the tail", func(t *testing.T) {
+		t.Run("a code the container does not hold goes before the equipped element", func(t *testing.T) {
 			t.Parallel()
 
 			w := mustStockedWorld(t, 1, []Entity{{ID: 1, X: 1, Y: 1}},
@@ -236,7 +236,7 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 				t.Errorf("slot 1 = %#x, want %#x", got[0], stPotion)
 			}
 			got, _ := w.CarriedStacks(1)
-			want := []ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 2}, {ItemInstance: ItemInstance{Code: stWorn}, Count: 1}}
+			want := []ItemStack{{ItemInstance: ItemInstance{Code: stWorn}, Count: 1}, {ItemInstance: ItemInstance{Code: stPotion}, Count: 2}}
 			if !equalStacks(got, want) {
 				t.Errorf("CarriedStacks(1) = %+v, want %+v", got, want)
 			}
@@ -287,22 +287,9 @@ func TestEquipTakesOneUnitOffAnElement(t *testing.T) {
 	})
 }
 
-// TestEquipMergesADisplacedCodeIntoTheElementThatHoldsIt is D-7's own case,
-// and it is here rather than in equip_test.go because it is the behaviour
-// 0112's AC-3 and AC-4 could not see: BOTH of those use distinct codes, so
-// they stay green on their own terms while saying nothing about a displaced
-// code the container already holds.
-//
-// An actor holds [a, b, c] at one unit apiece and is already WEARING c. He
-// equips a, so c is displaced back into the container — and the container
-// already holds c. Before this story the result was the code list [c, b, c],
-// two separate places naming one code; now the displaced unit joins the
-// element that holds it and the container is [(c,2), (b,1)], whose expansion
-// is c, c, b.
-//
-// THE ORDER IS THE POINT, not merely the count: the merge keeps the FIRST
-// place the code occupies, which here is the place the equipped element just
-// vacated, so b moves up rather than staying at index 1.
+// An actor holds [a, b, c] at one unit apiece and wears c. He equips a, so c
+// is displaced into a container that already holds c: the displaced unit joins
+// that element at its own place, and the pack is [(b,1), (c,2)] (UNIT-362).
 func TestEquipMergesADisplacedCodeIntoTheElementThatHoldsIt(t *testing.T) {
 	t.Parallel()
 
@@ -316,14 +303,13 @@ func TestEquipMergesADisplacedCodeIntoTheElementThatHoldsIt(t *testing.T) {
 		t.Errorf("slot 1 = %#x, want the equipped %#x", got[0], stOther)
 	}
 	got, _ := w.CarriedStacks(1)
-	want := []ItemStack{{ItemInstance: ItemInstance{Code: stWorn}, Count: 2}, {ItemInstance: ItemInstance{Code: stThird}, Count: 1}}
+	want := []ItemStack{{ItemInstance: ItemInstance{Code: stThird}, Count: 1}, {ItemInstance: ItemInstance{Code: stWorn}, Count: 2}}
 	if !equalStacks(got, want) {
 		t.Errorf("CarriedStacks(1) = %+v, want %+v — the displaced code joins the element holding it, "+
 			"at that element's own place", got, want)
 	}
-	if codes, _ := w.Carried(1); !equalCodes(codes, []uint16{stWorn, stWorn, stThird}) {
-		t.Errorf("Carried(1) = %#x, want %#x — and NOT the [c b c] the pre-0138 tree left",
-			codes, []uint16{stWorn, stWorn, stThird})
+	if codes, _ := w.Carried(1); !equalCodes(codes, []uint16{stThird, stWorn, stWorn}) {
+		t.Errorf("Carried(1) = %#x, want %#x", codes, []uint16{stThird, stWorn, stWorn})
 	}
 }
 

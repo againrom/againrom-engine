@@ -384,6 +384,8 @@ func (t *shopController) cityShopSplitQuantity(item ShopItem, from cityItemLocat
 	return next, nil
 }
 
+// cityShopTakePack takes a stack, or one unit of it, out of the pack; the
+// pack keeps its insert index (SAV-CITYMOVE-512).
 func (t *shopController) cityShopTakePack(index int, whole, refresh bool) (ShopItem, error) {
 	selected, stack, err := t.cityShopPackSelection(index)
 	if err != nil {
@@ -406,9 +408,6 @@ func (t *shopController) cityShopTakePack(index int, whole, refresh bool) (ShopI
 	stacks = slices.Delete(stacks, index, index+1)
 	if err := t.sess.partyItems(t.in.Table).writeShopStacks(t.shopMemberIndex(), stacks, refresh); err != nil {
 		return ShopItem{}, err
-	}
-	if load := t.sess.Carried[t.shopMemberIndex()].Carry.LiveLoad; load != nil {
-		load.Inventory.InsertIndex = uint32(index)
 	}
 	t.sess.Town.cityObjects = graph
 	return item, nil
@@ -1031,10 +1030,11 @@ func (t *shopController) cityShopNativeWear(slot int, item ShopItem) error {
 		}
 		g := t.sess.Town.cityObjects
 		var returns []ShopItem
+		// The opposite hand's item goes in first (UNIT-362).
 		for _, displaced := range []struct {
 			slot  int
 			value sim.ItemInstance
-		}{{slot - 1, old}, {otherSlot - 1, other}} {
+		}{{otherSlot - 1, other}, {slot - 1, old}} {
 			if displaced.value.Empty() {
 				continue
 			}
@@ -1142,6 +1142,7 @@ func (t *shopController) cityShopEquipPack(index int) (ui.TownAction, error) {
 	if err != nil {
 		return ui.TownAction{}, err
 	}
+	t.storeShopPackIndex(index)
 	return t.cityShopUse(shopItemFromInstance(stack.Instance(), int32(stack.Count)), func() (ShopItem, error) { return t.cityShopTakePack(index, false, true) }, index)
 }
 
@@ -1173,6 +1174,7 @@ func (t *shopController) cityShopEquipTable(index int) (ui.TownAction, error) {
 	if !place.Mine && !t.merchantSells(place.ShopItem) {
 		return ui.TownAction{}, shopRefusal("you cannot afford that")
 	}
+	t.storeShopPackIndex(index)
 	action, err := t.cityShopUse(place.ShopItem, func() (ShopItem, error) {
 		p, err := t.cityShopTakeTable(index, false)
 		return p.ShopItem, err
@@ -1216,10 +1218,17 @@ func (t *shopController) cityShopTakeWorn(slot int, toPack bool) (item ShopItem,
 			return ShopItem{}, false, nil
 		}
 	}
+	kept := t.sess.Carried[memberIndex].PackAt()
+	if toPack {
+		t.sess.Carried[memberIndex].StorePackAt(t.shopTakeOffIndex())
+	}
 	if mapload.HasSourceActor(t.sess.Carried[memberIndex]) {
 		item, err = t.cityShopSourceEquipment(-1, slot, ShopItem{}, toPack)
 	} else {
 		item, err = t.cityShopNativeUnequip(slot, toPack)
+	}
+	if toPack {
+		t.sess.Carried[memberIndex].StorePackAt(kept)
 	}
 	return item, err == nil, err
 }
@@ -1325,10 +1334,7 @@ func (t *shopController) cityShopPutPack(item ShopItem, refresh bool) error {
 		}
 		return nil
 	}
-	at := len(stacks)
-	if member.Carry != nil && member.Carry.LiveLoad != nil {
-		at = int(min(member.Carry.LiveLoad.Inventory.InsertIndex, uint32(len(stacks))))
-	}
+	at := member.PackAt().Place(len(stacks))
 	graph, err := moveCityItemRoot(t.sess.Town.cityObjects, item.CityID, cityItemLocation{}, cityItemLocation{PartyID: member.ID, Kind: cityItemPack, Index: at})
 	if err != nil {
 		return err

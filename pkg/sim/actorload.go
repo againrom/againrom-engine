@@ -112,6 +112,9 @@ func (e Entity) CurrentActorLoad() *ActorLoadSnapshot {
 
 func (s ActorLoadSnapshot) apply(e *Entity) {
 	e.ActorLoad, e.Load, e.Capacity, e.Speed, e.HumanMovement = s.Inventory, s.Load, s.Capacity, s.Speed, s.Movement
+	if s.Inventory.Present {
+		e.PackIndex = 0
+	}
 	e.SpeedModifier = s.SpeedModifier
 	if s.Inventory.Source.Class != 0 {
 		e.NativeBasis = NativeActorBasis{}
@@ -186,8 +189,9 @@ func (w *World) finishLoadMutation(i int, before loadMutation) bool {
 	return true
 }
 
-// addCarried preserves existing element boundaries and inserts a new element
-// at the container's stored next-index. A merge touches only its destination.
+// addCarried is the one add of a thing to actor i's pack: it preserves existing
+// element boundaries and inserts a new element at the pack's insert index
+// (packIndex), which it leaves. A merge touches only its destination.
 // The existing instance-retention equality policy remains in force.
 func (w *World) addCarried(i int, item ItemStack, otherActive ...int) bool {
 	if k, v := w.boundJoin(i, item); k >= 0 {
@@ -235,48 +239,8 @@ func (w *World) addCarried(i int, item ItemStack, otherActive ...int) bool {
 	if a.Present && !a.ContainerPresent {
 		return false
 	}
-	if k := w.firstMergeableHeld(i, item); k >= 0 && w.carried[i][k].ObjectID == 0 {
-		w.mergeLiveCount(i, k, item.Count)
-		return true
-	}
-	index := w.carryInsertIndex(i, len(w.carried[i]))
-	w.carried[i] = append(w.carried[i], ItemStack{})
-	copy(w.carried[i][index+1:], w.carried[i][index:])
-	w.carried[i][index] = item.Clone()
+	w.addPlain(i, item)
 	return true
-}
-
-// carryInsertIndex is where an unmerged add goes in actor i's pack of n.
-func (w *World) carryInsertIndex(i, n int) int {
-	if a := w.entities[i].ActorLoad; a.Present {
-		return int(min(a.InsertIndex, uint32(n)))
-	}
-	if p := w.entities[i].PendingOrder; p.Kind == PendingPickup && p.Slotted {
-		return int(min(uint32(p.Slot), uint32(n)))
-	}
-	return n
-}
-
-// storeInsertIndex writes the next-insert index of actor i's present
-// container, and of its bound saved container, which mirrors it; an absent
-// load keeps it on the pending pickup.
-func (w *World) storeInsertIndex(i int, index uint32) {
-	a := &w.entities[i].ActorLoad
-	if !a.Present {
-		if p := &w.entities[i].PendingOrder; p.Kind == PendingPickup {
-			p.Slot, p.Slotted = uint16(index), true
-		}
-		return
-	}
-	if !a.ContainerPresent {
-		return
-	}
-	a.InsertIndex = index
-	if w.savedObjects != nil {
-		if c := w.savedObjects.container(w.savedPackOwner(i)); c != nil {
-			c.InsertIndex = index
-		}
-	}
 }
 
 // firstMergeableHeld is the element of actor i's container that item joins,

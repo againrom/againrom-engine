@@ -32,7 +32,7 @@ func (w *World) syncSavedPack(i int) {
 	if a.Present {
 		c.InsertIndex, c.Accumulator = a.InsertIndex, a.Accumulator
 	} else {
-		c.InsertIndex, c.Accumulator = uint32(len(c.Items)), w.containerWeight(i)
+		c.InsertIndex, c.Accumulator = w.savedPackIndex(i), w.containerWeight(i)
 		c.Coverage.Unknown |= SavedUnknownContainerLoad | SavedUnknownMergePolicy
 	}
 }
@@ -98,6 +98,7 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 		return false
 	}
 	before := w.beginLoadMutation(i)
+	w.storeInsertIndex(i, uint32(index))
 	item, ok := w.takeCarriedObject(i, index, false)
 	if !ok {
 		return false
@@ -115,7 +116,7 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 	if slot == slotWeapon+1 {
 		syncWeaponItem(&w.entities[i], item.Instance())
 	}
-	if !w.takeOffWorn(i, slot, &held) || !held.Empty() && !w.addCarried(i, StackItem(held, 1)) {
+	if !w.takeOffWorn(i, slot, &held) {
 		return false
 	}
 	if displace != 0 {
@@ -134,7 +135,7 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 			}
 		}
 	}
-	if !w.finishLoadMutation(i, before) {
+	if !held.Empty() && !w.addCarried(i, StackItem(held, 1)) || !w.finishLoadMutation(i, before) {
 		return false
 	}
 	return true
@@ -165,6 +166,7 @@ func (w *World) unequipSavedNative(i, slot int) bool {
 
 // takeCarriedObject distinguishes whole moves from one-unit split virtuals.
 // Its caller owns the surrounding World candidate and applies actor load once.
+// A take leaves the pack's insert index (SAV-CITYMOVE-512).
 func (w *World) takeCarriedObject(i, index int, whole bool, otherActive ...int) (ItemStack, bool) {
 	if index < 0 || index >= len(w.carried[i]) {
 		return ItemStack{}, false
@@ -207,9 +209,6 @@ func (w *World) takeCarriedObject(i, index int, whole bool, otherActive ...int) 
 		}
 	} else if old.ObjectID == 0 {
 		w.carried[i][index].Count--
-	}
-	if old.ObjectID != 0 && w.entities[i].ActorLoad.Present {
-		w.entities[i].ActorLoad.InsertIndex = uint32(index)
 	}
 	return out, true
 }
@@ -261,6 +260,9 @@ func (w *World) putCarriedObjectAt(i int, item ItemStack, index int, merge Saved
 	id, at, err := w.savedObjects.insertSelectedAt(item.ObjectID, w.savedPackOwner(i), SavedMergeNativeRetention, merge, index >= 0)
 	if err != nil {
 		return false
+	}
+	if index >= 0 {
+		w.savedObjects.container(w.savedPackOwner(i)).InsertIndex = w.savedPackIndex(i)
 	}
 	row := w.savedObjects.item(id)
 	if id != item.ObjectID {

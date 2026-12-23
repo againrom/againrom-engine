@@ -278,18 +278,36 @@ func (h *formHolding) keptBag(i int) *secondKeptBag {
 	return &kept.Bags[at]
 }
 
-// secondBagIndex is a bag's insert index: the loaded one, which an insert or
-// a take leaves, else the constructor's, which appends (R2-SESSION-165).
-func secondBagIndex(h *formHolding, i int) (uint32, bool) {
-	if kept := h.keptBag(i); kept != nil {
-		return kept.Index, true
+// takeKeptIndex gives the hero's bag the insert index a loaded file held; the
+// kept rows then state a new bag's, and a row that keeps nothing else goes.
+func (c *secondCampaign) takeKeptIndex() {
+	if c.kept == nil || c.kept.Records == nil {
+		return
 	}
-	return 0x7fff, true
+	k := c.kept.Records
+	for i := range k.Bags {
+		if b := &k.Bags[i]; b.Index != sim.SecondNewPackIndex {
+			if at := sim.PackIndexOf(b.Index); b.Member == 0 && c.current.kind == placeTown && c.heroMember().PackIndex == 0 {
+				c.heroMember().PackIndex = at
+			}
+			b.Index = sim.SecondNewPackIndex
+		}
+	}
+	k.Bags = slices.DeleteFunc(k.Bags, func(b secondKeptBag) bool { return b.Excess == 0 })
 }
 
-func secondUnitBagIndex(h *formHolding, i int) (uint32, bool) {
-	index, err := savedStructureValue(&h.doc.Objects[i], "Inventory1C")
-	return 0x7fff, err == nil && index == 0
+// secondBagIndex is a bag's current insert index; a new bag's is the second
+// game's constructor value (R2-ENGINE-402, R2-SESSION-165).
+func secondBagIndex(h *formHolding, i int) (uint32, bool) {
+	r := &h.doc.Objects[i]
+	index, err := savedStructureValue(r, "Inventory1C")
+	if err != nil {
+		return sim.SecondNewPackIndex, true
+	}
+	if held, _ := savedStructureValue(r, "HasInventory"); index == 0 && held == 0 {
+		return sim.SecondNewPackIndex, true
+	}
+	return sim.PackIndexOf(index).Field(sim.SecondNewPackIndex), true
 }
 
 func secondUnitManaReserve(h *formHolding, i int) (uint32, bool) {

@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] The bag a fallen unit leaves now lists its things as in the original: what it wore stands before the pack cell it last equipped from or picked up into; before, what it wore always came last.
+- [BASE] An item you take off now goes to the first pack cell you see, as in the original; before, it went to the end of the pack.
+- [BASE] Things given, bought or returned from the shop's table now enter the pack before the cell you last put an item on from or picked one up into, as in the original; before, they went to the end. A pack where you did neither still fills at the end.
 - [ROM1] Speakers 1 and 2, the siege engine crews, now show their own catapult or ballista picture in dialogues and in the editor. Before, another character could answer for them and be shown cut in half.
 - [ROM2] An inn on a map renews its offers by its own clock, as in the original: about every two minutes from the start of the map or from a load, once no visitor is inside; before, the time ran from your first visit, so untouched offers stayed longer.
 - [ROM2] In a network game the surplus of bags on the ground is always cleared, as in the original; before, on some maps the clearing stopped at the first bag that held items, and no new bags appeared.

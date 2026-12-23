@@ -25,7 +25,10 @@ func (w *World) RepairNativePackCells(ids, blocked []EntityID) int {
 		}
 		old := w.carried[i]
 		var out []ItemStack
-		cursor := w.entities[i].ActorLoad.InsertIndex
+		cursor := w.packIndex(i).Field(NewPackIndex)
+		if a := w.entities[i].ActorLoad; a.Present {
+			cursor = a.InsertIndex
+		}
 		removedBefore := uint32(0)
 		eligible := func(st ItemStack) bool {
 			return st.ObjectID == 0 && st.Count != 0 && st.NativeRecord != nil && uses[st.NativeRecord.Token.Identity] <= 1
@@ -51,7 +54,9 @@ func (w *World) RepairNativePackCells(ids, blocked []EntityID) int {
 		}
 		if len(out) != len(old) {
 			w.carried[i] = out
-			w.entities[i].ActorLoad.InsertIndex = cursor - removedBefore
+			if cursor < uint32(len(old)) || w.entities[i].ActorLoad.Present {
+				w.storeInsertIndex(i, cursor-removedBefore)
+			}
 			w.syncSavedPack(i)
 		}
 	}

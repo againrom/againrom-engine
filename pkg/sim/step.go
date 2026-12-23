@@ -129,7 +129,8 @@ const (
 	// own arm engages only a member that has.
 	KindGroupSwarmTo uint8 = 9
 	// KindUnequip moves the code held in equipment slot X back into the
-	// container, leaving the slot empty (0151, defect 4). Y is unread.
+	// container, leaving the slot empty. With Spell set, Y is the pack place
+	// it goes before.
 	//
 	// It is equip's own inverse and takes the same command shape: an
 	// entity moving a code between its equipment array and its container
@@ -1338,28 +1339,24 @@ func (w *World) dropTerminalLoot(i int) bool {
 		gold, rolledItem, rolled := w.deathRoll(i)
 		gold += purse
 		if gold != 0 || rolled || w.holdsSomething(i) {
-			items := expandItems(w.carried[i])
-			// Original drop order: carried items, slot 2, slot 1, then slots
-			// 3..12 ascending.
-			if item := w.equipment[i][slotSecond]; !item.Empty() {
-				items = append(items, item.Clone())
-				w.equipment[i][slotSecond] = ItemInstance{}
-			}
-			if item := w.equipment[i][slotWeapon].Clone(); !item.Empty() && !item.innateWeapon() {
-				w.takeOffWorn(i, slotWeapon+1, &item)
-				items = append(items, item)
-				w.equipment[i][slotWeapon] = ItemInstance{}
-			}
-			for slot := 2; slot < EquipSlots; slot++ {
-				if item := w.equipment[i][slot]; !item.Empty() {
-					items = append(items, item.Clone())
-					w.equipment[i][slot] = ItemInstance{}
+			// The second hand, the weapon, slots 3..12 ascending and the
+			// rolled item each join the pack through its add (UNIT-362,
+			// ITEM-256).
+			for _, slot := range []int{slotSecond, slotWeapon, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11} {
+				item := w.equipment[i][slot].Clone()
+				if item.Empty() || slot == slotWeapon && item.innateWeapon() {
+					continue
 				}
+				if slot == slotWeapon {
+					w.takeOffWorn(i, slotWeapon+1, &item)
+				}
+				w.addPlain(i, StackItem(item, 1))
+				w.equipment[i][slot] = ItemInstance{}
 			}
 			if rolled {
-				// The rolled item joins the bag after its holdings.
-				items = append(items, rolledItem)
+				w.addPlain(i, StackItem(rolledItem, 1))
 			}
+			items := expandItems(w.carried[i])
 			if gold != 0 || len(items) != 0 {
 				if items = w.deathBagAt(x, y, items); gold != 0 || len(items) != 0 {
 					w.pourSack(x, y, gold, items)
@@ -1373,9 +1370,8 @@ func (w *World) dropTerminalLoot(i int) bool {
 		}
 	}
 	// Suppressed template contents are deleted even without a sack destination.
-	if len(w.carried[i]) == 0 && w.entities[i].ActorLoad.Present {
-		w.entities[i].ActorLoad.ContainerPresent = true
-		w.entities[i].ActorLoad.InsertIndex = 10000
+	if len(w.carried[i]) == 0 {
+		w.newPack(i)
 	}
 	return w.finishLoadMutation(i, before)
 }
