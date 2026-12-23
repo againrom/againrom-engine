@@ -93,6 +93,7 @@ func TestGameOptionsPageKeepsEveryOriginalControlOffset(t *testing.T) {
 		{gameMenuTimedAutosave, image.Rect(24, 340, 234, 364)},
 		{gameMenuAutosaveMinutes, image.Rect(24, 364, 234, 388)},
 		{gameMenuAutoCast, image.Rect(240, 340, 456, 364)},
+		{gameMenuMessageColours, image.Rect(240, 364, 456, 388)},
 		{gameMenuPageReturn, image.Rect(w/7, 372+64, 3*w/7, 396+64)},
 		{gameMenuOptionsCancel, image.Rect(4*w/7, 372+64, 6*w/7, 396+64)},
 	} {

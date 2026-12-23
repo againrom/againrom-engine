@@ -29,6 +29,7 @@ func TestGameOptionRowsHoldEveryOption(t *testing.T) {
 		"AutoCasting":      "initial adopt read check recorded apply open queue caption",
 		"LootDots":         "initial graphics caption",
 		"AutoCastMode":     "initial adopt read recorded apply queue caption",
+		"MessageColours":   "initial graphics caption",
 	}
 	for _, o := range ui.GameOptions() {
 		r := gameOptionRows[o]

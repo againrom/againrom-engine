@@ -177,6 +177,7 @@ modder or developer can notice gets no entry.
 - [BASE] The right arrow of the pack in the shop now answers over a wider area, up to the end of the strip.
 - [ROM2] Taking the whole of an item from a shop shelf now leaves an empty place there, and the item goes back to that place.
 - [ROM2] Ctrl+C now switches the colour of the message lines, as in the original.
+- [ROM2] Game Options now has a check box for the other colour of the message lines, the same switch as Ctrl+C, and the choice is kept for the next start of the game.
 - [ROM1] The second and later missions now open with your hero already selected.
 - [BASE] In a mission, a line still goes to its own companion first; without him the game now picks among the others as the original does, and a character who has only just fallen still answers.
 - [BASE] Standing fire, frost, poison and earth cells now change their flames as the map scrolls, as in the original.

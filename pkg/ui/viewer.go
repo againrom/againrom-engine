@@ -874,8 +874,6 @@ type Viewer struct {
 	noticeSecondState DialogueButtonState
 	// noticeFocus is the focused button of a two-button page: 0 the first.
 	noticeFocus int
-	// messageAlternative draws the message lines in the alternative colours.
-	messageAlternative bool
 
 	// The inventory window lives here and not on App: a mission's open door
 	// hands the front end a *Viewer, so every mission-lifetime value arrives

@@ -9,11 +9,16 @@ type GraphicsOptions struct {
 	// HideLootDots switches off the minimap's ground-sack marks. The zero
 	// value shows them. It is presentation only and never enters the World.
 	HideLootDots bool
+	// PlayerColourLines draws message lines in player colour row 2.
+	PlayerColourLines bool
 }
 
 func (v *Viewer) SetGraphicsOptions(options GraphicsOptions) {
 	if options.StaticObjects {
 		options.DisableLighting = true // TOWN-OPTIONS-457's commit coupling.
+	}
+	if v.graphics.PlayerColourLines != options.PlayerColourLines {
+		v.messages.serial++
 	}
 	v.graphics = options
 }

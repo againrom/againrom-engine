@@ -217,6 +217,9 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	ui.GameOptionLootDots: {initial: fixedValue(0),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.HideLootDots }, hides: true},
 		captions: gameOptionCaptions{label: "Loot dots on minimap"}},
+	ui.GameOptionMessageColours: {initial: fixedValue(0),
+		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.PlayerColourLines }},
+		captions: gameOptionCaptions{label: "Alt. message colors"}},
 	// The automatic-casting level; the edition's column offers the values
 	// and names the new-game level.
 	ui.GameOptionAutoCast: {initial: ui.GameOptionAutoCast.Default, adopt: ui.GameOptionAutoCast.Offered, recorded: true,
@@ -337,7 +340,7 @@ func (f *FrontEnd) loadGameOptions() {
 	var graphics ui.GameOptionValues
 	for o, r := range gameOptionRows {
 		v := r.initial(column)
-		if present[o] {
+		if present[o] && ui.GameOption(o).Offered(column, stored[o]) {
 			v = stored[o]
 		}
 		graphics[o] = v
@@ -387,7 +390,7 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	if f.Options.Path != "" {
 		var set []optionValue
 		for m, row := range gameOptionRows {
-			if ui.GameOption(m) == o || (r.graphics != nil && row.graphics != nil) {
+			if ui.GameOption(m) == o || r.graphics != nil && row.graphics != nil && ui.GameOption(m).Offered(f.optionColumn(), group[m]) {
 				set = append(set, gameOptionInt(ui.GameOption(m)).at(group[m]))
 			}
 		}

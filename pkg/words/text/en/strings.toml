@@ -117,6 +117,7 @@
 # Game Options captions the engine supplies.
 "options.pathfinding" = "Show pathfinding"
 "options.loot_dots" = "Loot dots on minimap"
+"options.message_colours" = "Alt. message colors"
 "options.shadows" = "Shadows"
 "options.lighting" = "Dynamic Lighting"
 "options.animation" = "Object animations"

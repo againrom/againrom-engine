@@ -661,8 +661,6 @@ type App struct {
 	mapEntryViewer  *Viewer
 	sel             menu.Selection
 	menuLabel       string
-	// messageColours is Ctrl+C's state, kept across missions for the run.
-	messageColours bool
 	// menuAway is set by a step on another screen. menuHeld keeps the menu's
 	// buttons unselected after a return to the menu while the pointer stays
 	// at menuHeldAt.
@@ -1886,10 +1884,9 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// for the moving one — the reverse of the lattice and the readout,
 		// and stated because the asymmetry is easy to read as a bug.
 		if in.MessageColours {
-			a.messageColours = !a.messageColours
-		}
-		v.setMessageColours(a.messageColours)
-		if in.MessageColours {
+			if !a.flow.cycleGameOption(GameOptionMessageColours) {
+				v.toggleMessageColours()
+			}
 			v.postMessageColourNotice()
 		}
 		if in.TimeFlow {

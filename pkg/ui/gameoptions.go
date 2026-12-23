@@ -23,6 +23,7 @@ const (
 	GameOptionAutoHealing
 	GameOptionLootDots
 	GameOptionAutoCast
+	GameOptionMessageColours
 	gameOptionCount
 )
 
@@ -51,6 +52,8 @@ type gameOptionDefinition struct {
 	choiceWords []string
 	// unknown: a negative value, a party with no reading, shows "--".
 	unknown bool
+	// only is the one column that has the row; empty, every column has it.
+	only string
 }
 
 // gameOptionSteps is a stepping row's data per Game Options column, the
@@ -91,9 +94,12 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 	// three levels and starts at Average, the constructor's (DIV-3007). The
 	// row reads the install's captions when the game supplies them, the
 	// engine's words otherwise (DIV-3011).
-	GameOptionAutoCast: {key: "AutoCastMode", name: "autocast-mode", choices: 4, rect: image.Rect(240, 340, 456, 364), focus: 140, commit: 12,
+	GameOptionAutoCast: {key: "AutoCastMode", name: "autocast-mode", choices: 4, rect: image.Rect(240, 340, 456, 364), focus: 140, commit: 13,
 		steps: &gameOptionSteps{map[string][]int{"": {0, 1, 2, 3}, "rom1": {0, 1, 2, 3}, "rom2": {1, 2, 3}}, map[string]int{"": 0, "rom1": 0, "rom2": 2}},
 		word:  "options.autocast", choiceWords: []string{"options.autocast_off", "options.autocast_minimum", "options.autocast_average", "options.autocast_maximum"}},
+	// The second game's row alone (R2-ENGINE-1195, R2-ASSET-150, DIV-7137).
+	GameOptionMessageColours: {key: "MessageColours", name: "message-colours", choices: 2, rect: image.Rect(240, 364, 456, 388), focus: 150, commit: 12,
+		only: "rom2", word: "options.message_colours", wordWins: true},
 }
 
 // Constrained is v with each row's needs applied: a row whose needed option
@@ -109,9 +115,10 @@ func (v GameOptionValues) Constrained() GameOptionValues {
 	return v
 }
 
-// Offers lists the values the option offers in the given Game Options column.
+// Offers lists the values the option offers in the given Game Options column,
+// none where the column lacks the row.
 func (o GameOption) Offers(column string) []int {
-	if o >= gameOptionCount {
+	if o >= gameOptionCount || gameOptionTable[o].only != "" && gameOptionTable[o].only != column {
 		return nil
 	}
 	if steps := gameOptionTable[o].steps; steps != nil {

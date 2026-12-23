@@ -61,7 +61,7 @@ func TestGameOptions1186QueueAndFailureKeepStoppedWorld(t *testing.T) {
 	f := &FrontEnd{CampaignSession: CampaignSession{live: mw}, PersistenceContext: PersistenceContext{Options: OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}}}
 	before := mw.world.Hash()
 	for i, v := range (ui.GameOptionValues{0, 0, 0, 2, 2}) {
-		if err := f.setGameOption(true, ui.GameOption(i), v); err != nil {
+		if err := f.setGameOption(true, ui.GameOption(i), v); (err == nil) != ui.GameOption(i).Offered(f.optionColumn(), v) {
 			t.Fatal(err)
 		}
 	}
@@ -129,7 +129,7 @@ func TestGameOptions1186TownDoesNotChangeRetainedMission(t *testing.T) {
 	f := &FrontEnd{CampaignSession: CampaignSession{live: mw}, PersistenceContext: PersistenceContext{Options: OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}}}
 	before := mw.world.Hash()
 	for i, v := range (ui.GameOptionValues{0, 0, 0, 0, 2}) {
-		if err := f.setGameOption(false, ui.GameOption(i), v); err != nil {
+		if err := f.setGameOption(false, ui.GameOption(i), v); (err == nil) != ui.GameOption(i).Offered(f.optionColumn(), v) {
 			t.Fatal(err)
 		}
 	}

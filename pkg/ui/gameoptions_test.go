@@ -231,7 +231,7 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 // offers, shows the chosen caption and commits last.
 func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 	keys := []string{"ShowTimeFlow", "ShowAllHitPoints", "ShowFlyingHP", "FormationMode", "WimpyMode", "ShowPathfinding",
-		"Smoothing", "Shadows", "Lighting", "Animation", "AutoCasting", "LootDots", "AutoCastMode"}
+		"Smoothing", "Shadows", "Lighting", "Animation", "AutoCasting", "LootDots", "AutoCastMode", "MessageColours"}
 	for i, o := range GameOptions() {
 		if o.Key() != keys[i] {
 			t.Errorf("option %d key %q, want %q", o, o.Key(), keys[i])
@@ -242,7 +242,7 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		if gameOptionRect(optionAction(o)).Sub(gameOptionsDialog.Min) != gameOptionTable[o].rect {
 			t.Errorf("option %d rectangle is not its row's", o)
 		}
-		if o != GameOptionAutoCast && (o.stepping() || !reflect.DeepEqual(o.Offers("rom1"), o.Offers("rom2"))) {
+		if o != GameOptionAutoCast && o != GameOptionMessageColours && (o.stepping() || !reflect.DeepEqual(o.Offers("rom1"), o.Offers("rom2"))) {
 			t.Errorf("option %d offers differ per game", o)
 		}
 	}
@@ -266,6 +266,9 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		want := []gameMenuAction{gameMenuDayNight, gameMenuSmoothing, gameMenuShadows, gameMenuLighting, gameMenuAnimation,
 			gameMenuHealth, gameMenuDamage, gameMenuAutoHealing, gameMenuPathfinding, gameMenuFormation, gameMenuRetreat,
 			gameMenuLootDots, gameMenuAutoCast}
+		if tc.column == "rom2" {
+			want = append(want, gameMenuMessageColours)
+		}
 		if !reflect.DeepEqual(page, want) {
 			t.Fatalf("page options %v, want %v", page, want)
 		}

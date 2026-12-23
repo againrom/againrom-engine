@@ -136,7 +136,7 @@ func (f *flow) commitGameOptions() error {
 	}
 	v := d.values.Constrained()
 	write := func(o GameOption) {
-		if v[o] < 0 || f.gameOptions.Write == nil {
+		if v[o] < 0 || f.gameOptions.Write == nil || len(o.Offers(f.gameOptions.Column)) == 0 {
 			return
 		}
 		note(f.gameOptions.Write(f.gameOptionsOnMap(), o, v[o]))
@@ -219,7 +219,9 @@ func (f *flow) gameOptionsPageRows() []gameMenuRow {
 		for len(extra) != 0 && extra[0].focus < gameOptionTable[o].focus {
 			rows, extra = append(rows, extra[0].rows...), extra[1:]
 		}
-		rows = append(rows, option(o))
+		if len(o.Offers(f.gameOptions.Column)) != 0 {
+			rows = append(rows, option(o))
+		}
 	}
 	for _, e := range extra {
 		rows = append(rows, e.rows...)

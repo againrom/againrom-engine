@@ -113,18 +113,16 @@ func (m *messageList) clear() {
 	m.serial++
 }
 
-// setMessageColours switches every message line between its own ramp and the
-// alternative one, row 2 of the player colours (R2-ENGINE-1195).
-func (v *Viewer) setMessageColours(alternative bool) {
-	if v.messageAlternative != alternative {
-		v.messageAlternative = alternative
-		v.messages.serial++
-	}
+// toggleMessageColours switches the lines of a viewer without option seam.
+func (v *Viewer) toggleMessageColours() {
+	g := v.graphics
+	g.PlayerColourLines = !g.PlayerColourLines
+	v.SetGraphicsOptions(g)
 }
 
 // postMessageColourNotice posts the line of the colours now standing.
 func (v *Viewer) postMessageColourNotice() {
-	if s := v.words.MessageColours[noticeState(v.messageAlternative)]; s != "" {
+	if s := v.words.MessageColours[noticeState(v.graphics.PlayerColourLines)]; s != "" {
 		v.PostMessage(s, MessageGrey, settingNoticeLife)
 	}
 }
@@ -132,7 +130,7 @@ func (v *Viewer) postMessageColourNotice() {
 // alternativeMessageColour is row 2 of the player colours, as lit as a
 // player's own line.
 func (v *Viewer) alternativeMessageColour() (color.RGBA, bool) {
-	if !v.messageAlternative || v.minimapOriginal.paint == nil {
+	if !v.graphics.PlayerColourLines || v.minimapOriginal.paint == nil {
 		return color.RGBA{}, false
 	}
 	return v.lit(v.minimapOriginal.paint.OwnerShades[messageAlternativeRow]), true

@@ -35,7 +35,7 @@ const editorPrefix = "editor."
 var recaptioned = map[string]bool{"keys.action.spell": true}
 
 // laterIDs are ids authored after the dump, like the editor words.
-var laterIDs = map[string]bool{"keys.action.message-colours": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
+var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.message_colours": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
 	"characters.full": true, "characters.unstored": true, "characters.unheld": true, "characters.unwritten": true, "connect.protocol": true,
 	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true, "save.installed": true, "save.installed_kept": true,
