@@ -2231,6 +2231,8 @@ type World struct {
 
 	// struck is each actor's last struck victim (pendingattack.go).
 	struck map[EntityID]StruckVictim
+
+	heldSpells map[EntityID]uint16
 }
 
 // NewWorld returns a world seeded with seed, bounded by b, routing by mode, over

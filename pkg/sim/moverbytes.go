@@ -1,6 +1,10 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/random"
+)
 
 // This file is the one producer of Mover record (U154) bytes. Every writer
 // of a Mover, in pkg/sim and outside it, passes typed values to it; no other
@@ -99,21 +103,28 @@ func (w *World) constructedMover(e Entity, joined bool) [MoverLen]byte {
 	return m
 }
 
-// ApplyHireMover sets the hire constructor's radius and +0x09 in m.
+// hireFacing is the facing of a hire: 0x40 plus a draw below 0x80 (SAV-1954).
+// The town has no stream for it, so every hire takes one keyed draw.
+var hireFacing = uint8(0x40 + random.Keyed(facingKeySeed, random.StartFacing, 0, 0x7f))
+
+// ApplyHireMover sets the hire constructor's facing, radius and +0x09 in m.
 func ApplyHireMover(m []byte) {
-	EditMoverHead(m, func(h *MoverHead) { *h = siegeHireHead(h.Mask, h.Rate) })
+	EditMoverHead(m, func(h *MoverHead) { *h = siegeHireHead(hireFacing, h.Mask, h.Rate) })
 }
 
-func siegeHireHead(mask, rate byte) MoverHead {
-	return MoverHead{Mask: mask, Radius: constructorHead.Radius, SiegeRoute: constructorHead.SiegeRoute, Rate: rate}
+func siegeHireHead(facing, mask, rate byte) MoverHead {
+	return MoverHead{Facing: facing, Desired: facing, Mask: mask, Radius: constructorHead.Radius, SiegeRoute: constructorHead.SiegeRoute, Rate: rate}
 }
 
-// TownConstructorMovers are the Movers the town writer's two constructors
-// write for an actor of mask and rate: a Human's, the mask and the rate
-// alone, and a siege hire's.
+// TownConstructorMovers are the Movers the town writer's constructors write
+// for an actor of mask and rate: a Human's, the mask and the rate alone, a
+// hire's, and the hire's of older saves with no facing.
 func TownConstructorMovers(mask, rate byte) [][MoverLen]byte {
-	return [][MoverLen]byte{MoverHead{Mask: mask, Rate: rate}.Record(), siegeHireHead(mask, rate).Record()}
+	return [][MoverLen]byte{MoverHead{Mask: mask, Rate: rate}.Record(), siegeHireHead(hireFacing, mask, rate).Record(), siegeHireHead(0, mask, rate).Record()}
 }
+
+// ConstructorOrder is the Order the constructor leaves (AI-449).
+func ConstructorOrder() [148]byte { return [148]byte{0x71: 1} }
 
 // MoverRate is the rate byte +0x0a an actor holds now: its source's rate,
 // else its own turn rate (SAV-1092).

@@ -229,6 +229,7 @@ var nstPinned = []struct {
 		// like ghost; no tick reads it.
 		{"loadedRecord", "sim.LoadedRecord"},
 		{"struck", "map[sim.EntityID]sim.StruckVictim"},
+		{"heldSpells", "map[sim.EntityID]uint16"},
 	}},
 	{"Entity", reflect.TypeOf(Entity{}), []nstField{
 		{"SourceBinding", "sim.SourceBinding"},

@@ -15,15 +15,15 @@ var (
 	loadedOrderValues = []string{"U6C", "U136"}
 )
 
-// keepLoadedActionLinks writes each action link U5C, U60, U61 and U64 of a
+// keepLoadedActionLinks writes each action link U5C, U60 and U61 of a
 // living actor that the World does not hold as its loaded record holds it.
-// LOAD maps U5C and U64 through the archive identity map and keeps U60 and
-// U61 raw (SAV-1262). The World holds U5C while it runs a target, all four
-// while it runs a pending order, and U60 and U61 in a native basis. Each
-// address is renamed to the key its target has in this document: an actor by
-// its entity's written key, a dead actor by its record, a Spell of the
-// actor's book by the Spell in the same book slot, and 0 for a target the
-// document does not hold.
+// LOAD maps U5C through the archive identity map and keeps U60 and U61 raw
+// (SAV-1262). The World holds U5C while it runs a target, all three while it
+// runs a pending order, and U60 and U61 in a native basis. U5C is renamed to
+// the key its target has in this document: an actor by its entity's written
+// key, a dead actor by its record, and 0 for a target the document does not
+// hold. U64 is the Spell the World holds, not the loaded one: a cast in
+// recovery needs it before sealCastSources.
 func keepLoadedActionLinks(state, loaded *SnapshotSAVDocument, world *sim.World, entities []sim.Entity, e sim.Entity, r *sav.DocumentRecordData, targetHeld bool) {
 	source, tookTarget := loadedActorRecord(loaded, e.ID, r.Class)
 	if source == nil || !sameLoadedOrderWords(r, source) {
@@ -49,7 +49,7 @@ func keepLoadedActionLinks(state, loaded *SnapshotSAVDocument, world *sim.World,
 	if !e.NativeBasis.ScalarIsKnown(sim.ScalarU61) {
 		savedObjectSetValue(r, "U61", value("U61"))
 	}
-	savedObjectSetValue(r, "U64", loadedBookSpellKey(state, loaded, source, r, value("U64")))
+	savedObjectSetValue(r, "U64", bookSpellKey(state.Document, r, world.HeldSpells()[e.ID]))
 }
 
 // loadedActorRecord is the loaded record the entity was restored from, and
@@ -144,29 +144,4 @@ func loadedActorLinkKey(state, loaded *SnapshotSAVDocument, world *sim.World, en
 		return 0
 	}
 	return written
-}
-
-// loadedBookSpellKey is the key of the written Spell in the book slot where
-// the loaded actor's book holds the Spell keyed key, or 0. The book slot is
-// the Spells position, as the book selection reads it.
-func loadedBookSpellKey(state, loaded *SnapshotSAVDocument, source, r *sav.DocumentRecordData, key uint32) uint32 {
-	if key == 0 {
-		return 0
-	}
-	old, _ := savedObjectRefs(source, "Spells")
-	refs, _ := savedObjectRefs(r, "Spells")
-	for slot, ref := range old {
-		if ref == 0 || int(ref) > len(loaded.Document.Objects) {
-			continue
-		}
-		if this, err := savedStructureValue(&loaded.Document.Objects[ref-1], "This"); err != nil || this != key {
-			continue
-		}
-		if slot >= len(refs) || refs[slot] == 0 || int(refs[slot]) > len(state.Document.Objects) {
-			return 0
-		}
-		written, _ := savedStructureValue(&state.Document.Objects[refs[slot]-1], "This")
-		return written
-	}
-	return 0
 }

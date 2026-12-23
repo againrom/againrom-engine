@@ -125,6 +125,11 @@ modder or developer can notice gets no entry.
 - [ROM1] In a shop opened during a mission, things dragged inside the pack now change places.
 - [BASE] A mage sent to cast at a target behind a closed passage keeps the order and casts once the way opens or the target comes within range; before, he forgot it. A mage whose staff is taken off during his swing now strikes a blow instead of stopping.
 - [BASE] A weapon can now carry any spell. Prismatic Spray, Blizzard and Meteor Storm go off on every blow or shot that hits a unit, and Control Spirit raises the one the weapon kills on its owner's side; a player's own hero does not rise. Before, Prismatic Spray and Control Spirit did nothing on a fighter's weapon.
+- [BASE] A save keeps whether the turn trace (Alt and D) and the script trace (Alt and T) are on, and loading it switches them on again; before, a load always switched them off.
+- [BASE] A turn trace or script trace that is on can be switched off with Alt and D or Alt and T even when the cheats are locked, as after a load.
+- [ROM2] The cheat unlock now lasts into the next mission, together with the two traces.
+- [BASE] In a loaded save where two units hold one number, a script of the mission now acts on the last of them, as the original first game does; before, it could act on the other.
+- [ROM1] A hero who wins a mission in the middle of a blow, shot or cast takes no weapon or shield in the town shop until the next mission or a load, as in the original.
 - [BASE] A scroll read while a mage strikes with a spell staff is now lost, and its spell comes after the blow for mana, as in the original; before, the scroll went back to the pack.
 - [ROM1] A unit told to cover another no longer leaves it to fight a flying creature.
 - [BASE] A big creature blocked at one corner now steps another way instead of trying the same step again.

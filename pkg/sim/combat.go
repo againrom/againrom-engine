@@ -731,6 +731,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		w.noteStruck(e.ID, StruckVictim{Target: e.AttackTarget, Kind: e.AttackTargetKind})
 		if weaponSpellEligible {
 			e.AttackPhase = AttackCasting
+			w.holdSpell(e.ID, 0)
 			e.AttackCountdown = int32(w.chargeTicks(*e))
 			obs.recordCastStart(CastStart{Caster: e.ID, Spell: weaponRule.ID})
 		} else {

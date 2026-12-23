@@ -34,6 +34,9 @@ type KeptActor struct {
 	Order        [148]byte
 	OrderRing    []uint16
 	OrderPresent bool
+	// Striking says the mission's last tick drew him in his blow, shot or
+	// cast (SHOP-345). No SAVE holds it, so a LOAD clears it.
+	Striking bool
 }
 
 // keptDeadline starts a kept actor with the action-run end it carried, which

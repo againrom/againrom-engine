@@ -128,6 +128,8 @@ type Town struct {
 	// left; 0, the constructor's value, before either (SAV-1359).
 	playerColor uint8
 
+	trace traceFlags
+
 	// loadedMark is set by a LOAD that gives the local Player a colour of a
 	// map; the second game then draws its marks in that colour for the rest of
 	// the session, new missions included (R2-ENGINE-5673). A SAVE holds none.

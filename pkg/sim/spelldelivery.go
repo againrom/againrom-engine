@@ -154,12 +154,16 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		return
 	}
 	ti := indexOfEntity(w.entities, d.Target)
-	if ti < 0 || !w.spellActsOn(w.entities[ti], d.Rule) {
+	if ti < 0 {
 		return
 	}
 	ci := -1
 	if d.HasCaster {
 		ci = indexOfEntity(w.entities, d.Caster)
+	}
+	if !w.spellActsOn(w.entities[ti], d.Rule) {
+		w.damageTornBody(ci, ti, d)
+		return
 	}
 	if d.Payload != nil && SavedAreaPayloadSupported(d.Payload) {
 		w.applyFrozenPoint(ci, ti, d.Rule, d.Payload)
@@ -170,6 +174,24 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 		_, ti = w.summonIndices(ids, ci, ti)
 		w.markSpellEffect(ti, d.Rule.ID)
 	}
+}
+
+// damageTornBody is the waiting damage of a point effect on a body its teardown
+// has passed: with an owner its health falls further (MAGIC-901, DIV-938).
+func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
+	rule, power, body := d.Rule, d.Power, &w.entities[ti]
+	if d.Payload != nil && SavedAreaPayloadSupported(d.Payload) {
+		if read, ok := readSavedPayload(d.Payload); !ok || !read.direct {
+			return
+		}
+		applySavedDirectDamage(&rule, d.Payload)
+		power = 0
+	}
+	if body.Owner == 0 || untornActor(body) || !rule.Damaging || spellArmOf(rule.arm()).drain {
+		return
+	}
+	base, spread := w.payloadPair(ci, rule, power)
+	body.loseHealth(w.spellDamageAmount(ci, ti, base, max(spread, 0), rule.School))
 }
 
 // PendingSpellDeliveries is gameplay state, including off-screen casts.

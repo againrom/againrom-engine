@@ -556,20 +556,11 @@ type originalLoad struct {
 // structures, the groups and the players.
 func (l originalLoad) scriptRecordSource() scriptRecordSource {
 	ms, src := l.ms, l.src
-	units := make(map[uint16]sim.EntityID)
-	for _, actor := range l.registry.actors {
-		id := actor.Source.MapUnitID
-		if id == 0 {
-			continue
-		}
-		// Keep the registry's chosen placement or party binding on a repeated id.
-		if _, seen := units[id]; !seen || !actor.New {
-			units[id] = actor.ID
-		}
-	}
+	units := l.registry.numbered()
 	base := mapload.ScriptUnits(ms.Map, ms.Party)
 	for _, body := range src.dead {
-		if id, ok := base[body.MapUnitID]; ok && body.MapUnitID != 0 {
+		_, named := units[body.MapUnitID]
+		if id, ok := base[body.MapUnitID]; ok && !named && body.MapUnitID != 0 {
 			units[body.MapUnitID] = id
 		}
 	}

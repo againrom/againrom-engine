@@ -491,6 +491,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			w.standCaster(ci, bookCast{})
 			e = &w.entities[ci]
 			c.Started, c.Remaining = true, castWindupTicks(*e)
+			w.holdSpell(e.ID, 0)
 			if c.AtCell && w.presentedAtAdmission(rule) {
 				obs.recordAdmission(w, ci, 0, true, rule, c.X, c.Y)
 			}

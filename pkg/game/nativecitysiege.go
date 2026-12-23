@@ -53,6 +53,7 @@ func nativeCitySiegeUnit(identity, owner uint32, member mapload.PartyMember, tab
 	binary.LittleEndian.PutUint32(scalar2[47:51], uint32(member.TavernType()))
 
 	mover := sim.MoverHead{Mask: sim.MoverPassabilityMask(domain), Rate: s.MoverSpeed}.Record()
+	order := sim.ConstructorOrder()
 
 	unit := sav.CityUnitData{
 		Token:         token,
@@ -61,7 +62,7 @@ func nativeCitySiegeUnit(identity, owner uint32, member mapload.PartyMember, tab
 		Raw114:        s.Base[:],
 		RawD4:         s.Modifier[:],
 		Raw154:        mover[:],
-		Raw158:        make([]byte, 148),
+		Raw158:        order[:],
 		Scalar1:       scalar1,
 		Scalar2:       scalar2,
 		ContainerFlag: 1, ContainerTails: [2]uint32{member.PackAt().Field(siegeHireInsertIndex)},

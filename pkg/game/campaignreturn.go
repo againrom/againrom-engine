@@ -203,6 +203,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// fallen body, so a hired body the boundary raises still leaves the pool.
 	mercenaries := liveMercenaries(party, w, ids)
 	localSlot := s.localSlot()
+	striking := s.live.striking(w)
 	// A failed source inverse must not discard its live effect lifetime or
 	// publish town rewards. Keep the complete mission for its lossless SAVE.
 	if w != nil {
@@ -219,6 +220,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	if err != nil {
 		return fmt.Sprintf("mission %d return: %v", n, err)
 	}
+	keepStriking(carried, carryParty, carryIDs, striking)
 
 	// THE TAVERN ECONOMY'S END-OF-MISSION HALF RUNS BEFORE THE CARRY, and the
 	// order is the original's own (MERC-DEATH-006): the live units are tallied
@@ -253,6 +255,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 		_ = seatTownCarriers(townCarry, carrierTown{t: s.Town, w: w})
 		if s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.state != nil {
 			s.Town.playerColor = uint8(missionPlayerColor(s.live.mission.state.Map, localSlot))
+			s.Town.trace = s.live.traceFlags()
 		}
 	}
 	if address, ok := MissionMap(n); ok && s.Town != nil {

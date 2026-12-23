@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
+	"againrom/pkg/sim"
 )
 
 // This file builds an original-compatible city SAV for a campaign that never
@@ -234,6 +235,7 @@ func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember
 	// request heroes_l/mage_st, which neither lawful install contains. A
 	// hired Human writes his own row's type (SAV-614, SAV-627, DIV-918).
 	typeWord := uint16(member.ServerTypeID())
+	order := sim.ConstructorOrder()
 	// SAV-678: every install Human token holds publication mask 2.
 	// The head holds the row's low byte; a record builder sets a wider row
 	// after (currentMemberActorRecord, nativeCityHeadRows) and a writer of
@@ -247,7 +249,7 @@ func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember
 		Raw114:     make([]byte, 24),
 		RawD4:      make([]byte, 64),
 		Raw154:     make([]byte, 180),
-		Raw158:     make([]byte, 148),
+		Raw158:     order[:],
 		Scalar1:    make([]byte, 19),
 		Name:       ordinaryActorName(member, table),
 		Scalar2:    scalar2,

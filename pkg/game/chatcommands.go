@@ -393,9 +393,10 @@ func (mw *mapWorld) launchUnlock(fresh bool) {
 
 // carryUnlock takes over the cheat state the session's last mission left: the
 // original keeps its Player across a mission end, and a LOAD or a new game
-// starts without it (SESS-235).
+// starts without it (SESS-235). The second game takes the same rule. A
+// network session carries nothing.
 func (mw *mapWorld) carryUnlock(last *mapWorld) {
-	if last == nil || !last.chatGame().keepsUnlock || !mw.chatGame().keepsUnlock {
+	if last == nil || last.mission.session() || mw.mission.session() {
 		return
 	}
 	mw.cheats.privilege[mw.localSlot] = last.cheats.privilege[last.localSlot]
@@ -403,14 +404,16 @@ func (mw *mapWorld) carryUnlock(last *mapWorld) {
 }
 
 // debugLetter is Alt plus a letter: the adapter's key table, for an unlocked
-// Player only.
+// Player only. A trace that runs, as after a LOAD, is switched off without the
+// unlock (DIV-7065).
 func (mw *mapWorld) debugLetter(letter byte) {
-	if mw == nil || mw.world == nil || mw.mission == nil || !mw.cheatsUnlocked() {
+	if mw == nil || mw.world == nil || mw.mission == nil {
 		return
 	}
 	g := mw.chatGame()
 	key, ok := g.keys[letter]
-	if !ok {
+	running := key == chatKeyTurnTrace && mw.cheats.turnTrace || key == chatKeyScriptTrace && mw.cheats.scriptTrace
+	if !ok || !running && !mw.cheatsUnlocked() {
 		return
 	}
 	toggle := func(name string, on bool) {

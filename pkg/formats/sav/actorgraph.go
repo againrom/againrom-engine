@@ -45,6 +45,7 @@ type ActorRecord struct {
 	CurrentEntity  bool
 	CurrentOffMap  bool // explicit current presence policy, absent from ordinary Position
 	TerminalActor  bool // a current terminal DeadActors root: never an Entity, whatever its Stage
+	DeadList       bool // held by the dead list and by no Player's list
 	ArchiveIndex   uint16
 	Identity       uint32
 	Group          uint32
@@ -272,6 +273,10 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 		}
 		return ref, nil
 	}
+	listed := map[*Record]bool{}
+	for _, record := range currentActorRecords(players, nil) {
+		listed[record] = true
+	}
 	byIndex, byKey := map[uint16]int{}, map[uint32]uint16{}
 	for _, record := range currentActorRecords(players, current, dead...) {
 		if record == nil {
@@ -296,8 +301,8 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 			return SavedActorGraph{}, fmt.Errorf("sav: actor %d has no Unit projection", record.Index)
 		}
 		entry := ActorRecord{Actor: actor, ArchiveIndex: record.Index, Identity: key,
-			CurrentEntity: slices.Contains(current, record.Index),
-			ControlOff:    record.UnitControlOff, StateOff: record.UnitStateOff,
+			CurrentEntity: slices.Contains(current, record.Index), DeadList: !listed[record],
+			ControlOff: record.UnitControlOff, StateOff: record.UnitStateOff,
 			TokenOwnerSlot: actor.OwnerSlot, TypeID: uint16(record.value("T0E")), DefRow: uint16(record.value("T0C")),
 			Token1C: record.value("T1C"), TokenSize: uint8(record.value("U49")), Domain: uint8(record.value("U4A")),
 			Face: uint8(record.value("U4B")), ClassSelector: uint8(record.value("U4C")), DisplayBacking: record.value("U148"), DyingTimer: int8(record.value("U6C"))}

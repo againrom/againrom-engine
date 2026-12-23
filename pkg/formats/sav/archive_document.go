@@ -44,8 +44,7 @@ func (d *archiveDocument) profile() *Profile {
 // (SAV-791, Medium — a consumer reached only through an argument or an alias
 // would not be found): TurnTracing (dword 0) and ScriptTracing (dword 1) are
 // paired debug-trace verbosity toggles, each read-branch-flip-log against its
-// own confirmation string (SAV-647, amended; SAV-694), with no gameplay
-// meaning and no located producer in this engine. Residual is dwords 2..99,
+// own confirmation string (SAV-647, amended; SAV-694). Residual is dwords 2..99,
 // carried opaque; no consumer is asserted for them and none is invented here.
 type TrailerBody struct {
 	TurnTracing, ScriptTracing uint32

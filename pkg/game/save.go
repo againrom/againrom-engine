@@ -86,6 +86,7 @@ type Snapshot struct {
 	townOptions []sav.CityStateRecordData
 	// playerColor is the town's carried local Player +0x44 at capture.
 	playerColor uint8
+	trace       traceFlags
 	// tavernStockIDs are the town's tavern stock unit ids at capture.
 	tavernStockIDs []uint32
 	// NativeMissionTerrain requests the original writer's own scoped
@@ -107,7 +108,8 @@ type Snapshot struct {
 	// form does not carry (worldcarriers.go).
 	loadedRecord sim.LoadedRecord
 	// struck is the live World's last struck victims, on the same terms.
-	struck map[sim.EntityID]sim.StruckVictim
+	struck     map[sim.EntityID]sim.StruckVictim
+	heldSpells map[sim.EntityID]uint16
 	// loadedDocument is the loaded document while the writer replaces
 	// SavedDocument with the World-built one; only unknown spans read it.
 	loadedDocument *SnapshotSAVDocument

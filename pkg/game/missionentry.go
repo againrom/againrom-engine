@@ -521,11 +521,12 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
 	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
+	mw.setTraceFlags(r.town.traceFlags())
+	mw.mission.fall = r.fill.fall
+	mw.mission.buildings = r.fill.buildings
 	if r.fresh() && ports.session.liveMission != r.n {
 		mw.carryUnlock(ports.session.live)
 	}
-	mw.mission.fall = r.fill.fall
-	mw.mission.buildings = r.fill.buildings
 	mw.mission.heroLabels = r.fill.heroLabels
 	mv.Viewer.SetGameMenuContext(func() ui.GameMenuContext {
 		ctx := gameMenuContext(mw, true, ports.install.missionBriefing(r.n))

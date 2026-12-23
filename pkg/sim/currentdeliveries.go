@@ -107,6 +107,9 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		rule, _ := n.findSpell(uint32(child.Spell))
 		baseRule := rule
 		rule.ID, rule.Delivery, rule.Area, rule.Defensive = child.Spell, 1, child.Value.IsArea(), child.Value.SE41 == 0
+		if rule.Area { // an area's flag is 1 for every spell (SAV-1940)
+			rule.Defensive = baseRule.Defensive
+		}
 		if p.School != nil {
 			rule.School = *p.School
 		}

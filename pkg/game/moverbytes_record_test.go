@@ -240,7 +240,7 @@ func TestMoverBytesRecordGame(t *testing.T) {
 }
 
 // gameMoverRecords holds the bytes the writers wrote before they had one
-// producer.
+// producer, and the siege hire's with its facing (SAV-1954).
 var gameMoverRecords = map[string]string{
 	"city/human":                "82e07f18091bbc64",
 	"city/movement/false":       "bec4161fa7d6f545",
@@ -278,8 +278,8 @@ var gameMoverRecords = map[string]string{
 	"original-stride/3/Human":   "96207bd424be6a46",
 	"original-stride/count":     "4",
 	"original/hash":             "5181ffcb3c42af7d",
-	"siege/Ballista":            "faab83a69d6923c5",
-	"siege/Catapult":            "faab83a69d6923c5",
+	"siege/Ballista":            "0d15fa9f4d7a2e80",
+	"siege/Catapult":            "0d15fa9f4d7a2e80",
 	"town-keep/facing":          "true/cc1e4868ad5576c9",
 	"town-keep/mask":            "false/10b2a66888c58a54",
 	"town-keep/radius":          "true/93fdb43845e15eac",

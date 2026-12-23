@@ -1971,6 +1971,9 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
+		if c.Phase == bookCharging || c.Phase == bookRelaxing {
+			w.holdSpell(c.Caster, c.flight().Spell)
+		}
 		// A petrified caster that finishes its cast starts no other one.
 		gate := executeCast
 		if c.Phase == bookPending || c.Phase == bookBoundaryTwo || c.Phase == bookApproach {

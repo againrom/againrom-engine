@@ -48,6 +48,7 @@ func TestSaveAfterLoadWritesBookCastRecovery(t *testing.T) {
 	if err := importSavedActorActions(&Mission{World: w}, loaded); err != nil {
 		t.Fatal(err)
 	}
+	importHeldSpells(w, loaded)
 	if e, _ := w.Entity(1); e.CastWait != 6 || e.HasAttackTarget || e.PendingOrder.Kind != sim.PendingNone {
 		t.Fatalf("control: LOAD did not read the recovery as cast wait 6 alone: %+v", e)
 	}

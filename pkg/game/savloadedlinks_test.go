@@ -89,6 +89,7 @@ func loadedLinksOf(t *testing.T, state *SnapshotSAVDocument, index int) [4]uint3
 // After a LOAD, a SAVE writes the action links of an actor the World runs no
 // order for as the loaded record holds them, each address renamed to the key
 // its target has in the new document, and 0 for a target the document lacks.
+// The book Spell in U64 is not among them: this World holds none.
 func TestSaveAfterLoadWritesLoadedActionLinksUnderNewKeys(t *testing.T) {
 	loaded, state, w := loadedLinksFixture(t)
 	for _, e := range w.Entities() {
@@ -105,8 +106,8 @@ func TestSaveAfterLoadWritesLoadedActionLinksUnderNewKeys(t *testing.T) {
 	if got := loadedLinksOf(t, state, 1); got != [4]uint32{} {
 		t.Errorf("Human naming an actor the document lacks wrote %#x, want 0", got)
 	}
-	if got := loadedLinksOf(t, state, 2); got != [4]uint32{0x5300, 0, 0, 0x6101} {
-		t.Errorf("Unit naming itself and its book's Spell wrote %#x, want its own new key and the new Spell key", got)
+	if got := loadedLinksOf(t, state, 2); got != [4]uint32{0x5300, 0, 0, 0} {
+		t.Errorf("Unit naming itself and its book's Spell wrote %#x, want its own new key and no Spell", got)
 	}
 }
 

@@ -76,7 +76,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 			savedObjectSetValue(&child, "SE40", 1)
 		}
 		flag := uint32(0)
-		if d.Attribution {
+		if d.AtCell || d.Attribution { // SAV-1940, MAGIC-643
 			flag = 1
 		}
 		savedObjectSetValue(&child, "SE41", flag)

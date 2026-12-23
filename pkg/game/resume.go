@@ -140,6 +140,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	s.ghost = &ghost
 	captureWorldCarriers(f.live.world, &s)
 	s.Residue = f.live.residue()
+	s.trace = f.live.traceFlags()
 	f.campaign().captureMission(f, &s)
 	f.recordShortcuts(&s, true)
 	s.ApplicationState, err = f.captureApplicationState(f.live)

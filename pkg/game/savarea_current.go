@@ -50,7 +50,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 			stopped = 1
 		}
 		savedObjectSetValue(&root, "SE40", stopped)
-		savedObjectSetValue(&root, "SE41", 0)
+		savedObjectSetValue(&root, "SE41", 1)
 		savedObjectSetValue(&root, "AE4C", uint32(a.Remaining))
 		root.Raw = append(root.Raw, sav.DocumentRawData{Name: "AE48", Bytes: []byte{1, a.Radius, a.Direction << 5, a.Stage}})
 		slices.SortFunc(root.Raw, func(a, b sav.DocumentRawData) int { return strings.Compare(a.Name, b.Name) })

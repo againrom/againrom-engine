@@ -453,6 +453,9 @@ func (t *shopController) shopUse(item sim.ItemInstance, stack int, take func() (
 	if !ok {
 		return "", shopRefusal("he cannot wear that")
 	}
+	if m := t.shopPartyMember(t.shopMemberIndex()); slot <= 2 && m != nil && m.Kept != nil && m.Kept.Striking {
+		return "", shopRefusal("he cannot take a weapon or a shield now") // SHOP-101
+	}
 	return "worn", t.wearOver(t.goods(), slot, stack, take)
 }
 

@@ -48,6 +48,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 			n.noteStruck(to, v)
 		}
 	}
+	n.remapHeldSpells(ids)
 	n.sortRemovedNativeBases()
 	n.sortPassiveBodies()
 	order := make([]int, len(n.entities))

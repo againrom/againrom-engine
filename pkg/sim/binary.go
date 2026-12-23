@@ -2472,6 +2472,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.diary = src.diary
 	w.loadedRecord = src.loadedRecord
 	w.struck = src.struck
+	w.heldSpells = src.heldSpells
 	w.humanSlots = src.humanSlots
 }
 

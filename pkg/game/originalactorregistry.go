@@ -41,6 +41,20 @@ func (r *originalActorRegistry) actor(off int) (originalActorBinding, bool) {
 	return r.actors[i], true
 }
 
+// numbered is the actor each unit number names to a script: the last holder in
+// the dead list, then in each Player's list in turn (UNIT-BIND-131, SAV-1954).
+func (r *originalActorRegistry) numbered() map[uint16]sim.EntityID {
+	out := map[uint16]sim.EntityID{}
+	for _, dead := range []bool{true, false} {
+		for _, a := range r.sources {
+			if b, ok := r.actor(a.Off); ok && a.MapUnitID != 0 && a.DeadList == dead {
+				out[a.MapUnitID] = b.ID
+			}
+		}
+	}
+	return out
+}
+
 // ownsOriginalEntity reports whether a source actor is constructed as an
 // Entity: living, dying, or explicitly current, and never a current terminal.
 func ownsOriginalEntity(actor sav.ActorRecord) bool {
@@ -50,7 +64,7 @@ func ownsOriginalEntity(actor sav.ActorRecord) bool {
 // planOriginalActors is a detached admission plan. Existing ALM IDs retain the
 // old party-withdrawal convention; source-only IDs follow that whole namespace.
 // Duplicate source map IDs with no ALM target remain distinct source actors.
-// Several claimants of one ALM unit resolve by a fixed rule (DIV-1813); two ALM
+// Several claimants of one ALM unit resolve by a fixed rule; two ALM
 // units with one ID are refused.
 func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.PartyMember,
 	sourceOffsets []int, reserved ...sim.EntityID) (*originalActorRegistry, []alm.Unit, error) {
@@ -80,11 +94,11 @@ func planOriginalActors(m *alm.Map, graph sav.SavedActorGraph, party []mapload.P
 	}
 	// A saved MapUnitID may be claimed by several actors: the original re-creates
 	// hired units while the loaded ones survive, so the copies keep one stale ID.
-	// The original's own rule is Unknown (DIV-1813). Exactly one claimant binds
-	// to the single ALM unit carrying the ID: the one whose owner slot matches
-	// the ALM owner and whose type matches the ALM class, then the one whose
-	// owner matches, then the lowest ArchiveIndex. Every other claimant stays a
-	// distinct source-only actor, so no Unit is dropped or invented.
+	// Exactly one claimant takes the entity of the single ALM unit carrying the
+	// ID: the one whose owner slot matches the ALM owner and whose type matches
+	// the ALM class, then the one whose owner matches, then the lowest
+	// ArchiveIndex. Every other claimant stays a distinct source-only actor, so
+	// no Unit is dropped or invented. A script's lookup is numbered's.
 	winner := map[uint16]uint16{}
 	for _, actor := range actors {
 		if !ownsOriginalEntity(actor) || actor.MapUnitID == 0 || len(placements[actor.MapUnitID]) == 0 {

@@ -6,9 +6,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The first game keeps a Player's cheat state from one mission into the next
-// (SESS-235); the same mission opened again, as a restart, and a new game
-// start without it.
+// A Player's cheat state lasts from one mission into the next (SESS-235); the
+// same mission opened again, as a restart, and a new game start without it.
+// Without it a running trace can be switched off and not on (DIV-7065).
 func TestTheUnlockLastsIntoTheNextMission(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	app := f.App("unlock")
@@ -29,6 +29,13 @@ func TestTheUnlockLastsIntoTheNextMission(t *testing.T) {
 	}
 	if got := open(); got != 0 {
 		t.Fatalf("a restarted mission kept privilege %d", got)
+	}
+	f.live.setTraceFlags(traceFlags{true, true})
+	for _, letter := range []byte("DTDT") {
+		f.live.debugLetter(letter)
+	}
+	if got := f.live.traceFlags(); got != (traceFlags{}) {
+		t.Fatalf("a locked Player's Alt+D and Alt+T left the traces %v", got)
 	}
 	f.live.cheats.privilege[sim.SelfSlot] = 255
 	f.resetSessionForNewGame()

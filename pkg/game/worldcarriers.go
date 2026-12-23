@@ -274,6 +274,12 @@ func worldCarrierSet() []worldCarrier {
 			capture: func(live *sim.World, s *Snapshot) { s.struck = live.StruckVictims() },
 			decode: map[carrierRecord]func(carrierDecode) error{
 				snapshotRecord: func(c carrierDecode) error { c.w.SetStruckVictims(c.s.struck); return nil }}},
+		{home: "World held book Spells, the active Spell word past a cast's recovery", stage: lateStage,
+			capture: func(live *sim.World, s *Snapshot) { s.heldSpells = live.HeldSpells() },
+			decode: map[carrierRecord]func(carrierDecode) error{
+				snapshotRecord: func(c carrierDecode) error { c.w.SetHeldSpells(c.s.heldSpells); return nil },
+				documentRecord: func(c carrierDecode) error { importHeldSpells(c.w, c.state); return nil }},
+			writer: func(c carrierSave) error { return writeHeldSpells(c.doc, c.s.heldSpells) }},
 		{home: "the loaded document the mission writers and the generated document builder read",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				materialRecord: func(c carrierDecode) error { c.s.loadedDocument = c.s.SavedDocument; return nil }},
@@ -363,6 +369,11 @@ func worldCarrierSet() []worldCarrier {
 				townArchive: func(c carrierTown) error { c.t.knowledge = savedPlayerDiary(c.player, c.table); return nil },
 				townCarry:   carryTownKnowledge,
 				townWrite:   func(c carrierTown) error { return projectTownKnowledge(c.doc, c.s.knowledge) }}},
+		{home: "the campaign's trace flags, on the town between missions", stage: lateStage,
+			writer: func(c carrierSave) error { c.s.trace.write(c.doc); return nil },
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: func(c carrierTown) error { c.s.trace = c.t.trace; return nil },
+				townRestore: func(c carrierTown) error { c.t.trace = c.s.trace; return nil }}},
 		{home: "World original dead bodies and their held state",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				archiveDead: func(c carrierDecode) error {

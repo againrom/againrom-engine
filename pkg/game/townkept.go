@@ -66,6 +66,32 @@ func carryKeptActors(world *sim.World, carried []mapload.PartyMember, byParty ma
 	return nil
 }
 
+// striking is the actors of w the last tick drew in a blow, a shot or a cast.
+func (mw *mapWorld) striking(w *sim.World) map[sim.EntityID]bool {
+	out := map[sim.EntityID]bool{}
+	if mw == nil || w == nil || mw.world != w {
+		return out
+	}
+	for _, e := range w.EntityView() {
+		c := mw.casterClass(e.ID)
+		out[e.ID] = e.Alive() && (mw.casting(e.ID) || c != nil && e.HasAttackTarget && e.AttackPhase != sim.AttackReady &&
+			!e.Turning() && mw.swing[e.ID] < len(c.Anim.AttackTrack))
+	}
+	return out
+}
+
+// keepStriking marks each carried member of party the mission left striking.
+func keepStriking(carried, party []mapload.PartyMember, ids []sim.EntityID, striking map[sim.EntityID]bool) {
+	for i, p := range party {
+		if i >= len(ids) || !striking[ids[i]] {
+			continue
+		}
+		if k := slices.IndexFunc(carried, func(m mapload.PartyMember) bool { return m.ID == p.ID }); k >= 0 && carried[k].Kept != nil {
+			carried[k].Kept.Striking = true
+		}
+	}
+}
+
 // keptFromMission is the town state of one actor the cull kept: the cull's
 // two stores, and the run end, timer byte, Mover and word lists the mission
 // left. The engine holds no Order for a member after the cull.
@@ -110,10 +136,11 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 	if len(t.Mover) == len(k.Mover) {
 		keepMover(k, [180]byte(t.Mover))
 	}
-	if len(t.Order) == len(k.Order) && (len(t.OrderRing) != 0 || slices.ContainsFunc(t.Order, func(b byte) bool { return b != 0 })) {
-		copy(k.Order[:], t.Order)
-		k.OrderRing = cloneWords(t.OrderRing)
-		k.OrderPresent = true
+	if len(t.Order) == len(k.Order) {
+		// The zero Order is the constructor's of older saves.
+		if o := [148]byte(t.Order); len(t.OrderRing) != 0 || o != ([148]byte{}) && o != sim.ConstructorOrder() {
+			k.Order, k.OrderRing, k.OrderPresent = o, cloneWords(t.OrderRing), true
+		}
 	}
 	if k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&
 		!k.MoverPresent && !k.OrderPresent && k.StaticRoute == nil && k.DynamicRoute == nil {
