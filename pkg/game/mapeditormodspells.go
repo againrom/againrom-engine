@@ -155,12 +155,21 @@ func (s *mapInspectionEdits) spellsFields(read pageView) ([]ui.InspectionField, 
 	if read.every {
 		for _, name := range rules.SpellCatalog() {
 			if id, ok := rules.SpellNumber(g, name); ok {
-				out = append(out, inGroup(x.spellHead(name, id), s.spellFields(base, read.Spells, own, name, spellFieldPrefix+name+"."))...)
+				fields := s.spellFields(base, read.Spells, own, name, spellFieldPrefix+name+".")
+				for _, t := range mapload.ModSpellTables(base, read.Spells, name) {
+					fields = append(fields, s.spellTableText(t, spellFieldPrefix+name+"."))
+				}
+				out = append(out, inGroup(x.spellHead(name, id), fields)...)
 			}
 		}
 		out = append(out, inGroup(x.word("editor.spells.all"), s.spellGlobalFields(read.Spells.Global, spellGlobalKey+spellsGlobalRow+"."))...)
 	} else {
-		out = append(s.chosenSpellFields(base, read.Spells, own),
+		tables := mapload.ModSpellTables(base, read.Spells, s.spell)
+		if t, ok := spellTableOf(tables, s.spellTable); ok {
+			id, _ := rules.SpellNumber(g, s.spell)
+			return s.spellTableView(t, id), nil
+		}
+		out = append(append(s.chosenSpellFields(base, read.Spells, own), s.spellTableButtons(tables)...),
 			ui.InspectionField{Key: spellsGlobalsKey, Label: x.word("editor.spells.all"), Action: true, Column: 1})
 		if s.spellGlobals {
 			out = append(out, s.spellGlobalFields(read.Spells.Global, spellGlobalKey)...)
@@ -389,8 +398,7 @@ func (s *mapInspectionEdits) spellPictureFields(row mod.SpellRow, icon *image.RG
 		key string
 		set bool
 	}{{"rays", row.Rays.Set}, {"effect", row.Effect != nil}, {"heal_hostile", row.HealHostile.Set}, {"self_cast", row.SelfCast.Set},
-		{"area_hits", row.AreaHits.Set}, {"power", row.Power.Set}, {"damage_factor", row.DamageFactor.Set}, {"range_bonus", row.RangeBonus.Set},
-		{"duration_factor", row.DurationFactor.Set}, {"magnitude", row.Magnitude.Set}} {
+		{"area_hits", row.AreaHits.Set}} {
 		if k.set {
 			kept = append(kept, k.key)
 		}
@@ -541,11 +549,14 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 		if err != nil || v < 1 || v > len(catalog) {
 			return nil, gone
 		}
-		s.spell = catalog[v-1]
+		s.spell, s.spellTable = catalog[v-1], ""
 		return nil, nil
 	case spellsGlobalsKey:
 		s.spellGlobals = !s.spellGlobals
 		return nil, nil
+	}
+	if strings.HasPrefix(key, spellTableKey) {
+		return nil, s.spellTableTurn(base, read.Spells, key, value)
 	}
 	var touched []string
 	var edit func(d *mod.SpellData) error
@@ -629,6 +640,9 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 			return nil, wordErr("editor.spells.none")
 		}
 		field := strings.TrimPrefix(key, spellFieldPrefix)
+		if field == spellEntryField {
+			field = s.spellTable + "." + strconv.Itoa(s.spellStep)
+		}
 		switch {
 		case key == spellOtherGameKey:
 			return s.copyOtherGameSpell(base, name, false)
@@ -680,7 +694,7 @@ var spellsRows = pageRows{kinds: []pageKind{
 		return ids
 	}},
 	{name: strings.TrimSuffix(spellGlobalKey, "."), ids: func(*mapInspectionEdits, mod.Data) []string { return []string{spellsGlobalRow} }},
-}, draft: (*mapInspectionEdits).spellsPageDraft, page: (*mapInspectionEdits).spellsFields, edit: (*mapInspectionEdits).spellsEdit, free: []string{spellsGridKey, spellsGlobalsKey}, files: heldFiles(mod.SpellsFile)}
+}, draft: (*mapInspectionEdits).spellsPageDraft, page: (*mapInspectionEdits).spellsFields, edit: (*mapInspectionEdits).spellsEdit, free: []string{spellsGridKey, spellsGlobalsKey, spellTableKey}, files: heldFiles(mod.SpellsFile)}
 
 // spellsPageDraft is the spells page's edit of key to value in the draft
 // step k: "spell.<name>.<field>" sets the field of spell name as the page
@@ -705,6 +719,9 @@ func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) err
 			im, err = s.spellPictureImport(base, id, field, value)
 		default:
 			edit = func(d *mod.SpellData) error {
+				if f, step, ok := spellTableField(field); ok {
+					return setSpellTable(base, d, id, f, step, value)
+				}
 				r := spellRow(d, id)
 				if err := setSpellRowField(r, field, value); err != nil {
 					return err

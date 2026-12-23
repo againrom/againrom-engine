@@ -115,6 +115,9 @@ func (w *World) formSpellRow() *spellRow {
 
 // damageUnder is the damage pair a row rolls at power under the rule set r.
 func (s *spellRow) damageUnder(r Rules, rule SpellRule, power int32) (base, spread int64) {
+	if rule.pairFixed {
+		return int64(rule.DamageMin), int64(rule.DamageMax) - int64(rule.DamageMin)
+	}
 	f, ok := r.SpellFormulaAt(rules.FormulaDamage, rule.ID, power)
 	if !ok {
 		return SpellColumnDamage(rule.DamageMin, rule.DamageMax, power)
@@ -123,10 +126,18 @@ func (s *spellRow) damageUnder(r Rules, rule SpellRule, power int32) (base, spre
 	return base, int64(rule.DamageMax)*int64(f)/30 - base
 }
 
-// wholeDamageColumns reports a row whose damage columns exceed a byte and
-// stay whole.
-func (s *spellRow) wholeDamageColumns(rule SpellRule) bool {
-	return s.wholeColumns && (rule.DamageMin > 255 || rule.DamageMax > 255)
+// wholeDamage reports a cast whose damage pair is a mod's and stays whole on
+// every route: a column above a byte, or a damage table's entry at power. Every
+// other pair is held to the record's bytes (DIV-3002).
+func (s *spellRow) wholeDamage(r Rules, rule SpellRule, power int32) bool {
+	if rule.pairFixed {
+		return rule.pairWhole
+	}
+	if s.wholeColumns && (rule.DamageMin > 255 || rule.DamageMax > 255) {
+		return true
+	}
+	_, tabled := r.SpellFormulaAt(rules.FormulaDamage, rule.ID, power)
+	return tabled
 }
 
 // second is the row's second-game arm difference, zero where the game runs

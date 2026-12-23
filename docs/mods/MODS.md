@@ -1370,12 +1370,15 @@ inside the original random wrapper's non-overflowing spread domain.
 For first-game rows without a `damage_factor` table, columns at or below
 255 retain the original binary64 record bytes. If either column is above
 255, both scaled products and their spread stay whole, with the same
-binary64 rounding. A `damage_factor` table keeps its integer formula.
-For a row with either column above 255, the popup states the whole pair and
-fresh immediate, queued and area casts apply it. Byte-column factor-table
-rows retain their existing delivery and popup routes. SAVE saturates an
-in-flight base or spread above 255 to 255;
-cold LOAD applies those saved bytes (`DIV-3002`, `DIV-2224`, `DIV-2327`).
+binary64 rounding. A `damage_factor` table keeps its integer formula, and in
+both games its pair stays whole too, whatever the columns.
+The popup states the whole pair, and every cast of such a row deals it: at
+once, in flight, on an area and on a building. The target's resistance, the
+division of Fire Ball by a large unit's cells and the five points a building
+takes off come after it. An `"own"` entry of a table plays as a row without a
+table. SAVE writes a base or spread above 255 of a spell in flight or of a
+standing area as 255, and a cold LOAD deals those saved numbers; casts after
+the LOAD are whole again (`DIV-3002`, `DIV-2224`, `DIV-2327`).
 
 The Spells page shows a damaging spell's damage as this formula. Power is the
 school's skill plus Mind less 30, held to 0..255; k is power / 30 + 1; the cast
@@ -1404,6 +1407,11 @@ second game's Slow is its spell 29.
 | `duration_factor` | power | 1..256 | 0..1000000 | the duration column × 16 × the entry / 1000 ticks, at most 65535 |
 | `magnitude` | power | 1..256 | -32768..32767 | the effect's magnitude |
 
+An entry is a whole number, `"@setting"` for an integer setting of the mod, or
+`"own"`, which leaves that index to the spell: it plays exactly as without any
+table, the `[global]` one included. `damage_factor = ["own", "own", 90, "own"]`
+changes power 2 alone.
+
 An index past the last entry reads the last entry. A row's table wins over
 the `[global]` one, and each table is set by one mod. Without a table every
 number is the game's own: power is skill level plus Mind less 30, held to
@@ -1417,8 +1425,7 @@ Which spells read a table:
 - `damage_factor`: a spell with a damage or healing pair.
 - `range_bonus`: a spell whose range is above 0.
 - `duration_factor`: the protections, Invisibility, Shield, Bless, Curse,
-  Haste and Slow in both games; Stone Curse in the first game; Poison Cloud
-  in the second game.
+  Haste and Slow in both games; Stone Curse in the first game.
 - `magnitude`: the protections, Shield, Haste, Slow, Light, Darkness, Bless,
   Curse and Poison Cloud in both games; Freezing Cloud in the first game.
 
@@ -1427,6 +1434,23 @@ them) or the second game's Stone Curse duration, which a cast draws from 0
 up to power × 480 / 100 ticks (half that from a scroll or a weapon) times
 (100 − the target's Earth protection) / 100; a `[global]`
 `duration_factor` leaves that Stone Curse unchanged.
+
+The Spells page edits a spell's own tables in both games. Its right column has
+a button for each table the chosen spell reads. An open table lists every row
+the key allows: the index (skill plus Mind for `power`, power for the others),
+the entry, the game's own entry, and for `damage_factor`, `range_bonus` and
+`duration_factor` the damage, range or ticks a cast takes with the mod and in
+the game. A press on a row, or its number typed, chooses it; its entry is typed
+beside the list, and one more field holds the whole table as numbers parted by
+commas or `own`. The first entry typed leaves every other row `own`, or, where
+the file has a `[global]` table, to that table's entries, so no other row plays
+otherwise; equal entries at the end are left out. An entry left empty takes the
+row back, a table whose rows are all taken back leaves the file, and the empty
+whole field removes it at once. An entry written `"@setting"` stays so until
+its own number is changed. The bounds are those of the table above. The game's
+entry is the number nearest the game's rule, which rounds where no whole entry
+meets it; the numbers in play beside it are exact. A `[global]` table is edited
+in the file.
 
 The mod check refuses, naming the mod, the file and the line:
 

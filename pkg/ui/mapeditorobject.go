@@ -327,9 +327,16 @@ func (e *MapEditor) hostTable(s *popupSpec, t *InspectionTable) {
 		rows[i].Text, rows[i].Choosable = strings.Join(cells, "\t"), true
 		o.tableKeys = append(o.tableKeys, r.Key)
 	}
-	if o.table == nil || !slices.EqualFunc(o.table.Rows(), rows, func(a, b PickerRow) bool { return a.Text == b.Text }) {
+	switch {
+	case o.table == nil || t.Chosen == 0 && !slices.EqualFunc(o.table.Rows(), rows, func(a, b PickerRow) bool { return a.Text == b.Text }), len(o.table.Rows()) != len(rows):
 		o.table = NewPicker(rows).SetWindow(min(len(rows), modTableRows))
 		o.table.sel = -1
+	default:
+		// An edit of a chosen row's text leaves the list where it stands.
+		o.table.SetRows(rows)
+	}
+	if t.Chosen > 0 && o.table.sel != t.Chosen-1 {
+		o.table.Select(t.Chosen - 1)
 	}
 	s.List, s.ListRows = o.table, min(max(1, len(rows)), modTableRows)
 	for k, h := range t.Heads {

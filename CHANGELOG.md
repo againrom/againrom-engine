@@ -214,6 +214,9 @@ modder or developer can notice gets no entry.
 - [BASE] A spell ordered during a blow or a step now takes its whole casting time once it begins; before, it went off one tick early.
 - [ROM2] An order given at the moment the computer's groups decide now acts after their decision, and a computer patrol breaks off in its own group's turn; before, your order came first and all patrols broke off together at the end.
 - [BASE] Editor: the trigger wizard and node Details name the mod documents and entries, the World map page sets where a mission road starts and draws every road of a split party, an inserted mission may take any free number, and a mod campaign that lists a mission 1 to 9 in a later chapter is warned.
+- [BASE] A mod's table of spell damage now deals its whole number, however large, in flight, on an area and on buildings; before, Fire Ball and flying spells lost part of a large number. In such a table the word own leaves a row to the game's own rule.
+- [BASE] The book now shows Darkness with its minus sign when a mod gives the spell a table of strength; before, the sign turned.
+- [BASE] The Spells page of the mod window now shows and edits a spell's tables of power, damage, range, duration and strength of effect, row by row, with the game's own numbers beside yours. Before, these tables were written in the mod's file by hand.
 
 ### For developers
 

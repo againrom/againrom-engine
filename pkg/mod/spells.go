@@ -42,10 +42,13 @@ type SpellBool struct {
 	Line int
 }
 
+// SpellTable is a formula table: its entries, rules.OwnEntry for one written
+// "own", and, nil for none, the setting each entry is written as.
 type SpellTable struct {
-	Set  bool
-	Vals []int32
-	Line int
+	Set      bool
+	Vals     []int32
+	Settings []string
+	Line     int
 }
 
 type SpellChoice struct {
@@ -190,6 +193,12 @@ func (r SpellRow) Bare() bool { return len(spellFieldsOf(r)) == 0 }
 func (r SpellRow) Formulas() [5]SpellTable {
 	return [5]SpellTable{rules.FormulaPower: r.Power, rules.FormulaDamage: r.DamageFactor,
 		rules.FormulaRange: r.RangeBonus, rules.FormulaDuration: r.DurationFactor, rules.FormulaMagnitude: r.Magnitude}
+}
+
+// Formula is the row's own table f.
+func (r *SpellRow) Formula(f rules.SpellFormula) *SpellTable {
+	return [...]*SpellTable{rules.FormulaPower: &r.Power, rules.FormulaDamage: &r.DamageFactor,
+		rules.FormulaRange: &r.RangeBonus, rules.FormulaDuration: &r.DurationFactor, rules.FormulaMagnitude: &r.Magnitude}[f]
 }
 
 type SpellGlobal struct {
@@ -455,7 +464,12 @@ func (r spellReader) table(name string, v tomlValue, line int) (SpellTable, erro
 		return SpellTable{}, r.bad(line, "spl.entries", "%s has %d entries, want 1..%d", name, len(v.list), entries)
 	}
 	vals := make([]int32, len(v.list))
+	var settings []string
 	for i, item := range v.list {
+		if item.kind == tomlString && item.str == rules.OwnEntryWord {
+			vals[i] = rules.OwnEntry
+			continue
+		}
 		n, err := r.integer(fmt.Sprintf("%s entry %d", name, i), item, line)
 		if err != nil {
 			return SpellTable{}, err
@@ -464,8 +478,14 @@ func (r spellReader) table(name string, v tomlValue, line int) (SpellTable, erro
 			return SpellTable{}, r.bad(line, "spl.entryrange", "%s entry %d is %d, outside %d..%d", name, i, n, lo, hi)
 		}
 		vals[i] = int32(n)
+		if item.kind == tomlString {
+			if settings == nil {
+				settings = make([]string, len(vals))
+			}
+			settings[i] = strings.TrimPrefix(item.str, "@")
+		}
 	}
-	return SpellTable{Set: true, Vals: vals, Line: line}, nil
+	return SpellTable{Set: true, Vals: vals, Settings: settings, Line: line}, nil
 }
 
 func (r spellReader) boolean(name string, v tomlValue, line int) (SpellBool, error) {

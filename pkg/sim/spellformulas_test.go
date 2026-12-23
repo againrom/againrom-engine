@@ -3,6 +3,8 @@ package sim
 import (
 	"slices"
 	"testing"
+
+	"againrom/pkg/rules"
 )
 
 func formulaRules(t *testing.T, set SpellFormulaSet) Rules {
@@ -331,5 +333,37 @@ func TestFormulaTablesAreNotInTheWorldByteForm(t *testing.T) {
 	tabled.SetRules(formulaRules(t, set))
 	if !slices.Equal(hlBytes(t, plain), hlBytes(t, tabled)) {
 		t.Error("a formula table changed the world bytes")
+	}
+}
+
+// A table of one entry leaves every other index to the spell's own law, on the
+// record's bytes, for every damaging spell of both games and a mod's columns.
+func TestOwnEntriesKeepTheSpellsNumbers(t *testing.T) {
+	pairs := [][2]int32{{4, 8}, {7, 13}, {1, 3}, {8, 16}, {10, 14}, {3, 5}, {5, 15}, {5, 25}, {5, 10}, {4, 6}, {10, 30}, {50, 100}, {300, 600}}
+	for _, game := range []rules.SpellGame{rules.SpellGameFirst, rules.SpellGameSecond} {
+		for arm := uint16(1); arm <= 28; arm++ {
+			for _, pair := range pairs {
+				rule := SpellRule{ID: arm, MaxRange: 8, DamageMin: pair[0], DamageMax: pair[1], Damaging: true, SpellDuration: 90, EffectMagnitude: 6}
+				for f := FormulaPower; f <= FormulaMagnitude; f++ {
+					const touched = 124
+					_, hi, entries := rules.FormulaBounds(f)
+					table := constantTable(entries, rules.OwnEntry)
+					table[touched] = hi
+					var set SpellFormulaSet
+					set.Spell[f][arm] = table
+					r, row := formulaRules(t, set), spellRowOf(game)
+					for i := range int32(entries) {
+						if i == touched {
+							continue
+						}
+						lo, hi := SpellFormulaCast(game, r, rule, f, i)
+						wantLo, wantHi := SpellFormulaCast(game, Rules{}, rule, f, i)
+						if lo != wantLo || hi != wantHi || row.wholeDamage(r, rule, i) != row.wholeDamage(Rules{}, rule, i) {
+							t.Fatalf("game %d spell %d %d-%d %s at %d gives %d-%d, the spell's own is %d-%d", game, arm, pair[0], pair[1], f, i, lo, hi, wantLo, wantHi)
+						}
+					}
+				}
+			}
+		}
 	}
 }

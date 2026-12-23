@@ -44,9 +44,14 @@ func TestModDamageColumnsKeepWholeRecordAndLandedEndpoints(t *testing.T) {
 }
 
 func TestModDamageQueuedPointKeepsWholeLiveAndSaturatedAfterLoad(t *testing.T) {
-	for _, power := range []int32{0, 100} {
+	for _, power := range []int32{0, 100, -1} {
 		w := deliveryTestWorld(t, 1)
 		w.spells[0].DamageMin, w.spells[0].DamageMax = 300, 600
+		if power < 0 {
+			power = 0
+			w.spells[0].DamageMin, w.spells[0].DamageMax = 30, 60
+			tabledDamage(t, w, 1)
+		}
 		w.entities[1].HP, w.entities[1].MaxHP = 10000, 10000
 		w.queuePointDelivery(0, 1, w.spells[0], power)
 		if w.deliveries[0].Payload != nil {
@@ -110,12 +115,29 @@ func TestModDamageQueuedAreaKeepsSaturatedPayloadAfterLoad(t *testing.T) {
 	}
 }
 
+// tabledDamage gives w a damage table of one entry for spell id: columns
+// 30-60 at it are the pair 300-600.
+func tabledDamage(t *testing.T, w *World, id uint16) {
+	t.Helper()
+	var set SpellFormulaSet
+	set.Spell[FormulaDamage][id] = []int32{300}
+	w.SetRules(formulaRules(t, set))
+}
+
 func TestModDamageFireBallDividesWholeComponents(t *testing.T) {
-	for _, side := range []int32{1, 2} {
+	for _, side := range []int32{1, 2, -1, -2} {
+		tabled := side < 0
+		side = max(side, -side)
 		target := spEnt(1, 10, 10)
 		target.HP, target.MaxHP, target.TokenSize = 10000, 10000, uint8(side)
 		rule := SpellRule{ID: 2, Area: true, Damaging: true, DamageMin: 300, DamageMax: 600}
+		if tabled {
+			rule.DamageMin, rule.DamageMax = 30, 60
+		}
 		w := spWorld(t, 7, []SpellRule{rule}, target)
+		if tabled {
+			tabledDamage(t, w, 2)
+		}
 		originalStream(w, crtStateFor(t, 0, 32767))
 		w.applyAreaCells(cellEffect{Spell: 2, Mode: areaModeBlast}, rule, []uint16{0x0a0a})
 		if got, want := 10000-w.entities[0].HP, 600/(side*side); got != want {
@@ -125,10 +147,17 @@ func TestModDamageFireBallDividesWholeComponents(t *testing.T) {
 }
 
 func TestModDamageBuildingKeepsWholeRollLessFive(t *testing.T) {
-	w := structureAreaWorld(t, []Structure{{ID: 1, Field42: 10000, MaxHealth: 10000, Width: 1, Height: 1, Attach: 1}})
-	originalStream(w, crtStateFor(t, 32767))
-	w.applyStructureSpellAt(0, 0, SpellRule{ID: 1, Damaging: true, DamageMin: 300, DamageMax: 600}, 0)
-	if got := 10000 - w.structures[0].Field42; got != 595 {
-		t.Fatalf("building damage %d, want 600 minus five", got)
+	for _, tabled := range []bool{false, true} {
+		w := structureAreaWorld(t, []Structure{{ID: 1, Field42: 10000, MaxHealth: 10000, Width: 1, Height: 1, Attach: 1}})
+		rule := SpellRule{ID: 1, Damaging: true, DamageMin: 300, DamageMax: 600}
+		if tabled {
+			rule.DamageMin, rule.DamageMax = 30, 60
+			tabledDamage(t, w, 1)
+		}
+		originalStream(w, crtStateFor(t, 32767))
+		w.applyStructureSpellAt(0, 0, rule, 0)
+		if got := 10000 - w.structures[0].Field42; got != 595 {
+			t.Fatalf("tabled %v: building damage %d, want 600 minus five", tabled, got)
+		}
 	}
 }

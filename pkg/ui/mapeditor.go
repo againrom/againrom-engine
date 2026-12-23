@@ -170,12 +170,14 @@ type InspectionGoal struct {
 }
 
 // InspectionTable is the data of a table a page hosts in the popup's list
-// box: the head and the share (percent of the row) of each column, and the
-// rows.
+// box: the head and the share (percent of the row) of each column, the rows
+// and the chosen row, counted from 1, 0 for none: it is marked and scrolls
+// into view when it changes.
 type InspectionTable struct {
 	Heads  []string
 	Shares []int
 	Rows   []InspectionTableRow
+	Chosen int
 }
 
 // InspectionTableRow is a table row's text per column and the key of the

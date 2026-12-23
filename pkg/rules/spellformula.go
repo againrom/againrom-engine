@@ -28,6 +28,14 @@ const (
 	MaxDurationFactor int32 = 1000000
 )
 
+// OwnEntry is a table's entry that leaves its index to the spell's own law:
+// the lookup answers as if the spell had no table there. The mod file writes
+// it as OwnEntryWord.
+const (
+	OwnEntry     int32 = -1 << 31
+	OwnEntryWord       = "own"
+)
+
 func FormulaBounds(f SpellFormula) (lo, hi int32, entries int) {
 	switch f {
 	case FormulaPower:
@@ -101,7 +109,7 @@ func checkFormula(k SpellFormula, t []int32) error {
 		return fmt.Errorf("table has %d entries, want 1..%d", len(t), entries)
 	}
 	for i, v := range t {
-		if v < lo || v > hi {
+		if v != OwnEntry && (v < lo || v > hi) {
 			return fmt.Errorf("entry %d is %d, outside %d..%d", i, v, lo, hi)
 		}
 	}
@@ -122,7 +130,11 @@ func (r Rules) SpellFormulaAt(k SpellFormula, id uint16, index int32) (int32, bo
 	if t == nil {
 		return 0, false
 	}
-	return t[max(0, min(index, int32(len(t)-1)))], true
+	v := t[max(0, min(index, int32(len(t)-1)))]
+	if v == OwnEntry {
+		return 0, false
+	}
+	return v, true
 }
 
 func spellTablesEqual(a, b *spellTables) bool {

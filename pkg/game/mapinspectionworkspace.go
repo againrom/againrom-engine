@@ -467,9 +467,7 @@ var keyWords = map[string]string{
 	"layer": "editor.key.layer", "figure": "editor.key.figure", "selection": "editor.key.selection",
 	"off_false": "editor.key.off_false", "missions": "editor.key.missions", "cite": "editor.key.cite",
 	"rays": "editor.key.rays", "effect": "editor.key.effect", "heal_hostile": "editor.key.heal_hostile",
-	"self_cast": "editor.key.self_cast", "area_hits": "editor.key.area_hits", "power": "editor.key.power",
-	"damage_factor": "editor.key.damage_factor", "range_bonus": "editor.key.range_bonus",
-	"duration_factor": "editor.key.duration_factor", "magnitude": "editor.key.magnitude",
+	"self_cast": "editor.key.self_cast", "area_hits": "editor.key.area_hits",
 	"building.tavern": "editor.key.building.tavern",
 }
 

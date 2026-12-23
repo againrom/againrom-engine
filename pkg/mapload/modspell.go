@@ -362,13 +362,27 @@ func SpellGameProfileOf(t *Table) rules.SpellGameProfile {
 // damage_factor tables, read as a cast reads them. It reports false for a
 // spell the game lacks or one with no damage pair.
 func ModSpellDamage(t *Table, d mod.SpellData, target string, sums []int32) (pairs [][2]int64, ok bool) {
+	rule, r, ok := modSpellCast(t, d, target)
+	if !ok || !rule.Damaging {
+		return nil, false
+	}
+	for _, sum := range sums {
+		lo, hi := sim.SpellDamagePair(SpellGameOf(t), r, rule, sim.SpellPowerOf(r, rule, sum, 0))
+		pairs = append(pairs, [2]int64{lo, hi})
+	}
+	return pairs, true
+}
+
+// modSpellCast is the spell target as a cast under the mod rows d reads it:
+// its rule row and the rule set of the formula tables.
+func modSpellCast(t *Table, d mod.SpellData, target string) (rule sim.SpellRule, r sim.Rules, ok bool) {
 	spells, err := data.LoadSpells(t.spells())
 	if err != nil {
-		return nil, false
+		return rule, r, false
 	}
 	i := modSpellIndex(spells, target)
 	if i < 0 {
-		return nil, false
+		return rule, r, false
 	}
 	maxDamage := int64(mod.SpellMaxDamage)
 	if t.SpellArms != nil {
@@ -379,21 +393,68 @@ func ModSpellDamage(t *Table, d mod.SpellData, target string, sums []int32) (pai
 	if t.SpellArms != nil {
 		t.SpellArms(rows)
 	}
-	rule := rows[i]
-	if !rule.Damaging {
-		return nil, false
-	}
 	set, err := SpellFormulas(t, d)
 	if err != nil {
-		return nil, false
+		return rule, r, false
 	}
-	r, err := sim.Rules{}.WithSpellFormulas(set)
+	r, err = sim.Rules{}.WithSpellFormulas(set)
+	return rows[i], r, err == nil
+}
+
+// ModSpellTable is one formula table of a spell under a mod's rows. Own is
+// the spell row's table and Global the table for all spells, which stands
+// without it. Law is the spell's own law under the mod's columns as entries,
+// Stock the one of the game's spell (sim.OwnSpellFormula).
+type ModSpellTable struct {
+	Formula     rules.SpellFormula
+	Own, Global mod.SpellTable
+	Law, Stock  []int32
+
+	game        rules.SpellGame
+	rule, stock sim.SpellRule
+	rules       sim.Rules
+}
+
+// Cast is the number a cast takes at index: the interval under the mod and
+// the one of the game's own spell.
+func (s ModSpellTable) Cast(index int32) (played, stock [2]int64) {
+	played[0], played[1] = sim.SpellFormulaCast(s.game, s.rules, s.rule, s.Formula, index)
+	stock[0], stock[1] = sim.SpellFormulaCast(s.game, sim.Rules{}, s.stock, s.Formula, index)
+	return played, stock
+}
+
+// ModSpellTables are the formula tables the spell target takes under the mod
+// rows d, by the mod check's own rule, in the formulas' order; none for a
+// spell the game lacks.
+func ModSpellTables(t *Table, d mod.SpellData, target string) []ModSpellTable {
+	spells, err := data.LoadSpells(t.spells())
 	if err != nil {
-		return nil, false
+		return nil
 	}
-	for _, sum := range sums {
-		lo, hi := sim.SpellDamagePair(SpellGameOf(t), r, rule, sim.SpellPowerOf(r, rule, sum, 0))
-		pairs = append(pairs, [2]int64{lo, hi})
+	i := modSpellIndex(spells, target)
+	rule, r, ok := modSpellCast(t, d, target)
+	stock, _, has := modSpellCast(t, mod.SpellData{}, target)
+	if !ok || !has {
+		return nil
 	}
-	return pairs, true
+	var row mod.SpellRow
+	for _, held := range d.Rows {
+		if modSpellIndex(spells, held.Target) == i {
+			row = held
+		}
+	}
+	game, global := SpellGameOf(t), d.Global.Formulas()
+	var out []ModSpellTable
+	for n := range global {
+		f := rules.SpellFormula(n)
+		probe := mod.SpellRow{Range: row.Range}
+		probe.Formula(f).Set = true
+		own := row.Formula(f)
+		if _, msg := modSpellFormulaRefusal(game, spells[i], modSpellRule(t, i+1), probe); msg != "" && !own.Set {
+			continue
+		}
+		out = append(out, ModSpellTable{Formula: f, Own: *own, Global: global[n], Law: sim.OwnSpellFormula(game, rule, f),
+			Stock: sim.OwnSpellFormula(game, stock, f), game: game, rule: rule, stock: stock, rules: r})
+	}
+	return out
 }

@@ -375,3 +375,73 @@ func TestSpellsPageWritesTheChosenSpellsFieldsAndTheGlobals(t *testing.T) {
 		}
 	}
 }
+
+// A spell's damage table opens from its button on a row it has, a press on a
+// row of it chooses the row, an entry typed there leaves every other row to
+// the spell's own law, and the entry taken back takes the table out of the mod.
+// An entry written as a setting stays one while another is edited.
+func TestSpellsPageEditsATableByItsRows(t *testing.T) {
+	x, e, _ := spellsPage(t)
+	cell := catalogCell(t, e, "Fire_Arrow")
+	spellsPointer(e, cell, cell)
+	press := func(key string) {
+		if !e.FocusModField(key) || e.Key("enter") != nil {
+			t.Fatalf("%s takes no press", key)
+		}
+	}
+	damage := func() []int32 {
+		d, err := mod.ParseSpells("m", mod.SpellsFile, []byte(spellsSource(e)), nil)
+		if err != nil || len(d.Rows) != 1 {
+			t.Fatalf("%v: %s", err, spellsSource(e))
+		}
+		return d.Rows[0].DamageFactor.Vals
+	}
+	press("table.power")
+	typeSpellsField(t, e, "table.step", "400")
+	press("table.back")
+	press("table.damage_factor")
+	typeSpellsField(t, e, "spell.entry", "900")
+	if vals := damage(); len(vals) != rules.MaxFormulaEntries || vals[255] != 900 {
+		t.Fatalf("the shown last row wrote %v", vals)
+	}
+	typeSpellsField(t, e, "spell.entry", "")
+	typeSpellsField(t, e, "table.step", "0")
+	var list image.Rectangle
+	for n := range 40 {
+		if r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: n}); ok && r.Dy() > list.Dy() {
+			list = r
+		}
+	}
+	spellsPointer(e, list, list)
+	step := e.Document().Edits.(*mapInspectionEdits).spellStep
+	if step == 0 {
+		t.Fatalf("a press in the table at %v chooses no row", list)
+	}
+	typeSpellsField(t, e, "spell.entry", "900")
+	vals := damage()
+	if len(vals) != step+2 || vals[step] != 900 {
+		t.Fatalf("row %d of the written table: %v", step, vals)
+	}
+	for i, v := range vals {
+		if i != step && v != rules.OwnEntry {
+			t.Fatalf("the untouched row %d holds %d", i, v)
+		}
+	}
+	typeSpellsField(t, e, "spell.entry", "")
+	if src := spellsSource(e); strings.Contains(src, "damage_factor") {
+		t.Fatalf("the entry taken back leaves the table:\n%s", src)
+	}
+
+	src := []byte("[[spell]]\ntarget = \"Fire_Arrow\"\ndamage_factor = [\"@k\", 40, 50]\n")
+	d, err := mod.ParseSpells("m", mod.SpellsFile, src, func(string) (int64, bool) { return 33, true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setSpellTable(x.contextBase().table, &d, "Fire_Arrow", rules.FormulaDamage, 1, "77"); err != nil {
+		t.Fatal(err)
+	}
+	table := d.Rows[0].DamageFactor
+	if !slices.Equal(table.Vals, []int32{33, 77, 50}) || !slices.Equal(table.Settings, []string{"k", "", ""}) {
+		t.Fatalf("an edit beside a setting gives %+v", table)
+	}
+}

@@ -237,7 +237,7 @@ func (e *MapEditor) modAction(key, value string) error {
 	if e.graphEditing() && (key == "AutoGetMission" || slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key })) {
 		scope = e.modFieldScope()
 	}
-	if own := modPageScope(e.modPage); own != "" && slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key }) {
+	if own := modPageScope(e.modPage); own != "" && (slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key }) || slices.Contains(e.obj.tableKeys, key)) {
 		scope = own
 	}
 	return e.modSetField(scope, key, value)

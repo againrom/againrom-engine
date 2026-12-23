@@ -317,10 +317,8 @@ func SpellCaptionOf(rule SpellRule, c SpellCharacteristics) (SpellCaption, int64
 		} else {
 			v = int64(row.magnitude(0, c.Power))
 		}
-		if row.caption.negate {
-			v = -v
-		}
-	} else if kind == SpellCaptionLight {
+	}
+	if row.caption.negate {
 		v = -v
 	}
 	if kind == SpellCaptionProtection {

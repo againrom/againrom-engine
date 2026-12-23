@@ -72,6 +72,10 @@ type SpellRule struct {
 	// itemCast marks a scroll or weapon release, which the second game's
 	// Stone Curse duration reads (R2-ENGINE-025).
 	itemCast bool
+	// pairFixed marks an area's pair already divided by the struck unit's
+	// footprint: the columns are the pair itself, and no table or power scales
+	// it again. pairWhole is the route the undivided pair took.
+	pairFixed, pairWhole bool
 	// struckAlone marks a weapon's spell that lands its effect on the struck
 	// unit without its area.
 	struckAlone bool
@@ -421,29 +425,15 @@ func (w *World) curseEarth(ti int, rule SpellRule) int32 {
 // Stone Curse reads the victim's Earth protection (MAGIC-SING-019).
 func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, int32, uint16, EffectMode) {
 	arm := spellArmOf(rule.arm())
-	// Magnitudes read the low byte; Poison and durations the signed word.
 	low := int32(uint8(power))
 	if own := arm.own; own.kind != EffectNone {
 		if (own.kind == EffectBless || own.kind == EffectCurse) && w.sessionBlessRules() {
 			return own.kind, 0, uint16(power << 4), EffectDuration
 		}
-		mag := int32(1)
-		if own.scaled {
-			mag = ownScaledMagnitude(low)
-			if m, ok := magnitudeUnder(w.rules, rule, low); ok {
-				mag = m
-			}
-		}
-		return own.kind, mag, spellDurationOf(w.spellRow(), w.rules, rule, power, durationEffect), EffectDuration
+		return own.kind, w.spellRow().pointMagnitude(w.rules, rule, power), spellDurationOf(w.spellRow(), w.rules, rule, power, durationEffect), EffectDuration
 	}
 	kind, mode := rule.EffectKind, rule.EffectMode
-	mag, duration := rule.EffectMagnitude, spellDurationOf(w.spellRow(), w.rules, rule, power, durationEffect)
-	if arm.magnitude != nil {
-		mag = arm.magnitude(mag, low)
-	}
-	if arm.poisonScaled {
-		mag = poisonMagnitudeUnder(w.spellRow(), w.rules, rule, power)
-	}
+	mag, duration := w.spellRow().pointMagnitude(w.rules, rule, power), spellDurationOf(w.spellRow(), w.rules, rule, power, durationEffect)
 	if arm.stoneCurse {
 		// The magnitude is the row's own column (MAGIC-EFFECT-015); Earth
 		// protection scales the duration (MAGIC-SING-019).
@@ -461,9 +451,6 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 			duration = curseCeilingWord(secondCurseCeiling(power, w.curseEarth(ti, rule), rule.itemCast))
 			mode |= EffectDuration
 		}
-	}
-	if m, ok := magnitudeUnder(w.rules, rule, low); ok && arm.formulaMagnitude {
-		mag = m
 	}
 	if second := w.spellRow().second(rule); second.versusTicks && w.sessionBlessRules() {
 		duration = uint16(power << 4)
@@ -1194,11 +1181,14 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 // payloadPair is the base and spread a damage, heal or drain cast of ci rolls
 // at power. Under the session's Bless rules a blessed caster's pair is four
 // times as large in 8 bits, before any of the three arms reads it
-// (R2-ENGINE-4264, R2-ENGINE-5610).
+// (R2-ENGINE-4264, R2-ENGINE-5610). A whole mod pair stays whole (DIV-3002).
 func (w *World) payloadPair(ci int, rule SpellRule, power int32) (base, spread int64) {
 	base, spread = w.spellRow().damageUnder(w.rules, rule, power)
 	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
 		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
+			if w.spellRow().wholeDamage(w.rules, rule, power) {
+				return base * 4, max(spread, 0) * 4
+			}
 			return (base * 4) & 0xff, (max(spread, 0) * 4) & 0xff
 		}
 	}

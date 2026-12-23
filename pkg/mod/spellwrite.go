@@ -59,17 +59,24 @@ func spellSourceRows(d SpellData) ([]sourceRow, error) {
 		return q
 	}
 	num := func(v int32) string { return strconv.Itoa(int(v)) }
-	list := func(vals []int32) string {
-		parts := make([]string, len(vals))
-		for i, v := range vals {
-			parts[i] = num(v)
+	list := func(t SpellTable) string {
+		parts := make([]string, len(t.Vals))
+		for i, v := range t.Vals {
+			switch {
+			case v == rules.OwnEntry:
+				parts[i] = str("entry", rules.OwnEntryWord)
+			case i < len(t.Settings) && t.Settings[i] != "":
+				parts[i] = str("entry", "@"+t.Settings[i])
+			default:
+				parts[i] = num(v)
+			}
 		}
 		return "[" + strings.Join(parts, ", ") + "]"
 	}
 	tables := func(pairs []missionPair, set [5]SpellTable) []missionPair {
 		for f := range set {
 			if set[f].Set {
-				pairs = append(pairs, missionPair{rules.SpellFormula(f).String(), list(set[f].Vals)})
+				pairs = append(pairs, missionPair{rules.SpellFormula(f).String(), list(set[f])})
 			}
 		}
 		return pairs

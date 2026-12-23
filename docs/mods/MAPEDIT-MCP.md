@@ -286,6 +286,14 @@ empty text and inherits.
 | `import_mod_asset` | `kind`, `path`, or `confirmed` alone | W's import of a file of the computer into the mod's assets, through the package scope's import key: `assets/KIND/NAME`, NAME the file's name in lower case, `kind` one of `items`, `bodies`, `speakers`, `towns`, `spells`; one undo step, written by the save. A file the kind's reader refuses is refused in its words. A file the mod holds under that name asks `import-replace` in `asks` and nothing changes; `confirmed` true answers it and is refused with no question pending. The result's `imported` is W's note naming the file. |
 | `move_old_files` | `{}` | W's Move old paths button: the files the mod's rows name on old paths are copied to their places, the rows rewritten and the old files removed in the mod's folder at once; the undo history ends there. Refused over unsaved changes, in W's words. The result's `moved` is W's note. |
 
+A spell's formula tables are fields of its row: `read_spells` gives `power`, `damage_factor`, `range_bonus`,
+`duration_factor` and `magnitude` for each table the spell reads, and `write_spells` takes each as its whole
+list parted by commas, numbers and `own` (the spell's own rule at that row), empty to remove the table. `set_mod_field` with scope `spells` does what the
+page does with the chosen spell: `table.KEY` opens a table, `table.step` with a row number chooses its row,
+`spell.entry` sets that row's entry (empty takes it back), `table.back` leaves it. While a table is open
+`mod_fields` lists its rows as lines: the index, the entry, the game's entry, then the number a cast takes
+with the mod and in the game where the entry is a factor.
+
 `import_mod_rows` takes `from_mod` (another mod's folder), `page` (`items`, `spells`, `towns`, `bodies`,
 `companions`, `settings`, `speakers`, `globals`), `keys` (row keys of that page in `from_mod`, as
 `read_<page>` lists them there) and optional `rename` (an object, row key of `from_mod` to key here),
@@ -312,7 +320,7 @@ import's question, then `call it again with the same arguments and replace true 
 copied (terrain grounds, characters, screens, town offers, a body for a weapon, files), and a row showing
 any other line or action, as `row "<key>" shows <field> (<value>), which the <page> page cannot write`:
 a body, join or speaker that is `off`, a speaker's `bound`, and `kept`, the keys of the row's file no page
-writes (a spell's `rays`, `effect`, `self_cast` and the other formula keys, an armour's `layer` or
+writes (a spell's `rays`, `effect`, `heal_hostile`, `self_cast` or `area_hits`, an armour's `layer` or
 `figure`, a body's `selection`, a town's `description`, `hooks`, `offers`, `missions` or `cite`). `dry`
 refuses the same.
 

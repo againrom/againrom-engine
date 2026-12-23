@@ -74,7 +74,7 @@ func (s *mapInspectionEdits) modPageEdit(p *pageRows, key, value string) (*ui.In
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if !slices.Contains(p.free, key) {
+	if !slices.ContainsFunc(p.free, func(k string) bool { return k == key || strings.HasSuffix(k, ".") && strings.HasPrefix(key, k) }) {
 		if err := s.modPageGate(); err != nil {
 			return nil, err
 		}
@@ -108,7 +108,8 @@ func modRowIDs(key string, parts int) (kind, id, field string, ok bool) {
 // scope, row help and add fields are its row of ui's page table
 // (ui.ModRowPageOf): its kinds of row in the page's order, its fields, the
 // page's own edit of one key in a draft step, the edit of a field pressed
-// on the page (nil: the draft step alone) with the keys that write nothing,
+// on the page (nil: the draft step alone) with the keys that write nothing
+// (one ending in a dot stands for every key it heads),
 // its held files and text lookup, whether a value goes untrimmed, and its
 // save gate (modRowsGate): the save word, which names the file and then the
 // reason, and the check of its records (nil: none).

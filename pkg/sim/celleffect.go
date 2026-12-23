@@ -716,7 +716,7 @@ func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
 		return false
 	}
 	_, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
-	if !w.spellRow().wholeDamageColumns(rule) {
+	if !w.spellRow().wholeDamage(w.rules, rule, areaPowerWord(e.Power)) {
 		spread = int64(uint8(spread))
 	}
 	return spread > 0
@@ -968,7 +968,8 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 					}
 					adjusted := rule
 					base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-					if !w.spellRow().wholeDamageColumns(rule) {
+					adjusted.pairFixed, adjusted.pairWhole = true, w.spellRow().wholeDamage(w.rules, rule, power)
+					if !adjusted.pairWhole {
 						base, spread = int64(uint8(base)), int64(uint8(spread))
 					}
 					adjusted.DamageMin = int32(base / (side * side))
@@ -1008,7 +1009,7 @@ func (w *World) applyStructureSpellAt(x, y int32, rule SpellRule, power int32) b
 
 func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-	if !w.spellRow().wholeDamageColumns(rule) {
+	if !w.spellRow().wholeDamage(w.rules, rule, power) {
 		base, spread = int64(uint8(base)), int64(uint8(spread))
 	}
 	// A zero spread suppresses the base; a positive spread rolls then loses five.
