@@ -32,6 +32,25 @@ type EffectFrame struct {
 	Width    int
 	Height   int
 	Pixels   []color.RGBA
+	// Own is set for a .256 sheet drawn through its own palette: the
+	// sheet's colours before the doubling, which the light's tint joins
+	// (SPR256-205). Pixels holds the frame at no tint.
+	Own []color.RGBA
+}
+
+// Tinted is the frame's image under a light tint. A frame without Own takes
+// none.
+func (f *EffectFrame) Tinted(tint [3]uint8) *image.RGBA {
+	if f.Own == nil || tint == ([3]uint8{}) {
+		return f.RGBA()
+	}
+	t := EffectFrame{Width: f.Width, Height: f.Height, Pixels: make([]color.RGBA, len(f.Own))}
+	for i, c := range f.Own {
+		if c.A != 0 {
+			t.Pixels[i] = SpriteRGBA(c, tint, 0, false)
+		}
+	}
+	return t.RGBA()
 }
 
 // RGBA is the frame as an image the window tier can upload: the same

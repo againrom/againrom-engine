@@ -222,10 +222,22 @@ func (g goldState) closed() goldState {
 		caret: g.caret, selStart: g.selStart, selEnd: g.selEnd, focus: g.focus}
 }
 
-// cancelGold drops every unsubmitted gold draft: the open editor, a held drag
-// share and the drag that carried it. Nothing reaches the simulation.
+// goldInHand reports a purse drag that holds a share.
+func (v *Viewer) goldInHand() bool {
+	return v.dragActive && v.dragCandKind == dragFromPack && v.gold.held > 0
+}
+
+// cancelGold drops the open gold editor and any unsubmitted draft. Gold held
+// in the hand stays there through Escape, F1 to F3 and a SAVE (MENU-485).
+// Nothing reaches the simulation.
 func (v *Viewer) cancelGold() {
 	if v == nil {
+		return
+	}
+	if v.goldInHand() {
+		held := v.gold.held
+		v.gold = v.gold.closed()
+		v.gold.held = held
 		return
 	}
 	v.gold = v.gold.closed()

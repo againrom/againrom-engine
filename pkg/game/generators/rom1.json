@@ -86,8 +86,8 @@
                 "within": ["level/0", "level/1", "level/2", "back", "forward"], "corner": true,
                 "cite": ["MENU-365", "TOWN-521", "DIV-1276"]},
     "focus": ["name", "hero/0", "hero/1", "hero/2", "hero/3", "back", "forward", "level/0", "level/1", "level/2"],
-    "keys": {"enter": "focused", "escape": "leave", "escape-sound": "chrgen/ok.wav", "typing": "focused", "focus-keys": true,
-             "double-click-forward": true, "cite": ["VIDEO-SFX-058", "MENU-143", "DIV-1493", "DIV-1507"]},
+    "keys": {"enter": "forward", "escape": "leave", "escape-sound": "chrgen/ok.wav", "typing": "always", "focus-keys": false,
+             "double-click-forward": true, "cite": ["VIDEO-SFX-058", "MENU-143", "MENU-488", "DIV-1507"]},
     "cite": ["TOWN-520", "TOWN-523"]
   },
   "detail": {

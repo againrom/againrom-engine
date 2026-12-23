@@ -381,13 +381,20 @@ func loadEffectFrames(src entrySource, addr string, kind sheetKind, shared bool,
 // when shared is set and through the sheet's own otherwise.
 func sheetEffectFrames(sheet *installSheet, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
 	table := sheet.ownTable()
+	own := table
 	if shared {
-		table = sharedTable
+		table, own = sharedTable, nil
 	}
 	if table != nil {
 		table = projectileShades(*table)
 	}
-	return sheet.effectFrames(table)
+	frames := sheet.effectFrames(table)
+	for i, f := range frames {
+		if own != nil {
+			f.Own = sheet.colors(i, own)
+		}
+	}
+	return frames
 }
 
 // projectileShades is a .256 projectile's colour table at shade row 0, which
@@ -434,8 +441,8 @@ func sharedProjectileTable(src terrain.EntrySource) *[256]color.RGBA {
 // It is nil when that table is missing or the stream will not decode.
 //
 // The format has no coverage, so an opaque pixel takes its entry at full
-// opacity and a hole stays the zero value. The own table's tint is not applied
-// (DIV-1454).
+// opacity and a hole stays the zero value. An own table also takes the light's
+// tint at the draw.
 func indexedEffectFrames(src terrain.EntrySource, addr string, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
 	return loadEffectFrames(src, addr, sheetKind256, shared, sharedTable)
 }

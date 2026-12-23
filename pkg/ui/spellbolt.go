@@ -267,12 +267,22 @@ func (v *Viewer) drawSpellArt(target imageTarget, placements []effectScreenRect,
 // effectImage is the frame's GPU texture, built on its first draw and cached
 // under the frame's own pointer. The loader puts one frame slice behind every
 // picture that names one file, so rows sharing a sheet share its textures. The
-// pixels come premultiplied from the frame's own RGBA.
+// pixels come premultiplied from the frame's own RGBA. A sheet with its own
+// palette is built again when the light's tint changes.
 func (v *Viewer) effectImage(f *terrain.EffectFrame) *ebiten.Image {
+	if tint := v.lightTint(); tint != v.effectTint {
+		for k, img := range v.effectImages {
+			if k.Own != nil {
+				img.Deallocate()
+				delete(v.effectImages, k)
+			}
+		}
+		v.effectTint = tint
+	}
 	if img, ok := v.effectImages[f]; ok {
 		return img
 	}
-	img := ebiten.NewImageFromImage(f.RGBA())
+	img := ebiten.NewImageFromImage(f.Tinted(v.effectTint))
 	if v.effectImages == nil {
 		v.effectImages = make(map[*terrain.EffectFrame]*ebiten.Image)
 	}

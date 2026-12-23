@@ -1132,6 +1132,7 @@ type Viewer struct {
 	// queried and culled but never drawn holds no map at all — staticImages'
 	// own rule, one sheet format over.
 	effectImages map[*terrain.EffectFrame]*ebiten.Image
+	effectTint   [3]uint8
 
 	messages messageList
 	// quests is the QUESTS card drawn over the message line (SetQuests),

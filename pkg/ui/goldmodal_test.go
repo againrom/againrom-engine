@@ -479,25 +479,29 @@ func TestParseGoldAmount(t *testing.T) {
 	}
 }
 
-// A save point's gesture cancel drops the editor, the held share and the drag
-// that carried it, and the release that follows requests nothing.
-func TestPurseGestureCancelSuppressesTheLaterRelease(t *testing.T) {
+// Gold held in the hand stays there through a save point's gesture cancel, and
+// the next release drops it or gives it back (MENU-485). The open editor is
+// dropped.
+func TestPurseGestureCancelKeepsTheGoldInHand(t *testing.T) {
 	a, v := purseApp(t)
 	g := purseGesture{t, a}
 	cx, cy := purseCenter(t, v)
 	g.press(cx, cy, false)
 	g.move(cx+3*TapSlop, cy, false)
-	if v.GoldHeld() == 0 {
+	held := v.GoldHeld()
+	if held == 0 {
 		t.Fatal("setup: nothing held")
 	}
 	v.cancelPointerGesture()
-	if v.GoldHeld() != 0 || v.dragActive {
-		t.Fatalf("held %d drag %v after the cancel", v.GoldHeld(), v.dragActive)
+	v.cancelGold()
+	if v.GoldHeld() != held || !v.dragActive {
+		t.Fatalf("held %d drag %v after the cancel, want %d", v.GoldHeld(), v.dragActive, held)
 	}
 	gx, gy := g.ground()
+	g.press(gx, gy, false)
 	g.release(gx, gy)
-	if req, ok := v.TakeGoldDrop(); ok {
-		t.Fatalf("the release after the cancel requested %+v", req)
+	if req, ok := v.TakeGoldDrop(); !ok || req.Amount != held {
+		t.Fatalf("the release after the cancel requested %+v %v, want %d", req, ok, held)
 	}
 
 	g.doubleClick(cx, cy)

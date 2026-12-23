@@ -829,6 +829,11 @@ func (v *Viewer) dropCellAt(x, y int) (int32, int32) {
 // dragIntent wrote them where the gesture began, which is the only tick on
 // which the modifier was consulted.
 func (v *Viewer) command(in appInput) ([]order, bool) {
+	// A press with gold already in the hand starts nothing: its release is
+	// the drag's own (MENU-485).
+	if v.goldInHand() && in.PrimaryPressed {
+		in.PrimaryPressed, in.PrimaryDouble, v.invGrab = false, false, true
+	}
 	defer v.syncMapViewport()
 	packCell, wornCell := v.invClickCell, v.invWornClickCell
 	if in.PrimaryPressed || in.SecondaryPressed {
