@@ -9,15 +9,30 @@ import (
 // above 1, and the slot of the first type-5 record, in file order, whose name
 // is exactly Self, 0 for none (R2-ENGINE-4044).
 func SelfMark(m *alm.Map) (runs bool, self uint32) {
-	if m == nil {
+	if self = playerNamed(m, "Self"); self == 0 {
 		return false, 0
 	}
+	return m.Meta.Word70 > 1, self
+}
+
+// RosterMarks are the slots of the map Players a network seat's relations come
+// from (R2-ENGINE-4864).
+func RosterMarks(m *alm.Map) sim.RosterMarks {
+	return sim.RosterMarks{Self: playerNamed(m, "Self"), Red: playerNamed(m, "Red"), Blue: playerNamed(m, "Blue")}
+}
+
+// playerNamed is the slot of the first type-5 record named exactly name, 0 for
+// none.
+func playerNamed(m *alm.Map, name string) uint32 {
+	if m == nil {
+		return 0
+	}
 	for i, g := range m.Groups {
-		if g.Name == "Self" {
-			return m.Meta.Word70 > 1, uint32(i + 1)
+		if g.Name == name {
+			return uint32(i + 1)
 		}
 	}
-	return false, 0
+	return 0
 }
 
 // Outposts is what the map gives the type-10 pass: the gate, type-0 dword

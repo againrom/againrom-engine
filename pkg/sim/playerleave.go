@@ -66,14 +66,15 @@ func (w *World) leavePass() {
 	}
 }
 
-// removePlayerUnits takes every unit player owns out of the world, living or
-// fallen, with what it wears and carries, and leaves no body, no sack and no
-// unit a later raise could take. Sacks, area effects and script references by
-// id stay.
+// removePlayerUnits takes every unit of player's list out of the world, living
+// or fallen, with what it wears and carries, and leaves no body, no sack and no
+// unit a later raise could take. His dead left that list for the dead list and
+// stay to their usual end (R2-ENGINE-5905). Sacks, area effects and script
+// references by id stay.
 func (w *World) removePlayerUnits(player uint32) {
 	var gone []EntityID
 	for i := range w.entities {
-		if w.entities[i].Owner != player {
+		if w.entities[i].Owner != player || terminalRegistryActor(&w.entities[i]) {
 			continue
 		}
 		w.takeOffMap(i)

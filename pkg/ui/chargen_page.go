@@ -25,6 +25,10 @@ type ChargenPresentation struct {
 	// LoaderPlate and LoaderColumn are the character page's board and
 	// column; nil where the description has no loader.
 	LoaderPlate, LoaderColumn image.Image
+	// LoaderArrows are its up and down arrows, under the pointer and held;
+	// FaceArrows the previous and next face of the detail page.
+	LoaderArrows [2][2]image.Image
+	FaceArrows   [2]image.Image
 	// Choices and Levels hold each hero's and level's state art, in the
 	// order the description lists it.
 	Choices     [4][3]image.Image
@@ -85,6 +89,8 @@ const (
 	chargenLevel1
 	chargenLevel2
 	chargenRestore
+	chargenFacePrevious
+	chargenFaceNext
 )
 
 // art is the presentation the model draws from, or nil.
@@ -329,7 +335,7 @@ var detailedHitOrder = func() []chargenControl {
 	for i := 0; i < generatorStats; i++ {
 		out = append(out, chargenStatMinus0+chargenControl(i), chargenStatPlus0+chargenControl(i))
 	}
-	return append(out, chargenBack, chargenReset, chargenRestore, chargenPlay)
+	return append(out, chargenBack, chargenReset, chargenRestore, chargenPlay, chargenFacePrevious, chargenFaceNext)
 }()
 
 func detailedControlRegion(l *GeneratorDescription, id chargenControl) image.Rectangle {
@@ -348,14 +354,22 @@ func detailedControlRegion(l *GeneratorDescription, id chargenControl) image.Rec
 				return cmd.Rect.Rectangle()
 			}
 		}
+	case id == chargenFacePrevious && l.Detail.Faces != nil:
+		return l.Detail.Faces.Previous.Rect.Rectangle()
+	case id == chargenFaceNext && l.Detail.Faces != nil:
+		return l.Detail.Faces.Next.Rect.Rectangle()
 	}
 	return image.Rectangle{}
 }
 
 // detailedControlRect is a control's rectangle; a skill's is its source patch
-// at its own origin in the column.
+// at its own origin in the column. The face arrows stand where the hero has
+// faces to choose from.
 func detailedControlRect(c *Chargen, id chargenControl) image.Rectangle {
 	l := c.layout()
+	if (id == chargenFacePrevious || id == chargenFaceNext) && len(c.faces()) == 0 {
+		return image.Rectangle{}
+	}
 	r := detailedControlRegion(l, id)
 	if id < chargenSkill0 || id > chargenSkill4 || l == nil || c.art() == nil {
 		return r
@@ -550,6 +564,10 @@ func chargenControlName(id chargenControl) (string, bool) {
 		return "play", true
 	case id == chargenRestore:
 		return "restore", true
+	case id == chargenFacePrevious:
+		return "previous face", true
+	case id == chargenFaceNext:
+		return "next face", true
 	case id >= chargenLevel0 && id <= chargenLevel2:
 		return fmt.Sprintf("difficulty %d", int(id-chargenLevel0)+1), true
 	case id >= chargenChoice0 && id <= chargenChoice3:
@@ -970,6 +988,11 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 			p.Font.Draw(dst, d.Preview.Missing, at.X, at.Y, d.Preview.MissingInk.RGBA())
 		}
 	})
+	for i, id := range []chargenControl{chargenFacePrevious, chargenFaceNext} {
+		if r := detailedControlRect(c, id); p.FaceArrows[i] != nil && !r.Empty() {
+			drawPicture(dst, p.FaceArrows[i], r.Min, r, pictureKeyBlack)
+		}
+	}
 	if p.Font != nil && d.Message != nil {
 		drawChargenMessage(dst, p.Font, d.Message.Rectangle(), c.message)
 	}

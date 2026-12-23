@@ -99,6 +99,7 @@ func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
 	w.endBlockedWaits()
 	groupActivities[w.game.activity].renew(w)
+	obs.endPart(PartActivating)
 	w.savedGroupPassTraced(obs, withdrawals)
 	w.standDownFromBodies()
 	w.joinSavedEngagedGroups()

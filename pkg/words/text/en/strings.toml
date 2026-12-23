@@ -1272,6 +1272,7 @@
 "editor.newmap.alts" = "Randomize heights"
 "editor.newmap.alts.off" = "Off"
 "editor.newmap.alts.on" = "On"
+"editor.newmap.tiles" = "Randomize tiles"
 "editor.tools.randomterrain" = "Random terrain (Ctrl+E)"
 "editor.tools.randomheights" = "Random heights (Ctrl+Shift+R)"
 "editor.keys.randomterrain" = "Ctrl+E: random tiles (Tools)"

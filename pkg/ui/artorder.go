@@ -160,6 +160,8 @@ func (v *Viewer) drawArt(target imageTarget) {
 			k.phase, k.cell, k.rank = artMainCell, s.Cell, 5
 		case SpellOverlayB:
 			k.phase, k.cell = artCloud, s.Cell
+		case SpellUnderlay:
+			k.phase, k.cell, k.rank = artMainCell, s.Cell, -1
 		default:
 			continue
 		}

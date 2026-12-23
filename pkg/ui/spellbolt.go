@@ -85,6 +85,7 @@ const (
 	SpellProjectiles SpellPass = iota
 	SpellOverlayA              // Fire/Earth, after static art in each main-sweep cell
 	SpellOverlayB              // Freezing/Poison, between projectiles and air bodies
+	SpellUnderlay              // steam, before the static art of its main-sweep cell
 )
 
 // SetSpellBolts hands the viewer this frame's spell objects, replacing whatever

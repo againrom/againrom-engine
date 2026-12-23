@@ -42,6 +42,8 @@ type chatAdapter struct {
 	replyTime time.Duration
 	// letterTime is how long a debug letter's line stands.
 	letterTime time.Duration
+	// timeUnit is the unit the turn statistics print their times in.
+	timeUnit time.Duration
 	// launchLine is what the launch flag submits; unlockOnLoad also submits it
 	// at a LOAD into a mission.
 	launchLine   string
@@ -83,7 +85,7 @@ var firstChat = chatAdapter{
 	},
 	keys: map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help: []string{"<Alt-h> Help", "<Alt-q> Safe mode", "<Alt-t> Script tracing", "<Alt-i> Turn statistics", "<Alt-d> Turn tracing", "<Alt-u> Mission units stats"},
-	echo: true, replyTime: 3 * time.Second, letterTime: 3 * time.Second, participantRule: true,
+	echo: true, replyTime: 3 * time.Second, letterTime: 3 * time.Second, timeUnit: time.Millisecond, participantRule: true,
 	launchLine: "#Chicken",
 }
 
@@ -122,7 +124,7 @@ var secondChat = chatAdapter{
 	hostOutsideCampaign: true, unlockGate: secondUnlock,
 	keys:      map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help:      []string{"<Alt-h> This help", "<Alt-q> Safe mode on/off", "<Alt-t> Script tracing on/off", "<Alt-i> Last turn full info", "<Alt-d> Turn timings debug", "<Alt-u> XP statistics"},
-	replyTime: 5 * time.Second, letterTime: 10 * time.Second, statistics: chatStatistics{recordless: secondRecordlessXP, oneBlank: true},
+	replyTime: 5 * time.Second, letterTime: 10 * time.Second, timeUnit: time.Microsecond, statistics: chatStatistics{recordless: secondRecordlessXP, oneBlank: true},
 	launchLine: secondUnlock, unlockOnLoad: true,
 }
 

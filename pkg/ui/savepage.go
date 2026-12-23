@@ -149,6 +149,8 @@ type SavePage struct {
 	rowFont  *text.Font
 	rowPitch int
 	rowLook  *listLook
+	// arrows step the list from the page's picture.
+	arrows []pageArrow
 	// Columns, when set, splits list row text on tabs across these column shares.
 	Columns []int
 	// columnsFromRow places columns after the first from the full row, so an

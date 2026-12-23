@@ -211,7 +211,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom2/menus.md` |
 | `docs/divergences/unknown/rom2/multiplayer.md` |
 | `docs/divergences/unknown/rom2/orders-by-kind.md` |
-| `docs/divergences/unknown/rom2/orders.md` |
 | `docs/divergences/unknown/rom2/saves-records.md` |
 | `docs/divergences/unknown/rom2/town-shop.md` |
 | `docs/divergences/unknown/rom2/town.md` |

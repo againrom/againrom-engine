@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -34,6 +35,9 @@ type Sack struct {
 	// heroes: a session hero's death added to the sack, the original's +0x44,
 	// so the session pass keeps it (R2-ENGINE-5559, R2-ENGINE-2508).
 	heroes bool
+	// laid is the sack's place in the order the session pass walks, later
+	// sacks higher; 0 is a sack of the map's own (R2-ENGINE-5773).
+	laid uint32
 }
 
 // SackTokenValue is Sack's own `+0x1c` rule (ITEM-SACK-010): gold plus the
@@ -272,7 +276,22 @@ func (w *World) pourSack(x, y int32, gold uint32, items []ItemInstance) {
 	w.sacks[j] = makeSack(x, y, gold, items)
 	// A Sack constructor takes the lowest clear runtime-id bit (SAV-1368).
 	w.sacks[j].runtimeID = w.allocateRuntimeID()
+	if w.runsSackPass() {
+		w.sacks[j].laid = w.lastSackLaid() + 1
+	}
 	w.registerPlacedSackCell(x, y)
+}
+
+// runsSackPass reports a map whose world pass culls ground sacks.
+func (w *World) runsSackPass() bool { return w.game.sessionSackPass && w.build.SessionMap }
+
+// lastSackLaid is the place of the newest sack.
+func (w *World) lastSackLaid() uint32 {
+	last := uint32(0)
+	for _, s := range w.sacks {
+		last = max(last, s.laid)
+	}
+	return last
 }
 
 // deathSackRefuses reports a cell whose sack a death bag merges nothing into:
@@ -308,7 +327,7 @@ func (w *World) playersOwnHero(e Entity) bool {
 // markHeroSack marks the sack at (x, y), which entity i's death just added to,
 // when i is a session hero on a map whose pass reads the mark.
 func (w *World) markHeroSack(i int, x, y int32) {
-	if !w.game.sessionSackPass || !w.build.SessionMap || !w.playersOwnHero(w.entities[i]) {
+	if !w.runsSackPass() || !w.playersOwnHero(w.entities[i]) {
 		return
 	}
 	if j := w.savedGroundIndex(x, y); j >= 0 {
@@ -370,16 +389,21 @@ func (w *World) discardSackAt(at int) bool {
 }
 
 // sessionSackPass is the second game's multiplayer ground-sack pass
-// (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks in list
-// order; then at 1/21 below it adds one sack: a SuperScroll under
-// sessionSackScroll, else 0..3 items in [10, 500], or 100..500 gold when none came.
+// (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks, the
+// oldest first (R2-ENGINE-5773); then at 1/21 below it adds one sack: a
+// SuperScroll under sessionSackScroll, else 0..3 items in [10, 500], or 100..500
+// gold when none came.
 func (w *World) sessionSackPass() {
-	if !w.game.sessionSackPass || !w.build.SessionMap {
+	if !w.runsSackPass() {
 		return
 	}
-	for at, limit := 0, w.sackCullLimit(); at < len(w.sacks) && len(w.sacks) > limit; {
-		if w.sacks[at].heroes || !w.discardSackAt(at) {
-			at++
+	if limit := w.sackCullLimit(); len(w.sacks) > limit {
+		oldest := slices.Clone(w.sacks)
+		slices.SortStableFunc(oldest, func(a, b Sack) int { return cmp.Compare(a.laid, b.laid) })
+		for _, s := range oldest {
+			if at := w.savedGroundIndex(s.X, s.Y); len(w.sacks) > limit && !s.heroes && at >= 0 {
+				w.discardSackAt(at)
+			}
 		}
 	}
 	if w.uniform(20) != 0 || len(w.sacks) >= w.sackCullLimit() || w.bounds.Width <= 20 || w.bounds.Height <= 20 {

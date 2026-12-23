@@ -265,8 +265,8 @@ func (w *World) clearTurnUnlessCasting(i int) {
 }
 
 // advanceTurns takes one rate step per eligible actor. The per-update guard
-// shares this budget with later producers. Stone Curse and off-map presence
-// freeze both the mover and the client run.
+// shares this budget with later producers. Stone Curse, off-map presence and
+// a sleeping Group (turnSleeps) freeze both the mover and the client run.
 func (w *World) advanceTurns() {
 	for i := range w.entities {
 		e := &w.entities[i]
@@ -277,7 +277,7 @@ func (w *World) advanceTurns() {
 			e.advanceDrawnTurn()
 			continue
 		}
-		if w.turnAlreadyStepped(e.ID) {
+		if w.turnAlreadyStepped(e.ID) || w.turnSleeps(i) {
 			continue
 		}
 		if e.Facing == e.DesiredFacing {
@@ -301,6 +301,16 @@ func (w *World) advanceTurns() {
 		e.TurnState.Counter++
 		e.advanceDrawnTurn()
 	}
+}
+
+// turnSleeps reports a turn in place that waits for its Group: a standing unit
+// with no walk, victim or cast is refused at zero progress before its prepared
+// order runs, so it keeps its angle until the Group is active again
+// (R2-ENGINE-5906, AI-364).
+func (w *World) turnSleeps(i int) bool {
+	e := &w.entities[i]
+	return !e.HasTarget && !e.HasAttackTarget && e.Transit == 0 && e.atLoadTurn() &&
+		!w.orderState(e).ownsBody() && w.groupSleeps(i)
 }
 
 // turnFault bounds persisted turn operands. Both facing bytes remain total

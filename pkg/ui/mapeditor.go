@@ -565,18 +565,33 @@ func (e *MapEditor) request(step leaveStep) error {
 	return e.openStep(step)
 }
 
-// openStep opens the map of step and lays the random heights it asks for
-// over it, through the random heights window's own command.
+// openStep opens the map of step, lays the random heights it asks for over it
+// and then redraws its tiles, through the two windows' own command: the
+// original's order (R2-ASSET-470, TERR-246).
 func (e *MapEditor) openStep(step leaveStep) error {
 	before := e.doc
-	if err := e.openMap(step.source); err != nil || step.heights == nil || e.doc == before {
+	if err := e.openMap(step.source); err != nil || e.doc == before {
 		return err
 	}
+	if step.heights != nil {
+		if err := e.layHeights(*step.heights); err != nil {
+			return err
+		}
+	}
+	if step.tiles {
+		_, err := e.commandRandomize(wholeMap{})
+		return err
+	}
+	return nil
+}
+
+// layHeights lays random heights over the open map; the zero settings are the
+// host's defaults.
+func (e *MapEditor) layHeights(r Relief) error {
 	h, ok := e.wholeMapHost()
 	if !ok {
 		return errNoEditHost
 	}
-	r := *step.heights
 	if r == (Relief{}) {
 		r = h.ReliefDefaults()
 	}

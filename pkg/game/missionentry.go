@@ -192,8 +192,13 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 		w.SeatHuman(slot)
 	}
 	if e.localRosterSlot() >= netSecondGameSeat {
-		_, self := mapload.SelfMark(ms.Map)
-		w.AdmitHumans(self, slots)
+		// No source here states a player's side, so every seat is on side 0,
+		// what the original stores for a record without one (R2-ENGINE-5902).
+		seats := make([]sim.HumanSeat, len(slots))
+		for i, slot := range slots {
+			seats[i].Slot = slot
+		}
+		w.AdmitHumans(mapload.RosterMarks(ms.Map), seats)
 	}
 	players, ok := w.CurrentPlayers()
 	if !ok {

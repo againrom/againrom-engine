@@ -3793,6 +3793,13 @@ func (a *App) activateChargenDetailed(c *Chargen, id chargenControl, pointer boo
 		a.chargenHoverText = ""
 	case id == chargenPlay:
 		a.playChargen(c)
+	case id == chargenFacePrevious, id == chargenFaceNext:
+		step := 1
+		if id == chargenFacePrevious {
+			step = -1
+		}
+		a.playUISound(UISoundCommonControl)
+		c.StepFace(step)
 	}
 }
 

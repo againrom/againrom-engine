@@ -109,6 +109,8 @@
     "card-shadow": {"ink": [8, 8, 8], "at": [1, 1], "cite": ["R2-ENGINE-388", "DIV-2770"]},
     "card-seam": {"key": "graphics/interface/chrgen/fullstatsr.bmp", "size": [16, 242], "rect": [160, 238, 176, 480], "keyed": true, "cite": ["R2-ENGINE-388", "DIV-3017"]},
     "doll": {"key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "rect": [480, 238, 640, 480], "cite": ["R2-ENGINE-286", "DIV-2770"]},
+    "faces": {"previous": {"key": "graphics/interface/ar1.bmp", "size": [32, 32], "rect": [481, 443, 513, 475], "keyed": true, "cite": ["R2-ENGINE-5900", "R2-ENGINE-286"]},
+      "next": {"key": "graphics/interface/ar2.bmp", "size": [32, 32], "rect": [599, 443, 631, 475], "keyed": true, "cite": ["R2-ENGINE-5900", "R2-ENGINE-286"]}, "cite": ["R2-ENGINE-5900", "R2-ENGINE-286"]},
     "column-rect": [160, 0, 480, 480],
     "skill-clip": [160, 0, 480, 480],
     "classes": [
@@ -197,6 +199,10 @@
     "value-ink": [255, 255, 224],
     "commands": [238, 240, 241, 78],
     "labels": [89, 244, 245, 246],
+    "arrows": [
+      {"hover": "graphics/interface/chrgen/loader/up/shine.bmp", "held": "graphics/interface/chrgen/loader/up/shine_on.bmp", "rect": [280, 0, 360, 60], "cite": ["R2-ENGINE-5901"]},
+      {"hover": "graphics/interface/chrgen/loader/down/shine.bmp", "held": "graphics/interface/chrgen/loader/down/shine_on.bmp", "rect": [280, 392, 360, 444], "cite": ["R2-ENGINE-5901"]}
+    ],
     "cite": ["R2-ENGINE-1840", "R2-ENGINE-1844", "owner"]
   },
   "tip-cycles": {

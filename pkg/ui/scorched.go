@@ -7,15 +7,18 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-// sceneryBurnTicks is how long a tree a fire reaches burns before its dead
-// form shows, in both games: the count the original holds the mark to
-// (R2-ENGINE-5525, DIV-1026).
-const sceneryBurnTicks = 22
+// sceneryBurnTicks is how long the flame stands over a tree a fire reaches and
+// scenerySteamTicks how long steam rises there on moving ground, in both games
+// (R2-ENGINE-5525, R2-ENGINE-5904, DIV-1026).
+const (
+	sceneryBurnTicks  = 22
+	scenerySteamTicks = 18
+)
 
-// SetScorchedCellsAt seeds a cold scene without replaying old fires, then delays
-// newly scorched trees while their installed flame overlay animates. It follows
-// the simulation tick, so pause and game speed also govern this presentation.
-// The display does not delay the world's fire history or damage.
+// SetScorchedCellsAt seeds a cold scene without replaying old fires. A newly
+// scorched tree shows its dead form from the first frame, under a flame that
+// follows the simulation tick, so pause and game speed also govern it
+// (R2-ENGINE-5904).
 func (v *Viewer) SetScorchedCellsAt(cells []uint16, tick uint64) {
 	if !v.scorchInitialized || tick < v.scorchTick {
 		v.scorchInitialized = true
@@ -34,7 +37,6 @@ func (v *Viewer) SetScorchedCellsAt(cells []uint16, tick uint64) {
 		old[cell] = true
 	}
 	burning := make(map[uint16]uint64)
-	ready := make([]uint16, 0, len(cells))
 	for _, cell := range cells {
 		born, active := v.burningScenery[cell]
 		if !old[cell] && v.destructibleScenery(cell) {
@@ -42,12 +44,10 @@ func (v *Viewer) SetScorchedCellsAt(cells []uint16, tick uint64) {
 		}
 		if active && tick-born < sceneryBurnTicks {
 			burning[cell] = born
-		} else {
-			ready = append(ready, cell)
 		}
 	}
 	v.scorchTick, v.scorchHistory, v.burningScenery = tick, slices.Clone(cells), burning
-	v.SetScorchedCells(ready)
+	v.SetScorchedCells(cells)
 }
 
 func (v *Viewer) destructibleScenery(cell uint16) bool {
@@ -63,13 +63,26 @@ func (v *Viewer) destructibleScenery(cell uint16) bool {
 	return c != nil && c.Dead != nil
 }
 
+// BurningTree is one cell whose tree still burns.
+type BurningTree struct {
+	Cell image.Point
+	// Age is the ticks since the fire came.
+	Age int
+	// Steams says steam rises there too: moving ground early in the fire.
+	Steams bool
+}
+
 // BurningScenery is ordered by the fire history, not by a presentation map.
-func (v *Viewer) BurningScenery() []image.Point {
-	var out []image.Point
+func (v *Viewer) BurningScenery() []BurningTree {
+	var out []BurningTree
 	for _, cell := range v.scorchHistory {
-		if _, ok := v.burningScenery[cell]; ok {
-			out = append(out, image.Pt(int(cell&255), int(cell>>8)))
+		born, ok := v.burningScenery[cell]
+		if !ok {
+			continue
 		}
+		at, age := image.Pt(int(cell&255), int(cell>>8)), int(v.scorchTick-born)
+		moving := terrain.IsWaterGroup(int(v.baseTileWords[at.Y*v.grid.Width+at.X]&0x1fff) >> 6)
+		out = append(out, BurningTree{Cell: at, Age: age, Steams: moving && age < scenerySteamTicks})
 	}
 	return out
 }

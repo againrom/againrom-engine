@@ -81,7 +81,8 @@ func TestSecondGameInactiveUnitStillExecutesExplicitMove(t *testing.T) {
 	}
 }
 
-// AI-350, AI-364, R2-ENGINE-2998. No claim states the turn (DIV-4908).
+// AI-350, AI-364, R2-ENGINE-2998. The turn here is the attack's: a turn in place
+// freezes (R2-ENGINE-5906).
 func TestSleepingGroupEndsWhatItBeganInBothGames(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		for _, tc := range []struct {

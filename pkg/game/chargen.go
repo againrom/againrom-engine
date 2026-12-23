@@ -259,6 +259,9 @@ func (f *FrontEnd) generatorSetup(setup *ui.ChargenSetup, start generatorStart) 
 	p := f.generatorRow()
 	setup.AcceptShowsTown = start == generatorStartTown
 	setup.DifficultyLocked = start == generatorStartCharacter
+	if start == generatorStartCharacter && f.Table != nil {
+		setup.Faces = f.Table.NPC.PlayerFaces()
+	}
 	for i, h := range f.generator().PreCreate.Heroes {
 		if i >= len(setup.Presets) {
 			break
@@ -639,6 +642,9 @@ func (f *FrontEnd) generatorParty(res ui.ChargenResult) []mapload.PartyMember {
 	if !ok {
 		// No row: the missing profile sets the class (HERO-164, UNIT-333).
 		mage = !profile.Fighter
+	}
+	if res.Face > 0 {
+		face = res.Face
 	}
 
 	spread := data.Spread{

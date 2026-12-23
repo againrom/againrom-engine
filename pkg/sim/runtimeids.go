@@ -147,10 +147,10 @@ func (w *World) sackRuntimeID(s Sack) uint32 {
 	return s.runtimeID
 }
 
-// keepSackRuntimeID carries old's runtime id, index and hero mark into its copy next:
+// keepSackRuntimeID carries old's runtime id, index, hero mark and age into its copy next:
 // a copy with no object row holds the id itself, one with a row leaves it there.
 func (w *World) keepSackRuntimeID(next *Sack, old Sack) {
-	next.runtimeID, next.heroes, next.Index = 0, old.heroes, 0
+	next.runtimeID, next.heroes, next.Index, next.laid = 0, old.heroes, 0, old.laid
 	if next.ObjectID == 0 {
 		next.runtimeID, next.Index = w.sackRuntimeID(old), old.Index
 	}

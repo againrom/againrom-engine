@@ -480,6 +480,9 @@ func (a *App) stepPage(v pageView, in appInput) {
 		v.ui.rowPressed = false
 		return
 	}
+	if in.PrimaryPressed && !v.confirming() && role.side.moves(f) && v.pressArrow(p) {
+		return
+	}
 	c, hit := v.controlAt(p)
 	box := a.pageListBox(v)
 	if !v.confirming() && !hit && (p.In(box.Rect) || p.In(box.Bar())) {

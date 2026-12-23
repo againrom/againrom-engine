@@ -293,3 +293,50 @@ func TestCurrentPlayerIdentityRenamePreservesExactValuesAndDispatch(t *testing.T
 		t.Fatal("renamed exact identity did not survive canonical transport", err)
 	}
 }
+
+// Two seats over a roster of Self, Red, Blue and one computer Player, by game
+// type and side: every type copies Self's relations, cooperative seats are at
+// 0, deathmatch and arena seats hostile, and a team is allied within its side
+// and with its own colour (R2-ENGINE-5902, R2-ENGINE-4864).
+func TestSeatsTakeTheRelationsOfTheirGameType(t *testing.T) {
+	const self, red, blue, computer, first, second = 1, 2, 3, 4, 6, 7
+	const allied = relationLocked | relationVision
+	for _, tc := range []struct {
+		name                     string
+		mode                     GameType
+		side                     bool
+		seats, withRed, withBlue byte
+	}{
+		{"cooperative", GameCooperative, false, 0, 0, 0},
+		{"deathmatch", GameDeathmatch, false, relationHostile, 0, 0},
+		{"arena", GameArena, false, relationHostile, 0, 0},
+		{"one team", GameTeamplay, false, allied, allied, relationHostile},
+		{"two teams", GameTeamplay, true, relationHostile, relationHostile, allied},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := secondGameActivityWorld(t, 1, 1)
+			w.SetBuildRules(BuildRules{SessionMap: true, SessionRounds: true, GameType: tc.mode})
+			for _, other := range []uint32{red, blue} {
+				w.relations.Set(self, other, 0)
+				w.relations.Set(other, self, 0)
+			}
+			w.relations.Set(self, computer, relationHostile)
+			w.relations.Set(computer, self, relationVision)
+			w.AdmitHumans(RosterMarks{Self: self, Red: red, Blue: blue},
+				[]HumanSeat{{Slot: first}, {Slot: second, Second: tc.side}})
+			for _, c := range []struct {
+				from, to uint32
+				want     byte
+			}{
+				{first, first, allied}, {first, second, tc.seats}, {second, first, tc.seats},
+				{second, red, tc.withRed}, {red, second, tc.withRed},
+				{second, blue, tc.withBlue}, {blue, second, tc.withBlue},
+				{second, computer, relationHostile}, {computer, second, relationVision}, {self, second, allied},
+			} {
+				if got := w.relations.Byte(c.from, c.to); got != c.want {
+					t.Errorf("relation of %d to %d is %#x, want %#x", c.from, c.to, got, c.want)
+				}
+			}
+		})
+	}
+}

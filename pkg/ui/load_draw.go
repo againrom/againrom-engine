@@ -139,6 +139,9 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	}
 	ground := page.pageGround
 	ground.paint(a, s.pix)
+	if hover && !v.confirming() {
+		v.drawArrows(s.pix, pointer)
+	}
 	commands := make([]pushButton, 0, len(page.Buttons)+1)
 	var plaques []panelButton
 	if art := page.plaques; art != nil {

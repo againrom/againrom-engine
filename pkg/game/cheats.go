@@ -29,6 +29,7 @@ type cheatConsole struct {
 	scriptTrace bool
 	turns       int
 	turnSum     time.Duration
+	statistics  turnStatistics
 	safe        bool
 	difficulty  mapload.Difficulty
 	failure     error
@@ -264,12 +265,6 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 		return sim.KnowledgeFull
 	}
 	return mw.world.KnowledgeLevel(e)
-}
-
-func (mw *mapWorld) cheatTurnStatistics() {
-	mw.cheatMessage("Last Turn Statistics:")
-	mw.cheatMessage(fmt.Sprintf("Turn: %d; active: %d", mw.world.Tick(), len(mw.world.Entities())))
-	mw.cheatMessage("Average Turn Statistics:")
 }
 
 // unitStatRow is one entity's part in the Mission units stats readout: its

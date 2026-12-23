@@ -4418,7 +4418,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// a value this tier keeps, never state on the world.
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
 	stepped := time.Now()
-	report := sim.StepReportedDeals(mw.world, cmds, &mw.deals)
+	part, endParts := mw.cheats.statistics.partClock()
+	report := sim.StepTimed(mw.world, cmds, &mw.deals, part)
+	endParts()
 	mw.world.SetEquipmentClassRule(nil)
 	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {

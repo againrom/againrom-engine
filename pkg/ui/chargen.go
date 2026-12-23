@@ -69,6 +69,9 @@ type ChargenSetup struct {
 	// DifficultyLocked draws the three difficulty controls disabled: no
 	// pointer hit, no keyboard focus, no selection. The draft keeps Normal.
 	DifficultyLocked bool
+	// Faces are the faces the detail page's arrows step through, by sex and
+	// then class; an empty list has no arrows. The first is the preset's own.
+	Faces [2][2][]int32
 	// Preview projects a legal detailed draft without opening a mission. The
 	// callback owns the game-side derivation; this model only replaces its
 	// complete cached answer after an accepted edit.
@@ -242,6 +245,9 @@ type ChargenResult struct {
 	Name       string
 	Choices    []int
 	Stats      []int
+	// Face is the face the arrows chose, 0 before a click: the preset's own
+	// (R2-ENGINE-5900).
+	Face int
 }
 
 const chargenMissingCost = math.MaxInt32
@@ -283,6 +289,10 @@ type Chargen struct {
 	// skillLit is the skill a lingering hover keeps lit and skillHovered
 	// the skill under the pointer at the last step, -1 for none.
 	skillLit, skillHovered int
+	// faceIndex is the place in the face list, and faceStepped whether an
+	// arrow was clicked since the page opened.
+	faceIndex   int
+	faceStepped bool
 	// statHeld is whether the left button is held this frame (MENU-138).
 	statHeld bool
 	// The loop layers' members and paint stamps, and the sparkle's run.
@@ -526,6 +536,7 @@ func (c *Chargen) Forward() {
 func (c *Chargen) enterDetailed() {
 	c.detailTip, c.detailStep, c.cycleDraw = c.setup.TipsOn, 0, -1
 	c.skillLit, c.skillHovered = -1, -1
+	c.faceIndex, c.faceStepped = 0, false
 }
 
 // noteSkillHover records the control under the pointer. Entering a skill
@@ -1053,7 +1064,34 @@ func (c *Chargen) Result() (ChargenResult, bool) {
 	if c.clan != "" {
 		name += c.setup.ClanSeparator + c.clan
 	}
-	return ChargenResult{Name: name, Choices: choices, Stats: stats, Difficulty: c.Difficulty()}, true
+	face := 0
+	if faces := c.faces(); c.faceStepped && len(faces) != 0 {
+		face = int(faces[c.faceIndex%len(faces)])
+	}
+	return ChargenResult{Name: name, Choices: choices, Stats: stats, Difficulty: c.Difficulty(), Face: face}, true
+}
+
+// faces is the showing hero's face list.
+func (c *Chargen) faces() []int32 {
+	if c == nil || len(c.choiceIndex) < 2 {
+		return nil
+	}
+	sex, class := c.choiceIndex[0], c.choiceIndex[1]
+	if sex < 0 || sex > 1 || class < 0 || class > 1 {
+		return nil
+	}
+	return c.setup.Faces[sex][class]
+}
+
+// StepFace moves the face by d along its list, round both ends.
+func (c *Chargen) StepFace(d int) bool {
+	n := len(c.faces())
+	if n == 0 || c.stage != DetailedStage {
+		return false
+	}
+	c.faceIndex, c.faceStepped = ((c.faceIndex+d)%n+n)%n, true
+	c.rebuildPreview()
+	return true
 }
 
 // TipPanel is the showing page's tip popup: pre-create with its step's row

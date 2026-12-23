@@ -68,6 +68,58 @@ type pageBackdrop struct {
 	plateBox, columnBox, seamBox image.Rectangle
 }
 
+// pageArrow is a picture that steps the list by one row on its press. It shows
+// under the pointer alone, and only with a row beyond (R2-ENGINE-5901).
+type pageArrow struct {
+	rect        image.Rectangle
+	step        int
+	hover, held image.Image
+}
+
+// pageArrowLatch is the first arrow's latch id, over every row's.
+const pageArrowLatch = 1 << 30
+
+// beyond reports a row the arrow can step to.
+func (r pageArrow) beyond(l *Picker) bool {
+	if l == nil {
+		return false
+	}
+	at := l.Selection() + r.step
+	return at >= 0 && at < l.Len()
+}
+
+// pressArrow steps the list by the arrow under p and reports whether one took
+// the press.
+func (v pageView) pressArrow(p image.Point) bool {
+	for i, r := range v.page.arrows {
+		if p.In(r.rect) {
+			v.ui.rowPressed = false
+			v.ui.press.Press(pageArrowLatch+i, true)
+			if r.beyond(v.list) {
+				v.list.Move(r.step)
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// drawArrows draws the lit arrow under p.
+func (v pageView) drawArrows(dst *image.RGBA, p image.Point) {
+	for i, r := range v.page.arrows {
+		if !p.In(r.rect) || !r.beyond(v.list) {
+			continue
+		}
+		pic := r.hover
+		if v.ui.press.Pressed(pageArrowLatch + i) {
+			pic = r.held
+		}
+		if pic != nil {
+			drawPicture(dst, pic, r.rect.Min, r.rect, pictureSrc)
+		}
+	}
+}
+
 // pagePreview supplies the selected row's count labels, card and figure.
 type pagePreview struct {
 	art    *ChargenPresentation
@@ -100,6 +152,10 @@ func (c *CharacterFrame) place(p *SavePage, del bool) {
 		plate: c.Art.LoaderPlate, plateBox: lo.Plate.Rect.Rectangle(),
 		column: c.Art.LoaderColumn, columnBox: lo.Column.Rect.Rectangle(),
 		seam: c.Art.CardSeam, seamBox: paneRect(c.Art.Layout.Detail.CardSeam),
+	}
+	p.arrows = nil
+	for i, arrow := range lo.Arrows {
+		p.arrows = append(p.arrows, pageArrow{rect: arrow.Rect.Rectangle(), step: 2*i - 1, hover: c.Art.LoaderArrows[i][0], held: c.Art.LoaderArrows[i][1]})
 	}
 	p.plaques = c.Art
 	p.preview = &pagePreview{art: c.Art, labels: [4]string(c.Words[characterCommands:]), empty: c.Empty}

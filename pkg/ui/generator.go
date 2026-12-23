@@ -284,9 +284,28 @@ type GeneratorLoader struct {
 	ValueInk GeneratorInk           `json:"value-ink"`
 	// Commands are the main text rows of Accept, Delete, Rename and Cancel
 	// on the detail page's four plaques; Labels those of the four counts.
-	Commands [4]int   `json:"commands"`
-	Labels   [4]int   `json:"labels"`
-	Cite     []string `json:"cite"`
+	Commands [4]int `json:"commands"`
+	Labels   [4]int `json:"labels"`
+	// Arrows step the selected row up and down.
+	Arrows [2]GeneratorArrow `json:"arrows"`
+	Cite   []string          `json:"cite"`
+}
+
+// GeneratorArrow is one arrow of the character list: its picture under the
+// pointer and its picture while held, both the size of its rectangle.
+type GeneratorArrow struct {
+	Hover string        `json:"hover"`
+	Held  string        `json:"held"`
+	Rect  GeneratorRect `json:"rect"`
+	Cite  []string      `json:"cite"`
+}
+
+// GeneratorFaces are the two arrows on the figure's panel that choose the face
+// of a new network character.
+type GeneratorFaces struct {
+	Previous GeneratorPane `json:"previous"`
+	Next     GeneratorPane `json:"next"`
+	Cite     []string      `json:"cite"`
 }
 
 // GeneratorLoaderLine is one count on the board: its label and its value,
@@ -455,6 +474,7 @@ type GeneratorDetail struct {
 	CardSeam    *GeneratorPane       `json:"card-seam"`
 	Doll        GeneratorPane        `json:"doll"`
 	DollSeam    *GeneratorPane       `json:"doll-seam"`
+	Faces       *GeneratorFaces      `json:"faces"`
 	ColumnRect  GeneratorRect        `json:"column-rect"`
 	SkillClip   GeneratorRect        `json:"skill-clip"`
 	Classes     []GeneratorClass     `json:"classes"`

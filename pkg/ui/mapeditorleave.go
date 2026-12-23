@@ -14,6 +14,7 @@ type leaveStep struct {
 	workspace bool
 	closeMap  bool    // close the open map shown, the other open maps stay
 	heights   *Relief // random heights to lay over the opened map
+	tiles     bool    // redraw the opened map's tiles among their look-alikes
 }
 
 // The question's buttons, in order.

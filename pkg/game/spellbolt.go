@@ -366,23 +366,31 @@ func (mw *mapWorld) boltDraws(ents []sim.Entity) []ui.SpellBolt {
 	return append(out, mw.areaEffectDraws(mw.world.CellEffects(), ents)...)
 }
 
+// firewallPicture and steamPicture are the projectile pictures over and under a
+// burning tree, played once at two ticks a frame (R2-ENGINE-5904).
+const (
+	firewallPicture = 15
+	steamPicture    = 8
+)
+
 func (mw *mapWorld) burningSceneryDraws() []ui.SpellBolt {
 	if mw.view == nil {
 		return nil
 	}
 	var out []ui.SpellBolt
-	// Reuse the installed stationary fire sheet and its established cell phase.
-	sheet := mw.projectiles.Sheet(15)
-	if sheet == nil {
-		return nil
-	}
-	for _, cell := range mw.view.BurningScenery() {
-		frame, ok := terrain.OverlayFrame(terrain.WallFireSpell, sheet.Phases, int(mw.world.Tick()), cell.X, cell.Y)
-		if ok && sheet.Frame(frame) != nil {
-			out = append(out, ui.SpellBolt{Cell: cell, To: cell,
-				Pos:   image.Pt(cell.X*ui.ShotScale, cell.Y*ui.ShotScale),
-				Sheet: sheet, Frame: frame, Pass: ui.SpellOverlayA})
+	add := func(tree ui.BurningTree, picture int, pass ui.SpellPass) {
+		sheet, frame := mw.projectiles.Sheet(picture), tree.Age/2
+		if sheet != nil && sheet.Frame(frame) != nil {
+			out = append(out, ui.SpellBolt{Cell: tree.Cell, To: tree.Cell,
+				Pos:   image.Pt(tree.Cell.X*ui.ShotScale, tree.Cell.Y*ui.ShotScale),
+				Sheet: sheet, Frame: frame, Pass: pass})
 		}
+	}
+	for _, tree := range mw.view.BurningScenery() {
+		if tree.Steams {
+			add(tree, steamPicture, ui.SpellUnderlay)
+		}
+		add(tree, firewallPicture, ui.SpellOverlayA)
 	}
 	return out
 }

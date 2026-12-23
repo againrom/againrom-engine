@@ -33,33 +33,75 @@ func (w *World) SeatHuman(slot uint32) {
 	}
 }
 
-// AdmitHumans gives each human seated above the map's roster the relations of
-// the roster's Self entry at slot self, both ways with slots 2 to 15; Self
-// gives it sight, and two seats are at 0 both ways (R2-ENGINE-5555,
-// R2-ENGINE-2073). A roster with no Self, self 0, admits with none. The
-// Russian server's deathmatch copies nothing: a seat and a computer Player
-// start hostile both ways (R2-ENGINE-4443, R2-ENGINE-4442).
-func (w *World) AdmitHumans(self uint32, seats []uint32) {
-	joins := w.build.SessionRounds && w.build.SessionMap && w.build.GameType == GameDeathmatch
-	for _, seat := range seats {
-		for slot := uint32(1); joins && slot <= 16; slot++ {
-			if !slices.Contains(seats, slot) {
-				w.relations.Set(slot, seat, relationHostile)
-				w.relations.Set(seat, slot, relationHostile)
-			}
-		}
-		if self != 0 && !joins {
-			for slot := uint32(2); slot <= 15; slot++ {
-				w.relations.Set(slot, seat, w.relations.Byte(slot, self))
-				w.relations.Set(seat, slot, w.relations.Byte(self, slot))
-			}
-			w.relations.Set(self, seat, relationLocked|relationVision)
-		}
-		for _, other := range seats {
-			w.relations.Set(seat, other, 0)
-		}
-		w.relations.Set(seat, seat, relationLocked|relationVision)
+// RosterMarks are the slots of the map Players a seat's relations come from, 0
+// for one the map does not hold.
+type RosterMarks struct{ Self, Red, Blue uint32 }
+
+// HumanSeat is one human seated above the map's roster. Second is his side in
+// team play: the original reads it from the record that admits him
+// (R2-ENGINE-5902), false being side 0.
+type HumanSeat struct {
+	Slot   uint32
+	Second bool
+}
+
+// relationAllied is an ally who shares his sight.
+const relationAllied = relationLocked | relationVision
+
+// AdmitHumans gives each seat the relations of the roster's Self entry, both
+// ways with slots 2 to 15, and Self's alliance (R2-ENGINE-5555,
+// R2-ENGINE-2073, R2-ENGINE-5902). Under the Russian server's rules a roster
+// with no Self leaves a deathmatch seat and a computer hostile
+// (R2-ENGINE-4442), and in team play side 0 is allied with Red and hostile to
+// Blue, side 1 the reverse (R2-ENGINE-4864).
+func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat) {
+	mode := GameCooperative
+	if w.build.SessionRounds && w.build.SessionMap {
+		mode = w.build.GameType
 	}
+	both := func(a, b uint32, relation byte) {
+		w.relations.Set(a, b, relation)
+		w.relations.Set(b, a, relation)
+	}
+	for _, s := range seats {
+		seat := s.Slot
+		for slot := uint32(1); roster.Self == 0 && mode == GameDeathmatch && slot <= 16; slot++ {
+			both(slot, seat, relationHostile)
+		}
+		if roster.Self != 0 {
+			for slot := uint32(2); slot <= 15; slot++ {
+				w.relations.Set(slot, seat, w.relations.Byte(slot, roster.Self))
+				w.relations.Set(seat, slot, w.relations.Byte(roster.Self, slot))
+			}
+			w.relations.Set(roster.Self, seat, relationAllied)
+		}
+		if mode == GameTeamplay && roster.Red != 0 && roster.Blue != 0 {
+			ally, foe := roster.Red, roster.Blue
+			if s.Second {
+				ally, foe = foe, ally
+			}
+			both(ally, seat, relationAllied)
+			both(foe, seat, relationHostile)
+		}
+	}
+	for _, a := range seats {
+		for _, b := range seats {
+			w.relations.Set(a.Slot, b.Slot, seatRelation(mode, a, b))
+		}
+	}
+}
+
+// seatRelation is the relation of two seats: 0 in cooperative play, hostile in
+// deathmatch and arena, and in team play allied on one side and hostile across
+// (R2-ENGINE-5902). A seat is his own ally.
+func seatRelation(mode GameType, a, b HumanSeat) byte {
+	switch {
+	case a.Slot == b.Slot, mode == GameTeamplay && a.Second == b.Second:
+		return relationAllied
+	case mode == GameCooperative:
+		return 0
+	}
+	return relationHostile
 }
 
 // seatedAwayFromSelf reports whether a start seated a human off SelfSlot.

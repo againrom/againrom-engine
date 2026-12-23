@@ -727,8 +727,15 @@ func (v *Viewer) LocalOwns(owner uint32) bool { return localOwns(v.localOwner, o
 // keepOwnedSelection holds a selection of several units to the units a
 // rectangle, a Shift click and a group assignment qualify. A unit that changed
 // owner while selected leaves it; a selection left with no owned unit keeps
-// its primary, as a plain click on a foreign unit does (DIV-4312).
+// its primary, as a plain click on a foreign unit does (DIV-4312). A body past
+// its fall leaves it, so a hero who returns is not selected (R2-ENGINE-5909).
 func keepOwnedSelection(cur selection, ents []MapEntity, localOwner uint32) selection {
+	if len(cur) != 0 {
+		cur = slices.DeleteFunc(slices.Clone(cur), func(id uint32) bool {
+			i := slices.IndexFunc(ents, func(e MapEntity) bool { return e.ID == id })
+			return i >= 0 && ents[i].CorpseStage >= 2 && !selectableEntity(ents[i])
+		})
+	}
 	present := presentSelected(cur, ents)
 	if len(present) < 2 || localOwner == 0 {
 		return cur

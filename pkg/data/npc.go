@@ -59,6 +59,17 @@ type NPCDefs struct {
 	// archetypes are the four archetype sections in heroFaces' order.
 	archetypes   [4]HeroArchetype
 	hasArchetype [4]bool
+	playerFaces  [2][2][]int32
+}
+
+// PlayerFaces are the faces a new network character may take, by sex (man,
+// woman) and then class (fighter, mage), as the registry lists them
+// (REG-NPC-058, R2-ENGINE-5900).
+func (n *NPCDefs) PlayerFaces() [2][2][]int32 {
+	if n == nil {
+		return [2][2][]int32{}
+	}
+	return n.playerFaces
 }
 
 // MercenaryTerms is the pair used by the tavern's whole-squad price.
@@ -91,6 +102,11 @@ func loadNPCDefs(r *reg.Reg) *NPCDefs {
 		return n
 	}
 	n.loadHeroDefaults(r)
+	for sex, keys := range [2][2]string{{"FacesMF", "FacesMM"}, {"FacesFF", "FacesFM"}} {
+		for class, key := range keys {
+			n.playerFaces[sex][class], _ = r.GetIntArray("Multiplayer", key)
+		}
+	}
 	for _, sec := range r.Root.Children {
 		id, ok := npcSubscript(sec.Name)
 		if !ok {

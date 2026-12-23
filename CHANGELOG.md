@@ -252,6 +252,18 @@ modder or developer can notice gets no entry.
 - [BASE] A trigger that names the drop location, or another action that cannot run, now runs the first action of the map as in the original, and the map check warns about it. A map whose ground planes have an odd size can be played.
 - [ROM1] A mission save of the original in which someone wears a thing in another place than its own, or a shield beside a two-handed weapon, now loads, and the thing stays where it is worn; a town save still puts it in its own place. Before, the game refused the whole file. After a won side mission the party goes where the original sends it, and a save made in town keeps what the last mission left of your people.
 - [ROM1] On the Campaign graph a mission can lead each starting hero to a mission of his own: every hero's arrow is a line marked with him, a new arrow asks for whom it holds, and arrows and inserted missions are added, removed and moved on one hero's line alone. Before, the graph knew one arrow a mission.
+- [BASE] A new character of a network game can take another face: the two arrows on the hero panel step through the faces.
+- [ROM2] The two arrows of the network character list light under the pointer and move the choice by one row.
+- [BASE] A tree in a fire now shows its burnt trunk at once, under the flames; on moving water steam rises with them.
+- [BASE] A unit that turns on the spot stops turning when no one of yours is near its group, and goes on when the group wakes.
+- [ROM2] In deathmatch and arena games of the Russian server rules players now start as enemies.
+- [BASE] When a player leaves a network game his dead stay on the ground; before, they vanished with him.
+- [BASE] A hero who returns to life in a network game is no longer selected by himself.
+- [BASE] A unit killed far below zero health by one blow gives no death cry, as in the original.
+- [BASE] With a spell ready, the pointer over a sack under the caster's feet offers to pick it up.
+- [ROM2] In a network game the oldest sack on the ground vanishes first; before, it was the one furthest north-west.
+- [BASE] Alt and I print all ten lines of turn statistics.
+- [BASE] The new map question also offers Randomize tiles.
 
 ### For developers
 

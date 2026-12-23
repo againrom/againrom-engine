@@ -150,6 +150,16 @@ func generatorArt(l *ui.GeneratorDescription) []screenart.Entry {
 	if lo := l.Loader; lo != nil {
 		pane("loader-plate", &lo.Plate)
 		pane("loader-column", &lo.Column)
+		for i, a := range lo.Arrows {
+			box := a.Rect.Rectangle().Size()
+			size := ui.GeneratorPoint{box.X, box.Y}
+			pane(fmt.Sprintf("loader-arrow/%d/0", i), &ui.GeneratorPane{Key: a.Hover, Size: size})
+			pane(fmt.Sprintf("loader-arrow/%d/1", i), &ui.GeneratorPane{Key: a.Held, Size: size})
+		}
+	}
+	if d.Faces != nil {
+		pane("face/0", &d.Faces.Previous)
+		pane("face/1", &d.Faces.Next)
 	}
 	column := d.ColumnRect.Rectangle().Size()
 	inColumn := &screenart.Rect{0, 0, column.X, column.Y}
@@ -234,6 +244,14 @@ func LoadChargenAssets(src terrain.EntrySource, l *ui.GeneratorDescription, game
 	p.CardBackground, p.CardSeam = rgbaOf(set.Picture("card")), set.Picture("card-seam")
 	if l.Loader != nil {
 		p.LoaderPlate, p.LoaderColumn = set.Picture("loader-plate"), set.Picture("loader-column")
+		for i := range p.LoaderArrows {
+			for j := range p.LoaderArrows[i] {
+				p.LoaderArrows[i][j] = set.Picture(fmt.Sprintf("loader-arrow/%d/%d", i, j))
+			}
+		}
+	}
+	for i := range p.FaceArrows {
+		p.FaceArrows[i] = set.Picture(fmt.Sprintf("face/%d", i))
 	}
 	for class, c := range d.Classes {
 		p.Columns[class], p.ColumnMask[class] = set.Picture(fmt.Sprintf("column/%d", class)), set.Mask(fmt.Sprintf("column-mask/%d", class))

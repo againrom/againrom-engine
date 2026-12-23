@@ -474,7 +474,13 @@ func StepReported(w *World, cmds []Command) Report {
 // StepReportedDeals is StepReported with the deal lists its page commands
 // read; a nil source refuses every deal command, StepReported's own rule.
 func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
-	obs := castObs{deals: deals}
+	return StepTimed(w, cmds, deals, nil)
+}
+
+// StepTimed is StepReportedDeals that tells part, when set, the end of each
+// part of the step. The caller holds the clock; the World reads none.
+func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) Report {
+	obs := castObs{deals: deals, part: part}
 	stepWorld(w, cmds, nil, &obs, nil)
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
@@ -533,6 +539,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	for _, p := range clock.order {
 		w.runStepPass(p, r)
+		obs.endPart(partOfPass(p, r.phase == scriptPassPhase))
 	}
 }
 

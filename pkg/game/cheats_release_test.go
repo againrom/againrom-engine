@@ -870,7 +870,7 @@ func TestReleaseCheatAltConsoleThroughApp(t *testing.T) {
 					}
 				}
 			case 'I':
-				if lines[0].Text != "Last Turn Statistics:" || lines[len(lines)-1].Text != "Average Turn Statistics:" {
+				if len(lines) != 10 || lines[0].Text != "Last Turn Statistics:" || lines[5].Text != "Average Turn Statistics:" {
 					t.Fatal("Alt+I omitted the two original statistics block labels")
 				}
 			case 'U':
