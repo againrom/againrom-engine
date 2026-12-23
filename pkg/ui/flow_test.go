@@ -577,11 +577,8 @@ func TestFlow(t *testing.T) {
 		// row means is the wiring tier's answer, asked one row at a time, never a
 		// map this package holds.
 		//
-		// `newGameChargen` joined them at the owner's reversal of the picker-first
-		// startup: what NEW GAME arms directly instead of the map picker. It is one
-		// func of no arguments, on chargenGate's own reasoning — NEW GAME is one
-		// button and not a row index, so there is exactly one destination to hold,
-		// never a table.
+		// `newGameChargen` is what NEW GAME arms instead of the map picker: one
+		// func of no arguments, as one button has one destination, never a table.
 		//
 		// `saveGame`, `saveList`, `loadGame`, `menuList`, `menuBack`, `loadList`,
 		// `loadBack` and `saves` joined them in 0143. Three are single funcs over
@@ -644,6 +641,8 @@ func TestFlow(t *testing.T) {
 			"openingStart": false,
 			// The mission screen's carry on its way to the next map's viewer.
 			"kept": false,
+			// The next bird or animal call, which runs on over a LOAD.
+			"ambientDue": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

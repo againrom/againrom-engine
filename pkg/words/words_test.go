@@ -219,7 +219,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							args = append(args, n.Value)
 						case key.Name == "Label" || key.Name == "NoTip" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
 							args = append(args, n.Value)
-						case slices.Contains([]string{"off", "on", "note", "unitBookNote", "head", "scaling", "named", "missing", "stockUnavailable", "stockOther"}, key.Name):
+						case slices.Contains([]string{"off", "on", "note", "unnumber", "unitBookNote", "head", "scaling", "named", "missing", "stockUnavailable", "stockOther"}, key.Name):
 							args = append(args, n.Value)
 						case key.Name == "itemSuits":
 							if list, ok := n.Value.(*ast.CompositeLit); ok {

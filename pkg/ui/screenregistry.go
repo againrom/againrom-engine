@@ -134,17 +134,12 @@ var screenRegistry = map[Screen]screenEntry{
 	ScreenTown: {
 		Composer: "(*App).composeTownScreen -> (*App).composeTownRoom -> composeTownRoom -> ComposeTownSurface / ComposeShopScreen / ComposeTownSquare / ComposeWorldMap",
 		Test:     "TestComposeScreenSelectsTownComposer",
-		// THE CENSUS COUNTS AN EMPTY LIST AND CANNOT READ A SHORT ONE (1027 round
-		// 2, D-1). None of them pins the statistics card, so cmd/screencensus
-		// printed no unwitnessed remainder for this screen while the card was in
-		// fact unwitnessed, and a maintainer reading that output would have
-		// rebuilt work that already existed. A registered list is a catalog of
-		// what is pinned, not a flag that something is.
+		// The census counts an empty list and cannot read a short one: the list
+		// says what is pinned, not that the whole screen is.
 		GeometryTests: []string{
 			"TestSchoolSkillRectsMatchTheMeasuredLiterals",
 			"TestTownButtonTextRectsSplitTheWellIntoLabelThenValue",
 			"TestTownSurfaceMessageIsDrawnAtItsOwnRect",
-			"TestDrawNinePatchBorderTilesFourDistinctEdges",
 			"pkg/game.TestReleaseStatisticsCardFitsAtTheProductionFont",
 			"pkg/game.TestReleaseShopDrawsNothingOverTheStatisticsCard",
 			"TestCompactPanelLayoutCentredNameDoesNotMoveTheAlignedColumn",

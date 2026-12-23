@@ -111,10 +111,8 @@ func TestEveryRegisteredSyntheticTestExists(t *testing.T) {
 }
 
 // TestEveryRegisteredGeometryTestExists is TestEveryRegisteredSyntheticTestExists's
-// own guard, extended to screenEntry.GeometryTests (round 2 adversarial
-// review, finding 2: a Test name proves selection only, and this story adds
-// a second, separate list for the tests that actually pin a destination
-// rectangle). An entry with no "." is looked up in this package's own test
+// own guard, extended to screenEntry.GeometryTests, the tests that pin a
+// destination rectangle. An entry with no "." is looked up in this package's own test
 // files; an entry of the form "<import path>.<FuncName>" is looked up in
 // that package's own directory instead, the shape
 // pkg/render/menu.TestSelectionAndCompose needs — the menu overlay's own

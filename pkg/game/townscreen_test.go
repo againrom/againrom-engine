@@ -52,6 +52,8 @@ func nonZeroTownScreen() *townScreen {
 		ts.talkWindow.Open(true)
 	}
 	ts.speechTableRelease = true
+	ts.refusedDeal, ts.held = true, true
+	ts.worldTask = &image.Point{X: 30, Y: 40}
 	ts.detachedHolder = true
 	ts.adapter = chapterTownCampaign{ts}
 	ts.defaults = ROM1TownDescription()

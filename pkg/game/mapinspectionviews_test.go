@@ -158,7 +158,7 @@ var gameFieldShapes = map[ui.RecordKind]map[string]string{
 		"carryadd": "", "carry#": "", "carryrecipe#": "", "carryrecipe#.*": "", "loot": "",
 	},
 	ui.KindStructure: {
-		"kind": "main", "owner": "main", "identity": "main", "width": "main", "height": "main",
+		"kind": "main", "name": "main", "owner": "main", "identity": "main", "width": "main", "height": "main",
 		"placement": "placement",
 	},
 	ui.KindSack: {

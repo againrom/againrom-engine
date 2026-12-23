@@ -14,6 +14,12 @@ func MemberWeapon(p PartyMember, t *Table) *data.Weapon {
 	return currentWeapon(MemberItemEquipment(p, t)[0], p.Weapon, p.WeaponMaterialized, t)
 }
 
+// MemberRearmWeapon is MemberWeapon with the starting weapon kept when it was
+// taken off: a worn item of its code may name its spell.
+func MemberRearmWeapon(p PartyMember, t *Table) *data.Weapon {
+	return currentWeapon(MemberItemEquipment(p, t)[0], p.Weapon, false, t)
+}
+
 func currentWeapon(item sim.ItemInstance, fallback *data.Weapon, materialized bool, t *Table) *data.Weapon {
 	if !item.Empty() {
 		weapon := CurrentItemWeapon(item, t)

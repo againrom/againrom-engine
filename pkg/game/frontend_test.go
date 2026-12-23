@@ -415,9 +415,12 @@ func TestNoMissionLeavesTheAppOnTheMenu(t *testing.T) {
 
 // AC-4: the started world holds ONE party member more than the map's own
 // placements, carrying the class key its body DERIVES, standing on the
-// mission's start cell.
+// mission's start cell, which the map holds.
 func TestTheMissionPartyIsOneMemberAtTheStartCell(t *testing.T) {
 	f := missionFrontEnd(t)
+	f.Archives.Containers.Overlay("scenario/10.alm", func() ([]byte, error) {
+		return synth.ALM(synth.ALMOptions{Width: 128, Height: 128, Units: []synth.ALMUnit{{X: 0x0280, Y: 0x01c0}, {X: 0x0500, Y: 0x0080}}}), nil
+	})
 	// A small invented body list (SC-3): index 0 is the bare-handed name a
 	// nil weapon's derivation answers.
 	f.Bodies = data.NewBodyList("swordsman")

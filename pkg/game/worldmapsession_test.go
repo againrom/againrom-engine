@@ -277,7 +277,9 @@ func TestRestoreOriginalMissingMapPreservesSession(t *testing.T) {
 	seedWorldSession(t, f)
 	seedFrontEndSession(t, f)
 	before, beforeUI := *f, *f.townUI
-	open, town, err := f.RestoreOriginal(savedFile(20, tenActors()))
+	// The save names map 20 too: LOAD opens the map the name states (SAV-1760).
+	body := strings.Replace(string(savedBody(20, tenActors())), "10.alm", "20.alm", 1) + "\x00"
+	open, town, err := f.RestoreOriginal(savedContainer(savedTrailer([]byte(body))))
 	if err == nil || !strings.Contains(err.Error(), "read scenario/20.alm") || open != nil || town {
 		t.Fatalf("missing original map = opener:%t town:%t error:%v", open != nil, town, err)
 	}

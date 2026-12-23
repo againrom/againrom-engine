@@ -50,10 +50,11 @@ func missionFS(t *testing.T, files []synth.File) *vfs.FS {
 }
 
 // The whole path, end to end: a number reaches an archived map and comes back as
-// a world with the party in it.
+// a world with the party in it. The map holds the cell a map without a start
+// point takes.
 func TestStartMissionBuildsAWorldFromANumber(t *testing.T) {
 	fsys := missionFS(t, []synth.File{
-		{Path: "10.alm", Data: synth.ALM(synth.ALMOptions{Width: 40, Height: 40})},
+		{Path: "10.alm", Data: synth.ALM(synth.ALMOptions{Width: 128, Height: 128})},
 		{Path: "npc.reg", Data: synth.NPCReg(nil)},
 	})
 
@@ -65,11 +66,11 @@ func TestStartMissionBuildsAWorldFromANumber(t *testing.T) {
 	if m.Number != 10 || m.Address != "scenario/10.alm" {
 		t.Errorf("mission %d at %q, want 10 at scenario/10.alm", m.Number, m.Address)
 	}
-	if m.Map == nil || m.Map.Width != 40 || m.Map.Height != 40 {
+	if m.Map == nil || m.Map.Width != 128 || m.Map.Height != 128 {
 		t.Fatalf("the decoded map did not come back: %+v", m.Map)
 	}
-	if b := m.World.Bounds(); b.Width != 40 || b.Height != 40 {
-		t.Errorf("world bounds %+v, want the map's 40x40", b)
+	if b := m.World.Bounds(); b.Width != 128 || b.Height != 128 {
+		t.Errorf("world bounds %+v, want the map's 128x128", b)
 	}
 	if len(m.Start.Cells) != 2 || m.Start.Cells[0] != m.Start.Drop {
 		t.Fatalf("start = %+v, want two cells with the hero on the drop cell", m.Start)

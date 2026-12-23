@@ -56,6 +56,9 @@ func TestCellArtCompositionKeepsActorDepthAgainstTreesAndBuildings(t *testing.T)
 				// Explicit rectangles from the fixture canvases. Compare every
 				// shared opaque pixel, not a sorter/helper result.
 				actorRect := image.Rect(tc.actor.X*32-16, tc.actor.Y*32-32, tc.actor.X*32+48, tc.actor.Y*32+32)
+				if tc.category == terrain.UnitAir {
+					actorRect = actorRect.Sub(image.Pt(0, 16)) // a flying body stands 16 pixels above its cell
+				}
 				sceneryRect := image.Rect(tc.scenery.X*32-16, tc.scenery.Y*32-64, tc.scenery.X*32+48, tc.scenery.Y*32+32)
 				shared := actorRect.Intersect(sceneryRect).Intersect(target.pixels.Rect)
 				if shared.Empty() {

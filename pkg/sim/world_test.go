@@ -124,8 +124,8 @@ func init() {
 	worldMethods = append(worldMethods, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts", "SavedCellLoadCost")
 	worldWriters = append(worldWriters, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts")
 	// The Diary rules read install-derived rows set once per world.
-	worldMethods = append(worldMethods, "SetDiaryUnits", "CopyDiaryUnits", "KnowledgeLevel", "DiaryRows", "SetDiaryFold", "FoldDiaryLooks")
-	worldWriters = append(worldWriters, "SetDiaryUnits", "CopyDiaryUnits", "SetDiaryFold")
+	worldMethods = append(worldMethods, "SetDiaryUnits", "CopyDiaryUnits", "KnowledgeLevel", "DiaryRows", "SetDiaryFold", "FoldDiaryLooks", "SetDiaryTypes")
+	worldWriters = append(worldWriters, "SetDiaryUnits", "CopyDiaryUnits", "SetDiaryFold", "SetDiaryTypes")
 	// The loaded-record carrier the SAV LOAD writes and no tick reads.
 	worldMethods = append(worldMethods, "LoadedRecord", "SetLoadedRecord")
 	worldWriters = append(worldWriters, "SetLoadedRecord")
@@ -176,8 +176,10 @@ func init() {
 	worldMethods = append(worldMethods, "BuildingCellPlanes")
 	worldMethods = append(worldMethods, "RouteCost", "ScriptRegistersBeyond")
 	worldWriters = append(worldWriters, "RefreshPlayerBooks")
-	worldMethods = append(worldMethods, "DeclareOutposts", "AdoptLoadedOutposts", "Outposts", "RestartInnPasses")
-	worldWriters = append(worldWriters, "DeclareOutposts", "AdoptLoadedOutposts", "RestartInnPasses")
+	worldMethods = append(worldMethods, "DeclareOutposts", "AdoptLoadedOutposts", "Outposts", "RestartInnPasses", "RunBuiltOutpostActions", "InnTimeRuns")
+	worldWriters = append(worldWriters, "DeclareOutposts", "AdoptLoadedOutposts", "RestartInnPasses", "RunBuiltOutpostActions")
+	worldMethods = append(worldMethods, "ChatSummon", "EnterMissionCells", "LoadStepsWith")
+	worldWriters = append(worldWriters, "ChatSummon", "EnterMissionCells")
 	worldMethods = append(worldMethods, "MarkSelfDiplomacy")
 	worldWriters = append(worldWriters, "MarkSelfDiplomacy")
 	worldMethods = append(worldMethods, "FillReturnedPools", "CopyCarriedInputs")
@@ -230,6 +232,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"WindUpElapsed":     {reflect.ValueOf(EntityID(7))},
 	"CastWindUp":        {reflect.ValueOf(EntityID(7))},
 	"WornWeight":        {reflect.ValueOf(EntityID(7))},
+	"LoadStepsWith":     {reflect.ValueOf(EntityID(7)), reflect.ValueOf(PlainItem(1))},
 	"WornWeaponArm":     {reflect.ValueOf(EntityID(7)), reflect.ValueOf(func(ItemInstance) SourceEquipment { return SourceEquipment{} })},
 	"ContainerWeight":   {reflect.ValueOf(EntityID(7))},
 	"ProjectilePoint":   {reflect.ValueOf(EntityID(7))},

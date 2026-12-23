@@ -12,8 +12,8 @@ import (
 // The wizard's "Unit near unit" condition takes two units picked on the map
 // and a radius, and writes check 6 (TRIG-DIST-014) compared with the radius
 // by "is at most", as its other distance conditions do. The compiled
-// trigger fires with the two units within the radius, not beyond it, and not
-// when one of them is dead.
+// trigger fires with the two units within the radius, not beyond it. A fallen
+// unit counts until its body is torn down (TRIG-REAP-017).
 func TestTriggerWizardUnitNearUnitWritesTheDistanceCheck(t *testing.T) {
 	e, _ := openGoalMap(t, triggerMap(t))
 	e.Fit()
@@ -60,16 +60,18 @@ func TestTriggerWizardUnitNearUnitWritesTheDistanceCheck(t *testing.T) {
 	for _, c := range []struct {
 		name    string
 		x, hp   int32
+		decay   sim.DecayStage
 		outcome sim.Outcome
 	}{
-		{"within the radius", 12, 100, sim.OutcomeWon},
-		{"on the radius", 14, 100, sim.OutcomeWon},
-		{"beyond the radius", 15, 100, sim.OutcomeUndecided},
-		{"dead within the radius", 12, -1, sim.OutcomeUndecided},
+		{"within the radius", 12, 100, sim.DecayNone, sim.OutcomeWon},
+		{"on the radius", 14, 100, sim.DecayNone, sim.OutcomeWon},
+		{"beyond the radius", 15, 100, sim.DecayNone, sim.OutcomeUndecided},
+		{"fallen within the radius", 12, -1, sim.DecayNone, sim.OutcomeWon},
+		{"torn down within the radius", 12, -50, sim.DecayBones, sim.OutcomeUndecided},
 	} {
 		w, err := sim.NewScriptedWorld(11, sim.Bounds{Width: 32, Height: 32}, sim.ModeCanonical, make([]byte, 32*32), []sim.Entity{
 			{ID: 1, Owner: sim.SelfSlot, X: 10, Y: 10, HP: 100, MaxHP: 100},
-			{ID: 2, Owner: 2, X: c.x, Y: 11, HP: c.hp, MaxHP: 100},
+			{ID: 2, Owner: 2, X: c.x, Y: 11, HP: c.hp, MaxHP: 100, Decay: c.decay},
 		}, program)
 		if err != nil {
 			t.Fatal(err)

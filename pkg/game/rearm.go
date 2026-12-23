@@ -208,11 +208,9 @@ func (mw *mapWorld) projectDerivedCharacter(id sim.EntityID, d data.Derived) {
 	mw.chars[id] = ch
 }
 
-// memberGear is the part of member's record a rearm reads. The starting weapon
-// stays in it when the latch is up: a worn item of its code may name its spell.
+// memberGear is the part of member's record a rearm reads.
 func memberGear(member mapload.PartyMember, table *mapload.Table) invPartyGear {
-	member.WeaponMaterialized = false
-	return invPartyGear{hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberWeapon(member, table), table: table,
+	return invPartyGear{hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberRearmWeapon(member, table), table: table,
 		class: member.Class, hired: member.Hired(), hiredRotationSpeed: member.HiredRotationSpeed}
 }
 

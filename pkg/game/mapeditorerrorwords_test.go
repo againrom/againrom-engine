@@ -45,7 +45,7 @@ func editorHostWordFiles(t *testing.T) []string {
 		}
 	}
 	return append(out, "modspeakers.go", "mapedittestplay.go", "mapedittestplay_files.go", "mapcelladmission.go", "mapcheck.go",
-		"mapunitnames.go", "maptextpages.go")
+		"mapplacednames.go", "mapvariables.go", "maptextpages.go")
 }
 
 // Errors that never reach a window as a note: a name the editor itself
@@ -64,7 +64,7 @@ var editorHostEnglishErrors = map[string][]string{
 	"mapinspectionunitsettings.go": {"unit %d has no actor"},
 	"mapinspectionworkspace.go":    {"unknown workspace %q", "unknown map metadata %q"},
 	"mapeditorhandout.go":          {"no town or hand-out %q"},
-	"mapunitnames.go":              {"unit %d has no unit id", "a unit's name is not set here"},
+	"mapplacednames.go":            {"record %d has no script number", "a record's name is not set here"},
 	"modspeakers.go":               {"the install has no speaker records for the mods to add to"},
 }
 
@@ -134,7 +134,7 @@ func TestEditorHostRefusalsAreInTheEditorsLanguage(t *testing.T) {
 				{"authoring", func() error { _, err := s.AddItemRecipe(ui.KindUnit, 0, 1); return err }, "editor.err.recipepick", nil},
 				{"groups", func() error { _, err := s.SetUnitsGroup(nil, -1); return err }, "editor.err.groupnumber", []any{-1, uint32(math.MaxUint32)}},
 				{"selection", func() error { _, _, err := s.CopyRecords(nil); return err }, "editor.err.copynone", nil},
-				{"workspace", func() error { _, err := s.SetWorkspaceField("pages", "page", "zzz"); return err }, "editor.err.pagename", []any{unitNamesPage}},
+				{"workspace", func() error { _, err := s.SetWorkspaceField("pages", "page", "zzz"); return err }, "editor.err.pagename", []any{unitNamesPage, structureNamesPage}},
 				{"save", func() error { _, err := s.SaveAs(""); return err }, "editor.err.saveas.path", nil},
 				{"script", func() error { _, err := s.CopyTrigger(99); return err }, "editor.err.notrigger", []any{100}},
 			} {

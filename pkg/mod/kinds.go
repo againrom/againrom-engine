@@ -170,7 +170,7 @@ const mergedShared = "yes, when `load-after` orders the mods: the later wins and
 const (
 	missionMapsKind  = "mission maps"
 	missionPagesKind = "mission pages"
-	mapLabelsKind    = "map variable labels"
+	mapLabelsKind    = "map variable numbers and names"
 	dialoguesKind    = "mission dialogues"
 )
 

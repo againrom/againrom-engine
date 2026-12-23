@@ -30,6 +30,7 @@ func clickPageButton(t *testing.T, a *App, i int, now time.Time) {
 		t.Fatalf("page button %d at %v is not in the window", i, r)
 	}
 	a.step(appInput{CursorX: x, CursorY: y}, now)
+	a.clicks.armed = false // each press is a click of its own
 	clickAt(a, now, image.Pt(x, y))
 }
 

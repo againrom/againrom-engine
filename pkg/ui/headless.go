@@ -1091,11 +1091,10 @@ func (a *App) headlessActivateWorldMap(world TownWorldMapScreen, target string) 
 		if err := a.HeadlessPointer("hover", x, y); err != nil {
 			return err
 		}
-		if err := a.HeadlessPointer("press", x, y); err != nil {
-			return err
-		}
-		if err := a.HeadlessPointer("release", x, y); err != nil {
-			return err
+		for _, action := range []string{"press", "release"} {
+			if err := a.HeadlessPointer(action, x, y); err != nil {
+				return err
+			}
 		}
 		view = world.WorldMapView()
 	}

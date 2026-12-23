@@ -42,8 +42,9 @@ var formActions = []scriptNode{
 // formMap is an original 40x40 map of the extended fixture's unit and n
 // triggers, n at least 2. Trigger 0, "Setup", sets variable 50 to 1;
 // trigger 1, "Full", holds three pairs (variable 50 is 1, then 1 is 1
-// twice) and four actions; the rest never hold (1 is 0).
-func formMap(t *testing.T, n int) []byte {
+// twice) and four actions; the rest never hold (1 is 0). more follow the
+// fixture's actions.
+func formMap(t *testing.T, n int, more ...scriptNode) []byte {
 	t.Helper()
 	triggers := []goalTrigger{
 		{name: "Setup", left: 2, right: 2, actions: []uint32{1}},
@@ -52,7 +53,18 @@ func formMap(t *testing.T, n int) []byte {
 	for len(triggers) < n {
 		triggers = append(triggers, goalTrigger{name: "Idle", left: 2, right: 4})
 	}
-	return synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: extendedUnits, Type7Payload: goalScript(formActions, formConditions, triggers)})
+	return synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: extendedUnits, Type7Payload: goalScript(slices.Concat(formActions, more), formConditions, triggers)})
+}
+
+// everyCellTaken is an action on each variable cell of an original map that
+// neither formMap's conditions nor the game itself write.
+func everyCellTaken() (out []scriptNode) {
+	for cell := uint32(len(formConditions)); cell < 100; cell++ {
+		if cell < 90 || cell > 93 {
+			out = append(out, scriptNode{label: "Taken", opcode: 8, id: 100 + cell, values: []uint32{cell}, tags: []uint32{1}})
+		}
+	}
+	return out
 }
 
 // formHost is the editor host of e.
@@ -220,34 +232,34 @@ func TestOriginalMapEditsPastTheRecordAskToExtendTheMap(t *testing.T) {
 		return out
 	}
 	for _, c := range []struct {
-		name     string
-		triggers int
-		edit     func(s *mapInspectionEdits) (*ui.InspectionDocument, error)
-		landed   func(sc *ui.InspectionScriptModel) bool
+		name   string
+		file   []byte
+		edit   func(s *mapInspectionEdits) (*ui.InspectionDocument, error)
+		landed func(sc *ui.InspectionScriptModel) bool
 	}{
-		{"fourth pair", 2, func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+		{"fourth pair", formMap(t, 2), func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
 			return s.SetFields(ui.KindTrigger, 1, slots("left3", 3, "cmp3", 0, "right3", 4))
 		}, func(sc *ui.InspectionScriptModel) bool {
 			tr := sc.Triggers[1]
 			return slices.Equal(tr.Left, []uint32{1, 2, 2, 3}) && slices.Equal(tr.Right, []uint32{2, 2, 2, 4})
 		}},
-		{"OR group", 2, func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+		{"OR group", formMap(t, 2), func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
 			return s.SetFields(ui.KindTrigger, 1, slots("group2", 1))
 		}, func(sc *ui.InspectionScriptModel) bool { return slices.Equal(sc.Triggers[1].Group, []uint32{0, 0, 1}) }},
-		{"fifth action", 2, func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+		{"fifth action", formMap(t, 2), func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
 			return s.SetFields(ui.KindTrigger, 1, slots("action4", 15))
 		}, func(sc *ui.InspectionScriptModel) bool {
 			return slices.Equal(sc.Triggers[1].Acts, []uint32{11, 12, 13, 14, 15})
 		}},
-		{"variable past the registers", 2, func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+		{"variable past the free cells", formMap(t, 2, everyCellTaken()...), func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
 			return s.SetField(ui.KindAction, 6, "value0", 150)
 		}, func(sc *ui.InspectionScriptModel) bool { return sc.Variables == 151 }},
-		{"trigger past 1000", 1000, func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+		{"trigger past 1000", formMap(t, 1000), func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
 			return s.AddScript(ui.KindTrigger)
 		}, func(sc *ui.InspectionScriptModel) bool { return len(sc.Triggers) == 1001 }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			e, _ := openGoalMap(t, formMap(t, c.triggers))
+			e, _ := openGoalMap(t, c.file)
 			s := formHost(e)
 			before := bytes.Clone(s.model.Bytes())
 			d, err := c.edit(s)
