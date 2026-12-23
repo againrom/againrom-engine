@@ -725,6 +725,23 @@ func domainForCode(code int32) sim.Domain {
 	return sim.DomainGround
 }
 
+// ConstructorDetector is the See invisible radius an actor is built with when
+// no row states one: a person, and a creature whose row holds -1. Each game's
+// constructor stores 1 (AI-449, R2-ENGINE-777).
+const ConstructorDetector uint8 = 1
+
+// detector is the See invisible radius of an actor built from def: the row's
+// value, else the constructor's; 0 on a map built with no table at all.
+func (t *Table) detector(def data.UnitDef) uint8 {
+	switch {
+	case def.SeeInvisibleRow:
+		return sightOf(def.SeeInvisible)
+	case t == nil:
+		return 0
+	}
+	return ConstructorDetector
+}
+
 // definitionFor builds the ADJUSTED definition a placement resolved to, or
 // reports that it resolved to none.
 //

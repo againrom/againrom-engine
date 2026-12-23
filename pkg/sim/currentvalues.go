@@ -107,6 +107,7 @@ type ActorValues struct {
 	MainSkill    int32  `json:",omitempty"`
 	AreaHitCount int32  `json:",omitempty"`
 	CellMoveWord uint16 `json:",omitempty"`
+	HandedOver   bool   `json:",omitempty"`
 }
 
 type actorNumericField struct {
@@ -138,7 +139,7 @@ func (e Entity) Values() ActorValues {
 		AlwaysHits: e.AlwaysHits, Undying: e.Undying, CheatKilled: e.CheatKilled, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
 		GainsXP: e.GainsXP, LegacyBook: e.Book.State == BookLegacy, ExtraSpells: e.KnownSpells & ^bookIDMask,
 		AttackNoticeCell: e.attackNotice.Cell, AttackNoticeScans: e.attackNotice.Scans, Decay: e.Decay, CorpseDecayed: terminalRegistryActor(&e), Dwell: e.Dwell,
-		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord, PackIndex: e.ownPackIndex()}
+		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord, HandedOver: e.HandedOver, PackIndex: e.ownPackIndex()}
 	if !e.Humanoid && e.SkillXP != ([skillSlots]int32{}) {
 		xp := e.SkillXP
 		v.UnitXP = &xp
@@ -383,6 +384,7 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	if v.CellMoveWord != 0 {
 		e.CellMoveWord = v.CellMoveWord
 	}
+	e.HandedOver = e.HandedOver || v.HandedOver
 	return nil
 }
 

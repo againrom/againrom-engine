@@ -68,6 +68,9 @@ type UnitDef struct {
 	// establishes a candidate, then this radius decides whether an invisible
 	// candidate survives the target filter.
 	SeeInvisible int32
+	// SeeInvisibleRow marks a row that stores SeeInvisible; a -1 cell keeps
+	// the radius the constructor stores, which the loader supplies.
+	SeeInvisibleRow bool
 
 	// Sight and Reach have NO column: the constructor sets both and no slot
 	// writes either. Sight stops there — it is purely one of the
@@ -397,7 +400,7 @@ func NewUnitDef(name string, params []int32) (UnitDef, error) {
 		case 35:
 			c.store(&d.Wimpy)
 		case 36:
-			c.store(&d.SeeInvisible)
+			d.SeeInvisibleRow = c.store(&d.SeeInvisible)
 		case 37:
 			c.store(&d.XPValue)
 		case 38:

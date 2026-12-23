@@ -56,7 +56,7 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	}
 	template.ID = id
 	template.victimKinds, template.deadRank, template.AreaHitCount = victimKindList{}, 0, 0
-	template.CellMoveWord, template.blessPrepared = 0, 0
+	template.CellMoveWord, template.blessPrepared, template.HandedOver = 0, 0, false
 	if p.suppressRewards {
 		template.SuppressRewards = true
 	}

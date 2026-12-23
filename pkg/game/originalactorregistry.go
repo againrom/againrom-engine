@@ -317,6 +317,8 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		// Saved stock rebuilds it for matched and newly created actors alike.
 		e.WeaponSpell, e.WeaponSpellLevel, e.WeaponSpellSource = 0, 0, sim.WeaponSpellNone
 		e.ID, e.SourceBinding, e.MapUnitID = binding.ID, s, a.MapUnitID
+		// LOAD marks a middle byte above 0 (R2-ENGINE-5223).
+		e.HandedOver = (a.PackedTemplateState || table != nil && table.ActorKindWords) && a.DisplayBacking&handOverBand != 0
 		if a.PackedTemplateState {
 			e.SuppressRewards = a.DisplayBacking&0xff000000 != 0
 			// The record's kind word and main skill (R2-ENGINE-320,
@@ -399,9 +401,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		}
 		if a.HasCommand {
 			e.AutoSpell = uint16(a.CommandAutoSpell)
-			if class == 1 {
-				e.SeeInvisible = a.CommandDetector()
-			}
+			e.SeeInvisible = a.CommandDetector()
 		}
 		e.Speed, e.Load, e.Capacity, e.ActorLoad, e.HumanMovement = load.Speed, load.Load, load.Capacity, load.Inventory, load.Movement
 		// The high byte of the stored +0xa4 word is the whole-cell scan range;

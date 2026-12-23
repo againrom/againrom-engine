@@ -364,8 +364,8 @@ func readCommandStrike(b []byte) (CommandStrike, bool) {
 // CommandKeep is what a SAVE writes over the command block a record's
 // engine order fills. Struck marks an order's own blow record and stamp,
 // Order an actor whose order the World holds; Range and Reach are the range
-// an order reset stores and the actor's reach, Post its post. Detector is a
-// creature's detection radius.
+// an order reset stores and the actor's reach, Post its post. Detector is the
+// actor's detection radius.
 type CommandKeep struct {
 	CommandStrike
 	Struck, Order bool

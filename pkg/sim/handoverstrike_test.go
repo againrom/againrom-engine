@@ -112,7 +112,18 @@ func TestASecondGameHandOverStandsAtTheOwnCellAndKeepsTheLoadedStrike(t *testing
 		t.Fatal("loaded-strike fixture", err)
 	}
 
+	plain, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain[0] == handOverMarkFormVersion {
+		t.Fatal("a World without a hand-over writes the mark's form")
+	}
 	w.handOver(0, newOwner)
+	// The hand-over marks the unit it gives (R2-ENGINE-1745).
+	if cold := cloneWorld(t, w); !w.entities[0].HandedOver || !cold.entities[0].HandedOver || cold.entities[1].HandedOver || cold.Hash() != w.Hash() {
+		t.Fatal("the hand-over mark is not set, or does not cross the byte form")
+	}
 
 	got := entityAt(t, w, 1)
 	if got.Owner != newOwner {

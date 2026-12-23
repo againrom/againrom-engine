@@ -1070,7 +1070,7 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 		HealthRegenPeriod: pool.healthPeriod, ManaRegenPeriod: pool.manaPeriod,
 		HealthRegeneration: d.HealthRegeneration, ManaRegeneration: d.ManaRegeneration,
 		Speed: d.Speed, SpeedModifier: d.SpeedModifier, RotationSpeed: d.RotationSpeed, Capacity: d.Capacity,
-		ScanRange: uint8(d.Sight), Reach: reachOf(d.Combat.Reach), TokenSize: 1, DyingTime: dying,
+		ScanRange: uint8(d.Sight), SeeInvisible: t.detector(data.UnitDefaults()), Reach: reachOf(d.Combat.Reach), TokenSize: 1, DyingTime: dying,
 		ToHit: d.Combat.ToHit, Defence: d.Combat.Defence, Absorption: d.Combat.Absorption,
 		DamageBase: d.Combat.DamageBase, DamageSpread: d.Combat.DamageSpread,
 		SecondBase: d.Combat.SecondBase, SecondSpread: d.Combat.SecondSpread,

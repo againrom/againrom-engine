@@ -796,6 +796,11 @@ type Entity struct {
 	KindWord  uint16
 	MainSkill int32
 
+	// HandedOver marks an actor a hand-over gave to a player, the second
+	// game's +0x204 (R2-ENGINE-3750, R2-ENGINE-5223); no rule reads it, and
+	// SAVE writes it in the record's packed word.
+	HandedOver bool
+
 	// summonKey is the caster key a second-game Summon gives its creature:
 	// summonKeyOf(caster id), 0 for every other actor (R2-ENGINE-455). The world
 	// pass caps each key; the cap pass and a keyed fall's dwell end clear it

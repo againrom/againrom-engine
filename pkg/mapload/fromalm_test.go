@@ -788,6 +788,8 @@ func TestAWorldBuiltWithATableCarriesTheResolvedHealth(t *testing.T) {
 				a.Capacity, b.Capacity = 0, 0
 				a.Humanoid, b.Humanoid = false, false
 				a.RotationSpeed, b.RotationSpeed = 0, 0
+				// A row without the value detects at radius 1; no table, no row.
+				a.SeeInvisible, b.SeeInvisible = 0, 0
 				if a != b {
 					t.Errorf("entity %d differs outside the health pair, the adjusted pair and the flag:\n got %+v\nwant %+v",
 						ents[i].ID, a, b)

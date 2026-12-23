@@ -129,7 +129,7 @@ func TestPartyActorCarriesItsCensusFields(t *testing.T) {
 		HealthRegenPeriod: pool.healthPeriod, ManaRegenPeriod: pool.manaPeriod,
 		HealthRegeneration: d.HealthRegeneration, ManaRegeneration: d.ManaRegeneration,
 		Speed: d.Speed, RotationSpeed: d.RotationSpeed, Capacity: d.Capacity,
-		ScanRange: uint8(d.Sight), Reach: uint8(d.Combat.Reach), TokenSize: 1,
+		ScanRange: uint8(d.Sight), SeeInvisible: 1, Reach: uint8(d.Combat.Reach), TokenSize: 1,
 		ToHit: d.Combat.ToHit, Defence: d.Combat.Defence, Absorption: d.Combat.Absorption,
 		DamageBase: d.Combat.DamageBase, DamageSpread: d.Combat.DamageSpread,
 		SecondBase: d.Combat.SecondBase, SecondSpread: d.Combat.SecondSpread,

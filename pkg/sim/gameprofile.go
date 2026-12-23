@@ -30,6 +30,9 @@ type gameProfile struct {
 	// creatureAim: the creature slot cast's aims and planner gates.
 	creatureAim       creatureAimProfile
 	suppressedRewards bool
+	// marksHandOver: a hand-over marks the unit it gives (R2-ENGINE-1745);
+	// the first game's routine stores no such mark (PARTY-JOIN-025).
+	marksHandOver bool
 	// tracesTriggers: the runner reports a one-shot trigger it ran, for the
 	// Alt+T trace line (R2-ENGINE-4293).
 	tracesTriggers bool
@@ -321,6 +324,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
+				marksHandOver:              false,
 				tracesTriggers:             false,
 				selfMark:                   selfMarkNone,
 				fillsEmptyCreatureBook:     false,
@@ -405,6 +409,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
+				marksHandOver:              true,
 				tracesTriggers:             true,
 				selfMark:                   selfMarkComputerUnits,
 				fillsEmptyCreatureBook:     true,

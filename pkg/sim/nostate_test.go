@@ -389,6 +389,9 @@ var nstPinned = []struct {
 		// The second game's kind word and main skill, carried by the actor
 		// kind byte form section.
 		{"KindWord", "uint16"}, {"MainSkill", "int32"},
+		// The second game's hand-over mark, carried by its own byte form
+		// section.
+		{"HandedOver", "bool"},
 		// The second game's summoned caster key, carried by its own byte
 		// form section.
 		{"summonKey", "sim.EntityID"},

@@ -95,6 +95,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The line that counts down to a map change now comes with its sound.
 - [ROM2] The sound of a Teleport now comes from the place where the mage stands when it plays, as in the original; before, it always came from the place he left.
 - [ROM2] Escape no longer closes the hall of fame at the end of a campaign; the button and Enter do.
+- [BASE] Heroes, other people and hired catapults now notice an invisible enemy who stands right beside them, as in the original. The bodies of the fallen notice nobody.
 - [ROM1] The menu music now goes on from the place where a film stopped it, and it no longer falls silent in the hall of fame.
 - [ROM1] Flying spells and lightning now follow the slope of the ground; before, they jumped at the edges of cells.
 - [ROM1] Gold you drop by hand now falls at the feet of your first unit whatever it is doing.

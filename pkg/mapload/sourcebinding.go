@@ -38,7 +38,7 @@ func SourceActorSeed(s sim.SourceBinding, t *Table) (sim.Entity, error) {
 			return sim.NewActor(def, sim.ActorPlacement{}), err
 		}
 		def.RotationSpeed, def.DyingTime = d.RotationSpeed, d.DyingTime
-		def.Withdraw, def.Wimpy, def.SeeInvisible = d.Withdraw, d.Wimpy, sightOf(d.SeeInvisible)
+		def.Withdraw, def.Wimpy, def.SeeInvisible = d.Withdraw, d.Wimpy, t.detector(d)
 		def.XPValue, def.GoldChance, def.TreasureMin, def.TreasureMax = d.XPValue, d.GoldChance, d.TreasureMin, d.TreasureMax
 		def.DeathItem = t.deathItem(d)
 		def.AlwaysHits = d.AlwaysHits
@@ -52,6 +52,7 @@ func SourceActorSeed(s sim.SourceBinding, t *Table) (sim.Entity, error) {
 		return sim.NewActor(def, sim.ActorPlacement{}), err
 	}
 	def.RotationSpeed, def.DyingTime = d.RotationSpeed, d.DyingTime
+	def.SeeInvisible = t.detector(data.UnitDefaults())
 	def.XPValue, def.GainsXP = data.UnitDefaults().XPValue, sim.InPersistBand(def.TypeID)
 	def.SuppressCorpseLoot = SuppressesCorpseLoot(t.Humans.EntryName(row))
 	return sim.NewActor(def, sim.ActorPlacement{}), nil

@@ -1665,6 +1665,9 @@ var itemTestCheckArm = unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *S
 func (w *World) handOver(i int, player uint32) {
 	w.handOverReference(i, player)
 	w.handOverSaved(i, player)
+	if w.game.marksHandOver {
+		w.entities[i].HandedOver = true
+	}
 }
 
 // orderDestinationRule says what standScriptedUnit does with the saved order's

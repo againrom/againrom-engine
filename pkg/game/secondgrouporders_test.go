@@ -80,7 +80,7 @@ func secondMemberPosts(t *testing.T, doc sav.DocumentData) (map[uint32][]uint16,
 						t.Fatalf("%s record %d holds a %d-byte command block", a.Class, m, len(block))
 					}
 					for at, b := range block {
-						if at >= 2 && (at < 0x16 || at > 0x17) && b != secondCommandByte(a.Class, at) {
+						if at >= 2 && (at < 0x16 || at > 0x17) && b != secondCommandByte(at) {
 							t.Fatalf("%s record %d command block byte %#x is %#x", a.Class, m, at, b)
 						}
 					}

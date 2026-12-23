@@ -97,7 +97,7 @@ var wantDistinct = UnitDef{
 	Body: 100, Reaction: 101, Mind: 102, Spirit: 103,
 	Health: 104, HealthMax: 104, HealthRegenPeriod: 105,
 	Mana: 106, ManaMax: 106, ManaRegenPeriod: 107,
-	Speed: 108, RotationSpeed: 109, ScanRange: 110, Withdraw: 134, Wimpy: 135, SeeInvisible: 136,
+	Speed: 108, RotationSpeed: 109, ScanRange: 110, Withdraw: 134, Wimpy: 135, SeeInvisible: 136, SeeInvisibleRow: true,
 	Sight: 0, Reach: 1,
 	DamageBase: 111, DamageSpread: 1, AlwaysHits: true,
 	ToHit: 114, Defence: 115, Absorption: 116,
@@ -188,7 +188,7 @@ var slotOutcomes = map[int][]string{
 	29: {"TypeID"}, 30: {"Face"}, 31: {"TokenSize"}, 32: {"MovementType"},
 	// Withdraw and Wimpy are distinct absolute-health thresholds. See invisible
 	// has its own target-filter consumer.
-	33: {"DyingTime"}, 34: {"Withdraw"}, 35: {"Wimpy"}, 36: {"SeeInvisible"},
+	33: {"DyingTime"}, 34: {"Withdraw"}, 35: {"Wimpy"}, 36: {"SeeInvisible", "SeeInvisibleRow"},
 	37: {"XPValue"}, 38: {"GoldChance"}, 39: {"TreasureMin"}, 40: {"TreasureMax"},
 	41: {"ItemChance"}, 42: {"ItemMin"}, 43: {"ItemMax"}, 44: {"ItemMask"},
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -58,6 +59,21 @@ func matchCurrentWithdrawalThresholds(ms *Mission, a *currentActionData) {
 			if withdraw, wimpy, ok := sav.OrderWithdrawalThresholds(raw.Bytes); ok && len(raw.Bytes) == 148 {
 				row.Withdraw, row.Wimpy = withdraw, wimpy
 			}
+		}
+	}
+}
+
+// matchCurrentDetectors keeps the constructor's See invisible radius on an
+// actor whose current values hold 0: a SAVE this project wrote before a
+// person and a row of -1 took that radius.
+func matchCurrentDetectors(ms *Mission, a *currentActionData) {
+	if a.DetectorsWritten {
+		return
+	}
+	for _, e := range ms.World.EntityView() {
+		if v, held := a.Values[e.ID]; held && v.SeeInvisible == 0 && e.SeeInvisible == mapload.ConstructorDetector {
+			v.SeeInvisible = e.SeeInvisible
+			a.Values[e.ID] = v
 		}
 	}
 }

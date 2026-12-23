@@ -929,6 +929,9 @@ const formatVersion = 95
 // an unmarked World keeps its existing bytes and hash.
 const rewardMarkFormVersion byte = 132
 
+// Form161 wraps only Worlds with an actor a hand-over marked.
+const handOverMarkFormVersion byte = 161
+
 // Form147 wraps only Worlds with a torn-down corpse whose stage is still
 // DecayFallen (at exactly -10 under HERO-207). Bodies at DecayBones or deeper
 // derive CorpseDecayed from Decay; living and pre-teardown Worlds keep their
@@ -1710,21 +1713,43 @@ func (w *World) unmarshalCorpseDecayed(data []byte, proof formProof) error {
 }
 
 func (w *World) appendRewardMarks(b []byte) []byte {
+	return w.appendEntityMarks(b, rewardMarkFormVersion, (*Entity).rewardMark)
+}
+
+func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
+	return w.unmarshalEntityMarks(data, proof, rewardMarkFormVersion, (*Entity).rewardMark)
+}
+
+func (e *Entity) rewardMark() *bool { return &e.SuppressRewards }
+
+func (w *World) appendHandOverMarks(b []byte) []byte {
+	return w.appendEntityMarks(b, handOverMarkFormVersion, (*Entity).handOverMark)
+}
+
+func (w *World) unmarshalHandOverMarks(data []byte, proof formProof) error {
+	return w.unmarshalEntityMarks(data, proof, handOverMarkFormVersion, (*Entity).handOverMark)
+}
+
+func (e *Entity) handOverMark() *bool { return &e.HandedOver }
+
+// appendEntityMarks writes the form of one actor mark: the index of each
+// entity that holds it. A World without the mark writes no form.
+func (w *World) appendEntityMarks(b []byte, version byte, mark func(*Entity) *bool) []byte {
 	ws := beginWrapper(b)
-	for i, e := range w.entities {
-		if e.SuppressRewards {
+	for i := range w.entities {
+		if *mark(&w.entities[i]) {
 			b = binary.LittleEndian.AppendUint32(b, uint32(i))
 		}
 	}
 	if len(b) == ws.at {
 		return b
 	}
-	return endWrapper(b, ws, rewardMarkFormVersion)
+	return endWrapper(b, ws, version)
 }
 
-func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
-	fail := func() error { return fmt.Errorf("malformed reward mark section") }
-	env, ok := readWrapper(data, rewardMarkFormVersion)
+func (w *World) unmarshalEntityMarks(data []byte, proof formProof, version byte, mark func(*Entity) *bool) error {
+	fail := func() error { return fmt.Errorf("malformed actor mark section of form %d", version) }
+	env, ok := readWrapper(data, version)
 	if !ok {
 		return fail()
 	}
@@ -1744,7 +1769,7 @@ func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
 			return fail()
 		}
 		prior = int64(index)
-		entities[index].SuppressRewards = true
+		*mark(&entities[index]) = true
 	}
 	next.entities = entities
 	if !next.marshalsTo(data, proof) {

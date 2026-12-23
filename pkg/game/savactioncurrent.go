@@ -86,14 +86,17 @@ type currentActionData struct {
 	// an older save omits it and takes the list the map rebuild gives.
 	BuildingCastersWritten bool                 `json:",omitempty"`
 	BuildingCasters        []sim.BuildingCaster `json:",omitempty"`
-	Version                uint32
-	WriterCarriers         uint32
-	NativeHistoryVersion   uint8              `json:",omitempty"`
-	WorldMapReturn         *SnapshotMapReturn `json:",omitempty"`
-	Bindings               []currentActionBinding
-	Objects                []currentActionObject
-	Actions                sim.ActionContinuations
-	Program                *currentScriptProgram `json:",omitempty"`
+	// DetectorsWritten says a held 0 is the actor's own See invisible radius;
+	// an older save omits it (matchCurrentDetectors).
+	DetectorsWritten     bool `json:",omitempty"`
+	Version              uint32
+	WriterCarriers       uint32
+	NativeHistoryVersion uint8              `json:",omitempty"`
+	WorldMapReturn       *SnapshotMapReturn `json:",omitempty"`
+	Bindings             []currentActionBinding
+	Objects              []currentActionObject
+	Actions              sim.ActionContinuations
+	Program              *currentScriptProgram `json:",omitempty"`
 	// A terminal body is owned by SAV's dead list. Its dormant action residue
 	// remains with that exact root; it never resurrects a ticking Entity.
 	Held             []sim.ActorContinuation
@@ -394,6 +397,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	if err := captureCurrentTerminalValues(w, &a); err != nil {
 		return err
 	}
+	a.DetectorsWritten = table != nil
 	a.BuildingCastersWritten = w.SavesBuildingCasters()
 	if a.BuildingCastersWritten {
 		a.BuildingCasters = w.BuildingCasters()
@@ -1293,6 +1297,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 		return err
 	}
 	matchCurrentManaReserves(ms, a)
+	matchCurrentDetectors(ms, a)
 	if tableFiles(table).orderThresholds {
 		matchCurrentWithdrawalThresholds(ms, a)
 	}

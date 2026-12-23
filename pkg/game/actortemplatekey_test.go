@@ -29,12 +29,13 @@ func TestSecondActorTemplateKeysWriteLoadAndPreserveOtherBytes(t *testing.T) {
 	humans[2] = dbEntry{name: "party person", params: make([]int32, 25)}
 	humans[2].params[24] = 10220
 	table := &mapload.Table{Units: units, Humans: humans, ActorKindWords: true}
-	marked, unmarked := true, false
+	marked, unmarked := sim.ActorValues{SuppressRewards: true}, sim.ActorValues{}
+	given := sim.ActorValues{HandedOver: true}
 	for _, tc := range []struct {
 		name, class  string
 		before, want uint32
 		row          uint32
-		mark         *bool
+		values       *sim.ActorValues
 	}{
 		{"new unit", "Unit", 0, 623, 1, nil},
 		{"unit flags", "Unit", 0x01010000, 0x0101026f, 1, nil},
@@ -46,6 +47,7 @@ func TestSecondActorTemplateKeysWriteLoadAndPreserveOtherBytes(t *testing.T) {
 		{"missing human row", "Human", 0, 0, 3, nil},
 		{"current marked", "Unit", 0, 0x0100026f, 1, &marked},
 		{"current unmarked", "Unit", 0x0101004d, 0x0001004d, 1, &unmarked},
+		{"current handed over", "Unit", 0, 0x0001026f, 1, &given},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc, err := sav.CloneDocumentData(seed)
@@ -62,9 +64,9 @@ func TestSecondActorTemplateKeysWriteLoadAndPreserveOtherBytes(t *testing.T) {
 			refs, _ := savedObjectRefs(&player.Groups[0], "Actors")
 			savedObjectSetRefs(&player.Groups[0], "Actors", append(slices.Clone(refs), index), true)
 			mustSetCount(player, "Actors", uint32(len(refs)+1))
-			if tc.mark != nil {
+			if tc.values != nil {
 				a := currentActionData{Version: 1, Bindings: []currentActionBinding{{ID: 0x1234, Object: index}},
-					Values: map[sim.EntityID]sim.ActorValues{0x1234: {SuppressRewards: *tc.mark}}}
+					Values: map[sim.EntityID]sim.ActorValues{0x1234: *tc.values}}
 				b, err := json.Marshal(a)
 				if err != nil {
 					t.Fatal(err)

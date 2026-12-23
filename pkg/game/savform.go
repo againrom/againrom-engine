@@ -265,9 +265,7 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 		c.AutoSpell = uint8(e.AutoSpell)
 		c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
 		c.Range, _ = w.CommandRange(e.ID)
-		if records[e.ID].Class == "Unit" {
-			c.Detector = &e.SeeInvisible
-		}
+		c.Detector = &e.SeeInvisible
 		o, ordered := byActor[e.ID]
 		c.Order = ordered
 		if k := o.Strike; k != (sim.SavedStrike{}) {
@@ -514,6 +512,14 @@ func secondUnitMageFlags(h *formHolding, i int) (uint32, bool) {
 	return flags | 4, true
 }
 
+// handOverBand is the packed word's middle byte, the hand-over mark, and
+// handOverBit the mark SAVE writes there (R2-ENGINE-5223). A nonzero byte a
+// record holds stays: no routine clears the mark.
+const (
+	handOverBand = 0x00ff0000
+	handOverBit  = 1 << 16
+)
+
 func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 	r := &h.doc.Objects[i]
 	packed, err := savedStructureValue(r, "U148")
@@ -525,6 +531,9 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 		packed &= 0x00ffffff
 		if v.SuppressRewards {
 			packed |= 1 << 24
+		}
+		if v.HandedOver && packed&handOverBand == 0 {
+			packed |= handOverBit
 		}
 		if v.KindWord != 0 {
 			return packed&^0xffff | uint32(v.KindWord), true

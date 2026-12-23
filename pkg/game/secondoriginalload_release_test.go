@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -160,6 +161,29 @@ var secondCompanionMissionFiles = []struct {
 
 const secondCompanionCorpus = "../../../gameversions/saves/2026-10-30"
 
+// secondActorBytes is the packed word and the detector byte of each actor
+// record of a mission file, by class and row. A party actor's own number
+// T08 is written anew, so the lines leave it out.
+func secondActorBytes(t *testing.T, raw []byte) (out []string) {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		block := secondCommandBlock(r)
+		if r.Class != "Unit" && r.Class != "Human" || len(block) <= 0x71 {
+			continue
+		}
+		row, _ := savedStructureValue(r, "T0C")
+		packed, _ := savedStructureValue(r, "U148")
+		out = append(out, fmt.Sprintf("%s row %d: %#08x %d", r.Class, row, packed, block[0x71]))
+	}
+	slices.Sort(out)
+	return out
+}
+
 // A LOAD of each original mission file holding identity 22 opens his
 // mission with him as the party member npc:22, whose fall gives reason 3
 // (R2-ENGINE-625), and the campaign's party carries the hero and him.
@@ -198,6 +222,17 @@ func TestReleaseSecondOriginalMissionFileKeepsTheCompanion(t *testing.T) {
 			}
 			if got := carriedIdentities(f.NextParty(), f.Table); !slices.Equal(got, []int{21, 22}) {
 				t.Fatalf("the campaign's party carries identities %v, want 21 and 22", got)
+			}
+			s, label, err := f.Snapshot(true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := f.ExportCurrentSave(s, label)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := secondActorBytes(t, saved), secondActorBytes(t, raw); len(want) == 0 || !slices.Equal(got, want) {
+				t.Fatalf("the actors' packed words and detectors are\n%v, the original's\n%v", got, want)
 			}
 		})
 	}

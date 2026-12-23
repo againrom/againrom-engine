@@ -995,7 +995,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			// an authored value replaces that base and equipment adds to it.
 			speed:    storedStat(h.Speed+riderBonus(typeID)+der.Speed-template.Speed, u.Tail.Speed) + loadout.Mod.Speed,
 			speedMod: loadout.Mod.Speed,
-			sight:    sightOf(storedStat(h.ScanRange+der.Sight-template.Sight, u.Tail.Sight) + loadout.Mod.Sight), dying: h.DyingTime,
+			sight:    sightOf(storedStat(h.ScanRange+der.Sight-template.Sight, u.Tail.Sight) + loadout.Mod.Sight), seeInvisible: t.detector(reg), dying: h.DyingTime,
 			combat: der.Combat, protection: der.Protection,
 			resistance: data.DamageKindResistance(der.Resistance), tokenSize: uint8(h.TokenSize), skill: der.Skill, skillXP: skillXP,
 			capacity: der.Capacity,
@@ -1032,7 +1032,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 	// and the four new ones do not arrive for free.
 	d := data.UnitDefaults()
 	return spawnBlock{class: int32(u.ClassID), health: SpawnHP, domain: domainFor(d),
-		speed: d.Speed, sight: sightOf(d.ScanRange), dying: d.DyingTime,
+		speed: d.Speed, sight: sightOf(d.ScanRange), seeInvisible: t.detector(d), dying: d.DyingTime,
 		combat: d.Combat(), protection: d.Protection,
 		resistance: data.DamageKindResistance(d.Resistance),
 		mana:       d.Mana, manaMax: d.ManaMax,
@@ -1066,7 +1066,7 @@ func unitRowBlock(class int32, index int, def data.UnitDef, worn [sim.EquipSlots
 	kind, _ := RowActorKind(false, index, t)
 	return spawnBlock{class: class, health: def.HealthMax, domain: domainFor(def), kindWord: kind,
 		nativeBasis: nativeBasis.WithBody(uint16(def.Body)),
-		speed:       def.Speed, sight: sightOf(def.ScanRange), seeInvisible: sightOf(def.SeeInvisible), dying: def.DyingTime,
+		speed:       def.Speed, sight: sightOf(def.ScanRange), seeInvisible: t.detector(def), dying: def.DyingTime,
 		withdraw: def.Withdraw, wimpy: def.Wimpy,
 		combat: def.Combat(), protection: def.Protection,
 		resistance: data.DamageKindResistance(def.Resistance), tokenSize: uint8(def.TokenSize),

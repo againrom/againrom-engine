@@ -739,12 +739,14 @@ func (w *World) setPerceives(q perception, t int, at cell) bool {
 	return false
 }
 
-// groupDetects reports a member that is the target or detects it.
+// groupDetects reports a member that is the target or detects it. A player's
+// own actor detects while it is alive and on the map, as a Group's member does.
 func (w *World) groupDetects(q perception, t int, at cell) bool {
 	sees := func(m int) bool { return w.entities[m].ID == w.entities[t].ID || detectMeasures[q.detect](w, m, t) }
 	if q.byOwner {
 		for m := range w.entities {
-			if w.entities[m].Owner == q.owner && sees(m) {
+			e := &w.entities[m]
+			if e.Owner == q.owner && (m == t || e.Alive() && !e.OffMap && sees(m)) {
 				return true
 			}
 		}
