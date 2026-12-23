@@ -412,6 +412,41 @@ A script reports a problem with `fail("text")`; the refusal names the mod,
 the file and the line (`mod "m": main.star:3: fail: text`), and it stops the
 check or the launch.
 
+## Screens
+
+`data/screens.toml` adds pages and menu entries. A `[[screen]]` table is a page
+of text the game draws; a mod ships no screen code.
+
+| key | value |
+|---|---|
+| `key` | required; 1 to 32 of a-z, 0-9 and `_`, starting with a letter |
+| `kind` | required; `info` (paragraphs), `list` (lines) or `table` (label and value) |
+| `title` | required; a text key; its text holds 1 to 40 characters |
+| `menu` | required; a text key, the menu entry; 1 to 28 characters |
+| `place` | required; `main`, `game` or `both`: the main menu, the game menu or both |
+| `text` | for `info`: an array of text keys, one paragraph each |
+| `items` | for `list`: an array of text keys, one line each |
+| `rows` | for `table`: an array of `["label key", "value key"]` pairs |
+
+A screen holds at most 60 entries; a paragraph or line holds 1 to 1200
+characters and a label or value 1 to 40. The main menu has room for 3 mod
+screens and the game menu for 2.
+
+```toml
+[[screen]]
+key   = "about"
+kind  = "info"
+title = "about.title"
+menu  = "about.menu"
+place = "both"
+text  = ["about.p1", "about.p2"]
+```
+
+An `[[action]]` table adds an entry to the game menu over a mission, with no
+page: `key`, `action` (`abandon` or `restart`), `menu` (a text key, 1 to 40
+characters) and optionally `confirm` (a text key of the confirming row). It
+takes no `place`, and each action is added by one mod only.
+
 ## Mission abandon
 
 Both base games offer Abandon mission over an undecided mission entered from
@@ -859,6 +894,48 @@ emptied, so no shop sells it; an item of it a save already holds still loads.
 A change of an added row sets `off` only; its numbers are its own row's.
 The editor's Items page writes these tables (`docs/story/1601_1700/1666/story.md`).
 
+### Item names with magic and bonuses
+
+Wherever a person's gear is named (`weapon`, `shield`, `armour`, `pack` and
+`wear`), an item name may carry magic and bonuses in braces:
+
+```
+Wood Staff {castSpell=Meteor_Storm:60,body=20}
+```
+
+The full name is an optional shape word, an optional material word and the row
+name, as in `Iron Short Sword`; for a row a mod adds, the row name is its `key`
+(`Iron war_glaive`). The words are the item tables' English ones on every
+language install. A name with no shape word takes the plain shape. A name with
+no material word takes the material `None`, which is a different item with
+different numbers: `war_glaive` alone is not `Iron war_glaive`, and a mod that
+forbids `None` with `[[material]]` still gets it from the bare name.
+
+The braces hold `key=value` entries separated by commas.
+
+- `castSpell=<spell>:<power>`: the spell the weapon casts (see "Spell names";
+  write a space as `_`) and its power. A third number, as in
+  `castSpell=Meteor_Storm:30:50`, is not read.
+- A bonus is a whole number, which may be negative. The keys are `body`, `mind`,
+  `reaction`, `spirit`, `health`, `healthMax`, `healthRegeneration`, `mana`,
+  `manaMax`, `manaRegeneration`, `toHit`, `damageMin`, `damageMax`,
+  `damageBonus`, `defence`, `absorbtion` (spelled so), `speed`,
+  `rotationSpeed`, `scanRange`, `protection0`, `protectionFire`,
+  `protectionWater`, `protectionAir`, `protectionEarth`, `protectionAstral`,
+  `fighterSkill0`, `skillBlade`, `skillAxe`, `skillBludgeon`, `skillPike`,
+  `skillShooting`, `mageSkill0`, `skillFire`, `skillWater`, `skillAir`,
+  `skillEarth`, `skillAstral`, `itemLore`, `magicLore`, `creatureLore` and
+  `price`. Case does not matter.
+- A damage of one kind takes a range: `damage`, `damageFire`, `damageWater`,
+  `damageAir`, `damageEarth` or `damageAstral`, as in `damageFire=3-6`.
+
+A bonus has no bound of its own short of a 32-bit whole number, and a
+statistic a bonus raises is not cut at 100 (`DIV-7019`; the original cuts it).
+An entry with a misspelt key or a spell the game does not have is left out
+with no message, and `-check` may accept it, so test the item in play. An item
+row and a shop table take no braces: a shop cannot be told to sell a set magic
+weapon.
+
 ### Changes of a shipped row
 
 A `[[change]]` names a shipped row by `item` and sets any of these keys; each
@@ -1043,6 +1120,9 @@ For a `fire` or `water` weapon the scaled base and spread must also stay within
 is above 1 lowers the largest value you may write). A row that breaks either is refused
 when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
 4, 10 and 16 have no known reader (`ITEM-219`) and stay the base row's.
+A gear list names the new weapon by a material word and the `key`, as
+`Iron war_glaive`; the `key` alone is the material `None` (see "Item names with
+magic and bonuses").
 `[[material]]` tables name the new row by its `key`. A
 `data/wpnbodies.toml` record names it by its `key` as `weapon` to draw it with
 another body; the hero's class key stays the base row's.
@@ -1486,6 +1566,41 @@ The map editor's Characters page writes `data/companions.toml`: a row for each c
 
 The map editor's Screens, Settings and Speakers pages write `data/screens.toml`, `data/settings.toml` and `data/speakers.toml` through the same row writer: a row kept keeps its comments, `off` rows and unknown keys, and an untouched file is written back unchanged. Screens lists each screen and action with its kind, place and the text keys it shows (new texts are made in every language; their words are edited on the Texts page). Settings lists each setting with its label per language, type, default, bounds or choices. Speakers renames a speaker, changes its picture through the asset import and removes it; a speaker a message names with `npc=` is not removed, and the refusal names the files that use it. Save mod refuses a row the game cannot use, naming the row and what to do.
 
+## Writing text files
+
+`text/en/strings.toml` and `text/ru/strings.toml` hold one `"key" = "text"`
+line per text and no `[table]`. Another file names a text by its key. A key may
+be quoted or bare; quote a key with a dot.
+
+```toml
+"ford.title" = "The ford"
+"ford.briefing" = "Cross the river and find the stone."
+```
+
+A game reads the text of its language, else the English one.
+
+The second game keeps a mission's texts in one file,
+`files/en/main/text/mission<M>.txt` (and `files/ru/...`), where `<M>` is the
+mission number. The file is split by lines that start with `#`: `#briefing`,
+`#subobjective1` and on, `#event1` and on (the message of that number) and
+`#failure2` and on (the text of that loss reason). Save it with Windows line
+ends (CR LF): with bare line feeds the game loses the first character of every
+section, and a paged message shows one page. Write the section names in lower
+case and in numeric order, so that `#event1` comes before `#event10`. A page of
+a message starts with a tag, `<part=1>` or, with a speaker, `<part=1 npc=N>`.
+
+```
+#briefing
+Light the three fires.
+#subobjective1
+Light the first fire.
+#event1
+<part=1>
+The first fire is burning.
+<part=2>
+Two more.
+```
+
 ## Missions
 
 `data/missions.toml` holds `[[mission]]` tables. A guest mission
@@ -1603,6 +1718,26 @@ briefing = "prologue.briefing"
 after    = 20
 party    = "npc22"
 ```
+
+### What works only in the first game
+
+This is what holds in this version for a mission of the second game.
+
+- `kind = "replace"` works: the mod's map is played in place of a campaign
+  mission, with its `adjust` and row gear.
+- `kind = "guest"` with `after` is refused: no win of the second game opens a
+  town in the sense this row needs (`the win of mission N opens no town`).
+- A `campaign` row's links do not change which mission the game opens, and an
+  `[[inn]]` row cannot offer a mission number the world map has no record of.
+  No tested way adds a new mission.
+- `[[town]]` and `[[tavern]]` tables are refused. An `[[inn]]` row takes no
+  `talk`, `speaker` or `mission`.
+- The row's `title` does not reach the world-map card. The card's text comes
+  from `main/text/globalmap.txt`; a mod that replaces that file replaces every
+  card's text, so carry all of them.
+- Message pages beside the map are not read. Write messages, the briefing and
+  the sub-objectives in `mission<M>.txt` (see "Writing text files").
+- `briefing-screen` and "Tavern quests" are first game only.
 
 ### Campaign flow
 
@@ -2155,7 +2290,7 @@ a creature row takes no `name`, `kind`, `face` or `strip`). It takes `body`,
 name; `""` empties the cell), `armour` (an array of up to eight item names that
 replaces all eight armour cells), `pack` (an array of item names put in the
 bag) and `gold` (1 to 1000000). An item name is one of the game's or one the
-mod adds. A statistic, weapon, shield, armour piece or bag item replaces or adds
+mod adds (see "Item names with magic and bonuses"). A statistic, weapon, shield, armour piece or bag item replaces or adds
 to that of the definition rows, so every unit of them on the mod's maps plays
 with it; a creature wears its armour and carries its bag, but its fighting
 values come from its row and weapon alone. `gold` is written into the unit's
@@ -2227,6 +2362,16 @@ server id of a join row (10220 for 22, 10230 for 23). How he enters:
 
 A met character placed on a map and not joined keeps his record as he
 entered; what happens to him there does not change it.
+
+To find the definition row of a unit on a map, list the map with
+`againrom.exe --editor -map <map> -check`, take the number of a `Unit` line,
+and draw its window with `--editor -map <map> -select Unit:<n> -snapshot
+unit.png`. The window names who the unit is, which is a Humans row for a person
+and a Units row for a creature, and for a person it also prints
+`definition: Humans row <number>, <name>`. That name is the `target`. A name
+also covers its family of tier rows: `<name>` matches the rows `<name>_1`,
+`<name>_2` and so on when no row is named `<name>`. The mod window's Characters
+page lists the names to choose from.
 
 ### Character adjustments
 
@@ -2470,6 +2615,76 @@ an `.alm`, and the original game runs none of an `.almx`'s triggers. If an origi
 original does not know, the first game would write "Script: Bad instant" with the number to its log and do nothing
 (`TRIG-ACT-004`); the second game does nothing on a number above 39 either (`R2-ENGINE-2503`).
 
+An item in a script node is not the item code. The node holds the code less
+3608: the game adds 3608 to the number. Number 1 is code 3609, and code 3662 is
+written as 54. A `capture` of a headless run and a save show codes. A take with
+the code itself in the node finds nothing and prints nothing.
+
+### The numbers of Againrom's script nodes
+
+The trigger wizard writes these nodes. An author who writes a map's bytes needs
+their numbers and slots. A node is a 796-byte record of the map's script record
+(typeId 7): a name, the opcode, the node's id, ten values and ten slot types.
+Its bytes are on the published format page (see "The base layout of a map").
+The slot types are 0 unused, 1 number, 2 group, 3 player, 4 unit, 5 cell x,
+6 cell y, 7 constant, 8 item and 9 structure. A cell is an x slot and then a y
+slot. The node takes its numbers and cells in the order of the slots, and its
+units in the order of the slots.
+
+A unit value is the unit's script number on the map, or 10001 for the main hero
+and 10002 for the companion.
+
+| opcode | hex | node | kind | slots, in order | result or effect | game |
+|---|---|---|---|---|---|---|
+| 16640 | 0x4100 | Set undying | action | unit, number | 1 sets the undying state, 0 clears it | first |
+| 16641 | 0x4101 | Health below | check | unit, number | 1 while the unit's health is below the number, else 0 | first |
+| 16642 | 0x4102 | Read global | check | number (global id) | the global's value | both |
+| 16643 | 0x4103 | Set global | action | number (global id), number (value) | the global takes the value | both |
+| 16644 | 0x4104 | Add to global | action | number (global id), number (delta) | the value is added | both |
+| 16645 | 0x4105 | Unit changed its cell | check | unit | 1 when the unit stands on another cell than at the previous pass; `.almx` only | both |
+| 16646 | 0x4106 | Teleport | action | cell (from), cell (to) | the units of the first cell move to the second, or the nearest free one | first |
+| 16647 | 0x4107 | Give register folder | action | unit, number (register) | see "Document registers" | both |
+| 16648 | 0x4108 | Add register entry | action | number (register), number (entry) | see "Document registers" | both |
+| 16649 | 0x4109 | Register opened | check | number (register) | the number of closes of the register's panel | both |
+| 16650 | 0x410a | Entry read | check | number (register), number (entry) | 1 once the entry's page was reached, else 0 | both |
+| 16651 | 0x410b | Order a unit | action | number (order), unit, then what the order takes | see below | both |
+| 16652 | 0x410c | Change doll | action | unit, number (doll) | see "Dolls" | both |
+| 16653 | 0x410d | Starting hero class | check | number (0 fighter, 1 mage) | 1 when the campaign's starting hero is of the class, else 0 | both |
+| 16654 | 0x410e | Undress unit | action | unit | everything worn goes into the unit's pack | both |
+
+The orders of 0x410b, and the slots after the unit, are: 0 Stop (none), 1 Guard
+(a number), 2 Swarm as a crowd (a cell), 3 Stand Ground (none), 4 Move (a
+cell), 5 Swarm (a cell), 10 Attack (a unit), 11 Defend (a unit, a number), 14
+Patrol (a cell), 15 Follow (a unit, a number) and 17 Roam (none). The second
+game also has 18, with a number.
+
+A trigger compares two checks. To compare with a plain number, add the check
+65538 (0x10002) with one number slot: its result is that number.
+
+### The base layout of a map
+
+A `.alm` file is a 20-byte header and then typed records, each with a 20-byte
+header of its own. The typeId of a record says what it holds:
+
+| typeId | record |
+|---|---|
+| 0 | metadata: size, name, description and the counts |
+| 1 | tiles |
+| 2 | heights |
+| 3 | still objects |
+| 4 | structures |
+| 5 | players |
+| 6 | units |
+| 7 | script: actions, checks, triggers |
+| 8 | loot |
+| 9 | casters |
+
+The published format pages give every field:
+<https://github.com/againrom/againrom-knowledge/tree/main/formats/alm> for the
+first game and `formats/rom2-alm` beside it for the second. The easiest way to
+get a valid map to start from is `againrom.exe --editor -new 64x64 -out
+blank.alm`, which opens no window.
+
 ### The record's bytes
 
 Every word is a little-endian unsigned 32-bit integer. Append the record
@@ -2654,6 +2869,30 @@ and the open mod's WAV files under `sfx/` by name (`DIV-5798`); its Import
 WAV button imports a WAV file of the computer into the mod's `files/common/sfx/voice/`
 folder and makes it the line's voice. The Dialog window edits the line's text
 in every language (`en` and `ru`), beside the editor's own text.
+
+A node's `id` is a whole number from 1, not a name, and `next` names that
+number; 0 or no `next` ends the dialogue. A whole small dialogue file:
+
+```toml
+[[node]]
+id = 1
+en = "Will you help?"
+ru = "Поможешь?"
+
+[[reply]]
+en = "Yes."
+ru = "Да."
+next = 2
+
+[[reply]]
+en = "Later."
+ru = "Позже."
+
+[[node]]
+id = 2
+en = "Thank you."
+ru = "Спасибо."
+```
 
 ### Saves of an extended map
 
@@ -3468,7 +3707,10 @@ record as its `speaker` (see "Tavern quests", `DIV-6108`): `HeroFighter`, `HeroM
 `Unit<n>`, one of the sheets the tavern loads (n is 1 to 15, 29, 30, 32, 41 to 44, 52, 61, 62
 or 64; `TOWN-470`). The cell picks a shipped animation whole (`TAVERN-TALKPIC-016`): it reads no
 sex and paints no worn item, so a record has no `wear` key. Without `figure` the cell draws its
-ground alone. Any other value refuses the launch at the record's line. The Speakers page picks
+ground alone. Any other value refuses the launch at the record's line. The
+sheets are the install's own animations and this guide shows none of them. To
+see one, take a `frame` of a tavern that draws the record (section Headless
+runs). The Speakers page picks
 `figure` from the same list; None leaves it absent. A record a tavern row names is not removed.
 
 A record with `map` and `unit` is bound to that unit: the unit is the speaker. `unit` is the number
@@ -3538,6 +3780,13 @@ map with the action runs it as an extended map (`.almx`), and the same action an
 type-4 records. The game reads the file beside `mod.toml`. A class takes a runtime class id above the install's
 last one, in the order the rows are stated, leaving out the ids the world reads as behaviour (the wells, shops, inns, pointers and switches: 66 to 77 among them); `off = true` keeps a row's id. A map that places a class stores
 that id, so delete a row only when no map places it, and add new rows at the end.
+
+The first number is one more than the highest class id the install names, in its
+structure registry or its Buildings table, and the rows of all active mods take
+the next numbers in load order. On the second game's install the first mod class
+is 180. The editor writes the number when you place the class. A map written by
+hand must hold it: open a placed one and read it from
+`--editor -map <map> -select Structure:<n> -snapshot <file>.png`.
 
 ```toml
 [[structure]]
@@ -3777,9 +4026,12 @@ shows after yours; the run only reads it. Without it that folder is the install
 folder, so the install's own saves are listed. The `-saves` option sets the
 saves folder too; the `saves` key wins when both are given.
 
-A save row reads `<name> - between missions` for a save made in a town and
-`<name> - mission <n>` for one made in a mission. The `load` command names a
-row by that text or by the start of it (below).
+A save row reads the save's description alone, with no town or mission after
+it. The `load` command names a row by that text or by the start of it (below).
+
+`saves` must not be the `original_saves` folder or lie inside it: that folder is
+read-only, and a save there is refused (`refusing to write original-format save
+under ...`).
 
 ### Steps
 
@@ -3862,7 +4114,7 @@ two is refused with this list.
 | `doll_box` | the doll box, on no slot |
 | `pack_cell` | the pack bar's cell, counted from 0 |
 | `pack_code` | the pack bar's cell holding this item code |
-| `ground` | a place on the map no box claims |
+| `ground` | the first free place of the map view, scanning its rows from the top left in steps of 4 pixels, past the boxes and the edge-scroll bands |
 | `shop` | `{ "surface": s, "index": n, "code": c }`; `s` is `doll`, `doll_box`, `shelf`, `pack`, `table`, `picker_prev`, `picker_next`, `shelf_pick`, `button` or `merchant`; `index` counts from 0 (from 1 for `doll`) and `code` names a `shelf`, `pack` or `table` cell by its item |
 | `shop_idle` | a place on the shop's frame that is no control |
 | `world_map_mission` | the world-map card of this mission number |
@@ -3925,12 +4177,23 @@ drawn straight to the window and have no frame; the step is refused on both.
 The game menu over a town is drawn with its authored panel; the error output
 carries a note only when the install has no authored panel to draw.
 
+`ground` is near the top left of the view, not at the hero: `offset_x` counts to
+the right from it and `offset_y` down. In a talk with replies, `key` `down` and
+then `key` `enter` choose the first reply; each further `down` moves to the
+next. The digit keys that choose a reply in the window are not in the list of
+`key` names.
+
+In the second game a run can report `no shop room is open` for `at.shop` with a
+`code`, and print no `shop`, while the frame shows the shop; check that shop by
+its frame.
+
 The folders of `path` are made. The step is refused, and nothing is written,
 when `path` is inside the install folder, inside a preserved install beside
 it, or inside any folder that holds a game's archives; when a file or folder
 already stands at `path`; when two `frame` steps name one path; or when it
 does not end in `.png`. The paths are judged before the first step runs, so a
-refused scenario saves nothing either.
+refused scenario saves nothing either; the message still names the number of
+the `frame` step.
 
 The first visit to a town opens a welcome tip over its square. To see the
 square's picture, close it with a `pointer` `press` and `release` at
@@ -3972,6 +4235,24 @@ draw or a picture that is not found shows in the capture or the frame, or the
 run stops at the step that failed.
 
 ## Map editor
+
+### The editor without a window
+
+These forms of `againrom.exe --editor` open no window. Add `-assets <install>`
+and, for a mod's map, `-mod <folder>` as usual.
+
+| form | what it does |
+|---|---|
+| `-new 64x64 -out <file>.alm` | writes a blank map |
+| `-map <map> -check` | prints every record of the map and the findings |
+| `-map <map> -select <Kind>:<n> -check` | also prints the chosen record's details |
+| `-map <map> -snapshot <file>.png` | draws the editor to a picture |
+
+`-select` takes the kind and number a `-check` line starts with: `Unit #3` is
+`Unit:3`. Added to `-snapshot`, it selects that record and shows its window;
+`-triggers` shows the trigger list, and `-size 1280x800` sets the picture's
+size. `-snapshot` never writes over a file that exists. The typed map tools
+(`-mcp`) need the window.
 
 The Traps and spells palette and tree branch list traps, unit spells and casting
 structures. Each has a named mark on the map. A trap joins its trigger cell to
