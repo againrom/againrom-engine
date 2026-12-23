@@ -93,8 +93,8 @@ func TestWorldMapNodeGraphFindsEveryNodeAndItsDirectEdges(t *testing.T) {
 	}
 	ai, bi, ci := g.index[a], g.index[b], g.index[c]
 
-	wantAB := []image.Point{{7, 0}, {8, 0}, {9, 0}}
-	wantAC := []image.Point{{5, 0}, {4, 0}, {3, 0}}
+	wantAB := []image.Point{a, {7, 0}, {8, 0}, {9, 0}, b}
+	wantAC := []image.Point{a, {5, 0}, {4, 0}, {3, 0}, c}
 	foundAB, foundAC := false, false
 	for _, e := range g.edges[ai] {
 		switch e.to {
@@ -117,7 +117,7 @@ func TestWorldMapNodeGraphFindsEveryNodeAndItsDirectEdges(t *testing.T) {
 	foundBA := false
 	for _, e := range g.edges[bi] {
 		if e.to == ai {
-			want := []image.Point{{9, 0}, {8, 0}, {7, 0}}
+			want := []image.Point{b, {9, 0}, {8, 0}, {7, 0}, a}
 			if !reflect.DeepEqual(e.points, want) {
 				t.Fatalf("B-A edge points = %v, want %v", e.points, want)
 			}
@@ -184,7 +184,7 @@ func TestWorldMapRoutePrefersLeastAccumulatedLengthOverFewestHops(t *testing.T) 
 	for x := 19; x >= 6; x-- {
 		want = append(want, image.Pt(x, 0))
 	}
-	want = append(want, m)
+	want = append(want, m, m) // a shared node stands twice
 	want = append(want, image.Pt(4, 1))
 	for y := 2; y <= 19; y++ {
 		want = append(want, image.Pt(4, y))
@@ -224,6 +224,24 @@ func TestWorldMapRouteFallsBackWhenEndpointIsNotANodeOrMaskIsMissing(t *testing.
 	fallback := worldMapRoute(nil, image.Pt(0, 0), image.Pt(20, 0), 10)
 	if want := []image.Point{{0, 0}, {10, 0}, {20, 0}}; !reflect.DeepEqual(fallback, want) {
 		t.Fatalf("missing-graph route = %v, want %v", fallback, want)
+	}
+}
+
+// A walk that meets no node keeps its pixels for the next walk of the same
+// node, so the road runs into the dead end and counts it (`TOWN-802`).
+func TestWorldMapRoadKeepsTheDeadEnd(t *testing.T) {
+	mask := image.NewPaletted(image.Rect(0, 0, 7, 9), worldMapPalette)
+	a, b := image.Pt(3, 3), image.Pt(3, 7)
+	mask.SetColorIndex(a.X, a.Y, 2)
+	mask.SetColorIndex(b.X, b.Y, 2)
+	for _, y := range []int{1, 2, 4, 5, 6} {
+		mask.SetColorIndex(3, y, 1)
+	}
+	g := buildWorldMapNodeGraph(mask)
+	route, ok := g.Route(a, b)
+	want := []image.Point{a, {X: 3, Y: 2}, {X: 3, Y: 1}, {X: 3, Y: 4}, {X: 3, Y: 5}, {X: 3, Y: 6}, b}
+	if !ok || !reflect.DeepEqual(route, want) {
+		t.Fatalf("route = %v, want %v", route, want)
 	}
 }
 

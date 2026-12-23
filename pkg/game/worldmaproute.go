@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 )
 
 // worldMapNodeGraph is the route-topology graph read from `PathMap.bmp`
@@ -16,25 +17,27 @@ type worldMapNodeGraph struct {
 	edges [][]worldMapEdge
 }
 
-// worldMapEdge is one directly-walkable corridor between two nodes: no other
-// node pixel lies on it. Points holds the corridor pixels strictly between
-// the two node pixels, in travel order away from the edge's own source.
+// worldMapEdge is one road from a node to another. Points is the whole stored
+// list in travel order: both node pixels, the corridor pixels and those a dead
+// walk left in front of them (`TOWN-802`).
 type worldMapEdge struct {
 	to     int
 	points []image.Point
 }
 
+// worldMapDirs is the order a walk tries its neighbours: x outer, y inner.
 var worldMapDirs = [8]image.Point{
-	{X: 1, Y: 0}, {X: -1, Y: 0}, {X: 0, Y: 1}, {X: 0, Y: -1},
-	{X: 1, Y: 1}, {X: 1, Y: -1}, {X: -1, Y: 1}, {X: -1, Y: -1},
+	{X: -1, Y: -1}, {X: -1}, {X: -1, Y: 1}, {Y: -1},
+	{Y: 1}, {X: 1, Y: -1}, {X: 1}, {X: 1, Y: 1},
 }
 
-// buildWorldMapNodeGraph builds the graph unconditionally from a decoded
-// mask (`TOWN-117`, High: the original's own construction is unconditional
-// at world-map enter). It scans every pixel for index 2 to collect nodes,
-// then walks eight-neighbour index-1 corridor pixels outward from each node
-// until a different node pixel is reached, recording that corridor as one
-// directed edge (`TOWN-116`/`TOWN-117`, High). A nil or nodeless mask yields
+// buildWorldMapNodeGraph walks the roads of a decoded mask as the original
+// does (`UNIT-733`, `TOWN-802`). Nodes are numbered x first. A walk takes the
+// first neighbour that is another node or an unmarked corridor pixel and never
+// goes back; marks stay for the whole build. A walk that ends on a node with
+// no road from this one stores the list both ways and empties it; any other
+// walk keeps its pixels for the next. A walk that adds nothing ends the node,
+// where the original would repeat without end. A nil or nodeless mask yields
 // a nil graph.
 func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 	if mask == nil {
@@ -42,8 +45,8 @@ func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 	}
 	b := mask.Bounds()
 	g := &worldMapNodeGraph{index: make(map[image.Point]int)}
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
+	for x := b.Min.X; x < b.Max.X; x++ {
+		for y := b.Min.Y; y < b.Max.Y; y++ {
 			if mask.ColorIndexAt(x, y) == 2 {
 				p := image.Pt(x, y)
 				g.index[p] = len(g.nodes)
@@ -55,52 +58,63 @@ func buildWorldMapNodeGraph(mask *image.Paletted) *worldMapNodeGraph {
 		return nil
 	}
 	g.edges = make([][]worldMapEdge, len(g.nodes))
-	passable := func(p image.Point) (uint8, bool) {
-		if !p.In(b) {
-			return 0, false
-		}
-		return mask.ColorIndexAt(p.X, p.Y), true
-	}
+	marked := make(map[image.Point]bool)
+	stored := make(map[[2]int]bool)
 	for id, src := range g.nodes {
-		visited := map[image.Point]bool{src: true}
-		var walk func(p image.Point, path []image.Point)
-		walk = func(p image.Point, path []image.Point) {
-			for _, d := range worldMapDirs {
-				q := p.Add(d)
-				idx, ok := passable(q)
-				if !ok {
-					continue
-				}
-				switch idx {
-				case 1:
-					if visited[q] {
-						continue
-					}
-					visited[q] = true
-					next := make([]image.Point, len(path)+1)
-					copy(next, path)
-					next[len(path)] = q
-					walk(q, next)
-				case 2:
-					if q == src {
-						continue
-					}
-					g.edges[id] = append(g.edges[id], worldMapEdge{to: g.index[q], points: path})
-				}
+		list := []image.Point{src}
+		for {
+			before := len(list)
+			list = walkWorldMapRoad(mask, marked, src, list)
+			if len(list) == before {
+				break
+			}
+			to, node := g.index[list[len(list)-1]]
+			if node && !stored[[2]int{id, to}] {
+				stored[[2]int{id, to}], stored[[2]int{to, id}] = true, true
+				back := slices.Clone(list)
+				slices.Reverse(back)
+				g.edges[id] = append(g.edges[id], worldMapEdge{to: to, points: list})
+				g.edges[to] = append(g.edges[to], worldMapEdge{to: id, points: back})
+				list = []image.Point{src}
 			}
 		}
-		walk(src, nil)
 	}
 	return g
 }
 
-// Route returns the pixel-by-pixel path from start to end: the node chain of
-// least accumulated segment length, expanded by concatenating each chosen
-// edge's corridor points between the two node pixels (`TOWN-119`, High). ok
-// is false when either point is not itself a graph node, or when no chain
-// connects the two nodes — both DIV-129, authored: no claim describes this
-// case, and it does not arise for any shipped registry MapPoint, all of
-// which land on a node (`TOWN-116`).
+// walkWorldMapRoad appends one walk from src to list (`UNIT-733`).
+func walkWorldMapRoad(mask *image.Paletted, marked map[image.Point]bool, src image.Point, list []image.Point) []image.Point {
+	p := src
+next:
+	for {
+		for _, d := range worldMapDirs {
+			q := p.Add(d)
+			if !q.In(mask.Bounds()) {
+				continue
+			}
+			switch mask.ColorIndexAt(q.X, q.Y) {
+			case 1:
+				if !marked[q] {
+					marked[q] = true
+					list = append(list, q)
+					p = q
+					continue next
+				}
+			case 2:
+				if q != src {
+					return append(list, q)
+				}
+			}
+		}
+		return list
+	}
+}
+
+// Route returns the pixel list from start to end: the node chain of least
+// summed list length, its lists one after another, so a node two roads share
+// stands twice (`TOWN-119`, `TOWN-802`). ok is false when either point is not
+// a graph node or no chain connects them (DIV-129); no shipped registry
+// MapPoint is off a node (`TOWN-116`).
 func (g *worldMapNodeGraph) Route(start, end image.Point) (path []image.Point, ok bool) {
 	if g == nil {
 		return nil, false
@@ -117,16 +131,14 @@ func (g *worldMapNodeGraph) Route(start, end image.Point) (path []image.Point, o
 	if !ok {
 		return nil, false
 	}
-	out := []image.Point{g.nodes[chain[0]]}
+	var out []image.Point
 	for k := 1; k < len(chain); k++ {
-		a, b := chain[k-1], chain[k]
-		for _, edge := range g.edges[a] {
-			if edge.to == b {
+		for _, edge := range g.edges[chain[k-1]] {
+			if edge.to == chain[k] {
 				out = append(out, edge.points...)
 				break
 			}
 		}
-		out = append(out, g.nodes[b])
 	}
 	return out, true
 }
@@ -196,69 +208,62 @@ func worldMapGraphDigest(mask *image.Paletted, points []image.Point) string {
 		corridor, node, impassable, len(g.nodes), edges, collisions, count, len(g.nodes), onNode, len(points))
 }
 
-// shippedSegmentWeight is the per-segment cost this build accumulates: the
-// corridor's own pixel count plus one for the destination node pixel.
-func shippedSegmentWeight(edgePoints int) int { return edgePoints + 1 }
+// shippedSegmentWeight is the per-segment cost: the list's point count, both
+// end nodes included (`TOWN-802`).
+func shippedSegmentWeight(points int) int { return points }
 
 // hopWeight charges one per segment traversed regardless of its length.
 func hopWeight(int) int { return 1 }
 
 // chain returns the node chain from s to e of least accumulated weight, and
-// whether one exists. Route and worldMapCriterionDigest share it, so the
-// measurement measures the production search rather than a copy of it: an
-// equivalent implementation is a different implementation, and a digest that
-// reproduces a search it does not use witnesses nothing about the build.
-func (g *worldMapNodeGraph) chain(s, e int, weight func(edgePoints int) int) ([]int, bool) {
+// whether one exists. Of equal chains it takes the one with the lower node
+// index at the first difference (`TOWN-142`, `TOWN-144`). Route and
+// worldMapCriterionDigest share it, so the digest measures the production
+// search.
+func (g *worldMapNodeGraph) chain(s, e int, weight func(points int) int) ([]int, bool) {
 	const inf = int(^uint(0) >> 1)
-	dist := make([]int, len(g.nodes))
-	from := make([]int, len(g.nodes))
+	rest := make([]int, len(g.nodes)) // weight left to e; roads run both ways
 	visited := make([]bool, len(g.nodes))
-	for i := range dist {
-		dist[i] = inf
-		from[i] = -1
+	for i := range rest {
+		rest[i] = inf
 	}
-	dist[s] = 0
+	rest[e] = 0
 	for {
 		u, best := -1, inf
-		for i, d := range dist {
+		for i, d := range rest {
 			if !visited[i] && d < best {
 				u, best = i, d
 			}
 		}
-		if u == -1 || u == e {
+		if u == -1 || u == s {
 			break
 		}
 		visited[u] = true
 		for _, edge := range g.edges[u] {
-			alt := dist[u] + weight(len(edge.points))
-			if alt < dist[edge.to] {
-				dist[edge.to] = alt
-				from[edge.to] = u
+			if alt := rest[u] + weight(len(edge.points)); alt < rest[edge.to] {
+				rest[edge.to] = alt
 			}
 		}
 	}
-	if dist[e] == inf {
+	if rest[s] == inf {
 		return nil, false
 	}
-	var chain []int
-	for n := e; n != -1; n = from[n] {
-		chain = append(chain, n)
-	}
-	for i, j := 0, len(chain)-1; i < j; i, j = i+1, j-1 {
-		chain[i], chain[j] = chain[j], chain[i]
+	chain := []int{s}
+	for u := s; u != e; {
+		next := len(g.nodes)
+		for _, edge := range g.edges[u] {
+			if edge.to < next && rest[edge.to] == rest[u]-weight(len(edge.points)) {
+				next = edge.to
+			}
+		}
+		u = next
+		chain = append(chain, u)
 	}
 	return chain, true
 }
 
-// worldMapCriterionDigest reports how many shipped MapPoint pairs this build's
-// own accumulated-segment-length search routes differently from a
-// one-per-segment search, over the graph this build actually builds.
-//
-// It exists because the figure was quoted in a divergence row and in a story
-// closure with no committed command that printed it, and was then
-// contradicted by a research lane's independently derived figure over its
-// own reproduction of the original's segmentation. Print it; do not quote a
-// remembered value.
+// worldMapCriterionDigest reports how many shipped MapPoint pairs the search
+// routes differently from a one-per-segment search.
 func worldMapCriterionDigest(mask *image.Paletted, points []image.Point) string {
 	g := buildWorldMapNodeGraph(mask)
 	if g == nil {
