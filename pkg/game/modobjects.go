@@ -24,8 +24,7 @@ var objectClassKind = modClassKind[mod.Object, *terrain.StaticClass]{
 		if f.Statics == nil {
 			return 0, nil, false
 		}
-		first := firstFreeClassID(len(f.Statics.Classes), func(id int) bool { return f.Statics.Classes[id] != nil }, 0)
-		return first, func(placed []int, _ []mod.Object, classes []*terrain.StaticClass, _ []int) error {
+		return firstFreeObjectID(f.Statics), func(placed []int, _ []mod.Object, classes []*terrain.StaticClass, _ []int) error {
 			set := *f.Statics
 			for i, class := range classes {
 				set.Classes[placed[i]] = class
@@ -34,6 +33,11 @@ var objectClassKind = modClassKind[mod.Object, *terrain.StaticClass]{
 			return nil
 		}, true
 	},
+}
+
+// firstFreeObjectID is the placement byte after set's highest class.
+func firstFreeObjectID(set *terrain.StaticSet) int {
+	return firstFreeClassID(len(set.Classes), func(id int) bool { return set.Classes[id] != nil }, 0)
 }
 
 // modObjectClass is the class one object row declares: its PNG as the one

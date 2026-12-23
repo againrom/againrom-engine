@@ -229,6 +229,10 @@ var groundPictureRule = modPictureRule{format: pictureEither, size: sizeGrid, w:
 var objectPictureRule = modPictureRule{size: sizeMax, w: mod.MaxObjectSide, h: mod.MaxObjectSide,
 	sizeText: "the picture is %[1]dx%[2]d; each side must be 1 to %[3]d pixels"}
 
+// objectEditorPictureRule is the same picture as the Objects page words it.
+var objectEditorPictureRule = modPictureRule{size: sizeMax, w: mod.MaxObjectSide, h: mod.MaxObjectSide,
+	notPNG: wordRef("editor.structures.err.notpng"), sizeWord: wordRef("editor.objects.err.size")}
+
 // structureInfoRule is a structure's info window picture: at most the
 // window's figure pane.
 var structureInfoRule = modPictureRule{size: sizeMax, w: mod.MaxInfoWidth, h: mod.MaxInfoHeight,

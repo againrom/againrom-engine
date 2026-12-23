@@ -564,6 +564,7 @@ func workspaceScopeRows() []workspaceScope {
 		modPage(ui.ModSettingsScope, &settingsRows),
 		modPage(ui.ModSpeakersScope, &speakersRows),
 		modPage(ui.ModStructuresScope, &structuresRows),
+		modPage(ui.ModObjectsScope, &objectsRows),
 		modPage(ui.ModGlobalsScope, &globalsRows),
 		modPage(ui.ModDocumentsScope, &documentsRows),
 		modPage(ui.ModDollsScope, &dollsRows),

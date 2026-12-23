@@ -153,6 +153,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The mod window has an Objects page: it adds a tree or another map object of your own from a PNG picture, renames it, changes its picture and removes it, and the object can be placed on the map at once. Before, the file was written by hand. The import of the other game's objects moved there from the Structures page.
 - [BASE] F5 now plays a map that lies outside the folder of the open mod, saved or not, with the mod active and without adding the map to it. Before, the test play said the mission was refused, or asked where to save the map.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 - [BASE] A structure of the player with a sight range now clears the fog around it.

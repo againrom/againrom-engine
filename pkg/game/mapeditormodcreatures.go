@@ -113,14 +113,12 @@ func (s *mapInspectionEdits) otherCreaturePicture(row int) *image.RGBA {
 // and name are the other row's), and whether that row exists; else a new
 // key made free among them. A row written by hand is never that row.
 func otherCreatureKey(origin, name string, rows []mod.Creature) (string, bool) {
-	taken := make([]mod.Structure, len(rows))
-	for i, r := range rows {
+	for _, r := range rows {
 		if r.Origin == origin && r.Name == name {
 			return r.Key, true
 		}
-		taken[i].Key = r.Key
 	}
-	return structureKeyOf(strings.ReplaceAll(name, ".", "_"), taken), false
+	return classKeyOf(strings.ReplaceAll(name, ".", "_"), rowKeys(rows, func(r mod.Creature) string { return r.Key })), false
 }
 
 // otherCreatureImport is the mod row and the files the other game's row

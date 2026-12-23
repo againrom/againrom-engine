@@ -516,7 +516,7 @@ func TestModWindowPagesReadAndEditOverGenericTools(t *testing.T) {
 		{"towns", ui.ModTownsScope}, {"bodies", ui.ModBodiesScope},
 		{"companions", ui.ModCompanionsScope}, {"screens", ui.ModScreensScope},
 		{"settings", ui.ModSettingsScope}, {"speakers", ui.ModSpeakersScope},
-		{"globals", ui.ModGlobalsScope}, {"structures", ui.ModStructuresScope},
+		{"globals", ui.ModGlobalsScope}, {"structures", ui.ModStructuresScope}, {"objects", ui.ModObjectsScope},
 		{"documents", ui.ModDocumentsScope}, {"dolls", ui.ModDollsScope},
 		{"adjustments", ui.ModAdjustmentsScope}, {"worldmap", ui.ModWorldMapScope},
 		{"dialogues", ui.ModDialoguesScope},

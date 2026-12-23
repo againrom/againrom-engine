@@ -46,7 +46,7 @@ func structureRowName(r mod.Structure) string { return fmt.Sprintf("%s (%s)", r.
 // gate, which refuses a class the game cannot build, naming the row and
 // what to do. The gate builds each class with the loader's own builder.
 var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d mod.Data) int { return len(d.Structures.Structures) })},
-	draft: (*mapInspectionEdits).structuresDraft, page: (*mapInspectionEdits).structuresFields, files: heldFiles(mod.StructuresFile, mod.ObjectsFile), save: "editor.structures.err.save",
+	draft: (*mapInspectionEdits).structuresDraft, page: (*mapInspectionEdits).structuresFields, files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		fail := func(r mod.Structure, err error) error {
@@ -72,9 +72,6 @@ func (s *mapInspectionEdits) structuresFields(held pageView) ([]ui.InspectionFie
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.structures.add.help")
 	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.structures.help")), add}
-	if f, ok := s.objectImportField(); ok {
-		out = append(out, f)
-	}
 	if f, ok := s.structureImportField(); ok {
 		out = append(out, f)
 	}
@@ -148,23 +145,22 @@ func (s *mapInspectionEdits) structureRowFields(key string, r mod.Structure) []u
 // import path and the file names.
 func (s *mapInspectionEdits) structureCard(key string, r mod.Structure) ui.InspectionField {
 	x := s.inspector
-	card := ui.InspectionField{Key: key + "card", ReadOnly: true, Covers: []string{key + "picture.file", key + "destroyed.file"}}
-	for _, c := range []struct {
-		page, have string
-		look       []byte
-	}{{"picture", r.Picture, r.PictureBytes}, {"destroyed", r.Destroyed, r.DestroyedBytes}} {
-		slot := ui.InspectionSlot{Key: key + c.page, Caption: x.word("editor.structures." + c.page), Empty: x.word("editor.structures." + c.page + ".none")}
-		if c.page == "destroyed" {
-			slot.Empty = x.word("editor.structures.destroyed.empty")
-		}
-		if c.have != "" {
-			slot.Caption = fmt.Sprintf(x.word("editor.structures.file.is"), slot.Caption, path.Base(c.have))
-			slot.Action = x.word("editor.structures.replace")
-		}
-		slot.Picture = structureLook(c.look)
-		card.Slots = append(card.Slots, slot)
+	return ui.InspectionField{Key: key + "card", ReadOnly: true, Covers: []string{key + "picture.file", key + "destroyed.file"},
+		Slots: []ui.InspectionSlot{
+			x.pictureSlot(key+"picture", "editor.structures.picture", "editor.structures.picture.none", r.Picture, r.PictureBytes),
+			x.pictureSlot(key+"destroyed", "editor.structures.destroyed", "editor.structures.destroyed.empty", r.Destroyed, r.DestroyedBytes)}}
+}
+
+// pictureSlot is one card of a class's picture: the picture with its caption
+// and replace line, or, when the class has none, a box that says so and
+// imports on a press. The words are caption and empty; have is the file.
+func (x *MapInspector) pictureSlot(key, caption, empty, have string, look []byte) ui.InspectionSlot {
+	slot := ui.InspectionSlot{Key: key, Caption: x.word(caption), Empty: x.word(empty), Picture: structureLook(look)}
+	if have != "" {
+		slot.Caption = fmt.Sprintf(x.word("editor.structures.file.is"), slot.Caption, path.Base(have))
+		slot.Action = x.word("editor.structures.replace")
 	}
-	return card
+	return slot
 }
 
 // structureLook is the picture of b to show, nil when b is none or unreadable.
@@ -184,13 +180,6 @@ func structureLook(b []byte) *image.RGBA {
 func (s *mapInspectionEdits) structuresDraft(k kindFiles, key, value string) error {
 	if key == structuresAddKey {
 		im, err := s.structureAddImport(k.w, value)
-		if err != nil {
-			return err
-		}
-		return k.importFiles(im)
-	}
-	if key == objectImportKey {
-		im, err := s.objectImport(k.w, value)
 		if err != nil {
 			return err
 		}
@@ -226,9 +215,22 @@ func (s *mapInspectionEdits) structuresDraft(k kindFiles, key, value string) err
 	})
 }
 
-// structureKeyOf is the key a class made from the host file source takes:
+// rowKeys are the keys of rows.
+func rowKeys[R any](rows []R, key func(R) string) []string {
+	keys := make([]string, len(rows))
+	for i, r := range rows {
+		keys[i] = key(r)
+	}
+	return keys
+}
+
+func structureKeys(rows []mod.Structure) []string {
+	return rowKeys(rows, func(r mod.Structure) string { return r.Key })
+}
+
+// classKeyOf is the key a class made from the host file source takes:
 // its stem in a-z, 0-9 and _, led by a letter, made free among taken.
-func structureKeyOf(source string, taken []mod.Structure) string {
+func classKeyOf(source string, taken []string) string {
 	name := namefold.Host(filepath.Base(source))
 	stem := strings.TrimSuffix(name, path.Ext(name))
 	var b strings.Builder
@@ -245,7 +247,7 @@ func structureKeyOf(source string, taken []mod.Structure) string {
 	}
 	base = base[:min(len(base), 28)]
 	key := base
-	for n := 2; slices.ContainsFunc(taken, func(o mod.Structure) bool { return o.Key == key }); n++ {
+	for n := 2; slices.Contains(taken, key); n++ {
 		key = base + strconv.Itoa(n)
 	}
 	return key
@@ -287,7 +289,7 @@ func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value s
 	if err != nil {
 		return pageImport{}, err
 	}
-	key := structureKeyOf(value, held.Structures.Structures)
+	key := classKeyOf(value, structureKeys(held.Structures.Structures))
 	_, data, err := s.modAssetDraft(structureAssets, value, key+".png", noSlot)
 	if err != nil {
 		return pageImport{}, err
@@ -572,7 +574,7 @@ func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value stri
 	if err != nil {
 		return pageImport{}, err
 	}
-	key := structureKeyOf(row.source, held.Structures.Structures)
+	key := classKeyOf(row.source, structureKeys(held.Structures.Structures))
 	return s.otherStructureImport(held.Structures.Structures, row, key, true)
 }
 
@@ -765,106 +767,48 @@ func (s *mapInspectionEdits) editStructure(k kindFiles, d *mod.Data, i int, fiel
 // Nil when no map does or when the editor holds no install registry to number
 // the classes by.
 func (s *mapInspectionEdits) structureRemoveAsk(d mod.StructureData, i int) *ui.WorkspaceConfirmation {
-	x := s.inspector
-	base := x.contextBase()
+	base := s.inspector.contextBase()
 	if base.structures == nil || base.table == nil || base.table.Buildings == nil {
 		return nil
 	}
-	ordinals := mod.StructureIDs(d)
-	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), len(ordinals), "structures", true)
+	return s.classRemoveAsk(classRemoval{name: structureRowName(d.Structures[i]), keys: structureKeys(d.Structures[i:]), ordinals: mod.StructureIDs(d),
+		first: firstFreeStructureID(base.structures, base.table.Buildings), noun: "structures", behaviour: true,
+		places: func(m *alm.Map, moved map[int]bool) bool {
+			return slices.ContainsFunc(m.Objects, func(o alm.Object) bool { return moved[int(o.Kind)] })
+		}})
+}
+
+// classRemoval is the removal of a row of a class kind: the row's name, the
+// keys of the row and of those after it, every key's ordinal, the kind's
+// numbering (modClassIDs) and whether a map places a class of a number.
+type classRemoval struct {
+	name      string
+	keys      []string
+	ordinals  map[string]int
+	first     int
+	noun      string
+	behaviour bool
+	places    func(m *alm.Map, moved map[int]bool) bool
+}
+
+// classRemoveAsk is the question the removal r puts: the maps that place its
+// class, or a class after it whose number the removal moves; nil for none.
+func (s *mapInspectionEdits) classRemoveAsk(r classRemoval) *ui.WorkspaceConfirmation {
+	x := s.inspector
+	ids, err := modClassIDs(r.first, len(r.ordinals), r.noun, r.behaviour)
 	if err != nil {
 		return nil
 	}
-	moved := map[uint32]bool{}
-	for _, r := range d.Structures[i:] {
-		moved[uint32(ids[ordinals[r.Key]])] = true
+	moved := map[int]bool{}
+	for _, key := range r.keys {
+		moved[ids[r.ordinals[key]]] = true
 	}
-	placed := s.mapsHolding(func(m *alm.Map) bool {
-		return slices.ContainsFunc(m.Objects, func(o alm.Object) bool { return moved[o.Kind] })
-	})
+	placed := s.mapsHolding(func(m *alm.Map) bool { return r.places(m, moved) })
 	if len(placed) == 0 {
 		return nil
 	}
 	return &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Confirm: x.word("editor.structures.removego"),
-		Message: fmt.Sprintf(x.word("editor.structures.removeask"), structureRowName(d.Structures[i]), strings.Join(placed, ", "))}
-}
-
-// objectImportKey is the Structures page's choice of an object class of the
-// other game; the value is its placement byte.
-const objectImportKey = "objectimport"
-
-// objectImportField is the page's choice of the other game's object classes;
-// false when the manifest names no install of the other game.
-func (s *mapInspectionEdits) objectImportField() (ui.InspectionField, bool) {
-	x := s.inspector
-	set, catalog, ok := s.otherGameObjects()
-	if !ok {
-		return ui.InspectionField{}, false
-	}
-	f := ui.InspectionField{Key: objectImportKey, Label: x.word("editor.objects.import"), Meaning: x.word("editor.objects.import.help")}
-	for b := 1; b <= 0xff; b++ {
-		if _, ok := otherObjectClass(set, b); ok {
-			f.Choices = append(f.Choices, x.textChoice(int64(b), fmt.Sprintf("%s (%d)", otherObjectName(catalog, b), b)))
-		}
-	}
-	if len(f.Choices) == 0 {
-		return x.pageLine(ui.NoteInfo, objectImportKey+".none", "", x.word("editor.objects.import.none")), true
-	}
-	return f, true
-}
-
-// otherObjectName is the catalog's text of placement byte b, "object" when it
-// has none.
-func otherObjectName(catalog *ObjectCatalog, b int) string {
-	if catalog != nil {
-		if name := strings.TrimSpace(catalog.Name(byte(b))); name != "" {
-			return name
-		}
-	}
-	return "object"
-}
-
-// objectImport is the add of the other game's object class value into the
-// objects file: its frame as the mod's PNG, its name and tree flag from the
-// catalog and its key made free among the mod's rows.
-func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	set, catalog, ok := s.otherGameObjects()
-	gone := wordErr("editor.structures.err.gone", value)
-	b, err := strconv.Atoi(strings.TrimSpace(value))
-	if !ok || err != nil {
-		return pageImport{}, gone
-	}
-	if _, frame := otherObjectClass(set, b); !frame {
-		return pageImport{}, gone
-	}
-	held, err := s.heldRows(w.Project, nil, mod.ObjectsFile)
-	if err != nil {
-		return pageImport{}, err
-	}
-	taken := make([]mod.Structure, len(held.Objects.Objects))
-	for i, o := range held.Objects.Objects {
-		taken[i].Key = o.Key
-	}
-	name := otherObjectName(catalog, b)
-	key := structureKeyOf(name, taken)
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, set.Classes[b].Frame.RGBA()); err != nil {
-		return pageImport{}, err
-	}
-	rel, err := s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", buf.Bytes())
-	if err != nil {
-		return pageImport{}, err
-	}
-	tree := false
-	if oc, ok := catalog.ByCode(byte(b)); ok {
-		tree = objectPaletteInput(oc).Tree
-	}
-	return pageImport{files: []modDraftFile{{rel, buf.Bytes()}}, edit: func(w *editorWorkspaceState, rels []string) error {
-		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
-			d.Objects.Objects = append(d.Objects.Objects, mod.NewObject(key, name, rels[0], tree))
-			return nil
-		})
-	}}, nil
+		Message: fmt.Sprintf(x.word("editor.structures.removeask"), r.name, strings.Join(placed, ", "))}
 }
 
 // otherStructureHealth is the maximum health of the other game's class id: its
@@ -956,11 +900,7 @@ func otherStructureKey(source, origin, name string, rows []mod.Structure) (strin
 			return r.Key, true
 		}
 	}
-	taken := make([]mod.Structure, len(rows))
-	for i, r := range rows {
-		taken[i].Key = r.Key
-	}
-	return structureKeyOf(source, taken), false
+	return classKeyOf(source, structureKeys(rows)), false
 }
 
 // otherStructureRowValues are the class ids of the mod rows the editor wrote

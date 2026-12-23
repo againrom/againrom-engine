@@ -237,11 +237,11 @@ func TestStructuresPageImportsTheOtherGamesClass(t *testing.T) {
 		r.Picture != "assets/structures/"+key+".png" || r.Destroyed != "assets/structures/"+key+"-ruin.png" {
 		t.Fatalf("the imported row %+v", r)
 	}
-	object := pageField(t, s, ui.ModStructuresScope, objectImportKey)
+	object := pageField(t, s, ui.ModObjectsScope, objectImportKey)
 	if len(object.Choices) != 1 || !strings.Contains(object.Choices[0].Label, "Oak") {
 		t.Fatalf("the object import field %+v", object)
 	}
-	pageStep(t, s, ui.ModStructuresScope, objectImportKey, strconv.FormatInt(object.Choices[0].Value, 10))
+	pageStep(t, s, ui.ModObjectsScope, objectImportKey, strconv.FormatInt(object.Choices[0].Value, 10))
 	if objs := objectsDraft(t, s); len(objs) != 1 || objs[0].Key != "oak" || objs[0].Name != "Oak" || objs[0].Picture != "assets/objects/oak.png" || len(s.workspace.Project.Files[objs[0].Picture]) == 0 {
 		t.Fatalf("the imported object rows %+v", objs)
 	}

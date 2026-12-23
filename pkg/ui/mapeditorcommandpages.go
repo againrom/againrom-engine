@@ -171,9 +171,11 @@ func (a ModRowAdd) Name() string {
 	return a.In + ".N." + a.Key
 }
 
-// The Character adjustments page has no read_ and write_ tool of its own
-// (they would pass the tool list's size bound): mod_page and set_mod_field
-// with the scope adjustments reach it.
+// modPagesWithoutTools are the scopes of the pages with no read_ and write_
+// tool of their own (they would pass the tool list's size bound): mod_page
+// and set_mod_field with the scope reach them.
+var modPagesWithoutTools = []string{ModAdjustmentsScope, ModObjectsScope}
+
 // modRowPages are the pages of rows, in tab order.
 var modRowPages = []ModRowPage{
 	{ModTerrainScope, "ground.GROUP (each ground the mod adds, by its tile group): name, kind (a choice of land kind), state (a line), remove (an action: remove instead); every ground is given, not only the one the page shows pressed",
@@ -213,6 +215,8 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
 	{ModStructuresScope, "structure.N: name, height, health, hover (1 or 0), picture, destroyed, info (png paths), key and file lines, remove (a placed class asks)",
 		[]ModRowAdd{{Key: "newstructure", Help: "a class made from a png of the computer; value is its path"}}, ""},
+	{ModObjectsScope, "object.N: name, tree (1 lists it under Trees, 0 under Objects), picture (a png path), key and file lines, remove (a placed class asks)",
+		[]ModRowAdd{{Key: "newobject", Help: "a class made from a png of the computer; value is its path"}}, ""},
 	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",
 		nil, FilesFilterKey},
 }
@@ -385,7 +389,7 @@ func (e *MapEditor) modPageRead(scope string) (page []modPageField, rows []modPa
 func modPageReaders() []editorReader {
 	var out []editorReader
 	for _, p := range modRowPages {
-		if p.Scope == ModAdjustmentsScope {
+		if slices.Contains(modPagesWithoutTools, p.Scope) {
 			continue
 		}
 		args := []commandArg{opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}
@@ -404,7 +408,7 @@ func modPageReaders() []editorReader {
 func modPageCommands() []editorCommand {
 	var out []editorCommand
 	for _, p := range modRowPages {
-		if p.Scope == ModAdjustmentsScope {
+		if slices.Contains(modPagesWithoutTools, p.Scope) {
 			continue
 		}
 		row := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
