@@ -390,9 +390,9 @@ func (w *World) discardSackAt(at int) bool {
 
 // sessionSackPass is the second game's multiplayer ground-sack pass
 // (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks, the
-// oldest first (R2-ENGINE-5773); then at 1/21 below it adds one sack: a
-// SuperScroll under sessionSackScroll, else 0..3 items in [10, 500], or 100..500
-// gold when none came.
+// oldest first (R2-ENGINE-5773), a rune's sack excepted (DIV-7061); then at
+// 1/21 below it adds one sack: a SuperScroll under sessionSackScroll, else 0..3
+// items in [10, 500], or 100..500 gold when none came.
 func (w *World) sessionSackPass() {
 	if !w.runsSackPass() {
 		return
@@ -401,6 +401,9 @@ func (w *World) sessionSackPass() {
 		oldest := slices.Clone(w.sacks)
 		slices.SortStableFunc(oldest, func(a, b Sack) int { return cmp.Compare(a.laid, b.laid) })
 		for _, s := range oldest {
+			if _, rune := w.sackRune(s); rune {
+				continue
+			}
 			if at := w.savedGroundIndex(s.X, s.Y); len(w.sacks) > limit && !s.heroes && at >= 0 {
 				w.discardSackAt(at)
 			}

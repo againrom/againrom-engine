@@ -93,8 +93,12 @@ func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 	if !ok {
 		return order, false
 	}
-	if _, ok = w.OrderSackPickup(taker, CellPoint{X: e.X, Y: e.Y}); ok {
-		return CollectPickUp(taker, CellPoint{X: e.X, Y: e.Y}), true
+	accept := func(at CellPoint) bool {
+		_, ok := w.OrderSackPickup(taker, at)
+		return ok && !w.restingRune(e.Owner, at)
+	}
+	if at := (CellPoint{X: e.X, Y: e.Y}); accept(at) {
+		return CollectPickUp(taker, at), true
 	}
 	probe := func(x, y int64) bool {
 		if x < 0 || y < 0 || x >= int64(w.bounds.Width) || y >= int64(w.bounds.Height) {
@@ -104,7 +108,7 @@ func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 			return false
 		}
 		at := CellPoint{X: int32(x), Y: int32(y)}
-		_, accepted := w.OrderSackPickup(taker, at)
+		accepted := accept(at)
 		if accepted {
 			order = CollectPickUp(taker, at)
 		}

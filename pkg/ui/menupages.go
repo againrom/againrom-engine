@@ -171,6 +171,13 @@ func init() {
 			settings:   func(f *flow) (settingsPage, bool) { return keysPage(f.menuFont), true },
 			view:       menuSettingsView,
 		},
+		gameMenuRoundPage: {
+			rows:       (*flow).roundPageRows,
+			drop:       (*flow).dropRoundPage,
+			listWindow: menuWindowAll,
+			settings:   func(*flow) (settingsPage, bool) { return roundPage(), true },
+			view:       menuSettingsView,
+		},
 	}
 }
 

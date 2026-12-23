@@ -4447,7 +4447,8 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if slices.Contains(report.CharacterSaves, missionLocalSlot(mw)) {
 		mw.placeSave()
 	}
-	mw.observeRound(report.RoundOver)
+	mw.observeRound(report.Round)
+	mw.observeRunes(report.Runes)
 	mw.tickShops()
 	for _, observe := range reportSink {
 		observe(report)

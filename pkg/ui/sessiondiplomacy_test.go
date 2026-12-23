@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/render/text"
 	"againrom/pkg/words"
 )
 
@@ -135,6 +136,40 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 	f.pages.menu = GameMenuProfile{}
 	if f.rebuildGameMenu(gameMenuDiplomacyPage, 0); len(f.menuRows()) != len(state)*4+2 {
 		t.Fatalf("first game: %d rows, want four columns per player", len(f.menuRows()))
+	}
+}
+
+// The points of a player with the longest name end before his first checkbox and
+// stay whole, the name being cut; the teams stand in the bars after the players
+// and end inside them.
+func TestDiplomacyWindowKeepsPointsOffTheMarks(t *testing.T) {
+	a := nativeMenuApp(t, image.Pt(1024, 768))
+	f := a.flow
+	f.words = installedWords()
+	f.words.DiplomacyHeader = "    Player           enemy  alliance  visible  silent"
+	long := strings.Repeat("W", connectNameLimit)
+	f.viewer.SetGameMenuContext(func() GameMenuContext {
+		return GameMenuContext{Campaign: true, Exit: GameMenuExitLeavesMap,
+			Relations: []GameMenuRelation{{Slot: 2, Name: long, Score: "-999"}, {Slot: 5, Name: "Hi", Score: "7"}},
+			Teams:     []string{"team 1: 5 - " + long + ", " + long + ", " + long, "team 2: 0"}}
+	})
+	for i, font := range []*text.Font{gameMenuTestFont(), wrapperControlFont()} {
+		f.menuFont = font
+		f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
+		mark := a.diplomacyControl(f.menuRows()[0]).rect
+		bars := a.diplomacyExtras()[1:]
+		for p, score := range []string{"-999", "7"} {
+			label := bars[p].label
+			if end := bars[p].rect.Min.X + settingsBarInset + font.Advance(label); end > mark.Min.X || !strings.HasSuffix(label, " "+score) {
+				t.Errorf("font %d: bar %d ends at %d, the mark begins at %d: %q", i, p, end, mark.Min.X, label)
+			}
+		}
+		for p, team := range []string{"team 1: 5 - ", "team 2: 0"} {
+			b := bars[2+p]
+			if end := b.rect.Min.X + settingsBarInset + font.Advance(b.label); end > b.rect.Max.X || !strings.HasPrefix(b.label, team) {
+				t.Errorf("font %d: team bar %d ends at %d of %d: %q", i, p, end, b.rect.Max.X, b.label)
+			}
+		}
 	}
 }
 

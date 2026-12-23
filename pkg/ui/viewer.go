@@ -838,10 +838,12 @@ type Viewer struct {
 	gameMenuContext GameMenuContextSource
 	// netChangeMap leaves a network map for Select map to play over the same
 	// connection; netPoll polls peer packets on every screen over the map;
-	// netEnd is the session's end the flow has not acted on.
+	// netEnd is the session's end, and roundResult the arena round's, the flow
+	// has not acted on.
 	netChangeMap func(initiate bool) (NetGame, string)
 	netPoll      func()
 	netEnd       NetEnd
+	roundResult  *RoundResult
 	// unstored says why the last write of a session's character fell short.
 	unstored string
 	// menuUp is the in-game menu's half of the popup answer. The flow raises it

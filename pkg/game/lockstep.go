@@ -106,7 +106,7 @@ type netOptions struct {
 // and not another field's value.
 func namesPlayer(c sim.Command) bool {
 	switch c.Kind {
-	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation, sim.KindLeaveSession:
+	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation, sim.KindLeaveSession, sim.KindSessionReady:
 		return true
 	}
 	return false

@@ -142,7 +142,7 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 	case passNativeWorld:
 		if r.phase == worldPassPhase {
 			w.summonCapPass()
-			w.periodicBuildings(r.obs)
+			w.periodicBuildings()
 		}
 	case passUndying:
 		// An undying unit has not died at any health, so a script pass that

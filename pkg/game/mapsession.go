@@ -51,6 +51,11 @@ type storedCharacter struct {
 	// tally is monsters killed, players killed and died as the file holds
 	// them (section E +0, +4 and +0xc; R2-ENGINE-5858).
 	tally [3]uint32
+	// filePoints is the score the file holds (section E +8, R2-SESSION-517);
+	// points is what a session that keeps one writes there, nil keeps the
+	// file's.
+	filePoints int32
+	points     *int32
 }
 
 // maxStoredStat bounds a statistic read from a file to the byte the
@@ -137,6 +142,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
 	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
 	s.tally = [3]uint32{c.E.Player[0], c.E.Player[1], c.E.Player[3]}
+	s.filePoints = int32(c.E.Player[2])
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
 			return storedCharacter{}, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)
@@ -503,6 +509,11 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
 	gains.skillXP = party[0].Carry.SkillXP
+	for _, score := range ms.World.PlayerScores() {
+		if score.Player == slot {
+			gains.points = &score.Points
+		}
+	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).

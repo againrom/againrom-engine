@@ -34,6 +34,8 @@ const (
 	chatEventDialogue
 	chatEventMessage
 	chatUnlock
+	// chatReady says that the Player is ready for the runes of teamplay.
+	chatReady
 )
 
 // chatGate is what a matched row requires before its effect runs.
@@ -167,6 +169,9 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		mw.cheatNotice(row.reply)
 	case chatLocate:
 		mw.chatLocate(EncodeInstallText(arg, mw.view.TextSelector()))
+		return false
+	case chatReady:
+		mw.pending = append(mw.pending, sim.SessionReady(mw.localSlot))
 		return false
 	case chatModify:
 		mw.chatModify(row, arg, hero, hasHero)

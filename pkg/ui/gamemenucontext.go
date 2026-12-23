@@ -3,10 +3,11 @@ package ui
 // GameMenuRelation is one live roster slot as the Diplomacy Settings window
 // presents it: the Player's name and the local Player's mark of each column
 // kind toward it. The Client does not duplicate the simulation relation bit
-// masks.
+// masks. Score is his points as text, empty when the session keeps none.
 type GameMenuRelation struct {
 	Slot  uint32
 	Name  string
+	Score string
 	Marks [DiplomacyColumnKinds]bool
 }
 
@@ -75,6 +76,9 @@ type GameMenuContext struct {
 	Objective   string
 	Objectives  []QuestObjective
 	Relations   []GameMenuRelation
+	// Teams are the lines of a team session's sides, shown in the Diplomacy
+	// window's bars after the players.
+	Teams []string
 	// Diplomacy keeps the window's relations; nil shows them unchangeable.
 	Diplomacy GameMenuDiplomacy
 }
@@ -211,7 +215,7 @@ func (f *flow) stepNetSession() bool {
 		}
 		return true
 	}
-	return false
+	return f.showRoundResult()
 }
 
 // closeMapPages brings the running map back to the front, whatever stands

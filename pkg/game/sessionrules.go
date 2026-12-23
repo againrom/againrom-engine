@@ -31,12 +31,24 @@ type startRules struct {
 	// MapTicks is the map's time and ArenaTicks an arena round's; 0 is no
 	// limit.
 	MapTicks, ArenaTicks uint64 `json:",omitempty"`
+	// ScoreLimit is the points that end an arena round, 0 for no limit, and
+	// FlagScore the points of a rune brought home, 0 for none.
+	ScoreLimit, FlagScore int32 `json:",omitempty"`
+}
+
+// bind gives the rules of a map's own world to its build.
+func (r startRules) bind(b *sim.BuildRules) {
+	b.GameType, b.ArenaRoundTicks = r.GameType, r.ArenaTicks
+	b.ScoreLimit, b.FlagScore = r.ScoreLimit, r.FlagScore
 }
 
 // check refuses rules no session config gives.
 func (r startRules) check() error {
 	if r.GameType > sim.GameArena {
 		return fmt.Errorf("no game type %d", r.GameType)
+	}
+	if r.ScoreLimit < 0 || r.FlagScore < 0 {
+		return fmt.Errorf("a score limit of %d and %d points for a rune", r.ScoreLimit, r.FlagScore)
 	}
 	for _, ticks := range [...]uint64{r.MapTicks, r.ArenaTicks} {
 		if ticks%sessionMinuteTicks != 0 {
@@ -62,10 +74,11 @@ type sessionRules struct {
 }
 
 // sessionRules reads the session config: key GameType (R2-ENGINE-4270,
-// R2-SESSION-506), ArenaTimeLimit in minutes (R2-ENGINE-4583) and section
-// Maps, a map's file name and its time in hours (R2-ENGINE-5616,
-// R2-SESSION-507). Missing or unknown values keep cooperative play and no
-// limit.
+// R2-SESSION-506), ArenaTimeLimit in minutes (R2-ENGINE-4583), FragLimit, none
+// below 1 (R2-ENGINE-5760), FlagScore, a stated one at least 1
+// (R2-ENGINE-5863), and section Maps, a map's file name and its time in hours
+// (R2-ENGINE-5616, R2-SESSION-507). Missing or unknown values keep
+// cooperative play, no limit and no points.
 func (a *Archives) sessionRules(config string) sessionRules {
 	r := sessionRules{each: startRules{GameType: sim.GameCooperative}, at: -1}
 	if config == "" || a == nil || a.Loose == nil {
@@ -91,6 +104,12 @@ func (a *Archives) sessionRules(config string) sessionRules {
 	}
 	if minutes, err := strconv.Atoi(value("ArenaTimeLimit")); err == nil {
 		r.each.ArenaTicks = limitTicks(float64(minutes))
+	}
+	if points, err := strconv.ParseInt(value("FragLimit"), 10, 32); err == nil {
+		r.each.ScoreLimit = max(int32(points), 0)
+	}
+	if points, err := strconv.ParseInt(value("FlagScore"), 10, 32); err == nil {
+		r.each.FlagScore = max(int32(points), 1)
 	}
 	for _, e := range settings.Entries("Maps") {
 		name, _, _ := strings.Cut(e.Key, ";")
@@ -180,10 +199,72 @@ func (mw *mapWorld) passMapTime() {
 	}
 }
 
-// observeRound posts the line of an arena round that ended by time.
-func (mw *mapWorld) observeRound(over bool) {
-	if over && mw.view != nil {
-		mw.postSessionNotice(mw.view.Words().RoundTimeOver)
+// observeRound opens the result window of an arena round that ended: its title
+// names the reason, its rows the players by score (R2-ENGINE-5761).
+func (mw *mapWorld) observeRound(end sim.RoundEnd) {
+	if end.Reason == 0 || mw.view == nil {
+		return
+	}
+	result := ui.RoundResult{Title: mw.view.Words().RoundOver[end.Reason-1]}
+	for _, s := range end.Scores {
+		result.Rows = append(result.Rows, ui.RoundResultRow{Name: mw.cheatDisplayPlayerName(s.Player),
+			Points: strconv.Itoa(int(s.Points)), Own: s.Player == mw.localSlot})
+	}
+	mw.view.RequestRoundResult(result)
+}
+
+// scoreText is player's points for the player list; empty in a session that
+// keeps no score (DIV-7060).
+func (mw *mapWorld) scoreText(player uint32) string {
+	scores := mw.world.PlayerScores()
+	at := slices.IndexFunc(scores, func(s sim.PlayerScore) bool { return s.Player == player })
+	if at < 0 {
+		return ""
+	}
+	return strconv.Itoa(int(scores[at].Points))
+}
+
+// teamLines are teamplay's two teams for the player list: each one's sum and
+// its players; none in another session (DIV-7060).
+func (mw *mapWorld) teamLines() []string {
+	if !mw.world.KeepsScore() || mw.world.BuildRules().GameType != sim.GameTeamplay || mw.view == nil {
+		return nil
+	}
+	var names [2][]string
+	for _, s := range mw.world.PlayerScores() {
+		names[s.Team] = append(names[s.Team], mw.cheatDisplayPlayerName(s.Player))
+	}
+	lines := make([]string, len(names))
+	for team := range names {
+		lines[team] = mw.sessionWord("session.score.team", team+1, mw.world.TeamScore(team))
+		if len(names[team]) != 0 {
+			lines[team] += " - " + strings.Join(names[team], ", ")
+		}
+	}
+	return lines
+}
+
+// sessionWord is an engine line of the session with its values, in the bytes
+// the install's font draws.
+func (mw *mapWorld) sessionWord(id string, values ...any) string {
+	return fmt.Sprintf(EncodeInstallText(mw.view.Words().Engine.Text(id), mw.view.TextSelector()), values...)
+}
+
+// runeLines are the lines of a rune's changes, by kind. The original sends a
+// notice for each; its text is not read (DIV-7061).
+var runeLines = [...]string{sim.RuneAtStart: "session.rune.start", sim.RuneTaken: "session.rune.taken", sim.RuneScored: "session.rune.scored"}
+
+// observeRunes posts a line for each change of a rune.
+func (mw *mapWorld) observeRunes(events []sim.RuneEvent) {
+	if mw.view == nil {
+		return
+	}
+	for _, e := range events {
+		values := []any{e.Team + 1}
+		if e.Kind != sim.RuneAtStart {
+			values = append(values, mw.cheatDisplayPlayerName(e.Player))
+		}
+		mw.postSessionNotice(mw.sessionWord(runeLines[e.Kind], values...))
 	}
 }
 

@@ -197,6 +197,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Save Game now shows your saves as a list by title, as in the original: the first row makes a new save, a chosen row puts its title into the field, and the game asks before it replaces a save. Before, it was a window of files and folders.
 - [BASE] On a player-made map a unit put on ground it cannot stand on, such as water, a tree or a building, or on another unit no longer appears in the mission, as in the original; one bad item in a sack no longer stops the map from loading, and the other items stay.
 - [ROM2] A mod can now add missions of its own to the campaign: they stand on the world map with their own point, title and text, or open right after a win, and the campaign goes on after them.
+- [ROM2] In the Russian edition, network deathmatch, team play and arena games now count points: a hero who kills a hero gains one and a hero killed by anyone else loses one, the character keeps them and the player list shows them, an arena round also ends at the point limit of the server file and shows its result, and in team play each side has a rune to steal once every player has typed #ready.
 
 ### For map makers and modders
 

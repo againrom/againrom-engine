@@ -103,6 +103,7 @@ var secondChat = chatAdapter{
 		{text: "#locate ", effect: chatLocate, gate: chatHost},
 		{text: "#set latency ", gate: chatHost},
 		{text: "#show latency", gate: chatHost},
+		{text: "#ready", effect: chatReady, gate: chatHost},
 		{text: "#create ", effect: chatCreate, reply: 7, foldGold: true},
 		{text: "#modify ", effect: chatModify, modifiers: []chatModifierRow{
 			{text: "+god", op: chatModifyGod, reply: 7},

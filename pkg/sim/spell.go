@@ -323,7 +323,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 	// One gate serves direct, area, script and item application (spellActsOn):
 	// restorative Heal may revive above -10, and Control Spirit owns its
 	// explicit corpse route.
-	if !w.spellActsOn(w.entities[ti], rule) {
+	if !w.spellActsOn(w.entities[ti], rule) || w.runeStopsCast(ci, rule) {
 		return false
 	}
 	if rule.Restorative {
@@ -1160,7 +1160,9 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		if !w.presentedAtAdmission(rule) {
 			obs.recordAt(w, ci, rule, x, y)
 		}
-		w.relocateActor(ci, x, y, obs)
+		if !w.runeStopsCast(ci, rule) {
+			w.relocateActor(ci, x, y, obs)
+		}
 	} else if arm.controlSpirit {
 		corpse := w.controlSpiritCorpseAt(x, y)
 		if corpse < 0 {

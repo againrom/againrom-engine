@@ -76,10 +76,17 @@ type BuildRules struct {
 	// SessionPickupActs: in deathmatch and teamplay some items act on the unit
 	// that picks them up (sackActs, R2-ENGINE-4566).
 	SessionPickupActs bool
-	// SessionRounds: an arena round ends by time, after ArenaRoundTicks, 0 for
-	// no limit (arenaRoundPass, R2-ENGINE-4583).
+	// SessionRounds: a competitive session keeps a score (KeepsScore), and an
+	// arena round ends by time, after ArenaRoundTicks (R2-ENGINE-4583), or at
+	// ScoreLimit points (R2-ENGINE-5760); 0 is no limit.
 	SessionRounds   bool
 	ArenaRoundTicks uint64
+	ScoreLimit      int32
+	// FlagScore is the points of a rune brought home in teamplay, and
+	// StartCells where each team starts and its rune lies; two equal cells are
+	// none (R2-ENGINE-5863).
+	FlagScore  int32
+	StartCells [2]CellPoint
 	// SessionFixedDiplomacy: the Russian server takes no diplomacy change in
 	// deathmatch and teamplay (R2-ENGINE-4488).
 	SessionFixedDiplomacy bool

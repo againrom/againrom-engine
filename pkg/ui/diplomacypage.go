@@ -195,8 +195,35 @@ func (a *App) diplomacyControl(row gameMenuRow) settingsControl {
 	return settingsControl{kind: settingsCheck, rect: image.Rect(x, y, x+diplomacyCheck, y+diplomacyCheck), on: on, disabled: !row.Enabled}
 }
 
-// diplomacyExtras are the header and the bars with the shown players'
-// names.
+// diplomacyScoreGap is the room between a player's points and the first
+// column's checkbox.
+const diplomacyScoreGap = 6
+
+// diplomacyLabel is bar i's text. A player's points end before the first
+// checkbox whatever the font, and his name is cut to the room they leave. The
+// bars after the players hold the teams, which have no checkbox.
+func (f *flow) diplomacyLabel(i int) string {
+	bar := diplomacyBarRect(diplomacyBars, i)
+	left := bar.Min.X + settingsBarInset
+	if i < len(f.diplomacy.relations) {
+		r := f.diplomacy.relations[i]
+		if r.Score == "" {
+			return r.Name
+		}
+		mark := f.diplomacyColumnCentres(len(diplomacyColumns))[0] - diplomacyCheck/2
+		return rowEnds(f.menuFont, r.Name, r.Score, mark-diplomacyScoreGap-left)
+	}
+	t := i - len(f.diplomacy.relations)
+	if t >= len(f.menuContext.Teams) {
+		return ""
+	}
+	if f.menuFont == nil {
+		return f.menuContext.Teams[t]
+	}
+	return menuFit(f.menuFont).Fit(f.menuContext.Teams[t], bar.Max.X-settingsBarInset-left)
+}
+
+// diplomacyExtras are the header and the bars with their texts.
 func (a *App) diplomacyExtras() []settingsControl {
 	f := a.flow
 	bars := diplomacyBars
@@ -204,11 +231,7 @@ func (a *App) diplomacyExtras() []settingsControl {
 	out := []settingsControl{{kind: settingsCaption, gold: true, label: f.diplomacyHeader(),
 		rect: image.Rect(at.X, at.Y, diplomacyBarRect(bars, 0).Max.X, diplomacyBarRect(bars, 0).Min.Y)}}
 	for i := range bars {
-		c := settingsControl{kind: settingsBar, rect: diplomacyBarRect(bars, i)}
-		if i < len(f.diplomacy.relations) {
-			c.label = f.diplomacy.relations[i].Name
-		}
-		out = append(out, c)
+		out = append(out, settingsControl{kind: settingsBar, rect: diplomacyBarRect(bars, i), label: f.diplomacyLabel(i)})
 	}
 	return out
 }

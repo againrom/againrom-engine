@@ -143,7 +143,8 @@ type castObs struct {
 	characterSaves   []uint32
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
-	roundOver        bool
+	round            RoundEnd
+	runes            []RuneEvent
 	// fan is the victims of the spray a weapon has just fired, for its record.
 	fan []CellPoint
 	// deals is where the deal commands of this step read their lists.

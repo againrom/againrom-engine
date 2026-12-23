@@ -258,6 +258,11 @@ func LeaveSession(player uint32) Command {
 	return Command{Kind: KindLeaveSession, Player: player}
 }
 
+// SessionReady is player's word that he is ready for the runes of teamplay.
+func SessionReady(player uint32) Command {
+	return Command{Kind: KindSessionReady, Player: player}
+}
+
 func ReturnHero(hero EntityID, at CellPoint) Command {
 	return Command{Kind: KindReturnHero, Entity: hero, X: at.X, Y: at.Y}
 }

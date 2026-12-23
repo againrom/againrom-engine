@@ -89,10 +89,11 @@ type Words struct {
 	// game shows on a multiplayer map when the player's character dies.
 	CharacterDead [2]string
 	// MapChangeIn is patch.txt rows 0xca and 0xcc, the minutes and the seconds
-	// before a network session's map changes, and RoundTimeOver row 0xd3, an
-	// arena round ended by its time (R2-ENGINE-5617).
-	MapChangeIn   [2]string
-	RoundTimeOver string
+	// before a network session's map changes, and RoundOver rows 0xd2 and 0xd3,
+	// an arena round ended by its score limit and by its time
+	// (R2-ENGINE-5617).
+	MapChangeIn [2]string
+	RoundOver   [2]string
 	// QuestDone, QuestFailed and QuestLost are patch.txt rows 0x59, 0x5b and
 	// 0x5c, the lines a finished quest, a failed one and one that can no
 	// longer be completed post (R2-ENGINE-4523). QuestReward is its payment's
@@ -356,7 +357,7 @@ func AuthoredWords() Words {
 		QuestAccepted:       "You have accepted the quest",
 		CharacterDead:       [2]string{"Your character is dead.", "Press SPACE to continue game"},
 		MapChangeIn:         [2]string{"The map changes in %d min.", "The map changes in %d sec."},
-		RoundTimeOver:       "The round's time is over.",
+		RoundOver:           [2]string{"The score limit is reached.", "The round's time is over."},
 		QuestDone:           "You have completed the quest",
 		QuestFailed:         "You have failed the quest",
 		QuestLost:           "The quest can no longer be completed",

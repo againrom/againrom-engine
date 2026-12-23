@@ -57,6 +57,8 @@ type mapEntry struct {
 	local localRule
 	// localSlot is the local human player's roster number; zero is SelfSlot.
 	localSlot uint32
+	// localPoints is the score of the local player's character file.
+	localPoints int32
 	// bank says whether a new game's candidate is seated with the bank.
 	bank bankRule
 	// advance is the filler's end for the map's notices over the driver's.
@@ -76,10 +78,12 @@ type mapEntry struct {
 	heroLabels bool
 }
 
-// otherSeat is a second human player's slot and purse at a network start.
+// otherSeat is a second human player's slot, purse and the points of his
+// character file at a network start.
 type otherSeat struct {
-	slot  uint32
-	purse uint32
+	slot   uint32
+	purse  uint32
+	points int32
 }
 
 // guestSeats are the guest starts an entry asks of its filler.
@@ -178,7 +182,8 @@ func (e mapEntry) localRosterSlot() uint32 {
 // their Players. A multiplayer map authors those slots as computers', which
 // leaves no unit of the party's side to keep the computer Groups' activity
 // gate open. Players a network session seats above the map's own take the
-// relations of its Self entry; the first game's sit on the roster.
+// relations of its Self entry; the first game's sit on the roster. Each brings
+// his character file's points to a session that keeps a score.
 func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
 		return nil
@@ -190,6 +195,10 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	}
 	for _, slot := range slots {
 		w.SeatHuman(slot)
+	}
+	w.StartPoints(e.localRosterSlot(), e.localPoints)
+	for _, o := range e.others {
+		w.StartPoints(o.slot, o.points)
 	}
 	if e.localRosterSlot() >= netSecondGameSeat {
 		// No source here states a player's side, so every seat is on side 0,
@@ -302,9 +311,9 @@ func sessionEntry(s *mapSession) mapEntry {
 	if s.bank {
 		bank = bankSeated
 	}
-	var localSlot uint32
+	localSlot, localPoints := uint32(0), s.character.filePoints
 	if s.net != nil {
-		localSlot = s.net.local
+		localSlot, localPoints = s.net.local, s.net.localPoints()
 	}
 	return mapEntry{
 		source:    s.entry.Source,
@@ -325,6 +334,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		others: s.net.others(),
 		random: s.net.randomSession(),
 
+		localPoints: localPoints,
 		smoothRegen: s.net.hostSmoothRegen(),
 		heroLabels:  s.heroLabels,
 	}
@@ -726,13 +736,13 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			// A resumed World takes its cell planes from what it loads, never
 			// from a construction it would then replace.
 			loaded := *table
-			loaded.Build.GameType, loaded.Build.ArenaRoundTicks = r.fill.rules.GameType, r.fill.rules.ArenaTicks
+			r.fill.rules.bind(&loaded.Build)
 			loaded.GuestHero = r.hero.traits()
 			loaded.DocumentCellPlanes = true
 			return &loaded
 		}
 		started := *table
-		started.Build.GameType, started.Build.ArenaRoundTicks = r.fill.rules.GameType, r.fill.rules.ArenaTicks
+		r.fill.rules.bind(&started.Build)
 		started.GuestHero = r.hero.traits()
 		started.StartSlots = true
 		// A met companion the map places enters from his record, and joins

@@ -36,6 +36,10 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.markLeave(c.Player)
 			continue
 		}
+		if c.Kind == KindSessionReady {
+			w.markReady(c.Player)
+			continue
+		}
 		if c.Kind == KindSetVariable {
 			w.setRegisterAt(c.X, c.Y)
 			continue

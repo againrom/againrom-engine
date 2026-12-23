@@ -39,7 +39,8 @@ func (mw *mapWorld) returnHero() bool {
 }
 
 // sendReturn queues the waiting hero's return from the cell of his last Shop
-// or Inn entry, else from a new draw of the map's drop cells (R2-ENGINE-1865).
+// or Inn entry, else from his team's start cell in teamplay (DIV-7059) or a
+// new draw of the map's drop cells (R2-ENGINE-1865).
 func (mw *mapWorld) sendReturn() {
 	id, ok := mw.waitingHero()
 	if !ok {
@@ -47,7 +48,9 @@ func (mw *mapWorld) sendReturn() {
 	}
 	m := mw.mission
 	at := m.returnCell
-	if !m.hasReturnCell {
+	if start, ok := mw.world.TeamStart(mw.localSlot); !m.hasReturnCell && ok {
+		at = mapload.Cell{X: start.X, Y: start.Y}
+	} else if !m.hasReturnCell {
 		at, _ = mapload.DrawDrop(m.state.Start.Drops, sim.NewDraws(mw.world.Tick()))
 	}
 	mw.pending = append(mw.pending, sim.ReturnHero(id, sim.CellPoint{X: at.X, Y: at.Y}))

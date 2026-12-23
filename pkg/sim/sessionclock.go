@@ -216,7 +216,7 @@ func (w *World) runSessionWorldPhase(obs *castObs) {
 			w.regenerateActors(c.healthDue())
 		}
 		w.decaySessionActors(c)
-		w.periodicBuildings(obs)
+		w.periodicBuildings()
 	}
 	c.advanceSubTick()
 	w.tick = uint64(c.SubTick)

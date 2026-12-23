@@ -74,6 +74,11 @@ func init() {
 	// Mission completion is an explicit boundary writer, never a tick API.
 	worldMethods = append(worldMethods, "NormalizeMissionSurvivors")
 	worldWriters = append(worldWriters, "NormalizeMissionSurvivors")
+	// A session's score: a character's points enter with him.
+	worldMethods = append(worldMethods, "KeepsScore", "PlayerScores", "TeamScore", "TeamStart", "StartPoints")
+	worldWriters = append(worldWriters, "StartPoints")
+	worldArgReaders["TeamScore"] = []reflect.Value{reflect.ValueOf(1)}
+	worldArgReaders["TeamStart"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 	// SAVE prunes the live Group lists before it writes.
 	worldMethods = append(worldMethods, "PruneGroupsForSave", "PruneGroupsForSaveUndo")
 	worldWriters = append(worldWriters, "PruneGroupsForSave", "PruneGroupsForSaveUndo")

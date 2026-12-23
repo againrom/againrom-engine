@@ -48,6 +48,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "keys.action
 	"mapchoice.col.name": true, "mapchoice.col.size": true, "mapchoice.col.level": true,
 	"mapchoice.chat": true, "mapchoice.players": true,
 	"mapchoice.empty": true, "session.return": true,
+	"session.score.team": true, "session.rune.start": true, "session.rune.taken": true, "session.rune.scored": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
 	"connect.unreachable": true, "connect.othergame": true, "connect.nomap": true, "session.net.nomap": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,

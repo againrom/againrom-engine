@@ -660,7 +660,10 @@ type flow struct {
 	menuContext GameMenuContext
 	// diplomacy is the Diplomacy Settings window's local copy of the
 	// context's relations while the window is open; OK keeps it.
-	diplomacy           diplomacyWindow
+	diplomacy diplomacyWindow
+	// round is the open result window's round and roundList its list.
+	round               RoundResult
+	roundList           *Picker
 	menuCanSave         bool
 	menuCanLoad         bool
 	menuCanSound        bool

@@ -37,15 +37,16 @@ func (w *World) passInnTime(ms int32) {
 	}
 }
 
-func (w *World) periodicBuildings(obs *castObs) {
+func (w *World) periodicBuildings() {
 	w.rechargeStructures()
 	w.ageInnOffers()
 	w.checkInnArrivalsAt(w.innTime())
 	w.checkInnPosts()
 	w.outpostPass()
 	w.sessionSackPass()
-	w.arenaRoundPass(obs)
+	w.arenaRoundPass()
 	w.leavePass()
+	w.runePass()
 }
 
 // checkInnPosts is each Inn's periodic check of the quests that name it

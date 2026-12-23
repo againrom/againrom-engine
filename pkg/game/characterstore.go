@@ -186,7 +186,8 @@ func renameNumber(digits string) uint8 {
 // secondCharacterRecord is the .a2c file's E statistics, money and skill
 // experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
-// field is kept (R2-SESSION-517, R2-SESSION-671, DIV-5259). A new file is A
+// field is kept, but E +8 takes the points of a session that keeps a score
+// (R2-SESSION-517, R2-SESSION-671, DIV-5259). A new file is A
 // with the identity pair, the name, the start unit row of the chosen sex and
 // class, the figure's face, the chosen skill slot and +0x2f = 5, B and C
 // empty, D the generator's hero's worn records and E with the start money, the
@@ -222,6 +223,9 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			file.A.Rest[3] = *c.number
 		}
 		file.E.Money = c.purse
+		if c.points != nil {
+			file.E.Player[2] = uint32(*c.points)
+		}
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]
 			if xp < 0 {

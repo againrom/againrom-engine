@@ -86,14 +86,19 @@ func (a *App) keyRowText(row, width int) string {
 	} else if k := missionKeyCaptions(a.missionKeys, a.player.keys, s); k != "" {
 		keys = k
 	}
-	font := f.menuFont
+	return rowEnds(f.menuFont, keyActionCaption(f, s), keys, width)
+}
+
+// rowEnds is a list row with left at its left end, cut to fit, and right at
+// its right end.
+func rowEnds(font *text.Font, left, right string, width int) string {
 	if font == nil {
-		return keyActionCaption(f, s) + "  " + keys
+		return left + "  " + right
 	}
 	gap := max(font.Advance(" "), 1)
-	caption := menuFit(font).Fit(keyActionCaption(f, s), width-font.Advance(keys)-2*gap)
-	pad := max((width-font.Advance(caption)-font.Advance(keys))/gap, 1)
-	return caption + strings.Repeat(" ", pad) + keys
+	left = menuFit(font).Fit(left, width-font.Advance(right)-2*gap)
+	pad := max((width-font.Advance(left)-font.Advance(right))/gap, 1)
+	return left + strings.Repeat(" ", pad) + right
 }
 
 func keyActionCaption(f *flow, s missionKeySlot) string {

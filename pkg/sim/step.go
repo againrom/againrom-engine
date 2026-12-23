@@ -461,8 +461,10 @@ type Report struct {
 	SackPickups []SackPickupSettled
 	// Settled names each page command a world refused or took this step.
 	Settled []CommandSettled
-	// RoundOver reports an arena round that ended by its time this step.
-	RoundOver bool
+	// Round is the arena round that ended this step; its reason is 0 for none.
+	Round RoundEnd
+	// Runes names each change of a teamplay rune in this step.
+	Runes []RuneEvent
 }
 
 // StepReported is Step with all observations reported. StepObserved is this
@@ -486,7 +488,7 @@ func StepTimed(w *World, cmds []Command, deals DealSource, part func(StepPart)) 
 		AreaPaints: obs.paints, Damages: obs.damages, Fallen: obs.fallen, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
-		RoundOver: obs.roundOver, CharacterSaves: obs.characterSaves}
+		Round: obs.round, Runes: obs.runes, CharacterSaves: obs.characterSaves}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal

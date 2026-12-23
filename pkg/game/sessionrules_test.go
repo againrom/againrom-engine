@@ -86,7 +86,7 @@ func (s *rulesSession) play(t *testing.T, ticks [2]uint64) (told [2][]string) {
 	t.Helper()
 	for _, f := range s.f {
 		words := f.live.view.Words()
-		words.MapChangeIn, words.RoundTimeOver = [2]string{"in %d min", "in %d sec"}, "round over"
+		words.MapChangeIn, words.RoundOver = [2]string{"in %d min", "in %d sec"}, [2]string{"limit reached", "round over"}
 		f.live.view.SetWords(words)
 	}
 	for turn := 0; s.f[0].live.world.Tick() < ticks[0] || s.f[1].live.world.Tick() < ticks[1]; turn++ {
@@ -199,18 +199,34 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 		}
 		heroes[i] = netPlayHero(t, f.live, f.live.localSlot)
 	}
-	for i, lines := range s.play(t, [2]uint64{980, 980}) {
+	s.play(t, [2]uint64{980, 980})
+	for i := range s.f {
 		mw := s.f[i].live
 		for _, e := range mw.world.Entities() {
 			if mw.world.HumanOwner(e.Owner) && e.Alive() {
 				t.Errorf("peer %d: unit %d of player %d outlived the round", i, e.ID, e.Owner)
 			}
 		}
-		if !slices.Contains(lines, "round over") {
-			t.Errorf("peer %d never showed the round's end: %q", i, lines)
-		}
 	}
 	s.sameWorld(t, "the round")
+	s.step(t, "the round's result", func() bool {
+		_, host := s.app[0].HeadlessRoundResult()
+		_, join := s.app[1].HeadlessRoundResult()
+		return host && join
+	})
+	for i, app := range s.app {
+		r, _ := app.HeadlessRoundResult()
+		own := func(r ui.RoundResultRow) bool { return r.Own && r.Points == "0" }
+		if r.Title != "round over" || len(r.Rows) != 2 || own(r.Rows[0]) == own(r.Rows[1]) {
+			t.Errorf("peer %d shows the round's result as %+v", i, r)
+		}
+		if err := app.HeadlessGameMenuAction("page-return"); err != nil {
+			t.Fatal(err)
+		}
+		if app.Screen() != ui.ScreenMap {
+			t.Errorf("peer %d's result closed to %v", i, app.Screen())
+		}
+	}
 	asked := [2]bool{}
 	for tick := s.f[0].live.world.Tick(); !asked[0] || !asked[1]; {
 		if tick += 40; tick > 980+returnWait {

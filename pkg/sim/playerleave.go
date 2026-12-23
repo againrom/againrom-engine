@@ -48,8 +48,8 @@ func (w *World) markLeave(player uint32) {
 }
 
 // leavePass takes out each player whose mark a later whole tick has passed. It
-// runs last in the phase-12 block, after the world pass (R2-ENGINE-3083,
-// SESS-248).
+// runs in the phase-12 block after the world pass (R2-ENGINE-3083, SESS-248);
+// the runes' pass alone follows it, and finds the carrier who left gone.
 func (w *World) leavePass() {
 	for slot := range w.leaves {
 		if at := w.leaves[slot]; at == 0 || at == playerLeft || w.fullTick < at {

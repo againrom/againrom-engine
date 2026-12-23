@@ -111,14 +111,20 @@ func (w *World) tailSpell(target *Entity, rule SpellRule) {
 // pair one logical pass, after every point/area tail and the fighter's
 // physical award.
 func (w *World) processNewKillCredits(standing map[EntityID]bool) {
+	reached := false
 	for i := range w.entities {
 		if standing[w.entities[i].ID] && w.entities[i].Dead() {
 			w.innEscortDeath(w.entities[i])
 			w.innKillDeath(w.entities[i])
 			w.recordDiaryKill(i, false)
 			w.processKillCredit(i)
+			reached = w.scoreKill(i) || reached
+			w.dropRune(i)
 			delete(standing, w.entities[i].ID)
 		}
+	}
+	if reached {
+		w.endArenaRound(RoundScoreReached)
 	}
 }
 

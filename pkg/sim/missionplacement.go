@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // PlaceMissionParty seats newly constructed party actors in the order given,
 // nil being the list's. The first of the list is the hero, whom the drop cell
 // itself is offered whenever his turn comes (SAV-1777). The caller owns
@@ -8,7 +10,8 @@ package sim
 // in the list with OffMap set; they do not occupy the drop cell.
 //
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
-// Admission uses our existing full-footprint rules.
+// Admission uses our existing full-footprint rules. In a teamplay session each
+// member is seated from his team's start cell instead (R2-ENGINE-5863).
 func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
 	keep := base.seatClamp
@@ -23,6 +26,9 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 	}
 	radius := missionPlacementRadius(population)
 	refused := 0
+	seated := func(slot uint32) bool {
+		return slices.ContainsFunc(entities[first:], func(e Entity) bool { return e.Owner == slot })
+	}
 	for at := range entities[first:] {
 		i := first + at
 		if order != nil {
@@ -32,6 +38,10 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 			continue
 		}
 		admit := func(cx, cy int32) bool { return view.placementOpen(i, cx, cy) }
+		if base.hasRunes() {
+			start := base.build.StartCells[teamOf(entities[i].Owner, seated)]
+			x, y = start.X, start.Y
+		}
 		cx, cy, ok := x, y, false
 		if i == first {
 			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, keep, admit)

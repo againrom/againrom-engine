@@ -28,7 +28,8 @@ type currentPendingQueue struct {
 // than an actor, so it carries no issuer binding and never loses an endpoint.
 func pendingPlayerScoped(c sim.Command) bool {
 	return c.Kind == sim.KindPlayerParameter || c.Kind == sim.KindPlayerDropGold || c.Kind == sim.KindSetVariable || c.Kind == sim.KindRunInstant ||
-		c.Kind == sim.KindSetRelation || c.Kind == sim.KindDocumentRead || c.Kind == sim.KindPassInnTime || c.Kind == sim.KindLeaveSession
+		c.Kind == sim.KindSetRelation || c.Kind == sim.KindDocumentRead || c.Kind == sim.KindPassInnTime || c.Kind == sim.KindLeaveSession ||
+		c.Kind == sim.KindSessionReady
 }
 
 func pendingKindValid(c sim.Command) bool {

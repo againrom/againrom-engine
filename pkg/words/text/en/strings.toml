@@ -226,6 +226,12 @@
 
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Your hero has fallen. Press Space to return to the game."
+# Team play: a player's team and its points; a rune lies at its team's start,
+# a player of the other team took it, or brought it home.
+"session.score.team" = "team %d: %d"
+"session.rune.start" = "The rune of team %d lies at its start."
+"session.rune.taken" = "The rune of team %d is taken by %s."
+"session.rune.scored" = "The rune of team %d is brought home by %s."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "The other player has left the game."

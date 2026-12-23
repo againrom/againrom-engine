@@ -24,13 +24,14 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	// only a computer Player (AI-1612, R2-ENGINE-4440, R2-ENGINE-4485).
 	relations := mw.world.Relations()
 	for _, slot := range mw.world.HumanOwners() {
-		r := ui.GameMenuRelation{Slot: slot, Name: mw.cheatDisplayPlayerName(slot)}
+		r := ui.GameMenuRelation{Slot: slot, Name: mw.cheatDisplayPlayerName(slot), Score: mw.scoreText(slot)}
 		cell := relations.Byte(mw.localSlot, slot)
 		for c, bit := range diplomacyBits {
 			r.Marks[c] = cell&bit != 0
 		}
 		ctx.Relations = append(ctx.Relations, r)
 	}
+	ctx.Teams = mw.teamLines()
 	ctx.Diplomacy = mw.keepDiplomacy
 	return ctx
 }

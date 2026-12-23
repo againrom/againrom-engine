@@ -94,6 +94,8 @@ const (
 	gameMenuKeys
 	gameMenuKeyList
 	gameMenuKeyDefaults
+	// gameMenuRoundList is the result window's list of players.
+	gameMenuRoundList
 	// gameMenuDiplomacyMark toggles the Diplomacy Settings checkbox its row's
 	// Mark names.
 	gameMenuDiplomacyMark
@@ -114,6 +116,7 @@ const (
 	gameMenuAbortGameConfirmation
 	gameMenuModActionConfirmation
 	gameMenuKeysPage
+	gameMenuRoundPage
 )
 
 // gameMenuRow is one entry: the label as authored, the accelerator to use when

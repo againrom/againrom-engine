@@ -43,7 +43,9 @@ func (w *World) sackActs(items []ItemInstance) []ItemStack {
 	var acts []ItemStack
 	for _, item := range items {
 		text := name(item.Code)
-		if _, meta := questMetaRise(text); !meta && !slices.ContainsFunc(pickupScrolls[:], func(s string) bool { return strings.Contains(text, s) }) {
+		_, meta := questMetaRise(text)
+		_, rune := w.runeTeam(item.Code)
+		if !meta && !rune && !slices.ContainsFunc(pickupScrolls[:], func(s string) bool { return strings.Contains(text, s) }) {
 			continue
 		}
 		if k := slices.IndexFunc(acts, func(a ItemStack) bool { return a.Code == item.Code }); k >= 0 {
@@ -57,7 +59,8 @@ func (w *World) sackActs(items []ItemInstance) []ItemStack {
 
 // applySackActs uses up the entries sackActs answered, whose units the take
 // has just put in the taker's bag: a scroll casts its spell on him at the
-// power of its record, a Quest Meta item raises his skills.
+// power of its record unless his player carries a rune, a Quest Meta item
+// raises his skills, and a rune goes home or makes him its carrier.
 func (w *World) applySackActs(taker EntityID, acts []ItemStack) {
 	for _, act := range acts {
 		i := indexOfEntity(w.entities, taker)
@@ -74,6 +77,13 @@ func (w *World) applySackActs(taker EntityID, acts []ItemStack) {
 		}
 		if rise, ok := questMetaRise(w.innMap.Rewards.Name(act.Code)); ok {
 			w.raiseSkills(i, rise)
+			continue
+		}
+		if team, ok := w.runeTeam(act.Code); ok {
+			w.takeRune(i, team)
+			continue
+		}
+		if w.hasRunes() && w.carriesRune(w.entities[i].Owner) {
 			continue
 		}
 		id, power, _ := itemCastSpell(act.Instance())
