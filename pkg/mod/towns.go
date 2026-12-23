@@ -1160,8 +1160,7 @@ func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]b
 			records, offers, err := ParseTowns("", TownsFile, data)
 			return TownData{Records: records, Offers: offers}, err
 		},
-		rows:     townDataRows,
-		mismatch: "the written " + TownsFile + " does not read back as the entries and rows given",
+		rows: townDataRows,
 		wrap: func(err error) error {
 			return fmt.Errorf("the written %s does not read back: %w", TownsFile, err)
 		},
@@ -1332,9 +1331,9 @@ func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
 			records, offers, err := ParseTowns("", TownsFile, data)
 			return TownData{Records: records, Offers: offers}, err
 		},
-		rows:     townDataRows,
-		mismatch: TownsFile + ": the written rows do not read back as the rows given",
-		pad:      offerRowsPad,
+		rows: townDataRows,
+		file: TownsFile,
+		pad:  offerRowsPad,
 		plan: func(source []byte) ([]sourceRow, []sourceRow, error) {
 			return townPlan(source, before, after)
 		},

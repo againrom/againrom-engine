@@ -1,9 +1,7 @@
 package mod
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -18,9 +16,9 @@ import (
 func writeSpells(_ string, source []byte, d Data) ([]byte, error) {
 	setting := settingOf(d.spellSettings)
 	return writeRowFile(source, d.Spells, rowFile[SpellData]{
-		parse:    func(b []byte) (SpellData, error) { return ParseSpells("", SpellsFile, b, setting) },
-		rows:     spellSourceRows,
-		mismatch: SpellsFile + ": the written rows do not read back as the rows given",
+		parse: func(b []byte) (SpellData, error) { return ParseSpells("", SpellsFile, b, setting) },
+		rows:  spellSourceRows,
+		file:  SpellsFile,
 	})
 }
 
@@ -41,143 +39,119 @@ func settingOf(values []SettingValue) func(string) (int64, bool) {
 // while the file holds it or it sets a key, each row by its target, a
 // repeat numbered.
 func spellSourceRows(d SpellData) ([]sourceRow, error) {
-	type record struct {
-		line int
-		row  sourceRow
-	}
-	var out []record
-	var firstErr error
-	str := func(key, value string) string {
-		if firstErr != nil {
-			return ""
-		}
-		q, err := writeString(value)
-		if err != nil {
-			firstErr = refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
-			return ""
-		}
-		return q
-	}
-	num := func(v int32) string { return strconv.Itoa(int(v)) }
-	list := func(t SpellTable) string {
-		parts := make([]string, len(t.Vals))
-		for i, v := range t.Vals {
-			switch {
-			case v == rules.OwnEntry:
-				parts[i] = str("entry", rules.OwnEntryWord)
-			case i < len(t.Settings) && t.Settings[i] != "":
-				parts[i] = str("entry", "@"+t.Settings[i])
-			default:
-				parts[i] = num(v)
-			}
-		}
-		return "[" + strings.Join(parts, ", ") + "]"
-	}
-	tables := func(pairs []missionPair, set [5]SpellTable) []missionPair {
+	var out []placedRow
+	tables := func(w *placedRow, set [5]SpellTable) {
 		for f := range set {
 			if set[f].Set {
-				pairs = append(pairs, missionPair{rules.SpellFormula(f).String(), list(set[f])})
+				v, err := tableValue(set[f])
+				w.value(rules.SpellFormula(f).String(), v, err)
 			}
 		}
-		return pairs
 	}
 	g := d.Global
 	if g.Line != 0 || len(g.Globals()) > 0 {
-		var pairs []missionPair
+		w := placedRow{line: g.Line, row: sourceRow{table: "global", identity: "global", plain: true}}
 		for _, r := range []struct {
 			key string
 			v   SpellRatio
 		}{{"damage_mul", g.Damage}, {"heal_mul", g.Heal}, {"mana_mul", g.Mana},
 			{"range_mul", g.Range}, {"radius_mul", g.Radius}, {"duration_mul", g.Duration}} {
 			if r.v.Set {
-				pairs = append(pairs, missionPair{r.key, fmt.Sprintf("[%d, %d]", r.v.Num, r.v.Den)})
+				w.raw(r.key, fmt.Sprintf("[%d, %d]", r.v.Num, r.v.Den))
 			}
 		}
-		pairs = tables(pairs, g.Formulas())
-		if g.BookSize.Set {
-			pairs = append(pairs, missionPair{"book_size", num(g.BookSize.Val)})
-		}
-		out = append(out, record{g.Line, sourceRow{table: "global", identity: "global", plain: true, pairs: pairs}})
+		tables(&w, g.Formulas())
+		w.spellInt("book_size", g.BookSize)
+		out = append(out, w)
 	}
 	for _, r := range d.Rows {
-		pairs := []missionPair{{"target", str("target", r.Target)}}
-		ints := func(key string, v SpellInt) {
-			if v.Set {
-				pairs = append(pairs, missionPair{key, num(v.Val)})
-			}
-		}
-		bools := func(key string, v SpellBool) {
-			if v.Set {
-				pairs = append(pairs, missionPair{key, strconv.FormatBool(v.Val)})
-			}
-		}
-		ints("mana", r.Mana)
-		ints("range", r.Range)
-		ints("radius", r.Radius)
-		ints("duration", r.Duration)
-		ints("area_duration", r.AreaLife)
+		w := placedRow{line: r.Line, row: sourceRow{table: "spell", identity: "spell " + rules.SpellKey(r.Target)}}
+		w.text("target", r.Target)
+		w.spellInt("mana", r.Mana)
+		w.spellInt("range", r.Range)
+		w.spellInt("radius", r.Radius)
+		w.spellInt("duration", r.Duration)
+		w.spellInt("area_duration", r.AreaLife)
 		if r.DamageMax.Set {
-			pairs = append(pairs, missionPair{"damage", fmt.Sprintf("{ min = %d, max = %d }", r.DamageMin.Val, r.DamageMax.Val)})
+			w.raw("damage", fmt.Sprintf("{ min = %d, max = %d }", r.DamageMin.Val, r.DamageMax.Val))
 		}
 		if e := r.Effect; e != nil {
-			var parts []string
-			if e.Kind != "" {
-				parts = append(parts, "kind = "+str("effect.kind", e.Kind))
-			}
-			if e.Mode != "" {
-				parts = append(parts, "mode = "+str("effect.mode", e.Mode))
-			}
-			if e.Magnitude.Set {
-				parts = append(parts, "magnitude = "+num(e.Magnitude.Val))
-			}
-			if e.Duration.Set {
-				parts = append(parts, "duration = "+num(e.Duration.Val))
-			}
-			pairs = append(pairs, missionPair{"effect", "{ " + strings.Join(parts, ", ") + " }"})
+			var in rowPairs
+			in.some("kind", e.Kind)
+			in.some("mode", e.Mode)
+			in.spellInt("magnitude", e.Magnitude)
+			in.spellInt("duration", e.Duration)
+			w.value("effect", in.inline(), in.err)
 		}
-		bools("heal_hostile", r.HealHostile)
-		bools("self_cast", r.SelfCast)
+		w.spellBool("heal_hostile", r.HealHostile)
+		w.spellBool("self_cast", r.SelfCast)
 		if r.AreaHits.Set {
-			pairs = append(pairs, missionPair{"area_hits", str("area_hits", r.AreaHits.Val)})
+			w.text("area_hits", r.AreaHits.Val)
 		}
-		ints("rays", r.Rays)
-		pairs = tables(pairs, r.Formulas())
-		bools(OffField, r.Off)
-		ints("book_position", r.BookPosition)
+		w.spellInt("rays", r.Rays)
+		tables(&w, r.Formulas())
+		w.spellBool(OffField, r.Off)
+		w.spellInt("book_position", r.BookPosition)
 		for _, p := range r.Pictures() {
-			pairs = append(pairs, missionPair{p.Field, str(p.Field, p.Picture.Path)})
+			w.text(p.Field, p.Picture.Path)
 			if p.Row == nil {
 				continue
 			}
-			var parts []string
+			var in rowPairs
 			for i, v := range p.Row.Ints() {
-				if v.Set {
-					parts = append(parts, SpellSheetKeys()[i]+" = "+num(v.Val))
-				}
+				in.spellInt(SpellSheetKeys()[i], *v)
 			}
-			if len(parts) > 0 {
-				pairs = append(pairs, missionPair{p.Field + "_row", "{ " + strings.Join(parts, ", ") + " }"})
+			if len(in.pairs) > 0 {
+				w.raw(p.Field+"_row", in.inline())
 			}
 		}
-		bools("imported", r.Imported)
-		if firstErr != nil {
-			return nil, firstErr
-		}
-		out = append(out, record{r.Line, sourceRow{table: "spell", identity: "spell " + rules.SpellKey(r.Target), pairs: pairs}})
+		w.spellBool("imported", r.Imported)
+		out = append(out, w)
 	}
-	slices.SortStableFunc(out, func(a, b record) int {
-		if (a.line == 0) != (b.line == 0) {
-			if a.line == 0 {
-				return 1
-			}
-			return -1
+	return placedRows(out)
+}
+
+// tableValue is one table of a spell as the file writes it: a number, the
+// name of a setting, or the word of the spell's own rule.
+func tableValue(t SpellTable) (string, error) {
+	parts := make([]string, len(t.Vals))
+	for i, v := range t.Vals {
+		word := ""
+		switch {
+		case v == rules.OwnEntry:
+			word = rules.OwnEntryWord
+		case i < len(t.Settings) && t.Settings[i] != "":
+			word = "@" + t.Settings[i]
+		default:
+			parts[i] = strconv.Itoa(int(v))
+			continue
 		}
-		return cmp.Compare(a.line, b.line)
-	})
-	rows, lines := make([]sourceRow, len(out)), make([]int, len(out))
-	for i, r := range out {
-		rows[i], lines[i] = r.row, r.line
+		q, err := writeString(word)
+		if err != nil {
+			return "", err
+		}
+		parts[i] = q
 	}
-	numberRows(rows, lines)
-	return rows, nil
+	return "[" + strings.Join(parts, ", ") + "]", nil
+}
+
+func (p *rowPairs) spellInt(key string, v SpellInt) {
+	if v.Set {
+		p.number(key, int(v.Val))
+	}
+}
+
+func (p *rowPairs) spellBool(key string, v SpellBool) {
+	if v.Set {
+		p.raw(key, strconv.FormatBool(v.Val))
+	}
+}
+
+// inline is the pairs as one inline table.
+func (p *rowPairs) inline() string {
+	parts := make([]string, len(p.pairs))
+	for i, v := range p.pairs {
+		parts[i] = v.key + " = " + v.value
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
 }

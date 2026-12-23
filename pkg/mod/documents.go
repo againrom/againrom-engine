@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"strconv"
 
 	"againrom/pkg/locale"
@@ -110,8 +109,8 @@ func writeDocuments(rel string, source []byte, d Data) ([]byte, error) {
 			docs, err := ParseDocuments("", "", rel, b, nil, "")
 			return docs.Registers, err
 		},
-		rows:     documentSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
+		rows: documentSourceRows,
+		file: rel,
 	})
 }
 
@@ -119,37 +118,32 @@ func writeDocuments(rel string, source []byte, d Data) ([]byte, error) {
 // register followed by its entries: a register is named by its id and an
 // entry by its register's id and its own.
 func documentSourceRows(list []DocumentRegister) ([]sourceRow, error) {
-	var rows []sourceRow
-	quoted := func(pairs []missionPair, key, v string) ([]missionPair, error) {
-		if v == "" {
-			return pairs, nil
-		}
-		q, err := writeString(v)
-		return append(pairs, missionPair{key, q}), err
+	type table struct {
+		DocumentRegister
+		entry *DocumentEntry
 	}
+	var tables []table
 	for _, r := range list {
-		id := strconv.Itoa(int(r.ID))
-		pairs, err := quoted([]missionPair{{"id", id}}, "name", r.NameKey)
-		if err == nil {
-			pairs, err = quoted(pairs, "icon", r.Icon)
-		}
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.register", fmt.Errorf("register %d: %w", r.ID, err), err, r.ID)
-		}
-		rows = append(rows, sourceRow{table: "register", identity: id, pairs: pairs})
-		for _, e := range r.Entries {
-			n := strconv.Itoa(int(e.ID))
-			pairs, err := quoted([]missionPair{{"register", id}, {"id", n}}, "text", e.TextKey)
-			if err == nil {
-				pairs, err = quoted(pairs, "picture", e.Picture)
-			}
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.registerentry", fmt.Errorf("register %d entry %d: %w", r.ID, e.ID, err), err, r.ID, e.ID)
-			}
-			rows = append(rows, sourceRow{table: "entry", identity: id + "." + n, pairs: pairs})
+		tables = append(tables, table{r, nil})
+		for i := range r.Entries {
+			tables = append(tables, table{r, &r.Entries[i]})
 		}
 	}
-	return rows, nil
+	return sourceRowsOf(tables, nil, func(t table, p *rowPairs) sourceRow {
+		id := strconv.Itoa(int(t.ID))
+		if t.entry == nil {
+			p.raw("id", id)
+			p.some("name", t.NameKey)
+			p.some("icon", t.Icon)
+			return sourceRow{table: "register", identity: id}
+		}
+		n := strconv.Itoa(int(t.entry.ID))
+		p.raw("register", id)
+		p.raw("id", n)
+		p.some("text", t.entry.TextKey)
+		p.some("picture", t.entry.Picture)
+		return sourceRow{table: "entry", identity: id + "." + n}
+	})
 }
 
 // ParseDocuments reads data/documents.toml of the mod id at dir: [[register]]

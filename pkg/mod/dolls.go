@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 )
@@ -160,27 +159,18 @@ func writeDolls(rel string, source []byte, d Data) ([]byte, error) {
 			dolls, err := ParseDolls("", rel, b)
 			return dolls.Dolls, err
 		},
-		rows:     dollSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
+		rows: dollSourceRows,
+		file: rel,
 	})
 }
 
 // dollSourceRows is the dolls as the row writer sees them: a doll is named by
 // its figure folder and face.
 func dollSourceRows(list []Doll) ([]sourceRow, error) {
-	rows := make([]sourceRow, len(list))
-	for i, r := range list {
-		face := strconv.Itoa(int(r.Face))
-		figure, err := writeString(r.Figure)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.doll", fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err), err, r.Figure, r.Face)
-		}
-		picture, err := writeString(r.Picture)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.doll", fmt.Errorf("doll %s %d: %w", r.Figure, r.Face, err), err, r.Figure, r.Face)
-		}
-		pairs := []missionPair{{"figure", figure}, {"face", face}, {"picture", picture}}
-		rows[i] = sourceRow{table: "doll", identity: r.Figure + "." + face, pairs: pairs}
-	}
-	return rows, nil
+	return sourceRowsOf(list, nil, func(r Doll, p *rowPairs) sourceRow {
+		p.text("figure", r.Figure)
+		p.number("face", int(r.Face))
+		p.text("picture", r.Picture)
+		return sourceRow{table: "doll", identity: r.Figure + "." + strconv.Itoa(int(r.Face))}
+	})
 }

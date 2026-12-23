@@ -244,53 +244,38 @@ func shown(v tomlValue) string {
 
 // writeTerrain is the terrain file source with its rows made d's groups,
 // through the one row writer; the file it writes reads back as d's groups.
-func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
-	rows := func(data TerrainData) ([]sourceRow, error) {
-		out := make([]sourceRow, len(data.Groups))
-		for i, g := range data.Groups {
-			kind := ""
-			if g.Class >= 1 && int(g.Class) <= len(TerrainKinds) {
-				kind = TerrainKinds[g.Class-1]
-			}
-			qKind, err := writeString(kind)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: kind: %w", g.Group, err), err, g.Group, "kind")
-			}
-			qName, err := writeString(g.Name)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: name: %w", g.Group, err), err, g.Group, "name")
-			}
-			pairs := []missionPair{{"group", strconv.Itoa(g.Group)}, {"kind", qKind}}
-			if g.Secondary >= 1 && int(g.Secondary) <= len(TerrainKinds) {
-				qSecondary, err := writeString(TerrainKinds[g.Secondary-1])
-				if err != nil {
-					return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: secondary: %w", g.Group, err), err, g.Group, "secondary")
-				}
-				pairs = append(pairs, missionPair{"secondary", qSecondary})
-			}
-			if g.Water != 0 {
-				water := strconv.Itoa(g.Water)
-				if g.Water == TerrainWater {
-					water = `"water"`
-				}
-				pairs = append(pairs, missionPair{"water", water}, missionPair{"water_strips", strconv.Itoa(g.WaterStrips)})
-			}
-			pairs = append(pairs, missionPair{"name", qName})
-			if g.HasMinimap {
-				qMinimap, err := writeString(TerrainColour(g.Minimap))
-				if err != nil {
-					return nil, refuseIn("editor.mod.wrap.group", fmt.Errorf("group %d: minimap: %w", g.Group, err), err, g.Group, "minimap")
-				}
-				pairs = append(pairs, missionPair{"minimap", qMinimap})
-			}
-			out[i] = sourceRow{table: "group", identity: strconv.Itoa(g.Group), pairs: pairs}
-		}
-		return out, nil
-	}
+func writeTerrain(rel string, source []byte, d Data) ([]byte, error) {
 	return writeRowFile(source, d.Terrain, rowFile[TerrainData]{
-		parse:    func(data []byte) (TerrainData, error) { return ParseTerrain("", TerrainFile, data) },
-		rows:     rows,
-		mismatch: TerrainFile + ": the written rows do not read back as the rows given",
+		file:  rel,
+		parse: func(data []byte) (TerrainData, error) { return ParseTerrain("", rel, data) },
+		rows:  terrainSourceRows,
+	})
+}
+
+func terrainSourceRows(d TerrainData) ([]sourceRow, error) {
+	kind := func(class uint8) string {
+		if class >= 1 && int(class) <= len(TerrainKinds) {
+			return TerrainKinds[class-1]
+		}
+		return ""
+	}
+	return sourceRowsOf(d.Groups, nil, func(g TerrainGroup, p *rowPairs) sourceRow {
+		p.number("group", g.Group)
+		p.text("kind", kind(g.Class))
+		p.some("secondary", kind(g.Secondary))
+		if g.Water == TerrainWater {
+			p.text("water", "water")
+		} else if g.Water != 0 {
+			p.number("water", g.Water)
+		}
+		if g.Water != 0 {
+			p.number("water_strips", g.WaterStrips)
+		}
+		p.text("name", g.Name)
+		if g.HasMinimap {
+			p.text("minimap", TerrainColour(g.Minimap))
+		}
+		return sourceRow{table: "group", identity: strconv.Itoa(g.Group)}
 	})
 }
 

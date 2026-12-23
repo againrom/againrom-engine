@@ -62,7 +62,7 @@ func WriteManifest(source []byte, values map[string]any) ([]byte, error) {
 			after, err := manifestValueRows(held)
 			return was, after, err
 		},
-		mismatch: "mod.toml: the written values do not read back as the values given",
+		file: ManifestName,
 		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
 			return layManifest(source, maps.Clone(encoded))
 		},

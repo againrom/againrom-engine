@@ -1,8 +1,6 @@
 package mod
 
 import (
-	"cmp"
-	"fmt"
 	"slices"
 	"strconv"
 )
@@ -13,9 +11,9 @@ import (
 func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 	lenient := func(string) (string, bool) { return "-", true }
 	return writeRowFile(source, d.Items, rowFile[ItemData]{
-		parse:    func(b []byte) (ItemData, error) { return ParseItems("", ItemsFile, b, lenient, "") },
-		rows:     itemSourceRows,
-		mismatch: ItemsFile + ": the written records do not read back as the records given",
+		parse: func(b []byte) (ItemData, error) { return ParseItems("", ItemsFile, b, lenient, "") },
+		rows:  itemSourceRows,
+		file:  ItemsFile,
 	})
 }
 
@@ -23,133 +21,99 @@ func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 // order and a new record after them: an added row by its key, a change by
 // the row it names and a material by its pair, a repeat numbered.
 func itemSourceRows(d ItemData) ([]sourceRow, error) {
-	type record struct {
-		line, rank int
-		row        sourceRow
-	}
 	const changeRank = int(ItemTreasure) + 1
-	var out []record
-	var firstErr error
-	str := func(key, value string) string {
-		if firstErr != nil {
-			return ""
-		}
-		q, err := writeString(value)
-		if err != nil {
-			firstErr = refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
-			return ""
-		}
-		return q
-	}
-	num := func(v int32) string { return strconv.Itoa(int(v)) }
-	opt := func(pairs []missionPair, key, value string) []missionPair {
-		if value != "" {
-			pairs = append(pairs, missionPair{key, str(key, value)})
-		}
-		return pairs
-	}
+	var out []placedRow
 	for _, r := range d.Rows {
-		var pairs []missionPair
-		identity, rank := r.Kind.Table()+" "+r.Key, int(r.Kind)
+		w := placedRow{line: r.Line, rank: int(r.Kind), row: sourceRow{table: r.Kind.Table(), identity: r.Kind.Table() + " " + r.Key}}
 		switch r.Kind {
 		case ItemArmour:
-			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"slot", str("slot", r.Slot)},
-				{"defence", num(r.Defence)}, {"absorption", num(r.Absorption)}, {"weight", num(r.Weight)}, {"price", num(r.Price)},
-				{"stand-in", str("stand-in", r.StandIn)}}
+			w.text("key", r.Key)
+			w.text("name", r.NameKey)
+			w.text("slot", r.Slot)
+			w.number("defence", int(r.Defence))
+			w.number("absorption", int(r.Absorption))
+			w.number("weight", int(r.Weight))
+			w.number("price", int(r.Price))
+			w.text("stand-in", r.StandIn)
 			switch r.Suit {
 			case SuitFighter:
-				pairs = append(pairs, missionPair{"for", str("for", "fighter")})
+				w.text("for", "fighter")
 			case SuitMage:
-				pairs = append(pairs, missionPair{"for", str("for", "mage")})
+				w.text("for", "mage")
 			}
 			if r.Stock {
-				pairs = append(pairs, missionPair{"shop", "true"})
+				w.raw("shop", "true")
 			}
-			pairs = opt(pairs, "sprite", r.Sprite)
-			pairs = opt(pairs, "layer", r.Layer)
+			w.some("sprite", r.Sprite)
+			w.some("layer", r.Layer)
 			if r.Layer != "" && r.Anchor != r.Slot {
-				pairs = opt(pairs, "anchor", r.Anchor)
+				w.some("anchor", r.Anchor)
 			}
-			pairs = opt(pairs, "figure", r.Figure)
-			pairs = dollPairs(pairs, r, opt)
+			w.some("figure", r.Figure)
+			w.dolls(r)
 		case ItemWeapon:
-			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"base", str("base", r.Base)}}
-			pairs = opt(pairs, "sprite", r.Sprite)
-			for _, wp := range WeaponParams {
-				if i := slices.IndexFunc(r.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
-					pairs = append(pairs, missionPair{wp.Key, r.Params[i].Text()})
-				}
-			}
+			w.text("key", r.Key)
+			w.text("name", r.NameKey)
+			w.text("base", r.Base)
+			w.some("sprite", r.Sprite)
+			w.weapon(WeaponParams, r.Params)
 		case ItemTreasure:
-			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"price", num(r.Price)}}
-			pairs = opt(pairs, "sprite", r.Sprite)
+			w.text("key", r.Key)
+			w.text("name", r.NameKey)
+			w.number("price", int(r.Price))
+			w.some("sprite", r.Sprite)
 		case ItemMaterial:
-			pairs = []missionPair{{"item", str("item", r.Item)}, {"tier", str("tier", r.Tier)}, {"material", str("material", r.Material)}, {"allow", strconv.FormatBool(r.Allow)}}
-			pairs = opt(pairs, "sprite", r.Sprite)
-			pairs = opt(pairs, "name", r.NameKey)
-			pairs = dollPairs(pairs, r, opt)
+			w.text("item", r.Item)
+			w.text("tier", r.Tier)
+			w.text("material", r.Material)
+			w.raw("allow", strconv.FormatBool(r.Allow))
+			w.some("sprite", r.Sprite)
+			w.some("name", r.NameKey)
+			w.dolls(r)
 			if r.NoShop {
-				pairs = append(pairs, missionPair{"shop", "false"})
+				w.raw("shop", "false")
 			}
 			for _, k := range PairNumberKeys {
 				if v, ok := r.Number(k.Key); ok {
-					pairs = append(pairs, missionPair{k.Key, num(v)})
+					w.number(k.Key, int(v))
 				}
 			}
-			identity, rank = "material "+r.Item+"\x00"+r.Tier+"\x00"+r.Material, changeRank+1
+			w.row.identity, w.rank = "material "+r.Item+"\x00"+r.Tier+"\x00"+r.Material, changeRank+1
 		}
-		if firstErr != nil {
-			return nil, firstErr
-		}
-		out = append(out, record{r.Line, rank, sourceRow{table: r.Kind.Table(), identity: identity, pairs: pairs}})
+		out = append(out, w)
 	}
 	for _, c := range d.Changes {
-		pairs := []missionPair{{"item", str("item", c.Item)}}
-		if firstErr != nil {
-			return nil, firstErr
-		}
+		w := placedRow{line: c.Line, rank: changeRank, row: sourceRow{table: "change", identity: "change " + c.Item}}
+		w.text("item", c.Item)
 		for _, f := range []struct {
 			key string
 			v   *int32
 		}{{"defence", c.Defence}, {"absorption", c.Absorption}, {"weight", c.Weight}, {"price", c.Price}} {
 			if f.v != nil {
-				pairs = append(pairs, missionPair{f.key, num(*f.v)})
+				w.number(f.key, int(*f.v))
 			}
 		}
-		for _, wp := range ChangeParams() {
-			if i := slices.IndexFunc(c.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
-				pairs = append(pairs, missionPair{wp.Key, c.Params[i].Text()})
-			}
-		}
+		w.weapon(ChangeParams(), c.Params)
 		if c.Off != nil {
-			pairs = append(pairs, missionPair{"off", strconv.FormatBool(*c.Off)})
+			w.raw("off", strconv.FormatBool(*c.Off))
 		}
-		out = append(out, record{c.Line, changeRank, sourceRow{table: "change", identity: "change " + c.Item, pairs: pairs}})
+		out = append(out, w)
 	}
-	slices.SortStableFunc(out, func(a, b record) int {
-		if (a.line == 0) != (b.line == 0) {
-			if a.line == 0 {
-				return 1
-			}
-			return -1
-		}
-		if a.line == 0 {
-			return cmp.Compare(a.rank, b.rank)
-		}
-		return cmp.Compare(a.line, b.line)
-	})
-	rows, lines := make([]sourceRow, len(out)), make([]int, len(out))
-	for i, r := range out {
-		rows[i], lines[i] = r.row, r.line
-	}
-	numberRows(rows, lines)
-	return rows, nil
+	return placedRows(out)
 }
 
-// dollPairs appends the layer pictures an item or pair row gives.
-func dollPairs(pairs []missionPair, r ItemRow, opt func([]missionPair, string, string) []missionPair) []missionPair {
+// dolls adds the layer pictures an item or pair row gives.
+func (p *rowPairs) dolls(r ItemRow) {
 	for i, rel := range r.Doll {
-		pairs = opt(pairs, DollKey(i), rel)
+		p.some(DollKey(i), rel)
 	}
-	return pairs
+}
+
+// weapon adds the weapon parameters of known a row gives.
+func (p *rowPairs) weapon(known []WeaponParam, given []WeaponParamValue) {
+	for _, wp := range known {
+		if i := slices.IndexFunc(given, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
+			p.raw(wp.Key, given[i].Text())
+		}
+	}
 }

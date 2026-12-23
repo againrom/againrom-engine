@@ -137,10 +137,10 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 			},
 		},
 		{
-			name: "writeSpeakers",
+			name: "speakerKind.write",
 			run: func(v string) (string, error) {
 				d := Data{Speakers: SpeakerData{Speakers: []Speaker{NewSpeaker(FirstModSpeaker, v, "p.png")}}}
-				out, err := writeSpeakers(SpeakersFile, nil, d)
+				out, err := speakerKind.write(SpeakersFile, nil, d)
 				if err != nil {
 					return "", err
 				}

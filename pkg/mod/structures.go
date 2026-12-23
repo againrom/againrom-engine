@@ -1,11 +1,6 @@
 package mod
 
-import (
-	"fmt"
-	"regexp"
-	"slices"
-	"strconv"
-)
+import "strconv"
 
 // The bounds of a structure row: a footprint of at most 32 cells (the
 // definition entry's two cell sets are 32-bit), a picture at most eight
@@ -19,16 +14,11 @@ const (
 	MaxInfoHeight = 240
 )
 
-var structureKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-
 // Structure is one structure class a mod declares: a building or other
 // still object placed on a map as a type-4 record. The engine gives it a
 // class id above the install's (StructureIDs).
 type Structure struct {
-	Mod, File string
-	Line      int
-	// Dir is the mod's folder or RES file.
-	Dir string
+	RowHead
 
 	Key  string
 	Name string
@@ -46,12 +36,9 @@ type Structure struct {
 	Health int
 	// NoHover reports a class the cursor passes over without a card.
 	NoHover bool
-	Off     bool
 	// Origin marks a row the editor wrote for a class of the other game: the
 	// text "second-game:" and that class's id. A row written by hand has none.
 	Origin string
-
-	Fields []PatchField
 }
 
 // StructureData is the structure rows the mods declare, in load order.
@@ -71,189 +58,63 @@ func (s Structure) Rows() int {
 	return s.FullHeight
 }
 
-// ParseStructures reads data/structures.toml of the mod id: [[structure]]
-// tables with the keys key, name, picture, destroyed, info_picture, width,
-// height, full_height, health, hover, origin and off. A refusal names the file and
-// the line.
-func ParseStructures(id, file string, data []byte) (StructureData, error) {
-	tables, err := rowTables(file, data, "[[structure]]")
-	if err != nil {
-		return StructureData{}, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out StructureData
-	seen := map[string]bool{}
-	for _, t := range tables {
-		s := Structure{Mod: id, File: file, Line: t.line}
-		hasKey := false
-		for _, p := range t.pairs {
-			var err error
-			text := func(dst *string) {
-				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "str.string", "%s must be a string that is not empty", p.key)
-					return
-				}
-				*dst = p.val.str
-			}
-			number := func(dst *int, lo, hi int64) {
-				if p.val.kind != tomlInt || p.val.num < lo || p.val.num > hi {
-					err = bad(p.line, "str.int", "%s must be an integer from %d to %d", p.key, lo, hi)
-					return
-				}
-				*dst = int(p.val.num)
-			}
-			switch p.key {
-			case "key":
-				text(&s.Key)
-				if err == nil && !structureKeyPattern.MatchString(s.Key) {
-					err = bad(p.line, "str.key", "key %q must be 1 to 32 characters of a-z, 0-9 and _, starting with a letter", s.Key)
-				}
-				hasKey = true
-			case "name":
-				text(&s.Name)
-			case "origin":
-				text(&s.Origin)
-			case "picture":
-				text(&s.Picture)
-			case "destroyed":
-				text(&s.Destroyed)
-			case "info_picture":
-				text(&s.InfoPicture)
-			case "width":
-				number(&s.Width, 1, MaxStructureSide)
-			case "height":
-				number(&s.Height, 1, MaxStructureSide)
-			case "full_height":
-				number(&s.FullHeight, 1, MaxStructureSide)
-			case "health":
-				number(&s.Health, 0, MaxStructureHealth)
-			case "hover":
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "str.hover", "hover must be true or false, not %s", p.val.kind)
-				}
-				s.NoHover = !p.val.flag
-			case OffField:
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "str.off", "off must be true or false, not %s", p.val.kind)
-				}
-				s.Off = p.val.flag
-			default:
-				err = bad(p.line, "str.unknown", "unknown key %q (keys: key, name, picture, destroyed, info_picture, width, height, full_height, health, hover, origin, off)", p.key)
-			}
-			if err != nil {
-				return StructureData{}, err
-			}
-			if p.key != "key" {
-				s.Fields = append(s.Fields, PatchField{Name: p.key, Line: p.line})
-			}
-		}
-		if !hasKey {
-			return StructureData{}, bad(t.line, "str.nokey", "[[structure]] has no key")
-		}
-		if seen[s.Key] {
-			return StructureData{}, bad(t.line, "str.twice", "structure %q stands twice in this file", s.Key)
-		}
-		seen[s.Key] = true
-		out.Structures = append(out.Structures, s)
-	}
-	return out, nil
-}
-
-func (s Structure) fieldLine(name string) int {
-	if i := slices.IndexFunc(s.Fields, func(f PatchField) bool { return f.Name == name }); i >= 0 {
-		return s.Fields[i].Line
-	}
-	return s.Line
-}
-
-// Errorf is a refusal of the row's field, naming the mod and its file.
-func (s Structure) Errorf(field, format string, args ...any) error {
-	return Source{Mod: s.Mod, File: s.File, Line: s.fieldLine(field)}.Errorf(format, args...)
-}
-
-// apply writes the fields s sets into r.
-func (s Structure) apply(r *Structure) {
-	r.Mod, r.File, r.Line, r.Dir, r.Key = s.Mod, s.File, s.Line, s.Dir, s.Key
-	for _, f := range s.Fields {
-		switch f.Name {
-		case "name":
-			r.Name = s.Name
-		case "origin":
-			r.Origin = s.Origin
-		case "picture":
-			r.Picture, r.PictureBytes = s.Picture, s.PictureBytes
-		case "destroyed":
-			r.Destroyed, r.DestroyedBytes = s.Destroyed, s.DestroyedBytes
-		case "info_picture":
-			r.InfoPicture, r.InfoPicBytes = s.InfoPicture, s.InfoPicBytes
-		case "width":
-			r.Width = s.Width
-		case "height":
-			r.Height = s.Height
-		case "full_height":
-			r.FullHeight = s.FullHeight
-		case "health":
-			r.Health = s.Health
-		case "hover":
-			r.NoHover = s.NoHover
-		}
-	}
-}
-
-// StructureIDs is the runtime class id offset of each structure key of d:
-// the key's place among the distinct keys in the order the mods and their
-// rows state them, off rows included, so switching a row off leaves every
-// other class its id and a map that places one keeps its meaning.
-func StructureIDs(d StructureData) map[string]int {
-	ids := map[string]int{}
-	for _, s := range d.Structures {
-		if _, ok := ids[s.Key]; !ok {
-			ids[s.Key] = len(ids)
-		}
-	}
-	return ids
-}
-
-// MergeStructures is the structure rows of the set after the layer step.
-// Layer 0 holds none. The result is in the order of StructureIDs; a row the
-// layers leave without a name, a picture or a footprint is refused at its
-// line.
-func MergeStructures(d StructureData) ([]Structure, []Override, error) {
-	patches := make([]Patch[string, Structure], 0, len(d.Structures))
-	for _, s := range d.Structures {
-		patches = append(patches, Patch[string, Structure]{Source: Source{Mod: s.Mod, File: s.File, Line: s.Line},
-			Key: s.Key, Fields: s.Fields, Off: s.Off, Apply: s.apply})
-	}
-	l, err := Merge("structure", nil, func(s Structure) string { return s.Key }, patches, d.Order, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	for i := range l.Records {
-		s := &l.Records[i]
-		if s.Name == "" {
-			return nil, nil, s.Errorf("name", "structure %q has no name", s.Key)
-		}
-		if len(s.PictureBytes) == 0 {
-			return nil, nil, s.Errorf("picture", "structure %q has no picture", s.Key)
-		}
-		if s.Width == 0 || s.Height == 0 {
-			return nil, nil, s.Errorf("width", "structure %q has no width and height", s.Key)
-		}
+// structureKind is the structures kind: [[structure]] rows named by key.
+var structureKind = rowKind[string, Structure]{
+	table: "structure",
+	id:    func(s Structure) string { return s.Key },
+	head:  func(s *Structure) *RowHead { return &s.RowHead },
+	rows:  func(d *Data) *[]Structure { return &d.Structures.Structures },
+	fields: []kindField[Structure]{
+		keyField(func(s *Structure) *string { return &s.Key }),
+		textField("name", func(s *Structure) *string { return &s.Name }),
+		textField("origin", func(s *Structure) *string { return &s.Origin }),
+		fileField("picture", StructurePicture, func(s *Structure) (*string, *[]byte) { return &s.Picture, &s.PictureBytes }),
+		fileField("destroyed", StructurePicture, func(s *Structure) (*string, *[]byte) { return &s.Destroyed, &s.DestroyedBytes }),
+		fileField("info_picture", StructurePicture, func(s *Structure) (*string, *[]byte) { return &s.InfoPicture, &s.InfoPicBytes }),
+		wholeField("width", 1, MaxStructureSide, func(s *Structure) *int { return &s.Width }),
+		wholeField("height", 1, MaxStructureSide, func(s *Structure) *int { return &s.Height }),
+		wholeField("full_height", 1, MaxStructureSide, func(s *Structure) *int { return &s.FullHeight }),
+		wholeField("health", 0, MaxStructureHealth, func(s *Structure) *int { return &s.Health }),
+		{name: "hover",
+			read:  func(v rowValue, s *Structure) error { on, err := v.flag(); s.NoHover = !on; return err },
+			write: func(s Structure) (string, error) { return strconv.FormatBool(!s.NoHover), nil },
+			lay:   func(s *Structure, from Structure) { s.NoHover = from.NoHover }},
+		flagField(OffField, func(s *Structure) *bool { return &s.Off }),
+	},
+	record: func(s *Structure) error {
 		if s.FullHeight == 0 {
 			s.FullHeight = s.Height
 		}
-		if s.FullHeight < s.Height {
-			return nil, nil, s.Errorf("full_height", "structure %q: full_height %d is less than height %d", s.Key, s.FullHeight, s.Height)
+		switch {
+		case s.Name == "":
+			return s.Errorf("name", "structure %q has no name", s.Key)
+		case len(s.PictureBytes) == 0:
+			return s.Errorf("picture", "structure %q has no picture", s.Key)
+		case s.Width == 0 || s.Height == 0:
+			return s.Errorf("width", "structure %q has no width and height", s.Key)
+		case s.FullHeight < s.Height:
+			return s.Errorf("full_height", "structure %q: full_height %d is less than height %d", s.Key, s.FullHeight, s.Height)
+		case s.Width*s.Height > MaxStructureCells:
+			return s.Errorf("width", "structure %q: a footprint of %d cells is over %d", s.Key, s.Width*s.Height, MaxStructureCells)
 		}
-		if s.Width*s.Height > MaxStructureCells {
-			return nil, nil, s.Errorf("width", "structure %q: a footprint of %d cells is over %d", s.Key, s.Width*s.Height, MaxStructureCells)
-		}
-	}
-	ids := StructureIDs(d)
-	slices.SortFunc(l.Records, func(a, b Structure) int { return ids[a.Key] - ids[b.Key] })
-	return l.Records, l.Overrides, nil
+		return nil
+	},
+}
+
+// ParseStructures reads data/structures.toml of the mod id.
+func ParseStructures(id, file string, data []byte) (StructureData, error) {
+	list, err := structureKind.parse(id, file, data)
+	return StructureData{Structures: list}, err
+}
+
+// StructureIDs is the runtime class id offset of each structure key of d.
+func StructureIDs(d StructureData) map[string]int { return structureKind.ordinals(d.Structures) }
+
+// MergeStructures is the structure rows of the set after the layer step, in
+// the order of StructureIDs; a row the layers leave without a name, a picture
+// or a footprint is refused at its line.
+func MergeStructures(d StructureData) ([]Structure, []Override, error) {
+	return structureKind.merge(d.Structures, d.Order)
 }
 
 // NewStructure is a row of the key that sets a name, a picture and a
@@ -264,95 +125,4 @@ func NewStructure(key, name, picture string, width, height int) Structure {
 		s.SetField(f)
 	}
 	return s
-}
-
-// SetField marks name as a key the row sets, so the writer writes it.
-func (s *Structure) SetField(name string) {
-	if !slices.ContainsFunc(s.Fields, func(f PatchField) bool { return f.Name == name }) {
-		s.Fields = append(slices.Clone(s.Fields), PatchField{Name: name, Line: s.Line})
-	}
-}
-
-// writeStructures is the structures kind's writer: source made to hold
-// d.Structures.Structures, each [[structure]] table kept where it stands
-// with its lines but for the keys it changes.
-func writeStructures(rel string, source []byte, d Data) ([]byte, error) {
-	return writeRowFile(source, d.Structures.Structures, rowFile[[]Structure]{
-		parse: func(b []byte) ([]Structure, error) {
-			s, err := ParseStructures("", rel, b)
-			return s.Structures, err
-		},
-		rows:     structureSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
-	})
-}
-
-func structureSourceRows(list []Structure) ([]sourceRow, error) {
-	rows := make([]sourceRow, len(list))
-	for i, s := range list {
-		sets := func(name string) bool {
-			return slices.ContainsFunc(s.Fields, func(f PatchField) bool { return f.Name == name })
-		}
-		q, err := writeString(s.Key)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.structure", fmt.Errorf("structure %q: key: %w", s.Key, err), err, s.Key, "key")
-		}
-		pairs := []missionPair{{"key", q}}
-		for _, f := range []struct{ key, value string }{{"name", s.Name}, {"origin", s.Origin}, {"picture", s.Picture}, {"destroyed", s.Destroyed}, {"info_picture", s.InfoPicture}} {
-			if !sets(f.key) || f.value == "" {
-				continue
-			}
-			q, err := writeString(f.value)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.structure", fmt.Errorf("structure %q: %s: %w", s.Key, f.key, err), err, s.Key, f.key)
-			}
-			pairs = append(pairs, missionPair{f.key, q})
-		}
-		for _, f := range []struct {
-			key   string
-			value int
-		}{{"width", s.Width}, {"height", s.Height}, {"full_height", s.FullHeight}, {"health", s.Health}} {
-			if sets(f.key) {
-				pairs = append(pairs, missionPair{f.key, strconv.Itoa(f.value)})
-			}
-		}
-		if sets("hover") {
-			pairs = append(pairs, missionPair{"hover", strconv.FormatBool(!s.NoHover)})
-		}
-		if sets(OffField) {
-			pairs = append(pairs, missionPair{OffField, strconv.FormatBool(s.Off)})
-		}
-		rows[i] = sourceRow{table: "structure", identity: s.Key, pairs: pairs}
-	}
-	return rows, nil
-}
-
-// ReadStructures parses a structures file of the mod at dir and reads each
-// picture a row names, refusing a missing one at its line. A picture
-// pending holds is taken from there and not from the mod, for a file not
-// written yet.
-func ReadStructures(id, dir, rel string, src []byte, pending func(rel string) ([]byte, bool)) (StructureData, error) {
-	d, err := ParseStructures(id, rel, src)
-	if err != nil {
-		return StructureData{}, err
-	}
-	for i := range d.Structures {
-		s := &d.Structures[i]
-		s.Dir = dir
-		for _, f := range []struct {
-			field string
-			rel   string
-			dst   *[]byte
-		}{{"picture", s.Picture, &s.PictureBytes}, {"destroyed", s.Destroyed, &s.DestroyedBytes}, {"info_picture", s.InfoPicture, &s.InfoPicBytes}} {
-			if f.rel == "" {
-				continue
-			}
-			b, err := readPicture(StructurePicture, dir, f.field, f.rel, pending, pictureFailAt(rel, s.fieldLine(f.field)))
-			if err != nil {
-				return StructureData{}, err
-			}
-			*f.dst = b
-		}
-	}
-	return d, nil
 }

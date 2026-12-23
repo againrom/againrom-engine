@@ -231,8 +231,8 @@ func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
 			d, err := ParseMissions(id, file, data, func(key string) (string, bool) { return key, true }, lang)
 			return companionParty(missionRows(d.Missions)), err
 		},
-		rows:     missionSourceRows,
-		mismatch: "missions: the written rows do not read back as the rows given",
+		rows: missionSourceRows,
+		file: MissionsFile,
 		pad: func(key string) string {
 			if strings.Contains("|key|number|map|texts|after|guest|chapter|", "|"+key+"|") {
 				key += strings.Repeat(" ", 7-len(key))
@@ -544,7 +544,7 @@ func pairMap(r sourceRow) map[string]string {
 
 // rowFile is what one row file's writer passes the shared write shell: how the
 // file is read into its records of type T, how those records become rows, and
-// the text of the error when the written file does not read back as given.
+// file, its name for the error when it does not read back as given.
 // wrap, when set, is applied to every error of the shell: the file's own
 // context. pad, when set, is the key column of a new row. plan, when set,
 // gives the rows the file holds and the rows it is to hold in place of the
@@ -553,13 +553,13 @@ func pairMap(r sourceRow) map[string]string {
 // set, is the file's own layout of those rows over the source in place of
 // writeRows; pad does not apply to it.
 type rowFile[T any] struct {
-	parse    func([]byte) (T, error)
-	rows     func(T) ([]sourceRow, error)
-	mismatch string
-	wrap     func(error) error
-	pad      func(string) string
-	plan     func(source []byte) (was, after []sourceRow, err error)
-	write    func(source []byte, was, after []sourceRow) ([]byte, error)
+	parse func([]byte) (T, error)
+	rows  func(T) ([]sourceRow, error)
+	file  string
+	wrap  func(error) error
+	pad   func(string) string
+	plan  func(source []byte) (was, after []sourceRow, err error)
+	write func(source []byte, was, after []sourceRow) ([]byte, error)
 }
 
 // writeRowFile is the one shell of the row files' writers: source read, made
@@ -613,7 +613,11 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 		return nil, fail(err)
 	}
 	if !sameRows(again, after) {
-		return nil, fail(errors.New(f.mismatch))
+		err := errors.New("the written rows do not read back as the rows given")
+		if f.file != "" {
+			err = fmt.Errorf("%s: %w", f.file, err)
+		}
+		return nil, fail(err)
 	}
 	return out, nil
 }

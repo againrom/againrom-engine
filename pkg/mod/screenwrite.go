@@ -18,81 +18,48 @@ func writeScreens(rel string, source []byte, d Data) ([]byte, error) {
 			s, err := ParseScreens("", rel, b, anyText, "")
 			return s.Screens, err
 		},
-		rows:     screenSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
+		rows: screenSourceRows,
+		file: rel,
 	})
 }
 
 // screenSourceRows is the screens as the row writer sees them: a kept screen
 // is matched by its line.
 func screenSourceRows(list []Screen) ([]sourceRow, error) {
-	rows, lines := make([]sourceRow, len(list)), make([]int, len(list))
-	for i, s := range list {
-		row := sourceRow{table: "screen", identity: "screen"}
-		add := func(key, value string) error {
-			q, err := writeString(value)
-			if err != nil {
-				return refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: %s: %w", s.Key, key, err), err, s.Key, key)
-			}
-			row.pairs = append(row.pairs, missionPair{key, q})
-			return nil
-		}
+	return sourceRowsOf(list, func(s Screen) int { return s.Line }, func(s Screen, p *rowPairs) sourceRow {
+		p.text("key", s.Key)
 		if IsAction(s.Kind) {
-			row.table = "action"
-			for _, f := range []missionPair{{"key", s.Key}, {"action", s.Kind}, {"menu", s.MenuKey}} {
-				if err := add(f.key, f.value); err != nil {
-					return nil, err
-				}
-			}
-			if s.ConfirmKey != "" {
-				if err := add("confirm", s.ConfirmKey); err != nil {
-					return nil, err
-				}
-			}
-		} else {
-			place := ""
-			switch {
-			case s.Main && s.Game:
-				place = PlaceBoth
-			case s.Main:
-				place = PlaceMain
-			case s.Game:
-				place = PlaceGame
-			default:
-				return nil, Refuse("editor.mod.why.screen.nomenu", fmt.Errorf("screen %q has no menu to open from", s.Key), s.Key)
-			}
-			for _, f := range []missionPair{{"key", s.Key}, {"kind", s.Kind}, {"title", s.TitleKey}, {"menu", s.MenuKey}, {"place", place}} {
-				if err := add(f.key, f.value); err != nil {
-					return nil, err
-				}
-			}
-			switch s.Kind {
-			case ScreenInfo:
-				q, err := writeStringList(s.TextKeys)
-				if err != nil {
-					return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: text: %w", s.Key, err), err, s.Key, "text")
-				}
-				row.pairs = append(row.pairs, missionPair{"text", q})
-			case ScreenList:
-				q, err := writeStringList(s.ItemKeys)
-				if err != nil {
-					return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: items: %w", s.Key, err), err, s.Key, "items")
-				}
-				row.pairs = append(row.pairs, missionPair{"items", q})
-			case ScreenTable:
-				pairs := make([]string, len(s.RowKeys))
-				for j, r := range s.RowKeys {
-					q, err := writeStringList(r[:])
-					if err != nil {
-						return nil, refuseIn("editor.mod.wrap.screen", fmt.Errorf("screen %q: rows: %w", s.Key, err), err, s.Key, "rows")
-					}
-					pairs[j] = q
-				}
-				row.pairs = append(row.pairs, missionPair{"rows", "[" + strings.Join(pairs, ", ") + "]"})
-			}
+			p.text("action", s.Kind)
+			p.text("menu", s.MenuKey)
+			p.some("confirm", s.ConfirmKey)
+			return sourceRow{table: "action", identity: "screen"}
 		}
-		rows[i], lines[i] = row, s.Line
-	}
-	numberRows(rows, lines)
-	return rows, nil
+		p.text("kind", s.Kind)
+		p.text("title", s.TitleKey)
+		p.text("menu", s.MenuKey)
+		switch {
+		case s.Main && s.Game:
+			p.text("place", PlaceBoth)
+		case s.Main:
+			p.text("place", PlaceMain)
+		case s.Game:
+			p.text("place", PlaceGame)
+		default:
+			p.value("place", "", Refuse("editor.mod.why.screen.nomenu", fmt.Errorf("screen %q has no menu to open from", s.Key), s.Key))
+		}
+		switch s.Kind {
+		case ScreenInfo:
+			p.texts("text", s.TextKeys)
+		case ScreenList:
+			p.texts("items", s.ItemKeys)
+		case ScreenTable:
+			rows := make([]string, len(s.RowKeys))
+			var err error
+			for i := 0; i < len(rows) && err == nil; i++ {
+				rows[i], err = writeStringList(s.RowKeys[i][:])
+			}
+			p.value("rows", "["+strings.Join(rows, ", ")+"]", err)
+		}
+		return sourceRow{table: "screen", identity: "screen"}
+	})
 }

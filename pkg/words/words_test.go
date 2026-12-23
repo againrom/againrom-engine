@@ -216,6 +216,8 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 						switch {
 						case key.Name == "word" || key.Name == "CopyRefused" || strings.HasSuffix(key.Name, "Word"):
 							args = append(args, n.Value)
+						case editorID(n.Value) && (key.Name == "label" || key.Name == "title" || key.Name == "help"):
+							args = append(args, n.Value)
 						case key.Name == "Hint" || key.Name == "sceneryLabel" || key.Name == "sceneryDetail":
 							args = append(args, n.Value)
 						case key.Name == "Label" || key.Name == "NoTip" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
@@ -309,13 +311,16 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							if name, ok := l.(*ast.Ident); ok && (name.Name == "key" || name.Name == "word") {
 								args = append(args, n.Rhs[i])
 							}
-							if sel, ok := l.(*ast.SelectorExpr); ok && sel.Sel.Name == "Label" {
+							if sel, ok := l.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Label" || editorID(n.Rhs[i]) && (sel.Sel.Name == "title" || sel.Sel.Name == "help")) {
 								args = append(args, n.Rhs[i])
 							}
 						}
 					}
 				case *ast.ValueSpec:
 					for i, v := range n.Values {
+						if editorID(v) {
+							args = append(args, v)
+						}
 						list, ok := v.(*ast.CompositeLit)
 						if ok && i < len(n.Names) && strings.HasSuffix(n.Names[i].Name, "Words") {
 							// A table of words holds its ids as elements,
@@ -427,6 +432,12 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 	if len(unused) != 0 {
 		t.Errorf("English ids no production source reads: %v", unused)
 	}
+}
+
+// editorID reports a literal id of the editor's words.
+func editorID(x ast.Expr) bool {
+	id, ok := x.(*ast.BasicLit)
+	return ok && strings.HasPrefix(id.Value, `"editor.`)
 }
 
 // screenWordIDs are the word ids an editor window description names: its

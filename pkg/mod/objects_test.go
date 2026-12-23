@@ -19,7 +19,7 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := ReadObjects("pine-grove", dir, ObjectsFile, src, nil)
+	d, err := readObjects("pine-grove", dir, ObjectsFile, src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 
 	readRows := func(id, text string) ObjectData {
 		t.Helper()
-		out, err := ReadObjects(id, dir, ObjectsFile, []byte(text), func(string) ([]byte, bool) { return []byte("png"), true })
+		out, err := readObjects(id, dir, ObjectsFile, []byte(text), func(string) ([]byte, bool) { return []byte("png"), true })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := ReadObjects("pine-grove", dir, ObjectsFile, out, nil)
+	back, err := readObjects("pine-grove", dir, ObjectsFile, out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err = ReadObjects("pine-grove", dir, ObjectsFile, out, nil)
+	back, err = readObjects("pine-grove", dir, ObjectsFile, out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 	for _, c := range cases {
 		var err error
 		if c.read {
-			_, err = ReadObjects("m", dir, ObjectsFile, []byte(c.src), nil)
+			_, err = readObjects("m", dir, ObjectsFile, []byte(c.src), nil)
 		} else {
 			_, err = ParseObjects("m", ObjectsFile, []byte(c.src))
 		}
@@ -122,4 +122,9 @@ func TestObjectRowsMergeWriteAndRefuse(t *testing.T) {
 			}
 		}
 	}
+}
+
+func readObjects(id, dir, rel string, src []byte, pending func(rel string) ([]byte, bool)) (ObjectData, error) {
+	list, err := objectKind.load(id, dir, rel, src, pending)
+	return ObjectData{Objects: list}, err
 }

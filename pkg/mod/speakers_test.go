@@ -97,7 +97,7 @@ func appendSpeaker(t *testing.T, src []byte, s Speaker) []byte {
 		d.Speakers = parsed
 	}
 	d.Speakers.Speakers = append(d.Speakers.Speakers, s)
-	out, err := writeSpeakers(SpeakersFile, src, d)
+	out, err := speakerKind.write(SpeakersFile, src, d)
 	if err != nil {
 		t.Fatal(err)
 	}

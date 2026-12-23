@@ -57,40 +57,6 @@ func readScreens(r DataReader, d *Data, rel string, src []byte) error {
 	return d.Screens.CheckSlots()
 }
 
-// readSpeakers reads the mod's speaker records. A picture the record names is
-// read here, so a missing one refuses the launch at its line.
-func readSpeakers(r DataReader, d *Data, rel string, src []byte) error {
-	speakers, err := ReadSpeakers(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Speakers.Speakers = append(d.Speakers.Speakers, speakers.Speakers...)
-	return nil
-}
-
-// ReadSpeakers parses a speakers file of the mod at dir and reads the picture
-// each record names, refusing a missing one at its line. A picture pending
-// holds is taken from there and not from the mod, for a file not written yet.
-func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]byte, bool)) (SpeakerData, error) {
-	speakers, err := ParseSpeakers(id, rel, src)
-	if err != nil {
-		return SpeakerData{}, err
-	}
-	for i := range speakers.Speakers {
-		s := &speakers.Speakers[i]
-		s.Dir = dir
-		if s.Picture == "" {
-			continue
-		}
-		data, err := readPicture(SpeakerPicture, dir, "picture", s.Picture, pending, pictureFailAt(rel, s.fieldLine("picture")))
-		if err != nil {
-			return SpeakerData{}, err
-		}
-		s.PictureBytes = data
-	}
-	return speakers, nil
-}
-
 // openHeldSpeakers holds the speakers file src of the mod id at dir, nil
 // when the mod holds none, and each record's picture, refusing a record or
 // picture the run would refuse.
@@ -105,33 +71,6 @@ func openHeldSpeakers(id, dir, rel string, src []byte, hold func(rel string, b [
 			hold(r.Picture, bytes.Clone(r.PictureBytes))
 		}
 	}
-	return nil
-}
-
-func readStructures(r DataReader, d *Data, rel string, src []byte) error {
-	list, err := ReadStructures(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Structures.Structures = append(d.Structures.Structures, list.Structures...)
-	return nil
-}
-
-func readObjects(r DataReader, d *Data, rel string, src []byte) error {
-	list, err := ReadObjects(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Objects.Objects = append(d.Objects.Objects, list.Objects...)
-	return nil
-}
-
-func readCreatures(r DataReader, d *Data, rel string, src []byte) error {
-	list, err := ReadCreatures(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Creatures.Creatures = append(d.Creatures.Creatures, list.Creatures...)
 	return nil
 }
 

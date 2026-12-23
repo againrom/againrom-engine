@@ -191,6 +191,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 - [BASE] A structure of the player with a sight range now clears the fog around it.
 - [BASE] When you give a weapon a spell, the spell list of the map editor says when it is cast, and which spells help the one struck or do nothing on a weapon.
+- [BASE] A wrong value in a mod's structures, objects, creatures or speakers file is now refused in the same words as in the other mod files, and a number out of range is named with its bounds. What is accepted and what the editor writes stay the same.
 - [BASE] Health, damage and other numbers of any size are now counted in full: a warrior of 200 strength has all his health and strikes with all his force. Before, large numbers wrapped round to small ones.
 - [BASE] Items now raise a statistic past 100, and a value above a potion's limit stays as it is.
 - [BASE] A Plasma Sword now strikes with its whole force in every material; before, in some of them most of it was lost.

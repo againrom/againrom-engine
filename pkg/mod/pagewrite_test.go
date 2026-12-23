@@ -78,17 +78,17 @@ func TestSpeakersWriterKeepsOffRowsAndRenames(t *testing.T) {
 		t.Fatal(err)
 	}
 	data := Data{Speakers: d}
-	if same, err := writeSpeakers(SpeakersFile, []byte(src), data); err != nil || string(same) != src {
+	if same, err := speakerKind.write(SpeakersFile, []byte(src), data); err != nil || string(same) != src {
 		t.Fatalf("an unchanged file is rewritten: %q, %v", same, err)
 	}
 	data.Speakers.Speakers[0].Name = "Ann"
 	data.Speakers.Speakers[0].Picture = "b.png"
-	out, err := writeSpeakers(SpeakersFile, []byte(src), data)
+	out, err := speakerKind.write(SpeakersFile, []byte(src), data)
 	if err != nil || !strings.Contains(string(out), "name = \"Ann\"  # lord") || !strings.Contains(string(out), "off = true") || !strings.Contains(string(out), "b.png") {
 		t.Fatalf("%q, %v", out, err)
 	}
 	data.Speakers.Speakers = data.Speakers.Speakers[1:]
-	out, err = writeSpeakers(SpeakersFile, out, data)
+	out, err = speakerKind.write(SpeakersFile, out, data)
 	if err != nil || strings.Contains(string(out), "20000") || !strings.Contains(string(out), "# faces") {
 		t.Fatalf("removed: %q, %v", out, err)
 	}

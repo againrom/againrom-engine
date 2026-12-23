@@ -430,14 +430,9 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: the install's records stand below the band of numbers a mod's record takes",
 		Shared: mergedShared + "; `off` switches a record off",
-		read:   readSpeakers, write: writeSpeakers, openHeld: openHeldSpeakers,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Speakers.Speakers = nil },
-		summary: func(d Data) string {
-			if d.Speakers.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("speakers=%d", len(d.Speakers.Speakers))
-		},
+		read:   speakerKind.read, write: speakerKind.write, openHeld: openHeldSpeakers,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: speakerKind.drop,
+		summary: speakerKind.summary,
 	},
 	{
 		Format: "TOML subset; PNG", Language: "shared", Found: "held file; row picture, destroyed and info_picture", State: true,
@@ -446,14 +441,9 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a class id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
-		read:   readStructures, write: writeStructures,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Structures.Structures = nil },
-		summary: func(d Data) string {
-			if d.Structures.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("structures=%d", len(d.Structures.Structures))
-		},
+		read:   structureKind.read, write: structureKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: structureKind.drop,
+		summary: structureKind.summary,
 	},
 	{
 		Format: "TOML subset; PNG", Language: "shared", Found: "held file; row picture", State: true,
@@ -462,14 +452,9 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a placement byte above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its placement byte",
-		read:   readObjects, write: writeObjects,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Objects.Objects = nil },
-		summary: func(d Data) string {
-			if d.Objects.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("objects=%d", len(d.Objects.Objects))
-		},
+		read:   objectKind.read, write: objectKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: objectKind.drop,
+		summary: objectKind.summary,
 	},
 	{
 		Format: "TOML subset; unit sheets, colour tables, BMP, WAV", Language: "shared", Found: "held file; row sheet, info_picture and sounds", State: true,
@@ -479,14 +464,9 @@ var dataKinds = []DataKind{
 		Class: CatalogData, Layer: LayerMerged,
 		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
-		read:   readCreatures, write: writeCreatures,
-		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Creatures.Creatures = nil },
-		summary: func(d Data) string {
-			if d.Creatures.Empty() {
-				return ""
-			}
-			return fmt.Sprintf("creatures=%d", len(d.Creatures.Creatures))
-		},
+		read:   creatureKind.read, write: creatureKind.write,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: creatureKind.drop,
+		summary: creatureKind.summary,
 	},
 	{
 		Format: "TOML subset", Language: "shared; labels per language", Found: "held file", State: false,

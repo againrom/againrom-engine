@@ -527,8 +527,8 @@ func TestModSpeakerOnAnInstallMapSavesIntoAWritableMod(t *testing.T) {
 
 func TestTwoModsNamingOneSpeaker(t *testing.T) {
 	rec := func(modID string, name string) mod.Speaker {
-		return mod.Speaker{Mod: modID, File: mod.SpeakersFile, ID: mod.FirstModSpeaker, Name: name,
-			Picture: "a.png", PictureBytes: []byte{1}, Fields: []mod.PatchField{{Name: "name"}, {Name: "picture"}}}
+		return mod.Speaker{RowHead: mod.RowHead{Mod: modID, File: mod.SpeakersFile, Fields: []mod.PatchField{{Name: "name"}, {Name: "picture"}}},
+			ID: mod.FirstModSpeaker, Name: name, Picture: "a.png", PictureBytes: []byte{1}}
 	}
 	d := mod.SpeakerData{Speakers: []mod.Speaker{rec("a", "A"), rec("b", "B")}}
 	if _, _, err := mod.MergeSpeakers(d); err == nil {

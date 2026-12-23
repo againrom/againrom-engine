@@ -16,9 +16,8 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 		return nil, refuseWords("dlg.writeissue", "dialogue %s: %s", d.File, issues[0].Text())
 	}
 	return writeRowFile(nil, d, rowFile[Dialogue]{
-		parse:    func(data []byte) (Dialogue, error) { return ParseDialogue(d.File, data) },
-		rows:     func(x Dialogue) ([]sourceRow, error) { return dialogueRows(x), nil },
-		mismatch: "written file does not read back as given",
+		parse: func(data []byte) (Dialogue, error) { return ParseDialogue(d.File, data) },
+		rows:  func(x Dialogue) ([]sourceRow, error) { return dialogueRows(x), nil },
 		wrap: func(err error) error {
 			return refuseIn("editor.mod.wrap.dialoguewhole", fmt.Errorf("dialogue %s: %w", d.File, err), err, d.File)
 		},

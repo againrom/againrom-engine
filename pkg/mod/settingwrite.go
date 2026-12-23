@@ -19,9 +19,8 @@ type SettingData struct {
 // one d lacks leaves with its table.
 func writeSettings(rel string, source []byte, d Data) ([]byte, error) {
 	return writeRowFile(source, d.Settings.Settings, rowFile[[]Setting]{
-		parse:    ParseSettings,
-		rows:     settingSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
+		parse: ParseSettings,
+		rows:  settingSourceRows,
 		wrap: func(err error) error {
 			return refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", rel, err), err, rel)
 		},
@@ -31,41 +30,24 @@ func writeSettings(rel string, source []byte, d Data) ([]byte, error) {
 // settingSourceRows is the settings as the row writer sees them: a setting is
 // a plain table named by its key.
 func settingSourceRows(list []Setting) ([]sourceRow, error) {
-	rows := make([]sourceRow, len(list))
-	for i, s := range list {
-		var pairs []missionPair
-		label, err := settingLabelValue(s.Labels)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: label: %w", s.Key, err), err, s.Key, "label")
+	return sourceRowsOf(list, nil, func(s Setting, p *rowPairs) sourceRow {
+		if label, err := settingLabelValue(s.Labels); label != "" || err != nil {
+			p.value("label", label, err)
 		}
-		if label != "" {
-			pairs = append(pairs, missionPair{"label", label})
-		}
-		typ, err := writeString(s.Kind.String())
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: type: %w", s.Key, err), err, s.Key, "type")
-		}
-		pairs = append(pairs, missionPair{"type", typ})
+		p.text("type", s.Kind.String())
 		switch s.Kind {
 		case KindInt:
-			pairs = append(pairs, missionPair{"default", strconv.FormatInt(s.Default.Int, 10)},
-				missionPair{"min", strconv.FormatInt(s.Min, 10)}, missionPair{"max", strconv.FormatInt(s.Max, 10)})
+			p.raw("default", strconv.FormatInt(s.Default.Int, 10))
+			p.raw("min", strconv.FormatInt(s.Min, 10))
+			p.raw("max", strconv.FormatInt(s.Max, 10))
 		case KindBool:
-			pairs = append(pairs, missionPair{"default", strconv.FormatBool(s.Default.Bool)})
+			p.raw("default", strconv.FormatBool(s.Default.Bool))
 		case KindChoice:
-			def, err := writeString(s.Default.Str)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: default: %w", s.Key, err), err, s.Key, "default")
-			}
-			choices, err := writeStringList(s.Choices)
-			if err != nil {
-				return nil, refuseIn("editor.mod.wrap.setting", fmt.Errorf("setting %s: choices: %w", s.Key, err), err, s.Key, "choices")
-			}
-			pairs = append(pairs, missionPair{"default", def}, missionPair{"choices", choices})
+			p.text("default", s.Default.Str)
+			p.texts("choices", s.Choices)
 		}
-		rows[i] = sourceRow{table: s.Key, identity: s.Key, plain: true, pairs: pairs}
-	}
-	return rows, nil
+		return sourceRow{table: s.Key, identity: s.Key, plain: true}
+	})
 }
 
 // settingLabelValue is the label pair's value: a string for a label of the

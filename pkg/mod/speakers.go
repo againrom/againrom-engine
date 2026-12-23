@@ -23,10 +23,7 @@ const (
 // name, a picture file of the mod and, by choice, one placement of one map. A
 // record bound to a placement shows that unit and needs no picture.
 type Speaker struct {
-	Mod, File string
-	Line      int
-	// Dir is the mod's folder or RES file.
-	Dir string
+	RowHead
 
 	ID   int32
 	Name string
@@ -45,9 +42,6 @@ type Speaker struct {
 	// Figure is the tavern talk-cell sheet the record is drawn in, as the
 	// file writes it (TavernFigure); empty names none.
 	Figure string
-	Off    bool
-
-	Fields []PatchField
 }
 
 // SpeakerData is the speaker records the mods declare, in load order.
@@ -59,116 +53,117 @@ type SpeakerData struct {
 // Empty reports whether no mod declares a speaker record.
 func (d SpeakerData) Empty() bool { return len(d.Speakers) == 0 }
 
-// ParseSpeakers reads data/speakers.toml of the mod id: [[speaker]] tables
-// with the keys id, name, picture, map, unit, figure and off. A refusal names the file
-// and the line.
+// speakerKind is the speakers kind: [[speaker]] rows named by id.
+var speakerKind = rowKind[int32, Speaker]{
+	table: "speaker",
+	id:    func(s Speaker) int32 { return s.ID },
+	head:  func(s *Speaker) *RowHead { return &s.RowHead },
+	rows:  func(d *Data) *[]Speaker { return &d.Speakers.Speakers },
+	fields: []kindField[Speaker]{
+		speakerNumber("id", FirstModSpeaker, LastModSpeaker, func(s *Speaker) *int32 { return &s.ID }, "spk.idrange",
+			"id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records"),
+		speakerName(),
+		fileField("picture", SpeakerPicture, func(s *Speaker) (*string, *[]byte) { return &s.Picture, &s.PictureBytes }),
+		speakerPlace("unit", textField("map", func(s *Speaker) *string { return &s.Map })),
+		speakerPlace("map", speakerNumber("unit", 1, 65535, func(s *Speaker) *int32 { return &s.Unit }, "spk.unit",
+			"unit is %d; it must be a unit's script number, from %d to %d")),
+		speakerFigure(),
+		flagField(OffField, func(s *Speaker) *bool { return &s.Off }),
+	},
+	record: func(s *Speaker) error {
+		if s.Name == "" {
+			return s.Errorf("name", "speaker record %d has no name", s.ID)
+		}
+		if len(s.PictureBytes) == 0 && !s.Bound {
+			return Refuse("editor.mod.why.speaker", s.Errorf("picture", "speaker record %d has no picture and is bound to no unit", s.ID), strconv.Itoa(int(s.ID)))
+		}
+		return nil
+	},
+}
+
+// speakerName is the name key, written empty too: the writer's read back then
+// refuses a record whose name was cleared.
+func speakerName() kindField[Speaker] {
+	f := textField("name", func(s *Speaker) *string { return &s.Name })
+	f.write = func(s Speaker) (string, error) { return writeString(s.Name) }
+	return f
+}
+
+// speakerNumber is a number key whose own refusal says what the number is.
+func speakerNumber(name string, lo, hi int64, at func(*Speaker) *int32, id, outside string) kindField[Speaker] {
+	f := wholeField(name, lo, hi, at)
+	read := f.read
+	f.read = func(v rowValue, s *Speaker) error {
+		if v.val.kind == tomlInt && (v.val.num < lo || v.val.num > hi) {
+			return v.bad(id, outside, v.val.num, lo, hi)
+		}
+		return read(v, s)
+	}
+	return f
+}
+
+// speakerPlace is f, one of the two keys that place the record: it stands
+// beside the other, and is laid over an earlier mod's as the whole placement.
+func speakerPlace(other string, f kindField[Speaker]) kindField[Speaker] {
+	read := f.read
+	f.read = func(v rowValue, s *Speaker) error {
+		if s.Bound = v.beside(other); !s.Bound {
+			return badAt(v.file, v.row.line, "spk.mapunit", "a speaker record names map and unit together or neither of them")
+		}
+		return read(v, s)
+	}
+	f.lay = func(s *Speaker, from Speaker) {
+		s.Map, s.Unit, s.Bound, s.BoundMod = from.Map, from.Unit, from.Bound, from.Mod
+	}
+	return f
+}
+
+// speakerFigure is the figure key: a sheet ParseTavernFigure reads.
+func speakerFigure() kindField[Speaker] {
+	f := textField("figure", func(s *Speaker) *string { return &s.Figure })
+	read := f.read
+	f.read = func(v rowValue, s *Speaker) error {
+		if err := read(v, s); err != nil {
+			return err
+		}
+		if _, ok := ParseTavernFigure(s.Figure); !ok {
+			return v.bad("spk.figure", "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
+		}
+		return nil
+	}
+	return f
+}
+
+// ParseSpeakers reads data/speakers.toml of the mod id.
 func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
-	tables, err := rowTables(file, data, "[[speaker]]")
-	if err != nil {
-		return SpeakerData{}, err
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	var out SpeakerData
-	seen := map[int32]bool{}
-	for _, t := range tables {
-		s := Speaker{Mod: id, File: file, Line: t.line}
-		hasID, hasMap, hasUnit := false, false, false
-		for _, p := range t.pairs {
-			var err error
-			text := func(dst *string) {
-				if p.val.kind != tomlString || p.val.str == "" {
-					err = bad(p.line, "spk.string", "%s must be a string that is not empty", p.key)
-					return
-				}
-				*dst = p.val.str
-			}
-			switch p.key {
-			case "id":
-				if p.val.kind != tomlInt {
-					err = bad(p.line, "spk.idint", "id must be an integer, not %s", p.val.kind)
-				} else if p.val.num < FirstModSpeaker || p.val.num > LastModSpeaker {
-					err = bad(p.line, "spk.idrange", "id is %d; a mod's speaker record takes a number from %d to %d, below that the numbers are the game's records", p.val.num, FirstModSpeaker, LastModSpeaker)
-				}
-				s.ID, hasID = int32(p.val.num), true
-			case "name":
-				text(&s.Name)
-			case "picture":
-				text(&s.Picture)
-			case "map":
-				text(&s.Map)
-				hasMap = true
-			case "unit":
-				if p.val.kind != tomlInt || p.val.num < 1 || p.val.num > 65535 {
-					err = bad(p.line, "spk.unit", "unit must be a unit's script number, from 1 to 65535")
-				}
-				s.Unit, hasUnit = int32(p.val.num), true
-			case "figure":
-				text(&s.Figure)
-				if _, ok := ParseTavernFigure(s.Figure); err == nil && !ok {
-					err = bad(p.line, "spk.figure", "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
-				}
-			case OffField:
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "spk.off", "off must be true or false, not %s", p.val.kind)
-				}
-				s.Off = p.val.flag
-			default:
-				err = bad(p.line, "spk.unknown", "unknown key %q (keys: id, name, picture, map, unit, figure, off)", p.key)
-			}
-			if err != nil {
-				return SpeakerData{}, err
-			}
-			if p.key != "id" {
-				s.Fields = append(s.Fields, PatchField{Name: p.key, Line: p.line})
-			}
-		}
-		if !hasID {
-			return SpeakerData{}, bad(t.line, "spk.noid", "[[speaker]] has no id")
-		}
-		if seen[s.ID] {
-			return SpeakerData{}, bad(t.line, "spk.twice", "speaker record %d stands twice in this file", s.ID)
-		}
-		seen[s.ID] = true
-		if hasMap != hasUnit {
-			return SpeakerData{}, bad(t.line, "spk.mapunit", "a speaker record names map and unit together or neither of them")
-		}
-		s.Bound = hasMap
-		out.Speakers = append(out.Speakers, s)
-	}
-	return out, nil
+	list, err := speakerKind.parse(id, file, data)
+	return SpeakerData{Speakers: list}, err
 }
 
-// fieldLine is the line of the field a record sets; the record's own line
-// when it sets none.
-func (s Speaker) fieldLine(name string) int {
-	if i := slices.IndexFunc(s.Fields, func(f PatchField) bool { return f.Name == name }); i >= 0 {
-		return s.Fields[i].Line
-	}
-	return s.Line
+// ReadSpeakers is ParseSpeakers with the picture each record names read from
+// pending, for a file not written yet, or from the mod at dir.
+func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]byte, bool)) (SpeakerData, error) {
+	list, err := speakerKind.load(id, dir, rel, src, pending)
+	return SpeakerData{Speakers: list}, err
 }
 
-// Errorf is a refusal of the record's field, naming the mod and its file.
-func (s Speaker) Errorf(field, format string, args ...any) error {
-	return Source{Mod: s.Mod, File: s.File, Line: s.fieldLine(field)}.Errorf(format, args...)
+// NewSpeaker is a record of the number id that sets a name and a picture, and
+// one placement of one map when bound. An empty picture sets none: a record
+// bound to a unit shows the unit.
+func NewSpeaker(id int32, name, picture string) Speaker {
+	s := Speaker{ID: id, Name: name, Picture: picture}
+	s.SetField("name")
+	if picture != "" {
+		s.SetField("picture")
+	}
+	return s
 }
 
-// apply writes the fields s sets into r.
-func (s Speaker) apply(r *Speaker) {
-	r.Mod, r.File, r.Line, r.Dir, r.ID = s.Mod, s.File, s.Line, s.Dir, s.ID
-	for _, f := range s.Fields {
-		switch f.Name {
-		case "name":
-			r.Name = s.Name
-		case "picture":
-			r.Picture, r.PictureBytes = s.Picture, s.PictureBytes
-		case "map", "unit":
-			r.Map, r.Unit, r.Bound, r.BoundMod = s.Map, s.Unit, s.Bound, s.Mod
-		case "figure":
-			r.Figure = s.Figure
-		}
-	}
+// Bind places the record on unit of the map.
+func (s *Speaker) Bind(mapPath string, unit int32) {
+	s.Map, s.Unit, s.Bound = mapPath, unit, true
+	s.SetField("map")
+	s.SetField("unit")
 }
 
 // MaxTavernSheet is the highest n of a Unit<n> tavern sheet a figure may
@@ -212,29 +207,13 @@ func (f TavernFigure) String() string {
 	return "Unit" + strconv.Itoa(f.Sheet)
 }
 
-// MergeSpeakers is the speaker records of the set after the layer step. Layer
-// 0 holds none in the mods' number band. The result is sorted by number; a
-// record the layers leave with no name or picture is refused at its line.
+// MergeSpeakers is the speaker records of the set after the layer step, sorted
+// by number; a record the layers leave with no name or picture is refused at
+// its line.
 func MergeSpeakers(d SpeakerData) ([]Speaker, []Override, error) {
-	patches := make([]Patch[int32, Speaker], 0, len(d.Speakers))
-	for _, s := range d.Speakers {
-		patches = append(patches, Patch[int32, Speaker]{Source: Source{Mod: s.Mod, File: s.File, Line: s.Line},
-			Key: s.ID, Fields: s.Fields, Off: s.Off, Apply: s.apply})
-	}
-	l, err := Merge("speaker", nil, func(s Speaker) int32 { return s.ID }, patches, d.Order, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, s := range l.Records {
-		if s.Name == "" {
-			return nil, nil, s.Errorf("name", "speaker record %d has no name", s.ID)
-		}
-		if len(s.PictureBytes) == 0 && !s.Bound {
-			return nil, nil, Refuse("editor.mod.why.speaker", s.Errorf("picture", "speaker record %d has no picture and is bound to no unit", s.ID), strconv.Itoa(int(s.ID)))
-		}
-	}
-	slices.SortFunc(l.Records, func(a, b Speaker) int { return int(a.ID - b.ID) })
-	return l.Records, l.Overrides, nil
+	records, overrides, err := speakerKind.merge(d.Speakers, d.Order)
+	slices.SortFunc(records, func(a, b Speaker) int { return int(a.ID - b.ID) })
+	return records, overrides, err
 }
 
 // MoveSpeakerMaps is the speakers file src with each record's map that a

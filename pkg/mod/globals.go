@@ -1,7 +1,6 @@
 package mod
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -168,34 +167,25 @@ func writeGlobals(rel string, source []byte, d Data) ([]byte, error) {
 			g, err := ParseGlobals("", rel, b)
 			return g.Globals, err
 		},
-		rows:     globalSourceRows,
-		mismatch: rel + ": the written rows do not read back as the rows given",
+		rows: globalSourceRows,
+		file: rel,
 	})
 }
 
 // globalSourceRows is the globals as the row writer sees them: a global is
 // named by its id and writes its name, a non-zero initial and its notes.
 func globalSourceRows(list []Global) ([]sourceRow, error) {
-	rows := make([]sourceRow, len(list))
-	for i, g := range list {
-		name, err := writeString(g.Name)
-		if err != nil {
-			return nil, refuseIn("editor.mod.wrap.global", fmt.Errorf("global %d: name: %w", g.ID, err), err, g.ID, "name")
-		}
-		pairs := []missionPair{{"id", strconv.Itoa(int(g.ID))}, {"name", name}}
+	return sourceRowsOf(list, nil, func(g Global, p *rowPairs) sourceRow {
+		p.number("id", int(g.ID))
+		p.text("name", g.Name)
 		if g.Initial != 0 {
-			pairs = append(pairs, missionPair{"initial", strconv.Itoa(int(g.Initial))})
+			p.number("initial", int(g.Initial))
 		}
 		for _, l := range locale.All() {
 			if v, ok := g.Notes[l.Code]; ok {
-				q, err := writeString(v)
-				if err != nil {
-					return nil, refuseIn("editor.mod.wrap.global", fmt.Errorf("global %d: %s: %w", g.ID, l.Code, err), err, g.ID, l.Code)
-				}
-				pairs = append(pairs, missionPair{l.Code, q})
+				p.text(l.Code, v)
 			}
 		}
-		rows[i] = sourceRow{table: "global", identity: strconv.Itoa(int(g.ID)), pairs: pairs}
-	}
-	return rows, nil
+		return sourceRow{table: "global", identity: strconv.Itoa(int(g.ID))}
+	})
 }

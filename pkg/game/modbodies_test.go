@@ -395,7 +395,7 @@ func TestModCreatureAndHeroBodyCutTheSameSheetFrames(t *testing.T) {
 	if hero == nil {
 		t.Fatal("no hero body was built")
 	}
-	c := mod.Creature{Mod: "m", File: mod.CreaturesFile, Line: 1, Key: "orc", Name: "Orc", Sheet: mod.CreatureSheetName,
+	c := mod.Creature{RowHead: mod.RowHead{Mod: "m", File: mod.CreaturesFile, Line: 1}, Key: "orc", Name: "Orc", Sheet: mod.CreatureSheetName,
 		SheetBytes: sheet, OverlayBytes: sheet, Class: bodies[0].Class, Stats: []int32{1}, Face: 1}
 	creature, err := buildModCreature(99, c, "Orc")
 	if err != nil {

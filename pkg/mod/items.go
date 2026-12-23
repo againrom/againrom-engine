@@ -332,7 +332,6 @@ func writeStrings(rel string, source []byte, d Data) ([]byte, error) {
 			}
 			return atRow(rel, 0, err)
 		},
-		mismatch: "the written pairs do not read back as the pairs given",
 		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
 			return layStrings(rel, source, want)
 		},
