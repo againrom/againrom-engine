@@ -17,7 +17,6 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	}
 	want.Records = RecordEndpoints
 	want.Registers, want.TickRegister, want.CounterRegister, want.Ops, want.Empty, want.Players = 1000, 999, SecondCounterRegister, OpsSecond, EmptyCompiles, 70
-	want.OmittedActions = OmittedBuildTime
 	want.Units, want.Late = UnitByRole, LateReferences
 	want.Own, want.ExtendedOwn = RegisterRange{900, 999}, RegisterRange{900, 999}
 	want.InstantSlots, want.AliveHeldBody, want.UntypedAsInt = true, true, true

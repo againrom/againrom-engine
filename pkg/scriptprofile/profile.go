@@ -115,11 +115,10 @@ type Profile struct {
 	// The compiler's rules for a map script's nodes. Each rule selects one
 	// body in the compiler's tables in pkg/mapload, so a rule is read only
 	// through its index there.
-	Empty          EmptyRule
-	OmittedActions OmittedRule
-	Units          UnitRule
-	Late           LateRule
-	Records        RecordRule
+	Empty   EmptyRule
+	Units   UnitRule
+	Late    LateRule
+	Records RecordRule
 	// LateLow and LateHigh bound the values a LateReferences rule leaves for
 	// the session table.
 	LateLow, LateHigh uint32
@@ -159,16 +158,6 @@ const (
 	EmptyCompiles EmptyRule = iota
 	// EmptyNil compiles an empty script to no script at all.
 	EmptyNil
-)
-
-// OmittedRule is where an omitted action is recorded.
-type OmittedRule uint8
-
-const (
-	// OmittedUnbuilt leaves an ordinary missing action mapped to instant zero.
-	OmittedUnbuilt OmittedRule = iota
-	// OmittedBuildTime records an omitted action as a build-time node.
-	OmittedBuildTime
 )
 
 // UnitRule is how a unit value resolves.
@@ -216,8 +205,7 @@ var (
 		Own: RegisterRange{FirstCounterRegister, FirstTickRegister}, ExtendedOwn: RegisterRange{FirstTickRegister, FirstTickRegister}}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
-		Triggers:       Triggers,
-		OmittedActions: OmittedBuildTime, Units: UnitByRole, Late: LateReferences,
+		Triggers: Triggers, Units: UnitByRole, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,
 		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}

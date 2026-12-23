@@ -435,7 +435,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instants := make([]sim.ScriptInstant, 0, len(src.Actions))
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
-	// emptied: the actions whose trigger slot the original program leaves empty.
+	// emptied: the absent main hero's actions, whose trigger slot stays empty.
 	emptied := make(map[uint32]bool)
 	var leftOut []sim.ScriptNames
 	slot := int32(-1)
@@ -467,9 +467,6 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			emptied[n.ID] = true
 		}
 		if refd.unbuilt(refs) {
-			if omittedAsBuildTime[p.OmittedActions] {
-				buildTime[n.ID], emptied[n.ID] = true, true
-			}
 			rep.OmittedActions = append(rep.OmittedActions, n.ID)
 			leftOut = append(leftOut, refd.names())
 			continue

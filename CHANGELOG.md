@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] A script trigger whose action names a companion who is not in the party now runs the map's first action in its place, as the original does, instead of nothing.
 - [BASE] On a network map Ctrl+K or a new row in Game Options hides the names over units, and your units no longer answer aloud, as in the original. A hero whose body was raised can return, and a new spell, statistic or creature knowledge goes to his file at once.
 - [BASE] On a network map W now shows and hides the QUESTS card, and Shift+W swaps weapons; before, W swapped weapons there.
 - [ROM2] A message of several lines no longer loses its first line too early.

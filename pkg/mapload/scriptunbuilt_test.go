@@ -36,10 +36,9 @@ func TestAnUnresolvedRoleNodeIsNotBuiltUnderTheRoster(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		compiler mapload.ScriptCompiler
-		take     int32
 	}{
-		{"first game", mapload.FirstGameScript, 0},
-		{"second game", mapload.SecondGameScript, sim.ScriptNone},
+		{"first game", mapload.FirstGameScript},
+		{"second game", mapload.SecondGameScript},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			refs := mapload.ScriptRefs{Hero: 9, HasHero: true, Roster: true}
@@ -52,8 +51,8 @@ func TestAnUnresolvedRoleNodeIsNotBuiltUnderTheRoster(t *testing.T) {
 				t.Fatalf("checks %+v, want the constant at 0 and the unit-77 check at 1, built with no unit", checks)
 			}
 			tr := s.Triggers()[0]
-			if tr.Instants[0] != tc.take || tr.Instants[1] != 1 {
-				t.Errorf("slots %v, want the unbuilt take at subscript %d and the message at 1", tr.Instants, tc.take)
+			if tr.Instants[0] != 0 || tr.Instants[1] != 1 {
+				t.Errorf("slots %v, want the unbuilt take at subscript 0 and the message at 1", tr.Instants)
 			}
 			if tr.Pairs[0].Left != 0 || tr.Pairs[1].Left != 1 {
 				t.Errorf("pairs %+v, want the unbuilt check at register 0 and the unit-77 check at 1", tr.Pairs)

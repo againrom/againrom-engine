@@ -39,13 +39,6 @@ var emptyBodies = [...]func(src alm.Script) bool{
 	scriptprofile.EmptyNil:      func(src alm.Script) bool { return src.Empty() },
 }
 
-// omittedAsBuildTime reports whether an omitted action counts as a build-time
-// record.
-var omittedAsBuildTime = [...]bool{
-	scriptprofile.OmittedUnbuilt:   false,
-	scriptprofile.OmittedBuildTime: true,
-}
-
 // unitBodies resolves a unit value.
 var unitBodies = [...]func(v uint32, refs ScriptRefs) (sim.EntityID, bool){
 	scriptprofile.UnitDirect: resolveUnit,
