@@ -39,9 +39,10 @@ const diaryUntouchedRemaining = 1024
 // secondPlayerTables is each Player's kill-grade block and preference bytes
 // in doc, the document a SAVE has projected the current Diaries into: the
 // loaded tables, the local Player's the campaign's and any other's w's, under
-// the Diary's grades, the formation doc holds for the slot and the stored
-// auto-cast setting (R2-ENGINE-675, R2-SESSION-150). A Player with none
-// keeps the tables a Player is built with.
+// the Diary's grades, the formation doc holds for the slot and the auto-cast
+// setting: a mission's local Player writes his in force, the unstored default
+// too (R2-ENGINE-5506), any other a stored one (R2-ENGINE-675,
+// R2-SESSION-150). A Player with none keeps the tables a Player is built with.
 func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error) {
 	out, seen, local := map[uint16]sav.PlayerKeep{}, map[uint32]uint16{}, false
 	for _, object := range doc.Players {
@@ -87,7 +88,7 @@ func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *
 		if row, ok := loadedPlayerTable(s, w, first, slot, nth); ok {
 			keep(row.Preference, row.Grades)
 		}
-		if w != nil && w.AutoCastStored(slot) {
+		if w != nil && (first || w.AutoCastStored(slot)) {
 			preference[sav.PlayerAutoCastByte] = byte(w.AutoCast(slot))
 		}
 		block, _, err := secondKillRecord(r, table)

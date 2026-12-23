@@ -87,8 +87,8 @@ func TestRetreatCycleRunsOffLowHighOffAndLeavesForeignActorsUntouched(t *testing
 			if got[1].Withdraw != 55 || got[1].Wimpy != 44 {
 				t.Errorf("foreign thresholds = %d/%d, want authored 55/44", got[1].Withdraw, got[1].Wimpy)
 			}
-			if f.wimpyMode != tc.wantMode {
-				t.Errorf("cached mode = %d, want %d", f.wimpyMode, tc.wantMode)
+			if f.labels.retreat != tc.wantMode {
+				t.Errorf("cached mode = %d, want %d", f.labels.retreat, tc.wantMode)
 			}
 		})
 	}

@@ -51,11 +51,14 @@ func autoCastLevelFront(t *testing.T) *FrontEnd {
 }
 
 // autoCastColdLoad opens raw in a fresh process through the original-SAV
-// restore route.
-func autoCastColdLoad(t *testing.T, raw []byte) *FrontEnd {
+// restore route. Its profile holds level, which a second-game LOAD keeps.
+func autoCastColdLoad(t *testing.T, raw []byte, level int) *FrontEnd {
 	t.Helper()
 	cold := autoCastLevelFront(t)
 	cold.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
+	if err := cold.Options.setGameOption(ui.GameOptionAutoCast, level); err != nil {
+		t.Fatal(err)
+	}
 	cold.LoadOptions()
 	open, town, err := cold.RestoreOriginal(raw)
 	if err != nil || town {
@@ -173,7 +176,7 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cold := autoCastColdLoad(t, raw)
+		cold := autoCastColdLoad(t, raw, level)
 		if got := cold.live.world.AutoCast(sim.SelfSlot); got != want || cold.live.world.Hash() != f.live.world.Hash() || cold.gameOptionValues(true)[ui.GameOptionAutoCast] != level {
 			t.Fatalf("level %d: cold LOAD reads %#x, want %#x; hash equal %v", level, got, want, cold.live.world.Hash() == f.live.world.Hash())
 		}
@@ -188,7 +191,7 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 			t.Logf("level %d: setting %#x unstored; SAV %d bytes; cold LOAD and 32 ticks equal", level, want, len(raw))
 			continue
 		}
-		loss := autoCastColdLoad(t, autoCastWithoutCarrier(t, raw))
+		loss := autoCastColdLoad(t, autoCastWithoutCarrier(t, raw), ui.GameOptionAutoCast.Default(column))
 		if loss.live.world.AutoCastStored(sim.SelfSlot) {
 			t.Fatalf("level %d: the loss control still carries the setting", level)
 		}

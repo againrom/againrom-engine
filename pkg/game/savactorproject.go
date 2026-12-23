@@ -158,15 +158,12 @@ func projectWornOwnWeight(document *sav.DocumentData, bindings []SnapshotSAVActo
 	return nil
 }
 
-// wornWeaponArmWords are the UD4 bytes of the to-hit word and the damage
-// pair the original's equip adds a weapon's attack block into and its
-// removal subtracts it from (R2-ENGINE-479).
-var wornWeaponArmWords = [...]int{0x12, 0x13, 0x20, 0x21}
-
-// projectWornWeaponArm writes a native Human's unavailable to-hit word and
-// damage pair as its worn set forms them when the World holds no constructor
-// for a worn item, so its equip could not form them (DIV-3359, DIV-4591).
-// Each such item takes the constructor its SAVE record is written from.
+// projectWornWeaponArm writes a native Human's unavailable to-hit word,
+// damage pair, ranged triple and defence block as its worn set forms them
+// when the World holds no constructor for a worn item, so its equip could not
+// form them (DIV-3359, R2-ENGINE-479, R2-ENGINE-4085, R2-ENGINE-2719). Each
+// such item takes the constructor its SAVE record is written from, and a word
+// a timed effect is folded into keeps the running effects' sum.
 func projectWornWeaponArm(document *sav.DocumentData, bindings []SnapshotSAVActor, world *sim.World, table *mapload.Table) error {
 	weights := make(map[uint16]sim.ItemWeight)
 	for _, weight := range world.ItemWeights() {
@@ -175,6 +172,7 @@ func projectWornWeaponArm(document *sav.DocumentData, bindings []SnapshotSAVActo
 	constructor := func(item sim.ItemInstance) sim.SourceEquipment {
 		return currentItemRecordValue(item, true, weights, table).SourceEquipment
 	}
+	effects := currentModifierEffectDeltas(world)
 	for _, binding := range bindings {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(document.Objects) {
 			continue
@@ -192,7 +190,13 @@ func projectWornWeaponArm(document *sav.DocumentData, bindings []SnapshotSAVActo
 		if err != nil {
 			return err
 		}
-		for _, n := range wornWeaponArmWords {
+		for _, m := range savedModifierEffects {
+			if delta := effects[e.ID][m.kind] * m.scale; delta != 0 && m.offset >= 44 {
+				word := int32(int16(binary.LittleEndian.Uint16(formed.Modifier[m.offset:])))
+				binary.LittleEndian.PutUint16(formed.Modifier[m.offset:], intmath.Word(intmath.Clamp32(int64(word)+int64(delta))))
+			}
+		}
+		for _, n := range sim.WornArmBytes() {
 			if !e.NativeBasis.ModifierByteKnown(n) && formed.ModifierByteKnown(n) {
 				block[n] = formed.Modifier[n]
 			}

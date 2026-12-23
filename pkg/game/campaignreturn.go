@@ -248,12 +248,16 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	if s.Town != nil && w != nil {
 		s.Town.cityObjects = cityObjects
 	}
+	if w != nil && s.Town != nil && tableCampaign(in.table).carriesMissionGroups() {
+		s.Town.takeMissionGroups(w, party, ids, roster)
+	}
 	s.Town.settleCityGroups(s.Carried)
 	s.captureMissionReturn(n, party, w, ids, w != nil, packs, worn)
 	// Mission loot and the purse carried in become the town balance before the
 	// mission's payment is applied. Both are the same participant-owned u32.
 	if w != nil && s.Town != nil {
 		s.Town.gold = purseGold(w.Purse(localSlot))
+		s.Town.second.takePlayerPreference(w, localSlot)
 		_ = seatTownCarriers(townCarry, carrierTown{t: s.Town, w: w})
 		if s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.state != nil {
 			s.Town.playerColor = uint8(missionPlayerColor(s.live.mission.state.Map, localSlot))

@@ -163,6 +163,9 @@ type mapWorld struct {
 	unpaced        bool
 	pending        []sim.Command
 	pendingIgnored []bool
+	// shownFormation is the saved formation Game Options shows after a LOAD
+	// while the party marches by the program's (takeProgramOptions).
+	shownFormation heldSetting
 	deals          heldDeals
 	lockstep       *turnSchedule
 	innTimeUS      int // real time the ticks have not counted, passInnTime's

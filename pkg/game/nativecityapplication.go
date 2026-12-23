@@ -17,14 +17,14 @@ var cityApplicationLeaves = []string{
 	"/SpellBook/IsOpen", "/SpellBook/Pressed", "/View/X", "/View/Y",
 }
 
-// cityApplicationValues are the town leaves of one application state.
-func cityApplicationValues(raw OriginalStateData) map[string]int32 {
+// applicationLeaves are the option, panel and view leaves of the state r, for
+// a town file and a mission file alike.
+func applicationLeaves(r OriginalStateData) map[string]int32 {
 	return map[string]int32{
-		"/GameOptions/FlyingHP": raw.FlyingHP, "/GameOptions/ShowHP": raw.ShowHP,
-		"/GameOptions/ShowTimeFlow": raw.ShowTimeFlow, "/GameOptions/Speed": raw.Speed,
-		"/GameOptions/Wimpy": raw.Wimpy, "/Inventory/IsOpen": raw.InventoryOpen,
-		"/SpellBook/IsOpen": raw.BookOpen, "/SpellBook/Pressed": raw.Pressed,
-		"/View/X": raw.ViewX, "/View/Y": raw.ViewY,
+		"/GameOptions/Wimpy": r.Wimpy, "/GameOptions/ShowHP": r.ShowHP, "/GameOptions/FlyingHP": r.FlyingHP,
+		"/GameOptions/Formation": r.Formation, "/GameOptions/Speed": r.Speed, "/GameOptions/ShowTimeFlow": r.ShowTimeFlow,
+		"/Inventory/IsOpen": r.InventoryOpen, "/SpellBook/IsOpen": r.BookOpen, "/SpellBook/Pressed": r.Pressed,
+		"/View/X": r.ViewX, "/View/Y": r.ViewY,
 	}
 }
 
@@ -44,13 +44,21 @@ func (f *FrontEnd) keepMissionView(w *sim.World) {
 	if err != nil {
 		return
 	}
-	values := cityApplicationValues(raw)
-	values["/GameOptions/Formation"] = raw.Formation
+	values := applicationLeaves(raw)
 	var leaves []sav.CityStateRecordData
 	for _, path := range append([]string{"/GameOptions/Formation"}, cityApplicationLeaves...) {
 		leaves = append(leaves, sav.CityStateRecordData{Path: path, Value: sav.CityStateValueData{Kind: 2, Int32: values[path]}})
 	}
 	f.Town.leaves = leaves
+}
+
+// viewLeaves are the leaves the town keeps of its last mission, or city's
+// when it met none.
+func (t *Town) viewLeaves(city *SnapshotOriginalCity) ([]sav.CityStateRecordData, error) {
+	if t != nil && t.leaves != nil {
+		return t.leaves, nil
+	}
+	return townApplicationOptions(city)
 }
 
 // closeSpellBook is what entering the shop or the inn does to the kept view
@@ -87,7 +95,7 @@ func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, l
 		if err != nil {
 			return err
 		}
-		values = cityApplicationValues(raw)
+		values = applicationLeaves(raw)
 	case len(loaded) > 0:
 		for _, path := range cityApplicationLeaves {
 			value, present, err := sav.ReadStateLeaf(17, nil, loaded, path)

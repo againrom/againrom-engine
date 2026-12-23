@@ -29,7 +29,7 @@ func (w *World) applyPlayerParameter(player uint32, selector PlayerParameter, va
 	case PlayerParameterFormation:
 		w.setCommandFormation(player, FormationModeOfSetting(value))
 	case PlayerParameterRetreat:
-		w.setRetreatMode(player, value)
+		w.SetRetreatMode(player, value)
 	case PlayerParameterAutoHealing:
 		w.SetAutoHealing(player, value)
 	case PlayerParameterAutoCast:
@@ -39,9 +39,9 @@ func (w *World) applyPlayerParameter(player uint32, selector PlayerParameter, va
 	}
 }
 
-// setRetreatMode writes one player's thresholds by the rule the profile
+// SetRetreatMode writes one player's thresholds by the rule the profile
 // holds. A mode outside the three settings is percent 0, not known.
-func (w *World) setRetreatMode(player uint32, mode int32) {
+func (w *World) SetRetreatMode(player uint32, mode int32) {
 	if player >= w.players() {
 		return
 	}

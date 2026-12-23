@@ -18,7 +18,15 @@ func (mw *mapWorld) cycleFormation() {
 	mw.cycleOption(ui.GameOptionFormation, mw.formationSetting())
 }
 
+// cycleFormation is the key's cycle; the program holds the new setting.
+func (p *PersistenceContext) cycleFormation(mw *mapWorld) {
+	mw.cycleFormation()
+	p.labels.formation = holdSetting(mw.formationSetting())
+}
+
+// enqueueFormation orders the setting; the one a LOAD only shows is over.
 func (mw *mapWorld) enqueueFormation(value int32) {
+	mw.shownFormation = 0
 	mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterFormation, value))
 	mw.rememberApplicationFormation(value)
 }

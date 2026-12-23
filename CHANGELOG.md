@@ -273,6 +273,7 @@ modder or developer can notice gets no entry.
 - [BASE] Alt and I print all ten lines of turn statistics.
 - [BASE] The new map question also offers Randomize tiles.
 - [BASE] In the map editor traps, trap areas, casting structures and the spells of weapons, staffs and scrolls take a power up to 255, and every power above 100 makes the spell stronger. Before, a trap stopped at 100. A trap or casting structure of another editor above 100 is shown at the 100 it works at until you type a power.
+- [ROM2] Loading a mission no longer changes the formation, retreat and automatic casting you play with; Game Options shows the save's formation and retreat until you press OK or their key. A save made in a town now keeps both.
 
 ### For developers
 

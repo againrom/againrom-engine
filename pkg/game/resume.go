@@ -113,17 +113,11 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	s.Party = mapload.CloneParty(f.Carried)
 	s.Offered = f.Offered
 	s.OriginalCity = f.originalCity.snapshot()
-	if f.Town != nil && f.Town.leaves != nil {
-		// The town's options change the retreat label and no map view.
-		s.townOptions = withLeaf(f.Town.leaves, "/GameOptions/Wimpy", func(held int32) int32 {
-			if normalizedWimpy(held) == f.wimpyMode {
-				return held
-			}
-			return int32(f.wimpyMode)
-		})
-	} else if s.townOptions, err = townApplicationOptions(s.OriginalCity); err != nil {
+	leaves, err := f.Town.viewLeaves(s.OriginalCity)
+	if err != nil {
 		return Snapshot{}, "", err
 	}
+	s.townOptions = f.labels.townOptions(leaves)
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
@@ -279,9 +273,15 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	if c.randomSession != nil {
 		f.beginRandomSession(*c.randomSession)
 	}
+	keeps := !c.newGame && !c.townOnly && f.campaign().loadKeepsProgramOptions()
+	var held programOptions
+	if keeps {
+		held = f.programOptions()
+	}
 	f.CampaignSession.adopt(c)
 	f.resetTownSurface(c)
 	if c.townOnly {
+		f.labels.takeTown(c.originalCity.snapshot())
 		releaseWorldAudio(f.runtimeAudio(), f.endLive())
 		f.takeShortcuts(false)
 		if c.guestWaiting {
@@ -298,8 +298,16 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	c.activate()
 	f.takeShortcuts(true)
 	if f.live != nil && f.live.applicationState != nil {
-		f.wimpyMode = normalizedWimpy(f.live.applicationState.Original.Wimpy)
+		f.labels.retreat = normalizedWimpy(f.live.applicationState.Original.Wimpy)
 	}
+	// A new game's door has set the labels, a network session's kept them.
+	if c.newGame || f.live == nil || f.live.world == nil {
+		return
+	}
+	if keeps {
+		f.live.takeProgramOptions(held)
+	}
+	f.labels.formation = holdSetting(f.live.formationSetting())
 }
 
 // resetTownSurface gives a loaded game a town screen with none of the previous

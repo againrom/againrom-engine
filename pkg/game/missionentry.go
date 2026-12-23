@@ -411,6 +411,7 @@ type missionProfile interface {
 	applyFreshGameOptions(mw *mapWorld, incoming []mapload.PartyMember) error
 	enterFreshGameOptions(mw *mapWorld) error
 	cycleRetreat(mw *mapWorld)
+	cycleFormation(mw *mapWorld)
 }
 
 // missionDisplay is the viewer settings a mission entry copies onto the map
@@ -616,7 +617,7 @@ func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 	v.SetWeaponSwapSink(mw.swapWeapons)
 	v.SetHeroReturnSink(mw.returnHero)
 	v.SetQuickSpells(&p.session.quickSpells)
-	v.SetFormationSink(mw.cycleFormation)
+	v.SetFormationSink(func() { p.profile.cycleFormation(mw) })
 	v.SetDefendSink(mw.defend)
 	mw.restoreStructureUseMetadata(p.install.missionTable())
 	v.SetStructureUseSink(mw.useStructure)

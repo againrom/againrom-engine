@@ -445,8 +445,8 @@ func (f *FrontEnd) captureApplicationState(mw *mapWorld) (*SnapshotApplicationSt
 		break
 	}
 	if out == nil {
-		out = &SnapshotApplicationState{Version: applicationStateVersion, WimpyBaseline: f.wimpyMode,
-			Original: OriginalStateData{Wimpy: int32(f.wimpyMode), Speed: int32(nearestOriginalSpeed(mw.clock.Period()))},
+		out = &SnapshotApplicationState{Version: applicationStateVersion, WimpyBaseline: f.labels.retreat,
+			Original: OriginalStateData{Wimpy: int32(f.labels.retreat), Speed: int32(nearestOriginalSpeed(mw.clock.Period()))},
 			Baseline: ui.SaveApplicationState{Zoom: 1, PeriodUS: mw.clock.Period()}}
 	}
 	out.View = mw.view.SaveApplication()
@@ -456,9 +456,9 @@ func (f *FrontEnd) captureApplicationState(mw *mapWorld) (*SnapshotApplicationSt
 		out.Original.ShowHP, out.Original.FlyingHP, out.Original.ShowTimeFlow = boolToInt32(out.View.ShowHealth), boolToInt32(out.View.FlyingHP), boolToInt32(out.View.TimeFlow)
 		out.LocalOnly = false
 	}
-	if f.wimpyMode != out.WimpyBaseline {
-		out.Original.Wimpy = int32(f.wimpyMode)
-		out.WimpyBaseline = normalizedWimpy(int32(f.wimpyMode))
+	if f.labels.retreat != out.WimpyBaseline {
+		out.Original.Wimpy = int32(f.labels.retreat)
+		out.WimpyBaseline = normalizedWimpy(int32(f.labels.retreat))
 	}
 	out = cloneApplicationState(out)
 	if err := validateApplicationState(out); err != nil {
@@ -700,13 +700,8 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 			start = i
 		}
 	}
-	ints := map[string]int32{
-		"/CurrentState/InBattle": 1, "/GameOptions/Wimpy": raw.Wimpy, "/GameOptions/ShowHP": raw.ShowHP,
-		"/GameOptions/FlyingHP": raw.FlyingHP, "/GameOptions/Formation": raw.Formation, "/GameOptions/Speed": raw.Speed,
-		"/GameOptions/ShowTimeFlow": raw.ShowTimeFlow, "/Inventory/IsOpen": raw.InventoryOpen,
-		"/SpellBook/IsOpen": raw.BookOpen, "/SpellBook/Pressed": raw.Pressed, "/View/X": raw.ViewX, "/View/Y": raw.ViewY,
-		"/Fog/FirstState": first,
-	}
+	ints := applicationLeaves(raw)
+	ints["/CurrentState/InBattle"], ints["/Fog/FirstState"] = 1, first
 	arrays := map[string][]uint32{"/Fog/Data": runs, "/Objects/Selection": selection,
 		"/SpellBook/Shortcuts": {uint32(shortcuts[0]), uint32(shortcuts[1]), uint32(shortcuts[2]), uint32(shortcuts[3])}}
 	var characterName []byte

@@ -163,6 +163,43 @@ func (t *Town) settleCityGroups(party []mapload.PartyMember) {
 	t.cityGroups, _ = reconcileCityGroups(t.cityGroups, party)
 }
 
+// takeMissionGroups replaces the town's groups with those of w that hold a
+// party member: the mission's own Groups, their member order, AI bytes, word
+// lists and +1c, over the written Player. A World without Groups, or none of
+// whose Groups holds a member, leaves the town's.
+func (t *Town) takeMissionGroups(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember) {
+	groups, _, _ := w.SavedGroups()
+	members, entities := mapload.CarryRosterIDs(party, w, ids, roster)
+	byEntity := map[sim.EntityID]string{}
+	for i, id := range entities {
+		if i < len(members) {
+			byEntity[id] = members[i].ID
+		}
+	}
+	var out []cityLiveGroup
+	placed := map[string]bool{}
+	for _, g := range groups {
+		var live []string
+		for _, m := range g.Members {
+			if id, ok := byEntity[m.Entity]; ok && m.Bound && !placed[id] {
+				placed[id] = true
+				live = append(live, id)
+			}
+		}
+		if len(live) == 0 {
+			continue
+		}
+		// The list pointer at +4c, which LOAD replaces, is written as 0.
+		raw := make([]byte, 80)
+		copy(raw, g.AI[:])
+		out = append(out, cityLiveGroup{Members: live, Payload: sav.CityGroupData{Words20: g.Words, Raw80: raw,
+			Words3c: g.Path, F1c: g.Selector, F44: nativeCityPlayerIdentity}})
+	}
+	if len(out) != 0 {
+		t.cityGroups = out
+	}
+}
+
 // orderHires moves the hired men of party, in type order, behind everyone else,
 // and their groups behind the other groups.
 func (t *Town) orderHires(party []mapload.PartyMember) {

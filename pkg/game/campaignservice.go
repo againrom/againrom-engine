@@ -113,6 +113,14 @@ type campaignService interface {
 	// Character/Name (R2-SESSION-661). The first game reads it into the
 	// session's name alone: the hero's record keeps its own (UNIT-686).
 	loadsCharacterName() bool
+	// loadKeepsProgramOptions is that a mission LOAD keeps the formation and
+	// the automatic casting of the running program (R2-ENGINE-5286,
+	// R2-ENGINE-5280). A first-game LOAD applies the saved options (DIV-1290).
+	loadKeepsProgramOptions() bool
+	// carriesMissionGroups is that the party's Groups reach the town as the
+	// mission left them (R2-ENGINE-5406). The first game's town files hold
+	// Groups with a new Group's bytes.
+	carriesMissionGroups() bool
 }
 
 // originalFileState is what an original save file states in its own

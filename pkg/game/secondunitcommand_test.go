@@ -344,7 +344,11 @@ func TestSecondPlayersKeepTheirPreferenceBytes(t *testing.T) {
 	}
 	doc := secondCommandResave(t, secondCommandMission(), func(doc *sav.DocumentData) {
 		for i, r := range secondPlayerRecords(doc) {
-			if p := documentRawBytes(t, r, sav.PlayerPreferenceName); p[sav.PlayerAutoCastByte] != 0xff || p[last] != 0 {
+			cast := byte(0xff)
+			if i == 0 {
+				cast = byte(sim.DefaultAutoCast)
+			}
+			if p := documentRawBytes(t, r, sav.PlayerPreferenceName); p[sav.PlayerAutoCastByte] != cast || p[last] != 0 {
 				t.Fatalf("a new Player holds % x", p)
 			}
 			plant(r, i)
@@ -358,6 +362,8 @@ func TestSecondPlayersKeepTheirPreferenceBytes(t *testing.T) {
 	}
 }
 
+// The local Player's formation is the program's after a LOAD, Auto here; any
+// other Player keeps the file's.
 func TestSecondPlayersKeepTheirFormation(t *testing.T) {
 	c := secondCommandMission()
 	var want []byte
@@ -366,6 +372,9 @@ func TestSecondPlayersKeepTheirFormation(t *testing.T) {
 		for i, r := range secondPlayerRecords(doc) {
 			mode := byte((i + 1) % 2)
 			documentRawBytes(t, r, sav.PlayerPreferenceName)[sav.PlayerTailFormationByte] = mode
+			if i == 0 {
+				mode = newPlayerFormation
+			}
 			want = append(want, mode)
 		}
 	}
@@ -407,8 +416,13 @@ func TestSecondPlayersKeepTheirAutoCastMask(t *testing.T) {
 	}
 	got := masks(checkSecondMissionFile(t, secondPageSave(t, f, app), 10))
 	for i, m := range got {
-		if m != 0xff&^(1<<i) {
-			t.Fatalf("Player %d holds mask %#x, want %#x", i, m, 0xff&^(1<<i))
+		want := byte(0xff &^ (1 << i))
+		if i == 0 {
+			// The program's setting replaces the local Player's.
+			want = byte(sim.DefaultAutoCast)
+		}
+		if m != want {
+			t.Fatalf("Player %d holds mask %#x, want %#x", i, m, want)
 		}
 	}
 	f, app = load()
@@ -487,6 +501,10 @@ func TestSecondUnitAndPlayerRecordsOnlyRoundTrip(t *testing.T) {
 			grades, preference := documentRawBytes(t, r, sav.KillGradeBlock), documentRawBytes(t, r, sav.PlayerPreferenceName)
 			grades[0], grades[secondGradeServerID], grades[2559] = byte(21+i), byte(11+i), byte(31+i)
 			preference[3], preference[0x1f], preference[0x20], preference[35] = byte(41+i), byte(i%2), 0xff&^(1<<i), byte(61+i)
+			if i == 0 {
+				// A LOAD gives the local Player the program's two.
+				preference[0x1f], preference[0x20] = newPlayerFormation, byte(sim.DefaultAutoCast)
+			}
 		}
 		copy(documentRawBytes(t, &doc.Objects[doc.World.Extra[0]-1], "VC40")[4:], []byte{0x5a, 0xa5})
 		want = read(doc)

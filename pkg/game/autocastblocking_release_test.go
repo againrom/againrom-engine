@@ -124,7 +124,7 @@ func autoCastChangedBlocking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cold := autoCastColdLoad(t, changeSavedStructureBlocking(t, raw, start, mask))
+	cold := autoCastColdLoad(t, changeSavedStructureBlocking(t, raw, start, mask), level)
 	if got := structureByID(t, cold.live.world, start.ID); got.Blocking != mask || !cold.live.world.AutoCastStored(sim.SelfSlot) {
 		t.Fatalf("cold LOAD blocking %#x, want the saved %#x (mission start %#x)", got.Blocking, mask, start.Blocking)
 	}

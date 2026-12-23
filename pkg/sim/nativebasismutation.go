@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // UpdateNativeEquipmentBasis shares local raw events with fresh constructors.
 // It changes no live sheet, inventory, spell child or actor admission.
 func UpdateNativeEquipmentBasis(basis NativeActorBasis, item ItemInstance, operation NativeModifierEquipmentOperation, general int32, humanoid bool, class NativeClass, build BuildRules) NativeActorBasis {
@@ -154,14 +156,26 @@ func (w *World) reformNativeWeaponArm(e *Entity) {
 	if i < 0 || i >= len(w.equipment) || &w.entities[i] != e {
 		return
 	}
-	e.NativeBasis, _ = w.WornWeaponArm(e.ID, func(ItemInstance) SourceEquipment { return SourceEquipment{} })
+	e.NativeBasis, _ = w.wornArm(e.ID, func(ItemInstance) SourceEquipment { return SourceEquipment{} }, nativeWeaponArmBytes[:])
 }
 
-// WornWeaponArm is entity id's modifier basis with its unavailable
-// weapon-arm bytes formed from its worn set. A worn item the World holds no
+// nativeWornArmBytes are the weapon arm's bytes and the rest of the defence
+// block an armour or a shield adds its own to: words from 44, bytes from 58.
+var nativeWornArmBytes = append(nativeWeaponArmBytes[:len(nativeWeaponArmBytes):len(nativeWeaponArmBytes)],
+	44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63)
+
+// WornArmBytes are the modifier bytes WornWeaponArm forms.
+func WornArmBytes() []int { return slices.Clone(nativeWornArmBytes) }
+
+// WornWeaponArm is entity id's modifier basis with its unavailable weapon-arm
+// and defence bytes formed from its worn set. A worn item the World holds no
 // constructor for takes constructor's; supplied reports whether one did,
 // which is when an equip of that item could not form these bytes.
 func (w *World) WornWeaponArm(id EntityID, constructor func(ItemInstance) SourceEquipment) (basis NativeActorBasis, supplied bool) {
+	return w.wornArm(id, constructor, nativeWornArmBytes)
+}
+
+func (w *World) wornArm(id EntityID, constructor func(ItemInstance) SourceEquipment, form []int) (basis NativeActorBasis, supplied bool) {
 	i := indexOfEntity(w.entities, id)
 	if i < 0 || i >= len(w.equipment) {
 		return NativeActorBasis{}, false
@@ -175,16 +189,16 @@ func (w *World) WornWeaponArm(id EntityID, constructor func(ItemInstance) Source
 			worn[k].SourceEquipment, supplied = constructor(worn[k]), true
 		}
 	}
-	return formNativeWeaponArm(e.NativeBasis, worn, e.Skill[0], e.Humanoid, e.NativeClass), supplied
+	return formNativeWeaponArm(e.NativeBasis, worn, e.Skill[0], e.Humanoid, e.NativeClass, form), supplied
 }
 
-// formNativeWeaponArm gives basis's unavailable weapon-arm bytes the values
-// the worn set contributes as the construction forms them (DIV-3359). An
-// item without a constructor leaves its bytes unavailable; available bytes
-// are kept.
-func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, general int32, humanoid bool, class NativeClass) NativeActorBasis {
+// formNativeWeaponArm gives basis's unavailable bytes of form the values the
+// worn set contributes as the construction forms them (DIV-3359). An item
+// without a constructor leaves its bytes unavailable; available bytes are
+// kept.
+func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, general int32, humanoid bool, class NativeClass, form []int) NativeActorBasis {
 	unknown := false
-	for _, n := range nativeWeaponArmBytes {
+	for _, n := range form {
 		unknown = unknown || !basis.ModifierByteKnown(n)
 	}
 	if !unknown || !basis.ModifierPresent {
@@ -197,7 +211,7 @@ func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, 
 	for _, item := range worn {
 		w.applyNativeEquipmentBasis(&fresh, item, NativeModifierAttach)
 	}
-	for _, n := range nativeWeaponArmBytes {
+	for _, n := range form {
 		if !basis.ModifierByteKnown(n) && fresh.NativeBasis.ModifierByteKnown(n) {
 			basis.Modifier[n] = fresh.NativeBasis.Modifier[n]
 			basis.ModifierKnown |= uint64(1) << n

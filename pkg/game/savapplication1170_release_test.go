@@ -246,7 +246,7 @@ func TestReleaseApplication1170CurrentFogSelectionOptionsAndColdSave(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ApplicationState.View.PeriodUS != 31000 || f.wimpyMode != 0 {
+	if first.ApplicationState.View.PeriodUS != 31000 || f.labels.retreat != 0 {
 		t.Fatal("source option interpretation was overwritten during adoption")
 	}
 	unchanged, err := f.ExportCurrentWorldSave(first, "unchanged application")

@@ -13,8 +13,8 @@ func (p *PersistenceContext) cycleRetreat(mw *mapWorld) {
 	if p == nil || mw == nil {
 		return
 	}
-	p.wimpyMode = mw.cycleOption(ui.GameOptionRetreat, p.wimpyMode)
-	_ = p.Options.SetWimpyMode(p.wimpyMode)
+	p.labels.retreat = mw.cycleOption(ui.GameOptionRetreat, p.labels.retreat)
+	_ = p.Options.SetWimpyMode(p.labels.retreat)
 }
 
 func (mw *mapWorld) enqueueRetreat(mode int) {

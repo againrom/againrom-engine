@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -81,20 +82,14 @@ func playerGroups(t *testing.T, raw []byte) [][]uint32 {
 // checkDruidsPacks: the town file raw holds each member's pack as game0030
 // does: identity 22's six pieces in the file's order, identity 23 none, and
 // the hero the file's pieces, the bag's after his own (DIV-4305). Its Player
-// holds game0030's groups, one of all three; ordered asks each group's
-// member order too (DIV-4416).
-func checkDruidsPacks(t *testing.T, name string, raw, original []byte, ordered bool) {
+// holds game0030's groups, one of all three in the file's member order.
+func checkDruidsPacks(t *testing.T, name string, raw, original []byte) {
 	t.Helper()
 	got, file := humanPacks(t, raw), humanPacks(t, original)
 	if !slices.Equal(got[22], file[22]) || len(got[23]) != 0 || !slices.Equal(sortedCodes(got[21]), sortedCodes(file[21])) {
 		t.Fatalf("%s writes packs %x, want game0030's %x", name, got, file)
 	}
 	groups, want := playerGroups(t, raw), playerGroups(t, original)
-	if !ordered {
-		for _, g := range slices.Concat(groups, want) {
-			slices.Sort(g)
-		}
-	}
 	if !slices.EqualFunc(groups, want, slices.Equal) {
 		t.Fatalf("%s: the Player holds groups %v, want game0030's %v", name, groups, want)
 	}
@@ -126,7 +121,7 @@ func TestReleaseSecondTownDruidsLoadKeepsEachPack(t *testing.T) {
 		!slices.Equal(carriedCodes(c.party[0]), []uint16{0x3142, 0xf8ab, 0x112a, 0x2133, 0x2133, 0x0103}) {
 		t.Fatalf("the campaign is %+v, want town 3 and the hero's other pieces in its bag", c)
 	}
-	checkDruidsPacks(t, "the SAVE after the LOAD", exportTown(t, f), raw, true)
+	checkDruidsPacks(t, "the SAVE after the LOAD", exportTown(t, f), raw)
 }
 
 func sortedInts(v []int) []int {
@@ -164,7 +159,33 @@ func TestReleaseSecondTownDruidsAfterMissionFifty(t *testing.T) {
 	if got := carriedIdentities(f.Carried, f.Table); !slices.Equal(sortedInts(got), []int{21, 22, 23}) {
 		t.Fatalf("the departure carries identities %v, want 21, 22 and 23 once each", got)
 	}
-	checkDruidsPacks(t, "the departure's town SAVE", exportTown(t, f), original, false)
+	raw := exportTown(t, f)
+	checkDruidsPacks(t, "the departure's town SAVE", raw, original)
+	if got, file := localPlayerCarry(t, raw), localPlayerCarry(t, original); got != file {
+		t.Fatalf("the departure's town SAVE holds the Player's groups and options\n%s\nwant game0030's\n%s", got, file)
+	}
+}
+
+// localPlayerCarry is what raw's first Player brings from a mission: each
+// group's number, AI bytes without the list pointer and word lists, then the
+// formation and automatic-casting bytes.
+func localPlayerCarry(t *testing.T, raw []byte) string {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	player := &doc.Objects[doc.Players[0]-1]
+	out := ""
+	for _, g := range player.Groups {
+		number, err := savedStructureValue(&g, "G1C")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out += fmt.Sprintf("group %d AI % x words % x path % x\n", number, documentRawBytes(t, &g, "G3C")[:76], documentRawBytes(t, &g, "G20"), documentRawBytes(t, &g, "G4C"))
+	}
+	p := documentRawBytes(t, player, sav.PlayerPreferenceName)
+	return out + fmt.Sprintf("formation %d casting %#x", p[sav.PlayerTailFormationByte], p[sav.PlayerAutoCastByte])
 }
 
 // Leaving the owner's mission 40 adds identity 23 through the party's add

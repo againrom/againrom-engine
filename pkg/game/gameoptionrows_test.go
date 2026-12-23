@@ -19,7 +19,7 @@ func TestGameOptionRowsHoldEveryOption(t *testing.T) {
 		"ShowTimeFlow":     "initial adopt read recorded apply caption",
 		"ShowAllHitPoints": "initial adopt read recorded apply caption",
 		"ShowFlyingHP":     "initial adopt read recorded apply caption",
-		"FormationMode":    "initial adopt read recorded apply queue caption",
+		"FormationMode":    "initial session remember adopt read recorded apply enter queue caption",
 		"WimpyMode":        "initial session remember adopt recorded apply enter queue caption",
 		"ShowPathfinding":  "initial session remember adopt read apply caption",
 		"Smoothing":        "initial graphics caption",

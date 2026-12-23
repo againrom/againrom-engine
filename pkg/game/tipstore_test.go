@@ -228,8 +228,8 @@ func TestFrontEndLoadOptionsCachesWimpyModeWithoutTouchingAWorld(t *testing.T) {
 	}
 	f := &FrontEnd{PersistenceContext: PersistenceContext{Options: s}}
 	f.LoadOptions()
-	if f.wimpyMode != wimpyModeHigh {
-		t.Fatalf("cached WimpyMode = %d, want High/%d", f.wimpyMode, wimpyModeHigh)
+	if f.labels.retreat != wimpyModeHigh {
+		t.Fatalf("cached WimpyMode = %d, want High/%d", f.labels.retreat, wimpyModeHigh)
 	}
 }
 

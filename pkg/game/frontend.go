@@ -519,10 +519,8 @@ type PersistenceContext struct {
 	// smoothingOff keeps the glyph-overlay preference (DIV-1385), negated.
 	smoothingOff smoothingSwitches
 
-	// wimpyMode is the current process preference label for Ctrl+W's next
-	// cycle. It is not simulation state and loading it never applies it to a
-	// world; parameter 3 remains the only threshold writer.
-	wimpyMode int
+	// labels are the retreat and formation settings the program holds.
+	labels sessionLabels
 }
 
 // arriveInTown is the town arrival: the campaign's own (CampaignSession.

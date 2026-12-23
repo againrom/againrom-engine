@@ -145,8 +145,16 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		leaf:     "/GameOptions/FlyingHP",
 		captions: gameOptionCaptions{label: "Show flying damage", lines: []int{78}}},
 	ui.GameOptionFormation: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
-		read:  func(mw *mapWorld) int { return mw.formationSetting() },
-		apply: func(mw *mapWorld, v int) { mw.enqueueFormation(int32(v)) },
+		session:  func(f *FrontEnd) int { return f.labels.formation.setting() },
+		remember: func(f *FrontEnd, v int) { f.labels.formation = holdSetting(v) },
+		read:     func(mw *mapWorld) int { return mw.formationSetting() },
+		apply:    func(mw *mapWorld, v int) { mw.enqueueFormation(int32(v)) },
+		enter: func(p *PersistenceContext, v int, present bool) {
+			p.labels.formation = 0
+			if present {
+				p.labels.formation = holdSetting(v)
+			}
+		},
 		queue: queuedParameter(sim.PlayerParameterFormation),
 		leaf:  "/GameOptions/Formation",
 		captions: gameOptionCaptions{label: "Formation Mode", choices: []string{"Off", "Auto", "On"},
@@ -154,17 +162,17 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	// The retreat label is the session's: the live map's Withdraw values
 	// stay the save's until an ordinary parameter-3 command runs.
 	ui.GameOptionRetreat: {initial: fixedValue(wimpyModeOff), adopt: adoptAny, recorded: true,
-		session:  func(f *FrontEnd) int { return f.wimpyMode },
-		remember: func(f *FrontEnd, v int) { f.wimpyMode = v },
+		session:  func(f *FrontEnd) int { return f.labels.retreat },
+		remember: func(f *FrontEnd, v int) { f.labels.retreat = v },
 		apply:    func(mw *mapWorld, v int) { mw.enqueueRetreat(v) },
 		// LOAD can have restored a different session label. The fresh
 		// profile's label is resolved before the application record exists:
 		// NewGameOpener adopts that record at commit, so a stale Wimpy value
 		// here would win again.
 		enter: func(p *PersistenceContext, v int, present bool) {
-			p.wimpyMode = wimpyModeOff
+			p.labels.retreat = wimpyModeOff
 			if present {
-				p.wimpyMode = v
+				p.labels.retreat = v
 			}
 		},
 		queue: queuedParameter(sim.PlayerParameterRetreat),
@@ -397,6 +405,9 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	} else if live == nil && r.leaf != "" && f.Town != nil {
 		f.Town.leaves = withLeaf(f.Town.leaves, r.leaf, func(int32) int32 { return int32(value) })
 	}
+	if !onMap && f.Town != nil {
+		f.Town.second.takeTownOption(o, value)
+	}
 	return nil
 }
 
@@ -418,13 +429,16 @@ func (p *PersistenceContext) applyFreshGameOptions(mw *mapWorld, incoming []mapl
 }
 
 // enterFreshGameOptions is a network session's fresh door: the local part
-// only, from the profile.
+// only, from the profile. The program keeps the formation the player chose
+// before the session, whose own comes with its commands.
 func (p *PersistenceContext) enterFreshGameOptions(mw *mapWorld) error {
 	values, present, err := p.Options.gameOptions()
 	if err != nil {
 		return fmt.Errorf("read game options: %w", err)
 	}
+	held := p.labels.formation
 	p.enterGameOptions(mw, values, present)
+	p.labels.formation = held
 	return nil
 }
 
@@ -482,13 +496,16 @@ func (p *PersistenceContext) ensureGameOptionApplication(mw *mapWorld) {
 	}
 	view := localOnlyApplicationView(mw.view.SaveApplication())
 	mw.applicationState = &SnapshotApplicationState{LocalOnly: true, Version: applicationStateVersion,
-		View: view, Baseline: view, WimpyBaseline: p.wimpyMode,
-		Original: OriginalStateData{Wimpy: int32(p.wimpyMode), Formation: int32(mw.formationSetting())}}
+		View: view, Baseline: view, WimpyBaseline: p.labels.retreat,
+		Original: OriginalStateData{Wimpy: int32(p.labels.retreat), Formation: int32(mw.formationSetting())}}
 }
 
 func (mw *mapWorld) formationSetting() int {
 	mode, _ := mw.world.CommandFormationMode(mw.localSlot)
 	value := int(sim.FormationSettingOfMode(mode))
+	if mw.shownFormation != 0 {
+		value = mw.shownFormation.setting()
+	}
 	if y, queued := mw.queuedParameter(sim.PlayerParameterFormation); queued {
 		value = int(y)
 		if value < 0 || value > 2 {

@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 func secondCatalogAt(l currentSecondLocation) int {
@@ -131,6 +132,52 @@ func (k *secondKeptRecords) validate() error {
 		return fmt.Errorf("current second campaign keeps malformed record fields")
 	}
 	return nil
+}
+
+// takePlayerPreference keeps the formation and the automatic casting the
+// local Player's block holds when he leaves mission w: the town uses the same
+// Player, and its entry sends neither (R2-ENGINE-5506).
+func (c *secondCampaign) takePlayerPreference(w *sim.World, slot uint32) {
+	mode, found := w.CommandFormationMode(slot)
+	if !found {
+		mode = newPlayerFormation
+	}
+	c.keepPreference(sav.PlayerTailFormationByte, mode)
+	c.keepPreference(sav.PlayerAutoCastByte, byte(w.AutoCast(slot)))
+}
+
+// takeTownOption keeps what OK in the town's Game Options sends for the same
+// two bytes (R2-ENGINE-5286, R2-ENGINE-5280).
+func (c *secondCampaign) takeTownOption(o ui.GameOption, value int) {
+	switch o {
+	case ui.GameOptionFormation:
+		c.keepPreference(sav.PlayerTailFormationByte, sim.FormationModeOfSetting(int32(value)))
+	case ui.GameOptionAutoCast:
+		c.keepPreference(sav.PlayerAutoCastByte, byte(sim.DefaultAutoCast.WithLevel(sim.AutoCastLevel(value))))
+	}
+}
+
+// keepPreference writes one byte of the local Player's kept block.
+func (c *secondCampaign) keepPreference(at int, value byte) {
+	if c == nil {
+		return
+	}
+	if c.kept = c.kept.clone(); c.kept == nil {
+		c.kept = &secondTailKept{Pairs: slices.Clone(secondNewPairs)}
+	}
+	if c.kept.Records == nil {
+		c.kept.Records = &secondKeptRecords{}
+	}
+	var tail [sav.PlayerTailLen]byte
+	next := sav.BuiltPlayerPreference(tail[:])
+	switch held := c.kept.Records.Preference; len(held) {
+	case len(next):
+		copy(next[:], held)
+	case len(next) - sav.PlayerTailLen:
+		copy(next[sav.PlayerTailLen:], held)
+	}
+	next[at] = value
+	c.kept.Records.Preference = next[:]
 }
 
 // playerTable is the local Player's table as the other Players' are held.

@@ -72,6 +72,10 @@ func (firstCampaignRules) difficultyRecord(d mapload.Difficulty) (uint32, bool) 
 
 func (firstCampaignRules) loadsCharacterName() bool { return false }
 
+func (firstCampaignRules) loadKeepsProgramOptions() bool { return false }
+
+func (firstCampaignRules) carriesMissionGroups() bool { return false }
+
 func (firstCampaignRules) ownsGame(g base.Game) error {
 	if base.SameGame(g, base.GameROM1) {
 		return nil
