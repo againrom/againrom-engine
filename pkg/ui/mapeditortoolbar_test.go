@@ -605,11 +605,13 @@ func TestMapEditorGenerateAndAddDoWhatTheirRowsDid(t *testing.T) {
 		if err := byKey.Key(key); err != nil {
 			t.Fatal(err)
 		}
-		if byRow.prompt.kind != promptSeed || byRow.prompt.path != byKey.prompt.path {
+		if byRow.prompt.kind != byKey.prompt.kind || byRow.prompt.path != byKey.prompt.path {
 			t.Fatalf("the %s row opened prompt %d %q", key, byRow.prompt.kind, byRow.prompt.path)
 		}
-		_ = byRow.Key("enter")
-		_ = byKey.Key("enter")
+		if key == "randomheights" {
+			_ = byRow.Key("enter")
+			_ = byKey.Key("enter")
+		}
 		if w, g := toolState(byKey, keyHost.calls), toolState(byRow, rowHost.calls); w != g || len(rowHost.calls.lines) != 1 {
 			t.Fatalf("the %s row differs from its key\n got  %s\n want %s", key, g, w)
 		}

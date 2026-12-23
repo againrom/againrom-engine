@@ -327,6 +327,11 @@ type brushState struct {
 
 	radiusSet bool
 
+	// relief is the random heights settings of the last Apply, once
+	// reliefSet.
+	relief    Relief
+	reliefSet bool
+
 	// pools are the variants each terrain's random fill draws from (its
 	// BrushFill.Pool), mask the cells a terrain stroke may change; both kept
 	// for the session. variantTop is the variants grid's first shown row and

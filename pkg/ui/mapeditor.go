@@ -474,7 +474,6 @@ type MapEditor struct {
 	input                       editorInputState
 	place                       placeGrid
 	relations                   relationMatrix
-	lastSeed                    uint32 // the seed the last whole-map command took
 	panels                      editorPanels
 	kept                        map[string]image.Point // the size each keeping list window was dragged to, by window name; outside editorChrome, so a cancelled window does not take it back
 	catalogMods                 catalogModList         // the mods the Map window's Mods block lists, read when the window opens
@@ -978,7 +977,7 @@ func (e *MapEditor) Update() error {
 			_ = e.Key("report")
 		}
 	}
-	if native.justPressed(ebiten.KeyTab) && (e.prompt.fields() || e.objectTyping() || e.nativeUnitWindow() && !e.objectHidden) {
+	if native.justPressed(ebiten.KeyTab) && (e.prompt.fields() || e.prompt.kind == promptRelief || e.objectTyping() || e.nativeUnitWindow() && !e.objectHidden) {
 		_ = e.Key("tab")
 	}
 	canvas := e.mcpCanvas(native.canvas)

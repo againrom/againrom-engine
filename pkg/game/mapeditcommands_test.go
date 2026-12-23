@@ -49,18 +49,27 @@ func newMapWindow(t *testing.T, x *MapInspector, w int) *ui.MapEditor {
 	return e
 }
 
-// typeSeed answers the open seed prompt with seed.
-func typeSeed(t *testing.T, e *ui.MapEditor, key string, seed int) {
+// fixSeed makes every random fill and whole-map command of the test draw from
+// seed.
+func fixSeed(t *testing.T, seed uint64) {
+	old := strokeSeed
+	t.Cleanup(func() { strokeSeed = old })
+	strokeSeed = func() uint64 { return seed }
+}
+
+// runRandom runs the whole-map command key from seed: random terrain at once,
+// random heights through its window's Apply.
+func runRandom(t *testing.T, e *ui.MapEditor, key string, seed uint64) {
 	t.Helper()
+	fixSeed(t, seed)
 	if err := e.Key(key); err != nil {
 		t.Fatal(err)
 	}
-	for range 12 {
-		_ = e.Key("backspace")
-	}
-	e.TextInput(strconv.Itoa(seed))
-	if err := e.Key("enter"); err != nil {
-		t.Fatal(err)
+	if key == "randomheights" {
+		if err := e.Key("enter"); err != nil {
+			t.Fatal(err)
+		}
+		_ = e.Key("escape")
 	}
 }
 
@@ -235,13 +244,13 @@ func TestMapEditorCommandsMatchTheWindowRoutes(t *testing.T) {
 		}, func(t *testing.T, e *ui.MapEditor) []commandCall {
 			return []commandCall{{"paint", map[string]any{"plane": "passability", "value": 1, "cells": strokeCells}}}
 		}},
-		{"randomize terrain", plain, func(t *testing.T, e *ui.MapEditor) { typeSeed(t, e, "randomterrain", 7) },
+		{"randomize terrain", plain, func(t *testing.T, e *ui.MapEditor) { runRandom(t, e, "randomterrain", 7) },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"randomize", map[string]any{"plane": "terrain", "seed": 7}}}
+				return []commandCall{{"randomize", map[string]any{"plane": "terrain"}}}
 			}},
-		{"randomize heights", plain, func(t *testing.T, e *ui.MapEditor) { typeSeed(t, e, "randomheights", 9) },
+		{"randomize heights", plain, func(t *testing.T, e *ui.MapEditor) { runRandom(t, e, "randomheights", 9) },
 			func(t *testing.T, e *ui.MapEditor) []commandCall {
-				return []commandCall{{"randomize", map[string]any{"plane": "heights", "seed": 9}}}
+				return []commandCall{{"randomize", map[string]any{"plane": "heights"}}}
 			}},
 		{"set_map_field", func(t *testing.T) *ui.MapEditor { _, e := workspaceFixture(t); return e }, func(t *testing.T, e *ui.MapEditor) {
 			if err := workspaceField(e, "metadata", 0, "Карта"); err != nil {

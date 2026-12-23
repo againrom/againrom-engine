@@ -295,7 +295,7 @@ func TestEditorInputsUseOneModel(t *testing.T) {
 	}{
 		{"open-path", promptOpen, ""}, {"save-path", promptSave, ""},
 		{"new-map-size", promptRectangle, ""}, {"forest-density", promptForestShare, ""},
-		{"random-seed", promptSeed, "randomterrain"}, {"new-map-height", promptNewMode, ""},
+		{"new-map-height", promptNewMode, ""},
 		{"record-field", promptField, ""}, {"item-recipe", promptItemRecipe, ""},
 		{"metadata", promptWorkspace, "metadata"}, {"page-file", promptWorkspace, "pages"},
 		{"page-body", promptWorkspace, "pages"}, {"package-folder", promptWorkspace, "package"},
@@ -311,7 +311,7 @@ func TestEditorInputsUseOneModel(t *testing.T) {
 			if e.prompt.path != "one три" {
 				t.Fatal("model route", e.prompt.path)
 			}
-			if c.kind == promptSeed || c.kind == promptNewMode {
+			if c.kind == promptNewMode {
 				s, _ := e.promptSpec()
 				if len(s.Rows) != 1 || s.Rows[0].Edit == nil {
 					t.Fatal("input has no shared drawing or pointer selection route")

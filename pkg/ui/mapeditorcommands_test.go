@@ -98,7 +98,7 @@ func TestEditorCommandToolsRefuseBadArgumentsAndKeepTheMap(t *testing.T) {
 		{"move_record", map[string]any{}}, {"move_record", unit(map[string]any{"y": "drop"})}, {"move_record", unit(map[string]any{"typo": 1})},
 		{"move_record", unit(map[string]any{"x": nil})}, {"move_record", unit(map[string]any{"x": "one"})}, {"move_record", unit(map[string]any{"x": 50})},
 		{"move_record", unit(map[string]any{"index": 99})}, {"paint", map[string]any{"plane": "lava", "cells": [][]int{{1, 1}}}},
-		{"new_map", map[string]any{"width": 0, "height": 32}}, {"undo", map[string]any{"steps": 1}}, {"randomize", map[string]any{"plane": "terrain", "seed": -1}},
+		{"new_map", map[string]any{"width": 0, "height": 32}}, {"undo", map[string]any{"steps": 1}}, {"randomize", map[string]any{"plane": "terrain", "seed": 1}},
 		{"set_map_field", map[string]any{"scope": "package", "key": "folder", "value": "x"}}, {"record", map[string]any{"kind": "Unit", "index": 99}},
 		{"move_records", map[string]any{"records": []any{}, "dx": 1, "dy": 0}}, {"set_units_group", map[string]any{"units": []int{3}, "group": -2}},
 		{"write_message", map[string]any{"parts": []any{map[string]any{"body": "x"}}}}, {"add_box_area", map[string]any{"area": []int{3, 3, 1, 1}}},

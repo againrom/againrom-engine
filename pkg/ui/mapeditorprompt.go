@@ -10,8 +10,7 @@ import (
 
 // promptWords are the word ids of a typed prompt's title, the name of what
 // it asks for, and of its title help, what to type; promptHelp puts the
-// keys after the help. A field prompt not listed takes both from its field,
-// and the seed prompt its title from the command (seedTitle).
+// keys after the help. A field prompt not listed takes both from its field.
 var promptWords = map[promptKind]struct{ title, help string }{
 	promptOpen:        {"editor.prompt.open", "editor.prompt.open.help"},
 	promptOpenAny:     {"editor.prompt.openany", "editor.prompt.openany.help"},
@@ -19,15 +18,12 @@ var promptWords = map[promptKind]struct{ title, help string }{
 	promptItemRecipe:  {"editor.prompt.recipe", "editor.prompt.recipe.help"},
 	promptRectangle:   {"editor.prompt.newmap", "editor.prompt.newmap.help"},
 	promptForestShare: {"editor.prompt.share", "editor.prompt.share.help"},
-	promptSeed:        {"", "editor.prompt.seed.help"},
+	promptRelief:      {"editor.prompt.randomheights", "editor.relief.help"},
 	promptMapsFolder:  {"editor.mod.addmaps.title", ""},
 }
 
 // promptTitle is a typed prompt's title: the name of what it asks for.
 func (e *MapEditor) promptTitle() string {
-	if e.prompt.kind == promptSeed {
-		return e.seedTitle()
-	}
 	if e.prompt.kind == promptVariableLabel {
 		return fmt.Sprintf(e.word("editor.labels.title"), e.prompt.register)
 	}

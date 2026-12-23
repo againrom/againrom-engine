@@ -14,7 +14,7 @@ import (
 func TestHostAreaCopyOfChosenLayersPastesOnlyThose(t *testing.T) {
 	for _, chosen := range []ui.CopyLayers{ui.CopyObjects, ui.CopyHeights} {
 		s := openNewHost(t, "new/48x48")
-		if _, err := s.RandomHeights(3); err != nil {
+		if _, err := s.RandomHeights(s.ReliefDefaults()); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.change(func(m *mapedit.Editor) (bool, error) {

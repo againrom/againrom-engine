@@ -105,7 +105,7 @@ func TestSecondMapRandomHeightsKeepTheEdgeRing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed, err := e.RandomizeHeights(source(7)); err != nil || !changed {
+	if changed, err := e.RandomizeHeights(source(7), mapedit.Relief{}); err != nil || !changed {
 		t.Fatalf("random heights: %v %v", changed, err)
 	}
 	got, err := alm.OpenFormat(e.Bytes(), alm.SecondFormat)

@@ -21,7 +21,7 @@ func objectDragEditor(t *testing.T, objects map[image.Point]uint8) (*ui.MapEdito
 		t.Fatal(err)
 	}
 	s := doc.Edits.(*mapInspectionEdits)
-	if _, err := s.RandomHeights(5); err != nil {
+	if _, err := s.RandomHeights(s.ReliefDefaults()); err != nil {
 		t.Fatal(err)
 	}
 	doc, err = s.change(func(m *mapedit.Editor) (bool, error) {

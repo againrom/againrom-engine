@@ -13,23 +13,44 @@ import (
 	"againrom/pkg/ui"
 )
 
-// seedSource is the random source a whole-map command draws from for seed:
-// the brush's own seeded source, so one seed on one map gives one map.
-func seedSource(seed uint32) func(int) int { return random.NewGo(int64(seed)).Intn }
+// clockSource is the random source a whole-map command draws from: the
+// random fill's own clock seed, so every run draws another result.
+func clockSource() func(int) int { return random.NewGo(int64(strokeSeed())).Intn }
 
-// RandomTerrain draws every tile word anew among its look-alikes from seed,
-// as one edit (TERR-248).
-func (s *mapInspectionEdits) RandomTerrain(seed uint32) (_ *ui.InspectionDocument, said error) {
+// RandomTerrain draws every tile word anew among its look-alikes, as one
+// edit (TERR-248).
+func (s *mapInspectionEdits) RandomTerrain() (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	blends := groupBlends(s.inspector.table)
-	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeTerrain(seedSource(seed), blends) })
+	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeTerrain(clockSource(), blends) })
 }
 
-// RandomHeights lays a random relief over the height plane from seed, as one
+// RandomHeights lays a random relief over the height plane as r says, as one
 // edit (DIV-4013).
-func (s *mapInspectionEdits) RandomHeights(seed uint32) (_ *ui.InspectionDocument, said error) {
+func (s *mapInspectionEdits) RandomHeights(r ui.Relief) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
-	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeHeights(seedSource(seed)) })
+	if err := s.CheckRelief(r); err != nil {
+		return nil, err
+	}
+	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeHeights(clockSource(), mapedit.Relief(r)) })
+}
+
+// ReliefDefaults is the settings the random heights start from.
+func (s *mapInspectionEdits) ReliefDefaults() ui.Relief { return ui.Relief(mapedit.DefaultRelief()) }
+
+// CheckRelief refuses a setting of r outside its bounds, in words.
+func (s *mapInspectionEdits) CheckRelief(r ui.Relief) (said error) {
+	defer s.worded(&said)
+	err := mapedit.Relief(r).Check()
+	var bad *mapedit.ReliefError
+	if !errors.As(err, &bad) {
+		return err
+	}
+	name := func(key string) string { return s.inspector.word("editor.relief." + key) }
+	if bad.Above != "" {
+		return wordErr("editor.err.relief.order", name(bad.Field), name(bad.Above))
+	}
+	return wordErr("editor.err.relief.range", name(bad.Field), bad.Min, bad.Max)
 }
 
 // ResizeMap gives the map r's sides through the map size builder as one

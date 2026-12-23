@@ -253,7 +253,7 @@ func TestMapEditorMCPRefusesTheBorderRingForPlacements(t *testing.T) {
 	if bad := tool("paint", map[string]any{"plane": "height", "value": 2, "cells": [][]int{{4, 4}}, "verbose": nil}); !bad.IsError {
 		t.Fatal("paint accepted a null verbose flag")
 	}
-	r = commandReport(t, must("randomize", map[string]any{"plane": "heights", "seed": 17}))
+	r = commandReport(t, must("randomize", map[string]any{"plane": "heights"}))
 	if r["changed"] != true || r["cells"] != nil || r["cells_box"] == nil {
 		t.Fatalf("randomize without verbose reports %v", r)
 	}

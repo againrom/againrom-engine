@@ -131,7 +131,7 @@ func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	if _, ok := ui.Seam[ui.InspectionWholeMap](host); !ok {
 		t.Fatal("the whole-map seam is not offered")
 	}
-	if d, err := host.RandomHeights(3); err != nil || d == nil {
+	if d, err := host.RandomHeights(host.ReliefDefaults()); err != nil || d == nil {
 		t.Fatalf("random heights: %v", err)
 	}
 	got := paintedSecond(t, host)

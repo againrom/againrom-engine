@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/random"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -68,25 +69,31 @@ func TestNewMapSourceCarriesTheStartingHeight(t *testing.T) {
 	}
 }
 
-// The whole-map commands through the host: one seed gives one map, another
-// seed another, each is one undo step, and the seed reaches the model's
-// source as the brush's seeded source.
+// The whole-map commands through the host: one clock seed gives one map,
+// another seed another, each is one undo step, and the seed reaches the
+// model's source as the brush's seeded source.
 func TestHostWholeMapCommandsFollowTheSeed(t *testing.T) {
 	for _, run := range []struct {
 		name string
-		call func(*mapInspectionEdits, uint32) (*ui.InspectionDocument, error)
+		call func(*mapInspectionEdits) (*ui.InspectionDocument, error)
 		draw func(*mapedit.Editor, func(int) int) (bool, error)
 	}{
 		{"terrain", (*mapInspectionEdits).RandomTerrain, func(e *mapedit.Editor, src func(int) int) (bool, error) { return e.RandomizeTerrain(src, nil) }},
-		{"heights", (*mapInspectionEdits).RandomHeights, (*mapedit.Editor).RandomizeHeights},
+		{"heights", func(s *mapInspectionEdits) (*ui.InspectionDocument, error) {
+			return s.RandomHeights(s.ReliefDefaults())
+		},
+			func(e *mapedit.Editor, src func(int) int) (bool, error) {
+				return e.RandomizeHeights(src, mapedit.Relief{})
+			}},
 	} {
 		a, b, c := openNewHost(t, "new/48x48"), openNewHost(t, "new/48x48"), openNewHost(t, "new/48x48")
 		before := a.model.Bytes()
 		for _, s := range []struct {
 			h    *mapInspectionEdits
-			seed uint32
+			seed uint64
 		}{{a, 9}, {b, 9}, {c, 10}} {
-			if d, err := run.call(s.h, s.seed); err != nil || d == nil {
+			fixSeed(t, s.seed)
+			if d, err := run.call(s.h); err != nil || d == nil {
 				t.Fatalf("%s seed %d: %v %v", run.name, s.seed, d, err)
 			}
 		}
@@ -97,7 +104,7 @@ func TestHostWholeMapCommandsFollowTheSeed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := run.draw(want, seedSource(9)); err != nil || !bytes.Equal(want.Bytes(), a.model.Bytes()) {
+		if _, err := run.draw(want, random.NewGo(9).Intn); err != nil || !bytes.Equal(want.Bytes(), a.model.Bytes()) {
 			t.Fatalf("%s: the host's map is not the model's for seed 9 (%v)", run.name, err)
 		}
 		if _, err := a.Undo(); err != nil || !bytes.Equal(a.model.Bytes(), before) {
@@ -110,7 +117,7 @@ func TestHostWholeMapCommandsFollowTheSeed(t *testing.T) {
 // the target cell as one undo step, and the clip counts the patch.
 func TestHostAreaCopyPastesTheTerrain(t *testing.T) {
 	s := openNewHost(t, "new/48x48")
-	if _, err := s.RandomHeights(3); err != nil {
+	if _, err := s.RandomHeights(s.ReliefDefaults()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.change(func(m *mapedit.Editor) (bool, error) {

@@ -70,9 +70,8 @@ const (
 	promptScriptForm
 	// promptForestShare asks for the Forest brush's density in per cent.
 	promptForestShare
-	// promptSeed asks for the seed of a whole-map command; scope is the
-	// command's key.
-	promptSeed
+	// promptRelief is the random heights window.
+	promptRelief
 	// promptTestParty asks who plays the map before a test play.
 	promptTestParty
 	// promptMapsFolder takes a path for a row of the mod window where the host
@@ -139,6 +138,8 @@ type editorPrompt struct {
 	pick *modPick
 	// layers is what a promptCopyLayers holds.
 	layers *copyPrompt
+	// relief is what the random heights window holds.
+	relief *reliefPrompt
 	// crop is what a promptPictureCrop holds.
 	crop *cropPrompt
 }

@@ -61,9 +61,6 @@ var promptScreens = []struct {
 	{"newmap", func(e *MapEditor) { e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80"}) }},
 	{"recipe", func(e *MapEditor) { e.selected = viewsSack; _ = e.Key("recipe") }},
 	{"forest", func(e *MapEditor) { e.openPrompt(editorPrompt{kind: promptForestShare, path: "40"}) }},
-	{"seed", func(e *MapEditor) {
-		e.openPrompt(editorPrompt{kind: promptSeed, scope: "randomterrain", path: "1"})
-	}},
 	{"message", func(e *MapEditor) {
 		e.message = strings.TrimSpace(strings.Repeat(e.plainWord("editor.recipe.created")+" ", 120))
 	}},
@@ -230,7 +227,7 @@ func TestFieldPromptBuildersHoldNoEnglishLiteral(t *testing.T) {
 	builders := map[string]bool{
 		"promptSpecBase": false, "promptTitle": false, "promptHelp": false, "promptRows": false,
 		"promptChoiceRows": false, "fieldTitle": false, "recipeItemField": false, "textsInsideRow": false,
-		"pathFallback": false, "seedTitle": false, "keptError": false, "setItemRecipe": false, "keyRecords": false,
+		"pathFallback": false, "keptError": false, "setItemRecipe": false, "keyRecords": false,
 	}
 	english := func(n ast.Node, where string, fset *token.FileSet) {
 		ast.Inspect(n, func(n ast.Node) bool {

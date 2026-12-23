@@ -139,7 +139,7 @@ func TestRandomHeightsFollowsItsSeedAndWritesOnlyHeights(t *testing.T) {
 	run := func(seed int64) (*mapedit.Editor, []byte) {
 		m := terrainMap(t)
 		before := m.Bytes()
-		changed, err := m.RandomizeHeights(source(seed))
+		changed, err := m.RandomizeHeights(source(seed), mapedit.Relief{})
 		if err != nil || !changed {
 			t.Fatalf("seed %d: changed %v, %v", seed, changed, err)
 		}
@@ -180,7 +180,7 @@ func TestWholeMapCommandsRefuseNoSource(t *testing.T) {
 	if _, err := m.RandomizeTerrain(nil, nil); err == nil {
 		t.Fatal("random terrain ran without a source")
 	}
-	if _, err := m.RandomizeHeights(nil); err == nil {
+	if _, err := m.RandomizeHeights(nil, mapedit.Relief{}); err == nil {
 		t.Fatal("random heights ran without a source")
 	}
 	if !bytes.Equal(m.Bytes(), before) || m.CanUndo() {

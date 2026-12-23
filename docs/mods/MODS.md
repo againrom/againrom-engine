@@ -4000,14 +4000,19 @@ After the size, N asks for the starting height, 0..126, 64 by default; every
 height cell of the new map holds it, and another number is refused with the
 question kept. From a terminal, `-new 32x32/altitude40` gives the same.
 
-Ctrl+E (Tools: Random terrain) asks for a seed and redraws every cell's tile
-among the tiles that show the same terrain and the same corners, so no
-transition moves; a cell of a mod's terrain group stays as it is.
-Ctrl+Shift+R (Tools: Random heights) asks for a seed and lays
-one hill or hollow per 64 cells over the heights the map has, through the
-height brush. The prompt offers the last seed plus one; the same seed on the
-same map gives the same map. Each command changes only its own plane and is
-one undo step. Drag a selection box on the map and
+Ctrl+E (Tools: Random terrain) redraws every cell's tile at once among the
+tiles that show the same terrain and the same corners, so no transition moves;
+a cell of a mod's terrain group stays as it is. Ctrl+Shift+R (Tools: Random
+heights) opens a window that lays random hills and hollows through the height
+brush. Its settings, with their defaults: cells per hill (64), hill radius from
+and to (3 and 8), hill height from and to (8 and 32), hollows in percent (50),
+hill shape (smooth slope or flat step), start from the present heights or from
+an even height (64), lowest and highest height of the result (0 and 127). Apply
+keeps the window open; another Apply replaces the last relief of the window.
+Defaults restores the numbers above. The settings are kept like the brush
+settings, while the map is open. Every run gives another result. Each command
+changes only its own plane and is one undo step. Drag a selection box on the
+map and
 release it: Ctrl+C then copies the tiles, heights and objects (trees and
 other cell objects) under the box together with the records it selects.
 Ctrl+V with the pointer on a cell writes the patch with its top-left corner

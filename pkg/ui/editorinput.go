@@ -113,13 +113,13 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 	}
 	if e.prompt.open() {
 		switch e.prompt.kind {
-		case promptOpen, promptOpenAny, promptSave, promptRectangle, promptForestShare, promptSeed, promptNewMode, promptField, promptItemRecipe, promptWorkspace, promptMapsFolder, promptVariableLabel, promptModChoice:
+		case promptOpen, promptOpenAny, promptSave, promptRectangle, promptForestShare, promptRelief, promptNewMode, promptField, promptItemRecipe, promptWorkspace, promptMapsFolder, promptVariableLabel, promptModChoice:
 		default:
 			return nil, p, key
 		}
 		target = &e.prompt.path
 		key = fmt.Sprintf("%d/%s/%d", e.prompt.kind, e.prompt.scope, e.prompt.field)
-		if e.prompt.kind == promptForestShare || e.prompt.kind == promptSeed || e.prompt.kind == promptNewMode {
+		if e.prompt.kind == promptForestShare || e.prompt.kind == promptRelief || e.prompt.kind == promptNewMode {
 			p.limit, p.bytes = 64, editorNumericBytes
 		}
 		if e.prompt.kind == promptRectangle {

@@ -24,7 +24,7 @@ import (
 func TestSecondMapRandomTerrainRuns(t *testing.T) {
 	_, host, _ := secondBrushHost(t)
 	before := host.model.Bytes()
-	d, err := host.RandomTerrain(3)
+	d, err := host.RandomTerrain()
 	if err != nil || d == nil {
 		t.Fatalf("random terrain on a second-game map: %v", err)
 	}

@@ -52,7 +52,7 @@ func init() {
 			return nil
 		}},
 		promptForestShare: {accept: func(e *MapEditor) error { e.setForestShare(e.prompt.path); return nil }},
-		promptSeed:        {accept: func(e *MapEditor) error { return e.applyRandom(e.prompt.path) }},
+		promptRelief:      {(*MapEditor).reliefSpec, plain((*MapEditor).reliefPress), (*MapEditor).reliefApply},
 		promptSave:        {accept: pathAccept((*MapEditor).saveAs)},
 		promptOpen:        {accept: pathAccept((*MapEditor).Open)},
 		promptOpenAny: {accept: func(e *MapEditor) error {

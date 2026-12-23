@@ -102,6 +102,11 @@ func (e *MapEditor) recordKey(key string) error {
 	if key == "tab" && e.prompt.kind == promptPlace {
 		return nil
 	}
+	if key == "tab" && e.prompt.kind == promptRelief {
+		// The next number field the window shows.
+		e.reliefFocus((e.prompt.field + 1) % len(reliefNumbers))
+		return nil
+	}
 	if key == "tab" {
 		fields := e.promptFields()
 		if len(fields) > 0 {

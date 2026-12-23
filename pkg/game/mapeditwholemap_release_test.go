@@ -26,20 +26,13 @@ func terrainFrame(t *testing.T, x *MapInspector, e *ui.MapEditor, name string) {
 	writeEditorFrame(t, e, filepath.Join(dir, installLanguage(x)+"-"+name+".png"), dir != "", image.Rectangle{})
 }
 
-// runSeeded runs the whole-map command key through its seed prompt with seed
-// typed in, and returns the map's bytes afterwards.
-func runSeeded(t *testing.T, e *ui.MapEditor, key, seed string) []byte {
+// runSeeded runs the whole-map command key from seed and returns the map's
+// bytes afterwards.
+func runSeeded(t *testing.T, e *ui.MapEditor, key string, seed uint64) []byte {
 	t.Helper()
-	if err := e.Key(key); err != nil {
-		t.Fatal(err)
-	}
-	_ = e.Key("clear")
-	e.TextInput(seed)
-	if err := e.Key("enter"); err != nil {
-		t.Fatal(err)
-	}
+	runRandom(t, e, key, seed)
 	if e.Message() != "" {
-		t.Fatalf("%s seed %s: %s", key, seed, e.Message())
+		t.Fatalf("%s seed %d: %s", key, seed, e.Message())
 	}
 	return slices.Clone(e.Document().SourceBytes)
 }
@@ -95,17 +88,19 @@ func TestReleaseMapEditorWholeMapCommandsFollowTheSeed(t *testing.T) {
 	}{{"randomterrain", true, false, false}, {"randomheights", false, true, false}} {
 		e := openBrushEditor(t, x, "scenario/10.alm")
 		before := slices.Clone(e.Document().SourceBytes)
-		_ = e.Key(c.key)
-		terrainFrame(t, x, e, c.key+"-seed")
-		_ = e.Key("escape")
-		a := runSeeded(t, e, c.key, "1")
+		if c.heights {
+			_ = e.Key(c.key)
+			terrainFrame(t, x, e, c.key+"-window")
+			_ = e.Key("escape")
+		}
+		a := runSeeded(t, e, c.key, 1)
 		_ = e.Key("undo")
 		if !bytes.Equal(e.Document().SourceBytes, before) {
 			t.Fatalf("%s: one undo did not give back the map", c.key)
 		}
-		b := runSeeded(t, e, c.key, "1")
+		b := runSeeded(t, e, c.key, 1)
 		_ = e.Key("undo")
-		other := runSeeded(t, e, c.key, "2")
+		other := runSeeded(t, e, c.key, 2)
 		if bytes.Equal(a, before) || !bytes.Equal(a, b) || bytes.Equal(a, other) {
 			t.Fatalf("%s: changed %v, seed 1 twice equal %v, seeds 1 and 2 equal %v", c.key, !bytes.Equal(a, before), bytes.Equal(a, b), bytes.Equal(a, other))
 		}
@@ -299,7 +294,7 @@ func TestReleaseMapEditorHeightNumbers(t *testing.T) {
 		t.Fatal("no height numbers zoomed in")
 	}
 	terrainFrame(t, x, e, "heights-on")
-	runSeeded(t, e, "randomheights", "5")
+	runSeeded(t, e, "randomheights", 5)
 	_, after := e.HeightLabels()
 	if len(after) == 0 || slices.Equal(before, after) {
 		t.Fatalf("the numbers did not follow the edit: %d before, %d after", len(before), len(after))

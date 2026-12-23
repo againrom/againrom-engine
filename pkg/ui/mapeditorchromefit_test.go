@@ -72,8 +72,8 @@ func TestEditorToolsMenuShowsLastRowWithoutScrolling(t *testing.T) {
 		t.Fatal("the last action is not on the first page")
 	}
 	chromeClick(e, center(r))
-	if e.prompt.kind != promptSeed || e.prompt.scope != "randomheights" {
-		t.Fatalf("last row opened prompt %d for %q", e.prompt.kind, e.prompt.scope)
+	if e.prompt.kind != promptRelief {
+		t.Fatalf("last row opened prompt %d", e.prompt.kind)
 	}
 }
 

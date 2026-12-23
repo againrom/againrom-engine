@@ -13,7 +13,7 @@ import (
 func reliefMap(t *testing.T) *mapedit.Editor {
 	t.Helper()
 	m := terrainMap(t)
-	if _, err := m.RandomizeHeights(source(3)); err != nil {
+	if _, err := m.RandomizeHeights(source(3), mapedit.Relief{}); err != nil {
 		t.Fatal(err)
 	}
 	again, err := mapedit.New(m.Bytes())

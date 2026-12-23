@@ -339,8 +339,8 @@ func editorCommandRows() []editorCommand {
 		typedCommand("set_map_field", "Set a map property, as the Metadata (M) and Pages (X) prompts and the mod package window (W) do; map_fields lists the keys",
 			[]commandArg{req("scope", textArg("Field group", "metadata", "pages", "package")), req("key", textArg("Field key")), req("value", textArg("Value as typed"))},
 			(*MapEditor).decodeMapField, (*MapEditor).commandSetMapField),
-		typedCommand("randomize", "Redraw the whole map's terrain or heights from seed, as Ctrl+E and Ctrl+Shift+R do",
-			[]commandArg{req("plane", textArg("What to redraw", "terrain", "heights")), req("seed", intArg("Seed, 0..4294967295")), opt("verbose", verboseArg())},
+		typedCommand("randomize", "Redraw terrain or heights at random (Ctrl+E, Ctrl+Shift+R). Settings: heights only; sizes are radii",
+			append([]commandArg{req("plane", textArg("What to redraw", "terrain", "heights")), opt("verbose", verboseArg())}, reliefArgs()...),
 			(*MapEditor).decodeRandomize, (*MapEditor).commandRandomize),
 		typedCommand("resize_map", "Give the open map width x height cells as one edit and one undo step. The old tiles, heights and objects keep their place at anchor; a new cell holds the new map's tile and height and no object. "+
 			"Every unit, structure, sack, trap with its source and target cells, script cell and area, and music area moves with the old cells. "+
@@ -830,10 +830,11 @@ func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
 	return change, err
 }
 
-// wholeMap is a whole-map redraw: heights when Heights, else terrain.
+// wholeMap is a whole-map redraw: heights as Relief says when Heights, else
+// terrain.
 type wholeMap struct {
 	Heights bool
-	Seed    uint32
+	Relief  Relief
 }
 
 func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
@@ -843,9 +844,9 @@ func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
 	}
 	run := h.RandomTerrain
 	if w.Heights {
-		run = h.RandomHeights
+		run = func() (*InspectionDocument, error) { return h.RandomHeights(w.Relief) }
 	}
-	next, err := run(w.Seed)
+	next, err := run()
 	if err != nil {
 		return editorChange{}, err
 	}
@@ -1733,10 +1734,34 @@ func (e *MapEditor) decodeResizeMap(raw json.RawMessage) (MapResize, error) {
 	return MapResize{Width: a.Width, Height: a.Height, Anchor: image.Pt(at%3, at/3), Crop: a.Crop, Dry: a.Dry}, nil
 }
 
+// reliefArgs are randomize's settings of the random heights, the window's
+// fields.
+// The names say what they hold, so the numbers carry no description and the
+// tool list stays small.
+func reliefArgs() []commandArg {
+	var args []commandArg
+	for _, name := range []string{"cells_per_hill", "size_from", "size_to", "height_from", "height_to", "hollows", "even_height", "lowest", "highest"} {
+		args = append(args, opt(name, map[string]any{"type": "integer"}))
+	}
+	return append(args,
+		opt("shape", map[string]any{"type": "string", "enum": []string{"smooth", "step"}}),
+		opt("start", map[string]any{"type": "string", "enum": []string{"present", "even"}}))
+}
+
 func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	a, err := decodeArgs[struct {
-		Plane string
-		Seed  int64
+		Plane   string
+		Cells   *int `json:"cells_per_hill"`
+		From    *int `json:"size_from"`
+		To      *int `json:"size_to"`
+		Low     *int `json:"height_from"`
+		High    *int `json:"height_to"`
+		Hollows *int
+		Shape   *string
+		Start   *string
+		Even    *int `json:"even_height"`
+		Lowest  *int
+		Highest *int
 	}](raw, editorCommandArgs("randomize"))
 	if err != nil {
 		return wholeMap{}, err
@@ -1744,13 +1769,43 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	if a.Plane != "terrain" && a.Plane != "heights" {
 		return wholeMap{}, words.Refuse("editor.refusal.plane_must_terrain_heights")
 	}
-	if a.Seed < 0 || a.Seed > 1<<32-1 {
-		return wholeMap{}, words.Refuse("editor.refusal.seed_must")
-	}
-	if _, ok := e.wholeMapHost(); !ok {
+	h, ok := e.wholeMapHost()
+	if !ok {
 		return wholeMap{}, errNoEditHost
 	}
-	return wholeMap{Heights: a.Plane == "heights", Seed: uint32(a.Seed)}, nil
+	r, given := h.ReliefDefaults(), a.Shape != nil || a.Start != nil
+	for _, n := range []struct {
+		from *int
+		to   *int
+	}{{a.Cells, &r.Cells}, {a.From, &r.SizeFrom}, {a.To, &r.SizeTo}, {a.Low, &r.HeightFrom}, {a.High, &r.HeightTo},
+		{a.Hollows, &r.Hollows}, {a.Even, &r.Even}, {a.Lowest, &r.Low}, {a.Highest, &r.High}} {
+		if n.from != nil {
+			*n.to, given = *n.from, true
+		}
+	}
+	if a.Plane == "terrain" {
+		if given {
+			return wholeMap{}, words.Refuse("editor.refusal.relief_heights_only")
+		}
+		return wholeMap{}, nil
+	}
+	for _, c := range []struct {
+		value   *string
+		off, on string
+		to      *bool
+	}{{a.Shape, "smooth", "step", &r.Step}, {a.Start, "present", "even", &r.FromEven}} {
+		if c.value == nil {
+			continue
+		}
+		if *c.value != c.off && *c.value != c.on {
+			return wholeMap{}, words.Refuse("editor.refusal.relief_choice", *c.value, c.off, c.on)
+		}
+		*c.to = *c.value == c.on
+	}
+	if err := h.CheckRelief(r); err != nil {
+		return wholeMap{}, err
+	}
+	return wholeMap{Heights: true, Relief: r}, nil
 }
 
 func (e *MapEditor) decodeUndo(raw json.RawMessage) (struct{}, error) {

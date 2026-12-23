@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -14,7 +13,7 @@ import (
 
 // terrainHost is a full host that also takes the whole-map commands and the
 // area copy. Its height plane is alt; RandomHeights sets every height to the
-// seed modulo 128, so a test can name what the numbers then show. Its object
+// cells per hill modulo 128, so a test can name what the numbers then show. Its object
 // plane is objects, none when nil.
 type terrainHost struct {
 	modesFull
@@ -22,16 +21,19 @@ type terrainHost struct {
 	objects []uint8
 }
 
-func (p *terrainHost) RandomTerrain(seed uint32) (*InspectionDocument, error) {
-	return p.next("RandomTerrain %d", seed)
+func (p *terrainHost) RandomTerrain() (*InspectionDocument, error) {
+	return p.next("RandomTerrain")
 }
 
-func (p *terrainHost) RandomHeights(seed uint32) (*InspectionDocument, error) {
+func (p *terrainHost) RandomHeights(r Relief) (*InspectionDocument, error) {
 	for i := range p.alt {
-		p.alt[i] = uint8(seed % 128)
+		p.alt[i] = uint8(r.Cells % 128)
 	}
-	return p.next("RandomHeights %d", seed)
+	return p.next("RandomHeights %d %d", r.Cells, r.Hollows)
 }
+
+func (p *terrainHost) ReliefDefaults() Relief   { return Relief{Cells: 64, Hollows: 50} }
+func (p *terrainHost) CheckRelief(Relief) error { return nil }
 
 func (p *terrainHost) ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error) {
 	d, err := p.next("ResizeMap %d %d", r.Width, r.Height)
@@ -95,51 +97,41 @@ func terrainEditor(t *testing.T) (*MapEditor, *terrainHost, *[]string) {
 	return e, h, &opened
 }
 
-// Ctrl+E and Ctrl+Shift+R, and their Map menu rows, ask for a seed holding the
-// one after the last used, 1 at first; Enter runs the command with the typed
-// seed and the status line names it; a seed that is not a whole number from
-// 0 to 4294967295 runs nothing and says why.
-func TestRandomCommandsTakeTheTypedSeed(t *testing.T) {
+// Ctrl+E runs at once and says how to undo; Ctrl+Shift+R and its menu row
+// open the settings window, which Apply leaves open and Cancel closes; a
+// field that is not a number runs nothing and the window says why.
+func TestRandomCommandsRunAtOnceAndThroughTheWindow(t *testing.T) {
 	e, h, _ := terrainEditor(t)
-	run := func(key, typed string) {
-		t.Helper()
-		if err := e.Key(key); err != nil {
-			t.Fatal(err)
-		}
-		if e.prompt.kind != promptSeed {
-			t.Fatalf("%s opened prompt %d", key, e.prompt.kind)
-		}
-		if typed != "" {
-			_ = e.Key("clear")
-			e.TextInput(typed)
-		}
-		if err := e.Key("enter"); err != nil {
-			t.Fatal(err)
-		}
+	if err := e.Key("randomterrain"); err != nil || e.prompt.open() {
+		t.Fatalf("random terrain left prompt %d (%v)", e.prompt.kind, err)
 	}
-	if err := e.Key("randomterrain"); err != nil || e.prompt.path != "1" || e.promptTitle() != e.word("editor.prompt.randomterrain") {
-		t.Fatalf("the first seed prompt holds %q titled %q (%v)", e.prompt.path, e.promptTitle(), err)
+	if s := e.statusText(); !strings.Contains(s, e.word("editor.random.terraindone")) {
+		t.Fatalf("status %q", s)
+	}
+	_ = e.Key("randomheights")
+	if e.prompt.kind != promptRelief || e.prompt.path != "64" {
+		t.Fatalf("the window opened as prompt %d holding %q", e.prompt.kind, e.prompt.path)
+	}
+	_ = e.Key("clear")
+	e.TextInput("-")
+	_ = e.Key("enter")
+	if e.prompt.kind != promptRelief || e.prompt.relief.note == "" {
+		t.Fatalf("a field that is not a number: prompt %d, note %q", e.prompt.kind, e.prompt.relief.note)
+	}
+	_ = e.Key("clear")
+	e.TextInput("20")
+	_ = e.Key("tab")
+	if e.prompt.field != 1 || e.prompt.relief.text[0] != "20" {
+		t.Fatalf("tab moved to field %d keeping %q", e.prompt.field, e.prompt.relief.text[0])
 	}
 	_ = e.Key("enter")
-	run("randomterrain", "4294967295")
-	run("randomheights", "")
-	run("randomheights", "77")
-	want := []string{"RandomTerrain 1", "RandomTerrain 4294967295", "RandomHeights 0", "RandomHeights 77"}
-	if !slices.Equal(h.calls.lines, want) {
-		t.Fatalf("calls %q, want %q", h.calls.lines, want)
+	want := []string{"RandomTerrain", "RandomHeights 20 50"}
+	if !slices.Equal(h.calls.lines, want) || e.prompt.kind != promptRelief {
+		t.Fatalf("calls %q with prompt %d, want %q and the window", h.calls.lines, e.prompt.kind, want)
 	}
-	if s := e.statusText(); !strings.Contains(s, fmt.Sprintf(e.word("editor.random.heightsdone"), 77)) {
-		t.Fatalf("status %q does not name seed 77", s)
-	}
-	for _, bad := range []string{"-1", "4294967296", "seed"} {
-		run("randomterrain", bad)
-		if !strings.Contains(e.message, bad) {
-			t.Fatalf("seed %q: message %q", bad, e.message)
-		}
-		e.message = ""
-	}
-	if len(h.calls.lines) != len(want) {
-		t.Fatalf("a refused seed ran a command: %q", h.calls.lines)
+	_ = e.Key("escape")
+	if e.prompt.open() {
+		t.Fatal("Escape left the window open")
 	}
 	var keys []string
 	for _, it := range e.menuItems("tools") { // Owner item 3.
@@ -149,8 +141,8 @@ func TestRandomCommandsTakeTheTypedSeed(t *testing.T) {
 		t.Fatalf("the Map menu holds %q", keys)
 	}
 	e.menuAct("randomheights")
-	if e.prompt.kind != promptSeed || e.prompt.scope != "randomheights" || e.prompt.path != "78" {
-		t.Fatalf("the Generate row opened prompt %d %q %q", e.prompt.kind, e.prompt.scope, e.prompt.path)
+	if e.prompt.kind != promptRelief || e.prompt.path != "20" {
+		t.Fatalf("the Generate row opened prompt %d %q", e.prompt.kind, e.prompt.path)
 	}
 }
 
@@ -263,6 +255,7 @@ func TestHeightNumbersShowTheVertexHeightMinus64(t *testing.T) {
 	_ = e.Key("clear")
 	e.TextInput("90")
 	_ = e.Key("enter")
+	_ = e.Key("escape")
 	e.doc.Viewer.cam.Zoom = 2
 	e.doc.Viewer.cam.Clamp()
 	_, texts = e.HeightLabels()
@@ -402,13 +395,16 @@ type resizeDragHost struct {
 	w, h int
 }
 
-func (p *resizeDragHost) RandomTerrain(seed uint32) (*InspectionDocument, error) {
-	return p.next("RandomTerrain %d", seed)
+func (p *resizeDragHost) RandomTerrain() (*InspectionDocument, error) {
+	return p.next("RandomTerrain")
 }
 
-func (p *resizeDragHost) RandomHeights(seed uint32) (*InspectionDocument, error) {
-	return p.next("RandomHeights %d", seed)
+func (p *resizeDragHost) RandomHeights(Relief) (*InspectionDocument, error) {
+	return p.next("RandomHeights")
 }
+
+func (p *resizeDragHost) ReliefDefaults() Relief   { return Relief{} }
+func (p *resizeDragHost) CheckRelief(Relief) error { return nil }
 
 func (p *resizeDragHost) ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error) {
 	p.got = append(p.got, r)

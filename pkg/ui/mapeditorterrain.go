@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"strconv"
 	"strings"
@@ -9,11 +8,14 @@ import (
 
 // InspectionWholeMap is the optional seam of a host whose document takes the
 // whole-map terrain commands. Each call that changes the map is one edit: one
-// undo step, one document; a call that changes nothing answers nil. One seed
-// on one map gives one result.
+// undo step, one document; a call that changes nothing answers nil. Every
+// run draws another result.
 type InspectionWholeMap interface {
-	RandomTerrain(seed uint32) (*InspectionDocument, error)
-	RandomHeights(seed uint32) (*InspectionDocument, error)
+	RandomTerrain() (*InspectionDocument, error)
+	RandomHeights(r Relief) (*InspectionDocument, error)
+	ReliefDefaults() Relief
+	// CheckRelief refuses, in words, settings RandomHeights would refuse.
+	CheckRelief(r Relief) error
 	// ResizeMap answers what r moves, removes or leaves outside; a dry r,
 	// or a resize that keeps the sides, returns no document.
 	ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error)
@@ -76,54 +78,28 @@ func (e *MapEditor) wholeMapHost() (InspectionWholeMap, bool) {
 	return h, ok
 }
 
-// keyRandom opens the seed prompt of a whole-map command, holding the seed
-// after the last one this window used, 1 at first.
+// keyRandom runs a whole-map command: random terrain at once, random heights
+// through its settings window.
 func (e *MapEditor) keyRandom(key string) error {
 	if e.doc == nil || e.catalog {
 		return nil
 	}
-	if _, ok := e.wholeMapHost(); !ok {
+	h, ok := e.wholeMapHost()
+	if !ok {
 		e.noteSelection(e.word("editor.random.nohost"), nil)
 		return nil
 	}
 	e.leave(leaveDrag | leavePick)
-	e.openPrompt(editorPrompt{kind: promptSeed, scope: key, path: strconv.FormatUint(uint64(e.lastSeed+1), 10)})
-	return nil
-}
-
-// applyRandom runs the prompt's command with the typed seed, a whole number
-// from 0 to 4294967295, and names the seed on the status line.
-func (e *MapEditor) applyRandom(text string) error {
-	key, typed := e.prompt.scope, strings.TrimSpace(text)
-	n, err := strconv.ParseUint(typed, 10, 32)
-	e.leave(leavePrompt)
-	if err != nil {
-		e.message = fmt.Sprintf(e.plainWord("editor.random.badseed"), typed)
-		return nil
-	}
-	if _, ok := e.wholeMapHost(); !ok {
-		return nil
-	}
-	seed := uint32(n)
-	done := e.word("editor.random.terraindone")
 	if key == "randomheights" {
-		done = e.word("editor.random.heightsdone")
+		e.openRelief(h)
+		return nil
 	}
-	if _, err := e.commandRandomize(wholeMap{Heights: key == "randomheights", Seed: seed}); err != nil {
+	if _, err := e.commandRandomize(wholeMap{}); err != nil {
 		e.message = err.Error()
 		return err
 	}
-	e.lastSeed = seed
-	e.noteSelection(fmt.Sprintf(done, seed), nil)
+	e.noteSelection(e.word("editor.random.terraindone"), nil)
 	return nil
-}
-
-// seedTitle is the seed prompt's title.
-func (e *MapEditor) seedTitle() string {
-	if e.prompt.scope == "randomheights" {
-		return e.word("editor.prompt.randomheights")
-	}
-	return e.word("editor.prompt.randomterrain")
 }
 
 // newAltitude is the starting height typed into the new-map question, and

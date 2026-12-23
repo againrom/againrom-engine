@@ -83,40 +83,55 @@ func (e *Editor) RandomizeTerrain(src func(n int) int, blends []GroupBlend) (boo
 	return true, nil
 }
 
-// The random height field: one hill or hollow per reliefArea cells, each a
-// cosine height stroke of radius 3 to 8 and a change of 8 to 32, up or down.
-const (
-	reliefArea   = 64
-	reliefRadius = 3
-	reliefRadii  = 6
-	reliefStep   = 8
-	reliefSteps  = 25
-)
-
-// RandomizeHeights lays a random relief over the whole height plane: for
-// each reliefArea cells one height stroke at a drawn cell, with a drawn
-// radius and a drawn change up or down, each through the height brush's own
-// rule (heights: cosine fall-off, clamp 0..127, row step 31), added to the
-// heights the map has. The draws per stroke are x, y, radius, change, sign.
-// The format's edge ring (Band), tiles, objects and every record are not
-// touched. It reports whether a byte changed.
-func (e *Editor) RandomizeHeights(src func(n int) int) (bool, error) {
+// RandomizeHeights lays a random relief over the whole height plane as r
+// says (the zero value is DefaultRelief): for each r.Cells cells, at least
+// once, one height stroke at a drawn cell, with a drawn radius and a drawn
+// change up or down, each through the height brush's own rule (heights:
+// fall-off, clamp 0..127, row step 31). The draws per stroke are x, y,
+// radius, change, sign. The format's edge ring (Band), tiles, objects and
+// every record are not touched. It reports whether a byte changed.
+func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	if src == nil {
 		return false, fmt.Errorf("mapedit: random heights need a random source")
+	}
+	if r == (Relief{}) {
+		r = DefaultRelief()
+	}
+	if err := r.Check(); err != nil {
+		return false, err
 	}
 	f := e.locate()
 	w, h := e.GridSize()
 	span := f.required(alm.TypeAltitude)
 	old := append([]byte(nil), e.data[span.payloadOff:span.payloadOff+w*h]...)
-	next := old
-	for range max(1, w*h/reliefArea) {
+	band := e.Band(PlaneHeight)
+	inside := func(next []byte, to func(byte) byte) {
+		for y := band; y < h-band; y++ {
+			for x := band; x < w-band; x++ {
+				next[y*w+x] = to(next[y*w+x])
+			}
+		}
+	}
+	next := append([]byte(nil), old...)
+	if r.FromEven {
+		inside(next, func(byte) byte { return byte(r.Even) })
+	}
+	falloff := FalloffCosine
+	if r.Step {
+		falloff = FalloffNone
+	}
+	hollow, of := hollowOdds(r.Hollows)
+	for range max(1, w*h/r.Cells) {
 		c := Cell{X: draw(src, w), Y: draw(src, h)}
-		b := Brush{Plane: PlaneHeight, Radius: reliefRadius + draw(src, reliefRadii), Falloff: FalloffCosine, Band: e.Band(PlaneHeight)}
-		b.Value = reliefStep + draw(src, reliefSteps)
-		if draw(src, 2) == 0 {
+		b := Brush{Plane: PlaneHeight, Radius: r.SizeFrom + draw(src, r.SizeTo-r.SizeFrom+1), Falloff: falloff, Band: band}
+		b.Value = r.HeightFrom + draw(src, r.HeightTo-r.HeightFrom+1)
+		if draw(src, of) < hollow {
 			b.Value = -b.Value
 		}
 		next = b.heights(next, []Cell{c}, w, h)
+	}
+	if r.Low > 0 || r.High < alm.MaxHeight {
+		inside(next, func(v byte) byte { return byte(min(max(int(v), r.Low), r.High)) })
 	}
 	ed := byteRuns(span, old, next)
 	if len(ed) == 0 {

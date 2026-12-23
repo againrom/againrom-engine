@@ -338,6 +338,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A creature that a map gives a shield to wear puts it on, and its two-handed weapon goes to its bag, as in the original.
 - [BASE] A person from a map keeps the skills and defence the map gave him when light armour is changed on him, as in the original; before, any change of clothes reset them.
 - [BASE] A fighter whose enemy has just died may strike the body once more before turning to the next one, as in the originals; before, it turned at once.
+- [BASE] In the map editor, Random heights (Ctrl+Shift+R) opens a window with the relief settings: number, size and height of the hills, share of hollows, shape, starting height and limits; before, it asked for a seed. Random terrain (Ctrl+E) runs at once, and every run differs.
 
 ## 0.177.0
 
