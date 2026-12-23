@@ -124,7 +124,7 @@ func TestScriptUndressSettlesNumbersAndFigureOfEveryPerson(t *testing.T) {
 		numbers := func(e sim.Entity) [5]int32 {
 			return [5]int32{e.DamageBase, e.DamageSpread, e.ToHit, e.Defence, e.MaxHP}
 		}
-		if numbers(got) != numbers(want) || numbers(got) == numbers(armed) || id <= 8 && got.Class != want.Class {
+		if numbers(got) != numbers(want) || got.MaxHP != armed.MaxHP || id <= 8 && got.Class != want.Class {
 			t.Errorf("unit %d has numbers %v after the script, %v after the unequip, %v armed", id, numbers(got), numbers(want), numbers(armed))
 		}
 	}

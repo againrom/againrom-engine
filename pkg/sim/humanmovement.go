@@ -38,6 +38,56 @@ func (w *World) SetHumanMovement(id EntityID, raw int16, load int32) bool {
 	return true
 }
 
+// floorSlowed reads a speed under a slowing effect: at least minEffectSpeed,
+// while the stored sum stays whole (DIV-036).
+func (e Entity) floorSlowed(v int32) int32 {
+	if e.speedSlowed && v < minEffectSpeed {
+		return minEffectSpeed
+	}
+	return v
+}
+
+// OwnSpeed is Speed as it is read: the floor applies under a slowing effect.
+func (e Entity) OwnSpeed() int32 { return e.floorSlowed(e.Speed) }
+
+// markSpeedSlowed derives the slowed mark of entity i from its records.
+func (w *World) markSpeedSlowed(i int) {
+	e := &w.entities[i]
+	e.speedSlowed = false
+	for _, r := range w.attached {
+		if r.Target == e.ID && r.Kind == EffectSpeed && r.Mode&EffectContinuous == 0 && r.Magnitude < 0 &&
+			e.ActorLoad.Source.Class == 0 {
+			e.speedSlowed = true
+			return
+		}
+	}
+}
+
+// settleSpeed re-reads entity i's speed after record r went on, pulsed or came
+// off. A continuous record has no reversal, so its floor is stored.
+func (w *World) settleSpeed(i int, r ActiveEffect) {
+	e := &w.entities[i]
+	if r.Kind != EffectSpeed || e.ActorLoad.Source.Class != 0 {
+		return
+	}
+	w.markSpeedSlowed(i)
+	if lift := minEffectSpeed - e.Speed; lift > 0 && r.Mode&EffectContinuous != 0 {
+		e.Speed += lift
+		if e.nativeHumanoid() {
+			e.SpeedModifier += lift
+		}
+	}
+	if e.nativeHumanoid() {
+		e.deriveNativeHumanSpeed()
+	}
+}
+
+func (w *World) markAllSpeedSlowed() {
+	for i := range w.entities {
+		w.markSpeedSlowed(i)
+	}
+}
+
 // SpeedWord is the actor's speed word as the original stores it: a native
 // Human's derived word, a retained Human word, else Speed. A native Human's
 // retained word counts only where its derive kept a non-positive sum; a word
@@ -45,15 +95,15 @@ func (w *World) SetHumanMovement(id EntityID, raw int16, load int32) bool {
 func (e Entity) SpeedWord() int32 {
 	if e.nativeHumanoid() {
 		if raw, ok := e.RetainedHumanSpeed(); ok && raw <= 0 {
-			return int32(raw)
+			return e.floorSlowed(int32(raw))
 		}
 		word, _ := humanSpeedWord(e.Speed, e.SpeedModifier, e.Load, e.Capacity)
-		return word
+		return e.floorSlowed(word)
 	}
 	if raw, ok := e.RetainedHumanSpeed(); ok {
-		return int32(raw)
+		return e.floorSlowed(int32(raw))
 	}
-	return e.Speed
+	return e.OwnSpeed()
 }
 
 // SpeedModifierWord is the modifier speed word a SAVE writes for a native

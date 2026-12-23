@@ -148,6 +148,9 @@ func (e Entity) Values() ActorValues {
 	}
 	if e.HumanMovement.Present && e.Speed != int32(e.HumanMovement.RawSpeed) {
 		v.MovementFallback = &ActorMovementFallback{e.HumanMovement.RawSpeed, e.Speed}
+	} else if !e.Humanoid && e.SpeedWord() != e.Speed && !e.HumanMovement.Present {
+		// The record holds the floored word; the whole sum travels beside it.
+		v.MovementFallback = &ActorMovementFallback{int16(e.SpeedWord()), e.Speed}
 	}
 	if e.Humanoid && e.ActorLoad.Source.Class == 0 {
 		word, modifier := uint16(e.SpeedWord()), e.SpeedModifierWord()
@@ -314,6 +317,9 @@ func (e *Entity) restoreValues(v ActorValues) error {
 		}
 	}
 	if !v.MovementPresent {
+		if f := v.MovementFallback; f != nil && f.WireSpeed == e.HumanMovement.RawSpeed {
+			e.Speed = f.NativeSpeed
+		}
 		e.HumanMovement = HumanMovement{}
 	} else {
 		if v.MovementFallback != nil && v.MovementFallback.WireSpeed == e.HumanMovement.RawSpeed {

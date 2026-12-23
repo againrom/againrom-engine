@@ -38,7 +38,7 @@ func TestTwoSlowingEffectsLeaveAnActorSlowRatherThanUnrated(t *testing.T) {
 		t.Fatalf("Slow left speed at %d, want a fall from 10 — the assertion below would witness nothing", first)
 	}
 	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 7})
-	second := spAt(t, w, 2).Speed
+	second := spAt(t, w, 2).OwnSpeed()
 
 	if second < minEffectSpeed {
 		t.Fatalf("Slow and Freezing Cloud together left speed %d, below the floor of %d", second, minEffectSpeed)
@@ -63,7 +63,7 @@ func TestASlowedActorGetsExactlyItsSpeedBack(t *testing.T) {
 
 	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 28})
 	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 7})
-	if got := spAt(t, w, 2).Speed; got != minEffectSpeed {
+	if got := spAt(t, w, 2).OwnSpeed(); got != minEffectSpeed {
 		t.Fatalf("a speed-3 actor under both rows is at %d, want the floor %d", got, minEffectSpeed)
 	}
 	for i := 0; i < 20000 && len(w.attached) > 0; i++ {

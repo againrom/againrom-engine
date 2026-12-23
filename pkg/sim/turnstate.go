@@ -21,15 +21,18 @@ func (e *Entity) deriveNativeHumanSpeed() {
 	if !retained {
 		var kept int32
 		word, kept = humanSpeedWord(e.Speed, e.SpeedModifier, e.Load, e.Capacity)
-		if kept != e.SpeedModifier {
+		// A slowing effect keeps the modifier whatever the sum, so its end
+		// restores it; only items alone clear a negative one.
+		slowedOut := e.speedSlowed && word < minEffectSpeed
+		if kept != e.SpeedModifier && !slowedOut {
 			e.Speed, e.SpeedModifier = e.Speed-e.SpeedModifier, 0
 			e.clearSpeedModifierBasis()
 		}
-		if word <= 0 && e.Speed > 0 {
+		if word <= 0 && e.Speed > 0 && !slowedOut {
 			e.HumanMovement = HumanMovement{true, int16(word), e.Speed, e.Load, e.Capacity}
 		}
 	}
-	e.setHumanTurnRate(word)
+	e.setHumanTurnRate(e.floorSlowed(word))
 }
 
 // setHumanTurnRate is the one store of a Human's mover turn rate from its speed

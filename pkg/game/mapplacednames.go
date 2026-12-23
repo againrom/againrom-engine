@@ -41,7 +41,7 @@ type placedNameRow struct {
 }
 
 var placedNameRows = [placedKinds]placedNameRow{
-	namedUnit: {kind: mapedit.KindUnit, number: alm.UnitID, page: unitNamesPage, source: unitNamesSource,
+	namedUnit: {kind: mapedit.KindUnit, page: unitNamesPage, source: unitNamesSource,
 		note: "editor.unit.name.note", unnumber: "editor.err.unitname.noid"},
 	namedStructure: {kind: mapedit.KindStructure, number: alm.ObjectIdentity, page: structureNamesPage, source: structureNamesSource,
 		note: "editor.structure.name.note", unnumber: "editor.err.structurename.noid"},
@@ -220,10 +220,14 @@ func placedNumber(m *mapedit.Editor, kind placedNameKind, index int) (uint16, er
 	if err != nil {
 		return 0, err
 	}
-	if len(rec) < row.number+2 {
+	at := row.number
+	if row.kind == mapedit.KindUnit {
+		at = m.UnitIDAt()
+	}
+	if len(rec) < at+2 {
 		return 0, fmt.Errorf("record %d has no script number", index)
 	}
-	return binary.LittleEndian.Uint16(rec[row.number:]), nil
+	return binary.LittleEndian.Uint16(rec[at:]), nil
 }
 
 // placedNameAllowed refuses a name that is not 1..maxPlacedNameRunes

@@ -17,9 +17,16 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] In a network game a skill raised while the hero window is open no longer splits the two machines.
+- [BASE] A hero's maximum health and mana now count the partly learned experience everywhere: when a thing is put on or taken off, in town, at the next mission's start and in saves.
+- [BASE] A hero slowed below nothing, for example while overloaded, now keeps walking and turning slowly and gets back exactly his former speed. Before, he could turn fast and stay faster after the spell ended, and a skill raised meanwhile could change that speed.
+
 ### For map makers and modders
 
 - [BASE] F5 now plays a map that lies outside the folder of the open mod, saved or not, with the mod active and without adding the map to it. Before, the test play said the mission was refused, or asked where to save the map.
+- [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 
 ## 0.178.0
 

@@ -44,8 +44,15 @@ func TestReleaseManualHealAtFullHealthHeroIsCast(t *testing.T) {
 	if len(f.live.pending) != 1 || f.live.pending[0].Kind != sim.KindCast {
 		t.Fatal("Heal order not queued")
 	}
+	// The pool refills within these ticks, so the payment shows on the way.
+	lowest := caster.Mana
 	for range 60 {
 		f.live.tick()
+		for _, e := range w.Entities() {
+			if e.ID == caster.ID {
+				lowest = min(lowest, e.Mana)
+			}
+		}
 	}
 	var after sim.Entity
 	for _, e := range w.Entities() {
@@ -53,8 +60,8 @@ func TestReleaseManualHealAtFullHealthHeroIsCast(t *testing.T) {
 			after = e
 		}
 	}
-	if after.Mana >= caster.Mana {
-		t.Fatalf("mana %d -> %d: the cast was not paid", caster.Mana, after.Mana)
+	if lowest >= caster.Mana {
+		t.Fatalf("mana %d, lowest %d: the cast was not paid", caster.Mana, lowest)
 	}
 	if after.HP != after.MaxHP || after.MaxHP < caster.MaxHP {
 		t.Fatalf("health %d/%d after the cast, want the maximum, at least %d", after.HP, after.MaxHP, caster.MaxHP)

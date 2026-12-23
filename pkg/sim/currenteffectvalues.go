@@ -45,5 +45,6 @@ func restoreAttachedEffectWidths(w *World, values map[EntityID]ActorValues) erro
 		}
 	}
 	w.attached = next
+	w.markAllSpeedSlowed()
 	return nil
 }

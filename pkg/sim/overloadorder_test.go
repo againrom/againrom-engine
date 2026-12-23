@@ -48,28 +48,27 @@ func TestNativeHumanZeroLoadKeepsBasePlusModifier(t *testing.T) {
 	assertNativeSpeed(t, w.entities[i], 25, 5, 25, 25)
 }
 
-func TestSlowOnAnOverloadedHumanClearsTheModifier(t *testing.T) {
+func TestSlowOnAnOverloadedHumanKeepsTheModifier(t *testing.T) {
 	w, i := overloadHuman(t, 6020)
 	rearmSpeed(t, w, 20, 0)
 	assertNativeSpeed(t, w.entities[i], 20, 0, 6, 6)
 	if landed, ok := w.applyEffectDelta(i, EffectSpeed, -15); !ok || landed != -15 {
 		t.Fatal("Slow did not land", landed, ok)
 	}
-	// 6 - 15 = -9: the word stays negative and the modifier is cleared, so
-	// Speed returns to the base. The turn rate is the word's low byte.
+	// 6 - 15 = -9 reads as the floor, for the walk and for the turn, and the
+	// slowing effect keeps its modifier (DIV-036).
 	e := w.entities[i]
-	assertNativeSpeed(t, e, 20, 0, -9, 247)
+	assertNativeSpeed(t, e, 5, -15, 1, 1)
 	if !rated(e) {
-		t.Fatal("a negative word lost its rate")
+		t.Fatal("a floored word lost its rate")
 	}
 	if rate, _, adj, ok := w.StepRate(1, 5, 4); !ok || !adj || rate != rateFloor {
 		t.Fatalf("step rate %d, want the rate floor %d", rate, rateFloor)
 	}
-	// The original adds the expiry to the cleared modifier: 0 + 15.
 	if landed, ok := w.applyEffectDelta(i, EffectSpeed, 15); !ok || landed != 15 {
 		t.Fatal("expiry did not land", landed, ok)
 	}
-	assertNativeSpeed(t, w.entities[i], 35, 15, 21, 21)
+	assertNativeSpeed(t, w.entities[i], 20, 0, 6, 6)
 }
 
 func TestLoadChangeRederivesTheNativeWord(t *testing.T) {
@@ -228,6 +227,17 @@ func TestClearedModifierClearsTheBasisWord(t *testing.T) {
 	if landed, ok := w.applyEffectDelta(i, EffectSpeed, -9); !ok || landed != -9 {
 		t.Fatal("Slow did not land", landed, ok)
 	}
+	// A slowing effect keeps its modifier (DIV-036), and the saved word says
+	// the same, so the effect's end brings both back to zero.
+	if got := w.entities[i].SpeedModifierWord(); got != 0xfff7 || w.entities[i].SpeedModifier != -9 {
+		t.Fatalf("slowed modifier word %#04x, live %d; want 0xfff7, -9", got, w.entities[i].SpeedModifier)
+	}
+	if _, ok := w.applyEffectDelta(i, EffectSpeed, 9); !ok || w.entities[i].SpeedModifierWord() != 0 {
+		t.Fatalf("after the slow the modifier word is %#04x", w.entities[i].SpeedModifierWord())
+	}
+	// A negative sum of the items alone clears the modifier and its word.
+	w.markSpeedSlowed(i)
+	rearmSpeed(t, w, 11, -9)
 	if got := w.entities[i].SpeedModifierWord(); got != 0 || w.entities[i].SpeedModifier != 0 {
 		t.Fatalf("cleared modifier word %#04x, live %d; want 0, 0", got, w.entities[i].SpeedModifier)
 	}

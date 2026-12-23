@@ -581,7 +581,13 @@ func spawnSpeedWord(d data.Derived, load int32) int32 {
 }
 
 func partySpawn(p PartyMember, loadout data.Loadout) (d data.Derived, health, mana int32) {
-	d = p.Hero.Recompute(p.Profile, loadout)
+	// A carried member's pools grow by the experience he holds, as his mission
+	// rearm reads them (HERO-GENERAL-091); a new one holds his levels' own.
+	if p.Carry != nil {
+		d = p.Hero.RecomputeWithSkillXP(p.Profile, loadout, p.Carry.SkillXP)
+	} else {
+		d = p.Hero.Recompute(p.Profile, loadout)
+	}
 	d.RotationSpeed = HumanTurnRate(d.Speed)
 
 	health = SpawnHP
@@ -1021,18 +1027,7 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 	// than a reset to zero the first blow would then have to climb back out
 	// of.
 	reward := p.Hero.Reward()
-	// A CARRIED MEMBER'S EXPERIENCE IS THE INTEGER HE ENDED THE LAST
-	// MISSION WITH, not the one his levels account for (the continuity
-	// hotfix; carry.go). The two are the same value in two spellings,
-	// joined by S(n) and its FLOORING inverse — CarryParty has already
-	// written the levels from these very integers, so the seed above and
-	// this override agree to within the residue the floor drops, and it is
-	// exactly that residue this line exists to keep. Without it a member
-	// would give back every point of progress toward his next level at
-	// every mission boundary.
-	//
-	// reward.Mind is NOT overridden: it is his capped statistic, folded
-	// like every other number he has, and nothing in a mission moves it.
+	// A carried member keeps the experience he ended with, not his levels'.
 	if p.Carry != nil {
 		reward.SkillXP = p.Carry.SkillXP
 	}

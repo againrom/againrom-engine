@@ -109,16 +109,9 @@ func effectIndex(a []ActiveEffect, target EntityID, spell uint16) (int, bool) {
 	return i, i < len(a) && a[i].Target == target && a[i].Spell == spell
 }
 
-// minEffectSpeed is the least speed an effect may leave on an actor.
-//
-// IT IS AUTHORED, NOT DECODED. HERO-SPEED-008 establishes only that the
-// effective speed reaches the mover as a byte at [actor+0x154]+0xa; what the
-// original does when an arm drives that number below zero is not decoded, so
-// this build states a floor rather than holding the arm. One is chosen and not
-// zero because zero is the value rated (world.go) reads as "this actor has no
-// rate at all", which puts an unrated mover on the cell-per-tick cadence — the
-// FASTEST the engine has. Without the floor, Slow at power 60 on a speed-10
-// actor produced a unit about 21x faster than the same actor unslowed.
+// minEffectSpeed is the least speed read from an actor under a slowing effect
+// (DIV-036). Zero would read as "no rate at all" (rated, world.go), the fastest
+// cadence the engine has.
 const minEffectSpeed int32 = 1
 
 // effectNumber is one row: kind, original number, stat slot (stat kinds only).
@@ -319,18 +312,14 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 		return e, e.HP - before, true
 	case EffectSpeed:
 		e.HumanMovement = HumanMovement{}
-		before := e.Speed
-		v := e.Speed + amount
-		if v < minEffectSpeed {
-			v = minEffectSpeed
-		}
-		e.Speed = v
-		landed := v - before
+		// The whole sum is stored and the floor is applied on reading.
+		e.speedSlowed = e.speedSlowed || amount < 0
+		e.Speed += amount
 		if e.nativeHumanoid() {
-			e.SpeedModifier += landed
+			e.SpeedModifier += amount
 			e.deriveNativeHumanSpeed()
 		}
-		return e, landed, true
+		return e, amount, true
 	case EffectScanRange:
 		before := int32(e.ScanRange)
 		v := before + amount
@@ -382,6 +371,9 @@ func (w *World) removeAttachedAt(i int) bool {
 		w.unapplyAttachedAt(i, ti)
 	}
 	w.attached = append(w.attached[:i], w.attached[i+1:]...)
+	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
+		w.settleSpeed(ti, e)
+	}
 	w.setNativeAttachedEffectMask(e.Target, e.Spell, false)
 	return true
 }
@@ -398,11 +390,9 @@ func (w *World) unapplyAttachedAt(i, ti int) {
 		// in duration order, left a base-10 actor at 15 because the discarded
 		// remainder of the first removal was never accounted for. What this
 		// call could not deliver is redistributed onto a still-active sibling
-		// of the same kind (see redistributeShortfall), EXCEPT for Health:
-		// its clamp is the MaxHP ceiling, reachable by ordinary healing that
-		// has nothing to do with any effect, so there is no effect-free base
-		// to redistribute against the way Speed, ScanRange and Protection
-		// each have one.
+		// (see redistributeShortfall), EXCEPT for Health: its clamp is the MaxHP
+		// ceiling, reachable by ordinary healing, so there is no effect-free
+		// base to redistribute against.
 		if moved && e.Kind != EffectHealth {
 			if shortfall := landed - (-e.Magnitude); shortfall != 0 {
 				w.redistributeShortfall(e.Target, e.Kind, i, shortfall)
@@ -419,39 +409,11 @@ func (w *World) unapplyAttachedAt(i, ti int) {
 	}
 }
 
-// redistributeShortfall keeps a derived value's invariant intact when a clamp
-// truncates what one write delivers: the entity's current value must stay
-// exactly reconstructible as an effect-free base plus the sum of every active
-// effect's own stored magnitude, so the NEXT writer of the same kind — an
-// expiry, an attach, SetDerived's fresh base, SetCombat's protection loop —
-// still sees the correct total rather than one degraded by a clamp two
-// writers back.
-//
-// shortfall is delivered minus intended: positive when the clamp gave back
-// MORE than the record on its own called for (a floor bit under a
-// still-negative remainder), negative when it gave back LESS (a ceiling). It
-// is folded onto ONE still-active record of the same kind and target — the
-// first in canonical (target, spell) order, skipping index skip (the record
-// whose own operation produced the shortfall; pass -1 when none applies, as
-// SetDerived and SetCombat's protection loop do, since neither is removing a
-// record). No sibling to fold onto (kind not active at all, or this is the
-// last one and the base itself is why the clamp fired) leaves nothing to
-// correct, and the call is a no-op.
-//
-// THIS IS A CHOICE, NOT THE ONLY CORRECT ONE, and it has a KNOWN COST:
-// SetDerived's own doc says active spell deltas are "re-applied to the fresh
-// base," which reads naturally as the RULE's own nominal magnitude, and a
-// record that has absorbed another record's shortfall no longer holds that
-// nominal number — a level-up recompute that lands while a redistributed
-// sibling is still active combines the fresh base with an adjusted, not
-// nominal, total. The alternative — leave every record's stored magnitude
-// alone and let a clamped removal simply discard what it could not deliver —
-// is what R3-A1 measured: a base-10 actor left at 15 with no record of the
-// affected actor's own further recompute at all. Reversal exactness for the
-// SAME base is the invariant spec.md states and round3-review.md measured;
-// exactness of a LATER, DIFFERENT base's recompute against a SIBLING this
-// clamp had to touch is the narrower, second-order case this trades away.
-// DIV-053 records it.
+// redistributeShortfall folds what a clamp could not deliver (delivered minus
+// intended) onto the first still-active record of the same kind and target,
+// skipping index skip (-1 for none), so the value stays the effect-free base
+// plus the records' sum and their removal returns to the base (DIV-052).
+// Speed never reaches it: it stores its whole sum.
 func (w *World) redistributeShortfall(target EntityID, kind EffectKind, skip int, shortfall int32) {
 	if shortfall == 0 {
 		return
@@ -602,6 +564,9 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[i+1:], w.attached[i:])
 	w.attached[i] = e
+	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
+		w.markSpeedSlowed(ti)
+	}
 	if backing.setPresent != nil {
 		backing.setPresent()
 	}
@@ -624,6 +589,7 @@ func (w *World) applyAttachedAt(i, ti int, poison bool) {
 	} else if applied, moved := w.applyEffectDelta(ti, e.Kind, e.Magnitude); moved && e.Mode&EffectContinuous == 0 {
 		w.attached[i].Magnitude = applied
 	}
+	w.settleSpeed(ti, w.attached[i])
 	w.clearFelled(ti)
 }
 
@@ -691,6 +657,7 @@ func (w *World) stepAttachedEffects() {
 					continue
 				}
 				e = &w.attached[i]
+				w.settleSpeed(ti, *e)
 				w.clearFelled(ti)
 			}
 		}

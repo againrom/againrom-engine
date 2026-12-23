@@ -232,6 +232,9 @@ type Entity struct {
 	// +0xd8 word). Speed less it is the base the overload penalty acts on
 	// (deriveNativeHumanSpeed). It is zero on every other entity.
 	SpeedModifier int32
+	// speedSlowed says a slowing speed effect stands on this actor. It is
+	// derived from the attached records and never encoded.
+	speedSlowed bool
 	// itemSpeed is the item part of SpeedModifier the last native rearm
 	// stored (DIV-2760); itemSpeedSet says a rearm or a LOAD has stored it.
 	// The ISP1 form and ActorValues.ItemSpeed carry both.
@@ -1189,13 +1192,13 @@ func (w *World) RateSpeed(id EntityID) (int32, bool) {
 // formation order's running minimum reads for it.
 func aloneSpeed(e Entity) int32 {
 	if _, ok := e.RetainedHumanSpeed(); ok {
-		return int32(e.HumanMovement.RawSpeed)
+		return e.floorSlowed(int32(e.HumanMovement.RawSpeed))
 	}
 	if !e.Humanoid {
-		return e.Speed
+		return e.OwnSpeed()
 	}
 	word, _ := humanSpeedWord(e.Speed, e.SpeedModifier, e.Load, e.Capacity)
-	return word
+	return e.floorSlowed(word)
 }
 
 // rated reports whether e moves at a rate at all, which is the whole of the

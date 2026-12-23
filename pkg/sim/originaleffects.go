@@ -42,5 +42,6 @@ func (w *World) ImportOriginalAttachedEffects(effects []ActiveEffect) error {
 		}
 	}
 	w.attached = next
+	w.markAllSpeedSlowed()
 	return nil
 }

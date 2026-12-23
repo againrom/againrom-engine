@@ -315,7 +315,7 @@ var editRows = map[alm.Format]*editRow{
 		structureLabels: []structureLabel{{named: "editor.structure.row", missing: "editor.structure.norow"}},
 		// Every item of the unit's sack is in the bag, a worn one marked
 		// (R2-ENGINE-1803); its recipe link has no claim, so none is shown.
-		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16, wornFields: []string{"field04_"}}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
+		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16, wornFields: []string{"field04_"}}, unitParts: []unitFieldPart{unitRecordFields, unitName, unitBag},
 		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// The record of a unit holds no facing, that of a player no control

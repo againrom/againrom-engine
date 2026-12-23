@@ -374,14 +374,15 @@ func (w *World) innNamed(group bool, owner, subject uint32) bool {
 // draw of 0..0x7fff over 0x7fff (R2-ENGINE-5074). The distance is held in 16
 // fraction bits. A hero of no speed has no message offer.
 func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
-	if hero.Speed <= 0 {
+	speed := hero.OwnSpeed()
+	if speed <= 0 {
 		return 0, false
 	}
 	dx := int64(byte(from.Col)) - int64(byte(to.Col))
 	dy := int64(byte(from.Row)) - int64(byte(to.Row))
 	distance := isqrt64((dx*dx + dy*dy) << 32)
 	r := 2*int64(w.rng.raw()) + 3*0x7fff
-	return uint32(int32(distance * r / (int64(hero.Speed) * (0x7fff << 9)))), true
+	return uint32(int32(distance * r / (int64(speed) * (0x7fff << 9)))), true
 }
 
 func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 250 * 250 }

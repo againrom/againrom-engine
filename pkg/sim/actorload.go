@@ -90,6 +90,21 @@ func (s ActorLoadSnapshot) Validate() error {
 	return nil
 }
 
+// CarriedActorLoad is CurrentActorLoad for a member leaving the mission: the
+// effect records stay behind, so the speed goes as it is read.
+func (e Entity) CarriedActorLoad() *ActorLoadSnapshot {
+	s := e.CurrentActorLoad()
+	if s != nil {
+		if add := e.OwnSpeed() - e.Speed; add != 0 {
+			s.Speed += add
+			if e.nativeHumanoid() {
+				s.SpeedModifier += add
+			}
+		}
+	}
+	return s
+}
+
 // DisplaySpeed is the same own statistic read by a live actor's card. It is
 // deliberately not a terrain-adjusted or group-overridden movement rate.
 func (s ActorLoadSnapshot) DisplaySpeed() int32 {

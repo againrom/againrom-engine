@@ -208,7 +208,7 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 		t.Fatalf("no entity %d", id)
 		return sim.Entity{}
 	}
-	speedAfter := func(w *sim.World) int32 { return entity(w, 2).Speed }
+	speedAfter := func(w *sim.World) int32 { return entity(w, 2).OwnSpeed() }
 	activeSpells := func(w *sim.World) map[uint16]sim.ActiveEffect {
 		out := map[uint16]sim.ActiveEffect{}
 		for _, e := range w.ActiveEffects() {
@@ -236,9 +236,9 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 			sim.Step(w, nil)
 		}
 		slow, ok := activeSpells(w)[28]
-		// The stored magnitude is what landed: 18 less whatever the floor swallowed.
-		if !ok || slow.Magnitude != -min(18, speed-1) {
-			t.Fatalf("speed %d: Slow effect %+v, want magnitude %d", speed, slow, -min(18, speed-1))
+		// The record keeps its whole operand; the floor applies on reading.
+		if !ok || slow.Magnitude != -18 {
+			t.Fatalf("speed %d: Slow effect %+v, want magnitude -18", speed, slow)
 		}
 		want := max(1, speed-18)
 		if got := speedAfter(w); got != want {
@@ -249,8 +249,8 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 			sim.Step(w, nil)
 		}
 		cloud, ok := activeSpells(w)[7]
-		if !ok || cloud.Magnitude != -min(18, max(0, speed-1+slow.Magnitude)) {
-			t.Fatalf("speed %d: Freezing Cloud effect %+v, want magnitude %d", speed, cloud, -min(18, max(0, speed-1+slow.Magnitude)))
+		if !ok || cloud.Magnitude != -18 {
+			t.Fatalf("speed %d: Freezing Cloud effect %+v, want magnitude -18", speed, cloud)
 		}
 		want = max(1, speed-36)
 		if got := speedAfter(w); got != want {
@@ -316,7 +316,8 @@ func powerBonusMage(f *FrontEnd) []mapload.PartyMember {
 		item.Effects = append(item.Effects, sim.ItemEffect{Kind: kind, Operand: 150})
 	}
 	party[0].WornItems[11], party[0].Worn[11] = item, item.Code
-	party[0].Carry = &mapload.Carry{Equipped: party[0].Worn, EquippedItems: party[0].WornItems}
+	// A carried member holds the experience of his levels; his pools grow by it.
+	party[0].Carry = &mapload.Carry{SkillXP: party[0].Hero.Reward().SkillXP, Equipped: party[0].Worn, EquippedItems: party[0].WornItems}
 	return party
 }
 

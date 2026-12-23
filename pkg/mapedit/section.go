@@ -347,6 +347,9 @@ func (e *Editor) Count(k Kind) int {
 	return w.n()
 }
 
+// UnitIDAt is the offset of a unit record's id in this map's format.
+func (e *Editor) UnitIDAt() int { return e.rowOf(KindUnit).stockID }
+
 // Record returns a fresh copy of k's record at file-order index i.
 func (e *Editor) Record(k Kind, i int) ([]byte, error) {
 	w, err := e.walkIndex(k, "read", i)

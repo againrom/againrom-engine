@@ -51,7 +51,7 @@ func TestEffectAttachmentRecordsForBothBackings(t *testing.T) {
 		}},
 		{"clamp", []step{
 			{rule: haste, kind: EffectSpeed, magnitude: -20, duration: 100, mode: EffectDuration, caster: 1,
-				want:   []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -9, Remaining: 100}},
+				want:   []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -20, Remaining: 100}},
 				source: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -20, Remaining: 100}}},
 		}},
 		{"absent caster", []step{

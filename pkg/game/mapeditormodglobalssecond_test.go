@@ -5,9 +5,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
@@ -44,6 +46,22 @@ func TestSecondGameEditorOffersTheGlobalsOfItsMod(t *testing.T) {
 	got := d.Script.Targets[ui.ScriptGlobalParameter]
 	if len(got) != 2 || got[0].Value != 4 || got[0].Name != "goblins_driven" || got[1].NewChoice != ui.NewGlobalChoice {
 		t.Fatalf("the second-game map's global choices %+v", got)
+	}
+	// A placed unit has a Name line; its name goes to the mission's units page
+	// and is read back from it.
+	if _, err := host.SetFields(ui.KindUnit, 0, []ui.InspectionFieldValue{{Key: placedNameField, Text: true, TextValue: "Bjorn"}}); err != nil {
+		t.Fatal(err)
+	}
+	number, numberErr := placedNumber(host.model, namedUnit, 0)
+	if numberErr != nil {
+		t.Fatal(numberErr)
+	}
+	if page := string(host.workspace.Pages[unitNamesPage]); !strings.Contains(page, "=Bjorn") || host.ownNames(namedUnit)[number] != "Bjorn" ||
+		host.nameField(namedUnit, 0, "").TextValue != "Bjorn" {
+		t.Fatalf("the units page of a second-game map is %q, names %v", page, host.ownNames(namedUnit))
+	}
+	if !slices.ContainsFunc(unitWindow(host), func(f ui.InspectionField) bool { return f.Key == placedNameField }) {
+		t.Fatal("the unit window of a second-game map has no Name line")
 	}
 	if len(host.WorkspaceFields(ui.ModGlobalsScope)) == 0 {
 		t.Fatal("the Globals page of a second-game map lists nothing")
@@ -93,3 +111,8 @@ func TestSecondGameDialogueReplyWritesAGlobalAction(t *testing.T) {
 }
 
 var reflectTypeDialogues = reflect.TypeFor[ui.InspectionDialogues]()
+
+func unitWindow(host *mapInspectionEdits) []ui.InspectionField {
+	fields, _ := host.model.Fields(mapedit.KindUnit, 0)
+	return host.unitFields(0, fields)
+}

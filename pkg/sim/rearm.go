@@ -123,11 +123,10 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	if carry {
 		speed = d.Speed + e.SpeedModifier - e.itemSpeed
 	}
+	// The floor lifts only the part no effect record holds; the sum with the
+	// records is stored whole and floored on reading.
 	raw := speed
-	if speed < minEffectSpeed {
-		w.redistributeShortfall(id, EffectSpeed, -1, minEffectSpeed-speed)
-		speed = minEffectSpeed
-	}
+	speed += max(0, minEffectSpeed-(speed-w.effectDelta(id, EffectSpeed)))
 	if carry {
 		e.SpeedModifier += d.SpeedModifier - e.itemSpeed + speed - raw
 		e.Speed = speed

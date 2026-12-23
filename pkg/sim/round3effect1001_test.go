@@ -77,12 +77,12 @@ func TestSetDerivedRecomputesExactlyAfterAClampedRemoval(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		Step(w, nil)
 	}
-	if got := spAt(t, w, 2).Speed; got != 1 {
+	if got := spAt(t, w, 2).OwnSpeed(); got != 1 {
 		t.Fatalf("after Haste expired speed is %d, want the floor 1 — the setup itself changed", got)
 	}
 	delta := w.effectDelta(2, EffectSpeed)
-	if delta != -9 {
-		t.Fatalf("the active total is %d, want -9 (Slow's redistributed -2 plus Freezing Cloud's -7)"+
+	if delta != -14 {
+		t.Fatalf("the active total is %d, want -14 (Slow's -7 plus Freezing Cloud's -7)"+
 			" — the setup itself changed", delta)
 	}
 
@@ -115,15 +115,15 @@ func TestSetDerivedFloorsWhenTheFreshBaseStillCannotClearIt(t *testing.T) {
 		Step(w, nil)
 	}
 
-	// Base 5 combined with the active total of -9 (see the recompute test
-	// above) is -4: still short of the floor even off a fresh base.
+	// Base 5 combined with the active total of -14 (see the recompute test
+	// above) is -9: still short of the floor even off a fresh base.
 	if !w.SetDerived(2, DerivedBlock{MaxHP: 100, Speed: 5, ScanRange: 8,
 		Reaction: 10, Mind: 10, Spirit: 10, Combat: CombatBlock{XPSlot: 0}}) {
 		t.Fatal("SetDerived refused")
 	}
 	e := spAt(t, w, 2)
-	if e.Speed != minEffectSpeed {
-		t.Fatalf("speed after SetDerived is %d, want the floor %d exactly", e.Speed, minEffectSpeed)
+	if e.OwnSpeed() != minEffectSpeed || e.Speed != -9 {
+		t.Fatalf("speed after SetDerived is %d stored %d, want the floor %d read over -9", e.OwnSpeed(), e.Speed, minEffectSpeed)
 	}
 	if !rated(e) {
 		t.Error("SetDerived left the actor unrated")

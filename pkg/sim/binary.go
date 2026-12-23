@@ -1704,6 +1704,7 @@ func (w *World) unmarshalCorpseDecayed(data []byte, proof formProof) error {
 	if !next.marshalsTo(data, proof) {
 		return fail()
 	}
+	next.markAllSpeedSlowed()
 	*w = next
 	return nil
 }
@@ -1749,6 +1750,7 @@ func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
 	if !next.marshalsTo(data, proof) {
 		return fail()
 	}
+	next.markAllSpeedSlowed()
 	*w = next
 	return nil
 }
@@ -2497,6 +2499,7 @@ func (w *World) UnmarshalBinary(data []byte) error {
 	for _, i := range legacySpent {
 		next.finishLegacyTeardown(i)
 	}
+	next.markAllSpeedSlowed()
 	*w = next
 	return nil
 }

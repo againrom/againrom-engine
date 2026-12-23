@@ -257,7 +257,7 @@ func TestHasteAndSlowAtPower255MoveUnitsThroughTheMovementPath(t *testing.T) {
 		for n := 0; n < 400; n++ {
 			Step(w, nil)
 		}
-		return now.Speed, spAt(t, w, 3).Y
+		return now.OwnSpeed(), spAt(t, w, 3).Y
 	}
 	baseSpeed, baseY := run(0, 30)
 	slowSpeed, slowY := run(28, 30)

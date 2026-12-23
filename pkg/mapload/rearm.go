@@ -188,7 +188,9 @@ func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 	}
 	ApplyItemEffects(&loadout, items, profile.Fighter)
 	ApplyModifierBlock(&loadout, before.NativeBasis)
-	derived := h.Recompute(profile, loadout)
+	// The maximum pools grow by the experience the actor holds, partly learned
+	// levels included (HERO-GENERAL-091).
+	derived := h.RecomputeWithSkillXP(profile, loadout, before.SkillXP)
 	if before.Humanoid {
 		derived.RotationSpeed = HumanTurnRate(derived.Speed)
 	}

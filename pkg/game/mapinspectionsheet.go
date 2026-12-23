@@ -46,7 +46,7 @@ func valuesOf(e sim.Entity) unitValues {
 		Mind: e.Mind, Spirit: e.Spirit, Reaction: e.Reaction,
 		ToHit: e.ToHit, DamageMin: e.DamageBase, DamageMax: e.DamageBase + e.DamageSpread,
 		Defence: e.Defence, Absorption: e.Absorption,
-		Speed: e.Speed, Sight: int32(e.ScanRange), XP: e.XPValue, Protection: e.Protection,
+		Speed: e.OwnSpeed(), Sight: int32(e.ScanRange), XP: e.XPValue, Protection: e.Protection,
 		Skill: e.Skill, TypeID: e.TypeID, GoldChance: e.GoldChance,
 		GoldMin: e.TreasureMin, GoldMax: e.TreasureMin + e.TreasureMax}
 	if e.NativeBasis.BodyPresent {
