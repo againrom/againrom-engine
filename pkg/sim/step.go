@@ -982,24 +982,11 @@ func (w *World) strikePass(r *stepRun) {
 	}
 }
 
-// closeStep runs what reads the state the actors have left: regeneration, the
-// decay ladder with its awards, and the clock.
+// closeStep runs what reads the state the actors have left: the decay ladder
+// with its awards, and the clock.
 func (w *World) closeStep(r *stepRun) {
-	// Regeneration. It runs here, after every arm above that can change a
-	// health and immediately before the decay ladder, because in what is being
-	// reconstructed the two are loops of one dispatch and the live-list one —
-	// this one — runs first. It is called every sub-tick, exactly as
-	// decayPass is below, and phase-gates only itself: there is no dispatch
-	// here for it to join.
-	if w.game.nativeRegen {
-		w.regenPass()
-	}
-
 	// PHASE 4: the decay ladder. It stands last because it reads what the whole
-	// tick has left — a body felled by the cycle above is on the ladder before
-	// this runs — and because removing an entity is the one thing here that
-	// changes who the world holds, which nothing earlier in a tick may see
-	// happen underneath it.
+	// tick has left, and because removing an entity changes who the world holds.
 	// Consume deaths caused by commands, attacks and effects before a zero-dwell
 	// flying body can be removed by the ladder. Run the same scan again after
 	// the ladder for a downed actor whose decay walk itself crossed below zero;
@@ -1548,23 +1535,6 @@ func indexOfEntity(ents []Entity, id EntityID) int {
 	return -1
 }
 
-// The decay pass's period and its phase within that period.
-//
-// ONE FULL TICK IS scriptCycle SUB-TICKS, and the walk moves a body's health on
-// every SECOND full tick — so the period here is that constant taken twice
-// rather than a thirty-two written down beside it, and the two cannot come to
-// disagree about how long a full tick is.
-//
-// The phase is the slot of the sixteen this pass is dispatched on. WHICH of the
-// two full ticks in a period carries the walk is not published — the filter is a
-// low bit on a counter this package does not model — so 12 rather than
-// 12+scriptCycle is ours, and the choice can only move the tick index a rung is
-// reached on, never the ladder itself.
-const (
-	decayCycle = 2 * scriptCycle
-	decayPhase = 12
-)
-
 // decayAges reports whether the corpse ageing reaches a body at health hp: from
 // -10 down, where the death call set the dead state (DIV-5123). A body above -10
 // loses only the pool pass's point, and a body in the dead state loses none.
@@ -1577,9 +1547,10 @@ type decayWalkRule uint8
 const (
 	sessionDecayWalk decayWalkRule = iota
 	nativeDecayWalk
-	// The rows below belong to no game profile: the session clock's actor
-	// pass and the held-record walk the passes above run first.
+	// The rows below belong to no game profile: the world phases' walks of the
+	// dead list and the held-record walk they run first.
 	sessionActorsWalk
+	nativeActorsWalk
 	heldRecordsWalk
 )
 
@@ -1619,15 +1590,15 @@ func (w *World) markCorpseDecayed(i int) {
 //   - the pass after the dwell reaches zero is the TEARDOWN. A mover of a
 //     non-ground domain is pinned below the ladder's last rung, so a flying
 //     class plays its fall and leaves no body;
-//   - from then on the WALK takes one health on one tick of the period, and the
-//     STAGE is read off health on every tick — so a body overshot by its killing
-//     blow lands on the rung its health names rather than climbing to it.
+//   - from then on the world phase takes the health, and the STAGE is read off
+//     health on every tick — so a body overshot by its killing blow lands on
+//     the rung its health names rather than climbing to it.
 //
 // Ascending id costs nothing here, no body's decay reading another's, and it is
 // kept anyway so that the one walk order in this file is the walk order in every
 // other.
 func (w *World) decayPass() {
-	w.runDecayPass(w.game.decayWalk, decayClock{Dead: decayDue(w.tick)})
+	w.runDecayPass(w.game.decayWalk, decayClock{})
 }
 
 // remove takes the named entities out of the world: their records, their

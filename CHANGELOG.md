@@ -275,6 +275,8 @@ modder or developer can notice gets no entry.
 - [ROM1] A unit you wounded and a mission script then kills now gives your hero its experience and its Diary mark, once. Before, he got nothing.
 - [ROM2] Prismatic Spray now flies one step longer before it lands.
 - [BASE] A save in which a body's record holds an attack reach of 0 now loads; before, the game refused the file.
+- [ROM1] A computer mage heals and shields only while his group is awake, as in the original. Before, a mage of a group far from your units did so too.
+- [ROM2] Health and mana now come back before the orders of the same moment are read, as in the original. A spell the new mana pays for starts at once.
 
 ### For map makers and modders
 

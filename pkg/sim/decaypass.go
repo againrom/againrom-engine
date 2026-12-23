@@ -36,7 +36,7 @@ var decayPassRows = [...]decayPassRow{
 		OnLeft:   decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
 	},
 	nativeDecayWalk: {
-		Before:   []decayWalkRule{heldRecordsWalk},
+		Before:   nil,
 		Walk:     decayEntities,
 		Takes:    nativeDecayBody,
 		Other:    nil,
@@ -52,6 +52,17 @@ var decayPassRows = [...]decayPassRow{
 		Takes:    terminalRegistryActor,
 		Other:    decayLiveBody,
 		Body:     sessionActorBodyStep,
+		Fresh:    nil,
+		Untarget: nil,
+		OnGone:   decayTeardown{},
+		OnLeft:   decayTeardown{},
+	},
+	nativeActorsWalk: {
+		Before:   []decayWalkRule{heldRecordsWalk},
+		Walk:     decayEntities,
+		Takes:    terminalRegistryActor,
+		Other:    nil,
+		Body:     nativeActorBodyStep,
 		Fresh:    nil,
 		Untarget: nil,
 		OnGone:   decayTeardown{},
@@ -84,7 +95,8 @@ func sessionDecayTeardown(w *World, e *Entity) {
 	}
 }
 
-// nativeDecayStep takes one health on the walk tick; it saturates at the
+// nativeDecayStep is the second game's corpse ageing, which the world pass and
+// the death call both make: one health when the dead clock is due. It saturates at the
 // representation's floor rather than wrapping. A hero body takes none at
 // decayHeroHP, and the build's raise comes first (BuildRules.HeroBodyRaise).
 func nativeDecayStep(w *World, e *Entity, clk decayClock) {
@@ -98,17 +110,20 @@ func nativeDecayStep(w *World, e *Entity, clk decayClock) {
 }
 
 func sessionDecayBodyStep(w *World, i int, clk decayClock) bool {
-	return w.decayDwellBody(i, clk, nil, sessionDecayTeardown)
+	return w.decayDwellBody(i, sessionDecayTeardown)
 }
 
+// The death call ages the body it has stored (R2-ENGINE-4708).
 func nativeDecayBodyStep(w *World, i int, clk decayClock) bool {
-	return w.decayDwellBody(i, clk, nativeDecayStep, func(w *World, e *Entity) {
-		// The death call ages the main character's body after its store
-		// (R2-ENGINE-4708); the step before it has aged any other.
-		if clk.Dead && w.mainBody(*e) {
-			e.setCurrentHealth(e.HP - 1)
-		}
+	return w.decayDwellBody(i, func(w *World, e *Entity) {
+		nativeDecayStep(w, e, decayClock{Dead: w.SavedClock().deadDecayDue()})
 	})
+}
+
+// nativeActorBodyStep ages one body of the dead list.
+func nativeActorBodyStep(w *World, i int, clk decayClock) bool {
+	nativeDecayStep(w, &w.entities[i], clk)
+	return true
 }
 
 // sessionActorBodyStep takes one health from a dead-list body on the dead clock.
@@ -130,10 +145,9 @@ func (e *Entity) takeSummonedDeath() {
 	}
 }
 
-// decayDwellBody ages the body's dwell, takes the step and makes the teardown
-// once the body is ready. It reports false when the body waits for a later
-// tick.
-func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity, decayClock), atTeardown func(*World, *Entity)) bool {
+// decayDwellBody ages the body's dwell and makes the teardown once the body is
+// ready. It reports false when the body waits for a later tick.
+func (w *World) decayDwellBody(i int, atTeardown func(*World, *Entity)) bool {
 	e := &w.entities[i]
 	// A living body with a dying mark keeps the rest of its countdown (UNIT-699).
 	if e.Alive() {
@@ -150,9 +164,6 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 		}
 		return false
 	}
-	if step != nil {
-		step(w, e, clk)
-	}
 	if e.Decay == DecayFallen && e.Dwell == 0 {
 		e.takeSummonedDeath()
 	}
@@ -162,9 +173,7 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 		}
 		e = &w.entities[i]
 		w.writeMainCorpseHealth(i)
-		if atTeardown != nil {
-			atTeardown(w, e)
-		}
+		atTeardown(w, e)
 		w.markCorpseDecayed(i)
 	}
 	return true

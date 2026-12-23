@@ -176,9 +176,6 @@ type gameProfile struct {
 	// spareMageTypes: the creature type ids an arm that spares mages spares
 	// beside a human with a mana pool (sparedMage).
 	spareMageTypes []int32
-	// nativeRegen: regeneration runs as a pass of the step, and each actor
-	// heals on its own phase (regenPass).
-	nativeRegen bool
 	// decayWalk: the decay pass's walk rule (decayPassRows).
 	decayWalk decayWalkRule
 	// decay: how the ladder reads a body's health (decayLadder).
@@ -367,7 +364,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				bareFloorIsMaximum:         true,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
-				nativeRegen:                false,
 				decayWalk:                  sessionDecayWalk,
 				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP, keepsEnded: true},
 				keepsCastRetain:            false,
@@ -446,7 +442,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				bareFloorIsMaximum:         false,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
-				nativeRegen:                true,
 				decayWalk:                  nativeDecayWalk,
 				decay:                      decayLadder{heroFloor: true},
 				keepsCastRetain:            true,

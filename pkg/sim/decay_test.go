@@ -8,6 +8,13 @@ package sim
 
 import "testing"
 
+// The second game's corpse ageing on a World that began at tick 0: one health
+// at the world phase of every second full tick.
+const (
+	decayCycle = 2 * scriptCycle
+	decayPhase = worldPassPhase
+)
+
 // dcEnt is a living unit with a dwell of its own, on open ground.
 func dcEnt(id EntityID, x, y int32, dying int32) Entity {
 	return Entity{ID: id, X: x, Y: y, HP: 100, MaxHP: 100, DyingTime: dying}

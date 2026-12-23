@@ -213,10 +213,13 @@ func (w *World) runSessionWorldPhase() {
 	w.tick = uint64(c.SubTick)
 }
 
-// runNativeWorldPhase is the second game's world phase. Its tick is counted at
-// the end of the step.
+// runNativeWorldPhase is the second game's world phase: the refill, the corpse
+// ageing, the summon cap, then the buildings (R2-ENGINE-776, R2-ENGINE-5136).
+// Its tick is counted at the end of the step.
 func (w *World) runNativeWorldPhase() {
+	w.regenPass()
 	if w.nativePhase() == worldPassPhase {
+		w.runDecayPass(nativeActorsWalk, decayClock{Dead: w.SavedClock().deadDecayDue()})
 		w.summonCapPass()
 		w.periodicBuildings()
 	}

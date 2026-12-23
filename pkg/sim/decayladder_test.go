@@ -175,12 +175,13 @@ func TestCorpseDecayedByteFormRoundTripAndRefusal(t *testing.T) {
 }
 
 // A second-game body of class word 0x21..0x24 loses health only at -60 and
-// above, so the walk stops it at -61; class 0x25 walks on (R2-ENGINE-1825).
+// above, so the walk stops it at -61; class 0x25 walks on (R2-ENGINE-1825). The
+// death call at an even count takes one before the ten passes (R2-ENGINE-4708).
 func TestSecondGameHeroBodyStopsAtMinusSixtyOne(t *testing.T) {
 	for _, c := range []struct {
 		typeID, want int32
 	}{
-		{0x21, -61}, {0x22, -61}, {0x23, -61}, {0x24, -61}, {0x25, -69},
+		{0x21, -61}, {0x22, -61}, {0x23, -61}, {0x24, -61}, {0x25, -70},
 	} {
 		if hp, stage := decayBodyAt(t, true, c.typeID, -59, 32*10); hp != c.want || stage != decayLast {
 			t.Errorf("class %#x: health %d stage %d, want %d and %d", c.typeID, hp, stage, c.want, decayLast)

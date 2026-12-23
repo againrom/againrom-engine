@@ -99,7 +99,8 @@ func TestAParticipantMemberWithNoTargetTakesTheHealArm(t *testing.T) {
 }
 
 // TestAComputerMemberWithNoTargetKeepsTheIdleTurn: a computer participant's
-// member takes the idle turn 0xb and no Heal from this branch (AI-383).
+// member takes the idle turn 0xb, and its mage heals in the same arm, itself
+// first (AI-383, AI-785, AI-1558).
 func TestAComputerMemberWithNoTargetKeepsTheIdleTurn(t *testing.T) {
 	t.Parallel()
 
@@ -107,8 +108,8 @@ func TestAComputerMemberWithNoTargetKeepsTheIdleTurn(t *testing.T) {
 		w := healArmWorld(t, order, 2, true, hurtUnit(4, 2, 9, 9, 20))
 		w.entities[0].HP = 30
 		w.savedGroupPass(nil)
-		if at, cast := healOrderedAt(w); cast {
-			t.Errorf("order %d: the computer member's Heal was ordered at %d", order, at)
+		if at, cast := healOrderedAt(w); !cast || at != 1 {
+			t.Errorf("order %d: the computer member's Heal %v at %d, want its own", order, cast, at)
 		}
 		if o := w.savedOrder(1); o == nil || o.Raw[8] != 0xb {
 			t.Errorf("order %d: the record holds %+v, want the idle turn 0xb", order, o)

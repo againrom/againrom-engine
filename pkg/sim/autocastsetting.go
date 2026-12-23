@@ -155,14 +155,11 @@ type supportCastPolicy struct {
 	pick           supportPickRule
 	groundSlotOnly bool // AI-866, R2-ENGINE-2003
 	shield         supportShield
-	// groupPassOnly: the computer heal runs from the Group programme arms, so
-	// only on the Group pass tick (AI-1558, R2-ENGINE-3818, R2-ENGINE-5481).
-	groupPassOnly bool
 }
 
 // supportHeld is the idle-only policy's hold: the caster's own cast or attack
 // target (AI-353, R2-ENGINE-1420), so a unit that fights by casts is held
-// through its cast and its recovery (stepComputerSupport).
+// through its cast and its recovery (computerSupportArm).
 func (w *World) supportHeld(ci int) bool {
 	return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget && w.healProgramme(ci) != programmeSupport
 }
@@ -170,9 +167,9 @@ func (w *World) supportHeld(ci int) bool {
 // healProgramme is the Group programme a computer healer's heal follows, or 0
 // for a player's unit, an ungrouped one and a game whose heal follows none.
 func (w *World) healProgramme(ci int) uint8 {
-	p, computer := w.computerSupport(w.entities[ci])
+	_, computer := w.computerSupport(w.entities[ci])
 	g := w.savedGroupFor(w.entities[ci].ID)
-	if !computer || !p.groupPassOnly || g == nil {
+	if !computer || g == nil {
 		return 0
 	}
 	return g.AI[0x20]
@@ -223,7 +220,7 @@ const computerSupportSetting = AutoCastMinimum | AutoCastOwn | AutoCastAllies | 
 // computerSupportPolicy is the computer mage's support policy of both games;
 // the profile gives its Shield step alone.
 var computerSupportPolicy = supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true,
-	idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, groupPassOnly: true}
+	idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true}
 
 // computerSupport is that policy for e, and whether e is a computer's unit.
 func (w *World) computerSupport(e Entity) (supportCastPolicy, bool) {
@@ -249,9 +246,6 @@ func (w *World) supportCast(ci int) {
 		return
 	}
 	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci) {
-		return
-	}
-	if policy.groupPassOnly && !tickClocks[w.game.tickClock].scriptPassStep(w) {
 		return
 	}
 	// A computer unit whose withdrawal step walks or casts it now prepares no

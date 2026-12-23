@@ -136,9 +136,6 @@ func TestComputerSupportVictimHold(t *testing.T) {
 			}
 			beforeMana := w.entities[0].Mana
 			// The Group pass itself drops a victim out of reach.
-			if !tc.second {
-				w.tick++
-			}
 			w.supportCast(0)
 			at, ok := w.bookCastIndex(1)
 			healed := ok && w.bookCasts[at].Spell == heal && w.bookCasts[at].Target == 1
@@ -146,6 +143,48 @@ func TestComputerSupportVictimHold(t *testing.T) {
 				t.Fatalf("healed %v mana %d -> %d casts %+v, want healed %v", healed, beforeMana, w.entities[0].Mana, w.bookCasts, tc.wantHealed)
 			}
 		})
+	}
+}
+
+// The commands of a step meet what its group turn and its world phase have
+// done: a computer mage's support cast stands (AI-1558, R2-ENGINE-1420), and
+// the refill has raised the mana (R2-ENGINE-776, R2-ENGINE-5136). A Group of the
+// first game that sleeps casts nothing (AI-WITHDRAW-026).
+func TestTheCommandsMeetTheSupportCastAndTheRefill(t *testing.T) {
+	before := func(w *World) {
+		r := &stepRun{phase: tickClocks[w.game.tickClock].phase(w), standing: map[EntityID]bool{}}
+		for _, p := range stepOrder {
+			if p == passCommands {
+				return
+			}
+			w.runStepPass(p, r)
+		}
+		t.Fatal("the step reads no commands")
+	}
+	for _, second := range []bool{false, true} {
+		for _, asleep := range []bool{false, true} {
+			if second && asleep {
+				continue
+			}
+			w, _, heal := computerSupportFixture(t, second, 7, 1, 11, true, false, 3)
+			w.entities[0].HP = 50
+			if asleep {
+				w.entities[1].OffMap = true
+				w.actorTraversal = nil
+			}
+			before(w)
+			at, ok := w.bookCastIndex(1)
+			if healed := ok && w.bookCasts[at].Spell == heal; healed == asleep {
+				t.Errorf("second %v asleep %v: casts %+v before the commands", second, asleep, w.bookCasts)
+			}
+		}
+		w, _, _ := computerSupportFixture(t, second, 7, 1, 2, false, true, 3)
+		w.entities[0].ManaRegenPeriod = 1
+		w.tick = worldPassPhase
+		before(w)
+		if got := w.entities[0].Mana; got <= 2 {
+			t.Errorf("second %v: mana %d before the commands of the world phase, want the refill in it", second, got)
+		}
 	}
 }
 

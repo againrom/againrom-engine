@@ -708,6 +708,7 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		if !complete {
 			w.walkAllMembers(g, func(i int) {
 				w.patrolArm(i)
+				w.computerSupportArm(i)
 				w.patrolWithdrawal(i, withdrawals)
 			})
 			continue
@@ -716,9 +717,13 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		if w.savedPrimaryIssue(g) != "" {
 			// Refuse the whole primary operation before changing any member.
 			// The independently supported common tail still runs below.
-			w.walkAllMembers(g, w.patrolArm)
+			w.walkAllMembers(g, func(i int) {
+				w.patrolArm(i)
+				w.computerSupportArm(i)
+			})
 		} else if order == 0 || order == 0xff {
 			w.walkAllMembers(g, func(i int) {
+				defer w.computerSupportArm(i)
 				if order == 0 && w.nativePatrol(i) {
 					w.patrolArm(i)
 				} else if w.motionActive(w.entities[i].ID) {

@@ -13,6 +13,8 @@ func heroRaiseWorld(t *testing.T, typeID, hp int32, raise bool) *World {
 		t.Fatal(err)
 	}
 	w.SetBuildRules(BuildRules{HeroBodyRaise: raise})
+	// A world phase whose dead clock is not due raises and takes nothing.
+	w.tick, w.fullTick = scriptCycle+worldPassPhase, 1
 	return w
 }
 

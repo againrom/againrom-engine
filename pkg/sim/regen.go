@@ -12,7 +12,7 @@ import (
 // instead (1107, DIV-738); native-retired actors use this legacy branch.
 //
 // regenPhase is the sixteen-sub-tick slot the pass dispatches on. It shares
-// decayPhase's value and not its reason, so it is no alias of it.
+// worldPassPhase's value and not its reason, so it is no alias of it.
 // manaRegenCycle is scriptCycle: the mana arm fires on every full tick.
 // regenScale is the fixed-point scale of a pool while a gain accumulates, a
 // hundredth of a point, which the remainder byte holds; regenPercent is the
@@ -29,7 +29,7 @@ const (
 
 // regenPass advances every living entity's health and mana toward their
 // maxima, on the dispatch slot regenPhase names. It is the second game's
-// regeneration (nativeRegen), called every sub-tick, exactly as decayPass is.
+// regeneration, called every sub-tick at the head of its world phase.
 //
 // Mana moves on every pass. Health moves on the pass whose count mod 4
 // equals the actor's runtime id mod 4 (R2-ENGINE-1205), so the actors of one

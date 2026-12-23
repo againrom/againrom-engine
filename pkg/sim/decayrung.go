@@ -3,9 +3,6 @@ package sim
 // The one corpse decay ladder. Each pass picks its bodies and its clock and
 // hands the rest to settleDecay as data.
 
-// decayDue reports whether the native clock's walk takes one health at tick.
-func decayDue(tick uint64) bool { return tick%decayCycle == decayPhase }
-
 // decayTeardown names the steps a body makes when it leaves the ladder.
 type decayTeardown struct {
 	Kill    bool // record the kill a downed body leaves unseen

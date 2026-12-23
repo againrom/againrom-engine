@@ -32,7 +32,6 @@ const (
 	passTurns
 	passCasts
 	passAutoCasts
-	passSupport
 	passOrders
 	passWalk
 	passStrikes
@@ -49,7 +48,7 @@ var stepOrder = []stepPass{
 	passCommands, passHeld,
 	passScriptCasts, passBuildingCasts, passWorldEffects, passActorEffects,
 	passPickups, passPendingOrders,
-	passTurns, passCasts, passAutoCasts, passSupport,
+	passTurns, passCasts, passAutoCasts,
 	passOrders, passWalk, passStrikes, passClose,
 }
 
@@ -179,8 +178,6 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		// An explicit attack or cast owns the actor and makes every automatic
 		// candidate lose without cost or queueing (autoCastMoment).
 		w.stepAutoCasts(r.claimed)
-	case passSupport:
-		w.stepComputerSupport(r.claimed)
 	case passOrders:
 		if r.tr != nil {
 			r.tr.Won, r.tr.Lost, r.tr.Outcome = w.won, w.lost, w.outcome

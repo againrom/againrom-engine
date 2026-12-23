@@ -304,6 +304,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 	stamps := w.game.groupRoute.runsStampWindow(g.AI[0x20])
 	recent := w.game.groupRoute.runsRecentBlow(g.AI[0x20])
 	w.walkSavedMembers(g, func(i int) {
+		defer w.computerSupportArm(i)
 		if _, using := w.structureUseIndex(w.entities[i].ID); using {
 			return
 		}

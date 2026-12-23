@@ -2636,20 +2636,15 @@ func (w *World) idleSupport(ci int) {
 	}
 }
 
-// stepComputerSupport gives the computer's mages their support after the Group
-// pass, which has by then named each one's target or drawn its cast: only a
-// member without a target enters the routine (AI-353, R2-ENGINE-1420).
-func (w *World) stepComputerSupport(claimed map[EntityID]bool) {
-	activity := w.rom2ActivityMask()
-	for i := range w.entities {
-		e := &w.entities[i]
-		if _, computer := w.computerSupport(*e); !computer || !isMage(*e) || !activity.actorActive(e) || claimed[e.ID] || !w.autoCastMoment(i) {
-			continue
-		}
-		if _, using := w.structureUseIndex(e.ID); !using {
-			w.idleSupport(i)
-		}
+// computerSupportArm ends member i's part of its Group's arm: a computer's mage
+// the arm left without a target enters the support routine before the next
+// member is asked and before the withdrawal step (AI-1558, R2-ENGINE-1420).
+func (w *World) computerSupportArm(i int) {
+	e := w.entities[i]
+	if _, computer := w.computerSupport(e); !computer || !e.Alive() || e.OffMap || w.autoCastBars(i) || !w.autoCastMoment(i) {
+		return
 	}
+	w.idleSupport(i)
 }
 
 // supportWhileAttacking is the attack route's support gate: an attacking mage
