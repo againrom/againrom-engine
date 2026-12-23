@@ -47,6 +47,9 @@ type TurnPacket struct {
 	Chat *NetChat `json:",omitempty"`
 	// File, when set, carries the host's map to the joined player.
 	File *NetMapFile `json:",omitempty"`
+	// Enter, from a player who enters a running map, tells the host that he has
+	// run every turn sent; in the host's turn it takes the player in.
+	Enter bool `json:",omitempty"`
 }
 
 // NetChat is one chat line carried over the turn transport outside the
@@ -75,6 +78,12 @@ const (
 	SessionNoMap
 	// SessionOut: the local player was taken off the map; no packet sends it.
 	SessionOut
+	// SessionFull: the host's game has no free place.
+	SessionFull
+	// SessionOver: the host's map ended before the player entered it.
+	SessionOver
+	// SessionRefused: the host's game could not put the player on its map.
+	SessionRefused
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -94,6 +103,9 @@ type SessionStart struct {
 	MapSum uint32 `json:",omitempty"`
 	Random random.Session
 	Begin  bool
+	// Running, from the host, says that the map is being played: its World
+	// follows once the other player has the map.
+	Running bool `json:",omitempty"`
 	// Rules are the map's rules by the sender's session config, used from the
 	// host's Begin.
 	Rules startRules
@@ -357,32 +369,23 @@ type turnSchedule struct {
 	countdown, timeOver bool
 	// diplomacy is the local player's row after the last turn.
 	diplomacy map[uint32]byte
+	// entering is the player who comes into the running map, 0 for none; level
+	// is his word that he has run every turn sent. No turn waits for him before
+	// enterTurn, 0 until the host's packet names it. unsent are the commands he
+	// gave before.
+	entering  uint32
+	enterTurn uint64
+	level     bool
+	unsent    []sim.Command
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
-	if transport == nil {
-		return nil, fmt.Errorf("game: lockstep schedule requires a transport")
-	}
-	norm := normalizeLockstepPlayers(players)
-	if len(norm) == 0 || !slices.Contains(norm, localSlot) {
-		return nil, fmt.Errorf("game: local slot %d is not in human players %v", localSlot, norm)
-	}
-	var g uint32
-	if len(gen) > 0 {
-		g = gen[0]
-	}
-	s := &turnSchedule{
-		localSlot: localSlot,
-		players:   norm,
-		host:      norm[0],
-		gone:      make(map[uint32]bool),
-		transport: transport,
-		gen:       g,
-		packets:   make(map[uint64]map[uint32]TurnPacket),
-		hashes:    newTurnHashLedger(norm),
+	s, err := emptyTurnSchedule(localSlot, players, transport, gen...)
+	if err != nil {
+		return nil, err
 	}
 	for turn := uint64(0); turn < LockstepCommandDelay; turn++ {
-		if err := s.transport.Send(TurnPacket{Gen: g, Turn: turn, Player: localSlot}); err != nil {
+		if err := s.transport.Send(TurnPacket{Gen: s.gen, Turn: turn, Player: localSlot}); err != nil {
 			// A peer gone before the map opened has said why in his last packet.
 			if s.receive(); s.end != SessionPlaying {
 				return s, nil
@@ -394,6 +397,31 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	}
 	s.receive()
 	return s, nil
+}
+
+// emptyTurnSchedule is a schedule at turn 0 that has sent nothing.
+func emptyTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
+	if transport == nil {
+		return nil, fmt.Errorf("game: lockstep schedule requires a transport")
+	}
+	norm := normalizeLockstepPlayers(players)
+	if len(norm) == 0 || !slices.Contains(norm, localSlot) {
+		return nil, fmt.Errorf("game: local slot %d is not in human players %v", localSlot, norm)
+	}
+	var g uint32
+	if len(gen) > 0 {
+		g = gen[0]
+	}
+	return &turnSchedule{
+		localSlot: localSlot,
+		players:   norm,
+		host:      norm[0],
+		gone:      make(map[uint32]bool),
+		transport: transport,
+		gen:       g,
+		packets:   make(map[uint64]map[uint32]TurnPacket),
+		hashes:    newTurnHashLedger(norm),
+	}, nil
 }
 
 // receive takes the waiting packets, then judges the session: a peer's end
@@ -438,6 +466,10 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 			}
 			continue
 		}
+		if pkt.Enter && pkt.Player != s.host {
+			s.level = true
+			continue
+		}
 		// A command for another player's slot is no one's to author, but the
 		// host may take a player out.
 		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
@@ -470,7 +502,7 @@ func (s *turnSchedule) ready(turn uint64) bool {
 	}
 	row := s.packets[turn]
 	for _, slot := range s.players {
-		if _, ok := row[slot]; !ok && !s.gone[slot] {
+		if _, ok := row[slot]; !ok && !s.gone[slot] && !s.outside(slot, turn) {
 			return false
 		}
 	}
@@ -509,12 +541,18 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 	var tags map[groupKey]uint32
 	for _, slot := range slices.Clone(s.players) {
 		pkt, sent := row[slot]
+		if !sent && !s.gone[slot] {
+			continue // he is outside this turn
+		}
 		if !sent {
 			// Every engine holds the same last packet of a player who is gone,
 			// so all take him out on the same turn.
 			cmds = append(cmds, sim.LeaveSession(slot))
 			s.drop(slot)
 			continue
+		}
+		if pkt.Enter {
+			s.takeIn(turn)
 		}
 		for k, d := range pkt.Trades {
 			if trades == nil {
@@ -565,7 +603,13 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, ge
 	if err != nil {
 		return err
 	}
-	if mw.localSlot != localSlot {
+	mw.bindLockstep(sched)
+	return nil
+}
+
+// bindLockstep has mw play sched's turns as its local player.
+func (mw *mapWorld) bindLockstep(sched *turnSchedule) {
+	if localSlot := sched.localSlot; mw.localSlot != localSlot {
 		mw.bindLocalPage(localSlot)
 		if mw.fog != nil {
 			mw.refreshFog()
@@ -578,7 +622,6 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, ge
 	mw.lockstep = sched
 	sched.diplomacy = mw.diplomacyRow()
 	mw.world.SetNetworkSession(true)
-	return nil
 }
 
 func (mw *mapWorld) drainLocalPending() []sim.Command {
@@ -610,7 +653,8 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	if !ready {
 		return 0, 0
 	}
-	localCmds := mw.drainLocalPending()
+	localCmds := append(s.unsent, mw.drainLocalPending()...)
+	s.unsent = nil
 	mw.mergeDealLists(trades, wears)
 	mw.pending = append(mw.pending[:0], turnCmds...)
 	mw.pendingIgnored = mw.pendingIgnored[:0]
@@ -634,6 +678,17 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	s.dropLeft(mw.world)
 	mw.dropDealLists(turnCmds)
 	localCmds = append(localCmds, deferred...)
+	if s.follows() {
+		// The player who enters sends nothing yet: he runs the turns already
+		// played and compares his worlds with the host's.
+		s.unsent = localCmds
+		if s.nextTurn%LockstepHashInterval == 0 {
+			s.hashes.record(s.nextTurn, s.localSlot, mw.world.Hash())
+		}
+		mw.passMapTime()
+		s.receive()
+		return LockstepTurnTicks, applied
+	}
 	localTrades, localWears := mw.takeDealLists(localCmds)
 	pkt := TurnPacket{
 		Gen:      s.gen,
@@ -642,6 +697,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 		Commands: localCmds,
 		Trades:   localTrades,
 		Wears:    localWears,
+		Enter:    s.callsIn(),
 	}
 	if s.nextTurn%LockstepHashInterval == 0 {
 		pkt.HasHash = true
@@ -668,6 +724,9 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 		return 0, 0
 	}
 	mw.last = now.Add(-(elapsed % time.Microsecond))
+	if mw.lockstep.follows() {
+		return mw.followTurns()
+	}
 	// The first human player's machine counts the real time of the session's
 	// delivery limits: the turns it waits for. Nothing its player opens stops
 	// the turns.
@@ -785,6 +844,12 @@ func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) str
 		return words.Text("session.net.lost")
 	case SessionNoMap:
 		return words.Text("session.net.nomap")
+	case SessionFull:
+		return words.Text("connect.full")
+	case SessionOver:
+		return words.Text("connect.over")
+	case SessionRefused:
+		return words.Text("connect.refused")
 	}
 	return ""
 }

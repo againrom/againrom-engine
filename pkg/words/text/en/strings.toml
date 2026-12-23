@@ -242,7 +242,10 @@
 "connect.othermods" = "Your mods differ from the other player's. Both need the same mods in the same versions, order and settings."
 # The chosen or next map is missing in one player's game (%s is its file).
 "session.net.nomap" = "The other player's game does not have this map."
-"connect.fetchmap" = "Receiving the map %s: %d%%"
+"connect.full" = "This game has no free place."
+"connect.refused" = "The host's game could not let you in. Try again, or with another character."
+"connect.over" = "The map ended before you entered it. Join the game again."
+"connect.fetchmap" ="Receiving the map %s: %d%%"
 "connect.nomap" = "Your game does not have the map %s."
 
 # Load page: the window listing a refusal over the mods. {mod}, {setting},

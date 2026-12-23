@@ -136,13 +136,13 @@ func DeclareCodeWeights(w *sim.World, t *Table, codes []uint16) {
 	// weights, and this list is built from a set of codes each resolved once.
 	_ = w.DeclareItemWeights(out)
 	DeclareSourceConstructors(w, t)
-	bindMergeOperands(w, t)
+	BindMergeOperands(w, t)
 }
 
-// bindMergeOperands binds the constructor rows of every code the world
+// BindMergeOperands binds the constructor rows of every code the world
 // weighs, which a pack merge reads a plain item's operands from
 // (sim.EffectiveJoin).
-func bindMergeOperands(w *sim.World, t *Table) {
+func BindMergeOperands(w *sim.World, t *Table) {
 	var rows []sim.ItemWeight
 	for _, iw := range w.ItemWeights() {
 		built := SourceConstructedItem(sim.PlainItem(iw.Code), t)

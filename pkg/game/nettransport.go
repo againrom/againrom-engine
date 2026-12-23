@@ -51,9 +51,15 @@ const (
 // decoded from its own frame, so both engines apply the same bytes.
 type netTransport struct {
 	conn net.Conn
-	// wmu orders writes; mu guards the queues and the error the reader fills.
-	wmu    sync.Mutex
-	mu     sync.Mutex
+	// mu guards the queues and the error.
+	mu sync.Mutex
+	// out are the frames to write, and parts a running map's, which go while no
+	// other frame waits: a slow line does not hold the turns. wake tells the
+	// writer of a frame or the end, and written is closed after its last one.
+	out, parts    [][]byte
+	closing       bool
+	wake, written chan struct{}
+
 	turns  []TurnPacket
 	starts []TurnPacket
 	chats  []TurnPacket
@@ -74,9 +80,54 @@ func newNetTransport(conn net.Conn) *netTransport {
 		_ = tcp.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3})
 		_ = tcp.SetNoDelay(true)
 	}
-	t := &netTransport{conn: conn}
+	t := &netTransport{conn: conn, wake: make(chan struct{}, 1), written: make(chan struct{})}
 	go t.read()
+	go t.write()
 	return t
+}
+
+// write writes the waiting frames until the connection fails or is closed.
+func (t *netTransport) write() {
+	defer close(t.written)
+	for {
+		t.mu.Lock()
+		var frame []byte
+		switch {
+		case len(t.out) != 0 && (t.err == nil || t.closing):
+			frame, t.out = t.out[0], t.out[1:]
+		case t.err != nil:
+			t.out, t.parts = nil, nil
+			t.mu.Unlock()
+			return
+		case len(t.parts) != 0:
+			frame, t.parts = t.parts[0], t.parts[1:]
+		}
+		t.mu.Unlock()
+		if frame == nil {
+			<-t.wake
+			continue
+		}
+		_ = t.conn.SetWriteDeadline(time.Now().Add(netWriteWait))
+		if _, err := t.conn.Write(frame); err != nil {
+			t.fail(err)
+			return
+		}
+	}
+}
+
+// signal wakes the writer.
+func (t *netTransport) signal() {
+	select {
+	case t.wake <- struct{}{}:
+	default:
+	}
+}
+
+// dropParts forgets the parts of a running map not yet written.
+func (t *netTransport) dropParts() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.parts = nil
 }
 
 func (t *netTransport) read() {
@@ -117,9 +168,11 @@ func (t *netTransport) fail(err error) {
 	if t.err == nil {
 		t.err = err
 	}
+	t.signal()
 }
 
-// Send writes pkt to the peer; a turn packet is also queued locally.
+// Send gives pkt to the writer; a turn packet is also queued locally. A
+// connection that failed answers why, and Err tells of a later failure.
 func (t *netTransport) Send(pkt TurnPacket) error {
 	frame, err := encodeNetFrame(pkt)
 	if err != nil {
@@ -132,13 +185,17 @@ func (t *netTransport) Send(pkt TurnPacket) error {
 		}
 		t.queue(own)
 	}
-	t.wmu.Lock()
-	defer t.wmu.Unlock()
-	_ = t.conn.SetWriteDeadline(time.Now().Add(netWriteWait))
-	if _, err := t.conn.Write(frame); err != nil {
-		t.fail(err)
-		return err
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.err != nil {
+		return t.err
 	}
+	if pkt.File != nil && pkt.File.Name == netWorldFile {
+		t.parts = append(t.parts, frame)
+	} else {
+		t.out = append(t.out, frame)
+	}
+	t.signal()
 	return nil
 }
 
@@ -223,8 +280,9 @@ func (t *netTransport) startAfter(gen uint32) bool {
 
 // takePeerEnd drops turn packets from older generations and answers why the
 // peer ended the game before its map at gen or later: SessionLeft,
-// SessionNoMap, or SessionPlaying for no end. Current-generation turn packets
-// stay queued for the next map's lockstep.
+// SessionNoMap, SessionFull, SessionOver or SessionRefused, or SessionPlaying
+// for no end. Current-generation turn packets stay queued for the next map's
+// lockstep.
 func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -234,9 +292,12 @@ func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 		if p.Gen < gen {
 			continue
 		}
-		if (p.End == SessionLeft || p.End == SessionNoMap) && p.Player != self {
-			end = p.End
-			continue
+		switch p.End {
+		case SessionLeft, SessionNoMap, SessionFull, SessionOver, SessionRefused:
+			if p.Player != self {
+				end = p.End
+				continue
+			}
 		}
 		kept = append(kept, p)
 	}
@@ -265,16 +326,22 @@ func (t *netTransport) Err() error {
 	return t.err
 }
 
-// Close ends the connection. A TCP connection is closed on the write side
+// Close ends the connection once the waiting frames are written, but for the
+// parts of a running map, or after netCloseDrain. A TCP connection is closed on the write side
 // only and the reader drains what the peer still sends until the peer's end
 // or a short deadline, then closes it: closing at once with unread data
 // would reset the connection and the peer could lose the last packet sent,
 // a leave, and read the close as a lost connection.
 func (t *netTransport) Close() error {
+	t.mu.Lock()
+	t.closing = true
+	t.mu.Unlock()
 	t.fail(net.ErrClosed)
+	select {
+	case <-t.written:
+	case <-time.After(netCloseDrain):
+	}
 	if tcp, ok := t.conn.(*net.TCPConn); ok {
-		t.wmu.Lock()
-		defer t.wmu.Unlock()
 		if tcp.CloseWrite() == nil {
 			return tcp.SetReadDeadline(time.Now().Add(netCloseDrain))
 		}

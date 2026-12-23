@@ -53,8 +53,9 @@ const relationAllied = relationLocked | relationVision
 // R2-ENGINE-2073, R2-ENGINE-5902). Under the Russian server's rules a roster
 // with no Self leaves a deathmatch seat and a computer hostile
 // (R2-ENGINE-4442), and in team play side 0 is allied with Red and hostile to
-// Blue, side 1 the reverse (R2-ENGINE-4864).
-func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat) {
+// Blue, side 1 the reverse (R2-ENGINE-4864). The players of present are in the
+// session already and keep every relation but those to the new seats.
+func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat, present ...HumanSeat) {
 	mode := GameCooperative
 	if w.build.SessionRounds && w.build.SessionMap {
 		mode = w.build.GameType
@@ -85,8 +86,8 @@ func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat) {
 		}
 	}
 	for _, a := range seats {
-		for _, b := range seats {
-			w.relations.Set(a.Slot, b.Slot, seatRelation(mode, a, b))
+		for _, b := range slices.Concat(seats, present) {
+			both(a.Slot, b.Slot, seatRelation(mode, a, b))
 		}
 	}
 }

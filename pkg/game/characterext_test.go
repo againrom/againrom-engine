@@ -63,7 +63,7 @@ func extendedPair(t *testing.T, c sessionCase, doc []byte) [2][]byte {
 			if l.Refused != "" || time.Now().After(deadline) {
 				t.Fatalf("engine %d did not start: %q", i, l.Refused)
 			}
-			if open[i] = l.Open; i == 0 && l.Ready {
+			if open[i] = l.Open; i == 0 && l.Ready && len(l.Players) > 1 {
 				g.Start()
 			}
 		}

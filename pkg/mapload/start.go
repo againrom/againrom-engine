@@ -838,15 +838,13 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			}
 			continue
 		}
-		def, equippedItems, carriedItems, err := memberActor(p, hero, t, regen)
+		st.IDs[i] = sim.EntityID(len(ents))
+		e, stock, holds, err := mintMember(p, hero, t, regen, st.IDs[i], st.Cells[i])
 		if err != nil {
 			return nil, Start{}, err
 		}
-		st.IDs[i] = sim.EntityID(len(ents))
-		ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: st.IDs[i], X: st.Cells[i].X, Y: st.Cells[i].Y,
-			Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()}))
-		keptDeadline(&ents[len(ents)-1], p)
-		if stock, ok := memberStock(st.IDs[i], p, equippedItems, carriedItems); ok {
+		ents = append(ents, e)
+		if holds {
 			worn = append(worn, stock)
 		}
 	}
@@ -980,6 +978,44 @@ func MintedEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstance {
 		}
 	}
 	return equippedItems
+}
+
+// mintMember is human member p as entity id at cell at, with his stock and
+// whether he holds any. A map start and an entry into a running session mint
+// him here.
+func mintMember(p, hero PartyMember, t *Table, regen data.UnitDef, id sim.EntityID, at Cell) (sim.Entity, sim.Stock, bool, error) {
+	def, equippedItems, carriedItems, err := memberActor(p, hero, t, regen)
+	if err != nil {
+		return sim.Entity{}, sim.Stock{}, false, err
+	}
+	e := sim.NewActor(def, sim.ActorPlacement{ID: id, X: at.X, Y: at.Y,
+		Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()})
+	keptDeadline(&e, p)
+	stock, holds := memberStock(id, p, equippedItems, carriedItems)
+	return e, stock, holds, nil
+}
+
+// EnterMember puts p, the hero of a player who enters a running session, on
+// w's map by the drop cell draws picks of drops, and answers his entity.
+func EnterMember(w *sim.World, p PartyMember, t *Table, drops []Cell, draws *sim.Draws) (sim.EntityID, error) {
+	party := NormalizePartyShieldLoadouts(OwnParty([]PartyMember{p}), t)
+	at, _ := DrawDrop(drops, draws)
+	e, stock, _, err := mintMember(party[0], party[0], t, data.UnitDefaults(), 0, at)
+	if err != nil {
+		return 0, err
+	}
+	id, err := w.EnterMember(e, stock, at.X, at.Y, draws)
+	if err != nil {
+		return 0, err
+	}
+	st := Start{IDs: []sim.EntityID{id}}
+	initializePotions(w, party, st, t)
+	if err := initializeOriginalHumanMovement(w, party, st); err != nil {
+		return 0, err
+	}
+	dropTownPotionRecords(w, party, st)
+	declareItemWeights(w, t) // the codes he brings, as at a map's start
+	return id, nil
 }
 
 // memberActor is the one derivation of what a human member is minted with:

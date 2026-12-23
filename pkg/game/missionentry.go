@@ -78,6 +78,9 @@ type mapEntry struct {
 	seats []seatRecord
 	// heroLabels says every human player's hero carries its name label.
 	heroLabels bool
+	// running, when set, is the running map the player enters: it replaces the
+	// started one.
+	running *runningMap
 }
 
 // otherSeat is a second human player's slot, purse and the points of his
@@ -203,28 +206,32 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
 		return nil
 	}
+	local := otherSeat{slot: e.localRosterSlot(), points: e.localPoints}
+	return seatHumans(ms, nil, append([]otherSeat{local}, e.others...)...)
+}
+
+// seatHumans makes seats human players of ms beside the players of present,
+// who are in the session already.
+func seatHumans(ms *Mission, present []uint32, seats ...otherSeat) error {
 	w := ms.World
-	slots := []uint32{e.localRosterSlot()}
-	for _, o := range e.others {
-		slots = append(slots, o.slot)
+	var slots []uint32
+	for _, s := range seats {
+		slots = append(slots, s.slot)
+		w.SeatHuman(s.slot)
 	}
-	for _, slot := range slots {
-		w.SeatHuman(slot)
+	for _, s := range seats {
+		w.StartPoints(s.slot, s.points)
+		w.StartDiary(s.slot)
 	}
-	w.StartPoints(e.localRosterSlot(), e.localPoints)
-	w.StartDiary(e.localRosterSlot())
-	for _, o := range e.others {
-		w.StartPoints(o.slot, o.points)
-		w.StartDiary(o.slot)
-	}
-	if e.localRosterSlot() >= netSecondGameSeat {
+	if slots[0] >= netSecondGameSeat {
 		// The side is the one the score and the start cells take (DIV-7059).
-		seated := func(slot uint32) bool { return slices.Contains(slots, slot) }
-		seats := make([]sim.HumanSeat, len(slots))
-		for i, slot := range slots {
-			seats[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
+		all := slices.Concat(slots, present)
+		seated := func(slot uint32) bool { return slices.Contains(all, slot) }
+		sides := make([]sim.HumanSeat, len(all))
+		for i, slot := range all {
+			sides[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
 		}
-		w.AdmitHumans(mapload.RosterMarks(ms.Map), seats)
+		w.AdmitHumans(mapload.RosterMarks(ms.Map), sides[:len(slots)], sides[len(slots):]...)
 	}
 	players, ok := w.CurrentPlayers()
 	if !ok {
@@ -356,6 +363,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		random: s.net.randomSession(),
 		seats:  s.seatRecords(),
 
+		running:     s.net.runningMap(),
 		localPoints: localPoints,
 		launch:      s.net.hostLaunch(),
 		heroLabels:  s.heroLabels,
@@ -367,8 +375,8 @@ func sessionEntry(s *mapSession) mapEntry {
 func (s *mapSession) seatRecords() []seatRecord {
 	seats, asked := []seatRecord{{slot: sim.SelfSlot, tally: s.character.tally}}, []uint8{s.character.asked}
 	if n := s.net; n != nil {
-		seats = []seatRecord{{slot: n.seats[0], tally: n.tallies[0]}, {slot: n.seats[1], tally: n.tallies[1]}}
-		asked = n.asked[:]
+		seats = []seatRecord{{slot: n.seats[0], tally: n.tallies[0]}, {slot: n.seats[1], tally: n.tallies[1]}}[:n.players()]
+		asked = n.asked[:n.players()]
 	}
 	if s.numbered {
 		for i, number := range playerNumbers(asked) {
@@ -501,6 +509,9 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		return nil, nil, err
 	}
 	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
+	if r.fill.running != nil {
+		return ms, fog, r.fill.running.seat(ms, table)
+	}
 	return ms, fog, nil
 }
 
@@ -607,7 +618,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// The first game's mission start runs one session step itself after the map
 	// load, so the mission is entered at sub-tick 1 and the first frame follows
 	// it (SESS-086).
-	if _, hasClock := mw.world.SessionClock(); hasClock && r.fresh() {
+	if _, hasClock := mw.world.SessionClock(); hasClock && r.fresh() && r.fill.running == nil {
 		mw.tick()
 	}
 	if ports.display.chicken {
@@ -956,7 +967,7 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 	if r.fresh() {
 		// A network session's options wait for its local slot.
 		apply := profile.applyFreshGameOptions
-		if len(r.fill.others) != 0 {
+		if r.fill.random != nil {
 			apply = func(mw *mapWorld, _ []mapload.PartyMember) error { return profile.enterFreshGameOptions(mw) }
 		}
 		if err := apply(mw, ms.Party); err != nil {

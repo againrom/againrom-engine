@@ -118,11 +118,10 @@ type connection struct {
 	// under is the generator whose last page the boxes stand over after its
 	// Accept; nil stands them over the character page.
 	under *Chargen
-	// game is the network game the lobby box holds, hosting whether this
-	// player hosts it, and source the map the host chose.
+	// game is the network game the lobby box holds, and hosting whether
+	// this player hosts it.
 	game    NetGame
 	hosting bool
-	source  string
 	lobby   NetLobby
 }
 
@@ -291,35 +290,28 @@ func (f *flow) joinGame() {
 		f.sayEngine(err.Error())
 		return
 	}
-	c.game, c.hosting, c.source, c.lobby = g, false, "", NetLobby{}
+	c.game, c.hosting, c.lobby = g, false, NetLobby{}
 	f.showConnection(connectLobby)
 }
 
 // hostGame opens the lobby box over the character page for the game the
-// character hosts on the chosen map.
-func (f *flow) hostGame(character, source string, g NetGame) {
+// character hosts.
+func (f *flow) hostGame(character string, g NetGame) {
 	c := &f.loadUI.connect
 	c.character, c.under = character, nil
-	c.game, c.hosting, c.source, c.lobby = g, true, source, NetLobby{}
+	c.game, c.hosting, c.lobby = g, true, NetLobby{}
 	f.showConnection(connectLobby)
 }
 
-// startGame is the host's Create in the lobby: both players enter once the
-// second has joined; alone, the host enters the map as without a network.
+// startGame is the host's Create in the lobby: the host enters the map with
+// the player who has joined, or alone, and others may enter while it runs.
 func (f *flow) startGame() {
 	c := &f.loadUI.connect
 	if c.game == nil || !c.hosting || c.lobby.Waiting {
 		return
 	}
-	if c.lobby.Ready {
-		c.game.Start()
-		f.pollGame()
-		return
-	}
-	character, source := c.character, c.source
-	f.closeGame()
-	f.showConnection(connectClosed)
-	f.enterCharacterMap(character, source)
+	c.game.Start()
+	f.pollGame()
 }
 
 // closeGame ends the lobby's game before its start.

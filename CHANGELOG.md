@@ -281,6 +281,7 @@ modder or developer can notice gets no entry.
 - [BASE] A save in which a body's record holds an attack reach of 0 now loads; before, the game refused the file.
 - [ROM1] A computer mage heals and shields only while his group is awake, as in the original. Before, a mage of a group far from your units did so too.
 - [ROM2] Health and mana now come back before the orders of the same moment are read, as in the original. A spell the new mana pays for starts at once.
+- [BASE] A player can now join your network game while its map runs, and one who left, lost the connection or went out through the Church can come back the same way. Create starts the map without waiting for the second player; alone on a network map the host also plays with a running clock: menus do not stop it, and in the second game the map has its time limit. A full game, or one whose map has just ended, says so in the connection window.
 
 ### For map makers and modders
 

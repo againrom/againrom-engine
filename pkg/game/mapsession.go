@@ -231,9 +231,8 @@ type mapSession struct {
 	heroLabels bool
 	// numbered: a player's colour follows his number (playerNumbers).
 	numbered bool
-	// out is set as the world takes the local player off the map. hosted is a
-	// host's map the other player is no more part of.
-	out, hosted bool
+	// out is set as the world takes the local player off the map.
+	out bool
 	// lockKey is the character file this session holds in the lock set.
 	lockKey string
 	// net is a network session's seat; nil plays alone.
@@ -368,11 +367,12 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 			s.net.finishMap = s.finish
 			err = s.net.attach(f.live, &f.PersistenceContext)
 		}
-		if err == nil && (s.net != nil || s.hosted) {
+		if err == nil && s.net != nil {
 			s.writeLeaver(f.live)
 		}
 		if err != nil {
 			s.releaseLock()
+			s.net.leave()
 		}
 		return v, tick, order, cad, aff, adv, atk, grab, stance, march, err
 	}, nil

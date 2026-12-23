@@ -36,7 +36,7 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 			}
 			var l ui.NetLobby
 			waited, fetched := false, false
-			for end := time.Now().Add(10 * time.Second); !l.Ready; time.Sleep(time.Millisecond) {
+			for end := time.Now().Add(10 * time.Second); !l.Ready || len(l.Players) < 2; time.Sleep(time.Millisecond) {
 				guest := j.Lobby()
 				fetched = fetched || guest.Fetch != ""
 				l = h.Lobby()

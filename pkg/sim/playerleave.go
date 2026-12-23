@@ -37,6 +37,12 @@ func (w *World) PlayerLeft(player uint32) bool {
 	return player < uint32(len(w.leaves)) && w.leaves[player] == playerLeft
 }
 
+// PlayerLeaving reports that player is to be taken out and still has his units
+// on the map.
+func (w *World) PlayerLeaving(player uint32) bool {
+	return player < uint32(len(w.leaves)) && w.leaves[player] != 0 && w.leaves[player] != playerLeft
+}
+
 // markLeave marks player for the first leave pass that reads a later whole
 // tick, 14 to 29 ticks after the mark (R2-ENGINE-3083). A second mark moves
 // nothing. The word is the whole tick plus one, so a mark of whole tick 0

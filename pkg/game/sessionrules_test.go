@@ -18,11 +18,29 @@ type rulesSession struct {
 	f   [2]*FrontEnd
 	app [2]*ui.App
 	dir [2]string // each player's character folder
+	// address is where the host listens.
+	address string
 }
 
 // newRulesSession has both players of case c, under the Russian second game,
 // meet in the lobby and enter the map.
 func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSession {
+	t.Helper()
+	s := openRulesSession(t, c, configs)
+	if err := s.app[1].HeadlessConnectionAnswer(1); err != nil {
+		t.Fatal(err)
+	}
+	netPlayLobby(t, s.app[0], s.app[1], []string{"Stored", "Stored"})
+	if err := s.app[0].HeadlessConnectionAnswer(2); err != nil {
+		t.Fatal(err)
+	}
+	s.step(t, "start", func() bool { return s.f[0].live != nil && s.f[1].live != nil })
+	return s
+}
+
+// openRulesSession has the host of case c in his lobby and the other player
+// before Join.
+func openRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSession {
 	t.Helper()
 	made := c.front
 	c.front = func(t *testing.T) *FrontEnd {
@@ -48,6 +66,7 @@ func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSessi
 	}
 	host, join := s.app[0], s.app[1]
 	address := netPlayAddress(t)
+	s.address = address
 	sessionKey(t, host, "enter", "enter")
 	if err := host.HeadlessType(address, false); err != nil {
 		t.Fatal(err)
@@ -58,14 +77,6 @@ func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSessi
 		t.Fatal(err)
 	}
 	sessionKey(t, join, "enter")
-	if err := join.HeadlessConnectionAnswer(1); err != nil {
-		t.Fatal(err)
-	}
-	netPlayLobby(t, host, join, []string{"Stored", "Stored"})
-	if err := host.HeadlessConnectionAnswer(2); err != nil {
-		t.Fatal(err)
-	}
-	s.step(t, "start", func() bool { return s.f[0].live != nil && s.f[1].live != nil })
 	return s
 }
 

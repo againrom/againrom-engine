@@ -520,8 +520,10 @@ func (p *PersistenceContext) applyNetGameOptions(mw *mapWorld, party []mapload.P
 		}
 		return members
 	}
-	if err := p.openGameOptions(mw, otherSlot, owned(otherSlot), other.Values, other.Present, false); err != nil {
-		return err
+	if len(owned(otherSlot)) != 0 {
+		if err := p.openGameOptions(mw, otherSlot, owned(otherSlot), other.Values, other.Present, false); err != nil {
+			return err
+		}
 	}
 	return p.openGameOptions(mw, mw.localSlot, owned(mw.localSlot), own.Values, own.Present, true)
 }

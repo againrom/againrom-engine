@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -129,7 +130,7 @@ func (g *netGame) wantMap(name string, sum uint32) {
 // holdMap tells the host that the map is here, once the joined character may
 // enter it.
 func (g *netGame) holdMap(name string, sum uint32) {
-	if g.gen == 0 {
+	if !g.kept {
 		s, err := g.f.newMapSession(g.file, name)
 		if err != nil {
 			g.refuseMap(name, err)
@@ -148,42 +149,104 @@ func (g *netGame) takeFile(m NetMapFile) {
 		case m.Held:
 			g.held = m
 		case m.Name == g.self.Map && m.Sum == g.self.MapSum:
-			b, err := g.f.looseMap(m.Name)
-			if err != nil || m.Offset < 0 || m.Offset >= len(b) {
+			part, ok := g.f.mapPart(m, g.self)
+			if !ok {
 				g.refuseMap(m.Name, errNoSessionMap)
 				return
 			}
-			m.Total = len(b)
-			m.Data = b[m.Offset:min(m.Offset+netMapPart, len(b))]
-			g.sendFile(m)
+			g.sendFile(part)
 		}
+		return
+	}
+	if m.Name == netWorldFile {
+		g.takeWorld(m)
 		return
 	}
 	f := g.fetch
 	if f == nil || m.Name != f.name || m.Sum != f.sum {
 		return
 	}
-	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit || m.Offset+len(m.Data) > m.Total {
+	switch f.take(m) {
+	case fetchWaits:
+		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Offset: len(f.data)})
+	case fetchWhole:
+		g.fetch = nil
+		if g.f.takeMap(f.name, f.data) != nil {
+			g.refuseMap(f.name, errNoSessionMap)
+			return
+		}
+		g.holdMap(f.name, f.sum)
+	case fetchFails:
 		g.refuseMap(f.name, errNoSessionMap)
+	}
+}
+
+// takeWorld is one packet of the running map's state, which the host sends
+// without being asked; the whole of it opens the map.
+func (g *netGame) takeWorld(m NetMapFile) {
+	if g.peer == nil || !g.peer.Running {
 		return
+	}
+	if g.world == nil {
+		g.world = &mapFetch{name: g.peer.Map, sum: m.Sum}
+	}
+	var world *runningMap
+	switch g.world.take(m) {
+	case fetchWaits:
+		return
+	case fetchWhole:
+		if s, err := unpackRunningMap(g.world.data); err == nil {
+			world = s
+		}
+	}
+	if world == nil {
+		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		return
+	}
+	g.world = nil
+	g.begin(world.Random, world)
+}
+
+// mapPart is the part of the host's map file the packet m asks for.
+func (in *InstallResources) mapPart(m NetMapFile, host SessionStart) (NetMapFile, bool) {
+	b, err := in.looseMap(m.Name)
+	if err != nil || m.Name != host.Map || m.Sum != host.MapSum || m.Offset < 0 || m.Offset >= len(b) {
+		return NetMapFile{}, false
+	}
+	m.Total = len(b)
+	m.Data = b[m.Offset:min(m.Offset+netMapPart, len(b))]
+	return m, true
+}
+
+// fetchState is how far a file is after one more packet.
+type fetchState uint8
+
+const (
+	fetchWaits fetchState = iota
+	fetchWhole
+	fetchFails
+)
+
+// take adds the packet m, which must follow the last one.
+func (f *mapFetch) take(m NetMapFile) fetchState {
+	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit || m.Offset+len(m.Data) > m.Total {
+		return fetchFails
 	}
 	f.total, f.data = m.Total, append(f.data, m.Data...)
-	if len(f.data) < f.total {
-		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Offset: len(f.data)})
-		return
+	switch {
+	case len(f.data) < f.total:
+		return fetchWaits
+	case mapFileSum(f.data) != f.sum:
+		return fetchFails
 	}
-	g.fetch = nil
-	if mapFileSum(f.data) != f.sum || g.f.takeMap(f.name, f.data) != nil {
-		g.refuseMap(f.name, errNoSessionMap)
-		return
-	}
-	g.holdMap(f.name, f.sum)
+	return fetchWhole
 }
 
 // fetchLine tells the joined player which map comes and how much is here.
 func (g *netGame) fetchLine() string {
-	if g.fetch == nil {
+	f := cmp.Or(g.fetch, g.world)
+	if f == nil {
 		return ""
 	}
-	return fmt.Sprintf(g.f.Words.Engine.Text("connect.fetchmap"), g.fetch.name, 100*len(g.fetch.data)/max(1, g.fetch.total))
+	return fmt.Sprintf(g.f.Words.Engine.Text("connect.fetchmap"), f.name, 100*len(f.data)/max(1, f.total))
 }

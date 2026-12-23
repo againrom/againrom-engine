@@ -48,6 +48,9 @@ func (s *turnSchedule) drop(player uint32) {
 	s.players = slices.DeleteFunc(s.players, func(p uint32) bool { return p == player })
 	delete(s.gone, player)
 	s.hashes.drop(player)
+	if player == s.entering {
+		s.entering, s.enterTurn = 0, 0
+	}
 }
 
 // dropLeft ends the schedule's part of each player the world took out in the

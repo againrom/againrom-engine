@@ -1315,7 +1315,12 @@ func (mw *mapWorld) syncJoinedHeroes() {
 	if len(party) <= len(mw.mission.party) {
 		return
 	}
-	first := len(mw.mission.party)
+	mw.takeParty(party, ids, len(mw.mission.party))
+}
+
+// takeParty makes party, with its entities ids, the mission's; the members from
+// first on are new to it.
+func (mw *mapWorld) takeParty(party []mapload.PartyMember, ids []sim.EntityID, first int) {
 	mw.mission.party, mw.mission.ids = party, ids
 	if mw.mission.buildings.visits {
 		mw.world.SetBuildingVisits(true, ids)

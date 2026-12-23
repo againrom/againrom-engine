@@ -328,7 +328,7 @@ func (f *flow) chooseCharacterMap(character string) {
 			return
 		}
 		f.characterAgain(back, character)("")
-		f.hostGame(character, res.Chosen, g)
+		f.hostGame(character, g)
 	}))
 }
 
