@@ -23,17 +23,18 @@ func (o *withdrawalObs) record(before, after Entity) {
 }
 
 func (w *World) withdrawalPassObserved(obs *withdrawalObs) {
-	activity := w.rom2ActivityMask()
 	for i := range w.entities {
-		if !activity.actorActive(&w.entities[i]) {
-			continue
-		}
-		if !w.nativePatrol(i) {
-			continue
-		}
-		w.withdrawalActor(i, obs)
-		w.syncNativePatrol(i)
+		w.patrolWithdrawal(i, obs)
 	}
+}
+
+// patrolWithdrawal is the withdrawal step of the authored patrol at index i.
+func (w *World) patrolWithdrawal(i int, obs *withdrawalObs) {
+	if !w.rom2ActivityMask().actorActive(&w.entities[i]) || !w.nativePatrol(i) {
+		return
+	}
+	w.withdrawalActor(i, obs)
+	w.syncNativePatrol(i)
 }
 
 const (

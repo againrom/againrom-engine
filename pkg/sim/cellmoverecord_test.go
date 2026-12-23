@@ -13,7 +13,7 @@ func TestSecondGameLoadedCellMoveRecordMovesEveryUnitOnItsCell(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.stepCentred(0)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 30 || e.Y != 40 {
 		t.Fatalf("unit 1 at (%d,%d), want the target (30,40)", e.X, e.Y)
 	}
@@ -24,7 +24,7 @@ func TestSecondGameLoadedCellMoveRecordMovesEveryUnitOnItsCell(t *testing.T) {
 		t.Fatal("setup moves refused")
 	}
 	w.stepCentred(1)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(2); e.X != 30 || e.Y != 40 {
 		t.Fatalf("unit 2 at (%d,%d), want the target (30,40)", e.X, e.Y)
 	}

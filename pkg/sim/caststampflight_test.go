@@ -127,7 +127,7 @@ func TestBuildingCasterReachIsTheRecordSquare(t *testing.T) {
 		w.spells[0].MaxRange = 1
 		w.entities[0].X, w.entities[0].Y = tc.x, tc.y
 		w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-		w.buildingCasterPass()
+		runBuildingCasters(w)
 		if got := len(w.ScriptCasts()) == 1; got != tc.cast {
 			t.Fatalf("unit at %d,%d: cast %v, want %v", tc.x, tc.y, got, tc.cast)
 		}

@@ -26,6 +26,9 @@ type scriptCast struct {
 	// Announced: a building's cast in a game that announces them, settled when
 	// it is picked, so the building may be gone when it lands (ANIM-491).
 	Announced bool
+	// due marks a cast that stood when the running step began (passStarted).
+	// No mark outlives its step, so none is hashed or saved.
+	due bool
 }
 
 // scriptCastDefaultPower is the power instant 21's arm substitutes for an
@@ -102,22 +105,22 @@ func (w *World) castAtUnit(in ScriptInstant) {
 	})
 }
 
-// stepScriptCasts resolves every pending cast, in the order they were
-// authored, and empties the list.
+// landScriptCasts resolves the pending casts, in the order they were authored.
+// With dueOnly it takes the ones marked due, and those made since wait.
 //
-// It runs at the head of the tick. Each record is resolved once and removed,
+// It runs before the actors. Each record is resolved once and removed,
 // whether or not anything landed: the original retries a cast that returns
 // zero, and what returns zero is not decoded (DIV-541).
 //
 // A successfully resolved record is observed separately from CastEvent. The
 // temporary caster has no entity id, so ScriptCastEvent carries its two cells
 // instead of manufacturing one.
-func (w *World) stepScriptCasts(obs *castObs) {
+func (w *World) landScriptCasts(dueOnly bool, obs *castObs) {
 	if len(w.casts) == 0 {
 		return
 	}
-	casts := w.casts
-	w.casts = w.casts[:0]
+	casts, waiting := w.casts, []scriptCast(nil)
+	w.casts = []scriptCast{}
 	// Each cast of one pass is built before the first is delivered, so an
 	// earlier one that derives the target does not reach the length of a later
 	// one (MAGIC-300, MAGIC-482, UNIT-389).
@@ -128,12 +131,29 @@ func (w *World) stepScriptCasts(obs *castObs) {
 		}
 	}
 	for k, c := range casts {
+		if dueOnly && !c.due {
+			waiting = append(waiting, c)
+			continue
+		}
 		w.resolveScriptCast(c, earth[k], obs)
 	}
-	// The list is emptied whatever the arms above did. Clearing the tail keeps
-	// no entity id alive in the slice's spare capacity.
-	for i := range casts {
-		casts[i] = scriptCast{}
+	made := w.casts
+	w.casts = []scriptCast{}
+	w.queueCasts(waiting)
+	w.queueCasts(made)
+}
+
+// queueCasts puts casts on the pending list. One at a body its spell does not
+// reach is dropped: it would land nothing, and no byte form holds one.
+func (w *World) queueCasts(casts []scriptCast) {
+	for _, c := range casts {
+		if c.AtUnit {
+			i := indexOfEntity(w.entities, c.Target)
+			if i < 0 || !w.spellIDTargetable(w.entities[i], uint32(c.Spell)) {
+				continue
+			}
+		}
+		w.casts = append(w.casts, c)
 	}
 }
 

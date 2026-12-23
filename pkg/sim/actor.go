@@ -35,42 +35,39 @@ import "encoding/binary"
 // Patrol and both escort arms share this pass with acquire-in-place (1087).
 // Group order zero delegates to these actor states rather than deciding twice.
 func (w *World) actorPass() {
-	activity := w.rom2ActivityMask()
-	w.retryCellMoves()
 	for i := range w.entities {
-		if !activity.actorActive(&w.entities[i]) {
-			continue
-		}
-		if !w.nativePatrol(i) {
-			continue
-		}
-		if _, using := w.structureUseIndex(w.entities[i].ID); using {
-			continue
-		}
-		if !w.entities[i].Alive() {
-			continue
-		}
-		// Every actor arm requires Group order 0 (AI-ORDER-010).
-		if !w.actorLayerDecides(i) {
-			continue
-		}
-		state := w.entities[i].ActorState
-		noteActorState(w.entities[i].ID, state)
-		switch state {
-		case actorStateGuard:
-			w.armGuard(i)
-		case actorStateAcquire:
-			w.armAcquire(i)
-		case actorStatePatrol:
-			w.armPatrol(i)
-			w.syncNativePatrol(i)
-		case actorStateDefend:
-			w.armDefend(i)
-		case actorStateFollow:
-			w.armFollow(i)
-		case actorStateRetreat:
-			w.armRetreat(i)
-		}
+		w.patrolArm(i)
+	}
+}
+
+// patrolArm is the pass for the one actor at index i.
+func (w *World) patrolArm(i int) {
+	if !w.rom2ActivityMask().actorActive(&w.entities[i]) || !w.nativePatrol(i) {
+		return
+	}
+	if _, using := w.structureUseIndex(w.entities[i].ID); using {
+		return
+	}
+	// Every actor arm requires Group order 0 (AI-ORDER-010).
+	if !w.entities[i].Alive() || !w.actorLayerDecides(i) {
+		return
+	}
+	state := w.entities[i].ActorState
+	noteActorState(w.entities[i].ID, state)
+	switch state {
+	case actorStateGuard:
+		w.armGuard(i)
+	case actorStateAcquire:
+		w.armAcquire(i)
+	case actorStatePatrol:
+		w.armPatrol(i)
+		w.syncNativePatrol(i)
+	case actorStateDefend:
+		w.armDefend(i)
+	case actorStateFollow:
+		w.armFollow(i)
+	case actorStateRetreat:
+		w.armRetreat(i)
 	}
 }
 

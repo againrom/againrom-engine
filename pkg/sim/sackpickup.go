@@ -177,8 +177,8 @@ type SackPickupSettled struct {
 // (UnmarshalBinary decodes into a copy of the World).
 func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 
-// stepSackPickups is the pickup order's own arm, run by Step before the
-// commands over every actor holding one, in entity order. The Step that left
+// stepSackPickups is the pickup order's own arm, run by Step at its game's
+// place over every actor holding one, in entity order. The Step that left
 // the taker at rest on the cell was his arrival; this one takes and the next
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
 // order is cancelled. A sack gone completes without a transfer (AI-645) once

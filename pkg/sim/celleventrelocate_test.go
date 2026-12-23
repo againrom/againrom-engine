@@ -8,6 +8,8 @@ func trapNode() ScriptInstant {
 	return ScriptInstant{Op: ScriptInstantCellTail, Args: [scriptParams]int32{secondCellEvent, 255, 10, 10, 10, 10, 30, 40}}
 }
 
+func landPendingCasts(w *World) { w.runStepPass(passScriptCasts, &stepRun{}) }
+
 func trapWorld(t *testing.T, ents ...Entity) *World {
 	t.Helper()
 	s := secondGameScript(t, nil, []ScriptInstant{trapNode()}, nil)
@@ -40,7 +42,7 @@ func TestSecondGameTrapMovesTheUnitWhoseStepEndsOnIt(t *testing.T) {
 		t.Fatalf("entering the cell queued %v", casts)
 	}
 	w.stepCentred(0)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 30 || e.Y != 40 {
 		t.Fatalf("unit at (%d,%d), want the target (30,40)", e.X, e.Y)
 	}
@@ -54,7 +56,7 @@ func TestSecondGameTrapLeavesARefusedUnitInPlace(t *testing.T) {
 	w.setCellTail(trapNode())
 	w.requestCellCast(0, 10, 10)
 	w.stepCentred(0)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 9 || e.Y != 10 {
 		t.Fatalf("a unit refused the cell moved to (%d,%d)", e.X, e.Y)
 	}
@@ -65,7 +67,7 @@ func TestSecondGameTrapRefusedTargetKeepsTheUnit(t *testing.T) {
 		Entity{ID: 2, HP: 50, MaxHP: 50, X: 30, Y: 40, Domain: DomainGround})
 	w.setCellTail(trapNode())
 	w.stepCentred(0)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 10 || e.Y != 10 {
 		t.Fatalf("unit at (%d,%d), want it kept on a refused target", e.X, e.Y)
 	}
@@ -95,7 +97,7 @@ func TestSecondGameEditorTeleportOperandsMoveTheUnit(t *testing.T) {
 	w.setCellTail(node)
 	w.requestCellCast(0, 15, 121)
 	w.stepCentred(0)
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 13 || e.Y != 22 {
 		t.Fatalf("unit at (%d,%d), want the exit (13,22)", e.X, e.Y)
 	}

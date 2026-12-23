@@ -68,9 +68,6 @@ func (w *World) BuildingCasters() []BuildingCaster {
 // over a SAVE and a LOAD.
 func (w *World) SavesBuildingCasters() bool { return w.game.buildingCasters.saved }
 
-// buildingCasterPass runs the pass and queues its casts.
-func (w *World) buildingCasterPass() { w.queueBuildingCasts(w.buildingCasterPicks()) }
-
 // buildingCasterPicks takes every caster once, in list order, and returns the
 // casts they make (R2-ENGINE-1007, AI-1579). No timer, cooldown or cost is read.
 func (w *World) buildingCasterPicks() []scriptCast {
@@ -81,17 +78,6 @@ func (w *World) buildingCasterPicks() []scriptCast {
 		}
 	}
 	return casts
-}
-
-// queueBuildingCasts puts the pass's casts on the pending list. A cast at a
-// body its spell does not reach is dropped: it would land nothing, and no byte
-// form holds one.
-func (w *World) queueBuildingCasts(casts []scriptCast) {
-	for _, c := range casts {
-		if i := indexOfEntity(w.entities, c.Target); i >= 0 && w.spellIDTargetable(w.entities[i], uint32(c.Spell)) {
-			w.casts = append(w.casts, c)
-		}
-	}
 }
 
 // untornActor keeps a fallen unit until its teardown (AI-1580, R2-ENGINE-1008).

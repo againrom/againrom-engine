@@ -256,7 +256,8 @@ const killHP = -1
 // Step advances w one tick against cmds, mutating w in place. It is the only
 // exported call in this package that advances a world.
 //
-// The four phases run in this order, and the order is the contract:
+// The passes around them are the game's own list (sessionStepOrder,
+// nativeStepOrder). These four run in this order in both games:
 //
 //  1. every command in cmds, in slice order, is applied to its entity — so a
 //     later command for one entity overwrites an earlier one, and "later" means
@@ -520,101 +521,23 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.initializeActionClocks()
 	w.prepareFlightRuns()
-	// The mask is recounted at the head of the group pass's tick, before any
-	// pass reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543). A World's first
-	// Step keeps a count and stores no group byte: the byte is hashed.
-	if w.tick%scriptCycle == scriptPassPhase {
-		w.recountROM2Activity()
-	}
-	if w.activityCache == nil {
-		w.activityCache = w.rom2ActivityMask()
-	}
-	pickedUp := w.stepSackPickups(obs)
-	w.takePendingOrders(pickedUp)
 	// The death award consumes attribution only after the tick's spell envelopes
 	// and physical awards have all run. Remember actors that have not yet died;
 	// the tail scan then catches each death once without adding a transient
-	// queue to canonical World state. An undying unit has not died at any
-	// health, so a script pass that clears it below zero starts a death this
-	// tick's scan awards (DIV-4009).
-	standing := make(map[EntityID]bool)
-	for i := range w.entities {
-		if w.entities[i].Undying {
-			standing[w.entities[i].ID] = true
-		}
-	}
-	buildingCasts := tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)
-	// A world with no layer at the start of a tick has nothing to recompute for
-	// one first present during it.
-	if len(w.effects) == 0 && len(w.areaCosts) == 0 {
-		w.areaCostLive = true
-	}
-	for i := range w.entities {
-		if !w.entities[i].Dead() {
-			standing[w.entities[i].ID] = true
-		}
-	}
-	// THE SPELL EFFECT MARKS AGE FIRST, BEFORE ANYTHING CAN SET ONE. A mark set
-	// later on this tick then stands its full life, and one set on the previous
-	// tick loses exactly one tick of it — so the mark's life is a count of
-	// ticks and not a count of ticks-that-set-no-mark.
-	w.decaySpellEffects()
-	// The shared effect list precedes actor attachments (MAGIC-POISONPHASE-159).
-	// Root and append order determine whether a released child runs this pass.
-	w.stepSavedWorldEffects(obs)
-	w.stepAttachedEffects()
-	// Pending casts land here. The native clock's passes queue theirs later in
-	// this body, and the session clock's building casts join after the walk.
-	w.stepScriptCasts(obs)
-	w.queueBuildingCasts(buildingCasts)
-	// An already-active turn owns the actor's first advance of this tick. It is
-	// consumed before book wind-up and before any producer below may begin a new
-	// turn, so a turn started on this tick never loses its first interval.
-	w.advanceTurns()
-	// A book cast applies only when its actor's decoded wind-up reaches zero.
-	// Released ids are carried only across this tick so the autocast sweep does
-	// not consume recovery immediately or re-arm a zero-recovery caster.
-	interrupted := w.manualActionInterruptions(cmds)
-	released := w.stepBookCasts(obs, interrupted)
-	released = unionOfClaims(released, w.stepScrollCasts(obs, interrupted))
-	// commanded is a SECOND set and not more entries in released, because the
-	// two are read for different reasons. released names the casts that ended
-	// this tick: it suppresses the autocast sweep AND holds recovery still for
-	// the release tick, which is what makes that last tick belong wholly to the
-	// old action. commanded names actors an explicit attack or cast claimed
-	// this tick: it suppresses the sweep only.
-	//
-	// A manual replacement may claim a recovering actor, clearing its old
-	// recovery. It remains distinct from a release, which must hold recovery
-	// still for the tick on which the effect actually applied.
-	commanded := w.applyCommands(cmds, obs)
-
-	// Unbidden spells are admission candidates, not a pre-command phase. An
-	// explicit attack/cast admitted above owns the actor and makes every auto
-	// candidate lose without cost or queueing; a move order in force, a step
-	// or any order phase keeps every automatic cast away (autoCastMoment).
-	// Losing candidates are not retained and are freshly enumerated on a later
-	// free tick.
-	claimed := unionOfClaims(released, commanded)
-	w.stepAutoCasts(claimed)
-
-	// The native clock runs the script after commands and before movement
-	// (DIV-778). The session clock ran it at entry. Both report at endStep.
-	// On the script phase, groups react to the script and release actors
-	// before the actor pass. Withdrawal can replace either layer's orders.
-	// A decided outcome leaves these passes running.
-	// The trace names the entry tick. The report updates its outcome.
-	tickClocks[w.game.tickClock].midStep(w, tr, obs, withdrawals)
-	w.stepComputerSupport(claimed)
+	// queue to canonical World state.
+	clock := &tickClocks[w.game.tickClock]
+	r := &stepRun{cmds: cmds, tr: tr, obs: obs, withdrawals: withdrawals,
+		phase: clock.phase(w), standing: make(map[EntityID]bool)}
 	if tr != nil {
-		tr.Won, tr.Lost, tr.Outcome = w.won, w.lost, w.outcome
+		tr.Tick = w.tick
 	}
-	w.stepPickupCompletions(pickedUp)
-	retreatHolds := w.stepRetreatExecutors()
-	w.pruneStructureUses()
-	w.takePendingAttacks()
-	w.syncFootprints()
+	for _, p := range clock.order {
+		w.runStepPass(p, r)
+	}
+}
 
+// walkPass advances every actor's movement, in ascending id.
+func (w *World) walkPass(r *stepRun) {
 	// One scratch for the whole tick, holding both planes. Per-unit scratch would
 	// allocate the map's size once per moving unit; planes on the world would be
 	// state beside the digest that UnmarshalBinary would have to rebuild.
@@ -625,7 +548,6 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// walk: at index i the entities before i hold their post-move cells and those
 	// after it their pre-move cells. Walked backwards, a convoy stops advancing
 	// as a body.
-	var cellHeld []bool
 	for i := range w.entities {
 		if i > 0 {
 			scratch.syncClaim(w, i-1)
@@ -633,10 +555,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		e := &w.entities[i]
 		if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
-			if cellHeld == nil {
-				cellHeld = make([]bool, len(w.entities))
+			if r.cellHeld == nil {
+				r.cellHeld = make([]bool, len(w.entities))
 			}
-			cellHeld[i] = true
+			r.cellHeld[i] = true
 			continue
 		}
 		heldFirstCall := false
@@ -650,7 +572,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		if e.OffMap {
 			continue
 		}
-		if i < len(retreatHolds) && retreatHolds[i] && e.HasAttackTarget {
+		if i < len(r.retreatHolds) && r.retreatHolds[i] && e.HasAttackTarget {
 			continue
 		}
 		// The imported progress3 arm owns its physical step independently of
@@ -962,8 +884,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			continue
 		}
 	}
+}
 
-	// PHASE 3, and the reason it is its own loop and not part of the one above:
+// strikePass advances every actor's attack cycle, in ascending id.
+func (w *World) strikePass(r *stepRun) {
+	// PHASE 3, and the reason it is its own loop and not part of walkPass:
 	// the move loop resolves entities against an occupancy plane it keeps level
 	// with its own walk, and a kill inside that walk would free the victim's
 	// cell mid-tick and change what every later id routes through — giving the
@@ -1005,7 +930,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			}
 			continue
 		}
-		if e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || pos < len(retreatHolds) && retreatHolds[pos] || pos < len(cellHeld) && cellHeld[pos] {
+		if e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || pos < len(r.retreatHolds) && r.retreatHolds[pos] || pos < len(r.cellHeld) && r.cellHeld[pos] {
 			continue
 		}
 		if adm := w.admission(i); adm.waits(executeStrike) || e.PendingOrder.Kind != PendingNone && adm.progress == 0 {
@@ -1017,7 +942,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		loaded := e.AttackPhase != AttackReady
 		weaponRelease := e.AttackPhase == AttackCasting
-		w.advanceAttack(i, obs)
+		w.advanceAttack(i, r.obs)
 		i = indexOfEntity(w.entities, id)
 		if i < 0 {
 			continue
@@ -1046,7 +971,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			w.clearOrder(i)
 		}
 	}
+}
 
+// closeStep runs what reads the state the actors have left: regeneration, the
+// decay ladder with its awards, and the clock.
+func (w *World) closeStep(r *stepRun) {
 	// Regeneration. It runs here, after every arm above that can change a
 	// health and immediately before the decay ladder, because in what is being
 	// reconstructed the two are loops of one dispatch and the live-list one —
@@ -1066,16 +995,16 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// flying body can be removed by the ladder. Run the same scan again after
 	// the ladder for a downed actor whose decay walk itself crossed below zero;
 	// processNewKillCredits deletes each consumed id from this tick's set.
-	kills := w.fellWeaponKills(obs)
-	w.processNewKillCredits(standing)
-	w.raiseWeaponKills(kills, obs)
+	kills := w.fellWeaponKills(r.obs)
+	w.processNewKillCredits(r.standing)
+	w.raiseWeaponKills(kills, r.obs)
 	w.decayPass()
-	w.processNewKillCredits(standing)
+	w.processNewKillCredits(r.standing)
 
 	// Recovery ages after every possible action producer. A count that reaches
 	// zero here admits a fresh action on the next tick, never later in this one.
-	w.ageCastRecovery(released)
-	w.observeAdmissionFans(obs)
+	w.ageCastRecovery(r.released)
+	w.observeAdmissionFans(r.obs)
 
 	// A World without cell planes recomputes its layered cells here (DIV-3095);
 	// one with planes did it in the effect step, before the actors.
@@ -1083,7 +1012,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 
 	w.releaseHeldOrders()
 	w.releaseBodyReferences()
-	tickClocks[w.game.tickClock].endStep(w, tr)
+	tickClocks[w.game.tickClock].endStep(w, r.tr)
 	if w.savedObjects != nil && len(w.savedObjects.BookRoots) != 0 {
 		for i := range w.entities {
 			w.refreshSavedBookRoots(i)
@@ -1093,7 +1022,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	w.publishStruckBodies()
 	w.syncFootprints()
 	w.presentAdmittedCasts()
-	w.produceFlights(obs)
+	w.produceFlights(r.obs)
 }
 
 // subGoal is the cell entity i's near search aims at, and whether the stored
@@ -1632,28 +1561,6 @@ const (
 // loses only the pool pass's point, and a body in the dead state loses none.
 func decayAges(hp int32) bool {
 	return LifeBones.Holds(int64(hp), 0, false)
-}
-
-// runNativeTickPhase runs the native tick's script and world passes
-// on their phases of the tick the step started on.
-func (w *World) runNativeTickPhase(tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs) {
-	if tr != nil {
-		tr.Tick = w.tick
-	}
-	switch w.tick % scriptCycle {
-	case scriptPassPhase:
-		if tr != nil {
-			tr.Pass = true
-		}
-		w.scriptPassObserved(tr, obs)
-		w.engagementPassTraced(obs, withdrawals)
-		w.actorPass()
-		w.withdrawalPassObserved(withdrawals)
-		w.buildingCasterPass()
-	case worldPassPhase:
-		w.summonCapPass()
-		w.periodicBuildings(obs)
-	}
 }
 
 type decayWalkRule uint8

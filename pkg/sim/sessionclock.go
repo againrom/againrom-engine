@@ -47,10 +47,13 @@ const (
 )
 
 type tickClockRow struct {
-	// beginStep returns the building casts its pass made. The step queues them
-	// behind its own release of pending casts, so each lands a tick later (AI-1579).
-	beginStep         func(w *World, tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs) []scriptCast
-	midStep           func(w *World, tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs)
+	// order is the step's passes, walked by the one body (runStepPass).
+	order []stepPass
+	// phase is the place in the cycle the step begins at.
+	phase func(w *World) int32
+	// patrolsInTurn: an authored patrol acts and withdraws in its own Group's
+	// turn, not in passes of its own behind every Group.
+	patrolsInTurn     bool
 	endStep           func(w *World, tr *ScriptTrace)
 	scriptPassJustRan func(w *World) bool
 	construct         func(w *World)
@@ -63,8 +66,8 @@ type tickClockRow struct {
 
 var tickClocks = [...]tickClockRow{
 	sessionTickClock: {
-		beginStep:         (*World).beginSessionTick,
-		midStep:           (*World).sessionMidTick,
+		order:             sessionStepOrder,
+		phase:             (*World).sessionPhase,
 		endStep:           (*World).endSessionTick,
 		scriptPassJustRan: (*World).sessionScriptPassJustRan,
 		scriptPassStep:    (*World).sessionScriptPassJustRan,
@@ -73,8 +76,9 @@ var tickClocks = [...]tickClockRow{
 		restore:           (*World).restoreSessionClock,
 	},
 	nativeTickClock: {
-		beginStep:         (*World).nativeBeginTick,
-		midStep:           (*World).runNativeTickPhase,
+		order:             nativeStepOrder,
+		phase:             (*World).nativePhase,
+		patrolsInTurn:     true,
 		endStep:           (*World).advanceNativeTick,
 		scriptPassJustRan: (*World).nativeScriptPassJustRan,
 		scriptPassStep:    (*World).nativeScriptPassStep,
@@ -109,9 +113,10 @@ func (w *World) clearSessionClock() {
 	}
 }
 
-func (w *World) nativeBeginTick(*ScriptTrace, *castObs, *withdrawalObs) []scriptCast { return nil }
-func (w *World) sessionMidTick(*ScriptTrace, *castObs, *withdrawalObs)               {}
-func (w *World) restoreSessionClock(uint32, bool)                                    { w.initSessionClock() }
+func (w *World) sessionPhase() int32 { return int32(uint32(w.tick)) % scriptCycle }
+func (w *World) nativePhase() int32  { return int32(w.tick % scriptCycle) }
+
+func (w *World) restoreSessionClock(uint32, bool) { w.initSessionClock() }
 
 // Report a pending loss on entry 14 (R2-ENGINE-3832, R2-ENGINE-624).
 // Without a loss, keep the native victory notice on entry 15. The whole-tick
@@ -178,8 +183,8 @@ func (w *World) nativeScriptPassJustRan() bool {
 	return w.tick > 0 && (w.tick-1)%scriptCycle == scriptPassPhase
 }
 
-// The session clock runs its pass when the step begins; the native clock runs
-// it in runNativeTickPhase on this phase and advances the tick at the end.
+// The native clock advances the tick at the end of the step, so its phase
+// stands through the whole of it.
 func (w *World) nativeScriptPassStep() bool {
 	return w.tick%scriptCycle == scriptPassPhase
 }
@@ -193,25 +198,11 @@ func (w *World) SessionClock() (SessionClock, bool) {
 	return SessionClock{SubTick: uint32(w.tick), FullTick: w.fullTick}, true
 }
 
-// SESS-TICK-006: the two periodic arms inspect the entry SubTick. Only then
-// does the ordinary body increment it, before commands and actor dispatch.
-// The internal ordering of this build's script/group/actor AI remains its
-// existing bounded policy; this wrapper does not decode missing callbacks.
-func (w *World) beginSessionTick(tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs) (casts []scriptCast) {
+// runSessionWorldPhase is the first game's world phase and the count that
+// follows it. SESS-TICK-006: the periodic arms inspect the entry SubTick; only
+// then does the ordinary body increment it, before commands and actor dispatch.
+func (w *World) runSessionWorldPhase(obs *castObs) {
 	c, _ := w.SessionClock()
-	if tr != nil {
-		tr.Tick = uint64(c.SubTick)
-	}
-	if c.scriptDue() {
-		if tr != nil {
-			tr.Pass = true
-		}
-		w.scriptPassObserved(tr, obs)
-		w.engagementPassTraced(obs, withdrawals)
-		w.actorPass()
-		w.withdrawalPassObserved(withdrawals)
-		casts = w.buildingCasterPicks()
-	}
 	if w.smoothRegen {
 		w.regenerateActorsSmooth(c)
 	}
@@ -224,7 +215,6 @@ func (w *World) beginSessionTick(tr *ScriptTrace, obs *castObs, withdrawals *wit
 	}
 	c.advanceSubTick()
 	w.tick = uint64(c.SubTick)
-	return casts
 }
 
 // The report tests SubTick again after the body. Thus entry14 reports and

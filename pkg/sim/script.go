@@ -2144,7 +2144,7 @@ var sharedInstantOps = map[int32]instantArm{
 	// THE THREE SPELL ARMS (0165). The two cast arms only APPEND a pending
 	// record: nothing is cast here, because the decoded machine appends a
 	// temporary caster to a list and a later tick's walker resolves it
-	// (scriptcast.go, stepScriptCasts). Instant 29 writes now, because its
+	// (scriptcast.go, landScriptCasts). Instant 29 writes now, because its
 	// own arm is a walk of six slots and a word store with nothing deferred
 	// (celleffect.go, `TRIG-CELLEFFECT-045`).
 	ScriptInstantCastAtCell: func(w *World, in ScriptInstant, obs *castObs) {

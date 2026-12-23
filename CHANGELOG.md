@@ -198,6 +198,8 @@ modder or developer can notice gets no entry.
 - [ROM1] On a multiplayer map played alone the saving place now saves your hero with all he carries and says so; before, it did nothing.
 - [BASE] In the shop of a multiplayer map each of your characters now buys and sells for himself when you switch to him, if he stands near a shop, and the pack lies there in the same order as in the inventory.
 - [ROM1] You can now make a weapon that poisons the one it wounds with no cloud on the ground: on a first game map, in the weapon's spell list choose Poison Cloud with "no cloud" and set its power. The map is then saved as an .almx.
+- [BASE] A spell ordered during a blow or a step now takes its whole casting time once it begins; before, it went off one tick early.
+- [ROM2] An order given at the moment the computer's groups decide now acts after their decision, and a computer patrol breaks off in its own group's turn; before, your order came first and all patrols broke off together at the end.
 
 ### For developers
 

@@ -67,7 +67,7 @@ func TestFirstGameTeleportTrapRefusedDestinationKeepsTheUnit(t *testing.T) {
 	if casts := w.ScriptCasts(); len(casts) != 1 {
 		t.Fatalf("the centred step queued %v, want the move", casts)
 	}
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 10 || e.Y != 10 {
 		t.Fatalf("unit at (%d,%d), want it kept on a refused destination", e.X, e.Y)
 	}
@@ -93,7 +93,7 @@ func TestFirstGameTeleportTrapLeavesAnAirUnit(t *testing.T) {
 	if casts := w.ScriptCasts(); len(casts) != 0 {
 		t.Fatalf("an air unit queued %v", casts)
 	}
-	w.stepScriptCasts(nil)
+	landPendingCasts(w)
 	if e, _ := w.Entity(1); e.X != 10 || e.Y != 10 {
 		t.Fatalf("an air unit moved to (%d,%d)", e.X, e.Y)
 	}

@@ -82,9 +82,9 @@ type aiGroup struct {
 
 // engagementPass is the whole decision: every group, once.
 //
-// It runs on the mission script's phase and after it (SESS-TICK-006,
-// AI-TICK-008). Nothing read orders the two, so the order is ours: a group
-// command or a diplomacy change is visible to the same tick's decision.
+// It runs on the mission script's phase and after it (AI-654,
+// R2-ENGINE-4980), so a script's group order or diplomacy change is visible to
+// the same tick's decision.
 //
 // It stands before the tick's occupancy scratch is built, as a command does:
 // it clears destinations and stored routes, and there is no plane yet to keep

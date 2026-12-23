@@ -399,6 +399,16 @@ func (w *World) dropSavedMembers(ids map[EntityID]bool) {
 // Removal ends this stage; an appended successor participates. No snapshot
 // sort substitutes for SAV-GRPMUTATE-569's local successor rule.
 func (w *World) walkSavedMembers(g *SavedGroup, dispatch func(int)) {
+	w.walkAllMembers(g, func(i int) {
+		if !w.motionActive(w.entities[i].ID) {
+			dispatch(i)
+		}
+	})
+}
+
+// walkAllMembers is walkSavedMembers with the members a loaded step still
+// carries.
+func (w *World) walkAllMembers(g *SavedGroup, dispatch func(int)) {
 	if len(g.Members) == 0 {
 		return
 	}
@@ -412,9 +422,7 @@ func (w *World) walkSavedMembers(g *SavedGroup, dispatch func(int)) {
 		if i < 0 {
 			return
 		}
-		if !w.motionActive(w.entities[i].ID) {
-			dispatch(i)
-		}
+		dispatch(i)
 		g = w.savedGroupByID(id)
 		if g == nil {
 			return
@@ -681,6 +689,12 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	}
 	var last listed
 	var ended []uint32
+	inTurn := tickClocks[w.game.tickClock].patrolsInTurn
+	patrol := func(i int) {
+		if inTurn {
+			w.patrolArm(i)
+		}
+	}
 	for _, at := range walk {
 		if last.player != 0 && w.savedGroupByID(last.id) == nil {
 			ended = append(ended, last.player)
@@ -698,18 +712,27 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 		order := w.savedRoute(g)
 		members, complete := w.savedLiving(g)
 		if !complete {
+			w.walkAllMembers(g, func(i int) {
+				patrol(i)
+				if inTurn {
+					w.patrolWithdrawal(i, withdrawals)
+				}
+			})
 			continue
 		}
 		w.constructMissingOrders(g, members)
 		if w.savedPrimaryIssue(g) != "" {
 			// Refuse the whole primary operation before changing any member.
 			// The independently supported common tail still runs below.
+			w.walkAllMembers(g, patrol)
 		} else if order == 0 || order == 0xff {
-			w.walkSavedMembers(g, func(i int) {
-				if order == 0 {
-					if !w.nativePatrol(i) {
-						w.savedActorDispatch(i)
-					}
+			w.walkAllMembers(g, func(i int) {
+				if order == 0 && w.nativePatrol(i) {
+					patrol(i)
+				} else if w.motionActive(w.entities[i].ID) {
+					return
+				} else if order == 0 {
+					w.savedActorDispatch(i)
 				} else if w.entities[i].Alive() && !w.entities[i].OffMap {
 					w.savedAcquire(i, w.savedOrder(w.entities[i].ID))
 				}
@@ -731,8 +754,15 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 // savedWithdrawalTail is the dispatch's common withdrawal stage over one
 // Group's current members.
 func (w *World) savedWithdrawalTail(g *SavedGroup, withdrawals *withdrawalObs) {
-	w.walkSavedMembers(g, func(i int) {
+	inTurn := tickClocks[w.game.tickClock].patrolsInTurn
+	w.walkAllMembers(g, func(i int) {
 		if w.nativePatrol(i) {
+			if inTurn {
+				w.patrolWithdrawal(i, withdrawals)
+			}
+			return
+		}
+		if w.motionActive(w.entities[i].ID) {
 			return
 		}
 		before := w.entities[i]

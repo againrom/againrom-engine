@@ -48,7 +48,7 @@ func TestAPlacedHumanHoldsHisMapValuesUntilHisFirstDerive(t *testing.T) {
 		w := build(t, 50)
 		w.castAtUnit(unitNode(1, 1, curse.ID, 0, 1))
 		w.castAtUnit(unitNode(1, 1, curse.ID, 0, 2))
-		w.stepScriptCasts(nil)
+		w.landScriptCasts(false, nil)
 		holds(t, w.entities[0], derived.Absorption+5)
 		stands(t, w.entities[1], 60, 245)
 		// Both curses read the map's protection of 100: the floor of one tick.
@@ -65,7 +65,7 @@ func TestAPlacedHumanHoldsHisMapValuesUntilHisFirstDerive(t *testing.T) {
 		stands(t, w.entities[1], 60, 240)
 		// The next curse reads the derived 8: 160 ticks less 8 of 100.
 		w.castAtUnit(unitNode(1, 1, curse.ID, 0, 1))
-		w.stepScriptCasts(nil)
+		w.landScriptCasts(false, nil)
 		if len(w.attached) != 1 || w.attached[0].Remaining != 147 {
 			t.Fatalf("second curse %+v, want 147 ticks", w.attached)
 		}
@@ -95,7 +95,7 @@ func TestAPlacedHumanHoldsHisMapValuesUntilHisFirstDerive(t *testing.T) {
 		w := build(t, -3)
 		stands(t, w.entities[0], 30, 240)
 		w.castAtUnit(unitNode(1, 1, heal.ID, 50, 1))
-		w.stepScriptCasts(nil)
+		w.landScriptCasts(false, nil)
 		if !w.entities[0].Alive() {
 			t.Fatal("Heal did not raise the body")
 		}

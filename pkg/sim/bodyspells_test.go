@@ -48,7 +48,7 @@ func TestASpellActsOnABodyUntilItsTeardown(t *testing.T) {
 				if cold.Hash() != w.Hash() || len(cold.casts) != len(w.casts) {
 					t.Fatalf("spell %d: the pending cast at the body did not survive a byte form", rule.ID)
 				}
-				cold.stepScriptCasts(nil)
+				landPendingCasts(&cold)
 				e, _ := cold.Entity(2)
 				return &cold, e
 			}
@@ -92,7 +92,7 @@ func TestFireSacrificeWithoutAnActorTakesThirtyHealth(t *testing.T) {
 		}
 		w.spells = []SpellRule{rule}
 		w.casts = []scriptCast{{FromX: 1, FromY: 1, ToX: 16, ToY: 16, Spell: 4, Power: 100}}
-		w.stepScriptCasts(nil)
+		landPendingCasts(w)
 		if len(w.effects) != 1 {
 			t.Fatalf("second=%v: %d areas, want one", tc.second, len(w.effects))
 		}

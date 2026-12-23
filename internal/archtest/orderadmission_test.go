@@ -24,7 +24,9 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gates := map[string]bool{"stepBookCasts": true, "stepScrollCasts": true, "takePendingOrders": true, "executorProgress": true, "pendingLogicalProgress": true, "stepWorld": true}
+	gates := map[string]bool{"stepBookCasts": true, "stepScrollCasts": true, "takePendingOrders": true, "executorProgress": true, "pendingLogicalProgress": true, "walkPass": true, "strikePass": true}
+	actorPasses := map[string]string{"walkPass": "executeMove", "strikePass": "executeStrike"}
+	stepBodies := map[string]bool{"stepWorld": true, "runStepPass": true, "closeStep": true}
 	views := map[string]bool{"executorProgress": true, "pendingLogicalProgress": true}
 	seen := map[string]bool{}
 	for _, path := range files {
@@ -37,8 +39,9 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 		}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if ok && fn.Body != nil && fn.Name.Name == "stepWorld" {
-				seen["stepWorld"] = true
+			if ok && fn.Body != nil && actorPasses[fn.Name.Name] != "" {
+				name, gate := fn.Name.Name, actorPasses[fn.Name.Name]
+				seen[name] = true
 				asked := map[string]bool{}
 				ast.Inspect(fn.Body, func(node ast.Node) bool {
 					call, ok := node.(*ast.CallExpr)
@@ -51,7 +54,7 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 					}
 					switch sel.Sel.Name {
 					case "motionActive":
-						t.Errorf("stepWorld tests motionActive beside the admission")
+						t.Errorf("%s tests motionActive beside the admission", name)
 					case "waits":
 						if id, ok := call.Args[0].(*ast.Ident); ok {
 							asked[id.Name] = true
@@ -59,11 +62,19 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 					}
 					return true
 				})
-				for _, gate := range []string{"executeMove", "executeStrike"} {
-					if !asked[gate] {
-						t.Errorf("stepWorld does not ask the admission for %s", gate)
-					}
+				if !asked[gate] {
+					t.Errorf("%s does not ask the admission for %s", name, gate)
 				}
+				continue
+			}
+			if ok && fn.Body != nil && stepBodies[fn.Name.Name] {
+				seen[fn.Name.Name] = true
+				ast.Inspect(fn.Body, func(node ast.Node) bool {
+					if sel, ok := node.(*ast.SelectorExpr); ok && sel.Sel.Name == "motionActive" {
+						t.Errorf("%s tests motionActive beside the admission", fn.Name.Name)
+					}
+					return true
+				})
 				continue
 			}
 			if !ok || fn.Body == nil || !gates[fn.Name.Name] {
@@ -91,9 +102,11 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 			}
 		}
 	}
-	for name := range gates {
-		if !seen[name] {
-			t.Errorf("executor gate %s not found", name)
+	for _, names := range []map[string]bool{gates, stepBodies} {
+		for name := range names {
+			if !seen[name] {
+				t.Errorf("executor gate or step body %s not found", name)
+			}
 		}
 	}
 }

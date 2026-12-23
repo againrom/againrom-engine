@@ -30,6 +30,12 @@ func casterWorldOf(t *testing.T, defensive bool, script *Script) *World {
 	return w
 }
 
+func runBuildingCasters(w *World) {
+	r := &stepRun{phase: scriptPassPhase}
+	w.runStepPass(passBuildings, r)
+	w.runStepPass(passBuildingCasts, r)
+}
+
 func oneCaster() BuildingCaster {
 	return BuildingCaster{X: 10, Y: 10, Spell: 2, Power: 99, Reach: 3, Owner: 2, Cell: cellKey(5, 5)}
 }
@@ -37,7 +43,7 @@ func oneCaster() BuildingCaster {
 func TestBuildingCasterPicksHostileOfOwner(t *testing.T) {
 	w := casterWorld(t, false)
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	casts := w.ScriptCasts()
 	if len(casts) != 1 || casts[0].Target != 1 || !casts[0].AtUnit || casts[0].Spell != 2 || casts[0].Power != 99 || casts[0].FromX != 10 {
 		t.Fatalf("casts = %+v, want one at unit 1", casts)
@@ -47,7 +53,7 @@ func TestBuildingCasterPicksHostileOfOwner(t *testing.T) {
 func TestBuildingCasterDefensiveSpellPicksFriendly(t *testing.T) {
 	w := casterWorld(t, true)
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if casts := w.ScriptCasts(); len(casts) != 1 || casts[0].Target != 2 {
 		t.Fatalf("casts = %+v, want one at the owner's own unit 2", casts)
 	}
@@ -60,7 +66,7 @@ func TestBuildingCasterNoSurvivorOrNoSpellCastsNothing(t *testing.T) {
 	unknown.Spell = 28
 	w.DeclareBuildingCasters([]BuildingCaster{far, unknown})
 	before := w.RandomState()
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if len(w.ScriptCasts()) != 0 || w.RandomState() != before {
 		t.Fatalf("casts %v state %d, want none and no draw", w.ScriptCasts(), w.RandomState())
 	}
@@ -73,7 +79,7 @@ func TestBuildingCasterRunsOnceOnTheTurnPhase(t *testing.T) {
 	for i := 0; i < scriptCycle; i++ {
 		before := len(w.casts)
 		if w.tick%scriptCycle == scriptPassPhase {
-			w.buildingCasterPass()
+			runBuildingCasters(w)
 		}
 		queued += len(w.casts) - before
 		w.tick++
@@ -87,7 +93,7 @@ func TestBuildingCasterCostsNoMana(t *testing.T) {
 	w := casterWorld(t, false)
 	w.entities[0].Mana = 7
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if w.entities[0].Mana != 7 || w.entities[1].Mana != 0 {
 		t.Fatalf("mana moved: %d, %d", w.entities[0].Mana, w.entities[1].Mana)
 	}
@@ -133,7 +139,7 @@ func TestBuildingCasterFirstGameDrawsAndCandidates(t *testing.T) {
 			want = append(want, order[int(r.raw())*len(order)/0x8000])
 			r.raw()
 		}
-		w.buildingCasterPass()
+		runBuildingCasters(w)
 		var got []EntityID
 		for _, c := range w.ScriptCasts() {
 			if c.Power != 100 {
@@ -150,7 +156,7 @@ func TestBuildingCasterFirstGameDrawsAndCandidates(t *testing.T) {
 	check("one invisible", 3, 2)
 	w.relations.Set(2, 1, 2)
 	w.casts = nil
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if got := w.ScriptCasts(); len(got) != 0 {
 		t.Fatalf("an attack spell was cast at a side its owner is at peace with: %+v", got)
 	}
@@ -278,13 +284,13 @@ func TestBuildingCasterSkipsTheExcludedEffect(t *testing.T) {
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
 	w.spells = append(w.spells, secondRow(SpellRule{ID: 12}), secondRow(SpellRule{ID: 13}))
 	w.attached = []ActiveEffect{{Target: 1, Spell: 13}}
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if casts := w.ScriptCasts(); len(casts) != 1 || casts[0].Target != 1 {
 		t.Fatalf("another effect changed the pick: %+v", casts)
 	}
 	w.casts = nil
 	w.attached = []ActiveEffect{{Target: 1, Spell: 12}}
-	w.buildingCasterPass()
+	runBuildingCasters(w)
 	if casts := w.ScriptCasts(); len(casts) != 0 {
 		t.Fatalf("the excluded effect was picked: %+v", casts)
 	}
