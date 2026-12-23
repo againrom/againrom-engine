@@ -144,8 +144,8 @@ type currentActionData struct {
 	// Diary. LOAD binds the Diary the file holds and does not read it.
 	AbsentDiaries   []currentAbsentDiary    `json:",omitempty"`
 	AbsentCellSacks []currentAbsentCellSack `json:",omitempty"`
-	// AbsentStructureCells is a mark of an older engine SAV whose World held no
-	// baseline row for these cells. LOAD binds the rows the file holds.
+	// AbsentStructureCells are the file's cells for which a World without cell
+	// planes holds no baseline row. LOAD makes it none.
 	AbsentStructureCells []currentAbsentStructureCell `json:",omitempty"`
 	CellCosts            []sim.CurrentCellCost
 	CellPlaneResidue     currentCellPlaneResidues `json:",omitempty"`
@@ -423,6 +423,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		a.Roster = append(a.Roster, captureCurrentParty(id, p))
 	}
 	slices.SortFunc(a.Roster, func(x, y currentPartyMember) int { return int(x.Entity) - int(y.Entity) })
+	a.AbsentStructureCells = absentStructureCells(doc, w)
 	groups, _, hasGroups := w.SavedGroups()
 	if err := captureCurrentPlayerIdentities(state, w, &a); err != nil {
 		return err
@@ -1242,6 +1243,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 			}
 		}
 	}
+	restoreAbsentStructureCells(ms.World, a.AbsentStructureCells)
 	live := map[sim.EntityID]bool{}
 	for _, e := range ms.World.Entities() {
 		live[e.ID] = true

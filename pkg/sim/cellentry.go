@@ -79,7 +79,7 @@ func (w *World) requestCellCast(i int, cx, cy int32) {
 		}
 		return
 	}
-	if b[0] == 0 || b[0] == 26 {
+	if b[0] == 0 {
 		return
 	}
 	if _, ok := w.findSpell(uint32(b[0])); !ok {

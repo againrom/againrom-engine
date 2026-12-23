@@ -158,10 +158,11 @@ func (w savePageWords) savePage(profile ui.SavePageProfile, page ui.SavePage, ti
 	return &out
 }
 
-// firstSavePages is the first game's save page; its LOAD window keeps its own
-// words (MENU-472).
+// firstSavePages is the first game's save page; its LOAD window asks before a
+// delete as that page does (MENU-472).
 func firstSavePages(f *FrontEnd) *ui.SavePages {
-	return &ui.SavePages{Save: f.savePageWords().savePage(ui.AskingSlotListPageProfile(), ui.SavePage{
+	w := f.savePageWords()
+	return &ui.SavePages{LoadDelete: w.deletes(), Save: w.savePage(ui.AskingSlotListPageProfile(), ui.SavePage{
 		Panel: firstPagePanel,
 		List:  firstSaveList, Rows: firstSaveRows, Framed: true, BarGap: 3,
 		Message: firstPageMessage, Buttons: pageButtonRow(149, firstSaveButtonTop, 97),

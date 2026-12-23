@@ -30,7 +30,8 @@ func TestReleaseFirstGameSaveListShowsInstalledWords(t *testing.T) {
 		}
 		return s
 	}
-	page := firstSavePages(f).Save
+	pages := firstSavePages(f)
+	page, load := pages.Save, pages.LoadDelete
 	for _, c := range []struct{ what, got, want string }{
 		{"title", page.Texts[0].Text, row(dialogs, 29)},
 		{"heading", page.Texts[1].Text, row(dialogs, 31)},
@@ -39,6 +40,7 @@ func TestReleaseFirstGameSaveListShowsInstalledWords(t *testing.T) {
 		{"Delete", page.Buttons[1].Caption, row(dialogs, 157)},
 		{"Cancel", page.Buttons[2].Caption, row(dialogs, 1)},
 		{"question", page.Confirm.Before + "|" + page.Confirm.After, row(patch, 50) + "|" + row(patch, 51)},
+		{"Load question", load.Before + "|" + load.After, page.Confirm.Before + "|" + page.Confirm.After},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %q, want %q", c.what, c.got, c.want)

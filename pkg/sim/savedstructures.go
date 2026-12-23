@@ -234,6 +234,21 @@ func (w *World) attachStructureRecords() {
 	}
 }
 
+// RestoreAbsentStructureCells removes, from a World without cell planes, the
+// rows a LOAD read for cells the saved World held none for. A row with a
+// Building or with other baselines stays.
+func (w *World) RestoreAbsentStructureCells(rows []SavedStructureCell) {
+	if w.savedCellPlanes != nil || len(rows) == 0 {
+		return
+	}
+	absent := make(map[SavedStructureCell]bool, len(rows))
+	for _, r := range rows {
+		absent[r] = true
+	}
+	w.savedStructureCells = slices.DeleteFunc(slices.Clone(w.savedStructureCells), func(c SavedStructureCell) bool { return absent[c] })
+	w.rebuildStructureSlots()
+}
+
 // ImportOriginalStructures replaces the roster and its explicit cell occupancy
 // atomically on an unadvanced construction candidate. The caller supplies a
 // terrain-only baseline with the saved static block overlay already applied.

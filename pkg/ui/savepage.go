@@ -256,6 +256,7 @@ func (c PageConfirm) question(label string) dialogRun {
 // the menu last showed.
 type pageSeams struct {
 	loadSet, saveSet *SavePage
+	loadDelete       PageConfirm
 	// menu is the game's game-menu data.
 	menu   GameMenuProfile
 	files  func() bool
@@ -417,10 +418,11 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 
 // SavePages supplies a load page and a save page description, each optional:
 // a load page without a panel keeps the LOAD window, a nil save page the file
-// browser.
+// browser. LoadDelete, when windowed, is the LOAD window's delete question.
 type SavePages struct {
-	Load SavePage
-	Save *SavePage
+	Load       SavePage
+	Save       *SavePage
+	LoadDelete PageConfirm
 }
 
 // SetSavePages installs a game's pages.
@@ -430,6 +432,7 @@ func (a *App) SetSavePages(p SavePages) {
 		a.flow.pages.loadSet = &load
 	}
 	a.flow.pages.saveSet = p.Save
+	a.flow.pages.loadDelete = p.LoadDelete
 }
 
 // firstLoadPage is the first game's LOAD window built from its words.
@@ -472,7 +475,11 @@ func (f *flow) installedLoadPage() SavePage {
 	if f.pages.loadSet != nil {
 		return *f.pages.loadSet
 	}
-	return firstLoadPage(f.loadUI.words)
+	p := firstLoadPage(f.loadUI.words)
+	if f.pages.loadDelete.windowed() {
+		p.Confirm = f.pages.loadDelete
+	}
+	return p
 }
 
 // hidden reports whether a save page leaves name out of its list.

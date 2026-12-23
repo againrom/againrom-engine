@@ -103,6 +103,38 @@ type currentAbsentStructureCell struct {
 	Cost, Static uint8
 }
 
+// absentStructureCells names the file cells for which w, a World without cell
+// planes, holds no baseline row.
+func absentStructureCells(doc *sav.DocumentData, w *sim.World) []currentAbsentStructureCell {
+	if _, planes := w.SavedCellPlanes(); planes || doc.World == nil {
+		return nil
+	}
+	_, cells, _ := w.SavedStructures()
+	held := make(map[uint16]bool, len(cells))
+	for _, c := range cells {
+		held[c.Cell] = true
+	}
+	last := make(map[uint16]int, len(doc.World.Cells))
+	for i, c := range doc.World.Cells {
+		last[c.Cell] = i
+	}
+	var out []currentAbsentStructureCell
+	for i, c := range doc.World.Cells {
+		if !held[c.Cell] && last[c.Cell] == i && c.Building == 0 {
+			out = append(out, currentAbsentStructureCell{Cell: c.Cell, Cost: c.Cost, Static: c.Static})
+		}
+	}
+	return out
+}
+
+func restoreAbsentStructureCells(w *sim.World, marks []currentAbsentStructureCell) {
+	rows := make([]sim.SavedStructureCell, len(marks))
+	for i, m := range marks {
+		rows[i] = sim.SavedStructureCell{Cell: m.Cell, BaselineCost: m.Cost, BaselineStatic: m.Static}
+	}
+	w.RestoreAbsentStructureCells(rows)
+}
+
 type currentAbsentDiary struct {
 	Owner  sim.SavedDiaryOwner
 	Object uint16

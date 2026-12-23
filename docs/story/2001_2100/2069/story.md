@@ -53,6 +53,5 @@ Release tests at the release: the first two rows.
 ## Open debt
 
 - `DIV-2885` stays open: cell records and zero cell tails, and the archive identity of actors, items and Sacks.
-- A World without cell planes, which no installed game makes, takes the file's rows for cells that had none.
 - The second game is built from its claims and was not played here; rule 3 is proved in the first game only.
 - No test covers a character who joins in play, nor a town that gets no knowledge from an empty Diary.
