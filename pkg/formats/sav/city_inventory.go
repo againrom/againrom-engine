@@ -40,7 +40,8 @@ func (p *CityProvenance) Inventory(identity uint32) ([]CityInventoryItem, error)
 		piece := Piece{Class: object.class, Code: binary.LittleEndian.Uint16(v.fields),
 			Row: v.token[16], Stack: binary.LittleEndian.Uint16(v.fields[2:]),
 			Kind: v.fields[4], Price: int32(binary.LittleEndian.Uint32(v.token[25:])),
-			Weight: int16(binary.LittleEndian.Uint16(v.fields[9:]))}
+			Weight: int16(binary.LittleEndian.Uint16(v.fields[9:])),
+			Loaded: recordCapacity(v.fields[5], v.fields[6], binary.LittleEndian.Uint16(v.fields[7:]))}
 		// The sale comparison must project the same saved equipment operands
 		// as the ordinary item reader, not only its appearance code and price.
 		switch object.class {

@@ -62,6 +62,12 @@ func (b originalCityBinding) inventoryInstance(idx int) sim.ItemInstance {
 			item.SourceEquipment.Defence = source.Defence
 			item.SourceEquipment.Spell = source.Spell
 			item.SourceEquipment.Definition = source.Definition
+			// A baseline bound to the install's tables holds no capacity word
+			// equal to a new item's (mapload.SettleCapacity).
+			if _, held := baseline[start].LoadedWord.Capacity(); !held {
+				word, _ := item.LoadedWord.Capacity()
+				item.LoadedWord = item.LoadedWord.Settled(word)
+			}
 		}
 	}
 	if b.partyImportVersion > 0 && b.partyImportVersion < 4 {

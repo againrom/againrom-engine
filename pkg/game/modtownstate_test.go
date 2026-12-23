@@ -66,9 +66,10 @@ func modTownStateFronts(t *testing.T) (plain, modded *FrontEnd) {
 
 // The next SAVE after a town LOAD under no mod is the bytes the engine wrote
 // before marks named their items. Under an unchanged mod it differs from them
-// only by "mod":"skill-cap","key":"x" on the one stamped item: without the
-// two its bytes are the same. The hashes were taken again when new Items and
-// Effects came to hold id 0 (SAV-1369).
+// only by "mod":"skill-cap","key":"x" on the one stamped item and by the row
+// that names the code: without them its bytes are the same. The hashes hold
+// new Items and Effects with id 0 (SAV-1369) and each member's position block
+// as his loaded record has it (SAV-1393).
 func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
 	sum := func(b []byte) string {
@@ -87,14 +88,15 @@ func TestAnUnchangedModTownSaveAddsOnlyTheItemKeys(t *testing.T) {
 	if got := sum(keyless); got != modTownSaveUnchanged {
 		t.Errorf("unchanged mod: next SAVE without the keys %s, want %s", got, modTownSaveUnchanged)
 	}
-	if extra := len(raw) - len(keyless); extra != len(`,"mod":"skill-cap","key":"x"`) {
+	if extra := len(raw) - len(keyless); extra != len(`,"mod":"skill-cap","key":"x"`+`,"names":[{"code":3585,"mod":"skill-cap","key":"x"}]`) {
 		t.Errorf("the keys add %d bytes", extra)
 	}
 }
 
 // Under an unchanged mod and under no mod, a town LOAD leaves the state the
-// engine left before changed mods were admitted; the hashes were taken again
-// when new Items and Effects came to hold id 0 (SAV-1369).
+// engine left before changed mods were admitted. The hashes hold new Items and
+// Effects with id 0 (SAV-1369), the actor's whole numbers beside his record
+// (DIV-7018) and what a member keeps of his loaded record (SAV-1353, SAV-1393).
 func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 	plain, modded := modTownStateFronts(t)
 	for _, c := range []struct {
@@ -112,8 +114,8 @@ func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 }
 
 const (
-	modTownStateNoMod     = "a4b3a9d09c99855adbe63d4ff0de8373ff12997b9774cfd02f765f260ff815c6"
-	modTownStateUnchanged = "a4b3a9d09c99855adbe63d4ff0de8373ff12997b9774cfd02f765f260ff815c6"
-	modTownSaveNoMod      = "b9b5d24cf579a092d55528dc2117542477f89622d1895e60659d46a1a7a315fa"
-	modTownSaveUnchanged  = "fda92b287183e66c8cd9c288017459840b9dcf7e9a7f0678a00522e2bb033883"
+	modTownStateNoMod     = "a0b5d16a158be2395c816ae97cf1138b89fcd804933f914573b97a79cbe23715"
+	modTownStateUnchanged = "a0b5d16a158be2395c816ae97cf1138b89fcd804933f914573b97a79cbe23715"
+	modTownSaveNoMod      = "1491d792881c2ac8292e3336c3b11665f610fc16c59c06865555d582cbbeeb65"
+	modTownSaveUnchanged  = "84f006e558c8ca8e9af75459600f817d235613a790d6cfc78718a85ae8459270"
 )

@@ -87,10 +87,12 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 		if data[off+41] > 1 {
 			return nil, fmt.Errorf("sim: invalid dead container presence")
 		}
-		if err := deadSourceFault(s, b); err != nil {
+		ei := indexOfEntity(ents, r.ID)
+		held := ei >= 0 && s.MapUnitID != 0
+		if err := deadSourceFault(s, b, held); err != nil {
 			return nil, err
 		}
-		if err := deadStateFaultWithPosition(current, b, s.MapUnitID != 0); err != nil {
+		if err := deadStateFaultWithPosition(current, b, s.MapUnitID != 0, held); err != nil {
 			return nil, err
 		}
 		if ids[r.ID] || keys[s.Identity] || s.ArchiveIndex != 0 && indices[s.ArchiveIndex] || s.MapUnitID != 0 && maps[s.MapUnitID] {
@@ -106,7 +108,6 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 			}
 			keys[weapon.Identity], indices[weapon.ArchiveIndex] = true, true
 		}
-		ei := indexOfEntity(ents, r.ID)
 		switch {
 		case s.MapUnitID == 0 || ei < 0 && current.Stage != 5 && !mapUnitCarried(ents, s.MapUnitID):
 			if ei >= 0 {

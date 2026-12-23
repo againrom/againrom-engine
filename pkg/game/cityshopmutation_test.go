@@ -125,8 +125,14 @@ func TestCityShopSelectsSecondEqualNodeAcrossTableEquipAndSAV(t *testing.T) {
 				t.Fatal("table equip selected another identity", root)
 			}
 			before, _, _ := mapload.PartyDisplayWithTable(f.Carried[0], f.Table)
-			if before.Combat.Absorption != 65535 {
-				t.Fatal("native fixture lost the current absorption word", before.Combat.Absorption)
+			// The fixture's piece stores the word 65535, which reads -1 (AI-999);
+			// the derive floors the wearer's own at 0.
+			worn := func(f *FrontEnd) int32 {
+				loadout, _ := mapload.ResolveItemLoadout(mapload.MemberItemEquipment(f.Carried[0], f.Table), nil, false, f.Table)
+				return loadout.Mod.Absorption
+			}
+			if before.Combat.Absorption != 0 || worn(f) != -1 {
+				t.Fatal("native fixture lost the current absorption word", before.Combat.Absorption, worn(f))
 			}
 			fresh := cityShopColdLoad(t, f)
 			if root := cityShopRoots(t, fresh, 0); root.Worn[slot-1] != ids[1] || !slices.Equal(root.Pack, ids[:1]) || mapload.MemberItemEquipment(fresh.Carried[0], fresh.Table)[slot-1].ObjectID != second.ObjectID {
@@ -134,8 +140,8 @@ func TestCityShopSelectsSecondEqualNodeAcrossTableEquipAndSAV(t *testing.T) {
 			}
 			for cycle := 1; cycle <= 2; cycle++ {
 				after, _, _ := mapload.PartyDisplayWithTable(fresh.Carried[0], fresh.Table)
-				if after.Combat.Absorption != before.Combat.Absorption {
-					t.Fatalf("cycle %d changed current absorption: %d -> %d", cycle, before.Combat.Absorption, after.Combat.Absorption)
+				if after.Combat.Absorption != before.Combat.Absorption || worn(fresh) != -1 {
+					t.Fatalf("cycle %d changed current absorption: %d -> %d, the piece's -> %d", cycle, before.Combat.Absorption, after.Combat.Absorption, worn(fresh))
 				}
 				if cycle == 1 {
 					fresh = cityShopColdLoad(t, fresh)

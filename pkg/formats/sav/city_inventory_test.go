@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"againrom/pkg/itemvalue"
 )
 
 func citySaleFixture(t *testing.T) (*CityProvenance, uint32) {
@@ -289,7 +291,8 @@ func TestCityInventoryProjectsLiteralEquipmentTailsAndOwnedSpell(t *testing.T) {
 			p, id := citySaleFixture(t)
 			o := p.document.objects[100]
 			o.class = class
-			want := Piece{Class: class, Code: 0x0e0d, Row: 13, Stack: 5, Kind: 3, Price: 5, Weight: 7}
+			want := Piece{Class: class, Code: 0x0e0d, Row: 13, Stack: 5, Kind: 3, Price: 5, Weight: 7,
+				Loaded: itemvalue.Bytes(0).WithCapacity(0x7354)} // the record's +0x48
 			switch class {
 			case "Weapon":
 				o.item.derived = append(append(append([]byte(nil), attack[:]...), defence[:]...), 4)

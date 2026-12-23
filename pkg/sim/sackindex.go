@@ -17,6 +17,25 @@ func (s Sack) ownIndex() PackIndex {
 	return s.Index
 }
 
+// sackIndex is s's insert index over its elements, wherever it is held: a
+// bound sack's container counts its items, each a stack of units.
+func (w *World) sackIndex(s Sack) PackIndex {
+	if s.ObjectID == 0 {
+		return s.Index
+	}
+	c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
+	if c == nil || PackIndexOf(c.InsertIndex) == 0 {
+		return 0
+	}
+	units := PackIndexOf(c.InsertIndex)
+	for k, id := range c.Items {
+		if uint32(k) < c.InsertIndex && id != 0 {
+			units += PackIndex(w.savedObjects.item(id).Value.Count) - 1
+		}
+	}
+	return SackUnitIndex(units, s.ItemInstances, w.SpellGame())
+}
+
 // pourPack is pourSack of a whole pack whose insert index is index: a new
 // sack adopts the pack's container, index and all; a sack already there
 // takes the units one by one at its own (ITEM-256, UNIT-362).

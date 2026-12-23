@@ -51,11 +51,14 @@ type originalDeadRecord struct {
 	terminal DeadActorState // Stage 0: current state comes only from the entity
 }
 
-func deadStateFaultWithPosition(s DeadActorState, b Bounds, allowFinePosition bool) error {
+// deadStateFaultWithPosition checks a dead tuple. A body an entity still
+// holds stands at any health a blow left it, past the word too (DIV-7020),
+// until its death clock next runs.
+func deadStateFaultWithPosition(s DeadActorState, b Bounds, allowFinePosition, held bool) error {
 	hp := int64(s.HP)
 	if s.Stage < 2 || s.Stage > 5 || s.Timer != 0 || !LifeBones.Holds(hp, 0, false) ||
 		(s.Stage == 5 && (!LifeConsumed.Holds(hp, 0, false) || s.RuntimeID != 0)) ||
-		(s.Stage < 5 && (s.RuntimeID == 0 || LifeGone.Holds(hp, 0, false))) ||
+		(s.Stage < 5 && (s.RuntimeID == 0 || !held && LifeGone.Holds(hp, 0, false))) ||
 		(!allowFinePosition && (s.FineX != 128 || s.FineY != 128)) ||
 		int32(s.Cell&255) >= b.Width || int32(s.Cell>>8) >= b.Height {
 		return fmt.Errorf("unsupported late-dead state: stage %d HP %d timer %d runtime %d cell %#x fine %d,%d", s.Stage, s.HP, s.Timer, s.RuntimeID, s.Cell, s.FineX, s.FineY)
@@ -64,8 +67,9 @@ func deadStateFaultWithPosition(s DeadActorState, b Bounds, allowFinePosition bo
 }
 
 // deadSourceFault checks a dead record. MapUnitID 0 is a unit that was never a
-// map placement, such as a hired mercenary (SAV-DEADLOAD-125).
-func deadSourceFault(s OriginalDeadSource, b Bounds) error {
+// map placement, such as a hired mercenary (SAV-DEADLOAD-125). held is that of
+// deadStateFaultWithPosition.
+func deadSourceFault(s OriginalDeadSource, b Bounds, held bool) error {
 	if !s.MaxHPPresent && s.MaxHP != 0 {
 		return fmt.Errorf("absent original dead maximum health carries state")
 	}
@@ -85,7 +89,7 @@ func deadSourceFault(s OriginalDeadSource, b Bounds) error {
 		weapon.Identity == s.Identity || weapon.ArchiveIndex == s.ArchiveIndex) {
 		return fmt.Errorf("unsupported original dead held-Weapon binding")
 	}
-	return deadStateFaultWithPosition(s.State, b, s.MapUnitID != 0)
+	return deadStateFaultWithPosition(s.State, b, s.MapUnitID != 0, held)
 }
 
 // absorbedDead: health -10001 below stage 5, which no original writer stores
@@ -120,7 +124,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 	}
 	seenID, seenKey, seenMap, seenIndex := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[uint16]bool{}
 	for _, d := range batch {
-		if err := deadSourceFault(d.Source, w.bounds); err != nil {
+		if err := deadSourceFault(d.Source, w.bounds, currentIDs[d.ID]); err != nil {
 			return err
 		}
 		if seenID[d.ID] || seenKey[d.Source.Identity] || d.Source.ArchiveIndex != 0 && seenIndex[d.Source.ArchiveIndex] ||

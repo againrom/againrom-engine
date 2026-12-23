@@ -499,6 +499,15 @@ func (p *Piece) readLoaded(r *Record) {
 	p.Loaded |= itemvalue.New(uint16(r.value("T0E")), uint8(r.value("F47")))
 }
 
+// recordCapacity is the capacity word an item record states: none where its
+// shape, material and capacity are all 0 (Piece.Loaded).
+func recordCapacity(shape, material uint8, capacity uint16) (b itemvalue.Bytes) {
+	if shape == 0 && material == 0 && capacity == 0 {
+		return b
+	}
+	return b.WithCapacity(capacity)
+}
+
 // piece reads one item record into the view above.
 func piece(r *Record) Piece {
 	p := Piece{
@@ -510,9 +519,7 @@ func piece(r *Record) Piece {
 		Price:  int32(r.value("T1C")),
 		Weight: int16(r.value("F4A")),
 	}
-	if f48 := r.value("F48"); f48|r.value("F45")|r.value("F46") != 0 {
-		p.Loaded = p.Loaded.WithCapacity(uint16(f48))
-	}
+	p.Loaded = recordCapacity(uint8(r.value("F45")), uint8(r.value("F46")), uint16(r.value("F48")))
 	copy(p.W52[:], r.Raw["W52"])
 	copy(p.W6A[:], r.Raw["W6A"])
 	copy(p.A52[:], r.Raw["A52"])

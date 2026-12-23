@@ -513,7 +513,7 @@ func (w *World) restoreActorValues(values map[EntityID]ActorValues) error {
 				return fmt.Errorf("sim: current dead manager is absent")
 			}
 		}
-		_, retained := held[next[i].ID]
+		index, retained := held[next[i].ID]
 		if retained && !v.SourceBound {
 			// This coordinate belongs to the existing dead manager. The
 			// Entity's absent source binding remains absent.
@@ -525,6 +525,11 @@ func (w *World) restoreActorValues(values map[EntityID]ActorValues) error {
 		if retained && !v.SourceBound {
 			// The dead manager carries the runtime id, not the Entity.
 			next[i].SourceBinding.RuntimeID = 0
+		}
+		if retained && next[i].HP != w.entities[i].HP && dead[index].Source.MapUnitID != 0 {
+			// A health lifted past the word stands in the body's record as SAVE
+			// writes it, at the word's end.
+			dead[index].Source.State.HP = int16(intmath.Word(next[i].HP))
 		}
 	}
 	for id, v := range values {
@@ -575,7 +580,7 @@ func (w *World) restoreActorValues(values map[EntityID]ActorValues) error {
 			}
 			if r.Source.State.HP == p.Wire {
 				r.Source.State.HP = p.Value
-				if err := deadSourceFault(r.Source, w.bounds); err != nil {
+				if err := deadSourceFault(r.Source, w.bounds, false); err != nil {
 					return err
 				}
 				if !validHeldDeadContinuation(r.Source.State, r.terminal, w.game.decay) {

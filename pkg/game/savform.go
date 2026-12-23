@@ -797,10 +797,10 @@ func secondRowExperience(t *mapload.Table, row uint32) (uint32, bool) {
 	return uint32(0.01 * float64(sum)), true
 }
 
-// localSecondPlayer reports that record i is the local Player's, the one whose
+// localPlayerRecord reports that r is the local Player's, the one whose
 // Participant word is 0.
-func localSecondPlayer(h *formHolding, i int) bool {
-	v, err := savedStructureValue(&h.doc.Objects[i], "Participant")
+func localPlayerRecord(r *sav.DocumentRecordData) bool {
+	v, err := savedStructureValue(r, "Participant")
 	return err == nil && v == 0
 }
 
@@ -811,7 +811,7 @@ func localSecondPlayer(h *formHolding, i int) bool {
 // read it equals the sum of that block. Any other Player holds the
 // constructor's 0.
 func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
-	if !localSecondPlayer(h, i) {
+	if !localPlayerRecord(&h.doc.Objects[i]) {
 		return 0, true
 	}
 	_, kills, err := secondKillRecord(&h.doc.Objects[i], h.table)
@@ -825,7 +825,7 @@ func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 // and no claim produces: the loaded file's, else the zero a new Player holds
 // (R2-ENGINE-675).
 func secondPlayerRaw(h *formHolding, i int) ([]byte, bool) {
-	if !localSecondPlayer(h, i) || h.s.second.Kept == nil {
+	if !localPlayerRecord(&h.doc.Objects[i]) || h.s.second.Kept == nil {
 		return nil, false
 	}
 	raw := h.s.second.Kept.PlayerRaw
@@ -960,13 +960,17 @@ func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
 	return nil
 }
 
-// secondTownHeroRecord is the record of the Human the first Player names as
-// its hero.
+// secondTownHeroRecord is the record of the Human the local Player names as
+// its hero. That Player's Participant word is 0; it need not be the first of
+// a mission's Players.
 func secondTownHeroRecord(doc sav.DocumentData) (uint16, error) {
-	if len(doc.Players) == 0 || doc.Players[0] == 0 || int(doc.Players[0]) > len(doc.Objects) {
-		return 0, fmt.Errorf("second-game town records name no Player")
+	player := slices.IndexFunc(doc.Players, func(ref uint16) bool {
+		return ref != 0 && int(ref) <= len(doc.Objects) && localPlayerRecord(&doc.Objects[ref-1])
+	})
+	if player < 0 {
+		return 0, fmt.Errorf("second-game town records name no local Player")
 	}
-	hero, err := savedStructureValue(&doc.Objects[doc.Players[0]-1], "Hero")
+	hero, err := savedStructureValue(&doc.Objects[doc.Players[player]-1], "Hero")
 	if err != nil {
 		return 0, err
 	}

@@ -166,7 +166,7 @@ func (w *World) sackRuntimeID(s Sack) uint32 {
 func (w *World) keepSackRuntimeID(next *Sack, old Sack) {
 	next.runtimeID, next.heroes, next.Index, next.laid = 0, old.heroes, 0, old.laid
 	if next.ObjectID == 0 {
-		next.runtimeID, next.Index = w.sackRuntimeID(old), old.Index
+		next.runtimeID, next.Index = w.sackRuntimeID(old), w.sackIndex(old)
 	}
 }
 

@@ -23,7 +23,7 @@ func TestOriginalProfile1107SignedAppActionAndNativeContinuation(t *testing.T) {
 		hp, maxHP, healthModifier, healthPeriod uint16
 		wantHP                                  int32
 	}{
-		{"narrowed health", 32766, 32767, 0, 1, 32764},
+		{"health to the word's end", 32766, 32767, 0, 1, 32767}, // whole numbers do not wrap (DIV-7018)
 		{"negative health", 1, 101, 65435, 1, -1},
 		{"negative period", 10, 100, 0, 65533, -56},
 	} {

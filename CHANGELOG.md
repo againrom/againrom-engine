@@ -19,6 +19,10 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] A mission save is no longer refused when the map lists another player before yours.
+- [BASE] A save made just after a heavy blow or spell on a body loads again.
+- [BASE] After a load, a thing laid on a sack takes the same place in it as before the save.
+- [ROM1] An old town save that holds a history of sales loads again.
 - [BASE] A burning tree now lights the ground around it, and the light of a Wall of Fire flickers in the original's order.
 - [ROM2] A blow already begun at a unit that the mission takes off the map no longer takes health from it.
 - [ROM2] A script line that names a group or a player the map does not have is now left out, as in the original.

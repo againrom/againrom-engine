@@ -301,13 +301,12 @@ func armorColumn(p []int32, i int) int32 {
 // two numbers; deleting the "+ 0.5" below is this task's own named revert
 // check.
 //
-// A NEGATIVE PRODUCT KEEPS ITS LOW SIXTEEN BITS, the original's unsigned
-// store; one above the word counts in full. Measured over every row × shape
+// A PRODUCT COUNTS IN FULL (DIV-7018), a negative one as it is: the original
+// stores its low word and the hit reads that word signed (AI-999,
+// R2-ENGINE-2212). Measured over every row × shape
 // × material combination the shipped tables allow, identical on both lawful
 // roots: defence spans [0.1395, 101.9059], absorption spans [0.0000,
-// 4.7159], and no row carries a negative column at all — so the wrap is
-// reachable by no shipped combination, which is what makes this modelling
-// rather than clamping.
+// 4.7159], and no row carries a negative column at all.
 func fillArmor(shape, material, row int, shapes, materials ScaleTable, armors Collection) (Armor, error) {
 	n := armorRowLen(armors, row)
 	if n < 0 {
@@ -347,14 +346,8 @@ func fillArmor(shape, material, row int, shapes, materials ScaleTable, armors Co
 func wearProtection(p []int32, shape, material int, shapes, materials ScaleTable) (defence, absorption int32) {
 	defFactor := scale(shapes, shape, scaleDefenceSlot) * scale(materials, material, scaleDefenceSlot)
 	absFactor := scale(shapes, shape, scaleAbsorptionSlot) * scale(materials, material, scaleAbsorptionSlot)
-	word := func(v int32) int32 {
-		if v < 0 {
-			return int32(uint16(v))
-		}
-		return v
-	}
-	defence = word(ftol(float64(armorColumn(p, armorDefenceColumn))*defFactor + 0.5))
-	absorption = word(ftol(float64(armorColumn(p, armorAbsorptionColumn)) * absFactor))
+	defence = ftol(float64(armorColumn(p, armorDefenceColumn))*defFactor + 0.5)
+	absorption = ftol(float64(armorColumn(p, armorAbsorptionColumn)) * absFactor)
 	return defence, absorption
 }
 
