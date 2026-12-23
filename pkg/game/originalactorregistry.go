@@ -369,9 +369,12 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		if a.CurrentEntity && e.InLife(sim.LifeStanding) && a.Stage > 1 {
 			return fmt.Errorf("current actor %d has positive health with terminal decay stage %d", a.ArchiveIndex, a.Stage)
 		}
-		// A healed current actor overrides stale Stage 1 and ALM decay.
-		if e.InLife(sim.LifeStanding) && (a.Stage == 0 || a.CurrentEntity && a.Stage == 1) {
+		// A healed actor overrides ALM decay; a living one in stage 1 is a
+		// dying body poison raised (UNIT-699).
+		if e.InLife(sim.LifeStanding) && a.Stage == 0 {
 			e.Decay, e.Dwell = sim.DecayNone, 0
+		} else if e.InLife(sim.LifeStanding) && a.Stage == 1 {
+			e.Decay, e.Dwell = sim.DecayFallen, uint16(max(a.DyingTimer, 0))
 		}
 		if a.Dying() && e.InLife(sim.LifeDecaying) {
 			if e.MaxHP < 0 {

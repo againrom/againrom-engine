@@ -606,7 +606,7 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, 
 	var v savedVictims
 	stage, err := savedStructureValue(r, "Stage")
 	source := byID[id]
-	if err != nil || stage != 0 || !source.Alive() {
+	if err != nil || stage > uint32(sim.DecayFallen) || !source.Alive() {
 		return v
 	}
 	active, _ := savedStructureValue(r, "U5C")

@@ -341,7 +341,12 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		if e.Alive() {
 			for _, a := range state.Actors {
 				if a.EntityID == e.ID {
-					savedObjectSetValue(&state.Document.Objects[a.ObjectIndex-1], "Stage", uint32(sim.DecayNone))
+					r := &state.Document.Objects[a.ObjectIndex-1]
+					// A dying body poison raised keeps its mark and countdown (UNIT-699).
+					savedObjectSetValue(r, "Stage", uint32(e.Decay))
+					if e.Decay == sim.DecayFallen {
+						savedObjectSetValue(r, "U6C", uint32(e.Dwell))
+					}
 					break
 				}
 			}

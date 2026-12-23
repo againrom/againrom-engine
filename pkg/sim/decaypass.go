@@ -135,6 +135,10 @@ func (e *Entity) takeSummonedDeath() {
 // tick.
 func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity, decayClock), atTeardown func(*World, *Entity)) bool {
 	e := &w.entities[i]
+	// A living body with a dying mark keeps the rest of its countdown (UNIT-699).
+	if e.Alive() {
+		return false
+	}
 	if e.Dwell > 0 {
 		e.Dwell--
 		if e.Dwell > 0 {

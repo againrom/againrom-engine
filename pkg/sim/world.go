@@ -2623,10 +2623,12 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 			}
 			cp[i].settleCorpse()
 		} else {
-			// And a LIVING unit carries neither, which is the other half of the
-			// same rule: a stage on one is residue in exactly the sense a target
-			// on a body is, normalised here and refused by the decoder.
-			cp[i].clearDecay()
+			// A LIVING unit carries no later stage: that is residue, normalised
+			// here and refused by the decoder. The dying mark of the first stage
+			// stays (UNIT-699).
+			if cp[i].Decay != DecayFallen {
+				cp[i].clearDecay()
+			}
 		}
 		// A dwell on any stage but the first, or on a decayed corpse, is
 		// residue of a dwell that ran out, on the rule the target coordinates

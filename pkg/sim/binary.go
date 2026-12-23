@@ -3182,7 +3182,8 @@ func (w *World) unmarshalBinary(data []byte) error {
 		// in. A positive stage and being not alive hold of the same entities, so
 		// a living unit carrying a stage and a body carrying none are each a
 		// world this package cannot produce.
-		if e.Decay != DecayNone && e.Alive() {
+		// A living unit carries only the dying mark poison leaves (UNIT-699).
+		if e.Decay > DecayFallen && e.Alive() {
 			return fmt.Errorf("sim: entity record %d: decay stage %d on a unit at %d/%d, which is alive",
 				i, e.Decay, e.HP, e.MaxHP)
 		}

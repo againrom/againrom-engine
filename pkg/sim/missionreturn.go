@@ -42,6 +42,13 @@ func (w *World) NormalizeMissionSurvivors(owner uint32) error {
 		n.restoreAfterHealthGain(i, before)
 		ids = insertAscending(ids, id)
 	}
+	// A living survivor still under the dying mark poison left loses it with
+	// nothing doubled (UNIT-709).
+	for _, id := range ids {
+		if e := &n.entities[indexOfEntity(n.entities, id)]; e.Alive() && e.Decay != DecayNone {
+			e.clearDecay()
+		}
+	}
 	keep := make(map[EntityID]bool, len(ids))
 	for _, id := range ids {
 		keep[id] = true

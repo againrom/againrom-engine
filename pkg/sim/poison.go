@@ -48,10 +48,8 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)
-	// Native zero-crossing policy is shared with Heal/property writes: signed
-	// healing can make this still-present actor living again. Clear its death
-	// state once; do not reconstruct prior actions, group membership or loot.
-	// This is not a claim about original Poison revival scheduling.
-	w.restoreAfterHealthGain(target, before)
+	// A dying body this raises above 0 takes no reset of a heal: it keeps its
+	// dying mark, halved defence, countdown and pending order, and its next
+	// tick runs that order (UNIT-699).
 	w.clearFelled(target)
 }
