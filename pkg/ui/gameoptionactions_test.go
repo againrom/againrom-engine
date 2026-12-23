@@ -17,6 +17,7 @@ const (
 	gameMenuAutoHealing = gameMenuDayNight + gameMenuAction(GameOptionAutoHealing)
 	gameMenuLootDots    = gameMenuDayNight + gameMenuAction(GameOptionLootDots)
 	gameMenuAutoCast    = gameMenuDayNight + gameMenuAction(GameOptionAutoCast)
+	gameMenuNames       = gameMenuDayNight + gameMenuAction(GameOptionNames)
 
 	gameMenuMessageColours = gameMenuDayNight + gameMenuAction(GameOptionMessageColours)
 )
@@ -25,9 +26,9 @@ const (
 // option block: each option's action is its row's, and the actions after the
 // block follow its last row.
 func TestGameOptionActionsKeepTheirValues(t *testing.T) {
-	if gameMenuDayNight != 22 || gameMenuAutoCast != 34 || gameMenuMusicVolume != 36 || gameMenuAutosaveMinutes != 52 {
-		t.Fatalf("actions moved: day/night %d, autocast %d, music %d, autosave minutes %d",
-			gameMenuDayNight, gameMenuAutoCast, gameMenuMusicVolume, gameMenuAutosaveMinutes)
+	if gameMenuDayNight != 22 || gameMenuAutoCast != 34 || gameMenuNames != 36 || gameMenuMusicVolume != 37 || gameMenuAutosaveMinutes != 53 {
+		t.Fatalf("actions moved: day/night %d, autocast %d, names %d, music %d, autosave minutes %d",
+			gameMenuDayNight, gameMenuAutoCast, gameMenuNames, gameMenuMusicVolume, gameMenuAutosaveMinutes)
 	}
 	for _, o := range GameOptions() {
 		if got, ok := actionOption(optionAction(o)); !ok || got != o {

@@ -723,7 +723,7 @@ func (w *InstallWords) Words() ui.Words {
 	g(&out.PickedUpPieces, mainSlotPickedUpPieces)
 	g(&out.PickedUpGold, mainSlotPickedUpGold)
 	g(&out.PickedUpGoldUnit, mainSlotPickedUpGoldUnit)
-	for _, slots := range [][2]int{{94, 116}, {218, 220}} {
+	for _, slots := range [][2]int{{94, 116}, {218, 220}, {367, 368}} {
 		for i := slots[0]; i <= slots[1]; i++ {
 			g(&out.SettingNotice[i], i)
 		}

@@ -75,7 +75,14 @@ type messageList struct {
 	elapsed time.Duration
 	clock   time.Time
 	serial  int
+	// anyRestarts: a post of any length into the empty list restarts the
+	// clock (R2-ENGINE-5523), not only a post that leaves one line.
+	anyRestarts bool
 }
+
+// SetMessageRestart says whether a post of any length into the empty message
+// line restarts its clock.
+func (v *Viewer) SetMessageRestart(any bool) { v.messages.anyRestarts = any }
 
 // post appends pieces, each with the post's ink and life. When the list then
 // holds one line, the clock restarts at the latest reading. While the list
@@ -94,10 +101,11 @@ func (m *messageList) post(pieces []string, ink MessageInk, life time.Duration, 
 			m.stamp, m.elapsed = m.clock, 0
 		}
 	}
+	empty := len(m.lines) == 0
 	for _, p := range pieces {
 		m.lines = append(m.lines, MessageLine{Text: p, Ink: ink, Life: life, slot: slot})
 	}
-	if len(m.lines) == 1 {
+	if len(m.lines) == 1 || empty && m.anyRestarts {
 		m.stamp, m.elapsed = m.clock, 0
 	}
 	for len(m.lines) > max(capacity, 0) {

@@ -47,7 +47,7 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 		"a no-ctrl no-alt = attack", "a ctrl no-alt = autocast", "w ctrl = retreat-setting", "w no-ctrl = weapon-swap", "w no-ctrl no-shift = quests", "w no-ctrl shift = weapon-swap",
 		"f ctrl = formation", "n ctrl = time-flow", "o ctrl = smoothing", "u ctrl = auto-healing",
 		"h ctrl = show-health", "l ctrl = numerals",
-		"k ctrl shift = kill", "semicolon ctrl shift no-alt = chip", "f4 ctrl shift no-alt = reveal",
+		"k ctrl no-shift = unit-names", "k ctrl shift = kill", "semicolon ctrl shift no-alt = chip", "f4 ctrl shift no-alt = reveal",
 		"f10 ctrl shift no-alt = grid", "f11 ctrl shift no-alt = readout", "f12 ctrl shift no-alt = fps",
 		"e = select-all", "i = inventory", "backquote no-alt = inventory", "x = worn", "b = book", "q = book",
 		"j = doll", "space no-shift no-alt = panels", "z no-ctrl no-alt hold = highlight",
@@ -158,9 +158,9 @@ func missionRow(t *testing.T, p missionKeyAction, action missionKeyAction, key e
 
 // baseMissionInput is what the base (e49d4aeb4) read for the mission fields:
 // readAppInput's own key lines, barePauseKey, groupDigit and the table of
-// that time, transcribed, with two rules changed since: the second game's F10
-// quick key acts with Alt held too (R2-ENGINE-5840), and its Ctrl+C switches the
-// message colours. pressed is the press edge
+// that time, transcribed, with three rules changed since: the second game's F10
+// quick key acts with Alt held too (R2-ENGINE-5840), its Ctrl+C switches the
+// message colours, and Ctrl+K switches the names over units. pressed is the press edge
 // and held the level.
 func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, shift, alt bool) appInput {
 	in := appInput{Viewer: Input{Ctrl: ctrl, Shift: shift, Alt: alt}}
@@ -172,6 +172,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	in.Unpaced = pressed(ebiten.KeyNumpadAdd) && ctrl && !alt
 	in.Paced = pressed(ebiten.KeyNumpadSubtract) && ctrl && !alt
 	in.Kill = pressed(ebiten.KeyK) && ctrl && shift
+	in.UnitNames = pressed(ebiten.KeyK) && ctrl && !shift
 	in.Chip = pressed(ebiten.KeySemicolon) && ctrl && shift && !alt
 	in.Numerals = pressed(ebiten.KeyL) && ctrl
 	in.Attack = pressed(ebiten.KeyA) && !ctrl && !alt

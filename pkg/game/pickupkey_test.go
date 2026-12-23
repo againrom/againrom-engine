@@ -20,17 +20,20 @@ func TestMissionPickupKeyUsesTheProfileAndSpeaker(t *testing.T) {
 		selected bool
 		grabs    int
 		voices   []int16
+		session  bool
 	}{
-		{"second P selected", base.GameROM2, "p", true, 1, []int16{1}},
-		{"second P empty", base.GameROM2, "p", false, 0, nil},
-		{"second F selected", base.GameROM2, "f", true, 1, nil},
-		{"first P selected", base.GameROM1, "p", true, 1, nil},
-		{"first F selected", base.GameROM1, "f", true, 1, nil},
+		{"second P selected", base.GameROM2, "p", true, 1, []int16{1}, false},
+		{"second P in a session", base.GameROM2, "p", true, 1, nil, true},
+		{"second P empty", base.GameROM2, "p", false, 0, nil, false},
+		{"second F selected", base.GameROM2, "f", true, 1, nil, false},
+		{"first P selected", base.GameROM1, "p", true, 1, nil, false},
+		{"first F selected", base.GameROM1, "f", true, 1, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mw := voiceFixture(t, heroMan)
 			if tc.game == base.GameROM2 {
 				secondVoiceMission(mw, []mapload.PartyMember{voiceHeroMember}, nil)
+				mw.mission.buildings.visits = tc.session
 			}
 			f, voices := voiceFront(mw, secondVoiceBank("characters/aldor/pickup/1.wav"))
 			containers, err := vfs.Open(nil, nil)

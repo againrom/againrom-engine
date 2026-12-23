@@ -87,6 +87,11 @@ func TestSettingKeysPostTheNewStateLine(t *testing.T) {
 			}
 		})
 	}
+	a, v, values := noticeMapApp(t, true)
+	a.step(appInput{UnitNames: true}, now)
+	if len(v.MessageLines()) != 0 || *values != (GameOptionValues{}) {
+		t.Error("the key of the names acted on a campaign map")
+	}
 }
 
 // Without a settings seam the viewer-backed toggles still post the new state.

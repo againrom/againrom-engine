@@ -80,6 +80,11 @@ func TestUnitLabelSlotsSitOverTheHealthBarOfSmallAndLargeUnits(t *testing.T) {
 	if got := v.unitLabelPlacements()[0].Pic.Bounds().Dy(); got != unitLabelPitch+small.Height() {
 		t.Errorf("label is %d rows with a label font, want two lines of %d", got, small.Height())
 	}
+	v.SetGraphicsOptions(GraphicsOptions{HideNames: true})
+	if got, placed := v.UnitLabels(), v.unitLabelPlacements(); len(got) != 3 || len(placed) != 0 {
+		t.Fatalf("with the names off the view holds %d labels and places %d, want 3 and none", len(got), len(placed))
+	}
+	v.SetGraphicsOptions(GraphicsOptions{})
 	v.SetUnitLabels(nil)
 	if got, placed := v.UnitLabels(), v.unitLabelPlacements(); len(got) != 0 || len(placed) != 0 {
 		t.Fatalf("a cleared list holds %+v and places %d", got, len(placed))

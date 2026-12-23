@@ -19,6 +19,7 @@ const (
 	noticeSlotSmoothing    = 106
 	noticeSlotSpeed        = 108
 	noticeSlotAutoHealing  = 218
+	noticeSlotNames        = 367
 
 	// noticeSlotZoom is the first slot past main.txt's: the map zoom, whose
 	// state is the zoom in percent (DIV-4877).

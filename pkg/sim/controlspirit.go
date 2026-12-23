@@ -61,7 +61,7 @@ func (w *World) corpseRaiseProfile() corpseRaiseProfile {
 }
 
 func (p corpseRaiseProfile) kind(e Entity) (corpseRaiseKind, bool) {
-	if e.Alive() || p.excludeUndead && e.TypeID >= 82 && e.TypeID <= 98 {
+	if e.Alive() || e.InLife(LifeConsumed) || p.excludeUndead && e.TypeID >= 82 && e.TypeID <= 98 {
 		return corpseRaiseKind{}, false
 	}
 	for _, k := range p.kinds {
@@ -116,7 +116,8 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 
 // raiseCorpse is raiseControlSpirit on the corpse at index ti. With minted the
 // raised unit takes a new id and never a dead one's, so that the corpse goes on
-// answering as dead under its own (DIV-7024).
+// answering as dead under its own (DIV-7024). A session hero's consumed body
+// stays, unseen and never raised again, for his return (R2-ENGINE-5771).
 func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised EntityID) {
 	p := w.corpseRaiseProfile()
 	next, available := w.NextEntityID()
@@ -131,7 +132,9 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 	corpse, caster := w.entities[ti], w.entities[ci]
 	w.entities[ti].setCurrentHealth(controlSpiritCorpseHP)
 	w.entities[ti].Decay = DecayStage(consumedCorpseStage)
-	if !w.remove([]EntityID{corpse.ID}) {
+	if w.sessionHeroHeld(&corpse, true) && w.mainBody(corpse) {
+		w.entities[ti].Decay, w.entities[ti].CorpseDecayed = decayLast, true
+	} else if !w.remove([]EntityID{corpse.ID}) {
 		w.entities[ti] = corpse
 		return false, 0
 	}

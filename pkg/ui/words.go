@@ -247,10 +247,11 @@ type Words struct {
 	// SettingNotice is main.txt global slots 94..116 and 218..220 at their own
 	// subscripts: the line a settings key posts for its new state (retreat
 	// 94..96, formation 97..99, show health 100..101, flying damage 102..103,
-	// day/night 104..105, smoothing 106..107, autohealing 218..220) and the
-	// line the speed step posts (108..116). Every other entry is empty, and an
-	// empty entry posts nothing (MENU-057, MENU-058).
-	SettingNotice [221]string
+	// day/night 104..105, smoothing 106..107, autohealing 218..220), the names
+	// over units 367..368 of the second game's longer table, and the line the
+	// speed step posts (108..116). Every other entry is empty, and an empty
+	// entry posts nothing (MENU-057, MENU-058, R2-ENGINE-1180).
+	SettingNotice [369]string
 
 	// MessageColours is patch.txt rows 85 and 86: the line Ctrl+C posts for the
 	// standard and the alternative message colours. The first game's table

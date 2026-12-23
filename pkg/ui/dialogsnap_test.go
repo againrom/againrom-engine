@@ -64,7 +64,7 @@ func TestOptionsDialogControlsLieInsideTheirFrames(t *testing.T) {
 // engine's rows; every original control, the speed caption and the frame keep
 // the offsets they had from the frame's top-left corner. The engine's timed
 // autosave interval and loot-dot rows stand under the autosave toggle, and the
-// automatic-casting button in the right column.
+// automatic-casting button, the message colours and the names in the right column.
 func TestGameOptionsPageKeepsEveryOriginalControlOffset(t *testing.T) {
 	g := gameOptionsDialog
 	if g.Min != image.Pt(76, 0) || g.Dx() != 488 || g.Dy() != 488 || g.Body().Dy() != 480 {
@@ -94,6 +94,7 @@ func TestGameOptionsPageKeepsEveryOriginalControlOffset(t *testing.T) {
 		{gameMenuAutosaveMinutes, image.Rect(24, 364, 234, 388)},
 		{gameMenuAutoCast, image.Rect(240, 340, 456, 364)},
 		{gameMenuMessageColours, image.Rect(240, 364, 456, 388)},
+		{gameMenuNames, image.Rect(240, 388, 456, 412)},
 		{gameMenuPageReturn, image.Rect(w/7, 372+64, 3*w/7, 396+64)},
 		{gameMenuOptionsCancel, image.Rect(4*w/7, 372+64, 6*w/7, 396+64)},
 	} {

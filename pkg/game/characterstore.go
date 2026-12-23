@@ -66,6 +66,8 @@ type characterStoreRow struct {
 	// character file: the second game's in-process join holds one character
 	// at a time (R2-SESSION-776).
 	lock bool
+	// grades is that the file holds the character's kill grades.
+	grades bool
 }
 
 // characterStats are the generator's four statistics in the order both
@@ -120,7 +122,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c",
 	// The name is the identity pair's two numbers, as the original's; the
 	// pair is (1, at) in place of a counter reading (DIV-5242).
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
-	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true}
+	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true, grades: true}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
@@ -186,8 +188,9 @@ func renameNumber(digits string) uint8 {
 // secondCharacterRecord is the .a2c file's E statistics, counts, money and skill
 // experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
-// field is kept, but E +8 takes the points of a session that keeps a score
-// (R2-SESSION-517, R2-SESSION-671, DIV-5259). A new file is A
+// field is kept, but B takes the session's kill grades and E +8 the points of
+// a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
+// R2-SESSION-671, DIV-5259). A new file is A
 // with the identity pair, the name, the start unit row of the chosen sex and
 // class, the figure's face, the chosen skill slot and +0x2f = 5, B and C
 // empty, D the generator's hero's worn records and E with the start money, the
@@ -226,6 +229,9 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		file.E.Player[0], file.E.Player[1], file.E.Player[3] = c.tally.Monsters, c.tally.Players, c.tally.Deaths
 		if c.points != nil {
 			file.E.Player[2] = uint32(*c.points)
+		}
+		if c.kills != nil {
+			file.Kills = c.kills(file.Kills)
 		}
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]

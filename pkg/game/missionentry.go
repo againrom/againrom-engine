@@ -212,8 +212,10 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 		w.SeatHuman(slot)
 	}
 	w.StartPoints(e.localRosterSlot(), e.localPoints)
+	w.StartDiary(e.localRosterSlot())
 	for _, o := range e.others {
 		w.StartPoints(o.slot, o.points)
+		w.StartDiary(o.slot)
 	}
 	if e.localRosterSlot() >= netSecondGameSeat {
 		// The side is the one the score and the start cells take (DIV-7059).
@@ -281,6 +283,8 @@ type buildingRule struct {
 	fell func(mw *mapWorld)
 	// saved runs when a unit of the player used a saving place.
 	saved func(mw *mapWorld)
+	// stepped runs after every step; nil for the campaign.
+	stepped func(mw *mapWorld)
 }
 
 // session is a multiplayer session's map: its building visits mark it, and
@@ -338,7 +342,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		mapFile:   mapLooseFile,
 		rules:     s.rules,
 		fall:      fallReturns,
-		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell, saved: s.saved},
+		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell, saved: s.saved, stepped: s.stepped},
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,
@@ -658,6 +662,9 @@ func (p missionPorts) dressWorld(mw *mapWorld) {
 // the tick that advances it. Every map screen takes them here.
 func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 	p.audio.wireEffects(mw, v)
+	// A session's map has the QUESTS card on W and the names' key.
+	v.SetQuestCardMode(mw.mission.session())
+	v.SetMessageRestart(p.gameFiles().messageRestart)
 	v.SetAutocastSink(mw.setAutocast)
 	v.SetWeaponSwapSink(mw.swapWeapons)
 	v.SetHeroReturnSink(mw.returnHero)

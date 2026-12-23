@@ -41,6 +41,7 @@ const (
 	missionKeyShowHealth
 	missionKeyNumerals
 	missionKeyMessageColours
+	missionKeyUnitNames
 	missionKeyKill
 	missionKeyChip
 	missionKeySelectAll
@@ -210,6 +211,8 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "u", key: ebiten.KeyU, ctrl: modHeld, action: missionKeyAutoHealing},
 		{name: "h", key: ebiten.KeyH, ctrl: modHeld, action: missionKeyShowHealth},
 		{name: "l", key: ebiten.KeyL, ctrl: modHeld, action: missionKeyNumerals},
+		// The labels over units on a multiplayer map (R2-ENGINE-1180, DIV-7187).
+		{name: "k", key: ebiten.KeyK, ctrl: modHeld, shift: modFree, action: missionKeyUnitNames},
 		// Debug chords; the map arm asks the cheat unlock (DIV-4862, DIV-2178).
 		{name: "k", key: ebiten.KeyK, ctrl: modHeld, shift: modHeld, action: missionKeyKill, fixed: true},
 		{name: "semicolon", key: ebiten.KeySemicolon, ctrl: modHeld, shift: modHeld, alt: modFree, action: missionKeyChip, fixed: true},
@@ -436,6 +439,8 @@ func (in *appInput) act(b missionKeyBinding) {
 		in.Numerals = true
 	case missionKeyMessageColours:
 		in.MessageColours = true
+	case missionKeyUnitNames:
+		in.UnitNames = true
 	case missionKeyKill:
 		in.Kill = true
 	case missionKeyChip:

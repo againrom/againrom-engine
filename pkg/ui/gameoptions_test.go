@@ -34,7 +34,7 @@ func optionsApp(t *testing.T, values *GameOptionValues, log *[]optionWrite, fail
 			return nil
 		},
 		Words: GameOptionWords{Title: "Game Options", Tips: "Tips", OK: "OK", Cancel: "Cancel", Speed: "Game Speed",
-			Labels:  [gameOptionCount]string{"Day/Night", "Health", "Damage", "Formation", "Retreat", "Pathfinding", "Smoothing", "Shadows", "Lighting", "Animation", "AutoHealing", "Loot dots", "AutoCast"},
+			Labels:  [gameOptionCount]string{"Day/Night", "Health", "Damage", "Formation", "Retreat", "Pathfinding", "Smoothing", "Shadows", "Lighting", "Animation", "AutoHealing", "Loot dots", "AutoCast", "Names"},
 			Choices: [gameOptionCount][4]string{GameOptionFormation: {"Off", "Auto", "On"}, GameOptionRetreat: {"Never", "Low", "Medium"}, GameOptionAutoHealing: {"No", "Standard", "Often"}, GameOptionAutoCast: {"Off", "Minimum", "Average", "Maximum"}}},
 	})
 	if err := a.HeadlessKey("escape"); err != nil {
@@ -81,7 +81,7 @@ func TestGameOptionsClicksWriteNothingUntilOK(t *testing.T) {
 	values := GameOptionValues{1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1}
 	var log []optionWrite
 	a := optionsApp(t, &values, &log, nil)
-	if got := len(a.HeadlessRows()); got != 20 || a.GameMenuPanel() == nil {
+	if got := len(a.HeadlessRows()); got != 21 || a.GameMenuPanel() == nil {
 		t.Fatal("complete options panel unavailable", got)
 	}
 	clickRect(t, a, gameOptionChoiceRect(gameMenuFormation, 0))
@@ -128,7 +128,7 @@ func TestGameOptionsOKWritesInOrderAndForcesLighting(t *testing.T) {
 	}
 	want := []optionWrite{{GameOptionDayNight, 1}, {GameOptionSmoothing, 1}, {GameOptionShadows, 1},
 		{GameOptionLighting, 0}, {GameOptionAnimation, 0}, {GameOptionHealth, 1}, {GameOptionDamage, 1},
-		{GameOptionPathfinding, 0}, {GameOptionFormation, 1}, {GameOptionRetreat, 0}, {GameOptionAutoHealing, 1}, {GameOptionLootDots, 0}, {GameOptionAutoCast, 0}}
+		{GameOptionPathfinding, 0}, {GameOptionFormation, 1}, {GameOptionRetreat, 0}, {GameOptionAutoHealing, 1}, {GameOptionLootDots, 0}, {GameOptionAutoCast, 0}, {GameOptionNames, 0}}
 	if !reflect.DeepEqual(log, want) {
 		t.Fatalf("OK wrote %v want %v", log, want)
 	}
@@ -228,10 +228,10 @@ func TestGameOptionsSpeedSliderIsStagedAndStepsLevels(t *testing.T) {
 // profile keys of the existing options are unchanged, the page lists the
 // options in the table's focus order with each rectangle its row's, and the
 // automatic-casting row is a push button that steps through its game's
-// offers, shows the chosen caption and commits last.
+// offers, shows the chosen caption and commits before the names row alone.
 func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 	keys := []string{"ShowTimeFlow", "ShowAllHitPoints", "ShowFlyingHP", "FormationMode", "WimpyMode", "ShowPathfinding",
-		"Smoothing", "Shadows", "Lighting", "Animation", "AutoCasting", "LootDots", "AutoCastMode", "MessageColours"}
+		"Smoothing", "Shadows", "Lighting", "Animation", "AutoCasting", "LootDots", "AutoCastMode", "MessageColours", "ShowUnitNames"}
 	for i, o := range GameOptions() {
 		if o.Key() != keys[i] {
 			t.Errorf("option %d key %q, want %q", o, o.Key(), keys[i])
@@ -269,6 +269,7 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		if tc.column == "rom2" {
 			want = append(want, gameMenuMessageColours)
 		}
+		want = append(want, gameMenuNames)
 		if !reflect.DeepEqual(page, want) {
 			t.Fatalf("page options %v, want %v", page, want)
 		}
@@ -288,8 +289,8 @@ func TestGameOptionTableBuildsThePageKeysAndCommit(t *testing.T) {
 		}
 		clickRect(t, a, gameOptionRect(gameMenuPageReturn))
 		last := tc.steps[len(tc.steps)-1]
-		if len(log) == 0 || log[len(log)-1] != (optionWrite{GameOptionAutoCast, last}) {
-			t.Fatal("OK did not commit the level last", log)
+		if len(log) < 2 || log[len(log)-2] != (optionWrite{GameOptionAutoCast, last}) || log[len(log)-1] != (optionWrite{GameOptionNames, 0}) {
+			t.Fatal("OK did not commit the level and the names last", log)
 		}
 	}
 }

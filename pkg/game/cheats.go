@@ -265,7 +265,7 @@ func (mw *mapWorld) cardKnowledge(e sim.Entity) int {
 	if mw.cheats.showMap || mw.world.RevealsOwner(mw.localSlot, e.Owner) {
 		return sim.KnowledgeFull
 	}
-	return mw.world.KnowledgeLevel(e)
+	return mw.world.KnowledgeLevelFor(mw.localSlot, e)
 }
 
 // unitStatRow is one entity's part in the Mission units stats readout: its

@@ -573,6 +573,13 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	if got := s.questCardText(w, leveled); !strings.HasPrefix(got, "KILL 3 MONSTERS. NAME: ") || !strings.HasSuffix(got, "[4].") {
 		t.Fatalf("hunt card of count 3 and level 4 reads %q, want the level in brackets", got)
 	}
+	if got := s.questUnitName(w, leveled, questPlainNameLow); strings.Contains(got, "[") {
+		t.Fatalf("a plain-named type reads %q, want no level", got)
+	}
+	person := sim.EntityID(v.f.live.mission.ids[0])
+	if got, want := s.questUnitName(w, sim.InnOption{Kind: 1, Subject: uint32(person)}, 0), v.f.live.shownName(person); want == "" || got != want {
+		t.Fatalf("a person reads %q on the card, want his name %q", got, want)
+	}
 	if _, tier, _, _ := s.questTarget(w, leveled); tier != 4 {
 		t.Fatalf("hunt card of level 4 shows the level-%d picture, want the level the text names", tier)
 	}

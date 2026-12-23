@@ -459,8 +459,43 @@ func unitNameWithLevel(name string, level int) string {
 	return fmt.Sprintf("%s[%d]", name, max(level, 1))
 }
 
+// The creature types whose name a quest card gives without a level.
+const (
+	questPlainNameLow  = 0x52
+	questPlainNameHigh = 0x66
+)
+
+// questPersonType reports the unit types of people: the map's humans and the
+// heroes' band.
+func questPersonType(typeID int32) bool {
+	return typeID >= 0 && typeID < 0x1a || typeID == sim.PersistLow-1 || sim.InPersistBand(typeID)
+}
+
+// questUnitName is the name of offer o's unit on its card: a person's own
+// name, a plain type name, or the type name with the level (R2-ENGINE-911,
+// R2-ENGINE-4120, R2-ENGINE-4121).
+func (t *townScreen) questUnitName(w *sim.World, o sim.InnOption, class int32) string {
+	if id, ok := questTargetUnit(w, o); ok && t.visit != nil && t.visit.live != nil {
+		if e, held := w.Entity(id); held && questPersonType(e.TypeID) {
+			live := t.visit.live
+			word, _ := live.npcWord(id)
+			if name, named := ui.NPCName(int(word), &t.in.Words); named {
+				return name
+			}
+			if name := live.shownName(id); name != "" {
+				return name
+			}
+		}
+	}
+	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
+	if class >= questPlainNameLow && class <= questPlainNameHigh {
+		return name
+	}
+	return unitNameWithLevel(name, int(o.Level))
+}
+
 // questCardText is an offer's card line, main text row 284+kind formatted
-// as the owner's pictures show it: a unit's name carries its level.
+// as the owner's pictures show it.
 func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	card, known := sim.InnCardOf(o.Kind)
 	if !known {
@@ -471,8 +506,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 		return ""
 	}
 	class, _, at, placed := t.questTarget(w, o)
-	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
-	name = unitNameWithLevel(name, int(o.Level))
+	name := t.questUnitName(w, o, class)
 	if card.Placed && !placed {
 		return ""
 	}

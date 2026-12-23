@@ -87,14 +87,14 @@ func TestDiaryHumanoidVictimRowAbove63IsRejected(t *testing.T) {
 func TestDiaryCountCapsAtSeventeenAndRemainderFloorsAtZero(t *testing.T) {
 	w := diaryWorld(t, nil, diaryHero(1))
 	for range 20 {
-		w.addDiaryKill(70)
+		w.addDiaryKill(SelfSlot, 70)
 	}
 	d, _ := w.playerDiary()
 	if e := d.Entries[0]; e.Count != 17 || e.Remaining != 1004 {
 		t.Fatalf("entry = %+v, want count 17 remaining 1004", e)
 	}
 	w.savedDiaries[0].Entries[0].Remaining = 0
-	w.addDiaryKill(70)
+	w.addDiaryKill(SelfSlot, 70)
 	if d, _ := w.playerDiary(); d.Entries[0].Remaining != 0 {
 		t.Fatal("remainder went below zero")
 	}
@@ -107,7 +107,7 @@ func TestKnowledgeLevelFollowsTheDiaryNibble(t *testing.T) {
 	want := []int{0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 7, 7}
 	for count, level := range want {
 		for len(w.savedDiaries) == 0 || diaryCount(w.savedDiaries[0], 70) < uint32(count) {
-			w.addDiaryKill(70)
+			w.addDiaryKill(SelfSlot, 70)
 		}
 		if got := w.knowledgeLevelOf(2); got != level {
 			t.Fatalf("count %d: level %d, want %d", count, got, level)
@@ -134,7 +134,7 @@ func TestKnowledgeLevelIsZeroOutsideTheTable(t *testing.T) {
 			m.Owner, m.TypeID, m.MapUnitID = 3, tc.typeID, 2
 			w := diaryWorld(t, map[uint16]DiaryUnit{2: tc.unit}, m)
 			for range 16 {
-				w.addDiaryKill(int(tc.unit.Row))
+				w.addDiaryKill(SelfSlot, int(tc.unit.Row))
 			}
 			if got := w.knowledgeLevelOf(2); got != 0 {
 				t.Fatalf("level %d, want 0", got)
@@ -145,7 +145,7 @@ func TestKnowledgeLevelIsZeroOutsideTheTable(t *testing.T) {
 
 func TestDiaryRoundTripsThroughTheByteForm(t *testing.T) {
 	w := diaryWorld(t, nil, diaryHero(1))
-	w.addDiaryKill(70)
+	w.addDiaryKill(SelfSlot, 70)
 	b, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)

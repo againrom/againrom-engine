@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -273,11 +275,62 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 
 // A multiplayer session map has no save and no load: the game menu offers
 // neither row, the quick and function keys do nothing, and entering the map
-// and closing the menu write no save file.
+// and closing the menu write no save file. W shows the QUESTS card there and
+// Ctrl+K hides the names, and a message of two lines into the empty list keeps
+// its first line in the second game alone.
 func TestSessionMapOffersNoSaveOrLoad(t *testing.T) {
-	for _, c := range sessionEndCases() {
+	for i, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
-			_, app, _, _, _ := returnSession(t, c)
+			f, app, _, _, _ := returnSession(t, c)
+			view, second := f.live.view, i == 1
+			words := view.Words()
+			words.QuestNone = "NO QUESTS"
+			if second {
+				words.SettingNotice[367], words.SettingNotice[368] = "names off", "names on"
+			}
+			view.SetWords(words)
+			steps := func(n int) {
+				t.Helper()
+				for range n {
+					if err := app.HeadlessStep(); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			view.PostMessage("first", ui.MessageWhite, time.Minute)
+			steps(2)
+			view.ClearMessages()
+			steps(100)
+			if got := view.MessageLines(); len(got) != 0 {
+				t.Fatalf("the message list holds %+v, want none", got)
+			}
+			half := strings.Repeat("a", 400)
+			view.PostMessage(half+" "+half, ui.MessageWhite, time.Second)
+			posted := len(view.MessageLines())
+			steps(1)
+			if left := len(view.MessageLines()); posted != 2 || (left == 2) != second {
+				t.Fatalf("a message of %d lines keeps %d of them a step later", posted, left)
+			}
+			view.ClearMessages()
+			for _, hidden := range []bool{true, false} {
+				sessionKey(t, app, "ctrl-k")
+				if view.GraphicsOptions().HideNames != hidden || f.graphics.HideNames != hidden {
+					t.Fatalf("Ctrl+K left the names hidden %v, want %v", view.GraphicsOptions().HideNames, hidden)
+				}
+			}
+			var said []string
+			for _, l := range view.MessageLines() {
+				said = append(said, l.Text)
+			}
+			if second != slices.Equal(said, []string{"names off", "names on"}) || !second && len(said) != 0 {
+				t.Fatalf("Ctrl+K posted %q", said)
+			}
+			for _, shown := range []bool{true, false} {
+				sessionKey(t, app, "w")
+				if _, _, ok := view.QuestCard(); ok != shown {
+					t.Fatalf("W left the QUESTS card shown %v, want %v", ok, shown)
+				}
+			}
 			for _, key := range []string{"f2", "f3"} {
 				sessionKey(t, app, key)
 				if app.Screen() != ui.ScreenMap {

@@ -220,6 +220,9 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	ui.GameOptionMessageColours: {initial: fixedValue(0),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.PlayerColourLines }},
 		captions: gameOptionCaptions{label: "Alt. message colors"}},
+	ui.GameOptionNames: {initial: fixedValue(1),
+		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.HideNames }, hides: true},
+		captions: gameOptionCaptions{label: "Names over units"}},
 	// The automatic-casting level; the edition's column offers the values
 	// and names the new-game level.
 	ui.GameOptionAutoCast: {initial: ui.GameOptionAutoCast.Default, adopt: ui.GameOptionAutoCast.Offered, recorded: true,

@@ -184,6 +184,7 @@ func (r *unitVoiceRules) commandRecording(rec voiceRecording, voice unitVoice, h
 // the chooser once, then one reader of the speaker's voice (ANIM-119,
 // R2-ENGINE-719); a speaker inside its threshold stays silent and no second
 // speaker is tried. The stamp is stored before the recording is looked up.
+// Only a campaign mission asks the chooser (VIDEO-068, R2-ENGINE-720).
 func (a runtimeMissionAudio) unitReplies(mw *mapWorld, draw voiceDraw) (command func(ui.VoiceGesture, []uint32, time.Time), selection func([]uint32, time.Time)) {
 	speak := func(speaker sim.Entity, path, source string) {
 		if sample, ok := a.in.SoundBank.namedSample(path); ok {
@@ -191,7 +192,7 @@ func (a runtimeMissionAudio) unitReplies(mw *mapWorld, draw voiceDraw) (command 
 		}
 	}
 	ready := func() bool {
-		return !a.rt.speech.acknowledgmentsOff && a.rt.speech.player != nil && a.in.SoundBank != nil
+		return !mw.mission.session() && !a.rt.speech.acknowledgmentsOff && a.rt.speech.player != nil && a.in.SoundBank != nil
 	}
 	held := func(path string) bool { return a.in.SoundBank.holdsNamed(path) }
 	command = func(gesture ui.VoiceGesture, ids []uint32, now time.Time) {

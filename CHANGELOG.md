@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] On a network map Ctrl+K or a new row in Game Options hides the names over units, and your units no longer answer aloud, as in the original. A hero whose body was raised can return, and a new spell, statistic or creature knowledge goes to his file at once.
+- [BASE] On a network map W now shows and hides the QUESTS card, and Shift+W swaps weapons; before, W swapped weapons there.
+- [ROM2] A message of several lines no longer loses its first line too early.
 - [BASE] While you hold the left button on the map, the pointer stays in the map view, above an open pack or spell book. The selection frame is now white and one pixel wide.
 - [BASE] In the spell book a held left button now picks each spell the pointer crosses, and a held right button drops the choice.
 - [BASE] A selected building now shows a health bar.

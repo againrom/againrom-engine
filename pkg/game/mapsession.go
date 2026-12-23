@@ -59,6 +59,11 @@ type storedCharacter struct {
 	// file's.
 	filePoints int32
 	points     *int32
+	// grades are the file's kill counts by Units row, which no map's cards
+	// read (DIV-5119); kills is what a session's write makes of the file's
+	// block, nil keeps it.
+	grades []sim.SavedDiaryEntry
+	kills  func(block []byte) []byte
 }
 
 // maxStoredStat bounds a statistic read from a file to the byte the
@@ -149,6 +154,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	s.asked = c.A.Rest[3]
 	s.tally = sim.PlayerTally{Monsters: c.E.Player[0], Players: c.E.Player[1], Deaths: c.E.Player[3]}
 	s.filePoints = int32(c.E.Player[2])
+	s.grades = killGradeEntries(c.Kills, f.Table)
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
 			return storedCharacter{}, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)
@@ -219,6 +225,8 @@ type mapSession struct {
 	// a record that holds his money and worn things alone.
 	unheld bool
 	bank   bool
+	// mark is what the last step left of the values written at once.
+	mark writeMark
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
 	// numbered: a player's colour follows his number (playerNumbers).
@@ -522,6 +530,9 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 			gains.points = &score.Points
 		}
 	}
+	gains.kills = func(block []byte) []byte {
+		return raisedKillGrades(ms.World, ms.World.DiaryOver(s.character.grades, slot), block, f.Table)
+	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
@@ -594,3 +605,34 @@ func (s *mapSession) autosave(mw *mapWorld) {
 // awarded is the autosave an experience award asks for, in both games
 // (R2-ENGINE-2170).
 func (s *mapSession) awarded(mw *mapWorld) { s.autosave(mw) }
+
+// writeMark is the values of a session's hero whose change is written at once:
+// his book, the permanent gains of his four statistics and, for a file that
+// holds them, his kill grades.
+type writeMark struct {
+	hero   sim.EntityID
+	spells uint32
+	stats  [4]int32
+	grades uint32
+}
+
+// stepped writes the character without the wait of autosave after a step that
+// moved a value of his mark (R2-ENGINE-4444, R2-SESSION-416).
+func (s *mapSession) stepped(mw *mapWorld) {
+	if s.write == nil || mw == nil || mw.mission == nil || mw.mission.state == nil {
+		return
+	}
+	ms, slot := mw.mission.state, missionLocalSlot(mw)
+	if !heroStands(ms, slot) {
+		return
+	}
+	_, ids := partyOf(ms, slot)
+	hero, _ := ms.World.Entity(ids[0])
+	mark, was := writeMark{hero: hero.ID, spells: hero.KnownSpells, stats: hero.PotionStats}, s.mark
+	if s.file.row.grades {
+		mark.grades = killGradeSum(ms.World.DiaryOver(s.character.grades, slot))
+	}
+	if s.mark = mark; was.hero == mark.hero && was != mark {
+		s.writeOnMap(mw)
+	}
+}

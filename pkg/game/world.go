@@ -4495,6 +4495,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if mw.noteExperience() {
 		mw.awardSave()
 	}
+	if mw.mission != nil && mw.mission.buildings.stepped != nil {
+		mw.mission.buildings.stepped(mw)
+	}
 	// THE NOTICES ARE SETTLED HERE, once per step and immediately after it.
 	// This is the granularity the latch array answers at: the pass writes it
 	// and the very next statement reads it, so a repeating trigger that fires
@@ -5814,10 +5817,11 @@ type damageTickEvent struct {
 	life   uint8
 }
 
-// drawable excludes an off-map unit and an invisible actor the local
-// participant does not detect (MAGIC-ACTOR-066).
+// drawable excludes an off-map unit, a raised body that waits for its hero's
+// return and an invisible actor the local participant does not detect
+// (MAGIC-ACTOR-066).
 func (mw *mapWorld) drawable(e *sim.Entity) bool {
-	return !e.OffMap && !mw.world.InvisibleTo(e.ID, mw.localSlot)
+	return !e.OffMap && (e.Alive() || !e.InLife(sim.LifeConsumed)) && !mw.world.InvisibleTo(e.ID, mw.localSlot)
 }
 
 // observeDamage retains application order and the raw tick for delivery.

@@ -24,6 +24,7 @@ const (
 	GameOptionLootDots
 	GameOptionAutoCast
 	GameOptionMessageColours
+	GameOptionNames
 	gameOptionCount
 )
 
@@ -100,6 +101,9 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 	// The second game's row alone (R2-ENGINE-1195, R2-ASSET-150, DIV-7137).
 	GameOptionMessageColours: {key: "MessageColours", name: "message-colours", choices: 2, rect: image.Rect(240, 364, 456, 388), focus: 150, commit: 12,
 		only: "rom2", word: "options.message_colours", wordWins: true},
+	// The labels over units on a multiplayer map (DIV-7187).
+	GameOptionNames: {key: "ShowUnitNames", name: "unit-names", choices: 2, rect: image.Rect(240, 388, 456, 412), focus: 160, commit: 14,
+		word: "options.unit_names", wordWins: true},
 }
 
 // Constrained is v with each row's needs applied: a row whose needed option

@@ -9,6 +9,9 @@ type GraphicsOptions struct {
 	// HideLootDots switches off the minimap's ground-sack marks. The zero
 	// value shows them. It is presentation only and never enters the World.
 	HideLootDots bool
+	// HideNames switches off the labels over units; the zero value shows them
+	// (R2-ENGINE-1180, R2-ENGINE-5829).
+	HideNames bool
 	// PlayerColourLines draws message lines in player colour row 2.
 	PlayerColourLines bool
 }

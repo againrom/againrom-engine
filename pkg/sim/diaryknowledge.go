@@ -102,6 +102,59 @@ func (w *World) constructDiary(owner SavedDiaryOwner) {
 	w.savedDiaries = rows
 }
 
+// StartDiary gives player his own empty Diary; in a session every player's
+// kills go to his own (R2-ENGINE-772).
+func (w *World) StartDiary(player uint32) {
+	if player != 0 {
+		w.constructDiary(SavedDiaryOwner{PlayerID: player})
+	}
+}
+
+// DiaryOver is start with the counts of player's Diary added, look by look.
+func (w *World) DiaryOver(start []SavedDiaryEntry, player uint32) []SavedDiaryEntry {
+	out := w.DiaryCounts(start)
+	for _, e := range w.PlayerDiaryEntries(player) {
+		if i := slices.IndexFunc(out, func(o SavedDiaryEntry) bool { return o.Index == e.Index }); i >= 0 {
+			out[i].Count = min(out[i].Count+e.Count, w.game.diaryCap())
+		} else {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// DiaryCounts is entries as this World's Diary holds them: one count a look,
+// none past the cap and none outside the Units rows.
+func (w *World) DiaryCounts(entries []SavedDiaryEntry) []SavedDiaryEntry {
+	out := slices.DeleteFunc(slices.Clone(entries), func(e SavedDiaryEntry) bool {
+		return e.Index < 0 || e.Index >= w.diary.rows || e.Count == 0
+	})
+	out = w.foldDiaryEntries(out)
+	for i := range out {
+		out[i].Count = min(out[i].Count, w.game.diaryCap())
+	}
+	return out
+}
+
+// PlayerDiaryEntries are the counts of the Diary player's kills go to, by
+// Units row.
+func (w *World) PlayerDiaryEntries(player uint32) []SavedDiaryEntry {
+	if at := w.diaryOf(player); at >= 0 {
+		return w.savedDiaries[at].Entries
+	}
+	return nil
+}
+
+// diaryOf is the index of the Diary player's kills go to, -1 without one: his
+// own in a session, else the local Player's.
+func (w *World) diaryOf(player uint32) int {
+	owner := SavedDiaryOwner{Player: true}
+	if w.visits {
+		owner = SavedDiaryOwner{PlayerID: player}
+	}
+	return slices.IndexFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner == owner })
+}
+
 // SetDiaryTypes installs the row of each creature type for a body no placement
 // names.
 func (w *World) SetDiaryTypes(types map[int32]DiaryUnit) { w.diary.types = maps.Clone(types) }
@@ -217,11 +270,13 @@ func diaryCount(d SavedDiary, row int) uint32 {
 	return d.Entries[i].Count
 }
 
-// KnowledgeLevel is the card level the local player holds for e: full for the
-// local player's own units, otherwise the Diary nibble of a creature's row and
-// face, and zero for every other unit (UNIT-146).
+// KnowledgeLevel is KnowledgeLevelFor the single-player slot.
+func (w *World) KnowledgeLevel(e Entity) int { return w.KnowledgeLevelFor(SelfSlot, e) }
 
-func (w *World) KnowledgeLevel(e Entity) int {
+// KnowledgeLevelFor is the card level player holds for e: full for a human
+// player's units, otherwise the Diary nibble of a creature's row and face, and
+// zero for every other unit (UNIT-146).
+func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
 	if w.HumanOwner(e.Owner) {
 		return KnowledgeFull
 	}
@@ -229,11 +284,11 @@ func (w *World) KnowledgeLevel(e Entity) int {
 	if !ok {
 		return 0
 	}
-	d, ok := w.playerDiary()
-	if !ok {
+	at := w.diaryOf(player)
+	if at < 0 {
 		return 0
 	}
-	return min(int(diaryCount(d, u.countRow())>>1), KnowledgeFull)
+	return min(int(diaryCount(w.savedDiaries[at], u.countRow())>>1), KnowledgeFull)
 }
 
 func (w *World) knowledgeLevelOf(id EntityID) int {
@@ -246,9 +301,8 @@ func (w *World) knowledgeLevelOf(id EntityID) int {
 
 // recordDiaryKill is the Diary writer, run when body ti falls below zero and,
 // with torn, when it makes its death teardown; the rule counts one of the two.
-// A victim
-// whose credited killer is a living hero-typed unit of the local player adds one
-// to the local player's count for the victim's row. A Humanoid victim is
+// A victim whose credited killer is a living hero-typed unit of a human player
+// adds one to that player's count for its row. A Humanoid victim is
 // admitted only for rows up to 63 (UNIT-147). It takes no victim-owner gate.
 func (w *World) recordDiaryKill(ti int, torn bool) {
 	victim := w.entities[ti]
@@ -274,7 +328,7 @@ func (w *World) recordDiaryKill(ti int, torn bool) {
 	if !diaryBodies[w.game.diary].counts(victim, u, row, torn) {
 		return
 	}
-	w.addDiaryKill(row)
+	w.addDiaryKill(killer.Owner, row)
 }
 
 // diaryRule selects which kinds a kill is counted and a card graded for.
@@ -333,11 +387,11 @@ var diaryBodies = [...]diaryRuleBody{
 	},
 }
 
-// addDiaryKill is the original's mutation on the local Player's Diary: the
-// word remainder falls while nonzero and the count rises while it is below
-// the profile's cap.
-func (w *World) addDiaryKill(row int) {
-	at := slices.IndexFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner.Player })
+// addDiaryKill is the original's mutation on player's Diary: the word
+// remainder falls while nonzero and the count rises while it is below the
+// profile's cap.
+func (w *World) addDiaryKill(player uint32, row int) {
+	at := w.diaryOf(player)
 	if at < 0 || row >= w.savedDiaries[at].Length {
 		return
 	}

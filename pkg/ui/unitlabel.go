@@ -128,10 +128,14 @@ func (l UnitLabel) labelLines() []string {
 
 // unitLabelPlacements place each label of a living, visible unit centred
 // over its health bar, which stands higher over a taller unit; the picture
-// keeps its native size at any zoom.
+// keeps its native size at any zoom. The names switch hides the labels and
+// leaves the group digits.
 func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 	var out []numeralPlacement
 	for i := range v.unitLabels {
+		if v.graphics.HideNames {
+			break
+		}
 		l := &v.unitLabels[i]
 		e, ok := v.entityByID(l.ID)
 		if !ok || e.Life == LifeDead || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {

@@ -30,6 +30,7 @@ func TestGameOptionRowsHoldEveryOption(t *testing.T) {
 		"LootDots":         "initial graphics caption",
 		"AutoCastMode":     "initial adopt read recorded apply queue caption",
 		"MessageColours":   "initial graphics caption",
+		"ShowUnitNames":    "initial graphics caption",
 	}
 	for _, o := range ui.GameOptions() {
 		r := gameOptionRows[o]

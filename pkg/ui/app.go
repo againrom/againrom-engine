@@ -213,6 +213,8 @@ type appInput struct {
 	Numerals bool
 	// MessageColours is the second game's Ctrl+C switch of the message lines.
 	MessageColours bool
+	// UnitNames is Ctrl+K, the switch of the labels over units.
+	UnitNames bool
 
 	// Attack is the map screen's ARMING key and the command panel's own cell 0
 	// (docs/story/1001_1100/1028-command-panel contract B3). It is a press edge like every
@@ -1889,6 +1891,10 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 				v.toggleMessageColours()
 			}
 			v.postMessageColourNotice()
+		}
+		// A campaign map has no labels and the key does nothing there.
+		if in.UnitNames && v.questCardMode && a.flow.cycleGameOption(GameOptionNames) {
+			a.postOptionNotice(v, GameOptionNames, noticeSlotNames)
 		}
 		if in.TimeFlow {
 			if !a.flow.cycleGameOption(GameOptionDayNight) {

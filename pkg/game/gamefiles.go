@@ -112,6 +112,10 @@ type gameFiles struct {
 	// sessionHeroLabels: on a session map each human player's hero carries
 	// its name label (DIV-6538).
 	sessionHeroLabels bool
+	// messageRestart: a message of any length posted into the empty message
+	// line restarts its clock (R2-ENGINE-5523); the first game's restarts for
+	// one line only (MISSION-MSGLINE-057).
+	messageRestart bool
 	// numberedPlayers: a session gives each player a number apart from his
 	// slot, and his colour follows it (R2-ENGINE-5673); the first game's
 	// follows the slot (PAL-SHADE-013).
@@ -283,6 +287,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	updateListSkips:        true,
 	sessionHeroLabels:      false,
+	messageRestart:         false,
 	spreadFullFirstLine:    false,
 	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{},
@@ -408,6 +413,7 @@ var secondGameFiles = gameFiles{
 	sessionConfig:        "srv.cfg",
 	updateListSkips:      false,
 	sessionHeroLabels:    true,
+	messageRestart:       true,
 	numberedPlayers:      true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

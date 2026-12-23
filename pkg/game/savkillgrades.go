@@ -167,9 +167,18 @@ func killGradeDiary(player *sav.Record, table *mapload.Table) (sim.SavedDiary, b
 	if player == nil || table == nil || table.Units == nil {
 		return sim.SavedDiary{}, false
 	}
-	block := player.Raw[sav.KillGradeBlock]
-	if len(block) != killGradeLen {
+	entries := killGradeEntries(player.Raw[sav.KillGradeBlock], table)
+	if len(entries) == 0 {
 		return sim.SavedDiary{}, false
+	}
+	return sim.SavedDiary{Owner: sim.SavedDiaryOwner{Player: true}, Length: table.Units.Len(), Entries: entries}, true
+}
+
+// killGradeEntries is the one reading of a kill-grade block, a SAVE's or a
+// character file's: each count under its serverID's Units row.
+func killGradeEntries(block []byte, table *mapload.Table) []sim.SavedDiaryEntry {
+	if len(block) != killGradeLen || table == nil || table.Units == nil {
+		return nil
 	}
 	var entries []sim.SavedDiaryEntry
 	for id := 1; id <= killGradeLastID; id++ {
@@ -183,11 +192,38 @@ func killGradeDiary(player *sav.Record, table *mapload.Table) (sim.SavedDiary, b
 		count := uint32(block[id])
 		entries = append(entries, sim.SavedDiaryEntry{Index: row, Count: count, Remaining: uint16(max(0, 1024-int(count)))})
 	}
-	if len(entries) == 0 {
-		return sim.SavedDiary{}, false
-	}
 	slices.SortFunc(entries, func(a, b sim.SavedDiaryEntry) int { return a.Index - b.Index })
-	return sim.SavedDiary{Owner: sim.SavedDiaryOwner{Player: true}, Length: table.Units.Len(), Entries: entries}, true
+	return entries
+}
+
+// raisedKillGrades is a character file's kill-grade block raised to counts,
+// one a look. A count above what the block gives the look goes to the byte of
+// the look's first row; no other byte moves (DIV-7188).
+func raisedKillGrades(w *sim.World, counts []sim.SavedDiaryEntry, block []byte, table *mapload.Table) []byte {
+	if table == nil || table.Units == nil || len(block) != 0 && len(block) != killGradeLen {
+		return block
+	}
+	held := map[int]uint32{}
+	for _, e := range w.DiaryCounts(killGradeEntries(block, table)) {
+		held[e.Index] = e.Count
+	}
+	out := make([]byte, killGradeLen)
+	copy(out, block)
+	for _, e := range counts {
+		id, ok := data.UnitServerID(table.Units.EntryParams(e.Index))
+		if ok && id >= 1 && id <= killGradeLastID && e.Count > held[e.Index] {
+			out[id] = byte(min(uint32(out[id])+e.Count-held[e.Index], e.Count))
+		}
+	}
+	return out
+}
+
+// killGradeSum is the sum of the card grades counts give.
+func killGradeSum(counts []sim.SavedDiaryEntry) (sum uint32) {
+	for _, e := range counts {
+		sum += min(e.Count>>1, sim.KnowledgeFull)
+	}
+	return sum
 }
 
 // importSecondPlayers reads the Player records of a held document: each
