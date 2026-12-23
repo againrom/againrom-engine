@@ -763,18 +763,23 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	if constructed {
 		// SAV-ID-015: the party takes the first runtime ids, the map's
-		// Buildings the next in map order, then its other actors.
+		// Buildings the next in map order, then its other actors. The second
+		// game's map-placed objects take the ids of their map ids
+		// (R2-ENGINE-950).
 		ms.World.InsertActorRuntimeIDs(ms.Start.IDs)
 		if err := ports.install.constructCurrentBuildings(ms); err != nil {
 			return nil, nil, err
 		}
-		var rest []sim.EntityID
+		var all, rest []sim.EntityID
 		for _, e := range ms.World.Entities() {
-			rest = append(rest, e.ID)
+			all = append(all, e.ID)
+			if !slices.Contains(ms.Start.IDs, e.ID) {
+				rest = append(rest, e.ID)
+			}
 		}
-		ms.World.InsertActorRuntimeIDs(rest)
+		ms.World.InsertMapActorRuntimeIDs(rest)
 		ms.World.ConstructSessionHead()
-		ms.World.ConstructActorDiaries(rest)
+		ms.World.ConstructActorDiaries(all)
 		ms.World.InsertSackRuntimeIDs(ms.Start.SackCells...)
 	}
 	if r.fresh() {

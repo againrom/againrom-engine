@@ -339,7 +339,8 @@ func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, bool, cell
 }
 
 // recreateOutpostMember builds the member again from its template under its
-// own id by the positioning row, in both games (DIV-5303).
+// own id by the positioning row, in both games (DIV-5303). It takes the runtime
+// id of its map id as at map build (R2-ENGINE-5051, R2-ENGINE-2834).
 func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
 	reuse, keepsID, at, r, ok := rebuildUnderOwnID(w, o, m)
 	if !ok {
@@ -349,7 +350,8 @@ func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool)
 	body := *t.Body
 	body.Group, body.CommandGroup = o.Group, 0
 	id, err := w.createActor(body, t.Carried, t.Worn, at.x, at.y, freeCellSearch(at.x, at.y, r, secondGameSearch), true,
-		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true})
+		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true,
+			runtimeID: w.mapRuntimeID(uint32(m.Body.MapUnitID))})
 	return id, err == nil
 }
 

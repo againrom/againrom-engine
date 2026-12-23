@@ -162,10 +162,14 @@ func (w *World) ConstructSavedStructures(source []SavedStructure, cells []SavedS
 			return fmt.Errorf("saved structures: constructor requires generated provenance")
 		}
 	}
-	// A Building takes its runtime id from the allocator, in row order (SAV-1368).
+	// A Building takes the id of its map id where the game keys it so
+	// (R2-ENGINE-857), else the allocator's, in row order (SAV-1368).
 	source = cloneSavedStructures(source)
 	marks := w.runtimeIDMarks()
 	for i := range source {
+		if source[i].RuntimeID == 0 {
+			source[i].RuntimeID = w.mapRuntimeID(source[i].AuthoredID)
+		}
 		if source[i].RuntimeID == 0 {
 			source[i].RuntimeID = marks.LowestClear()
 			marks.Mark(source[i].RuntimeID)

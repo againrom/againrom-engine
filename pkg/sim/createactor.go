@@ -32,6 +32,8 @@ type actorCreationProfile struct {
 	keepsID bool
 	// ungrouped: no new Group; the caller puts the actor in its Group.
 	ungrouped bool
+	// runtimeID is the runtime id the actor takes; 0 takes the allocator's.
+	runtimeID uint32
 	// level is the level byte a rebuilt member takes from its template
 	// when hasLevel; any other actor starts at 1.
 	level    uint8
@@ -107,7 +109,8 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		return 0, err
 	}
 	n := w.sourceMutationCopy(0)
-	if p.inherited || template.ActorLoad.Source.Class != 0 {
+	template.SourceBinding.RuntimeID = p.runtimeID
+	if p.runtimeID == 0 && (p.inherited || template.ActorLoad.Source.Class != 0) {
 		template.SourceBinding.RuntimeID = n.allocateRuntimeID()
 	}
 	n.actorTraversal = append([]EntityID(nil), w.actorTraversal...)

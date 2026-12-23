@@ -1,13 +1,13 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"maps"
 	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
-	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -75,73 +75,94 @@ func secondPlacedKeys(w *sim.World) map[uint16]uint32 {
 	return out
 }
 
-// A second-game mission SAVE writes each creature and person the map placed
-// with +4 = 0x6000 plus its map id, the key the original's client builds
-// the actor's unit object under from the map (R2-ENGINE-156, R2-ENGINE-513,
-// R2-ENGINE-615); the hero keeps his key. The engine document keeps the
-// allocator's keys, so the engine's LOAD restores them; a LOAD of the
-// records alone SAVEs the same keys, and the selection names a rekeyed
-// actor by its new key. Fails while the records hold the allocator's keys.
-func TestSecondMissionSavesEachMapActorWithItsMapIDPlus0x6000(t *testing.T) {
-	c := secondMageMission()
-	f, app, screen, _ := secondBagFrontOf(t, nil, c)
-	secondMageItems(f)
-	secondBagEnter(t, f, app, screen)
-	before := secondPlacedKeys(f.live.world)
-	placed := slices.Sorted(maps.Keys(before))
-	if len(placed) != 6 {
-		t.Fatalf("the World holds placed actors %v, want the two knights and four creatures", placed)
+// olderSecondMissionFile is raw as an older engine wrote it: its engine
+// document holds an allocator's id where a map-placed object holds its map
+// id's, 100 for ours, and names the object by that id in the selection. It
+// answers the file, the older engine document and the document LOAD makes of
+// it, in which the hero's Player's actor ours keeps his 100.
+func olderSecondMissionFile(t *testing.T, raw []byte, ours uint16, selected ...uint32) (file, older, current []byte) {
+	t.Helper()
+	pack := func(doc sav.DocumentData, selection []uint32) []byte {
+		t.Helper()
+		var leaf []byte
+		for _, id := range selection {
+			leaf = binary.LittleEndian.AppendUint32(leaf, id)
+		}
+		n, err := patchStateLeaf(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection", func(v *sav.CityStateValueData) error {
+			v.Bytes = leaf
+			return nil
+		})
+		if err != nil || n != 1 {
+			t.Fatalf("the engine document holds %d selections: %v", n, err)
+		}
+		a, err := readCurrentActions(&doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := anchorGeneratedRecords(&doc, a); err != nil {
+			t.Fatal(err)
+		}
+		out, err := sav.EncodeDocumentData(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
 	}
-	for id, key := range before {
-		if key == 0 || key >= 0x6000 {
-			t.Fatalf("the World's actor of map id %d holds key %d, want an allocator key", id, key)
+	lowered := engineSaveDocument(t, raw)
+	for i := range lowered.Objects {
+		if id, err := savedStructureValue(&lowered.Objects[i], "RuntimeID"); err == nil && id == 0x6000+uint32(ours) {
+			mustSetValue(&lowered.Objects[i], "RuntimeID", 100)
 		}
 	}
-	raw := secondPageSave(t, f, app)
-	checkSecondMapActorKeys(t, "the SAVE", raw, placed)
-	engine, _ := secondActorKeys(t, engineSaveDocument(t, raw))
-	for id, key := range before {
-		if engine[uint32(id)] != key {
-			t.Errorf("the engine document's actor of map id %d holds %d, want the World's %d", id, engine[uint32(id)], key)
+	current = pack(lowered, selected)
+	doc, next, was := engineSaveDocument(t, raw), uint32(100), map[uint32]uint32{}
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		id, err := savedStructureValue(r, "RuntimeID")
+		if err != nil || id < 0x6000 || id > 0xffff {
+			continue
+		}
+		next++
+		was[id] = next
+		if id == 0x6000+uint32(ours) {
+			was[id] = 100
+		}
+		if err := savedStructureSetValue(r, "RuntimeID", was[id]); err != nil {
+			t.Fatal(err)
 		}
 	}
-
-	loaded, _ := secondMageLoad(t, raw)
-	if got := secondPlacedKeys(loaded.live.world); !maps.Equal(got, before) {
-		t.Fatalf("the LOAD holds keys %v, want %v", got, before)
+	if len(was) == 0 {
+		t.Fatal("the engine document holds no map-placed object")
 	}
-	bare, bareApp := secondMageLoad(t, secondRecordsAlone(t, raw))
-	checkSecondMapActorKeys(t, "the records' LOAD's SAVE", secondPageSave(t, bare, bareApp), placed)
-
-	doc := engineSaveDocument(t, raw)
-	heroKey := engine[secondHeroSlot]
-	selection := make([]byte, 8)
-	binary.LittleEndian.PutUint32(selection, heroKey)
-	binary.LittleEndian.PutUint32(selection[4:], before[secondMageNecro])
-	n, err := patchStateLeaf(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
-		leaf.Bytes = selection
-		return nil
-	})
-	if err != nil || n != 1 {
-		t.Fatalf("the engine document holds %d selections: %v", n, err)
+	old := slices.Clone(selected)
+	for i, id := range old {
+		if to, found := was[id]; found {
+			old[i] = to
+		}
 	}
-	keyed := slices.DeleteFunc(slices.Clone(secondFormHolders), func(h savedFormHolder) bool { return h.field != "RuntimeID" })
-	if err := writeSecondTownHolders(&doc, keyed, Snapshot{Mission: 10}, nil); err != nil {
+	older = pack(doc, old)
+	native, err := sav.DecodeDocumentData(raw)
+	if err != nil {
 		t.Fatal(err)
 	}
-	at := stateLeafRecords(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection")
-	got := doc.State.ValueRecords[at[0]].Value.Bytes
-	if len(got) != 8 || binary.LittleEndian.Uint32(got) != heroKey || binary.LittleEndian.Uint32(got[4:]) != 0x6000+secondMageNecro {
-		t.Fatalf("the selection holds % x, want the hero's %d and the necromancer's %d", got, heroKey, 0x6000+secondMageNecro)
+	if native, err = sav.StoreEngineDocument(native, older); err != nil {
+		t.Fatal(err)
 	}
+	if file, err = sav.EncodeDocumentData(native); err != nil {
+		t.Fatal(err)
+	}
+	return file, older, current
 }
 
-// A map-built actor of the hero's Player is keyed as every other map-built
-// actor: its record's +4 and the selection that names it hold 0x6000 plus
-// its map id (R2-ENGINE-950), while the hero, carried into the mission,
-// keeps his key. Fails while the hero's Player's actors keep the
-// allocator's key.
-func TestSecondMissionSavesTheHeroPlayersMapActorWithItsMapIDPlus0x6000(t *testing.T) {
+// A second-game mission gives each creature and person the map placed 0x6000
+// plus its map id, whoever owns it, and keeps the low ids for the hero and
+// for what is made later (R2-ENGINE-950). The World, the SAVE's records, its
+// engine document and the LOAD hold one id, and a LOAD of the records alone
+// the same. An older engine's file, whose objects hold the allocator's ids,
+// LOADs with the map's, and its selection still names them. An Outpost's
+// returned unit takes its map id's again. Fails while a map-placed actor or
+// a returned one takes the allocator's id.
+func TestSecondMissionKeysMapActorsByMapIDFromEntryThroughSaveAndLoad(t *testing.T) {
 	c := secondMageMission()
 	ours := uint16(secondMagePlain)
 	for i := range c.units {
@@ -153,48 +174,103 @@ func TestSecondMissionSavesTheHeroPlayersMapActorWithItsMapIDPlus0x6000(t *testi
 	secondMageItems(f)
 	secondBagEnter(t, f, app, screen)
 	before := secondPlacedKeys(f.live.world)
-	if key := before[ours]; key == 0 || key >= 0x6000 {
-		t.Fatalf("the World's actor of map id %d holds key %d, want an allocator key", ours, key)
+	placed := slices.Sorted(maps.Keys(before))
+	if len(placed) != 6 {
+		t.Fatalf("the World holds placed actors %v, want the two knights and four creatures", placed)
+	}
+	for id, key := range before {
+		if key != 0x6000+uint32(id) {
+			t.Errorf("the World's actor of map id %d holds %d, want %d", id, key, 0x6000+uint32(id))
+		}
+	}
+	want := uint32(len(f.live.mission.ids)) + 1
+	if next := f.live.world.NextRuntimeID(); next != want {
+		t.Fatalf("the next created unit takes id %d, want %d behind the party", next, want)
 	}
 	raw := secondPageSave(t, f, app)
-	keys, heroOwned := secondActorKeys(t, checkSecondMissionFile(t, raw, 10))
-	if !heroOwned[uint32(ours)] {
-		t.Fatalf("the hero's Player does not own the actor of map id %d", ours)
+	checkSecondMapActorKeys(t, "the SAVE", raw, placed)
+	engine, heroOwned := secondActorKeys(t, engineSaveDocument(t, raw))
+	if engine[secondHeroSlot] != 1 || !heroOwned[uint32(ours)] {
+		t.Fatalf("the hero holds %d; his Player owns the actor of map id %d: %v", engine[secondHeroSlot], ours, heroOwned[uint32(ours)])
 	}
-	checkSecondMapActorKeys(t, "the SAVE", raw, slices.Sorted(maps.Keys(before)))
-	if got := keys[uint32(ours)]; got != 0x6000+uint32(ours) {
-		t.Fatalf("the hero's Player's actor of map id %d holds +4 = %d", ours, got)
+	check := func(name string, raw []byte, before map[uint16]uint32) {
+		t.Helper()
+		loaded, loadedApp := secondMageLoad(t, raw)
+		if got := secondPlacedKeys(loaded.live.world); !maps.Equal(got, before) {
+			t.Fatalf("%s holds ids %v, want %v", name, got, before)
+		}
+		if next := loaded.live.world.NextRuntimeID(); next != want {
+			t.Fatalf("%s gives the next created unit id %d, want %d", name, next, want)
+		}
+		saved, _ := secondActorKeys(t, checkSecondMissionFile(t, secondPageSave(t, loaded, loadedApp), 10))
+		for id, key := range before {
+			if saved[uint32(id)] != key {
+				t.Errorf("%s's SAVE holds %d for map id %d, want %d", name, saved[uint32(id)], id, key)
+			}
+		}
 	}
-	engine, _ := secondActorKeys(t, engineSaveDocument(t, raw))
-	if engine[uint32(ours)] != before[ours] {
-		t.Errorf("the engine document's actor of map id %d holds %d, want the World's %d", ours, engine[uint32(ours)], before[ours])
-	}
+	check("the LOAD", raw, before)
+	check("the records' LOAD", secondRecordsAlone(t, raw), before)
 
-	doc := engineSaveDocument(t, raw)
-	heroKey := engine[secondHeroSlot]
-	selection := make([]byte, 8)
-	binary.LittleEndian.PutUint32(selection, heroKey)
-	binary.LittleEndian.PutUint32(selection[4:], before[ours])
-	n, err := patchStateLeaf(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
-		leaf.Bytes = selection
-		return nil
-	})
-	if err != nil || n != 1 {
-		t.Fatalf("the engine document holds %d selections: %v", n, err)
+	file, older, current := olderSecondMissionFile(t, raw, ours, 1, 0x6000+secondMageNecro)
+	if got, err := adoptMapRuntimeIDs(older, 0x6000); err != nil || !bytes.Equal(got, current) {
+		t.Fatalf("the older document is not the current one after LOAD's ids: %v", err)
 	}
-	keyed := slices.DeleteFunc(slices.Clone(secondFormHolders), func(h savedFormHolder) bool { return h.field != "RuntimeID" })
-	// A member carried into the mission from a file whose record held map
-	// id secondMageNecro keeps the key it holds.
-	carried := Snapshot{Mission: 10, Party: []mapload.PartyMember{{Saved: &mapload.Saved{MapUnitID: secondMageNecro}}}, CurrentPartyIDs: []sim.EntityID{0}}
-	if err := writeSecondTownHolders(&doc, keyed, carried, nil); err != nil {
+	if got, err := adoptMapRuntimeIDs(current, 0x6000); err != nil || !bytes.Equal(got, current) {
+		t.Fatalf("LOAD changes a current document: %v", err)
+	}
+	if got, err := adoptMapRuntimeIDs(older, 0); err != nil || !bytes.Equal(got, older) {
+		t.Fatalf("a game without map ids changes a document: %v", err)
+	}
+	aged := maps.Clone(before)
+	aged[ours] = 100
+	check("the older file's LOAD", file, aged)
+
+	// A companion given to another Player keeps his low id: the file holds
+	// other units under their map ids.
+	given := engineSaveDocument(t, raw)
+	for i := range given.Objects {
+		if id, err := savedStructureValue(&given.Objects[i], "RuntimeID"); err == nil && id == 0x6000+secondMageUrd {
+			mustSetValue(&given.Objects[i], "RuntimeID", 2)
+		}
+	}
+	companion, err := sav.EncodeDocumentData(given)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if kept, _ := secondActorKeys(t, doc); kept[secondMageNecro] != before[secondMageNecro] || kept[uint32(ours)] != 0x6000+uint32(ours) {
-		t.Errorf("the carried member holds %d, want its %d, and the actor %d, want %d", kept[secondMageNecro], before[secondMageNecro], kept[uint32(ours)], 0x6000+uint32(ours))
+	if got, err := adoptMapRuntimeIDs(companion, 0x6000); err != nil || !bytes.Equal(got, companion) {
+		t.Fatalf("LOAD changes a given-away companion's id: %v", err)
 	}
-	at := stateLeafRecords(doc.State.RootKind, doc.State.DirectoryRecords, doc.State.ValueRecords, "/Objects/Selection")
-	got := doc.State.ValueRecords[at[0]].Value.Bytes
-	if len(got) != 8 || binary.LittleEndian.Uint32(got) != heroKey || binary.LittleEndian.Uint32(got[4:]) != 0x6000+uint32(ours) {
-		t.Fatalf("the selection holds % x, want the hero's %d and the actor's %d", got, heroKey, 0x6000+uint32(ours))
+
+	// The knights' Outpost brings them back under the ids of their map ids
+	// (R2-ENGINE-5051).
+	w := f.live.world
+	w.DeclareOutposts(sim.OutpostMap{Runs: true, Entries: []sim.OutpostEntry{{Group: 5, Percent: 1}}})
+	knights := map[sim.EntityID]uint16{}
+	for _, e := range w.Entities() {
+		if e.MapUnitID == 7 || e.MapUnitID == 8 {
+			knights[e.ID] = e.MapUnitID
+			if err := w.HeadlessKill(e.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	back := 0
+	for step := 0; step < 20000 && back != len(knights); step++ {
+		sim.Step(w, nil)
+		back = 0
+		for id := range knights {
+			if e, ok := w.Entity(id); ok && e.Alive() {
+				back++
+			}
+		}
+	}
+	if len(knights) != 2 || back != 2 {
+		t.Fatalf("%d of %d knights came back", back, len(knights))
+	}
+	for id, mapID := range knights {
+		if e, _ := w.Entity(id); e.MapUnitID != mapID || e.SourceBinding.RuntimeID != 0x6000+uint32(mapID) {
+			t.Errorf("the returned knight of map id %d holds map id %d and id %d", mapID, e.MapUnitID, e.SourceBinding.RuntimeID)
+		}
 	}
 }

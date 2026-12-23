@@ -162,6 +162,12 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 			(*a.StructureBindings)[i].RuntimeID = nil
 		}
 	}
+	return anchorGeneratedRecords(doc, a)
+}
+
+// anchorGeneratedRecords stores a in doc with the anchor of each generated
+// record as the document now holds it.
+func anchorGeneratedRecords(doc *sav.DocumentData, a *currentActionData) error {
 	for i := range a.ArchiveCoordinates {
 		row := &a.ArchiveCoordinates[i]
 		if row.Generated {
@@ -174,6 +180,110 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 		return err
 	}
 	return sav.SetNativeActions(&doc.State, raw)
+}
+
+// adoptMapRuntimeIDs is a mission file with the ids of its map-placed objects
+// in the game that keys them by map id (base is not 0). An older engine gave
+// them the allocator's ids, below base; every other file comes back as it is.
+// The hero's Player's actors keep theirs: a companion holds the map id of the
+// mission he joined in (R2-SESSION-360). So does every actor of a file that
+// holds one under its map id's: a low id there is a companion given away.
+func adoptMapRuntimeIDs(saved []byte, base uint32) ([]byte, error) {
+	if base == 0 {
+		return saved, nil
+	}
+	doc, err := sav.DecodeDocumentData(saved)
+	if err != nil || doc.World == nil {
+		return saved, nil // the LOAD itself answers for the file
+	}
+	var player uint32
+	hero, heroErr := secondTownHeroRecord(doc)
+	if heroErr == nil {
+		player, heroErr = savedStructureValue(&doc.Objects[hero-1], "Reference")
+	}
+	placed := map[int]bool{}
+	for _, object := range doc.World.Buildings {
+		placed[int(object)-1] = true
+	}
+	var units []int
+	keyed := false
+	for i := range doc.Objects {
+		if r := &doc.Objects[i]; r.Class == "Unit" || r.Class == "Human" {
+			id, _ := savedStructureValue(r, "RuntimeID")
+			keyed = keyed || id >= base
+			if owner, err := savedStructureValue(r, "Reference"); heroErr == nil && err == nil && owner != player {
+				units = append(units, i)
+			}
+		}
+	}
+	for _, i := range units {
+		placed[i] = !keyed
+	}
+	keys := map[uint32]uint32{}
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		was, err := savedStructureValue(r, "RuntimeID")
+		id, idErr := savedStructureValue(r, "T08")
+		key := sim.MapRuntimeID(base, id)
+		if !placed[i] || err != nil || idErr != nil || was == 0 || was >= base || key == 0 {
+			continue
+		}
+		keys[was] = key
+		if err := savedStructureSetValue(r, "RuntimeID", key); err != nil {
+			return nil, err
+		}
+	}
+	if len(keys) == 0 {
+		return saved, nil
+	}
+	if err := renameStateRuntimeIDs(&doc.State, keys); err != nil {
+		return nil, err
+	}
+	a, err := readCurrentActions(&doc)
+	if err != nil {
+		return nil, err
+	}
+	if a != nil {
+		if err := anchorGeneratedRecords(&doc, a); err != nil {
+			return nil, err
+		}
+	}
+	return sav.EncodeDocumentData(doc)
+}
+
+// renameStateRuntimeIDs writes the new id where a state leaf names an object
+// by its old one: each entry of the selection and each projectile's
+// actiontarget (R2-ENGINE-614, R2-SESSION-245).
+func renameStateRuntimeIDs(st *sav.DocumentStateData, keys map[uint32]uint32) error {
+	renamed := func(id uint32) uint32 {
+		if to, found := keys[id]; found {
+			return to
+		}
+		return id
+	}
+	if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
+		for n := 0; n+4 <= len(leaf.Bytes); n += 4 {
+			binary.LittleEndian.PutUint32(leaf.Bytes[n:], renamed(binary.LittleEndian.Uint32(leaf.Bytes[n:])))
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, record := range st.ValueRecords {
+		root, _ := splitStatePath(record.Path)
+		if len(root) < 3 || seen[root] || !stateRootMatches(st.RootKind, record.Path, "Prj"+root[3:]) {
+			continue
+		}
+		seen[root] = true
+		if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, "/Prj"+root[3:]+"/actiontarget", func(leaf *sav.CityStateValueData) error {
+			leaf.Int32 = int32(renamed(uint32(leaf.Int32)))
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mintCityRuntimeID is the runtime id the next Unit of a city document takes:

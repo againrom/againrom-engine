@@ -217,6 +217,11 @@ type gameProfile struct {
 	// World state the form and the SAV carry (DIV-2760); otherwise it is a
 	// cache a LOAD derives from the worn items.
 	itemSpeedState bool
+	// mapRuntimeIDs: a map-placed unit or structure carries this base plus
+	// its map id, and the allocator gives the ids below the base
+	// (R2-ENGINE-950, R2-ENGINE-857); zero gives every object the lowest
+	// clear id of the whole space (SAV-1368).
+	mapRuntimeIDs uint32
 }
 
 type scriptRegisterSeed struct{ register, value int32 }
@@ -268,6 +273,10 @@ func (d ScriptDialect) name() string {
 // HoldsScriptState reports whether the game of dialect d keeps the second
 // game's script state: its gameProfile's holdsScriptState.
 func (d ScriptDialect) HoldsScriptState() bool { return newGameProfile(d).holdsScriptState }
+
+// MapRuntimeIDs is the base of the ids map-placed objects carry in the game
+// of dialect d; zero where they take the allocator's.
+func (d ScriptDialect) MapRuntimeIDs() uint32 { return newGameProfile(d).mapRuntimeIDs }
 
 // scriptLimits returns the script profile of g: the dialect table's row.
 func (g gameProfile) scriptLimits() scriptprofile.Profile {
@@ -372,6 +381,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionFields:              false,
 				cellEntries:                false,
 				itemSpeedState:             true,
+				mapRuntimeIDs:              0,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -463,6 +473,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionFields:  true,
 				cellEntries:    true,
 				itemSpeedState: false,
+				mapRuntimeIDs:  0x6000,
 			}
 		}},
 	)

@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] Units and buildings of a map now carry the numbers the original gives them, from the start of the mission. A monster that comes back on a network map has its old number again. Wounded units heal in the original's turns, and with several units selected the collect key picks the same one as the original.
 - [BASE] Archives, registry files, old-version maps and item effects made by other tools, which the original game opens, now open here too.
 - [ROM1] An attacking mage now keeps the range of the spell selected at this moment, as in the second game.
 - [ROM1] A unit walking uphill is now sometimes one unit of speed faster, as in the second game.

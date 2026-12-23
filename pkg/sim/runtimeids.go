@@ -18,38 +18,52 @@ const runtimeIDSpace = 1 << 16
 // RuntimeIDSet is the allocator's mark set: every runtime id the engine
 // gives, for a World or for a SAV city document, is the lowest clear bit of
 // one. An id is masked to its low 16 bits, the width of Token +0x04's bit
-// space.
-type RuntimeIDSet [runtimeIDSpace / 64]uint64
+// space; an id past the set's end marks nothing.
+type RuntimeIDSet struct {
+	bits []uint64
+}
 
-// NewRuntimeIDSet is a set with bit 0 marked.
-func NewRuntimeIDSet() *RuntimeIDSet {
-	m := new(RuntimeIDSet)
+// NewRuntimeIDSet is a set of the whole space with bit 0 marked.
+func NewRuntimeIDSet() *RuntimeIDSet { return newRuntimeIDSet(runtimeIDSpace) }
+
+func newRuntimeIDSet(size uint32) *RuntimeIDSet {
+	m := &RuntimeIDSet{bits: make([]uint64, size/64)}
 	m.Mark(0)
 	return m
 }
 
+// runtimeIDSet is an empty set of the World's game: the ids below the base of
+// the map-placed ones, else the whole space.
+func (w *World) runtimeIDSet() *RuntimeIDSet {
+	if base := w.game.mapRuntimeIDs; base != 0 {
+		return newRuntimeIDSet(base)
+	}
+	return NewRuntimeIDSet()
+}
+
 // Mark sets the low 16 bits of id.
 func (m *RuntimeIDSet) Mark(id uint32) {
-	b := uint16(id)
-	m[b>>6] |= 1 << (b & 63)
+	if b := uint16(id); int(b>>6) < len(m.bits) {
+		m.bits[b>>6] |= 1 << (b & 63)
+	}
 }
 
 // Release clears the low 16 bits of id; bit 0 stays marked.
 func (m *RuntimeIDSet) Release(id uint32) {
-	if b := uint16(id); b != 0 {
-		m[b>>6] &^= 1 << (b & 63)
+	if b := uint16(id); b != 0 && int(b>>6) < len(m.bits) {
+		m.bits[b>>6] &^= 1 << (b & 63)
 	}
 }
 
 // Marked reports whether the low 16 bits of id are set.
 func (m *RuntimeIDSet) Marked(id uint32) bool {
 	b := uint16(id)
-	return m[b>>6]&(1<<(b&63)) != 0
+	return int(b>>6) < len(m.bits) && m.bits[b>>6]&(1<<(b&63)) != 0
 }
 
 // LowestClear returns the lowest clear bit, or 0 when every bit is marked.
 func (m *RuntimeIDSet) LowestClear() uint32 {
-	for i, word := range m {
+	for i, word := range m.bits {
 		if word != ^uint64(0) {
 			for b := 0; b < 64; b++ {
 				if word&(1<<b) == 0 {
@@ -97,7 +111,7 @@ func (w *World) eachRuntimeIDOwner(f func(uint32)) {
 }
 
 func (w *World) runtimeIDMarks() *RuntimeIDSet {
-	m := NewRuntimeIDSet()
+	m := w.runtimeIDSet()
 	w.eachRuntimeIDOwner(func(id uint32) {
 		if id != 0 {
 			m.Mark(id)
@@ -184,7 +198,7 @@ func (w *World) RestoreGroundSackRuntimeIDs(ids []uint32) error {
 // of its non-zero saved id, a Sack's constructor first taking the lowest clear
 // bit. Bits no World object carries stay marked.
 func (w *World) RestoreRuntimeIDs(records []RuntimeIDLoad) {
-	m := loadedRuntimeIDMarks(records)
+	m := loadedRuntimeIDMarks(w.runtimeIDSet(), records)
 	owned := NewRuntimeIDSet()
 	w.eachRuntimeIDOwner(func(id uint32) {
 		if id != 0 {
@@ -199,11 +213,10 @@ func (w *World) RestoreRuntimeIDs(records []RuntimeIDLoad) {
 	}
 }
 
-// loadedRuntimeIDMarks is the bitmap World LOAD leaves (SAV-1371): bit 0,
-// then each record in archive order marks the low 16 bits of its non-zero
+// loadedRuntimeIDMarks is m, a new set, as World LOAD leaves it (SAV-1371):
+// bit 0, then each record in archive order marks the low 16 bits of its non-zero
 // saved id, a Sack's constructor first taking the lowest clear bit.
-func loadedRuntimeIDMarks(records []RuntimeIDLoad) *RuntimeIDSet {
-	m := NewRuntimeIDSet()
+func loadedRuntimeIDMarks(m *RuntimeIDSet, records []RuntimeIDLoad) *RuntimeIDSet {
 	for _, r := range records {
 		if r.Sack {
 			m.Mark(m.LowestClear())
@@ -220,7 +233,7 @@ func loadedRuntimeIDMarks(records []RuntimeIDLoad) *RuntimeIDSet {
 // bit, marked before the next is given. It is shorter than n only when the
 // id space is full.
 func RuntimeIDsAfterLoad(records []RuntimeIDLoad, released []uint32, n int) []uint32 {
-	m := loadedRuntimeIDMarks(records)
+	m := loadedRuntimeIDMarks(NewRuntimeIDSet(), records)
 	for _, id := range released {
 		m.Release(id)
 	}
@@ -255,6 +268,32 @@ func (w *World) RestoreActorRuntimeIDs(ids []ActorRuntimeIDLoad) {
 			w.entities[i].SourceBinding.RuntimeID = r.Saved
 		}
 	}
+}
+
+// MapRuntimeID is the id an object placed by the map carries over its game's
+// base (ScriptDialect.MapRuntimeIDs): the base plus its map id, also when a
+// second object holds the same map id, since the original tests no taken one
+// (R2-ENGINE-950, R2-ENGINE-857). Its zero is an object that takes the
+// allocator's id: a game without a base, no map id, or a sum past 16 bits.
+func MapRuntimeID(base, mapID uint32) uint32 {
+	if base == 0 || mapID == 0 || mapID >= runtimeIDSpace-base {
+		return 0
+	}
+	return base + mapID
+}
+
+func (w *World) mapRuntimeID(mapID uint32) uint32 { return MapRuntimeID(w.game.mapRuntimeIDs, mapID) }
+
+// InsertMapActorRuntimeIDs gives each listed actor, all placed by the map, its
+// runtime id: by its map id where the game keys them so, also one that found
+// no cell, else the allocator's (InsertActorRuntimeIDs).
+func (w *World) InsertMapActorRuntimeIDs(ids []EntityID) {
+	for _, id := range ids {
+		if i := indexOfEntity(w.entities, id); i >= 0 && w.carriedRuntimeID(i) == 0 {
+			w.entities[i].SourceBinding.RuntimeID = w.mapRuntimeID(uint32(w.entities[i].MapUnitID))
+		}
+	}
+	w.InsertActorRuntimeIDs(ids)
 }
 
 // InsertActorRuntimeIDs gives each listed on-map actor that carries no
