@@ -111,6 +111,51 @@ func savedPursuitKey(record *sav.DocumentRecordData, motion sim.SavedActorMotion
 	return key, key != 0 && err == nil && stage == 0
 }
 
+// collectOrderCell is the cell of a record's collect order (R2-ENGINE-3745).
+func collectOrderCell(record *sav.DocumentRecordData, command []byte) (sim.CellPoint, bool) {
+	code, err := savedMotionRaw(record, "U50", 4)
+	return sim.CellPoint{X: int32(command[0xa]), Y: int32(command[0xb])},
+		err == nil && binary.LittleEndian.Uint32(code) == sav.CollectOrder
+}
+
+// importRecordedWalks hands the World the order code, patrol ring, step, walk,
+// pursuit and collect order of each actor in a held document's records (R2-ENGINE-3080). A held
+// document gives the actors no motion of their own: they go on as native
+// movers from these words.
+func importRecordedWalks(ms *Mission, held *heldDocument) error {
+	if held == nil || held.doc.World == nil || ms.savedDocument == nil {
+		return nil
+	}
+	view, err := heldActors(ms, ms.savedDocument, held)
+	if err != nil {
+		return err
+	}
+	keys := savedActorKeysOf(view)
+	if keys.err != nil {
+		return nil // Ambiguous keys name no target; the actors stand.
+	}
+	var rows []sim.RecordedWalk
+	for _, binding := range view.Actors {
+		record := &held.doc.Objects[binding.ObjectIndex-1]
+		command, commandErr := savedMotionRaw(record, "URaw184", 184)
+		motion, motionErr := readSavedActorMotion(record, binding.EntityID)
+		code, codeErr := savedMotionRaw(record, "U50", 4)
+		ring, ringErr := savedMotionWords(record, "U158_90")
+		if commandErr != nil || motionErr != nil || codeErr != nil || ringErr != nil {
+			continue // A record without the blocks holds no movement.
+		}
+		row := sim.RecordedWalk{Motion: motion, Order: binary.LittleEndian.Uint32(code), Command: [16]byte(command), Ring: ring}
+		if key, mapped := savedPursuitKey(record, row.Motion); mapped {
+			row.Victim, _ = keys.Resolve(key)
+		}
+		row.Target, _ = keys.Resolve(binary.LittleEndian.Uint32(command[0xc:]))
+		row.Sack, row.Collects = collectOrderCell(record, command)
+		rows = append(rows, row)
+	}
+	ms.World.ImportRecordedWalks(rows)
+	return nil
+}
+
 func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (sim.SavedActorMotion, error) {
 	motion := sim.SavedActorMotion{Entity: entity}
 	position, err := savedMotionRaw(record, "Block12", 12)
@@ -134,6 +179,15 @@ func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (
 	}
 	motion.DynamicRoute, err = savedMotionWords(record, "U178")
 	return motion, err
+}
+
+// putSavedPosition writes a position into the 12 bytes p of a record.
+func putSavedPosition(p []byte, at sim.SavedActorPosition) {
+	binary.LittleEndian.PutUint16(p, at.Cell)
+	binary.LittleEndian.PutUint16(p[2:], at.PackedCell)
+	p[4], p[5] = at.FineX, at.FineY
+	binary.LittleEndian.PutUint16(p[6:], at.Residue)
+	binary.LittleEndian.PutUint32(p[8:], at.TerrainKey)
 }
 
 var savedMotionRawRule = savedRawRule{fault: func(_ *sav.DocumentRecordData, kind savedFault, name string, _ int) error {

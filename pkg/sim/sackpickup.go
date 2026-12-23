@@ -84,7 +84,7 @@ func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint16) (
 
 // OrderSackCollect plans one hero's collect key through the pickup admission:
 // the collect pickup of the found sack; refused when the search finds none.
-// stepSackPickups calls it again after each collect take. The centre takes
+// afterCollect has it called again after each take. The centre takes
 // the sack test alone; a ring cell also needs its footprint square clear of
 // the taker's move-kind plane-two bits (R2-ENGINE-3011).
 // DIV-4882, DIV-4883, DIV-4884.
@@ -182,21 +182,28 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // the taker at rest on the cell was his arrival; this one takes and the next
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
 // order is cancelled. A sack gone completes without a transfer (AI-645) once
-// the taker's walk has ended. A refused take ends the order. A collect pickup
-// answers its next search in Order. It answers the actors it completed.
+// the taker's walk has ended. A refused take ends the order. A collect order
+// answers its next search in Order (afterCollect). It answers the actors it
+// completed.
 func (w *World) stepSackPickups(obs *castObs) []EntityID {
 	docs := w.sackDocuments
 	var completed []EntityID
 	for i := range w.entities {
 		e := w.entities[i]
-		if e.PendingOrder.Kind != PendingPickup {
+		if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
 			continue
 		}
 		if !e.Alive() || e.OffMap {
 			w.cancelSackPickup(e.ID)
 			continue
 		}
-		collect := e.PendingOrder.Collect
+		if e.PendingOrder.Kind == PendingCollect {
+			if tickClocks[w.game.tickClock].scriptPassStep(w) {
+				w.cancelSackPickup(e.ID)
+				obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}), SackPickupNone})
+			}
+			continue
+		}
 		sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
 		there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
 		if !w.sackPickupArrived(i) || !there && (ok || e.HasTarget) {
@@ -206,26 +213,44 @@ func (w *World) stepSackPickups(obs *castObs) []EntityID {
 			if w.CompleteSackPickup(e.ID) {
 				completed = append(completed, e.ID)
 			}
-			obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}, collect), SackPickupNone})
+			obs.recordSackPickup(SackPickupSettled{w.afterCollect(i, e.PendingOrder, SackPickup{Taker: e.ID}), SackPickupNone})
 			continue
 		}
 		taken, outcome := w.pickUpSack(e.ID, sack, docs)
 		w.cancelSackPickup(e.ID)
 		if outcome == SackPickupTaken {
 			completed = append(completed, e.ID)
-			taken = w.collectNext(taken, collect)
+			taken = w.afterCollect(i, e.PendingOrder, taken)
 		}
 		obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	}
 	return completed
 }
 
-// collectNext answers a collect pickup's next search from the taker's cell;
-// a failed search ends the collecting at Stand Ground (DIV-4884).
-func (w *World) collectNext(taken SackPickup, collect bool) SackPickup {
-	if !collect {
+// afterCollect ends the pickup done of taker i and answers taken. The collect
+// order searches again at once, or stands until the group pass does where the
+// game collects at the pass (R2-ENGINE-3745, DIV-4884).
+func (w *World) afterCollect(i int, done PendingOrder, taken SackPickup) SackPickup {
+	e := &w.entities[i]
+	switch {
+	case !done.Collect:
+		return taken
+	case !w.game.orders.collectsAtPass:
+		return w.collectNext(taken)
+	case !e.Alive() || e.OffMap:
 		return taken
 	}
+	if e.PendingOrder.Kind == PendingPickupComplete {
+		e.clearActiveAttack()
+		e.Retreat = RetreatContinuation{}
+	}
+	e.PendingOrder = PendingOrder{Kind: PendingCollect, X: done.X, Y: done.Y}
+	return taken
+}
+
+// collectNext answers a collect order's next search from the taker's cell;
+// a failed search ends the collecting at Stand Ground (R2-ENGINE-4952).
+func (w *World) collectNext(taken SackPickup) SackPickup {
 	if taken.Order, taken.Next = w.OrderSackCollect(taken.Taker); !taken.Next {
 		if _, ok := w.collectTaker(taken.Taker); ok {
 			taken.Order, taken.Next = GroupStance(taken.Taker, OrderStandGround, 0), true

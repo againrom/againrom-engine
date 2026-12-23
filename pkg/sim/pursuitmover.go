@@ -102,19 +102,25 @@ func adoptMoverPursuits(w *World, victims map[EntityID]EntityID) {
 		e := &w.entities[i]
 		victim, ok := victims[e.ID]
 		m := w.motionFor(e.ID)
-		if !ok || m == nil || victim == e.ID || indexOfEntity(w.entities, victim) < 0 {
+		if !ok || m == nil || victim == e.ID {
 			continue
 		}
-		f := moverPursuitOf(&m.Mover)
-		p := PursuitSearch{Held: true, Victim: victim, Count: f.Count, Passes: f.Passes,
-			EndX: int32(f.End & 255), EndY: int32(f.End >> 8), AimX: int32(f.Aim & 255), AimY: int32(f.Aim >> 8)}
-		_, endIn := cellIndexIn(w.bounds, p.EndX, p.EndY)
-		_, aimIn := cellIndexIn(w.bounds, p.AimX, p.AimY)
-		if endIn && aimIn {
+		if p, ok := w.recordedPursuit(&m.Mover, victim); ok {
 			e.Pursuit = p
 			w.countStaticRoute(i, m)
 		}
 	}
+}
+
+// recordedPursuit is the search mover m holds for victim, when victim stands
+// in this world and both its cells lie on the map.
+func (w *World) recordedPursuit(m *[MoverLen]byte, victim EntityID) (PursuitSearch, bool) {
+	f := moverPursuitOf(m)
+	p := PursuitSearch{Held: true, Victim: victim, Count: f.Count, Passes: f.Passes,
+		EndX: int32(f.End & 255), EndY: int32(f.End >> 8), AimX: int32(f.Aim & 255), AimY: int32(f.Aim >> 8)}
+	_, endIn := cellIndexIn(w.bounds, p.EndX, p.EndY)
+	_, aimIn := cellIndexIn(w.bounds, p.AimX, p.AimY)
+	return p, endIn && aimIn && indexOfEntity(w.entities, victim) >= 0
 }
 
 // countStaticRoute takes the near list back from an actor loaded at a cell

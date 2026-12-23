@@ -46,7 +46,12 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 // goes on to that search's end (SAV-1590).
 func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal cell, anew, ok bool) {
 	e := &w.entities[i]
-	here := cell{x: e.X, y: e.Y}
+	return w.savedWalkFrom(e, cell{x: e.X, y: e.Y}, m, w.savedOrder(e.ID))
+}
+
+// savedWalkFrom is savedWalk of actor e from the centre here under order o,
+// nil for none.
+func (w *World) savedWalkFrom(e *Entity, here cell, m *SavedActorMotion, o *SavedActorOrder) (far, near []cell, goal cell, anew, ok bool) {
 	unpack := func(list []uint16) (out []cell) {
 		for _, p := range list {
 			if c := unpackCell(p); len(out) > 0 || c != here {
@@ -58,7 +63,7 @@ func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal ce
 	endsAt := func(list []cell, at cell) bool { return len(list) > 0 && list[len(list)-1] == at }
 	far, near = unpack(m.StaticRoute), unpack(m.DynamicRoute)
 	known := false
-	if o := w.savedOrder(e.ID); o != nil {
+	if o != nil {
 		switch kind, asked, last := o.Raw[8], binary.LittleEndian.Uint16(o.Raw[10:]), readWalkClaim(&m.Mover); {
 		case (kind == 5 || kind == 8) && (o.Raw[9] == 1 || o.Raw[9] == 2):
 			// The strike or the cast already runs: no step of it walks, and a

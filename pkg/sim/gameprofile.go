@@ -460,6 +460,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 					standGroundScore:   true,
 					primaryCells:       true,
 					supportOrder:       true,
+					collectsAtPass:     true,
 					keepsWaitingScroll: true,
 					attackRegroup: attackRegroupRule{
 						vetoRegroup:       true,

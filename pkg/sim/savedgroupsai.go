@@ -84,12 +84,16 @@ func (w *World) constructMissingOrder(i int) *SavedActorOrder {
 	if o := w.savedOrder(e.ID); o != nil || e.Owner == 0 {
 		return o
 	}
-	state := uint32(actorStateGuard)
-	if w.HumanOwner(e.Owner) {
-		state = uint32(actorStateAcquire)
-	}
-	w.savedGroups.Orders = append(w.savedGroups.Orders, constructedOrder(e, state))
+	w.savedGroups.Orders = append(w.savedGroups.Orders, constructedOrder(e, w.constructedState(e)))
 	return &w.savedGroups.Orders[len(w.savedGroups.Orders)-1]
+}
+
+// constructedState is the order code the stance setter gives a member.
+func (w *World) constructedState(e Entity) uint32 {
+	if w.HumanOwner(e.Owner) {
+		return uint32(actorStateAcquire)
+	}
+	return uint32(actorStateGuard)
 }
 
 // This is an operation admission check, not a whole-file LOAD refusal. In

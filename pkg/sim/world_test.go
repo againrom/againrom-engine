@@ -38,6 +38,8 @@ func init() {
 	worldMethods = append(worldMethods, "RestoreActorIdentities", "RestoreCurrentClock", "RestoreGroupCarrierPresence")
 	worldWriters = append(worldWriters, "RestoreActorIdentities", "RestoreCurrentClock", "RestoreGroupCarrierPresence")
 	worldMethods = append(worldMethods, "RestoreCurrentCarrierAbsence", "RestoreCurrentArchiveCoordinates")
+	worldMethods = append(worldMethods, "ImportRecordedWalks", "ProjectRecordedWalk", "PreparedCasts")
+	worldWriters = append(worldWriters, "ImportRecordedWalks")
 	worldWriters = append(worldWriters, "RestoreCurrentCarrierAbsence", "RestoreCurrentArchiveCoordinates")
 	worldMethods = append(worldMethods, "RestoreCurrentSackKeyAbsence")
 	worldWriters = append(worldWriters, "RestoreCurrentSackKeyAbsence")
@@ -231,6 +233,8 @@ var worldArgReaders = map[string][]reflect.Value{
 	"ProjectMotion":            {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}), reflect.ValueOf(true)},
 	"ProjectActorMotion":       {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}), reflect.ValueOf([][2]int32(nil)), reflect.ValueOf(true)},
 	"ProjectPursuit": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(new([MoverLen]byte)),
+		reflect.ValueOf(func(EntityID) uint32 { return 0 }), reflect.ValueOf(func(uint32) bool { return false })},
+	"ProjectRecordedWalk": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}),
 		reflect.ValueOf(func(EntityID) uint32 { return 0 }), reflect.ValueOf(func(uint32) bool { return false })},
 	"ActorMotionActive": {reflect.ValueOf(EntityID(7))},
 	"WindUpElapsed":     {reflect.ValueOf(EntityID(7))},

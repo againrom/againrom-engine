@@ -201,17 +201,16 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 			keeps.Shops[st.SourceKey] = secondShopWord
 		}
 	}
-	keeps.Commands, err = secondCommands(w, doc)
+	if keeps.Commands, err = secondCommands(w, doc); err != nil {
+		return keeps, err
+	}
+	keeps.Movers, err = secondMovers(w, doc)
 	return keeps, err
 }
 
-// secondCommands is each actor's kept command fields in w, by the Token
-// Identity of its record in doc: an order's blow record and stamp
-// (R2-ENGINE-845, R2-ENGINE-846), +0x94 the striker's record key, 0 when doc
-// holds no record of it; the range, post, area hits and a creature's
-// detection radius; and the block a LOAD held, each reference slot keyed by
-// the record it names now.
-func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.CommandKeep, error) {
+// secondActorRecords is each actor's record in doc by the current action
+// data's bindings; nil when doc holds none.
+func secondActorRecords(doc *sav.DocumentData) (map[sim.EntityID]*sav.DocumentRecordData, error) {
 	a, err := readCurrentActions(doc)
 	if err != nil || a == nil {
 		return nil, err
@@ -222,13 +221,73 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 			records[b.ID] = &doc.Objects[b.Object-1]
 		}
 	}
-	key := func(id sim.EntityID) uint32 {
-		r := records[id]
-		if r == nil {
-			return 0
+	return records, nil
+}
+
+// secondActorKey is the Token Identity of actor id's record, 0 for none.
+func secondActorKey(records map[sim.EntityID]*sav.DocumentRecordData, id sim.EntityID) uint32 {
+	if records[id] == nil {
+		return 0
+	}
+	v, _ := savedStructureValue(records[id], "Identity")
+	return v
+}
+
+// secondMovers is the movement of each actor whose walk or pursuit w holds
+// (sim.World.ProjectRecordedWalk), by the Token Identity of its record.
+func secondMovers(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.MoverKeep, error) {
+	records, err := secondActorRecords(doc)
+	if err != nil || records == nil {
+		return nil, err
+	}
+	key := func(id sim.EntityID) uint32 { return secondActorKey(records, id) }
+	names := map[uint32]bool{}
+	for id := range records {
+		names[key(id)] = true
+	}
+	known := func(k uint32) bool { return k != 0 && names[k] }
+	out := map[uint32]sav.MoverKeep{}
+	for _, e := range w.EntityView() {
+		identity := key(e.ID)
+		if identity == 0 {
+			continue
 		}
-		v, _ := savedStructureValue(r, "Identity")
-		return v
+		m, err := readSavedActorMotion(records[e.ID], e.ID)
+		if err != nil {
+			return nil, err
+		}
+		m, held := w.ProjectRecordedWalk(e, m, key, known)
+		if held {
+			position := make([]byte, 12)
+			putSavedPosition(position, m.Position)
+			k := sav.MoverKeep{Position: position, Mover: m.Mover[:], Static: m.StaticRoute, Local: m.DynamicRoute,
+				Moves: e.HasTarget || e.Transit != 0}
+			if id, kind, attacks := e.RequestedAttackTarget(); attacks && kind == sim.AttackTargetUnit && id != e.ID {
+				k.Target = key(id)
+			}
+			out[identity] = k
+		}
+	}
+	return out, nil
+}
+
+// secondCommands is each actor's kept command fields in w, by the Token
+// Identity of its record in doc: an order's blow record and stamp
+// (R2-ENGINE-845, R2-ENGINE-846), +0x94 the striker's record key, 0 when doc
+// holds no record of it; the range, post, area hits and a creature's
+// detection radius; and the block a LOAD held, each reference slot keyed by
+// the record it names now.
+func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.CommandKeep, error) {
+	records, err := secondActorRecords(doc)
+	if err != nil || records == nil {
+		return nil, err
+	}
+	key := func(id sim.EntityID) uint32 { return secondActorKey(records, id) }
+	prepared := map[sim.EntityID]sim.PreparedCast{}
+	for _, c := range w.PreparedCasts() {
+		if prepared[c.Target].Clock <= c.Clock {
+			prepared[c.Target] = c
+		}
 	}
 	_, orders, _ := w.SavedGroups()
 	byActor := map[sim.EntityID]sim.SavedActorOrder{}
@@ -273,6 +332,8 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 		c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
 		c.Range, _ = w.CommandRange(e.ID)
 		c.Detector = &e.SeeInvisible
+		c.Pickup = secondCollectOrder(e.PendingOrder)
+		c.PreparedSpell, c.PreparedAt = uint8(prepared[e.ID].Spell), prepared[e.ID].Clock
 		o, ordered := byActor[e.ID]
 		c.Order = ordered
 		if k := o.Strike; k != (sim.SavedStrike{}) {
@@ -296,6 +357,19 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 		out[identity] = c
 	}
 	return out, nil
+}
+
+// secondCollectOrder is the collect order p in the second game's command, nil
+// for another order.
+func secondCollectOrder(p sim.PendingOrder) *sav.CommandPickup {
+	at := sav.CommandPickup{Cell: uint16(uint8(p.X)) | uint16(uint8(p.Y))<<8}
+	switch {
+	case p.Kind == sim.PendingPickup && p.Collect:
+		at.Prepared = sav.CollectPrepared
+	case p.Kind != sim.PendingCollect:
+		return nil
+	}
+	return &at
 }
 
 // savedFormHolder is a field a form's records hold that the engine's
@@ -367,6 +441,8 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-320: template load alone writes a Human's +0x1c; every
 	// party Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
+	// R2-ENGINE-5227: a creature's template stores his +0x1c.
+	{class: "Unit", field: "T1C", site: holderValue, value: secondUnitExperience},
 	{class: "Unit", field: "UA0", site: holderValue, value: secondUnitManaReserve},
 	{class: "Human", field: "UA0", site: holderValue, value: secondNewHeroManaReserve},
 	{class: "Human", field: "U50", site: holderFirstWord, value: secondPartyState},
@@ -650,6 +726,12 @@ func secondRowExperienceHeld(h *formHolding, i int) (uint32, bool) {
 		return 0, false
 	}
 	return secondRowExperience(h.table, row)
+}
+
+// secondUnitExperience is a creature's experience value.
+func secondUnitExperience(h *formHolding, i int) (uint32, bool) {
+	v, present := h.values[i]
+	return uint32(v.XPValue), present && v.XPValue > 0
 }
 
 // secondRowExperience is a Human's +0x1c: trunc(0.01 x the experience of his

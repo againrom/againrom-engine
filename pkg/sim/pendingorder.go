@@ -13,6 +13,10 @@ const (
 	PendingActorCast
 	PendingCellCast
 	PendingScroll
+	// PendingCollect is the collect order between two takes: the taker stands
+	// until the group pass searches again (stepSackPickups), X and Y the cell
+	// of its last sack (R2-ENGINE-3745).
+	PendingCollect
 )
 
 type PendingOrder struct {
@@ -22,7 +26,7 @@ type PendingOrder struct {
 	Spell       uint16
 	X, Y        int32
 	// Collect marks a pickup the collect key gave: after the take the taker
-	// searches again from its cell (stepSackPickups). DIV-4884.
+	// holds PendingCollect. DIV-4884.
 	Collect bool `json:",omitempty"`
 	// Slot is the pack place an older save's map pickup holds for an actor
 	// with no load record; the actor's PackIndex holds it now.
@@ -135,7 +139,7 @@ func (w *World) takePendingOrders(pickedUp []EntityID) {
 		if p.Kind == PendingPickup && !p.RowAdmitted && w.pendingOrderReady(i) {
 			e.PendingOrder.RowAdmitted = true
 		}
-		if p.Kind == PendingNone || p.Kind == PendingPickup || p.Kind == PendingScroll || !e.Alive() || e.OffMap || !w.pendingOrderReady(i) {
+		if p.Kind == PendingNone || p.Kind == PendingPickup || p.Kind == PendingScroll || p.Kind == PendingCollect || !e.Alive() || e.OffMap || !w.pendingOrderReady(i) {
 			continue
 		}
 		if p.IsCastRow() && w.orderState(e).charging() {
@@ -194,7 +198,7 @@ func (w *World) pendingOrderFault() error {
 			}
 			continue
 		}
-		if p.Kind > PendingScroll || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasPendingAttackTarget {
+		if p.Kind > PendingCollect || p.Kind == PendingCollect && p.RowAdmitted || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasPendingAttackTarget {
 			return fmt.Errorf("sim: pending order conflicts with actor state")
 		}
 		progress := w.pendingLogicalProgress(indexOfEntity(w.entities, e.ID))
@@ -220,7 +224,7 @@ func (w *World) pendingOrderFault() error {
 			if p.Target != 0 || p.Spell != 0 || p.X != 0 || p.Y != 0 {
 				return fmt.Errorf("sim: pending order carries unused operands")
 			}
-		case PendingPickup:
+		case PendingPickup, PendingCollect:
 			if p.Target != 0 || p.Spell != 0 {
 				return fmt.Errorf("sim: pickup order carries cast operands")
 			}

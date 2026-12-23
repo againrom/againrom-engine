@@ -190,6 +190,12 @@ func putMoverTarget(m *[MoverLen]byte, packed uint16) {
 	binary.LittleEndian.PutUint16(m[0x70:], packed)
 }
 
+// putStepClaim stores the claim +0x80 of a step in progress: the cell it
+// enters before the crossing, the cell it left after it (R2-ENGINE-1760).
+func putStepClaim(m *[MoverLen]byte, packed uint16) {
+	binary.LittleEndian.PutUint16(m[0x80:], packed)
+}
+
 // nameClaimedRouteCell names an outstanding claim +0x80 at +0x06
 // (MOVE-CLAIM-007, SAV-1119).
 func nameClaimedRouteCell(m *[MoverLen]byte) {

@@ -48,10 +48,12 @@ func (w *World) CompleteSackPickup(id EntityID) bool {
 	return true
 }
 
-// cancelSackPickup ends a pickup order the settle cannot finish.
+// cancelSackPickup ends a pickup or collect order the settle cannot finish.
 func (w *World) cancelSackPickup(id EntityID) {
-	if i := indexOfEntity(w.entities, id); i >= 0 && w.entities[i].PendingOrder.Kind == PendingPickup {
-		w.entities[i].PendingOrder = PendingOrder{}
+	if i := indexOfEntity(w.entities, id); i >= 0 {
+		if k := w.entities[i].PendingOrder.Kind; k == PendingPickup || k == PendingCollect {
+			w.entities[i].PendingOrder = PendingOrder{}
+		}
 	}
 }
 

@@ -157,14 +157,19 @@ var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArra
 	// (R2-ENGINE-937). An attack with no target to write is the record of
 	// a unit with no order: order 12, state 0 (R2-SESSION-356).
 	killBlock: KillGradeBlock, preference: PlayerPreferenceName,
-	order: &formOrder{code: "U50", state: "U54", phase: "U58", from: "U158", into: "URaw184", attack: 3, idle: 12, target: 0x0c,
+	order: &formOrder{code: "U50", state: "U54", phase: "U58", from: "U158", into: "URaw184", attack: 3, idle: 12, patrol: 0xa, target: 0x0c,
 		walk: &formWalk{programmeAt: 0x20, programme: 4, state: 1, order: 1, prepared: 1, held: 0xb},
 		// The cast orders' target, spell and cell (R2-ENGINE-541) and the
 		// escort orders' target (R2-ENGINE-1726).
 		operands: map[uint32][]formOperand{
 			0xd: {{0x28, 4}, {0x30, 4}}, 0xe: {{0x30, 4}, {commandCell, 2}},
 			8: {{0x10, 4}, {0x70, 1}}, 0x11: {{0x10, 4}, {0x70, 1}},
-		}},
+			// The patrol's point and latch (R2-ENGINE-1624).
+			0xa: {{commandCursor, 6}},
+			// The support order's own cast at a unit (R2-ENGINE-4865).
+			0x17: {{8, 1}, {commandRange, 1}, {0x28, 4}, {0x30, 4}},
+		},
+		casting: map[uint32]byte{0x17: 8}},
 	fields: []formField{
 		{site: formRaw, name: PlayerTailName, into: []formAdd{{KillGradeBlock, zeroFill(2560)}, {PlayerPreferenceName, preferenceFill}}},
 		{site: formRaw, name: "U158", into: []formAdd{{"URaw184", commandFill}}},

@@ -100,11 +100,7 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 		if err != nil {
 			return err
 		}
-		binary.LittleEndian.PutUint16(p, m.Position.Cell)
-		binary.LittleEndian.PutUint16(p[2:], m.Position.PackedCell)
-		p[4], p[5] = m.Position.FineX, m.Position.FineY
-		binary.LittleEndian.PutUint16(p[6:], m.Position.Residue)
-		binary.LittleEndian.PutUint32(p[8:], m.Position.TerrainKey)
+		putSavedPosition(p, m.Position)
 		mover, err := savedMotionRaw(r, "U154", 180)
 		if err != nil {
 			return err

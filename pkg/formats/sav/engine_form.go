@@ -56,12 +56,16 @@ type documentForm struct {
 // raw fields; into is the command block the profile writes.
 type formOrder struct {
 	code, state, phase, from, into string
-	attack, idle                   uint32
+	attack, idle, patrol           uint32
 	target                         int
 	walk                           *formWalk
 	// operands are the spans an order's engine command keeps in the
 	// profile's, a key only where the document holds its record.
 	operands map[uint32][]formOperand
+	// casting is the prepared byte of an order under which the unit casts by
+	// itself; its operands are written only while the engine's command holds
+	// that byte.
+	casting map[uint32]byte
 }
 
 type formOperand struct {
@@ -153,6 +157,9 @@ type ProfileKeeps struct {
 	// Commands is each second-game Unit command's kept fields, by the
 	// record's Token Identity.
 	Commands map[uint32]CommandKeep
+	// Movers is each second-game Unit's mover block and route lists, by the
+	// record's Token Identity.
+	Movers map[uint32]MoverKeep
 	// Damage is the damage base and spread of Unit records, by object number.
 	Damage map[uint16][2]int32
 	// Sees answers whether Player slot viewer sees by the bodies of slot
@@ -319,6 +326,8 @@ func commandFill(engine []byte) []byte {
 }
 
 const (
+	// commandCursor is the patrol's point word, the latch dword after it.
+	commandCursor = 2
 	// commandGoal is the walk's goal cell word, at the same place in both
 	// games' blocks.
 	commandGoal = 0x0a
@@ -333,6 +342,10 @@ const (
 	// commandCell is the cell a cast at a cell aims at.
 	commandCell     = 0x3c
 	commandCellMove = 0xb0
+	// commandPreparedSpell and commandPreparedAt are the last cast prepared
+	// at the unit.
+	commandPreparedSpell = 0xa4
+	commandPreparedAt    = 0xa8
 )
 
 // commandSlots are the seven reference slots the original's LOAD resolves
@@ -376,12 +389,146 @@ type CommandKeep struct {
 	AutoSpell     uint8
 	Post          uint16
 	Detector      *uint8
+	// Pickup is the order of an actor that collects sacks, nil for another.
+	Pickup *CommandPickup
+	// PreparedSpell and PreparedAt are the last cast prepared at the actor,
+	// +0xa4 and +0xa8 (R2-ENGINE-1143); a zero spell leaves both.
+	PreparedSpell uint8
+	PreparedAt    uint32
 	// Loaded is the block a LOAD held, with each reference slot resolved;
 	// Ordered and Posted mark an order reset and a post stored since. Body
 	// marks a dead-list body, which no current state but a reset changes.
 	Loaded                []byte
 	Ordered, Posted, Body bool
 }
+
+// CommandPickup is the collect order's prepared byte +8, 0 between two takes,
+// and the cell +0x0a of its sack (R2-ENGINE-3745, R2-ENGINE-4952).
+type CommandPickup struct {
+	Prepared uint8
+	Cell     uint16
+}
+
+const (
+	// CollectOrder is the unit order code of the collect order, and
+	// CollectPrepared its prepared byte on the way to a sack.
+	CollectOrder    = 0x1a
+	CollectPrepared = 0x0c
+	attackPrepared  = 5
+	walkPrepared    = 1
+	// stepProgress is the progress byte +9 of a unit between two cells, and
+	// cellCentre the fine point of one that is not.
+	stepProgress = 3
+	cellCentre   = 128
+)
+
+// MoverKeep is the movement a SAVE writes over a Unit record's: the position,
+// whose first positionCell bytes are the cell and the fine point, the mover
+// block and the static and local route lists, the nearest cell first. Moves
+// marks a unit that walks or steps; Target is the key of the unit it attacks,
+// 0 for none.
+type MoverKeep struct {
+	Position, Mover []byte
+	Static, Local   []uint16
+	Moves           bool
+	Target          uint32
+}
+
+// movements writes each unit's movement into the record its Token Identity
+// names. A unit that moves is in action state 1, unless it attacks.
+func (o *formOrder) movements(out *DocumentData, keeps map[uint32]MoverKeep) {
+	if o == nil || len(keeps) == 0 {
+		return
+	}
+	for i := range out.Objects {
+		r := &out.Objects[i]
+		at := slices.IndexFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "Identity" })
+		if at < 0 {
+			continue
+		}
+		k, ok := keeps[r.Values[at].Value]
+		if !ok {
+			continue
+		}
+		k.write(r)
+		code, state := o.raw(*r, o.code, 4), o.raw(*r, o.state, 4)
+		if k.Moves && code != nil && state != nil && u32(code, 0) != o.attack && u32(state, 0) == 0 {
+			put32(state, 0, stateMoves)
+		}
+	}
+}
+
+// moves writes what the movement k says of the command block b of a unit under
+// order code: the prepared byte and the target of an attack, whatever the
+// code is (R2-ENGINE-1923, R2-ENGINE-1624), and the goal of a walk, the one
+// +0x74 names, at +0x0a. A patrol walks under prepared 1. Between two cells
+// progress +9 is stepProgress, which the step's end takes back to 0
+// (R2-ENGINE-3713).
+func (o *formOrder) moves(b []byte, code uint32, k MoverKeep) {
+	if len(k.Position) > 5 {
+		if k.Position[4] != cellCentre || k.Position[5] != cellCentre {
+			b[9] = stepProgress
+		} else if b[9] == stepProgress {
+			b[9] = 0
+		}
+	}
+	at, casts := o.casting[code]
+	walks := k.Moves && (b[8] == walkPrepared || code == o.patrol && k.Mover[0x6c] == 1)
+	switch {
+	case casts && b[8] == at:
+	case k.Target != 0:
+		b[8] = attackPrepared
+		put32(b, o.target, k.Target)
+	case walks:
+		b[8] = walkPrepared
+		put16(b, commandGoal, u16(k.Mover, 0x74))
+	}
+}
+
+// write puts k into r where r holds the members.
+func (k MoverKeep) write(r *DocumentRecordData) {
+	for i := range r.Raw {
+		var list []uint16
+		switch r.Raw[i].Name {
+		case positionBlock:
+			if len(r.Raw[i].Bytes) == len(k.Position) {
+				r.Raw[i].Bytes = append(bytes.Clone(k.Position[:positionCell]), r.Raw[i].Bytes[positionCell:]...)
+			}
+			continue
+		case moverBlock:
+			if len(r.Raw[i].Bytes) == len(k.Mover) {
+				r.Raw[i].Bytes = bytes.Clone(k.Mover)
+			}
+			continue
+		case staticRoute:
+			list = k.Static
+		case localRoute:
+			list = k.Local
+		default:
+			continue
+		}
+		at := slices.IndexFunc(r.Counts, func(c DocumentCountData) bool { return c.Name == r.Raw[i].Name })
+		if at < 0 {
+			continue
+		}
+		var words []byte
+		for _, cell := range list {
+			words = append(words, byte(cell), byte(cell>>8))
+		}
+		r.Raw[i].Bytes, r.Counts[at].Count = words, uint32(len(list))
+	}
+}
+
+// The members of a Unit record that hold its movement.
+const (
+	positionBlock = "Block12"
+	moverBlock    = "U154"
+	staticRoute   = "U15C"
+	localRoute    = "U178"
+
+	positionCell = 6
+	stateMoves   = 1
+)
 
 // PutCommandRef writes key in reference slot of a command block.
 func PutCommandRef(command []byte, slot int, key uint32) {
@@ -407,6 +554,9 @@ func (k CommandKeep) write(fresh []byte) []byte {
 		out = slices.Clone(k.Loaded)
 		if k.Posted || u16(out, 0) != 0 && u16(out, 0) != k.Post {
 			put16(out, 0, k.Post)
+		}
+		if u16(fresh, commandCursor) != 0 {
+			copy(out[commandCursor:8], fresh[commandCursor:])
 		}
 		for _, at := range []int{commandGoal, commandCell} {
 			if v := u16(fresh, at); v != 0 {
@@ -451,14 +601,22 @@ func (k CommandKeep) write(fresh []byte) []byte {
 	}
 	put32(out, 0xac, uint32(k.AreaHits))
 	put16(out, commandCellMove, k.CellMove)
+	if k.PreparedSpell != 0 {
+		out[commandPreparedSpell] = k.PreparedSpell
+		put32(out, commandPreparedAt, k.PreparedAt)
+	}
+	if k.Pickup != nil {
+		out[8] = k.Pickup.Prepared
+		put16(out, commandGoal, k.Pickup.Cell)
+	}
 	return out
 }
 
 // writeCommands writes each keeps entry into the command block of the
 // record its Token Identity names. A record without the block keeps what it
 // holds.
-func writeCommands(out *DocumentData, keeps map[uint32]CommandKeep) {
-	if len(keeps) == 0 {
+func (o *formOrder) writeCommands(out *DocumentData, keeps ProfileKeeps) {
+	if o == nil || len(keeps.Commands) == 0 {
 		return
 	}
 	for i := range out.Objects {
@@ -467,14 +625,22 @@ func writeCommands(out *DocumentData, keeps map[uint32]CommandKeep) {
 		if at < 0 {
 			continue
 		}
-		k, ok := keeps[r.Values[at].Value]
+		k, ok := keeps.Commands[r.Values[at].Value]
 		if !ok {
 			continue
 		}
+		code := o.raw(*r, o.code, 4)
 		for j := range r.Raw {
 			if b := r.Raw[j].Bytes; r.Raw[j].Name == secondCreatureSpells.block && len(b) == secondCreatureSpells.width {
-				r.Raw[j].Bytes = k.write(b)
+				b = k.write(b)
+				if code != nil {
+					o.moves(b, u32(code, 0), keeps.Movers[r.Values[at].Value])
+				}
+				r.Raw[j].Bytes = b
 			}
+		}
+		if k.Pickup != nil && code != nil {
+			put32(code, 0, CollectOrder)
 		}
 	}
 }
@@ -555,8 +721,9 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	if err := p.form.players(&out, keeps.Players); err != nil {
 		return DocumentData{}, false, err
 	}
+	p.form.order.movements(&out, keeps.Movers)
 	p.form.order.walks(&out)
-	writeCommands(&out, keeps.Commands)
+	p.form.order.writeCommands(&out, keeps)
 	dropClassRecords(&out, p.form.dropClasses)
 	out.Game = p.Game
 	out.Campaign = CityCampaignData{}
@@ -842,6 +1009,9 @@ func (o *formOrder) write(r *DocumentRecordData, engine []byte, attack bool, key
 	if !attack {
 		code, into := o.raw(*r, o.code, 4), o.raw(*r, o.into, o.target+4)
 		if code == nil || into == nil {
+			return
+		}
+		if at, ok := o.casting[u32(code, 0)]; ok && (len(engine) < 9 || engine[8] != at) {
 			return
 		}
 		for _, p := range o.operands[u32(code, 0)] {

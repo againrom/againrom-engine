@@ -685,6 +685,7 @@ func originalLoadSteps() []originalLoadStep {
 		{apply: func(l originalLoad) error {
 			return importOriginalWorldEffects(l.ms, l.in.table, l.in.archives.Containers, l.src.heldDocument, l.r)
 		}},
+		{apply: func(l originalLoad) error { return importRecordedWalks(l.ms, l.src.heldDocument) }},
 		{apply: func(l originalLoad) error { return restoreOriginalActions(l.ms, l.in.table) }},
 		{apply: func(l originalLoad) error {
 			restoreLoadedRuntimeIDs(l.ms, l.src.missionDocument, l.src.documentOrigins)

@@ -328,6 +328,34 @@ func (w *World) notePreparedCast(c bookCast) {
 	}
 }
 
+// PreparedCast is the record of a cast prepared at Target: its spell and the
+// clock (R2-ENGINE-1143).
+type PreparedCast struct {
+	Target EntityID
+	Spell  uint16
+	Clock  uint32
+}
+
+// PreparedCasts is that record for each target this World still knows it of:
+// a Bless mark, and each book cast at a target in its wind-up.
+func (w *World) PreparedCasts() []PreparedCast {
+	var out []PreparedCast
+	for _, e := range w.entities {
+		if e.blessPrepared != 0 {
+			out = append(out, PreparedCast{Target: e.ID, Spell: w.blessingSpell(), Clock: uint32(e.blessPrepared - 1)})
+		}
+	}
+	for _, c := range w.bookCasts {
+		ci := indexOfEntity(w.entities, c.Caster)
+		if ci < 0 || c.AtCell || c.Phase != bookCharging {
+			continue
+		}
+		charge := castWindupTicks(w.entities[ci])
+		out = append(out, PreparedCast{Target: c.Target, Spell: c.Spell, Clock: w.fineClock() - uint32(charge-min(c.Remaining, charge))})
+	}
+	return out
+}
+
 // supportPickRule selects how support past Heal chooses its target: every
 // candidate in turn, or one drawn candidate.
 type supportPickRule uint8

@@ -49,6 +49,7 @@ modder or developer can notice gets no entry.
 - [BASE] After loading a save, a body of a creature with no picture of bones now shows its standing picture; before, nothing was drawn.
 - [BASE] A body an original save lists as finished at health -10 is no longer loaded as still falling, so it cannot drop its things a second time.
 - [BASE] A save of the original in which a dead companion or mercenary also belongs to another player now loads your party without him; before, it could give you a fresh party.
+- [ROM2] Units in a loaded save of the original now go on with the walk, patrol, chase or collecting they were saved in, and your saves hold the same for the original; before, they dropped it after loading. A hero who collects sacks now pauses for a moment after each one, as in the original.
 - [ROM2] A unit turned to stone now ends the step, blow or spell it has already begun, and only then stands still.
 - [ROM2] A computer group now weighs your mage with a chosen automatic spell as a ranged fighter when it picks whom to attack.
 - [ROM2] A mod that changes ScanShift in map.reg now changes the fog as well as the sight of computer units.
