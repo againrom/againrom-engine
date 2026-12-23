@@ -352,6 +352,14 @@ func worldCarrierSet() []worldCarrier {
 				townWin:         carryCharacterLocations}},
 		{home: "World purse of the local Player, unless the loaded record binds the Player purses",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownPurse, lineSeat: seatTownPurse}},
+		{home: "World Player tallies; a loaded record's rows are read and written with its purses",
+			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownTally, lineSeat: seatTownTally},
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture: func(c carrierTown) error { c.s.tally = c.t.tally; return nil },
+				townRestore: func(c carrierTown) error { c.t.tally = c.s.tally; return nil },
+				townArchive: func(c carrierTown) error { c.t.tally = archivedPlayerTally(c.player); return nil },
+				townCarry:   carryTownTally,
+				townWrite:   func(c carrierTown) error { return projectTownTally(c.doc, c.s.tally) }}},
 		{home: "World saved Diaries, by owner (sim.CompareSavedDiaryOwners)",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				archiveLiving: func(c carrierDecode) error {

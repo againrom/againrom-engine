@@ -332,6 +332,7 @@ func (w *World) fitPlayers() {
 	w.relations = w.relations.sized(n)
 	for i := n; i < scriptprofile.MaxPlayers; i++ {
 		w.purses[i], w.formations[i] = 0, formationDefault
+		w.tallies[i] = PlayerTally{}
 		w.autoHealing[i], w.autoCastSetting[i] = autoHealingPolicy{}, 0
 	}
 }

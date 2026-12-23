@@ -100,7 +100,12 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 			occupied = occupied || p.Slot == r.Wire
 		}
 		if !occupied {
-			next.purses[r.Wire] = 0
+			next.purses[r.Wire], next.tallies[r.Wire] = 0, PlayerTally{}
+		}
+	}
+	for _, r := range rows {
+		if r.Wire != r.Native {
+			next.tallies[r.Native] = w.tallies[r.Wire]
 		}
 	}
 	for slot, value := range money {

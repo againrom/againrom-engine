@@ -2025,6 +2025,7 @@ type World struct {
 	carried   [][]ItemStack
 	equipment [][EquipSlots]ItemInstance
 	purses    [scriptprofile.MaxPlayers]uint32
+	tallies   [scriptprofile.MaxPlayers]PlayerTally
 
 	smoothRegen bool
 

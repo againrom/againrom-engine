@@ -67,6 +67,8 @@ type Snapshot struct {
 	// knowledge is the town's carried Player Diary at capture (UNIT-148,
 	// SAV-847). The town SAV writes it into the Player's Diary record.
 	knowledge []sim.SavedDiary
+	// tally is the town's carried Player counts at capture.
+	tally sim.PlayerTally
 	// globals is the town's store of mod globals at capture; the mod mark
 	// writes it.
 	globals modGlobalStore

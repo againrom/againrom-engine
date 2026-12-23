@@ -124,6 +124,8 @@ type Town struct {
 	// is replaced whole, never edited, and a new campaign starts without one.
 	knowledge []sim.SavedDiary
 
+	// tally is the local Player's counts the last mission ended with.
+	tally sim.PlayerTally
 	// leaves are the option, panel and view leaves the last mission left;
 	// nil in a town no mission of this session came home to, whose SAVE takes
 	// the loaded file's. Replaced whole, never edited.

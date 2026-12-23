@@ -252,7 +252,7 @@ func (w *World) knowledgeLevelOf(id EntityID) int {
 // admitted only for rows up to 63 (UNIT-147). It takes no victim-owner gate.
 func (w *World) recordDiaryKill(ti int, torn bool) {
 	victim := w.entities[ti]
-	if w.diary.rows <= 0 || !victim.HasKillCredit {
+	if !victim.HasKillCredit {
 		return
 	}
 	ci := indexOfEntity(w.entities, victim.KillCreditSource)
@@ -260,7 +260,10 @@ func (w *World) recordDiaryKill(ti int, torn bool) {
 		return
 	}
 	killer := w.entities[ci]
-	if !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
+	if diaryBodies[w.game.diary].tornKill == torn {
+		w.tallyKill(victim, killer)
+	}
+	if w.diary.rows <= 0 || !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
 		return
 	}
 	u, ok := w.diaryUnitOf(victim)
@@ -289,11 +292,15 @@ type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int, torn bool) bool
 	actors bool
+	// tornKill is the torn value of the one call that counts a kill, and
+	// talliesMonsters puts the monster count in the Player tally.
+	tornKill, talliesMonsters bool
 }
 
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
+		tornKill: true, talliesMonsters: true,
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
 				return DiaryUnit{}, false

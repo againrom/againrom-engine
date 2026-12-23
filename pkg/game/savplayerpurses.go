@@ -151,6 +151,10 @@ func importSavedPlayerPurses(ms *Mission, state *SnapshotSAVDocument) error {
 		if err != nil || !nextWorld.SetPurse(row.Slot, money) {
 			return fmt.Errorf("saved SAV Player purse %d could not be imported", row.PlayerID)
 		}
+		tally, err := savedPlayerTally(&state.Document.Objects[object-1])
+		if err != nil || !nextWorld.SetPlayerTally(row.Slot, tally) {
+			return fmt.Errorf("saved SAV Player tally %d could not be imported", row.PlayerID)
+		}
 	}
 	nextMission := *ms
 	nextMission.World = &nextWorld
@@ -188,6 +192,9 @@ func projectSavedPlayerPurses(state *SnapshotSAVDocument, world *sim.World) erro
 		record := state.Document.Objects[object-1]
 		record.Values = slices.Clone(record.Values)
 		if err := savedActorSetValue(&record, "Money", world.Purse(row.Slot)); err != nil {
+			return err
+		}
+		if err := writePlayerTally(&record, world, world.PlayerTally(row.Slot)); err != nil {
 			return err
 		}
 		updates = append(updates, update{index: object, record: record})

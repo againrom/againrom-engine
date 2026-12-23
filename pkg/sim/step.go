@@ -1588,6 +1588,7 @@ func (e *Entity) ReachedTeardown() bool {
 // spent-loot columns for a body that remains fallen.
 func (w *World) markCorpseDecayed(i int) {
 	w.recordDiaryKill(i, true)
+	w.tallyDeath(w.entities[i])
 	e := &w.entities[i]
 	e.CorpseDecayed = true
 	if w.game.decay.stage(e.HP) == DecayFallen {

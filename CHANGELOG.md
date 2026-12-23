@@ -186,6 +186,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The mod kit's map tool now opens maps of the second game, and with the game folder it names their structures, units and items.
 - [BASE] Units choosing their way now count a bridge or a doorway as easy ground, as in the original, so of two about equal ways they take the bridge; before, they counted the water or rock under it.
 - [ROM1] In a network game a map action that names a monster group now runs when that group is placed and each time it comes back, as in the original, and can end the mission as failed. No shipped network map has such an action.
+- [BASE] A save now counts the monsters and players your characters kill and the deaths of your main hero, going on from the numbers of a loaded save; before, they never grew.
 
 ### For map makers and modders
 
