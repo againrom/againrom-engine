@@ -861,7 +861,13 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 		if len(mw.pending) != 0 {
 			mw.rememberApplicationFormation(int32(mw.formationSetting()))
 		}
-		for _, i := range mw.files().missionSelectedStarts {
+		selected := mw.files().missionSelectedStarts
+		// The end of a map selects the kept hero, who goes on to the next
+		// mission of the campaign with that mark (UNIT-685).
+		if i, ok := startingHeroIndex(ms.Party); ok && r.town != nil && i < len(r.party) && r.party[i].Carry != nil {
+			selected = []int{i}
+		}
+		for _, i := range selected {
 			if i < len(ms.Start.IDs) && v.SelectUnit(uint32(ms.Start.IDs[i])) {
 				mw.push()
 			}

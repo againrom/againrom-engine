@@ -7,6 +7,9 @@
   ],
   "rooms": {"resume": false, "construct": "", "entry-paint": false, "cite": ["R2-ENGINE-310", "DIV-4063"]},
   "rows": [
+    {"name": "mission", "event": "dialogue-close",
+     "text": {"file": "main/text/mission%d.txt", "section": "tips%d"}, "rect": [10, 20, 370, 188],
+     "once": "replace", "pointer": "mission", "cite": ["R2-ENGINE-309", "R2-ASSET-080"]},
     {"name": "square", "event": "room-enter", "town": "rom2-town1", "room": "square",
      "text": {"file": "main/text/town.txt", "section": "tips1"}, "rect": [328, 0, 640, 200], "panel": "room",
      "once": "entry", "pointer": "town", "cite": ["R2-ENGINE-274", "R2-ENGINE-308", "R2-ENGINE-312"]},

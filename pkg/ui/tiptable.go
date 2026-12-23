@@ -173,7 +173,7 @@ func (t *TipTable) validate() error {
 		case r.Panel != "" && !panels[r.Panel]:
 			return fmt.Errorf("row %s: panel %q", r.Name, r.Panel)
 		}
-		if r.Event == "dialogue-close" && (r.Text.Section != "" || strings.Contains(fmt.Sprintf(r.Text.File, 1, 1), "%!")) {
+		if r.Event == "dialogue-close" && !missionTipPattern(r.Text) {
 			return fmt.Errorf("row %s: mission text %q does not take a mission and a tip number", r.Name, r.Text.File)
 		}
 		if p, host := t.panel(r.Panel), tipEvents[r.Event].pointer; p.Font != "" && host != "generator" && (p.Font != "text" || host != "town") {
@@ -239,12 +239,25 @@ func (t *TipTable) Panel(r *TipRow) TipPanelStyle {
 	return t.panel(r.Panel)
 }
 
-// MissionTip is the archive path of tip n of a mission, from the table's
-// dialogue-close row; false when the table has no mission tips.
-func (t *TipTable) MissionTip(mission, n int) (string, bool) {
+// MissionTip is where tip n of a mission stands, from the table's
+// dialogue-close row: a file a mission and a tip, or a section a tip of the
+// mission's own text file; false when the table has no mission tips.
+func (t *TipTable) MissionTip(mission, n int) (TipText, bool) {
 	r := t.Row("dialogue-close", "", "")
 	if r == nil {
-		return "", false
+		return TipText{}, false
 	}
-	return fmt.Sprintf(r.Text.File, mission, n), true
+	if r.Text.Section == "" {
+		return TipText{File: fmt.Sprintf(r.Text.File, mission, n)}, true
+	}
+	return TipText{File: fmt.Sprintf(r.Text.File, mission), Section: fmt.Sprintf(r.Text.Section, n)}, true
+}
+
+// missionTipPattern reports that a dialogue-close row's text takes a mission
+// and a tip number, in its file name or in its file name and section.
+func missionTipPattern(t TipText) bool {
+	if t.Section == "" {
+		return !strings.Contains(fmt.Sprintf(t.File, 1, 1), "%!")
+	}
+	return !strings.Contains(fmt.Sprintf(t.File, 1)+fmt.Sprintf(t.Section, 1), "%!")
 }

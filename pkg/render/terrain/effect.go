@@ -230,14 +230,13 @@ var overlaySpellRows = []overlaySpellRow{
 // decorrelates neighbouring cells, so a wall looks like fire rather than like
 // one sprite blinking in unison.
 //
-// THE SPATIAL TERM IS THE CELL'S OWN COORDINATES HERE. The claim states it as
-// `screenX*screenY` and does not say in what units those are measured. Taking
-// the cell keeps the picture stable under scrolling and zoom, which a screen
-// term would not be — disclosed at `DIV-078`.
+// The spatial term of a standing effect is its cell's place on the screen, so
+// scrolling the map changes its frames (ANIM-AREAOFFSET-030, DIV-7140); x and
+// y are that place, or the cell itself for a caller with no view.
 //
 // ok is false where the sheet states no positive phase count, EffectPhase's own
 // answer to the same.
-func OverlayFrame(spell, phases, counter, cellX, cellY int) (int, bool) {
+func OverlayFrame(spell, phases, counter, x, y int) (int, bool) {
 	row := overlaySpellRowOf(spell)
 	if row.phases > 0 {
 		phases = row.phases
@@ -245,7 +244,7 @@ func OverlayFrame(spell, phases, counter, cellX, cellY int) (int, bool) {
 	if phases <= 0 {
 		return 0, false
 	}
-	v := counter/2 + cellX*cellY
+	v := counter/2 + x*y
 	if v < 0 {
 		v = -v
 	}

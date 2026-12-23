@@ -408,7 +408,7 @@ func (mw *mapWorld) burningSceneryDraws() []ui.SpellBolt {
 // THE PHASE IS NOT THE RECORD'S AGE. What a cloud puts on the client carries no
 // object, no counter and no phase per cell (`MAGIC-OVERLAY-050`), so a cell
 // cannot remember when it started burning and its frame is a function of the
-// free-running tick and of the cell alone — terrain.OverlayFrame. Passing the
+// free-running tick and of the cell's place on screen — terrain.OverlayFrame. Passing the
 // record's own age through the projectile clock is what made a burning cell
 // cycle its birth and fade frames for as long as it burned.
 func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity) []ui.SpellBolt {
@@ -467,7 +467,11 @@ func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity)
 			if cell.drawable&bit != 0 || sheet == nil {
 				continue
 			}
-			frame, ok := terrain.OverlayFrame(int(e.Spell), sheet.Phases, counter, at.X, at.Y)
+			place := at
+			if mw.view != nil {
+				place = mw.view.CellViewPlace(at)
+			}
+			frame, ok := terrain.OverlayFrame(int(e.Spell), sheet.Phases, counter, place.X, place.Y)
 			if !ok || sheet.Frame(frame) == nil {
 				continue
 			}
@@ -477,6 +481,7 @@ func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity)
 				To:    at,
 				Pos:   image.Pt(at.X*ui.ShotScale, at.Y*ui.ShotScale),
 				Sheet: sheet, Frame: frame, Owner: owner, Pass: pass,
+				Standing: int(e.Spell), Counter: counter,
 			}
 		}
 	}

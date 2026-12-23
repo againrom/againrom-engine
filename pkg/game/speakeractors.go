@@ -75,11 +75,9 @@ type speakerActor struct {
 // figureID would widen the composed-picture cache key with a value the composer
 // never reads.
 //
-// THE ORDER IS ASCENDING ENTITY ID AND IT IS OURS. The original returns the
-// first survivor of a walk over the client actor list at `this+0x9b8`; that
-// list's order is not decoded (0160 provenance). Ascending id is the order the
-// map states its placements in, and it puts a map's own placed person ahead of
-// anything minted later.
+// The list is in the order the map states its placements. Which candidate
+// answers is resolve's: a world's cast takes the original's order
+// (speakerBefore), a cast without a world the list's.
 //
 // It is TOTAL and reports nothing: a row this build cannot parse contributes no
 // candidate, exactly as it contributes no figure.
@@ -302,6 +300,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c := speakerCast{}
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
+		c.mapOrder = true
 		c.actors, c.alive, c.worn, c.drawn, c.units = w.actors, w.alive, w.worn, w.drawn, w.units
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
@@ -333,12 +332,13 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 type speakerCast struct {
 	actors []speakerActor
 
-	// alive is `DLG-SPEAKER-023`'s state gate, in the terms this tree has:
-	// the check at L03478 rejects a candidate whose state byte at
-	// `actor+0x15a` is above 1, and what that byte counts is not decoded. A dead
-	// person is the one state this build can name, and a corpse is not who a
-	// dialogue is about.
+	// alive is the state gate: a candidate at corpse stage 0 or 1 still
+	// answers and one past it is skipped (DLG-PARTY-087).
 	alive func(sim.EntityID) bool
+
+	// mapOrder marks a world's cast: the candidates are met in the order of
+	// the original's live-actor map (DLG-ORDER-085, speakerBefore).
+	mapOrder bool
 
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
@@ -383,8 +383,8 @@ func (c speakerCast) actor(id sim.EntityID) (speakerActor, bool) {
 	return speakerActor{}, false
 }
 
-// resolve is the first live candidate the record's own predicate admits, or no
-// speaker at all.
+// resolve is the first candidate the record's own predicate admits that passes
+// the state gate, or no speaker at all.
 //
 // NO LIVENESS TEST IS NO WORLD. A cast that cannot say whether a candidate is
 // alive is not holding a world, and it resolves nobody rather than admitting a
@@ -393,15 +393,14 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	if c.alive == nil {
 		return speakerActor{}, false
 	}
+	var first speakerActor
+	found := false
 	for _, a := range c.actors {
-		if !c.alive(a.id) {
-			continue
-		}
-		if c.matches(rec, a) {
-			return a, true
+		if c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && speakerBefore(a.id, first.id)) {
+			first, found = a, true
 		}
 	}
-	return speakerActor{}, false
+	return first, found
 }
 
 // speakerBefore reports whether the original's lookup meets entity key a
@@ -414,8 +413,8 @@ func speakerBefore(a, b sim.EntityID) bool {
 
 // resolveNPC is resolve with the companion who joined as record npc tried
 // first, so a line of npc23 shows Danath or Naira and not another live hero
-// the same predicate admits. The original's candidate order is not decoded
-// (entitySpeakers); this order is ours (DIV-3150).
+// the same predicate admits (DIV-3150). When he is absent or fails the terms,
+// resolve's order decides among the others.
 //
 // A record found by its number is the first actor with that NPC word, dead or
 // alive, and nobody else, in the order of speakerBefore (R2-ENGINE-5254).

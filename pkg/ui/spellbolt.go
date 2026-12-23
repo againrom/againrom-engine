@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -46,13 +47,16 @@ type SpellBolt struct {
 	Display          bool
 	Sheet            *terrain.EffectSheet
 	Frame            int
-	Mirror           bool
-	Owner            uint32
-	Raise            int
-	Pass             SpellPass
-	Effect           SpellEffect
-	Phase            int
-	Mapping          *refraction.Map
+	// Standing is the spell of a standing cell effect, whose frame the draw
+	// takes from the cell's place on the screen at Counter; 0 draws Frame.
+	Standing, Counter int
+	Mirror            bool
+	Owner             uint32
+	Raise             int
+	Pass              SpellPass
+	Effect            SpellEffect
+	Phase             int
+	Mapping           *refraction.Map
 	// InFlight marks an object in flight that is drawn whatever the fog of its cell (ANIM-525).
 	InFlight bool
 }
@@ -195,7 +199,7 @@ func (v *Viewer) spellArtPlacements() []effectScreenRect {
 			}
 			continue
 		}
-		f := b.Sheet.Frame(b.Frame)
+		f := b.Sheet.Frame(v.boltFrame(b))
 		if f == nil || f.Width <= 0 || f.Height <= 0 {
 			continue
 		}
@@ -211,6 +215,29 @@ func (v *Viewer) spellArtPlacements() []effectScreenRect {
 		out = append(out, effectScreenRect{screenRect: r, Cell: b.Cell, Frame: f, Mirror: b.Mirror, Pass: b.Pass})
 	}
 	return out
+}
+
+// CellViewPlace is cell's place on the screen in the original's units: 32
+// times its column of the view plus 16, and the height of its centre below the
+// view's top row (ANIM-AREAOFFSET-030). Zoom does not enter.
+func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
+	_, y := v.cellWorldCentre(cell)
+	col := cell.X - int(math.Floor(v.cam.X/terrain.CellSize))
+	top := math.Floor(v.cam.Y/terrain.CellSize) * terrain.CellSize
+	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, int(math.Floor(y-top)))
+}
+
+// boltFrame is the sheet frame b draws now.
+func (v *Viewer) boltFrame(b SpellBolt) int {
+	if b.Standing == 0 {
+		return b.Frame
+	}
+	at := v.CellViewPlace(b.Cell)
+	frame, ok := terrain.OverlayFrame(b.Standing, b.Sheet.Phases, b.Counter, at.X, at.Y)
+	if !ok {
+		return b.Frame
+	}
+	return frame
 }
 
 var spellBoltLifts = [...]func(*Viewer, SpellBolt) int{

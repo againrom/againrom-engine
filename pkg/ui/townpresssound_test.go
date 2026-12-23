@@ -139,8 +139,8 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 			t.Fatalf("mission tip after toMenu shows %q, want none", got.Text)
 		}
 	})
-	// Into the next mission the pack strip, the spell book and the selection go
-	// over too, but not a member who stayed behind; a LOAD keeps none of them.
+	// Into the next mission the pack strip and the spell book go over too and a
+	// LOAD keeps neither; the new mission's own selection stands (UNIT-685).
 	for _, next := range []bool{true, false} {
 		f := newFlow(NewPicker(flowFixture()), nil)
 		old, fresh := missionTipViewer(t), missionTipViewer(t)
@@ -148,6 +148,7 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 		fresh.SetEntities([]MapEntity{{ID: 21}, {ID: 22, PartyID: "friend"}, {ID: 23, PartyID: "hero"}})
 		enter(f, old)
 		old.sel = selection{7, 8, 9}
+		fresh.sel = selection{23}
 		old.SetPackShown(true)
 		old.SetSpellBookShown(true)
 		fresh.SetPackShown(false)
@@ -163,10 +164,7 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 			f.leaveMap()
 			enter(f, fresh)
 		}
-		want := []uint32{}
-		if next {
-			want = []uint32{23}
-		}
+		want := []uint32{23}
 		if got := fresh.SelectedUnits(); f.viewer != fresh || !slices.Equal(got, want) ||
 			fresh.hudShown(hudPanelPack) != next || fresh.hudShown(hudPanelBook) != next {
 			t.Fatalf("next mission %v: selection %v, pack %v, book %v", next, got, fresh.hudShown(hudPanelPack), fresh.hudShown(hudPanelBook))

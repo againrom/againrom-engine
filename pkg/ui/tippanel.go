@@ -20,10 +20,12 @@ const (
 )
 
 type TipPanelView struct {
-	Rect                     image.Rectangle
-	Revision                 uint64
-	Text                     string
-	ToggleOn                 bool
+	Rect     image.Rectangle
+	Revision uint64
+	Text     string
+	ToggleOn bool
+	// Open shows the panel with no text.
+	Open                     bool
 	CloseLabel, ToggleLabel  string
 	Art                      *TipPanelArt
 	Font                     *text.Font
@@ -75,7 +77,7 @@ func (v TipPanelView) content(body image.Rectangle) []dialogLine {
 }
 
 func (v TipPanelView) Showing() bool {
-	return v.Font != nil && !v.Rect.Empty() && (v.list != nil || v.Art != nil && v.Text != "")
+	return v.Font != nil && !v.Rect.Empty() && (v.list != nil || v.Art != nil && (v.Open || v.Text != ""))
 }
 
 func (v TipPanelView) Covers(p image.Point) bool { return v.Showing() && p.In(v.Rect) }

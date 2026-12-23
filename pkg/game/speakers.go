@@ -264,11 +264,12 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 	return r.SpeakerFace(speaker)
 }
 
-// entityAlive is the cast's state gate over this driver's own world: an id the
-// world no longer holds is not alive, which is the same answer a corpse gets
-// and the one a dialogue needs.
+// entityAlive is the cast's state gate over this driver's own world: a living
+// unit and a body that has only fallen answer (corpse stage 0 or 1,
+// DLG-PARTY-087); a body past that and an id the world no longer holds do not.
 func (mw *mapWorld) entityAlive(id sim.EntityID) bool {
-	return mw.world.EntityAlive(id)
+	e, ok := mw.world.Entity(id)
+	return ok && (e.Alive() || e.Decay <= sim.DecayFallen && !e.CorpseRemoved())
 }
 
 // playerFigureDir is the player's own figure directory, for the `MySex` and

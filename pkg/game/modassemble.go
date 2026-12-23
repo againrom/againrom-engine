@@ -25,8 +25,9 @@ func missionPageName(name string) bool {
 	}
 	prefixes := []string{eventPagePrefix}
 	for _, table := range tipTables {
-		if path, ok := table.MissionTip(1, 0); ok {
-			prefixes = append(prefixes, strings.TrimSuffix(filepath.Base(path), "00.txt"))
+		// A tip that is a section of the mission's text has no page file.
+		if tip, ok := table.MissionTip(1, 0); ok && tip.Section == "" {
+			prefixes = append(prefixes, strings.TrimSuffix(filepath.Base(tip.File), "00.txt"))
 		}
 	}
 	for _, prefix := range prefixes {

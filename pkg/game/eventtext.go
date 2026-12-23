@@ -576,5 +576,6 @@ func EventPart(payload []byte, n int, aud EventAudience) (string, bool) {
 // edition's tip table (TRIG-TIPS-087); false when the table has no mission
 // tips.
 func MissionTipPath(e base.Edition, mission, n int) (string, bool) {
-	return TipTable(e).MissionTip(mission, n)
+	t, ok := TipTable(e).MissionTip(mission, n)
+	return t.File, ok
 }

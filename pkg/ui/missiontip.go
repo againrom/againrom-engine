@@ -18,6 +18,8 @@ type missionTip struct {
 	dress      MissionTipDress
 	closePress latch.Latch
 	card       hudPicture[TipPanelView]
+	// open is set while the popup stands, which may be with no text.
+	open bool
 }
 
 // MissionTipDress is what the mission popup draws with: its tip table row's
@@ -48,19 +50,19 @@ func (v *Viewer) SetMissionTipDress(d MissionTipDress) {
 
 // ShowMissionTip shows text in the mission popup, replacing an open one.
 func (v *Viewer) ShowMissionTip(text string) {
-	v.mtip.text = text
+	v.mtip.text, v.mtip.open = text, true
 	v.mtip.closePress.Clear()
 }
 
 // ClearMissionTip deletes the mission popup.
 func (v *Viewer) ClearMissionTip() {
-	v.mtip.text = ""
+	v.mtip.text, v.mtip.open = "", false
 	v.mtip.closePress.Clear()
 }
 
 // MissionTip is the mission popup as it would draw now.
 func (v *Viewer) MissionTip() TipPanelView {
-	if v == nil || v.mtip.text == "" {
+	if v == nil || !v.mtip.open {
 		return TipPanelView{}
 	}
 	d := v.mtip.dress
@@ -75,6 +77,7 @@ func (v *Viewer) MissionTip() TipPanelView {
 	view := TipPanelView{
 		Rect:        d.Rect,
 		Text:        v.mtip.text,
+		Open:        true,
 		ToggleOn:    on,
 		CloseLabel:  d.CloseLabel,
 		ToggleLabel: d.ToggleLabel,

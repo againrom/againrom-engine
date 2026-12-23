@@ -2183,7 +2183,8 @@ func (m *missionNotices) noteTips(part int) {
 
 // raiseMissionTip is the dialogue's close on its last page: a nonzero stored
 // value shows that tip in the mission popup while TipsMode is set, replacing
-// an open one (TRIG-TIPS-087). The ROM2 dialogue is outside the claim.
+// an open one (TRIG-TIPS-087). The second game shows the section of the
+// mission's text, and an empty panel where it has none (R2-ENGINE-309).
 func (mw *mapWorld) raiseMissionTip() {
 	m := mw.mission
 	n := m.tips
@@ -2191,12 +2192,12 @@ func (mw *mapWorld) raiseMissionTip() {
 	if n == 0 || m.payload == nil || !mw.view.MissionTipsMode() {
 		return
 	}
-	path, ok := MissionTipPath(m.edition(), m.number, n)
+	tip, ok := TipTable(m.edition()).MissionTip(m.number, n)
 	if !ok {
 		return
 	}
-	text, ok := ReadShopTip(m.src, path, InstallTextCode(m.src, m.edition()))
-	if !ok {
+	text := readTipText(m.src, tip, InstallTextCode(m.src, m.edition()))
+	if text == "" && tip.Section == "" {
 		return
 	}
 	mw.view.ShowMissionTip(text)
