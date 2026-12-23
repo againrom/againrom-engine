@@ -77,7 +77,7 @@ func TestOriginalTerrainCostTable1115MalformedRegistry(t *testing.T) {
 		{"bad magic", badMagic},
 		{"unbounded node count", badCount},
 		{"root outside node table", synth.RegRaw(2, 1, 0, 1, []synth.RegRawNode{{Name: []byte("Terrain"), Kind: 1}}, nil)},
-		{"unsupported value type", synth.RegRaw(0, 1, 0, 1, []synth.RegRawNode{{Name: []byte("Terrain"), Kind: 8}}, nil)},
+		{"unsupported value type", synth.RegRaw(0, 1, 0, 1, []synth.RegRawNode{{Name: []byte("Terrain"), Kind: 12}}, nil)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := data.OriginalMapRegistry(tc.raw); err == nil {

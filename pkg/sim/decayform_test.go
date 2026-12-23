@@ -114,7 +114,7 @@ func TestUnmarshalRefusesTheDecayShapesNoTickCanLeave(t *testing.T) {
 		{"a stage of 5, which is removal and not a state", withByte(valid, dfRecord1+dfStageAt, 5)},
 		{"a stage at the top of its range", withByte(valid, dfRecord1+dfStageAt, 0xff)},
 		// The pairing rule, in both directions.
-		{"a stage on a living unit", withByte(valid, dfRecord0+dfStageAt, 1)},
+		{"a later stage on a living unit", withByte(valid, dfRecord0+dfStageAt, 2)},
 		{"no stage on a body", withByte(valid, dfRecord1+dfStageAt, 0)},
 		// And a dwell at a stage that owes none.
 		{"a dwell at the second stage",

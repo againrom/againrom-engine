@@ -133,7 +133,7 @@ func TestCheatActorUsesItsExactRowAndCompleteConstructor(t *testing.T) {
 		{"Named Creature", false, false, 64, 23, 2},
 		{"Named Creature", true, false, 64, 23, 2},
 		{"Named Person", false, true, 7, 30, 2},
-		{"Named Person", true, true, 7, 30, 2},
+		{"Named Person", true, true, sim.HeroTypeID(false, false), 30, 2},
 	} {
 		t.Run(tc.name+fmtBool(tc.hero), func(t *testing.T) {
 			e, pack, worn, err := CheatActor(tc.name, tc.hero, table, DifficultyNormal)

@@ -226,13 +226,13 @@ func TestPendingAttackOriginalImportKeepsDistinctVictimWords(t *testing.T) {
 }
 
 func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
-	for _, control := range []string{"nonzero stage", "zero progress", "unknown key", "same victim", "self victim", "no active cycle"} {
+	for _, control := range []string{"corpse stage", "zero progress", "unknown key", "same victim", "self victim", "no active cycle"} {
 		t.Run(control, func(t *testing.T) {
 			state := pendingVictimOriginalDocument()
 			record := &state.Document.Objects[0]
 			switch control {
-			case "nonzero stage":
-				savedObjectSetValue(record, "Stage", 1)
+			case "corpse stage":
+				savedObjectSetValue(record, "Stage", 2)
 			case "zero progress":
 				record.Raw[3].Bytes[9] = 0
 			case "unknown key":

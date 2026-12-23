@@ -29,7 +29,7 @@ func TestType9DecodesEveryHeaderFieldAndOrderedElement(t *testing.T) {
 		EnchantmentElement{Kind: 41, Low: 3, High: 8},
 		EnchantmentElement{Kind: 25, Low: 4, High: 4})
 	body = appendRecord(body, 0xaabbccdd, 9, 10, 0, 0, 0, 0)
-	m := &Map{TileMarkers: TileMarkers{Count: 2, Body: body}}
+	m := &Map{TileMarkers: TileMarkers{Count: 2, Body: body}, FormatVersion: enchantmentTagVersion}
 	m.present[9] = true
 	if err := m.decodeEnchantments(); err != nil {
 		t.Fatalf("decodeEnchantments: %v", err)

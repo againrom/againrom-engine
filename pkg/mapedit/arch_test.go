@@ -30,7 +30,7 @@ type nameTable map[string][]string
 // deliberately spread one file per setter family, so a reference moving between
 // files is a change worth declaring rather than a refactor to absorb silently.
 var almReferences = nameTable{
-	"editor.go/New":                         {"alm.FormatOf", "alm.OpenDocumentMap"},
+	"editor.go/New":                         {"alm.FormatOf", "alm.OpenDocumentMap", "alm.UnitRecordSize"},
 	"editor.go/" + fileScope:                {"alm.Format", "alm.Map", "alm.TextCodec"},
 	"editor.go/(*Editor).SetTextCodec":      {"alm.TextCodec"},
 	"editor.go/(*Editor).TextField":         {"alm.TextField"},

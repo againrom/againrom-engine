@@ -24,8 +24,9 @@ func TestPoison1164SignedCloudCrossesFallenAndSaves(t *testing.T) {
 	}
 	for _, current := range []*World{w, cold} {
 		e := current.entities[0]
-		if e.HP != 2 || e.Decay != DecayNone || e.Dwell != 0 || e.Defence != 40 || current.attached[0].Remaining != 119 {
-			t.Fatalf("signed -3 damage: HP%d decay%d dwell%d defence%d counter%d, want2/0/0/40/119", e.HP, e.Decay, e.Dwell, e.Defence, current.attached[0].Remaining)
+		// The raised body keeps its mark and halved defence (UNIT-699).
+		if e.HP != 2 || e.Decay != DecayFallen || e.Dwell != 192 || e.Defence != 20 || current.attached[0].Remaining != 119 {
+			t.Fatalf("signed -3 damage: HP%d decay%d dwell%d defence%d counter%d, want2/1/192/20/119", e.HP, e.Decay, e.Dwell, e.Defence, current.attached[0].Remaining)
 		}
 	}
 	if w.Hash() != cold.Hash() {
@@ -37,8 +38,8 @@ func TestPoison1164SignedCloudCrossesFallenAndSaves(t *testing.T) {
 		for range 7 {
 			Step(current, nil)
 		}
-		if e := current.entities[0]; e.HP != 4 || e.Defence != 40 || e.Decay != DecayNone {
-			t.Fatal("next input/pulse restored defence more than once", e)
+		if e := current.entities[0]; e.HP != 4 || e.Defence != 20 || e.Decay != DecayFallen {
+			t.Fatal("next input/pulse restored the raised body", e)
 		}
 	}
 	if w.Hash() != cold.Hash() {

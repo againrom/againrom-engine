@@ -842,7 +842,12 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 			out = append(out, strconv.FormatInt(e.registryChoices(condition, it, len(out)-1, p.def)[0].Value, 10))
 		case wpRegister, wpEntry:
 			n := p.def
-			register := it.registerText(func(k int) string { return out[k] })
+			register := it.registerText(func(k int) string {
+				if k < len(out) {
+					return out[k]
+				}
+				return ""
+			})
 			if c := e.documentChoices(p.kind, register, p.def); len(c) > 0 {
 				n = c[0].Value
 			}
@@ -907,7 +912,12 @@ func (e *MapEditor) documentChoices(kind wizParamKind, register string, value in
 // signature's role, the word the wizard's items name it by; 0 for any other.
 func (e *MapEditor) documentRole(condition bool, opcode, command uint32, s int) wizParamKind {
 	if sig, ok := e.doc.Script.Catalog.signature(condition, opcode, command); ok {
-		if k := presetFields[sig[s].Role].kind; k == wpRegister || k == wpEntry {
+		// A teleport's entry cell shares the role word with a register's entry.
+		k, register := presetFields[sig[s].Role].kind, false
+		for _, p := range sig {
+			register = register || presetFields[p.Role].kind == wpRegister
+		}
+		if k == wpRegister || k == wpEntry && register {
 			return k
 		}
 	}

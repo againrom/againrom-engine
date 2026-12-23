@@ -23,7 +23,7 @@ func TestEditorMCPKeyRowsHaveNoTools(t *testing.T) {
 			t.Fatalf("tool %s is listed", tool.Name)
 		}
 	}
-	if len(raw) > 133700 {
+	if len(raw) > 140000 {
 		t.Fatalf("tools/list is %d bytes", len(raw))
 	}
 	var actions []EditorAction

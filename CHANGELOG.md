@@ -151,7 +151,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission's question about a companion who is not with you is now answered as in the original game. A hero who comes without both companions therefore wins missions 52, 80 and 102 as they begin.
 - [BASE] A mage whose spell does nothing, for example because its target is gone, now rests after it as after any other spell; and a spell ordered while turning is given up if the mana runs short, instead of waiting without end.
 - [ROM2] Creatures with a weapon whose damage is counted in steps of fifteen now hit as hard as in the original, and another player's creature shows its damage without the weapon. A save of mission 77 is a plain .sav again.
-- [BASE] Gold held on the pointer stays there through Escape, F1-F3 and saving; some projectile colours follow the time of day; in the first game no key picks a portrait or difficulty on the first hero page.
+- [BASE] Gold held on the pointer stays there through Escape, F1-F3 and saving; some projectile colours follow the time of day.
 - [BASE] A dying unit that poison raises keeps its halved defence; in the second game an effect that followed a unit now freezes when that unit is gone.
 - [BASE] A hero who is still lying fallen when the mission is won now keeps the halved defence until the next mission or a change of equipment or training, as in the original. A character made with #summon hero now joins your party and goes on into town.
 - [BASE] The party's road on the world map now follows the original's count, so some journeys take another way and the trail can run into a short dead end.

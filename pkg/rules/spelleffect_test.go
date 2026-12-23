@@ -28,16 +28,16 @@ func TestTheFirstGameKeepsItsDriverArms(t *testing.T) {
 	}
 }
 
-// secondDriveClaims is R2-ENGINE-447's update switch, with 56 and 60 from
-// R2-ENGINE-992.
+// secondDriveClaims is R2-ENGINE-447's update switch; the following arms
+// write nothing without a target (R2-ENGINE-992, R2-ENGINE-5719).
 var secondDriveClaims = map[int32]EffectDrive{
 	23: {EffectStill, FrameCounter},
 	28: {EffectPath, FrameRamp}, 30: {EffectPath, FrameRamp},
 	54: {EffectStill, FrameCounterLess1},
-	16: {EffectFollow, FrameCounter}, 20: {EffectFollow, FrameCounter}, 24: {EffectFollow, FrameCounter},
-	34: {EffectFollow, FrameCounter}, 44: {EffectFollow, FrameCounter}, 46: {EffectFollow, FrameCounter},
-	48: {EffectFollow, FrameCounter}, 50: {EffectFollow, FrameCounter}, 62: {EffectFollow, FrameCounter},
-	64: {EffectFollow, FrameCounter}, 66: {EffectFollow, FrameCounter},
+	16: {EffectFollow, FrameFoundCounter}, 20: {EffectFollow, FrameFoundCounter}, 24: {EffectFollow, FrameFoundCounter},
+	34: {EffectFollow, FrameFoundCounter}, 44: {EffectFollow, FrameFoundCounter}, 46: {EffectFollow, FrameFoundCounter},
+	48: {EffectFollow, FrameFoundCounter}, 50: {EffectFollow, FrameFoundCounter}, 62: {EffectFollow, FrameFoundCounter},
+	64: {EffectFollow, FrameFoundCounter}, 66: {EffectFollow, FrameFoundCounter},
 	56: {EffectFollow, FrameFoundCounter}, 60: {EffectFollow, FrameFoundCounter},
 	10: {}, 12: {}, 13: {}, 18: {}, 40: {},
 }
