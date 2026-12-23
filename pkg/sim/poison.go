@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 // ANIM-074: Token8 uses its own direct HP writer. The signed water protection
 // is not clamped, and zero protection bypasses the rounding conversion.
 func poisonDamage(magnitude, protection int32) int64 {
@@ -23,7 +25,7 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	// MaxHP. The ordinary presentation delta sees no hit for a computed zero.
 	before := w.entities[target].HP
 	previous := w.entities[target]
-	w.entities[target].setCurrentHealth(w.entities[target].HP - int32(damage))
+	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)
 	// Native zero-crossing policy is shared with Heal/property writes: signed

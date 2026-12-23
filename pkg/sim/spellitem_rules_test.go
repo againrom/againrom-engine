@@ -329,17 +329,15 @@ func TestChargesOnlyStatSpellRepeatsUnrecordedAndRecomputeBoundsInBothGames(t *t
 			spRunCast(w, Cast(1, 2, 5))
 		}
 		got = spAt(t, w, 2)
-		if got.Mind != 100 || got.NativeBasis.Modifier[2] != 75 {
-			t.Fatalf("at 5th cast: Mind=%d mod=%d, want 100/75", got.Mind, got.NativeBasis.Modifier[2])
+		if got.Mind != 105 || got.NativeBasis.Modifier[2] != 75 {
+			t.Fatalf("at 5th cast: Mind=%d mod=%d, want 105/75", got.Mind, got.NativeBasis.Modifier[2])
 		}
 		for range 4 {
 			spRunCast(w, Cast(1, 2, 5))
 		}
 		got = spAt(t, w, 2)
-		mod := byte(135)
-		wantCap := w.rules.StatClamp() + int32(int8(mod))
-		if got.NativeBasis.Modifier[2] != mod || got.Mind != wantCap {
-			t.Fatalf("after modifier wrap: Mind=%d mod=%d, want %d/135", got.Mind, got.NativeBasis.Modifier[2], wantCap)
+		if got.Mind != 165 {
+			t.Fatalf("past the modifier's byte: Mind=%d, want 165", got.Mind)
 		}
 
 		savedTarget := spEnt(2, 5, 4)

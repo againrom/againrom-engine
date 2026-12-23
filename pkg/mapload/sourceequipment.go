@@ -50,7 +50,7 @@ func changeSourceHuman(p PartyMember, r sim.Rules, change func(data.HumanState) 
 	}
 	s := p.Carry.LiveLoad
 	h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator).WithRules(r)
-	h.Weight, h.Load, h.Capacity = uint16(s.Inventory.OwnWeight), uint16(s.Load), uint16(s.Capacity)
+	h.Weight, h.Load, h.Capacity = uint16(s.Inventory.OwnWeight), uint16(s.Load), s.Capacity
 	n, err := change(h)
 	if err != nil {
 		return p, err
@@ -62,7 +62,7 @@ func changeSourceHuman(p PartyMember, r sim.Rules, change func(data.HumanState) 
 		out.Carry.SkillXP[i] = int32(xp)
 	}
 	if out.Saved != nil {
-		out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = int32(int16(n.Health)), int32(int16(n.HealthMax)), int32(int16(n.Mana)), int32(int16(n.ManaMax))
+		out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = n.Health, n.HealthMax, n.Mana, n.ManaMax
 	}
 	out.RetireOriginalHuman()
 	return out, nil

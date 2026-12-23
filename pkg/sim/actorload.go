@@ -72,8 +72,8 @@ func (s ActorLoadSnapshot) Validate() error {
 	if !s.Inventory.Present {
 		return fmt.Errorf("sim: live actor load lacks bookkeeping")
 	}
-	if s.Load != int32(int16(s.Load)) || s.Capacity != int32(int16(s.Capacity)) {
-		return fmt.Errorf("sim: original actor load/capacity exceeds signed word")
+	if s.Load != int32(int16(s.Load)) {
+		return fmt.Errorf("sim: original actor load exceeds signed word")
 	}
 	if s.Movement.Present && (s.Movement.Load != s.Load || s.Movement.Capacity != s.Capacity || s.Movement.NativeSpeed != s.Speed) {
 		return fmt.Errorf("sim: current load movement disagrees with actor")
@@ -158,10 +158,9 @@ func (w *World) RestoreActorLoad(id EntityID, s ActorLoadSnapshot) error {
 	s.apply(&w.entities[i])
 	if s.Inventory.Source.Class != 0 {
 		w.publishSource(i, s.Inventory.Source)
-		// Publishing decodes both words as signed 16-bit values. A current
-		// value that is wider than its word keeps its high bits while the
-		// source still carries the same words.
-		if e, stats := &w.entities[i], s.Inventory.Source.Stats; uint16(hp) == stats[8] && uint16(maxHP) == stats[9] {
+		// A current value wider than its word stays while the source carries
+		// that value's words, in the form SAVE writes or an older one's low bits.
+		if e, stats := &w.entities[i], s.Inventory.Source.Stats; heldByWord(hp, stats[8]) && heldByWord(maxHP, stats[9]) {
 			e.HP, e.MaxHP = hp, maxHP
 		}
 	}

@@ -142,7 +142,7 @@ func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 // is rebuilt rather than filtered in place, so a World copy sharing it is
 // untouched.
 func (w *World) removeBuildingCastersOn(s *Structure, value int32) {
-	if len(w.buildingCasters) == 0 || s.MaxHealth == 0 || uint16(value) < s.Field42 ||
+	if len(w.buildingCasters) == 0 || s.MaxHealth == 0 || uint16(min(value, 1<<16-1)) < s.Field42 ||
 		value <= 0 && w.game.buildingCasters.releaseNeedsDamage {
 		return
 	}

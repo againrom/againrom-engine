@@ -1,6 +1,10 @@
 package sav
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/intmath"
+)
 
 // ActorBasis retains the complete reached derive input on the owner graph.
 // Reading it performs no derive and does not infer a template from a type ID.
@@ -11,6 +15,8 @@ type ActorBasis struct {
 	Experience                       uint32
 	Human                            CityHuman
 	Reach, AttackCharge, AttackRelax uint8
+	// Damage is the base and spread the two damage bytes state.
+	Damage [2]int32
 
 	// Token18 is the Token head's own +0x18 word (Unit+0x18 = Token+0x18,
 	// SAV-636), a 16-bit recipient publication mask the original's located
@@ -45,6 +51,18 @@ func actorBasis(r *Record, players []*Record) (*ActorBasis, error) {
 	return b, nil
 }
 
+// damage is the one reading of an actor record's damage base and spread.
+func (r *Record) damage() [2]int32 {
+	base, spread := int32(r.Raw["UA6"][damageAt]), int32(r.Raw["UA6"][damageAt+1])
+	if r.Class == "Unit" && r.prof.DamageFifteens() {
+		base, spread = intmath.FromFifteens(byte(base), byte(spread))
+	}
+	return [2]int32{base, spread}
+}
+
+// damageAt is where the damage pair lies in the attack block.
+const damageAt = 14
+
 func actorBasisFields(r *Record) (*ActorBasis, error) {
 	if len(r.Raw["UA6"]) != 24 || len(r.Raw["UBE"]) != 22 || len(r.Raw["U114"]) != 24 || len(r.Raw["UD4"]) != 64 || len(r.Raw["U154"]) != 180 {
 		return nil, fmt.Errorf("sav: actor %d has incomplete derive basis", r.Off)
@@ -58,6 +76,7 @@ func actorBasisFields(r *Record) (*ActorBasis, error) {
 	h.Fighter, h.HasSpellbook, h.TypeID = r.value("U4C")&4 == 0, r.value("HasSpellbook") != 0, uint16(r.value("T0E"))
 	h.InventoryWeight = int32(r.value("Inventory20"))
 	copy(h.Fields.Attack[:], r.Raw["UA6"])
+	b.Damage = r.damage()
 	copy(h.Fields.Base[:], r.Raw["U114"])
 	copy(h.Fields.Defence[:], r.Raw["UBE"])
 	copy(h.Fields.Modifier[:], r.Raw["UD4"])

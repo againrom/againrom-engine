@@ -59,7 +59,7 @@ func assertInitialBase(t *testing.T, e sim.Entity, prefix [22]byte, body uint16,
 			t.Errorf("unestablished constructor tail Base[%d] became known", i)
 		}
 	}
-	if !b.BodyPresent || !b.BodyKnown || b.Body != body {
+	if !b.BodyPresent || !b.BodyKnown || b.Body != int32(body) {
 		t.Errorf("Body = present:%v known:%v value:%d, want true/true/%d", b.BodyPresent, b.BodyKnown, b.Body, body)
 	}
 	assertInitialModifier(t, e, modifier)

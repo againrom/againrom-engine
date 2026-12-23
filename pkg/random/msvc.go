@@ -37,8 +37,9 @@ func (r *MSVC) Range(n int32) int32 {
 }
 
 // RangeOf is the range wrapper's arithmetic over a value already drawn; a
-// negative n gives a value in n+2..0 (R2-ENGINE-4702).
-func RangeOf(raw, n int32) int32 { return int32(uint32(raw)*uint32(n+1)) / 32768 }
+// negative n gives a value in n+2..0 (R2-ENGINE-4702). The product is whole
+// for every n.
+func RangeOf(raw, n int32) int32 { return int32(int64(raw) * (int64(n) + 1) / 32768) }
 
 // RangeFrom1 is the wrapper that passes n-1 and adds 1 (MAGIC-284); n = 1
 // answers 1 without a draw.

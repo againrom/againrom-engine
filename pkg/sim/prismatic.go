@@ -147,11 +147,11 @@ func (w *World) castSpan(ci int, rule SpellRule, power int32) (uint8, int32) {
 	if rule.School < skillSlots {
 		level = int32(int16(caster.Skill[rule.School]))
 	}
-	mind := int32(int16(caster.Mind))
+	mind := min(caster.Mind, 1<<15-1)
 	p := spellPowerUnder(w.rules, rule, level, mind)
 	radius := uint8(spellRangeOf(w.rules, rule, p, rangeRecord))
 	if !rule.itemCast {
-		power = int32(uint8(max(level+mind-30, 0)))
+		power = min(max(level+mind-30, 0), 255)
 	}
 	return radius, power
 }

@@ -25,6 +25,9 @@ func ReadDocumentCharacters(data DocumentData, indices []uint16) ([]DocumentChar
 	for i, r := range data.Objects {
 		objects[i] = newRecord(r.Class, 0, 0)
 		objects[i].Index = uint16(i + 1)
+		if data.Game == SecondGame.Game {
+			objects[i].prof = SecondGame
+		}
 	}
 	for i, r := range data.Objects {
 		if err := documentRecordFromData(r, objects[i], objects, false, 0); err != nil {

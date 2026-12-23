@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -624,7 +625,7 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 		}
 	}
 	if e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
-		source.Stats[0] = e.NativeBasis.Body
+		source.SetNumber(sim.NumberBody, e.NativeBasis.Body)
 	}
 	for n := range source.Attack {
 		if e.NativeBasis.AttackByteKnown(n) {
@@ -650,9 +651,15 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 	if e.NativeClass.Present {
 		source.Fighter = e.NativeClass.Fighter
 	}
-	values := map[int]int32{1: e.Reaction, 2: e.Mind, 3: e.Spirit, 4: e.SpeedWord(), 5: int32(e.ActorLoad.OwnWeight), 6: e.Load, 7: e.Capacity, 8: e.HP, 9: e.MaxHP, 10: e.HealthRegenPeriod, 11: e.Mana, 12: e.MaxMana, 13: e.ManaRegenPeriod}
-	for i, v := range values {
-		source.Stats[i] = uint16(v)
+	for i, v := range map[int]int32{4: e.SpeedWord(), 5: int32(e.ActorLoad.OwnWeight), 6: e.Load, 10: e.HealthRegenPeriod, 13: e.ManaRegenPeriod} {
+		source.Stats[i] = intmath.Word(v)
+	}
+	for n, v := range map[sim.SourceNumber]int32{sim.NumberReaction: e.Reaction, sim.NumberMind: e.Mind, sim.NumberSpirit: e.Spirit,
+		sim.NumberCapacity: e.Capacity, sim.NumberHealth: e.HP, sim.NumberHealthMax: e.MaxHP, sim.NumberMana: e.Mana, sim.NumberManaMax: e.MaxMana,
+		sim.NumberToHit: e.ToHit, sim.NumberDamageBase: e.DamageBase, sim.NumberDamageSpread: e.DamageSpread,
+		sim.NumberDefence: e.Defence, sim.NumberAbsorption: e.Absorption,
+		sim.NumberModHealthRegeneration: e.HealthRegeneration, sim.NumberModManaRegeneration: e.ManaRegeneration} {
+		source.SetNumber(n, v)
 	}
 	if !e.ActorLoad.Present && e.NativeBasis.ScalarIsKnown(sim.ScalarU8E) {
 		source.Stats[5] = uint16(e.NativeBasis.Scalars[sim.ScalarU8E])
@@ -685,8 +692,7 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 	if source.Class == 2 || e.NativeBasis.ScalarIsKnown(sim.ScalarU130) {
 		source.Experience = e.SkillExperienceTotal()
 	}
-	binary.LittleEndian.PutUint16(source.Attack[:], uint16(e.ToHit))
-	source.Attack[14], source.Attack[15], source.Attack[16] = uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot
+	source.Attack[16] = e.XPSlot
 	source.Attack[17], source.Attack[18] = e.SecondBase, e.SecondSpread
 	source.Attack[19], source.Attack[20], source.Attack[21] = e.SecondaryDamage.Base, e.SecondaryDamage.Spread, 0
 	if e.SecondaryDamage.Base != 0 || e.SecondaryDamage.Spread != 0 {
@@ -697,16 +703,12 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 			}
 		}
 	}
-	binary.LittleEndian.PutUint16(source.Defence[:], uint16(e.Defence))
-	binary.LittleEndian.PutUint16(source.Defence[2:], uint16(e.Absorption))
 	for i, v := range e.Protection {
-		binary.LittleEndian.PutUint16(source.Defence[6+2*i:], uint16(v))
+		binary.LittleEndian.PutUint16(source.Defence[6+2*i:], intmath.Word(v))
 		source.Defence[17+i] = e.Resistance[i]
 	}
 	source.MoverSpeed, source.Sight = uint8(e.RotationSpeed), e.SightWord(source.Class == 2)
 	source.Reach, source.AttackCharge, source.AttackRelax, source.EquipmentRuntimePresent = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax), true
-	binary.LittleEndian.PutUint16(source.Modifier[10:], uint16(e.HealthRegeneration))
-	binary.LittleEndian.PutUint16(source.Modifier[14:], uint16(e.ManaRegeneration))
 	return source
 }
 

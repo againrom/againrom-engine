@@ -15,16 +15,16 @@ func TestCurrentTownSavedPoolsPresenceAndZero(t *testing.T) {
 	unit := sav.CityUnitData{Token: make([]byte, 37)}
 	for _, present := range []bool{false, true} {
 		p.Saved = nil
-		want := [6]uint16{uint16(hp), uint16(d.HealthMax), uint16(mp), uint16(d.ManaMax), 100, 50}
+		want := [6]int32{hp, d.HealthMax, mp, d.ManaMax, 100, 50}
 		if present {
 			p.Saved = &mapload.Saved{HP: 17, MaxHP: 257}
-			want = [6]uint16{17, 257, 0, 0, 0, 0}
+			want = [6]int32{17, 257, 0, 0, 0, 0}
 		}
 		h, err := nativeCityHumanFromDerived(p, nil, unit, d, hp, mp)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := [6]uint16{h.Health, h.HealthMax, h.Mana, h.ManaMax, h.HealthPeriod, h.ManaPeriod}
+		got := [6]int32{h.Health, h.HealthMax, h.Mana, h.ManaMax, int32(h.HealthPeriod), int32(h.ManaPeriod)}
 		if got != want {
 			t.Fatalf("Saved present=%v got %v want %v", present, got, want)
 		}

@@ -50,7 +50,7 @@ func TestSourceActor1110MissingRuleFreezesTimerBeforeAnyMutation(t *testing.T) {
 }
 
 func TestSourceActor1110NativeRecordShapeAndCorruptFlags(t *testing.T) {
-	if binary.Size(SourceActor{}) != 209 {
+	if binary.Size(SourceActor{}) != 209+4*int(SourceNumbers) {
 		t.Fatal("source record width drift")
 	}
 	w := cbWorld(t, 1, skAwarder(1, 1))

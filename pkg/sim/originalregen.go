@@ -1,12 +1,18 @@
 package sim
 
+import (
+	"math"
+
+	"againrom/pkg/intmath"
+)
+
 // regenerateOriginalCurrent consumes the restored words, not a re-derived
 // sheet. SAV-REGENWIDTH-528 through SAV-REGENWIRE-532 establish the local
 // arithmetic and health-before-mana order. Original post-load clock origin,
 // state-16 lifetime and callbacks remain explicit DIV-738/1016 limits.
 func (w *World) regenerateOriginalCurrent(i int, health bool, manaPart, healthPart regenPart) {
 	e := &w.entities[i]
-	if LifeDecaying.Holds(int64(int16(e.HP)), 0, false) {
+	if LifeDecaying.Holds(int64(e.HP), 0, false) {
 		return
 	}
 	rate := e.regenerationRate(w.tick)
@@ -28,18 +34,17 @@ func (w *World) regenerateOriginalCurrent(i int, health bool, manaPart, healthPa
 	}
 }
 
-// regenerateCurrentWord has signed-word reads, wrapping dword products and
-// accumulator, truncating division, then byte/word stores before the signed
-// upper bound. In particular it neither normalizes negative remainders nor
-// clamps below zero. Conversion happens at reads even while an untouched SAV
-// pool still carries its original u16 magnitude (DIV-634).
+// regenerateCurrentWord has a truncating division, then a byte store before
+// the signed upper bound. In particular it neither normalizes negative
+// remainders nor clamps below zero. The original's words and dword products
+// are whole here (DIV-7018).
 func regenerateCurrentWord(cur *int32, maximum, period int32, rest *uint8, factor, modifier, rate int32) {
 	regenerateCurrentPart(cur, maximum, period, rest, factor, modifier, rate, regenPart{})
 }
 
 // regenerateCurrentPart adds one part of the gain.
 func regenerateCurrentPart(cur *int32, maximum, period int32, rest *uint8, factor, modifier, rate int32, part regenPart) {
-	c, m, p := int32(int16(*cur)), int32(int16(maximum)), int32(int16(period))
+	c, m, p := *cur, maximum, int32(int16(period))
 	if c >= m {
 		return
 	}
@@ -48,17 +53,17 @@ func regenerateCurrentPart(cur *int32, maximum, period int32, rest *uint8, facto
 	if p == 0 {
 		return
 	}
-	product := m * factor * (int32(int16(modifier)) + 100) * rate
-	gain := product / p
-	part32, apply := part.step(int64(gain), int64(c*100+int32(*rest)))
+	product := int64(m) * int64(factor) * int64(intmath.Add32(modifier, 100))
+	if product > math.MaxInt64/int64(rate) || product < math.MinInt64/int64(rate) {
+		regenerateWide(cur, m, p, rest, product, rate, part)
+		return
+	}
+	base := int64(c)*100 + int64(*rest)
+	gain, apply := part.step(product*int64(rate)/int64(p), base)
 	if !apply {
 		return
 	}
-	gain = int32(part32)
-	acc := c*100 + int32(*rest) + gain
+	acc := base + max(-1<<62, min(gain, 1<<62))
 	*rest = uint8(acc % 100)
-	*cur = int32(int16(acc / 100))
-	if *cur > m {
-		*cur = m
-	}
+	*cur = min(intmath.Clamp32(acc/100), m)
 }

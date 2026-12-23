@@ -57,7 +57,7 @@ func TestCurrentHealthAdmissionAnchorsAndBounds(t *testing.T) {
 		})
 	}
 	for _, widths := range [][]sim.ActorNumericResidue{
-		{{Field: 0, Wire: 65535, Lift: 0}}, {{Field: 0, Wire: 65536, Lift: 65536}}, {{Field: 0, Wire: 65535, Lift: 1}}, {{Field: 0, Wire: 65535, Lift: 1 << 32}},
+		{{Field: 0, Wire: 65535, Lift: 0}}, {{Field: 0, Wire: 65536, Lift: 65536}}, {{Field: 0, Wire: 65535, Lift: 1 << 32}},
 		{{Field: 0, Wire: 65535, Lift: 65536}, {Field: 0, Wire: 65535, Lift: 65536}}, {{Field: 1, Wire: 0, Lift: -1 << 32}},
 	} {
 		state := currentHealthAdmissionFixture(t, 65535, 0, widths)

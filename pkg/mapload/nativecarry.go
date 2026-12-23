@@ -50,7 +50,7 @@ func updateNativePartyHistory(before PartyMember, p *PartyMember, t *Table, deri
 	if derive {
 		d, _, _ := PartyDisplayWithTable(*p, t)
 		if p.Hero.Body != before.Hero.Body {
-			history.Basis = history.Basis.WithBody(uint16(d.Body))
+			history.Basis = history.Basis.WithBody(d.Body)
 		}
 		if history.Basis.BasePresent {
 			for slot := 1; slot < len(p.Hero.Skill); slot++ {
@@ -60,9 +60,7 @@ func updateNativePartyHistory(before PartyMember, p *PartyMember, t *Table, deri
 			}
 		}
 		if history.Basis.ModifierPresent {
-			binary.LittleEndian.PutUint16(history.Basis.Modifier[10:], uint16(d.HealthRegeneration))
-			binary.LittleEndian.PutUint16(history.Basis.Modifier[14:], uint16(d.ManaRegeneration))
-			history.Basis.ModifierKnown |= uint64(3)<<10 | uint64(3)<<14
+			history.Basis = history.Basis.WithModifierWord(10, d.HealthRegeneration).WithModifierWord(14, d.ManaRegeneration)
 		}
 	}
 	p.Carry.NativeHistory = &history

@@ -20,6 +20,9 @@ type SourceEquipment struct {
 	Definition                    SourceWeaponDefinition
 	Spell                         SourceItemSpell
 	EffectsUnsupported            bool
+	// Wide keeps the whole value of a number its byte or word is too narrow
+	// for, read and written through Number and SetNumber.
+	Wide [ItemNumbers]int32
 }
 
 func (s SourceEquipment) Validate() error {

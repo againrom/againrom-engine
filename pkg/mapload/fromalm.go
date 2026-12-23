@@ -987,7 +987,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		kind, main := RowActorKind(true, Resolve(u, t).Index, t)
 		return spawnBlock{class: class, health: der.HealthMax, hp: hp, hpSet: true, domain: domainForCode(h.MovementType),
 			kindWord: kind, mainSkill: main,
-			nativeBasis: nativeBasis.WithBody(uint16(der.Body)),
+			nativeBasis: nativeBasis.WithBody(der.Body),
 			nativeClass: sim.NativeClass{Present: true, Fighter: h.Profile().Fighter},
 			humanoid:    true,
 			// The row's speed and sight move with a stored Reaction and Mind
@@ -1065,7 +1065,7 @@ func unitRowBlock(class int32, index int, def data.UnitDef, worn [sim.EquipSlots
 	nativeBasis := nativeInitialModifier(nativeInitialBase(nil), &worn, t, skill[0], false, true)
 	kind, _ := RowActorKind(false, index, t)
 	return spawnBlock{class: class, health: def.HealthMax, domain: domainFor(def), kindWord: kind,
-		nativeBasis: nativeBasis.WithBody(uint16(def.Body)),
+		nativeBasis: nativeBasis.WithBody(def.Body),
 		speed:       def.Speed, sight: sightOf(def.ScanRange), seeInvisible: t.detector(def), dying: def.DyingTime,
 		withdraw: def.Withdraw, wimpy: def.Wimpy,
 		combat: def.Combat(), protection: def.Protection,

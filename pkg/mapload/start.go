@@ -1083,7 +1083,7 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 		Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
 		XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
 		Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: p.SuppressCorpseLoot,
-		NativeBasis:    nativeBasis.WithBody(uint16(d.Body)),
+		NativeBasis:    nativeBasis.WithBody(d.Body),
 		NativeClass:    sim.NativeClass{Present: true, Fighter: p.Profile.Fighter},
 		NativeTraining: sim.NativeTraining{Present: true, Levels: p.Hero.Skill},
 	}

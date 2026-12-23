@@ -1,7 +1,5 @@
 package sim
 
-import "encoding/binary"
-
 // UpdateNativeEquipmentBasis shares local raw events with fresh constructors.
 // It changes no live sheet, inventory, spell child or actor admission.
 func UpdateNativeEquipmentBasis(basis NativeActorBasis, item ItemInstance, operation NativeModifierEquipmentOperation, general int32, humanoid bool, class NativeClass, build BuildRules) NativeActorBasis {
@@ -25,8 +23,7 @@ func nativeModifierEffectDelta(e *Entity, kind EffectKind, amount int32) {
 		if kind == EffectManaRegeneration {
 			at, value = 14, e.ManaRegeneration
 		}
-		binary.LittleEndian.PutUint16(b.Modifier[at:], uint16(value))
-		b.ModifierKnown |= uint64(3) << at
+		*b = b.WithModifierWord(at, value)
 		return
 	}
 	if amount == 0 {
@@ -50,8 +47,7 @@ func nativeModifierEffectDelta(e *Entity, kind EffectKind, amount int32) {
 	for n := range r.Known {
 		r.Known[n] = b.ModifierByteKnown(n)
 	}
-	operand := uint16(amount * scale)
-	r.wordDelta(at, [2]byte{byte(operand), byte(operand >> 8)}, [2]bool{true, true}, 1)
+	r.wideDelta(at, int64(amount)*int64(scale), true)
 	b.Modifier = r.Value
 	for n := at; n < at+2; n++ {
 		if !r.Known[n] {

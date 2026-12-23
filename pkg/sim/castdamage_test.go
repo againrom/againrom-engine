@@ -199,8 +199,8 @@ func TestFireSacrificeKeepsLowBytesWithoutLowerClamp(t *testing.T) {
 	}{
 		{40, 20, 50, 60, 50},
 		{200, 100, 0, 255, 45},
-		{-5, 0, 30, 251, 30},    // sum -5: base byte 251, spread 30.
-		{65531, 0, 30, 251, 30}, // the HP word read signed is -5.
+		{-5, 0, 30, 251, 30},     // sum -5: base byte 251, spread 30.
+		{65531, 0, 30, 255, 255}, // a health past the word is whole.
 		{400, 300, 100, 255, 255},
 	} {
 		base, spread := sacrificeDamage(Entity{HP: tc.hp, Mana: tc.mana}, tc.power)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 )
 
@@ -153,13 +154,17 @@ func (w *World) UnequipSource(id EntityID, slot int, toPack bool, operations ...
 	return item, true
 }
 
+// sourceWordAdd adds to a signed word that no wide number covers; the sum
+// stops at the word's ends.
 func sourceWordAdd(b []byte, off int, amount int32) {
-	binary.LittleEndian.PutUint16(b[off:], binary.LittleEndian.Uint16(b[off:])+uint16(amount))
+	binary.LittleEndian.PutUint16(b[off:], intmath.Word(intmath.Add32(int32(int16(binary.LittleEndian.Uint16(b[off:]))), amount)))
 }
 
+// sourceDefenceAdd adds the protections and resistances of an item's defence
+// block; its defence and absorption are wide numbers.
 func sourceDefenceAdd(dst []byte, item [22]byte, sign int32) {
-	for off := 0; off < 16; off += 2 {
-		sourceWordAdd(dst, off, sign*int32(binary.LittleEndian.Uint16(item[off:])))
+	for off := 4; off < 16; off += 2 {
+		sourceWordAdd(dst, off, sign*int32(int16(binary.LittleEndian.Uint16(item[off:]))))
 	}
 	for off := 16; off < 22; off++ {
 		dst[off] += byte(sign * int32(item[off]))
@@ -257,9 +262,9 @@ func (w *World) sourceWeaponFields(i int, item ItemInstance, sign int32) bool {
 	s, q := w.entities[i].SourceNow(), item.SourceEquipment
 	d := q.Definition
 	if d.AttackType < 10 {
-		s.Modifier[32] += byte(sign * int32(q.Attack[14]))
-		s.Modifier[33] += byte(sign * int32(q.Attack[15]))
-		sourceWordAdd(s.Modifier[:], 42, sign*int32(binary.LittleEndian.Uint16(q.Defence[:])))
+		s.AddNumber(NumberModDamageBase, sign*q.Number(ItemDamageBase))
+		s.AddNumber(NumberModDamageSpread, sign*q.Number(ItemDamageSpread))
+		s.AddNumber(NumberModDefence, sign*q.Number(ItemDefence))
 		if sign > 0 {
 			copy(s.Modifier[37:40], q.Attack[19:22])
 		} else {
@@ -274,9 +279,9 @@ func (w *World) sourceWeaponFields(i int, item ItemInstance, sign int32) bool {
 		}
 	}
 	if sign > 0 && d.AttackType >= 10 {
-		copy(s.Modifier[18:20], s.Attack[2:4]) // General assignment, not addition
+		s.SetNumber(NumberModToHit, int32(int16(binary.LittleEndian.Uint16(s.Attack[2:])))) // General assignment, not addition
 	} else {
-		sourceWordAdd(s.Modifier[:], 18, sign*int32(binary.LittleEndian.Uint16(q.Attack[:])))
+		s.AddNumber(NumberModToHit, sign*q.Number(ItemToHit))
 	}
 	s.Attack[16] = 0
 	if sign > 0 && d.AttackType < 10 {
@@ -287,9 +292,14 @@ func (w *World) sourceWeaponFields(i int, item ItemInstance, sign int32) bool {
 }
 
 func (w *World) sourceEquipmentDefence(i int, item ItemInstance, sign int32) {
-	s := w.entities[i].SourceNow()
-	sourceDefenceAdd(s.Modifier[42:], item.SourceEquipment.Defence, sign)
-	sourceDefenceAdd(s.Defence[:], item.SourceEquipment.Defence, sign)
+	s, q := w.entities[i].SourceNow(), item.SourceEquipment
+	defence, absorption := sign*q.Number(ItemDefence), sign*q.Number(ItemAbsorption)
+	s.AddNumber(NumberModDefence, defence)
+	s.AddNumber(NumberModAbsorption, absorption)
+	s.AddNumber(NumberDefence, defence)
+	s.AddNumber(NumberAbsorption, absorption)
+	sourceDefenceAdd(s.Modifier[42:], q.Defence, sign)
+	sourceDefenceAdd(s.Defence[:], q.Defence, sign)
 	w.publishSourceDerived(i, s)
 }
 

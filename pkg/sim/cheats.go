@@ -162,7 +162,9 @@ func (w *World) CheatCurse(hero EntityID) bool {
 	if e.ActorLoad.Source.Class != 0 {
 		s := e.SourceNow()
 		s.Experience = 0
-		s.Stats[0], s.Stats[1], s.Stats[2], s.Stats[3] = 10, 10, 10, 1
+		for n, v := range [...]int32{10, 10, 10, 1} {
+			s.SetNumber(SourceNumber(n), v)
+		}
 		if s.Class != 2 || n.sourceDerive == nil {
 			return false
 		}

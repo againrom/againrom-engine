@@ -887,10 +887,10 @@ func (w *World) recomputeLayerCells(keys []uint16) {
 }
 
 // sacrificeDamage is Fire Sacrifice's pair from the caster's signed HP and
-// mana words: base min(sum, 255), spread min(min(sum+power, 512)-base, 255),
+// mana: base min(sum, 255), spread min(min(sum+power, 512)-base, 255),
 // with no lower clamp, each kept as its low byte (MAGIC-302).
 func sacrificeDamage(caster Entity, power uint16) (int32, int32) {
-	total := int64(int16(caster.HP)) + int64(int16(caster.Mana))
+	total := int64(caster.HP) + int64(caster.Mana)
 	base := min(255, total)
 	spread := min(255, min(512, total+int64(power))-base)
 	return int32(uint8(base)), int32(uint8(spread))
@@ -1017,12 +1017,9 @@ func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 		damage = max(int32(base)+w.uniform(int32(spread))-5, 0)
 	}
 	w.removeBuildingCastersOn(s, damage)
-	// Subtract as a word, then clamp a negative signed word. Do not refuse
-	// HP zero: retained aliases still reach the resolver on later visits.
-	s.Field42 -= uint16(damage)
-	if int16(s.Field42) < 0 {
-		s.Field42 = 0
-	}
+	// Do not refuse HP zero: retained aliases still reach the resolver on
+	// later visits.
+	s.Field42 = uint16(max(0, intmath.Add32(int32(int16(s.Field42)), -damage)))
 }
 
 // answerAreaBlow is a blow row's answer on victim ti from caster ci (an index,

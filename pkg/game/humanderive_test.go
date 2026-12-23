@@ -34,7 +34,7 @@ type humanRouteDiff struct {
 }
 
 // nativeHumanState is the stored-state form of a native case: each stat word
-// as an effect writes it (the stat plus its bonus, at most 100) with the bonus
+// as an effect writes it (the stat plus its bonus) with the bonus
 // in the cap byte, the trained levels in the maintained block, the worn
 // items' and the weapon's additive terms in the modifier block.
 // It derives under the loadout's rules, the table's, as the native city
@@ -43,9 +43,9 @@ func nativeHumanState(c humanRouteCase, d data.Derived) data.HumanState {
 	mod := c.loadout.Mod
 	base := [4]int32{c.hero.Body, c.hero.Reaction, c.hero.Mind, c.hero.Spirit}
 	bonus := [4]int32{mod.Body, mod.Reaction, mod.Mind, mod.Spirit}
-	var stat [4]uint16
+	var stat [4]int32
 	for i := range base {
-		stat[i] = uint16(min(min(base[i], c.loadout.Rules.StatClamp())+bonus[i], 100))
+		stat[i] = base[i] + bonus[i]
 	}
 	h := data.HumanState{Body: stat[0], Reaction: stat[1], Mind: stat[2], Spirit: stat[3],
 		Fighter: c.profile.Fighter, TypeID: 0x21, Experience: uint32(d.Experience), InventoryWeight: 2 * c.load}
@@ -56,7 +56,7 @@ func nativeHumanState(c humanRouteCase, d data.Derived) data.HumanState {
 		h.ManaMax = 1
 	}
 	for i := range bonus {
-		h.Modifier.StatCap[i] = int8(bonus[i])
+		h.Modifier.StatCap[i] = bonus[i]
 	}
 	h.Attack.Skill[0] = uint16(c.hero.Skill[0])
 	for i := range h.Base.Skill {
@@ -69,10 +69,10 @@ func nativeHumanState(c humanRouteCase, d data.Derived) data.HumanState {
 	h.Attack.Active = uint8(d.Combat.SkillSlot)
 	weapon := data.FoldWeapon(data.Combat{}, c.loadout.Weapon, c.hero.Skill[0])
 	m := &h.Modifier
-	m.Speed, m.HealthMax, m.ManaMax, m.Sight = uint16(mod.Speed), uint16(mod.HealthMax), uint16(mod.ManaMax), uint16(mod.Sight*256)
-	m.Attack.ToHit = uint16(mod.ToHit + weapon.ToHit)
-	m.Attack.DamageBase, m.Attack.DamageSpread = uint8(mod.DamageBase+weapon.DamageBase), uint8(mod.DamageSpread+weapon.DamageSpread)
-	m.Defence.Defence, m.Defence.Absorption = uint16(mod.Defence+weapon.Defence), uint16(mod.Absorption+weapon.Absorption)
+	m.Speed, m.HealthMax, m.ManaMax, m.Sight = uint16(mod.Speed), mod.HealthMax, mod.ManaMax, uint16(mod.Sight*256)
+	m.Attack.ToHit = mod.ToHit + weapon.ToHit
+	m.Attack.DamageBase, m.Attack.DamageSpread = mod.DamageBase+weapon.DamageBase, mod.DamageSpread+weapon.DamageSpread
+	m.Defence.Defence, m.Defence.Absorption = mod.Defence+weapon.Defence, mod.Absorption+weapon.Absorption
 	for i := range mod.Protection {
 		m.Defence.Protection[i+1], m.Defence.Resistance[i+1] = uint16(mod.Protection[i]), uint8(mod.Resistance[i])
 	}
@@ -92,10 +92,9 @@ func storedHumanCase(label string, h data.HumanState) humanRouteCase {
 	if h.InventoryWeight >= 64000 {
 		c.load = 32000
 	}
-	c.hero = data.Hero{Body: s(h.Body) - int32(m.StatCap[0]), Reaction: s(h.Reaction) - int32(m.StatCap[1]),
-		Mind: s(h.Mind) - int32(m.StatCap[2]), Spirit: s(h.Spirit) - int32(m.StatCap[3])}
+	c.hero = data.Hero{Body: h.Body - m.StatCap[0], Reaction: h.Reaction - m.StatCap[1], Mind: h.Mind - m.StatCap[2], Spirit: h.Spirit - m.StatCap[3]}
 	mod := &c.loadout.Mod
-	mod.Body, mod.Reaction, mod.Mind, mod.Spirit = int32(m.StatCap[0]), int32(m.StatCap[1]), int32(m.StatCap[2]), int32(m.StatCap[3])
+	mod.Body, mod.Reaction, mod.Mind, mod.Spirit = m.StatCap[0], m.StatCap[1], m.StatCap[2], m.StatCap[3]
 	c.hero.Skill[0] = s(h.Attack.Skill[0])
 	for i := range c.hero.Skill {
 		if i != 0 {
@@ -104,10 +103,10 @@ func storedHumanCase(label string, h data.HumanState) humanRouteCase {
 		mod.SkillBonus[i] = s(m.Attack.Skill[i])
 		c.xp[i] = int32(h.SkillXP[i])
 	}
-	mod.Speed, mod.HealthMax, mod.ManaMax, mod.Sight = s(m.Speed), s(m.HealthMax), s(m.ManaMax), s(m.Sight)>>8
-	mod.HealthRegeneration, mod.ManaRegeneration = s(m.HealthRegeneration), s(m.ManaRegeneration)
-	mod.ToHit, mod.DamageBase, mod.DamageSpread = s(m.Attack.ToHit), int32(m.Attack.DamageBase), int32(m.Attack.DamageSpread)
-	mod.Defence, mod.Absorption = s(m.Defence.Defence), s(m.Defence.Absorption)
+	mod.Speed, mod.HealthMax, mod.ManaMax, mod.Sight = s(m.Speed), m.HealthMax, m.ManaMax, s(m.Sight)>>8
+	mod.HealthRegeneration, mod.ManaRegeneration = m.HealthRegeneration, m.ManaRegeneration
+	mod.ToHit, mod.DamageBase, mod.DamageSpread = m.Attack.ToHit, m.Attack.DamageBase, m.Attack.DamageSpread
+	mod.Defence, mod.Absorption = m.Defence.Defence, m.Defence.Absorption
 	for i := range mod.Protection {
 		mod.Protection[i], mod.Resistance[i] = s(m.Defence.Protection[i+1]), int32(m.Defence.Resistance[i+1])
 	}
@@ -143,13 +142,13 @@ func compareHumanRoutes(c humanRouteCase, stored *data.HumanState) ([]humanRoute
 	s := func(v uint16) int32 { return int32(int16(v)) }
 	word, kept := nativeSpeedWord(d, c.load)
 	pairs := []humanRouteDiff{
-		{"Body", d.Body, s(n.Body)}, {"Reaction", d.Reaction, s(n.Reaction)}, {"Mind", d.Mind, s(n.Mind)}, {"Spirit", d.Spirit, s(n.Spirit)},
-		{"HealthMax", d.HealthMax, s(n.HealthMax)}, {"ManaMax", d.ManaMax, s(n.ManaMax)},
-		{"Sight", d.Sight, s(n.Sight) >> 8}, {"Capacity", d.Capacity, s(n.Capacity)},
+		{"Body", d.Body, n.Body}, {"Reaction", d.Reaction, n.Reaction}, {"Mind", d.Mind, n.Mind}, {"Spirit", d.Spirit, n.Spirit},
+		{"HealthMax", d.HealthMax, n.HealthMax}, {"ManaMax", d.ManaMax, n.ManaMax},
+		{"Sight", d.Sight, s(n.Sight) >> 8}, {"Capacity", d.Capacity, n.Capacity},
 		{"UnencumberedSpeed", d.Speed - d.SpeedModifier + kept, n.NativeMovementBase()}, {"SpeedWord", word, s(n.Speed)}, {"SpeedModifier", kept, s(n.Modifier.Speed)},
-		{"ToHit", d.Combat.ToHit, s(n.Attack.ToHit)},
+		{"ToHit", d.Combat.ToHit, n.Attack.ToHit},
 		{"DamageBase", d.Combat.DamageBase, int32(n.Attack.DamageBase)}, {"DamageSpread", d.Combat.DamageSpread, int32(n.Attack.DamageSpread)},
-		{"Defence", d.Combat.Defence, s(n.Defence.Defence)}, {"Absorption", d.Combat.Absorption, s(n.Defence.Absorption)},
+		{"Defence", d.Combat.Defence, n.Defence.Defence}, {"Absorption", d.Combat.Absorption, n.Defence.Absorption},
 	}
 	for i := range d.Skill {
 		pairs = append(pairs, humanRouteDiff{fmt.Sprintf("Skill%d", i), d.Skill[i], s(n.Attack.Skill[i])})
@@ -406,8 +405,8 @@ func entityHumanBlock(e sim.Entity) humanBlock {
 
 func stateHumanBlock(h data.HumanState) humanBlock {
 	s := func(v uint16) int32 { return int32(int16(v)) }
-	return humanBlock{s(h.HealthMax), s(h.ManaMax), s(h.Speed), int32(h.MoverSpeed), s(h.Sight) >> 8,
-		s(h.Attack.ToHit), int32(h.Attack.DamageBase), int32(h.Attack.DamageSpread), s(h.Defence.Defence), s(h.Defence.Absorption)}
+	return humanBlock{h.HealthMax, h.ManaMax, s(h.Speed), int32(h.MoverSpeed), s(h.Sight) >> 8,
+		h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Defence.Defence, h.Defence.Absorption}
 }
 
 func humanByReaction(t *testing.T, f *FrontEnd, reaction int32) sim.Entity {

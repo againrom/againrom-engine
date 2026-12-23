@@ -6,10 +6,10 @@ import (
 	"againrom/pkg/data"
 )
 
-// TestAC2UnequippedProtectionsAreCappedSpiritHalved is AC-2: a recompute of
+// TestAC2UnequippedProtectionsAreSpiritHalved is AC-2: a recompute of
 // an unequipped character reads the same number on all five elemental
-// protections, and that number is his capped Spirit halved.
-func TestAC2UnequippedProtectionsAreCappedSpiritHalved(t *testing.T) {
+// protections, and that number is his Spirit halved.
+func TestAC2UnequippedProtectionsAreSpiritHalved(t *testing.T) {
 	h := data.Hero{Spirit: 41}
 	d := h.Recompute(data.Profile{}, data.Loadout{})
 
@@ -20,13 +20,10 @@ func TestAC2UnequippedProtectionsAreCappedSpiritHalved(t *testing.T) {
 		}
 	}
 
-	// A stat above the cap must read the CAPPED Spirit, not the raw one.
-	capped := data.Hero{Spirit: 999}
-	dc := capped.Recompute(data.Profile{}, data.Loadout{})
-	wantCapped := data.StatCap / 2
-	for i, p := range dc.Protection {
-		if p != wantCapped {
-			t.Errorf("capped Protection[%d] = %d, want %d", i, p, wantCapped)
+	// A Spirit above the potions' ceiling is read in full.
+	for i, p := range (data.Hero{Spirit: 140}).Recompute(data.Profile{}, data.Loadout{}).Protection {
+		if p != 70 {
+			t.Errorf("Spirit 140 Protection[%d] = %d, want 70", i, p)
 		}
 	}
 }

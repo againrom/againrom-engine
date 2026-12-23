@@ -104,7 +104,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		return true
 	}
 	if d.BodyPresent {
-		e.NativeBasis = e.NativeBasis.WithBody(uint16(d.Body))
+		e.NativeBasis = e.NativeBasis.WithBody(d.Body)
 	}
 	priorSpeed := w.effectDelta(id, EffectSpeed)
 	e.MaxHP, e.MaxMana = d.MaxHP, d.MaxMana

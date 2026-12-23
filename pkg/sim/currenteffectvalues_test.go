@@ -61,15 +61,14 @@ func TestCurrentEffectWidthContinuationBoundsAndOrdinaryPrecedence(t *testing.T)
 
 func TestCurrentEffectWidthContinuationRejectsMalformedAndLateFailureAtomically(t *testing.T) {
 	good := EffectNumericResidue{Spell: 20, Wire: 40000, Lift: 65536}
-	for _, name := range []string{"zero", "non-width", "overflow", "huge", "absent spell", "duplicate", "late action"} {
+	for _, name := range []string{"zero", "overflow", "huge", "absent spell", "duplicate", "late action"} {
 		t.Run(name, func(t *testing.T) {
 			w := currentEffectWidthWorld(t, good.Wire)
 			row, actions := good, w.Actions()
 			switch name {
 			case "zero":
 				row.Lift = 0
-			case "non-width":
-				row.Lift++
+
 			case "overflow":
 				row.Wire, row.Lift = 1, 1<<31
 			case "huge":

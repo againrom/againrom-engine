@@ -142,7 +142,7 @@ func TestReleaseSecondGodLeavesANativeHeroAtTheSourceDerive(t *testing.T) {
 	if native.ActorLoad.Source.Class != 0 || native.Spirit >= 60 {
 		t.Fatalf("hero source class %d, Spirit %d", native.ActorLoad.Source.Class, native.Spirit)
 	}
-	s := data.HumanState{Body: native.NativeBasis.Body, Reaction: uint16(native.Reaction), Mind: uint16(native.Mind), Spirit: uint16(native.Spirit)}
+	s := data.HumanState{Body: native.NativeBasis.Body, Reaction: native.Reaction, Mind: native.Mind, Spirit: native.Spirit}
 	for j := range s.Modifier.Defence.Protection {
 		s.Modifier.Defence.Protection[j], s.Modifier.Defence.Resistance[j] = 100, 100
 	}

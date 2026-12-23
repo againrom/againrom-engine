@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -81,11 +82,16 @@ func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 }
 
 // archivedStat is the hero's own i-th statistic. The archived word holds the
-// worn items' bonus and the game's bounds (HERO-CAP-015), so the header's
-// value stands where it gives that word; else the bonus comes off the word.
+// worn items' bonus, in an original's archive under the game's bounds
+// (HERO-CAP-015): the header's value stands where the bounds give that word;
+// else the bonus comes off the word.
 func archivedStat(c sav.Character, i, header int, t *mapload.Table) int {
 	word, bonus := int(int16(c.Stats[i])), int(int8(c.Basis.Human.Fields.Modifier[i]))
-	if min(min(header, int(mapload.TableRules(t).StatClamp()))+bonus, 100) == word {
+	bound := rules.FirstGameStatCap
+	if t != nil && t.ClassStatCaps {
+		bound = rules.StatCeiling
+	}
+	if min(min(header, int(bound))+bonus, int(rules.StatCeiling)) == word {
 		return header
 	}
 	return min(max(word-bonus, 0), maxStoredStat)

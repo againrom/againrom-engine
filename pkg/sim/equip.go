@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 const EquipSlots = 12
 
 func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace int, use bool, retained ...ItemInstance) bool {
@@ -29,8 +31,8 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 // (R2-ENGINE-4569).
 func (w *World) AddArmourBlock(id EntityID, defence, absorption int32) {
 	if i := indexOfEntity(w.entities, id); i >= 0 {
-		w.entities[i].Defence += defence
-		w.entities[i].Absorption += absorption
+		e := &w.entities[i]
+		e.Defence, e.Absorption = intmath.Add32(e.Defence, defence), intmath.Add32(e.Absorption, absorption)
 	}
 }
 

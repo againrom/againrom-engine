@@ -1,5 +1,7 @@
 package data
 
+import "againrom/pkg/intmath"
+
 func FoldWear(e Equipment, shapes, materials ScaleTable, shields, armors Collection) EquipMod {
 	var mod EquipMod
 	for n := 1; n <= EquipSlots; n++ {
@@ -28,8 +30,8 @@ func foldPiece(mod *EquipMod, code ItemCode, shapes, materials ScaleTable, shiel
 		}
 		piece, err := ShieldFromCode(code, shapes, materials, shields)
 		if err == nil {
-			mod.Defence += piece.Defence
-			mod.Absorption += piece.Absorption
+			mod.Defence = intmath.Add32(mod.Defence, piece.Defence)
+			mod.Absorption = intmath.Add32(mod.Absorption, piece.Absorption)
 		}
 	default:
 		if armors == nil {
@@ -37,8 +39,8 @@ func foldPiece(mod *EquipMod, code ItemCode, shapes, materials ScaleTable, shiel
 		}
 		piece, err := ArmorFromCode(code, shapes, materials, armors)
 		if err == nil {
-			mod.Defence += piece.Defence
-			mod.Absorption += piece.Absorption
+			mod.Defence = intmath.Add32(mod.Defence, piece.Defence)
+			mod.Absorption = intmath.Add32(mod.Absorption, piece.Absorption)
 		}
 	}
 }

@@ -195,10 +195,9 @@ func TestSwingEndsInvisibilityOnlyAtAnOwnedVictim(t *testing.T) {
 	})
 }
 
-// Instant 34 stores the low 16 bits of its parameter, and the hit routine reads
-// both words signed: a defence of 40000 reads -25536, a negative absorption adds
+// Instant 34 stores its parameter whole (DIV-7018): a negative absorption adds
 // its magnitude to the physical part.
-func TestScriptDefenceAndAbsorptionAreSignedWords(t *testing.T) {
+func TestScriptDefenceAndAbsorptionAreWholeNumbers(t *testing.T) {
 	eachGame(t, func(t *testing.T, second bool) {
 		w := walkerWorld(t, second)
 		w.entities[0].X, w.entities[1].X = 4, 5
@@ -207,11 +206,11 @@ func TestScriptDefenceAndAbsorptionAreSignedWords(t *testing.T) {
 			read            func(Entity) int32
 			want            int32
 		}{
-			{propertyDefence, 40000, func(e Entity) int32 { return e.Defence }, -25536},
+			{propertyDefence, 40000, func(e Entity) int32 { return e.Defence }, 40000},
 			{propertyDefence, -100, func(e Entity) int32 { return e.Defence }, -100},
-			{propertyDefence, 70000, func(e Entity) int32 { return e.Defence }, 4464},
+			{propertyDefence, 70000, func(e Entity) int32 { return e.Defence }, 70000},
 			{propertyAbsorption, -100, func(e Entity) int32 { return e.Absorption }, -100},
-			{propertyAbsorption, 32768, func(e Entity) int32 { return e.Absorption }, -32768},
+			{propertyAbsorption, 32768, func(e Entity) int32 { return e.Absorption }, 32768},
 		} {
 			laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true,
 				Args: [scriptParams]int32{c.selector, c.value}})
@@ -284,8 +283,8 @@ func TestFallHalvesDefenceTowardZeroAndRevivalDoublesIt(t *testing.T) {
 }
 
 // The doubling is a 16-bit shift: a word that was never halved wraps.
-func TestDefenceDoublingWrapsAtSixteenBits(t *testing.T) {
-	for _, c := range []struct{ in, want int32 }{{16384, -32768}, {20000, -25536}, {-16385, 32766}, {-5, -10}} {
+func TestDefenceDoublingIsWhole(t *testing.T) {
+	for _, c := range []struct{ in, want int32 }{{16384, 32768}, {-16385, -32770}, {-5, -10}, {2000000000, 1<<31 - 1}} {
 		if got := doubledDefence(c.in); got != c.want {
 			t.Errorf("doubledDefence(%d) = %d, want %d", c.in, got, c.want)
 		}

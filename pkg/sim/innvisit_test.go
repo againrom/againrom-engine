@@ -450,7 +450,7 @@ func TestInnRewardListHoldsAStatPotionBelowTheCap(t *testing.T) {
 			w.SetRules(w.rules.WithClassStatCaps())
 			e := &w.entities[0]
 			e.NativeBasis.Scalars[ScalarU130] = c.total
-			e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit = uint16(c.stats[0]), c.stats[1], c.stats[2], c.stats[3]
+			e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit = c.stats[0], c.stats[1], c.stats[2], c.stats[3]
 			if got := potions(w, v, c.reward, c.privilege); !slices.Equal(got, c.want) {
 				t.Fatalf("items %#x, want %#x", got, c.want)
 			}

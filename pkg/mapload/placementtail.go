@@ -34,7 +34,7 @@ func humanWithTailStats(d data.HumanDef, t alm.UnitTail) data.HumanDef {
 // follows: a creature's or an unresolved placement's.
 func (b spawnBlock) withTailStats(t alm.UnitTail) spawnBlock {
 	if t.Body != 0 {
-		b.nativeBasis = b.nativeBasis.WithBody(uint16(t.Body))
+		b.nativeBasis = b.nativeBasis.WithBody(int32(t.Body))
 	}
 	b.mind = storedStat(b.mind, t.Mind)
 	b.spirit = storedStat(b.spirit, t.Spirit)
@@ -92,10 +92,10 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm, r *CreatureDiffic
 	if arm == ArmNPC {
 		return d
 	}
-	if t.Defence != 0 && !r.RowWordStats {
+	if t.Defence != 0 && !r.RowStats {
 		d.Defence = int32(t.Defence)
 	}
-	if t.Absorption != 0 && !r.RowWordStats {
+	if t.Absorption != 0 && !r.RowStats {
 		d.Absorption = int32(t.Absorption)
 	}
 	for i, v := range t.Skill {

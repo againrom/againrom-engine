@@ -22,7 +22,8 @@ type OriginalActorProfile struct {
 	ProfileBasis                         *CurrentProfileBasis
 	Reaction, Mind, Spirit               int16
 	ToHit, Defence, Absorption           int16
-	DamageBase, DamageSpread, XPSlot     uint8
+	DamageBase, DamageSpread             int32
+	XPSlot                               uint8
 	SecondBase, SecondSpread             uint8
 	SecondaryDamage                      SecondaryDamage
 	Protection                           [5]int16
@@ -68,7 +69,7 @@ func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error 
 		}
 		e.Reaction, e.Mind, e.Spirit = int32(p.Reaction), int32(p.Mind), int32(p.Spirit)
 		e.ToHit, e.Defence, e.Absorption = int32(p.ToHit), int32(p.Defence), int32(p.Absorption)
-		e.DamageBase, e.DamageSpread, e.XPSlot = int32(p.DamageBase), int32(p.DamageSpread), p.XPSlot
+		e.DamageBase, e.DamageSpread, e.XPSlot = p.DamageBase, p.DamageSpread, p.XPSlot
 		e.SecondBase, e.SecondSpread, e.SecondaryDamage = p.SecondBase, p.SecondSpread, p.SecondaryDamage
 		for i := range p.Protection {
 			e.Protection[i] = int32(p.Protection[i])

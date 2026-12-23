@@ -127,6 +127,12 @@ modder or developer can notice gets no entry.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 - [BASE] A structure of the player with a sight range now clears the fog around it.
 - [BASE] When you give a weapon a spell, the spell list of the map editor says when it is cast, and which spells help the one struck or do nothing on a weapon.
+- [BASE] Health, damage and other numbers of any size are now counted in full: a warrior of 200 strength has all his health and strikes with all his force. Before, large numbers wrapped round to small ones.
+- [BASE] Items now raise a statistic past 100, and a value above a potion's limit stays as it is.
+- [BASE] A Plasma Sword now strikes with its whole force in every material; before, in some of them most of it was lost.
+- [BASE] A save holding a number too large for the original's format is now written as a .savx file, so nothing in it is lost. In the second game this includes a save made beside the strongest skeleton archers of mission 77.
+- [ROM2] The strongest creatures now keep their damage in a save as the original writes it, and a save of the original gives them their true damage; before, a loaded one could strike far too weakly.
+- [BASE] A mod's items may now give damage, to-hit, defence and absorption up to a thousand million, and its creatures up to 2147483647. The modding guide lists how far each number goes.
 
 ### For developers
 

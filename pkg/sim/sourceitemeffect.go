@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/binary"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 )
 
@@ -29,66 +30,62 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 		binary.LittleEndian.PutUint16(s.Modifier[4:], 0)
 	}
 	word := func(off int) { sourceWordAdd(s.Modifier[:], off, amount) }
-	floor := func(off int) {
-		if int16(binary.LittleEndian.Uint16(s.Modifier[off:])) < 0 {
-			binary.LittleEndian.PutUint16(s.Modifier[off:], 0)
-		}
-	}
 	switch kind := effect.Kind; {
 	case kind == 0 || kind >= 38 && kind <= 41:
 		// Empty general arm; a derive is still reached below.
 	case kind == 1:
 		return false // actor Token value is outside this retained producer
 	case kind >= 2 && kind <= 5:
-		slot := [...]int{0, 0, 0, 2, 1, 3}[kind]
-		s.Stats[slot] += uint16(amount)
+		slot := [...]SourceNumber{0, 0, 0, 2, 1, 3}[kind]
+		stat, modifier := s.Number(NumberBody+slot), NumberModBody+slot
 		if effect.Mode&8 == 0 {
-			s.Modifier[slot] += byte(amount)
+			s.AddNumber(modifier, amount)
+			stat = intmath.Add32(stat, amount)
+		} else {
+			stat = w.rules.PermanentStat(stat, amount, s.Number(modifier))
 		}
-		s.Stats[slot] = uint16(min(int32(int16(s.Stats[slot])), 100))
+		s.SetNumber(NumberBody+slot, stat)
 	case kind == 6:
-		s.Stats[8] = uint16(min(int32(int16(s.Stats[8]))+amount, int32(int16(s.Stats[9]))))
+		s.SetNumber(NumberHealth, potionPool(s.Number(NumberHealth), s.Number(NumberHealthMax), amount))
 	case kind == 7:
-		s.Stats[8] += uint16(amount)
-		word(8)
+		s.AddNumber(NumberHealth, amount)
+		s.AddNumber(NumberModHealthMax, amount)
 	case kind == 8:
-		word(10)
+		s.AddNumber(NumberModHealthRegeneration, amount)
 	case kind == 9:
-		s.Stats[11] = uint16(min(int32(int16(s.Stats[11]))+amount, int32(int16(s.Stats[12]))))
+		s.SetNumber(NumberMana, potionPool(s.Number(NumberMana), s.Number(NumberManaMax), amount))
 	case kind == 10:
 		if !s.Fighter {
-			s.Stats[11] += uint16(amount)
-			word(12)
+			s.AddNumber(NumberMana, amount)
+			s.AddNumber(NumberModManaMax, amount)
 		}
 	case kind == 11:
 		if !s.Fighter {
-			word(14)
+			s.AddNumber(NumberModManaRegeneration, amount)
 		}
 	case kind == 12:
-		word(18)
+		s.AddNumber(NumberModToHit, amount)
 	case kind == 13 || kind == 43 || kind == 49:
-		s.Modifier[32] += byte(amount)
+		s.AddNumber(NumberModDamageBase, amount)
 	case kind == 14:
-		s.Modifier[33] += byte(amount)
+		s.AddNumber(NumberModDamageSpread, amount)
 	case kind == 15:
 		if s.Class == 2 {
-			word(42)
+			s.AddNumber(NumberModDefence, amount)
 		} else {
-			sourceWordAdd(s.Defence[:], 0, amount)
-			binary.LittleEndian.PutUint16(s.Defence[:], uint16(max(0, int32(int16(binary.LittleEndian.Uint16(s.Defence[:]))))))
+			s.SetNumber(NumberDefence, max(0, intmath.Add32(s.Number(NumberDefence), amount)))
 		}
 	case kind == 16:
 		if s.Class == 2 {
-			word(44)
-			floor(44)
+			s.SetNumber(NumberModAbsorption, max(0, intmath.Add32(s.Number(NumberModAbsorption), amount)))
 		} else {
-			sourceWordAdd(s.Defence[:], 2, amount)
+			s.AddNumber(NumberAbsorption, amount)
 		}
 	case kind == 17:
 		if s.Class == 2 {
 			word(4)
 		} else {
-			s.Stats[4] += uint16(amount)
+			s.Stats[4] = intmath.Word(intmath.Add32(int32(int16(s.Stats[4])), amount))
 		}
 	case kind == 18:
 		s.MoverSpeed += uint8(amount)
@@ -101,7 +98,9 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	case kind >= 20 && kind <= 25:
 		off := 46 + 2*int(kind-20)
 		word(off)
-		floor(off)
+		if int16(binary.LittleEndian.Uint16(s.Modifier[off:])) < 0 {
+			binary.LittleEndian.PutUint16(s.Modifier[off:], 0)
+		}
 	case kind >= 26 && kind <= 37:
 		if kind <= 31 && s.Fighter {
 			word(20 + 2*int(kind-26))

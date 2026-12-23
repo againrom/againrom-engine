@@ -1,8 +1,6 @@
 package mapload
 
 import (
-	"encoding/binary"
-
 	"againrom/pkg/data"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -37,16 +35,16 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 			return item
 		}
 		s.Class, weight = sim.SourceShield, v.Weight
-		binary.LittleEndian.PutUint16(s.Defence[:], uint16(v.Defence))
-		binary.LittleEndian.PutUint16(s.Defence[2:], uint16(v.Absorption))
+		s.SetNumber(sim.ItemDefence, v.Defence)
+		s.SetNumber(sim.ItemAbsorption, v.Absorption)
 	case data.ItemArmour:
 		v, err := data.ArmorFromCode(c, t.Shapes, t.Materials, t.Armors)
 		if err != nil {
 			return item
 		}
 		s.Class, s.OwnKind, weight = sim.SourceArmor, uint8(v.Slot), v.Weight
-		binary.LittleEndian.PutUint16(s.Defence[:], uint16(v.Defence))
-		binary.LittleEndian.PutUint16(s.Defence[2:], uint16(v.Absorption))
+		s.SetNumber(sim.ItemDefence, v.Defence)
+		s.SetNumber(sim.ItemAbsorption, v.Absorption)
 	default:
 		return item
 	}
@@ -60,12 +58,14 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 
 func sourceWeaponItem(item sim.ItemInstance, weapon data.Weapon, t *Table) sim.ItemInstance {
 	s := sim.SourceEquipment{Class: sim.SourceWeapon, DefinitionRow: uint8(weapon.Row), OwnKind: uint8(weapon.Range)}
-	binary.LittleEndian.PutUint16(s.Attack[:], uint16(weapon.ToHit))
-	s.Attack[14], s.Attack[15] = uint8(weapon.DamageBase), uint8(weapon.DamageSpread)
+	s.SetNumber(sim.ItemToHit, weapon.ToHit)
+	s.SetNumber(sim.ItemDamageBase, weapon.DamageBase)
+	s.SetNumber(sim.ItemDamageSpread, weapon.DamageSpread)
 	// ITEM-157: fresh construction initializes this triple; copy/LOAD retain it.
 	s.Attack[19], s.Attack[20], s.Attack[21] = 0, 0, 0
-	binary.LittleEndian.PutUint16(s.Defence[:], uint16(weapon.Defence))
-	item.SourceEquipment = BindSourceItemDefinition(sim.ItemInstance{Code: item.Code, SourceEquipment: s}, t).SourceEquipment
+	s.SetNumber(sim.ItemDefence, weapon.Defence)
+	bindWeaponRow(&s, t)
+	item.SourceEquipment = s
 	if !item.SourceEquipment.Definition.Present {
 		definition := sim.SourceWeaponDefinition{Present: true, AttackType: weapon.AttackType,
 			Charge: weapon.ChargeTime, Relax: weapon.RelaxTime, Suitable: 1}
@@ -80,8 +80,8 @@ func sourceWeaponItem(item sim.ItemInstance, weapon data.Weapon, t *Table) sim.I
 
 func sourceDefenceItem(item sim.ItemInstance, class, slot uint8, defence, absorption, weight int32) sim.ItemInstance {
 	s := sim.SourceEquipment{Class: class, DefinitionRow: uint8(data.ItemCode(item.Code).D()), OwnKind: slot}
-	binary.LittleEndian.PutUint16(s.Defence[:], uint16(defence))
-	binary.LittleEndian.PutUint16(s.Defence[2:], uint16(absorption))
+	s.SetNumber(sim.ItemDefence, defence)
+	s.SetNumber(sim.ItemAbsorption, absorption)
 	item.SourceEquipment, item.WeightPresent, item.Weight, item.Kind = s, true, int16(weight), 1
 	return item
 }

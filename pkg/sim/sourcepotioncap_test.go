@@ -2,8 +2,8 @@ package sim
 
 import "testing"
 
-// A source-class hero's statistic potion gains only up to the class-and-sex
-// cap of the second game; the first game's rule is unchanged.
+// A source-class hero's statistic potion gains only up to his game's cap and
+// never lowers a value above it (DIV-7019).
 func TestSourcePotionStopsAtTheClassCap(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -13,7 +13,8 @@ func TestSourcePotionStopsAtTheClassCap(t *testing.T) {
 	}{
 		{"second game at the cap", Rules{}.WithClassStatCaps(), 52, 52},
 		{"second game under the cap", Rules{}.WithClassStatCaps(), 50, 52},
-		{"first game", Rules{}, 50, 55},
+		{"second game above the cap", Rules{}.WithClassStatCaps(), 90, 90},
+		{"first game", Rules{}, 50, 50},
 	} {
 		w := cheatWorld(t)
 		w.SetRules(c.rules)

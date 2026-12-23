@@ -359,7 +359,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		}
 		e.Domain, e.TokenSize, e.Facing, e.DesiredFacing = domain, a.TokenSize, a.Facing, a.Facing
 		e.TurnRemaining, e.TurnTotal = 0, 0
-		e.HP, e.MaxHP, e.Mana, e.MaxMana = int32(int16(basis.Stats[8])), int32(int16(basis.Stats[9])), int32(int16(basis.Stats[11])), int32(int16(basis.Stats[12]))
+		e.HP, e.MaxHP, e.Mana, e.MaxMana = basis.Number(sim.NumberHealth), basis.Number(sim.NumberHealthMax), basis.Number(sim.NumberMana), basis.Number(sim.NumberManaMax)
 		if a.CurrentEntity {
 			if current, exists := admissionHealth[a.Identity]; exists {
 				e.HP, e.MaxHP = current.HP, current.MaxHP
@@ -408,7 +408,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		// SAV-795 (Medium) reads the low byte zero on every Unit record and the
 		// six observed values whole cells of TERR-FOG-081's own scanRange span.
 		e.ScanRange = uint8(basis.Sight >> 8)
-		e.Reaction, e.Mind, e.Spirit = int32(int16(basis.Stats[1])), int32(int16(basis.Stats[2])), int32(int16(basis.Stats[3]))
+		e.Reaction, e.Mind, e.Spirit = basis.Number(sim.NumberReaction), basis.Number(sim.NumberMind), basis.Number(sim.NumberSpirit)
 		for i := range e.Skill {
 			e.Skill[i] = int32(int16(binary.LittleEndian.Uint16(basis.Attack[2+2*i:])))
 			e.SkillXP[i] = int32(basis.SkillXP[i])

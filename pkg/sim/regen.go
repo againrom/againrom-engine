@@ -3,6 +3,8 @@ package sim
 import (
 	"math"
 	"math/big"
+
+	"againrom/pkg/intmath"
 )
 
 // Native regeneration (0109) retains its widened arithmetic policy. Imported
@@ -180,7 +182,7 @@ func regenerate(cur *int32, max, period int32, rest *uint8, double int64, modifi
 	if max <= 0 || *cur >= max || period <= 0 {
 		return
 	}
-	product := int64(max) * double * int64(regenPercent+modifier)
+	product := int64(max) * double * int64(intmath.Add32(regenPercent, modifier))
 	if rate > 1 && (product > math.MaxInt64/int64(rate) || product < math.MinInt64/int64(rate)) {
 		regenerateWide(cur, max, period, rest, product, rate, part)
 		return
@@ -210,7 +212,6 @@ func regenerate(cur *int32, max, period int32, rest *uint8, double int64, modifi
 
 // Only extreme native int32 modifiers need this path. Rate3 must not turn a
 // positive widened gain into damage by overflowing the former rate1 product.
-// The original-current consumer deliberately retains its separate dword wrap.
 func regenerateWide(cur *int32, maximum, period int32, rest *uint8, product int64, rate int32, part regenPart) {
 	var acc, gain, q, rem big.Int
 	gain.SetInt64(product)

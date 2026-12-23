@@ -130,7 +130,7 @@ func TestSecondAnimateRaisesEachCorpseKind(t *testing.T) {
 				t.Fatalf("actors=%d, want caster and raised actor", len(w.entities))
 			}
 			got, template := w.entities[1], w.spellCreatures[kind-2].Actor
-			body, hp := uint16(65), int32(121)
+			body, hp := int32(65), int32(121)
 			if kind == 3 {
 				body, hp = 33, 60
 			}

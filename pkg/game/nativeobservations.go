@@ -36,7 +36,7 @@ func observeLegacyNativeBasis(b sim.NativeActorBasis, r *sav.DocumentRecordData)
 		if err != nil {
 			return b, err
 		}
-		b = b.WithBody(uint16(body))
+		b = b.WithBody(int32(int16(uint16(body))))
 	}
 	for _, block := range []struct {
 		name    string

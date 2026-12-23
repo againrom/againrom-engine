@@ -38,8 +38,12 @@ func TestCurrentWideLoadAndCapacityRoundTripWithoutActorLoad(t *testing.T) {
 	if e.Load != 65543 || e.Capacity != -131063 {
 		t.Fatalf("wide load/capacity = %d/%d", e.Load, e.Capacity)
 	}
-	if got := e.Values().Widths; !reflect.DeepEqual(got, widths) {
-		t.Fatalf("writer operands = %v, want %v", got, widths)
+	want := []ActorNumericResidue{
+		{Field: loadField, Wire: 32767, Lift: 32776},
+		{Field: capacityField, Wire: 32768, Lift: -98295},
+	}
+	if got := e.Values().Widths; !reflect.DeepEqual(got, want) {
+		t.Fatalf("writer operands = %v, want %v", got, want)
 	}
 	raw, err := w.MarshalBinary()
 	if err != nil {
@@ -66,16 +70,16 @@ func TestCurrentWideLoadAndCapacityRoundTripWithoutActorLoad(t *testing.T) {
 	}
 }
 
-// A wide Load or Capacity on an actor-load record is refused atomically.
+// A wide Load on an actor-load record is refused atomically.
 func TestCurrentWideLoadWithActorLoadIsRefusedAtomically(t *testing.T) {
-	for _, field := range []uint8{loadField, capacityField} {
+	for _, field := range []uint8{loadField} {
 		w := deadWorld(t)
 		w.entities[1].Load, w.entities[1].Capacity = 7, 7
 		w.entities[1].ActorLoad = ActorLoad{Present: true, Source: SourceActor{Class: 1}}
 		before := w.Hash()
 		values := wideLoadValues(w, 2, ActorNumericResidue{Field: field, Wire: 7, Lift: 65536})
 		err := w.RestoreCurrentContinuation(nil, values, w.Actions(), nil)
-		const want = "sim: restored current actions: sim: original actor load/capacity exceeds signed word"
+		const want = "sim: restored current actions: sim: original actor load exceeds signed word"
 		if err == nil || err.Error() != want || w.Hash() != before {
 			t.Fatalf("field %d: wide operand on an actor-load record: err=%v, World changed=%t", field, err, w.Hash() != before)
 		}

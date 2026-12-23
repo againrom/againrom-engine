@@ -285,16 +285,6 @@ func activeSkill(w *Weapon) int32 {
 	return w.AttackType
 }
 
-// capStat is step 0 of the recompute, and it is DESTRUCTIVE: the smaller of the
-// stat and the cap is written back, so every term after it reads the capped
-// value rather than the stat.
-func capStat(v, base int32) int32 {
-	if v > base {
-		return base
-	}
-	return v
-}
-
 // pow11 is 1.1 raised to a stat, the one non-linearity in the whole chain.
 //
 // The image calls the C runtime's `pow` on the double nearest 1.1, and two

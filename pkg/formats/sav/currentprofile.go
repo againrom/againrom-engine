@@ -11,7 +11,8 @@ type ActorCurrent struct {
 	Class                                         string
 	Reaction, Mind, Spirit                        int16
 	ToHit, Defence, Absorption                    int16
-	DamageBase, DamageSpread, Active              uint8
+	DamageBase, DamageSpread                      int32
+	Active                                        uint8
 	SecondBase, SecondSpread                      uint8
 	ElementalBase, ElementalSpread, ElementalKind uint8
 	Protection                                    [5]int16
@@ -39,10 +40,11 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 		if len(a) != 24 || len(d) != 22 || len(m) != 64 {
 			return nil, fmt.Errorf("sav: actor at %d has incomplete current blocks", actor.Off)
 		}
+		pair := actor.damage()
 		c := ActorCurrent{ActorPools: p, Class: actor.Class,
 			Reaction: int16(actor.value("Reaction")), Mind: int16(actor.value("Mind")), Spirit: int16(actor.value("Spirit")),
 			ToHit: int16(u16(a, 0)), Defence: int16(u16(d, 0)), Absorption: int16(u16(d, 2)),
-			DamageBase: a[14], DamageSpread: a[15], Active: a[16], SecondBase: a[17], SecondSpread: a[18],
+			DamageBase: pair[0], DamageSpread: pair[1], Active: a[16], SecondBase: a[17], SecondSpread: a[18],
 			ElementalBase: a[19], ElementalSpread: a[20], ElementalKind: a[21],
 			HealthPeriod: int16(actor.value("HealthRegen")), ManaPeriod: int16(actor.value("ManaRegen")),
 			HealthRegeneration: int16(u16(m, 10)), ManaRegeneration: int16(u16(m, 14)),

@@ -72,6 +72,10 @@ type Profile struct {
 	// itemWord is that LOAD reads an Item's +0xe (R2-SESSION-314) and +0x47
 	// (R2-ENGINE-210).
 	itemWord bool
+	// damageFifteens is that a Unit record's two damage bytes are the code of
+	// intmath.FromFifteens (R2-ENGINE-483, R2-ENGINE-478 step 1). The first
+	// game keeps the two bytes as they stand (HERO-DAMAGE-022, UNIT-176).
+	damageFifteens bool
 	// form is how a SAVE turns an engine document into this profile's
 	// records; nil for the first game, whose records the engine writes.
 	form *documentForm
@@ -108,7 +112,7 @@ func BuiltPlayerPreference(tail []byte) [PlayerPreferenceLen]byte {
 var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: groupProgramme,
 	cellLen: cellRecLen, sessionLen: sessionLen, cellTail: true, cellTriggerAt: 0x2c, cellFootprintAt: 0, cellEmbeddedKeyAt: 0,
 	leafState: false, session: firstSessionLayout, extraList: false, maxSpellID: bookIDCeiling, mainSkill: false, packedActorState: false,
-	shortcutBytes: 16, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, form: nil,
+	shortcutBytes: 16, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, damageFifteens: false, form: nil,
 	playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
 
 // SecondGame is the second game's `Bsg&` profile. Its Token head stores the
@@ -122,7 +126,7 @@ var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: 
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, sessionLen: secondSessionLen, cellTail: false, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a,
 	leafState: true, session: secondSessionLayout, extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true,
-	shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, form: secondForm,
+	shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, damageFifteens: true, form: secondForm,
 	playerFormation: "", creatureSpells: secondCreatureSpells}
 
 // secondForm is the second game's records written from an engine document:
@@ -261,6 +265,10 @@ func (f *File) profile() *Profile {
 // PlayerFormation is the raw Player member that holds the formation block,
 // false where no claim places one.
 func (p *Profile) PlayerFormation() (string, bool) { return p.playerFormation, p.playerFormation != "" }
+
+// DamageFifteens reports whether a Unit record's damage pair is the code of
+// intmath.FromFifteens.
+func (p *Profile) DamageFifteens() bool { return p != nil && p.damageFifteens }
 
 // WordSelection reports whether the profile reads Objects/Selection through
 // the word-array reader.

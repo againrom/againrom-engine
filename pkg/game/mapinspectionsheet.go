@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -44,7 +45,7 @@ type unitSheet struct {
 func valuesOf(e sim.Entity) unitValues {
 	v := unitValues{HP: e.HP, MaxHP: e.MaxHP, Mana: e.Mana, MaxMana: e.MaxMana,
 		Mind: e.Mind, Spirit: e.Spirit, Reaction: e.Reaction,
-		ToHit: e.ToHit, DamageMin: e.DamageBase, DamageMax: e.DamageBase + e.DamageSpread,
+		ToHit: e.ToHit, DamageMin: e.DamageBase, DamageMax: intmath.Add32(e.DamageBase, e.DamageSpread),
 		Defence: e.Defence, Absorption: e.Absorption,
 		Speed: e.OwnSpeed(), Sight: int32(e.ScanRange), XP: e.XPValue, Protection: e.Protection,
 		Skill: e.Skill, TypeID: e.TypeID, GoldChance: e.GoldChance,

@@ -129,7 +129,7 @@ func decodeOriginalDead(data []byte, b Bounds, ents []Entity, carried [][]ItemSt
 				return nil, fmt.Errorf("sim: late corpse %d is absent", r.ID)
 			}
 			e := ents[ei]
-			if e.OffMap || e.MapUnitID != s.MapUnitID || int16(e.HP) != current.HP || uint8(e.Decay) != current.Stage || e.Dwell != 0 ||
+			if e.OffMap || e.MapUnitID != s.MapUnitID || !heldByWord(e.HP, uint16(current.HP)) || uint8(e.Decay) != current.Stage || e.Dwell != 0 ||
 				e.X != int32(current.Cell&255) || e.Y != int32(current.Cell>>8) || !e.SuppressCorpseLoot || len(carried[ei]) != 0 ||
 				current.Stage < s.State.Stage || current.RuntimeID != s.State.RuntimeID {
 				return nil, fmt.Errorf("sim: late corpse %d disagrees with current dead record", r.ID)

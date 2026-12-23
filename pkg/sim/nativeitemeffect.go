@@ -44,8 +44,7 @@ func (w *World) nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 		admitted := effect.Mode == 0 || effect.Mode == 1 || effect.Mode == 2 || effect.Mode == 4 || effect.Mode == 8
 		amount := itemEffectScalar(effect)
 		word := func(at int, scale int32) {
-			operand := uint16(amount * scale)
-			r.wordDelta(at, [2]byte{byte(operand), byte(operand >> 8)}, [2]bool{admitted, admitted}, sign)
+			r.wideDelta(at, int64(sign)*int64(amount)*int64(scale), admitted)
 		}
 		floor := func(at int) {
 			if !r.Known[at] || !r.Known[at+1] {
@@ -64,7 +63,8 @@ func (w *World) nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 		switch kind := effect.Kind; {
 		case kind >= 2 && kind <= 5:
 			if effect.Mode&8 == 0 {
-				r.byteDelta([]int{0, 0, 0, 2, 1, 3}[kind], byte(amount), admitted, sign)
+				at := []int{0, 0, 0, 2, 1, 3}[kind]
+				r.wideByte(at, int64(int8(r.Value[at]))+int64(sign)*int64(amount), -128, 127, admitted)
 			}
 		case kind == 7:
 			word(8, 1)
@@ -77,9 +77,9 @@ func (w *World) nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 		case kind == 12:
 			word(18, 1)
 		case kind == 13 || kind == 43 || kind == 49:
-			r.byteDelta(32, byte(amount), admitted, sign)
+			r.wideByte(32, int64(r.Value[32])+int64(sign)*int64(amount), 0, 255, admitted)
 		case kind == 14:
-			r.byteDelta(33, byte(amount), admitted, sign)
+			r.wideByte(33, int64(r.Value[33])+int64(sign)*int64(amount), 0, 255, admitted)
 		case kind == 15 && e.Humanoid:
 			word(42, 1)
 		case kind == 16 && e.Humanoid:

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -37,7 +38,7 @@ func matchingCurrentEffectWidths(doc *sav.DocumentData, rows []currentEffectWidt
 	var matched []currentEffectWidth
 	for _, row := range rows {
 		magnitude := int64(int16(row.Wire)) + row.Lift
-		if row.Object == 0 || int(row.Object) > len(doc.Objects) || row.Actor == 0 || int(row.Actor) > len(doc.Objects) || seen[row.Object] || row.Spell >= sim.SpellIDLimit || row.Anchor == ([32]byte{}) || row.Lift == 0 || row.Lift%65536 != 0 || row.Lift < -1<<31 || row.Lift > 1<<31 || magnitude < -1<<31 || magnitude > 1<<31-1 {
+		if row.Object == 0 || int(row.Object) > len(doc.Objects) || row.Actor == 0 || int(row.Actor) > len(doc.Objects) || seen[row.Object] || row.Spell >= sim.SpellIDLimit || row.Anchor == ([32]byte{}) || row.Lift == 0 || row.Lift < -1<<31 || row.Lift > 1<<31 || magnitude < -1<<31 || magnitude > 1<<31-1 {
 			return nil, fmt.Errorf("invalid current effect width binding or lift")
 		}
 		seen[row.Object] = true
@@ -81,7 +82,8 @@ func captureCurrentEffectWidths(doc *sav.DocumentData, state *SnapshotSAVDocumen
 		}
 	}
 	for _, effect := range world.ActiveEffects() {
-		lift := int64(effect.Magnitude) - int64(int16(effect.Magnitude))
+		wire := intmath.Word(effect.Magnitude)
+		lift := int64(effect.Magnitude) - int64(int16(wire))
 		if lift == 0 {
 			continue
 		}
@@ -94,10 +96,10 @@ func captureCurrentEffectWidths(doc *sav.DocumentData, state *SnapshotSAVDocumen
 			return err
 		}
 		ordinary, err := originalActorEffect(value, effect.Target)
-		if err != nil || ordinary.Spell != effect.Spell || ordinary.Kind != effect.Kind || ordinary.Mode != effect.Mode || ordinary.Remaining != effect.Remaining || ordinary.Magnitude != int32(int16(effect.Magnitude)) {
+		if err != nil || ordinary.Spell != effect.Spell || ordinary.Kind != effect.Kind || ordinary.Mode != effect.Mode || ordinary.Remaining != effect.Remaining || ordinary.Magnitude != int32(int16(wire)) {
 			return fmt.Errorf("current effect width ordinary fields differ")
 		}
-		a.EffectWidths = append(a.EffectWidths, currentEffectWidth{Object: object, Actor: actor, Spell: value.E0C, Wire: uint16(effect.Magnitude), Lift: lift, Anchor: currentEffectWidthAnchor(value)})
+		a.EffectWidths = append(a.EffectWidths, currentEffectWidth{Object: object, Actor: actor, Spell: value.E0C, Wire: wire, Lift: lift, Anchor: currentEffectWidthAnchor(value)})
 	}
 	matched, err := matchingCurrentEffectWidths(doc, a.EffectWidths)
 	if err != nil {

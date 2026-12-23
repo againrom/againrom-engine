@@ -2,7 +2,10 @@ package sim
 
 import (
 	"cmp"
+	"math"
 	"slices"
+
+	"againrom/pkg/intmath"
 )
 
 func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
@@ -72,20 +75,20 @@ func (w *World) checkInnPosts() {
 				}
 			case postCount:
 				var counted []int
-				var h uint16
+				var h int64
 				for i, e := range w.entities {
 					if e.Owner == q.Owner && e.Class == row.tally.class && near(i) {
 						counted = append(counted, i)
-						h += uint16(e.MaxHP)
+						h += int64(e.MaxHP)
 					}
 				}
 				if len(counted) < int(q.Count) {
 					continue
 				}
-				square := int32(uint32(h) * uint32(h))
-				q.Reward = square >> 3
+				h = max(0, min(h, math.MaxInt32))
+				q.Reward = intmath.Clamp32(h * h >> 3)
 				if row.tally.reward == tallyFifth {
-					q.Reward = square / 5
+					q.Reward = intmath.Clamp32(h * h / 5)
 				}
 				q.State = innFinished
 				for _, i := range counted {

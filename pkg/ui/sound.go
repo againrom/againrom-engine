@@ -386,14 +386,14 @@ func (v *Viewer) stepSound(now time.Time) {
 		e := message.entity
 		m := v.voices[e.ID]
 		if message.damage {
-			hp := int(int16(message.afterHP))
+			hp := message.afterHP
 			v.receiveDamageNumeral(e, message.tick, e.HP-message.afterHP, now)
 			if m.framed {
 				if m.hp == hp {
 					if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 						v.playHurt(e, hurtNone)
 					}
-				} else if k, ok := hurtEvent(m.hp, int(int16(e.MaxHP))); ok && m.claim(now, GruntThrottle) {
+				} else if k, ok := hurtEvent(m.hp, e.MaxHP); ok && m.claim(now, GruntThrottle) {
 					v.voices[e.ID] = m
 					if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 						v.playHurt(e, k)
@@ -403,7 +403,7 @@ func (v *Viewer) stepSound(now time.Time) {
 			m.hp, m.damaged = hp, true
 		} else {
 			fell := m.framed && m.alive && e.Life != LifeAlive
-			bled := m.framed && !m.damaged && !fell && e.Owner == v.localOwner && m.hp < 0 && m.hp >= BleedCeiling && int(int16(e.HP)) < m.hp
+			bled := m.framed && !m.damaged && !fell && e.Owner == v.localOwner && m.hp < 0 && m.hp >= BleedCeiling && e.HP < m.hp
 			if bled && m.claim(now, GruntThrottle) {
 				v.voices[e.ID] = m
 				if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
@@ -413,7 +413,7 @@ func (v *Viewer) stepSound(now time.Time) {
 			if fell && v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 				v.playHurt(e, hurtDie)
 			}
-			m.framed, m.hp, m.alive, m.damaged = true, int(int16(e.HP)), e.Life == LifeAlive, false
+			m.framed, m.hp, m.alive, m.damaged = true, e.HP, e.Life == LifeAlive, false
 		}
 		v.voices[e.ID] = m
 	}

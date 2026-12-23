@@ -145,7 +145,7 @@ func TestReleaseTownCurrentHeroFieldsThroughF2(t *testing.T) {
 	assert("next mission SAVE", cold, skillExport(t, cold, true, "current town hero next mission"))
 	cold.LiveAdvance(3)
 	e, ok := cold.live.world.Entity(cold.live.mission.ids[member])
-	if !ok || e.NativeBasis.Body != wantStats[0] || e.NativeBasis.BodyKnown == false || e.MaxHP != 257 || e.MaxMana != 113 || e.Mana != 19 || e.HP != 17 {
+	if !ok || e.NativeBasis.Body != int32(wantStats[0]) || e.NativeBasis.BodyKnown == false || e.MaxHP != 257 || e.MaxMana != 113 || e.Mana != 19 || e.HP != 17 {
 		t.Errorf("next three ticks lost current Body/pools: %+v", e)
 	}
 }

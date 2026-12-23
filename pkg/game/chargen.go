@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/textinput"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
@@ -391,7 +392,7 @@ func (f *FrontEnd) ChargenDerived(res ui.ChargenResult) []ui.ChargenDerived {
 			Value: fmt.Sprintf("%d-%d", spellBase, spellBase+spellSpread)})
 	} else {
 		out = append(out, ui.ChargenDerived{Name: chargenDerivedDamage, Value: fmt.Sprintf("%d-%d",
-			d.Combat.DamageBase, d.Combat.DamageBase+d.Combat.DamageSpread)})
+			d.Combat.DamageBase, intmath.Add32(d.Combat.DamageBase, d.Combat.DamageSpread))})
 	}
 	out = append(out,
 		line(chargenDerivedSpeed, d.Speed),

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"againrom/pkg/intmath"
 )
 
 // ScaleTable is a collection whose entries carry the nine doubles — the shape
@@ -249,7 +251,7 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 	// byte rather than the unrounded product. The two differ, and the shipped
 	// sheet agrees with this one.
 	dmg := factor(scaleDamageSlot)
-	base := damageByte(float64(p[weaponPhysicalMinSlot]) * dmg)
+	base := damageRound(float64(p[weaponPhysicalMinSlot]) * dmg)
 
 	// Code composes the three indices this resolution already has — material,
 	// shape and row — into the one word an item of this name carries as its
@@ -258,7 +260,7 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 	code := ComposeItemCode(material, weaponItemClass, shape, row)
 
 	own := PairOf(weapons, row, shape, material)
-	dmgMax := base + damageByte(float64(p[weaponPhysicalMaxSlot])*dmg-float64(base))
+	dmgMax := base + damageRound(float64(p[weaponPhysicalMaxSlot])*dmg-float64(base))
 	base, dmgMax = pairOr(own.DamageMin, base), pairOr(own.DamageMax, dmgMax)
 	return Weapon{
 		Name:         name,
@@ -377,11 +379,15 @@ func findByName(c Collection, n string) int {
 	return NotFound
 }
 
-// damageByte rounds half up, truncates, and takes the low byte — the width of
-// the store, on the weapon's fill and on the wielder's derive alike. Modelling
-// the width costs one conversion; refusing the overflow instead would invent a
-// rule the original does not have. No shipped row and no legal stat reaches it.
-func damageByte(f float64) int32 { return int32(uint8(ftol(f + 0.5))) }
+// damageRound rounds half up and truncates. The original stores the low byte;
+// no shipped row passes it, and a mod's row counts in full (DIV-7018).
+func damageRound(f float64) int32 {
+	if v := ftol(f + 0.5); v >= 0 {
+		return v
+	} else {
+		return int32(uint8(v))
+	}
+}
 
 // cellOr is v, or alt when the cell is the format's empty one.
 func cellOr(v, alt int32) int32 {
@@ -398,7 +404,7 @@ func ftol(f float64) int32 {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return 0
 	}
-	return int32(math.Trunc(f))
+	return intmath.Trunc32(f)
 }
 
 // AttackTypeFromCode is one weapon code's own AttackType cell, read off its

@@ -140,10 +140,10 @@ func weaponBaseLines(code data.ItemCode, w data.Weapon, table *mapload.Table, wo
 	base, spread := int64(w.DamageBase), int64(w.DamageSpread)
 	lines := []string{fmt.Sprintf("#%s: %d-%d", words.ItemStats[43], base, base+spread)}
 	if w.ToHit > 0 {
-		lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[12], uint8(w.ToHit)))
+		lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[12], w.ToHit))
 	}
 	if w.Defence > 0 {
-		lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[15], uint8(w.Defence)))
+		lines = append(lines, fmt.Sprintf("#%s %+d", words.ItemStats[15], w.Defence))
 	}
 	if uint8(w.Range) > 1 {
 		lines = append(lines, fmt.Sprintf("#%s %d", words.ItemStats[38], uint8(w.Range)))

@@ -10,9 +10,9 @@ func trainingHuman() HumanState {
 		Attack: HumanAttack{Skill: [6]uint16{7, 99}, Active: 1, Tail: [2]byte{0xab, 0xcd}},
 		Base:   HumanAttack{ToHit: 321, Skill: [6]uint16{444, 9}, Active: 5, Tail: [2]byte{0x12, 0x34}},
 		Modifier: HumanModifier{Speed: 2, Capacity: 3, HealthMax: 4, Sight: 5,
-			Attack: HumanAttack{ToHit: 65520, Skill: [6]uint16{65000, 2}, DamageBase: 250, DamageSpread: 255,
+			Attack: HumanAttack{ToHit: -16, Skill: [6]uint16{65000, 2}, DamageBase: 250, DamageSpread: 255,
 				Active: 5, SecondBase: 6, SecondSpread: 7, ElementalBase: 8, ElementalSpread: 9, ElementalKind: 3, Tail: [2]byte{0xde, 0xad}},
-			Defence: HumanDefence{Defence: 65530, Absorption: 65535, Protection: [6]uint16{23, 100, 65526, 2, 3, 4}, Resistance: [6]uint8{9, 1, 2, 3, 4, 5}}}}
+			Defence: HumanDefence{Defence: -6, Absorption: -1, Protection: [6]uint16{23, 100, 65526, 2, 3, 4}, Resistance: [6]uint8{9, 1, 2, 3, 4, 5}}}}
 	return h
 }
 
@@ -28,7 +28,7 @@ func TestHumanTrainingWholeCoupledState(t *testing.T) {
 	want.Speed, want.Load, want.Capacity = 20, 490, 414
 	want.Health, want.HealthMax, want.Mana = 140, 140, 0
 	want.Sight, want.MoverSpeed = 1592, 20
-	want.Attack.ToHit, want.Attack.DamageBase, want.Attack.DamageSpread = 35, 254, 1
+	want.Attack.ToHit, want.Attack.DamageBase, want.Attack.DamageSpread = 35, 254, 257
 	want.Attack.SecondBase, want.Attack.SecondSpread = 6, 7
 	want.Attack.ElementalBase, want.Attack.ElementalSpread, want.Attack.ElementalKind = 8, 9, 3
 	want.Defence = HumanDefence{Defence: 5, Absorption: 0, Protection: [6]uint16{23, 77, 0, 9, 10, 11}, Resistance: [6]uint8{9, 1, 2, 3, 4, 5}}
@@ -72,7 +72,7 @@ func TestHumanSecondPhysicalProjectsCurrentThenTrainsModifier(t *testing.T) {
 	}
 }
 
-func TestHumanTrainingPreservesShadowsAndWrapsBeforeClamps(t *testing.T) {
+func TestHumanTrainingPreservesShadowsAndTheStoredStatistic(t *testing.T) {
 	h := trainingHuman()
 	h.Body, h.Modifier.StatCap[0] = 80, -20
 	h.Modifier.Speed = 65506 // -30; clears modifier, not wrapped live speed
@@ -81,7 +81,7 @@ func TestHumanTrainingPreservesShadowsAndWrapsBeforeClamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.Body != 30 || n.Base.Skill[1] != 100 || n.Attack.Skill[1] != 0 || n.Modifier.Speed != 0 || int16(n.Speed) != -12 || n.MoverSpeed != 244 {
+	if n.Body != 80 || n.Base.Skill[1] != 100 || n.Attack.Skill[1] != 0 || n.Modifier.Speed != 0 || int16(n.Speed) != -11 || n.MoverSpeed != 245 {
 		t.Fatalf("signed/width stages: %+v", n)
 	}
 	if n.Base.Skill[0] != 444 || n.Attack.Skill[0] != 7 || n.Base.ToHit != h.Base.ToHit || n.Base.Tail != h.Base.Tail || n.Attack.Tail != h.Attack.Tail || n.Modifier.Attack != h.Modifier.Attack {

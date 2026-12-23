@@ -12,9 +12,10 @@ const actorLoadRecordLen = 15 + sourceActorLen
 // byte count, then ascending ordinal + 58-byte operand records. The remaining
 // span holds 220-byte actor records. No item prefix is written when empty,
 // so every older native upgrade still supplies only an empty four-byte span.
+// Bit 30 marks the wide numbers after the actor records.
 
 func (w *World) actorLoadSectionLen() int {
-	n := 4 + w.sourceEquipmentSectionLen()
+	n := 4 + w.sourceEquipmentSectionLen() + w.wideNumberSectionLen()
 	for i := range w.entities {
 		if w.entities[i].ActorLoad.Present {
 			n += actorLoadRecordLen
@@ -46,9 +47,16 @@ func (w *World) encodeActorLoads(dst []byte, off int) int {
 		putSourceActor(dst[off+15:off+actorLoadRecordLen], &a.Source)
 		off += actorLoadRecordLen
 	}
+	wide := w.wideNumberSectionLen() != 0
+	if wide {
+		off = w.encodeWideNumbers(dst, off)
+	}
 	span := uint32(off - start)
 	if itemsLen != 0 {
-		span |= 1 << 31
+		span |= sourceEquipmentPrefix
+	}
+	if wide {
+		span |= wideNumberFlag
 	}
 	binary.LittleEndian.PutUint32(dst[off:], span)
 	return off + 4

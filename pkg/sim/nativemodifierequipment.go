@@ -60,7 +60,8 @@ func UpdateNativeModifierEquipment(value [64]byte, known [64]bool, operation Nat
 		r.weapon(operation, operands, literals, sign)
 	case SourceArmor, SourceShield:
 		for off := 0; off < 16; off += 2 {
-			r.wordDelta(42+off, [2]byte{operands.Equipment.Defence[off], operands.Equipment.Defence[off+1]}, [2]bool{operands.DefenceKnown[off], operands.DefenceKnown[off+1]}, sign)
+			whole := off > 2 || operands.Equipment.Wide[ItemDefence+ItemNumber(off/2)] == 0
+			r.wordDelta(42+off, [2]byte{operands.Equipment.Defence[off], operands.Equipment.Defence[off+1]}, [2]bool{operands.DefenceKnown[off] && whole, operands.DefenceKnown[off+1] && whole}, sign)
 		}
 		for off := 16; off < 22; off++ {
 			r.byteDelta(42+off, operands.Equipment.Defence[off], operands.DefenceKnown[off], sign)
@@ -119,9 +120,10 @@ func (r *NativeModifierEquipmentUpdate) weapon(operation NativeModifierEquipment
 		return
 	}
 	if melee {
-		r.byteDelta(32, operands.Equipment.Attack[14], operands.AttackKnown[14], sign)
-		r.byteDelta(33, operands.Equipment.Attack[15], operands.AttackKnown[15], sign)
-		r.wordDelta(42, [2]byte{operands.Equipment.Defence[0], operands.Equipment.Defence[1]}, [2]bool{operands.DefenceKnown[0], operands.DefenceKnown[1]}, sign)
+		q := &operands.Equipment
+		r.wideByte(32, int64(r.Value[32])+int64(sign)*int64(q.Number(ItemDamageBase)), 0, 255, operands.AttackKnown[14])
+		r.wideByte(33, int64(r.Value[33])+int64(sign)*int64(q.Number(ItemDamageSpread)), 0, 255, operands.AttackKnown[15])
+		r.wordDelta(42, [2]byte{q.Defence[0], q.Defence[1]}, [2]bool{operands.DefenceKnown[0] && q.Wide[ItemDefence] == 0, operands.DefenceKnown[1] && q.Wide[ItemDefence] == 0}, sign)
 		if operation == NativeModifierAttach {
 			for off := 0; off < 3; off++ {
 				r.store(37+off, operands.Equipment.Attack[19+off], operands.AttackKnown[19+off])
@@ -153,7 +155,8 @@ func (r *NativeModifierEquipmentUpdate) weapon(operation NativeModifierEquipment
 }
 
 func (r *NativeModifierEquipmentUpdate) weaponToHit(operands NativeModifierEquipmentOperands, sign int) {
-	r.wordDelta(18, [2]byte{operands.Equipment.Attack[0], operands.Equipment.Attack[1]}, [2]bool{operands.AttackKnown[0], operands.AttackKnown[1]}, sign)
+	whole := operands.Equipment.Wide[ItemToHit] == 0
+	r.wordDelta(18, [2]byte{operands.Equipment.Attack[0], operands.Equipment.Attack[1]}, [2]bool{operands.AttackKnown[0] && whole, operands.AttackKnown[1] && whole}, sign)
 }
 
 func (r *NativeModifierEquipmentUpdate) store(off int, value byte, known bool) {
@@ -174,6 +177,23 @@ func (r *NativeModifierEquipmentUpdate) invalidate(first, end int) {
 func (r *NativeModifierEquipmentUpdate) clear(first, end int) {
 	for off := first; off < end; off++ {
 		r.store(off, 0, true)
+	}
+}
+
+// wideByte stores a whole sum in one byte. A sum past the byte is not
+// available there: SAVE takes the number from the worn items instead.
+func (r *NativeModifierEquipmentUpdate) wideByte(off int, sum, low, high int64, operandKnown bool) {
+	r.store(off, byte(sum), r.Known[off] && operandKnown && sum >= low && sum <= high)
+}
+
+// wideDelta is wordDelta for a whole amount, with the same rule for a sum
+// past the signed word.
+func (r *NativeModifierEquipmentUpdate) wideDelta(off int, amount int64, known bool) {
+	sum := int64(int16(uint16(r.Value[off])|uint16(r.Value[off+1])<<8)) + amount
+	word := uint16(amount)
+	r.wordDelta(off, [2]byte{byte(word), byte(word >> 8)}, [2]bool{known, known}, 1)
+	if sum != int64(int16(sum)) || amount != int64(int16(amount)) {
+		r.invalidate(off, off+2)
 	}
 }
 
@@ -198,4 +218,8 @@ func (r *NativeModifierEquipmentUpdate) wordDelta(off int, operand [2]byte, oper
 	}
 	r.store(off, byte(int(low)+sign*int(operand[0])), lowKnown && operandKnown[0])
 	r.store(off+1, byte(int(high)+sign*int(operand[1])+sign*carry), highKnown && operandKnown[1] && carryKnown)
+	signed := func(low, high byte) int { return int(int16(uint16(low) | uint16(high)<<8)) }
+	if sum := signed(low, high) + sign*signed(operand[0], operand[1]); r.Known[off] && r.Known[off+1] && sum != int(int16(sum)) {
+		r.invalidate(off, off+2)
+	}
 }

@@ -45,8 +45,7 @@ func (p PartyMember) OriginalHumanState() (data.HumanState, bool) {
 		}
 	}
 	s, n := p.Saved, h.State
-	if s.HP != int32(int16(n.Health)) || s.MaxHP != int32(int16(n.HealthMax)) ||
-		s.Mana != int32(int16(n.Mana)) || s.MaxMana != int32(int16(n.ManaMax)) ||
+	if s.HP != n.Health || s.MaxHP != n.HealthMax || s.Mana != n.Mana || s.MaxMana != n.ManaMax ||
 		s.HealthRegenPeriod != int32(n.HealthPeriod) || s.ManaRegenPeriod != int32(n.ManaPeriod) {
 		return data.HumanState{}, false
 	}
@@ -71,8 +70,7 @@ func ApplyOriginalHuman(p *PartyMember, state data.HumanState) {
 	for i, xp := range state.SkillXP {
 		p.Carry.SkillXP[i] = int32(xp)
 	}
-	p.Saved.HP, p.Saved.MaxHP = int32(int16(state.Health)), int32(int16(state.HealthMax))
-	p.Saved.Mana, p.Saved.MaxMana = int32(int16(state.Mana)), int32(int16(state.ManaMax))
+	p.Saved.HP, p.Saved.MaxHP, p.Saved.Mana, p.Saved.MaxMana = state.Health, state.HealthMax, state.Mana, state.ManaMax
 	p.OriginalHuman = BindOriginalHuman(*p, state)
 	applyHumanLoad(p, state)
 }
@@ -81,14 +79,14 @@ func originalHumanSpawn(p PartyMember, t *Table) (data.Derived, int32, int32, bo
 	if p.Carry != nil && p.Carry.LiveLoad != nil && p.Carry.LiveLoad.Inventory.Source.Class == 2 {
 		s := p.Carry.LiveLoad
 		h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator)
-		h.Weight, h.Load, h.Capacity, h.Speed = uint16(s.Inventory.OwnWeight), uint16(s.Load), uint16(s.Capacity), uint16(s.Movement.RawSpeed)
+		h.Weight, h.Load, h.Capacity, h.Speed = uint16(s.Inventory.OwnWeight), uint16(s.Load), s.Capacity, uint16(s.Movement.RawSpeed)
 		d := h.Derived(MemberWeapon(p, t), int32(h.MoverSpeed))
 		currentHumanWeaponSpell(&d, p, t)
 		if v := s.Inventory.Source; v.EquipmentRuntimePresent {
 			d.Combat.Reach, d.Combat.AttackChargeTime, d.Combat.AttackRelaxTime = int32(v.Reach), int32(v.AttackCharge), int32(v.AttackRelax)
 		}
 		d.SpeedModifier = 0
-		return d, int32(int16(h.Health)), int32(int16(h.Mana)), true
+		return d, h.Health, h.Mana, true
 	}
 	h, ok := p.OriginalHumanState()
 	if !ok {
@@ -99,7 +97,7 @@ func originalHumanSpawn(p PartyMember, t *Table) (data.Derived, int32, int32, bo
 	// A source-backed Human's modifier lives in its source record, not in a
 	// native SpeedModifier.
 	d.SpeedModifier = 0
-	return d, int32(int16(h.Health)), int32(int16(h.Mana)), true
+	return d, h.Health, h.Mana, true
 }
 
 func currentHumanWeaponSpell(d *data.Derived, p PartyMember, t *Table) {

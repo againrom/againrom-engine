@@ -77,9 +77,9 @@ func run(root string) error {
 	return nil
 }
 
-func body(e sim.Entity) uint16 {
+func body(e sim.Entity) int32 {
 	if e.ActorLoad.Source.Class != 0 {
-		return e.ActorLoad.Source.Stats[0]
+		return e.ActorLoad.Source.Number(sim.NumberBody)
 	}
 	return e.NativeBasis.Body
 }

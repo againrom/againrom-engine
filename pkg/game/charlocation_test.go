@@ -131,7 +131,7 @@ func TestCharacterLocationsDriveTheRoads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !markHoldsOwnItems(encoded) {
+		if !exceedsSAV(encoded) {
 			t.Fatal("a save whose mark holds locations is not SAVX")
 		}
 		loaded, err := applyModMark(encoded, mapload.ModContext{Set: set}, rules.Rules{})

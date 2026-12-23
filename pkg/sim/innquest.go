@@ -259,11 +259,11 @@ func (g innGates) classGate(class int32, wide bool) bool {
 // window is the level window 3M - 50 < L < 3M + 75, L the unit's signed
 // defence word plus 25 for a flier and 50 for a mana pool (R2-ENGINE-3900).
 func (g innGates) window(e Entity) bool {
-	l := int32(int16(e.Defence))
+	l := min(e.Defence, 1<<15-1)
 	if e.Domain == DomainAir {
 		l += 0x19
 	}
-	if int16(e.MaxMana) != 0 {
+	if e.MaxMana != 0 {
 		l += 0x32
 	}
 	return 3*g.m-0x32 < l && l < 3*g.m+0x4b
@@ -572,9 +572,9 @@ var innPotions = [4]struct {
 // without the worn and spell modifier.
 func (e Entity) innStat(slot int) int32 {
 	if e.ActorLoad.Source.Class != 0 {
-		return int32(int16(e.ActorLoad.Source.Stats[slot]))
+		return e.ActorLoad.Source.Number(NumberBody + SourceNumber(slot))
 	}
-	return [4]int32{int32(int16(e.NativeBasis.Body)), e.Reaction, e.Mind, e.Spirit}[slot]
+	return [4]int32{e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit}[slot]
 }
 
 // innPotion is the stat potion the reward list holds after the bags, named

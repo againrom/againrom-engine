@@ -16,13 +16,11 @@ func PotionHero(h data.Hero, gains [4]int32) data.Hero {
 }
 
 // PotionHeadroom is the remaining single-use gain under the game's attribute
-// cap for the hero's class and sex and the hard ceiling. Equipment bonuses remain modifiers, not earned stats.
-func PotionHeadroom(h data.Hero, d data.Derived, p data.Profile, r sim.Rules) (out [4]int32) {
+// cap for the hero's class and sex. Equipment bonuses remain modifiers, not earned stats.
+func PotionHeadroom(h data.Hero, p data.Profile, r sim.Rules) (out [4]int32) {
 	caps := r.StatCapBase(!p.Fighter, p.Female)
-	base := [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit}
-	live := [4]int32{d.Body, d.Reaction, d.Mind, d.Spirit}
-	for i := range out {
-		out[i] = rules.PotionRoom(caps[i], base[i], live[i])
+	for i, own := range [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit} {
+		out[i] = rules.PotionRoom(caps[i], own)
 	}
 	return out
 }
@@ -74,8 +72,7 @@ func initializePotions(w *sim.World, party []PartyMember, st Start, table *Table
 		if i >= len(st.IDs) {
 			break
 		}
-		d, _, _ := PartySpawnWithTable(p, table)
-		w.SetPotionHeadroom(st.IDs[i], PotionHeadroom(p.Hero, d, p.Profile, TableRules(table)))
+		w.SetPotionHeadroom(st.IDs[i], PotionHeadroom(p.Hero, p.Profile, TableRules(table)))
 		if p.PotionEffect == nil {
 			continue
 		}

@@ -1,5 +1,7 @@
 package data
 
+import "againrom/pkg/intmath"
+
 // FoldWeapon is the equip step's own arithmetic: what a bearer's combat
 // block becomes once a weapon is placed in his hand, on top of what he
 // already has.
@@ -56,7 +58,7 @@ func FoldWeapon(c Combat, w *Weapon, general int32) Combat {
 	if w.Ranged() {
 		// HERO-GENERAL-090: the ranged arm copies General, not the weapon's
 		// own ToHit and not three times a class-specific skill.
-		c.ToHit += general
+		c.ToHit = intmath.Add32(c.ToHit, general)
 		switch w.AttackType {
 		case 0xb:
 			c.SecondaryDamage = foldRangedDamage(c.SecondaryDamage, *w, 0)
@@ -69,18 +71,18 @@ func FoldWeapon(c Combat, w *Weapon, general int32) Combat {
 	// Only the melee arm: its four ordinary additions. Any SecondaryDamage
 	// already present stands unchanged; Recompute applies the ordered item-
 	// effect replacement after this fold.
-	c.DamageBase += w.DamageBase
-	c.DamageSpread += w.DamageSpread
-	c.ToHit += w.ToHit
-	c.Defence += w.Defence
+	c.DamageBase = intmath.Add32(c.DamageBase, w.DamageBase)
+	c.DamageSpread = intmath.Add32(c.DamageSpread, w.DamageSpread)
+	c.ToHit = intmath.Add32(c.ToHit, w.ToHit)
+	c.Defence = intmath.Add32(c.Defence, w.Defence)
 	return c
 }
 
 // foldRangedDamage reproduces Weapon::Equip's two byte ADDs and one selector
-// assignment. uint8 addition deliberately wraps at the field width.
+// assignment; the pair has bytes only and stops at the highest.
 func foldRangedDamage(d SecondaryDamage, w Weapon, selector uint8) SecondaryDamage {
-	d.Base += uint8(w.DamageBase)
-	d.Spread += uint8(w.DamageSpread)
+	d.Base = intmath.Byte(intmath.Add32(int32(d.Base), w.DamageBase))
+	d.Spread = intmath.Byte(intmath.Add32(int32(d.Spread), w.DamageSpread))
 	d.Selector = selector
 	return d
 }

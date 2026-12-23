@@ -379,6 +379,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	a.Values = make(map[sim.EntityID]sim.ActorValues)
 	for _, e := range w.Entities() {
 		v := e.Values()
+		v.Widths = append(v.Widths, nativeNumbers(w, e, table)...)
 		if policy.GroupCarrier || e.CorpseRemoved() {
 			group := e.Group
 			v.NativeGroup = &group
@@ -407,6 +408,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	if objectErr != nil {
 		return objectErr
 	}
+	markWideItems(doc.Objects, a.Ownership, table)
 	a.Actions.Reservations = sim.ActionReservations{}
 	for i, id := range s.CurrentPartyIDs {
 		if i < len(s.Party) {

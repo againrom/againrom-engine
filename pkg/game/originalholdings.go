@@ -42,6 +42,10 @@ func originalActorBasis(b *sav.ActorBasis) sim.SourceActor {
 		class = 1
 	}
 	s := mapload.HumanSourceActor(h, class)
+	if b.Damage != ([2]int32{}) {
+		s.SetNumber(sim.NumberDamageBase, b.Damage[0])
+		s.SetNumber(sim.NumberDamageSpread, b.Damage[1])
+	}
 	repairSourceSkills(&s)
 	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = b.Reach, b.AttackCharge, b.AttackRelax, true
 	return s
@@ -259,13 +263,15 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 func restoreUnitLoad(load *sim.ActorLoadSnapshot, basis *sim.SourceActor) {
 	carried := load.Inventory.CurrentLoad()
 	held := load.Inventory.OwnWeight != 0 || load.Load == carried
-	capacity, _ := unitLoadWords(uint16(load.Capacity), 0, 0, true)
-	load.Capacity = int32(int16(capacity))
+	if load.Capacity == 0 {
+		load.Capacity = data.UnitCapacity()
+	}
 	if !held && load.Load > carried {
 		load.Inventory.OwnWeight = int16(load.Load - carried)
 	}
 	if load.Movement.Present {
 		load.Movement.Capacity = load.Capacity
 	}
-	basis.Stats[sav.StatOwnWeight], basis.Stats[sav.StatCapacity] = uint16(load.Inventory.OwnWeight), capacity
+	basis.Stats[sav.StatOwnWeight] = uint16(load.Inventory.OwnWeight)
+	basis.SetNumber(sim.NumberCapacity, load.Capacity)
 }

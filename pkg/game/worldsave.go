@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -309,15 +310,9 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		if object == 0 || int(object) > len(state.Document.Objects) {
 			continue
 		}
-		hp := terminal.HP
-		if hp < -32768 {
-			hp = -32768
-		} else if hp > 32767 {
-			hp = 32767
-		}
 		r := &state.Document.Objects[object-1]
 		savedObjectSetValue(r, "Stage", uint32(terminal.Stage))
-		savedObjectSetValue(r, "Health", uint32(uint16(int16(hp))))
+		savedObjectSetValue(r, "Health", uint32(intmath.Word(terminal.HP)))
 		if terminal.Stage == finishedCorpseStage {
 			savedObjectSetValue(r, "RuntimeID", 0)
 		}
@@ -356,7 +351,7 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 				if a.EntityID == e.ID {
 					r := &state.Document.Objects[a.ObjectIndex-1]
 					savedObjectSetValue(r, "Stage", uint32(sim.DecayNone))
-					savedObjectSetValue(r, "Health", uint32(uint16(e.HP)))
+					savedObjectSetValue(r, "Health", uint32(intmath.Word(e.HP)))
 				}
 			}
 		}
@@ -365,7 +360,7 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 				if a.EntityID == e.ID {
 					r := &state.Document.Objects[a.ObjectIndex-1]
 					savedObjectSetValue(r, "Stage", uint32(e.Decay))
-					savedObjectSetValue(r, "Health", uint32(uint16(e.HP)))
+					savedObjectSetValue(r, "Health", uint32(intmath.Word(e.HP)))
 					savedObjectSetValue(r, "U6C", uint32(e.Dwell))
 					if e.SourceBinding.Class != 0 {
 						savedObjectSetValue(r, "RuntimeID", e.SourceBinding.RuntimeID)

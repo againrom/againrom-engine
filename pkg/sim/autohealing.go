@@ -1,6 +1,10 @@
 package sim
 
-import "slices"
+import (
+	"slices"
+
+	"againrom/pkg/intmath"
+)
 
 // PlayerParameterAutoHealing is a local selector. Historical native saves use
 // selector3 for retreat; SAV-726 corrects the original meanings to retreat1 and
@@ -77,7 +81,7 @@ func (w *World) globalHealAllowed(ci int) bool {
 // mana above the floor word.
 func (w *World) healArmMana(ci int) bool {
 	e := w.entities[ci]
-	if e.KnownSpells == 0 || int16(e.Mana) == 0 {
+	if e.KnownSpells == 0 || e.Mana == 0 {
 		return false
 	}
 	if s := e.ActorLoad.Source; s.Class != 0 && !s.HasSpellbook {
@@ -86,13 +90,13 @@ func (w *World) healArmMana(ci int) bool {
 	return !manaWordCovers(w.manaFloor(e), e.Mana) // AI-964
 }
 
-// manaWordCovers compares two mana words, signed 16-bit (AI-963 to AI-965,
+// manaWordCovers compares two signed mana amounts (AI-963 to AI-965,
 // R2-ENGINE-2041).
-func manaWordCovers(held, need int32) bool { return int16(need) <= int16(held) }
+func manaWordCovers(held, need int32) bool { return need <= held }
 
-// manaFloorWord is the share of the maximum mana word (AI-968).
-func manaFloorWord(maxMana int32, percent uint32) uint16 {
-	return uint16(int32(int16(maxMana)) * int32(percent) / 100)
+// manaFloorOf is the share of the maximum mana (AI-968).
+func manaFloorOf(maxMana int32, percent uint32) int32 {
+	return intmath.MulDiv(maxMana, int32(percent), 100)
 }
 
 // builtFloorPercent is the percentage a Player is built with in both games
@@ -102,7 +106,7 @@ const builtFloorPercent = 95
 // manaFloor is the unit's floor word, derived where it stores none.
 func (w *World) manaFloor(e Entity) int32 {
 	if s := e.ActorLoad.Source; s.Class != 0 {
-		return int32(int16(s.ManaFloor))
+		return s.Number(NumberManaFloor)
 	}
 	percent, present := w.AutoHealing(e.Owner)
 	if !present {
@@ -111,7 +115,7 @@ func (w *World) manaFloor(e Entity) int32 {
 			percent = 100
 		}
 	}
-	return int32(int16(manaFloorWord(e.MaxMana, percent)))
+	return manaFloorOf(e.MaxMana, percent)
 }
 
 func (w *World) wearsNothing(id EntityID) bool {
@@ -148,7 +152,7 @@ func (w *World) inheritAutoHealing(i int) {
 		return
 	}
 	e.ActorLoad.Source.ManaReservePercent = percent
-	e.ActorLoad.Source.ManaFloor = manaFloorWord(e.MaxMana, percent)
+	e.ActorLoad.Source.SetNumber(NumberManaFloor, manaFloorOf(e.MaxMana, percent))
 	e.retireCurrentProfile()
 }
 

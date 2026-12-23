@@ -8,14 +8,16 @@
 // engine's default rules, which keeps every constructor that never names a
 // Rules on the unmodded path.
 //
-// The package imports nothing of this module: the simulation and the data
-// package both depend on it, and neither may depend on a mod interpreter.
+// The package imports only the integer leaf of this module: pkg/sim and
+// pkg/data depend on it, and neither may depend on a mod interpreter.
 package rules
 
 import (
 	"fmt"
 	"math"
 	"math/big"
+
+	"againrom/pkg/intmath"
 )
 
 // ROM1SkillCap is the highest skill level of the original game.
@@ -292,17 +294,22 @@ func (r Rules) StatCapBase(mage, female bool) [4]int32 {
 	return [4]int32{52, 50, 48, 46}
 }
 
-// StatClamp is the value the derive holds a statistic to before the modifier
-// term joins: 50 in the first game; in the second the hard ceiling of 100, so a
-// base above its class cap (a SAV or map value) plays as stored.
-func (r Rules) StatClamp() int32 {
+// PermanentStat is a statistic after a gain that stays: a loss counts in
+// full, and a gain ends where the own value, the statistic without the
+// modifier of items and effects, meets the cap: 50 in the first game, 100 in
+// the second. A value already above it is kept (DIV-7019).
+func (r Rules) PermanentStat(stat, amount, modifier int32) int32 {
+	next, limit := intmath.Add32(stat, amount), FirstGameStatCap
 	if r.classStatCaps {
-		return StatCeiling
+		limit = StatCeiling
 	}
-	return FirstGameStatCap
+	if amount <= 0 {
+		return next
+	}
+	return min(next, max(stat, intmath.Add32(limit, modifier)))
 }
 
-// StatCeiling is the highest a statistic can be.
+// StatCeiling is the highest own value a permanent gain reaches in either game.
 const StatCeiling int32 = 100
 
 // WithClassStatCaps is r with each statistic capped at its class-and-sex
@@ -346,10 +353,10 @@ var defaultTable = func() []int32 {
 	return t
 }()
 
-// PotionRoom is the gain a potion can still give a statistic: its base under
-// the class cap and its live value under the hard ceiling, never negative.
-func PotionRoom(capBase, base, live int32) int32 {
-	return max(0, min(StatCeiling, capBase-base, StatCeiling-live))
+// PotionRoom is the gain a potion can still give a statistic: its own value
+// under the class cap, never negative. The items above it take no part.
+func PotionRoom(capBase, own int32) int32 {
+	return max(0, min(StatCeiling, intmath.Add32(capBase, -own)))
 }
 
 // FemaleHeroTypeID reports a female hero type id: the second game stores a

@@ -373,6 +373,10 @@ func placeCharacterCardRow(l PanelLayout, bg *image.RGBA, f *text.Font, ln *pane
 	poolRight := it.right && characterCardPoolField(it.rightField)
 	if poolRight {
 		x, rl, rv := centred(it.rightLabel, it.rightValue)
+		if _, lw := panelCellMetrics(f, gap, it.label, it.value); x-cardPoolGap < max(pen, wl)+lw {
+			// Long numbers are shortened before the left cell gives way.
+			x, rl, rv = centred(it.rightLabel, shortNumbers(it.rightValue))
+		}
 		rightPen = x
 		ln.rightLabel, ln.rightValue = rl, rv
 		if rl == "" {
@@ -405,7 +409,7 @@ func placeCharacterCardRow(l PanelLayout, bg *image.RGBA, f *text.Font, ln *pane
 		ln.at.X, ln.label, ln.value, ln.valueX, ln.width = x, it.label, "", 0, w
 		return true
 	case characterCardPoolField(ln.field) && !it.right:
-		x, label, value := centred(it.label, it.value)
+		x, label, value := centred(it.label, panelFitNumbers(f, 0, "", it.value, wr-wl))
 		ln.at.X, ln.label, ln.value = x, label, value
 		ln.valueX = 0
 		if label != "" {

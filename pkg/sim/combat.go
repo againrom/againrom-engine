@@ -3,6 +3,9 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
+
+	"againrom/pkg/intmath"
 )
 
 // AttackPhase is where an attacker stands in its attack cycle: charging
@@ -1108,7 +1111,7 @@ func (w *World) spreadDraw(spread int64) int64 {
 	if spread == 0 {
 		return 0
 	}
-	return int64(w.uniform(int32(spread)))
+	return int64(w.uniform(intmath.Clamp32(spread)))
 }
 
 // resistPhysicalDamage is HERO-DAMAGE-022's
@@ -1139,6 +1142,7 @@ const (
 // (resolveBlow refuses it in the first), where the quotient is below zero and
 // the sum is at most 1 (R2-ENGINE-2913).
 func xpRaw(xpValue int32, removed int64, maxHP int32) int64 {
+	removed = min(removed, math.MaxInt32)
 	if maxHP < 0 {
 		d := xpHalving * int64(maxHP)
 		return (int64(xpValue)*removed + xpBlowBonus*d) / d

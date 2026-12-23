@@ -1,11 +1,11 @@
 package mapload
 
 import (
-	"encoding/binary"
 	"fmt"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/intmath"
 	"againrom/pkg/sim"
 )
 
@@ -24,7 +24,7 @@ const maxTokenRow = 0xffff
 // of the row and roster inputs; a cheat spawn supplies it.
 // humanBasis is what humanFromEntity takes beyond the entity.
 type humanBasis struct {
-	Body       uint16
+	Body       int32
 	Fighter    bool
 	Base       data.HumanAttack
 	Modifier   data.HumanModifier
@@ -32,8 +32,8 @@ type humanBasis struct {
 }
 
 func humanFromEntity(e sim.Entity, in humanBasis) data.HumanState {
-	h := data.HumanState{Body: in.Body, Reaction: uint16(e.Reaction), Mind: uint16(e.Mind), Spirit: uint16(e.Spirit),
-		Speed: uint16(e.Speed), Capacity: uint16(e.Capacity), Health: uint16(e.HP), HealthMax: uint16(e.MaxHP), Mana: uint16(e.Mana), ManaMax: uint16(e.MaxMana),
+	h := data.HumanState{Body: in.Body, Reaction: e.Reaction, Mind: e.Mind, Spirit: e.Spirit,
+		Speed: intmath.Word(e.Speed), Capacity: e.Capacity, Health: e.HP, HealthMax: e.MaxHP, Mana: e.Mana, ManaMax: e.MaxMana,
 		HealthPeriod: uint16(e.HealthRegenPeriod), ManaPeriod: uint16(e.ManaRegenPeriod), Sight: uint16(e.ScanRange) << 8,
 		Fighter: in.Fighter, HasSpellbook: e.Book.WirePresent(e.KnownSpells), HasOwner: e.Owner != 0, ManaReservePercent: 95, TypeID: uint16(e.TypeID), MoverSpeed: uint8(e.RotationSpeed),
 		Base: in.Base, Modifier: in.Modifier}
@@ -42,16 +42,16 @@ func humanFromEntity(e sim.Entity, in humanBasis) data.HumanState {
 		h.SkillXP[i] = uint32(e.SkillXP[i])
 		h.Experience += uint32(e.SkillXP[i])
 	}
-	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = uint16(e.ToHit), uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot
+	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = e.ToHit, e.DamageBase, e.DamageSpread, e.XPSlot
 	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
 	h.Attack.ElementalBase, h.Attack.ElementalSpread = e.SecondaryDamage.Base, e.SecondaryDamage.Spread
 	if h.Attack.ElementalBase != 0 || h.Attack.ElementalSpread != 0 {
 		h.Attack.ElementalKind = e.SecondaryDamage.Selector + 1
 	}
-	h.Defence.Defence, h.Defence.Absorption = uint16(e.Defence), uint16(e.Absorption)
+	h.Defence.Defence, h.Defence.Absorption = e.Defence, e.Absorption
 	h.Defence.Resistance[0] = in.Resistance
 	for i, v := range e.Protection {
-		h.Defence.Protection[i+1] = uint16(v)
+		h.Defence.Protection[i+1] = intmath.Word(v)
 		h.Defence.Resistance[i+1] = e.Resistance[i]
 	}
 	return h
@@ -131,7 +131,7 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 			base.Skill[i] = uint16(v)
 		}
 	}
-	in := humanBasis{Body: uint16(body), Fighter: !e.Humanoid || member.Profile.Fighter, Base: base}
+	in := humanBasis{Body: body, Fighter: !e.Humanoid || member.Profile.Fighter, Base: base}
 	if len(derive) > 0 {
 		in = derive[0]
 	}
@@ -145,12 +145,12 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 		h = humanFromEntity(e, in)
 	}
 	if e.Humanoid {
-		e.Speed, e.Capacity, e.ScanRange = int32(int16(h.Speed)), int32(int16(h.Capacity)), uint8(h.Sight>>8)
+		e.Speed, e.Capacity, e.ScanRange = int32(int16(h.Speed)), h.Capacity, uint8(h.Sight>>8)
 		// The legacy potion-headroom cache has no consumer after source arithmetic
 		// is installed; permanent caps live in Human.Modifier.StatCap instead.
 		e.PotionHeadroom = [4]int32{}
 	} else {
-		h.Modifier.HealthRegeneration, h.Modifier.ManaRegeneration = uint16(e.HealthRegeneration), uint16(e.ManaRegeneration)
+		h.Modifier.HealthRegeneration, h.Modifier.ManaRegeneration = e.HealthRegeneration, e.ManaRegeneration
 	}
 	s := HumanSourceActor(h, binding)
 	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax), true
@@ -219,8 +219,8 @@ func ConstructActorLoad(e sim.Entity, worn [sim.EquipSlots]sim.ItemInstance, pac
 	e.ActorLoad.OwnWeight, e.ActorLoad.Accumulator = int16(own), carried
 	e.Load = e.ActorLoad.CurrentLoad()
 	e.HumanMovement.Load = e.Load
-	e.ActorLoad.Source.Stats[5], e.ActorLoad.Source.Stats[6] = uint16(e.ActorLoad.OwnWeight), uint16(e.Load)
+	e.ActorLoad.Source.Stats[5], e.ActorLoad.Source.Stats[6] = uint16(e.ActorLoad.OwnWeight), intmath.Word(e.Load)
 	// Preserve the already-computed current mover rate independently of +8c.
-	binary.LittleEndian.PutUint16(e.ActorLoad.Source.Modifier[10:], uint16(e.HealthRegeneration))
+	e.ActorLoad.Source.SetNumber(sim.NumberModHealthRegeneration, e.HealthRegeneration)
 	return e
 }

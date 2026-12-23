@@ -1,7 +1,6 @@
 package game
 
 import (
-	"encoding/binary"
 	"reflect"
 
 	"againrom/pkg/data"
@@ -31,45 +30,20 @@ func equalCurrentCityTrainingMember(a, b mapload.PartyMember) bool {
 }
 
 func cityHumanState(c sav.CityCharacter, source sav.CityHuman) data.HumanState {
-	s, f := c.Stats, source.Fields
-	h := data.HumanState{Body: s[sav.StatBody], Reaction: s[sav.StatReaction], Mind: s[sav.StatMind], Spirit: s[sav.StatSpirit],
-		Speed: s[sav.StatSpeed], Weight: s[sav.StatOwnWeight], Load: s[sav.StatLoad], Capacity: s[sav.StatCapacity],
-		Health: s[sav.StatHealth], HealthMax: s[sav.StatHealthMax], HealthPeriod: s[sav.StatHealthRegen],
-		Mana: s[sav.StatMana], ManaMax: s[sav.StatManaMax], ManaPeriod: s[sav.StatManaRegen], ManaFloor: f.ManaFloor, Sight: f.Sight,
-		Attack: data.ReadHumanAttack(f.Attack[:]), Base: data.ReadHumanAttack(f.Base[:]), Defence: data.ReadHumanDefence(f.Defence[:]),
+	f := source.Fields
+	return mapload.SourceHumanState(sim.SourceActor{Class: 2, Stats: c.Stats, ManaFloor: f.ManaFloor, Sight: f.Sight,
+		Attack: f.Attack, Base: f.Base, Defence: f.Defence, Modifier: f.Modifier,
 		SkillXP: c.SkillXP, Experience: c.Experience, MoverSpeed: f.MoverSpeed,
 		Fighter: source.Fighter, HasSpellbook: source.HasSpellbook, TypeID: source.TypeID,
-		InventoryWeight: source.InventoryWeight, HasOwner: source.HasOwner, ManaReservePercent: source.ManaReservePercent}
-	b := f.Modifier[:]
-	for i := range h.Modifier.StatCap {
-		h.Modifier.StatCap[i] = int8(b[i])
-	}
-	h.Modifier.Speed, h.Modifier.Capacity = binary.LittleEndian.Uint16(b[4:]), binary.LittleEndian.Uint16(b[6:])
-	h.Modifier.HealthMax, h.Modifier.HealthRegeneration = binary.LittleEndian.Uint16(b[8:]), binary.LittleEndian.Uint16(b[10:])
-	h.Modifier.ManaMax, h.Modifier.ManaRegeneration, h.Modifier.Sight = binary.LittleEndian.Uint16(b[12:]), binary.LittleEndian.Uint16(b[14:]), binary.LittleEndian.Uint16(b[16:])
-	h.Modifier.Attack, h.Modifier.Defence = data.ReadHumanAttack(b[18:42]), data.ReadHumanDefence(b[42:64])
-	return h
+		HasOwner: source.HasOwner, ManaReservePercent: source.ManaReservePercent}, source.InventoryWeight)
 }
 
 func cityHumanUpdate(c sav.CityCharacter, h data.HumanState) sav.CityCharacterUpdate {
 	u := originalCityBaselineUpdate(c)
-	u.Stats = [sav.UnitStatWords]uint16{h.Body, h.Reaction, h.Mind, h.Spirit, h.Speed, h.Weight, h.Load, h.Capacity,
-		h.Health, h.HealthMax, h.HealthPeriod, h.Mana, h.ManaMax, h.ManaPeriod}
-	u.SkillLevels, u.SkillXP, u.Experience = h.Attack.Skill, h.SkillXP, h.Experience
-	f := &sav.CityHumanFields{ManaFloor: h.ManaFloor, Sight: h.Sight, MoverSpeed: h.MoverSpeed}
-	h.Attack.Put(f.Attack[:])
-	h.Base.Put(f.Base[:])
-	h.Defence.Put(f.Defence[:])
-	b := f.Modifier[:]
-	for i, v := range h.Modifier.StatCap {
-		b[i] = byte(v)
-	}
-	for i, v := range []uint16{h.Modifier.Speed, h.Modifier.Capacity, h.Modifier.HealthMax, h.Modifier.HealthRegeneration, h.Modifier.ManaMax, h.Modifier.ManaRegeneration, h.Modifier.Sight} {
-		binary.LittleEndian.PutUint16(b[4+2*i:], v)
-	}
-	h.Modifier.Attack.Put(b[18:42])
-	h.Modifier.Defence.Put(b[42:64])
-	u.Human = f
+	s := mapload.HumanSourceActor(h, 2)
+	u.Stats, u.SkillLevels, u.SkillXP, u.Experience = s.Stats, h.Attack.Skill, h.SkillXP, h.Experience
+	u.Human = &sav.CityHumanFields{ManaFloor: s.ManaFloor, Sight: h.Sight, MoverSpeed: h.MoverSpeed,
+		Attack: s.Attack, Base: s.Base, Defence: s.Defence, Modifier: s.Modifier}
 	return u
 }
 

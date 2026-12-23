@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -319,7 +320,7 @@ func projectNativeModifierWords(document *sav.DocumentData, record *sav.Document
 		if word == 0 {
 			remainder = 0
 		}
-		binary.LittleEndian.PutUint16(block[m.offset:], uint16(remainder+current[m.kind]*m.scale))
+		binary.LittleEndian.PutUint16(block[m.offset:], intmath.Word(intmath.Clamp32(int64(remainder)+int64(current[m.kind])*int64(m.scale))))
 		for n := m.offset; n < m.offset+2; n++ {
 			if basis.ModifierByteKnown(n) {
 				block[n] = basis.Modifier[n]

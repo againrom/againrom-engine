@@ -1,5 +1,7 @@
 package rules
 
+import "againrom/pkg/intmath"
+
 // SightDivisor and SightBase are HERO-SIGHT-007's divisor and added term.
 const (
 	SightDivisor int32 = 25
@@ -9,7 +11,7 @@ const (
 // SightSubCells is HERO-SIGHT-007's sight word, `((mind + reaction)/25 + 4)`
 // in 1/256 cell, whose high byte is the whole-cell radius.
 func SightSubCells(mind, reaction int32) int32 {
-	return (mind+reaction)*256/SightDivisor + SightBase*256
+	return intmath.Clamp32((int64(mind)+int64(reaction))*256/int64(SightDivisor) + int64(SightBase)*256)
 }
 
 // SightWordIn is a Human's sight word: SightSubCells with its whole-cell byte

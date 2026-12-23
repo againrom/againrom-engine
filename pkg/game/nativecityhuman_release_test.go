@@ -91,10 +91,10 @@ func checkNativeCityKnownFields(t *testing.T, f *FrontEnd, p *sav.CityProvenance
 		if h.HealthPeriod != 100 || h.ManaPeriod != 50 {
 			t.Fatal("periods replaced by modifier amounts", h.HealthPeriod, h.ManaPeriod)
 		}
-		if h.Attack.ToHit != uint16(d.Combat.ToHit) || h.Attack.DamageBase != uint8(d.Combat.DamageBase) || h.Attack.Active != uint8(d.Combat.SkillSlot) || h.Defence.Defence != uint16(d.Combat.Defence) || h.Defence.Absorption != uint16(d.Combat.Absorption) {
+		if h.Attack.ToHit != d.Combat.ToHit || h.Attack.DamageBase != d.Combat.DamageBase || h.Attack.Active != uint8(d.Combat.SkillSlot) || h.Defence.Defence != d.Combat.Defence || h.Defence.Absorption != d.Combat.Absorption {
 			t.Fatal("current combat fields", character.Name)
 		}
-		if h.Modifier.HealthRegeneration != uint16(d.HealthRegeneration) || h.Modifier.ManaRegeneration != uint16(d.ManaRegeneration) {
+		if h.Modifier.HealthRegeneration != d.HealthRegeneration || h.Modifier.ManaRegeneration != d.ManaRegeneration {
 			t.Fatal("regeneration modifiers", character.Name)
 		}
 		for i := 1; i <= 5; i++ {
@@ -113,7 +113,7 @@ func checkNativeCityKnownFields(t *testing.T, f *FrontEnd, p *sav.CityProvenance
 			}
 		}
 		wantLoad := worn + int16(int32(unit.ContainerTails[1])/2)
-		if h.Weight != uint16(worn) || h.Load != uint16(wantLoad) || h.ManaFloor != uint16(int32(int16(h.ManaMax))*95/100) || h.Sight == 0 || h.MoverSpeed != byte(h.Speed) {
+		if h.Weight != uint16(worn) || h.Load != uint16(wantLoad) || h.ManaFloor != h.ManaMax*95/100 || h.Sight == 0 || h.MoverSpeed != byte(h.Speed) {
 			t.Fatal("weight/load/floor/sight/mover", character.Name, h)
 		}
 		// Equal-load sale is a no-op; the current stored basis must remain

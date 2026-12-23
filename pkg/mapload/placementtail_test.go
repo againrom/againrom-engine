@@ -119,10 +119,9 @@ func TestPlacementWithoutTailSpawnsUnchanged(t *testing.T) {
 }
 
 type tailView struct {
-	HP, MaxHP, Mana, MaxMana, Mind, Spirit, Reaction, Defence, Absorption int32
-	Body                                                                  uint16
-	Skill                                                                 [6]int32
-	Protection                                                            [5]int32
+	HP, MaxHP, Mana, MaxMana, Mind, Spirit, Reaction, Defence, Absorption, Body int32
+	Skill                                                                       [6]int32
+	Protection                                                                  [5]int32
 }
 
 func tailFields(e sim.Entity) tailView {

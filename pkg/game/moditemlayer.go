@@ -393,8 +393,9 @@ func scaleIndex(s data.ScaleTable, name string, n int) int {
 }
 
 // checkWeaponDamage refuses a weapon row a mod adds or changes, named row,
-// whose damage-min exceeds its damage-max, or whose scaled base or spread
-// leaves 0..255 on an allowed pair; set are the parameters the record sets.
+// whose damage-min exceeds its damage-max, or, for a fire or water weapon,
+// whose scaled base or spread leaves 0..255 on an allowed pair: the second
+// component has bytes only. set are the parameters the record sets.
 func checkWeaponDamage(modID, file string, line int, row string, set []mod.WeaponParamValue, params []int32, masks [data.ShopShapes]uint16, t *mapload.Table) error {
 	if len(params) <= 7 {
 		return nil
@@ -407,6 +408,9 @@ func checkWeaponDamage(modID, file string, line int, row string, set []mod.Weapo
 	}
 	if lo > hi {
 		return itemFileError(modID, file, line, "%s: damage-min is %d and damage-max is %d; damage-min must not exceed damage-max", row, lo, hi)
+	}
+	if kind := params[5]; kind != 11 && kind != 12 {
+		return nil
 	}
 	for shape := 0; shape < data.ShopShapes && shape < t.Shapes.Len(); shape++ {
 		for material := 0; material < data.ShopMaterials && material < t.Materials.Len(); material++ {

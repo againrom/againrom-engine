@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 // SessionClock is the independent pair serialized by original world saves
 // (SAV-HEAD-025). Neither field is inferred from the other. Their wire type is
 // unsigned; the ordinary wrapper's phase tests interpret SubTick as signed32.
@@ -249,16 +251,10 @@ func (w *World) decaySessionActors(c SessionClock) {
 // not yet on the dead list, when the live clock is due.
 func decayLiveBody(w *World, i int, clk decayClock) {
 	e := &w.entities[i]
-	hp := e.HP
-	if e.CurrentProfileBasis == ProfileOriginalCurrent {
-		hp = int32(int16(hp))
-	}
-	if clk.Live && LifeDead.Holds(int64(hp), int64(e.MaxHP), e.Undying) {
+	if clk.Live && LifeDead.Holds(int64(e.HP), int64(e.MaxHP), e.Undying) {
 		wasTargetable := e.OrdinaryTargetable()
 		decaySessionHealth(e)
-		// Keep native lifecycle invariants when a retained unsigned
-		// word is first consumed as negative, or decrement wraps it
-		// positive. The original notification callback is Unknown.
+		// The original notification callback is Unknown.
 		if e.Decay == DecayNone || e.InLife(LifeStanding) {
 			w.clearFelled(i)
 		}
@@ -270,11 +266,7 @@ func decayLiveBody(w *World, i int, clk decayClock) {
 }
 
 func decaySessionHealth(e *Entity) {
-	if e.CurrentProfileBasis == ProfileOriginalCurrent {
-		e.setCurrentHealth(int32(int16(uint16(e.HP) - 1)))
-	} else if e.InLife(LifeDecayWalk) {
-		// Native-domain arithmetic is retained; importing clocks does not
-		// authorize converting a native actor's health representation.
-		e.setCurrentHealth(e.HP - 1)
+	if e.CurrentProfileBasis == ProfileOriginalCurrent || e.InLife(LifeDecayWalk) {
+		e.setCurrentHealth(intmath.Add32(e.HP, -1))
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -22,7 +23,7 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 		}
 	}
 	if s.MaxHPPresent {
-		if err := savedActorSetValue(record, "HealthMax", uint32(uint16(s.MaxHP))); err != nil {
+		if err := savedActorSetValue(record, "HealthMax", uint32(intmath.Word(s.MaxHP))); err != nil {
 			return err
 		}
 	}

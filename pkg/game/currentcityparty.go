@@ -20,6 +20,7 @@ type currentCityPartyPolicy struct {
 	Load               *currentCityLoadPolicy     `json:",omitempty"`
 	Potion             *sim.ActiveEffect          `json:",omitempty"`
 	NativeHistory      *currentPartyNativeHistory `json:",omitempty"`
+	Numbers            []sim.ActorNumericResidue  `json:",omitempty"`
 }
 
 type currentCityLoadPolicy struct {
@@ -89,6 +90,10 @@ func captureOrdinaryPartyMember(id sim.EntityID, member mapload.PartyMember, c s
 		return currentPartyMember{}, err
 	}
 	p.Base, err = capturePartyBase(member.Hero, c.Character, native, [4]int32{})
+	if err != nil {
+		return currentPartyMember{}, err
+	}
+	p.City.Numbers, err = memberNumbers(member, c.Character.Class == "Unit", table)
 	if err != nil {
 		return currentPartyMember{}, err
 	}
@@ -202,6 +207,12 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 		}
 		if policy.Load.SourceClass != 0 {
 			state.Load.Inventory.Source = originalActorBasis(c.Basis)
+			for _, x := range policy.Numbers {
+				if err := state.Load.Inventory.Source.RestoreNumber(x); err != nil {
+					return nil, err
+				}
+			}
+			state.Load.Capacity = state.Load.Inventory.Source.Number(sim.NumberCapacity)
 			if policy.Load.SourceClass != state.Load.Inventory.Source.Class {
 				return nil, fmt.Errorf("current city load class differs from ordinary actor")
 			}
@@ -217,6 +228,20 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 			state.Load.Movement.NativeSpeed = state.Load.Speed
 		} else {
 			state.Load.Movement = sim.HumanMovement{}
+		}
+	}
+	if len(policy.Numbers) != 0 {
+		basis := originalActorBasis(c.Basis)
+		for _, x := range policy.Numbers {
+			if err := basis.RestoreNumber(x); err != nil {
+				return nil, err
+			}
+		}
+		for n, pool := range map[sim.SourceNumber]*int32{sim.NumberHealth: &state.Saved.HP, sim.NumberHealthMax: &state.Saved.MaxHP,
+			sim.NumberMana: &state.Saved.Mana, sim.NumberManaMax: &state.Saved.MaxMana} {
+			if basis.Wide[n] != 0 {
+				*pool = basis.Number(n)
+			}
 		}
 	}
 	if actor == 0 || int(actor) > len(doc.Objects) {

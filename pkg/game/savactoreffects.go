@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -269,7 +270,7 @@ func validateSavedActorEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 			return err
 		}
 		want, err := originalActorEffect(value, row.Entity)
-		if err != nil || !found || e.Kind != want.Kind || e.Mode != want.Mode || int32(int16(e.Magnitude)) != want.Magnitude || e.Remaining != want.Remaining {
+		if err != nil || !found || e.Kind != want.Kind || e.Mode != want.Mode || int32(int16(intmath.Word(e.Magnitude))) != want.Magnitude && int32(int16(e.Magnitude)) != want.Magnitude || e.Remaining != want.Remaining {
 			if state.ActorEffects.Unavailable != "" {
 				continue
 			}

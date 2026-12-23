@@ -170,18 +170,15 @@ func TestMindAndSpiritReachNothing(t *testing.T) {
 	}
 }
 
-// THE CAP BINDS AT 50 and is destructive: a stat above it derives as 50 exactly,
-// so a to-hit built from Body 80 and one built from Body 50 are the same number.
-func TestAStatAboveFiftyDerivesAsFifty(t *testing.T) {
-	at50 := data.Hero{Body: 50, Reaction: 50}.Derive(nil)
-	for _, v := range []int32{51, 60, 100, 1 << 20} {
-		if got := (data.Hero{Body: v, Reaction: v}).Derive(nil); got != at50 {
-			t.Errorf("Body/Reaction %d derived %+v, want the capped %+v", v, got, at50)
+// THE CAP OF 50 IS THE POTIONS' ONLY: a stat above it derives by its own value.
+func TestAStatAboveFiftyDerivesInFull(t *testing.T) {
+	last := data.Hero{Body: 50, Reaction: 50}.Derive(nil).ToHit
+	for _, v := range []int32{60, 100, 200} {
+		got := (data.Hero{Body: v, Reaction: v}).Derive(nil).ToHit
+		if got <= last {
+			t.Errorf("Body/Reaction %d derived to-hit %d, want more than %d", v, got, last)
 		}
-	}
-	// And at the cap itself nothing is clamped away.
-	if (data.Hero{Body: 49, Reaction: 49}).Derive(nil) == at50 {
-		t.Error("Body 49 and Body 50 derive the same numbers; the cap is binding early")
+		last = got
 	}
 }
 
@@ -398,11 +395,9 @@ func TestRewardAgreesWithRecompute(t *testing.T) {
 		t.Errorf("Reward.SkillXP = %v, want %v", got.SkillXP, want.SkillXP)
 	}
 
-	// The cap reaches Reward the same way it reaches every other statistic:
-	// Reward is not a bypass of step 1.
 	over := data.Hero{Mind: 999}
-	if got := over.Reward().Mind; got != data.StatCap {
-		t.Errorf("Reward.Mind at Mind 999 = %d, want the capped %d", got, data.StatCap)
+	if got := over.Reward().Mind; got != 999 {
+		t.Errorf("Reward.Mind at Mind 999 = %d, want 999", got)
 	}
 }
 

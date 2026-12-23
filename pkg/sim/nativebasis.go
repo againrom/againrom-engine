@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+
+	"againrom/pkg/intmath"
 )
 
 const nativeBaseKnown = uint32(1<<24 - 1)
@@ -19,7 +21,7 @@ type NativeActorBasis struct {
 	Modifier        [64]byte
 	BodyPresent     bool
 	BodyKnown       bool
-	Body            uint16
+	Body            int32
 	AttackPresent   bool
 	AttackKnown     uint32
 	Attack          [24]byte
@@ -77,7 +79,19 @@ func (b NativeActorBasis) WithModifier(value [64]byte) NativeActorBasis {
 	return b
 }
 
-func (b NativeActorBasis) WithBody(value uint16) NativeActorBasis {
+// WithModifierWord stores v in the modifier word at offset at. A v past the
+// word leaves it unknown: SAVE takes the number from the live actor.
+func (b NativeActorBasis) WithModifierWord(at int, v int32) NativeActorBasis {
+	word := intmath.Word(v)
+	b.Modifier[at], b.Modifier[at+1] = byte(word), byte(word>>8)
+	b.ModifierKnown |= uint64(3) << at
+	if v != int32(int16(word)) {
+		b.ModifierKnown &^= uint64(3) << at
+	}
+	return b
+}
+
+func (b NativeActorBasis) WithBody(value int32) NativeActorBasis {
 	b.BodyPresent, b.BodyKnown, b.Body = true, true, value
 	return b
 }

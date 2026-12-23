@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/binary"
+	"math"
 
 	"againrom/pkg/rules"
 	"againrom/pkg/shopstock"
@@ -119,11 +120,11 @@ type skillAwardProfile struct {
 // (HERO-SKILLGATE-074, HERO-209, R2-ENGINE-486).
 const sessionAwardDivisor = 5
 
-// binaryMindGain is the Mind scaling in binary64 on the signed Mind word,
+// binaryMindGain is the Mind scaling in binary64 on the signed Mind,
 // trunc(X × (Mind/30 + 0.25)), so a product just below a whole number
 // truncates to the one under it (HERO-209).
 func binaryMindGain(amount int64, mind int32) int64 {
-	return doubleFromInt(amount).mul(doubleQuo(int64(int16(mind)), 30).add(doubleQuo(1, 4))).trunc()
+	return doubleFromInt(min(amount, math.MaxInt32)).mul(doubleQuo(int64(mind), 30).add(doubleQuo(1, 4))).trunc()
 }
 
 // firstGameSkillAward is the first game's award.

@@ -1,5 +1,7 @@
 package rules
 
+import "againrom/pkg/intmath"
+
 // HumanOverloadFloor is the lowest speed the overload penalty leaves.
 const HumanOverloadFloor int32 = 6
 
@@ -20,7 +22,7 @@ func HumanSpeed(base, modifier int16, load, capacity int32) (speed, kept int16, 
 		}
 		v = max(v-load/capacity, HumanOverloadFloor)
 	}
-	speed = int16(uint16(v) + uint16(modifier))
+	speed = int16(intmath.Word(v + int32(modifier)))
 	if speed < 0 {
 		modifier = 0
 	}
@@ -39,6 +41,6 @@ func NativeHumanSpeed(speed, modifier, load, capacity int32) (word, kept int32) 
 	if speed <= 0 || capacity <= 0 {
 		return speed, modifier
 	}
-	w, m, _ := HumanSpeed(int16(speed-modifier), int16(modifier), load, capacity)
+	w, m, _ := HumanSpeed(int16(intmath.Word(speed-modifier)), int16(intmath.Word(modifier)), load, capacity)
 	return int32(w), int32(m)
 }

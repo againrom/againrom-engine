@@ -56,8 +56,9 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 		if out.Carry.LiveLoad != nil && got.Carry.LiveLoad != nil && got.Carry.LiveLoad.Inventory.Source.Class == 2 {
 			out.Carry.LiveLoad = got.Carry.LiveLoad
 			if out.Saved != nil {
-				s := got.Carry.LiveLoad.Inventory.Source.Stats
-				out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = int32(int16(s[8])), int32(int16(s[9])), int32(int16(s[11])), int32(int16(s[12]))
+				s := got.Carry.LiveLoad.Inventory.Source
+				out.Saved.HP, out.Saved.MaxHP = s.Number(sim.NumberHealth), s.Number(sim.NumberHealthMax)
+				out.Saved.Mana, out.Saved.MaxMana = s.Number(sim.NumberMana), s.Number(sim.NumberManaMax)
 			}
 		}
 	}

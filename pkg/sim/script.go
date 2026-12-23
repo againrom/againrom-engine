@@ -2224,19 +2224,17 @@ func (w *World) setUnitEffectTime(i int, spell, duration int32) {
 // it is implemented here for the same reason — it is one of the arm's three
 // cases, and leaving it out would be a divergence with nothing behind it.
 //
-// THE VALUE IS A WORD and there is NO CLAMP, no maximum-health update and no
-// derived-stat recomputation. A health above the unit's own maximum is
-// written and kept.
+// THE VALUE IS STORED WHOLE (DIV-7018) with NO CLAMP, no maximum-health
+// update and no derived-stat recomputation. A health above the unit's own
+// maximum is written and kept.
 //
-// A HEALTH WRITE STORES THE WORD ONLY, in both games: the fall and the halved
+// A HEALTH WRITE STORES THE HEALTH ONLY, in both games: the fall and the halved
 // defence come at the unit's own next actor pass (HERO-DEATH-026,
 // R2-ENGINE-2916), and the pending-fall marker lets a save hold the unit until
 // then. A signed
 // store crossing from non-positive to positive runs the dedicated revival
 // transition at once: corpse presentation clears and the death-time defence
-// shift is restored once (HERO-REVIVE-068). The word is sign-extended;
-// treating it as uint16 would turn an authored negative body into a large
-// living health value.
+// shift is restored once (HERO-REVIVE-068).
 func (w *World) setUnitProperty(i int, selector, value int32) {
 	switch selector {
 	case propertyHealth:
@@ -2247,20 +2245,20 @@ func (w *World) setUnitProperty(i int, selector, value int32) {
 			e.deferFall()
 		}
 	case propertyDefence:
-		w.entities[i].Defence = int32(int16(uint16(value)))
+		w.entities[i].Defence = value
 	case propertyAbsorption:
-		w.entities[i].Absorption = int32(int16(uint16(value)))
+		w.entities[i].Absorption = value
 	}
 }
 
 // storeUnitHealthWord is the one health-word writer both setUnitProperty's
-// health arm and the cheat kill reach. It stores the signed word and reports
+// health arm and the cheat kill reach. It stores the health and reports
 // the loss; the fall or revival transition belongs to the caller.
 func (w *World) storeUnitHealthWord(i int, value int32) int32 {
 	e := &w.entities[i]
 	before := e.HP
 	previous := *e
-	e.setCurrentHealth(int32(int16(uint16(value))))
+	e.setCurrentHealth(value)
 	w.reportHealthLoss(previous, i)
 	if e.Alive() {
 		e.CheatKilled = false

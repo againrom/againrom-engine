@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 // PlayerParameterFormation is opcode 0x46 selector 2, the authored Formation
 // setting (`AI-FORM-037`). The command's value is a UI setting index, not the
 // stored mode byte: the dispatch remaps it before it reaches the same raw store
@@ -91,7 +93,7 @@ func (w *World) byClassRetreatMode(player uint32, percent int64, _ bool) {
 		if e := &w.entities[i]; e.Owner == player {
 			base := int64(e.MaxHP) * percent
 			withdraw := base * [...]int64{0, 2, 3}[w.withdrawalClass(i)]
-			e.Withdraw, e.Wimpy = int32(withdraw/100), int32(base/100)
+			e.Withdraw, e.Wimpy = intmath.Clamp32(withdraw/100), int32(base/100)
 		}
 	}
 }

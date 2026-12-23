@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/itempkt"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
@@ -587,10 +588,9 @@ type CreatureDifficulty struct {
 	ByteDamage bool
 	// UnstoredDamage: the constructed pair (UNIT-176, R2-ENGINE-2592).
 	UnstoredDamage [2]int32
-	// RowWordStats: a placement's defence and absorption are the row's low
-	// words, the hard difficulty adds 50 to the defence word with 16-bit
-	// wrap, and no map record byte replaces either (R2-ENGINE-2917).
-	RowWordStats bool
+	// RowStats: no map record byte replaces a placement's defence and
+	// absorption, which are the row's (R2-ENGINE-2917).
+	RowStats bool
 	// OwnedGoldUnread: the gold of a unit-owned type-8 record reaches
 	// neither the unit's purse nor its death sack (R2-ENGINE-2912).
 	OwnedGoldUnread bool
@@ -604,7 +604,7 @@ var (
 	// FirstGameCreatureDifficulty is two thirds of the health.
 	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100, UnstoredDamage: [2]int32{1, 1}}
 	// SecondGameCreatureDifficulty is half the health and half the Wimpy.
-	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, ByteDamage: true, OwnedGoldUnread: true, RowWordStats: true, ScalesAuthoredHealth: true}
+	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, ByteDamage: true, OwnedGoldUnread: true, RowStats: true, ScalesAuthoredHealth: true}
 )
 
 // creatureDifficulty is t's rule; nil is the first game's.
@@ -637,13 +637,11 @@ func Adjust(d data.UnitDef, diff Difficulty) (data.UnitDef, error) {
 // crosses into hashed simulation state, which is why that argument is written
 // down rather than assumed.
 //
-// The two additions are done in int32 where the engine stores 16 bits. The wrap
-// is unreachable below a to-hit of 65486, which no column can hold beside its
-// own 16-bit store.
+// The engine stores 16 bits; here every number is whole (DIV-7018).
 func (r *CreatureDifficulty) Adjust(d data.UnitDef, diff Difficulty) (data.UnitDef, error) {
 	switch diff {
 	case DifficultyEasy:
-		d.HealthMax = d.HealthMax * r.EasyHealthNum / r.EasyHealthDen
+		d.HealthMax = intmath.MulDiv(d.HealthMax, r.EasyHealthNum, r.EasyHealthDen)
 		d.Health = d.HealthMax
 		if r.EasyHalvesWimpy {
 			d.Wimpy >>= 1
@@ -652,15 +650,12 @@ func (r *CreatureDifficulty) Adjust(d data.UnitDef, diff Difficulty) (data.UnitD
 		// The identity, by having no arm rather than by an arm that computes
 		// nothing.
 	case DifficultyHard:
-		d.ToHit += 50
-		d.Defence += 50
-		d.HealthMax = d.HealthMax * 3 / 2
+		d.ToHit = intmath.Add32(d.ToHit, 50)
+		d.Defence = intmath.Add32(d.Defence, 50)
+		d.HealthMax = intmath.MulDiv(d.HealthMax, 3, 2)
 		d.Health = d.HealthMax
 	default:
 		return data.UnitDef{}, fmt.Errorf("mapload: difficulty %d is not 1, 2 or 3", int32(diff))
-	}
-	if r.RowWordStats {
-		d.Defence, d.Absorption = int32(int16(d.Defence)), int32(int16(d.Absorption))
 	}
 	return d, nil
 }
@@ -674,7 +669,7 @@ func (r *CreatureDifficulty) AuthoredHealth(hp, maxHP int32, diff Difficulty) in
 	if !r.ScalesAuthoredHealth || diff != DifficultyEasy || hp <= 0 {
 		return hp
 	}
-	return min(hp*r.EasyHealthNum/r.EasyHealthDen, maxHP)
+	return min(intmath.MulDiv(hp, r.EasyHealthNum, r.EasyHealthDen), maxHP)
 }
 
 // The definition-table codes of the three movement domains. They are the FILE's
@@ -842,8 +837,8 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 		// R2-ENGINE-4569): the one fold a person's worn items take.
 		if t.Shapes != nil && t.Materials != nil {
 			fold := wornArmour(gearWorn, t)
-			d.Defence += fold.Defence
-			d.Absorption += fold.Absorption
+			d.Defence = intmath.Add32(d.Defence, fold.Defence)
+			d.Absorption = intmath.Add32(d.Absorption, fold.Absorption)
 		}
 	}
 	return d, worn, nil

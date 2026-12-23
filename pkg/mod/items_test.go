@@ -64,7 +64,7 @@ func TestParseItemsRefusalsNameFileAndLine(t *testing.T) {
 		{"missing text", strings.Replace(row(""), `"n"`, `"item.none"`, 1), 3, `text key "item.none" is not in text/en/strings.toml`},
 		{"unknown key", row("colour = 3\n"), 6, `unknown key "colour"`},
 		{"wrong type", row("defence = \"high\"\n"), 6, "defence must be an integer"},
-		{"out of range", row("defence = 900\n"), 6, "use 0 to 250"},
+		{"out of range", row("defence = 2000000000\n"), 6, "use 0 to 1000000000"},
 		{"negative", row("price = -1\n"), 6, "use 0 to"},
 		{"bad sprite", row("sprite = \"../x.png\"\n"), 6, "not a clean path"},
 		{"sprite extension", row("sprite = \"x.bmp\"\n"), 6, "not a .png file"},

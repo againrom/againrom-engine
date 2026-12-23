@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/sim"
 )
 
@@ -194,7 +195,7 @@ func currentTerminalImportRows(ms *Mission, a *currentActionData) ([]sim.Current
 			if err != nil {
 				return nil, err
 			}
-			if !row.MaxHPPresent || uint16(row.MaxHP) != uint16(maximum) {
+			if !row.MaxHPPresent || intmath.Word(row.MaxHP) != uint16(maximum) && uint16(row.MaxHP) != uint16(maximum) {
 				row.MaxHP = int32(uint16(maximum))
 			}
 			row.MaxHPPresent = true

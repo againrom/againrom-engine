@@ -3,6 +3,7 @@ package data
 import (
 	"math"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -367,32 +368,31 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 		Fighter: p.Fighter, ManaPool: p.ManaColumn, Rider: p.Rider, TrainingCap: l.Rules.SkillCap(), SkillsUnfloored: l.Rules.UnflooredSkill(),
 		Speed: h.AuthoredSpeed, Sight: h.AuthoredSight, HealthMax: h.AuthoredHealthMax, ManaMax: h.AuthoredManaMax,
 		Terms: HumanTerms{HealthMax: mod.HealthMax, ManaMax: mod.ManaMax, Sight: mod.Sight << 8, SkillBonus: mod.SkillBonus,
-			ToHit: mod.ToHit + combat.ToHit, DamageBase: mod.DamageBase + combat.DamageBase, DamageSpread: mod.DamageSpread + combat.DamageSpread,
-			Defence: mod.Defence + combat.Defence, Absorption: mod.Absorption + combat.Absorption,
+			ToHit: intmath.Add32(mod.ToHit, combat.ToHit), DamageBase: intmath.Add32(mod.DamageBase, combat.DamageBase), DamageSpread: intmath.Add32(mod.DamageSpread, combat.DamageSpread),
+			Defence: intmath.Add32(mod.Defence, combat.Defence), Absorption: intmath.Add32(mod.Absorption, combat.Absorption),
 			Protection: mod.Protection, Resistance: mod.Resistance}}
 	if w := l.Words; w != nil {
 		if w.HasToHit {
-			in.Terms.ToHit = w.ToHit + mod.ToHit - w.Base.ToHit
+			in.Terms.ToHit = intmath.Clamp32(int64(w.ToHit) + int64(mod.ToHit) - int64(w.Base.ToHit))
 		}
 		if w.HasDamage {
-			in.Terms.DamageBase = w.DamageBase + mod.DamageBase - w.Base.DamageBase
+			in.Terms.DamageBase = intmath.Clamp32(int64(w.DamageBase) + int64(mod.DamageBase) - int64(w.Base.DamageBase))
 		}
 		if w.HasDamageSpan {
-			in.Terms.DamageSpread = w.DamageSpread + mod.DamageSpread - w.Base.DamageSpread
+			in.Terms.DamageSpread = intmath.Clamp32(int64(w.DamageSpread) + int64(mod.DamageSpread) - int64(w.Base.DamageSpread))
 		}
 	}
-	// A native stat already holds its bonus, at most 100, as an effect writes
-	// it; the bonus raises the cap by the same amount (HERO-CAP-015).
-	in.StatClamp = l.Rules.StatClamp()
+	// The caps of HERO-CAP-015 bound a potion's gain, not a stored statistic
+	// or an item's bonus (DIV-7019).
 	for i, pair := range [4][2]int32{{h.Body, mod.Body}, {h.Reaction, mod.Reaction}, {h.Mind, mod.Mind}, {h.Spirit, mod.Spirit}} {
-		in.Stat[i], in.StatCap[i] = effectStat(pair[0], pair[1], in.StatClamp), pair[1]
+		in.Stat[i] = intmath.Add32(pair[0], pair[1])
 	}
 	// A native Human holds the unencumbered sum; pkg/sim applies the load at
 	// its own speed producer (rules.NativeHumanSpeed).
 	out, _ := DeriveHuman(in)
 	skill := out.Skill
 
-	combat.ToHit, combat.DamageBase, combat.DamageSpread = out.ToHit, int32(out.DamageBase), int32(out.DamageSpread)
+	combat.ToHit, combat.DamageBase, combat.DamageSpread = out.ToHit, out.DamageBase, out.DamageSpread
 	combat.Defence, combat.Absorption = out.Defence, out.Absorption
 	if mod.HasSecondaryDamage {
 		combat.SecondaryDamage = mod.SecondaryDamage
@@ -419,14 +419,6 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 		SecondaryDamage:    combat.SecondaryDamage,
 		Capacity:           out.Capacity,
 	}
-}
-
-func effectStat(base, bonus, capBase int32) int32 {
-	v := capStat(base, capBase) + bonus
-	if v > 100 {
-		return 100
-	}
-	return v
 }
 
 // SkillLevelFor is S's inverse: the largest level n in [0, 100] whose curve

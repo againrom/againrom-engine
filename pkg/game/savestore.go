@@ -437,8 +437,8 @@ func sameOrDescendantPhysical(parent, child string) (bool, error) {
 func directoryHasRequiredArchives(dir string) (bool, error) { return installFence.IsInstall(dir) }
 
 // saveExtOf is the extension the bytes of a save are written under: SAVX
-// when the state does not fit SAV (markHoldsOwnItems), SAV otherwise.
-func saveExtOf(raw []byte) string { return savename.For(markHoldsOwnItems(raw)) }
+// when the state does not fit SAV (exceedsSAV), SAV otherwise.
+func saveExtOf(raw []byte) string { return savename.For(exceedsSAV(raw)) }
 
 // OriginalStore reads installed saves and has no write capability.
 type OriginalStore struct {

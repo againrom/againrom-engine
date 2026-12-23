@@ -8,22 +8,22 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The second game's placement defence and absorption are the row's low words;
-// the hard difficulty adds 50 to the defence word alone, in 16 bits with no
-// clamp (R2-ENGINE-2917).
-func TestSecondGamePlacementStatsAreRowLowWords(t *testing.T) {
+// A placement's defence and absorption are the row's whole numbers
+// (DIV-7018); the hard difficulty adds 50 to the defence alone
+// (R2-ENGINE-2917).
+func TestSecondGamePlacementStatsAreRowNumbers(t *testing.T) {
 	row := data.UnitDef{Defence: 0x10005, Absorption: 40000, ToHit: 7}
 	got, err := SecondGameCreatureDifficulty.Adjust(row, DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Defence != 5 || got.Absorption != -25536 {
-		t.Errorf("normal: defence %d absorption %d, want 5 and -25536", got.Defence, got.Absorption)
+	if got.Defence != 0x10005 || got.Absorption != 40000 {
+		t.Errorf("normal: defence %d absorption %d, want 65541 and 40000", got.Defence, got.Absorption)
 	}
 	row.Defence = 32760
 	got, _ = SecondGameCreatureDifficulty.Adjust(row, DifficultyHard)
-	if got.Defence != -32726 || got.Absorption != -25536 || got.ToHit != 57 {
-		t.Errorf("hard: defence %d absorption %d toHit %d, want -32726, -25536 and 57", got.Defence, got.Absorption, got.ToHit)
+	if got.Defence != 32810 || got.Absorption != 40000 || got.ToHit != 57 {
+		t.Errorf("hard: defence %d absorption %d toHit %d, want 32810, 40000 and 57", got.Defence, got.Absorption, got.ToHit)
 	}
 	first, _ := FirstGameCreatureDifficulty.Adjust(data.UnitDef{Defence: 40000}, DifficultyNormal)
 	if first.Defence != 40000 {

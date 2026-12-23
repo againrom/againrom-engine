@@ -4,11 +4,14 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
 // SourceActor is the source-derived actor's integer runtime basis. Stats and
-// the four blocks keep their serialized widths, including unmaintained words.
+// the four blocks keep their serialized widths, including unmaintained words;
+// Wide keeps the whole value of a number its field is too narrow for, and is
+// read and written through Number and SetNumber.
 // Class 1 is Unit; 2 is Human or Humanoid (the same vt+50). Class zero is the
 // old-native compatibility arm, never a test of whether a saved word is zero.
 type SourceActor struct {
@@ -25,6 +28,7 @@ type SourceActor struct {
 	ManaReservePercent               uint32
 	Reach, AttackCharge, AttackRelax uint8
 	EquipmentRuntimePresent          bool
+	Wide                             [SourceNumbers]int32
 }
 
 // SourceDerive is pure arithmetic over this value and the signed container
@@ -55,15 +59,19 @@ func (e Entity) SourceNow() SourceActor {
 	if s.Class == 0 {
 		return s
 	}
-	s.Stats[4], s.Stats[5], s.Stats[6], s.Stats[7] = uint16(e.HumanMovement.RawSpeed), uint16(e.ActorLoad.OwnWeight), uint16(e.Load), uint16(e.Capacity)
+	s.Stats[4], s.Stats[5], s.Stats[6] = uint16(e.HumanMovement.RawSpeed), uint16(e.ActorLoad.OwnWeight), intmath.Word(e.Load)
 	if !e.HumanMovement.Present {
-		s.Stats[4] = uint16(e.Speed)
+		s.Stats[4] = intmath.Word(e.Speed)
 	}
-	s.Stats[8], s.Stats[9], s.Stats[11], s.Stats[12] = uint16(e.HP), uint16(e.MaxHP), uint16(e.Mana), uint16(e.MaxMana)
 	// Death/revival owns a direct live defence shift, independently of the
-	// modifier block. A later equipment virtual must see that current word.
-	binary.LittleEndian.PutUint16(s.Defence[:], uint16(e.Defence))
-	binary.LittleEndian.PutUint16(s.Defence[2:], uint16(e.Absorption))
+	// modifier block. A later equipment virtual must see that current value.
+	for _, v := range [...]struct {
+		n SourceNumber
+		v int32
+	}{{NumberCapacity, e.Capacity}, {NumberHealth, e.HP}, {NumberHealthMax, e.MaxHP}, {NumberMana, e.Mana}, {NumberManaMax, e.MaxMana},
+		{NumberDefence, e.Defence}, {NumberAbsorption, e.Absorption}} {
+		s.SetNumber(v.n, v.v)
+	}
 	if s.EquipmentRuntimePresent {
 		s.Reach, s.AttackCharge, s.AttackRelax = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax)
 	}
@@ -79,31 +87,30 @@ func (e *Entity) setCurrentHealth(value int32) {
 	}
 	e.HP = value
 	if e.ActorLoad.Source.Class != 0 {
-		e.ActorLoad.Source.Stats[8] = uint16(value)
+		e.ActorLoad.Source.SetNumber(NumberHealth, value)
 	}
 }
 
 func (e *Entity) setCurrentMana(value int32) {
 	e.Mana = value
 	if e.ActorLoad.Source.Class != 0 {
-		e.ActorLoad.Source.Stats[11] = uint16(value)
+		e.ActorLoad.Source.SetNumber(NumberMana, value)
 	}
 }
 
 func (e *Entity) setCurrentDefence(value int32) {
 	e.Defence = value
 	if e.ActorLoad.Source.Class != 0 {
-		binary.LittleEndian.PutUint16(e.ActorLoad.Source.Defence[:], uint16(value))
+		e.ActorLoad.Source.SetNumber(NumberDefence, value)
 	}
 }
 
-// halvedDefence is the defence word a fall leaves: half the signed word,
-// truncated toward zero (AI-1000, R2-ENGINE-2213).
-func halvedDefence(d int32) int32 { return int32(int16(d)) / 2 }
+// halvedDefence is the defence a fall leaves: half, truncated toward zero
+// (AI-1000, R2-ENGINE-2213).
+func halvedDefence(d int32) int32 { return d / 2 }
 
-// doubledDefence is the defence word a revival leaves: the signed word shifted
-// left one bit in 16 bits, so a word that was never halved can wrap.
-func doubledDefence(d int32) int32 { return int32(int16(d << 1)) }
+// doubledDefence is the defence a revival leaves.
+func doubledDefence(d int32) int32 { return intmath.Add32(d, d) }
 
 func (w *World) sourceMutationReady(i int) bool {
 	e := w.entities[i]
@@ -132,7 +139,7 @@ func (w *World) sourceDeriveReady(i int) bool {
 
 // sourcePotion takes the live attribute and current-pool arms followed by the
 // generic effect tail's vt+50. Permanent attributes do not increment the cap
-// modifier bytes; the derive's own cap can consume a potion without a gain.
+// modifier bytes; the cap can consume a potion without a gain.
 func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 	e := &w.entities[i]
 	s := e.SourceNow()
@@ -145,18 +152,15 @@ func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 	switch kind {
 	case 2, 3, 4, 5:
 		slot := [...]int{0, 0, 0, 2, 1, 3}[kind]
-		stored := int32(int16(s.Stats[slot]))
-		// The first game leaves the cap to the derive; the second game's class
-		// cap bounds the gain as it does a native hero's (mapload.PotionHeadroom).
-		capBase := rules.StatCeiling
-		if w.rules.ClassStatCaps() {
-			capBase = w.rules.StatCapBase(!s.Fighter, rules.FemaleHeroTypeID(int32(s.TypeID)))[slot]
-		}
-		s.Stats[slot] = uint16(stored + min(amount, rules.PotionRoom(capBase, stored, stored)))
+		// The cap bounds his own value as it does a native hero's
+		// (mapload.PotionHeadroom), not the items above it.
+		own := intmath.Add32(s.Number(NumberBody+SourceNumber(slot)), -s.Number(NumberModBody+SourceNumber(slot)))
+		capBase := w.rules.StatCapBase(!s.Fighter, rules.FemaleHeroTypeID(int32(s.TypeID)))[slot]
+		s.AddNumber(NumberBody+SourceNumber(slot), min(amount, rules.PotionRoom(capBase, own)))
 	case 6:
-		s.Stats[8] = uint16(potionPool(e.HP, e.MaxHP, amount))
+		s.SetNumber(NumberHealth, potionPool(e.HP, e.MaxHP, amount))
 	case 9:
-		s.Stats[11] = uint16(potionPool(e.Mana, e.MaxMana, amount))
+		s.SetNumber(NumberMana, potionPool(e.Mana, e.MaxMana, amount))
 	default:
 		return false
 	}
@@ -239,8 +243,7 @@ func (w *World) sourceSkillAward(i int, slot int32, gain int32) bool {
 	e.ActorLoad.Source = s
 	// The lift adds to the source terms, so start from them as publishSource
 	// does; an award that raises nothing then leaves the combat block fixed.
-	e.ToHit = int32(int16(binary.LittleEndian.Uint16(s.Attack[:])))
-	e.DamageBase = int32(s.Attack[14])
+	e.ToHit, e.DamageBase = s.Number(NumberToHit), s.Number(NumberDamageBase)
 	e.liftEffectiveSkills(w.rules)
 	e.SkillXP[slot] = int32(s.SkillXP[slot])
 	return false
@@ -253,10 +256,11 @@ func (w *World) deriveSource(i int) bool {
 		return false
 	}
 	if s.Class == 1 {
-		s.ManaFloor = s.Stats[12]
+		floor := s.Number(NumberManaMax)
 		if s.HasOwner {
-			s.ManaFloor = manaFloorWord(int32(s.Stats[12]), s.ManaReservePercent)
+			floor = manaFloorOf(floor, s.ManaReservePercent)
 		}
+		s.SetNumber(NumberManaFloor, floor)
 		e.ActorLoad.Source = s
 		return true
 	}
@@ -360,16 +364,16 @@ func (w *World) publishSource(i int, s SourceActor) {
 	if s.EquipmentRuntimePresent {
 		e.Reach, e.AttackCharge, e.AttackRelax = s.Reach, int32(s.AttackCharge), int32(s.AttackRelax)
 	}
-	e.Load, e.Capacity, e.Speed, e.SpeedModifier = int32(int16(s.Stats[6])), int32(int16(s.Stats[7])), int32(int16(s.Stats[4])), 0
+	e.Load, e.Capacity, e.Speed, e.SpeedModifier = int32(int16(s.Stats[6])), s.Number(NumberCapacity), int32(int16(s.Stats[4])), 0
 	e.HumanMovement = HumanMovement{Present: true, RawSpeed: int16(s.Stats[4]), NativeSpeed: e.Speed, Load: e.Load, Capacity: e.Capacity}
-	e.HP, e.MaxHP, e.Mana, e.MaxMana = int32(int16(s.Stats[8])), int32(int16(s.Stats[9])), int32(int16(s.Stats[11])), int32(int16(s.Stats[12]))
+	e.HP, e.MaxHP, e.Mana, e.MaxMana = s.Number(NumberHealth), s.Number(NumberHealthMax), s.Number(NumberMana), s.Number(NumberManaMax)
 	e.HealthRegenPeriod, e.ManaRegenPeriod = int32(int16(s.Stats[10])), int32(int16(s.Stats[13]))
-	e.Reaction, e.Mind, e.Spirit = int32(int16(s.Stats[1])), int32(int16(s.Stats[2])), int32(int16(s.Stats[3]))
+	e.Reaction, e.Mind, e.Spirit = s.Number(NumberReaction), s.Number(NumberMind), s.Number(NumberSpirit)
 	e.ScanRange = uint8(min(s.Sight>>8, 255))
-	e.HealthRegeneration, e.ManaRegeneration = int32(int16(binary.LittleEndian.Uint16(s.Modifier[10:]))), int32(int16(binary.LittleEndian.Uint16(s.Modifier[14:])))
-	e.ToHit = int32(int16(binary.LittleEndian.Uint16(s.Attack[:])))
-	e.DamageBase, e.DamageSpread, e.SecondBase, e.SecondSpread = int32(s.Attack[14]), int32(s.Attack[15]), s.Attack[17], s.Attack[18]
-	e.Defence, e.Absorption = int32(int16(binary.LittleEndian.Uint16(s.Defence[:]))), int32(int16(binary.LittleEndian.Uint16(s.Defence[2:])))
+	e.HealthRegeneration, e.ManaRegeneration = s.Number(NumberModHealthRegeneration), s.Number(NumberModManaRegeneration)
+	e.ToHit = s.Number(NumberToHit)
+	e.DamageBase, e.DamageSpread, e.SecondBase, e.SecondSpread = s.Number(NumberDamageBase), s.Number(NumberDamageSpread), s.Attack[17], s.Attack[18]
+	e.Defence, e.Absorption = s.Number(NumberDefence), s.Number(NumberAbsorption)
 	e.XPSlot = s.Attack[16]
 	for j := range e.Skill {
 		e.Skill[j] = int32(int16(binary.LittleEndian.Uint16(s.Attack[2+2*j:])))

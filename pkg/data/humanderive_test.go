@@ -1,17 +1,15 @@
 package data
 
 import (
+	"againrom/pkg/intmath"
 	"testing"
-
-	"againrom/pkg/rules"
 )
 
 // humanDeriveInput is Body 30, Reaction 25, Mind 20, Spirit 35, a mage with a
 // mana pool, skills 4, 12, 0, 7, 0, 3 and their opening experience, wielding
 // slot 1. The expected numbers below are worked by hand from the claims.
 func humanDeriveInput() HumanInput {
-	in := HumanInput{Stat: [4]int32{30, 25, 20, 35}, Skill: [SkillSlots]int32{4, 12, 0, 7, 0, 3}, Active: 1, ManaPool: true,
-		StatClamp: rules.Rules{}.StatClamp()}
+	in := HumanInput{Stat: [4]int32{30, 25, 20, 35}, Skill: [SkillSlots]int32{4, 12, 0, 7, 0, 3}, Active: 1, ManaPool: true}
 	for _, level := range in.Skill {
 		in.Experience += SkillXPFor(level)
 	}
@@ -45,13 +43,54 @@ func TestDeriveHumanPools(t *testing.T) {
 	}
 }
 
-// HERO-CAP-015: a stat is the smaller of itself and 50 plus its cap term.
-func TestDeriveHumanStatCaps(t *testing.T) {
-	in := humanDeriveInput()
-	in.Stat[0], in.StatCap[0] = 60, 5
-	in.Stat[1] = 70
-	if out := deriveHuman(t, in); out.Stat[0] != 55 || out.Stat[1] != 50 {
-		t.Fatalf("capped stats %v, want 55 and 50", out.Stat)
+// DIV-7018 and DIV-7019: every number of the formulas is whole at any Body,
+// and one past 2,147,483,647 stops there. A fighter, active level 50,
+// Reaction 30.
+func TestDeriveHumanCountsAnyStrength(t *testing.T) {
+	const top = 1<<31 - 1
+	for _, v := range []struct{ body, health, spread, toHit, capacity int32 }{
+		{50, 180, 5, 176, 501},
+		{90, 6658, 265, 1216, 901},
+		{100, 18461, 689, 2909, 1001},
+		{110, 51256, 1787, 7302, 1101},
+		{127, 289221, 9033, 36286, 1271},
+		{200, 442479527, 9495263, 37981208, 2001},
+		{300, top, top, top, 3001},
+	} {
+		in := HumanInput{Stat: [4]int32{v.body, 30, 20, 20}, Skill: [SkillSlots]int32{0, 50}, Active: 1, Experience: SkillXPFor(50)}
+		out := deriveHuman(t, in)
+		base := min(int64(v.spread)+10, top)
+		if out.Stat[0] != v.body || out.HealthMax != v.health || int64(out.DamageBase) != base || out.DamageSpread != v.spread ||
+			out.ToHit != v.toHit || out.Capacity != v.capacity {
+			t.Errorf("Body %d: %+v, want health %d, damage %d and %d, to-hit %d, capacity %d", v.body, out, v.health, base, v.spread, v.toHit, v.capacity)
+		}
+	}
+	// Three pieces of 1,000,000,000 stop at the top, not below zero.
+	row := make([]int32, armorAbsorptionColumn+1)
+	row[armorSlotColumn], row[armorDefenceColumn], row[armorAbsorptionColumn] = 7, 1000000000, 1000000000
+	var worn EquipMod
+	piece := ComposeItemCode(0, 7, 0, 0)
+	FoldLayers(&worn, []ItemCode{piece, piece, piece}, factorTable{1}, factorTable{1}, nil, testCollection{{name: "Plate", params: row}})
+	if worn.Defence != top || worn.Absorption != top {
+		t.Errorf("three pieces of 1000000000 give %+v", worn)
+	}
+	// The creature pairs a second-game record states exactly, and not.
+	for _, v := range []struct {
+		base, spread int32
+		bytes        [2]byte
+		held         bool
+	}{
+		{127, 255, [2]byte{127, 255}, true}, {255, 3780, [2]byte{0x91, 0xfc}, true}, {195, 195, [2]byte{0x8d, 0x0d}, true},
+		{45, 1965, [2]byte{0x83, 0x83}, true}, {1905, 3825, [2]byte{0xff, 0xff}, true},
+		{202, 202, [2]byte{}, false}, {33, 256, [2]byte{}, false}, {1920, 0, [2]byte{}, false}, {-15, 0, [2]byte{}, false},
+	} {
+		b, s, held := intmath.InFifteens(v.base, v.spread)
+		if [2]byte{b, s} != v.bytes || held != v.held {
+			t.Errorf("%d and %d are stored as %#x %#x, held %v", v.base, v.spread, b, s, held)
+		}
+		if base, spread := intmath.FromFifteens(b, s); held && (base != v.base || spread != v.spread) {
+			t.Errorf("%#x %#x read back as %d and %d", b, s, base, spread)
+		}
 	}
 }
 
@@ -93,7 +132,7 @@ func TestDeriveHumanSpeed(t *testing.T) {
 	}
 }
 
-// HERO-DAMAGE-022: the pair is ftol(1.1^Body/20) as two bytes; to-hit is
+// HERO-DAMAGE-022: the pair is ftol(1.1^Body/20), whole (DIV-7018); to-hit is
 // ftol((1.1^Body + 1.1^Reaction)/5). The active level adds three times itself
 // to to-hit and a fifth to the base.
 func TestDeriveHumanDamageAndToHit(t *testing.T) {
@@ -102,11 +141,10 @@ func TestDeriveHumanDamageAndToHit(t *testing.T) {
 		t.Fatalf("damage %d-%d, to-hit %d; want 2-0 and 41", out.DamageBase, out.DamageSpread, out.ToHit)
 	}
 	in := humanDeriveInput()
-	in.Stat[0], in.StatCap[0], in.Active = 100, 50, 0
+	in.Stat[0], in.Active = 100, 0
 	in.Terms.DamageBase, in.Terms.ToHit = 3, 5
-	// ftol(1.1^100/20) = 689 stores as the byte 177.
-	if out := deriveHuman(t, in); out.DamageBase != 180 || out.DamageSpread != 177 || out.ToHit != 2763 {
-		t.Fatalf("Body 100: damage %d-%d, to-hit %d; want 180-177 and 2763", out.DamageBase, out.DamageSpread, out.ToHit)
+	if out := deriveHuman(t, in); out.DamageBase != 692 || out.DamageSpread != 689 || out.ToHit != 2763 {
+		t.Fatalf("Body 100: damage %d-%d, to-hit %d; want 692-689 and 2763", out.DamageBase, out.DamageSpread, out.ToHit)
 	}
 }
 

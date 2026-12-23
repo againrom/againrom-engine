@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -146,7 +147,7 @@ func debitBook(e *Entity, rule SpellRule) {
 		return
 	}
 	if rule.bookInstance {
-		e.setCurrentMana(int32(int16(uint16(e.Mana) - uint16(rule.ManaCost))))
+		e.setCurrentMana(intmath.Add32(e.Mana, -rule.ManaCost))
 	} else {
 		e.setCurrentMana(e.Mana - rule.ManaCost)
 	}
@@ -217,7 +218,7 @@ func RefreshOriginalBook(e *Entity, table []SpellRule) {
 }
 
 func originalSpellRange(rule SpellRule, level, mind int32) uint8 {
-	level, mind = int32(int16(level)), int32(int16(mind))
+	level, mind = int32(int16(level)), min(mind, 1<<15-1)
 	if rule.School > 0 && rule.School < skillSlots {
 		level = min(100, level)
 	}

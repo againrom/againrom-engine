@@ -196,11 +196,9 @@ func TestSpeedIsDerivedFromReactionAtABranchOfTwelve(t *testing.T) {
 		}
 	}
 
-	// THE CAP RUNS FIRST, exactly as it does for the eight: the caps are step 0
-	// of the one recompute both are terms of, so a Reaction past the cap derives
-	// as the cap and not as itself.
-	if a, b := (data.Hero{Reaction: 100}).Speed(), (data.Hero{Reaction: data.StatCap}).Speed(); a != b {
-		t.Errorf("Reaction 100 gives %d and the cap gives %d; the cap must bind first", a, b)
+	// A Reaction past the potions' ceiling plays in full (DIV-7019).
+	if a := (data.Hero{Reaction: 100}).Speed(); a != 32 {
+		t.Errorf("Reaction 100 gives %d, want 32", a)
 	}
 
 	// And speed reads REACTION AND NOTHING ELSE — the other three move it
@@ -273,11 +271,9 @@ func TestSightIsDerivedFromMindAndReactionTogether(t *testing.T) {
 		}
 	}
 
-	// THE CAPS RUN FIRST, on both statistics and for the eight's reason: a Mind
-	// past the cap derives as the cap and not as itself.
-	if a, b := (data.Hero{Mind: 300, Reaction: 300}).Sight(),
-		(data.Hero{Mind: data.StatCap, Reaction: data.StatCap}).Sight(); a != b {
-		t.Errorf("the uncapped pair gives %d and the capped pair %d; the caps must bind first", a, b)
+	// Statistics past the potions' ceiling play in full (DIV-7019).
+	if a := (data.Hero{Mind: 300, Reaction: 300}).Sight(); a != 28 {
+		t.Errorf("Mind and Reaction 300 give %d, want 28", a)
 	}
 
 	// And sight reads THOSE TWO AND NOTHING ELSE — Body and Spirit move it

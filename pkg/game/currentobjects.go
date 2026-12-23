@@ -38,17 +38,20 @@ type currentOwnedObject struct {
 	WeightKnown, EquipmentKnown   bool
 	WeightAnchor, EquipmentAnchor *[32]byte             `json:",omitempty"`
 	CountLift                     *currentItemCountLift `json:",omitempty"`
-	Definition                    sim.SourceWeaponDefinition
-	DefinitionRow                 *uint8 `json:",omitempty"`
-	EffectsUnsupported            bool
-	Word                          itemvalue.Bytes        `json:",omitempty"`
-	IdentityPresent               *bool                  `json:",omitempty"`
-	IdentityAnchor                *uint32                `json:",omitempty"`
-	Item                          *sim.SavedItemObject   `json:",omitempty"`
-	Effect                        *sim.SavedEffectObject `json:",omitempty"`
-	Spell                         *sim.SavedSpellObject  `json:",omitempty"`
-	Range                         *currentSpellRange     `json:",omitempty"`
-	Sack                          *sim.SavedSackObject   `json:",omitempty"`
+	// Wide marks an item whose row holds a number its record cannot; LOAD
+	// reads the number from the row (mapload.LiftItemNumbers).
+	Wide               bool `json:",omitempty"`
+	Definition         sim.SourceWeaponDefinition
+	DefinitionRow      *uint8 `json:",omitempty"`
+	EffectsUnsupported bool
+	Word               itemvalue.Bytes        `json:",omitempty"`
+	IdentityPresent    *bool                  `json:",omitempty"`
+	IdentityAnchor     *uint32                `json:",omitempty"`
+	Item               *sim.SavedItemObject   `json:",omitempty"`
+	Effect             *sim.SavedEffectObject `json:",omitempty"`
+	Spell              *sim.SavedSpellObject  `json:",omitempty"`
+	Range              *currentSpellRange     `json:",omitempty"`
+	Sack               *sim.SavedSackObject   `json:",omitempty"`
 	// TokenRow is an unclassed Item's registry row; its record names the
 	// row derived from its code.
 	TokenRow                  *uint8    `json:",omitempty"`
@@ -112,6 +115,7 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 			}
 		}
 	}
+	v.Value.SourceEquipment = mapload.LiftItemNumbers(v.Value.Instance(), table).SourceEquipment
 	v.ID, v.Value.ObjectID, v.Value.LoadedWord = row.ID, row.ID, row.Word
 	if row.ID == 0 {
 		weightEdited := record.Class != 0 && !row.WeightKnown && v.Value.WeightPresent

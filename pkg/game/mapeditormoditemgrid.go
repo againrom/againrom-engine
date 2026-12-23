@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -609,7 +610,7 @@ func (x *MapInspector) itemCellNumbers(b itemBase, code data.ItemCode, shape, ma
 	}
 	if b.it.table == "weapon" {
 		if w, err := data.WeaponFromCode(code, t.Shapes, t.Materials, t.Weapons); err == nil {
-			out = append(out, line(3, x.word("editor.items.cell.damage"), w.DamageBase, w.DamageBase+w.DamageSpread), line(4, x.word("editor.items.cell.tohit"), w.ToHit),
+			out = append(out, line(3, x.word("editor.items.cell.damage"), w.DamageBase, intmath.Add32(w.DamageBase, w.DamageSpread)), line(4, x.word("editor.items.cell.tohit"), w.ToHit),
 				line(5, x.word("editor.items.cell.defence"), w.Defence))
 		}
 	} else if a, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors); err == nil && b.it.table == "armour" {

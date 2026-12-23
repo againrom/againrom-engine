@@ -46,7 +46,7 @@ func TestNativeBasisOptionalFormAndExactCurrentAction(t *testing.T) {
 		expected = append(expected, r.Basis.Base[:]...)
 		expected = binary.LittleEndian.AppendUint64(expected, r.Basis.ModifierKnown)
 		expected = append(expected, r.Basis.Modifier[:]...)
-		expected = binary.LittleEndian.AppendUint16(expected, r.Basis.Body)
+		expected = binary.LittleEndian.AppendUint16(expected, uint16(r.Basis.Body))
 	}
 	expected = binary.LittleEndian.AppendUint32(expected, 4+2*107)
 	expected = append(expected, previous, 'N', 'A', 'B', '1')

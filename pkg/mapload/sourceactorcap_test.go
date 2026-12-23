@@ -43,7 +43,7 @@ func TestSourceDerivePoolsFollowTheSecondGamesRule(t *testing.T) {
 	hero.Experience = 1045000
 	school := hero
 	school.Experience = 45000
-	pools := func(s sim.SourceActor, r sim.Rules) uint16 {
+	pools := func(s sim.SourceActor, r sim.Rules) int32 {
 		t.Helper()
 		got, err := deriveSourceActor(s, 0, r)
 		if err != nil {

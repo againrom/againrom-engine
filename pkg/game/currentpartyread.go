@@ -335,6 +335,19 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 		out.OriginalHuman = nil
 	} else if human != nil {
 		h := cityHumanState(sav.CityCharacter{Stats: c.Stats, SkillXP: c.SkillXP, Experience: c.Experience}, c.Basis.Human)
+		policy := p.City
+		if p.Template != nil {
+			policy = p.Template.Policy
+		}
+		if policy != nil && len(policy.Numbers) != 0 {
+			s := mapload.HumanSourceActor(h, 2)
+			for _, x := range policy.Numbers {
+				if err := s.RestoreNumber(x); err != nil {
+					return mapload.PartyMember{}, err
+				}
+			}
+			h = mapload.SourceHumanState(s, h.InventoryWeight)
+		}
 		out.OriginalHuman = mapload.BindOriginalHuman(out, h)
 		out.OriginalHuman.Retired = human.Retired || state.Native
 	}

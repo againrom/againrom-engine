@@ -32,16 +32,16 @@ func (w *World) ImportOriginalDyingActors(batch []OriginalDyingActor) error {
 		}
 		seen[d.ID] = true
 		e := w.entities[i]
-		if !originalDyingEntity(e) || int16(e.HP) != d.HP || e.Dwell != uint16(d.Timer) {
+		if !originalDyingEntity(e) || !heldByWord(e.HP, uint16(d.HP)) || e.Dwell != uint16(d.Timer) {
 			return fmt.Errorf("original dying actor %d has no restored construction binding", d.ID)
 		}
 	}
 	for _, d := range batch {
 		i := indexOfEntity(w.entities, d.ID)
 		e := &w.entities[i]
-		// A current actor's full value stays while its low word is the saved
+		// A current actor's full value stays while its word is the saved
 		// word; the pool and width operands own anything beyond that word.
-		if int16(e.HP) != d.HP {
+		if !heldByWord(e.HP, uint16(d.HP)) {
 			e.HP = int32(d.HP)
 		}
 		e.Decay, e.Dwell = DecayFallen, uint16(d.Timer)

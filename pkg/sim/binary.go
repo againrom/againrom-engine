@@ -3240,7 +3240,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		return fmt.Errorf("sim: missing actor-load span")
 	}
 	loadHeader := binary.LittleEndian.Uint32(data[loadEnd:])
-	loadLen := uint64(loadHeader & 0x7fffffff)
+	loadLen := uint64(loadHeader & actorLoadSpanMask)
 	if loadLen > uint64(loadEnd-records-int(span)) {
 		return fmt.Errorf("sim: invalid actor-load span")
 	}
@@ -3258,7 +3258,23 @@ func (w *World) unmarshalBinary(data []byte) error {
 		sourceEquipmentEnd = sourceEquipmentStart + int(span)
 		actorsStart = sourceEquipmentEnd
 	}
-	if err := decodeActorLoads(data[actorsStart:loadEnd], ents); err != nil {
+	actorsEnd, wideNumbers := loadEnd, []byte(nil)
+	if loadHeader&wideNumberFlag != 0 {
+		at := loadEnd - 4
+		if at < actorsStart {
+			return fmt.Errorf("sim: missing wide number span")
+		}
+		n := uint64(binary.LittleEndian.Uint32(data[at:]))
+		if n == 0 || n > uint64(at-actorsStart) {
+			return fmt.Errorf("sim: invalid wide number span")
+		}
+		actorsEnd = at - int(n)
+		wideNumbers = data[actorsEnd:at]
+	}
+	if err := decodeActorLoads(data[actorsStart:actorsEnd], ents); err != nil {
+		return err
+	}
+	if err := (&World{entities: ents}).decodeWideNumbers(wideNumbers, wideNumberOfActor); err != nil {
 		return err
 	}
 	if err := sourceBindingsFault(ents); err != nil {
@@ -3405,6 +3421,9 @@ func (w *World) unmarshalBinary(data []byte) error {
 	}
 	weighted := World{entities: ents, sacks: sacks, carried: carried, equipment: equipment, scrollCasts: scrolls, itemWeights: itemWeights}
 	if err := weighted.decodeSourceEquipment(data[sourceEquipmentStart:sourceEquipmentEnd]); err != nil {
+		return err
+	}
+	if err := weighted.decodeWideNumbers(wideNumbers, wideNumberOfItem); err != nil {
 		return err
 	}
 	if err := weighted.applySavedObjects(objects); err != nil {

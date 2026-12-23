@@ -114,7 +114,7 @@ func (h *currentPartyNativeHistory) restore(r *sav.DocumentRecordData, source ui
 		if err != nil {
 			return nil, err
 		}
-		b.Body = uint16(body)
+		b.Body = int32(int16(uint16(body)))
 	}
 	class := sim.NativeClass{}
 	if h.ClassPresent {

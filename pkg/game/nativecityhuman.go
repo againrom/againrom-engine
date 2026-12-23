@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -64,7 +65,7 @@ func (s cityHumanSource) write(unit *sav.CityUnitData, member mapload.PartyMembe
 			}
 		}
 		if h.Basis.BodyKnown {
-			binary.LittleEndian.PutUint16(unit.Scalar2, h.Basis.Body)
+			binary.LittleEndian.PutUint16(unit.Scalar2, intmath.Word(h.Basis.Body))
 		}
 		if h.Class.Present {
 			unit.Scalar1[3] &^= 4
@@ -82,7 +83,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 	case s.load != nil:
 		load, source := s.load, s.load.Inventory.Source
 		h := mapload.SourceHumanState(source, load.Inventory.Accumulator)
-		h.Speed, h.Weight, h.Load, h.Capacity = uint16(load.Speed), uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)
+		h.Speed, h.Weight, h.Load, h.Capacity = uint16(load.Speed), uint16(load.Inventory.OwnWeight), uint16(load.Load), load.Capacity
 		if load.Movement.Present {
 			h.Speed = uint16(load.Movement.RawSpeed)
 		}
@@ -107,17 +108,16 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		// XP awards can leave the live pools different from the next derive
 		// result; keep both the current values and the genuine future derive
 		// inputs without manufacturing a modifier.
-		pool := func(v int32) uint16 { return uint16(min(max(v, 0), 65535)) }
-		h.Health, h.HealthMax, h.Mana, h.ManaMax = pool(e.HP), pool(e.MaxHP), pool(e.Mana), pool(e.MaxMana)
+		h.Health, h.HealthMax, h.Mana, h.ManaMax = max(e.HP, 0), max(e.MaxHP, 0), max(e.Mana, 0), max(e.MaxMana, 0)
 		h.HealthPeriod, h.ManaPeriod = uint16(e.HealthRegenPeriod), uint16(e.ManaRegenPeriod)
 		h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
 		if current := currentCityLoad(member); current != nil {
-			h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), uint16(int16(current.Capacity))
+			h.Weight, h.InventoryWeight, h.Load, h.Capacity = uint16(current.Inventory.OwnWeight), current.Inventory.Accumulator, uint16(int16(current.Load)), current.Capacity
 			if current.Movement.Present {
 				h.Speed = uint16(current.Movement.RawSpeed)
 			}
 		}
-		h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = uint16(e.ToHit), uint16(e.Defence), uint16(e.Absorption)
+		h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = e.ToHit, e.Defence, e.Absorption
 		for i, v := range e.Skill {
 			h.Attack.Skill[i] = uint16(v)
 		}
@@ -156,7 +156,7 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 	}
 	if member.Carry != nil && member.Carry.LiveLoad != nil {
 		load := member.Carry.LiveLoad
-		h.Weight, h.Load, h.Capacity = uint16(load.Inventory.OwnWeight), uint16(load.Load), uint16(load.Capacity)
+		h.Weight, h.Load, h.Capacity = uint16(load.Inventory.OwnWeight), uint16(load.Load), load.Capacity
 		h.Speed = uint16(load.Speed)
 		if load.Movement.Present {
 			h.Speed = uint16(load.Movement.RawSpeed)
@@ -202,15 +202,14 @@ func currentCityHumanTails(member mapload.PartyMember) ([3][2]byte, bool) {
 func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table, unit sav.CityUnitData, d data.Derived, hp, mp int32) (data.HumanState, error) {
 	periods := data.UnitDefaults()
 	// SAV-HUMEQUIP-447
-	h := data.HumanState{Body: uint16(d.Body), Reaction: uint16(d.Reaction), Mind: uint16(d.Mind), Spirit: uint16(d.Spirit),
-		Health: uint16(hp), HealthMax: uint16(d.HealthMax), Mana: uint16(mp), ManaMax: uint16(d.ManaMax),
+	h := data.HumanState{Body: d.Body, Reaction: d.Reaction, Mind: d.Mind, Spirit: d.Spirit,
+		Health: hp, HealthMax: d.HealthMax, Mana: mp, ManaMax: d.ManaMax,
 		HealthPeriod: uint16(periods.HealthRegenPeriod), ManaPeriod: uint16(periods.ManaRegenPeriod),
-		Speed: uint16(d.Speed), Capacity: uint16(d.Capacity), Fighter: member.Profile.Fighter, HasSpellbook: unit.SpellbookFlag != 0,
+		Speed: intmath.Word(d.Speed), Capacity: d.Capacity, Fighter: member.Profile.Fighter, HasSpellbook: unit.SpellbookFlag != 0,
 		TypeID: binary.LittleEndian.Uint16(unit.Token[17:]), HasOwner: true, ManaReservePercent: nativeCityManaReserve,
 		InventoryWeight: int32(unit.ContainerTails[1]), Experience: uint32(d.Experience)}
 	if member.Saved != nil {
-		h.Health, h.HealthMax = uint16(member.Saved.HP), uint16(member.Saved.MaxHP)
-		h.Mana, h.ManaMax = uint16(member.Saved.Mana), uint16(member.Saved.MaxMana)
+		h.Health, h.HealthMax, h.Mana, h.ManaMax = member.Saved.HP, member.Saved.MaxHP, member.Saved.Mana, member.Saved.MaxMana
 		h.HealthPeriod, h.ManaPeriod = uint16(member.Saved.HealthRegenPeriod), uint16(member.Saved.ManaRegenPeriod)
 	}
 	// ManaReservePercent is a per-Player setting, not a per-Human one
@@ -231,9 +230,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	}
 	loadout := mapload.PartyLoadout(member, table)
 	mapload.ApplyItemEffects(&loadout, mapload.MemberItemEquipment(member, table), h.Fighter)
-	for i, v := range []int32{loadout.Mod.Body, loadout.Mod.Reaction, loadout.Mod.Mind, loadout.Mod.Spirit} {
-		h.Modifier.StatCap[i] = int8(v)
-	}
+
 	for i := range h.Attack.Skill {
 		h.Attack.Skill[i] = uint16(d.Skill[i])
 		if i != 0 {
@@ -243,7 +240,7 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 		h.SkillXP[i] = uint32(d.SkillXP[i])
 	}
 	c := d.Combat
-	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = uint16(c.ToHit), uint8(c.DamageBase), uint8(c.DamageSpread), uint8(c.SkillSlot)
+	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = c.ToHit, c.DamageBase, c.DamageSpread, uint8(c.SkillSlot)
 	h.Attack.SecondBase, h.Attack.SecondSpread = c.SecondBase, c.SecondSpread
 	h.Attack.ElementalBase, h.Attack.ElementalSpread = c.SecondaryDamage.Base, c.SecondaryDamage.Spread
 	if h.Attack.ElementalBase != 0 || h.Attack.ElementalSpread != 0 {
@@ -253,26 +250,23 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 			}
 		}
 	}
-	h.Defence.Defence, h.Defence.Absorption = uint16(c.Defence), uint16(c.Absorption)
+	h.Defence.Defence, h.Defence.Absorption = c.Defence, c.Absorption
 	for i := range d.Protection {
-		h.Defence.Protection[i+1], h.Defence.Resistance[i+1] = uint16(d.Protection[i]), uint8(d.Resistance[i])
+		h.Defence.Protection[i+1], h.Defence.Resistance[i+1] = intmath.Word(d.Protection[i]), uint8(d.Resistance[i])
 	}
 	// Keep the actual equipment/effect contributions and maintained skills.
 	// Derive below checks this basis; it does not invent a modifier by
 	// subtracting two final projections or reconstruct source history.
-	weapon := data.FoldWeapon(data.Combat{}, loadout.Weapon, member.Hero.Skill[0])
 	m := &h.Modifier
-	m.Speed = uint16(loadout.Mod.Speed)
-	m.HealthMax, m.ManaMax = uint16(loadout.Mod.HealthMax), uint16(loadout.Mod.ManaMax)
+	m.Speed = intmath.Word(loadout.Mod.Speed)
 	m.Sight = uint16(loadout.Mod.Sight * 256)
-	m.HealthRegeneration, m.ManaRegeneration = uint16(d.HealthRegeneration), uint16(d.ManaRegeneration)
-	m.Attack.ToHit = uint16(loadout.Mod.ToHit + weapon.ToHit)
-	m.Attack.DamageBase, m.Attack.DamageSpread = uint8(loadout.Mod.DamageBase+weapon.DamageBase), uint8(loadout.Mod.DamageSpread+weapon.DamageSpread)
+	foldModifierNumbers(m, loadout, member.Hero.Skill[0])
+	m.HealthRegeneration, m.ManaRegeneration = d.HealthRegeneration, d.ManaRegeneration
 	m.Attack.SecondBase, m.Attack.SecondSpread = h.Attack.SecondBase, h.Attack.SecondSpread
 	m.Attack.ElementalBase, m.Attack.ElementalSpread, m.Attack.ElementalKind = h.Attack.ElementalBase, h.Attack.ElementalSpread, h.Attack.ElementalKind
-	m.Defence.Defence, m.Defence.Absorption = uint16(loadout.Mod.Defence+weapon.Defence), uint16(loadout.Mod.Absorption+weapon.Absorption)
+
 	for i := range loadout.Mod.Protection {
-		m.Defence.Protection[i+1] = uint16(loadout.Mod.Protection[i])
+		m.Defence.Protection[i+1] = intmath.Word(loadout.Mod.Protection[i])
 		m.Defence.Resistance[i+1] = uint8(loadout.Mod.Resistance[i])
 	}
 	if tails, present := currentCityHumanTails(member); present {
@@ -290,6 +284,17 @@ func nativeCityHumanFromDerived(member mapload.PartyMember, table *mapload.Table
 	// sight word. The native preview exposes their unladen/integer forms.
 	h.Speed, h.Load, h.Sight, h.ManaFloor, h.MoverSpeed = next.Speed, next.Load, next.Sight, next.ManaFloor, next.MoverSpeed
 	return h, nil
+}
+
+// foldModifierNumbers are the modifier's whole numbers: the sums of the worn
+// items and the weapon.
+func foldModifierNumbers(m *data.HumanModifier, loadout data.Loadout, general int32) {
+	mod, weapon := loadout.Mod, data.FoldWeapon(data.Combat{}, loadout.Weapon, general)
+	m.StatCap = [4]int32{mod.Body, mod.Reaction, mod.Mind, mod.Spirit}
+	m.HealthMax, m.ManaMax = mod.HealthMax, mod.ManaMax
+	m.Attack.ToHit = intmath.Add32(mod.ToHit, weapon.ToHit)
+	m.Attack.DamageBase, m.Attack.DamageSpread = intmath.Add32(mod.DamageBase, weapon.DamageBase), intmath.Add32(mod.DamageSpread, weapon.DamageSpread)
+	m.Defence.Defence, m.Defence.Absorption = intmath.Add32(mod.Defence, weapon.Defence), intmath.Add32(mod.Absorption, weapon.Absorption)
 }
 
 func nativeCityApplyHumanState(unit *sav.CityUnitData, member mapload.PartyMember, h data.HumanState) error {
@@ -323,7 +328,7 @@ func nativeCityApplyHumanState(unit *sav.CityUnitData, member mapload.PartyMembe
 	copy(unit.Raw114, u.Human.Base[:])
 	copy(unit.RawBE, u.Human.Defence[:])
 	copy(unit.RawD4, u.Human.Modifier[:])
-	binary.LittleEndian.PutUint16(unit.Scalar2[30:], h.ManaFloor)
+	binary.LittleEndian.PutUint16(unit.Scalar2[30:], u.Human.ManaFloor)
 	binary.LittleEndian.PutUint16(unit.Scalar2[32:], h.Sight)
 	sim.EditMoverHead(unit.Raw154, func(m *sim.MoverHead) { m.Rate = h.MoverSpeed })
 	return nil

@@ -3,6 +3,8 @@ package sim
 import (
 	"fmt"
 	"slices"
+
+	"againrom/pkg/intmath"
 )
 
 // DeadActorState keeps the independent scalars from SAV-DEADLOAD-126.
@@ -144,7 +146,7 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 				return fmt.Errorf("current dead actor %d has no exact existing body", d.ID)
 			}
 			e, s := w.entities[i], d.Source.State
-			if e.MapUnitID != d.Source.MapUnitID || int16(e.HP) != s.HP || e.X != int32(s.Cell&255) || e.Y != int32(s.Cell>>8) {
+			if e.MapUnitID != d.Source.MapUnitID || !heldByWord(e.HP, uint16(s.HP)) || e.X != int32(s.Cell&255) || e.Y != int32(s.Cell>>8) {
 				return fmt.Errorf("current dead actor %d differs from its ordinary body", d.ID)
 			}
 			continue
@@ -257,7 +259,7 @@ func (w *World) OriginalDeadActors() []OriginalDeadRecord {
 			if i >= 0 {
 				e := w.entities[i]
 				current = r.Source.State
-				current.HP, current.Stage = int16(e.HP), uint8(e.Decay)
+				current.HP, current.Stage = int16(intmath.Word(e.HP)), uint8(e.Decay)
 				current.Cell = uint16(e.Y)<<8 | uint16(e.X)
 				r.Source.MaxHP, r.Source.MaxHPPresent = e.MaxHP, true
 			}
@@ -295,7 +297,7 @@ func (w *World) publishStruckBodies() {
 // it names nobody (SAV-908): such a word stays as loaded.
 func (w *World) publishBody(r *originalDeadRecord, e Entity) {
 	if r.Source.MapUnitID != 0 {
-		r.Source.State.HP, r.Source.State.Stage = int16(e.HP), uint8(e.Decay)
+		r.Source.State.HP, r.Source.State.Stage = int16(intmath.Word(e.HP)), uint8(e.Decay)
 	}
 	credit := &r.Source.References[4]
 	if e.HasKillCredit {

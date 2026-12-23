@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -57,7 +58,7 @@ func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World
 		mapload.AddLayers(&loadout, member.Layers, table)
 		hero := mapload.PotionHero(member.Hero, e.PotionStats)
 		derived := hero.RecomputeWithSkillXP(member.Profile, loadout, e.SkillXP)
-		if err := savedActorSetValue(&state.Document.Objects[binding.ObjectIndex-1], "Body", uint32(uint16(derived.Body))); err != nil {
+		if err := savedActorSetValue(&state.Document.Objects[binding.ObjectIndex-1], "Body", uint32(intmath.Word(derived.Body))); err != nil {
 			return err
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/scriptprofile"
 )
 
@@ -152,6 +153,8 @@ type ProfileKeeps struct {
 	// Commands is each second-game Unit command's kept fields, by the
 	// record's Token Identity.
 	Commands map[uint32]CommandKeep
+	// Damage is the damage base and spread of Unit records, by object number.
+	Damage map[uint16][2]int32
 	// Sees answers whether Player slot viewer sees by the bodies of slot
 	// owner, the World's fog; nil sees nothing.
 	Sees func(viewer, owner uint32) bool
@@ -476,6 +479,17 @@ func writeCommands(out *DocumentData, keeps map[uint32]CommandKeep) {
 	}
 }
 
+// writeDamage writes a Unit record's damage pair as the two bytes that state
+// it; a pair no two bytes state keeps the record's nearest ones.
+func writeDamage(r *DocumentRecordData, pair [2]int32) {
+	base, spread, ok := intmath.InFifteens(pair[0], pair[1])
+	for i := range r.Raw {
+		if b := r.Raw[i].Bytes; ok && r.Raw[i].Name == "UA6" && len(b) == 24 {
+			b[damageAt], b[damageAt+1] = base, spread
+		}
+	}
+}
+
 // preferenceFill is the second game's 36 preference bytes: the engine's 32,
 // whose byte 0x1f is the formation, then 0xff and three zero bytes, the
 // values of every EN original (DIV-4305).
@@ -525,6 +539,9 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 			return DocumentData{}, false, fmt.Errorf("sav: a %s record has no %s form", out.Objects[i].Class, p.Game)
 		}
 		out.Objects[i] = p.form.record(out.Objects[i], held)
+		if pair, ok := keeps.Damage[uint16(i+1)]; ok && p.damageFifteens {
+			writeDamage(&out.Objects[i], pair)
+		}
 	}
 	if err := p.form.pointer.retype(&out, keeps.Pointers); err != nil {
 		return DocumentData{}, false, err

@@ -24,7 +24,7 @@ func TestStoredHumanPoolsFollowTheGamesRule(t *testing.T) {
 	for _, c := range []struct {
 		label    string
 		state    data.HumanState
-		hp, mana uint16
+		hp, mana int32
 	}{
 		{"no rules", innMageState(), 163, 623},
 		{"first game", innMageState().WithRules(rules.Rules{}), 163, 623},

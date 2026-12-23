@@ -952,8 +952,8 @@ damage, the mana capacity, the inventory card and the editor's numbers) reads it
 from the same place that derives the others. A number left out stays derived from
 the row's column by the tier and the material, so a `[[change]]` of the row still
 moves every pair that states none. The bounds are those of the `[[change]]` keys
-(price, weight, defence 0 to 250, absorption 0 to 50) and of a weapon row's
-columns (0 to 255); a number out of its bound, an `absorption` on a weapon pair,
+(price, weight, defence and absorption 0 to 1000000000) and of a weapon row's
+keys (below); a number out of its bound, an `absorption` on a weapon pair,
 a weapon number on an armour or shield pair, and any number or `shop` on a
 forbidden pair are refused naming the file and the line. A save holds item
 codes only: the numbers come from the loaded mod. `shop = false` keeps a real
@@ -986,6 +986,29 @@ doll_mfighter = "assets/items/meteoric-boots-man.png"
 doll_ffighter = "assets/items/meteoric-boots-woman.png"
 ```
 
+### How far a number goes
+
+Health, mana, damage, to-hit, defence and absorption count in full up to
+2147483647 and stop there. What a file can state:
+
+| where | field | largest value |
+|---|---|---|
+| map file, a placed unit | maximum health and mana | 65535 |
+| map file, a placed unit | current health | 32767 |
+| map file, a placed unit | statistics, defence, absorption, protections | 255 |
+| `data/creatures.toml` `stats` | health, mana, damage, to-hit, defence, absorption | 2147483647 |
+| `data/creatures.toml` `stats` | protections, speed, sight | as the game's rows |
+| `data/items.toml` | damage of kinds `blade` to `shooting`, to-hit, defence, absorption | 1000000000 |
+| `data/items.toml` | damage of kinds `fire` and `water` | 255 |
+| `data/spells.toml` | the bounds of its own table | |
+| script action that sets a unit's health, defence or absorption | | 2147483647 |
+
+A `.sav` holds health, to-hit, defence and absorption up to 32767 and a damage
+base or spread up to 255. A second-game creature's base up to 127 with a spread
+up to 255 is held as it stands, and larger ones, up to 1905 and 3825, when both
+are multiples of 15. When one value of the state does not fit its field, the
+game writes the save as `.savx`, which holds every value in full.
+
 ### Weapon rows
 
 A `[[weapon]]` table adds a weapon row. It starts as a copy of the shipped row
@@ -1002,9 +1025,9 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `base` | | the shipped weapon row it copies | |
 | `price` | 2 | price of the common iron item | `SHOP-103`, `ITEM-WEAPCOL-021` |
 | `weight` | 3 | weight | `ITEM-SCALE-017` |
-| `damage-min`, `damage-max` | 6, 7 | physical damage | `ITEM-DMGCOL-018`, `ITEM-WEAPCOL-021` |
-| `to-hit` | 8 | to-hit | `ITEM-SCALE-017` |
-| `defence` | 9 | defence | `ITEM-SCALE-017` |
+| `damage-min`, `damage-max` | 6, 7 | physical damage, 0 to 1000000000 | `ITEM-DMGCOL-018`, `ITEM-WEAPCOL-021` |
+| `to-hit` | 8 | to-hit, 0 to 1000000000 | `ITEM-SCALE-017` |
+| `defence` | 9 | defence, 0 to 1000000000 | `ITEM-SCALE-017` |
 | `range` | 11 | reach in cells, 1 to 255, not scaled | `ITEM-221` |
 | `kind` | 5 | `blade`, `axe`, `bludgeon`, `pike` or `shooting` (1 to 5, the skill a blow trains and takes); `fire` or `water` (11, 12: the damage is the second component, of fire or water) | `ITEM-WEAPCOL-021` |
 | `swing`, `rest` | 12, 13 | the swing before a blow and the rest after it, 1 to 255 | `ITEM-WEAPCOL-021` |
@@ -1013,11 +1036,11 @@ install, `DAT-WEAPCELLS-023`); a fifth added row is refused.
 | `sprite` | | optional: an 80x80 PNG, the inventory picture of every pair | |
 
 Price, weight, damage, to-hit and defence scale by tier and material as the
-shipped rows' do. The damage pair must stay in order and in a byte:
-`damage-min` may not exceed `damage-max` (after the base row's value fills a
-key you leave out), and for every tier and material the row's masks allow, the
-scaled base and spread must stay within 0..255 (a pair whose factor is above 1
-lowers the largest value you may write). A row that breaks either is refused
+shipped rows' do. The damage pair must stay in order: `damage-min` may not
+exceed `damage-max` (after the base row's value fills a key you leave out).
+For a `fire` or `water` weapon the scaled base and spread must also stay within
+0..255 for every tier and material the row's masks allow (a pair whose factor
+is above 1 lowers the largest value you may write). A row that breaks either is refused
 when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
 4, 10 and 16 have no known reader (`ITEM-219`) and stay the base row's.
 `[[material]]` tables name the new row by its `key`. A

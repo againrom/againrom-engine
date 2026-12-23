@@ -77,7 +77,7 @@ var allow = map[string][]string{
 	// could import the map tier would be one refactor from resolving that delta
 	// itself instead of reporting it. That reasoning is untouched and
 	// pkg/mapload is still denied here.
-	"pkg/formats/sav": {"pkg/formats/bytecursor", "pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass", "pkg/itemvalue"},
+	"pkg/formats/sav": {"pkg/formats/bytecursor", "pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass", "pkg/itemvalue", "pkg/intmath"},
 	// The graph copier is a reflection leaf a decoder uses to hand each
 	// reader its own copy of one decoded value.
 	"pkg/graphcopy":  {},
@@ -86,7 +86,7 @@ var allow = map[string][]string{
 	"pkg/vfs":        {"pkg/formats/res", "pkg/installpath", "pkg/namefold"},
 	// The data tier classifies a spell row's damage pair by asking the
 	// simulation's spell-arm table, the one owner of which arm heals or drains.
-	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable", "pkg/shopstock"},
+	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/intmath", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable", "pkg/shopstock"},
 	// The simulation's item effect is the shop stock generator's effect record,
 	// one type for the item and for the enchant that draws it.
 	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass", "pkg/itemvalue", "pkg/rowtable"},
@@ -99,7 +99,7 @@ var allow = map[string][]string{
 	// The named-row table an edition's string fields name rows of; the game
 	// table's check reads it. A stdlib-only leaf.
 	"pkg/rowtable": {},
-	"pkg/rules":    {},
+	"pkg/rules":    {"pkg/intmath"},
 	"pkg/intmath":  {},
 	// The random service is a leaf: its generators and named streams import
 	// nothing of this tree, so every tier that draws can name it.
@@ -116,7 +116,7 @@ var allow = map[string][]string{
 	"pkg/shopstock": {"pkg/formats/itemrec"},
 	// The map tier reads the starting hero in the hero slots a town catalog
 	// names, the town package's type.
-	"pkg/mapload":   {"pkg/formats/alm", "pkg/formats/itempkt", "pkg/data", "pkg/sim", "pkg/mod", "pkg/base", "pkg/rules", "pkg/random", "pkg/herokind", "pkg/town", "pkg/scriptprofile", "pkg/shopstock"},
+	"pkg/mapload":   {"pkg/formats/alm", "pkg/formats/itempkt", "pkg/data", "pkg/sim", "pkg/mod", "pkg/base", "pkg/rules", "pkg/intmath", "pkg/random", "pkg/herokind", "pkg/town", "pkg/scriptprofile", "pkg/shopstock"},
 	"pkg/mapedit":   {"pkg/formats/alm", "pkg/intmath", "pkg/scriptprofile"},
 	"pkg/editormcp": {"pkg/hostfile"},
 	"pkg/render":    {"pkg/sim", "pkg/vfs"},

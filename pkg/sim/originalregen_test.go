@@ -5,10 +5,9 @@ import (
 	"testing"
 )
 
-// Literal outcomes use the signed-word/dword/store rules of
-// SAV-REGENWIDTH-528 and SAV-REGENSTORE-529. No expected value calls the
-// production formula. The overflow cases distinguish widened multiplication,
-// widened accumulator, pre-narrowing clamp and negative-remainder normalization.
+// Literal outcomes use the store rules of SAV-REGENWIDTH-528 and
+// SAV-REGENSTORE-529 over whole numbers (DIV-7018). No expected value calls
+// the production formula.
 func TestOriginalProfile1107SignedWordRegeneration(t *testing.T) {
 	for _, tc := range []struct {
 		name                                       string
@@ -17,14 +16,14 @@ func TestOriginalProfile1107SignedWordRegeneration(t *testing.T) {
 		want                                       int32
 		wantRest                                   uint8
 	}{
-		{"word before bound", 32766, 32767, 1, 0, 2, 0, 32764, 0},
+		{"bound at the word's end", 32766, 32767, 1, 0, 2, 0, 32767, 0},
 		{"negative period", 10, 100, -3, 0, 2, 0, -56, 190},
 		{"negative modifier", 0, 101, 1, -101, 1, 0, -1, 255},
 		{"unsigned remainder reload", -1, 101, 1, -101, 1, 255, 0, 54},
-		{"wrapped product", 10, 32767, 1, 32767, 2, 0, 19669, 238},
-		{"wrapped accumulator", 32766, 32767, 1, 32668, 2, 0, -12453, 172},
-		{"raw pool words", 65530, 65535, 1, 0, 1, 0, -7, 0},
-		{"raw signed maximum gate", 1, 65535, 1, 0, 2, 255, 1, 255},
+		{"product past a dword", 10, 32767, 1, 32767, 2, 0, 32767, 78},
+		{"accumulator past a dword", 32766, 32767, 1, 32668, 2, 0, 32767, 12},
+		{"pools past a signed word", 65530, 65535, 1, 0, 1, 0, 65535, 0},
+		{"maximum past a signed word", 1, 65535, 1, 0, 2, 255, 65535, 55},
 		{"upper bound keeps remainder", 44, 45, 20, 0, 1, 7, 45, 32},
 		{"health zero period", 10, 100, 0, 0, 2, 199, 10, 199},
 	} {

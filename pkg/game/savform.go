@@ -108,6 +108,13 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 			return sav.DocumentData{}, false, err
 		}
 	}
+	if form.records.DamageFifteens() {
+		a, err := readCurrentActions(&doc)
+		if err != nil {
+			return sav.DocumentData{}, false, err
+		}
+		keeps.Damage = savedCreatureDamage(&doc, a)
+	}
 	out, formed, err := sav.DocumentInProfile(doc, form.records, keeps)
 	if err != nil {
 		return sav.DocumentData{}, false, err

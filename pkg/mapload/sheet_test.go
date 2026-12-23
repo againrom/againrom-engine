@@ -98,7 +98,7 @@ func personRow(body, reaction, mind, spirit int32, skill [data.SkillSlots]int32,
 }
 
 // TestPersonSheetStatsSkillsFamiliesExperience is SC-3, AC-4: a person's
-// four statistics come out capped, his six skill positions are his row's
+// four statistics are his row's own, his six skill positions are his row's
 // own levels rather than the graph's restored ones, and both families and
 // the experience are the graph's.
 //
@@ -140,11 +140,11 @@ func TestPersonSheetStatsSkillsFamiliesExperience(t *testing.T) {
 	want := d.Hero().Recompute(d.Profile(), data.Loadout{})
 
 	if s.Body != want.Body || s.Reaction != want.Reaction || s.Mind != want.Mind || s.Spirit != want.Spirit {
-		t.Errorf("stats = {%d %d %d %d}, want the capped {%d %d %d %d}",
+		t.Errorf("stats = {%d %d %d %d}, want the derived {%d %d %d %d}",
 			s.Body, s.Reaction, s.Mind, s.Spirit, want.Body, want.Reaction, want.Mind, want.Spirit)
 	}
-	if s.Body != 50 || s.Mind != 50 {
-		t.Errorf("Body/Mind = %d/%d, want both capped to 50", s.Body, s.Mind)
+	if s.Body != 80 || s.Mind != 60 {
+		t.Errorf("Body/Mind = %d/%d, want the row's own 80/60", s.Body, s.Mind)
 	}
 
 	if s.Skill != skill {

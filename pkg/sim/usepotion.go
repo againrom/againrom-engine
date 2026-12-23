@@ -78,7 +78,7 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 			e.PotionStats[slot] += amount
 			e.PotionHeadroom[slot] -= amount
 			if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
-				e.NativeBasis.Body += uint16(amount)
+				e.NativeBasis.Body += amount
 			}
 		}
 	}

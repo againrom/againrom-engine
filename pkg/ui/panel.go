@@ -1341,13 +1341,12 @@ func panelPoolPositive(s PanelSubject, maximum int) bool {
 	return !s.DetailSet || maximum > 0
 }
 
-// panelWeightText is the Weight row: the signed 16-bit load word as quotient
-// and remainder by ten (HERO-254, HERO-260). Both truncate toward zero, so a
+// panelWeightText is the Weight row: the signed load as quotient and
+// remainder by ten (HERO-254, HERO-260). Both truncate toward zero, so a
 // negative load keeps its sign in both numbers: -5 prints `0.-5`, -15 prints
 // `-1.-5`. A shipped Weapons row weighs -1, so a negative load is reachable.
 func panelWeightText(v int) string {
-	word := int(int16(v))
-	return fmt.Sprintf("%d.%d", word/10, word%10)
+	return fmt.Sprintf("%d.%d", v/10, v%10)
 }
 
 // panelFamilyText is a five-wide family — a Protection or a Resistance —
@@ -1761,6 +1760,7 @@ func panelFitValue(f *text.Font, gap int, label, value string, avail int) string
 	if value == "" {
 		return value
 	}
+	value = panelFitNumbers(f, gap, label, value, avail)
 	valueX, _ := panelCellMetrics(f, gap, label, value)
 	for value != "" {
 		vw, _ := f.Measure(value)
@@ -1784,6 +1784,7 @@ func panelFitLabelForValue(f *text.Font, gap int, label, value string, avail int
 		return label
 	}
 	labelBudget := avail
+	value = panelFitNumbers(f, gap, label, value, avail)
 	if value != "" {
 		vw, _ := f.Measure(value)
 		labelBudget -= vw + gap

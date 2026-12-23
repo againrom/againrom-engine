@@ -19,7 +19,7 @@ func TestHumanSaleEqualQuotientsPreserveAllOtherFields(t *testing.T) {
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			h := trainingHuman()
-			h.Load, h.Weight, h.Capacity, h.InventoryWeight = v.load, v.weight, v.capacity, v.inventory
+			h.Load, h.Weight, h.Capacity, h.InventoryWeight = v.load, v.weight, int32(int16(v.capacity)), v.inventory
 			want := h
 			want.Load = v.want
 			n, derived, err := h.RefreshInventoryLoad()

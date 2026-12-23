@@ -2,6 +2,7 @@ package game
 
 import (
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -15,7 +16,7 @@ func newEffectAttachment(e sim.ActiveEffect) (sav.DocumentRecordData, error) {
 	if kind == 0 && e.Kind != sim.EffectNone || e.Mode == 0 || e.Mode&^(sim.EffectDuration|sim.EffectContinuous|sim.EffectCharges) != 0 {
 		return sav.DocumentRecordData{}, worldSaveUnsupportedf("actor %d effect %d has no complete Effect field constructor", e.Target, e.Spell)
 	}
-	row := sim.SavedEffectObject{E0C: uint8(e.Spell), Value: sim.ItemEffect{Kind: kind, Mode: uint8(e.Mode), Operand: shopstock.PackOperand(uint16(e.Magnitude), e.Remaining)}}
+	row := sim.SavedEffectObject{E0C: uint8(e.Spell), Value: sim.ItemEffect{Kind: kind, Mode: uint8(e.Mode), Operand: shopstock.PackOperand(intmath.Word(e.Magnitude), e.Remaining)}}
 	row.Token.T0C = row.E0C
 	switch e.Spell {
 	case 5, 10, 15, 16, 18, 22, 23, 24:
@@ -26,7 +27,7 @@ func newEffectAttachment(e sim.ActiveEffect) (sav.DocumentRecordData, error) {
 	}
 	back, err := originalActorEffect(row, e.Target)
 	e.Caster, e.HasCaster = 0, false
-	e.Magnitude = int32(int16(e.Magnitude))
+	e.Magnitude = int32(int16(intmath.Word(e.Magnitude)))
 	if err != nil || back != e {
 		return sav.DocumentRecordData{}, worldSaveUnsupportedf("actor %d effect %d cannot reload its current fields", e.Target, e.Spell)
 	}

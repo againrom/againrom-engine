@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 // AttackTargetKind tags the handle stored in Entity.AttackTarget. Unit and
 // structure handles overlap, including zero. The zero tag preserves old saves.
 type AttackTargetKind uint8
@@ -128,7 +130,7 @@ func (w *World) resolveStructureBlow(ai int) {
 		return
 	}
 	w.removeBuildingCastersOn(s, damage)
-	s.Field42 -= uint16(damage)
+	s.Field42 = intmath.Word(intmath.Add32(int32(int16(s.Field42)), -damage))
 	w.endFallenStructureAttacks(si)
 }
 

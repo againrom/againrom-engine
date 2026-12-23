@@ -1,11 +1,11 @@
 package sim
 
 import (
-	"encoding/binary"
 	"fmt"
 	"slices"
 	"sort"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -389,9 +389,6 @@ func effectIsTimed(mode EffectMode) bool { return mode&effectTimedModes != 0 }
 
 func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
 	if !effectIsTimed(mode) {
-		if mode&7 != 0 {
-			mag = int32(int16(mag))
-		}
 		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
 			return false
 		}
@@ -560,26 +557,29 @@ func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, 
 	e.ToHit, e.Defence = src.ToHit, src.Defence
 	e.Reaction, e.Mind, e.Spirit = src.Reaction/2+1, src.Mind, src.Spirit
 	if k.body != 0 {
-		body := int32(int16(src.NativeBasis.Body))
+		body := src.NativeBasis.Body
 		if src.ActorLoad.Source.Class != 0 {
-			body = int32(int16(src.ActorLoad.Source.Stats[0]))
+			body = src.ActorLoad.Source.Number(NumberBody)
 		}
 		if k.body == 2 {
 			body = body/2 + 1
 		}
 		if e.ActorLoad.Source.Class != 0 {
-			e.ActorLoad.Source.Stats[0] = uint16(body)
+			e.ActorLoad.Source.SetNumber(NumberBody, body)
 		} else {
-			e.NativeBasis = e.NativeBasis.WithBody(uint16(body))
+			e.NativeBasis = e.NativeBasis.WithBody(body)
 		}
 	}
 	e.GainsXP, e.summonKey = false, 0
 	if e.ActorLoad.Source.Class != 0 {
 		s := &e.ActorLoad.Source
-		s.Stats[1], s.Stats[2], s.Stats[3] = uint16(e.Reaction), uint16(e.Mind), uint16(e.Spirit)
-		s.Stats[8], s.Stats[9] = uint16(e.HP), uint16(e.MaxHP)
-		binary.LittleEndian.PutUint16(s.Attack[:], uint16(e.ToHit))
-		binary.LittleEndian.PutUint16(s.Defence[:], uint16(e.Defence))
+		s.SetNumber(NumberReaction, e.Reaction)
+		s.SetNumber(NumberMind, e.Mind)
+		s.SetNumber(NumberSpirit, e.Spirit)
+		s.SetNumber(NumberHealth, e.HP)
+		s.SetNumber(NumberHealthMax, e.MaxHP)
+		s.SetNumber(NumberToHit, e.ToHit)
+		s.SetNumber(NumberDefence, e.Defence)
 	}
 	if e.Reach == 0 {
 		e.Reach = 1
@@ -910,7 +910,7 @@ func SpellColumnDamage(dmin, dmax, power int32) (base, spread int64) {
 // (MAGIC-302, MAGIC-481 divisor 30; R2-ENGINE-2230 divisor 45).
 func poisonMagnitude(magnitude, power, divisor int32) int32 {
 	f := doubleQuo(int64(power), int64(divisor)).add(doubleFromInt(1))
-	return int32(int16(doubleFromInt(int64(int16(magnitude))).mul(f).trunc()))
+	return intmath.Clamp32(doubleFromInt(int64(magnitude)).mul(f).trunc())
 }
 
 // PoisonMagnitude is the first game's Poison Cloud magnitude at power.

@@ -4,8 +4,13 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+
+	"againrom/pkg/intmath"
 )
 
+// ActorNumericResidue keeps a number its record field does not give back.
+// Wire is the field: the nearest value it holds, or an older SAVE's low bits.
+// The value is the field as LOAD reads it plus Lift.
 type ActorNumericResidue struct {
 	Field uint8
 	Wire  uint32
@@ -116,6 +121,84 @@ type actorNumericField struct {
 	signed bool
 }
 
+// wire is the field a record gets for the value.
+func (f actorNumericField) wire(e *Entity) uint32 {
+	switch {
+	case f.value == &e.TypeID:
+		return uint32(uint16(e.TypeID))
+	case f.width == 8:
+		return uint32(intmath.Byte(*f.value))
+	}
+	return uint32(intmath.Word(*f.value))
+}
+
+// sourceResidueField is the Field of SourceNumber 0; the actor's own fields
+// lie below it.
+const sourceResidueField = 128
+
+// Exceeds reports a residue whose value lies outside the signed word or the
+// byte of its field, and not one that only corrects how the field reads.
+func (x ActorNumericResidue) Exceeds() bool {
+	if x.Field >= sourceResidueField {
+		return true
+	}
+	fields := actorNumericFields(&Entity{})
+	if int(x.Field) >= len(fields) {
+		return false
+	}
+	f := fields[x.Field]
+	v := f.decode(x.Wire) + x.Lift
+	if f.width == 8 {
+		return v < 0 || v > 255
+	}
+	return v < -1<<15 || v > 1<<15-1
+}
+
+// DamagePart is 0 for a residue of the damage base, 1 for one of the spread;
+// ok is false for any other number.
+func (x ActorNumericResidue) DamagePart() (part int, ok bool) {
+	switch x.Field {
+	case damageBaseField, sourceResidueField + uint8(NumberDamageBase):
+		return 0, true
+	case damageBaseField + 1, sourceResidueField + uint8(NumberDamageSpread):
+		return 1, true
+	}
+	return 0, false
+}
+
+func (f actorNumericField) decode(wire uint32) int64 {
+	v := int64(wire)
+	if f.signed && wire&(uint32(1)<<(f.width-1)) != 0 {
+		v -= int64(1) << f.width
+	}
+	return v
+}
+
+// SourceResidues are the residues of a record's source numbers.
+func SourceResidues(s SourceActor) (out []ActorNumericResidue) {
+	s.eachWide(func(n SourceNumber, held, v int32) {
+		out = append(out, ActorNumericResidue{sourceResidueField + uint8(n), uint32(held), int64(v) - int64(held)})
+	})
+	return out
+}
+
+// RestoreNumber puts one residue of SourceResidues back over a field that
+// still holds what the residue was taken from.
+func (s *SourceActor) RestoreNumber(x ActorNumericResidue) error {
+	n, next := SourceNumber(x.Field-sourceResidueField), int64(int32(x.Wire))+x.Lift
+	if x.Field < sourceResidueField || n >= SourceNumbers || next < -1<<31 || next > 1<<31-1 {
+		return fmt.Errorf("sim: invalid source number residue")
+	}
+	if f := s.field(n); f.held() == int32(x.Wire) {
+		s.Wide[n] = 0
+		widenField(f, &s.Wide[n], int32(next))
+	}
+	return nil
+}
+
+// damageBaseField is the Field of DamageBase below; DamageSpread's follows.
+const damageBaseField = 11
+
 func actorNumericFields(e *Entity) []actorNumericField {
 	r := []actorNumericField{{&e.HP, 16, true}, {&e.MaxHP, 16, false}, {&e.Mana, 16, false}, {&e.MaxMana, 16, false},
 		{&e.Speed, 16, true}, {&e.Reaction, 16, true}, {&e.Mind, 16, true}, {&e.Spirit, 16, true},
@@ -167,16 +250,12 @@ func (e Entity) Values() ActorValues {
 		if field.value == &e.TypeID && v.RuntimeType != nil {
 			continue
 		}
-		mask := uint32(1)<<field.width - 1
-		wire := uint32(*field.value) & mask
-		decoded := int64(wire)
-		if field.signed && wire&(uint32(1)<<(field.width-1)) != 0 {
-			decoded -= int64(1) << field.width
-		}
-		if lift := int64(*field.value) - decoded; lift != 0 {
+		wire := field.wire(&e)
+		if lift := int64(*field.value) - field.decode(wire); lift != 0 {
 			v.Widths = append(v.Widths, ActorNumericResidue{uint8(i), wire, lift})
 		}
 	}
+	v.Widths = append(v.Widths, SourceResidues(e.SourceNow())...)
 	return v
 }
 
@@ -212,17 +291,13 @@ func CurrentActorHealthFromWords(hp, maximum uint16, widths []ActorNumericResidu
 // held and applying the operand to an already lifted value changes nothing.
 func restoreNumericResidue(value int32, width uint8, signed bool, x ActorNumericResidue) (int32, error) {
 	mask := uint32(1)<<width - 1
-	if x.Wire > mask || x.Lift == 0 || x.Lift%(int64(1)<<width) != 0 {
+	if x.Wire > mask || x.Lift == 0 {
 		return 0, fmt.Errorf("sim: invalid current numeric lift")
 	}
 	if uint32(value)&mask != x.Wire {
 		return value, nil
 	}
-	decoded := int64(x.Wire)
-	if signed && x.Wire&(uint32(1)<<(width-1)) != 0 {
-		decoded -= int64(1) << width
-	}
-	next := decoded + x.Lift
+	next := actorNumericField{width: width, signed: signed}.decode(x.Wire) + x.Lift
 	if next < -1<<31 || next > 1<<31-1 {
 		return 0, fmt.Errorf("sim: current numeric residue overflows")
 	}
@@ -247,10 +322,19 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	fields := actorNumericFields(e)
 	seen := map[uint8]bool{}
 	for _, x := range v.Widths {
-		if int(x.Field) >= len(fields) || seen[x.Field] {
+		number := SourceNumber(x.Field - sourceResidueField)
+		if source := x.Field >= sourceResidueField; seen[x.Field] || source && number >= SourceNumbers || !source && int(x.Field) >= len(fields) {
 			return fmt.Errorf("sim: invalid current numeric residue")
+		} else if seen[x.Field] = true; source {
+			if e.ActorLoad.Source.Class != 0 {
+				if err := e.ActorLoad.Source.RestoreNumber(x); err != nil {
+					return err
+				}
+			} else if b := &e.NativeBasis; number == NumberBody && b.BodyKnown && b.Body == int32(x.Wire) {
+				b.Body = intmath.Clamp32(int64(b.Body) + x.Lift)
+			}
+			continue
 		}
-		seen[x.Field] = true
 		field := fields[x.Field]
 		if v.RuntimeType != nil && field.value == &e.TypeID {
 			return fmt.Errorf("sim: runtime type has conflicting operands")

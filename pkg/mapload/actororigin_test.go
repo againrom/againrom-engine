@@ -140,7 +140,7 @@ func TestPartyActorCarriesItsCensusFields(t *testing.T) {
 		Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
 		XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
 		Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: true,
-		NativeBasis:    nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &worn, table, p.Hero.Skill[0], true, false).WithBody(uint16(d.Body)),
+		NativeBasis:    nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &worn, table, p.Hero.Skill[0], true, false).WithBody(d.Body),
 		NativeClass:    sim.NativeClass{Present: true},
 		NativeTraining: sim.NativeTraining{Present: true, Levels: p.Hero.Skill}}
 	checkActor(t, got, want, sim.ActorPlacement{ID: st.IDs[0], X: st.Cells[0].X, Y: st.Cells[0].Y, Owner: sim.SelfSlot}, 25)

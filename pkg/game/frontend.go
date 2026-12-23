@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/textinput"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/random"
@@ -969,7 +970,7 @@ func (f *FrontEnd) heroSheet() string {
 	}
 	c := h.Derive(f.StartWeapon.Value())
 	return line + fmt.Sprintf(", %s %d-%d, to-hit %d, defence %d",
-		f.StartWeapon.Value().Name, c.DamageBase, c.DamageBase+c.DamageSpread, c.ToHit, c.Defence)
+		f.StartWeapon.Value().Name, c.DamageBase, intmath.Add32(c.DamageBase, c.DamageSpread), c.ToHit, c.Defence)
 }
 
 // App builds the windowed front-end over this install.

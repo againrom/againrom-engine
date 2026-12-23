@@ -3,6 +3,7 @@ package sim
 import (
 	"sort"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -204,7 +205,7 @@ func effectKindOfNumber(number uint8) EffectKind {
 func (e Entity) statValue(slot int) int32 {
 	switch slot {
 	case 0:
-		return int32(int16(e.NativeBasis.Body))
+		return e.NativeBasis.Body
 	case 1:
 		return e.Reaction
 	case 2:
@@ -218,7 +219,7 @@ func (e Entity) statValue(slot int) int32 {
 func (e *Entity) setStatValue(slot int, v int32) {
 	switch slot {
 	case 0:
-		e.NativeBasis = e.NativeBasis.WithBody(uint16(v))
+		e.NativeBasis = e.NativeBasis.WithBody(v)
 	case 1:
 		e.Reaction = v
 	case 2:
@@ -260,7 +261,7 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 		e.deriveNativeHumanSpeed()
 	}
 	before := w.entities[i]
-	next, landed, moves := effectLandingMode(w.rules.StatClamp(), before, kind, amount, mode)
+	next, landed, moves := effectLandingMode(w.rules, before, kind, amount, mode)
 	if !moves {
 		return 0, false
 	}
@@ -289,24 +290,25 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 // IT TAKES AND RETURNS e BY VALUE. Nothing here writes through a pointer, and
 // that is what makes the gate's speculative call safe on a live actor.
 func effectLanding(e Entity, kind EffectKind, amount int32) (Entity, int32, bool) {
-	return effectLandingMode((Rules{}).StatClamp(), e, kind, amount, 0)
+	return effectLandingMode(Rules{}, e, kind, amount, 0)
 }
 
-func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32, mode EffectMode) (Entity, int32, bool) {
+func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode EffectMode) (Entity, int32, bool) {
 	switch kind {
 	case EffectBody, EffectMind, EffectReaction, EffectSpirit:
 		slot, _ := effectStatSlot(kind)
 		before := e.statValue(slot)
-		next := min(int32(int16(before+amount)), rules.StatCeiling)
+		next, modifier := intmath.Add32(before, amount), int32(int8(e.NativeBasis.Modifier[slot]))
 		if mode&EffectSingleUse == 0 {
 			e.NativeBasis.ModifierPresent = true
-			e.NativeBasis.Modifier[slot] += byte(amount)
+			modifier = intmath.Add32(modifier, amount)
+			e.NativeBasis.Modifier[slot] = byte(modifier)
 			e.NativeBasis.ModifierKnown |= uint64(1) << slot
-		}
-		if e.Humanoid {
-			if cap := statClamp + int32(int8(e.NativeBasis.Modifier[slot])); next > cap {
-				next = cap
+			if modifier != int32(int8(modifier)) {
+				e.NativeBasis.ModifierKnown &^= uint64(1) << slot
 			}
+		} else if e.Humanoid {
+			next = r.PermanentStat(before, amount, modifier)
 		}
 		e.setStatValue(slot, next)
 		return e, next - before, true
@@ -331,7 +333,7 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 			return e, 0, true
 		}
 		before := e.HP
-		e.setCurrentHealth(e.HP + amount)
+		e.setCurrentHealth(intmath.Add32(e.HP, amount))
 		if e.HP > e.MaxHP {
 			e.setCurrentHealth(e.MaxHP)
 		}
@@ -348,7 +350,7 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 		return e, amount, true
 	case EffectScanRange:
 		before := int32(e.ScanRange)
-		v := before + amount
+		v := intmath.Add32(before, amount)
 		if v < 0 {
 			v = 0
 		}
@@ -358,7 +360,7 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 		e.ScanRange = uint8(v)
 		return e, v - before, true
 	case EffectAbsorption:
-		e.Absorption += amount
+		e.Absorption = intmath.Add32(e.Absorption, amount)
 		return e, amount, true
 	case EffectProtectionFire, EffectProtectionWater, EffectProtectionAir, EffectProtectionEarth:
 		if !e.Humanoid {
@@ -366,10 +368,7 @@ func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32,
 		}
 		k := int(kind - EffectProtectionFire)
 		before := e.Protection[k]
-		v := before + amount
-		if v < 0 {
-			v = 0
-		}
+		v := max(0, intmath.Add32(before, amount))
 		v = min(v, rules.HumanProtectionCeiling(e.Spirit))
 		e.Protection[k] = v
 		return e, v - before, true

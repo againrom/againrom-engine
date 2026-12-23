@@ -103,7 +103,7 @@ func (w *World) escortHeal(i, ti int) bool {
 		return false
 	}
 	floor := w.manaFloor(e)
-	if floor == 0 && target.HP >= target.MaxHP || floor != 0 && (floor >= int32(int16(e.MaxMana))+3 || target.HP >= target.MaxHP>>1) {
+	if floor == 0 && target.HP >= target.MaxHP || floor != 0 && (floor >= intmath.Add32(e.MaxMana, 3) || target.HP >= target.MaxHP>>1) {
 		return false
 	}
 	heal := uint32(w.healSpell())

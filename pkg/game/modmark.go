@@ -321,21 +321,11 @@ func readModMark(doc sav.DocumentData) (modMark, bool, error) {
 	return mark, true, nil
 }
 
-// markHoldsOwnItems reports a save whose state does not fit SAV: its mod
-// mark lists an item object that holds the item's own code, a treasure that
-// no original item stands in for, or the save holds a mod document
-// register's state, in the mark's campaign store or in the mission's live
-// registers. Such a save is SAVX: the SAV and the mark that names the item
-// or the register.
-func markHoldsOwnItems(saved []byte) bool {
-	engine, err := sav.EngineDocument(saved)
-	if err != nil || !sav.MayCarryNativeMods(engine) {
-		return false
-	}
-	doc, err := sav.DecodeDocumentData(engine)
-	if err != nil {
-		return false
-	}
+// markHoldsOwnItems reports a mod mark whose state does not fit SAV: it
+// lists an item object that holds the item's own code, a treasure that no
+// original item stands in for, or a mod document register's state, in its
+// campaign store or in the mission's live registers.
+func markHoldsOwnItems(doc sav.DocumentData) bool {
 	mark, ok, err := readModMark(doc)
 	if err != nil || !ok {
 		return false

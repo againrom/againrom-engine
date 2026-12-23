@@ -20,13 +20,14 @@ func damageRowMod(t *testing.T, dir, id, damage string) {
 }
 
 // TestReleaseModWeaponRowRefusesDamageThatWouldWrapAByte: a row with damage-min
-// above damage-max, or a scaled damage past 255, is refused at load.
+// above damage-max, or a fire weapon's scaled damage past 255, is refused at
+// load.
 func TestReleaseModWeaponRowRefusesDamageThatWouldWrapAByte(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	dir := t.TempDir()
 	damageRowMod(t, dir, "min-only", "damage-min = 100\n")
 	damageRowMod(t, dir, "reversed", "damage-min = 80\ndamage-max = 40\n")
-	damageRowMod(t, dir, "past-a-byte", "damage-min = 250\ndamage-max = 255\n")
+	damageRowMod(t, dir, "past-a-byte", "kind = \"fire\"\ndamage-min = 250\ndamage-max = 255\n")
 	for _, c := range []struct {
 		id   string
 		want []string

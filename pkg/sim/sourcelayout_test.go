@@ -56,11 +56,13 @@ func bindingOfLayout(l sourceBindingLayout) SourceBinding {
 
 // The field-by-field source codecs write and read exactly what
 // encoding/binary writes and reads, over every field and over arbitrary bytes.
+// The whole numbers past the fields end each type and are no part of its
+// layout.
 func TestSourceLayoutsMatchEncodingBinary(t *testing.T) {
-	if n := binary.Size(SourceEquipment{}); n != sourceEquipmentLen {
+	if n := binary.Size(SourceEquipment{}) - 4*int(ItemNumbers); n != sourceEquipmentLen {
 		t.Fatalf("SourceEquipment encodes to %d bytes, layout has %d", n, sourceEquipmentLen)
 	}
-	if n := binary.Size(SourceActor{}); n != sourceActorLen {
+	if n := binary.Size(SourceActor{}) - 4*int(SourceNumbers); n != sourceActorLen {
 		t.Fatalf("SourceActor encodes to %d bytes, layout has %d", n, sourceActorLen)
 	}
 	if n := binary.Size(sourceBindingLayout{}); n != sourceBindingLen {
@@ -92,8 +94,9 @@ func TestSourceLayoutsMatchEncodingBinary(t *testing.T) {
 
 		var e SourceEquipment
 		randomLayoutValue(rng, reflect.ValueOf(&e).Elem())
-		want := make([]byte, sourceEquipmentLen)
+		want := make([]byte, binary.Size(e))
 		_, _ = binary.Encode(want, binary.LittleEndian, e)
+		want = want[:sourceEquipmentLen]
 		got := make([]byte, sourceEquipmentLen)
 		putSourceEquipment(got, &e)
 		if !bytes.Equal(got, want) {
@@ -104,8 +107,9 @@ func TestSourceLayoutsMatchEncodingBinary(t *testing.T) {
 		for _, b := range [][]byte{want, raw} {
 			var x, y SourceEquipment
 			randomLayoutValue(rng, reflect.ValueOf(&y).Elem())
-			_, _ = binary.Decode(b, binary.LittleEndian, &x)
+			_, _ = binary.Decode(append(bytes.Clone(b), make([]byte, 4*int(ItemNumbers))...), binary.LittleEndian, &x)
 			getSourceEquipment(b, &y)
+			y.Wide = x.Wide
 			if x != y {
 				t.Fatalf("SourceEquipment read %+v, want %+v", y, x)
 			}
@@ -113,8 +117,9 @@ func TestSourceLayoutsMatchEncodingBinary(t *testing.T) {
 
 		var a SourceActor
 		randomLayoutValue(rng, reflect.ValueOf(&a).Elem())
-		want = make([]byte, sourceActorLen)
+		want = make([]byte, binary.Size(a))
 		_, _ = binary.Encode(want, binary.LittleEndian, a)
+		want = want[:sourceActorLen]
 		got = make([]byte, sourceActorLen)
 		putSourceActor(got, &a)
 		if !bytes.Equal(got, want) {
@@ -125,8 +130,9 @@ func TestSourceLayoutsMatchEncodingBinary(t *testing.T) {
 		for _, b := range [][]byte{want, raw} {
 			var x, y SourceActor
 			randomLayoutValue(rng, reflect.ValueOf(&y).Elem())
-			_, _ = binary.Decode(b, binary.LittleEndian, &x)
+			_, _ = binary.Decode(append(bytes.Clone(b), make([]byte, 4*int(SourceNumbers))...), binary.LittleEndian, &x)
 			getSourceActor(b, &y)
+			y.Wide = x.Wide
 			if x != y {
 				t.Fatalf("SourceActor read %+v, want %+v", y, x)
 			}

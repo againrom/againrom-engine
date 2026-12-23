@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/sim"
 )
 
@@ -299,7 +300,7 @@ func matchCurrentNativeBasis(doc *sav.DocumentData, a *currentActionData) error 
 				return err
 			}
 			if uint16(body) != *v.Body {
-				b.Body = uint16(body)
+				b.Body = int32(int16(uint16(body)))
 			}
 		}
 		for _, block := range []struct {
@@ -380,7 +381,7 @@ func projectRemovedNativeBasis(state *SnapshotSAVDocument, w *sim.World) error {
 			return err
 		}
 		if basis.BodyKnown {
-			savedObjectSetValue(record, "Body", uint32(basis.Body))
+			savedObjectSetValue(record, "Body", uint32(intmath.Word(basis.Body)))
 		}
 		for _, block := range []struct {
 			name  string

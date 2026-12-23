@@ -1,6 +1,10 @@
 package data
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/intmath"
+)
 
 // unitSentinel is the value an empty cell of the definition table is stored as.
 // Its ONLY effect is to leave a constructor default standing: nothing in a
@@ -459,16 +463,20 @@ func (d UnitDef) Combat() Combat {
 // stored in fifteens: the base at most 127 of them with the top bit set, the
 // spread at most 255. Any other pair is stored as its two low bytes. A base
 // byte with the top bit is read back as fifteens, whichever arm stored it.
+// A pair past what the two bytes can hold stays whole (DIV-7018).
 func (d UnitDef) ByteStoredDamage() UnitDef {
+	base15, spread15 := int32(127*15+14), int32(255*15+14)
+	if d.AlwaysHits {
+		base15, spread15 = 255, 255
+	}
+	if d.DamageBase > base15 || d.DamageSpread > spread15 {
+		return d
+	}
 	base, spread := uint8(d.DamageBase), uint8(d.DamageSpread)
 	if !d.AlwaysHits && (d.DamageBase >= 128 || d.DamageSpread > d.DamageBase+255) {
 		base, spread = uint8(min(d.DamageBase/15, 127))|0x80, uint8(min(d.DamageSpread/15, 255))
 	}
-	if base&0x80 != 0 {
-		d.DamageBase, d.DamageSpread = int32(base&0x7f)*15, int32(spread)*15
-	} else {
-		d.DamageBase, d.DamageSpread = int32(base), int32(spread)
-	}
+	d.DamageBase, d.DamageSpread = intmath.FromFifteens(base, spread)
 	return d
 }
 

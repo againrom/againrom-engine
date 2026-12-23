@@ -24,8 +24,7 @@ func TestPotionHeadroomUsesClassAndSexCap(t *testing.T) {
 		{data.Profile{Female: true}, second, [4]int32{6, 8, 10, 0}},
 		{data.Profile{Fighter: true}, rules.Rules{}, [4]int32{10, 10, 10, 0}},
 	} {
-		d := data.Derived{Body: 40, Reaction: 40, Mind: 40, Spirit: 60}
-		if got := PotionHeadroom(hero, d, c.profile, c.r); got != c.want {
+		if got := PotionHeadroom(hero, c.profile, c.r); got != c.want {
 			t.Errorf("%+v: %v, want %v", c.profile, got, c.want)
 		}
 	}

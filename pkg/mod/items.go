@@ -78,11 +78,10 @@ const (
 
 // Bounds of the numbers an item row carries.
 const (
-	maxItemDefence    = 250
-	maxItemAbsorption = 50
-	maxItemWeight     = 30000
-	maxItemPrice      = 100_000_000
-	maxItemNameRunes  = 40
+	maxItemNumber    = 1_000_000_000
+	maxItemWeight    = 30000
+	maxItemPrice     = 100_000_000
+	maxItemNameRunes = 40
 )
 
 // ItemRow is one row a mod adds to the item tables, of the kind its table
@@ -187,12 +186,12 @@ type PairNumberKey struct {
 var PairNumberKeys = []PairNumberKey{
 	{Key: "price", Max: maxItemPrice},
 	{Key: "weight", Max: maxItemWeight},
-	{Key: "defence", Max: maxItemDefence},
-	{Key: "absorption", Max: maxItemAbsorption, Armour: true},
+	{Key: "defence", Max: maxItemNumber},
+	{Key: "absorption", Max: maxItemNumber, Armour: true},
 	{Key: "mana", Max: maxItemWeight},
-	{Key: "damage-min", Max: 255, Weapon: true},
-	{Key: "damage-max", Max: 255, Weapon: true},
-	{Key: "to-hit", Max: 255, Weapon: true},
+	{Key: "damage-min", Max: maxItemNumber, Weapon: true},
+	{Key: "damage-max", Max: maxItemNumber, Weapon: true},
+	{Key: "to-hit", Max: maxItemNumber, Weapon: true},
 }
 
 // Number is the number the row states for key.
@@ -666,9 +665,9 @@ func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(i
 			r.SlotNo = n
 		}
 	case "defence":
-		r.Defence, err = num(maxItemDefence)
+		r.Defence, err = num(maxItemNumber)
 	case "absorption":
-		r.Absorption, err = num(maxItemAbsorption)
+		r.Absorption, err = num(maxItemNumber)
 	case "weight":
 		r.Weight, err = num(maxItemWeight)
 	case "price":
@@ -752,9 +751,9 @@ func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {
 			c.Off = &off
 			continue
 		case "defence":
-			dst, max = &c.Defence, maxItemDefence
+			dst, max = &c.Defence, maxItemNumber
 		case "absorption":
-			dst, max = &c.Absorption, maxItemAbsorption
+			dst, max = &c.Absorption, maxItemNumber
 		case "weight":
 			dst, max = &c.Weight, maxItemWeight
 		case "price":

@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/intmath"
+
 // SkillExperienceTotal reads actor +0x130. A fresh Human has only its six
 // skill counters until a producer needs to retain an independent aggregate.
 func (e Entity) SkillExperienceTotal() uint32 {
@@ -23,7 +25,7 @@ func HumanExperienceValue(xp [skillSlots]int32) int32 {
 	for i := 1; i < len(xp); i++ {
 		total += int64(xp[i])
 	}
-	return int32(total / 100)
+	return intmath.Clamp32(total / 100)
 }
 
 // ExperienceValue returns the stored victim valuation (HERO-216, R2-ENGINE-2258).

@@ -1,7 +1,6 @@
 package mapload
 
 import (
-	"encoding/binary"
 	"strings"
 
 	"againrom/pkg/data"
@@ -60,9 +59,8 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 			return nil
 		}
 		out.Code, out.Row = data.ItemCode(item.Code), int32(s.DefinitionRow)
-		out.ToHit = int32(binary.LittleEndian.Uint16(s.Attack[:]))
-		out.DamageBase, out.DamageSpread = int32(s.Attack[14]), int32(s.Attack[15])
-		out.Defence = int32(binary.LittleEndian.Uint16(s.Defence[:]))
+		out.ToHit, out.Defence = s.Number(sim.ItemToHit), s.Number(sim.ItemDefence)
+		out.DamageBase, out.DamageSpread = s.Number(sim.ItemDamageBase), s.Number(sim.ItemDamageSpread)
 		out.Range = int32(s.OwnKind)
 		out.AttackType, out.ChargeTime, out.RelaxTime = s.Definition.AttackType, s.Definition.Charge, s.Definition.Relax
 	} else if s.Class != 0 || !resolved {

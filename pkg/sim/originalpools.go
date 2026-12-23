@@ -68,11 +68,11 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 		hp, maxHP := pool.HP, pool.MaxHP
 		if currentIDs[pool.ID] {
 			// A current actor admitted with a full health pair keeps it while
-			// the saved words are that pair's low words.
-			if int16(e.HP) == int16(pool.HP) {
+			// the saved words are that pair's words.
+			if heldByWord(e.HP, uint16(pool.HP)) {
 				hp = e.HP
 			}
-			if uint16(e.MaxHP) == uint16(pool.MaxHP) {
+			if heldByWord(e.MaxHP, uint16(pool.MaxHP)) {
 				maxHP = e.MaxHP
 			}
 		}

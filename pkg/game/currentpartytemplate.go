@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -43,7 +44,7 @@ func captureTemplateSavedLifts(saved *mapload.Saved, c sav.Character, sourcePool
 	wire := templateSavedFields(restoredSaved(c, &RestoredParty{}))
 	var lifts []currentTemplateSavedLift
 	for i, value := range templateSavedFields(saved) {
-		if i >= 2 && sourcePools && uint16(*value) != uint16(*wire[i]) {
+		if i >= 2 && sourcePools && uint16(*value) != uint16(*wire[i]) && intmath.Word(*value) != uint16(*wire[i]) {
 			continue
 		}
 		if *value != *wire[i] {
@@ -138,6 +139,7 @@ func captureCurrentPartyTemplate(id sim.EntityID, member, hero mapload.PartyMemb
 			return currentPartyMember{}, err
 		}
 	}
+	markWideItems(fragment.Objects, a.Ownership, table)
 	characters, err := sav.ReadDocumentCharacters(sav.DocumentData{Objects: fragment.Objects}, []uint16{fragment.Actor})
 	if err != nil {
 		return currentPartyMember{}, err
