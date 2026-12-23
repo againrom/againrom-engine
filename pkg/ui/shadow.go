@@ -118,7 +118,7 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 		if e.Translucent {
 			firstKind = terrain.ShadowUnit
 		}
-		flat := e.airborne()
+		flat := e.Airborne()
 		pivot := 0
 		if p.Frame != nil {
 			pivot = terrain.ShadowPivotShift(theta, p.Frame.Height, p.Anchor.Y)

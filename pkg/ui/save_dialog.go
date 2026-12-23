@@ -134,8 +134,7 @@ func (v pageView) typeText(in appInput, width func(string) int) {
 	e := v.edit
 	name := field == v.nameField()
 	rules := TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
-		// The save name is the generic edit (MENU-369).
-		PlainBackspace: v.page.directories && name}
+		PlainBackspace: v.page.genericName && name}
 	if box := v.page.NameBox; name && width != nil && !box.Empty() {
 		rules.Fits = func(text string) bool { return width(text)+8 < box.Dx() }
 	}

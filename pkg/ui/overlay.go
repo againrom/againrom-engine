@@ -803,14 +803,14 @@ func (v *Viewer) SackMarkers() (sacks, frames int) { return len(v.sacks), len(v.
 // In displaced mode the relief of the two cells is crossed the same way.
 func (v *Viewer) entityShift(e MapEntity) image.Point {
 	shift := footprintCentre(e.TokenSize).Add(v.entityMotion(e))
-	if e.airborne() {
+	if e.Airborne() {
 		shift.Y -= terrain.AirHeight
 	}
 	return shift
 }
 
-// airborne reports a flying unit; the hero range never flies.
-func (e MapEntity) airborne() bool {
+// Airborne reports a flying unit; the hero range never flies.
+func (e MapEntity) Airborne() bool {
 	return e.DrawCategory == terrain.UnitAir && !e.PlayerCharacter
 }
 

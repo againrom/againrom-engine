@@ -593,11 +593,19 @@ func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value stri
 		return pageImport{}, err
 	}
 	key := structureKeyOf(row.source, held.Structures.Structures)
-	im, err := s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin, row.info)
-	if err != nil {
-		return pageImport{}, err
+	return s.otherStructureImport(held.Structures.Structures, row, key, true)
+}
+
+// otherStructureImport is the import of the second game's building row: with
+// add, a class of key with its pictures, and in both cases the info picture
+// for the earlier rows of the class that have none.
+func (s *mapInspectionEdits) otherStructureImport(rows []mod.Structure, row otherStructure, key string, add bool) (im pageImport, err error) {
+	if add {
+		if im, err = s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin, row.info); err != nil {
+			return pageImport{}, err
+		}
 	}
-	return s.fillStructureInfo(im, held.Structures.Structures, row)
+	return s.fillStructureInfo(im, rows, row)
 }
 
 // structurePictureImport is the host file value as class i's picture of the
@@ -1076,13 +1084,8 @@ func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
 	}
 	key, found := otherStructureKey(row.source, row.origin, row.name, held.Structures.Structures)
 	if staged != nil {
-		var im pageImport
-		if !found {
-			if im, err = s.structureRowImport(row.name, key, row.picture, row.ruin, row.cells, row.height, row.health, row.origin, row.info); err != nil {
-				return 0, err
-			}
-		}
-		if im, err = s.fillStructureInfo(im, held.Structures.Structures, row); err != nil {
+		im, err := s.otherStructureImport(held.Structures.Structures, row, key, !found)
+		if err != nil {
 			return 0, err
 		}
 		if len(im.files) > 0 {

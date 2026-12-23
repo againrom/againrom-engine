@@ -14,14 +14,13 @@ import (
 // A variable's number and name are asked in one prompt: where a list offers
 // New variable, beside a row that names one, and in the variable's window.
 
-// variablePrompt is what a promptVariableLabel holds. The prompt's own text
-// is the row with the caret, its field 0 the number and 1 the name.
+// variablePrompt is what a promptVariableLabel holds. Its typed field 0 is
+// the number and 1 the name.
 type variablePrompt struct {
 	register uint32 // the variable named
 	fresh    bool   // a new variable
 	fixed    bool   // the number stands and only the name is asked
 	into     int    // the open window's field that takes the number, -1 none
-	other    string // the text of the row without the caret
 }
 
 const (
@@ -34,51 +33,35 @@ const variableNameRunes = 64
 
 // askVariable opens the prompt with the caret in the name.
 func (e *MapEditor) askVariable(p variablePrompt, number uint32, name string) {
-	p.other = strconv.FormatUint(uint64(number), 10)
-	e.openPrompt(editorPrompt{kind: promptVariableLabel, field: variableNameRow, path: name, variable: &p})
+	typed := &typedFields{clears: true,
+		fields: []typedField{{label: "editor.labels.number", number: true, stands: p.fixed}, {label: "editor.labels.name"}},
+		text:   []string{strconv.FormatUint(uint64(number), 10), ""}}
+	e.openPrompt(editorPrompt{kind: promptVariableLabel, field: variableNameRow, path: name, variable: &p, typed: typed})
 }
 
 // variableTexts are the prompt's number and name as typed.
 func (e *MapEditor) variableTexts() (number, name string) {
-	if e.prompt.field == variableNumberRow {
-		return e.prompt.path, e.prompt.variable.other
-	}
-	return e.prompt.variable.other, e.prompt.path
-}
-
-// switchVariableRow moves the caret to the prompt's other row.
-func (e *MapEditor) switchVariableRow() {
-	if p := e.prompt.variable; p != nil && !p.fixed {
-		e.prompt.path, p.other = p.other, e.prompt.path
-		e.prompt.field = variableNameRow - e.prompt.field
-		e.message = ""
-	}
+	return e.typedText(variableNumberRow), e.typedText(variableNameRow)
 }
 
 // variablePromptRows are the prompt's rows: the number unless it stands, and
-// the name.
+// the name. The one with the caret wraps to the window.
 func (e *MapEditor) variablePromptRows(s *popupSpec, text int) {
-	number, name := e.word("editor.labels.number"), e.word("editor.labels.name")
+	number, name := e.typedRow(variableNumberRow), e.typedRow(variableNameRow)
 	s.LabelWidth = 80
 	if body := e.bodyFont(); body != nil {
-		s.LabelWidth = max(body.Advance(number), body.Advance(name)) + 12
+		s.LabelWidth = max(body.Advance(number.Label), body.Advance(name.Label)) + 12
 	}
 	typed := e.promptInputRows(text - s.LabelWidth)
-	other := popupRow{Kind: popupEdit, Value: e.prompt.variable.other}
+	if len(typed) > 0 {
+		typed[0].Label = e.typedRow(e.prompt.field).Label
+	}
 	if e.prompt.field == variableNumberRow {
-		if len(typed) > 0 {
-			typed[0].Label = number
-		}
-		other.Label = name
-		s.Rows = append(typed, other)
+		s.Rows = append(typed, name)
 		return
 	}
-	if len(typed) > 0 {
-		typed[0].Label = name
-	}
-	if !e.prompt.variable.fixed {
-		other.Label = number
-		s.Rows = append(s.Rows, other)
+	if !e.prompt.typed.fields[variableNumberRow].stands {
+		s.Rows = append(s.Rows, number)
 	}
 	s.Rows = append(s.Rows, typed...)
 }

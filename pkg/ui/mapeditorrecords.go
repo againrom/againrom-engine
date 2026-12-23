@@ -24,8 +24,12 @@ func (e *MapEditor) selectedRecord() (RecordKind, int) {
 }
 
 // promptFields are the rows the field prompt cycles through: the recipe's
-// item, the workspace's fields, else the selected record's fields.
+// item, the workspace's fields, else the selected record's fields; none for
+// a prompt that types its own.
 func (e *MapEditor) promptFields() []InspectionField {
+	if e.prompt.typed != nil {
+		return nil
+	}
 	switch e.prompt.kind {
 	case promptWorkspace:
 		if host, ok := e.workspace(); ok {
@@ -40,8 +44,6 @@ func (e *MapEditor) promptFields() []InspectionField {
 			e.prompt.workspace = &workspaceRows{source: e.listSource(host, false), fields: fields}
 			return fields
 		}
-		return nil
-	case promptVariableLabel:
 		return nil
 	case promptItemRecipe:
 		return e.recipeItemField()
@@ -84,8 +86,8 @@ func (e *MapEditor) sectionField(advance bool) int {
 // record, E opens the field prompt and Tab moves it to the next field. Each
 // accepted change is one history entry.
 func (e *MapEditor) recordKey(key string) error {
-	if key == "tab" && e.prompt.kind == promptVariableLabel {
-		e.switchVariableRow()
+	if key == "tab" && e.prompt.typed != nil {
+		e.tabPrompt()
 		return nil
 	}
 	if key == "tab" && !e.objectTyping() && !e.objectHidden && e.doc != nil {
@@ -108,21 +110,8 @@ func (e *MapEditor) recordKey(key string) error {
 	if key == "tab" && e.prompt.kind == promptPlace {
 		return nil
 	}
-	if key == "tab" && e.prompt.kind == promptRelief {
-		// The next number field the window shows.
-		e.reliefFocus((e.prompt.field + 1) % len(reliefNumbers))
-		return nil
-	}
 	if key == "tab" {
-		fields := e.promptFields()
-		if len(fields) > 0 {
-			if e.prompt.open() {
-				e.prompt.field = (e.prompt.field + 1) % len(fields)
-				e.prompt.path = fieldInput(fields[e.prompt.field])
-				e.prompt.list, e.prompt.gridTop = nil, 0
-			}
-			e.message = ""
-		}
+		e.tabPrompt()
 		return nil
 	}
 	if !e.editable() {

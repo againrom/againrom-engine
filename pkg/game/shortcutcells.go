@@ -19,12 +19,24 @@ const (
 	cellItem  = 2
 )
 
-// shortcutCell is the cell that holds binding b, or false when none does. A
+// cellCodec reads and writes a shortcut cell: the book slots of the table's
+// spell game and the table's item records.
+type cellCodec struct {
+	spells []uint16
+	items  *mapload.Table
+}
+
+// cellCodecOf is the codec of the profile's table t.
+func cellCodecOf(t *mapload.Table) *cellCodec {
+	return &cellCodec{spells: rules.SpellBookRows(mapload.SpellGameOf(t)), items: t}
+}
+
+// cell is the cell that holds binding b, or false when none does. A
 // spell is its book slot; an item is the client's record of the pack's item,
 // which the original finds again by its value (R2-ENGINE-3088).
-func shortcutCell(b ui.Shortcut, pack []sim.ItemInstance, t *mapload.Table) (sav.SecondBuffer, bool) {
+func (k *cellCodec) cell(b ui.Shortcut, pack []sim.ItemInstance) (sav.SecondBuffer, bool) {
 	if b.Item == "" {
-		slot := bookSlotOf(b.Spell, rules.SpellBookRows(rules.SpellGameSecond))
+		slot := bookSlotOf(b.Spell, k.spells)
 		if slot < 0 {
 			return sav.SecondBuffer{}, false
 		}
@@ -34,21 +46,20 @@ func shortcutCell(b ui.Shortcut, pack []sim.ItemInstance, t *mapload.Table) (sav
 	if at < 0 {
 		return sav.SecondBuffer{}, false
 	}
-	return itemCell(pack[at], t)
+	return itemCell(pack[at], k.items)
 }
 
-// cellShortcut is the binding cell c holds, or false when it holds none this
-// play can name: an item is the first of the pack whose cell equals c.
-func cellShortcut(c sav.SecondBuffer, pack []sim.ItemInstance, t *mapload.Table) (ui.Shortcut, bool) {
+// binding is the binding cell c holds, or false when it holds none this play
+// can name: an item is the first of the pack whose cell equals c.
+func (k *cellCodec) binding(c sav.SecondBuffer, pack []sim.ItemInstance) (ui.Shortcut, bool) {
 	switch c.A {
 	case cellSpell:
-		rows := rules.SpellBookRows(rules.SpellGameSecond)
-		if int(c.B) < len(rows) && rows[c.B] != 0 {
-			return ui.Shortcut{Spell: uint32(rows[c.B])}, true
+		if int(c.B) < len(k.spells) && k.spells[c.B] != 0 {
+			return ui.Shortcut{Spell: uint32(k.spells[c.B])}, true
 		}
 	case cellItem:
 		for _, item := range pack {
-			if own, ok := itemCell(item, t); ok && own.B == c.B && slices.Equal(own.Data, c.Data) {
+			if own, ok := itemCell(item, k.items); ok && own.B == c.B && slices.Equal(own.Data, c.Data) {
 				return ui.Shortcut{Item: itemCastKey(item)}, true
 			}
 		}
@@ -109,17 +120,31 @@ func (s *CampaignSession) secondState() *secondCampaign {
 
 // recordCells puts the bindings into the nine cells a SAVE writes. A key with
 // no binding keeps the loaded cell no binding was read from (DIV-4306).
-func (c *currentSecondCampaign) recordCells(slots ui.ShortcutSlots, pack []sim.ItemInstance, t *mapload.Table) {
+func (c *currentSecondCampaign) recordCells(slots ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) {
 	if c == nil {
 		return
 	}
 	cells := c.Kept.cells()
 	for slot, bound := range slots {
 		if bound != (ui.Shortcut{}) {
-			cells[slot], _ = shortcutCell(bound, pack, t)
+			cells[slot], _ = codec.cell(bound, pack)
 		}
 	}
 	c.Kept = c.Kept.withCells(cells)
+}
+
+// recordShortcuts and takeShortcuts carry the bindings through the campaign
+// tail's cells, where the campaign's save has them.
+func (f *FrontEnd) recordShortcuts(s *Snapshot, onMap bool) {
+	if codec := f.campaign().cellCodec(f.Table); codec != nil {
+		s.second.recordCells(s.QuickSpells, f.shortcutPack(onMap, f.Table), codec)
+	}
+}
+
+func (f *FrontEnd) takeShortcuts(onMap bool) {
+	if f.campaign().cellCodec(f.Table) != nil {
+		f.takeShortcutCells(onMap, f.Table)
+	}
 }
 
 // takeShortcutCells binds the keys of a loaded second-game file's cells. A
@@ -131,10 +156,10 @@ func (s *CampaignSession) takeShortcutCells(onMap bool, t *mapload.Table) {
 		return
 	}
 	cells := campaign.kept.cells()
-	pack := s.shortcutPack(onMap, t)
+	pack, codec := s.shortcutPack(onMap, t), cellCodecOf(t)
 	for slot, bound := range s.quickSpells {
 		if bound == (ui.Shortcut{}) {
-			read, ok := cellShortcut(cells[slot], pack, t)
+			read, ok := codec.binding(cells[slot], pack)
 			if !ok || slices.Contains(s.quickSpells[:], read) {
 				continue
 			}

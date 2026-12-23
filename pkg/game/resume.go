@@ -124,7 +124,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 			return Snapshot{}, "", err
 		}
 		s.shop = f.captureShop()
-		f.campaign().recordShortcuts(f, &s, false)
+		f.recordShortcuts(&s, false)
 		return s, fmt.Sprintf("town - gold %d", s.Gold), nil
 	}
 	if f.liveMission == 0 {
@@ -141,7 +141,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	captureWorldCarriers(f.live.world, &s)
 	s.Residue = f.live.residue()
 	f.campaign().captureMission(f, &s)
-	f.campaign().recordShortcuts(f, &s, true)
+	f.recordShortcuts(&s, true)
 	s.ApplicationState, err = f.captureApplicationState(f.live)
 	if err != nil {
 		return Snapshot{}, "", err
@@ -275,7 +275,7 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	f.resetTownSurface(c)
 	if c.townOnly {
 		releaseWorldAudio(f.runtimeAudio(), f.endLive())
-		f.campaign().takeShortcuts(f, false)
+		f.takeShortcuts(false)
 		if c.guestWaiting {
 			return
 		}
@@ -288,7 +288,7 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	// change how the still-running map resolves a body on its next frame.
 	f.Units = c.units
 	c.activate()
-	f.campaign().takeShortcuts(f, true)
+	f.takeShortcuts(true)
 	if f.live != nil && f.live.applicationState != nil {
 		f.wimpyMode = normalizedWimpy(f.live.applicationState.Original.Wimpy)
 	}

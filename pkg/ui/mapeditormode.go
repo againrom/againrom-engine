@@ -143,6 +143,9 @@ type editorPrompt struct {
 	layers *copyPrompt
 	// relief is what the random heights window holds.
 	relief *reliefPrompt
+	// typed are the fields of a prompt that types several, or one with a rule
+	// of its own.
+	typed *typedFields
 	// crop is what a promptPictureCrop holds.
 	crop *cropPrompt
 }
@@ -156,7 +159,7 @@ func (p editorPrompt) fields() bool {
 
 // tabs reports a prompt whose rows Tab goes through.
 func (p editorPrompt) tabs() bool {
-	return p.fields() || p.kind == promptRelief || p.kind == promptVariableLabel
+	return p.fields() || p.typed != nil && len(p.typed.fields) > 1
 }
 
 // editorMode is every layer the window can be in.
@@ -392,6 +395,9 @@ func (e *MapEditor) keepPick(kind pickKind) { e.pick = kind }
 func (e *MapEditor) openPrompt(p editorPrompt) {
 	if p.kind != promptPlace {
 		e.rememberCancel()
+	}
+	if p.typed == nil {
+		p.typed = kindFields(p.kind)
 	}
 	e.input = editorInputState{}
 	e.prompt, e.message = p, ""

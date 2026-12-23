@@ -111,6 +111,10 @@ modder or developer can notice gets no entry.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
 - [BASE] A structure of the player with a sight range now clears the fog around it.
 
+### For developers
+
+- [BASE] Editor windows that type several fields, the quick keys of a save, items held in the pack, flying units, imported buildings, the save name field and the unit statistics of the chat are each built one way; a setting of a selected record no longer limits what you type into another editor window.
+
 ## 0.178.0
 
 ### For players

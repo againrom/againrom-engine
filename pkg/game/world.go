@@ -2629,8 +2629,7 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 
 // packFixed reports a carried item no drag lifts off the strip.
 func (mw *mapWorld) packFixed(code data.ItemCode) bool {
-	rule := mw.files().packFixed
-	return rule != nil && rule(mw.mission.table, code, mw.lockstep != nil)
+	return mw.files().packHolds.names(mw.mission.table, code, mw.lockstep != nil)
 }
 
 func (mw *mapWorld) refreshPack() {
@@ -2707,7 +2706,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	// the equip questions below with a code none of them can answer for.
 	// A mod register's folder opens the same panel on its register.
 	register, folder := mw.world.DocumentRegisterOf(uint16(code))
-	if mw.files().opensDocuments(code) || folder {
+	if mw.files().documents.names(mw.mission.table, code, false) || folder {
 		mw.view.ChooseDocumentRegister(register.ID)
 		mw.view.RaiseCover(ui.CoverDocuments)
 		return

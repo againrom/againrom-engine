@@ -119,7 +119,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 		}
 		target = &e.prompt.path
 		key = fmt.Sprintf("%d/%s/%d", e.prompt.kind, e.prompt.scope, e.prompt.field)
-		if e.prompt.kind == promptForestShare || e.prompt.kind == promptRelief || e.prompt.kind == promptNewMode || e.prompt.kind == promptVariableLabel && e.prompt.field == variableNumberRow {
+		if e.prompt.kind == promptForestShare || e.prompt.typed != nil && e.prompt.typed.fields[e.prompt.field].number {
 			p.limit, p.bytes = 64, editorNumericBytes
 		}
 		if e.prompt.kind == promptRectangle {

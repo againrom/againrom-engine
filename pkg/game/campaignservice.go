@@ -20,10 +20,9 @@ import (
 // reads and writes is the session's own.
 type campaignService interface {
 	shortcutLayout() ui.ShortcutLayout
-	// recordShortcuts and takeShortcuts carry the bindings through the
-	// campaign tail's cells, where the game's SAV has them.
-	recordShortcuts(f *FrontEnd, s *Snapshot, onMap bool)
-	takeShortcuts(f *FrontEnd, onMap bool)
+	// cellCodec is the codec of the campaign tail's shortcut cells under the
+	// table t, nil where the game's SAV has none.
+	cellCodec(t *mapload.Table) *cellCodec
 	// townAdapter supplies the common host's campaign state.
 	townAdapter(t *townScreen) townCampaignAdapter
 	// place is where the session's party stands: a town or a mission.

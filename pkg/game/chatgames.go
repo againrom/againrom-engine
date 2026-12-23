@@ -34,9 +34,8 @@ type chatAdapter struct {
 	unlockGate string
 	keys       map[byte]chatKey
 	help       []string
-	// hostileStats gives the unit statistics the second game's blank rows
-	// and experience words (R2-ENGINE-5260).
-	hostileStats bool
+	// statistics is what the game's unit statistics add.
+	statistics chatStatistics
 	// echo shows an ordinary line as chat and prints the debug letters'
 	// state lines.
 	echo      bool
@@ -126,7 +125,7 @@ var secondChat = chatAdapter{
 	hostOutsideCampaign: true, unlockGate: secondUnlock,
 	keys:      map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help:      []string{"<Alt-h> This help", "<Alt-q> Safe mode on/off", "<Alt-t> Script tracing on/off", "<Alt-i> Last turn full info", "<Alt-d> Turn timings debug", "<Alt-u> XP statistics"},
-	replyTime: 5 * time.Second, letterTime: 10 * time.Second, hostileStats: true,
+	replyTime: 5 * time.Second, letterTime: 10 * time.Second, statistics: chatStatistics{recordless: secondRecordlessXP, oneBlank: true},
 	launchLine: secondUnlock, unlockOnLoad: true,
 }
 

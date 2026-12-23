@@ -204,11 +204,10 @@ type gameFiles struct {
 	generator generatorProfile
 	// hire is the game's hire rows, moment and cost (hire.go).
 	hire *hireProfile
-	// opensDocuments names the item codes whose use opens the documents panel.
-	opensDocuments func(data.ItemCode) bool
-	// packFixed names the carried items no drag lifts off the mission strip;
-	// nil lets every item be dragged.
-	packFixed func(table *mapload.Table, code data.ItemCode, network bool) bool
+	// documents names the items whose use opens the documents panel.
+	documents itemSet
+	// packHolds names the carried items no drag lifts off the mission strip.
+	packHolds itemSet
 }
 
 func (f *gameFiles) spellTakesBody(id uint32) bool {
@@ -250,8 +249,8 @@ const terrainCostsAddress = worldPrefix + "data/map.reg"
 const guardRangeAddress = worldPrefix + "data/ai.reg"
 
 var firstGameFiles = gameFiles{
-	opensDocuments:       data.RaisesDocuments,
-	packFixed:            nil,
+	documents:            itemSet{codes: firstDocumentCodes()},
+	packHolds:            itemSet{},
 	messagePolicy:        latchMessagePolicy,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
 	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
@@ -402,8 +401,8 @@ var secondGameFiles = gameFiles{
 	planeCosts:            terrainCostsAddress,
 	guardRange:            guardRangeAddress,
 	missionPackClosed:     true,
-	opensDocuments:        secondOpensDocuments,
-	packFixed:             secondPackFixed,
+	documents:             itemSet{codes: []data.ItemCode{secondQuestDocumentCode}},
+	packHolds:             secondPackHolds,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true},
 	gameMenu:              secondGameMenu,

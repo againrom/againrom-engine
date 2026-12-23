@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // A ranged swing's own shot. The shooter's units.reg class names the
@@ -82,9 +83,15 @@ func (mw *mapWorld) shotClock(id sim.EntityID) (int, bool) {
 	return mw.swing[id], mw.shots.physical(id)
 }
 
-// airborne reports a unit drawn above its ground point.
+// airborne reports a unit drawn above its ground point, by the category and
+// the player-character flag it is drawn with.
 func (mw *mapWorld) airborne(id sim.EntityID) bool {
-	return terrain.UnitCategoryFor(mw.casterClass(id), 0) == terrain.UnitAir
+	e, ok := mw.entity(id)
+	if !ok || mw.units == nil {
+		return false
+	}
+	drawn := ui.MapEntity{DrawCategory: terrain.UnitCategoryFor(mw.units.Classes[e.Class], uint8(e.Decay)), PlayerCharacter: mw.isGuarded(id)}
+	return drawn.Airborne()
 }
 
 // shotEnds is the heights a record flies from and to: the drawn heights of its

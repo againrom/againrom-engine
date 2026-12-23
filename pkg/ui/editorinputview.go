@@ -104,7 +104,8 @@ func (e *MapEditor) objectInputRows(s popupSpec) popupSpec {
 }
 
 func (e *MapEditor) addInputRows(s popupSpec) popupSpec {
-	if e.prompt.kind != promptNewMode && e.prompt.kind != promptRelief {
+	// The variable window's rows come with their edit view.
+	if e.prompt.typed == nil || e.prompt.variable != nil {
 		return s
 	}
 	return e.typedRows(s, func(i int) bool { return s.Rows[i].Focus })

@@ -16,10 +16,13 @@ import (
 // named row; the page reads the fields and never asks which game it is.
 type SavePageProfile struct {
 	fileNames, directories, overwriteQuestion, keyboardFocus bool
-	activateRows, retainDeletedRow, clearDeleteAttempt       bool
-	clearListMessage, preserveListPointer, stopListError     bool
-	fitButtons, selectNameOnOpen, reportDeletePath           bool
-	deferredText                                             bool
+	// genericName types the save name with the generic edit's backspace
+	// (MENU-369).
+	genericName                                          bool
+	activateRows, retainDeletedRow, clearDeleteAttempt   bool
+	clearListMessage, preserveListPointer, stopListError bool
+	fitButtons, selectNameOnOpen, reportDeletePath       bool
+	deferredText                                         bool
 	// emptyRowPicks makes a press on any visible list row, including a row
 	// with no item behind it, clamp the selection to the last item, or -1 on
 	// an empty list (MENU-144). emptyChoiceCloses closes the page when Ok or a
@@ -45,7 +48,7 @@ func NewSavePage(row SavePageProfile, page SavePage) SavePage {
 // keyboard focus.
 func FileBrowserPageProfile() SavePageProfile {
 	return SavePageProfile{
-		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true,
+		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true, genericName: true,
 		activateRows: true, retainDeletedRow: true, clearDeleteAttempt: true,
 		clearListMessage: true, preserveListPointer: true, stopListError: true,
 		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true, deferredText: true,

@@ -55,11 +55,11 @@ const (
 )
 
 // reliefPrompt is what the random heights window holds: the switches, the
-// numbers as typed (the focused one is the prompt's path), the refusal it
-// shows and the document its last Apply made.
+// numbers as the window's typed fields, the refusal it shows and the
+// document its last Apply made.
 type reliefPrompt struct {
+	*typedFields
 	r     Relief
-	text  [len(reliefNumbers)]string
 	note  string
 	after *InspectionDocument
 }
@@ -78,17 +78,13 @@ func (e *MapEditor) openRelief(h InspectionWholeMap) {
 	if e.brush.reliefSet {
 		r = e.brush.relief
 	}
-	p := &reliefPrompt{}
+	typed := &typedFields{text: make([]string, len(reliefNumbers))}
+	for _, n := range reliefNumbers {
+		typed.fields = append(typed.fields, typedField{label: "editor.relief." + n.key, number: true})
+	}
+	p := &reliefPrompt{typedFields: typed}
 	p.set(r)
-	e.openPrompt(editorPrompt{kind: promptRelief, relief: p, path: p.text[0]})
-}
-
-// reliefFocus moves the typing to number field i.
-func (e *MapEditor) reliefFocus(i int) {
-	p := e.prompt.relief
-	p.text[e.prompt.field] = e.prompt.path
-	e.prompt.field, e.prompt.path = i, p.text[i]
-	e.input = editorInputState{}
+	e.openPrompt(editorPrompt{kind: promptRelief, relief: p, typed: typed, path: p.text[0]})
 }
 
 func (e *MapEditor) reliefSpec() popupSpec {
@@ -109,14 +105,8 @@ func (e *MapEditor) reliefSpec() popupSpec {
 			rows = append(rows, popupRow{Kind: popupSwitch, Label: e.word("editor.relief." + key), Value: e.word(value), Help: e.word("editor.relief." + key + ".help")})
 			continue
 		}
-		key := reliefNumbers[k].key
-		row := popupRow{Kind: popupEdit, Label: e.word("editor.relief." + key), Value: p.text[k], Help: e.word("editor.relief." + key + ".help")}
-		if k == e.prompt.field {
-			row.Value, row.Focus = e.prompt.path, true
-			if f := e.bodyFont(); f != nil {
-				row.Caret = f.Advance(row.Value)
-			}
-		}
+		row := e.typedRow(k)
+		row.Help = e.word(p.fields[k].label + ".help")
 		rows = append(rows, row)
 	}
 	var notes []string
@@ -151,7 +141,7 @@ func (e *MapEditor) reliefPress(at image.Point) {
 		case reliefStartRow:
 			p.r.FromEven = !p.r.FromEven
 		default:
-			e.reliefFocus(k)
+			e.focusTyped(k)
 		}
 	}
 }
@@ -162,12 +152,11 @@ func (e *MapEditor) reliefPress(at image.Point) {
 // the host refuses changes nothing and the window says why.
 func (e *MapEditor) reliefApply() error {
 	p := e.prompt.relief
-	p.text[e.prompt.field] = e.prompt.path
 	r := p.r
 	for i, n := range reliefNumbers {
-		v, err := strconv.Atoi(strings.TrimSpace(p.text[i]))
+		v, err := strconv.Atoi(strings.TrimSpace(e.typedText(i)))
 		if err != nil {
-			p.note = fmt.Sprintf(e.word("editor.relief.nonumber"), e.word("editor.relief."+n.key))
+			p.note = fmt.Sprintf(e.word("editor.relief.nonumber"), e.word(p.fields[i].label))
 			return nil
 		}
 		*n.at(&r) = v

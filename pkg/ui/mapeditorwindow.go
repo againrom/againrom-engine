@@ -2730,7 +2730,7 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 		case (part == popupRowControl || part == popupRowLine) && s.Rows[n].Kind == popupChoice:
 			e.openPromptList()
 		case (part == popupRowControl || part == popupRowLine) && e.prompt.variable != nil && s.Rows[n].Edit == nil:
-			e.switchVariableRow()
+			e.tabPrompt()
 		case part == popupGridPart:
 			e.choosePromptChoice(n)
 		case part == popupClose || part == popupButton && n == 1:

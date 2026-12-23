@@ -608,11 +608,7 @@ func (e *MapEditor) newModeSpec() popupSpec {
 	if e.message != "" {
 		notes = append(notes, e.message)
 	}
-	row := popupRow{Kind: popupEdit, Label: e.word("editor.newmap.height"), Value: e.prompt.path, Focus: true}
-	if f := e.bodyFont(); f != nil {
-		row.Caret = f.Advance(row.Value)
-	}
-	rows := []popupRow{row}
+	rows := []popupRow{e.typedRow(0)}
 	if lands := e.newLands(); len(lands) != 0 {
 		alts := e.word("editor.newmap.alts.off")
 		if e.prompt.randomAlts {
